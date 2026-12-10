@@ -19,7 +19,7 @@ import { INTAKE_FIELDS, MAX_PROBES } from './schema.js'
 import { topologicalOrder } from './graph.js'
 
 export { hasCycle, topologicalOrder } from './graph.js'
-export { formatContextSummary, nextHint } from './summary.js'
+export { formatContextSummary, nextHint, TUTOR_SILENT_THRESHOLD } from './summary.js'
 
 export type ConceptStatus = 'shown' | 'partial' | 'gap' | 'misconception' | 'claimed' | 'unprobed'
 
@@ -83,6 +83,7 @@ export function evidenceFromProbes(probes: readonly Probe[]): Evidence[] {
       probe.kind === 'self-rate' && probe.judgment.verdict === 'solid'
         ? 'claimed'
         : probe.judgment.verdict
+    const misconception = probe.judgment.misconception
     items.push({
       source: 'probe',
       id: probe.id,
@@ -93,6 +94,7 @@ export function evidenceFromProbes(probes: readonly Probe[]): Evidence[] {
       question: probe.question,
       answer: probe.answer,
       reason: probe.judgment.reason,
+      ...(misconception !== undefined && misconception.length > 0 ? { misconception } : {}),
       at: probe.judgment.at,
     })
   }
@@ -149,9 +151,50 @@ export function missingIntakeFields(goal: Goal): IntakeField[] {
   return INTAKE_FIELDS.filter((field) => goal.intake[field] === undefined)
 }
 
-function isConceptCovered(concept: ConceptView): boolean {
+/** 知识点是否已覆盖：已归档、有非自评证据（或已跳过），或因前置 gap 被阻断。 */
+export function isConceptCovered(concept: ConceptView): boolean {
   if (concept.archived) return true
+  if (concept.blockedBy !== undefined && concept.blockedBy.length > 0) return true
   return concept.evidence.some((item) => !item.selfReport || item.verdict === 'skipped')
+}
+
+/** 推断无非自评证据、但直接或间接未归档前置已判 gap 的知识点（按拓扑序列出前置 id）。 */
+function computeBlockedBy(
+  concepts: readonly ConceptView[],
+  edges: readonly Edge[],
+): Map<string, readonly string[]> {
+  const active = concepts.filter((c) => !c.archived)
+  const activeById = new Map(active.map((c) => [c.id, c]))
+  const topoRank = new Map(topologicalOrder(active, edges).map((c, idx) => [c.id, idx]))
+  const prereqsOf = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (edge.from === edge.to || !activeById.has(edge.from) || !activeById.has(edge.to)) continue
+    const list = prereqsOf.get(edge.to)
+    if (list === undefined) prereqsOf.set(edge.to, [edge.from])
+    else list.push(edge.from)
+  }
+
+  const out = new Map<string, readonly string[]>()
+  for (const concept of active) {
+    if (concept.evidence.some((item) => !item.selfReport)) continue
+    const visited = new Set<string>([concept.id])
+    const queue = [...(prereqsOf.get(concept.id) ?? [])]
+    const gapAncestors: string[] = []
+    for (let head = 0; head < queue.length; head += 1) {
+      const ancId = queue[head]!
+      if (visited.has(ancId)) continue
+      visited.add(ancId)
+      if (activeById.get(ancId)?.status === 'gap') gapAncestors.push(ancId)
+      for (const parentId of prereqsOf.get(ancId) ?? []) {
+        if (!visited.has(parentId)) queue.push(parentId)
+      }
+    }
+    if (gapAncestors.length > 0) {
+      gapAncestors.sort((a, b) => (topoRank.get(a) ?? 0) - (topoRank.get(b) ?? 0))
+      out.set(concept.id, gapAncestors)
+    }
+  }
+  return out
 }
 
 function pickNextFocus(
@@ -173,11 +216,17 @@ function pickNextFocus(
     }
   }
 
-  // 2. 不会（gap）的知识点里，还没问过的前置
+  // 2. 不会（gap）的知识点里，还没问过且本身未被更早 gap 前置阻断的前置
   for (const edge of edges) {
     const target = byId.get(edge.to)
     const prereq = byId.get(edge.from)
-    if (target?.status === 'gap' && prereq !== undefined && (prereq.status === 'unprobed' || prereq.status === 'claimed')) {
+    const prereqBlocked = prereq?.blockedBy !== undefined && prereq.blockedBy.length > 0
+    if (
+      target?.status === 'gap' &&
+      prereq !== undefined &&
+      !prereqBlocked &&
+      (prereq.status === 'unprobed' || prereq.status === 'claimed')
+    ) {
       return {
         conceptId: prereq.id,
         label: prereq.label,
@@ -215,7 +264,7 @@ export function deriveGoalView(input: {
   const rawConcepts = input.map?.concepts ?? []
   const edges = input.map?.edges ?? []
 
-  const concepts: ConceptView[] = rawConcepts.map((concept) => {
+  const baseConcepts: ConceptView[] = rawConcepts.map((concept) => {
     const evidence = allEvidence.filter((e) => e.conceptIds.includes(concept.id))
     const probeCount = sortedProbes.filter((p) => p.conceptIds.includes(concept.id)).length
     return {
@@ -227,6 +276,12 @@ export function deriveGoalView(input: {
       probeCount,
       evidence,
     }
+  })
+
+  const blockedByMap = computeBlockedBy(baseConcepts, edges)
+  const concepts: ConceptView[] = baseConcepts.map((c) => {
+    const blockedBy = blockedByMap.get(c.id)
+    return blockedBy === undefined ? c : { ...c, blockedBy }
   })
 
   const activeConcepts = concepts.filter((c) => !c.archived)

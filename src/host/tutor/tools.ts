@@ -22,9 +22,10 @@ import {
   SAFE_KEY,
 } from '../../model/schema.js'
 import type { IntakeField } from '../../model/schema.js'
-import { nextHint } from '../../model/derive.js'
+import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
+import { ToolFailureGuard } from './guard.js'
 
 type JsonVal = string | number | boolean | null | JsonVal[] | { [key: string]: JsonVal }
 type JsonRecord = Record<string, JsonVal>
@@ -85,9 +86,14 @@ function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
   return parsed.data
 }
 
-function sessionOf(exec: unknown): string {
+function extractSessionId(exec: unknown): string | undefined {
   const sessionId = (exec as { agent?: { id?: unknown } } | undefined)?.agent?.id
-  if (typeof sessionId !== 'string' || sessionId.length === 0) {
+  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : undefined
+}
+
+function sessionOf(exec: unknown): string {
+  const sessionId = extractSessionId(exec)
+  if (sessionId === undefined) {
     throw new Error('tutor tools require an active conversation session')
   }
   return sessionId
@@ -121,6 +127,7 @@ function compactView(view: GoalView): Record<string, unknown> {
       ...(c.archived ? { archived: true } : {}),
       status: c.status,
       probeCount: c.probeCount,
+      ...(c.blockedBy !== undefined && c.blockedBy.length > 0 ? { blockedBy: c.blockedBy } : {}),
     })),
     edges: view.edges,
     probeCount: view.probeCount,
@@ -198,19 +205,28 @@ export function tutorToolActivation(store: DtutorStore): ToolRegistrationOptions
 }
 
 export function createTutorTools(store: DtutorStore): ToolDefinition[] {
+  const guard = new ToolFailureGuard()
+
+  const runGuarded = <T>(toolName: string, exec: unknown, task: () => Promise<T>): Promise<T> => {
+    const sessionId = extractSessionId(exec)
+    if (sessionId !== undefined) store.resetTutorSilent(sessionId)
+    return guard.run(toolName, sessionId, task)
+  }
+
   return [
     defineTool({
       name: 'tutor_state',
       description: 'Read the compact GoalView for this linked learning session (phase, concept statuses, edges, pending/unjudged probe, nextFocus).',
       parameters: parameterSpec(StateArgsSchema),
       output: toolOutput,
-      execute: async (raw, exec) => {
-        parseOrThrow(StateArgsSchema, raw)
-        const { goalId } = requireLearningSession(store, exec)
-        const view = store.goalView(goalId)
-        if (!view) throw new Error(`goal "${goalId}" not found`)
-        return toJson(compactView(view))
-      },
+      execute: (raw, exec) =>
+        runGuarded('tutor_state', exec, async () => {
+          parseOrThrow(StateArgsSchema, raw)
+          const { sessionId, goalId } = requireLearningSession(store, exec)
+          const view = store.goalViewForSession(sessionId)
+          if (!view) throw new Error(`goal "${goalId}" not found`)
+          return toJson(compactView(view))
+        }),
     }),
 
     defineTool({
@@ -218,25 +234,26 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       description: 'Record the learner self-reported goal, background, purpose, targetLevel, or timeBudget. Stored as self-report only; never counts as mastery.',
       parameters: parameterSpec(IntakeArgsSchema),
       output: toolOutput,
-      execute: async (raw, exec) => {
-        const input = parseOrThrow(IntakeArgsSchema, raw)
-        const { goalId } = requireLearningSession(store, exec)
-        const patch: Partial<Record<IntakeField, string>> = {}
-        if (input.goal !== undefined) patch.goal = input.goal
-        if (input.background !== undefined) patch.background = input.background
-        if (input.purpose !== undefined) patch.purpose = input.purpose
-        if (input.targetLevel !== undefined) patch.targetLevel = input.targetLevel
-        if (input.timeBudget !== undefined) patch.timeBudget = input.timeBudget
-        const { view, recorded } = await store.updateIntake(goalId, patch, 'tutor')
-        return toJson({
-          ok: true,
-          goalId,
-          recorded,
-          missing: view.missingIntake,
-          phase: view.phase,
-          next: nextHint(view),
-        })
-      },
+      execute: (raw, exec) =>
+        runGuarded('tutor_intake', exec, async () => {
+          const input = parseOrThrow(IntakeArgsSchema, raw)
+          const { goalId } = requireLearningSession(store, exec)
+          const patch: Partial<Record<IntakeField, string>> = {}
+          if (input.goal !== undefined) patch.goal = input.goal
+          if (input.background !== undefined) patch.background = input.background
+          if (input.purpose !== undefined) patch.purpose = input.purpose
+          if (input.targetLevel !== undefined) patch.targetLevel = input.targetLevel
+          if (input.timeBudget !== undefined) patch.timeBudget = input.timeBudget
+          const { view, recorded } = await store.updateIntake(goalId, patch, 'tutor')
+          return toJson({
+            ok: true,
+            goalId,
+            recorded,
+            missing: view.missingIntake,
+            phase: view.phase,
+            next: nextHint(view),
+          })
+        }),
     }),
 
     defineTool({
@@ -244,38 +261,39 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       description: 'Update the prerequisite concept map with expectedRev. Supports add, rename, link (from is prerequisite of to), unlink, and archive. Rejects cycles and dangling edges.',
       parameters: parameterSpec(MapArgsSchema),
       output: toolOutput,
-      execute: async (raw, exec) => {
-        const input = parseOrThrow(MapArgsSchema, raw)
-        const { goalId } = requireLearningSession(store, exec)
-        const ops: MapOp[] = input.ops.map((item): MapOp => {
-          if (item.op === 'add') {
-            return {
-              op: 'add',
-              id: item.id,
-              label: item.label,
-              ...(item.summary === undefined ? {} : { summary: item.summary }),
+      execute: (raw, exec) =>
+        runGuarded('tutor_map', exec, async () => {
+          const input = parseOrThrow(MapArgsSchema, raw)
+          const { goalId } = requireLearningSession(store, exec)
+          const ops: MapOp[] = input.ops.map((item): MapOp => {
+            if (item.op === 'add') {
+              return {
+                op: 'add',
+                id: item.id,
+                label: item.label,
+                ...(item.summary === undefined ? {} : { summary: item.summary }),
+              }
             }
-          }
-          if (item.op === 'rename') {
-            return {
-              op: 'rename',
-              id: item.id,
-              label: item.label,
-              ...(item.summary === undefined ? {} : { summary: item.summary }),
+            if (item.op === 'rename') {
+              return {
+                op: 'rename',
+                id: item.id,
+                label: item.label,
+                ...(item.summary === undefined ? {} : { summary: item.summary }),
+              }
             }
-          }
-          return item
-        })
-        const { map, view } = await store.applyMapOps(goalId, input.expectedRev, ops)
-        return toJson({
-          ok: true,
-          rev: map.rev,
-          conceptCount: map.concepts.filter((c) => !c.archived).length,
-          edgeCount: map.edges.length,
-          phase: view.phase,
-          next: nextHint(view),
-        })
-      },
+            return item
+          })
+          const { map, view } = await store.applyMapOps(goalId, input.expectedRev, ops)
+          return toJson({
+            ok: true,
+            rev: map.rev,
+            conceptCount: map.concepts.filter((c) => !c.archived).length,
+            edgeCount: map.edges.length,
+            phase: view.phase,
+            next: nextHint(view),
+          })
+        }),
     }),
 
     defineTool({
@@ -284,60 +302,71 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       parameters: parameterSpec(AskArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Diagnostic question', kind: 'other', rawInput: args }),
-      execute: async (raw, exec) => {
-        const input = parseOrThrow(AskArgsSchema, raw)
-        const { sessionId, goalId } = requireLearningSession(store, exec)
-        const { probe, view } = await store.createProbe(goalId, sessionId, {
-          conceptIds: input.conceptIds,
-          kind: input.kind,
-          question: input.question,
-          ...(input.options === undefined ? {} : { options: input.options }),
-          intent: input.intent,
-        })
-        return toJson({
-          ok: true,
-          probeId: probe.id,
-          seq: probe.seq,
-          kind: probe.kind,
-          conceptIds: probe.conceptIds,
-          question: probe.question,
-          ...(probe.options === undefined ? {} : { options: probe.options }),
-          message: 'The question card is already shown to the learner. Do not repeat it; stop and wait for the learner to answer.',
-          next: nextHint(view),
-        })
-      },
+      execute: (raw, exec) =>
+        runGuarded('tutor_ask', exec, async () => {
+          const input = parseOrThrow(AskArgsSchema, raw)
+          const { sessionId, goalId } = requireLearningSession(store, exec)
+          const { probe, view } = await store.createProbe(goalId, sessionId, {
+            conceptIds: input.conceptIds,
+            kind: input.kind,
+            question: input.question,
+            ...(input.options === undefined ? {} : { options: input.options }),
+            intent: input.intent,
+          })
+          return toJson({
+            ok: true,
+            probeId: probe.id,
+            seq: probe.seq,
+            kind: probe.kind,
+            conceptIds: probe.conceptIds,
+            question: probe.question,
+            ...(probe.options === undefined ? {} : { options: probe.options }),
+            message: 'The question card is already shown to the learner. Do not repeat it; stop and wait for the learner to answer.',
+            next: nextHint(view),
+          })
+        }),
     }),
 
     defineTool({
       name: 'tutor_judge',
-      description: 'Judge a probe AFTER the plugin has captured the learner answer. Rejects unanswered probes. Self-rate solid verdicts are stored as claimed.',
+      description: 'Judge a probe AFTER the plugin has captured the learner answer. Rejects unanswered probes. Self-rate solid verdicts are stored as claimed. Requires non-empty misconception when verdict is "misconception".',
       parameters: parameterSpec(JudgeArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Evaluate answer', kind: 'other', rawInput: args }),
-      execute: async (raw, exec) => {
-        const input = parseOrThrow(JudgeArgsSchema, raw)
-        const { goalId } = requireLearningSession(store, exec)
-        const { probe, storedVerdict, selfRateDowngraded, view } = await store.judgeProbe(goalId, {
-          probeId: input.probeId,
-          verdict: input.verdict,
-          reason: input.reason,
-          ...(input.misconception === undefined ? {} : { misconception: input.misconception }),
-        })
-        const active = view.concepts.filter((c) => !c.archived)
-        const covered = active.filter((c) => c.evidence.some((e) => !e.selfReport || e.verdict === 'skipped')).length
-        return toJson({
-          ok: true,
-          probeId: probe.id,
-          storedVerdict,
-          selfRateDowngraded,
-          updatedConcepts: view.concepts
-            .filter((c) => probe.conceptIds.includes(c.id))
-            .map((c) => ({ id: c.id, status: c.status, probeCount: c.probeCount })),
-          coverage: { covered, total: active.length },
-          phase: view.phase,
-          next: nextHint(view),
-        })
-      },
+      execute: (raw, exec) =>
+        runGuarded('tutor_judge', exec, async () => {
+          const input = parseOrThrow(JudgeArgsSchema, raw)
+          const misconception = input.misconception?.trim()
+          if (input.verdict === 'misconception' && (!misconception || misconception.length === 0)) {
+            throw new Error('invalid arguments: misconception: must be a non-empty string when verdict is "misconception"')
+          }
+          const { goalId } = requireLearningSession(store, exec)
+          const { probe, storedVerdict, selfRateDowngraded, view } = await store.judgeProbe(goalId, {
+            probeId: input.probeId,
+            verdict: input.verdict,
+            reason: input.reason,
+            ...(input.verdict === 'misconception' && misconception ? { misconception } : {}),
+          })
+          const active = view.concepts.filter((c) => !c.archived)
+          const covered = active.filter(isConceptCovered).length
+          return toJson({
+            ok: true,
+            probeId: probe.id,
+            storedVerdict,
+            selfRateDowngraded,
+            updatedConcepts: view.concepts
+              .filter((c) => probe.conceptIds.includes(c.id))
+              .map((c) => ({
+                id: c.id,
+                status: c.status,
+                probeCount: c.probeCount,
+                ...(c.blockedBy !== undefined && c.blockedBy.length > 0 ? { blockedBy: c.blockedBy } : {}),
+              })),
+            coverage: { covered, total: active.length },
+            phase: view.phase,
+            next: nextHint(view),
+          })
+        }),
     }),
   ]
 }
