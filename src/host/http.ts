@@ -112,12 +112,6 @@ function cardAnswerPromptText(probeId: string, text: string, locale: 'zh' | 'en'
     : `I answered probe ${probeId} on the question card: ${text}`
 }
 
-function resolveGoalId(store: DtutorStore, goalId: string | undefined, sessionId: string | undefined): string | undefined {
-  if (goalId !== undefined) return goalId
-  if (sessionId === undefined) return undefined
-  return store.getSessionLink(sessionId)?.goalId
-}
-
 /** 构造受信任围栏保护的请求处理函数（同时供单元测试直接调用）。 */
 export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return guarded(async (req, res) => {
@@ -136,8 +130,12 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
         if (method !== 'GET') return sendError(res, 405, 'method-not-allowed', 'use GET /goal')
         const goalId = url.searchParams.get('goalId') ?? undefined
         const sessionId = url.searchParams.get('sessionId') ?? undefined
-        const resolved = resolveGoalId(deps.store, goalId, sessionId)
-        const view = resolved === undefined ? null : (deps.store.goalView(resolved) ?? null)
+        const view =
+          goalId !== undefined
+            ? (deps.store.goalView(goalId) ?? null)
+            : sessionId !== undefined
+              ? (deps.store.goalViewForSession(sessionId) ?? null)
+              : null
         return sendJson(res, 200, { ok: true, view })
       }
 
@@ -202,13 +200,14 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
           ...(data.option === undefined ? {} : { option: data.option }),
           at: new Date().toISOString(),
         })
+        const sessionView = deps.store.goalViewForSession(data.sessionId) ?? view
         const shouldWake = data.wake ?? true
         const prompt = shouldWake
           ? deps.prompt(data.sessionId, cardAnswerPromptText(probe.id, text, goal.locale))
           : { prompted: false }
         return sendJson(res, 200, {
           ok: true,
-          view,
+          view: sessionView,
           prompted: prompt.prompted,
           ...(prompt.reason === undefined ? {} : { promptReason: prompt.reason }),
         })

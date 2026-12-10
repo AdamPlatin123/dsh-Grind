@@ -97,6 +97,186 @@ describe('deriveConceptStatus & evidenceFromProbes', () => {
     expect(deriveConceptStatus(evidenceFromProbes([p1, p2]))).toBe('misconception')
     expect(deriveConceptStatus(evidenceFromProbes([p1, p2, p3]))).toBe('partial')
   })
+
+  it('carries judgment.misconception into Evidence.misconception when present', () => {
+    const withMis = makeProbe({
+      id: 'p-mis',
+      seq: 1,
+      answer: { text: 'max-age is milliseconds', via: 'chat', at: NOW },
+      judgment: {
+        verdict: 'misconception',
+        reason: 'Confused seconds with milliseconds',
+        misconception: 'Believes Cache-Control max-age uses milliseconds instead of seconds',
+        at: NOW,
+      },
+    })
+    const withoutMis = makeProbe({
+      id: 'p-ok',
+      seq: 2,
+      answer: { text: '60 seconds', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Accurate', at: NOW },
+    })
+
+    const evidence = evidenceFromProbes([withMis, withoutMis])
+    expect(evidence[0]?.misconception).toBe(
+      'Believes Cache-Control max-age uses milliseconds instead of seconds',
+    )
+    expect(evidence[1]?.misconception).toBeUndefined()
+  })
+})
+
+describe('blockedBy prerequisite inference and tutorSilent summary', () => {
+  it('propagates blockedBy transitively in topological order without changing status, and completes diagnosis', () => {
+    const map = makeMap(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ],
+      [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+      ],
+    )
+    const gapA = makeProbe({
+      id: 'p-a',
+      seq: 1,
+      conceptIds: ['a'],
+      answer: { text: 'no idea', via: 'chat', at: NOW },
+      judgment: { verdict: 'gap', reason: 'Could not explain A', at: NOW },
+    })
+
+    const view = deriveGoalView({ goal: makeGoal(), map, probes: [gapA] })
+    const a = view.concepts.find((c) => c.id === 'a')
+    const b = view.concepts.find((c) => c.id === 'b')
+    const c = view.concepts.find((c) => c.id === 'c')
+
+    expect(a?.status).toBe('gap')
+    expect(a?.blockedBy).toBeUndefined()
+    expect(b?.status).toBe('unprobed')
+    expect(b?.blockedBy).toEqual(['a'])
+    expect(c?.status).toBe('unprobed')
+    expect(c?.blockedBy).toEqual(['a'])
+
+    // All active concepts are covered (a has real evidence, b & c are blocked)
+    expect(view.diagnosisComplete).toBe(true)
+    expect(view.diagnosisCompleteReason).toBe('all-covered')
+    expect(view.phase).toBe('ready-for-blueprint')
+    expect(view.nextFocus).toBeNull()
+
+    const summary = formatContextSummary(view)
+    expect(summary).toContain('b=unprobed(0,blocked:a)')
+    expect(summary).toContain('c=unprobed(0,blocked:a)')
+    expect(summary).not.toMatch(/\d+%/)
+  })
+
+  it('does not block concepts with non-self-report evidence, but still blocks self-rated claimed concepts', () => {
+    const map = makeMap(
+      [
+        { id: 'js-closures', label: 'JS Closures' },
+        { id: 'react-hooks', label: 'React Hooks' },
+        { id: 'custom-hooks', label: 'Custom Hooks' },
+      ],
+      [
+        { from: 'js-closures', to: 'react-hooks' },
+        { from: 'react-hooks', to: 'custom-hooks' },
+      ],
+    )
+    const gapClosures = makeProbe({
+      id: 'p-1',
+      seq: 1,
+      conceptIds: ['js-closures'],
+      answer: { text: 'dunno', via: 'chat', at: NOW },
+      judgment: { verdict: 'gap', reason: 'No knowledge of closures', at: NOW },
+    })
+    const claimedHooks = makeProbe({
+      id: 'p-2',
+      seq: 2,
+      conceptIds: ['react-hooks'],
+      kind: 'self-rate',
+      answer: { text: 'I use hooks daily', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Self-reported', at: NOW },
+    })
+    const realCustom = makeProbe({
+      id: 'p-3',
+      seq: 3,
+      conceptIds: ['custom-hooks'],
+      kind: 'explain',
+      answer: { text: 'Extracts stateful logic with use* prefix', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Clear explanation', at: NOW },
+    })
+
+    const view = deriveGoalView({
+      goal: makeGoal(),
+      map,
+      probes: [gapClosures, claimedHooks, realCustom],
+    })
+    const hooks = view.concepts.find((c) => c.id === 'react-hooks')
+    const custom = view.concepts.find((c) => c.id === 'custom-hooks')
+
+    expect(hooks?.status).toBe('claimed')
+    expect(hooks?.blockedBy).toEqual(['js-closures'])
+    expect(custom?.status).toBe('shown')
+    expect(custom?.blockedBy).toBeUndefined()
+
+    const summary = formatContextSummary(view)
+    expect(summary).toContain('react-hooks=claimed(1,blocked:js-closures)')
+  })
+
+  it('lists multiple gap prerequisites in topological order and makes rule 2 skip blocked prerequisites', () => {
+    const map = makeMap(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'd', label: 'D' },
+        { id: 'c', label: 'C' },
+        { id: 'e', label: 'E' },
+      ],
+      [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'd', to: 'c' },
+        { from: 'c', to: 'e' },
+      ],
+    )
+    const gapA = makeProbe({
+      id: 'p-a',
+      seq: 1,
+      conceptIds: ['a'],
+      answer: { text: 'no', via: 'chat', at: NOW },
+      judgment: { verdict: 'gap', reason: 'Gap on A', at: NOW },
+    })
+    const gapC = makeProbe({
+      id: 'p-c',
+      seq: 2,
+      conceptIds: ['c'],
+      answer: { text: 'no', via: 'chat', at: NOW },
+      judgment: { verdict: 'gap', reason: 'Gap on C', at: NOW },
+    })
+
+    const view = deriveGoalView({ goal: makeGoal(), map, probes: [gapA, gapC] })
+    expect(view.phase).toBe('diagnosing')
+    // b is blocked by a, so rule 2 skips b and selects unblocked prerequisite d of gap c
+    expect(view.concepts.find((x) => x.id === 'b')?.blockedBy).toEqual(['a'])
+    expect(view.concepts.find((x) => x.id === 'e')?.blockedBy).toEqual(['a', 'c'])
+    expect(view.nextFocus).toEqual({
+      conceptId: 'd',
+      label: 'D',
+      reason: 'gap-prerequisite',
+    })
+  })
+
+  it('adds protocol resume reminder to summary when tutorSilent is true', () => {
+    const map = makeMap([{ id: 'http-headers', label: 'HTTP Headers' }])
+    const view = deriveGoalView({ goal: makeGoal(), map, probes: [] })
+    const silentSummary = formatContextSummary({ ...view, tutorSilent: true }, { silentMessageCount: 4 })
+    expect(silentSummary).toContain(
+      'Learner has sent 4 messages without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.',
+    )
+
+    const normalSummary = formatContextSummary(view)
+    expect(normalSummary).not.toContain('without any tutor_* tool call')
+  })
 })
 
 describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => {

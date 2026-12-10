@@ -9,6 +9,7 @@ import type { ToolActivationContext, ToolDefinition, ToolRunContext } from '@dee
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from '../src/host/store.js'
+import { STOP_RETRY_HINT } from '../src/host/tutor/guard.js'
 import { createTutorTools, tutorToolActivation } from '../src/host/tutor/tools.js'
 
 const cleanupDirs: string[] = []
@@ -238,5 +239,154 @@ describe('tutor_* tools validation and rejection rules', () => {
         locale: 'en',
       }),
     ).rejects.toThrow(/already linked/)
+  })
+
+  it('requires non-empty misconception when verdict is misconception, stores it in Evidence, and includes blockedBy in tutor_state', async () => {
+    const { store } = await setupStorage()
+    const tools = createTutorTools(store)
+    const stateTool = toolByName(tools, 'tutor_state')
+    const mapTool = toolByName(tools, 'tutor_map')
+    const askTool = toolByName(tools, 'tutor_ask')
+    const judgeTool = toolByName(tools, 'tutor_judge')
+
+    const exec = fakeExec('sess-mis')
+    const initial = await store.createGoalForSession({ sessionId: 'sess-mis', text: 'HTTP', locale: 'en' })
+    const goalId = initial.goal.id
+
+    await mapTool.execute(
+      {
+        expectedRev: 0,
+        ops: [
+          { op: 'add', id: 'headers', label: 'Headers' },
+          { op: 'add', id: 'etag', label: 'ETag' },
+          { op: 'link', from: 'headers', to: 'etag' },
+        ],
+      },
+      exec,
+    )
+
+    const ask1 = (await askTool.execute(
+      { conceptIds: ['headers'], kind: 'explain', question: 'What is a header?', intent: 'check' },
+      exec,
+    )) as { probeId: string }
+    await store.recordAnswer(goalId, ask1.probeId, {
+      text: 'Headers are stored in localStorage',
+      via: 'chat',
+      at: new Date().toISOString(),
+    })
+
+    // Missing or blank misconception rejected with field path
+    await expect(
+      judgeTool.execute({ probeId: ask1.probeId, verdict: 'misconception', reason: 'Wrong model' }, exec),
+    ).rejects.toThrow(/misconception:/)
+    await expect(
+      judgeTool.execute(
+        { probeId: ask1.probeId, verdict: 'misconception', reason: 'Wrong model', misconception: '   ' },
+        exec,
+      ),
+    ).rejects.toThrow(/misconception:/)
+
+    // Valid misconception succeeds and propagates into Evidence.misconception
+    await judgeTool.execute(
+      {
+        probeId: ask1.probeId,
+        verdict: 'misconception',
+        reason: 'Confused HTTP headers with browser storage',
+        misconception: 'Thinks HTTP headers are stored in localStorage',
+      },
+      exec,
+    )
+    const viewAfterMis = store.goalView(goalId)
+    expect(viewAfterMis?.concepts.find((c) => c.id === 'headers')?.evidence[0]?.misconception).toBe(
+      'Thinks HTTP headers are stored in localStorage',
+    )
+
+    // Follow-up judged gap blocks downstream etag and appears in tutor_state compactView
+    const ask2 = (await askTool.execute(
+      { conceptIds: ['headers'], kind: 'explain', question: 'Give an example HTTP header.', intent: 'follow-up' },
+      exec,
+    )) as { probeId: string }
+    await store.recordAnswer(goalId, ask2.probeId, {
+      text: 'I do not know',
+      via: 'chat',
+      at: new Date().toISOString(),
+    })
+    // Extra misconception on non-misconception verdict is ignored
+    await judgeTool.execute(
+      { probeId: ask2.probeId, verdict: 'gap', reason: 'Did not know', misconception: 'should be ignored' },
+      exec,
+    )
+    expect(store.goalView(goalId)?.concepts.find((c) => c.id === 'headers')?.evidence[1]?.misconception).toBeUndefined()
+
+    const stateRes = (await stateTool.execute({}, exec)) as {
+      concepts: Array<{ id: string; status: string; blockedBy?: string[] }>
+    }
+    const etag = stateRes.concepts.find((c) => c.id === 'etag')
+    expect(etag?.status).toBe('unprobed')
+    expect(etag?.blockedBy).toEqual(['headers'])
+  })
+
+  it('appends stop-retry hint on the 3rd consecutive failure per (session, tool), resets on success, and isolates sessions/tools', async () => {
+    const { store } = await setupStorage()
+    const tools = createTutorTools(store)
+    const mapTool = toolByName(tools, 'tutor_map')
+    const intakeTool = toolByName(tools, 'tutor_intake')
+
+    const execA = fakeExec('sess-a')
+    const execB = fakeExec('sess-b')
+    await store.createGoalForSession({ sessionId: 'sess-a', text: 'Goal A', locale: 'en' })
+    await store.createGoalForSession({ sessionId: 'sess-b', text: 'Goal B', locale: 'en' })
+
+    const badMap = { expectedRev: 99, ops: [{ op: 'add', id: 'c1', label: 'C1' }] }
+
+    // Failures 1 & 2 on (sess-a, tutor_map): no stop hint yet
+    await expect(mapTool.execute(badMap, execA)).rejects.toThrow(/expectedRev/)
+    try {
+      await mapTool.execute(badMap, execA)
+      throw new Error('expected failure')
+    } catch (err) {
+      expect((err as Error).message).not.toContain(STOP_RETRY_HINT)
+    }
+
+    // Separate session and separate tool do not share the counter
+    try {
+      await mapTool.execute(badMap, execB)
+      throw new Error('expected failure')
+    } catch (err) {
+      expect((err as Error).message).not.toContain(STOP_RETRY_HINT)
+    }
+    try {
+      await intakeTool.execute({}, execA)
+      throw new Error('expected failure')
+    } catch (err) {
+      expect((err as Error).message).not.toContain(STOP_RETRY_HINT)
+    }
+
+    // 3rd consecutive failure on (sess-a, tutor_map) includes STOP_RETRY_HINT
+    try {
+      await mapTool.execute(badMap, execA)
+      throw new Error('expected failure')
+    } catch (err) {
+      const msg = (err as Error).message
+      expect(msg).toContain('expectedRev')
+      expect(msg).toContain(STOP_RETRY_HINT)
+    }
+
+    // 4th consecutive failure keeps STOP_RETRY_HINT
+    try {
+      await mapTool.execute(badMap, execA)
+      throw new Error('expected failure')
+    } catch (err) {
+      expect((err as Error).message).toContain(STOP_RETRY_HINT)
+    }
+
+    // A successful call resets the counter to 0
+    await mapTool.execute({ expectedRev: 0, ops: [{ op: 'add', id: 'c1', label: 'C1' }] }, execA)
+    try {
+      await mapTool.execute(badMap, execA)
+      throw new Error('expected failure')
+    } catch (err) {
+      expect((err as Error).message).not.toContain(STOP_RETRY_HINT)
+    }
   })
 })

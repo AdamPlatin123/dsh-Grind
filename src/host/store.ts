@@ -17,7 +17,7 @@ import type {
   Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale,
   Probe, SessionLink, Verdict,
 } from '../model/schema.js'
-import { deriveGoalView, findPendingProbe } from '../model/derive.js'
+import { deriveGoalView, findPendingProbe, TUTOR_SILENT_THRESHOLD } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
 import { applyMapOperations, StoreError, validateAskAgainstView } from './store-ops.js'
 import type { AskInput, JudgeInput, MapOp } from './store-ops.js'
@@ -49,6 +49,8 @@ const makeId = (prefix: string): string => `${prefix}-${randomUUID().replace(/-/
 export class DtutorStore {
   private readonly domain: DtutorDomain
   private writeChain: Promise<void> = Promise.resolve()
+  /** 各会话在 diagnosing 阶段连续收到学习者消息、中间无 tutor_* 工具调用的计数（仅放内存，宿主重启清零）。 */
+  private readonly silentMessageCounts = new Map<string, number>()
 
   constructor(domain: DtutorDomain) {
     this.domain = domain
@@ -92,7 +94,34 @@ export class DtutorStore {
 
   goalViewForSession(sessionId: string): GoalView | undefined {
     const link = this.getSessionLink(sessionId)
-    return link === undefined ? undefined : this.goalView(link.goalId)
+    if (link === undefined) return undefined
+    const view = this.goalView(link.goalId)
+    if (view === undefined) return undefined
+    if (view.phase === 'diagnosing' && this.getTutorSilentCount(sessionId) >= TUTOR_SILENT_THRESHOLD) {
+      return { ...view, tutorSilent: true }
+    }
+    return view
+  }
+
+  /** 读取该会话当前的导师沉默消息计数（内存计数，宿主重启清零）。 */
+  getTutorSilentCount(sessionId: string): number {
+    return this.silentMessageCounts.get(sessionId) ?? 0
+  }
+
+  /** 收到学习者本人消息时调用：仅对已绑定且处于 diagnosing 阶段的会话加 1。 */
+  recordLearnerMessage(sessionId: string): number {
+    const link = this.getSessionLink(sessionId)
+    if (link === undefined) return 0
+    const view = this.goalView(link.goalId)
+    if (view === undefined || view.phase !== 'diagnosing') return 0
+    const next = (this.silentMessageCounts.get(sessionId) ?? 0) + 1
+    this.silentMessageCounts.set(sessionId, next)
+    return next
+  }
+
+  /** 该会话发生任意一次 tutor_* 工具调用（成败都算）时清零沉默计数。 */
+  resetTutorSilent(sessionId: string): void {
+    this.silentMessageCounts.delete(sessionId)
   }
 
   createGoalForSession(input: {

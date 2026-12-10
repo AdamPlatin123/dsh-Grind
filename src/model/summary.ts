@@ -31,13 +31,25 @@ export function nextHint(view: GoalView): string {
   return 'A blueprint draft exists. Wait for the learner to review, edit, or confirm it on the board.'
 }
 
+/** 诊断中学习者连续发送多少条消息、导师未调任何 tutor_* 工具时触发沉默提示。 */
+export const TUTOR_SILENT_THRESHOLD = 3
+
 /** 放进 systemPrompt.context 的精简状态摘要（每步刷新，只保留最近 3 题防膨胀）。 */
-export function formatContextSummary(view: GoalView): string {
+export function formatContextSummary(
+  view: GoalView,
+  options?: { readonly silentMessageCount?: number },
+): string {
   const lines: string[] = [
     '[Diagnostic Tutor State]',
     `Goal (${view.goal.id}): ${view.goal.text}`,
     `Locale: ${view.goal.locale} | Phase: ${view.phase} | Probes: ${view.probeCount}/${view.maxProbes} | Map rev: ${view.mapRev}`,
   ]
+  if (view.tutorSilent) {
+    const count = options?.silentMessageCount ?? TUTOR_SILENT_THRESHOLD
+    lines.push(
+      `Learner has sent ${count} messages without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.`,
+    )
+  }
   if (view.missingIntake.length > 0) {
     lines.push(`Missing self-report intake: ${view.missingIntake.join(', ')}`)
   }
@@ -57,7 +69,13 @@ export function formatContextSummary(view: GoalView): string {
   const active = view.concepts.filter((c) => !c.archived)
   if (active.length > 0) {
     lines.push(
-      `Concepts (${active.length}): ${active.map((c) => `${c.id}=${c.status}(${c.probeCount})`).join(', ')}`,
+      `Concepts (${active.length}): ${active
+        .map((c) => {
+          const blocked =
+            c.blockedBy !== undefined && c.blockedBy.length > 0 ? `,blocked:${c.blockedBy.join('+')}` : ''
+          return `${c.id}=${c.status}(${c.probeCount}${blocked})`
+        })
+        .join(', ')}`,
     )
   }
   const recent = view.probes.slice(-3)

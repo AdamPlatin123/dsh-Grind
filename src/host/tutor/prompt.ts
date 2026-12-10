@@ -50,7 +50,11 @@ export function registerTutorPrompt(systemPrompt: SystemPromptLike, store: Dtuto
       const sessionId = assemblyCtx.agent?.id === undefined ? undefined : String(assemblyCtx.agent.id)
       if (sessionId === undefined) return ''
       const view = store.goalViewForSession(sessionId)
-      return view === undefined ? '' : formatContextSummary(view)
+      if (view === undefined) return ''
+      const silentCount = store.getTutorSilentCount(sessionId)
+      return silentCount > 0
+        ? formatContextSummary(view, { silentMessageCount: silentCount })
+        : formatContextSummary(view)
     },
   })
 

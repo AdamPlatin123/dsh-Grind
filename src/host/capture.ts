@@ -63,6 +63,7 @@ export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => voi
     if (parsed === null) return
 
     const sessionId = String(session.id)
+    store.recordLearnerMessage(sessionId)
     const clipped = parsed.text.length > 4000 ? parsed.text.slice(0, 4000) : parsed.text
     void store
       .recordAnswerForSession(sessionId, {
