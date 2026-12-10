@@ -1,17 +1,20 @@
 /**
- * M0 极简白板视图：只展示服务端算好的 `GoalView`。
+ * 极简白板视图：只展示服务端算好的 `GoalView`。
  *
  * - 未开始时显示 `IntakeForm`；读取报错且无缓存视图时显示错误与刷新按钮，不误弹开始表单。
- * - 已开始时列出知识点、状态（无百分比）以及每条状态对应的原话证据；
+ * - 诊断中：导师沉默提示（`tutorSilent`）、阶段与「已问 N 题 · 最多 M 题」、结束诊断按钮、
+ *   待回答 / 待判定提示，以及展开显示原话证据的知识点列表（无百分比）；
  *   点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
+ * - 诊断结束后：最上方是 `DiagnosisResult`（结束原因、各状态数量、按状态分组的可展开卡片）。
  */
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import { answerProbe, endDiagnosis, refreshGoal, useGoalState } from '../data.js'
-import { phaseLabel, useText } from '../text.js'
+import { phaseLabel, progressLabel, useText } from '../text.js'
 import { ConceptCard } from './concept-card.js'
+import { DiagnosisResult } from './diagnosis-result.js'
 import { IntakeForm } from './intake.js'
 
 export interface BoardViewProps {
@@ -22,7 +25,8 @@ export interface BoardViewProps {
   readonly onOpenEmbedded?: () => void
 }
 
-function GoalBoard({
+/** 已开始学习的白板主体（导出给测试直接渲染）。 */
+export function GoalBoard({
   sessionId,
   view,
 }: {
@@ -37,6 +41,10 @@ function GoalBoard({
 
   const activeConcepts = view.concepts.filter((c) => !c.archived)
   const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
+  const done = view.diagnosisComplete
+  // 待回答 / 待判定提示只在诊断中出现；学习者结束诊断后不再催答
+  const pendingProbe = done ? null : view.pendingProbe
+  const unjudgedProbe = done ? null : view.unjudgedProbe
 
   const handleEnd = async (): Promise<void> => {
     setEnding(true)
@@ -65,12 +73,22 @@ function GoalBoard({
     }
   }
 
+  if (done) {
+    return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} />
+  }
+
   return (
     <>
+      {view.tutorSilent === true && (
+        <div className="dt2-banner dt2-banner-warn" role="status" data-dt2-tutor-silent="">
+          {copy.tutorSilentNotice}
+        </div>
+      )}
+
       <div className="dt2-row" data-dt2-phase={view.phase}>
         <span className="dt2-badge">{phaseLabel(copy, view.phase)}</span>
-        <span className="dt2-muted">
-          {copy.probesLabel}: {view.probeCount} / {view.maxProbes}
+        <span className="dt2-muted" data-dt2-progress="">
+          {progressLabel(copy, view.probeCount, view.maxProbes)}
         </span>
         {view.phase === 'diagnosing' && (
           <button
@@ -88,20 +106,20 @@ function GoalBoard({
       {actionError !== null && <p className="dt2-error" role="alert">{actionError}</p>}
       {actionNotice !== null && <p className="dt2-muted" role="status" data-dt2-not-prompted="">{actionNotice}</p>}
 
-      {view.pendingProbe !== null && (
-        <section className="dt2-banner" data-dt2-pending={view.pendingProbe.id}>
-          <strong>{copy.pendingBanner} (#{view.pendingProbe.seq})</strong>
-          <div>{view.pendingProbe.question}</div>
-          {view.pendingProbe.options && view.pendingProbe.options.length > 0 ? (
+      {pendingProbe !== null && (
+        <section className="dt2-banner" data-dt2-pending={pendingProbe.id}>
+          <strong>{copy.pendingBanner} (#{pendingProbe.seq})</strong>
+          <div>{pendingProbe.question}</div>
+          {pendingProbe.options && pendingProbe.options.length > 0 ? (
             <div className="dt2-options">
-              {view.pendingProbe.options.map((opt, idx) => (
+              {pendingProbe.options.map((opt, idx) => (
                 <button
-                  key={`${view.pendingProbe!.id}-${idx}`}
+                  key={`${pendingProbe.id}-${idx}`}
                   type="button"
                   className="dt2-option-btn"
                   data-dt2-board-option={idx}
                   disabled={answering}
-                  onClick={() => { void handleQuickOption(view.pendingProbe!.id, idx, opt) }}
+                  onClick={() => { void handleQuickOption(pendingProbe.id, idx, opt) }}
                 >
                   {opt}
                 </button>
@@ -113,24 +131,21 @@ function GoalBoard({
         </section>
       )}
 
-      {view.pendingProbe === null && view.unjudgedProbe !== null && (
-        <section className="dt2-banner" data-dt2-unjudged={view.unjudgedProbe.id}>
+      {pendingProbe === null && unjudgedProbe !== null && (
+        <section className="dt2-banner" data-dt2-unjudged={unjudgedProbe.id}>
           <strong>{copy.unjudgedBanner}</strong>
-          <p className="dt2-quote">{view.unjudgedProbe.answer?.text}</p>
+          <p className="dt2-quote">{unjudgedProbe.answer?.text}</p>
         </section>
       )}
 
       <section className="dt2-list">
-        <h3 className="dt2-title">{copy.conceptsTitle}</h3>
+        <h2 className="dt2-title">{copy.conceptsTitle}</h2>
         {activeConcepts.length === 0 ? (
           <p className="dt2-muted">{copy.conceptsEmpty}</p>
         ) : (
-          activeConcepts.map((concept) => {
-            const prereqLabels = view.edges
-              .filter((e) => e.to === concept.id)
-              .map((e) => labelById.get(e.from) ?? e.from)
-            return <ConceptCard key={concept.id} concept={concept} prereqLabels={prereqLabels} />
-          })
+          activeConcepts.map((concept) => (
+            <ConceptCard key={concept.id} concept={concept} edges={view.edges} labelById={labelById} />
+          ))
         )}
       </section>
     </>

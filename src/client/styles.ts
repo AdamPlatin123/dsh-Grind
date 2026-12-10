@@ -215,6 +215,68 @@ export const STYLES = `
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.dt2-answer {
+  padding-left: 8px;
+  border-left: 2px solid ${BORDER};
+}
+.dt2-line {
+  display: block;
+  margin: 0;
+}
+.dt2-key {
+  margin-right: 6px;
+  color: var(--dsw-alias-label-secondary, #636c76);
+}
+.dt2-banner-warn {
+  border-color: #b7791f;
+}
+.dt2-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dt2-result-counts {
+  margin: 0;
+  font-weight: 600;
+}
+.dt2-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dt2-group-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dt2-concept {
+  display: block;
+}
+.dt2-concept-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.dt2-concept-summary::-webkit-details-marker {
+  display: none;
+}
+.dt2-concept-summary .dt2-concept-name::before {
+  content: '▸';
+  display: inline-block;
+  width: 1.1em;
+  color: var(--dsw-alias-label-secondary, #636c76);
+}
+.dt2-concept[open] .dt2-concept-name::before {
+  content: '▾';
+}
+.dt2-concept-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
 .dt2-empty {
   margin: auto;
   padding: 20px;

@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import type { ProbeKind } from '../../model/schema.js'
 import { answerProbe, refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
-import { kindLabel, useText } from '../text.js'
+import { fieldLabel, kindLabel, useText } from '../text.js'
 import { matchStoredProbe, resolveConceptLabels } from './toolview-helpers.js'
 
 export interface QuestionCardBodyProps {
@@ -125,7 +125,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
       {answered !== undefined ? (
         <div className="dt2-evidence">
           <p className="dt2-quote">
-            <strong>{copy.yourAnswerLabel}:</strong> {answered.text}
+            <strong>{fieldLabel(copy, copy.yourAnswerLabel)}</strong> {answered.text}
           </p>
         </div>
       ) : (

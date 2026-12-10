@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
-import type { ConceptStatus, GoalPhase } from '../model/derive.js'
+import type { ConceptStatus, DiagnosisCompleteReason, GoalPhase } from '../model/derive.js'
 import type { Locale, ProbeKind, Verdict } from '../model/schema.js'
 import type { HostLocaleService } from './host-types.js'
 
@@ -43,21 +43,39 @@ const EN = {
   notPromptedNote: 'Goal saved. Send any message in the chat if the tutor did not wake automatically.',
 
   // Goal view & diagnosis
-  probesLabel: 'Questions',
+  progressLabel: 'Questions asked: {n} · at most {max}',
   endDiagnosis: 'End diagnosis',
   endingDiagnosis: 'Ending…',
   pendingBanner: 'Waiting for your answer',
   unjudgedBanner: 'Answer captured — tutor is evaluating…',
   replyInChatHint: 'Reply in the chat on the right, or pick an option on the question card.',
+  tutorSilentNotice: 'The tutor’s last few replies didn’t record anything for the diagnosis. You can remind it in the chat to keep asking questions, or click “End diagnosis”.',
   conceptsTitle: 'Knowledge Map (Evidence-based)',
   conceptsEmpty: 'Waiting for the tutor to draft the initial concept map…',
   prerequisitesLabel: 'Prereqs',
+  blockedNote: 'Not tested for now: it builds on {names}, which you don’t know yet.',
+  quotedName: '“{name}”',
+  listSeparator: ', ',
   evidenceEmpty: 'No recorded evidence yet.',
+  fieldFormat: '{label}:',
+  questionLabel: 'Question',
   yourAnswerLabel: 'Your answer',
   viaChat: 'chat',
   viaCard: 'card',
-  reasonLabel: 'Note',
-  selfReportNote: 'Self-report only — not proven mastery.',
+  tutorVerdictLabel: 'Tutor’s judgment',
+  reasonLabel: 'Reason',
+  misconceptionLabel: 'Misconception',
+  selfReportNote: 'Self-report only — it doesn’t count as knowing it.',
+
+  // Diagnosis result (no percentages, no scores)
+  resultTitle: 'Diagnosis results',
+  resultReasonLearnerEnded: 'You ended the diagnosis. Questions asked: {n}.',
+  resultReasonMaxProbes: 'All {max} questions have been asked, so the diagnosis stopped here.',
+  resultReasonAllCovered: 'Every concept has been asked about. Questions asked: {n}.',
+  resultReasonDone: 'The diagnosis has finished. Questions asked: {n}.',
+  resultRouteNext: 'Your learning route comes in the next step. For now, open any concept below to see each question, your own words, and why the tutor judged it that way.',
+  resultGroupTitle: '{label} ({n})',
+  resultEmpty: 'No concepts were recorded in this diagnosis.',
 
   // Phases
   phase_intake: 'Intake',
@@ -67,12 +85,12 @@ const EN = {
   phase_confirmed: 'Confirmed',
 
   // Concept statuses (no percentages)
-  status_shown: 'Shown',
+  status_shown: 'Demonstrated',
   status_partial: 'Partial',
   status_gap: 'Gap',
   status_misconception: 'Misconception',
   status_claimed: 'Self-reported',
-  status_unprobed: 'Unprobed',
+  status_unprobed: 'Not tested yet',
 
   // Probe kinds
   kind_explain: 'Explain',
@@ -99,7 +117,7 @@ const EN = {
   askAnswered: 'Answered',
   askWaiting: 'Answer in chat below or pick an option',
   judgeCardTitle: 'Diagnosis Recorded',
-  judgeDowngraded: 'Self-rate recorded as Self-reported (never Shown)',
+  judgeDowngraded: 'Self-rate recorded as Self-reported (never Demonstrated)',
 } as const
 
 type CopyMap = { readonly [K in keyof typeof EN]: string }
@@ -134,21 +152,38 @@ const ZH: CopyMap = {
   startingButton: '正在启动…',
   notPromptedNote: '目标已保存；如果导师没有自动开口，请在对话里发一句消息。',
 
-  probesLabel: '已提问',
+  progressLabel: '已问 {n} 题 · 最多 {max} 题',
   endDiagnosis: '结束诊断',
   endingDiagnosis: '正在结束…',
   pendingBanner: '等待你的回答',
   unjudgedBanner: '已记录你的回答，导师正在评估…',
   replyInChatHint: '可以直接在右侧对话里回答，或点击题目卡片上的选项。',
+  tutorSilentNotice: '导师最近几次回复都没有记录诊断。可以在对话里提醒它继续出题，或者点「结束诊断」。',
   conceptsTitle: '知识点状态（只基于真实回答）',
   conceptsEmpty: '等待导师建立初始知识点地图…',
   prerequisitesLabel: '前置',
+  blockedNote: '暂不测：前置{names}还不会。',
+  quotedName: '「{name}」',
+  listSeparator: '、',
   evidenceEmpty: '还没有真实作答记录。',
+  fieldFormat: '{label}：',
+  questionLabel: '题目',
   yourAnswerLabel: '你的原话',
   viaChat: '对话回答',
   viaCard: '卡片选择',
-  reasonLabel: '判定依据',
-  selfReportNote: '仅自述，不代表已掌握。',
+  tutorVerdictLabel: '导师判定',
+  reasonLabel: '理由',
+  misconceptionLabel: '误解',
+  selfReportNote: '只是自述，不算会。',
+
+  resultTitle: '诊断结果',
+  resultReasonLearnerEnded: '你点了「结束诊断」，一共问了 {n} 题。',
+  resultReasonMaxProbes: '已经问满 {max} 题，诊断到这里结束。',
+  resultReasonAllCovered: '每个知识点都问到了，一共问了 {n} 题。',
+  resultReasonDone: '诊断已结束，一共问了 {n} 题。',
+  resultRouteNext: '学习路线下一步再定。现在可以点开下面的知识点，看看每道题、你的原话和导师的理由。',
+  resultGroupTitle: '{label}（{n} 个）',
+  resultEmpty: '这次诊断没有记录任何知识点。',
 
   phase_intake: '了解目标',
   phase_diagnosing: '诊断追问中',
@@ -156,12 +191,12 @@ const ZH: CopyMap = {
   phase_blueprint_draft: '大纲草稿',
   phase_confirmed: '已确认',
 
-  status_shown: '已证明会',
+  status_shown: '会',
   status_partial: '部分会',
   status_gap: '不会',
   status_misconception: '有误解',
-  status_claimed: '仅自述',
-  status_unprobed: '未探查',
+  status_claimed: '只有自述',
+  status_unprobed: '还没测',
 
   kind_explain: '解释',
   kind_apply: '应用',
@@ -175,7 +210,7 @@ const ZH: CopyMap = {
   verdict_gap: '不会',
   verdict_misconception: '有误解',
   verdict_skipped: '跳过',
-  verdict_claimed: '仅自述',
+  verdict_claimed: '只有自述',
 
   askCardTitle: '诊断提问',
   askToolSummary: '已出一道诊断题',
@@ -185,7 +220,7 @@ const ZH: CopyMap = {
   askAnswered: '已作答',
   askWaiting: '可在下方对话回复，或点击卡片选项',
   judgeCardTitle: '已记录诊断判断',
-  judgeDowngraded: '自评题已按规则记为「仅自述」',
+  judgeDowngraded: '自评题已按规则记为「只有自述」',
 }
 
 export type Copy = CopyMap
@@ -282,8 +317,54 @@ export function verdictLabel(copy: Copy, verdict: Verdict): string {
   }
 }
 
+/**
+ * 把文案模板里的 `{key}` 换成对应的值。用函数做替换，知识点名称等值里的 `$` 不会被当成特殊写法；
+ * 填进去的值也不会被再次替换。
+ */
+function fill(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (whole: string, key: string) =>
+    Object.hasOwn(values, key) ? String(values[key]) : whole,
+  )
+}
+
 export function askToolSummaryLabel(copy: Copy, seq: number | undefined): string {
-  return seq !== undefined ? copy.askToolSummarySeq.replace('{n}', String(seq)) : copy.askToolSummary
+  return seq !== undefined ? fill(copy.askToolSummarySeq, { n: seq }) : copy.askToolSummary
+}
+
+/** 字段标签后的冒号按语言来：「题目：」「Question:」。 */
+export function fieldLabel(copy: Copy, label: string): string {
+  return fill(copy.fieldFormat, { label })
+}
+
+/** 诊断进度：「已问 N 题 · 最多 M 题」（不写成分数或百分比）。 */
+export function progressLabel(copy: Copy, asked: number, max: number): string {
+  return fill(copy.progressLabel, { n: asked, max })
+}
+
+/** 诊断结束原因的一句话。 */
+export function resultReasonLabel(
+  copy: Copy,
+  reason: DiagnosisCompleteReason | undefined,
+  asked: number,
+  max: number,
+): string {
+  switch (reason) {
+    case 'learner-ended': return fill(copy.resultReasonLearnerEnded, { n: asked })
+    case 'max-probes': return fill(copy.resultReasonMaxProbes, { max })
+    case 'all-covered': return fill(copy.resultReasonAllCovered, { n: asked })
+    default: return fill(copy.resultReasonDone, { n: asked })
+  }
+}
+
+/** 结果区分组标题：「不会（2 个）」。 */
+export function groupTitleLabel(copy: Copy, status: ConceptStatus, count: number): string {
+  return fill(copy.resultGroupTitle, { label: statusLabel(copy, status), n: count })
+}
+
+/** 「暂不测：前置「X」、「Y」还不会。」——只是暂时不问的说明，不是「不会」的判定。 */
+export function blockedNoteLabel(copy: Copy, prerequisiteNames: readonly string[]): string {
+  const names = prerequisiteNames.map((name) => fill(copy.quotedName, { name })).join(copy.listSeparator)
+  return fill(copy.blockedNote, { names })
 }
 
 /** 绑定宿主 `ctx.locale` 服务与 `locale/change` 事件，卸载时自动清理。 */
