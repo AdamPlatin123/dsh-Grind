@@ -1,0 +1,209 @@
+/**
+ * M0 极简白板视图：只展示服务端算好的 `GoalView`。
+ *
+ * - 未开始时显示 `IntakeForm`；读取报错且无缓存视图时显示错误与刷新按钮，不误弹开始表单。
+ * - 已开始时列出知识点、状态（无百分比）以及每条状态对应的原话证据；
+ *   点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
+ */
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+
+import type { GoalView } from '../../model/derive.js'
+import { answerProbe, endDiagnosis, refreshGoal, useGoalState } from '../data.js'
+import { phaseLabel, useText } from '../text.js'
+import { ConceptCard } from './concept-card.js'
+import { IntakeForm } from './intake.js'
+
+export interface BoardViewProps {
+  readonly sessionId?: string | undefined
+  readonly variant: 'embedded' | 'mirror'
+  readonly onReturnToChat?: () => void
+  readonly onOpenMirror?: () => void
+  readonly onOpenEmbedded?: () => void
+}
+
+function GoalBoard({
+  sessionId,
+  view,
+}: {
+  readonly sessionId: string
+  readonly view: GoalView
+}): ReactNode {
+  const copy = useText()
+  const [ending, setEnding] = useState(false)
+  const [answering, setAnswering] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
+
+  const activeConcepts = view.concepts.filter((c) => !c.archived)
+  const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
+
+  const handleEnd = async (): Promise<void> => {
+    setEnding(true)
+    setActionError(null)
+    setActionNotice(null)
+    try {
+      await endDiagnosis(sessionId)
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setEnding(false)
+    }
+  }
+
+  const handleQuickOption = async (probeId: string, option: number, text: string): Promise<void> => {
+    setAnswering(true)
+    setActionError(null)
+    setActionNotice(null)
+    try {
+      const res = await answerProbe({ sessionId, probeId, option, text })
+      if (!res.prompted) setActionNotice(copy.notPromptedNote)
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAnswering(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="dt2-row" data-dt2-phase={view.phase}>
+        <span className="dt2-badge">{phaseLabel(copy, view.phase)}</span>
+        <span className="dt2-muted">
+          {copy.probesLabel}: {view.probeCount} / {view.maxProbes}
+        </span>
+        {view.phase === 'diagnosing' && (
+          <button
+            type="button"
+            className="dt2-btn"
+            data-dt2-action="end-diagnosis"
+            disabled={ending}
+            onClick={() => { void handleEnd() }}
+          >
+            {ending ? copy.endingDiagnosis : copy.endDiagnosis}
+          </button>
+        )}
+      </div>
+
+      {actionError !== null && <p className="dt2-error" role="alert">{actionError}</p>}
+      {actionNotice !== null && <p className="dt2-muted" role="status" data-dt2-not-prompted="">{actionNotice}</p>}
+
+      {view.pendingProbe !== null && (
+        <section className="dt2-banner" data-dt2-pending={view.pendingProbe.id}>
+          <strong>{copy.pendingBanner} (#{view.pendingProbe.seq})</strong>
+          <div>{view.pendingProbe.question}</div>
+          {view.pendingProbe.options && view.pendingProbe.options.length > 0 ? (
+            <div className="dt2-options">
+              {view.pendingProbe.options.map((opt, idx) => (
+                <button
+                  key={`${view.pendingProbe!.id}-${idx}`}
+                  type="button"
+                  className="dt2-option-btn"
+                  data-dt2-board-option={idx}
+                  disabled={answering}
+                  onClick={() => { void handleQuickOption(view.pendingProbe!.id, idx, opt) }}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="dt2-muted">{copy.replyInChatHint}</p>
+          )}
+        </section>
+      )}
+
+      {view.pendingProbe === null && view.unjudgedProbe !== null && (
+        <section className="dt2-banner" data-dt2-unjudged={view.unjudgedProbe.id}>
+          <strong>{copy.unjudgedBanner}</strong>
+          <p className="dt2-quote">{view.unjudgedProbe.answer?.text}</p>
+        </section>
+      )}
+
+      <section className="dt2-list">
+        <h3 className="dt2-title">{copy.conceptsTitle}</h3>
+        {activeConcepts.length === 0 ? (
+          <p className="dt2-muted">{copy.conceptsEmpty}</p>
+        ) : (
+          activeConcepts.map((concept) => {
+            const prereqLabels = view.edges
+              .filter((e) => e.to === concept.id)
+              .map((e) => labelById.get(e.from) ?? e.from)
+            return <ConceptCard key={concept.id} concept={concept} prereqLabels={prereqLabels} />
+          })
+        )}
+      </section>
+    </>
+  )
+}
+
+export function BoardView(props: BoardViewProps): ReactNode {
+  const { sessionId, variant, onReturnToChat, onOpenMirror, onOpenEmbedded } = props
+  const copy = useText()
+  const state = useGoalState(sessionId)
+
+  if (sessionId === undefined || sessionId.length === 0) {
+    return (
+      <div className="dt2-board" data-dt2-board={variant}>
+        <p className="dt2-empty">{copy.noSession}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="dt2-board" data-dt2-board={variant} data-dt2-session={sessionId}>
+      <header className="dt2-head">
+        <div>
+          <h1 className="dt2-title">{state.view ? state.view.goal.text : copy.boardHeading}</h1>
+          <p className="dt2-muted">{copy.boardHeading}</p>
+        </div>
+        <div className="dt2-row">
+          <button
+            type="button"
+            className="dt2-btn"
+            data-dt2-action="refresh"
+            onClick={() => { void refreshGoal(sessionId) }}
+          >
+            {copy.refresh}
+          </button>
+          {variant === 'embedded' && onReturnToChat && (
+            <button type="button" className="dt2-btn" data-dt2-action="return-chat" onClick={onReturnToChat}>
+              {copy.returnToChat}
+            </button>
+          )}
+          {variant === 'embedded' && onOpenMirror && (
+            <button type="button" className="dt2-btn" data-dt2-action="open-mirror" onClick={onOpenMirror}>
+              {copy.openMirror}
+            </button>
+          )}
+          {variant === 'mirror' && onOpenEmbedded && (
+            <button type="button" className="dt2-btn" data-dt2-action="open-embedded" onClick={onOpenEmbedded}>
+              {copy.openEmbedded}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {state.error !== null && state.view !== null && <p className="dt2-error" role="alert">{state.error}</p>}
+      {state.loading && state.view === null ? (
+        <p className="dt2-muted">{copy.loading}</p>
+      ) : state.error !== null && state.view === null ? (
+        <section className="dt2-card" data-dt2-load-error="">
+          <p className="dt2-error" role="alert">{state.error}</p>
+          <button
+            type="button"
+            className="dt2-btn"
+            data-dt2-action="retry-load"
+            onClick={() => { void refreshGoal(sessionId) }}
+          >
+            {copy.refresh}
+          </button>
+        </section>
+      ) : state.view === null ? (
+        <IntakeForm sessionId={sessionId} />
+      ) : (
+        <GoalBoard sessionId={sessionId} view={state.view} />
+      )}
+    </div>
+  )
+}

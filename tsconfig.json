@@ -27,9 +27,8 @@
     // typical machine — see docs/planning/PLAN.md 2.12 #16).
     "verbatimModuleSyntax": true,
 
-    "allowJs": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests"]
+  "include": ["src/host", "src/model", "src/client", "tests"]
 }
