@@ -68,7 +68,7 @@ export interface GoalView {
   readonly diagnosisComplete: boolean
   readonly diagnosisCompleteReason?: DiagnosisCompleteReason
   readonly nextFocus: NextFocus | null
-  /** 诊断中学习者连续发了几条消息、导师都没调用任何 tutor_* 工具时为 true（M1，白板据此如实提示）。 */
+  /** 诊断中连续多个学习者回合结束且未调用 tutor_* 工具时为 true（M1，白板据此如实提示）。 */
   readonly tutorSilent?: boolean
 }
 

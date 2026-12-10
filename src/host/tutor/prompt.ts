@@ -53,7 +53,7 @@ export function registerTutorPrompt(systemPrompt: SystemPromptLike, store: Dtuto
       if (view === undefined) return ''
       const silentCount = store.getTutorSilentCount(sessionId)
       return silentCount > 0
-        ? formatContextSummary(view, { silentMessageCount: silentCount })
+        ? formatContextSummary(view, { silentTurnCount: silentCount })
         : formatContextSummary(view)
     },
   })

@@ -1,21 +1,8 @@
-/**
- * 监听宿主 `session/event`，把学习者在对话里发出的真实回答记到当前未答的题上。
- *
- * 依据 rc.5 源码（dsh-api-session-controller/src/index.ts:243-244，
- * dsh-session/src/types.ts:309-315，dsh-llm/src/message.ts:139-147,162-164）：
- *   - 必须同时满足 `event.type === 'user/message'` 和 `event.data.source.kind === 'user'`；
- *   - 排除插件 followup（`source.kind === 'diagnostic-tutor'`）和运行时注入快照；
- *   - 消息 ID 在 `event.data.id`，正文块数组在 `event.data.content`。
- */
+/** 入队时绑定题目，领取后在宿主刷新本步提示词之前写入学习者的回答。 */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 
 import type { DtutorStore } from './store.js'
-
-export interface CapturedLearnerMessage {
-  readonly text: string
-  readonly messageId?: string
-}
 
 /** 从 dsh-llm 的 ContentBlock[] 中抽取纯文本。 */
 export function extractLearnerText(content: unknown): string {
@@ -35,54 +22,81 @@ export function extractLearnerText(content: unknown): string {
   return parts.join('\n').trim()
 }
 
-/**
- * 判定一条 session/event 是否为学习者本人发出的对话消息。
- * 同时要求 `event.type === 'user/message'` 和 `event.data.source.kind === 'user'`。
- */
-export function parseLearnerMessageEvent(event: unknown): CapturedLearnerMessage | null {
-  if (event === null || typeof event !== 'object') return null
-  const record = event as { type?: unknown; data?: unknown }
-  if (record.type !== 'user/message') return null
-  if (record.data === null || typeof record.data !== 'object') return null
-
-  const data = record.data as { id?: unknown; content?: unknown; source?: unknown }
-  if (data.source === null || typeof data.source !== 'object') return null
-  if ((data.source as { kind?: unknown }).kind !== 'user') return null
-
-  const text = extractLearnerText(data.content)
-  if (text.length === 0) return null
-
-  const messageId = typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined
-  return messageId === undefined ? { text } : { text, messageId }
-}
-
-/** 挂载回答捕获监听；返回 Cordis 卸载函数。 */
 export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => void {
-  return ctx.on('session/event', (session, event) => {
-    const parsed = parseLearnerMessageEvent(event)
-    if (parsed === null) return
+  const inbox = new Map<string, Map<string, string | null>>()
+  const awaitingTurnEnd = new Set<string>()
 
-    const sessionId = String(session.id)
-    store.recordLearnerMessage(sessionId)
-    const clipped = parsed.text.length > 4000 ? parsed.text.slice(0, 4000) : parsed.text
-    void store
-      .recordAnswerForSession(sessionId, {
-        text: clipped,
-        via: 'chat',
-        ...(parsed.messageId === undefined ? {} : { messageId: parsed.messageId }),
-        at: new Date().toISOString(),
-      })
-      .then((result) => {
-        if (result.recorded) {
-          ctx.logger.debug(
-            `[diagnostic-tutor] captured chat answer for probe ${result.probeId} (session ${sessionId})`,
-          )
+  const events = ctx.on('session/event', (session, event) => {
+    const id = String(session.id)
+    switch (event.type) {
+      case 'agent/inbox/spliced': {
+        const users = event.data.inserted.filter(message => message.source.kind === 'user')
+        if (!users.length) break
+        const pendingId = store.goalViewForSession(id)?.pendingProbe?.id ?? null
+        const entries = inbox.get(id) ?? new Map<string, string | null>()
+        // An edit or queue-to-steer move can reinsert the same message ID.
+        for (const message of users) {
+          if (!entries.has(message.id)) entries.set(message.id, pendingId)
         }
-      })
-      .catch((error: unknown) => {
-        ctx.logger.warn(
-          `[diagnostic-tutor] failed to record chat answer: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      })
+        inbox.set(id, entries)
+        break
+      }
+      case 'user/message':
+        if (event.data.source.kind === 'user' && store.goalViewForSession(id)?.phase === 'diagnosing') {
+          awaitingTurnEnd.add(id)
+        }
+        break
+      case 'tool/call':
+        if (event.data.name.startsWith('tutor_')) {
+          store.resetTutorSilent(id)
+          awaitingTurnEnd.delete(id)
+        }
+        break
+      case 'turn/end':
+        if (awaitingTurnEnd.delete(id) && ['completed', 'max-tokens'].includes(event.data.reason.kind)) {
+          store.finishSilentTurn(id)
+        }
+        break
+    }
   })
+
+  const discarded = ctx.on('agent/inbox/discarded', ({ agent, message }) => {
+    // rc.5 removes and reinserts a steered message synchronously with its original ID.
+    const entries = inbox.get(String(agent.id))
+    if (!entries) return
+    queueMicrotask(() => {
+      const stillQueued = [...(agent.inbox?.nextTurn ?? []), ...(agent.inbox?.nextStep ?? [])].some(m => m.id === message.id)
+      if (!stillQueued) entries.delete(message.id)
+    })
+  })
+
+  const capture = ctx.on('agent/pre-step', async (payload, next) => {
+    const id = String(payload.agent.id)
+    const entries = inbox.get(id)
+    try {
+      const decision = await next()
+      if (decision.kind !== 'enter' || !entries) return decision
+      for (const message of decision.messages) {
+        const probeId = entries.get(message.id)
+        if (message.source.kind !== 'user' || !probeId) continue
+        const text = extractLearnerText(message.content).slice(0, 4000)
+        if (text) {
+          await store.recordAnswerForSession(id, probeId, {
+            text, via: 'chat', messageId: message.id, at: new Date().toISOString(),
+          })
+        }
+      }
+      return decision
+    } finally {
+      for (const message of payload.messages) entries?.delete(message.id)
+    }
+  })
+
+  const closed = ctx.on('session/disposed', session => {
+    const id = String(session.id)
+    inbox.delete(id)
+    awaitingTurnEnd.delete(id)
+    store.resetTutorSilent(id)
+  })
+  return () => { events(); discarded(); capture(); closed() }
 }

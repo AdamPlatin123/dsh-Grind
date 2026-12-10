@@ -269,9 +269,9 @@ describe('blockedBy prerequisite inference and tutorSilent summary', () => {
   it('adds protocol resume reminder to summary when tutorSilent is true', () => {
     const map = makeMap([{ id: 'http-headers', label: 'HTTP Headers' }])
     const view = deriveGoalView({ goal: makeGoal(), map, probes: [] })
-    const silentSummary = formatContextSummary({ ...view, tutorSilent: true }, { silentMessageCount: 4 })
+    const silentSummary = formatContextSummary({ ...view, tutorSilent: true }, { silentTurnCount: 4 })
     expect(silentSummary).toContain(
-      'Learner has sent 4 messages without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.',
+      '4 learner turns ended without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.',
     )
 
     const normalSummary = formatContextSummary(view)

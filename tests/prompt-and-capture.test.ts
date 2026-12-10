@@ -11,7 +11,7 @@ import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { attachAnswerCapture, parseLearnerMessageEvent } from '../src/host/capture.js'
+import { attachAnswerCapture, extractLearnerText } from '../src/host/capture.js'
 import { API_PREFIX, createHttpHandler } from '../src/host/http.js'
 import { openDtutorStore } from '../src/host/store.js'
 import { registerTutorPrompt } from '../src/host/tutor/prompt.js'
@@ -100,69 +100,63 @@ describe('systemPrompt gating and dynamic context', () => {
   })
 })
 
-describe('capture.ts session/event listener', () => {
-  it('only accepts user/message with source.kind === "user" and ignores plugin followup/injected events', () => {
-    expect(
-      parseLearnerMessageEvent({
-        type: 'user/message',
-        data: { id: 'msg-1', source: { kind: 'user' }, content: [{ type: 'text', text: 'max-age sets freshness' }] },
-      }),
-    ).toEqual({ messageId: 'msg-1', text: 'max-age sets freshness' })
-
-    expect(
-      parseLearnerMessageEvent({
-        type: 'user/message',
-        data: { id: 'msg-2', source: { kind: 'diagnostic-tutor' }, content: [{ type: 'text', text: 'followup' }] },
-      }),
-    ).toBeNull()
-
-    expect(
-      parseLearnerMessageEvent({
-        type: 'assistant/message',
-        data: { id: 'msg-3', source: { kind: 'user' }, content: [{ type: 'text', text: 'nope' }] },
-      }),
-    ).toBeNull()
+describe('learner messages at inbox, pre-step and turn boundaries', () => {
+  it('extracts text blocks only, preserving their order', () => {
+    expect(extractLearnerText([{ type: 'text', text: ' one ' }, { type: 'image' }, { type: 'text', text: 'two' }])).toBe('one\ntwo')
+    expect(extractLearnerText(null)).toBe('')
   })
 
-  it('captures the next real learner chat message onto the pending probe so tutor_judge succeeds', async () => {
+  it('records only entered learner messages matched to the same probe at enqueue and write time', async () => {
     const { ctx, store } = await bootHarness()
     ctx.effect(() => attachAnswerCapture(ctx, store))
-
-    const view = await store.createGoalForSession({ sessionId: 'sess-cap', text: 'TCP', locale: 'en' })
+    ctx.effect(() => registerTutorPrompt(ctx.systemPrompt, store))
+    const id = 'sess-cap'
+    const message = (id: string, text: string, kind = 'user') => ({ id, source: { kind }, content: [{ type: 'text', text }] })
+    const enqueue = (msgs: ReturnType<typeof message>[], sessionId = id) => {
+      ctx.emit('session/event', { id: sessionId } as never, {
+        type: 'agent/inbox/spliced', data: { target: 'next-turn', start: 0, inserted: msgs },
+      } as never)
+    }
+    const step = (messages: ReturnType<typeof message>[], reject = false) => {
+      return ctx.waterfall('agent/pre-step', { agent: { id }, messages } as never, async () =>
+        reject ? { kind: 'reject' } : { kind: 'enter', messages: messages as never })
+    }
+    const view = await store.createGoalForSession({ sessionId: id, text: 'TCP', locale: 'en' })
     await store.applyMapOps(view.goal.id, 0, [{ op: 'add', id: 'syn-ack', label: 'Three-way handshake' }])
-    const { probe } = await store.createProbe(view.goal.id, 'sess-cap', {
-      conceptIds: ['syn-ack'],
-      kind: 'explain',
-      question: 'What are the 3 packets?',
-      intent: 'Check basics',
+    const ask = () => store.createProbe(view.goal.id, id, {
+      conceptIds: ['syn-ack'], kind: 'explain', question: 'What are the 3 packets?', intent: 'Check basics',
     })
+    const early = message('m-early', 'Sent while tutor is still preparing Q1')
+    enqueue([early])
+    const { probe } = await ask()
+    const other = message('m-other', 'Another session')
+    const plugin = message('m-plugin', 'plugin followup', 'diagnostic-tutor')
+    const snapshot = message('m-context', 'system reminder', 'runtime-context')
+    const rejected = message('m-reject', 'This step is rejected')
+    enqueue([other], 'sess-other')
+    enqueue([plugin, snapshot, rejected])
+    expect(await step([rejected], true)).toEqual({ kind: 'reject' })
+    await step([early, other, rejected, plugin, snapshot, message('m-restored', 'Old queue')])
+    expect(store.goalView(view.goal.id)?.pendingProbe?.id).toBe(probe.id)
 
-    // Plugin followup event must be ignored
-    ctx.emit('session/event', { id: 'sess-cap' } as never, {
-      type: 'user/message',
-      data: { id: 'm-plugin', source: { kind: 'diagnostic-tutor' }, content: [{ type: 'text', text: 'plugin wake' }] },
-    } as never)
-    await vi.waitFor(() => {
-      expect(store.goalView(view.goal.id)?.pendingProbe?.id).toBe(probe.id)
+    const reply = message('m-user', 'SYN, SYN-ACK, ACK')
+    const late = message('m-late', 'Also sent during Q1')
+    enqueue([reply, late])
+    expect(await step([reply])).toMatchObject({ kind: 'enter', messages: [reply] })
+    expect(store.goalView(view.goal.id)?.unjudgedProbe?.answer).toMatchObject({
+      text: 'SYN, SYN-ACK, ACK', via: 'chat', messageId: 'm-user',
     })
-
-    // Real learner message is captured
-    ctx.emit('session/event', { id: 'sess-cap' } as never, {
-      type: 'user/message',
-      data: { id: 'm-user', source: { kind: 'user' }, content: [{ type: 'text', text: 'SYN, SYN-ACK, ACK' }] },
-    } as never)
-    await vi.waitFor(() => {
-      const after = store.goalView(view.goal.id)
-      expect(after?.pendingProbe).toBeNull()
-      expect(after?.unjudgedProbe?.answer).toMatchObject({ text: 'SYN, SYN-ACK, ACK', via: 'chat', messageId: 'm-user' })
-    })
-
+    const assembled = await ctx.systemPrompt.assemble({ agent: { id } as never })
+    expect(renderContextSnapshot(assembled)).toContain(`Answered probe awaiting tutor_judge: ${probe.id}`)
     const judged = await store.judgeProbe(view.goal.id, {
-      probeId: probe.id,
-      verdict: 'solid',
-      reason: 'Named all three packets accurately',
+      probeId: probe.id, verdict: 'partial', reason: 'Named packets but did not explain them',
     })
-    expect(judged.storedVerdict).toBe('solid')
+    expect(judged.storedVerdict).toBe('partial')
+    // An unasked second concept keeps the diagnosis open for Q2.
+    await store.applyMapOps(view.goal.id, 1, [{ op: 'add', id: 'window', label: 'TCP window' }])
+    const second = await ask()
+    await step([late])
+    expect(store.goalView(view.goal.id)?.pendingProbe?.id).toBe(second.probe.id)
   })
 
   it('tracks tutorSilent during diagnosing, exposes it in GoalView/HTTP/context, resets on any tutor_* call, and ignores non-learning/non-diagnosing sessions', async () => {
@@ -184,13 +178,25 @@ describe('capture.ts session/event listener', () => {
       } as never)
     }
 
+    const endTurn = (sessionId: string, kind = 'completed') => {
+      ctx.emit('session/event', { id: sessionId } as never, {
+        type: 'turn/end', data: { reason: { kind } },
+      } as never)
+    }
+    const learnerTurn = (sessionId: string, id: string, text: string) => {
+      sendLearnerMsg(sessionId, id, text)
+      endTurn(sessionId)
+    }
+    const toolCall = (name: string) => {
+      ctx.emit('session/event', { id: 'sess-silent' } as never, { type: 'tool/call', data: { name } } as never)
+    }
     // 1. Non-learning session is not counted
-    for (let i = 1; i <= 4; i += 1) sendLearnerMsg('sess-ordinary', `ord-${i}`, `hi ${i}`)
+    for (let i = 1; i <= 4; i += 1) learnerTurn('sess-ordinary', `ord-${i}`, `hi ${i}`)
     expect(store.getTutorSilentCount('sess-ordinary')).toBe(0)
 
     // 2. Learning session in intake phase is not counted
     const initial = await store.createGoalForSession({ sessionId: 'sess-silent', text: 'HTTP', locale: 'en' })
-    for (let i = 1; i <= 3; i += 1) sendLearnerMsg('sess-silent', `in-${i}`, `intake ${i}`)
+    for (let i = 1; i <= 3; i += 1) learnerTurn('sess-silent', `in-${i}`, `intake ${i}`)
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
 
@@ -198,12 +204,25 @@ describe('capture.ts session/event listener', () => {
     await store.applyMapOps(initial.goal.id, 0, [{ op: 'add', id: 'headers', label: 'Headers' }])
     expect(store.goalViewForSession('sess-silent')?.phase).toBe('diagnosing')
 
+    for (const kind of ['aborted', 'error', 'blocked']) {
+      sendLearnerMsg('sess-silent', kind, 'incomplete')
+      endTurn('sess-silent', kind)
+      endTurn('sess-silent') // A later end without a learner message cannot count it.
+    }
+    expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     sendLearnerMsg('sess-silent', 'd-1', 'hello 1')
+    sendLearnerMsg('sess-silent', 'd-1b', 'another message in the same turn')
+    toolCall('other_tool')
+    endTurn('sess-silent', 'max-tokens')
+    expect(store.getTutorSilentCount('sess-silent')).toBe(1)
     sendLearnerMsg('sess-silent', 'd-2', 'hello 2')
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
 
-    // 3rd learner message triggers tutorSilent across store, HTTP /goal, and systemPrompt context
+    endTurn('sess-silent')
+    // The third learner turn must finish before any surface shows the notice.
     sendLearnerMsg('sess-silent', 'd-3', 'hello 3')
+    expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
+    endTurn('sess-silent')
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBe(true)
 
     const httpBefore = await invokeHttp(handler, { path: '/goal?sessionId=sess-silent' })
@@ -212,7 +231,7 @@ describe('capture.ts session/event listener', () => {
 
     const assembled = await ctx.systemPrompt.assemble({ agent: { id: 'sess-silent' } as never })
     expect(renderContextSnapshot(assembled)).toContain(
-      'Learner has sent 3 messages without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.',
+      '3 learner turns ended without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.',
     )
 
     // Any tutor_* tool call resets the counter (even a failing one, or a successful one)
@@ -227,7 +246,10 @@ describe('capture.ts session/event listener', () => {
       deferContext: () => {},
       concludeTurn: () => {},
     }
+    sendLearnerMsg('sess-silent', 'd-tool', 'please continue')
+    toolCall('tutor_state')
     await stateTool.execute({}, exec)
+    endTurn('sess-silent')
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
 
@@ -235,20 +257,19 @@ describe('capture.ts session/event listener', () => {
     expect((httpAfter.json.view as { tutorSilent?: boolean }).tutorSilent).toBeUndefined()
 
     // Failed tutor_* call also resets the silence counter
-    for (let i = 4; i <= 6; i += 1) sendLearnerMsg('sess-silent', `d-${i}`, `hello ${i}`)
+    for (let i = 4; i <= 6; i += 1) learnerTurn('sess-silent', `d-${i}`, `hello ${i}`)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBe(true)
     const mapTool = tools.find((t) => t.name === 'tutor_map')!
+    toolCall('tutor_map')
     await expect(mapTool.execute({ expectedRev: 99, ops: [] }, exec)).rejects.toThrow()
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
 
     // Non-diagnosing phase (ready-for-blueprint) does not count
     await store.endDiagnosisByLearner(initial.goal.id)
-    for (let i = 7; i <= 9; i += 1) sendLearnerMsg('sess-silent', `end-${i}`, `after ${i}`)
+    for (let i = 7; i <= 9; i += 1) learnerTurn('sess-silent', `end-${i}`, `after ${i}`)
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
-    // Flush queued capture checks before teardown closes the storage domain
-    await store.endDiagnosisByLearner(initial.goal.id)
   })
 })
 
@@ -257,6 +278,29 @@ describe('http.ts routes and trust fence', () => {
     origin: 'http://127.0.0.1:18732',
     'sec-fetch-site': 'same-origin',
   }
+
+  it('checks the host connection before reads and writes and accepts authenticated desktop forwarding', async () => {
+    const { store } = await bootHarness()
+    const prompt = vi.fn(() => ({ prompted: true }))
+    const requestRejection = vi.fn((req: IncomingMessage) => {
+      if (req.headers.host !== '127.0.0.1:18732') return 403
+      if (req.headers.cookie !== 'session=test') return 401
+      return undefined
+    })
+    const handler = createHttpHandler({ store, prompt, connection: { requestRejection } })
+    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end']) {
+      const method = path === '/goal' ? 'GET' : 'POST'
+      expect((await invokeHttp(handler, { method, path, headers: SAME_ORIGIN_HEADERS })).status).toBe(401)
+      expect((await invokeHttp(handler, { method, path, headers: { host: 'untrusted' } })).status).toBe(403)
+    }
+    expect(prompt).not.toHaveBeenCalled()
+    const started = await invokeHttp(handler, {
+      method: 'POST', path: '/start', headers: { cookie: 'session=test' },
+      body: { sessionId: 'desktop', goal: 'TCP' },
+    })
+    expect(started.status).toBe(200)
+    expect(requestRejection).toHaveBeenCalledTimes(9)
+  })
 
   it('blocks untrusted hosts, enforces same-origin write fence, and handles /start, /goal, /probes/answer, /diagnosis/end', async () => {
     const { store } = await bootHarness()

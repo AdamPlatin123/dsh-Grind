@@ -3,16 +3,17 @@
  *
  * - 只读服务端算好的 `GoalView`，界面绝不自己推算掌握状态或阶段。
  * - 修复旧版 `keepalive` 未透传给 `fetch` 的问题。
- * - 按 `sessionId` 缓存与订阅，仅在有活跃订阅者时轮询（2 秒一次），工具卡片渲染时可主动刷新。
+ * - 会话投影更新时刷新共享缓存。仅在有订阅者时轮询（10 秒一次，只作兜底：rc.5 实跑确认投影推送能到，出题到白板显示约 34 毫秒）。
  */
-import { useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
+import type { UseBoardProjection } from './host-types.js'
 import type { GoalView } from '../model/derive.js'
 import type { IntakeField, Locale } from '../model/schema.js'
 
 const BASE = '/diagnostic-tutor/api'
 const TIMEOUT_MS = 8000
-const POLL_MS = 2000
+const POLL_MS = 10000
 
 export interface SessionGoalSnapshot {
   readonly view: GoalView | null
@@ -157,15 +158,20 @@ function snapshotSession(sessionId: string | undefined): SessionGoalSnapshot {
 
 /** 订阅当前会话的 GoalView（空会话时返回空快照，不发请求）。 */
 export function useGoalState(sessionId: string | undefined): SessionGoalSnapshot {
-  const snap = useSyncExternalStore(
-    (onStoreChange) => subscribeSession(sessionId, onStoreChange),
-    () => snapshotSession(sessionId),
-    () => EMPTY_SNAPSHOT,
-  )
+  const subscribe = useCallback((listener: () => void) => subscribeSession(sessionId, listener), [sessionId])
+  return useSyncExternalStore(subscribe, () => snapshotSession(sessionId), () => EMPTY_SNAPSHOT)
+}
+
+/** 嵌入对话和镜像页都在 session 作用域。已有读取可能早于该事件，等它结束再取最新状态。 */
+export function useBoardSignal(sessionId: string, useProjection?: UseBoardProjection): number | undefined {
+  const rev = useProjection?.('dtutor')
   useEffect(() => {
-    if (sessionId !== undefined && sessionId.length > 0) void refreshGoal(sessionId)
-  }, [sessionId])
-  return snap
+    if (rev === undefined) return
+    const pending = getSlot(sessionId).inFlight
+    if (pending) void pending.then(() => refreshGoal(sessionId))
+    else void refreshGoal(sessionId)
+  }, [sessionId, rev])
+  return rev
 }
 
 /* ----------------------------------------------------------- 写操作路由 */

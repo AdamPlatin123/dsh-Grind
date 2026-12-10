@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-storage-domain'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 
+import { mountBoardSignal } from './board-signal.js'
 import { attachAnswerCapture } from './capture.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
@@ -49,12 +50,13 @@ export async function apply(ctx: Context): Promise<void> {
 
   ctx.effect(() => () => store.close())
 
-  // 挂接 HTTP 路由（本机回环信任围栏保护）
+  // 每次请求读取可选 connection，服务稍后就绪时同一组路由即可使用。
   const mountHttp = (targetCtx: Context, server: unknown): void => {
     if (!server) return
     targetCtx.effect(() =>
       registerHttp(server as WebServerLike, {
         store,
+        get connection() { return targetCtx.get('connection') },
         prompt: (sessionId, text) => promptSession(ctx, sessionId, text),
       }),
     )
@@ -74,7 +76,9 @@ export async function apply(ctx: Context): Promise<void> {
   if (systemPrompt) mountPrompt(ctx, systemPrompt)
   else ctx.inject(['systemPrompt'], (spCtx) => mountPrompt(spCtx, spCtx.get('systemPrompt')))
 
-  // 监听 session/event，捕获学习者在对话里的真实回答
+  mountBoardSignal(ctx)
+
+  // 入队时绑定题目，pre-step 中等待作答写入
   ctx.effect(() => attachAnswerCapture(ctx, store))
 
   // 注册 M0 的 5 个 tutor_* 工具（按步门控：仅绑定学习目标的会话可见）
