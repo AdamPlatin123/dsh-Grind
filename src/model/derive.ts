@@ -40,6 +40,11 @@ export interface ConceptView {
   readonly status: ConceptStatus
   readonly probeCount: number
   readonly evidence: readonly Evidence[]
+  /**
+   * 这个知识点没有证据、但它的（直接或间接）前置已经判成 gap 时，列出那些前置的 id（M1）。
+   * 只是「暂时不用问」的推断，不是证据：status 仍然是 `unprobed`。
+   */
+  readonly blockedBy?: readonly string[]
 }
 
 export interface NextFocus {
@@ -63,6 +68,8 @@ export interface GoalView {
   readonly diagnosisComplete: boolean
   readonly diagnosisCompleteReason?: DiagnosisCompleteReason
   readonly nextFocus: NextFocus | null
+  /** 诊断中学习者连续发了几条消息、导师都没调用任何 tutor_* 工具时为 true（M1，白板据此如实提示）。 */
+  readonly tutorSilent?: boolean
 }
 
 /** 从已作答且已判断的 probe 投影出共用 Evidence 列表（按题号顺序）。 */

@@ -192,5 +192,7 @@ export interface Evidence {
   readonly question: string
   readonly answer: Answer
   readonly reason: string
+  /** verdict 为 misconception 时，导师写下的具体误解（M1）。 */
+  readonly misconception?: string
   readonly at: string
 }
