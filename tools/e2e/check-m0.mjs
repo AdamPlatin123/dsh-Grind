@@ -2,7 +2,7 @@
 /**
  * M0 无头 Chrome 验收脚本（基于 CDP，照 t9 capture.mjs 的隔离做法）。
  *
- * 逐条检查 M0 的 5 项宿主接口，并将截图与结构化报告写入 `tools/e2e/screenshots/`：
+ * 逐条检查 M0 的 5 项宿主接口与 M1 的 3 项新增断言，并将截图与结构化报告写入 `tools/e2e/screenshots/`：
  *   1. 插件加载、`dtutor` per-record 读写（存储根取 `$ROOT/storage-root.txt`）、
  *      预埋坏记录被 backup-and-skip（存在 `corrupt-m0.json.bak.*`）且好记录完好；
  *   2. 学习会话带协议、状态摘要与 `tutor_*` 工具；新开普通会话发一句话后，
@@ -11,7 +11,12 @@
  *      `elementFromPoint` 落在卡片内部）：优先不展开折叠直接校验方案 D（`dtutor-question`
  *      turn 级对话行）；仅在宿主未提供 `uiConversation`、退回 toolview 时才展开折叠并如实记录路径；
  *   4. 学习者在对话里打字作答后被 `capture.ts` 记上，`tutor_judge` 通过并出现可见的 Q2 选择题卡片；
- *   5. 确认 Q2 选项真实可见后点击作答（HTTP），白板显示两个知识点已证明会。
+ *   5. 确认 Q2 选项真实可见后点击作答（HTTP），白板显示两个知识点已证明会；
+ *   6. 学习者在对话里答完 Q1 后，导师下一次请求里的状态摘要写的是 `Answered probe awaiting tutor_judge`
+ *      而不是 `Pending unanswered probe`；
+ *   7. 测量并记录白板从导师调用 `tutor_ask` 到显示「等你回答」的延迟（毫秒）以及投影推送 `rev` 是否送达；
+ *   8. 不带登录 cookie 的写路由返回 401/403；带隔离宿主签发的登录 cookie、不带 Origin 和 `sec-fetch-site`
+ *      模拟桌面版转发时，写路由能通过宿主鉴权。
  *
  * 用法：
  *   node tools/e2e/check-m0.mjs --from-log /tmp/dtutor-m0/host.log --mock http://127.0.0.1:18739 --root /tmp/dtutor-m0
@@ -157,6 +162,9 @@ const report = {
     '3_toolview_embedded_and_host': { status: 'pending', evidence: {} },
     '4_chat_answer_capture_and_judge': { status: 'pending', evidence: {} },
     '5_card_option_http_answer': { status: 'pending', evidence: {} },
+    '6_prestep_answer_in_next_summary': { status: 'pending', evidence: {} },
+    '7_board_push_latency': { status: 'pending', evidence: {} },
+    '8_host_auth_and_desktop_forward': { status: 'pending', evidence: {} },
   },
   screenshots: [],
   console: [],
@@ -496,12 +504,29 @@ async function inspectStorageGoals() {
   return { storageRoot, goalsDir, backupFiles, corruptStillPresent, goodGoalFiles, goodRecordValid }
 }
 
+async function readJsonSafe(res) {
+  const raw = await res.text()
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return { raw }
+  }
+}
+
 try {
-  // Check 1（启动阶段）：API 可达 + 坏记录已改名备份并跳过
-  const apiRes = await fetch(`${origin}/diagnostic-tutor/api/goal?sessionId=nonexistent`, {
+  // Check 8（前半）：不带登录 cookie 访问插件读写路由应被宿主鉴权拒绝（401 或 403）
+  const unauthPostRes = await fetch(`${origin}/diagnostic-tutor/api/probes/answer`, {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 'sess-unauth', probeId: 'p-1', text: 'unauthenticated' }),
+  })
+  const unauthPostJson = await readJsonSafe(unauthPostRes)
+  const unauthGetRes = await fetch(`${origin}/diagnostic-tutor/api/goal?sessionId=nonexistent`, {
     headers: { accept: 'application/json' },
   })
-  const apiJson = await apiRes.json()
+  const unauthGetJson = await readJsonSafe(unauthGetRes)
+
+  // Check 1（启动阶段）：坏记录已改名备份并跳过
   let bootStorage = null
   try {
     bootStorage = await inspectStorageGoals()
@@ -519,6 +544,7 @@ try {
   })
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
+  await cdp.send('Network.enable')
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
   await cdp.send('Page.navigate', { url })
@@ -526,6 +552,24 @@ try {
   await waitFor('!!document.querySelector("[data-conversation-content]")', 'host conversation shell', 60_000)
   await sleep(1500)
   await dismissPreviewNotice()
+
+  // 从已登录的隔离浏览器取出宿主签发的 cookie（退路：用 launch token 换 cookie），不落盘具体值
+  const { cookies = [] } = await cdp.send('Network.getCookies', { urls: [origin] })
+  let cookieNames = cookies.map((c) => c.name)
+  let authCookie = cookies.map((c) => `${c.name}=${c.value}`).join('; ')
+  if (!authCookie) {
+    const exchange = await fetch(url, { redirect: 'manual' })
+    const setCookies = typeof exchange.headers.getSetCookie === 'function' ? exchange.headers.getSetCookie() : []
+    const pairs = setCookies.map((line) => line.split(';')[0]?.trim()).filter(Boolean)
+    authCookie = pairs.join('; ')
+    cookieNames = pairs.map((pair) => pair.split('=')[0])
+  }
+
+  // Check 1（API 读路由，仅带宿主 cookie、不带 Origin / sec-fetch-site，顺带验证桌面版转发读路由）
+  const apiRes = await fetch(`${origin}/diagnostic-tutor/api/goal?sessionId=nonexistent`, {
+    headers: { accept: 'application/json', ...(authCookie ? { cookie: authCookie } : {}) },
+  })
+  const apiJson = await readJsonSafe(apiRes)
 
   // 打开左栏插件主面板
   const openedPanel = await cdp.evaluate(`(() => {
@@ -539,6 +583,37 @@ try {
   await waitFor('!!document.querySelector("[data-dt2-root=embedded]")', 'embedded whiteboard shell', 15_000)
   await sleep(800)
   await shot('01-embedded-intake.png', '嵌入布局初始表单')
+
+  // Check 7（探针）：在点「开始」前挂接 MutationObserver，精确记录白板出现「等你回答」的毫秒时间与投影 rev 变化
+  await cdp.evaluate(`(() => {
+    const state = { pendingSeenAt: null, pendingProbeId: null, lastRev: null, revs: [] };
+    const inspect = () => {
+      const revEl = document.querySelector('[data-dt2-board-rev]');
+      if (revEl) {
+        const rev = revEl.getAttribute('data-dt2-board-rev');
+        if (rev !== null && rev !== '' && rev !== state.lastRev) {
+          state.lastRev = rev;
+          state.revs.push({ rev, at: Date.now() });
+        }
+      }
+      if (state.pendingSeenAt === null) {
+        const pendingEl = document.querySelector('[data-dt2-board="embedded"] [data-dt2-pending]');
+        if (pendingEl) {
+          state.pendingSeenAt = Date.now();
+          state.pendingProbeId = pendingEl.getAttribute('data-dt2-pending');
+        }
+      }
+    };
+    inspect();
+    const observer = new MutationObserver(inspect);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-dt2-board-rev', 'data-dt2-pending'],
+    });
+    window.__dt2PushProbe = { state, observer };
+  })()`)
 
   // 提交目标，启动诊断（intake -> map -> ask Q1 -> 助手结束回合）
   await cdp.evaluate(`(() => {
@@ -560,7 +635,52 @@ try {
     'Q1 turn settled in embedded chat',
     35_000,
   )
+  await waitFor(
+    'Boolean(document.querySelector("[data-dt2-board=embedded] [data-dt2-pending]"))',
+    'Q1 pending banner on whiteboard',
+    15_000,
+  )
   await sleep(900)
+
+  // Check 7：结算从导师调用 tutor_ask 到白板显示「等你回答」的延迟（毫秒，不卡阈值）及投影 rev 送达情况
+  const pushProbe = await cdp.evaluate(`(() => {
+    const p = window.__dt2PushProbe;
+    if (!p) return null;
+    p.observer.disconnect();
+    delete window.__dt2PushProbe;
+    return p.state;
+  })()`)
+  const afterQ1StartMock = await fetchMockRecords()
+  const q1Records = afterQ1StartMock.records ?? []
+  const q1AskRecord = q1Records.find((r) => r.action?.kind === 'tool' && r.action?.name === 'tutor_ask') ?? null
+  const q1PostAskRecord = q1AskRecord
+    ? (q1Records.find((r) => r.hasProtocol === true && (Number(r.seq) || 0) > (Number(q1AskRecord.seq) || 0)) ?? null)
+    : null
+  const askModelResponseAt = q1AskRecord?.at ? Date.parse(q1AskRecord.at) : null
+  const askToolResultAt = q1PostAskRecord?.at ? Date.parse(q1PostAskRecord.at) : null
+  const boardPendingShownAt = pushProbe?.pendingSeenAt ?? null
+  const latencyFromAskCallMs =
+    boardPendingShownAt !== null && askModelResponseAt !== null ? boardPendingShownAt - askModelResponseAt : null
+  const latencyFromToolResultMs =
+    boardPendingShownAt !== null && askToolResultAt !== null ? boardPendingShownAt - askToolResultAt : null
+  const observedRevs = Array.isArray(pushProbe?.revs) ? pushProbe.revs : []
+  const projectionDelivered = observedRevs.some((entry) => Number(entry.rev) > 0)
+  report.checks['7_board_push_latency'] = {
+    status:
+      boardPendingShownAt !== null && latencyFromAskCallMs !== null && Number.isFinite(latencyFromAskCallMs)
+        ? 'confirmed'
+        : 'failed',
+    evidence: {
+      pendingProbeId: pushProbe?.pendingProbeId ?? null,
+      askModelResponseAt: q1AskRecord?.at ?? null,
+      askToolResultAt: q1PostAskRecord?.at ?? null,
+      boardPendingShownAt: boardPendingShownAt !== null ? new Date(boardPendingShownAt).toISOString() : null,
+      latencyFromAskCallMs,
+      latencyFromToolResultMs,
+      projectionDelivered,
+      observedRevs,
+    },
+  }
 
   // Check 3a：嵌入对话里的 Q1 卡片可见性（不展开折叠优先断言方案 D，未拿到 uiConversation 才走退路）
   const embeddedQ1 = await locateQuestionCard('embedded')
@@ -596,7 +716,10 @@ try {
     },
   }
 
-  // Check 4：在宿主对话里打字回答 Q1 -> capture.ts 捕获 -> tutor_judge 通过 -> 出 Q2 选择题
+  // Check 4：在宿主对话里打字回答 Q1 -> capture.ts 在 pre-step 捕获 -> tutor_judge 通过 -> 出 Q2 选择题
+  const beforeQ1AnswerMock = await fetchMockRecords()
+  const beforeQ1AnswerSeq = (beforeQ1AnswerMock.records ?? []).reduce((max, r) => Math.max(max, Number(r.seq) || 0), 0)
+
   if (!(await focusHostComposer())) throw new Error('host chat composer not focusable')
   await cdp.send('Input.insertText', { text: 'It tells the browser to reuse the cached response for 60 seconds without revalidating.' })
   await sleep(300)
@@ -611,6 +734,26 @@ try {
     35_000,
   )
   await sleep(900)
+
+  // Check 6：学习者在对话里答完 Q1 后，导师下一次请求的状态摘要写的是「Answered probe awaiting tutor_judge」而非「Pending unanswered probe」
+  const afterQ1AnswerMock = await fetchMockRecords()
+  const postQ1AnswerReq =
+    (afterQ1AnswerMock.records ?? []).find((r) => r.hasProtocol === true && (Number(r.seq) || 0) > beforeQ1AnswerSeq) ?? null
+  const postQ1Snap = typeof postQ1AnswerReq?.latestStateSnapshot === 'string' ? postQ1AnswerReq.latestStateSnapshot : ''
+  const markerIdx = postQ1Snap.indexOf('[Diagnostic Tutor State]')
+  const stateSummaryExcerpt = markerIdx >= 0 ? postQ1Snap.slice(markerIdx, markerIdx + 900) : postQ1Snap.slice(-900)
+  const hasAnsweredAwaitingJudge = postQ1Snap.includes('Answered probe awaiting tutor_judge')
+  const hasPendingUnanswered = postQ1Snap.includes('Pending unanswered probe')
+  report.checks['6_prestep_answer_in_next_summary'] = {
+    status: Boolean(postQ1AnswerReq && hasAnsweredAwaitingJudge && !hasPendingUnanswered) ? 'confirmed' : 'failed',
+    evidence: {
+      reqSeq: postQ1AnswerReq?.seq ?? null,
+      action: postQ1AnswerReq?.action ?? null,
+      hasAnsweredAwaitingJudge,
+      hasPendingUnanswered,
+      stateSummaryExcerpt,
+    },
+  }
 
   const hostQ2 = await locateQuestionCard('host', { optionIndex: 0 })
   await sleep(300)
@@ -785,6 +928,62 @@ try {
       ordinaryToolNames,
       leakedTutorTools,
       shot: '06-ordinary-session.png',
+    },
+  }
+
+  // Check 8（后半）：用隔离宿主签发的登录 cookie，不带 Origin 与 sec-fetch-site，模拟桌面版 forwardWebRequest 调写路由
+  const desktopEndWriteRes = learningSessionId
+    ? await fetch(`${origin}/diagnostic-tutor/api/diagnosis/end`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          ...(authCookie ? { cookie: authCookie } : {}),
+        },
+        body: JSON.stringify({ sessionId: learningSessionId }),
+      })
+    : null
+  const desktopEndWriteJson = desktopEndWriteRes ? await readJsonSafe(desktopEndWriteRes) : null
+
+  const desktopProbeWriteRes = learningSessionId
+    ? await fetch(`${origin}/diagnostic-tutor/api/probes/answer`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          ...(authCookie ? { cookie: authCookie } : {}),
+        },
+        body: JSON.stringify({
+          sessionId: learningSessionId,
+          probeId: 'p-nonexistent-desktop-check',
+          text: 'desktop-forward-check',
+        }),
+      })
+    : null
+  const desktopProbeWriteJson = desktopProbeWriteRes ? await readJsonSafe(desktopProbeWriteRes) : null
+
+  const unauthPostRejected = unauthPostRes.status === 401 || unauthPostRes.status === 403
+  const unauthGetRejected = unauthGetRes.status === 401 || unauthGetRes.status === 403
+  const desktopWritePassed =
+    Boolean(authCookie) &&
+    apiRes.status === 200 &&
+    desktopEndWriteRes?.status === 200 &&
+    desktopEndWriteJson?.ok === true &&
+    desktopProbeWriteRes?.status === 404
+  report.checks['8_host_auth_and_desktop_forward'] = {
+    status: unauthPostRejected && unauthGetRejected && desktopWritePassed ? 'confirmed' : 'failed',
+    evidence: {
+      unauthPostStatus: unauthPostRes.status,
+      unauthPostError: unauthPostJson?.error ?? null,
+      unauthGetStatus: unauthGetRes.status,
+      unauthGetError: unauthGetJson?.error ?? null,
+      hasAuthCookie: Boolean(authCookie),
+      cookieNames,
+      desktopGetStatus: apiRes.status,
+      desktopEndWriteStatus: desktopEndWriteRes?.status ?? null,
+      desktopEndWriteOk: desktopEndWriteJson?.ok === true,
+      desktopProbeWriteStatus: desktopProbeWriteRes?.status ?? null,
+      desktopProbeWriteError: desktopProbeWriteJson?.error ?? null,
     },
   }
 

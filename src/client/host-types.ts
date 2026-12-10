@@ -23,6 +23,8 @@ export interface HostInputActions {
   submit?(): void
 }
 
+export type UseBoardProjection = (key: 'dtutor') => number | undefined
+
 export interface HostSessionSnapshot {
   readonly blank?: boolean
   readonly awaitingFirstTurn?: boolean
@@ -177,6 +179,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
   interface SessionStandardProps {
     sessionId: string
+    useProjection?: UseBoardProjection
     inputActions?: HostInputActions
     useSession?: <T>(selector: (value: HostSessionSnapshot) => T) => T
     useConversation?: <T>(selector: (value: HostConversationSnapshot) => T) => T
@@ -184,6 +187,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
   interface SessionMaybeStandardProps {
     sessionId?: string
+    useProjection?: UseBoardProjection
     inputActions?: HostInputActions
   }
 

@@ -49,8 +49,8 @@ const makeId = (prefix: string): string => `${prefix}-${randomUUID().replace(/-/
 export class DtutorStore {
   private readonly domain: DtutorDomain
   private writeChain: Promise<void> = Promise.resolve()
-  /** 各会话在 diagnosing 阶段连续收到学习者消息、中间无 tutor_* 工具调用的计数（仅放内存，宿主重启清零）。 */
-  private readonly silentMessageCounts = new Map<string, number>()
+  /** 各会话在 diagnosing 阶段连续结束的、学习者发言后未调用 tutor_* 的回合数（仅放内存，宿主重启清零）。 */
+  private readonly silentTurnCounts = new Map<string, number>()
 
   constructor(domain: DtutorDomain) {
     this.domain = domain
@@ -103,25 +103,18 @@ export class DtutorStore {
     return view
   }
 
-  /** 读取该会话当前的导师沉默消息计数（内存计数，宿主重启清零）。 */
   getTutorSilentCount(sessionId: string): number {
-    return this.silentMessageCounts.get(sessionId) ?? 0
+    return this.silentTurnCounts.get(sessionId) ?? 0
   }
 
-  /** 收到学习者本人消息时调用：仅对已绑定且处于 diagnosing 阶段的会话加 1。 */
-  recordLearnerMessage(sessionId: string): number {
-    const link = this.getSessionLink(sessionId)
-    if (link === undefined) return 0
-    const view = this.goalView(link.goalId)
-    if (view === undefined || view.phase !== 'diagnosing') return 0
-    const next = (this.silentMessageCounts.get(sessionId) ?? 0) + 1
-    this.silentMessageCounts.set(sessionId, next)
-    return next
+  finishSilentTurn(sessionId: string): void {
+    if (this.goalViewForSession(sessionId)?.phase === 'diagnosing') {
+      this.silentTurnCounts.set(sessionId, this.getTutorSilentCount(sessionId) + 1)
+    }
   }
 
-  /** 该会话发生任意一次 tutor_* 工具调用（成败都算）时清零沉默计数。 */
   resetTutorSilent(sessionId: string): void {
-    this.silentMessageCounts.delete(sessionId)
+    this.silentTurnCounts.delete(sessionId)
   }
 
   createGoalForSession(input: {
@@ -218,12 +211,12 @@ export class DtutorStore {
     })
   }
 
-  recordAnswerForSession(sessionId: string, answer: Answer): Promise<{ readonly recorded: false } | { readonly recorded: true; readonly goalId: string; readonly probeId: string }> {
+  recordAnswerForSession(sessionId: string, expectedProbeId: string, answer: Answer): Promise<{ readonly recorded: false } | { readonly recorded: true; readonly goalId: string; readonly probeId: string }> {
     return this.withWrite(async () => {
       const link = this.getSessionLink(sessionId)
       if (!link) return { recorded: false }
       const pending = findPendingProbe(this.listProbes(link.goalId))
-      if (!pending) return { recorded: false }
+      if (!pending || pending.id !== expectedProbeId) return { recorded: false }
       await this.domain.table('probes').put(pending.id, ProbeSchema.parse({ ...pending, answer }))
       return { recorded: true, goalId: link.goalId, probeId: pending.id }
     })

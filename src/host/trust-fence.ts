@@ -1,11 +1,9 @@
 /**
- * Browser trust fence for this plugin's HTTP surface (ported from v1).
- *
- * A bare `ctx.webServer.register()` route inherits no authentication.
- * Requests must arrive at a loopback host, from a loopback origin (when
- * present), and must not be marked cross-site. Rejected callers get 403.
+ * rc.5 插件路由须显式委托宿主检查 Host、Origin 与登录凭据。
+ * 旧宿主缺少 connection 时，沿用回环与写请求的浏览器同源头检查。
+ * 两者只能拦住无意伪造。agent 的只读沙箱能读 $DSH_HOME/.credentials.yaml
+ * 中的签名密钥，也可能看到宿主打印的带 token 的地址。
  */
-
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http'
 
 /** The only part of a request the fence inspects. */
@@ -61,14 +59,7 @@ export function isTrustedApiRequest(request: ApiTrustRequest): boolean {
   return true
 }
 
-/**
- * 写操作路由额外信任围栏：拦住不带浏览器同源头的本机脚本/curl 请求，
- * 防止导师 agent 通过 bash 伪造「学习者卡片作答」等状态变更。
- *
- * 要求：通过基础回环检查 + `sec-fetch-site === 'same-origin'` +
- * `origin` 存在且主机名与端口与 `host` 一致。
- * 注：DSH 桌面版是否同样带这两个头还没实测，M1 在桌面版上验证。
- */
+/** 旧宿主写路由的回环、同源 Origin 与 Fetch Metadata 检查。 */
 export function isTrustedWriteRequest(request: ApiTrustRequest): boolean {
   if (!isTrustedApiRequest(request)) return false
 
@@ -96,15 +87,24 @@ export function isTrustedWriteRequest(request: ApiTrustRequest): boolean {
   return originUrl.hostname === hostUrl.hostname && originUrl.port === hostUrl.port
 }
 
-/** Wrap a handler so it only runs for trusted requests. */
+export interface HostConnection {
+  requestRejection(request: IncomingMessage): 401 | 403 | undefined
+}
+
 export function guarded(
+  deps: { readonly connection?: HostConnection | undefined },
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req, res) => {
-    if (!isTrustedApiRequest(req)) {
-      res.statusCode = 403
+    const connection = deps.connection
+    const read = ['GET', 'HEAD', 'OPTIONS'].includes((req.method ?? 'GET').toUpperCase())
+    const rejection = typeof connection?.requestRejection === 'function'
+      ? connection.requestRejection(req)
+      : (read ? isTrustedApiRequest(req) : isTrustedWriteRequest(req)) ? undefined : 403
+    if (rejection != null) {
+      res.statusCode = rejection
       res.setHeader('content-type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify({ ok: false, error: { code: 'forbidden' } }))
+      res.end(JSON.stringify({ ok: false, error: { code: rejection === 401 ? 'unauthorized' : 'forbidden' } }))
       return
     }
     await handler(req, res)

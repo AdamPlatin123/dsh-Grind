@@ -31,13 +31,13 @@ export function nextHint(view: GoalView): string {
   return 'A blueprint draft exists. Wait for the learner to review, edit, or confirm it on the board.'
 }
 
-/** 诊断中学习者连续发送多少条消息、导师未调任何 tutor_* 工具时触发沉默提示。 */
+/** 诊断中连续多少个有学习者发言的回合结束且未调用 tutor_* 时触发提醒。 */
 export const TUTOR_SILENT_THRESHOLD = 3
 
 /** 放进 systemPrompt.context 的精简状态摘要（每步刷新，只保留最近 3 题防膨胀）。 */
 export function formatContextSummary(
   view: GoalView,
-  options?: { readonly silentMessageCount?: number },
+  options?: { readonly silentTurnCount?: number },
 ): string {
   const lines: string[] = [
     '[Diagnostic Tutor State]',
@@ -45,9 +45,9 @@ export function formatContextSummary(
     `Locale: ${view.goal.locale} | Phase: ${view.phase} | Probes: ${view.probeCount}/${view.maxProbes} | Map rev: ${view.mapRev}`,
   ]
   if (view.tutorSilent) {
-    const count = options?.silentMessageCount ?? TUTOR_SILENT_THRESHOLD
+    const count = options?.silentTurnCount ?? TUTOR_SILENT_THRESHOLD
     lines.push(
-      `Learner has sent ${count} messages without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.`,
+      `${count} learner turns ended without any tutor_* tool call; resume the protocol: call tutor_state, then judge or ask.`,
     )
   }
   if (view.missingIntake.length > 0) {

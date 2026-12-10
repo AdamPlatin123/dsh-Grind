@@ -355,7 +355,7 @@ const server = createServer(async (req, res) => {
       hasProtocol,
       hasStateSummary,
       stateSnapshotCount: stateSnapshots.length,
-      latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 1200) ?? null,
+      latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 4000) ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
       toolNames: Array.isArray(body.tools) ? body.tools.map((t) => t?.function?.name ?? t?.name ?? '') : [],

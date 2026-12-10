@@ -209,7 +209,6 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
 
   const runGuarded = <T>(toolName: string, exec: unknown, task: () => Promise<T>): Promise<T> => {
     const sessionId = extractSessionId(exec)
-    if (sessionId !== undefined) store.resetTutorSilent(sessionId)
     return guard.run(toolName, sessionId, task)
   }
 

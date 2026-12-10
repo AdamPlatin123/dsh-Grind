@@ -15,7 +15,7 @@ import type {
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { useGoalState } from '../data.js'
+import { useBoardSignal, useGoalState } from '../data.js'
 import type { HostUiSessionService } from '../host-types.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
@@ -66,6 +66,7 @@ export function EmbeddedConversation(
   props: PropsRuntime<'dtutor.chat'> & PropsRenderFactories,
 ): ReactNode {
   const { sessionId, useSession, useConversation, useSessions, renderFactorySlot } = props
+  const rev = useBoardSignal(sessionId, props.useProjection)
   const session = useSession ? useSession((value) => value) : {}
   const conversation = useConversation ? useConversation((value) => value) : {}
   const summaryBlank = useSessions
@@ -79,10 +80,10 @@ export function EmbeddedConversation(
   const hero = shellPhase === 'blank' && (session.openState === 'open' || summaryBlank === true)
   const phase = settling ? 'settling' : hero ? 'hero' : 'active'
 
-  return renderFactorySlot(
-    'conversation.content',
-    { variant: 'embedded', phase, hero },
-    { slots: { views: FixedChatView } },
+  return (
+    <div className="dt2-chat-body" data-dt2-board-rev={rev}>
+      {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero }, { slots: { views: FixedChatView } })}
+    </div>
   )
 }
 
@@ -104,7 +105,7 @@ export function TutorMainPanel(props: MainPanelShellProps): ReactNode {
   const [activeTab, setActiveTab] = useState<'board' | 'chat'>('board')
 
   const renderNoSession = (): ReactNode => (
-    <p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p>
+    <div className="dt2-chat-body"><p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p></div>
   )
 
   return (
@@ -151,12 +152,10 @@ export function TutorMainPanel(props: MainPanelShellProps): ReactNode {
           <span className="dt2-chat-head-title">{copy.chatHeading}</span>
           {chatSubtitle && <span>· {chatSubtitle}</span>}
         </div>
-        <div className="dt2-chat-body">
-          {/* 继承外围当前会话绑定：切勿传 session 属性（SessionProvider 用 Object.hasOwn 判断） */}
-          <SessionProvider empty={renderNoSession}>
-            {renderSlot(CHAT_SLOT, {})}
-          </SessionProvider>
-        </div>
+        {/* 继承外围当前会话绑定：切勿传 session 属性（SessionProvider 用 Object.hasOwn 判断） */}
+        <SessionProvider empty={renderNoSession}>
+          {renderSlot(CHAT_SLOT, {})}
+        </SessionProvider>
       </aside>
     </div>
   )
@@ -168,8 +167,9 @@ export interface MirrorTabProps extends PropsRuntime<'sidebar.right.pane.tab'> {
 
 /** 方案 B 镜像布局退路：右侧栏 tab 内渲染同一白板，对话留在宿主中栏。 */
 export function MirrorTab(props: MirrorTabProps): ReactNode {
+  const rev = useBoardSignal(props.sessionId, props.useProjection)
   return (
-    <div className="dt2-mirror" data-dt2-root="mirror" data-dt2-session={props.sessionId}>
+    <div className="dt2-mirror" data-dt2-root="mirror" data-dt2-board-rev={rev} data-dt2-session={props.sessionId}>
       <style>{STYLES}</style>
       <BoardView
         sessionId={props.sessionId}
