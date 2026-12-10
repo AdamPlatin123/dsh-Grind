@@ -4,8 +4,8 @@
  * - 诊断中（`collapsible` 不传）：直接展开显示证据。
  * - 诊断结束后（`collapsible`）：用原生 `<details>` 默认收起，只露出名字、状态和一句话；
  *   点开看证据。`<summary>` 本身能用 Tab 聚焦、Enter / 空格展开收起。
- * - `blockedBy` 只是「暂时不用问」的推断，显示成「暂不测」；状态徽章照旧用服务端给的 status，
- *   不会说成「不会」。
+ * - `blockedBy` 只是「暂时不用问」的推断，显示成「先不问」；状态徽章照旧用服务端给的 status，
+ *   不会说成「还不会」。
  */
 import type { ReactNode } from 'react'
 
@@ -66,7 +66,7 @@ export function ConceptCard({ concept, edges, labelById, collapsible = false }: 
   const prereqNames = edges.filter((e) => e.to === concept.id).map((e) => nameOf(e.from))
   const blockedBy = concept.blockedBy ?? []
 
-  // 收起时也看得到的部分：名字、状态、一句话简介、暂不测的原因（<summary> 里只放行内元素）
+  // 收起时也看得到的部分：名字、状态、一句话简介、先不问的原因（<summary> 里只放行内元素）
   const head = (
     <>
       <span className="dt2-card-head">

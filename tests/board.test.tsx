@@ -120,6 +120,20 @@ const PENDING: Probe = {
   askedAt: NOW,
 }
 
+/** 没有选项的开放题：只能在对话里回答。 */
+const OPEN_PENDING: Probe = {
+  v: 1,
+  id: 'p-open',
+  goalId: 'g-1',
+  seq: 7,
+  sessionId: 'sess-1',
+  conceptIds: ['heuristic'],
+  kind: 'explain',
+  question: '用自己的话说说：响应里没有 Cache-Control 时，浏览器会怎么处理？',
+  intent: 'check heuristic caching',
+  askedAt: NOW,
+}
+
 const BASE: GoalView = {
   goal: {
     v: 1,
@@ -289,7 +303,7 @@ for (const locale of ['zh', 'en'] as const) {
       expect(html.match(/data-dt2-self-report=/g)).toHaveLength(1)
     })
 
-    it('shows blocked concepts as “not tested for now” with prerequisite names, never as a gap', () => {
+    it('shows blocked concepts as “held off for now” with prerequisite names, never as “not learned yet”', () => {
       const copy = getText(locale)
       const note = esc(blockedNoteLabel(copy, ['ETag 校验', '条件请求']))
 
@@ -302,10 +316,11 @@ for (const locale of ['zh', 'en'] as const) {
         expect(card).toContain(`<span class="dt2-badge dt2-status-unprobed">${esc(statusLabel(copy, 'unprobed'))}</span>`)
         expect(card).toContain(note)
         expect(card).not.toContain('dt2-status-gap')
-        expect(card).not.toContain(`>${esc(statusLabel(copy, 'gap'))}<`)
+        // 卡片上任何地方（徽章、说明、前置那一行）都不出现「还不会」
+        expect(visibleText(card)).not.toContain(esc(statusLabel(copy, 'gap')))
         // 前置用名字显示，不露出知识点 id
         expect(visibleText(card)).not.toMatch(/\betag\b|\bconditional\b/)
-        // 没有被前置挡住的「还没测」不带这句说明
+        // 没有被前置挡住的「还没问」不带这句说明
         expect(sliceBy(html, tag, 'data-dt2-concept', 'heuristic')).not.toContain('data-dt2-blocked-by')
       }
 
@@ -314,7 +329,7 @@ for (const locale of ['zh', 'en'] as const) {
       expect(card.slice(0, card.indexOf('</summary>'))).toContain(note)
       expect(sliceBy(done, 'section', 'data-dt2-group', 'unprobed')).toContain('data-dt2-concept="service-worker"')
       expect(sliceBy(done, 'section', 'data-dt2-group', 'gap')).not.toContain('data-dt2-concept="service-worker"')
-      if (locale === 'zh') expect(card).toContain('暂不测')
+      expect(card).toContain(locale === 'zh' ? '先不问' : 'Held off for now')
     })
 
     it('shows the tutor-silent notice at the top only when tutorSilent is true during the diagnosis', () => {
@@ -338,6 +353,13 @@ for (const locale of ['zh', 'en'] as const) {
       expect(html).toContain('data-dt2-action="end-diagnosis"')
       expect(html).toContain('data-dt2-pending="p-7"')
       expect(html).toContain(esc(PENDING.question))
+      // 有选项的题显示选项按钮，不显示「直接在对话里回答」那句；没有选项的题才显示
+      expect(html).toContain('data-dt2-board-option="0"')
+      expect(html).not.toContain(esc(copy.replyInChatHint))
+      const open = render(diagnosingView({ pendingProbe: OPEN_PENDING }), locale)
+      expect(open).toContain('data-dt2-pending="p-open"')
+      expect(open).toContain(esc(copy.replyInChatHint))
+      expect(open).not.toContain('data-dt2-board-option')
       expect(html).not.toContain('<details')
       expect(html).not.toContain('data-dt2-result')
       expect(html).toContain(`data-dt2-evidence-answer="">${esc(RAW_ANSWER)}</p>`)
