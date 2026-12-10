@@ -10,6 +10,5 @@
     "declarationDir": "lib/types",
     "sourceMap": true
   },
-  "include": ["src"],
-  "exclude": ["src/client"]
+  "include": ["src/host", "src/model"]
 }

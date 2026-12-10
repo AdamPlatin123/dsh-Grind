@@ -1,0 +1,78 @@
+/**
+ * 给模型看的精简状态摘要与工具返回值 `next` 提示（纯函数）。
+ */
+import type { GoalView } from './derive.js'
+
+/** 每个工具返回值里附带的一句话下一步提示。 */
+export function nextHint(view: GoalView): string {
+  if (view.phase === 'confirmed') {
+    return 'Blueprint is confirmed by the learner. Do not modify intake or ask diagnostic probes.'
+  }
+  if (view.pendingProbe !== null) {
+    return `Waiting for learner answer to probe ${view.pendingProbe.id}. Do not ask another question; stop and wait.`
+  }
+  if (view.unjudgedProbe !== null) {
+    return `Learner answered probe ${view.unjudgedProbe.id}. Call tutor_judge with that probeId before asking another question.`
+  }
+  if (view.phase === 'intake') {
+    return view.missingIntake.length > 0
+      ? `Record learner self-report with tutor_intake (missing: ${view.missingIntake.join(', ')}) and build initial concepts with tutor_map.`
+      : 'Build initial concepts and prerequisite edges with tutor_map (expectedRev: 0).'
+  }
+  if (view.phase === 'diagnosing') {
+    if (view.nextFocus !== null) {
+      return `Call tutor_ask for concept "${view.nextFocus.conceptId}" (${view.nextFocus.label}; reason: ${view.nextFocus.reason}).`
+    }
+    return 'All active concepts are covered. Summarize findings for the learner.'
+  }
+  if (view.phase === 'ready-for-blueprint') {
+    return `Diagnosis is complete (${view.diagnosisCompleteReason ?? 'done'}). Summarize what was shown vs gaps; blueprint drafting arrives in M2.`
+  }
+  return 'A blueprint draft exists. Wait for the learner to review, edit, or confirm it on the board.'
+}
+
+/** 放进 systemPrompt.context 的精简状态摘要（每步刷新，只保留最近 3 题防膨胀）。 */
+export function formatContextSummary(view: GoalView): string {
+  const lines: string[] = [
+    '[Diagnostic Tutor State]',
+    `Goal (${view.goal.id}): ${view.goal.text}`,
+    `Locale: ${view.goal.locale} | Phase: ${view.phase} | Probes: ${view.probeCount}/${view.maxProbes} | Map rev: ${view.mapRev}`,
+  ]
+  if (view.missingIntake.length > 0) {
+    lines.push(`Missing self-report intake: ${view.missingIntake.join(', ')}`)
+  }
+  if (view.pendingProbe !== null) {
+    lines.push(`Pending unanswered probe: ${view.pendingProbe.id} (#${view.pendingProbe.seq}, ${view.pendingProbe.kind}) — "${view.pendingProbe.question}"`)
+  }
+  if (view.unjudgedProbe !== null) {
+    const answerText = view.unjudgedProbe.answer?.text ?? ''
+    const snippet = answerText.length > 200 ? `${answerText.slice(0, 200)}…` : answerText
+    lines.push(
+      `Answered probe awaiting tutor_judge: ${view.unjudgedProbe.id} (#${view.unjudgedProbe.seq}, via ${view.unjudgedProbe.answer?.via ?? 'chat'}) — learner answer: ${JSON.stringify(snippet)}`,
+    )
+  }
+  if (view.nextFocus !== null) {
+    lines.push(`Recommended nextFocus: ${view.nextFocus.conceptId} (${view.nextFocus.label}) [${view.nextFocus.reason}]`)
+  }
+  const active = view.concepts.filter((c) => !c.archived)
+  if (active.length > 0) {
+    lines.push(
+      `Concepts (${active.length}): ${active.map((c) => `${c.id}=${c.status}(${c.probeCount})`).join(', ')}`,
+    )
+  }
+  const recent = view.probes.slice(-3)
+  if (recent.length > 0) {
+    lines.push('Recent probes:')
+    for (const probe of recent) {
+      const state =
+        probe.judgment !== undefined
+          ? `verdict=${probe.judgment.verdict}`
+          : probe.answer !== undefined
+            ? `answered(${probe.answer.via}), unjudged`
+            : 'unanswered'
+      lines.push(`- #${probe.seq} ${probe.id} [${probe.conceptIds.join(',')}] (${probe.kind}): ${state}`)
+    }
+  }
+  lines.push(`Next: ${nextHint(view)}`)
+  return lines.join('\n')
+}

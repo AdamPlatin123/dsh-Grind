@@ -1,0 +1,242 @@
+import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import Storage from '@deepseek-ai/dsh-storage'
+import * as storageDomain from '@deepseek-ai/dsh-storage-domain'
+import * as storageJson from '@deepseek-ai/dsh-storage-json'
+import type { ToolActivationContext, ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { DTUTOR_DOMAIN_NAME, openDtutorStore } from '../src/host/store.js'
+import { createTutorTools, tutorToolActivation } from '../src/host/tutor/tools.js'
+
+const cleanupDirs: string[] = []
+const activeContexts: Context[] = []
+
+afterEach(async () => {
+  while (activeContexts.length > 0) {
+    const ctx = activeContexts.pop()!
+    await ctx.fiber.dispose()
+  }
+  while (cleanupDirs.length > 0) {
+    await rm(cleanupDirs.pop()!, { recursive: true, force: true })
+  }
+})
+
+async function setupStorage(seed?: (root: string) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), 'dtutor-test-'))
+  cleanupDirs.push(dir)
+  if (seed) await seed(dir)
+
+  const ctx = new Context()
+  activeContexts.push(ctx)
+  await ctx.plugin(Storage)
+  await ctx.plugin(storageJson, { root: dir })
+  await ctx.plugin(storageDomain, { backend: 'json' })
+
+  const store = await openDtutorStore(ctx.storageDomain)
+  ctx.effect(() => () => store.close())
+  return { dir, ctx, store }
+}
+
+function fakeExec(sessionId?: string): ToolRunContext {
+  const controller = new AbortController()
+  return {
+    callId: 'call-1' as never,
+    rootCallId: 'call-1' as never,
+    token: Symbol('tok') as never,
+    name: 'test',
+    arguments: {},
+    ...(sessionId === undefined ? {} : { agent: { id: sessionId } as never }),
+    signal: controller.signal,
+    deferContext: () => {},
+    concludeTurn: () => {},
+  }
+}
+
+function toolByName(tools: readonly ToolDefinition[], name: string): ToolDefinition {
+  const found = tools.find((t) => t.name === name)
+  if (!found) throw new Error(`missing tool ${name}`)
+  return found
+}
+
+describe('per-record storage & backup-and-skip', () => {
+  it('opens dtutor in per-record layout, backs up a corrupt record, and keeps valid records readable', async () => {
+    const { dir, store } = await setupStorage(async (root) => {
+      const goalsDir = join(root, DTUTOR_DOMAIN_NAME, 'goals')
+      await mkdir(goalsDir, { recursive: true })
+      await writeFile(
+        join(goalsDir, 'corrupt-goal.json'),
+        JSON.stringify({ version: 1, record: { v: 1, broken: true } }, null, 2),
+      )
+    })
+
+    const files = await readdir(join(dir, DTUTOR_DOMAIN_NAME, 'goals'))
+    expect(files.some((f) => f.startsWith('corrupt-goal.json.bak.'))).toBe(true)
+    expect(files).not.toContain('corrupt-goal.json')
+    expect(store.getGoal('corrupt-goal')).toBeUndefined()
+
+    const view = await store.createGoalForSession({ sessionId: 'sess-ok', text: 'Learn Rust', locale: 'en' })
+    expect(store.getGoal(view.goal.id)?.text).toBe('Learn Rust')
+  })
+})
+
+describe('tutor_* tools validation and rejection rules', () => {
+  it('rejects calls from unlinked conversations or missing sessions', async () => {
+    const { store } = await setupStorage()
+    const tools = createTutorTools(store)
+    const stateTool = toolByName(tools, 'tutor_state')
+
+    await expect(stateTool.execute({}, fakeExec(undefined))).rejects.toThrow(/active conversation/)
+    await expect(stateTool.execute({}, fakeExec('ordinary-session'))).rejects.toThrow(/not-a-learning-session/)
+  })
+
+  it('enforces intake, map revision/cycles, single pending probe, answer-before-judge, and self-rate downgrade', async () => {
+    const { store } = await setupStorage()
+    const tools = createTutorTools(store)
+    const stateTool = toolByName(tools, 'tutor_state')
+    const intakeTool = toolByName(tools, 'tutor_intake')
+    const mapTool = toolByName(tools, 'tutor_map')
+    const askTool = toolByName(tools, 'tutor_ask')
+    const judgeTool = toolByName(tools, 'tutor_judge')
+
+    const exec = fakeExec('sess-learn')
+    const initial = await store.createGoalForSession({ sessionId: 'sess-learn', text: 'HTTP caching', locale: 'en' })
+    const goalId = initial.goal.id
+
+    // Cannot ask before concepts exist
+    await expect(
+      askTool.execute(
+        { conceptIds: ['cache-control'], kind: 'explain', question: 'Q?', intent: 'probe' },
+        exec,
+      ),
+    ).rejects.toThrow(/tutor_map/)
+
+    // Intake records self-report
+    const intakeRes = (await intakeTool.execute({ background: 'Built Express APIs' }, exec)) as Record<string, unknown>
+    expect(intakeRes.recorded).toEqual(['background'])
+    expect(store.getGoal(goalId)?.intake.background?.source).toBe('self-report')
+
+    // Map rejects wrong expectedRev
+    await expect(
+      mapTool.execute(
+        { expectedRev: 2, ops: [{ op: 'add', id: 'cache-control', label: 'Cache-Control' }] },
+        exec,
+      ),
+    ).rejects.toThrow(/expectedRev/)
+
+    // Map rejects cycles
+    await expect(
+      mapTool.execute(
+        {
+          expectedRev: 0,
+          ops: [
+            { op: 'add', id: 'a', label: 'A' },
+            { op: 'add', id: 'b', label: 'B' },
+            { op: 'link', from: 'a', to: 'b' },
+            { op: 'link', from: 'b', to: 'a' },
+          ],
+        },
+        exec,
+      ),
+    ).rejects.toThrow(/cycle/)
+
+    // Valid map add + link
+    const mapRes = (await mapTool.execute(
+      {
+        expectedRev: 0,
+        ops: [
+          { op: 'add', id: 'cache-control', label: 'Cache-Control' },
+          { op: 'add', id: 'etag', label: 'ETag' },
+          { op: 'link', from: 'cache-control', to: 'etag' },
+        ],
+      },
+      exec,
+    )) as Record<string, unknown>
+    expect(mapRes.rev).toBe(1)
+
+    // Ask self-rate probe
+    const ask1 = (await askTool.execute(
+      {
+        conceptIds: ['cache-control'],
+        kind: 'self-rate',
+        question: 'How familiar are you with Cache-Control?',
+        intent: 'Initial self-check',
+      },
+      exec,
+    )) as { probeId: string }
+    expect(ask1.probeId).toBeTruthy()
+
+    // Rejects asking a second question while first is unanswered
+    await expect(
+      askTool.execute(
+        { conceptIds: ['etag'], kind: 'explain', question: 'What is ETag?', intent: 'second' },
+        exec,
+      ),
+    ).rejects.toThrow(/still unanswered/)
+
+    // Rejects judging before learner answer is captured
+    await expect(
+      judgeTool.execute({ probeId: ask1.probeId, verdict: 'solid', reason: 'guessed' }, exec),
+    ).rejects.toThrow(/no captured learner answer/)
+
+    // Plugin captures answer, then rejects asking another question before judging
+    await store.recordAnswer(goalId, ask1.probeId, {
+      text: 'Very familiar',
+      via: 'chat',
+      at: new Date().toISOString(),
+    })
+    await expect(
+      askTool.execute(
+        { conceptIds: ['etag'], kind: 'explain', question: 'What is ETag?', intent: 'skip judge' },
+        exec,
+      ),
+    ).rejects.toThrow(new RegExp(`call tutor_judge for ${ask1.probeId} first`))
+
+    // tutor_judge downgrades self-rate solid -> claimed
+    const judge1 = (await judgeTool.execute(
+      { probeId: ask1.probeId, verdict: 'solid', reason: 'Learner feels confident' },
+      exec,
+    )) as { storedVerdict: string; selfRateDowngraded: boolean }
+    expect(judge1.storedVerdict).toBe('claimed')
+    expect(judge1.selfRateDowngraded).toBe(true)
+
+    const stateRes = (await stateTool.execute({}, exec)) as {
+      concepts: Array<{ id: string; status: string }>
+    }
+    expect(stateRes.concepts.find((c) => c.id === 'cache-control')?.status).toBe('claimed')
+  })
+
+  it('tutorToolActivation.when gates tools strictly to sessions linked to a goal', async () => {
+    const { store } = await setupStorage()
+    const activation = tutorToolActivation(store)
+    expect(typeof activation.when).toBe('function')
+
+    const makeContext = (sessionId: string): ToolActivationContext => ({
+      agent: { id: sessionId } as ToolActivationContext['agent'],
+      modelSelection: {} as ToolActivationContext['modelSelection'],
+      signal: new AbortController().signal,
+    })
+
+    expect(activation.when!(makeContext('ordinary-session'))).toBe(false)
+
+    await store.createGoalForSession({
+      sessionId: 'sess-linked',
+      text: 'HTTP caching',
+      locale: 'en',
+    })
+
+    expect(activation.when!(makeContext('sess-linked'))).toBe(true)
+    expect(activation.when!(makeContext('ordinary-session'))).toBe(false)
+
+    // Session cannot be re-bound to a second goal
+    await expect(
+      store.createGoalForSession({
+        sessionId: 'sess-linked',
+        text: 'Another goal',
+        locale: 'en',
+      }),
+    ).rejects.toThrow(/already linked/)
+  })
+})

@@ -1,0 +1,276 @@
+/**
+ * 全仓唯一的派生模块：知识点掌握状态、阶段、待答/待判问题、下一题建议。
+ *
+ * - 纯函数，不依赖宿主或 React。
+ * - 掌握状态永远从真实记录的证据计算，不出现任何百分比。
+ * - self-rate 题永远不能推出 `shown`，最多推出 `claimed`。
+ */
+import type {
+  Blueprint,
+  ConceptMap,
+  Edge,
+  Evidence,
+  Goal,
+  IntakeField,
+  Probe,
+  Verdict,
+} from './schema.js'
+import { INTAKE_FIELDS, MAX_PROBES } from './schema.js'
+import { topologicalOrder } from './graph.js'
+
+export { hasCycle, topologicalOrder } from './graph.js'
+export { formatContextSummary, nextHint } from './summary.js'
+
+export type ConceptStatus = 'shown' | 'partial' | 'gap' | 'misconception' | 'claimed' | 'unprobed'
+
+export type GoalPhase =
+  | 'intake'
+  | 'diagnosing'
+  | 'ready-for-blueprint'
+  | 'blueprint-draft'
+  | 'confirmed'
+
+export type DiagnosisCompleteReason = 'learner-ended' | 'max-probes' | 'all-covered'
+
+export interface ConceptView {
+  readonly id: string
+  readonly label: string
+  readonly summary?: string
+  readonly archived?: boolean
+  readonly status: ConceptStatus
+  readonly probeCount: number
+  readonly evidence: readonly Evidence[]
+}
+
+export interface NextFocus {
+  readonly conceptId: string
+  readonly label: string
+  readonly reason: 'follow-up-partial' | 'follow-up-misconception' | 'gap-prerequisite' | 'next-unprobed'
+}
+
+export interface GoalView {
+  readonly goal: Goal
+  readonly phase: GoalPhase
+  readonly missingIntake: readonly IntakeField[]
+  readonly mapRev: number
+  readonly concepts: readonly ConceptView[]
+  readonly edges: readonly Edge[]
+  readonly probes: readonly Probe[]
+  readonly pendingProbe: Probe | null
+  readonly unjudgedProbe: Probe | null
+  readonly probeCount: number
+  readonly maxProbes: number
+  readonly diagnosisComplete: boolean
+  readonly diagnosisCompleteReason?: DiagnosisCompleteReason
+  readonly nextFocus: NextFocus | null
+}
+
+/** 从已作答且已判断的 probe 投影出共用 Evidence 列表（按题号顺序）。 */
+export function evidenceFromProbes(probes: readonly Probe[]): Evidence[] {
+  const ordered = [...probes].sort((a, b) => a.seq - b.seq)
+  const items: Evidence[] = []
+  for (const probe of ordered) {
+    if (probe.answer === undefined || probe.judgment === undefined) continue
+    const selfReport = probe.kind === 'self-rate' || probe.judgment.verdict === 'claimed'
+    const verdict: Verdict =
+      probe.kind === 'self-rate' && probe.judgment.verdict === 'solid'
+        ? 'claimed'
+        : probe.judgment.verdict
+    items.push({
+      source: 'probe',
+      id: probe.id,
+      conceptIds: probe.conceptIds,
+      kind: probe.kind,
+      verdict,
+      selfReport,
+      question: probe.question,
+      answer: probe.answer,
+      reason: probe.judgment.reason,
+      at: probe.judgment.at,
+    })
+  }
+  return items
+}
+
+/** 从单个知识点的证据推算状态：真实证据优先，自述永远不当成 shown。 */
+export function deriveConceptStatus(evidence: readonly Evidence[]): ConceptStatus {
+  const real = evidence.filter(
+    (item) => !item.selfReport && item.verdict !== 'claimed' && item.verdict !== 'skipped',
+  )
+  const latestReal = real[real.length - 1]
+  if (latestReal !== undefined) {
+    switch (latestReal.verdict) {
+      case 'solid':
+        return 'shown'
+      case 'partial':
+        return 'partial'
+      case 'gap':
+        return 'gap'
+      case 'misconception':
+        return 'misconception'
+      case 'claimed':
+        return 'claimed'
+      case 'skipped':
+        return 'unprobed'
+    }
+  }
+
+  const selfReports = evidence.filter((item) => item.verdict !== 'skipped')
+  const latestSelf = selfReports[selfReports.length - 1]
+  if (latestSelf === undefined) return 'unprobed'
+  if (latestSelf.verdict === 'solid' || latestSelf.verdict === 'claimed') return 'claimed'
+  if (latestSelf.verdict === 'partial') return 'partial'
+  if (latestSelf.verdict === 'gap') return 'gap'
+  if (latestSelf.verdict === 'misconception') return 'misconception'
+  return 'unprobed'
+}
+
+/** 找出当前尚未捕获到学习者回答的那道题（按协议最多一道）。 */
+export function findPendingProbe(probes: readonly Probe[]): Probe | null {
+  const ordered = [...probes].sort((a, b) => a.seq - b.seq)
+  return ordered.find((p) => p.answer === undefined) ?? null
+}
+
+/** 找出已捕获回答但导师尚未判断的那道题。 */
+export function findUnjudgedProbe(probes: readonly Probe[]): Probe | null {
+  const ordered = [...probes].sort((a, b) => a.seq - b.seq)
+  return ordered.find((p) => p.answer !== undefined && p.judgment === undefined) ?? null
+}
+
+/** 缺哪些自述字段。 */
+export function missingIntakeFields(goal: Goal): IntakeField[] {
+  return INTAKE_FIELDS.filter((field) => goal.intake[field] === undefined)
+}
+
+function isConceptCovered(concept: ConceptView): boolean {
+  if (concept.archived) return true
+  return concept.evidence.some((item) => !item.selfReport || item.verdict === 'skipped')
+}
+
+function pickNextFocus(
+  concepts: readonly ConceptView[],
+  edges: readonly Edge[],
+): NextFocus | null {
+  const active = concepts.filter((c) => !c.archived)
+  if (active.length === 0) return null
+  const byId = new Map(active.map((c) => [c.id, c]))
+
+  // 1. 有误解或部分会且追问未满 2 次的知识点
+  for (const concept of active) {
+    if ((concept.status === 'misconception' || concept.status === 'partial') && concept.probeCount < 2) {
+      return {
+        conceptId: concept.id,
+        label: concept.label,
+        reason: concept.status === 'misconception' ? 'follow-up-misconception' : 'follow-up-partial',
+      }
+    }
+  }
+
+  // 2. 不会（gap）的知识点里，还没问过的前置
+  for (const edge of edges) {
+    const target = byId.get(edge.to)
+    const prereq = byId.get(edge.from)
+    if (target?.status === 'gap' && prereq !== undefined && (prereq.status === 'unprobed' || prereq.status === 'claimed')) {
+      return {
+        conceptId: prereq.id,
+        label: prereq.label,
+        reason: 'gap-prerequisite',
+      }
+    }
+  }
+
+  // 3. 按拓扑序找下一个未用真实题探过的知识点
+  const topo = topologicalOrder(active, edges)
+  for (const item of topo) {
+    const view = byId.get(item.id)
+    if (view !== undefined && !isConceptCovered(view)) {
+      return {
+        conceptId: view.id,
+        label: view.label,
+        reason: 'next-unprobed',
+      }
+    }
+  }
+  return null
+}
+
+/** 汇总目标、地图、题目与大纲，算出全仓唯一的 GoalView。 */
+export function deriveGoalView(input: {
+  readonly goal: Goal
+  readonly map: ConceptMap | undefined
+  readonly probes: readonly Probe[]
+  readonly blueprints?: readonly Blueprint[]
+  readonly maxProbes?: number
+}): GoalView {
+  const maxProbes = input.maxProbes ?? MAX_PROBES
+  const sortedProbes = [...input.probes].sort((a, b) => a.seq - b.seq)
+  const allEvidence = evidenceFromProbes(sortedProbes)
+  const rawConcepts = input.map?.concepts ?? []
+  const edges = input.map?.edges ?? []
+
+  const concepts: ConceptView[] = rawConcepts.map((concept) => {
+    const evidence = allEvidence.filter((e) => e.conceptIds.includes(concept.id))
+    const probeCount = sortedProbes.filter((p) => p.conceptIds.includes(concept.id)).length
+    return {
+      id: concept.id,
+      label: concept.label,
+      ...(concept.summary === undefined ? {} : { summary: concept.summary }),
+      ...(concept.archived === undefined ? {} : { archived: concept.archived }),
+      status: deriveConceptStatus(evidence),
+      probeCount,
+      evidence,
+    }
+  })
+
+  const activeConcepts = concepts.filter((c) => !c.archived)
+  const pendingProbe = findPendingProbe(sortedProbes)
+  const unjudgedProbe = findUnjudgedProbe(sortedProbes)
+
+  let diagnosisCompleteReason: DiagnosisCompleteReason | undefined
+  if (input.goal.diagnosisEndedByLearner) {
+    diagnosisCompleteReason = 'learner-ended'
+  } else if (sortedProbes.length >= maxProbes && pendingProbe === null && unjudgedProbe === null) {
+    diagnosisCompleteReason = 'max-probes'
+  } else if (
+    activeConcepts.length > 0 &&
+    pendingProbe === null &&
+    unjudgedProbe === null &&
+    activeConcepts.every(isConceptCovered)
+  ) {
+    diagnosisCompleteReason = 'all-covered'
+  }
+  const diagnosisComplete = diagnosisCompleteReason !== undefined
+
+  const hasBlueprint = (input.blueprints?.length ?? 0) > 0
+  let phase: GoalPhase
+  if (input.goal.confirmedBlueprintRev !== undefined) {
+    phase = 'confirmed'
+  } else if (hasBlueprint) {
+    phase = 'blueprint-draft'
+  } else if (diagnosisComplete) {
+    phase = 'ready-for-blueprint'
+  } else if (activeConcepts.length > 0 || sortedProbes.length > 0) {
+    phase = 'diagnosing'
+  } else {
+    phase = 'intake'
+  }
+
+  const nextFocus = phase === 'diagnosing' ? pickNextFocus(concepts, edges) : null
+
+  return {
+    goal: input.goal,
+    phase,
+    missingIntake: missingIntakeFields(input.goal),
+    mapRev: input.map?.rev ?? 0,
+    concepts,
+    edges,
+    probes: sortedProbes,
+    pendingProbe,
+    unjudgedProbe,
+    probeCount: sortedProbes.length,
+    maxProbes,
+    diagnosisComplete,
+    ...(diagnosisCompleteReason === undefined ? {} : { diagnosisCompleteReason }),
+    nextFocus,
+  }
+}

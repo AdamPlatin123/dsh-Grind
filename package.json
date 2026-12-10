@@ -1,7 +1,7 @@
 {
   "name": "dsh-diagnostic-tutor",
-  "version": "1.1.0",
-  "description": "Diagnosis-first learning runtime for DeepSeek Harness \u2014 a live learning map, structured lessons, and persistent learner state, driven by the Universal Diagnostic Tutor skill.",
+  "version": "2.0.0",
+  "description": "Diagnosis-first learning plugin for DeepSeek Harness — tell the tutor your goal, get grilled one question at a time, and see a knowledge map built only from your own answers.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SenmuuuuW/dsh-diagnostic-tutor.git"
@@ -15,12 +15,12 @@
   "engines": {
     "node": "^22.19.0 || >=24.0.0"
   },
-  "main": "lib/index.js",
-  "types": "lib/types/index.d.ts",
+  "main": "lib/host/index.js",
+  "types": "lib/types/host/index.d.ts",
   "exports": {
     ".": {
-      "types": "./lib/types/index.d.ts",
-      "default": "./lib/index.js"
+      "types": "./lib/types/host/index.d.ts",
+      "default": "./lib/host/index.js"
     },
     "./package.json": "./package.json",
     "./client": {
@@ -31,9 +31,7 @@
     "lib",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE",
-    "scripts/doctor.mjs",
-    "scripts/import-state.mjs"
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -41,7 +39,13 @@
     },
     "client": {
       "platform": "web",
-      "inject": []
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-tool",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
     }
   },
   "keywords": [
@@ -57,8 +61,7 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/dsh-storage-domain": ">=0.1.7-alpha.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.2.1-rc.0 <0.3.0",
-    "@deepseek-ai/dsh-tools": ">=0.1.7-alpha.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.2.1-rc.0 <0.3.0",
-    "@deepseek-ai/schemastery": "^3.18.1"
+    "@deepseek-ai/dsh-tools": ">=0.1.7-alpha.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.2.1-rc.0 <0.3.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",
@@ -71,18 +74,14 @@
     "@deepseek-ai/dsh-host-webserver": "0.2.2-rc.1",
     "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
     "@deepseek-ai/dsh-scope": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-skill": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-skill-filesystem": "0.2.2-rc.1",
     "@deepseek-ai/dsh-storage": "0.2.2-rc.1",
     "@deepseek-ai/dsh-storage-domain": "0.2.2-rc.1",
     "@deepseek-ai/dsh-storage-json": "0.2.2-rc.1",
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.1",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.1",
-    "@deepseek-ai/schemastery": "3.19.0",
     "@types/node": "^24.0.0",
     "@types/react": "~18.3.31",
     "@types/react-dom": "~18.3.7",
-    "jsdom": "^25.0.1",
     "react": "^18.3.1",
     "react-dom": "18.2.0",
     "tsdown": "^0.22.14",
@@ -92,25 +91,10 @@
   "scripts": {
     "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "build:host": "tsc -p tsconfig.build.json",
-    "build:client": "tsdown",
-    "preview": "node preview/serve.mjs",
     "pretest": "tsdown",
-    "screenshot": "node scripts/screenshot.mjs",
-    "audit:ui": "node scripts/ui-audit.mjs",
-    "check:scroll": "node scripts/scroll-check.mjs",
-    "loop": "node scripts/learning-loop.mjs",
-    "handoff": "node scripts/handoff-e2e.mjs",
-    "doctor": "node scripts/doctor.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
-    "katex": "^0.19.1",
-    "pdfjs-dist": "5.4.624",
     "zod": "4.6.7"
-  },
-  "bin": {
-    "dsh-diagnostic-tutor-doctor": "scripts/doctor.mjs",
-    "dsh-diagnostic-tutor-import": "scripts/import-state.mjs"
   }
 }

@@ -15,8 +15,9 @@
  *     `/plugins/<id>/client.js`), so the client source may contain no dynamic
  *     import.
  *
- * Styles never go through the bundler: `src/client/styles.ts` injects a
- * `<style data-plugin>` element at mount time.
+ * Styles never go through the bundler: `src/client/styles.ts` exports one CSS
+ * string whose selectors all carry the plugin prefix, and each plugin root
+ * renders it inside its own tree (no global stylesheet is injected).
  *
  * Note the external list uses `@deepseek-ai/cordis`, which is what the module
  * table actually exposes. Two published plugins list the bare `cordis` name
