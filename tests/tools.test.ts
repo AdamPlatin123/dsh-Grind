@@ -93,6 +93,25 @@ describe('tutor_* tools validation and rejection rules', () => {
     await expect(stateTool.execute({}, fakeExec('ordinary-session'))).rejects.toThrow(/not-a-learning-session/)
   })
 
+  it('rejects three directly tested concepts with a readable tutor_ask error', async () => {
+    const { store } = await setupStorage()
+    const sessionId = 'sess-three-concepts'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP caching', locale: 'en' })
+    await store.applyMapOps(goal.id, 0, [
+      { op: 'add', id: 'cache-control', label: 'Cache-Control' },
+      { op: 'add', id: 'etag', label: 'ETag' },
+      { op: 'add', id: 'freshness', label: 'Freshness' },
+    ])
+    const ask = toolByName(createTutorTools(store), 'tutor_ask')
+    const probe = { kind: 'compare', question: 'How do freshness and revalidation interact?', intent: 'Assess both' }
+    const exec = fakeExec(sessionId)
+
+    await expect(ask.execute({ ...probe, conceptIds: ['cache-control', 'etag', 'freshness'] }, exec))
+      .rejects.toThrow(/conceptIds: List at most 2 concepts directly tested by this question\./)
+    expect(store.listProbes(goal.id)).toHaveLength(0)
+    await expect(ask.execute({ ...probe, conceptIds: ['etag', 'freshness'] }, exec)).resolves.toMatchObject({ ok: true })
+  })
+
   it('enforces intake, map revision/cycles, single pending probe, answer-before-judge, and self-rate downgrade', async () => {
     const { store } = await setupStorage()
     const tools = createTutorTools(store)
@@ -241,7 +260,7 @@ describe('tutor_* tools validation and rejection rules', () => {
     ).rejects.toThrow(/already linked/)
   })
 
-  it('requires non-empty misconception when verdict is misconception, stores it in Evidence, and includes blockedBy in tutor_state', async () => {
+  it('keeps misconception evidence and reports only gap prerequisites in tutor_state', async () => {
     const { store } = await setupStorage()
     const tools = createTutorTools(store)
     const stateTool = toolByName(tools, 'tutor_state')
@@ -258,8 +277,10 @@ describe('tutor_* tools validation and rejection rules', () => {
         expectedRev: 0,
         ops: [
           { op: 'add', id: 'headers', label: 'Headers' },
+          { op: 'add', id: 'conditional-requests', label: 'Conditional requests' },
           { op: 'add', id: 'etag', label: 'ETag' },
           { op: 'link', from: 'headers', to: 'etag' },
+          { op: 'link', from: 'conditional-requests', to: 'etag' },
         ],
       },
       exec,
@@ -301,9 +322,11 @@ describe('tutor_* tools validation and rejection rules', () => {
       'Thinks HTTP headers are stored in localStorage',
     )
 
-    // Follow-up judged gap blocks downstream etag and appears in tutor_state compactView
     const ask2 = (await askTool.execute(
-      { conceptIds: ['headers'], kind: 'explain', question: 'Give an example HTTP header.', intent: 'follow-up' },
+      {
+        conceptIds: ['headers', 'conditional-requests'], kind: 'apply',
+        question: 'Give an example of an HTTP header used in a conditional request.', intent: 'follow-up',
+      },
       exec,
     )) as { probeId: string }
     await store.recordAnswer(goalId, ask2.probeId, {
@@ -321,9 +344,10 @@ describe('tutor_* tools validation and rejection rules', () => {
     const stateRes = (await stateTool.execute({}, exec)) as {
       concepts: Array<{ id: string; status: string; blockedBy?: string[] }>
     }
+    expect(stateRes.concepts.find((c) => c.id === 'headers')?.status).toBe('misconception')
     const etag = stateRes.concepts.find((c) => c.id === 'etag')
     expect(etag?.status).toBe('unprobed')
-    expect(etag?.blockedBy).toEqual(['headers'])
+    expect(etag?.blockedBy).toEqual(['conditional-requests'])
   })
 
   it('appends stop-retry hint on the 3rd consecutive failure per (session, tool), resets on success, and isolates sessions/tools', async () => {

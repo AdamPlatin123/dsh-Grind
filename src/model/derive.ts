@@ -101,28 +101,15 @@ export function evidenceFromProbes(probes: readonly Probe[]): Evidence[] {
   return items
 }
 
-/** 从单个知识点的证据推算状态：真实证据优先，自述永远不当成 shown。 */
+/** 真实误解保留到后续真实 solid，自述永远不当成 shown。 */
 export function deriveConceptStatus(evidence: readonly Evidence[]): ConceptStatus {
-  const real = evidence.filter(
-    (item) => !item.selfReport && item.verdict !== 'claimed' && item.verdict !== 'skipped',
-  )
-  const latestReal = real[real.length - 1]
-  if (latestReal !== undefined) {
-    switch (latestReal.verdict) {
-      case 'solid':
-        return 'shown'
-      case 'partial':
-        return 'partial'
-      case 'gap':
-        return 'gap'
-      case 'misconception':
-        return 'misconception'
-      case 'claimed':
-        return 'claimed'
-      case 'skipped':
-        return 'unprobed'
-    }
+  const real = evidence.filter((item) => !item.selfReport).map((item) => item.verdict)
+    .filter((verdict) => verdict !== 'claimed' && verdict !== 'skipped')
+  if (real.findLast((verdict) => verdict === 'solid' || verdict === 'misconception') === 'misconception') {
+    return 'misconception'
   }
+  const latestReal = real.at(-1)
+  if (latestReal !== undefined) return latestReal === 'solid' ? 'shown' : latestReal
 
   const selfReports = evidence.filter((item) => item.verdict !== 'skipped')
   const latestSelf = selfReports[selfReports.length - 1]
@@ -148,14 +135,24 @@ export function findUnjudgedProbe(probes: readonly Probe[]): Probe | null {
 
 /** 缺哪些自述字段。 */
 export function missingIntakeFields(goal: Goal): IntakeField[] {
-  return INTAKE_FIELDS.filter((field) => goal.intake[field] === undefined)
+  return INTAKE_FIELDS.filter((field) => field !== 'goal' && goal.intake[field] === undefined)
 }
 
-/** 知识点是否已覆盖：已归档、有非自评证据（或已跳过），或因前置 gap 被阻断。 */
+/** 一段未解除的真实误解只建议追问一次；自评不算追问。 */
+function needsMisconceptionFollowUp(concept: ConceptView): boolean {
+  if (concept.status !== 'misconception') return false
+  const probes = concept.evidence.filter((item) => !item.selfReport)
+  const lastSolid = probes.findLastIndex((item) => item.verdict === 'solid')
+  const firstMisconception = probes.findIndex((item, index) => index > lastSolid && item.verdict === 'misconception')
+  return firstMisconception !== -1 && firstMisconception === probes.length - 1
+}
+
+/** 已归档、被前置 gap 阻断，或已有非自评判断（含跳过）且无需再追问误解。 */
 export function isConceptCovered(concept: ConceptView): boolean {
   if (concept.archived) return true
   if (concept.blockedBy !== undefined && concept.blockedBy.length > 0) return true
-  return concept.evidence.some((item) => !item.selfReport || item.verdict === 'skipped')
+  return !needsMisconceptionFollowUp(concept)
+    && concept.evidence.some((item) => !item.selfReport || item.verdict === 'skipped')
 }
 
 /** 推断无非自评证据、但直接或间接未归档前置已判 gap 的知识点（按拓扑序列出前置 id）。 */
@@ -205,7 +202,11 @@ function pickNextFocus(
   if (active.length === 0) return null
   const byId = new Map(active.map((c) => [c.id, c]))
 
-  // 1. 有误解或部分会且追问未满 2 次的知识点
+  // 1. 优先追问还没复测的真实误解，其次考虑只问过一次的部分会或自评误解。
+  const misconception = active.find(needsMisconceptionFollowUp)
+  if (misconception !== undefined) {
+    return { conceptId: misconception.id, label: misconception.label, reason: 'follow-up-misconception' }
+  }
   for (const concept of active) {
     if ((concept.status === 'misconception' || concept.status === 'partial') && concept.probeCount < 2) {
       return {

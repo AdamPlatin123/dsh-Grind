@@ -11,6 +11,8 @@ import { z } from 'zod'
 
 /** 诊断默认最多问几题（用户 2026-12-09 定）。 */
 export const MAX_PROBES = 15
+/** 新诊断题最多可直接考查的知识点数。 */
+export const MAX_PROBE_CONCEPTS = 2
 /** 一张地图最多几个没归档的知识点。 */
 export const MAX_CONCEPTS = 40
 /** per-record 布局的键规则。 */
@@ -36,7 +38,7 @@ export const SelfReportSchema = z.object({
 })
 export type SelfReport = z.infer<typeof SelfReportSchema>
 
-/** 导师要问到的自述项（`goal` 是导师复述的目标，原话在 `Goal.text`）。 */
+/** 自述字段（`goal` 可记录对目标的补充，原话在 `Goal.text`）。 */
 export const INTAKE_FIELDS = ['goal', 'background', 'purpose', 'targetLevel', 'timeBudget'] as const
 export type IntakeField = (typeof INTAKE_FIELDS)[number]
 
@@ -132,6 +134,7 @@ export const ProbeSchema = z.object({
   /** 这个目标里的第几题，从 1 开始。 */
   seq: z.number().int().positive(),
   sessionId: Key,
+  // 存储记录曾允许 3 个知识点，读回时保留既有回答和判定。
   conceptIds: z.array(ConceptId).min(1).max(3),
   kind: ProbeKindSchema,
   question: z.string().min(1).max(300),

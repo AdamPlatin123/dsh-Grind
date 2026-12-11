@@ -74,12 +74,12 @@ describe('deriveConceptStatus & evidenceFromProbes', () => {
     expect(deriveConceptStatus(evidenceFromProbes([selfRate, real]))).toBe('shown')
   })
 
-  it('derives partial, gap, and misconception from latest real verdict', () => {
+  it('keeps a real misconception through partial, gap, and self-rate solid until a real solid', () => {
     const p1 = makeProbe({
       id: 'p-1',
       seq: 1,
       answer: { text: 'a', via: 'chat', at: NOW },
-      judgment: { verdict: 'gap', reason: 'missed', at: NOW },
+      judgment: { verdict: 'partial', reason: 'half right', at: NOW },
     })
     const p2 = makeProbe({
       id: 'p-2',
@@ -93,9 +93,16 @@ describe('deriveConceptStatus & evidenceFromProbes', () => {
       answer: { text: 'c', via: 'chat', at: NOW },
       judgment: { verdict: 'partial', reason: 'half right', at: NOW },
     })
-    expect(deriveConceptStatus(evidenceFromProbes([p1]))).toBe('gap')
+    const gap = makeProbe({ ...p1, id: 'p-gap', seq: 4, judgment: { verdict: 'gap', reason: 'missed', at: NOW } })
+    const solid = makeProbe({ ...p1, id: 'p-solid', seq: 5, judgment: { verdict: 'solid', reason: 'clear', at: NOW } })
+    const selfRate = makeProbe({ ...solid, id: 'p-self', seq: 6, kind: 'self-rate' })
+    expect(deriveConceptStatus(evidenceFromProbes([p1]))).toBe('partial')
     expect(deriveConceptStatus(evidenceFromProbes([p1, p2]))).toBe('misconception')
-    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, p3]))).toBe('partial')
+    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, p3]))).toBe('misconception')
+    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, gap]))).toBe('misconception')
+    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, selfRate]))).toBe('misconception')
+    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, p3, solid]))).toBe('shown')
+    expect(deriveConceptStatus(evidenceFromProbes([p1, p2, solid, { ...gap, seq: 6 }]))).toBe('gap')
   })
 
   it('carries judgment.misconception into Evidence.misconception when present', () => {
@@ -280,6 +287,59 @@ describe('blockedBy prerequisite inference and tutorSilent summary', () => {
 })
 
 describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => {
+  it('preserves the Cache-Control misconception from trial question 4 after the partial verdict on question 5', () => {
+    const goal = makeGoal()
+    const map = makeMap([
+      { id: 'shared-vs-private', label: 'Shared vs private caches' },
+      { id: 'cache-control-directives', label: 'Cache-Control directives' },
+    ])
+    const question4 = makeProbe({
+      id: 'p-4', seq: 4, conceptIds: ['cache-control-directives'], kind: 'compare',
+      question: 'What do no-cache and no-store each allow?',
+      answer: { text: 'Both prevent caching', via: 'chat', at: NOW },
+      judgment: { verdict: 'misconception', reason: 'Treats both directives as equivalent', at: NOW },
+    })
+    const question5 = makeProbe({
+      id: 'p-5', seq: 5, conceptIds: ['cache-control-directives', 'shared-vs-private'],
+      question: 'What does private mean for caches?',
+      answer: { text: 'The browser can still cache it', via: 'chat', at: NOW },
+      judgment: { verdict: 'partial', reason: 'Only addresses the browser', at: NOW },
+    })
+    const after4 = deriveGoalView({ goal, map, probes: [question4] })
+    expect(after4.nextFocus).toMatchObject({ conceptId: 'cache-control-directives', reason: 'follow-up-misconception' })
+    const after5 = deriveGoalView({ goal, map, probes: [question5, question4] })
+    expect(after5.concepts.map(({ id, status }) => [id, status])).toEqual([
+      ['shared-vs-private', 'partial'],
+      ['cache-control-directives', 'misconception'],
+    ])
+    expect(after5.diagnosisCompleteReason).toBe('all-covered')
+    expect(formatContextSummary(after5)).toContain('cache-control-directives=misconception(2)')
+  })
+
+  it('follows up a new misconception after earlier probes even if that concept is the last to cover', () => {
+    const goal = makeGoal()
+    const map = makeMap([{ id: 'cache-control', label: 'Cache-Control' }])
+    const partial = makeProbe({
+      answer: { text: 'I know it affects caching', via: 'chat', at: NOW },
+      judgment: { verdict: 'partial', reason: 'Vague', at: NOW },
+    })
+    const misconception = makeProbe({
+      id: 'p-2', seq: 2,
+      answer: { text: 'max-age is milliseconds', via: 'chat', at: NOW },
+      judgment: { verdict: 'misconception', reason: 'Learner says milliseconds', at: NOW },
+    })
+    const probes = [partial, misconception]
+    const view = deriveGoalView({ goal, map, probes })
+    expect(view.phase).toBe('diagnosing')
+    expect(view.nextFocus?.reason).toBe('follow-up-misconception')
+    expect(deriveGoalView({ goal, map, probes, maxProbes: 2 }).diagnosisCompleteReason).toBe('max-probes')
+
+    const repeat = { ...misconception, id: 'p-3', seq: 3 }
+    const afterFollowUp = deriveGoalView({ goal, map, probes: [...probes, repeat] })
+    expect(afterFollowUp.diagnosisCompleteReason).toBe('all-covered')
+    expect(afterFollowUp.nextFocus).toBeNull()
+  })
+
   it('transitions from intake -> diagnosing -> ready-for-blueprint -> confirmed', () => {
     const intakeView = deriveGoalView({ goal: makeGoal(), map: undefined, probes: [] })
     expect(intakeView.phase).toBe('intake')
