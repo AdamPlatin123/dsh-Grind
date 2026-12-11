@@ -3,11 +3,11 @@ const checked = (failures) => ({ status: failures.length ? 'failed' : 'passed', 
 export const statusNames = {
   shown: '会', partial: '部分会', gap: '还不会', misconception: '有误解', claimed: '只有自述', unprobed: '还没问',
 }
-const kindNames = { explain: '解释', apply: '应用', predict: '预测', compare: '对比', choice: '选择', 'self-rate': '自评' }
-const verdictNames = { solid: '会', partial: '部分会', gap: '还不会', misconception: '有误解', skipped: '跳过', claimed: '只有自述' }
-const viaName = via => via === 'card' ? '卡片' : '对话'
+export const kindNames = { explain: '解释', apply: '应用', predict: '预测', compare: '对比', choice: '选择', 'self-rate': '自评' }
+export const verdictNames = { solid: '会', partial: '部分会', gap: '还不会', misconception: '有误解', skipped: '跳过', claimed: '只有自述' }
+const viaName = via => via === 'card' ? '卡片' : via === 'host-question' ? '宿主提问框' : '对话'
 
-export function checks(view, sent, messages, samples, details) {
+export function checks(view, sent, messages, samples, details, hostQuestions = [], endReason = null) {
   const done = view?.phase === 'ready-for-blueprint'
   const probes = [...(view?.probes ?? [])].sort((a, b) => a.seq - b.seq)
   const overlaps = []
@@ -34,18 +34,32 @@ export function checks(view, sent, messages, samples, details) {
     const p = probes.find(p => p.id === a.probeId)
     if (!p?.answer || (done && !evidence.some(e => e.id === a.probeId))) bad.add(a.probeId)
   }
+  const hostQuestionTexts = hostQuestions.flatMap(entry => {
+    const qs = (entry.questions ?? []).map(q => q.question || q.header).filter(Boolean)
+    return qs.length ? qs : ['ask_user_question']
+  })
+  const completedStatus = done ? 'passed' : endReason === 'max-turns' ? 'stopped' : 'failed'
   return {
-    completed: { status: done ? 'passed' : 'failed', phase: view?.phase ?? null },
+    completed: {
+      status: completedStatus,
+      phase: view?.phase ?? null,
+      ...(completedStatus === 'stopped' ? { reason: 'max-turns' } : {}),
+    },
     onePending: probes.length ? checked(overlaps) : unseen(),
     repeatedQuestion: probes.length && messages.length ? { status: repeats.length ? 'warning' : 'passed', probes: repeats } : unseen(),
     exactQuotes: answers.length || evidence.length ? checked([...bad]) : unseen(),
     noPercent: samples.count ? { status: samples.percent ? 'failed' : 'passed', samples: samples.count } : unseen(),
     expandable: details ?? unseen(),
     noProtocolLeak: messages.length ? checked(messages.filter(m => m.text.includes('DIAGNOSTIC TUTOR PROTOCOL')).map(m => m.turn)) : unseen(),
+    noHostQuestion: {
+      status: hostQuestions.length ? 'failed' : 'passed',
+      count: hostQuestions.length,
+      questions: hostQuestionTexts,
+    },
   }
 }
 
-export function transcript(persona, report, view, sent, messages) {
+export function transcript(persona, report, view, sent, messages, hostQuestions = []) {
   const lines = [`# ${persona.name}的诊断记录`, '', persona.goal, '', `背景自述　${persona.background}`,
     '', `实际知识　${persona.knowledge}`, '', `说话风格　${persona.style}`, '', '## 对话与判定', '']
   const timeline = []
@@ -59,6 +73,13 @@ export function transcript(persona, report, view, sent, messages) {
       const j = p.judgment
       add(Date.parse(j.at), `**导师判定（第 ${p.seq} 题）**　${verdictNames[j.verdict]}\n\n理由　${j.reason}${j.misconception ? '\n\n误解　' + j.misconception : ''}`)
     }
+  }
+  for (const hq of hostQuestions) {
+    const body = (hq.questions ?? []).map((q, i) => {
+      const opts = q.options?.map((opt, j) => `${j + 1}. ${opt.label}${opt.description ? `（${opt.description}）` : ''}`).join('\n')
+      return `${hq.questions.length > 1 ? `${i + 1}. ` : ''}${q.header ? `【${q.header}】` : ''}${q.question}${opts ? '\n' + opts : ''}`
+    }).join('\n\n')
+    add(hq.time, `**导师（宿主提问框）**\n\n${body || 'ask_user_question'}`)
   }
   for (const s of sent) {
     const seq = view?.probes.find(p => p.id === s.probeId)?.seq

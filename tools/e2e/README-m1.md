@@ -27,6 +27,9 @@ sh tools/e2e/run-m1.sh --mock --persona halfway
 
 # 测试「学习者答完 1 题后主动点击结束诊断」
 sh tools/e2e/run-m1.sh --mock --persona halfway --end-after 1
+
+# 测试「导师误用宿主自带提问框 ask_user_question」时的自动代答与告警
+DTUTOR_MOCK_HOST_QUESTION=1 sh tools/e2e/run-m1.sh --mock --persona halfway
 ```
 
 > 每次运行需要一个全新的隔离目录（默认 `/tmp/dtutor-m1`）。再次运行前请先清理旧目录（`rm -rf /tmp/dtutor-m1`），或用 `DTUTOR_E2E_ROOT=/tmp/dtutor-m1-xxx` 指定新目录。
@@ -70,13 +73,14 @@ sh tools/e2e/run-m1.sh --real --persona all
 | 选项 / 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--persona <name>` | `all` | 可选 `novice`、`halfway`、`overclaimer` 或 `all` |
-| `--max-turns <N>` | `30` | 单个人设的学习者发言上限 |
+| `--max-turns <N>` | `30` | 单个人设的学习者发言上限；达到上限停下时 `checks.completed` 记为 `stopped`、不算失败（退出码 0），仅卡住或出错算失败 |
 | `--timeout-min <M>` | `20` | 单个人设的超时时间（分钟） |
 | `--end-after <N>` | 不启用 | 答完 N 题后由学习者主动点「结束诊断」 |
 | `DTUTOR_MODEL` | `deepseek-flash` | 导师与学习者使用的模型名 |
 | `DTUTOR_E2E_ROOT` | `/tmp/dtutor-m1` | 隔离目录，必须在 `/tmp` 下 |
 | `DTUTOR_E2E_PORT` | `18742` | 隔离宿主监听端口 |
 | `DTUTOR_MOCK_PORT` | `18749` | 假模型监听端口 |
+| `DTUTOR_MOCK_HOST_QUESTION` | 未设置 | 设为 `1` 时假模型第一步先调用一次宿主 `ask_user_question`，用于测试代答与 `noHostQuestion` 检查 |
 
 ---
 
@@ -101,7 +105,7 @@ sh tools/e2e/run-m1.sh --real --persona all
 - `transcript.md`：给人读的中文完整记录，包含人设摘要、按时间穿插的每道题 / 学习者原话 / 作答方式（对话或卡片）/ 导师判定与理由 / 误解 / 导师对话正文 / 导师最后总结 / 最终各状态知识点（含暂不测原因）。
 - `report.json`：机器可读的验收报告，包含：
   - `completed`、`endReason`、`probes`、`learnerTurns`、`answerPaths`、`stuck` / `stuckAt`、`elapsedMs`。
-  - `checks`：自动检查结果（`completed` 走完、`onePending` 一次一道、`repeatedQuestion` 是否重复题目原文、`exactQuotes` 原话逐字一致、`noPercent` 白板无百分比、`expandable` 结果页所有状态卡片都能点开看原话、`noProtocolLeak` 对话未泄露协议）。
+  - `checks`：自动检查结果（`completed` 走完，因 `--max-turns` 提前停下时记为 `stopped` 且不算失败、`onePending` 一次一道、`repeatedQuestion` 是否重复题目原文、`exactQuotes` 原话逐字一致、`noPercent` 白板无百分比、`expandable` 结果页所有状态卡片都能点开看原话、`noProtocolLeak` 对话未泄露协议、`noHostQuestion` 整轮未使用宿主 `ask_user_question` 提问框）。
   - `tutorTokens`（来自宿主会话日志 `session.v4.jsonl`）与 `learnerTokens`（来自学习者 API 调用的 `usage`），均含 `input`、`cacheHit`、`output`、`calls`、`reportedCalls`。
 - 4 张截图：
   - `01-diagnosing.png`：白板诊断中。

@@ -5,9 +5,9 @@ import { join, relative, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { openBrowser, until } from './lib/cdp.mjs'
-import { startSession, goalView, sendChat, target, card, sampleBoard, inspectResults } from './lib/m1-board.mjs'
+import { startSession, goalView, sendChat, answerHostQuestion, target, card, sampleBoard, inspectResults } from './lib/m1-board.mjs'
 import { Journal } from './lib/m1-journal.mjs'
-import { checks, transcript } from './lib/m1-report.mjs'
+import { checks, transcript, kindNames, verdictNames } from './lib/m1-report.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { values } = parseArgs({ options: {
@@ -75,22 +75,36 @@ function matchChoice(text, options) {
 }
 
 async function reply(persona, probe, latest, model, tokens, signal) {
+  const isHostQuestion = probe?.kind === 'host-question'
   const options = probe?.kind === 'choice' && probe?.options?.length ? probe.options : null
+  const hostOptions = isHostQuestion && probe?.options?.length ? probe.options : null
   if (mode === 'mock') {
+    if (isHostQuestion) return persona.mock.intake
     if (options) return options.includes(persona.mock.choice) ? persona.mock.choice : options[0]
     if (!probe) return persona.mock.intake
     return /max-age/i.test(probe.question) ? persona.mock.maxAge : persona.mock.unknown
   }
   const instructions = [
-    '你在扮演一位中文学习者。用第一人称按知识画像回答，画像以外说不知道，不可突然学会，也不要指导导师。',
-    persona.background, persona.knowledge, persona.style,
-    options ? '选择题只返回一个选项的完整原文，不添加编号或标点。' : '只回答一到三句话。',
+    '你在扮演一位中文学习者，必须严格按下面的知识画像用第一人称回答，不可跳出角色，也不要指导导师。',
+    '核心规则：',
+    '1. 画像里写明的误解或错误理解，就是你真心相信的事实；即使导师的题干、选项或措辞有所暗示，也要坚定地按自己的误解回答，绝对不要动摇、改口或自我纠正。',
+    '2. 画像里没有写到的知识，你就是不会，直接说不知道、没学过或拿不准，绝对不要临场推理、补全或突然学会。',
+    `背景自述：${persona.background}`,
+    `实际知识与误解：${persona.knowledge}`,
+    `说话风格：${persona.style}`,
+    options
+      ? '选择题只返回一个选项的完整原文，不添加编号或标点；按你的画像（含误解）选，不会就按画像里的误解或感觉选。'
+      : isHostQuestion
+        ? '结合下面给出的问题和参考选项，用你自己的话回答一到两句话，不要照抄选项编号。'
+        : '只回答一到三句话。',
   ].join('\n')
   const prompt = [
     `学习目标：${persona.goal}`,
     latest && `导师刚说：\n${latest}`,
-    probe?.question && `当前诊断题：\n${probe.question}`,
+    isHostQuestion && probe.header && `提问主题：${probe.header}`,
+    probe?.question && `${isHostQuestion ? '导师提问' : '当前诊断题'}：\n${probe.question}`,
     options && `选项：\n${options.map((opt, i) => `${i + 1}. ${opt}`).join('\n')}`,
+    hostOptions && `参考选项：\n${hostOptions.map((opt, i) => `${i + 1}. ${opt.label}${opt.description ? `（${opt.description}）` : ''}`).join('\n')}`,
   ].filter(Boolean).join('\n\n')
   // 和宿主的导师走同一个接口（rc.5 dsh-llm-deepseek/src/config.ts:116、adapter.ts:142），模型名才一定通用。
   // 学习者只需要照人设说话，关掉思考，省用量。
@@ -142,29 +156,86 @@ async function run(id) {
     connection = await host(signal)
     report.model = mode === 'mock' ? 'mock-tutor' : connection.model
     stage = '新建会话并填写开始表单'
-    page = await openBrowser(connection.root, connection.url, signal)
+    // 浏览器偶尔启动超时。这时还没建会话、没调模型，重开一个就行，免得白输一次 key。
+    for (let attempt = 1; !page; attempt++) {
+      try { page = await openBrowser(connection.root, connection.url, signal) }
+      catch (err) {
+        if (signal.aborted || attempt === 3) throw err
+        console.log(`${id} 浏览器没启动好，重试第 ${attempt} 次…`)
+      }
+    }
     report.sessionId = await startSession(page, persona, signal)
+    console.log(`${id} 已开始，等导师出题…`)
     journal = new Journal(connection.root, report.sessionId)
     let previousEnd = -1
     let previousProgress
     let unchanged = 0
     let reminded = false
+    const answeredHostCalls = new Set()
+    const reportedJudgments = new Set()
     while (true) {
       stage = '等待导师结束新回合'
-      const end = await until(async () => {
+      const waitStarted = Date.now()
+      let waitTicks = 0
+      const event = await until(async () => {
         await journal.refresh()
-        return journal.end?.seq > previousEnd && journal.turn === journal.end.turn && journal.end
+        const elapsed = Date.now() - waitStarted
+        if (elapsed >= (waitTicks + 1) * 30000) {
+          waitTicks = Math.floor(elapsed / 30000)
+          console.log(`${id} 仍在等导师（已等 ${waitTicks * 30} 秒）`)
+        }
+        const pendingHost = journal.pendingHostQuestion
+        if (pendingHost && !answeredHostCalls.has(pendingHost.callId)) {
+          return { kind: 'host-question', call: pendingHost }
+        }
+        if (journal.end?.seq > previousEnd && journal.turn === journal.end.turn) {
+          return { kind: 'turn-end', end: journal.end }
+        }
+        return null
       }, stage, signal)
+      if (event.kind === 'host-question') {
+        if (sent.length >= maxTurns) {
+          report.endReason = 'max-turns'
+          console.log(`${id} 已达发言上限（${maxTurns} 轮），停止继续作答`)
+          break
+        }
+        answeredHostCalls.add(event.call.callId)
+        stage = '生成宿主提问框回答'
+        const lastText = journal.messages.at(-1)?.text ?? ''
+        const qs = event.call.questions.length ? event.call.questions : [{ header: '', question: '', options: [] }]
+        const answers = []
+        for (const q of qs) {
+          const ans = await reply(persona, { kind: 'host-question', ...q }, lastText, connection.model, learnerTokens, signal)
+          answers.push(ans.replace(/\r?\n+/g, ' ').trim() || persona.mock.intake)
+        }
+        stage = '填写宿主提问框'
+        const time = Date.now()
+        await answerHostQuestion(page, answers, signal)
+        const recordedText = answers.length === 1
+          ? answers[0]
+          : qs.map((q, idx) => `${q.question ? `${idx + 1}. ${q.question}\n` : `${idx + 1}. `}${answers[idx]}`).join('\n')
+        sent.push({ time, text: recordedText, via: 'host-question', probeId: null })
+        console.log(`${id} 导师用了宿主提问框，已代答`)
+        continue
+      }
+      const end = event.end
       previousEnd = end.seq
       stage = '读取回合结束后的白板'
       view = await goalView(page, report.sessionId)
       if (!view) throw new Error('开始后未读到学习目标')
       await sampleBoard(page, samples)
+      for (const item of [...view.probes].sort((a, b) => a.seq - b.seq)) {
+        if (item.judgment && !reportedJudgments.has(item.id)) {
+          reportedJudgments.add(item.id)
+          console.log(`${id} 第 ${item.seq} 题判定：${verdictNames[item.judgment.verdict] ?? item.judgment.verdict}`)
+        }
+      }
       if (end.kind !== 'completed') throw new Error(`导师回合结束：${end.kind}${end.code ? ' / ' + end.code : ''}`)
       const probe = view.pendingProbe
       if (view.phase === 'ready-for-blueprint') break
       if (view.probes.filter(p => p.answer).length >= endAfter) {
         stage = '学习者点击结束诊断'
+        console.log(`${id} 已答满 ${endAfter} 题，主动结束诊断`)
         await target(page, '[data-dt2-board="embedded"] [data-dt2-action="end-diagnosis"]', signal)
         view = await until(async () => {
           const next = await goalView(page, report.sessionId)
@@ -172,7 +243,11 @@ async function run(id) {
         }, stage, signal, 15000)
         break
       }
-      if (sent.length >= maxTurns) { report.endReason = 'max-turns'; break }
+      if (sent.length >= maxTurns) {
+        report.endReason = 'max-turns'
+        console.log(`${id} 已达发言上限（${maxTurns} 轮），停止继续作答`)
+        break
+      }
       const state = progress(view)
       unchanged = state === previousProgress ? unchanged + 1 : 0
       if (!unchanged) reminded = false
@@ -181,6 +256,7 @@ async function run(id) {
         report.stuck = true
         report.stuckAt = { turn: end.turn, phase: view.phase, pending: probe?.id ?? null, unjudged: view.unjudgedProbe?.id ?? null }
         report.endReason = 'stuck'
+        console.log(`${id} 连续无进展，判定卡住`)
         break
       }
       const lastText = journal.messages.findLast(m => m.turn === end.turn)?.text ?? ''
@@ -208,8 +284,16 @@ async function run(id) {
         text = clicked.text.trim()
       } else await sendChat(page, text, signal)
       sent.push({ time, text, via, probeId: newProbe ? probe.id : null })
+      if (newProbe) {
+        const labels = new Map(view.concepts.map(c => [c.id, c.label]))
+        const conceptText = probe.conceptIds.map(cid => labels.get(cid) ?? cid).join('、')
+        const kindText = kindNames[probe.kind] ?? probe.kind
+        console.log(`${id} 第 ${probe.seq} 题（${kindText}${conceptText ? ' · ' + conceptText : ''}）→ 已作答`)
+      } else {
+        console.log(`${id} 已回复导师${reminded ? '（已提醒看白板继续诊断）' : ''}`)
+      }
     }
-    if (view.phase === 'ready-for-blueprint') {
+    if (view?.phase === 'ready-for-blueprint') {
       report.endReason = view.diagnosisCompleteReason
       stage = '检查并拍摄结果页'
       details = await inspectResults(page, view, signal, shot, samples)
@@ -226,11 +310,12 @@ async function run(id) {
     }
     try { await journal?.refresh() } finally { await page?.close() }
     const messages = journal?.messages ?? []
+    const hostQuestions = journal?.hostQuestions ?? []
     report.completed = view?.phase === 'ready-for-blueprint'
     report.probes = view?.probeCount ?? 0
     report.learnerTurns = sent.length
     report.answerPaths = [...new Set(sent.filter(s => s.probeId).map(s => s.via))]
-    report.checks = checks(view, sent, messages, samples, details)
+    report.checks = checks(view, sent, messages, samples, details, hostQuestions, report.endReason)
     report.tutorTokens = journal?.tokens() ?? { input: null, cacheHit: null, output: null, calls: 0, reportedCalls: 0 }
     report.learnerTokens = learnerTokens
     report.elapsedMs = Date.now() - started
@@ -241,8 +326,16 @@ async function run(id) {
       return safe
     }
     await writeFile(join(out, 'report.json'), hide(JSON.stringify(report, null, 2)) + '\n')
-    await writeFile(join(out, 'transcript.md'), hide(transcript(persona, report, view, sent, messages)))
-    console.log(`${id} ${report.endReason} · ${relative(here, out)}/report.json`)
+    await writeFile(join(out, 'transcript.md'), hide(transcript(persona, report, view, sent, messages, hostQuestions)))
+    const t = report.tutorTokens
+    const fmt = value => (typeof value === 'number' && Number.isFinite(value) ? String(value) : '-')
+    console.log(
+      `${id} 结束：${report.probes} 题 · 原因 ${report.endReason} · 导师 token（输入 ${fmt(t.input)} / 缓存命中 ${fmt(t.cacheHit)} / 输出 ${fmt(t.output)}）· ${relative(here, out)}/report.json`,
+    )
+  }
+  const stoppedByMaxTurns = !report.completed && report.endReason === 'max-turns'
+  if (stoppedByMaxTurns) {
+    return !report.error && !report.stuck && Object.values(report.checks).every(c => c.status !== 'failed')
   }
   return report.completed && !report.error && Object.values(report.checks).every(c => c.status === 'passed' || c.status === 'warning')
     && (mode !== 'mock' || endAfter < Infinity || ['card', 'chat'].every(p => report.answerPaths.includes(p)))
