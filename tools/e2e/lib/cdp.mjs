@@ -1,0 +1,110 @@
+// Chrome 的 CDP pipe 使用 NUL 分隔 JSON。管道和浏览器配置目录由单次运行独占。
+import { spawn } from 'node:child_process'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+export async function until(test, label, signal, limit = Infinity) {
+  const end = Date.now() + limit
+  do {
+    signal.throwIfAborted()
+    const value = await test()
+    if (value) return value
+    await sleep(200, undefined, { signal })
+  } while (Date.now() < end)
+  throw new Error(`等待超时：${label}`)
+}
+
+export async function openBrowser(root, url, signal) {
+  const profile = await mkdtemp(join(root, 'tmp', 'chrome-'))
+  const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--use-mock-keychain', '--password-store=basic',
+    '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
+    '--window-size=1600,1000', '--lang=zh-CN', `--user-data-dir=${profile}`, 'about:blank',
+  ], {
+    stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+    env: { PATH: '/usr/bin:/bin', HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), LANG: 'zh_CN.UTF-8' },
+  })
+  const pending = new Map()
+  let id = 0
+  let sessionId
+  let closed = false
+  let buffer = ''
+  function disconnected() {
+    closed = true
+    for (const waiter of pending.values()) waiter.reject(new Error('Chrome CDP 连接已关闭'))
+  }
+  const exited = new Promise(resolve => chrome.once('close', () => { disconnected(); resolve() }))
+  chrome.once('error', disconnected)
+  chrome.stdio[3].on('error', disconnected)
+  chrome.stdio[4].setEncoding('utf8').on('data', chunk => {
+    buffer += chunk
+    let cut
+    while ((cut = buffer.indexOf('\0')) !== -1) {
+      const response = JSON.parse(buffer.slice(0, cut))
+      buffer = buffer.slice(cut + 1)
+      const waiter = pending.get(response.id)
+      if (!waiter) continue
+      if (response.error) waiter.reject(new Error(`CDP ${waiter.method} (${response.error.code})`))
+      else waiter.resolve(response.result)
+    }
+  })
+  const stop = () => { chrome.kill('SIGTERM'); disconnected() }
+  signal.addEventListener('abort', stop, { once: true })
+
+  async function send(method, params = {}) {
+    signal.throwIfAborted()
+    if (closed) throw new Error('Chrome 未运行')
+    const call = ++id
+    let timer
+    try {
+      return await new Promise((resolve, reject) => {
+        pending.set(call, { method, resolve, reject })
+        timer = setTimeout(() => reject(new Error(`CDP 超时：${method}`)), 25000)
+        chrome.stdio[3].write(JSON.stringify({ id: call, method, params, sessionId }) + '\0')
+      })
+    } finally {
+      clearTimeout(timer)
+      pending.delete(call)
+    }
+  }
+  async function close() {
+    signal.removeEventListener('abort', stop)
+    stop()
+    const timer = setTimeout(() => chrome.kill('SIGKILL'), 3000)
+    try { await exited } finally { clearTimeout(timer) }
+    try {
+      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    } catch (error) {
+      console.warn(`Chrome 临时配置清理失败（${error.code}），收尾时随隔离目录删除：${profile}`)
+    }
+  }
+  try {
+    const { targetInfos } = await send('Target.getTargets')
+    const target = targetInfos.find(page => page.type === 'page') ?? await send('Target.createTarget', { url: 'about:blank' })
+    ;({ sessionId } = await send('Target.attachToTarget', { targetId: target.targetId, flatten: true }))
+    await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false })
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await send('Page.navigate', { url })
+    return {
+      send, close,
+      async eval(fn, ...args) {
+        const { result, exceptionDetails } = await send('Runtime.evaluate', {
+          expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true,
+        })
+        if (exceptionDetails) {
+          throw new Error('页面脚本执行失败：' + (exceptionDetails.exception?.description ?? exceptionDetails.text ?? '未知错误'))
+        }
+        return result.value
+      },
+      async shot(path) {
+        const { data } = await send('Page.captureScreenshot', { format: 'png' })
+        await writeFile(path, Buffer.from(data, 'base64'))
+      },
+    }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
