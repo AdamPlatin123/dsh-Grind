@@ -1,0 +1,13 @@
+{
+  "name": "学了一半",
+  "goal": "理解 HTTP 缓存，能说明 Cache-Control、ETag 和 CDN 缓存怎么配合。",
+  "background": "写过简单的 HTTP 接口，调过 max-age，见过 ETag，还没配过 CDN。",
+  "knowledge": "知道 max-age 以秒计，新鲜期内可以复用响应。记得 If-None-Match 会带回旧 ETag，但说不清 304 的处理。误以为 no-cache 就是不缓存，和 no-store 完全一样。不知道共享缓存的键与失效。",
+  "style": "一到两句话，有把握的地方给出原因，拿不准时说清楚。",
+  "mock": {
+    "maxAge": "max-age=60 是说响应的新鲜期有 60 秒，这段时间浏览器可以直接复用它。",
+    "choice": "If-None-Match",
+    "unknown": "我拿不准；我一直以为 no-cache 就是完全不缓存。",
+    "intake": "我想能自己解释接口为什么回 304，每周大约能花一小时。"
+  }
+}
