@@ -2,6 +2,7 @@
  * 给模型看的精简状态摘要与工具返回值 `next` 提示（纯函数）。
  */
 import type { GoalView } from './derive.js'
+import { INTAKE_FIELDS } from './schema.js'
 
 /** 每个工具返回值里附带的一句话下一步提示。 */
 export function nextHint(view: GoalView): string {
@@ -15,9 +16,9 @@ export function nextHint(view: GoalView): string {
     return `Learner answered probe ${view.unjudgedProbe.id}. Call tutor_judge with that probeId before asking another question.`
   }
   if (view.phase === 'intake') {
-    return view.missingIntake.length > 0
-      ? `Record learner self-report with tutor_intake (missing: ${view.missingIntake.join(', ')}) and build initial concepts with tutor_map.`
-      : 'Build initial concepts and prerequisite edges with tutor_map (expectedRev: 0).'
+    return view.missingIntake.includes('background')
+      ? 'Ask for background in ordinary chat (at most two brief questions). Record what the learner shares with tutor_intake and proceed to the map when they reply. Optional fields can wait.'
+      : 'Background is already recorded. Build the initial map with tutor_map (expectedRev: 0), then ask the first question with tutor_ask.'
   }
   if (view.phase === 'diagnosing') {
     if (view.nextFocus !== null) {
@@ -34,6 +35,11 @@ export function nextHint(view: GoalView): string {
 /** 诊断中连续多少个有学习者发言的回合结束且未调用 tutor_* 时触发提醒。 */
 export const TUTOR_SILENT_THRESHOLD = 3
 
+function selfReportSnippet(text: string): string {
+  const excerpt = text.replace(/\s+/g, ' ').trim()
+  return excerpt.length > 200 ? `${excerpt.slice(0, 200)}…` : excerpt
+}
+
 /** 放进 systemPrompt.context 的精简状态摘要（每步刷新，只保留最近 3 题防膨胀）。 */
 export function formatContextSummary(
   view: GoalView,
@@ -41,9 +47,14 @@ export function formatContextSummary(
 ): string {
   const lines: string[] = [
     '[Diagnostic Tutor State]',
-    `Goal (${view.goal.id}): ${view.goal.text}`,
+    `Goal (${view.goal.id}, learner self-report): ${JSON.stringify(selfReportSnippet(view.goal.text))}`,
     `Locale: ${view.goal.locale} | Phase: ${view.phase} | Probes: ${view.probeCount}/${view.maxProbes} | Map rev: ${view.mapRev}`,
   ]
+  const intake = INTAKE_FIELDS.flatMap((field) => {
+    const report = view.goal.intake[field]
+    return report === undefined ? [] : [`${field}: ${JSON.stringify(selfReportSnippet(report.text))}`]
+  })
+  lines.push(`Self-reports are not mastery evidence.${intake.length > 0 ? ` Recorded intake: ${intake.join(', ')}` : ''}`)
   if (view.tutorSilent) {
     const count = options?.silentTurnCount ?? TUTOR_SILENT_THRESHOLD
     lines.push(

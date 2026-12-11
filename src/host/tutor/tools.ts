@@ -18,6 +18,7 @@ import { z } from 'zod'
 import {
   CONCEPT_ID,
   JUDGE_VERDICTS,
+  MAX_PROBE_CONCEPTS,
   PROBE_KINDS,
   SAFE_KEY,
 } from '../../model/schema.js'
@@ -175,7 +176,8 @@ const MapArgsSchema = z.object({
 })
 
 const AskArgsSchema = z.object({
-  conceptIds: z.array(z.string().regex(CONCEPT_ID)).min(1).max(3),
+  conceptIds: z.array(z.string().regex(CONCEPT_ID)).min(1)
+    .max(MAX_PROBE_CONCEPTS, `List at most ${MAX_PROBE_CONCEPTS} concepts directly tested by this question.`),
   kind: z.enum(PROBE_KINDS),
   question: z.string().min(1).max(300),
   options: z.array(z.string().min(1).max(120)).min(2).max(5).optional(),
@@ -297,7 +299,7 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
 
     defineTool({
       name: 'tutor_ask',
-      description: 'Ask ONE diagnostic question during diagnosing phase. Fails if another probe is still unanswered. After this succeeds, stop and wait for the learner answer without repeating the question.',
+      description: `Ask ONE diagnostic question. List 1–${MAX_PROBE_CONCEPTS} directly tested concepts; the judgment applies to each. Fails if another probe is still unanswered. After success, wait for the learner without repeating the question.`,
       parameters: parameterSpec(AskArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Diagnostic question', kind: 'other', rawInput: args }),
@@ -328,7 +330,7 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
 
     defineTool({
       name: 'tutor_judge',
-      description: 'Judge a probe AFTER the plugin has captured the learner answer. Rejects unanswered probes. Self-rate solid verdicts are stored as claimed. Requires non-empty misconception when verdict is "misconception".',
+      description: 'Judge a captured learner answer. Describe what the answer shows or omits in reason without giving the correct answer. Self-rate solid verdicts are stored as claimed. A misconception verdict requires the learner’s specific mistaken belief.',
       parameters: parameterSpec(JudgeArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Evaluate answer', kind: 'other', rawInput: args }),

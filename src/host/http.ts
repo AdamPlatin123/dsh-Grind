@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import type { GoalView } from '../model/derive.js'
 import { LocaleSchema, SAFE_KEY } from '../model/schema.js'
 import { DtutorStore, StoreError } from './store.js'
 import type { HostConnection } from './trust-fence.js'
@@ -102,10 +103,17 @@ function statusForStoreError(error: StoreError): number {
   }
 }
 
-function startPromptText(goal: string, locale: 'zh' | 'en'): string {
-  return locale === 'zh'
-    ? `我想学习「${goal}」。请先记录我的目标和背景，建好知识点地图，然后一次出一道题来摸清我的真实基础。`
-    : `I want to learn "${goal}". Please record my goal and background, build the initial concept map, and then diagnose my understanding one question at a time.`
+function startPromptText(view: GoalView): string {
+  const { text, locale } = view.goal
+  const hasBackground = !view.missingIntake.includes('background')
+  if (locale === 'zh') {
+    const next = hasBackground ? '我已填写背景，请直接建图并出第一题。' : '请先用普通对话简短了解我的背景，再建图出第一题。'
+    return `我想学习「${text}」。${next}`
+  }
+  const next = hasBackground
+    ? 'My background is already recorded. Please build the map and ask the first question.'
+    : 'Please ask briefly about my background in chat, then build the map and ask the first question.'
+  return `I want to learn "${text}". ${next}`
 }
 
 function cardAnswerPromptText(probeId: string, text: string, locale: 'zh' | 'en'): string {
@@ -156,7 +164,7 @@ export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: S
           locale: data.locale,
           intake,
         })
-        const prompt = deps.prompt(data.sessionId, startPromptText(view.goal.text, view.goal.locale))
+        const prompt = deps.prompt(data.sessionId, startPromptText(view))
         return sendJson(res, 200, {
           ok: true,
           view,

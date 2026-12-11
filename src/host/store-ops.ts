@@ -1,7 +1,7 @@
 /**
  * `DtutorStore` 的错误类型、地图操作应用与出题校验（纯逻辑，无 IO）。
  */
-import { CONCEPT_ID, ConceptMapSchema, MAX_CONCEPTS, MAX_PROBES } from '../model/schema.js'
+import { CONCEPT_ID, ConceptMapSchema, MAX_CONCEPTS, MAX_PROBE_CONCEPTS, MAX_PROBES } from '../model/schema.js'
 import type { Concept, ConceptMap, Edge, ProbeKind } from '../model/schema.js'
 import { hasCycle } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
@@ -109,6 +109,9 @@ export function validateAskAgainstView(view: GoalView, input: AskInput): void {
   }
   if (view.probeCount >= MAX_PROBES) {
     throw new StoreError('phase-error', `reached the maximum of ${MAX_PROBES} diagnostic probes`)
+  }
+  if (input.conceptIds.length > MAX_PROBE_CONCEPTS) {
+    throw new StoreError('invalid-input', `conceptIds must list at most ${MAX_PROBE_CONCEPTS} concepts directly tested by the question`)
   }
   const activeIds = new Set(view.concepts.filter((c) => !c.archived).map((c) => c.id))
   for (const id of input.conceptIds) {

@@ -8,11 +8,12 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as storageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as storageJson from '@deepseek-ai/dsh-storage-json'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
-import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
+import Tools, { type ToolExecution, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { attachAnswerCapture, extractLearnerText } from '../src/host/capture.js'
 import { API_PREFIX, createHttpHandler } from '../src/host/http.js'
+import { apply as applyDiagnosticTutor } from '../src/host/index.js'
 import { openDtutorStore } from '../src/host/store.js'
 import { registerTutorPrompt } from '../src/host/tutor/prompt.js'
 import { TUTOR_PROTOCOL, TUTOR_PROTOCOL_MARKER } from '../src/host/tutor/protocol.js'
@@ -85,6 +86,27 @@ describe('systemPrompt gating and dynamic context', () => {
     const snapshot = renderContextSnapshot(learning)
     expect(snapshot).toContain('[Diagnostic Tutor State]')
     expect(snapshot).toContain('{{template}}')
+  })
+
+  it('denies the host question tool only for a session with a linked learning goal', async () => {
+    const { ctx, store } = await bootHarness()
+    await store.createGoalForSession({ sessionId: 'sess-learning', text: 'HTTP caching', locale: 'en' })
+    await store.close()
+    await ctx.plugin(Tools, {})
+    await applyDiagnosticTutor(ctx)
+    const call: ToolExecution = {
+      callId: 'call-1' as never,
+      rootCallId: 'call-1' as never,
+      token: Symbol('call') as never,
+      name: 'ask_user_question',
+      arguments: {},
+      signal: new AbortController().signal,
+    }
+    const linked = { ...call, agent: { id: 'sess-learning' } as never }
+    expect(ctx.tools.checkGuards(linked)).toMatch(/ordinary chat.*tutor_ask/)
+    expect(ctx.tools.checkGuards({ ...linked, name: 'tutor_ask' })).toBeUndefined()
+    expect(ctx.tools.checkGuards({ ...call, agent: { id: 'sess-ordinary' } as never })).toBeUndefined()
+    expect(ctx.tools.checkGuards(call)).toBeUndefined()
   })
 
   it('includes judging standards, one-question-at-a-time, and end-of-diagnosis summary rules in protocol.ts', () => {
@@ -279,6 +301,28 @@ describe('http.ts routes and trust fence', () => {
     'sec-fetch-site': 'same-origin',
   }
 
+  it('exposes recorded form self-reports in the tutor context and starts diagnosis without asking again', async () => {
+    const { ctx, store } = await bootHarness()
+    ctx.effect(() => registerTutorPrompt(ctx.systemPrompt, store))
+    const prompt = vi.fn(() => ({ prompted: true }))
+    const handler = createHttpHandler({ store, prompt })
+    const goal = '理解浏览器缓存'
+    const background = `写过简单的 REST API。${'旧项目背景。'.repeat(40)}`
+    const started = await invokeHttp(handler, {
+      method: 'POST', path: '/start', headers: SAME_ORIGIN_HEADERS,
+      body: { sessionId: 'sess-form', goal, background, locale: 'en' },
+    })
+    expect(started.status).toBe(200)
+    expect(started.json.view).toMatchObject({ missingIntake: ['purpose', 'targetLevel', 'timeBudget'] })
+    expect(prompt).toHaveBeenCalledWith('sess-form', expect.stringContaining(`${goal}". My background is already recorded.`))
+
+    const assembly = await ctx.systemPrompt.assemble({ agent: { id: 'sess-form' } as never })
+    const context = renderContextSnapshot(assembly)
+    expect(context).toContain(`learner self-report): "${goal}"`)
+    expect(context).toContain(`Self-reports are not mastery evidence. Recorded intake: background: "${background.slice(0, 200)}…"`)
+    expect(context).toContain('Next: Background is already recorded. Build the initial map with tutor_map')
+  })
+
   it('checks the host connection before reads and writes and accepts authenticated desktop forwarding', async () => {
     const { store } = await bootHarness()
     const prompt = vi.fn(() => ({ prompted: true }))
@@ -369,6 +413,7 @@ describe('http.ts routes and trust fence', () => {
     expect(started.status).toBe(200)
     expect(started.json.prompted).toBe(true)
     expect(prompted.length).toBe(1)
+    expect(prompted[0]?.text).toContain('ask briefly about my background in chat')
 
     // Re-binding an already-linked session is rejected with 409
     const rebind = await invokeHttp(handler, {

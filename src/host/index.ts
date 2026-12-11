@@ -86,7 +86,13 @@ export async function apply(ctx: Context): Promise<void> {
   const activation = tutorToolActivation(store)
   ctx.effect(() => {
     const disposers = definitions.map((definition) => tools.register(definition, activation))
+    const disposeAskGuard = tools.guard?.(({ name, agent }) => {
+      if (name === 'ask_user_question' && agent !== undefined && store.getSessionLink(String(agent.id)) !== undefined) {
+        return 'Use ordinary chat for background and tutor_ask for diagnostic questions in this learning session.'
+      }
+    })
     return () => {
+      disposeAskGuard?.()
       for (const dispose of disposers) dispose()
     }
   })
