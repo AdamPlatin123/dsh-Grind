@@ -11,7 +11,7 @@
  *   3. 对没有收到导师协议的普通会话，直接返回普通文本，不调用任何工具。
  *
  * 用法：
- *   node tools/e2e/mock-model.mjs [--port 18739] [--log /tmp/dtutor-m0/mock-records.json]
+ *   node tools/e2e/mock-model.mjs [--port 18739] [--log /tmp/dtutor-m0/mock-records.json] [--host-question]
  */
 import { createServer } from 'node:http'
 import { writeFile } from 'node:fs/promises'
@@ -20,10 +20,11 @@ const PROTOCOL_MARKER = 'DIAGNOSTIC TUTOR PROTOCOL'
 const STATE_MARKER = '[Diagnostic Tutor State]'
 
 function parseArgs(argv) {
-  const opts = { port: 18739, log: undefined }
+  const opts = { port: 18739, log: undefined, hostQuestion: false }
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--port') opts.port = Number(argv[++i])
     else if (argv[i] === '--log') opts.log = argv[++i]
+    else if (argv[i] === '--host-question') opts.hostQuestion = true
   }
   return opts
 }
@@ -45,7 +46,7 @@ function tryJson(text) {
 }
 
 /** 根据对话历史里的工具结果决定下一步剧本动作。 */
-function decideAction(messages, hasProtocol) {
+function decideAction(messages, hasProtocol, hostQuestion = false) {
   if (!hasProtocol) {
     return { kind: 'text', text: 'Ordinary session mock reply (no tutor protocol).' }
   }
@@ -71,6 +72,7 @@ function decideAction(messages, hasProtocol) {
     }
   }
 
+  const hasHostQuestion = toolResults.some((r) => r.name === 'ask_user_question')
   const hasIntake = toolResults.some((r) => r.name === 'tutor_intake' && r.parsed?.ok === true)
   const hasMap = toolResults.some((r) => r.name === 'tutor_map' && r.parsed?.ok === true)
   const asks = toolResults.filter((r) => r.name === 'tutor_ask' && typeof r.parsed?.probeId === 'string')
@@ -101,8 +103,37 @@ function decideAction(messages, hasProtocol) {
 
   // 工具被拒（ok:false / isError）时停下来报告，别原地重试：上一轮实跑就因为 tutor_judge 被拒后重试了 400 次。
   const lastResult = toolResults[toolResults.length - 1]
-  if (lastRole === 'tool' && lastResult && lastResult.parsed?.ok !== true && lastResult.name !== 'tutor_ask') {
+  if (lastRole === 'tool' && lastResult && lastResult.parsed?.ok !== true && lastResult.name !== 'tutor_ask' && lastResult.name !== 'ask_user_question') {
     return { kind: 'text', text: `Mock stopped: ${lastResult.name} was rejected (${JSON.stringify(lastResult.parsed)?.slice(0, 300)}).` }
+  }
+
+  if (hostQuestion && !hasHostQuestion) {
+    return {
+      kind: 'tool',
+      name: 'ask_user_question',
+      args: {
+        questions: [
+          {
+            id: 'q-background',
+            header: '背景了解',
+            question: '你之前在项目里接触过 HTTP 缓存吗？',
+            options: [
+              { label: '完全没接触过', description: '刚入门，还没配置过缓存响应头' },
+              { label: '用过一点', description: '写过接口或调过 max-age、ETag' },
+            ],
+          },
+          {
+            id: 'q-goal',
+            header: '学习目标',
+            question: '这次学 HTTP 缓存，你最想解决什么问题？',
+            options: [
+              { label: '理解基本概念', description: '弄清 Cache-Control、ETag 和 304 的关系' },
+              { label: '排查线上问题', description: '搞懂浏览器缓存和 CDN 怎么配合' },
+            ],
+          },
+        ],
+      },
+    }
   }
 
   if (!hasIntake) {
@@ -344,7 +375,7 @@ const server = createServer(async (req, res) => {
     const stateSnapshots = allTexts.filter((t) => t.includes(STATE_MARKER))
     const hasProtocol = systemPrompt.includes(PROTOCOL_MARKER)
     const hasStateSummary = stateSnapshots.length > 0
-    const action = decideAction(messages, hasProtocol)
+    const action = decideAction(messages, hasProtocol, options.hostQuestion)
     seq += 1
 
     const entry = {

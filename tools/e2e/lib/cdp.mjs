@@ -21,10 +21,10 @@ export async function openBrowser(root, url, signal) {
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--use-mock-keychain', '--password-store=basic',
     '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
-    '--window-size=1600,1000', '--lang=zh-CN', `--user-data-dir=${profile}`, 'about:blank',
+    '--window-size=1600,1000', '--lang=zh-CN', '--accept-lang=zh-CN,zh', `--user-data-dir=${profile}`, 'about:blank',
   ], {
     stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
-    env: { PATH: '/usr/bin:/bin', HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), LANG: 'zh_CN.UTF-8' },
+    env: { PATH: '/usr/bin:/bin', HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), LANG: 'zh_CN.UTF-8', LC_ALL: 'zh_CN.UTF-8' },
   })
   const pending = new Map()
   let id = 0
@@ -81,9 +81,12 @@ export async function openBrowser(root, url, signal) {
     }
   }
   try {
+    const { userAgent } = await send('Browser.getVersion')
     const { targetInfos } = await send('Target.getTargets')
     const target = targetInfos.find(page => page.type === 'page') ?? await send('Target.createTarget', { url: 'about:blank' })
     ;({ sessionId } = await send('Target.attachToTarget', { targetId: target.targetId, flatten: true }))
+    await send('Emulation.setLocaleOverride', { locale: 'zh-CN' })
+    await send('Emulation.setUserAgentOverride', { userAgent, acceptLanguage: 'zh-CN,zh' })
     await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false })
     await send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await send('Page.navigate', { url })

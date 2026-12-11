@@ -143,7 +143,11 @@ fi
 
 host=("$node" "$bin" --profile "$profile" --no-open --port "$port")
 if [ "$mode" = mock ]; then
-  "${clean_env[@]}" "$node" "$e2e/mock-model.mjs" --port "$mock_port" > "$root/mock-model.log" 2>&1 &
+  mock_args=(--port "$mock_port")
+  if [ "${DTUTOR_MOCK_HOST_QUESTION:-}" = "1" ]; then
+    mock_args+=(--host-question)
+  fi
+  "${clean_env[@]}" "$node" "$e2e/mock-model.mjs" "${mock_args[@]}" > "$root/mock-model.log" 2>&1 &
   mock_pid=$!
   for ((i=0;i<100;i++)); do
     kill -0 "$mock_pid" 2>/dev/null || die "假模型未能启动，见 $root/mock-model.log"

@@ -12,6 +12,12 @@ export class Journal {
     this.end = null
     this.calls = 0
     this.usage = { input: 0, cacheHit: 0, output: 0, reportedCalls: 0 }
+    this.pendingHostQuestions = new Map()
+    this.hostQuestions = []
+  }
+
+  get pendingHostQuestion() {
+    return this.pendingHostQuestions.values().next().value ?? null
   }
 
   async refresh() {
@@ -55,6 +61,36 @@ export class Journal {
       this.turn = data.turn
     } else if (type === 'turn/end') {
       this.end = { turn: data.turn, seq: event.seq, kind: data?.reason?.kind ?? 'unknown', code: data?.reason?.error?.code }
+    } else if (type === 'tool/call') {
+      if (data?.name === 'ask_user_question' && data?.callId) {
+        const parsed = typeof data.arguments === 'string' ? tryJson(data.arguments) : data.arguments
+        const rawQuestions = Array.isArray(parsed?.questions) ? parsed.questions : []
+        const questions = rawQuestions.map(q => ({
+          id: q?.id ?? null,
+          header: typeof q?.header === 'string' ? q.header : '',
+          question: typeof q?.question === 'string' ? q.question : '',
+          options: Array.isArray(q?.options)
+            ? q.options.map(o => ({
+                label: typeof o?.label === 'string' ? o.label : String(o ?? ''),
+                description: typeof o?.description === 'string' ? o.description : '',
+              }))
+            : [],
+        }))
+        const time = typeof event.time === 'number' ? event.time : Date.parse(event.time)
+        const entry = {
+          callId: data.callId,
+          turn: data.turn ?? this.turn,
+          time: Number.isFinite(time) ? time : Date.now(),
+          questions,
+        }
+        this.pendingHostQuestions.set(data.callId, entry)
+        if (!this.hostQuestions.some(item => item.callId === data.callId)) {
+          this.hostQuestions.push(entry)
+        }
+      }
+    } else if (type === 'tool/result') {
+      const callId = data?.message?.source?.callId ?? data?.callId
+      if (callId) this.pendingHostQuestions.delete(callId)
     } else if (type === 'assistant/message' || type === 'assistant/attempt') {
       this.calls++
       // 成功的 message 已带最终用量，失败 attempt 可能只在最后一个 usage chunk 里有计数。
@@ -80,6 +116,14 @@ export class Journal {
   tokens() {
     const counts = this.usage.reportedCalls ? this.usage : { input: null, cacheHit: null, output: null, reportedCalls: 0 }
     return { ...counts, calls: this.calls }
+  }
+}
+
+function tryJson(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
   }
 }
 

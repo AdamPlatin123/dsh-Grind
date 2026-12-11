@@ -29,7 +29,7 @@ export async function target(page, selector, signal, click = true) {
 function closeNotice(page) {
   return page.eval(() => {
     const button = [...document.querySelectorAll('[role="dialog"] button,[role="alertdialog"] button')]
-      .find(el => /^(Continue|继续)$/.test(el.textContent.trim()))
+      .find(el => /^(Continue|继续)$/i.test(el.textContent.trim()))
     button?.click()
     return Boolean(button)
   })
@@ -37,19 +37,21 @@ function closeNotice(page) {
 
 export async function startSession(page, persona, signal) {
   const step = (test, label, limit) => until(async () => !await closeNotice(page) && test(), label, signal, limit)
-  await step(() => page.eval(() => {
-    if (!document.querySelector('[data-conversation-content]')) return false
-    const newSession = [...document.querySelectorAll('button,[role="button"]')].find(el => {
+  const newSession = () => page.eval(() => {
+    const button = [...document.querySelectorAll('button,[role="button"]')].find(el => {
       if (!el.getClientRects().length) return false
       const aria = (el.getAttribute('aria-label') || '').trim()
       const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
-      return /^(New session|新建对话|新会话|新建会话)/i.test(aria) || /^(New session|新建对话|新会话|新建会话)/i.test(text)
+      return /^(New session|New chat|新建对话|新对话|新会话|新建会话)/i.test(aria)
+        || /^(New session|New chat|新建对话|新对话|新会话|新建会话)/i.test(text)
     })
-    if (!newSession) return false
-    newSession.click()
-    return true
-  }), '新建会话', 60000)
+    button?.click()
+    return Boolean(button)
+  })
+  await step(async () => await page.eval(() => Boolean(document.querySelector('[data-conversation-content]'))) && newSession(),
+    '新建会话', 60000)
   // 新会话切换得慢时，点开的白板会被切走，所以没看到白板就隔几秒再点一次入口。
+  // 宿主还没准备好时，「新会话」那一下可能没生效，白板会一直提示先新建对话，这时也隔几秒补点一次。
   let opened = 0
   const id = await step(async () => {
     const found = await page.eval((sel, goal, background) => {
@@ -67,13 +69,19 @@ export async function startSession(page, persona, signal) {
     if (found === null && Date.now() - opened > 3000) {
       const clicked = await page.eval(() => {
         if (!document.querySelector('[data-conversation-content][data-content-phase="hero"]')) return false
-        const panel = [...document.querySelectorAll('button,[role="button"]')].find(el =>
-          /Diagnostic Tutor|诊断导师/i.test(el.getAttribute('aria-label') || el.title || el.textContent))
+        const panel = [...document.querySelectorAll('button,[role="button"]')].find(el => {
+          if (!el.getClientRects().length) return false
+          return [el.getAttribute('aria-label'), el.title, el.textContent]
+            .some(value => /Diagnostic Tutor|诊断导师/i.test(value || ''))
+        })
         panel?.click()
         return Boolean(panel)
       })
       if (clicked) opened = Date.now()
     }
+    if (!found && Date.now() - opened > 3000
+      && await page.eval(() => Boolean(document.querySelector('[data-dt2-empty]')?.getClientRects().length))
+      && await newSession()) opened = Date.now()
     return found
   }, '打开诊断白板并填写开始表单', 60000)
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('会话 ID 无效')
@@ -108,6 +116,95 @@ export async function sendChat(page, text, signal) {
   const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: '\r', unmodifiedText: '\r' })
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+}
+
+export async function answerHostQuestion(page, answers, signal) {
+  let prevBoxText = ''
+  for (let i = 0; i < answers.length; i++) {
+    const isLast = i === answers.length - 1
+    const ready = await until(() => page.eval((chatSel, previous, stepIndex) => {
+      const chatRoot = document.querySelector(chatSel) ?? document
+      const findTextarea = scope => [...scope.querySelectorAll('textarea')].find(el => {
+        if (el.disabled || el.readOnly || el.closest('[data-dt2-board]')) return false
+        if (!el.getClientRects().length) return false
+        const style = getComputedStyle(el)
+        return style.visibility !== 'hidden' && style.display !== 'none'
+      })
+      const ta = findTextarea(chatRoot) ?? (chatRoot === document ? null : findTextarea(document))
+      if (!ta) return null
+      if (stepIndex > 0 && ta.value.trim() !== '') return null
+      const actionRe = /^(Next|Submit|下一步|下一题|继续|提交|确认|完成|发送)/i
+      const btnText = el => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
+      let box = ta.parentElement
+      while (box && box !== chatRoot && box !== document.body) {
+        if ([...box.querySelectorAll('button')].some(b => actionRe.test(btnText(b)))) break
+        box = box.parentElement
+      }
+      if (!box || box === chatRoot || box === document.body) {
+        box = ta.parentElement
+        while (box && box !== chatRoot && box !== document.body && !box.querySelector('button')) {
+          box = box.parentElement
+        }
+      }
+      const boxText = ((box && box !== document.body ? box : ta.parentElement)?.innerText || '').trim()
+      if (stepIndex > 0 && previous && boxText === previous) return null
+      ta.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      ta.focus()
+      if (document.activeElement !== ta) return null
+      return { boxText }
+    }, chat, prevBoxText, i), `宿主提问框第 ${i + 1} 题输入框`, signal, 15000)
+
+    await page.send('Input.insertText', { text: answers[i] })
+
+    await until(() => page.eval((chatSel, last) => {
+      const chatRoot = document.querySelector(chatSel) ?? document
+      const findTextarea = scope => [...scope.querySelectorAll('textarea')].find(el => {
+        if (el.disabled || el.readOnly || el.closest('[data-dt2-board]')) return false
+        if (!el.getClientRects().length) return false
+        const style = getComputedStyle(el)
+        return style.visibility !== 'hidden' && style.display !== 'none'
+      })
+      const ta = findTextarea(chatRoot) ?? (chatRoot === document ? null : findTextarea(document))
+      if (!ta || !ta.value.trim()) return false
+      const primaryRe = last ? /^(Submit|提交)/i : /^(Next|下一步|下一题)/i
+      const fallbackRe = last ? /^(Submit|提交|确认|完成|发送)/i : /^(Next|下一步|下一题|继续)/i
+      const btnText = el => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
+      const findButton = re => {
+        let box = ta.parentElement
+        while (box && box !== chatRoot && box !== document.body) {
+          const matches = [...box.querySelectorAll('button')].filter(btn => {
+            if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return false
+            if (!btn.getClientRects().length) return false
+            return re.test(btnText(btn))
+          })
+          if (matches.length) return matches[matches.length - 1]
+          box = box.parentElement
+        }
+        return null
+      }
+      const btn = findButton(primaryRe) ?? findButton(fallbackRe)
+      if (!btn) return false
+      btn.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      const r = btn.getBoundingClientRect()
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      if (!btn.contains(top)) return false
+      btn.click()
+      return true
+    }, chat, isLast), isLast ? '点击宿主提问框提交按钮' : `点击宿主提问框第 ${i + 1} 题下一步按钮`, signal, 15000)
+
+    prevBoxText = ready.boxText
+  }
+
+  await until(() => page.eval(chatSel => {
+    const chatRoot = document.querySelector(chatSel) ?? document
+    const findTextarea = scope => [...scope.querySelectorAll('textarea')].find(el => {
+      if (el.disabled || el.readOnly || el.closest('[data-dt2-board]')) return false
+      if (!el.getClientRects().length) return false
+      const style = getComputedStyle(el)
+      return style.visibility !== 'hidden' && style.display !== 'none'
+    })
+    return !(findTextarea(chatRoot) ?? (chatRoot === document ? null : findTextarea(document)))
+  }, chat), '宿主提问框提交后关闭', signal, 15000)
 }
 
 export async function sampleBoard(page, samples) {
