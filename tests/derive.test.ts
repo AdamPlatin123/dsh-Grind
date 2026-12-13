@@ -6,6 +6,7 @@ import {
   evidenceFromProbes,
   formatContextSummary,
   hasCycle,
+  isConceptCovered,
 } from '../src/model/derive.js'
 import type { ConceptMap, Goal, Probe } from '../src/model/schema.js'
 
@@ -306,6 +307,66 @@ describe('blockedBy prerequisite inference and tutorSilent summary', () => {
 })
 
 describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => {
+  const directives = { id: 'cache-control-directives', label: 'Cache-Control directives' }
+  const etag = { id: 'etag-validation', label: 'ETag validation' }
+  const directiveProbe = makeProbe({
+    conceptIds: [directives.id],
+    question: 'What does no-cache mean?',
+    answer: { text: 'It prevents storage just like no-store.', via: 'chat', at: NOW },
+    judgment: { verdict: 'misconception', reason: 'Equates the directives', misconception: 'no-cache equals no-store', at: NOW },
+  })
+  const jointProbe = makeProbe({
+    conceptIds: [directives.id, etag.id], kind: 'predict',
+    question: 'What happens on the next request if a response has no-cache and an ETag?',
+    answer: { text: 'It has to download everything again because no-cache forbids storage.', via: 'chat', at: NOW },
+    judgment: { verdict: 'misconception', reason: 'Rules out reuse', misconception: 'no-cache forbids storage', at: NOW },
+  })
+
+  it('counts the halfway learner’s Q5 on Cache-Control and ETag as the follow-up to Q4 for both concepts', () => {
+    const goal = makeGoal()
+    const purpose = { id: 'http-cache-purpose', label: 'HTTP cache purpose' }
+    const map = makeMap([purpose, directives, etag])
+    const first = makeProbe({
+      conceptIds: [purpose.id],
+      question: 'Why can a cached response be faster?',
+      answer: { text: 'Reusing a response saves an origin request.', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Explains reuse', at: NOW },
+    })
+    const partial = makeProbe({
+      conceptIds: [etag.id],
+      question: 'What happens when an ETag check returns 304?',
+      answer: { text: 'I am unsure how the browser uses the old content after a 304.', via: 'chat', at: NOW },
+      judgment: { verdict: 'partial', reason: 'Unclear about reuse', at: NOW },
+    })
+    const earlier = [first, resequence(partial, 2), resequence(partial, 3)]
+    const question4 = resequence(directiveProbe, 4)
+    const question5 = resequence(jointProbe, 5)
+    const after4 = deriveGoalView({ goal, map, probes: [...earlier, question4] })
+    expect(after4.nextFocus).toMatchObject({ conceptId: directives.id, reason: 'follow-up-misconception' })
+    const after5 = deriveGoalView({ goal, map, probes: [question5, question4, ...earlier] })
+    expect(after5.concepts.map((c) => c.status)).toEqual(['shown', 'misconception', 'misconception'])
+    expect(isConceptCovered(after5.concepts[2]!)).toBe(true)
+    expect(after5).toMatchObject({ phase: 'ready-for-blueprint', diagnosisCompleteReason: 'all-covered', nextFocus: null })
+
+    // ETag may also appear for the first time on the follow-up while other concepts remain untested.
+    const reversed = { ...jointProbe, conceptIds: [etag.id, directives.id] }
+    const ongoing = deriveGoalView({ goal, map, probes: [directiveProbe, resequence(reversed, 2)] })
+    expect(ongoing.nextFocus).toMatchObject({ conceptId: purpose.id, reason: 'next-unprobed' })
+  })
+
+  it('requires a follow-up for each concept when a joint probe first reveals a misconception', () => {
+    const goal = makeGoal()
+    const map = makeMap([directives, etag])
+    const initial = deriveGoalView({ goal, map, probes: [jointProbe] })
+    expect(initial.concepts.map(isConceptCovered)).toEqual([false, false])
+    expect(initial.nextFocus).toMatchObject({ conceptId: directives.id, reason: 'follow-up-misconception' })
+
+    const followUp = resequence(directiveProbe, 2)
+    const after = deriveGoalView({ goal, map, probes: [jointProbe, followUp] })
+    expect(after.concepts.map(isConceptCovered)).toEqual([true, false])
+    expect(after.nextFocus).toMatchObject({ conceptId: etag.id, reason: 'follow-up-misconception' })
+  })
+
   it('preserves the Cache-Control misconception from trial question 4 after the partial verdict on question 5', () => {
     const goal = makeGoal()
     const map = makeMap([
