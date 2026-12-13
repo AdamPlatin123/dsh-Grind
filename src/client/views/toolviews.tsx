@@ -10,7 +10,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
-import type { ProbeKind, Verdict } from '../../model/schema.js'
+import type { ProbeKind } from '../../model/schema.js'
 import { refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
 import { askToolSummaryLabel, kindLabel, useText, verdictLabel } from '../text.js'
@@ -105,16 +105,12 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
         ? args.probeId
         : ''
   const judgedProbe = matchStoredProbe(goalState.view?.probes, probeId || undefined, undefined)
-  const choiceDowngraded = result?.choiceDowngraded === true || judgedProbe?.judgment?.choiceDowngraded === true
-  const rawVerdict =
-    typeof result?.storedVerdict === 'string'
-      ? result.storedVerdict
-      : typeof args?.verdict === 'string'
-        ? args.verdict
-        : undefined
-  const verdict: Verdict | undefined = choiceDowngraded ? 'partial' : isVerdict(rawVerdict) ? rawVerdict : undefined
-  const downgraded = result?.selfRateDowngraded === true || verdict === 'claimed'
-  const reason = typeof args?.reason === 'string' ? args.reason : ''
+  const judgment = judgedProbe?.judgment
+  // 失败调用返回错误文本。即使这道题以前判过，也不能把旧判定算作本次成功。
+  const storedVerdict = isVerdict(result?.storedVerdict) ? result.storedVerdict : undefined
+  const verdict = result && result.ok !== false ? judgment?.verdict ?? storedVerdict : undefined
+  const choiceDowngraded = verdict === 'partial' && (judgment?.choiceDowngraded || result?.choiceDowngraded === true)
+  const reason = verdict ? judgment?.reason ?? (typeof args?.reason === 'string' ? args.reason : '') : ''
 
   const conceptIds = extractJudgeConceptIds(result, judgedProbe)
   const conceptLabels = conceptIds ? resolveConceptLabels(conceptIds, goalState.view?.concepts) : undefined
@@ -122,6 +118,8 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
   useEffect(() => {
     if (sessionId) void refreshGoal(sessionId)
   }, [sessionId, phase, probeId, verdict])
+
+  if (phase !== 'result') return null
 
   return (
     <div
@@ -132,14 +130,15 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
     >
       <style>{STYLES}</style>
       <div className="dt2-card-head">
-        <strong>{copy.judgeCardTitle}</strong>
+        <strong>{verdict ? copy.judgeCardTitle : copy.judgeNotRecorded}</strong>
         {verdict && <span className="dt2-badge">{verdictLabel(copy, verdict)}</span>}
       </div>
       {conceptLabels && conceptLabels.length > 0 && (
         <div className="dt2-muted">{conceptLabels.join(' · ')}</div>
       )}
       {reason && <p className="dt2-muted">{reason}</p>}
-      {downgraded && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
+      {judgedProbe?.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
+      {verdict === 'claimed' && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
       {choiceDowngraded && <p className="dt2-muted">{copy.choiceDowngraded}</p>}
     </div>
   )

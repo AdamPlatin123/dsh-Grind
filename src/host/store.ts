@@ -17,7 +17,7 @@ import type {
   Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale,
   Probe, SessionLink, Verdict,
 } from '../model/schema.js'
-import { deriveGoalView, findPendingProbe, TUTOR_SILENT_THRESHOLD } from '../model/derive.js'
+import { deriveGoalView, TUTOR_SILENT_THRESHOLD } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
 import { applyMapOperations, StoreError, validateAskAgainstView } from './store-ops.js'
 import type { AskInput, JudgeInput, MapOp } from './store-ops.js'
@@ -205,6 +205,7 @@ export class DtutorStore {
       const probe = this.domain.table('probes').get(probeId)
       if (!probe || probe.goalId !== goalId) throw new StoreError('not-found', `probe "${probeId}" not found for goal "${goalId}"`)
       if (probe.answer !== undefined) throw new StoreError('already-answered', `probe "${probeId}" already has a recorded answer`)
+      if (this.goalView(goalId)?.phase !== 'diagnosing') throw new StoreError('phase-error', 'cannot answer outside diagnosis')
       const updated = ProbeSchema.parse({ ...probe, answer })
       await this.domain.table('probes').put(probeId, updated)
       return { probe: updated, view: this.goalView(goalId)! }
@@ -213,12 +214,11 @@ export class DtutorStore {
 
   recordAnswerForSession(sessionId: string, expectedProbeId: string, answer: Answer): Promise<{ readonly recorded: false } | { readonly recorded: true; readonly goalId: string; readonly probeId: string }> {
     return this.withWrite(async () => {
-      const link = this.getSessionLink(sessionId)
-      if (!link) return { recorded: false }
-      const pending = findPendingProbe(this.listProbes(link.goalId))
-      if (!pending || pending.id !== expectedProbeId) return { recorded: false }
+      const view = this.goalViewForSession(sessionId)
+      if (view?.phase !== 'diagnosing' || view.pendingProbe?.id !== expectedProbeId) return { recorded: false }
+      const pending = view.pendingProbe
       await this.domain.table('probes').put(pending.id, ProbeSchema.parse({ ...pending, answer }))
-      return { recorded: true, goalId: link.goalId, probeId: pending.id }
+      return { recorded: true, goalId: pending.goalId, probeId: pending.id }
     })
   }
 

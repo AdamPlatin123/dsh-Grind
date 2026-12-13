@@ -60,6 +60,7 @@ const EN = {
   fieldFormat: '{label}:',
   questionLabel: 'Question',
   yourAnswerLabel: 'Your answer',
+  answerTruncated: 'Your answer was too long. Only the first 4,000 characters were saved.',
   viaChat: 'chat',
   viaCard: 'card',
   tutorVerdictLabel: 'Tutor’s assessment',
@@ -117,6 +118,7 @@ const EN = {
   askAnswered: 'Answered',
   askWaiting: 'Reply in the chat below, or pick an option if shown',
   judgeCardTitle: 'Assessment recorded',
+  judgeNotRecorded: 'Assessment not recorded',
   judgeDowngraded: 'Self-rating is recorded as “Self-reported” until confirmed with a question.',
   choiceDowngraded: 'The choice answer was recorded as “Partial” because choosing an option did not show the reasoning.',
 } as const
@@ -170,6 +172,7 @@ const ZH: CopyMap = {
   fieldFormat: '{label}：',
   questionLabel: '题目',
   yourAnswerLabel: '你的原话',
+  answerTruncated: '原话过长，只保存了前 4000 字',
   viaChat: '对话回答',
   viaCard: '卡片选择',
   tutorVerdictLabel: '导师判断',
@@ -221,6 +224,7 @@ const ZH: CopyMap = {
   askAnswered: '已作答',
   askWaiting: '可在下方对话回复，有选项时也可直接点击',
   judgeCardTitle: '已记录判断',
+  judgeNotRecorded: '未记录',
   judgeDowngraded: '自评先记为「只有自述」，需通过提问确认。',
   choiceDowngraded: '这道选择题改记为「部分会」，因为选项作答未体现推理过程。',
 }

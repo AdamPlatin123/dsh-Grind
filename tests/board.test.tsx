@@ -3,8 +3,9 @@
  * 夹具是手写的 GoalView（`blockedBy`、`tutorSilent`、`misconception` 由后端另行实现）。
  */
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
+import * as clientData from '../src/client/data.js'
 import {
   blockedNoteLabel,
   fieldLabel,
@@ -20,6 +21,8 @@ import {
 } from '../src/client/text.js'
 import { GoalBoard } from '../src/client/views/board.js'
 import { RESULT_GROUP_ORDER } from '../src/client/views/diagnosis-result.js'
+import { QuestionCardBody } from '../src/client/views/question-card.js'
+import { TutorJudgeToolView } from '../src/client/views/toolviews.js'
 import type { ConceptStatus, ConceptView, DiagnosisCompleteReason, GoalView } from '../src/model/derive.js'
 import type { Edge, Evidence, Probe } from '../src/model/schema.js'
 
@@ -27,7 +30,7 @@ const NOW = '2026-12-10T10:00:00.000Z'
 
 /** 学习者原话：多行，带需要转义的字符，用来核对「原样显示、保留换行」。 */
 const RAW_ANSWER = 'no-cache 就是完全不缓存吧？\n浏览器每次都重新下载 <整个> 文件 & 不看 "ETag"。'
-/** 很长的原话，用来核对「不截断」。 */
+/** 未超过存储上限的长回答，界面应显示全部内容。 */
 const LONG_ANSWER = '我觉得条件请求就是浏览器带上上次拿到的标记去问服务器，没变就回 304，变了才重新给内容。'.repeat(12)
 const MISCONCEPTION = '以为 no-cache 等于完全不缓存'
 
@@ -168,6 +171,8 @@ function doneView(reason: DiagnosisCompleteReason = 'learner-ended', extra: Part
     ...BASE,
     goal: { ...BASE.goal, diagnosisEndedByLearner: reason === 'learner-ended' },
     phase: 'ready-for-blueprint',
+    probes: reason === 'learner-ended' ? [PENDING] : [],
+    pendingProbe: null,
     diagnosisComplete: true,
     diagnosisCompleteReason: reason,
     ...extra,
@@ -281,11 +286,12 @@ for (const locale of ['zh', 'en'] as const) {
         }
       }
 
-      // 原样：保留换行、不截断、不当成 HTML
+      // 原样展示已存内容，保留换行并转义 HTML
       expect(html).toContain(`data-dt2-evidence-answer="">${esc(RAW_ANSWER)}</p>`)
       expect(esc(RAW_ANSWER)).toContain('\n')
       expect(html).not.toContain('<整个>')
       expect(html).toContain(`data-dt2-evidence-answer="">${LONG_ANSWER}</p>`)
+      expect(html).not.toContain(esc(copy.answerTruncated))
     })
 
     it('shows the tutor’s misconception on its own line, and marks self-rate answers as self-report only', () => {
@@ -387,7 +393,7 @@ for (const locale of ['zh', 'en'] as const) {
       expect(new Set(sentences).size).toBe(reasons.length)
       expect(sentences[1]).toContain('15')
       reasons.forEach((reason, index) => {
-        const html = render(doneView(reason, { pendingProbe: null }), locale)
+        const html = render(doneView(reason), locale)
         expect(html).toContain(`data-dt2-result-reason="">${esc(sentences[index]!)}</p>`)
       })
     })
@@ -419,6 +425,86 @@ for (const locale of ['zh', 'en'] as const) {
         expect(text).not.toMatch(/\b(undefined|null|NaN)\b/)
         expect(text).not.toMatch(/blockedBy|tutorSilent|verdict|diagnosisComplete|selfReport|learner-ended|max-probes|all-covered|unprobed/)
       }
+    })
+  })
+
+  describe(`Conversation cards and answer evidence (${locale})`, () => {
+    const copy = getText(locale)
+    const toolProps = { sessionId: 'sess-1', usePanelInfo: vi.fn() }
+    const argsRaw = JSON.stringify({ probeId: PENDING.id, verdict: 'solid', reason: 'Proposed reason' })
+    const judgeCard = (text: string) => renderToStaticMarkup(
+      <TutorJudgeToolView {...toolProps} phase="result" block={{ call: { argsRaw }, content: [{ type: 'text', text }] }} />,
+    )
+    const questionCard = () => renderToStaticMarkup(
+      <QuestionCardBody sessionId="sess-1" source="turn-row" phase="result" probeId={PENDING.id} />,
+    )
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('shows no proposed verdict or reason for an unrecorded assessment', () => {
+      setLocale(locale)
+      const starting = renderToStaticMarkup(<TutorJudgeToolView {...toolProps} phase="start" block={{ argsRaw }} />)
+      const failed = judgeCard('unanswered: no captured answer')
+      for (const html of [starting, failed]) {
+        expect(html).not.toContain('<span class="dt2-badge">')
+        expect(html).not.toContain(esc(copy.judgeCardTitle))
+        expect(html).not.toContain('Proposed reason')
+      }
+      expect(failed).toContain(esc(copy.judgeNotRecorded))
+      const saved = judgeCard(JSON.stringify({ storedVerdict: 'partial', choiceDowngraded: true }))
+      expect(saved).toContain(`<span class="dt2-badge">${esc(copy.verdict_partial)}</span>`)
+      expect(saved).toContain(esc(copy.choiceDowngraded))
+    })
+
+    it('uses the saved judgment for a successful result but never attributes it to a failed duplicate', () => {
+      setLocale(locale)
+      const judged: Probe = {
+        ...PENDING, answer: { text: 'Skip', via: 'chat', at: NOW },
+        judgment: { verdict: 'skipped', reason: 'Declined to answer', at: NOW },
+      }
+      const view = diagnosingView({ probes: [judged], pendingProbe: null })
+      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      const html = judgeCard(JSON.stringify({ ok: true, probeId: PENDING.id }))
+      expect(html).toContain(`<span class="dt2-badge">${esc(copy.verdict_skipped)}</span>`)
+      expect(html).toContain('Declined to answer')
+      expect(html).not.toContain('Proposed reason')
+      for (const failure of ['already-judged', JSON.stringify({ ok: false })]) {
+        const duplicate = judgeCard(failure)
+        expect(duplicate).toContain(esc(copy.judgeNotRecorded))
+        expect(duplicate).not.toContain('<span class="dt2-badge">')
+        expect(duplicate).not.toContain('Declined to answer')
+        expect(duplicate).not.toContain('Proposed reason')
+      }
+    })
+
+    it('disables the old choice card and stops asking for an answer after diagnosis ends', () => {
+      setLocale(locale)
+      const state = vi.spyOn(clientData, 'useGoalState')
+      state.mockReturnValue({ view: diagnosingView({ probes: [PENDING] }), loading: false, error: null })
+      const live = questionCard()
+      expect(live).toContain(esc(copy.askWaiting))
+      expect(live).not.toContain('disabled=""')
+      state.mockReturnValue({ view: doneView(), loading: false, error: null })
+      const ended = questionCard()
+      expect(ended).not.toContain(esc(copy.askWaiting))
+      expect(ended.match(/disabled=""/g)).toHaveLength(2)
+    })
+
+    it('marks shortened quotes on the board and on the question and assessment cards', () => {
+      setLocale(locale)
+      const answer = { text: '答'.repeat(4000), via: 'chat', at: NOW, truncated: true } as const
+      const evidence = ev(PENDING.id, 'heuristic', 'gap', { answer, kind: 'choice', question: PENDING.question })
+      const judged: Probe = { ...PENDING, answer, judgment: { verdict: 'gap', reason: evidence.reason, at: NOW } }
+      const concepts = [concept('heuristic', 'Heuristic caching', 'gap', [evidence])]
+      const view = diagnosingView({ concepts, probes: [judged], pendingProbe: null })
+      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      const waiting = diagnosingView({ pendingProbe: null, unjudgedProbe: { ...PENDING, answer } })
+      for (const board of [waiting, view, doneView('learner-ended', { concepts, probes: [judged] })]) {
+        const html = render(board, locale)
+        expect(html).toContain(answer.text)
+        expect(html).toContain(esc(copy.answerTruncated))
+      }
+      expect(questionCard()).toContain(esc(copy.answerTruncated))
+      expect(judgeCard(JSON.stringify({ storedVerdict: 'gap' }))).toContain(esc(copy.answerTruncated))
     })
   })
 }

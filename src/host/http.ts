@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import type { GoalView } from '../model/derive.js'
-import { LocaleSchema, SAFE_KEY } from '../model/schema.js'
+import { LocaleSchema, MAX_ANSWER_LENGTH, SAFE_KEY } from '../model/schema.js'
 import { DtutorStore, StoreError } from './store.js'
 import type { HostConnection } from './trust-fence.js'
 import { guarded } from './trust-fence.js'
@@ -48,7 +48,7 @@ const StartBodySchema = z.object({
 const AnswerBodySchema = z.object({
   sessionId: z.string().regex(SAFE_KEY),
   probeId: z.string().regex(SAFE_KEY),
-  text: z.string().max(4000).optional(),
+  text: z.string().max(MAX_ANSWER_LENGTH).optional(),
   option: z.number().int().nonnegative().optional(),
   wake: z.boolean().optional(),
 })

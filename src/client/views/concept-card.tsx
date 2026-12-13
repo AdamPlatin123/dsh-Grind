@@ -23,7 +23,7 @@ export interface ConceptCardProps {
   readonly collapsible?: boolean
 }
 
-/** 一条证据：题目、学习者原话（原样、保留换行、不截断）、来源和题型、导师判定与理由。 */
+/** 证据保留已存原话的换行，若采集时截断则在引文外提示。 */
 function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy }): ReactNode {
   return (
     <div className="dt2-evidence" data-dt2-evidence={ev.id} data-dt2-verdict={ev.verdict}>
@@ -37,6 +37,7 @@ function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy
       </p>
       <p className="dt2-line dt2-key">{fieldLabel(copy, copy.yourAnswerLabel)}</p>
       <p className="dt2-quote dt2-answer" data-dt2-evidence-answer="">{ev.answer.text}</p>
+      {ev.answer.truncated && <p className="dt2-line dt2-muted">{copy.answerTruncated}</p>}
       <p className="dt2-line">
         <span className="dt2-key">{fieldLabel(copy, copy.tutorVerdictLabel)}</span>
         <span className="dt2-badge">{verdictLabel(copy, ev.verdict)}</span>

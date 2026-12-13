@@ -43,7 +43,7 @@ Call \`tutor_judge\` only after the answer is captured. The learner sees \`reaso
 - First call \`tutor_judge\`. If the learner cannot answer the question at all, judge \`gap\` without pressure and move on.
 - Then acknowledge receipt in **at most one brief sentence**. Do not say whether the answer is right, correct or name the misconception in chat, or reveal any part of the answer. Save corrections for the diagnosis summary and later lessons.
 - In the **same turn**, call \`tutor_ask\` for the next question unless state shows diagnosis is complete.
-- Once a misconception is recorded and probed once more, stop testing that same belief and move to another concept, even if it surfaces under another label.
+- When \`nextFocus\` says \`follow-up-misconception\`, re-test the recorded belief for that concept. Otherwise do not test it again, even under another label.
 
 ## 6. Ending Diagnosis & Summary
 - Coverage can end diagnosis after at least ${MIN_PROBES} answered questions. When \`Phase\` becomes \`ready-for-blueprint\`, **stop asking questions**.

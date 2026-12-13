@@ -48,7 +48,9 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
   }, [sessionId, phase, props.probeId])
 
   const answered = stored?.answer
+  const diagnosing = goalState.view?.phase === 'diagnosing'
   const canClickOptions =
+    diagnosing &&
     Boolean(sessionId) &&
     Boolean(probeId) &&
     answered === undefined &&
@@ -127,10 +129,11 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
           <p className="dt2-quote">
             <strong>{fieldLabel(copy, copy.yourAnswerLabel)}</strong> {answered.text}
           </p>
+          {answered.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
         </div>
-      ) : (
+      ) : diagnosing ? (
         <p className="dt2-muted">{copy.askWaiting}</p>
-      )}
+      ) : null}
 
       {submitError !== null && <p className="dt2-error" role="alert">{submitError}</p>}
       {notice !== null && <p className="dt2-muted" role="status" data-dt2-not-prompted="">{notice}</p>}
