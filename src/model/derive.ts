@@ -134,21 +134,22 @@ export function missingIntakeFields(goal: Goal): IntakeField[] {
   return INTAKE_FIELDS.filter((field) => field !== 'goal' && goal.intake[field] === undefined)
 }
 
-/** 按题号处理真实证据。只要本题复测了一个未解除的误解，整道题就算追问。 */
+/** 首次记下误解的题只需复测其中一个知识点。解除误解仍逐个知识点看真实 solid。 */
 function pendingMisconceptionFollowUps(evidence: readonly Evidence[]): Set<string> {
   const unresolved = new Set<string>()
-  const pending = new Set<string>()
+  let pending: (readonly string[])[] = []
   for (const { conceptIds, verdict, selfReport } of evidence) {
     if (selfReport) continue
-    const isNew = verdict === 'misconception' && !conceptIds.some((id) => unresolved.has(id))
+    pending = pending.filter((group) => !group.some((id) => conceptIds.includes(id)))
+    if (verdict === 'misconception' && !conceptIds.some((id) => unresolved.has(id))) {
+      pending.push(conceptIds)
+    }
     for (const id of conceptIds) {
       if (verdict === 'solid') unresolved.delete(id)
       if (verdict === 'misconception') unresolved.add(id)
-      if (isNew) pending.add(id)
-      else pending.delete(id)
     }
   }
-  return pending
+  return new Set(pending.flat())
 }
 
 /** 已归档、被前置 gap 阻断，或已有非自评判断（含跳过）且无需再追问误解。 */
@@ -220,7 +221,7 @@ function pickNextFocus(
     }
   }
 
-  // 2. 不会（gap）的知识点里，还没问过且本身未被更早 gap 前置阻断的前置
+  // 2. gap 的前置中，只选没有非自评证据、也没被更早的 gap 阻断的知识点。
   for (const edge of edges) {
     const target = byId.get(edge.to)
     const prereq = byId.get(edge.from)
@@ -229,7 +230,7 @@ function pickNextFocus(
       target?.status === 'gap' &&
       prereq !== undefined &&
       !prereqBlocked &&
-      (prereq.status === 'unprobed' || prereq.status === 'claimed')
+      prereq.evidence.every((item) => item.selfReport)
     ) {
       return {
         conceptId: prereq.id,
@@ -336,7 +337,7 @@ export function deriveGoalView(input: {
     concepts,
     edges,
     probes: sortedProbes,
-    pendingProbe,
+    pendingProbe: diagnosisComplete ? null : pendingProbe,
     unjudgedProbe,
     probeCount: sortedProbes.length,
     maxProbes,

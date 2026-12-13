@@ -116,6 +116,7 @@ describe('systemPrompt gating and dynamic context', () => {
       expect(TUTOR_PROTOCOL).toContain(verdict)
     }
     expect(TUTOR_PROTOCOL).toContain('ready-for-blueprint')
+    expect(TUTOR_PROTOCOL).toMatch(/nextFocus.*follow-up-misconception.*re-test.*Otherwise do not test it again/)
     expect(TUTOR_PROTOCOL).toMatch(/summarize/i)
     expect(TUTOR_PROTOCOL).toMatch(/never.*percentage/i)
     expect(TUTOR_PROTOCOL.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(1200)
@@ -128,7 +129,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     expect(extractLearnerText(null)).toBe('')
   })
 
-  it('records only entered learner messages matched to the same probe at enqueue and write time', async () => {
+  async function bootCapture() {
     const { ctx, store } = await bootHarness()
     ctx.effect(() => attachAnswerCapture(ctx, store))
     ctx.effect(() => registerTutorPrompt(ctx.systemPrompt, store))
@@ -148,6 +149,11 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     const ask = () => store.createProbe(view.goal.id, id, {
       conceptIds: ['syn-ack'], kind: 'explain', question: 'What are the 3 packets?', intent: 'Check basics',
     })
+    return { ctx, store, id, view, message, enqueue, step, ask }
+  }
+
+  it('records only entered learner messages matched to the same probe at enqueue and write time', async () => {
+    const { ctx, store, id, view, message, enqueue, step, ask } = await bootCapture()
     const early = message('m-early', 'Sent while tutor is still preparing Q1')
     enqueue([early])
     const { probe } = await ask()
@@ -179,6 +185,57 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     const second = await ask()
     await step([late])
     expect(store.goalView(view.goal.id)?.pendingProbe?.id).toBe(second.probe.id)
+  })
+
+  it.each(['before', 'after'])('ignores chat queued %s ending diagnosis when pre-step runs after the end', async (timing) => {
+    const { ctx, store, id, message, enqueue, step, ask } = await bootCapture()
+    const { probe } = await ask()
+    const reply = message('m-summary', '帮我总结一下')
+    if (timing === 'before') enqueue([reply])
+    const ended = await store.endDiagnosisByLearner(probe.goalId)
+    expect(ended).toMatchObject({ diagnosisCompleteReason: 'learner-ended', pendingProbe: null })
+    if (timing === 'after') enqueue([reply])
+    await step([reply])
+
+    const [unanswered] = store.listProbes(probe.goalId)
+    expect(unanswered?.id).toBe(probe.id)
+    expect(unanswered?.answer).toBeUndefined()
+    const summary = renderContextSnapshot(await ctx.systemPrompt.assemble({ agent: { id } as never }))
+    expect(summary).not.toMatch(/Pending unanswered probe|awaiting tutor_judge|Call tutor_judge/)
+    expect(summary).toContain('Next: Diagnosis is complete (learner-ended)')
+  })
+
+  it('still judges an answer captured before the learner ended diagnosis', async () => {
+    const { ctx, store, id, message, enqueue, step, ask } = await bootCapture()
+    const { probe } = await ask()
+    const reply = message('m-user', 'SYN, SYN-ACK, ACK')
+    enqueue([reply])
+    await step([reply])
+    const ended = await store.endDiagnosisByLearner(probe.goalId)
+    expect(ended.unjudgedProbe?.id).toBe(probe.id)
+    const summary = renderContextSnapshot(await ctx.systemPrompt.assemble({ agent: { id } as never }))
+    expect(summary).toContain(`Answered probe awaiting tutor_judge: ${probe.id}`)
+    const { view } = await store.judgeProbe(probe.goalId, {
+      probeId: probe.id, verdict: 'solid', reason: 'Names the three handshake packets in order',
+    })
+    expect(view).toMatchObject({ phase: 'ready-for-blueprint', unjudgedProbe: null })
+    expect(view.concepts[0]?.evidence[0]?.answer.text).toBe('SYN, SYN-ACK, ACK')
+  })
+
+  it.each([4000, 4001])('marks only truncated chat answers in storage and evidence (%i characters)', async (length) => {
+    const { store, message, enqueue, step, ask } = await bootCapture()
+    const { probe } = await ask()
+    const text = '答'.repeat(length - 1) + '完'
+    const reply = message('m-long', text)
+    enqueue([reply])
+    await step([reply])
+    const answer = store.listProbes(probe.goalId)[0]?.answer
+    expect(answer?.text).toBe(text.slice(0, 4000))
+    expect(answer?.truncated).toBe(length > 4000 ? true : undefined)
+    const { view } = await store.judgeProbe(probe.goalId, {
+      probeId: probe.id, verdict: 'gap', reason: 'Missing the handshake packets',
+    })
+    expect(view.concepts[0]?.evidence[0]?.answer).toEqual(answer)
   })
 
   it('tracks tutorSilent during diagnosing, exposes it in GoalView/HTTP/context, resets on any tutor_* call, and ignores non-learning/non-diagnosing sessions', async () => {
@@ -300,6 +357,27 @@ describe('http.ts routes and trust fence', () => {
     origin: 'http://127.0.0.1:18732',
     'sec-fetch-site': 'same-origin',
   }
+
+  it('rejects a late option click without waking the tutor after the learner ends diagnosis', async () => {
+    const { store } = await bootHarness()
+    const prompt = vi.fn(() => ({ prompted: true }))
+    const handler = createHttpHandler({ store, prompt })
+    const sessionId = 'sess-late'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP', locale: 'en' })
+    await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'etag', label: 'ETag' }])
+    const { probe } = await store.createProbe(goal.id, sessionId, {
+      conceptIds: ['etag'], kind: 'choice', question: 'Which header validates an ETag?',
+      options: ['If-None-Match', 'Accept'], intent: 'Check header name',
+    })
+    await store.endDiagnosisByLearner(goal.id)
+    const response = await invokeHttp(handler, {
+      method: 'POST', path: '/probes/answer', headers: SAME_ORIGIN_HEADERS,
+      body: { sessionId, probeId: probe.id, option: 0 },
+    })
+    expect(response).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
+    expect(store.listProbes(goal.id)[0]?.answer).toBeUndefined()
+    expect(prompt).not.toHaveBeenCalled()
+  })
 
   it('exposes recorded form self-reports in the tutor context and starts diagnosis without asking again', async () => {
     const { ctx, store } = await bootHarness()

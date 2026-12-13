@@ -135,6 +135,7 @@ export function GoalBoard({
         <section className="dt2-banner" data-dt2-unjudged={unjudgedProbe.id}>
           <strong>{copy.unjudgedBanner}</strong>
           <p className="dt2-quote">{unjudgedProbe.answer?.text}</p>
+          {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
         </section>
       )}
 

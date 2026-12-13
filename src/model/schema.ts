@@ -15,6 +15,8 @@ export const MIN_PROBES = 5
 export const MAX_PROBES = 15
 /** 新诊断题最多可直接考查的知识点数。 */
 export const MAX_PROBE_CONCEPTS = 2
+/** 单题回答的存储上限。 */
+export const MAX_ANSWER_LENGTH = 4000
 /** 一张地图最多几个没归档的知识点。 */
 export const MAX_CONCEPTS = 40
 /** per-record 布局的键规则。 */
@@ -113,7 +115,8 @@ export type Verdict = z.infer<typeof VerdictSchema>
 
 /** 学习者的回答。只有插件写：从对话事件捕获（chat）或卡片作答（card）。 */
 export const AnswerSchema = z.object({
-  text: z.string().max(4000),
+  text: z.string().max(MAX_ANSWER_LENGTH),
+  truncated: z.literal(true).optional(),
   via: z.enum(['chat', 'card']),
   messageId: z.string().max(200).optional(),
   option: z.number().int().nonnegative().optional(),

@@ -293,6 +293,31 @@ describe('blockedBy prerequisite inference and tutorSilent summary', () => {
     })
   })
 
+  it('checks a self-rated prerequisite of a gap but moves on after the learner skips its real probe', () => {
+    const goal = makeGoal()
+    const map = makeMap(
+      [{ id: 'base', label: 'Base' }, { id: 'mid', label: 'Mid' }, { id: 'other', label: 'Other' }],
+      [{ from: 'base', to: 'mid' }],
+    )
+    const gap = makeProbe({
+      conceptIds: ['mid'], answer: { text: 'No idea', via: 'chat', at: NOW },
+      judgment: { verdict: 'gap', reason: 'Unknown', at: NOW },
+    })
+    const claimed = resequence(makeProbe({
+      conceptIds: ['base'], kind: 'self-rate', answer: { text: 'I know it', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Self-reported', at: NOW },
+    }), 2)
+    const skipped = resequence(makeProbe({
+      conceptIds: ['base'], answer: { text: 'Skip', via: 'chat', at: NOW },
+      judgment: { verdict: 'skipped', reason: 'Declined', at: NOW },
+    }), 3)
+    for (const probes of [[gap], [gap, claimed]]) {
+      expect(deriveGoalView({ goal, map, probes }).nextFocus).toMatchObject({ conceptId: 'base', reason: 'gap-prerequisite' })
+      const after = deriveGoalView({ goal, map, probes: [...probes, skipped] })
+      expect(after.nextFocus).toMatchObject({ conceptId: 'other', reason: 'next-unprobed' })
+    }
+  })
+
   it('adds protocol resume reminder to summary when tutorSilent is true', () => {
     const map = makeMap([{ id: 'http-headers', label: 'HTTP Headers' }])
     const view = deriveGoalView({ goal: makeGoal(), map, probes: [] })
@@ -354,7 +379,7 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
     expect(ongoing.nextFocus).toMatchObject({ conceptId: purpose.id, reason: 'next-unprobed' })
   })
 
-  it('requires a follow-up for each concept when a joint probe first reveals a misconception', () => {
+  it('counts one follow-up for the entire joint probe that first revealed a misconception', () => {
     const goal = makeGoal()
     const map = makeMap([directives, etag])
     const initial = deriveGoalView({ goal, map, probes: [jointProbe] })
@@ -363,8 +388,34 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
 
     const followUp = resequence(directiveProbe, 2)
     const after = deriveGoalView({ goal, map, probes: [jointProbe, followUp] })
-    expect(after.concepts.map(isConceptCovered)).toEqual([true, false])
-    expect(after.nextFocus).toMatchObject({ conceptId: etag.id, reason: 'follow-up-misconception' })
+    expect(after.concepts.map(isConceptCovered)).toEqual([true, true])
+    expect(after.concepts.map((c) => c.status)).toEqual(['misconception', 'misconception'])
+    expect(after.nextFocus).toBeNull()
+  })
+
+  it('ignores self-ratings and resolves only the concept demonstrated on a joint misconception follow-up', () => {
+    const goal = makeGoal()
+    const other = { id: 'freshness', label: 'Freshness' }
+    const map = makeMap([directives, etag, other])
+    const separate = resequence(makeProbe({
+      conceptIds: [other.id], answer: { text: 'Milliseconds', via: 'chat', at: NOW },
+      judgment: { verdict: 'misconception', reason: 'Wrong max-age unit', at: NOW },
+    }), 2)
+    const self = resequence(makeProbe({
+      conceptIds: [etag.id], kind: 'self-rate', answer: { text: 'I know it', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Self-reported', at: NOW },
+    }), 3)
+    const solid = resequence(makeProbe({
+      conceptIds: [etag.id], question: 'How does the browser validate the saved response?',
+      answer: { text: 'It sends the ETag in If-None-Match.', via: 'chat', at: NOW },
+      judgment: { verdict: 'solid', reason: 'Explains validation', at: NOW },
+    }), 4)
+    const probes = [jointProbe, separate, self]
+    expect(deriveGoalView({ goal, map, probes }).concepts.map(isConceptCovered)).toEqual([false, false, false])
+    const after = deriveGoalView({ goal, map, probes: [...probes, solid] })
+    expect(after.concepts.map(isConceptCovered)).toEqual([true, true, false])
+    expect(after.concepts.map((c) => c.status)).toEqual(['misconception', 'shown', 'misconception'])
+    expect(after.nextFocus).toMatchObject({ conceptId: other.id, reason: 'follow-up-misconception' })
   })
 
   it('preserves the Cache-Control misconception from trial question 4 after the partial verdict on question 5', () => {
@@ -493,6 +544,7 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
     const viewPending = deriveGoalView({ goal: makeGoal(), map, probes: [pending] })
     expect(viewPending.pendingProbe?.id).toBe('p-open')
     expect(viewPending.unjudgedProbe).toBeNull()
+    expect(deriveGoalView({ goal: makeGoal(), map, probes: [pending], maxProbes: 1 }).diagnosisComplete).toBe(false)
 
     const answered = makeProbe({
       id: 'p-open',

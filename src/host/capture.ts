@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 
+import { MAX_ANSWER_LENGTH } from '../model/schema.js'
 import type { DtutorStore } from './store.js'
 
 /** 从 dsh-llm 的 ContentBlock[] 中抽取纯文本。 */
@@ -32,7 +33,8 @@ export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => voi
       case 'agent/inbox/spliced': {
         const users = event.data.inserted.filter(message => message.source.kind === 'user')
         if (!users.length) break
-        const pendingId = store.goalViewForSession(id)?.pendingProbe?.id ?? null
+        const view = store.goalViewForSession(id)
+        const pendingId = view?.phase === 'diagnosing' ? view.pendingProbe?.id ?? null : null
         const entries = inbox.get(id) ?? new Map<string, string | null>()
         // An edit or queue-to-steer move can reinsert the same message ID.
         for (const message of users) {
@@ -79,10 +81,12 @@ export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => voi
       for (const message of decision.messages) {
         const probeId = entries.get(message.id)
         if (message.source.kind !== 'user' || !probeId) continue
-        const text = extractLearnerText(message.content).slice(0, 4000)
+        const text = extractLearnerText(message.content)
         if (text) {
           await store.recordAnswerForSession(id, probeId, {
-            text, via: 'chat', messageId: message.id, at: new Date().toISOString(),
+            text: text.slice(0, MAX_ANSWER_LENGTH),
+            ...(text.length > MAX_ANSWER_LENGTH ? { truncated: true } : {}),
+            via: 'chat', messageId: message.id, at: new Date().toISOString(),
           })
         }
       }
