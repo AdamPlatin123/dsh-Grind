@@ -39,6 +39,7 @@ export interface ConceptView {
   readonly status: ConceptStatus
   readonly probeCount: number
   readonly evidence: readonly Evidence[]
+  readonly needsMisconceptionFollowUp?: true
   /**
    * 这个知识点没有证据、但它的（直接或间接）前置已经判成 gap 时，列出那些前置的 id（M1）。
    * 只标出暂不测的原因，status 仍按证据计算。
@@ -133,20 +134,28 @@ export function missingIntakeFields(goal: Goal): IntakeField[] {
   return INTAKE_FIELDS.filter((field) => field !== 'goal' && goal.intake[field] === undefined)
 }
 
-/** 一段未解除的真实误解只建议追问一次；自评不算追问。 */
-function needsMisconceptionFollowUp(concept: ConceptView): boolean {
-  if (concept.status !== 'misconception') return false
-  const probes = concept.evidence.filter((item) => !item.selfReport)
-  const lastSolid = probes.findLastIndex((item) => item.verdict === 'solid')
-  const firstMisconception = probes.findIndex((item, index) => index > lastSolid && item.verdict === 'misconception')
-  return firstMisconception !== -1 && firstMisconception === probes.length - 1
+/** 按题号处理真实证据。只要本题复测了一个未解除的误解，整道题就算追问。 */
+function pendingMisconceptionFollowUps(evidence: readonly Evidence[]): Set<string> {
+  const unresolved = new Set<string>()
+  const pending = new Set<string>()
+  for (const { conceptIds, verdict, selfReport } of evidence) {
+    if (selfReport) continue
+    const isNew = verdict === 'misconception' && !conceptIds.some((id) => unresolved.has(id))
+    for (const id of conceptIds) {
+      if (verdict === 'solid') unresolved.delete(id)
+      if (verdict === 'misconception') unresolved.add(id)
+      if (isNew) pending.add(id)
+      else pending.delete(id)
+    }
+  }
+  return pending
 }
 
 /** 已归档、被前置 gap 阻断，或已有非自评判断（含跳过）且无需再追问误解。 */
 export function isConceptCovered(concept: ConceptView): boolean {
   if (concept.archived) return true
   if (concept.blockedBy !== undefined && concept.blockedBy.length > 0) return true
-  return !needsMisconceptionFollowUp(concept)
+  return !concept.needsMisconceptionFollowUp
     && concept.evidence.some((item) => !item.selfReport || item.verdict === 'skipped')
 }
 
@@ -199,18 +208,15 @@ function pickNextFocus(
   const byId = new Map(active.map((c) => [c.id, c]))
 
   // 1. 优先追问还没复测的真实误解，其次考虑只问过一次的部分会或自评误解。
-  const misconception = active.find(needsMisconceptionFollowUp)
+  const misconception = active.find((concept) => concept.needsMisconceptionFollowUp)
   if (misconception !== undefined) {
     return { conceptId: misconception.id, label: misconception.label, reason: 'follow-up-misconception' }
   }
-  for (const concept of active) {
-    if (concept.blockedBy !== undefined) continue
-    if ((concept.status === 'misconception' || concept.status === 'partial') && concept.probeCount < 2) {
-      return {
-        conceptId: concept.id,
-        label: concept.label,
-        reason: concept.status === 'misconception' ? 'follow-up-misconception' : 'follow-up-partial',
-      }
+  for (const { id, label, status, probeCount, blockedBy, evidence } of active) {
+    if (blockedBy !== undefined || probeCount >= 2) continue
+    if (status === 'partial') return { conceptId: id, label, reason: 'follow-up-partial' }
+    if (status === 'misconception' && evidence.every((item) => item.selfReport)) {
+      return { conceptId: id, label, reason: 'follow-up-misconception' }
     }
   }
 
@@ -260,6 +266,7 @@ export function deriveGoalView(input: {
     return judgment === probe.judgment ? probe : { ...probe, judgment }
   }).sort((a, b) => a.seq - b.seq)
   const allEvidence = evidenceFromProbes(sortedProbes)
+  const pendingFollowUps = pendingMisconceptionFollowUps(allEvidence)
   const rawConcepts = input.map?.concepts ?? []
   const edges = input.map?.edges ?? []
 
@@ -272,6 +279,7 @@ export function deriveGoalView(input: {
       ...(concept.summary === undefined ? {} : { summary: concept.summary }),
       ...(concept.archived === undefined ? {} : { archived: concept.archived }),
       status: deriveConceptStatus(evidence),
+      ...(pendingFollowUps.has(concept.id) ? { needsMisconceptionFollowUp: true } : {}),
       probeCount,
       evidence,
     }
