@@ -75,7 +75,7 @@ const CONCEPTS: readonly ConceptView[] = [
   concept('conditional', '条件请求', 'gap', [
     ev('p-4', 'conditional', 'gap', { answer: { text: LONG_ANSWER, via: 'chat', at: NOW } }),
   ]),
-  concept('vary', 'Vary 头', 'partial', [ev('p-5', 'vary', 'partial')]),
+  concept('vary', 'Vary 头', 'partial', [ev('p-5', 'vary', 'partial', { kind: 'choice', choiceDowngraded: true })]),
   concept('cdn', 'CDN 缓存', 'claimed', [
     ev('p-6', 'cdn', 'claimed', {
       kind: 'self-rate',
@@ -330,6 +330,16 @@ for (const locale of ['zh', 'en'] as const) {
       expect(sliceBy(done, 'section', 'data-dt2-group', 'unprobed')).toContain('data-dt2-concept="service-worker"')
       expect(sliceBy(done, 'section', 'data-dt2-group', 'gap')).not.toContain('data-dt2-concept="service-worker"')
       expect(card).toContain(locale === 'zh' ? '先不问' : 'Held off for now')
+    })
+
+    it('explains the choice downgrade in board evidence and in the result', () => {
+      const note = esc(getText(locale).choiceDowngraded)
+      for (const view of [diagnosingView(), doneView()]) {
+        const html = render(view, locale)
+        const card = sliceBy(html, view.diagnosisComplete ? 'details' : 'article', 'data-dt2-concept', 'vary')
+        expect(card).toContain(`data-dt2-choice-downgraded="">${note}</p>`)
+        expect(html.match(/data-dt2-choice-downgraded=/g)).toHaveLength(1)
+      }
     })
 
     it('shows the tutor-silent notice at the top only when tutorSilent is true during the diagnosis', () => {

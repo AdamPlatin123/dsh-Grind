@@ -228,6 +228,34 @@ describe('tutor_* tools validation and rejection rules', () => {
     expect(stateRes.concepts.find((c) => c.id === 'cache-control')?.status).toBe('claimed')
   })
 
+  it('stores choice solid as partial and keeps explain solid through tutor_judge', async () => {
+    const { store } = await setupStorage()
+    const sessionId = 'sess-choice-downgrade'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP caching', locale: 'en' })
+    await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'etag', label: 'ETag' }])
+    const exec = fakeExec(sessionId)
+    const tools = createTutorTools(store)
+    const ask = toolByName(tools, 'tutor_ask')
+    const judge = toolByName(tools, 'tutor_judge')
+    const choice = await ask.execute({
+      conceptIds: ['etag'], kind: 'choice', question: 'Which header returns a saved ETag?',
+      options: ['If-None-Match', 'Accept'], intent: 'Check recognition',
+    }, exec) as { probeId: string }
+    await store.recordAnswer(goal.id, choice.probeId, { text: 'If-None-Match', via: 'card', option: 0, at: new Date().toISOString() })
+    await expect(judge.execute({ probeId: choice.probeId, verdict: 'solid', reason: 'Correct option' }, exec))
+      .resolves.toMatchObject({ storedVerdict: 'partial', choiceDowngraded: true, selfRateDowngraded: false, updatedConcepts: [{ status: 'partial' }] })
+    expect(store.listProbes(goal.id).find((p) => p.id === choice.probeId)?.judgment)
+      .toMatchObject({ verdict: 'partial', choiceDowngraded: true })
+
+    const explain = await ask.execute({
+      conceptIds: ['etag'], kind: 'explain', question: 'Why send an ETag back?', intent: 'Check the reasoning',
+    }, exec) as { probeId: string }
+    await store.recordAnswer(goal.id, explain.probeId, { text: 'To check whether the server version has changed', via: 'chat', at: new Date().toISOString() })
+    await expect(judge.execute({ probeId: explain.probeId, verdict: 'solid', reason: 'Explained validation' }, exec))
+      .resolves.toMatchObject({ storedVerdict: 'solid', choiceDowngraded: false, updatedConcepts: [{ status: 'shown' }] })
+    expect(store.listProbes(goal.id).find((p) => p.id === explain.probeId)?.judgment?.verdict).toBe('solid')
+  })
+
   it('tutorToolActivation.when gates tools strictly to sessions linked to a goal', async () => {
     const { store } = await setupStorage()
     const activation = tutorToolActivation(store)

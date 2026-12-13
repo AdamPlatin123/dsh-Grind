@@ -330,7 +330,7 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
 
     defineTool({
       name: 'tutor_judge',
-      description: 'Judge a captured learner answer. Describe what the answer shows or omits in reason without giving the correct answer. Self-rate solid verdicts are stored as claimed. A misconception verdict requires the learner’s specific mistaken belief.',
+      description: 'Judge a captured learner answer. Describe what the answer shows or omits in reason without giving the correct answer. Solid is stored as claimed for self-rate and partial for choice. A misconception verdict requires the learner’s specific mistaken belief.',
       parameters: parameterSpec(JudgeArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Evaluate answer', kind: 'other', rawInput: args }),
@@ -342,7 +342,7 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
             throw new Error('invalid arguments: misconception: must be a non-empty string when verdict is "misconception"')
           }
           const { goalId } = requireLearningSession(store, exec)
-          const { probe, storedVerdict, selfRateDowngraded, view } = await store.judgeProbe(goalId, {
+          const { probe, storedVerdict, selfRateDowngraded, choiceDowngraded, view } = await store.judgeProbe(goalId, {
             probeId: input.probeId,
             verdict: input.verdict,
             reason: input.reason,
@@ -355,6 +355,7 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
             probeId: probe.id,
             storedVerdict,
             selfRateDowngraded,
+            choiceDowngraded,
             updatedConcepts: view.concepts
               .filter((c) => probe.conceptIds.includes(c.id))
               .map((c) => ({

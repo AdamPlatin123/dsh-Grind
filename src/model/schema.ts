@@ -9,6 +9,8 @@
  */
 import { z } from 'zod'
 
+/** 以覆盖完成诊断前，至少要作答几题。 */
+export const MIN_PROBES = 5
 /** 诊断默认最多问几题（用户 2026-12-09 定）。 */
 export const MAX_PROBES = 15
 /** 新诊断题最多可直接考查的知识点数。 */
@@ -123,9 +125,18 @@ export const JudgmentSchema = z.object({
   verdict: VerdictSchema,
   reason: z.string().max(300),
   misconception: z.string().max(300).optional(),
+  choiceDowngraded: z.literal(true).optional(),
   at: Stamp,
 })
 export type Judgment = z.infer<typeof JudgmentSchema>
+
+/** 写入判定和读取历史判定时，使用同一套题型上限。 */
+export function normalizeJudgment(kind: ProbeKind, judgment: Judgment): Judgment {
+  if (judgment.verdict !== 'solid') return judgment
+  if (kind === 'self-rate') return { ...judgment, verdict: 'claimed' }
+  if (kind === 'choice') return { ...judgment, verdict: 'partial', choiceDowngraded: true }
+  return judgment
+}
 
 export const ProbeSchema = z.object({
   v: z.literal(1),
@@ -195,6 +206,7 @@ export interface Evidence {
   readonly question: string
   readonly answer: Answer
   readonly reason: string
+  readonly choiceDowngraded?: true
   /** verdict 为 misconception 时，导师写下的具体误解（M1）。 */
   readonly misconception?: string
   readonly at: string
