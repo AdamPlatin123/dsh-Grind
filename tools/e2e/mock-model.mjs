@@ -5,9 +5,7 @@
  * 功能：
  *   1. 把每次请求收到的 system prompt、runtime context 和消息数记录到 `--log` 并提供
  *      `GET /__mock/records`，用于验证第 2 条门控（学习会话有协议、普通会话没有）。
- *   2. 按剧本推进学习会话的 M0 完整链路：
- *      tutor_intake -> tutor_map -> tutor_ask(Q1 explain) -> 停等聊天回答 ->
- *      tutor_judge(Q1) -> tutor_ask(Q2 choice) -> 停等卡片作答 -> tutor_judge(Q2) -> 收尾。
+ *   2. 按剧本推进 5 题诊断，覆盖聊天与卡片作答、被阻断知识点的生活化出题和选择题降级。
  *   3. 对没有收到导师协议的普通会话，直接返回普通文本，不调用任何工具。
  *
  * 用法：
@@ -18,6 +16,46 @@ import { writeFile } from 'node:fs/promises'
 
 const PROTOCOL_MARKER = 'DIAGNOSTIC TUTOR PROTOCOL'
 const STATE_MARKER = '[Diagnostic Tutor State]'
+
+const concepts = [
+  ['http-requests', 'HTTP requests and responses'],
+  ['saved-copy', 'Reusing a saved copy'],
+  ['refresh', 'Refreshing a page'],
+  ['content-check', 'Checking for changes'],
+  ['etag', 'ETag'],
+  ['shared-cache', 'Shared cache'],
+]
+
+const script = [
+  {
+    ask: { conceptIds: ['http-requests'], kind: 'explain', question: 'When a browser opens a page, what does the browser send and what does it receive?', intent: 'Check the prerequisite' },
+    judge: { verdict: 'gap', reason: 'The request and response roles were not explained.' },
+  },
+  {
+    everyday: true,
+    ask: {
+      conceptIds: ['saved-copy'], kind: 'choice',
+      question: 'A picture on a page shows up instantly the second time you visit. Where might your browser get it from?',
+      options: ['A copy it saved earlier', 'The page you visited just before this one', 'A new picture made by the browser'],
+      intent: 'Check reuse in a familiar situation',
+    },
+    judge: { verdict: 'solid', reason: 'Selected the saved copy on the question card.' },
+  },
+  {
+    ask: { conceptIds: ['saved-copy'], kind: 'explain', question: 'If you close the browser and open it again, what might happen to that saved picture? Why?', intent: 'Follow up on reuse with an open question' },
+    judge: { verdict: 'gap', reason: 'No explanation of what happens to the copy.' },
+  },
+  {
+    everyday: true,
+    ask: { conceptIds: ['refresh'], kind: 'predict', question: 'You refresh a page that you just opened. Which parts, if any, do you expect the browser to fetch again?', intent: 'Check what the learner expects from a refresh' },
+    judge: { verdict: 'gap', reason: 'No prediction about what gets fetched.' },
+  },
+  {
+    everyday: true,
+    ask: { conceptIds: ['content-check'], kind: 'explain', question: 'You revisit a page with a shop menu. How might your browser tell whether the menu has changed since yesterday?', intent: 'Check how the learner thinks changes are detected' },
+    judge: { verdict: 'gap', reason: 'No explanation of how changes are detected.' },
+  },
+]
 
 function parseArgs(argv) {
   const opts = { port: 18739, log: undefined, hostQuestion: false }
@@ -55,7 +93,6 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
   const callNameById = new Map()
   const toolResults = []
   let lastRole = ''
-  let lastToolName = ''
 
   for (const msg of messages) {
     lastRole = msg.role
@@ -68,7 +105,6 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
       const name = msg.name ?? callNameById.get(msg.tool_call_id) ?? ''
       const parsed = tryJson(contentToString(msg.content))
       toolResults.push({ name, parsed })
-      lastToolName = name
     }
   }
 
@@ -155,71 +191,41 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
       args: {
         expectedRev: 0,
         ops: [
-          { op: 'add', id: 'cache-control', label: 'Cache-Control', summary: 'Freshness directives' },
-          { op: 'add', id: 'etag', label: 'ETag', summary: 'Conditional validation token' },
-          { op: 'link', from: 'cache-control', to: 'etag' },
+          ...concepts.map(([id, label]) => ({ op: 'add', id, label })),
+          ...concepts.slice(1).map(([to], index) => ({ op: 'link', from: concepts[index][0], to })),
         ],
       },
     }
   }
 
-  if (asks.length === 0) {
-    return {
-      kind: 'tool',
-      name: 'tutor_ask',
-      args: {
-        conceptIds: ['cache-control'],
-        kind: 'explain',
-        question: 'What does Cache-Control: max-age=60 tell the browser?',
-        intent: 'Probe basic Cache-Control freshness understanding',
-      },
-    }
-  }
-
-  // Q1 已问、未判且已收到学习者回复（lastRole 为 user）
-  if (asks.length === 1 && judges.length === 0) {
+  if (asks.length > judges.length) {
     return {
       kind: 'tool',
       name: 'tutor_judge',
       args: {
-        probeId: asks[0].parsed.probeId,
-        verdict: 'solid',
-        reason: 'Explained the 60-second browser freshness window accurately.',
+        probeId: asks[judges.length].parsed.probeId,
+        ...script[judges.length].judge,
       },
     }
   }
 
-  // Q1 已判，出 Q2 选择题（用于验证卡片选项作答）
-  if (asks.length === 1 && judges.length === 1) {
-    return {
-      kind: 'tool',
-      name: 'tutor_ask',
-      args: {
-        conceptIds: ['etag'],
-        kind: 'choice',
-        question: 'Which request header sends a saved ETag back to validate a cached response?',
-        options: ['If-None-Match', 'Cache-Control', 'Accept-Encoding'],
-        intent: 'Verify conditional request header via card choice',
-      },
-    }
+  const lastJudgment = judges.at(-1)?.parsed
+  if (judges.length === 2 && (lastJudgment.storedVerdict !== 'partial' || lastJudgment.choiceDowngraded !== true)) {
+    return { kind: 'text', text: 'Mock stopped: expected the choice verdict to be downgraded to partial.' }
   }
 
-  // Q2 已问、未判且学习者点了卡片选项唤醒导师
-  if (asks.length === 2 && judges.length === 1) {
-    return {
-      kind: 'tool',
-      name: 'tutor_judge',
-      args: {
-        probeId: asks[1].parsed.probeId,
-        verdict: 'solid',
-        reason: 'Selected If-None-Match on the question card.',
-      },
+  const step = script[asks.length]
+  if (step) {
+    const next = lastJudgment?.next ?? ''
+    if (step.everyday && (!next.includes(`"${step.ask.conceptIds[0]}"`) || !next.includes('reason: everyday-check'))) {
+      return { kind: 'text', text: 'Mock stopped: expected the next focus to be the nearest blocked concept.' }
     }
+    return { kind: 'tool', name: 'tutor_ask', args: step.ask }
   }
 
   return {
     kind: 'text',
-    text: 'Both diagnostic probes have been evaluated and recorded on your whiteboard.',
+    text: 'Five diagnostic probes are recorded on your whiteboard. The remaining concepts were held off because of prerequisite gaps.',
   }
 }
 

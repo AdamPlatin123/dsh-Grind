@@ -3,7 +3,7 @@
  *
  * - 纯函数，不依赖宿主或 React。
  * - 掌握状态永远从真实记录的证据计算，不出现任何百分比。
- * - self-rate 题永远不能推出 `shown`，最多推出 `claimed`。
+ * - self-rate 和 choice 题的 `solid` 分别按 `claimed` 和 `partial` 算。
  */
 import type {
   Blueprint,
@@ -13,9 +13,8 @@ import type {
   Goal,
   IntakeField,
   Probe,
-  Verdict,
 } from './schema.js'
-import { INTAKE_FIELDS, MAX_PROBES } from './schema.js'
+import { INTAKE_FIELDS, MAX_PROBES, MIN_PROBES, normalizeJudgment } from './schema.js'
 import { topologicalOrder } from './graph.js'
 
 export { hasCycle, topologicalOrder } from './graph.js'
@@ -42,7 +41,7 @@ export interface ConceptView {
   readonly evidence: readonly Evidence[]
   /**
    * 这个知识点没有证据、但它的（直接或间接）前置已经判成 gap 时，列出那些前置的 id（M1）。
-   * 只是「暂时不用问」的推断，不是证据：status 仍然是 `unprobed`。
+   * 只标出暂不测的原因，status 仍按证据计算。
    */
   readonly blockedBy?: readonly string[]
 }
@@ -50,7 +49,7 @@ export interface ConceptView {
 export interface NextFocus {
   readonly conceptId: string
   readonly label: string
-  readonly reason: 'follow-up-partial' | 'follow-up-misconception' | 'gap-prerequisite' | 'next-unprobed'
+  readonly reason: 'follow-up-partial' | 'follow-up-misconception' | 'gap-prerequisite' | 'next-unprobed' | 'everyday-check'
 }
 
 export interface GoalView {
@@ -78,24 +77,20 @@ export function evidenceFromProbes(probes: readonly Probe[]): Evidence[] {
   const items: Evidence[] = []
   for (const probe of ordered) {
     if (probe.answer === undefined || probe.judgment === undefined) continue
-    const selfReport = probe.kind === 'self-rate' || probe.judgment.verdict === 'claimed'
-    const verdict: Verdict =
-      probe.kind === 'self-rate' && probe.judgment.verdict === 'solid'
-        ? 'claimed'
-        : probe.judgment.verdict
-    const misconception = probe.judgment.misconception
+    const { verdict, reason, misconception, choiceDowngraded, at } = normalizeJudgment(probe.kind, probe.judgment)
     items.push({
       source: 'probe',
       id: probe.id,
       conceptIds: probe.conceptIds,
       kind: probe.kind,
       verdict,
-      selfReport,
+      selfReport: probe.kind === 'self-rate' || verdict === 'claimed',
       question: probe.question,
       answer: probe.answer,
-      reason: probe.judgment.reason,
+      reason,
+      ...(choiceDowngraded ? { choiceDowngraded } : {}),
       ...(misconception !== undefined && misconception.length > 0 ? { misconception } : {}),
-      at: probe.judgment.at,
+      at,
     })
   }
   return items
@@ -197,6 +192,7 @@ function computeBlockedBy(
 function pickNextFocus(
   concepts: readonly ConceptView[],
   edges: readonly Edge[],
+  needsMoreAnswers: boolean,
 ): NextFocus | null {
   const active = concepts.filter((c) => !c.archived)
   if (active.length === 0) return null
@@ -208,6 +204,7 @@ function pickNextFocus(
     return { conceptId: misconception.id, label: misconception.label, reason: 'follow-up-misconception' }
   }
   for (const concept of active) {
+    if (concept.blockedBy !== undefined) continue
     if ((concept.status === 'misconception' || concept.status === 'partial') && concept.probeCount < 2) {
       return {
         conceptId: concept.id,
@@ -237,18 +234,15 @@ function pickNextFocus(
   }
 
   // 3. 按拓扑序找下一个未用真实题探过的知识点
-  const topo = topologicalOrder(active, edges)
-  for (const item of topo) {
-    const view = byId.get(item.id)
-    if (view !== undefined && !isConceptCovered(view)) {
-      return {
-        conceptId: view.id,
-        label: view.label,
-        reason: 'next-unprobed',
-      }
-    }
+  const ordered = topologicalOrder(active, edges).map((item) => byId.get(item.id)!)
+  const untested = ordered.find((concept) => !isConceptCovered(concept))
+  if (untested !== undefined) {
+    return { conceptId: untested.id, label: untested.label, reason: 'next-unprobed' }
   }
-  return null
+
+  // 4. 问题还不够时，从最浅的前置层选一个被阻断的知识点。
+  const blocked = needsMoreAnswers ? ordered.find((concept) => concept.blockedBy !== undefined) : undefined
+  return blocked === undefined ? null : { conceptId: blocked.id, label: blocked.label, reason: 'everyday-check' }
 }
 
 /** 汇总目标、地图、题目与大纲，算出全仓唯一的 GoalView。 */
@@ -260,7 +254,11 @@ export function deriveGoalView(input: {
   readonly maxProbes?: number
 }): GoalView {
   const maxProbes = input.maxProbes ?? MAX_PROBES
-  const sortedProbes = [...input.probes].sort((a, b) => a.seq - b.seq)
+  const sortedProbes = input.probes.map((probe) => {
+    if (probe.judgment === undefined) return probe
+    const judgment = normalizeJudgment(probe.kind, probe.judgment)
+    return judgment === probe.judgment ? probe : { ...probe, judgment }
+  }).sort((a, b) => a.seq - b.seq)
   const allEvidence = evidenceFromProbes(sortedProbes)
   const rawConcepts = input.map?.concepts ?? []
   const edges = input.map?.edges ?? []
@@ -288,6 +286,7 @@ export function deriveGoalView(input: {
   const activeConcepts = concepts.filter((c) => !c.archived)
   const pendingProbe = findPendingProbe(sortedProbes)
   const unjudgedProbe = findUnjudgedProbe(sortedProbes)
+  const needsMoreAnswers = sortedProbes.filter((probe) => probe.answer !== undefined).length < MIN_PROBES
 
   let diagnosisCompleteReason: DiagnosisCompleteReason | undefined
   if (input.goal.diagnosisEndedByLearner) {
@@ -295,6 +294,7 @@ export function deriveGoalView(input: {
   } else if (sortedProbes.length >= maxProbes && pendingProbe === null && unjudgedProbe === null) {
     diagnosisCompleteReason = 'max-probes'
   } else if (
+    !needsMoreAnswers &&
     activeConcepts.length > 0 &&
     pendingProbe === null &&
     unjudgedProbe === null &&
@@ -318,7 +318,7 @@ export function deriveGoalView(input: {
     phase = 'intake'
   }
 
-  const nextFocus = phase === 'diagnosing' ? pickNextFocus(concepts, edges) : null
+  const nextFocus = phase === 'diagnosing' ? pickNextFocus(concepts, edges, needsMoreAnswers) : null
 
   return {
     goal: input.goal,

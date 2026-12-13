@@ -118,6 +118,7 @@ const EN = {
   askWaiting: 'Reply in the chat below, or pick an option if shown',
   judgeCardTitle: 'Assessment recorded',
   judgeDowngraded: 'Self-rating is recorded as “Self-reported” until confirmed with a question.',
+  choiceDowngraded: 'The choice answer was recorded as “Partial” because choosing an option did not show the reasoning.',
 } as const
 
 type CopyMap = { readonly [K in keyof typeof EN]: string }
@@ -221,6 +222,7 @@ const ZH: CopyMap = {
   askWaiting: '可在下方对话回复，有选项时也可直接点击',
   judgeCardTitle: '已记录判断',
   judgeDowngraded: '自评先记为「只有自述」，需通过提问确认。',
+  choiceDowngraded: '这道选择题改记为「部分会」，因为选项作答未体现推理过程。',
 }
 
 export type Copy = CopyMap

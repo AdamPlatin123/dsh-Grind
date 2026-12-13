@@ -104,17 +104,18 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       : typeof args?.probeId === 'string'
         ? args.probeId
         : ''
+  const judgedProbe = matchStoredProbe(goalState.view?.probes, probeId || undefined, undefined)
+  const choiceDowngraded = result?.choiceDowngraded === true || judgedProbe?.judgment?.choiceDowngraded === true
   const rawVerdict =
     typeof result?.storedVerdict === 'string'
       ? result.storedVerdict
       : typeof args?.verdict === 'string'
         ? args.verdict
         : undefined
-  const verdict: Verdict | undefined = isVerdict(rawVerdict) ? rawVerdict : undefined
+  const verdict: Verdict | undefined = choiceDowngraded ? 'partial' : isVerdict(rawVerdict) ? rawVerdict : undefined
   const downgraded = result?.selfRateDowngraded === true || verdict === 'claimed'
   const reason = typeof args?.reason === 'string' ? args.reason : ''
 
-  const judgedProbe = matchStoredProbe(goalState.view?.probes, probeId || undefined, undefined)
   const conceptIds = extractJudgeConceptIds(result, judgedProbe)
   const conceptLabels = conceptIds ? resolveConceptLabels(conceptIds, goalState.view?.concepts) : undefined
 
@@ -139,6 +140,7 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       )}
       {reason && <p className="dt2-muted">{reason}</p>}
       {downgraded && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
+      {choiceDowngraded && <p className="dt2-muted">{copy.choiceDowngraded}</p>}
     </div>
   )
 }

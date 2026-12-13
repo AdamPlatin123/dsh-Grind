@@ -44,6 +44,10 @@ function makeProbe(overrides: Partial<Probe> = {}): Probe {
   }
 }
 
+function resequence(probe: Probe, seq: number): Probe {
+  return { ...probe, id: `p-${seq}`, seq }
+}
+
 describe('deriveConceptStatus & evidenceFromProbes', () => {
   it('returns unprobed when no judged answers exist, and never uses percentages', () => {
     const unanswered = makeProbe()
@@ -72,6 +76,21 @@ describe('deriveConceptStatus & evidenceFromProbes', () => {
       judgment: { verdict: 'solid', reason: 'Accurate explanation', at: NOW },
     })
     expect(deriveConceptStatus(evidenceFromProbes([selfRate, real]))).toBe('shown')
+  })
+
+  it('treats historical choice solid judgments as partial in the view and evidence', () => {
+    const probe = makeProbe({
+      kind: 'choice',
+      answer: { text: '60 seconds', via: 'card', option: 0, at: NOW },
+      judgment: { verdict: 'solid', reason: 'Selected the correct option', at: NOW },
+    })
+    const map = makeMap([{ id: 'cache-control', label: 'Cache-Control' }])
+    const view = deriveGoalView({ goal: makeGoal(), map, probes: [probe] })
+
+    expect(view.probes[0]?.judgment).toMatchObject({ verdict: 'partial', choiceDowngraded: true })
+    expect(evidenceFromProbes([probe])[0]).toMatchObject({ verdict: 'partial', choiceDowngraded: true, selfReport: false })
+    expect(view.concepts[0]?.status).toBe('partial')
+    expect(probe.judgment?.verdict).toBe('solid')
   })
 
   it('keeps a real misconception through partial, gap, and self-rate solid until a real solid', () => {
@@ -133,47 +152,47 @@ describe('deriveConceptStatus & evidenceFromProbes', () => {
 })
 
 describe('blockedBy prerequisite inference and tutorSilent summary', () => {
-  it('propagates blockedBy transitively in topological order without changing status, and completes diagnosis', () => {
+  it('checks the nearest blocked concepts until five answers on an eleven-concept prerequisite chain', () => {
+    const ids = [
+      'http-requests', 'cache-reuse', 'browser-cache', 'refresh', 'freshness', 'cache-control',
+      'revalidation', 'validators', 'not-modified', 'shared-cache', 'cache-invalidation',
+    ]
     const map = makeMap(
-      [
-        { id: 'a', label: 'A' },
-        { id: 'b', label: 'B' },
-        { id: 'c', label: 'C' },
-      ],
-      [
-        { from: 'a', to: 'b' },
-        { from: 'b', to: 'c' },
-      ],
+      ids.map((id) => ({ id, label: id })).reverse(),
+      ids.slice(1).map((to, index) => ({ from: ids[index]!, to })),
     )
-    const gapA = makeProbe({
-      id: 'p-a',
-      seq: 1,
-      conceptIds: ['a'],
-      answer: { text: 'no idea', via: 'chat', at: NOW },
-      judgment: { verdict: 'gap', reason: 'Could not explain A', at: NOW },
-    })
+    const goal = makeGoal()
+    const probes = ids.slice(0, 5).map((id, index) => resequence(makeProbe({
+      conceptIds: [id],
+      answer: { text: index === 0 ? 'No idea' : 'It can use the saved copy', via: 'chat', at: NOW },
+      judgment: { verdict: index === 0 ? 'gap' : 'solid', reason: 'Judged the captured answer', at: NOW },
+    }), index + 1))
 
-    const view = deriveGoalView({ goal: makeGoal(), map, probes: [gapA] })
-    const a = view.concepts.find((c) => c.id === 'a')
-    const b = view.concepts.find((c) => c.id === 'b')
-    const c = view.concepts.find((c) => c.id === 'c')
+    for (let answered = 1; answered < 5; answered += 1) {
+      const view = deriveGoalView({ goal, map, probes: probes.slice(0, answered) })
+      expect(view.phase).toBe('diagnosing')
+      expect(view.diagnosisComplete).toBe(false)
+      expect(view.nextFocus).toMatchObject({ conceptId: ids[answered], reason: 'everyday-check' })
+      const blocked = view.concepts.filter((concept) => concept.blockedBy !== undefined)
+      expect(blocked.map((concept) => concept.id).reverse()).toEqual(ids.slice(answered))
+      expect(blocked.every((concept) => concept.status === 'unprobed')).toBe(true)
+      expect(blocked.every((concept) => concept.blockedBy?.join() === 'http-requests')).toBe(true)
+    }
 
-    expect(a?.status).toBe('gap')
-    expect(a?.blockedBy).toBeUndefined()
-    expect(b?.status).toBe('unprobed')
-    expect(b?.blockedBy).toEqual(['a'])
-    expect(c?.status).toBe('unprobed')
-    expect(c?.blockedBy).toEqual(['a'])
+    const fifth = probes[4]!
+    for (const incomplete of [{ ...fifth, answer: undefined, judgment: undefined }, { ...fifth, judgment: undefined }]) {
+      const view = deriveGoalView({ goal, map, probes: [...probes.slice(0, 4), incomplete] })
+      expect(view.diagnosisComplete).toBe(false)
+    }
 
-    // All active concepts are covered (a has real evidence, b & c are blocked)
-    expect(view.diagnosisComplete).toBe(true)
-    expect(view.diagnosisCompleteReason).toBe('all-covered')
-    expect(view.phase).toBe('ready-for-blueprint')
-    expect(view.nextFocus).toBeNull()
+    const completed = deriveGoalView({ goal, map, probes })
+    expect(completed).toMatchObject({ phase: 'ready-for-blueprint', diagnosisComplete: true, diagnosisCompleteReason: 'all-covered', nextFocus: null })
+    expect(completed.concepts.find((concept) => concept.id === 'cache-reuse')?.status).toBe('shown')
+    expect(completed.concepts.filter((concept) => concept.blockedBy !== undefined)).toHaveLength(6)
 
-    const summary = formatContextSummary(view)
-    expect(summary).toContain('b=unprobed(0,blocked:a)')
-    expect(summary).toContain('c=unprobed(0,blocked:a)')
+    const summary = formatContextSummary(deriveGoalView({ goal, map, probes: probes.slice(0, 1) }))
+    expect(summary).toContain('Recommended nextFocus: cache-reuse (cache-reuse) [everyday-check]')
+    expect(summary).toContain('cache-invalidation=unprobed(0,blocked:http-requests)')
     expect(summary).not.toMatch(/\d+%/)
   })
 
@@ -305,15 +324,16 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
       answer: { text: 'The browser can still cache it', via: 'chat', at: NOW },
       judgment: { verdict: 'partial', reason: 'Only addresses the browser', at: NOW },
     })
-    const after4 = deriveGoalView({ goal, map, probes: [question4] })
+    const earlier = [1, 2, 3].map((seq) => resequence({ ...question5, conceptIds: ['cache-control-directives'] }, seq))
+    const after4 = deriveGoalView({ goal, map, probes: [...earlier, question4] })
     expect(after4.nextFocus).toMatchObject({ conceptId: 'cache-control-directives', reason: 'follow-up-misconception' })
-    const after5 = deriveGoalView({ goal, map, probes: [question5, question4] })
+    const after5 = deriveGoalView({ goal, map, probes: [question5, question4, ...earlier] })
     expect(after5.concepts.map(({ id, status }) => [id, status])).toEqual([
       ['shared-vs-private', 'partial'],
       ['cache-control-directives', 'misconception'],
     ])
     expect(after5.diagnosisCompleteReason).toBe('all-covered')
-    expect(formatContextSummary(after5)).toContain('cache-control-directives=misconception(2)')
+    expect(formatContextSummary(after5)).toContain('cache-control-directives=misconception(5)')
   })
 
   it('follows up a new misconception after earlier probes even if that concept is the last to cover', () => {
@@ -336,8 +356,11 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
 
     const repeat = { ...misconception, id: 'p-3', seq: 3 }
     const afterFollowUp = deriveGoalView({ goal, map, probes: [...probes, repeat] })
-    expect(afterFollowUp.diagnosisCompleteReason).toBe('all-covered')
+    expect(afterFollowUp.diagnosisComplete).toBe(false)
     expect(afterFollowUp.nextFocus).toBeNull()
+    expect(formatContextSummary(afterFollowUp)).toContain('Call tutor_ask to check a new aspect')
+    const fiveProbes = [...probes, repeat, resequence(partial, 4), resequence(partial, 5)]
+    expect(deriveGoalView({ goal, map, probes: fiveProbes }).diagnosisCompleteReason).toBe('all-covered')
   })
 
   it('transitions from intake -> diagnosing -> ready-for-blueprint -> confirmed', () => {
@@ -371,6 +394,10 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
         answer: { text: 'controls freshness', via: 'card', option: 0, at: NOW },
         judgment: { verdict: 'solid', reason: 'correct', at: NOW },
       }),
+      ...[3, 4, 5].map((seq) => resequence(makeProbe({
+        answer: { text: 'It sets the freshness lifetime', via: 'chat', at: NOW },
+        judgment: { verdict: 'solid', reason: 'Correct explanation', at: NOW },
+      }), seq)),
     ]
     const readyView = deriveGoalView({ goal: makeGoal(), map, probes: coveredProbes })
     expect(readyView.phase).toBe('ready-for-blueprint')

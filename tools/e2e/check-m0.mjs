@@ -11,7 +11,7 @@
  *      `elementFromPoint` 落在卡片内部）：优先不展开折叠直接校验方案 D（`dtutor-question`
  *      turn 级对话行）；仅在宿主未提供 `uiConversation`、退回 toolview 时才展开折叠并如实记录路径；
  *   4. 学习者在对话里打字作答后被 `capture.ts` 记上，`tutor_judge` 通过并出现可见的 Q2 选择题卡片；
- *   5. 确认 Q2 选项真实可见后点击作答（HTTP），白板显示两个知识点已证明会；
+ *   5. 确认 Q2 选项真实可见后点击作答（HTTP），白板显示 Q1 的知识点「还不会」、Q2 的知识点因选择题降级为「部分会」并带降级说明和原话；
  *   6. 学习者在对话里答完 Q1 后，导师下一次请求里的状态摘要写的是 `Answered probe awaiting tutor_judge`
  *      而不是 `Pending unanswered probe`；
  *   7. 测量并记录白板从导师调用 `tutor_ask` 到显示「等你回答」的延迟（毫秒）以及投影推送 `rev` 是否送达；
@@ -772,36 +772,45 @@ try {
 
   // Check 5：确认 Q2 选项 0 真实可见后点击（走 HTTP /probes/answer -> 唤醒导师 judge Q2）
   const optionCheck = hostQ2.targetVisibility.visible ? hostQ2 : await locateQuestionCard('host', { optionIndex: 0 })
-  let boardShownCount = 0
+  let boardState = null
   if (optionCheck.targetVisibility.visible) {
     await clickPoint(optionCheck.targetVisibility.center)
     await sleep(3000)
 
-    // 切回嵌入白板，验证两个知识点均为 shown 且带原话
+    // 切回嵌入白板：Q1 判 gap；Q2 选择题判 solid 会被降级存成 partial，并显示降级说明和原话
     await cdp.evaluate(`(() => {
       const btn = [...document.querySelectorAll('button, [role="button"]')]
         .find((el) => /Diagnostic Tutor|诊断导师/.test((el.getAttribute('aria-label') || el.textContent || el.title || '')));
       btn?.click();
     })()`)
     await waitFor(
-      'document.querySelectorAll("[data-dt2-status=shown]").length >= 2',
-      'both concepts shown on whiteboard',
+      'Boolean(document.querySelector(\'[data-dt2-concept="http-requests"][data-dt2-status="gap"]\') && document.querySelector(\'[data-dt2-concept="saved-copy"][data-dt2-status="partial"] [data-dt2-choice-downgraded]\'))',
+      'Q1 gap and Q2 choice downgraded to partial on whiteboard',
       30_000,
     )
-    boardShownCount = await cdp.evaluate('document.querySelectorAll("[data-dt2-status=shown]").length')
+    boardState = await cdp.evaluate(`(() => {
+      const card = document.querySelector('[data-dt2-concept="saved-copy"]');
+      return {
+        q1Gap: Boolean(document.querySelector('[data-dt2-concept="http-requests"][data-dt2-status="gap"]')),
+        q2Partial: card?.getAttribute('data-dt2-status') === 'partial',
+        q2DowngradeNote: Boolean(card?.querySelector('[data-dt2-choice-downgraded]')),
+        q2Quote: (card?.querySelector('[data-dt2-evidence-answer]')?.textContent || '').trim(),
+        shownCount: document.querySelectorAll('[data-dt2-status=shown]').length,
+      };
+    })()`)
     await sleep(800)
-    await shot('05-after-card-answer-board.png', '卡片选项作答后：白板显示两个知识点已证明会及原话')
+    await shot('05-after-card-answer-board.png', '卡片选项作答后：白板显示 Q1 还不会、Q2 选择题降级为部分会及原话')
   }
 
   report.checks['5_card_option_http_answer'] = {
-    status: optionCheck.targetVisibility.visible && boardShownCount >= 2 ? 'confirmed' : 'failed',
+    status: optionCheck.targetVisibility.visible && boardState?.q1Gap && boardState?.q2Partial && boardState?.q2DowngradeNote && boardState?.q2Quote && boardState?.shownCount === 0 ? 'confirmed' : 'failed',
     evidence: {
       path: optionCheck.path,
       collapsedByDefault: optionCheck.collapsedByDefault,
       note: optionCheck.note,
       optionVisibility: optionCheck.targetVisibility,
       expanded: optionCheck.expanded,
-      boardShownCount,
+      boardState,
       shot: optionCheck.targetVisibility.visible ? '05-after-card-answer-board.png' : null,
     },
   }

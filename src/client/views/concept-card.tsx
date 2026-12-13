@@ -56,6 +56,9 @@ function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy
       {ev.selfReport && (
         <p className="dt2-line dt2-muted" data-dt2-self-report="">{copy.selfReportNote}</p>
       )}
+      {ev.choiceDowngraded && (
+        <p className="dt2-line dt2-muted" data-dt2-choice-downgraded="">{copy.choiceDowngraded}</p>
+      )}
     </div>
   )
 }

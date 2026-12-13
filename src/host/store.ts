@@ -3,7 +3,7 @@
  *
  * - 写入串行：所有跨表或带校验的写操作都在同一条串行队列里执行，避免并发覆盖。
  * - 防覆盖：地图修改必须带 `expectedRev`；回答只能由插件写入且不覆盖已有回答。
- * - 红线：不存掌握状态；self-rate 题的 solid 强制改记为 claimed；确认标志只给 HTTP 用。
+ * - 红线：不存掌握状态；self-rate 和 choice 题的 solid 分别存成 claimed 和 partial；确认标志只给 HTTP 用。
  */
 import { randomUUID } from 'node:crypto'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
@@ -11,7 +11,7 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import {
   BlueprintSchema, ConceptMapSchema, GoalSchema, INTAKE_FIELDS,
-  ProbeSchema, SAFE_KEY, SessionLinkSchema,
+  normalizeJudgment, ProbeSchema, SAFE_KEY, SessionLinkSchema,
 } from '../model/schema.js'
 import type {
   Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale,
@@ -222,21 +222,34 @@ export class DtutorStore {
     })
   }
 
-  judgeProbe(goalId: string, input: JudgeInput): Promise<{ readonly probe: Probe; readonly storedVerdict: Verdict; readonly selfRateDowngraded: boolean; readonly view: GoalView }> {
+  judgeProbe(goalId: string, input: JudgeInput): Promise<{
+    readonly probe: Probe
+    readonly storedVerdict: Verdict
+    readonly selfRateDowngraded: boolean
+    readonly choiceDowngraded: boolean
+    readonly view: GoalView
+  }> {
     return this.withWrite(async () => {
       const probe = this.domain.table('probes').get(input.probeId)
       if (!probe || probe.goalId !== goalId) throw new StoreError('not-found', `probe "${input.probeId}" not found for goal "${goalId}"`)
       if (probe.answer === undefined) throw new StoreError('unanswered', `probe "${input.probeId}" has no captured learner answer yet; wait for the learner to reply before calling tutor_judge`)
       if (probe.judgment !== undefined) throw new StoreError('already-judged', `probe "${input.probeId}" has already been judged`)
-      const selfRateDowngraded = probe.kind === 'self-rate' && input.verdict === 'solid'
-      const storedVerdict: Verdict = selfRateDowngraded ? 'claimed' : input.verdict
       const mis = input.misconception?.trim()
-      const updated = ProbeSchema.parse({
-        ...probe,
-        judgment: { verdict: storedVerdict, reason: input.reason.trim(), ...(mis ? { misconception: mis } : {}), at: new Date().toISOString() },
+      const judgment = normalizeJudgment(probe.kind, {
+        verdict: input.verdict,
+        reason: input.reason.trim(),
+        ...(mis ? { misconception: mis } : {}),
+        at: new Date().toISOString(),
       })
+      const updated = ProbeSchema.parse({ ...probe, judgment })
       await this.domain.table('probes').put(probe.id, updated)
-      return { probe: updated, storedVerdict, selfRateDowngraded, view: this.goalView(goalId)! }
+      return {
+        probe: updated,
+        storedVerdict: judgment.verdict,
+        selfRateDowngraded: judgment.verdict === 'claimed',
+        choiceDowngraded: judgment.choiceDowngraded === true,
+        view: this.goalView(goalId)!,
+      }
     })
   }
 

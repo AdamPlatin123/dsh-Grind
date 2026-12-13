@@ -2,7 +2,7 @@
  * 给模型看的精简状态摘要与工具返回值 `next` 提示（纯函数）。
  */
 import type { GoalView } from './derive.js'
-import { INTAKE_FIELDS } from './schema.js'
+import { INTAKE_FIELDS, MIN_PROBES } from './schema.js'
 
 /** 每个工具返回值里附带的一句话下一步提示。 */
 export function nextHint(view: GoalView): string {
@@ -24,7 +24,10 @@ export function nextHint(view: GoalView): string {
     if (view.nextFocus !== null) {
       return `Call tutor_ask for concept "${view.nextFocus.conceptId}" (${view.nextFocus.label}; reason: ${view.nextFocus.reason}).`
     }
-    return 'All active concepts are covered. Summarize findings for the learner.'
+    if (view.concepts.every((concept) => concept.archived)) {
+      return 'Add active concepts with tutor_map before asking the next question.'
+    }
+    return `Call tutor_ask to check a new aspect of an active concept. All-covered requires at least ${MIN_PROBES} answered questions.`
   }
   if (view.phase === 'ready-for-blueprint') {
     return `Diagnosis is complete (${view.diagnosisCompleteReason ?? 'done'}). Summarize what was shown vs gaps; blueprint drafting arrives in M2.`
