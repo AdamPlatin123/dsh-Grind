@@ -2,15 +2,20 @@ import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+import { bindScopeParent } from '@deepseek-ai/dsh-scope'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as storageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as storageJson from '@deepseek-ai/dsh-storage-json'
-import type { ToolActivationContext, ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { afterEach, describe, expect, it } from 'vitest'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import Tools, { type ToolDefinition, type ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { apply as applyDiagnosticTutor } from '../src/host/index.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from '../src/host/store.js'
 import { STOP_RETRY_HINT } from '../src/host/tutor/guard.js'
-import { createTutorTools, tutorToolActivation } from '../src/host/tutor/tools.js'
+import { createTutorRegistry } from '../src/host/tutor/tools.js'
 
 const cleanupDirs: string[] = []
 const activeContexts: Context[] = []
@@ -41,7 +46,32 @@ async function setupStorage(seed?: (root: string) => Promise<void>) {
   return { dir, ctx, store }
 }
 
-function fakeExec(sessionId?: string): ToolRunContext {
+function fakeAgent(id: string): Agent {
+  return { id, session: { id } } as Agent
+}
+
+async function setupHost() {
+  const { ctx, store } = await setupStorage()
+  ctx.provide('sessionProjections', { register: vi.fn() })
+  await ctx.plugin(AgentRegistry)
+  await ctx.plugin(SystemPrompt, {})
+  await ctx.plugin(Tools, {})
+  ctx.tools.setRoot(new NativeToolRegistry())
+  return { ctx, store }
+}
+
+async function setupTools() {
+  const { ctx, store } = await setupHost()
+  ctx.tools.include(createTutorRegistry(ctx, store))
+  const execFor = async (sessionId: string) => {
+    const agent = fakeAgent(sessionId)
+    await ctx.agents.register(agent)
+    return fakeExec(agent)
+  }
+  return { ctx, store, tools: ctx.tools.getAll(), execFor }
+}
+
+function fakeExec(agent?: Agent): ToolRunContext {
   const controller = new AbortController()
   return {
     callId: 'call-1' as never,
@@ -49,7 +79,7 @@ function fakeExec(sessionId?: string): ToolRunContext {
     token: Symbol('tok') as never,
     name: 'test',
     arguments: {},
-    ...(sessionId === undefined ? {} : { agent: { id: sessionId } as never }),
+    ...(agent === undefined ? {} : { agent }),
     signal: controller.signal,
     deferContext: () => {},
     concludeTurn: () => {},
@@ -83,18 +113,88 @@ describe('per-record storage & backup-and-skip', () => {
   })
 })
 
-describe('tutor_* tools validation and rejection rules', () => {
-  it('rejects calls from unlinked conversations or missing sessions', async () => {
-    const { store } = await setupStorage()
-    const tools = createTutorTools(store)
-    const stateTool = toolByName(tools, 'tutor_state')
+describe('tutor_* tools by Agent', () => {
+  const names = ['tutor_state', 'tutor_intake', 'tutor_map', 'tutor_ask', 'tutor_judge']
 
-    await expect(stateTool.execute({}, fakeExec(undefined))).rejects.toThrow(/active conversation/)
-    await expect(stateTool.execute({}, fakeExec('ordinary-session'))).rejects.toThrow(/not-a-learning-session/)
+  it('offers all five tools only to the newly linked Agent and never inherits them in a child', async () => {
+    const { ctx, store, tools } = await setupTools()
+    const parent = fakeAgent('sess-linked')
+    const child = fakeAgent('sess-child')
+    bindScopeParent(child, parent)
+    await ctx.agents.register(parent)
+    const declared = (agent: Agent) => ToolStep.capture(ctx.tools, agent).declarations.map(t => t.name)
+    expect(tools.map(t => t.name)).toEqual(names)
+    expect(declared(parent)).toEqual([])
+    for (const name of names) expect(ctx.tools.get(name, parent)).toBeUndefined()
+
+    const goal = { sessionId: parent.id, text: 'HTTP caching', locale: 'en' } as const
+    await store.createGoalForSession(goal)
+    expect(declared(parent)).toEqual(names)
+    for (const tool of tools) expect(ctx.tools.get(tool.name, parent)).toBe(tool)
+    await expect(store.createGoalForSession(goal)).rejects.toThrow(/already linked/)
+
+    await ctx.agents.register(child)
+    expect(declared(child)).toEqual([])
+    for (const name of names) expect(ctx.tools.get(name, child)).toBeUndefined()
+    expect(declared(parent)).toEqual(names)
+
+    await ctx.storageDomain.get(DTUTOR_DOMAIN_NAME)!.table('session_links').delete(parent.id)
+    expect(declared(parent)).toEqual([])
+    await expect(tools[0]!.execute({}, fakeExec(parent))).rejects.toThrow(/not-a-learning-session/)
   })
 
+  it('restores live Agents on plugin load and refreshes new, disposed and preset scopes independently', async () => {
+    const { ctx, store } = await setupHost()
+    const linked = fakeAgent('sess-linked')
+    const ordinary = fakeAgent('sess-ordinary')
+    await store.createGoalForSession({ sessionId: linked.id, text: 'HTTP caching', locale: 'en' })
+    await store.close()
+    const dispose = await ctx.agents.register(linked)
+    await ctx.agents.register(ordinary)
+    await applyDiagnosticTutor(ctx)
+    expect(ctx.tools.getAll(linked).map(t => t.name)).toEqual(names)
+    expect(ctx.tools.getAll(ordinary)).toEqual([])
+    const state = ctx.tools.get('tutor_state', linked)!
+    await expect(state.execute({}, fakeExec(linked))).resolves.toMatchObject({ goalText: 'HTTP caching' })
+
+    await dispose()
+    expect(ctx.tools.getAll(linked)).toEqual([])
+    await expect(state.execute({}, fakeExec(linked))).rejects.toThrow(/not-a-learning-session/)
+    const resumed = fakeAgent(linked.id)
+    await ctx.agents.register(resumed)
+    expect(ctx.tools.getAll(resumed).map(t => t.name)).toEqual(names)
+    expect(ctx.tools.getAll(linked)).toEqual([])
+
+    const reads = vi.spyOn(ctx.storageDomain.get(DTUTOR_DOMAIN_NAME)!.table('session_links'), 'get')
+    ctx.emit('session/event', resumed.session, { type: 'agent-preset/selected', data: { agentPreset: 'default' } } as never)
+    expect(reads).toHaveBeenCalledWith(resumed.id)
+    expect(ctx.tools.getAll(resumed).map(t => t.name)).toEqual(names)
+    expect(ctx.tools.getAll(ordinary)).toEqual([])
+  })
+
+  it('rejects every unscoped definition without touching storage for missing and unlinked Agents', async () => {
+    const { ctx, tools, execFor } = await setupTools()
+    const ordinary = await execFor('ordinary-session')
+    const args: Record<string, unknown> = {
+      tutor_state: {},
+      tutor_intake: { background: 'Built APIs' },
+      tutor_map: { expectedRev: 0, ops: [{ op: 'add', id: 'etag', label: 'ETag' }] },
+      tutor_ask: { conceptIds: ['etag'], kind: 'explain', question: 'What is ETag?', intent: 'Check understanding' },
+      tutor_judge: { probeId: 'p-one', verdict: 'gap', reason: 'No explanation' },
+    }
+    const access = vi.spyOn(ctx.storageDomain.get(DTUTOR_DOMAIN_NAME)!, 'table')
+    expect(tools.map(t => t.name)).toEqual(names)
+    for (const tool of tools) {
+      await expect(tool.execute(args[tool.name], fakeExec())).rejects.toThrow(/active conversation/)
+      await expect(tool.execute(args[tool.name], ordinary)).rejects.toThrow(/not-a-learning-session/)
+    }
+    expect(access).not.toHaveBeenCalled()
+  })
+})
+
+describe('tutor_* tools validation and rejection rules', () => {
   it('rejects three directly tested concepts with a readable tutor_ask error', async () => {
-    const { store } = await setupStorage()
+    const { store, tools, execFor } = await setupTools()
     const sessionId = 'sess-three-concepts'
     const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP caching', locale: 'en' })
     await store.applyMapOps(goal.id, 0, [
@@ -102,9 +202,9 @@ describe('tutor_* tools validation and rejection rules', () => {
       { op: 'add', id: 'etag', label: 'ETag' },
       { op: 'add', id: 'freshness', label: 'Freshness' },
     ])
-    const ask = toolByName(createTutorTools(store), 'tutor_ask')
+    const ask = toolByName(tools, 'tutor_ask')
     const probe = { kind: 'compare', question: 'How do freshness and revalidation interact?', intent: 'Assess both' }
-    const exec = fakeExec(sessionId)
+    const exec = await execFor(sessionId)
 
     await expect(ask.execute({ ...probe, conceptIds: ['cache-control', 'etag', 'freshness'] }, exec))
       .rejects.toThrow(/conceptIds: List at most 2 concepts directly tested by this question\./)
@@ -113,15 +213,14 @@ describe('tutor_* tools validation and rejection rules', () => {
   })
 
   it('enforces intake, map revision/cycles, single pending probe, answer-before-judge, and self-rate downgrade', async () => {
-    const { store } = await setupStorage()
-    const tools = createTutorTools(store)
+    const { store, tools, execFor } = await setupTools()
     const stateTool = toolByName(tools, 'tutor_state')
     const intakeTool = toolByName(tools, 'tutor_intake')
     const mapTool = toolByName(tools, 'tutor_map')
     const askTool = toolByName(tools, 'tutor_ask')
     const judgeTool = toolByName(tools, 'tutor_judge')
 
-    const exec = fakeExec('sess-learn')
+    const exec = await execFor('sess-learn')
     const initial = await store.createGoalForSession({ sessionId: 'sess-learn', text: 'HTTP caching', locale: 'en' })
     const goalId = initial.goal.id
 
@@ -229,12 +328,11 @@ describe('tutor_* tools validation and rejection rules', () => {
   })
 
   it('stores choice solid as partial and keeps explain solid through tutor_judge', async () => {
-    const { store } = await setupStorage()
+    const { store, tools, execFor } = await setupTools()
     const sessionId = 'sess-choice-downgrade'
     const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP caching', locale: 'en' })
     await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'etag', label: 'ETag' }])
-    const exec = fakeExec(sessionId)
-    const tools = createTutorTools(store)
+    const exec = await execFor(sessionId)
     const ask = toolByName(tools, 'tutor_ask')
     const judge = toolByName(tools, 'tutor_judge')
     const choice = await ask.execute({
@@ -256,47 +354,14 @@ describe('tutor_* tools validation and rejection rules', () => {
     expect(store.listProbes(goal.id).find((p) => p.id === explain.probeId)?.judgment?.verdict).toBe('solid')
   })
 
-  it('tutorToolActivation.when gates tools strictly to sessions linked to a goal', async () => {
-    const { store } = await setupStorage()
-    const activation = tutorToolActivation(store)
-    expect(typeof activation.when).toBe('function')
-
-    const makeContext = (sessionId: string): ToolActivationContext => ({
-      agent: { id: sessionId } as ToolActivationContext['agent'],
-      modelSelection: {} as ToolActivationContext['modelSelection'],
-      signal: new AbortController().signal,
-    })
-
-    expect(activation.when!(makeContext('ordinary-session'))).toBe(false)
-
-    await store.createGoalForSession({
-      sessionId: 'sess-linked',
-      text: 'HTTP caching',
-      locale: 'en',
-    })
-
-    expect(activation.when!(makeContext('sess-linked'))).toBe(true)
-    expect(activation.when!(makeContext('ordinary-session'))).toBe(false)
-
-    // Session cannot be re-bound to a second goal
-    await expect(
-      store.createGoalForSession({
-        sessionId: 'sess-linked',
-        text: 'Another goal',
-        locale: 'en',
-      }),
-    ).rejects.toThrow(/already linked/)
-  })
-
   it('keeps misconception evidence and reports only gap prerequisites in tutor_state', async () => {
-    const { store } = await setupStorage()
-    const tools = createTutorTools(store)
+    const { store, tools, execFor } = await setupTools()
     const stateTool = toolByName(tools, 'tutor_state')
     const mapTool = toolByName(tools, 'tutor_map')
     const askTool = toolByName(tools, 'tutor_ask')
     const judgeTool = toolByName(tools, 'tutor_judge')
 
-    const exec = fakeExec('sess-mis')
+    const exec = await execFor('sess-mis')
     const initial = await store.createGoalForSession({ sessionId: 'sess-mis', text: 'HTTP', locale: 'en' })
     const goalId = initial.goal.id
 
@@ -379,13 +444,12 @@ describe('tutor_* tools validation and rejection rules', () => {
   })
 
   it('appends stop-retry hint on the 3rd consecutive failure per (session, tool), resets on success, and isolates sessions/tools', async () => {
-    const { store } = await setupStorage()
-    const tools = createTutorTools(store)
+    const { store, tools, execFor } = await setupTools()
     const mapTool = toolByName(tools, 'tutor_map')
     const intakeTool = toolByName(tools, 'tutor_intake')
 
-    const execA = fakeExec('sess-a')
-    const execB = fakeExec('sess-b')
+    const execA = await execFor('sess-a')
+    const execB = await execFor('sess-b')
     await store.createGoalForSession({ sessionId: 'sess-a', text: 'Goal A', locale: 'en' })
     await store.createGoalForSession({ sessionId: 'sess-b', text: 'Goal B', locale: 'en' })
 

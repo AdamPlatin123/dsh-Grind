@@ -4,21 +4,23 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
+import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as storageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as storageJson from '@deepseek-ai/dsh-storage-json'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import Tools, { type ToolExecution, type ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { attachAnswerCapture, extractLearnerText } from '../src/host/capture.js'
 import { API_PREFIX, createHttpHandler, registerHttp, type WebServerLike } from '../src/host/http.js'
-import { apply as applyDiagnosticTutor } from '../src/host/index.js'
+import * as diagnosticTutor from '../src/host/index.js'
 import { openDtutorStore } from '../src/host/store.js'
 import { guarded } from '../src/host/trust-fence.js'
 import { registerTutorPrompt } from '../src/host/tutor/prompt.js'
 import { TUTOR_PROTOCOL, TUTOR_PROTOCOL_MARKER } from '../src/host/tutor/protocol.js'
-import { createTutorTools } from '../src/host/tutor/tools.js'
+import { createTutorRegistry } from '../src/host/tutor/tools.js'
 
 const cleanupDirs: string[] = []
 const activeContexts: Context[] = []
@@ -36,6 +38,7 @@ async function bootHarness() {
   await ctx.plugin(Storage)
   await ctx.plugin(storageJson, { root: dir })
   await ctx.plugin(storageDomain, { backend: 'json' })
+  ctx.provide('sessionProjections', { register: vi.fn() })
   await ctx.plugin(SystemPrompt, {})
   const store = await openDtutorStore(ctx.storageDomain)
   ctx.effect(() => () => store.close())
@@ -91,12 +94,45 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(snapshot).toContain('{{template}}')
   })
 
+  it('offers tools before /start wakes the tutor and omits them from ordinary model steps', async () => {
+    const { ctx, store } = await bootHarness()
+    await store.close()
+    const register = vi.fn<WebServerLike['register']>(() => () => {})
+    ctx.provide('webServer', { register })
+    await ctx.plugin(AgentRegistry)
+    await ctx.plugin(Tools, {})
+    ctx.tools.setRoot(new NativeToolRegistry())
+    await ctx.plugin(diagnosticTutor)
+
+    const followup = vi.fn(() => ToolStep.capture(ctx.tools, learner))
+    const learner = { id: 'learner', session: { id: 'learner' }, followup } as unknown as Agent
+    const ordinary = { id: 'ordinary', session: { id: 'ordinary' } } as Agent
+    await ctx.agents.register(learner)
+    await ctx.agents.register(ordinary)
+    const schemas = async (toolStep: ToolStep) => {
+      const { agent } = toolStep
+      const prompt = await ctx.systemPrompt.assemble({ agent, scope: agent, toolStep })
+      return prompt.tools.map(tool => tool.name).sort()
+    }
+    expect(await schemas(ToolStep.capture(ctx.tools, learner))).toEqual([])
+    const [route] = register.mock.calls[0]!
+    const started = await invokeHttp(route.handler, {
+      method: 'POST', path: '/start', peer, body: { sessionId: learner.id, goal: 'HTTP' },
+    })
+    expect(started).toMatchObject({ status: 200, json: { prompted: true } })
+    expect(followup).toHaveBeenCalledOnce()
+    expect(await schemas(followup.mock.results[0]!.value)).toEqual([
+      'tutor_ask', 'tutor_intake', 'tutor_judge', 'tutor_map', 'tutor_state',
+    ])
+    expect(await schemas(ToolStep.capture(ctx.tools, ordinary))).toEqual([])
+  })
+
   it('denies the host question tool only for a session with a linked learning goal', async () => {
     const { ctx, store } = await bootHarness()
     await store.createGoalForSession({ sessionId: 'sess-learning', text: 'HTTP caching', locale: 'en' })
     await store.close()
     await ctx.plugin(Tools, {})
-    await applyDiagnosticTutor(ctx)
+    await diagnosticTutor.apply(ctx)
     const call: ToolExecution = {
       callId: 'call-1' as never,
       rootCallId: 'call-1' as never,
@@ -106,7 +142,7 @@ describe('systemPrompt gating and dynamic context', () => {
       signal: new AbortController().signal,
     }
     const linked = { ...call, agent: { id: 'sess-learning' } as never }
-    expect(ctx.tools.checkGuards(linked)).toMatch(/ordinary chat.*tutor_ask/)
+    expect(ctx.tools.checkGuards(linked)?.reason).toMatch(/ordinary chat.*tutor_ask/)
     expect(ctx.tools.checkGuards({ ...linked, name: 'tutor_ask' })).toBeUndefined()
     expect(ctx.tools.checkGuards({ ...call, agent: { id: 'sess-ordinary' } as never })).toBeUndefined()
     expect(ctx.tools.checkGuards(call)).toBeUndefined()
@@ -246,8 +282,8 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     ctx.effect(() => attachAnswerCapture(ctx, store))
     ctx.effect(() => registerTutorPrompt(ctx.systemPrompt, store))
 
-    const tools = createTutorTools(store)
-    const stateTool = tools.find((t) => t.name === 'tutor_state')!
+    const registry = createTutorRegistry(ctx, store)
+    const agent = { id: 'sess-silent' } as Agent
     const handler = createHttpHandler({
       store,
       prompt: () => ({ prompted: true }),
@@ -278,6 +314,9 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
 
     // 2. Learning session in intake phase is not counted
     const initial = await store.createGoalForSession({ sessionId: 'sess-silent', text: 'HTTP', locale: 'en' })
+    await ctx.serial('agent/created', { agent, source: 'startup' })
+    const tools = registry.getAll(agent)
+    const stateTool = tools.find((t) => t.name === 'tutor_state')!
     for (let i = 1; i <= 3; i += 1) learnerTurn('sess-silent', `in-${i}`, `intake ${i}`)
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
@@ -323,7 +362,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
       token: Symbol('t') as never,
       name: 'tutor_state',
       arguments: {},
-      agent: { id: 'sess-silent' } as never,
+      agent,
       signal: new AbortController().signal,
       deferContext: () => {},
       concludeTurn: () => {},

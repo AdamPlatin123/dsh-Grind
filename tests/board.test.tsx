@@ -430,7 +430,9 @@ for (const locale of ['zh', 'en'] as const) {
 
   describe(`Conversation cards and answer evidence (${locale})`, () => {
     const copy = getText(locale)
-    const toolProps = { sessionId: 'sess-1', usePanelInfo: vi.fn() }
+    const toolProps = {
+      sessionId: 'sess-1', usePanelInfo: vi.fn(), useDocumentPortal: vi.fn(), useDocumentViewport: vi.fn(),
+    }
     const argsRaw = JSON.stringify({ probeId: PENDING.id, verdict: 'solid', reason: 'Proposed reason' })
     const judgeCard = (text: string) => renderToStaticMarkup(
       <TutorJudgeToolView {...toolProps} phase="result" block={{ call: { argsRaw }, content: [{ type: 'text', text }] }} />,
