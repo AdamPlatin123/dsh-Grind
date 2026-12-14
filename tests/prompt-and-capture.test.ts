@@ -12,9 +12,10 @@ import Tools, { type ToolExecution, type ToolRunContext } from '@deepseek-ai/dsh
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { attachAnswerCapture, extractLearnerText } from '../src/host/capture.js'
-import { API_PREFIX, createHttpHandler } from '../src/host/http.js'
+import { API_PREFIX, createHttpHandler, registerHttp, type WebServerLike } from '../src/host/http.js'
 import { apply as applyDiagnosticTutor } from '../src/host/index.js'
 import { openDtutorStore } from '../src/host/store.js'
+import { guarded } from '../src/host/trust-fence.js'
 import { registerTutorPrompt } from '../src/host/tutor/prompt.js'
 import { TUTOR_PROTOCOL, TUTOR_PROTOCOL_MARKER } from '../src/host/tutor/protocol.js'
 import { createTutorTools } from '../src/host/tutor/tools.js'
@@ -41,15 +42,17 @@ async function bootHarness() {
   return { ctx, store }
 }
 
+const peer = {}
+
 async function invokeHttp(
-  handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
-  options: { method?: string; path: string; body?: unknown; headers?: Record<string, string> },
+  handler: Parameters<WebServerLike['register']>[0]['handler'],
+  options: { method?: string; path: string; body?: unknown; headers?: Record<string, string>; peer?: unknown },
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const payload = options.body === undefined ? '' : JSON.stringify(options.body)
   const req = Readable.from(payload ? [Buffer.from(payload)] : []) as unknown as IncomingMessage
   req.method = options.method ?? 'GET'
   req.url = `${API_PREFIX}${options.path}`
-  req.headers = { host: '127.0.0.1:18732', ...(options.headers ?? {}) }
+  req.headers = options.headers ?? {}
 
   let status = 200
   let rawBody = ''
@@ -60,7 +63,7 @@ async function invokeHttp(
     end: (chunk?: string | Buffer) => { rawBody += chunk ? String(chunk) : '' },
   } as unknown as ServerResponse
 
-  await handler(req, res)
+  await handler(req, res, options.peer)
   return { status, json: JSON.parse(rawBody) as Record<string, unknown> }
 }
 
@@ -304,7 +307,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     endTurn('sess-silent')
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBe(true)
 
-    const httpBefore = await invokeHttp(handler, { path: '/goal?sessionId=sess-silent' })
+    const httpBefore = await invokeHttp(handler, { peer, path: '/goal?sessionId=sess-silent' })
     expect(httpBefore.status).toBe(200)
     expect((httpBefore.json.view as { tutorSilent?: boolean }).tutorSilent).toBe(true)
 
@@ -332,7 +335,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     expect(store.getTutorSilentCount('sess-silent')).toBe(0)
     expect(store.goalViewForSession('sess-silent')?.tutorSilent).toBeUndefined()
 
-    const httpAfter = await invokeHttp(handler, { path: '/goal?sessionId=sess-silent' })
+    const httpAfter = await invokeHttp(handler, { peer, path: '/goal?sessionId=sess-silent' })
     expect((httpAfter.json.view as { tutorSilent?: boolean }).tutorSilent).toBeUndefined()
 
     // Failed tutor_* call also resets the silence counter
@@ -352,11 +355,17 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
   })
 })
 
-describe('http.ts routes and trust fence', () => {
-  const SAME_ORIGIN_HEADERS = {
-    origin: 'http://127.0.0.1:18732',
-    'sec-fetch-site': 'same-origin',
-  }
+describe('http.ts routes and host admission', () => {
+  it.each(['GET', 'POST'])('returns 401 without calling the %s handler when the Peer is missing', async (method) => {
+    const handler = vi.fn()
+    const response = await invokeHttp(guarded(handler), {
+      method,
+      path: method === 'GET' ? '/goal' : '/start',
+      headers: { host: '127.0.0.1:18732', origin: 'http://127.0.0.1:18732', 'sec-fetch-site': 'same-origin' },
+    })
+    expect(response).toEqual({ status: 401, json: { ok: false, error: { code: 'unauthorized' } } })
+    expect(handler).not.toHaveBeenCalled()
+  })
 
   it('rejects a late option click without waking the tutor after the learner ends diagnosis', async () => {
     const { store } = await bootHarness()
@@ -371,7 +380,7 @@ describe('http.ts routes and trust fence', () => {
     })
     await store.endDiagnosisByLearner(goal.id)
     const response = await invokeHttp(handler, {
-      method: 'POST', path: '/probes/answer', headers: SAME_ORIGIN_HEADERS,
+      method: 'POST', path: '/probes/answer', peer,
       body: { sessionId, probeId: probe.id, option: 0 },
     })
     expect(response).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
@@ -387,7 +396,7 @@ describe('http.ts routes and trust fence', () => {
     const goal = '理解浏览器缓存'
     const background = `写过简单的 REST API。${'旧项目背景。'.repeat(40)}`
     const started = await invokeHttp(handler, {
-      method: 'POST', path: '/start', headers: SAME_ORIGIN_HEADERS,
+      method: 'POST', path: '/start', peer,
       body: { sessionId: 'sess-form', goal, background, locale: 'en' },
     })
     expect(started.status).toBe(200)
@@ -401,30 +410,26 @@ describe('http.ts routes and trust fence', () => {
     expect(context).toContain('Next: Background is already recorded. Build the initial map with tutor_map')
   })
 
-  it('checks the host connection before reads and writes and accepts authenticated desktop forwarding', async () => {
+  it('requires host admission and accepts desktop POST and GET requests with a Peer', async () => {
     const { store } = await bootHarness()
     const prompt = vi.fn(() => ({ prompted: true }))
-    const requestRejection = vi.fn((req: IncomingMessage) => {
-      if (req.headers.host !== '127.0.0.1:18732') return 403
-      if (req.headers.cookie !== 'session=test') return 401
-      return undefined
-    })
-    const handler = createHttpHandler({ store, prompt, connection: { requestRejection } })
-    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end']) {
-      const method = path === '/goal' ? 'GET' : 'POST'
-      expect((await invokeHttp(handler, { method, path, headers: SAME_ORIGIN_HEADERS })).status).toBe(401)
-      expect((await invokeHttp(handler, { method, path, headers: { host: 'untrusted' } })).status).toBe(403)
-    }
-    expect(prompt).not.toHaveBeenCalled()
-    const started = await invokeHttp(handler, {
-      method: 'POST', path: '/start', headers: { cookie: 'session=test' },
+    const register = vi.fn<WebServerLike['register']>(() => () => {})
+    registerHttp({ register }, { store, prompt })
+    const [route] = register.mock.calls[0]!
+    expect(route).toMatchObject({ kind: 'prefix', path: API_PREFIX, auth: 'required' })
+
+    const headers = { host: '127.0.0.1:18732', origin: 'dsh://app' }
+    const started = await invokeHttp(route.handler, {
+      method: 'POST', path: '/start', headers, peer,
       body: { sessionId: 'desktop', goal: 'TCP' },
     })
     expect(started.status).toBe(200)
-    expect(requestRejection).toHaveBeenCalledTimes(9)
+    expect(prompt).toHaveBeenCalledTimes(1)
+    const read = await invokeHttp(route.handler, { path: '/goal?sessionId=desktop', headers, peer })
+    expect(read).toMatchObject({ status: 200, json: { ok: true, view: { goal: { text: 'TCP' } } } })
   })
 
-  it('blocks untrusted hosts, enforces same-origin write fence, and handles /start, /goal, /probes/answer, /diagnosis/end', async () => {
+  it('handles /start, /goal, /probes/answer and /diagnosis/end for admitted requests', async () => {
     const { store } = await bootHarness()
     const prompted: Array<{ sessionId: string | undefined; text: string }> = []
     const handler = createHttpHandler({
@@ -435,57 +440,20 @@ describe('http.ts routes and trust fence', () => {
       },
     })
 
-    // Trust fence rejects non-loopback host
-    const blocked = await invokeHttp(handler, {
-      path: '/goal?sessionId=s1',
-      headers: { host: 'evil.example.com' },
-    })
-    expect(blocked.status).toBe(403)
+    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end']) {
+      const method = path === '/goal' ? 'GET' : 'POST'
+      expect((await invokeHttp(handler, { method, path })).status).toBe(401)
+    }
+    expect(prompted).toHaveLength(0)
 
-    // GET /goal remains accessible from loopback without browser fetch headers
-    const readOk = await invokeHttp(handler, { path: '/goal?sessionId=s1' })
+    const readOk = await invokeHttp(handler, { peer, path: '/goal?sessionId=s1' })
     expect(readOk.status).toBe(200)
     expect(readOk.json).toEqual({ ok: true, view: null })
 
-    // Write routes reject non-browser POST (missing sec-fetch-site / origin) with 403
-    const noFetchSite = await invokeHttp(handler, {
-      method: 'POST',
-      path: '/start',
-      headers: { origin: 'http://127.0.0.1:18732' },
-      body: { sessionId: 'sess-curl', goal: 'Spoofed', locale: 'en' },
-    })
-    expect(noFetchSite.status).toBe(403)
-
-    const noOrigin = await invokeHttp(handler, {
-      method: 'POST',
-      path: '/start',
-      headers: { 'sec-fetch-site': 'same-origin' },
-      body: { sessionId: 'sess-curl', goal: 'Spoofed', locale: 'en' },
-    })
-    expect(noOrigin.status).toBe(403)
-
-    // Write routes reject mismatched Origin vs Host (different port or hostname) with 403
-    const wrongPort = await invokeHttp(handler, {
-      method: 'POST',
-      path: '/start',
-      headers: { origin: 'http://127.0.0.1:9999', 'sec-fetch-site': 'same-origin' },
-      body: { sessionId: 'sess-curl', goal: 'Spoofed', locale: 'en' },
-    })
-    expect(wrongPort.status).toBe(403)
-
-    const wrongHost = await invokeHttp(handler, {
-      method: 'POST',
-      path: '/start',
-      headers: { origin: 'http://localhost:18732', 'sec-fetch-site': 'same-origin' },
-      body: { sessionId: 'sess-curl', goal: 'Spoofed', locale: 'en' },
-    })
-    expect(wrongHost.status).toBe(403)
-
-    // Same-origin browser POST /start succeeds
     const started = await invokeHttp(handler, {
       method: 'POST',
       path: '/start',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { sessionId: 'sess-http', goal: 'HTTP ETag', locale: 'en' },
     })
     expect(started.status).toBe(200)
@@ -497,7 +465,7 @@ describe('http.ts routes and trust fence', () => {
     const rebind = await invokeHttp(handler, {
       method: 'POST',
       path: '/start',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { sessionId: 'sess-http', goal: 'Overwrite goal', locale: 'en' },
     })
     expect(rebind.status).toBe(409)
@@ -516,16 +484,16 @@ describe('http.ts routes and trust fence', () => {
     const goalIdOnly = await invokeHttp(handler, {
       method: 'POST',
       path: '/probes/answer',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { goalId, probeId: probe.id, option: 0 },
     })
     expect(goalIdOnly.status).toBe(400)
 
-    // Card option answer via same-origin HTTP
+    // Card option answer via HTTP
     const answered = await invokeHttp(handler, {
       method: 'POST',
       path: '/probes/answer',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { sessionId: 'sess-http', probeId: probe.id, option: 0 },
     })
     expect(answered.status).toBe(200)
@@ -536,16 +504,16 @@ describe('http.ts routes and trust fence', () => {
     const dup = await invokeHttp(handler, {
       method: 'POST',
       path: '/probes/answer',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { sessionId: 'sess-http', probeId: probe.id, option: 1 },
     })
     expect(dup.status).toBe(409)
 
-    // Learner ends diagnosis via same-origin HTTP
+    // Learner ends diagnosis via HTTP
     const ended = await invokeHttp(handler, {
       method: 'POST',
       path: '/diagnosis/end',
-      headers: SAME_ORIGIN_HEADERS,
+      peer,
       body: { sessionId: 'sess-http' },
     })
     expect(ended.status).toBe(200)

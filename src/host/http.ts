@@ -1,7 +1,7 @@
 /**
  * 学习者操作的 HTTP 路由（M0）：读取 GoalView、开始学习、卡片作答、结束诊断。
  *
- * - 全部路由都经过 `guarded()` 宿主鉴权（旧宿主使用回环围栏）。
+ * - 全部路由由宿主准入（auth: 'required'），`guarded()` 只检查宿主传入的 Peer。
  * - 不直接碰 Cordis 或宿主服务，唤醒导师通过注入的 `prompt` 回调完成。
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -10,7 +10,6 @@ import { z } from 'zod'
 import type { GoalView } from '../model/derive.js'
 import { LocaleSchema, MAX_ANSWER_LENGTH, SAFE_KEY } from '../model/schema.js'
 import { DtutorStore, StoreError } from './store.js'
-import type { HostConnection } from './trust-fence.js'
 import { guarded } from './trust-fence.js'
 
 export const API_PREFIX = '/diagnostic-tutor/api'
@@ -20,7 +19,8 @@ export interface WebServerLike {
   register(route: {
     kind: 'prefix'
     path: string
-    handler: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void
+    auth: 'required'
+    handler: (req: IncomingMessage, res: ServerResponse, peer?: unknown) => Promise<void> | void
   }): () => void
 }
 
@@ -30,7 +30,6 @@ export interface PromptResult {
 }
 
 export interface HttpDeps {
-  readonly connection?: HostConnection | undefined
   readonly store: DtutorStore
   readonly prompt: (sessionId: string | undefined, text: string) => PromptResult
 }
@@ -122,9 +121,8 @@ function cardAnswerPromptText(probeId: string, text: string, locale: 'zh' | 'en'
     : `I answered probe ${probeId} on the question card: ${text}`
 }
 
-/** 构造受信任围栏保护的请求处理函数（同时供单元测试直接调用）。 */
-export function createHttpHandler(deps: HttpDeps): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
-  return guarded(deps, async (req, res) => {
+export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
+  return guarded(async (req, res) => {
     const method = (req.method ?? 'GET').toUpperCase()
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const subPath = url.pathname.startsWith(API_PREFIX)
@@ -247,6 +245,7 @@ export function registerHttp(server: WebServerLike, deps: HttpDeps): () => void 
   return server.register({
     kind: 'prefix',
     path: API_PREFIX,
+    auth: 'required',
     handler: createHttpHandler(deps),
   })
 }
