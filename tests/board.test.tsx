@@ -7,7 +7,6 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as clientData from '../src/client/data.js'
 import {
-  blockedNoteLabel,
   fieldLabel,
   getLocale,
   getText,
@@ -22,7 +21,8 @@ import {
 import { GoalBoard } from '../src/client/views/board.js'
 import { RESULT_GROUP_ORDER } from '../src/client/views/diagnosis-result.js'
 import { QuestionCardBody } from '../src/client/views/question-card.js'
-import { TutorJudgeToolView } from '../src/client/views/toolviews.js'
+import { QUESTION_ROW_KIND, TutorQuestionRowView } from '../src/client/views/question-row.js'
+import { TutorAskToolView, TutorJudgeToolView } from '../src/client/views/toolviews.js'
 import type { ConceptStatus, ConceptView, DiagnosisCompleteReason, GoalView } from '../src/model/derive.js'
 import type { Edge, Evidence, Probe } from '../src/model/schema.js'
 
@@ -300,7 +300,7 @@ for (const locale of ['zh', 'en'] as const) {
 
       const misconceived = sliceBy(html, 'details', 'data-dt2-concept', 'freshness')
       expect(misconceived).toContain(
-        `<p class="dt2-line" data-dt2-misconception=""><span class="dt2-key">${esc(fieldLabel(copy, copy.misconceptionLabel))}</span>${esc(MISCONCEPTION)}</p>`,
+        `<div class="dt2-line" data-dt2-misconception=""><span class="dt2-key">${esc(fieldLabel(copy, copy.misconceptionLabel))}</span><span class="dt2-rich-text">${esc(MISCONCEPTION)}</span></div>`,
       )
       expect(html.match(/data-dt2-misconception=/g)).toHaveLength(1)
 
@@ -311,7 +311,9 @@ for (const locale of ['zh', 'en'] as const) {
 
     it('shows blocked concepts as “held off for now” with prerequisite names, never as “not learned yet”', () => {
       const copy = getText(locale)
-      const note = esc(blockedNoteLabel(copy, ['ETag 校验', '条件请求']))
+      const note = locale === 'zh'
+        ? '先不问：它要用到的「ETag 校验」、「条件请求」还没掌握。'
+        : 'Held off for now: it relies on “ETag 校验”, “条件请求”, which aren’t in place yet.'
 
       for (const [html, tag] of [
         [render(doneView(), locale), 'details'],
@@ -441,6 +443,41 @@ for (const locale of ['zh', 'en'] as const) {
       <QuestionCardBody sessionId="sess-1" source="turn-row" phase="result" probeId={PENDING.id} />,
     )
     afterEach(() => { vi.restoreAllMocks() })
+
+    it('renders code in the pending question and options on the board, chat row and full tool card', () => {
+      const probe = { ...PENDING, question: '计算 `a`\n```python\na = 5\na = a + 3\n```', options: ['`5`', '```python\n8\n```'] }
+      const view = diagnosingView({ pendingProbe: probe, probes: [probe] })
+      const data = { phase: 'result', probeId: probe.id, question: probe.question, options: probe.options }
+      const node = { id: 'ask', key: 'ask', kind: QUESTION_ROW_KIND, target: 'chat', data }
+      const block = { content: [{ type: 'text', text: JSON.stringify(data) }] }
+      const board = render(view, locale)
+      const row = renderToStaticMarkup(<TutorQuestionRowView {...toolProps} node={node} />)
+      const tool = renderToStaticMarkup(<TutorAskToolView {...toolProps} phase="result" block={block} />)
+      for (const html of [board, row, tool]) {
+        expect(html).toContain('计算 <code>a</code>')
+        expect(html).toContain('<code>a = 5\na = a + 3</code></pre>')
+        expect(html).toContain('<code>5</code>')
+        expect(html).toContain('<code>8</code></pre>')
+      }
+    })
+
+    it('formats tutor evidence in ConceptCard and the judgment card but keeps learner markup verbatim', () => {
+      const answer = { text: '我选 `5`\n```python\na = 5\n```', via: 'chat', at: NOW } as const
+      const judgment = { verdict: 'misconception', reason: '漏看了\n```python\na += 3\n```', misconception: '以为 `a` 不变', at: NOW } as const
+      const probe = { ...PENDING, question: '求 `a` 的值', answer, judgment }
+      const evidence = ev(probe.id, 'heuristic', judgment.verdict, { question: probe.question, answer, ...judgment })
+      const concepts = [concept('heuristic', '赋值', 'misconception', [evidence])]
+      const view = doneView('learner-ended', { concepts, probes: [probe] })
+      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      const card = sliceBy(render(view, locale), 'details', 'data-dt2-concept', 'heuristic')
+      expect(card).toContain('求 <code>a</code> 的值')
+      expect(card).toContain('以为 <code>a</code> 不变')
+      expect(card).toContain(`data-dt2-evidence-answer="">${answer.text}</p>`)
+      expect(questionCard()).toContain(answer.text)
+      for (const html of [card, judgeCard(JSON.stringify({ ok: true, probeId: probe.id }))]) {
+        expect(html).toContain('<code>a += 3</code></pre>')
+      }
+    })
 
     it('shows no proposed verdict or reason for an unrecorded assessment', () => {
       setLocale(locale)

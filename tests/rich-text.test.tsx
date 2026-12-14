@@ -1,0 +1,64 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+
+import { RichText } from '../src/client/views/rich-text.js'
+import { normalizeModelText } from '../src/model/text.js'
+
+const prompt = '在 Python 中依次执行下面两行代码后，变量 a 里保存的值是多少？请用一两句话说说你的判断。'
+const raw = prompt + '\\n```python\\na = 5\\na = a + 3\\n```'
+
+describe('normalizeModelText', () => {
+  it('repairs the double-escaped Python question', () => {
+    expect(normalizeModelText(raw)).toBe(prompt + '\n```python\na = 5\na = a + 3\n```')
+  })
+
+  it('converts escaped CRLF as one newline and preserves indentation', () => {
+    expect(normalizeModelText('```py\\r\\nif a:\\r\\n\\tprint(a)\\r\\n```'))
+      .toBe('```py\nif a:\n\tprint(a)\n```')
+  })
+
+  it.each([
+    '第一行\n第二行有 \\n 和 \\t',
+    'print("a\\nb")',
+    '```python\nprint("a\\nb")\n```',
+    '已有换行\n```python\\nprint(a)\\n```',
+  ])('leaves %j unchanged', (text) => {
+    expect(normalizeModelText(text)).toBe(text)
+  })
+})
+
+describe('RichText', () => {
+  const render = (text: string) => renderToStaticMarkup(<RichText text={text} />)
+
+  it.each([
+    ['normalized', normalizeModelText(raw)],
+    ['legacy double-escaped', raw],
+  ])('renders the %s question with exactly one two-line code block', (_, text) => {
+    const html = render(text)
+    expect(html).toContain(prompt)
+    expect(html.match(/<pre\b/g)).toHaveLength(1)
+    expect(html).toMatch(/<pre[^>]*><code>a = 5\na = a \+ 3<\/code><\/pre>/)
+    expect(html).not.toContain('\\n')
+    expect(html).not.toContain('```')
+  })
+
+  it('renders inline code outside fences and keeps backticks and indentation inside', () => {
+    const html = render('看 `a` 和 `b`\r\n```js\r\n  a = `b`\r\n```\r\n再看 `c`')
+    expect(html).toContain('看 <code>a</code> 和 <code>b</code>')
+    expect(html).toContain('<code>  a = `b`</code></pre>')
+    expect(html).toContain('再看 <code>c</code>')
+  })
+
+  it('preserves plain text, line breaks and unmatched markers', () => {
+    const text = '  **原文**\n第二行 `未闭合\n```python\na = 5'
+    expect(render(text)).toBe(`<span class="dt2-rich-text">${text}</span>`)
+  })
+
+  it('escapes HTML in plain text, inline code and fenced code', () => {
+    const html = render('<script>1</script> `<script>2</script>`\n```html\n<script>3</script>\n```')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;1&lt;/script&gt;')
+    expect(html).toContain('<code>&lt;script&gt;2&lt;/script&gt;</code>')
+    expect(html).toContain('<code>&lt;script&gt;3&lt;/script&gt;</code></pre>')
+  })
+})

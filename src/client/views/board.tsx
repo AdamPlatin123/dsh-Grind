@@ -16,6 +16,7 @@ import { phaseLabel, progressLabel, useText } from '../text.js'
 import { ConceptCard } from './concept-card.js'
 import { DiagnosisResult } from './diagnosis-result.js'
 import { IntakeForm } from './intake.js'
+import { RichText } from './rich-text.js'
 
 export interface BoardViewProps {
   readonly sessionId?: string | undefined
@@ -109,7 +110,7 @@ export function GoalBoard({
       {pendingProbe !== null && (
         <section className="dt2-banner" data-dt2-pending={pendingProbe.id}>
           <strong>{copy.pendingBanner} (#{pendingProbe.seq})</strong>
-          <div>{pendingProbe.question}</div>
+          <div><RichText text={pendingProbe.question} /></div>
           {pendingProbe.options && pendingProbe.options.length > 0 ? (
             <div className="dt2-options">
               {pendingProbe.options.map((opt, idx) => (
@@ -121,7 +122,7 @@ export function GoalBoard({
                   disabled={answering}
                   onClick={() => { void handleQuickOption(pendingProbe.id, idx, opt) }}
                 >
-                  {opt}
+                  <RichText text={opt} />
                 </button>
               ))}
             </div>

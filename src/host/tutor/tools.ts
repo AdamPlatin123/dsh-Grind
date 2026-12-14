@@ -23,10 +23,12 @@ import {
   CONCEPT_ID,
   JUDGE_VERDICTS,
   MAX_PROBE_CONCEPTS,
+  MAX_QUESTION_LENGTH,
   PROBE_KINDS,
   SAFE_KEY,
 } from '../../model/schema.js'
 import type { IntakeField, SessionLink } from '../../model/schema.js'
+import { normalizeModelText } from '../../model/text.js'
 import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
@@ -161,7 +163,7 @@ const AskArgsSchema = z.object({
   conceptIds: z.array(z.string().regex(CONCEPT_ID)).min(1)
     .max(MAX_PROBE_CONCEPTS, `List at most ${MAX_PROBE_CONCEPTS} concepts directly tested by this question.`),
   kind: z.enum(PROBE_KINDS),
-  question: z.string().min(1).max(300),
+  question: z.string().min(1).max(MAX_QUESTION_LENGTH),
   options: z.array(z.string().min(1).max(120)).min(2).max(5).optional(),
   intent: z.string().min(1).max(300),
 })
@@ -302,7 +304,7 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
 
     defineTool({
       name: 'tutor_ask',
-      description: `Ask ONE diagnostic question. List 1–${MAX_PROBE_CONCEPTS} directly tested concepts; the judgment applies to each. Fails if another probe is still unanswered. After success, wait for the learner without repeating the question.`,
+      description: `Ask ONE diagnostic question. List 1–${MAX_PROBE_CONCEPTS} directly tested concepts; the judgment applies to each. Write the question and options in the language of the learner’s original goal and recent messages. Use actual newlines in the question and options and put code in fenced blocks (\`\`\`). Fails if another probe is still unanswered. After success, wait for the learner without repeating the question.`,
       parameters: parameterSpec(AskArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Diagnostic question', kind: 'other', rawInput: args }),
@@ -312,8 +314,8 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
           const { probe, view } = await store.createProbe(goalId, sessionId, {
             conceptIds: input.conceptIds,
             kind: input.kind,
-            question: input.question,
-            ...(input.options === undefined ? {} : { options: input.options }),
+            question: normalizeModelText(input.question),
+            ...(input.options === undefined ? {} : { options: input.options.map(normalizeModelText) }),
             intent: input.intent,
           })
           return toJson({
@@ -332,22 +334,22 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
 
     defineTool({
       name: 'tutor_judge',
-      description: 'Judge a captured learner answer. Describe what the answer shows or omits in reason without giving the correct answer. Solid is stored as claimed for self-rate and partial for choice. A misconception verdict requires the learner’s specific mistaken belief.',
+      description: 'Judge a captured learner answer. Write reason and misconception in the language of the learner’s original goal and recent messages. Describe what the answer shows or omits in reason without giving the correct answer. Solid is stored as claimed for self-rate and partial for choice. A misconception verdict requires the learner’s specific mistaken belief.',
       parameters: parameterSpec(JudgeArgsSchema),
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Evaluate answer', kind: 'other', rawInput: args }),
       execute: (raw, exec) =>
         runGuarded('tutor_judge', exec, async ({ goalId }) => {
           const input = parseOrThrow(JudgeArgsSchema, raw)
-          const misconception = input.misconception?.trim()
-          if (input.verdict === 'misconception' && (!misconception || misconception.length === 0)) {
+          const { misconception } = input
+          if (input.verdict === 'misconception' && !misconception?.trim()) {
             throw new Error('invalid arguments: misconception: must be a non-empty string when verdict is "misconception"')
           }
           const { probe, storedVerdict, selfRateDowngraded, choiceDowngraded, view } = await store.judgeProbe(goalId, {
             probeId: input.probeId,
             verdict: input.verdict,
-            reason: input.reason,
-            ...(input.verdict === 'misconception' && misconception ? { misconception } : {}),
+            reason: normalizeModelText(input.reason),
+            ...(input.verdict === 'misconception' && misconception ? { misconception: normalizeModelText(misconception.trim()) } : {}),
           })
           const active = view.concepts.filter((c) => !c.archived)
           const covered = active.filter(isConceptCovered).length

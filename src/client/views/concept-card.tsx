@@ -13,6 +13,7 @@ import type { ConceptView } from '../../model/derive.js'
 import type { Edge, Evidence } from '../../model/schema.js'
 import type { Copy } from '../text.js'
 import { blockedNoteLabel, fieldLabel, kindLabel, statusLabel, useText, verdictLabel } from '../text.js'
+import { RichText } from './rich-text.js'
 
 export interface ConceptCardProps {
   readonly concept: ConceptView
@@ -31,10 +32,10 @@ function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy
         <span>{kindLabel(copy, ev.kind)}</span>
         <span>· {ev.answer.via === 'card' ? copy.viaCard : copy.viaChat}</span>
       </div>
-      <p className="dt2-line" data-dt2-evidence-question="">
+      <div className="dt2-line" data-dt2-evidence-question="">
         <span className="dt2-key">{fieldLabel(copy, copy.questionLabel)}</span>
-        {ev.question}
-      </p>
+        <RichText text={ev.question} />
+      </div>
       <p className="dt2-line dt2-key">{fieldLabel(copy, copy.yourAnswerLabel)}</p>
       <p className="dt2-quote dt2-answer" data-dt2-evidence-answer="">{ev.answer.text}</p>
       {ev.answer.truncated && <p className="dt2-line dt2-muted">{copy.answerTruncated}</p>}
@@ -43,16 +44,16 @@ function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy
         <span className="dt2-badge">{verdictLabel(copy, ev.verdict)}</span>
       </p>
       {ev.reason ? (
-        <p className="dt2-line">
+        <div className="dt2-line">
           <span className="dt2-key">{fieldLabel(copy, copy.reasonLabel)}</span>
-          {ev.reason}
-        </p>
+          <RichText text={ev.reason} />
+        </div>
       ) : null}
       {ev.misconception ? (
-        <p className="dt2-line" data-dt2-misconception="">
+        <div className="dt2-line" data-dt2-misconception="">
           <span className="dt2-key">{fieldLabel(copy, copy.misconceptionLabel)}</span>
-          {ev.misconception}
-        </p>
+          <RichText text={ev.misconception} />
+        </div>
       ) : null}
       {ev.selfReport && (
         <p className="dt2-line dt2-muted" data-dt2-self-report="">{copy.selfReportNote}</p>
