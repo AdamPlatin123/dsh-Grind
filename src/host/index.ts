@@ -50,13 +50,11 @@ export async function apply(ctx: Context): Promise<void> {
 
   ctx.effect(() => () => store.close())
 
-  // 每次请求读取可选 connection，服务稍后就绪时同一组路由即可使用。
   const mountHttp = (targetCtx: Context, server: unknown): void => {
     if (!server) return
     targetCtx.effect(() =>
       registerHttp(server as WebServerLike, {
         store,
-        get connection() { return targetCtx.get('connection') },
         prompt: (sessionId, text) => promptSession(ctx, sessionId, text),
       }),
     )

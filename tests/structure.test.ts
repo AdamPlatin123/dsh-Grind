@@ -20,7 +20,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
   'host/index.ts': 150,
   'host/store.ts': 300,
   'host/capture.ts': 120,
-  'host/trust-fence.ts': 150,
+  'host/trust-fence.ts': 50,
   'host/http.ts': 300,
   'host/tutor/protocol.ts': 250,
   'host/tutor/prompt.ts': 150,
