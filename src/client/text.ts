@@ -53,7 +53,7 @@ const EN = {
   conceptsTitle: 'Concept Status (based on your answers)',
   conceptsEmpty: 'Waiting for the tutor to draft the initial concept map…',
   prerequisitesLabel: 'Builds on',
-  blockedNote: 'Held off for now: it relies on {names}, which you haven’t learned yet.',
+  blockedNote: 'Held off for now: it relies on {names}, which aren’t in place yet.',
   quotedName: '“{name}”',
   listSeparator: ', ',
   evidenceEmpty: 'No answers recorded yet.',
@@ -165,7 +165,7 @@ const ZH: CopyMap = {
   conceptsTitle: '知识点状态（只基于真实回答）',
   conceptsEmpty: '等待导师建立初始知识点地图…',
   prerequisitesLabel: '需要先会',
-  blockedNote: '先不问：它要用到的{names}你还没学过。',
+  blockedNote: '先不问：它要用到的{names}还没掌握。',
   quotedName: '「{name}」',
   listSeparator: '、',
   evidenceEmpty: '还没有问答记录。',
@@ -367,7 +367,7 @@ export function groupTitleLabel(copy: Copy, status: ConceptStatus, count: number
   return fill(copy.resultGroupTitle, { label: statusLabel(copy, status), n: count })
 }
 
-/** 「先不问：它要用到的「X」、「Y」你还没学过。」——只是暂时不问的说明，不是「还不会」的判定。 */
+/** 「先不问：它要用到的「X」、「Y」还没掌握。」只说明暂缓原因，当前知识点仍为「还没问」。 */
 export function blockedNoteLabel(copy: Copy, prerequisiteNames: readonly string[]): string {
   const names = prerequisiteNames.map((name) => fill(copy.quotedName, { name })).join(copy.listSeparator)
   return fill(copy.blockedNote, { names })

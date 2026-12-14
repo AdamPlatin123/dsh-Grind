@@ -15,6 +15,7 @@ import { refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
 import { askToolSummaryLabel, kindLabel, useText, verdictLabel } from '../text.js'
 import { QuestionCardBody, useQuestionRowActive } from './question-row.js'
+import { RichText } from './rich-text.js'
 import {
   extractJudgeConceptIds,
   isProbeKind,
@@ -136,7 +137,7 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       {conceptLabels && conceptLabels.length > 0 && (
         <div className="dt2-muted">{conceptLabels.join(' · ')}</div>
       )}
-      {reason && <p className="dt2-muted">{reason}</p>}
+      {reason && <div className="dt2-muted"><RichText text={reason} /></div>}
       {judgedProbe?.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
       {verdict === 'claimed' && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
       {choiceDowngraded && <p className="dt2-muted">{copy.choiceDowngraded}</p>}

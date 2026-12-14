@@ -16,6 +16,7 @@ import { apply as applyDiagnosticTutor } from '../src/host/index.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from '../src/host/store.js'
 import { STOP_RETRY_HINT } from '../src/host/tutor/guard.js'
 import { createTutorRegistry } from '../src/host/tutor/tools.js'
+import { ProbeSchema } from '../src/model/schema.js'
 
 const cleanupDirs: string[] = []
 const activeContexts: Context[] = []
@@ -193,6 +194,78 @@ describe('tutor_* tools by Agent', () => {
 })
 
 describe('tutor_* tools validation and rejection rules', () => {
+  it('asks for both questions and judgments in the learner’s language', async () => {
+    const { tools } = await setupTools()
+    const language = 'in the language of the learner’s original goal and recent messages.'
+    expect(toolByName(tools, 'tutor_ask').description).toContain(`Write the question and options ${language}`)
+    expect(toolByName(tools, 'tutor_judge').description).toContain(`Write reason and misconception ${language}`)
+  })
+
+  it('trims the misconception before normalizing and storing it', async () => {
+    const { store, tools, execFor } = await setupTools()
+    const sessionId = 'sess-trim'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'python 入门', locale: 'zh' })
+    await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'assignment', label: '赋值' }])
+    const { probe } = await store.createProbe(goal.id, sessionId, {
+      conceptIds: ['assignment'], kind: 'predict', question: 'a 的值是多少？', intent: '检查赋值',
+    })
+    await store.recordAnswer(goal.id, probe.id, { text: '5，因为赋值后不能改', via: 'chat', at: new Date().toISOString() })
+    await toolByName(tools, 'tutor_judge').execute({
+      probeId: probe.id, verdict: 'misconception', reason: '认为不能重新赋值',
+      misconception: '  以为这行不生效\\n```python\\na = a + 3\\n```\n  ',
+    }, await execFor(sessionId))
+    expect(store.listProbes(goal.id)[0]?.judgment?.misconception).toBe('以为这行不生效\n```python\na = a + 3\n```')
+  })
+
+  it('repairs model fields before storing the probe and returns the repaired question and options', async () => {
+    const { store, tools, execFor } = await setupTools()
+    const sessionId = 'sess-python'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'python 入门', locale: 'zh' })
+    await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'assignment', label: '赋值' }])
+    const exec = await execFor(sessionId)
+    const question = '变量 a 里保存的值是多少？\n```python\na = 5\na = a + 3\n```'
+    const options = ['```python\n5\n```', '```python\n8\n```', 'print("a\\nb")']
+    const result = await toolByName(tools, 'tutor_ask').execute({
+      conceptIds: ['assignment'], kind: 'choice', intent: '检查赋值',
+      question: question.replaceAll('\n', '\\n'),
+      options: options.map(option => option.replaceAll('\n', '\\n')),
+    }, exec)
+    expect(result).toMatchObject({ question, options })
+    const [probe] = store.listProbes(goal.id)
+    expect(probe).toMatchObject({ question, options })
+
+    const answer = '```python\\n5\\n```'
+    await store.recordAnswer(goal.id, probe!.id, { text: answer, via: 'chat', at: new Date().toISOString() })
+    await toolByName(tools, 'tutor_judge').execute({
+      probeId: probe!.id, verdict: 'misconception',
+      reason: '只考虑了第一行\\n```python\\na = 5\\n```',
+      misconception: '以为赋值后不能改变\\n```python\\na = a + 3\\n```',
+    }, exec)
+    expect(store.listProbes(goal.id)[0]).toMatchObject({
+      answer: { text: answer },
+      judgment: {
+        reason: '只考虑了第一行\n```python\na = 5\n```',
+        misconception: '以为赋值后不能改变\n```python\na = a + 3\n```',
+      },
+    })
+  })
+
+  it('limits questions to 600 characters in both tutor_ask and stored probes', async () => {
+    const { store, tools, execFor } = await setupTools()
+    const sessionId = 'sess-length'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'Python', locale: 'en' })
+    await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'assignment', label: 'Assignment' }])
+    const exec = await execFor(sessionId)
+    const ask = toolByName(tools, 'tutor_ask')
+    const input = { conceptIds: ['assignment'], kind: 'predict', intent: 'Check assignment' }
+    const question = 'x'.repeat(600)
+    await expect(ask.execute({ ...input, question: question + '?' }, exec)).rejects.toThrow(/invalid arguments: question/)
+    await expect(ask.execute({ ...input, question }, exec)).resolves.toMatchObject({ question })
+    const [probe] = store.listProbes(goal.id)
+    expect(probe?.question).toBe(question)
+    expect(ProbeSchema.safeParse({ ...probe, question: question + '?' }).success).toBe(false)
+  })
+
   it('rejects three directly tested concepts with a readable tutor_ask error', async () => {
     const { store, tools, execFor } = await setupTools()
     const sessionId = 'sess-three-concepts'

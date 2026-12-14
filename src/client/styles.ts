@@ -212,8 +212,27 @@ export const STYLES = `
 }
 .dt2-quote {
   margin: 0;
+}
+.dt2-quote, .dt2-rich-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.dt2-rich-text code, .dt2-code-block {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  background: ${SUBTLE_BG};
+  border-radius: 4px;
+}
+.dt2-rich-text code {
+  padding: 1px 4px;
+}
+.dt2-code-block {
+  margin: 6px 0;
+  padding: 8px 10px;
+  white-space: pre;
+  overflow-x: auto;
+}
+.dt2-code-block code {
+  font: inherit;
 }
 .dt2-answer {
   padding-left: 8px;

@@ -15,6 +15,8 @@ export const MIN_PROBES = 5
 export const MAX_PROBES = 15
 /** 新诊断题最多可直接考查的知识点数。 */
 export const MAX_PROBE_CONCEPTS = 2
+/** 诊断题题干上限，包含代码。 */
+export const MAX_QUESTION_LENGTH = 600
 /** 单题回答的存储上限。 */
 export const MAX_ANSWER_LENGTH = 4000
 /** 一张地图最多几个没归档的知识点。 */
@@ -151,7 +153,7 @@ export const ProbeSchema = z.object({
   // 存储记录曾允许 3 个知识点，读回时保留既有回答和判定。
   conceptIds: z.array(ConceptId).min(1).max(3),
   kind: ProbeKindSchema,
-  question: z.string().min(1).max(300),
+  question: z.string().min(1).max(MAX_QUESTION_LENGTH),
   options: z.array(z.string().min(1).max(120)).min(2).max(5).optional(),
   intent: z.string().max(300),
   askedAt: Stamp,

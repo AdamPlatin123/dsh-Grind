@@ -11,6 +11,7 @@ import type { ProbeKind } from '../../model/schema.js'
 import { answerProbe, refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
 import { fieldLabel, kindLabel, useText } from '../text.js'
+import { RichText } from './rich-text.js'
 import { matchStoredProbe, resolveConceptLabels } from './toolview-helpers.js'
 
 export interface QuestionCardBodyProps {
@@ -99,7 +100,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
       )}
 
       {question ? (
-        <div data-dt2-question="">{question}</div>
+        <div data-dt2-question=""><RichText text={question} /></div>
       ) : (
         <div className="dt2-muted">{copy.askPreparing}</div>
       )}
@@ -117,7 +118,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
                 disabled={!canClickOptions}
                 onClick={() => { void handleOptionClick(idx, opt) }}
               >
-                {opt}
+                <RichText text={opt} />
               </button>
             )
           })}

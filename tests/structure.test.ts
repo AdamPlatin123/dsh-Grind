@@ -2,7 +2,7 @@
  * 结构守护测试（ARCHITECTURE 第 1 节与第 7 节落地原则）：
  *   1. 卡住每个文件的行数上限，以及 `src/` 非测试总量 ≤ 6,700 行。
  *   2. `src/model/` 不许 import `host/`、`client/` 或 `@deepseek-ai/*`。
- *   3. `src/client/` 不许 import `host/`，从 `model/` 和 `@deepseek-ai/*` 只能 `import type`。
+ *   3. `src/client/` 不许 import `host/`，从 `model/`（纯函数 `text.ts` 除外）和 `@deepseek-ai/*` 只能 `import type`。
  *   4. 插件入口禁止 `export default`。
  *   5. 样式表只用 `.dt2-` 前缀，不出现 `!important`。
  */
@@ -15,6 +15,7 @@ const SRC = join(ROOT, 'src')
 
 const FILE_LINE_CAPS: Record<string, number> = {
   'model/schema.ts': 300,
+  'model/text.ts': 30,
   'model/derive.ts': 350,
   'model/board.ts': 250,
   'host/index.ts': 150,
@@ -31,6 +32,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
   'client/layout/index.tsx': 200,
   'client/views/intake.tsx': 200,
   'client/views/board.tsx': 250,
+  'client/views/rich-text.tsx': 80,
   'client/views/toolviews.tsx': 250,
   'client/text.ts': 600,
   'client/styles.ts': 600,
@@ -100,7 +102,7 @@ describe('architecture structure guard', () => {
     }
   })
 
-  it('enforces import direction in src/client/ (no host, type-only for model and @deepseek-ai)', () => {
+  it('keeps host out of src/client/ and allows runtime model imports only from model/text', () => {
     for (const file of files) {
       const rel = relative(SRC, file).replace(/\\/g, '/')
       if (!rel.startsWith('client/')) continue
@@ -110,7 +112,7 @@ describe('architecture structure guard', () => {
         if (imp.specifier.startsWith('@deepseek-ai/')) {
           expect(imp.isTypeOnly, `${rel} must use import type for "${imp.specifier}"`).toBe(true)
         }
-        if (imp.specifier.includes('/model/')) {
+        if (imp.specifier.includes('/model/') && !imp.specifier.endsWith('/model/text.js')) {
           expect(imp.isTypeOnly, `${rel} must use import type for "${imp.specifier}" so zod stays out of client.js`).toBe(true)
         }
       }
