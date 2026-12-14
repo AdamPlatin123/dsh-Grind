@@ -6,11 +6,15 @@
  * - 不是已绑定学习目标的会话调用一律拒绝。
  * - 不提供任何「确认」或直接写掌握状态的工具。
  */
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {
   ParameterSchemaSpec,
   ToolDefinition,
-  ToolRegistrationOptions,
+  ToolRegistry,
+  ToolRunContext,
   ValueSchemaSpec,
 } from '@deepseek-ai/dsh-tools'
 import { z } from 'zod'
@@ -22,7 +26,7 @@ import {
   PROBE_KINDS,
   SAFE_KEY,
 } from '../../model/schema.js'
-import type { IntakeField } from '../../model/schema.js'
+import type { IntakeField, SessionLink } from '../../model/schema.js'
 import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
@@ -85,28 +89,6 @@ function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
     throw new Error(`invalid arguments: ${issues}`)
   }
   return parsed.data
-}
-
-function extractSessionId(exec: unknown): string | undefined {
-  const sessionId = (exec as { agent?: { id?: unknown } } | undefined)?.agent?.id
-  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : undefined
-}
-
-function sessionOf(exec: unknown): string {
-  const sessionId = extractSessionId(exec)
-  if (sessionId === undefined) {
-    throw new Error('tutor tools require an active conversation session')
-  }
-  return sessionId
-}
-
-function requireLearningSession(store: DtutorStore, exec: unknown): { sessionId: string; goalId: string } {
-  const sessionId = sessionOf(exec)
-  const link = store.getSessionLink(sessionId)
-  if (link === undefined) {
-    throw new Error('not-a-learning-session: this conversation has no linked learning goal; do not call tutor_* tools here')
-  }
-  return { sessionId, goalId: link.goalId }
 }
 
 const toolOutput = {
@@ -191,27 +173,51 @@ const JudgeArgsSchema = z.object({
   misconception: z.string().max(300).optional(),
 })
 
-/** 构造 M0 的 5 个导师工具定义（不包含确认或大纲写入）。 */
 /**
- * 按步激活条件：仅在已绑定学习目标的会话里向模型声明并开放 `tutor_*` 工具；
- * 普通会话完全看不到这些工具。执行期仍保留 `requireLearningSession` 作双保险。
- * （`Agent.id` 即 `SessionId`，见 `@deepseek-ai/dsh-agent` `types.d.ts:12-15`。）
+ * 五个工具一起开放。与宿主 AgentToolRegistry 一样，按 Agent 对象独立授权，
+ * 无作用域的目录列出全部定义，执行时仍须检查实际调用的 Agent。
  */
-export function tutorToolActivation(store: DtutorStore): ToolRegistrationOptions {
+export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<ToolRegistry, 'get' | 'getAll'> {
+  const links = new WeakMap<ScopeKey, SessionLink>()
+  const refresh = (agent: Agent): undefined => {
+    const link = store.getSessionLink(agent.id)
+    if (link) links.set(agent, link)
+    else links.delete(agent)
+  }
+  const refreshSession = (id: string) => {
+    const agent = ctx.get('agents')?.get(id as Agent['id'])
+    if (agent) refresh(agent)
+  }
+
+  ctx.on('agent/created', ({ agent }) => refresh(agent))
+  ctx.on('agent/disposed', ({ agent }) => { links.delete(agent) })
+  ctx.on('session/event', (session, event: { type: string }) => {
+    if (event.type === 'agent-preset/selected') refreshSession(session.id)
+  })
+  // domain/changed 在持久化成功、内存更新后同步发出，早于 /start 的 followup。
+  ctx.on('domain/changed', ({ domain, table, key }) => {
+    if (domain === store.name && table === 'session_links') refreshSession(key)
+  })
+  for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
+
+  const definitions = createTutorTools(store, links)
+  const getAll = (scope?: ScopeKey) => scope === undefined || links.has(scope) ? definitions : []
   return {
-    when: ({ agent }) => {
-      const sessionId = agent?.id
-      return typeof sessionId === 'string' && sessionId.length > 0 && store.getSessionLink(sessionId) !== undefined
-    },
+    getAll,
+    get: (name, scope) => getAll(scope).find(tool => tool.name === name),
   }
 }
 
-export function createTutorTools(store: DtutorStore): ToolDefinition[] {
+function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLink>): ToolDefinition[] {
   const guard = new ToolFailureGuard()
 
-  const runGuarded = <T>(toolName: string, exec: unknown, task: () => Promise<T>): Promise<T> => {
-    const sessionId = extractSessionId(exec)
-    return guard.run(toolName, sessionId, task)
+  const runGuarded = async <T>(toolName: string, { agent }: ToolRunContext, task: (link: SessionLink) => Promise<T>): Promise<T> => {
+    if (!agent?.id) throw new Error('tutor tools require an active conversation session')
+    const link = links.get(agent)
+    if (!link) {
+      throw new Error('not-a-learning-session: this conversation has no linked learning goal; do not call tutor_* tools here')
+    }
+    return guard.run(toolName, agent.id, () => task(link))
   }
 
   return [
@@ -221,9 +227,8 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       parameters: parameterSpec(StateArgsSchema),
       output: toolOutput,
       execute: (raw, exec) =>
-        runGuarded('tutor_state', exec, async () => {
+        runGuarded('tutor_state', exec, async ({ sessionId, goalId }) => {
           parseOrThrow(StateArgsSchema, raw)
-          const { sessionId, goalId } = requireLearningSession(store, exec)
           const view = store.goalViewForSession(sessionId)
           if (!view) throw new Error(`goal "${goalId}" not found`)
           return toJson(compactView(view))
@@ -236,9 +241,8 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       parameters: parameterSpec(IntakeArgsSchema),
       output: toolOutput,
       execute: (raw, exec) =>
-        runGuarded('tutor_intake', exec, async () => {
+        runGuarded('tutor_intake', exec, async ({ goalId }) => {
           const input = parseOrThrow(IntakeArgsSchema, raw)
-          const { goalId } = requireLearningSession(store, exec)
           const patch: Partial<Record<IntakeField, string>> = {}
           if (input.goal !== undefined) patch.goal = input.goal
           if (input.background !== undefined) patch.background = input.background
@@ -263,9 +267,8 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       parameters: parameterSpec(MapArgsSchema),
       output: toolOutput,
       execute: (raw, exec) =>
-        runGuarded('tutor_map', exec, async () => {
+        runGuarded('tutor_map', exec, async ({ goalId }) => {
           const input = parseOrThrow(MapArgsSchema, raw)
-          const { goalId } = requireLearningSession(store, exec)
           const ops: MapOp[] = input.ops.map((item): MapOp => {
             if (item.op === 'add') {
               return {
@@ -304,9 +307,8 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Diagnostic question', kind: 'other', rawInput: args }),
       execute: (raw, exec) =>
-        runGuarded('tutor_ask', exec, async () => {
+        runGuarded('tutor_ask', exec, async ({ sessionId, goalId }) => {
           const input = parseOrThrow(AskArgsSchema, raw)
-          const { sessionId, goalId } = requireLearningSession(store, exec)
           const { probe, view } = await store.createProbe(goalId, sessionId, {
             conceptIds: input.conceptIds,
             kind: input.kind,
@@ -335,13 +337,12 @@ export function createTutorTools(store: DtutorStore): ToolDefinition[] {
       output: toolOutput,
       presentCall: (args) => ({ card: 'generic', title: 'Evaluate answer', kind: 'other', rawInput: args }),
       execute: (raw, exec) =>
-        runGuarded('tutor_judge', exec, async () => {
+        runGuarded('tutor_judge', exec, async ({ goalId }) => {
           const input = parseOrThrow(JudgeArgsSchema, raw)
           const misconception = input.misconception?.trim()
           if (input.verdict === 'misconception' && (!misconception || misconception.length === 0)) {
             throw new Error('invalid arguments: misconception: must be a non-empty string when verdict is "misconception"')
           }
-          const { goalId } = requireLearningSession(store, exec)
           const { probe, storedVerdict, selfRateDowngraded, choiceDowngraded, view } = await store.judgeProbe(goalId, {
             probeId: input.probeId,
             verdict: input.verdict,

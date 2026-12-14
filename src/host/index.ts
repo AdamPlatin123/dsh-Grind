@@ -21,7 +21,7 @@ import type { WebServerLike } from './http.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
 import { promptSession, registerTutorPrompt } from './tutor/prompt.js'
 import type { SystemPromptLike } from './tutor/prompt.js'
-import { createTutorTools, tutorToolActivation } from './tutor/tools.js'
+import { createTutorRegistry } from './tutor/tools.js'
 
 export const name = 'diagnostic-tutor'
 export const inject = ['tools', 'storageDomain']
@@ -79,11 +79,9 @@ export async function apply(ctx: Context): Promise<void> {
   // 入队时绑定题目，pre-step 中等待作答写入
   ctx.effect(() => attachAnswerCapture(ctx, store))
 
-  // 注册 M0 的 5 个 tutor_* 工具（按步门控：仅绑定学习目标的会话可见）
-  const definitions = createTutorTools(store)
-  const activation = tutorToolActivation(store)
+  const registry = createTutorRegistry(ctx, store)
   ctx.effect(() => {
-    const disposers = definitions.map((definition) => tools.register(definition, activation))
+    const disposeRegistry = tools.include(registry)
     const disposeAskGuard = tools.guard?.(({ name, agent }) => {
       if (name === 'ask_user_question' && agent !== undefined && store.getSessionLink(String(agent.id)) !== undefined) {
         return 'Use ordinary chat for background and tutor_ask for diagnostic questions in this learning session.'
@@ -91,9 +89,9 @@ export async function apply(ctx: Context): Promise<void> {
     })
     return () => {
       disposeAskGuard?.()
-      for (const dispose of disposers) dispose()
+      disposeRegistry()
     }
   })
 
-  ctx.logger.debug(`[diagnostic-tutor] v2 ready — domain "${store.name}", ${definitions.length} tools registered`)
+  ctx.logger.debug(`[diagnostic-tutor] v2 ready — domain "${store.name}", ${registry.getAll().length} tools registered`)
 }
