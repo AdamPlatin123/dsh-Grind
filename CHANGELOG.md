@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0] — 未发布
+
+- 从头重做为诊断优先的 v2，学习流程为目标 → 自适应提问 → 带证据的白板。
+- 适配 DSH `0.3.0-rc.2`。
+- v1 的代码和文档已从仓库移除，见 `v1.1.0` 标签。
+
 ## [1.1.0] — 2026-11-11
 
 Multimodal materials, DSH rc.2 compatibility and final handoff. Published 2026-11-11 as npm `1.1.0` (latest).

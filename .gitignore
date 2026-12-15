@@ -9,8 +9,6 @@ lib/
 .DS_Store
 *.log
 
-# Scene Lab headless browser profiles (research only)
-research/**/.chrome-profile/
 
 # M1 逐会话记录和截图
 tools/e2e/m1-runs/

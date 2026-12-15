@@ -9,29 +9,25 @@
   },
   "names": {
     "pluginNames": [
-      "diagnostic-tutor"
+      "diagnostic-tutor",
+      "diagnostic-tutor-client"
     ],
     "loaderIds": [
       "diagnostic-tutor"
     ],
-    "services": [
-      "diagnosticTutor"
-    ],
+    "services": [],
     "tools": [
-      "udt_status",
-      "udt_goal_create",
-      "udt_map_get",
-      "udt_map_update",
-      "udt_lesson_update",
-      "udt_decide_next"
+      "tutor_state",
+      "tutor_intake",
+      "tutor_map",
+      "tutor_ask",
+      "tutor_judge"
     ],
     "commands": [],
     "skills": [],
     "skillProviders": [],
     "events": [],
-    "settingsNamespaces": [
-      "diagnostic-tutor"
-    ],
+    "settingsNamespaces": [],
     "routes": []
   }
 }
