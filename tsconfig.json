@@ -24,7 +24,7 @@
     // import from @deepseek-ai/* MUST be written as `import type`, which the
     // compiler then erases. This guarantees a plugin never resolves a second
     // runtime copy of a DSH package (three harness cohorts coexist on a
-    // typical machine — see docs/planning/PLAN.md 2.12 #16).
+    // typical machine — see docs/planning/PLAN.md 2.12 #16 at tag v1.1.0).
     "verbatimModuleSyntax": true,
 
     "skipLibCheck": true,
