@@ -115,9 +115,9 @@ describe('per-record storage & backup-and-skip', () => {
 })
 
 describe('tutor_* tools by Agent', () => {
-  const names = ['tutor_state', 'tutor_intake', 'tutor_map', 'tutor_ask', 'tutor_judge']
+  const names = ['tutor_state', 'tutor_intake', 'tutor_map', 'tutor_ask', 'tutor_judge', 'tutor_blueprint']
 
-  it('offers all five tools only to the newly linked Agent and never inherits them in a child', async () => {
+  it('offers all six tools only to the newly linked Agent and never inherits them in a child', async () => {
     const { ctx, store, tools } = await setupTools()
     const parent = fakeAgent('sess-linked')
     const child = fakeAgent('sess-child')
@@ -182,6 +182,7 @@ describe('tutor_* tools by Agent', () => {
       tutor_map: { expectedRev: 0, ops: [{ op: 'add', id: 'etag', label: 'ETag' }] },
       tutor_ask: { conceptIds: ['etag'], kind: 'explain', question: 'What is ETag?', intent: 'Check understanding' },
       tutor_judge: { probeId: 'p-one', verdict: 'gap', reason: 'No explanation' },
+      tutor_blueprint: { expectedRev: 0, changeNote: 'Draft', modules: [] },
     }
     const access = vi.spyOn(ctx.storageDomain.get(DTUTOR_DOMAIN_NAME)!, 'table')
     expect(tools.map(t => t.name)).toEqual(names)
@@ -194,11 +195,14 @@ describe('tutor_* tools by Agent', () => {
 })
 
 describe('tutor_* tools validation and rejection rules', () => {
-  it('asks for both questions and judgments in the learner’s language', async () => {
+  it('asks for questions, judgments and blueprints in the learner’s language', async () => {
     const { tools } = await setupTools()
     const language = 'in the language of the learner’s original goal and recent messages.'
     expect(toolByName(tools, 'tutor_ask').description).toContain(`Write the question and options ${language}`)
     expect(toolByName(tools, 'tutor_judge').description).toContain(`Write reason and misconception ${language}`)
+    const description = toolByName(tools, 'tutor_blueprint').description
+    expect(description).toContain(language)
+    expect(description).toContain('Write lesson and module titles, lesson goals and changeNote')
   })
 
   it('trims the misconception before normalizing and storing it', async () => {
@@ -577,5 +581,175 @@ describe('tutor_* tools validation and rejection rules', () => {
     } catch (err) {
       expect((err as Error).message).not.toContain(STOP_RETRY_HINT)
     }
+  })
+})
+
+describe('tutor_blueprint', () => {
+  const a = { id: 'l-a', title: 'A', minutes: 10, conceptIds: ['a'], goal: 'Explain A' }
+  const b = { id: 'l-b', title: 'B', minutes: 20, conceptIds: ['b'], goal: 'Apply B' }
+  const unit = { id: 'm', title: 'Start', lessons: [a, b] }
+  const input = { expectedRev: 0, changeNote: 'A before B', modules: [unit] }
+  const reversed = { ...input, modules: [{ ...unit, lessons: [b, a] }] }
+
+  async function prepare() {
+    const { store, tools, execFor } = await setupTools()
+    const sessionId = 'blueprint-session'
+    const { goal } = await store.createGoalForSession({ sessionId, text: 'Learn', locale: 'en' })
+    await store.applyMapOps(goal.id, 0, [
+      { op: 'add', id: 'b', label: 'B' },
+      { op: 'add', id: 'a', label: 'A' },
+      { op: 'link', from: 'a', to: 'b' },
+    ])
+    const exec = await execFor(sessionId)
+    const tool = toolByName(tools, 'tutor_blueprint')
+    const call = (raw: unknown) => tool.execute(raw, exec)
+    return { store, tools, tool, exec, call, execFor, goalId: goal.id }
+  }
+
+  it('reports the correct next action before diagnosis ends and after learner confirmation', async () => {
+    const { store, call, goalId, tools, exec } = await prepare()
+    for (let i = 0; i < 3; i++) {
+      await expect(call(input)).rejects.toMatchObject({
+        code: 'phase-error', next: expect.stringMatching(/Call tutor_ask/), message: expect.stringMatching(/diagnosing.*Next: Call tutor_ask/),
+      })
+    }
+    expect(store.listBlueprints(goalId)).toEqual([])
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call(reversed)).rejects.toThrow(/prerequisite/)
+    await call(input)
+    expect(store.getGoal(goalId)?.confirmedBlueprintRev).toBeUndefined()
+    await store.confirmBlueprint(goalId, 1)
+    await expect(call({ ...input, expectedRev: 1 })).rejects.toThrow(/phase-error.*confirmed.*Next: Blueprint is confirmed/)
+    await expect(toolByName(tools, 'tutor_intake').execute({ goal: 'Change' }, exec)).rejects.toThrow(/cannot modify intake/)
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+  })
+
+  it('publishes preview counts, actual warnings and latest modules for replanning, and rejects either stale revision', async () => {
+    const { store, call, goalId, tools, tool, exec } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    const partial = { ...input, modules: [{ ...unit, lessons: [a] }] }
+    expect(tool.presentCall?.(partial)).toMatchObject({
+      rawInput: { rev: 1, author: 'tutor', moduleCount: 1, lessonCount: 1, totalMinutes: 10, warningCount: null },
+    })
+    await expect(call(partial)).resolves.toMatchObject({
+      ok: true, rev: 1, author: 'tutor', moduleCount: 1, lessonCount: 1, totalMinutes: 10,
+      warnings: [{ code: 'uncovered' }], warningCount: 1, next: expect.stringMatching(/ordering.*review, edit and confirm.*wait/),
+    })
+    await expect(call(input)).rejects.toThrow(/revision-conflict.*expectedRev/)
+    await expect(call({ ...input, expectedRev: 1, basedOnRev: 0 })).rejects.toThrow(/revision-conflict.*basedOnRev/)
+    await expect(call({ ...input, expectedRev: 1, basedOnRev: 0, modules: [] })).rejects.toMatchObject({ code: 'revision-conflict' })
+    await expect(call({ ...input, expectedRev: 1, confirmedBlueprintRev: 1 })).rejects.toThrow(/confirmedBlueprintRev/)
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+    expect(store.getGoal(goalId)?.confirmedBlueprintRev).toBeUndefined()
+    await store.editBlueprintByLearner(goalId, { basedOnRev: 1, ops: [{ op: 'rename-lesson', lessonId: a.id, title: 'Basics' }] })
+    await expect(toolByName(tools, 'tutor_state').execute({}, exec)).resolves.toMatchObject({
+      blueprint: { rev: 2, author: 'learner', modules: [{ lessons: [{ id: a.id, title: 'Basics' }] }] },
+    })
+    await expect(call({ ...input, expectedRev: 2, basedOnRev: 2 })).resolves.toMatchObject({ rev: 3, totalMinutes: 30 })
+    expect(store.getBlueprint(goalId, 3)?.parentRev).toBe(2)
+  })
+
+  it('lists all schema and teaching paths and stores a checked skeleton on the third consecutive failure', async () => {
+    const { store, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call({ ...input, modules: [{ ...unit, lessons: [{ ...a, goal: undefined, minutes: 4 }] }] }))
+      .rejects.toThrow(/modules\[0\].lessons\[0\].minutes: .*modules\[0\].lessons\[0\].goal:/)
+    await expect(call({ ...reversed, modules: [{ ...unit, lessons: [b, { ...a, id: b.id }] }] }))
+      .rejects.toThrow(/modules\[0\].lessons\[1\].id: .*modules\[0\].lessons\[0\].conceptIds\[0\]:/)
+    expect(store.listBlueprints(goalId)).toEqual([])
+    await expect(call({ ...input, changeNote: 'x'.repeat(301) })).resolves.toMatchObject({
+      ok: true, rev: 1, author: 'fallback', warnings: [], warningCount: 0, lessonCount: 2, moduleCount: 2, totalMinutes: 60,
+      next: expect.stringMatching(/saved a skeleton draft \(rev 1\).*one sentence.*program-generated.*board.*Do not call tutor_blueprint.*new request/),
+    })
+    expect(store.getBlueprint(goalId, 1)).toMatchObject({
+      author: 'fallback', changeNote: expect.stringContaining('Program-generated'),
+      modules: [{ id: 'm-1', lessons: [{ id: 'l-a' }] }, { id: 'm-2', lessons: [{ id: 'l-b' }] }],
+    })
+    await expect(call({ ...reversed, expectedRev: 1 })).rejects.toThrow(/earlier lesson/)
+  })
+
+  it('keeps both validation failures across a successful tutor_state call during initial drafting', async () => {
+    const { store, call, tools, exec, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(toolByName(tools, 'tutor_state').execute({}, exec)).resolves.toMatchObject({ phase: 'ready-for-blueprint' })
+    expect(store.listBlueprints(goalId)).toHaveLength(0)
+    await expect(call(reversed)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
+    expect(store.listBlueprints(goalId).map(b => b.author)).toEqual(['fallback'])
+  })
+
+  it('neither counts nor resets on a revision conflict between validation failures', async () => {
+    const { store, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(call({ ...input, expectedRev: 1 })).rejects.toMatchObject({ code: 'revision-conflict' })
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    expect(store.listBlueprints(goalId)).toHaveLength(0)
+    await expect(call(reversed)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+  })
+
+  it('resets on blueprint success and isolates sessions', async () => {
+    const { store, call, tool, execFor, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    const other = await store.createGoalForSession({ sessionId: 'other', text: '学习', locale: 'zh' })
+    await store.applyMapOps(other.goal.id, 0, [{ op: 'add', id: 'c', label: '知识点' }])
+    await store.endDiagnosisByLearner(other.goal.id)
+    const otherExec = await execFor('other')
+    const bad = { ...input, modules: [] }
+    await expect(call(bad)).rejects.toThrow(/modules/)
+    await expect(call(bad)).rejects.toThrow(/modules/)
+    await expect(tool.execute(bad, otherExec)).rejects.toThrow(/modules/)
+    await expect(call(input)).resolves.toMatchObject({ rev: 1, author: 'tutor' })
+    const wrong = { ...reversed, expectedRev: 1 }
+    await expect(call(wrong)).rejects.not.toThrow(STOP_RETRY_HINT)
+    await expect(call(wrong)).rejects.not.toThrow(STOP_RETRY_HINT)
+    await expect(call(wrong)).rejects.toThrow(STOP_RETRY_HINT)
+    await expect(tool.execute(bad, otherExec)).rejects.toThrow(/modules/)
+    await expect(tool.execute(bad, otherExec)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
+    expect(store.getBlueprint(other.goal.id, 1)?.changeNote).toContain('程序')
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+  })
+
+  it('stops after three invalid replans and leaves the learner revision intact', async () => {
+    const { store, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await call(input)
+    await store.editBlueprintByLearner(goalId, { basedOnRev: 1, ops: [{ op: 'set-minutes', lessonId: a.id, minutes: 40 }] })
+    const before = structuredClone(store.listBlueprints(goalId))
+    const bad = { ...reversed, expectedRev: 2, basedOnRev: 2 }
+    await expect(call(bad)).rejects.not.toThrow(STOP_RETRY_HINT)
+    await expect(call(bad)).rejects.not.toThrow(STOP_RETRY_HINT)
+    await expect(call({ ...bad, modules: [] })).rejects.toThrow(STOP_RETRY_HINT)
+    await expect(store.createBlueprint(goalId, { author: 'fallback', basedOnRev: 2, modules: [unit], changeNote: '' }))
+      .rejects.toMatchObject({ code: 'phase-error' })
+    expect(store.listBlueprints(goalId)).toEqual(before)
+    expect(store.goalView(goalId)?.blueprint?.latest).toMatchObject({ author: 'learner', rev: 2 })
+  })
+
+  it('does not replace a concurrent learner revision with a stale tutor draft', async () => {
+    const { store, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await call(input)
+    const invalid = { ...reversed, expectedRev: 1 }
+    await expect(call(invalid)).rejects.toThrow(/earlier lesson/)
+    await expect(call(invalid)).rejects.toThrow(/earlier lesson/)
+    const edit = store.editBlueprintByLearner(goalId, { basedOnRev: 1, ops: [{ op: 'set-minutes', lessonId: a.id, minutes: 40 }] })
+    const stale = call(invalid)
+    await edit
+    await expect(stale).rejects.toThrow(/revision-conflict/)
+    await expect(call(invalid)).rejects.toThrow(/revision-conflict/)
+    expect(store.listBlueprints(goalId).map(b => b.author)).toEqual(['tutor', 'learner'])
+  })
+
+  it('keeps references valid when the tutor archives concepts after drafting', async () => {
+    const { store, call, tools, exec, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await call({ ...input, modules: [{ ...unit, lessons: [a] }] })
+    const archive = (id: string) => toolByName(tools, 'tutor_map').execute({ expectedRev: 1, ops: [{ op: 'archive', id }] }, exec)
+    await expect(archive('a')).rejects.toThrow(/referenced by blueprint rev 1/)
+    await expect(archive('b')).resolves.toMatchObject({ rev: 2 })
+    expect((await store.confirmBlueprint(goalId, 1)).phase).toBe('confirmed')
   })
 })

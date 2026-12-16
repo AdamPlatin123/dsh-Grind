@@ -36,7 +36,7 @@ export function hasCycle(concepts: readonly Concept[], edges: readonly Edge[]): 
 }
 
 /** 对未归档知识点做稳定的拓扑排序（Kahn，按原顺序打破平局）。 */
-export function topologicalOrder(concepts: readonly Concept[], edges: readonly Edge[]): Concept[] {
+export function topologicalOrder<T extends Concept>(concepts: readonly T[], edges: readonly Edge[]): T[] {
   const active = concepts.filter((c) => !c.archived)
   const byId = new Map(active.map((c) => [c.id, c]))
   const inDegree = new Map<string, number>()
@@ -51,7 +51,7 @@ export function topologicalOrder(concepts: readonly Concept[], edges: readonly E
     inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1)
   }
   const queue = active.filter((c) => (inDegree.get(c.id) ?? 0) === 0).map((c) => c.id)
-  const ordered: Concept[] = []
+  const ordered: T[] = []
   const seen = new Set<string>()
   for (let head = 0; head < queue.length; head += 1) {
     const id = queue[head]!

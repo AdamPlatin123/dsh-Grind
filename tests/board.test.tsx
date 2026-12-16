@@ -138,6 +138,7 @@ const OPEN_PENDING: Probe = {
 }
 
 const BASE: GoalView = {
+  blueprint: null,
   goal: {
     v: 1,
     id: 'g-1',

@@ -1,6 +1,6 @@
 /**
- * M0 的 5 个导师工具（全部 `tutor_` 前缀）：
- *   `tutor_state`、`tutor_intake`、`tutor_map`、`tutor_ask`、`tutor_judge`。
+ * 6 个导师工具（全部 `tutor_` 前缀）：
+ *   `tutor_state`、`tutor_intake`、`tutor_map`、`tutor_ask`、`tutor_judge`、`tutor_blueprint`。
  *
  * - 参数全部由 zod 定义，通过 `toolSpec()` 投影到宿主 DSL，执行前再次用 zod 校验。
  * - 不是已绑定学习目标的会话调用一律拒绝。
@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type {
   ParameterSchemaSpec,
   ToolDefinition,
@@ -33,6 +33,7 @@ import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
 import { ToolFailureGuard } from './guard.js'
+import { BLUEPRINT_DESCRIPTION, BlueprintArgsSchema, presentBlueprint, runBlueprint } from './blueprint-tool.js'
 
 type JsonVal = string | number | boolean | null | JsonVal[] | { [key: string]: JsonVal }
 type JsonRecord = Record<string, JsonVal>
@@ -130,6 +131,7 @@ function compactView(view: GoalView): Record<string, unknown> {
     diagnosisComplete: view.diagnosisComplete,
     ...(view.diagnosisCompleteReason === undefined ? {} : { diagnosisCompleteReason: view.diagnosisCompleteReason }),
     nextFocus: view.nextFocus,
+    ...(view.blueprint ? { blueprint: view.blueprint.latest } : {}),
     next: nextHint(view),
   }
 }
@@ -176,7 +178,7 @@ const JudgeArgsSchema = z.object({
 })
 
 /**
- * 五个工具一起开放。与宿主 AgentToolRegistry 一样，按 Agent 对象独立授权，
+ * 六个工具一起开放。与宿主 AgentToolRegistry 一样，按 Agent 对象独立授权，
  * 无作用域的目录列出全部定义，执行时仍须检查实际调用的 Agent。
  */
 export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<ToolRegistry, 'get' | 'getAll'> {
@@ -225,7 +227,7 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
   return [
     defineTool({
       name: 'tutor_state',
-      description: 'Read the compact GoalView for this linked learning session (phase, concept statuses, edges, pending/unjudged probe, nextFocus).',
+      description: 'Read the compact GoalView for this linked learning session (phase, concept statuses, edges, pending/unjudged probe, nextFocus, latest blueprint).',
       parameters: parameterSpec(StateArgsSchema),
       output: toolOutput,
       execute: (raw, exec) =>
@@ -265,7 +267,7 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
 
     defineTool({
       name: 'tutor_map',
-      description: 'Update the prerequisite concept map with expectedRev. Supports add, rename, link (from is prerequisite of to), unlink, and archive. Rejects cycles and dangling edges.',
+      description: 'Update the prerequisite concept map with expectedRev. Supports add, rename, link (from is prerequisite of to), unlink, and archive. Rejects cycles, dangling edges and archiving concepts referenced by the latest blueprint.',
       parameters: parameterSpec(MapArgsSchema),
       output: toolOutput,
       execute: (raw, exec) =>
@@ -373,5 +375,15 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
           })
         }),
     }),
+
+    // defineTool 在进入 execute 之前拦截形状错误。蓝图需要先检查绑定，再把这类错误也计入连续失败。
+    {
+      name: 'tutor_blueprint',
+      description: BLUEPRINT_DESCRIPTION,
+      parameters: { ...parameterSchemaSpecToJsonSchema(parameterSpec(BlueprintArgsSchema)) },
+      output: toolOutput,
+      presentCall: presentBlueprint,
+      execute: (raw, exec) => runGuarded('tutor_blueprint', exec, link => runBlueprint(store, guard, link, raw)),
+    },
   ]
 }

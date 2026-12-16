@@ -1,5 +1,5 @@
 /**
- * 学习者操作的 HTTP 路由（M0）：读取 GoalView、开始学习、卡片作答、结束诊断。
+ * 学习者操作的 HTTP 路由：读取目标、开始学习、卡片作答、结束诊断和蓝图操作。
  *
  * - 全部路由由宿主准入（auth: 'required'），`guarded()` 只检查宿主传入的 Peer。
  * - 不直接碰 Cordis 或宿主服务，唤醒导师通过注入的 `prompt` 回调完成。
@@ -8,9 +8,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import type { GoalView } from '../model/derive.js'
+import { BlueprintValidationError, schemaIssues } from '../model/blueprint.js'
 import { LocaleSchema, MAX_ANSWER_LENGTH, SAFE_KEY } from '../model/schema.js'
 import { DtutorStore, StoreError } from './store.js'
 import { guarded } from './trust-fence.js'
+import { previewBlueprint, readBlueprint, writeBlueprint } from './http-blueprint.js'
 
 export const API_PREFIX = '/diagnostic-tutor/api'
 const MAX_BODY_BYTES = 64 * 1024
@@ -228,11 +230,33 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
           return sendError(res, 404, 'not-found', 'no linked goal found for this session')
         }
         const view = await deps.store.endDiagnosisByLearner(goalId)
-        return sendJson(res, 200, { ok: true, view })
+        const text = view.goal.locale === 'zh'
+          ? '我结束了诊断，请总结并起草学习路线。'
+          : 'I ended the diagnosis. Please summarize it and draft my learning route.'
+        const { prompted, reason } = deps.prompt(parsed.data.sessionId, text)
+        return sendJson(res, 200, { ok: true, view, prompted, ...(reason === undefined ? {} : { promptReason: reason }) })
+      }
+
+      if (subPath === '/blueprint') {
+        if (method !== 'GET') return sendError(res, 405, 'method-not-allowed', 'use GET /blueprint')
+        return sendJson(res, 200, readBlueprint(deps, url.searchParams))
+      }
+      if (subPath === '/blueprint/preview') {
+        if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', 'use POST /blueprint/preview')
+        return sendJson(res, 200, previewBlueprint(deps, await readJsonBody(req)))
+      }
+      if (subPath === '/blueprint/edit' || subPath === '/blueprint/confirm' || subPath === '/blueprint/replan') {
+        if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', `use POST ${subPath}`)
+        return sendJson(res, 200, await writeBlueprint(deps, subPath, await readJsonBody(req)))
       }
 
       return sendError(res, 404, 'not-found', `unknown route: ${subPath}`)
     } catch (error) {
+      if (error instanceof BlueprintValidationError || error instanceof z.ZodError) {
+        const { message, issues } = error instanceof BlueprintValidationError
+          ? error : new BlueprintValidationError(schemaIssues(error.issues))
+        return sendJson(res, 400, { ok: false, error: { code: 'invalid-input', message, issues } })
+      }
       if (error instanceof StoreError) {
         return sendError(res, statusForStoreError(error), error.code, error.message)
       }

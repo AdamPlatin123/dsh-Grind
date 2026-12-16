@@ -88,6 +88,7 @@ export const ConceptSchema = z.object({
   archived: z.boolean().optional(),
 })
 export type Concept = z.infer<typeof ConceptSchema>
+export type ConceptStatus = 'shown' | 'partial' | 'gap' | 'misconception' | 'claimed' | 'unprobed'
 
 /** `from` 是 `to` 的前置。 */
 export const EdgeSchema = z.object({ from: ConceptId, to: ConceptId })
@@ -164,30 +165,46 @@ export type Probe = z.infer<typeof ProbeSchema>
 
 /* ------------------------------------------------------------ blueprints */
 
-export const LessonSchema = z.object({
-  id: ConceptId,
+// 骨架的 l- 前缀不能截掉原知识点 id 的末尾。
+const LessonId = z.string().regex(/^(?:l-)?[a-z][a-z0-9-]{0,39}$/)
+export const LessonSchema = z.strictObject({
+  id: LessonId,
   title: z.string().min(1).max(120),
   minutes: z.number().int().min(5).max(120),
   conceptIds: z.array(ConceptId).max(10),
   goal: z.string().max(300),
 })
-export const ModuleSchema = z.object({
+export const ModuleSchema = z.strictObject({
   id: ConceptId,
   title: z.string().min(1).max(120),
   lessons: z.array(LessonSchema).min(1).max(40),
 })
-/** 每一版都不可变；学习者编辑就生成新版本（M2 才用）。 */
+/** 每一版都不可变；学习者编辑就生成新版本。 */
 export const BlueprintSchema = z.object({
   v: z.literal(1),
   goalId: Key,
   rev: z.number().int().positive(),
   parentRev: z.number().int().positive().optional(),
   author: z.enum(['tutor', 'learner', 'fallback']),
-  modules: z.array(ModuleSchema).max(8),
+  modules: z.array(ModuleSchema).min(1).max(8),
   changeNote: z.string().max(300),
   createdAt: Stamp,
 })
 export type Blueprint = z.infer<typeof BlueprintSchema>
+
+const Index = z.number().int().nonnegative()
+const Title = LessonSchema.shape.title
+export const LearnerOpSchema = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('rename-module'), moduleId: ConceptId, title: Title }),
+  z.strictObject({ op: z.literal('rename-lesson'), lessonId: LessonId, title: Title }),
+  z.strictObject({ op: z.literal('set-minutes'), lessonId: LessonId, minutes: LessonSchema.shape.minutes }),
+  z.strictObject({ op: z.literal('move-lesson'), lessonId: LessonId, toModuleId: ConceptId, index: Index }),
+  z.strictObject({ op: z.literal('move-module'), moduleId: ConceptId, index: Index }),
+  z.strictObject({ op: z.literal('delete-lesson'), lessonId: LessonId }),
+  z.strictObject({ op: z.literal('delete-module'), moduleId: ConceptId }),
+])
+export const LearnerOpsSchema = z.array(LearnerOpSchema).min(1)
+export type LearnerOp = z.infer<typeof LearnerOpSchema>
 
 /** blueprints 表的键（per-record 键不允许冒号）。 */
 export function blueprintKey(goalId: string, rev: number): string {

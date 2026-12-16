@@ -48,6 +48,8 @@ export interface AnswerResponse {
 export interface EndDiagnosisResponse {
   readonly ok: true
   readonly view: GoalView
+  readonly prompted: boolean
+  readonly promptReason?: string
 }
 
 async function request<T>(
