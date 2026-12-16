@@ -5,22 +5,16 @@
  * - 掌握状态永远从真实记录的证据计算，不出现任何百分比。
  * - self-rate 和 choice 题的 `solid` 分别按 `claimed` 和 `partial` 算。
  */
-import type {
-  Blueprint,
-  ConceptMap,
-  Edge,
-  Evidence,
-  Goal,
-  IntakeField,
-  Probe,
-} from './schema.js'
+import type { Blueprint, ConceptMap, ConceptStatus, Edge, Evidence, Goal, IntakeField, Probe } from './schema.js'
+import { blueprintView, type BlueprintView } from './blueprint.js'
 import { INTAKE_FIELDS, MAX_PROBES, MIN_PROBES, normalizeJudgment } from './schema.js'
 import { topologicalOrder } from './graph.js'
 
 export { hasCycle, topologicalOrder } from './graph.js'
 export { formatContextSummary, nextHint, TUTOR_SILENT_THRESHOLD } from './summary.js'
 
-export type ConceptStatus = 'shown' | 'partial' | 'gap' | 'misconception' | 'claimed' | 'unprobed'
+export type { ConceptStatus } from './schema.js'
+export type { BlueprintView } from './blueprint.js'
 
 export type GoalPhase =
   | 'intake'
@@ -55,6 +49,7 @@ export interface NextFocus {
 
 export interface GoalView {
   readonly goal: Goal
+  readonly blueprint: BlueprintView | null
   readonly phase: GoalPhase
   readonly missingIntake: readonly IntakeField[]
   readonly mapRev: number
@@ -241,7 +236,7 @@ function pickNextFocus(
   }
 
   // 3. 按拓扑序找下一个未用真实题探过的知识点
-  const ordered = topologicalOrder(active, edges).map((item) => byId.get(item.id)!)
+  const ordered = topologicalOrder(active, edges)
   const untested = ordered.find((concept) => !isConceptCovered(concept))
   if (untested !== undefined) {
     return { conceptId: untested.id, label: untested.label, reason: 'next-unprobed' }
@@ -331,6 +326,7 @@ export function deriveGoalView(input: {
 
   return {
     goal: input.goal,
+    blueprint: blueprintView(input.blueprints ?? [], input.goal, { concepts, edges }),
     phase,
     missingIntake: missingIntakeFields(input.goal),
     mapRev: input.map?.rev ?? 0,

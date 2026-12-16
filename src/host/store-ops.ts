@@ -1,8 +1,9 @@
 /**
- * `DtutorStore` 的错误类型、地图操作应用与出题校验（纯逻辑，无 IO）。
+ * `DtutorStore` 的错误类型、地图操作、出题校验和蓝图版本校验（纯逻辑，无 IO）。
  */
-import { CONCEPT_ID, ConceptMapSchema, MAX_CONCEPTS, MAX_PROBE_CONCEPTS, MAX_PROBES } from '../model/schema.js'
-import type { Concept, ConceptMap, Edge, ProbeKind } from '../model/schema.js'
+import { BlueprintSchema, CONCEPT_ID, ConceptMapSchema, MAX_CONCEPTS, MAX_PROBE_CONCEPTS, MAX_PROBES } from '../model/schema.js'
+import type { Blueprint, Concept, ConceptMap, Edge, LearnerOp, ProbeKind } from '../model/schema.js'
+import { applyLearnerOps, BlueprintValidationError, checkBlueprint, schemaIssues } from '../model/blueprint.js'
 import { hasCycle } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
 
@@ -12,11 +13,55 @@ export type StoreErrorCode =
 
 export class StoreError extends Error {
   readonly code: StoreErrorCode
-  constructor(code: StoreErrorCode, message: string) {
+  constructor(code: StoreErrorCode, message: string, readonly next?: string) {
     super(message)
     this.name = 'StoreError'
     this.code = code
   }
+}
+
+export interface CreateBlueprintInput {
+  author: 'tutor' | 'fallback'
+  basedOnRev?: number
+  changeNote: string
+  modules: Blueprint['modules']
+}
+
+export interface EditBlueprintInput {
+  basedOnRev: number
+  ops: readonly LearnerOp[]
+  note?: string
+}
+
+export function checkBlueprintRevision(view: GoalView, rev: number, initialAllowed: boolean): void {
+  if (view.phase !== 'blueprint-draft' && !(initialAllowed && view.phase === 'ready-for-blueprint')) {
+    throw new StoreError('phase-error', `cannot write blueprint in phase "${view.phase}"`)
+  }
+  const latestRev = view.blueprint?.latestRev ?? 0
+  if (rev !== latestRev) {
+    throw new StoreError('revision-conflict', `requested revision ${rev} does not match latest blueprint rev ${latestRev}`)
+  }
+}
+
+export function validateBlueprintChange(view: GoalView, input: CreateBlueprintInput | EditBlueprintInput) {
+  const rev = input.basedOnRev ?? 0
+  checkBlueprintRevision(view, rev, !('ops' in input))
+  const author = 'ops' in input ? 'learner' : input.author
+  if (author === 'fallback' && rev !== 0) throw new StoreError('phase-error', 'a skeleton is only allowed for the first draft')
+  const modules = 'ops' in input ? applyLearnerOps(view.blueprint!.latest.modules, input.ops) : input.modules
+  const { errors, warnings } = checkBlueprint(modules, view, author)
+  if (errors.length) throw new BlueprintValidationError(errors)
+  return { rev, author, modules, warnings }
+}
+
+export function prepareBlueprint(view: GoalView, input: CreateBlueprintInput | EditBlueprintInput, now: string): Blueprint {
+  const { rev, author, modules } = validateBlueprintChange(view, input)
+  const parsed = BlueprintSchema.safeParse({
+    v: 1, goalId: view.goal.id, rev: rev + 1, ...(rev ? { parentRev: rev } : {}),
+    author, modules, changeNote: 'ops' in input ? input.note ?? '' : input.changeNote, createdAt: now,
+  })
+  if (!parsed.success) throw new BlueprintValidationError(schemaIssues(parsed.error.issues))
+  return parsed.data
 }
 
 export type MapOp =
@@ -42,7 +87,7 @@ export interface JudgeInput {
 }
 
 /** 应用一批地图操作并校验知识点上限、悬空边与环。 */
-export function applyMapOperations(current: ConceptMap, ops: readonly MapOp[], now: string): ConceptMap {
+export function applyMapOperations(current: ConceptMap, ops: readonly MapOp[], now: string, latest?: Blueprint): ConceptMap {
   const concepts: Concept[] = current.concepts.map((c) => ({ ...c }))
   let edges: Edge[] = current.edges.map((e) => ({ ...e }))
   const byId = new Map(concepts.map((c) => [c.id, c]))
@@ -75,6 +120,9 @@ export function applyMapOperations(current: ConceptMap, ops: readonly MapOp[], n
     } else if (op.op === 'archive') {
       const target = byId.get(op.id)
       if (!target) throw new StoreError('not-found', `concept "${op.id}" does not exist`)
+      if (latest?.modules.some(m => m.lessons.some(l => l.conceptIds.includes(op.id)))) {
+        throw new StoreError('invalid-input', `cannot archive concept "${op.id}" referenced by blueprint rev ${latest.rev}`)
+      }
       target.archived = true
       edges = edges.filter((e) => e.from !== op.id && e.to !== op.id)
     }

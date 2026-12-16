@@ -7,6 +7,7 @@ import {
   formatContextSummary,
   hasCycle,
   isConceptCovered,
+  nextHint,
 } from '../src/model/derive.js'
 import type { ConceptMap, Goal, Probe } from '../src/model/schema.js'
 
@@ -515,6 +516,11 @@ describe('deriveGoalView phases, pending/unjudged probes, and nextFocus', () => 
     expect(readyView.phase).toBe('ready-for-blueprint')
     expect(readyView.diagnosisComplete).toBe(true)
     expect(readyView.diagnosisCompleteReason).toBe('all-covered')
+    const maxedView = deriveGoalView({ goal: makeGoal(), map, probes: coveredProbes, maxProbes: 5 })
+    expect(maxedView.diagnosisCompleteReason).toBe('max-probes')
+    for (const view of [readyView, maxedView]) {
+      expect(nextHint(view)).toMatch(/Summarize.*tutor_blueprint.*expectedRev: 0.*same turn/)
+    }
 
     const endedByLearner = deriveGoalView({
       goal: makeGoal({ diagnosisEndedByLearner: true }),

@@ -2,12 +2,22 @@
  * 给模型看的精简状态摘要与工具返回值 `next` 提示（纯函数）。
  */
 import type { GoalView } from './derive.js'
+import { requiresLesson } from './blueprint.js'
+import { topologicalOrder } from './graph.js'
 import { INTAKE_FIELDS, MIN_PROBES } from './schema.js'
 
 /** 每个工具返回值里附带的一句话下一步提示。 */
 export function nextHint(view: GoalView): string {
   if (view.phase === 'confirmed') {
     return 'Blueprint is confirmed by the learner. Do not modify intake or ask diagnostic probes.'
+  }
+  if (view.phase === 'ready-for-blueprint') {
+    const pending = view.unjudgedProbe ? `Call tutor_judge for ${view.unjudgedProbe.id} first. ` : ''
+    return `Diagnosis is complete (${view.diagnosisCompleteReason ?? 'done'}). ${pending}Summarize the diagnosis, then call tutor_blueprint (expectedRev: 0) in this same turn.`
+  }
+  if (view.phase === 'blueprint-draft') {
+    const rev = view.blueprint!.latestRev
+    return `Only if the learner requests changes, read the latest draft with tutor_state and call tutor_blueprint (expectedRev: ${rev}, basedOnRev: ${rev}). Otherwise stop and wait.`
   }
   if (view.pendingProbe !== null) {
     return `Waiting for learner answer to probe ${view.pendingProbe.id}. Do not ask another question; stop and wait.`
@@ -20,19 +30,13 @@ export function nextHint(view: GoalView): string {
       ? 'Ask for background in ordinary chat (at most two brief questions). Record what the learner shares with tutor_intake and proceed to the map when they reply. Optional fields can wait.'
       : 'Background is already recorded. Build the initial map with tutor_map (expectedRev: 0), then ask the first question with tutor_ask.'
   }
-  if (view.phase === 'diagnosing') {
-    if (view.nextFocus !== null) {
-      return `Call tutor_ask for concept "${view.nextFocus.conceptId}" (${view.nextFocus.label}; reason: ${view.nextFocus.reason}).`
-    }
-    if (view.concepts.every((concept) => concept.archived)) {
-      return 'Add active concepts with tutor_map before asking the next question.'
-    }
-    return `Call tutor_ask to check a new aspect of an active concept. All-covered requires at least ${MIN_PROBES} answered questions.`
+  if (view.nextFocus !== null) {
+    return `Call tutor_ask for concept "${view.nextFocus.conceptId}" (${view.nextFocus.label}; reason: ${view.nextFocus.reason}).`
   }
-  if (view.phase === 'ready-for-blueprint') {
-    return `Diagnosis is complete (${view.diagnosisCompleteReason ?? 'done'}). Summarize what was shown vs gaps; blueprint drafting arrives in M2.`
+  if (view.concepts.every((concept) => concept.archived)) {
+    return 'Add active concepts with tutor_map before asking the next question.'
   }
-  return 'A blueprint draft exists. Wait for the learner to review, edit, or confirm it on the board.'
+  return `Call tutor_ask to check a new aspect of an active concept. All-covered requires at least ${MIN_PROBES} answered questions.`
 }
 
 /** 诊断中连续多少个有学习者发言的回合结束且未调用 tutor_* 时触发提醒。 */
@@ -55,7 +59,9 @@ export function formatContextSummary(
   ]
   const intake = INTAKE_FIELDS.flatMap((field) => {
     const report = view.goal.intake[field]
-    return report === undefined ? [] : [`${field}: ${JSON.stringify(selfReportSnippet(report.text))}`]
+    if (report === undefined) return []
+    const budget = field === 'timeBudget' && (view.phase === 'ready-for-blueprint' || view.phase === 'blueprint-draft')
+    return [`${field}: ${JSON.stringify(budget ? report.text : selfReportSnippet(report.text))}`]
   })
   lines.push(`Self-reports are not mastery evidence.${intake.length > 0 ? ` Recorded intake: ${intake.join(', ')}` : ''}`)
   if (view.tutorSilent) {
@@ -91,6 +97,16 @@ export function formatContextSummary(
         })
         .join(', ')}`,
     )
+  }
+  if (view.phase === 'ready-for-blueprint') {
+    const required = topologicalOrder(active, view.edges)
+      .filter(c => requiresLesson(c.status)).map(c => `${c.id}=${c.status}`)
+    lines.push(`Required lesson coverage (prerequisites first): ${required.join(', ') || 'none'}`)
+  }
+  if (view.phase === 'blueprint-draft' && view.blueprint) {
+    const { latest, warnings } = view.blueprint
+    const marker = latest.author === 'learner' ? ' (learner edits)' : latest.author === 'fallback' ? ' (program-generated skeleton)' : ''
+    lines.push(`Latest blueprint rev: ${latest.rev} | author: ${latest.author}${marker} | warnings: ${warnings.length} | changeNote: ${JSON.stringify(latest.changeNote)}`)
   }
   const recent = view.probes.slice(-3)
   if (recent.length > 0) {

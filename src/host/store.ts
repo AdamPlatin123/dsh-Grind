@@ -2,7 +2,7 @@
  * `dtutor` 存储域（per-record 布局，版本固定为 1）的声明与串行读写层。
  *
  * - 写入串行：所有跨表或带校验的写操作都在同一条串行队列里执行，避免并发覆盖。
- * - 防覆盖：地图修改必须带 `expectedRev`；回答只能由插件写入且不覆盖已有回答。
+ * - 防覆盖：地图和大纲按最新版本写入；回答只能由插件写入且不覆盖已有回答。
  * - 红线：不存掌握状态；self-rate 和 choice 题的 solid 分别存成 claimed 和 partial；确认标志只给 HTTP 用。
  */
 import { randomUUID } from 'node:crypto'
@@ -10,17 +10,14 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import {
-  BlueprintSchema, ConceptMapSchema, GoalSchema, INTAKE_FIELDS,
+  blueprintKey, BlueprintSchema, ConceptMapSchema, GoalSchema, INTAKE_FIELDS,
   normalizeJudgment, ProbeSchema, SAFE_KEY, SessionLinkSchema,
 } from '../model/schema.js'
-import type {
-  Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale,
-  Probe, SessionLink, Verdict,
-} from '../model/schema.js'
+import type { Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale, Probe, SessionLink, Verdict } from '../model/schema.js'
 import { deriveGoalView, TUTOR_SILENT_THRESHOLD } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
-import { applyMapOperations, StoreError, validateAskAgainstView } from './store-ops.js'
-import type { AskInput, JudgeInput, MapOp } from './store-ops.js'
+import { applyMapOperations, checkBlueprintRevision, prepareBlueprint, StoreError, validateAskAgainstView } from './store-ops.js'
+import type { AskInput, CreateBlueprintInput, EditBlueprintInput, JudgeInput, MapOp } from './store-ops.js'
 
 export { StoreError } from './store-ops.js'
 export type { AskInput, JudgeInput, MapOp, StoreErrorCode } from './store-ops.js'
@@ -68,6 +65,7 @@ export class DtutorStore {
   getGoal(goalId: string): Goal | undefined { return this.domain.table('goals').get(goalId) }
   getSessionLink(sessionId: string): SessionLink | undefined { return this.domain.table('session_links').get(sessionId) }
   getMap(goalId: string): ConceptMap | undefined { return this.domain.table('maps').get(goalId) }
+  getBlueprint(goalId: string, rev: number) { return this.domain.table('blueprints').get(blueprintKey(goalId, rev)) }
 
   getGoalForSession(sessionId: string): Goal | undefined {
     const link = this.getSessionLink(sessionId)
@@ -178,7 +176,8 @@ export class DtutorStore {
       const current = this.getMap(goalId) ?? { v: 1 as const, goalId, rev: 0, concepts: [], edges: [], updatedAt: now }
       if (current.rev !== expectedRev) throw new StoreError('revision-conflict', `expectedRev ${expectedRev} does not match current map rev ${current.rev}`)
       if (ops.length === 0) throw new StoreError('invalid-input', 'ops must contain at least one operation')
-      const nextMap = applyMapOperations(current, ops, now)
+      const latest = ops.some(op => op.op === 'archive') ? this.listBlueprints(goalId).at(-1) : undefined
+      const nextMap = applyMapOperations(current, ops, now, latest)
       await this.domain.table('maps').put(goalId, nextMap)
       return { map: nextMap, view: this.goalView(goalId)! }
     })
@@ -260,6 +259,34 @@ export class DtutorStore {
       if (!goal.diagnosisEndedByLearner) {
         await this.domain.table('goals').put(goalId, GoalSchema.parse({ ...goal, diagnosisEndedByLearner: true }))
       }
+      return this.goalView(goalId)!
+    })
+  }
+
+  createBlueprint(goalId: string, input: CreateBlueprintInput): Promise<GoalView> {
+    return this.writeBlueprint(goalId, input)
+  }
+
+  editBlueprintByLearner(goalId: string, input: EditBlueprintInput): Promise<GoalView> {
+    return this.writeBlueprint(goalId, input)
+  }
+
+  private writeBlueprint(goalId: string, input: CreateBlueprintInput | EditBlueprintInput): Promise<GoalView> {
+    return this.withWrite(async () => {
+      const view = this.goalView(goalId)
+      if (!view) throw new StoreError('not-found', `goal "${goalId}" not found`)
+      const record = prepareBlueprint(view, input, new Date().toISOString())
+      await this.domain.table('blueprints').put(blueprintKey(goalId, record.rev), record)
+      return this.goalView(goalId)!
+    })
+  }
+
+  confirmBlueprint(goalId: string, rev: number): Promise<GoalView> {
+    return this.withWrite(async () => {
+      const view = this.goalView(goalId)
+      if (!view) throw new StoreError('not-found', `goal "${goalId}" not found`)
+      checkBlueprintRevision(view, rev, false)
+      await this.domain.table('goals').put(goalId, GoalSchema.parse({ ...view.goal, confirmedBlueprintRev: rev }))
       return this.goalView(goalId)!
     })
   }

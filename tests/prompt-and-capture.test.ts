@@ -122,7 +122,7 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(started).toMatchObject({ status: 200, json: { prompted: true } })
     expect(followup).toHaveBeenCalledOnce()
     expect(await schemas(followup.mock.results[0]!.value)).toEqual([
-      'tutor_ask', 'tutor_intake', 'tutor_judge', 'tutor_map', 'tutor_state',
+      'tutor_ask', 'tutor_blueprint', 'tutor_intake', 'tutor_judge', 'tutor_map', 'tutor_state',
     ])
     expect(await schemas(ToolStep.capture(ctx.tools, ordinary))).toEqual([])
   })
@@ -155,6 +155,8 @@ describe('systemPrompt gating and dynamic context', () => {
       expect(TUTOR_PROTOCOL).toContain(verdict)
     }
     expect(TUTOR_PROTOCOL).toContain('ready-for-blueprint')
+    expect(TUTOR_PROTOCOL).toMatch(/after the summary.*tutor_blueprint.*expectedRev: 0.*same turn/)
+    expect(TUTOR_PROTOCOL).toMatch(/reuse existing concept and lesson IDs.*Preserve learner edits/)
     expect(TUTOR_PROTOCOL).toMatch(/nextFocus.*follow-up-misconception.*re-test.*Otherwise do not test it again/)
     expect(TUTOR_PROTOCOL).toMatch(/summarize/i)
     expect(TUTOR_PROTOCOL).toMatch(/never.*percentage/i)
@@ -242,6 +244,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     const summary = renderContextSnapshot(await ctx.systemPrompt.assemble({ agent: { id } as never }))
     expect(summary).not.toMatch(/Pending unanswered probe|awaiting tutor_judge|Call tutor_judge/)
     expect(summary).toContain('Next: Diagnosis is complete (learner-ended)')
+    expect(summary).toMatch(/Summarize.*tutor_blueprint.*expectedRev: 0.*same turn/)
   })
 
   it('still judges an answer captured before the learner ended diagnosis', async () => {
@@ -479,8 +482,8 @@ describe('http.ts routes and host admission', () => {
       },
     })
 
-    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end']) {
-      const method = path === '/goal' ? 'GET' : 'POST'
+    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end', '/blueprint', '/blueprint/preview', '/blueprint/edit', '/blueprint/replan', '/blueprint/confirm']) {
+      const method = path === '/goal' || path === '/blueprint' ? 'GET' : 'POST'
       expect((await invokeHttp(handler, { method, path })).status).toBe(401)
     }
     expect(prompted).toHaveLength(0)
@@ -556,6 +559,180 @@ describe('http.ts routes and host admission', () => {
       body: { sessionId: 'sess-http' },
     })
     expect(ended.status).toBe(200)
+    expect(ended.json.prompted).toBe(true)
+    expect(prompted.at(-1)).toEqual({ sessionId: 'sess-http', text: expect.stringMatching(/summarize.*draft/i) })
     expect((ended.json.view as { phase: string }).phase).toBe('ready-for-blueprint')
+  })
+})
+
+describe('learner blueprint routes', () => {
+  const sessionId = 'learner-route'
+  const a = { id: 'l-a', title: 'A', minutes: 20, conceptIds: ['a'], goal: '解释 A' }
+  const b = { id: 'l-b', title: 'B', minutes: 25, conceptIds: ['b'], goal: '解释 B' }
+  const modules = [{ id: 'm-1', title: '入门', lessons: [a, b] }]
+  const request = '把第二课拆成两节'
+  const edit = { basedOnRev: 1, ops: [{ op: 'delete-lesson', lessonId: a.id }], note: '只看第二课' }
+
+  async function prepare(locale: 'zh' | 'en' = 'zh') {
+    const { store } = await bootHarness()
+    const prompt = vi.fn(() => ({ prompted: true }))
+    const handler = createHttpHandler({ store, prompt })
+    const post = (path: string, body = {}) => invokeHttp(handler, { method: 'POST', path, peer, body: { sessionId, ...body } })
+    const get = (path: string) => invokeHttp(handler, { path, peer })
+    const { goal } = await store.createGoalForSession({ sessionId, text: '学习', locale })
+    await store.applyMapOps(goal.id, 0, [
+      { op: 'add', id: 'a', label: 'A' }, { op: 'add', id: 'b', label: 'B' }, { op: 'link', from: 'a', to: 'b' },
+    ])
+    const { probe } = await store.createProbe(goal.id, sessionId, {
+      conceptIds: ['a'], kind: 'explain', question: 'A?', intent: 'check',
+    })
+    await store.recordAnswer(goal.id, probe.id, { via: 'chat', text: '不知道', at: new Date().toISOString() })
+    await store.judgeProbe(goal.id, { probeId: probe.id, verdict: 'gap', reason: '不会' })
+    const draft = async () => {
+      await store.endDiagnosisByLearner(goal.id)
+      return store.createBlueprint(goal.id, { author: 'tutor', changeNote: '初稿', modules })
+    }
+    return { store, goalId: goal.id, prompt, post, get, draft }
+  }
+
+  it('wakes the tutor for manual diagnosis end and replan only in the draft phase', async () => {
+    const { store, goalId, post, prompt } = await prepare()
+    expect(await post('/blueprint/replan', { request })).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
+    expect(prompt).not.toHaveBeenCalled()
+    expect(await post('/diagnosis/end')).toMatchObject({
+      status: 200, json: { prompted: true, view: { phase: 'ready-for-blueprint', blueprint: null } },
+    })
+    expect(prompt).toHaveBeenCalledWith(sessionId, '我结束了诊断，请总结并起草学习路线。')
+    expect((await post('/blueprint/replan', { request })).status).toBe(400)
+    await store.createBlueprint(goalId, { author: 'tutor', changeNote: '初稿', modules })
+    for (const invalid of [' ', 'x'.repeat(501)]) {
+      expect((await post('/blueprint/replan', { request: invalid })).status).toBe(400)
+    }
+    expect(prompt).toHaveBeenCalledTimes(1)
+    expect(await post('/blueprint/replan', { request })).toEqual({ status: 200, json: { ok: true, prompted: true } })
+    expect(prompt).toHaveBeenLastCalledWith(sessionId, '请按我的要求重新调整路线：' + request)
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+    await post('/blueprint/confirm', { rev: 1 })
+    expect((await post('/blueprint/replan', { request })).status).toBe(400)
+    expect(prompt).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes through prompt failure and the original English replan request', async () => {
+    const { post, prompt, draft } = await prepare('en')
+    await draft()
+    prompt.mockImplementation(() => ({ prompted: false, reason: 'no live agent' }))
+    const request = 'x'.repeat(500)
+    expect(await post('/blueprint/replan', { request })).toEqual({
+      status: 200, json: { ok: true, prompted: false, promptReason: 'no live agent' },
+    })
+    expect(prompt).toHaveBeenCalledWith(sessionId, 'Please revise my learning route as follows: ' + request)
+  })
+
+  it('previews the same modules and warnings as saving without persisting or waking the tutor', async () => {
+    const { store, goalId, post, prompt, draft } = await prepare()
+    await draft()
+    const before = structuredClone(store.listBlueprints(goalId))
+    const input = { basedOnRev: 1, ops: [...edit.ops, { op: 'set-minutes', lessonId: b.id, minutes: 40 }] }
+    const preview = await post('/blueprint/preview', input)
+    expect(preview).toEqual({ status: 200, json: {
+      ok: true, modules: [{ ...modules[0], lessons: [{ ...b, minutes: 40 }] }],
+      warnings: [{ code: 'uncovered', path: 'modules', message: expect.stringContaining('gap') }],
+      lessonCount: 1, totalMinutes: 40,
+    } })
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+    expect(store.listBlueprints(goalId)).toEqual(before)
+    expect(prompt).not.toHaveBeenCalled()
+    const saved = await post('/blueprint/edit', input)
+    expect(saved).toMatchObject({ status: 200, json: { view: { blueprint: {
+      latestRev: 2, latest: { modules: preview.json.modules },
+      warnings: preview.json.warnings, totalMinutes: preview.json.totalMinutes,
+    } } } })
+  })
+
+  it('rejects invalid previews, stale revisions and non-draft phases without writing', async () => {
+    const { store, goalId, post, get, prompt, draft } = await prepare()
+    const input = { basedOnRev: 1, ops: edit.ops }
+    const preview = (body = input) => post('/blueprint/preview', body)
+    expect(await preview()).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
+    await draft()
+    expect((await get('/blueprint/preview')).status).toBe(405)
+    expect(await preview({ ...input, basedOnRev: 0 })).toMatchObject({ status: 409, json: { error: { code: 'revision-conflict' } } })
+    for (const [op, path] of [
+      [{ op: 'set-minutes', lessonId: a.id, minutes: 121 }, 'ops[0].minutes'],
+      [{ op: 'delete-lesson', lessonId: 'missing' }, 'ops[0].lessonId'],
+      [{ op: 'delete-module', moduleId: 'm-1' }, 'modules'],
+    ]) {
+      const invalid = { basedOnRev: 1, ops: [op] }
+      const response = await post('/blueprint/preview', invalid)
+      expect(response).toMatchObject({ status: 400, json: { error: { code: 'invalid-input', issues: [{ path }] } } })
+      expect(response).toEqual(await post('/blueprint/edit', invalid))
+    }
+    await store.confirmBlueprint(goalId, 1)
+    expect(await preview()).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+    expect(prompt).not.toHaveBeenCalled()
+  })
+
+  it('keeps warning-bearing edits, reads immutable revisions by session, and confirms only the latest', async () => {
+    const { store, goalId, get, post, prompt, draft } = await prepare()
+    const initial = await draft()
+    expect(initial.blueprint).toMatchObject({ latestRev: 1, confirmedRev: null, warnings: [], totalMinutes: 45 })
+    const edited = await post('/blueprint/edit', edit)
+    expect(edited).toMatchObject({ status: 200, json: { ok: true, view: { phase: 'blueprint-draft', blueprint: {
+      latest: { rev: 2, parentRev: 1, author: 'learner', changeNote: edit.note, modules: [{ lessons: [b] }] },
+      latestRev: 2, confirmedRev: null, totalMinutes: 25, warnings: [{ code: 'uncovered', message: expect.stringContaining('gap') }],
+      versions: [{ rev: 1, lessonCount: 2 }, { rev: 2, lessonCount: 1 }],
+    } } } })
+    expect(await get('/goal?sessionId=' + sessionId)).toEqual(edited)
+    expect(await get(`/blueprint?sessionId=${sessionId}&rev=1`)).toEqual({
+      status: 200, json: { ok: true, blueprint: initial.blueprint!.latest },
+    })
+    expect((await get(`/blueprint?sessionId=${sessionId}&rev=3`)).status).toBe(404)
+    expect((await get(`/blueprint?sessionId=${sessionId}&rev=0`)).status).toBe(400)
+    expect((await get('/blueprint?sessionId=other&rev=1')).status).toBe(404)
+    expect((await get('/blueprint/edit')).status).toBe(405)
+    expect((await post('/blueprint', { rev: 1 })).status).toBe(405)
+    expect(await post('/blueprint/edit', edit)).toMatchObject({ status: 409, json: { error: { code: 'revision-conflict' } } })
+    expect((await post('/blueprint/edit', { ...edit, basedOnRev: 0 })).status).toBe(409)
+    expect(await post('/blueprint/confirm', { rev: 1 })).toMatchObject({ status: 409, json: { error: { code: 'revision-conflict' } } })
+    expect(store.getGoal(goalId)?.confirmedBlueprintRev).toBeUndefined()
+    expect(await post('/blueprint/confirm', { rev: 2 })).toMatchObject({
+      status: 200, json: { ok: true, view: { phase: 'confirmed', goal: { confirmedBlueprintRev: 2 }, blueprint: { confirmedRev: 2 } } },
+    })
+    expect(await post('/blueprint/edit', { ...edit, basedOnRev: 2 })).toMatchObject({ status: 400, json: { error: { code: 'phase-error' } } })
+    expect((await post('/blueprint/confirm', { rev: 2 })).status).toBe(400)
+    await expect(store.createBlueprint(goalId, { author: 'tutor', basedOnRev: 2, changeNote: '', modules })).rejects.toMatchObject({ code: 'phase-error' })
+    await expect(store.updateIntake(goalId, { goal: '不同目标' }, 'learner')).rejects.toMatchObject({ code: 'phase-error' })
+    expect(store.listBlueprints(goalId)).toHaveLength(2)
+    expect(prompt).not.toHaveBeenCalled()
+  })
+
+  it('returns issues with paths for invalid inputs without partially applying operations', async () => {
+    const { store, goalId, draft, post, prompt } = await prepare()
+    const initial = await draft()
+    for (const [op, path] of [
+      [{ op: 'set-minutes', lessonId: a.id, minutes: 4 }, 'ops[0].minutes'],
+      [{ op: 'rename-lesson', lessonId: a.id, title: 'New', conceptIds: ['b'] }, 'ops[0]'],
+      [{ op: 'delete-lesson', lessonId: 'absent' }, 'ops[0].lessonId'],
+      [{ op: 'delete-module', moduleId: 'm-1' }, 'modules'],
+    ]) {
+      const response = await post('/blueprint/edit', { basedOnRev: 1, ops: [op] })
+      expect(response).toMatchObject({
+        status: 400, json: { ok: false, error: { code: 'invalid-input', issues: [{ path, message: expect.any(String) }] } },
+      })
+    }
+    expect((await post('/blueprint/edit', { ...edit, ops: [] })).status).toBe(400)
+    expect((await post('/blueprint/edit', { ...edit, note: 'x'.repeat(301) })).status).toBe(400)
+    expect((await post('/blueprint/edit', { ...edit, confirmedBlueprintRev: 1 })).status).toBe(400)
+    expect(store.goalView(goalId)).toEqual(initial)
+    expect(prompt).not.toHaveBeenCalled()
+  })
+
+  it('serializes concurrent edits so only one revision is created', async () => {
+    const { store, goalId, draft, post } = await prepare()
+    await draft()
+    const edits = await Promise.all([post('/blueprint/edit', edit), post('/blueprint/edit', edit)])
+    expect(edits.map(e => e.status).sort()).toEqual([200, 409])
+    expect(store.listBlueprints(goalId).map(b => b.rev)).toEqual([1, 2])
   })
 })

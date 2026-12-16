@@ -2,9 +2,10 @@
  * 导师工具连续失败上限（降级阶梯第 1 级）。
  *
  * - 按「会话 × 工具名」分别计数，存在内存里（宿主重启后清零）。
- * - 同一会话下同一工具任何一次成功调用都会清零。
- * - 第 3 次及之后连续失败（已重试 2 次）时，在报错末尾追加停止重试提示。
+ * - 只在同一工具成功时清零。蓝图只计校验失败，阶段或版本冲突不影响计数。
+ * - 第 3 次失败时仅首次起草会生成骨架，重排和其他工具在报错末尾追加停止重试提示。
  */
+import { BlueprintValidationError } from '../../model/blueprint.js'
 
 export const CONSECUTIVE_FAILURE_LIMIT = 3
 
@@ -42,6 +43,7 @@ export class ToolFailureGuard {
       return result
     } catch (error: unknown) {
       if (sessionId === undefined) throw error
+      if (toolName === 'tutor_blueprint' && !(error instanceof BlueprintValidationError)) throw error
       const failures = this.recordFailure(sessionId, toolName)
       if (failures >= CONSECUTIVE_FAILURE_LIMIT) {
         const base = error instanceof Error ? error.message : String(error)
