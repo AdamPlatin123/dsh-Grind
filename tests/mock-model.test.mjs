@@ -78,7 +78,7 @@ describe('mock tutor and blueprint evidence', () => {
     expect(blueprint.latest).toMatchObject({ rev: 1, author: 'tutor' })
     expect(blueprint.latest.modules).toHaveLength(2)
     expect(blueprint.latest.modules.flatMap(m => m.lessons)).toMatchObject(
-      concepts.map(c => ({ id: 'l-' + c.id, conceptIds: [c.id], goal: expect.stringMatching(/./) })))
+      concepts.map(c => ({ id: 'l-' + c.id, conceptIds: [c.id], goal: expect.stringMatching(/^(?=.*`[^`]+`).{120,200}$/) })))
   })
 
   it('recognizes three invalid calls even though the third returns a successful skeleton', async () => {

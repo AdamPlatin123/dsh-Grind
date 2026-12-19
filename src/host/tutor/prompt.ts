@@ -64,6 +64,11 @@ export function registerTutorPrompt(systemPrompt: SystemPromptLike, store: Dtuto
   }
 }
 
+/** 这个会话的导师是不是正在跑。没有 agent 注册表，或会话没有活着的 agent，都算没在跑。 */
+export function isTutorRunning(ctx: Context, sessionId: string): boolean {
+  return ctx.get('agents')?.get(sessionId as never)?.status === 'running'
+}
+
 /** 用插件自有 source 唤醒目标会话的 agent（不会唤醒其他无关会话）。 */
 export function promptSession(ctx: Context, sessionId: string | undefined, text: string): PromptResult {
   if (sessionId === undefined || sessionId.length === 0) {

@@ -12,7 +12,7 @@ import { BlueprintValidationError, schemaIssues } from '../model/blueprint.js'
 import { LocaleSchema, MAX_ANSWER_LENGTH, SAFE_KEY } from '../model/schema.js'
 import { DtutorStore, StoreError } from './store.js'
 import { guarded } from './trust-fence.js'
-import { previewBlueprint, readBlueprint, writeBlueprint } from './http-blueprint.js'
+import { previewBlueprint, readBlueprint, requestDraft, writeBlueprint } from './http-blueprint.js'
 
 export const API_PREFIX = '/diagnostic-tutor/api'
 const MAX_BODY_BYTES = 64 * 1024
@@ -34,6 +34,8 @@ export interface PromptResult {
 export interface HttpDeps {
   readonly store: DtutorStore
   readonly prompt: (sessionId: string | undefined, text: string) => PromptResult
+  /** 这个会话的导师是不是正在跑。是运行状态，不是推导结果，所以不放进 GoalView。 */
+  readonly tutorRunning: (sessionId: string) => boolean
 }
 
 const StartBodySchema = z.object({
@@ -142,7 +144,8 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
             : sessionId !== undefined
               ? (deps.store.goalViewForSession(sessionId) ?? null)
               : null
-        return sendJson(res, 200, { ok: true, view })
+        const tutorRunning = goalId === undefined && sessionId !== undefined && deps.tutorRunning(sessionId)
+        return sendJson(res, 200, { ok: true, view, tutorRunning })
       }
 
       if (subPath === '/start') {
@@ -244,6 +247,10 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
       if (subPath === '/blueprint/preview') {
         if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', 'use POST /blueprint/preview')
         return sendJson(res, 200, previewBlueprint(deps, await readJsonBody(req)))
+      }
+      if (subPath === '/blueprint/draft') {
+        if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', 'use POST /blueprint/draft')
+        return sendJson(res, 200, requestDraft(deps, await readJsonBody(req)))
       }
       if (subPath === '/blueprint/edit' || subPath === '/blueprint/confirm' || subPath === '/blueprint/replan') {
         if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', `use POST ${subPath}`)

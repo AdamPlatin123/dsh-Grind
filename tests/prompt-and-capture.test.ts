@@ -18,7 +18,7 @@ import { API_PREFIX, createHttpHandler, registerHttp, type WebServerLike } from 
 import * as diagnosticTutor from '../src/host/index.js'
 import { openDtutorStore } from '../src/host/store.js'
 import { guarded } from '../src/host/trust-fence.js'
-import { registerTutorPrompt } from '../src/host/tutor/prompt.js'
+import { isTutorRunning, registerTutorPrompt } from '../src/host/tutor/prompt.js'
 import { TUTOR_PROTOCOL, TUTOR_PROTOCOL_MARKER } from '../src/host/tutor/protocol.js'
 import { createTutorRegistry } from '../src/host/tutor/tools.js'
 import { MAX_PROBES, MIN_PROBES } from '../src/model/schema.js'
@@ -128,6 +128,13 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(await schemas(ToolStep.capture(ctx.tools, ordinary))).toEqual([])
   })
 
+  it('reads whether the tutor is running from the live agent, and treats a missing agent as not running', () => {
+    const agents = new Map([['busy', { status: 'running' }], ['rest', { status: 'idle' }]])
+    const host = (services: Record<string, unknown>) => ({ get: (name: string) => services[name] }) as unknown as Context
+    expect(['busy', 'rest', 'gone'].map((id) => isTutorRunning(host({ agents }), id))).toEqual([true, false, false])
+    expect(isTutorRunning(host({}), 'busy')).toBe(false)
+  })
+
   it('denies the host question tool only for a session with a linked learning goal', async () => {
     const { ctx, store } = await bootHarness()
     await store.createGoalForSession({ sessionId: 'sess-learning', text: 'HTTP caching', locale: 'en' })
@@ -161,6 +168,10 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(TUTOR_PROTOCOL).toMatch(/nextFocus.*follow-up-misconception.*re-test.*Otherwise do not test it again/)
     expect(TUTOR_PROTOCOL).toMatch(/summarize/i)
     expect(TUTOR_PROTOCOL).toMatch(/never.*percentage/i)
+    // 不叠加别的教学技能；课时目标写短；不承诺还没有的逐课教学
+    expect(TUTOR_PROTOCOL).toMatch(/protocol is complete.*not load or follow any other skill/)
+    expect(TUTOR_PROTOCOL).toMatch(/lesson `goal` to one or two short sentences.*80 Chinese characters.*50 English words/)
+    expect(TUTOR_PROTOCOL).toMatch(/Lesson-by-lesson teaching is not available.*Never say that lessons will start/)
     expect(TUTOR_PROTOCOL.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(1200)
   })
 })
@@ -291,6 +302,7 @@ describe('learner messages at inbox, pre-step and turn boundaries', () => {
     const handler = createHttpHandler({
       store,
       prompt: () => ({ prompted: true }),
+      tutorRunning: () => false,
     })
 
     const sendLearnerMsg = (sessionId: string, id: string, text: string): void => {
@@ -413,7 +425,7 @@ describe('http.ts routes and host admission', () => {
   it('rejects a late option click without waking the tutor after the learner ends diagnosis', async () => {
     const { store } = await bootHarness()
     const prompt = vi.fn(() => ({ prompted: true }))
-    const handler = createHttpHandler({ store, prompt })
+    const handler = createHttpHandler({ store, prompt, tutorRunning: () => false })
     const sessionId = 'sess-late'
     const { goal } = await store.createGoalForSession({ sessionId, text: 'HTTP', locale: 'en' })
     await store.applyMapOps(goal.id, 0, [{ op: 'add', id: 'etag', label: 'ETag' }])
@@ -435,7 +447,7 @@ describe('http.ts routes and host admission', () => {
     const { ctx, store } = await bootHarness()
     ctx.effect(() => registerTutorPrompt(ctx.systemPrompt, store))
     const prompt = vi.fn(() => ({ prompted: true }))
-    const handler = createHttpHandler({ store, prompt })
+    const handler = createHttpHandler({ store, prompt, tutorRunning: () => false })
     const goal = '理解浏览器缓存'
     const background = `写过简单的 REST API。${'旧项目背景。'.repeat(40)}`
     const started = await invokeHttp(handler, {
@@ -457,7 +469,7 @@ describe('http.ts routes and host admission', () => {
     const { store } = await bootHarness()
     const prompt = vi.fn(() => ({ prompted: true }))
     const register = vi.fn<WebServerLike['register']>(() => () => {})
-    registerHttp({ register }, { store, prompt })
+    registerHttp({ register }, { store, prompt, tutorRunning: () => false })
     const [route] = register.mock.calls[0]!
     expect(route).toMatchObject({ kind: 'prefix', path: API_PREFIX, auth: 'required' })
 
@@ -481,9 +493,10 @@ describe('http.ts routes and host admission', () => {
         prompted.push({ sessionId, text })
         return { prompted: true }
       },
+      tutorRunning: (sessionId) => sessionId === 'sess-http',
     })
 
-    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end', '/blueprint', '/blueprint/preview', '/blueprint/edit', '/blueprint/replan', '/blueprint/confirm']) {
+    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end', '/blueprint', '/blueprint/preview', '/blueprint/edit', '/blueprint/draft', '/blueprint/replan', '/blueprint/confirm']) {
       const method = path === '/goal' || path === '/blueprint' ? 'GET' : 'POST'
       expect((await invokeHttp(handler, { method, path })).status).toBe(401)
     }
@@ -491,7 +504,7 @@ describe('http.ts routes and host admission', () => {
 
     const readOk = await invokeHttp(handler, { peer, path: '/goal?sessionId=s1' })
     expect(readOk.status).toBe(200)
-    expect(readOk.json).toEqual({ ok: true, view: null })
+    expect(readOk.json).toEqual({ ok: true, view: null, tutorRunning: false })
 
     const started = await invokeHttp(handler, {
       method: 'POST',
@@ -514,6 +527,12 @@ describe('http.ts routes and host admission', () => {
     expect(rebind.status).toBe(409)
 
     const goalId = ((started.json.view as { goal: { id: string } }).goal.id)
+    // 按会话读时告诉白板导师在不在跑；按目标读没有对应的会话，一律算没在跑
+    expect((await invokeHttp(handler, { peer, path: '/goal?sessionId=sess-http' })).json)
+      .toMatchObject({ ok: true, view: { goal: { id: goalId } }, tutorRunning: true })
+    expect((await invokeHttp(handler, { peer, path: `/goal?goalId=${goalId}` })).json)
+      .toMatchObject({ ok: true, view: { goal: { id: goalId } }, tutorRunning: false })
+
     await store.applyMapOps(goalId, 0, [{ op: 'add', id: 'etag', label: 'ETag' }])
     const { probe } = await store.createProbe(goalId, 'sess-http', {
       conceptIds: ['etag'],
@@ -577,7 +596,8 @@ describe('learner blueprint routes', () => {
   async function prepare(locale: 'zh' | 'en' = 'zh') {
     const { store } = await bootHarness()
     const prompt = vi.fn(() => ({ prompted: true }))
-    const handler = createHttpHandler({ store, prompt })
+    const tutorRunning = vi.fn((_sessionId: string): boolean => false)
+    const handler = createHttpHandler({ store, prompt, tutorRunning })
     const post = (path: string, body = {}) => invokeHttp(handler, { method: 'POST', path, peer, body: { sessionId, ...body } })
     const get = (path: string) => invokeHttp(handler, { path, peer })
     const { goal } = await store.createGoalForSession({ sessionId, text: '学习', locale })
@@ -593,8 +613,49 @@ describe('learner blueprint routes', () => {
       await store.endDiagnosisByLearner(goal.id)
       return store.createBlueprint(goal.id, { author: 'tutor', changeNote: '初稿', modules })
     }
-    return { store, goalId: goal.id, prompt, post, get, draft }
+    return { store, goalId: goal.id, prompt, tutorRunning, post, get, draft }
   }
+
+  it.each([
+    ['zh', '请总结诊断并起草学习路线。'],
+    ['en', 'Please summarize the diagnosis and draft my learning route.'],
+  ] as const)('asks for a first draft in %s only after diagnosis and before any blueprint exists', async (locale, text) => {
+    const { store, goalId, post, get, prompt } = await prepare(locale)
+    const refused = { status: 400, json: { ok: false, error: { code: 'phase-error' } } }
+    // 还在诊断
+    expect(await post('/blueprint/draft')).toMatchObject(refused)
+    await store.endDiagnosisByLearner(goalId)
+    expect(prompt).not.toHaveBeenCalled()
+    expect(await post('/blueprint/draft')).toEqual({ status: 200, json: { ok: true, prompted: true } })
+    expect(prompt.mock.calls).toEqual([[sessionId, text]])
+    // 没叫到导师时原样带回原因
+    prompt.mockImplementation(() => ({ prompted: false, reason: 'no live agent' }))
+    expect(await post('/blueprint/draft')).toEqual({
+      status: 200, json: { ok: true, prompted: false, promptReason: 'no live agent' },
+    })
+    // 已有大纲、已确认之后都不再收
+    await store.createBlueprint(goalId, { author: 'tutor', changeNote: '初稿', modules })
+    expect(await post('/blueprint/draft')).toMatchObject(refused)
+    await store.confirmBlueprint(goalId, 1)
+    expect(await post('/blueprint/draft')).toMatchObject(refused)
+    expect(prompt).toHaveBeenCalledTimes(2)
+    expect((await get('/blueprint/draft')).status).toBe(405)
+  })
+
+  it('does not message a tutor that is already running, and refuses unlinked sessions or extra fields', async () => {
+    const { store, goalId, post, prompt, tutorRunning } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    tutorRunning.mockReturnValue(true)
+    expect(await post('/blueprint/draft')).toEqual({ status: 200, json: { ok: true, prompted: true } })
+    expect(tutorRunning).toHaveBeenLastCalledWith(sessionId)
+    expect(await post('/blueprint/draft', { sessionId: 'unlinked' })).toMatchObject({
+      status: 404, json: { error: { code: 'not-found' } },
+    })
+    expect(await post('/blueprint/draft', { request })).toMatchObject({
+      status: 400, json: { error: { code: 'invalid-input' } },
+    })
+    expect(prompt).not.toHaveBeenCalled()
+  })
 
   it('wakes the tutor for manual diagnosis end and replan only in the draft phase', async () => {
     const { store, goalId, post, prompt } = await prepare()
@@ -751,7 +812,7 @@ describe('learner blueprint routes', () => {
       latestRev: 2, confirmedRev: null, totalMinutes: 25, warnings: [{ code: 'uncovered', message: expect.stringContaining('gap') }],
       versions: [{ rev: 1, lessonCount: 2 }, { rev: 2, lessonCount: 1 }],
     } } } })
-    expect(await get('/goal?sessionId=' + sessionId)).toEqual(edited)
+    expect(await get('/goal?sessionId=' + sessionId)).toEqual({ status: 200, json: { ...edited.json, tutorRunning: false } })
     expect(await get(`/blueprint?sessionId=${sessionId}&rev=1`)).toEqual({
       status: 200, json: { ok: true, blueprint: initial.blueprint!.latest },
     })

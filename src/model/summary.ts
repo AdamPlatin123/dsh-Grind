@@ -9,7 +9,7 @@ import { INTAKE_FIELDS, MIN_PROBES } from './schema.js'
 /** 每个工具返回值里附带的一句话下一步提示。 */
 export function nextHint(view: GoalView): string {
   if (view.phase === 'confirmed') {
-    return 'Blueprint is confirmed by the learner. Do not modify intake or ask diagnostic probes.'
+    return 'Blueprint is confirmed by the learner. Do not modify intake or ask diagnostic probes. If the learner asks to start a lesson, say honestly in one sentence that lesson-by-lesson teaching is not available yet, and offer to answer questions in ordinary chat.'
   }
   const pending = view.unjudgedProbe ? `Call tutor_judge for ${view.unjudgedProbe.id} first. ` : ''
   if (view.phase === 'ready-for-blueprint') {

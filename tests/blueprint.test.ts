@@ -376,6 +376,13 @@ describe('blueprint projection and state summary', () => {
     expect(nextHint(draft)).toBe(`Call tutor_judge for p-last first. ${usual}`)
   })
 
+  it('tells the tutor that lesson-by-lesson teaching is not available once the route is confirmed', () => {
+    const map = { v: 1 as const, goalId: goal.id, rev: 1, concepts: view.concepts, edges: [edge], updatedAt: now }
+    const confirmed = deriveGoalView({ goal: { ...goal, confirmedBlueprintRev: 1 }, map, probes: [], blueprints: [version] })
+    expect(confirmed.phase).toBe('confirmed')
+    expect(nextHint(confirmed)).toMatch(/confirmed by the learner.*lesson-by-lesson teaching is not available yet.*ordinary chat/)
+  })
+
   it.each(['tutor', 'learner', 'fallback'] as const)('describes the latest %s draft and waits for a request', author => {
     const map = { v: 1 as const, goalId: goal.id, rev: 1, concepts: view.concepts, edges: [edge], updatedAt: now }
     const latest = { ...version, parentRev: 1, rev: 2, author, changeNote: 'Only one', modules: [modules[1]!] }

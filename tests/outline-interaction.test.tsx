@@ -2,7 +2,8 @@
 /**
  * 大纲区和「结束诊断」的交互：把整块白板（`BoardView`）挂到 jsdom 里，真的点击、输入、按回车。
  *
- * 宿主用假的 `fetch` 代替：`GET /goal` 立刻返回 `server.view`；其他请求先挂起，由测试决定什么时候、怎么回，
+ * 宿主用假的 `fetch` 代替：`GET /goal` 立刻返回 `server.view` 和 `server.tutorRunning`（不设就不给这个字段，
+ * 界面按导师在跑处理）；其他请求先挂起，由测试决定什么时候、怎么回，
  * 这样才能摆出「请求还没回来时又发生了别的事」。试算结果用宿主同一个 `applyLearnerOps` 算，不是编的。
  */
 import { act } from 'react'
@@ -10,13 +11,13 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { refreshGoal, resetClientStoreForTests } from '../src/client/data.js'
+import { refreshGoal, resetClientStoreForTests } from '../src/client/goal-store.js'
 import { fill, getLocale, getText, setLocale } from '../src/client/text.js'
 import { BoardView } from '../src/client/views/board.js'
 import { applyLearnerOps, blueprintStats } from '../src/model/blueprint.js'
 import type { GoalView } from '../src/model/derive.js'
 import type { Blueprint, LearnerOp } from '../src/model/schema.js'
-import { goalView, record, TUTOR_MODULES, V1 } from './outline-fixtures.js'
+import { goalView, record, TUTOR_MODULES, V1, V2 } from './outline-fixtures.js'
 
 const SESSION = 'sess-1'
 const copy = getText('zh')
@@ -38,13 +39,18 @@ interface Sent {
   readonly reply: (status: number, body: unknown) => void
 }
 
-const server: { view: GoalView; sent: Sent[]; waiting: Sent[] } = { view: goalView([V1]), sent: [], waiting: [] }
+const server: { view: GoalView; tutorRunning: boolean | undefined; sent: Sent[]; waiting: Sent[] } = {
+  view: goalView([V1]), tutorRunning: undefined, sent: [], waiting: [],
+}
 
 function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   const path = url.replace('/diagnostic-tutor/api', '')
   const response = (status: number, body: unknown): Response =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-  if (path.startsWith('/goal?')) return Promise.resolve(response(200, { ok: true, view: server.view }))
+  // JSON 里没有 undefined，不设 tutorRunning 就等于宿主没给这个字段
+  if (path.startsWith('/goal?')) {
+    return Promise.resolve(response(200, { ok: true, view: server.view, tutorRunning: server.tutorRunning }))
+  }
   return new Promise((resolve) => {
     const request: Sent = {
       path,
@@ -143,6 +149,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
   setLocale('zh')
+  server.tutorRunning = undefined
   server.sent = []
   server.waiting = []
   host = document.body.appendChild(document.createElement('div'))
@@ -252,6 +259,10 @@ describe('editing: trying out changes', () => {
     expect(message()).toBe(copy.conflictNotice)
     expect(meta()).toContain(fill(copy.outlineDraftRev, { rev: 2 }))
     expect(find('.dt2-ol-table input')).toBeNull()
+    // 冲突说明不是重排提示：又来一版也不会自己消失
+    await boardRefreshes(goalView([V1, T2, T3]))
+    expect(message()).toBe(copy.conflictNotice)
+    await boardRefreshes(goalView([V1, T2]))
     // 冲突后能在新版本上接着改
     await click('edit-outline')
     expect(message()).toBeUndefined()
@@ -344,6 +355,45 @@ describe('editing: while a replan request is being sent', () => {
   })
 })
 
+describe('the “sent to the tutor” message', () => {
+  const REPLAN = '/blueprint/replan'
+
+  beforeEach(async () => {
+    await mount(goalView([V1]))
+    await click('open-replan')
+    await act(async () => { write(get<HTMLTextAreaElement>('[data-dt2-replan] textarea'), '每课短一点') })
+    await click('send-replan')
+  })
+
+  it('stays until the new version shows up, then goes away by itself', async () => {
+    await reply(REPLAN, 200, { ok: true, prompted: true })
+    expect(message()).toBe(copy.replanSent)
+    // 版本没变的刷新（轮询）不收
+    await boardRefreshes(goalView([V1]))
+    expect(message()).toBe(copy.replanSent)
+    await boardRefreshes(goalView([V1, T2]))
+    expect(message()).toBeUndefined()
+    expect(meta()).toContain(fill(copy.outlineDraftRev, { rev: 2 }))
+  })
+
+  it('stays when the learner saves a version elsewhere, until the tutor’s version shows up', async () => {
+    await reply(REPLAN, 200, { ok: true, prompted: true })
+    // 学习者在右侧栏镜像里自己存了一版，导师还没写回
+    await boardRefreshes(goalView([V1, V2]))
+    expect(meta()).toContain(fill(copy.outlineDraftRev, { rev: 2 }))
+    expect(message()).toBe(copy.replanSent)
+    await boardRefreshes(goalView([V1, V2, T3]))
+    expect(meta()).toContain(fill(copy.outlineDraftRev, { rev: 3 }))
+    expect(message()).toBeUndefined()
+  })
+
+  it('does not linger when the new version lands before the request returns', async () => {
+    await boardRefreshes(goalView([V1, T2]))
+    await reply(REPLAN, 200, { ok: true, prompted: true })
+    expect(message()).toBeUndefined()
+  })
+})
+
 describe('editing: the tutor writes a new version meanwhile', () => {
   beforeEach(async () => {
     await mount(goalView([V1]))
@@ -407,6 +457,7 @@ describe('confirming', () => {
     expect(message()).toBeUndefined()
     expect(get('[data-dt2-outline]').dataset.dt2Outline).toBe('confirmed')
     expect(find('[data-dt2-confirm-step]')).toBeNull()
+    expect(get('[data-dt2-confirmed-note]').textContent).toBe(copy.confirmedNote)
   })
 
   it('closes the confirm step when a new version arrives, so an unseen version can’t be confirmed', async () => {
@@ -488,6 +539,80 @@ describe('cell inputs', () => {
   })
 })
 
+/* ------------------------------------------------------------- 还没有大纲 */
+
+const DRAFT = '/blueprint/draft'
+const draftNotice = () => find('[data-dt2-draft-notice]')?.textContent
+/** 脉冲动画那一行：只有导师真的在跑才出现。 */
+const working = () => find('.dt2-ol-drafting.dt2-pulse')?.textContent
+const askButton = () => find<HTMLButtonElement>('[data-dt2-action="request-draft"]')
+
+describe('no outline yet and the tutor is not running', () => {
+  const READY = goalView([])
+  const idle = () => find('[data-dt2-draft-idle]')?.textContent
+
+  beforeEach(async () => {
+    server.tutorRunning = false
+    await mount(READY)
+  })
+
+  it('asks for a draft once, then shows the drafting line right away', async () => {
+    expect(idle()).toBe(copy.outlineNotDrafted)
+    expect(working()).toBeUndefined()
+    await click('request-draft')
+    expect(button('request-draft').disabled).toBe(true)
+    expect(server.sent.map((r) => [r.path, r.body])).toEqual([[DRAFT, { sessionId: SESSION }]])
+    await reply(DRAFT, 200, { ok: true, prompted: true })
+    expect(working()).toBe(copy.outlineDrafting)
+    expect(idle()).toBeUndefined()
+    expect(askButton()).toBeNull()
+    // 导师跑完还是没起草：如实说，并能再请一次
+    await boardRefreshes(READY)
+    expect(idle()).toBe(copy.outlineNotDrafted)
+    expect(button('request-draft').disabled).toBe(false)
+    await boardRefreshes(goalView([V1]))
+    expect(get('[data-dt2-outline]').dataset.dt2Outline).toBe('blueprint-draft')
+    expect(askButton()).toBeNull()
+  })
+
+  it('says what to do when the tutor couldn’t be reached, until the tutor runs', async () => {
+    await click('request-draft')
+    await reply(DRAFT, 200, { ok: true, prompted: false, promptReason: 'no live agent' })
+    expect(draftNotice()).toBe(copy.draftNotPrompted)
+    expect(host.textContent).not.toContain('no live agent')
+    expect(button('request-draft').disabled).toBe(false)
+    // 学习者在对话里发了一句，导师跑起来了
+    server.tutorRunning = true
+    await boardRefreshes(READY)
+    expect(draftNotice()).toBeUndefined()
+    expect(working()).toBe(copy.outlineDrafting)
+    expect(askButton()).toBeNull()
+    // 之后停下来，也不会翻出旧说明
+    server.tutorRunning = false
+    await boardRefreshes(READY)
+    expect(draftNotice()).toBeUndefined()
+    expect(idle()).toBe(copy.outlineNotDrafted)
+  })
+
+  it('moves on to the latest state when a draft already exists', async () => {
+    await click('request-draft')
+    server.view = goalView([V1])
+    await refuse(DRAFT, 'phase-error')
+    expect(get('[data-dt2-outline]').dataset.dt2Outline).toBe('blueprint-draft')
+    expect(host.textContent).not.toContain('English:')
+  })
+
+  it('reports any other failure and lets the learner try again', async () => {
+    await click('request-draft')
+    await reply(DRAFT, 500, { ok: false, error: { code: 'internal-error', message: 'disk full' } })
+    expect(get('[role="alert"]').textContent).toBe('disk full')
+    expect(idle()).toBe(copy.outlineNotDrafted)
+    await click('request-draft')
+    expect(find('[role="alert"]')).toBeNull()
+    expect(server.sent.filter((r) => r.path === DRAFT)).toHaveLength(2)
+  })
+})
+
 /* ------------------------------------------------------------- 结束诊断 */
 
 describe('ending the diagnosis', () => {
@@ -495,7 +620,6 @@ describe('ending the diagnosis', () => {
   const ENDED = goalView([])
   const DIAGNOSING: GoalView = { ...ENDED, phase: 'diagnosing', diagnosisComplete: false }
   delete (DIAGNOSING as { diagnosisCompleteReason?: unknown }).diagnosisCompleteReason
-  const draftNotice = () => find('[data-dt2-draft-notice]')?.textContent
 
   beforeEach(async () => {
     await mount(DIAGNOSING)
@@ -516,6 +640,28 @@ describe('ending the diagnosis', () => {
     await boardRefreshes(goalView([V1]))
     expect(draftNotice()).toBeUndefined()
     expect(get('[data-dt2-outline]').dataset.dt2Outline).toBe('blueprint-draft')
+  })
+
+  it('offers the request button under the notice, and drops the notice once the tutor runs', async () => {
+    await reply(END, 200, { ok: true, view: ENDED, prompted: false })
+    expect(draftNotice()).toBe(copy.draftNotPrompted)
+    expect(askButton()).not.toBeNull()
+    server.tutorRunning = true
+    await boardRefreshes(ENDED)
+    expect(draftNotice()).toBeUndefined()
+    expect(working()).toBe(copy.outlineDrafting)
+    expect(askButton()).toBeNull()
+  })
+
+  it('lets the learner ask for a draft when the diagnosis had already ended and nobody is drafting', async () => {
+    server.view = ENDED
+    server.tutorRunning = false
+    await refuse(END, 'phase-error')
+    expect(draftNotice()).toBe(copy.diagnosisAlreadyEnded)
+    await click('request-draft')
+    await reply(DRAFT, 200, { ok: true, prompted: true })
+    expect(draftNotice()).toBeUndefined()
+    expect(working()).toBe(copy.outlineDrafting)
   })
 
   it('rewords the notice when the learner switches language', async () => {

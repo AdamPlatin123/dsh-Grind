@@ -15,7 +15,7 @@ import type {
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { useBoardSignal, useGoalState } from '../data.js'
+import { useBoardSignal, useGoalState } from '../goal-store.js'
 import type { HostUiSessionService } from '../host-types.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'

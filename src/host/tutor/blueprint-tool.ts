@@ -44,7 +44,8 @@ function result(view: GoalView) {
     ? `The program saved a skeleton draft (rev ${rev}). Tell the learner in one sentence that this program-generated draft can be edited on the board or replanned by the tutor. Do not call tutor_blueprint again unless the learner makes a new request. Stop and wait.`
     : 'Explain the ordering in one or two sentences. Invite the learner to review, edit and confirm on the board, then stop and wait.'
   return {
-    ok: true, rev, author, moduleCount: modules.length, lessonCount: versions.at(-1)!.lessonCount,
+    // 分支会话会带走旧对话，卡片靠 goalId 认出自己是不是白板上这个目标的
+    ok: true, goalId: view.goal.id, rev, author, moduleCount: modules.length, lessonCount: versions.at(-1)!.lessonCount,
     totalMinutes, warnings, warningCount: warnings.length, next,
   }
 }

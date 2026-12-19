@@ -7,9 +7,12 @@ const outline = '[data-dt2-board="embedded"] [data-dt2-outline]'
 const meta = `${outline} [data-dt2-outline-meta]`
 const action = name => `${outline} [data-dt2-action="${name}"]`
 const row = id => `${outline} [data-dt2-lesson="${id}"]`
+// 每课的第二行：目标；编辑模式下还有知识点标签和上移、下移、删除。
+const goalRow = id => `${outline} [data-dt2-lesson-goal="${id}"]`
 const request = '请按前置关系恢复完整课序和删掉的课，把第一课改为 25 分钟。'
 
 // 只取表格上实际展示的字段。逐模块、逐课比较也能识别跨模块移动和标签错位。
+// 知识点标签查看时在第一行，编辑时在第二行，两行都找。
 function table(page) {
   return page.eval(sel => {
     const root = document.querySelector(sel)
@@ -21,16 +24,41 @@ function table(page) {
           ?? lesson.querySelector('.dt2-ol-lesson-title')?.textContent,
         minutes: Number.parseInt(lesson.querySelector('input[type="number"]')?.value
           ?? lesson.querySelector('.dt2-ol-min')?.textContent, 10),
-        conceptIds: [...lesson.querySelectorAll('[data-dt2-concept-tag]')].map(tag => tag.dataset.dt2ConceptTag),
+        conceptIds: [lesson, mod.querySelector(`[data-dt2-lesson-goal="${lesson.dataset.dt2Lesson}"]`)]
+          .flatMap(tr => [...tr?.querySelectorAll('[data-dt2-concept-tag]') ?? []])
+          .map(tag => tag.dataset.dt2ConceptTag),
       })),
     }))
   }, outline)
 }
 
-function expectedTable(modules) {
+// 查看时行内代码渲染成 <code>，读到的课名没有反引号；编辑时输入框里是原文。规则同 rich-text.tsx。
+const rendered = title => title.replace(/(?<!`)`([^`\r\n]+)`(?!`)/g, '$1')
+
+function expectedTable(modules, { editing = false } = {}) {
   return modules.map(m => ({
-    id: m.id, lessons: m.lessons.map(({ id, title, minutes, conceptIds }) => ({ id, title, minutes, conceptIds })),
+    id: m.id,
+    lessons: m.lessons.map(({ id, title, minutes, conceptIds }) => (
+      { id, title: editing ? title : rendered(title), minutes, conceptIds }
+    )),
   }))
+}
+
+// 目标再长，编辑模式的课名也要看得全，表格不横向滚动。
+async function checkEditLayout(page, signal) {
+  await target(page, `${outline} [data-dt2-lesson] .dt2-ol-title input`, signal, false)
+  const { widths, overflow } = await page.eval(sel => {
+    const root = document.querySelector(sel)
+    const scroll = root.querySelector('.dt2-ol-scroll')
+    return {
+      widths: [...root.querySelectorAll('[data-dt2-lesson] .dt2-ol-title input')]
+        .map(input => Math.round(input.getBoundingClientRect().width)),
+      overflow: scroll.scrollWidth - scroll.clientWidth,
+    }
+  }, outline)
+  assert.ok(widths.length > 0 && Math.min(...widths) >= 200, `课名输入框太窄：${widths.join('、')}px`)
+  assert.ok(overflow <= 0, `编辑表格横向溢出 ${overflow}px`)
+  return { titleInputMin: Math.min(...widths), overflow }
 }
 
 async function checkCard(page, rev, signal) {
@@ -63,6 +91,7 @@ async function editLessons(page, journal, signal, blueprint, previews) {
   const last = expected.at(-1).lessons.at(-1)
   assert.notEqual(first.id, last.id, '至少需要两课才能下移和删除')
   await target(page, action('edit-outline'), signal)
+  const layout = await checkEditLayout(page, signal)
 
   async function preview(step) {
     const n = previews.length + 1
@@ -75,7 +104,7 @@ async function editLessons(page, journal, signal, blueprint, previews) {
       return Number(status?.textContent.match(/\d+/)?.[0]) === n
         && Boolean(root.querySelector('[data-dt2-action="save-version"]:enabled'))
     }, outline, n), `${step}试算完成`, signal, 15000)
-    assert.deepEqual(await table(page), expectedTable(expected), `${step}后表格与预期不符`)
+    assert.deepEqual(await table(page), expectedTable(expected, { editing: true }), `${step}后表格与预期不符`)
     const { blueprint: stored } = await goalView(page, journal.id)
     previews.push({ step, rev: stored.latestRev })
     assert.equal(stored.latestRev, blueprint.latestRev, `${step}试算写入了 v${stored.latestRev}`)
@@ -91,7 +120,7 @@ async function editLessons(page, journal, signal, blueprint, previews) {
   await pressEnter(page)
   await preview('改时长')
 
-  await target(page, `${row(first.id)} [data-dt2-op="down"]`, signal)
+  await target(page, `${goalRow(first.id)} [data-dt2-op="down"]`, signal)
   const source = expected[0].lessons
   source.shift()
   if (source.length) source.splice(1, 0, first)
@@ -102,12 +131,12 @@ async function editLessons(page, journal, signal, blueprint, previews) {
   }
   await preview('下移')
 
-  await target(page, `${row(last.id)} [data-dt2-op="delete"]`, signal)
+  await target(page, `${goalRow(last.id)} [data-dt2-op="delete"]`, signal)
   const tail = expected.at(-1).lessons
   tail.splice(tail.indexOf(last), 1)
   if (!tail.length) expected.pop()
   await preview('删除')
-  return expected
+  return { expected, layout }
 }
 
 async function nextVersion(page, sessionId, signal, before, author) {
@@ -157,8 +186,8 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
     step = 'previewNoWrite'
     const previews = []
     checks[step].previews = previews
-    const expected = await editLessons(page, journal, signal, blueprint, previews)
-    checks[step] = { status: 'passed', previews }
+    const { expected, layout } = await editLessons(page, journal, signal, blueprint, previews)
+    checks[step] = { status: 'passed', previews, layout }
 
     step = 'learnerEdit'
     await click('save-version')
@@ -180,6 +209,9 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
       assert.equal(journal.end.kind, 'completed')
       const revised = await nextVersion(page, journal.id, signal, saved.rev, 'tutor')
       finalRev = revised.rev
+      // 新版本已经上屏，「已发给导师，新版本会出现在这里」就该收掉
+      await until(() => page.eval(sel => document.querySelector(sel) === null, `${outline} [data-dt2-outline-message]`),
+        '重排提示收掉', signal, 5000)
       await checkCard(page, finalRev, signal)
       checks[step] = { status: 'passed', rev: finalRev, author: revised.author, request }
     }
@@ -193,6 +225,7 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
     assert.equal(confirmed.blueprint.latestRev, finalRev)
     assert.equal(confirmed.blueprint.confirmedRev, finalRev)
     assert.equal(await page.eval(sel => document.querySelector(sel) === null, action('edit-outline')), true, '确认后仍有编辑按钮')
+    await target(page, `${outline} [data-dt2-confirmed-note]`, signal, false)
     await shot('05-confirmed.png')
     checks[step] = { status: 'passed', confirmedRev: finalRev }
   } catch (error) {

@@ -1,26 +1,30 @@
 /**
- * 白板上的课程大纲区（M2）：起草中的占位、表头信息条、骨架说明、规则提示、表格、修改、请导师重排、
- * 版本历史和确认（后三块的展示在 `outline-panels.tsx`）。
+ * 白板上的课程大纲区（M2）：表头信息条、骨架说明、规则提示、表格、修改、请导师重排、版本历史和确认
+ * （后三块的展示在 `outline-panels.tsx`）。还没有大纲时的占位在 `outline-drafting.tsx`。
  *
  * - 只显示服务端给的 `view.blueprint`。修改时本地只累积 `LearnerOp` 列表，每次改动都用全部 ops 调试算接口，
  *   表格和提示都用试算结果渲染；界面不自己推导改动后的大纲，也不自己算规则。
  * - 同一时间只跑一个请求，期间表格锁住。改动按顺序试算，有一项被拒就停下：它和排在后面的都不保留，
  *   说明写在那一行下面。保存、确认、重排期间不收改动，免得事后重放。
  * - 修改和确认都锁定点下时看到的版本号。后台来了新版本，就收起确认、提示重看；没保存的改动作废并说明。
- * - 提示只是提醒，不拦确认。确认要先经过一步内联确认；`confirmed` 阶段整块只读，隐藏所有修改入口。
+ * - 提示只是提醒，不拦确认。确认要先经过一步内联确认；`confirmed` 阶段整块只读，隐藏所有修改入口，
+ *   原来放按钮的地方写一行说明：路线已确认、接下来能做什么。
  */
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import type { Blueprint, LearnerOp } from '../../model/schema.js'
-import { ApiError, refreshGoal } from '../data.js'
 import type { BlueprintPreview } from '../data-blueprint.js'
 import { confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, replanBlueprint } from '../data-blueprint.js'
-import { authorLabel, durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
+import { refreshGoal } from '../goal-store.js'
+import { ApiError } from '../request.js'
+import { authorLabel,durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
+import { OutlineDrafting } from './outline-drafting.js'
 import { issueText, opRowId, warningTexts } from './outline-ops.js'
 import { ConfirmPanel, ReplanPanel, VersionHistory } from './outline-panels.js'
 import { OutlineTable } from './outline-table.js'
+import { InlineRichText } from './rich-text.js'
 
 /** 大纲区的界面状态。测试和预览可以用 `initialUi` 直接给出初始状态（例如编辑中、带着试算结果）。 */
 export interface OutlineUi {
@@ -35,7 +39,8 @@ export interface OutlineUi {
   readonly replanText: string
   /** 等待二次确认的版本（点「确认这条路线」时锁定）；null 表示没在确认。 */
   readonly confirmingRev: number | null
-  readonly message: { readonly tone: 'error' | 'info'; readonly text: string } | null
+  /** `sentAtRev` 只有「已发给导师」这条提示带：发送时的最新版本号。之后来了不是学习者存的版本，就收掉提示。 */
+  readonly message: { readonly tone: 'error' | 'info'; readonly text: string; readonly sentAtRev?: number } | null
   readonly rowError: { readonly id: string; readonly text: string } | null
 }
 
@@ -44,9 +49,11 @@ const IDLE: OutlineUi = {
   replanOpen: false, replanText: '', confirmingRev: null, message: null, rowError: null,
 }
 
-export function OutlineSection({ sessionId, view, draftNotice = null, initialUi }: {
+export function OutlineSection({ sessionId, view, tutorRunning = true, draftNotice = null, initialUi }: {
   readonly sessionId: string
   readonly view: GoalView
+  /** 导师是不是正在跑；只影响还没有大纲时的占位。 */
+  readonly tutorRunning?: boolean
   /** 没能自动叫到导师等情况的说明，优先于待判和起草提示。 */
   readonly draftNotice?: string | null
   readonly initialUi?: Partial<OutlineUi>
@@ -78,6 +85,10 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
   // 锁定的版本过时了就放手。自己的请求没回来时先不判断：新版本可能正是刚保存的那一版。
   useEffect(() => {
     if (busy || latestRev === undefined) return
+    // 学习者自己在别处（例如右侧栏镜像）又存了一版，不算导师的回应，提示留着
+    const sentAtRev = ui.message?.sentAtRev
+    const answered = sentAtRev !== undefined && bp?.versions.some((v) => v.rev > sentAtRev && v.author !== 'learner')
+    if (answered) patch({ message: null })
     const stale = (rev: number | null): boolean => rev !== null && (!draft || rev !== latestRev)
     const info = (text: string): Partial<OutlineUi> => (
       { message: { tone: 'info', text: draft ? text : copy.phaseChangedNotice } }
@@ -90,15 +101,7 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
   }, [busy, latestRev, draft])
 
   if (bp === null) {
-    const status = view.unjudgedProbe ? copy.outlineReviewing : copy.outlineDrafting
-    return (
-      <section className="dt2-outline" data-dt2-outline={view.phase}>
-        <h2 className="dt2-title">{copy.outlineTitle}</h2>
-        {draftNotice === null
-          ? <p className="dt2-ol-drafting dt2-pulse" role="status">{status}</p>
-          : <p className="dt2-ol-notice" role="status" data-dt2-draft-notice="">{draftNotice}</p>}
-      </section>
-    )
+    return <OutlineDrafting sessionId={sessionId} view={view} tutorRunning={tutorRunning} notice={draftNotice} />
   }
 
   /** 版本冲突、阶段变了：放弃本地改动并刷新；其余按出错的字段给本地化说明。还在排队的改动一律不再重放。 */
@@ -163,7 +166,7 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
     const res = await replanBlueprint(sessionId, ui.replanText.trim())
     const reason = res.promptReason ? fill(copy.reasonSuffix, { reason: res.promptReason }) : ''
     patch(res.prompted
-      ? { replanOpen: false, replanText: '', message: { tone: 'info', text: copy.replanSent } }
+      ? { replanOpen: false, replanText: '', message: { tone: 'info', text: copy.replanSent, sentAtRev: bp.latestRev } }
       : { message: { tone: 'info', text: copy.replanNotPrompted + reason } })
   })
 
@@ -224,7 +227,7 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
       {notes.length > 0 && (
         <div className="dt2-ol-warnings" data-dt2-warnings={notes.length}>
           <p className="dt2-line"><strong>{copy.warningsTitle}</strong> <span className="dt2-muted">{copy.warningsHint}</span></p>
-          <ul>{notes.map((text, i) => <li key={i}>{text}</li>)}</ul>
+          <ul>{notes.map((text, i) => <li key={i}><InlineRichText text={text} /></li>)}</ul>
         </div>
       )}
       <div className="dt2-ol-frame">
@@ -307,6 +310,9 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
               </button>
             )}
           </div>
+        )}
+        {view.phase === 'confirmed' && viewing === null && (
+          <p className="dt2-muted dt2-ol-message" data-dt2-confirmed-note="">{copy.confirmedNote}</p>
         )}
         {editable && !editing && confirmingRev !== null && (
           <ConfirmPanel

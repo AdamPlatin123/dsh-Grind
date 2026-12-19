@@ -73,6 +73,7 @@ const EN = {
   resultReasonLearnerEnded: 'You ended the diagnosis. Questions asked: {n}.',
   resultReasonMaxProbes: 'Reached the {max}-question limit, so the diagnosis stopped here.',
   resultReasonAllCovered: 'Every concept we needed to check is covered. Questions asked: {n}.',
+  resultReasonAllCoveredBlocked: 'We checked everything we could. Questions asked: {n}. Held off for now until the prerequisites are in place: {blocked} concept{s}.',
   resultReasonDone: 'The diagnosis has finished. Questions asked: {n}.',
   resultGroupTitle: '{label} ({n})',
   resultEmpty: 'No concepts were recorded in this diagnosis.',
@@ -81,6 +82,8 @@ const EN = {
   outlineTitle: 'Course outline',
   outlineReviewing: 'The tutor is reviewing your last answer, then will draft your learning route…',
   outlineDrafting: 'The tutor is drafting your learning route…',
+  outlineNotDrafted: 'The tutor hasn’t drafted your learning route yet.',
+  requestDraft: 'Ask the tutor to draft it',
   draftNotPrompted: 'The diagnosis has ended, but the tutor couldn’t be reached automatically. Send “Please draft my learning route” in the chat to get it started.',
   diagnosisAlreadyEnded: 'The diagnosis had already ended. If your route doesn’t show up here soon, send “Please draft my learning route” in the chat.',
   outlineDraftRev: 'Draft v{rev}',
@@ -143,6 +146,7 @@ const EN = {
   confirmPrompt: 'Once confirmed, the tutor won’t change this route again.',
   confirmWarnings: 'Notes still open: {n}. You can still confirm.',
   confirmYes: 'Confirm',
+  confirmedNote: 'Route confirmed. Lesson-by-lesson teaching isn’t available yet. For now, you can look through the outline and the concepts below, and ask the tutor any questions in the chat.',
   cancel: 'Cancel',
 
   // Phases
@@ -191,6 +195,8 @@ const EN = {
   bpCardDraft: 'Outline draft',
   bpCardDrafting: 'Drafting the route…',
   bpCardNote: 'Placed on the board. Review, edit and confirm it there.',
+  bpCardConfirmed: 'You’ve confirmed this route.',
+  bpCardOutdated: 'There’s a newer version, v{rev}. Go by the one on the board.',
   bpCardFailed: 'This version didn’t pass the checks. The tutor is revising it.',
   bpToolSummary: 'Saved outline v{rev}',
   viewOnBoard: 'View on board',
@@ -257,6 +263,7 @@ const ZH: CopyMap = {
   resultReasonLearnerEnded: '你点了「结束诊断」，一共问了 {n} 题。',
   resultReasonMaxProbes: '已经问满 {max} 题，诊断到这里结束。',
   resultReasonAllCovered: '该问的知识点都问到了，一共问了 {n} 题。',
+  resultReasonAllCoveredBlocked: '能问的都问到了，一共问了 {n} 题。另有 {blocked} 个要先补前置，这次先不问。',
   resultReasonDone: '诊断已结束，一共问了 {n} 题。',
   resultGroupTitle: '{label}（{n} 个）',
   resultEmpty: '这次诊断没有记录任何知识点。',
@@ -264,6 +271,8 @@ const ZH: CopyMap = {
   outlineTitle: '课程大纲',
   outlineReviewing: '导师正在判断你的最后一个回答，之后会起草学习路线…',
   outlineDrafting: '导师正在起草学习路线…',
+  outlineNotDrafted: '导师还没有起草学习路线。',
+  requestDraft: '请导师起草',
   draftNotPrompted: '诊断已结束，但没能自动通知导师。请在对话里发一句「请起草学习路线」，导师就会开始。',
   diagnosisAlreadyEnded: '诊断之前已经结束了。如果路线一直没有出现，请在对话里发一句「请起草学习路线」。',
   outlineDraftRev: '草稿 v{rev}',
@@ -326,6 +335,7 @@ const ZH: CopyMap = {
   confirmPrompt: '确认后，导师不会再改这条路线。',
   confirmWarnings: '还有 {n} 条提示，仍可确认。',
   confirmYes: '确认',
+  confirmedNote: '路线已确认。逐课教学还没上线，现在可以先看大纲和下面的知识点，有问题直接在对话里问导师。',
   cancel: '取消',
 
   phase_intake: '了解目标',
@@ -369,6 +379,8 @@ const ZH: CopyMap = {
   bpCardDraft: '大纲草稿',
   bpCardDrafting: '正在起草路线…',
   bpCardNote: '已经放到白板上，请查看、修改后确认',
+  bpCardConfirmed: '你已经确认了这条路线',
+  bpCardOutdated: '已有新版本 v{rev}，以白板为准',
   bpCardFailed: '这一版没有通过检查，导师正在修改',
   bpToolSummary: '已生成大纲 v{rev}',
   viewOnBoard: '在白板查看',
@@ -525,17 +537,20 @@ export function progressLabel(copy: Copy, asked: number, max: number): string {
   return fill(copy.progressLabel, { n: asked, max })
 }
 
-/** 诊断结束原因的一句话。 */
+/** 诊断结束原因的一句话。`blocked` 是前置没掌握、这次先不问的知识点数，有的话要说出来，免得和下面的分组对不上。 */
 export function resultReasonLabel(
   copy: Copy,
   reason: DiagnosisCompleteReason | undefined,
   asked: number,
   max: number,
+  blocked = 0,
 ): string {
   switch (reason) {
     case 'learner-ended': return fill(copy.resultReasonLearnerEnded, { n: asked })
     case 'max-probes': return fill(copy.resultReasonMaxProbes, { max })
-    case 'all-covered': return fill(copy.resultReasonAllCovered, { n: asked })
+    case 'all-covered': return blocked === 0
+      ? fill(copy.resultReasonAllCovered, { n: asked })
+      : fill(copy.resultReasonAllCoveredBlocked, { n: asked, blocked, s: blocked === 1 ? '' : 's' })
     default: return fill(copy.resultReasonDone, { n: asked })
   }
 }

@@ -1,14 +1,15 @@
 /**
- * 大纲（学习蓝图）的学习者操作：试算、存成新版本、请导师重排、确认、读历史版本。
+ * 大纲（学习蓝图）的学习者操作：请导师起草、试算、存成新版本、请导师重排、确认、读历史版本。
  *
- * - 都经 `data.ts` 的 `request` 发请求，出错时抛 `ApiError`（带 `code` 和 `issues`）。
+ * - 都经 `request.ts` 发请求，出错时抛 `ApiError`（带 `code` 和 `issues`）。
  * - 保存和确认成功后用返回的 view 更新共享 store；试算不写存储、不唤醒导师，结果只给编辑中的表格用。
  * - 请求体只放接口认的字段（服务端用 strictObject 校验，多一个字段就会 400）。
  */
 import type { Issue } from '../model/blueprint.js'
 import type { GoalView } from '../model/derive.js'
 import type { Blueprint, LearnerOp } from '../model/schema.js'
-import { request, updateView } from './data.js'
+import { updateTutorRunning, updateView } from './goal-store.js'
+import { request } from './request.js'
 
 export interface BlueprintPreview {
   readonly ok: true
@@ -18,7 +19,8 @@ export interface BlueprintPreview {
   readonly totalMinutes: number
 }
 
-export interface ReplanResponse {
+/** 只唤醒导师、不返回 view 的写操作（起草、重排）。 */
+export interface PromptedResponse {
   readonly ok: true
   readonly prompted: boolean
   readonly promptReason?: string
@@ -52,9 +54,18 @@ export async function editBlueprint(input: BlueprintChange & { readonly note?: s
   return view
 }
 
-/** 把一句要求发给导师重排；新版本由导师工具写入，这里不改共享 store。 */
-export function replanBlueprint(sessionId: string, text: string): Promise<ReplanResponse> {
-  return post<ReplanResponse>('/blueprint/replan', { sessionId, request: text })
+/** 还没有大纲、导师也没在跑时，请导师起草。新版本由导师工具写入，这里只更新导师在不在跑。 */
+export async function requestDraft(sessionId: string): Promise<PromptedResponse> {
+  const res = await post<PromptedResponse>('/blueprint/draft', { sessionId })
+  updateTutorRunning(sessionId, res.prompted)
+  return res
+}
+
+/** 把一句要求发给导师重排。和起草一样，新版本由导师工具写入。 */
+export async function replanBlueprint(sessionId: string, text: string): Promise<PromptedResponse> {
+  const res = await post<PromptedResponse>('/blueprint/replan', { sessionId, request: text })
+  updateTutorRunning(sessionId, res.prompted)
+  return res
 }
 
 /** 确认最新版；之后导师不能再改大纲。 */

@@ -5,9 +5,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
-import * as clientData from '../src/client/data.js'
+import * as goalStore from '../src/client/goal-store.js'
 import {
   fieldLabel,
+  fill,
   getLocale,
   getText,
   groupTitleLabel,
@@ -200,6 +201,13 @@ function sliceBy(html: string, tag: 'section' | 'details' | 'article', attr: str
   const match = html.match(new RegExp(`<${tag}[^>]*${attr}="${value}"[^>]*>[\\s\\S]*?</${tag}>`))
   expect(match, `<${tag} ${attr}="${value}">`).not.toBeNull()
   return match![0]
+}
+
+/** 结果页上「诊断为什么结束」那一句。 */
+function sliceReason(html: string): string {
+  const match = html.match(/data-dt2-result-reason="">([^<]*)<\/p>/)
+  expect(match, 'data-dt2-result-reason').not.toBeNull()
+  return match![1]!
 }
 
 /** 去掉标签（连同属性），只留学习者看得到的文字。 */
@@ -399,13 +407,50 @@ for (const locale of ['zh', 'en'] as const) {
     it('words every end reason in plain language', () => {
       const copy = getText(locale)
       const reasons: readonly DiagnosisCompleteReason[] = ['learner-ended', 'max-probes', 'all-covered']
-      const sentences = reasons.map((reason) => resultReasonLabel(copy, reason, 7, 15))
+      // 夹具里有一个知识点被前置挡住（Service Worker），只影响「都问到了」这一句
+      const sentences = reasons.map((reason) => resultReasonLabel(copy, reason, 7, 15, 1))
       expect(new Set(sentences).size).toBe(reasons.length)
+      expect(sentences[0]).toBe(resultReasonLabel(copy, 'learner-ended', 7, 15))
+      expect(sentences[1]).toBe(resultReasonLabel(copy, 'max-probes', 7, 15))
       expect(sentences[1]).toContain('15')
       reasons.forEach((reason, index) => {
         const html = render(doneView(reason), locale)
         expect(html).toContain(`data-dt2-result-reason="">${esc(sentences[index]!)}</p>`)
       })
+    })
+
+    it('says which concepts wait for their prerequisites instead of claiming everything was covered', () => {
+      const copy = getText(locale)
+      const reason = (concepts: readonly ConceptView[]): string =>
+        sliceReason(render(doneView('all-covered', { concepts }), locale))
+      const waiting = (id: string) => concept(id, id, 'unprobed', [], { blockedBy: ['etag'] })
+      const one = reason(CONCEPTS)
+      const two = reason([...CONCEPTS, waiting('workbox')])
+      expect(one).toBe(esc(locale === 'zh'
+        ? '能问的都问到了，一共问了 7 题。另有 1 个要先补前置，这次先不问。'
+        : 'We checked everything we could. Questions asked: 7. Held off for now until the prerequisites are in place: 1 concept.'))
+      expect(two).toBe(esc(locale === 'zh'
+        ? '能问的都问到了，一共问了 7 题。另有 2 个要先补前置，这次先不问。'
+        : 'We checked everything we could. Questions asked: 7. Held off for now until the prerequisites are in place: 2 concepts.'))
+
+      // 没有被挡住的和已归档的都不算，保持原来那句
+      const covered = esc(fill(copy.resultReasonAllCovered, { n: 7 }))
+      expect(reason(CONCEPTS.filter((c) => c.id !== 'service-worker'))).toBe(covered)
+      expect(reason([
+        concept('heuristic', '启发式缓存', 'unprobed', [], { blockedBy: [] }),
+        { ...waiting('workbox'), archived: true },
+      ])).toBe(covered)
+    })
+
+    it('counts a self-rated concept that waits for its prerequisites, and still groups it as self-rated', () => {
+      const claimed: ConceptView = { ...CONCEPTS.find((c) => c.id === 'cdn')!, blockedBy: ['etag'] }
+      expect(claimed.status).toBe('claimed')
+      const html = render(doneView('all-covered', { concepts: [claimed] }), locale)
+      expect(sliceReason(html)).toBe(esc(locale === 'zh'
+        ? '能问的都问到了，一共问了 7 题。另有 1 个要先补前置，这次先不问。'
+        : 'We checked everything we could. Questions asked: 7. Held off for now until the prerequisites are in place: 1 concept.'))
+      expect(html).toContain('data-dt2-group="claimed"')
+      expect(html).not.toContain('data-dt2-group="unprobed"')
     })
 
     it('never shows a percentage or a score', () => {
@@ -476,7 +521,7 @@ for (const locale of ['zh', 'en'] as const) {
       const evidence = ev(probe.id, 'heuristic', judgment.verdict, { question: probe.question, answer, ...judgment })
       const concepts = [concept('heuristic', '赋值', 'misconception', [evidence])]
       const view = doneView('learner-ended', { concepts, probes: [probe] })
-      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      vi.spyOn(goalStore, 'useGoalState').mockReturnValue({ view, tutorRunning: true, loading: false, error: null })
       const card = sliceBy(render(view, locale), 'details', 'data-dt2-concept', 'heuristic')
       expect(card).toContain('求 <code>a</code> 的值')
       expect(card).toContain('以为 <code>a</code> 不变')
@@ -509,7 +554,7 @@ for (const locale of ['zh', 'en'] as const) {
         judgment: { verdict: 'skipped', reason: 'Declined to answer', at: NOW },
       }
       const view = diagnosingView({ probes: [judged], pendingProbe: null })
-      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      vi.spyOn(goalStore, 'useGoalState').mockReturnValue({ view, tutorRunning: true, loading: false, error: null })
       const html = judgeCard(JSON.stringify({ ok: true, probeId: PENDING.id }))
       expect(html).toContain(`<span class="dt2-badge">${esc(copy.verdict_skipped)}</span>`)
       expect(html).toContain('Declined to answer')
@@ -525,12 +570,12 @@ for (const locale of ['zh', 'en'] as const) {
 
     it('disables the old choice card and stops asking for an answer after diagnosis ends', () => {
       setLocale(locale)
-      const state = vi.spyOn(clientData, 'useGoalState')
-      state.mockReturnValue({ view: diagnosingView({ probes: [PENDING] }), loading: false, error: null })
+      const state = vi.spyOn(goalStore, 'useGoalState')
+      state.mockReturnValue({ view: diagnosingView({ probes: [PENDING] }), tutorRunning: true, loading: false, error: null })
       const live = questionCard()
       expect(live).toContain(esc(copy.askWaiting))
       expect(live).not.toContain('disabled=""')
-      state.mockReturnValue({ view: doneView(), loading: false, error: null })
+      state.mockReturnValue({ view: doneView(), tutorRunning: true, loading: false, error: null })
       const ended = questionCard()
       expect(ended).not.toContain(esc(copy.askWaiting))
       expect(ended.match(/disabled=""/g)).toHaveLength(2)
@@ -543,7 +588,7 @@ for (const locale of ['zh', 'en'] as const) {
       const judged: Probe = { ...PENDING, answer, judgment: { verdict: 'gap', reason: evidence.reason, at: NOW } }
       const concepts = [concept('heuristic', 'Heuristic caching', 'gap', [evidence])]
       const view = diagnosingView({ concepts, probes: [judged], pendingProbe: null })
-      vi.spyOn(clientData, 'useGoalState').mockReturnValue({ view, loading: false, error: null })
+      vi.spyOn(goalStore, 'useGoalState').mockReturnValue({ view, tutorRunning: true, loading: false, error: null })
       const waiting = diagnosingView({ pendingProbe: null, unjudgedProbe: { ...PENDING, answer } })
       for (const board of [waiting, view, doneView('learner-ended', { concepts, probes: [judged] })]) {
         const html = render(board, locale)
