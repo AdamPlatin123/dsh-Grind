@@ -89,6 +89,7 @@ export function EmbeddedConversation(
 
 export interface MainPanelShellProps extends PropsRenderSlots<'dtutor.board' | 'dtutor.chat'> {
   readonly uiSession: unknown
+  readonly subscribeBoardFocus?: ((listener: () => void) => () => void) | undefined
 }
 
 /** 方案 A 主面板外壳：左白板、右嵌入当前会话对话，窄屏自动切标签。 */
@@ -103,6 +104,7 @@ export function TutorMainPanel(props: MainPanelShellProps): ReactNode {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const narrow = useContainerNarrow(rootRef)
   const [activeTab, setActiveTab] = useState<'board' | 'chat'>('board')
+  useEffect(() => props.subscribeBoardFocus?.(() => setActiveTab('board')), [props.subscribeBoardFocus])
 
   const renderNoSession = (): ReactNode => (
     <div className="dt2-chat-body"><p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p></div>

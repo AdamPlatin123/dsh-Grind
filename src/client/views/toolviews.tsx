@@ -5,8 +5,9 @@
  *   `tutor_ask` 的 toolview 仅显示一行简短摘要，避免与对话行里的完整卡片重复；
  *   若宿主未提供 `uiConversation`，则退回在此处渲染完整互动问题卡。
  * - `tutor_judge` 的 toolview 保持展示本地化判定徽章、知识点名称与判定依据。
- * - `tutor_blueprint` 的 toolview 写好时显示版本、作者、规模、总时长和提示数，并能打开白板；
- *   起草中和没通过检查各显示一句话，不显示英文错误原文。
+ * - `tutor_blueprint` 同样按方案 D（`dtutor-blueprint` 对话行）处理：对话行激活时 toolview
+ *   只显示一行摘要（失败调用仍保留本地化说明，避免重试残留到主对话流）；拿不到 `uiConversation`
+ *   时退回在此处渲染完整大纲卡片并支持打开白板。
  */
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
@@ -16,8 +17,10 @@ import type { ProbeKind } from '../../model/schema.js'
 import { refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
 import {
-  askToolSummaryLabel, countLabel, durationLabel, kindLabel, outlineCountsLabel, useText, verdictLabel,
+  askToolSummaryLabel, countLabel, durationLabel, fill, kindLabel, useText, verdictLabel,
 } from '../text.js'
+import { BlueprintCardBody, blueprintCountsText } from './blueprint-card.js'
+import { useBlueprintRowActive } from './blueprint-row.js'
 import { QuestionCardBody, useQuestionRowActive } from './question-row.js'
 import { RichText } from './rich-text.js'
 import {
@@ -150,12 +153,13 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
   )
 }
 
-/** `tutor_blueprint` 在对话流里的大纲卡片；写好后刷新白板，`onOpenBoard` 打开白板主面板。 */
+/** `tutor_blueprint` 的工具行视图：方案 D 生效时只显示一行摘要，否则退回完整大纲卡。 */
 export function TutorBlueprintToolView(
   props: PropsRuntime<'tool.call.toolview'> & { readonly onOpenBoard?: () => void },
 ): ReactNode {
   const copy = useText()
   const { sessionId, onOpenBoard } = props
+  const turnRowActive = useBlueprintRowActive()
   const { phase, args, result } = parseToolProps(props as unknown as Record<string, unknown>)
   const card = readBlueprintCard(phase, args, result)
   const rev = card.state === 'saved' ? card.rev : undefined
@@ -164,48 +168,59 @@ export function TutorBlueprintToolView(
     if (sessionId) void refreshGoal(sessionId)
   }, [sessionId, phase, rev])
 
-  const { moduleCount, lessonCount } = card
-  const counts = moduleCount !== undefined && moduleCount > 0 && lessonCount !== undefined
-    ? outlineCountsLabel(copy, moduleCount, lessonCount)
-    : undefined
-  const frame = (body: ReactNode): ReactNode => (
-    <div
-      className="dt2-toolcard dt2-bp-card"
-      data-dt2-toolview="tutor_blueprint"
-      data-dt2-tool-phase={phase}
-      data-dt2-blueprint-card={card.state}
-      data-dt2-rev={rev}
-    >
-      <style>{STYLES}</style>
-      {body}
-    </div>
-  )
-
-  if (card.state !== 'saved') {
+  if (turnRowActive) {
+    const counts = blueprintCountsText(copy, card)
+    if (card.state === 'saved') {
+      const meta = [
+        ...(counts === undefined ? [] : [counts]),
+        ...(card.totalMinutes === undefined ? [] : [durationLabel(copy, card.totalMinutes, true)]),
+        ...(card.warningCount ? [countLabel(copy.countNotes, card.warningCount)] : []),
+      ].join(' · ')
+      return (
+        <div
+          className="dt2-toolcard"
+          data-dt2-toolview="tutor_blueprint"
+          data-dt2-toolview-mode="summary"
+          data-dt2-tool-phase={phase}
+          data-dt2-blueprint-card="saved"
+          data-dt2-rev={card.rev}
+        >
+          <style>{STYLES}</style>
+          <div className="dt2-card-head">
+            <span>{fill(copy.bpToolSummary, { rev: card.rev })}</span>
+            <div className="dt2-row">
+              {meta && <span className="dt2-muted dt2-mono">{meta}</span>}
+              {card.fallback && <span className="dt2-badge">{copy.author_fallback}</span>}
+            </div>
+          </div>
+        </div>
+      )
+    }
     const drafting = card.state === 'drafting'
-    return frame(
-      <p className={drafting ? 'dt2-line dt2-pulse' : 'dt2-line'} role="status">
-        {drafting ? copy.bpCardDrafting : copy.bpCardFailed}
-        {drafting && counts !== undefined && <span className="dt2-muted dt2-mono"> · {counts}</span>}
-      </p>,
+    return (
+      <div
+        className="dt2-toolcard"
+        data-dt2-toolview="tutor_blueprint"
+        data-dt2-toolview-mode="summary"
+        data-dt2-tool-phase={phase}
+        data-dt2-blueprint-card={card.state}
+      >
+        <style>{STYLES}</style>
+        <p className={drafting ? 'dt2-line dt2-pulse' : 'dt2-line'} role="status">
+          {drafting ? copy.bpCardDrafting : copy.bpCardFailed}
+          {drafting && counts !== undefined && <span className="dt2-muted dt2-mono"> · {counts}</span>}
+        </p>
+      </div>
     )
   }
 
-  const title = [
-    `${card.fallback ? copy.author_fallback : copy.bpCardDraft} v${card.rev}`,
-    ...(counts === undefined ? [] : [counts]),
-    ...(card.totalMinutes === undefined ? [] : [durationLabel(copy, card.totalMinutes, true)]),
-    ...(card.warningCount ? [countLabel(copy.countNotes, card.warningCount)] : []),
-  ].join(' · ')
-  return frame(
-    <>
-      <p className="dt2-bp-title" data-dt2-blueprint-title="">{title}</p>
-      <p className="dt2-muted">{copy.bpCardNote}</p>
-      {onOpenBoard && (
-        <button type="button" className="dt2-btn-link" data-dt2-action="open-board" onClick={onOpenBoard}>
-          {copy.viewOnBoard}
-        </button>
-      )}
-    </>,
+  return (
+    <BlueprintCardBody
+      sessionId={sessionId}
+      source="toolview"
+      phase={phase}
+      card={card}
+      onOpenBoard={onOpenBoard}
+    />
   )
 }

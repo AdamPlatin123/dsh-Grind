@@ -189,6 +189,7 @@ const EN = {
   bpCardDrafting: 'Drafting the route…',
   bpCardNote: 'Placed on the board. Review, edit and confirm it there.',
   bpCardFailed: 'This version didn’t pass the checks. The tutor is revising it.',
+  bpToolSummary: 'Saved outline v{rev}',
   viewOnBoard: 'View on board',
 } as const
 
@@ -363,6 +364,7 @@ const ZH: CopyMap = {
   bpCardDrafting: '正在起草路线…',
   bpCardNote: '已经放到白板上，请查看、修改后确认',
   bpCardFailed: '这一版没有通过检查，导师正在修改',
+  bpToolSummary: '已生成大纲 v{rev}',
   viewOnBoard: '在白板查看',
 }
 

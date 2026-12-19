@@ -33,24 +33,11 @@ function expectedTable(modules) {
   }))
 }
 
-async function checkCard(page, turn, rev, signal) {
-  const card = `[data-dt2-chat-col] [data-dt2-toolview="tutor_blueprint"][data-dt2-blueprint-card="saved"][data-dt2-rev="${rev}"]`
-  // 宿主可能把工具行收进「回合 → 调用工具」两层。只展开起草所在回合。
-  await until(() => page.eval((turn, card) => {
-    const chat = document.querySelector('[data-dt2-chat-col]')
-    if (!chat) return false
-    const collapsed = '[aria-expanded="false"]:enabled'
-    const group = chat.querySelector(`button[data-turn-process="${turn}"]${collapsed}`)
-    if (group) {
-      group.click()
-      return false
-    }
-    for (const button of chat.querySelectorAll(`[data-chat-turn="${turn}"][data-step-process] button[data-process-activity]${collapsed}`)) {
-      button.click()
-    }
-    return document.querySelector(card)?.checkVisibility()
-  }, turn, card), `第 ${turn} 回合的 v${rev} 大纲卡片`, signal, 15000)
+async function checkCard(page, rev, signal) {
+  // 方案 D 生效后，大纲卡片作为 turn 级对话行直接显示，无需展开「已完成 → 调用工具」折叠。
+  const card = `[data-dt2-chat-col] [data-dt2-blueprint-source="turn-row"][data-dt2-blueprint-card="saved"][data-dt2-rev="${rev}"]`
   await target(page, card, signal, false)
+  await target(page, `${card} [data-dt2-action="open-board"]`, signal, false)
 }
 
 async function fill(page, selector, value, signal) {
@@ -157,7 +144,7 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
     checks[step] = { status: 'passed', rev, author: latest.author, header }
 
     step = 'blueprintCard'
-    await checkCard(page, journal.end.turn, rev, signal)
+    await checkCard(page, rev, signal)
     checks[step] = { status: 'passed', rev }
 
     step = 'previewNoWrite'
