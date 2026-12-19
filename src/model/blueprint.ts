@@ -12,6 +12,10 @@ export interface Issue {
   code: string
   path: string
   message: string
+  /** 提示涉及的知识点、它的前置和课时，界面据此用标签和课名写本地化提示。 */
+  conceptId?: string
+  prerequisiteId?: string
+  lessonId?: string
 }
 
 export function schemaIssues(
@@ -44,7 +48,7 @@ export function checkBlueprint(modules: unknown, view: MapView, author: Blueprin
   if (!parsed.success) return { errors: schemaIssues(parsed.error.issues, 'modules'), warnings }
 
   const active = new Map(view.concepts.filter(c => !c.archived).map(c => [c.id, c.status]))
-  const first = new Map<string, { position: number; path: string }>()
+  const first = new Map<string, { position: number; path: string; lessonId: string }>()
   const ids = new Set<string>()
   function register(id: string, path: string) {
     if (ids.has(id)) errors.push({ code: 'duplicate-id', path, message: `Module and lesson IDs must be unique. Duplicate "${id}".` })
@@ -60,15 +64,16 @@ export function checkBlueprint(modules: unknown, view: MapView, author: Blueprin
       position++
       if (position === 41) errors.push({ code: 'too-many-lessons', path, message: 'Use at most 40 lessons in total.' })
       const conceptsPath = path + '.conceptIds'
+      const lessonId = lesson.id
       if (!lesson.conceptIds.length) {
-        teaching.push({ code: 'empty-lesson', path: conceptsPath, message: 'Cover at least one concept in this lesson.' })
+        teaching.push({ code: 'empty-lesson', path: conceptsPath, lessonId, message: 'Cover at least one concept in this lesson.' })
       } else if (lesson.conceptIds.every(id => active.get(id) === 'shown')) {
-        warnings.push({ code: 'shown-only', path: conceptsPath, message: 'All concepts were demonstrated. Consider merging or skipping this lesson.' })
+        warnings.push({ code: 'shown-only', path: conceptsPath, lessonId, message: 'All concepts were demonstrated. Consider merging or skipping this lesson.' })
       }
       for (const [k, id] of lesson.conceptIds.entries()) {
         const ref = `${conceptsPath}[${k}]`
         if (!active.has(id)) errors.push({ code: 'unknown-concept', path: ref, message: `Concept "${id}" is missing or archived.` })
-        else if (!first.has(id)) first.set(id, { position, path: ref })
+        else if (!first.has(id)) first.set(id, { position, path: ref, lessonId })
       }
     }
   }
@@ -76,13 +81,16 @@ export function checkBlueprint(modules: unknown, view: MapView, author: Blueprin
     const a = first.get(from)
     const b = first.get(to)
     if (a && b && a.position >= b.position) {
-      teaching.push({ code: 'prerequisite-order', path: b.path, message: `Teach prerequisite "${from}" in an earlier lesson than "${to}".` })
+      teaching.push({
+        code: 'prerequisite-order', path: b.path, conceptId: to, prerequisiteId: from, lessonId: b.lessonId,
+        message: `Teach prerequisite "${from}" in an earlier lesson than "${to}".`,
+      })
     }
   }
   for (const [id, status] of active) {
     if (first.has(id) || status === 'shown') continue
     const target = requiresLesson(status) ? teaching : warnings
-    target.push({ code: 'uncovered', path: 'modules', message: `No lesson covers "${id}" (${status}).` })
+    target.push({ code: 'uncovered', path: 'modules', conceptId: id, message: `No lesson covers "${id}" (${status}).` })
   }
   return { errors, warnings }
 }

@@ -3,10 +3,15 @@
  *
  * 颜色全部来自宿主主题变量 `--dsw-alias-*`，自动跟随浅色/深色主题。
  * 每个插件根组件内联渲染 `<style>{STYLES}</style>`，卸载即移除。
+ * M2 课程大纲按样稿 B「仪器」：中性色加一个蓝色强调色，编号和时长用等宽数字，动效约 150ms。
  */
 
 const BORDER = 'var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.28))'
 const SUBTLE_BG = 'var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.08))'
+const SECONDARY = 'var(--dsw-alias-label-secondary, #636c76)'
+const ACCENT = '#3b6cf6'
+const ACCENT_SOFT = 'rgba(59, 108, 246, 0.1)'
+const MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
 
 export const STYLES = `
 .dt2-shell {
@@ -341,5 +346,60 @@ export const STYLES = `
 .dt2-option-btn-chosen {
   background: ${SUBTLE_BG};
   font-weight: 600;
+}
+.dt2-outline { display: flex; flex-direction: column; gap: 10px; }
+.dt2-mono, .dt2-ol-code, .dt2-ol-min, .dt2-ol-meta, .dt2-bp-title { font-family: ${MONO}; font-variant-numeric: tabular-nums; }
+.dt2-ol-drafting { margin: 0; padding: 12px; border: 0.5px dashed ${BORDER}; border-radius: 8px; color: ${SECONDARY}; }
+.dt2-pulse::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 999px; background: ${ACCENT}; vertical-align: middle; animation: dt2-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes dt2-pulse { from { opacity: 0.25; } to { opacity: 1; } }
+.dt2-ol-notice, .dt2-ol-viewing, .dt2-ol-warnings { margin: 0; padding: 8px 12px; border: 0.5px solid ${BORDER}; border-radius: 8px; background: ${SUBTLE_BG}; font-size: 12px; }
+.dt2-ol-notice { box-shadow: inset 2px 0 0 ${ACCENT}; }
+.dt2-ol-viewing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dt2-ol-warnings { border-color: #b7791f; }
+.dt2-ol-warnings ul { margin: 4px 0 0; padding-left: 18px; }
+.dt2-ol-frame { border: 0.5px solid ${BORDER}; border-radius: 8px; overflow: hidden; }
+.dt2-ol-meta { margin: 0; padding: 8px 12px; border-bottom: 0.5px solid ${BORDER}; background: ${SUBTLE_BG}; font-size: 12px; font-weight: 600; }
+.dt2-ol-scroll { overflow-x: auto; }
+.dt2-ol-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dt2-ol-table th, .dt2-ol-table td { padding: 6px 10px; border-bottom: 0.5px solid ${BORDER}; text-align: left; vertical-align: top; }
+.dt2-ol-table thead th { color: ${SECONDARY}; font-size: 11px; font-weight: 500; }
+.dt2-ol-table .dt2-ol-code { width: 3.5em; white-space: nowrap; color: ${SECONDARY}; }
+.dt2-ol-table .dt2-ol-min { width: 6em; text-align: right; white-space: nowrap; }
+.dt2-ol-mod-row > th, .dt2-ol-mod-row > td { background: ${SUBTLE_BG}; font-weight: 600; }
+.dt2-ol-mod-code { display: inline-block; padding: 0 5px; border: 0.5px solid ${BORDER}; border-radius: 4px; color: var(--dsw-alias-label-primary, #1f2328); }
+.dt2-ol-lesson > td { transition: background-color 150ms ease; }
+.dt2-ol-lesson:hover > td { background: ${ACCENT_SOFT}; }
+.dt2-ol-lesson-title { display: block; }
+.dt2-ol-goal { display: block; margin-top: 2px; color: ${SECONDARY}; font-size: 11px; }
+.dt2-ol-tag { display: inline-block; margin: 0 4px 4px 0; padding: 0 6px; border: 0.5px solid ${BORDER}; border-radius: 999px; background: ${SUBTLE_BG}; font-size: 11px; white-space: nowrap; }
+.dt2-ol-table .dt2-ol-actions { width: 1px; text-align: right; white-space: nowrap; }
+.dt2-ol-icon { width: 24px; height: 24px; margin-left: 2px; padding: 0; border: 0.5px solid ${BORDER}; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.dt2-ol-icon:hover:not(:disabled) { border-color: ${ACCENT}; background: ${ACCENT_SOFT}; }
+.dt2-ol-icon:disabled { opacity: 0.35; cursor: default; }
+.dt2-ol-input { width: 100%; box-sizing: border-box; padding: 3px 6px; border: 0.5px solid ${BORDER}; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
+.dt2-ol-input:focus { outline: 1px solid ${ACCENT}; outline-offset: 0; }
+.dt2-ol-table .dt2-ol-input-num { width: 5em; font-family: ${MONO}; text-align: right; }
+.dt2-ol-message, .dt2-ol-bar, .dt2-ol-panel { padding: 10px 12px; }
+.dt2-ol-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dt2-ol-wide { flex: 1 1 100%; box-sizing: border-box; }
+.dt2-ol-panel { display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid ${BORDER}; background: ${SUBTLE_BG}; }
+.dt2-ol-textarea { min-height: 64px; resize: vertical; }
+.dt2-btn-accent { border-color: ${ACCENT}; background: ${ACCENT}; color: #ffffff; font-weight: 600; transition: opacity 150ms ease; }
+.dt2-btn-accent:hover:not(:disabled) { opacity: 0.88; }
+.dt2-btn-link { align-self: flex-start; padding: 0; border: none; background: none; color: ${ACCENT}; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.dt2-btn-link:hover { text-decoration: underline; }
+.dt2-ol-history > summary { cursor: pointer; color: ${SECONDARY}; font-size: 12px; }
+.dt2-ol-versions { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
+.dt2-ol-version { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 10px; border: 0.5px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.dt2-ol-version:hover:not(:disabled) { background: ${SUBTLE_BG}; }
+.dt2-ol-version[aria-current="true"] { border-color: ${ACCENT}; }
+.dt2-ol-version:disabled { cursor: default; opacity: 0.6; }
+.dt2-ol-version-line { font-variant-numeric: tabular-nums; }
+.dt2-ol-version-note { color: ${SECONDARY}; }
+.dt2-bp-card { box-shadow: inset 2px 0 0 ${ACCENT}; }
+.dt2-bp-title { margin: 0; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .dt2-pulse::before { animation: none; }
+  .dt2-ol-lesson > td, .dt2-ol-icon, .dt2-ol-version, .dt2-btn-accent { transition: none; }
 }
 `

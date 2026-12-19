@@ -636,7 +636,7 @@ describe('learner blueprint routes', () => {
     const preview = await post('/blueprint/preview', input)
     expect(preview).toEqual({ status: 200, json: {
       ok: true, modules: [{ ...modules[0], lessons: [{ ...b, minutes: 40 }] }],
-      warnings: [{ code: 'uncovered', path: 'modules', message: expect.stringContaining('gap') }],
+      warnings: [{ code: 'uncovered', path: 'modules', conceptId: 'a', message: expect.stringContaining('gap') }],
       lessonCount: 1, totalMinutes: 40,
     } })
     expect(store.listBlueprints(goalId)).toHaveLength(1)

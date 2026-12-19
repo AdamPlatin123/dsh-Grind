@@ -3,6 +3,7 @@ import { until } from './cdp.mjs'
 const board = '[data-dt2-board="embedded"]'
 const chat = '[data-dt2-chat-col]'
 const result = `${board} [data-dt2-result]`
+const groups = `${board} [data-dt2-result-groups]`
 
 // 所有动作都在真实页面上执行。滚到元素后，用命中测试排除被折叠或遮住的控件。
 function hit(page, selector, click) {
@@ -223,11 +224,11 @@ export async function inspectResults(page, view, signal, shot, samples) {
   await shot('03-result.png')
   const candidates = view.concepts.filter(c => !c.archived)
   const ids = await page.eval(sel => [...document.querySelectorAll(sel)].map(el => el.dataset.dt2Concept),
-    `${result} details[data-dt2-concept]`)
+    `${groups} details[data-dt2-concept]`)
   const failures = ids.filter(id => !candidates.some(c => c.id === id))
   for (const c of candidates) {
     if (!ids.includes(c.id)) { failures.push(c.id); continue }
-    const sel = `${result} details[data-dt2-concept="${c.id}"]`
+    const sel = `${groups} details[data-dt2-concept="${c.id}"]`
     await target(page, sel + ' > summary', signal)
     const ok = await page.eval((sel, evidence) => {
       const detail = document.querySelector(sel)
@@ -249,7 +250,7 @@ export async function inspectResults(page, view, signal, shot, samples) {
   // 取同一页上相邻的两张，优先选有原话的卡片。
   const chosen = ids.filter(id => candidates.find(c => c.id === id)?.evidence.length)
   for (const id of [...new Set([...chosen, ...ids])].slice(0, 2)) {
-    await target(page, `${result} details[data-dt2-concept="${id}"] > summary`, signal)
+    await target(page, `${groups} details[data-dt2-concept="${id}"] > summary`, signal)
   }
   if (ids.length) await shot('04-result-open.png')
   return { status: failures.length ? 'failed' : 'passed', count: ids.length, failures }

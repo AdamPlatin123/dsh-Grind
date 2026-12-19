@@ -4,10 +4,12 @@
  * - 只读服务端算好的 `GoalView`，界面绝不自己推算掌握状态或阶段。
  * - 修复旧版 `keepalive` 未透传给 `fetch` 的问题。
  * - 会话投影更新时刷新共享缓存。仅在有订阅者时轮询（10 秒一次，只作兜底：rc.5 实跑确认投影推送能到，出题到白板显示约 34 毫秒）。
+ * - 出错时抛 `ApiError`，带服务端的 `code` 和 `issues`；大纲的路由在 `data-blueprint.ts`，也走这里的 `request`。
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 import type { UseBoardProjection } from './host-types.js'
+import type { Issue } from '../model/blueprint.js'
 import type { GoalView } from '../model/derive.js'
 import type { IntakeField, Locale } from '../model/schema.js'
 
@@ -23,7 +25,7 @@ export interface SessionGoalSnapshot {
 
 interface Envelope {
   readonly ok?: unknown
-  readonly error?: { readonly code?: string; readonly message?: string }
+  readonly error?: { readonly code?: string; readonly message?: string; readonly issues?: readonly Issue[] }
 }
 
 interface GoalResponse {
@@ -31,28 +33,25 @@ interface GoalResponse {
   readonly view: GoalView | null
 }
 
-export interface StartResponse {
+/** 写操作返回最新 GoalView；会唤醒导师的操作另带 prompted / promptReason。 */
+export interface PromptedViewResponse {
   readonly ok: true
   readonly view: GoalView
   readonly prompted: boolean
   readonly promptReason?: string
 }
+export type StartResponse = PromptedViewResponse
+export type AnswerResponse = PromptedViewResponse
+export type EndDiagnosisResponse = PromptedViewResponse
 
-export interface AnswerResponse {
-  readonly ok: true
-  readonly view: GoalView
-  readonly prompted: boolean
-  readonly promptReason?: string
+/** 服务端返回的错误：界面按 `code`（如 `revision-conflict`）和 `issues` 写本地化提示。 */
+export class ApiError extends Error {
+  constructor(message: string, readonly code: string | undefined, readonly issues: readonly Issue[]) {
+    super(message)
+  }
 }
 
-export interface EndDiagnosisResponse {
-  readonly ok: true
-  readonly view: GoalView
-  readonly prompted: boolean
-  readonly promptReason?: string
-}
-
-async function request<T>(
+export async function request<T>(
   path: string,
   init?: RequestInit & { readonly keepalive?: boolean },
 ): Promise<T> {
@@ -75,7 +74,8 @@ async function request<T>(
 
     const envelope = body as Envelope
     if (!response.ok || envelope.ok === false) {
-      throw new Error(envelope.error?.message ?? envelope.error?.code ?? `HTTP ${response.status}`)
+      const error = envelope.error
+      throw new ApiError(error?.message ?? error?.code ?? `HTTP ${response.status}`, error?.code, error?.issues ?? [])
     }
     return body as T
   } finally {
@@ -110,7 +110,7 @@ function publish(slot: SessionSlot, next: SessionGoalSnapshot): void {
   for (const listener of [...slot.listeners]) listener()
 }
 
-function updateView(sessionId: string, view: GoalView | null): void {
+export function updateView(sessionId: string, view: GoalView | null): void {
   const slot = getSlot(sessionId)
   publish(slot, { view, loading: false, error: null })
 }
