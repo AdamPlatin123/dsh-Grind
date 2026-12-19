@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import { authorLabel, countLabel, durationLabel, fill, timeLabel, useLocale, useText } from '../text.js'
+import { InlineRichText } from './rich-text.js'
 
 /** 二次确认。`rev` 是点「确认这条路线」时锁定的版本，确认的就是这一版。 */
 export function ConfirmPanel({ rev, openNotes, busy, onConfirm, onCancel }: {
@@ -104,7 +105,9 @@ export function VersionHistory({ versions, shownRev, disabled, onOpen }: {
                   durationLabel(copy, v.totalMinutes, true),
                 ].join(' · ')}
               </span>
-              {v.changeNote.trim() !== '' && <span className="dt2-ol-version-note">{v.changeNote}</span>}
+              {v.changeNote.trim() !== '' && (
+                <span className="dt2-ol-version-note"><InlineRichText text={v.changeNote} /></span>
+              )}
             </button>
           </li>
         ))}

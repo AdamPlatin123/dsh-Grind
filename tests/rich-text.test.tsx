@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { RichText } from '../src/client/views/rich-text.js'
+import { InlineRichText, RichText } from '../src/client/views/rich-text.js'
 import { normalizeModelText } from '../src/model/text.js'
 
 const prompt = '在 Python 中依次执行下面两行代码后，变量 a 里保存的值是多少？请用一两句话说说你的判断。'
@@ -60,5 +60,22 @@ describe('RichText', () => {
     expect(html).toContain('&lt;script&gt;1&lt;/script&gt;')
     expect(html).toContain('<code>&lt;script&gt;2&lt;/script&gt;</code>')
     expect(html).toContain('<code>&lt;script&gt;3&lt;/script&gt;</code></pre>')
+  })
+})
+
+describe('InlineRichText', () => {
+  const render = (text: string) => renderToStaticMarkup(<InlineRichText text={text} />)
+
+  it('renders inline code inside a single span and escapes everything else', () => {
+    expect(render('会用 `a[0]` 和 `<b>` 取值 & 比较')).toBe(
+      '<span class="dt2-rich-text">会用 <code>a[0]</code> 和 <code>&lt;b&gt;</code> 取值 &amp; 比较</span>',
+    )
+    expect(render('只有一个 ` 反引号')).toBe('<span class="dt2-rich-text">只有一个 ` 反引号</span>')
+  })
+
+  it('never emits a block element, even for fenced code', () => {
+    const html = render('看这段\n```python\na = 5\n```')
+    expect(html).not.toMatch(/<(pre|div|p)\b/)
+    expect(html).toContain('a = 5')
   })
 })

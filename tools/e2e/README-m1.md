@@ -140,10 +140,10 @@ sh tools/e2e/run-m1.sh --real --persona all
 | `blueprintDrafted` | 白板版号、模块、课序、课名、时长和逐课知识点标签与首版一致。默认作者为 `tutor`，骨架作者为 `fallback` 且有说明 | `04-outline.png`、报告里的表格差异 |
 | `blueprintRepaired` | 同一回合先倒序失败再写导师首版，或三次倒序后写骨架 | `attempts` 中每次的课时知识点顺序、错误、版号及作者。按 `callId` 对照隔离目录下 `dsh-home/sessions/<项目>/<sessionId>/session.v4.jsonl` 的 `tool/call` 和 `tool/result` |
 | `blueprintCard` | 展开起草回合的工具行后，能看到保存成功且版号匹配的大纲卡片 | `99-error.png` 的对话栏、报告里的回合与版号 |
-| `previewNoWrite` | 四次试算的表格都反映了改动，存储版号和内容保持不变 | `previews` 里的每步版号、`99-error.png` 的行内报错 |
+| `previewNoWrite` | 进入编辑后课名输入框都不窄于 200px、表格不横向滚动。四次试算的表格都反映了改动，存储版号和内容保持不变 | `layout` 里的最小宽度和溢出量、`previews` 里的每步版号、`99-error.png` 的行内报错 |
 | `learnerEdit` | 保存只增加一版，作者为 `learner`，新版完整保留四项改动 | 报告里的版本或内容差异、「学习路线」中的 v2 |
-| `replan` | 请求后导师只新增一版，作者为 `tutor` | `99-error.png` 的重排提示、「学习路线」中的 v3、隔离目录里的 `mock-model.log` 或 `host.log` |
-| `confirmReadOnly` | 阶段为 `confirmed`，确认版号等于最新版本号，白板没有编辑按钮 | `confirmedRev`、`05-confirmed.png` 或 `99-error.png` |
+| `replan` | 请求后导师只新增一版，作者为 `tutor`。新版本上屏后，「已发给导师」的提示收掉 | `99-error.png` 的重排提示、「学习路线」中的 v3、隔离目录里的 `mock-model.log` 或 `host.log` |
+| `confirmReadOnly` | 阶段为 `confirmed`，确认版号等于最新版本号，白板没有编辑按钮，并写着路线已确认、逐课教学还没上线 | `confirmedRev`、`05-confirmed.png` 或 `99-error.png` |
 
 ---
 

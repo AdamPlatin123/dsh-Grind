@@ -88,8 +88,12 @@ function tryJson(text) {
 
 function draft(reversed, request, latest) {
   const previous = new Map(latest?.modules?.flatMap(m => m.lessons).map(l => [l.id, l]))
+  // 目标写得和真模型差不多长（120–200 字，带行内代码），表格挤不挤、反引号有没有渲染才看得出来
+  const goal = label => '纠正「缓存只是浏览器自己的事」这个想法：服务器通过 `Cache-Control` 和 `ETag` 等响应头决定一份副本能不能重复使用、能用多久。'
+    + `学完后，你能用自己的话讲清 ${label} 在一次页面访问里起什么作用，能在开发者工具的网络面板里找到对应的请求和响应，`
+    + '并能判断浏览器这次是直接用了保存的副本，还是重新问了服务器。'
   const lessons = concepts.map(([id, label]) => ({
-    id: `l-${id}`, title: label, minutes: 30, conceptIds: [id], goal: `Explain ${label} using a browser example.`,
+    id: `l-${id}`, title: label, minutes: 30, conceptIds: [id], goal: goal(label),
     ...previous.get(`l-${id}`),
   }))
   if (reversed) [lessons[0], lessons[1]] = [lessons[1], lessons[0]]

@@ -14,7 +14,7 @@ import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
 import type { ProbeKind } from '../../model/schema.js'
-import { refreshGoal, useGoalState } from '../data.js'
+import { refreshGoal, useGoalState } from '../goal-store.js'
 import { STYLES } from '../styles.js'
 import {
   askToolSummaryLabel, countLabel, durationLabel, fill, kindLabel, useText, verdictLabel,

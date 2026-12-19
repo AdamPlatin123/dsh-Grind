@@ -11,6 +11,7 @@ import { isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
+import * as goalStore from '../src/client/goal-store.js'
 import type {
   ConversationMatch,
   ConversationNodeContext,
@@ -32,6 +33,7 @@ import {
 } from '../src/client/views/blueprint-row.js'
 import { QUESTION_ROW_KIND, setQuestionRowActive } from '../src/client/views/question-row.js'
 import { TutorBlueprintToolView } from '../src/client/views/toolviews.js'
+import { goalView, V1 } from './outline-fixtures.js'
 
 const SAMPLE_MODULES = [
   {
@@ -81,6 +83,7 @@ const initialLocale = getLocale()
 afterEach(() => {
   setBlueprintRowActive(false)
   setQuestionRowActive(false)
+  vi.restoreAllMocks()
 })
 afterAll(() => {
   setLocale(initialLocale)
@@ -599,6 +602,39 @@ for (const locale of ['zh', 'en'] as const) {
       ].join(' · ')
       expect(fallbackHtml).toContain(`data-dt2-blueprint-title="">${esc(fallbackTitle)}</p>`)
       expect(fallbackHtml).toContain('data-dt2-action="open-board"')
+    })
+
+    it('follows the board only when the tool result belongs to the goal on the board', () => {
+      setLocale(locale)
+      // 白板上的目标是 g-1，它的 v1 已经确认
+      vi.spyOn(goalStore, 'useGoalState').mockReturnValue({
+        view: goalView([V1], 'confirmed'), tutorRunning: false, loading: false, error: null,
+      })
+      const row = (goalId: string): string => {
+        const start: ConversationMatch = {
+          role: 'start',
+          location: { kind: 'step', turn: 1, step: 1 },
+          event: { type: 'tool/call', seq: 1, data: { name: 'tutor_blueprint', callId: 'c9', arguments: '{}' } },
+        }
+        const text = JSON.stringify({ ok: true, goalId, rev: 1, author: 'tutor', moduleCount: 2, lessonCount: 3 })
+        const saved: ConversationMatch = {
+          role: 'update',
+          location: { kind: 'step', turn: 1, step: 1 },
+          event: {
+            type: 'tool/result',
+            seq: 2,
+            data: { message: { source: { kind: 'tool', callId: 'c9' }, content: [{ type: 'text', text }] } },
+          },
+        }
+        const started = tutorBlueprintDefinition.start(makeContext('c9', start, undefined), start, null)
+        const state = tutorBlueprintDefinition.update({ ...makeContext('c9', start, started), state: started }, saved)
+        const node = tutorBlueprintDefinition.buildViewNode!(makeContext('c9', start, state))
+        return renderToStaticMarkup(<TutorBlueprintRowView {...runtimeProps} node={node!} onOpenBoard={vi.fn()} />)
+      }
+      expect(row('g-1')).toContain(`<p class="dt2-muted">${esc(copy.bpCardConfirmed)}</p>`)
+      const other = row('g-2')
+      expect(other).toContain(`<p class="dt2-muted">${esc(copy.bpCardNote)}</p>`)
+      expect(other).toContain('data-dt2-action="open-board"')
     })
 
     it('renders drafting state in the turn row without open-board button and handles malformed node data', () => {

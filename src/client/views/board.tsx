@@ -6,13 +6,16 @@
  *   待回答 / 待判定提示，以及展开显示原话证据的知识点列表（无百分比）；
  *   点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
  * - 诊断结束后（或已经有大纲时）：`DiagnosisResult` 依次显示结果摘要、课程大纲区（`OutlineSection`）
- *   和按状态分组的可展开卡片。结束时没能自动叫到导师，就在大纲区请学习者到对话里发一句话。
+ *   和按状态分组的可展开卡片。结束时没能自动叫到导师，就在大纲区请学习者到对话里发一句话；
+ *   导师跑起来以后收掉这句。
  */
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
-import { answerProbe, ApiError, endDiagnosis, refreshGoal, useGoalState } from '../data.js'
+import { answerProbe, endDiagnosis } from '../data.js'
+import { refreshGoal, useGoalState } from '../goal-store.js'
+import { ApiError } from '../request.js'
 import { phaseLabel, progressLabel, useText } from '../text.js'
 import { ConceptCard } from './concept-card.js'
 import { DiagnosisResult } from './diagnosis-result.js'
@@ -29,12 +32,10 @@ export interface BoardViewProps {
 }
 
 /** 已开始学习的白板主体（导出给测试直接渲染）。 */
-export function GoalBoard({
-  sessionId,
-  view,
-}: {
+export function GoalBoard({ sessionId, view, tutorRunning = true }: {
   readonly sessionId: string
   readonly view: GoalView
+  readonly tutorRunning?: boolean
 }): ReactNode {
   const copy = useText()
   const [ending, setEnding] = useState(false)
@@ -43,6 +44,10 @@ export function GoalBoard({
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   /** 为什么大纲可能迟迟不来。只存原因，文案在渲染时取，切换语言才会跟着变。 */
   const [draftIssue, setDraftIssue] = useState<'not-prompted' | 'already-ended' | null>(null)
+  // 导师跑起来了，「没能通知导师」就过时了
+  useEffect(() => {
+    if (tutorRunning) setDraftIssue((issue) => (issue === 'not-prompted' ? null : issue))
+  }, [tutorRunning])
 
   const activeConcepts = view.concepts.filter((c) => !c.archived)
   const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
@@ -91,7 +96,7 @@ export function GoalBoard({
     const draftNotice = draftIssue === null
       ? null
       : draftIssue === 'not-prompted' ? copy.draftNotPrompted : copy.diagnosisAlreadyEnded
-    const outline = <OutlineSection sessionId={sessionId} view={view} draftNotice={draftNotice} />
+    const outline = <OutlineSection sessionId={sessionId} view={view} tutorRunning={tutorRunning} draftNotice={draftNotice} />
     return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} />
   }
 
@@ -237,7 +242,7 @@ export function BoardView(props: BoardViewProps): ReactNode {
         <IntakeForm sessionId={sessionId} />
       ) : (
         // 换会话时丢掉上一个会话的提示和没保存的改动
-        <GoalBoard key={sessionId} sessionId={sessionId} view={state.view} />
+        <GoalBoard key={sessionId} sessionId={sessionId} view={state.view} tutorRunning={state.tutorRunning} />
       )}
     </div>
   )

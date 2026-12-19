@@ -84,6 +84,7 @@ function readRowCard(data: Record<string, unknown> | undefined): BlueprintCard {
   if (raw.state === 'saved') {
     return readBlueprintCard('result', undefined, {
       ok: true,
+      goalId: raw.goalId,
       rev: raw.rev,
       author: raw.fallback === true ? 'fallback' : 'tutor',
       moduleCount: raw.moduleCount,

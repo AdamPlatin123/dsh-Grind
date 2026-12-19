@@ -37,13 +37,15 @@ export function DiagnosisResult({ view, concepts, labelById, outline }: Diagnosi
     status,
     items: concepts.filter((c) => c.status === status),
   })).filter((group) => group.items.length > 0)
+  // 自评过的知识点也可能在等前置，所以只看 `blockedBy`，不看状态
+  const blocked = concepts.filter((c) => (c.blockedBy?.length ?? 0) > 0).length
 
   return (
     <>
       <section className="dt2-result" data-dt2-result={view.diagnosisCompleteReason ?? 'done'}>
         <h2 className="dt2-title">{copy.resultTitle}</h2>
         <p className="dt2-line" data-dt2-result-reason="">
-          {resultReasonLabel(copy, view.diagnosisCompleteReason, view.probeCount, view.maxProbes)}
+          {resultReasonLabel(copy, view.diagnosisCompleteReason, view.probeCount, view.maxProbes, blocked)}
         </p>
         {groups.length > 0 && (
           <p className="dt2-result-counts" data-dt2-result-counts="">

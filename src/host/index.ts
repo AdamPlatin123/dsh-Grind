@@ -19,7 +19,7 @@ import { attachAnswerCapture } from './capture.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
-import { promptSession, registerTutorPrompt } from './tutor/prompt.js'
+import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
 import type { SystemPromptLike } from './tutor/prompt.js'
 import { createTutorRegistry } from './tutor/tools.js'
 
@@ -56,6 +56,7 @@ export async function apply(ctx: Context): Promise<void> {
       registerHttp(server as WebServerLike, {
         store,
         prompt: (sessionId, text) => promptSession(ctx, sessionId, text),
+        tutorRunning: (sessionId) => isTutorRunning(ctx, sessionId),
       }),
     )
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)

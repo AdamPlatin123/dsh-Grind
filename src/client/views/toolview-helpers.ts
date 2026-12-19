@@ -102,6 +102,8 @@ export type BlueprintCard =
   | (BlueprintCounts & { readonly state: 'drafting' | 'failed' })
   | (BlueprintCounts & {
     readonly state: 'saved'
+    /** 这份大纲属于哪个目标。以前存下的结果没有。 */
+    readonly goalId?: string | undefined
     readonly rev: number
     readonly fallback: boolean
     readonly totalMinutes?: number | undefined
@@ -125,6 +127,7 @@ export function readBlueprintCard(
     if (result === undefined || result.ok !== true || rev === undefined || rev === 0) return { state: 'failed' }
     return {
       state: 'saved',
+      goalId: typeof result.goalId === 'string' && result.goalId !== '' ? result.goalId : undefined,
       rev,
       fallback: result.author === 'fallback',
       moduleCount: count(result.moduleCount),

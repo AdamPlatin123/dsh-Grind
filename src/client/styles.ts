@@ -359,26 +359,45 @@ export const STYLES = `
 .dt2-ol-warnings ul { margin: 4px 0 0; padding-left: 18px; }
 .dt2-ol-frame { border: 0.5px solid ${BORDER}; border-radius: 8px; overflow: hidden; }
 .dt2-ol-meta { margin: 0; padding: 8px 12px; border-bottom: 0.5px solid ${BORDER}; background: ${SUBTLE_BG}; font-size: 12px; font-weight: 600; }
-.dt2-ol-scroll { overflow-x: auto; }
-.dt2-ol-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.dt2-ol-table th, .dt2-ol-table td { padding: 6px 10px; border-bottom: 0.5px solid ${BORDER}; text-align: left; vertical-align: top; }
+.dt2-ol-scroll { overflow-x: auto; container: dt2-ol / inline-size; }
+.dt2-ol-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+.dt2-ol-col-code { width: 52px; }
+.dt2-ol-col-tags { width: 26%; }
+.dt2-ol-col-min { width: 98px; }
+.dt2-ol-table th, .dt2-ol-table td { padding: 6px; border-bottom: 0.5px solid ${BORDER}; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .dt2-ol-table thead th { color: ${SECONDARY}; font-size: 11px; font-weight: 500; }
-.dt2-ol-table .dt2-ol-code { width: 3.5em; white-space: nowrap; color: ${SECONDARY}; }
-.dt2-ol-table .dt2-ol-min { width: 6em; text-align: right; white-space: nowrap; }
+.dt2-ol-table .dt2-ol-code { padding-left: 10px; white-space: nowrap; color: ${SECONDARY}; }
+.dt2-ol-table .dt2-ol-min { padding-right: 10px; text-align: right; }
 .dt2-ol-mod-row > th, .dt2-ol-mod-row > td { background: ${SUBTLE_BG}; font-weight: 600; }
 .dt2-ol-mod-code { display: inline-block; padding: 0 5px; border: 0.5px solid ${BORDER}; border-radius: 4px; color: var(--dsw-alias-label-primary, #1f2328); }
-.dt2-ol-lesson > td { transition: background-color 150ms ease; }
-.dt2-ol-lesson:hover > td { background: ${ACCENT_SOFT}; }
+.dt2-ol-mod-edit, .dt2-ol-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dt2-ol-mod-edit > .dt2-ol-input { flex: 1 1 260px; min-width: 0; }
+.dt2-ol-joined > td:not(.dt2-ol-code) { padding-bottom: 0; border-bottom: none; }
+.dt2-ol-lesson-goal > td { padding-top: 2px; padding-right: 10px; }
+.dt2-ol-lesson > td, .dt2-ol-lesson-goal > td { transition: background-color 150ms ease; }
+.dt2-ol-lesson:hover > td, .dt2-ol-lesson:hover + .dt2-ol-lesson-goal > td, .dt2-ol-lesson-goal:hover > td { background: ${ACCENT_SOFT}; }
+.dt2-ol-lesson:has(+ .dt2-ol-lesson-goal:hover) > td { background: ${ACCENT_SOFT}; }
 .dt2-ol-lesson-title { display: block; }
-.dt2-ol-goal { display: block; margin-top: 2px; color: ${SECONDARY}; font-size: 11px; }
-.dt2-ol-tag { display: inline-block; margin: 0 4px 4px 0; padding: 0 6px; border: 0.5px solid ${BORDER}; border-radius: 999px; background: ${SUBTLE_BG}; font-size: 11px; white-space: nowrap; }
-.dt2-ol-table .dt2-ol-actions { width: 1px; text-align: right; white-space: nowrap; }
+.dt2-ol-goal { margin: 0; color: ${SECONDARY}; font-size: 11px; }
+.dt2-ol-goal + .dt2-ol-foot { margin-top: 4px; }
+.dt2-ol-tag { display: inline-block; box-sizing: border-box; max-width: 100%; margin: 0 4px 4px 0; padding: 0 6px; border: 0.5px solid ${BORDER}; border-radius: 8px; background: ${SUBTLE_BG}; font-size: 11px; }
+.dt2-ol-actions { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 .dt2-ol-icon { width: 24px; height: 24px; margin-left: 2px; padding: 0; border: 0.5px solid ${BORDER}; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
 .dt2-ol-icon:hover:not(:disabled) { border-color: ${ACCENT}; background: ${ACCENT_SOFT}; }
 .dt2-ol-icon:disabled { opacity: 0.35; cursor: default; }
 .dt2-ol-input { width: 100%; box-sizing: border-box; padding: 3px 6px; border: 0.5px solid ${BORDER}; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
 .dt2-ol-input:focus { outline: 1px solid ${ACCENT}; outline-offset: 0; }
 .dt2-ol-table .dt2-ol-input-num { width: 5em; font-family: ${MONO}; text-align: right; }
+/* 按表格自己的宽度收窄，不看窗口宽度：右侧栏镜像可以在宽窗口里很窄。省下的宽度给课名和模块名。 */
+@container dt2-ol (max-width: 400px) {
+  .dt2-ol-col-code { width: 44px; }
+  .dt2-ol-col-min { width: 86px; }
+  .dt2-ol-table th, .dt2-ol-table td { padding-left: 5px; padding-right: 5px; }
+  .dt2-ol-table .dt2-ol-code { padding-left: 8px; padding-right: 2px; }
+  .dt2-ol-table .dt2-ol-min { padding-left: 4px; padding-right: 8px; }
+  .dt2-ol-lesson-goal > td { padding-right: 8px; }
+  .dt2-ol-mod-row > .dt2-ol-min { font-size: 11px; }
+}
 .dt2-ol-message, .dt2-ol-bar, .dt2-ol-panel { padding: 10px 12px; }
 .dt2-ol-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .dt2-ol-wide { flex: 1 1 100%; box-sizing: border-box; }
@@ -419,6 +438,6 @@ export const STYLES = `
 .dt2-bp-title { margin: 0; font-size: 12.5px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .dt2-pulse::before { animation: none; }
-  .dt2-ol-lesson > td, .dt2-ol-icon, .dt2-ol-version, .dt2-btn-accent, .dt2-btn-link { transition: none; }
+  .dt2-ol-lesson > td, .dt2-ol-lesson-goal > td, .dt2-ol-icon, .dt2-ol-version, .dt2-btn-accent, .dt2-btn-link { transition: none; }
 }
 `

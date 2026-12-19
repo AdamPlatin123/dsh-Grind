@@ -736,7 +736,7 @@ describe('tutor_blueprint', () => {
       rawInput: { rev: 1, author: 'tutor', moduleCount: 1, lessonCount: 1, totalMinutes: 10, warningCount: null },
     })
     await expect(call(partial)).resolves.toMatchObject({
-      ok: true, rev: 1, author: 'tutor', moduleCount: 1, lessonCount: 1, totalMinutes: 10,
+      ok: true, goalId, rev: 1, author: 'tutor', moduleCount: 1, lessonCount: 1, totalMinutes: 10,
       warnings: [{ code: 'uncovered' }], warningCount: 1, next: expect.stringMatching(/ordering.*review, edit and confirm.*wait/),
     })
     await expect(call(input)).rejects.toThrow(/revision-conflict.*expectedRev/)
@@ -762,7 +762,7 @@ describe('tutor_blueprint', () => {
       .rejects.toThrow(/modules\[0\].lessons\[1\].id: .*modules\[0\].lessons\[0\].conceptIds\[0\]:/)
     expect(store.listBlueprints(goalId)).toEqual([])
     await expect(call({ ...input, changeNote: 'x'.repeat(301) })).resolves.toMatchObject({
-      ok: true, rev: 1, author: 'fallback', warnings: [], warningCount: 0, lessonCount: 2, moduleCount: 2, totalMinutes: 60,
+      ok: true, goalId, rev: 1, author: 'fallback', warnings: [], warningCount: 0, lessonCount: 2, moduleCount: 2, totalMinutes: 60,
       next: expect.stringMatching(/saved a skeleton draft \(rev 1\).*one sentence.*program-generated.*board.*Do not call tutor_blueprint.*new request/),
     })
     expect(store.getBlueprint(goalId, 1)).toMatchObject({

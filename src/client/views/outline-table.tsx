@@ -1,8 +1,12 @@
 /**
- * 大纲表格（样稿 B「仪器」的课程大纲）：编号、课时、知识点、时长，编辑模式多一列操作。
+ * 大纲表格（样稿 B「仪器」的课程大纲）。列宽固定，内容放不下就换行，不撑宽表格。
  *
- * - 编号 `M01` / `1.1` 和时长用等宽数字；课名下一行用浅色小字写这课的目标（纠正误解的课写在这里）。
- * - 编辑模式：课名、模块名、时长在失焦或回车时提交一项改动；上移、下移、删除换算成学习者操作交给上层。
+ * - 编号 `M01` / `1.1` 和时长用等宽数字。每课最多占两行：第二行横跨课时到最右一列，写这课的目标
+ *   （纠正误解的课写在这里），两行之间没有分隔线，悬停时一起变色。
+ * - 查看模式四列：编号、课时、知识点、时长。没写目标的课没有第二行。
+ * - 编辑模式三列：去掉知识点列，把宽度让给课名输入框；知识点标签和上移、下移、删除放进第二行。
+ *   模块的操作按钮跟在模块名输入框后面，窄的时候换到下一行。
+ * - 课名、模块名、时长在失焦或回车时提交一项改动；上移、下移、删除换算成学习者操作交给上层。
  *   表格本身不改数据，也不推导改动后的样子。有请求在跑时，输入框和按钮都锁住。
  */
 import type { ReactNode } from 'react'
@@ -13,6 +17,7 @@ import type { LearnerOp } from '../../model/schema.js'
 import { durationLabel, fill, useText } from '../text.js'
 import type { Modules } from './outline-ops.js'
 import { lessonCode, lessonMoveOp, moduleCode, moduleMinutes, moduleMoveOp } from './outline-ops.js'
+import { InlineRichText } from './rich-text.js'
 
 export interface OutlineEditProps {
   readonly busy: boolean
@@ -75,13 +80,14 @@ export function OutlineTable({ modules, concepts, edit }: {
   const labelById = new Map(concepts.map((c) => [c.id, c.label]))
   const lessonTotal = modules.reduce((n, m) => n + m.lessons.length, 0)
   const actionLabels = { up: copy.moveUp, down: copy.moveDown, delete: copy.deleteRow }
+  const columns = edit ? 3 : 4
 
-  /** 编辑模式每行末尾的上移、下移、删除；换算不出操作（到头了、只剩一课）时按钮禁用。 */
+  /** 编辑模式每个模块、每课的上移、下移、删除；换算不出操作（到头了、只剩一课）时按钮禁用。 */
   const actions = (code: string, ops: Readonly<Record<'up' | 'down' | 'delete', LearnerOp | null>>): ReactNode => {
     if (edit === undefined) return null
     const { busy, onOp } = edit
     return (
-      <td className="dt2-ol-actions">
+      <div className="dt2-ol-actions" role="group" aria-label={`${copy.colActions} ${code}`}>
         {ROW_ACTIONS.map(([key, glyph]) => {
           const op = ops[key]
           return (
@@ -99,28 +105,37 @@ export function OutlineTable({ modules, concepts, edit }: {
             </button>
           )
         })}
-      </td>
+      </div>
     )
   }
+
+  const tags = (conceptIds: readonly string[]): ReactNode => conceptIds.map((id) => (
+    <span key={id} className="dt2-ol-tag" data-dt2-concept-tag={id}>{labelById.get(id) ?? id}</span>
+  ))
 
   const errorRow = (id: string): ReactNode => {
     const error = edit?.rowError
     return error?.id === id && (
       <tr className="dt2-ol-error-row" data-dt2-row-error={id}>
-        <td colSpan={5}><p className="dt2-error" role="alert">{error.text}</p></td>
+        <td colSpan={columns}><p className="dt2-error" role="alert">{error.text}</p></td>
       </tr>
     )
   }
 
   return (
     <table className="dt2-ol-table">
+      <colgroup>
+        <col className="dt2-ol-col-code" />
+        <col />
+        {!edit && <col className="dt2-ol-col-tags" />}
+        <col className="dt2-ol-col-min" />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col" className="dt2-ol-code">#</th>
           <th scope="col">{copy.colLesson}</th>
-          <th scope="col">{copy.colConcepts}</th>
+          {!edit && <th scope="col">{copy.colConcepts}</th>}
           <th scope="col" className="dt2-ol-min">{copy.colMinutes}</th>
-          {edit && <th scope="col" className="dt2-ol-actions">{copy.colActions}</th>}
         </tr>
       </thead>
       {modules.map((mod, mi) => {
@@ -129,31 +144,35 @@ export function OutlineTable({ modules, concepts, edit }: {
           <tbody key={mod.id} data-dt2-module={mod.id}>
             <tr className="dt2-ol-mod-row">
               <th scope="rowgroup" className="dt2-ol-code"><span className="dt2-ol-mod-code">{code}</span></th>
-              <td colSpan={2} className="dt2-ol-mod-title">
+              <td colSpan={columns - 2} className="dt2-ol-mod-title">
                 {edit ? (
-                  <CellInput
-                    key={edit.resetKey}
-                    value={mod.title}
-                    label={fill(copy.moduleTitleLabel, { code })}
-                    locked={edit.busy}
-                    onCommit={(title) => edit.onOp({ op: 'rename-module', moduleId: mod.id, title })}
-                  />
-                ) : mod.title}
+                  <div className="dt2-ol-mod-edit">
+                    <CellInput
+                      key={edit.resetKey}
+                      value={mod.title}
+                      label={fill(copy.moduleTitleLabel, { code })}
+                      locked={edit.busy}
+                      onCommit={(title) => edit.onOp({ op: 'rename-module', moduleId: mod.id, title })}
+                    />
+                    {actions(code, {
+                      up: moduleMoveOp(modules, mod.id, 'up'),
+                      down: moduleMoveOp(modules, mod.id, 'down'),
+                      delete: modules.length > 1 ? { op: 'delete-module', moduleId: mod.id } : null,
+                    })}
+                  </div>
+                ) : <InlineRichText text={mod.title} />}
               </td>
               <td className="dt2-ol-min">{durationLabel(copy, moduleMinutes(mod))}</td>
-              {actions(code, {
-                up: moduleMoveOp(modules, mod.id, 'up'),
-                down: moduleMoveOp(modules, mod.id, 'down'),
-                delete: modules.length > 1 ? { op: 'delete-module', moduleId: mod.id } : null,
-              })}
             </tr>
             {errorRow(mod.id)}
             {mod.lessons.map((lesson, li) => {
               const lcode = lessonCode(mi, li)
+              const hasGoal = lesson.goal.trim() !== ''
+              const twoRows = hasGoal || edit !== undefined
               return (
                 <Fragment key={lesson.id}>
-                  <tr className="dt2-ol-lesson" data-dt2-lesson={lesson.id}>
-                    <td className="dt2-ol-code">{lcode}</td>
+                  <tr className={twoRows ? 'dt2-ol-lesson dt2-ol-joined' : 'dt2-ol-lesson'} data-dt2-lesson={lesson.id}>
+                    <td className="dt2-ol-code" rowSpan={twoRows ? 2 : undefined}>{lcode}</td>
                     <td className="dt2-ol-title">
                       {edit ? (
                         <CellInput
@@ -164,15 +183,10 @@ export function OutlineTable({ modules, concepts, edit }: {
                           onCommit={(title) => edit.onOp({ op: 'rename-lesson', lessonId: lesson.id, title })}
                         />
                       ) : (
-                        <span className="dt2-ol-lesson-title">{lesson.title}</span>
+                        <span className="dt2-ol-lesson-title"><InlineRichText text={lesson.title} /></span>
                       )}
-                      {lesson.goal.trim() !== '' && <span className="dt2-ol-goal">{lesson.goal}</span>}
                     </td>
-                    <td className="dt2-ol-tags">
-                      {lesson.conceptIds.map((id) => (
-                        <span key={id} className="dt2-ol-tag" data-dt2-concept-tag={id}>{labelById.get(id) ?? id}</span>
-                      ))}
-                    </td>
+                    {!edit && <td>{tags(lesson.conceptIds)}</td>}
                     <td className="dt2-ol-min">
                       {edit ? (
                         <CellInput
@@ -185,12 +199,26 @@ export function OutlineTable({ modules, concepts, edit }: {
                         />
                       ) : fill(copy.durationM, { m: lesson.minutes })}
                     </td>
-                    {actions(lcode, {
-                      up: lessonMoveOp(modules, lesson.id, 'up'),
-                      down: lessonMoveOp(modules, lesson.id, 'down'),
-                      delete: lessonTotal > 1 ? { op: 'delete-lesson', lessonId: lesson.id } : null,
-                    })}
                   </tr>
+                  {twoRows && (
+                    <tr className="dt2-ol-lesson-goal" data-dt2-lesson-goal={lesson.id}>
+                      <td colSpan={columns - 1}>
+                        {hasGoal && <p className="dt2-ol-goal"><InlineRichText text={lesson.goal} /></p>}
+                        {edit && (
+                          <div className="dt2-ol-foot">
+                            {lesson.conceptIds.length > 0 && (
+                              <div role="group" aria-label={`${copy.colConcepts} ${lcode}`}>{tags(lesson.conceptIds)}</div>
+                            )}
+                            {actions(lcode, {
+                              up: lessonMoveOp(modules, lesson.id, 'up'),
+                              down: lessonMoveOp(modules, lesson.id, 'down'),
+                              delete: lessonTotal > 1 ? { op: 'delete-lesson', lessonId: lesson.id } : null,
+                            })}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
                   {errorRow(lesson.id)}
                 </Fragment>
               )

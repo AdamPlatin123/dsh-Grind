@@ -4,11 +4,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import * as clientData from '../src/client/data.js'
-import { ApiError } from '../src/client/data.js'
 import {
-  confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, replanBlueprint,
+  confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, replanBlueprint, requestDraft,
 } from '../src/client/data-blueprint.js'
+import * as goalStore from '../src/client/goal-store.js'
+import { ApiError } from '../src/client/request.js'
 import type { GoalView } from '../src/model/derive.js'
 import type { LearnerOp } from '../src/model/schema.js'
 
@@ -39,12 +39,12 @@ async function rejection(task: Promise<unknown>): Promise<ApiError> {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  clientData.resetClientStoreForTests()
+  goalStore.resetClientStoreForTests()
 })
 
 describe('blueprint routes', () => {
   it('previews all ops against the base revision without touching the shared store', async () => {
-    const update = vi.spyOn(clientData, 'updateView')
+    const update = vi.spyOn(goalStore, 'updateView')
     const preview = { ok: true, modules: [], warnings: [{ code: 'uncovered', path: 'modules', conceptId: 'a', message: 'm' }], lessonCount: 0, totalMinutes: 0 }
     const fetchMock = mockFetch(200, preview)
     await expect(previewBlueprint({ sessionId: 'sess-1', basedOnRev: 2, ops: OPS })).resolves.toEqual(preview)
@@ -55,7 +55,7 @@ describe('blueprint routes', () => {
   })
 
   it('saves edits as one new version, sends the note only when there is one, and stores the returned view', async () => {
-    const update = vi.spyOn(clientData, 'updateView')
+    const update = vi.spyOn(goalStore, 'updateView')
     for (const note of ['只看第二课', '', undefined]) {
       const fetchMock = mockFetch(200, { ok: true, view: VIEW })
       await expect(editBlueprint({ sessionId: 'sess-1', basedOnRev: 2, ops: OPS, note })).resolves.toEqual(VIEW)
@@ -77,8 +77,21 @@ describe('blueprint routes', () => {
     })
   })
 
+  it('asks for a draft by session only, and records whether the tutor was reached', async () => {
+    const running = vi.spyOn(goalStore, 'updateTutorRunning')
+    for (const reply of [{ ok: true, prompted: true }, { ok: true, prompted: false, promptReason: 'no live agent' }]) {
+      const fetchMock = mockFetch(200, reply)
+      await expect(requestDraft('sess-1')).resolves.toEqual(reply)
+      expect(sent(fetchMock)).toEqual({ url: `${BASE}/blueprint/draft`, method: 'POST', body: { sessionId: 'sess-1' } })
+      expect(running).toHaveBeenLastCalledWith('sess-1', reply.prompted)
+    }
+    mockFetch(400, { ok: false, error: { code: 'phase-error', message: 'not ready for a blueprint' } })
+    expect((await rejection(requestDraft('sess-1'))).code).toBe('phase-error')
+    expect(running).toHaveBeenCalledTimes(2)
+  })
+
   it('confirms the latest revision and stores the confirmed view', async () => {
-    const update = vi.spyOn(clientData, 'updateView')
+    const update = vi.spyOn(goalStore, 'updateView')
     const fetchMock = mockFetch(200, { ok: true, view: VIEW })
     await expect(confirmBlueprint('sess-1', 3)).resolves.toEqual(VIEW)
     expect(sent(fetchMock)).toEqual({ url: `${BASE}/blueprint/confirm`, method: 'POST', body: { sessionId: 'sess-1', rev: 3 } })
@@ -93,7 +106,7 @@ describe('blueprint routes', () => {
   })
 
   it('throws ApiError with the server code on a revision conflict and leaves the store alone', async () => {
-    const update = vi.spyOn(clientData, 'updateView')
+    const update = vi.spyOn(goalStore, 'updateView')
     mockFetch(409, { ok: false, error: { code: 'revision-conflict', message: 'blueprint revision is 3, not 2' } })
     const error = await rejection(editBlueprint({ sessionId: 'sess-1', basedOnRev: 2, ops: OPS }))
     expect(error.code).toBe('revision-conflict')

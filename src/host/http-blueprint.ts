@@ -15,6 +15,7 @@ const Preview = z.strictObject({
 const Edit = Preview.extend({ note: BlueprintSchema.shape.changeNote.optional() })
 const Confirm = z.strictObject({ sessionId: Session, rev: Rev })
 const Replan = z.strictObject({ sessionId: Session, request: z.string().max(500).trim().min(1) })
+const Draft = z.strictObject({ sessionId: Session })
 
 export function readBlueprint({ store }: HttpDeps, params: URLSearchParams) {
   const { sessionId, rev } = History.parse(Object.fromEntries(params))
@@ -30,6 +31,22 @@ export function previewBlueprint({ store }: HttpDeps, raw: unknown) {
   if (!view) throw new StoreError('not-found', 'no linked goal found for this session')
   const { modules, warnings } = validateBlueprintChange(view, { basedOnRev, ops })
   return { ok: true, modules, warnings, ...blueprintStats(modules) }
+}
+
+/** 诊断已结束、还没有大纲时，请导师起草。导师正在跑就不重复发消息。 */
+export function requestDraft({ store, prompt, tutorRunning }: HttpDeps, raw: unknown) {
+  const { sessionId } = Draft.parse(raw)
+  const view = store.goalViewForSession(sessionId)
+  if (!view) throw new StoreError('not-found', 'no linked goal found for this session')
+  if (view.phase !== 'ready-for-blueprint') {
+    throw new StoreError('phase-error', 'a first draft can only be requested after diagnosis and before a blueprint exists')
+  }
+  if (tutorRunning(sessionId)) return { ok: true, prompted: true }
+  const text = view.goal.locale === 'zh'
+    ? '请总结诊断并起草学习路线。'
+    : 'Please summarize the diagnosis and draft my learning route.'
+  const { prompted, reason } = prompt(sessionId, text)
+  return { ok: true, prompted, ...(reason === undefined ? {} : { promptReason: reason }) }
 }
 
 export async function writeBlueprint(
