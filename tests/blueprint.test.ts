@@ -67,6 +67,18 @@ describe('blueprint structural validation', () => {
     }
   })
 
+  it('rejects duplicate references within a lesson without rewriting the draft or forbidding later review', () => {
+    const repeated = [unit('m', first, second, lesson('review', 'a', 'a'))]
+    const before = structuredClone(repeated)
+    for (const author of ['tutor', 'learner', 'fallback'] as const) {
+      expect(checkBlueprint(repeated, view, author).errors).toMatchObject([{
+        code: 'duplicate-concept', path: 'modules[0].lessons[2].conceptIds[1]', conceptId: 'a', lessonId: 'review',
+      }])
+      expect(repeated).toEqual(before)
+      expect(checkBlueprint([unit('m', first, lesson('next', 'b', 'a'))], view, author).errors).toEqual([])
+    }
+  })
+
   it('pinpoints missing and archived IDs and never asks to cover archived gaps', () => {
     const map = { ...view, concepts: [...view.concepts, { ...concept('old', 'gap'), archived: true }] }
     expect(checkBlueprint(modules, map)).toEqual({ errors: [], warnings: [] })
@@ -75,6 +87,57 @@ describe('blueprint structural validation', () => {
       { code: 'unknown-concept', path: 'modules[1].lessons[0].conceptIds[1]' },
       { code: 'unknown-concept', path: 'modules[1].lessons[0].conceptIds[2]' },
     ])
+  })
+})
+
+describe('transitive prerequisite order', () => {
+  const third = lesson('l-c', 'c')
+  const reversed = [unit('m', third, first)]
+  const issue = {
+    code: 'prerequisite-order', prerequisiteId: 'a', conceptId: 'c',
+    lessonId: 'l-c', path: 'modules[0].lessons[0].conceptIds[0]',
+  }
+  const chain = (status: ConceptStatus) => ({
+    concepts: [concept('a', 'gap'), concept('b', status), concept('c', 'partial')],
+    edges: [edge, { from: 'b', to: 'c' }],
+  })
+
+  it.each(['shown', 'claimed', 'unprobed'] as const)('crosses an unscheduled %s concept', status => {
+    const map = chain(status)
+    expect(checkBlueprint([unit('m', first, third)], map).errors).toEqual([])
+    expect(checkBlueprint(reversed, map).errors).toMatchObject([issue])
+    expect(checkBlueprint(reversed, map, 'fallback').warnings).toContainEqual(expect.objectContaining(issue))
+  })
+
+  it('warns the learner after deleting the middle lesson and moving the last one first', () => {
+    const draft = applyLearnerOps([unit('m', first, second, third)], [
+      { op: 'delete-lesson', lessonId: 'l-b' },
+      { op: 'move-lesson', lessonId: 'l-c', toModuleId: 'm', index: 0 },
+    ])
+    expect(checkBlueprint(draft, chain('gap'), 'learner')).toMatchObject({
+      errors: [], warnings: [issue, { code: 'uncovered', conceptId: 'b' }],
+    })
+  })
+
+  it('does not follow edges through archived or missing concepts', () => {
+    const { edges } = chain('shown')
+    const endpoints = [concept('a', 'gap'), concept('c', 'partial')]
+    for (const concepts of [endpoints, [...endpoints, { ...concept('b', 'gap'), archived: true }]]) {
+      expect(checkBlueprint(reversed, { concepts, edges })).toEqual({ errors: [], warnings: [] })
+    }
+  })
+
+  it('reports each scheduled ancestor once across multiple paths, including first coverage in the same lesson', () => {
+    const map = {
+      concepts: [...chain('shown').concepts, concept('d', 'shown'), concept('e', 'gap')],
+      edges: [...chain('shown').edges, { from: 'a', to: 'd' }, { from: 'd', to: 'c' },
+        { from: 'a', to: 'c' }, { from: 'e', to: 'a' }],
+    }
+    const draft = [unit('m', lesson('l-c', 'c', 'e'), first)]
+    const { errors } = checkBlueprint(draft, map)
+    expect(errors).toHaveLength(2)
+    expect(errors).toContainEqual(expect.objectContaining(issue))
+    expect(errors).toContainEqual(expect.objectContaining({ ...issue, prerequisiteId: 'e' }))
   })
 })
 

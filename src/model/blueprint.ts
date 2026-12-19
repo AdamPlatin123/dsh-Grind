@@ -40,6 +40,40 @@ export function requiresLesson(status: ConceptStatus): boolean {
   return status === 'gap' || status === 'partial' || status === 'misconception'
 }
 
+function activeGraph(view: MapView) {
+  const ordered = topologicalOrder(view.concepts, view.edges)
+  const parents = new Map(ordered.map(c => [c.id, new Set<string>()]))
+  for (const { from, to } of view.edges) {
+    if (from !== to && parents.has(from)) parents.get(to)?.add(from)
+  }
+  return { ordered, parents }
+}
+
+type FirstLesson = { position: number; path: string; lessonId: string }
+
+function checkPrerequisites(view: MapView, first: ReadonlyMap<string, FirstLesson>, issues: Issue[]) {
+  const { ordered, parents } = activeGraph(view)
+  // 按拓扑序传递已排课的祖先。中间点即使没排课也要传下去，多条路径只算一次。
+  const ancestors = new Map<string, Set<string>>()
+  for (const { id: to } of ordered) {
+    const scheduled = new Set<string>()
+    for (const parent of parents.get(to)!) {
+      if (first.has(parent)) scheduled.add(parent)
+      for (const id of ancestors.get(parent) ?? []) scheduled.add(id)
+    }
+    ancestors.set(to, scheduled)
+    const lesson = first.get(to)
+    if (!lesson) continue
+    for (const from of scheduled) {
+      if (first.get(from)!.position < lesson.position) continue
+      issues.push({
+        code: 'prerequisite-order', path: lesson.path, conceptId: to, prerequisiteId: from, lessonId: lesson.lessonId,
+        message: `Teach prerequisite "${from}" in an earlier lesson than "${to}".`,
+      })
+    }
+  }
+}
+
 export function checkBlueprint(modules: unknown, view: MapView, author: Blueprint['author'] = 'tutor') {
   const errors: Issue[] = []
   const warnings: Issue[] = []
@@ -48,7 +82,7 @@ export function checkBlueprint(modules: unknown, view: MapView, author: Blueprin
   if (!parsed.success) return { errors: schemaIssues(parsed.error.issues, 'modules'), warnings }
 
   const active = new Map(view.concepts.filter(c => !c.archived).map(c => [c.id, c.status]))
-  const first = new Map<string, { position: number; path: string; lessonId: string }>()
+  const first = new Map<string, FirstLesson>()
   const ids = new Set<string>()
   function register(id: string, path: string) {
     if (ids.has(id)) errors.push({ code: 'duplicate-id', path, message: `Module and lesson IDs must be unique. Duplicate "${id}".` })
@@ -70,23 +104,23 @@ export function checkBlueprint(modules: unknown, view: MapView, author: Blueprin
       } else if (lesson.conceptIds.every(id => active.get(id) === 'shown')) {
         warnings.push({ code: 'shown-only', path: conceptsPath, lessonId, message: 'All concepts were demonstrated. Consider merging or skipping this lesson.' })
       }
+      const seen = new Set<string>()
       for (const [k, id] of lesson.conceptIds.entries()) {
         const ref = `${conceptsPath}[${k}]`
+        if (seen.has(id)) {
+          errors.push({
+            code: 'duplicate-concept', path: ref, conceptId: id, lessonId,
+            message: `List concept "${id}" only once in this lesson.`,
+          })
+          continue
+        }
+        seen.add(id)
         if (!active.has(id)) errors.push({ code: 'unknown-concept', path: ref, message: `Concept "${id}" is missing or archived.` })
         else if (!first.has(id)) first.set(id, { position, path: ref, lessonId })
       }
     }
   }
-  for (const { from, to } of view.edges) {
-    const a = first.get(from)
-    const b = first.get(to)
-    if (a && b && a.position >= b.position) {
-      teaching.push({
-        code: 'prerequisite-order', path: b.path, conceptId: to, prerequisiteId: from, lessonId: b.lessonId,
-        message: `Teach prerequisite "${from}" in an earlier lesson than "${to}".`,
-      })
-    }
-  }
+  checkPrerequisites(view, first, teaching)
   for (const [id, status] of active) {
     if (first.has(id) || status === 'shown') continue
     const target = requiresLesson(status) ? teaching : warnings
@@ -101,31 +135,60 @@ const COPY = {
 }
 export function fallbackChangeNote(goal: Goal): string { return COPY[goal.locale].note }
 
+const MAX_MODULES = 8
+
+function groupLayers(layers: Concept[][]) {
+  const groups: Concept[][] = []
+  let start = 0
+  while (start < layers.length) {
+    let end = start + 1
+    if (layers[start]!.length === 1) {
+      while (layers[end]?.length === 1) end++
+    }
+    // 连续单课层够分成两组、每组至少两课时，按每组三课的目标均分。其余保留层界。
+    const count = end - start
+    const parts = count < 4 ? count : Math.min(MAX_MODULES - groups.length, Math.ceil(count / 3))
+    for (let left = parts; left > 0; left--) {
+      if (groups.length === MAX_MODULES - 1) return [...groups, layers.slice(start).flat()]
+      const next = start + Math.ceil((end - start) / left)
+      groups.push(layers.slice(start, next).flat())
+      start = next
+    }
+  }
+  return groups
+}
+
+function moduleTitle(group: Concept[], separator: string) {
+  let title = ''
+  for (const { label } of group) {
+    const next = title ? title + separator + label : label
+    if (next.length > 120) break
+    title = next
+  }
+  return title
+}
+
 export function fallbackBlueprint(view: MapView & { readonly goal: Goal }): Modules {
   const copy = COPY[view.goal.locale]
-  const ordered = topologicalOrder(view.concepts, view.edges)
+  const { ordered, parents } = activeGraph(view)
   const depth = new Map<string, number>()
-  const layers: (typeof ordered)[] = []
+  const layers: Concept[][] = []
   for (const concept of ordered) {
-    const parents = view.edges.filter(e => e.to === concept.id)
-    const level = Math.max(0, ...parents.map(e => (depth.get(e.from) ?? -1) + 1))
+    let level = 0
+    for (const parent of parents.get(concept.id)!) level = Math.max(level, (depth.get(parent) ?? -1) + 1)
     depth.set(concept.id, level)
     if (concept.status === 'shown') continue
     const layer = layers[level] ??= []
     layer.push(concept)
   }
 
-  const modules: Modules = []
-  for (const layer of layers) {
-    if (!layer) continue
-    if (modules.length < 8) modules.push({ id: `m-${modules.length + 1}`, title: '', lessons: [] })
-    const module = modules.at(-1)!
-    for (const { id, label } of layer) {
-      const title = module.title ? module.title + copy.join + label : label
-      if (title.length <= 120) module.title = title
-      module.lessons.push({ id: `l-${id}`, title: label, minutes: 30, conceptIds: [id], goal: copy.goal(label) })
-    }
-  }
+  const modules = groupLayers(layers.filter(Boolean)).map((group, i) => ({
+    id: `m-${i + 1}`,
+    title: moduleTitle(group, copy.join),
+    lessons: group.map(({ id, label }) => ({
+      id: `l-${id}`, title: label, minutes: 30, conceptIds: [id], goal: copy.goal(label),
+    })),
+  }))
   if (modules.length) return modules
 
   // 全部已掌握时只留一课复习；建图前就结束时只能使用学习者原话，不编造知识点。
