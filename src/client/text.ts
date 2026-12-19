@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 
 import type { ConceptStatus, DiagnosisCompleteReason, GoalPhase } from '../model/derive.js'
-import type { Locale, ProbeKind, Verdict } from '../model/schema.js'
+import type { Blueprint, Locale, ProbeKind, Verdict } from '../model/schema.js'
 import type { HostLocaleService } from './host-types.js'
 
 const EN = {
@@ -74,9 +74,73 @@ const EN = {
   resultReasonMaxProbes: 'Reached the {max}-question limit, so the diagnosis stopped here.',
   resultReasonAllCovered: 'Every concept we needed to check is covered. Questions asked: {n}.',
   resultReasonDone: 'The diagnosis has finished. Questions asked: {n}.',
-  resultRouteNext: 'Your learning route comes next. For now, open any concept below to see each question, your own words, and the tutor’s reasoning.',
   resultGroupTitle: '{label} ({n})',
   resultEmpty: 'No concepts were recorded in this diagnosis.',
+
+  // Course outline (M2). Warnings are reminders only and never block confirming.
+  outlineTitle: 'Course outline',
+  outlineDrafting: 'The tutor is drafting your learning route…',
+  outlineDraftRev: 'Draft v{rev}',
+  outlineConfirmedRev: 'Confirmed v{rev}',
+  outlineEditing: 'Editing, not saved',
+  author_tutor: 'Drafted by the tutor',
+  author_learner: 'Edited by you',
+  author_fallback: 'Program-generated draft',
+  countModules: '{n} module{s}',
+  countLessons: '{n} lesson{s}',
+  countNotes: '{n} note{s}',
+  outlineCounts: '{modules}, {lessons}',
+  durationHm: '{h} h {m} min',
+  durationH: '{h} h',
+  durationM: '{m} min',
+  durationApprox: 'about {d}',
+  colLesson: 'Lesson',
+  colConcepts: 'Concepts',
+  colMinutes: 'Time',
+  colActions: 'Edit',
+  fallbackNotice: 'The program generated this draft from your diagnosis because the tutor’s draft didn’t go through. You can edit it directly or ask the tutor to replan.',
+  warningsTitle: 'Notes',
+  warningsHint: 'These are reminders only. You can still confirm.',
+  warnUncovered: 'No lesson covers {name} ({status})',
+  warnPrerequisiteOrder: '{prereq}, which {name} builds on, comes later',
+  warnEmptyLesson: '{lesson} has no concepts',
+  warnShownOnly: 'You already showed you know everything in {lesson}',
+  warnGeneric: 'Part of this outline may need a look',
+  editOutline: 'Edit outline',
+  moduleTitleLabel: 'Module name {code}',
+  lessonTitleLabel: 'Lesson name {code}',
+  minutesInputLabel: 'Minutes for {code}',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  deleteRow: 'Delete',
+  editPending: 'Unsaved changes: {n}',
+  previewing: 'Checking…',
+  saveNoteLabel: 'Note for this version (optional)',
+  saveVersion: 'Save as new version',
+  discardChanges: 'Discard changes',
+  conflictNotice: 'The tutor just updated the route, so your changes weren’t saved. Please make them again on the latest version.',
+  confirmConflictNotice: 'The tutor just updated the route. Please review the latest version before confirming.',
+  phaseChangedNotice: 'This route changed elsewhere. Showing the latest version.',
+  issueTitle: 'Names need 1 to 120 characters.',
+  issueMinutes: 'Each lesson takes 5 to 120 minutes.',
+  issueKeepOne: 'Keep at least one lesson in the outline.',
+  issueGeneric: 'This change couldn’t be applied.',
+  replanButton: 'Ask the tutor to replan',
+  replanLabel: 'What should the tutor change?',
+  replanPlaceholder: 'e.g. Add a lesson on list comprehensions, and keep lessons under 30 minutes',
+  replanSend: 'Send to tutor',
+  replanSent: 'Sent. The tutor’s new version will show up here.',
+  replanNotPrompted: 'Couldn’t reach the tutor automatically. You can send the request in the chat instead.',
+  reasonSuffix: ' ({reason})',
+  replanBlocked: 'Save or discard your changes before asking the tutor to replan.',
+  historyTitle: 'Version history ({n})',
+  historyViewing: 'Viewing v{rev} (read-only)',
+  backToLatest: 'Back to latest',
+  confirmRoute: 'Confirm this route',
+  confirmPrompt: 'Once confirmed, the tutor won’t change this route again.',
+  confirmWarnings: 'Notes still open: {n}. You can still confirm.',
+  confirmYes: 'Confirm',
+  cancel: 'Cancel',
 
   // Phases
   phase_intake: 'Setting goal',
@@ -121,6 +185,11 @@ const EN = {
   judgeNotRecorded: 'Assessment not recorded',
   judgeDowngraded: 'Self-rating is recorded as “Self-reported” until confirmed with a question.',
   choiceDowngraded: 'The choice answer was recorded as “Partial” because choosing an option did not show the reasoning.',
+  bpCardDraft: 'Outline draft',
+  bpCardDrafting: 'Drafting the route…',
+  bpCardNote: 'Placed on the board. Review, edit and confirm it there.',
+  bpCardFailed: 'This version didn’t pass the checks. The tutor is revising it.',
+  viewOnBoard: 'View on board',
 } as const
 
 type CopyMap = { readonly [K in keyof typeof EN]: string }
@@ -185,9 +254,72 @@ const ZH: CopyMap = {
   resultReasonMaxProbes: '已经问满 {max} 题，诊断到这里结束。',
   resultReasonAllCovered: '该问的知识点都问到了，一共问了 {n} 题。',
   resultReasonDone: '诊断已结束，一共问了 {n} 题。',
-  resultRouteNext: '学习路线下一步再定。现在可以点开下面的知识点，看看每道题、你的原话和导师的理由。',
   resultGroupTitle: '{label}（{n} 个）',
   resultEmpty: '这次诊断没有记录任何知识点。',
+
+  outlineTitle: '课程大纲',
+  outlineDrafting: '导师正在起草学习路线…',
+  outlineDraftRev: '草稿 v{rev}',
+  outlineConfirmedRev: '已确认 v{rev}',
+  outlineEditing: '修改中，还没保存',
+  author_tutor: '导师起草',
+  author_learner: '你修改的',
+  author_fallback: '程序生成的草稿',
+  countModules: '{n} 个模块',
+  countLessons: '{n} 课',
+  countNotes: '{n} 条提示',
+  outlineCounts: '{modules} {lessons}',
+  durationHm: '{h} 小时 {m} 分',
+  durationH: '{h} 小时',
+  durationM: '{m} 分钟',
+  durationApprox: '约 {d}',
+  colLesson: '课时',
+  colConcepts: '知识点',
+  colMinutes: '时长',
+  colActions: '操作',
+  fallbackNotice: '这是程序根据诊断结果生成的草稿，导师起草没有成功。你可以直接修改，或请导师重排。',
+  warningsTitle: '提示',
+  warningsHint: '这些只是提醒，仍可以确认。',
+  warnUncovered: '{name}没有课覆盖（{status}）',
+  warnPrerequisiteOrder: '{name}要先学的{prereq}排得更晚',
+  warnEmptyLesson: '{lesson}这课没有知识点',
+  warnShownOnly: '{lesson}里的知识点你都已经会了',
+  warnGeneric: '大纲里有一处可能需要留意',
+  editOutline: '修改大纲',
+  moduleTitleLabel: '{code} 模块名',
+  lessonTitleLabel: '{code} 课名',
+  minutesInputLabel: '{code} 分钟数',
+  moveUp: '上移',
+  moveDown: '下移',
+  deleteRow: '删除',
+  editPending: '有 {n} 处改动还没保存',
+  previewing: '正在检查…',
+  saveNoteLabel: '这一版的说明（选填）',
+  saveVersion: '保存为新版本',
+  discardChanges: '放弃修改',
+  conflictNotice: '导师刚更新了路线，你的修改没有保存。请在最新版本上重新修改。',
+  confirmConflictNotice: '导师刚更新了路线，请先看看最新版本再确认。',
+  phaseChangedNotice: '路线在别处有了变化，已显示最新版本。',
+  issueTitle: '名称要有 1 到 120 个字。',
+  issueMinutes: '每课时长要在 5 到 120 分钟之间。',
+  issueKeepOne: '大纲里至少要留一课。',
+  issueGeneric: '这一步改动没有通过检查。',
+  replanButton: '请导师重排',
+  replanLabel: '想让导师怎么改？',
+  replanPlaceholder: '例如：加一课讲列表推导式，每课不超过 30 分钟',
+  replanSend: '发给导师',
+  replanSent: '已发给导师，新版本会出现在这里。',
+  replanNotPrompted: '没能自动发给导师，你可以把要求直接发在对话里。',
+  reasonSuffix: '（{reason}）',
+  replanBlocked: '先保存或放弃修改，再请导师重排。',
+  historyTitle: '版本历史（{n}）',
+  historyViewing: '正在查看 v{rev}（只读）',
+  backToLatest: '回到最新版',
+  confirmRoute: '确认这条路线',
+  confirmPrompt: '确认后，导师不会再改这条路线。',
+  confirmWarnings: '还有 {n} 条提示，仍可确认。',
+  confirmYes: '确认',
+  cancel: '取消',
 
   phase_intake: '了解目标',
   phase_diagnosing: '诊断中',
@@ -227,6 +359,11 @@ const ZH: CopyMap = {
   judgeNotRecorded: '未记录',
   judgeDowngraded: '自评先记为「只有自述」，需通过提问确认。',
   choiceDowngraded: '这道选择题改记为「部分会」，因为选项作答未体现推理过程。',
+  bpCardDraft: '大纲草稿',
+  bpCardDrafting: '正在起草路线…',
+  bpCardNote: '已经放到白板上，请查看、修改后确认',
+  bpCardFailed: '这一版没有通过检查，导师正在修改',
+  viewOnBoard: '在白板查看',
 }
 
 export type Copy = CopyMap
@@ -327,10 +464,43 @@ export function verdictLabel(copy: Copy, verdict: Verdict): string {
  * 把文案模板里的 `{key}` 换成对应的值。用函数做替换，知识点名称等值里的 `$` 不会被当成特殊写法；
  * 填进去的值也不会被再次替换。
  */
-function fill(template: string, values: Readonly<Record<string, string | number>>): string {
+export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{(\w+)\}/g, (whole: string, key: string) =>
     Object.hasOwn(values, key) ? String(values[key]) : whole,
   )
+}
+
+/** 数量：英文按单复数写「1 lesson」「13 lessons」，中文模板里没有 `{s}`。 */
+export function countLabel(template: string, n: number): string {
+  return fill(template, { n, s: n === 1 ? '' : 's' })
+}
+
+/** 时长：「8 小时 20 分」「8 小时」「45 分钟」；`approx` 时前面加「约」。 */
+export function durationLabel(copy: Copy, minutes: number, approx = false): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  const text = h === 0 ? fill(copy.durationM, { m }) : fill(m === 0 ? copy.durationH : copy.durationHm, { h, m })
+  return approx ? fill(copy.durationApprox, { d: text }) : text
+}
+
+/** 大纲规模：「4 个模块 13 课」「4 modules, 13 lessons」。 */
+export function outlineCountsLabel(copy: Copy, modules: number, lessons: number): string {
+  return fill(copy.outlineCounts, {
+    modules: countLabel(copy.countModules, modules),
+    lessons: countLabel(copy.countLessons, lessons),
+  })
+}
+
+export function authorLabel(copy: Copy, author: Blueprint['author']): string {
+  return author === 'tutor' ? copy.author_tutor : author === 'learner' ? copy.author_learner : copy.author_fallback
+}
+
+/** 本地时间，按界面语言写成「2026年12月16日 10:00」或「Dec 16, 2026, 10:00 AM」，不用斜杠日期。 */
+export function timeLabel(locale: Locale, iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const format = new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en', { dateStyle: 'medium', timeStyle: 'short' })
+  return format.format(date)
 }
 
 export function askToolSummaryLabel(copy: Copy, seq: number | undefined): string {

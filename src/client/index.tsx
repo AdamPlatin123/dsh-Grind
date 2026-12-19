@@ -5,7 +5,7 @@
  *   1. 只用具名导出（不用默认导出）。
  *   2. 所有 `@deepseek-ai/*` 仅用 `import type`，绝不拉入第二份宿主运行时。
  *   3. 注册：左栏图标 `sidebar.panellist`、`main` 主面板（方案 A 嵌入布局）、
- *      右侧栏 tab（方案 B 镜像退路）、`tool.call.toolview`（`tutor_ask` / `tutor_judge`）。
+ *      右侧栏 tab（方案 B 镜像退路）、`tool.call.toolview`（`tutor_ask` / `tutor_judge` / `tutor_blueprint`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -29,7 +29,7 @@ import {
 import { bindHostLocale, getText } from './text.js'
 import { BoardView } from './views/board.js'
 import { mountQuestionRow } from './views/question-row.js'
-import { TutorAskToolView, TutorJudgeToolView } from './views/toolviews.js'
+import { TutorAskToolView, TutorBlueprintToolView, TutorJudgeToolView } from './views/toolviews.js'
 
 export const name = 'diagnostic-tutor-client'
 export const inject = ['slots', 'layout', 'sidebarRightTabs', 'uiSession']
@@ -175,11 +175,17 @@ export function apply(ctx: Context): void {
     ),
   )
 
-  // 对话流内的导师工具卡片（嵌入对话与宿主原对话共用）
+  // 对话流内的导师工具卡片（嵌入对话与宿主原对话共用）；大纲卡片的「在白板查看」打开方案 A 主面板
   ctx.effect(() =>
     ctx.slots.inject('tool.call.toolview', () => [
       ctx.slots.register({ name: 'tool.call.toolview', key: 'tutor_ask' }, TutorAskToolView),
       ctx.slots.register({ name: 'tool.call.toolview', key: 'tutor_judge' }, TutorJudgeToolView),
+      ctx.slots.register(
+        { name: 'tool.call.toolview', key: 'tutor_blueprint' },
+        function BoundBlueprintToolView(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
+          return <TutorBlueprintToolView {...props} onOpenBoard={openEmbeddedPanel} />
+        },
+      ),
     ]),
   )
 

@@ -1,10 +1,12 @@
 /**
- * 对话流内 `tool.call.toolview` 卡片组件：`tutor_ask` 与 `tutor_judge`。
+ * 对话流内 `tool.call.toolview` 卡片组件：`tutor_ask`、`tutor_judge` 与 `tutor_blueprint`。
  *
  * - 当方案 D（`uiConversation` + `conversation.chat.node` 的 `dtutor-question` 对话行）激活时，
  *   `tutor_ask` 的 toolview 仅显示一行简短摘要，避免与对话行里的完整卡片重复；
  *   若宿主未提供 `uiConversation`，则退回在此处渲染完整互动问题卡。
  * - `tutor_judge` 的 toolview 保持展示本地化判定徽章、知识点名称与判定依据。
+ * - `tutor_blueprint` 的 toolview 写好时显示版本、作者、规模、总时长和提示数，并能打开白板；
+ *   起草中和没通过检查各显示一句话，不显示英文错误原文。
  */
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
@@ -13,7 +15,9 @@ import { useEffect } from 'react'
 import type { ProbeKind } from '../../model/schema.js'
 import { refreshGoal, useGoalState } from '../data.js'
 import { STYLES } from '../styles.js'
-import { askToolSummaryLabel, kindLabel, useText, verdictLabel } from '../text.js'
+import {
+  askToolSummaryLabel, countLabel, durationLabel, kindLabel, outlineCountsLabel, useText, verdictLabel,
+} from '../text.js'
 import { QuestionCardBody, useQuestionRowActive } from './question-row.js'
 import { RichText } from './rich-text.js'
 import {
@@ -22,6 +26,7 @@ import {
   isVerdict,
   matchStoredProbe,
   parseToolProps,
+  readBlueprintCard,
   resolveConceptLabels,
   stringArray,
 } from './toolview-helpers.js'
@@ -142,5 +147,65 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       {verdict === 'claimed' && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
       {choiceDowngraded && <p className="dt2-muted">{copy.choiceDowngraded}</p>}
     </div>
+  )
+}
+
+/** `tutor_blueprint` 在对话流里的大纲卡片；写好后刷新白板，`onOpenBoard` 打开白板主面板。 */
+export function TutorBlueprintToolView(
+  props: PropsRuntime<'tool.call.toolview'> & { readonly onOpenBoard?: () => void },
+): ReactNode {
+  const copy = useText()
+  const { sessionId, onOpenBoard } = props
+  const { phase, args, result } = parseToolProps(props as unknown as Record<string, unknown>)
+  const card = readBlueprintCard(phase, args, result)
+  const rev = card.state === 'saved' ? card.rev : undefined
+
+  useEffect(() => {
+    if (sessionId) void refreshGoal(sessionId)
+  }, [sessionId, phase, rev])
+
+  const { moduleCount, lessonCount } = card
+  const counts = moduleCount !== undefined && moduleCount > 0 && lessonCount !== undefined
+    ? outlineCountsLabel(copy, moduleCount, lessonCount)
+    : undefined
+  const frame = (body: ReactNode): ReactNode => (
+    <div
+      className="dt2-toolcard dt2-bp-card"
+      data-dt2-toolview="tutor_blueprint"
+      data-dt2-tool-phase={phase}
+      data-dt2-blueprint-card={card.state}
+      data-dt2-rev={rev}
+    >
+      <style>{STYLES}</style>
+      {body}
+    </div>
+  )
+
+  if (card.state !== 'saved') {
+    const drafting = card.state === 'drafting'
+    return frame(
+      <p className={drafting ? 'dt2-line dt2-pulse' : 'dt2-line'} role="status">
+        {drafting ? copy.bpCardDrafting : copy.bpCardFailed}
+        {drafting && counts !== undefined && <span className="dt2-muted dt2-mono"> · {counts}</span>}
+      </p>,
+    )
+  }
+
+  const title = [
+    `${card.fallback ? copy.author_fallback : copy.bpCardDraft} v${card.rev}`,
+    ...(counts === undefined ? [] : [counts]),
+    ...(card.totalMinutes === undefined ? [] : [durationLabel(copy, card.totalMinutes, true)]),
+    ...(card.warningCount ? [countLabel(copy.countNotes, card.warningCount)] : []),
+  ].join(' · ')
+  return frame(
+    <>
+      <p className="dt2-bp-title" data-dt2-blueprint-title="">{title}</p>
+      <p className="dt2-muted">{copy.bpCardNote}</p>
+      {onOpenBoard && (
+        <button type="button" className="dt2-btn-link" data-dt2-action="open-board" onClick={onOpenBoard}>
+          {copy.viewOnBoard}
+        </button>
+      )}
+    </>,
   )
 }

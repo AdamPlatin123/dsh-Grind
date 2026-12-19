@@ -5,7 +5,8 @@
  * - 诊断中：导师沉默提示（`tutorSilent`）、阶段与「已问 N 题 · 最多 M 题」、结束诊断按钮、
  *   待回答 / 待判定提示，以及展开显示原话证据的知识点列表（无百分比）；
  *   点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
- * - 诊断结束后：最上方是 `DiagnosisResult`（结束原因、各状态数量、按状态分组的可展开卡片）。
+ * - 诊断结束后（或已经有大纲时）：`DiagnosisResult` 依次显示结果摘要、课程大纲区（`OutlineSection`）
+ *   和按状态分组的可展开卡片。
  */
 import type { ReactNode } from 'react'
 import { useState } from 'react'
@@ -16,6 +17,7 @@ import { phaseLabel, progressLabel, useText } from '../text.js'
 import { ConceptCard } from './concept-card.js'
 import { DiagnosisResult } from './diagnosis-result.js'
 import { IntakeForm } from './intake.js'
+import { OutlineSection } from './outline.js'
 import { RichText } from './rich-text.js'
 
 export interface BoardViewProps {
@@ -42,7 +44,8 @@ export function GoalBoard({
 
   const activeConcepts = view.concepts.filter((c) => !c.archived)
   const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
-  const done = view.diagnosisComplete
+  // 起草后导师再改地图，覆盖判断可能变回未完成；有大纲时仍按诊断结束显示
+  const done = view.diagnosisComplete || view.blueprint !== null
   // 待回答 / 待判定提示只在诊断中出现；学习者结束诊断后不再催答
   const pendingProbe = done ? null : view.pendingProbe
   const unjudgedProbe = done ? null : view.unjudgedProbe
@@ -75,7 +78,9 @@ export function GoalBoard({
   }
 
   if (done) {
-    return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} />
+    // 换会话时丢掉上一个会话没保存的改动
+    const outline = <OutlineSection key={sessionId} sessionId={sessionId} view={view} />
+    return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} />
   }
 
   return (

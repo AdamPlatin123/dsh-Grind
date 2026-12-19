@@ -220,14 +220,21 @@ describe('result group order', () => {
 
 for (const locale of ['zh', 'en'] as const) {
   describe(`GoalBoard (${locale})`, () => {
-    it('puts the result on top: end reason, per-status counts in group order, and the route-next hint', () => {
+    it('puts the result on top: end reason, per-status counts in group order, then the outline area, then the groups', () => {
       const copy = getText(locale)
       const html = render(doneView(), locale)
 
       expect(html.startsWith('<section class="dt2-result"')).toBe(true)
       expect(html).toContain(esc(copy.resultTitle))
       expect(html).toContain(esc(resultReasonLabel(copy, 'learner-ended', 7, 15)))
-      expect(html).toContain(esc(copy.resultRouteNext))
+      // 结果摘要 → 课程大纲区（还在起草）→ 知识点分组；不再出现「学习路线下一步再定」
+      const order = ['data-dt2-result-counts', 'data-dt2-outline="ready-for-blueprint"', 'data-dt2-result-groups']
+        .map((marker) => html.indexOf(marker))
+      expect(order.every((p) => p > 0)).toBe(true)
+      expect([...order].sort((a, b) => a - b)).toEqual(order)
+      expect(html).toContain(`role="status">${esc(copy.outlineDrafting)}</p>`)
+      expect(Object.keys(copy)).not.toContain('resultRouteNext')
+      expect(html).not.toContain('下一步再定')
 
       const groupPositions = RESULT_GROUP_ORDER.map((status) => html.indexOf(`data-dt2-group="${status}"`))
       const countPositions = RESULT_GROUP_ORDER.map((status) => html.indexOf(`data-dt2-count="${status}"`))

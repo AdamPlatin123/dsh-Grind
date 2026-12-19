@@ -82,10 +82,13 @@ describe('teaching rules', () => {
   it('orders the first occurrences strictly, across modules or within one lesson', () => {
     const repeated = [unit('m', first), unit('n', second, lesson('again', 'a'))]
     expect(checkBlueprint(repeated, view).errors).toEqual([])
-    for (const invalid of [[...modules].reverse(), [unit('m', lesson('joint', 'a', 'b'))]]) {
-      expect(checkBlueprint(invalid, view).errors).toMatchObject([{ code: 'prerequisite-order' }])
+    // 提示带上知识点、它的前置和它第一次出现的课，界面据此写本地化提示
+    const cases: [unknown, string][] = [[[...modules].reverse(), 'l-b'], [[unit('m', lesson('joint', 'a', 'b'))], 'joint']]
+    for (const [invalid, lessonId] of cases) {
+      const issue = { code: 'prerequisite-order', conceptId: 'b', prerequisiteId: 'a', lessonId }
+      expect(checkBlueprint(invalid, view).errors).toMatchObject([issue])
       for (const author of ['learner', 'fallback'] as const) {
-        expect(checkBlueprint(invalid, view, author)).toMatchObject({ errors: [], warnings: [{ code: 'prerequisite-order' }] })
+        expect(checkBlueprint(invalid, view, author)).toMatchObject({ errors: [], warnings: [issue] })
       }
     }
   })
@@ -93,16 +96,20 @@ describe('teaching rules', () => {
   it.each(['gap', 'partial', 'misconception'] as const)('requires lesson coverage for %s only from tutors', status => {
     const map = { ...view, concepts: [concept('a', status), concept('b', 'partial')] }
     expect(checkBlueprint(modules, map).errors).toEqual([])
-    expect(checkBlueprint([modules[1]], map).errors).toMatchObject([{ code: 'uncovered', message: expect.stringContaining(status) }])
+    expect(checkBlueprint([modules[1]], map).errors)
+      .toMatchObject([{ code: 'uncovered', conceptId: 'a', message: expect.stringContaining(status) }])
     for (const author of ['learner', 'fallback'] as const) {
-      expect(checkBlueprint([modules[1]], map, author)).toMatchObject({ errors: [], warnings: [{ code: 'uncovered' }] })
+      expect(checkBlueprint([modules[1]], map, author))
+        .toMatchObject({ errors: [], warnings: [{ code: 'uncovered', conceptId: 'a' }] })
     }
   })
 
   it('rejects an empty concept list only for tutors', () => {
     const extra = [...modules, unit('m-3', lesson('none'))]
-    expect(checkBlueprint(extra, view).errors).toMatchObject([{ code: 'empty-lesson', path: 'modules[2].lessons[0].conceptIds' }])
-    expect(checkBlueprint(extra, view, 'learner')).toMatchObject({ errors: [], warnings: [{ code: 'empty-lesson' }] })
+    expect(checkBlueprint(extra, view).errors)
+      .toMatchObject([{ code: 'empty-lesson', path: 'modules[2].lessons[0].conceptIds', lessonId: 'none' }])
+    expect(checkBlueprint(extra, view, 'learner'))
+      .toMatchObject({ errors: [], warnings: [{ code: 'empty-lesson', lessonId: 'none' }] })
     expect(checkBlueprint(modules, view)).toEqual({ errors: [], warnings: [] })
   })
 
@@ -111,9 +118,11 @@ describe('teaching rules', () => {
       { a: 'gap', b: 'claimed', d: 'solid' })
     expect(map.concepts.slice(1, 3).map(c => c.blockedBy)).toEqual([['a'], ['a']])
     for (const author of ['tutor', 'learner', 'fallback'] as const) {
-      expect(checkBlueprint([unit('m', first, lesson('review', 'd'))], map, author)).toMatchObject({
-        errors: [], warnings: [{ code: 'shown-only' }, { code: 'uncovered' }, { code: 'uncovered' }],
+      const result = checkBlueprint([unit('m', first, lesson('review', 'd'))], map, author)
+      expect(result).toMatchObject({
+        errors: [], warnings: [{ code: 'shown-only', lessonId: 'review' }, { code: 'uncovered' }, { code: 'uncovered' }],
       })
+      expect(result.warnings.slice(1).map(w => w.conceptId).sort()).toEqual(['b', 'c'])
       expect(checkBlueprint([unit('m', lesson('intro', 'a', 'd'), lesson('rest', 'b', 'c'))], map, author))
         .toEqual({ errors: [], warnings: [] })
     }
