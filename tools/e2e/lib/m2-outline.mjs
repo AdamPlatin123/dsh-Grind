@@ -96,7 +96,7 @@ async function editLessons(page, journal, signal, blueprint, previews) {
   source.shift()
   if (source.length) source.splice(1, 0, first)
   else {
-    // 骨架的每个前置层级各成一个模块。单课模块下移后消失，课移至下一模块开头。
+    // 骨架可能合并连续的单课层。只有首模块仅含一课时，下移才会移空它，把课移至下一模块开头。
     expected.shift()
     expected[0].lessons.unshift(first)
   }

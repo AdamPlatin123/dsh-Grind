@@ -47,7 +47,7 @@ const IDLE: OutlineUi = {
 export function OutlineSection({ sessionId, view, draftNotice = null, initialUi }: {
   readonly sessionId: string
   readonly view: GoalView
-  /** 没能自动叫到导师时，代替「正在起草」显示的说明。 */
+  /** 没能自动叫到导师等情况的说明，优先于待判和起草提示。 */
   readonly draftNotice?: string | null
   readonly initialUi?: Partial<OutlineUi>
 }): ReactNode {
@@ -90,11 +90,12 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
   }, [busy, latestRev, draft])
 
   if (bp === null) {
+    const status = view.unjudgedProbe ? copy.outlineReviewing : copy.outlineDrafting
     return (
       <section className="dt2-outline" data-dt2-outline={view.phase}>
         <h2 className="dt2-title">{copy.outlineTitle}</h2>
         {draftNotice === null
-          ? <p className="dt2-ol-drafting dt2-pulse" role="status">{copy.outlineDrafting}</p>
+          ? <p className="dt2-ol-drafting dt2-pulse" role="status">{status}</p>
           : <p className="dt2-ol-notice" role="status" data-dt2-draft-notice="">{draftNotice}</p>}
       </section>
     )

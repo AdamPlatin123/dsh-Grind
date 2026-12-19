@@ -53,12 +53,15 @@ type FirstLesson = { position: number; path: string; lessonId: string }
 
 function checkPrerequisites(view: MapView, first: ReadonlyMap<string, FirstLesson>, issues: Issue[]) {
   const { ordered, parents } = activeGraph(view)
-  // 按拓扑序传递已排课的祖先。中间点即使没排课也要传下去，多条路径只算一次。
+  // 每条路径只检查最近的已排课前置。更早的先修关系已在该前置处检查，漏排的节点则要跨过去。
   const ancestors = new Map<string, Set<string>>()
   for (const { id: to } of ordered) {
     const scheduled = new Set<string>()
     for (const parent of parents.get(to)!) {
-      if (first.has(parent)) scheduled.add(parent)
+      if (first.has(parent)) {
+        scheduled.add(parent)
+        continue
+      }
       for (const id of ancestors.get(parent) ?? []) scheduled.add(id)
     }
     ancestors.set(to, scheduled)
