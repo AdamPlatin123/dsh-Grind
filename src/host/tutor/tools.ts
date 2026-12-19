@@ -204,7 +204,9 @@ export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<Tool
   })
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
 
-  const definitions = createTutorTools(store, links)
+  const guard = new ToolFailureGuard()
+  ctx.on('session/disposed', session => guard.clearSession(session.id))
+  const definitions = createTutorTools(store, links, guard)
   const getAll = (scope?: ScopeKey) => scope === undefined || links.has(scope) ? definitions : []
   return {
     getAll,
@@ -212,16 +214,19 @@ export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<Tool
   }
 }
 
-function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLink>): ToolDefinition[] {
-  const guard = new ToolFailureGuard()
-
-  const runGuarded = async <T>(toolName: string, { agent }: ToolRunContext, task: (link: SessionLink) => Promise<T>): Promise<T> => {
+function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLink>, guard: ToolFailureGuard): ToolDefinition[] {
+  const requireLink = ({ agent }: ToolRunContext): SessionLink => {
     if (!agent?.id) throw new Error('tutor tools require an active conversation session')
     const link = links.get(agent)
     if (!link) {
       throw new Error('not-a-learning-session: this conversation has no linked learning goal; do not call tutor_* tools here')
     }
-    return guard.run(toolName, agent.id, () => task(link))
+    return link
+  }
+
+  const runGuarded = async <T>(toolName: string, exec: ToolRunContext, task: (link: SessionLink) => Promise<T>): Promise<T> => {
+    const link = requireLink(exec)
+    return guard.run(toolName, link.sessionId, () => task(link))
   }
 
   return [
@@ -383,7 +388,7 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
       parameters: { ...parameterSchemaSpecToJsonSchema(parameterSpec(BlueprintArgsSchema)) },
       output: toolOutput,
       presentCall: presentBlueprint,
-      execute: (raw, exec) => runGuarded('tutor_blueprint', exec, link => runBlueprint(store, guard, link, raw)),
+      execute: async (raw, exec) => runBlueprint(store, guard, requireLink(exec), raw),
     },
   ]
 }

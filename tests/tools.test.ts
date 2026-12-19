@@ -592,7 +592,7 @@ describe('tutor_blueprint', () => {
   const reversed = { ...input, modules: [{ ...unit, lessons: [b, a] }] }
 
   async function prepare() {
-    const { store, tools, execFor } = await setupTools()
+    const { ctx, store, tools, execFor } = await setupTools()
     const sessionId = 'blueprint-session'
     const { goal } = await store.createGoalForSession({ sessionId, text: 'Learn', locale: 'en' })
     await store.applyMapOps(goal.id, 0, [
@@ -603,8 +603,112 @@ describe('tutor_blueprint', () => {
     const exec = await execFor(sessionId)
     const tool = toolByName(tools, 'tutor_blueprint')
     const call = (raw: unknown) => tool.execute(raw, exec)
-    return { store, tools, tool, exec, call, execFor, goalId: goal.id }
+    return { ctx, store, tools, tool, exec, call, execFor, sessionId, goalId: goal.id }
   }
+
+  async function answered() {
+    const setup = await prepare()
+    const { store, goalId, sessionId } = setup
+    const { probe } = await store.createProbe(goalId, sessionId, {
+      conceptIds: ['a'], kind: 'explain', question: 'What is A?', intent: 'Check A',
+    })
+    await store.recordAnswer(goalId, probe.id, { via: 'chat', text: 'I do not know', at: new Date().toISOString() })
+    const judge = () => store.judgeProbe(goalId, { probeId: probe.id, verdict: 'gap', reason: 'No explanation' })
+    return { ...setup, probe, judge }
+  }
+
+  it('rejects a draft queued before the final judgment without losing the answer', async () => {
+    const { store, goalId, call, probe, judge } = await answered()
+    await expect(call(input)).rejects.toMatchObject({ code: 'conflict' })
+    await store.endDiagnosisByLearner(goalId)
+    const [draft, judgment] = await Promise.allSettled([call(input), judge()])
+    expect(draft).toMatchObject({ status: 'rejected', reason: { name: 'StoreError', code: 'conflict' } })
+    expect(judgment).toMatchObject({ status: 'fulfilled', value: { probe: { id: probe.id, judgment: { verdict: 'gap' } } } })
+    expect(store.goalView(goalId)).toMatchObject({ phase: 'ready-for-blueprint', unjudgedProbe: null, blueprint: null })
+  })
+
+  it('accepts a draft queued behind the final judgment using the new evidence', async () => {
+    const { store, goalId, call, judge } = await answered()
+    await store.endDiagnosisByLearner(goalId)
+    const [, result] = await Promise.all([judge(), call(input)])
+    expect(result).toMatchObject({ author: 'tutor', rev: 1 })
+    expect(store.goalView(goalId)?.concepts.find(c => c.id === 'a')?.status).toBe('gap')
+  })
+
+  it('blocks initial tutor and fallback writes until judgment, without counting any conflicts', async () => {
+    const { store, goalId, call, probe, judge } = await answered()
+    await store.endDiagnosisByLearner(goalId)
+    for (const author of ['tutor', 'fallback'] as const) {
+      await expect(store.createBlueprint(goalId, { author, changeNote: 'Draft', modules: [unit] }))
+        .rejects.toMatchObject({ name: 'StoreError', code: 'conflict' })
+    }
+    const bad = { ...input, modules: [] }
+    for (const args of [bad, reversed, bad]) {
+      await expect(call(args)).rejects.toMatchObject({
+        code: 'conflict', next: expect.stringContaining(`Call tutor_judge for ${probe.id} first`),
+      })
+    }
+    expect(store.listBlueprints(goalId)).toEqual([])
+    await judge()
+    await expect(call(bad)).rejects.toThrow(/modules/)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(call(bad)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
+  })
+
+  it('builds the third-failure skeleton from map changes ahead of it in the write queue', async () => {
+    const { store, goalId, call } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    const rename = store.applyMapOps(goalId, 1, [{ op: 'rename', id: 'a', label: 'Updated A' }])
+    const [, result] = await Promise.all([rename, call({ ...input, modules: [] })])
+    expect(result).toMatchObject({ author: 'fallback', rev: 1 })
+    expect(store.getBlueprint(goalId, 1)?.modules[0]).toMatchObject({
+      title: 'Updated A', lessons: [{ id: 'l-a', title: 'Updated A' }],
+    })
+  })
+
+  it('uses the queued order for three concurrent validation failures', async () => {
+    const { store, goalId, call } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    const attempts = await Promise.allSettled([call(reversed), call(reversed), call(reversed)])
+    expect(attempts).toMatchObject([
+      { status: 'rejected', reason: { message: expect.stringContaining('earlier lesson') } },
+      { status: 'rejected', reason: { message: expect.stringContaining('earlier lesson') } },
+      { status: 'fulfilled', value: { author: 'fallback', rev: 1 } },
+    ])
+    expect(store.listBlueprints(goalId)).toHaveLength(1)
+  })
+
+  it('freezes map and judgment writes queued after learner confirmation', async () => {
+    const { store, goalId, call, judge } = await answered()
+    await judge()
+    await store.endDiagnosisByLearner(goalId)
+    await call(input)
+    const [confirmation, map, judgment] = await Promise.allSettled([
+      store.confirmBlueprint(goalId, 1),
+      store.applyMapOps(goalId, 1, [{ op: 'rename', id: 'a', label: 'Changed' }]),
+      judge(),
+    ])
+    expect(confirmation).toMatchObject({ status: 'fulfilled', value: { phase: 'confirmed' } })
+    for (const result of [map, judgment]) {
+      expect(result).toMatchObject({ status: 'rejected', reason: { name: 'StoreError', code: 'phase-error' } })
+    }
+    expect(store.getMap(goalId)?.rev).toBe(1)
+    expect(store.listProbes(goalId)[0]?.judgment?.verdict).toBe('gap')
+  })
+
+  it.each(['module', 'lesson'])('rejects blank and oversized %s titles before storing trimmed titles', async (field) => {
+    const { store, goalId, call } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    const titled = (title: string) => ({ ...input, modules: [field === 'module'
+      ? { ...unit, title } : { ...unit, lessons: [{ ...a, title }, b] }] })
+    await expect(call(titled(' \t　'))).rejects.toThrow(/title/)
+    await expect(call(titled(' ' + 'x'.repeat(120)))).rejects.toThrow(/title/)
+    await expect(call(titled('  New title　'))).resolves.toMatchObject({ rev: 1, author: 'tutor' })
+    const saved = store.getBlueprint(goalId, 1)!.modules[0]!
+    expect(field === 'module' ? saved.title : saved.lessons[0]!.title).toBe('New title')
+  })
 
   it('reports the correct next action before diagnosis ends and after learner confirmation', async () => {
     const { store, call, goalId, tools, exec } = await prepare()
@@ -677,6 +781,42 @@ describe('tutor_blueprint', () => {
     expect(store.listBlueprints(goalId)).toHaveLength(0)
     await expect(call(reversed)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
     expect(store.listBlueprints(goalId).map(b => b.author)).toEqual(['fallback'])
+  })
+
+  it('clears all tool counts only for the disposed session, including blueprint failures', async () => {
+    const { ctx, store, sessionId, goalId, tools, tool, exec, execFor } = await prepare()
+    const otherId = sessionId + '-other'
+    const other = await store.createGoalForSession({ sessionId: otherId, text: 'Other', locale: 'en' })
+    const otherExec = await execFor(otherId)
+    await store.endDiagnosisByLearner(goalId)
+    await store.endDiagnosisByLearner(other.goal.id)
+    const failMap = (context: ToolRunContext) => toolByName(tools, 'tutor_map').execute({
+      expectedRev: 99, ops: [{ op: 'add', id: 'c', label: 'C' }],
+    }, context)
+    const badDraft = (context: ToolRunContext) => tool.execute({ ...input, modules: [] }, context)
+    for (const context of [exec, otherExec]) {
+      for (let i = 0; i < 2; i++) {
+        await expect(failMap(context)).rejects.toThrow(/expectedRev/)
+        await expect(badDraft(context)).rejects.toThrow(/modules/)
+      }
+    }
+    ctx.emit('session/disposed', exec.agent!.session)
+    await expect(failMap(exec)).rejects.toMatchObject({ code: 'revision-conflict' })
+    await expect(badDraft(exec)).rejects.toThrow(/modules/)
+    expect(store.listBlueprints(goalId)).toEqual([])
+    await expect(failMap(otherExec)).rejects.toThrow(STOP_RETRY_HINT)
+    await expect(badDraft(otherExec)).resolves.toMatchObject({ author: 'fallback', rev: 1 })
+  })
+
+  it('does not carry an in-flight failure over to a reopened session', async () => {
+    const { ctx, store, exec, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    const pending = call(reversed)
+    ctx.emit('session/disposed', exec.agent!.session)
+    await expect(pending).rejects.toThrow(/earlier lesson/)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    await expect(call(reversed)).rejects.toThrow(/earlier lesson/)
+    expect(store.listBlueprints(goalId)).toEqual([])
   })
 
   it('neither counts nor resets on a revision conflict between validation failures', async () => {
