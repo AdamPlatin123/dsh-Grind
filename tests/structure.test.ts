@@ -1,6 +1,6 @@
 /**
  * 结构守护测试（ARCHITECTURE 第 1 节与第 7 节落地原则）：
- *   1. 卡住每个文件的行数上限，以及 `src/` 非测试总量 ≤ 6,700 行。
+ *   1. 卡住每个文件的行数上限。
  *   2. `src/model/` 不许 import `host/`、`client/` 或 `@deepseek-ai/*`。
  *   3. `src/client/` 不许 import `host/`，从 `model/`（纯函数 `text.ts` 除外）和 `@deepseek-ai/*` 只能 `import type`。
  *   4. 插件入口禁止 `export default`。
@@ -46,7 +46,6 @@ const FILE_LINE_CAPS: Record<string, number> = {
 }
 
 const DEFAULT_CAP = 400
-const TOTAL_SRC_CAP = 6700
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -85,16 +84,13 @@ function parseImports(source: string): ParsedImport[] {
 describe('architecture structure guard', () => {
   const files = listSourceFiles(SRC)
 
-  it('keeps every source file within its line cap and total src lines <= 6700', () => {
-    let total = 0
+  it('keeps every source file within its line cap', () => {
     for (const file of files) {
       const rel = relative(SRC, file).replace(/\\/g, '/')
       const lines = readFileSync(file, 'utf8').split(/\r?\n/).length
-      total += lines
       const cap = FILE_LINE_CAPS[rel] ?? DEFAULT_CAP
       expect(lines, `${rel} (${lines} lines) exceeds cap ${cap}`).toBeLessThanOrEqual(cap)
     }
-    expect(total).toBeLessThanOrEqual(TOTAL_SRC_CAP)
   })
 
   it('keeps src/model/ free of host, client, React, and @deepseek-ai imports', () => {

@@ -13,38 +13,38 @@ export const STOP_RETRY_HINT =
   'Stop calling this tool after repeated failures. Tell the learner in one brief sentence that the tutor hit a recording error, then follow Next in [Diagnostic Tutor State] or stop and wait for the learner.'
 
 export class ToolFailureGuard {
-  /** key = `${sessionId}\0${toolName}`，仅保存在内存中，宿主重启即清零。 */
-  private readonly counts = new Map<string, number>()
+  private readonly counts = new Map<string, Map<string, number>>()
 
-  private key(sessionId: string, toolName: string): string {
-    return `${sessionId}\0${toolName}`
+  private sessionCounts(sessionId: string): Map<string, number> {
+    let counts = this.counts.get(sessionId)
+    if (!counts) {
+      counts = new Map()
+      this.counts.set(sessionId, counts)
+    }
+    return counts
+  }
+
+  clearSession(sessionId: string): void {
+    this.counts.delete(sessionId)
   }
 
   getCount(sessionId: string, toolName: string): number {
-    return this.counts.get(this.key(sessionId, toolName)) ?? 0
-  }
-
-  recordSuccess(sessionId: string, toolName: string): void {
-    this.counts.delete(this.key(sessionId, toolName))
-  }
-
-  recordFailure(sessionId: string, toolName: string): number {
-    const k = this.key(sessionId, toolName)
-    const next = (this.counts.get(k) ?? 0) + 1
-    this.counts.set(k, next)
-    return next
+    return this.counts.get(sessionId)?.get(toolName) ?? 0
   }
 
   /** 包装单次工具执行：成功清零；连续失败达到上限时在报错末尾追加停止提示。 */
   async run<T>(toolName: string, sessionId: string | undefined, task: () => Promise<T>): Promise<T> {
+    if (sessionId === undefined) return task()
+    // 只更新本次调用开始时的计数表，避免会话销毁后迟到的结果污染同 ID 的新会话。
+    const counts = this.sessionCounts(sessionId)
     try {
       const result = await task()
-      if (sessionId !== undefined) this.recordSuccess(sessionId, toolName)
+      counts.delete(toolName)
       return result
     } catch (error: unknown) {
-      if (sessionId === undefined) throw error
       if (toolName === 'tutor_blueprint' && !(error instanceof BlueprintValidationError)) throw error
-      const failures = this.recordFailure(sessionId, toolName)
+      const failures = (counts.get(toolName) ?? 0) + 1
+      counts.set(toolName, failures)
       if (failures >= CONSECUTIVE_FAILURE_LIMIT) {
         const base = error instanceof Error ? error.message : String(error)
         throw new Error(`${base}\n${STOP_RETRY_HINT}`, { cause: error })

@@ -1,9 +1,13 @@
 /**
  * `DtutorStore` 的错误类型、地图操作、出题校验和蓝图版本校验（纯逻辑，无 IO）。
  */
-import { BlueprintSchema, CONCEPT_ID, ConceptMapSchema, MAX_CONCEPTS, MAX_PROBE_CONCEPTS, MAX_PROBES } from '../model/schema.js'
-import type { Blueprint, Concept, ConceptMap, Edge, LearnerOp, ProbeKind } from '../model/schema.js'
-import { applyLearnerOps, BlueprintValidationError, checkBlueprint, schemaIssues } from '../model/blueprint.js'
+import {
+  BlueprintSchema, CONCEPT_ID, ConceptMapSchema, GoalSchema, MAX_CONCEPTS, MAX_PROBE_CONCEPTS, MAX_PROBES, normalizeJudgment,
+} from '../model/schema.js'
+import type { Blueprint, Concept, ConceptMap, Edge, LearnerOp, Probe, ProbeKind } from '../model/schema.js'
+import {
+  applyLearnerOps, BlueprintValidationError, checkBlueprint, fallbackBlueprint, fallbackChangeNote, schemaIssues,
+} from '../model/blueprint.js'
 import { hasCycle } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
 
@@ -20,11 +24,33 @@ export class StoreError extends Error {
   }
 }
 
+export function prepareDiagnosisEnd(view: GoalView) {
+  if (view.diagnosisComplete || view.phase === 'ready-for-blueprint' || view.phase === 'blueprint-draft' || view.phase === 'confirmed') {
+    throw new StoreError('phase-error', `cannot end diagnosis in phase "${view.phase}"`)
+  }
+  return GoalSchema.parse({ ...view.goal, diagnosisEndedByLearner: true })
+}
+
+function requireJudgedAnswers(view: GoalView): void {
+  if (view.unjudgedProbe !== null) {
+    throw new StoreError(
+      'conflict',
+      `probe "${view.unjudgedProbe.id}" is answered but not yet judged; call tutor_judge for ${view.unjudgedProbe.id} first`,
+    )
+  }
+}
+
 export interface CreateBlueprintInput {
   author: 'tutor' | 'fallback'
   basedOnRev?: number
   changeNote: string
   modules: Blueprint['modules']
+}
+
+/** 在写队列里按当前视图检查工具参数，校验失败时才判断是否需要骨架。 */
+export interface TutorBlueprintAttempt {
+  parse(view: GoalView): CreateBlueprintInput
+  shouldFallback(): boolean
 }
 
 export interface EditBlueprintInput {
@@ -34,6 +60,7 @@ export interface EditBlueprintInput {
 }
 
 export function checkBlueprintRevision(view: GoalView, rev: number, initialAllowed: boolean): void {
+  if (initialAllowed && !view.blueprint) requireJudgedAnswers(view)
   if (view.phase !== 'blueprint-draft' && !(initialAllowed && view.phase === 'ready-for-blueprint')) {
     throw new StoreError('phase-error', `cannot write blueprint in phase "${view.phase}"`)
   }
@@ -54,7 +81,21 @@ export function validateBlueprintChange(view: GoalView, input: CreateBlueprintIn
   return { rev, author, modules, warnings }
 }
 
-export function prepareBlueprint(view: GoalView, input: CreateBlueprintInput | EditBlueprintInput, now: string): Blueprint {
+export function prepareBlueprint(
+  view: GoalView, input: CreateBlueprintInput | EditBlueprintInput | TutorBlueprintAttempt, now: string,
+): Blueprint {
+  if (!('parse' in input)) return checkedBlueprint(view, input, now)
+  try {
+    return checkedBlueprint(view, input.parse(view), now)
+  } catch (error) {
+    if (!(error instanceof BlueprintValidationError) || view.blueprint || !input.shouldFallback()) throw error
+    return checkedBlueprint(view, {
+      author: 'fallback', basedOnRev: 0, changeNote: fallbackChangeNote(view.goal), modules: fallbackBlueprint(view),
+    }, now)
+  }
+}
+
+function checkedBlueprint(view: GoalView, input: CreateBlueprintInput | EditBlueprintInput, now: string): Blueprint {
   const { rev, author, modules } = validateBlueprintChange(view, input)
   const parsed = BlueprintSchema.safeParse({
     v: 1, goalId: view.goal.id, rev: rev + 1, ...(rev ? { parentRev: rev } : {}),
@@ -84,6 +125,18 @@ export interface JudgeInput {
   readonly verdict: 'solid' | 'partial' | 'gap' | 'misconception' | 'skipped'
   readonly reason: string
   readonly misconception?: string
+}
+
+export function prepareJudgment(probe: Probe, input: JudgeInput, now: string) {
+  if (probe.answer === undefined) throw new StoreError('unanswered', `probe "${probe.id}" has no captured learner answer yet; wait for the learner to reply before calling tutor_judge`)
+  if (probe.judgment !== undefined) throw new StoreError('already-judged', `probe "${probe.id}" has already been judged`)
+  const misconception = input.misconception?.trim()
+  return normalizeJudgment(probe.kind, {
+    verdict: input.verdict,
+    reason: input.reason.trim(),
+    ...(misconception ? { misconception } : {}),
+    at: now,
+  })
 }
 
 /** 应用一批地图操作并校验知识点上限、悬空边与环。 */
@@ -149,12 +202,7 @@ export function validateAskAgainstView(view: GoalView, input: AskInput): void {
       `probe "${view.pendingProbe.id}" is still unanswered; wait for the learner before asking another question`,
     )
   }
-  if (view.unjudgedProbe !== null) {
-    throw new StoreError(
-      'conflict',
-      `probe "${view.unjudgedProbe.id}" is answered but not yet judged; call tutor_judge for ${view.unjudgedProbe.id} first`,
-    )
-  }
+  requireJudgedAnswers(view)
   if (view.probeCount >= MAX_PROBES) {
     throw new StoreError('phase-error', `reached the maximum of ${MAX_PROBES} diagnostic probes`)
   }

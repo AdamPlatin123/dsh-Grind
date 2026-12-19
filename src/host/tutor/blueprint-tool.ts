@@ -2,13 +2,11 @@ import { z } from 'zod'
 
 import { BlueprintSchema } from '../../model/schema.js'
 import type { SessionLink } from '../../model/schema.js'
-import {
-  blueprintStats, BlueprintValidationError, fallbackBlueprint, fallbackChangeNote, schemaIssues,
-} from '../../model/blueprint.js'
+import { blueprintStats, BlueprintValidationError, schemaIssues } from '../../model/blueprint.js'
 import { nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import { StoreError, type DtutorStore } from '../store.js'
-import { checkBlueprintRevision } from '../store-ops.js'
+import { checkBlueprintRevision, type CreateBlueprintInput } from '../store-ops.js'
 import { CONSECUTIVE_FAILURE_LIMIT, type ToolFailureGuard } from './guard.js'
 
 const Revision = z.number().int().nonnegative()
@@ -51,32 +49,32 @@ function result(view: GoalView) {
   }
 }
 
+function parseDraft(view: GoalView, raw: unknown): CreateBlueprintInput {
+  const parsed = BlueprintArgsSchema.safeParse(raw)
+  // 内容和版号可能同时有错。待判、阶段错误和过期请求都不计入校验失败次数。
+  const revisions = parsed.data ?? RevisionFields.safeParse(raw).data
+  const expected = Revision.safeParse(revisions?.expectedRev).data
+  const based = Revision.safeParse(revisions?.basedOnRev).data
+  checkBlueprintRevision(view, expected ?? view.blueprint?.latestRev ?? 0, true)
+  if (based !== undefined) checkBlueprintRevision(view, based, true)
+  if (!parsed.success) throw new BlueprintValidationError(schemaIssues(parsed.error.issues))
+  const { expectedRev, changeNote, modules } = parsed.data
+  return { author: 'tutor', basedOnRev: expectedRev, changeNote, modules }
+}
+
 export async function runBlueprint(store: DtutorStore, guard: ToolFailureGuard, { goalId, sessionId }: SessionLink, raw: unknown) {
-  const view = store.goalView(goalId)
-  if (!view) throw new StoreError('not-found', `goal "${goalId}" not found`)
-  const rev = view.blueprint?.latestRev ?? 0
   try {
-    const parsed = BlueprintArgsSchema.safeParse(raw)
-    // 内容和版号可能同时有错。过期请求不计入校验失败次数。
-    const revisions = parsed.data ?? RevisionFields.safeParse(raw).data
-    const expected = Revision.safeParse(revisions?.expectedRev).data
-    const based = Revision.safeParse(revisions?.basedOnRev).data
-    checkBlueprintRevision(view, expected ?? rev, true)
-    if (based !== undefined) checkBlueprintRevision(view, based, true)
-    try {
-      if (!parsed.success) throw new BlueprintValidationError(schemaIssues(parsed.error.issues))
-      const { expectedRev, changeNote, modules } = parsed.data
-      return result(await store.createBlueprint(goalId, { author: 'tutor', basedOnRev: expectedRev, changeNote, modules }))
-    } catch (error) {
-      if (rev !== 0 || !(error instanceof BlueprintValidationError)
-        || guard.getCount(sessionId, 'tutor_blueprint') + 1 < CONSECUTIVE_FAILURE_LIMIT) throw error
-      return result(await store.createBlueprint(goalId, {
-        author: 'fallback', basedOnRev: 0, changeNote: fallbackChangeNote(view.goal), modules: fallbackBlueprint(view),
-      }))
-    }
+    // 直接跟踪写队列的结果，在下一次校验前更新计数。面向导师的提示在计数后生成。
+    const saved = await guard.run('tutor_blueprint', sessionId, () => store.createBlueprint(goalId, {
+      parse: view => parseDraft(view, raw),
+      shouldFallback: () => guard.getCount(sessionId, 'tutor_blueprint') + 1 >= CONSECUTIVE_FAILURE_LIMIT,
+    }))
+    return result(saved)
   } catch (error) {
     if (!(error instanceof StoreError)) throw error
-    const next = nextHint(store.goalView(goalId) ?? view)
+    const view = store.goalView(goalId)
+    if (!view) throw error
+    const next = nextHint(view)
     const hint = error.code === 'revision-conflict' ? ' Check expectedRev and basedOnRev.' : ''
     throw new StoreError(error.code, `${error.code}: ${error.message}.${hint} Next: ${next}`, next)
   }

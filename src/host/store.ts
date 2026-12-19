@@ -11,13 +11,15 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import {
   blueprintKey, BlueprintSchema, ConceptMapSchema, GoalSchema, INTAKE_FIELDS,
-  normalizeJudgment, ProbeSchema, SAFE_KEY, SessionLinkSchema,
+  ProbeSchema, SAFE_KEY, SessionLinkSchema,
 } from '../model/schema.js'
 import type { Answer, Blueprint, ConceptMap, Goal, IntakeField, Locale, Probe, SessionLink, Verdict } from '../model/schema.js'
 import { deriveGoalView, TUTOR_SILENT_THRESHOLD } from '../model/derive.js'
 import type { GoalView } from '../model/derive.js'
-import { applyMapOperations, checkBlueprintRevision, prepareBlueprint, StoreError, validateAskAgainstView } from './store-ops.js'
-import type { AskInput, CreateBlueprintInput, EditBlueprintInput, JudgeInput, MapOp } from './store-ops.js'
+import {
+  applyMapOperations, checkBlueprintRevision, prepareBlueprint, prepareDiagnosisEnd, prepareJudgment, StoreError, validateAskAgainstView,
+} from './store-ops.js'
+import type { AskInput, CreateBlueprintInput, EditBlueprintInput, JudgeInput, MapOp, TutorBlueprintAttempt } from './store-ops.js'
 
 export { StoreError } from './store-ops.js'
 export type { AskInput, JudgeInput, MapOp, StoreErrorCode } from './store-ops.js'
@@ -148,11 +150,16 @@ export class DtutorStore {
     })
   }
 
+  private requireMutableGoal(goalId: string, action: string): Goal {
+    const goal = this.getGoal(goalId)
+    if (!goal) throw new StoreError('not-found', `goal "${goalId}" not found`)
+    if (goal.confirmedBlueprintRev !== undefined) throw new StoreError('phase-error', `cannot ${action} after blueprint is confirmed`)
+    return goal
+  }
+
   updateIntake(goalId: string, patch: Partial<Record<IntakeField, string>>, by: 'tutor' | 'learner'): Promise<{ readonly view: GoalView; readonly recorded: readonly IntakeField[] }> {
     return this.withWrite(async () => {
-      const goal = this.getGoal(goalId)
-      if (!goal) throw new StoreError('not-found', `goal "${goalId}" not found`)
-      if (goal.confirmedBlueprintRev !== undefined) throw new StoreError('phase-error', 'cannot modify intake after blueprint is confirmed')
+      const goal = this.requireMutableGoal(goalId, 'modify intake')
       const now = new Date().toISOString()
       const nextIntake: Goal['intake'] = { ...goal.intake }
       const recorded: IntakeField[] = []
@@ -171,7 +178,7 @@ export class DtutorStore {
 
   applyMapOps(goalId: string, expectedRev: number, ops: readonly MapOp[]): Promise<{ readonly map: ConceptMap; readonly view: GoalView }> {
     return this.withWrite(async () => {
-      if (!this.getGoal(goalId)) throw new StoreError('not-found', `goal "${goalId}" not found`)
+      this.requireMutableGoal(goalId, 'modify the map')
       const now = new Date().toISOString()
       const current = this.getMap(goalId) ?? { v: 1 as const, goalId, rev: 0, concepts: [], edges: [], updatedAt: now }
       if (current.rev !== expectedRev) throw new StoreError('revision-conflict', `expectedRev ${expectedRev} does not match current map rev ${current.rev}`)
@@ -229,17 +236,10 @@ export class DtutorStore {
     readonly view: GoalView
   }> {
     return this.withWrite(async () => {
+      this.requireMutableGoal(goalId, 'judge a probe')
       const probe = this.domain.table('probes').get(input.probeId)
       if (!probe || probe.goalId !== goalId) throw new StoreError('not-found', `probe "${input.probeId}" not found for goal "${goalId}"`)
-      if (probe.answer === undefined) throw new StoreError('unanswered', `probe "${input.probeId}" has no captured learner answer yet; wait for the learner to reply before calling tutor_judge`)
-      if (probe.judgment !== undefined) throw new StoreError('already-judged', `probe "${input.probeId}" has already been judged`)
-      const mis = input.misconception?.trim()
-      const judgment = normalizeJudgment(probe.kind, {
-        verdict: input.verdict,
-        reason: input.reason.trim(),
-        ...(mis ? { misconception: mis } : {}),
-        at: new Date().toISOString(),
-      })
+      const judgment = prepareJudgment(probe, input, new Date().toISOString())
       const updated = ProbeSchema.parse({ ...probe, judgment })
       await this.domain.table('probes').put(probe.id, updated)
       return {
@@ -254,16 +254,14 @@ export class DtutorStore {
 
   endDiagnosisByLearner(goalId: string): Promise<GoalView> {
     return this.withWrite(async () => {
-      const goal = this.getGoal(goalId)
-      if (!goal) throw new StoreError('not-found', `goal "${goalId}" not found`)
-      if (!goal.diagnosisEndedByLearner) {
-        await this.domain.table('goals').put(goalId, GoalSchema.parse({ ...goal, diagnosisEndedByLearner: true }))
-      }
+      const view = this.goalView(goalId)
+      if (!view) throw new StoreError('not-found', `goal "${goalId}" not found`)
+      await this.domain.table('goals').put(goalId, prepareDiagnosisEnd(view))
       return this.goalView(goalId)!
     })
   }
 
-  createBlueprint(goalId: string, input: CreateBlueprintInput): Promise<GoalView> {
+  createBlueprint(goalId: string, input: CreateBlueprintInput | TutorBlueprintAttempt): Promise<GoalView> {
     return this.writeBlueprint(goalId, input)
   }
 
@@ -271,7 +269,7 @@ export class DtutorStore {
     return this.writeBlueprint(goalId, input)
   }
 
-  private writeBlueprint(goalId: string, input: CreateBlueprintInput | EditBlueprintInput): Promise<GoalView> {
+  private writeBlueprint(goalId: string, input: CreateBlueprintInput | EditBlueprintInput | TutorBlueprintAttempt): Promise<GoalView> {
     return this.withWrite(async () => {
       const view = this.goalView(goalId)
       if (!view) throw new StoreError('not-found', `goal "${goalId}" not found`)

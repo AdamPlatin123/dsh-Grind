@@ -167,16 +167,17 @@ export type Probe = z.infer<typeof ProbeSchema>
 
 // 骨架的 l- 前缀不能截掉原知识点 id 的末尾。
 const LessonId = z.string().regex(/^(?:l-)?[a-z][a-z0-9-]{0,39}$/)
+const Title = z.string().max(120).trim().min(1)
 export const LessonSchema = z.strictObject({
   id: LessonId,
-  title: z.string().min(1).max(120),
+  title: Title,
   minutes: z.number().int().min(5).max(120),
   conceptIds: z.array(ConceptId).max(10),
   goal: z.string().max(300),
 })
 export const ModuleSchema = z.strictObject({
   id: ConceptId,
-  title: z.string().min(1).max(120),
+  title: Title,
   lessons: z.array(LessonSchema).min(1).max(40),
 })
 /** 每一版都不可变；学习者编辑就生成新版本。 */
@@ -193,7 +194,6 @@ export const BlueprintSchema = z.object({
 export type Blueprint = z.infer<typeof BlueprintSchema>
 
 const Index = z.number().int().nonnegative()
-const Title = LessonSchema.shape.title
 export const LearnerOpSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('rename-module'), moduleId: ConceptId, title: Title }),
   z.strictObject({ op: z.literal('rename-lesson'), lessonId: LessonId, title: Title }),
