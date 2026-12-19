@@ -21,7 +21,8 @@
       "tutor_intake",
       "tutor_map",
       "tutor_ask",
-      "tutor_judge"
+      "tutor_judge",
+      "tutor_blueprint"
     ],
     "commands": [],
     "skills": [],
