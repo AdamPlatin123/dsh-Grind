@@ -1,27 +1,31 @@
 /**
  * 白板上的课程大纲区（M2）：起草中的占位、表头信息条、骨架说明、规则提示、表格、修改、请导师重排、
- * 版本历史和确认。
+ * 版本历史和确认（后三块的展示在 `outline-panels.tsx`）。
  *
  * - 只显示服务端给的 `view.blueprint`。修改时本地只累积 `LearnerOp` 列表，每次改动都用全部 ops 调试算接口，
  *   表格和提示都用试算结果渲染；界面不自己推导改动后的大纲，也不自己算规则。
- * - 同一时间只跑一个请求。编辑中的改动排队按顺序试算，被拒的那一项不保留，说明写在那一行下面。
+ * - 同一时间只跑一个请求，期间表格锁住。改动按顺序试算，有一项被拒就停下：它和排在后面的都不保留，
+ *   说明写在那一行下面。保存、确认、重排期间不收改动，免得事后重放。
+ * - 修改和确认都锁定点下时看到的版本号。后台来了新版本，就收起确认、提示重看；没保存的改动作废并说明。
  * - 提示只是提醒，不拦确认。确认要先经过一步内联确认；`confirmed` 阶段整块只读，隐藏所有修改入口。
  */
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import type { Blueprint, LearnerOp } from '../../model/schema.js'
 import { ApiError, refreshGoal } from '../data.js'
 import type { BlueprintPreview } from '../data-blueprint.js'
 import { confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, replanBlueprint } from '../data-blueprint.js'
-import { authorLabel, countLabel, durationLabel, fill, outlineCountsLabel, timeLabel, useLocale, useText } from '../text.js'
+import { authorLabel, durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
 import { issueText, opRowId, warningTexts } from './outline-ops.js'
+import { ConfirmPanel, ReplanPanel, VersionHistory } from './outline-panels.js'
 import { OutlineTable } from './outline-table.js'
 
 /** 大纲区的界面状态。测试和预览可以用 `initialUi` 直接给出初始状态（例如编辑中、带着试算结果）。 */
 export interface OutlineUi {
-  readonly editing: boolean
+  /** 正在修改哪一版（点「修改大纲」时锁定）；null 表示没在修改。 */
+  readonly editingBaseRev: number | null
   readonly ops: readonly LearnerOp[]
   readonly preview: BlueprintPreview | null
   readonly note: string
@@ -29,60 +33,80 @@ export interface OutlineUi {
   readonly viewing: Blueprint | null
   readonly replanOpen: boolean
   readonly replanText: string
-  readonly confirming: boolean
+  /** 等待二次确认的版本（点「确认这条路线」时锁定）；null 表示没在确认。 */
+  readonly confirmingRev: number | null
   readonly message: { readonly tone: 'error' | 'info'; readonly text: string } | null
   readonly rowError: { readonly id: string; readonly text: string } | null
 }
 
 const IDLE: OutlineUi = {
-  editing: false, ops: [], preview: null, note: '', viewing: null,
-  replanOpen: false, replanText: '', confirming: false, message: null, rowError: null,
+  editingBaseRev: null, ops: [], preview: null, note: '', viewing: null,
+  replanOpen: false, replanText: '', confirmingRev: null, message: null, rowError: null,
 }
 
-export function OutlineSection({ sessionId, view, initialUi }: {
+export function OutlineSection({ sessionId, view, draftNotice = null, initialUi }: {
   readonly sessionId: string
   readonly view: GoalView
+  /** 没能自动叫到导师时，代替「正在起草」显示的说明。 */
+  readonly draftNotice?: string | null
   readonly initialUi?: Partial<OutlineUi>
 }): ReactNode {
   const copy = useText()
-  const locale = useLocale()
   const [ui, setUi] = useState<OutlineUi>(() => ({ ...IDLE, ...initialUi }))
   const [busy, setBusy] = useState(false)
   const [resetKey, setResetKey] = useState(0)
-  const busyRef = useRef(false)
+  /** 正在跑的请求：试算改动（期间的新改动排队），或者保存、确认、重排、读历史（不收新改动）。 */
+  const activeRef = useRef<'preview' | 'other' | null>(null)
   const opsRef = useRef<readonly LearnerOp[]>(ui.ops)
-  const baseRevRef = useRef<number | null>(null)
   const queueRef = useRef<LearnerOp[]>([])
   const patch = (next: Partial<OutlineUi>): void => setUi((prev) => ({ ...prev, ...next }))
   const bp = view.blueprint
+  const latestRev = bp?.latestRev
+  const draft = view.phase === 'blueprint-draft'
+
+  const setActive = (next: 'preview' | 'other' | null): void => {
+    activeRef.current = next
+    setBusy(next !== null)
+  }
+
+  const reset = (extra: Partial<OutlineUi> = {}): void => {
+    opsRef.current = []
+    queueRef.current = []
+    patch({ editingBaseRev: null, ops: [], preview: null, note: '', rowError: null, ...extra })
+  }
+
+  // 锁定的版本过时了就放手。自己的请求没回来时先不判断：新版本可能正是刚保存的那一版。
+  useEffect(() => {
+    if (busy || latestRev === undefined) return
+    const stale = (rev: number | null): boolean => rev !== null && (!draft || rev !== latestRev)
+    const info = (text: string): Partial<OutlineUi> => (
+      { message: { tone: 'info', text: draft ? text : copy.phaseChangedNotice } }
+    )
+    if (stale(ui.confirmingRev)) patch({ confirmingRev: null, ...info(copy.confirmConflictNotice) })
+    if (stale(ui.editingBaseRev)) {
+      if (ui.ops.length > 0) reset(info(copy.conflictNotice))
+      else patch({ editingBaseRev: draft ? latestRev : null })
+    }
+  }, [busy, latestRev, draft])
 
   if (bp === null) {
     return (
       <section className="dt2-outline" data-dt2-outline={view.phase}>
         <h2 className="dt2-title">{copy.outlineTitle}</h2>
-        <p className="dt2-ol-drafting dt2-pulse" role="status">{copy.outlineDrafting}</p>
+        {draftNotice === null
+          ? <p className="dt2-ol-drafting dt2-pulse" role="status">{copy.outlineDrafting}</p>
+          : <p className="dt2-ol-notice" role="status" data-dt2-draft-notice="">{draftNotice}</p>}
       </section>
     )
   }
 
-  const setBusyNow = (next: boolean): void => {
-    busyRef.current = next
-    setBusy(next)
-  }
-
-  const reset = (extra: Partial<OutlineUi> = {}): void => {
-    opsRef.current = []
-    baseRevRef.current = null
-    queueRef.current = []
-    patch({ editing: false, ops: [], preview: null, note: '', rowError: null, ...extra })
-  }
-
-  /** 版本冲突、阶段变了：放弃本地改动并刷新；其余按出错的字段给本地化说明。 */
+  /** 版本冲突、阶段变了：放弃本地改动并刷新；其余按出错的字段给本地化说明。还在排队的改动一律不再重放。 */
   const fail = (err: unknown, conflictText: string, rowId?: string): void => {
+    queueRef.current = []
     const code = err instanceof ApiError ? err.code : undefined
     if (code === 'revision-conflict' || code === 'phase-error') {
       const text = code === 'phase-error' ? copy.phaseChangedNotice : conflictText
-      reset({ confirming: false, message: { tone: 'info', text } })
+      reset({ confirmingRev: null, message: { tone: 'info', text } })
       void refreshGoal(sessionId)
       return
     }
@@ -95,37 +119,41 @@ export function OutlineSection({ sessionId, view, initialUi }: {
 
   /** 保存、确认、重排、读历史：同一时间只跑一个请求。 */
   const run = (task: () => Promise<void>, conflictText = copy.conflictNotice): void => {
-    if (busyRef.current) return
-    setBusyNow(true)
+    if (activeRef.current !== null) return
+    setActive('other')
     patch({ message: null, rowError: null })
-    void task().catch((err: unknown) => fail(err, conflictText)).finally(() => setBusyNow(false))
+    void task().catch((err: unknown) => fail(err, conflictText)).finally(() => setActive(null))
   }
 
-  /** 改动排队，按顺序用「已接受的全部改动 + 这一项」试算；被拒的那一项不保留。 */
+  // 只有没请求在跑时才会换基准版，所以一轮试算和一次保存从头到尾用的是同一版
+  const basedOnRev = ui.editingBaseRev ?? bp.latestRev
+
+  /** 改动按顺序用「已接受的全部改动 + 这一项」试算；有一项被拒就停下，报错留在那一行。 */
   const applyOp = (op: LearnerOp): void => {
+    if (activeRef.current === 'other') {
+      setResetKey((key) => key + 1)
+      return
+    }
     queueRef.current.push(op)
-    if (busyRef.current) return
-    setBusyNow(true)
+    if (activeRef.current === 'preview') return
+    setActive('preview')
     patch({ message: null, rowError: null })
     void (async () => {
       for (let next = queueRef.current.shift(); next !== undefined; next = queueRef.current.shift()) {
         const ops = [...opsRef.current, next]
-        const basedOnRev = baseRevRef.current ?? bp.latestRev
         try {
           const preview = await previewBlueprint({ sessionId, basedOnRev, ops })
           opsRef.current = ops
-          baseRevRef.current = basedOnRev
-          patch({ ops, preview, rowError: null })
+          patch({ ops, preview })
         } catch (err: unknown) {
           fail(err, copy.conflictNotice, opRowId(next))
         }
       }
-      setBusyNow(false)
+      setActive(null)
     })()
   }
 
   const save = (): void => run(async () => {
-    const basedOnRev = baseRevRef.current ?? bp.latestRev
     await editBlueprint({ sessionId, basedOnRev, ops: opsRef.current, note: ui.note.trim() })
     reset()
   })
@@ -138,27 +166,27 @@ export function OutlineSection({ sessionId, view, initialUi }: {
       : { message: { tone: 'info', text: copy.replanNotPrompted + reason } })
   })
 
-  const confirm = (): void => run(async () => {
-    await confirmBlueprint(sessionId, bp.latestRev)
-    patch({ confirming: false })
+  const confirm = (rev: number): void => run(async () => {
+    await confirmBlueprint(sessionId, rev)
+    patch({ confirmingRev: null })
   }, copy.confirmConflictNotice)
 
   const openVersion = (rev: number): void => {
     if (rev === bp.latestRev) patch({ viewing: null })
-    else run(async () => patch({ viewing: await fetchBlueprintRev(sessionId, rev), confirming: false, replanOpen: false }))
+    else run(async () => patch({ viewing: await fetchBlueprintRev(sessionId, rev), confirmingRev: null, replanOpen: false }))
   }
 
-  const draft = view.phase === 'blueprint-draft'
-  const { viewing } = ui
+  const { viewing, confirmingRev } = ui
   const editable = draft && viewing === null
-  const editing = editable && ui.editing
+  const editing = editable && ui.editingBaseRev !== null
   const preview = editing ? ui.preview : null
   const modules = viewing?.modules ?? preview?.modules ?? bp.latest.modules
   const notes = editable ? warningTexts(copy, preview?.warnings ?? bp.warnings, modules, view.concepts) : []
-  const shownRev = viewing?.rev ?? bp.latestRev
+  // 表头写的版本必须和表格内容一致：有试算结果时是正在修改的那一版，否则是查看中的或最新版
+  const shownRev = viewing?.rev ?? (preview ? basedOnRev : bp.latestRev)
   const version = bp.versions.find((v) => v.rev === shownRev)
   const meta = [
-    viewing ? `v${viewing.rev}` : fill(draft ? copy.outlineDraftRev : copy.outlineConfirmedRev, { rev: bp.latestRev }),
+    viewing ? `v${viewing.rev}` : fill(draft ? copy.outlineDraftRev : copy.outlineConfirmedRev, { rev: shownRev }),
     preview ? copy.outlineEditing : authorLabel(copy, (viewing ?? bp.latest).author),
     outlineCountsLabel(copy, modules.length, preview?.lessonCount ?? version?.lessonCount ?? 0),
     durationLabel(copy, preview?.totalMinutes ?? version?.totalMinutes ?? 0, true),
@@ -172,7 +200,7 @@ export function OutlineSection({ sessionId, view, initialUi }: {
       data-dt2-action="open-replan"
       aria-expanded={ui.replanOpen && !replanBlocked}
       disabled={busy || replanBlocked}
-      onClick={() => patch({ replanOpen: !ui.replanOpen, confirming: false })}
+      onClick={() => patch({ replanOpen: !ui.replanOpen, confirmingRev: null })}
     >
       {copy.replanButton}
     </button>
@@ -226,6 +254,7 @@ export function OutlineSection({ sessionId, view, initialUi }: {
             <input
               className="dt2-input dt2-ol-wide"
               value={ui.note}
+              readOnly={busy}
               maxLength={300}
               aria-label={copy.saveNoteLabel}
               placeholder={copy.saveNoteLabel}
@@ -259,108 +288,45 @@ export function OutlineSection({ sessionId, view, initialUi }: {
                 className="dt2-btn"
                 data-dt2-action="edit-outline"
                 disabled={busy}
-                onClick={() => patch({ editing: true, confirming: false, replanOpen: false, message: null })}
+                onClick={() => patch({ editingBaseRev: bp.latestRev, confirmingRev: null, replanOpen: false, message: null })}
               >
                 {copy.editOutline}
               </button>
               {replanButton}
             </div>
-            {!ui.confirming && (
+            {confirmingRev === null && (
               <button
                 type="button"
                 className="dt2-btn dt2-btn-accent"
                 data-dt2-action="confirm-outline"
                 disabled={busy}
-                onClick={() => patch({ confirming: true, replanOpen: false })}
+                onClick={() => patch({ confirmingRev: bp.latestRev, replanOpen: false, message: null })}
               >
                 {copy.confirmRoute}
               </button>
             )}
           </div>
         )}
-        {editable && !editing && ui.confirming && (
-          <div className="dt2-ol-panel" role="group" data-dt2-confirm-step="">
-            <p className="dt2-line">{copy.confirmPrompt}</p>
-            {notes.length > 0 && <p className="dt2-muted">{fill(copy.confirmWarnings, { n: notes.length })}</p>}
-            <div className="dt2-row">
-              <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="confirm-yes" disabled={busy} onClick={confirm}>
-                {copy.confirmYes}
-              </button>
-              <button
-                type="button"
-                className="dt2-btn"
-                data-dt2-action="confirm-cancel"
-                disabled={busy}
-                onClick={() => patch({ confirming: false })}
-              >
-                {copy.cancel}
-              </button>
-            </div>
-          </div>
+        {editable && !editing && confirmingRev !== null && (
+          <ConfirmPanel
+            rev={confirmingRev}
+            openNotes={notes.length}
+            busy={busy}
+            onConfirm={() => confirm(confirmingRev)}
+            onCancel={() => patch({ confirmingRev: null })}
+          />
         )}
         {editable && ui.replanOpen && !replanBlocked && (
-          <div className="dt2-ol-panel" data-dt2-replan="">
-            <label className="dt2-field">
-              <span className="dt2-label">{copy.replanLabel}</span>
-              <textarea
-                className="dt2-input dt2-ol-textarea"
-                value={ui.replanText}
-                maxLength={500}
-                placeholder={copy.replanPlaceholder}
-                onChange={(e) => patch({ replanText: e.target.value })}
-              />
-            </label>
-            <div className="dt2-row">
-              <button
-                type="button"
-                className="dt2-btn dt2-btn-accent"
-                data-dt2-action="send-replan"
-                disabled={busy || ui.replanText.trim() === ''}
-                onClick={sendReplan}
-              >
-                {copy.replanSend}
-              </button>
-              <button
-                type="button"
-                className="dt2-btn"
-                data-dt2-action="cancel-replan"
-                disabled={busy}
-                onClick={() => patch({ replanOpen: false })}
-              >
-                {copy.cancel}
-              </button>
-            </div>
-          </div>
+          <ReplanPanel
+            text={ui.replanText}
+            busy={busy}
+            onChange={(replanText) => patch({ replanText })}
+            onSend={sendReplan}
+            onCancel={() => patch({ replanOpen: false })}
+          />
         )}
       </div>
-      <details className="dt2-ol-history" data-dt2-history="">
-        <summary>{fill(copy.historyTitle, { n: bp.versions.length })}</summary>
-        <ol className="dt2-ol-versions">
-          {[...bp.versions].reverse().map((v) => (
-            <li key={v.rev}>
-              <button
-                type="button"
-                className="dt2-ol-version"
-                data-dt2-version={v.rev}
-                aria-current={v.rev === shownRev ? 'true' : undefined}
-                disabled={busy || editing}
-                onClick={() => openVersion(v.rev)}
-              >
-                <span className="dt2-ol-version-line">
-                  {[
-                    `v${v.rev}`,
-                    authorLabel(copy, v.author),
-                    timeLabel(locale, v.createdAt),
-                    countLabel(copy.countLessons, v.lessonCount),
-                    durationLabel(copy, v.totalMinutes, true),
-                  ].join(' · ')}
-                </span>
-                {v.changeNote.trim() !== '' && <span className="dt2-ol-version-note">{v.changeNote}</span>}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </details>
+      <VersionHistory versions={bp.versions} shownRev={shownRev} disabled={busy || editing} onOpen={openVersion} />
     </section>
   )
 }

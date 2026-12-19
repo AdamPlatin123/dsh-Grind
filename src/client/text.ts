@@ -80,6 +80,8 @@ const EN = {
   // Course outline (M2). Warnings are reminders only and never block confirming.
   outlineTitle: 'Course outline',
   outlineDrafting: 'The tutor is drafting your learning route…',
+  draftNotPrompted: 'The diagnosis has ended, but the tutor couldn’t be reached automatically. Send “Please draft my learning route” in the chat to get it started.',
+  diagnosisAlreadyEnded: 'The diagnosis had already ended. If your route doesn’t show up here soon, send “Please draft my learning route” in the chat.',
   outlineDraftRev: 'Draft v{rev}',
   outlineConfirmedRev: 'Confirmed v{rev}',
   outlineEditing: 'Editing, not saved',
@@ -259,6 +261,8 @@ const ZH: CopyMap = {
 
   outlineTitle: '课程大纲',
   outlineDrafting: '导师正在起草学习路线…',
+  draftNotPrompted: '诊断已结束，但没能自动通知导师。请在对话里发一句「请起草学习路线」，导师就会开始。',
+  diagnosisAlreadyEnded: '诊断之前已经结束了。如果路线一直没有出现，请在对话里发一句「请起草学习路线」。',
   outlineDraftRev: '草稿 v{rev}',
   outlineConfirmedRev: '已确认 v{rev}',
   outlineEditing: '修改中，还没保存',
