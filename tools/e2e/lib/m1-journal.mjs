@@ -1,7 +1,8 @@
 import { open, readdir } from 'node:fs/promises'
 import { join, relative, isAbsolute } from 'node:path'
+import { blueprintIssue } from './m2-results.mjs'
 
-// 每个人设新建的 rc.5 会话只有一个 v4 日志。只保留正文和计数，忽略提示词、工具入参和原始流。
+// 每个人设新建的 rc.5 会话只有一个 v4 日志。只取正文、计数和验收用的工具字段。
 export class Journal {
   constructor(root, id) {
     this.root = root
@@ -14,6 +15,7 @@ export class Journal {
     this.usage = { input: 0, cacheHit: 0, output: 0, reportedCalls: 0 }
     this.pendingHostQuestions = new Map()
     this.hostQuestions = []
+    this.blueprints = []
   }
 
   get pendingHostQuestion() {
@@ -62,6 +64,14 @@ export class Journal {
     } else if (type === 'turn/end') {
       this.end = { turn: data.turn, seq: event.seq, kind: data?.reason?.kind ?? 'unknown', code: data?.reason?.error?.code }
     } else if (type === 'tool/call') {
+      if (data?.name === 'tutor_blueprint') {
+        const args = typeof data.arguments === 'string' ? tryJson(data.arguments) : data.arguments
+        this.blueprints.push({
+          callId: data.callId, turn: data.turn, expectedRev: args?.expectedRev,
+          concepts: Array.isArray(args?.modules) ? args.modules.flatMap(m => Array.isArray(m?.lessons)
+            ? m.lessons.map(l => Array.isArray(l?.conceptIds) ? l.conceptIds : []) : []) : [],
+        })
+      }
       if (data?.name === 'ask_user_question' && data?.callId) {
         const parsed = typeof data.arguments === 'string' ? tryJson(data.arguments) : data.arguments
         const rawQuestions = Array.isArray(parsed?.questions) ? parsed.questions : []
@@ -91,6 +101,13 @@ export class Journal {
     } else if (type === 'tool/result') {
       const callId = data?.message?.source?.callId ?? data?.callId
       if (callId) this.pendingHostQuestions.delete(callId)
+      const attempt = this.blueprints.find(a => a.callId === callId)
+      if (attempt) {
+        const text = data.message.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
+        const result = tryJson(text)
+        if (result?.ok === true) attempt.saved = { rev: result.rev, author: result.author }
+        else attempt.issue = blueprintIssue(text) ?? text.slice(0, 200)
+      }
     } else if (type === 'assistant/message' || type === 'assistant/attempt') {
       this.calls++
       // 成功的 message 已带最终用量，失败 attempt 可能只在最后一个 usage chunk 里有计数。

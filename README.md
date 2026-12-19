@@ -67,16 +67,17 @@ sh tools/e2e/run-m0.sh
 node tools/e2e/check-m0.mjs --from-log /tmp/dtutor-m0/host.log --mock http://127.0.0.1:18739 --root /tmp/dtutor-m0
 ```
 
-#### M1 诊断流程
+#### M1 诊断与 M2 学习路线
 
-用模拟模型依次测试三种学习者的诊断流程。
+用模拟模型依次测试三种学习者的诊断、大纲修复、白板编辑、导师重排和确认流程。第二条命令单独检查程序生成的骨架草稿。
 
 ```sh
 sh tools/e2e/run-m1.sh --mock --persona all
+DTUTOR_E2E_ROOT=/tmp/dtutor-fallback sh tools/e2e/run-m1.sh --mock --persona novice --blueprint-fallback
 ```
 
-M1 每次需要一个尚不存在的隔离目录，默认为 `/tmp/dtutor-m1`。
-再次运行时可用 `DTUTOR_E2E_ROOT` 指定 `/tmp` 下的新目录，详见 [M1 测试说明](tools/e2e/README-m1.md)。
+每次需要一个尚不存在的隔离目录，默认为 `/tmp/dtutor-m1`。
+再次运行时可用 `DTUTOR_E2E_ROOT` 指定 `/tmp` 下的新目录，详见 [M1 与 M2 测试说明](tools/e2e/README-m1.md)。
 
 ## 数据
 

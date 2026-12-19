@@ -114,6 +114,10 @@ export async function sendChat(page, text, signal) {
     return document.activeElement === editor
   }, chat), '对话输入框', signal, 15000)
   await page.send('Input.insertText', { text })
+  await pressEnter(page)
+}
+
+export async function pressEnter(page) {
   const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: '\r', unmodifiedText: '\r' })
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })

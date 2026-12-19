@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /**
- * M0 本机假模型服务（OpenAI Chat Completions 兼容，只监听 127.0.0.1，零 API key）。
+ * M0–M2 本机假模型服务（OpenAI Chat Completions 兼容，只监听 127.0.0.1，零 API key）。
  *
  * 功能：
  *   1. 把每次请求收到的 system prompt、runtime context 和消息数记录到 `--log` 并提供
  *      `GET /__mock/records`，用于验证第 2 条门控（学习会话有协议、普通会话没有）。
  *   2. 按剧本推进 5 题诊断，覆盖聊天与卡片作答、被阻断知识点的生活化出题和选择题降级。
  *   3. 对没有收到导师协议的普通会话，直接返回普通文本，不调用任何工具。
+ *   4. 起草时颠倒前置顺序，下一次修复或连续三次触发骨架。重排先读最新版。
  *
  * 用法：
  *   node tools/e2e/mock-model.mjs [--port 18739] [--log /tmp/dtutor-m0/mock-records.json] [--host-question]
  */
 import { createServer } from 'node:http'
 import { writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { blueprintIssue } from './lib/m2-results.mjs'
 
 const PROTOCOL_MARKER = 'DIAGNOSTIC TUTOR PROTOCOL'
 const STATE_MARKER = '[Diagnostic Tutor State]'
@@ -83,8 +86,30 @@ function tryJson(text) {
   }
 }
 
+function draft(reversed, request, latest) {
+  const previous = new Map(latest?.modules?.flatMap(m => m.lessons).map(l => [l.id, l]))
+  const lessons = concepts.map(([id, label]) => ({
+    id: `l-${id}`, title: label, minutes: 30, conceptIds: [id], goal: `Explain ${label} using a browser example.`,
+    ...previous.get(`l-${id}`),
+  }))
+  if (reversed) [lessons[0], lessons[1]] = [lessons[1], lessons[0]]
+  if (latest) lessons[0].minutes = 25
+  return {
+    kind: 'tool', name: 'tutor_blueprint',
+    args: {
+      expectedRev: latest?.rev ?? 0,
+      ...(latest && { basedOnRev: latest.rev }),
+      changeNote: request ? request.slice(0, 300) : 'Start with HTTP requests, then build up to shared caching.',
+      modules: [
+        { id: 'basics', title: 'Browser caching', lessons: lessons.slice(0, 3) },
+        { id: 'validation', title: 'Validation and sharing', lessons: lessons.slice(3) },
+      ],
+    },
+  }
+}
+
 /** 根据对话历史里的工具结果决定下一步剧本动作。 */
-function decideAction(messages, hasProtocol, hostQuestion = false) {
+export function decideAction(messages, hasProtocol, hostQuestion = false, fallback = process.env.DTUTOR_MOCK_BLUEPRINT === 'fallback') {
   if (!hasProtocol) {
     return { kind: 'text', text: 'Ordinary session mock reply (no tutor protocol).' }
   }
@@ -92,10 +117,18 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
   // 把 tool_call_id -> tool name 建索引，再统计已执行的工具结果
   const callNameById = new Map()
   const toolResults = []
-  let lastRole = ''
+  let learner = ''
+  let turnStart = 0
 
   for (const msg of messages) {
-    lastRole = msg.role
+    // 宿主每步插入 user 角色的状态摘要，不能把它算成新回合或新回答。
+    if (msg.role === 'user') {
+      const text = contentToString(msg.content).trim()
+      if (text && !text.startsWith('<system-reminder>')) {
+        learner = text
+        turnStart = toolResults.length
+      }
+    }
     if (msg.role === 'assistant' && Array.isArray(msg.tool_calls)) {
       for (const tc of msg.tool_calls) {
         if (tc?.id && tc?.function?.name) callNameById.set(tc.id, tc.function.name)
@@ -103,8 +136,8 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
     }
     if (msg.role === 'tool') {
       const name = msg.name ?? callNameById.get(msg.tool_call_id) ?? ''
-      const parsed = tryJson(contentToString(msg.content))
-      toolResults.push({ name, parsed })
+      const text = contentToString(msg.content)
+      toolResults.push({ name, text, parsed: tryJson(text) })
     }
   }
 
@@ -114,20 +147,41 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
   const asks = toolResults.filter((r) => r.name === 'tutor_ask' && typeof r.parsed?.probeId === 'string')
   const judges = toolResults.filter((r) => r.name === 'tutor_judge' && r.parsed?.ok === true)
 
+  const turn = toolResults.slice(turnStart)
+  const last = turn.at(-1)
+  const attempts = turn.filter(r => r.name === 'tutor_blueprint')
+  const request = learner.match(/^(?:请按我的要求重新调整路线：|Please revise my learning route as follows:)\s*([\s\S]+)/)?.[1]
+  const saved = toolResults.findLast(r => r.name === 'tutor_blueprint' && r.parsed?.ok === true)
+  if (saved && (last === saved || (!last && !request))) {
+    return { kind: 'text', text: saved.parsed.author === 'fallback'
+      ? '程序生成了路线草稿，你可以在白板上编辑，或请导师重排。'
+      : '路线已按前置关系排好，请在白板上查看、修改或确认。' }
+  }
+
+  // tutor_state 直接返回精简视图，没有 ok 字段。其余失败只有大纲校验允许重试。
+  const state = turn.findLast(r => r.name === 'tutor_state')
+  const latest = state?.parsed?.blueprint
+  const retry = last?.name === 'tutor_blueprint' && attempts.length < 3 && blueprintIssue(last.text)
+  if (last && last.parsed?.ok !== true && last.name !== 'ask_user_question'
+    && !(last.name === 'tutor_state' && latest?.rev > 0) && !retry) {
+    return { kind: 'text', text: `Mock stopped: ${last.name} was rejected (${last.text.slice(0, 300)}).` }
+  }
+  if (request) {
+    if (!state) return { kind: 'tool', name: 'tutor_state', args: {} }
+    if (!latest?.rev) return { kind: 'text', text: 'Mock stopped: missing blueprint revision.' }
+    return draft(false, request, latest)
+  }
+  if (retry) return draft(fallback)
+  const startDraft = () => ({
+    ...draft(true),
+    text: judges.length
+      ? 'HTTP 请求和响应还需要练习，白板上可以查看作答记录和因前置知识不足而暂时没测的内容。'
+      : '诊断已提前结束，还没有作答记录，路线先从 HTTP 请求和响应开始。',
+  })
+  if (/^(?:我结束了诊断|I ended the diagnosis\.)/.test(learner)) return startDraft()
+
   // 刚出完一道题：按协议停下来等学习者回答，不要立刻 judge。
-  // 宿主每一步都会把状态摘要（systemPrompt.context）以 user 角色的 <system-reminder> 插进来，
-  // 所以「最后一条是 user」不代表学习者回答了：只认最后一次 tutor_ask 结果之后、不是 system-reminder 的 user 消息。
-  let lastAskIndex = -1
-  messages.forEach((msg, index) => {
-    if (msg.role === 'tool' && (msg.name ?? callNameById.get(msg.tool_call_id)) === 'tutor_ask') lastAskIndex = index
-  })
-  const learnerReplied = messages.slice(lastAskIndex + 1).some((msg) => {
-    if (msg.role !== 'user') return false
-    const text = contentToString(msg.content).trim()
-    return text.length > 0 && !text.startsWith('<system-reminder>')
-  })
-  const awaitingAnswer = lastAskIndex >= 0 && !learnerReplied && asks.length > judges.length
-  if (awaitingAnswer && lastRole !== 'assistant') {
+  if (last?.name === 'tutor_ask' && asks.length > judges.length) {
     const isChoice = asks[asks.length - 1]?.parsed?.kind === 'choice'
     return {
       kind: 'text',
@@ -135,12 +189,6 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
         ? 'Please pick an option on the question card above.'
         : 'Please answer the question card above in the chat.',
     }
-  }
-
-  // 工具被拒（ok:false / isError）时停下来报告，别原地重试：上一轮实跑就因为 tutor_judge 被拒后重试了 400 次。
-  const lastResult = toolResults[toolResults.length - 1]
-  if (lastRole === 'tool' && lastResult && lastResult.parsed?.ok !== true && lastResult.name !== 'tutor_ask' && lastResult.name !== 'ask_user_question') {
-    return { kind: 'text', text: `Mock stopped: ${lastResult.name} was rejected (${JSON.stringify(lastResult.parsed)?.slice(0, 300)}).` }
   }
 
   if (hostQuestion && !hasHostQuestion) {
@@ -223,10 +271,7 @@ function decideAction(messages, hasProtocol, hostQuestion = false) {
     return { kind: 'tool', name: 'tutor_ask', args: step.ask }
   }
 
-  return {
-    kind: 'text',
-    text: 'Five diagnostic probes are recorded on your whiteboard. The remaining concepts were held off because of prerequisite gaps.',
-  }
+  return startDraft()
 }
 
 function sendSse(res, id, model, action, callSeq) {
@@ -251,7 +296,7 @@ function sendSse(res, id, model, action, callSeq) {
           index: 0,
           delta: {
             role: 'assistant',
-            content: null,
+            content: action.text ?? null,
             tool_calls: [{ index: 0, id: callId, type: 'function', function: { name: action.name, arguments: '' } }],
           },
           finish_reason: null,
@@ -307,7 +352,7 @@ function sendJsonCompletion(res, id, model, action, callSeq) {
     action.kind === 'tool'
       ? {
           role: 'assistant',
-          content: null,
+          content: action.text ?? null,
           tool_calls: [
             {
               id: `call_mock_${callSeq}`,
@@ -418,7 +463,7 @@ const server = createServer(async (req, res) => {
   res.end(JSON.stringify({ error: { message: `not found: ${method} ${url.pathname}` } }))
 })
 
-server.listen(options.port, '127.0.0.1', () => {
+if (process.argv[1] === fileURLToPath(import.meta.url)) server.listen(options.port, '127.0.0.1', () => {
   const addr = server.address()
   const actualPort = typeof addr === 'object' && addr ? addr.port : options.port
   console.log(`[mock-model] listening on http://127.0.0.1:${actualPort}/v1 (log=${options.log ?? 'memory-only'})`)

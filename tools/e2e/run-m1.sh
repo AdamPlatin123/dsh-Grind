@@ -1,5 +1,5 @@
 #!/bin/bash
-# sh tools/e2e/run-m1.sh [--mock|--real] [--persona novice|halfway|overclaimer|all ...]
+# sh tools/e2e/run-m1.sh [--mock|--real] [--persona novice|halfway|overclaimer|all ...] [--blueprint-fallback]
 if [ -z "${BASH_VERSION:-}" ] || shopt -qo posix; then exec /bin/bash "$0" "$@"; fi
 set +x
 set -eu
@@ -8,6 +8,13 @@ export -n DEEPSEEK_API_KEY 2>/dev/null || :
 die() { echo "$*" >&2; exit 2; }
 mode=mock
 case "${1:-}" in --mock|--real) mode=${1#--}; shift ;; esac
+blueprint=repair
+for arg in "$@"; do
+  if [ "$arg" = --blueprint-fallback ]; then
+    [ "$mode" = mock ] || die '--blueprint-fallback 仅限 --mock'
+    blueprint=fallback
+  fi
+done
 repo=$(cd "$(dirname "$0")/../.." && pwd -P)
 e2e="$repo/tools/e2e"
 root_arg=${DTUTOR_E2E_ROOT:-/tmp/dtutor-m1}
@@ -147,7 +154,7 @@ if [ "$mode" = mock ]; then
   if [ "${DTUTOR_MOCK_HOST_QUESTION:-}" = "1" ]; then
     mock_args+=(--host-question)
   fi
-  "${clean_env[@]}" "$node" "$e2e/mock-model.mjs" "${mock_args[@]}" > "$root/mock-model.log" 2>&1 &
+  "${clean_env[@]}" DTUTOR_MOCK_BLUEPRINT="$blueprint" "$node" "$e2e/mock-model.mjs" "${mock_args[@]}" > "$root/mock-model.log" 2>&1 &
   mock_pid=$!
   for ((i=0;i<100;i++)); do
     kill -0 "$mock_pid" 2>/dev/null || die "假模型未能启动，见 $root/mock-model.log"
