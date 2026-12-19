@@ -41,7 +41,8 @@ export function GoalBoard({
   const [answering, setAnswering] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
-  const [draftNotice, setDraftNotice] = useState<string | null>(null)
+  /** 为什么大纲可能迟迟不来。只存原因，文案在渲染时取，切换语言才会跟着变。 */
+  const [draftIssue, setDraftIssue] = useState<'not-prompted' | 'already-ended' | null>(null)
 
   const activeConcepts = view.concepts.filter((c) => !c.archived)
   const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
@@ -58,11 +59,11 @@ export function GoalBoard({
     try {
       // promptReason 是写给开发者看的英文，不给学习者看；该做什么已经写在提示里
       const { prompted } = await endDiagnosis(sessionId)
-      if (!prompted) setDraftNotice(copy.draftNotPrompted)
+      if (!prompted) setDraftIssue('not-prompted')
     } catch (err: unknown) {
       if (err instanceof ApiError && err.code === 'phase-error') {
         // 诊断已经在别处结束（另一个窗口，或上一次请求超时但其实成功了）：换成最新结果
-        setDraftNotice(copy.diagnosisAlreadyEnded)
+        setDraftIssue('already-ended')
         await refreshGoal(sessionId)
       } else {
         setActionError(err instanceof Error ? err.message : String(err))
@@ -87,6 +88,9 @@ export function GoalBoard({
   }
 
   if (done) {
+    const draftNotice = draftIssue === null
+      ? null
+      : draftIssue === 'not-prompted' ? copy.draftNotPrompted : copy.diagnosisAlreadyEnded
     const outline = <OutlineSection sessionId={sessionId} view={view} draftNotice={draftNotice} />
     return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} />
   }

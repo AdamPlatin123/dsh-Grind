@@ -25,6 +25,8 @@ export interface OutlineEditProps {
 /**
  * 失焦或回车时提交；空白、没变、时长不是 5–120 的整数时恢复原值。
  * 锁住用 `readOnly` 不用 `disabled`：禁用会让刚按 Tab 移过来的焦点掉出表格。
+ * 但 `readOnly` 只挡打字，锁住的格子仍能聚焦、失焦、按回车，也挡不住自动填充，所以每个回调都要先查 `locked`，
+ * 否则试算途中回到刚改过的格子再离开，同一项改动会提交两次。
  */
 function CellInput({ value, label, locked, numeric = false, onCommit }: {
   readonly value: string
@@ -36,6 +38,7 @@ function CellInput({ value, label, locked, numeric = false, onCommit }: {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   const commit = (): void => {
+    if (locked) return
     const next = draft.trim()
     const n = Number(next)
     const valid = numeric ? next !== '' && Number.isInteger(n) && n >= 5 && n <= 120 : next.length > 0
@@ -49,9 +52,10 @@ function CellInput({ value, label, locked, numeric = false, onCommit }: {
       aria-label={label}
       value={draft}
       readOnly={locked}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => { if (!locked) setDraft(e.target.value) }}
       onBlur={commit}
       onKeyDown={(e) => {
+        if (locked) return
         // 输入法组词时的回车是选字，不是提交（有的浏览器只给 keyCode 229）
         if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur()
       }}

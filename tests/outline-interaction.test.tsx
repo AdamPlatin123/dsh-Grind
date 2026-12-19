@@ -109,16 +109,29 @@ async function click(action: string): Promise<void> {
   await act(async () => { button(action).click() })
 }
 
-/** 往输入框里打字（还没提交）。直接改 DOM，所以锁住的输入框也能写进去，用来模拟抢在锁住之前的改动。 */
+/** 直接写入内容并发出 input 事件，不管焦点在哪，也不管有没有锁住（自动填充、浏览器扩展就是这样）。 */
+function write(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input) as object, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** 往输入框里打字，还没提交。 */
 function type(input: HTMLInputElement, value: string): void {
   input.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
-  input.dispatchEvent(new Event('input', { bubbles: true }))
+  write(input, value)
 }
 
 async function edit(input: HTMLInputElement, value: string): Promise<void> {
   await act(async () => { type(input, value) })
   await act(async () => { input.blur() })
+}
+
+const leave = (input: HTMLInputElement): boolean => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+
+/** 几格改动在同一瞬间提交，都抢在界面锁住之前：正常点按做不到，用来核对排队。 */
+async function editTogether(...cells: ReadonlyArray<readonly [HTMLInputElement, string]>): Promise<void> {
+  for (const [input, value] of cells) await act(async () => { write(input, value) })
+  await act(async () => { for (const [input] of cells) leave(input) })
 }
 
 async function press(input: HTMLInputElement, init: KeyboardEventInit): Promise<void> {
@@ -183,9 +196,35 @@ describe('editing: trying out changes', () => {
     expect(document.activeElement).toBe(titleInput('l-methods'))
   })
 
-  it('tries queued changes one at a time, in order', async () => {
+  it('submits a change once, however often its cell is revisited while the request is running', async () => {
+    const input = titleInput('l-index')
+    await edit(input, '下标')
+    // 锁住的格子仍能聚焦：Shift+Tab 回来再离开、按回车，都不能把同一项改动再交一次
+    await act(async () => { input.focus() })
+    await act(async () => { titleInput('l-methods').focus() })
+    await act(async () => { input.focus() })
+    await press(input, {})
+    expect(document.activeElement).toBe(input)
+    await act(async () => { input.blur() })
+    expect(previews()).toHaveLength(1)
+    await acceptPreview()
+    expect(previews()).toHaveLength(1)
+    expect(server.waiting).toEqual([])
+    expect(host.textContent).toContain(fill(copy.editPending, { n: 1 }))
+    await click('save-version')
+    expect(server.sent.at(-1)!.body).toMatchObject({ ops: [rename('l-index', '下标')] })
+  })
+
+  it('ignores text pushed into a locked cell by autofill or an extension', async () => {
     await edit(titleInput('l-index'), '下标')
-    await edit(titleInput('l-for'), '遍历')
+    await edit(titleInput('l-for'), '自动填充')
+    expect(titleInput('l-for').value).toBe('用 for 遍历列表')
+    await acceptPreview()
+    expect(previews()).toHaveLength(1)
+  })
+
+  it('tries queued changes one at a time, in order', async () => {
+    await editTogether([titleInput('l-index'), '下标'], [titleInput('l-for'), '遍历'])
     expect(previews()).toHaveLength(1)
     await acceptPreview()
     expect(previews()[1]).toMatchObject({ ops: [rename('l-index', '下标'), rename('l-for', '遍历')] })
@@ -194,8 +233,7 @@ describe('editing: trying out changes', () => {
   })
 
   it('stops at the first rejected change: keeps its message, drops the rest, replays nothing later', async () => {
-    await edit(titleInput('l-index'), '太长的课名')
-    await edit(titleInput('l-for'), '遍历')
+    await editTogether([titleInput('l-index'), '太长的课名'], [titleInput('l-for'), '遍历'])
     await refuse('/blueprint/preview', 'invalid-input', [{ code: 'too_big', path: 'ops[0].title', message: 'Too big' }])
     expect(previews()).toHaveLength(1)
     expect(rowErrors()).toEqual([['l-index', copy.issueTitle]])
@@ -228,14 +266,19 @@ describe('editing: while saving', () => {
     await click('edit-outline')
     await edit(titleInput('l-index'), '下标')
     await acceptPreview()
-    await click('save-version')
   })
 
   it('takes no change while saving, and never replays one after the save fails', async () => {
-    expect(titleInput('l-for').readOnly).toBe(true)
-    // 就算有改动抢在锁住之前冒出来，也不收，并把输入框还原，屏幕上不留没生效的字
-    await edit(titleInput('l-for'), '抢进来的改动')
+    // 一格改动和点「保存」撞在同一瞬间，抢在界面锁住之前：不收，并把输入框还原，屏幕上不留没生效的字
+    await act(async () => { write(titleInput('l-for'), '抢进来的改动') })
+    await act(async () => {
+      button('save-version').click()
+      leave(titleInput('l-for'))
+    })
     expect(titleInput('l-for').value).toBe('用 for 遍历列表')
+    expect(titleInput('l-for').readOnly).toBe(true)
+    // 说明也锁住：保存成功后会清空，这时候打的字留不下来
+    expect(get<HTMLInputElement>(`[aria-label="${copy.saveNoteLabel}"]`).readOnly).toBe(true)
     await reply('/blueprint/edit', 500, { ok: false, error: { code: 'internal', message: 'disk full' } })
     expect(message()).toBe('disk full')
     expect(previews()).toHaveLength(1)
@@ -251,6 +294,7 @@ describe('editing: while saving', () => {
   })
 
   it('leaves edit mode on the new version without mistaking it for someone else’s', async () => {
+    await click('save-version')
     const saved = record(2, 'learner', applyLearnerOps(TUTOR_MODULES, [rename('l-index', '下标')]), '')
     server.view = goalView([V1, saved])
     await reply('/blueprint/edit', 200, { ok: true, view: server.view })
@@ -260,6 +304,7 @@ describe('editing: while saving', () => {
   })
 
   it('recovers from a save conflict on the latest version', async () => {
+    await click('save-version')
     server.view = goalView([V1, T2])
     await refuse('/blueprint/edit', 'revision-conflict')
     expect(message()).toBe(copy.conflictNotice)
@@ -267,6 +312,35 @@ describe('editing: while saving', () => {
     await click('edit-outline')
     expect(titleInput('l-index').value).toBe('导师第 2 版的下标课')
     expect(button('save-version').disabled).toBe(true)
+  })
+})
+
+describe('editing: while a replan request is being sent', () => {
+  it('takes no change, and never replays one afterwards', async () => {
+    await mount(goalView([V1]))
+    await click('edit-outline')
+    await click('open-replan')
+    const request = get<HTMLTextAreaElement>('[data-dt2-replan] textarea')
+    await act(async () => { write(request, '每课短一点') })
+    await act(async () => { write(titleInput('l-for'), '抢进来的改动') })
+    await act(async () => {
+      button('send-replan').click()
+      leave(titleInput('l-for'))
+    })
+    expect(request.readOnly).toBe(true)
+    expect(titleInput('l-for').value).toBe('用 for 遍历列表')
+    // 锁住之后再改也一样
+    await edit(titleInput('l-index'), '锁住之后的改动')
+    expect(titleInput('l-index').value).toBe('下标从 0 开始')
+    expect(server.sent.map((r) => [r.path, r.body])).toEqual([
+      ['/blueprint/replan', { sessionId: SESSION, request: '每课短一点' }],
+    ])
+    await reply('/blueprint/replan', 200, { ok: true, prompted: true })
+    expect(message()).toBe(copy.replanSent)
+    expect(previews()).toEqual([])
+    // 之后的改动只带它自己
+    await edit(minutesInput('l-for'), '50')
+    expect(previews()).toEqual([{ sessionId: SESSION, basedOnRev: 1, ops: [minutes('l-for', 50)] }])
   })
 })
 
@@ -345,6 +419,14 @@ describe('confirming', () => {
     expect(message()).toBeUndefined()
     await click('confirm-yes')
     expect(confirms()).toEqual([{ sessionId: SESSION, rev: 2 }])
+  })
+
+  it('closes the confirm step whenever the board shows any other version, even a lower one', async () => {
+    await boardRefreshes(goalView([V1, T2]))
+    await click('confirm-outline')
+    await boardRefreshes(goalView([V1]))
+    expect(find('[data-dt2-confirm-step]')).toBeNull()
+    expect(message()).toBe(copy.confirmConflictNotice)
   })
 
   it('still sends the locked version when the new one lands mid-request, and recovers from the conflict', async () => {
@@ -434,6 +516,12 @@ describe('ending the diagnosis', () => {
     await boardRefreshes(goalView([V1]))
     expect(draftNotice()).toBeUndefined()
     expect(get('[data-dt2-outline]').dataset.dt2Outline).toBe('blueprint-draft')
+  })
+
+  it('rewords the notice when the learner switches language', async () => {
+    await reply(END, 200, { ok: true, view: ENDED, prompted: false })
+    await act(async () => { setLocale('en') })
+    expect(draftNotice()).toBe(getText('en').draftNotPrompted)
   })
 
   it('moves on to the latest result when the diagnosis had already ended', async () => {

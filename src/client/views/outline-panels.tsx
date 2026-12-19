@@ -48,6 +48,7 @@ export function ReplanPanel({ text, busy, onChange, onSend, onCancel }: {
         <textarea
           className="dt2-input dt2-ol-textarea"
           value={text}
+          readOnly={busy}
           maxLength={500}
           placeholder={copy.replanPlaceholder}
           onChange={(e) => onChange(e.target.value)}

@@ -78,7 +78,7 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
   // 锁定的版本过时了就放手。自己的请求没回来时先不判断：新版本可能正是刚保存的那一版。
   useEffect(() => {
     if (busy || latestRev === undefined) return
-    const stale = (rev: number | null): boolean => rev !== null && (!draft || rev < latestRev)
+    const stale = (rev: number | null): boolean => rev !== null && (!draft || rev !== latestRev)
     const info = (text: string): Partial<OutlineUi> => (
       { message: { tone: 'info', text: draft ? text : copy.phaseChangedNotice } }
     )
@@ -254,6 +254,7 @@ export function OutlineSection({ sessionId, view, draftNotice = null, initialUi 
             <input
               className="dt2-input dt2-ol-wide"
               value={ui.note}
+              readOnly={busy}
               maxLength={300}
               aria-label={copy.saveNoteLabel}
               placeholder={copy.saveNoteLabel}
