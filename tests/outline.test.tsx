@@ -191,11 +191,33 @@ for (const locale of ['zh', 'en'] as const) {
     const meta = (...parts: string[]) => `data-dt2-outline-meta="">${esc(parts.join(' · '))}</p>`
     const minutes = (m: number) => esc(fill(copy.durationM, { m }))
 
-    it('shows a quiet drafting line until the tutor’s first draft arrives', () => {
+    it('shows the drafting line when no answer is awaiting judgment', () => {
       expect(outline(goalView([]), locale)).toBe(
         `<section class="dt2-outline" data-dt2-outline="ready-for-blueprint"><h2 class="dt2-title">${esc(copy.outlineTitle)}</h2>`
         + `<p class="dt2-ol-drafting dt2-pulse" role="status">${esc(copy.outlineDrafting)}</p></section>`,
       )
+    })
+
+    it('shows review of the last answer before drafting, with a draft notice taking precedence', () => {
+      const ready = goalView([])
+      const waiting: GoalView = {
+        ...ready,
+        unjudgedProbe: {
+          v: 1, id: 'p-last', goalId: ready.goal.id, seq: 6, sessionId: 'sess-1', conceptIds: ['list-index'],
+          kind: 'explain', question: 'Explain indexing', intent: 'Check', askedAt: NOW,
+          answer: { text: 'Answer', via: 'chat', at: NOW },
+        },
+      }
+      const html = outline(waiting, locale)
+      expect(html).toContain(`role="status">${esc(copy.outlineReviewing)}</p>`)
+      expect(html).not.toContain(esc(copy.outlineDrafting))
+
+      const notice = renderToStaticMarkup(
+        <OutlineSection sessionId="sess-1" view={waiting} draftNotice={copy.draftNotPrompted} />,
+      )
+      expect(notice).toContain(`data-dt2-draft-notice="">${esc(copy.draftNotPrompted)}</p>`)
+      expect(notice).not.toContain(esc(copy.outlineReviewing))
+      expect(notice).not.toContain(esc(copy.outlineDrafting))
     })
 
     it('renders the tutor draft: header bar, codes, goals, concept tags, minutes and module totals', () => {

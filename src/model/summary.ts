@@ -11,13 +11,13 @@ export function nextHint(view: GoalView): string {
   if (view.phase === 'confirmed') {
     return 'Blueprint is confirmed by the learner. Do not modify intake or ask diagnostic probes.'
   }
+  const pending = view.unjudgedProbe ? `Call tutor_judge for ${view.unjudgedProbe.id} first. ` : ''
   if (view.phase === 'ready-for-blueprint') {
-    const pending = view.unjudgedProbe ? `Call tutor_judge for ${view.unjudgedProbe.id} first. ` : ''
     return `Diagnosis is complete (${view.diagnosisCompleteReason ?? 'done'}). ${pending}Summarize the diagnosis, then call tutor_blueprint (expectedRev: 0) in this same turn.`
   }
   if (view.phase === 'blueprint-draft') {
     const rev = view.blueprint!.latestRev
-    return `Only if the learner requests changes, read the latest draft with tutor_state and call tutor_blueprint (expectedRev: ${rev}, basedOnRev: ${rev}). Otherwise stop and wait.`
+    return `${pending}Only if the learner requests changes, read the latest draft with tutor_state and call tutor_blueprint (expectedRev: ${rev}, basedOnRev: ${rev}). Otherwise stop and wait.`
   }
   if (view.pendingProbe !== null) {
     return `Waiting for learner answer to probe ${view.pendingProbe.id}. Do not ask another question; stop and wait.`

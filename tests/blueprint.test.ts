@@ -127,17 +127,59 @@ describe('transitive prerequisite order', () => {
     }
   })
 
-  it('reports each scheduled ancestor once across multiple paths, including first coverage in the same lesson', () => {
+  it('reports a scheduled prerequisite once across multiple paths and stops there', () => {
     const map = {
       concepts: [...chain('shown').concepts, concept('d', 'shown'), concept('e', 'gap')],
       edges: [...chain('shown').edges, { from: 'a', to: 'd' }, { from: 'd', to: 'c' },
         { from: 'a', to: 'c' }, { from: 'e', to: 'a' }],
     }
     const draft = [unit('m', lesson('l-c', 'c', 'e'), first)]
-    const { errors } = checkBlueprint(draft, map)
-    expect(errors).toHaveLength(2)
-    expect(errors).toContainEqual(expect.objectContaining(issue))
-    expect(errors).toContainEqual(expect.objectContaining({ ...issue, prerequisiteId: 'e' }))
+    expect(checkBlueprint(draft, map).errors).toMatchObject([issue])
+  })
+
+  it('warns only about the second lesson when the first of ten chained lessons moves to the end', () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `c${i + 1}`)
+    const map = {
+      concepts: ids.map(id => concept(id, 'gap')),
+      edges: ids.slice(1).map((to, i) => ({ from: ids[i]!, to })),
+    }
+    const draft = [unit('m', ...ids.map(id => lesson('l-' + id, id)))]
+    const moved = applyLearnerOps(draft, [{ op: 'move-lesson', lessonId: 'l-c1', toModuleId: 'm', index: 9 }])
+    expect(checkBlueprint(moved, map, 'learner')).toMatchObject({
+      errors: [], warnings: [{ code: 'prerequisite-order', prerequisiteId: 'c1', conceptId: 'c2', lessonId: 'l-c2' }],
+    })
+  })
+
+  it('agrees with transitive closure on every four-node forward graph and nonempty first-lesson schedule', () => {
+    const ids = ['a', 'b', 'c', 'd']
+    const possible = ids.flatMap((from, i) => ids.slice(i + 1).map(to => ({ from, to })))
+    // 漏排 unprobed 只产生提醒，导师稿是否被拒只取决于先修顺序。
+    const concepts = ids.map(id => concept(id, 'unprobed'))
+    // 0 表示漏排，正数表示首次排课的课号。允许同课，去掉有空课的重复排法。
+    const slots = [0, 1, 2, 3, 4]
+    const orders = ids.reduce<number[][]>((rows) => rows.flatMap(row => slots.map(n => [...row, n])), [[]])
+    const schedules = orders.filter(row => row.includes(1) && row.every(n => n < 2 || row.includes(n - 1)))
+      .map(row => {
+        const position = (id: string) => row[ids.indexOf(id)]!
+        const lessons = slots.slice(1, Math.max(...row) + 1).map(n =>
+          lesson(`l-${n}`, ...ids.filter(id => position(id) === n)))
+        return { row, position, draft: [unit('m', ...lessons)] }
+      })
+    expect(schedules).toHaveLength(149)
+
+    for (let mask = 0; mask < 2 ** possible.length; mask++) {
+      const edges = possible.filter((_, i) => mask & (1 << i))
+      function reaches(from: string, to: string): boolean {
+        return edges.some(edge => edge.from === from && (edge.to === to || reaches(edge.to, to)))
+      }
+      const closure = possible.filter(({ from, to }) => reaches(from, to))
+      for (const { row, position, draft } of schedules) {
+        const invalid = closure.some(({ from, to }) =>
+          position(from) > 0 && position(to) > 0 && position(from) >= position(to))
+        const { errors } = checkBlueprint(draft, { concepts, edges })
+        expect(errors.length > 0, `edge mask ${mask}, first lessons ${row}`).toBe(invalid)
+      }
+    }
   })
 })
 
@@ -320,6 +362,18 @@ describe('blueprint projection and state summary', () => {
     expect(summary).toContain('Required lesson coverage (prerequisites first): a=gap, b=partial, c=misconception\n')
     expect(summary).toContain(JSON.stringify(budget))
     expect(nextHint(map)).toMatch(/Summarize.*tutor_blueprint.*expectedRev: 0.*same turn/)
+  })
+
+  it('asks to judge an outstanding answer before giving the usual draft instructions', () => {
+    const map = { v: 1 as const, goalId: goal.id, rev: 1, concepts: view.concepts, edges: [edge], updatedAt: now }
+    const probe: Probe = {
+      v: 1, id: 'p-last', goalId: goal.id, seq: 1, sessionId: 's', conceptIds: ['a'],
+      kind: 'explain', question: 'Explain a', intent: 'Check', askedAt: now,
+      answer: { text: 'Answer', via: 'chat', at: now },
+    }
+    const draft = deriveGoalView({ goal, map, probes: [probe], blueprints: [version] })
+    const usual = nextHint(deriveGoalView({ goal, map, probes: [], blueprints: [version] }))
+    expect(nextHint(draft)).toBe(`Call tutor_judge for p-last first. ${usual}`)
   })
 
   it.each(['tutor', 'learner', 'fallback'] as const)('describes the latest %s draft and waits for a request', author => {

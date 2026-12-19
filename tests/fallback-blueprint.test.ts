@@ -28,6 +28,27 @@ describe('fallback module grouping', () => {
     expectGroups([...ids].reverse(), chain(ids), [['a', 'b', 'c'], ['d', 'e'], ['f', 'g']])
   })
 
+  it('groups the remaining lessons in order across intervening shown concepts', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const concepts = ids.map((id, i) => i % 2 ? { ...concept(id), status: 'shown' as const } : concept(id))
+    const map = { goal, concepts, edges: chain(ids) }
+    const draft = fallbackBlueprint(map)
+    expect(draft.map(m => m.lessons.flatMap(l => l.conceptIds))).toEqual([['a', 'c'], ['e', 'g']])
+    expect(checkBlueprint(draft, map)).toEqual({ errors: [], warnings: [] })
+  })
+
+  it.each([6, 7])('merges the tail into module eight after %i two-lesson layers and four singletons', count => {
+    const pairs = Array.from({ length: count }, (_, i) => [`a${i}`, `b${i}`])
+    const singles = ['c', 'd', 'e', 'f']
+    const tail = count === 6 ? ['g', 'h'] : []
+    const layers = [...pairs, ...singles.map(id => [id])]
+    if (tail.length) layers.push(tail)
+    const edges = layers.slice(1).flatMap((layer, i) =>
+      layers[i]!.flatMap(from => layer.map(to => ({ from, to }))))
+    const expected = count === 6 ? [...pairs, ['c', 'd'], ['e', 'f', 'g', 'h']] : [...pairs, singles]
+    expectGroups(layers.flat(), edges, expected)
+  })
+
   it('keeps a wide shallow layer together', () => {
     const peers = ['b', 'c', 'd', 'e', 'f', 'g']
     expectGroups(['a', ...peers], peers.map(to => ({ from: 'a', to })), [['a'], peers])
