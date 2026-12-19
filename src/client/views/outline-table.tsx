@@ -3,7 +3,7 @@
  *
  * - 编号 `M01` / `1.1` 和时长用等宽数字；课名下一行用浅色小字写这课的目标（纠正误解的课写在这里）。
  * - 编辑模式：课名、模块名、时长在失焦或回车时提交一项改动；上移、下移、删除换算成学习者操作交给上层。
- *   表格本身不改数据，也不推导改动后的样子。
+ *   表格本身不改数据，也不推导改动后的样子。有请求在跑时，输入框和按钮都锁住。
  */
 import type { ReactNode } from 'react'
 import { Fragment, useEffect, useState } from 'react'
@@ -22,10 +22,14 @@ export interface OutlineEditProps {
   readonly onOp: (op: LearnerOp) => void
 }
 
-/** 失焦或回车时提交；空白、没变、时长不是 5–120 的整数时恢复原值。 */
-function CellInput({ value, label, numeric = false, onCommit }: {
+/**
+ * 失焦或回车时提交；空白、没变、时长不是 5–120 的整数时恢复原值。
+ * 锁住用 `readOnly` 不用 `disabled`：禁用会让刚按 Tab 移过来的焦点掉出表格。
+ */
+function CellInput({ value, label, locked, numeric = false, onCommit }: {
   readonly value: string
   readonly label: string
+  readonly locked: boolean
   readonly numeric?: boolean
   readonly onCommit: (next: string) => void
 }): ReactNode {
@@ -44,9 +48,13 @@ function CellInput({ value, label, numeric = false, onCommit }: {
       className={numeric ? 'dt2-ol-input dt2-ol-input-num' : 'dt2-ol-input'}
       aria-label={label}
       value={draft}
+      readOnly={locked}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      onKeyDown={(e) => {
+        // 输入法组词时的回车是选字，不是提交（有的浏览器只给 keyCode 229）
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur()
+      }}
       {...(numeric ? { type: 'number', min: 5, max: 120, step: 5 } : { maxLength: 120 })}
     />
   )
@@ -123,6 +131,7 @@ export function OutlineTable({ modules, concepts, edit }: {
                     key={edit.resetKey}
                     value={mod.title}
                     label={fill(copy.moduleTitleLabel, { code })}
+                    locked={edit.busy}
                     onCommit={(title) => edit.onOp({ op: 'rename-module', moduleId: mod.id, title })}
                   />
                 ) : mod.title}
@@ -147,6 +156,7 @@ export function OutlineTable({ modules, concepts, edit }: {
                           key={edit.resetKey}
                           value={lesson.title}
                           label={fill(copy.lessonTitleLabel, { code: lcode })}
+                          locked={edit.busy}
                           onCommit={(title) => edit.onOp({ op: 'rename-lesson', lessonId: lesson.id, title })}
                         />
                       ) : (
@@ -166,6 +176,7 @@ export function OutlineTable({ modules, concepts, edit }: {
                           numeric
                           value={String(lesson.minutes)}
                           label={fill(copy.minutesInputLabel, { code: lcode })}
+                          locked={edit.busy}
                           onCommit={(minutes) => edit.onOp({ op: 'set-minutes', lessonId: lesson.id, minutes: Number(minutes) })}
                         />
                       ) : fill(copy.durationM, { m: lesson.minutes })}

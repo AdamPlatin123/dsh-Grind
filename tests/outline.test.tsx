@@ -2,6 +2,7 @@
  * M2 课程大纲：白板上的大纲区（`OutlineSection`）和对话里的大纲卡片（`TutorBlueprintToolView`）。
  * 纯函数直接测；界面用 `react-dom/server` 渲染成静态 HTML 核对，不需要 jsdom。
  * 编辑中、确认中、查看历史版本这些状态用 `initialUi` 直接给出；提示用模型里的 `blueprintView` 真实算出。
+ * 点击、输入、排队和版本冲突在 `outline-interaction.test.tsx`。
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -17,66 +18,12 @@ import {
 } from '../src/client/views/outline-ops.js'
 import { readBlueprintCard } from '../src/client/views/toolview-helpers.js'
 import { TutorBlueprintToolView } from '../src/client/views/toolviews.js'
-import { applyLearnerOps, blueprintView } from '../src/model/blueprint.js'
+import { applyLearnerOps } from '../src/model/blueprint.js'
 import type { Issue } from '../src/model/blueprint.js'
-import type { ConceptStatus, ConceptView, GoalView } from '../src/model/derive.js'
-import type { Blueprint, Edge, Goal, LearnerOp } from '../src/model/schema.js'
-
-const NOW = '2026-12-16T02:00:00.000Z'
-const LATER = '2026-12-16T03:30:00.000Z'
-
-type Modules = Blueprint['modules']
-type Lesson = Modules[number]['lessons'][number]
-
-const concept = (id: string, label: string, status: ConceptStatus): ConceptView =>
-  ({ id, label, status, probeCount: 0, evidence: [] })
-const CONCEPTS: readonly ConceptView[] = [
-  concept('variables', '变量', 'shown'),
-  concept('list-index', '列表下标', 'gap'),
-  concept('for-loop', 'for 循环', 'partial'),
-  concept('list-methods', '列表方法', 'misconception'),
-]
-const EDGES: readonly Edge[] = [{ from: 'list-index', to: 'for-loop' }]
-
-const lesson = (id: string, title: string, minutes: number, conceptIds: string[], goal = ''): Lesson =>
-  ({ id, title, minutes, conceptIds, goal })
-const INDEX = lesson('l-index', '下标从 0 开始', 40, ['list-index'], '能说出 a[0] 和 a[-1] 各取到哪一项')
-const METHODS = lesson('l-methods', 'append 和 extend', 45, ['list-methods'], '纠正误解：append 把整个列表当成一项放进去')
-const LOOP = lesson('l-for', '用 for 遍历列表', 60, ['for-loop'])
-
-/** 导师起草：先补下标和误解，再学循环（2 个模块 3 课，共 145 分钟，没有提示）。 */
-const TUTOR_MODULES: Modules = [
-  { id: 'm-lists', title: '列表基础', lessons: [INDEX, METHODS] },
-  { id: 'm-loops', title: '循环', lessons: [LOOP] },
-]
-/** 学习者把循环挪到最前、删掉纠正误解那课：前置顺序和覆盖各出一条提示（2 课，共 100 分钟）。 */
-const LEARNER_MODULES: Modules = [
-  { id: 'm-loops', title: '循环', lessons: [LOOP] },
-  { id: 'm-lists', title: '列表基础', lessons: [INDEX] },
-]
-
-const GOAL: Goal = {
-  v: 1, id: 'g-1', text: '学会 Python 列表', locale: 'zh', createdAt: NOW, intake: {}, diagnosisEndedByLearner: true,
-}
-const record = (rev: number, author: Blueprint['author'], modules: Modules, changeNote: string, createdAt = NOW): Blueprint => ({
-  v: 1, goalId: GOAL.id, rev, ...(rev > 1 ? { parentRev: rev - 1 } : {}), author, changeNote, modules, createdAt,
-})
-const V1 = record(1, 'tutor', TUTOR_MODULES, '先补下标和误解，再学循环')
-const V2 = record(2, 'learner', LEARNER_MODULES, '先学循环', LATER)
-const FALLBACK = record(1, 'fallback', TUTOR_MODULES, '程序根据诊断结果生成的路线草稿。')
-
-function goalView(blueprints: readonly Blueprint[], phase?: GoalView['phase']): GoalView {
-  const latest = blueprints.at(-1)
-  const goal: Goal = phase === 'confirmed' && latest ? { ...GOAL, confirmedBlueprintRev: latest.rev } : GOAL
-  return {
-    goal,
-    blueprint: blueprintView(blueprints, goal, { concepts: CONCEPTS, edges: EDGES }),
-    phase: phase ?? (latest ? 'blueprint-draft' : 'ready-for-blueprint'),
-    missingIntake: [], mapRev: 2, concepts: CONCEPTS, edges: EDGES, probes: [],
-    pendingProbe: null, unjudgedProbe: null, probeCount: 6, maxProbes: 15,
-    diagnosisComplete: true, diagnosisCompleteReason: 'learner-ended', nextFocus: null,
-  }
-}
+import type { GoalView } from '../src/model/derive.js'
+import type { LearnerOp } from '../src/model/schema.js'
+import type { Modules } from './outline-fixtures.js'
+import { CONCEPTS, FALLBACK, goalView, INDEX, LATER, LEARNER_MODULES, lesson, NOW, TUTOR_MODULES, V1, V2 } from './outline-fixtures.js'
 
 /** 和 React 渲染文本时的转义规则一致。 */
 function esc(text: string): string {
@@ -304,7 +251,7 @@ for (const locale of ['zh', 'en'] as const) {
     })
 
     it('edits in place: name and minute inputs, row actions, and an edit bar that saves only after a change', () => {
-      const html = outline(goalView([V1]), locale, { editing: true })
+      const html = outline(goalView([V1]), locale, { editingBaseRev: 1 })
       const input = (template: string, code: string) => openTag(html, 'input', `aria-label="${esc(fill(template, { code }))}"`)
       expect(input(copy.lessonTitleLabel, '1.1')).toContain('value="下标从 0 开始"')
       expect(input(copy.moduleTitleLabel, 'M01')).toContain('value="列表基础"')
@@ -339,7 +286,7 @@ for (const locale of ['zh', 'en'] as const) {
         { op: 'set-minutes', lessonId: 'l-index', minutes: 30 },
       ]
       const preview = { ok: true as const, modules: applyLearnerOps(TUTOR_MODULES, ops), warnings: [], lessonCount: 3, totalMinutes: 135 }
-      const html = outline(goalView([V1]), locale, { editing: true, ops, preview })
+      const html = outline(goalView([V1]), locale, { editingBaseRev: 1, ops, preview })
       expect(html).toContain(meta(fill(copy.outlineDraftRev, { rev: 1 }), copy.outlineEditing, outlineCountsLabel(copy, 2, 3), durationLabel(copy, 135, true)))
       expect(openTag(html, 'input', `aria-label="${esc(fill(copy.lessonTitleLabel, { code: '2.1' }))}"`)).toContain('value="遍历列表"')
       expect(openTag(html, 'input', `aria-label="${esc(fill(copy.minutesInputLabel, { code: '1.1' }))}"`)).toContain('value="30"')
@@ -350,7 +297,7 @@ for (const locale of ['zh', 'en'] as const) {
     })
 
     it('shows a rejected change right under its row, and other outcomes in one message line', () => {
-      const html = outline(goalView([V1]), locale, { editing: true, rowError: { id: 'l-for', text: copy.issueMinutes } })
+      const html = outline(goalView([V1]), locale, { editingBaseRev: 1, rowError: { id: 'l-for', text: copy.issueMinutes } })
       const row = html.indexOf('data-dt2-lesson="l-for"')
       expect(row).toBeGreaterThan(0)
       expect(html.indexOf('data-dt2-row-error="l-for"')).toBeGreaterThan(row)
@@ -375,15 +322,15 @@ for (const locale of ['zh', 'en'] as const) {
     })
 
     it('confirms in one inline step that mentions the open notes', () => {
-      const html = outline(goalView([V1, V2]), locale, { confirming: true })
-      expect(html).toContain('data-dt2-confirm-step=""')
+      const html = outline(goalView([V1, V2]), locale, { confirmingRev: 2 })
+      expect(html).toContain('data-dt2-confirm-step="2"')
       expect(html).toContain(`<p class="dt2-line">${esc(copy.confirmPrompt)}</p>`)
       expect(html).toContain(`<p class="dt2-muted">${esc(fill(copy.confirmWarnings, { n: 2 }))}</p>`)
       expect(html).toContain(`data-dt2-action="confirm-yes">${esc(copy.confirmYes)}</button>`)
       expect(html).toContain('data-dt2-action="confirm-cancel"')
       expect(html).not.toContain('data-dt2-action="confirm-outline"')
-      const clean = outline(goalView([V1]), locale, { confirming: true })
-      expect(clean).toContain('data-dt2-confirm-step=""')
+      const clean = outline(goalView([V1]), locale, { confirmingRev: 1 })
+      expect(clean).toContain('data-dt2-confirm-step="1"')
       expect(clean).not.toContain('<p class="dt2-muted">')
     })
 

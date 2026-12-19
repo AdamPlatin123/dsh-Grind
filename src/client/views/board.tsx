@@ -6,13 +6,13 @@
  *   待回答 / 待判定提示，以及展开显示原话证据的知识点列表（无百分比）；
  *   点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
  * - 诊断结束后（或已经有大纲时）：`DiagnosisResult` 依次显示结果摘要、课程大纲区（`OutlineSection`）
- *   和按状态分组的可展开卡片。
+ *   和按状态分组的可展开卡片。结束时没能自动叫到导师，就在大纲区请学习者到对话里发一句话。
  */
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
-import { answerProbe, endDiagnosis, refreshGoal, useGoalState } from '../data.js'
+import { answerProbe, ApiError, endDiagnosis, refreshGoal, useGoalState } from '../data.js'
 import { phaseLabel, progressLabel, useText } from '../text.js'
 import { ConceptCard } from './concept-card.js'
 import { DiagnosisResult } from './diagnosis-result.js'
@@ -41,6 +41,7 @@ export function GoalBoard({
   const [answering, setAnswering] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
+  const [draftNotice, setDraftNotice] = useState<string | null>(null)
 
   const activeConcepts = view.concepts.filter((c) => !c.archived)
   const labelById = new Map(activeConcepts.map((c) => [c.id, c.label]))
@@ -55,9 +56,17 @@ export function GoalBoard({
     setActionError(null)
     setActionNotice(null)
     try {
-      await endDiagnosis(sessionId)
+      // promptReason 是写给开发者看的英文，不给学习者看；该做什么已经写在提示里
+      const { prompted } = await endDiagnosis(sessionId)
+      if (!prompted) setDraftNotice(copy.draftNotPrompted)
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : String(err))
+      if (err instanceof ApiError && err.code === 'phase-error') {
+        // 诊断已经在别处结束（另一个窗口，或上一次请求超时但其实成功了）：换成最新结果
+        setDraftNotice(copy.diagnosisAlreadyEnded)
+        await refreshGoal(sessionId)
+      } else {
+        setActionError(err instanceof Error ? err.message : String(err))
+      }
     } finally {
       setEnding(false)
     }
@@ -78,8 +87,7 @@ export function GoalBoard({
   }
 
   if (done) {
-    // 换会话时丢掉上一个会话没保存的改动
-    const outline = <OutlineSection key={sessionId} sessionId={sessionId} view={view} />
+    const outline = <OutlineSection sessionId={sessionId} view={view} draftNotice={draftNotice} />
     return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} />
   }
 
@@ -224,7 +232,8 @@ export function BoardView(props: BoardViewProps): ReactNode {
       ) : state.view === null ? (
         <IntakeForm sessionId={sessionId} />
       ) : (
-        <GoalBoard sessionId={sessionId} view={state.view} />
+        // 换会话时丢掉上一个会话的提示和没保存的改动
+        <GoalBoard key={sessionId} sessionId={sessionId} view={state.view} />
       )}
     </div>
   )
