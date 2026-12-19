@@ -7,7 +7,8 @@ import { parseArgs } from 'node:util'
 import { openBrowser, until } from './lib/cdp.mjs'
 import { startSession, goalView, sendChat, answerHostQuestion, target, card, sampleBoard, inspectResults } from './lib/m1-board.mjs'
 import { Journal } from './lib/m1-journal.mjs'
-import { checks, transcript, kindNames, verdictNames } from './lib/m1-report.mjs'
+import { checks, diagnosisDone, transcript, kindNames, verdictNames } from './lib/m1-report.mjs'
+import { inspectOutline } from './lib/m2-outline.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { values } = parseArgs({ options: {
@@ -16,9 +17,12 @@ const { values } = parseArgs({ options: {
   'max-turns': { type: 'string', default: '30' },
   'timeout-min': { type: 'string', default: '20' },
   'end-after': { type: 'string' },
+  'blueprint-fallback': { type: 'boolean' },
 } })
 if (values.real && values.mock) throw new Error('请选择一种运行模式')
 const mode = values.real ? 'real' : 'mock'
+const fallback = Boolean(values['blueprint-fallback'])
+if (mode === 'real' && fallback) throw new Error('--blueprint-fallback 仅限 --mock')
 const root = resolve(process.env.DTUTOR_E2E_ROOT ?? '/tmp/dtutor-m1')
 const personas = ['novice', 'halfway', 'overclaimer']
 if (values.persona !== 'all' && !personas.includes(values.persona)) throw new Error('人设名称无效')
@@ -145,6 +149,7 @@ async function run(id) {
   const signal = AbortSignal.any([interrupt.signal, AbortSignal.timeout(Math.ceil(timeout))])
   const sent = []
   const samples = { count: 0, percent: false }
+  const outlineChecks = {}
   const learnerTokens = { calls: 0, reportedCalls: 0, input: 0, cacheHit: 0, output: 0 }
   const report = { persona: id, mode, startedAt: new Date(started).toISOString(), sessionId: null, completed: false,
     endReason: 'error', stuck: false, stuckAt: null, screenshots: [] }
@@ -232,16 +237,17 @@ async function run(id) {
       }
       if (end.kind !== 'completed') throw new Error(`导师回合结束：${end.kind}${end.code ? ' / ' + end.code : ''}`)
       const probe = view.pendingProbe
-      if (view.phase === 'ready-for-blueprint') break
+      if (diagnosisDone(view)) break
       if (view.probes.filter(p => p.answer).length >= endAfter) {
         stage = '学习者点击结束诊断'
         console.log(`${id} 已答满 ${endAfter} 题，主动结束诊断`)
         await target(page, '[data-dt2-board="embedded"] [data-dt2-action="end-diagnosis"]', signal)
         view = await until(async () => {
           const next = await goalView(page, report.sessionId)
-          return next?.phase === 'ready-for-blueprint' && next
+          return diagnosisDone(next) && next
         }, stage, signal, 15000)
-        break
+        // /diagnosis/end 先更新阶段，导师会被唤醒另开一个回合起草。
+        continue
       }
       if (sent.length >= maxTurns) {
         report.endReason = 'max-turns'
@@ -293,10 +299,13 @@ async function run(id) {
         console.log(`${id} 已回复导师${reminded ? '（已提醒看白板继续诊断）' : ''}`)
       }
     }
-    if (view?.phase === 'ready-for-blueprint') {
+    if (diagnosisDone(view)) {
       report.endReason = view.diagnosisCompleteReason
+      report.diagnosisTurn = journal.end.turn
       stage = '检查并拍摄结果页'
       details = await inspectResults(page, view, signal, shot, samples)
+      stage = '检查学习路线'
+      await inspectOutline({ page, journal, signal, shot, fallback, checks: outlineChecks, edges: view.edges, mode })
     }
   } catch (err) {
     if (interrupt.signal.aborted) report.endReason = 'interrupted'
@@ -311,11 +320,11 @@ async function run(id) {
     try { await journal?.refresh() } finally { await page?.close() }
     const messages = journal?.messages ?? []
     const hostQuestions = journal?.hostQuestions ?? []
-    report.completed = view?.phase === 'ready-for-blueprint'
+    report.completed = diagnosisDone(view)
     report.probes = view?.probeCount ?? 0
     report.learnerTurns = sent.length
     report.answerPaths = [...new Set(sent.filter(s => s.probeId).map(s => s.via))]
-    report.checks = checks(view, sent, messages, samples, details, hostQuestions, report.endReason)
+    report.checks = { ...checks(view, sent, messages, samples, details, hostQuestions, report.endReason), ...outlineChecks }
     report.tutorTokens = journal?.tokens() ?? { input: null, cacheHit: null, output: null, calls: 0, reportedCalls: 0 }
     report.learnerTokens = learnerTokens
     report.elapsedMs = Date.now() - started

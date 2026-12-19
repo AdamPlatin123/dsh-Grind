@@ -7,8 +7,10 @@ export const kindNames = { explain: '解释', apply: '应用', predict: '预测'
 export const verdictNames = { solid: '会', partial: '部分会', gap: '还不会', misconception: '有误解', skipped: '跳过', claimed: '只有自述' }
 const viaName = via => via === 'card' ? '卡片' : via === 'host-question' ? '宿主提问框' : '对话'
 
+export const diagnosisDone = view => ['ready-for-blueprint', 'blueprint-draft', 'confirmed'].includes(view?.phase)
+
 export function checks(view, sent, messages, samples, details, hostQuestions = [], endReason = null) {
-  const done = view?.phase === 'ready-for-blueprint'
+  const done = diagnosisDone(view)
   const probes = [...(view?.probes ?? [])].sort((a, b) => a.seq - b.seq)
   const overlaps = []
   const repeats = []
@@ -89,8 +91,8 @@ export function transcript(persona, report, view, sent, messages, hostQuestions 
   for (const entry of timeline.sort((a, b) => a.time - b.time)) lines.push(entry.body, '')
   lines.push('## 导师最后的总结', '')
   const lastJudgment = Math.max(0, ...(view?.probes ?? []).filter(p => p.judgment).map(p => Date.parse(p.judgment.at)))
-  const summary = report.completed && report.endReason !== 'learner-ended'
-    ? messages.filter(m => m.turn === messages.at(-1)?.turn && m.time >= lastJudgment) : []
+  const summary = report.completed
+    ? messages.filter(m => m.turn === report.diagnosisTurn && m.time >= lastJudgment) : []
   lines.push(summary.map(m => m.text).join('\n\n') || '未观察到结束诊断后的导师正文。', '',
     '## 最终知识点', '', `结束原因　${report.endReason}`, '')
   if (!view) lines.push('未取得白板状态。')
@@ -102,6 +104,11 @@ export function transcript(persona, report, view, sent, messages, hostQuestions 
     lines.push('', '### 暂不测', '')
     const blocked = concepts.filter(c => c.blockedBy?.length)
     lines.push(...(blocked.length ? blocked.map(c => `- ${c.label}　需要先掌握${names(c.blockedBy)}。`) : ['无']))
+  }
+  lines.push('', '## 学习路线', '')
+  if (!view?.blueprint) lines.push('未观察到路线版本。')
+  else for (const version of view.blueprint.versions) {
+    lines.push(`- v${version.rev} · ${version.author} · ${version.lessonCount} 课 · ${version.changeNote || '无修改说明'}`)
   }
   return lines.join('\n') + '\n'
 }
