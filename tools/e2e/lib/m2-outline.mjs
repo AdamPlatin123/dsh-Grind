@@ -38,6 +38,13 @@ async function checkCard(page, rev, signal) {
   const card = `[data-dt2-chat-col] [data-dt2-blueprint-source="turn-row"][data-dt2-blueprint-card="saved"][data-dt2-rev="${rev}"]`
   await target(page, card, signal, false)
   await target(page, `${card} [data-dt2-action="open-board"]`, signal, false)
+  const nonSavedVisible = await page.eval(sel =>
+    [...document.querySelectorAll(sel)].filter(
+      el => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })),
+    ).length,
+    '[data-dt2-chat-col] [data-dt2-blueprint-source="turn-row"]:not([data-dt2-blueprint-card="saved"])',
+  )
+  assert.equal(nonSavedVisible, 0, '对话流里残留了未保存或失败的大纲对话行')
 }
 
 async function fill(page, selector, value, signal) {
@@ -173,6 +180,7 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
       assert.equal(journal.end.kind, 'completed')
       const revised = await nextVersion(page, journal.id, signal, saved.rev, 'tutor')
       finalRev = revised.rev
+      await checkCard(page, finalRev, signal)
       checks[step] = { status: 'passed', rev: finalRev, author: revised.author, request }
     }
 

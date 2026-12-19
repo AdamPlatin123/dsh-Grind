@@ -165,8 +165,8 @@ export function TutorBlueprintToolView(
   const rev = card.state === 'saved' ? card.rev : undefined
 
   useEffect(() => {
-    if (sessionId) void refreshGoal(sessionId)
-  }, [sessionId, phase, rev])
+    if (turnRowActive && sessionId) void refreshGoal(sessionId)
+  }, [turnRowActive, sessionId, phase, rev])
 
   if (turnRowActive) {
     const counts = blueprintCountsText(copy, card)

@@ -340,6 +340,188 @@ describe('tutorBlueprintDefinition (Plan D turn-level row)', () => {
     // Unmatched tool/result with no start state yields null
     expect(tutorBlueprintDefinition.buildViewNode!(makeContext('other_tool', undefined, undefined))).toBeNull()
   })
+
+  it('extracts data.result and data.output from tool/ptc-dispatch updates', () => {
+    const startMatch: ConversationMatch = {
+      role: 'start',
+      location: { kind: 'step', turn: 4, step: 1 },
+      event: {
+        type: 'tool/ptc-dispatch-start',
+        seq: 40,
+        data: { name: 'tutor_blueprint', subCallId: 'sub_bp1' },
+      },
+    }
+    const startState = tutorBlueprintDefinition.start(makeContext('sub_bp1', startMatch, undefined), startMatch, null)
+    const startNode = tutorBlueprintDefinition.buildViewNode!(makeContext('sub_bp1', startMatch, startState))
+
+    const fromResult: ConversationMatch = {
+      role: 'update',
+      location: { kind: 'step', turn: 4, step: 1 },
+      event: {
+        type: 'tool/ptc-dispatch',
+        seq: 41,
+        data: {
+          name: 'tutor_blueprint',
+          subCallId: 'sub_bp1',
+          result: {
+            ok: true,
+            rev: 1,
+            author: 'tutor',
+            moduleCount: 2,
+            lessonCount: 3,
+            totalMinutes: 120,
+            warningCount: 0,
+          },
+        },
+      },
+    }
+    const resultState = tutorBlueprintDefinition.update(
+      { ...makeContext('sub_bp1', startMatch, startState), state: startState },
+      fromResult,
+    )
+    expect(
+      tutorBlueprintDefinition.buildViewNode!(makeContext('sub_bp1', startMatch, resultState, startNode)),
+    ).toMatchObject({
+      kind: BLUEPRINT_ROW_KIND,
+      groupTree: 'turn',
+      visibility: 'visible',
+      anchorSeq: 41,
+      data: {
+        phase: 'result',
+        card: {
+          state: 'saved',
+          rev: 1,
+          fallback: false,
+          moduleCount: 2,
+          lessonCount: 3,
+          totalMinutes: 120,
+          warningCount: 0,
+        },
+      },
+    })
+
+    const fromOutput: ConversationMatch = {
+      role: 'update',
+      location: { kind: 'step', turn: 4, step: 2 },
+      event: {
+        type: 'tool/ptc-dispatch',
+        seq: 42,
+        data: {
+          name: 'tutor_blueprint',
+          subCallId: 'sub_bp1',
+          output: JSON.stringify({
+            ok: true,
+            rev: 2,
+            author: 'fallback',
+            moduleCount: 1,
+            lessonCount: 2,
+            totalMinutes: 60,
+            warningCount: 1,
+          }),
+        },
+      },
+    }
+    const outputState = tutorBlueprintDefinition.update(
+      { ...makeContext('sub_bp1', startMatch, startState), state: startState },
+      fromOutput,
+    )
+    expect(
+      tutorBlueprintDefinition.buildViewNode!(makeContext('sub_bp1', startMatch, outputState, startNode)),
+    ).toMatchObject({
+      visibility: 'visible',
+      anchorSeq: 42,
+      data: {
+        phase: 'result',
+        card: {
+          state: 'saved',
+          rev: 2,
+          fallback: true,
+          moduleCount: 1,
+          lessonCount: 2,
+          totalMinutes: 60,
+          warningCount: 1,
+        },
+      },
+    })
+  })
+
+  it('falls back to presentation.rawInput and rawInput when start arguments are truncated or invalid', () => {
+    const truncatedMatch: ConversationMatch = {
+      role: 'start',
+      location: { kind: 'step', turn: 5, step: 1 },
+      event: {
+        type: 'tool/call',
+        seq: 50,
+        data: {
+          name: 'tutor_blueprint',
+          callId: 'call_trunc',
+          arguments: '{"expectedRev":0,"modules":[',
+          presentation: {
+            rawInput: {
+              rev: 1,
+              author: 'tutor',
+              moduleCount: 4,
+              lessonCount: 13,
+              totalMinutes: 500,
+              warningCount: null,
+            },
+          },
+        },
+      },
+    }
+    const truncatedState = tutorBlueprintDefinition.start(
+      makeContext('call_trunc', truncatedMatch, undefined),
+      truncatedMatch,
+      null,
+    )
+    expect(truncatedState).toMatchObject({
+      callId: 'call_trunc',
+      phase: 'start',
+      anchorSeq: 50,
+      card: { state: 'drafting', moduleCount: 4, lessonCount: 13 },
+    })
+
+    const invalidMatch: ConversationMatch = {
+      role: 'start',
+      location: { kind: 'step', turn: 5, step: 2 },
+      event: {
+        type: 'tool/call',
+        seq: 51,
+        data: {
+          name: 'tutor_blueprint',
+          callId: 'call_invalid',
+          arguments: 'not-json',
+          rawInput: { moduleCount: 3, lessonCount: 7 },
+        },
+      },
+    }
+    const invalidState = tutorBlueprintDefinition.start(
+      makeContext('call_invalid', invalidMatch, undefined),
+      invalidMatch,
+      null,
+    )
+    expect(invalidState.card).toEqual({ state: 'drafting', moduleCount: 3, lessonCount: 7 })
+
+    const emptyMatch: ConversationMatch = {
+      role: 'start',
+      location: { kind: 'step', turn: 5, step: 3 },
+      event: {
+        type: 'tool/call',
+        seq: 52,
+        data: {
+          name: 'tutor_blueprint',
+          callId: 'call_empty',
+          arguments: '{"expectedRev":0',
+        },
+      },
+    }
+    const emptyState = tutorBlueprintDefinition.start(
+      makeContext('call_empty', emptyMatch, undefined),
+      emptyMatch,
+      null,
+    )
+    expect(emptyState.card).toEqual({ state: 'drafting', moduleCount: undefined, lessonCount: undefined })
+  })
 })
 
 for (const locale of ['zh', 'en'] as const) {
