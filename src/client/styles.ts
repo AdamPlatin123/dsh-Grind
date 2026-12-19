@@ -386,8 +386,27 @@ export const STYLES = `
 .dt2-ol-textarea { min-height: 64px; resize: vertical; }
 .dt2-btn-accent { border-color: ${ACCENT}; background: ${ACCENT}; color: #ffffff; font-weight: 600; transition: opacity 150ms ease; }
 .dt2-btn-accent:hover:not(:disabled) { opacity: 0.88; }
-.dt2-btn-link { align-self: flex-start; padding: 0; border: none; background: none; color: ${ACCENT}; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.dt2-btn-link:hover { text-decoration: underline; }
+.dt2-btn-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0.5px solid rgba(59, 108, 246, 0.45);
+  border-radius: 6px;
+  background: ${ACCENT_SOFT};
+  color: ${ACCENT};
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.dt2-btn-link:hover {
+  border-color: ${ACCENT};
+  background: ${ACCENT};
+  color: #ffffff;
+}
 .dt2-ol-history > summary { cursor: pointer; color: ${SECONDARY}; font-size: 12px; }
 .dt2-ol-versions { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
 .dt2-ol-version { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 10px; border: 0.5px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
@@ -397,9 +416,9 @@ export const STYLES = `
 .dt2-ol-version-line { font-variant-numeric: tabular-nums; }
 .dt2-ol-version-note { color: ${SECONDARY}; }
 .dt2-bp-card { box-shadow: inset 2px 0 0 ${ACCENT}; }
-.dt2-bp-title { margin: 0; font-weight: 600; }
+.dt2-bp-title { margin: 0; font-size: 12.5px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .dt2-pulse::before { animation: none; }
-  .dt2-ol-lesson > td, .dt2-ol-icon, .dt2-ol-version, .dt2-btn-accent { transition: none; }
+  .dt2-ol-lesson > td, .dt2-ol-icon, .dt2-ol-version, .dt2-btn-accent, .dt2-btn-link { transition: none; }
 }
 `
