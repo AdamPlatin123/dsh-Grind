@@ -70,3 +70,18 @@ export function topologicalOrder<T extends Concept>(concepts: readonly T[], edge
   }
   return ordered
 }
+
+/** 这些知识点直接或间接需要先会的全部前置，不含它们自己。 */
+export function prerequisiteClosure(targets: Iterable<string>, edges: readonly Edge[]): Set<string> {
+  const own = new Set(targets)
+  const found = new Set<string>()
+  const stack = [...own]
+  for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
+    for (const { from, to } of edges) {
+      if (to !== current || own.has(from) || found.has(from)) continue
+      found.add(from)
+      stack.push(from)
+    }
+  }
+  return found
+}
