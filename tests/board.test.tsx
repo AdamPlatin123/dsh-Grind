@@ -228,15 +228,15 @@ describe('result group order', () => {
 
 for (const locale of ['zh', 'en'] as const) {
   describe(`GoalBoard (${locale})`, () => {
-    it('puts the result on top: end reason, per-status counts in group order, then the outline area, then the groups', () => {
+    it('puts the result on top: end reason, per-status counts in group order, then the map, the outline area and the groups', () => {
       const copy = getText(locale)
       const html = render(doneView(), locale)
 
       expect(html.startsWith('<section class="dt2-result"')).toBe(true)
       expect(html).toContain(esc(copy.resultTitle))
       expect(html).toContain(esc(resultReasonLabel(copy, 'learner-ended', 7, 15)))
-      // 结果摘要 → 课程大纲区（还在起草）→ 知识点分组；不再出现「学习路线下一步再定」
-      const order = ['data-dt2-result-counts', 'data-dt2-outline="ready-for-blueprint"', 'data-dt2-result-groups']
+      // 结果摘要 → 知识点地图 → 课程大纲区（还在起草）→ 知识点分组；不再出现「学习路线下一步再定」
+      const order = ['data-dt2-result-counts', 'data-dt2-map="graph"', 'data-dt2-outline="ready-for-blueprint"', 'data-dt2-result-groups']
         .map((marker) => html.indexOf(marker))
       expect(order.every((p) => p > 0)).toBe(true)
       expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -402,6 +402,12 @@ for (const locale of ['zh', 'en'] as const) {
       const unjudged = render(diagnosingView({ pendingProbe: null, unjudgedProbe: answered }), locale)
       expect(unjudged).toContain('data-dt2-unjudged="p-7"')
       expect(unjudged).toContain(esc(copy.unjudgedBanner))
+      // 地图夹在提示和知识点列表之间
+      for (const [page, banner] of [[html, 'data-dt2-pending='], [unjudged, 'data-dt2-unjudged=']] as const) {
+        const order = [banner, 'data-dt2-map="graph"', '<section class="dt2-list"'].map((marker) => page.indexOf(marker))
+        expect(order.every((p) => p > 0)).toBe(true)
+        expect([...order].sort((a, b) => a - b)).toEqual(order)
+      }
     })
 
     it('words every end reason in plain language', () => {
