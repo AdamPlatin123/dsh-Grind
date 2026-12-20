@@ -15,7 +15,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply as applyDiagnosticTutor } from '../src/host/index.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from '../src/host/store.js'
 import { STOP_RETRY_HINT } from '../src/host/tutor/guard.js'
+import { REPLAN_PREREQUISITE_HINT } from '../src/host/tutor/protocol.js'
 import { createTutorRegistry } from '../src/host/tutor/tools.js'
+import { nextHint } from '../src/model/derive.js'
 import { ProbeSchema } from '../src/model/schema.js'
 
 const cleanupDirs: string[] = []
@@ -881,6 +883,26 @@ describe('tutor_blueprint', () => {
     await expect(stale).rejects.toThrow(/revision-conflict/)
     await expect(call(invalid)).rejects.toThrow(/revision-conflict/)
     expect(store.listBlueprints(goalId).map(b => b.author)).toEqual(['tutor', 'learner'])
+  })
+
+  it('reminds only tutor_map about prerequisite edits during replanning', async () => {
+    const { store, goalId, tools, exec, call } = await prepare()
+    const map = toolByName(tools, 'tutor_map')
+    const usual = () => nextHint(store.goalView(goalId)!)
+    const unlink = { op: 'unlink', from: 'a', to: 'b' }
+    const link = { ...unlink, op: 'link' }
+    const rename = { op: 'rename', id: 'b', label: 'Updated B' }
+    const diagnosis = await map.execute({ expectedRev: 1, ops: [unlink, link] }, exec)
+    expect(diagnosis).toMatchObject({ phase: 'diagnosing', next: usual() })
+    await store.endDiagnosisByLearner(goalId)
+    await call(input)
+    const renamed = await map.execute({ expectedRev: 2, ops: [rename] }, exec)
+    expect(renamed).toMatchObject({ phase: 'blueprint-draft', next: usual() })
+    for (const ops of [[rename, unlink], [link], [unlink, { op: 'link', from: 'b', to: 'a' }]]) {
+      const changed = await map.execute({ expectedRev: store.goalView(goalId)!.mapRev, ops }, exec)
+      expect(changed).toMatchObject({ ok: true, phase: 'blueprint-draft', next: `${usual()} ${REPLAN_PREREQUISITE_HINT}` })
+      await expect(toolByName(tools, 'tutor_state').execute({}, exec)).resolves.toMatchObject({ next: usual() })
+    }
   })
 
   it('keeps references valid when the tutor archives concepts after drafting', async () => {

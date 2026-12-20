@@ -33,6 +33,7 @@ import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
 import { ToolFailureGuard } from './guard.js'
+import { REPLAN_PREREQUISITE_HINT } from './protocol.js'
 import { BLUEPRINT_DESCRIPTION, BlueprintArgsSchema, presentBlueprint, runBlueprint } from './blueprint-tool.js'
 
 type JsonVal = string | number | boolean | null | JsonVal[] | { [key: string]: JsonVal }
@@ -298,13 +299,15 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
             return item
           })
           const { map, view } = await store.applyMapOps(goalId, input.expectedRev, ops)
+          const remind = view.phase === 'blueprint-draft' && ops.some(({ op }) => op === 'link' || op === 'unlink')
+          const next = nextHint(view)
           return toJson({
             ok: true,
             rev: map.rev,
             conceptCount: map.concepts.filter((c) => !c.archived).length,
             edgeCount: map.edges.length,
             phase: view.phase,
-            next: nextHint(view),
+            next: remind ? `${next} ${REPLAN_PREREQUISITE_HINT}` : next,
           })
         }),
     }),
