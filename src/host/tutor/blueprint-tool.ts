@@ -41,7 +41,7 @@ export function presentBlueprint(raw: unknown) {
  * 重排保存后的提醒，导师最后那段回复主要照 `next` 写。措辞和 `REPLAN_PREREQUISITE_HINT` 一致，但不提 `changeNote`：
  * 这时它已经存好了，再提会让导师为了补说明多存一版。
  */
-const EXPLAIN_PREREQUISITE_CHANGES = 'If you changed prerequisites via `tutor_map` while replanning, explain which links you added or removed and why in your reply to the learner. '
+const EXPLAIN_PREREQUISITE_CHANGES = 'If you changed prerequisites via `tutor_map` while replanning (archiving a concept also removes its links), explain which links you added or removed and why in your reply to the learner. '
 
 function result(view: GoalView) {
   const { latest, warnings, totalMinutes, versions } = view.blueprint!

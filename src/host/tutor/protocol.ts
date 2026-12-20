@@ -8,7 +8,7 @@ import { MIN_PROBES } from '../../model/schema.js'
 /** 用于门控测试与假模型验收的稳定标记。 */
 export const TUTOR_PROTOCOL_MARKER = 'DIAGNOSTIC TUTOR PROTOCOL'
 
-export const REPLAN_PREREQUISITE_HINT = 'If you change prerequisites via `tutor_map` while replanning, explain which links you added or removed and why in both `changeNote` and your reply to the learner.'
+export const REPLAN_PREREQUISITE_HINT = 'If you change prerequisites via `tutor_map` while replanning (archiving a concept also removes its links), explain which links you added or removed and why in both `changeNote` and your reply to the learner.'
 
 export const TUTOR_PROTOCOL = `# ${TUTOR_PROTOCOL_MARKER}
 
