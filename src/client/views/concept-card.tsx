@@ -24,8 +24,8 @@ export interface ConceptCardProps {
   readonly collapsible?: boolean
 }
 
-/** 证据保留已存原话的换行，若采集时截断则在引文外提示。 */
-function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy }): ReactNode {
+/** 证据保留已存原话的换行，若采集时截断则在引文外提示。知识点卡片和地图面板共用。 */
+export function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly copy: Copy }): ReactNode {
   return (
     <div className="dt2-evidence" data-dt2-evidence={ev.id} data-dt2-verdict={ev.verdict}>
       <div className="dt2-row dt2-muted">

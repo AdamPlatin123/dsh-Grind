@@ -1,6 +1,6 @@
 /**
  * 诊断结束后的白板，从上到下依次是：结果摘要（一句结束原因、各状态的知识点数量，不出现百分比或分数）、
- * 课程大纲区（由白板传入 `outline`），以及按状态分组、默认收起的知识点卡片。
+ * 知识点地图和课程大纲区（由白板一起传入 `outline`），以及按状态分组、默认收起的知识点卡片。
  *
  * - 分组只按服务端算好的 `concept.status` 归类，界面不重新推导状态。
  * - 顺序先放最该补的：有误解 → 还不会 → 部分会 → 只有自述 → 还没问（含先不问）→ 会。
@@ -27,7 +27,7 @@ export interface DiagnosisResultProps {
   /** 没归档的知识点（服务端顺序）。 */
   readonly concepts: readonly ConceptView[]
   readonly labelById: ReadonlyMap<string, string>
-  /** 放在结果摘要和知识点分组之间的课程大纲区。 */
+  /** 放在结果摘要和知识点分组之间的地图和课程大纲区。 */
   readonly outline?: ReactNode
 }
 

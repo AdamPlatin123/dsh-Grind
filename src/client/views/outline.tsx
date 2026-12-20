@@ -7,6 +7,7 @@
  * - 同一时间只跑一个请求，期间表格锁住。改动按顺序试算，有一项被拒就停下：它和排在后面的都不保留，
  *   说明写在那一行下面。保存、确认、重排期间不收改动，免得事后重放。
  * - 修改和确认都锁定点下时看到的版本号。后台来了新版本，就收起确认、提示重看；没保存的改动作废并说明。
+ * - 知识点地图由白板通过 `renderMap` 放在大纲上面，拿到的就是表格正在显示的那份课表，两边不会对不上。
  * - 提示只是提醒，不拦确认。确认要先经过一步内联确认；`confirmed` 阶段整块只读，隐藏所有修改入口，
  *   原来放按钮的地方写一行说明：路线已确认、接下来能做什么。
  */
@@ -20,7 +21,9 @@ import { confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, r
 import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
 import { authorLabel,durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
+import type { MapLink } from './map-link.js'
 import { OutlineDrafting } from './outline-drafting.js'
+import type { Modules } from './outline-ops.js'
 import { issueText, opRowId, warningTexts } from './outline-ops.js'
 import { ConfirmPanel, ReplanPanel, VersionHistory } from './outline-panels.js'
 import { OutlineTable } from './outline-table.js'
@@ -49,9 +52,13 @@ const IDLE: OutlineUi = {
   replanOpen: false, replanText: '', confirmingRev: null, message: null, rowError: null,
 }
 
-export function OutlineSection({ sessionId, view, tutorRunning = true, draftNotice = null, initialUi }: {
+export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning = true, draftNotice = null, initialUi }: {
   readonly sessionId: string
   readonly view: GoalView
+  /** 和地图共用的选中状态。 */
+  readonly link: MapLink
+  /** 画在大纲上面的地图；参数是正在显示的课表，还没有大纲时是 null。 */
+  readonly renderMap?: (modules: Modules | null) => ReactNode
   /** 导师是不是正在跑；只影响还没有大纲时的占位。 */
   readonly tutorRunning?: boolean
   /** 没能自动叫到导师等情况的说明，优先于待判和起草提示。 */
@@ -101,7 +108,12 @@ export function OutlineSection({ sessionId, view, tutorRunning = true, draftNoti
   }, [busy, latestRev, draft])
 
   if (bp === null) {
-    return <OutlineDrafting sessionId={sessionId} view={view} tutorRunning={tutorRunning} notice={draftNotice} />
+    return (
+      <>
+        {renderMap?.(null)}
+        <OutlineDrafting sessionId={sessionId} view={view} tutorRunning={tutorRunning} notice={draftNotice} />
+      </>
+    )
   }
 
   /** 版本冲突、阶段变了：放弃本地改动并刷新；其余按出错的字段给本地化说明。还在排队的改动一律不再重放。 */
@@ -210,7 +222,7 @@ export function OutlineSection({ sessionId, view, tutorRunning = true, draftNoti
     </button>
   )
 
-  return (
+  const outline = (
     <section className="dt2-outline" data-dt2-outline={view.phase} data-dt2-rev={bp.latestRev}>
       <h2 className="dt2-title">{copy.outlineTitle}</h2>
       {editable && bp.latest.author === 'fallback' && (
@@ -236,7 +248,9 @@ export function OutlineSection({ sessionId, view, tutorRunning = true, draftNoti
           <OutlineTable
             modules={modules}
             concepts={view.concepts}
+            edges={view.edges}
             edit={editing ? { busy, resetKey, rowError: ui.rowError, onOp: applyOp } : undefined}
+            link={link}
           />
         </div>
         {ui.message !== null && (
@@ -336,4 +350,5 @@ export function OutlineSection({ sessionId, view, tutorRunning = true, draftNoti
       <VersionHistory versions={bp.versions} shownRev={shownRev} disabled={busy || editing} onOpen={openVersion} />
     </section>
   )
+  return <>{renderMap?.(modules)}{outline}</>
 }

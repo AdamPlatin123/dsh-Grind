@@ -299,7 +299,8 @@ function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLi
             return item
           })
           const { map, view } = await store.applyMapOps(goalId, input.expectedRev, ops)
-          const remind = view.phase === 'blueprint-draft' && ops.some(({ op }) => op === 'link' || op === 'unlink')
+          // 归档知识点会连带删掉它两端的前置线，也算改了前置
+          const remind = view.phase === 'blueprint-draft' && ops.some(({ op }) => op === 'link' || op === 'unlink' || op === 'archive')
           const next = nextHint(view)
           return toJson({
             ok: true,
