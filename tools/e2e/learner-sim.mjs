@@ -9,6 +9,7 @@ import { startSession, goalView, sendChat, answerHostQuestion, target, card, sam
 import { Journal } from './lib/m1-journal.mjs'
 import { checks, diagnosisDone, transcript, kindNames, verdictNames } from './lib/m1-report.mjs'
 import { inspectOutline } from './lib/m2-outline.mjs'
+import { inspectDiagnosingMap, inspectMap } from './lib/m3-map.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { values } = parseArgs({ options: {
@@ -270,6 +271,7 @@ async function run(id) {
       if (newProbe && !report.screenshots.length) {
         stage = '拍摄诊断白板与对话问题卡片'
         await target(page, `[data-dt2-board="embedded"] [data-dt2-pending="${probe.id}"]`, signal, false)
+        await inspectDiagnosingMap(page, view, signal)
         await shot('01-diagnosing.png')
         await target(page, card(probe.id), signal, false)
         await shot('02-chat-question.png')
@@ -306,6 +308,8 @@ async function run(id) {
       details = await inspectResults(page, view, signal, shot, samples)
       stage = '检查学习路线'
       await inspectOutline({ page, journal, signal, shot, fallback, checks: outlineChecks, edges: view.edges, mode })
+      stage = '检查知识点地图'
+      await inspectMap({ page, journal, signal, shot, checks: outlineChecks })
     }
   } catch (err) {
     if (interrupt.signal.aborted) report.endReason = 'interrupted'

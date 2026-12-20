@@ -165,6 +165,8 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(TUTOR_PROTOCOL).toContain('ready-for-blueprint')
     expect(TUTOR_PROTOCOL).toMatch(/after the summary.*tutor_blueprint.*expectedRev: 0.*same turn/)
     expect(TUTOR_PROTOCOL).toMatch(/reuse existing concept and lesson IDs.*Preserve learner edits/)
+    const revision = TUTOR_PROTOCOL.split('## 7.')[1]!.split('## 8.')[0]!
+    expect(revision).toMatch(/prerequisites.*tutor_map.*replanning.*which links.*added or removed.*why.*both `changeNote` and your reply/)
     expect(TUTOR_PROTOCOL).toMatch(/nextFocus.*follow-up-misconception.*re-test.*Otherwise do not test it again/)
     expect(TUTOR_PROTOCOL).toMatch(/summarize/i)
     expect(TUTOR_PROTOCOL).toMatch(/never.*percentage/i)
