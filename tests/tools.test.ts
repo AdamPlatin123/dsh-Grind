@@ -885,7 +885,20 @@ describe('tutor_blueprint', () => {
     expect(store.listBlueprints(goalId).map(b => b.author)).toEqual(['tutor', 'learner'])
   })
 
-  it('reminds only tutor_map about prerequisite edits during replanning', async () => {
+  it('asks for an explanation of prerequisite changes when a replan is saved, but not with the first draft', async () => {
+    const { store, call, goalId } = await prepare()
+    await store.endDiagnosisByLearner(goalId)
+    await expect(call(input)).resolves.toMatchObject({ rev: 1, next: expect.not.stringContaining('prerequisites') })
+    const replanned = await call({ ...input, expectedRev: 1, changeNote: 'Shorter', modules: [{ ...unit, lessons: [{ ...a, minutes: 5 }, b] }] })
+    expect(replanned).toMatchObject({
+      rev: 2, author: 'tutor',
+      next: expect.stringMatching(/ordering.*If you changed prerequisites via `tutor_map`.*which links you added or removed and why.*reply to the learner.*review, edit and confirm.*wait/),
+    })
+    // 说明已经存好了，这时再提 changeNote 会让导师多存一版
+    expect(replanned).toMatchObject({ next: expect.not.stringContaining('changeNote') })
+  })
+
+  it('reminds the tutor right after tutor_map changes prerequisites during replanning', async () => {
     const { store, goalId, tools, exec, call } = await prepare()
     const map = toolByName(tools, 'tutor_map')
     const usual = () => nextHint(store.goalView(goalId)!)
@@ -898,7 +911,11 @@ describe('tutor_blueprint', () => {
     await call(input)
     const renamed = await map.execute({ expectedRev: 2, ops: [rename] }, exec)
     expect(renamed).toMatchObject({ phase: 'blueprint-draft', next: usual() })
-    for (const ops of [[rename, unlink], [link], [unlink, { op: 'link', from: 'b', to: 'a' }]]) {
+    // 最后一组：归档 c 会连带删掉 a 到 c 的前置线
+    for (const ops of [
+      [rename, unlink], [link], [unlink, { op: 'link', from: 'b', to: 'a' }],
+      [{ op: 'add', id: 'c', label: 'C' }, { op: 'link', from: 'a', to: 'c' }], [{ op: 'archive', id: 'c' }],
+    ]) {
       const changed = await map.execute({ expectedRev: store.goalView(goalId)!.mapRev, ops }, exec)
       expect(changed).toMatchObject({ ok: true, phase: 'blueprint-draft', next: `${usual()} ${REPLAN_PREREQUISITE_HINT}` })
       await expect(toolByName(tools, 'tutor_state').execute({}, exec)).resolves.toMatchObject({ next: usual() })

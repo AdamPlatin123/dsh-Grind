@@ -1,4 +1,7 @@
-/** 「为什么排在这里」：先测计算（`explainLesson`），再测写出来的句子（`LessonWhy`，中英各一遍）。 */
+/**
+ * 「为什么排在这里」：先测计算（`explainLesson`），再和大纲上方的提示（`checkBlueprint`）对照，
+ * 最后测写出来的句子（`LessonWhy`，中英各一遍）。
+ */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, describe, expect, it } from 'vitest'
 
@@ -6,6 +9,7 @@ import { fill, getLocale, getText, setLocale, statusLabel } from '../src/client/
 import { LessonWhy } from '../src/client/views/lesson-why.js'
 import type { LessonReasons } from '../src/client/views/route-why.js'
 import { activeEdges, explainLesson, routeLessons } from '../src/client/views/route-why.js'
+import { checkBlueprint } from '../src/model/blueprint.js'
 import type { ConceptStatus, ConceptView } from '../src/model/derive.js'
 import type { Edge } from '../src/model/schema.js'
 import type { Modules } from './outline-fixtures.js'
@@ -34,6 +38,12 @@ function explain(id: string, links: readonly Edge[], concepts: readonly ConceptV
   return explainLesson(lessons.find((l) => l.id === id)!, lessons, concepts, links)
 }
 const places = (reasons: LessonReasons) => reasons.prerequisites.map((p) => [p.id, p.place])
+const codes = (reasons: LessonReasons) => reasons.leadsTo.map((l) => l.code)
+/** 这几个知识点改成「会」。 */
+const knowing = (...ids: string[]) => CONCEPTS.map((c) => (ids.includes(c.id) ? concept(c.id, 'shown') : c))
+/** 只有一个模块的课表：每项是一课讲的知识点，编号依次是 1.1、1.2……，课的 id 是 l-1、l-2…… */
+const table = (...lessons: string[][]): Modules =>
+  [{ id: 'm-1', title: '一', lessons: lessons.map((ids, i) => lesson(`l-${i + 1}`, `第 ${i + 1} 课`, 30, ids)) }]
 
 describe('explainLesson', () => {
   it('numbers lessons across modules the way the table does', () => {
@@ -66,25 +76,58 @@ describe('explainLesson', () => {
     expect(places(explain('l-d', edges(['loose', 'd'])))).toEqual([['loose', { kind: 'missing' }]])
   })
 
-  it('says a prerequisite is already known, even when the outline also has a lesson for it', () => {
+  it('says a prerequisite is already known, and where the outline covers it anyway', () => {
     expect(places(explain('l-d', edges(['known', 'd'])))).toEqual([['known', { kind: 'known' }]])
-    const learned = CONCEPTS.map((c) => (c.id === 'a' ? concept('a', 'shown') : c))
-    expect(places(explain('l-d', edges(['a', 'd']), learned))).toEqual([['a', { kind: 'known' }]])
+    // 前面的课讲、后面的课讲，说法一样
+    expect(places(explain('l-d', edges(['a', 'd']), knowing('a')))).toEqual([['a', { kind: 'reviewed', code: '1.1' }]])
+    expect(places(explain('l-a', edges(['d', 'a']), knowing('d')))).toEqual([['d', { kind: 'reviewed', code: '2.1' }]])
   })
 
-  it('only lists direct prerequisites, once each, and leaves out those taught in the same lesson', () => {
+  it('does not claim a review lesson on a known concept has to come before others', () => {
+    expect(codes(explain('l-a', edges(['a', 'd'])))).toEqual(['2.1'])
+    expect(codes(explain('l-a', edges(['a', 'd']), knowing('a')))).toEqual([])
+  })
+
+  it('lists a prerequisite once, stops at a scheduled one, and leaves out those taught in the same lesson', () => {
     const links = edges(['loose', 'a'], ['a', 'b'], ['a', 'c'], ['b', 'c'])
     expect(explain('l-bc', links).prerequisites.map((p) => p.id)).toEqual(['a'])
+  })
+
+  it('looks past unscheduled prerequisites to the nearest scheduled ones, after all direct ones', () => {
+    const one = edges(['a', 'known'], ['known', 'd'], ['e', 'd'])
+    expect(places(explain('l-d', one))).toEqual([
+      ['known', { kind: 'known' }], ['e', { kind: 'after', code: '2.3' }], ['a', { kind: 'before', code: '1.1' }],
+    ])
+    expect(codes(explain('l-a', one))).toEqual(['2.1'])
+    // 跨过两个：中间那个不是直接前置，不列
+    const two = edges(['a', 'loose'], ['loose', 'known'], ['known', 'd'])
+    expect(places(explain('l-d', two))).toEqual([['known', { kind: 'known' }], ['a', { kind: 'before', code: '1.1' }]])
+    // 学习者把课挪到了前面：提示说「要先学的 d 排得更晚」，这里要找得到 d
+    expect(places(explain('l-a', edges(['d', 'known'], ['known', 'a'])))).toEqual([
+      ['known', { kind: 'known' }], ['d', { kind: 'after', code: '2.1' }],
+    ])
+  })
+
+  it('does not list a concept of the same lesson found behind an unscheduled one', () => {
+    expect(places(explain('l-bc', edges(['b', 'known'], ['known', 'c'])))).toEqual([['known', { kind: 'known' }]])
+  })
+
+  it('credits only the first of two lessons that teach the same prerequisite', () => {
+    const twice = table(['a'], ['a'], ['d'])
+    const links = edges(['a', 'd'])
+    expect(places(explain('l-3', links, CONCEPTS, twice))).toEqual([['a', { kind: 'before', code: '1.1' }]])
+    expect(codes(explain('l-1', links, CONCEPTS, twice))).toEqual(['1.3'])
+    expect(codes(explain('l-2', links, CONCEPTS, twice))).toEqual([])
   })
 
   it('has no prerequisites to list when nothing needs to come first', () => {
     expect(explain('l-a', edges(['a', 'd'])).prerequisites).toEqual([])
   })
 
-  it('lists later lessons that directly build on this one, in lesson order', () => {
-    expect(explain('l-a', edges(['a', 'e'], ['a', 'b'])).leadsTo.map((l) => l.code)).toEqual(['1.2', '2.3'])
-    // 更早的课、隔着别的知识点的课都不算
-    expect(explain('l-bc', edges(['b', 'a'], ['b', 'd'], ['d', 'e'])).leadsTo.map((l) => l.code)).toEqual(['2.1'])
+  it('lists later lessons that build on this one, in lesson order', () => {
+    expect(codes(explain('l-a', edges(['a', 'e'], ['a', 'b'])))).toEqual(['1.2', '2.3'])
+    // 更早的课、中间还隔着一课的都不算
+    expect(codes(explain('l-bc', edges(['b', 'a'], ['b', 'd'], ['d', 'e'])))).toEqual(['2.1'])
     expect(explain('l-e', edges(['a', 'e'])).leadsTo).toEqual([])
   })
 
@@ -100,6 +143,55 @@ describe('explainLesson', () => {
     expect(explain('l-a', links, archived)).toEqual({
       covers: [{ id: 'a', label: '知识点 a', status: 'gap' }], prerequisites: [], leadsTo: [],
     })
+  })
+})
+
+describe('agreement across the board', () => {
+  const MAP = [
+    concept('a', 'gap'), concept('x', 'shown'), concept('y', 'unprobed'), concept('b', 'partial'),
+    concept('c', 'misconception'), concept('v', 'shown'),
+  ]
+  const LINKS = edges(['a', 'x'], ['x', 'b'], ['x', 'y'], ['y', 'c'], ['v', 'b'], ['b', 'c'])
+  /** 有的漏排 x、y，有的前置排反，有的同一课里讲前后两个，有的一个知识点讲两遍。 */
+  const TABLES = [
+    table(['a'], ['b'], ['c']),
+    table(['b'], ['a']),
+    table(['c'], ['a']),
+    table(['c'], ['b'], ['v'], ['a']),
+    table(['v'], ['b', 'a'], ['c']),
+    table(['c', 'a'], ['b'], ['a']),
+    table(['y'], ['x'], ['a'], ['b', 'c'], ['v']),
+    table(['a'], ['x', 'v'], ['a', 'y'], ['b'], ['c']),
+  ]
+
+  it('names every prerequisite that the notes above the outline complain about', () => {
+    let compared = 0
+    for (const modules of TABLES) {
+      const conceptsOf = new Map(routeLessons(modules).map((l) => [l.id, l.conceptIds]))
+      for (const { code, lessonId, prerequisiteId } of checkBlueprint(modules, { concepts: MAP, edges: LINKS }, 'learner').warnings) {
+        if (code !== 'prerequisite-order' || conceptsOf.get(lessonId!)!.includes(prerequisiteId!)) continue
+        expect(explain(lessonId!, LINKS, MAP, modules).prerequisites.map((p) => p.id)).toContain(prerequisiteId)
+        compared += 1
+      }
+    }
+    expect(compared).toBeGreaterThan(5)
+  })
+
+  it('says A leads to B exactly when B says it needs something taught in A', () => {
+    let linked = 0
+    for (const modules of TABLES) {
+      const lessons = routeLessons(modules)
+      for (const a of lessons) {
+        for (const b of lessons) {
+          const leads = codes(explain(a.id, LINKS, MAP, modules)).includes(b.code)
+          const needs = explain(b.id, LINKS, MAP, modules).prerequisites
+            .some(({ place }) => place.kind === 'before' && place.code === a.code)
+          expect(leads, `${a.conceptIds} → ${b.conceptIds}`).toBe(needs)
+          if (leads) linked += 1
+        }
+      }
+    }
+    expect(linked).toBeGreaterThan(3)
   })
 })
 
@@ -127,6 +219,11 @@ for (const locale of ['zh', 'en'] as const) {
         : ['知识点 known| (you already know this)', '知识点 a| (taught in 1.1)', '知识点 e| (comes later, in 2.3)', '知识点 loose| (not in the outline)']
       for (const part of expected) expect(shown).toContain(part)
       expect(shown).not.toContain(copy.whyLeadsTo)
+      // 已经会了，大纲里又排了一课
+      const reviewing: Modules = [...MODULES, { id: 'm-3', title: '三', lessons: [lesson('l-known', '复习', 30, ['known'])] }]
+      expect(text('l-d', links, reviewing)).toContain(locale === 'zh'
+        ? '知识点 known|（你已经会了，3.1 也会讲）'
+        : '知识点 known| (you already know this; 3.1 also covers it)')
     })
 
     it('says so when nothing comes first, and when the lesson has no concepts', () => {

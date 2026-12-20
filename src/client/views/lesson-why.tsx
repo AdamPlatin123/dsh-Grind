@@ -27,6 +27,7 @@ export function Fact({ label, children }: { readonly label: string; readonly chi
 function placeText(copy: Copy, place: PrerequisitePlace): string {
   switch (place.kind) {
     case 'known': return copy.whyKnown
+    case 'reviewed': return fill(copy.whyKnownTaughtIn, { code: place.code })
     case 'before': return fill(copy.whyTaughtIn, { code: place.code })
     case 'after': return fill(copy.whyComesLater, { code: place.code })
     case 'missing': return copy.whyNotInOutline

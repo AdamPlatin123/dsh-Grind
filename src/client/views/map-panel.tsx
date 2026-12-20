@@ -4,9 +4,11 @@
  * - 贴在可视区底部，点地图上方的节点也马上看得见；内容长了在面板里滚动，第一行一直露着。
  * - 上一课、下一课只换选中的课，不记进度，不改任何数据。选中一课时面板高度固定，连续点时按钮不会跳。
  * - 按钮点完自己可能就不在了（换了内容、到头禁用），所以先把焦点放到面板上，键盘操作不会断。
+ * - 换课时焦点留在按钮上，读屏靠 `aria-live` 听到换成了哪一课。只播报「第几课」和课名，不播报整个面板；
+ *   刚打开时这两处是新插入的，一般不播报，由移到面板上的焦点念出课名。
  */
 import type { ReactNode, RefObject } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 
 import { StatusGlyph } from '../board/graph-view.js'
 import type { ConceptView } from '../../model/derive.js'
@@ -34,15 +36,21 @@ export interface MapPanelProps {
   readonly link: MapLink
   readonly panelRef: RefObject<HTMLDivElement>
   readonly onClose: () => void
+  /** 面板要消失了，焦点还在里面。 */
+  readonly onFocusLost: () => void
 }
 
 export function MapPanel(props: MapPanelProps): ReactNode {
-  const { picked, panelRef, onClose } = props
+  const { picked, panelRef, onClose, onFocusLost } = props
   const copy = useText()
   const id = picked.kind === 'concept' ? picked.concept.id : picked.lesson.id
   useEffect(() => {
     if (panelRef.current !== null) panelRef.current.scrollTop = 0
   }, [picked.kind, id])
+  // 选中的课或知识点在后台更新里没了，面板会直接消失。layout effect 的清理赶在节点移除之前，这时还看得到焦点在哪
+  useLayoutEffect(() => () => {
+    if (panelRef.current?.contains(document.activeElement)) onFocusLost()
+  }, [])
 
   const keepFocus = (): void => panelRef.current?.focus({ preventScroll: true })
   const close = (
@@ -175,13 +183,17 @@ function LessonFacts({ lesson, concepts, edges, lessons, link, close, keepFocus 
   return (
     <>
       <div className="dt2-panel-head">
-        <span className="dt2-panel-name dt2-mono">{fill(copy.lessonPosition, { i: lesson.index + 1, n: route.length })}</span>
+        <span className="dt2-panel-name dt2-mono" aria-live="polite" aria-atomic="true">
+          {fill(copy.lessonPosition, { i: lesson.index + 1, n: route.length })}
+        </span>
         {step('walk-prev', copy.previousLesson, route[lesson.index - 1])}
         {step('walk-next', copy.nextLesson, route[lesson.index + 1])}
         {close}
       </div>
       <div className="dt2-panel-body">
-        <p className="dt2-panel-title"><span className="dt2-mono">{lesson.code}</span> <InlineRichText text={lesson.title} /></p>
+        <p className="dt2-panel-title" aria-live="polite" aria-atomic="true">
+          <span className="dt2-mono">{lesson.code}</span> <InlineRichText text={lesson.title} />
+        </p>
         <LessonWhy lesson={lesson} lessons={route} concepts={concepts} edges={edges} />
       </div>
     </>

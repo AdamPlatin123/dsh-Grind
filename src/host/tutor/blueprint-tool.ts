@@ -37,12 +37,18 @@ export function presentBlueprint(raw: unknown) {
   }
 }
 
+/**
+ * 重排保存后的提醒，导师最后那段回复主要照 `next` 写。措辞和 `REPLAN_PREREQUISITE_HINT` 一致，但不提 `changeNote`：
+ * 这时它已经存好了，再提会让导师为了补说明多存一版。
+ */
+const EXPLAIN_PREREQUISITE_CHANGES = 'If you changed prerequisites via `tutor_map` while replanning, explain which links you added or removed and why in your reply to the learner. '
+
 function result(view: GoalView) {
   const { latest, warnings, totalMinutes, versions } = view.blueprint!
   const { rev, author, modules } = latest
   const next = author === 'fallback'
     ? `The program saved a skeleton draft (rev ${rev}). Tell the learner in one sentence that this program-generated draft can be edited on the board or replanned by the tutor. Do not call tutor_blueprint again unless the learner makes a new request. Stop and wait.`
-    : 'Explain the ordering in one or two sentences. Invite the learner to review, edit and confirm on the board, then stop and wait.'
+    : `Explain the ordering in one or two sentences. ${rev > 1 ? EXPLAIN_PREREQUISITE_CHANGES : ''}Invite the learner to review, edit and confirm on the board, then stop and wait.`
   return {
     // 分支会话会带走旧对话，卡片靠 goalId 认出自己是不是白板上这个目标的
     ok: true, goalId: view.goal.id, rev, author, moduleCount: modules.length, lessonCount: versions.at(-1)!.lessonCount,

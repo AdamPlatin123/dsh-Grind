@@ -85,3 +85,23 @@ export function prerequisiteClosure(targets: Iterable<string>, edges: readonly E
   }
   return found
 }
+
+/**
+ * 沿前置往前找，每条路径上最近的已排课前置：遇到排了课的就停，没排课的跨过去接着找。
+ * 大纲的前置顺序检查和「为什么排在这里」共用这一条规则。
+ * 按 `edges` 的顺序深度优先，去重，不含自己；有环也会停。归档的知识点不能跨，`edges` 只传两端都没归档的。
+ */
+export function nearestScheduled(id: string, edges: readonly Edge[], isScheduled: (id: string) => boolean): string[] {
+  const seen = new Set([id])
+  const found: string[] = []
+  const visit = (current: string): void => {
+    for (const { from, to } of edges) {
+      if (to !== current || seen.has(from)) continue
+      seen.add(from)
+      if (isScheduled(from)) found.push(from)
+      else visit(from)
+    }
+  }
+  visit(id)
+  return found
+}

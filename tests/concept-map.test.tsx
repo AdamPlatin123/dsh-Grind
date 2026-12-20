@@ -463,6 +463,56 @@ describe('walking through the route', () => {
   })
 })
 
+describe('for screen readers', () => {
+  it('announces only the position and the lesson name when stepping through lessons', async () => {
+    await mount(PLANNED)
+    await click(action('walk-route'))
+    const live = () => [...panel()!.querySelectorAll('[aria-live="polite"]')]
+    const before = live()
+    expect(before.map((el) => el.textContent)).toEqual([position(1, 3), '1.1 下标从 0 开始'])
+    expect(panel()!.closest('[aria-live]')).toBeNull()
+    await act(async () => { get(action('walk-next')).focus() })
+    await click(action('walk-next'))
+    // 焦点留在按钮上；播报区还是原来的元素，只换了文字，读屏才会念
+    expect(document.activeElement).toBe(get(action('walk-next')))
+    expect(live().every((el, i) => el === before[i])).toBe(true)
+    expect(live().map((el) => el.textContent)).toEqual([position(2, 3), '1.2 append 和 extend'])
+  })
+})
+
+describe('when a background update removes what is selected', () => {
+  const archive = (view: GoalView, id: string): GoalView =>
+    ({ ...view, concepts: ALL.map((c) => (c.id === id ? { ...c, archived: true } : c)) })
+
+  it('moves the focus from the panel to “walk through the route”', async () => {
+    await mount(PLANNED)
+    await click(lessonName('l-methods'))
+    await act(async () => { get(action('close-panel')).focus() })
+    // 新版本里没有这一课
+    await mount(withMap(goalView([V1, V2])))
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(get(action('walk-route')))
+  })
+
+  it('moves it to “hide map” while there is no outline yet', async () => {
+    await mount(DIAGNOSING)
+    await click(node('list-methods'))
+    await act(async () => { panel()!.focus() })
+    await mount(archive(DIAGNOSING, 'list-methods'))
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(get(action('toggle-map')))
+  })
+
+  it('leaves the focus alone when it was not in the panel', async () => {
+    await mount(PLANNED)
+    await click(node('slicing'))
+    await act(async () => { get(node('variables')).focus() })
+    await mount(archive(PLANNED, 'slicing'))
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(get(node('variables')))
+  })
+})
+
 describe('the map follows the outline on screen', () => {
   it('counts the lessons of the trial table while editing, and closes the panel when its lesson is deleted', async () => {
     await mount(PLANNED)

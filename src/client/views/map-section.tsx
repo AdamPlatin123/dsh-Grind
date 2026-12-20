@@ -120,11 +120,20 @@ export function MapSection({ view, modules, link }: {
     }
   })
 
-  /** 焦点在面板里时，关掉之后还给选中的节点；看课时还给「按路线走一遍」。 */
+  const focusOn = (selector: string): boolean => {
+    const target = sectionRef.current?.querySelector<HTMLElement>(selector)
+    target?.focus({ preventScroll: true })
+    return target != null
+  }
+  /** 面板没了、焦点又在里面时的去处：「按路线走一遍」，还没有大纲就是「收起地图」。 */
+  const focusHeader = (): void => {
+    if (!focusOn('[data-dt2-action="walk-route"]')) focusOn('[data-dt2-action="toggle-map"]')
+  }
+  /** 焦点在面板里时，关掉之后还给选中的节点；看课时还给区头的按钮。 */
   const close = (): void => {
     if (panelRef.current?.contains(document.activeElement)) {
-      const back = picked?.kind === 'concept' ? `[data-dt2-node="${picked.concept.id}"]` : '[data-dt2-action="walk-route"]'
-      sectionRef.current?.querySelector<HTMLElement>(back)?.focus({ preventScroll: true })
+      if (picked?.kind === 'concept') focusOn(`[data-dt2-node="${picked.concept.id}"]`)
+      else focusHeader()
     }
     link.select(null)
   }
@@ -178,6 +187,7 @@ export function MapSection({ view, modules, link }: {
               link={link}
               panelRef={panelRef}
               onClose={close}
+              onFocusLost={focusHeader}
             />
           )}
         </div>

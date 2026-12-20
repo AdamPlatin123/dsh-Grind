@@ -1,6 +1,6 @@
 import { BlueprintSchema, LearnerOpsSchema } from './schema.js'
 import type { Blueprint, Concept, ConceptStatus, Edge, Goal, LearnerOp } from './schema.js'
-import { topologicalOrder } from './graph.js'
+import { nearestScheduled, topologicalOrder } from './graph.js'
 
 type Modules = Blueprint['modules']
 interface MapView {
@@ -53,21 +53,12 @@ type FirstLesson = { position: number; path: string; lessonId: string }
 
 function checkPrerequisites(view: MapView, first: ReadonlyMap<string, FirstLesson>, issues: Issue[]) {
   const { ordered, parents } = activeGraph(view)
+  const edges = view.edges.filter(({ from, to }) => parents.has(from) && parents.has(to))
   // 每条路径只检查最近的已排课前置。更早的先修关系已在该前置处检查，漏排的节点则要跨过去。
-  const ancestors = new Map<string, Set<string>>()
   for (const { id: to } of ordered) {
-    const scheduled = new Set<string>()
-    for (const parent of parents.get(to)!) {
-      if (first.has(parent)) {
-        scheduled.add(parent)
-        continue
-      }
-      for (const id of ancestors.get(parent) ?? []) scheduled.add(id)
-    }
-    ancestors.set(to, scheduled)
     const lesson = first.get(to)
     if (!lesson) continue
-    for (const from of scheduled) {
+    for (const from of nearestScheduled(to, edges, id => first.has(id))) {
       if (first.get(from)!.position < lesson.position) continue
       issues.push({
         code: 'prerequisite-order', path: lesson.path, conceptId: to, prerequisiteId: from, lessonId: lesson.lessonId,
