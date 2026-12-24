@@ -1,7 +1,9 @@
-/** 底部：字幕、播放控制和打断提问。 */
+/** 白板下沿的控制台：导师正在说的话、播放、举手提问。节奏、语速和声音收在一个小面板里。 */
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { AnswerRow } from '../../ui/answer.js'
+import { Icon, Orb } from '../../ui/icons.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { useText } from '../text.js'
 
@@ -18,84 +20,106 @@ export interface ControlsProps {
   readonly onMore: () => void
 }
 
-const icons = {
-  play: 'M4 2.500v11l9-5.500z', pause: 'M4 2.500h3v11H4zM9 2.500h3v11H9z', back: 'M3 2.500h2v11H3zM13 2.500v11L6 8z', skip: 'M11 2.500h2v11h-2zM3 2.500v11L10 8z',
-} as const
-function Icon({ name }: { readonly name: keyof typeof icons }): ReactNode {
-  return <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={icons[name]} /></svg>
-}
+const RATES = [0.8, 1, 1.25, 1.5, 2]
 
-function QuestionBox({ state, onAsk, onCancel }: { readonly state: QuestionState; readonly onAsk: (text: string) => Promise<void>; readonly onCancel: () => void }): ReactNode {
+function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'onSound'>): ReactNode {
   const copy = useText()
-  const [draft, setDraft] = useState('')
-  const [busy, setBusy] = useState(false)
-  if (state !== 'typing') {
-    return (
-      <div className="dt2-wb-row">
-        <span className="dt2-wb-status" role="status">{state === 'sent' ? copy.thinking : copy.inChat}</span>
-        <button type="button" className="dt2-wb-btn" onClick={onCancel}>{state === 'sent' ? copy.cancel : copy.resume}</button>
-      </div>
-    )
-  }
-  const submit = async (): Promise<void> => {
-    const text = draft.trim()
-    if (!text || busy) return
-    setBusy(true)
-    try { await onAsk(text) } finally { setBusy(false) }
-  }
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (event: PointerEvent): void => { if (!root.current?.contains(event.target as Node)) setOpen(false) }
+    const escape = (event: globalThis.KeyboardEvent): void => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape) }
+  }, [open])
   return (
-    <form className="dt2-wb-row" data-dt2-wb-question="" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-      <input autoFocus className="dt2-wb-input" value={draft} maxLength={2000} placeholder={copy.questionPlaceholder} aria-label={copy.questionPlaceholder} onChange={(event) => setDraft(event.target.value)} />
-      <button type="submit" className="dt2-wb-btn dt2-wb-btn-primary" disabled={busy || !draft.trim()}>{copy.send}</button>
-      <button type="button" className="dt2-wb-btn" onClick={onCancel}>{copy.cancel}</button>
-    </form>
+    <div ref={root} className="dt2-wb-tune">
+      <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="tune" aria-expanded={open} aria-label={copy.tune} title={copy.tune} onClick={() => setOpen(!open)}><Icon name={sound ? 'tune' : 'mute'} /></button>
+      {open && (
+        <div className="dt2-wb-pop" role="group" aria-label={copy.tune}>
+          <div className="dt2-wb-pop-row">{copy.sound}
+            <div className="dt2-seg" data-at={sound ? 0 : 1}>
+              <button type="button" className="dt2-seg-item" aria-pressed={sound} onClick={() => { if (!sound) onSound() }}><Icon name="sound" size={16} />{copy.soundOn}</button>
+              <button type="button" className="dt2-seg-item" aria-pressed={!sound} onClick={() => { if (sound) onSound() }}><Icon name="mute" size={16} />{copy.soundOff}</button>
+            </div>
+          </div>
+          <div className="dt2-wb-pop-row">{copy.pace}
+            <div className="dt2-seg" data-at={view.pace === 'step' ? 1 : 0}>
+              {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => player.setPace(pace)}>{copy[pace]}</button>)}
+            </div>
+          </div>
+          <div className="dt2-wb-pop-row">{copy.speed}
+            <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, sound, question, onPlay, onSound, onAsk, onMore } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore } = props
   const copy = useText()
+  const [busy, setBusy] = useState(false)
   const { phase } = view
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
   const started = view.active >= 0
+  const asking = phase === 'interrupted'
+  const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
+  const mood = phase === 'playing' ? 'talk' : waitingNext || (asking && question === 'sent') ? 'think' : 'calm'
 
+  /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
-    if (phase === 'interrupted') return <QuestionBox state={question} onAsk={onAsk} onCancel={() => player.resume()} />
-    if (phase === 'asking') return <span className="dt2-wb-status" role="status">{copy.askFirst}</span>
-    if (phase === 'answered') return <button type="button" className="dt2-wb-btn dt2-wb-btn-primary" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
-    if (phase === 'done') return <span className="dt2-wb-status" role="status">{copy.done}</span>
+    if (phase === 'answered') return <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
+    if (phase === 'asking' || phase === 'done' || waitingNext) return null
     if (phase === 'part-end') {
-      if (view.hasNext) return <button type="button" className="dt2-wb-btn dt2-wb-btn-primary" data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}</button>
-      if (tutorRunning) return <span className="dt2-wb-status" role="status">{copy.preparingNext}</span>
-      return <button type="button" className="dt2-wb-btn dt2-wb-btn-primary" data-dt2-wb-act="more" onClick={onMore}>{copy.askPrep}</button>
+      return view.hasNext
+        ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}<Icon name="forward" /></button>
+        : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{copy.askPrep}</button>
     }
-    if (phase === 'playing') return <button type="button" className="dt2-wb-btn dt2-wb-btn-main" data-dt2-wb-act="pause" onClick={() => player.pause()}><Icon name="pause" />{copy.pause}</button>
-    return <button type="button" className="dt2-wb-btn dt2-wb-btn-primary dt2-wb-btn-main" data-dt2-wb-act="play" onClick={onPlay}><Icon name="play" />{started ? copy.resumePlay : copy.play}</button>
+    const playing = phase === 'playing'
+    return (
+      <>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
+        <button type="button" className={playing ? 'dt2-btn dt2-wb-round dt2-wb-pause' : 'dt2-btn dt2-btn-accent dt2-wb-round'} data-dt2-wb-act={playing ? 'pause' : 'play'} title={playing ? copy.pause : copy.resumePlay} aria-label={playing ? copy.pause : copy.resumePlay} onClick={playing ? () => player.pause() : onPlay}><Icon name={playing ? 'pause' : 'play'} size={22} /></button>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="skip" title={copy.skip} aria-label={copy.skip} onClick={() => player.skip()}><Icon name="next" /></button>
+      </>
+    )
   }
+  const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
+    : phase === 'asking' ? copy.askFirst : waitingNext ? copy.preparingNext : view.caption
 
   return (
-    <footer className="dt2-wb-controls" data-dt2-wb-phase={phase}>
-      <p className="dt2-wb-caption" aria-live="polite">{view.caption}</p>
-      <div className="dt2-wb-bar">
-        <div className="dt2-wb-row dt2-wb-bar-main">
-          {started && phase !== 'interrupted' && <button type="button" className="dt2-wb-btn dt2-wb-btn-icon" title={copy.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="back" /></button>}
-          {main()}
-          {(phase === 'playing' || (phase === 'paused' && started)) && <button type="button" className="dt2-wb-btn dt2-wb-btn-icon" title={copy.skip} aria-label={copy.skip} onClick={() => player.skip()}><Icon name="skip" /></button>}
-          {started && phase !== 'interrupted' && <button type="button" className="dt2-wb-btn" data-dt2-wb-act="interrupt" onClick={() => player.interrupt()}>{copy.interrupt}</button>}
+    <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>
+      {beat && !asking && <div className="dt2-wb-steps" aria-hidden="true">{beat.segment.steps.map((_, i) => <i key={i} data-on={i <= beat.index ? '' : undefined} />)}</div>}
+      {/* 讲完以后，板上的结尾卡已经说了，这里不再说一遍 */}
+      {(phase !== 'done' || asking) && (
+        <div className="dt2-wb-say">
+          <Orb mood={mood} size={36} />
+          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption ? undefined : ''}>{caption}</p>
         </div>
-        {/* 打字提问时把整行让给输入框 */}
-        {phase !== 'interrupted' && <div className="dt2-wb-row dt2-wb-bar-side">
-          {beat && <span className="dt2-wb-count">{copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>}
-          <select className="dt2-wb-select" aria-label={copy.pace} value={view.pace} onChange={(event) => player.setPace(event.target.value === 'step' ? 'step' : 'flow')}>
-            <option value="flow">{copy.flow}</option><option value="step">{copy.step}</option>
-          </select>
-          <select className="dt2-wb-select" aria-label={copy.speed} value={view.rate} onChange={(event) => player.setRate(Number(event.target.value))}>
-            {[0.8, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-          <button type="button" className="dt2-wb-btn" aria-pressed={sound} onClick={onSound}>{sound ? copy.sound : copy.soundOff}</button>
-        </div>}
-      </div>
+      )}
+      {asking && question === 'typing' && (
+        <div className="dt2-wb-raise" data-dt2-wb-question="">
+          <AnswerRow autoFocus placeholder={copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={async (text) => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }}>
+            <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => player.resume()}>{copy.cancel}</button>
+          </AnswerRow>
+        </div>
+      )}
+      {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.cancel : copy.resume}</button></div>}
+      {!asking && (
+        <div className="dt2-wb-bar">
+          <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
+          <div className="dt2-wb-main">{main()}</div>
+          <div className="dt2-wb-side">
+            {started && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
+            <Tune {...props} />
+          </div>
+        </div>
+      )}
     </footer>
   )
 }

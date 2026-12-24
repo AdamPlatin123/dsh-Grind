@@ -30,7 +30,7 @@ function measure(page) {
       }
       return { from, to, role: path.dataset.dt2EdgeRole ?? null, crossed: [...crossed] }
     })
-    const scroller = root.closest('.dt2-board')
+    const scroller = root.closest('[data-dt2-board-col], .dt2-mirror')
     return { kind: root.dataset.dt2Map, nodes, edges, canvas: svg && box(svg), overflow: scroller.scrollWidth - scroller.clientWidth }
   }, map)
 }

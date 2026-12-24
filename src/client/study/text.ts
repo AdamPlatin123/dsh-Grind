@@ -4,16 +4,19 @@ import type { Locale } from '../../model/schema.js'
 import { useLocale } from '../text.js'
 
 const zh = {
-  home: '主页', homeTitle: '学习', switchLabel: '学习模式', returnToChat: '回原对话',
+  home: '主页', switchLabel: '怎么学', returnToChat: '只看对话', show: { board: '看白板', chat: '看对话' },
+  hello: '今天想弄懂什么？', helloHint: '说一个主题，导师会在白板上边画边讲给你听。',
+  ideasLabel: '没想好？点一个试试', ideas: ['CPU 怎么从内存里取数', '为什么天空是蓝的', '导数到底在说什么'] as readonly string[],
+  lastTime: (when: string) => `上次学到这里，${when}`,
   modes: { teach: '教学', review: '复习考试' } satisfies Record<StudyMode, string>,
   modeHints: {
-    teach: '导师边讲边在白板上写，听不懂随时打断。',
-    review: '导师一次问一题，从你的回答里看出哪些会、哪些不会，最后排出学习路线。',
+    teach: '导师边讲边在白板上写写画画，听不懂随时举手打断。',
+    review: '导师一次问你一题，看出哪些会、哪些不会，最后排一条学习路线。',
   } satisfies Record<StudyMode, string>,
-  resumeHeading: '接着上次学', resume: '继续',
-  newHeading: '开始新的主题', topic: '想学什么', topicPlaceholder: '比如：CPU 是怎么从内存里取数据的',
-  background: '已经会什么（选填）', backgroundPlaceholder: '比如：会一点 Python，没学过计算机组成',
-  more: '学习目的、程度和时间（选填）', start: '开始', starting: '正在开始…',
+  resume: { teach: '接着听', start: '开始听', again: '再看一遍', answer: '去答题', route: '看学习路线' },
+  newHeading: '想弄懂点新的？', topic: '想学什么', topicPlaceholder: '想弄懂什么？比如：CPU 是怎么从内存里取数据的',
+  background: '已经会什么', backgroundPlaceholder: '比如：会一点 Python，没学过计算机组成',
+  more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
   startFailed: '没有开始成功，写好的内容还在，请再试一次。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
   pastHeading: '以前学过的', showAll: (count: number) => `显示全部 ${count} 个`, loadFailed: '学过的主题读不出来。', retry: '重试', loading: '正在读取…',
   reviewThis: '用这个主题做一次复习考试',
@@ -24,16 +27,19 @@ const zh = {
 }
 type StudyCopy = typeof zh
 const en: StudyCopy = {
-  home: 'Home', homeTitle: 'Learn', switchLabel: 'Learning mode', returnToChat: 'Back to chat',
+  home: 'Home', switchLabel: 'How to learn', returnToChat: 'Chat only', show: { board: 'Board', chat: 'Chat' },
+  hello: 'What do you want to understand today?', helloHint: 'Name a topic and the tutor will draw and explain it on the board.',
+  ideasLabel: 'Not sure yet? Try one of these', ideas: ['How a CPU reads from memory', 'Why the sky is blue', 'What a derivative really means'],
+  lastTime: (when) => `You stopped here ${when}`,
   modes: { teach: 'Teach', review: 'Review' },
   modeHints: {
     teach: 'The tutor talks while writing on the board. Interrupt whenever you are lost.',
     review: 'The tutor asks one question at a time, sees from your answers what you know and don’t, then plans a route.',
   },
-  resumeHeading: 'Pick up where you left off', resume: 'Continue',
-  newHeading: 'Start a new topic', topic: 'What to learn', topicPlaceholder: 'e.g. how a CPU reads data from memory',
-  background: 'What you already know (optional)', backgroundPlaceholder: 'e.g. some Python, no computer architecture',
-  more: 'Purpose, level and time (optional)', start: 'Start', starting: 'Starting…',
+  resume: { teach: 'Keep listening', start: 'Start listening', again: 'Watch again', answer: 'Answer questions', route: 'See your route' },
+  newHeading: 'Curious about something new?', topic: 'What to learn', topicPlaceholder: 'What do you want to understand? e.g. how a CPU reads data from memory',
+  background: 'What you already know', backgroundPlaceholder: 'e.g. some Python, no computer architecture',
+  more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
   startFailed: 'That did not start. Your text is still here, so please try again.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
   pastHeading: 'Earlier topics', showAll: (count) => `Show all ${count}`, loadFailed: 'Could not load your topics.', retry: 'Retry', loading: 'Loading…',
   reviewThis: 'Review this topic',
@@ -61,6 +67,13 @@ export function progressText(copy: StudyCopy, topic: StudyTopic): string {
   if (review.phase === 'ready-for-blueprint') return copy.noRoute
   const separator = copy === zh ? '，' : ', '
   return (review.answered === 0 ? copy.notAnswered : copy.answered(review.answered)) + (review.pending ? separator + copy.pending : '')
+}
+
+/** 主页大按钮上的字：点下去会发生什么就写什么。 */
+export function resumeText(copy: StudyCopy, { mode, teach, review }: StudyTopic): string {
+  const { resume } = copy
+  if (mode === 'teach') return teach?.finished ? resume.again : teach?.at ? resume.teach : resume.start
+  return review && review.phase !== 'intake' && review.phase !== 'diagnosing' ? resume.route : resume.answer
 }
 
 /** 今天、昨天带上钟点，更早的只写日期，不是今年的写上年份。 */

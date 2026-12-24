@@ -571,6 +571,10 @@ try {
   })
   const apiJson = await readJsonSafe(apiRes)
 
+  // 宿主的「预览版说明」弹窗出现得早晚不定，出现了就关掉
+  await cdp.evaluate(`void setInterval(() => [...document.querySelectorAll('[role="dialog"] button')]
+    .find((el) => /^(Continue|继续)$/.test(el.textContent.trim()))?.click(), 150)`)
+
   // 打开左栏插件主面板
   const openedPanel = await cdp.evaluate(`(() => {
     const btn = [...document.querySelectorAll('button, [role="button"]')]
@@ -617,9 +621,9 @@ try {
 
   // 提交目标，启动诊断（intake -> map -> ask Q1 -> 助手结束回合）
   await cdp.evaluate(`(() => {
-    const input = document.querySelector('[data-dt2-form="new-topic"] input[name="topic"]');
+    const input = document.querySelector('[data-dt2-form="new-topic"] [name="topic"]');
     if (!input) throw new Error('goal input missing');
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set;
     setter.call(input, 'Learn HTTP caching');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelector('[data-dt2-form="new-topic"] input[name="mode"][value="review"]').click();
@@ -786,18 +790,22 @@ try {
       btn?.click();
     })()`)
     await waitFor(
-      'Boolean(document.querySelector(\'[data-dt2-concept="http-requests"][data-dt2-status="gap"]\') && document.querySelector(\'[data-dt2-concept="saved-copy"][data-dt2-status="partial"] [data-dt2-choice-downgraded]\'))',
+      'Boolean(document.querySelector(\'[data-dt2-node="http-requests"][data-dt2-node-status="gap"]\') && document.querySelector(\'[data-dt2-node="saved-copy"][data-dt2-node-status="partial"]\'))',
       'Q1 gap and Q2 choice downgraded to partial on whiteboard',
       30_000,
     )
+    // 答题时白板只留题目和地图，点地图上的知识点看问答
+    await clickSelector('[data-dt2-node="saved-copy"]')
+    await waitFor('Boolean(document.querySelector("[data-dt2-map-panel=concept] [data-dt2-evidence-answer]"))', 'saved-copy panel', 5_000)
     boardState = await cdp.evaluate(`(() => {
-      const card = document.querySelector('[data-dt2-concept="saved-copy"]');
+      const node = document.querySelector('[data-dt2-node="saved-copy"]');
+      const card = document.querySelector('[data-dt2-map-panel="concept"]');
       return {
-        q1Gap: Boolean(document.querySelector('[data-dt2-concept="http-requests"][data-dt2-status="gap"]')),
-        q2Partial: card?.getAttribute('data-dt2-status') === 'partial',
+        q1Gap: Boolean(document.querySelector('[data-dt2-node="http-requests"][data-dt2-node-status="gap"]')),
+        q2Partial: node?.getAttribute('data-dt2-node-status') === 'partial',
         q2DowngradeNote: Boolean(card?.querySelector('[data-dt2-choice-downgraded]')),
         q2Quote: (card?.querySelector('[data-dt2-evidence-answer]')?.textContent || '').trim(),
-        shownCount: document.querySelectorAll('[data-dt2-status=shown]').length,
+        shownCount: document.querySelectorAll('[data-dt2-node-status=shown]').length,
       };
     })()`)
     await sleep(800)

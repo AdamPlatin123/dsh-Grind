@@ -14,6 +14,7 @@ import { StatusGlyph } from '../board/graph-view.js'
 import type { ConceptView } from '../../model/derive.js'
 import type { Edge } from '../../model/schema.js'
 import { blockedNoteLabel, fieldLabel, fill, statusLabel, useText } from '../text.js'
+import { Icon } from '../ui/icons.js'
 import { EvidenceItem } from './concept-card.js'
 import { Fact, LessonWhy } from './lesson-why.js'
 import type { MapLink } from './map-link.js'
@@ -54,7 +55,7 @@ export function MapPanel(props: MapPanelProps): ReactNode {
 
   const keepFocus = (): void => panelRef.current?.focus({ preventScroll: true })
   const close = (
-    <button type="button" className="dt2-btn" data-dt2-action="close-panel" onClick={onClose}>{copy.close}</button>
+    <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="close-panel" aria-label={copy.close} title={copy.close} onClick={onClose}><Icon name="close" /></button>
   )
   const shell = {
     ref: panelRef,

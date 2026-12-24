@@ -1,8 +1,9 @@
 /**
- * 大纲表格（样稿 B「仪器」的课程大纲）：表头和模块行。列宽固定，内容放不下就换行，不撑宽表格。
+ * 学习路线：一条从上往下走的路，每个模块换一支笔。DOM 还是表格（读屏能按行列读），样子全靠样式，表头只给读屏听。
+ * 列宽固定，内容放不下就换行，不撑宽。
  * 课的行在 `outline-lesson.tsx`，编辑用的格子在 `outline-cells.tsx`。
  *
- * - 编号 `M01` / `1.1` 和时长用等宽数字。每课第二行横跨课时到最右一列，写这课的目标
+ * - 编号 `1` / `1.1` 和时长用等宽数字。每课第二行横跨课时到最右一列，写这课的目标
  *   （纠正误解的课写在这里），两行之间没有分隔线，悬停时一起变色。
  * - 查看模式四列：编号、课时、知识点、时长。没写目标的课没有第二行。课名和知识点标签能点，和地图联动。
  * - 编辑模式三列：去掉知识点列，把宽度让给课名输入框；知识点标签和上移、下移、删除放进第二行。
@@ -68,9 +69,9 @@ export function OutlineTable({ modules, concepts, edges, edit, link }: {
       {modules.map((mod, mi) => {
         const code = moduleCode(mi)
         return (
-          <tbody key={mod.id} data-dt2-module={mod.id}>
+          <tbody key={mod.id} className={`dt2-tone-${mi % 4}`} data-dt2-module={mod.id}>
             <tr className="dt2-ol-mod-row">
-              <th scope="rowgroup" className="dt2-ol-code"><span className="dt2-ol-mod-code">{code}</span></th>
+              <th scope="rowgroup" className="dt2-ol-code"><span className="dt2-ol-mod-code">{mi + 1}</span></th>
               <td colSpan={columns - 2} className="dt2-ol-mod-title">
                 {edit ? (
                   <div className="dt2-ol-mod-edit">
@@ -96,10 +97,11 @@ export function OutlineTable({ modules, concepts, edges, edit, link }: {
               <td className="dt2-ol-min">{durationLabel(copy, moduleMinutes(mod))}</td>
             </tr>
             <RowError id={mod.id} edit={edit} columns={columns} />
-            {mod.lessons.map((lesson) => (
+            {mod.lessons.map((lesson, li) => (
               <LessonRows
                 key={lesson.id}
                 lesson={lesson}
+                last={li === mod.lessons.length - 1}
                 route={routeById.get(lesson.id)!}
                 lessons={lessons}
                 modules={modules}

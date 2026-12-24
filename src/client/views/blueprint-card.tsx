@@ -13,6 +13,7 @@ import { useEffect } from 'react'
 
 import { refreshGoal, useGoalState } from '../goal-store.js'
 import { STYLES } from '../styles.js'
+import { Cover } from '../ui/cover.js'
 import type { Copy } from '../text.js'
 import { countLabel, durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
 import type { BlueprintCard } from './toolview-helpers.js'
@@ -86,10 +87,11 @@ export function BlueprintCardBody(props: BlueprintCardBodyProps): ReactNode {
   ].join(' · ')
   return frame(
     <>
+      <Cover title={view?.goal.text ?? ''} />
       <p className="dt2-bp-title" data-dt2-blueprint-title="">{title}</p>
       <p className="dt2-muted">{note}</p>
       {onOpenBoard && (
-        <button type="button" className="dt2-btn-link" data-dt2-action="open-board" onClick={onOpenBoard}>
+        <button type="button" className="dt2-btn" data-dt2-action="open-board" onClick={onOpenBoard}>
           {copy.viewOnBoard}
         </button>
       )}

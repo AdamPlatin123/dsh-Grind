@@ -219,10 +219,13 @@ for (const locale of ['zh', 'en'] as const) {
     const minutes = (m: number) => esc(fill(copy.durationM, { m }))
 
     it('shows the drafting line when no answer is awaiting judgment', () => {
-      expect(outline(goalView([]), locale)).toBe(
-        `<section class="dt2-outline" data-dt2-outline="ready-for-blueprint"><h2 class="dt2-title">${esc(copy.outlineTitle)}</h2>`
-        + `<p class="dt2-ol-drafting dt2-pulse" role="status">${esc(copy.outlineDrafting)}</p></section>`,
-      )
+      const html = outline(goalView([]), locale)
+      expect(html).toContain('data-dt2-outline="ready-for-blueprint"')
+      expect(html).toContain(`>${esc(copy.outlineTitle)}</h2>`)
+      expect(html).toContain(`data-dt2-drafting="">${esc(copy.outlineDrafting)}</span>`)
+      expect(html).toContain('role="status"')
+      expect(html).toContain('dt2-building')
+      expect(html).not.toContain('<button')
     })
 
     it('shows review of the last answer before drafting, with a draft notice taking precedence', () => {
@@ -236,13 +239,13 @@ for (const locale of ['zh', 'en'] as const) {
         },
       }
       const html = outline(waiting, locale)
-      expect(html).toContain(`role="status">${esc(copy.outlineReviewing)}</p>`)
+      expect(html).toContain(`data-dt2-drafting="">${esc(copy.outlineReviewing)}</span>`)
       expect(html).not.toContain(esc(copy.outlineDrafting))
 
       const notice = renderToStaticMarkup(
         <OutlineSection sessionId="sess-1" view={waiting} link={IDLE} draftNotice={copy.draftNotPrompted} />,
       )
-      expect(notice).toContain(`data-dt2-draft-notice="">${esc(copy.draftNotPrompted)}</p>`)
+      expect(notice).toContain(`data-dt2-draft-notice="">${esc(copy.draftNotPrompted)}</span>`)
       expect(notice).not.toContain(esc(copy.outlineReviewing))
       expect(notice).not.toContain(esc(copy.outlineDrafting))
       expect(notice).not.toContain('data-dt2-action="request-draft"')
@@ -254,15 +257,15 @@ for (const locale of ['zh', 'en'] as const) {
         <OutlineSection sessionId="sess-1" view={goalView([])} link={IDLE} tutorRunning={false} draftNotice={draftNotice} />,
       )
       const html = idle(null)
-      expect(html).toContain(`<p class="dt2-ol-drafting" role="status" data-dt2-draft-idle="">${esc(copy.outlineNotDrafted)}</p>`)
-      expect(html).not.toContain('dt2-pulse')
+      expect(html).toContain(`data-dt2-draft-idle="">${esc(copy.outlineNotDrafted)}</span>`)
+      expect(html).not.toContain('dt2-building')
       expect(html).not.toContain(esc(copy.outlineDrafting))
       expect(openTag(html, 'button', 'data-dt2-action="request-draft"')).not.toContain('disabled')
       expect(html).toContain(`>${esc(copy.requestDraft)}</button>`)
-      if (locale === 'zh') expect([copy.outlineNotDrafted, copy.requestDraft]).toEqual(['导师还没有起草学习路线。', '请导师起草'])
+      if (locale === 'zh') expect([copy.outlineNotDrafted, copy.requestDraft]).toEqual(['导师还没有排路线。', '请导师排路线'])
       // 有说明时先显示说明，按钮照样给
       const noticed = idle(copy.draftNotPrompted)
-      expect(noticed).toContain(`data-dt2-draft-notice="">${esc(copy.draftNotPrompted)}</p>`)
+      expect(noticed).toContain(`data-dt2-draft-notice="">${esc(copy.draftNotPrompted)}</span>`)
       expect(noticed).not.toContain(esc(copy.outlineNotDrafted))
       expect(noticed).toContain('data-dt2-action="request-draft"')
       // 白板把运行状态一路传下来
@@ -280,8 +283,8 @@ for (const locale of ['zh', 'en'] as const) {
         ? '草稿 v1 · 导师起草 · 2 个模块 3 课 · 约 2 小时 25 分'
         : 'Draft v1 · Drafted by the tutor · 2 modules, 3 lessons · about 2 h 25 min')
       expect(html).toContain(meta(...header))
-      expect(html).toContain('<span class="dt2-ol-mod-code">M01</span>')
-      expect(html).toContain('<span class="dt2-ol-mod-code">M02</span>')
+      expect(html).toContain('<span class="dt2-ol-mod-code">1</span>')
+      expect(html).toContain('<span class="dt2-ol-mod-code">2</span>')
       expect(html.indexOf('data-dt2-module="m-lists"')).toBeLessThan(html.indexOf('data-dt2-module="m-loops"'))
       expect(html).toContain(`class="dt2-ol-mod-title">${rich('列表基础')}</td><td class="dt2-ol-min">${esc(durationLabel(copy, 85))}</td>`)
       expect(html).toContain(`class="dt2-ol-mod-title">${rich('循环')}</td><td class="dt2-ol-min">${esc(durationLabel(copy, 60))}</td>`)
@@ -289,7 +292,7 @@ for (const locale of ['zh', 'en'] as const) {
       expect(html).toContain('<colgroup><col class="dt2-ol-col-code"/><col/><col class="dt2-ol-col-tags"/><col class="dt2-ol-col-min"/></colgroup>')
       expect(html.match(/<th scope="col"/g)).toHaveLength(4)
       const index = lessonRows(html, 'l-index')
-      expect(index.first).toMatch(/<td class="dt2-ol-code" rowspan="2">1\.1<\/td>/i)
+      expect(index.first).toMatch(/<td class="dt2-ol-code" rowspan="2"><span class="dt2-ol-no">1\.1<\/span><\/td>/i)
       expect(index.first).toContain(
         lessonTitle('下标从 0 开始')
         + '<td><button type="button" class="dt2-ol-tag" data-dt2-concept-tag="list-index" aria-pressed="false">列表下标</button></td>'
@@ -301,7 +304,7 @@ for (const locale of ['zh', 'en'] as const) {
       // 没写目标的课只有一行，不留空行
       const loop = lessonRows(html, 'l-for')
       expect(loop.first).toContain(
-        `<td class="dt2-ol-code">2.1</td>${lessonTitle('用 for 遍历列表')}`,
+        `<td class="dt2-ol-code"><span class="dt2-ol-no">2.1</span></td>${lessonTitle('用 for 遍历列表')}`,
       )
       expect(loop.second).toBeNull()
       // 没有选中时，没有高亮，也没有「为什么排在这里」
@@ -318,7 +321,7 @@ for (const locale of ['zh', 'en'] as const) {
       const html = outline(goalView([V1]), locale, {}, linkTo({ kind: 'lesson', id: 'l-index' }))
       const { first, second } = lessonRows(html, 'l-index')
       expect(first).toContain('class="dt2-ol-lesson dt2-ol-joined dt2-ol-linked dt2-ol-picked" data-dt2-lesson="l-index" data-dt2-linked=""')
-      expect(first).toMatch(/<td class="dt2-ol-code" rowspan="3">1\.1<\/td>/i)
+      expect(first).toMatch(/<td class="dt2-ol-code" rowspan="3"><span class="dt2-ol-no">1\.1<\/span><\/td>/i)
       expect(first).toContain(lessonTitle('下标从 0 开始', true))
       expect(second).toContain('class="dt2-ol-lesson-goal dt2-ol-joined dt2-ol-linked dt2-ol-picked"')
       const why = html.slice(html.indexOf('data-dt2-lesson-why="l-index"'), html.indexOf('data-dt2-lesson="l-methods"'))
@@ -329,7 +332,8 @@ for (const locale of ['zh', 'en'] as const) {
       expect(why).toContain(`<dt>${esc(copy.prerequisitesLabel)}</dt><dd>${esc(copy.whyNoPrerequisites)}</dd>`)
       expect(why).toContain(`<dt>${esc(copy.whyLeadsTo)}</dt>`)
       expect(why).toContain(`<span class="dt2-mono">2.1</span> ${rich('用 for 遍历列表')}`)
-      expect(why).toContain(`data-dt2-action="show-on-map">${esc(copy.showOnMap)}</button>`)
+      expect(visibleText(why)).toContain(esc(copy.showOnMap))
+      expect(why).toContain('data-dt2-action="show-on-map"')
       expect(html.match(/data-dt2-lesson-why=/g)).toHaveLength(1)
 
       // 编辑时只跟着高亮，课名仍是输入框，标签不能点，也不展开说明
@@ -474,11 +478,13 @@ for (const locale of ['zh', 'en'] as const) {
       const actions = [...html.matchAll(/data-dt2-action="([^"]+)"/g)].map((m) => m[1])
       expect(actions).toEqual(['select-lesson', 'select-lesson'])
       expect(html).toContain('data-dt2-history=""')
-      // 原来放按钮的地方说清楚接下来能做什么；看历史版本时和草稿阶段都不显示
-      expect(html).toContain(`data-dt2-confirmed-note="">${esc(copy.confirmedNote)}</p>`)
-      expect(html.indexOf('data-dt2-confirmed-note')).toBeGreaterThan(html.indexOf('</table>'))
-      expect(outline(goalView([V1, V2], 'confirmed'), locale, { viewing: V1 })).not.toContain('data-dt2-confirmed-note')
-      expect(outline(goalView([V1, V2]), locale)).not.toContain('data-dt2-confirmed-note')
+      // 接下来做什么写在最上面的结果卡里：去白板上听课。草稿阶段没有这张卡
+      const board = (view: GoalView): string => renderToStaticMarkup(<GoalBoard sessionId="sess-1" view={view} />)
+      const confirmed = board(goalView([V1, V2], 'confirmed'))
+      expect(confirmed).toContain(`data-dt2-confirmed-note="">${esc(copy.confirmedNote)}</p>`)
+      expect(confirmed).toContain(`data-dt2-action="go-teach">${esc(copy.goTeach)}</button>`)
+      expect(confirmed.indexOf('data-dt2-action="go-teach"')).toBeLessThan(confirmed.indexOf('data-dt2-outline='))
+      expect(board(goalView([V1, V2]))).not.toMatch(/data-dt2-confirmed-note|data-dt2-action="go-teach"/)
     })
 
     it('renders inline code in titles, goals and version notes, and keeps the raw text in edit inputs', () => {
@@ -527,10 +533,10 @@ for (const locale of ['zh', 'en'] as const) {
       expect(openTag(html, 'button', 'data-dt2-version="1"')).toContain('aria-current="true"')
     })
 
-    it('sits between the concept map and the concept groups on the board, with no empty or leftover text', () => {
+    it('sits between the result and the concept map on the board, with no empty or leftover text', () => {
       setLocale(locale)
       const html = renderToStaticMarkup(<GoalBoard sessionId="sess-1" view={goalView([V1, V2])} />)
-      const order = ['data-dt2-result-counts', 'data-dt2-map="graph"', 'data-dt2-outline="blueprint-draft"', 'data-dt2-result-groups']
+      const order = ['data-dt2-result-counts', 'data-dt2-outline="blueprint-draft"', 'data-dt2-map="graph"', 'data-dt2-result-groups']
         .map((m) => html.indexOf(m))
       expect(order.every((p) => p > 0)).toBe(true)
       expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -565,8 +571,8 @@ for (const locale of ['zh', 'en'] as const) {
       }))
       const title = [`${copy.bpCardDraft} v1`, outlineCountsLabel(copy, 4, 13), durationLabel(copy, 500, true)].join(' · ')
       expect(title).toBe(locale === 'zh'
-        ? '大纲草稿 v1 · 4 个模块 13 课 · 约 8 小时 20 分'
-        : 'Outline draft v1 · 4 modules, 13 lessons · about 8 h 20 min')
+        ? '学习路线 v1 · 4 个模块 13 课 · 约 8 小时 20 分'
+        : 'Learning route v1 · 4 modules, 13 lessons · about 8 h 20 min')
       expect(html).toContain('data-dt2-blueprint-card="saved"')
       expect(html).toContain(`data-dt2-blueprint-title="">${esc(title)}</p>`)
       expect(html).toContain(`<p class="dt2-muted">${esc(copy.bpCardNote)}</p>`)

@@ -8,9 +8,11 @@ import { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
 import { silentVoice, systemVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
+import { Icon } from '../../ui/icons.js'
 import { Board } from './board.js'
 import { Controls } from './controls.js'
 import type { QuestionState } from './controls.js'
+import { Hero } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
 
@@ -26,13 +28,13 @@ function StartForm({ prefill, onStart }: { readonly prefill: Prefill | undefined
     try { await onStart(topic.trim(), background.trim()) } finally { setBusy(false) }
   }
   return (
-    <form className="dt2-wb-start" data-dt2-wb-start="" onSubmit={(event) => { void submit(event) }}>
-      <h2 className="dt2-wb-start-title">{copy.startTitle}</h2>
-      <p className="dt2-wb-muted">{copy.startHint}</p>
-      <label className="dt2-wb-field">{copy.topic}<input className="dt2-wb-input" name="topic" value={topic} maxLength={300} placeholder={copy.topicPlaceholder} onChange={(event) => setTopic(event.target.value)} /></label>
-      <label className="dt2-wb-field">{copy.background}<input className="dt2-wb-input" name="background" value={background} maxLength={500} placeholder={copy.backgroundPlaceholder} onChange={(event) => setBackground(event.target.value)} /></label>
-      <button type="submit" className="dt2-wb-btn dt2-wb-btn-primary" disabled={busy || !topic.trim()}>{busy ? copy.starting : copy.start}</button>
-    </form>
+    <Hero topic={topic} title={copy.startTitle} say={copy.startHint}>
+      <form className="dt2-wb-start" data-dt2-wb-start="" onSubmit={(event) => { void submit(event) }}>
+        <label className="dt2-wb-field">{copy.topic}<input className="dt2-input" name="topic" value={topic} maxLength={300} placeholder={copy.topicPlaceholder} onChange={(event) => setTopic(event.target.value)} /></label>
+        <label className="dt2-wb-field">{copy.background}<input className="dt2-input" name="background" value={background} maxLength={500} placeholder={copy.backgroundPlaceholder} onChange={(event) => setBackground(event.target.value)} /></label>
+        <button type="submit" className="dt2-btn dt2-btn-accent dt2-btn-lg" disabled={busy || !topic.trim()}>{busy ? copy.starting : copy.start}</button>
+      </form>
+    </Hero>
   )
 }
 
@@ -57,9 +59,12 @@ export interface StageProps {
   /** 这个主题已经做过复习考试时，开课表单先填好它的主题和背景。 */
   readonly prefill?: Prefill | undefined
   readonly onStarted?: () => void
+  /** 讲完以后去复习考试，或者回主页。 */
+  readonly onReview?: () => void
+  readonly onHome?: () => void
 }
 
-export function Stage({ api, signal, prefill, onStarted }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -138,7 +143,7 @@ export function Stage({ api, signal, prefill, onStarted }: StageProps): ReactNod
     else play()
   }
 
-  if (!reply) return loadFailed ? <div className="dt2-wb-empty"><p>{copy.loadFailed}</p><button type="button" className="dt2-wb-btn" onClick={refresh}>{copy.retry}</button></div> : <div className="dt2-wb-empty" />
+  if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : <div className="dt2-wb-stage" />
   if (!lecture) {
     return (
       <div className="dt2-wb-stage">
@@ -149,26 +154,35 @@ export function Stage({ api, signal, prefill, onStarted }: StageProps): ReactNod
   }
   if (view.phase === 'empty') {
     return (
-      <div className="dt2-wb-empty" data-dt2-wb-phase="empty">
-        <h2 className="dt2-wb-start-title">{lecture.lecture.topic}</h2>
-        <p className="dt2-wb-muted" role="status">{reply.prompted === false ? copy.noAgent : running ? copy.preparing : copy.idle}</p>
-        {!running && reply.prompted !== false && <button type="button" className="dt2-wb-btn dt2-wb-btn-primary" onClick={() => { void act(() => api.more()) }}>{copy.askPrep}</button>}
+      <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : running ? copy.preparing : copy.idle} building={running} mood={running ? 'think' : 'calm'} data-dt2-wb-phase="empty">
+        {!running && reply.prompted !== false && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={() => { void act(() => api.more()) }}>{copy.askPrep}</button>}
+      </Hero>
+    )
+  }
+  const toggleSound = (): void => {
+    // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
+    if (!sound) voice.current = null
+    setSound(!sound)
+    setNotice(null)
+    void applyVoice(!sound)
+  }
+  if (view.active < 0) {
+    return (
+      <div className="dt2-wb-stage">
+        <Hero topic={lecture.lecture.topic} say={copy.ready} data-dt2-wb-phase={view.phase}>
+          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" onClick={play}><Icon name="play" />{copy.play}</button>
+          <button type="button" className="dt2-btn dt2-btn-quiet dt2-hero-sound" aria-pressed={sound} onClick={toggleSound}><Icon name={sound ? 'sound' : 'mute'} size={16} />{sound ? copy.withSound : copy.withoutSound}</button>
+        </Hero>
+        {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
       </div>
     )
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} topic={lecture.lecture.topic} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
-      {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} question={question} onPlay={play}
-        onSound={() => {
-          // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
-          if (!sound) voice.current = null
-          setSound(!sound)
-          setNotice(null)
-          void applyVoice(!sound)
-        }}
+        onSound={toggleSound}
         onAsk={async (text) => { if (await act(() => api.question(text))) setQuestion('sent') }}
         onMore={() => { void act(() => api.more()) }}
       />

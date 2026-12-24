@@ -76,7 +76,7 @@ export function GraphView({ result, nodes, onPick }: {
       <button
         key={id}
         type="button"
-        className="dt2-node"
+        className={`dt2-node dt2-status-${node.status}`}
         style={box && { left: box.x, top: box.y, width: box.width, height: box.height }}
         title={node.label}
         aria-label={node.description}

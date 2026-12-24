@@ -1,60 +1,74 @@
-/** 主页和顶栏的样式。颜色取宿主主题变量，跟着深浅色变；强调色只有一个蓝。 */
-const LINE = 'var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.28))'
-const BG = 'var(--dsw-alias-bg-base, #ffffff)'
-const HOVER = 'var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.08))'
-const TEXT = 'var(--dsw-alias-label-primary, #1f2328)'
-const MUTED = 'var(--dsw-alias-label-secondary, #636c76)'
-const ACCENT = '#3b6cf6'
-
+/** 主页和顶栏的样式。颜色、按钮、滑块和封面在 `../ui/styles.ts`，这里只管排版。 */
 export const STUDY_STYLES = `
-.dt2-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 0.5px solid ${LINE}; }
-.dt2-bar-title { flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dt2-bar .dt2-btn { flex: none; white-space: nowrap; transition: background-color 150ms; }
-.dt2-bar .dt2-btn:hover { background: ${HOVER}; }
-.dt2-switch { flex: none; display: flex; padding: 2px; border-radius: 8px; background: ${HOVER}; }
-.dt2-switch-btn { min-height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: ${MUTED}; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: background-color 150ms, color 150ms; }
-.dt2-switch-btn:hover { color: ${TEXT}; }
-.dt2-switch-btn[aria-pressed="true"] { background: ${ACCENT}; color: #ffffff; font-weight: 600; }
-.dt2-shell-narrow .dt2-bar { flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px; }
-.dt2-shell-narrow .dt2-bar-title { order: 1; flex-basis: 100%; }
-.dt2-shell-narrow .dt2-switch { margin-left: auto; }
+.dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px; border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
+.dt2-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dt2-bar-left .dt2-art { flex: none; width: 44px; height: 30px; border-radius: 8px; }
+.dt2-bar-title { min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt2-bar-right { display: flex; justify-content: flex-end; gap: 8px; }
+@container dt2-shell (max-width: 640px) {
+  .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; }
+  .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; }
+}
 
-.dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: ${BG}; color: ${TEXT}; font-size: 14px; line-height: 1.6; }
-.dt2-home *, .dt2-home *::before { box-sizing: border-box; }
-.dt2-home-body { max-width: 688px; margin: 0 auto; padding: 40px 24px 64px; display: flex; flex-direction: column; gap: 40px; }
-.dt2-home-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; }
-.dt2-home-h { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
-.dt2-home-meta { margin: 0; color: ${MUTED}; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt2-home-resume { display: flex; align-items: center; gap: 24px; padding: 18px 20px; border: 0.5px solid ${LINE}; border-radius: 10px; }
-.dt2-home-resume > div { flex: 1 1 0; min-width: 0; }
-.dt2-home-resume .dt2-home-meta { white-space: normal; }
-.dt2-home-name { margin: 0 0 2px; font-size: 17px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.dt2-home .dt2-btn { min-height: 36px; padding: 0 18px; border-radius: 8px; font-size: 14px; }
-.dt2-home .dt2-btn:not(.dt2-btn-accent):hover { background: ${HOVER}; }
-.dt2-home-form { display: flex; flex-direction: column; gap: 16px; }
-.dt2-home-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.dt2-home-input { width: 100%; height: 38px; padding: 0 12px; border: 0.5px solid ${LINE}; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; }
-.dt2-home-input::placeholder { color: ${MUTED}; opacity: 0.8; }
-.dt2-home-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.dt2-home-mode { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px; border: 0.5px solid ${LINE}; border-radius: 10px; cursor: pointer; transition: background-color 150ms, border-color 150ms; }
-.dt2-home-mode:hover { background: ${HOVER}; }
-.dt2-home-mode input { position: absolute; opacity: 0; pointer-events: none; }
-.dt2-home-mode b { font-size: 14px; font-weight: 600; }
-.dt2-home-mode span { color: ${MUTED}; font-size: 13px; }
-.dt2-home-mode:has(input:checked) { border-color: ${ACCENT}; box-shadow: inset 0 0 0 1px ${ACCENT}; }
-.dt2-home-mode:has(input:checked) b { color: ${ACCENT}; }
-.dt2-home-more summary { width: fit-content; color: ${MUTED}; font-size: 13px; cursor: pointer; }
-.dt2-home-more[open] summary { margin-bottom: 12px; }
-.dt2-home-more > div { display: flex; flex-direction: column; gap: 12px; }
-.dt2-home-submit { display: flex; align-items: center; gap: 12px; }
-.dt2-home-list { margin: 0; padding: 0; list-style: none; border-top: 0.5px solid ${LINE}; }
-.dt2-home-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; width: 100%; padding: 11px 8px; border: 0; border-bottom: 0.5px solid ${LINE}; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms; }
-.dt2-home-row:hover { background: ${HOVER}; }
-.dt2-home-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt2-home-row .dt2-home-meta:last-child { grid-column: 1 / -1; }
-.dt2-home-all { margin-top: 12px; }
-:is(.dt2-bar, .dt2-home) :is(button, summary):focus-visible, .dt2-home-mode:has(input:focus-visible) { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
-.dt2-home-input:focus { outline: 1.5px solid ${ACCENT}; outline-offset: -1px; }
-@media (max-width: 560px) { .dt2-home-resume { flex-wrap: wrap; gap: 14px; } .dt2-home-body { padding-top: 24px; gap: 32px; } }
-@media (prefers-reduced-motion: reduce) { :is(.dt2-bar, .dt2-home) * { transition: none; } }
+.dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: var(--dt2-bg); container: dt2-home / inline-size; }
+.dt2-home-body { max-width: 976px; margin: 0 auto; padding: 32px 32px 80px; display: flex; flex-direction: column; gap: 48px; }
+.dt2-home-body[data-first="true"] { max-width: 760px; min-height: 100%; justify-content: center; }
+.dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.dt2-home-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--dt2-coral-tint); }
+
+.dt2-home-hello { display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; text-align: center; }
+.dt2-home-title { margin: 18px 0 0; font-size: 32px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+.dt2-home-sub { margin: 8px 0 0; color: var(--dt2-muted); font-size: 15px; }
+
+/* 接着上次学：整张卡就是封面的延伸 */
+.dt2-resume { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); min-height: 296px; border-radius: 28px; overflow: hidden; background: linear-gradient(120deg, var(--dt2-art-0), var(--dt2-art-1)); }
+.dt2-resume-art { order: 1; background: none; }
+.dt2-resume-art svg { position: absolute; inset: 0; }
+.dt2-resume-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 32px 8px 32px 40px; }
+.dt2-resume-when, .dt2-resume-at { margin: 0; color: var(--dt2-art-4); font-size: 13px; }
+.dt2-resume-at { display: flex; align-items: center; gap: 6px; margin-bottom: 24px; font-size: 14px; }
+.dt2-resume-at svg { flex: none; }
+.dt2-resume-title { margin: 6px 0 10px; font-size: 28px; font-weight: 600; line-height: 1.32; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* 说一个新主题：和宿主的输入框一个样子 */
+.dt2-composer { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 8px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); transition: box-shadow 240ms; }
+.dt2-composer:hover { box-shadow: var(--dt2-lift-3); }
+.dt2-composer:focus-within { box-shadow: 0 0 0 1.5px var(--dt2-accent), 0 16px 40px -16px rgba(65, 118, 230, 0.4); }
+.dt2-composer-text { display: block; width: 100%; field-sizing: content; min-height: 56px; max-height: 140px; padding: 14px 14px 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.6; resize: none; }
+.dt2-composer .dt2-composer-text:focus-visible { outline: none; }
+.dt2-composer-text::placeholder, .dt2-input::placeholder { color: var(--dt2-faint); opacity: 1; }
+.dt2-composer-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 4px 12px 14px; animation: dt2-unfold 260ms var(--dt2-out); }
+.dt2-home-field { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
+.dt2-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dt2-composer-bar .dt2-btn { border-radius: 12px; min-height: 36px; }
+.dt2-composer-go { margin-left: auto; padding: 0 22px; font-size: 14px; }
+.dt2-composer-hint { margin: 12px 14px 0; color: var(--dt2-muted); font-size: 13px; animation: dt2-unfold 260ms var(--dt2-out); }
+@keyframes dt2-unfold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+.dt2-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
+.dt2-ideas-h { grid-column: 1 / -1; margin: 0; color: var(--dt2-muted); font-size: 13px; }
+.dt2-idea, .dt2-book { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 200ms var(--dt2-out); }
+.dt2-idea:active, .dt2-book:active { transform: scale(0.98); }
+.dt2-idea .dt2-art, .dt2-book .dt2-art { width: 100%; aspect-ratio: 8 / 5; border-radius: 18px; transition: box-shadow 260ms, transform 260ms var(--dt2-out); }
+.dt2-idea > span:last-child { margin: 10px 4px 0; font-weight: 500; line-height: 1.45; }
+@media (hover: hover) and (pointer: fine) { :is(.dt2-idea, .dt2-book):hover .dt2-art { transform: translateY(-3px); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--dt2-art-4) 50%, transparent); } }
+
+.dt2-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
+.dt2-book-title { margin: 12px 4px 2px; font-size: 15px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.dt2-book-meta { display: flex; align-items: center; gap: 5px; margin: 0 4px; color: var(--dt2-muted); font-size: 13px; }
+.dt2-book-meta svg { flex: none; }
+.dt2-book-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt2-book-when { color: var(--dt2-muted); font-size: 12px; }
+.dt2-shelf-all { margin-top: 24px; }
+
+@container dt2-home (max-width: 760px) {
+  .dt2-home-body { padding: 20px 20px 56px; gap: 40px; }
+  .dt2-resume { grid-template-columns: 1fr; min-height: 0; }
+  .dt2-resume-art { order: 0; height: 172px; }
+  .dt2-resume-body { padding: 4px 24px 28px; }
+  .dt2-resume-title { font-size: 23px; }
+  .dt2-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+  .dt2-home-title { font-size: 27px; }
+}
+@container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-composer-text { font-size: 16px; } .dt2-composer-bar > .dt2-composer-go { flex: 1 1 100%; } }
 `

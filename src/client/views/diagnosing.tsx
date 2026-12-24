@@ -1,148 +1,147 @@
 /**
- * 诊断中的白板，从上到下：导师沉默提示（`tutorSilent`）、阶段与「已问 N 题 · 最多 M 题」、结束诊断按钮、
- * 待回答 / 待判定提示、知识点地图（由白板传入 `map`），以及展开显示原话证据的知识点列表（无百分比）。
- * 点击待答题选项若未唤醒导师，提示 `copy.notPromptedNote`。
+ * 答题中的白板：一张出题卡，下面是进度和「不答了，看结果」，再往下是知识地图（由白板传入 `map`）。
+ *
+ * - 出题卡只有三种样子：等你回答、导师在看你的回答、导师在想下一题。选项和自己写的回答都直接在这里交，不用去对话里。
+ * - 每个知识点的原话证据点地图上的节点看，这里不再另列一份。
+ * - 回答存好了但没叫到导师时，提示 `copy.notPromptedNote`；导师几轮没动白板时，提示 `tutorSilentNotice`。
  */
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
-import type { ConceptView, GoalView } from '../../model/derive.js'
+import type { GoalView } from '../../model/derive.js'
+import type { Probe } from '../../model/schema.js'
 import { answerProbe, endDiagnosis } from '../data.js'
 import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
-import { phaseLabel, progressLabel, useText } from '../text.js'
-import { ConceptCard } from './concept-card.js'
+import { fill, kindLabel, progressLabel, useText } from '../text.js'
+import { AnswerRow, Choice } from '../ui/answer.js'
+import { Orb } from '../ui/icons.js'
 import { RichText } from './rich-text.js'
 
-/** 结束诊断后，为什么大纲可能迟迟不来：没叫到导师，或者诊断之前已经在别处结束。 */
+/** 结束答题后，为什么路线可能迟迟不来：没叫到导师，或者之前已经在别处结束。 */
 export type DraftIssue = 'not-prompted' | 'already-ended'
 
-export function Diagnosing({ sessionId, view, concepts, labelById, map, onDraftIssue }: {
+/** 选项里已经有「不确定」这一类时，就不再另给「这题我不会」。 */
+const UNSURE = /不确定|说不准|不知道|不清楚|不会|not sure|don.?t know|no idea/i
+/** 题目上限再大就不画小圆点了，只写数字。 */
+const MAX_DOTS = 20
+
+function Question({ sessionId, probe, onNotice }: {
+  readonly sessionId: string
+  readonly probe: Probe
+  readonly onNotice: (notice: string | null) => void
+}): ReactNode {
+  const copy = useText()
+  const [sending, setSending] = useState<number | 'text' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { options = [] } = probe
+
+  const answer = async (text: string, option?: number): Promise<void> => {
+    setSending(option ?? 'text')
+    setError(null)
+    onNotice(null)
+    try {
+      const { prompted } = await answerProbe({ sessionId, probeId: probe.id, text, ...(option === undefined ? {} : { option }) })
+      if (!prompted) onNotice(copy.notPromptedNote)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSending(null)
+    }
+  }
+
+  return (
+    <section className="dt2-quiz" data-dt2-pending={probe.id}>
+      <header className="dt2-quiz-head">
+        <Orb size={32} />
+        <span className="dt2-quiz-no">{fill(copy.questionNo, { n: probe.seq })}</span>
+        <span className="dt2-badge">{kindLabel(copy, probe.kind)}</span>
+      </header>
+      <div className="dt2-quiz-q"><RichText text={probe.question} /></div>
+      {options.length > 0 ? (
+        <div className="dt2-options">
+          {options.map((option, i) => (
+            <Choice key={`${probe.id}-${i}`} index={i} chosen={sending === i} disabled={sending !== null} data-dt2-board-option={i} onPick={() => { void answer(option, i) }}>
+              <RichText text={option} />
+            </Choice>
+          ))}
+        </div>
+      ) : (
+        <AnswerRow placeholder={copy.answerPlaceholder} send={copy.answerSend} maxLength={4000} disabled={sending !== null} onSend={(text) => answer(text)} />
+      )}
+      {!options.some((option) => UNSURE.test(option)) && <button type="button" className="dt2-btn dt2-btn-quiet dt2-quiz-skip" data-dt2-action="not-sure" disabled={sending !== null} onClick={() => { void answer(copy.notSure) }}>{copy.notSure}</button>}
+      {error !== null && <p className="dt2-error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftIssue }: {
   readonly sessionId: string
   readonly view: GoalView
-  /** 没归档的知识点（服务端顺序）。 */
-  readonly concepts: readonly ConceptView[]
-  readonly labelById: ReadonlyMap<string, string>
+  readonly tutorRunning?: boolean
   readonly map: ReactNode
-  /** 诊断一结束这里就不显示了，所以说明交给白板去留。 */
+  /** 一结束这里就不显示了，所以说明交给白板去留。 */
   readonly onDraftIssue: (issue: DraftIssue) => void
 }): ReactNode {
   const copy = useText()
   const [ending, setEnding] = useState(false)
-  const [answering, setAnswering] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [actionNotice, setActionNotice] = useState<string | null>(null)
-  const { pendingProbe, unjudgedProbe } = view
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const { pendingProbe, unjudgedProbe, probeCount, maxProbes } = view
 
-  const handleEnd = async (): Promise<void> => {
+  const end = async (): Promise<void> => {
     setEnding(true)
-    setActionError(null)
-    setActionNotice(null)
+    setError(null)
+    setNotice(null)
     try {
       // promptReason 是写给开发者看的英文，不给学习者看；该做什么已经写在提示里
       const { prompted } = await endDiagnosis(sessionId)
       if (!prompted) onDraftIssue('not-prompted')
     } catch (err: unknown) {
       if (err instanceof ApiError && err.code === 'phase-error') {
-        // 诊断已经在别处结束（另一个窗口，或上一次请求超时但其实成功了）：换成最新结果
+        // 已经在别处结束（另一个窗口，或上一次请求超时但其实成功了）：换成最新结果
         onDraftIssue('already-ended')
         await refreshGoal(sessionId)
       } else {
-        setActionError(err instanceof Error ? err.message : String(err))
+        setError(err instanceof Error ? err.message : String(err))
       }
     } finally {
       setEnding(false)
     }
   }
 
-  const handleQuickOption = async (probeId: string, option: number, text: string): Promise<void> => {
-    setAnswering(true)
-    setActionError(null)
-    setActionNotice(null)
-    try {
-      const res = await answerProbe({ sessionId, probeId, option, text })
-      if (!res.prompted) setActionNotice(copy.notPromptedNote)
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setAnswering(false)
-    }
-  }
-
+  const waiting = tutorRunning ? (probeCount === 0 ? copy.thinkingFirst : copy.thinkingNext) : copy.tutorStopped
   return (
     <>
-      {view.tutorSilent === true && (
-        <div className="dt2-banner dt2-banner-warn" role="status" data-dt2-tutor-silent="">
-          {copy.tutorSilentNotice}
-        </div>
-      )}
-
-      <div className="dt2-row" data-dt2-phase={view.phase}>
-        <span className="dt2-badge">{phaseLabel(copy, view.phase)}</span>
-        <span className="dt2-muted" data-dt2-progress="">
-          {progressLabel(copy, view.probeCount, view.maxProbes)}
-        </span>
-        {view.phase === 'diagnosing' && (
-          <button
-            type="button"
-            className="dt2-btn"
-            data-dt2-action="end-diagnosis"
-            disabled={ending}
-            onClick={() => { void handleEnd() }}
-          >
-            {ending ? copy.endingDiagnosis : copy.endDiagnosis}
-          </button>
-        )}
-      </div>
-
-      {actionError !== null && <p className="dt2-error" role="alert">{actionError}</p>}
-      {actionNotice !== null && <p className="dt2-muted" role="status" data-dt2-not-prompted="">{actionNotice}</p>}
-
-      {pendingProbe !== null && (
-        <section className="dt2-banner" data-dt2-pending={pendingProbe.id}>
-          <strong>{copy.pendingBanner} (#{pendingProbe.seq})</strong>
-          <div><RichText text={pendingProbe.question} /></div>
-          {pendingProbe.options && pendingProbe.options.length > 0 ? (
-            <div className="dt2-options">
-              {pendingProbe.options.map((opt, idx) => (
-                <button
-                  key={`${pendingProbe.id}-${idx}`}
-                  type="button"
-                  className="dt2-option-btn"
-                  data-dt2-board-option={idx}
-                  disabled={answering}
-                  onClick={() => { void handleQuickOption(pendingProbe.id, idx, opt) }}
-                >
-                  <RichText text={opt} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="dt2-muted">{copy.replyInChatHint}</p>
-          )}
-        </section>
-      )}
-
-      {pendingProbe === null && unjudgedProbe !== null && (
-        <section className="dt2-banner" data-dt2-unjudged={unjudgedProbe.id}>
-          <strong>{copy.unjudgedBanner}</strong>
-          <p className="dt2-quote">{unjudgedProbe.answer?.text}</p>
-          {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
-        </section>
-      )}
-
-      {map}
-
-      <section className="dt2-list">
-        <h2 className="dt2-title">{copy.conceptsTitle}</h2>
-        {concepts.length === 0 ? (
-          <p className="dt2-muted">{copy.conceptsEmpty}</p>
+      {view.tutorSilent === true && <div className="dt2-banner dt2-banner-warn" role="status" data-dt2-tutor-silent="">{copy.tutorSilentNotice}</div>}
+      <div data-dt2-phase={view.phase}>
+        {pendingProbe !== null ? <Question key={pendingProbe.id} sessionId={sessionId} probe={pendingProbe} onNotice={setNotice} /> : unjudgedProbe !== null ? (
+          <section className="dt2-quiz dt2-quiz-wait" data-dt2-unjudged={unjudgedProbe.id}>
+            <header className="dt2-quiz-head"><Orb mood="think" size={32} /><p className="dt2-quiz-say" role="status">{copy.unjudgedBanner}</p></header>
+            <div className="dt2-quiz-q"><RichText text={unjudgedProbe.question} /></div>
+            <p className="dt2-quote dt2-quiz-mine">{unjudgedProbe.answer?.text}</p>
+            {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
+          </section>
         ) : (
-          concepts.map((concept) => (
-            <ConceptCard key={concept.id} concept={concept} edges={view.edges} labelById={labelById} />
-          ))
+          <section className="dt2-quiz dt2-quiz-wait" data-dt2-waiting={tutorRunning ? 'thinking' : 'stopped'}>
+            <header className="dt2-quiz-head"><Orb mood={tutorRunning ? 'think' : 'calm'} size={40} /><p className="dt2-quiz-say" role="status">{waiting}</p></header>
+          </section>
         )}
-      </section>
+        <div className="dt2-quiz-under">
+          {probeCount > 0 && maxProbes <= MAX_DOTS && (
+            <span className="dt2-dots" aria-hidden="true">
+              {Array.from({ length: maxProbes }, (_, i) => <i key={i} data-on={i >= probeCount ? undefined : pendingProbe !== null && i === probeCount - 1 ? 'now' : ''} />)}
+            </span>
+          )}
+          {probeCount > 0 && <span data-dt2-progress="">{progressLabel(copy, probeCount, maxProbes)}</span>}
+          {view.phase === 'diagnosing' && (
+            <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="end-diagnosis" disabled={ending} onClick={() => { void end() }}>{ending ? copy.endingDiagnosis : copy.endDiagnosis}</button>
+          )}
+        </div>
+      </div>
+      {error !== null && <p className="dt2-error" role="alert">{error}</p>}
+      {notice !== null && <p className="dt2-banner" role="status" data-dt2-not-prompted="">{notice}</p>}
+      {map}
     </>
   )
 }

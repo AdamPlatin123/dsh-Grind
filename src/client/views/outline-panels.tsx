@@ -22,11 +22,11 @@ export function ConfirmPanel({ rev, openNotes, busy, onConfirm, onCancel }: {
       <p className="dt2-line">{copy.confirmPrompt}</p>
       {openNotes > 0 && <p className="dt2-muted">{fill(copy.confirmWarnings, { n: openNotes })}</p>}
       <div className="dt2-row">
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="confirm-cancel" disabled={busy} onClick={onCancel}>
+          {copy.cancel}
+        </button>
         <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="confirm-yes" disabled={busy} onClick={onConfirm}>
           {copy.confirmYes}
-        </button>
-        <button type="button" className="dt2-btn" data-dt2-action="confirm-cancel" disabled={busy} onClick={onCancel}>
-          {copy.cancel}
         </button>
       </div>
     </div>
@@ -56,6 +56,9 @@ export function ReplanPanel({ text, busy, onChange, onSend, onCancel }: {
         />
       </label>
       <div className="dt2-row">
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="cancel-replan" disabled={busy} onClick={onCancel}>
+          {copy.cancel}
+        </button>
         <button
           type="button"
           className="dt2-btn dt2-btn-accent"
@@ -64,9 +67,6 @@ export function ReplanPanel({ text, busy, onChange, onSend, onCancel }: {
           onClick={onSend}
         >
           {copy.replanSend}
-        </button>
-        <button type="button" className="dt2-btn" data-dt2-action="cancel-replan" disabled={busy} onClick={onCancel}>
-          {copy.cancel}
         </button>
       </div>
     </div>

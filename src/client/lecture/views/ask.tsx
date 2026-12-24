@@ -2,36 +2,32 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { AnswerRow, Choice } from '../../ui/answer.js'
+import { Orb } from '../../ui/icons.js'
 import type { Item } from '../fold.js'
 import { useText } from '../text.js'
 
 export function AskCard({ item, onReply }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly onReply: (segmentId: string, text: string | null) => Promise<void> }): ReactNode {
   const copy = useText()
-  const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const reply = async (text: string | null): Promise<void> => {
     setBusy(true)
     try { await onReply(item.segmentId, text) } finally { setBusy(false) }
   }
+  const { options = [], question } = item.action
   const open = item.reply === undefined
+  const picked = options.some((option) => option === item.reply)
   return (
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
-      <span className="dt2-wb-tag">{copy.askTag}</span>
-      <p className="dt2-wb-question">{item.action.question}</p>
-      {item.action.options?.map((option, i) => (
-        <button key={i} type="button" className="dt2-wb-option" aria-pressed={item.reply === option} disabled={!open || busy} onClick={() => { void reply(option) }}>
-          <span className="dt2-wb-option-key">{String.fromCharCode(65 + i)}</span>{option}
-        </button>
-      ))}
-      {open ? (
-        <form className="dt2-wb-row" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void reply(draft.trim()) }}>
-          <input className="dt2-wb-input" value={draft} maxLength={2000} placeholder={copy.replyPlaceholder} aria-label={copy.replyPlaceholder} onChange={(event) => setDraft(event.target.value)} />
-          <button type="submit" className="dt2-wb-btn dt2-wb-btn-primary" disabled={busy || !draft.trim()}>{copy.submit}</button>
-          <button type="button" className="dt2-wb-btn" disabled={busy} onClick={() => { void reply(null) }}>{copy.skipAsk}</button>
-        </form>
-      ) : (
-        <p className="dt2-wb-muted">{item.reply === null ? copy.skipped : `${copy.yourAnswer}${item.reply}`}</p>
+      <span className="dt2-wb-tag"><Orb size={24} />{copy.askTag}</span>
+      <p className="dt2-wb-question">{question}</p>
+      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}>{option}</Choice>)}
+      {open && (
+        <AnswerRow placeholder={options.length > 0 ? copy.replyInstead : copy.replyPlaceholder} send={copy.submit} disabled={busy} onSend={reply}>
+          <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="skip-ask" disabled={busy} onClick={() => { void reply(null) }}>{copy.skipAsk}</button>
+        </AnswerRow>
       )}
+      {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : `${copy.yourAnswer}${item.reply}`}</p>}
     </div>
   )
 }

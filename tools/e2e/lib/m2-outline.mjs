@@ -225,7 +225,7 @@ export async function inspectOutline({ page, journal, signal, shot, fallback, ch
     assert.equal(confirmed.blueprint.latestRev, finalRev)
     assert.equal(confirmed.blueprint.confirmedRev, finalRev)
     assert.equal(await page.eval(sel => document.querySelector(sel) === null, action('edit-outline')), true, '确认后仍有编辑按钮')
-    await target(page, `${outline} [data-dt2-confirmed-note]`, signal, false)
+    await target(page, '[data-dt2-board="embedded"] [data-dt2-confirmed-note]', signal, false)
     await shot('05-confirmed.png')
     checks[step] = { status: 'passed', confirmedRev: finalRev }
   } catch (error) {

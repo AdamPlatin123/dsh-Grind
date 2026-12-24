@@ -21,6 +21,7 @@ import {
 } from '../text.js'
 import { BlueprintCardBody, blueprintCountsText } from './blueprint-card.js'
 import { useBlueprintRowActive } from './blueprint-row.js'
+import { VERDICT_STATUS } from './concept-card.js'
 import { QuestionCardBody, useQuestionRowActive } from './question-row.js'
 import { RichText } from './rich-text.js'
 import {
@@ -140,7 +141,7 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       <style>{STYLES}</style>
       <div className="dt2-card-head">
         <strong>{verdict ? copy.judgeCardTitle : copy.judgeNotRecorded}</strong>
-        {verdict && <span className="dt2-badge">{verdictLabel(copy, verdict)}</span>}
+        {verdict && <span className={`dt2-badge dt2-status-${VERDICT_STATUS[verdict]}`}>{verdictLabel(copy, verdict)}</span>}
       </div>
       {conceptLabels && conceptLabels.length > 0 && (
         <div className="dt2-muted">{conceptLabels.join(' · ')}</div>

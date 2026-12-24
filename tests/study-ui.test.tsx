@@ -81,24 +81,32 @@ const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() }
 describe('home page', () => {
   it('offers only a new topic on the first visit', async () => {
     const home = await render(<Home />)
-    expect([...home.querySelectorAll('h2')].map((el) => el.textContent)).toEqual(['开始新的主题'])
+    expect($(home, 'h1').textContent).toBe(studyText('zh').hello)
+    expect(home.querySelector('[data-dt2-action="resume"]')).toBeNull()
+    // 不知道学什么时给三个现成的，点了只填进输入框，不直接开始
+    const ideas = [...home.querySelectorAll<HTMLElement>('.dt2-idea')]
+    expect(ideas.map((el) => el.textContent)).toEqual(studyText('zh').ideas)
+    await press(ideas[1]!)
+    expect(getStudy().draft.topic).toBe(studyText('zh').ideas[1])
+    expect(posts).toEqual([])
+    await act(async () => { editDraft({ topic: '' }) })
     expect(($(home, '[data-dt2-action="start-topic"]') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('puts the latest topic first, lists the rest, and leaves out conversations that are gone', async () => {
     server = { b: topic('b', '光合作用', { mode: 'review', review: REVIEW }), a: topic('a', 'CPU 取数'), gone: topic('gone', '已归档') }
     const home = await render(<Home openable={(id) => id !== 'gone'} />)
-    expect($(home, '.dt2-home-resume').textContent).toContain('光合作用复习考试 · 答了 3 题，有一题等你回答 · 今天')
-    expect([...home.querySelectorAll('[data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数今天 \d\d:\d\d教学 · 讲到第 2 段「第二段」$/)])
+    expect($(home, '.dt2-resume').textContent).toMatch(/^上次学到这里，今天 \d\d:\d\d光合作用答了 3 题，有一题等你回答去答题$/)
+    expect([...home.querySelectorAll('[data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数讲到第 2 段「第二段」今天 \d\d:\d\d$/)])
     await act(async () => { setLocale('en') })
-    expect($(home, '.dt2-home-resume').textContent).toContain('Review · 3 answers, one question is waiting for you · today')
+    expect($(home, '.dt2-resume').textContent).toContain('3 answers, one question is waiting for you')
   })
 
-  it('shows eight earlier topics until asked for all', async () => {
+  it('shows six earlier topics until asked for all', async () => {
     server = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, topic(`s${i}`, `主题 ${i}`)]))
     const home = await render(<Home />)
-    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(8)
-    await press($(home, '.dt2-home-all'))
+    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(6)
+    await press($(home, '.dt2-shelf-all'))
     expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(10)
   })
 
@@ -194,7 +202,7 @@ describe('starting a topic', () => {
     const home = await render(<Home />)
     await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
     expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
-    expect(($(home, 'input[name="topic"]') as HTMLInputElement).value).toBe('HTTP 缓存')
+    expect(($(home, 'textarea[name="topic"]') as HTMLTextAreaElement).value).toBe('HTTP 缓存')
     host({ newSession: vi.fn(async () => { throw new NoWorkspaceError() }) })
     await act(startTopic)
     expect($(home, '[role="alert"]').textContent).toBe('还没有工作区。先在左栏打开一个文件夹，再回来开始。')

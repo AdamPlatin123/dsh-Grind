@@ -1,0 +1,78 @@
+/** 预览页：真实的主面板，配假的宿主、假的接口和一段假对话。 */
+import type { ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import hostTheme from 'virtual:host-theme'
+
+import { TutorMainPanel, BOARD_SLOT } from '../../src/client/layout/index.js'
+import { StudyBoard } from '../../src/client/study/study-board.js'
+import { bindStudyHost, resetStudyForTests } from '../../src/client/study/state.js'
+import { setLocale } from '../../src/client/text.js'
+import type { GoalView } from '../../src/model/derive.js'
+import type { LectureView } from '../../src/model/lecture/types.js'
+import { ToolCard } from '../../src/client/lecture/views/toolcard.js'
+import { BlueprintCardBody } from '../../src/client/views/blueprint-card.js'
+import { QuestionCardBody } from '../../src/client/views/question-card.js'
+import { TutorJudgeToolView } from '../../src/client/views/toolviews.js'
+import { lecture, review, SESSION, TOPICS } from './fixtures.js'
+
+const query = new URLSearchParams(location.search)
+const [place = 'home', kind = ''] = (query.get('s') ?? 'home').split('-')
+const dark = query.get('theme') === 'dark'
+const root = document.documentElement
+root.dataset.theme = dark ? 'dark' : 'light'
+if (dark) document.body.dataset.dsDarkTheme = 'dark'
+document.head.insertAdjacentHTML('beforeend', `<style>${hostTheme}</style><style>body{background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family)}</style>`)
+if (query.has('still')) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }</style>')
+setLocale(query.get('lang') === 'en' ? 'en' : 'zh')
+
+const mode = place === 'review' ? 'review' : 'teach'
+const home = place === 'home'
+let teachView: LectureView | null = place === 'teach' ? lecture(kind) : null
+let goalView: GoalView | null = place === 'review' && kind !== 'start' ? review(kind) : null
+const topics = home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[0]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[0]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[0]!.teach : null }]
+const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && query.get('idle') === null
+
+window.fetch = async (input, init) => {
+  const url = new URL(String(input), location.href)
+  const path = url.pathname.replace('/diagnostic-tutor/', '')
+  const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  let reply: Record<string, unknown> = {}
+  if (path === 'study/topics') reply = { topics }
+  else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics[0] ?? null }
+  else if (path.startsWith('lecture/')) {
+    if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }
+    reply = { view: teachView, tutorRunning: running, prompted: true }
+  } else if (path === 'api/probes/answer') { goalView = review('judging'); reply = { view: goalView, prompted: true } }
+  else if (path.startsWith('api/')) reply = { view: goalView, tutorRunning: running, prompted: true }
+  return new Response(JSON.stringify({ ok: true, ...reply }), { headers: { 'content-type': 'application/json' } })
+}
+
+bindStudyHost({ currentSession: () => SESSION, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
+resetStudyForTests({ place: home ? 'home' : 'study' })
+const snapshot = { key: SESSION }
+const uiSession = { adapter: { current: { subscribe: () => () => {}, getSnapshot: () => snapshot } } }
+
+const block = (body: unknown): Record<string, unknown> => ({ phase: 'result', sessionId: SESSION, block: { content: [{ type: 'text', text: JSON.stringify(body) }] } })
+const Tool = ({ body }: { body: unknown }): ReactNode => <ToolCard {...block(body) as unknown as Parameters<typeof ToolCard>[0]} onOpen={() => {}} />
+/** 复习考试的对话里会出现的几张卡片。 */
+const Asked = ({ phase }: { phase: string }): ReactNode => (
+  <>
+    <TutorJudgeToolView {...block({ ok: true, probeId: 'p-4' }) as unknown as Parameters<typeof TutorJudgeToolView>[0]} />
+    {phase === 'diagnosing' && <QuestionCardBody sessionId={SESSION} source="turn-row" phase="result" probeId="p-6" />}
+    {phase === 'blueprint-draft' || phase === 'confirmed' ? <BlueprintCardBody sessionId={SESSION} source="turn-row" phase="result" card={{ state: 'saved', rev: 1, goalId: 'g-1', moduleCount: 2, lessonCount: 6, totalMinutes: 260 } as unknown as Parameters<typeof BlueprintCardBody>[0]['card']} onOpenBoard={() => {}} /> : null}
+  </>
+)
+const Chat = (): ReactNode => (
+  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 20, gap: 16, fontSize: 14, lineHeight: 1.7, color: 'var(--dsw-alias-label-primary)' }}>
+    <div style={{ alignSelf: 'flex-end', maxWidth: '80%', padding: '10px 16px', borderRadius: 20, background: 'var(--dsw-specific-bubble, #edf3fe)' }}>我想学「{topics[0]?.title}」，会一点 Python。</div>
+    {mode === 'teach' && <div>好，写在白板上了。听不懂就随时打断我。</div>}
+    {teachView?.segments.map((s) => <Tool key={s.id} body={{ ok: true, title: s.title, kind: s.kind }} />)}
+    {goalView && <Asked phase={goalView.phase} />}
+    <div style={{ marginTop: 'auto', padding: '14px 16px', borderRadius: 20, boxShadow: 'var(--dsw-elevation-soft, 0 0 0 .5px rgba(0,0,0,.16))', color: 'var(--dsw-alias-label-tertiary)' }}>给 DeepSeek 发送消息</div>
+  </div>
+)
+const renderSlot = (name: string): ReactNode => (name === BOARD_SLOT ? <StudyBoard sessionId={SESSION} variant="embedded" onOpenMirror={() => {}} /> : <Chat />)
+const Provider = ({ children }: { children?: ReactNode }): ReactNode => <>{children}</>
+const Panel = TutorMainPanel as unknown as (props: Record<string, unknown>) => ReactNode
+createRoot(document.getElementById('app')!).render(<Panel uiSession={uiSession} renderSlot={renderSlot} SessionProvider={Provider} onReturnToChat={() => {}} />)

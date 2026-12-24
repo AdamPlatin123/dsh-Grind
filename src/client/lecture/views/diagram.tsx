@@ -8,6 +8,10 @@ import type { SendAction, SetAction } from '../../../model/lecture/types.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { clamp01, ease, useProgress } from './progress.js'
+import { sketchBox } from './sketch.js'
+
+/** 四支马克笔轮着用，每个方框一种颜色。 */
+const INKS = 4
 
 function Token({ send, layout, player }: { readonly send: At<SendAction>; readonly layout: DiagramLayout; readonly player: LecturePlayer }): ReactNode {
   const p = useProgress(player, send.beat)
@@ -24,8 +28,8 @@ function Token({ send, layout, player }: { readonly send: At<SendAction>; readon
   )
 }
 
-function NodeView({ node, show, sets, arriving, player }: {
-  readonly node: NodeBox; readonly show: number; readonly sets: readonly At<SetAction>[]; readonly arriving: number; readonly player: LecturePlayer
+function NodeView({ node, index, show, sets, arriving, player }: {
+  readonly node: NodeBox; readonly index: number; readonly show: number; readonly sets: readonly At<SetAction>[]; readonly arriving: number; readonly player: LecturePlayer
 }): ReactNode {
   const latest = sets.at(-1)
   const changing = useProgress(player, latest?.beat ?? -1)
@@ -37,10 +41,12 @@ function NodeView({ node, show, sets, arriving, player }: {
   const lines = value ? wrapValue(node, value) : []
   const labelTop = value ? 24 : node.h / 2 + 5 - ((node.labelLines.length - 1) * LINE_H) / 2
   const valueTop = 44 + (node.labelLines.length - 1 + (node.valueLines - lines.length) / 2) * LINE_H
+  const outline = useMemo(() => sketchBox(node.w, node.h, index + 1), [node.w, node.h, index])
   return (
-    <g opacity={show} transform={`translate(${node.x} ${node.y + (1 - show) * 6})`} data-node={node.id}>
-      <rect className="dt2-wb-node" width={node.w} height={node.h} rx={8} />
-      {glow > 0 && <rect className="dt2-wb-node-glow" width={node.w} height={node.h} rx={8} opacity={glow} />}
+    <g className={`dt2-tone-${index % INKS}`} opacity={show} transform={`translate(${node.x} ${node.y + (1 - show) * 6})`} data-node={node.id}>
+      <path className="dt2-wb-node-shade" d={outline} transform="translate(4 5)" />
+      <path className="dt2-wb-node" d={outline} />
+      {glow > 0 && <path className="dt2-wb-node-glow" d={outline} opacity={glow} />}
       {node.labelLines.map((line, i) => <text key={i} className="dt2-wb-node-label" x={node.w / 2} y={labelTop + i * LINE_H}>{line}</text>)}
       {lines.map((line, i) => <text key={i} className="dt2-wb-node-value" x={node.w / 2} y={valueTop + i * LINE_H} opacity={fade}>{line}</text>)}
     </g>
@@ -55,8 +61,8 @@ export function DiagramCard({ item, player, width, active }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- values 每次都是新数组，用拼出来的键判断有没有变
   const layout = useMemo(() => layoutDiagram(item.action, width, values), [item.action, width, valuesKey])
   const p = useProgress(player, item.beat)
-  // 放不下时最多缩到八成，再放不下才左右滚动，免得字小得看不清
-  const scale = Math.min(1, Math.max(0.8, width / layout.width))
+  // 地方大就放大一点；放不下时最多缩到八成，再放不下才左右滚动，免得字小得看不清
+  const scale = Math.min(1.25, Math.max(0.8, width / layout.width))
   const slots = layout.nodes.length + layout.edges.length
   const slot = (index: number): number => clamp01(p * slots - index)
   const send = item.sends.at(-1)
@@ -79,7 +85,7 @@ export function DiagramCard({ item, player, width, active }: {
           )
         })}
         {layout.nodes.map((node, i) => (
-          <NodeView key={node.id} node={node} show={slot(i)} player={player}
+          <NodeView key={node.id} node={node} index={i} show={slot(i)} player={player}
             sets={item.sets.filter(({ action }) => action.node === node.id)} arriving={moving?.action.to === node.id ? moving.beat : -1} />
         ))}
         {moving && <Token send={moving} layout={layout} player={player} />}

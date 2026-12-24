@@ -544,7 +544,7 @@ describe('cell inputs', () => {
 const DRAFT = '/blueprint/draft'
 const draftNotice = () => find('[data-dt2-draft-notice]')?.textContent
 /** 脉冲动画那一行：只有导师真的在跑才出现。 */
-const working = () => find('.dt2-ol-drafting.dt2-pulse')?.textContent
+const working = () => find('[data-dt2-drafting]')?.textContent
 const askButton = () => find<HTMLButtonElement>('[data-dt2-action="request-draft"]')
 
 describe('no outline yet and the tutor is not running', () => {

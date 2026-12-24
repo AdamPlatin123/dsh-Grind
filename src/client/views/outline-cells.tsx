@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 
 import type { LearnerOp } from '../../model/schema.js'
 import { useText } from '../text.js'
+import { Icon } from '../ui/icons.js'
 
 export interface OutlineEditProps {
   readonly busy: boolean
@@ -57,7 +58,7 @@ export function CellInput({ value, label, locked, numeric = false, onCommit }: {
   )
 }
 
-const ROW_ACTIONS = [['up', '↑'], ['down', '↓'], ['delete', '✕']] as const
+const ROW_ACTIONS = [['up', 'up'], ['down', 'down'], ['delete', 'trash']] as const
 
 /** 编辑模式每个模块、每课的上移、下移、删除；换算不出操作（到头了、只剩一课）时按钮禁用。 */
 export function RowActions({ code, ops, edit }: {
@@ -69,7 +70,7 @@ export function RowActions({ code, ops, edit }: {
   const labels = { up: copy.moveUp, down: copy.moveDown, delete: copy.deleteRow }
   return (
     <div className="dt2-ol-actions" role="group" aria-label={`${copy.colActions} ${code}`}>
-      {ROW_ACTIONS.map(([key, glyph]) => {
+      {ROW_ACTIONS.map(([key, icon]) => {
         const op = ops[key]
         return (
           <button
@@ -82,7 +83,7 @@ export function RowActions({ code, ops, edit }: {
             disabled={edit.busy || op === null}
             onClick={() => { if (op !== null) edit.onOp(op) }}
           >
-            {glyph}
+            <Icon name={icon} size={16} />
           </button>
         )
       })}

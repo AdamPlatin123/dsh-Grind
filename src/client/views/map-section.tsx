@@ -15,6 +15,7 @@ import { layoutGraph } from '../board/layout.js'
 import type { ConceptStatus, GoalView } from '../../model/derive.js'
 import { prerequisiteClosure } from '../../model/graph.js'
 import { fill, statusLabel, useText } from '../text.js'
+import { Icon } from '../ui/icons.js'
 import type { MapLink } from './map-link.js'
 import { scrollToView, useJump } from './map-link.js'
 import type { Picked } from './map-panel.js'
@@ -153,19 +154,19 @@ export function MapSection({ view, modules, link }: {
           {first !== undefined && (
             <button
               type="button"
-              className="dt2-btn"
+              className="dt2-btn dt2-btn-quiet"
               data-dt2-action="walk-route"
               onClick={() => { link.select({ kind: 'lesson', id: first.id }); link.jumpTo('panel') }}
             >
-              {copy.walkRoute}
+              <Icon name="route" size={16} />{copy.walkRoute}
             </button>
           )}
-          <button type="button" className="dt2-btn" data-dt2-action="toggle-map" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="toggle-map" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? copy.mapHide : copy.mapShow}
           </button>
         </div>
       </div>
-      <p className="dt2-muted">{lessons === null ? copy.mapHintAnswers : copy.mapHintOutline}</p>
+      <p className="dt2-map-hint">{lessons === null ? copy.mapHintAnswers : copy.mapHintOutline}</p>
       {open && (
         <div className="dt2-map-frame">
           <ul className="dt2-map-legend" aria-label={copy.mapLegend}>

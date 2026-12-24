@@ -7,7 +7,7 @@ import { STYLES as LECTURE_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { BoardView } from '../views/board.js'
 import type { BoardViewProps } from '../views/board.js'
-import { loadTopic, shownMode, topicStarted, useStudy } from './state.js'
+import { goHome, loadTopic, shownMode, switchMode, topicStarted, useStudy } from './state.js'
 
 export interface StudyBoardProps extends BoardViewProps {
   /** 宿主推来的讲课进度信号，变了就重新读白板。 */
@@ -29,6 +29,7 @@ export function StudyBoard({ lectureSignal, ...props }: StudyBoardProps): ReactN
         key={sessionId} api={api} signal={lectureSignal}
         prefill={topic ? { topic: topic.title, background: topic.background ?? '' } : undefined}
         onStarted={() => { void topicStarted(sessionId) }}
+        onReview={() => switchMode(sessionId, 'review')} onHome={goHome}
       />
     </div>
   )

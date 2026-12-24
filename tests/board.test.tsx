@@ -228,19 +228,19 @@ describe('result group order', () => {
 
 for (const locale of ['zh', 'en'] as const) {
   describe(`GoalBoard (${locale})`, () => {
-    it('puts the result on top: end reason, per-status counts in group order, then the map, the outline area and the groups', () => {
+    it('puts the result on top: end reason, per-status counts in group order, then the route, the map and the groups', () => {
       const copy = getText(locale)
       const html = render(doneView(), locale)
 
       expect(html.startsWith('<section class="dt2-result"')).toBe(true)
       expect(html).toContain(esc(copy.resultTitle))
       expect(html).toContain(esc(resultReasonLabel(copy, 'learner-ended', 7, 15)))
-      // 结果摘要 → 知识点地图 → 课程大纲区（还在起草）→ 知识点分组；不再出现「学习路线下一步再定」
-      const order = ['data-dt2-result-counts', 'data-dt2-map="graph"', 'data-dt2-outline="ready-for-blueprint"', 'data-dt2-result-groups']
+      // 结果摘要 → 学习路线（还在起草）→ 知识地图 → 知识点分组；不再出现「学习路线下一步再定」
+      const order = ['data-dt2-result-counts', 'data-dt2-outline="ready-for-blueprint"', 'data-dt2-map="graph"', 'data-dt2-result-groups']
         .map((marker) => html.indexOf(marker))
       expect(order.every((p) => p > 0)).toBe(true)
       expect([...order].sort((a, b) => a - b)).toEqual(order)
-      expect(html).toContain(`role="status">${esc(copy.outlineDrafting)}</p>`)
+      expect(html).toContain(`data-dt2-drafting="">${esc(copy.outlineDrafting)}</span>`)
       expect(Object.keys(copy)).not.toContain('resultRouteNext')
       expect(html).not.toContain('下一步再定')
 
@@ -253,7 +253,7 @@ for (const locale of ['zh', 'en'] as const) {
 
       for (const status of RESULT_GROUP_ORDER) {
         const n = EXPECTED_COUNTS[status]
-        expect(html).toContain(`<span data-dt2-count="${status}">${esc(statusLabel(copy, status))} ${n}</span>`)
+        expect(html).toMatch(new RegExp(`<span data-dt2-count="${status}"><svg[^>]*data-dt2-glyph="${status}".*?</svg>${esc(statusLabel(copy, status))} ${n}</span>`))
         const group = sliceBy(html, 'section', 'data-dt2-group', status)
         expect(group).toContain(esc(groupTitleLabel(copy, status, n)))
         expect(group.match(/<details /g)?.length).toBe(n)
@@ -283,7 +283,7 @@ for (const locale of ['zh', 'en'] as const) {
         const summaryEnd = card.indexOf('</summary>')
         expect(card.startsWith(`<details class="dt2-card dt2-concept" data-dt2-concept="${c.id}"`)).toBe(true)
         expect(card).toContain('<summary class="dt2-concept-summary">')
-        // 收起时露出：名字和状态
+        // 收起时露出：名字和状态（图标，悬停名字能看到文字）
         expect(card.slice(0, summaryEnd)).toContain(esc(c.label))
         expect(card.slice(0, summaryEnd)).toContain(esc(statusLabel(copy, c.status)))
         if (c.evidence.length === 0) expect(card).toContain(esc(copy.evidenceEmpty))
@@ -331,22 +331,18 @@ for (const locale of ['zh', 'en'] as const) {
         ? '先不问：它要用到的「ETag 校验」、「条件请求」还没掌握。'
         : 'Held off for now: it relies on “ETag 校验”, “条件请求”, which aren’t in place yet.'
 
-      for (const [html, tag] of [
-        [render(doneView(), locale), 'details'],
-        [render(diagnosingView(), locale), 'article'],
-      ] as const) {
-        const card = sliceBy(html, tag, 'data-dt2-concept', 'service-worker')
-        expect(card).toContain('data-dt2-status="unprobed"')
-        expect(card).toContain(`<span class="dt2-badge dt2-status-unprobed">${esc(statusLabel(copy, 'unprobed'))}</span>`)
-        expect(card).toContain(note)
-        expect(card).not.toContain('dt2-status-gap')
-        // 卡片上任何地方（徽章、说明、前置那一行）都不出现「还不会」
-        expect(visibleText(card)).not.toContain(esc(statusLabel(copy, 'gap')))
-        // 前置用名字显示，不露出知识点 id
-        expect(visibleText(card)).not.toMatch(/\betag\b|\bconditional\b/)
-        // 没有被前置挡住的「还没问」不带这句说明
-        expect(sliceBy(html, tag, 'data-dt2-concept', 'heuristic')).not.toContain('data-dt2-blocked-by')
-      }
+      const html = render(doneView(), locale)
+      const blocked = sliceBy(html, 'details', 'data-dt2-concept', 'service-worker')
+      expect(blocked).toContain('data-dt2-status="unprobed"')
+      expect(blocked).toContain('data-dt2-glyph="unprobed"')
+      expect(blocked).toContain(note)
+      expect(blocked).not.toContain('dt2-status-gap')
+      // 卡片上任何地方（图标、说明、前置那一行）都不出现「还不会」
+      expect(blocked).not.toContain(esc(statusLabel(copy, 'gap')))
+      // 前置用名字显示，不露出知识点 id
+      expect(visibleText(blocked)).not.toMatch(/\betag\b|\bconditional\b/)
+      // 没有被前置挡住的「还没问」不带这句说明
+      expect(sliceBy(html, 'details', 'data-dt2-concept', 'heuristic')).not.toContain('data-dt2-blocked-by')
 
       const done = render(doneView(), locale)
       const card = sliceBy(done, 'details', 'data-dt2-concept', 'service-worker')
@@ -356,14 +352,11 @@ for (const locale of ['zh', 'en'] as const) {
       expect(card).toContain(locale === 'zh' ? '先不问' : 'Held off for now')
     })
 
-    it('explains the choice downgrade in board evidence and in the result', () => {
+    it('explains the choice downgrade in the result', () => {
       const note = esc(getText(locale).choiceDowngraded)
-      for (const view of [diagnosingView(), doneView()]) {
-        const html = render(view, locale)
-        const card = sliceBy(html, view.diagnosisComplete ? 'details' : 'article', 'data-dt2-concept', 'vary')
-        expect(card).toContain(`data-dt2-choice-downgraded="">${note}</p>`)
-        expect(html.match(/data-dt2-choice-downgraded=/g)).toHaveLength(1)
-      }
+      const html = render(doneView(), locale)
+      expect(sliceBy(html, 'details', 'data-dt2-concept', 'vary')).toContain(`data-dt2-choice-downgraded="">${note}</p>`)
+      expect(html.match(/data-dt2-choice-downgraded=/g)).toHaveLength(1)
     })
 
     it('shows the tutor-silent notice at the top only when tutorSilent is true during the diagnosis', () => {
@@ -380,31 +373,32 @@ for (const locale of ['zh', 'en'] as const) {
       }
     })
 
-    it('keeps the live view while diagnosing: progress, end button, pending and unjudged prompts, expanded evidence', () => {
+    it('puts one question on the board while answering, with progress, a way out and the map below', () => {
       const copy = getText(locale)
       const html = render(diagnosingView(), locale)
       expect(html).toContain(`data-dt2-progress="">${esc(progressLabel(copy, 7, 15))}</span>`)
       expect(html).toContain('data-dt2-action="end-diagnosis"')
       expect(html).toContain('data-dt2-pending="p-7"')
       expect(html).toContain(esc(PENDING.question))
-      // 有选项的题显示选项按钮，不显示「直接在对话里回答」那句；没有选项的题才显示
+      // 有选项就点选项，没有选项就在白板上写；两种都不用去对话里
       expect(html).toContain('data-dt2-board-option="0"')
-      expect(html).not.toContain(esc(copy.replyInChatHint))
+      expect(html).not.toContain('<textarea')
       const open = render(diagnosingView({ pendingProbe: OPEN_PENDING }), locale)
       expect(open).toContain('data-dt2-pending="p-open"')
-      expect(open).toContain(esc(copy.replyInChatHint))
+      expect(open.match(/<textarea[^>]*>/)?.[0]).toContain(`placeholder="${esc(copy.answerPlaceholder)}"`)
       expect(open).not.toContain('data-dt2-board-option')
+      expect(open).toContain('data-dt2-action="not-sure"')
+      // 只有题目和地图，每个知识点的证据等答完再列
       expect(html).not.toContain('<details')
       expect(html).not.toContain('data-dt2-result')
-      expect(html).toContain(`data-dt2-evidence-answer="">${esc(RAW_ANSWER)}</p>`)
 
       const answered: Probe = { ...PENDING, answer: { text: '应该会吧\n按最后修改时间估一个', via: 'chat', at: NOW } }
       const unjudged = render(diagnosingView({ pendingProbe: null, unjudgedProbe: answered }), locale)
       expect(unjudged).toContain('data-dt2-unjudged="p-7"')
       expect(unjudged).toContain(esc(copy.unjudgedBanner))
-      // 地图夹在提示和知识点列表之间
+      // 地图在出题卡下面
       for (const [page, banner] of [[html, 'data-dt2-pending='], [unjudged, 'data-dt2-unjudged=']] as const) {
-        const order = [banner, 'data-dt2-map="graph"', '<section class="dt2-list"'].map((marker) => page.indexOf(marker))
+        const order = [banner, 'data-dt2-progress', 'data-dt2-map="graph"'].map((marker) => page.indexOf(marker))
         expect(order.every((p) => p > 0)).toBe(true)
         expect([...order].sort((a, b) => a - b)).toEqual(order)
       }
@@ -549,7 +543,7 @@ for (const locale of ['zh', 'en'] as const) {
       }
       expect(failed).toContain(esc(copy.judgeNotRecorded))
       const saved = judgeCard(JSON.stringify({ storedVerdict: 'partial', choiceDowngraded: true }))
-      expect(saved).toContain(`<span class="dt2-badge">${esc(copy.verdict_partial)}</span>`)
+      expect(saved).toContain(`<span class="dt2-badge dt2-status-partial">${esc(copy.verdict_partial)}</span>`)
       expect(saved).toContain(esc(copy.choiceDowngraded))
     })
 
@@ -562,13 +556,13 @@ for (const locale of ['zh', 'en'] as const) {
       const view = diagnosingView({ probes: [judged], pendingProbe: null })
       vi.spyOn(goalStore, 'useGoalState').mockReturnValue({ view, tutorRunning: true, loading: false, error: null })
       const html = judgeCard(JSON.stringify({ ok: true, probeId: PENDING.id }))
-      expect(html).toContain(`<span class="dt2-badge">${esc(copy.verdict_skipped)}</span>`)
+      expect(html).toMatch(new RegExp(`<span class="dt2-badge dt2-status-\\w+">${esc(copy.verdict_skipped)}</span>`))
       expect(html).toContain('Declined to answer')
       expect(html).not.toContain('Proposed reason')
       for (const failure of ['already-judged', JSON.stringify({ ok: false })]) {
         const duplicate = judgeCard(failure)
         expect(duplicate).toContain(esc(copy.judgeNotRecorded))
-        expect(duplicate).not.toContain('<span class="dt2-badge">')
+        expect(duplicate).not.toContain('class="dt2-badge')
         expect(duplicate).not.toContain('Declined to answer')
         expect(duplicate).not.toContain('Proposed reason')
       }
@@ -596,7 +590,7 @@ for (const locale of ['zh', 'en'] as const) {
       const view = diagnosingView({ concepts, probes: [judged], pendingProbe: null })
       vi.spyOn(goalStore, 'useGoalState').mockReturnValue({ view, tutorRunning: true, loading: false, error: null })
       const waiting = diagnosingView({ pendingProbe: null, unjudgedProbe: { ...PENDING, answer } })
-      for (const board of [waiting, view, doneView('learner-ended', { concepts, probes: [judged] })]) {
+      for (const board of [waiting, doneView('learner-ended', { concepts, probes: [judged] })]) {
         const html = render(board, locale)
         expect(html).toContain(answer.text)
         expect(html).toContain(esc(copy.answerTruncated))

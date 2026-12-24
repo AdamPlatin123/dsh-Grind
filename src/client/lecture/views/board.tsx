@@ -5,30 +5,39 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { focusBeat, foldBoard } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
+import { Icon, Orb } from '../../ui/icons.js'
 import { useText } from '../text.js'
 import { AskCard } from './ask.js'
 import { DiagramCard } from './diagram.js'
+import { EndCard } from './hero.js'
 import { PlotCard } from './plot.js'
 import { WriteCard } from './write.js'
 
 export interface BoardProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
-  readonly topic: string
+  /** 出了小状况时的一句话，浮在底栏上方，不挡板书。 */
+  readonly notice?: string | null
+  readonly onReview?: (() => void) | undefined
+  readonly onHome?: (() => void) | undefined
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
 }
 
-/** 回答框左右的内边距加边框，和样式里的 .dt2-wb-group-answer 对应。 */
-const ANSWER_INSET = 34
+/** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
+const ANSWER_INSET = 48
 
-export function Board({ player, view, topic, onReply }: BoardProps): ReactNode {
+export function Board({ player, view, notice, onReview, onHome, onReply }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
+  /** 上一次滚动时的宽度：刚打开、或者宽度变了重新排过，就直接跳过去，不慢慢滚。 */
+  const settled = useRef(0)
   const [width, setWidth] = useState(560)
   const [follow, setFollow] = useState(true)
   const groups = useMemo(() => foldBoard(view.beats), [view.beats])
-  const focus = focusBeat(view.beats, view.active)
+  const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
+  const now = focusBeat(view.beats, view.active)
+  const focus = view.phase === 'done' ? 'end' : now
 
   useEffect(() => {
     // 量内容区而不是外面的滚动区：滚动条出现时会吃掉几像素，只有内容区知道
@@ -52,8 +61,10 @@ export function Board({ player, view, topic, onReply }: BoardProps): ReactNode {
     const box = target.getBoundingClientRect()
     const top = el.scrollTop + box.top - el.getBoundingClientRect().top
     const spare = Math.max(24, (el.clientHeight - box.height) / 2.6)
-    el.scrollTo({ top: top - spare, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [focus, view.active, follow])
+    const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
+    settled.current = width
+    el.scrollTo({ top: top - spare, behavior: jump ? 'auto' : 'smooth' })
+  }, [focus, view.active, follow, width])
 
   const card = (item: Item, width: number): ReactNode => {
     switch (item.kind) {
@@ -67,18 +78,26 @@ export function Board({ player, view, topic, onReply }: BoardProps): ReactNode {
   return (
     <div className="dt2-wb-board-wrap">
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
-        {groups.length === 0 && <div className="dt2-wb-empty dt2-wb-ready"><h2 className="dt2-wb-start-title">{topic}</h2><p className="dt2-wb-muted">{copy.ready}</p></div>}
-        <div ref={sheet} className="dt2-wb-sheet" hidden={groups.length === 0}>
+        <div ref={sheet} className="dt2-wb-sheet">
           {groups.map((group) => (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag">{copy.answerTag}</span>}
-              {group.heading && <h2 className="dt2-wb-title">{group.title}</h2>}
-              {group.items.map((item) => <div key={item.beat} data-beat={item.beat} className={item.beat === focus ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'}>{card(item, group.kind === 'answer' ? width - ANSWER_INSET : width)}</div>)}
+              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><Orb size={24} />{copy.answerTag}</span>}
+              {group.heading && (
+                <div className="dt2-wb-group-head">
+                  {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
+                  <h2 className="dt2-wb-title"><span>{group.title}</span></h2>
+                </div>
+              )}
+              {group.items.map((item) => <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'}>{card(item, group.kind === 'answer' ? width - ANSWER_INSET : width)}</div>)}
             </section>
           ))}
+          {view.phase === 'done' && <div data-beat="end"><EndCard groups={groups} onReview={onReview} onHome={onHome} /></div>}
         </div>
       </div>
-      {!follow && view.active >= 0 && <button type="button" className="dt2-wb-btn dt2-wb-follow" onClick={() => setFollow(true)}>{copy.follow}</button>}
+      <div className="dt2-wb-float">
+        {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
+        {!follow && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{copy.follow}</button>}
+      </div>
     </div>
   )
 }

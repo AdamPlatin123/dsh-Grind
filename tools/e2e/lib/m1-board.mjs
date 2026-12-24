@@ -14,8 +14,10 @@ function hit(page, selector, click) {
       const r = el.getBoundingClientRect()
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       if (!el.contains(top)) continue
+      // 选项前面的 A、B、C 不算选项原文
+      const text = (el.matches('.dt2-choice') ? el.lastElementChild : el).textContent
       if (click) el.click()
-      return { text: el.textContent }
+      return { text }
     }
     return null
   }, selector, click)
@@ -45,9 +47,11 @@ export async function startSession(page, persona, signal) {
     const found = await page.eval((topic, background) => {
       const form = document.querySelector('[data-dt2-root="home"] [data-dt2-form="new-topic"]')
       if (!form) return false
+      // 背景收在「多说两句」里，先展开，下一轮再填
+      if (!form.querySelector('[name="background"]')) { form.querySelector('[aria-expanded="false"]')?.click(); return 'opening' }
       for (const [key, value] of Object.entries({ topic, background })) {
-        const input = form.querySelector(`input[name="${key}"]`)
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+        const input = form.querySelector(`[name="${key}"]`)
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
       form.querySelector('input[name="mode"][value="review"]').click()
@@ -60,7 +64,7 @@ export async function startSession(page, persona, signal) {
           && [el.getAttribute('aria-label'), el.title, el.textContent].some(value => /^(Learn|学习)$/.test((value || '').trim())))?.click()
       })
     }
-    return found
+    return found === true
   }, '打开主页并填写新主题', 60000)
   await step(() => hit(page, '[data-dt2-action="start-topic"]', true), '点击开始', 20000)
   const id = await step(() => page.eval(sel => document.querySelector(sel)?.dataset.dt2Session, `[data-dt2-root="embedded"][data-dt2-shown="review"]`),

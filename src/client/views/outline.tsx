@@ -7,9 +7,10 @@
  * - 同一时间只跑一个请求，期间表格锁住。改动按顺序试算，有一项被拒就停下：它和排在后面的都不保留，
  *   说明写在那一行下面。保存、确认、重排期间不收改动，免得事后重放。
  * - 修改和确认都锁定点下时看到的版本号。后台来了新版本，就收起确认、提示重看；没保存的改动作废并说明。
- * - 知识点地图由白板通过 `renderMap` 放在大纲上面，拿到的就是表格正在显示的那份课表，两边不会对不上。
+ * - 知识地图由白板通过 `renderMap` 放在路线下面，拿到的就是正在显示的那份课表，两边不会对不上。
  * - 提示只是提醒，不拦确认。确认要先经过一步内联确认；`confirmed` 阶段整块只读，隐藏所有修改入口，
- *   原来放按钮的地方写一行说明：路线已确认、接下来能做什么。
+ *   接下来能做什么写在最上面的结果卡里（`diagnosis-result.tsx`）。
+ * - 要拿主意的按钮贴着屏幕下沿，一次只问一件事：确认、请导师重排打开时，原来那排按钮先收起来。
  */
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -20,7 +21,9 @@ import type { BlueprintPreview } from '../data-blueprint.js'
 import { confirmBlueprint, editBlueprint, fetchBlueprintRev, previewBlueprint, replanBlueprint } from '../data-blueprint.js'
 import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
-import { authorLabel,durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
+import { authorLabel, durationLabel, fill, outlineCountsLabel, useText } from '../text.js'
+import { Cover } from '../ui/cover.js'
+import { Icon } from '../ui/icons.js'
 import type { MapLink } from './map-link.js'
 import { OutlineDrafting } from './outline-drafting.js'
 import type { Modules } from './outline-ops.js'
@@ -57,7 +60,7 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
   readonly view: GoalView
   /** 和地图共用的选中状态。 */
   readonly link: MapLink
-  /** 画在大纲上面的地图；参数是正在显示的课表，还没有大纲时是 null。 */
+  /** 画在路线下面的地图；参数是正在显示的课表，还没有大纲时是 null。 */
   readonly renderMap?: (modules: Modules | null) => ReactNode
   /** 导师是不是正在跑；只影响还没有大纲时的占位。 */
   readonly tutorRunning?: boolean
@@ -110,8 +113,8 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
   if (bp === null) {
     return (
       <>
-        {renderMap?.(null)}
         <OutlineDrafting sessionId={sessionId} view={view} tutorRunning={tutorRunning} notice={draftNotice} />
+        {renderMap?.(null)}
       </>
     )
   }
@@ -212,19 +215,25 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
   const replanButton = (
     <button
       type="button"
-      className="dt2-btn"
+      className="dt2-btn dt2-btn-quiet"
       data-dt2-action="open-replan"
       aria-expanded={ui.replanOpen && !replanBlocked}
       disabled={busy || replanBlocked}
       onClick={() => patch({ replanOpen: !ui.replanOpen, confirmingRev: null })}
     >
-      {copy.replanButton}
+      <Icon name="refresh" size={16} />{copy.replanButton}
     </button>
   )
 
   const outline = (
     <section className="dt2-outline" data-dt2-outline={view.phase} data-dt2-rev={bp.latestRev}>
-      <h2 className="dt2-title">{copy.outlineTitle}</h2>
+      <header className="dt2-ol-head">
+        <Cover title={view.goal.text} />
+        <div>
+          <h2 className="dt2-title">{copy.outlineTitle}</h2>
+          <p className="dt2-ol-meta" data-dt2-outline-meta="">{meta}</p>
+        </div>
+      </header>
       {editable && bp.latest.author === 'fallback' && (
         <p className="dt2-ol-notice" data-dt2-fallback="">{copy.fallbackNotice}</p>
       )}
@@ -243,7 +252,6 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
         </div>
       )}
       <div className="dt2-ol-frame">
-        <p className="dt2-ol-meta" data-dt2-outline-meta="">{meta}</p>
         <div className="dt2-ol-scroll">
           <OutlineTable
             modules={modules}
@@ -283,7 +291,7 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
               {replanBlocked && <span className="dt2-muted" data-dt2-replan-blocked="">{copy.replanBlocked}</span>}
             </div>
             <div className="dt2-row">
-              <button type="button" className="dt2-btn" data-dt2-action="discard-edits" disabled={busy} onClick={() => reset()}>
+              <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="discard-edits" disabled={busy} onClick={() => reset()}>
                 {copy.discardChanges}
               </button>
               <button
@@ -298,35 +306,30 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
             </div>
           </div>
         )}
-        {editable && !editing && (
+        {editable && !editing && confirmingRev === null && !ui.replanOpen && (
           <div className="dt2-ol-bar" data-dt2-outline-bar="view">
             <div className="dt2-row">
               <button
                 type="button"
-                className="dt2-btn"
+                className="dt2-btn dt2-btn-quiet"
                 data-dt2-action="edit-outline"
                 disabled={busy}
                 onClick={() => patch({ editingBaseRev: bp.latestRev, confirmingRev: null, replanOpen: false, message: null })}
               >
-                {copy.editOutline}
+                <Icon name="edit" size={16} />{copy.editOutline}
               </button>
               {replanButton}
             </div>
-            {confirmingRev === null && (
-              <button
-                type="button"
-                className="dt2-btn dt2-btn-accent"
-                data-dt2-action="confirm-outline"
-                disabled={busy}
-                onClick={() => patch({ confirmingRev: bp.latestRev, replanOpen: false, message: null })}
-              >
-                {copy.confirmRoute}
-              </button>
-            )}
+            <button
+              type="button"
+              className="dt2-btn dt2-btn-accent dt2-btn-lg"
+              data-dt2-action="confirm-outline"
+              disabled={busy}
+              onClick={() => patch({ confirmingRev: bp.latestRev, message: null })}
+            >
+              {copy.confirmRoute}
+            </button>
           </div>
-        )}
-        {view.phase === 'confirmed' && viewing === null && (
-          <p className="dt2-muted dt2-ol-message" data-dt2-confirmed-note="">{copy.confirmedNote}</p>
         )}
         {editable && !editing && confirmingRev !== null && (
           <ConfirmPanel
@@ -350,5 +353,5 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
       <VersionHistory versions={bp.versions} shownRev={shownRev} disabled={busy || editing} onOpen={openVersion} />
     </section>
   )
-  return <>{renderMap?.(modules)}{outline}</>
+  return <>{outline}{renderMap?.(modules)}</>
 }

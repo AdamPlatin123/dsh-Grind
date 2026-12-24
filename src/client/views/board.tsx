@@ -1,11 +1,11 @@
 /**
- * 诊断白板（复习考试模式）：只展示服务端算好的 `GoalView`，并持有地图和大纲共用的选中状态（`useMapLink`）。
+ * 复习考试的白板：只展示服务端算好的 `GoalView`，并持有地图和路线共用的选中状态（`useMapLink`）。
  *
- * - 主面板里，主题名和「回原对话」在顶栏（`../study/bar.tsx`）；右侧栏没有顶栏，标题留在这里。
- * - 未开始时显示 `IntakeForm`；读取报错且无缓存视图时显示错误与刷新按钮，不误弹开始表单。
- * - 诊断中：`Diagnosing`，知识点地图放在待回答提示和知识点列表之间。
- * - 诊断结束后（或已经有大纲时）：`DiagnosisResult` 依次显示结果摘要、知识点地图、课程大纲区（`OutlineSection`）
- *   和按状态分组的可展开卡片。结束时没能自动叫到导师，就在大纲区请学习者到对话里发一句话；
+ * - 最上面一行是走到哪一步了（`Steps`）；主题名和换学法在顶栏（`../study/bar.tsx`），右侧栏没有顶栏，标题留在这里。
+ * - 未开始时显示 `IntakeForm`；读取报错且无缓存视图时显示错误与重试按钮，不误弹开始表单。
+ * - 答题中：`Diagnosing`，出题卡在上，知识地图在下。
+ * - 答完后（或已经有路线时）：`DiagnosisResult` 依次显示结果摘要、学习路线和知识地图（`OutlineSection`），
+ *   最后是按状态分组的可展开卡片。结束时没能自动叫到导师，就在路线区请学习者到对话里发一句话；
  *   导师跑起来以后收掉这句。
  */
 import type { ReactNode } from 'react'
@@ -13,7 +13,9 @@ import { useEffect, useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import { refreshGoal, useGoalState } from '../goal-store.js'
+import { switchMode } from '../study/state.js'
 import { useText } from '../text.js'
+import { Icon } from '../ui/icons.js'
 import type { DraftIssue } from './diagnosing.js'
 import { Diagnosing } from './diagnosing.js'
 import { DiagnosisResult } from './diagnosis-result.js'
@@ -22,6 +24,7 @@ import { useMapLink } from './map-link.js'
 import { MapSection } from './map-section.js'
 import type { Modules } from './outline-ops.js'
 import { OutlineSection } from './outline.js'
+import { Steps } from './steps.js'
 
 export interface BoardViewProps {
   readonly sessionId?: string | undefined
@@ -55,8 +58,7 @@ export function GoalBoard({ sessionId, view, tutorRunning = true }: {
       <Diagnosing
         sessionId={sessionId}
         view={view}
-        concepts={activeConcepts}
-        labelById={labelById}
+        tutorRunning={tutorRunning}
         map={renderMap(null)}
         onDraftIssue={setDraftIssue}
       />
@@ -76,7 +78,7 @@ export function GoalBoard({ sessionId, view, tutorRunning = true }: {
       draftNotice={draftNotice}
     />
   )
-  return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} />
+  return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} onTeach={() => switchMode(sessionId, 'teach')} />
 }
 
 export function BoardView(props: BoardViewProps): ReactNode {
@@ -92,58 +94,32 @@ export function BoardView(props: BoardViewProps): ReactNode {
     )
   }
 
+  const { view, error, loading } = state
+  const open = variant === 'embedded' ? onOpenMirror : onOpenEmbedded
+  const openLabel = variant === 'embedded' ? copy.openMirror : copy.openEmbedded
   return (
     <div className="dt2-board" data-dt2-board={variant} data-dt2-session={sessionId}>
-      <header className="dt2-head">
-        {variant === 'embedded' ? <h2 className="dt2-title">{copy.boardHeading}</h2> : (
-          <div>
-            <h1 className="dt2-title">{state.view ? state.view.goal.text : copy.boardHeading}</h1>
-            <p className="dt2-muted">{copy.boardHeading}</p>
+      <div className="dt2-page">
+        {variant === 'mirror' && view && <h1 className="dt2-title">{view.goal.text}</h1>}
+        {view && (
+          <div className="dt2-top">
+            <Steps phase={view.phase} />
+            {open && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={variant === 'embedded' ? 'open-mirror' : 'open-embedded'} aria-label={openLabel} title={openLabel} onClick={open}><Icon name="split" /></button>}
           </div>
         )}
-        <div className="dt2-row">
-          <button
-            type="button"
-            className="dt2-btn"
-            data-dt2-action="refresh"
-            onClick={() => { void refreshGoal(sessionId) }}
-          >
-            {copy.refresh}
-          </button>
-          {variant === 'embedded' && onOpenMirror && (
-            <button type="button" className="dt2-btn" data-dt2-action="open-mirror" onClick={onOpenMirror}>
-              {copy.openMirror}
-            </button>
-          )}
-          {variant === 'mirror' && onOpenEmbedded && (
-            <button type="button" className="dt2-btn" data-dt2-action="open-embedded" onClick={onOpenEmbedded}>
-              {copy.openEmbedded}
-            </button>
-          )}
-        </div>
-      </header>
-
-      {state.error !== null && state.view !== null && <p className="dt2-error" role="alert">{state.error}</p>}
-      {state.loading && state.view === null ? (
-        <p className="dt2-muted">{copy.loading}</p>
-      ) : state.error !== null && state.view === null ? (
-        <section className="dt2-card" data-dt2-load-error="">
-          <p className="dt2-error" role="alert">{state.error}</p>
-          <button
-            type="button"
-            className="dt2-btn"
-            data-dt2-action="retry-load"
-            onClick={() => { void refreshGoal(sessionId) }}
-          >
-            {copy.refresh}
-          </button>
-        </section>
-      ) : state.view === null ? (
-        <IntakeForm sessionId={sessionId} />
-      ) : (
-        // 换会话时丢掉上一个会话的提示和没保存的改动
-        <GoalBoard key={sessionId} sessionId={sessionId} view={state.view} tutorRunning={state.tutorRunning} />
-      )}
+        {error !== null && view !== null && <p className="dt2-error" role="alert">{error}</p>}
+        {view !== null ? (
+          // 换会话时丢掉上一个会话的提示和没保存的改动
+          <GoalBoard key={sessionId} sessionId={sessionId} view={view} tutorRunning={state.tutorRunning} />
+        ) : loading ? (
+          <p className="dt2-empty" role="status">{copy.loading}</p>
+        ) : error !== null ? (
+          <section className="dt2-empty" data-dt2-load-error="">
+            <p className="dt2-error" role="alert">{error}</p>
+            <button type="button" className="dt2-btn" data-dt2-action="retry-load" onClick={() => { void refreshGoal(sessionId) }}>{copy.retry}</button>
+          </section>
+        ) : <IntakeForm sessionId={sessionId} />}
+      </div>
     </div>
   )
 }

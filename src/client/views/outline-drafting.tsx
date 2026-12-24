@@ -1,5 +1,5 @@
 /**
- * 诊断结束、还没有大纲时的占位。
+ * 答完了、还没有学习路线时：一幅正在搭起来的画，加一句导师在做什么。
  *
  * - 导师在跑：显示起草中，还有回答没判时显示等导师看回答。
  * - 导师没在跑：说明还没有起草，给「请导师起草」按钮。叫到导师后马上变回起草中。
@@ -13,6 +13,7 @@ import { requestDraft } from '../data-blueprint.js'
 import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
 import { useText } from '../text.js'
+import { Hero } from '../ui/hero.js'
 
 export function OutlineDrafting({ sessionId, view, tutorRunning, notice }: {
   readonly sessionId: string
@@ -49,34 +50,14 @@ export function OutlineDrafting({ sessionId, view, tutorRunning, notice }: {
   }
 
   const said = outcome === 'not-prompted' ? copy.draftNotPrompted : outcome === 'sent' ? null : notice
-  const status = (): ReactNode => {
-    if (said !== null) return <p className="dt2-ol-notice" role="status" data-dt2-draft-notice="">{said}</p>
-    if (!tutorRunning) return <p className="dt2-ol-drafting" role="status" data-dt2-draft-idle="">{copy.outlineNotDrafted}</p>
-    return (
-      <p className="dt2-ol-drafting dt2-pulse" role="status">
-        {view.unjudgedProbe ? copy.outlineReviewing : copy.outlineDrafting}
-      </p>
-    )
-  }
-
+  const say = said ?? (!tutorRunning ? copy.outlineNotDrafted : view.unjudgedProbe ? copy.outlineReviewing : copy.outlineDrafting)
+  const state = said !== null ? { 'data-dt2-draft-notice': '' } : tutorRunning ? { 'data-dt2-drafting': '' } : { 'data-dt2-draft-idle': '' }
   return (
     <section className="dt2-outline" data-dt2-outline={view.phase}>
-      <h2 className="dt2-title">{copy.outlineTitle}</h2>
-      {status()}
-      {error !== null && <p className="dt2-error" role="alert">{error}</p>}
-      {!tutorRunning && (
-        <div className="dt2-row">
-          <button
-            type="button"
-            className="dt2-btn dt2-btn-accent"
-            data-dt2-action="request-draft"
-            disabled={asking}
-            onClick={() => { void ask() }}
-          >
-            {copy.requestDraft}
-          </button>
-        </div>
-      )}
+      <Hero topic={view.goal.text} title={copy.outlineTitle} say={<span {...state}>{say}</span>} building={tutorRunning} mood={tutorRunning ? 'think' : 'calm'}>
+        {error !== null && <p className="dt2-error" role="alert">{error}</p>}
+        {!tutorRunning && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="request-draft" disabled={asking} onClick={() => { void ask() }}>{copy.requestDraft}</button>}
+      </Hero>
     </section>
   )
 }

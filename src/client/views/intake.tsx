@@ -1,6 +1,6 @@
 /**
- * 目标与自述背景输入表单：提交后走 `POST /diagnostic-tutor/api/start`。
- * 这个主题已经在白板上讲过时，先把主题和背景填好。
+ * 复习考试的开场：一幅画、一句话、主题和一个按钮，提交后走 `POST /diagnostic-tutor/api/start`。
+ * 这个主题已经在白板上讲过时，主题和背景先填好，点一下就能开始；背景、目的这些收在「多说两句」里。
  */
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
@@ -8,7 +8,14 @@ import { useState } from 'react'
 import { startGoal } from '../data.js'
 import { topicStarted, useStudy } from '../study/state.js'
 import { useStudyText } from '../study/text.js'
+import type { Copy } from '../text.js'
 import { useLocale, useText } from '../text.js'
+import { Hero } from '../ui/hero.js'
+import { Icon } from '../ui/icons.js'
+
+type Extra = 'background' | 'purpose' | 'targetLevel' | 'timeBudget'
+const EXTRAS: readonly Extra[] = ['background', 'purpose', 'targetLevel', 'timeBudget']
+const label = (copy: Copy, name: Extra): string => copy[`${name}Label`]
 
 export function IntakeForm({ sessionId }: { readonly sessionId: string }): ReactNode {
   const copy = useText()
@@ -16,29 +23,23 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
   const topic = useStudy().topics[sessionId]
   const study = useStudyText()
   const [goal, setGoal] = useState(topic?.title ?? '')
-  const [background, setBackground] = useState(topic?.background ?? '')
-  const [purpose, setPurpose] = useState('')
-  const [targetLevel, setTargetLevel] = useState('')
-  const [timeBudget, setTimeBudget] = useState('')
+  const [extras, setExtras] = useState<Record<Extra, string>>({ background: topic?.background ?? '', purpose: '', targetLevel: '', timeBudget: '' })
+  const [more, setMore] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const ready = goal.trim().length > 0
 
-  const handleSubmit = async (event: FormEvent): Promise<void> => {
+  const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
-    const trimmed = goal.trim()
-    if (trimmed.length === 0 || submitting) return
+    if (!ready || submitting) return
     setSubmitting(true)
     setError(null)
     setNotice(null)
     try {
-      const intake: Partial<Record<'background' | 'purpose' | 'targetLevel' | 'timeBudget', string>> = {}
-      if (background.trim()) intake.background = background.trim()
-      if (purpose.trim()) intake.purpose = purpose.trim()
-      if (targetLevel.trim()) intake.targetLevel = targetLevel.trim()
-      if (timeBudget.trim()) intake.timeBudget = timeBudget.trim()
-      const res = await startGoal({ sessionId, goal: trimmed, locale, intake })
-      if (!res.prompted) setNotice(copy.notPromptedNote)
+      const intake = Object.fromEntries(EXTRAS.flatMap((name) => (extras[name].trim() ? [[name, extras[name].trim()]] : []))) as Partial<Record<Extra, string>>
+      const { prompted } = await startGoal({ sessionId, goal: goal.trim(), locale, intake })
+      if (!prompted) setNotice(copy.notPromptedNote)
       void topicStarted(sessionId)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
@@ -48,74 +49,24 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
   }
 
   return (
-    <form className="dt2-form" onSubmit={(e) => { void handleSubmit(e) }} data-dt2-form="intake">
-      <h2 className="dt2-title">{topic ? study.reviewThis : copy.intakeTitle}</h2>
-      <p className="dt2-muted">{copy.intakeHint}</p>
-      <label className="dt2-field">
-        <span className="dt2-label">{copy.goalLabel}</span>
-        <input
-          className="dt2-input"
-          data-dt2-input="goal"
-          value={goal}
-          onChange={(e) => setGoal(e.target.value)}
-          placeholder={copy.goalPlaceholder}
-          maxLength={300}
-          required
-        />
-      </label>
-      <label className="dt2-field">
-        <span className="dt2-label">{copy.backgroundLabel}</span>
-        <input
-          className="dt2-input"
-          data-dt2-input="background"
-          value={background}
-          onChange={(e) => setBackground(e.target.value)}
-          placeholder={copy.backgroundPlaceholder}
-          maxLength={500}
-        />
-      </label>
-      <label className="dt2-field">
-        <span className="dt2-label">{copy.purposeLabel}</span>
-        <input
-          className="dt2-input"
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          placeholder={copy.purposePlaceholder}
-          maxLength={500}
-        />
-      </label>
-      <label className="dt2-field">
-        <span className="dt2-label">{copy.targetLevelLabel}</span>
-        <input
-          className="dt2-input"
-          value={targetLevel}
-          onChange={(e) => setTargetLevel(e.target.value)}
-          placeholder={copy.targetLevelPlaceholder}
-          maxLength={500}
-        />
-      </label>
-      <label className="dt2-field">
-        <span className="dt2-label">{copy.timeBudgetLabel}</span>
-        <input
-          className="dt2-input"
-          value={timeBudget}
-          onChange={(e) => setTimeBudget(e.target.value)}
-          placeholder={copy.timeBudgetPlaceholder}
-          maxLength={500}
-        />
-      </label>
-      {error !== null && <p className="dt2-error" role="alert">{error}</p>}
-      {notice !== null && <p className="dt2-muted" role="status">{notice}</p>}
-      <div className="dt2-row">
-        <button
-          type="submit"
-          className="dt2-btn dt2-btn-accent"
-          data-dt2-action="start"
-          disabled={submitting || goal.trim().length === 0}
-        >
-          {submitting ? copy.startingButton : copy.startButton}
-        </button>
-      </div>
-    </form>
+    <Hero topic={goal} title={topic ? study.reviewThis : copy.intakeTitle} say={copy.intakeHint}>
+      <form className="dt2-start" onSubmit={(event) => { void submit(event) }} data-dt2-form="intake">
+        <input className="dt2-input" data-dt2-input="goal" value={goal} onChange={(event) => setGoal(event.target.value)} aria-label={copy.goalLabel} placeholder={copy.goalPlaceholder} maxLength={300} required />
+        {more && (
+          <div className="dt2-start-more">
+            {EXTRAS.map((name) => (
+              <label key={name} className="dt2-field">
+                <span className="dt2-label">{label(copy, name)}</span>
+                <input className="dt2-input" data-dt2-input={name} value={extras[name]} onChange={(event) => setExtras({ ...extras, [name]: event.target.value })} placeholder={copy[`${name}Placeholder`]} maxLength={500} />
+              </label>
+            ))}
+          </div>
+        )}
+        {error !== null && <p className="dt2-error" role="alert">{error}</p>}
+        {notice !== null && <p className="dt2-muted" role="status">{notice}</p>}
+        <button type="submit" className={ready ? 'dt2-btn dt2-btn-lg dt2-btn-accent' : 'dt2-btn dt2-btn-lg'} data-dt2-action="start" disabled={submitting || !ready}>{submitting ? copy.startingButton : copy.startButton}</button>
+        <button type="button" className="dt2-btn dt2-btn-quiet" aria-expanded={more} onClick={() => setMore(!more)}>{!more && <Icon name="plus" size={16} />}{more ? study.less : study.more}</button>
+      </form>
+    </Hero>
   )
 }

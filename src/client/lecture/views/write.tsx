@@ -139,7 +139,11 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
       <Ink blocks={blocks} />
       <svg ref={pen} className="dt2-wb-pen" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">
-        <path d="M1 19l2-6L13 2.5a2 2 0 0 1 3 3L6.500 16z" />
+        <g transform="rotate(38 1 19)">
+          <path className="dt2-wb-pen-tip" d="M-1.2 19L-3 13H5L3.2 19z" />
+          <path className="dt2-wb-pen-body" d="M-4 13.5V-12a2 2 0 0 1 2-2H4a2 2 0 0 1 2 2V13.5z" />
+          <path className="dt2-wb-pen-cap" d="M-4-4H6V1H-4z" />
+        </g>
       </svg>
     </div>
   )

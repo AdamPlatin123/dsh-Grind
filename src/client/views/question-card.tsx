@@ -12,6 +12,8 @@ import { answerProbe } from '../data.js'
 import { refreshGoal, useGoalState } from '../goal-store.js'
 import { STYLES } from '../styles.js'
 import { fieldLabel, kindLabel, useText } from '../text.js'
+import { Choice } from '../ui/answer.js'
+import { Orb } from '../ui/icons.js'
 import { RichText } from './rich-text.js'
 import { matchStoredProbe, resolveConceptLabels } from './toolview-helpers.js'
 
@@ -50,6 +52,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
   }, [sessionId, phase, props.probeId])
 
   const answered = stored?.answer
+  const picked = answered?.option ?? chosenIndex
   const diagnosing = goalState.view?.phase === 'diagnosing'
   const canClickOptions =
     diagnosing &&
@@ -85,6 +88,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
     >
       <style>{STYLES}</style>
       <div className="dt2-card-head">
+        <Orb size={24} mood={question ? 'calm' : 'think'} />
         <strong>{copy.askCardTitle}</strong>
         <div className="dt2-row">
           {kind && <span className="dt2-badge">{kindLabel(copy, kind)}</span>}
@@ -108,29 +112,27 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
 
       {options && options.length > 0 && (
         <div className="dt2-options">
-          {options.map((opt, idx) => {
-            const selected = answered?.option === idx || chosenIndex === idx
-            return (
-              <button
-                key={`${probeId ?? 'ask'}-opt-${idx}`}
-                type="button"
-                className={selected ? 'dt2-option-btn dt2-option-btn-chosen' : 'dt2-option-btn'}
-                data-dt2-option={idx}
-                disabled={!canClickOptions}
-                onClick={() => { void handleOptionClick(idx, opt) }}
-              >
-                <RichText text={opt} />
-              </button>
-            )
-          })}
+          {options.map((opt, idx) => (
+            <Choice
+              key={`${probeId ?? 'ask'}-opt-${idx}`}
+              index={idx}
+              chosen={idx === picked}
+              disabled={!canClickOptions}
+              data-dt2-option={idx}
+              onPick={() => { void handleOptionClick(idx, opt) }}
+            >
+              <RichText text={opt} />
+            </Choice>
+          ))}
         </div>
       )}
 
       {answered !== undefined ? (
-        <div className="dt2-evidence">
-          <p className="dt2-quote">
-            <strong>{fieldLabel(copy, copy.yourAnswerLabel)}</strong> {answered.text}
-          </p>
+        <div className="dt2-stack">
+          {/* 选中的那一项已经标出来了，不用再把同一句话写一遍 */}
+          {options?.[picked ?? -1] === undefined && (
+            <p className="dt2-quote"><strong>{fieldLabel(copy, copy.yourAnswerLabel)}</strong> {answered.text}</p>
+          )}
           {answered.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
         </div>
       ) : diagnosing ? (

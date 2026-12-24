@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import type { ConceptView } from '../../model/derive.js'
 import type { Edge } from '../../model/schema.js'
 import { fill, useText } from '../text.js'
+import { Icon } from '../ui/icons.js'
 import { LessonWhy } from './lesson-why.js'
 import type { MapLink } from './map-link.js'
 import type { OutlineEditProps } from './outline-cells.js'
@@ -19,8 +20,10 @@ import { lessonMoveOp } from './outline-ops.js'
 import { InlineRichText } from './rich-text.js'
 import type { RouteLesson } from './route-why.js'
 
-export function LessonRows({ lesson, route, lessons, modules, concepts, edges, edit, link }: {
+export function LessonRows({ lesson, last, route, lessons, modules, concepts, edges, edit, link }: {
   readonly lesson: Modules[number]['lessons'][number]
+  /** 这个模块的最后一课：左边那条路画到这里为止。 */
+  readonly last: boolean
   /** 这一课在整份课表里的位置和编号。 */
   readonly route: RouteLesson
   readonly lessons: readonly RouteLesson[]
@@ -68,8 +71,8 @@ export function LessonRows({ lesson, route, lessons, modules, concepts, edges, e
 
   return (
     <>
-      <tr className={rowClass('dt2-ol-lesson', rows > 1)} data-dt2-lesson={lesson.id} data-dt2-linked={linked ? '' : undefined}>
-        <td className="dt2-ol-code" rowSpan={rows > 1 ? rows : undefined}>{code}</td>
+      <tr className={rowClass(last ? 'dt2-ol-lesson dt2-ol-last' : 'dt2-ol-lesson', rows > 1)} data-dt2-lesson={lesson.id} data-dt2-linked={linked ? '' : undefined}>
+        <td className="dt2-ol-code" rowSpan={rows > 1 ? rows : undefined}><span className="dt2-ol-no">{code}</span></td>
         <td className="dt2-ol-title">
           {edit ? (
             <CellInput
@@ -134,7 +137,7 @@ export function LessonRows({ lesson, route, lessons, modules, concepts, edges, e
             <LessonWhy lesson={route} lessons={lessons} concepts={concepts} edges={edges} />
             {concepts.some((c) => !c.archived) && (
               <button type="button" className="dt2-btn" data-dt2-action="show-on-map" onClick={() => link.jumpTo('panel')}>
-                {copy.showOnMap}
+                <Icon name="route" size={16} />{copy.showOnMap}
               </button>
             )}
           </td>

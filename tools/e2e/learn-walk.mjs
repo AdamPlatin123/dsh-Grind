@@ -30,7 +30,7 @@ const waitFor = (selector, label = selector, limit = 15_000) => until(() => $(se
 const click = async (selector) => { await waitFor(selector); await page.eval((sel) => document.querySelector(sel).click(), selector) }
 const fill = (selector, text) => page.eval((sel, value) => {
   const input = document.querySelector(sel)
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }, selector, text)
 const shell = () => page.eval(() => { const el = document.querySelector('[data-dt2-root]'); return { root: el?.dataset.dt2Root, shown: el?.dataset.dt2Shown, id: el?.dataset.dt2Session } })
@@ -60,11 +60,13 @@ try {
   }, '打开主页', signal, 20_000)
   await waitFor('[data-dt2-form="new-topic"]')
   await sleep(900)
-  check('第一次来：只有「开始新的主题」', !(await $('[data-dt2-action="resume"]')) && !(await $('.dt2-home-list')))
+  check('第一次来：一个输入框，三个现成的主题', !(await $('[data-dt2-action="resume"]')) && !(await $('.dt2-shelf')) && await page.eval(() => document.querySelectorAll('.dt2-idea').length) === 3)
   await shot('01-home-empty')
 
   let from = (await records()).length
-  await fill('input[name="topic"]', 'CPU 怎么从内存里取数')
+  await fill('textarea[name="topic"]', 'CPU 怎么从内存里取数')
+  await click('[data-dt2-form="new-topic"] [aria-expanded="false"]')
+  await waitFor('input[name="background"]')
   await fill('input[name="background"]', '会一点 Python')
   await click('[data-dt2-action="start-topic"]')
   await waitFor('[data-dt2-root="embedded"][data-dt2-shown="teach"]', '进入教学')
@@ -75,13 +77,14 @@ try {
   await page.eval(() => { const speak = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = (u) => { u.volume = 0; speak(u) } })
   await click('[data-dt2-wb-act="play"]')
   await sleep(1200)
-  for (let i = 0; i < 4; i += 1) { await page.eval(() => [...document.querySelectorAll('.dt2-wb-btn-icon')].at(-1)?.click()); await sleep(250) }
+  for (let i = 0; i < 4; i += 1) { await click('[data-dt2-wb-act="skip"]'); await sleep(250) }
   await click('[data-dt2-wb-act="pause"]')
   const heard = await $('.dt2-wb-count')
   await shot('03-teach-paused')
 
   await click('[data-dt2-mode="review"]')
   await waitFor('[data-dt2-form="intake"]', '复习考试的开始表单')
+  if (await $('[data-dt2-form="intake"] [aria-expanded="false"]')) await click('[data-dt2-form="intake"] [aria-expanded="false"]')
   check('换到复习考试：主题和背景已经填好', (await page.eval(() => [...document.querySelectorAll('[data-dt2-form="intake"] input')].slice(0, 2).map((el) => el.value).join('/'))) === 'CPU 怎么从内存里取数/会一点 Python')
   await shot('04-review-form')
   from = (await records()).length
@@ -100,9 +103,9 @@ try {
   await waitFor('[data-dt2-wb-act="play"]', '回到白板')
   check('切回教学：停在刚才那一步', (await $('.dt2-wb-count')) === heard, `${heard}`)
   await click('[data-dt2-wb-act="interrupt"]')
-  await waitFor('[data-dt2-wb-question] input')
-  await fill('[data-dt2-wb-question] input', '为什么要先发地址？')
-  await page.eval(() => document.querySelector('[data-dt2-wb-question] input').focus())
+  await waitFor('[data-dt2-wb-question] textarea')
+  await fill('[data-dt2-wb-question] textarea', '为什么要先发地址？')
+  await page.eval(() => document.querySelector('[data-dt2-wb-question] textarea').focus())
   await pressEnter(page)
   await waitFor('.dt2-wb-group-answer', '白板上的回答', 20_000)
   check('教学里打断提问：又只剩讲课这一套', (await seen(from)) === '讲课工具+讲课规则+讲课状态', await seen(from))
@@ -114,20 +117,26 @@ try {
 
   await click('[data-dt2-action="home"]')
   await waitFor('[data-dt2-action="resume"]')
-  check('主页：能接着上次学', (await $('.dt2-home-name')) === 'CPU 怎么从内存里取数', await $('.dt2-home-resume .dt2-home-meta'))
-  await fill('input[name="topic"]', 'HTTP 缓存')
-  await click('input[name="mode"][value="review"] + b')
+  check('主页：能接着上次学', (await $('.dt2-resume-title')) === 'CPU 怎么从内存里取数', await $('.dt2-resume-at'))
+  await fill('textarea[name="topic"]', 'HTTP 缓存')
+  await page.eval(() => document.querySelector('input[name="mode"][value="review"]').click())
   await shot('07-home-resume')
   from = (await records()).length
   await click('[data-dt2-action="start-topic"]')
-  await waitFor('[data-dt2-board="embedded"] [data-dt2-concept], [data-dt2-board="embedded"] [data-dt2-pending]', '第二个主题开始', 30_000)
+  await waitFor('[data-dt2-board="embedded"] [data-dt2-pending]', '第二个主题开始', 30_000)
   const second = await shell()
   check('新主题用新的对话', second.id !== first.id && second.shown === 'review', `${await seen(from)}`)
+  // 直接在白板上答，不用去对话里打字
+  if (await $('[data-dt2-board-option]')) await click('[data-dt2-board-option="0"]')
+  else { await fill('[data-dt2-pending] textarea', '会先看有没有存过'); await click('[data-dt2-pending] button[type="submit"]') }
+  await until(async () => (await page.eval(async (id) => (await (await fetch(`/diagnostic-tutor/api/goal?sessionId=${id}`)).json()).view.probes.filter((p) => p.answer?.via === 'card').length, second.id)) === 1, '白板上的回答记下来', signal, 15_000)
+  check('复习考试：在白板上就能答题', true)
+  await shot('07b-board-answered')
   await sleep(1500)
   await click('[data-dt2-action="home"]')
-  await waitFor('.dt2-home-list')
-  await until(async () => (await $('.dt2-home-name')) === 'HTTP 缓存', '主页更新', signal, 5000)
-  check('主页：旧主题在「以前学过的」里', (await $('.dt2-home-list')).includes('CPU 怎么从内存里取数'))
+  await waitFor('.dt2-shelf')
+  await until(async () => (await $('.dt2-resume-title')) === 'HTTP 缓存', '主页更新', signal, 5000)
+  check('主页：旧主题在「以前学过的」里', (await $('.dt2-shelf')).includes('CPU 怎么从内存里取数'))
   await shot('08-home-list')
   await media('dark'); await shot('09-home-dark')
   await size(700); await shot('10-home-narrow')
@@ -139,7 +148,7 @@ try {
   check('点旧主题：回到它的对话和模式', (await shell()).shown === 'teach')
   await shot('11-teach-dark')
   await size(700); await sleep(500)
-  check('窄窗口：换成标签，不横向滚动', Boolean(await $('.dt2-narrow-tabs')) && (await overflow()).length === 0, (await overflow()).join())
+  check('窄窗口：一次只看一边，不横向滚动', Boolean(await $('[data-dt2-action="show-chat"]')) && (await overflow()).length === 0, (await overflow()).join())
   await shot('12-teach-narrow')
   await size(1360); await media('light')
 
