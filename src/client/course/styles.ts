@@ -15,7 +15,7 @@ export const COURSE_STYLES = `
 .dt2-course .dt2-code-block { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--dt2-hover); font-family: var(--ds-font-family-code, ui-monospace, Menlo, monospace); font-size: 13px; font-weight: 400; line-height: 1.7; white-space: pre; overflow-x: auto; }
 
 /* 摸底：导师站在旁边，一次问一题 */
-.dt2-grill { margin: auto; width: 100%; max-width: 900px; padding: 32px; display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: center; gap: 12px 32px; }
+.dt2-grill { margin: auto; width: 100%; max-width: 960px; padding: 32px; display: grid; grid-template-columns: clamp(200px, 29%, 264px) minmax(0, 1fr); align-items: center; gap: 12px 32px; }
 .dt2-grill > .dt2-tutor { height: auto; width: 100%; margin: 0; }
 .dt2-grill-main { display: flex; flex-direction: column; gap: 16px; }
 .dt2-grill-say { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
