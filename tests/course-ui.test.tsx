@@ -129,6 +129,41 @@ describe('路线', () => {
     expect(posts).toEqual([{ path: '/plan/confirm', body: { rev: 1, today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string } }])
   })
 
+  const units = ['向量', '向量', '矩阵', '矩阵', '矩阵']
+  const long = { ...PLAN, lessons: units.map((unit, i) => ({ ...lesson(`l${i + 1}`, `第${i + 1}课`, i + 1), unit, points: ['怎么算', '$u = (2, 1)$ 是什么'] })) }
+  it('分单元画成一条条路；点一站，看到它的每个知识点；也能换成目录', async () => {
+    course = { ...BASE, ...told, plan: long, confirmedAt: at, startOn: '2026-12-24' }
+    quizzes = [{ ...quiz([0, 0]), lessonId: 'l1', questions: quiz([]).questions.map((question, i) => ({ ...question, point: i + 1 })) }]
+    const it = await board()
+    expect([...it.querySelectorAll('.dt2-unit-head h2')].map((el) => el.textContent)).toEqual(['向量', '矩阵'])
+    expect(it.querySelectorAll('[data-dt2-lesson]')).toHaveLength(5)
+    // 每一站下面的小点就是知识点：第一课两题，错一题对一题
+    expect([...$(it, '[data-dt2-lesson="l1"]').querySelectorAll<HTMLElement>('.dt2-pips > i')].map((el) => el.dataset.point)).toEqual(['missed', 'right'])
+    await press($(it, '[data-dt2-lesson="l1"]'))
+    const points = [...$(it, '[data-dt2-detail="l1"]').querySelectorAll<HTMLElement>('.dt2-points > li')]
+    expect(points[0]!.textContent).toContain('答对 0/1')
+    // 知识点里的公式排好版，不会把 $ 露出来
+    expect(points[1]!.querySelector('.katex, math')).not.toBeNull()
+    expect(points[1]!.textContent).not.toContain('$')
+    expect(it.querySelectorAll('.dt2-btn-accent')).toHaveLength(1)
+    await press($(it, '[data-dt2-view="list"]'))
+    expect(it.querySelectorAll('[data-dt2-detail]')).toHaveLength(5)
+  })
+
+  it('改单元的名字，这个单元里的每一节一起改', async () => {
+    course = { ...BASE, ...told, plan: long }
+    const it = await board()
+    await press($(it, '[data-dt2-action="edit-plan"]'))
+    const name = it.querySelector<HTMLInputElement>('.dt2-edit-unit input')!
+    expect(it.querySelectorAll('.dt2-edit-unit')).toHaveLength(2)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, '向量入门')
+      name.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await press([...it.querySelectorAll<HTMLElement>('.dt2-btn-accent')].at(-1)!)
+    expect((posts.at(-1)!.body.lessons as PlanLesson[]).map(({ unit }) => unit)).toEqual(['向量入门', '向量入门', '矩阵', '矩阵', '矩阵'])
+  })
+
   it('重新打开时，测试答到一半就直接回到那一题', async () => {
     course = { ...BASE, ...told, confirmedAt: at, startOn: '2026-12-24', open: 'l3' }
     quizzes = [quiz([1])]

@@ -7,6 +7,7 @@ export const STUDY_STYLES = `
 .dt2-bar-right { display: flex; justify-content: flex-end; gap: 8px; }
 @container dt2-shell (max-width: 640px) {
   .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; }
+  .dt2-bar > span:empty { display: none; }
   .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; }
 }
 

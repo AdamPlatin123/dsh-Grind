@@ -25,12 +25,14 @@ export interface CourseState {
   readonly error: 'failed' | 'conflict' | null
   /** 正在答的这一批题里，已经选好的答案。`batch` 是标准题或某一批导师的题。 */
   readonly answers: { readonly batch: string; readonly given: readonly (string | null)[] }
+  /** 打开白板时先翻到这一段。 */
+  readonly part: string | null
   /** 带着这句话去白板上问导师。 */
   readonly question: string | null
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, question: null }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -120,8 +122,8 @@ export const nudge = (): Promise<boolean> => act('/nudge')
 export const showRoute = (): void => patch({ lesson: null, error: null, question: null })
 export const showTab = (tab: Tab): void => patch({ tab, error: null })
 /** 开一节课或回看。上过的停在白板上；只有题的停在题上。 */
-export async function openLesson(lesson: LessonView, tab: Tab = 'board'): Promise<void> {
-  if (await act('/lesson', { lessonId: lesson.id })) patch({ lesson: lesson.id, tab: lesson.kind === 'test' ? 'quiz' : tab })
+export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null): Promise<void> {
+  if (await act('/lesson', { lessonId: lesson.id })) patch({ lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })

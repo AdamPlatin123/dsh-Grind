@@ -200,6 +200,15 @@ export class LecturePlayer {
     this.#emit()
   }
 
+  /** 从这一段的开头重新讲。后面讲过的先收起来，跟着重新写出来。 */
+  replayFrom(segmentId: string): void {
+    const index = this.#order.findIndex(({ segment }) => segment.id === segmentId)
+    if (index < 0 || index >= this.#shown) return
+    this.#break = undefined
+    this.#begin(index)
+    this.#emit()
+  }
+
   /** 不等了，直接进下一步。 */
   skip(): void {
     if (this.#phase !== 'playing' && this.#phase !== 'paused') return

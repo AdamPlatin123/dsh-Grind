@@ -59,6 +59,8 @@ export const BOARD_STYLES = `
 /* 宿主自己的样式会把公式放大 1.21 倍，比旁边的字大一圈 */
 .dt2-wb-math { display: inline-block; }
 .dt2-wb-math > span, .dt2-wb-math > span > span { margin: 0; font-size: 1em; }
+.dt2-wb-hear { flex: none; opacity: 0; transition: opacity 160ms; } .dt2-wb-group-head:hover .dt2-wb-hear, .dt2-wb-hear:focus-visible { opacity: 1; }
+@media (hover: none) { .dt2-wb-hear { opacity: 1; } }
 /* 便签：要记住的、例子、容易错的 */
 .dt2-wb-note[data-style] { padding: 14px 18px 12px; border-radius: 6px 20px 20px 20px; background: var(--dt2-tint); box-shadow: inset 0 0 0 1px var(--dt2-tint-line); }
 .dt2-wb-note[data-style="example"] { background: var(--dt2-amber-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-amber) 26%, transparent); }

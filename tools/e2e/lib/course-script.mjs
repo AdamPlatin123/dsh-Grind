@@ -1,7 +1,7 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
 import { ANSWER, LESSON } from './lecture-script.mjs'
 
-const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson') => ({ kind, title, goal, points, minutes, day })
+const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson', unit = '变化有多快') => ({ kind, title, goal, points, minutes, day, unit })
 const ASK = { questions: [
   { question: '下面哪些你能自己做完？', options: ['算 (x² − 4)/(x − 2) 在 x → 2 的极限', '求 3x² 的导数', '写出 x³ 在 x = 1 处的切线'], multi: true },
   { question: '卷子上最怕哪种题？', options: ['求极限的计算题', '应用题', '画图和看图'] },
@@ -12,8 +12,8 @@ const PLAN = { note: '你说最怕应用题，所以先补平均速度和坡度�
   lesson('模拟考', 2, '按真题的样子走一遍', ['全部内容'], 30, 'test'),
 ] }
 const quiz = (id, round) => ({ lesson: id, questions: [
-  { question: `（第 ${round} 份）一辆车 2 小时走了 100 公里，中间堵了半小时。平均速度是多少？`, options: ['50 公里/小时', '40 公里/小时', '66 公里/小时'], answer: '50 公里/小时', why: '只看总路程和总时间，堵车的时间也算在里面。' },
-  { question: `（第 ${round} 份）$f(x) = x^2$ 从 1 到 3 的平均变化率是？`, options: ['2', '4', '8'], answer: '4', why: '(9 − 1) ÷ (3 − 1) = 4，只算 9 − 1 会得到 8。' },
+  { question: `（第 ${round} 份）一辆车 2 小时走了 100 公里，中间堵了半小时。平均速度是多少？`, options: ['50 公里/小时', '40 公里/小时', '66 公里/小时'], point: 1, answer: '50 公里/小时', why: '只看总路程和总时间，堵车的时间也算在里面。' },
+  { question: `（第 ${round} 份）$f(x) = x^2$ 从 1 到 3 的平均变化率是？`, options: ['2', '4', '8'], point: 1, answer: '4', why: '(9 − 1) ÷ (3 − 1) = 4，只算 9 − 1 会得到 8。' },
   { question: `（第 ${round} 份）哪种情况里，平均速度等于每一刻的速度？`, options: ['一直加速', '匀速', '先快后慢'], answer: '匀速', why: '每一刻都一样快，平均下来还是它。' },
 ] })
 /** 从课程状态里读出还没上的课。读得全，才说明真导师也有东西可照着改。 */
@@ -53,7 +53,7 @@ export function decideCourse(messages, seq) {
   if (/Call whiteboard_teach (again )?now/.test(next)) {
     // 两段课轮着用；同一块白板上编号不能重
     const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) || said.includes('我的回答') || said.includes('先跳过') ? LESSON[1] : LESSON[0]
-    return tool('whiteboard_teach', { ...part, lesson: open })
+    return tool('whiteboard_teach', { ...part, lesson: open, covers: part === LESSON[0] ? [1] : [2] })
   }
   return { kind: 'text', text: '好了，去白板上看吧。' }
 }

@@ -78,6 +78,8 @@ export interface StageProps {
   /** 一门课里的一节：讲完时的说法，还有讲完了告诉外面一声。 */
   readonly end?: EndProps['end']
   readonly onFinished?: () => void
+  /** 打开时先翻到这一段看，不改讲到哪了。 */
+  readonly look?: string | null
   /** 从别处带来的一个问题，打开白板就替学习者举手问出去。 */
   readonly ask?: string | null
   readonly onAsked?: () => void
@@ -85,7 +87,7 @@ export interface StageProps {
   readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, ask = null, onAsked, sample }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, look = null, ask = null, onAsked, sample }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -227,7 +229,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} end={end} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} question={question} onPlay={play}
         onSound={toggleSound}

@@ -5,7 +5,8 @@ import { COURSE_PREFIX } from '../src/host/course/http.js'
 import { STUDY_PREFIX } from '../src/host/http-study.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { dayDate, lessonKey, localDay, splitKey } from '../src/model/course/types.js'
-import type { CourseView } from '../src/model/course/types.js'
+import type { CourseView, PlanLesson } from '../src/model/course/types.js'
+import { tidyUnits, unitsOf } from '../src/model/course/units.js'
 import { boot } from './boot.js'
 
 const BASICS = [{ question: '什么时候考？', answer: '明天' }, { question: '现在是什么感觉？', answer: null }]
@@ -189,6 +190,65 @@ describe('每天学了多少', () => {
       expect(days).toEqual([{ date: localDay(), steps: 1, answers: 1 }])
       expect(localDay(new Date(String(firstAt)))).toBe(localDay())
     })
+  })
+})
+
+describe('单元和知识点', () => {
+  const row = (title: string, unit?: string, kind: PlanLesson['kind'] = 'lesson') => ({ title, kind, ...(unit === undefined ? {} : { unit }) })
+  const names = (rows: ReturnType<typeof row>[]) => unitsOf(rows).map(({ name, lessons }) => [name, lessons.length])
+  it('导师写了单元名就按名字归；以前没写的课，靠阶段测验分', () => {
+    expect(names([row('a', '向量'), row('b', '向量'), row('c', '矩阵')])).toEqual([['向量', 2], ['矩阵', 1]])
+    const old = [row('a'), row('b'), row('阶段测验一：向量和方程组', undefined, 'test'), row('c'), row('d'), row('综合测验：从头到尾', undefined, 'test')]
+    expect(names(old)).toEqual([['向量和方程组', 3], ['从头到尾', 3]])
+    // 开头就摸底测一次，不会自己成一个单元；课少的不分
+    expect(names([row('摸底', undefined, 'test'), row('a'), row('b'), row('c'), row('模拟考', undefined, 'test')])).toEqual([[undefined, 5]])
+    expect(names([row('a'), row('b'), row('小测', undefined, 'test'), row('c')])).toEqual([[undefined, 4]])
+  })
+  it('挪了位置以后，一个单元不会断成两截', () => {
+    expect(tidyUnits([row('a', '向量'), row('x', '矩阵'), row('b', '向量'), row('y', '矩阵')]).map(({ unit }) => unit)).toEqual(['向量', '矩阵', '矩阵', '矩阵'])
+  })
+
+  it('课多了必须分单元，说清楚缺哪一节', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    const many = ['一', '二', '三', '四', '五'].map((title, i) => ({ ...lesson(title, i + 1), ...(i === 3 ? {} : { unit: '极限' }) }))
+    await expect(it.use(it.a, 'course_plan', { note: '分单元', lessons: many })).rejects.toThrow('lesson 4 has no unit')
+    await it.use(it.a, 'course_plan', { note: '分单元', lessons: many.map((one) => ({ ...one, unit: '极限' })) })
+    expect((await it.post('/plan/edit', { rev: 1, lessons: many.map((one) => ({ ...one, unit: '极限入门' })) })).view.lessons.map(({ unit }) => unit)).toEqual(Array(5).fill('极限入门'))
+  })
+
+  it('每个知识点讲没讲过、考得怎么样，都从真做过的事里算出来', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    await it.use(it.a, 'course_plan', { note: '一节', lessons: [{ ...lesson('极限'), points: ['左右极限', '无穷小'] }, lesson('导数', 2)] })
+    await it.post('/plan/confirm', { rev: 1, today: '2026-12-24' })
+    await it.post('/lesson', { lessonId: 'l1' })
+    const marks = async () => (await it.call(`${COURSE_PREFIX}/state?sessionId=a`)).body.view as CourseView
+    const board = { sessionId: lessonKey('a', 'l1') }
+    await it.use(it.a, 'whiteboard_teach', { ...TEACH, covers: [1], last: false })
+    // 备好了还没听，不算讲过
+    expect((await marks()).lessons[0]!.marks.map(({ heard }) => heard)).toEqual([false, false])
+    expect((await it.sees(it.a)).text).toContain('1) 左右极限; 2) 无穷小')
+    const [first] = ((await it.call(`${LECTURE_PREFIX}/state?sessionId=${board.sessionId}`)).body.view as { segments: { id: string }[] }).segments
+    await it.call(`${LECTURE_PREFIX}/cursor`, { ...board, cursor: { segmentId: first!.id, step: 0 } })
+    expect((await marks()).lessons[0]!.marks[0]).toMatchObject({ heard: false, part: first!.id })
+    await it.call(`${LECTURE_PREFIX}/cursor`, { ...board, cursor: { segmentId: first!.id, step: 1 } })
+    expect((await marks()).lessons[0]!.marks).toEqual([{ heard: true, part: first!.id, asked: 0, right: 0, missed: false }, { heard: false, asked: 0, right: 0, missed: false }])
+    expect((await it.sees(it.a)).text).toContain('Points no part covers yet: 2')
+
+    const paper = quiz('l1').questions.map((question, i) => ({ ...question, point: i + 1 }))
+    await expect(it.use(it.a, 'course_quiz', { lesson: 'l1', questions: [{ ...paper[0]!, point: 3 }, paper[1]!] })).rejects.toThrow('points 1 to 2')
+    await it.use(it.a, 'course_quiz', { lesson: 'l1', questions: paper })
+    const { items } = (await marks()).lessons[0]!.quiz!
+    // 还没答的题，连考的是哪个知识点也不说
+    expect(items[0]).toEqual({ question: '1 + 1 = ?', options: expect.any(Array) as unknown })
+    await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: items[0]!.options.indexOf('1') })
+    await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 1, choice: items[1]!.options.indexOf('4') })
+    expect((await marks()).lessons[0]!.marks.map(({ asked, right, missed }) => [asked, right, missed])).toEqual([[1, 0, true], [1, 1, false]])
   })
 })
 

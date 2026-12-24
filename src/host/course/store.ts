@@ -8,6 +8,7 @@ import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/c
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
 import { lessonKey } from '../../model/course/types.js'
 import type { Course, CourseKind, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
+import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 
 export const COURSE_DOMAIN = 'dtcourse'
@@ -32,7 +33,7 @@ function shuffled(options: readonly string[]): string[] {
   }
   return out
 }
-const inOrder = (lessons: PlanLesson[]): PlanLesson[] => lessons.map((lesson, i) => [lesson, i] as const).sort(([a, i], [b, j]) => a.day - b.day || i - j).map(([lesson]) => lesson)
+const inOrder = (lessons: PlanLesson[]): PlanLesson[] => tidyUnits(lessons.map((lesson, i) => [lesson, i] as const).sort(([a, i], [b, j]) => a.day - b.day || i - j).map(([lesson]) => lesson))
 
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
@@ -119,11 +120,13 @@ export class CourseStore {
       if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
       const kept = (course.plan?.lessons ?? []).filter(({ id }) => now.find((lesson) => lesson.id === id)?.started)
       if (kept.length + lessons.length > MAX_LESSONS) throw new CourseError('invalid-input', `at most ${MAX_LESSONS} lessons in all`)
+      const loose = lessons.findIndex(({ unit }) => !unit)
+      if (kept.length + lessons.length > UNIT_FREE && loose >= 0) throw new CourseError('invalid-input', `lesson ${loose + 1} has no unit. With more than ${UNIT_FREE} lessons, group them: give every lesson the name of its unit`)
       let last = course.lastLesson
       // 新课排在上过的课后面，日子也不会跑到前面去
       const floor = Math.max(1, ...kept.map(({ day }) => day))
       const added = inOrder(lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson, day: Math.max(floor, lesson.day) })))
-      return { plan: { rev: (course.plan?.rev ?? 0) + 1, note, lessons: [...kept, ...added], by: 'tutor' }, lastLesson: last }
+      return { plan: { rev: (course.plan?.rev ?? 0) + 1, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor' }, lastLesson: last }
     })
   }
 
@@ -168,11 +171,12 @@ export class CourseStore {
       const lesson = this.needLesson(sessionId, lessonId)
       if (lesson.quiz && !lesson.quiz.done) throw new CourseError('conflict', `lesson ${lessonId} already has a quiz the learner has not finished; stop and wait`)
       const problems = questions.flatMap(({ options, answer }, i) => (options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
+      questions.forEach(({ point }, i) => { if (point !== undefined && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
       if (problems.length) throw new CourseError('invalid-input', problems.join('; '))
       const no = Math.max(0, ...this.quizzes(sessionId).filter((quiz) => quiz.lessonId === lessonId).map((quiz) => quiz.no)) + 1
       await this.domain.table('quizzes').put(`${lessonKey(sessionId, lessonId)}--q${no}`, {
         v: 1, sessionId, lessonId, no, createdAt: new Date().toISOString(), answers: [],
-        questions: questions.map(({ question, options: given, answer, why }) => { const options = shuffled(given); return { question, options, right: options.indexOf(answer), why } }),
+        questions: questions.map(({ question, options: given, answer, why, point }) => { const options = shuffled(given); return { question, options, right: options.indexOf(answer), why, ...(point === undefined || lesson.points.length === 0 ? {} : { point }) } }),
       })
       return this.need(sessionId)
     })

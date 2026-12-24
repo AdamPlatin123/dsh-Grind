@@ -34,6 +34,8 @@ export interface PlanLesson {
   minutes: number
   /** 从开课那天算起的第几天，第一天是 1。 */
   day: number
+  /** 属于哪个单元。连着几节写同一个名字，就是一个单元。 */
+  unit?: string | undefined
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
 
@@ -58,7 +60,11 @@ export interface Course {
   open?: string | undefined
 }
 
-export interface QuizQuestion { question: string; options: string[]; right: number; why: string }
+export interface QuizQuestion {
+  question: string; options: string[]; right: number; why: string
+  /** 考的是这一节的第几个知识点，从 1 数起。 */
+  point?: number | undefined
+}
 /** 一节课可以测好几次，每次一份。 */
 export interface Quiz {
   v: 1
@@ -73,7 +79,7 @@ export interface Quiz {
 }
 
 /** 给界面的题：没答的题不带答案。 */
-export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined }
+export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined }
 export interface QuizView { no: number; createdAt: string; items: QuizItem[]; answered: number; correct: number; done: boolean }
 
 export type CoursePhase =
@@ -87,7 +93,19 @@ export type CoursePhase =
   /** 每一节都上完、测完了。 */
   | 'finished'
 
+/** 一个知识点到现在有过什么：讲没讲过，考过几题、对了几题。只摆事实。 */
+export interface PointView {
+  heard: boolean
+  /** 白板上讲它的第一段，点一下能跳过去。 */
+  part?: string | undefined
+  asked: number
+  right: number
+  /** 最近一次考它，没答对。 */
+  missed: boolean
+}
 export interface LessonView extends PlanLesson {
+  /** 和 `points` 一一对应。 */
+  marks: PointView[]
   /** 开始过：上过课，或者出过题。开始过的不能删。 */
   started: boolean
   /** 白板上讲到第几段。 */
@@ -119,6 +137,8 @@ export function dayDate(startOn: string, day: number): string {
   const [year = 1970, month = 1, date = 1] = startOn.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, date + day - 1)).toISOString().slice(0, 10)
 }
+/** 这一天是课程的第几天。 */
+export const dayNumber = (startOn: string, date: string): number => Math.round((Date.parse(date) - Date.parse(startOn)) / 86_400_000) + 1
 /** 今天的日期，按本机时区。 */
 export function localDay(now = new Date()): string {
   const two = (n: number): string => String(n).padStart(2, '0')

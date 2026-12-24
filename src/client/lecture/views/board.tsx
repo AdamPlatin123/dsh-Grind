@@ -26,6 +26,10 @@ export interface BoardProps extends EndProps {
   readonly notice?: string | null
   /** 主页小窗里只放板书，不放结尾卡。 */
   readonly plain?: boolean
+  /** 打开时先翻到这一段。 */
+  readonly look?: string | null
+  /** 从这一段重新听。 */
+  readonly onHear?: (segmentId: string) => void
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
 }
 
@@ -60,14 +64,14 @@ function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictur
   return { notes, pictures }
 }
 
-export function Board({ player, view, notice, plain, onReply, ...end }: BoardProps): ReactNode {
+export function Board({ player, view, notice, plain, look = null, onHear, onReply, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
   /** 上一次滚动时的宽度：刚打开、或者宽度变了重新排过，就直接跳过去，不慢慢滚。 */
   const settled = useRef(0)
   const [width, setWidth] = useState(560)
-  const [follow, setFollow] = useState(true)
+  const [follow, setFollow] = useState(look === null)
   const groups = useMemo(() => foldBoard(view.beats), [view.beats])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusBeat(view.beats, view.active)
@@ -106,6 +110,13 @@ export function Board({ player, view, notice, plain, onReply, ...end }: BoardPro
     settled.current = width
     el.scrollTo({ top: top - spare, behavior: jump ? 'auto' : 'smooth' })
   }, [focus, view.active, follow, width])
+
+  // 从路线上点一个知识点过来：直接停在讲它的那一段，不跟着讲课的地方跑
+  useEffect(() => {
+    const el = scroller.current
+    const target = look === null ? undefined : [...(el?.querySelectorAll<HTMLElement>('[data-dt2-wb-group]') ?? [])].find((group) => group.dataset.dt2WbGroup === look)
+    if (el && target) el.scrollTo({ top: el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 16 })
+  }, [look, width])
 
   const card = (item: Item, room: number): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
@@ -146,6 +157,7 @@ export function Board({ player, view, notice, plain, onReply, ...end }: BoardPro
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
                   <h2 className="dt2-wb-title"><span><Line text={group.title} /></span></h2>
+                  {onHear && group.kind === 'lesson' && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-wb-hear" data-dt2-wb-hear={group.segmentId} aria-label={copy.hearAgain} title={copy.hearAgain} onClick={() => { setFollow(true); onHear(group.segmentId) }}><Icon name="refresh" size={16} /></button>}
                 </div>
               )}
               {two ? (

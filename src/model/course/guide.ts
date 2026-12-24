@@ -7,11 +7,12 @@ import { nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture
 import type { LectureView } from '../lecture/types.js'
 import { MAX_ROUNDS } from './schema.js'
 import { dayDate } from './types.js'
-import type { Course, CoursePhase, CourseView, LessonView, Quiz, QuizView } from './types.js'
+import type { Course, CoursePhase, CourseView, LessonView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
+import { unitsOf } from './units.js'
 
 export function quizView(quiz: Quiz): QuizView {
-  const items = quiz.questions.map(({ question, options, right, why }, i) =>
-    (i < quiz.answers.length ? { question, options, chosen: quiz.answers[i] ?? null, right, why } : { question, options }))
+  const items = quiz.questions.map(({ question, options, right, why, point }, i): QuizItem =>
+    (i < quiz.answers.length ? { question, options, chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }) } : { question, options }))
   return {
     no: quiz.no, createdAt: quiz.createdAt, items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
     correct: items.filter(({ chosen, right }) => right !== undefined && chosen === right).length,
@@ -24,6 +25,23 @@ export interface CourseFacts {
   readonly lectureOf: (lessonId: string) => LectureView | undefined
 }
 
+/** 每个知识点讲没讲过、考得怎么样。讲到哪一段由导师标，标漏了的，整节讲完就算都讲过。 */
+function marksOf(lesson: PlanLesson, taught: boolean, lecture: LectureView | undefined, quizzes: readonly Quiz[]): PointView[] {
+  const { current } = lecture ? progressOf(lecture) : { current: undefined }
+  const cursor = lecture?.lecture.cursor
+  const reached = current ? lecture!.segments.filter(({ kind, dropped, seq }) => kind === 'lesson' && !dropped && seq <= current.seq) : []
+  const over = ({ id, steps }: LectureView['segments'][number]): boolean => id !== current?.id || (cursor?.segmentId === id && cursor.step >= steps.length - 1)
+  const answers = quizzes.flatMap(({ questions, answers: given }) => given.map((choice, i) => ({ point: questions[i]?.point, right: choice === questions[i]?.right })))
+  return lesson.points.map((_, i) => {
+    const parts = reached.filter(({ covers }) => covers?.includes(i + 1))
+    const mine = answers.filter(({ point }) => point === i + 1)
+    return {
+      heard: taught || parts.some(over), ...(parts[0] ? { part: parts[0].id } : {}),
+      asked: mine.length, right: mine.filter(({ right }) => right).length, missed: mine.at(-1)?.right === false,
+    }
+  })
+}
+
 export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseView {
   const lessons = (course.plan?.lessons ?? []).map((lesson): LessonView => {
     const lecture = lectureOf(lesson.id)
@@ -34,7 +52,7 @@ export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseV
     const tested = mine.some(({ questions, answers }) => answers.length >= questions.length)
     const latest = mine.at(-1)
     return {
-      ...lesson, taught, started: lecture !== undefined || mine.length > 0,
+      ...lesson, marks: marksOf(lesson, taught, lecture, mine), taught, started: lecture !== undefined || mine.length > 0,
       ...(heard?.at ? { at: heard.at } : {}), ...(latest ? { quiz: quizView(latest) } : {}),
       done: lesson.kind === 'test' ? tested : taught && tested,
     }
@@ -82,7 +100,8 @@ function lessonLine(lesson: LessonView, startOn: string | undefined): string {
   const missed = quiz?.items.flatMap(({ question, options, chosen, right }) =>
     (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
   const result = quiz && quiz.answered > 0 ? `; quiz: ${quiz.correct} of ${quiz.answered} answered correctly${missed.length ? `, missed ${missed.join('; ')}` : ''}` : ''
-  const content = lesson.started ? '' : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
+  const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed)
+  const content = lesson.started ? (weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : '') : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
   return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${content}${result}`
 }
 
@@ -99,9 +118,12 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     `Today: ${today} | Phase: ${phase}`,
     'What the learner told you (self-report, not proof):',
     ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
-    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...lessons.map((lesson) => lessonLine(lesson, course.startOn))] : []),
+    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...unitsOf(lessons).flatMap(({ name, lessons: list }) => [...(name ? [`Unit ${JSON.stringify(name)}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn))])] : []),
   ]
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
-  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.join('; ') || 'your choice'}. About ${open.minutes} minutes.`)
+  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${open.minutes} minutes.`)
+  const parts = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
+  const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
+  if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)
   return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint)}` : [...lines, `Next: ${hint}`].join('\n')
 }

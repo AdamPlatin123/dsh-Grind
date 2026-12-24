@@ -28,6 +28,7 @@ const lessonFields = {
   points: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
   minutes: Minutes,
   day: Day,
+  unit: z.string().trim().min(1).max(30).optional(),
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
 const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
@@ -45,7 +46,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
 })
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string() })).min(1),
+  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), answeredAt: z.string().optional(),
 })
 
@@ -62,6 +63,8 @@ export const QuizArgsSchema = z.strictObject({
   questions: z.array(z.strictObject({
     question: z.string().trim().min(1).max(400), options: Options,
     answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
+    /** 考的是这一节的第几个知识点。 */
+    point: z.number().int().min(1).max(6).optional(),
   })).min(2).max(12),
 })
 export type QuizArgs = z.infer<typeof QuizArgsSchema>

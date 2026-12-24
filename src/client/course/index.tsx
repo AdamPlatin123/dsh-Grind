@@ -26,7 +26,7 @@ export interface CourseBoardProps {
 
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
   const copy = useCourseText()
-  const { tab, question } = useCourse()
+  const { tab, part, question } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
   if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
@@ -36,7 +36,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
         key={lesson.id} api={api} signal={signal} onChat={onChat} onSample={onSample}
         onReview={() => showTab('quiz')} onHome={showRoute} onFinished={() => { void loadCourse(sessionId) }}
         end={{ title: copy.lessonDone, facts: copy.lessonDoneFacts, main: lesson.quiz?.done ? copy.seeQuiz : copy.toQuiz, home: copy.toRoute }}
-        ask={question} onAsked={questionSent}
+        look={part} ask={question} onAsked={questionSent}
       />
     </div>
   )

@@ -1,9 +1,10 @@
 /** 学习者自己改路线：改名、改时长、换日子、挪顺序、加一节、删掉没上过的。整张单子一次交上去。 */
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import type { LessonEdit } from '../../model/course/schema.js'
 import type { LessonKind, LessonView, Plan } from '../../model/course/types.js'
+import { tidyUnits, unitsOf } from '../../model/course/units.js'
 import { Icon } from '../ui/icons.js'
 import { savePlan, useCourse } from './state.js'
 import { useCourseText } from './text.js'
@@ -14,34 +15,43 @@ const LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90]
 export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan: Plan; readonly lessons: readonly LessonView[]; readonly dayName: (day: number) => string; readonly onClose: () => void }): ReactNode {
   const copy = useCourseText()
   const { busy, error } = useCourse()
-  const [rows, setRows] = useState<readonly Row[]>(() => lessons.map(({ id, kind, title, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started })))
+  const [rows, setRows] = useState<readonly Row[]>(() => {
+    const units = unitsOf(lessons)
+    // 以前排的课没有单元名，先把看到的名字填上，改完一起存下来
+    return units.flatMap((unit) => unit.lessons.map(({ id, kind, title, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started, ...(units.length > 1 ? { unit: unit.name ?? unit.lessons[0]!.title.slice(0, 30) } : {}) })))
+  })
   const [added, setAdded] = useState(0)
   /** 换了日子就马上排到那一天里去。 */
-  const change = (key: string, next: Partial<LessonEdit>): void => setRows(rows.map((row) => (row.key === key ? { ...row, ...next } : row)).sort((a, b) => a.day - b.day))
+  const change = (key: string, next: Partial<LessonEdit>): void => setRows(tidyUnits(rows.map((row) => (row.key === key ? { ...row, ...next } : row)).sort((a, b) => a.day - b.day)))
   /** 挪到前一节前面，日子也跟着那一节走，不然排回去又是老样子。 */
   const move = (at: number, by: -1 | 1): void => {
     const [row, other] = [rows[at], rows[at + by]]
     if (!row || !other) return
-    if (row.day !== other.day) return change(row.key, { day: other.day })
+    if (row.day !== other.day || row.unit !== other.unit) return change(row.key, { day: other.day, unit: other.unit })
     const next = [...rows]
     next[at] = other
     next[at + by] = row
     setRows(next)
   }
-  const add = (kind: LessonKind): void => {
+  /** 改一个单元的名字，这个单元里的每一节一起改。 */
+  const rename = (from: string | undefined, to: string): void => setRows(rows.map((row) => (row.unit === from ? { ...row, unit: to } : row)))
+  const grouped = rows.some(({ unit }) => unit !== undefined)
+  const add = (kind: LessonKind, unit = rows.at(-1)?.unit): void => {
     setAdded(added + 1)
-    setRows([...rows, { key: `new-${added}`, kind, title: kind === 'test' ? copy.newTest : '', goal: '', points: [], minutes: kind === 'test' ? 15 : 20, day: rows.at(-1)?.day ?? 1, started: false }])
+    setRows([...rows, { key: `new-${added}`, kind, title: kind === 'test' ? copy.newTest : '', goal: '', points: [], minutes: kind === 'test' ? 15 : 20, day: rows.at(-1)?.day ?? 1, started: false, ...(unit === undefined ? {} : { unit }) }])
   }
   const lastDay = Math.max(1, ...rows.map(({ day }) => day))
-  const named = rows.every(({ title }) => title.trim() !== '')
+  const named = rows.every(({ title, unit }) => title.trim() !== '' && unit?.trim() !== '')
   const save = async (): Promise<void> => {
-    if (await savePlan(plan.rev, rows.map(({ key: _key, started: _started, ...row }) => ({ ...row, title: row.title.trim() })))) onClose()
+    if (await savePlan(plan.rev, rows.map(({ key: _key, started: _started, ...row }) => ({ ...row, title: row.title.trim(), ...(row.unit === undefined ? {} : { unit: row.unit.trim() }) })))) onClose()
   }
   return (
     <div className="dt2-route dt2-edit" data-dt2-course="editing">
       <ol className="dt2-edit-list">
         {rows.map((row, i) => (
-          <li key={row.key} className="dt2-edit-row" data-dt2-edit={row.key}>
+          <Fragment key={row.key}>
+          {row.unit !== undefined && row.unit !== rows[i - 1]?.unit && <li className="dt2-edit-unit"><input className="dt2-input" aria-label={copy.fieldUnit} placeholder={copy.fieldUnit} maxLength={30} value={row.unit} onChange={(event) => rename(row.unit, event.target.value)} /></li>}
+          <li className="dt2-edit-row" data-dt2-edit={row.key}>
             <span className="dt2-edit-no">{row.kind === 'test' ? <Icon name="quiz" size={18} /> : i + 1}</span>
             <div className="dt2-edit-fields">
               <input className="dt2-input" aria-label={copy.fieldTitle} placeholder={copy.fieldTitle} maxLength={60} value={row.title} autoFocus={row.title === ''} onChange={(event) => change(row.key, { title: event.target.value })} />
@@ -59,11 +69,13 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
               <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.remove} title={row.started ? copy.startedLocked : copy.remove} disabled={row.started || rows.length === 1} onClick={() => setRows(rows.filter(({ key }) => key !== row.key))}><Icon name="trash" size={16} /></button>
             </div>
           </li>
+          </Fragment>
         ))}
       </ol>
       <div className="dt2-row">
         <button type="button" className="dt2-btn" data-dt2-action="add-lesson" onClick={() => add('lesson')}><Icon name="plus" size={16} />{copy.addLesson}</button>
         <button type="button" className="dt2-btn" data-dt2-action="add-test" onClick={() => add('test')}><Icon name="plus" size={16} />{copy.addTest}</button>
+        {grouped && <button type="button" className="dt2-btn" data-dt2-action="add-unit" disabled={rows.some(({ unit }) => unit === '')} onClick={() => add('lesson', '')}><Icon name="plus" size={16} />{copy.addUnit}</button>}
       </div>
       <footer className="dt2-route-foot dt2-route-foot-draft">
         {!named && <p className="dt2-muted">{copy.needTitle}</p>}

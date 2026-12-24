@@ -1,7 +1,5 @@
 /** 课程的样式：摸底、路线、小测。颜色、按钮、选项和封面在 `../ui/styles.ts`，这里只管排版。 */
 
-/** 路线上连着各站的一条波浪线，当遮罩用，颜色跟着进度走。 */
-const WAVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 28'%3E%3Cpath d='M6 0C11 7 11 7 6 14S1 21 6 28' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E")`
 
 export const COURSE_STYLES = `
 .dt2-course { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: auto; background-color: var(--dt2-board); container: dt2-course / inline-size; scrollbar-width: thin; }
@@ -39,30 +37,47 @@ export const COURSE_STYLES = `
 .dt2-route-head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 24px; }
 .dt2-route-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 20px; }
 .dt2-route-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.dt2-route-head .dt2-row { margin-top: 10px; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: center; gap: 12px; margin: 20px 0 28px; padding: 12px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
-.dt2-path, .dt2-path ol { margin: 0; padding: 0; list-style: none; }
-.dt2-day > h2 { margin: 0; padding: 10px 0 10px 60px; color: var(--dt2-muted); font-size: 13px; font-weight: 600; }
-.dt2-stop { position: relative; padding: 0 0 12px 60px; }
-.dt2-stop::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 12px; background: var(--dt2-tint-line); -webkit-mask: ${WAVE} 0 0 / 12px 28px repeat-y; mask: ${WAVE} 0 0 / 12px 28px repeat-y; }
-.dt2-day:not(:first-child) > h2 { position: relative; }
-.dt2-day:not(:first-child) > h2::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 12px; background: var(--dt2-tint-line); -webkit-mask: ${WAVE} 0 0 / 12px 28px repeat-y; mask: ${WAVE} 0 0 / 12px 28px repeat-y; }
-.dt2-stop[data-state="done"]::before { background: var(--dt2-accent); }
-.dt2-path > :last-child .dt2-stop:last-child::before { bottom: auto; height: 30px; }
-.dt2-stop-dot { position: absolute; left: 2px; top: 11px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; corner-shape: round; background: var(--dt2-raised); box-shadow: 0 0 0 4px var(--dt2-board), inset 0 0 0 1.5px var(--dt2-tint-line); color: var(--dt2-muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dt2-stop[data-state="done"] .dt2-stop-dot { background: var(--dt2-fill); box-shadow: 0 0 0 4px var(--dt2-board); color: var(--dt2-on-fill); }
-.dt2-stop[data-state="now"] .dt2-stop-dot { left: -1px; width: 42px; height: 42px; top: 8px; box-shadow: 0 0 0 4px var(--dt2-board), 0 0 0 6px var(--dt2-accent); }
-.dt2-stop-card { border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); transition: box-shadow 220ms; }
-.dt2-stop[data-state="now"] .dt2-stop-card { box-shadow: 0 0 0 1.5px var(--dt2-tint-line), var(--dt2-lift-2); }
-.dt2-stop-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; width: 100%; min-height: 56px; padding: 14px 18px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; align-content: center; }
-.dt2-stop-card:hover { box-shadow: var(--dt2-lift-2); }
-.dt2-stop-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.dt2-stop-title em { margin-right: 8px; padding: 2px 8px; border-radius: 99px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 12px; font-style: normal; font-weight: 600; }
-.dt2-stop-meta { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.dt2-stop-goal { grid-column: 1 / -1; color: var(--dt2-muted); font-size: 14px; }
-.dt2-stop-more { display: flex; flex-direction: column; gap: 14px; padding: 0 18px 16px; animation: dt2-unfold 260ms var(--dt2-out); }
-.dt2-points { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.dt2-points > li { padding: 3px 12px; border-radius: 99px; background: var(--dt2-tint); color: var(--dt2-accent-ink); font-size: 13px; overflow-wrap: anywhere; }
+.dt2-route-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
+.dt2-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--dt2-muted); font-size: 12px; } .dt2-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* 一个单元一张卡，四种颜色轮着用 */
+.dt2-units { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.dt2-unit-0 { --u: var(--dt2-accent); --u-ink: var(--dt2-accent-ink); --u-tint: var(--dt2-tint-2); } .dt2-unit-1 { --u: var(--dt2-teal); --u-ink: var(--dt2-teal); --u-tint: var(--dt2-teal-tint); } .dt2-unit-2 { --u: var(--dt2-plum); --u-ink: var(--dt2-plum); --u-tint: var(--dt2-plum-tint); } .dt2-unit-3 { --u: var(--dt2-amber); --u-ink: var(--dt2-amber-ink); --u-tint: var(--dt2-amber-tint); }
+.dt2-unit { border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
+.dt2-unit-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 16px 24px; background: linear-gradient(100deg, var(--u-tint), transparent 92%); }
+.dt2-unit-head > b { color: var(--u); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.dt2-unit-head p { color: var(--u-ink); font-size: 12px; font-weight: 600; } .dt2-unit-head h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.dt2-unit-head > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* 路和站 */
+.dt2-track { margin: 14px 18px 0; } .dt2-track > div { position: relative; margin: 0 auto; }
+.dt2-track > div > svg { position: absolute; inset: 0; overflow: visible; } .dt2-track > div > svg path { fill: none; stroke: color-mix(in srgb, var(--u) 34%, var(--dt2-raised)); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0.1 12; } .dt2-track > div > svg path[data-state="done"] { stroke: var(--u); stroke-dasharray: none; }
+.dt2-node { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 7px; margin-top: -28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; transform: translateX(-50%); cursor: pointer; }
+.dt2-node-dot { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; corner-shape: round; background: var(--dt2-raised); box-shadow: 0 0 0 5px var(--dt2-raised), inset 0 0 0 2.5px color-mix(in srgb, var(--u) 42%, var(--dt2-raised)); color: var(--u-ink); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; transition: transform 240ms var(--dt2-spring), box-shadow 200ms; }
+.dt2-node[data-kind="test"] .dt2-node-dot { border-radius: 18px; corner-shape: superellipse(1.4); }
+.dt2-node[data-state="done"] .dt2-node-dot { background: var(--u); box-shadow: 0 0 0 5px var(--dt2-raised); color: var(--dt2-raised); }
+.dt2-node[data-state="now"] .dt2-node-dot { box-shadow: 0 0 0 5px var(--dt2-raised), 0 0 0 8px var(--u); }
+.dt2-node:hover .dt2-node-dot { transform: translateY(-3px); } .dt2-node:active .dt2-node-dot { transform: scale(0.95); }
+.dt2-node[aria-pressed="true"] .dt2-node-dot { box-shadow: 0 0 0 4px var(--dt2-raised), 0 0 0 7px var(--u), 0 10px 22px -6px color-mix(in srgb, var(--u) 70%, transparent); }
+.dt2-node:focus-visible { outline: none; } .dt2-node:focus-visible .dt2-node-dot { outline: 3px solid var(--dt2-accent); outline-offset: 9px; }
+.dt2-node-dot > em { position: absolute; left: 50%; top: -11px; padding: 1px 8px; border-radius: 99px; background: var(--dt2-coral-ink); color: var(--dt2-bg); font-family: var(--dsw-font-family, system-ui); font-size: 11px; font-style: normal; font-weight: 600; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); }
+.dt2-node-title { max-width: 100%; font-size: 13px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .dt2-node[aria-pressed="true"] .dt2-node-title { color: var(--u-ink); font-weight: 600; }
+.dt2-node-score { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dt2-pips { display: inline-flex; gap: 4px; } .dt2-pips > i { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); }
+.dt2-pips > i[data-point="heard"] { background: var(--dt2-accent); box-shadow: none; } .dt2-pips > i[data-point="right"] { background: var(--dt2-green); box-shadow: none; } .dt2-pips > i[data-point="missed"] { background: var(--dt2-coral); box-shadow: none; }
+
+/* 点开的一站 */
+.dt2-lesson { display: flex; flex-direction: column; gap: 12px; margin: 4px 14px 14px; padding: 18px 20px; border-radius: 20px; background: var(--dt2-hover); animation: dt2-unfold 260ms var(--dt2-out); }
+.dt2-unit-list > .dt2-lesson { margin: 0; padding: 18px 24px; border-radius: 0; background: none; animation: none; } .dt2-unit-list > .dt2-lesson + .dt2-lesson { border-top: 0.5px solid var(--dt2-line); } .dt2-unit-head + .dt2-unit-list { border-top: 0.5px solid var(--dt2-line); }
+.dt2-lesson h3 { margin: 0 0 2px; font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-lesson h3 > :is(em, span:first-child:not(:only-child)) { margin-right: 10px; color: var(--u-ink); font-size: 13px; font-style: normal; }
+.dt2-lesson header p { font-size: 13px; font-variant-numeric: tabular-nums; }
+.dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
+.dt2-point-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; }
+
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
 .dt2-route-foot > .dt2-row { justify-content: flex-end; }
 .dt2-route-foot > .dt2-answer-row { background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
@@ -77,6 +92,7 @@ export const COURSE_STYLES = `
 .dt2-missed-q { font-weight: 600; }
 
 /* 自己改路线 */
+.dt2-edit-unit { margin-top: 14px; } .dt2-edit-unit:first-child { margin-top: 0; } .dt2-edit-unit > .dt2-input { min-height: 40px; border-bottom: 1.5px dashed var(--dt2-faint); border-radius: 0; background: none; font-size: 17px; font-weight: 600; }
 .dt2-edit-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
 .dt2-edit-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-edit-no { display: grid; place-items: center; color: var(--dt2-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -114,7 +130,8 @@ export const COURSE_STYLES = `
   .dt2-grill { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; } .dt2-grill > .dt2-tutor { display: none; }
   .dt2-route { padding: 20px 16px 28px; }
   .dt2-route-head { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .dt2-route-head h1 { font-size: 20px; }
-  .dt2-stop-head { grid-template-columns: minmax(0, 1fr); }
+  .dt2-unit-head { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 14px 18px; } .dt2-unit-head > b { font-size: 36px; } .dt2-unit-head > small { grid-column: 2; text-align: left; } .dt2-track { margin-inline: 8px; } .dt2-lesson { margin-inline: 8px; }
+  .dt2-points > li { grid-template-columns: 20px minmax(0, 1fr) auto; } .dt2-points .dt2-btn-link { grid-column: 2; justify-self: start; }
   .dt2-edit-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .dt2-edit-fields { grid-column: 2 / -1; } .dt2-edit-row > select { grid-column: 2; } .dt2-edit-row > select + select { grid-column: 3; } .dt2-edit-tools { grid-column: 2 / -1; justify-self: end; }
   .dt2-cq, .dt2-cq-result { padding: 20px 16px; }
   .dt2-verdict { grid-template-columns: auto minmax(0, 1fr); } .dt2-verdict > .dt2-btn { grid-column: 1 / -1; }
