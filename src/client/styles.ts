@@ -253,10 +253,11 @@ tbody:first-of-type > .dt2-ol-mod-row > * { padding-top: 10px; }
 .dt2-toolcard .dt2-choice { min-height: 46px; padding: 7px 14px 7px 8px; font-size: 14px; }
 .dt2-stack { display: flex; flex-direction: column; gap: 6px; }
 .dt2-bp-title { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dt2-bp-card[data-dt2-blueprint-card="saved"] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; }
-.dt2-bp-card > .dt2-art { grid-row: 1 / span 2; width: 72px; height: 50px; border-radius: 12px; }
-.dt2-bp-card > .dt2-btn { grid-column: 3; grid-row: 1 / span 2; }
-.dt2-bp-card > .dt2-muted { grid-column: 2; }
+.dt2-bp-card[data-dt2-blueprint-card="saved"] { flex-flow: row wrap; align-items: center; gap: 12px 14px; }
+/* 对话栏很窄时按钮自己换到下一行，字不会被挤成一列 */
+.dt2-bp-card > .dt2-art { flex: none; width: 72px; height: 50px; border-radius: 12px; }
+.dt2-bp-text { flex: 999 1 min(150px, 100% - 86px); min-width: 0; }
+.dt2-bp-card > .dt2-btn { flex: 1 0 auto; justify-content: center; }
 
 @container dt2-review (max-width: 560px) {
   .dt2-page { gap: 28px; padding: 16px 16px 56px; }

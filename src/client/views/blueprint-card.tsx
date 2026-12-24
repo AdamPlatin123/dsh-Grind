@@ -88,8 +88,10 @@ export function BlueprintCardBody(props: BlueprintCardBodyProps): ReactNode {
   return frame(
     <>
       <Cover title={view?.goal.text ?? ''} />
-      <p className="dt2-bp-title" data-dt2-blueprint-title="">{title}</p>
-      <p className="dt2-muted">{note}</p>
+      <div className="dt2-bp-text">
+        <p className="dt2-bp-title" data-dt2-blueprint-title="">{title}</p>
+        <p className="dt2-muted">{note}</p>
+      </div>
       {onOpenBoard && (
         <button type="button" className="dt2-btn" data-dt2-action="open-board" onClick={onOpenBoard}>
           {copy.viewOnBoard}

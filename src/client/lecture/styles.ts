@@ -129,9 +129,10 @@ export const BOARD_STYLES = `
 .dt2-wb-burst path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: dt2-burst 900ms var(--dt2-out) 260ms both; }
 @keyframes dt2-burst { 0% { stroke-dashoffset: 1; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
 
-.dt2-wb-toolcard { display: flex; align-items: center; gap: 12px; margin: 4px 0; padding: 10px 10px 10px 12px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 13px; }
+.dt2-wb-toolcard { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 4px 0; padding: 10px 10px 10px 12px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 13px; }
 .dt2-wb-toolcard .dt2-art { flex: none; width: 56px; height: 36px; border-radius: 10px; }
-.dt2-wb-toolcard > span:not(.dt2-art, .dt2-orb) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dt2-wb-toolcard > span:not(.dt2-art, .dt2-orb) { flex: 999 1 min(130px, 100% - 68px); min-width: 0; overflow-wrap: anywhere; }
+.dt2-wb-toolcard > .dt2-btn { flex: 1 0 auto; justify-content: center; }
 
 @container dt2-wb (max-width: 560px) {
   .dt2-wb-sheet { padding: 24px 18px 52vh; }
