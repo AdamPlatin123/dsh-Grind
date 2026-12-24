@@ -12,7 +12,8 @@ import { Home } from '../src/client/study/home.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
 import { bindStudyHost, closeSample, continueAs, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
-import { levelOf, RELEASES } from '../src/client/study/today.js'
+import { RELEASES } from '../src/client/study/releases.js'
+import { levelOf } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
 import type { StudyTopic } from '../src/model/study.js'
 
@@ -120,9 +121,34 @@ describe('home page', () => {
     expect($(home, '.dt2-heat-foot').textContent).toContain('一共学了 2 天')
     await act(async () => { cell('2026-12-24').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
     expect($(home, '.dt2-heat-foot').textContent).toContain('12月24日 · 听了 12 步，答了 7 题')
-    expect([...home.querySelectorAll('.dt2-today-big')].map((el) => el.textContent)).toEqual(['10天', '4天前'])
+    expect([...home.querySelectorAll('.dt2-today-big')].map((el) => el.textContent)).toEqual(['4天前', '2天', '10天前'])
     expect(RELEASES.map(({ on }) => on)).toEqual([...RELEASES].map(({ on }) => on).sort().reverse())
+    expect(new Set(RELEASES.map(({ name }) => name)).size).toBe(RELEASES.length)
     expect(levelOf(undefined)).toBe(0)
+  })
+
+  it('flips through every DeepSeek model, newest first, and never shows one from the future', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 24, 9, 0) })
+    cleanup.push(() => { vi.useRealTimers() })
+    const home = await render(<Home />)
+    const shown = (): string => `${$(home, '.dt2-release h2').textContent} ${$(home, '.dt2-release .dt2-today-big').textContent}`
+    const older = $(home, '[data-dt2-action="older-model"]') as HTMLButtonElement
+    const newer = $(home, '[data-dt2-action="newer-model"]') as HTMLButtonElement
+    expect(shown()).toBe('V4.1-Flash-1214 10天前')
+    expect(newer.disabled).toBe(true)
+    await press(older)
+    expect(shown()).toBe('V4.1-Flash-1017 68天前')
+    expect($(home, '.dt2-release-age').textContent).toContain('跟上一个隔了 37 天')
+    const line = $(home, '.dt2-release-line')
+    await act(async () => { line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })) })
+    expect(shown()).toContain(RELEASES.at(-1)!.name)
+    expect(older.disabled).toBe(true)
+    expect(line.querySelectorAll('i')).toHaveLength(RELEASES.length)
+    await press(line.querySelectorAll<HTMLElement>('i')[13]!)
+    expect(shown()).toMatch(/^R1 /)
+    vi.setSystemTime(new Date(2026, 9, 20))
+    const earlier = await render(<Home />)
+    expect($(earlier, '.dt2-release h2').textContent).toBe('V4.1-Flash-1017')
   })
 
   it('gives a sourced line for the day, and another one when asked', async () => {

@@ -7,7 +7,9 @@ import { useLocale } from '../text.js'
 const zh = {
   home: '主页', switchLabel: '怎么学', returnToChat: '单独打开', returnToChatHint: '离开白板，用整个窗口看这段对话', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
   artCredit: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
-  anotherQuote: '换一句', released: (name: string) => `${name} 已经发布`, daysUnit: '天', daysAgoUnit: '天前', releasedNote: (on: string, before: string, beforeOn: string) => `${on}发布，上一个是 ${beforeOn}的 ${before}`,
+  anotherQuote: '换一句', daysUnit: '天', daysAgoUnit: '天前',
+  models: 'DeepSeek 模型', olderModel: '更早的模型', newerModel: '更新的模型', releasedOn: (on: string) => `${on}发布`, releaseGap: (days: number) => `跟上一个隔了 ${days} 天`, releaseFirst: '官方更新日志里最早的一个',
+  thisWeek: '最近七天学了', thisWeekNote: (steps: number, answers: number) => (steps + answers === 0 ? '今天开始也不晚' : [steps > 0 && `听了 ${steps} 步`, answers > 0 && `答了 ${answers} 题`].filter(Boolean).join('，')),
   firstTime: '你第一次来学习', firstToday: '今天', firstTodayNote: '今天就是第一天', firstNote: (on: string) => `从${on}开始`,
   noDays: '学一步，这里就亮一格', daysLearned: (count: number) => `一共学了 ${count} 天`, fewer: '少', plenty: '多',
   dayDone: (steps: number, answers: number) => (steps + answers === 0 ? '没有学' : [steps > 0 && `听了 ${steps} 步`, answers > 0 && `答了 ${answers} 题`].filter(Boolean).join('，')),
@@ -36,7 +38,9 @@ type StudyCopy = typeof zh
 const en: StudyCopy = {
   home: 'Home', switchLabel: 'How to learn', returnToChat: 'Open on its own', returnToChatHint: 'Leave the board and use the whole window for this chat', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
   artCredit: 'Fan art · Original character “Mingyue” by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',
-  anotherQuote: 'Another one', released: (name) => `${name} has been out for`, daysUnit: 'days', daysAgoUnit: 'days ago', releasedNote: (on, before, beforeOn) => `Released ${on}; before that ${before} on ${beforeOn}`,
+  anotherQuote: 'Another one', daysUnit: 'days', daysAgoUnit: 'days ago',
+  models: 'DeepSeek models', olderModel: 'Older model', newerModel: 'Newer model', releasedOn: (on) => `Released ${on}`, releaseGap: (days) => `${days} days after the one before`, releaseFirst: 'The first one in the official change log',
+  thisWeek: 'Learned in the last seven days', thisWeekNote: (steps, answers) => (steps + answers === 0 ? 'Today is a good day to start' : [steps > 0 && `${steps} ${steps === 1 ? 'step' : 'steps'} heard`, answers > 0 && `${answers} answered`].filter(Boolean).join(', ')),
   firstTime: 'You first came to learn', firstToday: 'Today', firstTodayNote: 'This is day one', firstNote: (on) => `Since ${on}`,
   noDays: 'Every step you take lights up a square', daysLearned: (count) => (count === 1 ? '1 day of learning' : `${count} days of learning`), fewer: 'Less', plenty: 'More',
   dayDone: (steps, answers) => (steps + answers === 0 ? 'nothing yet' : [steps > 0 && `${steps} ${steps === 1 ? 'step' : 'steps'} heard`, answers > 0 && `${answers} answered`].filter(Boolean).join(', ')),

@@ -51,6 +51,22 @@ export const STUDY_STYLES = `
 .dt2-today-fact .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 26px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .dt2-today-big small { margin-left: 4px; font-family: var(--dsw-font-family, system-ui); font-size: 14px; font-weight: 500; }
 
+/* 模型发布：上面一张能翻的卡，下面按日子排开的点 */
+.dt2-line-0 { --n: var(--dt2-accent); --n-ink: var(--dt2-accent-ink); } .dt2-line-1 { --n: var(--dt2-teal); --n-ink: var(--dt2-teal); } .dt2-line-2 { --n: var(--dt2-amber); --n-ink: var(--dt2-amber-ink); } .dt2-line-3 { --n: var(--dt2-coral); --n-ink: var(--dt2-coral-ink); }
+.dt2-releases { grid-column: 1 / -1; display: grid; gap: 4px; margin: 4px -10px -6px; padding: 16px 10px 0; border-top: 0.5px solid var(--dt2-line); }
+.dt2-release { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 28px; padding: 0 10px; overflow: hidden; }
+.dt2-release p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
+.dt2-release-name h2 { margin: 0; color: var(--n-ink); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; overflow-wrap: anywhere; transition: color 200ms; }
+.dt2-release-name > p:last-child { color: var(--dt2-text); font-size: 14px; }
+.dt2-release-age { text-align: right; } .dt2-release .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 30px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dt2-release[data-way] > div { animation: dt2-flip 300ms var(--dt2-out); } .dt2-release[data-way="older"] > div { --way: -18px; } .dt2-release[data-way="newer"] > div { --way: 18px; }
+@keyframes dt2-flip { from { opacity: 0; transform: translateX(var(--way)); } to { opacity: 1; transform: none; } }
+.dt2-release-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.dt2-release-line { position: relative; height: 44px; border-radius: 12px; } .dt2-release-line::before { content: ''; position: absolute; left: 0; right: 0; top: 17px; height: 2px; border-radius: 2px; background: var(--dt2-hover); }
+.dt2-release-line > i { position: absolute; top: 18px; width: 18px; height: 30px; margin: -15px 0 0 -9px; cursor: pointer; } .dt2-release-line > i::after { content: ''; position: absolute; left: 5px; top: 11px; width: 8px; height: 8px; border-radius: 50%; corner-shape: round; background: var(--n); box-shadow: 0 0 0 2px var(--dt2-raised); transition: transform 220ms var(--dt2-spring); }
+.dt2-release-line > i:hover::after { transform: scale(1.4); } .dt2-release-line > i[data-now] { z-index: 1; } .dt2-release-line > i[data-now]::after { transform: scale(1.9); }
+.dt2-release-year { position: absolute; top: 12px; padding: 18px 0 0 5px; border-left: 1px solid var(--dt2-line); color: var(--dt2-muted); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+
 /* 接着上次：细细一行 */
 .dt2-resume { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: -24px; padding: 10px 14px 10px 10px; border-radius: 20px; background: var(--dt2-hover); }
 .dt2-resume .dt2-art { height: 48px; border-radius: 12px; }
@@ -119,6 +135,7 @@ export const STUDY_STYLES = `
   .dt2-today-top { gap: 20px; padding: 0 4px; } .dt2-today-date { font-size: 30px; } .dt2-tutor { height: 210px; } .dt2-bubble blockquote { font-size: 17px; }
   .dt2-today-log { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .dt2-today-facts { grid-template-columns: 1fr 1fr; padding: 14px 0 0; border-left: 0; border-top: 0.5px solid var(--dt2-line); }
+  .dt2-release { grid-template-columns: minmax(0, 1fr); } .dt2-release-age { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; } .dt2-release-name h2 { font-size: 20px; }
   .dt2-resume { margin-top: -16px; }
   .dt2-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }

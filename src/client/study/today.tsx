@@ -8,21 +8,11 @@ import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { CheerFigure } from '../ui/tutor.js'
 import { quoteOf } from './quotes.js'
+import { Releases, serial } from './releases.js'
 import { loadActivity, useStudy } from './state.js'
 import { useStudyText } from './text.js'
 
-/**
- * DeepSeek 最近两次发布模型的日子，照官方更新日志抄的：https://api-docs.deepseek.com/updates （2026-12-24 核对）。
- * 插件不联网去查，出了新模型要在这里补一行，最新的放最前面。
- */
-export const RELEASES = [
-  { name: 'DeepSeek-V4.1-Flash-1214', on: '2026-12-14' },
-  { name: 'DeepSeek-V4.1-Flash-1017', on: '2026-10-17' },
-] as const
-
 const DAY_MS = 86_400_000
-/** 日期之间差几天，按日历算，不看钟点。 */
-const serial = (date: string): number => Math.round(Date.parse(`${date}T00:00:00Z`) / DAY_MS)
 const dateOf = (at: number): string => new Date(at * DAY_MS).toISOString().slice(0, 10)
 const WEEKS = 40
 
@@ -93,9 +83,13 @@ export function Today({ now = new Date() }: { readonly now?: Date }): ReactNode 
   const tag = locale === 'zh' ? 'zh-CN' : 'en'
   const short = (date: string): string => new Date(`${date}T00:00`).toLocaleDateString(tag, { month: 'long', day: 'numeric' })
   const quote = quoteOf(locale, at + turns)
-  const [latest, before] = RELEASES
   const first = activity?.firstAt ? localDay(new Date(activity.firstAt)) : null
   const since = first === null ? 0 : at - serial(first)
+  /** 最近七天，算上今天。 */
+  const recent = (activity?.days ?? []).filter((day) => at - serial(day.date) < 7 && levelOf(day) > 0)
+  const week = recent.length
+  const steps = recent.reduce((sum, day) => sum + day.steps, 0)
+  const answers = recent.reduce((sum, day) => sum + day.answers, 0)
   return (
     <section className="dt2-today" data-dt2-today={today}>
       <div className="dt2-today-top">
@@ -111,9 +105,10 @@ export function Today({ now = new Date() }: { readonly now?: Date }): ReactNode 
       <div className="dt2-today-log">
         <Heatmap days={activity?.days ?? []} today={today} />
         <div className="dt2-today-facts">
-          <Fact label={copy.released(latest.name)} big={String(at - serial(latest.on))} unit={copy.daysUnit} note={copy.releasedNote(short(latest.on), before.name.replace('DeepSeek-', ''), short(before.on))} />
           <Fact label={copy.firstTime} big={since === 0 ? copy.firstToday : String(since)} unit={since === 0 ? '' : copy.daysAgoUnit} note={first === null || since === 0 ? copy.firstTodayNote : copy.firstNote(short(first))} />
+          <Fact label={copy.thisWeek} big={String(week)} unit={copy.daysUnit} note={copy.thisWeekNote(steps, answers)} />
         </div>
+        <Releases today={today} />
       </div>
     </section>
   )
