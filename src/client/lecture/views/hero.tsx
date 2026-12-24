@@ -1,7 +1,7 @@
 /** 讲完时的收尾卡。 */
 import type { ReactNode } from 'react'
 
-import { Orb } from '../../ui/icons.js'
+import { TutorFace } from '../../ui/tutor.js'
 import type { Group } from '../fold.js'
 import { useText } from '../text.js'
 
@@ -32,7 +32,7 @@ export function EndCard({ groups, onReview, onHome, sample }: EndProps & { reado
     return (
       <section className="dt2-wb-end" data-dt2-wb-end="sample">
         <Burst />
-        <Orb size={56} />
+        <TutorFace size={56} />
         <h3>{copy.sampleDone}</h3>
         <p className="dt2-wb-muted">{copy.sampleFacts}</p>
         <div className="dt2-row"><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="sample-done" onClick={onHome}>{sample === 'home' ? copy.sampleHome : copy.sampleBack}</button></div>
@@ -44,7 +44,7 @@ export function EndCard({ groups, onReview, onHome, sample }: EndProps & { reado
   return (
     <section className="dt2-wb-end" data-dt2-wb-end="">
       <Burst />
-      <Orb size={56} />
+      <TutorFace size={56} />
       <h3>{copy.done}</h3>
       <p className="dt2-wb-muted">{copy.doneFacts(parts, answers)}</p>
       <div className="dt2-row">

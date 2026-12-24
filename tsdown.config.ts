@@ -19,6 +19,9 @@
  * string whose selectors all carry the plugin prefix, and each plugin root
  * renders it inside its own tree (no global stylesheet is injected).
  *
+ * Pictures (`src/client/ui/art/*.webp`) are inlined as `data:` URLs for the same
+ * single-file reason.
+ *
  * Note the external list uses `@deepseek-ai/cordis`, which is what the module
  * table actually exposes. Two published plugins list the bare `cordis` name
  * instead, which silently does nothing.
@@ -42,6 +45,7 @@ export default defineConfig({
   dts: false,
   sourcemap: true,
   clean: false,
+  loader: { '.webp': 'dataurl' },
   // `deps.neverBundle` is the current spelling of the old `external` option.
   deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
   outputOptions: {

@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 import type { ConceptStatus, ConceptView, GoalView } from '../../model/derive.js'
 import { groupTitleLabel, resultReasonLabel, statusLabel, useText } from '../text.js'
 import { StatusGlyph } from '../board/graph-view.js'
-import { Orb } from '../ui/icons.js'
+import { TutorFace } from '../ui/tutor.js'
 import { ConceptCard } from './concept-card.js'
 
 export const RESULT_GROUP_ORDER: readonly ConceptStatus[] = [
@@ -48,7 +48,7 @@ export function DiagnosisResult({ view, concepts, labelById, outline, onTeach }:
   return (
     <>
       <section className="dt2-result" data-dt2-result={view.diagnosisCompleteReason ?? 'done'}>
-        <Orb size={56} />
+        <TutorFace size={56} />
         <h2 className="dt2-title">{confirmed ? copy.confirmedTitle : copy.resultTitle}</h2>
         {confirmed ? <p className="dt2-line" data-dt2-confirmed-note="">{copy.confirmedNote}</p> : (
           <p className="dt2-line" data-dt2-result-reason="">

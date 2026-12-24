@@ -9,7 +9,8 @@ import { Board } from '../lecture/views/board.js'
 import { Stage } from '../lecture/views/stage.js'
 import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
-import { Icon, Orb } from '../ui/icons.js'
+import { Icon } from '../ui/icons.js'
+import { TutorFace } from '../ui/tutor.js'
 import { HAND_STEP, sampleApi, samplePreview } from './sample.js'
 import { closeSample, openSample, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
@@ -63,7 +64,7 @@ function Peek({ round, onEnd }: { readonly round: number; readonly onEnd: () => 
   return (
     <div className="dt2-peek" aria-hidden="true" onClick={openSample}>
       <div className="dt2-wb-root"><Board player={player} view={view} plain onReply={async () => {}} /></div>
-      <p className="dt2-peek-say"><Orb mood={over ? 'calm' : 'talk'} size={24} /><span>{view.caption}</span></p>
+      <p className="dt2-peek-say"><TutorFace mood={over ? 'calm' : 'talk'} size={24} /><span>{view.caption}</span></p>
     </div>
   )
 }

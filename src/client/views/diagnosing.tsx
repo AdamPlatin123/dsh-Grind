@@ -15,7 +15,7 @@ import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
 import { fill, kindLabel, progressLabel, useText } from '../text.js'
 import { AnswerRow, Choice } from '../ui/answer.js'
-import { Orb } from '../ui/icons.js'
+import { TutorFace } from '../ui/tutor.js'
 import { RichText } from './rich-text.js'
 
 /** 结束答题后，为什么路线可能迟迟不来：没叫到导师，或者之前已经在别处结束。 */
@@ -53,7 +53,7 @@ function Question({ sessionId, probe, onNotice }: {
   return (
     <section className="dt2-quiz" data-dt2-pending={probe.id}>
       <header className="dt2-quiz-head">
-        <Orb size={32} />
+        <TutorFace size={32} />
         <span className="dt2-quiz-no">{fill(copy.questionNo, { n: probe.seq })}</span>
         <span className="dt2-badge">{kindLabel(copy, probe.kind)}</span>
       </header>
@@ -133,7 +133,7 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
       <div data-dt2-phase={view.phase}>
         {pendingProbe !== null ? <Question key={pendingProbe.id} sessionId={sessionId} probe={pendingProbe} onNotice={setNotice} /> : unjudgedProbe !== null ? (
           <section className="dt2-quiz dt2-quiz-wait" data-dt2-unjudged={unjudgedProbe.id}>
-            <header className="dt2-quiz-head"><Orb mood={tutorRunning ? 'think' : 'calm'} size={32} /><p className="dt2-quiz-say" role="status">{tutorRunning ? copy.unjudgedBanner : copy.tutorStopped}</p></header>
+            <header className="dt2-quiz-head"><TutorFace mood={tutorRunning ? 'think' : 'calm'} size={32} /><p className="dt2-quiz-say" role="status">{tutorRunning ? copy.unjudgedBanner : copy.tutorStopped}</p></header>
             <div className="dt2-quiz-q"><RichText text={unjudgedProbe.question} /></div>
             <p className="dt2-quote dt2-quiz-mine">{unjudgedProbe.answer?.text}</p>
             {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
@@ -141,7 +141,7 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
           </section>
         ) : (
           <section className="dt2-quiz dt2-quiz-wait" data-dt2-waiting={tutorRunning ? 'thinking' : 'stopped'}>
-            <header className="dt2-quiz-head"><Orb mood={tutorRunning ? 'think' : 'calm'} size={40} /><p className="dt2-quiz-say" role="status">{waiting}</p></header>
+            <header className="dt2-quiz-head"><TutorFace mood={tutorRunning ? 'think' : 'calm'} size={40} /><p className="dt2-quiz-say" role="status">{waiting}</p></header>
             {again}
           </section>
         )}

@@ -16,16 +16,18 @@ export const STUDY_STYLES = `
 .dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
 .dt2-home-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--dt2-coral-tint); }
 
-.dt2-home-hello { display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; text-align: center; }
-.dt2-home-title { margin: 18px 0 0; font-size: 32px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+/* 第一次来：导师站在输入框上打招呼 */
+.dt2-home-hello { display: flex; align-items: center; justify-content: center; gap: 20px; margin: 0 8px; }
+.dt2-tutor { flex: none; width: auto; height: 236px; margin-bottom: -5px; animation: dt2-print 820ms var(--dt2-inout) both; }
+.dt2-home-title { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
 .dt2-home-sub { margin: 8px 0 0; color: var(--dt2-muted); font-size: 15px; }
 
-/* 接着上次学：整张卡就是封面的延伸 */
+/* 接着上次学：画像一张印好的卡片，贴在同色的底上 */
 .dt2-resume { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); min-height: 296px; border-radius: 28px; overflow: hidden; background: linear-gradient(120deg, var(--dt2-art-0), var(--dt2-art-1)); }
-.dt2-resume-art { order: 1; background: none; }
-.dt2-resume-art svg { position: absolute; inset: 0; }
+.dt2-resume-art { order: 1; margin: 14px; border-radius: 18px; }
+.dt2-resume-art img { position: absolute; inset: 0; }
 .dt2-resume-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 32px 8px 32px 40px; }
-.dt2-resume-when, .dt2-resume-at { margin: 0; color: var(--dt2-art-4); font-size: 13px; }
+.dt2-resume-when, .dt2-resume-at { margin: 0; color: var(--dt2-art-ink); font-size: 13px; }
 .dt2-resume-at { display: flex; align-items: center; gap: 6px; margin-bottom: 24px; font-size: 14px; }
 .dt2-resume-at svg { flex: none; }
 .dt2-resume-title { margin: 6px 0 10px; font-size: 28px; font-weight: 600; line-height: 1.32; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -68,11 +70,12 @@ export const STUDY_STYLES = `
 .dt2-peek .dt2-wb-group-head { display: none; }
 .dt2-peek .dt2-wb-figure:has(.dt2-wb-axis) { zoom: 0.82; }
 .dt2-peek-say { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 12px 12px; padding: 6px 12px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 13px; line-height: 1.45; }
-.dt2-peek-say .dt2-orb { flex: none; }
+.dt2-peek-say .dt2-face { flex: none; }
 .dt2-sample-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 28px; }
 .dt2-sample-title { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; text-wrap: balance; }
 .dt2-sample-body .dt2-btn { margin-top: 20px; }
 .dt2-home-sample { align-self: center; }
+.dt2-home-credit { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; text-align: center; }
 
 .dt2-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
 .dt2-ideas-h { grid-column: 1 / -1; margin: 0; color: var(--dt2-muted); font-size: 13px; }
@@ -80,7 +83,7 @@ export const STUDY_STYLES = `
 .dt2-idea:active, .dt2-book:active { transform: scale(0.98); }
 .dt2-idea .dt2-art, .dt2-book .dt2-art { width: 100%; aspect-ratio: 8 / 5; border-radius: 18px; transition: box-shadow 260ms, transform 260ms var(--dt2-out); }
 .dt2-idea > span:last-child { margin: 10px 4px 0; font-weight: 500; line-height: 1.45; }
-@media (hover: hover) and (pointer: fine) { :is(.dt2-idea, .dt2-book):hover .dt2-art { transform: translateY(-3px); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--dt2-art-4) 50%, transparent); } }
+@media (hover: hover) and (pointer: fine) { :is(.dt2-idea, .dt2-book):hover .dt2-art { transform: translateY(-3px); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--dt2-art-ink) 50%, transparent); } }
 
 .dt2-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
 .dt2-book-title { margin: 12px 4px 2px; font-size: 15px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -93,12 +96,12 @@ export const STUDY_STYLES = `
 @container dt2-home (max-width: 760px) {
   .dt2-home-body { padding: 20px 20px 56px; gap: 40px; }
   .dt2-resume { grid-template-columns: 1fr; min-height: 0; }
-  .dt2-resume-art { order: 0; height: 172px; }
+  .dt2-resume-art { order: 0; height: min(58cqw, 340px); margin-bottom: 18px; } .dt2-resume-art img { object-position: 50% 0; }
   .dt2-resume-body { padding: 4px 24px 28px; }
   .dt2-resume-title { font-size: 23px; }
   .dt2-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
   .dt2-home-title { font-size: 27px; }
 }
 @container dt2-home (max-width: 600px) { .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } }
-@container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-composer-text { font-size: 16px; } .dt2-composer-bar > .dt2-composer-go { flex: 1 1 100%; } }
+@container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 168px; } .dt2-home-hello { gap: 12px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-bar > .dt2-composer-go { flex: 1 1 100%; } }
 `

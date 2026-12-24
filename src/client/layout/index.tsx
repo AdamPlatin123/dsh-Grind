@@ -22,7 +22,8 @@ import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
-import { Icon, Orb } from '../ui/icons.js'
+import { Icon } from '../ui/icons.js'
+import { TutorFace } from '../ui/tutor.js'
 
 export { EmbeddedConversation } from './embedded-chat.js'
 export const PANEL_ID = 'diagnostic-tutor-board'
@@ -77,7 +78,7 @@ export function TutorMainPanel(props: MainPanelProps): ReactNode {
   const topic = currentId ? study.topics[currentId] : null
   if (study.place === 'sample') return <SampleLesson />
   if (study.place === 'study' && currentId && topic === undefined && !study.failed) {
-    return <div className="dt2-home" data-dt2-root="loading"><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><Orb mood="think" size={40} /><span>{copy.loading}</span></div></div>
+    return <div className="dt2-home" data-dt2-root="loading"><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
   }
   if (study.place === 'home' || !currentId || !topic) return <Home {...(openable ? { openable: openable.has } : {})} />
   return <Workspace {...props} key={currentId} topic={topic} mode={shownMode(study, currentId) ?? topic.mode} />

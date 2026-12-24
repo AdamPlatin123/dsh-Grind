@@ -79,7 +79,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 
 /* 答完了：先说结果，再给路线 */
 .dt2-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 26px 28px; border-radius: 28px; background: linear-gradient(160deg, var(--dt2-tint), var(--dt2-tint-2)); }
-.dt2-result > .dt2-orb { grid-row: span 2; }
+.dt2-result > .dt2-face { grid-row: span 2; }
 .dt2-result > .dt2-title { font-size: 24px; }
 .dt2-result > .dt2-line { grid-column: 2; color: var(--dt2-muted); }
 .dt2-result > .dt2-btn { grid-column: 3; grid-row: 1 / span 2; }
@@ -93,7 +93,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 .dt2-card { border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); transition: box-shadow 200ms; }
 .dt2-card:hover, .dt2-card[open] { box-shadow: var(--dt2-lift-2); }
 .dt2-card-head { display: flex; align-items: center; gap: 10px; }
-.dt2-card-head > :first-child:not(svg, .dt2-orb), .dt2-orb + strong, .dt2-concept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dt2-card-head > :first-child:not(svg, .dt2-face), .dt2-face + strong, .dt2-concept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dt2-concept-summary { display: flex; flex-direction: column; gap: 2px; padding: 14px 44px 14px 18px; position: relative; border-radius: inherit; cursor: pointer; list-style: none; }
 .dt2-concept-summary::-webkit-details-marker { display: none; }
 .dt2-concept-summary::after { content: ''; position: absolute; right: 20px; top: 21px; width: 7px; height: 7px; border: solid var(--dt2-faint); border-width: 0 1.8px 1.8px 0; rotate: 45deg; transition: rotate 220ms var(--dt2-out); }

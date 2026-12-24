@@ -124,4 +124,6 @@ v2 与 v1 的数据不兼容，也不会迁移 v1 数据。
 
 ## 许可
 
-[MIT](LICENSE)
+代码：[MIT](LICENSE)。
+
+插画（`src/client/ui/art/`）是二次创作，不在 MIT 里：原角色「溟月」来自 上善无形，DeepSeek 鲸鱼娘的设计来自 ZipZipPipe，按 CC BY-NC-SA 4.0 使用，不能商用。详见 [插画的出处和授权](src/client/ui/art/README.md)。

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { AnswerRow } from '../../ui/answer.js'
-import { Icon, Orb } from '../../ui/icons.js'
+import { Icon } from '../../ui/icons.js'
+import { TutorFace } from '../../ui/tutor.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { useText } from '../text.js'
 
@@ -102,7 +103,7 @@ export function Controls(props: ControlsProps): ReactNode {
       {/* 讲完以后，板上的结尾卡已经说了，这里不再说一遍 */}
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
-          <Orb mood={mood} size={36} />
+          <TutorFace mood={mood} size={36} />
           <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption ? undefined : ''}>{caption}</p>
         </div>
       )}

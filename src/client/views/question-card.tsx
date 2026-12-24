@@ -13,7 +13,7 @@ import { refreshGoal, useGoalState } from '../goal-store.js'
 import { STYLES } from '../styles.js'
 import { fieldLabel, kindLabel, useText } from '../text.js'
 import { Choice } from '../ui/answer.js'
-import { Orb } from '../ui/icons.js'
+import { TutorFace } from '../ui/tutor.js'
 import { RichText } from './rich-text.js'
 import { matchStoredProbe, resolveConceptLabels } from './toolview-helpers.js'
 
@@ -88,7 +88,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
     >
       <style>{STYLES}</style>
       <div className="dt2-card-head">
-        <Orb size={24} mood={question ? 'calm' : 'think'} />
+        <TutorFace size={24} mood={question ? 'calm' : 'think'} />
         <strong>{copy.askCardTitle}</strong>
         <div className="dt2-row">
           {kind && <span className="dt2-badge">{kindLabel(copy, kind)}</span>}

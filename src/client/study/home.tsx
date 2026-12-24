@@ -7,7 +7,8 @@ import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
 import { useLocale, useText } from '../text.js'
 import { Cover, paletteOf } from '../ui/cover.js'
-import { Icon, Orb } from '../ui/icons.js'
+import { Icon } from '../ui/icons.js'
+import { TutorFigure } from '../ui/tutor.js'
 import { SampleCard } from './sample-lesson.js'
 import { editDraft, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
 import type { Draft } from './state.js'
@@ -64,9 +65,11 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
     <section className="dt2-home-new">
       {first ? (
         <div className="dt2-home-hello">
-          <Orb size={52} />
-          <h1 className="dt2-home-title">{copy.hello}</h1>
-          <p className="dt2-home-sub">{copy.helloHint}</p>
+          <TutorFigure />
+          <div>
+            <h1 className="dt2-home-title">{copy.hello}</h1>
+            <p className="dt2-home-sub">{copy.helloHint}</p>
+          </div>
         </div>
       ) : <h2 className="dt2-home-h">{copy.newHeading}</h2>}
       <form className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
@@ -176,6 +179,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         {(order !== null || failed) && <Composer first={latest === undefined} />}
         {past.length > 0 && <Shelf topics={past} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
+        {/* 画是二次创作，授权要求写上原作者 */}
+        <p className="dt2-home-credit">{copy.artCredit}</p>
       </div>
     </div>
   )

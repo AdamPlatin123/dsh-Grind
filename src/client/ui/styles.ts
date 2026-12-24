@@ -7,16 +7,15 @@
 const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
 
-/** 封面的六套配色：底色两档、主色、浅色、深色、点睛色。 */
+/** 封面周围的颜色，跟画里的底色走：底色两档、字的颜色。 */
 const ART: Record<string, readonly [light: string, dark: string]> = {
-  sea: ['#e6eefe #cadcff #4176e6 #8fb3ff #1f3f9a #ffc24b', '#1d2b4b #16213a #6c9bff #35569f #c3d6ff #ffc766'],
-  lagoon: ['#def5f1 #b9e9e1 #12a594 #7bdacb #0b5d57 #ff8f6b', '#143a38 #0f2b2a #2fc4b1 #1a7a70 #b5f0e6 #ff9d7e'],
-  coral: ['#ffece4 #ffd2c1 #f0704a #ffae94 #93341d #4176e6', '#45261d #331c16 #ff8c69 #a54b31 #ffd5c7 #7aaaff'],
-  sun: ['#fff4dc #ffe1a6 #f0a11f #ffd17a #8a5206 #4176e6', '#40311a #2f2413 #ffbe4d #9a6b1c #ffe6b8 #7aaaff'],
-  leaf: ['#e5f7e8 #c4ebcc #35a95a #92daa5 #175c31 #ffc24b', '#1b3a25 #142b1c #58cb7d #2b7a43 #c6f0d1 #ffc766'],
-  slate: ['#e9edf8 #ccd6ee #5067b8 #9fb1e6 #26336b #ff8f6b', '#262d45 #1c2235 #8fa5ee #4a5a96 #d3ddff #ff9d7e'],
+  sea: ['#e6eefe #cadcff #1f3f9a', '#1d2b4b #16213a #c3d6ff'],
+  coral: ['#ffece4 #ffd2c1 #93341d', '#45261d #331c16 #ffd5c7'],
+  sun: ['#fff4dc #ffe1a6 #8a5206', '#40311a #2f2413 #ffe6b8'],
+  leaf: ['#e5f7e8 #c4ebcc #175c31', '#1b3a25 #142b1c #c6f0d1'],
+  slate: ['#e9edf8 #ccd6ee #26336b', '#262d45 #1c2235 #d3ddff'],
 }
-const paint = (colors: string): string => colors.split(' ').map((color, i) => `--dt2-art-${i}: ${color};`).join(' ')
+const paint = (colors: string): string => colors.split(' ').map((color, i) => `--dt2-art-${['0', '1', 'ink'][i]}: ${color};`).join(' ')
 const ART_CSS = Object.entries(ART).map(([name, [light, dark]]) => `
 .dt2-art-${name} { ${paint(light)} }
 body[data-ds-dark-theme] .dt2-art-${name} { ${paint(dark)} }`).join('')
@@ -132,43 +131,24 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 .dt2-answer-row .dt2-btn { min-height: 38px; border-radius: 13px; }
 .dt2-answer-row .dt2-btn-icon { width: 38px; }
 
-/* 导师：一颗会呼吸的小球，讲话时起伏 */
-.dt2-orb { position: relative; flex: none; display: inline-block; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; background: radial-gradient(circle at 32% 26%, #dce8ff 0 8%, #8fb3ff 34%, #4176e6 68%, #2b56c4 100%); box-shadow: 0 4px 10px -3px rgba(65, 118, 230, 0.6); }
-.dt2-orb::before, .dt2-orb::after { content: ''; position: absolute; top: 43%; width: 11%; height: 20%; border-radius: 99px; corner-shape: round; background: #ffffff; }
-.dt2-orb::before { left: 34%; } .dt2-orb::after { right: 28%; }
-.dt2-orb[data-mood="talk"] { animation: dt2-talk 1.1s ease-in-out infinite; }
-.dt2-orb[data-mood="think"] { animation: dt2-think 1.8s ease-in-out infinite; }
-.dt2-orb[data-mood="think"]::before, .dt2-orb[data-mood="think"]::after { top: 30%; }
-.dt2-orb::before, .dt2-orb::after { animation: dt2-blink 5.2s infinite; }
-@keyframes dt2-talk { 0%, 100% { transform: scale(1); } 22% { transform: scale(1.07, 0.96); } 48% { transform: scale(0.97, 1.05); } 74% { transform: scale(1.04, 0.98); } }
+/* 导师的头像：讲话时嘴一张一合，想事情时轻轻上下晃 */
+.dt2-face { position: relative; flex: none; display: inline-block; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; overflow: hidden; background: #b9e6fd; }
+.dt2-face img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dt2-face-open { animation: dt2-speak 640ms steps(1) infinite; }
+.dt2-face[data-mood="think"] { animation: dt2-think 1.8s ease-in-out infinite; }
+@keyframes dt2-speak { 0% { opacity: 1; } 45% { opacity: 0; } 70% { opacity: 1; } 88% { opacity: 0; } }
 @keyframes dt2-think { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes dt2-blink { 0%, 94%, 100% { scale: 1 1; } 97% { scale: 1 0.1; } }
 
 /* 主题封面 */
 ${ART_CSS}
 .dt2-art { display: block; position: relative; overflow: hidden; background: linear-gradient(160deg, var(--dt2-art-0), var(--dt2-art-1)); }
-.dt2-art svg { display: block; width: 100%; height: 100%; }
-.dt2-iso polygon, .dt2-iso path, .dt2-iso ellipse { stroke-width: 1.4; stroke-linejoin: round; }
-.dt2-iso-main { --t: var(--dt2-art-3); --l: var(--dt2-art-2); --r: color-mix(in srgb, var(--dt2-art-2) 72%, var(--dt2-art-4)); }
-.dt2-iso-deep { --t: var(--dt2-art-2); --l: color-mix(in srgb, var(--dt2-art-2) 62%, var(--dt2-art-4)); --r: color-mix(in srgb, var(--dt2-art-2) 34%, var(--dt2-art-4)); }
-.dt2-iso-accent { --t: color-mix(in srgb, var(--dt2-art-5) 66%, #ffffff); --l: var(--dt2-art-5); --r: color-mix(in srgb, var(--dt2-art-5) 80%, var(--dt2-art-4)); }
-.dt2-iso-paper { --t: #ffffff; --l: color-mix(in srgb, var(--dt2-art-3) 44%, #ffffff); --r: color-mix(in srgb, var(--dt2-art-3) 72%, #ffffff); }
-body[data-ds-dark-theme] .dt2-iso-main { --t: var(--dt2-art-2); --l: color-mix(in srgb, var(--dt2-art-2) 74%, var(--dt2-art-1)); --r: color-mix(in srgb, var(--dt2-art-2) 50%, var(--dt2-art-1)); }
-body[data-ds-dark-theme] .dt2-iso-deep { --t: var(--dt2-art-3); --l: color-mix(in srgb, var(--dt2-art-3) 76%, var(--dt2-art-1)); --r: color-mix(in srgb, var(--dt2-art-3) 50%, var(--dt2-art-1)); }
-body[data-ds-dark-theme] .dt2-iso-paper { --t: color-mix(in srgb, var(--dt2-art-0) 74%, #ffffff); --l: color-mix(in srgb, var(--dt2-art-0) 88%, #ffffff); --r: color-mix(in srgb, var(--dt2-art-0) 96%, #ffffff); }
-.dt2-iso-t { fill: var(--t); stroke: var(--t); } .dt2-iso-l { fill: var(--l); stroke: var(--l); } .dt2-iso-r { fill: var(--r); stroke: var(--r); }
-.dt2-iso ellipse.dt2-iso-t { stroke-width: 0; }
-.dt2-iso-shade { fill: var(--dt2-art-4); opacity: 0.1; transform: translate(6px, 9px); }
-body[data-ds-dark-theme] .dt2-iso-shade { fill: #000000; opacity: 0.28; }
-.dt2-art-leaf { fill: var(--dt2-art-2); } .dt2-art-leaf-2 { fill: var(--dt2-art-3); } .dt2-art-flag { fill: var(--dt2-art-5); stroke: var(--dt2-art-5); stroke-width: 2; stroke-linejoin: round; }
-.dt2-art-dash { fill: none; stroke: var(--dt2-art-4); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 6; }
-.dt2-art-float { transition: transform 420ms var(--dt2-spring); }
-@media (hover: hover) and (pointer: fine) { :is(button, a):hover .dt2-art-float { transform: translateY(-9px); } }
-.dt2-art-line { fill: none; stroke: var(--dt2-art-4); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.dt2-art-draw .dt2-art-line { stroke-dasharray: 1; animation: dt2-draw 900ms var(--dt2-inout) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
-.dt2-art-draw .dt2-art-pop { transform-box: fill-box; transform-origin: 50% 70%; animation: dt2-pop 560ms var(--dt2-spring) both; animation-delay: calc(var(--i, 0) * 45ms); }
-@keyframes dt2-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes dt2-pop { from { opacity: 0; transform: translateY(14px) scale(0.86); } to { opacity: 1; transform: none; } }
+/* 画的纸是白的，浅色页面上要有一条淡边才看得出是张卡片 */
+.dt2-art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-art-ink) 13%, transparent); pointer-events: none; }
+.dt2-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 420ms var(--dt2-spring); }
+body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { filter: brightness(0.92); }
+@media (hover: hover) and (pointer: fine) { :is(button, a):hover .dt2-art img { transform: scale(1.03); } }
+.dt2-art-draw img { animation: dt2-print 820ms var(--dt2-inout) both; animation-delay: calc(var(--n, 0) * 110ms); }
+@keyframes dt2-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* 四支马克笔轮着用：流程图的方框、学习路线的模块 */
 .dt2-tone-0 { --n: var(--dt2-accent); } .dt2-tone-1 { --n: var(--dt2-teal); } .dt2-tone-2 { --n: var(--dt2-amber); } .dt2-tone-3 { --n: var(--dt2-coral); }
@@ -179,10 +159,8 @@ body[data-ds-dark-theme] .dt2-iso-shade { fill: #000000; opacity: 0.28; }
 .dt2-hero .dt2-art { flex: none; width: min(440px, 100%); aspect-ratio: 8 / 5; border-radius: 28px; }
 .dt2-hero-title { margin: 26px 0 0; max-width: 24em; font-size: 26px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .dt2-hero-say { display: flex; align-items: center; gap: 10px; margin: 10px 0 24px; max-width: 34em; color: var(--dt2-muted); font-size: 15px; text-align: left; }
-.dt2-building .dt2-art-pop { transform-box: fill-box; transform-origin: 50% 70%; animation: dt2-build 5.4s var(--dt2-out) infinite; animation-delay: calc(var(--i, 0) * 190ms); opacity: 0; }
-.dt2-building .dt2-art-line { stroke-dasharray: 1; animation: dt2-build-line 5.4s var(--dt2-inout) infinite; animation-delay: calc(var(--i, 0) * 190ms); stroke-dashoffset: 1; }
-@keyframes dt2-build { 0% { opacity: 0; transform: translateY(18px) scale(0.84); } 9%, 58% { opacity: 1; transform: none; } 68%, 100% { opacity: 0; transform: translateY(-8px) scale(0.98); } }
-@keyframes dt2-build-line { 0% { stroke-dashoffset: 1; opacity: 1; } 16%, 58% { stroke-dashoffset: 0; opacity: 1; } 68%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.dt2-building .dt2-art { animation: dt2-idle 5.4s ease-in-out infinite; }
+@keyframes dt2-idle { 0%, 100% { transform: translateY(4px); } 50% { transform: translateY(-4px); } }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(*, *::before, *::after) { animation-duration: 1ms; animation-delay: 0ms; animation-iteration-count: 1; transition-duration: 1ms; }

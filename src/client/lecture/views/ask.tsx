@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { AnswerRow, Choice } from '../../ui/answer.js'
-import { Orb } from '../../ui/icons.js'
+import { TutorFace } from '../../ui/tutor.js'
 import type { Item } from '../fold.js'
 import { useText } from '../text.js'
 
@@ -19,7 +19,7 @@ export function AskCard({ item, onReply }: { readonly item: Extract<Item, { kind
   const picked = options.some((option) => option === item.reply)
   return (
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
-      <span className="dt2-wb-tag"><Orb size={24} />{copy.askTag}</span>
+      <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
       <p className="dt2-wb-question">{question}</p>
       {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}>{option}</Choice>)}
       {open && (

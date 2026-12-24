@@ -5,6 +5,7 @@ import { useLocale } from '../text.js'
 
 const zh = {
   home: '主页', switchLabel: '怎么学', returnToChat: '单独打开', returnToChatHint: '离开白板，用整个窗口看这段对话', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
+  artCredit: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
   hello: '今天想弄懂什么？', helloHint: '说一个主题，导师会在白板上边画边讲给你听。',
   sampleName: '试听课', sampleTitle: '先看看导师怎么上课', sampleHint: '一节一分钟左右的小课，会出声，也有字幕。不用等，点开就讲。', samplePlay: '试听一下', sampleSkip: '不看了', sampleAgain: '再看一遍试听课',
   ideasLabel: { teach: '没想好？点一个，导师马上开始备课', review: '没想好？点一个，导师马上开始出题' } satisfies Record<StudyMode, string>, ideas: ['CPU 怎么从内存里取数', '为什么天空是蓝的', '导数到底在说什么'] as readonly string[],
@@ -30,6 +31,7 @@ const zh = {
 type StudyCopy = typeof zh
 const en: StudyCopy = {
   home: 'Home', switchLabel: 'How to learn', returnToChat: 'Open on its own', returnToChatHint: 'Leave the board and use the whole window for this chat', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
+  artCredit: 'Fan art · Original character “Mingyue” by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',
   hello: 'What do you want to understand today?', helloHint: 'Name a topic and the tutor will draw and explain it on the board.',
   sampleName: 'Sample lesson', sampleTitle: 'See how the tutor teaches', sampleHint: 'A small lesson of about a minute, with sound and captions. It plays right away.', samplePlay: 'Play the sample', sampleSkip: 'Close', sampleAgain: 'Watch the sample lesson again',
   ideasLabel: { teach: 'Not sure yet? Pick one and the tutor starts preparing it', review: 'Not sure yet? Pick one and the tutor starts asking' }, ideas: ['How a CPU reads from memory', 'Why the sky is blue', 'What a derivative really means'],

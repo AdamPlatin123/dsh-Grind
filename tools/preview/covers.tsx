@@ -1,7 +1,7 @@
 /** 一次看全所有封面场景和配色。 */
 import { createRoot } from 'react-dom/client'
 import { Cover } from '../../src/client/ui/cover.js'
-import { Orb } from '../../src/client/ui/icons.js'
+import { TutorFace, TutorFigure } from '../../src/client/ui/tutor.js'
 import { UI_STYLES } from '../../src/client/ui/styles.js'
 
 const dark = location.search.includes('dark')
@@ -13,5 +13,5 @@ createRoot(document.getElementById('app')!).render(
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16 }}>
       {titles.map((t) => <button key={t} style={{ all: 'unset' }}><Cover title={t} draw={!location.search.includes("still")} /><div>{t}</div></button>)}
     </div>
-    <p><Orb size={40} /> <Orb size={40} mood="talk" /> <Orb size={28} mood="think" /></p>
+    <p><TutorFace size={40} /> <TutorFace size={40} mood="talk" /> <TutorFace size={28} mood="think" /> <TutorFigure /></p>
   </div>)

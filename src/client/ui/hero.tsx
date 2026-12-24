@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { Cover } from './cover.js'
-import { Orb } from './icons.js'
+import { TutorFace } from './tutor.js'
 
 export function Hero({ topic, title = topic, say, building = false, mood = 'calm', children, ...data }: {
   readonly topic: string; readonly title?: string; readonly say: ReactNode; readonly building?: boolean; readonly mood?: 'calm' | 'think'; readonly children?: ReactNode
@@ -12,7 +12,7 @@ export function Hero({ topic, title = topic, say, building = false, mood = 'calm
     <div className={building ? 'dt2-hero dt2-building' : 'dt2-hero'} {...data}>
       <Cover title={topic} draw={!building} />
       <h2 className="dt2-hero-title">{title}</h2>
-      <p className="dt2-hero-say" role="status"><Orb mood={mood} size={26} /><span>{say}</span></p>
+      <p className="dt2-hero-say" role="status"><TutorFace mood={mood} size={26} /><span>{say}</span></p>
       {children}
     </div>
   )

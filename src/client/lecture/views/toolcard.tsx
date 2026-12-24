@@ -3,7 +3,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
 
 import { Cover } from '../../ui/cover.js'
-import { Orb } from '../../ui/icons.js'
+import { TutorFace } from '../../ui/tutor.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
 
@@ -27,7 +27,7 @@ export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly 
   return (
     <div className="dt2-wb-toolcard" data-dt2-wb-toolcard={result?.ok === true ? 'ok' : phase === 'result' ? 'rejected' : 'busy'}>
       <style>{STYLES}</style>
-      {result?.ok === true ? <Cover title={String(result.title ?? '')} /> : <Orb mood={phase === 'result' ? 'calm' : 'think'} size={24} />}
+      {result?.ok === true ? <Cover title={String(result.title ?? '')} /> : <TutorFace mood={phase === 'result' ? 'calm' : 'think'} size={24} />}
       <span>{label}</span>
       {result?.ok === true && <button type="button" className="dt2-btn" onClick={props.onOpen}>{copy.openBoard}</button>}
     </div>

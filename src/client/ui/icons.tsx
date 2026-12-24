@@ -42,7 +42,3 @@ export function Icon({ name, size = 18 }: { readonly name: IconName; readonly si
     </svg>
   )
 }
-
-export function Orb({ mood = 'calm', size }: { readonly mood?: 'calm' | 'talk' | 'think'; readonly size?: number }): ReactNode {
-  return <i className="dt2-orb" data-mood={mood} style={size === undefined ? undefined : { width: size, height: size }} aria-hidden="true" />
-}

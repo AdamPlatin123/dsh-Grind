@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { focusBeat, foldBoard } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
-import { Icon, Orb } from '../../ui/icons.js'
+import { Icon } from '../../ui/icons.js'
+import { TutorFace } from '../../ui/tutor.js'
 import { useText } from '../text.js'
 import { AskCard } from './ask.js'
 import { DiagramCard } from './diagram.js'
@@ -83,7 +84,7 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
         <div ref={sheet} className="dt2-wb-sheet">
           {groups.map((group) => (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><Orb size={24} />{copy.answerTag}</span>}
+              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{copy.answerTag}</span>}
               {group.heading && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
