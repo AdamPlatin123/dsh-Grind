@@ -1,0 +1,137 @@
+/**
+ * 试听课：提前写好的一小节，不用模型、不建对话，点开就讲。
+ * 用的是正式上课的同一块白板，所以顺便就教会了怎么举手、怎么答题。只存在内存里，关掉就没了。
+ */
+import type { Locale } from '../../model/schema.js'
+import type { LectureView, Segment, Step } from '../../model/lecture/types.js'
+import type { LectureApi, StateReply } from '../lecture/api.js'
+
+export const SAMPLE_SESSION = 'sample'
+/** 讲到这一步时，底栏的「举手提问」亮一下。 */
+export const HAND_STEP = `${SAMPLE_SESSION}-1:4`
+
+interface Script {
+  readonly topic: string
+  readonly title: string
+  readonly steps: readonly Step[]
+  readonly closing: { readonly title: string; readonly steps: readonly Step[] }
+  /** 对三个选项、自己写的回答、跳过，各自先接一句。 */
+  readonly react: { readonly picked: readonly string[]; readonly own: string; readonly skipped: string }
+  readonly answer: { readonly title: string; readonly steps: (question: string) => Step[] }
+}
+
+const zh: Script = {
+  topic: '学过的东西，怎么才记得住',
+  title: '学过的东西，去哪了？',
+  steps: [
+    { say: '你好，我是你的导师。我一边讲，一边写在这块白板上。先看这条线，它画的是学完一样东西以后，你还记得多少。', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '还记得多少（示意图）' } },
+    { say: '刚学完那一阵，掉得最快。', do: { type: 'point', target: 'memory', x: 0.8, label: '掉得最快' } },
+    { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
+    { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
+    { say: '听的时候有哪里不明白，就点下面的「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
+    { say: '轮到你了。想记得更久，听完一课以后，先做哪件事最管用？', do: { type: 'ask', question: '想记得更久，听完一课以后，先做哪件事最管用？', options: ['马上再听一遍', '合上书，考考自己', '接着学下一课'] } },
+  ],
+  react: {
+    picked: ['再听一遍会觉得更熟，可是眼熟不等于会。更管用的，是考考自己。', '对，就是考考自己。', '先别急着往下学。先考考自己，看看刚才的留下了多少。'],
+    own: '收到。这节课是提前写好的，我没法细看你写的。正式上课时，导师会接着你的话往下讲。这一题，最管用的是考考自己。',
+    skipped: '跳过也没关系。答案是，考考自己。',
+  },
+  closing: {
+    title: '一堂课就是这样走的',
+    steps: [
+      { say: '', do: { type: 'write', id: 'sum', text: '1. **听**：导师边画边讲\n2. **考**：一次一题，不会就说不会\n3. **补**：不会的，再排成学习路线' } },
+      { say: '自己想起来一遍，比再看一遍记得牢。', do: { type: 'mark', target: 'sum', snippet: '一次一题', style: 'highlight' } },
+      { say: '好，试听就到这里。换你说一个想弄懂的东西吧。' },
+    ],
+  },
+  answer: {
+    title: '举手以后是这样的',
+    steps: (question) => [
+      { say: '我停下来了。正式上课时，导师会照着你的问题，在白板上写给你看。', do: { type: 'write', id: 'q', text: `- 你问的是：${question}` } },
+      { say: '这节试听课是提前写好的，所以这一题我先答不了。点下面的按钮，回到刚才讲到的地方。' },
+    ],
+  },
+}
+
+const en: Script = {
+  topic: 'How to remember what you learn',
+  title: 'Where does it all go?',
+  steps: [
+    { say: 'Hi, I am your tutor. I talk while I write on this board. This line shows how much you still remember after learning something.', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'What you remember (sketch)' } },
+    { say: 'It drops fastest right after you finish.', do: { type: 'point', target: 'memory', x: 0.8, label: 'Fastest drop' } },
+    { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
+    { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
+    { say: 'If something is unclear, press Raise hand below, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
+    { say: 'Your turn. To remember for longer, what helps most right after a lesson?', do: { type: 'ask', question: 'To remember for longer, what helps most right after a lesson?', options: ['Listen to it again', 'Close the book and quiz yourself', 'Move on to the next lesson'] } },
+  ],
+  react: {
+    picked: ['Listening again makes it feel familiar, but familiar is not the same as knowing. Quizzing yourself helps more.', 'Yes, quiz yourself.', 'Not so fast. Quiz yourself first and see what stayed.'],
+    own: 'Got it. This lesson was written in advance, so I cannot read your answer closely. In a real lesson the tutor builds on what you say. Here, quizzing yourself helps most.',
+    skipped: 'No problem. The answer is to quiz yourself.',
+  },
+  closing: {
+    title: 'That is how a lesson goes',
+    steps: [
+      { say: '', do: { type: 'write', id: 'sum', text: '1. **Listen**: the tutor draws and explains\n2. **Quiz**: one question at a time\n3. **Fix**: turn the gaps into a route' } },
+      { say: 'Recalling it yourself sticks better than reading it again.', do: { type: 'mark', target: 'sum', snippet: 'one question at a time', style: 'highlight' } },
+      { say: 'That is the end of the sample. Now name something you want to understand.' },
+    ],
+  },
+  answer: {
+    title: 'This is what happens when you raise your hand',
+    steps: (question) => [
+      { say: 'I stopped. In a real lesson the tutor writes an answer to your question on the board.', do: { type: 'write', id: 'q', text: `- You asked: ${question}` } },
+      { say: 'This sample was written in advance, so I cannot answer this one. Press the button below to go back to where we stopped.' },
+    ],
+  },
+}
+const scriptOf = (locale: Locale): Script => (locale === 'zh' ? zh : en)
+
+const at = '2026-01-01T00:00:00.000Z'
+const segment = (seq: number, kind: Segment['kind'], title: string, steps: readonly Step[], extra: Partial<Segment> = {}): Segment =>
+  ({ v: 1, id: `${SAMPLE_SESSION}-${seq}`, sessionId: SAMPLE_SESSION, seq, kind, title, steps: [...steps], createdAt: at, ...extra })
+
+/** 主页小窗里循环放的那几步，不带提问。 */
+export function samplePreview(locale: Locale): Segment[] {
+  const { title, steps } = scriptOf(locale)
+  return [segment(1, 'lesson', title, steps.slice(0, 4), { last: true })]
+}
+
+/** 学习者自己打的字要写上白板：去掉会被当成格式的记号，太长就截断。 */
+const quoted = (text: string): string => {
+  const plain = text.replace(/[*`$#\n]/g, ' ').replace(/\s+/g, ' ').trim()
+  return plain.length > 60 ? `${plain.slice(0, 60)}…` : plain
+}
+
+export function sampleApi(locale: Locale, thinkMs = 700): LectureApi {
+  const script = scriptOf(locale)
+  let view: LectureView = { lecture: { v: 1, sessionId: SAMPLE_SESSION, topic: script.topic, locale, createdAt: at }, segments: [segment(1, 'lesson', script.title, script.steps)] }
+  const now = (): StateReply => ({ view, tutorRunning: false })
+  const think = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, thinkMs) })
+  const change = (id: string, part: Partial<Segment>): void => { view = { ...view, segments: view.segments.map((s) => (s.id === id ? { ...s, ...part } : s)) } }
+  const add = (next: Segment): void => { view = { ...view, segments: [...view.segments, next] } }
+  const options = script.steps.flatMap(({ do: action }) => (action?.type === 'ask' ? (action.options ?? []) : []))
+  return {
+    state: async () => now(),
+    start: async () => now(),
+    more: async () => now(),
+    cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
+    anchor: async (id, anchor) => { change(id, { anchor }); return now() },
+    question: async (text) => {
+      await think()
+      const seq = view.segments.length + 1
+      const steps = script.answer.steps(quoted(text)).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
+      add(segment(seq, 'answer', script.answer.title, steps))
+      return now()
+    },
+    reply: async (id, text) => {
+      await think()
+      const picked = text === null ? -1 : options.indexOf(text)
+      const [first, ...rest] = script.closing.steps
+      const say = text === null ? script.react.skipped : (script.react.picked[picked] ?? script.react.own)
+      change(id, { reply: text, repliedAfter: view.segments.length })
+      add(segment(view.segments.length + 1, 'lesson', script.closing.title, [{ ...first, say }, ...rest], { last: true }))
+      return now()
+    },
+  }
+}

@@ -30,6 +30,7 @@ const home = place === 'home'
 let teachView: LectureView | null = place === 'teach' ? lecture(kind) : null
 let goalView: GoalView | null = place === 'review' && kind !== 'start' ? review(kind) : null
 const topics = home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[0]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[0]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[0]!.teach : null }]
+const agentless = query.has('noagent')
 const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && query.get('idle') === null
 
 window.fetch = async (input, init) => {
@@ -42,14 +43,14 @@ window.fetch = async (input, init) => {
   else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics[0] ?? null }
   else if (path.startsWith('lecture/')) {
     if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }
-    reply = { view: teachView, tutorRunning: running, prompted: true }
+    reply = { view: teachView, tutorRunning: running && !agentless, prompted: !agentless }
   } else if (path === 'api/probes/answer') { goalView = review('judging'); reply = { view: goalView, prompted: true } }
   else if (path.startsWith('api/')) reply = { view: goalView, tutorRunning: running, prompted: true }
   return new Response(JSON.stringify({ ok: true, ...reply }), { headers: { 'content-type': 'application/json' } })
 }
 
 bindStudyHost({ currentSession: () => SESSION, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
-resetStudyForTests({ place: home ? 'home' : 'study' })
+resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: !query.has('nochat') })
 const snapshot = { key: SESSION }
 const uiSession = { adapter: { current: { subscribe: () => () => {}, getSnapshot: () => snapshot } } }
 

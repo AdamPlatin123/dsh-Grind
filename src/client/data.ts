@@ -5,7 +5,7 @@
 import type { GoalView } from '../model/derive.js'
 import type { IntakeField, Locale } from '../model/schema.js'
 import { updateView } from './goal-store.js'
-import { request } from './request.js'
+import { post, request } from './request.js'
 
 /** 写操作返回最新 GoalView；会唤醒导师的操作另带 prompted / promptReason。 */
 export interface PromptedViewResponse {
@@ -57,6 +57,13 @@ export async function answerProbe(input: {
     }),
   })
   updateView(input.sessionId, res.view, res.prompted)
+  return res
+}
+
+/** 导师中途停了，再叫一次。 */
+export async function nudgeTutor(sessionId: string): Promise<PromptedViewResponse> {
+  const res = await post<PromptedViewResponse>('/nudge', { sessionId })
+  updateView(sessionId, res.view, res.prompted)
   return res
 }
 

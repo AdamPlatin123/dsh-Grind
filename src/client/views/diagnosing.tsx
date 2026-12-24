@@ -10,7 +10,7 @@ import { useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import type { Probe } from '../../model/schema.js'
-import { answerProbe, endDiagnosis } from '../data.js'
+import { answerProbe, endDiagnosis, nudgeTutor } from '../data.js'
 import { refreshGoal } from '../goal-store.js'
 import { ApiError } from '../request.js'
 import { fill, kindLabel, progressLabel, useText } from '../text.js'
@@ -85,6 +85,7 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
 }): ReactNode {
   const copy = useText()
   const [ending, setEnding] = useState(false)
+  const [calling, setCalling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const { pendingProbe, unjudgedProbe, probeCount, maxProbes } = view
@@ -110,6 +111,21 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
     }
   }
 
+  const callAgain = async (): Promise<void> => {
+    setCalling(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const { prompted } = await nudgeTutor(sessionId)
+      if (!prompted) setNotice(copy.notPromptedNote)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setCalling(false)
+    }
+  }
+
+  const again = !tutorRunning && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="call-again" disabled={calling} onClick={() => { void callAgain() }}>{copy.callAgain}</button>
   const waiting = tutorRunning ? (probeCount === 0 ? copy.thinkingFirst : copy.thinkingNext) : copy.tutorStopped
   return (
     <>
@@ -117,14 +133,16 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
       <div data-dt2-phase={view.phase}>
         {pendingProbe !== null ? <Question key={pendingProbe.id} sessionId={sessionId} probe={pendingProbe} onNotice={setNotice} /> : unjudgedProbe !== null ? (
           <section className="dt2-quiz dt2-quiz-wait" data-dt2-unjudged={unjudgedProbe.id}>
-            <header className="dt2-quiz-head"><Orb mood="think" size={32} /><p className="dt2-quiz-say" role="status">{copy.unjudgedBanner}</p></header>
+            <header className="dt2-quiz-head"><Orb mood={tutorRunning ? 'think' : 'calm'} size={32} /><p className="dt2-quiz-say" role="status">{tutorRunning ? copy.unjudgedBanner : copy.tutorStopped}</p></header>
             <div className="dt2-quiz-q"><RichText text={unjudgedProbe.question} /></div>
             <p className="dt2-quote dt2-quiz-mine">{unjudgedProbe.answer?.text}</p>
             {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
+            {again}
           </section>
         ) : (
           <section className="dt2-quiz dt2-quiz-wait" data-dt2-waiting={tutorRunning ? 'thinking' : 'stopped'}>
             <header className="dt2-quiz-head"><Orb mood={tutorRunning ? 'think' : 'calm'} size={40} /><p className="dt2-quiz-say" role="status">{waiting}</p></header>
+            {again}
           </section>
         )}
         <div className="dt2-quiz-under">

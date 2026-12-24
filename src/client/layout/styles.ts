@@ -7,7 +7,9 @@ export const LAYOUT_STYLES = `
 .dt2-chat-col { flex: 0 0 clamp(340px, 32%, 460px); min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; border-left: 0.5px solid var(--dt2-line); }
 .dt2-shell-narrow .dt2-chat-col { flex: 1 1 0; border-left: none; }
 .dt2-hidden { display: none; }
-.dt2-chat-head { flex: 0 0 auto; padding: 14px 20px 0; color: var(--dt2-muted); font-size: 13px; }
+/* 对话已经在旁边了，就不用再给「看对话」 */
+.dt2-shell[data-dt2-chat="shown"] .dt2-btn[data-dt2-wb-act="open-chat"] { display: none; }
+.dt2-chat-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 0 20px; color: var(--dt2-muted); font-size: 13px; }
 .dt2-chat-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .dt2-mirror { height: 100%; overflow: auto; background: var(--dt2-board); }
 .dt2-loading { display: flex; height: 100%; align-items: center; justify-content: center; gap: 14px; color: var(--dt2-muted); }

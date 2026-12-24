@@ -1,13 +1,15 @@
 /** 主页：接着上次学，或者说一个新主题；以前学过的摆在下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { StudyMode, StudyTopic } from '../../model/study.js'
+import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
 import { useLocale, useText } from '../text.js'
 import { Cover, paletteOf } from '../ui/cover.js'
 import { Icon, Orb } from '../ui/icons.js'
-import { editDraft, homeShown, loadTopics, openTopic, startTopic, useStudy } from './state.js'
+import { SampleCard } from './sample-lesson.js'
+import { editDraft, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
 import type { Draft } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
@@ -26,13 +28,30 @@ function TextField({ name, label, placeholder, max = 500 }: { readonly name: Exc
   )
 }
 
-/** 说一个主题就能开始。背景这些不填也行，收在「多说两句」里。 */
+/**
+ * 三个现成的说法，点一下就当是填了「已经会什么」；再点一下取消。不选也能开始。
+ * 写了主题才露面，但位置一直留着：不然一打字，下面的「开始」就会往下跳，手快的人会点空。
+ */
+function Levels({ shown }: { readonly shown: boolean }): ReactNode {
+  const copy = useStudyText()
+  const { draft, starting } = useStudy()
+  return (
+    <div className="dt2-levels" data-shown={shown} role="group" aria-label={copy.levelLabel}>
+      <span>{copy.levelLabel}</span>
+      {copy.levels.map((level) => {
+        const on = draft.background === level
+        return <button key={level} type="button" className="dt2-chip" aria-pressed={on} disabled={starting} onClick={() => editDraft({ background: on ? '' : level })}>{on && <Icon name="check" size={14} />}{level}</button>
+      })}
+    </div>
+  )
+}
+
+/** 说一个主题就能开始。基础点一下就选好；想多说的收在「多说两句」里。 */
 function Composer({ first }: { readonly first: boolean }): ReactNode {
   const copy = useStudyText()
   const tutor = useText()
   const { draft, starting, startError } = useStudy()
-  const box = useRef<HTMLTextAreaElement | null>(null)
-  const [more, setMore] = useState(() => Boolean(draft.background || draft.purpose || draft.targetLevel || draft.timeBudget))
+  const [more, setMore] = useState(() => Boolean(draft.purpose || draft.targetLevel || draft.timeBudget || (draft.background && !copy.levels.includes(draft.background))))
   const ready = draft.topic.trim() !== ''
   const submit = (event: FormEvent): void => { event.preventDefault(); void startTopic() }
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -41,7 +60,6 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
     event.preventDefault()
     void startTopic()
   }
-  const idea = (topic: string): void => { editDraft({ topic }); box.current?.focus() }
   return (
     <section className="dt2-home-new">
       {first ? (
@@ -52,7 +70,10 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
         </div>
       ) : <h2 className="dt2-home-h">{copy.newHeading}</h2>}
       <form className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
-        <textarea ref={box} className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={copy.topicPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
+        <div className="dt2-composer-ask">
+          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={copy.topicPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
+          {!more && <Levels shown={ready} />}
+        </div>
         {more && (
           <div className="dt2-composer-more">
             <TextField name="background" label={copy.background} placeholder={copy.backgroundPlaceholder} />
@@ -78,12 +99,13 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
       </form>
       <p className="dt2-composer-hint" key={draft.mode}>{copy.modeHints[draft.mode]}</p>
       {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : copy.startFailed}</p>}
+      {first && <SampleCard quiet={ready} />}
       {first && (
-        <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
-          <p className="dt2-ideas-h">{copy.ideasLabel}</p>
+        <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel[draft.mode]}>
+          <p className="dt2-ideas-h">{copy.ideasLabel[draft.mode]}</p>
           {copy.ideas.map((topic, i) => (
-            <button key={topic} type="button" className="dt2-idea" style={{ '--n': i } as Record<string, number>} disabled={starting} onClick={() => idea(topic)}>
-              <Cover title={topic} draw /><span>{topic}</span>
+            <button key={topic} type="button" className="dt2-idea" style={{ '--n': i } as Record<string, number>} disabled={starting} onClick={() => { void startIdea(topic) }}>
+              <Cover title={topic} draw /><span>{starting && draft.topic === topic ? copy.starting : topic}</span>
             </button>
           ))}
         </div>
@@ -141,7 +163,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const [latest, ...past] = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
   return (
     <div className="dt2-home" data-dt2-root="home">
-      <style>{STYLES + STUDY_STYLES}</style>
+      <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div className="dt2-home-body" data-first={latest === undefined}>
         {failed && (
           <div className="dt2-home-failed" role="alert">
@@ -153,6 +175,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
         {(order !== null || failed) && <Composer first={latest === undefined} />}
         {past.length > 0 && <Shelf topics={past} />}
+        {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
       </div>
     </div>
   )

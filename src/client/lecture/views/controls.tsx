@@ -18,6 +18,10 @@ export interface ControlsProps {
   readonly onSound: () => void
   readonly onAsk: (text: string) => Promise<void>
   readonly onMore: () => void
+  /** 打开旁边的对话。右侧栏里没有这一栏，就不给。 */
+  readonly onChat?: (() => void) | undefined
+  /** 试听课讲到举手这一步：让「举手提问」亮一下。 */
+  readonly handStep?: string | undefined
 }
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
@@ -60,7 +64,7 @@ function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | '
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const { phase } = view
@@ -109,13 +113,13 @@ export function Controls(props: ControlsProps): ReactNode {
           </AnswerRow>
         </div>
       )}
-      {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.cancel : copy.resume}</button></div>}
+      {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.cancel : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
       {!asking && (
         <div className="dt2-wb-bar">
           <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
-            {started && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
+            {started && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
             <Tune {...props} />
           </div>
         </div>

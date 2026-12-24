@@ -20,12 +20,15 @@ const label = (copy: Copy, name: Extra): string => copy[`${name}Label`]
 export function IntakeForm({ sessionId }: { readonly sessionId: string }): ReactNode {
   const copy = useText()
   const locale = useLocale()
-  const topic = useStudy().topics[sessionId]
+  const { topics, starting, startError } = useStudy()
+  const topic = topics[sessionId]
   const study = useStudyText()
   const [goal, setGoal] = useState(topic?.title ?? '')
   const [extras, setExtras] = useState<Record<Extra, string>>({ background: topic?.background ?? '', purpose: '', targetLevel: '', timeBudget: '' })
   const [more, setMore] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [sending, setSubmitting] = useState(false)
+  // 从「考考我」过来时，外面已经替学习者点了开始
+  const submitting = sending || starting
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const ready = goal.trim().length > 0
@@ -62,7 +65,7 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
             ))}
           </div>
         )}
-        {error !== null && <p className="dt2-error" role="alert">{error}</p>}
+        {(error !== null || startError !== null) && <p className="dt2-error" role="alert">{error ?? study.startFailed}</p>}
         {notice !== null && <p className="dt2-muted" role="status">{notice}</p>}
         <button type="submit" className={ready ? 'dt2-btn dt2-btn-lg dt2-btn-accent' : 'dt2-btn dt2-btn-lg'} data-dt2-action="start" disabled={submitting || !ready}>{submitting ? copy.startingButton : copy.startButton}</button>
         <button type="button" className="dt2-btn dt2-btn-quiet" aria-expanded={more} onClick={() => setMore(!more)}>{!more && <Icon name="plus" size={16} />}{more ? study.less : study.more}</button>

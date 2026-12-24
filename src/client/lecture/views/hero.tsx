@@ -20,8 +20,25 @@ function Burst(): ReactNode {
 }
 
 /** 只说讲了几段、回答了几题，不评价学得怎么样。 */
-export function EndCard({ groups, onReview, onHome }: { readonly groups: readonly Group[]; readonly onReview?: (() => void) | undefined; readonly onHome?: (() => void) | undefined }): ReactNode {
+export interface EndProps {
+  readonly onReview?: (() => void) | undefined
+  readonly onHome?: (() => void) | undefined
+  /** 试听课的结尾：只有一个按钮，去说自己的主题，或者回去等导师备课。 */
+  readonly sample?: 'home' | 'study' | undefined
+}
+export function EndCard({ groups, onReview, onHome, sample }: EndProps & { readonly groups: readonly Group[] }): ReactNode {
   const copy = useText()
+  if (sample) {
+    return (
+      <section className="dt2-wb-end" data-dt2-wb-end="sample">
+        <Burst />
+        <Orb size={56} />
+        <h3>{copy.sampleDone}</h3>
+        <p className="dt2-wb-muted">{copy.sampleFacts}</p>
+        <div className="dt2-row"><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="sample-done" onClick={onHome}>{sample === 'home' ? copy.sampleHome : copy.sampleBack}</button></div>
+      </section>
+    )
+  }
   const parts = new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId)).size
   const answers = groups.flatMap(({ items }) => items).filter((item) => item.kind === 'ask' && typeof item.reply === 'string').length
   return (

@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react'
 
 import type { GoalView } from '../../model/derive.js'
 import { refreshGoal, useGoalState } from '../goal-store.js'
-import { switchMode } from '../study/state.js'
+import { continueAs } from '../study/state.js'
 import { useText } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import type { DraftIssue } from './diagnosing.js'
@@ -78,7 +78,7 @@ export function GoalBoard({ sessionId, view, tutorRunning = true }: {
       draftNotice={draftNotice}
     />
   )
-  return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} onTeach={() => switchMode(sessionId, 'teach')} />
+  return <DiagnosisResult view={view} concepts={activeConcepts} labelById={labelById} outline={outline} onTeach={() => { void continueAs(sessionId, 'teach') }} />
 }
 
 export function BoardView(props: BoardViewProps): ReactNode {

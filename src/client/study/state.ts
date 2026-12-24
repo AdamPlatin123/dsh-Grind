@@ -35,7 +35,9 @@ export interface Draft {
   readonly timeBudget: string
 }
 export interface StudyState {
-  readonly place: 'home' | 'study'
+  /** `sample` 是试听课，看完回到来的地方。 */
+  readonly place: 'home' | 'study' | 'sample'
+  readonly sampleFrom: 'home' | 'study'
   /** 对话编号对应的主题。null 是普通对话，没有这一项是还没读过。 */
   readonly topics: Readonly<Record<string, StudyTopic | null>>
   /** 主页列表的顺序，null 是还没读过。 */
@@ -44,13 +46,17 @@ export interface StudyState {
   /** 点了还没开过的那种模式：先看它的开始表单，导师不受影响。 */
   readonly peek: { readonly sessionId: string; readonly mode: StudyMode } | null
   readonly draft: Draft
+  /** 白板旁边的对话有没有打开。收起来也不影响导师。 */
+  readonly chatOpen: boolean
+  /** 窗口窄、一次只看一边时，现在看的是哪边。 */
+  readonly side: 'board' | 'chat'
   readonly starting: boolean
   readonly startError: 'failed' | 'no-workspace' | null
 }
 
 const EMPTY_DRAFT: Draft = { mode: 'teach', topic: '', background: '', purpose: '', targetLevel: '', timeBudget: '' }
 const INITIAL: StudyState = {
-  place: 'home', topics: {}, order: null, failed: false, peek: null, draft: EMPTY_DRAFT, starting: false, startError: null,
+  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, peek: null, draft: EMPTY_DRAFT, chatOpen: true, side: 'board', starting: false, startError: null,
 }
 
 let state = INITIAL
@@ -113,9 +119,22 @@ export const loadTopic = (sessionId: string): Promise<void> =>
 /* ------------------------------------------------------------- 走动 */
 
 export function goHome(): void {
-  patch({ place: 'home', peek: null })
+  patch({ place: 'home', peek: null, startError: null })
   void loadTopics()
 }
+
+export function openSample(): void {
+  if (state.place !== 'sample') patch({ place: 'sample', sampleFrom: state.place })
+}
+export function closeSample(): void {
+  if (state.sampleFrom === 'study') patch({ place: 'study' })
+  else goHome()
+}
+
+export const showSide = (side: StudyState['side']): void => patch({ side })
+export const toggleChat = (): void => patch({ chatOpen: !state.chatOpen })
+/** 「看对话」：宽窗口打开右边那一栏，窄窗口换到对话那一边。 */
+export const showChat = (): void => patch({ chatOpen: true, side: 'chat' })
 
 /** 告诉宿主端打开了哪个主题、用哪种模式。先在界面上生效，失败就重读实际情况。 */
 function enter(sessionId: string, mode?: StudyMode): void {
@@ -129,7 +148,7 @@ function enter(sessionId: string, mode?: StudyMode): void {
 }
 
 export function openTopic(sessionId: string): void {
-  patch({ place: 'study', peek: null })
+  patch({ place: 'study', peek: null, side: 'board', startError: null })
   enter(sessionId)
   if (host?.currentSession() !== sessionId) host?.openSession(sessionId)
   host?.showPanel()
@@ -139,14 +158,14 @@ export function openTopic(sessionId: string): void {
 export function switchMode(sessionId: string, mode: StudyMode): void {
   const topic = state.topics[sessionId]
   if (!topic) return
-  if (topic[mode] === null) return patch({ peek: { sessionId, mode } })
-  patch({ peek: null })
+  if (topic[mode] === null) return patch({ peek: { sessionId, mode }, startError: null })
+  patch({ peek: null, startError: null })
   if (topic.mode !== mode) enter(sessionId, mode)
 }
 
 /** 从对话里的卡片打开白板，显示卡片所属的那一边。 */
 export function showBoard(mode: StudyMode): void {
-  patch({ place: 'study' })
+  patch({ place: 'study', side: 'board' })
   const sessionId = host?.currentSession()
   if (sessionId) void loadTopic(sessionId).then(() => switchMode(sessionId, mode))
   host?.showPanel()
@@ -159,9 +178,37 @@ export function topicStarted(sessionId: string): Promise<void> {
   return loadTopic(sessionId)
 }
 
+/**
+ * 「考考我」「去听课」：主题和背景都有了，那一边没开过就直接开始，不让学习者再填一遍。
+ * 没成功就停在它的开始表单上，内容已经填好，再点一次就行。
+ */
+export async function continueAs(sessionId: string, mode: StudyMode): Promise<void> {
+  const topic = state.topics[sessionId]
+  if (!topic || state.starting) return
+  if (topic[mode] !== null) return switchMode(sessionId, mode)
+  patch({ peek: { sessionId, mode }, starting: true, startError: null })
+  const { title, locale } = topic
+  const known = topic.background ? { background: topic.background } : {}
+  try {
+    if (mode === 'teach') await httpApi(sessionId).start({ topic: title, locale, ...known })
+    else await startGoal({ sessionId, goal: title, locale, intake: known })
+    await topicStarted(sessionId)
+  } catch {
+    patch({ startError: 'failed' })
+  } finally {
+    patch({ starting: false })
+  }
+}
+
 /* ------------------------------------------------------------- 开始新的主题 */
 
 export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...state.draft, ...change }, startError: null })
+
+/** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
+export function startIdea(topic: string): Promise<void> {
+  editDraft({ topic })
+  return startTopic()
+}
 
 async function freshSession(target: StudyHost): Promise<string | undefined> {
   const current = target.currentSession()
@@ -204,12 +251,12 @@ export async function startTopic(): Promise<void> {
     if (draft.mode === 'teach') await httpApi(sessionId).start({ topic, locale, ...given('background') })
     else await startGoal({ sessionId, goal: topic, locale, intake: { ...given('background'), ...given('purpose'), ...given('targetLevel'), ...given('timeBudget') } })
     await topicStarted(sessionId)
-    patch({ place: 'study', draft: { ...EMPTY_DRAFT, mode: draft.mode } })
+    patch({ place: 'study', side: 'board', draft: { ...EMPTY_DRAFT, mode: draft.mode } })
   } catch (error) {
     // 宿主重用了一个空白对话，里面已经有没开始的主题：先带学习者去看它，写好的内容留着
     if (sessionId !== undefined && error instanceof ApiError && error.code === 'conflict') {
       await topicStarted(sessionId)
-      patch({ place: 'study' })
+      patch({ place: 'study', side: 'board' })
     } else {
       patch({ startError: error instanceof NoWorkspaceError ? 'no-workspace' : 'failed' })
     }

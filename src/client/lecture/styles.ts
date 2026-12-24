@@ -3,7 +3,8 @@ import { UI_STYLES } from '../ui/styles.js'
 
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
-export const STYLES = UI_STYLES + `
+/** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
+export const BOARD_STYLES = `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
 .dt2-wb-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 :is(.dt2-wb-root, .dt2-wb-stage) > .dt2-hero { background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }
@@ -15,6 +16,12 @@ export const STYLES = UI_STYLES + `
 .dt2-wb-start { width: min(460px, 100%); display: flex; flex-direction: column; gap: 14px; margin-top: 22px; text-align: left; }
 .dt2-wb-start .dt2-btn { align-self: center; margin-top: 8px; }
 .dt2-wb-field { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
+
+/* 等导师备课 */
+.dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; }
+.dt2-wb-waited { font-variant-numeric: tabular-nums; }
+.dt2-hero > .dt2-row { justify-content: center; }
+.dt2-hero > .dt2-error { margin-top: 14px; }
 
 .dt2-wb-board-wrap { position: relative; flex: 1 1 0; min-height: 0; }
 .dt2-wb-board { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; background-attachment: local; }
@@ -32,7 +39,7 @@ export const STYLES = UI_STYLES + `
 @keyframes dt2-swipe { from { background-size: 0 34%; } }
 .dt2-wb-group-answer { gap: 14px; padding: 20px 24px 22px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
 .dt2-wb-group-answer .dt2-wb-title { font-size: 18px; }
-.dt2-wb-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--dt2-accent); font-size: 13px; font-weight: 600; }
+.dt2-wb-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-wb-item { min-width: 0; }
 
 .dt2-wb-note { position: relative; font-size: 18px; line-height: 1.9; }
@@ -41,10 +48,10 @@ export const STYLES = UI_STYLES + `
 .dt2-wb-line-heading { margin-bottom: 4px; font-size: 20px; font-weight: 600; }
 .dt2-wb-line-code { margin: 8px 0; padding: 14px 18px; border-radius: 14px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 14px; line-height: 1.75; white-space: pre-wrap; }
 .dt2-wb-line-math { justify-content: center; margin: 10px 0; font-size: 22px; }
-.dt2-wb-marker { flex: none; min-width: 16px; color: var(--dt2-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dt2-wb-marker { flex: none; min-width: 16px; color: var(--dt2-accent-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .dt2-wb-code { font-family: ${MONO}; font-size: 0.9em; }
 .dt2-wb-line:not(.dt2-wb-line-code) .dt2-wb-code { background: var(--dt2-tint-2); padding: 3px 0; }
-.dt2-wb-bold { color: var(--dt2-accent); font-weight: 600; }
+.dt2-wb-bold { color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-wb-math math { font-size: 1.08em; }
 .dt2-wb-note [data-u] { visibility: hidden; }
 .dt2-wb-note [data-u].dt2-wb-on { visibility: visible; }
@@ -102,6 +109,9 @@ export const STYLES = UI_STYLES + `
 .dt2-wb-main .dt2-btn-icon { width: 38px; min-height: 38px; border-radius: 50%; corner-shape: round; }
 .dt2-wb-pause { background: var(--dt2-tint-2); color: var(--dt2-accent); }
 .dt2-wb-pause:hover:not(:disabled) { background: var(--dt2-tint-line); }
+/* 试听课讲到举手时，按钮亮三下 */
+.dt2-wb-side .dt2-btn[data-hint] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); animation: dt2-hint 1100ms var(--dt2-inout) 3; }
+@keyframes dt2-hint { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 45% { box-shadow: 0 0 0 5px var(--dt2-tint-line); } }
 .dt2-wb-tune { position: relative; }
 .dt2-wb-pop { position: absolute; right: 0; bottom: calc(100% + 12px); width: 264px; padding: 16px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); display: flex; flex-direction: column; gap: 14px; transform-origin: calc(100% - 17px) 100%; animation: dt2-pop-in 180ms var(--dt2-out); }
 @keyframes dt2-pop-in { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: none; } }
@@ -109,7 +119,7 @@ export const STYLES = UI_STYLES + `
 .dt2-wb-pop .dt2-seg { width: 100%; }
 .dt2-wb-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .dt2-wb-rates .dt2-btn { min-width: 0; padding: 0; font-variant-numeric: tabular-nums; }
-.dt2-wb-rates .dt2-btn[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent); font-weight: 600; }
+.dt2-wb-rates .dt2-btn[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }
 
 /* 讲完了 */
 .dt2-wb-end { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 36px 24px 32px; border-radius: 28px; background: linear-gradient(160deg, var(--dt2-tint), var(--dt2-tint-2)); text-align: center; animation: dt2-arrive 520ms var(--dt2-spring) both; }
@@ -133,3 +143,4 @@ export const STYLES = UI_STYLES + `
   .dt2-wb-ask { padding: 18px 16px; }
 }
 `
+export const STYLES = UI_STYLES + BOARD_STYLES

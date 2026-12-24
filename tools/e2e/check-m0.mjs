@@ -1064,6 +1064,8 @@ try {
 } catch (error) {
   report.fatal = String(error?.stack ?? error)
   console.error(error)
+  // 留下中断那一刻的画面，不然只剩一句超时
+  await shot('failed.png', '中断时的画面').catch(() => {})
   exitCode = 1
 } finally {
   report.finishedAt = new Date().toISOString()

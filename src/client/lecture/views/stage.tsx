@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
+import { useClock } from '../clock.js'
 import { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
 import { silentVoice, systemVoice, warmVoices } from '../voice.js'
@@ -16,11 +17,12 @@ import { Hero } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
 
-function StartForm({ prefill, onStart }: { readonly prefill: Prefill | undefined; readonly onStart: (topic: string, background: string) => Promise<void> }): ReactNode {
+function StartForm({ prefill, starting, onStart }: { readonly prefill: Prefill | undefined; readonly starting: boolean; readonly onStart: (topic: string, background: string) => Promise<void> }): ReactNode {
   const copy = useText()
   const [topic, setTopic] = useState(prefill?.topic ?? '')
   const [background, setBackground] = useState(prefill?.background ?? '')
-  const [busy, setBusy] = useState(false)
+  const [sending, setBusy] = useState(false)
+  const busy = sending || starting
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (!topic.trim() || busy) return
@@ -38,18 +40,22 @@ function StartForm({ prefill, onStart }: { readonly prefill: Prefill | undefined
   )
 }
 
-/** 推动播放器往前走。页面在后台时浏览器不给动画帧，改用定时器，声音和进度才不会脱节。 */
-function useClock(player: LecturePlayer, running: boolean): void {
-  useEffect(() => {
-    if (!running) return undefined
-    let last = performance.now()
-    let frame = 0
-    const step = (): void => { const now = performance.now(); player.tick(Math.min(500, now - last)); last = now }
-    const loop = (): void => { step(); frame = requestAnimationFrame(loop) }
-    frame = requestAnimationFrame(loop)
-    const timer = setInterval(() => { if (document.hidden) step() }, 250)
-    return () => { cancelAnimationFrame(frame); clearInterval(timer) }
-  }, [player, running])
+/** 第一段课要现备，得等一会儿。只说真知道的：等了多久、备好了会怎样；不编进度条。 */
+function Preparing({ topic, since, onSample }: { readonly topic: string; readonly since: number; readonly onSample: (() => void) | undefined }): ReactNode {
+  const copy = useText()
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
+  const seconds = Math.max(0, Math.floor((now - since) / 1000))
+  return (
+    <Hero topic={topic} say={copy.preparing} building mood="think" data-dt2-wb-phase="empty">
+      <p className="dt2-wb-wait">
+        {/* 隔了很久再回来看，这个数就没有意义了 */}
+        {seconds >= 5 && seconds < 1800 && <span className="dt2-wb-waited">{copy.waited(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`)}</span>}
+        {copy.waitHint}
+      </p>
+      {onSample && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="sample" onClick={onSample}><Icon name="play" />{copy.whileWaiting}</button>}
+    </Hero>
+  )
 }
 
 export interface StageProps {
@@ -62,14 +68,28 @@ export interface StageProps {
   /** 讲完以后去复习考试，或者回主页。 */
   readonly onReview?: () => void
   readonly onHome?: () => void
+  /** 外面已经替学习者点了开始，正在等结果；没成功时 `startFailed`。 */
+  readonly starting?: boolean
+  readonly startFailed?: boolean
+  readonly onChat?: (() => void) | undefined
+  /** 等备课时可以去看试听课。 */
+  readonly onSample?: (() => void) | undefined
+  /** 这就是试听课：打开就讲，讲到 `handStep` 时提示举手，讲完只有一个去处。 */
+  readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, sample }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // 用不了语音只是知会一声，看到就够了；别的提示要学习者处理，一直留着
+  useEffect(() => {
+    if (notice !== copy.noVoice) return undefined
+    const timer = setTimeout(() => setNotice(null), 6000)
+    return () => clearTimeout(timer)
+  }, [notice, copy.noVoice])
   const [sound, setSound] = useState(true)
   const [question, setQuestion] = useState<QuestionState>('typing')
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
@@ -105,7 +125,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: Sta
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
 
   const refresh = useCallback(() => { run(() => api.state()).catch(() => setLoadFailed(true)) }, [api, run])
-  useEffect(refresh, [refresh, signal])
+  useEffect(refresh, [refresh, signal, starting])
   const running = reply?.tutorRunning === true
   // 推送是主要途径，轮询只兜底：导师在忙时 3 秒一次，平时 15 秒一次
   useEffect(() => {
@@ -136,6 +156,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: Sta
     player.setVoice(voice.current.voice ?? silentVoice)
   }
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
+  // 试听课是点了「试听一下」进来的，不用再点一次播放
+  const autoplay = sample !== undefined && view.phase === 'ready'
+  useEffect(() => { if (autoplay) play() }, [autoplay])
+  const [calledAt, setCalledAt] = useState<number | null>(null)
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== ' ' || (event.target as HTMLElement).closest('button, input, select, textarea')) return
     event.preventDefault()
@@ -147,15 +171,20 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: Sta
   if (!lecture) {
     return (
       <div className="dt2-wb-stage">
-        <StartForm prefill={prefill} onStart={async (topic, background) => { if (await act(() => api.start({ topic, locale, ...(background ? { background } : {}) }))) onStarted?.() }} />
-        {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
+        <StartForm prefill={prefill} starting={starting} onStart={async (topic, background) => { if (await act(() => api.start({ topic, locale, ...(background ? { background } : {}) }))) onStarted?.() }} />
+        {(notice || startFailed) && <p className="dt2-wb-notice" role="alert">{notice ?? copy.failed}</p>}
       </div>
     )
   }
   if (view.phase === 'empty') {
+    if (running) return <Preparing topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.createdAt)} onSample={onSample} />
     return (
-      <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : running ? copy.preparing : copy.idle} building={running} mood={running ? 'think' : 'calm'} data-dt2-wb-phase="empty">
-        {!running && reply.prompted !== false && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={() => { void act(() => api.more()) }}>{copy.askPrep}</button>}
+      <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : copy.idle} data-dt2-wb-phase="empty">
+        <div className="dt2-row">
+          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="call-again" onClick={() => { setCalledAt(Date.now()); void act(() => api.more()) }}>{copy.callAgain}</button>
+          {onChat && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}
+        </div>
+        {notice && <p className="dt2-error" role="alert">{notice}</p>}
       </Hero>
     )
   }
@@ -167,6 +196,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: Sta
     void applyVoice(!sound)
   }
   if (view.active < 0) {
+    if (sample) return <div className="dt2-wb-stage" />
     return (
       <div className="dt2-wb-stage">
         <Hero topic={lecture.lecture.topic} say={copy.ready} data-dt2-wb-phase={view.phase}>
@@ -179,12 +209,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome }: Sta
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} question={question} onPlay={play}
         onSound={toggleSound}
         onAsk={async (text) => { if (await act(() => api.question(text))) setQuestion('sent') }}
         onMore={() => { void act(() => api.more()) }}
+        onChat={onChat} handStep={sample?.handStep}
       />
     </div>
   )

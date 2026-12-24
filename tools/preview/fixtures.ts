@@ -28,7 +28,7 @@ export function lecture(kind: string): LectureView {
   const base = { v: 1 as const, sessionId: SESSION, topic: TOPICS[0]!.title, background: '会一点 Python', locale: 'zh' as const, createdAt: ago(1) }
   const at = (segmentId: string, step: number): Cursor => ({ segmentId, step })
   switch (kind) {
-    case 'empty': return { lecture: base, segments: [] }
+    case 'empty': return { lecture: { ...base, createdAt: ago(0.012) }, segments: [] }
     case 'ready': return { lecture: base, segments: [segment(first!, 1)] }
     case 'mid': return { lecture: { ...base, cursor: at('seg-1', 4) }, segments: [segment(first!, 1)] }
     case 'ask': return { lecture: { ...base, cursor: at('seg-1', 6) }, segments: [segment(first!, 1)] }

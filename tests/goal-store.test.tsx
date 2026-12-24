@@ -228,3 +228,18 @@ describe('a refresh while a read is in progress', () => {
     expect(pending()).toEqual([])
   })
 })
+
+describe('when the tutor stopped halfway', () => {
+  it('offers one button that calls it again, and says so when that does not reach it', async () => {
+    await act(async () => { root.render(<BoardView sessionId={SESSION} variant="embedded" />) })
+    await reply(READ, 200, goal(DIAGNOSING, false))
+    await click('call-again')
+    expect(button('call-again')?.disabled).toBe(true)
+    await reply('/nudge', 200, { ok: true, view: DIAGNOSING, prompted: false })
+    expect(find('[data-dt2-not-prompted]')).not.toBeNull()
+    await click('call-again')
+    await reply('/nudge', 200, { ok: true, view: DIAGNOSING, prompted: true })
+    expect(find('[data-dt2-not-prompted]')).toBeNull()
+    expect(button('call-again')).toBeNull()
+  })
+})

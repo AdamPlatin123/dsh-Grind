@@ -61,10 +61,38 @@ try {
   await waitFor('[data-dt2-form="new-topic"]')
   await sleep(900)
   check('第一次来：一个输入框，三个现成的主题', !(await $('[data-dt2-action="resume"]')) && !(await $('.dt2-shelf')) && await page.eval(() => document.querySelectorAll('.dt2-idea').length) === 3)
+  check('第一次来：只有「试听一下」是蓝的', (await page.eval(() => [...document.querySelectorAll('[data-dt2-root="home"] .dt2-btn-accent')].map((el) => el.dataset.dt2Action).join())) === 'sample')
   await shot('01-home-empty')
+
+  // 试听课：不新建对话、不叫导师，从头走到尾
+  await page.eval(() => { const speak = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = (u) => { u.volume = 0; speak(u) } })
+  const before = { asked: (await records()).length, hash: await page.eval(() => location.href) }
+  await click('[data-dt2-action="sample"]')
+  await waitFor('[data-dt2-root="sample"] .dt2-wb-caption', '试听课开讲')
+  for (let i = 0; i < 4; i += 1) { await sleep(500); await click('[data-dt2-wb-act="skip"]') }
+  await sleep(1200)
+  check('试听课：讲到举手时，按钮亮起来', await page.eval(() => Boolean(document.querySelector('[data-dt2-wb-act="interrupt"][data-hint]'))))
+  await shot('01b-sample-hand')
+  await click('[data-dt2-wb-act="interrupt"]')
+  await fill('[data-dt2-wb-question] textarea', '为什么刚学完忘得最快？')
+  await page.eval(() => document.querySelector('[data-dt2-wb-question] textarea').focus())
+  await pressEnter(page)
+  await waitFor('.dt2-wb-group-answer', '试听课的回答')
+  for (let i = 0; i < 8 && !(await $('[data-dt2-wb-act="resume"]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
+  await click('[data-dt2-wb-act="resume"]')
+  for (let i = 0; i < 8 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
+  await page.eval(() => document.querySelectorAll('[data-dt2-wb-ask="open"] button')[1].click())
+  for (let i = 0; i < 20 && !(await $('[data-dt2-wb-end="sample"]')); i += 1) { await sleep(500); for (const act of ['next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]`)) { await click(`[data-dt2-wb-act="${act}"]`); break } }
+  await sleep(1200)
+  await shot('01c-sample-end')
+  await click('[data-dt2-wb-act="sample-done"]')
+  await waitFor('[data-dt2-root="home"]')
+  check('试听课：能举手、能答题、能讲完，没有叫过模型', (await records()).length === before.asked && (await page.eval(() => location.href)) === before.hash)
 
   let from = (await records()).length
   await fill('textarea[name="topic"]', 'CPU 怎么从内存里取数')
+  await sleep(400)
+  check('写了主题：出现三个基础可以点', await page.eval(() => document.querySelectorAll('.dt2-levels .dt2-chip').length) === 3)
   await click('[data-dt2-form="new-topic"] [aria-expanded="false"]')
   await waitFor('input[name="background"]')
   await fill('input[name="background"]', '会一点 Python')
@@ -74,7 +102,6 @@ try {
   const first = await shell()
   check('教学：导师只拿到讲课这一套', (await seen(from)) === '讲课工具+讲课规则+讲课状态', await seen(from))
   await shot('02-teach-ready')
-  await page.eval(() => { const speak = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = (u) => { u.volume = 0; speak(u) } })
   await click('[data-dt2-wb-act="play"]')
   await sleep(1200)
   for (let i = 0; i < 4; i += 1) { await click('[data-dt2-wb-act="skip"]'); await sleep(250) }
@@ -151,6 +178,35 @@ try {
   check('窄窗口：一次只看一边，不横向滚动', Boolean(await $('[data-dt2-action="show-chat"]')) && (await overflow()).length === 0, (await overflow()).join())
   await shot('12-teach-narrow')
   await size(1360); await media('light')
+
+  await click('[data-dt2-action="toggle-chat"]')
+  await sleep(300)
+  check('对话收得起来', !(await page.eval(() => document.querySelector('[data-dt2-chat-col]').getClientRects().length)))
+  await shot('13-teach-chat-closed')
+  await click('[data-dt2-action="toggle-chat"]')
+
+  // 第三个主题：讲完以后点「考考我」，不用再填一遍就开始出题
+  await click('[data-dt2-action="home"]')
+  await waitFor('textarea[name="topic"]')
+  await fill('textarea[name="topic"]', '光合作用')
+  await page.eval(() => document.querySelector('input[name="mode"][value="teach"]').click())
+  await sleep(300)
+  await page.eval(() => document.querySelectorAll('.dt2-levels .dt2-chip')[1].click())
+  await click('[data-dt2-action="start-topic"]')
+  await waitFor('[data-dt2-shown="teach"] [data-dt2-wb-act="play"]', '第三个主题备好课', 30_000)
+  const third = await shell()
+  await click('[data-dt2-wb-act="play"]')
+  for (let i = 0; i < 60 && !(await $('[data-dt2-wb-end]')); i += 1) {
+    await sleep(300)
+    for (const act of ['skip-ask', 'next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]:not(:disabled)`)) { await click(`[data-dt2-wb-act="${act}"]`); break }
+  }
+  await sleep(800)
+  await shot('14-teach-end')
+  await click('[data-dt2-wb-act="review"]')
+  await waitFor('[data-dt2-board="embedded"] [data-dt2-pending]', '考考我：直接出题', 30_000)
+  const goal = await page.eval(async (id) => (await (await fetch(`/diagnostic-tutor/api/goal?sessionId=${id}`)).json()).view.goal, third.id)
+  check('考考我：一点就出题，不用再填主题', (await shell()).id === third.id && goal.text === '光合作用', goal.text)
+  await shot('15-review-after-lesson')
 
   await click('[data-dt2-action="return-chat"]')
   await sleep(500)

@@ -498,7 +498,7 @@ describe('http.ts routes and host admission', () => {
       tutorRunning: (sessionId) => sessionId === 'sess-http',
     })
 
-    for (const path of ['/goal', '/start', '/probes/answer', '/diagnosis/end', '/blueprint', '/blueprint/preview', '/blueprint/edit', '/blueprint/draft', '/blueprint/replan', '/blueprint/confirm']) {
+    for (const path of ['/goal', '/start', '/nudge', '/probes/answer', '/diagnosis/end', '/blueprint', '/blueprint/preview', '/blueprint/edit', '/blueprint/draft', '/blueprint/replan', '/blueprint/confirm']) {
       const method = path === '/goal' || path === '/blueprint' ? 'GET' : 'POST'
       expect((await invokeHttp(handler, { method, path })).status).toBe(401)
     }
@@ -657,6 +657,23 @@ describe('learner blueprint routes', () => {
       status: 400, json: { error: { code: 'invalid-input' } },
     })
     expect(prompt).not.toHaveBeenCalled()
+  })
+
+  it('calls a stopped tutor again, but not a busy one or while a question is waiting', async () => {
+    const { store, goalId, post, get, prompt, tutorRunning } = await prepare()
+    expect(await post('/nudge')).toMatchObject({ status: 200, json: { ok: true, prompted: true, view: { phase: 'diagnosing' } } })
+    expect(prompt.mock.calls).toEqual([[sessionId, '请继续。']])
+    prompt.mockImplementation(() => ({ prompted: false, reason: 'no live agent' }))
+    expect(await post('/nudge')).toMatchObject({ json: { prompted: false, promptReason: 'no live agent' } })
+    tutorRunning.mockReturnValue(true)
+    expect(await post('/nudge')).toMatchObject({ json: { prompted: true } })
+    tutorRunning.mockReturnValue(false)
+    await store.createProbe(goalId, sessionId, { conceptIds: ['b'], kind: 'explain', question: 'B?', intent: 'check' })
+    expect(await post('/nudge')).toMatchObject({ json: { prompted: true } })
+    expect(prompt).toHaveBeenCalledTimes(2)
+    expect((await get('/nudge')).status).toBe(405)
+    expect((await post('/nudge', { sessionId: 'unlinked' })).status).toBe(404)
+    expect((await post('/nudge', { sessionId: '../x' })).status).toBe(400)
   })
 
   it('wakes the tutor for manual diagnosis end and replan only in the draft phase', async () => {

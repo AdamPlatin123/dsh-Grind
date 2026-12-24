@@ -56,7 +56,7 @@ const AnswerBodySchema = z.object({
   wake: z.boolean().optional(),
 })
 
-const EndDiagnosisBodySchema = z.object({
+const SessionBodySchema = z.object({
   sessionId: z.string().regex(SAFE_KEY),
 })
 
@@ -224,7 +224,7 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
 
       if (subPath === '/diagnosis/end') {
         if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', 'use POST /diagnosis/end')
-        const parsed = EndDiagnosisBodySchema.safeParse(await readJsonBody(req))
+        const parsed = SessionBodySchema.safeParse(await readJsonBody(req))
         if (!parsed.success) {
           return sendError(res, 400, 'invalid-input', parsed.error.issues.map((i) => i.message).join('; '))
         }
@@ -237,6 +237,18 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
           ? '我结束了诊断，请总结并起草学习路线。'
           : 'I ended the diagnosis. Please summarize it and draft my learning route.'
         const { prompted, reason } = deps.prompt(parsed.data.sessionId, text)
+        return sendJson(res, 200, { ok: true, view, prompted, ...(reason === undefined ? {} : { promptReason: reason }) })
+      }
+
+      // 导师中途停了：再叫一次，不改任何记录
+      if (subPath === '/nudge') {
+        if (method !== 'POST') return sendError(res, 405, 'method-not-allowed', 'use POST /nudge')
+        const { sessionId } = SessionBodySchema.parse(await readJsonBody(req))
+        const view = deps.store.goalViewForSession(sessionId)
+        if (view === undefined) return sendError(res, 404, 'not-found', 'no linked goal found for this session')
+        // 正忙着，或者题目刚好出来了，就不用再催
+        const { prompted, reason } = deps.tutorRunning(sessionId) || view.pendingProbe !== null
+          ? { prompted: true } : deps.prompt(sessionId, view.goal.locale === 'zh' ? '请继续。' : 'Please continue.')
         return sendJson(res, 200, { ok: true, view, prompted, ...(reason === undefined ? {} : { promptReason: reason }) })
       }
 

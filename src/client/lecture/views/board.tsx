@@ -10,23 +10,24 @@ import { useText } from '../text.js'
 import { AskCard } from './ask.js'
 import { DiagramCard } from './diagram.js'
 import { EndCard } from './hero.js'
+import type { EndProps } from './hero.js'
 import { PlotCard } from './plot.js'
 import { WriteCard } from './write.js'
 
-export interface BoardProps {
+export interface BoardProps extends EndProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
   /** 出了小状况时的一句话，浮在底栏上方，不挡板书。 */
   readonly notice?: string | null
-  readonly onReview?: (() => void) | undefined
-  readonly onHome?: (() => void) | undefined
+  /** 主页小窗里只放板书，不放结尾卡。 */
+  readonly plain?: boolean
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
 }
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
 const ANSWER_INSET = 48
 
-export function Board({ player, view, notice, onReview, onHome, onReply }: BoardProps): ReactNode {
+export function Board({ player, view, notice, plain, onReview, onHome, sample, onReply }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -37,7 +38,8 @@ export function Board({ player, view, notice, onReview, onHome, onReply }: Board
   const groups = useMemo(() => foldBoard(view.beats), [view.beats])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusBeat(view.beats, view.active)
-  const focus = view.phase === 'done' ? 'end' : now
+  const over = view.phase === 'done' && !plain
+  const focus = over ? 'end' : now
 
   useEffect(() => {
     // 量内容区而不是外面的滚动区：滚动条出现时会吃掉几像素，只有内容区知道
@@ -91,7 +93,7 @@ export function Board({ player, view, notice, onReview, onHome, onReply }: Board
               {group.items.map((item) => <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'}>{card(item, group.kind === 'answer' ? width - ANSWER_INSET : width)}</div>)}
             </section>
           ))}
-          {view.phase === 'done' && <div data-beat="end"><EndCard groups={groups} onReview={onReview} onHome={onHome} /></div>}
+          {over && <div data-beat="end"><EndCard groups={groups} onReview={onReview} onHome={onHome} sample={sample} /></div>}
         </div>
       </div>
       <div className="dt2-wb-float">

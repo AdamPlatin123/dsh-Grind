@@ -47,7 +47,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 .dt2-step:not(:first-child)::before { content: ''; width: 28px; height: 2px; margin-right: 3px; border-radius: 2px; background: var(--dt2-press); }
 .dt2-step[data-state="done"]::before, .dt2-step[data-state="now"]::before { background: var(--dt2-accent); }
 .dt2-step-no { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; background: var(--dt2-press); color: var(--dt2-muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dt2-step[data-state="done"] .dt2-step-no { background: var(--dt2-tint-2); color: var(--dt2-accent); }
+.dt2-step[data-state="done"] .dt2-step-no { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
 .dt2-step[data-state="now"] { color: var(--dt2-text); font-weight: 600; }
 .dt2-step[data-state="now"] .dt2-step-no { background: var(--dt2-fill); color: var(--dt2-on-fill); }
 
@@ -67,6 +67,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 .dt2-quiz-wait .dt2-quiz-q { font-size: 15px; font-weight: 400; color: var(--dt2-muted); }
 .dt2-quiz-say { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; }
 .dt2-quiz-mine { align-self: flex-end; max-width: 86%; padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--dt2-raised); font-size: 15px; }
+.dt2-quiz-wait > .dt2-btn { align-self: flex-start; }
 .dt2-quiz-under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding: 0 6px 0 10px; color: var(--dt2-muted); font-size: 13px; }
 .dt2-quiz-under .dt2-btn { margin-left: auto; }
 .dt2-dots { display: flex; gap: 5px; }
@@ -144,10 +145,10 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 .dt2-map .dt2-map-panel:focus-visible { outline-offset: -2px; }
 .dt2-chip, .dt2-ol-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; padding: 3px 10px; border: 0; border-radius: 9px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
 :is(button.dt2-chip, button.dt2-ol-tag) { cursor: pointer; transition: background-color 160ms, color 160ms, transform 160ms var(--dt2-out); }
-:is(button.dt2-chip, button.dt2-ol-tag):hover, button.dt2-ol-tag[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent); }
+:is(button.dt2-chip, button.dt2-ol-tag):hover, button.dt2-ol-tag[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
 :is(button.dt2-chip, button.dt2-ol-tag):active { transform: scale(0.97); }
 .dt2-why { display: flex; flex-direction: column; gap: 10px; }
-.dt2-why-title { margin: 0; color: var(--dt2-accent); font-size: 13px; font-weight: 600; }
+.dt2-why-title { margin: 0; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-facts { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .dt2-fact { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 2px 12px; }
 .dt2-fact > dt, .dt2-fact-note { color: var(--dt2-muted); }
