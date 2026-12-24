@@ -1,39 +1,31 @@
 # Diagnostic Tutor for DeepSeek Harness
 
-Diagnostic Tutor is a learning plugin for DeepSeek Harness (DSH) with two modes.
-In Teach mode the tutor talks you through a topic while writing on a whiteboard, and you can interrupt at any time.
-In Review mode it asks one question at a time, adapts the next question to your answer, and shows the answers behind each assessment.
+Diagnostic Tutor is a learning plugin for DeepSeek Harness (DSH). Tell it what you want to learn and how: understand something quickly, study it over weeks, or review for an exam.
+The tutor asks a few multiple-choice questions, drafts a day-by-day route for you to edit and confirm, then teaches each lesson on a whiteboard and quizzes you afterwards.
 
 ## 怎么用
 
-点 DSH 左栏的「学习」，先到主页。主页可以接着上次学、开始新的主题，也可以打开以前学过的。
-写下想学什么，选「教学」或「复习考试」，点「开始」，插件会新建一个对话。
-进入主题后，顶部的开关随时可以换模式，左边是白板，右边是和导师的对话。
+点 DSH 左栏的「学习」，先到主页。上面是今天的日期和学习记录，中间可以接着上次学或开始新的主题，下面是以前学过的。
 
-### 教学
+1. **说想学什么**，选「短时间搞懂」「长期自学」或「复习备考」。
+2. **答几道选择题**：基础怎么样、想学到什么程度、有多少时间，再加导师按主题出的几道。都可以自己写，也可以交给导师定。
+3. **看路线**。导师排好每天上什么、每节多久。你可以自己加课、删课、改名、换顺序、换日子，也可以说一句让导师改。你点头了才开始。
+4. **一节一节上**。导师边讲边在白板上写字、画图。随时可以暂停、快进、举手提问。白板的字体、字号、语速在播放条右边的设置里。
+5. **做小测**。答一题看一题的对错和原因。做完可以上下一节、再来一份新题，或者让导师把答错的再讲讲。
+6. **回看**。上过的课和小测都在路线页里，随时能打开，不会再叫导师。
 
-导师备好一段课，边讲边在白板上写字、画图、画函数曲线。
-你可以暂停、快进、调语速，也可以随时「打断提问」。导师在白板上回答，答完接着刚才的地方讲。
-讲到一半导师会出题问你，答完再继续。
+想看完整对话，点右上角「打开对话」，再点「单独打开」；看完点左上角「回到白板」。
 
-### 复习考试
+以前用「教学」「复习考试」开的主题都还在，能接着学，但主页上不再新开这两种。
 
-目前是诊断和学习路线，还没有正式的考试规则。
-你可以填上已有基础、学习目的和时间预算。
-
-导师一次问一道诊断题，根据你的回答决定下一题。
-你可以直接在对话里回答，遇到选择题也可以点选项。
-
-白板按知识点列出证据，包括题目、你的原话、导师的判定和理由。
-还没有问答记录的知识点会明确标出来。
-诊断中随时可以点「结束诊断」，再展开知识点查看作答记录。
+主页上 DeepSeek 模型的发布日期写在 `src/client/study/today.tsx` 的 `RELEASES` 里，出了新模型要手动加一行。
 
 ## 开发状态
 
 `2.0.0` 正在开发中，尚未发布。
 
 - **M1 已完成**。从学习目标到自适应提问，再到带证据的白板，已在桌面版 DSH `0.3.0-rc.2` 上实测。
-- **两种模式和主页**。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并进来作为教学模式。两种模式还没有互相衔接，比如答错了回去听一段、讲完了考一考。
+- **课程**。摸底、排课、上课、小测、回看已经连起来，用假模型在隔离的 DSH 里从头走通过，还没用真模型测过。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并在里面。
 - **M2 开发中**。宿主端与前端界面已实现导师起草学习蓝图、白板大纲表格编辑、版本历史、请导师重排、学习者确认和对话内大纲卡片，待端到端实测验收。
 
 npm 上的 `dsh-diagnostic-tutor@1.1.0` 是旧版 v1，源码见 `v1.1.0` 标签。

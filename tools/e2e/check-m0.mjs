@@ -626,7 +626,14 @@ try {
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set;
     setter.call(input, 'Learn HTTP caching');
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    document.querySelector('[data-dt2-form="new-topic"] input[name="mode"][value="review"]').click();
+    // 主页现在只开课程；这里验证的是老的复习考试，让开始请求改走它的接口
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      if (!String(url).endsWith('/course/start')) return real(url, init);
+      window.fetch = real;
+      const { sessionId, topic, locale } = JSON.parse(init.body);
+      return real(String(url).replace('course/start', 'api/start'), { ...init, body: JSON.stringify({ sessionId, goal: topic, locale }) });
+    };
   })()`)
   await sleep(200)
   await clickSelector('[data-dt2-action="start-topic"]')

@@ -16,7 +16,7 @@ import { StudyBar } from '../study/bar.js'
 import { Home } from '../study/home.js'
 import type { openableSessions } from '../study/host.js'
 import { SampleLesson } from '../study/sample-lesson.js'
-import { loadTopic, showSide, shownMode, useStudy } from '../study/state.js'
+import { chatOpenIn, loadTopic, showSide, shownMode, useStudy } from '../study/state.js'
 import { StudyBoard } from '../study/study-board.js'
 import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
@@ -32,7 +32,7 @@ export const BOARD_SLOT = 'dtutor.board'
 export const CHAT_SLOT = 'dtutor.chat'
 
 /** 低于这个宽度就一次只显示一边。白板讲课要画图，需要的地方大一些。 */
-const NARROW_WIDTH_PX: Record<StudyMode, number> = { teach: 860, review: 820 }
+const NARROW_WIDTH_PX: Record<StudyMode, number> = { teach: 860, review: 820, course: 860 }
 
 /** 订阅宿主中栏当前打开的会话 id（给 root 作用域组件使用）。 */
 export function useCurrentSessionId(uiSession: unknown): string | undefined {
@@ -88,14 +88,15 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
   const { renderSlot, SessionProvider, topic, mode, subscribeBoardFocus, onReturnToChat = () => {} } = props
   const copy = useText()
   const labels = useStudyText()
-  const { side, chatOpen } = useStudy()
+  const study = useStudy()
+  const { side } = study
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useContainerWidth(rootRef)
   const narrow = width > 0 && width < NARROW_WIDTH_PX[mode]
   useEffect(() => subscribeBoardFocus?.(() => showSide('board')), [subscribeBoardFocus])
 
   // 收起只是藏起来：对话一直在，写了一半的话也还在
-  const chatShown = narrow ? side === 'chat' : chatOpen
+  const chatShown = narrow ? side === 'chat' : chatOpenIn(study, mode)
   const column = (id: 'board' | 'chat'): string => ((id === 'chat' ? !chatShown : narrow && chatShown) ? `dt2-${id}-col dt2-hidden` : `dt2-${id}-col`)
 
   return (

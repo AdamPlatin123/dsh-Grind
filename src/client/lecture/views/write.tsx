@@ -2,7 +2,6 @@
  * 一块板书：整块先排好版，字都藏着，再一个个显示，所以写的时候不会跳行。
  * 逐字显示直接改 DOM 的 class，不让 React 每一帧重画几百个字。
  */
-import katex from 'katex'
 import type { ReactNode } from 'react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -12,10 +11,7 @@ import type { MarkAction } from '../../../model/lecture/types.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { ease, progressAt, useProgress } from './progress.js'
-
-function tex(source: string, display: boolean): string {
-  return katex.renderToString(source, { displayMode: display, output: 'mathml', throwOnError: false, strict: 'ignore', trust: false })
-}
+import { tex } from './tex.js'
 
 function UnitView({ unit, index }: { readonly unit: Unit; readonly index: number }): ReactNode {
   if (unit.kind === 'math') return <span data-u={index} className="dt2-wb-math" dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />

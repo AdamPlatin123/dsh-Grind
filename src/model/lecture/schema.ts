@@ -31,6 +31,8 @@ export const TeachArgsSchema = z.strictObject({
   steps: z.array(StepSchema).min(1).max(MAX_STEPS.lesson),
   last: z.boolean().optional(),
   replan: z.boolean().optional(),
+  /** 在一门课里时，这一段属于哪一节。 */
+  lesson: z.string().regex(/^l\d+$/, 'must be a lesson id such as "l2"').optional(),
 })
 export type TeachArgs = z.infer<typeof TeachArgsSchema>
 
@@ -40,7 +42,7 @@ export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().no
 
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), createdAt: z.string(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),

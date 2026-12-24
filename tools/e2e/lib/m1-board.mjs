@@ -38,25 +38,37 @@ function closeNotice(page) {
   })
 }
 
+/**
+ * 以前的「教学」「复习考试」主题现在只留着接着学，主页上不再新开。
+ * 走查还要验证它们，就让主页那一次开始请求改走老接口，别的都是真的。
+ */
+export function startOldMode(page, mode, extra = {}) {
+  return page.eval((mode, extra) => {
+    const real = window.fetch
+    window.fetch = (url, init) => {
+      if (!String(url).endsWith('/course/start')) return real(url, init)
+      window.fetch = real
+      const { sessionId, topic, locale } = JSON.parse(init.body)
+      const [path, body] = mode === 'review' ? ['api', { sessionId, goal: topic, locale, ...extra }] : ['lecture', { sessionId, topic, locale, ...extra }]
+      return real(String(url).replace('course/start', `${path}/start`), { ...init, body: JSON.stringify(body) })
+    }
+  }, mode, extra)
+}
+
 export async function startSession(page, persona, signal) {
   const step = (test, label, limit) => until(async () => !await closeNotice(page) && test(), label, signal, limit)
   await step(() => page.eval(() => Boolean(document.querySelector('[data-conversation-content]'))), '宿主对话页', 60000)
-  // 从主页开始：选「复习考试」，插件自己新建对话。宿主没准备好时入口可能点不动，隔几秒补点一次。
+  // 从主页开始，插件自己新建对话。宿主没准备好时入口可能点不动，隔几秒补点一次。
   let opened = 0
   await step(async () => {
-    const found = await page.eval((topic, background) => {
+    const found = await page.eval((topic) => {
       const form = document.querySelector('[data-dt2-root="home"] [data-dt2-form="new-topic"]')
       if (!form) return false
-      // 背景收在「多说两句」里，先展开，下一轮再填
-      if (!form.querySelector('[name="background"]')) { form.querySelector('[aria-expanded="false"]')?.click(); return 'opening' }
-      for (const [key, value] of Object.entries({ topic, background })) {
-        const input = form.querySelector(`[name="${key}"]`)
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value)
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-      }
-      form.querySelector('input[name="mode"][value="review"]').click()
+      const input = form.querySelector('[name="topic"]')
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, topic)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
       return true
-    }, persona.goal, persona.background)
+    }, persona.goal)
     if (!found && Date.now() - opened > 3000) {
       opened = Date.now()
       await page.eval(() => {
@@ -66,6 +78,7 @@ export async function startSession(page, persona, signal) {
     }
     return found === true
   }, '打开主页并填写新主题', 60000)
+  await startOldMode(page, 'review', { background: persona.background })
   await step(() => hit(page, '[data-dt2-action="start-topic"]', true), '点击开始', 20000)
   const id = await step(() => page.eval(sel => document.querySelector(sel)?.dataset.dt2Session, `[data-dt2-root="embedded"][data-dt2-shown="review"]`),
     '进入新主题', 30000)

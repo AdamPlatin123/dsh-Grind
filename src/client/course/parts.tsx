@@ -1,0 +1,68 @@
+/** 课程里几处都用的小件：等导师、导师停下了、键盘选项。 */
+import type { ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { Hero } from '../ui/hero.js'
+import { nudge, useCourse } from './state.js'
+import { useCourseText } from './text.js'
+
+/** 导师刚被叫到时，宿主要过一小会儿才算「在忙」。停了这么久才当他真的停下了。 */
+const STALL_MS = 2500
+export function useStalled(): boolean {
+  const { reply } = useCourse()
+  const idle = reply?.tutorRunning !== true
+  const [stalled, setStalled] = useState(false)
+  useEffect(() => {
+    if (!idle) { setStalled(false); return undefined }
+    const timer = setTimeout(() => setStalled(true), STALL_MS)
+    return () => clearTimeout(timer)
+  }, [idle, reply?.prompted])
+  return stalled || reply?.prompted === false
+}
+
+/** 等导师出题、排课。只说真知道的：在做什么、等了多久；不编进度条。停下了就给一个再叫的按钮。 */
+export function Waiting({ topic, say, hint, onChat, children }: { readonly topic: string; readonly say: string; readonly hint: string; readonly onChat: (() => void) | undefined; readonly children?: ReactNode }): ReactNode {
+  const copy = useCourseText()
+  const { reply, busy, error } = useCourse()
+  const stalled = useStalled()
+  const [since] = useState(Date.now)
+  const [now, setNow] = useState(since)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
+  const seconds = Math.floor((now - since) / 1000)
+  if (stalled) {
+    return (
+      <Hero topic={topic} say={reply?.prompted === false ? copy.noAgent : copy.stalled} data-dt2-course="stalled">
+        <div className="dt2-row">
+          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="nudge" disabled={busy} onClick={() => { void nudge() }}>{copy.callAgain}</button>
+          {onChat && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}
+        </div>
+        {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
+      </Hero>
+    )
+  }
+  return (
+    <Hero topic={topic} say={say} building mood="think" data-dt2-course="waiting">
+      <p className="dt2-wb-wait">{seconds >= 5 && <span className="dt2-wb-waited">{copy.waited(seconds)}</span>}{hint}</p>
+      {children}
+    </Hero>
+  )
+}
+
+/** 按 A、B、C 或 1、2、3 选。正在打字时不算。 */
+export function useChoiceKeys(count: number, enabled: boolean, onPick: (index: number) => void): void {
+  const pick = useRef(onPick)
+  useEffect(() => { pick.current = onPick })
+  useEffect(() => {
+    if (!enabled) return undefined
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      const index = /^[a-e]$/i.test(event.key) ? event.key.toLowerCase().charCodeAt(0) - 97 : /^[1-5]$/.test(event.key) ? Number(event.key) - 1 : -1
+      if (index < 0 || index >= count) return
+      event.preventDefault()
+      pick.current(index)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [count, enabled])
+}

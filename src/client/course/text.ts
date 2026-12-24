@@ -1,0 +1,137 @@
+/** 课程界面的文字，中英各一份。摸底的几道标准题也在这里：题目和选项就是界面上的字，答案原样交给导师。 */
+import type { CourseKind } from '../../model/course/types.js'
+import type { Locale } from '../../model/schema.js'
+import { getLocale, useLocale } from '../text.js'
+
+export interface BasicQuestion { readonly question: string; readonly options: readonly string[] }
+
+const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
+  review: [
+    { question: '什么时候考？', options: ['今天', '明天', '这周内', '还有一两周', '还早，先复习起来'] },
+    { question: '现在是什么感觉？', options: ['大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
+    { question: '想考到什么程度？', options: ['及格就行', '稳稳八十分', '尽量满分', '不考试，就是想捡起来'] },
+  ],
+  long: [
+    { question: '你现在的基础是？', options: ['完全没接触过', '听说过一点', '学过一部分，不成体系', '用过，想从头补扎实'] },
+    { question: '想学到什么地步？', options: ['能听懂别人在说什么', '能自己动手做点东西', '能用在学习或工作里', '想学深、学透'] },
+    { question: '每周能花多少时间？', options: ['一两个小时', '三到五个小时', '每天一小时左右', '时间很多，越快越好'] },
+  ],
+  short: [
+    { question: '你现在的基础是？', options: ['完全没接触过', '听说过这个词', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
+    { question: '弄懂以后想干什么？', options: ['就是好奇', '马上要用到', '要讲给别人听', '看懂别的内容要靠它'] },
+    { question: '现在能留多少时间？', options: ['十五分钟', '半小时', '一小时', '今天一整天都行'] },
+  ],
+}
+const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
+  review: [
+    { question: 'When is the exam?', options: ['Today', 'Tomorrow', 'This week', 'In a week or two', 'Not soon, just getting started'] },
+    { question: 'How does it feel right now?', options: ['I forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
+    { question: 'What result do you want?', options: ['A pass is fine', 'A safe 80%', 'As close to full marks as possible', 'No exam, I just want it back'] },
+  ],
+  long: [
+    { question: 'Where are you starting from?', options: ['Never touched it', 'Heard a little about it', 'Learned some parts, no big picture', 'Used it, want solid foundations'] },
+    { question: 'How far do you want to go?', options: ['Follow what others say about it', 'Make something myself', 'Use it for study or work', 'Go deep'] },
+    { question: 'How much time do you have each week?', options: ['An hour or two', 'Three to five hours', 'About an hour a day', 'Plenty, the faster the better'] },
+  ],
+  short: [
+    { question: 'Where are you starting from?', options: ['Never touched it', 'I know the word', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
+    { question: 'What do you need it for?', options: ['Just curious', 'I need to use it right away', 'I have to explain it to someone', 'I need it to understand something else'] },
+    { question: 'How much time do you have now?', options: ['Fifteen minutes', 'Half an hour', 'An hour', 'All day'] },
+  ],
+}
+
+const zh = {
+  kinds: { short: '短时间搞懂', long: '长期自学', review: '复习备考' } satisfies Record<CourseKind, string>,
+  kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '要考试了，时间不多' } satisfies Record<CourseKind, string>,
+  routeName: { short: '学习路线', long: '课程路线', review: '复习指南' } satisfies Record<CourseKind, string>,
+
+  setupTitle: { short: '先问你几句，免得讲偏', long: '先摸摸底，再给你排课', review: '先看看你差在哪，再排复习' } satisfies Record<CourseKind, string>,
+  setupTopic: (topic: string) => `关于「${topic}」`,
+  counter: (at: number, total: number) => `第 ${at} 题，共 ${total} 题`, counterMore: (at: number) => `第 ${at} 题`,
+  tutorAsks: '导师专门为这个主题出的题', multi: '可以选好几个', pickDone: '选好了',
+  own: '都不是？自己写', send: '就这样', youDecide: '你看着办', previous: '上一题',
+  writing: '导师正在按你的主题出题…', writingHint: '马上就好，出完接着问你。',
+  planning: '导师正在给你排课…', planningHint: '要安排好先后和每天学多少，一般要半分钟到一分钟。', waited: (seconds: number) => `已经等了 ${seconds} 秒`,
+  told: '你刚才说的', leftToTutor: '交给导师决定',
+  stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
+
+  draftTitle: '导师给你排好了，看看行不行', draftHint: '哪里不合适直接改，也可以说一句让导师改。你点头了才开始。',
+  confirm: '就按这个上', edit: '自己改', editDone: '改好了', editCancel: '不改了', addLesson: '加一节', addTest: '加一次测试',
+  askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…',
+  facts: (lessons: number, minutes: string) => `${lessons} 节，一共约 ${minutes}`, minutes: (count: number) => `${count} 分钟`, hours: (count: number) => `${count} 小时`,
+  day: (n: number) => `第 ${n} 天`, today: '今天', tomorrow: '明天', late: '原定',
+  test: '测试', testPoints: '不讲课，直接做题',
+  start: '开始上课', startTest: '开始做题', go: '接着上', look: '回看', goQuiz: '去做小测', seeQuiz: '看答题', next: '下一节',
+  notStarted: '还没上', at: (part: number, title: string) => `讲到第 ${part} 段「${title}」`, taught: '讲完了，小测还没做', quizResult: (right: number, total: number) => `小测答对 ${right}/${total}`, quizOpen: (done: number, total: number) => `小测做到第 ${done}/${total} 题`,
+  finishedTitle: '这门课上完了', finishedFacts: (lessons: number, right: number, total: number) => `上了 ${lessons} 节，小测 ${total} 题答对 ${right} 题。`, another: '再学点别的',
+  wrongTitle: (count: number) => `答错的题（${count}）`, wrongHint: '回头看看这几题，比再做一遍对的更有用。', fromLesson: (no: number) => `第 ${no} 节`,
+  fieldTitle: '这节课讲什么', fieldGoal: '上完能做到什么', fieldMinutes: '多久', fieldDay: '第几天', moveUp: '往前移', moveDown: '往后移', remove: '删掉这一节', startedLocked: '上过的课不能删', newLesson: '新的一节', newTest: '小测试', needTitle: '每一节都要有名字。',
+
+  back: '回课程路线', lessonName: (no: number, title: string) => `第 ${no} 节 · ${title}`, tabs: { board: '听课', quiz: '小测' }, tabsLabel: '这一节',
+  lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, toQuiz: '做小测',
+
+  quizWriting: '导师正在出题…', quizWritingHint: '按这一节讲过的内容出，不会考没讲的。', testWritingHint: '按你学过的和要考的来出。',
+  quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课',
+  right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
+  resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '答错的在下面，看一眼为什么。',
+  explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
+  retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
+
+  cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
+  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…' } as Record<string, string>, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
+  failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
+  separator: '、',
+}
+export type CourseCopy = typeof zh
+const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
+const en: CourseCopy = {
+  kinds: { short: 'Get it quickly', long: 'Study it properly', review: 'Prepare for an exam' },
+  kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'The exam is close' },
+  routeName: { short: 'Your route', long: 'Course route', review: 'Review guide' },
+
+  setupTitle: { short: 'A few questions first', long: 'Let’s see where you are, then plan', review: 'Let’s find the gaps, then plan' },
+  setupTopic: (topic) => `About “${topic}”`,
+  counter: (at, total) => `Question ${at} of ${total}`, counterMore: (at) => `Question ${at}`,
+  tutorAsks: 'Written by your tutor for this topic', multi: 'Pick as many as you like', pickDone: 'Done',
+  own: 'None of these? Write your own', send: 'Send', youDecide: 'You decide', previous: 'Previous',
+  writing: 'Your tutor is writing questions about this topic…', writingHint: 'Almost there.',
+  planning: 'Your tutor is planning the lessons…', planningHint: 'Ordering everything and spreading it over days usually takes up to a minute.', waited: (seconds) => `${seconds} s so far`,
+  told: 'What you said', leftToTutor: 'Left to the tutor',
+  stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
+
+  draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Change anything yourself, or tell the tutor what to change. Nothing starts until you agree.',
+  confirm: 'Looks good, start', edit: 'Edit', editDone: 'Save', editCancel: 'Cancel', addLesson: 'Add a lesson', addTest: 'Add a test',
+  askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…',
+  facts: (lessons, minutes) => `${plural(lessons, 'lesson')}, about ${minutes}`, minutes: (count) => `${count} min`, hours: (count) => `${count} h`,
+  day: (n) => `Day ${n}`, today: 'today', tomorrow: 'tomorrow', late: 'planned for',
+  test: 'Test', testPoints: 'No lecture, just questions',
+  start: 'Start the lesson', startTest: 'Start the test', go: 'Continue', look: 'Look back', goQuiz: 'Take the quiz', seeQuiz: 'See answers', next: 'Up next',
+  notStarted: 'Not started', at: (part, title) => `Part ${part}: ${title}`, taught: 'Taught, quiz not taken', quizResult: (right, total) => `Quiz ${right}/${total}`, quizOpen: (done, total) => `Quiz: ${done}/${total} answered`,
+  finishedTitle: 'You finished this course', finishedFacts: (lessons, right, total) => `${plural(lessons, 'lesson')}, and ${right} of ${total} quiz questions right.`, another: 'Learn something else',
+  wrongTitle: (count) => `Questions you missed (${count})`, wrongHint: 'Going over these helps more than repeating what you already know.', fromLesson: (no) => `Lesson ${no}`,
+  fieldTitle: 'What this lesson covers', fieldGoal: 'What you can do afterwards', fieldMinutes: 'Length', fieldDay: 'Day', moveUp: 'Move up', moveDown: 'Move down', remove: 'Remove this lesson', startedLocked: 'A lesson you started stays', newLesson: 'New lesson', newTest: 'Test', needTitle: 'Every lesson needs a name.',
+
+  back: 'Back to the route', lessonName: (no, title) => `Lesson ${no} · ${title}`, tabs: { board: 'Lesson', quiz: 'Quiz' }, tabsLabel: 'This lesson',
+  lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, toQuiz: 'Take the quiz',
+
+  quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: 'Only about what this lesson covered.', testWritingHint: 'Based on what you have learned and what the exam asks.',
+  quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can also take it now.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson',
+  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
+  resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'The ones you missed are below, with the reason.',
+  explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
+  retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
+
+  cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,
+  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…' }, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
+  failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
+  separator: ', ',
+}
+
+export const courseText = (locale: Locale): CourseCopy => (locale === 'zh' ? zh : en)
+export const useCourseText = (): CourseCopy => courseText(useLocale())
+export const getCourseText = (): CourseCopy => courseText(getLocale())
+/** 开头几道标准题，用这门课自己的语言。 */
+export const basicsOf = (kind: CourseKind, locale: Locale): readonly BasicQuestion[] => (locale === 'zh' ? zhBasics : enBasics)[kind]
+
+/** 一小时以内写分钟，再长写小时，半小时为一档。 */
+export const lengthText = (copy: CourseCopy, minutes: number): string => (minutes < 60 ? copy.minutes(minutes) : copy.hours(Math.round(minutes / 30) / 2))

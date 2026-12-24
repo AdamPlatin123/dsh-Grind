@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+/** 课程界面：摸底一题一题答、路线自己改、小测当场看对错。真实组件配假的接口。 */
+import type { ReactElement } from 'react'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { CourseBoard } from '../src/client/course/index.js'
+import { getCourse, resetCourseForTests } from '../src/client/course/state.js'
+import { CourseToolCard } from '../src/client/course/toolcard.js'
+import { CMU, familyOf, setBoardPrefs, SYSTEM } from '../src/client/lecture/prefs.js'
+import { Tune } from '../src/client/lecture/views/controls.js'
+import { setLocale } from '../src/client/text.js'
+import { courseView } from '../src/model/course/guide.js'
+import type { Course, PlanLesson, Quiz } from '../src/model/course/types.js'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const at = '2026-12-24T01:00:00.000Z'
+const lesson = (id: string, title: string, day = 1, kind: PlanLesson['kind'] = 'lesson'): PlanLesson => ({ id, kind, title, goal: `会做${title}`, points: ['要点一'], minutes: 20, day })
+const BASE: Course = { v: 1, sessionId: 'a', kind: 'review', topic: '极限和导数', locale: 'zh', createdAt: at, rounds: [], lastLesson: 0 }
+const ROUND = { id: 'r-1', askedAt: at, questions: [{ question: '哪一步你能自己做完？', options: ['求极限', '求导', '都不行'], multi: true }] }
+const PLAN = { rev: 1, note: '先补极限', by: 'tutor' as const, lessons: [lesson('l1', '极限'), lesson('l2', '导数', 2), lesson('l3', '模拟考', 3, 'test')] }
+const quiz = (answers: (number | null)[]): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l3', no: 1, createdAt: at, answers, questions: [
+  { question: '1 + 1 = ?', options: ['1', '2'], right: 1, why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], right: 0, why: '再数一数' },
+] })
+
+let course: Course
+let quizzes: Quiz[]
+let running: boolean
+let posts: { path: string; body: Record<string, unknown> }[]
+let broken: boolean
+const cleanup: (() => void)[] = []
+
+beforeEach(() => {
+  course = BASE; quizzes = []; running = false; posts = []; broken = false
+  setLocale('zh'); resetCourseForTests(); localStorage.clear(); setBoardPrefs({ font: CMU, size: 'medium' })
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  // jsdom 没有画布；量不出宽度，就当这些字体都没装
+  HTMLCanvasElement.prototype.getContext = (() => null) as never
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const path = new URL(url, 'http://localhost').pathname.replace('/diagnostic-tutor/course', '')
+    if (init?.method === 'POST') {
+      if (broken) return { ok: false, status: 500, json: async () => ({ ok: false, error: { code: 'internal' } }) }
+      const { sessionId: _, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
+      posts.push({ path, body })
+      if (path === '/basics') course = { ...course, basics: body.answers as Course['basics'] & {}, rounds: [ROUND] }
+      if (path === '/answers') course = { ...course, rounds: [{ ...ROUND, answers: body.answers as string[], answeredAt: at }] }
+      if (path === '/plan/confirm') course = { ...course, confirmedAt: at, startOn: '2026-12-24' }
+      if (path === '/quiz/answer') quizzes = quizzes.map((one) => ({ ...one, answers: [...one.answers, body.choice as number | null] }))
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, view: courseView({ course, quizzes, lectureOf: () => undefined }), tutorRunning: running }) }
+  })
+})
+afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.useRealTimers(); vi.unstubAllGlobals() })
+
+async function render(element: ReactElement): Promise<HTMLElement> {
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  cleanup.push(() => { root.unmount(); container.remove() })
+  await act(async () => { root.render(element) })
+  return container
+}
+const board = (props: Partial<Parameters<typeof CourseBoard>[0]> = {}): Promise<HTMLElement> => render(<CourseBoard sessionId="a" onHome={() => {}} {...props} />)
+const $ = (from: HTMLElement, selector: string): HTMLElement => { const el = from.querySelector<HTMLElement>(selector); if (!el) throw new Error(`no ${selector} in ${from.textContent}`); return el }
+const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() })
+const options = (from: HTMLElement): HTMLElement[] => [...from.querySelectorAll<HTMLElement>('.dt2-choice')]
+const settle = (ms = 250): Promise<void> => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
+
+describe('摸底', () => {
+  it('一次只问一题；选、自己写、交给导师都行，答完才一起交', async () => {
+    const it = await board()
+    expect($(it, '.dt2-grill-q').textContent).toBe('什么时候考？')
+    await press(options(it)[1]!)
+    await settle()
+    expect(posts).toEqual([])
+    const total = Number(/共 (\d)/.exec(it.textContent!)![1])
+    // 退回去，上一题还能改
+    await press($(it, '[data-dt2-action="previous"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('什么时候考？')
+    for (let i = 0; i < total; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
+    expect(posts.map(({ path }) => path)).toEqual(['/basics'])
+    expect((posts[0]!.body.answers as { answer: string | null }[]).every(({ answer }) => answer === null)).toBe(true)
+    // 接着就是导师按主题出的题
+    expect($(it, '.dt2-grill-q').textContent).toBe('哪一步你能自己做完？')
+  })
+
+  it('能多选的题，选好再确认；答完就等排课，并把说过的话摆出来', async () => {
+    course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [ROUND] }
+    running = true
+    const it = await board()
+    await press(options(it)[1]!)
+    await press(options(it)[0]!)
+    await press($(it, '[data-dt2-action="picked"]'))
+    expect(posts).toEqual([{ path: '/answers', body: { roundId: 'r-1', answers: ['求极限、求导'] } }])
+    expect($(it, '[data-dt2-course="waiting"]').textContent).toContain('明天')
+  })
+
+  it('键盘按 A、B 也能选，正在打字时不算', async () => {
+    const it = await board()
+    const field = $(it, 'textarea, input')
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true })) })
+    expect(options(it).some((el) => el.getAttribute('aria-pressed') === 'true')).toBe(false)
+    await act(async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true })) })
+    await settle()
+    expect(getCourse().answers.given).toEqual(['明天'])
+  })
+
+  it('没交成功时说出来，答案还在，再点一次就行', async () => {
+    course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, questions: [{ question: '最怕哪种题？', options: ['计算', '证明'] }] }] }
+    broken = true
+    const it = await board()
+    await press($(it, '[data-dt2-action="you-decide"]'))
+    expect($(it, '[role="alert"]').textContent).not.toBe('')
+    broken = false
+    await press($(it, '[data-dt2-action="you-decide"]'))
+    expect(posts).toEqual([{ path: '/answers', body: { roundId: 'r-1', answers: [null] } }])
+  })
+})
+
+describe('路线', () => {
+  const told = { basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }], plan: PLAN, lastLesson: 3 }
+  it('草稿要学习者点头才开始', async () => {
+    course = { ...BASE, ...told }
+    const it = await board()
+    expect(it.textContent).toContain('先补极限')
+    expect([...it.querySelectorAll('.dt2-btn-accent')]).toHaveLength(1)
+    await press($(it, '[data-dt2-action="confirm-plan"]'))
+    expect(posts).toEqual([{ path: '/plan/confirm', body: { rev: 1, today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string } }])
+  })
+
+  it('重新打开时，测试答到一半就直接回到那一题', async () => {
+    course = { ...BASE, ...told, confirmedAt: at, startOn: '2026-12-24', open: 'l3' }
+    quizzes = [quiz([1])]
+    const it = await board()
+    expect($(it, '[data-dt2-quiz-item]').dataset.dt2QuizItem).toBe('1')
+  })
+})
+
+describe('小测', () => {
+  beforeEach(() => {
+    course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }], plan: PLAN, lastLesson: 3, confirmedAt: at, startOn: '2026-12-24', open: 'l3' }
+    quizzes = [quiz([])]
+  })
+  it('答一题看一题的对错和原因，点了才往下走；最后只报对了几题', async () => {
+    const it = await board()
+    await press(options(it)[0]!)
+    expect(posts).toEqual([{ path: '/quiz/answer', body: { lessonId: 'l3', no: 1, index: 0, choice: 0 } }])
+    expect($(it, '[data-dt2-quiz-item]').dataset.dt2QuizItem).toBe('0') // 停在这一题
+    expect(options(it).map((el) => el.dataset.mark)).toEqual(['wrong', 'right'])
+    expect($(it, '.dt2-verdict').textContent).toContain('数一数')
+    await press($(it, '[data-dt2-action="next-question"]'))
+    await press(options(it)[0]!)
+    await press($(it, '[data-dt2-action="next-question"]'))
+    expect($(it, '[data-dt2-quiz-result]').dataset.dt2QuizResult).toBe('1/2')
+    expect($(it, '.dt2-cq-result').textContent).not.toMatch(/%|掌握/)
+  })
+  it('说不准也是一种回答', async () => {
+    const it = await board()
+    await press($(it, '[data-dt2-action="unsure"]'))
+    expect(posts[0]!.body.choice).toBeNull()
+    expect($(it, '.dt2-verdict').dataset.right).toBe('false')
+  })
+})
+
+describe('对话里的卡片', () => {
+  const block = (body: unknown): object => ({ phase: 'result', block: { content: [{ type: 'text', text: JSON.stringify(body) }] } })
+  it('说清楚做了什么，点一下就到那一页', async () => {
+    const open = vi.fn()
+    const it = await render(<CourseToolCard {...{ ...block({ ok: true, lessonCount: 6 }), tool: 'course_plan', onOpen: open } as unknown as Parameters<typeof CourseToolCard>[0]} />)
+    expect(it.textContent).toContain('6 节课')
+    await press($(it, 'button'))
+    expect(open).toHaveBeenCalled()
+  })
+})
+
+describe('白板的字体和字号', () => {
+  const tune = <Tune player={{ setRate: () => {}, setMuted: () => {}, setVoice: () => {} } as never} view={{ rate: 1, pace: 'flow' } as never} sound onSound={() => {}} />
+  it('选了就记住，自己填的名字不会混进别的样式', async () => {
+    const it = await render(tune)
+    if (!it.querySelector('[data-dt2-size]')) await press($(it, 'button'))
+    await press($(it, '[data-dt2-size="large"]'))
+    const pick = $(it, '[data-dt2-font]') as HTMLSelectElement
+    await act(async () => { pick.value = SYSTEM; pick.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toEqual({ font: SYSTEM, size: 'large' })
+    expect(familyOf(CMU)).toMatch(/^dt2-cmu, "Songti SC"/)
+    expect(familyOf('x"; } body { color: red')).not.toMatch(/[;{}]/)
+  })
+})

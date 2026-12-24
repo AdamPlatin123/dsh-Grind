@@ -11,14 +11,25 @@ const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).
 export const SESSION = 's-now'
 
 export const TOPICS: StudyTopic[] = [
-  { sessionId: SESSION, title: 'CPU 是怎么从内存里取数据的', background: '会一点 Python', locale: 'zh', mode: 'teach', lastAt: ago(1), teach: { ready: true, finished: false, at: { part: 2, title: '沿着曲线往低处走' } }, review: null },
-  { sessionId: 's-2', title: 'HTTP 缓存', locale: 'zh', mode: 'review', lastAt: ago(27), teach: null, review: { phase: 'blueprint-draft', answered: 12, pending: false } },
-  { sessionId: 's-3', title: '导数的直觉：为什么切线的斜率就是变化率', locale: 'zh', mode: 'teach', lastAt: ago(70), teach: { ready: true, finished: true, at: { part: 4, title: '小结' } }, review: null },
-  { sessionId: 's-4', title: 'Python 列表', locale: 'zh', mode: 'review', lastAt: ago(120), teach: null, review: { phase: 'diagnosing', answered: 3, pending: true } },
-  { sessionId: 's-5', title: '光合作用', locale: 'zh', mode: 'teach', lastAt: ago(200), teach: { ready: true, finished: false, at: { part: 1, title: '叶子里的工厂' } }, review: null },
-  { sessionId: 's-6', title: '供给和需求', locale: 'zh', mode: 'teach', lastAt: ago(300), teach: { ready: true, finished: false }, review: null },
-  { sessionId: 's-7', title: '罗马共和国为什么变成帝国', locale: 'zh', mode: 'teach', lastAt: ago(800), teach: { ready: true, finished: true }, review: null },
+  { sessionId: 's-1', title: '高等数学：极限和导数', locale: 'zh', mode: 'course', lastAt: ago(0.4), teach: null, review: null, course: { kind: 'review', phase: 'learning', total: 6, done: 2, next: { no: 3, title: '平均速度', started: true } } },
+  { sessionId: SESSION, title: 'CPU 是怎么从内存里取数据的', background: '会一点 Python', locale: 'zh', mode: 'teach', lastAt: ago(1), teach: { ready: true, finished: false, at: { part: 2, title: '沿着曲线往低处走' } }, review: null, course: null },
+  { sessionId: 's-2', title: 'HTTP 缓存', locale: 'zh', mode: 'review', lastAt: ago(27), teach: null, review: { phase: 'blueprint-draft', answered: 12, pending: false }, course: null },
+  { sessionId: 's-3', title: '导数的直觉：为什么切线的斜率就是变化率', locale: 'zh', mode: 'teach', lastAt: ago(70), teach: { ready: true, finished: true, at: { part: 4, title: '小结' } }, review: null, course: null },
+  { sessionId: 's-4', title: 'Python 列表', locale: 'zh', mode: 'review', lastAt: ago(120), teach: null, review: { phase: 'diagnosing', answered: 3, pending: true }, course: null },
+  { sessionId: 's-5', title: '光合作用', locale: 'zh', mode: 'teach', lastAt: ago(200), teach: { ready: true, finished: false, at: { part: 1, title: '叶子里的工厂' } }, review: null, course: null },
+  { sessionId: 's-6', title: '供给和需求', locale: 'zh', mode: 'teach', lastAt: ago(300), teach: { ready: true, finished: false }, review: null, course: null },
+  { sessionId: 's-7', title: '罗马共和国为什么变成帝国', locale: 'zh', mode: 'teach', lastAt: ago(800), teach: { ready: true, finished: true }, review: null, course: null },
 ]
+
+/** 一段日子里每天学了多少。用固定的式子算，每次看都一样。 */
+export const activity = (kind: string): { days: { date: string; steps: number; answers: number }[]; firstAt: string | null } => {
+  if (kind === 'empty') return { days: [], firstAt: null }
+  const days = Array.from({ length: 96 }, (_, i) => ({ i, on: ((i * 37) % 11) % (i < 40 ? 2 : 3) === 0 })).filter(({ on }) => on)
+  return {
+    days: days.map(({ i }) => { const day = new Date(Date.now() - i * 86_400_000); return { date: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, steps: (i * 13) % 47 + 3, answers: (i * 7) % 12 } }),
+    firstAt: ago(24 * 95),
+  }
+}
 
 interface Part { kind: 'lesson' | 'answer'; title: string; steps: Segment['steps']; last?: boolean }
 const segment = (part: Part, seq: number, extra: Partial<Segment> = {}): Segment => ({ v: 1, id: `seg-${seq}`, sessionId: SESSION, seq, createdAt: ago(1), ...structuredClone(part), ...extra })

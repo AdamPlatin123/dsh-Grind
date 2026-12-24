@@ -57,7 +57,7 @@ export function checkTex(tex: string): string | null {
 }
 
 /** 有的模型会把嵌套的对象写成 JSON 字符串，先还原再检查。 */
-function unwrap(value: unknown): unknown {
+export function unwrap(value: unknown): unknown {
   if (typeof value === 'string' && /^\s*[[{]/.test(value)) { try { return JSON.parse(value) as unknown } catch { return value } }
   return value
 }
@@ -87,7 +87,15 @@ function readArgs(raw: unknown): TeachArgs {
   throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${problems.join('\n')}`)
 }
 
-export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean): ToolDefinition {
+/** 一门课里每一节各有一块白板：由课程说这一段写到哪块上、写完接着做什么。 */
+export interface TeachRoute {
+  has(sessionId: string): boolean
+  /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
+  keyOf(sessionId: string, lesson: string | undefined): string
+  hint(sessionId: string): string
+}
+
+export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute): ToolDefinition {
   const failures = new Map<string, number>()
   return {
     name: TOOL_NAME,
@@ -105,7 +113,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       try {
         const args = readArgs(raw)
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
-        const before = store.need(sessionId)
+        const inCourse = course?.has(sessionId) === true
+        const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
+        const before = store.need(board)
         if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
         const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), checkTex }
         const issues = checkSteps(input)
@@ -117,13 +127,13 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           ({ steps, dropped } = salvage(input))
         }
-        const { segment, view, discarded } = await store.addSegment(sessionId, { kind: args.kind, title: args.title, steps, last: args.last === true, replan: args.replan === true })
+        const { segment, view, discarded } = await store.addSegment(board, { kind: args.kind, title: args.title, steps, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown; their spoken lines were kept.' } : {}),
           ...(discarded.length ? { discarded } : {}),
-          next: nextHint(view),
+          next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>
       } catch (error) {
         failures.set(sessionId, tries + 1)
@@ -135,20 +145,20 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
 
 /** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
 export function createRegistry(
-  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true,
+  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute,
 ): Pick<ToolRegistry, 'get' | 'getAll'> {
   const lectures = new WeakMap<ScopeKey, string>()
-  const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
+  const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id) || course?.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
   const teaching = (scope: ScopeKey): boolean => { const id = lectures.get(scope); return id !== undefined && isActive(id) }
   ctx.on('agent/created', ({ agent }) => { refresh(agent); return undefined })
   ctx.on('domain/changed', ({ domain, table, key }) => {
-    if (domain !== 'wblecture' || table !== 'lectures') return
+    if (!(domain === 'wblecture' && table === 'lectures') && !(domain === 'dtcourse' && table === 'courses')) return
     const agent = ctx.get('agents')?.get(key as Agent['id'])
     if (agent) refresh(agent)
   })
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
 
-  const tools = [createTeachTool(store, (agent) => agent !== undefined && teaching(agent))]
+  const tools = [createTeachTool(store, (agent) => agent !== undefined && teaching(agent), course)]
   const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? tools : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }

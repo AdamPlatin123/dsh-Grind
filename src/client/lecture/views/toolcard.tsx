@@ -14,11 +14,16 @@ function json(text: unknown): Record<string, unknown> | undefined {
   try { return record(JSON.parse(text)) } catch { return undefined }
 }
 
+/** 工具返回的那段 JSON。还没返回、或者不是 JSON 就没有。 */
+export function resultOf({ phase, block }: { readonly [key: string]: unknown }): Record<string, unknown> | undefined {
+  const content = record(block)?.content
+  return String(phase ?? '') === 'result' && Array.isArray(content) ? content.map((item) => json(record(item)?.text)).find(Boolean) : undefined
+}
+
 export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly onOpen: () => void }): ReactNode {
   const copy = useText()
   const phase = String(props.phase ?? '')
-  const content = record(props.block)?.content
-  const result = phase === 'result' && Array.isArray(content) ? content.map((item) => json(record(item)?.text)).find(Boolean) : undefined
+  const result = resultOf(props)
   let label = copy.cardBusy
   if (phase === 'result') {
     const title = String(result?.title ?? '')

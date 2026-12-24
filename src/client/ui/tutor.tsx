@@ -1,6 +1,9 @@
-/** 导师的样子：小头像有三种表情，第一次来的时候整个人出来打招呼。画的出处和授权见 `art/README.md`。 */
+/** 导师的样子：小头像有三种表情，摸底时整个人站在旁边，主页上每天换一个姿势加油。画的出处和授权见 `art/README.md`。 */
 import type { ReactNode } from 'react'
 
+import cheerFist from './art/cheer-fist.webp'
+import cheerRead from './art/cheer-read.webp'
+import cheerTea from './art/cheer-tea.webp'
 import figure from './art/tutor.webp'
 import calm from './art/tutor-calm.webp'
 import talk from './art/tutor-talk.webp'
@@ -16,6 +19,12 @@ export function TutorFace({ mood = 'calm', size }: { readonly mood?: Mood; reado
       {mood === 'talk' && <img className="dt2-face-open" src={talk} alt="" draggable={false} />}
     </i>
   )
+}
+
+const CHEERS = [cheerRead, cheerFist, cheerTea] as const
+/** `turn` 是第几天。 */
+export function CheerFigure({ turn }: { readonly turn: number }): ReactNode {
+  return <img className="dt2-tutor" src={CHEERS[turn % CHEERS.length]} alt="" draggable={false} />
 }
 
 export function TutorFigure(): ReactNode {

@@ -1,0 +1,59 @@
+// 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
+import { ANSWER, LESSON } from './lecture-script.mjs'
+
+const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson') => ({ kind, title, goal, points, minutes, day })
+const ASK = { questions: [
+  { question: '下面哪些你能自己做完？', options: ['算 (x² − 4)/(x − 2) 在 x → 2 的极限', '求 3x² 的导数', '写出 x³ 在 x = 1 处的切线'], multi: true },
+  { question: '卷子上最怕哪种题？', options: ['求极限的计算题', '应用题', '画图和看图'] },
+] }
+const PLAN = { note: '你说最怕应用题，所以先补平均速度和坡度，再练一次。', lessons: [
+  lesson('平均速度', 1, '能用两点算出平均变化率', ['割线', '时间间隔越来越小']),
+  lesson('沿着坡往下走', 1, '能说清楚坡度和步子的关系', ['坡度', '步长'], 25),
+  lesson('模拟考', 2, '按真题的样子走一遍', ['全部内容'], 30, 'test'),
+] }
+const quiz = (id, round) => ({ lesson: id, questions: [
+  { question: `（第 ${round} 份）一辆车 2 小时走了 100 公里，中间堵了半小时。平均速度是多少？`, options: ['50 公里/小时', '40 公里/小时', '66 公里/小时'], answer: '50 公里/小时', why: '只看总路程和总时间，堵车的时间也算在里面。' },
+  { question: `（第 ${round} 份）$f(x) = x^2$ 从 1 到 3 的平均变化率是？`, options: ['2', '4', '8'], answer: '4', why: '(9 − 1) ÷ (3 − 1) = 4，只算 9 − 1 会得到 8。' },
+  { question: `（第 ${round} 份）哪种情况里，平均速度等于每一刻的速度？`, options: ['一直加速', '匀速', '先快后慢'], answer: '匀速', why: '每一刻都一样快，平均下来还是它。' },
+] })
+/** 从课程状态里读出还没上的课。读得全，才说明真导师也有东西可照着改。 */
+const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\\.)*"), day (\d+)[^,]*, (\d+) min, not started(.*)$/gm)].map(([, test, title, day, minutes, rest]) => ({
+  kind: test ? 'test' : 'lesson', title: JSON.parse(title), day: Number(day), minutes: Number(minutes),
+  goal: JSON.parse(/; goal: ("(?:[^"\\]|\\.)*")/.exec(rest)?.[1] ?? '"把学过的练熟"'),
+  points: JSON.parse(`[${/; points: (.*)$/.exec(rest)?.[1] ?? '"练习"'}]`),
+}))
+const tool = (name, args) => ({ kind: 'tool', name, args })
+const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part) => part?.text ?? '').join('\n') : '')
+
+/** 看学习者最后一句话、这一轮的工具结果和最新的课程状态，决定这一步。 */
+export function decideCourse(messages, seq) {
+  let said = ''
+  let results = []
+  let state = ''
+  for (const message of messages) {
+    const text = textOf(message.content)
+    if (text.includes('[Course State]')) state = text.slice(text.lastIndexOf('[Course State]'))
+    if (message.role === 'user' && text.trim() && !text.trim().startsWith('<system-reminder>')) { said = text.trim(); results = [] }
+    if (message.role === 'tool') results.push(text)
+  }
+  const done = results.filter((text) => text.includes('"ok":true'))
+  // 工具结果里的 next 比状态摘要新
+  const next = done.length ? JSON.parse(done.at(-1)).next : /Next: ([^\n]*)/g.exec(state.slice(state.lastIndexOf('Next: ')))?.[1] ?? ''
+  const open = /Open lesson: (l\d+)/.exec(state)?.[1]
+  if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  if (done.length === 0) {
+    if (said.startsWith('请按我的要求改')) return tool('course_plan', { note: '按你说的，第二天空出来。', lessons: routeIn(state).map((one) => ({ ...one, day: one.day === 2 ? 3 : one.day })) })
+    if (said.includes('再出一份')) return tool('course_quiz', quiz(open, 2))
+    if (said.startsWith('我打断一下')) return tool('whiteboard_teach', { ...JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)), lesson: open })
+  }
+  if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
+  if (/course_plan now/.test(next)) return tool('course_plan', PLAN)
+  const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
+  if (test) return tool('course_quiz', quiz(test, 1))
+  if (/Call whiteboard_teach (again )?now/.test(next)) {
+    // 两段课轮着用；同一块白板上编号不能重
+    const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) || said.includes('我的回答') || said.includes('先跳过') ? LESSON[1] : LESSON[0]
+    return tool('whiteboard_teach', { ...part, lesson: open })
+  }
+  return { kind: 'text', text: '好了，去白板上看吧。' }
+}

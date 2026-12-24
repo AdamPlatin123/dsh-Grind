@@ -1,9 +1,13 @@
-/** 讲课记录的存储：每个会话一堂课，每段课一条记录。写操作排队执行，不会互相覆盖。 */
+/**
+ * 讲课记录的存储：每个编号一堂课，每段课一条记录。写操作排队执行，不会互相覆盖。
+ * 编号一般就是会话编号；一门课里的每一节各有一堂，编号是「会话编号--课号」（`model/course/types.ts` 的 `lessonKey`）。
+ */
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
-import { progressOf } from '../../model/lecture/guide.js'
+import { splitKey } from '../../model/course/types.js'
+import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import type { Cursor, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
@@ -38,7 +42,8 @@ export class LectureStore {
 
   has(sessionId: string): boolean { return this.domain.table('lectures').get(sessionId) !== undefined }
 
-  sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id) }
+  /** 单独的一堂课，不含一门课里的各节。 */
+  sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id).filter((id) => splitKey(id).lessonId === undefined) }
 
   view(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
@@ -103,7 +108,8 @@ export class LectureStore {
   setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
     const segment = this.need(sessionId).segments.find((s) => s.id === cursor.segmentId)
     if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
-    return this.#patchLecture(sessionId, { cursor })
+    return this.#patchLecture(sessionId, { cursor }).then((view) =>
+      (atEnd(view) && view.lecture.finishedAt === undefined ? this.#patchLecture(sessionId, { finishedAt: new Date().toISOString() }) : view))
   }
 
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }

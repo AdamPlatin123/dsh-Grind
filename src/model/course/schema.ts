@@ -1,0 +1,73 @@
+/** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
+import { z } from 'zod'
+
+import { LocaleSchema, SAFE_KEY } from '../schema.js'
+import type { Course, Quiz } from './types.js'
+
+const Key = z.string().regex(SAFE_KEY)
+export const LessonId = z.string().regex(/^l\d+$/)
+export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+export const CourseKindSchema = z.enum(['review', 'long', 'short'])
+export const ANSWER_MAX = 300
+export const MAX_ROUNDS = 2
+export const MAX_LESSONS = 30
+
+const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(ANSWER_MAX).nullable() })
+export const BasicsSchema = z.array(Told).min(1).max(6)
+
+const Options = z.array(z.string().trim().min(1).max(120)).min(2).max(5)
+  .refine((options) => new Set(options).size === options.length, 'options must all be different')
+const Question = z.strictObject({ question: z.string().trim().min(1).max(200), options: Options, multi: z.boolean().optional() })
+
+const Minutes = z.number().int().min(5).max(90)
+const Day = z.number().int().min(1).max(365)
+const lessonFields = {
+  kind: z.enum(['lesson', 'test']),
+  title: z.string().trim().min(1).max(60),
+  goal: z.string().trim().min(1).max(200),
+  points: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
+  minutes: Minutes,
+  day: Day,
+}
+/** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
+const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
+const Lesson = z.object({ id: LessonId, ...loose })
+
+export const CourseSchema: z.ZodType<Course> = z.object({
+  v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
+  basics: BasicsSchema.optional(),
+  rounds: z.array(z.object({
+    id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
+    answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),
+  })),
+  plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']) }).optional(),
+  confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(),
+})
+export const QuizSchema: z.ZodType<Quiz> = z.object({
+  v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
+  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string() })).min(1),
+  answers: z.array(z.number().int().nonnegative().nullable()), answeredAt: z.string().optional(),
+})
+
+/* ------------------------------------------------------- 导师的三个工具 */
+
+export const AskArgsSchema = z.strictObject({ questions: z.array(Question).min(1).max(5) })
+export const PlanArgsSchema = z.strictObject({
+  note: z.string().trim().min(1).max(300),
+  lessons: z.array(z.strictObject(lessonFields)).min(1).max(MAX_LESSONS),
+})
+export type PlanArgs = z.infer<typeof PlanArgsSchema>
+export const QuizArgsSchema = z.strictObject({
+  lesson: LessonId,
+  questions: z.array(z.strictObject({
+    question: z.string().trim().min(1).max(400), options: Options,
+    answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
+  })).min(2).max(12),
+})
+export type QuizArgs = z.infer<typeof QuizArgsSchema>
+
+/* ------------------------------------------------------- 学习者改路线 */
+
+/** 整张单子交上来：有编号的是原来的课，没编号的是新加的。 */
+export const EditSchema = z.array(z.object({ id: LessonId.optional(), ...loose })).min(1).max(MAX_LESSONS)
+export type LessonEdit = z.infer<typeof EditSchema>[number]

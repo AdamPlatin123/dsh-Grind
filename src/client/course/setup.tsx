@@ -1,0 +1,84 @@
+/** 开课前的摸底：一次一道选择题，也能自己写、能说「你看着办」。先答标准题，导师趁这时候按主题出题，两边接得上。 */
+import type { ReactNode } from 'react'
+import { useCallback, useState } from 'react'
+
+import type { CourseView } from '../../model/course/types.js'
+import { AnswerRow, Choice } from '../ui/answer.js'
+import { Icon } from '../ui/icons.js'
+import { TutorFace, TutorFigure } from '../ui/tutor.js'
+import { useChoiceKeys, Waiting } from './parts.js'
+import { answer, batchOf, givenFor, previousAnswer, useCourse } from './state.js'
+import type { Batch } from './state.js'
+import { useCourseText } from './text.js'
+import { Line } from './words.js'
+
+function Question({ batch, at }: { readonly batch: Batch; readonly at: number }): ReactNode {
+  const copy = useCourseText()
+  const { busy, error } = useCourse()
+  const [picked, setPicked] = useState<readonly number[]>([])
+  const { question, options, multi = false } = batch.questions[at]!
+  const pick = useCallback((index: number): void => {
+    if (multi) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
+    setPicked([index])
+    // 停一下，让人看清楚自己选了哪个
+    setTimeout(() => { void answer(batch, options[index] ?? null) }, 180)
+  }, [batch, multi, options])
+  const locked = busy || (!multi && picked.length > 0 && error === null)
+  useChoiceKeys(options.length, !locked, pick)
+  return (
+    <div className="dt2-grill-card" data-dt2-question={at} data-dt2-batch={batch.own ? 'tutor' : 'basics'}>
+      <div className="dt2-grill-top">
+        <span className="dt2-grill-dots" aria-hidden="true">{batch.questions.map((_, i) => <i key={i} data-on={i <= at ? '' : undefined} />)}</span>
+        <span>{copy.counter(at + 1, batch.questions.length)}</span>
+      </div>
+      <h2 className="dt2-grill-q"><Line text={question} /></h2>
+      {multi && <p className="dt2-muted">{copy.multi}</p>}
+      <div className="dt2-grill-options">
+        {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} /></Choice>)}
+      </div>
+      <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onSend={(text) => answer(batch, multi && picked.length ? [...picked.map((i) => options[i]), text].join(copy.separator) : text)} />
+      <div className="dt2-grill-foot">
+        {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={busy} onClick={() => previousAnswer(batch)}><Icon name="back" size={16} />{copy.previous}</button>}
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="you-decide" disabled={locked} onClick={() => { void answer(batch, null) }}>{copy.youDecide}</button>
+        {multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="picked" disabled={busy || picked.length === 0} onClick={() => { void answer(batch, picked.map((i) => options[i]).join(copy.separator)) }}>{copy.pickDone}</button>}
+      </div>
+      {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
+    </div>
+  )
+}
+
+/** 等的时候把刚才的回答摆出来，好知道导师是按什么排的。 */
+function Told({ view }: { readonly view: CourseView }): ReactNode {
+  const copy = useCourseText()
+  const { basics = [], rounds } = view.course
+  const told = [...basics, ...rounds.flatMap(({ questions, answers }) => (answers ? questions.map(({ question }, i) => ({ question, answer: answers[i] ?? null })) : []))]
+  return (
+    <dl className="dt2-told" aria-label={copy.told}>
+      {told.map(({ question, answer: said }, i) => <div key={i}><dt><Line text={question} /></dt><dd>{said === null ? copy.leftToTutor : <Line text={said} />}</dd></div>)}
+    </dl>
+  )
+}
+
+export function Setup({ view, onChat }: { readonly view: CourseView; readonly onChat: (() => void) | undefined }): ReactNode {
+  const copy = useCourseText()
+  const state = useCourse()
+  const { topic, kind } = view.course
+  const batch = batchOf(view)
+  if (!batch || view.phase === 'planning') {
+    const planning = view.phase === 'planning'
+    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : copy.writing} hint={planning ? copy.planningHint : copy.writingHint} onChat={onChat}><Told view={view} /></Waiting>
+  }
+  const at = Math.min(givenFor(state, batch).length, batch.questions.length - 1)
+  return (
+    <div className="dt2-grill" data-dt2-course="setup">
+      <TutorFigure />
+      <div className="dt2-grill-main">
+        <div className="dt2-grill-say">
+          <TutorFace size={34} />
+          <div><p>{batch.own ? copy.tutorAsks : copy.setupTitle[kind]}</p><p className="dt2-muted">{copy.setupTopic(topic)}</p></div>
+        </div>
+        <Question key={`${batch.id}:${at}:${givenFor(state, batch).length}`} batch={batch} at={at} />
+      </div>
+    </div>
+  )
+}

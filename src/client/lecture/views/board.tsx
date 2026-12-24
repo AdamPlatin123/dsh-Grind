@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { focusBeat, foldBoard } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
+import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { useText } from '../text.js'
@@ -27,8 +28,24 @@ export interface BoardProps extends EndProps {
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
 const ANSWER_INSET = 48
+/** 白板够宽时，字和图各占一边，讲到后面图还看得见；先讲到的那样放左边。再窄就上下排。 */
+const SPLIT_WIDTH = 820
+const SPLIT_GAP = 44
+/** 只有一栏时，一行太长读着累。 */
+const COLUMN_WIDTH = 760
 
-export function Board({ player, view, notice, plain, onReview, onHome, sample, onReply }: BoardProps): ReactNode {
+/** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。 */
+function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const { segment } of beats) {
+    const types = new Set(segment.steps.map((step) => step.do?.type))
+    if ((types.has('diagram') || types.has('plot')) && (types.has('write') || types.has('ask'))) ids.add(segment.id)
+  }
+  return ids
+}
+const drawn = ({ kind }: Item): boolean => kind === 'diagram' || kind === 'plot'
+
+export function Board({ player, view, notice, plain, onReply, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -39,6 +56,9 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
   const groups = useMemo(() => foldBoard(view.beats), [view.beats])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusBeat(view.beats, view.active)
+  const { font, size } = useBoardPrefs()
+  const { text, figure } = SIZE_PX[size]
+  const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(view.beats) : new Set<string>()), [view.beats, width])
   const over = view.phase === 'done' && !plain
   const focus = over ? 'end' : now
 
@@ -50,7 +70,7 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
     const observer = new ResizeObserver(([entry]) => {
       // 向下取整：clientWidth 会四舍五入，多出半像素就会冒出一条横向滚动条
       const inner = Math.floor(entry?.contentRect.width ?? 0)
-      if (inner > 0) setWidth(Math.min(760, inner))
+      if (inner > 0) setWidth(inner)
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -64,12 +84,17 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
     const box = target.getBoundingClientRect()
     const top = el.scrollTop + box.top - el.getBoundingClientRect().top
     const spare = Math.max(24, (el.clientHeight - box.height) / 2.6)
+    // 图停在右边一直看得见，画面就不用为它来回滚
+    const pane = el.getBoundingClientRect()
+    if (settled.current === width && target.closest('.dt2-wb-col-draw') && box.top >= pane.top && box.bottom <= pane.bottom - 20) return
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
     el.scrollTo({ top: top - spare, behavior: jump ? 'auto' : 'smooth' })
   }, [focus, view.active, follow, width])
 
-  const card = (item: Item, width: number): ReactNode => {
+  const card = (item: Item, room: number): ReactNode => {
+    // 图整个放大缩小，留给它的宽度要先除回去
+    const width = Math.floor(room / figure)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
@@ -78,11 +103,23 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
     }
   }
 
+  const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => (
+    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} style={drawn(item) ? { zoom: figure } : undefined}>{card(item, room)}</div>
+  ))
+
   return (
     <div className="dt2-wb-board-wrap">
+      <style>{FONT_FACES}</style>
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
-        <div ref={sheet} className="dt2-wb-sheet">
-          {groups.map((group) => (
+        <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
+          {groups.map((group) => {
+            const inset = group.kind === 'answer' ? ANSWER_INSET : 0
+            const two = split.has(group.segmentId) && group.items.length > 0
+            const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)
+            const figures = group.items.filter(drawn)
+            const notes = two && <div key="notes" className="dt2-wb-col">{items(group.items.filter((item) => !drawn(item)), room)}</div>
+            const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={figures.length === 1 ? '' : undefined}>{items(figures, room)}</div>
+            return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-dt2-wb-group={group.segmentId}>
               {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{copy.answerTag}</span>}
               {group.heading && (
@@ -91,10 +128,13 @@ export function Board({ player, view, notice, plain, onReview, onHome, sample, o
                   <h2 className="dt2-wb-title"><span>{group.title}</span></h2>
                 </div>
               )}
-              {group.items.map((item) => <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'}>{card(item, group.kind === 'answer' ? width - ANSWER_INSET : width)}</div>)}
+              {two ? (
+                <div className="dt2-wb-two">{drawn(group.items[0]!) ? [pictures, notes] : [notes, pictures]}</div>
+              ) : items(group.items, room)}
             </section>
-          ))}
-          {over && <div data-beat="end"><EndCard groups={groups} onReview={onReview} onHome={onHome} sample={sample} /></div>}
+            )
+          })}
+          {over && <div data-beat="end"><EndCard groups={groups} {...end} /></div>}
         </div>
       </div>
       <div className="dt2-wb-float">

@@ -1,6 +1,7 @@
 /**
  * 工作区插槽注册（从 `client/index.tsx` 拆出，使入口保持简短清晰）：
  * 左栏图标 `sidebar.panellist`、方案 A 主面板 `main`（主页，或左白板 + 右嵌入对话）、
+ * 对话单独打开时左上角的返回按钮 `conversation.header.leading`，
  * 以及方案 B 右侧栏镜像 tab（`sidebarRightTabs` + `sidebar.right.pane.tab*`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -24,6 +25,7 @@ import {
   TAB_ID,
   TutorMainPanel,
 } from './index.js'
+import { ReturnButton } from './return-button.js'
 
 export interface WorkspaceActions {
   readonly openEmbeddedPanel: () => void
@@ -77,6 +79,15 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
         },
         PanelIcon,
       ),
+    ),
+  )
+
+  // 对话单独打开以后，从这里回到白板
+  ctx.effect(() =>
+    ctx.slots.inject('conversation.header.leading', () =>
+      ctx.slots.register({ name: 'conversation.header.leading' }, function BoundReturnButton(): ReactNode {
+        return <ReturnButton uiSession={uiSession} onReturn={openEmbeddedPanel} />
+      }),
     ),
   )
 

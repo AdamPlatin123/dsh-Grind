@@ -1,4 +1,4 @@
-/** 主页和模式开关用的接口：列出学过的主题、读一个主题、打开主题或切换模式。 */
+/** 主页和模式开关用的接口：列出学过的主题、每天学了多少、读一个主题、打开主题或切换模式。 */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
@@ -38,6 +38,7 @@ export function createStudyHandler(study: Study): ReturnType<typeof guarded> {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
     if (route === 'GET /topics') return send(res, 200, { ok: true, topics: study.topics() })
+    if (route === 'GET /activity') return send(res, 200, { ok: true, ...study.activity() })
     if (route === 'GET /topic') {
       const parsed = Session.safeParse(Object.fromEntries(url.searchParams))
       if (!parsed.success) return fail(res, 400, 'invalid-input', 'sessionId is missing or malformed')

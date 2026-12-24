@@ -4,7 +4,7 @@ export const LAYOUT_STYLES = `
 .dt2-cols { flex: 1 1 0; display: flex; min-width: 0; min-height: 0; }
 .dt2-shell-narrow .dt2-cols { flex-direction: column; }
 .dt2-board-col { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; box-sizing: border-box; background: var(--dt2-board); }
-.dt2-chat-col { flex: 0 0 clamp(340px, 32%, 460px); min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; border-left: 0.5px solid var(--dt2-line); }
+.dt2-chat-col { flex: 0 0 clamp(320px, 27%, 400px); min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; border-left: 0.5px solid var(--dt2-line); }
 .dt2-shell-narrow .dt2-chat-col { flex: 1 1 0; border-left: none; }
 .dt2-hidden { display: none; }
 /* 对话已经在旁边了，就不用再给「看对话」 */

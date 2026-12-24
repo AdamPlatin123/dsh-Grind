@@ -7,10 +7,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TutorMainPanel } from '../src/client/layout/index.js'
+import { ReturnButton } from '../src/client/layout/return-button.js'
 import { Home } from '../src/client/study/home.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
 import { bindStudyHost, closeSample, continueAs, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
+import { levelOf, RELEASES } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
 import type { StudyTopic } from '../src/model/study.js'
 
@@ -18,7 +20,7 @@ import type { StudyTopic } from '../src/model/study.js'
 
 const topic = (sessionId: string, title: string, extra: Partial<StudyTopic> = {}): StudyTopic => ({
   sessionId, title, locale: 'zh', mode: 'teach', lastAt: new Date().toISOString(),
-  teach: { ready: true, finished: false, at: { part: 2, title: '第二段' } }, review: null, ...extra,
+  teach: { ready: true, finished: false, at: { part: 2, title: '第二段' } }, review: null, course: null, ...extra,
 })
 const REVIEW = { phase: 'diagnosing', answered: 3, pending: true } as const
 
@@ -47,6 +49,7 @@ beforeEach(() => {
         reply = { status: 200, body: { ok: true, topic: server[id] ?? null } }
       }
       if (path === 'lecture/start' && !answers[path]) server[id] = topic(id, String(body.topic), { teach: { ready: false, finished: false } })
+      if (path === 'course/start' && !answers[path]) server[id] = topic(id, String(body.topic), { mode: 'course', teach: null, course: { kind: body.kind as 'short', phase: 'asking', total: 0, done: 0 } })
       if (path === 'api/start') server[id] = topic(id, String(body.goal), { mode: 'review', teach: null, review: { phase: 'intake', answered: 0, pending: false } })
     } else {
       if (path === 'study/topics') reply = { status: 200, body: { ok: true, topics: Object.values(server) } }
@@ -81,49 +84,61 @@ const $ = (at: HTMLElement, selector: string): HTMLElement => { const el = at.qu
 const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() })
 
 describe('home page', () => {
-  it('offers only a new topic on the first visit', async () => {
+  it('opens with today, and offers only a new topic on the first visit', async () => {
     const home = await render(<Home />)
-    expect($(home, 'h1').textContent).toBe(studyText('zh').hello)
+    const now = new Date()
+    expect($(home, 'h1').textContent).toContain(`${now.getMonth() + 1}月${now.getDate()}日`)
     expect(home.querySelector('[data-dt2-action="resume"]')).toBeNull()
     expect(($(home, '[data-dt2-action="start-topic"]') as HTMLButtonElement).disabled).toBe(true)
-    // 每个时刻只有一个蓝色按钮：没写主题时是试听，写了就是开始
+    // 每个时刻最多一个蓝色按钮，写了主题才亮
     const blue = (): (string | undefined)[] => [...home.querySelectorAll<HTMLElement>('.dt2-btn-accent')].map((el) => el.dataset.dt2Action)
-    expect(blue()).toEqual(['sample'])
+    expect(blue()).toEqual([])
     await act(async () => { editDraft({ topic: '光合作用' }) })
     expect(blue()).toEqual(['start-topic'])
   })
 
-  it('starts a ready-made topic with one press', async () => {
+  it('starts a ready-made topic with one press, in the way of learning that is chosen', async () => {
     host()
     const home = await render(<Home />)
-    const ideas = [...home.querySelectorAll<HTMLElement>('.dt2-idea')]
-    expect(ideas.map((el) => el.textContent)).toEqual(studyText('zh').ideas)
-    await press(ideas[1]!)
-    expect(posts).toEqual([{ path: 'lecture/start', body: { sessionId: 'fresh', topic: studyText('zh').ideas[1], locale: 'zh' } }])
+    const ideas = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-idea')].map((el) => el.textContent!)
+    expect(ideas()).toEqual(studyText('zh').ideas.short)
+    await press($(home, 'input[value="review"]'))
+    expect(ideas()).toEqual(studyText('zh').ideas.review)
+    await press([...home.querySelectorAll<HTMLElement>('.dt2-idea')][1]!)
+    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'fresh', kind: 'review', topic: studyText('zh').ideas.review[1], locale: 'zh' } }])
     expect(getStudy().place).toBe('study')
   })
 
-  it('takes the learner’s level with one press, and sends it along', async () => {
-    host()
+  it('shows what was really done each day, how long ago the first day was, and how old the model is', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 24, 9, 0) })
+    cleanup.push(() => { vi.useRealTimers() })
+    answers['study/activity'] = () => ({ status: 200, body: { ok: true, firstAt: new Date(2026, 11, 20, 23, 0).toISOString(), days: [{ date: '2026-12-20', steps: 6, answers: 0 }, { date: '2026-12-24', steps: 12, answers: 7 }] } })
     const home = await render(<Home />)
-    expect(home.querySelector<HTMLElement>('.dt2-levels')?.dataset.shown).toBe('false') // 位置先留着，写字时「开始」才不会往下跳
-    await act(async () => { editDraft({ topic: '光合作用' }) })
-    const [none, some] = [...home.querySelectorAll<HTMLElement>('.dt2-chip')]
-    await press(none!)
-    await press(some!)
-    expect([none, some].map((el) => el!.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
-    await press(some!)
-    expect(getStudy().draft.background).toBe('')
-    await press(some!)
-    await press($(home, '[data-dt2-action="start-topic"]'))
-    expect(posts).toEqual([{ path: 'lecture/start', body: { sessionId: 'fresh', topic: '光合作用', background: '学过一点', locale: 'zh' } }])
+    const cell = (date: string): HTMLElement => $(home, `[data-day="${date}"]`)
+    expect([cell('2026-12-20'), cell('2026-12-21'), cell('2026-12-24')].map((el) => el.dataset.level)).toEqual(['1', '0', '3'])
+    expect(home.querySelector('[data-day="2026-12-25"]')).toBeNull()
+    expect($(home, '.dt2-heat-foot').textContent).toContain('一共学了 2 天')
+    await act(async () => { cell('2026-12-24').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
+    expect($(home, '.dt2-heat-foot').textContent).toContain('12月24日 · 听了 12 步，答了 7 题')
+    expect([...home.querySelectorAll('.dt2-today-big')].map((el) => el.textContent)).toEqual(['10天', '4天前'])
+    expect(RELEASES.map(({ on }) => on)).toEqual([...RELEASES].map(({ on }) => on).sort().reverse())
+    expect(levelOf(undefined)).toBe(0)
+  })
+
+  it('gives a sourced line for the day, and another one when asked', async () => {
+    const home = await render(<Home />)
+    const line = (): string => $(home, 'blockquote').textContent!
+    const first = line()
+    expect($(home, 'figcaption').textContent).not.toBe('')
+    await press($(home, '[data-dt2-action="another-quote"]'))
+    expect(line()).not.toBe(first)
   })
 
   it('puts the latest topic first, lists the rest, and leaves out conversations that are gone', async () => {
     server = { b: topic('b', '光合作用', { mode: 'review', review: REVIEW }), a: topic('a', 'CPU 取数'), gone: topic('gone', '已归档') }
     const home = await render(<Home openable={(id) => id !== 'gone'} />)
-    expect($(home, '.dt2-resume').textContent).toMatch(/^上次学到这里，今天 \d\d:\d\d光合作用答了 3 题，有一题等你回答去答题$/)
-    expect([...home.querySelectorAll('[data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数讲到第 2 段「第二段」今天 \d\d:\d\d$/)])
+    expect($(home, '.dt2-resume').textContent).toMatch(/^光合作用答了 3 题，有一题等你回答 · 今天 \d\d:\d\d去答题$/)
+    expect([...home.querySelectorAll('.dt2-shelf [data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数讲到第 2 段「第二段」今天 \d\d:\d\d$/)])
     await act(async () => { setLocale('en') })
     expect($(home, '.dt2-resume').textContent).toContain('3 answers, one question is waiting for you')
   })
@@ -131,9 +146,9 @@ describe('home page', () => {
   it('shows six earlier topics until asked for all', async () => {
     server = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, topic(`s${i}`, `主题 ${i}`)]))
     const home = await render(<Home />)
-    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(6)
+    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(6)
     await press($(home, '.dt2-shelf-all'))
-    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(10)
+    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(10)
   })
 
   it('says so when the topics cannot be read, and still lets the learner start one', async () => {
@@ -165,23 +180,23 @@ describe('home page', () => {
 })
 
 describe('starting a topic', () => {
-  it('teaches in the blank conversation that is already open', async () => {
+  it('starts a course in the blank conversation that is already open', async () => {
     const it = host({ isBlank: vi.fn(() => true) })
-    editDraft({ topic: ' CPU 取数 ', background: '会一点 Python' })
+    editDraft({ topic: ' CPU 取数 ' })
     await startTopic()
     expect(it.newSession).not.toHaveBeenCalled()
-    expect(posts).toEqual([{ path: 'lecture/start', body: { sessionId: 'now', topic: 'CPU 取数', background: '会一点 Python', locale: 'zh' } }])
-    expect(getStudy()).toMatchObject({ place: 'study', starting: false, draft: { topic: '', background: '' } })
-    expect(shownMode(getStudy(), 'now')).toBe('teach')
+    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'now', kind: 'short', topic: 'CPU 取数', locale: 'zh' } }])
+    expect(getStudy()).toMatchObject({ place: 'study', starting: false, draft: { topic: '' } })
+    expect(shownMode(getStudy(), 'now')).toBe('course')
   })
 
-  it('makes a new conversation when the open one is in use, and passes the review details', async () => {
+  it('makes a new conversation when the open one is in use, and remembers the way of learning', async () => {
     host()
-    editDraft({ mode: 'review', topic: 'HTTP 缓存', purpose: '面试' })
+    editDraft({ kind: 'long', topic: 'HTTP 缓存' })
     await startTopic()
-    expect(posts).toEqual([{ path: 'api/start', body: { sessionId: 'fresh', goal: 'HTTP 缓存', purpose: '面试', locale: 'zh' } }])
-    expect(shownMode(getStudy(), 'fresh')).toBe('review')
-    expect(getStudy().draft.mode).toBe('review')
+    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'fresh', kind: 'long', topic: 'HTTP 缓存', locale: 'zh' } }])
+    expect(shownMode(getStudy(), 'fresh')).toBe('course')
+    expect(getStudy().draft.kind).toBe('long')
   })
 
   it('does nothing when the learner walked away before the conversation opened', async () => {
@@ -224,7 +239,7 @@ describe('starting a topic', () => {
 
   it('keeps the text when starting fails, and says why', async () => {
     host()
-    answers['lecture/start'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
+    answers['course/start'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
     const home = await render(<Home />)
     await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
     expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
@@ -237,7 +252,7 @@ describe('starting a topic', () => {
   it('goes to the topic already in that conversation instead of overwriting it', async () => {
     host()
     server.fresh = topic('fresh', '已经在这里的主题')
-    answers['lecture/start'] = () => ({ status: 409, body: { ok: false, error: { code: 'conflict' } } })
+    answers['course/start'] = () => ({ status: 409, body: { ok: false, error: { code: 'conflict' } } })
     editDraft({ topic: 'HTTP 缓存' })
     await startTopic()
     expect(getStudy()).toMatchObject({ place: 'study', startError: null, draft: { topic: 'HTTP 缓存' } })
@@ -372,11 +387,26 @@ describe('main panel', () => {
     const at = await render(panel('now'))
     await act(async () => { openTopic('now') })
     const chat = $(at, '[data-dt2-chat-col]')
+    // 讲课时先把地方都给白板，对话要看再打开
+    expect(chat.className).toContain('dt2-hidden')
+    await press($(at, '[data-dt2-action="toggle-chat"]'))
+    expect(chat.className).not.toContain('dt2-hidden')
     await press($(at, '[data-dt2-action="toggle-chat"]'))
     expect(chat.className).toContain('dt2-hidden')
     await act(async () => { showChat() })
     expect($(at, '[data-dt2-chat-col]')).toBe(chat)
     expect(chat.className).not.toContain('dt2-hidden')
+  })
+  it('leaves a way back when the chat is opened on its own, and only for study topics', async () => {
+    host()
+    server.now = topic('now', 'CPU 取数')
+    const back = vi.fn()
+    const uiSession = (key: string): unknown => ({ adapter: { current: { getSnapshot: () => ({ key }), subscribe: () => () => {} } } })
+    expect((await render(<ReturnButton uiSession={uiSession('plain')} onReturn={back} />)).textContent).toBe('')
+    const at = await render(<ReturnButton uiSession={uiSession('now')} onReturn={back} />)
+    expect($(at, 'button').textContent).toBe('回到白板')
+    await press($(at, 'button'))
+    expect(back).toHaveBeenCalledTimes(1)
   })
   it('shows the home page in an ordinary conversation', async () => {
     host()

@@ -6,6 +6,8 @@ import hostTheme from 'virtual:host-theme'
 import { TutorMainPanel, BOARD_SLOT } from '../../src/client/layout/index.js'
 import { StudyBoard } from '../../src/client/study/study-board.js'
 import { bindStudyHost, resetStudyForTests } from '../../src/client/study/state.js'
+import { resetCourseForTests } from '../../src/client/course/state.js'
+import { CourseToolCard } from '../../src/client/course/toolcard.js'
 import { setLocale } from '../../src/client/text.js'
 import type { GoalView } from '../../src/model/derive.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
@@ -13,7 +15,8 @@ import { ToolCard } from '../../src/client/lecture/views/toolcard.js'
 import { BlueprintCardBody } from '../../src/client/views/blueprint-card.js'
 import { QuestionCardBody } from '../../src/client/views/question-card.js'
 import { TutorJudgeToolView } from '../../src/client/views/toolviews.js'
-import { lecture, review, SESSION, TOPICS } from './fixtures.js'
+import { fakeCourse } from './course.js'
+import { activity, lecture, review, SESSION, TOPICS } from './fixtures.js'
 
 const query = new URLSearchParams(location.search)
 const [place = 'home', kind = ''] = (query.get('s') ?? 'home').split('-')
@@ -29,7 +32,8 @@ const mode = place === 'review' ? 'review' : 'teach'
 const home = place === 'home'
 let teachView: LectureView | null = place === 'teach' ? lecture(kind) : null
 let goalView: GoalView | null = place === 'review' && kind !== 'start' ? review(kind) : null
-const topics = home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[0]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[0]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[0]!.teach : null }]
+const course = place === 'course' ? fakeCourse(kind || 'route', SESSION, '高等数学：极限和导数', lecture(kind === 'lesson' ? 'mid' : 'default')) : null
+const topics = course ? [{ ...TOPICS[0]!, sessionId: SESSION }] : home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[1]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[1]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[1]!.teach : null }]
 const agentless = query.has('noagent')
 const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && query.get('idle') === null
 
@@ -40,7 +44,10 @@ window.fetch = async (input, init) => {
   await new Promise((resolve) => setTimeout(resolve, 120))
   let reply: Record<string, unknown> = {}
   if (path === 'study/topics') reply = { topics }
+  else if (path === 'study/activity') reply = activity(kind)
+  else if (path.startsWith('course/')) { course?.call(path.slice(6), body); reply = { view: course?.view() ?? null, tutorRunning: ['planning', 'draft-busy'].includes(kind) || ['course/answers', 'course/quiz'].includes(path) } }
   else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics[0] ?? null }
+  else if (path.startsWith('lecture/') && course) reply = { view: lecture(kind === 'lesson' ? 'mid' : 'default'), tutorRunning: false }
   else if (path.startsWith('lecture/')) {
     if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }
     reply = { view: teachView, tutorRunning: running && !agentless, prompted: !agentless }
@@ -50,7 +57,8 @@ window.fetch = async (input, init) => {
 }
 
 bindStudyHost({ currentSession: () => SESSION, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
-resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: !query.has('nochat') })
+resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: query.has('chat') ? true : query.has('nochat') ? false : null })
+resetCourseForTests()
 const snapshot = { key: SESSION }
 const uiSession = { adapter: { current: { subscribe: () => () => {}, getSnapshot: () => snapshot } } }
 
@@ -69,6 +77,7 @@ const Chat = (): ReactNode => (
     <div style={{ alignSelf: 'flex-end', maxWidth: '80%', padding: '10px 16px', borderRadius: 20, background: 'var(--dsw-specific-bubble, #edf3fe)' }}>我想学「{topics[0]?.title}」，会一点 Python。</div>
     {mode === 'teach' && <div>好，写在白板上了。听不懂就随时打断我。</div>}
     {teachView?.segments.map((s) => <Tool key={s.id} body={{ ok: true, title: s.title, kind: s.kind }} />)}
+    {course && <><CourseToolCard {...block({ ok: true, questionCount: 3 }) as unknown as Parameters<typeof CourseToolCard>[0]} tool="course_ask" onOpen={() => {}} /><CourseToolCard {...block({ ok: true, lessonCount: 6 }) as unknown as Parameters<typeof CourseToolCard>[0]} tool="course_plan" onOpen={() => {}} /></>}
     {goalView && <Asked phase={goalView.phase} />}
     <div style={{ marginTop: 'auto', padding: '14px 16px', borderRadius: 20, boxShadow: 'var(--dsw-elevation-soft, 0 0 0 .5px rgba(0,0,0,.16))', color: 'var(--dsw-alias-label-tertiary)' }}>给 DeepSeek 发送消息</div>
   </div>

@@ -1,0 +1,126 @@
+/**
+ * 一门课：先用选择题问清楚情况，再排出一节节课，每节上完有小测，随时能回看。
+ *
+ * - 三种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂。区别只在问什么、排多少节、怎么安排日子。
+ * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
+ */
+import type { Locale } from '../lecture/types.js'
+
+export type CourseKind = 'review' | 'long' | 'short'
+export const COURSE_KINDS: readonly CourseKind[] = ['short', 'long', 'review']
+
+/** 一道已经答了的摸底题。`answer` 是选中的几项连起来，或者自己写的话；null 是「你看着办」。 */
+export interface Told { question: string; answer: string | null }
+
+/** 导师按主题出的一批选择题。 */
+export interface Round {
+  id: string
+  askedAt: string
+  questions: { question: string; options: string[]; multi?: boolean | undefined }[]
+  answers?: (string | null)[] | undefined
+  answeredAt?: string | undefined
+}
+
+/** `lesson` 在白板上讲，`test` 不讲课，直接做一套题（摸底、模拟考）。 */
+export type LessonKind = 'lesson' | 'test'
+export interface PlanLesson {
+  id: string
+  kind: LessonKind
+  title: string
+  /** 上完能做到什么。 */
+  goal: string
+  /** 这一节讲哪几点。 */
+  points: string[]
+  minutes: number
+  /** 从开课那天算起的第几天，第一天是 1。 */
+  day: number
+}
+export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
+
+export interface Course {
+  v: 1
+  sessionId: string
+  kind: CourseKind
+  topic: string
+  locale: Locale
+  createdAt: string
+  /** 开头几道每门课都问的题。没答完就没有。 */
+  basics?: Told[] | undefined
+  rounds: Round[]
+  plan?: Plan | undefined
+  /** 学习者点头的时间。没点头就只是草稿。 */
+  confirmedAt?: string | undefined
+  /** 第 1 天是哪一天，用学习者那边的日期。 */
+  startOn?: string | undefined
+  /** 已经用过的课号，新课接着往下编，删掉的号不再用。 */
+  lastLesson: number
+  /** 正在上的（或正在回看的）那一节。 */
+  open?: string | undefined
+}
+
+export interface QuizQuestion { question: string; options: string[]; right: number; why: string }
+/** 一节课可以测好几次，每次一份。 */
+export interface Quiz {
+  v: 1
+  sessionId: string
+  lessonId: string
+  no: number
+  createdAt: string
+  questions: QuizQuestion[]
+  /** 一题一题答：选了第几项，null 是「说不准」。 */
+  answers: (number | null)[]
+  answeredAt?: string | undefined
+}
+
+/** 给界面的题：没答的题不带答案。 */
+export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined }
+export interface QuizView { no: number; createdAt: string; items: QuizItem[]; answered: number; correct: number; done: boolean }
+
+export type CoursePhase =
+  /** 还在问情况。 */
+  | 'asking'
+  /** 都答完了，等导师排课。 */
+  | 'planning'
+  /** 排好了，等学习者点头。 */
+  | 'draft'
+  | 'learning'
+  /** 每一节都上完、测完了。 */
+  | 'finished'
+
+export interface LessonView extends PlanLesson {
+  /** 开始过：上过课，或者出过题。开始过的不能删。 */
+  started: boolean
+  /** 白板上讲到第几段。 */
+  at?: { part: number; title: string } | undefined
+  taught: boolean
+  quiz?: QuizView | undefined
+  /** 这一节该做的都做了。 */
+  done: boolean
+}
+export interface CourseView {
+  course: Course
+  phase: CoursePhase
+  /** 正等学习者回答的那批题。 */
+  asking: Round | null
+  lessons: LessonView[]
+  /** 接下来该上哪一节。 */
+  next: string | null
+}
+
+/** 每一节课在白板那边都有自己的一份记录，编号由对话编号和课号拼成。 */
+export const lessonKey = (sessionId: string, lessonId: string): string => `${sessionId}--${lessonId}`
+export function splitKey(key: string): { sessionId: string; lessonId: string | undefined } {
+  const [, sessionId, lessonId] = /^(.+)--(l\d+)$/.exec(key) ?? []
+  return sessionId === undefined ? { sessionId: key, lessonId: undefined } : { sessionId, lessonId }
+}
+
+/** 第几天是哪一天。日期写成 `2026-12-24`，不带钟点，免得差时区。 */
+export function dayDate(startOn: string, day: number): string {
+  const [year = 1970, month = 1, date = 1] = startOn.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, date + day - 1)).toISOString().slice(0, 10)
+}
+/** 今天的日期，按本机时区。 */
+export function localDay(now = new Date()): string {
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+}

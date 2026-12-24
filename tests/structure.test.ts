@@ -7,7 +7,7 @@
  *   5. 样式表只用 `.dt2-` 前缀，不出现 `!important`。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -30,7 +30,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
   'host/tutor/tools.ts': 450,
   'host/tutor/blueprint-tool.ts': 150,
   'client/index.tsx': 200,
-  'client/host-types.ts': 200,
+  'client/host-types.ts': 220,
   'client/request.ts': 80,
   'client/goal-store.ts': 200,
   'client/data.ts': 120,
@@ -50,7 +50,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
 const DEFAULT_CAP = 400
 
 /** 浏览器端可以直接用的纯函数文件。它们自己不带 zod，也不从别的文件间接带进来。 */
-const CLIENT_MODEL_FILES = ['text', 'graph', 'lecture/types', 'lecture/timing', 'lecture/ink', 'lecture/layout', 'lecture/expr']
+const CLIENT_MODEL_FILES = ['text', 'graph', 'lecture/types', 'lecture/timing', 'lecture/ink', 'lecture/layout', 'lecture/expr', 'course/types']
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -104,7 +104,8 @@ describe('architecture structure guard', () => {
       if (!rel.startsWith('model/')) continue
       const imports = parseImports(readFileSync(file, 'utf8'))
       for (const imp of imports) {
-        const allowed = imp.specifier === 'zod' || imp.specifier.startsWith('./')
+        // 子目录之间可以互相用，但不能走出 model/
+        const allowed = imp.specifier === 'zod' || resolve(dirname(file), imp.specifier).startsWith(join(SRC, 'model'))
         expect(allowed, `${rel} must not import "${imp.specifier}"`).toBe(true)
       }
     }
@@ -155,7 +156,7 @@ describe('architecture structure guard', () => {
 
   it('keeps styles scoped to .dt2- without !important', () => {
     const sheets = files.filter((file) => file.endsWith('styles.ts'))
-    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/layout/styles.ts', 'client/lecture/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
+    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/course/styles.ts', 'client/layout/styles.ts', 'client/lecture/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
     for (const file of sheets) {
       const content = readFileSync(file, 'utf8')
       expect(content).not.toContain('!important')

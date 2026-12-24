@@ -88,7 +88,9 @@ cat > "$root/bin/pnpm" <<WRAPPER
 exec "$node" --expose-internals "$app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs" "\$@"
 WRAPPER
 chmod +x "$root/bin/pnpm"
-if command -v pnpm >/dev/null 2>&1; then
+if [ "${DTUTOR_E2E_SKIP_BUILD:-}" = 1 ]; then
+  [ -f "$repo/lib/client.js" ] || die '还没打包过，先去掉 DTUTOR_E2E_SKIP_BUILD'
+elif command -v pnpm >/dev/null 2>&1; then
   (cd "$repo" && pnpm build)
 else
   (cd "$repo" && "$root/bin/pnpm" build)

@@ -5,7 +5,7 @@
  *   1. 只用具名导出（不用默认导出）。
  *   2. 所有 `@deepseek-ai/*` 仅用 `import type`，绝不拉入第二份宿主运行时。
  *   3. 注册：工作区插槽（左栏图标、`main` 方案 A、右侧栏镜像 tab 方案 B，见 `layout/slots.tsx`）、
- *      `tool.call.toolview`（`tutor_ask` / `tutor_judge` / `tutor_blueprint` / `whiteboard_teach`），
+ *      `tool.call.toolview`（`tutor_ask` / `tutor_judge` / `tutor_blueprint` / `whiteboard_teach` / 课程的三个工具），
  *      以及方案 D 对话行（`dtutor-question`、`dtutor-blueprint`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -17,6 +17,7 @@ import type { ReactNode } from 'react'
 
 import type { StudyMode } from '../model/study.js'
 import type {} from './host-types.js'
+import { COURSE_TOOLS, CourseToolCard } from './course/toolcard.js'
 import { PANEL_ID, TAB_ID } from './layout/index.js'
 import { registerWorkspaceSlots } from './layout/slots.js'
 import { ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
@@ -106,6 +107,12 @@ export function apply(ctx: Context): void {
           return <LectureToolCard {...props} onOpen={() => openBoard('teach')} />
         },
       ),
+      ...COURSE_TOOLS.map((tool) => ctx.slots.register(
+        { name: 'tool.call.toolview', key: tool },
+        function BoundCourseToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
+          return <CourseToolCard {...props} tool={tool} onOpen={() => openBoard('course')} />
+        },
+      )),
     ]),
   )
 

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import { Line, Words } from '../src/client/course/words.js'
 import { InlineRichText, RichText } from '../src/client/views/rich-text.js'
 import { normalizeModelText } from '../src/model/text.js'
 
@@ -77,5 +78,29 @@ describe('InlineRichText', () => {
     const html = render('看这段\n```python\na = 5\n```')
     expect(html).not.toMatch(/<(pre|div|p)\b/)
     expect(html).toContain('a = 5')
+  })
+})
+
+describe('课程里的公式', () => {
+  it('跟白板同一种写法，题目和选项里都排得出来；代码里的 $ 不动', () => {
+    const html = renderToStaticMarkup(<Words text={'求 $x^2$ 的导数，$$\\frac{1}{2}$$，别碰 `$a$`'} />)
+    expect(html.match(/<math/g)).toHaveLength(2)
+    expect(html).toContain('<msup>')
+    expect(html).toContain('<mfrac>')
+    expect(html).toContain('<code>$a$</code>')
+    expect(renderToStaticMarkup(<Line text="$f(3) - f(1)$" />)).toContain('<math')
+  })
+
+  it.each(['一本 $5，两本 $10', 'from $5 to $10', '共 $ 5 $', '只有一个 $x'])('%s：不是公式，原样显示', (text) => {
+    expect(renderToStaticMarkup(<Line text={text} />)).toBe(`<span class="dt2-rich-text">${text}</span>`)
+  })
+
+  it('写错的公式不会让页面出错，也塞不进别的标签', () => {
+    const html = renderToStaticMarkup(<Line text={'$\\frac{<img src=x>}$'} />)
+    expect(html).not.toContain('<img')
+  })
+
+  it('以前的复习考试不受影响', () => {
+    expect(renderToStaticMarkup(<RichText text="路径 $HOME/$x$" />)).toContain('$HOME/$x$')
   })
 })

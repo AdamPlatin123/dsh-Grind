@@ -1,0 +1,78 @@
+/** 学习者自己改路线：改名、改时长、换日子、挪顺序、加一节、删掉没上过的。整张单子一次交上去。 */
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+
+import type { LessonEdit } from '../../model/course/schema.js'
+import type { LessonKind, LessonView, Plan } from '../../model/course/types.js'
+import { Icon } from '../ui/icons.js'
+import { savePlan, useCourse } from './state.js'
+import { useCourseText } from './text.js'
+
+type Row = LessonEdit & { readonly key: string; readonly started: boolean }
+const LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90]
+
+export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan: Plan; readonly lessons: readonly LessonView[]; readonly dayName: (day: number) => string; readonly onClose: () => void }): ReactNode {
+  const copy = useCourseText()
+  const { busy, error } = useCourse()
+  const [rows, setRows] = useState<readonly Row[]>(() => lessons.map(({ id, kind, title, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started })))
+  const [added, setAdded] = useState(0)
+  /** 换了日子就马上排到那一天里去。 */
+  const change = (key: string, next: Partial<LessonEdit>): void => setRows(rows.map((row) => (row.key === key ? { ...row, ...next } : row)).sort((a, b) => a.day - b.day))
+  /** 挪到前一节前面，日子也跟着那一节走，不然排回去又是老样子。 */
+  const move = (at: number, by: -1 | 1): void => {
+    const [row, other] = [rows[at], rows[at + by]]
+    if (!row || !other) return
+    if (row.day !== other.day) return change(row.key, { day: other.day })
+    const next = [...rows]
+    next[at] = other
+    next[at + by] = row
+    setRows(next)
+  }
+  const add = (kind: LessonKind): void => {
+    setAdded(added + 1)
+    setRows([...rows, { key: `new-${added}`, kind, title: kind === 'test' ? copy.newTest : '', goal: '', points: [], minutes: kind === 'test' ? 15 : 20, day: rows.at(-1)?.day ?? 1, started: false }])
+  }
+  const lastDay = Math.max(1, ...rows.map(({ day }) => day))
+  const named = rows.every(({ title }) => title.trim() !== '')
+  const save = async (): Promise<void> => {
+    if (await savePlan(plan.rev, rows.map(({ key: _key, started: _started, ...row }) => ({ ...row, title: row.title.trim() })))) onClose()
+  }
+  return (
+    <div className="dt2-route dt2-edit" data-dt2-course="editing">
+      <ol className="dt2-edit-list">
+        {rows.map((row, i) => (
+          <li key={row.key} className="dt2-edit-row" data-dt2-edit={row.key}>
+            <span className="dt2-edit-no">{row.kind === 'test' ? <Icon name="quiz" size={18} /> : i + 1}</span>
+            <div className="dt2-edit-fields">
+              <input className="dt2-input" aria-label={copy.fieldTitle} placeholder={copy.fieldTitle} maxLength={60} value={row.title} autoFocus={row.title === ''} onChange={(event) => change(row.key, { title: event.target.value })} />
+              {row.kind === 'lesson' && <input className="dt2-input dt2-edit-goal" aria-label={copy.fieldGoal} placeholder={copy.fieldGoal} maxLength={200} value={row.goal} onChange={(event) => change(row.key, { goal: event.target.value })} />}
+            </div>
+            <select className="dt2-input" aria-label={copy.fieldDay} value={row.day} onChange={(event) => change(row.key, { day: Number(event.target.value) })}>
+              {Array.from({ length: lastDay + 1 }, (_, day) => <option key={day} value={day + 1}>{dayName(day + 1)}</option>)}
+            </select>
+            <select className="dt2-input" aria-label={copy.fieldMinutes} value={row.minutes} onChange={(event) => change(row.key, { minutes: Number(event.target.value) })}>
+              {[...new Set([...LENGTHS, row.minutes])].sort((a, b) => a - b).map((minutes) => <option key={minutes} value={minutes}>{copy.minutes(minutes)}</option>)}
+            </select>
+            <div className="dt2-edit-tools">
+              <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.moveUp} title={copy.moveUp} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={16} /></button>
+              <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.moveDown} title={copy.moveDown} disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={16} /></button>
+              <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.remove} title={row.started ? copy.startedLocked : copy.remove} disabled={row.started || rows.length === 1} onClick={() => setRows(rows.filter(({ key }) => key !== row.key))}><Icon name="trash" size={16} /></button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="dt2-row">
+        <button type="button" className="dt2-btn" data-dt2-action="add-lesson" onClick={() => add('lesson')}><Icon name="plus" size={16} />{copy.addLesson}</button>
+        <button type="button" className="dt2-btn" data-dt2-action="add-test" onClick={() => add('test')}><Icon name="plus" size={16} />{copy.addTest}</button>
+      </div>
+      <footer className="dt2-route-foot dt2-route-foot-draft">
+        {!named && <p className="dt2-muted">{copy.needTitle}</p>}
+        {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}
+        <div className="dt2-row">
+          <button type="button" className="dt2-btn dt2-btn-quiet" disabled={busy} onClick={onClose}>{copy.editCancel}</button>
+          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="save-plan" disabled={busy || !named} onClick={() => { void save() }}>{copy.editDone}</button>
+        </div>
+      </footer>
+    </div>
+  )
+}

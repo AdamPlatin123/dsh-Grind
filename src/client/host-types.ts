@@ -143,6 +143,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       scope: 'session'
       owner: { view?: string }
     }
+    /** 宿主对话页顶栏最左边的空位（rc.5 `ConversationHeader`），没有别的插件占着。 */
+    'conversation.header.leading': {
+      kind: 'single'
+      scope: 'root'
+    }
     'tool.call.toolview': {
       kind: 'keyed'
       scope: 'session'

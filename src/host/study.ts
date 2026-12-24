@@ -1,18 +1,25 @@
 /**
- * 每个对话现在处在哪种模式：教学（白板讲课）还是复习考试（诊断）。
+ * 每个对话现在处在哪种模式：一门课，或者更早版本留下的教学（白板讲课）、复习考试（诊断）。
  *
- * - 两套规则互相矛盾，所以导师同一时间只拿到一套规则和工具，由 `active()` 决定。
+ * - 几套规则互相矛盾，所以导师同一时间只拿到一套规则和工具，由 `active()` 决定。
  * - 切换时导师可能正忙。那一轮还按原来的规则做完，下一轮才换，免得备了一半的课或判了一半的题作废。
- * - 两边都没有记录的对话没有模式，就是普通对话。
+ * - 哪边都没有记录的对话没有模式，就是普通对话。
  */
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { StudyRecordSchema, summarizeTopic } from '../model/study.js'
-import type { StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
+import type { ActivityDay, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
+import type { Activity } from './activity.js'
+import type { CourseStore } from './course/store.js'
 import type { LectureStore } from './lecture/store.js'
 import type { DtutorStore } from './store.js'
 
+/** 宿主自带的提问工具会绕开学习记录，这两种模式里不让用，告诉导师该用什么。 */
+export const ASK_INSTEAD: { readonly [mode in StudyMode]?: string } = {
+  course: 'Use course_ask before planning and course_quiz after a lesson.',
+  review: 'Use ordinary chat for background and tutor_ask for diagnostic questions in this learning session.',
+}
 export const STUDY_DOMAIN_NAME = 'dtstudy'
 const studyDomain = defineDomain({
   name: STUDY_DOMAIN_NAME,
@@ -26,6 +33,8 @@ export interface StudySides {
   readonly tutor: DtutorStore
   /** 讲课记录打不开时没有这一边，诊断照常能用。 */
   readonly lecture: LectureStore | undefined
+  readonly course?: CourseStore | undefined
+  readonly activity?: Activity | undefined
   readonly running: (sessionId: string) => boolean
   readonly onSaveError?: (error: unknown) => void
 }
@@ -43,6 +52,7 @@ export class Study {
   close(): Promise<void> { return this.domain.close() }
 
   has(sessionId: string, mode: StudyMode): boolean {
+    if (mode === 'course') return this.sides.course?.has(sessionId) === true
     return mode === 'teach' ? this.sides.lecture?.has(sessionId) === true : this.sides.tutor.getSessionLink(sessionId) !== undefined
   }
 
@@ -50,7 +60,7 @@ export class Study {
   mode(sessionId: string): StudyMode | undefined {
     const chosen = this.#records.get(sessionId)?.mode
     if (chosen && this.has(sessionId, chosen)) return chosen
-    return this.has(sessionId, 'teach') ? 'teach' : this.has(sessionId, 'review') ? 'review' : undefined
+    return (['course', 'teach', 'review'] as const).find((mode) => this.has(sessionId, mode))
   }
 
   /** 导师这一轮用的模式。 */
@@ -79,13 +89,39 @@ export class Study {
     return mode && summarizeTopic({
       sessionId, mode, record: this.#records.get(sessionId),
       lecture: this.sides.lecture?.view(sessionId), goal: this.sides.tutor.goalViewForSession(sessionId),
+      course: this.sides.course?.view(sessionId),
     })
   }
 
   /** 学过的全部主题，最近的在前。 */
   topics(): StudyTopic[] {
-    const ids = new Set([...(this.sides.lecture?.sessionIds() ?? []), ...this.sides.tutor.linkedSessionIds()])
+    const ids = new Set([...(this.sides.lecture?.sessionIds() ?? []), ...this.sides.tutor.linkedSessionIds(), ...(this.sides.course?.sessionIds() ?? [])])
     return [...ids].flatMap((id) => this.topic(id) ?? []).sort((a, b) => b.lastAt.localeCompare(a.lastAt))
+  }
+
+  /** 每天学了多少，还有第一次来学是什么时候。 */
+  activity(): { days: ActivityDay[]; firstAt: string | null } {
+    const { tutor, lecture, course, activity } = this.sides
+    const past: { at: string; what: 'steps' | 'answers'; count: number }[] = []
+    const starts: string[] = []
+    for (const id of lecture?.sessionIds() ?? []) {
+      const view = lecture?.view(id)
+      if (!view) continue
+      starts.push(view.lecture.createdAt)
+      const heard = view.segments.findIndex((segment) => segment.id === view.lecture.cursor?.segmentId)
+      for (const { createdAt, steps, reply } of view.segments.slice(0, heard + 1)) {
+        past.push({ at: createdAt, what: 'steps', count: steps.length })
+        if (typeof reply === 'string') past.push({ at: createdAt, what: 'answers', count: 1 })
+      }
+    }
+    for (const id of tutor.linkedSessionIds()) {
+      const goal = tutor.goalViewForSession(id)
+      if (!goal) continue
+      starts.push(goal.goal.createdAt)
+      for (const { answer } of goal.probes) if (answer) past.push({ at: answer.at, what: 'answers', count: 1 })
+    }
+    for (const id of course?.sessionIds() ?? []) starts.push(course!.need(id).course.createdAt)
+    return { days: activity?.days(past) ?? [], firstAt: starts.sort()[0] ?? null }
   }
 }
 

@@ -192,6 +192,14 @@ export class LecturePlayer {
     this.#emit()
   }
 
+  /** 讲完以后从头再听一遍：板书一步步重新写出来。 */
+  restart(): void {
+    if (this.#order.length === 0) return
+    this.#break = undefined
+    this.#begin(0)
+    this.#emit()
+  }
+
   /** 不等了，直接进下一步。 */
   skip(): void {
     if (this.#phase !== 'playing' && this.#phase !== 'paused') return

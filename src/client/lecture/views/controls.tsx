@@ -6,6 +6,7 @@ import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
+import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
@@ -27,7 +28,32 @@ export interface ControlsProps {
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
 
-function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'onSound'>): ReactNode {
+/** 白板的字体和大小。列出来的都是这台机器上真有的，没有想要的就自己填名字。 */
+function Type(): ReactNode {
+  const copy = useText()
+  const { font, size } = useBoardPrefs()
+  const fonts = [{ value: CMU, label: copy.fontCmu }, { value: SYSTEM, label: copy.fontSystem }, ...localFonts()]
+  const known = fonts.some(({ value }) => value === font)
+  const [own, setOwn] = useState(!known)
+  return (
+    <>
+      <div className="dt2-wb-pop-row">{copy.size}
+        <div className="dt2-seg" data-of="3" data-at={SIZES.indexOf(size)}>
+          {SIZES.map((value) => <button key={value} type="button" className="dt2-seg-item" aria-pressed={size === value} data-dt2-size={value} onClick={() => setBoardPrefs({ size: value })}>{copy.sizes[value]}</button>)}
+        </div>
+      </div>
+      <label className="dt2-wb-pop-row">{copy.font}
+        <select className="dt2-input" data-dt2-font="" value={own ? '' : font} onChange={({ target: { value } }) => { setOwn(value === ''); if (value) setBoardPrefs({ font: value }) }}>
+          {fonts.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          <option value="">{copy.fontOwn}</option>
+        </select>
+        {own && <input className="dt2-input" aria-label={copy.fontOwn} placeholder={copy.fontOwnHint} defaultValue={known ? '' : font} maxLength={60} onChange={({ target: { value } }) => setBoardPrefs({ font: value.trim() || CMU })} />}
+      </label>
+    </>
+  )
+}
+
+export function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'onSound'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -58,6 +84,7 @@ function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | '
           <div className="dt2-wb-pop-row">{copy.speed}
             <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
           </div>
+          <Type />
         </div>
       )}
     </div>

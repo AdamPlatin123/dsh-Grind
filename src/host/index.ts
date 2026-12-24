@@ -1,8 +1,9 @@
 /**
  * dsh-diagnostic-tutor v2 — 宿主端入口。
  *
- * 一个插件，两种模式：教学（`lecture/`，白板讲课）和复习考试（`tutor/`，诊断）。
- * `study.ts` 记着每个对话处在哪种模式，两边的规则、工具和回答捕获都先问它。
+ * 新主题都是一门课（`course/`：摸底、排课、一节节上、小测），讲课用 `lecture/` 的白板。
+ * 更早的主题是教学（一堂白板课）或复习考试（`tutor/`，诊断），照样能接着用。
+ * `study.ts` 记着每个对话处在哪种模式，各边的规则、工具和回答捕获都先问它。
  *
  * 宿主纪律：
  *   1. 只用具名导出（不用默认导出，防止 Cordis 静默丢弃 inject）。
@@ -16,12 +17,16 @@ import type {} from '@deepseek-ai/dsh-storage-domain'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 
+import { ACTIVITY_DOMAIN, openActivity } from './activity.js'
 import { mountBoardSignal } from './board-signal.js'
 import { attachAnswerCapture } from './capture.js'
+import { courseRoute, courseTools, mountCoursePrompt, registerCourseHttp } from './course/mount.js'
+import type { CourseSide } from './course/mount.js'
+import { COURSE_DOMAIN, openCourseStore } from './course/store.js'
 import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
-import { API_PREFIX as LECTURE_PREFIX, createHandler as createLectureHandler } from './lecture/http.js'
+import { registerLectureHttp } from './lecture/mount.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
@@ -29,7 +34,7 @@ import type { LectureStore } from './lecture/store.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
 import type { DtutorStore } from './store.js'
-import { openStudy, STUDY_DOMAIN_NAME } from './study.js'
+import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME } from './study.js'
 import type { Study } from './study.js'
 import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
 import type { SystemPromptLike } from './tutor/prompt.js'
@@ -71,13 +76,21 @@ export async function apply(ctx: Context): Promise<void> {
   const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
   if (!store) return
   const lecture = await open<LectureStore>(LECTURE_DOMAIN, 'Teaching mode is off.', () => openLectureStore(facility))
+  const course = await open(COURSE_DOMAIN, 'New topics cannot be started.', () => openCourseStore(facility, lecture))
+  const activity = await open(ACTIVITY_DOMAIN, 'Daily activity is not recorded.', () => openActivity(facility, (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the daily activity: ${String(error)}`)))
   const study = await open<Study>(STUDY_DOMAIN_NAME, 'Plugin loaded inert.', () => openStudy(facility, {
-    tutor: store, lecture, running,
+    tutor: store, lecture, course, activity, running,
     onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
   }))
   if (!study) return
   const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
   const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
+  const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
+  const side: CourseSide | undefined = course && {
+    store: course, lectures: lecture, running, active: coursing,
+    wake: (sessionId, text) => { void study.enter(sessionId, 'course'); return wakeLecturer(ctx, sessionId, text, coursing(sessionId)) },
+    onAnswer: (count) => activity?.add('answers', count),
+  }
 
   // 这一轮结束，切换才对导师生效
   ctx.effect(() => ctx.on('session/event', (session, event) => { if (event.type === 'turn/end') study.turnEnded(String(session.id)) }))
@@ -95,19 +108,8 @@ export async function apply(ctx: Context): Promise<void> {
         return promptSession(ctx, sessionId, text)
       },
     }))
-    if (lecture) {
-      target.effect(() => server.register({
-        kind: 'prefix', path: LECTURE_PREFIX, auth: 'required',
-        handler: createLectureHandler({
-          store: lecture, running,
-          teaching: (sessionId) => study.mode(sessionId) === 'teach',
-          wake: (sessionId, text) => {
-            void study.enter(sessionId, 'teach')
-            return wakeLecturer(ctx, sessionId, text, teaching(sessionId))
-          },
-        }),
-      }))
-    }
+    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, running, study, course: side, onStudied: (what) => activity?.add(what) }))
+    if (side) target.effect(() => registerCourseHttp(server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })
 
@@ -115,6 +117,7 @@ export async function apply(ctx: Context): Promise<void> {
     const systemPrompt = value as SystemPromptLike
     target.effect(() => registerTutorPrompt(systemPrompt, store, reviewing))
     if (lecture) target.effect(() => registerLecturePrompt(systemPrompt, lecture, teaching))
+    if (side) target.effect(() => mountCoursePrompt(value, side))
     ctx.logger.debug('[diagnostic-tutor] systemPrompt section/context registered')
   })
 
@@ -125,14 +128,11 @@ export async function apply(ctx: Context): Promise<void> {
   ctx.effect(() => attachAnswerCapture(ctx, store, reviewing))
 
   const registry = createTutorRegistry(ctx, store, reviewing)
-  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, teaching)))
+  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, (id) => teaching(id) || coursing(id), side && courseRoute(side))))
+  if (side) ctx.effect(() => tools.include(courseTools(ctx, side)))
   ctx.effect(() => {
     const disposeRegistry = tools.include(registry)
-    const disposeAskGuard = tools.guard?.(({ name, agent }) => {
-      if (name === 'ask_user_question' && agent !== undefined && reviewing(String(agent.id))) {
-        return 'Use ordinary chat for background and tutor_ask for diagnostic questions in this learning session.'
-      }
-    })
+    const disposeAskGuard = tools.guard?.(({ name, agent }) => (name === 'ask_user_question' && agent !== undefined ? ASK_INSTEAD[study.active(String(agent.id)) ?? 'teach'] : undefined))
     return () => {
       disposeAskGuard?.()
       disposeRegistry()

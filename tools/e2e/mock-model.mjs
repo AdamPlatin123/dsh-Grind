@@ -17,6 +17,7 @@ import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { blueprintIssue } from './lib/m2-results.mjs'
 
+import { decideCourse } from './lib/course-script.mjs'
 import { decideLecture } from './lib/lecture-script.mjs'
 
 const PROTOCOL_MARKER = '# DIAGNOSTIC TUTOR PROTOCOL'
@@ -440,7 +441,8 @@ const server = createServer(async (req, res) => {
     const toolNames = Array.isArray(body.tools) ? body.tools.map((t) => t?.function?.name ?? t?.name ?? '') : []
     seq += 1
     const teaching = toolNames.includes('whiteboard_teach')
-    const action = teaching ? decideLecture(messages, seq) : decideAction(messages, hasProtocol, options.hostQuestion)
+    const inCourse = toolNames.includes('course_ask')
+    const action = inCourse ? decideCourse(messages, seq) : teaching ? decideLecture(messages, seq) : decideAction(messages, hasProtocol, options.hostQuestion)
     // 装作在备课，界面上才看得到「导师正在备第一段课」
     if (teaching) await new Promise((resolve) => setTimeout(resolve, 700))
 
@@ -451,6 +453,8 @@ const server = createServer(async (req, res) => {
       stream: Boolean(body.stream),
       hasProtocol,
       hasLectureProtocol: inForce('# WHITEBOARD LECTURE PROTOCOL', 'whiteboard-lecture:protocol'),
+      hasCourseProtocol: inForce('# COURSE PROTOCOL', 'learning-course:protocol'),
+      hasCourseState: latestContext.includes('[Course State]'),
       hasLectureState: latestContext.includes('[Whiteboard Lecture State]'),
       hasTutorState: latestContext.includes(STATE_MARKER),
       hasStateSummary,

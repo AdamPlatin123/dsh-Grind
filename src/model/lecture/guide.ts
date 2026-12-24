@@ -31,6 +31,30 @@ export function progressOf({ lecture, segments }: LectureView): Progress {
   }
 }
 
+export interface LectureSummary {
+  /** 讲到第几段、那一段的标题。还没开始听就没有。 */
+  readonly at?: { readonly part: number; readonly title: string }
+  /** 至少备好了一段课。 */
+  readonly ready: boolean
+  /** 听完过一遍。 */
+  readonly finished: boolean
+}
+/** 学习者讲到哪了，只摆事实。主页和课程路线都用它。 */
+export function summarizeLecture(view: LectureView): LectureSummary {
+  const lessons = view.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped)
+  const { current } = progressOf(view)
+  return {
+    ready: lessons.length > 0,
+    ...(current === undefined ? {} : { at: { part: lessons.filter(({ seq }) => seq <= current.seq).length, title: current.title } }),
+    finished: view.lecture.finishedAt !== undefined || atEnd(view),
+  }
+}
+/** 正停在最后一段的最后一步。 */
+export function atEnd({ lecture: { cursor }, segments }: LectureView): boolean {
+  const last = segments.find(({ kind, dropped, last }) => kind === 'lesson' && !dropped && last)
+  return last !== undefined && cursor?.segmentId === last.id && cursor.step === last.steps.length - 1
+}
+
 /** 手头总保持「正在讲一段，备好一段」。 */
 export function nextHint(view: LectureView): string {
   const { current, ahead, waiting, owed, complete } = progressOf(view)
@@ -49,7 +73,8 @@ export function needsPrep(view: LectureView): boolean {
   return current !== undefined && ahead.length === 0 && !waiting && !complete && view.lecture.wokenAfter !== current.seq
 }
 
-export function stateSummary(view: LectureView): string {
+/** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
+export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const { lecture, segments } = view
   const { current } = progressOf(view)
   const at = lecture.cursor
@@ -71,7 +96,7 @@ export function stateSummary(view: LectureView): string {
       : 'Learner has not started yet.',
     `On the board: ${board.join(', ') || 'nothing'}`,
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
-    `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${nextHint(view)}`,
+    `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
   ]
   return lines.join('\n')
 }

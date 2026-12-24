@@ -1,7 +1,8 @@
-/** 一个对话的白板区：教学模式是白板讲课，其余是诊断白板。主面板和右侧栏共用。 */
+/** 一个对话的白板区：一门课，或者更早主题的白板讲课、诊断白板。主面板和右侧栏共用。 */
 import type { ReactNode } from 'react'
 import { useEffect, useMemo } from 'react'
 
+import { CourseBoard } from '../course/index.js'
 import { httpApi } from '../lecture/api.js'
 import { STYLES as LECTURE_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
@@ -21,7 +22,11 @@ export function StudyBoard({ lectureSignal, ...props }: StudyBoardProps): ReactN
   const api = useMemo(() => (sessionId ? httpApi(sessionId) : undefined), [sessionId])
   useEffect(() => { if (sessionId && topic === undefined) void loadTopic(sessionId) }, [sessionId, topic])
 
-  if (!sessionId || !api || shownMode(study, sessionId) !== 'teach') return <BoardView {...props} />
+  const mode = sessionId ? shownMode(study, sessionId) : undefined
+  // 右侧栏的旁边就是对话，也没有地方放试听课
+  const beside = props.variant === 'embedded' ? { onChat: showChat, onSample: openSample } : {}
+  if (sessionId && mode === 'course') return <CourseBoard key={sessionId} sessionId={sessionId} signal={lectureSignal} onHome={goHome} {...beside} />
+  if (!sessionId || !api || mode !== 'teach') return <BoardView {...props} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={sessionId}>
       <style>{LECTURE_STYLES}</style>
@@ -31,8 +36,7 @@ export function StudyBoard({ lectureSignal, ...props }: StudyBoardProps): ReactN
         onStarted={() => { void topicStarted(sessionId) }}
         onReview={() => { void continueAs(sessionId, 'review') }} onHome={goHome}
         starting={study.starting} startFailed={study.startError !== null}
-        // 右侧栏的旁边就是对话，也没有地方放试听课
-        {...(props.variant === 'embedded' ? { onChat: showChat, onSample: openSample } : {})}
+        {...beside}
       />
     </div>
   )

@@ -4,7 +4,7 @@
  * - 中性色、蓝色和阴影都取宿主的主题变量，跟着深浅色变；宿主没给时用同样的数值兜底。
  * - 宿主之外只加四支「马克笔」（珊瑚、琥珀、青、绿），用在板书、封面和知识点状态上，不用在普通按钮上。
  */
-const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard']
+const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
 
 /** 封面周围的颜色，跟画里的底色走：底色两档、字的颜色。 */
@@ -100,10 +100,10 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-input { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 14px; line-height: 1.5; transition: background-color 160ms, box-shadow 160ms; }
 .dt2-input:focus { background: var(--dt2-raised); box-shadow: 0 0 0 1.5px var(--dt2-accent); outline: none; }
 
-/* 二选一的滑块 */
+/* 二选一、三选一的滑块 */
 .dt2-seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border: 0; margin: 0; border-radius: 12px; background: var(--dt2-hover); isolation: isolate; }
-.dt2-seg::before { content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: 9px; background: var(--dt2-raised); box-shadow: 0 0 0 0.5px var(--dt2-line), 0 2px 6px rgba(31, 53, 110, 0.12); transition: transform 320ms var(--dt2-spring); }
-.dt2-seg[data-at="1"]::before { transform: translateX(100%); }
+.dt2-seg::before { content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--of, 2)); border-radius: 9px; background: var(--dt2-raised); box-shadow: 0 0 0 0.5px var(--dt2-line), 0 2px 6px rgba(31, 53, 110, 0.12); transition: transform 320ms var(--dt2-spring); }
+.dt2-seg[data-at="1"]::before { transform: translateX(100%); } .dt2-seg[data-at="2"]::before { transform: translateX(200%); } .dt2-seg[data-of="3"] { --of: 3; }
 body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral-bluish-750, #43454a); }
 .dt2-seg-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: color 200ms; }
 .dt2-seg-item:hover { color: var(--dt2-text); }

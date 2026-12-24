@@ -13,6 +13,7 @@ import { Icon } from '../../ui/icons.js'
 import { Board } from './board.js'
 import { Controls } from './controls.js'
 import type { QuestionState } from './controls.js'
+import type { EndProps } from './hero.js'
 import { Hero } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
@@ -74,11 +75,17 @@ export interface StageProps {
   readonly onChat?: (() => void) | undefined
   /** 等备课时可以去看试听课。 */
   readonly onSample?: (() => void) | undefined
+  /** 一门课里的一节：讲完时的说法，还有讲完了告诉外面一声。 */
+  readonly end?: EndProps['end']
+  readonly onFinished?: () => void
+  /** 从别处带来的一个问题，打开白板就替学习者举手问出去。 */
+  readonly ask?: string | null
+  readonly onAsked?: () => void
   /** 这就是试听课：打开就讲，讲到 `handStep` 时提示举手，讲完只有一个去处。 */
   readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, sample }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, ask = null, onAsked, sample }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -138,6 +145,16 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
   useClock(player, view.phase === 'playing')
 
+  const finished = view.phase === 'done'
+  useEffect(() => { if (finished) onFinished?.() }, [finished])
+  const canAsk = ask !== null && view.active >= 0
+  useEffect(() => {
+    if (!canAsk) return
+    player.interrupt()
+    void act(() => api.question(ask)).then((sent) => { if (sent) setQuestion('sent') })
+    onAsked?.()
+  }, [canAsk])
+
   // 提问发出去以后，导师停下来却没在白板上回答，就提示去看对话
   useEffect(() => { if (view.phase !== 'interrupted') setQuestion('typing') }, [view.phase])
   useEffect(() => {
@@ -156,6 +173,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     player.setVoice(voice.current.voice ?? silentVoice)
   }
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
+  const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
   const autoplay = sample !== undefined && view.phase === 'ready'
   useEffect(() => { if (autoplay) play() }, [autoplay])
@@ -209,7 +227,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} end={end} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} question={question} onPlay={play}
         onSound={toggleSound}

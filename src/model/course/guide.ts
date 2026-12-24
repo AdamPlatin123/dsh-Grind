@@ -1,0 +1,107 @@
+/**
+ * 由真实记录推出一门课走到哪了、导师下一步该做什么。只在这里算，别处不重复判断。
+ *
+ * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
+ */
+import { nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
+import type { LectureView } from '../lecture/types.js'
+import { MAX_ROUNDS } from './schema.js'
+import { dayDate } from './types.js'
+import type { Course, CoursePhase, CourseView, LessonView, Quiz, QuizView } from './types.js'
+
+export function quizView(quiz: Quiz): QuizView {
+  const items = quiz.questions.map(({ question, options, right, why }, i) =>
+    (i < quiz.answers.length ? { question, options, chosen: quiz.answers[i] ?? null, right, why } : { question, options }))
+  return {
+    no: quiz.no, createdAt: quiz.createdAt, items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
+    correct: items.filter(({ chosen, right }) => right !== undefined && chosen === right).length,
+  }
+}
+
+export interface CourseFacts {
+  readonly course: Course
+  readonly quizzes: readonly Quiz[]
+  readonly lectureOf: (lessonId: string) => LectureView | undefined
+}
+
+export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseView {
+  const lessons = (course.plan?.lessons ?? []).map((lesson): LessonView => {
+    const lecture = lectureOf(lesson.id)
+    const heard = lecture && summarizeLecture(lecture)
+    const mine = quizzes.filter(({ lessonId }) => lessonId === lesson.id).sort((a, b) => a.no - b.no)
+    const taught = heard?.finished === true
+    // 测过一次就算测过；又要了一份新的还没做，也不退回去
+    const tested = mine.some(({ questions, answers }) => answers.length >= questions.length)
+    const latest = mine.at(-1)
+    return {
+      ...lesson, taught, started: lecture !== undefined || mine.length > 0,
+      ...(heard?.at ? { at: heard.at } : {}), ...(latest ? { quiz: quizView(latest) } : {}),
+      done: lesson.kind === 'test' ? tested : taught && tested,
+    }
+  })
+  const asking = course.rounds.find(({ answers }) => answers === undefined) ?? null
+  const next = lessons.find(({ done }) => !done)?.id ?? null
+  const phase: CoursePhase = course.confirmedAt !== undefined ? (next === null ? 'finished' : 'learning')
+    : course.plan ? 'draft'
+      : course.basics && course.rounds.length > 0 && !asking ? 'planning' : 'asking'
+  return { course, phase, asking, lessons, next }
+}
+
+/** 导师下一步做什么。`lecture` 是正开着的那一节在白板上的进度。 */
+export function courseHint(view: CourseView, lecture: LectureView | undefined): string {
+  const { course, phase, asking, lessons } = view
+  if (phase === 'asking') {
+    return course.rounds.length === 0
+      ? 'Call course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.'
+      : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
+  }
+  if (phase === 'planning') {
+    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now.`
+  }
+  if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change.'
+  const open = lessons.find(({ id }) => id === course.open)
+  const change = 'If the learner\'s latest message asks to change the route, call course_plan with every lesson that has not started. If it asks for another quiz, call course_quiz. Otherwise: '
+  if (!open) return `${change}stop and wait for the learner to open a lesson.`
+  if (open.kind === 'test') return change + (open.quiz ? 'stop and wait.' : `call course_quiz now for lesson ${open.id}.`)
+  if (!lecture) return `${change}stop and wait.`
+  const { complete, waiting, owed } = progressOf(lecture)
+  if (complete && !waiting && !owed) return change + (open.quiz ? 'stop now. The lesson and its quiz are ready.' : `call course_quiz now for lesson ${open.id}, so it is ready when the lesson ends.`)
+  return change + nextHint(lecture)
+}
+
+const KINDS = {
+  review: 'exam review (the learner has seen this before and is short of time)',
+  long: 'long-term self-study (build it up properly, over many days)',
+  short: 'understand it quickly (in one sitting)',
+} as const
+
+/** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
+function lessonLine(lesson: LessonView, startOn: string | undefined): string {
+  const { id, kind, title, goal, points, minutes, day, quiz } = lesson
+  const state = lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started'
+  const missed = quiz?.items.flatMap(({ question, options, chosen, right }) =>
+    (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
+  const result = quiz && quiz.answered > 0 ? `; quiz: ${quiz.correct} of ${quiz.answered} answered correctly${missed.length ? `, missed ${missed.join('; ')}` : ''}` : ''
+  const content = lesson.started ? '' : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
+  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${content}${result}`
+}
+
+export function courseSummary(view: CourseView, lecture: LectureView | undefined, today: string): string {
+  const { course, phase, lessons } = view
+  const told = [...(course.basics ?? []), ...course.rounds.flatMap(({ questions, answers }) => (answers ? questions.map(({ question }, i) => ({ question, answer: answers[i] ?? null })) : []))]
+  const open = lessons.find(({ id }) => id === course.open)
+  const hint = courseHint(view, lecture)
+  const lines = [
+    '[Course State]',
+    `Topic: ${JSON.stringify(course.topic)}`,
+    `Way of learning: ${KINDS[course.kind]}`,
+    `Speak and write in: ${course.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
+    `Today: ${today} | Phase: ${phase}`,
+    'What the learner told you (self-report, not proof):',
+    ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
+    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...lessons.map((lesson) => lessonLine(lesson, course.startOn))] : []),
+  ]
+  if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
+  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.join('; ') || 'your choice'}. About ${open.minutes} minutes.`)
+  return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint)}` : [...lines, `Next: ${hint}`].join('\n')
+}

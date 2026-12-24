@@ -22,6 +22,8 @@ export interface HttpDeps {
   readonly running: (sessionId: string) => boolean
   /** 这个会话还在教学模式。切走以后，迟到的进度报告不能再叫导师备课。 */
   readonly teaching?: (sessionId: string) => boolean
+  /** 听了一步、答了一题，记进当天的活跃度。 */
+  readonly onStudied?: (what: 'steps' | 'answers') => void
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
@@ -52,7 +54,7 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 /** 叫导师的话会出现在对话里，所以用学习者自己的语言、像人说的话来写。 */
 const say = (view: LectureView, zh: string, en: string): string => (view.lecture.locale === 'zh' ? zh : en)
 
-export function createHandler({ store, wake, running, teaching = () => true }: HttpDeps): Handler {
+export function createHandler({ store, wake, running, teaching = () => true, onStudied }: HttpDeps): Handler {
   const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
     send(res, 200, { ok: true, view: view ?? null, tutorRunning: view ? running(view.lecture.sessionId) || extra.prompted === true : false, ...extra })
 
@@ -65,6 +67,7 @@ export function createHandler({ store, wake, running, teaching = () => true }: H
     '/cursor': async (body, res) => {
       const { sessionId, cursor } = SetCursor.parse(body)
       let view = await store.setCursor(sessionId, cursor)
+      onStudied?.('steps')
       // 已经讲到最后一段备好的课，趁学习者在听，叫导师备下一段
       if (needsPrep(view) && teaching(sessionId) && !running(sessionId)) {
         const { current } = progressOf(view)
@@ -80,6 +83,7 @@ export function createHandler({ store, wake, running, teaching = () => true }: H
     '/reply': async (body, res) => {
       const { sessionId, segmentId, text } = Reply.parse(body)
       const view = await store.setReply(sessionId, segmentId, text)
+      if (text !== null) onStudied?.('answers')
       const ask = view.segments.find(({ id }) => id === segmentId)?.steps.at(-1)?.do
       const question = ask?.type === 'ask' ? ask.question : ''
       answer(res, view, wake(sessionId, text === null

@@ -10,7 +10,7 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
 }): ReactNode {
   return (
     <button type="button" className="dt2-choice" aria-pressed={chosen} disabled={disabled} onClick={onPick} {...data}>
-      <span className="dt2-choice-key" aria-hidden="true">{chosen ? <Icon name="check" size={16} /> : String.fromCharCode(65 + index)}</span>
+      <span className="dt2-choice-key" aria-hidden="true">{chosen ? <Icon name={data['data-mark'] === 'wrong' ? 'close' : 'check'} size={16} /> : String.fromCharCode(65 + index)}</span>
       <span>{children}</span>
     </button>
   )
