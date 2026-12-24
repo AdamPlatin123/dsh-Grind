@@ -31,6 +31,7 @@ import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from '.
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
 import type { LectureStore } from './lecture/store.js'
+import { registerVoiceHttp } from './lecture/speech.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
 import type { DtutorStore } from './store.js'
@@ -99,6 +100,7 @@ export async function apply(ctx: Context): Promise<void> {
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
     target.effect(() => registerStudyHttp(server, study))
+    target.effect(() => registerVoiceHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,
       tutorRunning: running,

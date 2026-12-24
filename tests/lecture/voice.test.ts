@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { systemVoice } from '../../src/client/lecture/voice.js'
+import { chosenVoice, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
 
 class Utterance { voice: unknown; lang = ''; rate = 1; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void; onerror?: () => void; constructor(readonly text: string) {} }
 function install(voices: { name: string; lang: string; localService: boolean; default: boolean }[]) {
@@ -20,6 +20,14 @@ describe('系统语音', () => {
     const wait = systemVoice('zh')
     await vi.advanceTimersByTimeAsync(1600)
     expect(await wait).toBeUndefined()
+  })
+  it('另外下载的高音质排前面；自己选过的就用那个，那个没了再自动挑', async () => {
+    const spoken = install([local, { ...local, name: '月（高音质）' }, { ...local, name: 'Lili' }, { ...local, name: 'Grandma (Chinese (China mainland))' }, { ...local, name: 'Samantha', lang: 'en-US' }])
+    expect(await listVoices('zh')).toEqual([{ name: '月（高音质）', good: true }, { name: 'Tingting', good: false }, { name: 'Lili', good: false }])
+    const used = async (choice: string): Promise<string> => { (await chosenVoice('zh', choice, () => {}))!.speak('你好', log().options); return (spoken.at(-1)!.voice as { name: string }).name }
+    expect(await used('')).toBe('月（高音质）')
+    expect(await used('system:Lili')).toBe('Lili')
+    expect(await used('system:Samantha')).toBe('月（高音质）')
   })
   it('列表晚一点才加载出来，也等得到', async () => {
     vi.useFakeTimers()

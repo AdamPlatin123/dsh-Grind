@@ -275,6 +275,7 @@ export class LecturePlayer {
     this.#speechDone = false
     const text = this.#sentences[index]
     if (text === undefined) { this.#speechDone = true; this.#live = true; return }
+    this.#voice.prepare?.(this.#coming(index))
     this.#stopVoice = this.#voice.speak(text, {
       rate: this.#rate,
       onStart: () => { this.#live = true; this.#sentenceMs = 0 },
@@ -290,6 +291,13 @@ export class LecturePlayer {
         this.#emit()
       },
     })
+  }
+
+  /** 紧跟着要说的两句。停在提问或者一段末尾的，后面那句不一定会说，就不备。 */
+  #coming(index: number): string[] {
+    const next = this.#order[this.#shown]
+    const flows = next !== undefined && next.part === this.#order[this.#active]?.part
+    return [...this.#sentences.slice(index + 1), ...(flows ? sentencesOf(next.step.say) : [])].slice(0, 2)
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }

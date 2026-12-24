@@ -1,5 +1,5 @@
 /**
- * 白板的字体和字号：学习者自己选，记在这台机器上，所有白板一起变。
+ * 白板的字体、字号和谁来讲：学习者自己选，记在这台机器上，所有白板一起变。
  *
  * - 默认是 Computer Modern（CMU Serif 那一款，随插件带着）配宋体，像讲义。
  * - 别的字体只列这台机器上真装着的；也能自己填一个名字。没装的字体列出来，选了也没有变化，只会让人糊涂。
@@ -50,9 +50,10 @@ export function familyOf(font: string): string {
   return `"${cleanName(font)}", ${LOCAL.find(({ name }) => name === font)?.fallback ?? SONG}`
 }
 
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize }
+/** `voice`：空着是自动挑电脑自带的；`system:名字` 或 `deepseek:音色` 是自己选的。 */
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium' }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '' }
 
 function stored(): BoardPrefs {
   try {
@@ -60,6 +61,7 @@ function stored(): BoardPrefs {
     return {
       font: typeof saved.font === 'string' && cleanName(saved.font) ? cleanName(saved.font) : DEFAULTS.font,
       size: SIZES.find((size) => size === saved.size) ?? DEFAULTS.size,
+      voice: typeof saved.voice === 'string' && /^(system|deepseek):./.test(saved.voice) ? saved.voice.slice(0, 120) : DEFAULTS.voice,
     }
   } catch { return DEFAULTS }
 }

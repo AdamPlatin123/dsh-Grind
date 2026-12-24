@@ -1,4 +1,5 @@
 /** 两种模式：装上整个插件，从接口开课、出题、切换，看导师实际拿到哪套规则和工具。 */
+import { VOICE_PREFIX } from '../src/host/lecture/speech.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -96,7 +97,7 @@ describe('学习模式', () => {
 
   it('没登录的请求一律拒绝', async () => {
     const { routes } = await boot()
-    expect(routes.map(({ path, auth }) => [path, auth])).toEqual([[STUDY_PREFIX, 'required'], [API_PREFIX, 'required'], [LECTURE_PREFIX, 'required'], [COURSE_PREFIX, 'required']])
+    expect(routes.map(({ path, auth }) => [path, auth])).toEqual([[STUDY_PREFIX, 'required'], [VOICE_PREFIX, 'required'], [API_PREFIX, 'required'], [LECTURE_PREFIX, 'required'], [COURSE_PREFIX, 'required']])
     for (const route of routes) {
       const res = { statusCode: 200, setHeader() {}, end() {} }
       await route.handler({ method: 'GET', url: `${route.path}/topics`, headers: {} } as unknown as IncomingMessage, res as unknown as ServerResponse, undefined)
@@ -123,6 +124,30 @@ describe('学习模式', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('置顶、改名、收起来都存得住，不算学过一次；再打开来学就放回来', async () => {
+    const first = await boot()
+    await first.agent('a')
+    await first.call(...lecture('a', '总线'))
+    const topic = async (it = first) => (await it.call(`${STUDY_PREFIX}/topic?sessionId=a`)).body.topic
+    const { lastAt } = await topic() as { lastAt: string }
+    const arrange = (change: Record<string, unknown>, it = first) => it.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'a', ...change })
+    await arrange({ title: '计组第一章', pinned: true, away: true })
+    expect(await topic()).toMatchObject({ title: '计组第一章', original: '总线', pinned: true, away: true, lastAt })
+    await first.stop()
+    const again = await boot({ dir: first.root })
+    await again.agent('a')
+    expect(await topic(again)).toMatchObject({ title: '计组第一章', pinned: true, away: true })
+    await again.call(`${STUDY_PREFIX}/open`, { sessionId: 'a' })
+    expect(await topic(again)).toMatchObject({ title: '计组第一章', pinned: true })
+    expect(await topic(again)).not.toHaveProperty('away')
+    // 名字清空，用回原来的
+    await arrange({ title: null, pinned: false }, again)
+    expect(await topic(again)).toMatchObject({ title: '总线' })
+    expect(await topic(again)).not.toHaveProperty('original')
+    expect((await arrange({ title: '' }, again)).status).toBe(400)
+    expect((await again.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'nobody', pinned: true })).status).toBe(404)
   })
 
   it('讲课记录打不开时，诊断照常能用', async () => {

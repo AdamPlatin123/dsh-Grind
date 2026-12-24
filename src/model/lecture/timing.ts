@@ -57,3 +57,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'ask': return 250
   }
 }
+
+/** DeepSeek 语音合成的音色：海星是女声，暗潮是男声。 */
+export const CLOUD_VOICES = ['stella', 'tide'] as const
+export type CloudVoice = (typeof CLOUD_VOICES)[number]

@@ -182,6 +182,8 @@ export const BOARD_STYLES = `
 @keyframes dt2-pop-in { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: none; } }
 .dt2-wb-pop-row { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
 .dt2-wb-pop .dt2-seg { width: 100%; }
+.dt2-wb-voice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .dt2-wb-pop-row > small { font-size: 12px; line-height: 1.5; }
+.dt2-hero-voice { width: min(340px, 100%); padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); text-align: left; }
 .dt2-wb-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .dt2-wb-rates .dt2-btn { min-width: 0; padding: 0; font-variant-numeric: tabular-nums; }
 .dt2-wb-rates .dt2-btn[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }

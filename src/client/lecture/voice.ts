@@ -1,9 +1,13 @@
 /**
- * 朗读。只用电脑自带的语音（`localService`）：有些浏览器语音会把文字发到外面合成，这里一律不用。
+ * 朗读。默认只用电脑自带的语音（`localService`）：有些浏览器语音会把文字发到外面合成，这里一律不用。
+ * 学习者自己选了 DeepSeek 的声音时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
 import { speechMs } from '../../model/lecture/timing.js'
+import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
+import { cloudVoice } from './cloud-voice.js'
+import type { CloudProblem } from './cloud-voice.js'
 
 export interface SpeakOptions {
   readonly rate: number
@@ -17,6 +21,8 @@ export interface Voice {
   readonly silent: boolean
   /** 开始读一句，返回停止函数。停止之后不再回调。 */
   speak(text: string, options: SpeakOptions): () => void
+  /** 马上要读的几句，先备着。 */
+  prepare?(texts: readonly string[]): void
 }
 
 export const silentVoice: Voice = {
@@ -47,21 +53,40 @@ async function localVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice
 /** macOS 会列出一批搞怪音色，排在后面，别选中它们。 */
 const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|fred|junior|kathy|ralph/i
 
+/** 苹果另外下载的「优化音质」「高音质」版本，比自带的自然得多。 */
+const GOOD = /premium|enhanced|优化|高音质|增强|高品質|增強/i
+const langOf = ({ lang }: Pick<SpeechSynthesisVoice, 'lang'>): string => lang.replace('_', '-').toLowerCase()
+
 export function pickVoice<T extends Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>>(voices: readonly T[], locale: Locale): T | undefined {
-  const lang = (voice: T): string => voice.lang.replace('_', '-').toLowerCase()
   const score = (voice: T): number => {
-    const code = lang(voice)
+    const code = langOf(voice)
     if (!code.startsWith(locale)) return -1
     const region = locale === 'zh' ? /^zh-(cn|hans)/.test(code) : code === 'en-us'
-    return (region ? 4 : 0) + (NOVELTY.test(voice.name) ? 0 : 2) + (voice.default ? 1 : 0)
+    return (region ? 8 : 0) + (GOOD.test(voice.name) ? 4 : 0) + (NOVELTY.test(voice.name) ? 0 : 2) + (voice.default ? 1 : 0)
   }
   return [...voices].sort((a, b) => score(b) - score(a)).find((voice) => score(voice) >= 0)
 }
 
-export async function systemVoice(locale: Locale): Promise<Voice | undefined> {
+/** 能挑的声音：说这种语言的，搞怪的不列。音质好的在前。 */
+export async function listVoices(locale: Locale): Promise<{ name: string; good: boolean }[]> {
+  const synth = globalThis.speechSynthesis as SpeechSynthesis | undefined
+  if (!synth) return []
+  const names = (await localVoices(synth)).filter((voice) => langOf(voice).startsWith(locale) && !NOVELTY.test(voice.name)).map(({ name }) => ({ name, good: GOOD.test(name) }))
+  return [...new Map(names.map((voice) => [voice.name, voice])).values()].sort((a, b) => Number(b.good) - Number(a.good))
+}
+
+/** 学习者选的声音。选的是另一种语言的、或者已经不在了，就自动挑一个。 */
+export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem) => void): Promise<Voice | undefined> {
+  const own = await systemVoice(locale, choice.startsWith('system:') ? choice.slice(7) : undefined)
+  const cloud = CLOUD_VOICES.find((id) => choice === `deepseek:${id}`)
+  return cloud ? cloudVoice(cloud, own, onTrouble) : own
+}
+
+export async function systemVoice(locale: Locale, name?: string): Promise<Voice | undefined> {
   const synth = globalThis.speechSynthesis as SpeechSynthesis | undefined
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return undefined
-  const chosen = pickVoice(await localVoices(synth), locale)
+  const voices = await localVoices(synth)
+  const chosen = voices.find((voice) => voice.name === name && langOf(voice).startsWith(locale)) ?? pickVoice(voices, locale)
   if (!chosen) return undefined
   return {
     silent: false,

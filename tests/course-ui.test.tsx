@@ -210,14 +210,14 @@ describe('对话里的卡片', () => {
 })
 
 describe('白板的字体和字号', () => {
-  const tune = <Tune player={{ setRate: () => {}, setMuted: () => {}, setVoice: () => {} } as never} view={{ rate: 1, pace: 'flow' } as never} sound onSound={() => {}} />
+  const tune = <Tune player={{ setRate: () => {}, setMuted: () => {}, setVoice: () => {} } as never} view={{ rate: 1, pace: 'flow' } as never} sound locale="zh" onSound={() => {}} />
   it('选了就记住，自己填的名字不会混进别的样式', async () => {
     const it = await render(tune)
     if (!it.querySelector('[data-dt2-size]')) await press($(it, 'button'))
     await press($(it, '[data-dt2-size="large"]'))
     const pick = $(it, '[data-dt2-font]') as HTMLSelectElement
     await act(async () => { pick.value = SYSTEM; pick.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toEqual({ font: SYSTEM, size: 'large' })
+    expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toEqual({ font: SYSTEM, size: 'large', voice: '' })
     expect(familyOf(CMU)).toMatch(/^dt2-cmu, "Songti SC"/)
     expect(familyOf('x"; } body { color: red')).not.toMatch(/[;{}]/)
   })

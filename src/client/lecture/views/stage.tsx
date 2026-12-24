@@ -6,14 +6,16 @@ import type { Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { LecturePlayer } from '../player.js'
+import { useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
-import { silentVoice, systemVoice, warmVoices } from '../voice.js'
+import { chosenVoice, silentVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
 import { Board } from './board.js'
 import { Controls } from './controls.js'
 import type { QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
+import { VoicePick } from './voices.js'
 import { Hero } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
@@ -100,8 +102,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     return () => clearTimeout(timer)
   }, [notice, copy.noVoice])
   const [sound, setSound] = useState(true)
+  const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
+  const { voice: choice } = useBoardPrefs()
   const tickets = useRef({ next: 0, applied: 0 })
 
   /** 请求可能乱序返回，只认更晚发出的那一次。 */
@@ -169,11 +173,19 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     if (!on || !lecture) { player.setVoice(silentVoice); return }
     const want = lecture.lecture.locale
     if (voice.current?.locale !== want) {
-      voice.current = { locale: want, voice: await systemVoice(want) }
+      voice.current = { locale: want, voice: await chosenVoice(want, choice, (problem) => setNotice(copy.cloudTrouble[problem])) }
       if (!voice.current.voice) setNotice(copy.noVoice)
     }
     player.setVoice(voice.current.voice ?? silentVoice)
   }
+  // 换了人来讲：正在讲就从这一句起换过来
+  const lastChoice = useRef(choice)
+  useEffect(() => {
+    if (lastChoice.current === choice) return
+    lastChoice.current = choice
+    voice.current = null
+    if (view.active >= 0) void applyVoice(sound)
+  }, [choice])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
@@ -222,6 +234,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         <Hero topic={lecture.lecture.topic} say={copy.ready} data-dt2-wb-phase={view.phase}>
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" onClick={play}><Icon name="play" />{copy.play}</button>
           <button type="button" className="dt2-btn dt2-btn-quiet dt2-hero-sound" aria-pressed={sound} onClick={toggleSound}><Icon name={sound ? 'sound' : 'mute'} size={16} />{sound ? copy.withSound : copy.withoutSound}</button>
+          {sound && (picking ? <div className="dt2-hero-voice"><VoicePick locale={lecture.lecture.locale} /></div> : <button type="button" className="dt2-btn-link" data-dt2-wb-act="change-voice" onClick={() => setPicking(true)}>{copy.changeVoice}</button>)}
         </Hero>
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
       </div>
@@ -231,7 +244,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
-        player={player} view={view} tutorRunning={running} sound={sound} question={question} onPlay={play}
+        player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
         onAsk={async (text) => { if (await act(() => api.question(text))) setQuestion('sent') }}
         onMore={() => { void act(() => api.more()) }}

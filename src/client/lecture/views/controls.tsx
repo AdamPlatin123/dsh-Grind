@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from 'react'
 import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
+import { VoicePick } from './voices.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
 export interface ControlsProps {
@@ -15,6 +17,8 @@ export interface ControlsProps {
   readonly view: PlayerView
   readonly tutorRunning: boolean
   readonly sound: boolean
+  /** 这堂课用哪种语言讲，决定列哪些声音。 */
+  readonly locale: Locale
   readonly question: QuestionState
   readonly onPlay: () => void
   readonly onSound: () => void
@@ -53,7 +57,7 @@ function Type(): ReactNode {
   )
 }
 
-export function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'onSound'>): ReactNode {
+export function Tune({ player, view, sound, locale, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -76,6 +80,7 @@ export function Tune({ player, view, sound, onSound }: Pick<ControlsProps, 'play
               <button type="button" className="dt2-seg-item" aria-pressed={!sound} onClick={() => { if (sound) onSound() }}><Icon name="mute" size={16} />{copy.soundOff}</button>
             </div>
           </div>
+          {sound && <VoicePick locale={locale} />}
           <div className="dt2-wb-pop-row">{copy.pace}
             <div className="dt2-seg" data-at={view.pace === 'step' ? 1 : 0}>
               {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => player.setPace(pace)}>{copy[pace]}</button>)}
