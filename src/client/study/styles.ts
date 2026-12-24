@@ -21,6 +21,8 @@ export const STUDY_STYLES = `
 .dt2-today-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 0 0 18px; font-size: 38px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 .dt2-today-date small { color: var(--dt2-muted); font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .dt2-tutor { flex: none; width: auto; height: 252px; margin-bottom: -4px; animation: dt2-print 820ms var(--dt2-inout) both; }
+.dt2-today { isolation: isolate; }
+.dt2-tutor[data-behind] { position: relative; z-index: -1; margin-bottom: -10px; }
 .dt2-bubble { position: relative; margin: 0; padding: 18px 12px 10px 22px; border-radius: 24px; background: var(--dt2-tint); }
 /* 气泡的尾巴指着鲸鱼娘 */
 .dt2-bubble::after { content: ''; position: absolute; right: -13px; bottom: 30px; border: 9px solid transparent; border-left: 15px solid var(--dt2-tint); border-right: 0; border-bottom-width: 5px; }

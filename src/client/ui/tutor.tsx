@@ -21,10 +21,12 @@ export function TutorFace({ mood = 'calm', size }: { readonly mood?: Mood; reado
   )
 }
 
-const CHEERS = [cheerRead, cheerFist, cheerTea] as const
+/** `behind`：图只画到裙摆，要站在下面那张卡片后面。 */
+const CHEERS = [{ src: cheerRead }, { src: cheerFist, behind: true }, { src: cheerTea, behind: true }] as const
 /** `turn` 是第几天。 */
 export function CheerFigure({ turn }: { readonly turn: number }): ReactNode {
-  return <img className="dt2-tutor" src={CHEERS[turn % CHEERS.length]} alt="" draggable={false} />
+  const { src, ...cheer } = CHEERS[turn % CHEERS.length]!
+  return <img className="dt2-tutor" src={src} data-behind={'behind' in cheer ? '' : undefined} alt="" draggable={false} />
 }
 
 export function TutorFigure(): ReactNode {
