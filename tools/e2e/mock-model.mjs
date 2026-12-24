@@ -17,7 +17,9 @@ import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { blueprintIssue } from './lib/m2-results.mjs'
 
-const PROTOCOL_MARKER = 'DIAGNOSTIC TUTOR PROTOCOL'
+import { decideLecture } from './lib/lecture-script.mjs'
+
+const PROTOCOL_MARKER = '# DIAGNOSTIC TUTOR PROTOCOL'
 const STATE_MARKER = '[Diagnostic Tutor State]'
 
 const concepts = [
@@ -428,10 +430,19 @@ const server = createServer(async (req, res) => {
     const systemPrompt = systemTexts.join('\n\n')
     const allTexts = messages.map((m) => contentToString(m.content))
     const stateSnapshots = allTexts.filter((t) => t.includes(STATE_MARKER))
-    const hasProtocol = systemPrompt.includes(PROTOCOL_MARKER)
+    // 对话中途换模式时，宿主不改开头，而是在历史里追加新规则，再加一句「某某规则不再适用」；以后出现的为准
+    const everything = allTexts.join('\n\n')
+    const inForce = (marker, section) => everything.lastIndexOf(marker) > everything.lastIndexOf(`The earlier instructions from ${section} no longer apply`)
+    const hasProtocol = inForce(PROTOCOL_MARKER, 'diagnostic-tutor:protocol')
+    // 状态摘要每次整份换新，只看最后一份
+    const latestContext = everything.slice(Math.max(0, everything.lastIndexOf('information describes your current session')))
     const hasStateSummary = stateSnapshots.length > 0
-    const action = decideAction(messages, hasProtocol, options.hostQuestion)
+    const toolNames = Array.isArray(body.tools) ? body.tools.map((t) => t?.function?.name ?? t?.name ?? '') : []
     seq += 1
+    const teaching = toolNames.includes('whiteboard_teach')
+    const action = teaching ? decideLecture(messages, seq) : decideAction(messages, hasProtocol, options.hostQuestion)
+    // 装作在备课，界面上才看得到「导师正在备第一段课」
+    if (teaching) await new Promise((resolve) => setTimeout(resolve, 700))
 
     const entry = {
       seq,
@@ -439,12 +450,15 @@ const server = createServer(async (req, res) => {
       model: body.model ?? 'mock-tutor',
       stream: Boolean(body.stream),
       hasProtocol,
+      hasLectureProtocol: inForce('# WHITEBOARD LECTURE PROTOCOL', 'whiteboard-lecture:protocol'),
+      hasLectureState: latestContext.includes('[Whiteboard Lecture State]'),
+      hasTutorState: latestContext.includes(STATE_MARKER),
       hasStateSummary,
       stateSnapshotCount: stateSnapshots.length,
       latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 4000) ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
-      toolNames: Array.isArray(body.tools) ? body.tools.map((t) => t?.function?.name ?? t?.name ?? '') : [],
+      toolNames,
       messageCount: messages.length,
       action,
     }

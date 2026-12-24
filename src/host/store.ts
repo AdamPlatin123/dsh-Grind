@@ -66,6 +66,7 @@ export class DtutorStore {
 
   getGoal(goalId: string): Goal | undefined { return this.domain.table('goals').get(goalId) }
   getSessionLink(sessionId: string): SessionLink | undefined { return this.domain.table('session_links').get(sessionId) }
+  linkedSessionIds(): string[] { return [...this.domain.table('session_links').entries()].map(([id]) => id) }
   getMap(goalId: string): ConceptMap | undefined { return this.domain.table('maps').get(goalId) }
   getBlueprint(goalId: string, rev: number) { return this.domain.table('blueprints').get(blueprintKey(goalId, rev)) }
 

@@ -1,0 +1,60 @@
+/** 主页和模式开关用的接口：列出学过的主题、读一个主题、打开主题或切换模式。 */
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
+
+import { SAFE_KEY } from '../model/schema.js'
+import { StudyModeSchema } from '../model/study.js'
+import type { WebServerLike } from './http.js'
+import type { Study } from './study.js'
+import { guarded } from './trust-fence.js'
+
+export const STUDY_PREFIX = '/diagnostic-tutor/study'
+const MAX_BODY = 4 * 1024
+const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
+const Open = Session.extend({ mode: StudyModeSchema.optional() })
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.end(JSON.stringify(body))
+}
+const fail = (res: ServerResponse, status: number, code: string, message: string): void =>
+  send(res, status, { ok: false, error: { code, message } })
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length
+    if (size > MAX_BODY) return undefined
+    chunks.push(chunk)
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown } catch { return undefined }
+}
+
+export function createStudyHandler(study: Study): ReturnType<typeof guarded> {
+  return guarded(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
+    if (route === 'GET /topics') return send(res, 200, { ok: true, topics: study.topics() })
+    if (route === 'GET /topic') {
+      const parsed = Session.safeParse(Object.fromEntries(url.searchParams))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'sessionId is missing or malformed')
+      return send(res, 200, { ok: true, topic: study.topic(parsed.data.sessionId) ?? null })
+    }
+    if (route === 'POST /open') {
+      const parsed = Open.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, mode?}')
+      const { sessionId, mode = study.mode(sessionId) } = parsed.data
+      if (!mode || !study.has(sessionId, mode)) return fail(res, 404, 'not-found', 'this conversation has nothing to open in that mode')
+      await study.enter(sessionId, mode)
+      return send(res, 200, { ok: true, topic: study.topic(sessionId) ?? null })
+    }
+    fail(res, 404, 'not-found', 'no such route')
+  })
+}
+
+export function registerStudyHttp(server: WebServerLike, study: Study): () => void {
+  return server.register({ kind: 'prefix', path: STUDY_PREFIX, auth: 'required', handler: createStudyHandler(study) })
+}

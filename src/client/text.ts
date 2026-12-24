@@ -12,7 +12,7 @@ import type { Blueprint, Locale, ProbeKind, Verdict } from '../model/schema.js'
 import type { HostLocaleService } from './host-types.js'
 
 const EN = {
-  panelLabel: 'Diagnostic Tutor',
+  panelLabel: 'Learn',
   mirrorTabTitle: 'Tutor Board',
   boardHeading: 'Diagnostic Whiteboard',
   chatHeading: 'Tutor Chat',
@@ -20,7 +20,6 @@ const EN = {
   tabChat: 'Chat',
   noSession: 'Open or create a conversation to start learning.',
   loading: 'Loading learning state…',
-  returnToChat: 'Back to chat',
   openMirror: 'Sidebar view',
   openEmbedded: 'Split view',
   refresh: 'Refresh',
@@ -181,7 +180,7 @@ const EN = {
   confirmPrompt: 'Once confirmed, the tutor won’t change this route again.',
   confirmWarnings: 'Notes still open: {n}. You can still confirm.',
   confirmYes: 'Confirm',
-  confirmedNote: 'Route confirmed. Lesson-by-lesson teaching isn’t available yet. For now, you can look through the outline and the concepts below, and ask the tutor any questions in the chat.',
+  confirmedNote: 'Route confirmed. To be taught, switch to Teach at the top and start a whiteboard lesson. You can also look through the outline and the concepts below.',
   cancel: 'Cancel',
 
   // Phases
@@ -240,7 +239,7 @@ const EN = {
 type CopyMap = { readonly [K in keyof typeof EN]: string }
 
 const ZH: CopyMap = {
-  panelLabel: '诊断导师',
+  panelLabel: '学习',
   mirrorTabTitle: '导师白板',
   boardHeading: '诊断白板',
   chatHeading: '导师对话',
@@ -248,7 +247,6 @@ const ZH: CopyMap = {
   tabChat: '对话',
   noSession: '请先在左栏新建或打开一个对话，再开始学习。',
   loading: '正在读取学习状态…',
-  returnToChat: '回原对话',
   openMirror: '侧栏视图',
   openEmbedded: '分栏布局',
   refresh: '刷新',
@@ -404,7 +402,7 @@ const ZH: CopyMap = {
   confirmPrompt: '确认后，导师不会再改这条路线。',
   confirmWarnings: '还有 {n} 条提示，仍可确认。',
   confirmYes: '确认',
-  confirmedNote: '路线已确认。逐课教学还没上线，现在可以先看大纲和下面的知识点，有问题直接在对话里问导师。',
+  confirmedNote: '路线已确认。想听课就点上面的「教学」，在白板上讲；也可以先看大纲和下面的知识点。',
   cancel: '取消',
 
   phase_intake: '了解目标',

@@ -1,0 +1,154 @@
+/**
+ * 导师唯一的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。
+ *
+ * - 只给正在上课的会话，普通对话和复习考试里看不到它。
+ * - 写错了就退回，说清每一处怎么改；同一会话连着两次改不对，第三次去掉画不出来的动作，话照讲。
+ * - 这里不执行模型写的任何代码：动作只有固定几种，画面全部由程序画。
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { ScopeKey } from '@deepseek-ai/dsh-scope'
+import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
+import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
+import katex from 'katex'
+import { z } from 'zod'
+
+import { checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
+import { nextHint } from '../../model/lecture/guide.js'
+import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
+import type { TeachArgs } from '../../model/lecture/schema.js'
+import { TOOL_DESCRIPTION } from './protocol.js'
+import type { LectureStore } from './store.js'
+
+export const TOOL_NAME = 'whiteboard_teach'
+/** 前两次退回重写，第三次开始尽量救。 */
+const STRICT_TRIES = 2
+
+/** zod 定义转成宿主认识的参数格式。长度之类的细节宿主格式不带，执行时再用 zod 查一遍。 */
+export function toSpec(schema: z.ZodType): ValueSchemaSpec {
+  const project = (node: Record<string, unknown>): ValueSchemaSpec => {
+    const union = (node.oneOf ?? node.anyOf) as Record<string, unknown>[] | undefined
+    if (union) return { oneOf: union.map(project) as [ValueSchemaSpec, ValueSchemaSpec, ...ValueSchemaSpec[]] }
+    if (node.type === 'object') {
+      const required = new Set((node.required ?? []) as string[])
+      const properties: ParameterSchemaSpec = {}
+      for (const [key, child] of Object.entries((node.properties ?? {}) as Record<string, Record<string, unknown>>)) {
+        properties[key] = { ...project(child), ...(required.has(key) ? { required: true as const } : {}) }
+      }
+      return { type: 'object', additionalProperties: false, properties }
+    }
+    if (node.type === 'array') return { type: 'array', items: project(node.items as Record<string, unknown>) }
+    return {
+      type: node.type ?? typeof node.const,
+      ...(node.enum === undefined ? {} : { enum: node.enum }),
+      ...(node.const === undefined ? {} : { const: node.const }),
+    } as ValueSchemaSpec
+  }
+  return project(z.toJSONSchema(schema) as Record<string, unknown>)
+}
+
+export function checkTex(tex: string): string | null {
+  try {
+    katex.renderToString(tex, { throwOnError: true, strict: 'ignore', trust: false, output: 'mathml' })
+    return null
+  } catch (error) {
+    return (error instanceof Error ? error.message : String(error)).replace(/^KaTeX parse error:\s*/, '').slice(0, 160)
+  }
+}
+
+/** 有的模型会把嵌套的对象写成 JSON 字符串，先还原再检查。 */
+function unwrap(value: unknown): unknown {
+  if (typeof value === 'string' && /^\s*[[{]/.test(value)) { try { return JSON.parse(value) as unknown } catch { return value } }
+  return value
+}
+function tidy(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw
+  const steps = unwrap((raw as { steps?: unknown }).steps)
+  if (!Array.isArray(steps)) return raw
+  return {
+    ...raw,
+    steps: steps.map((step) => {
+      const plain = unwrap(step)
+      if (typeof plain !== 'object' || plain === null) return plain
+      const { do: action, ...rest } = plain as { do?: unknown }
+      return action === undefined || action === null ? rest : { ...rest, do: unwrap(action) }
+    }),
+  }
+}
+
+function readArgs(raw: unknown): TeachArgs {
+  const parsed = TeachArgsSchema.safeParse(tidy(raw))
+  if (parsed.success) return parsed.data
+  const problems = parsed.error.issues.slice(0, 8).map((issue) => {
+    const [root, index, ...rest] = issue.path
+    const where = root === 'steps' && typeof index === 'number' ? `step ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'
+    return `- ${where}: ${issue.message}`
+  })
+  throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${problems.join('\n')}`)
+}
+
+export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean): ToolDefinition {
+  const failures = new Map<string, number>()
+  return {
+    name: TOOL_NAME,
+    description: TOOL_DESCRIPTION,
+    parameters: { ...parameterSchemaSpecToJsonSchema((toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }).properties) },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],
+    },
+    presentCall: (args) => ({ card: 'generic', title: 'Whiteboard', kind: 'other', rawInput: args }),
+    execute: async (raw: unknown, { agent }: ToolRunContext) => {
+      if (!agent || !isLinked(agent)) throw new Error('this conversation is not in teaching mode; do not call whiteboard_teach here')
+      const sessionId = String(agent.id)
+      const tries = failures.get(sessionId) ?? 0
+      try {
+        const args = readArgs(raw)
+        if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
+        const before = store.need(sessionId)
+        if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
+        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), checkTex }
+        const issues = checkSteps(input)
+        let steps = args.steps
+        let dropped: number[] = []
+        if (issues.length > 0) {
+          if (tries < STRICT_TRIES) {
+            throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issues.map(({ step, message }) => `- step ${step}: ${message}`).join('\n')}`)
+          }
+          ({ steps, dropped } = salvage(input))
+        }
+        const { segment, view, discarded } = await store.addSegment(sessionId, { kind: args.kind, title: args.title, steps, last: args.last === true, replan: args.replan === true })
+        failures.delete(sessionId)
+        return JSON.parse(JSON.stringify({
+          ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
+          ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown; their spoken lines were kept.' } : {}),
+          ...(discarded.length ? { discarded } : {}),
+          next: nextHint(view),
+        })) as Record<string, unknown>
+      } catch (error) {
+        failures.set(sessionId, tries + 1)
+        throw error
+      }
+    },
+  } as ToolDefinition
+}
+
+/** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
+export function createRegistry(
+  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true,
+): Pick<ToolRegistry, 'get' | 'getAll'> {
+  const lectures = new WeakMap<ScopeKey, string>()
+  const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
+  const teaching = (scope: ScopeKey): boolean => { const id = lectures.get(scope); return id !== undefined && isActive(id) }
+  ctx.on('agent/created', ({ agent }) => { refresh(agent); return undefined })
+  ctx.on('domain/changed', ({ domain, table, key }) => {
+    if (domain !== 'wblecture' || table !== 'lectures') return
+    const agent = ctx.get('agents')?.get(key as Agent['id'])
+    if (agent) refresh(agent)
+  })
+  for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
+
+  const tools = [createTeachTool(store, (agent) => agent !== undefined && teaching(agent))]
+  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? tools : [])
+  return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
+}

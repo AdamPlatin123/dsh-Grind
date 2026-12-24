@@ -574,15 +574,15 @@ try {
   // 打开左栏插件主面板
   const openedPanel = await cdp.evaluate(`(() => {
     const btn = [...document.querySelectorAll('button, [role="button"]')]
-      .find((el) => /Diagnostic Tutor|诊断导师/.test((el.getAttribute('aria-label') || el.textContent || el.title || '')));
+      .find((el) => /^(Learn|学习)$/.test((el.getAttribute('aria-label') || el.textContent || el.title || '').trim()));
     if (!btn) return false;
     btn.click();
     return true;
   })()`)
-  if (!openedPanel) throw new Error('could not find Diagnostic Tutor sidebar button')
-  await waitFor('!!document.querySelector("[data-dt2-root=embedded]")', 'embedded whiteboard shell', 15_000)
+  if (!openedPanel) throw new Error('could not find the Learn sidebar button')
+  await waitFor('!!document.querySelector("[data-dt2-root=home] [data-dt2-form=new-topic]")', 'home page', 15_000)
   await sleep(800)
-  await shot('01-embedded-intake.png', '嵌入布局初始表单')
+  await shot('01-embedded-intake.png', '主页初始表单')
 
   // Check 7（探针）：在点「开始」前挂接 MutationObserver，精确记录白板出现「等你回答」的毫秒时间与投影 rev 变化
   await cdp.evaluate(`(() => {
@@ -617,14 +617,16 @@ try {
 
   // 提交目标，启动诊断（intake -> map -> ask Q1 -> 助手结束回合）
   await cdp.evaluate(`(() => {
-    const input = document.querySelector('[data-dt2-input="goal"]');
+    const input = document.querySelector('[data-dt2-form="new-topic"] input[name="topic"]');
     if (!input) throw new Error('goal input missing');
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     setter.call(input, 'Learn HTTP caching');
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-dt2-form="new-topic"] input[name="mode"][value="review"]').click();
   })()`)
   await sleep(200)
-  await clickSelector('[data-dt2-action="start"]')
+  await clickSelector('[data-dt2-action="start-topic"]')
+  await waitFor('!!document.querySelector("[data-dt2-root=embedded][data-dt2-shown=review]")', 'embedded whiteboard shell', 30_000)
 
   // 等待 Q1 回合结束（助手回复出现，回合收尾完成）
   await waitFor(
@@ -780,7 +782,7 @@ try {
     // 切回嵌入白板：Q1 判 gap；Q2 选择题判 solid 会被降级存成 partial，并显示降级说明和原话
     await cdp.evaluate(`(() => {
       const btn = [...document.querySelectorAll('button, [role="button"]')]
-        .find((el) => /Diagnostic Tutor|诊断导师/.test((el.getAttribute('aria-label') || el.textContent || el.title || '')));
+        .find((el) => /^(Learn|学习)$/.test((el.getAttribute('aria-label') || el.textContent || el.title || '').trim()));
       btn?.click();
     })()`)
     await waitFor(

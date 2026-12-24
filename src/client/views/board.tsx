@@ -1,6 +1,7 @@
 /**
- * 白板视图：只展示服务端算好的 `GoalView`，并持有地图和大纲共用的选中状态（`useMapLink`）。
+ * 诊断白板（复习考试模式）：只展示服务端算好的 `GoalView`，并持有地图和大纲共用的选中状态（`useMapLink`）。
  *
+ * - 主面板里，主题名和「回原对话」在顶栏（`../study/bar.tsx`）；右侧栏没有顶栏，标题留在这里。
  * - 未开始时显示 `IntakeForm`；读取报错且无缓存视图时显示错误与刷新按钮，不误弹开始表单。
  * - 诊断中：`Diagnosing`，知识点地图放在待回答提示和知识点列表之间。
  * - 诊断结束后（或已经有大纲时）：`DiagnosisResult` 依次显示结果摘要、知识点地图、课程大纲区（`OutlineSection`）
@@ -25,7 +26,6 @@ import { OutlineSection } from './outline.js'
 export interface BoardViewProps {
   readonly sessionId?: string | undefined
   readonly variant: 'embedded' | 'mirror'
-  readonly onReturnToChat?: () => void
   readonly onOpenMirror?: () => void
   readonly onOpenEmbedded?: () => void
 }
@@ -80,7 +80,7 @@ export function GoalBoard({ sessionId, view, tutorRunning = true }: {
 }
 
 export function BoardView(props: BoardViewProps): ReactNode {
-  const { sessionId, variant, onReturnToChat, onOpenMirror, onOpenEmbedded } = props
+  const { sessionId, variant, onOpenMirror, onOpenEmbedded } = props
   const copy = useText()
   const state = useGoalState(sessionId)
 
@@ -95,10 +95,12 @@ export function BoardView(props: BoardViewProps): ReactNode {
   return (
     <div className="dt2-board" data-dt2-board={variant} data-dt2-session={sessionId}>
       <header className="dt2-head">
-        <div>
-          <h1 className="dt2-title">{state.view ? state.view.goal.text : copy.boardHeading}</h1>
-          <p className="dt2-muted">{copy.boardHeading}</p>
-        </div>
+        {variant === 'embedded' ? <h2 className="dt2-title">{copy.boardHeading}</h2> : (
+          <div>
+            <h1 className="dt2-title">{state.view ? state.view.goal.text : copy.boardHeading}</h1>
+            <p className="dt2-muted">{copy.boardHeading}</p>
+          </div>
+        )}
         <div className="dt2-row">
           <button
             type="button"
@@ -108,11 +110,6 @@ export function BoardView(props: BoardViewProps): ReactNode {
           >
             {copy.refresh}
           </button>
-          {variant === 'embedded' && onReturnToChat && (
-            <button type="button" className="dt2-btn" data-dt2-action="return-chat" onClick={onReturnToChat}>
-              {copy.returnToChat}
-            </button>
-          )}
           {variant === 'embedded' && onOpenMirror && (
             <button type="button" className="dt2-btn" data-dt2-action="open-mirror" onClick={onOpenMirror}>
               {copy.openMirror}

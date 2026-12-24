@@ -1,7 +1,7 @@
 {
   "name": "dsh-diagnostic-tutor",
   "version": "2.0.0",
-  "description": "Diagnosis-first learning plugin for DeepSeek Harness — tell the tutor your goal, get grilled one question at a time, and see a knowledge map built only from your own answers.",
+  "description": "Learning plugin for DeepSeek Harness with two modes: a tutor that teaches on a whiteboard and can be interrupted, and a review that asks one question at a time and builds a knowledge map only from your own answers.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SenmuuuuW/dsh-diagnostic-tutor.git"
@@ -98,6 +98,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "katex": "0.16.47",
     "zod": "4.6.7"
   }
 }

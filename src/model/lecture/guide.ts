@@ -1,0 +1,77 @@
+/** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
+import type { LectureView, Segment } from './types.js'
+
+export interface Progress {
+  /** 正在讲的那段课，还没开讲就没有。 */
+  readonly current: Segment | undefined
+  /** 备好了、还没讲的课。 */
+  readonly ahead: readonly Segment[]
+  /** 正等学习者回答的那段课。 */
+  readonly waiting: Segment | undefined
+  /** 学习者答了题、导师还没回应的那段课。 */
+  readonly owed: Segment | undefined
+  readonly complete: boolean
+}
+
+export function progressOf({ lecture, segments }: LectureView): Progress {
+  const byId = new Map(segments.map((segment) => [segment.id, segment]))
+  let current = lecture.cursor && byId.get(lecture.cursor.segmentId)
+  // 正在讲的是插话的回答时，顺着它接的位置找回原来那段课
+  for (let hop = 0; current?.kind === 'answer' && hop <= segments.length; hop += 1) {
+    current = current.anchor === undefined ? undefined : byId.get(current.anchor.split(':')[0] ?? '')
+  }
+  const lessons = segments.filter((segment) => segment.kind === 'lesson' && !segment.dropped).sort((a, b) => a.seq - b.seq)
+  const latest = lessons.at(-1)
+  return {
+    current,
+    ahead: lessons.filter((segment) => segment.seq > (current?.seq ?? 0)),
+    waiting: latest?.steps.at(-1)?.do?.type === 'ask' && latest.reply === undefined ? latest : undefined,
+    owed: segments.find((segment) => typeof segment.reply === 'string' && !segments.some(({ seq }) => seq > (segment.repliedAfter ?? segment.seq))),
+    complete: lessons.some((segment) => segment.last),
+  }
+}
+
+/** 手头总保持「正在讲一段，备好一段」。 */
+export function nextHint(view: LectureView): string {
+  const { current, ahead, waiting, owed, complete } = progressOf(view)
+  if (waiting) return `Stop now. Part ${waiting.id} ends with a question; wait for the learner's answer.`
+  // 回应没回应过由程序记着，不让模型猜：猜的时候它会把同一个回答讲两遍
+  if (owed && complete) return `Respond to the learner's answer to ${owed.id} now with one kind "answer", then stop.`
+  if (owed) return `Call whiteboard_teach now with the next lesson part, and begin it by responding to the learner's answer to ${owed.id}.`
+  if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
+  if (ahead.length + (current ? 1 : 0) < 2) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
+  return 'Stop now. You will be asked for the next part when the learner gets close.'
+}
+
+/** 正在讲最后一段备好的课，该叫导师接着准备了。 */
+export function needsPrep(view: LectureView): boolean {
+  const { current, ahead, waiting, complete } = progressOf(view)
+  return current !== undefined && ahead.length === 0 && !waiting && !complete && view.lecture.wokenAfter !== current.seq
+}
+
+export function stateSummary(view: LectureView): string {
+  const { lecture, segments } = view
+  const { current } = progressOf(view)
+  const at = lecture.cursor
+  const playing = segments.find((segment) => segment.id === at?.segmentId)
+  const board = segments.filter((segment) => !segment.dropped)
+    .flatMap((segment) => segment.steps.flatMap(({ do: action }) => (action && 'id' in action ? [`${action.id} (${action.type})`] : [])))
+  const lines = [
+    '[Whiteboard Lecture State]',
+    `Topic: ${lecture.topic}`,
+    `Learner background: ${lecture.background ?? 'not given'}`,
+    `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
+    ...segments.map((s) => {
+      const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? 'answer' : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
+      const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
+      return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${reply}`
+    }),
+    at && playing
+      ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}`
+      : 'Learner has not started yet.',
+    `On the board: ${board.join(', ') || 'nothing'}`,
+    // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
+    `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${nextHint(view)}`,
+  ]
+  return lines.join('\n')
+}

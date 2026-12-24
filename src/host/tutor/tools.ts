@@ -182,7 +182,9 @@ const JudgeArgsSchema = z.object({
  * 六个工具一起开放。与宿主 AgentToolRegistry 一样，按 Agent 对象独立授权，
  * 无作用域的目录列出全部定义，执行时仍须检查实际调用的 Agent。
  */
-export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<ToolRegistry, 'get' | 'getAll'> {
+export function createTutorRegistry(
+  ctx: Context, store: DtutorStore, isActive: (sessionId: string) => boolean = () => true,
+): Pick<ToolRegistry, 'get' | 'getAll'> {
   const links = new WeakMap<ScopeKey, SessionLink>()
   const refresh = (agent: Agent): undefined => {
     const link = store.getSessionLink(agent.id)
@@ -207,18 +209,23 @@ export function createTutorRegistry(ctx: Context, store: DtutorStore): Pick<Tool
 
   const guard = new ToolFailureGuard()
   ctx.on('session/disposed', session => guard.clearSession(session.id))
-  const definitions = createTutorTools(store, links, guard)
-  const getAll = (scope?: ScopeKey) => scope === undefined || links.has(scope) ? definitions : []
+  // 同一个会话也可能切到教学模式，那时这组工具要收起来
+  const linkOf = (scope: ScopeKey): SessionLink | undefined => {
+    const link = links.get(scope)
+    return link && isActive(link.sessionId) ? link : undefined
+  }
+  const definitions = createTutorTools(store, linkOf, guard)
+  const getAll = (scope?: ScopeKey) => scope === undefined || linkOf(scope) ? definitions : []
   return {
     getAll,
     get: (name, scope) => getAll(scope).find(tool => tool.name === name),
   }
 }
 
-function createTutorTools(store: DtutorStore, links: WeakMap<ScopeKey, SessionLink>, guard: ToolFailureGuard): ToolDefinition[] {
+function createTutorTools(store: DtutorStore, linkOf: (scope: ScopeKey) => SessionLink | undefined, guard: ToolFailureGuard): ToolDefinition[] {
   const requireLink = ({ agent }: ToolRunContext): SessionLink => {
     if (!agent?.id) throw new Error('tutor tools require an active conversation session')
-    const link = links.get(agent)
+    const link = linkOf(agent)
     if (!link) {
       throw new Error('not-a-learning-session: this conversation has no linked learning goal; do not call tutor_* tools here')
     }

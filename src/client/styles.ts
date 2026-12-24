@@ -1,5 +1,5 @@
 /**
- * M0 极简样式表：只用一个类名前缀 `.dt2-`，不注入全局样式，不覆盖宿主选择器。
+ * 诊断白板和外框的样式表：只用一个类名前缀 `.dt2-`，不注入全局样式，不覆盖宿主选择器。
  *
  * 颜色全部来自宿主主题变量 `--dsw-alias-*`，自动跟随浅色/深色主题。
  * 每个插件根组件内联渲染 `<style>{STYLES}</style>`，卸载即移除。
@@ -22,6 +22,7 @@ const GRID = 'rgba(127, 127, 127, 0.08) 1px, transparent 1px'
 export const STYLES = `
 .dt2-shell {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -30,9 +31,9 @@ export const STYLES = `
   font-size: 13px;
   line-height: 1.55;
 }
-.dt2-shell-narrow {
-  flex-direction: column;
-}
+.dt2-cols { flex: 1 1 0; display: flex; min-width: 0; min-height: 0; }
+.dt2-shell-narrow .dt2-cols { flex-direction: column; }
+.dt2-shell[data-dt2-shown="teach"]:not(.dt2-shell-narrow) .dt2-chat-col { flex-basis: clamp(340px, 34%, 480px); }
 .dt2-narrow-tabs {
   flex: 0 0 auto;
   display: flex;

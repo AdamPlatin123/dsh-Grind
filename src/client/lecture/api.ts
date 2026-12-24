@@ -1,0 +1,29 @@
+/** 界面和宿主端之间的接口。 */
+import type { Cursor, LectureView, Locale } from '../../model/lecture/types.js'
+import { post, request } from '../request.js'
+
+export interface StateReply { readonly view: LectureView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
+export interface LectureApi {
+  state(): Promise<StateReply>
+  start(input: { topic: string; background?: string; locale: Locale }): Promise<StateReply>
+  cursor(cursor: Cursor): Promise<StateReply>
+  anchor(segmentId: string, anchor: string): Promise<StateReply>
+  reply(segmentId: string, text: string | null): Promise<StateReply>
+  question(text: string): Promise<StateReply>
+  more(): Promise<StateReply>
+}
+
+const call = (path: string, body?: unknown): Promise<StateReply> =>
+  body === undefined ? request<StateReply>(path, undefined, 'lecture') : post<StateReply>(path, body, 'lecture')
+
+export function httpApi(sessionId: string): LectureApi {
+  return {
+    state: () => call(`/state?sessionId=${encodeURIComponent(sessionId)}`),
+    start: (input) => call('/start', { sessionId, ...input }),
+    cursor: (cursor) => call('/cursor', { sessionId, cursor }),
+    anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
+    reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
+    question: (text) => call('/question', { sessionId, text }),
+    more: () => call('/continue', { sessionId }),
+  }
+}

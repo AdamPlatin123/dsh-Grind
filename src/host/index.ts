@@ -1,11 +1,13 @@
 /**
  * dsh-diagnostic-tutor v2 — 宿主端入口。
  *
+ * 一个插件，两种模式：教学（`lecture/`，白板讲课）和复习考试（`tutor/`，诊断）。
+ * `study.ts` 记着每个对话处在哪种模式，两边的规则、工具和回答捕获都先问它。
+ *
  * 宿主纪律：
  *   1. 只用具名导出（不用默认导出，防止 Cordis 静默丢弃 inject）。
- *   2. inject 只声明标准配置一定有的服务（tools、storageDomain）；
- *      webServer 与 systemPrompt 优先直接取，取不到再用 ctx.inject 延迟挂接。
- *   3. 存储打不开时报错并保持静默，绝不拖垮整个配置。
+ *   2. inject 只声明标准配置一定有的服务（tools、storageDomain）；webServer 与 systemPrompt 用 ctx.inject 挂接。
+ *   3. 存储打不开时报错并保持静默，绝不拖垮整个配置。讲课记录单独打不开时，诊断照常能用。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
@@ -16,15 +18,32 @@ import type {} from '@deepseek-ai/dsh-tools'
 
 import { mountBoardSignal } from './board-signal.js'
 import { attachAnswerCapture } from './capture.js'
+import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
+import { API_PREFIX as LECTURE_PREFIX, createHandler as createLectureHandler } from './lecture/http.js'
+import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
+import { mountSignal as mountLectureSignal } from './lecture/signal.js'
+import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
+import type { LectureStore } from './lecture/store.js'
+import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
+import type { DtutorStore } from './store.js'
+import { openStudy, STUDY_DOMAIN_NAME } from './study.js'
+import type { Study } from './study.js'
 import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
 import type { SystemPromptLike } from './tutor/prompt.js'
 import { createTutorRegistry } from './tutor/tools.js'
 
 export const name = 'diagnostic-tutor'
 export const inject = ['tools', 'storageDomain']
+
+/** 服务已经在就直接挂，还没来就等它。 */
+function withService(ctx: Context, service: 'webServer' | 'systemPrompt', mount: (target: Context, value: unknown) => void): void {
+  const ready: unknown = ctx.get(service)
+  if (ready) mount(ctx, ready)
+  else ctx.inject([service], (scope) => { mount(scope, scope.get(service)) })
+}
 
 export async function apply(ctx: Context): Promise<void> {
   const tools = ctx.get('tools')
@@ -36,55 +55,81 @@ export async function apply(ctx: Context): Promise<void> {
     return
   }
 
-  let store
-  try {
-    store = await openDtutorStore(facility)
-  } catch (error) {
-    ctx.logger.error(
-      `[diagnostic-tutor] could not open storage domain "${DTUTOR_DOMAIN_NAME}": ${
-        error instanceof Error ? error.message : String(error)
-      }. Plugin loaded inert.`,
-    )
-    return
+  const open = async <T extends { close(): Promise<void> }>(domain: string, effect: string, task: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      const store = await task()
+      ctx.effect(() => () => store.close())
+      return store
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      ctx.logger.error(`[diagnostic-tutor] could not open storage domain "${domain}": ${reason}. ${effect}`)
+      return undefined
+    }
   }
+  const running = (sessionId: string): boolean => isTutorRunning(ctx, sessionId)
 
-  ctx.effect(() => () => store.close())
+  const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
+  if (!store) return
+  const lecture = await open<LectureStore>(LECTURE_DOMAIN, 'Teaching mode is off.', () => openLectureStore(facility))
+  const study = await open<Study>(STUDY_DOMAIN_NAME, 'Plugin loaded inert.', () => openStudy(facility, {
+    tutor: store, lecture, running,
+    onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
+  }))
+  if (!study) return
+  const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
+  const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
 
-  const mountHttp = (targetCtx: Context, server: unknown): void => {
-    if (!server) return
-    targetCtx.effect(() =>
-      registerHttp(server as WebServerLike, {
-        store,
-        prompt: (sessionId, text) => promptSession(ctx, sessionId, text),
-        tutorRunning: (sessionId) => isTutorRunning(ctx, sessionId),
-      }),
-    )
+  // 这一轮结束，切换才对导师生效
+  ctx.effect(() => ctx.on('session/event', (session, event) => { if (event.type === 'turn/end') study.turnEnded(String(session.id)) }))
+  ctx.effect(() => ctx.on('session/disposed', (session) => { study.turnEnded(String(session.id)) }))
+
+  withService(ctx, 'webServer', (target, value) => {
+    const server = value as WebServerLike
+    target.effect(() => registerStudyHttp(server, study))
+    target.effect(() => registerHttp(server, {
+      store,
+      tutorRunning: running,
+      prompt: (sessionId, text) => {
+        // 学习者在哪一边做了事，就进入哪种模式
+        if (sessionId) void study.enter(sessionId, 'review')
+        return promptSession(ctx, sessionId, text)
+      },
+    }))
+    if (lecture) {
+      target.effect(() => server.register({
+        kind: 'prefix', path: LECTURE_PREFIX, auth: 'required',
+        handler: createLectureHandler({
+          store: lecture, running,
+          teaching: (sessionId) => study.mode(sessionId) === 'teach',
+          wake: (sessionId, text) => {
+            void study.enter(sessionId, 'teach')
+            return wakeLecturer(ctx, sessionId, text, teaching(sessionId))
+          },
+        }),
+      }))
+    }
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
-  }
-  const webServer = ctx.get('webServer')
-  if (webServer) mountHttp(ctx, webServer)
-  else ctx.inject(['webServer'], (webCtx) => mountHttp(webCtx, webCtx.get('webServer')))
+  })
 
-  // 挂接按会话门控的教学协议与动态状态上下文
-  const mountPrompt = (targetCtx: Context, sp: unknown): void => {
-    if (!sp) return
-    targetCtx.effect(() => registerTutorPrompt(sp as SystemPromptLike, store))
+  withService(ctx, 'systemPrompt', (target, value) => {
+    const systemPrompt = value as SystemPromptLike
+    target.effect(() => registerTutorPrompt(systemPrompt, store, reviewing))
+    if (lecture) target.effect(() => registerLecturePrompt(systemPrompt, lecture, teaching))
     ctx.logger.debug('[diagnostic-tutor] systemPrompt section/context registered')
-  }
-  const systemPrompt = ctx.get('systemPrompt')
-  if (systemPrompt) mountPrompt(ctx, systemPrompt)
-  else ctx.inject(['systemPrompt'], (spCtx) => mountPrompt(spCtx, spCtx.get('systemPrompt')))
+  })
 
   mountBoardSignal(ctx)
+  mountLectureSignal(ctx)
 
   // 入队时绑定题目，pre-step 中等待作答写入
-  ctx.effect(() => attachAnswerCapture(ctx, store))
+  ctx.effect(() => attachAnswerCapture(ctx, store, reviewing))
 
-  const registry = createTutorRegistry(ctx, store)
+  const registry = createTutorRegistry(ctx, store, reviewing)
+  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, teaching)))
   ctx.effect(() => {
     const disposeRegistry = tools.include(registry)
     const disposeAskGuard = tools.guard?.(({ name, agent }) => {
-      if (name === 'ask_user_question' && agent !== undefined && store.getSessionLink(String(agent.id)) !== undefined) {
+      if (name === 'ask_user_question' && agent !== undefined && reviewing(String(agent.id))) {
         return 'Use ordinary chat for background and tutor_ask for diagnostic questions in this learning session.'
       }
     })

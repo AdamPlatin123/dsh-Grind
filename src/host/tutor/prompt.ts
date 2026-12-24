@@ -1,7 +1,7 @@
 /**
  * 注册导师系统提示词（按会话门控）与动态状态上下文，以及唤醒导师的 `followup`。
  *
- * - `systemPrompt.section` 只在 `session_links` 有记录的学习会话里返回协议全文，
+ * - `systemPrompt.section` 只在 `session_links` 有记录、并且处在复习考试模式的会话里返回协议全文，
  *   其他会话返回空字符串（宿主会丢弃空段落，绝不污染普通对话）。
  * - `systemPrompt.context` 每一步动态刷新，放入 `derive.ts` 算出的精简状态摘要。
  * - 两处都设 `interpolate: false`，防止学习者原话里的 `{{...}}` 触发模板报错。
@@ -30,14 +30,16 @@ declare module '@deepseek-ai/dsh-llm' {
 export type SystemPromptLike = Pick<SystemPrompt, 'section' | 'context'>
 
 /** 在宿主 SystemPrompt 服务上挂接按会话门控的教学协议与逐步状态摘要。 */
-export function registerTutorPrompt(systemPrompt: SystemPromptLike, store: DtutorStore): () => void {
+export function registerTutorPrompt(
+  systemPrompt: SystemPromptLike, store: DtutorStore, isActive: (sessionId: string) => boolean = () => true,
+): () => void {
   const disposeSection = systemPrompt.section({
     name: TUTOR_SECTION_NAME,
     order: 650,
     interpolate: false,
     text: (assemblyCtx) => {
       const sessionId = assemblyCtx.agent?.id === undefined ? undefined : String(assemblyCtx.agent.id)
-      if (sessionId === undefined || store.getGoalForSession(sessionId) === undefined) return ''
+      if (sessionId === undefined || !isActive(sessionId) || store.getGoalForSession(sessionId) === undefined) return ''
       return TUTOR_PROTOCOL
     },
   })
@@ -48,7 +50,7 @@ export function registerTutorPrompt(systemPrompt: SystemPromptLike, store: Dtuto
     interpolate: false,
     text: (assemblyCtx) => {
       const sessionId = assemblyCtx.agent?.id === undefined ? undefined : String(assemblyCtx.agent.id)
-      if (sessionId === undefined) return ''
+      if (sessionId === undefined || !isActive(sessionId)) return ''
       const view = store.goalViewForSession(sessionId)
       if (view === undefined) return ''
       const silentCount = store.getTutorSilentCount(sessionId)

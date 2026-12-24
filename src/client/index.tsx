@@ -5,7 +5,7 @@
  *   1. 只用具名导出（不用默认导出）。
  *   2. 所有 `@deepseek-ai/*` 仅用 `import type`，绝不拉入第二份宿主运行时。
  *   3. 注册：工作区插槽（左栏图标、`main` 方案 A、右侧栏镜像 tab 方案 B，见 `layout/slots.tsx`）、
- *      `tool.call.toolview`（`tutor_ask` / `tutor_judge` / `tutor_blueprint`），
+ *      `tool.call.toolview`（`tutor_ask` / `tutor_judge` / `tutor_blueprint` / `whiteboard_teach`），
  *      以及方案 D 对话行（`dtutor-question`、`dtutor-blueprint`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -15,9 +15,13 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { ReactNode } from 'react'
 
+import type { StudyMode } from '../model/study.js'
 import type {} from './host-types.js'
 import { PANEL_ID, TAB_ID } from './layout/index.js'
 import { registerWorkspaceSlots } from './layout/slots.js'
+import { ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
+import { createStudyHost, openableSessions } from './study/host.js'
+import { bindStudyHost, getStudy, showBoard, shownMode } from './study/state.js'
 import { bindHostLocale } from './text.js'
 import { mountBlueprintRow } from './views/blueprint-row.js'
 import { mountQuestionRow } from './views/question-row.js'
@@ -52,10 +56,15 @@ export function apply(ctx: Context): void {
     }
   }
 
-  const openEmbeddedPanel = (): void => {
-    layout?.selectPanel(panelRef)
+  const studyHost = createStudyHost(ctx, () => layout?.selectPanel(panelRef))
+  ctx.effect(() => bindStudyHost(studyHost))
+
+  /** 打开当前对话的白板，停在指定的那一边。 */
+  const openBoard = (mode: StudyMode): void => {
+    showBoard(mode)
     for (const listener of [...boardFocusListeners]) listener()
   }
+  const openReviewBoard = (): void => openBoard('review')
 
   const returnToHostChat = (): void => {
     layout?.selectPanel(null)
@@ -73,7 +82,8 @@ export function apply(ctx: Context): void {
   }
 
   registerWorkspaceSlots(ctx, {
-    openEmbeddedPanel,
+    openEmbeddedPanel: () => openBoard(shownMode(getStudy(), studyHost.currentSession() ?? '') ?? 'review'),
+    openable: openableSessions(ctx),
     returnToHostChat,
     openMirrorTab: () => openMirrorTab(0),
     subscribeBoardFocus,
@@ -87,7 +97,13 @@ export function apply(ctx: Context): void {
       ctx.slots.register(
         { name: 'tool.call.toolview', key: 'tutor_blueprint' },
         function BoundBlueprintToolView(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
-          return <TutorBlueprintToolView {...props} onOpenBoard={openEmbeddedPanel} />
+          return <TutorBlueprintToolView {...props} onOpenBoard={openReviewBoard} />
+        },
+      ),
+      ctx.slots.register(
+        { name: 'tool.call.toolview', key: 'whiteboard_teach' },
+        function BoundLectureToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
+          return <LectureToolCard {...props} onOpen={() => openBoard('teach')} />
         },
       ),
     ]),
@@ -95,5 +111,5 @@ export function apply(ctx: Context): void {
 
   // 方案 D：可选挂接 uiConversation，将问题卡片与大纲卡片提升为不被回合折叠的 turn 级对话行
   mountQuestionRow(ctx)
-  mountBlueprintRow(ctx, openEmbeddedPanel)
+  mountBlueprintRow(ctx, openReviewBoard)
 }

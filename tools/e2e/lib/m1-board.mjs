@@ -38,56 +38,34 @@ function closeNotice(page) {
 
 export async function startSession(page, persona, signal) {
   const step = (test, label, limit) => until(async () => !await closeNotice(page) && test(), label, signal, limit)
-  const newSession = () => page.eval(() => {
-    const button = [...document.querySelectorAll('button,[role="button"]')].find(el => {
-      if (!el.getClientRects().length) return false
-      const aria = (el.getAttribute('aria-label') || '').trim()
-      const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
-      return /^(New session|New chat|新建对话|新对话|新会话|新建会话)/i.test(aria)
-        || /^(New session|New chat|新建对话|新对话|新会话|新建会话)/i.test(text)
-    })
-    button?.click()
-    return Boolean(button)
-  })
-  await step(async () => await page.eval(() => Boolean(document.querySelector('[data-conversation-content]'))) && newSession(),
-    '新建会话', 60000)
-  // 新会话切换得慢时，点开的白板会被切走，所以没看到白板就隔几秒再点一次入口。
-  // 宿主还没准备好时，「新会话」那一下可能没生效，白板会一直提示先新建对话，这时也隔几秒补点一次。
+  await step(() => page.eval(() => Boolean(document.querySelector('[data-conversation-content]'))), '宿主对话页', 60000)
+  // 从主页开始：选「复习考试」，插件自己新建对话。宿主没准备好时入口可能点不动，隔几秒补点一次。
   let opened = 0
-  const id = await step(async () => {
-    const found = await page.eval((sel, goal, background) => {
-      const root = document.querySelector(sel)
-      if (!root) return null
-      const form = root.querySelector('[data-dt2-form="intake"]')
-      if (!form || !root.dataset.dt2Session) return false
-      for (const [key, value] of Object.entries({ goal, background })) {
-        const input = form.querySelector(`[data-dt2-input="${key}"]`)
+  await step(async () => {
+    const found = await page.eval((topic, background) => {
+      const form = document.querySelector('[data-dt2-root="home"] [data-dt2-form="new-topic"]')
+      if (!form) return false
+      for (const [key, value] of Object.entries({ topic, background })) {
+        const input = form.querySelector(`input[name="${key}"]`)
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
-      return root.dataset.dt2Session
-    }, board, persona.goal, persona.background)
-    if (found === null && Date.now() - opened > 3000) {
-      const clicked = await page.eval(() => {
-        if (!document.querySelector('[data-conversation-content][data-content-phase="hero"]')) return false
-        const panel = [...document.querySelectorAll('button,[role="button"]')].find(el => {
-          if (!el.getClientRects().length) return false
-          return [el.getAttribute('aria-label'), el.title, el.textContent]
-            .some(value => /Diagnostic Tutor|诊断导师/i.test(value || ''))
-        })
-        panel?.click()
-        return Boolean(panel)
+      form.querySelector('input[name="mode"][value="review"]').click()
+      return true
+    }, persona.goal, persona.background)
+    if (!found && Date.now() - opened > 3000) {
+      opened = Date.now()
+      await page.eval(() => {
+        [...document.querySelectorAll('button,[role="button"]')].find(el => el.getClientRects().length
+          && [el.getAttribute('aria-label'), el.title, el.textContent].some(value => /^(Learn|学习)$/.test((value || '').trim())))?.click()
       })
-      if (clicked) opened = Date.now()
     }
-    if (!found && Date.now() - opened > 3000
-      && await page.eval(() => Boolean(document.querySelector('[data-dt2-empty]')?.getClientRects().length))
-      && await newSession()) opened = Date.now()
     return found
-  }, '打开诊断白板并填写开始表单', 60000)
+  }, '打开主页并填写新主题', 60000)
+  await step(() => hit(page, '[data-dt2-action="start-topic"]', true), '点击开始', 20000)
+  const id = await step(() => page.eval(sel => document.querySelector(sel)?.dataset.dt2Session, `[data-dt2-root="embedded"][data-dt2-shown="review"]`),
+    '进入新主题', 30000)
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('会话 ID 无效')
-  await step(() => hit(page, `${board} [data-dt2-session="${id}"] [data-dt2-action="start"], ${board}[data-dt2-session="${id}"] [data-dt2-action="start"]`, true),
-    '点击开始诊断', 20000)
   return id
 }
 

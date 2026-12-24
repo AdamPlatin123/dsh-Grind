@@ -1,0 +1,343 @@
+// @vitest-environment jsdom
+/** 主页、顶栏和模式开关：真实组件配假的宿主和假的接口。 */
+import type { Context } from '@deepseek-ai/cordis'
+import type { ReactElement } from 'react'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { TutorMainPanel } from '../src/client/layout/index.js'
+import { Home } from '../src/client/study/home.js'
+import { createStudyHost, openableSessions } from '../src/client/study/host.js'
+import { bindStudyHost, editDraft, getStudy, loadTopic, NoWorkspaceError, openTopic, resetStudyForTests, showBoard, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { studyText, whenText } from '../src/client/study/text.js'
+import { setLocale } from '../src/client/text.js'
+import type { StudyTopic } from '../src/model/study.js'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const topic = (sessionId: string, title: string, extra: Partial<StudyTopic> = {}): StudyTopic => ({
+  sessionId, title, locale: 'zh', mode: 'teach', lastAt: new Date().toISOString(),
+  teach: { ready: true, finished: false, at: { part: 2, title: '第二段' } }, review: null, ...extra,
+})
+const REVIEW = { phase: 'diagnosing', answered: 3, pending: true } as const
+
+let server: Record<string, StudyTopic>
+let posts: { path: string; body: Record<string, unknown> }[]
+let answers: Record<string, () => { status: number; body: unknown }>
+/** 设了就让读取停在这里，直到调用它。 */
+let hold: Promise<void> | undefined
+
+beforeEach(() => {
+  server = {}; posts = []; answers = {}; hold = undefined
+  setLocale('zh')
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
+    const path = pathname.replace('/diagnostic-tutor/', '')
+    let reply: { status: number; body: unknown } = { status: 200, body: { ok: true, view: null, tutorRunning: false, prompted: true } }
+    if (init?.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>
+      posts.push({ path, body })
+      const id = String(body.sessionId)
+      if (path === 'study/open') {
+        const known = server[id]
+        if (known && body.mode) server[id] = { ...known, mode: body.mode as StudyTopic['mode'] }
+        reply = { status: 200, body: { ok: true, topic: server[id] ?? null } }
+      }
+      if (path === 'lecture/start' && !answers[path]) server[id] = topic(id, String(body.topic), { teach: { ready: false, finished: false } })
+      if (path === 'api/start') server[id] = topic(id, String(body.goal), { mode: 'review', teach: null, review: { phase: 'intake', answered: 0, pending: false } })
+    } else {
+      if (path === 'study/topics') reply = { status: 200, body: { ok: true, topics: Object.values(server) } }
+      if (path === 'study/topic') reply = { status: 200, body: { ok: true, topic: server[searchParams.get('sessionId')!] ?? null } }
+      if (hold) await hold
+    }
+    reply = answers[path]?.() ?? reply
+    return { ok: reply.status < 400, status: reply.status, json: async () => reply.body }
+  })
+  resetStudyForTests()
+})
+
+const cleanup: (() => void)[] = []
+afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.unstubAllGlobals() })
+
+function host(over: Partial<StudyHost> = {}) {
+  const it = {
+    currentSession: vi.fn((): string | undefined => 'now'), isBlank: vi.fn(() => false), openSession: vi.fn<(id: string) => void>(), ready: vi.fn(async () => {}),
+    newSession: vi.fn(async (): Promise<string | undefined> => 'fresh'), showPanel: vi.fn<() => void>(), ...over as object,
+  }
+  cleanup.push(bindStudyHost(it))
+  return it
+}
+async function render(element: ReactElement): Promise<HTMLElement> {
+  const container = document.body.appendChild(document.createElement('div'))
+  const root: Root = createRoot(container)
+  cleanup.push(() => { root.unmount(); container.remove() })
+  await act(async () => { root.render(element) })
+  return container
+}
+const $ = (at: HTMLElement, selector: string): HTMLElement => { const el = at.querySelector<HTMLElement>(selector); if (!el) throw new Error(`no ${selector}`); return el }
+const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() })
+
+describe('home page', () => {
+  it('offers only a new topic on the first visit', async () => {
+    const home = await render(<Home />)
+    expect([...home.querySelectorAll('h2')].map((el) => el.textContent)).toEqual(['开始新的主题'])
+    expect(($(home, '[data-dt2-action="start-topic"]') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('puts the latest topic first, lists the rest, and leaves out conversations that are gone', async () => {
+    server = { b: topic('b', '光合作用', { mode: 'review', review: REVIEW }), a: topic('a', 'CPU 取数'), gone: topic('gone', '已归档') }
+    const home = await render(<Home openable={(id) => id !== 'gone'} />)
+    expect($(home, '.dt2-home-resume').textContent).toContain('光合作用复习考试 · 答了 3 题，有一题等你回答 · 今天')
+    expect([...home.querySelectorAll('[data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数今天 \d\d:\d\d教学 · 讲到第 2 段「第二段」$/)])
+    await act(async () => { setLocale('en') })
+    expect($(home, '.dt2-home-resume').textContent).toContain('Review · 3 answers, one question is waiting for you · today')
+  })
+
+  it('shows eight earlier topics until asked for all', async () => {
+    server = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, topic(`s${i}`, `主题 ${i}`)]))
+    const home = await render(<Home />)
+    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(8)
+    await press($(home, '.dt2-home-all'))
+    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(10)
+  })
+
+  it('says so when the topics cannot be read, and still lets the learner start one', async () => {
+    answers['study/topics'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
+    const home = await render(<Home />)
+    expect($(home, '[role="alert"]').textContent).toBe('学过的主题读不出来。重试')
+    expect(home.querySelector('[data-dt2-form="new-topic"]')).not.toBeNull()
+    delete answers['study/topics']
+    await press($(home, '[role="alert"] button'))
+    expect(home.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('opens an earlier topic in its own conversation', async () => {
+    const it = host()
+    server = { a: topic('a', 'CPU 取数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    await press($(home, '[data-dt2-topic="b"]'))
+    expect(it.openSession).toHaveBeenCalledWith('b')
+    expect(it.showPanel).toHaveBeenCalledAfter(it.openSession)
+    expect(getStudy().place).toBe('study')
+    expect(posts).toEqual([{ path: 'study/open', body: { sessionId: 'b' } }])
+  })
+
+  it('writes dates plainly', () => {
+    const now = new Date(2026, 11, 24, 9, 0)
+    const at = (...parts: [number, number, number, number, number]): string => whenText(studyText('zh'), 'zh', new Date(...parts).toISOString(), now)
+    expect([at(2026, 11, 24, 8, 5), at(2026, 11, 23, 23, 59), at(2026, 10, 2, 8, 0), at(2025, 10, 2, 8, 0)]).toEqual(['今天 08:05', '昨天 23:59', '11月2日', '2025年11月2日'])
+  })
+})
+
+describe('starting a topic', () => {
+  it('teaches in the blank conversation that is already open', async () => {
+    const it = host({ isBlank: vi.fn(() => true) })
+    editDraft({ topic: ' CPU 取数 ', background: '会一点 Python' })
+    await startTopic()
+    expect(it.newSession).not.toHaveBeenCalled()
+    expect(posts).toEqual([{ path: 'lecture/start', body: { sessionId: 'now', topic: 'CPU 取数', background: '会一点 Python', locale: 'zh' } }])
+    expect(getStudy()).toMatchObject({ place: 'study', starting: false, draft: { topic: '', background: '' } })
+    expect(shownMode(getStudy(), 'now')).toBe('teach')
+  })
+
+  it('makes a new conversation when the open one is in use, and passes the review details', async () => {
+    host()
+    editDraft({ mode: 'review', topic: 'HTTP 缓存', purpose: '面试' })
+    await startTopic()
+    expect(posts).toEqual([{ path: 'api/start', body: { sessionId: 'fresh', goal: 'HTTP 缓存', purpose: '面试', locale: 'zh' } }])
+    expect(shownMode(getStudy(), 'fresh')).toBe('review')
+    expect(getStudy().draft.mode).toBe('review')
+  })
+
+  it('does nothing when the learner walked away before the conversation opened', async () => {
+    host({ newSession: vi.fn(async () => undefined) })
+    editDraft({ topic: 'HTTP 缓存' })
+    await startTopic()
+    expect(posts).toEqual([])
+    expect(getStudy()).toMatchObject({ place: 'home', starting: false, draft: { topic: 'HTTP 缓存' } })
+  })
+
+  it('tries again when the host cancels the new conversation while the learner is still here', async () => {
+    const newSession = vi.fn<() => Promise<string | undefined>>().mockResolvedValueOnce(undefined).mockResolvedValue('fresh')
+    host({ newSession })
+    await render(<Home />)
+    await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
+    expect(newSession).toHaveBeenCalledTimes(2)
+    expect(posts.map(({ body }) => body.sessionId)).toEqual(['fresh'])
+  })
+
+  it('stops quietly when the learner leaves while the host is still getting ready', async () => {
+    let ready = (): void => {}
+    const it = host({ ready: () => new Promise<void>((resolve) => { ready = resolve }) })
+    await render(<Home />)
+    editDraft({ topic: 'HTTP 缓存' })
+    const starting = startTopic()
+    await act(async () => { cleanup.pop()!() })
+    ready()
+    await starting
+    expect(it.newSession).not.toHaveBeenCalled()
+    expect(getStudy()).toMatchObject({ starting: false, startError: null })
+  })
+
+  it('says so instead of staying silent when the host keeps cancelling', async () => {
+    host({ newSession: vi.fn(async () => undefined) })
+    const home = await render(<Home />)
+    await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
+    expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
+    expect(posts).toEqual([])
+  })
+
+  it('keeps the text when starting fails, and says why', async () => {
+    host()
+    answers['lecture/start'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
+    const home = await render(<Home />)
+    await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
+    expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
+    expect(($(home, 'input[name="topic"]') as HTMLInputElement).value).toBe('HTTP 缓存')
+    host({ newSession: vi.fn(async () => { throw new NoWorkspaceError() }) })
+    await act(startTopic)
+    expect($(home, '[role="alert"]').textContent).toBe('还没有工作区。先在左栏打开一个文件夹，再回来开始。')
+  })
+
+  it('goes to the topic already in that conversation instead of overwriting it', async () => {
+    host()
+    server.fresh = topic('fresh', '已经在这里的主题')
+    answers['lecture/start'] = () => ({ status: 409, body: { ok: false, error: { code: 'conflict' } } })
+    editDraft({ topic: 'HTTP 缓存' })
+    await startTopic()
+    expect(getStudy()).toMatchObject({ place: 'study', startError: null, draft: { topic: 'HTTP 缓存' } })
+    expect(getStudy().topics.fresh?.title).toBe('已经在这里的主题')
+  })
+
+  it('ignores a second press while the first is still going', async () => {
+    const it = host()
+    editDraft({ topic: 'HTTP 缓存' })
+    await Promise.all([startTopic(), startTopic()])
+    expect(it.newSession).toHaveBeenCalledTimes(1)
+    expect(posts).toHaveLength(1)
+  })
+})
+
+describe('mode switch', () => {
+  it('only shows the start form for a side that was never started', async () => {
+    host()
+    server.now = topic('now', 'CPU 取数')
+    await loadTopic('now')
+    switchMode('now', 'review')
+    expect(shownMode(getStudy(), 'now')).toBe('review')
+    expect(posts).toEqual([])
+    switchMode('now', 'teach')
+    expect(shownMode(getStudy(), 'now')).toBe('teach')
+    expect(posts).toEqual([])
+  })
+
+  it('switches at once and tells the tutor side; a slower read cannot undo it', async () => {
+    host()
+    server.now = topic('now', 'CPU 取数', { review: REVIEW })
+    await loadTopic('now')
+    let release = (): void => {}
+    hold = new Promise((resolve) => { release = resolve })
+    const slow = loadTopic('now')
+    switchMode('now', 'review')
+    expect(shownMode(getStudy(), 'now')).toBe('review')
+    release()
+    await slow
+    expect(posts).toEqual([{ path: 'study/open', body: { sessionId: 'now', mode: 'review' } }])
+    expect(shownMode(getStudy(), 'now')).toBe('review')
+  })
+
+  it('goes back to the real mode when the switch was not accepted', async () => {
+    host()
+    server.now = topic('now', 'CPU 取数', { review: REVIEW })
+    await loadTopic('now')
+    answers['study/open'] = () => { server.now = { ...server.now!, mode: 'teach' }; return { status: 500, body: { ok: false } } }
+    switchMode('now', 'review')
+    await vi.waitFor(() => expect(shownMode(getStudy(), 'now')).toBe('teach'))
+  })
+
+  it('opens the side a chat card belongs to', async () => {
+    const it = host()
+    server.now = topic('now', 'CPU 取数', { review: REVIEW })
+    showBoard('review')
+    await vi.waitFor(() => expect(shownMode(getStudy(), 'now')).toBe('review'))
+    expect(it.showPanel).toHaveBeenCalled()
+  })
+})
+
+describe('main panel', () => {
+  const panel = (key: string): ReactElement => (
+    <TutorMainPanel
+      uiSession={{ adapter: { current: { getSnapshot: () => ({ key }), subscribe: () => () => {} } } }}
+      renderSlot={((slot: string) => <i>{slot}</i>) as never} SessionProvider={(({ children }: { children: ReactElement }) => children) as never}
+    />
+  )
+  it('shows the topic with both modes on top, and the way home', async () => {
+    host()
+    server.now = topic('now', 'CPU 取数', { review: REVIEW })
+    const at = await render(panel('now'))
+    expect($(at, '[data-dt2-root]').dataset.dt2Root).toBe('home')
+    await act(async () => { openTopic('now') })
+    expect($(at, '[data-dt2-root]').dataset).toMatchObject({ dt2Root: 'embedded', dt2Shown: 'teach', dt2Session: 'now' })
+    expect($(at, 'h1').textContent).toBe('CPU 取数')
+    await press($(at, '[data-dt2-mode="review"]'))
+    expect($(at, '[data-dt2-mode="review"]').getAttribute('aria-pressed')).toBe('true')
+    expect($(at, '[data-dt2-root]').dataset.dt2Shown).toBe('review')
+    await press($(at, '[data-dt2-action="home"]'))
+    expect($(at, '[data-dt2-root]').dataset.dt2Root).toBe('home')
+  })
+  it('shows the home page in an ordinary conversation', async () => {
+    host()
+    resetStudyForTests({ place: 'study' })
+    expect($(await render(panel('plain')), '[data-dt2-root]').dataset.dt2Root).toBe('home')
+  })
+})
+
+describe('host services', () => {
+  const list = <T,>(value: T) => ({ getSnapshot: () => value, subscribe: vi.fn(() => vi.fn()) })
+  const context = (services: Record<string, unknown>): Context => ({ get: (name: string) => services[name] }) as never
+  const uiSession = { adapter: { current: list({ key: 'now' }) } }
+  const workspaces = { list: list({ items: [{ workspaceId: 'w1', sessionIds: ['x'] }, { workspaceId: 'w2', sessionIds: ['now'] }], archivedSessionIds: ['old'] }) }
+
+  it('makes the new conversation in the current workspace and brings the panel back', async () => {
+    const showPanel = vi.fn()
+    const openWorkspace = vi.fn(async (_id: string, before: (id: string) => void) => { before('fresh') })
+    expect(await createStudyHost(context({ uiSession, workspaces, uiWorkspace: { openWorkspace } }), showPanel).newSession()).toBe('fresh')
+    expect(openWorkspace).toHaveBeenCalledWith('w2', expect.any(Function))
+    expect(showPanel).toHaveBeenCalledAfter(openWorkspace)
+  })
+  it('stays out of the way when the host dropped the navigation, and needs a workspace', async () => {
+    const showPanel = vi.fn()
+    expect(await createStudyHost(context({ uiSession, workspaces, uiWorkspace: { openWorkspace: async () => {} } }), showPanel).newSession()).toBeUndefined()
+    expect(showPanel).not.toHaveBeenCalled()
+    await expect(createStudyHost(context({}), showPanel).newSession()).rejects.toThrow(NoWorkspaceError)
+  })
+  it('waits for the host to list a workspace, but not forever', async () => {
+    vi.useFakeTimers()
+    cleanup.push(() => { vi.useRealTimers() })
+    let items: unknown[] = []
+    let changed = (): void => {}
+    const late = { getSnapshot: () => ({ phase: 'ready', items, archivedSessionIds: [] }), subscribe: (listener: () => void) => { changed = listener; return () => {} } }
+    const wait = () => {
+      const done = vi.fn()
+      void createStudyHost(context({ workspaces: { list: late }, sessions: { list: list({ phase: 'ready', byId: {} }) } }), () => {}).ready().then(done)
+      return done
+    }
+    const first = wait()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(first).not.toHaveBeenCalled()
+    items = [{ workspaceId: 'w1', sessionIds: [] }]
+    changed()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(first).toHaveBeenCalled()
+    items = []
+    const second = wait()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(second).toHaveBeenCalled()
+  })
+  it('knows which conversations can still be opened', () => {
+    const openable = (phase: string) => openableSessions(context({ workspaces, sessions: { list: list({ phase, byId: { now: {}, old: {} } }) } }))
+    expect(['now', 'old', 'deleted'].map(openable('ready').has)).toEqual([true, false, false])
+    expect(openable('loading').has('deleted')).toBe(true)
+  })
+})

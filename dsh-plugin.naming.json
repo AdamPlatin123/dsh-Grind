@@ -22,7 +22,8 @@
       "tutor_map",
       "tutor_ask",
       "tutor_judge",
-      "tutor_blueprint"
+      "tutor_blueprint",
+      "whiteboard_teach"
     ],
     "commands": [],
     "skills": [],

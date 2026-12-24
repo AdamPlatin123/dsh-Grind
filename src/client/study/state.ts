@@ -1,0 +1,225 @@
+/**
+ * 主页和模式开关的共享状态：现在在主页还是在某个主题里、学过哪些主题、每个主题是哪种模式。
+ *
+ * - 面板可能随宿主切换对话重新挂载，所以没写完的表单和「正在开始」也放在这里，不放在组件里。
+ * - 主题内容都由宿主端给出，这里只缓存。写操作发出后，先前发出的读取作废重读，不会把开关拨回去。
+ */
+import { useSyncExternalStore } from 'react'
+
+import type { StudyMode, StudyTopic } from '../../model/study.js'
+import { startGoal } from '../data.js'
+import { httpApi } from '../lecture/api.js'
+import { ApiError, post, request } from '../request.js'
+import { getLocale } from '../text.js'
+
+/** 宿主提供的动作，由 `host.ts` 接上。 */
+export interface StudyHost {
+  currentSession(): string | undefined
+  /** 还没说过话的空白对话。 */
+  isBlank(sessionId: string): boolean
+  openSession(sessionId: string): void
+  /** 等宿主读完工作区和对话列表，等太久就先放行。 */
+  ready(): Promise<void>
+  /** 新建对话并切过去。中途被别的切换顶掉就返回 undefined。 */
+  newSession(): Promise<string | undefined>
+  showPanel(): void
+}
+export class NoWorkspaceError extends Error {}
+
+export interface Draft {
+  readonly mode: StudyMode
+  readonly topic: string
+  readonly background: string
+  readonly purpose: string
+  readonly targetLevel: string
+  readonly timeBudget: string
+}
+export interface StudyState {
+  readonly place: 'home' | 'study'
+  /** 对话编号对应的主题。null 是普通对话，没有这一项是还没读过。 */
+  readonly topics: Readonly<Record<string, StudyTopic | null>>
+  /** 主页列表的顺序，null 是还没读过。 */
+  readonly order: readonly string[] | null
+  readonly failed: boolean
+  /** 点了还没开过的那种模式：先看它的开始表单，导师不受影响。 */
+  readonly peek: { readonly sessionId: string; readonly mode: StudyMode } | null
+  readonly draft: Draft
+  readonly starting: boolean
+  readonly startError: 'failed' | 'no-workspace' | null
+}
+
+const EMPTY_DRAFT: Draft = { mode: 'teach', topic: '', background: '', purpose: '', targetLevel: '', timeBudget: '' }
+const INITIAL: StudyState = {
+  place: 'home', topics: {}, order: null, failed: false, peek: null, draft: EMPTY_DRAFT, starting: false, startError: null,
+}
+
+let state = INITIAL
+let host: StudyHost | undefined
+let writes = 0
+let homesShown = 0
+const listeners = new Set<() => void>()
+
+function patch(next: Partial<StudyState>): void {
+  state = { ...state, ...next }
+  for (const listener of [...listeners]) listener()
+}
+const putTopic = (sessionId: string, topic: StudyTopic | null): void => patch({ topics: { ...state.topics, [sessionId]: topic } })
+
+export const getStudy = (): StudyState => state
+export function useStudy(): StudyState {
+  return useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, getStudy, getStudy)
+}
+/** 这个对话现在该显示哪一边；还没读到或是普通对话时没有。 */
+export function shownMode({ topics, peek }: StudyState, sessionId: string): StudyMode | undefined {
+  return peek?.sessionId === sessionId ? peek.mode : topics[sessionId]?.mode
+}
+
+/** 主页在屏幕上时登记着。宿主一换到别的页面，主页就会卸载。 */
+export function homeShown(): () => void {
+  homesShown += 1
+  return () => { homesShown -= 1 }
+}
+
+export function bindStudyHost(next: StudyHost): () => void {
+  host = next
+  return () => { if (host === next) host = undefined }
+}
+
+/* ------------------------------------------------------------- 读取 */
+
+async function read<T>(path: string, apply: (reply: T) => void): Promise<void> {
+  try {
+    let seen: number
+    let reply: T
+    do {
+      seen = writes
+      reply = await request<T>(path, undefined, 'study')
+    } while (seen !== writes)
+    apply(reply)
+  } catch {
+    patch({ failed: true })
+  }
+}
+
+export const loadTopics = (): Promise<void> => read<{ topics: StudyTopic[] }>('/topics', ({ topics }) => {
+  patch({ failed: false, order: topics.map(({ sessionId }) => sessionId), topics: { ...state.topics, ...Object.fromEntries(topics.map((topic) => [topic.sessionId, topic])) } })
+})
+export const loadTopic = (sessionId: string): Promise<void> =>
+  read<{ topic: StudyTopic | null }>(`/topic?sessionId=${encodeURIComponent(sessionId)}`, ({ topic }) => {
+    patch({ failed: false })
+    putTopic(sessionId, topic)
+  })
+
+/* ------------------------------------------------------------- 走动 */
+
+export function goHome(): void {
+  patch({ place: 'home', peek: null })
+  void loadTopics()
+}
+
+/** 告诉宿主端打开了哪个主题、用哪种模式。先在界面上生效，失败就重读实际情况。 */
+function enter(sessionId: string, mode?: StudyMode): void {
+  const seen = (writes += 1)
+  const topic = state.topics[sessionId]
+  if (topic && mode && topic.mode !== mode) putTopic(sessionId, { ...topic, mode })
+  post<{ topic: StudyTopic | null }>('/open', { sessionId, ...(mode ? { mode } : {}) }, 'study').then(
+    (reply) => { if (seen === writes) putTopic(sessionId, reply.topic) },
+    () => { void loadTopic(sessionId) },
+  )
+}
+
+export function openTopic(sessionId: string): void {
+  patch({ place: 'study', peek: null })
+  enter(sessionId)
+  if (host?.currentSession() !== sessionId) host?.openSession(sessionId)
+  host?.showPanel()
+}
+
+/** 切换模式。那一边还没开过，就只显示它的开始表单。 */
+export function switchMode(sessionId: string, mode: StudyMode): void {
+  const topic = state.topics[sessionId]
+  if (!topic) return
+  if (topic[mode] === null) return patch({ peek: { sessionId, mode } })
+  patch({ peek: null })
+  if (topic.mode !== mode) enter(sessionId, mode)
+}
+
+/** 从对话里的卡片打开白板，显示卡片所属的那一边。 */
+export function showBoard(mode: StudyMode): void {
+  patch({ place: 'study' })
+  const sessionId = host?.currentSession()
+  if (sessionId) void loadTopic(sessionId).then(() => switchMode(sessionId, mode))
+  host?.showPanel()
+}
+
+/** 某一边刚开始：收起表单，读回最新的主题。 */
+export function topicStarted(sessionId: string): Promise<void> {
+  writes += 1
+  patch({ peek: null })
+  return loadTopic(sessionId)
+}
+
+/* ------------------------------------------------------------- 开始新的主题 */
+
+export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...state.draft, ...change }, startError: null })
+
+async function freshSession(target: StudyHost): Promise<string | undefined> {
+  const current = target.currentSession()
+  if (current && target.isBlank(current)) {
+    await loadTopic(current)
+    if (state.topics[current] === null) return current
+  }
+  return target.newSession()
+}
+
+/**
+ * 宿主刚打开时会恢复上次的对话，可能顶掉我们的新建（rc.5 `restoreSelection` → `layout.beginNavigation`），也不报错。
+ * 主页还在屏幕上，说明学习者没走，就再来一次；人已经去了别处才安静停下。
+ */
+async function settleSession(target: StudyHost): Promise<string | undefined> {
+  const fromHome = homesShown > 0
+  await target.ready()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (fromHome && homesShown === 0) return undefined
+    const sessionId = await freshSession(target)
+    if (sessionId !== undefined || !fromHome) return sessionId
+  }
+  throw new Error('the host kept cancelling the new conversation')
+}
+
+export async function startTopic(): Promise<void> {
+  const { draft, starting } = state
+  const topic = draft.topic.trim()
+  if (!host || starting || !topic) return
+  patch({ starting: true, startError: null })
+  let sessionId: string | undefined
+  try {
+    sessionId = await settleSession(host)
+    if (sessionId === undefined) return
+    const locale = getLocale()
+    const given = (key: 'background' | 'purpose' | 'targetLevel' | 'timeBudget'): Record<string, string> => {
+      const text = draft[key].trim()
+      return text ? { [key]: text } : {}
+    }
+    if (draft.mode === 'teach') await httpApi(sessionId).start({ topic, locale, ...given('background') })
+    else await startGoal({ sessionId, goal: topic, locale, intake: { ...given('background'), ...given('purpose'), ...given('targetLevel'), ...given('timeBudget') } })
+    await topicStarted(sessionId)
+    patch({ place: 'study', draft: { ...EMPTY_DRAFT, mode: draft.mode } })
+  } catch (error) {
+    // 宿主重用了一个空白对话，里面已经有没开始的主题：先带学习者去看它，写好的内容留着
+    if (sessionId !== undefined && error instanceof ApiError && error.code === 'conflict') {
+      await topicStarted(sessionId)
+      patch({ place: 'study' })
+    } else {
+      patch({ startError: error instanceof NoWorkspaceError ? 'no-workspace' : 'failed' })
+    }
+  } finally {
+    patch({ starting: false })
+  }
+}
+
+/** 测试用：回到刚打开的样子。 */
+export function resetStudyForTests(next: Partial<StudyState> = {}): void {
+  writes = 0
+  patch({ ...INITIAL, ...next })
+}

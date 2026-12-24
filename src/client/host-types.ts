@@ -8,7 +8,7 @@
  *     rc.5 asar:722491-722503, 775447-775451; dsh-client-ui-tool/src/client/apply.ts:42
  * - dsh-api-session-controller (`sessions.list`, `sessions.retain`, `useSessions`):
  *     rc.5 asar:411819, 411999-412024
- * - dsh-client-ui-workspace (`uiWorkspace.startSession`, `uiWorkspace.openSession`):
+ * - dsh-client-ui-workspace (`uiWorkspace.openWorkspace`, `uiWorkspace.openSession`):
  *     rc.5 asar:752354-752382
  * - dsh-client-ui-session (`uiSession.adapter.current`, `useSession`):
  *     rc.5 asar:596346-596360, 611316-611325, 611610-611625
@@ -23,7 +23,7 @@ export interface HostInputActions {
   submit?(): void
 }
 
-export type UseBoardProjection = (key: 'dtutor') => number | undefined
+export type UseBoardProjection = (key: 'dtutor' | 'wblecture') => number | undefined
 
 export interface HostSessionSnapshot {
   readonly blank?: boolean
@@ -64,8 +64,8 @@ export interface HostLocaleService {
 }
 
 export interface HostUiWorkspaceService {
-  startSession?(): void
   openSession?(sessionId: string): void
+  openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void): Promise<void>
 }
 
 /** 白板子插槽的 owner 属性。 */

@@ -1,0 +1,173 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+
+import { Context } from '@deepseek-ai/cordis'
+import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+import Storage from '@deepseek-ai/dsh-storage'
+import * as storageDomain from '@deepseek-ai/dsh-storage-domain'
+import * as storageJson from '@deepseek-ai/dsh-storage-json'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import Tools, { type ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { ANSWER, LESSON } from './lesson.js'
+import { API_PREFIX, createHandler } from '../../src/host/lecture/http.js'
+import { openLectureStore } from '../../src/host/lecture/store.js'
+import { createRegistry, TOOL_NAME } from '../../src/host/lecture/tools.js'
+import { nextHint } from '../../src/model/lecture/guide.js'
+import type { LectureView } from '../../src/model/lecture/types.js'
+
+const dirs: string[] = []
+const contexts: Context[] = []
+afterEach(async () => {
+  while (contexts.length) await contexts.pop()!.fiber.dispose()
+  while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true })
+})
+
+async function host(dir?: string) {
+  const root = dir ?? await mkdtemp(join(tmpdir(), 'wblecture-test-'))
+  if (!dir) dirs.push(root)
+  const ctx = new Context()
+  contexts.push(ctx)
+  await ctx.plugin(Storage)
+  await ctx.plugin(storageJson, { root })
+  await ctx.plugin(storageDomain, { backend: 'json' })
+  const store = await openLectureStore(ctx.storageDomain)
+  ctx.effect(() => () => store.close())
+  ctx.provide('sessionProjections', { register: () => {} })
+  await ctx.plugin(AgentRegistry)
+  await ctx.plugin(SystemPrompt, {})
+  await ctx.plugin(Tools, {})
+  ctx.tools.setRoot(new NativeToolRegistry())
+  const registry = createRegistry(ctx, store)
+  const agent = { id: 'sess-1', session: { id: 'sess-1' } } as unknown as Agent
+  await ctx.agents.register(agent)
+  const woken: string[] = []
+  let running = false
+  const handler = createHandler({ store, wake: (_id, text) => { woken.push(text); return { prompted: true } }, running: () => running })
+  const call = async (path: string, body?: unknown, peer: unknown = {}): Promise<{ status: number; body: { ok: boolean; view: LectureView; tutorRunning: boolean; error?: { code: string } } }> => {
+    const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]), { method: body === undefined ? 'GET' : 'POST', url: `${API_PREFIX}${path}` }) as unknown as IncomingMessage
+    const out = { statusCode: 0, text: '', setHeader() {}, end(text: string) { this.text = text } }
+    await handler(req, out as unknown as ServerResponse, peer ?? undefined)
+    return { status: out.statusCode, body: JSON.parse(out.text) }
+  }
+  const teach = (args: unknown): Promise<Record<string, unknown>> => {
+    const tool = registry.getAll(agent as never)[0]
+    if (!tool) throw new Error('tool hidden')
+    return tool.execute(args as never, { agent } as unknown as ToolRunContext) as Promise<Record<string, unknown>>
+  }
+  return { root, ctx, store, registry, agent, call, teach, woken, setRunning: (on: boolean) => { running = on } }
+}
+const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
+
+describe('宿主端', () => {
+  it('没开课的会话看不到工具，开课后才有', async () => {
+    const { registry, agent, call } = await host()
+    expect(registry.getAll(agent as never)).toEqual([])
+    expect((await call('/start', start)).body.view.lecture.topic).toBe('总线')
+    expect(registry.getAll(agent as never).map((t) => t.name)).toEqual([TOOL_NAME])
+  })
+  it('没登录一律拒绝；坏输入、未知路径、重复开课各有明确的错误', async () => {
+    const { call } = await host()
+    expect((await call('/start', start, null)).status).toBe(401)
+    expect((await call('/start', { ...start, sessionId: '../../etc' })).status).toBe(400)
+    expect((await call('/start', '{oops')).status).toBe(400)
+    expect((await call('/start', { ...start, topic: 'x'.repeat(40_000) })).status).toBe(400)
+    expect((await call('/nope', {})).status).toBe(404)
+    expect((await call('/constructor', {})).status).toBe(404)
+    expect((await call('/start')).status).toBe(405)
+    expect((await call('/question', { sessionId: 'nobody', text: '喂' })).status).toBe(404)
+    await call('/start', start)
+    expect((await call('/start', start)).status).toBe(409)
+  })
+  it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
+    const { call, teach, woken } = await host()
+    await call('/start', start)
+    expect(woken).toEqual(['我想学「总线」。请开始在白板上讲。'])
+    await expect(teach(ANSWER)).rejects.toThrow(/has not started/)
+    const [one, two] = LESSON
+    const intro = await teach({ kind: 'lesson', title: '开场', steps: [{ say: '先看个大概。' }, { say: '马上开始。' }] })
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(intro.part), step: 0 } })
+    expect(woken.at(-1)).toContain('请接着准备下一段')
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(intro.part), step: 1 } })
+    expect(woken).toHaveLength(2)
+    const first = await teach(one)
+    expect(first).toMatchObject({ ok: true, steps: 7 })
+    const id = String(first.part)
+    // 这一段以提问结尾，先等回答，不急着备下一段
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: id, step: 1 } })
+    expect(woken).toHaveLength(2)
+    await call('/question', { sessionId: 'sess-1', text: '为什么先发地址？' })
+    expect(woken.at(-1)).toContain('为什么先发地址？')
+    const answer = await teach(ANSWER)
+    const anchored = await call('/anchor', { sessionId: 'sess-1', segmentId: String(answer.part), anchor: `${id}:1` })
+    expect(anchored.body.view.segments.at(-1)).toMatchObject({ kind: 'answer', anchor: `${id}:1` })
+    const replied = await call('/reply', { sessionId: 'sess-1', segmentId: id, text: '要来回一趟' })
+    expect(replied.body.view.segments[1]!.reply).toBe('要来回一趟')
+    expect(woken.at(-1)).toContain('要来回一趟')
+    expect(await teach(two)).toMatchObject({ ok: true })
+  })
+  it('同一个回答只回应一次：接在下一段开头，或者讲完后单独回应', async () => {
+    // 真模型试讲时，最后一段已经回应过，又多发了一段内容重复的回答
+    const { call, teach } = await host()
+    await call('/start', start)
+    const [one, two] = LESSON
+    const first = String((await teach(one)).part)
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: first, step: 6 } })
+    await call('/question', { sessionId: 'sess-1', text: '为什么？' })
+    await teach(ANSWER)
+    // 作答之前的插话回答不算回应
+    const owed = await call('/reply', { sessionId: 'sess-1', segmentId: first, text: '答错了' })
+    expect(nextHint(owed.body.view)).toMatch(new RegExp(`next lesson part.*answer to ${first}`))
+    const closing = await teach({ ...two, last: true })
+    expect(closing.next).toMatch(/^Stop now\..*responded to/)
+  })
+  it('讲完以后才作答，叫导师单独回应一次', async () => {
+    const { call, teach } = await host()
+    await call('/start', start)
+    const only = String((await teach({ ...LESSON[0], last: true })).part)
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: only, step: 6 } })
+    const replied = await call('/reply', { sessionId: 'sess-1', segmentId: only, text: '答案' })
+    expect(nextHint(replied.body.view)).toMatch(/one kind "answer"/)
+    expect((await teach(ANSWER)).next).toMatch(/^Stop now\./)
+    expect((await call(`/state?sessionId=sess-1`)).body.view.segments).toHaveLength(2)
+  })
+  it('导师正在忙时不重复叫它', async () => {
+    const { call, teach, woken, setRunning } = await host()
+    await call('/start', start)
+    const { part } = await teach(LESSON[0])
+    setRunning(true)
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(part), step: 0 } })
+    expect(woken).toHaveLength(1)
+  })
+  it('写错两次退回并说明，第三次去掉画不出来的动作', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    const bad = { kind: 'lesson', title: '坏的', steps: [{ say: '写', do: { type: 'write', id: 'a', text: '地址' } }, { say: '圈', do: { type: 'mark', target: 'a', snippet: '数据', style: 'circle' } }] }
+    await expect(teach(bad)).rejects.toThrow(/step 2: snippet "数据" is not in "a"/)
+    await expect(teach(bad)).rejects.toThrow(/nothing was shown/)
+    expect(store.view('sess-1')!.segments).toEqual([])
+    expect(await teach(bad)).toMatchObject({ ok: true, droppedActions: [2] })
+    expect(store.view('sess-1')!.segments[0]!.steps[1]).toEqual({ say: '圈' })
+  })
+  it('弱模型把嵌套内容写成 JSON 字符串，也能读懂', async () => {
+    const { call, teach } = await host()
+    await call('/start', start)
+    expect(await teach({ kind: 'lesson', title: '甲', steps: JSON.stringify([{ say: '写', do: JSON.stringify({ type: 'write', id: 'a', text: '好' }) }, { say: '完', do: null }]) })).toMatchObject({ ok: true, steps: 2 })
+  })
+  it('重启后课和进度都在', async () => {
+    const a = await host()
+    await a.call('/start', start)
+    const { part } = await a.teach(LESSON[0])
+    await a.call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(part), step: 3 } })
+    await contexts.pop()!.fiber.dispose()
+    const b = await host(a.root)
+    const { view } = (await b.call('/state?sessionId=sess-1')).body
+    expect(view.lecture.cursor).toEqual({ segmentId: part, step: 3 })
+    expect(view.segments[0]!.steps).toHaveLength(7)
+  })
+})

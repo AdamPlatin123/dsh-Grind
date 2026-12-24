@@ -1,0 +1,134 @@
+/** 讲课记录的存储：每个会话一堂课，每段课一条记录。写操作排队执行，不会互相覆盖。 */
+import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
+import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+
+import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
+import { progressOf } from '../../model/lecture/guide.js'
+import type { Cursor, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
+
+export const DOMAIN_NAME = 'wblecture'
+const domainDef = defineDomain({
+  name: DOMAIN_NAME,
+  version: 1,
+  layout: 'per-record',
+  invalidRecords: 'backup-and-skip',
+  tables: {
+    lectures: domainTable<string, Lecture>(LectureSchema),
+    segments: domainTable<string, Segment>(SegmentSchema),
+  },
+})
+type LectureDomain = Domain<typeof domainDef>
+
+export class LectureError extends Error {
+  constructor(readonly code: 'not-found' | 'conflict' | 'invalid-input', message: string) { super(message) }
+}
+const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
+
+export class LectureStore {
+  #queue: Promise<unknown> = Promise.resolve()
+  constructor(private readonly domain: LectureDomain) {}
+
+  close(): Promise<void> { return this.domain.close() }
+
+  #write<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(task, task)
+    this.#queue = run.catch(() => undefined)
+    return run
+  }
+
+  has(sessionId: string): boolean { return this.domain.table('lectures').get(sessionId) !== undefined }
+
+  sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id) }
+
+  view(sessionId: string): LectureView | undefined {
+    const lecture = this.domain.table('lectures').get(sessionId)
+    if (!lecture) return undefined
+    const segments: Segment[] = []
+    for (const [, segment] of this.domain.table('segments').entries()) if (segment.sessionId === sessionId) segments.push(segment)
+    return { lecture, segments: segments.sort((a, b) => a.seq - b.seq) }
+  }
+
+  need(sessionId: string): LectureView {
+    const view = this.view(sessionId)
+    if (!view) throw new LectureError('not-found', 'this conversation has no lecture')
+    return view
+  }
+
+  start(input: { sessionId: string; topic: string; background?: string | undefined; locale: Locale }): Promise<LectureView> {
+    return this.#write(async () => {
+      if (this.has(input.sessionId)) throw new LectureError('conflict', 'this conversation already has a lecture')
+      const lecture: Lecture = {
+        v: 1, sessionId: input.sessionId, topic: input.topic, locale: input.locale, createdAt: new Date().toISOString(),
+        ...(input.background ? { background: input.background } : {}),
+      }
+      await this.domain.table('lectures').put(input.sessionId, lecture)
+      return this.need(input.sessionId)
+    })
+  }
+
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+    return this.#write(async () => {
+      const before = this.need(sessionId)
+      const table = this.domain.table('segments')
+      // 推倒重排只作废还没开讲的课，讲过的留在板上
+      const discarded = input.replan ? progressOf(before).ahead : []
+      for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
+      const seq = (before.segments.at(-1)?.seq ?? 0) + 1
+      const segment: Segment = {
+        v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
+        ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
+      }
+      await table.put(segmentKey(sessionId, segment.id), segment)
+      return { segment, view: this.need(sessionId), discarded: discarded.map(({ id }) => id) }
+    })
+  }
+
+  #patchLecture(sessionId: string, patch: Partial<Lecture>): Promise<LectureView> {
+    return this.#write(async () => {
+      const { lecture } = this.need(sessionId)
+      await this.domain.table('lectures').put(sessionId, { ...lecture, ...patch })
+      return this.need(sessionId)
+    })
+  }
+
+  #patchSegment(sessionId: string, id: string, patch: (segment: Segment) => Partial<Segment>): Promise<LectureView> {
+    return this.#write(async () => {
+      const segment = this.need(sessionId).segments.find((s) => s.id === id)
+      if (!segment) throw new LectureError('not-found', `no part "${id}"`)
+      await this.domain.table('segments').put(segmentKey(sessionId, id), { ...segment, ...patch(segment) })
+      return this.need(sessionId)
+    })
+  }
+
+  setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
+    const segment = this.need(sessionId).segments.find((s) => s.id === cursor.segmentId)
+    if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
+    return this.#patchLecture(sessionId, { cursor })
+  }
+
+  markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
+
+  /** 回答接在哪一步后面，由先看到它的界面定，之后不再改。 */
+  setAnchor(sessionId: string, id: string, anchor: string): Promise<LectureView> {
+    return this.#patchSegment(sessionId, id, (segment) => {
+      if (segment.kind !== 'answer') throw new LectureError('invalid-input', 'only answers have an anchor')
+      const host = this.need(sessionId).segments.find((s) => anchor.startsWith(`${s.id}:`))
+      // 只能接在更早的段落后面，不会绕成圈
+      if (!host || host.seq >= segment.seq) throw new LectureError('invalid-input', 'the anchor must be an earlier step')
+      return segment.anchor === undefined ? { anchor } : {}
+    })
+  }
+
+  setReply(sessionId: string, id: string, reply: string | null): Promise<LectureView> {
+    const repliedAfter = Math.max(...this.need(sessionId).segments.map(({ seq }) => seq))
+    return this.#patchSegment(sessionId, id, (segment) => {
+      if (segment.steps.at(-1)?.do?.type !== 'ask') throw new LectureError('invalid-input', 'this part has no question')
+      if (segment.reply !== undefined) throw new LectureError('conflict', 'this question is already answered')
+      return { reply, repliedAfter }
+    })
+  }
+}
+
+export async function openLectureStore(facility: DomainFacility): Promise<LectureStore> {
+  return new LectureStore(await facility.open(domainDef))
+}

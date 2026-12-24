@@ -1,13 +1,25 @@
 # Diagnostic Tutor for DeepSeek Harness
 
-Diagnostic Tutor is a DeepSeek Harness (DSH) plugin that asks one question at a time and adapts the next question to your answer.
-The whiteboard shows the answers behind each assessment and explains the tutor’s reasoning.
+Diagnostic Tutor is a learning plugin for DeepSeek Harness (DSH) with two modes.
+In Teach mode the tutor talks you through a topic while writing on a whiteboard, and you can interrupt at any time.
+In Review mode it asks one question at a time, adapts the next question to your answer, and shows the answers behind each assessment.
 
 ## 怎么用
 
-「诊断导师」是 DeepSeek Harness（DSH）的学习诊断插件。
-在 DSH 里新建或打开一个对话，进入「诊断导师」，写下学习目标，点「开始诊断」。
-你也可以填上已有基础、学习目的和时间预算。
+点 DSH 左栏的「学习」，先到主页。主页可以接着上次学、开始新的主题，也可以打开以前学过的。
+写下想学什么，选「教学」或「复习考试」，点「开始」，插件会新建一个对话。
+进入主题后，顶部的开关随时可以换模式，左边是白板，右边是和导师的对话。
+
+### 教学
+
+导师备好一段课，边讲边在白板上写字、画图、画函数曲线。
+你可以暂停、快进、调语速，也可以随时「打断提问」。导师在白板上回答，答完接着刚才的地方讲。
+讲到一半导师会出题问你，答完再继续。
+
+### 复习考试
+
+目前是诊断和学习路线，还没有正式的考试规则。
+你可以填上已有基础、学习目的和时间预算。
 
 导师一次问一道诊断题，根据你的回答决定下一题。
 你可以直接在对话里回答，遇到选择题也可以点选项。
@@ -21,6 +33,7 @@ The whiteboard shows the answers behind each assessment and explains the tutor�
 `2.0.0` 正在开发中，尚未发布。
 
 - **M1 已完成**。从学习目标到自适应提问，再到带证据的白板，已在桌面版 DSH `0.3.0-rc.2` 上实测。
+- **两种模式和主页**。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并进来作为教学模式。两种模式还没有互相衔接，比如答错了回去听一段、讲完了考一考。
 - **M2 开发中**。宿主端与前端界面已实现导师起草学习蓝图、白板大纲表格编辑、版本历史、请导师重排、学习者确认和对话内大纲卡片，待端到端实测验收。
 
 npm 上的 `dsh-diagnostic-tutor@1.1.0` 是旧版 v1，源码见 `v1.1.0` 标签。
@@ -39,6 +52,8 @@ pnpm build
 
 在 DSH 的「插件」页用 `link:<本仓库路径>` 安装，把 `<本仓库路径>` 换成仓库根目录的绝对路径。
 修改代码后，重新运行 `pnpm build`，再重启 DSH。
+
+装过 `dsh-whiteboard-lecture` 的，先把它卸掉再装这个版本。两个插件用的是同一份讲课数据，不能同时装；卸掉以后，以前的课还在。
 
 ## 开发命令
 
@@ -79,9 +94,26 @@ DTUTOR_E2E_ROOT=/tmp/dtutor-fallback sh tools/e2e/run-m1.sh --mock --persona nov
 每次需要一个尚不存在的隔离目录，默认为 `/tmp/dtutor-m1`。
 再次运行时可用 `DTUTOR_E2E_ROOT` 指定 `/tmp` 下的新目录，详见 [M1 与 M2 测试说明](tools/e2e/README-m1.md)。
 
+#### 主页和两种模式
+
+先启动隔离宿主，再在另一个终端走一遍：开课、切换模式、打断提问、接着学、深色和窄窗口。
+脚本也核对导师每次实际拿到的是哪套工具和规则。
+
+```sh
+DTUTOR_E2E_ROOT=/tmp/dtutor-learn sh tools/e2e/run-m1.sh --mock
+DTUTOR_E2E_ROOT=/tmp/dtutor-learn node tools/e2e/learn-walk.mjs
+```
+
 ## 数据
 
-学习目标、知识点地图、问答记录和各版学习蓝图保存在 DSH 的插件存储域 `dtutor` 下。
+插件在 DSH 的存储里用三个域：
+
+| 域 | 内容 |
+| --- | --- |
+| `dtutor` | 学习目标、知识点地图、问答记录、各版学习蓝图 |
+| `wblecture` | 白板课的每一段、讲到哪一步、你的提问和回答 |
+| `dtstudy` | 每个对话现在是哪种模式、上次什么时候学的 |
+
 v2 与 v1 的数据不兼容，也不会迁移 v1 数据。
 
 ## 文档

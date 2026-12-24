@@ -43,7 +43,7 @@ export default defineConfig({
   sourcemap: true,
   clean: false,
   // `deps.neverBundle` is the current spelling of the old `external` option.
-  deps: { neverBundle: CLIENT_EXTERNALS },
+  deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
   outputOptions: {
     entryFileNames: 'client.js',
     banner: "window.__ModuleLoader__.load({ id: 'dsh-diagnostic-tutor', factory: (require) => {",

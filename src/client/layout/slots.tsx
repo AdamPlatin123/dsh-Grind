@@ -1,6 +1,6 @@
 /**
  * 工作区插槽注册（从 `client/index.tsx` 拆出，使入口保持简短清晰）：
- * 左栏图标 `sidebar.panellist`、方案 A 主面板 `main`（左白板 + 右嵌入对话）、
+ * 左栏图标 `sidebar.panellist`、方案 A 主面板 `main`（主页，或左白板 + 右嵌入对话）、
  * 以及方案 B 右侧栏镜像 tab（`sidebarRightTabs` + `sidebar.right.pane.tab*`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -12,7 +12,8 @@ import type { ReactNode } from 'react'
 
 import type {} from '../host-types.js'
 import { getText } from '../text.js'
-import { BoardView } from '../views/board.js'
+import type { openableSessions } from '../study/host.js'
+import { StudyBoard } from '../study/study-board.js'
 import {
   BOARD_SLOT,
   CHAT_SLOT,
@@ -28,6 +29,7 @@ export interface WorkspaceActions {
   readonly openEmbeddedPanel: () => void
   readonly returnToHostChat: () => void
   readonly openMirrorTab: () => void
+  readonly openable: ReturnType<typeof openableSessions>
   readonly subscribeBoardFocus?: ((listener: () => void) => () => void) | undefined
 }
 
@@ -40,17 +42,18 @@ function PanelIcon({ size, active }: { readonly size: number; readonly active: b
       fill="none"
       stroke="currentColor"
       strokeWidth={active ? 1.6 : 1.3}
+      strokeLinecap="round"
       aria-hidden="true"
     >
-      <rect x="1.5" y="2.5" width="8" height="11" rx="1.5" />
-      <rect x="10.5" y="2.5" width="4" height="11" rx="1.2" />
+      <rect x="1.5" y="2.5" width="13" height="9" rx="1.5" />
+      <path d="M5.5 14 7 11.5M10.5 14 9 11.5M4.5 8.5C6 5 7 9.5 8.5 7" />
     </svg>
   )
 }
 
 export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions): void {
   const uiSession = ctx.get('uiSession')
-  const { openEmbeddedPanel, returnToHostChat, openMirrorTab, subscribeBoardFocus } = actions
+  const { openEmbeddedPanel, returnToHostChat, openMirrorTab, openable, subscribeBoardFocus } = actions
 
   // 方案 B：右侧栏镜像 tab 类型（先注册类型，再注册 body 和 title）
   ctx.effect(() =>
@@ -77,7 +80,7 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
     ),
   )
 
-  // 方案 A：main 主面板（左白板 + 右嵌入当前会话）
+  // 方案 A：main 主面板（主页；进入主题后左白板 + 右嵌入当前会话）
   ctx.effect(() =>
     ctx.slots.inject('main', () =>
       ctx.slots.register(
@@ -90,7 +93,15 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
           },
         },
         function BoundMainPanel(props: PropsRenderSlots<'dtutor.board' | 'dtutor.chat'>): ReactNode {
-          return <TutorMainPanel {...props} uiSession={uiSession} subscribeBoardFocus={subscribeBoardFocus} />
+          return (
+            <TutorMainPanel
+              {...props}
+              uiSession={uiSession}
+              openable={openable}
+              onReturnToChat={returnToHostChat}
+              subscribeBoardFocus={subscribeBoardFocus}
+            />
+          )
         },
       ),
     ),
@@ -102,10 +113,10 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
         { name: BOARD_SLOT },
         function BoundBoardSlot(props: PropsRuntime<'dtutor.board'>): ReactNode {
           return (
-            <BoardView
+            <StudyBoard
               sessionId={props.sessionId}
               variant={props.variant ?? 'embedded'}
-              onReturnToChat={returnToHostChat}
+              lectureSignal={props.useProjection?.('wblecture')}
               onOpenMirror={openMirrorTab}
             />
           )

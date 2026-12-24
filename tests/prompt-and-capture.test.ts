@@ -116,7 +116,7 @@ describe('systemPrompt gating and dynamic context', () => {
       return prompt.tools.map(tool => tool.name).sort()
     }
     expect(await schemas(ToolStep.capture(ctx.tools, learner))).toEqual([])
-    const [route] = register.mock.calls[0]!
+    const route = register.mock.calls.map(([entry]) => entry).find(({ path }) => path === API_PREFIX)!
     const started = await invokeHttp(route.handler, {
       method: 'POST', path: '/start', peer, body: { sessionId: learner.id, goal: 'HTTP' },
     })
@@ -170,10 +170,10 @@ describe('systemPrompt gating and dynamic context', () => {
     expect(TUTOR_PROTOCOL).toMatch(/nextFocus.*follow-up-misconception.*re-test.*Otherwise do not test it again/)
     expect(TUTOR_PROTOCOL).toMatch(/summarize/i)
     expect(TUTOR_PROTOCOL).toMatch(/never.*percentage/i)
-    // 不叠加别的教学技能；课时目标写短；不承诺还没有的逐课教学
+    // 不叠加别的教学技能；课时目标写短；讲课归教学模式，不承诺确认后自动开讲
     expect(TUTOR_PROTOCOL).toMatch(/protocol is complete.*not load or follow any other skill/)
     expect(TUTOR_PROTOCOL).toMatch(/lesson `goal` to one or two short sentences.*80 Chinese characters.*50 English words/)
-    expect(TUTOR_PROTOCOL).toMatch(/Lesson-by-lesson teaching is not available.*Never say that lessons will start/)
+    expect(TUTOR_PROTOCOL).toMatch(/do not teach lessons in this mode.*teaching mode switch.*Never say that lessons will start/)
     expect(TUTOR_PROTOCOL.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(1200)
   })
 })

@@ -1,17 +1,22 @@
 /**
- * M0 目标与自述背景输入表单：提交后走 `POST /diagnostic-tutor/api/start`。
+ * 目标与自述背景输入表单：提交后走 `POST /diagnostic-tutor/api/start`。
+ * 这个主题已经在白板上讲过时，先把主题和背景填好。
  */
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
 
 import { startGoal } from '../data.js'
+import { topicStarted, useStudy } from '../study/state.js'
+import { useStudyText } from '../study/text.js'
 import { useLocale, useText } from '../text.js'
 
 export function IntakeForm({ sessionId }: { readonly sessionId: string }): ReactNode {
   const copy = useText()
   const locale = useLocale()
-  const [goal, setGoal] = useState('')
-  const [background, setBackground] = useState('')
+  const topic = useStudy().topics[sessionId]
+  const study = useStudyText()
+  const [goal, setGoal] = useState(topic?.title ?? '')
+  const [background, setBackground] = useState(topic?.background ?? '')
   const [purpose, setPurpose] = useState('')
   const [targetLevel, setTargetLevel] = useState('')
   const [timeBudget, setTimeBudget] = useState('')
@@ -34,6 +39,7 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
       if (timeBudget.trim()) intake.timeBudget = timeBudget.trim()
       const res = await startGoal({ sessionId, goal: trimmed, locale, intake })
       if (!res.prompted) setNotice(copy.notPromptedNote)
+      void topicStarted(sessionId)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -43,7 +49,7 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
 
   return (
     <form className="dt2-form" onSubmit={(e) => { void handleSubmit(e) }} data-dt2-form="intake">
-      <h2 className="dt2-title">{copy.intakeTitle}</h2>
+      <h2 className="dt2-title">{topic ? study.reviewThis : copy.intakeTitle}</h2>
       <p className="dt2-muted">{copy.intakeHint}</p>
       <label className="dt2-field">
         <span className="dt2-label">{copy.goalLabel}</span>
@@ -103,7 +109,7 @@ export function IntakeForm({ sessionId }: { readonly sessionId: string }): React
       <div className="dt2-row">
         <button
           type="submit"
-          className="dt2-btn dt2-btn-primary"
+          className="dt2-btn dt2-btn-accent"
           data-dt2-action="start"
           disabled={submitting || goal.trim().length === 0}
         >

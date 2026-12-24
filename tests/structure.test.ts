@@ -2,7 +2,7 @@
  * 结构守护测试（ARCHITECTURE 第 1 节与第 7 节落地原则）：
  *   1. 卡住每个文件的行数上限。
  *   2. `src/model/` 不许 import `host/`、`client/` 或 `@deepseek-ai/*`。
- *   3. `src/client/` 不许 import `host/`，从 `model/`（纯函数 `text.ts`、`graph.ts` 除外）和 `@deepseek-ai/*` 只能 `import type`。
+ *   3. `src/client/` 不许 import `host/`，从 `model/`（不带 zod 的纯函数文件除外，见 `CLIENT_MODEL_FILES`）和 `@deepseek-ai/*` 只能 `import type`。
  *   4. 插件入口禁止 `export default`。
  *   5. 样式表只用 `.dt2-` 前缀，不出现 `!important`。
  */
@@ -48,6 +48,9 @@ const FILE_LINE_CAPS: Record<string, number> = {
 }
 
 const DEFAULT_CAP = 400
+
+/** 浏览器端可以直接用的纯函数文件。它们自己不带 zod，也不从别的文件间接带进来。 */
+const CLIENT_MODEL_FILES = ['text', 'graph', 'lecture/types', 'lecture/timing', 'lecture/ink', 'lecture/layout', 'lecture/expr']
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -107,7 +110,7 @@ describe('architecture structure guard', () => {
     }
   })
 
-  it('keeps host out of src/client/ and allows runtime model imports only from model/text and model/graph', () => {
+  it('keeps host out of src/client/ and allows runtime model imports only from zod-free model files', () => {
     for (const file of files) {
       const rel = relative(SRC, file).replace(/\\/g, '/')
       if (!rel.startsWith('client/')) continue
@@ -117,9 +120,20 @@ describe('architecture structure guard', () => {
         if (imp.specifier.startsWith('@deepseek-ai/')) {
           expect(imp.isTypeOnly, `${rel} must use import type for "${imp.specifier}"`).toBe(true)
         }
-        if (imp.specifier.includes('/model/') && !/\/model\/(?:text|graph)\.js$/.test(imp.specifier)) {
+        if (imp.specifier.includes('/model/') && !CLIENT_MODEL_FILES.some((name) => imp.specifier.endsWith(`/model/${name}.js`))) {
           expect(imp.isTypeOnly, `${rel} must use import type for "${imp.specifier}" so zod stays out of client.js`).toBe(true)
         }
+      }
+    }
+  })
+
+  it('keeps the model files used by the client free of zod, directly or through other files', () => {
+    for (const name of CLIENT_MODEL_FILES) {
+      const folder = name.includes('/') ? `${name.split('/')[0]}/` : ''
+      for (const imp of parseImports(readFileSync(join(SRC, 'model', `${name}.ts`), 'utf8'))) {
+        if (imp.isTypeOnly) continue
+        const target = folder + imp.specifier.replace(/^\.\//, '').replace(/\.js$/, '')
+        expect(CLIENT_MODEL_FILES, `model/${name}.ts must not load "${imp.specifier}" at runtime`).toContain(target)
       }
     }
   })
@@ -140,9 +154,16 @@ describe('architecture structure guard', () => {
   })
 
   it('keeps styles scoped to .dt2- without !important', () => {
-    const content = readFileSync(join(SRC, 'client/styles.ts'), 'utf8')
-    expect(content).not.toContain('!important')
-    expect(content).toContain('.dt2-shell')
+    const sheets = files.filter((file) => file.endsWith('styles.ts'))
+    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/lecture/styles.ts', 'client/study/styles.ts', 'client/styles.ts'])
+    for (const file of sheets) {
+      const content = readFileSync(file, 'utf8')
+      expect(content).not.toContain('!important')
+      const css = content.slice(content.indexOf('`\n'))
+      for (const [, name] of css.matchAll(/(?<![\w)])\.([a-z][\w-]*)/gi)) {
+        expect(name, `${relative(SRC, file)}: .${name}`).toMatch(/^dt2-/)
+      }
+    }
   })
 
   it('keeps zod out of the built client bundle (lib/client.js)', () => {

@@ -1,0 +1,119 @@
+/** 白板界面用的接口：读进度、开课、报告讲到哪、回答提问、插话、请导师接着准备。 */
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
+
+import { needsPrep, progressOf } from '../../model/lecture/guide.js'
+import { CursorSchema, LocaleSchema, SAFE_KEY } from '../../model/lecture/schema.js'
+import type { LectureView } from '../../model/lecture/types.js'
+import type { WakeResult } from './prompt.js'
+import { LectureError } from './store.js'
+import type { LectureStore } from './store.js'
+
+export const API_PREFIX = '/diagnostic-tutor/lecture'
+const MAX_BODY = 32 * 1024
+
+type Handler = (req: IncomingMessage, res: ServerResponse, peer?: unknown) => Promise<void>
+export interface WebServerLike {
+  register(route: { kind: 'prefix'; path: string; auth: 'required'; handler: Handler }): () => void
+}
+export interface HttpDeps {
+  readonly store: LectureStore
+  readonly wake: (sessionId: string, text: string) => WakeResult
+  readonly running: (sessionId: string) => boolean
+  /** 这个会话还在教学模式。切走以后，迟到的进度报告不能再叫导师备课。 */
+  readonly teaching?: (sessionId: string) => boolean
+}
+
+const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
+const Start = Session.extend({ topic: z.string().trim().min(1).max(300), background: z.string().trim().max(500).optional(), locale: LocaleSchema })
+const SetCursor = Session.extend({ cursor: CursorSchema })
+const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
+const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
+const Question = Session.extend({ text: z.string().trim().min(1).max(2000) })
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.end(JSON.stringify(body))
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length
+    if (size > MAX_BODY) throw new LectureError('invalid-input', 'request body is too large')
+    chunks.push(chunk)
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as unknown } catch { throw new LectureError('invalid-input', 'request body is not JSON') }
+}
+
+/** 叫导师的话会出现在对话里，所以用学习者自己的语言、像人说的话来写。 */
+const say = (view: LectureView, zh: string, en: string): string => (view.lecture.locale === 'zh' ? zh : en)
+
+export function createHandler({ store, wake, running, teaching = () => true }: HttpDeps): Handler {
+  const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
+    send(res, 200, { ok: true, view: view ?? null, tutorRunning: view ? running(view.lecture.sessionId) || extra.prompted === true : false, ...extra })
+
+  const routes: Record<string, (body: unknown, res: ServerResponse) => Promise<void>> = {
+    '/start': async (body, res) => {
+      const { sessionId, topic, background, locale } = Start.parse(body)
+      const view = await store.start({ sessionId, topic, background, locale })
+      answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始在白板上讲。`, `I want to learn "${topic}". Please start teaching on the whiteboard.`)))
+    },
+    '/cursor': async (body, res) => {
+      const { sessionId, cursor } = SetCursor.parse(body)
+      let view = await store.setCursor(sessionId, cursor)
+      // 已经讲到最后一段备好的课，趁学习者在听，叫导师备下一段
+      if (needsPrep(view) && teaching(sessionId) && !running(sessionId)) {
+        const { current } = progressOf(view)
+        const result = wake(sessionId, say(view, `「${current?.title}」已经开始讲了，请接着准备下一段。`, `"${current?.title}" is playing now. Please prepare the next part.`))
+        if (result.prompted && current) view = await store.markWoken(sessionId, current.seq)
+      }
+      answer(res, view)
+    },
+    '/anchor': async (body, res) => {
+      const { sessionId, segmentId, anchor } = Anchor.parse(body)
+      answer(res, await store.setAnchor(sessionId, segmentId, anchor))
+    },
+    '/reply': async (body, res) => {
+      const { sessionId, segmentId, text } = Reply.parse(body)
+      const view = await store.setReply(sessionId, segmentId, text)
+      const ask = view.segments.find(({ id }) => id === segmentId)?.steps.at(-1)?.do
+      const question = ask?.type === 'ask' ? ask.question : ''
+      answer(res, view, wake(sessionId, text === null
+        ? say(view, `「${question}」这题我先跳过，请接着讲。`, `I'll skip "${question}". Please go on.`)
+        : say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
+    },
+    '/question': async (body, res) => {
+      const { sessionId, text } = Question.parse(body)
+      const view = store.need(sessionId)
+      const at = view.lecture.cursor
+      const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
+      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${text}`, `Let me interrupt (we are at "${title}"): ${text}`)))
+    },
+    '/continue': async (body, res) => {
+      const view = store.need(Session.parse(body).sessionId)
+      answer(res, view, wake(view.lecture.sessionId, say(view, '请接着准备下一段。', 'Please prepare the next part.')))
+    },
+  }
+
+  return async (req, res, peer) => {
+    // 宿主按 auth: 'required' 查过登录才会给 peer，没有就是没登录
+    if (peer === undefined) return send(res, 401, { ok: false, error: { code: 'unauthorized', message: 'sign in first' } })
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : url.pathname
+    try {
+      if (path === '/state' && req.method === 'GET') return answer(res, store.view(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId))
+      const route = Object.hasOwn(routes, path) ? routes[path] : undefined
+      if (!route) return send(res, 404, { ok: false, error: { code: 'not-found', message: 'no such route' } })
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use POST' } })
+      await route(await readBody(req), res)
+    } catch (error) {
+      if (error instanceof z.ZodError) return send(res, 400, { ok: false, error: { code: 'invalid-input', message: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') } })
+      if (error instanceof LectureError) return send(res, { 'not-found': 404, conflict: 409, 'invalid-input': 400 }[error.code], { ok: false, error: { code: error.code, message: error.message } })
+      send(res, 500, { ok: false, error: { code: 'internal', message: 'the whiteboard could not save this' } })
+    }
+  }
+}

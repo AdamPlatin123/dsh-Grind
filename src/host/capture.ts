@@ -23,7 +23,10 @@ export function extractLearnerText(content: unknown): string {
   return parts.join('\n').trim()
 }
 
-export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => void {
+/** `isActive`：会话在复习考试模式。教学模式里说的话不是在答题，不能记成回答。 */
+export function attachAnswerCapture(
+  ctx: Context, store: DtutorStore, isActive: (sessionId: string) => boolean = () => true,
+): () => void {
   const inbox = new Map<string, Map<string, string | null>>()
   const awaitingTurnEnd = new Set<string>()
 
@@ -33,7 +36,7 @@ export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => voi
       case 'agent/inbox/spliced': {
         const users = event.data.inserted.filter(message => message.source.kind === 'user')
         if (!users.length) break
-        const view = store.goalViewForSession(id)
+        const view = isActive(id) ? store.goalViewForSession(id) : undefined
         const pendingId = view?.phase === 'diagnosing' ? view.pendingProbe?.id ?? null : null
         const entries = inbox.get(id) ?? new Map<string, string | null>()
         // An edit or queue-to-steer move can reinsert the same message ID.
@@ -44,7 +47,7 @@ export function attachAnswerCapture(ctx: Context, store: DtutorStore): () => voi
         break
       }
       case 'user/message':
-        if (event.data.source.kind === 'user' && store.goalViewForSession(id)?.phase === 'diagnosing') {
+        if (event.data.source.kind === 'user' && isActive(id) && store.goalViewForSession(id)?.phase === 'diagnosing') {
           awaitingTurnEnd.add(id)
         }
         break

@@ -1,0 +1,47 @@
+/** 说话和动作的时长估算。语音引擎给了真实进度就用真实的，没给才用这里的估算。 */
+import { parseInk, unitsOf } from './ink.js'
+import type { Action } from './types.js'
+
+/** 每秒约 4.8 个汉字或 15 个字母，句读再停一下。 */
+export function speechMs(text: string, rate = 1): number {
+  const wide = (text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) ?? []).length
+  const narrow = (text.match(/[A-Za-z0-9]/g) ?? []).length
+  const stops = (text.match(/[。！？.!?]/g) ?? []).length
+  const commas = (text.match(/[，、；：,;:]/g) ?? []).length
+  return Math.max(500, (wide / 4.8 + narrow / 15) * 1000 + stops * 300 + commas * 150) / rate
+}
+
+/** 按句子切开。每句单独朗读：字幕跟着换，暂停后从这一句开头接着讲。 */
+export function sentencesOf(text: string): string[] {
+  const parts = text.trim().match(/[^。！？!?.\n]+(?:[。！？!?]+|\.(?=\s|$)|\.|\n|$)["”’）)]*/g) ?? []
+  const out: string[] = []
+  for (const part of parts) {
+    const piece = part.replace(/\s+/g, ' ')
+    const previous = out.at(-1)
+    // 小数点、缩写和太短的碎片并回上一句
+    if (previous !== undefined && (piece.trim().length < 3 || (/\.$/.test(previous) && !/^\s/.test(piece)))) {
+      out[out.length - 1] = previous + piece
+    } else out.push(piece)
+  }
+  return out.map((piece) => piece.trim()).filter(Boolean)
+}
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+
+/** 一个动作演多久。写字尽量和这句话一起写完，字多也不会拖。 */
+export function actionMs(action: Action | undefined, spokenMs: number): number {
+  switch (action?.type) {
+    case undefined: return 0
+    case 'write': {
+      const count = Math.max(1, unitsOf(parseInk(action.text)).length)
+      return count * clamp((spokenMs * 0.85) / count, 16, 70)
+    }
+    case 'mark': return 750
+    case 'diagram': return clamp(action.nodes.length * 320 + action.edges.length * 260, 900, 4200)
+    case 'send': return 1500
+    case 'set': return 700
+    case 'plot': return 1700
+    case 'point': return 1200
+    case 'ask': return 250
+  }
+}

@@ -1,0 +1,56 @@
+// 教学模式的剧本：示范课，和假模型扮演讲课导师时的反应。`tests/lecture/` 也用这份示范课。
+export const LESSON = [
+  {
+    kind: 'lesson', title: 'CPU 怎么从内存里取一个数', steps: [
+      { say: '假设 CPU 想要内存里五号格子的数。这件事要三样东西配合：CPU、内存，还有中间的总线。', do: { type: 'diagram', id: 'bus', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0, value: '?' }, { id: 'ram', label: '内存', row: 0, col: 2, value: '[5] = 42' }], edges: [{ from: 'cpu', to: 'ram', label: '总线' }] } },
+      { say: '第一步，CPU 发出去的不是数据，而是地址。它在说：我要五号格子。', do: { type: 'send', target: 'bus', from: 'cpu', to: 'ram', label: '地址 5' } },
+      { say: '内存找到五号格子，把里面的四十二沿着总线送回来。', do: { type: 'send', target: 'bus', from: 'ram', to: 'cpu', label: '42' } },
+      { say: '现在 CPU 手里就有四十二了。', do: { type: 'set', target: 'bus', node: 'cpu', value: '42' } },
+      { say: '把刚才的过程记下来，一共两步，方向正好相反。', do: { type: 'write', id: 'steps', text: '## 读一次内存\n1. CPU → 内存：发**地址**\n2. 内存 → CPU：回**数据**\n\n取一个数要来回各走一趟，所以 $t = t_1 + t_2$' } },
+      { say: '最容易记混的是第一步，先发的是地址，不是数据。', do: { type: 'mark', target: 'steps', snippet: '地址', style: 'circle' } },
+      { say: '那你来预测一下。如果 CPU 要连着取一百个数，最耽误时间的是什么？', do: { type: 'ask', question: 'CPU 要连着取 100 个数，最耽误时间的是什么？', options: ['CPU 算得太慢', '每个数都要在总线上来回一趟', '内存的格子不够用'] } },
+    ],
+  },
+  {
+    kind: 'lesson', title: '换个例子：沿着曲线往低处走', last: true, steps: [
+      { say: '接着看函数图像。这条曲线是 x 的平方减去两倍的 x，再加二。我们想找到它的最低点。', do: { type: 'plot', id: 'loss', fn: 'x^2 - 2*x + 2', xMin: -2, xMax: 4, label: 'y = x² − 2x + 2' } },
+      { say: '先随便站在一个地方，比如三点五。', do: { type: 'point', target: 'loss', x: 3.5, label: '起点' } },
+      { say: '这里的坡很陡，所以往左迈一大步。', do: { type: 'point', target: 'loss', x: 2, label: '第 1 步' } },
+      { say: '坡变缓了，步子也跟着变小。', do: { type: 'point', target: 'loss', x: 1.4, label: '第 2 步' } },
+      { say: '写成公式就是这样：新的位置，等于旧的位置，减去步长乘以坡度。', do: { type: 'write', id: 'rule', text: '## 梯度下降\n$$x_{\\text{new}} = x - \\eta \\cdot f\'(x)$$\n- $\\eta$ 是步长，自己定\n- $f\'(x)$ 是坡度，越陡步子越大' } },
+      { say: '记住越陡步子越大，这就是它能自己慢下来的原因。', do: { type: 'mark', target: 'rule', snippet: '越陡步子越大', style: 'highlight' } },
+    ],
+  },
+]
+
+export const ANSWER = {
+  kind: 'answer', title: '先发地址，是因为内存得知道找哪一格', steps: [
+    { say: '好问题。你可以把内存想成一排带编号的抽屉。', do: { type: 'write', id: 'why', text: '- 内存 = 一排**带编号**的抽屉\n- 地址 = 抽屉的编号' } },
+    { say: '不先说编号，内存就不知道该开哪个抽屉。', do: { type: 'mark', target: 'why', snippet: '抽屉的编号', style: 'underline' } },
+  ],
+}
+
+// 第一次故意圈一个板书里没有的词，看插件会不会退回、导师能不能改对
+const broken = structuredClone(LESSON[0])
+broken.steps.find(({ do: action }) => action.type === 'mark').do.snippet = '指令'
+const teach = args => ({ kind: 'tool', name: 'whiteboard_teach', args })
+const textOf = content => typeof content === 'string' ? content
+  : Array.isArray(content) ? content.map(part => part?.text ?? '').join('\n') : ''
+
+/** 按学习者最后一句话和之后的工具结果决定这一步。`seq` 用来给每次插话的板书换编号。 */
+export function decideLecture(messages, seq) {
+  let ask = ''
+  let results = []
+  for (const message of messages) {
+    if (message.role === 'user') {
+      const said = textOf(message.content).trim()
+      if (said && !said.startsWith('<system-reminder>')) { ask = said; results = [] }
+    }
+    if (message.role === 'tool') results.push(textOf(message.content))
+  }
+  if (results.some(result => result.includes('"ok":true'))) return { kind: 'text', text: '写在白板上了。' }
+  if (ask.includes('请开始在白板上讲')) return teach(results.length === 0 ? broken : LESSON[0])
+  if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)))
+  if (/我的回答|先跳过|准备下一段/.test(ask)) return teach(LESSON[1])
+  return { kind: 'text', text: '（假模型）收到。' }
+}
