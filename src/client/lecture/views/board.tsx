@@ -8,11 +8,14 @@ import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { AskCard } from './ask.js'
+import { BarsCard, DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
+import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { WriteCard } from './write.js'
 
@@ -34,16 +37,28 @@ const SPLIT_GAP = 44
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
 
+/** 算作图的几样，宽白板上放在另一边。 */
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline'])
+/** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
+const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。 */
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
-    const types = new Set(segment.steps.map((step) => step.do?.type))
-    if ((types.has('diagram') || types.has('plot')) && (types.has('write') || types.has('ask'))) ids.add(segment.id)
+    const types = segment.steps.flatMap((step) => step.do?.type ?? [])
+    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask')) ids.add(segment.id)
   }
   return ids
 }
-const drawn = ({ kind }: Item): boolean => kind === 'diagram' || kind === 'plot'
+/**
+ * 分成两栏：按坐标画的图在一边，字在另一边；表格、条形图和时间线放哪边都行，哪边东西少就放哪边，不会一边很长一边空着。
+ * 每一样只看排在它前面的，后面再讲多少，前面的都不会挪地方。
+ */
+function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictures: Item[] } {
+  const [notes, pictures]: [Item[], Item[]] = [[], []]
+  for (const item of items) (SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
+  return { notes, pictures }
+}
 
 export function Board({ player, view, notice, plain, onReply, ...end }: BoardProps): ReactNode {
   const copy = useText()
@@ -99,12 +114,17 @@ export function Board({ player, view, notice, plain, onReply, ...end }: BoardPro
       case 'write': return <WriteCard item={item} player={player} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
       case 'plot': return <PlotCard item={item} player={player} width={width} />
+      case 'plane': return <PlaneCard item={item} player={player} width={width} />
+      case 'derive': return <DeriveCard item={item} player={player} />
+      case 'table': return <TableCard item={item} player={player} />
+      case 'bars': return <BarsCard item={item} player={player} />
+      case 'timeline': return <TimelineCard item={item} player={player} />
       case 'ask': return <AskCard item={item} onReply={onReply} />
     }
   }
 
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => (
-    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} style={drawn(item) ? { zoom: figure } : undefined}>{card(item, room)}</div>
+    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}</div>
   ))
 
   return (
@@ -116,20 +136,20 @@ export function Board({ player, view, notice, plain, onReply, ...end }: BoardPro
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
             const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)
-            const figures = group.items.filter(drawn)
-            const notes = two && <div key="notes" className="dt2-wb-col">{items(group.items.filter((item) => !drawn(item)), room)}</div>
-            const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={figures.length === 1 ? '' : undefined}>{items(figures, room)}</div>
+            const piles = pile(group.items)
+            const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
+            const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, room)}</div>
             return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-dt2-wb-group={group.segmentId}>
               {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{copy.answerTag}</span>}
               {group.heading && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
-                  <h2 className="dt2-wb-title"><span>{group.title}</span></h2>
+                  <h2 className="dt2-wb-title"><span><Line text={group.title} /></span></h2>
                 </div>
               )}
               {two ? (
-                <div className="dt2-wb-two">{drawn(group.items[0]!) ? [pictures, notes] : [notes, pictures]}</div>
+                <div className="dt2-wb-two">{piles.pictures[0] === group.items[0] ? [pictures, notes] : [notes, pictures]}</div>
               ) : items(group.items, room)}
             </section>
             )

@@ -3,8 +3,10 @@
  * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
  */
 import { compileExpr } from './expr.js'
-import { findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
+import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
+import { checkVector, noteVector, planesOf } from './check-plane.js'
+import type { PlaneNames } from './check-plane.js'
 import type { Action, Segment, SegmentKind, Step } from './types.js'
 
 export type Element = Extract<Action, { id: string }>
@@ -13,6 +15,8 @@ export interface CheckInput {
   readonly steps: readonly Step[]
   /** 之前已经上板的东西，可以被这一段继续圈、继续动。 */
   readonly onBoard: ReadonlyMap<string, Element>
+  /** 之前几段做过的动作，用来认出坐标平面上后来补的箭头。 */
+  readonly drawn?: readonly Action[] | undefined
   /** 试排一个公式，返回错误原因，排得出返回 null。 */
   readonly checkTex: (tex: string) => string | null
 }
@@ -27,10 +31,19 @@ export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>
   return out
 }
 
+export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Action[] =>
+  segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => action ?? [])))
+
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkTex: CheckInput['checkTex']): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkTex: CheckInput['checkTex'], planes: PlaneNames): string[] {
   const issues: string[] = []
+  const typeset = (text: string): void => {
+    for (const tex of formulasIn(text)) {
+      const problem = checkTex(tex)
+      if (problem !== null) issues.push(`formula "${tex}" does not typeset: ${problem}`)
+    }
+  }
   const find = <T extends Element['type']>(id: string, type: T): Extract<Element, { type: T }> | undefined => {
     const element = known.get(id)
     if (element?.type === type) return element as Extract<Element, { type: T }>
@@ -43,13 +56,17 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkT
   switch (action.type) {
     case 'write': {
       if (unitsOf(parseInk(action.text)).length === 0) issues.push('text has nothing to write')
-      if (/^\s*\|.*\|\s*$/m.test(action.text)) issues.push('tables are not supported; use short lines or bullets')
-      for (const tex of formulasIn(action.text)) {
-        const problem = checkTex(tex)
-        if (problem !== null) issues.push(`formula "${tex}" does not typeset: ${problem}`)
-      }
+      if (/^\s*\|.*\|\s*$/m.test(action.text)) issues.push('no tables inside a note; use a "table" action')
+      typeset(action.text)
       break
     }
+    case 'derive':
+      for (const { tex, why } of action.lines) {
+        const problem = checkTex(bareTex(tex))
+        if (problem !== null) issues.push(`formula "${tex}" does not typeset: ${problem}`)
+        typeset(why ?? '')
+      }
+      break
     case 'mark': {
       const target = find(action.target, 'write')
       if (target && !findSnippet(unitsOf(parseInk(target.text)), action.snippet)) {
@@ -111,14 +128,65 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkT
       }
       break
     }
-    case 'ask': break
+    case 'curve': {
+      const target = find(action.target, 'plot')
+      if (!target) break
+      try {
+        if (plotRange({ ...target, fn: action.fn }).valid < 0.3) issues.push(`"${action.fn}" has almost no real values between ${target.xMin} and ${target.xMax}`)
+      } catch (error) { issues.push(error instanceof Error ? error.message : String(error)) }
+      break
+    }
+    case 'area': {
+      const target = find(action.target, 'plot')
+      if (target && (action.from >= action.to || action.from < target.xMin || action.to > target.xMax)) issues.push(`from must be smaller than to, both between ${target.xMin} and ${target.xMax}`)
+      break
+    }
+    case 'plane':
+      action.vectors.forEach((vector, i) => {
+        const before = action.vectors.slice(0, i)
+        if (before.some(({ name }) => name === vector.name)) issues.push(`vector name "${vector.name}" is used twice`)
+        issues.push(...checkVector(vector, before).map((message) => `vector "${vector.name}": ${message}`))
+      })
+      if (action.vectors.length === 0 && !action.square) issues.push('an empty plane shows nothing; add vectors or set square')
+      break
+    case 'vector':
+      if (find(action.target, 'plane')) issues.push(...checkVector(action, planes.get(action.target) ?? []))
+      break
+    case 'transform': find(action.target, 'plane'); break
+    case 'table': {
+      const width = action.rows[0]?.length ?? 0
+      action.rows.forEach((row, i) => { if (row.length !== width) issues.push(`row ${i + 1} has ${row.length} cells but the first row has ${width}; every row needs the same number`) })
+      if ((action.style ?? 'table') === 'table' && action.rows.length < 2) issues.push('the first row is the header; add at least one more row')
+      if (action.style === 'augmented' && width < 2) issues.push('an augmented matrix needs at least two columns')
+      if ((action.style ?? 'table') === 'table') action.rows.flat().forEach(typeset)
+      else for (const cell of action.rows.flat()) { const problem = checkTex(bareTex(cell)); if (problem !== null) issues.push(`cell "${cell}" does not typeset: ${problem}`) }
+      break
+    }
+    case 'light': case 'fill': {
+      const target = find(action.target, 'table')
+      if (!target) break
+      const rows = target.rows.length - ((target.style ?? 'table') === 'table' ? 1 : 0)
+      const cols = target.rows[0]?.length ?? 0
+      if (action.type === 'light' && action.row === undefined && action.col === undefined) issues.push('say which row or col to light up')
+      if ((action.row ?? 1) > rows) issues.push(`row must be 1 to ${rows}; a header row does not count`)
+      if ((action.col ?? 1) > cols) issues.push(`col must be 1 to ${cols}`)
+      if (action.type === 'fill') {
+        if ((action.col ?? 1) - 1 + action.values.length > cols) issues.push(`too many values: a row has ${cols} cells`)
+        action.values.forEach(typeset)
+      }
+      break
+    }
+    case 'bars': if (action.items.some(({ value }) => value < 0)) issues.push('bars cannot be negative; use a plot or a table'); break
+    case 'timeline': action.events.forEach(({ what }) => typeset(what)); break
+    case 'ask': typeset([action.question, ...(action.options ?? [])].join('\n')); break
   }
   return issues
 }
 
-export function checkSteps({ kind, steps, onBoard, checkTex }: CheckInput): Issue[] {
+export function checkSteps({ kind, steps, onBoard, drawn, checkTex }: CheckInput): Issue[] {
   const issues: Issue[] = []
   const known = new Map(onBoard)
+  const planes = planesOf(drawn ?? [...onBoard.values()])
   steps.forEach(({ say, do: action }, index) => {
     const step = index + 1
     if (/[$\\`]|\*\*/.test(say)) issues.push({ step, message: 'say is read aloud: write plain spoken words, no $, \\, ` or **' })
@@ -126,11 +194,18 @@ export function checkSteps({ kind, steps, onBoard, checkTex }: CheckInput): Issu
     if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
       issues.push({ step, message: 'ask must be the final step of a lesson part' })
     }
-    const found = checkAction(action, known, checkTex)
+    const found = checkAction(action, known, checkTex, planes)
+    noteVector(planes, action)
     issues.push(...found.map((message) => ({ step, message })))
     // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
     if ('id' in action && !known.has(action.id)) known.set(action.id, action)
   })
+  // 光说不画、或者整段只写了一样东西，学习者面前就是一块空板子
+  if (kind === 'lesson' && steps.length >= 5) {
+    const silent = steps.filter((step) => !step.do).length
+    const made = steps.filter((step) => step.do && 'id' in step.do).length
+    if (silent > 2 || made < 2) issues.push({ step: steps.length, message: `the board stays nearly empty (${made} new things, ${silent} steps without an action); show a picture and write the rule or an example next to it` })
+  }
   return issues
 }
 
@@ -139,14 +214,16 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
   const dropped: number[] = []
   const kept: Step[] = []
   const known = new Map(input.onBoard)
+  const planes = planesOf(input.drawn ?? [...input.onBoard.values()])
   input.steps.forEach((step, index) => {
     const say = step.say.replace(/[$\\`]|\*\*/g, '').trim()
     let action = step.do
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
-    if (action && (misplacedAsk || checkAction(action, known, input.checkTex).length > 0)) {
+    if (action && (misplacedAsk || checkAction(action, known, input.checkTex, planes).length > 0)) {
       dropped.push(index + 1)
       action = undefined
     }
+    if (action) noteVector(planes, action)
     if (action && 'id' in action) known.set(action.id, action)
     if (say || action) kept.push({ say: say || '…', ...(action ? { do: action } : {}) })
   })

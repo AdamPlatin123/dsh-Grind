@@ -1,5 +1,9 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
-export interface WriteAction { type: 'write'; id: string; text: string }
+/** 板书可以贴成一张便签：要记住的、举例、容易错的。不写就是普通板书。 */
+export type NoteStyle = 'key' | 'example' | 'careful'
+export interface WriteAction { type: 'write'; id: string; text: string; style?: NoteStyle | undefined }
+/** 一步步推下来的式子，每一步旁边写一句为什么。 */
+export interface DeriveAction { type: 'derive'; id: string; lines: { tex: string; why?: string | undefined }[] }
 export type MarkStyle = 'circle' | 'highlight' | 'underline'
 export interface MarkAction { type: 'mark'; target: string; snippet: string; style: MarkStyle }
 export interface DiagramNode { id: string; label: string; row: number; col: number; value?: string | undefined }
@@ -8,11 +12,49 @@ export interface DiagramAction { type: 'diagram'; id: string; nodes: DiagramNode
 export interface SendAction { type: 'send'; target: string; from: string; to: string; label: string }
 export interface SetAction { type: 'set'; target: string; node: string; value: string }
 export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number; xMax: number; label?: string | undefined }
-export interface PointAction { type: 'point'; target: string; x: number; label?: string | undefined }
+/** `tangent`：点上带一条切线，滑动时跟着转。 */
+export interface PointAction { type: 'point'; target: string; x: number; label?: string | undefined; tangent?: boolean | undefined }
+/** 在同一张图上再画一条曲线。 */
+export interface CurveAction { type: 'curve'; target: string; fn: string; label?: string | undefined }
+/** 把曲线和横轴之间的一段涂上色。 */
+export interface AreaAction { type: 'area'; target: string; from: number; to: number; label?: string | undefined }
+
+/**
+ * 坐标平面上的一支箭头（或一个点）。`x`、`y` 是它自己的分量；`from` 说它从哪支箭头的尖上出发，不写就从原点出发。
+ * `combo` 说它是别的箭头的几倍加起来，坐标由程序算。
+ */
+export interface PlaneVector {
+  name: string
+  x?: number | undefined
+  y?: number | undefined
+  combo?: { of: string; by: number }[] | undefined
+  from?: string | undefined
+  as?: 'arrow' | 'point' | undefined
+  label?: string | undefined
+}
+/** `square`：涂出单位正方形，变换时看它变成多大。 */
+export interface PlaneAction { type: 'plane'; id: string; vectors: PlaneVector[]; square?: boolean | undefined; label?: string | undefined }
+/** 加一支箭头；名字已经有了，就把它挪到新位置。 */
+export interface VectorAction extends PlaneVector { type: 'vector'; target: string }
+/** 整个平面跟着矩阵变。`matrix` 按行写：[a, b, c, d] 是第一行 a b，第二行 c d。 */
+export interface TransformAction { type: 'transform'; target: string; matrix: number[]; label?: string | undefined }
+
+export type TableStyle = 'table' | 'matrix' | 'augmented'
+/** 表格（第一行是表头）、矩阵，或者最后一列前面有竖线的增广矩阵。 */
+export interface TableAction { type: 'table'; id: string; rows: string[][]; style?: TableStyle | undefined; label?: string | undefined }
+/** 照亮一行、一列或一格，行列从 1 数起。表头那一行不算。 */
+export interface LightAction { type: 'light'; target: string; row?: number | undefined; col?: number | undefined }
+/** 改写一行里的几格，从 `col` 开始，不写就从第一格开始。 */
+export interface FillAction { type: 'fill'; target: string; row: number; col?: number | undefined; values: string[] }
+
+export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined }
+export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
 export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined }
 
 export type Action =
-  | WriteAction | MarkAction | DiagramAction | SendAction | SetAction | PlotAction | PointAction | AskAction
+  | WriteAction | DeriveAction | MarkAction | DiagramAction | SendAction | SetAction
+  | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }
@@ -29,6 +71,8 @@ export interface Segment {
   kind: SegmentKind
   title: string
   steps: Step[]
+  /** 这一段讲到了这节课的第几个知识点，从 1 数起。 */
+  covers?: number[] | undefined
   /** 整堂课到这一段结束。 */
   last?: boolean | undefined
   /** 学习者的提问改变了安排，这一段还没讲就作废了。 */

@@ -1,4 +1,5 @@
 /** 预览用的假数据：几个学过的主题、一堂示范课、一份诊断到各个阶段的样子。 */
+import { BOARDS } from './boards.js'
 import { deriveGoalView } from '../../src/model/derive.js'
 import type { GoalView } from '../../src/model/derive.js'
 import type { Cursor, LectureView, Segment } from '../../src/model/lecture/types.js'
@@ -36,6 +37,8 @@ const segment = (part: Part, seq: number, extra: Partial<Segment> = {}): Segment
 const [first, second] = LESSON as Part[]
 
 export function lecture(kind: string): LectureView {
+  const shown = BOARDS[kind]
+  if (shown) { const rest = lecture('default'); return { lecture: { ...rest.lecture, cursor: { segmentId: 'seg-1', step: shown[0]!.steps.length - 1 } }, segments: shown } }
   const base = { v: 1 as const, sessionId: SESSION, topic: TOPICS[0]!.title, background: '会一点 Python', locale: 'zh' as const, createdAt: ago(1) }
   const at = (segmentId: string, step: number): Cursor => ({ segmentId, step })
   switch (kind) {

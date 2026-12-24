@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { AnswerRow, Choice } from '../../ui/answer.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { Line, Words } from '../../ui/words.js'
 import type { Item } from '../fold.js'
 import { useText } from '../text.js'
 
@@ -20,14 +21,14 @@ export function AskCard({ item, onReply }: { readonly item: Extract<Item, { kind
   return (
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
       <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
-      <p className="dt2-wb-question">{question}</p>
-      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}>{option}</Choice>)}
+      <div className="dt2-wb-question"><Words text={question} /></div>
+      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}><Line text={option} /></Choice>)}
       {open && (
         <AnswerRow placeholder={options.length > 0 ? copy.replyInstead : copy.replyPlaceholder} send={copy.submit} disabled={busy} onSend={reply}>
           <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="skip-ask" disabled={busy} onClick={() => { void reply(null) }}>{copy.skipAsk}</button>
         </AnswerRow>
       )}
-      {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : `${copy.yourAnswer}${item.reply}`}</p>}
+      {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : <>{copy.yourAnswer}<Line text={item.reply ?? ''} /></>}</p>}
     </div>
   )
 }

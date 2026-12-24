@@ -1,8 +1,8 @@
-/** 导师在课程里写的字：代码，还有跟白板上同一种写法的公式 `$x^2$`。 */
+/** 导师写的字：代码，还有 `$x^2$` 这样的公式。课程、提问和表格都用它，不会把 $ 原样露出来。 */
 import type { ReactNode } from 'react'
 
-import { tex } from '../lecture/views/tex.js'
 import { InlineRichText, RichText } from '../views/rich-text.js'
+import { tex } from './tex.js'
 
 /** 「$5 和 $10」是钱：开头的 $ 后面、结尾的 $ 前面不能是空格，结尾的 $ 后面不能是数字。 */
 const MATH = /(\$\$[^$]+\$\$|\$(?!\s)[^$\r\n]*[^$\s]\$(?!\d))/

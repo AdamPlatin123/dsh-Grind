@@ -9,6 +9,12 @@ export interface NodeBox {
   /** 名称折好的行；值最多会占几行（方框按最长的那个值留好位置，换值时不会忽大忽小）。 */
   readonly labelLines: readonly string[]; readonly valueLines: number
 }
+/** 某一点的斜率，两边各走一小步量出来。 */
+export function slopeAt(fn: (x: number) => number, x: number, span: number): number {
+  const h = span / 2000
+  return (fn(x + h) - fn(x - h)) / (2 * h)
+}
+
 /** 所有连线都是二次曲线，直线就是控制点在中点的特例，方块沿线移动时只用一套算法。 */
 export interface EdgeCurve { readonly edge: DiagramEdge; readonly a: Pt; readonly c: Pt; readonly b: Pt }
 export interface DiagramLayout { readonly width: number; readonly height: number; readonly nodes: readonly NodeBox[]; readonly edges: readonly EdgeCurve[] }
@@ -153,6 +159,8 @@ export interface PlotLayout {
   readonly xTicks: readonly number[]; readonly yTicks: readonly number[]
   readonly toX: (x: number) => number; readonly toY: (y: number) => number
   readonly fn: (x: number) => number
+  /** 同一张图上别的曲线，按给的顺序。 */
+  readonly extra: readonly { readonly fn: (x: number) => number; readonly points: readonly (Pt | null)[] }[]
   readonly frame: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 }
 
@@ -186,18 +194,22 @@ export function plotRange(action: PlotAction): { min: number; max: number; valid
   return { min: min - pad, max: max + pad, valid: ys.length / (SAMPLES + 1) }
 }
 
-export function layoutPlot(action: PlotAction, available: number): PlotLayout {
+/** `others` 是这张图上早晚会画的别的曲线，一开始就把高低留够，免得加一条线整张图跳一下。 */
+export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = []): PlotLayout {
   const width = Math.min(620, Math.max(280, available))
-  const height = 250
+  const height = Math.max(250, Math.round(width * 0.52))
   const frame = { left: 46, right: width - 18, top: 16, bottom: height - 30 }
-  const { min, max } = plotRange(action)
+  const ranges = [action.fn, ...others].map((fn) => plotRange({ ...action, fn }))
+  const min = Math.min(...ranges.map((range) => range.min))
+  const max = Math.max(...ranges.map((range) => range.max))
   const fn = compileExpr(action.fn)
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
-  const points = Array.from({ length: SAMPLES + 1 }, (_, i): Pt | null => {
+  const trace = (curve: (x: number) => number): (Pt | null)[] => Array.from({ length: SAMPLES + 1 }, (_, i): Pt | null => {
     const x = action.xMin + ((action.xMax - action.xMin) * i) / SAMPLES
-    const y = fn(x)
+    const y = curve(x)
     return Number.isFinite(y) && y >= min && y <= max ? { x: toX(x), y: toY(y) } : null
   })
-  return { width, height, points, frame, toX, toY, fn, xTicks: ticks(action.xMin, action.xMax), yTicks: ticks(min, max) }
+  const extra = others.map((source) => { const curve = compileExpr(source); return { fn: curve, points: trace(curve) } })
+  return { width, height, points: trace(fn), extra, frame, toX, toY, fn, xTicks: ticks(action.xMin, action.xMax), yTicks: ticks(min, max) }
 }

@@ -10,8 +10,6 @@ export const COURSE_STYLES = `
 :where(.dt2-course) p { margin: 0; }
 .dt2-course .dt2-rich-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dt2-course .dt2-rich-text code { padding: 1px 5px; border-radius: 6px; background: var(--dt2-tint-2); font-family: var(--ds-font-family-code, ui-monospace, Menlo, monospace); font-size: 0.9em; }
-/* 宿主会把公式放大 1.21 倍，这里压回跟旁边的字一样大 */
-.dt2-course .dt2-math > span { font-size: 1em; line-height: inherit; }
 .dt2-course .dt2-code-block { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--dt2-hover); font-family: var(--ds-font-family-code, ui-monospace, Menlo, monospace); font-size: 13px; font-weight: 400; line-height: 1.7; white-space: pre; overflow-x: auto; }
 
 /* 摸底：导师站在旁边，一次问一题 */

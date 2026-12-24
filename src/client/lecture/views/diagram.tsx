@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import { LINE_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { plainMath } from '../../../model/lecture/ink.js'
 import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
 import type { At, Item } from '../fold.js'
@@ -53,9 +54,20 @@ function NodeView({ node, index, show, sets, arriving, player }: {
   )
 }
 
-export function DiagramCard({ item, player, width, active }: {
+/** 标签里的公式先写成普通的字，量宽度和画出来的才是同一样东西。 */
+function plain({ action, sends, sets, planned, ...rest }: Extract<Item, { kind: 'diagram' }>): Extract<Item, { kind: 'diagram' }> {
+  const label = <T extends { label?: string | undefined }>(one: T): T => (one.label === undefined ? one : { ...one, label: plainMath(one.label) })
+  const value = <T extends { value?: string | undefined }>(one: T): T => (one.value === undefined ? one : { ...one, value: plainMath(one.value) })
+  return {
+    ...rest, planned: planned.map(value), sets: sets.map(({ beat, action: one }) => ({ beat, action: value(one) })), sends: sends.map(({ beat, action: one }) => ({ beat, action: label(one) })),
+    action: { ...action, nodes: action.nodes.map((node) => value(label(node))), edges: action.edges.map(label) },
+  }
+}
+
+export function DiagramCard({ item: raw, player, width, active }: {
   readonly item: Extract<Item, { kind: 'diagram' }>; readonly player: LecturePlayer; readonly width: number; readonly active: number
 }): ReactNode {
+  const item = useMemo(() => plain(raw), [raw])
   const values = [...item.planned, ...item.sets.map(({ action }) => action)]
   const valuesKey = values.map(({ node, value }) => `${node}=${value}`).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- values 每次都是新数组，用拼出来的键判断有没有变

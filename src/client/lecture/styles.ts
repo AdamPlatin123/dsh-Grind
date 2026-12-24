@@ -56,9 +56,15 @@ export const BOARD_STYLES = `
 .dt2-wb-code { font-family: ${MONO}; font-size: 0.9em; }
 .dt2-wb-line:not(.dt2-wb-line-code) .dt2-wb-code { background: var(--dt2-tint-2); padding: 3px 0; }
 .dt2-wb-bold { color: var(--dt2-accent-ink); font-weight: 600; }
-.dt2-wb-math math { font-size: 1.08em; }
 /* 宿主自己的样式会把公式放大 1.21 倍，比旁边的字大一圈 */
-.dt2-wb-math > span { font-size: 1em; line-height: inherit; }
+.dt2-wb-math { display: inline-block; }
+.dt2-wb-math > span, .dt2-wb-math > span > span { margin: 0; font-size: 1em; }
+/* 便签：要记住的、例子、容易错的 */
+.dt2-wb-note[data-style] { padding: 14px 18px 12px; border-radius: 6px 20px 20px 20px; background: var(--dt2-tint); box-shadow: inset 0 0 0 1px var(--dt2-tint-line); }
+.dt2-wb-note[data-style="example"] { background: var(--dt2-amber-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-amber) 26%, transparent); }
+.dt2-wb-note[data-style="careful"] { background: var(--dt2-coral-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-coral) 26%, transparent); }
+.dt2-wb-sticker { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--dt2-accent-ink); font-family: var(--dsw-font-family, system-ui); font-size: 12px; font-weight: 600; line-height: 1.6; }
+.dt2-wb-note[data-style="example"] .dt2-wb-sticker { color: var(--dt2-amber-ink); } .dt2-wb-note[data-style="careful"] .dt2-wb-sticker { color: var(--dt2-coral-ink); }
 .dt2-wb-note [data-u] { visibility: hidden; }
 .dt2-wb-note [data-u].dt2-wb-on { visibility: visible; }
 .dt2-wb-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -85,12 +91,62 @@ export const BOARD_STYLES = `
 .dt2-wb-axis { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.45; stroke-width: 1.4; }
 .dt2-wb-figure .dt2-wb-tick { font-size: 12px; fill: var(--dt2-faint); font-variant-numeric: tabular-nums; }
 .dt2-wb-curve { fill: none; stroke: var(--dt2-accent); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
-.dt2-wb-figure .dt2-wb-plot-label { font-weight: 600; fill: var(--dt2-accent); paint-order: stroke; stroke: var(--dt2-board); stroke-width: 6px; }
+.dt2-wb-figure .dt2-wb-plot-label { font-weight: 600; fill: var(--dt2-accent); paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 6px; }
 .dt2-wb-drop { stroke: var(--dt2-coral); stroke-width: 1.6; stroke-dasharray: 2 6; stroke-linecap: round; }
 .dt2-wb-dot { fill: var(--dt2-coral); stroke: var(--dt2-raised); stroke-width: 3; }
 .dt2-wb-ghost { fill: var(--dt2-coral); opacity: 0.32; }
-.dt2-wb-figure .dt2-wb-dot-label { fill: var(--dt2-coral); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-board); stroke-width: 6px; }
+.dt2-wb-figure .dt2-wb-dot-label { fill: var(--dt2-coral-ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 6px; }
 
+/* 坐标平面 */
+.dt2-wb-plane-box { position: relative; margin: 0 auto; border-radius: 16px; box-shadow: var(--dt2-lift-1); }
+.dt2-wb-plane-paper { fill: var(--dt2-raised); }
+.dt2-wb-figure .dt2-wb-paper { border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-figure:has(.dt2-wb-paper, .dt2-wb-plane-box) { padding: 4px; overflow: visible; }
+.dt2-wb-warp { fill: none; stroke: var(--dt2-accent); stroke-opacity: 0.42; } .dt2-wb-warp-axis { stroke-opacity: 0.75; stroke-width: 1.6; }
+.dt2-wb-vec { fill: none; stroke: var(--n); stroke-width: 3.4; stroke-linecap: round; } .dt2-wb-vec-head { fill: var(--n); }
+.dt2-wb-figure .dt2-wb-vec-label { fill: color-mix(in srgb, var(--n) 82%, var(--dt2-text)); font-size: 13.5px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
+.dt2-wb-guide { fill: none; stroke: var(--dt2-faint); stroke-width: 1.6; stroke-dasharray: 3 6; stroke-linecap: round; }
+.dt2-wb-unit { fill: var(--dt2-amber); fill-opacity: 0.22; stroke: var(--dt2-amber); stroke-width: 1.8; } .dt2-wb-unit[data-flip] { fill: var(--dt2-coral); stroke: var(--dt2-coral); }
+.dt2-wb-figure .dt2-wb-unit-label { text-anchor: middle; fill: var(--dt2-amber-ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 4px; }
+.dt2-wb-grab { fill: var(--dt2-text); fill-opacity: 0; cursor: grab; touch-action: none; transition: fill-opacity 160ms; } .dt2-wb-grab:is(:hover, :focus-visible) { fill-opacity: 0.1; outline: none; } .dt2-wb-grab:active { cursor: grabbing; fill-opacity: 0.16; }
+.dt2-wb-badge { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 14px; pointer-events: none; }
+.dt2-wb-play { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; margin-top: 10px; color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13px; animation: dt2-unfold 260ms var(--dt2-out); }
+.dt2-wb-play b { color: var(--dt2-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dt2-wb-knobs { display: flex; flex-wrap: wrap; gap: 6px 18px; } .dt2-wb-knobs label { display: flex; align-items: center; gap: 6px; } .dt2-wb-knobs b { min-width: 2.2em; text-align: right; } .dt2-wb-knobs input { width: 108px; accent-color: var(--dt2-fill); }
+.dt2-wb-area { fill: var(--dt2-accent); fill-opacity: 0.18; } .dt2-wb-figure .dt2-wb-area-label { text-anchor: middle; fill: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-wb-tangent { fill: none; stroke: var(--dt2-coral); stroke-width: 2.4; stroke-linecap: round; }
+.dt2-wb-curve-more { stroke: var(--n); }
+
+/* 推导、表格、条形图、时间线 */
+.dt2-wb-derive, .dt2-wb-timeline, .dt2-wb-bars ul { margin: 0; padding: 0; list-style: none; }
+.dt2-wb-derive { display: flex; flex-direction: column; gap: 6px; }
+.dt2-wb-derive > li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; padding: 8px 0 8px 18px; border-left: 2px solid transparent; visibility: hidden; font-size: 1.12em; }
+.dt2-wb-derive > li[data-on] { visibility: visible; border-left-color: var(--dt2-tint-line); }
+.dt2-wb-derive > li:last-child[data-on] { border-left-color: var(--dt2-accent); }
+.dt2-wb-why { color: var(--dt2-coral-ink); font-size: 0.8em; }
+.dt2-wb-table { margin: 0; overflow-x: auto; }
+.dt2-wb-table table { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
+.dt2-wb-table :is(th, td) { padding: 8px 16px; text-align: left; line-height: 1.5; }
+.dt2-wb-table th { border-bottom: 2px solid var(--dt2-accent); font-weight: 600; }
+.dt2-wb-table[data-style="table"] table { width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-table[data-style="table"] tbody tr:not(:last-child) td { border-bottom: 0.5px solid var(--dt2-line); }
+.dt2-wb-table td { transition: background-color 260ms; } .dt2-wb-table td[data-lit] { background: var(--dt2-amber-mark); } .dt2-wb-table td[data-fresh] { background: var(--dt2-tint-2); }
+.dt2-wb-table:not([data-style="table"]) table { position: relative; padding: 4px 8px; font-size: 1.25em; } .dt2-wb-table:not([data-style="table"]) td { padding: 5px 13px; text-align: center; }
+.dt2-wb-table:not([data-style="table"]) table::before, .dt2-wb-table:not([data-style="table"]) table::after { content: ''; position: absolute; top: 0; bottom: 0; width: 9px; border: 2px solid var(--dt2-text); } .dt2-wb-table:not([data-style="table"]) table::before { left: 0; border-right: 0; } .dt2-wb-table:not([data-style="table"]) table::after { right: 0; border-left: 0; }
+.dt2-wb-table[data-style="augmented"] td:last-child { border-left: 1.5px solid var(--dt2-faint); }
+.dt2-wb-table figcaption, .dt2-wb-bars figcaption { margin: 8px 0; color: var(--dt2-muted); font-size: 0.86em; text-align: center; }
+.dt2-wb-bars { margin: 0; } .dt2-wb-bars figcaption { text-align: left; }
+.dt2-wb-bars ul { display: grid; grid-template-columns: fit-content(38%) minmax(0, 1fr); gap: 10px 14px; } .dt2-wb-bars li { display: contents; }
+.dt2-wb-bars li > span { align-self: center; line-height: 1.4; } .dt2-wb-bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 92px; }
+.dt2-wb-bar-track > i { flex: none; height: 22px; min-width: 3px; border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--dt2-accent) 52%, var(--dt2-raised)); } .dt2-wb-bar-track > i[data-most] { background: var(--dt2-accent); }
+.dt2-wb-bar-track > b { flex: none; font-size: 0.9em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt2-wb-timeline { position: relative; } .dt2-wb-timeline::before { content: ''; position: absolute; left: 6px; top: 14px; bottom: 18px; width: 2px; border-radius: 2px; background: var(--dt2-tint-line); }
+.dt2-wb-timeline > li { position: relative; display: grid; gap: 1px; padding: 0 0 16px 30px; line-height: 1.55; } .dt2-wb-timeline > li::before { content: ''; position: absolute; left: 0; top: 5px; width: 14px; height: 14px; border-radius: 50%; corner-shape: round; background: var(--n); box-shadow: 0 0 0 4px var(--dt2-board); }
+.dt2-wb-timeline b { color: color-mix(in srgb, var(--n) 82%, var(--dt2-text)); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+.dt2-wb-ask .dt2-rich-text, .dt2-wb-derive .dt2-rich-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dt2-wb-ask code { font-family: ${MONO}; font-size: 0.9em; }
+.dt2-wb-ask .dt2-code-block { margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--dt2-hover); font-weight: 400; line-height: 1.7; white-space: pre; overflow-x: auto; }
 .dt2-wb-ask { display: flex; flex-direction: column; gap: 10px; padding: 22px 24px 20px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
 .dt2-wb-ask[data-dt2-wb-ask="open"] { box-shadow: 0 0 0 1.5px var(--dt2-tint-line), var(--dt2-lift-3); animation: dt2-arrive 420ms var(--dt2-spring) both; }
 @keyframes dt2-arrive { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }

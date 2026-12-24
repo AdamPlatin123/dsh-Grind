@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { Line, Words } from '../src/client/course/words.js'
+import { Line, Words } from '../src/client/ui/words.js'
 import { InlineRichText, RichText } from '../src/client/views/rich-text.js'
 import { normalizeModelText } from '../src/model/text.js'
 

@@ -13,7 +13,7 @@ import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
-import { Line } from './words.js'
+import { Line } from '../ui/words.js'
 
 /** 上到哪了。只说事实。 */
 export function lessonState(copy: CourseCopy, { quiz, taught, at }: LessonView): string {

@@ -1,6 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  AskAction, DiagramAction, MarkAction, PlotAction, PointAction, SendAction, SetAction, WriteAction,
+  Action, AreaAction, AskAction, BarsAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
+  PlaneAction, PlotAction, PointAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
@@ -8,7 +9,12 @@ export interface At<T> { readonly action: T; readonly beat: number }
 export type Item =
   | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
-  | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[] }
+  | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly CurveAction[] }
+  | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction }
+  | { readonly kind: 'plane'; readonly beat: number; readonly action: PlaneAction; readonly moves: At<VectorAction | TransformAction>[]; readonly planned: readonly (VectorAction | TransformAction)[] }
+  | { readonly kind: 'table'; readonly beat: number; readonly action: TableAction; readonly changes: At<LightAction | FillAction>[] }
+  | { readonly kind: 'bars'; readonly beat: number; readonly action: BarsAction }
+  | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
@@ -28,21 +34,28 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     const action = step.do
     if (!action) return
     const target = 'target' in action ? byId.get(action.target) : undefined
+    /** 同一段里后面要对它做的事先看一眼，一开始就留够地方。 */
+    const later = <T extends Action['type']>(id: string, ...types: T[]): Extract<Action, { type: T }>[] =>
+      segment.steps.flatMap(({ do: next }) => (next && 'target' in next && next.target === id && (types as string[]).includes(next.type) ? [next as Extract<Action, { type: T }>] : []))
     let item: Item | undefined
     switch (action.type) {
       case 'write': item = { kind: 'write', beat, action, marks: [] }; break
-      case 'diagram': {
-        // 同一段里后面要换的值先看一眼，方框一开始就留够位置
-        const planned = segment.steps.flatMap(({ do: next }) => (next?.type === 'set' && next.target === action.id ? [next] : []))
-        item = { kind: 'diagram', beat, action, sends: [], sets: [], planned }
-        break
-      }
-      case 'plot': item = { kind: 'plot', beat, action, points: [] }; break
+      case 'derive': item = { kind: 'derive', beat, action }; break
+      case 'bars': item = { kind: 'bars', beat, action }; break
+      case 'timeline': item = { kind: 'timeline', beat, action }; break
+      case 'diagram': item = { kind: 'diagram', beat, action, sends: [], sets: [], planned: later(action.id, 'set') }; break
+      case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(action.id, 'curve') }; break
+      case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(action.id, 'vector', 'transform') }; break
+      case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
       case 'mark': if (target?.kind === 'write') target.marks.push({ action, beat }); break
       case 'send': if (target?.kind === 'diagram') target.sends.push({ action, beat }); break
       case 'set': if (target?.kind === 'diagram') target.sets.push({ action, beat }); break
       case 'point': if (target?.kind === 'plot') target.points.push({ action, beat }); break
+      case 'curve': if (target?.kind === 'plot') target.curves.push({ action, beat }); break
+      case 'area': if (target?.kind === 'plot') target.areas.push({ action, beat }); break
+      case 'vector': case 'transform': if (target?.kind === 'plane') target.moves.push({ action, beat }); break
+      case 'light': case 'fill': if (target?.kind === 'table') target.changes.push({ action, beat }); break
     }
     if (item) {
       group.items.push(item)
@@ -60,8 +73,8 @@ export function focusBeat(beats: readonly Beat[], active: number): number {
     if (at >= 0) return at
   }
   for (let i = active; i >= 0; i -= 1) {
-    const type = beats[i]?.step.do?.type
-    if (type === 'write' || type === 'diagram' || type === 'plot' || type === 'ask') return i
+    const made = beats[i]?.step.do
+    if (made && ('id' in made || made.type === 'ask')) return i
   }
   return -1
 }

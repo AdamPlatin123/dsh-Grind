@@ -5,13 +5,16 @@
 import type { ReactNode } from 'react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { findSnippet, parseInk, unitsOf } from '../../../model/lecture/ink.js'
+import { findSnippet, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
-import type { MarkAction } from '../../../model/lecture/types.js'
+import type { MarkAction, NoteStyle } from '../../../model/lecture/types.js'
+import { Icon } from '../../ui/icons.js'
+import type { IconName } from '../../ui/icons.js'
+import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
+import { useText } from '../text.js'
 import { ease, progressAt, useProgress } from './progress.js'
-import { tex } from './tex.js'
 
 function UnitView({ unit, index }: { readonly unit: Unit; readonly index: number }): ReactNode {
   if (unit.kind === 'math') return <span data-u={index} className="dt2-wb-math" dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />
@@ -78,10 +81,13 @@ function Mark({ mark, boxes, player }: { readonly mark: At<MarkAction>; readonly
   })
 }
 
+const STICKERS: Record<NoteStyle, IconName> = { key: 'spark', example: 'edit', careful: 'alert' }
+
 export function WriteCard({ item, player }: { readonly item: Extract<Item, { kind: 'write' }>; readonly player: LecturePlayer }): ReactNode {
+  const copy = useText()
   const root = useRef<HTMLDivElement | null>(null)
   const pen = useRef<SVGSVGElement | null>(null)
-  const { text } = item.action
+  const { text, style } = item.action
   const blocks = useMemo(() => parseInk(text), [text])
   const units = useMemo(() => unitsOf(blocks), [blocks])
   const [size, setSize] = useState(0)
@@ -91,16 +97,28 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
     if (!el) return undefined
     const byUnit: HTMLElement[][] = units.map(() => [])
     for (const span of el.querySelectorAll<HTMLElement>('[data-u]')) byUnit[Number(span.dataset.u)]?.push(span)
+    // 每个字从第几份开始写。公式占好几份，写到一半时只露出左边一截
+    let total = 0
+    const starts = units.map((unit) => { const at = total; total += weightOf(unit); return at })
     let shown = 0
+    let half: HTMLElement | undefined
     const draw = (): void => {
       const p = progressAt(player, item.beat)
-      const count = Math.round(p * units.length)
+      const done = p * total
+      let count = p === 0 ? 0 : shown
+      while (count < units.length && starts[count]! + 0.5 <= done) count += 1
+      while (count > 0 && starts[count - 1]! + 0.5 > done) count -= 1
       for (; shown < count; shown += 1) for (const span of byUnit[shown] ?? []) span.classList.add('dt2-wb-on')
       for (; shown > count; shown -= 1) for (const span of byUnit[shown - 1] ?? []) span.classList.remove('dt2-wb-on')
       const tip = p > 0 && p < 1 ? byUnit[count - 1]?.at(-1) : undefined
+      const weight = units[count - 1]?.kind === 'math' ? weightOf(units[count - 1]!) : 1
+      const part = tip && weight > 1 ? Math.min(1, (done - starts[count - 1]!) / weight) : 1
+      if (half && half !== tip) half.style.clipPath = ''
+      half = tip
+      if (tip) tip.style.clipPath = part < 1 ? `inset(-8px ${((1 - part) * 100).toFixed(1)}% -8px -4px)` : ''
       if (pen.current) {
         pen.current.style.display = tip ? 'block' : 'none'
-        if (tip) pen.current.style.transform = `translate(${tip.offsetLeft + tip.offsetWidth}px, ${tip.offsetTop + tip.offsetHeight - 20}px)`
+        if (tip) pen.current.style.transform = `translate(${tip.offsetLeft + tip.offsetWidth * part}px, ${tip.offsetTop + tip.offsetHeight - 20}px)`
       }
     }
     draw()
@@ -131,7 +149,8 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
   }, [markKey, units, size])
 
   return (
-    <div ref={root} className="dt2-wb-note">
+    <div ref={root} className="dt2-wb-note" data-style={style}>
+      {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{copy.stickers[style]}</span>}
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
       <Ink blocks={blocks} />
       <svg ref={pen} className="dt2-wb-pen" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">

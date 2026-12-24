@@ -6,9 +6,19 @@ export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
 const Label = z.string().trim().min(1).max(40)
 const Value = z.string().trim().max(24)
+const Coord = z.number().min(-100).max(100)
+const vectorFields = {
+  name: Id, x: Coord.optional(), y: Coord.optional(),
+  combo: z.array(z.strictObject({ of: Id, by: z.number().min(-20).max(20) })).min(1).max(3).optional(),
+  from: Id.optional(), as: z.enum(['arrow', 'point']).optional(), label: Label.optional(),
+}
+const Cell = z.string().trim().max(60)
+/** 行号、列号，从 1 数起。 */
+const Nth = z.number().int().min(1).max(12)
 
 export const ActionSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700) }),
+  z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
+  z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
   z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']) }),
   z.strictObject({
     type: z.literal('diagram'), id: Id,
@@ -18,7 +28,17 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('send'), target: Id, from: Id, to: Id, label: z.string().trim().min(1).max(24) }),
   z.strictObject({ type: z.literal('set'), target: Id, node: Id, value: Value }),
   z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional() }),
-  z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), label: Label.optional(), tangent: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('curve'), target: Id, fn: z.string().min(1).max(120), label: Label.optional() }),
+  z.strictObject({ type: z.literal('area'), target: Id, from: z.number(), to: z.number(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('plane'), id: Id, vectors: z.array(z.strictObject(vectorFields)).max(6), square: z.boolean().optional(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('vector'), target: Id, ...vectorFields }),
+  z.strictObject({ type: z.literal('transform'), target: Id, matrix: z.array(z.number().min(-10).max(10)).length(4), label: Label.optional() }),
+  z.strictObject({ type: z.literal('table'), id: Id, rows: z.array(z.array(Cell).min(1).max(8)).min(1).max(9), style: z.enum(['table', 'matrix', 'augmented']).optional(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('light'), target: Id, row: Nth.optional(), col: Nth.optional() }),
+  z.strictObject({ type: z.literal('fill'), target: Id, row: Nth, col: Nth.optional(), values: z.array(Cell).min(1).max(8) }),
+  z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
 ]) satisfies z.ZodType<Action>
 
@@ -31,6 +51,8 @@ export const TeachArgsSchema = z.strictObject({
   steps: z.array(StepSchema).min(1).max(MAX_STEPS.lesson),
   last: z.boolean().optional(),
   replan: z.boolean().optional(),
+  /** 这一段讲到这节课的第几个知识点，从 1 数起。 */
+  covers: z.array(z.number().int().min(1).max(8)).max(8).optional(),
   /** 在一门课里时，这一段属于哪一节。 */
   lesson: z.string().regex(/^l\d+$/, 'must be a lesson id such as "l2"').optional(),
 })
@@ -46,6 +68,6 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StepSchema).min(1), last: z.boolean().optional(), dropped: z.boolean().optional(),
+  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(),
   anchor: z.string().max(160).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), createdAt: z.string(),
 })

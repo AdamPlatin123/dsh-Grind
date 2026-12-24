@@ -13,7 +13,7 @@ import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext,
 import katex from 'katex'
 import { z } from 'zod'
 
-import { checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
+import { actionsOf, checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
 import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
@@ -117,7 +117,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
         const before = store.need(board)
         if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
-        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), checkTex }
+        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), drawn: actionsOf(before.segments), checkTex }
         const issues = checkSteps(input)
         let steps = args.steps
         let dropped: number[] = []
@@ -127,7 +127,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           ({ steps, dropped } = salvage(input))
         }
-        const { segment, view, discarded } = await store.addSegment(board, { kind: args.kind, title: args.title, steps, last: args.last === true, replan: args.replan === true })
+        const { segment, view, discarded } = await store.addSegment(board, { kind: args.kind, title: args.title, steps, covers: args.covers, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,

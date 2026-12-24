@@ -10,7 +10,7 @@ import { TutorFace } from '../ui/tutor.js'
 import { useChoiceKeys, Waiting } from './parts.js'
 import { answerQuiz, askAbout, openLesson, requestQuiz, showRoute, showTab, useCourse } from './state.js'
 import { useCourseText } from './text.js'
-import { Line, Words } from './words.js'
+import { Line, Words } from '../ui/words.js'
 
 function Item({ item, at, total, lessonId, no, onPick, onNext }: { readonly item: QuizItem; readonly at: number; readonly total: number; readonly lessonId: string; readonly no: number; readonly onPick: () => void; readonly onNext: () => void }): ReactNode {
   const copy = useCourseText()

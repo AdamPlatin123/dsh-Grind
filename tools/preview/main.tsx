@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import hostTheme from 'virtual:host-theme'
+import '../../node_modules/katex/dist/katex.min.css'
 
 import { TutorMainPanel, BOARD_SLOT } from '../../src/client/layout/index.js'
 import { StudyBoard } from '../../src/client/study/study-board.js'

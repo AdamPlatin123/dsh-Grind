@@ -1,0 +1,57 @@
+/** 预览用的几块白板，把每一种画法都过一遍。跟真课一样先过一遍规则检查，写错了预览直接报错。 */
+import { checkSteps } from '../../src/model/lecture/check.js'
+import type { Segment, Step } from '../../src/model/lecture/types.js'
+
+const board = (title: string, steps: Step[], seq = 1): Segment => {
+  const issues = checkSteps({ kind: 'lesson', steps, onBoard: new Map(), checkTex: () => null })
+  if (issues.length) throw new Error(`${title}: ${JSON.stringify(issues)}`)
+  return { v: 1, id: `seg-${seq}`, sessionId: 's-now', seq, kind: "lesson" as const, title, steps, createdAt: new Date().toISOString() }
+}
+
+const VECTORS = [
+  board('把两支箭头拼成新的箭头', [
+    { say: '先看两支箭头。u 往右两格往上一格，v 往左一格往上两格。', do: { type: 'plane', id: 'p1', vectors: [{ name: 'u', x: 2, y: 1 }, { name: 'v', x: -1, y: 2 }], label: '两支箭头' } },
+    { say: '把它们的倍数加起来，就叫线性组合。', do: { type: 'write', id: 'n1', style: 'key', text: '**线性组合**：把几支箭头各自拉长几倍，再首尾接起来\n$$\\vec{w} = a\\,\\vec{u} + b\\,\\vec{v}$$' } },
+    { say: '比如 u 取两倍，v 取一倍，它们接起来落在这里。', do: { type: 'vector', target: 'p1', name: 'w', combo: [{ of: 'u', by: 2 }, { of: 'v', by: 1 }], label: '$2u+v$' } },
+    { say: '用数字写一遍，每一行各算各的。', do: { type: 'derive', id: 'd1', lines: [
+      { tex: '2\\begin{pmatrix}2\\\\1\\end{pmatrix}+\\begin{pmatrix}-1\\\\2\\end{pmatrix}', why: '先把式子摆好' },
+      { tex: '=\\begin{pmatrix}4\\\\2\\end{pmatrix}+\\begin{pmatrix}-1\\\\2\\end{pmatrix}', why: '每个分量都乘 2' },
+      { tex: '=\\begin{pmatrix}3\\\\4\\end{pmatrix}', why: '上面加上面，下面加下面' },
+    ] } },
+    { say: '有一个地方很容易错。', do: { type: 'write', id: 'n2', style: 'careful', text: '倍数可以是负数。$-2u$ 是掉过头来再拉长，不是「不能乘」。' } },
+    { say: '轮到你了。', do: { type: 'ask', question: '已知 $u=(2,1)$，$v=(-1,2)$，那么 $u - 2v$ 是多少？', options: ['$(4,-3)$', '$(0,5)$', '$(3,-1)$'] } },
+  ]),
+]
+const MATRIX = [
+  board('矩阵把整个平面推歪', [
+    { say: '矩阵不只是一堆数，它会把整个平面一起推动。', do: { type: 'plane', id: 'p1', square: true, vectors: [{ name: 'i', x: 1, y: 0 }, { name: 'j', x: 0, y: 1 }] } },
+    { say: '第一列说的是 i 去了哪里，第二列说的是 j 去了哪里。', do: { type: 'write', id: 'n1', text: '矩阵的**每一列**，就是一支基准箭头的新家：\n$$A=\\begin{pmatrix}2&1\\\\0&1.5\\end{pmatrix}$$' } },
+    { say: '看，整个网格跟着倒过去了，中间那块方格也变大了。', do: { type: 'transform', target: 'p1', matrix: [2, 1, 0, 1.5], label: '乘上 $A$' } },
+    { say: '面积变成了几倍，就是行列式。', do: { type: 'write', id: 'n2', style: 'key', text: '**行列式**说的是面积变成几倍\n$$\\det A = 2\\times 1.5 - 1\\times 0 = 3$$' } },
+    { say: '解方程组的时候，把数字写成一张表来消。', do: { type: 'table', id: 't1', style: 'augmented', rows: [['1', '2', '5'], ['3', '4', '6']], label: '第二行减去第一行的 3 倍' } },
+    { say: '盯住第二行。', do: { type: 'light', target: 't1', row: 2 } },
+    { say: '减去三倍的第一行，前面就变成了零。', do: { type: 'fill', target: 't1', row: 2, values: ['0', '-2', '-9'] } },
+  ]),
+]
+const CURVE = [
+  board('割线怎样变成切线', [
+    { say: '这是时间和路程的关系。', do: { type: 'plot', id: 'g1', fn: 'x^2', xMin: 0, xMax: 3, label: '$s = t^2$' } },
+    { say: '在一这个点上，贴着曲线放一根直尺。', do: { type: 'point', target: 'g1', x: 1, tangent: true } },
+    { say: '点往右走，直尺越来越陡，说明越跑越快。', do: { type: 'point', target: 'g1', x: 2, tangent: true, label: '更快了' } },
+    { say: '写成式子。', do: { type: 'derive', id: 'd1', lines: [
+      { tex: '\\frac{(t+h)^2-t^2}{h}', why: '一小段时间里的平均速度' }, { tex: '=\\frac{2th+h^2}{h}', why: '展开，$t^2$ 抵消' }, { tex: '=2t+h \\;\\to\\; 2t', why: '让 $h$ 越来越小' },
+    ] } },
+    { say: '再把速度也画上来。', do: { type: 'curve', target: 'g1', fn: '2*x', label: '速度 $2t$' } },
+    { say: '这一块面积，就是走过的路。', do: { type: 'area', target: 'g1', from: 0, to: 1, label: '路程' } },
+  ]),
+]
+const FACTS = [
+  board('几件事放在一起比', [
+    { say: '先看先后顺序。', do: { type: 'timeline', id: 'l1', events: [{ when: '1687', what: '牛顿写出三条运动定律' }, { when: '1865', what: '麦克斯韦把电和磁写成一组方程' }, { when: '1905', what: '爱因斯坦提出 $E=mc^2$' }] } },
+    { say: '再把几种显卡的速度放在一起。', do: { type: 'bars', id: 'b1', label: '每秒能搬多少数据', unit: ' GB/s', items: [{ label: '普通内存', value: 80 }, { label: '显存', value: 1000 }, { label: '芯片里的缓存', value: 5200 }] } },
+    { say: '用表格对一下差别。', do: { type: 'table', id: 't1', rows: [['', '列表', '元组'], ['能不能改', '能', '不能'], ['写法', '`[1, 2]`', '`(1, 2)`'], ['什么时候用', '东西会变多变少', '几个值固定在一起']] } },
+    { say: '看这一行。', do: { type: 'light', target: 't1', row: 1 } },
+    { say: '举个例子。', do: { type: 'write', id: 'n1', style: 'example', text: '购物车会加会减，用**列表**；一个点的坐标用**元组**。' } },
+  ]),
+]
+export const BOARDS: Readonly<Record<string, Segment[]>> = { vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }

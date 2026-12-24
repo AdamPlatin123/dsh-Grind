@@ -10,7 +10,7 @@ import { useChoiceKeys, Waiting } from './parts.js'
 import { answer, batchOf, givenFor, previousAnswer, useCourse } from './state.js'
 import type { Batch } from './state.js'
 import { useCourseText } from './text.js'
-import { Line } from './words.js'
+import { Line } from '../ui/words.js'
 
 function Question({ batch, at }: { readonly batch: Batch; readonly at: number }): ReactNode {
   const copy = useCourseText()

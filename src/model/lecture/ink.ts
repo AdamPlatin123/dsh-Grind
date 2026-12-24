@@ -96,3 +96,30 @@ export function findSnippet(units: readonly Unit[], snippet: string): { from: nu
 export function formulasIn(source: string): string[] {
   return unitsOf(parseInk(source)).flatMap((unit) => (unit.kind === 'math' ? [unit.tex] : []))
 }
+
+/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉。 */
+export const bareTex = (tex: string): string => tex.trim().replace(/^\$+|\$+$/g, '').trim()
+
+const SIGNS: Readonly<Record<string, string>> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', varepsilon: 'ε', theta: 'θ', lambda: 'λ', Lambda: 'Λ', mu: 'μ', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', phi: 'φ', varphi: 'φ', omega: 'ω', Omega: 'Ω',
+  times: '×', cdot: '·', div: '÷', pm: '±', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', infty: '∞', to: '→', rightarrow: '→', Rightarrow: '⇒', sum: 'Σ', int: '∫', partial: '∂', nabla: '∇', in: '∈', sqrt: '√', ldots: '…', cdots: '…', circ: '∘', perp: '⊥', angle: '∠',
+}
+const UP: Readonly<Record<string, string>> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺', n: 'ⁿ', T: 'ᵀ' }
+const DOWN: Readonly<Record<string, string>> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', n: 'ₙ', i: 'ᵢ', k: 'ₖ' }
+const shifted = (text: string, table: Readonly<Record<string, string>>, mark: string): string =>
+  (Array.from(text).every((ch) => ch in table) ? Array.from(text).map((ch) => table[ch]).join('') : `${mark}${text.length > 1 ? `(${text})` : text}`)
+
+/** 图上的标签只能是普通的字：把简单的公式写成 λ₁、x² 这样，不露出 $ 和反斜杠。 */
+export function plainMath(text: string): string {
+  if (!/[$\\]/.test(text)) return text
+  return text.replace(/\$/g, '')
+    .replace(/\\(?:vec|mathbf|boldsymbol|hat|bar|overline|text|mathrm|operatorname)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2')
+    .replace(/\^\{([^{}]*)\}|\^(.)/g, (_, many: string | undefined, one: string | undefined) => shifted(many ?? one ?? '', UP, '^'))
+    .replace(/_\{([^{}]*)\}|_(.)/g, (_, many: string | undefined, one: string | undefined) => shifted(many ?? one ?? '', DOWN, '_'))
+    .replace(/\\([a-zA-Z]+)/g, (_, name: string) => SIGNS[name] ?? name)
+    .replace(/\\[,;! ]/g, ' ').replace(/[{}\\]/g, '').replace(/ {2,}/g, ' ').trim()
+}
+
+/** 写这一样要花几份工夫：一个字一份，公式按长短算，免得长公式一下子蹦出来。 */
+export const weightOf = (unit: Unit): number => (unit.kind === 'char' ? 1 : Math.min(28, Math.max(2, Math.round(unit.tex.replace(/\\[a-zA-Z]+|[{}\s&]/g, '').length * 0.9))))
