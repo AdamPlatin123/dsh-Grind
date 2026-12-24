@@ -8,6 +8,7 @@ import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import type { TeachRoute } from '../lecture/tools.js'
 import { COURSE_PREFIX, createCourseHandler } from './http.js'
+import { nameChat } from './name-chat.js'
 import { hintOf, registerCoursePrompt } from './prompt.js'
 import { saveNotes } from './save-notes.js'
 import { CourseError } from './store.js'
@@ -25,7 +26,7 @@ export interface CourseSide {
 }
 
 export const registerCourseHttp = (ctx: Context, server: WebServerLike, side: CourseSide): (() => void) =>
-  server.register({ kind: 'prefix', path: COURSE_PREFIX, auth: 'required', handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args) }) })
+  server.register({ kind: 'prefix', path: COURSE_PREFIX, auth: 'required', handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args) }) })
 
 export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, active }: CourseSide): (() => void) =>
   registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active)

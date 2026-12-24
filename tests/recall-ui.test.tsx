@@ -200,6 +200,9 @@ describe('小抄', () => {
     saved = { status: 409, body: { ok: false, error: { code: 'no-workspace' } } }
     await press($(at, '[data-dt2-action="save-notes"]'))
     expect($(at, '[role="status"]').textContent).toContain('没有打开的文件夹')
+    saved = { status: 409, body: { ok: false, error: { code: 'read-only' } } }
+    await press($(at, '[data-dt2-action="save-notes"]'))
+    expect($(at, '[role="status"]').textContent).toContain('改成「工作区内修改」')
   })
 
   it('点小喇叭回到白板的那一段', async () => {

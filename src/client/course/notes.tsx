@@ -60,7 +60,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
     try { await navigator.clipboard.writeText(reply.markdown); setTold(copy.copied) } catch { setTold(copy.copyFailed) }
   }
   const save = async (): Promise<void> => {
-    try { setTold(copy.saved((await post<{ path: string }>('/notes/save', { sessionId }, 'course')).path)) } catch (error) { setTold(error instanceof ApiError && error.code === 'no-workspace' ? copy.noFolder : copy.saveFailed) }
+    try { setTold(copy.saved((await post<{ path: string }>('/notes/save', { sessionId }, 'course')).path)) } catch (error) { setTold((error instanceof ApiError && copy.saveProblem(error.code)) || copy.saveFailed) }
   }
   const lessonOf = (id: string): LessonView | undefined => view.lessons.find((lesson) => lesson.id === id)
   const cover = covered ? copy.peek : null

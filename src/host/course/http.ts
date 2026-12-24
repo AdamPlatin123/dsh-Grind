@@ -28,6 +28,8 @@ export interface CourseHttpDeps {
   readonly onAnswer?: (count: number) => void
   /** 把小抄存进工作区，返回存在哪。 */
   readonly save: (sessionId: string, topic: string, locale: 'zh' | 'en', text: string) => Promise<string>
+  /** 用题目给还没有名字的对话起名。 */
+  readonly name: (sessionId: string, topic: string) => void
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
@@ -69,7 +71,7 @@ function material(view: CourseView, source: Source | undefined): string {
 }
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const
 
-export function createCourseHandler({ store, lectures, wake, running, onAnswer, save }: CourseHttpDeps): ReturnType<typeof guarded> {
+export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> =>
     ({ ok: true, view: store.view(sessionId) ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ...extra })
@@ -93,11 +95,11 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     const at = view.lessons.findIndex(({ id }) => id === lessonId)
     const lesson = view.lessons[at]
     if (!lesson || (lesson.quiz && !lesson.quiz.done)) return {}
-    const name = say(view, `第 ${at + 1} 节「${lesson.title}」`, `lesson ${at + 1}, "${lesson.title}"`)
+    const which = say(view, `第 ${at + 1} 节「${lesson.title}」`, `lesson ${at + 1}, "${lesson.title}"`)
     return wake(view.course.sessionId, lesson.quiz
-      ? say(view, `请给${name}再出一份新的小测。`, `Please make another quiz for ${name}.`)
-      : lesson.kind === 'test' ? say(view, `我来做${name}，请出题。`, `I am ready for ${name}. Please write the questions.`)
-        : say(view, `请出${name}的小测。`, `Please make the quiz for ${name}.`))
+      ? say(view, `请给${which}再出一份新的小测。`, `Please make another quiz for ${which}.`)
+      : lesson.kind === 'test' ? say(view, `我来做${which}，请出题。`, `I am ready for ${which}. Please write the questions.`)
+        : say(view, `请出${which}的小测。`, `Please make the quiz for ${which}.`))
   }
 
   const routes: Record<string, (body: unknown) => Promise<Record<string, unknown>>> = {
@@ -105,6 +107,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const { source, ...input } = Start.parse(body)
       const view = await store.start({ ...input, ...(source ? { source: source.kind === 'file' ? source : { kind: source.kind, name: source.name } } : {}) })
       const [zh, en] = KIND_NAMES[input.kind]
+      name(input.sessionId, input.topic)
       return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。先出几道选择题，问清楚我的情况吧。`, `I want to learn "${input.topic}" and ${en}. Please start with a few multiple-choice questions about where I am.`) + material(view, source)))
     },
     '/basics': async (body) => {

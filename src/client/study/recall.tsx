@@ -12,7 +12,7 @@ import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
-import { CheerFigure } from '../ui/tutor.js'
+import { TutorFigure } from '../ui/tutor.js'
 import { answerRecall, loadRecall, nextRecall, roundOf, startRecall, useRecall } from './recall-state.js'
 import type { Entry, Round } from './recall-state.js'
 import { goHome, openTopic } from './state.js'
@@ -75,7 +75,7 @@ function Done({ deck, round }: { readonly deck: readonly Entry[]; readonly round
   const more = round?.cards ?? []
   return (
     <div className="dt2-recall-done" data-dt2-recall-done={`${right}/${first.length}`}>
-      <CheerFigure turn={right} />
+      <TutorFigure />
       <div>
         <h2>{first.length === 0 ? copy.recallNone : copy.recallDone(right, first.length)}</h2>
         <span className="dt2-cq-row" aria-hidden="true">{first.map(({ card, reply }) => <i key={card.id} data-right={reply?.correct === true} />)}</span>

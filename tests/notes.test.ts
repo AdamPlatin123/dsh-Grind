@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 
 import { COURSE_PREFIX } from '../src/host/course/http.js'
+import { nameChat } from '../src/host/course/name-chat.js'
 import { fileName, saveNotes } from '../src/host/course/save-notes.js'
 import type { LessonNotes } from '../src/model/course/notes.js'
 import { notesMarkdown, notesOf } from '../src/model/course/notes.js'
@@ -83,6 +84,24 @@ describe('存进工作区', () => {
     await expect(saveNotes(locked.ctx, 'a', '极限', 'zh', 'x')).rejects.toMatchObject({ code: 'failed' })
   })
 
+  it('按这个对话的权限来：「仅可查看」就不写，也不自己放开；能写就把权限一起交给文件服务', async () => {
+    const it = workspace()
+    let mode = 'read-only'
+    const resolve = vi.fn(() => ({ mode, workspaceRoot: '/w' }))
+    it.services.sandboxPolicy = { resolve }
+    await expect(saveNotes(it.ctx, 'a', '极限', 'zh', 'x')).rejects.toMatchObject({ code: 'read-only' })
+    expect(it.files).toEqual({})
+    expect(resolve).toHaveBeenCalledWith({ session: { header: { cwd: '/w' } } })
+    mode = 'workspace-write'
+    await saveNotes(it.ctx, 'a', '极限', 'zh', 'x')
+    const { writeText } = it.services.fs as { writeText: { mock: { calls: unknown[][] } } }
+    expect(writeText.mock.calls[0]!.at(-1)).toEqual({ mode: 'workspace-write', workspaceRoot: '/w' })
+    // 文件服务自己拦下来的，也按没有权限说
+    writeText.mock.calls.length = 0
+    ;(it.services.fs as { writeText: unknown }).writeText = async () => { throw Object.assign(new Error('denied'), { code: 'FS_SANDBOX_DENIED' }) }
+    await expect(saveNotes(it.ctx, 'a', '导数', 'zh', 'x')).rejects.toMatchObject({ code: 'read-only' })
+  })
+
   it('接口走得通：听过一段就有小抄；这里没有文件服务，就说没有文件夹', async () => {
     const it = await planned()
     expect((await it.call(`${COURSE_PREFIX}/notes?sessionId=a`)).body.notes).toEqual([])
@@ -93,6 +112,26 @@ describe('存进工作区', () => {
     await it.use(it.a, 'course_quiz', quiz('l1'))
     expect(JSON.stringify((await it.call(`${COURSE_PREFIX}/notes?sessionId=a`)).body)).not.toContain('数一数')
     expect(await it.call(`${COURSE_PREFIX}/notes/save`, { sessionId: 'a' })).toMatchObject({ status: 409, body: { error: { code: 'no-workspace' } } })
+  })
+})
+
+describe('给对话起名', () => {
+  it('没有名字的用题目；已经有名字的不动；起不了名也不碍事', () => {
+    const session = {}
+    let title: object | undefined
+    const rename = vi.fn()
+    const services: Record<string, unknown> = { sessionTitle: { get: () => title, rename }, agents: { get: () => ({ session }) } }
+    const ctx = { get: (name: string) => services[name], logger: { warn: vi.fn() } } as unknown as Context
+    nameChat(ctx, 'a', '导数')
+    expect(rename).toHaveBeenCalledWith(session, '导数')
+    title = { title: '我自己起的' }
+    nameChat(ctx, 'a', '导数')
+    expect(rename).toHaveBeenCalledTimes(1)
+    title = undefined
+    rename.mockImplementation(() => { throw new Error('not live') })
+    expect(() => { nameChat(ctx, 'a', '导数') }).not.toThrow()
+    delete services.sessionTitle
+    expect(() => { nameChat(ctx, 'a', '导数') }).not.toThrow()
   })
 })
 

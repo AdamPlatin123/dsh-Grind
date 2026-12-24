@@ -49,7 +49,7 @@ export const STUDY_STYLES = `
 .dt2-heat-key > i:first-of-type { margin-left: 4px; } .dt2-heat-key > i:last-of-type { margin-right: 4px; }
 .dt2-today-facts { display: grid; align-content: center; gap: 14px; padding-left: 32px; border-left: 0.5px solid var(--dt2-line); }
 .dt2-today-fact p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
-.dt2-today-fact .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 26px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.dt2-today-fact .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 26px; font-weight: 600; line-height: 1.3; }
 .dt2-today-big small { margin-left: 4px; font-family: var(--dsw-font-family, system-ui); font-size: 14px; font-weight: 500; }
 
 /* 模型发布：上面一张能翻的卡，下面按日子排开的点 */
@@ -59,7 +59,7 @@ export const STUDY_STYLES = `
 .dt2-release p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
 .dt2-release-name h2 { margin: 0; color: var(--n-ink); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; overflow-wrap: anywhere; transition: color 200ms; }
 .dt2-release-name > p:last-child { color: var(--dt2-text); font-size: 14px; }
-.dt2-release-age { text-align: right; } .dt2-release .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 30px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dt2-release-age { text-align: right; } .dt2-release .dt2-today-big { color: var(--dt2-text); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 30px; font-weight: 600; line-height: 1.2; }
 .dt2-release[data-way] > div { animation: dt2-flip 300ms var(--dt2-out); } .dt2-release[data-way="older"] > div { --way: -18px; } .dt2-release[data-way="newer"] > div { --way: 18px; }
 @keyframes dt2-flip { from { opacity: 0; transform: translateX(var(--way)); } to { opacity: 1; transform: none; } }
 .dt2-release-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
@@ -79,7 +79,7 @@ export const STUDY_STYLES = `
 .dt2-recall h2 { margin: 0; font-size: 15px; font-weight: 600; } .dt2-recall p { margin: 0; color: var(--dt2-muted); font-size: 13px; }
 .dt2-fan { position: relative; display: block; width: 76px; height: 48px; } .dt2-fan > :is(i, b) { position: absolute; left: 22px; top: 2px; width: 32px; height: 43px; border-radius: 8px; transition: transform 320ms var(--dt2-spring); }
 .dt2-fan > i { background: var(--dt2-amber-mark); transform: rotate(-14deg) translate(-9px, 1px); } .dt2-fan > i + i { background: color-mix(in srgb, var(--dt2-coral) 55%, var(--dt2-raised)); transform: rotate(13deg) translate(9px, 1px); }
-.dt2-fan > b { display: grid; place-items: center; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); color: var(--dt2-accent-ink); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 17px; font-variant-numeric: tabular-nums; }
+.dt2-fan > b { display: grid; place-items: center; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); color: var(--dt2-accent-ink); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 17px; }
 .dt2-fan[data-empty] > i { opacity: 0.4; } .dt2-fan[data-empty] > b { color: var(--dt2-green); }
 @media (hover: hover) and (pointer: fine) { .dt2-recall:hover .dt2-fan:not([data-empty]) > i { transform: rotate(-22deg) translate(-13px, 0); } .dt2-recall:hover .dt2-fan:not([data-empty]) > i + i { transform: rotate(21deg) translate(13px, 0); } .dt2-recall:hover .dt2-fan:not([data-empty]) > b { transform: translateY(-3px); } }
 .dt2-recall-page { display: flex; flex-direction: column; overflow: hidden; } .dt2-recall-page > .dt2-course { flex: 1 1 0; }

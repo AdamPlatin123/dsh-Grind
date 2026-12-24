@@ -175,7 +175,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + `
 .dt2-ol-table .dt2-ol-code { position: relative; padding-left: 0; padding-right: 0; text-align: center; }
 .dt2-ol-mod-row > * { padding-top: 26px; }
 tbody:first-of-type > .dt2-ol-mod-row > * { padding-top: 10px; }
-.dt2-ol-mod-code { color: var(--n); font-family: ${NUMERAL}; font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dt2-ol-mod-code { color: var(--n); font-family: ${NUMERAL}; font-size: 24px; font-weight: 600; line-height: 1.2; }
 .dt2-ol-table .dt2-ol-mod-title { font-size: 18px; font-weight: 600; line-height: 1.6; }
 .dt2-ol-mod-row > .dt2-ol-min { padding-bottom: 0; line-height: 2.2; }
 /* 模块号和各课之间的虚线，像一条走过去的路 */

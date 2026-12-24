@@ -1,11 +1,11 @@
 /**
  * 主页、一门课从头到尾、以前的两种模式的走查：真实宿主、真实浏览器、假模型。先用 `run-m1.sh --mock` 起好宿主，再运行
  *   DTUTOR_E2E_ROOT=/tmp/<目录> node tools/e2e/learn-walk.mjs
- * 分成两半，互不相干，可以各配一个宿主同时跑：`learn-walk.mjs course`（主页、试听、一门课）和 `learn-walk.mjs old`（以前的两种模式、普通对话）。
- * 第二个宿主另设 DTUTOR_E2E_PORT、DTUTOR_MOCK_PORT，并用 DTUTOR_E2E_SKIP_BUILD=1 免得两边同时重新打包。
+ * 分成三段，互不相干，可以各配一个宿主同时跑：`learn-walk.mjs course`（主页、试听、一门课、小抄）、`learn-walk.mjs old`（以前的两种模式、普通对话）
+ * 和 `learn-walk.mjs dsh`（从 DSH 的回答、文件过来学）。别的宿主另设 DTUTOR_E2E_PORT、DTUTOR_MOCK_PORT，并用 DTUTOR_E2E_SKIP_BUILD=1 免得两边同时重新打包。
  * 每一步都核对界面，也核对假模型那边实际收到了哪套工具和规则。截图在 <目录>/shots。
  */
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -14,10 +14,12 @@ import { pressEnter, sendChat, startOldMode } from './lib/m1-board.mjs'
 
 const root = process.env.DTUTOR_E2E_ROOT
 const half = process.argv[2]
-if (half && !['course', 'old'].includes(half)) throw new Error('只认 course 和 old，不写就两半都走')
+if (half && !['course', 'old', 'dsh'].includes(half)) throw new Error('只认 course、old 和 dsh，不写就都走')
 if (!root) throw new Error('先设 DTUTOR_E2E_ROOT')
 const mock = `http://127.0.0.1:${process.env.DTUTOR_MOCK_PORT || 18749}`
 const shots = join(root, 'shots')
+/** 宿主给新对话用的默认工作区。 */
+const folder = join(root, 'documents/deepseek-harness/default-workspace')
 await mkdir(shots, { recursive: true })
 const url = /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(await readFile(join(root, 'host.log'), 'utf8'))?.[0]
 if (!url) throw new Error('宿主还没起好')
@@ -71,7 +73,7 @@ try {
   }, '打开主页', signal, 20_000)
   await waitFor('[data-dt2-form="new-topic"]')
   await sleep(900)
-  if (half !== 'old') {
+  if (!half || half === 'course') {
   check('第一次来：一个输入框，三个现成的主题', !(await $('[data-dt2-action="resume"]')) && !(await $('.dt2-shelf')) && await page.eval(() => document.querySelectorAll('.dt2-idea').length) === 3)
   const now = new Date()
   check('主页开头：今天的日期、一句话、鲸鱼娘、格子图', (await $('[data-dt2-root="home"] h1')).includes(`${now.getMonth() + 1}月${now.getDate()}日`) && Boolean(await $('.dt2-bubble blockquote')) && Boolean(await $('.dt2-today img')) && Boolean(await $('.dt2-heat-grid')), await $('.dt2-bubble blockquote'))
@@ -82,8 +84,8 @@ try {
   const before = { asked: (await records()).length, hash: await page.eval(() => location.href) }
   await click('[data-dt2-action="sample"]')
   await waitFor('[data-dt2-root="sample"] .dt2-wb-caption', '试听课开讲')
-  for (let i = 0; i < 4; i += 1) { await sleep(500); await click('[data-dt2-wb-act="skip"]') }
-  await sleep(1200)
+  for (let i = 0; i < 10 && !(await $('[data-dt2-wb-act="interrupt"][data-hint]')); i += 1) { await sleep(500); await click('[data-dt2-wb-act="skip"]') }
+  await sleep(600)
   check('试听课：讲到举手时，按钮亮起来', await page.eval(() => Boolean(document.querySelector('[data-dt2-wb-act="interrupt"][data-hint]'))))
   await shot('01b-sample-hand')
   await click('[data-dt2-wb-act="interrupt"]')
@@ -220,6 +222,37 @@ try {
   await click('[data-dt2-action="route"]')
   await waitFor('.dt2-node[data-state="done"]')
   await shot('14-route-done')
+  // 小抄：听过的都收着，存进工作区是真的写了文件，再存一次不覆盖
+  await click('[data-dt2-action="notes"]')
+  await waitFor('.dt2-slip', '小抄')
+  await click('[data-dt2-action="cover-notes"]')
+  await sleep(300)
+  await shot('14b-notes-covered')
+  const hidden = await page.eval(() => document.querySelectorAll('.dt2-cloze[aria-expanded="false"]').length)
+  check('小抄：能挡住重点', hidden > 0, `${hidden} 处`)
+  await click('[data-dt2-action="cover-notes"]')
+  // 新对话默认是「仅可查看」：不替学习者放开，说清楚去哪里改
+  await click('[data-dt2-action="save-notes"]')
+  await until(async () => ((await $('.dt2-notes-tools [role="status"]')) ?? '').includes('仅可查看'), '说清楚为什么没存', signal, 8000)
+  check('小抄：对话是「仅可查看」时不写文件', (await readdir(folder)).length === 0, await $('.dt2-notes-tools [role="status"]'))
+  await shot('14c-notes-locked')
+  await click('[data-dt2-action="toggle-chat"]')
+  const pick = (source) => until(() => page.eval((text) => { const el = [...document.querySelectorAll('button,[role="menuitem"],[role="menuitemradio"],[role="option"]')].find((one) => one.getClientRects().length && new RegExp(text).test(one.getAttribute('aria-label') || one.innerText || '')); el?.click(); return Boolean(el) }, source), source, signal, 8000)
+  await pick('^访问模式')
+  await pick('^\\s*工作区内修改')
+  await sleep(600)
+  await click('[data-dt2-action="toggle-chat"]')
+  const kept = async () => { await click('[data-dt2-action="save-notes"]'); return until(async () => /[：:]\s*(.+\.md)/.exec((await $('.dt2-notes-tools [role="status"]')) ?? '')?.[1], '存好了', signal, 8000) }
+  const one = await kept()
+  await page.eval(() => { document.querySelector('.dt2-notes-tools [role="status"]').textContent = '' })
+  const two = await until(async () => { const path = await kept(); return path !== one && path }, '再存一份', signal, 8000)
+  const text = await readFile(join(folder, one), 'utf8')
+  check('小抄：存进工作区的文件夹，再存不覆盖', text.startsWith('# 明天考高数：导数') && (await readFile(join(folder, two), 'utf8')) === text, `${one} / ${two}`)
+  const plan = (await page.eval(async () => (await fetch('/diagnostic-tutor/study/recall')).json()))
+  check('回顾：刚做完的小测当天不问，排在后面几天', plan.cards.length === 0 && plan.coming.length > 0, plan.coming.map(({ date, count }) => `${date} ${count} 题`).join('，'))
+  await shot('14d-notes')
+  await click('[data-dt2-action="route"]')
+  await waitFor('.dt2-node[data-state="done"]')
   from = (await records()).length
   await page.eval(() => document.querySelector('.dt2-node[data-state="done"]').click())
   await sleep(300)
@@ -256,7 +289,7 @@ try {
 
   }
 
-  if (half !== 'course') {
+  if (!half || half === 'old') {
   // 以前开的「教学」「复习考试」主题还能接着学
   let from = (await records()).length
   await fill('textarea[name="topic"]', 'CPU 怎么从内存里取数')
@@ -387,6 +420,68 @@ try {
   await sidebar()
   await waitFor('[data-dt2-root="home"]')
   check('在普通对话里打开学习：先到主页', true)
+  }
+  if (!half || half === 'dsh') {
+  // 从 DSH 自己的界面过来学：先在普通对话里问一句
+  const plain = () => until(() => page.eval(() => {
+    if (document.querySelector('[data-content-phase="hero"] [contenteditable="true"]')?.getClientRects().length) return true
+    const fresh = [...document.querySelectorAll('button,[role="button"]')].find((el) => el.getClientRects().length && /^(New session|New chat|新建对话|新对话|新会话|新建会话)/.test((el.getAttribute('aria-label') || el.innerText || '').trim()))
+    fresh?.click()
+    return false
+  }), '普通新对话', signal, 15_000)
+  await writeFile(join(folder, '第三章 导数.md'), '# 导数\n\n割线越靠越近，就成了切线。\n')
+  await plain()
+  await page.eval(() => document.querySelector('[data-content-phase="hero"] [contenteditable="true"]').focus())
+  await page.send('Input.insertText', { text: '为什么天空是蓝的？' })
+  await pressEnter(page)
+  await waitFor('[data-dt2-action="learn-reply"]', '回答下面的「拿去学」', 20_000)
+  await sleep(500)
+  await shot('40-learn-reply')
+  const place = await page.eval(() => {
+    const el = document.querySelector('[data-dt2-action="learn-reply"]')
+    const near = [...el.closest('[class]').parentElement.closest('[class]').querySelectorAll('button')].filter((one) => one !== el && one.getClientRects().length)
+    return { mine: el.getBoundingClientRect().height, top: el.getBoundingClientRect().top, others: near.map((one) => [one.getBoundingClientRect().height, one.getBoundingClientRect().top]) }
+  })
+  check('拿去学：跟旁边的图标一样高、在一条线上', place.others.length > 0 && place.others.every(([height, top]) => Math.abs(height - place.mine) <= 2 && Math.abs(top - place.top) <= 2), JSON.stringify(place))
+  let from = (await records()).length
+  await click('[data-dt2-action="learn-reply"]')
+  await waitFor('[data-dt2-material="chat"]', '主页上带着这段回答')
+  check('拿去学：题目是刚才问的那句，还没开始', (await $('textarea[name="topic"]')) === '为什么天空是蓝的？' && (await records()).length === from, await $('[data-dt2-material]'))
+  await shot('41-learn-home')
+  await click('[data-dt2-action="start-topic"]')
+  await waitFor('[data-dt2-batch="basics"]', '摸底第一题')
+  const course = await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
+  const told = async (id) => (await page.eval(async (one) => (await fetch(`/diagnostic-tutor/course/state?sessionId=${one}`)).json(), id)).view.course.source
+  check('拿去学：开的是新的课，记着材料是一段回答', (await told(course))?.kind === 'chat', JSON.stringify(await told(course)))
+  await until(async () => (await records()).length > from, '导师收到第一句话', signal, 15_000)
+  check('拿去学：导师用的是课程这一套', !(await seen(from)).includes('诊断'), await seen(from))
+  await click('[data-dt2-action="toggle-chat"]')
+  await sleep(600)
+  await page.eval(() => [...document.querySelectorAll('[data-dt2-chat-col] button')].find((el) => el.innerText.includes('收到执行请求'))?.click())
+  await sleep(500)
+  check('拿去学：那段回答原样引用在对话里', ((await $('[data-dt2-chat-col]')) ?? '').includes('Ordinary session mock reply'))
+  check('学习对话里，回答下面不再放「拿去学」', !(await $('[data-dt2-chat-col] [data-dt2-action="learn-reply"]')))
+  check('左栏里，这个对话用题目当名字', await page.eval(() => [...document.querySelectorAll('nav *, aside *, [class*="sidebar" i] *')].some((el) => !el.children.length && el.textContent.trim() === '为什么天空是蓝的？' && el.getClientRects().length && el.getBoundingClientRect().x < 280)))
+  await shot('42-learn-course')
+
+  // 右侧栏里打开一个文件
+  await click('[data-dt2-action="home"]')
+  await plain()
+  const press = (pattern) => page.eval((source) => { const el = [...document.querySelectorAll('button,[role="button"],[role="treeitem"],[role="menuitem"],[role="tab"],a')].find((one) => one.getClientRects().length && new RegExp(source, 'i').test((one.getAttribute('aria-label') || one.innerText || '').trim())); el?.click(); return Boolean(el) }, pattern)
+  if (!(await press('^(Expand|Open|Show|展开|打开).*(sidebar|侧边栏|右侧|面板|panel)'))) console.log('· 没找到右侧栏的展开按钮')
+  await sleep(900)
+  await shot('43-right-sidebar')
+  await until(async () => { if (await $('[data-dt2-action="learn-file"]')) return true; await press('^第三章 导数') || await press('^(Files|文件|Workspace files|工作区文件)'); await sleep(500); return false }, '文件预览上的「学这份」', signal, 20_000)
+  await shot('44-learn-file')
+  await click('[data-dt2-action="learn-file"]')
+  await waitFor('[data-dt2-material="file"]', '主页上带着这个文件')
+  check('学这份：题目是文件名', (await $('textarea[name="topic"]')) === '第三章 导数', await $('[data-dt2-material]'))
+  from = (await records()).length
+  await click('[data-dt2-action="start-topic"]')
+  await waitFor('[data-dt2-batch="basics"]', '摸底第一题')
+  const next = await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
+  check('学这份：课里记着是哪个文件', (await told(next))?.path?.endsWith('/default-workspace/第三章 导数.md') === true, (await told(next))?.path?.split('/').slice(-2).join('/'))
+  await shot('45-learn-file-course')
   }
   check('页面没有报错', (await page.eval(() => window.errs.length)) === 0, await page.eval(() => window.errs.join(' ; ')))
 } catch (error) {

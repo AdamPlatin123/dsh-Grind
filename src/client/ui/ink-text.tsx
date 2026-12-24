@@ -6,15 +6,15 @@ import { parseInk } from '../../model/lecture/ink.js'
 import type { Unit } from '../../model/lecture/ink.js'
 import { tex } from './tex.js'
 
-/** 挡住的一块。点一下看，再点一下挡回去。用 span 是因为按钮不能跟着字换行。 */
-export function Cloze({ label, children }: { readonly label: string; readonly children: ReactNode }): ReactNode {
+/** 挡住的一块。点一下看，再点一下挡回去。用 span 是因为按钮不能跟着字换行。`block`：单独占一行的公式。 */
+export function Cloze({ label, block = false, children }: { readonly label: string; readonly block?: boolean; readonly children: ReactNode }): ReactNode {
   const [open, setOpen] = useState(false)
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     setOpen(!open)
   }
-  return <span role="button" tabIndex={0} className="dt2-cloze" aria-expanded={open} aria-label={open ? undefined : label} onClick={() => setOpen(!open)} onKeyDown={onKeyDown}><span aria-hidden={!open}>{children}</span></span>
+  return <span role="button" tabIndex={0} className="dt2-cloze" data-block={block || undefined} aria-expanded={open} aria-label={open ? undefined : label} onClick={() => setOpen(!open)} onKeyDown={onKeyDown}><span aria-hidden={!open}>{children}</span></span>
 }
 
 type Run = { readonly kind: 'math'; readonly tex: string; readonly display: boolean } | { readonly kind: 'text' | 'bold' | 'code'; readonly text: string }
@@ -44,7 +44,7 @@ export function InkText({ text, cover }: { readonly text: string; readonly cover
       {block.marker !== undefined && <span>{block.marker}</span>}
       <div>
         {runsOf(block.units).map((run, i) => (cover !== null && block.kind !== 'heading' && (run.kind === 'math' || run.kind === 'bold')
-          ? <Cloze key={i} label={cover}>{draw(run)}</Cloze> : <span key={i}>{draw(run)}</span>))}
+          ? <Cloze key={i} label={cover} block={run.kind === 'math' && run.display}>{draw(run)}</Cloze> : <span key={i}>{draw(run)}</span>))}
       </div>
     </div>
   ))
