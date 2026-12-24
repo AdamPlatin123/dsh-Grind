@@ -19,6 +19,10 @@ export const TOPICS: StudyTopic[] = [
   { sessionId: 's-4', title: 'Python 列表', locale: 'zh', mode: 'review', lastAt: ago(120), teach: null, review: { phase: 'diagnosing', answered: 3, pending: true }, course: null },
   { sessionId: 's-5', title: '光合作用', locale: 'zh', mode: 'teach', lastAt: ago(200), teach: { ready: true, finished: false, at: { part: 1, title: '叶子里的工厂' } }, review: null, course: null },
   { sessionId: 's-6', title: '供给和需求', locale: 'zh', mode: 'teach', lastAt: ago(300), teach: { ready: true, finished: false }, review: null, course: null },
+  { sessionId: 's-8', title: '我想学线性代数', locale: 'zh', mode: 'course', lastAt: ago(320), teach: null, review: null, course: { kind: 'long', phase: 'learning', total: 20, done: 4, next: { no: 5, title: '阶段测验一', started: false } } },
+  { sessionId: 's-9', title: '我想学线性代数', locale: 'zh', mode: 'course', lastAt: ago(330), teach: null, review: null, course: { kind: 'long', phase: 'asking', total: 0, done: 0 } },
+  { sessionId: 's-10', title: '概率统计期末', original: '明天考概率统计', pinned: true, locale: 'zh', mode: 'course', lastAt: ago(400), teach: null, review: null, course: { kind: 'review', phase: 'finished', total: 7, done: 7 } },
+  { sessionId: 's-11', title: '梯度下降', away: true, locale: 'zh', mode: 'teach', lastAt: ago(500), teach: { ready: true, finished: true }, review: null, course: null },
   { sessionId: 's-7', title: '罗马共和国为什么变成帝国', locale: 'zh', mode: 'teach', lastAt: ago(800), teach: { ready: true, finished: true }, review: null, course: null },
 ]
 

@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react'
 
 import type { CourseKind } from '../../model/course/types.js'
-import type { ActivityDay, StudyMode, StudyTopic } from '../../model/study.js'
+import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
 import { startGoal } from '../data.js'
 import { httpApi } from '../lecture/api.js'
 import { ApiError, post, request } from '../request.js'
@@ -144,6 +144,17 @@ function enter(sessionId: string, mode?: StudyMode): void {
     (reply) => { if (seen === writes) putTopic(sessionId, reply.topic) },
     () => { void loadTopic(sessionId) },
   )
+}
+
+/** 置顶、改名、收起来。先在界面上生效，没存成就重读实际情况。 */
+export async function arrangeTopic(sessionId: string, change: Arrange): Promise<void> {
+  const topic = state.topics[sessionId]
+  if (!topic) return
+  writes += 1
+  const { original = topic.title, ...rest } = topic
+  const title = change.title === undefined ? topic.title : change.title ?? original
+  putTopic(sessionId, { ...rest, ...(title === original ? {} : { original }), title, pinned: change.pinned ?? topic.pinned ?? false, away: change.away ?? topic.away ?? false })
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics() }
 }
 
 export function openTopic(sessionId: string): void {

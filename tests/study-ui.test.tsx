@@ -49,6 +49,7 @@ beforeEach(() => {
         if (known && body.mode) server[id] = { ...known, mode: body.mode as StudyTopic['mode'] }
         reply = { status: 200, body: { ok: true, topic: server[id] ?? null } }
       }
+      if (path === 'study/arrange') { const { sessionId: _, ...change } = body; server[id] = { ...server[id]!, ...change }; reply = { status: 200, body: { ok: true, topic: server[id] } } }
       if (path === 'lecture/start' && !answers[path]) server[id] = topic(id, String(body.topic), { teach: { ready: false, finished: false } })
       if (path === 'course/start' && !answers[path]) server[id] = topic(id, String(body.topic), { mode: 'course', teach: null, course: { kind: body.kind as 'short', phase: 'asking', total: 0, done: 0 } })
       if (path === 'api/start') server[id] = topic(id, String(body.goal), { mode: 'review', teach: null, review: { phase: 'intake', answered: 0, pending: false } })
@@ -169,12 +170,49 @@ describe('home page', () => {
     expect($(home, '.dt2-resume').textContent).toContain('3 answers, one question is waiting for you')
   })
 
-  it('shows six earlier topics until asked for all', async () => {
-    server = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, topic(`s${i}`, `主题 ${i}`)]))
+  it('keeps one card per subject, and shows the rest of a long one when asked', async () => {
+    server = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 3 ? '罗马共和国' : `导数 ${i}`)]))
     const home = await render(<Home />)
-    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(6)
-    await press($(home, '.dt2-shelf-all'))
+    expect([...home.querySelectorAll<HTMLElement>('[data-dt2-subject]')].map((el) => el.dataset.dt2Subject)).toEqual(['math', 'history'])
+    expect(home.querySelectorAll('.dt2-shelf .dt2-art')).toHaveLength(2)
+    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(5)
+    await press($(home, '.dt2-binder-all'))
     expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(10)
+  })
+
+  it('finds a topic by typing, and by whether it is finished', async () => {
+    const done = { teach: { ready: true, finished: true } }
+    server = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 5 ? '光合作用' : `导数 ${i}`, i === 2 ? done : {})]))
+    const home = await render(<Home />)
+    const listed = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((el) => el.dataset.dt2Topic!)
+    await press($(home, '[data-dt2-kind="done"]'))
+    expect(listed()).toEqual(['s2'])
+    await press($(home, '[data-dt2-kind="all"]'))
+    const search = $(home, '.dt2-search input') as HTMLInputElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '光合'); search.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(listed()).toEqual(['s5'])
+  })
+
+  it('pins, renames and puts away a topic, and never offers a put-away one to continue', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用'), c: topic('c', '罗马共和国') }
+    const home = await render(<Home />)
+    const menu = async (id: string, what: string): Promise<void> => {
+      const row = $(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!
+      await press($(row, '[aria-haspopup="menu"]'))
+      await press($(row, `[data-dt2-do="${what}"]`))
+    }
+    const second = $(home, '.dt2-shelf [data-dt2-topic]').dataset.dt2Topic!
+    await menu(second, 'pin')
+    expect($(home, '[data-dt2-subject]').dataset.dt2Subject).toBe('pinned')
+    await menu(second, 'edit')
+    const name = $(home, '.dt2-topic input') as HTMLInputElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, '期末要考的'); name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect($(home, `.dt2-shelf [data-dt2-topic="${second}"]`).textContent).toContain('期末要考的')
+    await menu(second, 'box')
+    expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).toBeNull()
+    await press($(home, '[data-dt2-kind="away"]'))
+    expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).not.toBeNull()
+    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
   it('says so when the topics cannot be read, and still lets the learner start one', async () => {

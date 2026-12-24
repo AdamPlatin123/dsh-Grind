@@ -64,7 +64,7 @@ export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().no
 
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), createdAt: z.string(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),

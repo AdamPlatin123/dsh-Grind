@@ -180,6 +180,21 @@ describe('播放器', () => {
     player.play()
     expect(voice.said.at(-1)).toBe('新的。')
   })
+  it('能从讲过的某一段重新听；还没讲到的那一段不行', () => {
+    const { player, voice, cursors, finishStep, phase } = setup([seg(1, [step('甲。', write('a'))]), seg(2, [step('乙。', write('b')), step('丙。')]), seg(3, [step('丁。')])])
+    player.play(); finishStep()
+    player.play(); finishStep(); finishStep()
+    expect(phase()).toBe('part-end')
+    player.replayFrom('s3')
+    expect(phase()).toBe('part-end')
+    player.replayFrom('s1')
+    expect(player.getView().beats).toHaveLength(1)
+    expect(voice.said.at(-1)).toBe('甲。')
+    expect(cursors.at(-1)).toBe('s1:0')
+    finishStep()
+    // 停在这一段的末尾，不会自己一路讲下去
+    expect(phase()).toBe('part-end')
+  })
   it('语音引擎出错就换成字幕，从同一句继续', () => {
     const { player, voice } = setup([seg(1, [step('甲。')])])
     player.play()

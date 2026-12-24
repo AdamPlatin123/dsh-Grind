@@ -44,10 +44,13 @@ window.fetch = async (input, init) => {
   const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
   await new Promise((resolve) => setTimeout(resolve, 120))
   let reply: Record<string, unknown> = {}
-  if (path === 'study/topics') reply = { topics }
+  if (path === 'voice/speak') return new Response(null, { status: 502 })
+  if (path === 'voice/state') reply = { ready: true }
+  else if (path === 'study/topics') reply = { topics }
   else if (path === 'study/activity') reply = activity(kind)
   else if (path.startsWith('course/')) { course?.call(path.slice(6), body); reply = { view: course?.view() ?? null, tutorRunning: ['planning', 'draft-busy'].includes(kind) || ['course/answers', 'course/quiz'].includes(path) } }
-  else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics[0] ?? null }
+  else if (path === 'study/arrange') { const at = topics.findIndex(({ sessionId }) => sessionId === body.sessionId); topics[at] = { ...topics[at]!, ...body, ...(body.title === null ? { title: topics[at]!.original ?? topics[at]!.title } : {}) } as typeof topics[number]; reply = { topic: topics[at] } }
+  else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics.find(({ sessionId }) => sessionId === (body.sessionId ?? url.searchParams.get('sessionId'))) ?? null }
   else if (path.startsWith('lecture/') && course) reply = { view: lecture(kind === 'lesson' ? 'mid' : 'default'), tutorRunning: false }
   else if (path.startsWith('lecture/')) {
     if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }

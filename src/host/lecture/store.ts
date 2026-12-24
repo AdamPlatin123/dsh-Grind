@@ -107,9 +107,11 @@ export class LectureStore {
   }
 
   setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
-    const segment = this.need(sessionId).segments.find((s) => s.id === cursor.segmentId)
+    const { lecture, segments } = this.need(sessionId)
+    const segment = segments.find((s) => s.id === cursor.segmentId)
     if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
-    return this.#patchLecture(sessionId, { cursor }).then((view) =>
+    const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : cursor.step === segment.steps.length - 1 ? segment.seq : segment.seq - 1)
+    return this.#patchLecture(sessionId, { cursor, heardTo }).then((view) =>
       (atEnd(view) && view.lecture.finishedAt === undefined ? this.#patchLecture(sessionId, { finishedAt: new Date().toISOString() }) : view))
   }
 

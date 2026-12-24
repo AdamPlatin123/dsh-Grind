@@ -1,9 +1,9 @@
-/** 主页和模式开关用的接口：列出学过的主题、每天学了多少、读一个主题、打开主题或切换模式。 */
+/** 主页和模式开关用的接口：列出学过的主题、每天学了多少、读一个主题、打开主题或切换模式、整理主题。 */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import { SAFE_KEY } from '../model/schema.js'
-import { StudyModeSchema } from '../model/study.js'
+import { ArrangeSchema, StudyModeSchema } from '../model/study.js'
 import type { WebServerLike } from './http.js'
 import type { Study } from './study.js'
 import { guarded } from './trust-fence.js'
@@ -12,6 +12,7 @@ export const STUDY_PREFIX = '/diagnostic-tutor/study'
 const MAX_BODY = 4 * 1024
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Open = Session.extend({ mode: StudyModeSchema.optional() })
+const Arranged = Session.extend(ArrangeSchema.shape)
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
@@ -51,6 +52,14 @@ export function createStudyHandler(study: Study): ReturnType<typeof guarded> {
       if (!mode || !study.has(sessionId, mode)) return fail(res, 404, 'not-found', 'this conversation has nothing to open in that mode')
       await study.enter(sessionId, mode)
       return send(res, 200, { ok: true, topic: study.topic(sessionId) ?? null })
+    }
+    if (route === 'POST /arrange') {
+      const parsed = Arranged.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, title?, pinned?, away?}')
+      const { sessionId, ...change } = parsed.data
+      if (!study.topic(sessionId)) return fail(res, 404, 'not-found', 'this conversation is not a topic')
+      await study.arrange(sessionId, change)
+      return send(res, 200, { ok: true, topic: study.topic(sessionId) })
     }
     fail(res, 404, 'not-found', 'no such route')
   })

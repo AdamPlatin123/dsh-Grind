@@ -240,6 +240,10 @@ describe('单元和知识点', () => {
     expect((await marks()).lessons[0]!.marks).toEqual([{ heard: true, part: first!.id, asked: 0, right: 0, missed: false }, { heard: false, asked: 0, right: 0, missed: false }])
     expect((await it.sees(it.a)).text).toContain('Points no part covers yet: 2')
 
+    // 翻回去重听，已经听过的不会退回「还没讲」
+    await it.call(`${LECTURE_PREFIX}/cursor`, { ...board, cursor: { segmentId: first!.id, step: 0 } })
+    expect((await marks()).lessons[0]!.marks[0]!.heard).toBe(true)
+
     const paper = quiz('l1').questions.map((question, i) => ({ ...question, point: i + 1 }))
     await expect(it.use(it.a, 'course_quiz', { lesson: 'l1', questions: [{ ...paper[0]!, point: 3 }, paper[1]!] })).rejects.toThrow('points 1 to 2')
     await it.use(it.a, 'course_quiz', { lesson: 'l1', questions: paper })

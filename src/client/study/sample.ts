@@ -8,7 +8,7 @@ import type { LectureApi, StateReply } from '../lecture/api.js'
 
 export const SAMPLE_SESSION = 'sample'
 /** 讲到这一步时，底栏的「举手提问」亮一下。 */
-export const HAND_STEP = `${SAMPLE_SESSION}-1:4`
+export const HAND_STEP = `${SAMPLE_SESSION}-1:5`
 
 interface Script {
   readonly topic: string
@@ -26,6 +26,7 @@ const zh: Script = {
   steps: [
     { say: '你好，我是你的导师。我一边讲，一边写在这块白板上。先看这条线，它画的是学完一样东西以后，你还记得多少。', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '还记得多少（示意图）' } },
     { say: '刚学完那一阵，掉得最快。', do: { type: 'point', target: 'memory', x: 0.8, label: '掉得最快' } },
+    { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '0.55 + 0.45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
     { say: '听的时候有哪里不明白，就点下面的「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
@@ -39,7 +40,7 @@ const zh: Script = {
   closing: {
     title: '一堂课就是这样走的',
     steps: [
-      { say: '', do: { type: 'write', id: 'sum', text: '1. **听**：导师边画边讲\n2. **考**：一次一题，不会就说不会\n3. **补**：不会的，再排成学习路线' } },
+      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **听**：导师边画边讲\n2. **考**：一次一题，不会就说不会\n3. **补**：不会的，再排成学习路线' } },
       { say: '自己想起来一遍，比再看一遍记得牢。', do: { type: 'mark', target: 'sum', snippet: '一次一题', style: 'highlight' } },
       { say: '好，试听就到这里。换你说一个想弄懂的东西吧。' },
     ],
@@ -59,6 +60,7 @@ const en: Script = {
   steps: [
     { say: 'Hi, I am your tutor. I talk while I write on this board. This line shows how much you still remember after learning something.', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'What you remember (sketch)' } },
     { say: 'It drops fastest right after you finish.', do: { type: 'point', target: 'memory', x: 0.8, label: 'Fastest drop' } },
+    { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '0.55 + 0.45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
     { say: 'If something is unclear, press Raise hand below, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
@@ -72,7 +74,7 @@ const en: Script = {
   closing: {
     title: 'That is how a lesson goes',
     steps: [
-      { say: '', do: { type: 'write', id: 'sum', text: '1. **Listen**: the tutor draws and explains\n2. **Quiz**: one question at a time\n3. **Fix**: turn the gaps into a route' } },
+      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **Listen**: the tutor draws and explains\n2. **Quiz**: one question at a time\n3. **Fix**: turn the gaps into a route' } },
       { say: 'Recalling it yourself sticks better than reading it again.', do: { type: 'mark', target: 'sum', snippet: 'one question at a time', style: 'highlight' } },
       { say: 'That is the end of the sample. Now name something you want to understand.' },
     ],
@@ -94,7 +96,7 @@ const segment = (seq: number, kind: Segment['kind'], title: string, steps: reado
 /** 主页小窗里循环放的那几步，不带提问。 */
 export function samplePreview(locale: Locale): Segment[] {
   const { title, steps } = scriptOf(locale)
-  return [segment(1, 'lesson', title, steps.slice(0, 4), { last: true })]
+  return [segment(1, 'lesson', title, steps.slice(0, 5), { last: true })]
 }
 
 /** 学习者自己打的字要写上白板：去掉会被当成格式的记号，太长就截断。 */

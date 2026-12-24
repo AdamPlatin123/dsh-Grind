@@ -3,6 +3,7 @@ import type { CourseKind, CoursePhase } from '../../model/course/types.js'
 import type { StudyMode, StudyTopic } from '../../model/study.js'
 import type { Locale } from '../../model/schema.js'
 import { useLocale } from '../text.js'
+import type { Subject } from '../ui/cover.js'
 
 const zh = {
   home: '主页', switchLabel: '怎么学', returnToChat: '单独打开', returnToChatHint: '离开白板，用整个窗口看这段对话', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
@@ -25,7 +26,10 @@ const zh = {
   topicPlaceholders: { short: '想弄懂什么？比如：CPU 是怎么从内存里取数据的', long: '想学会什么？比如：从零开始学 Python', review: '要考什么？比如：明天考高数，极限和导数' } satisfies Record<CourseKind, string>,
   more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
   startFailed: '没有开始成功，写好的内容还在，请再试一次。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
-  pastHeading: '以前学过的', showAll: (count: number) => `显示全部 ${count} 个`, loadFailed: '学过的主题读不出来。', retry: '重试', loading: '正在读取…',
+  pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
+  pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
+  subjects: { math: '数学', code: '编程', hardware: '计算机', network: '网络', physics: '物理', chemistry: '化学', biology: '生物', economy: '经济', history: '历史和社会', language: '语言', other: '其他' } satisfies Record<Subject, string>,
+  loadFailed: '学过的主题读不出来。', retry: '重试', loading: '正在读取…',
   reviewThis: '用这个主题做一次复习考试',
   course: { asking: '还没答完开头几道题', planning: '导师正在排课', draft: '课排好了，等你点头', finished: '全部上完了' } satisfies Omit<Record<CoursePhase, string>, 'learning'>,
   lessonsDone: (done: number, total: number, next: string) => `上完 ${done}/${total} 节，下一节「${next}」`,
@@ -56,7 +60,10 @@ const en: StudyCopy = {
   topicPlaceholders: { short: 'What do you want to understand? e.g. how a CPU reads data from memory', long: 'What do you want to learn? e.g. Python from scratch', review: 'What is the exam about? e.g. calculus tomorrow: limits and derivatives' },
   more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
   startFailed: 'That did not start. Your text is still here, so please try again.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
-  pastHeading: 'Earlier topics', showAll: (count) => `Show all ${count}`, loadFailed: 'Could not load your topics.', retry: 'Retry', loading: 'Loading…',
+  pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
+  pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename or put away', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
+  subjects: { math: 'Math', code: 'Programming', hardware: 'Computers', network: 'Networks', physics: 'Physics', chemistry: 'Chemistry', biology: 'Biology', economy: 'Economics', history: 'History and society', language: 'Language', other: 'Other' },
+  loadFailed: 'Could not load your topics.', retry: 'Retry', loading: 'Loading…',
   reviewThis: 'Review this topic',
   course: { asking: 'A few questions left to answer', planning: 'The tutor is planning', draft: 'Plan ready, waiting for you', finished: 'All lessons done' },
   lessonsDone: (done, total, next) => `${done}/${total} lessons done, next: ${next}`,

@@ -11,14 +11,13 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { SampleCard } from './sample-lesson.js'
+import { nameOf, Shelf } from './shelf.js'
 import { editDraft, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
 
-const MODE_ICONS = { teach: 'board', review: 'quiz', course: 'route' } as const
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock' } as const
-const SHOWN = 6
 
 /** 说一个主题，挑一种学法就能开始。基础、目标、有多少时间，都在后面用选择题问。 */
 function Composer({ first }: { readonly first: boolean }): ReactNode {
@@ -73,36 +72,12 @@ function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: 
   const locale = useLocale()
   return (
     <section className="dt2-resume" data-dt2-topic={topic.sessionId}>
-      <Cover title={topic.title} />
+      <Cover title={nameOf(topic)} />
       <div className="dt2-resume-body">
         <h2>{topic.title}</h2>
         <p>{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</p>
       </div>
       <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId)}>{resumeText(copy, topic)}</button>
-    </section>
-  )
-}
-
-function Shelf({ topics }: { readonly topics: readonly StudyTopic[] }): ReactNode {
-  const copy = useStudyText()
-  const locale = useLocale()
-  const [all, setAll] = useState(false)
-  return (
-    <section>
-      <h2 className="dt2-home-h">{copy.pastHeading}</h2>
-      <ul className="dt2-shelf">
-        {(all ? topics : topics.slice(0, SHOWN)).map((topic) => (
-          <li key={topic.sessionId}>
-            <button type="button" className="dt2-book" data-dt2-topic={topic.sessionId} onClick={() => openTopic(topic.sessionId)}>
-              <Cover title={topic.title} />
-              <span className="dt2-book-title">{topic.title}</span>
-              <span className="dt2-book-meta"><Icon name={MODE_ICONS[topic.mode]} size={14} /><span>{progressText(copy, topic)}</span></span>
-              <span className="dt2-book-meta dt2-book-when">{whenText(copy, locale, topic.lastAt)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!all && topics.length > SHOWN && <button type="button" className="dt2-btn dt2-shelf-all" onClick={() => setAll(true)}>{copy.showAll(topics.length)}</button>}
     </section>
   )
 }
@@ -113,11 +88,14 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const { topics, order, failed, draft } = useStudy()
   useEffect(() => { void loadTopics(); return homeShown() }, [])
 
-  const [latest, ...past] = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
+  const known = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
+  // 收起来的不当成「接着上次」
+  const latest = known.find(({ away }) => !away)
+  const past = known.filter((topic) => topic !== latest)
   return (
     <div className="dt2-home" data-dt2-root="home">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
-      <div className="dt2-home-body" data-first={latest === undefined}>
+      <div className="dt2-home-body" data-first={known.length === 0}>
         <Today />
         {failed && (
           <div className="dt2-home-failed" role="alert">
@@ -127,7 +105,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         )}
         {latest && <Resume topic={latest} quiet={draft.topic.trim() !== ''} />}
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
-        {(order !== null || failed) && <Composer first={latest === undefined} />}
+        {(order !== null || failed) && <Composer first={known.length === 0} />}
         {past.length > 0 && <Shelf topics={past} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}

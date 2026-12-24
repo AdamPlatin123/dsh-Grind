@@ -32,11 +32,13 @@ function marksOf(lesson: PlanLesson, taught: boolean, lecture: LectureView | und
   const reached = current ? lecture!.segments.filter(({ kind, dropped, seq }) => kind === 'lesson' && !dropped && seq <= current.seq) : []
   const over = ({ id, steps }: LectureView['segments'][number]): boolean => id !== current?.id || (cursor?.segmentId === id && cursor.step >= steps.length - 1)
   const answers = quizzes.flatMap(({ questions, answers: given }) => given.map((choice, i) => ({ point: questions[i]?.point, right: choice === questions[i]?.right })))
+  const all = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
   return lesson.points.map((_, i) => {
-    const parts = reached.filter(({ covers }) => covers?.includes(i + 1))
+    const about = all.filter(({ covers }) => covers?.includes(i + 1))
+    const parts = about.filter((segment) => reached.includes(segment))
     const mine = answers.filter(({ point }) => point === i + 1)
     return {
-      heard: taught || parts.some(over), ...(parts[0] ? { part: parts[0].id } : {}),
+      heard: taught || parts.some(over) || about.some(({ seq }) => seq <= (lecture?.lecture.heardTo ?? 0)), ...(parts[0] ? { part: parts[0].id } : {}),
       asked: mine.length, right: mine.filter(({ right }) => right).length, missed: mine.at(-1)?.right === false,
     }
   })

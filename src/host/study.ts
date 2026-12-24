@@ -8,8 +8,8 @@
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
-import { StudyRecordSchema, summarizeTopic } from '../model/study.js'
-import type { ActivityDay, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
+import { arranged, StudyRecordSchema, summarizeTopic } from '../model/study.js'
+import type { ActivityDay, Arrange, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
 import type { Activity } from './activity.js'
 import type { CourseStore } from './course/store.js'
 import type { LectureStore } from './lecture/store.js'
@@ -71,26 +71,48 @@ export class Study {
   /** 进入某种模式，顺便记下这个主题刚学过。那一边得先建好。 */
   async enter(sessionId: string, mode: StudyMode): Promise<void> {
     const before = this.active(sessionId)
-    const record: StudyRecord = { v: 1, sessionId, mode, openedAt: new Date().toISOString() }
+    // 又打开来学，就不再算收起来的
+    const { away: _, ...kept } = this.#records.get(sessionId) ?? {}
+    const record: StudyRecord = { ...kept, v: 1, sessionId, mode, openedAt: new Date().toISOString() }
     this.#records.set(sessionId, record)
     if (before === mode) this.#busyWith.delete(sessionId)
     else if (before !== undefined && this.sides.running(sessionId)) this.#busyWith.set(sessionId, before)
+    await this.#save(record)
+  }
+
+  async #save(record: StudyRecord): Promise<void> {
     try {
-      await this.domain.table('sessions').put(sessionId, record)
+      await this.domain.table('sessions').put(record.sessionId, record)
     } catch (error) {
       this.sides.onSaveError?.(error)
     }
+  }
+
+  /** 置顶、改名、收起来。不算学过一次，排在哪里不变。 */
+  async arrange(sessionId: string, { title, pinned, away }: Arrange): Promise<void> {
+    const topic = this.topic(sessionId)
+    if (!topic) return
+    const before: StudyRecord = this.#records.get(sessionId) ?? { v: 1, sessionId, mode: topic.mode, openedAt: topic.lastAt }
+    const next = { title: title === null ? undefined : title ?? before.title, pinned: pinned ?? before.pinned, away: away ?? before.away }
+    const record: StudyRecord = {
+      v: 1, sessionId, mode: before.mode, openedAt: before.openedAt,
+      ...(next.title === undefined ? {} : { title: next.title }), ...(next.pinned ? { pinned: true } : {}), ...(next.away ? { away: true } : {}),
+    }
+    this.#records.set(sessionId, record)
+    await this.#save(record)
   }
 
   turnEnded(sessionId: string): void { this.#busyWith.delete(sessionId) }
 
   topic(sessionId: string): StudyTopic | undefined {
     const mode = this.mode(sessionId)
-    return mode && summarizeTopic({
-      sessionId, mode, record: this.#records.get(sessionId),
+    const record = this.#records.get(sessionId)
+    const topic = mode && summarizeTopic({
+      sessionId, mode, record,
       lecture: this.sides.lecture?.view(sessionId), goal: this.sides.tutor.goalViewForSession(sessionId),
       course: this.sides.course?.view(sessionId),
     })
+    return topic && arranged(topic, record)
   }
 
   /** 学过的全部主题，最近的在前。 */

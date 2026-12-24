@@ -20,6 +20,8 @@ export type StudyMode = z.infer<typeof StudyModeSchema>
 /** 每个对话记一条：现在是哪种模式，上次什么时候学的。 */
 export const StudyRecordSchema = z.object({
   v: z.literal(1), sessionId: z.string().regex(SAFE_KEY), mode: StudyModeSchema, openedAt: z.string(),
+  /** 学习者自己起的名字；没有就用当时说的那句。 */
+  title: z.string().min(1).max(120).optional(), pinned: z.boolean().optional(), away: z.boolean().optional(),
 })
 export type StudyRecord = z.infer<typeof StudyRecordSchema>
 
@@ -44,6 +46,11 @@ export interface CourseSummary {
 export interface StudyTopic {
   readonly sessionId: string
   readonly title: string
+  /** 改过名时，原来的那句。 */
+  readonly original?: string
+  readonly pinned?: boolean
+  /** 收起来了：不摆在主页外面，什么都没删。 */
+  readonly away?: boolean
   readonly background?: string
   readonly locale: Locale
   readonly mode: StudyMode
@@ -60,6 +67,17 @@ function summarizeCourse({ course, phase, lessons, next }: CourseView): CourseSu
     kind: course.kind, phase, total: lessons.length, done: lessons.filter(({ done }) => done).length,
     ...(lesson ? { next: { no: at + 1, title: lesson.title, started: lesson.started } } : {}),
   }
+}
+
+/** 学习者能自己改的几样。`title` 为 null 就是用回原来的名字。 */
+export const ArrangeSchema = z.object({ title: z.string().trim().min(1).max(120).nullable().optional(), pinned: z.boolean().optional(), away: z.boolean().optional() })
+export type Arrange = z.infer<typeof ArrangeSchema>
+
+/** 套上学习者自己的整理：名字、置顶、收起来。 */
+export function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'pinned' | 'away'> | undefined): StudyTopic {
+  const { original = topic.title, pinned: _, away: __, ...rest } = topic
+  const own = record?.title !== undefined && record.title !== original
+  return { ...rest, title: own ? record.title! : original, ...(own ? { original } : {}), ...(record?.pinned ? { pinned: true } : {}), ...(record?.away ? { away: true } : {}) }
 }
 
 export function summarizeTopic(input: {

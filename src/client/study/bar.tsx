@@ -34,7 +34,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
     <header className="dt2-bar">
       <div className="dt2-bar-left">
         <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={lesson ? 'route' : 'home'} aria-label={back.label} title={back.label} onClick={back.go}><Icon name="back" /></button>
-        <Cover title={topic.title} />
+        <Cover title={topic.original ?? topic.title} />
         <h1 className="dt2-bar-title" title={title}>{title}</h1>
       </div>
       {options.length > 0 ? (

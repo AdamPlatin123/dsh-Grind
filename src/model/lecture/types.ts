@@ -99,6 +99,8 @@ export interface Lecture {
   wokenAfter?: number | undefined
   /** 第一次听完最后一步的时间。回头再看也不会清掉。 */
   finishedAt?: string | undefined
+  /** 完整听到过第几段（`seq`）。翻回去重听时不会变小。 */
+  heardTo?: number | undefined
   createdAt: string
 }
 
