@@ -115,6 +115,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const lines = [
     '[Course State]',
     `Topic: ${JSON.stringify(course.topic)}`,
+    ...(course.source ? [`Material: ${course.source.kind === 'file' ? `the file ${JSON.stringify(course.source.path)}` : 'the text quoted in the learner\'s first message'}`] : []),
     `Way of learning: ${KINDS[course.kind]}`,
     `Speak and write in: ${course.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     `Today: ${today} | Phase: ${phase}`,

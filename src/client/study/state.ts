@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import type { Source } from '../../model/course/schema.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
 import { startGoal } from '../data.js'
@@ -27,11 +28,11 @@ export interface StudyHost {
 }
 export class NoWorkspaceError extends Error {}
 
-/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。 */
-export interface Draft { readonly kind: CourseKind; readonly topic: string }
+/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来。 */
+export interface Draft { readonly kind: CourseKind; readonly topic: string; readonly source?: Source | undefined }
 export interface StudyState {
-  /** `sample` 是试听课，看完回到来的地方。 */
-  readonly place: 'home' | 'study' | 'sample'
+  /** `sample` 是试听课，看完回到来的地方；`recall` 是今日回顾。 */
+  readonly place: 'home' | 'study' | 'sample' | 'recall'
   readonly sampleFrom: 'home' | 'study'
   /** 对话编号对应的主题。null 是普通对话，没有这一项是还没读过。 */
   readonly topics: Readonly<Record<string, StudyTopic | null>>
@@ -122,12 +123,14 @@ export function goHome(): void {
 }
 
 export function openSample(): void {
-  if (state.place !== 'sample') patch({ place: 'sample', sampleFrom: state.place })
+  if (state.place !== 'sample') patch({ place: 'sample', sampleFrom: state.place === 'study' ? 'study' : 'home' })
 }
 export function closeSample(): void {
   if (state.sampleFrom === 'study') patch({ place: 'study' })
   else goHome()
 }
+
+export const showRecall = (): void => patch({ place: 'recall', peek: null, startError: null })
 
 export const showSide = (side: StudyState['side']): void => patch({ side })
 export const chatOpenIn = ({ chatOpen }: StudyState, mode: StudyMode): boolean => chatOpen ?? mode === 'review'
@@ -214,9 +217,16 @@ export async function continueAs(sessionId: string, mode: StudyMode): Promise<vo
 
 export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...state.draft, ...change }, startError: null })
 
+/** 从别的对话或文件过来：材料和题目填好，停在主页上，怎么学还是学习者自己定。 */
+export function learnFrom(source: Source, topic: string): void {
+  editDraft({ source, topic: topic.slice(0, 300) })
+  goHome()
+  host?.showPanel()
+}
+
 /** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
 export function startIdea(topic: string): Promise<void> {
-  editDraft({ topic })
+  editDraft({ topic, source: undefined })
   return startTopic()
 }
 
@@ -253,7 +263,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale() }, 'course')
+    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}) }, 'course')
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board', draft: { ...EMPTY_DRAFT, kind: draft.kind } })
   } catch (error) {

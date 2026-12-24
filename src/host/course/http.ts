@@ -2,13 +2,17 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
-import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, LessonId } from '../../model/course/schema.js'
-import { lessonKey } from '../../model/course/types.js'
+import { notesMarkdown, notesOf } from '../../model/course/notes.js'
+import type { LessonNotes } from '../../model/course/notes.js'
+import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, LessonId, SourceSchema } from '../../model/course/schema.js'
+import type { Source } from '../../model/course/schema.js'
+import { lessonKey, localDay } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
 import { LocaleSchema, SAFE_KEY } from '../../model/schema.js'
 import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import { guarded } from '../trust-fence.js'
+import { SaveError } from './save-notes.js'
 import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
 
@@ -22,11 +26,13 @@ export interface CourseHttpDeps {
   readonly running: (sessionId: string) => boolean
   /** 学习者答了一题，记进当天的活跃度。 */
   readonly onAnswer?: (count: number) => void
+  /** 把小抄存进工作区，返回存在哪。 */
+  readonly save: (sessionId: string, topic: string, locale: 'zh' | 'en', text: string) => Promise<string>
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
-const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema })
+const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional() })
 const Basics = Session.extend({ answers: BasicsSchema })
 const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(ANSWER_MAX * 2).nullable()).min(1).max(5) })
 const Edit = Session.extend({ rev: z.number().int().positive(), lessons: EditSchema })
@@ -55,15 +61,34 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 
 /** 叫导师的话会出现在对话里，用学习者自己的语言写。 */
 const say = ({ course }: CourseView, zh: string, en: string): string => (course.locale === 'zh' ? zh : en)
+/** 照着材料学时，接在第一句话后面。 */
+function material(view: CourseView, source: Source | undefined): string {
+  if (!source) return ''
+  if (source.kind === 'file') return say(view, `\n\n材料是这个文件，请先读一遍：\`${source.path}\``, `\n\nThe material is this file. Please read it first: \`${source.path}\``)
+  return `${say(view, '\n\n我想弄懂的是下面这段：', '\n\nThis is the text I want to understand:')}\n\n${source.text.replace(/^/gm, '> ')}`
+}
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const
 
-export function createCourseHandler({ store, lectures, wake, running, onAnswer }: CourseHttpDeps): ReturnType<typeof guarded> {
+export function createCourseHandler({ store, lectures, wake, running, onAnswer, save }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> =>
     ({ ok: true, view: store.view(sessionId) ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ...extra })
   /** 两边都答完了，就请导师排课。 */
   const planIfReady = (view: CourseView): Extra =>
     (view.phase === 'planning' ? wake(view.course.sessionId, say(view, '我都答完了，请按我的回答排课。', 'I have answered everything. Please plan the course.')) : {})
+  const notesFor = (sessionId: string): { notes: LessonNotes[]; markdown: string } => {
+    const view = store.need(sessionId)
+    const notes = notesOf(view, (id) => lectures?.view(lessonKey(sessionId, id)))
+    return { notes, markdown: notesMarkdown(view.course.topic, notes, view.course.locale, localDay()) }
+  }
+  /** 第一句话没送到导师那里时先留着。对话里带过来的材料只在这句话里，重新叫的时候要原样再说一遍。 */
+  const unsent = new Map<string, string>()
+  const open = (sessionId: string, text: string): WakeResult => {
+    const sent = wake(sessionId, text)
+    if (sent.prompted) unsent.delete(sessionId)
+    else unsent.set(sessionId, text)
+    return sent
+  }
   const askQuiz = (view: CourseView, lessonId: string): Extra => {
     const at = view.lessons.findIndex(({ id }) => id === lessonId)
     const lesson = view.lessons[at]
@@ -77,10 +102,10 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer }
 
   const routes: Record<string, (body: unknown) => Promise<Record<string, unknown>>> = {
     '/start': async (body) => {
-      const input = Start.parse(body)
-      const view = await store.start(input)
+      const { source, ...input } = Start.parse(body)
+      const view = await store.start({ ...input, ...(source ? { source: source.kind === 'file' ? source : { kind: source.kind, name: source.name } } : {}) })
       const [zh, en] = KIND_NAMES[input.kind]
-      return reply(input.sessionId, wake(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。先出几道选择题，问清楚我的情况吧。`, `I want to learn "${input.topic}" and ${en}. Please start with a few multiple-choice questions about where I am.`)))
+      return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。先出几道选择题，问清楚我的情况吧。`, `I want to learn "${input.topic}" and ${en}. Please start with a few multiple-choice questions about where I am.`) + material(view, source)))
     },
     '/basics': async (body) => {
       const { sessionId, answers } = Basics.parse(body)
@@ -130,6 +155,10 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer }
       onAnswer?.(1)
       return reply(sessionId)
     },
+    '/notes/save': async (body) => {
+      const { course } = store.need(Session.parse(body).sessionId)
+      return { ok: true, path: await save(course.sessionId, course.topic, course.locale, notesFor(course.sessionId).markdown) }
+    },
     /** 考试没有白板，答错的题到对话里问。 */
     '/ask': async (body) => {
       const { sessionId, request } = Request.parse(body)
@@ -141,6 +170,8 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer }
       const { sessionId } = Session.parse(body)
       const view = store.need(sessionId)
       if (running(sessionId) || view.asking) return reply(sessionId)
+      const first = unsent.get(sessionId)
+      if (first !== undefined) return reply(sessionId, open(sessionId, first))
       return reply(sessionId, view.phase === 'planning' ? planIfReady(view) : wake(sessionId, say(view, '请接着来。', 'Please go on.')))
     },
   }
@@ -150,6 +181,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer }
     const path = url.pathname.replace(COURSE_PREFIX, '')
     try {
       if (path === '/state' && req.method === 'GET') return send(res, 200, reply(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId))
+      if (path === '/notes' && req.method === 'GET') return send(res, 200, { ok: true, ...notesFor(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId) })
       const route = Object.hasOwn(routes, path) ? routes[path] : undefined
       if (!route) return fail(res, 404, 'not-found', 'no such route')
       if (req.method !== 'POST') return fail(res, 405, 'method-not-allowed', 'use POST')
@@ -157,6 +189,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer }
     } catch (error) {
       if (error instanceof z.ZodError) return fail(res, 400, 'invalid-input', error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '))
       if (error instanceof CourseError) return fail(res, { 'not-found': 404, conflict: 409, 'invalid-input': 400 }[error.code], error.code, error.message)
+      if (error instanceof SaveError) return fail(res, 409, error.code, 'the notes could not be saved')
       fail(res, 500, 'internal', 'the course could not be saved')
     }
   })

@@ -1,6 +1,6 @@
 /** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { COURSE_KINDS } from '../../model/course/types.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -10,6 +10,7 @@ import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
+import { RecallTeaser } from './recall.js'
 import { SampleCard } from './sample-lesson.js'
 import { nameOf, Shelf } from './shelf.js'
 import { editDraft, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
@@ -25,6 +26,10 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
   const course = useCourseText()
   const { draft, starting, startError } = useStudy()
   const ready = draft.topic.trim() !== ''
+  const { source } = draft
+  const form = useRef<HTMLFormElement | null>(null)
+  // 带着材料过来的，直接看到填好的这一块
+  useEffect(() => { if (source) { form.current?.scrollIntoView?.({ block: 'center' }); form.current?.querySelector('textarea')?.focus({ preventScroll: true }) } }, [source])
   const submit = (event: FormEvent): void => { event.preventDefault(); void startTopic() }
   const onKeyDown = (event: KeyboardEvent): void => {
     // 输入法选字时的回车不算提交
@@ -35,7 +40,14 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
   return (
     <section className="dt2-home-new">
       <h2 className="dt2-home-h">{copy.newHeading}</h2>
-      <form className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
+      <form ref={form} className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
+        {source && (
+          <p className="dt2-material" data-dt2-material={source.kind}>
+            <Icon name={source.kind === 'file' ? 'file' : 'chat'} size={16} />
+            <span>{copy.material[source.kind]}</span><b>{source.name}</b>
+            <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="drop-material" aria-label={copy.dropMaterial} title={copy.dropMaterial} disabled={starting} onClick={() => editDraft({ source: undefined })}><Icon name="close" size={14} /></button>
+          </p>
+        )}
         <div className="dt2-composer-ask">
           <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={copy.topicPlaceholders[draft.kind]} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready}>{starting ? copy.starting : copy.start}</button>
@@ -104,6 +116,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
           </div>
         )}
         {latest && <Resume topic={latest} quiet={draft.topic.trim() !== ''} />}
+        <RecallTeaser openable={openable} />
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
         {(order !== null || failed) && <Composer first={known.length === 0} />}
         {past.length > 0 && <Shelf topics={past} />}

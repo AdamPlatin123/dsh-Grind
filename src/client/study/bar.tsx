@@ -17,7 +17,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const copy = useStudyText()
   const course = useCourseText()
   const study = useStudy()
-  const { reply, lesson: open, tab, sessionId } = useCourse()
+  const { reply, lesson: open, tab, sessionId, notes } = useCourse()
   const { side } = study
   const chatOpen = chatOpenIn(study, mode)
   const other = side === 'board' ? 'chat' : 'board'
@@ -25,7 +25,8 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const at = lessons.findIndex(({ id }) => id === open)
   const lesson = lessons[at]
   const title = lesson ? course.lessonName(at + 1, lesson.title) : topic.title
-  const back = lesson ? { label: course.back, go: showRoute } : { label: copy.home, go: goHome }
+  const inside = lesson !== undefined || (notes && lessons.length > 0)
+  const back = inside ? { label: course.back, go: showRoute } : { label: copy.home, go: goHome }
   // 一节课里是「听课」和「小测」；更早的主题是「教学」和「复习考试」；课程路线上没有可换的
   const options: readonly Option[] = topic.course
     ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: tab === key, go: () => showTab(key) })) : []
@@ -33,7 +34,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   return (
     <header className="dt2-bar">
       <div className="dt2-bar-left">
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={lesson ? 'route' : 'home'} aria-label={back.label} title={back.label} onClick={back.go}><Icon name="back" /></button>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={inside ? 'route' : 'home'} aria-label={back.label} title={back.label} onClick={back.go}><Icon name="back" /></button>
         <Cover title={topic.original ?? topic.title} />
         <h1 className="dt2-bar-title" title={title}>{title}</h1>
       </div>

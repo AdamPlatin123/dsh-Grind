@@ -68,6 +68,10 @@ export interface HostUiWorkspaceService {
   openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void): Promise<void>
 }
 
+interface ChatNodeLike { readonly kind?: string; readonly data?: unknown }
+/** 宿主对话快照里，这里用得到的那一小块（rc.5 `ChatSnapshot`）。 */
+export interface ChatSnapshotLike { readonly order?: readonly string[]; readonly nodes?: { get(key: string): ChatNodeLike | undefined } }
+
 /** 白板子插槽的 owner 属性。 */
 export interface BoardSlotOwnerProps {
   readonly variant?: 'embedded' | 'mirror'
@@ -148,6 +152,10 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       kind: 'single'
       scope: 'root'
     }
+    /** 每段回答下面的一排小图标（rc.5 `TurnTailNodeView`）。 */
+    'conversation.chat.assistant-actions': { kind: 'list'; scope: 'session'; owner: { readonly messageId: string } }
+    /** 右侧栏文件预览的顶栏（rc.5 `TextPreview`）。 */
+    'sidebar.right.tab.document.actions': { kind: 'list'; scope: 'session'; owner: { readonly absolutePath: string } }
     'tool.call.toolview': {
       kind: 'keyed'
       scope: 'session'
@@ -188,6 +196,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     inputActions?: HostInputActions
     useSession?: <T>(selector: (value: HostSessionSnapshot) => T) => T
     useConversation?: <T>(selector: (value: HostConversationSnapshot) => T) => T
+    useChat?: <T>(selector: (value: ChatSnapshotLike) => T) => T
   }
 
   interface SessionMaybeStandardProps {

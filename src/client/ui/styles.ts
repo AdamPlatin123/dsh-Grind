@@ -168,3 +168,11 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
   :is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(*, *::before, *::after) { animation-duration: 1ms; animation-delay: 0ms; animation-iteration-count: 1; transition-duration: 1ms; }
 }
 `
+
+/** 放进宿主自己界面里的小按钮。每段回答下面都有一个，所以单独一小份，只用宿主的变量，和旁边的图标一个样子。 */
+export const LEARN_STYLES = `
+.dt2-learn { display: inline-flex; }
+.dt2-learn > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--dsw-alias-label-tertiary, #81858c); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.dt2-learn > button:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06)); color: var(--dsw-alias-label-primary, #0f1115); }
+.dt2-learn > button:focus-visible { outline: 2px solid var(--dsw-static-deepseek-500, #4176e6); outline-offset: 1px; }
+`

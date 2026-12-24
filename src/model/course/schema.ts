@@ -34,8 +34,18 @@ const lessonFields = {
 const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
 const Lesson = z.object({ id: LessonId, ...loose })
 
+const Name = z.string().trim().min(1).max(200)
+export const SOURCE_TEXT_MAX = 12_000
+/** 照着学的材料。那段回答的原文只随第一句话发给导师，不存进课程记录。 */
+export const SourceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('file'), name: Name, path: z.string().min(1).max(1000).regex(/^[^\r\n`]+$/) }),
+  z.object({ kind: z.literal('chat'), name: Name, text: z.string().trim().min(1).max(SOURCE_TEXT_MAX) }),
+])
+export type Source = z.infer<typeof SourceSchema>
+
 export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
+  source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   basics: BasicsSchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),

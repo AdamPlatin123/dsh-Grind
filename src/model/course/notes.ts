@@ -1,0 +1,94 @@
+/**
+ * 小抄：一门课里听过的重点收成一页。
+ *
+ * - 只收白板上真讲过的：贴成便签的、推出来的式子、对照表；一段里这些都没有，就收那段的第一条板书。
+ * - 小测答错过的题也放进来。没听到的不提前露出来。
+ */
+import type { LectureView, NoteStyle, Segment } from '../lecture/types.js'
+import type { CourseView, LessonView } from './types.js'
+
+export interface Slip {
+  readonly kind: NoteStyle | 'plain' | 'derive' | 'table'
+  /** 和白板同一种写法：`**重点**`、`$公式$`、`- 列表`。 */
+  readonly text: string
+  readonly rows?: readonly (readonly string[])[]
+  /** 出自白板的哪一段，点一下能回去听。 */
+  readonly part: string
+}
+export interface MissedQuestion { readonly question: string; readonly answer: string; readonly why: string }
+export interface LessonNotes {
+  readonly id: string
+  readonly no: number
+  readonly title: string
+  readonly unit?: string
+  readonly slips: readonly Slip[]
+  readonly missed: readonly MissedQuestion[]
+}
+
+const PER_LESSON = 14
+
+function slipsOf({ id, steps }: Segment): Slip[] {
+  const all = steps.flatMap(({ do: action }): Slip[] => {
+    if (action?.type === 'write') return [{ kind: action.style ?? 'plain', text: action.text, part: id }]
+    if (action?.type === 'derive') return [{ kind: 'derive', text: action.lines.map(({ tex, why }) => `$${tex}$${why ? `  ${why}` : ''}`).join('\n'), part: id }]
+    if (action?.type === 'table' && (action.style ?? 'table') === 'table') return [{ kind: 'table', text: action.label ?? '', rows: action.rows, part: id }]
+    return []
+  })
+  const chosen = all.filter(({ kind }) => kind !== 'plain')
+  return chosen.length > 0 ? chosen : all.slice(0, 1)
+}
+
+/** 听到过的段落。插进来的回答是学习者自己问出来的，也算。 */
+function heardParts({ taught }: LessonView, { lecture, segments }: LectureView): Segment[] {
+  const at = segments.find(({ id }) => id === lecture.cursor?.segmentId)
+  const reached = Math.max(lecture.heardTo ?? 0, at?.kind === 'lesson' ? at.seq : 0)
+  const shown = new Set(segments.filter(({ kind, dropped, seq }) => kind === 'lesson' && !dropped && (taught || seq <= reached)).map(({ id }) => id))
+  return segments.filter(({ id, kind, anchor }) => shown.has(id) || (kind === 'answer' && anchor !== undefined && shown.has(anchor.split(':')[0] ?? '')))
+}
+
+function missedOf({ quiz }: LessonView): MissedQuestion[] {
+  return (quiz?.items ?? []).flatMap(({ question, options, chosen, right, why }) =>
+    (right === undefined || chosen === right ? [] : [{ question, answer: options[right] ?? '', why: why ?? '' }]))
+}
+
+export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {
+  return view.lessons.flatMap((lesson, i) => {
+    const lecture = lectureOf(lesson.id)
+    const slips = lecture ? heardParts(lesson, lecture).flatMap(slipsOf).slice(0, PER_LESSON) : []
+    const missed = missedOf(lesson)
+    if (slips.length + missed.length === 0) return []
+    return [{ id: lesson.id, no: i + 1, title: lesson.title, ...(lesson.unit ? { unit: lesson.unit } : {}), slips, missed }]
+  })
+}
+
+const LABELS = {
+  zh: {
+    key: '记住', example: '举例', careful: '容易错', plain: '', derive: '推导', table: '', missed: '小测答错过', answer: '答案：',
+    lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
+  },
+  en: {
+    key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ',
+    lesson: (no: number, title: string) => `Lesson ${no}: ${title}`, from: (date: string) => `Collected from the board and quizzes, ${date}`,
+  },
+} as const
+const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
+
+/** 存成文件用的 Markdown。 */
+export function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string): string {
+  const copy = LABELS[locale]
+  const out = [`# ${topic}`, copy.from(date)]
+  let unit: string | undefined
+  for (const lesson of notes) {
+    if (lesson.unit && lesson.unit !== unit) out.push(`## ${lesson.unit}`)
+    unit = lesson.unit
+    out.push(`### ${copy.lesson(lesson.no, lesson.title)}`)
+    for (const { kind, text, rows } of lesson.slips) {
+      const label = copy[kind]
+      if (label || text) out.push([label && `**${label}**`, text].filter(Boolean).join('\n\n'))
+      const [head, ...body] = rows ?? []
+      if (head) out.push([head, head.map(() => '---'), ...body].map((row) => `| ${row.map(cell).join(' | ')} |`).join('\n'))
+    }
+    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why }) => `- ${question}\n  - ${copy.answer}${answer}\n  - ${why}`))
+  }
+  return `${out.join('\n\n')}\n`
+}

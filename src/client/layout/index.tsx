@@ -15,6 +15,7 @@ import type { HostUiSessionService } from '../host-types.js'
 import { StudyBar } from '../study/bar.js'
 import { Home } from '../study/home.js'
 import type { openableSessions } from '../study/host.js'
+import { RecallPage } from '../study/recall.js'
 import { SampleLesson } from '../study/sample-lesson.js'
 import { chatOpenIn, loadTopic, showSide, shownMode, useStudy } from '../study/state.js'
 import { StudyBoard } from '../study/study-board.js'
@@ -77,6 +78,7 @@ export function TutorMainPanel(props: MainPanelProps): ReactNode {
 
   const topic = currentId ? study.topics[currentId] : null
   if (study.place === 'sample') return <SampleLesson />
+  if (study.place === 'recall') return <RecallPage openable={openable?.has ?? (() => true)} />
   if (study.place === 'study' && currentId && topic === undefined && !study.failed) {
     return <div className="dt2-home" data-dt2-root="loading"><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
   }

@@ -15,6 +15,7 @@ import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
+import { localDay } from '../src/model/course/types.js'
 import type { StudyTopic } from '../src/model/study.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -54,6 +55,7 @@ beforeEach(() => {
       if (path === 'course/start' && !answers[path]) server[id] = topic(id, String(body.topic), { mode: 'course', teach: null, course: { kind: body.kind as 'short', phase: 'asking', total: 0, done: 0 } })
       if (path === 'api/start') server[id] = topic(id, String(body.goal), { mode: 'review', teach: null, review: { phase: 'intake', answered: 0, pending: false } })
     } else {
+      if (path === 'study/recall') reply = { status: 200, body: { ok: true, today: localDay(), cards: [], coming: [] } }
       if (path === 'study/topics') reply = { status: 200, body: { ok: true, topics: Object.values(server) } }
       if (path === 'study/topic') reply = { status: 200, body: { ok: true, topic: server[searchParams.get('sessionId')!] ?? null } }
       if (hold) await hold

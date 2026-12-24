@@ -1,0 +1,67 @@
+/** 今日回顾的存储：题目都在小测里，这里只记每一题下次哪天再问。 */
+import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
+import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+
+import { localDay } from '../model/course/types.js'
+import { CARDS_MAX, comingUp, dueToday, planRecall, RecallSchema, turnAfter } from '../model/recall.js'
+import type { Planned, RecallCard, RecallRecord, RecallReply, RecallView } from '../model/recall.js'
+import type { StudyTopic } from '../model/study.js'
+import type { CourseStore } from './course/store.js'
+
+export const RECALL_DOMAIN = 'dtrecall'
+const domainDef = defineDomain({
+  name: RECALL_DOMAIN,
+  version: 1,
+  layout: 'per-record',
+  invalidRecords: 'backup-and-skip',
+  tables: { cards: domainTable<string, RecallRecord>(RecallSchema) },
+})
+
+export interface RecallSides {
+  readonly course: CourseStore | undefined
+  /** 主题现在的名字，还有收起来没有。收起来的不问。 */
+  readonly topic: (sessionId: string) => StudyTopic | undefined
+  readonly onAnswer?: () => void
+}
+
+export class Recall {
+  #queue: Promise<unknown> = Promise.resolve()
+  constructor(private readonly domain: Domain<typeof domainDef>, private readonly sides: RecallSides) {}
+
+  close(): Promise<void> { return this.domain.close() }
+
+  #planned(): Planned[] {
+    const { course, topic } = this.sides
+    const cards = this.domain.table('cards')
+    return (course?.sessionIds() ?? []).flatMap((id) => (topic(id)?.away ? [] : planRecall(course!.quizzes(id), (key) => cards.get(key))))
+  }
+
+  view(today = localDay()): RecallView {
+    const planned = this.#planned()
+    const cards = dueToday(planned, today).slice(0, CARDS_MAX).map(({ id, quiz, index }): RecallCard => {
+      const { sessionId, lessonId } = quiz
+      const { question, options } = quiz.questions[index]!
+      const lesson = this.sides.course?.view(sessionId)?.lessons.find((entry) => entry.id === lessonId)?.title ?? ''
+      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options }
+    })
+    return { today, cards, coming: comingUp(planned, today) }
+  }
+
+  /** 今天没到时候、或者已经答过的，不再算一次。 */
+  answer(id: string, choice: number | null, today = localDay()): Promise<RecallReply | undefined> {
+    const run = this.#queue.then(async () => {
+      const card = dueToday(this.#planned(), today).find((entry) => entry.id === id)
+      const question = card?.quiz.questions[card.index]
+      if (!card || !question || (choice !== null && choice >= question.options.length)) return undefined
+      const correct = choice === question.right
+      const turn = turnAfter(card.step, correct, today)
+      await this.domain.table('cards').put(id, { v: 1, id, sessionId: card.quiz.sessionId, ...turn })
+      this.sides.onAnswer?.()
+      return { right: question.right, why: question.why, correct, due: turn.due }
+    })
+    this.#queue = run.catch(() => undefined)
+    return run
+  }
+}
+
+export const openRecall = async (facility: DomainFacility, sides: RecallSides): Promise<Recall> => new Recall(await facility.open(domainDef), sides)

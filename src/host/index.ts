@@ -33,6 +33,7 @@ import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store
 import type { LectureStore } from './lecture/store.js'
 import { registerVoiceHttp } from './lecture/speech.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
+import { openRecall, RECALL_DOMAIN } from './recall.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
 import type { DtutorStore } from './store.js'
 import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME } from './study.js'
@@ -84,6 +85,7 @@ export async function apply(ctx: Context): Promise<void> {
     onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
   }))
   if (!study) return
+  const recall = await open(RECALL_DOMAIN, 'Daily recall is off.', () => openRecall(facility, { course, topic: (id) => study.topic(id), onAnswer: () => activity?.add('answers') }))
   const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
   const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
@@ -99,7 +101,7 @@ export async function apply(ctx: Context): Promise<void> {
 
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
-    target.effect(() => registerStudyHttp(server, study))
+    target.effect(() => registerStudyHttp(server, study, recall))
     target.effect(() => registerVoiceHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,
@@ -111,7 +113,7 @@ export async function apply(ctx: Context): Promise<void> {
       },
     }))
     if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, running, study, course: side, onStudied: (what) => activity?.add(what) }))
-    if (side) target.effect(() => registerCourseHttp(server, side))
+    if (side) target.effect(() => registerCourseHttp(ctx, server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })
 

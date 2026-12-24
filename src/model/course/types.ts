@@ -39,11 +39,15 @@ export interface PlanLesson {
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
 
+/** 照着什么来学：工作区里的一个文件，或者别的对话里的一段回答。 */
+export interface CourseSource { kind: 'file' | 'chat'; name: string; path?: string | undefined }
+
 export interface Course {
   v: 1
   sessionId: string
   kind: CourseKind
   topic: string
+  source?: CourseSource | undefined
   locale: Locale
   createdAt: string
   /** 开头几道每门课都问的题。没答完就没有。 */

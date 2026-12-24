@@ -2,9 +2,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { localDay } from '../model/course/types.js'
 import { SAFE_KEY } from '../model/schema.js'
 import { ArrangeSchema, StudyModeSchema } from '../model/study.js'
 import type { WebServerLike } from './http.js'
+import type { Recall } from './recall.js'
 import type { Study } from './study.js'
 import { guarded } from './trust-fence.js'
 
@@ -12,6 +14,7 @@ export const STUDY_PREFIX = '/diagnostic-tutor/study'
 const MAX_BODY = 4 * 1024
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Open = Session.extend({ mode: StudyModeSchema.optional() })
+const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: z.number().int().nonnegative().nullable() })
 const Arranged = Session.extend(ArrangeSchema.shape)
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -34,12 +37,19 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown } catch { return undefined }
 }
 
-export function createStudyHandler(study: Study): ReturnType<typeof guarded> {
+export function createStudyHandler(study: Study, recall?: Recall): ReturnType<typeof guarded> {
   return guarded(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
     if (route === 'GET /topics') return send(res, 200, { ok: true, topics: study.topics() })
     if (route === 'GET /activity') return send(res, 200, { ok: true, ...study.activity() })
+    if (route === 'GET /recall') return send(res, 200, { ok: true, ...(recall?.view() ?? { today: localDay(), cards: [], coming: [] }) })
+    if (route === 'POST /recall') {
+      const parsed = Recalled.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {id, choice}')
+      const reply = await recall?.answer(parsed.data.id, parsed.data.choice)
+      return reply ? send(res, 200, { ok: true, ...reply }) : fail(res, 409, 'conflict', 'this question is not due today')
+    }
     if (route === 'GET /topic') {
       const parsed = Session.safeParse(Object.fromEntries(url.searchParams))
       if (!parsed.success) return fail(res, 400, 'invalid-input', 'sessionId is missing or malformed')
@@ -65,6 +75,6 @@ export function createStudyHandler(study: Study): ReturnType<typeof guarded> {
   })
 }
 
-export function registerStudyHttp(server: WebServerLike, study: Study): () => void {
-  return server.register({ kind: 'prefix', path: STUDY_PREFIX, auth: 'required', handler: createStudyHandler(study) })
+export function registerStudyHttp(server: WebServerLike, study: Study, recall?: Recall): () => void {
+  return server.register({ kind: 'prefix', path: STUDY_PREFIX, auth: 'required', handler: createStudyHandler(study, recall) })
 }

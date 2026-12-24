@@ -7,46 +7,7 @@ import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { dayDate, lessonKey, localDay, splitKey } from '../src/model/course/types.js'
 import type { CourseView, PlanLesson } from '../src/model/course/types.js'
 import { tidyUnits, unitsOf } from '../src/model/course/units.js'
-import { boot } from './boot.js'
-
-const BASICS = [{ question: '什么时候考？', answer: '明天' }, { question: '现在是什么感觉？', answer: null }]
-const QUESTIONS = { questions: [{ question: '下面哪一步你能自己做完？', options: ['求极限', '求导'], multi: true }, { question: '最怕哪种题？', options: ['计算', '证明'] }] }
-const lesson = (title: string, day = 1, kind: 'lesson' | 'test' = 'lesson') => ({ kind, title, goal: `会做${title}`, points: ['要点'], minutes: 20, day })
-const PLAN = { note: '先补极限', lessons: [lesson('极限'), lesson('导数', 2), lesson('模拟考', 3, 'test')] }
-const quiz = (id: string) => ({ lesson: id, questions: [
-  { question: '1 + 1 = ?', options: ['1', '2'], answer: '2', why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], answer: '4', why: '再数一数' },
-] })
-const TEACH = { kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], last: true }
-
-async function start(kind = 'review', dir?: string) {
-  const it = await boot(dir === undefined ? {} : { dir })
-  const a = await it.agent('a')
-  const post = async (path: string, body: Record<string, unknown> = {}) => {
-    const { status, body: reply } = await it.call(`${COURSE_PREFIX}${path}`, { sessionId: 'a', ...body })
-    return { status, view: reply.view as CourseView, reply }
-  }
-  const asked = (): string[] => [...a.followup.mock.calls, ...a.steer.mock.calls].map((message) => JSON.stringify(message))
-  if (dir === undefined) await post('/start', { kind, topic: '极限和导数', locale: 'zh' })
-  return { ...it, a, post, asked }
-}
-type Started = Awaited<ReturnType<typeof start>>
-/** 走到排好课、点了头。 */
-async function planned(): Promise<Started> {
-  const it = await start()
-  await it.use(it.a, 'course_ask', QUESTIONS)
-  const { view } = await it.post('/basics', { answers: BASICS })
-  await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
-  await it.use(it.a, 'course_plan', PLAN)
-  await it.post('/plan/confirm', { rev: 1, today: '2026-12-24' })
-  return it
-}
-async function heard({ call, use, a, post }: Started, id: string): Promise<void> {
-  await post('/lesson', { lessonId: id })
-  const board = async () => ((await call(`${LECTURE_PREFIX}/state?sessionId=${lessonKey('a', id)}`)).body.view as { segments: { id: string }[] }).segments
-  if ((await board()).length === 0) await use(a, 'whiteboard_teach', TEACH)
-  const [segment] = await board()
-  expect((await call(`${LECTURE_PREFIX}/cursor`, { sessionId: lessonKey('a', id), cursor: { segmentId: segment!.id, step: 1 } })).status).toBe(200)
-}
+import { BASICS, heard, lesson, PLAN, planned, quiz, QUESTIONS, start, TEACH } from './course-flow.js'
 
 describe('摸底和排课', () => {
   it('普通对话没有课程的规则；课程里只有课程和白板的工具', async () => {

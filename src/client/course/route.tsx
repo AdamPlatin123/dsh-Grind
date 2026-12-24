@@ -12,7 +12,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { RouteEditor } from './route-edit.js'
-import { askPlan, confirmPlan, openLesson, useCourse } from './state.js'
+import { askPlan, confirmPlan, openLesson, showNotes, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 
@@ -67,6 +67,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
   const shown = open ?? next ?? lessons[0]?.id ?? null
   // 单元一多，该上的那一节可能在下面很远，就在最上面也放一个按钮
   const upNext = draft || unitsOf(lessons).length < 2 ? undefined : lessons.find(({ id }) => id === next)
+  const heard = lessons.some(({ at, taught, quiz }) => at || taught || quiz?.answered)
   const tested = lessons.flatMap(({ quiz }) => (quiz?.done ? [quiz] : []))
   const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, localDay())
   if (editing) return <RouteEditor plan={plan} lessons={lessons} dayName={dayName} onClose={() => setEditing(false)} />
@@ -80,7 +81,12 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
           <p className="dt2-muted">{phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
             : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0)))}</p>
-          {upNext && <div className="dt2-row"><Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} /></div>}
+          {(upNext || heard) && (
+            <div className="dt2-row">
+              {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
+              {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
+            </div>
+          )}
         </div>
       </header>
       <p className="dt2-route-note"><TutorFace size={34} mood={changing ? 'think' : 'calm'} /><span>{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>

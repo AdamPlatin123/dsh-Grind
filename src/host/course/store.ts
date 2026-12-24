@@ -7,7 +7,7 @@ import { courseView } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
 import { lessonKey } from '../../model/course/types.js'
-import type { Course, CourseKind, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
+import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
 import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 
@@ -68,7 +68,7 @@ export class CourseStore {
     return lesson
   }
 
-  start(input: { sessionId: string; kind: CourseKind; topic: string; locale: Locale }): Promise<CourseView> {
+  start(input: { sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined }): Promise<CourseView> {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new CourseError('conflict', 'this conversation already has a course')
       await this.domain.table('courses').put(input.sessionId, { v: 1, ...input, createdAt: new Date().toISOString(), rounds: [], lastLesson: 0 })

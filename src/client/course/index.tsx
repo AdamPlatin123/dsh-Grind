@@ -8,6 +8,7 @@ import { httpApi } from '../lecture/api.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero } from '../ui/hero.js'
+import { Notes } from './notes.js'
 import { Quiz } from './quiz.js'
 import { Route } from './route.js'
 import { Setup } from './setup.js'
@@ -62,7 +63,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : null
     if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
-    return <Route view={view} onHome={onHome} />
+    return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} />
   }
   return (
     <div className="dt2-course" data-dt2-root="course" data-dt2-session={sessionId}>

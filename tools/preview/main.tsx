@@ -6,8 +6,8 @@ import '../../node_modules/katex/dist/katex.min.css'
 
 import { TutorMainPanel, BOARD_SLOT } from '../../src/client/layout/index.js'
 import { StudyBoard } from '../../src/client/study/study-board.js'
-import { bindStudyHost, resetStudyForTests } from '../../src/client/study/state.js'
-import { resetCourseForTests } from '../../src/client/course/state.js'
+import { bindStudyHost, learnFrom, resetStudyForTests } from '../../src/client/study/state.js'
+import { resetCourseForTests, showNotes } from '../../src/client/course/state.js'
 import { CourseToolCard } from '../../src/client/course/toolcard.js'
 import { setLocale } from '../../src/client/text.js'
 import type { GoalView } from '../../src/model/derive.js'
@@ -18,6 +18,7 @@ import { QuestionCardBody } from '../../src/client/views/question-card.js'
 import { TutorJudgeToolView } from '../../src/client/views/toolviews.js'
 import { fakeCourse } from './course.js'
 import { activity, lecture, review, SESSION, TOPICS } from './fixtures.js'
+import { notes, recall, recallAnswer } from './recall.js'
 
 const query = new URLSearchParams(location.search)
 const [place = 'home', kind = ''] = (query.get('s') ?? 'home').split('-')
@@ -48,6 +49,9 @@ window.fetch = async (input, init) => {
   if (path === 'voice/state') reply = { ready: true }
   else if (path === 'study/topics') reply = { topics }
   else if (path === 'study/activity') reply = activity(kind)
+  else if (path === 'study/recall') reply = body.id ? recallAnswer(String(body.id), body.choice as number | null) : recall(kind)
+  else if (path === 'course/notes') reply = course ? notes(course.view(), lecture('facts')) : {}
+  else if (path === 'course/notes/save') reply = { path: '学习笔记/高等数学 极限和导数.md' }
   else if (path.startsWith('course/')) { course?.call(path.slice(6), body); reply = { view: course?.view() ?? null, tutorRunning: ['planning', 'draft-busy'].includes(kind) || ['course/answers', 'course/quiz'].includes(path) } }
   else if (path === 'study/arrange') { const at = topics.findIndex(({ sessionId }) => sessionId === body.sessionId); topics[at] = { ...topics[at]!, ...body, ...(body.title === null ? { title: topics[at]!.original ?? topics[at]!.title } : {}) } as typeof topics[number]; reply = { topic: topics[at] } }
   else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics.find(({ sessionId }) => sessionId === (body.sessionId ?? url.searchParams.get('sessionId'))) ?? null }
@@ -63,6 +67,8 @@ window.fetch = async (input, init) => {
 bindStudyHost({ currentSession: () => SESSION, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
 resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: query.has('chat') ? true : query.has('nochat') ? false : null })
 resetCourseForTests()
+if (query.has('notes')) setTimeout(showNotes, 700)
+if (query.has('from')) learnFrom(query.get('from') === 'file' ? { kind: 'file', name: '第三章 导数.pdf', path: '/课本/第三章 导数.pdf' } : { kind: 'chat', name: '为什么 0.1 + 0.2 不等于 0.3', text: '…' }, query.get('from') === 'file' ? '第三章 导数' : '为什么 0.1 + 0.2 不等于 0.3')
 const snapshot = { key: SESSION }
 const uiSession = { adapter: { current: { subscribe: () => () => {}, getSnapshot: () => snapshot } } }
 

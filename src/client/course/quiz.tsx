@@ -3,49 +3,14 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import type { CourseView, LessonView, QuizItem, QuizView } from '../../model/course/types.js'
-import { Choice } from '../ui/answer.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { useChoiceKeys, Waiting } from './parts.js'
+import { Waiting } from './parts.js'
+import { QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, openLesson, requestQuiz, showRoute, showTab, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
-
-function Item({ item, at, total, lessonId, no, onPick, onNext }: { readonly item: QuizItem; readonly at: number; readonly total: number; readonly lessonId: string; readonly no: number; readonly onPick: () => void; readonly onNext: () => void }): ReactNode {
-  const copy = useCourseText()
-  const { busy, error } = useCourse()
-  const answered = item.right !== undefined
-  const pick = (choice: number | null): void => { onPick(); void answerQuiz(lessonId, no, at, choice) }
-  useChoiceKeys(item.options.length, !answered && !busy, pick)
-  const right = answered && item.chosen === item.right
-  return (
-    <div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
-      <div className="dt2-grill-top">
-        <span className="dt2-grill-dots" aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-on={i <= at ? '' : undefined} />)}</span>
-        <span>{copy.counter(at + 1, total)}</span>
-      </div>
-      <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
-      <div className="dt2-grill-options">
-        {item.options.map((option, i) => (
-          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => pick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
-        ))}
-      </div>
-      {!answered && <div className="dt2-grill-foot"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="unsure" disabled={busy} onClick={() => pick(null)}>{copy.unsure}</button></div>}
-      {answered && (
-        <div className="dt2-verdict" data-right={right} role="status">
-          <TutorFace size={34} mood={right ? 'talk' : 'calm'} />
-          <div>
-            <p className="dt2-verdict-title">{right ? copy.right : item.chosen === null ? copy.unsureLine : copy.wrong}</p>
-            <Words text={item.why ?? ''} />
-          </div>
-          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
-        </div>
-      )}
-      {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
-    </div>
-  )
-}
 
 /** 答对几题画成一排格子，不算分数、不评级。 */
 function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly quiz: QuizView; readonly onChat: (() => void) | undefined }): ReactNode {
@@ -128,7 +93,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const item = quiz.items[at]!
   return (
     <div className="dt2-cq" data-dt2-course="quiz">
-      <Item key={`${quiz.no}:${at}`} item={item} at={at} total={total} lessonId={lesson.id} no={quiz.no} onPick={() => stay(at)} onNext={() => stay(at + 1)} />
+      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
     </div>
   )
 }

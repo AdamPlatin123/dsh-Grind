@@ -29,13 +29,17 @@ export interface CourseState {
   readonly part: string | null
   /** 带着这句话去白板上问导师。 */
   readonly question: string | null
+  /** 在看小抄。 */
+  readonly notes: boolean
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false }
 let state = INITIAL
 let tickets = 0
 let applied = 0
+/** 从今日回顾点过来的：课一读到就打开这一节。 */
+let wanted: { readonly sessionId: string; readonly lessonId: string } | null = null
 const listeners = new Set<() => void>()
 function patch(next: Partial<CourseState>): void {
   state = { ...state, ...next }
@@ -53,7 +57,7 @@ async function run(sessionId: string, task: () => Promise<CourseReply>): Promise
   if (state.sessionId !== sessionId || ticket < applied) return true
   applied = ticket
   const first = state.reply === null
-  patch({ reply, loadFailed: false, ...(first ? resting(reply.view) : {}) })
+  patch({ reply, loadFailed: false, ...(first && wanted?.sessionId !== sessionId ? resting(reply.view) : {}) })
   return true
 }
 /** 重新打开一门课时，上次的那一节没上完就直接回到那一节；小测答到一半就回到小测。 */
@@ -65,8 +69,11 @@ function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
 
 export async function loadCourse(sessionId: string): Promise<void> {
   if (state.sessionId !== sessionId) patch({ ...INITIAL, sessionId })
-  try { await run(sessionId, () => request<CourseReply>(`/state?sessionId=${encodeURIComponent(sessionId)}`, undefined, 'course')) } catch { patch({ loadFailed: true }) }
+  try { await run(sessionId, () => request<CourseReply>(`/state?sessionId=${encodeURIComponent(sessionId)}`, undefined, 'course')) } catch { return patch({ loadFailed: true }) }
+  const lesson = wanted?.sessionId === sessionId ? state.reply?.view?.lessons.find(({ id }) => id === wanted?.lessonId) : undefined
+  if (lesson) { wanted = null; await openLesson(lesson) }
 }
+export const wantLesson = (sessionId: string, lessonId: string): void => { wanted = { sessionId, lessonId } }
 
 async function act(path: string, body: Record<string, unknown> = {}): Promise<boolean> {
   const { sessionId } = state
@@ -119,11 +126,12 @@ export const nudge = (): Promise<boolean> => act('/nudge')
 
 /* ------------------------------------------------------------- 上课和小测 */
 
-export const showRoute = (): void => patch({ lesson: null, error: null, question: null })
+export const showRoute = (): void => patch({ lesson: null, error: null, question: null, notes: false })
+export const showNotes = (): void => patch({ lesson: null, error: null, notes: true })
 export const showTab = (tab: Tab): void => patch({ tab, error: null })
 /** 开一节课或回看。上过的停在白板上；只有题的停在题上。 */
 export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null): Promise<void> {
-  if (await act('/lesson', { lessonId: lesson.id })) patch({ lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
+  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })
@@ -139,5 +147,6 @@ export const questionSent = (): void => patch({ question: null })
 export function resetCourseForTests(next: Partial<CourseState> = {}): void {
   tickets = 0
   applied = 0
+  wanted = null
   patch({ ...INITIAL, ...next })
 }

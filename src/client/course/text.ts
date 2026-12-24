@@ -70,6 +70,9 @@ const zh = {
   wrongTitle: (count: number) => `答错的题（${count}）`, wrongHint: '回头看看这几题，比再做一遍对的更有用。', fromLesson: (no: number) => `第 ${no} 节`,
   fieldTitle: '这节课讲什么', fieldGoal: '上完能做到什么', fieldMinutes: '多久', fieldDay: '第几天', moveUp: '往前移', moveDown: '往后移', remove: '删掉这一节', startedLocked: '上过的课不能删', newLesson: '新的一节', newTest: '小测试', needTitle: '每一节都要有名字。',
 
+  notes: '小抄', notesHint: '听过的重点和答错过的题，都收在这一页。点小喇叭回到白板再听一遍。', coveredHint: '重点挡住了。先自己想一想，再点开看。', cover: '挡住重点考自己', uncover: '全部打开', peek: '挡住的重点，点开看',
+  saveNotes: '存进工作区', copyNotes: '复制', copied: '复制好了', copyFailed: '没有复制成功', saved: (path: string) => `存好了：${path}`, noFolder: '这个对话没有打开的文件夹，先用「复制」吧', saveFailed: '没有存成功，请再试一次',
+  notesEmpty: '还没有重点。听完一段再来看。', notesFailed: '小抄没读出来', slips: { key: '记住', example: '举例', careful: '容易错', plain: '要点', derive: '推导', table: '对照', missed: '小测答错过' } as Record<string, string>,
   back: '回课程路线', lessonName: (no: number, title: string) => `第 ${no} 节 · ${title}`, tabs: { board: '听课', quiz: '小测' }, tabsLabel: '这一节',
   lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, toQuiz: '做小测',
 
@@ -117,6 +120,9 @@ const en: CourseCopy = {
   wrongTitle: (count) => `Questions you missed (${count})`, wrongHint: 'Going over these helps more than repeating what you already know.', fromLesson: (no) => `Lesson ${no}`,
   fieldTitle: 'What this lesson covers', fieldGoal: 'What you can do afterwards', fieldMinutes: 'Length', fieldDay: 'Day', moveUp: 'Move up', moveDown: 'Move down', remove: 'Remove this lesson', startedLocked: 'A lesson you started stays', newLesson: 'New lesson', newTest: 'Test', needTitle: 'Every lesson needs a name.',
 
+  notes: 'Cheat sheet', notesHint: 'Key points you have heard and questions you missed, on one page. The speaker takes you back to the board.', coveredHint: 'Key points are covered. Think first, then tap to see.', cover: 'Cover and test myself', uncover: 'Show everything', peek: 'Covered, tap to see',
+  saveNotes: 'Save to workspace', copyNotes: 'Copy', copied: 'Copied', copyFailed: 'Could not copy', saved: (path) => `Saved: ${path}`, noFolder: 'This chat has no open folder. Use “Copy” instead', saveFailed: 'Could not save. Please try again',
+  notesEmpty: 'No key points yet. Come back after the first part.', notesFailed: 'The cheat sheet did not load', slips: { key: 'Remember', example: 'Example', careful: 'Watch out', plain: 'Point', derive: 'Working', table: 'Compare', missed: 'Missed in a quiz' },
   back: 'Back to the route', lessonName: (no, title) => `Lesson ${no} · ${title}`, tabs: { board: 'Lesson', quiz: 'Quiz' }, tabsLabel: 'This lesson',
   lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, toQuiz: 'Take the quiz',
 
