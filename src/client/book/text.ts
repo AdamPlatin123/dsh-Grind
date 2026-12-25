@@ -1,4 +1,5 @@
 /** 放教材和资料时用到的字，中英各一份。 */
+import type { ReadTrouble } from '../../model/book/types.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { useLocale } from '../text.js'
 
@@ -6,9 +7,20 @@ const zh = {
   put: '放教材和往年卷子', putHint: 'PDF、Word、PPT、拍的照片，也可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、往年卷子都行，拍的照片也行，可以一次放几份',
   before: '以前放过的', use: (name: string) => `用「${name}」`, forget: (name: string) => `从这台电脑上删掉存着的「${name}」`, forgetHint: '只删这里存着的一份，你自己的原文件不动', inUse: '有课在用它，先留着',
   reading: '正在读，认一认目录…', remove: '不带这一份',
-  photos: (count: number) => `照片（${count} 张）`, developing: '正在把照片拉正，再认字…', more: '再加几张照片',
-  scanning: (done: number, of: number) => `里面有 ${of} 页是图，正在用这台 Mac 认字，不花钱：认了 ${done} 页`,
-  scanned: (own: number, all: number) => `${own < all ? `有 ${own} 页是图，` : ''}字是这台 Mac 照着图认的，没花钱。公式和小字可能认错。`,
+  photos: (count: number) => `照片（${count} 张）`, developing: '正在把照片摆正…', more: '再加几张照片',
+  scan: {
+    whole: (count: number, photos: boolean) => (photos ? `${count} 张照片收好了。先请模型看一遍，把上面的字认出来。` : `这一份是扫描的，${count} 页都是图。先请模型看一遍，把字认出来。`),
+    some: (count: number) => `里面有 ${count} 页是图，上面的字还没认。要用到就请模型认一认，用不到就不用管。`, rest: (count: number, photos: boolean) => `还有 ${count} ${photos ? '张' : '页'}没认，导师看不到上面的字。`,
+    which: '认第几页到第几页：', checking: '看看能请哪个模型认…', ask: (name: string, count: number, photos: boolean) => `请 ${name} 认这 ${count} ${photos ? '张' : '页'}`, hint: '这几页的图会发给它，用的是你自己的额度。认好一页存一页，随时能停。',
+    blind: (name: string) => `你平时用的 ${name} 看不了图。这一次可以请别的来认，平时用的不变：`, none: (name: string | undefined) => `${name === undefined ? '现在还没有能用的模型' : `你平时用的 ${name} 看不了图`}。到 DSH 里选一个看得了图的，比如 DeepSeek-V4.1-Flash，回来再点「再看一眼」。`, again: '再看一眼',
+    old: '这个 DSH 还不会把一页画成图，没法请模型看。更新 DSH 以后就行了。', mac: '先用这台 Mac 自带的认', macHint: '不用模型，也不花额度。公式和小字更容易认错。',
+    busy: (by: string, done: number, of: number, photos: boolean) => `${by} 正在看图认字：${of} ${photos ? '张' : '页'}，认好了 ${done} ${photos ? '张' : '页'}`, stop: '先停在这', who: (by: string | undefined) => (by === 'Mac' ? '这台 Mac' : by ?? ''),
+    done: (own: number, all: number, by: string, photos: boolean) => `${own < all ? `有 ${own} ${photos ? '张' : '页'}` : '字'}是${by === '' ? '' : ` ${by} `}照着图认的，公式和小字可能认错。`, first: '先把扫描的那一份认出来',
+    trouble: {
+      'no-key': '这个模型还不能用：没登录，或者钥匙不对。先到 DSH 里弄好，再回来点一次。', 'no-balance': '这个模型的额度用完了，先停在这。认好的都存着，充好了接着认。', busy: '模型那边正忙，先停在这。认好的都存着，过一会儿接着认。',
+      'cannot-see': '这个模型看不了图。到 DSH 里换一个看得了图的，再回来点一次。', 'no-picture': '这一份的页面画不成图，没法请模型看。换成 PDF 再放一次试试。', faint: '没认出字来，可能太糊、太暗，或者这几页本来就没有字。换几页，或者拍清楚一点再试。', failed: '没认成，可能是网络断了一下。认好的都存着，再点一次接着认。',
+    } as Readonly<Record<ReadTrouble, string>>,
+  },
   size: { pdf: (count: number) => `${count} 页`, word: (count: number) => `${count} 页`, slides: (count: number) => `${count} 张`, photos: (count: number) => `${count} 张照片` },
   chosen: (count: number, slides: boolean) => (count === 0 ? '还没选要学哪里' : `选了 ${count} ${slides ? '张' : '页'}`), all: '全选', none: '全不选',
   which: '要学哪几章？没勾的不讲。', open: (title: string) => `看「${title}」里有哪几节`, noChapters: '没找到目录，直接说学第几页到第几页：', from: '从第几页', to: '到第几页', until: '到',
@@ -26,21 +38,32 @@ const zh = {
   },
   cutFrom: '剪自', lostExam: '这道题翻不出来了，卷子可能已经从这台电脑上删掉。', sharedExam: '讲的是往年卷子上的这道题。卷子没有跟着课一起存，圈出来的是这几句：', sharedExamPlain: '讲的是往年卷子上的这道题。卷子没有跟着课一起存。',
   trouble: {
-    type: '只认得 PDF、Word、PPT 和照片。', 'too-big': '太大了。PDF 最多 120 MB，Word 和 PPT 最多 50 MB。', scanned: '这一份是扫描的，里面没有能读的字。照着图认字，现在只有在 Mac 上能做。', 'no-eyes': '照着照片认字，现在只有在 Mac 上能做。',
+    type: '只认得 PDF、Word、PPT 和照片。', 'too-big': '太大了。PDF 最多 120 MB，Word 和 PPT 最多 50 MB。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
     'bad-photo': '有一张照片打不开，换一张再放。', faint: '没认出字来，可能太糊、太暗，或者拍歪得太厉害。拍清楚一点再放一次。',
     locked: '这一份加了密码。先去掉密码，再放进来。', broken: '打不开，文件可能坏了。', 'too-long': '页数太多了，最多 1500 页。先拆成几份再放。',
     'no-office': '这个 DSH 还不会读 Word 和 PPT。先存成 PDF 再放进来。', 'not-converted': '没读成。先存成 PDF 再放进来试试。', 'no-room': '这台电脑的硬盘满了，存不下。腾点地方再放一次。', full: '一门课最多带 8 份。', failed: '没读成，再放一次试试。',
   } as Readonly<Record<string, string>>,
-  fromBook: '照着', openPage: '看整页', closePage: '收起来', turning: '正在翻到这一页…', lostPage: '这一页翻不出来了，资料可能已经从这台电脑上删掉。', sharedPage: '讲的是书上的这一页。书没有跟着课一起存，圈出来的是这几句：', sharedPlain: '讲的是书上的这一页。书没有跟着课一起存。',
+  fromBook: '照着', openPage: '看整页', closePage: '收起来', turning: '正在翻到这一页…', lostPage: '这一页翻不出来了，资料可能已经从这台电脑上删掉。', sharedPage: '讲的是书上的这一页。书没有跟着课一起存，圈出来的是这几句：', said: '说的是这一页上的这句：', sharedPlain: '讲的是书上的这一页。书没有跟着课一起存。',
 }
 type BookCopy = typeof zh
 const en: BookCopy = {
   put: 'Add a textbook or past papers', putHint: 'PDF, Word, PowerPoint or photos. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, past exam papers or photos of them, several at once if you like',
   before: 'Added earlier', use: (name) => `Use “${name}”`, forget: (name) => `Delete the stored copy of “${name}” from this computer`, forgetHint: 'Only the copy kept here. Your own file stays', inUse: 'A course still uses it, so it stays',
   reading: 'Reading it and finding the contents…', remove: 'Leave this one out',
-  photos: (count) => `Photos (${count})`, developing: 'Straightening the photos, then reading the words…', more: 'Add more photos',
-  scanning: (done, of) => `${of} ${of === 1 ? 'page is a picture' : 'pages are pictures'}. This Mac is reading the words, for free: ${done} done`,
-  scanned: (own, all) => `This Mac read ${own < all ? `${own} of the pages from pictures` : 'the words from the pictures'}, for free. Formulas and small print may be wrong.`,
+  photos: (count) => `Photos (${count})`, developing: 'Straightening the photos…', more: 'Add more photos',
+  scan: {
+    whole: (count, photos) => (photos ? `${count} ${count === 1 ? 'photo is' : 'photos are'} in. Ask a model to read the words first.` : `This is a scan: ${count === 1 ? 'its page is a picture' : `all ${count} pages are pictures`}. Ask a model to read the words first.`),
+    some: (count) => `${count} ${count === 1 ? 'page is a picture whose words have' : 'pages are pictures whose words have'} not been read. Ask a model if you need them, or leave them.`, rest: (count, photos) => `${count} ${photos ? (count === 1 ? 'photo' : 'photos') : count === 1 ? 'page' : 'pages'} not read yet. The tutor cannot see the words there.`,
+    which: 'Read from page', checking: 'Looking for a model that can read them…', ask: (name, count, photos) => `Ask ${name} to read ${count} ${photos ? (count === 1 ? 'photo' : 'photos') : count === 1 ? 'page' : 'pages'}`, hint: 'Pictures of these pages are sent to it and use your own quota. Each page is saved as it is read, and you can stop at any time.',
+    blind: (name) => `${name}, the model you use, cannot see pictures. Another one can read them this time; your usual model stays the same:`, none: (name) => `${name === undefined ? 'There is no model to use yet' : `${name}, the model you use, cannot see pictures`}. Choose one in DSH that can, such as DeepSeek-V4.1-Flash, then come back and look again.`, again: 'Look again',
+    old: 'This version of DSH cannot turn a page into a picture for a model to see. Update DSH first.', mac: 'Use what is built into this Mac', macHint: 'No model and no quota needed. More mistakes in formulas and small print.',
+    busy: (by, done, of) => `${by} is reading the pictures: ${done} of ${of} done`, stop: 'Stop here', who: (by) => (by === 'Mac' ? 'This Mac' : by ?? ''),
+    done: (own, all, by, photos) => `${own < all ? `${own} ${photos ? 'photos' : 'pages'} were` : 'The words were'} read from pictures${by === '' ? '' : ` by ${by === 'This Mac' ? 'this Mac' : by}`}. Formulas and small print may be wrong.`, first: 'Have the scan read first',
+    trouble: {
+      'no-key': 'This model cannot be used yet: not signed in, or the key is wrong. Fix that in DSH, then try again.', 'no-balance': 'The quota of this model is used up, so it stopped here. What was read is saved; carry on after topping up.', busy: 'The model is busy, so it stopped here. What was read is saved; carry on in a while.',
+      'cannot-see': 'This model cannot see pictures. Choose another one in DSH, then try again.', 'no-picture': 'The pages could not be turned into pictures. Save it as a PDF and add it again.', faint: 'No words could be read. The pages may be blurry or dark, or have no words on them. Try other pages or clearer photos.', failed: 'That did not work; the connection may have dropped. What was read is saved. Press again to carry on.',
+    },
+  },
   size: { pdf: (count) => (count === 1 ? '1 page' : `${count} pages`), word: (count) => (count === 1 ? '1 page' : `${count} pages`), slides: (count) => (count === 1 ? '1 slide' : `${count} slides`), photos: (count) => (count === 1 ? '1 photo' : `${count} photos`) },
   chosen: (count) => (count === 0 ? 'nothing chosen yet' : `${count} chosen`), all: 'Select all', none: 'Clear',
   which: 'Which chapters? The rest will not be taught.', open: (title) => `Show the sections of “${title}”`, noChapters: 'No table of contents found. Say which pages to learn:', from: 'From page', to: 'To page', until: 'to',
@@ -58,12 +81,12 @@ const en: BookCopy = {
   },
   cutFrom: 'Cut from', lostExam: 'This question is gone. The paper may have been removed from this computer.', sharedExam: 'This part is about a question from a past paper. The paper was not saved with the lesson. The marked words:', sharedExamPlain: 'This part is about a question from a past paper. The paper was not saved with the lesson.',
   trouble: {
-    type: 'Only PDF, Word, PowerPoint and photos work.', 'too-big': 'Too large. PDF up to 120 MB, Word and PowerPoint up to 50 MB.', scanned: 'This is a scan with no readable text. Reading words from pictures only works on a Mac for now.', 'no-eyes': 'Reading words from photos only works on a Mac for now.',
+    type: 'Only PDF, Word, PowerPoint and photos work.', 'too-big': 'Too large. PDF up to 120 MB, Word and PowerPoint up to 50 MB.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
     'bad-photo': 'One of the photos would not open. Try another one.', faint: 'No words could be read. The picture may be too blurry, dark or tilted. Take a clearer one and add it again.',
     locked: 'This file has a password. Remove it first, then add the file again.', broken: 'It would not open. The file may be damaged.', 'too-long': 'Too many pages, 1500 at most. Split it first.',
     'no-office': 'This version of DSH cannot read Word or PowerPoint yet. Save it as a PDF first.', 'not-converted': 'That did not work. Save it as a PDF and try again.', 'no-room': 'The disk on this computer is full. Free up some space and add it again.', full: 'A course can use 8 files at most.', failed: 'That did not work. Please add it again.',
   },
-  fromBook: 'From', openPage: 'Whole page', closePage: 'Fold it back', turning: 'Turning to this page…', lostPage: 'This page is gone. The file may have been removed from this computer.', sharedPage: 'This part is about a page of a book. The book was not saved with the lesson. The marked words:', sharedPlain: 'This part is about a page of a book. The book was not saved with the lesson.',
+  fromBook: 'From', openPage: 'Whole page', closePage: 'Fold it back', turning: 'Turning to this page…', lostPage: 'This page is gone. The file may have been removed from this computer.', sharedPage: 'This part is about a page of a book. The book was not saved with the lesson. The marked words:', said: 'This is about these words on the page:', sharedPlain: 'This part is about a page of a book. The book was not saved with the lesson.',
 }
 export const bookText = (locale: Locale): BookCopy => (locale === 'zh' ? zh : en)
 export const useBookText = (): BookCopy => bookText(useLocale())

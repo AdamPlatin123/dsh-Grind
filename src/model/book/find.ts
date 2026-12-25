@@ -55,11 +55,13 @@ export function findChars({ lines }: Pick<BookPage, 'lines'>, snippet: string): 
   const at = hay.indexOf(needle)
   return at < 0 ? null : chars.slice(owner[at]!, owner[at + needle.length - 1]! + 1)
 }
-/** 这句话在这一页上的几个框，跨行就有好几个。 */
+/** 这句话在这一页上的几个框，跨行就有好几个。没有这句话是 null；有，可是不知道印在哪，就是空的。 */
 export function findOnPage(page: Pick<BookPage, 'lines'>, snippet: string): Spot[] | null {
   const found = findChars(page, snippet)
-  return found && boxesFrom(found)
+  return found && boxesFrom(found.filter(({ line }) => !page.lines[line]!.loose))
 }
+/** 这一页的字都不知道印在哪：上白板时摆整页，不滑、不圈。 */
+export const adrift = ({ lines }: Pick<BookPage, 'lines'>): boolean => lines.length > 0 && lines.every(({ loose }) => loose)
 /** 圈住的几个字的编号：`p3:0-5` 是第 3 行的第 0 到第 5 个字，都从 0 数起。 */
 export function spotsFrom(chars: readonly PageChar[]): string[] {
   const out: { line: number; from: number; to: number }[] = []
@@ -78,7 +80,7 @@ const textOf = ({ runs }: PageLine): string => runs.map(([, , text]) => text).jo
 export function captionOf({ lines }: Pick<BookPage, 'lines'>, area: Spot): string | undefined {
   const off = ({ y, h }: PageLine): number => Math.max(0, area.y - (y + h), y - (area.y + area.h))
   const beside = ({ runs }: PageLine): boolean => { const own = runs.filter(([, , text]) => text.trim() !== ''); return Math.min(...own.map(([x]) => x)) < area.x + area.w && Math.max(...own.map(([x, w]) => x + w)) > area.x }
-  const near = lines.filter((line) => CAPTION.test(textOf(line)) && beside(line) && off(line) < 0.06).sort((a, b) => off(a) - off(b))[0]
+  const near = lines.filter((line) => !line.loose && CAPTION.test(textOf(line)) && beside(line) && off(line) < 0.06).sort((a, b) => off(a) - off(b))[0]
   return near && textOf(near)
 }
 /** 说的是一张图的标题：图多半在它上面。 */

@@ -12,6 +12,8 @@ interface Kit {
 export interface Office {
   readonly ready: () => boolean
   readonly toPdf: (bytes: Uint8Array, id: string, kind: OfficeKind) => Promise<Uint8Array>
+  /** 画不画得出来。旧一点的 DSH 还不会。 */
+  readonly draws: () => boolean
   readonly draw: (pdf: () => Promise<Uint8Array>, id: string, pages: readonly number[], dpi: number) => Promise<ReadonlyMap<number, Uint8Array>>
 }
 
@@ -23,6 +25,7 @@ export function hostOffice(ctx: Context): Office {
   const kit = (): Kit | undefined => { const get = ctx.get as (name: string) => unknown; return (get.call(ctx, 'officeKit') ?? get.call(ctx, 'officeToPdf')) as Kit | undefined }
   return {
     ready: () => kit() !== undefined,
+    draws: () => kit()?.renderImages !== undefined,
     toPdf: async (bytes, id, extension) => {
       const tool = kit()
       if (!tool) throw new Error('unavailable')

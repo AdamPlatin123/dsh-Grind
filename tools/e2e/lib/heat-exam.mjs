@@ -2,11 +2,11 @@
  * 走查用的几张《热学》往年卷子，自己编的，每次现做。三份文件、四张卷子，故意做成常见的几种样子：
  * 竖着一栏、题号一直往下编；横着两栏、开头有注意事项、每个大题重新编号；一份文件里装订着两年的，各带参考答案。
  */
-import { execFile } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
+
+import { made } from './chrome.mjs'
 
 const four = (...list) => `<p class="opt">${list.map((text, i) => `<span>${'ABCD'[i]}．${text}</span>`).join('')}</p>`
 const COOL = `<svg viewBox="0 0 300 170" width="300"><path d="M30 8V150H292" fill="none" stroke="#333"/><path d="M30 22 ${Array.from({ length: 26 }, (_, i) => `L${30 + i * 10} ${(136 - 114 * Math.exp(-i / 6)).toFixed(1)}`).join(' ')}" fill="none" stroke="#222" stroke-width="2"/><path d="M30 136H292" stroke="#888" stroke-dasharray="5 5"/><text x="36" y="18" font-size="12">90 ℃</text><text x="236" y="131" font-size="12">20 ℃</text><text x="262" y="166" font-size="12">t / 分钟</text></svg>`
@@ -108,7 +108,6 @@ export async function printExams(folder, exams = EXAMS) {
     await mkdir(own, { recursive: true })
     const [source, out] = [join(own, 'exam.html'), join(own, file)]
     await writeFile(source, html(papers))
-    await promisify(execFile)(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${join(own, 'chrome')}`, '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href], { timeout: 40_000 })
-    return out
+    return made(out, own, '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href)
   }))
 }

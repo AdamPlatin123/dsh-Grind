@@ -19,6 +19,7 @@ import { blueprintIssue } from './lib/m2-results.mjs'
 
 import { decideCourse } from './lib/course-script.mjs'
 import { decideLecture } from './lib/lecture-script.mjs'
+import { decideSeer, takePages } from './lib/seer-script.mjs'
 
 const PROTOCOL_MARKER = '# DIAGNOSTIC TUTOR PROTOCOL'
 const STATE_MARKER = '[Diagnostic Tutor State]'
@@ -407,6 +408,14 @@ const server = createServer(async (req, res) => {
     return
   }
 
+  // 走查说：哪一份的第几页上印着什么；第几次起答不出来
+  if (method === 'POST' && url.pathname === '/__mock/pages') {
+    const { pages, fail } = JSON.parse(await readBody(req))
+    takePages(pages, fail)
+    res.writeHead(204).end()
+    return
+  }
+
   if (method === 'POST' && url.pathname === '/__mock/reset') {
     records.length = 0
     await persistLog()
@@ -442,9 +451,12 @@ const server = createServer(async (req, res) => {
     seq += 1
     const teaching = toolNames.includes('whiteboard_teach')
     const inCourse = toolNames.includes('course_ask')
-    const action = inCourse ? decideCourse(messages, seq) : teaching ? decideLecture(messages, seq) : decideAction(messages, hasProtocol, options.hostQuestion)
+    const reading = decideSeer(messages)
+    const action = reading ? reading : inCourse ? decideCourse(messages, seq) : teaching ? decideLecture(messages, seq) : decideAction(messages, hasProtocol, options.hostQuestion)
     // 装作在备课，界面上才看得到「导师正在备第一段课」
     if (teaching) await new Promise((resolve) => setTimeout(resolve, 700))
+    // 看一页图也要一会儿，界面上才看得到「正在认」
+    if (reading) await new Promise((resolve) => setTimeout(resolve, 1200))
 
     const entry = {
       seq,
@@ -476,6 +488,11 @@ const server = createServer(async (req, res) => {
       }`,
     )
 
+    if (action.kind === 'error') {
+      res.writeHead(action.status, { 'content-type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({ error: { message: action.message } }))
+      return
+    }
     const completionId = `chatcmpl-mock-${seq}`
     const model = typeof body.model === 'string' ? body.model : 'mock-tutor'
     if (body.stream) sendSse(res, completionId, model, action, seq)

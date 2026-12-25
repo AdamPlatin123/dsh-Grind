@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { findOnPage, overFigure } from '../../../model/book/find.js'
+import { adrift, findOnPage, overFigure } from '../../../model/book/find.js'
 import type { Spot } from '../../../model/book/find.js'
 import { Face } from '../../book/clip.js'
 import { booksAway, useSheet } from '../../book/sheets.js'
@@ -51,6 +51,12 @@ function useGlide(top: number, ready: boolean): { readonly current: HTMLDivEleme
   return paper
 }
 
+/** 要圈的话在这一页上，只是不知道印在哪：写在纸的上面。整页很高，写在下面就看不见了。 */
+export function Said({ lines }: { readonly lines: readonly string[] }): ReactNode {
+  const copy = useBookText()
+  return lines.length > 0 && <p className="dt2-wb-page-said">{copy.said}{lines.map((text, i) => <q key={i}>{text}</q>)}</p>
+}
+
 /** `look`：学习者点了某个圈，要翻回那一处看看。 */
 export function PageCard({ item, player, width, look }: { readonly item: Extract<Item, { kind: 'page' }>; readonly player: LecturePlayer; readonly width: number; readonly look?: { readonly spots: readonly string[]; readonly n: number } | null | undefined }): ReactNode {
   const copy = useBookText()
@@ -62,7 +68,8 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
   const tall = page ? page.h / page.w : 1.414
   const wide = Math.max(200, Math.min(width, tall < 1 ? WIDEST_SLIDE : WIDEST))
   const high = Math.round(wide * tall)
-  const cut = high > WINDOW * 1.12
+  // 不知道字印在哪的页，滑不到讲的那一行，就摆整页
+  const cut = high > WINDOW * 1.12 && !(page && adrift(page))
   const shown = cut && !open ? WINDOW : high
   const found = useMemo(() => item.marks.map(({ action }) => (page ? findOnPage(page, action.snippet ?? '') : null) ?? []), [page, item.marks.length])
   const boxes = found.map((spots) => spots.map(({ x, y, w, h }) => ({ x: x * wide, y: y * high, w: w * wide, h: h * high })))
@@ -82,6 +89,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
   const top = back === undefined ? clamp(rest) : clamp(back * high - shown * 0.4)
   const paper = useGlide(top, page !== undefined)
 
+  const unplaced = page ? item.marks.flatMap(({ action }, i) => (action.snippet !== undefined && found[i]!.length === 0 ? [action.snippet] : [])) : []
   const quoted = item.marks.map(({ action }) => action.snippet).filter((text) => text !== undefined)
   const told = booksAway() ? (quoted.length > 0 ? copy.sharedPage : copy.sharedPlain) : copy.lostPage
   return (
@@ -90,6 +98,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
         <Icon name="book" size={16} /><span>{label}</span>
         {sheet && cut && <button type="button" className="dt2-btn-link" data-dt2-wb-act="whole-page" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? copy.closePage : copy.openPage}</button>}
       </figcaption>
+      <Said lines={unplaced} />
       {sheet === null ? (
         <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{told}</p>{quoted.map((text, i) => <q key={i}>{text}</q>)}</div>
       ) : (

@@ -157,6 +157,12 @@ if [ -n "${DTUTOR_E2E_SPEECH:-}" ]; then
   "$node" -e 'const fs = require("node:fs"); const file = process.argv[1]; const json = JSON.parse(fs.readFileSync(file, "utf8")); json.dsh.profile.bundles.push("@deepseek-ai/dsh-experimental-voice-input-bundle"); fs.writeFileSync(file, JSON.stringify(json, null, 2))' "$root/dsh-home/profiles/$profile/package.json"
 fi
 
+# DTUTOR_E2E_NO_EYES=1：装作不是 Mac，没有系统自带的认字
+eyes=(env)
+if [ -n "${DTUTOR_E2E_NO_EYES:-}" ]; then
+  printf "%s\n" "import fs from 'node:fs'" "import { syncBuiltinESMExports } from 'node:module'" "const own = fs.existsSync" "fs.existsSync = (path) => path !== '/usr/bin/osascript' && own(path)" "syncBuiltinESMExports()" > "$root/no-eyes.mjs"
+  eyes=(env "NODE_OPTIONS=--import=file://$root/no-eyes.mjs")
+fi
 host=("$node" "$bin" --profile "$profile" --no-open --port "$port")
 if [ "$mode" = mock ]; then
   mock_args=(--port "$mock_port")
@@ -171,7 +177,7 @@ if [ "$mode" = mock ]; then
     sleep 0.1
   done
   grep -q 'listening on' "$root/mock-model.log" || die '等待假模型启动超时'
-  "${clean_env[@]}" DTUTOR_MOCK_TOKEN=local-mock-placeholder "${host[@]}" > "$root/host.log" 2>&1 &
+  "${clean_env[@]}" "${eyes[@]}" DTUTOR_MOCK_TOKEN=local-mock-placeholder "${host[@]}" > "$root/host.log" 2>&1 &
 else
   dotenv=$(find "$root" -name .env -print -quit)
   [ -z "$dotenv" ] && [ ! -e "$root/dsh-home/.credentials.yaml" ] || die '隔离目录里已有 .env 或凭据文件'

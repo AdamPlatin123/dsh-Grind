@@ -34,8 +34,8 @@ export interface Book {
   tall: number
   /** 照题号认出来的题。太厚的不认；像往年卷子的，主页上先替学习者归到卷子里。 */
   exam?: FoundExam | undefined
-  /** 字是照着图认的：一共哪几张，还有哪几张没认。认完了 `todo` 是空的。 */
-  scan?: { all: number[]; todo: number[] } | undefined
+  /** 是图、没有字的那几张：一共哪几张，还有哪几张没认字，请谁认的。全认完了 `todo` 是空的。 */
+  scan?: { all: number[]; todo: number[]; by?: string | undefined } | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
@@ -43,10 +43,32 @@ export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' 
 /** 一节课照着哪一份的哪几张讲。 */
 export interface LessonPages { book: string; from: number; to: number }
 
-/** 一行字。`runs` 是从左到右的几截：从哪开始、多宽、写着什么。 */
-export interface PageLine { y: number; h: number; runs: [x: number, w: number, text: string][] }
+/** 一行字。`runs` 是从左到右的几截：从哪开始、多宽、写着什么。`loose`：照着图认出来的，不知道印在哪，位置是随便放的，不能拿来剪题、划线。 */
+export interface PageLine { y: number; h: number; runs: [x: number, w: number, text: string][]; loose?: true | undefined }
 /** 一页。`w`、`h` 是原来的大小，只用来算比例。 */
-export interface BookPage { w: number; h: number; lines: PageLine[] }
+export interface BookPage { w: number; h: number; lines: PageLine[]; /** 原来是歪着放的，画出来要顺时针转这么多才正。`w`、`h` 是转正以后的。 */ turn?: 90 | 180 | 270 | undefined }
+
+/** 请谁认字：学习者的哪一个模型。`name` 给他看。`mac` 是这台 Mac 自带的。 */
+export interface Reader { readonly provider: string; readonly model: string; readonly name: string }
+export type ReadBy = Reader | 'mac'
+/** 眼下能请谁认。 */
+export interface ReadWays {
+  /** 学习者在 DSH 里选的那个，和它看不看得了图。 */
+  readonly chosen?: (Reader & { readonly sees: boolean }) | undefined
+  /** 选的那个看不了图时，还有哪几个能看。 */
+  readonly others: readonly Reader[]
+  /** 这个 DSH 画不画得出页面。画不出来，就没有图发给模型。 */
+  readonly draws: boolean
+  /** 这台 Mac 自带的认字能不能用。 */
+  readonly mac: boolean
+}
+export type ReadTrouble = 'no-key' | 'no-balance' | 'busy' | 'cannot-see' | 'no-picture' | 'faint' | 'failed'
+/** 正在认，或者停下来了（`trouble` 说为什么）。 */
+export interface Reading { readonly done: number; readonly of: number; readonly by: string; readonly trouble?: ReadTrouble | undefined }
+/** 大多数页都没有字，就算扫描的。 */
+export const SCANNED = 0.8
+/** 扫描的，一页都还没认：先认几页，才谈得上学。 */
+export const unreadYet = ({ scan, blank, pages }: Pick<Book, 'scan' | 'blank' | 'pages'>): boolean => scan !== undefined && scan.todo.length === scan.all.length && blank.length >= pages * SCANNED
 
 export const lineText = ({ runs }: PageLine): string => runs.map(([, , text]) => text).join('')
 

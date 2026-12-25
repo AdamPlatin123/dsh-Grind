@@ -32,7 +32,7 @@ function Stack({ exam, pile, most }: { readonly exam: CourseExam; readonly pile:
   return (
     <span className="dt2-heap" style={{ paddingBottom: (pile.times - 1) * edge }}>
       {Array.from({ length: pile.times - 1 }, (_, i) => <i key={i} style={{ ...lean(pile.times - i), top: (pile.times - 1 - i) * edge }} />)}
-      <span className="dt2-heap-top" style={lean(pile.topic.name.length)}>{top && <Clip book={top.paper.book} cuts={top.question.cuts} most={1} say={top.question.start} />}</span>
+      <span className="dt2-heap-top" style={lean(pile.topic.name.length)}>{top && <Clip book={top.paper.book} cuts={top.question.cuts} peek start={top.question.start} />}</span>
       <em>{copy.times(pile.times)}</em>
     </span>
   )
@@ -56,7 +56,7 @@ function Spread({ exam, ids, from, children }: { readonly exam: CourseExam; read
           const { paper, question } = found
           return (
             <li key={id} data-dt2-clip={id}>
-              <div className="dt2-snip"><Clip book={paper.book} cuts={question.cuts} say={`${questionName(exam, id, locale)}：${question.start}`} /></div>
+              <div className="dt2-snip"><Clip book={paper.book} cuts={question.cuts} start={question.start} say={`${questionName(exam, id, locale)}：${question.start}`} /></div>
               <p>
                 <b>{questionName(exam, id, locale)}</b>{question.marks !== undefined && <span>{copy.oneMark(question.marks)}</span>}
                 <select aria-label={`${from === undefined ? copy.putIn : copy.misplaced}：${questionNo(id, question.no, locale)}`} value="" disabled={busy} onChange={({ target }) => { if (target.value) void moveQuestion(id, from, target.value === 'none' ? undefined : target.value) }}>

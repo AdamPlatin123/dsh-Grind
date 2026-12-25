@@ -33,7 +33,7 @@ export interface CourseSide {
 }
 
 export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
-  const disposers = [registerBookHttp(server, side.shelf.books, side.shelf.used), server.register({
+  const disposers = [registerBookHttp(server, side.shelf), server.register({
     kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
     handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
   })]

@@ -12,18 +12,22 @@ import type { CourseStore } from '../course/store.js'
 import { linesOn } from './exam.js'
 import { macEyes } from './eyes.js'
 import { hostOffice } from './office.js'
+import { Scans } from './scans.js'
+import { hostSeer } from './seer.js'
 import { Books } from './shelf.js'
 
 export interface BookSide {
   readonly books: Books
+  readonly scans: Scans
   /** 导师翻得到的几份：课本勾了的那几张，卷子的每一张。 */
   readonly onTable: (sessionId: string) => readonly CourseBook[]
   readonly examOf: (sessionId: string) => CourseExam | undefined
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
 }
-export const bookSide = (ctx: Context, courses: CourseStore, books = new Books(hostOffice(ctx), undefined, undefined, macEyes())): BookSide => ({
+export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
+  scans: new Scans(books, hostSeer(ctx), eyes, office.draws),
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
   used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? [])].some((one) => one.id === id) }),

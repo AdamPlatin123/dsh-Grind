@@ -7,13 +7,16 @@ import { z } from 'zod'
 import { BOOK_ID } from '../../model/book/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
+import type { BookSide } from './mount.js'
 import { BookError, MAX_BYTES, MOST_PHOTOS } from './shelf.js'
-import type { Books } from './shelf.js'
 import type { Book } from '../../model/book/types.js'
 
 export const BOOK_PREFIX = '/diagnostic-tutor/book'
 const Forget = z.object({ id: z.string().regex(BOOK_ID) })
 const Import = z.object({ path: z.string().min(1).max(1000) })
+const Word = z.string().min(1).max(200)
+/** 学习者点了头：请谁认、认哪几张。 */
+const Read = z.object({ id: z.string().regex(BOOK_ID), from: z.number().int().min(1), to: z.number().int().min(1), by: z.union([z.literal('mac'), z.object({ provider: Word, model: Word, name: Word })]) })
 
 async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
   const chunks: Buffer[] = []
@@ -27,7 +30,7 @@ async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
 }
 
 /** `used`：有没有哪门课还带着这一份。带着的不删。 */
-export function createBookHandler(books: Books, used: (id: string) => boolean): ReturnType<typeof guarded> {
+export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books' | 'scans' | 'used'>): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown, cache = 'no-store'): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', cache); res.end(JSON.stringify(body)) }
   const fail = (res: ServerResponse, status: number, code: string): void => json(res, status, { ok: false, error: { code } })
   const plain = async <T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | undefined> => { try { return schema.safeParse(JSON.parse((await bytesOf(req, 8192)).toString('utf8'))).data } catch { return undefined } }
@@ -35,8 +38,6 @@ export function createBookHandler(books: Books, used: (id: string) => boolean): 
   const added = async (res: ServerResponse, work: Promise<Book>): Promise<void> => {
     const book = await work
     void books.draw(book.id, [1])
-    // 有扫描的页就开始认，界面接着用 /one 来问认到哪了
-    void books.look(book.id)
     json(res, 200, { ok: true, book })
   }
   return guarded(async (req, res) => {
@@ -65,21 +66,37 @@ export function createBookHandler(books: Books, used: (id: string) => boolean): 
           return await added(res, books.add(await readFile(path), basename(path)))
         }
         // 以前放过的，换一章接着学时不用再放一次
-        case 'GET /list': return json(res, 200, { ok: true, books: (await books.list()).filter(({ scan }) => !scan?.todo.length).slice(0, 12).map((book) => ({ ...book, used: used(book.id) })) })
-        case 'GET /one': { const book = await books.look(id); return book ? json(res, 200, { ok: true, book }) : fail(res, 404, 'not-found') }
+        case 'GET /list': return json(res, 200, { ok: true, books: (await books.list()).slice(0, 12).map((book) => ({ ...book, used: used(book.id) })) })
+        case 'GET /one': { const found = await scans.look(id); return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found') }
+        // 扫描的页请谁认：他选的模型看不看得了图，看不了还能换谁
+        case 'GET /eyes': return json(res, 200, { ok: true, ways: await scans.ways() })
+        case 'POST /scan': {
+          const wanted = await plain(req, Read)
+          if (!wanted) return fail(res, 400, 'invalid-input')
+          const found = await scans.start(wanted.id, wanted.by, wanted.from, wanted.to)
+          return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found')
+        }
+        case 'POST /halt': {
+          const wanted = await plain(req, Forget)
+          if (!wanted) return fail(res, 400, 'invalid-input')
+          await scans.halt(wanted.id)
+          const book = await books.get(wanted.id)
+          return book ? json(res, 200, { ok: true, book }) : fail(res, 404, 'not-found')
+        }
         case 'GET /page': {
           const no = Number(url.searchParams.get('no'))
           const page = await books.page(id, no)
           if (!page) return fail(res, 404, 'not-found')
           const png = await books.picture(id, no)
-          // 编号由内容定，这一页不会变；图没画出来的下次再试
-          return json(res, 200, { ok: true, page, src: png ? `data:image/png;base64,${png.toString('base64')}` : null }, png ? 'private, max-age=31536000, immutable' : 'no-store')
+          // 编号由内容定，这一页不会变；图没画出来的下次再试，要照着图认字的认完就变了
+          const still = png !== undefined && !(await books.get(id))?.scan?.all.includes(no)
+          return json(res, 200, { ok: true, page, src: png ? `data:image/png;base64,${png.toString('base64')}` : null }, still ? 'private, max-age=31536000, immutable' : 'no-store')
         }
         case 'POST /forget': {
           const wanted = await plain(req, Forget)
           if (!wanted) return fail(res, 400, 'invalid-input')
           const kept = used(wanted.id)
-          if (!kept) await books.remove(wanted.id)
+          if (!kept) { await scans.halt(wanted.id); await books.remove(wanted.id) }
           return json(res, 200, { ok: true, kept })
         }
         default: return fail(res, 404, 'not-found')
@@ -87,5 +104,5 @@ export function createBookHandler(books: Books, used: (id: string) => boolean): 
     } catch (error) { fail(res, error instanceof BookError ? 422 : 500, error instanceof BookError ? error.code : 'failed') }
   })
 }
-export const registerBookHttp = (server: WebServerLike, books: Books, used: (id: string) => boolean): (() => void) =>
-  server.register({ kind: 'prefix', path: BOOK_PREFIX, auth: 'required', handler: createBookHandler(books, used) })
+export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used'>): (() => void) =>
+  server.register({ kind: 'prefix', path: BOOK_PREFIX, auth: 'required', handler: createBookHandler(side) })

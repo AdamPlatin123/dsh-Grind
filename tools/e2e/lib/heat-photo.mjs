@@ -10,9 +10,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
+import { made } from './chrome.mjs'
+
 const run = promisify(execFile)
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const chrome = (folder, ...args) => run(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', `--user-data-dir=${join(folder, 'chrome')}`, ...args], { timeout: 40_000 })
 const mac = async (script, ...args) => (await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, ...args])).stdout.trim()
 
 /** PDF 的每一页画成一张 PNG。返回宽高和位置。 */
@@ -37,8 +37,7 @@ export async function scanOf(pdf, folder, name) {
   const [{ width, height }] = pages
   const [source, out] = [join(folder, 'scan.html'), join(folder, name)]
   await writeFile(source, `<!doctype html><style>@page{size:${width}pt ${height}pt;margin:0}body{margin:0}div{position:relative;width:${width}pt;height:${height - 1}pt;overflow:hidden;background:#f1efe9;break-after:page}img{position:absolute;inset:0;width:100%;filter:grayscale(1) contrast(.9);mix-blend-mode:multiply}i{position:absolute;inset:0;background:${SPECKS}}</style>${pages.map(({ file }, i) => `<div><img src="${pathToFileURL(file)}" style="transform:rotate(${i % 2 ? -0.5 : 0.7}deg)"><i></i></div>`).join('')}`)
-  await chrome(folder, '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href)
-  return out
+  return made(out, folder, '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href)
 }
 
 const TILT = ['rotateX(16deg) rotateY(-9deg) rotateZ(4deg)', 'rotateX(12deg) rotateY(10deg) rotateZ(-6deg)']
@@ -46,8 +45,7 @@ const WOOD = 'background:repeating-linear-gradient(92deg,#8a5a33 0 38px,#7d4f2b 
 const snap = async (folder, no, inside) => {
   const [source, png] = [join(folder, `photo-${no}.html`), join(folder, `photo-${no}.png`)]
   await writeFile(source, `<style>body{margin:0;width:1500px;height:2000px;overflow:hidden;${WOOD};perspective:3600px}img{position:absolute;left:150px;top:140px;width:1200px;box-shadow:0 30px 60px rgba(0,0,0,.5);filter:contrast(.86) brightness(.95)}i{position:absolute;inset:0;background:linear-gradient(115deg,rgba(0,0,0,.42),rgba(255,244,214,.05) 55%,rgba(0,0,0,.18))}</style>${inside}<i></i>`)
-  await chrome(join(folder, `own-${no}`), '--window-size=1500,2000', `--screenshot=${png}`, pathToFileURL(source).href)
-  return png
+  return made(png, join(folder, `own-${no}`), '--window-size=1500,2000', `--screenshot=${png}`, pathToFileURL(source).href)
 }
 /** 一段最短的 EXIF，只写着「看的时候要转过来」。 */
 const TURN = Buffer.from('ffe1002245786966' + '00004d4d002a00000008' + '0001' + '011200030000000100060000' + '00000000', 'hex')
@@ -63,12 +61,12 @@ function run([png, out]) {
   const data = out.endsWith('.HEIC') ? context.HEIFRepresentationOfImageFormatColorSpaceOptions(image, $.kCIFormatRGBA8, space, $({})) : context.JPEGRepresentationOfImageColorSpaceOptions(image, space, $({}))
   if (!data.writeToFileAtomically(out, true)) throw new Error('cannot write')
 }`, png, out)
-/** 一页一张：第一张 HEIC，后面的 JPEG，名字接着编。 */
-export async function photosOf(pdf, folder, first = 9) {
+/** 一页一张，名字接着编。`kinds`：HEIC 是没记方向的；JPG 记了；jpg 又没记。 */
+export async function photosOf(pdf, folder, kinds = ['HEIC', 'JPG'], first = 9) {
   const pages = await pagesOf(pdf, folder)
   return Promise.all(pages.map(async ({ file }, i) => {
     const png = await snap(folder, i + 1, `<img src="${pathToFileURL(file)}" style="transform:${TILT[i % 2]}">`)
-    const out = join(folder, `IMG_${first + i}.${i === 0 ? 'HEIC' : 'JPG'}`)
+    const out = join(folder, `IMG_${first + i}.${kinds[i % kinds.length]}`)
     await asPhone(png, out)
     return out
   }))

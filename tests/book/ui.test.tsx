@@ -97,13 +97,13 @@ describe('桌上的资料', () => {
   })
 
   it('没读成的说清是为什么，不挡着别的', async () => {
-    replies['book/import'] = () => ({ status: 422, body: { ok: false, error: { code: 'scanned' } } })
-    expect(await addPath('/w/扫描.pdf', '扫描.pdf')).toBe(false)
+    replies['book/import'] = () => ({ status: 422, body: { ok: false, error: { code: 'locked' } } })
+    expect(await addPath('/w/加密.pdf', '加密.pdf')).toBe(false)
     takeKept(BOOK)
     await settled()
     expect(trayState(traysNow())).toBe('ready')
     const home = await render(<Home />)
-    expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('只有在 Mac 上能做')
+    expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('加了密码')
   })
 })
 
@@ -172,6 +172,15 @@ describe('书页在白板上', () => {
     expect(box.querySelectorAll('.dt2-wb-marks .dt2-wb-hl')).toHaveLength(1)
     await press($(box, '[data-dt2-wb-act="whole-page"]'))
     expect($(box, '[data-dt2-wb-act="whole-page"]').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('不知道字印在哪的页：摆整页，不划错地方，把那句话写在纸的上面；圈住了也说不出是哪几个字', async () => {
+    provideSheet(BOOK.id, 7, { page: { ...PAGES[6]!, lines: PAGES[6]!.lines.map((line) => ({ ...line, loose: true as const })) }, src: null })
+    const box = await card(['所以凉得最快', '书上没有的话'])
+    expect(box.querySelector('[data-dt2-wb-act="whole-page"]')).toBeNull()
+    expect($(box, '.dt2-wb-page-view').style.height).toBe($(box, '.dt2-wb-page-paper').style.height)
+    expect(box.querySelectorAll('.dt2-wb-marks .dt2-wb-hl')).toHaveLength(0)
+    expect([...box.querySelectorAll('.dt2-wb-page-said q')].map((el) => el.textContent)).toEqual(['所以凉得最快', '书上没有的话'])
   })
 
   it('存成文件的课里没有书：只写讲的是哪几句，不去要书', async () => {

@@ -5,8 +5,10 @@
  * - 每个大题重新从 1 编号的、一直往下编的、大题自己就是一题的，都认。
  * - 参考答案后面的不要；一份文件里装订着好几年的，按标题分开。
  * - 横着的卷子分左右几栏，先读完一栏再读下一栏。
+ * - 照着图认、又对不准位置的那几页，不剪，整页摆出来。
  */
 import type { Cut, FoundExam, FoundPaper, FoundQuestion } from './exam.js'
+import { adrift } from './find.js'
 import { lineText } from './types.js'
 import type { BookPage, PageLine } from './types.js'
 
@@ -38,7 +40,7 @@ const NUMERALS = '一二三四五六七八九十'
 const numeral = (text: string): number => { const at = text.indexOf('十'); return at < 0 ? NUMERALS.indexOf(text) + 1 : (at === 0 ? 1 : NUMERALS.indexOf(text[0]!) + 1) * 10 + (at === text.length - 1 ? 0 : NUMERALS.indexOf(text.at(-1)!) + 1) }
 
 interface Column { readonly from: number; readonly to: number }
-interface Row { readonly page: number; readonly line: number; readonly col: number; readonly box: Column; readonly x: number; readonly right: number; readonly y: number; readonly low: number; readonly text: string; readonly edge: boolean }
+interface Row { readonly page: number; readonly line: number; readonly col: number; readonly box: Column; readonly x: number; readonly right: number; readonly y: number; readonly low: number; readonly text: string; readonly edge: boolean; /** 这一行、这一整页，不知道印在哪。 */ readonly loose: 'line' | 'page' | undefined }
 type Plain = Omit<Row, 'col' | 'box' | 'edge'>
 
 /** 这一页分几栏：中间有一条从上到下都没有字的缝，两边又都像正文。选项排成几列的不算。 */
@@ -76,9 +78,9 @@ function runningOf(pages: readonly (readonly Plain[])[]): (row: Plain) => boolea
   return (row) => (row.y < 0.09 || row.low > 0.91) && ((FOOT.test(row.text) && row.text.trim() !== '') || (seen.get(key(row))?.size ?? 0) >= Math.max(3, pages.length * 0.5))
 }
 
-const plainOf = (lines: readonly PageLine[], page: number): Plain[] => lines.flatMap((line, no): Plain[] => {
+const plainOf = (lines: readonly PageLine[], page: number, whole = adrift({ lines: [...lines] })): Plain[] => lines.flatMap((line, no): Plain[] => {
   const own = line.runs.filter(([, , text]) => text.trim() !== '')
-  return own.length === 0 ? [] : [{ page, line: no, x: Math.min(...own.map(([x]) => x)), right: Math.max(...own.map(([x, w]) => x + w)), y: line.y, low: line.y + line.h, text: lineText(line) }]
+  return own.length === 0 ? [] : [{ page, line: no, x: Math.min(...own.map(([x]) => x)), right: Math.max(...own.map(([x, w]) => x + w)), y: line.y, low: line.y + line.h, text: lineText(line), loose: whole ? 'page' : line.loose && 'line' }]
 })
 /** 照着图认出来的字没有先后，按读的顺序排好：分栏的先读完一栏，再从上到下、从左到右。 */
 export const readingOrder = (lines: readonly PageLine[]): PageLine[] => rowsOf([{ w: 1, h: 1, lines: [...lines] }], false).map(({ line }) => lines[line]!)
@@ -193,18 +195,22 @@ function cutsOf(rows: readonly Row[], at: number, end: number): Cut[] {
   const out: Cut[] = []
   const round = (value: number): number => Math.round(value * 1e4) / 1e4
   for (let from = at; from < last;) {
+    const start = from
     const { page, col, box } = rows[from]!
     let to = from
     while (to < last && rows[to]!.page === page && rows[to]!.col === col) to += 1
-    const own = rows.slice(from, to)
+    from = to
+    if (rows[to - 1]!.loose === 'page') { out.push({ page, x: 0, y: 0, w: 1, h: 1 }); continue }
+    // 夹在中间的几个小字不知道印在哪，不拿来量大小
+    const own = rows.slice(start, to).filter(({ loose }) => !loose)
+    if (own.length === 0) continue
     const next = rows[to]
     const top = Math.max(0, Math.min(...own.map(({ y }) => y)) - 0.004)
     const foot = Math.min(1, Math.max(...own.map(({ low }) => low)) + 0.005)
     const low = next && next.page === page && next.col === col ? next.y - 0.004 : 0.95
     out.push({ page, x: round(box.from), y: round(top), w: round(box.to - box.from), h: round(foot - top), ...(low - foot > 0.02 ? { low: round(low) } : {}) })
-    from = to
   }
-  return out
+  return out.length > 0 ? out : [{ page: rows[at]!.page, x: 0, y: 0, w: 1, h: 1 }]
 }
 
 /** `extra`：导师指出来的、程序没认出来的几题从哪一行开始。 */

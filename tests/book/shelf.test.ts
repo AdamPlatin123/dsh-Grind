@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BOOK_PREFIX, createBookHandler } from '../../src/host/book/http.js'
+import { noEyes } from '../../src/host/book/eyes.js'
 import { readPdf } from '../../src/host/book/read.js'
+import { Scans } from '../../src/host/book/scans.js'
+import { noSeer } from '../../src/host/book/seer.js'
 import { Books, MAX_BYTES, typeOf } from '../../src/host/book/shelf.js'
 import type { Book } from '../../src/model/book/types.js'
 import { fakeOffice, line, MARKS, PAGES, PDF, readsAs, sheet } from './shelf.js'
@@ -61,10 +64,11 @@ describe('放进来', () => {
     await expect(bad.add(Buffer.concat([DOCX, PDF]), '新的.docx')).rejects.toMatchObject({ code: 'not-converted' })
   })
 
-  it('只有几页是图片的照收，记下是哪几页；整本扫描的、带密码的、太大的不收，也不留东西', async () => {
+  it('只有几页是图片的、整本扫描的都收，记下是哪几页；带密码的、太大的不收，也不留东西', async () => {
     const office = fakeOffice().office
-    expect(await new Books(office, join(own, 'some'), readsAs({ pages: [sheet(), sheet(), sheet(line(0.1, '只有这一页有几个字能读'))] })).add(PDF, 'a.pdf')).toMatchObject({ blank: [1, 2] })
-    await expect(new Books(office, dir, readsAs({ pages: [sheet(), sheet()] })).add(PDF, 'a.pdf')).rejects.toMatchObject({ code: 'scanned' })
+    expect(await new Books(office, join(own, 'some'), readsAs({ pages: [sheet(), sheet(), sheet(line(0.1, '只有这一页有几个字能读'))] })).add(PDF, 'a.pdf')).toMatchObject({ blank: [1, 2], scan: { all: [1, 2], todo: [1, 2] } })
+    expect(await new Books(office, join(own, 'scan'), readsAs({ pages: [sheet(), sheet()] })).add(PDF, 'a.pdf')).toMatchObject({ scan: { todo: [1, 2] } })
+    await expect(new Books(office, dir, readsAs({ pages: [] })).add(PDF, 'a.pdf')).rejects.toMatchObject({ code: 'broken' })
     await expect(new Books(office, dir, async () => ({ trouble: 'locked' })).add(PDF, 'a.pdf')).rejects.toMatchObject({ code: 'locked' })
     await expect(new Books(office, dir, readsAs()).add(Buffer.from('hello'), 'a.pdf')).rejects.toMatchObject({ code: 'type' })
     await expect(new Books(office, dir, readsAs()).add(Buffer.concat([DOCX, Buffer.alloc(MAX_BYTES.office)]), 'a.docx')).rejects.toMatchObject({ code: 'too-big' })
@@ -88,11 +92,21 @@ describe('放进来', () => {
     await books.picture(id, 8)
     expect(fake.drawn.flat()).toHaveLength(2)
   })
+
+  it('横着的页照长的那边画，和竖着的一样清楚', async () => {
+    const dpis: number[] = []
+    const { office } = fakeOffice()
+    const wide = { ...sheet(line(0.1, '横着的卷子，一行很长')), w: 842, h: 595 }
+    const books = new Books({ ...office, draw: (pdf, id, pages, dpi) => { dpis.push(dpi); return office.draw(pdf, id, pages, dpi) } }, dir, async (bytes) => ({ pages: [bytes.at(-1) === 49 ? wide : { ...wide, w: 595, h: 842 }], marks: [], labels: null }))
+    for (const no of [1, 2]) await books.picture((await books.add(Buffer.from(`%PDF-${no}`), 'a.pdf')).id, 1)
+    expect(dpis).toEqual([150, 150])
+  })
 })
 
 describe('接口', () => {
   const setup = (used = false) => {
-    const handler = createBookHandler(new Books(fakeOffice().office, dir, readsAs()), () => used)
+    const books = new Books(fakeOffice().office, dir, readsAs())
+    const handler = createBookHandler({ books, scans: new Scans(books, noSeer, noEyes, () => true), used: () => used })
     return async (path: string, body?: Buffer | object) => {
       const bytes = body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]
       const req = Object.assign(Readable.from(bytes), { method: body === undefined ? 'GET' : 'POST', url: `${BOOK_PREFIX}${path}`, headers: {} })

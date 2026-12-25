@@ -29,7 +29,8 @@ const seen = ({ view }: Open, box: Box): boolean => inBox(view, middle(box))
 export function readPage(root: Element, region: Region, names: Names): Caught | null {
   const own = openPages(root).find(({ view }) => inBox(view, middle(region.box), 6))
   if (!own) return null
-  const chars = own.page.lines.flatMap((line, i) => charsOf(line, i)).map((char) => ({ char, box: placed(own, char) })).filter(({ box }) => seen(own, box))
+  // 不知道印在哪的字，圈不着
+  const chars = own.page.lines.flatMap((line, i) => (line.loose ? [] : charsOf(line, i))).map((char) => ({ char, box: placed(own, char) })).filter(({ box }) => seen(own, box))
   const rows = (lines: ReadonlySet<number>): string => cut(pageText({ lines: own.page.lines.filter((_, i) => lines.has(i)) }).replace(/\s*\n\s*/g, ' '), LONG)
   const near = region.kind === 'tap' ? chars.find(({ box }) => inBox(box, middle(region.box), 3)) : undefined
   const taken = region.kind === 'tap' ? chars.map(({ char }) => near !== undefined && char.line === near.char.line) : takenOf(chars.map(({ box }) => box), region)

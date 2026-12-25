@@ -22,13 +22,17 @@ export const leaveBooks = (): void => { away = true }
 export const booksAway = (): boolean => away
 export function provideSheet(book: string, no: number, sheet: Sheet): void { known.set(`${book}:${no}`, sheet); tell() }
 
-async function load(key: string, book: string, no: number): Promise<void> {
-  if (away || known.get(key) || asking.has(key)) return
+async function load(key: string, book: string, no: number, again = false): Promise<void> {
+  if (away || (known.get(key) && !again) || asking.has(key)) return
   asking.add(key)
-  try { known.set(key, await request<Sheet>(`/page?id=${book}&no=${no}`, { patience: 60_000 }, 'book')) } catch { known.set(key, null) }
+  try { known.set(key, await request<Sheet>(`/page?id=${book}&no=${no}`, { patience: 60_000 }, 'book')) } catch { if (!again) known.set(key, null) }
   asking.delete(key)
   for (const old of [...known.keys()].slice(0, -KEEP)) if (!shown.get(old)) known.delete(old)
   tell()
+}
+/** 扫描的页认好字了，横着的也转正了：手边留着的是旧的，重新要。新的到了再换，不闪。 */
+export function refreshSheets(book: string): void {
+  for (const key of [...known.keys()]) if (key.startsWith(`${book}:`)) { if (shown.get(key)) void load(key, book, Number(key.split(':')[1]), true); else known.delete(key) }
 }
 export const sheetOf = (book: string, no: number): Sheet | null | undefined => known.get(`${book}:${no}`)
 /** undefined 是还在翻，null 是翻不出来。 */

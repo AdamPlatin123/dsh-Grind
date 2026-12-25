@@ -87,7 +87,16 @@ function Piece({ book, cut }: { readonly book: string; readonly cut: Cut }): Rea
     </span>
   )
 }
-/** 一道题，跨了栏、跨了页的就有好几块，一块接一块。`say` 给看不见图的人听。 */
-export const Clip = ({ book, cuts, say, most = cuts.length }: { readonly book: string; readonly cuts: readonly Cut[]; readonly say: string; readonly most?: number }): ReactNode => (
-  <span className="dt2-clip" role="img" aria-label={say}>{cuts.slice(0, most).map((cut) => <Piece key={`${cut.page}:${cut.x}:${cut.y}`} book={book} cut={cut} />)}</span>
-)
+/**
+ * 一道题，跨了栏、跨了页的就有好几块，一块接一块。`say` 给看不见图的人听；`peek`：只露一小条，看第一块就够。
+ * 量不准印在哪的题，剪不下来，是整张：把题的开头几个字写在旁边，不然几道题看着都一样。
+ */
+export const Clip = ({ book, cuts, start, say = start, peek = false }: { readonly book: string; readonly cuts: readonly Cut[]; readonly start: string; readonly say?: string; readonly peek?: boolean }): ReactNode => {
+  const whole = cuts.length > 0 && cuts.every(({ w, h }) => w === 1 && h === 1)
+  return (
+    <span className="dt2-clip" role="img" aria-label={say} data-whole={whole ? (peek ? 'peek' : 'all') : undefined}>
+      {cuts.slice(0, peek ? 1 : cuts.length).map((cut) => <Piece key={`${cut.page}:${cut.x}:${cut.y}`} book={book} cut={cut} />)}
+      {whole && <span className="dt2-clip-words">{start}</span>}
+    </span>
+  )
+}

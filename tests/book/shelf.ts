@@ -31,6 +31,7 @@ export function fakeOffice(): Fake {
     ready: true, drawn: [], converted: [],
     office: {
       ready: () => it.ready,
+      draws: () => true,
       toPdf: async (_, id, kind) => { it.converted.push(kind); return Buffer.from(`%PDF-${id}`) },
       draw: async (_, __, pages) => { it.drawn.push([...pages]); return new Map(pages.map((no) => [no, PNG])) },
     },

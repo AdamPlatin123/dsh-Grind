@@ -1,11 +1,12 @@
-/** 扫描页上认出来的字，排成和 PDF 里读出来的一样；照片是哪种格式。纯函数。 */
+/** 照着图认出来的字怎么收拾；照片是哪种格式。纯函数。 */
 import { plainChars } from '../../model/book/lines.js'
 import { readingOrder } from '../../model/book/split.js'
 import type { PageLine } from '../../model/book/types.js'
 
 /** 认出来的字里常见的写法，换成书上印的那一种。拿不准的不改。 */
-const tidy = (text: string): string => plainChars(text).replace(/°\s*C(?![A-Za-z])/g, '℃').replace(/\s+/g, ' ')
+export const tidy = (text: string): string => plainChars(text).replace(/°\s*C(?![A-Za-z])/g, '℃').replace(/\s+/g, ' ')
 
+/** Mac 认出来的，每行带着位置，先后不一定对。排成和 PDF 里读出来的一样。 */
 export function scannedLines(seen: readonly PageLine[]): PageLine[] {
   return readingOrder(seen.flatMap(({ y, h, runs }): PageLine[] => {
     const own = runs.filter(([, w]) => w > 0).map(([x, w, text]): PageLine['runs'][number] => [x, w, tidy(text)])

@@ -6,12 +6,13 @@ import type { Cut } from '../../../model/book/exam.js'
 import { findOnPage } from '../../../model/book/find.js'
 import type { PageLine } from '../../../model/book/types.js'
 import { Face, clipSize, useEnd } from '../../book/clip.js'
-import { booksAway, useSheet } from '../../book/sheets.js'
+import { booksAway, sheetOf, useSheet } from '../../book/sheets.js'
 import { useBookText } from '../../book/text.js'
 import { Icon } from '../../ui/icons.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { ease, useProgress } from './progress.js'
+import { Said } from './page.js'
 import { Mark } from './write.js'
 
 const WIDEST = 640
@@ -47,9 +48,12 @@ export function ExamCard({ item, player, width }: { readonly item: ExamItem; rea
   const part = ease(useProgress(player, item.beat))
   const wide = Math.max(200, Math.min(width, WIDEST))
   const quoted = item.marks.flatMap(({ action }) => action.snippet ?? [])
+  const pages = cuts.flatMap(({ page }) => sheetOf(book, page)?.page ?? [])
+  const unplaced = sheet ? quoted.filter((text) => pages.some((page) => findOnPage(page, text)?.length === 0) && !pages.some((page) => findOnPage(page, text)?.length)) : []
   return (
     <figure className="dt2-wb-page dt2-wb-exam" data-dt2-page={sheet ? 'ready' : sheet === null ? 'lost' : 'loading'} data-dt2-exam={item.action.q} style={part < 1 ? { opacity: part, transform: `translateY(${((1 - part) * 18).toFixed(1)}px) rotate(${((1 - part) * -1.4).toFixed(2)}deg)` } : undefined}>
       <figcaption style={{ maxWidth: wide }}><Icon name="cut" size={16} /><span>{label}</span></figcaption>
+      <Said lines={unplaced} />
       {sheet === null
         ? <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{booksAway() ? (quoted.length > 0 ? copy.sharedExam : copy.sharedExamPlain) : copy.lostExam}</p>{quoted.map((text, i) => <q key={i}>{text}</q>)}</div>
         : <div className="dt2-wb-exam-cuts">{cuts.map((cut, i) => <Piece key={`${cut.page}:${cut.x}:${cut.y}`} item={item} cut={cut} at={i} book={book} player={player} wide={wide} />)}</div>}

@@ -81,6 +81,8 @@ export async function toHome() {
   // 宿主的「预览版说明」弹窗出现得早晚不定，出现了就关掉
   await page.eval(() => setInterval(() => { const go = [...document.querySelectorAll('[role="dialog"] button')].find((el) => /^(Continue|继续)$/.test(el.textContent.trim())); if (go) { go.click(); window.told = true } }, 150))
   await page.eval(() => { window.errs = []; addEventListener('error', (e) => errs.push(e.message)); addEventListener('unhandledrejection', (e) => errs.push(String(e.reason))) })
+  // 全新的 DSH 停在对话页时才建「默认工作区」。没建好就走开，后面点「开始」会说还没有工作区
+  if (!told) await until(() => page.eval(() => /默认工作区|Default workspace/i.test(document.body.innerText)), '宿主建好默认工作区', signal, 30_000)
   await until(async () => {
     if (await $('[data-dt2-root="home"]')) return true
     await sidebar()
@@ -91,6 +93,8 @@ export async function toHome() {
   for (let i = 0; i < 40 && !told && !(await page.eval(() => window.told === true)); i += 1) await sleep(200)
   told = true
   await sleep(900)
+  // 点了「继续」它还要一会儿才收走，机器忙时更久
+  await until(() => page.eval(() => !document.querySelector('[role="dialog"]')), '宿主的弹窗收走了', signal, 20_000)
   await page.eval(() => { window.drags = []; for (const type of ['dragenter', 'dragover', 'drop']) window.addEventListener(type, (e) => window.drags.push(`${type}:${[...e.dataTransfer.types].join('+')}:${e.target.closest?.('[data-dt2-root]')?.dataset.dt2Root ?? e.target.tagName + '.' + String(e.target.className).slice(0, 60)}`), true) })
 }
 /** 白板上的书页和真题，摆出来的宽度和留给它的一样，右边没有露不全。 */

@@ -34,7 +34,7 @@ export function LikeThis({ like, exam }: { readonly like: string | undefined; re
   return (
     <div className="dt2-like" data-dt2-like={like}>
       <p><Icon name="cut" size={15} /><span>{copy.likeThis(name)}</span><button type="button" className="dt2-btn-link" data-dt2-action="see-original" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? copy.hideOriginal : copy.seeOriginal}</button></p>
-      {open && <div className="dt2-snip"><Clip book={found.paper.book} cuts={found.question.cuts} say={`${name}：${found.question.start}`} /></div>}
+      {open && <div className="dt2-snip"><Clip book={found.paper.book} cuts={found.question.cuts} start={found.question.start} say={`${name}：${found.question.start}`} /></div>}
     </div>
   )
 }

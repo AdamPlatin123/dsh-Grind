@@ -6,7 +6,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, broughtNow, morePhotos, readAs, resetTrayForTests, takeKept, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { Clip } from '../../src/client/book/clip.js'
+import { addFiles, broughtNow, loadWays, morePhotos, readAs, resetTrayForTests, takeKept, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { AskedBefore, LikeThis } from '../../src/client/course/from-exam.js'
 import { Piles } from '../../src/client/course/piles.js'
 import { getCourse, loadCourse, resetCourseForTests } from '../../src/client/course/state.js'
@@ -118,43 +119,148 @@ describe('卷子摆上桌', () => {
 
 describe('照片和扫描的', () => {
   const photo = (name: string): File => new File(['x'.repeat(name.length)], name, { type: 'image/jpeg' })
-  const reading = (todo: number[], all = [1, 2]): Book => ({ ...ONE, id: 'b0000000009', kind: 'photos', name: '照片（2 张）', exam: undefined, scan: { all, todo } })
+  const FLASH = { provider: 'deepseek', model: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' }
+  const PRO = { provider: 'deepseek', model: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro' }
+  const waiting = (todo: number[], all = [1, 2]): Book => ({ ...ONE, id: 'b0000000009', kind: 'photos', name: '照片（2 张）', exam: undefined, pages: all.length, blank: todo, scan: { all, todo, ...(todo.length < all.length ? { by: FLASH.name } : {}) } })
   const naming = (count: number): string => `照片（${count} 张）`
-
-  it('一起放的几张算一份，按名字里的数排；认到第几页看得见；认完换成卷子的名字', async () => {
-    let left = [1, 2]
-    replies['book/photos'] = () => ({ status: 200, body: { ok: true, book: reading([1, 2]) } })
-    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: left.length > 0 ? reading(left) : { ...reading([]), name: '2022年《热学》期末考试试卷', exam: ONE.exam } } })
+  const ok = (body: object) => () => ({ status: 200, body: { ok: true, ...body } })
+  const eyes = (ways: object): void => { replies['book/eyes'] = ok({ ways: { others: [], draws: true, mac: true, ...ways } }) }
+  const press = async (el: Element): Promise<void> => { await act(async () => { (el as HTMLElement).click(); await Promise.resolve() }); await settled() }
+  const put = async (book: Book, ...names: string[]): Promise<HTMLElement> => {
+    replies['book/photos'] = ok({ book })
     const home = await render(<Home />)
-    await act(async () => { addFiles([photo('IMG_10.jpg'), photo('IMG_9.jpg')], naming); await Promise.resolve() })
-    expect(traysNow().papers).toHaveLength(1)
+    await act(async () => { addFiles(names.map(photo), naming); await Promise.resolve() })
     await settled()
+    return home
+  }
+
+  it('一起放的几张算一份，按名字里的数排；先说清几张、请谁、用谁的额度，点了才认；认完换成卷子的名字', async () => {
+    eyes({ chosen: { ...FLASH, sees: true } })
+    const home = await put(waiting([1, 2]), 'IMG_10.jpg', 'IMG_9.jpg')
+    expect(traysNow().papers).toHaveLength(1)
     expect(posts.map(({ path }) => path)).toEqual(['book/photos?name=照片（2 张）&sizes=9,10'])
-    expect($(home, '.dt2-paper-head').textContent).toContain('不花钱：认了 0 页')
+    const ask = $(home, '[data-dt2-scan-ask]')
+    expect(ask.textContent).toContain('2 张照片收好了')
+    expect(ask.textContent).toContain('用的是你自己的额度')
+    expect(trayState(traysNow())).toBe('scan')
+    // 还没认，不问他这是课本还是卷子；Mac 自带的是备用的，这时不摆出来
+    expect(home.querySelector('[data-dt2-role]')).toBeNull()
+    expect(home.querySelector('[data-dt2-scan-by="mac"]')).toBeNull()
+    expect([...home.querySelectorAll('.dt2-btn-accent')].map((el) => el.textContent)).toEqual(['请 DeepSeek-V4.1-Flash 认这 2 张'])
+    let left = [1, 2]
+    replies['book/scan'] = ok({ book: waiting([1, 2]), now: { done: 0, of: 2, by: FLASH.name } })
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, ...(left.length > 0 ? { book: waiting(left), now: { done: 2 - left.length, of: 2, by: FLASH.name } } : { book: { ...waiting([]), name: '2022年《热学》期末考试试卷', exam: ONE.exam } }) } })
+    await press($(home, '[data-dt2-scan-by]'))
+    expect(posts.at(-1)).toEqual({ path: 'book/scan', body: { id: 'b0000000009', from: 1, to: 2, by: FLASH } })
+    expect($(home, '[data-dt2-scan]').textContent).toContain('DeepSeek-V4.1-Flash 正在看图认字：2 张，认好了 0 张')
     expect(trayState(traysNow())).toBe('wait')
     left = [2]
-    await settled(550)
+    await settled(750)
     expect($(home, '[data-dt2-scan]').getAttribute('data-dt2-scan')).toBe('1')
     left = []
-    await settled(550)
+    await settled(750)
     expect(trayState(traysNow())).toBe('ready')
     expect($(home, '.dt2-paper-head').textContent).toContain('2022年《热学》期末考试试卷')
     expect($(home, '.dt2-paper-head').textContent).toContain('可能认错')
     // 漏拍的一张加进来，还是一份；原来那份不留在电脑里
-    replies['book/photos'] = () => ({ status: 200, body: { ok: true, book: { ...reading([], [1, 2, 3]), id: 'b0000000010', exam: ONE.exam } } })
-    await act(async () => { morePhotos(traysNow().papers[0]!.key, [photo('IMG_11.jpg')], naming); await Promise.resolve() })
+    replies['book/photos'] = ok({ book: { ...waiting([], [1, 2, 3]), id: 'b0000000010', exam: ONE.exam } })
+    await act(async () => { await morePhotos(traysNow().papers[0]!.key, [photo('IMG_11.jpg')], naming) })
     await settled()
     expect(traysNow().papers).toHaveLength(1)
-    expect(posts.at(-1)!.path === 'book/forget' || posts.at(-2)!.path === 'book/forget').toBe(true)
-    expect(posts.some(({ path }) => path === 'book/photos?name=照片（3 张）&sizes=9,10,10')).toBe(true)
+    expect(posts.slice(-2).map(({ path }) => path)).toEqual(['book/photos?name=照片（3 张）&sizes=9,10,10', 'book/forget'])
+  })
+
+  it('选的模型看不了图：说清楚，摆出看得了的，只换这一次；Mac 上还有备用的', async () => {
+    eyes({ chosen: { ...PRO, sees: false }, others: [FLASH] })
+    const home = await put(waiting([1, 2]), 'a.jpg', 'b.jpg')
+    const ask = $(home, '[data-dt2-scan-ask]')
+    expect(ask.textContent).toContain('DeepSeek-V4-Pro 看不了图')
+    expect(ask.textContent).toContain('平时用的不变')
+    expect([...ask.querySelectorAll('[data-dt2-scan-by]')].map((el) => el.getAttribute('data-dt2-scan-by'))).toEqual(['deepseek-flash', 'mac'])
+    replies['book/scan'] = ok({ book: waiting([]) })
+    await press($(ask, '[data-dt2-scan-by="mac"]'))
+    expect(posts.at(-1)!.body).toMatchObject({ by: 'mac' })
+    expect($(home, '.dt2-paper-head').textContent).toContain('可能认错')
+  })
+
+  it('一个看得了图的都没有：告诉他去哪选，选好回来再看一眼；旧的 DSH 说要更新', async () => {
+    eyes({ chosen: { ...PRO, sees: false }, mac: false })
+    replies['book/photos'] = ok({ book: waiting([1, 2]) })
+    // 不是 Mac，照片先在界面里转成 JPEG
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 3000, height: 4000, close() {} }))
+    vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} })
+    HTMLCanvasElement.prototype.getContext = (function (this: HTMLCanvasElement) { return { canvas: this, fillRect() {}, drawImage() {}, putImageData() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(240) }) } }) as never
+    HTMLCanvasElement.prototype.toBlob = function (this: HTMLCanvasElement, done: BlobCallback) { done(new Blob([`${this.width}x${this.height}`])) }
+    const home = await put(waiting([1, 2]), 'a.png')
+    expect(posts[0]!.path).toBe('book/photos?name=照片（1 张）&sizes=9')
+    expect($(home, '[data-dt2-scan-ask]').textContent).toContain('到 DSH 里选一个看得了图的')
+    eyes({ chosen: { ...FLASH, sees: true }, mac: false })
+    await press($(home, '[data-dt2-action="scan-ways"]'))
+    expect($(home, '[data-dt2-scan-by]').textContent).toContain('请 DeepSeek-V4.1-Flash 认这 2 张')
+    eyes({ draws: false, mac: false })
+    await act(async () => { await loadWays() })
+    expect($(home, '[data-dt2-scan-ask]').textContent).toContain('更新 DSH')
+    expect(home.querySelector('[data-dt2-scan-by]')).toBeNull()
+  })
+
+  it('不是 Mac，又是打不开的 HEIC：说存成 JPG 再放', async () => {
+    eyes({ chosen: { ...FLASH, sees: true }, mac: false })
+    vi.stubGlobal('createImageBitmap', async () => { throw new Error('x') })
+    const home = await put(waiting([1]), 'IMG_1.HEIC')
+    expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('先存成 JPG')
+    expect(posts).toEqual([])
+  })
+
+  it('厚的先认前面一段，从哪到哪能改；认到一半没额度了，说认好的都在，这几页就能用', async () => {
+    eyes({ chosen: { ...FLASH, sees: true } })
+    const all = Array.from({ length: 90 }, (_, i) => i + 1)
+    const book: Book = { ...waiting(all, all), kind: 'pdf', name: '扫描的课本.pdf' }
+    replies['book/one'] = ok({ book })
+    const home = await render(<Home />)
+    await act(async () => { takeKept(book); await Promise.resolve() })
+    await settled()
+    expect($(home, '[data-dt2-scan-by]').textContent).toContain('认这 30 页')
+    const to = $(home, '[data-dt2-scan-ask] input[aria-label="到第几页"]') as HTMLInputElement
+    await act(async () => { to.value = '12'; to.focus(); to.blur(); await Promise.resolve() })
+    expect($(home, '[data-dt2-scan-by]').textContent).toContain('认这 12 页')
+    const part = { ...book, blank: all.slice(5), scan: { all, todo: all.slice(5), by: FLASH.name } }
+    replies['book/scan'] = ok({ book: part, now: { done: 5, of: 12, by: FLASH.name, trouble: 'no-balance' } })
+    await press($(home, '[data-dt2-scan-by]'))
+    expect(posts.at(-1)!.body).toMatchObject({ from: 1, to: 12 })
+    expect($(home, '[role="alert"]').textContent).toContain('认好的都存着')
+    expect(home.querySelector('[data-dt2-scan-by="mac"]')).not.toBeNull()
+    expect(traysNow().papers[0]!.range).toEqual([1, 5])
+    expect(trayState(traysNow())).toBe('ready')
+  })
+
+  it('点「先停在这」：告诉宿主停；正认着就不带这一份了，也停', async () => {
+    eyes({ chosen: { ...FLASH, sees: true } })
+    const home = await put(waiting([1, 2]), 'a.jpg', 'b.jpg')
+    const going = ok({ book: waiting([1, 2]), now: { done: 0, of: 2, by: FLASH.name } })
+    replies['book/scan'] = going
+    replies['book/one'] = going
+    replies['book/halt'] = ok({ book: waiting([2]) })
+    await press($(home, '[data-dt2-scan-by]'))
+    await press($(home, '[data-dt2-action="stop-scan"]'))
+    expect(posts.at(-1)!.path).toBe('book/halt')
+    expect($(home, '[data-dt2-scan-ask]').textContent).toContain('还有 1 张没认')
+    replies['book/scan'] = ok({ book: waiting([2]), now: { done: 0, of: 1, by: FLASH.name } })
+    replies['book/one'] = replies['book/scan']
+    await press($(home, '[data-dt2-scan-by]'))
+    posts = []
+    await press($(home, '[data-dt2-action="drop-paper"]'))
+    await settled(750)
+    expect(posts.map(({ path }) => path)).toEqual(['book/halt'])
+    expect(traysNow().papers).toEqual([])
   })
 
   it('认了半天一个字都没有：说可能太糊了，换一张', async () => {
-    replies['book/photos'] = () => ({ status: 200, body: { ok: true, book: reading([1], [1]) } })
+    eyes({ chosen: { ...FLASH, sees: true } })
+    const home = await put(waiting([1], [1]), 'a.jpg')
+    replies['book/scan'] = ok({ book: waiting([1], [1]), now: { done: 0, of: 1, by: FLASH.name } })
     replies['book/one'] = () => ({ status: 404, body: { ok: false, error: { code: 'not-found' } } })
-    const home = await render(<Home />)
-    await act(async () => { addFiles([photo('a.jpg')], naming); await Promise.resolve() })
-    await settled(550)
+    await press($(home, '[data-dt2-scan-by]'))
+    await settled(750)
     expect($(home, '[role="alert"]').textContent).toContain('没认出字来')
     // 糊的那张留着没用，不叫他接着加
     expect(home.querySelector('[data-dt2-action="more-photos"]')).toBeNull()
@@ -241,6 +347,13 @@ describe('真题在白板上', () => {
     const pieces = [...box.querySelectorAll('.dt2-wb-page-paper')]
     expect(pieces).toHaveLength(2)
     expect(pieces.map((el) => el.querySelectorAll('.dt2-wb-hl').length)).toEqual([0, 1])
+  })
+
+  it('不知道印在哪的题：小图是整张，旁边写着题的开头，几道题才分得清', async () => {
+    provideSheet(ONE.id, 2, { page: P2022[1]!, src: null })
+    const whole = [{ page: 2, x: 0, y: 0, w: 1, h: 1 }]
+    const box = await render(<><Clip book={ONE.id} cuts={whole} start="4．一杯咖啡变凉" peek /><Clip book={ONE.id} cuts={whole} start="5．铁栏杆" say="第 5 题" /><Clip book={ONE.id} cuts={[REST]} start="6．水" /></>)
+    expect([...box.querySelectorAll('.dt2-clip')].map((el) => [el.getAttribute('data-whole'), el.getAttribute('aria-label'), el.querySelector('.dt2-clip-words')?.textContent])).toEqual([['peek', '4．一杯咖啡变凉', '4．一杯咖啡变凉'], ['all', '第 5 题', '5．铁栏杆'], [null, '6．水', undefined]])
   })
 
   it('板书的图缩小了，真题还是照留给它的宽度摆，右边不会露不全', async () => {

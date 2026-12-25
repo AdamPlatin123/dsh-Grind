@@ -1,9 +1,9 @@
 /** 走查用的一本小课本，自己编的，每次现做：封面和目录不印页码，正文从 1 印起，所以「第几张」和「印的第几页」差 2。用系统里的 Chrome 打印成 PDF。 */
-import { execFile } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
+
+import { made } from './chrome.mjs'
 
 const CHAPTERS = [
   ['第一章 温度和热', [['1.1 温度是什么', '温度说的是一个东西有多烫。微小的粒子动得越快，温度越高。'], ['1.2 热怎么跑', '热总是自己从烫的地方跑到凉的地方，直到两边一样烫。跑的办法有三种：传导、对流和辐射。']]],
@@ -40,6 +40,5 @@ export async function printBook(folder) {
   await mkdir(folder, { recursive: true })
   const [source, out] = [join(folder, 'book.html'), join(folder, '热学小课本.pdf')]
   await writeFile(source, html())
-  await promisify(execFile)(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${join(folder, 'chrome')}`, '--generate-pdf-document-outline', '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href], { timeout: 40_000 })
-  return out
+  return made(out, folder, '--generate-pdf-document-outline', '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href)
 }
