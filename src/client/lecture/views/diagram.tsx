@@ -2,10 +2,13 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { LINE_H, NOTE_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { LINE_H, NOTE_H, THING_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { lightAngle } from '../../../model/lecture/things.js'
+import type { Thing } from '../../../model/lecture/things.js'
 import { plainMath } from '../../../model/lecture/ink.js'
 import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
+import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
@@ -31,8 +34,8 @@ function Token({ send, layout, player }: { readonly send: At<SendAction>; readon
   )
 }
 
-function NodeView({ node, index, show, sets, arriving, player }: {
-  readonly node: NodeBox; readonly index: number; readonly show: number; readonly sets: readonly At<SetAction>[]; readonly arriving: number; readonly player: LecturePlayer
+function NodeView({ thing, light, node, index, show, sets, arriving, player }: {
+  readonly thing: Thing | undefined; readonly light: number | undefined; readonly node: NodeBox; readonly index: number; readonly show: number; readonly sets: readonly At<SetAction>[]; readonly arriving: number; readonly player: LecturePlayer
 }): ReactNode {
   const { spots } = useText()
   const latest = sets.at(-1)
@@ -43,14 +46,16 @@ function NodeView({ node, index, show, sets, arriving, player }: {
   const glow = Math.max(latest && changing < 1 ? Math.sin(changing * Math.PI) : 0, arriving >= 0 && arrived > 0.9 && arrived < 1 ? 1 : 0)
   const fade = latest && changing < 1 ? Math.min(1, Math.abs(changing - 0.33) * 4) : 1
   const lines = value ? wrapValue(node, value) : []
-  const labelTop = value ? 24 : node.h / 2 + 5 - ((node.labelLines.length - 1) * LINE_H) / 2
-  const valueTop = 44 + (node.labelLines.length - 1 + (node.valueLines - lines.length) / 2) * LINE_H
+  const lift = thing ? THING_H : 0
+  const labelTop = value ? 24 + lift : (node.h + lift) / 2 + (lift ? 0 : 5) - ((node.labelLines.length - 1) * LINE_H) / 2
+  const valueTop = 44 + lift + (node.labelLines.length - 1 + (node.valueLines - lines.length) / 2) * LINE_H
   const outline = useMemo(() => sketchBox(node.w, node.h, index + 1), [node.w, node.h, index])
   return (
     <g className={`dt2-tone-${index % INKS}`} opacity={show} transform={`translate(${node.x} ${node.y + (1 - show) * 6})`} data-node={node.id} {...spot(`n${node.id}`, spots.node(node.label, value))}>
       <path className="dt2-wb-node-shade" d={outline} transform="translate(4 5)" />
       <path className="dt2-wb-node" d={outline} />
       {glow > 0 && <path className="dt2-wb-node-glow" d={outline} opacity={glow} />}
+      {thing && <ThingArt thing={thing} x={node.w / 2} y={11} light={light} />}
       {node.labelLines.map((line, i) => <text key={i} className="dt2-wb-node-label" x={node.w / 2} y={labelTop + i * LINE_H}>{line}</text>)}
       {lines.map((line, i) => <text key={i} className="dt2-wb-node-value" x={node.w / 2} y={valueTop + i * LINE_H} opacity={fade}>{line}</text>)}
     </g>
@@ -102,7 +107,7 @@ export function DiagramCard({ item: raw, player, width, active }: {
           )
         })}
         {layout.nodes.map((node, i) => (
-          <NodeView key={node.id} node={node} index={i} show={slot(i)} player={player}
+          <NodeView key={node.id} thing={layout.things.get(node.id)} light={lightAngle(layout.nodes, layout.things, node.id)} node={node} index={i} show={slot(i)} player={player}
             sets={item.sets.filter(({ action }) => action.node === node.id)} arriving={moving?.action.to === node.id ? moving.beat : -1} />
         ))}
         {moving && <Token send={moving} layout={layout} player={player} />}

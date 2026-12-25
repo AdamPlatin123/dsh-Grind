@@ -143,6 +143,10 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 .dt2-react { flex: none; display: block; width: auto; height: 104px; pointer-events: none; user-select: none; -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); transform-origin: 50% 100%; animation: dt2-pop-up 420ms var(--dt2-spring) both; }
 @keyframes dt2-pop-up { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
 
+/* 关系图里的月亮 */
+.dt2-moon { fill: #33457f; stroke: #14286b; stroke-width: 2; } .dt2-moon path { fill: #fbf6e3; stroke-width: 1.2; } .dt2-moon-edge { fill: none; }
+body[data-ds-dark-theme] .dt2-moon { stroke: #8ea2e8; }
+
 /* 主题封面 */
 ${ART_CSS}
 .dt2-art { display: block; position: relative; overflow: hidden; background: linear-gradient(160deg, var(--dt2-art-0), var(--dt2-art-1)); }

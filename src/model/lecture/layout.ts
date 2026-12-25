@@ -1,5 +1,7 @@
 /** 流程图和函数图像的排版：全部由程序算坐标，模型只给格位和算式。 */
 import { compileExpr } from './expr.js'
+import { thingsOf } from './things.js'
+import type { Thing } from './things.js'
 import type { DiagramAction, DiagramEdge, PlotAction } from './types.js'
 
 export interface Pt { readonly x: number; readonly y: number }
@@ -19,10 +21,12 @@ export function slopeAt(fn: (x: number) => number, x: number, span: number): num
 export interface EdgeCurve { readonly edge: DiagramEdge; readonly a: Pt; readonly c: Pt; readonly b: Pt }
 /** 箭头上的字：折好的行，和第一行的位置（居中对齐，写在基线上）。 */
 export interface EdgeLabel { readonly lines: readonly string[]; readonly at: Pt }
-export interface DiagramLayout { readonly width: number; readonly height: number; readonly nodes: readonly NodeBox[]; readonly edges: readonly (EdgeCurve & { readonly label?: EdgeLabel })[] }
+export interface DiagramLayout { readonly things: ReadonlyMap<string, Thing>; readonly width: number; readonly height: number; readonly nodes: readonly NodeBox[]; readonly edges: readonly (EdgeCurve & { readonly label?: EdgeLabel })[] }
 
 const NODE_H = 58
 const ROW_GAP = 60
+/** 方框里有小图时，字往下让这么多。 */
+export const THING_H = 56
 export const LINE_H = 17
 const NODE_PAD = 28
 const PAD = 14
@@ -126,6 +130,7 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   const minRow = Math.min(...action.nodes.map((n) => n.row))
   const cols = Math.max(...action.nodes.map((n) => n.col)) - minCol + 1
   const rows = Math.max(...action.nodes.map((n) => n.row)) - minRow + 1
+  const things = thingsOf(action, values)
   // 空着的列只占半格，省下的宽度让给有字的方框
   const shares = Array.from({ length: cols }, (_, i) => (action.nodes.some((n) => n.col === minCol + i) ? 1 : 0.5))
   const total = shares.reduce((sum, share) => sum + share, 0)
@@ -140,10 +145,10 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     const sized = action.nodes.map((node) => {
       const all = [node.value ?? '', ...values.filter((v) => v.node === node.id).map((v) => v.value)]
       const want = Math.max(textWidth(node.label, 14), ...all.map((value) => textWidth(value, 13))) + NODE_PAD
-      const w = Math.min(cell - 30, Math.max(76, want))
+      const w = Math.min(cell - 30, Math.max(things.has(node.id) ? 92 : 76, want))
       const labelLines = wrapText(node.label, w - NODE_PAD + 8, 14)
       const valueLines = Math.max(...all.map((value) => wrapValue({ w }, value).length))
-      return { node, w, labelLines, valueLines, h: NODE_H + (labelLines.length - 1 + Math.max(0, valueLines - 1)) * LINE_H }
+      return { node, w, labelLines, valueLines, h: NODE_H + (things.has(node.id) ? THING_H : 0) + (labelLines.length - 1 + Math.max(0, valueLines - 1)) * LINE_H }
     })
     // 横着的箭头写了字，两个方框之间就要放得下它，不够就把后面的列往右推
     const push = shares.map(() => 0)
@@ -205,6 +210,7 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   })
   const shift = <T extends Pt>(p: T): T => ({ ...p, y: p.y - top })
   return {
+    things,
     width,
     height: bottom - top,
     nodes: nodes.map(shift),
