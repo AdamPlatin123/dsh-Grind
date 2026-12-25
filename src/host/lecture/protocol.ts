@@ -44,7 +44,7 @@ Tables
 - bars {id, items: [{label, value}], unit, label}: compare 2 to 8 sizes.
 - timeline {id, events: [{when, what}]}: 2 to 8 moments in order.
 Pictures
-- picture {id, pick, label}: a real photo or illustration. Only when the tool \`whiteboard_pictures\` is available: call it first with a few plain English words, then use the \`pick\` of the result that fits. Use one when seeing the real thing teaches something: a place, an animal, an instrument, a cell, a work of art, the sky. Not for decoration, and not for abstract maths. At most one per part and one search per part. You cannot see the picture: say only what its title and description say. If the search finds nothing suitable, draw instead and do not mention it.
+- picture {id, pick, label}: a real photo or illustration. Only when the tool \`whiteboard_pictures\` is available: call it first with a few plain English words, then use the \`pick\` of the result that fits. When a lesson is about something people can see (a snowflake, a place, an animal, an instrument, a cell, a work of art, the sky), show the real thing early, in the first part if you can, and then explain it. When the learner asks what something looks like, answer with a picture. Not for decoration, and not for abstract maths. At most one per part. If the first search finds nothing suitable, try one other name; after that draw instead, and do not speak of photos. You cannot see the picture: say only what its title and description say.
 Question
 - ask {question, options}: a question for the learner; only as the final step of a lesson part. Omit options for an open question. Options may contain $math$.
 Ids are unique across the whole lesson. Things from earlier parts stay on the board and can still be targeted.

@@ -32,6 +32,17 @@ const FREE = /^(public domain|pd\b|cc0|cc[ -]by(-sa)?[ -]\d)/i
 /** 课堂上不该出现的。只看文件名和说明，尽量拦，导师挑的时候还会再看一遍。 */
 const UNFIT = /\b(nud(e|es|ity)|naked|topless|erotic\w*|porn\w*|sex(ual)? (act|position)s?|genital\w*|penis|vulva|corpses?|cadavers?|beheadings?)\b/i
 
+/** 说的是「一张什么样的图」，不是要找的东西。混在搜索词里会搜到讲摄影、讲显微镜的词条。大写的留着，可能是名字（Real Madrid）。 */
+const ABOUT_PICTURES = /\b(high[ -](resolution|quality|res)|close[ -]?ups?|real|actual|realistic|macro|magnified|enlarged|detailed|photo(s|graphs?|graphy|graphic)?|pictures?|pics?|images?|micrographs?|photomicrographs?|illustrations?|diagrams?|of|the|an?)\b/g
+
+/** 只留东西的名字。全去掉了就用原来的。 */
+export const nameOf = (query: string): string => query.replace(ABOUT_PICTURES, ' ').replace(/[^\p{L}\p{N}'-]+/gu, ' ').trim() || query
+/** 标题和说明里有没有提到要找的东西。词尾不同也算（cells 和 cell，mitochondria 和 mitochondrion）。 */
+export function mentions(text: string, name: string): boolean {
+  const within = text.toLowerCase()
+  return name.toLowerCase().split(' ').some((word) => word.length > 2 && within.includes(word.slice(0, Math.max(3, word.length - 2))))
+}
+
 export interface Found extends Omit<Picture, 'src'> { readonly pick: string; readonly about: string; readonly url: string }
 export type PictureTrouble = 'unreachable' | 'off'
 export class PictureError extends Error {
@@ -85,21 +96,23 @@ export class Pictures {
     await this.#save('settings.json', JSON.stringify({ pictures: on }))
   }
 
-  async search(query: string): Promise<Found[]> {
+  async search(asked: string): Promise<Found[]> {
     if (!this.#on) throw new PictureError('off')
     if (this.now() < this.#restUntil) throw new PictureError('unreachable')
-    // 词条的头图是编辑们挑过的，又准又好看，排在前面；不够挑才去图库里搜
+    const query = nameOf(asked)
+    // 词条的头图是编辑们挑过的，又准又好看，排在前面；沾边的不够挑，才去图库里搜
     const articles = await this.#ask(WIKIPEDIA, { generator: 'search', gsrsearch: query, gsrlimit: '5', prop: 'pageimages|description', piprop: 'name', pilicense: 'free' })
     const leads = (articles ?? []).filter(({ pageimage }) => pageimage)
+    const close = leads.filter(({ title, description = '', pageimage = '' }) => mentions(`${title} ${description} ${pageimage}`, query))
     const [details, files] = await Promise.all([
       leads.length > 0 ? this.#ask(COMMONS, { titles: leads.map(({ pageimage }) => `File:${pageimage}`).join('|'), ...INFO }) : [],
-      leads.length < ENOUGH ? this.#ask(COMMONS, { generator: 'search', gsrnamespace: '6', gsrsearch: `${query} filetype:bitmap`, gsrlimit: '6', ...INFO }) : [],
+      close.length < ENOUGH ? this.#ask(COMMONS, { generator: 'search', gsrnamespace: '6', gsrsearch: `${query} filetype:bitmap`, gsrlimit: '6', ...INFO }) : [],
     ])
     const same = (name: string): string => name.replace(/^File:/, '').replaceAll('_', ' ')
     const out = new Map<string, Found>()
     const add = (page: Page | undefined, from = ''): void => {
       const found = page && read(page, from)
-      if (found && out.size < RESULTS && !out.has(found.pick)) out.set(found.pick, found)
+      if (found && !out.has(found.pick)) out.set(found.pick, found)
     }
     for (const lead of leads) add(details?.find(({ title }) => same(title) === same(lead.pageimage!)), `Main picture of the article "${lead.title}"${lead.description ? ` (${lead.description})` : ''}. `)
     for (const file of files ?? []) add(file)
@@ -109,7 +122,10 @@ export class Pictures {
       throw new PictureError('unreachable')
     }
     for (const [pick, found] of out) this.#found.set(pick, found)
-    return [...out.values()]
+    // 有沾边的就只给沾边的；都不沾边也交出去，由导师看说明决定要不要
+    const all = [...out.values()]
+    const fit = all.filter(({ title, about }) => mentions(`${title} ${about}`, query))
+    return (fit.length > 0 ? fit : all).slice(0, RESULTS)
   }
 
   /** 把挑中的都拿到手。返回没拿到的和原因，写给导师看。 */

@@ -6,7 +6,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Pictures, typeOf } from '../../src/host/lecture/pictures.js'
+import { mentions, nameOf, Pictures, typeOf } from '../../src/host/lecture/pictures.js'
 import { createPictureHandler, createPictureTool, PICTURE_PREFIX } from '../../src/host/lecture/pictures-tool.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { ActionSchema } from '../../src/model/lecture/schema.js'
@@ -36,7 +36,7 @@ describe('找图', () => {
     const { it: found, send } = await pictures({
       articles: () => pages({ title: 'Red blood cell', pageimage: 'Red_cells.png', description: 'Blood cell' }, { title: 'Nothing here' }),
       details: () => pages(file('Red cells.png', { about: '<p>Many <b>cells</b> &amp; plasma</p>', artist: 'Bruce . When using this image in external sources, cite it' })),
-      files: () => pages(file('Other.jpg')),
+      files: () => pages(file('Other.jpg', { about: 'A blood smear' })),
     })
     const [first, second] = await found.search('red blood cells')
     expect(first).toMatchObject({ title: 'Red cells', by: 'Bruce', license: 'CC BY-SA 4.0', about: 'Main picture of the article "Red blood cell" (Blood cell). Many cells & plasma' })
@@ -50,11 +50,29 @@ describe('找图', () => {
   })
   it('头图够挑了，就不再去图库里搜', async () => {
     const { it: found, send } = await pictures({
-      articles: () => pages(...['A', 'B', 'C'].map((name) => ({ title: name, pageimage: `${name}.png` }))),
-      details: () => pages(...['A', 'B', 'C'].map((name) => file(`${name}.png`))),
+      articles: () => pages(...['Cat A', 'Cat B', 'Cat C'].map((name) => ({ title: name, pageimage: `${name}.png` }))),
+      details: () => pages(...['Cat A', 'Cat B', 'Cat C'].map((name) => file(`${name}.png`))),
     })
-    expect((await found.search('things')).map(({ title }) => title)).toEqual(['A', 'B', 'C'])
+    expect((await found.search('cats')).map(({ title }) => title)).toEqual(['Cat A', 'Cat B', 'Cat C'])
     expect(send).toHaveBeenCalledTimes(2)
+  })
+  it('搜索词里的「真实、微距、照片」去掉，只搜东西的名字；有沾边的就不给不沾边的', async () => {
+    // 12-25 真导师这么搜，只搜回来一张皮肤组织
+    const { it: found, send } = await pictures({
+      articles: () => pages({ title: 'Micrograph', pageimage: 'Corpuscle.jpg', description: 'Pictures taken with a microscope' }, { title: 'Snowflake', pageimage: 'Flake.jpg' }),
+      details: () => pages(file('Corpuscle.jpg', { about: 'Skin' }), file('Flake.jpg', { about: 'One crystal' })),
+      files: () => pages(file('Street in winter.jpg'), file('Snowflakes on a glove.jpg')),
+    })
+    expect((await found.search('real snowflake macro photograph')).map(({ title }) => title)).toEqual(['Flake', 'Snowflakes on a glove'])
+    expect(new URL(String(send.mock.calls[0]![0])).searchParams.get('gsrsearch')).toBe('snowflake')
+  })
+  it.each([
+    ['close-up photo of a honey bee', 'honey bee'], ['Real Madrid stadium', 'Real Madrid stadium'], ['water cycle diagram', 'water cycle'], ['photograph', 'photograph'], ["Hubble's deep field", "Hubble's deep field"],
+  ])('%s → %s', (asked, name) => { expect(nameOf(asked)).toBe(name) })
+  it('词尾不同也认得出是同一样东西', () => {
+    expect(mentions('Mitochondrion of a cell', 'mitochondria')).toBe(true)
+    expect(mentions('Red blood cell', 'red blood cells')).toBe(true)
+    expect(mentions('Tactile corpuscle in skin', 'snowflake')).toBe(false)
   })
   it.each([
     ['不能转发的授权', { license: 'CC BY-NC 4.0' }], ['说不清的授权', { license: 'Fair use' }], ['没写授权', { license: '' }], ['别的网站的图', { url: 'https://example.com/a.jpg' }],
