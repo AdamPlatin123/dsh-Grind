@@ -20,6 +20,7 @@ export const circleZh = {
     bond: (a: string, b: string) => `${a}和${b}之间的键`, pairs: '没成键的电子', angle: (text: string) => `夹角 ${text}`, sign: (name: string, sign: string) => `${name}这头的 ${sign}`,
     lamp: (name: string, state: string) => `${name}（${state}）`, out: '拧下来了', battery: (volts: string) => `电池（${volts}）`, gate: (closed: boolean): string => (closed ? '合上的开关' : '断开的开关'), wire: '电线',
     light: { in: (angle: string) => `射进来的光（${angle}）`, out: (angle: string) => `拐弯以后的光（${angle}）`, back: (angle: string) => `反射回来的光（${angle}）` },
+    sceneBlock: '图上的一块小零件', sceneShape: '图上的这个形状', sceneLine: '图上的这条线', sceneThing: '图上的小画',
     normal: '虚线（法线）', stuff: (name: string, index: string) => `${name}（折射率 ${index}）`,
   },
 }
@@ -44,6 +45,7 @@ export const circleEn: typeof circleZh = {
     bond: (a, b) => `the bond between ${a} and ${b}`, pairs: 'the unbonded electrons', angle: (text) => `the angle ${text}`, sign: (name, sign) => `the ${sign} at the ${name} end`,
     lamp: (name, state) => `${name} (${state})`, out: 'unscrewed', battery: (volts) => `the battery (${volts})`, gate: (closed) => (closed ? 'the closed switch' : 'the open switch'), wire: 'the wire',
     light: { in: (angle) => `the light coming in (${angle})`, out: (angle) => `the light after it bends (${angle})`, back: (angle) => `the reflected light (${angle})` },
+    sceneBlock: 'one of the small pieces', sceneShape: 'this shape', sceneLine: 'this line', sceneThing: 'the small drawing',
     normal: 'the dashed line (the normal)', stuff: (name, index) => `the ${name} (index ${index})`,
   },
 }

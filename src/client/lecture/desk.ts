@@ -11,7 +11,7 @@ import type { Group, Item } from './fold.js'
 
 export const MOST_PICTURES = 4
 export const MOST_FACTS = 6
-const PICTURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray'])
+const PICTURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
 
 /** 一个数据：`from`、`to` 是它在那张便签里的第几个字到第几个字。 */
 export interface Fact { readonly beat: number; readonly from: number; readonly to: number; readonly units: readonly Unit[] }
@@ -19,7 +19,7 @@ export interface Desk { readonly pictures: readonly Item[]; readonly facts: read
 
 /** 导师在它身上花了多少步：画它算一步，后来每动一下再算一步。 */
 function effort(item: Item): number {
-  const more = Object.entries(item).filter(([key]) => ['sends', 'sets', 'points', 'curves', 'areas', 'moves', 'changes'].includes(key)).reduce((sum, [, list]) => sum + (list as readonly unknown[]).length, 0)
+  const more = Object.entries(item).filter(([key]) => ['sends', 'sets', 'points', 'curves', 'areas', 'moves', 'changes', 'grows'].includes(key)).reduce((sum, [, list]) => sum + (list as readonly unknown[]).length, 0)
   return 1 + more
 }
 

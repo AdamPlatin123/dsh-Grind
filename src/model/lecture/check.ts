@@ -13,6 +13,7 @@ import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
+import { checkGrow, grown } from './scene.js'
 import type { Action, Segment, SegmentKind, Step } from './types.js'
 
 export type Element = Extract<Action, { id: string }>
@@ -34,12 +35,14 @@ export interface CheckInput {
 }
 export interface Issue { readonly step: number; readonly message: string }
 
-/** 上板的记下来；活模型被动过以后，记的是动过的样子。 */
+/** 上板的记下来；活模型被动过、主图又长了以后，记的是最新的样子。 */
 function noteElement(known: Map<string, Element>, action: Action | undefined): void {
   if (!action) return
   if ('id' in action) known.set(action.id, action)
   const target = action.type === 'adjust' ? known.get(action.target) : undefined
   if (action.type === 'adjust' && isLive(target)) known.set(target.id, adjusted(target, action))
+  const scene = action.type === 'grow' ? known.get(action.target) : undefined
+  if (action.type === 'grow' && scene?.type === 'scene') known.set(scene.id, { ...scene, parts: grown(scene.parts, action) })
 }
 
 export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Map<string, Element> {
@@ -232,6 +235,14 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       else issues.push(`target "${action.target}" is not a molecule, circuit or ray on the board yet; available: ${listed([...known.values()].filter(isLive).map(({ id }) => id))}`)
       break
     }
+    case 'scene': issues.push(...checkGrow([], { add: action.parts })); break
+    case 'grow': {
+      const target = find(action.target, 'scene')
+      if (!target) break
+      if (!action.add?.length && !action.change?.length && !action.spread && !action.clear) issues.push('grow does nothing; add, change or spread something')
+      issues.push(...checkGrow(target.parts, action))
+      break
+    }
     case 'ask': typeset([action.question, ...(action.options ?? [])].join('\n')); break
   }
   return issues
@@ -270,7 +281,7 @@ export function checkSteps(input: CheckInput): Issue[] {
   // 光说不画、或者整段只写了一样东西，学习者面前就是一块空板子
   if (kind === 'lesson' && steps.length >= 5) {
     const silent = steps.filter((step) => !step.do).length
-    const made = steps.filter((step) => step.do && 'id' in step.do).length
+    const made = steps.filter((step) => step.do && ('id' in step.do || step.do.type === 'grow')).length
     if (silent > 2 || made < 2) issues.push({ step: steps.length, message: `the board stays nearly empty (${made} new things, ${silent} steps without an action); show a picture and write the rule or an example next to it` })
   }
   return issues

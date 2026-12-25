@@ -1,5 +1,8 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
 import type { Cut } from '../book/exam.js'
+import type { GrowAction, SceneAction } from './scene.js'
+
+export type { GrowAction, SceneAction } from './scene.js'
 
 /** 板书可以贴成一张便签：要记住的、举例、容易错的。不写就是普通板书。 */
 export type NoteStyle = 'key' | 'example' | 'careful'
@@ -88,7 +91,7 @@ export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | PageAction | ExamAction
-  | MoleculeAction | CircuitAction | RayAction | AdjustAction | AskAction
+  | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }
@@ -127,6 +130,8 @@ export interface Segment {
   circled?: Circled | undefined
   /** 这份 `answer` 回答的是学习者问的哪句话。 */
   question?: string | undefined
+  /** 听到这里，没学过的人多半会想问的几句，点一下就问。说不出哪里不懂的人，从这里开口。 */
+  wonder?: string[] | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */

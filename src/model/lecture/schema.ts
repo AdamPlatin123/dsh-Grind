@@ -2,6 +2,8 @@
 import { z } from 'zod'
 import { BOOK_ID, MAX_PAGES } from '../book/types.js'
 import { PICK } from './types.js'
+import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
+import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
 import type { Action, Circled, Lecture, Retell, Segment, Step, ToldLine } from './types.js'
 
@@ -27,6 +29,20 @@ const Angle = z.number().min(0).max(85)
 const Cell = z.string().trim().max(60)
 /** 行号、列号，从 1 数起。 */
 const Nth = z.number().int().min(1).max(12)
+
+/** 主图上的坐标：画布宽 100、高 70。线可以从外面伸进来一点。 */
+const Across = z.number().min(-10).max(FRAME.w + 10)
+const Down = z.number().min(-10).max(FRAME.h + 10)
+const PartSchema = z.strictObject({
+  id: Id, is: z.enum(['thing', 'box', 'block', 'shape', 'line', 'text', 'word']),
+  x: Across.optional(), y: Down.optional(), text: z.string().trim().min(1).max(40).optional(), note: z.string().trim().min(1).max(60).optional(),
+  look: z.enum(LOOKS).optional(), tone: z.enum(TONES).optional(), thing: z.enum(THINGS).optional(),
+  hands: z.number().int().min(1).max(6).optional(), turn: z.number().min(-360).max(360).optional(), on: Id.optional(), hand: z.number().int().min(1).max(6).optional(),
+  r: z.number().min(1).max(60).optional(), sides: z.number().int().min(3).max(12).optional(),
+  from: Id.optional(), to: Id.optional(), x2: Across.optional(), y2: Down.optional(), arrow: z.boolean().optional(), thick: z.boolean().optional(),
+  around: z.number().int().min(2).max(12).optional(), about: Id.optional(), by: Id.optional(), side: z.enum(SIDES).optional(),
+})
+const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.optional(), text: z.string().trim().min(1).max(40).optional(), note: z.string().trim().min(1).max(60).optional(), look: z.enum(LOOKS).optional(), tone: z.enum(TONES).optional(), r: z.number().min(1).max(60).optional() })
 
 export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
@@ -60,6 +76,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),
+  z.strictObject({ type: z.literal('scene'), id: Id, parts: z.array(PartSchema).min(1).max(MOST_PARTS), label: Label.optional() }),
+  z.strictObject({ type: z.literal('grow'), target: Id, add: z.array(PartSchema).max(MOST_PARTS).optional(), change: z.array(ChangeSchema).max(MOST_PARTS).optional(), spread: z.number().int().min(1).max(4).optional(), clear: z.boolean().optional() }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
 ]) satisfies z.ZodType<Action>
 
@@ -111,5 +129,5 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

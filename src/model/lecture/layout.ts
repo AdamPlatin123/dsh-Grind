@@ -38,7 +38,7 @@ export const NOTE_H = 15
 const NOTE_W = NOTE * 6.5
 const NOTE_GAP = 12
 
-const textWidth = (text: string, size: number): number =>
+export const textWidth = (text: string, size: number): number =>
   Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? size : size * 0.6), 0)
 
 /** 按宽度折行：先在空格和标点后面断，一个词自己就放不下时才从中间断。 */

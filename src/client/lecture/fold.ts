@@ -1,8 +1,9 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, LightAction, MarkAction,
-  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
+  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
+  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SceneAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
+import { grown } from '../../model/lecture/scene.js'
 import type { Beat } from './order.js'
 
 export interface At<T> { readonly action: T; readonly beat: number }
@@ -23,6 +24,8 @@ type Made =
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
+  /** 主图。`carried`：是从前面几段接过来的，`action` 里已经是接过来时的样子。前面那几段留着自己讲完时的样子。 */
+  | { readonly kind: 'scene'; readonly beat: number; readonly action: SceneAction; readonly grows: At<GrowAction>[]; readonly carried: boolean }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
@@ -62,6 +65,17 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
       case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
       case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break
+      case 'scene': item = { kind: 'scene', beat, action, grows: [], carried: false }; break
+      case 'grow': {
+        const here = group.items.find((one) => one.kind === 'scene' && one.action.id === action.target)
+        if (here?.kind === 'scene') { here.grows.push({ action, beat }); break }
+        if (target?.kind !== 'scene') break
+        const carried: Item = { kind: 'scene', beat, action: { ...target.action, parts: target.grows.reduce((parts, one) => grown(parts, one.action), target.action.parts) }, grows: [{ action, beat }], carried: true }
+        group.items.push(carried)
+        // 回答问题时在主图上多画的几笔，只留在那份回答里
+        if (group.kind === 'lesson') byId.set(action.target, carried)
+        break
+      }
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
       case 'mark': if (target?.kind === 'write' || target?.kind === 'page' || target?.kind === 'exam') target.marks.push({ action, beat }); break
       case 'cross':
@@ -87,6 +101,15 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
 /** 正在讲的这一步动的是哪样东西，画面要滚到它那里。 */
 export function focusBeat(beats: readonly Beat[], active: number): number {
   const action = beats[active]?.step.do
+  // 主图每一段接过来一张，画面跟着这一段里的那张
+  if (action?.type === 'grow') {
+    let at = active
+    for (let i = active; i >= 0 && beats[i]?.segment.id === beats[active]?.segment.id; i -= 1) {
+      const made = beats[i]?.step.do
+      if ((made?.type === 'grow' && made.target === action.target) || (made?.type === 'scene' && made.id === action.target)) at = i
+    }
+    return at
+  }
   if (action && 'target' in action) {
     const at = beats.findIndex(({ step }) => step.do && 'id' in step.do && step.do.id === action.target)
     if (at >= 0) return at
@@ -94,6 +117,7 @@ export function focusBeat(beats: readonly Beat[], active: number): number {
   for (let i = active; i >= 0; i -= 1) {
     const made = beats[i]?.step.do
     if (made && ('id' in made || made.type === 'ask')) return i
+    if (made?.type === 'grow' && i < active) return focusBeat(beats, i)
   }
   return -1
 }

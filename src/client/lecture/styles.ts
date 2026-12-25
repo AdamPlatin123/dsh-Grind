@@ -1,5 +1,6 @@
 /** 白板讲课的排版，只作用在 `.dt2-wb-` 类名上。颜色、按钮和导师小球在 `../ui/styles.ts`，外框在 `../layout/styles.ts`。 */
 import { UI_STYLES } from '../ui/styles.js'
+import { SCENE_STYLES } from './styles-scene.js'
 
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
@@ -377,4 +378,4 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
   .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
 `
-export const STYLES = UI_STYLES + BOARD_STYLES
+export const STYLES = UI_STYLES + BOARD_STYLES + SCENE_STYLES

@@ -33,6 +33,7 @@ import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
+import { SceneCard } from './scene.js'
 import { UnitView, WriteCard } from './write.js'
 
 export interface BoardProps extends EndProps {
@@ -67,29 +68,37 @@ const DESK_GAP = 18
 const DESK_PAD = 14
 const DESK_NATURAL = 430
 const DESK_WIDEST = 620
+/** 有主图的那一段，图占大一点的那一半。 */
+const MAIN_SHARE = 0.56
+/** 主图上面那一行标题留多高；底下控制条压住白板多少。 */
+const HEAD_ROOM = 72
+const DOCK_LAP = 56
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
-const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray'])
+const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
     const types = segment.steps.flatMap((step) => step.do?.type ?? [])
-    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
+    if (types.some((type) => FIGURES.has(type) || type === 'grow') && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
     else if (types.some((type) => type === 'page' || type === 'exam') && types.some((type) => type === 'write' || type === 'derive')) ids.add(segment.id)
   }
   return ids
 }
+/** 这一段里有没有主图。有的话，图那边只放它，别的都放字那边：它一直停在眼前，提问的时候也看得见。 */
+const hasMain = (beats: PlayerView['beats'], segmentId: string): boolean => beats.some(({ segment }) => segment.id === segmentId && segment.steps.some(({ do: action }) => action?.type === 'scene' || action?.type === 'grow'))
 /**
  * 分成两栏：按坐标画的图在一边，字在另一边；表格、条形图和时间线放哪边都行，哪边东西少就放哪边，不会一边很长一边空着。
  * 每一样只看排在它前面的，后面再讲多少，前面的都不会挪地方。
  */
-function pile(items: readonly Item[], drawn: boolean): { readonly notes: Item[]; readonly pictures: Item[] } {
+function pile(items: readonly Item[], drawn: boolean, main: boolean): { readonly notes: Item[]; readonly pictures: Item[] } {
   const [notes, pictures]: [Item[], Item[]] = [[], []]
+  if (main) { for (const item of items) (item.kind === 'scene' ? pictures : notes).push(item); return { notes, pictures } }
   // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
   for (const item of items) (item.kind === 'page' || item.kind === 'exam' ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   return { notes, pictures }
@@ -135,15 +144,24 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     const box = target.getBoundingClientRect()
     // 拿起笔的时候，眼前有东西就不动，一动要圈的地方就跑了；从结尾卡过来眼前是空的，才滑回刚讲的地方
     if (onCircle && box.bottom > el.getBoundingClientRect().top + el.clientHeight * 0.55) return
-    const top = el.scrollTop + box.top - el.getBoundingClientRect().top
     const spare = Math.max(24, (el.clientHeight - box.height) / 2.6)
     // 图停在右边一直看得见，画面就不用为它来回滚
     const pane = el.getBoundingClientRect()
     if (settled.current === width && target.closest('.dt2-wb-col-draw') && box.top >= pane.top && box.bottom <= pane.bottom - 20) return
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
-    el.scrollTo({ top: top - spare, behavior: jump ? 'auto' : 'smooth' })
-  }, [focus, view.active, follow, width])
+    // 这一段有主图：图和正讲的东西一起露出来。装不下时先保住正讲的，图能露多少露多少
+    const main = target.closest('.dt2-wb-group')?.querySelector('[data-main]')
+    const apart = main ? ((): number => {
+      const high = (main.closest('.dt2-wb-two') ?? main).getBoundingClientRect().top
+      const low = Math.max(box.bottom, high + main.getBoundingClientRect().height)
+      const space = el.clientHeight - DOCK_LAP
+      const spot = [HEAD_ROOM, 24].find((head) => low - Math.min(high, box.top) + head <= space)
+      return spot === undefined ? Math.min(box.top - 24, box.bottom - space) - pane.top : Math.min(high, box.top) - spot - pane.top
+    })() : box.top - pane.top - spare
+    el.scrollTo({ top: el.scrollTop + apart, behavior: jump ? 'auto' : 'smooth' })
+    // 轮到学习者时控制条会变高，得再让一让，别压住答题框
+  }, [focus, view.active, follow, width, view.phase === 'asking'])
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
   const phase = useRef(view.phase)
@@ -235,6 +253,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }
@@ -263,7 +282,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const at = view.beats[item.beat]?.key
     return (
-    <div key={item.beat} data-beat={item.beat} data-at={at} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
+    <div key={item.beat} data-beat={item.beat} data-at={at} data-main={item.kind === 'scene' ? '' : undefined} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
     )
   })
 
@@ -275,11 +294,14 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
           {desk ? laid(desk) : groups.map((group) => {
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
-            const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)
-            const piles = pile(group.items, view.beats.some(({ segment }) => segment.id === group.segmentId && segment.steps.some(({ do: action }) => action && FIGURES.has(action.type))))
+            const main = hasMain(view.beats, group.segmentId)
+            const both = width - inset - SPLIT_GAP
+            const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
+            const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
+            const piles = pile(group.items, view.beats.some(({ segment }) => segment.id === group.segmentId && segment.steps.some(({ do: action }) => action && FIGURES.has(action.type))), main)
             const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
             const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
-            const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, room)}</div>
+            const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, drawRoom)}</div>
             return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-dt2-wb-group={group.segmentId}>
               {group.kind === 'answer' && group.heading && (
@@ -296,7 +318,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                 </div>
               )}
               {two ? (
-                <div className="dt2-wb-two">{piles.pictures[0] === group.items[0] ? [pictures, notes] : [notes, pictures]}</div>
+                <div className="dt2-wb-two" style={main ? { gridTemplateColumns: piles.pictures[0] === group.items[0] ? `${drawRoom}px minmax(0, 1fr)` : `minmax(0, 1fr) ${drawRoom}px` } : undefined}>{piles.pictures[0] === group.items[0] ? [pictures, notes] : [notes, pictures]}</div>
               ) : items(group.items, room)}
             </section>
             )

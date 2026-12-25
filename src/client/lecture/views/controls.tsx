@@ -135,6 +135,9 @@ export function Controls(props: ControlsProps): ReactNode {
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
   const started = view.active >= 0
+  /** 这一段准备好的几句问话，问过的不再列。 */
+  const asked = new Set(view.beats.map(({ segment }) => segment.question))
+  const wonders = (view.beats.findLast(({ segment }, i) => i <= view.active && segment.kind === 'lesson')?.segment.wonder ?? []).filter((text) => !asked.has(text))
   const asking = phase === 'interrupted'
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
@@ -174,6 +177,10 @@ export function Controls(props: ControlsProps): ReactNode {
         </div>
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}
+      {/* 说不出该问什么的人，从这几句开口 */}
+      {!shared && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'asking' || phase === 'part-end') && (
+        <div className="dt2-wb-wonder" data-dt2-wb-wonder=""><span>{copy.wonder}</span>{wonders.map((text) => <button key={text} type="button" className="dt2-chip" disabled={busy} onClick={() => { if (!asking) player.interrupt(); void ask(text) }}><Line text={text} /></button>)}</div>
+      )}
       {asking && question === 'typing' && !circling && (
         <div className="dt2-wb-raise" data-dt2-wb-question="">
           {/* 说不清哪里没懂时，点一下就行 */}
