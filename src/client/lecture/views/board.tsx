@@ -138,7 +138,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   }
 
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => (
-    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}</div>
+    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}</div>
   ))
 
   return (
@@ -154,8 +154,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
             const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, room)}</div>
             return (
-            <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{copy.answerTag}</span>}
+            <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-dt2-wb-group={group.segmentId}>
+              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>}
               {group.heading && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}

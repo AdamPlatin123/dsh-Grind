@@ -366,7 +366,7 @@ export class LecturePlayer {
   /** 动作该在说到第几个字时开始。圈字等说到那几个字，稍微提前一点；其他动作一开口就动。 */
   #cue(): number {
     const action = this.#order[this.#active]?.step.do
-    if (action?.type !== 'mark') return 0
+    if (!action || !('snippet' in action) || action.snippet === undefined) return 0
     const said = this.#sentences.join('').toLowerCase()
     const at = said.indexOf(action.snippet.trim().toLowerCase())
     return at < 0 ? Math.floor(said.length * 0.25) : Math.max(0, at - 2)

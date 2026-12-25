@@ -21,6 +21,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
   z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
   z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']) }),
+  z.strictObject({ type: z.literal('cross'), target: Id, snippet: z.string().min(1).max(120).optional() }),
   z.strictObject({
     type: z.literal('diagram'), id: Id,
     nodes: z.array(z.strictObject({ id: Id, label: Label, row: z.number().int().min(0).max(5), col: z.number().int().min(0).max(5), value: Value.optional() })).min(2).max(12),
@@ -53,6 +54,8 @@ export const TeachArgsSchema = z.strictObject({
   steps: z.array(StepSchema).min(1).max(MAX_STEPS.lesson),
   last: z.boolean().optional(),
   replan: z.boolean().optional(),
+  /** 这份回应在更正之前讲错的地方。 */
+  correction: z.boolean().optional(),
   /** 这一段讲到这节课的第几个知识点，从 1 数起。 */
   covers: z.array(z.number().int().min(1).max(8)).max(8).optional(),
   /** 在一门课里时，这一段属于哪一节。 */
@@ -70,6 +73,6 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(),
+  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
   anchor: z.string().max(160).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), createdAt: z.string(),
 })

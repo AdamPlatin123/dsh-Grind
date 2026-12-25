@@ -3,6 +3,7 @@
  *
  * - 只收白板上真讲过的：贴成便签的、推出来的式子、对照表；一段里这些都没有，就收那段的第一条板书。
  * - 小测答错过的题也放进来。没听到的不提前露出来。
+ * - 导师更正时划掉的不收，收更正里写的那一份。
  */
 import type { LectureView, NoteStyle, Segment } from '../lecture/types.js'
 import type { CourseView, LessonView } from './types.js'
@@ -27,8 +28,9 @@ export interface LessonNotes {
 
 const PER_LESSON = 14
 
-function slipsOf({ id, steps }: Segment): Slip[] {
+function slipsOf({ id, steps }: Segment, crossed: ReadonlySet<string>): Slip[] {
   const all = steps.flatMap(({ do: action }): Slip[] => {
+    if (action && 'id' in action && crossed.has(action.id)) return []
     if (action?.type === 'write') return [{ kind: action.style ?? 'plain', text: action.text, part: id }]
     if (action?.type === 'derive') return [{ kind: 'derive', text: action.lines.map(({ tex, why }) => `$${tex}$${why ? `  ${why}` : ''}`).join('\n'), part: id }]
     if (action?.type === 'table' && (action.style ?? 'table') === 'table') return [{ kind: 'table', text: action.label ?? '', rows: action.rows, part: id }]
@@ -54,7 +56,9 @@ function missedOf({ quiz }: LessonView): MissedQuestion[] {
 export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {
   return view.lessons.flatMap((lesson, i) => {
     const lecture = lectureOf(lesson.id)
-    const slips = lecture ? heardParts(lesson, lecture).flatMap(slipsOf).slice(0, PER_LESSON) : []
+    const parts = lecture ? heardParts(lesson, lecture) : []
+    const crossed = new Set(parts.flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action?.type === 'cross' ? [action.target] : []))))
+    const slips = parts.flatMap((part) => slipsOf(part, crossed)).slice(0, PER_LESSON)
     const missed = missedOf(lesson)
     if (slips.length + missed.length === 0) return []
     return [{ id: lesson.id, no: i + 1, title: lesson.title, ...(lesson.unit ? { unit: lesson.unit } : {}), slips, missed }]

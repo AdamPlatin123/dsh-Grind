@@ -131,10 +131,13 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           ({ steps, dropped } = salvage(input))
         }
-        const { segment, view, discarded } = await store.addSegment(board, { kind: args.kind, title: args.title, steps, covers: args.covers, last: args.last === true, replan: args.replan === true })
+        // 导师划掉了东西，就算忘了说这是更正，也按更正算
+        const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
+        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
+          ...(segment.correction ? { correction: true } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown; their spoken lines were kept.' } : {}),
           ...(discarded.length ? { discarded } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),

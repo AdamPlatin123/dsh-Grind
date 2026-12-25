@@ -79,15 +79,16 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const { current } = progressOf(view)
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
-  const board = segments.filter((segment) => !segment.dropped)
-    .flatMap((segment) => segment.steps.flatMap(({ do: action }) => (action && 'id' in action ? [`${action.id} (${action.type})`] : [])))
+  const actions = segments.filter((segment) => !segment.dropped).flatMap((segment) => segment.steps.flatMap(({ do: action }) => action ?? []))
+  const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,
     `Learner background: ${lecture.background ?? 'not given'}`,
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     ...segments.map((s) => {
-      const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? 'answer' : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
+      const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
       const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
       return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${reply}`
     }),

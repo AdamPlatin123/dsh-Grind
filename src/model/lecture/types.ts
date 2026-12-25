@@ -6,6 +6,8 @@ export interface WriteAction { type: 'write'; id: string; text: string; style?: 
 export interface DeriveAction { type: 'derive'; id: string; lines: { tex: string; why?: string | undefined }[] }
 export type MarkStyle = 'circle' | 'highlight' | 'underline'
 export interface MarkAction { type: 'mark'; target: string; snippet: string; style: MarkStyle }
+/** 划掉板上讲错的东西。`snippet` 是便签里的几个字；不写就是整样都错了。 */
+export interface CrossAction { type: 'cross'; target: string; snippet?: string | undefined }
 export interface DiagramNode { id: string; label: string; row: number; col: number; value?: string | undefined }
 export interface DiagramEdge { from: string; to: string; label?: string | undefined }
 export interface DiagramAction { type: 'diagram'; id: string; nodes: DiagramNode[]; edges: DiagramEdge[] }
@@ -58,7 +60,7 @@ export interface Picture { readonly title: string; readonly by: string; readonly
 export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined }
 
 export type Action =
-  | WriteAction | DeriveAction | MarkAction | DiagramAction | SendAction | SetAction
+  | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | AskAction
 
@@ -83,6 +85,8 @@ export interface Segment {
   last?: boolean | undefined
   /** 学习者的提问改变了安排，这一段还没讲就作废了。 */
   dropped?: boolean | undefined
+  /** 这份 `answer` 是在更正之前讲错的地方。 */
+  correction?: boolean | undefined
   /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
   anchor?: string | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
@@ -113,12 +117,13 @@ export interface Lecture {
 export interface LectureView { lecture: Lecture; segments: Segment[] }
 export const stepKey = (segmentId: string, step: number): string => `${segmentId}:${step}`
 
-/** 存成文件、发给别人的一堂课。只有导师讲的，没有学习者的回答和对话编号。 */
+/** 存成文件、发给别人的一堂课。只有导师讲的，没有学习者的回答和对话编号。`fixes` 是讲到第几步时插进来的更正。 */
+export interface SharedPart extends Pick<Segment, 'title' | 'steps'> { readonly fixes?: readonly (Pick<Segment, 'title' | 'steps'> & { readonly step: number })[] | undefined }
 export interface SharedLesson {
   readonly v: 1
   readonly topic: string
   readonly locale: Locale
-  readonly parts: readonly Pick<Segment, 'title' | 'steps'>[]
+  readonly parts: readonly SharedPart[]
   /** 封面，`data:` 地址。 */
   readonly cover?: string | undefined
   readonly pictures: Readonly<Record<string, Picture>>

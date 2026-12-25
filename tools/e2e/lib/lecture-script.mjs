@@ -30,6 +30,15 @@ export const ANSWER = {
   ],
 }
 
+/** 学习者说「讲错了吧」时，假导师认个错：划掉几个字、划掉整张图、写上对的。 */
+export const FIX = {
+  kind: 'answer', title: '数据走了两趟，不是一趟', correction: true, steps: [
+    { say: '我从头核对了一遍，是我讲错了，这里不对。', do: { type: 'cross', target: 'steps', snippet: '数据' } },
+    { say: '这张图也画错了，先划掉。', do: { type: 'cross', target: 'bus' } },
+    { say: '对的写在这里。', do: { type: 'write', id: 'fixed', style: 'key', text: '对的是：**先回确认，再回数据**' } },
+  ],
+}
+
 // 第一次故意圈一个板书里没有的词，看插件会不会退回、导师能不能改对
 const broken = structuredClone(LESSON[0])
 broken.steps.find(({ do: action }) => action.type === 'mark').do.snippet = '指令'
@@ -50,6 +59,7 @@ export function decideLecture(messages, seq) {
   }
   if (results.some(result => result.includes('"ok":true'))) return { kind: 'text', text: '写在白板上了。' }
   if (ask.includes('请开始在白板上讲')) return teach(results.length === 0 ? broken : LESSON[0])
+  if (ask.startsWith('我打断一下') && ask.includes('讲错了')) return teach(FIX)
   if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)))
   if (/我的回答|先跳过|准备下一段/.test(ask)) return teach(LESSON[1])
   return { kind: 'text', text: '（假模型）收到。' }

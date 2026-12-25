@@ -1,5 +1,5 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
-import { ANSWER, LESSON } from './lecture-script.mjs'
+import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
 
 const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson', unit = '变化有多快') => ({ kind, title, goal, points, minutes, day, unit })
 const ASK = { questions: [
@@ -44,6 +44,7 @@ export function decideCourse(messages, seq) {
   if (done.length === 0) {
     if (said.startsWith('请按我的要求改')) return tool('course_plan', { note: '按你说的，第二天空出来。', lessons: routeIn(state).map((one) => ({ ...one, day: one.day === 2 ? 3 : one.day })) })
     if (said.includes('再出一份')) return tool('course_quiz', quiz(open, 2))
+    if (said.startsWith('我打断一下') && said.includes('讲错了')) return tool('whiteboard_teach', { ...FIX, lesson: open })
     if (said.startsWith('我打断一下')) return tool('whiteboard_teach', { ...JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)), lesson: open })
   }
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)

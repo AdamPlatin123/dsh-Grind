@@ -119,6 +119,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep, shared = false } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
+  const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
   const { phase } = view
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
@@ -160,7 +161,12 @@ export function Controls(props: ControlsProps): ReactNode {
       )}
       {asking && question === 'typing' && (
         <div className="dt2-wb-raise" data-dt2-wb-question="">
-          <AnswerRow autoFocus placeholder={copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={async (text) => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }}>
+          {/* 说不清哪里没懂时，点一下就行 */}
+          <div className="dt2-wb-ways">
+            {copy.ways.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void ask(text) }}>{label}</button>)}
+            <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.doubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void ask(copy.doubt[1]) }}><Icon name="alert" size={15} />{copy.doubt[0]}</button>
+          </div>
+          <AnswerRow autoFocus placeholder={copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={ask}>
             <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => player.resume()}>{copy.cancel}</button>
           </AnswerRow>
         </div>

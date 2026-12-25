@@ -9,7 +9,12 @@ const zh = {
   idle: '导师停下了，第一段课还没备好。原因一般写在对话里。', callAgain: '再叫一次导师', openChat: '看对话', askPrep: '请导师接着准备', preparingNext: '正在准备下一段…',
   ready: '第一段备好了，听不懂随时举手打断。', play: '开始听', withSound: '会出声', withoutSound: '静音，只看字幕', resumePlay: '接着讲', pause: '暂停', back: '上一步', skip: '下一步', nextPart: '接着讲下一段',
   interrupt: '举手提问', listening: '你说，我听着。', questionPlaceholder: '哪里没听懂？', send: '发送', cancel: '不问了', thinking: '导师正在想怎么回答…',
-  inChat: '导师没有在白板上回答，可能写在对话里了。', resume: '回到刚才讲到的地方', answerReady: '导师的回应准备好了，点播放就听。', opening: '正在打开…', answerTag: '导师的回应',
+  inChat: '导师没有在白板上回答，可能写在对话里了。', resume: '回到刚才讲到的地方',
+  ways: [
+    ['打个比方', '刚才这里没听懂。请打个比方，换个办法再讲一遍。'], ['举个例子', '请给刚才这里举一个具体的例子。'], ['画给我看', '请把刚才这里画出来给我看。'],
+    ['讲简单点', '刚才这里有点难，请讲得再简单一点。'], ['讲深一点', '刚才这里我懂了，想听得再深一点。'],
+  ] as readonly (readonly [string, string])[],
+  doubt: ['这里讲错了吧？', '刚才这里好像讲错了。请从头核对一遍，再告诉我对不对。'] as readonly [string, string], fixTag: '导师的更正', crossed: '这里讲错了，看更正', answerReady: '导师的回应准备好了，点播放就听。', opening: '正在打开…', answerTag: '导师的回应',
   askTag: '想一想', replyPlaceholder: '写下你的回答', replyInstead: '或者用自己的话说', submit: '回答', skipAsk: '先跳过', skipped: '这题跳过了', yourAnswer: '你的回答：', askFirst: '轮到你了。在上面选一个，或者自己写。',
   hearAgain: '从这一段再听一遍',
   stickers: { key: '记住这一句', example: '看个例子', careful: '容易错' }, plane: '坐标平面', area: (size: string) => `面积 ${size}`, slope: (value: string) => `斜率 ${value}`, dragHint: '自己拖拖看', dragReset: '恢复原样',
@@ -26,7 +31,7 @@ const zh = {
   sharedNote: '接下来，导师回应的是当时那位同学的回答。',
   noVoice: '现在用不了语音，先用字幕讲。', follow: '回到正在讲的地方',
   part: (n: number, step: number, total: number) => `第 ${n} 段 ${step}/${total}`, failed: '没有成功，请再试一次。', loadFailed: '白板没打开', loadFailedHint: '讲过的内容都还在，再试一次就好。', retry: '重试',
-  card: (title: string) => `写在白板上了：${title}`, cardAnswer: (title: string) => `在白板上回答你：${title}`, cardBusy: '正在写板书…', cardFailed: '这段板书写得不对，导师正在重写', openBoard: '去白板看',
+  card: (title: string) => `写在白板上了：${title}`, cardAnswer: (title: string) => `在白板上回答你：${title}`, cardFix: (title: string) => `在白板上更正了：${title}`, cardBusy: '正在写板书…', cardFailed: '这段板书写得不对，导师正在重写', openBoard: '去白板看',
 }
 export type Copy = typeof zh
 const en: Copy = {
@@ -37,7 +42,12 @@ const en: Copy = {
   idle: 'The tutor stopped before the first part was ready. The chat usually says why.', callAgain: 'Call the tutor again', openChat: 'Show chat', askPrep: 'Ask for the next part', preparingNext: 'Preparing the next part…',
   ready: 'The first part is ready. Raise your hand whenever you are lost.', play: 'Start listening', withSound: 'Sound is on', withoutSound: 'Muted, captions only', resumePlay: 'Continue', pause: 'Pause', back: 'Previous step', skip: 'Next step', nextPart: 'Continue to the next part',
   interrupt: 'Raise hand', listening: 'Go ahead, I’m listening.', questionPlaceholder: 'What was unclear?', send: 'Send', cancel: 'Never mind', thinking: 'The tutor is thinking…',
-  inChat: 'The tutor did not answer on the board. The answer may be in the chat.', resume: 'Back to where we stopped', answerReady: 'The tutor’s reply is ready. Press play to hear it.', opening: 'Opening…', answerTag: 'Your tutor responds',
+  inChat: 'The tutor did not answer on the board. The answer may be in the chat.', resume: 'Back to where we stopped',
+  ways: [
+    ['Use a comparison', 'I did not follow that. Please explain it another way, with a comparison.'], ['Give an example', 'Please give a concrete example of that.'], ['Draw it', 'Please draw that for me.'],
+    ['Make it simpler', 'That was hard to follow. Please make it simpler.'], ['Go deeper', 'I understood that. Please go deeper.'],
+  ],
+  doubt: ['Is this wrong?', 'I think that may be wrong. Please check it from the start and tell me whether it is right.'], fixTag: 'Correction from your tutor', crossed: 'This was wrong. See the correction.', answerReady: 'The tutor’s reply is ready. Press play to hear it.', opening: 'Opening…', answerTag: 'Your tutor responds',
   askTag: 'Think about it', replyPlaceholder: 'Write your answer', replyInstead: 'Or say it in your own words', submit: 'Answer', skipAsk: 'Skip', skipped: 'Skipped', yourAnswer: 'Your answer: ', askFirst: 'Your turn. Pick one above, or write your own.',
   hearAgain: 'Hear it again from here',
   stickers: { key: 'Keep this', example: 'Example', careful: 'Watch out' }, plane: 'Coordinate plane', area: (size) => `area ${size}`, slope: (value) => `slope ${value}`, dragHint: 'Drag it yourself', dragReset: 'Reset',
@@ -54,7 +64,7 @@ const en: Copy = {
   sharedNote: 'Next, the tutor responds to the answer given by the original learner.',
   noVoice: 'Speech is not available right now, so the lesson uses captions.', follow: 'Back to the current step',
   part: (n, step, total) => `Part ${n} ${step}/${total}`, failed: 'That did not work. Please try again.', loadFailed: 'The board did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
-  card: (title) => `On the board: ${title}`, cardAnswer: (title) => `Answered on the board: ${title}`, cardBusy: 'Writing on the board…', cardFailed: 'This part had mistakes; the tutor is rewriting it', openBoard: 'Open the whiteboard',
+  card: (title) => `On the board: ${title}`, cardAnswer: (title) => `Answered on the board: ${title}`, cardFix: (title) => `Corrected on the board: ${title}`, cardBusy: 'Writing on the board…', cardFailed: 'This part had mistakes; the tutor is rewriting it', openBoard: 'Open the whiteboard',
 }
 
 export { useLocale }

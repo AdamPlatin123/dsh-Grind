@@ -37,7 +37,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
       return count * clamp((spokenMs * 0.85) / count, 16, 70)
     }
     case 'derive': return clamp(spokenMs * 0.85, action.lines.length * 700, action.lines.length * 2400)
-    case 'mark': return 750
+    case 'mark': case 'cross': return 750
     case 'diagram': return clamp(action.nodes.length * 320 + action.edges.length * 260, 900, 4200)
     case 'send': return 1500
     case 'set': return 700

@@ -76,6 +76,15 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       }
       break
     }
+    case 'cross': {
+      if (action.snippet === undefined) {
+        if (!known.has(action.target)) issues.push(`target "${action.target}" is not on the board; available: ${listed(known.keys())}`)
+        break
+      }
+      const target = find(action.target, 'write')
+      if (target && !findSnippet(unitsOf(parseInk(target.text)), action.snippet)) issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from: ${JSON.stringify(target.text)}`)
+      break
+    }
     case 'diagram': {
       const ids = new Set<string>()
       const cells = new Map<string, string>()

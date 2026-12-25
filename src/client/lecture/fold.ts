@@ -1,13 +1,15 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AreaAction, AskAction, BarsAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
+  Action, AreaAction, AskAction, BarsAction, CrossAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
   PictureAction, PlaneAction, PlotAction, PointAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
 export interface At<T> { readonly action: T; readonly beat: number }
-export type Item =
-  | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction>[] }
+/** `crossed`：导师发现整样都讲错了，在第几拍把它划掉。 */
+export type Item = Made & { crossed?: number }
+type Made =
+  | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
   | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly CurveAction[] }
   | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction }
@@ -19,7 +21,7 @@ export type Item =
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
-export interface Group { readonly key: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly items: Item[] }
+export interface Group { readonly key: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly correction: boolean; readonly items: Item[] }
 
 export function foldBoard(beats: readonly Beat[]): Group[] {
   const groups: Group[] = []
@@ -28,7 +30,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
   beats.forEach(({ segment, step, key }, beat) => {
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
-      group = { key, segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), items: [] }
+      group = { key, segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
       titled.add(segment.id)
       groups.push(group)
     }
@@ -51,6 +53,10 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
       case 'mark': if (target?.kind === 'write') target.marks.push({ action, beat }); break
+      case 'cross':
+        if (action.snippet !== undefined && target?.kind === 'write') target.marks.push({ action, beat })
+        else if (action.snippet === undefined && target) target.crossed = beat
+        break
       case 'send': if (target?.kind === 'diagram') target.sends.push({ action, beat }); break
       case 'set': if (target?.kind === 'diagram') target.sets.push({ action, beat }); break
       case 'point': if (target?.kind === 'plot') target.points.push({ action, beat }); break

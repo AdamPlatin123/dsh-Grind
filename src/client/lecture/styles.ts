@@ -44,7 +44,12 @@ export const BOARD_STYLES = `
 .dt2-wb-group-answer { gap: 14px; padding: 20px 24px 22px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
 .dt2-wb-group-answer .dt2-wb-title { font-size: 1.1em; }
 .dt2-wb-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--dt2-accent-ink); font-family: var(--dsw-font-family, system-ui); font-size: 13px; font-weight: 600; }
-.dt2-wb-item { min-width: 0; }
+.dt2-wb-item { position: relative; min-width: 0; }
+/* 导师更正时整样划掉：淡下去，上面让出一行贴张小条，不盖住内容 */
+.dt2-wb-item { transition: padding-top 320ms var(--dt2-out); } .dt2-wb-item[data-crossed] { padding-top: 36px; }
+.dt2-wb-item > :first-child { transition: opacity 400ms; } .dt2-wb-item[data-crossed] > :first-child { opacity: 0.38; }
+.dt2-wb-crossed { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); font-family: var(--dsw-font-family, system-ui); font-size: 12px; font-weight: 600; line-height: 1.5; animation: dt2-arrive 320ms var(--dt2-spring) both; }
+.dt2-wb-group-answer[data-fix] .dt2-wb-tag { color: var(--dt2-coral-ink); }
 
 .dt2-wb-note { position: relative; line-height: 1.85; }
 .dt2-wb-line { position: relative; display: flex; gap: 12px; }
@@ -174,6 +179,10 @@ export const BOARD_STYLES = `
 .dt2-wb-say { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 4px; }
 .dt2-wb-caption { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; text-wrap: pretty; }
 .dt2-wb-caption[data-quiet] { color: var(--dt2-muted); }
+.dt2-wb-ways { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 4px 10px; }
+.dt2-wb-ways .dt2-chip { min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; }
+.dt2-wb-ways .dt2-wb-doubt { background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); }
+.dt2-wb-ways .dt2-wb-doubt:hover { background: color-mix(in srgb, var(--dt2-coral) 22%, transparent); color: var(--dt2-coral-ink); }
 .dt2-wb-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 4px; }
 .dt2-wb-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
 .dt2-wb-count { padding-left: 4px; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }

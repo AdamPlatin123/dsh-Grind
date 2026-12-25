@@ -3,6 +3,7 @@
  *
  * - 文件里有三样：讲课的内容、用到的图片、播放器（`lib/share.js`，和白板是同一套组件）。不联网，双击就开。
  * - 只放导师讲的课。学习者的回答、举手问的话和导师对它的回应、对话编号、时间，都不写进去。
+ * - 只有一种回应要带上：导师发现讲错了的更正。不带的话，发给别人的就还是错的那一份。
  * - 内容是模型写的，按数据放进去，不当程序跑：页面只许运行这一份播放器（按指纹认），不许连网。
  */
 import { createHash } from 'node:crypto'
@@ -11,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import { SAFE_KEY } from '../../model/lecture/schema.js'
-import type { LectureView, Picture, SharedLesson } from '../../model/lecture/types.js'
+import type { LectureView, Picture, Segment, SharedLesson } from '../../model/lecture/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
 import type { Pictures } from './pictures.js'
@@ -34,10 +35,34 @@ async function bodyOf(req: IncomingMessage): Promise<z.infer<typeof Body> | unde
   try { return Body.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8'))).data } catch { return undefined }
 }
 
+/** 每份更正放在哪段课的第几步后面。更正的是课里的东西才算；只是更正某次单独的回答，别人没看过那次回答，就不带。 */
+function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map<Segment, { host: string; step: number }> {
+  const byId = new Map(segments.map((segment) => [segment.id, segment]))
+  const taught = new Set(lessons.flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action && 'id' in action ? [action.id] : []))))
+  const told = new Set(lessons.map(({ id }) => id))
+  const out = new Map<Segment, { host: string; step: number }>()
+  for (const fix of [...segments].sort((a, b) => a.seq - b.seq)) {
+    if (!fix.correction || fix.dropped || fix.anchor === undefined) continue
+    let [host = '', step = '0'] = fix.anchor.split(':')
+    if (!told.has(host) && !fix.steps.some(({ do: action }) => action && 'target' in action && taught.has(action.target))) continue
+    // 在听另一份回应时提出来的，顺着找回原来那段课
+    for (let hop = 0; byId.get(host)?.kind === 'answer' && hop <= segments.length; hop += 1) [host = '', step = '0'] = (byId.get(host)?.anchor ?? '').split(':')
+    if (!lessons.some(({ id }) => id === host)) continue
+    out.set(fix, { host, step: Number(step) })
+    told.add(fix.id)
+  }
+  return out
+}
+
 /** 能给别人看的那部分。 */
 export async function sharedOf({ lecture, segments }: LectureView, pictures: Pick<Pictures, 'read'>): Promise<SharedLesson> {
-  const parts = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped).map(({ title, steps }) => ({ title, steps }))
-  const picks = parts.flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
+  const lessons = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped)
+  const fixed = [...fixesOf(segments, lessons)]
+  const parts = lessons.map(({ id, title, steps }) => {
+    const fixes = fixed.flatMap(([fix, { host, step }]) => (host === id ? [{ step, title: fix.title, steps: fix.steps }] : []))
+    return { title, steps, ...(fixes.length > 0 ? { fixes } : {}) }
+  })
+  const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}
   for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture }
   return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept }

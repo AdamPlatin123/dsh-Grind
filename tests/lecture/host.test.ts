@@ -85,6 +85,16 @@ describe('宿主端', () => {
     const part = { kind: 'lesson', title: '看图', steps: [{ say: '先看这张照片。', do: { type: 'picture', id: 'f1', pick: 'p0123456789-960x640' } }, { say: '再写一句。', do: { type: 'write', id: 'n1', text: '记住它' } }] }
     await expect(teach(part)).rejects.toThrow(/unknown/)
   })
+  it('更正：划掉了东西就算更正，普通回答和讲课不算', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    await teach({ kind: 'lesson', title: '烧水', correction: true, steps: [{ say: '水九十度烧开。', do: { type: 'write', id: 'rule', text: '水 90 度烧开' } }] })
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: 's1', step: 0 } })
+    const right = { say: '对的是这个。', do: { type: 'write', id: 'right', text: '水 100 度烧开' } }
+    expect(await teach({ kind: 'answer', title: '我讲错了', steps: [{ say: '这里错了。', do: { type: 'cross', target: 'rule', snippet: '90 度' } }, right] })).toMatchObject({ ok: true, correction: true })
+    expect(await teach({ kind: 'answer', title: '没讲错', steps: [{ say: '再算一遍，没有错。' }] })).not.toHaveProperty('correction')
+    expect(store.need('sess-1').segments.map(({ correction }) => correction)).toEqual([undefined, true, undefined])
+  })
   it('没登录一律拒绝；坏输入、未知路径、重复开课各有明确的错误', async () => {
     const { call } = await host()
     expect((await call('/start', start, null)).status).toBe(401)

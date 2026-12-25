@@ -27,7 +27,7 @@ export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly 
   let label = copy.cardBusy
   if (phase === 'result') {
     const title = String(result?.title ?? '')
-    label = result?.ok !== true ? copy.cardFailed : result.kind === 'answer' ? copy.cardAnswer(title) : copy.card(title)
+    label = result?.ok !== true ? copy.cardFailed : result.correction === true ? copy.cardFix(title) : result.kind === 'answer' ? copy.cardAnswer(title) : copy.card(title)
   }
   return (
     <div className="dt2-wb-toolcard" data-dt2-wb-toolcard={result?.ok === true ? 'ok' : phase === 'result' ? 'rejected' : 'busy'}>

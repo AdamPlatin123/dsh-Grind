@@ -7,7 +7,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 
 import { findSnippet, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
-import type { MarkAction, NoteStyle } from '../../../model/lecture/types.js'
+import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/types.js'
 import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
@@ -59,6 +59,9 @@ function measure(root: HTMLElement, from: number, to: number): Box[] {
   return lines.map(({ l, t, r, b }) => ({ x: l - origin.left, y: t - origin.top, w: r - l, h: b - t }))
 }
 
+/** 划掉：从字的中间横着拉一笔，手一抖稍微有点斜。 */
+const strikePath = ({ x, y, w, h }: Box): string => `M${x - 4} ${y + h * 0.6}q${w * 0.28} ${-h * 0.14} ${w * 0.52} ${-h * 0.04}T${x + w + 5} ${y + h * 0.48}`
+
 /** 手画的圈：绕一圈多一点，半径慢慢变，首尾不完全接上。 */
 export function loopPath({ x, y, w, h }: Box): string {
   const [cx, cy, rx, ry] = [x + w / 2, y + h / 2, w / 2 + 5, h / 2 + 3]
@@ -70,11 +73,12 @@ export function loopPath({ x, y, w, h }: Box): string {
   return `M${points.join('L')}`
 }
 
-function Mark({ mark, boxes, player }: { readonly mark: At<MarkAction>; readonly boxes: readonly Box[]; readonly player: LecturePlayer }): ReactNode {
+function Mark({ mark, boxes, player }: { readonly mark: At<MarkAction | CrossAction>; readonly boxes: readonly Box[]; readonly player: LecturePlayer }): ReactNode {
   const p = ease(useProgress(player, mark.beat))
   if (p === 0) return null
   return boxes.map((box, i) => {
     const part = Math.min(1, Math.max(0, p * boxes.length - i))
+    if (mark.action.type === 'cross') return <path key={i} className="dt2-wb-stroke" d={strikePath(box)} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - part} />
     if (mark.action.style === 'highlight') return <rect key={i} className="dt2-wb-hl" x={box.x - 2} y={box.y} width={(box.w + 4) * part} height={box.h} rx={3} />
     const d = mark.action.style === 'circle' ? loopPath(box) : `M${box.x - 1} ${box.y + box.h + 1}q${box.w / 2} 3 ${box.w + 2} -0.5`
     return <path key={i} className="dt2-wb-stroke" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - part} />
@@ -141,7 +145,7 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
     const el = root.current
     if (!el) return
     setBoxes(marks.map(({ action }) => {
-      const found = findSnippet(units, action.snippet)
+      const found = findSnippet(units, action.snippet ?? '')
       return found ? measure(el, found.from, found.to) : []
     }))
     // marks 每次重算画面都是新数组，用 markKey 判断内容有没有变
