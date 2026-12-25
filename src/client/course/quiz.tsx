@@ -6,6 +6,7 @@ import type { CourseView, LessonView, QuizItem, QuizView } from '../../model/cou
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
+import { LikeThis } from './from-exam.js'
 import { Waiting } from './parts.js'
 import { QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, openLesson, requestQuiz, showRoute, showTab, useCourse } from './state.js'
@@ -51,6 +52,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
                 {!right && <p className="dt2-muted"><s>{item.chosen === null || item.chosen === undefined ? copy.unsure : <Line text={item.options[item.chosen] ?? ''} />}</s></p>}
                 <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
                 <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
+                <LikeThis like={item.like} exam={view.course.exam} />
                 {!right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
               </div>
             </li>
@@ -96,7 +98,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const item = quiz.items[at]!
   return (
     <div className="dt2-cq" data-dt2-course="quiz">
-      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
+      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} after={<LikeThis like={item.like} exam={view.course.exam} />} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
     </div>
   )
 }

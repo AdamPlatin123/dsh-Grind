@@ -10,6 +10,7 @@ import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
 import { Check } from './check.js'
 import { Notes } from './notes.js'
+import { Piles } from './piles.js'
 import { Quiz } from './quiz.js'
 import { Route } from './route.js'
 import { Setup } from './setup.js'
@@ -70,8 +71,10 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
   const page = (): ReactNode => {
     if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : <Opening say={copy.opening} />
     if (state.heading) return <Opening say={copy.opening} />
+    if (view.phase === 'picking') return <Piles view={view} />
     if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
+    if (state.piles && view.course.exam?.topics) return <Piles view={view} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} />
   }
   return (

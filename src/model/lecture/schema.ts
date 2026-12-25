@@ -54,6 +54,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
   z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
   z.strictObject({ type: z.literal('page'), id: Id, book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]'), page: z.number().int().min(1).max(MAX_PAGES), focus: z.string().trim().min(1).max(120).optional(), label: z.string().trim().max(60).optional() }),
+  // 在哪几块、叫什么由程序填，导师写了也不算
+  z.strictObject({ type: z.literal('exam'), id: Id, q: z.string().regex(/^[a-z]\d{1,3}$/, 'must be the id of a question in the past papers, such as "a12"'), book: z.string().regex(BOOK_ID).optional(), label: z.string().trim().max(60).optional(), cuts: z.array(z.object({ page: z.number().int().min(1).max(MAX_PAGES), x: z.number(), y: z.number(), w: z.number(), h: z.number(), low: z.number().optional() })).max(12).optional() }),
   z.strictObject({ type: z.literal('molecule'), id: Id, formula: z.enum(['H2O', 'CO2', 'H2S', 'SO2', 'NO2', 'O3']), show: Show.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),

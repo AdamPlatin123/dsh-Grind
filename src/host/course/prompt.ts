@@ -4,7 +4,7 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { courseHint, courseSummary } from '../../model/course/guide.js'
 import { lessonKey, localDay } from '../../model/course/types.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { BOOK_PROTOCOL } from '../book/protocol.js'
+import { BOOK_PROTOCOL, EXAM_PROTOCOL } from '../book/protocol.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
 import { COURSE_PROTOCOL } from './protocol.js'
@@ -30,7 +30,7 @@ export function registerCoursePrompt(
     name: 'learning-course:protocol', order: 655, interpolate: false,
     text: (assembly) => {
       const id = idOf(assembly)
-      return id === undefined ? '' : [COURSE_PROTOCOL, ...(store.view(id)?.course.books ? [BOOK_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      return id === undefined ? '' : [COURSE_PROTOCOL, ...(store.view(id)?.course.books ? [BOOK_PROTOCOL] : []), ...(store.view(id)?.course.exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

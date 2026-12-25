@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
 import { useBookText } from '../book/text.js'
-import { trayState, useTray } from '../book/tray.js'
+import { examsIn, trayState, useTray } from '../book/tray.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -34,6 +34,9 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const papers = trayState(tray)
   // 带了资料可以不写题目，照着资料学；资料还没读好、章节还没勾，就先不能开始
   const ready = papers === 'none' ? draft.topic.trim() !== '' : papers === 'ready'
+  // 放了往年卷子，多半是要备考；他自己挑过学法就不动
+  const exams = examsIn(tray).length > 0
+  useEffect(() => { if (exams && !draft.chosen && draft.kind !== 'review') editDraft({ kind: 'review' }) }, [exams])
   const { source } = draft
   const form = useRef<HTMLFormElement | null>(null)
   // 带着材料过来的，直接看到填好的这一块
@@ -57,14 +60,14 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           </p>
         )}
         <div className="dt2-composer-ask">
-          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
+          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'wait' ? paper.wait : papers === 'pick' ? paper.pick : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
         <PaperPicker />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">
-              <input type="radio" name="kind" value={kind} checked={draft.kind === kind} onChange={() => editDraft({ kind })} />
+              <input type="radio" name="kind" value={kind} checked={draft.kind === kind} onChange={() => editDraft({ kind, chosen: true })} />
               <Icon name={KIND_ICONS[kind]} size={20} />
               <span><b>{course.kinds[kind]}</b><small>{course.kindHints[kind]}</small></span>
             </label>

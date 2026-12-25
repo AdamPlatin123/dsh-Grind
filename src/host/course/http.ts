@@ -4,13 +4,15 @@ import { z } from 'zod'
 
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
 import type { LessonNotes } from '../../model/course/notes.js'
-import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, LessonId, PicksSchema, SourceSchema } from '../../model/course/schema.js'
+import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
 import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
 import type { CourseView, PauseView } from '../../model/course/types.js'
 import { LocaleSchema, SAFE_KEY } from '../../model/schema.js'
 import { countPages, mergeSpans, pageName } from '../../model/book/types.js'
 import type { CourseBook, Span } from '../../model/book/types.js'
+import { pilesOf } from '../../model/book/exam.js'
+import type { CourseExam } from '../../model/book/exam.js'
 import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import { guarded } from '../trust-fence.js'
@@ -33,14 +35,17 @@ export interface CourseHttpDeps {
   /** 用题目给还没有名字的对话起名。 */
   readonly name: (sessionId: string, topic: string) => void
   /** 照编号找出学习者带来的资料。有一份不见了就是 undefined。 */
+  readonly exam?: (ids: readonly string[]) => Promise<CourseExam | undefined>
   readonly books?: (wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[] }[]) => Promise<CourseBook[] | undefined>
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
-const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional() })
+const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
 const Basics = Session.extend({ answers: BasicsSchema })
 const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(ANSWER_MAX * 2).nullable()).min(1).max(5) })
+const Pick = Session.extend({ topics: z.array(TopicId).min(1).max(24) })
+const Move = Session.extend({ question: QuestionId, from: TopicId.optional(), to: TopicId.optional() })
 const Edit = Session.extend({ rev: z.number().int().positive(), lessons: EditSchema })
 const Request = Session.extend({ request: z.string().trim().min(1).max(500) })
 const Confirm = Session.extend({ rev: z.number().int().positive(), today: DaySchema })
@@ -79,6 +84,14 @@ const brought = (view: CourseView): string => (view.course.books ?? []).map((boo
   const pages = mergeSpans(book.picks).map(([from, to]) => pageName(book, from, to, view.course.locale))
   return say(view, `\n\n我带了资料《${book.name}》，${all ? '整份都要学' : `要学${pages.join('、')}`}。`, `\n\nI brought ${JSON.stringify(book.name)} and want to study ${all ? 'all of it' : pages.join(', ')}.`)
 }).join('')
+/** 带来的往年卷子，和请导师先做的事。 */
+function broughtPapers(view: CourseView): string {
+  const { exam } = view.course
+  if (!exam) return ''
+  const [papers, count] = [exam.papers.length, exam.papers.reduce((sum, { questions }) => sum + questions.length, 0)]
+  return say(view, `\n\n我带了 ${papers} 张往年卷子：${exam.papers.map(({ name }) => `《${name}》`).join('、')}，一共认出 ${count} 道题。先不用出题问我，请把这些题按考点分一分，我来挑要复习哪些。`,
+    `\n\nI brought ${papers} past exam ${papers === 1 ? 'paper' : 'papers'}: ${exam.papers.map(({ name }) => JSON.stringify(name)).join(', ')}, with ${count} questions found. No questions for me yet: please sort them into topics, and I will choose what to review.`)
+}
 /** 停下来的一处，用学习者自己的话说。 */
 const placeText = (view: CourseView, { kind, what, said, during }: PauseView): string => (kind === 'told' ? say(view, `我自己讲的时候说「${what}」，没讲清。${said}`, `When I explained it I said “${what}”, which was not clear. ${said}`)
   : kind === 'left' ? say(view, `我自己讲的时候漏了「${what}」。${said}`, `When I explained it I left out “${what}”. ${said}`) : kind === 'guess'
@@ -86,7 +99,7 @@ const placeText = (view: CourseView, { kind, what, said, during }: PauseView): s
   : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const
 
-export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books }: CourseHttpDeps): ReturnType<typeof guarded> {
+export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> =>
     ({ ok: true, view: store.view(sessionId) ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ...extra })
@@ -119,13 +132,15 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
 
   const routes: Record<string, (body: unknown) => Promise<Record<string, unknown>>> = {
     '/start': async (body) => {
-      const { source, books: wanted, ...input } = Start.parse(body)
+      const { source, books: wanted, exams, ...input } = Start.parse(body)
+      const papers = exams && await exam?.(exams)
+      if (exams && !papers) throw new CourseError('not-found', 'a past paper is no longer on this computer')
       const own = wanted && await books?.(wanted)
       if (wanted && !own) throw new CourseError('not-found', 'a material is no longer on this computer')
-      const view = await store.start({ ...input, ...(own ? { books: own } : {}), ...(source ? { source: source.kind === 'file' ? source : { kind: source.kind, name: source.name } } : {}) })
+      const view = await store.start({ ...input, ...(own ? { books: own } : {}), ...(papers ? { exam: papers } : {}), ...(source ? { source: source.kind === 'file' ? source : { kind: source.kind, name: source.name } } : {}) })
       const [zh, en] = KIND_NAMES[input.kind]
       name(input.sessionId, input.topic)
-      return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。先出几道选择题，问清楚我的情况吧。`, `I want to learn "${input.topic}" and ${en}. Please start with a few multiple-choice questions about where I am.`) + brought(view) + material(view, source)))
+      return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`) + brought(view) + broughtPapers(view) + material(view, source)))
     },
     '/basics': async (body) => {
       const { sessionId, answers } = Basics.parse(body)
@@ -134,6 +149,20 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     '/answers': async (body) => {
       const { sessionId, roundId, answers } = Answers.parse(body)
       return reply(sessionId, planIfReady(await store.answerRound(sessionId, roundId, answers)))
+    },
+    /** 挑好要复习哪几摞，就请导师排课。 */
+    '/exam/pick': async (body) => {
+      const { sessionId, topics } = Pick.parse(body)
+      const before = store.need(sessionId).course.plan !== undefined
+      const view = await store.pickTopics(sessionId, topics)
+      const [own, rest] = [true, false].map((want) => pilesOf(view.course.exam!).filter(({ picked }) => picked === want)) as [ReturnType<typeof pilesOf>, ReturnType<typeof pilesOf>]
+      const names = (list: ReturnType<typeof pilesOf>, times: boolean): string => list.map(({ topic, times: n }) => say(view, `「${topic.name}」${times ? `（考过 ${n} 次）` : ''}`, `"${topic.name}"${times ? ` (${n} times)` : ''}`)).join(say(view, '、', ', '))
+      return reply(sessionId, wake(sessionId, say(view, `我挑好了，要复习：${names(own, true)}。${rest.length ? `先不管：${names(rest, false)}。` : ''}${before ? '请照着改课程路线，上过的不动。' : '请先排考得多的，给我排课。'}`, `I have chosen. Review: ${names(own, true)}.${rest.length ? ` Leave out: ${names(rest, false)}.` : ''} ${before ? 'Please change the course route to match, and leave finished lessons as they are.' : 'Please plan the course, the most frequent ones first.'}`)))
+    },
+    '/exam/move': async (body) => {
+      const { sessionId, question, from, to } = Move.parse(body)
+      await store.moveQuestion(sessionId, question, from, to)
+      return reply(sessionId)
     },
     '/plan/edit': async (body) => {
       const { sessionId, rev, lessons } = Edit.parse(body)

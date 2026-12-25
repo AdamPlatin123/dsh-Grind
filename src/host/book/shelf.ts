@@ -11,7 +11,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
+import { splitExam } from '../../model/book/split.js'
 import { BOOK_ID } from '../../model/book/types.js'
+import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage } from '../../model/book/types.js'
 import type { Office, OfficeKind } from './office.js'
 import { readPdf } from './read.js'
@@ -83,7 +85,7 @@ export class Books {
     const shift = kind === 'slides' ? undefined : shiftOf(pages, labels)
     const book: Book = {
       v: 1, id, name: name.replace(/[\p{Cc}]/gu, '').trim().slice(0, 200) || id, kind, pages: pages.length, ...(shift === undefined ? {} : { shift }),
-      chapters: chaptersOf(pages, marks, kind, shift), blank, tall: Math.round((pages[0]!.h / pages[0]!.w) * 1000) / 1000, addedAt: new Date().toISOString(),
+      chapters: chaptersOf(pages, marks, kind, shift), blank, tall: Math.round((pages[0]!.h / pages[0]!.w) * 1000) / 1000, exam: splitExam(pages, name), addedAt: new Date().toISOString(),
     }
     // 先写在旁边，写完再换过去，中途断了不会留下半本
     const draft = join(this.dir, `.${id}-${process.pid}-${Date.now()}`)
@@ -110,6 +112,11 @@ export class Books {
 
   async get(id: string): Promise<Book | undefined> { return (await this.#pages(id))?.book }
   async page(id: string, no: number): Promise<BookPage | undefined> { return (await this.#pages(id))?.pages[no - 1] }
+  /** 这一份里的题。`extra`：导师指出来的、程序没认出来的几题从哪张哪行开始。 */
+  async exam(id: string, extra: readonly (readonly [page: number, line: number])[] = []): Promise<FoundExam | undefined> {
+    const own = await this.#pages(id)
+    return own && splitExam(own.pages, own.book.name, extra)
+  }
 
   #pages(id: string): Promise<{ readonly book: Book; readonly pages: readonly BookPage[] } | undefined> {
     if (!BOOK_ID.test(id)) return Promise.resolve(undefined)

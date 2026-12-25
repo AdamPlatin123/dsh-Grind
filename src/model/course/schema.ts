@@ -1,6 +1,8 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod'
 
+import { MAX_PAPERS } from '../book/exam.js'
+import type { CourseExam } from '../book/exam.js'
 import { BOOK_ID, MAX_BOOKS, MAX_PAGES } from '../book/types.js'
 import type { CourseBook } from '../book/types.js'
 import { LocaleSchema, SAFE_KEY } from '../schema.js'
@@ -34,6 +36,22 @@ const CourseBookSchema: z.ZodType<CourseBook> = z.object({
   id: z.string().regex(BOOK_ID), name: z.string(), kind: z.enum(['pdf', 'word', 'slides']), pages: Sheet, shift: z.number().int().nonnegative().optional(),
   chapters: z.array(z.object({ title: z.string(), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })), picks: z.array(z.tuple([Sheet, Sheet])).min(1),
 })
+/** 开课时带来的往年卷子：哪几份文件。 */
+export const ExamsSchema = z.array(z.string().regex(BOOK_ID)).min(1).max(MAX_BOOKS)
+export const QuestionId = z.string().regex(/^[a-z]\d{1,3}$/, 'must be the id of a question, such as "a12"')
+export const TopicId = z.string().regex(/^t\d{1,2}$/, 'must be the id of a topic in [Course State], such as "t2"')
+const ExamSchema: z.ZodType<CourseExam> = z.object({
+  files: z.array(z.object({ id: z.string().regex(BOOK_ID), name: z.string(), kind: z.enum(['pdf', 'word', 'slides']), pages: Sheet })).min(1).max(MAX_BOOKS),
+  papers: z.array(z.object({
+    key: z.string().regex(/^[a-z]$/), book: z.string().regex(BOOK_ID), name: z.string(), from: Sheet, to: Sheet,
+    questions: z.array(z.object({
+      id: QuestionId, by: z.literal('tutor').optional(), no: z.string(), at: z.tuple([Sheet, z.number().int().nonnegative()]), marks: z.number().optional(), start: z.string(),
+      cuts: z.array(z.object({ page: Sheet, x: z.number(), y: z.number(), w: z.number(), h: z.number(), low: z.number().optional() })).min(1),
+    })),
+  })).max(MAX_PAPERS),
+  topics: z.array(z.object({ id: TopicId, name: z.string(), questions: z.array(QuestionId), pages: Pages.optional() })).optional(),
+  aside: z.array(QuestionId).optional(), picked: z.array(TopicId).optional(),
+})
 const lessonFields = {
   kind: z.enum(['lesson', 'test']),
   title: z.string().trim().min(1).max(60),
@@ -45,7 +63,7 @@ const lessonFields = {
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
 const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
-const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional() })
+const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional(), exam: z.array(TopicId).optional() })
 
 const Name = z.string().trim().min(1).max(200)
 export const SOURCE_TEXT_MAX = 12_000
@@ -59,7 +77,7 @@ export type Source = z.infer<typeof SourceSchema>
 export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
-  books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(),
+  books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
   basics: BasicsSchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
@@ -71,7 +89,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
 })
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional() })).min(1),
+  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), answeredAt: z.string().optional(),
 })
 
@@ -80,7 +98,7 @@ export const QuizSchema: z.ZodType<Quiz> = z.object({
 export const AskArgsSchema = z.strictObject({ questions: z.array(Question).min(1).max(5) })
 export const PlanArgsSchema = z.strictObject({
   note: z.string().trim().min(1).max(300),
-  lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional() })).min(1).max(MAX_LESSONS),
+  lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional(), exam: z.array(TopicId).min(1).max(8).optional() })).min(1).max(MAX_LESSONS),
 })
 export type PlanArgs = z.infer<typeof PlanArgsSchema>
 export const QuizArgsSchema = z.strictObject({
@@ -92,9 +110,18 @@ export const QuizArgsSchema = z.strictObject({
     point: z.number().int().min(1).max(6).optional(),
     /** 只在学习者点了「考我这几处」时用：考的是第几处，从 1 数起。 */
     place: z.number().int().min(1).max(5).optional(),
+    /** 照着往年卷子上的哪一题出的。 */
+    like: QuestionId.optional(),
   })).min(2).max(12),
 })
 export type QuizArgs = z.infer<typeof QuizArgsSchema>
+/** 把往年卷子上的题按考点分开。`missed`：程序没认出来的题，指给程序看写在哪。 */
+export const SortArgsSchema = z.strictObject({
+  topics: z.array(z.strictObject({ name: z.string().trim().min(1).max(24), questions: z.array(QuestionId).max(200), pages: Pages.optional() })).min(1).max(24),
+  aside: z.array(QuestionId).max(100).optional(),
+  missed: z.array(z.strictObject({ book: z.string().regex(BOOK_ID), sheet: Sheet, starts: z.string().trim().min(2).max(60), topic: z.string().trim().min(1).max(24) })).max(60).optional(),
+})
+export type SortArgs = z.infer<typeof SortArgsSchema>
 
 /* ------------------------------------------------------- 学习者改路线 */
 

@@ -3,6 +3,8 @@
  *
  * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
  */
+import { pilesOf } from '../book/exam.js'
+import type { CourseExam } from '../book/exam.js'
 import { mergeSpans, within } from '../book/types.js'
 import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
@@ -14,9 +16,9 @@ import type { Course, CoursePhase, CourseView, LessonView, PauseView, PlanLesson
 import { unitsOf } from './units.js'
 
 export function quizView(quiz: Quiz): QuizView {
-  const items = quiz.questions.map(({ question, options, right, why, point, pause }, i): QuizItem => ({
+  const items = quiz.questions.map(({ question, options, right, why, point, pause, like }, i): QuizItem => ({
     question, options, ...(pause === undefined ? {} : { pause }),
-    ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }) } : {}),
+    ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }), ...(like === undefined ? {} : { like }) } : {}),
   }))
   return {
     no: quiz.no, createdAt: quiz.createdAt, items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
@@ -83,20 +85,27 @@ export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseV
   const next = lessons.find(({ done }) => !done)?.id ?? null
   const phase: CoursePhase = course.confirmedAt !== undefined ? (next === null ? 'finished' : 'learning')
     : course.plan ? 'draft'
-      : course.basics && course.rounds.length > 0 && !asking ? 'planning' : 'asking'
+      // 带了往年卷子的，挑要复习哪几摞就是回答，不用再出题问
+      : course.exam ? (!course.basics || !course.exam.topics || asking ? 'asking' : course.exam.picked ? 'planning' : 'picking')
+        : course.basics && course.rounds.length > 0 && !asking ? 'planning' : 'asking'
   return { course, phase, asking, lessons, next }
 }
 
 /** 导师下一步做什么。`lecture` 是正开着的那一节在白板上的进度。 */
 export function courseHint(view: CourseView, lecture: LectureView | undefined): string {
   const { course, phase, asking, lessons } = view
+  if (phase === 'picking') return 'Stop now and wait. The learner is looking at the topics and choosing what to review. Call course_topics again only if their latest message asks you to sort the questions differently.'
+  if (phase === 'asking' && course.exam && !course.exam.picked) {
+    return course.exam.topics ? 'Stop now and wait. The questions are sorted; the learner is still answering the standard questions.'
+      : 'Read every sheet of every past paper with book_read, then call course_topics once to sort all the questions into topics, and stop. Do not call course_ask.'
+  }
   if (phase === 'asking') {
     return course.rounds.length === 0
       ? `${course.books ? 'Look at the learner\'s material with book_read first: the first page or two of each chosen chapter. Then call' : 'Call'} course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.`
       : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
   }
   if (phase === 'planning') {
-    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}.`
+    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change.'
   const open = lessons.find(({ id }) => id === course.open)
@@ -138,10 +147,20 @@ function bookLine(book: CourseBook): string {
   return `- ${book.id} ${JSON.stringify(book.name)} (${book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
 }
 
+/** 往年卷子：有哪几张、每张哪些题；按考点分好的，次数写明白，导师不用自己数。 */
+function examLines(exam: CourseExam): string[] {
+  const count = exam.papers.reduce((sum, { questions }) => sum + questions.length, 0)
+  const lines = [`Past exam papers the learner brought: ${exam.papers.length} ${exam.papers.length === 1 ? 'paper' : 'papers'}, ${count} questions found by the program:`,
+    ...exam.papers.map(({ key, book, name, from, to, questions }) => `- paper ${key} ${JSON.stringify(name)}: ${sheets(from, to)} of ${book}, ${questions.length === 0 ? 'no question numbers found; read it and send every question in "missed"' : `questions ${questions[0]!.id} to ${questions.at(-1)!.id}`}`)]
+  if (!exam.topics) return lines
+  return [...lines, 'Topics, most asked first. The program counted; use these numbers and no others:', ...pilesOf(exam).map(({ topic: { id, name, questions, pages }, times, papers, marks, picked }) =>
+    `- ${id} ${JSON.stringify(name)}: ${times} ${times === 1 ? 'question' : 'questions'} in ${papers.length} of ${exam.papers.length} papers${marks === undefined ? '' : `, ${marks} marks`} (${questions.join(' ')})${pages ? `; textbook ${sheets(pages.from, pages.to)} of ${pages.book}` : ''}${exam.picked ? (picked ? '' : '; the learner left this one out') : ''}`)]
+}
+
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
 function lessonLine(lesson: LessonView, startOn: string | undefined): string {
   const { id, kind, title, goal, points, minutes, day, quiz, pauses } = lesson
-  const from = lesson.pages && `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}`
+  const from = `${lesson.pages ? `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}` : ''}${lesson.exam?.length ? `; topics ${lesson.exam.join(', ')}` : ''}`
   const state = lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started'
   const missed = quiz?.items.flatMap(({ question, options, chosen, right }) =>
     (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
@@ -149,7 +168,7 @@ function lessonLine(lesson: LessonView, startOn: string | undefined): string {
   const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed)
   const content = lesson.started ? (weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : '') : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
   const stuck = pauses.filter((pause) => pause.result !== 'right').slice(-4).map(({ what }) => JSON.stringify(what))
-  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${from ?? ''}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
+  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${from}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
 }
 
 export function courseSummary(view: CourseView, lecture: LectureView | undefined, today: string): string {
@@ -162,6 +181,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     `Topic: ${JSON.stringify(course.topic)}`,
     ...(course.source ? [`Material: ${course.source.kind === 'file' ? `the file ${JSON.stringify(course.source.path)}` : 'the text quoted in the learner\'s first message'}`] : []),
     ...(course.books ? ['The learner\'s own material:', ...course.books.map(bookLine)] : []),
+    ...(course.exam ? examLines(course.exam) : []),
     `Way of learning: ${KINDS[course.kind]}`,
     `Speak and write in: ${course.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     `Today: ${today} | Phase: ${phase}`,
@@ -170,7 +190,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...unitsOf(lessons).flatMap(({ name, lessons: list }) => [...(name ? [`Unit ${JSON.stringify(name)}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn))])] : []),
   ]
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
-  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${open.minutes} minutes.${open.pages ? ` It is about ${sheets(open.pages.from, open.pages.to)} of ${open.pages.book}; read them with book_read before you teach them.` : ''}`)
+  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${open.minutes} minutes.${open.pages ? ` It is about ${sheets(open.pages.from, open.pages.to)} of ${open.pages.book}; read them with book_read before you teach them.` : ''}${open.exam?.length ? ` It reviews ${open.exam.join(', ')}: put real questions of those topics on the board.` : ''}`)
   const parts = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
   if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)

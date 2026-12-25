@@ -33,7 +33,8 @@ export interface StudyHost {
 export class NoWorkspaceError extends Error {}
 
 /** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来。 */
-export interface Draft { readonly kind: CourseKind; readonly topic: string; readonly source?: Source | undefined }
+/** `chosen`：学法是他自己挑的，不是先替他选的。 */
+export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly source?: Source | undefined }
 export interface StudyState {
   /** `sample` 是试听课，看完回到来的地方；`recall` 是今日回顾。 */
   readonly place: 'home' | 'study' | 'sample' | 'recall'
@@ -267,10 +268,15 @@ async function settleSession(target: StudyHost): Promise<string | undefined> {
   throw new Error('the host kept cancelling the new conversation')
 }
 
+/** 没写题目，就用带来的东西起名。 */
+function titleOf({ names, chapter, papers, exams, books }: NonNullable<ReturnType<typeof broughtNow>>): string {
+  const copy = bookText(getLocale())
+  return exams.length > 0 ? copy.examTitle(names, papers, books.length > 0) : copy.title(names, chapter)
+}
 export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
-  const topic = draft.topic.trim() || (brought ? bookText(getLocale()).title(brought.names, brought.chapter).slice(0, 300) : '')
+  const topic = draft.topic.trim() || (brought ? titleOf(brought).slice(0, 300) : '')
   // 还在读的、还没勾章节的，先等一等
   if (!host || starting || !topic || (!brought && trayState(traysNow()) !== 'none')) return
   patch({ starting: true, startError: null })
@@ -278,7 +284,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought ? { books: brought.books } : {}) }, 'course')
+    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course')
     clearTray()
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board', draft: { ...EMPTY_DRAFT, kind: draft.kind } })

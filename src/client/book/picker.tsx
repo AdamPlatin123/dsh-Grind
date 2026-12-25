@@ -1,4 +1,7 @@
-/** 主页上放教材和资料：一份一张卡，左边是它的第一页，右边是它的目录，勾要学的章节。勾上的像用荧光笔划过。 */
+/**
+ * 主页上放教材和往年卷子：一份一张卡，左边是它的第一页。教材的右边是目录，勾要学的章节，勾上的像用荧光笔划过；
+ * 卷子的右边是剪下来的前几道题，看得见程序认对了没有。
+ */
 import type { DragEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -8,9 +11,10 @@ import { pageName, shortName, within } from '../../model/book/types.js'
 import type { Book, Chapter } from '../../model/book/types.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
+import { Clip } from './clip.js'
 import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
-import { addFiles, dropPaper, forget, loadKept, MUCH, pagesIn, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import { addFiles, dropPaper, examsIn, forget, loadKept, MUCH, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper } from './tray.js'
 
 const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx'
@@ -29,7 +33,7 @@ function Tick({ state, onTick, label, children }: { readonly state: Ticked; read
   )
 }
 
-function Contents({ paper, book }: { readonly paper: Paper; readonly book: Book }): ReactNode {
+function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: Book; readonly lax: boolean }): ReactNode {
   const copy = useBookText()
   const locale = useLocale()
   const branches = branchesOf(book.chapters)
@@ -49,7 +53,7 @@ function Contents({ paper, book }: { readonly paper: Paper; readonly book: Book 
   )
   return (
     <div className="dt2-toc" data-dt2-toc={book.id}>
-      <p className="dt2-toc-ask"><span>{copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
+      <p className="dt2-toc-ask"><span>{lax ? copy.exam.which : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
       <ul>{branches.map(branch)}</ul>
     </div>
   )
@@ -69,9 +73,25 @@ function Front({ book }: { readonly book: Book }): ReactNode {
   return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name="book" size={22} />}</span>
 }
 
-function PaperCard({ paper }: { readonly paper: Paper }): ReactNode {
+/** 剪出来的头几道题，叠着露个头。 */
+const PEEK = 3
+function Snips({ book, last }: { readonly book: Book; readonly last: boolean }): ReactNode {
   const copy = useBookText()
-  const { key, name, book, trouble } = paper
+  const { exam } = book
+  const count = exam?.papers.reduce((sum, { questions }) => sum + questions.length, 0) ?? 0
+  return (
+    <div className="dt2-snips" data-dt2-snips={count}>
+      <p>{exam ? copy.exam.found(exam.papers.length, count) : copy.exam.later}</p>
+      {count > 0 && <div aria-hidden="true">{exam!.papers.flatMap(({ questions }) => questions).slice(0, PEEK).map(({ at, cuts, start }) => <span key={at.join()}><Clip book={book.id} cuts={cuts} most={1} say={start} /></span>)}</div>}
+      {last && <small>{copy.exam.next}</small>}
+    </div>
+  )
+}
+
+/** `lax`：带了卷子，教材不勾章节也行。`last`：几份卷子里的最后一份，接下来会怎样只在这里说一遍。 */
+function PaperCard({ paper, lax, last }: { readonly paper: Paper; readonly lax: boolean; readonly last: boolean }): ReactNode {
+  const copy = useBookText()
+  const { key, name, book, trouble, exam } = paper
   const count = pagesIn(paper)
   // 只说选了的那几页里有几页；封面、插页没有字是常事
   const mute = book ? book.blank.filter((no) => within(spansOf(paper), no)).length : 0
@@ -80,11 +100,16 @@ function PaperCard({ paper }: { readonly paper: Paper }): ReactNode {
       {book ? <Front book={book} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{name}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? <>{copy.size[book.kind](book.pages)} · <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides')}</span></> : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? exam ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? copy.exam.whole : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides')}</span>}</> : copy.reading}</p>
         {mute > 0 && <p>{copy.some(mute)}</p>}
+        {book && (
+          <div className="dt2-seg" role="group" aria-label={copy.role} data-at={exam ? 1 : 0}>
+            {copy.roles.map((label, i) => <button key={label} type="button" className="dt2-seg-item" aria-pressed={exam === (i === 1)} data-dt2-role={i === 1 ? 'exam' : 'book'} onClick={() => readAs(key, i === 1)}>{label}</button>)}
+          </div>
+        )}
       </div>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="drop-paper" aria-label={copy.remove} title={copy.remove} onClick={() => dropPaper(key)}><Icon name="close" size={16} /></button>
-      {book && (book.chapters.length > 0 ? <Contents paper={paper} book={book} /> : <Pages paper={paper} book={book} />)}
+      {book && (exam ? <Snips book={book} last={last} /> : book.chapters.length > 0 ? <Contents paper={paper} book={book} lax={lax} /> : <Pages paper={paper} book={book} />)}
     </li>
   )
 }
@@ -99,10 +124,11 @@ export function PaperPicker(): ReactNode {
   const count = useRef(papers.length)
   useEffect(() => { if (papers.length > count.current) list.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); count.current = papers.length }, [papers.length])
   const rest = (kept ?? []).filter(({ id }) => !papers.some(({ book }) => book?.id === id)).slice(0, 4)
+  const exams = examsIn({ papers, kept })
   const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
   return (
     <div className="dt2-papers">
-      {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard key={paper.key} paper={paper} />)}</ul>}
+      {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard key={paper.key} paper={paper} lax={exams.length > 0} last={paper.key === exams.at(-1)?.key} />)}</ul>}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []]); event.target.value = '' }} />

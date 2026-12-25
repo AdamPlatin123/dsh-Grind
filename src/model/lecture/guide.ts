@@ -99,9 +99,9 @@ export function stepAt({ segments }: LectureView, key: string): Step | undefined
 const circledLine = (view: LectureView, circled: Circled): string => `The learner circled this on the board and is asking about it: ${pointed(view, circled)}. "This", "it" and "here" in the question mean exactly that.`
 function pointed(view: LectureView, { at, words, within, spots }: Circled): string {
   const action = stepAt(view, at)?.do
-  const where = action?.type === 'page' ? ` in ${action.id}, sheet ${action.page} of ${action.book} on the board` : action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
+  const where = action?.type === 'page' ? ` in ${action.id}, sheet ${action.page} of ${action.book} on the board` : action?.type === 'exam' ? ` in ${action.id}, question ${action.q} of the past papers (sheet ${action.cuts?.[Number(/@(\d+)$/.exec(spots[0] ?? '')?.[1] ?? 0)]?.page} of ${action.book}) on the board` : action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
   // 圈的是书上的一块图：字里看不出来，得去看那一页的图
-  if (action?.type === 'page' && spots[0]?.startsWith('q')) return `${JSON.stringify(words)}, an area${where} that holds a picture, table or formula${within ? ` with the words ${JSON.stringify(within)}` : ''}; see it with book_read and "look": true`
+  if ((action?.type === 'page' || action?.type === 'exam') && spots[0]?.startsWith('q')) return `${JSON.stringify(words)}, an area${where} that holds a picture, table or formula${within ? ` with the words ${JSON.stringify(within)}` : ''}; see it with book_read and "look": true`
   return `${JSON.stringify(words)}${where}${within ? `, in the line ${JSON.stringify(within)}` : ''}`
 }
 /** 学习者自己讲的那一遍：等着听的，一句句编上号；听过的，只说还差哪几处。 */
@@ -140,7 +140,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     const target = action.type === 'adjust' ? live.get(action.target) : undefined
     if (action.type === 'adjust' && target) live.set(target.id, adjusted(target, action))
   }
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,

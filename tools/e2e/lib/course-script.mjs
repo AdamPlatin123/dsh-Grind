@@ -1,5 +1,6 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
 import { decideBook } from './book-script.mjs'
+import { decideExam } from './exam-script.mjs'
 import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
 
 const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson', unit = '变化有多快') => ({ kind, title, goal, points, minutes, day, unit })
@@ -66,6 +67,8 @@ export function decideCourse(messages, seq) {
   const next = done.length ? JSON.parse(done.at(-1)).next : /Next: ([^\n]*)/g.exec(state.slice(state.lastIndexOf('Next: ')))?.[1] ?? ''
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  const byExam = decideExam({ said, state, results, next, open, seq })
+  if (byExam) return byExam
   const byBook = decideBook({ said, state, results, next, open, seq })
   if (byBook) return byBook
   if (done.length === 0) {

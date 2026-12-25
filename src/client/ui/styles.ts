@@ -131,6 +131,13 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 .dt2-answer-row .dt2-btn { min-height: 38px; border-radius: 13px; }
 .dt2-answer-row .dt2-btn-icon { width: 38px; }
 
+/* 从卷子上剪下来的一道题：白纸条，右边撕得不太齐 */
+.dt2-clip { display: block; } .dt2-clip-piece { position: relative; display: block; width: 100%; overflow: hidden; background: #fff; color: #23262d; } .dt2-clip-piece + .dt2-clip-piece { margin-top: 6px; border-top: 1px dashed #c8cedb; }
+.dt2-clip-piece > span { position: absolute; display: block; } .dt2-clip-piece :is(img, svg) { display: block; width: 100%; height: 100%; max-width: none; } .dt2-clip-piece text { fill: #23262d; font-family: var(--dsw-font-family, system-ui); }
+/* 右边是剪刀剪出来的，影子跟着剪口走，所以用 drop-shadow */
+.dt2-snip { position: relative; isolation: isolate; padding: 8px 8px 8px 10px; filter: drop-shadow(0 0 0.5px rgba(31, 53, 110, 0.5)) drop-shadow(0 3px 5px rgba(31, 53, 110, 0.16)); } .dt2-snip::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 12%, 100% 26%, calc(100% - 4px) 41%, calc(100% - 1px) 57%, calc(100% - 4px) 73%, 100% 88%, calc(100% - 2px) 100%, 0 100%); }
+body[data-ds-dark-theme] .dt2-snip { filter: brightness(0.9); }
+
 /* 导师的头像：讲话时嘴一张一合，想事情时轻轻上下晃 */
 .dt2-face { position: relative; flex: none; display: inline-block; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; overflow: hidden; background: #b9e6fd; }
 .dt2-face img { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -1,6 +1,7 @@
 /** 路线的主体：一个单元一张卡，卡里是一条路；点开一站，看它讲哪几个知识点、每个走到哪了。也能换成一份从头列到尾的目录。 */
 import type { ReactNode } from 'react'
 
+import type { CourseExam } from '../../model/book/exam.js'
 import { pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
 import { lessonKey, midQuiz } from '../../model/course/types.js'
@@ -14,6 +15,7 @@ import type { IconName } from '../ui/icons.js'
 import { Line } from '../ui/words.js'
 import { ShareButton } from '../lecture/share.js'
 import { PausedAt } from './check.js'
+import { AskedBefore } from './from-exam.js'
 import { openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -74,6 +76,7 @@ function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; r
 }
 
 export interface UnitsProps {
+  readonly exam?: CourseExam | undefined
   readonly books?: readonly CourseBook[] | undefined
   readonly lessons: readonly LessonView[]
   readonly next: string | null
@@ -85,7 +88,7 @@ export interface UnitsProps {
   readonly onOpen: (id: string) => void
 }
 
-export function Units({ books = [], lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
+export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
   const units = unitsOf(lessons)
@@ -98,6 +101,7 @@ export function Units({ books = [], lessons, next, draft, list, open, today, day
         <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson)}</>}</p>
       </header>
       <FromBook lesson={lesson} books={books} />
+      <AskedBefore lesson={lesson} exam={exam} />
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />

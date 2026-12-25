@@ -7,8 +7,8 @@ import { z } from 'zod'
 
 import { pageText } from '../../model/book/find.js'
 import { mergeSpans, pageName, within } from '../../model/book/types.js'
-import type { CourseBook } from '../../model/book/types.js'
-import type { Books } from './shelf.js'
+import type { BookSide } from './mount.js'
+import { numbered } from './exam.js'
 
 export const BOOK_TOOL = 'book_read'
 const MOST_PAGES = 6
@@ -32,10 +32,10 @@ async function canSee(ctx: Context, agent: Agent, signal: AbortSignal | undefine
 
 interface Value { readonly text: string; readonly image?: Record<string, unknown> | undefined }
 
-export function createBookTool(ctx: Context, books: Books, onTable: (sessionId: string) => readonly CourseBook[], isLinked: (agent: Agent | undefined) => boolean): ToolDefinition {
+export function createBookTool(ctx: Context, { books, onTable, examOf }: Pick<BookSide, 'books' | 'onTable' | 'examOf'>, isLinked: (agent: Agent | undefined) => boolean): ToolDefinition {
   return {
     name: BOOK_TOOL,
-    description: `Read pages of the material the learner brought to this course. \`book\` is its id from [Course State]; \`from\` and \`to\` count the sheets of the file, up to ${MOST_PAGES} at a time. Set \`look\` to also see page \`from\` as a picture, for figures, tables and formulas.`,
+    description: `Read pages of the material the learner brought to this course. \`book\` is its id from [Course State]; \`from\` and \`to\` count the sheets of the file, up to ${MOST_PAGES} at a time. On past exam papers every question starts with its id in brackets, like [a12]. Set \`look\` to also see page \`from\` as a picture, for figures, tables and formulas.`,
     parameters: { ...parameterSchemaSpecToJsonSchema({ book: { type: 'string', required: true }, from: { type: 'integer', required: true }, to: { type: 'integer' }, look: { type: 'boolean' } }) },
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -53,6 +53,8 @@ export function createBookTool(ctx: Context, books: Books, onTable: (sessionId: 
       const own = onTable(String(agent.id))
       const book = own.find((one) => one.id === id)
       if (!book) throw new Error(`no material "${id}"; available: ${own.map((one) => `${one.id} (${one.name})`).join(', ') || 'none'}`)
+      const exam = examOf(String(agent.id))
+      const paper = exam?.files.some((file) => file.id === id) ? exam : undefined
       const to = Math.min(Math.max(from, parsed.data.to ?? from), from + MOST_PAGES - 1)
       if (!within(book.picks, from, to)) throw new Error(`sheets ${from} to ${to} are not all among the pages the learner chose. Chosen: ${mergeSpans(book.picks).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ')}`)
       const parts: string[] = []
@@ -61,7 +63,7 @@ export function createBookTool(ctx: Context, books: Books, onTable: (sessionId: 
       for (let no = from; no <= to; no += 1) {
         const page = await books.page(id, no)
         if (!page) throw new Error('the file is no longer on this computer; go on without it and tell the learner in one sentence')
-        const text = pageText(page).trim()
+        const text = (paper ? numbered(paper, id, no, page) : pageText(page)).trim()
         if (size > 0 && size + text.length > MOST_TEXT) break
         parts.push(`--- sheet ${no}, called ${JSON.stringify(pageName(book, no))} by the learner ---\n${text.slice(0, MOST_TEXT) || '(no readable text on this page; it is probably a picture)'}`)
         size += text.length

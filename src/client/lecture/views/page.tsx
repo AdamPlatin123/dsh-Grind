@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { findOnPage, overFigure } from '../../../model/book/find.js'
 import type { Spot } from '../../../model/book/find.js'
-import type { BookPage } from '../../../model/book/types.js'
+import { Face } from '../../book/clip.js'
 import { booksAway, useSheet } from '../../book/sheets.js'
 import { useBookText } from '../../book/text.js'
 import { Icon } from '../../ui/icons.js'
@@ -50,13 +50,6 @@ function useGlide(top: number, ready: boolean): { readonly current: HTMLDivEleme
   }, [top, ready])
   return paper
 }
-
-/** 没画成图的一页，照字的位置摆出来。 */
-const Letters = ({ page, wide, high }: { readonly page: BookPage; readonly wide: number; readonly high: number }): ReactNode => (
-  <svg viewBox={`0 0 ${wide} ${high}`} width={wide} height={high} aria-hidden="true">
-    {page.lines.flatMap(({ y, h, runs }, i) => runs.map(([x, w, text], n) => <text key={`${i}-${n}`} x={x * wide} y={(y + h * 0.77) * high} fontSize={h * high * 0.83} textLength={Math.max(1, w * wide)} lengthAdjust="spacingAndGlyphs">{text}</text>))}
-  </svg>
-)
 
 /** `look`：学习者点了某个圈，要翻回那一处看看。 */
 export function PageCard({ item, player, width, look }: { readonly item: Extract<Item, { kind: 'page' }>; readonly player: LecturePlayer; readonly width: number; readonly look?: { readonly spots: readonly string[]; readonly n: number } | null | undefined }): ReactNode {
@@ -102,7 +95,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
       ) : (
         <div className="dt2-wb-page-view" data-above={top > 4 ? '' : undefined} data-below={top + shown < high - 4 ? '' : undefined} style={{ width: wide, height: shown }}>
           <div ref={paper} className="dt2-wb-page-paper" data-book={book} data-no={no} role="img" aria-label={label} style={{ width: wide, height: high }}>
-            {sheet ? (sheet.src ? <img src={sheet.src} alt="" draggable={false} /> : <Letters page={sheet.page} wide={wide} high={high} />) : <p className="dt2-wb-page-wait"><i /><i /><i /><i /><span>{copy.turning}</span></p>}
+            {sheet ? <Face sheet={sheet} wide={wide} high={high} /> : <p className="dt2-wb-page-wait"><i /><i /><i /><i /><span>{copy.turning}</span></p>}
             <svg className="dt2-wb-marks" aria-hidden="true">{item.marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
           </div>
         </div>

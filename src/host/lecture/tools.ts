@@ -73,6 +73,8 @@ export interface TeachRoute {
   hint(sessionId: string): string
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
+  /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
+  questions?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['questionOf']>
   named?(sessionId: string, steps: readonly Step[]): Step[]
 }
 
@@ -102,7 +104,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
         const onBoard = elementsOf(before.segments)
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         let steps = args.steps
         let dropped: number[] = []

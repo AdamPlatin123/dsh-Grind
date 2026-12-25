@@ -13,19 +13,22 @@ const EDGE = /^[\s，。、；：！？,.;:!?（）()「」『』“”"'‘’�
 /** 圈了一大块，里面只有零星几个字：圈的是图，不是字。 */
 const SPARSE = 0.16
 
-interface Open { readonly paper: Box; readonly view: Box; readonly page: BookPage }
-function openPage(root: Element): Open | null {
-  const el = root.querySelector<HTMLElement>('.dt2-wb-page-paper')
-  const sheet = el && sheetOf(el.dataset.book ?? '', Number(el.dataset.no))
-  return el && sheet ? { paper: rectOf(el), view: rectOf(el.parentElement!), page: sheet.page } : null
+interface Open { readonly paper: Box; readonly view: Box; readonly page: BookPage; /** 剪下来的题分了好几块时，这是第几块，写在编号的后面。 */ readonly tail: string; readonly asked: boolean }
+/** 摆在板上的那几块纸。整页的书只有一块。 */
+function openPages(root: Element): Open[] {
+  return [...root.querySelectorAll<HTMLElement>('.dt2-wb-page-paper')].flatMap((el) => {
+    const sheet = sheetOf(el.dataset.book ?? '', Number(el.dataset.no))
+    const piece = Number(el.dataset.piece ?? 0)
+    return sheet ? [{ paper: rectOf(el), view: rectOf(el.parentElement!), page: sheet.page, tail: piece > 0 ? `@${piece}` : '', asked: el.closest('.dt2-wb-exam') !== null }] : []
+  })
 }
 const placed = ({ paper }: Open, { x, y, w, h }: Spot): Box => ({ x: paper.x + x * paper.w, y: paper.y + y * paper.h, w: w * paper.w, h: h * paper.h })
 /** 滑到窗口外面去的，看不见，不算。 */
 const seen = ({ view }: Open, box: Box): boolean => inBox(view, middle(box))
 
 export function readPage(root: Element, region: Region, names: Names): Caught | null {
-  const own = openPage(root)
-  if (!own || !inBox(own.view, middle(region.box), 6)) return null
+  const own = openPages(root).find(({ view }) => inBox(view, middle(region.box), 6))
+  if (!own) return null
   const chars = own.page.lines.flatMap((line, i) => charsOf(line, i)).map((char) => ({ char, box: placed(own, char) })).filter(({ box }) => seen(own, box))
   const rows = (lines: ReadonlySet<number>): string => cut(pageText({ lines: own.page.lines.filter((_, i) => lines.has(i)) }).replace(/\s*\n\s*/g, ' '), LONG)
   const near = region.kind === 'tap' ? chars.find(({ box }) => inBox(box, middle(region.box), 3)) : undefined
@@ -38,16 +41,19 @@ export function readPage(root: Element, region: Region, names: Names): Caught | 
     const { paper } = own
     const [x, y] = [(region.box.x - paper.x) / paper.w, (region.box.y - paper.y) / paper.h]
     const [w, h] = [region.box.w / paper.w, region.box.h / paper.h]
-    const where = names.where[Math.min(2, Math.max(0, Math.floor((y + h / 2) * 3)))]![Math.min(2, Math.max(0, Math.floor((x + w / 2) * 3)))]!
-    const title = captionOf(own.page, { x, y, w, h })
-    return { spots: [`q${[x, y, w, h].map((value) => Math.min(1, Math.max(0, value)).toFixed(3)).join(',')}`], words: title === undefined ? names.onPage(where) : names.onFigure(cut(title, 40)), ...(inside.length > 0 ? { within: rows(new Set(inside.map(({ char }) => char.line))) } : {}) }
+    // 真题只剪下来一小块，上下左右照剪下来的说
+    const all = own.asked ? own.view : paper
+    const third = (from: number, size: number): number => Math.min(2, Math.max(0, Math.floor((from / size) * 3)))
+    const where = names.where[third(region.box.y + region.box.h / 2 - all.y, all.h)]![third(region.box.x + region.box.w / 2 - all.x, all.w)]!
+    const title = own.asked ? undefined : captionOf(own.page, { x, y, w, h })
+    return { spots: [`q${[x, y, w, h].map((value) => Math.min(1, Math.max(0, value)).toFixed(3)).join(',')}${own.tail}`], words: own.asked ? names.onQuestion(where) : title === undefined ? names.onPage(where) : names.onFigure(cut(title, 40)), ...(inside.length > 0 ? { within: rows(new Set(inside.map(({ char }) => char.line))) } : {}) }
   }
   if (inside.length === 0) return null
   const list = whole(chars.map(({ char }) => char), inside.map(({ char }) => char))
   const lines = new Set(list.map(({ line }) => line))
   const words = [...lines].map((line) => list.filter((char) => char.line === line).map(({ ch }) => ch).join('')).join(' ')
   const all = own.page.lines.reduce((sum, line, i) => sum + (lines.has(i) ? charsOf(line, i).length : 0), 0)
-  return { spots: spotsFrom(list).slice(0, MOST), words: names.quote(cut(words.replace(/\s+/g, ' ').trim(), 240)), ...(all > list.length ? { within: rows(lines) } : {}) }
+  return { spots: spotsFrom(list).slice(0, MOST).map((key) => key + own.tail), words: names.quote(cut(words.replace(/\s+/g, ' ').trim(), 240)), ...(all > list.length ? { within: rows(lines) } : {}) }
 }
 /** 英文单词和数字不切开，两头的标点不要。 */
 function whole(chars: readonly PageChar[], inside: readonly PageChar[]): PageChar[] {
@@ -63,7 +69,8 @@ function whole(chars: readonly PageChar[], inside: readonly PageChar[]): PageCha
 
 /** 编号换回这一页上的位置。`p3:0-5` 是第 3 行的第 0 到第 5 个字，`q…` 是一块地方。 */
 export function spotsOn(page: Pick<BookPage, 'lines'>, keys: readonly string[]): Spot[] {
-  return keys.flatMap((key) => {
+  return keys.flatMap((full) => {
+    const key = full.split('@')[0]!
     if (key[0] === 'q') { const [x = 0, y = 0, w = 0, h = 0] = key.slice(1).split(',').map(Number); return [{ x, y, w, h }] }
     const [, line, from, to] = /^p(\d+):(\d+)-(\d+)$/.exec(key) ?? []
     const own = page.lines[Number(line)]
@@ -71,6 +78,6 @@ export function spotsOn(page: Pick<BookPage, 'lines'>, keys: readonly string[]):
   })
 }
 export function findOnSheet(root: Element, key: string): Box[] {
-  const own = openPage(root)
+  const own = openPages(root).find(({ tail }) => tail === (/@\d+$/.exec(key)?.[0] ?? ''))
   return own ? spotsOn(own.page, [key]).map((spot) => placed(own, spot)).filter((box) => seen(own, box)) : []
 }

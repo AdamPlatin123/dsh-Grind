@@ -32,6 +32,10 @@ export interface CourseState {
   readonly question: string | null
   /** 在看小抄。 */
   readonly notes: boolean
+  /** 在看考点那一页；摊开的是哪一摞；还没交上去的，挑了哪几摞。 */
+  readonly piles: boolean
+  readonly pile: string | null
+  readonly chosen: readonly string[] | null
   /** 课程页上点开的是哪一站，还有是不是换成了目录。去了一节再回来还是这样。 */
   readonly picked: string | null
   readonly listed: boolean
@@ -42,7 +46,7 @@ export interface CourseState {
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, picked: null, listed: false, heading: false, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: false, heading: false, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -100,7 +104,7 @@ export async function loadCourse(sessionId: string): Promise<void> {
 export function headTo(sessionId: string, to: Stop): void {
   wanted = { sessionId, to }
   // 这门课还停在上次的那一节，先收起来
-  if (state.sessionId === sessionId) patch({ lesson: null, notes: false, question: null, error: null, picked: null, heading: to !== 'route' })
+  if (state.sessionId === sessionId) patch({ lesson: null, notes: false, piles: false, question: null, error: null, picked: null, heading: to !== 'route' })
 }
 
 async function act(path: string, body: Record<string, unknown> = {}): Promise<boolean> {
@@ -145,6 +149,17 @@ export function previousAnswer(batch: Batch): void {
   patch({ answers: { batch: batch.id, given: givenFor(state, batch).slice(0, -1) } })
 }
 
+/* ------------------------------------------------------------- 考点 */
+
+/** 打开考点那一页；说了是哪一摞，就直接摊开它。 */
+export const showPiles = (pile: string | null = null): void => patch({ lesson: null, error: null, notes: false, piles: true, pile, chosen: null })
+export const openPile = (pile: string | null): void => patch({ pile })
+export const choosePiles = (chosen: readonly string[]): void => patch({ chosen })
+export async function sendPiles(topics: readonly string[]): Promise<void> { if (await act('/exam/pick', { topics })) patch({ chosen: null, piles: false, pile: null }) }
+export const moveQuestion = (question: string, from: string | undefined, to: string | undefined): Promise<boolean> => act('/exam/move', { question, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) })
+/** 跟导师说怎么重新分。 */
+export const askSort = (request: string): Promise<boolean> => act('/ask', { request })
+
 /* ------------------------------------------------------------- 路线 */
 
 export const confirmPlan = (rev: number): Promise<boolean> => act('/plan/confirm', { rev, today: localDay() })
@@ -154,8 +169,8 @@ export const nudge = (): Promise<boolean> => act('/nudge')
 
 /* ------------------------------------------------------------- 上课和小测 */
 
-export const showRoute = (): void => patch({ lesson: null, error: null, question: null, notes: false })
-export const showNotes = (): void => patch({ lesson: null, error: null, notes: true })
+export const showRoute = (): void => patch({ lesson: null, error: null, question: null, notes: false, piles: false })
+export const showNotes = (): void => patch({ lesson: null, error: null, notes: true, piles: false })
 export const pickStop = (picked: string): void => patch({ picked })
 export const showList = (listed: boolean): void => patch({ listed })
 export const showTab = (tab: Tab): void => patch({ tab, error: null })
@@ -163,7 +178,7 @@ export const showTab = (tab: Tab): void => patch({ tab, error: null })
 export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null): Promise<void> {
   // 上的就是该上的那一节，上完回来课程页自己指到下一节；回看别的，回来还停在那一站
   const picked = lesson.id === state.reply?.view?.next ? null : lesson.id
-  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, picked, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
+  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, piles: false, picked, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 /** 只考停下来的那几处。上次没答完的就接着答。 */

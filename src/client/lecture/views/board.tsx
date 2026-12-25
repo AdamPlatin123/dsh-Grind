@@ -26,6 +26,7 @@ import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
 import { Glass, Rings } from './pen.js'
 import type { Picked, Ring } from './pen.js'
+import { ExamCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
@@ -78,8 +79,8 @@ function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
     const types = segment.steps.flatMap((step) => step.do?.type ?? [])
-    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page')) ids.add(segment.id)
-    else if (types.includes('page') && types.some((type) => type === 'write' || type === 'derive')) ids.add(segment.id)
+    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
+    else if (types.some((type) => type === 'page' || type === 'exam') && types.some((type) => type === 'write' || type === 'derive')) ids.add(segment.id)
   }
   return ids
 }
@@ -89,8 +90,8 @@ function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
  */
 function pile(items: readonly Item[], drawn: boolean): { readonly notes: Item[]; readonly pictures: Item[] } {
   const [notes, pictures]: [Item[], Item[]] = [[], []]
-  // 导师在这一段里还要画图，书页就摆在字那边，和图并排；不画，书页自己占图的那一边
-  for (const item of items) (item.kind === 'page' ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
+  // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
+  for (const item of items) (item.kind === 'page' || item.kind === 'exam' ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   return { notes, pictures }
 }
 
@@ -222,6 +223,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
       case 'page': return <PageCard item={item} player={player} width={width} look={lookAtPage(item.beat)} />
+      case 'exam': return <ExamCard item={item} player={player} width={width} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
       case 'plot': return <PlotCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'plane': return <PlaneCard item={item} player={player} width={width} />

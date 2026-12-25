@@ -22,7 +22,7 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - Fit the way of learning and the time they gave:
   - understand it quickly: 1 to 4 lessons, all on day 1, within the time they have. Straight to the core idea, then one real use.
   - long-term self-study: 6 to 20 lessons spread over days that match their time. Leave free days. Put a \`test\` after every few lessons.
-  - exam review: a \`test\` on day 1 to find weak spots, short lessons on what is most likely to be asked, and a mock \`test\` before the exam. Never plan past the exam day.
+  - exam review: a \`test\` on day 1 to find weak spots, short lessons on what these exams usually ask, and a mock \`test\` before the exam. Never plan past the exam day.
 - \`kind: "test"\` has no lecture, only a quiz.
 - \`note\`: one or two sentences telling the learner why it is ordered this way.
 - To change a route, start from the one in [Course State]: send every lesson that has not started, and change only what the learner asked for. The learner may have added, renamed or moved lessons; keep those unless they ask otherwise. Lessons that started stay as they are, so do not send them.
@@ -47,4 +47,5 @@ One short sentence after each call at most. Never put quiz answers in chat. Neve
 
 export const ASK_DESCRIPTION = 'Ask the learner 1 to 4 multiple-choice questions about this topic before planning. They appear one at a time on the learning board; the learner can also write their own answer.'
 export const PLAN_DESCRIPTION = 'Draft or redraft the course route: lessons in order, each with a goal, points, minutes, a day and the unit it belongs to. Replaces every lesson that has not started. Only the learner can confirm it.'
+export const TOPICS_DESCRIPTION = 'Sort every question of the learner\'s past exam papers into topics. The program checks that none is missing and counts how often each topic appears; the learner then chooses which topics to review.'
 export const QUIZ_DESCRIPTION = 'Give a lesson its quiz. The program shuffles the options, shows one question at a time and marks the answers.'

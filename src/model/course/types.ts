@@ -4,6 +4,7 @@
  * - 三种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
+import type { CourseExam } from '../book/exam.js'
 import type { CourseBook, LessonPages } from '../book/types.js'
 import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
@@ -40,6 +41,8 @@ export interface PlanLesson {
   unit?: string | undefined
   /** 照着学习者带来的哪一份、哪几张讲。 */
   pages?: LessonPages | undefined
+  /** 讲的是往年卷子上的哪几个考点（`ExamTopic.id`）。 */
+  exam?: string[] | undefined
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
 
@@ -54,6 +57,8 @@ export interface Course {
   source?: CourseSource | undefined
   /** 学习者带来的教材和资料，和勾好的范围。 */
   books?: CourseBook[] | undefined
+  /** 学习者带来的往年卷子，和按考点分好的题。 */
+  exam?: CourseExam | undefined
   locale: Locale
   createdAt: string
   /** 开头几道每门课都问的题。没答完就没有。 */
@@ -78,6 +83,8 @@ export interface QuizQuestion {
   point?: number | undefined
   /** 考的是学习者停下来的哪一处（`Pause.id`）。带着它的那一份只围着这几处出，不算这一节的小测。 */
   pause?: string | undefined
+  /** 照着往年卷子上的哪一题出的。 */
+  like?: string | undefined
 }
 /** 一节课可以测好几次，每次一份。 */
 export interface Quiz {
@@ -93,12 +100,14 @@ export interface Quiz {
 }
 
 /** 给界面的题：没答的题不带答案。 */
-export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined }
+export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined }
 export interface QuizView { no: number; createdAt: string; items: QuizItem[]; answered: number; correct: number; done: boolean }
 
 export type CoursePhase =
   /** 还在问情况。 */
   | 'asking'
+  /** 往年卷子上的题按考点分好了，等学习者挑要复习哪几摞。 */
+  | 'picking'
   /** 都答完了，等导师排课。 */
   | 'planning'
   /** 排好了，等学习者点头。 */

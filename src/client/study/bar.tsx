@@ -33,14 +33,14 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const copy = useStudyText()
   const course = useCourseText()
   const study = useStudy()
-  const { reply, lesson: open, tab, sessionId, notes } = useCourse()
+  const { reply, lesson: open, tab, sessionId, notes, piles } = useCourse()
   const { side } = study
   const chatOpen = chatOpenIn(study, mode)
   const other = side === 'board' ? 'chat' : 'board'
   const lessons = topic.course && sessionId === topic.sessionId ? reply?.view?.lessons ?? [] : []
   const at = lessons.findIndex(({ id }) => id === open)
   const lesson = lessons[at]
-  const inside = lesson ? course.lessonName(at + 1, lesson.title) : notes && lessons.length > 0 ? course.notes : undefined
+  const inside = lesson ? course.lessonName(at + 1, lesson.title) : notes && lessons.length > 0 ? course.notes : piles && lessons.length > 0 ? course.piles : undefined
   const levels: readonly Level[] = [{ at: 'home', label: copy.home, go: goHome }, ...(inside === undefined ? [] : [{ at: 'route' as const, label: topic.title, go: showRoute }])]
   // 一节课里是「听课」和「小测」；更早的主题是「教学」和「复习考试」；课程路线上没有可换的
   const options: readonly Option[] = topic.course

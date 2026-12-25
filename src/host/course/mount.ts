@@ -4,7 +4,8 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 import { lessonKey } from '../../model/course/types.js'
 import { registerBookHttp } from '../book/http.js'
-import { broughtBooks, nameSheets, pagesFor } from '../book/mount.js'
+import { broughtExam } from '../book/exam.js'
+import { broughtBooks, nameSheets, pagesFor, questionsFor } from '../book/mount.js'
 import type { BookSide } from '../book/mount.js'
 import { createBookTool } from '../book/tool.js'
 import type { WebServerLike } from '../http.js'
@@ -34,7 +35,7 @@ export interface CourseSide {
 export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
   const disposers = [registerBookHttp(server, side.shelf.books, side.shelf.used), server.register({
     kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
-    handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted) }),
+    handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
   })]
   return () => { for (const dispose of disposers) dispose() }
 }
@@ -43,7 +44,7 @@ export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, acti
   registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active)
 
 export const courseTools = (ctx: Context, { store, lectures, active, shelf }: CourseSide): ReturnType<typeof createCourseRegistry> =>
-  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf.books, shelf.onTable, isLinked))
+  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf, isLinked), shelf.books)
 
 /** 白板工具在课程里往哪一节写。 */
 export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store' | 'lectures' | 'shelf'>): TeachRoute => ({
@@ -59,5 +60,6 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
+  questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),
 })

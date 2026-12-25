@@ -18,6 +18,8 @@ export interface Paper {
   readonly trouble?: string | undefined
   /** 勾了目录里的哪几条。 */
   readonly chosen: readonly number[]
+  /** 当往年卷子用，不当教材。程序先猜，学习者说了算。 */
+  readonly exam: boolean
   /** 没有目录的，学第几张到第几张。 */
   readonly range: Readonly<Span>
 }
@@ -38,7 +40,8 @@ export const traysNow = (): Tray => tray
 export const useTray = (): Tray => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, traysNow, traysNow)
 const change = (key: number, next: Partial<Paper>): void => put({ papers: tray.papers.map((paper) => (paper.key === key ? { ...paper, ...next } : paper)) })
 
-export const spansOf = ({ book, chosen, range }: Paper): Span[] => (!book ? [] : book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
+/** 卷子整份都要，不算在「选了几页」里。 */
+export const spansOf = ({ book, chosen, range, exam }: Paper): Span[] => (!book || exam ? [] : book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
 export const pagesIn = (paper: Paper): number => countPages(spansOf(paper))
 
 export async function loadKept(): Promise<void> {
@@ -48,12 +51,12 @@ export async function loadKept(): Promise<void> {
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 function settle(key: number, book: Book): void {
   if (tray.papers.some((paper) => paper.key !== key && paper.book?.id === book.id)) return dropPaper(key)
-  change(key, { book, name: book.name, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [1 + (book.shift ?? 0), Math.min(book.pages, THIN + (book.shift ?? 0))] })
+  change(key, { book, name: book.name, exam: book.exam?.likely === true, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [1 + (book.shift ?? 0), Math.min(book.pages, THIN + (book.shift ?? 0))] })
 }
 async function read(name: string, ask: () => Promise<{ readonly book: Book }>): Promise<boolean> {
-  if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', chosen: [], range: [1, 1] }] }); return false }
+  if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', exam: false, chosen: [], range: [1, 1] }] }); return false }
   const key = (last += 1)
-  put({ papers: [...tray.papers, { key, name, chosen: [], range: [1, 1] }] })
+  put({ papers: [...tray.papers, { key, name, exam: false, chosen: [], range: [1, 1] }] })
   try { settle(key, (await ask()).book); void loadKept(); return true } catch (error) { change(key, { trouble: (error instanceof ApiError && error.code) || 'failed' }); return false }
 }
 /** 一份一份地读，几本厚书一起来也不会把电脑拖住。 */
@@ -81,6 +84,7 @@ export async function forget(id: string): Promise<void> {
   await loadKept()
 }
 
+export const readAs = (key: number, exam: boolean): void => change(key, { exam })
 const paperOf = (key: number): Paper | undefined => tray.papers.find((paper) => paper.key === key)
 export function tick(key: number, at: number): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: toggled(paper.book.chapters, paper.chosen, at) }) }
 export function tickAll(key: number, on: boolean): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: on ? allLeaves(paper.book.chapters) : [] }) }
@@ -91,16 +95,22 @@ export function setRange(key: number, from: number, to: number): void {
   change(key, { range: [Math.min(fit(from), fit(to)), Math.max(fit(from), fit(to))] })
 }
 
-/** 能不能开课：`none` 是没带资料，`wait` 是还在读，`pick` 是有一份还没勾。 */
+export const examsIn = ({ papers }: Tray): (Paper & { book: Book })[] => papers.filter((paper): paper is Paper & { book: Book } => paper.exam && paper.book !== undefined && paper.trouble === undefined)
+/** 能不能开课：`none` 是没带资料，`wait` 是还在读，`pick` 是有一份还没勾。带了卷子，教材不勾也行：考到哪，翻到哪。 */
 export function trayState({ papers }: Tray): 'none' | 'wait' | 'pick' | 'ready' {
   const good = papers.filter(({ trouble }) => trouble === undefined)
-  return good.length === 0 ? 'none' : good.some(({ book }) => !book) ? 'wait' : good.some((paper) => pagesIn(paper) === 0) ? 'pick' : 'ready'
+  return good.length === 0 ? 'none' : good.some(({ book }) => !book) ? 'wait' : good.some((paper) => !paper.exam && pagesIn(paper) === 0) && examsIn({ papers, kept: null }).length === 0 ? 'pick' : 'ready'
 }
 /** 开课时交上去的。 */
-export function broughtNow(): { readonly books: { id: string; picks: Span[] }[]; readonly names: string[]; readonly chapter: string | undefined } | undefined {
+export function broughtNow(): { readonly books: { id: string; picks: Span[] }[]; readonly exams: string[]; /** 一共几张卷子。 */ readonly papers: number; readonly names: string[]; readonly chapter: string | undefined } | undefined {
   if (trayState(tray) !== 'ready') return undefined
-  const good = tray.papers.filter((paper): paper is Paper & { book: Book } => paper.book !== undefined && paper.trouble === undefined)
-  return { books: good.map((paper) => ({ id: paper.book.id, picks: spansOf(paper) })), names: good.map(({ book }) => shortName(book.name)), chapter: good.length === 1 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined }
+  const good = tray.papers.filter((paper): paper is Paper & { book: Book } => !paper.exam && paper.book !== undefined && paper.trouble === undefined)
+  const exams = examsIn(tray)
+  return {
+    books: good.map((paper) => ({ id: paper.book.id, picks: pagesIn(paper) === 0 ? [[1, paper.book.pages]] : spansOf(paper) })),
+    exams: exams.map(({ book }) => book.id), papers: exams.reduce((sum, { book }) => sum + Math.max(1, book.exam?.papers.length ?? 1), 0),
+    names: (good.length > 0 ? good : exams).map(({ book }) => shortName(book.name)), chapter: good.length === 1 && exams.length === 0 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined,
+  }
 }
 /** 开课了，桌上收干净。这几份从现在起有课在用，不等下次去问宿主，免得回主页时删除按钮亮一下。 */
 export function clearTray(): void {

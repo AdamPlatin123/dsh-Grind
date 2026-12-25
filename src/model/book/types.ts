@@ -6,11 +6,12 @@
  * - 两边都用，不带 zod。
  */
 import type { Locale } from '../lecture/types.js'
+import type { FoundExam } from './exam.js'
 
 export type BookKind = 'pdf' | 'word' | 'slides'
 export const BOOK_ID = /^b[0-9a-f]{10}$/
-/** 一门课最多带几份。 */
-export const MAX_BOOKS = 5
+/** 一门课最多带几份，课本和卷子加起来算。 */
+export const MAX_BOOKS = 8
 export const MAX_PAGES = 1500
 
 /** 目录里的一条。`to` 是讲到第几张为止。 */
@@ -30,6 +31,8 @@ export interface Book {
   blank: number[]
   /** 第一页的高是宽的几倍，图还没画好时先照它留地方。 */
   tall: number
+  /** 照题号认出来的题。太厚的不认；像往年卷子的，主页上先替学习者归到卷子里。 */
+  exam?: FoundExam | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */

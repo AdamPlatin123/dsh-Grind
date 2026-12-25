@@ -1,0 +1,58 @@
+/** 往年卷子上的一道题，剪下来摆上白板。导师能在上面圈、划，学习者也能圈着问，和书页一样。 */
+import type { ReactNode } from 'react'
+import { useMemo } from 'react'
+
+import type { Cut } from '../../../model/book/exam.js'
+import { findOnPage } from '../../../model/book/find.js'
+import type { PageLine } from '../../../model/book/types.js'
+import { Face, clipSize, useEnd } from '../../book/clip.js'
+import { booksAway, useSheet } from '../../book/sheets.js'
+import { useBookText } from '../../book/text.js'
+import { Icon } from '../../ui/icons.js'
+import type { Item } from '../fold.js'
+import type { LecturePlayer } from '../player.js'
+import { ease, useProgress } from './progress.js'
+import { Mark } from './write.js'
+
+const WIDEST = 640
+type ExamItem = Extract<Item, { kind: 'exam' }>
+
+const inside = ({ x, y, w, h, low }: Cut) => ({ y: top, h: high, runs }: PageLine): boolean => { const [middle, at] = [top + high / 2, Math.min(...runs.map(([left]) => left))]; return middle >= y && middle <= (low ?? y + h) && at >= x - 0.01 && at <= x + w }
+
+/** 一块。`first`：这几个字在前面那一块上已经找到了，就不在这一块上再圈一遍。 */
+function Piece({ item, cut, at, book, player, wide }: { readonly item: ExamItem; readonly cut: Cut; readonly at: number; readonly book: string; readonly player: LecturePlayer; readonly wide: number }): ReactNode {
+  const sheet = useSheet(book, cut.page)
+  const end = useEnd(book, cut, sheet?.src)
+  const page = sheet?.page
+  const { paper, left, top, high } = clipSize(cut, end, page ? page.h / page.w : 1.414, wide)
+  const boxes = useMemo(() => {
+    const own = page && { lines: page.lines.map((line) => (inside(cut)(line) ? line : { ...line, runs: [] })) }
+    return item.marks.map(({ action }) => ((own && findOnPage(own, action.snippet ?? '')) ?? []).map(({ x, y, w, h }) => ({ x: x * paper.w, y: y * paper.h, w: w * paper.w, h: h * paper.h })))
+  }, [page, item.marks.length, paper.w])
+  return (
+    <div className="dt2-wb-page-view" style={{ width: wide, height: high }}>
+      <div className="dt2-wb-page-paper" data-book={book} data-no={cut.page} data-piece={at} style={{ width: paper.w, height: paper.h, transform: `translate(${(-left).toFixed(1)}px, ${(-top).toFixed(1)}px)` }}>
+        {sheet ? <Face sheet={sheet} wide={paper.w} high={paper.h} /> : null}
+        <svg className="dt2-wb-marks" aria-hidden="true">{item.marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
+      </div>
+    </div>
+  )
+}
+
+export function ExamCard({ item, player, width }: { readonly item: ExamItem; readonly player: LecturePlayer; readonly width: number }): ReactNode {
+  const copy = useBookText()
+  const { book = '', cuts = [], label = '' } = item.action
+  // 第一块翻得出来，后面几块就都在
+  const sheet = useSheet(book, cuts[0]?.page ?? 0)
+  const part = ease(useProgress(player, item.beat))
+  const wide = Math.max(200, Math.min(width, WIDEST))
+  const quoted = item.marks.flatMap(({ action }) => action.snippet ?? [])
+  return (
+    <figure className="dt2-wb-page dt2-wb-exam" data-dt2-page={sheet ? 'ready' : sheet === null ? 'lost' : 'loading'} data-dt2-exam={item.action.q} style={part < 1 ? { opacity: part, transform: `translateY(${((1 - part) * 18).toFixed(1)}px) rotate(${((1 - part) * -1.4).toFixed(2)}deg)` } : undefined}>
+      <figcaption style={{ maxWidth: wide }}><Icon name="cut" size={16} /><span>{label}</span></figcaption>
+      {sheet === null
+        ? <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{booksAway() ? (quoted.length > 0 ? copy.sharedExam : copy.sharedExamPlain) : copy.lostExam}</p>{quoted.map((text, i) => <q key={i}>{text}</q>)}</div>
+        : <div className="dt2-wb-exam-cuts">{cuts.map((cut, i) => <Piece key={`${cut.page}:${cut.x}:${cut.y}`} item={item} cut={cut} at={i} book={book} player={player} wide={wide} />)}</div>}
+    </figure>
+  )
+}

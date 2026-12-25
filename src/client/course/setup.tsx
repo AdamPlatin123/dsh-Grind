@@ -66,7 +66,7 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
   const batch = batchOf(view)
   if (!batch || view.phase === 'planning') {
     const planning = view.phase === 'planning'
-    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : copy.writing} hint={planning ? copy.planningHint : copy.writingHint} onChat={onChat}><Told view={view} /></Waiting>
+    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : view.course.exam ? copy.sorting : copy.writing} hint={planning ? copy.planningHint : view.course.exam ? copy.sortingHint : copy.writingHint} onChat={onChat}><Told view={view} /></Waiting>
   }
   const at = Math.min(givenFor(state, batch).length, batch.questions.length - 1)
   return (

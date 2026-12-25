@@ -12,7 +12,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { RouteEditor } from './route-edit.js'
-import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, useCourse } from './state.js'
+import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 
@@ -85,10 +85,11 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
           <p className="dt2-muted">{phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
             : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0))) + (draft || !heard ? '' : ` · ${copy.unitDone(lessons.filter(({ done }) => done).length, lessons.length)}`)}</p>
-          {(upNext || heard) && (
+          {(upNext || heard || course.exam?.topics) && (
             <div className="dt2-row">
               {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
               {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
+              {course.exam?.topics && <button type="button" className="dt2-btn" data-dt2-action="piles" title={copy.pilesHint} onClick={() => showPiles()}><Icon name="cut" size={16} />{copy.piles}</button>}
             </div>
           )}
         </div>
@@ -100,7 +101,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
+      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
       <Missed lessons={lessons} />
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}

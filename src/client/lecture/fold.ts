@@ -1,6 +1,6 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
+  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, LightAction, MarkAction,
   MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -11,6 +11,7 @@ export type Item = Made & { crossed?: number }
 type Made =
   | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[] }
   | { readonly kind: 'page'; readonly beat: number; readonly action: PageAction; readonly marks: At<MarkAction>[] }
+  | { readonly kind: 'exam'; readonly beat: number; readonly action: ExamAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
   | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly CurveAction[] }
   | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction }
@@ -48,6 +49,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     switch (action.type) {
       case 'write': item = { kind: 'write', beat, action, marks: [] }; break
       case 'page': item = { kind: 'page', beat, action, marks: [] }; break
+      case 'exam': item = { kind: 'exam', beat, action, marks: [] }; break
       case 'derive': item = { kind: 'derive', beat, action }; break
       case 'bars': item = { kind: 'bars', beat, action }; break
       case 'timeline': item = { kind: 'timeline', beat, action }; break
@@ -61,7 +63,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
       case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
-      case 'mark': if (target?.kind === 'write' || target?.kind === 'page') target.marks.push({ action, beat }); break
+      case 'mark': if (target?.kind === 'write' || target?.kind === 'page' || target?.kind === 'exam') target.marks.push({ action, beat }); break
       case 'cross':
         if (action.snippet !== undefined && target?.kind === 'write') target.marks.push({ action, beat })
         else if (action.snippet === undefined && target) target.crossed = beat
