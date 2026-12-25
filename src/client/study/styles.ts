@@ -49,6 +49,7 @@ export const STUDY_STYLES = `
 .dt2-heat i[data-today] { box-shadow: 0 0 0 1.5px var(--dt2-raised), 0 0 0 3px var(--dt2-coral); }
 .dt2-heat i[data-day]:hover { box-shadow: 0 0 0 1.5px var(--dt2-text); }
 .dt2-heat-clip { padding: 3px; margin: -3px; }
+.dt2-today-log[data-waiting] > .dt2-today-facts, .dt2-today-log[data-waiting] .dt2-heat-foot { visibility: hidden; }
 .dt2-heat-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; color: var(--dt2-muted); font-size: 13px; }
 .dt2-heat-key { flex: none; display: flex; align-items: center; gap: 3px; font-size: 12px; }
 .dt2-heat-key > i:first-of-type { margin-left: 4px; } .dt2-heat-key > i:last-of-type { margin-right: 4px; }

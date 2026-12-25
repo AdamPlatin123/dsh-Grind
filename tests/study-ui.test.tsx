@@ -163,6 +163,13 @@ describe('home page', () => {
     expect(line()).not.toBe(first)
   })
 
+  it('does not say "0 days" before the record is read', async () => {
+    const waiting = $(await render(<Home />), '.dt2-today-log')
+    expect(waiting.dataset.waiting).toBeUndefined()
+    await act(async () => { resetStudyForTests() })
+    expect(waiting.dataset.waiting).toBe('')
+  })
+
   it('puts the latest topic first, keeps every topic on the shelf, and leaves out conversations that are gone', async () => {
     server = { b: topic('b', '光合作用', { mode: 'review', review: REVIEW }), a: topic('a', 'CPU 取数'), gone: topic('gone', '已归档') }
     const home = await render(<Home openable={(id) => id !== 'gone'} />)

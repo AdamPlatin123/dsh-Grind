@@ -102,7 +102,8 @@ export function Today({ now = new Date() }: { readonly now?: Date }): ReactNode 
         </div>
         <CheerFigure turn={at} />
       </div>
-      <div className="dt2-today-log">
+      {/* 记录还没读到，就先空着，不写「0 天」 */}
+      <div className="dt2-today-log" data-waiting={activity === null ? '' : undefined}>
         <Heatmap days={activity?.days ?? []} today={today} />
         <div className="dt2-today-facts">
           <Fact label={copy.firstTime} big={since === 0 ? copy.firstToday : String(since)} unit={since === 0 ? '' : copy.daysAgoUnit} note={first === null || since === 0 ? copy.firstTodayNote : copy.firstNote(short(first))} />
