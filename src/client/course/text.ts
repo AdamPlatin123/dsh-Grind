@@ -4,6 +4,8 @@ import type { Locale } from '../../model/schema.js'
 import { pauseEn, pauseZh } from '../lecture/pause-text.js'
 import { getLocale, useLocale } from '../text.js'
 
+/** 一般要多久，和过了多少秒就算比平时久。照真的等过的时间往宽了说：说两分钟等了一分半，比说一分钟等了一分半好。 */
+export interface Usual { readonly hint: string; readonly over: number }
 export interface BasicQuestion { readonly question: string; readonly options: readonly string[] }
 
 const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
@@ -51,9 +53,9 @@ const zh = {
   setupTopic: (topic: string) => `关于「${topic}」`,
   counter: (at: number, total: number) => `第 ${at} 题，共 ${total} 题`, counterMore: (at: number) => `第 ${at} 题`,
   tutorAsks: '导师专门为这个主题出的题', multi: '可以选好几个', pickDone: '选好了',
-  own: '都不是？自己写', send: '就这样', youDecide: '你看着办', previous: '上一题',
-  writing: '导师正在按你的主题出题…', writingHint: '马上就好，出完接着问你。',
-  sorting: '导师正在翻你的卷子，把题按考点分开…', sortingHint: '一张张看过去，要一会儿。分好了你来挑。',
+  own: '都不是？自己写', send: '就这样', youDecide: '你看着办', previous: '上一题', sample: (line: string) => `听起来像：「${line}」`,
+  writing: '导师正在按你的主题出题…', writingHint: { hint: '一般半分钟左右，出完接着问你。', over: 60 },
+  sorting: '导师正在翻你的卷子，把题按考点分开…', sortingHint: { hint: '一张张看过去，一般要两三分钟。可以先去做别的，分好了你来挑。', over: 200 },
   piles: '考点', pilesHint: '往年卷子上的题，按考点叠成一摞摞', pilesTitle: (count: number) => `题都剪下来了，按考点叠成 ${count} 摞`, pilesSay: (papers: number, count: number) => `${papers} 张卷子，${count} 道题。一道题一张纸条，叠得越高，考过的次数越多。`,
   times: (count: number) => `考过 ${count} 次`, inPapers: (own: number, all: number) => (all === 1 ? '' : own === all ? `${all} 张卷子都考了` : `${all} 张卷子里 ${own} 张考了`), marks: (count: number) => `一共 ${count} 分`, oneMark: (count: number) => `${count} 分`,
   take: '要复习', skip: '先不管', keepOften: '只留考过两次以上的', keepAll: '全都要', openPile: (name: string) => `摊开「${name}」这一摞`, closePile: '收起来',
@@ -61,13 +63,13 @@ const zh = {
   resort: '跟导师说：比如「把传热和变凉合成一摞」', counted: '次数是数出来的：这几张卷子里出现过几道。下次考什么，没人知道。',
   planPiles: (count: number) => `照这 ${count} 摞排课`, replanPiles: '照新挑的改路线', pickOne: '至少挑一摞', chosenPiles: (piles: number, count: number) => `挑了 ${piles} 摞，${count} 道题`,
   askedBefore: (count: number, papers: number) => (papers === 1 ? `这张卷子里考过 ${count} 次` : `这 ${papers} 张卷子里考过 ${count} 次`), likeThis: (name: string) => `照着${name}出的`, seeOriginal: '看原题', hideOriginal: '收起原题',
-  planning: '导师正在给你排课…', planningHint: '要安排好先后和每天学多少，一般要半分钟到一分钟。', waited: (seconds: number) => `已经等了 ${seconds} 秒`,
+  planning: '导师正在给你排课…', planningHint: { short: { hint: '一般要一到两分钟。可以先去做别的，回来还在。', over: 150 }, long: { hint: '一门课要排得全，一般要两到四分钟。可以先去做别的，回来还在。', over: 260 }, review: { hint: '要对着考点排，一般要两到四分钟。可以先去做别的，回来还在。', over: 260 } } satisfies Record<CourseKind, Usual>, longer: '这次比平时久，还在做，不用重来。', waited: (seconds: number) => `已经等了 ${seconds} 秒`,
   told: '你刚才说的', leftToTutor: '交给导师决定',
   stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
 
   draftTitle: '导师给你排好了，看看行不行', draftHint: '哪里不合适直接改，也可以说一句让导师改。你点头了才开始。',
   confirm: '就按这个上', edit: '自己改', editDone: '改好了', editCancel: '不改了', addLesson: '加一节', addTest: '加一次测试',
-  askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…',
+  askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
   facts: (lessons: number, minutes: string) => `${lessons} 节，一共约 ${minutes}`, minutes: (count: number) => `${count} 分钟`, hours: (count: number) => `${count} 小时`,
   views: { map: '地图', list: '目录' }, viewLabel: '怎么看路线', unit: (n: number) => `第 ${n} 单元`, unitSize: (lessons: number, points: number) => `${lessons} 节 · ${points} 个知识点`, unitDone: (done: number, lessons: number) => `上完 ${done}/${lessons} 节`,
   legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过' }, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
@@ -82,11 +84,11 @@ const zh = {
 
   ownWords: '我自己是这么讲的', notes: '小抄', notesHint: '听过的重点和答错过的题，都收在这一页。点小喇叭回到白板再听一遍。', coveredHint: '重点挡住了。先自己想一想，再点开看。', cover: '挡住重点考自己', uncover: '全部打开', peek: '挡住的重点，点开看',
   saveNotes: '存进工作区', copyNotes: '复制', copied: '复制好了', copyFailed: '没有复制成功', saved: (path: string) => `存好了：${path}`, saveProblem: (code?: string): string | undefined => (code === 'no-workspace' ? '这个对话没有打开的文件夹，先用「复制」吧' : code === 'read-only' ? '这个对话现在是「仅可查看」。打开对话，在输入框下面改成「工作区内修改」，再点一次' : undefined), saveFailed: '没有存成功，请再试一次',
-  notesEmpty: '还没有重点。听完一段再来看。', notesFailed: '小抄没读出来', slips: { key: '记住', example: '举例', careful: '容易错', plain: '要点', word: '新词', derive: '推导', table: '对照', missed: '小测答错过' } as Record<string, string>,
+  notesEmpty: '还没有重点。听完一段再来看。', notesFailed: '小抄没读出来', slips: { key: '记住', example: '举例', careful: '容易错', plain: '要点', derive: '推导', table: '对照', missed: '小测答错过' } as Record<string, string>,
   back: '回课程路线', lessonName: (no: number, title: string) => `第 ${no} 节 · ${title}`, tabs: { board: '听课', quiz: '小测' }, tabsLabel: '这一节',
   lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, lessonAllDone: '讲完了，题也做过了。这一节上完了。', toQuiz: '做小测',
 
-  quizWriting: '导师正在出题…', quizWritingHint: '按这一节讲过的内容出，不会考没讲的。', quizEarlyWritingHint: '按整节课的内容出，你还没听到的也可能考到。', testWritingHint: '按你学过的和要考的来出。',
+  quizWriting: '导师正在出题…', quizWritingHint: { hint: '按这一节讲过的内容出，不会考没讲的。一般一分钟以内。', over: 80 }, quizEarlyWritingHint: { hint: '按整节课的内容出，你还没听到的也可能考到。一般一分钟以内。', over: 80 }, testWritingHint: { hint: '按你学过的和要考的来出。一般一两分钟。', over: 140 },
   quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
   right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '答错的在下面，看一眼为什么。',
@@ -98,7 +100,7 @@ const zh = {
   failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
   separator: '、',
 
-  ...pauseZh, checkWriting: '导师正在围着这几处出题…', checkWritingHint: '只考你停下来的地方，不考别的。', checkGone: '这几处的题还没出', toBoard: '回白板',
+  ...pauseZh, checkWriting: '导师正在围着这几处出题…', checkWritingHint: { hint: '只考你停下来的地方，不考别的。一般一分钟以内。', over: 80 }, checkGone: '这几处的题还没出', toBoard: '回白板',
   checkResult: (right: number, total: number) => `这 ${total} 处，答对了 ${right} 处`, checkAll: '刚才停下来的地方，这次都答对了。', checkMore: '没答对的在前面，回白板看一眼，或者让导师再讲讲。', checkRest: '再考没答对的',
 }
 export type CourseCopy = typeof zh
@@ -113,9 +115,9 @@ const en: CourseCopy = {
   setupTopic: (topic) => `About “${topic}”`,
   counter: (at, total) => `Question ${at} of ${total}`, counterMore: (at) => `Question ${at}`,
   tutorAsks: 'Written by your tutor for this topic', multi: 'Pick as many as you like', pickDone: 'Done',
-  own: 'None of these? Write your own', send: 'Send', youDecide: 'You decide', previous: 'Previous',
-  writing: 'Your tutor is writing questions about this topic…', writingHint: 'Almost there.',
-  sorting: 'The tutor is going through your papers and sorting the questions…', sortingHint: 'It reads every page, so this takes a while. Then you choose.',
+  own: 'None of these? Write your own', send: 'Send', youDecide: 'You decide', previous: 'Previous', sample: (line) => `Sounds like: “${line}”`,
+  writing: 'Your tutor is writing questions about this topic…', writingHint: { hint: 'Usually about half a minute.', over: 60 },
+  sorting: 'The tutor is going through your papers and sorting the questions…', sortingHint: { hint: 'It reads every page, usually two or three minutes. You can do something else, then choose.', over: 200 },
   piles: 'Topics', pilesHint: 'Questions from the past papers, stacked by topic', pilesTitle: (count) => `All cut out and sorted into ${count} ${count === 1 ? 'stack' : 'stacks'}`, pilesSay: (papers, count) => `${papers} ${papers === 1 ? 'paper' : 'papers'}, ${count} questions. One slip for each question: the taller the stack, the more often it came up.`,
   times: (count) => (count === 1 ? 'asked once' : `asked ${count} times`), inPapers: (own, all) => (all === 1 ? '' : own === all ? `in all ${all} papers` : `in ${own} of ${all} papers`), marks: (count) => `${count} marks in total`, oneMark: (count) => (count === 1 ? '1 mark' : `${count} marks`),
   take: 'Review', skip: 'Skip', keepOften: 'Only those asked more than once', keepAll: 'All of them', openPile: (name) => `Spread out “${name}”`, closePile: 'Fold up',
@@ -123,13 +125,13 @@ const en: CourseCopy = {
   resort: 'Tell the tutor, such as “put heat transfer and cooling together”', counted: 'These numbers are counted: how many questions appear in these papers. Nobody knows what the next exam will ask.',
   planPiles: (count) => `Plan with ${count === 1 ? 'this stack' : `these ${count} stacks`}`, replanPiles: 'Change the route to match', pickOne: 'Choose at least one', chosenPiles: (piles, count) => `${piles} ${piles === 1 ? 'stack' : 'stacks'} chosen, ${count} questions`,
   askedBefore: (count, papers) => `asked ${count === 1 ? 'once' : `${count} times`} in ${papers === 1 ? 'this paper' : `these ${papers} papers`}`, likeThis: (name) => `Modelled on ${name}`, seeOriginal: 'See the original', hideOriginal: 'Hide the original',
-  planning: 'Your tutor is planning the lessons…', planningHint: 'Ordering everything and spreading it over days usually takes up to a minute.', waited: (seconds) => `${seconds} s so far`,
+  planning: 'Your tutor is planning the lessons…', planningHint: { short: { hint: 'Usually one to two minutes. You can do something else and come back.', over: 150 }, long: { hint: 'A full course usually takes two to four minutes. You can do something else and come back.', over: 260 }, review: { hint: 'Planning around the exam usually takes two to four minutes. You can do something else and come back.', over: 260 } }, longer: 'Longer than usual this time. It is still working; no need to start over.', waited: (seconds) => `${seconds} s so far`,
   told: 'What you said', leftToTutor: 'Left to the tutor',
   stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
 
   draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Change anything yourself, or tell the tutor what to change. Nothing starts until you agree.',
   confirm: 'Looks good, start', edit: 'Edit', editDone: 'Save', editCancel: 'Cancel', addLesson: 'Add a lesson', addTest: 'Add a test',
-  askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…',
+  askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
   facts: (lessons, minutes) => `${plural(lessons, 'lesson')}, about ${minutes}`, minutes: (count) => `${count} min`, hours: (count) => `${count} h`,
   views: { map: 'Map', list: 'Outline' }, viewLabel: 'How to view the route', unit: (n) => `Unit ${n}`, unitSize: (lessons, points) => `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'} · ${points} ${points === 1 ? 'point' : 'points'}`, unitDone: (done, lessons) => `${done}/${lessons} lessons done`,
   legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed' }, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,
@@ -144,11 +146,11 @@ const en: CourseCopy = {
 
   ownWords: 'How I explained it', notes: 'Cheat sheet', notesHint: 'Key points you have heard and questions you missed, on one page. The speaker takes you back to the board.', coveredHint: 'Key points are covered. Think first, then tap to see.', cover: 'Cover and test myself', uncover: 'Show everything', peek: 'Covered, tap to see',
   saveNotes: 'Save to workspace', copyNotes: 'Copy', copied: 'Copied', copyFailed: 'Could not copy', saved: (path) => `Saved: ${path}`, saveProblem: (code) => (code === 'no-workspace' ? 'This chat has no open folder. Use “Copy” instead' : code === 'read-only' ? 'This chat is “Read Only”. Open the chat, switch to “Workspace Write” below the message box, then try again' : undefined), saveFailed: 'Could not save. Please try again',
-  notesEmpty: 'No key points yet. Come back after the first part.', notesFailed: 'The cheat sheet did not load', slips: { key: 'Remember', example: 'Example', careful: 'Watch out', plain: 'Point', word: 'New words', derive: 'Working', table: 'Compare', missed: 'Missed in a quiz' },
+  notesEmpty: 'No key points yet. Come back after the first part.', notesFailed: 'The cheat sheet did not load', slips: { key: 'Remember', example: 'Example', careful: 'Watch out', plain: 'Point', derive: 'Working', table: 'Compare', missed: 'Missed in a quiz' },
   back: 'Back to the route', lessonName: (no, title) => `Lesson ${no} · ${title}`, tabs: { board: 'Lesson', quiz: 'Quiz' }, tabsLabel: 'This lesson',
   lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, lessonAllDone: 'You heard all of it and took the quiz. This lesson is done.', toQuiz: 'Take the quiz',
 
-  quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: 'Only about what this lesson covered.', quizEarlyWritingHint: 'It covers the whole lesson, including parts you have not heard yet.', testWritingHint: 'Based on what you have learned and what the exam asks.',
+  quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: { hint: 'Only about what this lesson covered. Usually under a minute.', over: 80 }, quizEarlyWritingHint: { hint: 'It covers the whole lesson, including parts you have not heard yet. Usually under a minute.', over: 80 }, testWritingHint: { hint: 'Based on what you have learned and what the exam asks. Usually a minute or two.', over: 140 },
   quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
   right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'The ones you missed are below, with the reason.',
@@ -160,7 +162,7 @@ const en: CourseCopy = {
   failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   separator: ', ',
 
-  ...pauseEn, checkWriting: 'Your tutor is writing questions about these…', checkWritingHint: 'Only about where you paused.', checkGone: 'No questions about these yet', toBoard: 'Back to the board',
+  ...pauseEn, checkWriting: 'Your tutor is writing questions about these…', checkWritingHint: { hint: 'Only about where you paused. Usually under a minute.', over: 80 }, checkGone: 'No questions about these yet', toBoard: 'Back to the board',
   checkResult: (right, total) => `${right} of ${total} places right`, checkAll: 'You got everything you had paused at.', checkMore: 'The ones you missed come first. Look at the board again, or have them explained.', checkRest: 'Try the missed ones again',
 }
 

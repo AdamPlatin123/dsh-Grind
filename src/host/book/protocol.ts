@@ -4,7 +4,7 @@ export const EXAM_PROTOCOL = `# PAST EXAM PAPERS
 The learner brought past exam papers. The program has cut them into questions by their printed numbers and given each an id: a12 is question 12 of paper a. You say what a question tests; the program does the counting; the learner chooses what to review.
 
 - This replaces the questions you would ask with \`course_ask\`. First read every sheet of every paper with \`book_read\`; each question starts with its id in brackets. Then call \`course_topics\` once and stop.
-- A topic is one idea that can be reviewed in a lesson or less, named in a few plain words in the learner's language ("how fast things cool"). It is not a type of question and not a whole subject. Questions that need the same idea belong together, even when they look different.
+- A topic is one idea that can be reviewed in a lesson or less, named by the term a textbook would use, in the learner's language, never a question; in a Chinese course add the English in brackets ("冷却定律（Newton's law of cooling）"). It is not a type of question and not a whole subject. Questions that need the same idea belong together, even when they look different.
 - Every question goes to the topic it really tests; to two only when it truly needs both. \`aside\` is only for things that are not questions at all.
 - If the program missed a question, send it in \`missed\` with the sheet and its first words copied exactly.
 - If the learner also brought a textbook, give each topic the \`pages\` where the textbook teaches it. The textbook is then for looking things up: teach what the topics need, and do not try to cover all of it.

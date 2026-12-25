@@ -82,7 +82,7 @@ export function Check({ view, lesson, onChat }: { readonly view: CourseView; rea
   /** 停在哪一份的哪一题。刚答完的那题要停下来看原因。 */
   const [seen, setSeen] = useState<{ readonly no: number; readonly at: number } | null>(null)
   const { check } = lesson
-  if (view.course.checking?.lessonId === lesson.id) return <Waiting topic={lesson.title} say={copy.checkWriting} hint={copy.checkWritingHint} onChat={onChat} />
+  if (view.course.checking?.lessonId === lesson.id) return <Waiting topic={lesson.title} say={copy.checkWriting} {...copy.checkWritingHint} onChat={onChat} />
   if (!check) return <Hero topic={lesson.title} say={copy.checkGone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={() => showTab('board')}>{copy.toBoard}</button></Hero>
   const at = seen?.no === check.no ? seen.at : check.answered
   const item = check.items[at]

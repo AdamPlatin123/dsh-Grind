@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Hero } from '../ui/hero.js'
 import { nudge, useCourse } from './state.js'
 import { useCourseText } from './text.js'
+import type { Usual } from './text.js'
 
 /** 导师刚被叫到时，宿主要过一小会儿才算「在忙」。停了这么久才当他真的停下了。 */
 const STALL_MS = 2500
@@ -21,7 +22,7 @@ export function useStalled(): boolean {
 }
 
 /** 等导师出题、排课。只说真知道的：在做什么、等了多久；不编进度条。停下了就给一个再叫的按钮。 */
-export function Waiting({ topic, say, hint, onChat, children }: { readonly topic: string; readonly say: string; readonly hint: string; readonly onChat: (() => void) | undefined; readonly children?: ReactNode }): ReactNode {
+export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { readonly topic: string; readonly say: string; readonly onChat: (() => void) | undefined; readonly children?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const { reply, busy, error } = useCourse()
   const stalled = useStalled()
@@ -42,7 +43,7 @@ export function Waiting({ topic, say, hint, onChat, children }: { readonly topic
   }
   return (
     <Hero topic={topic} say={say} building mood="think" data-dt2-course="waiting">
-      <p className="dt2-wb-wait">{seconds >= 5 && <span className="dt2-wb-waited">{copy.waited(seconds)}</span>}{hint}</p>
+      <p className="dt2-wb-wait">{seconds >= 5 && <span className="dt2-wb-waited">{copy.waited(seconds)}</span>}{seconds > over ? copy.longer : hint}</p>
       {children}
     </Hero>
   )

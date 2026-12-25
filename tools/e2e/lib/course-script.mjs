@@ -3,15 +3,15 @@ import { decideBook } from './book-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
 
-const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson', unit = '变化有多快') => ({ kind, title, goal, points, minutes, day, unit })
+const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
 const ASK = { questions: [
   { question: '下面哪些你能自己做完？', options: ['算 (x² − 4)/(x − 2) 在 x → 2 的极限', '求 3x² 的导数', '写出 x³ 在 x = 1 处的切线'], multi: true },
   { question: '卷子上最怕哪种题？', options: ['求极限的计算题', '应用题', '画图和看图'] },
 ] }
 const PLAN = { note: '你说最怕应用题，所以先补平均速度和坡度，再练一次。', lessons: [
-  lesson('平均速度', 1, '能用两点算出平均变化率', ['割线', '时间间隔越来越小']),
-  lesson('沿着坡往下走', 1, '能说清楚坡度和步子的关系', ['坡度', '步长'], 25),
-  lesson('模拟考', 2, '按真题的样子走一遍', ['全部内容'], 30, 'test'),
+  lesson('平均变化率', 'Average rate of change', '一段路走下来，平均走得有多快？', 1, '能用两点算出平均变化率', ['割线（secant line）：穿过曲线上两个点的直线', '增量（increment）：两个点之间差了多少，记作 $\\Delta x$']),
+  lesson('梯度下降', 'Gradient descent', '看不见全貌，怎么一步步走到最低处？', 1, '能说清楚坡度和步子的关系', ['梯度（gradient）：这一处往哪边最陡、有多陡', '学习率（learning rate）：每一步迈多大的系数'], 25),
+  lesson('模拟考', undefined, undefined, 2, '按真题的样子走一遍', ['全部内容'], 30, 'test'),
 ] }
 const quiz = (id, round) => ({ lesson: id, questions: [
   { question: `（第 ${round} 份）一辆车 2 小时走了 100 公里，中间堵了半小时。平均速度是多少？`, options: ['50 公里/小时', '40 公里/小时', '66 公里/小时'], point: 1, answer: '50 公里/小时', why: '只看总路程和总时间，堵车的时间也算在里面。' },
@@ -40,9 +40,11 @@ const listen = (state, sloppy) => {
     say: off ? '前面我听懂了。可是往低处走，怎么会停在最高点呢？' : '这回我听明白了。',
   }
 }
+/** 状态里写的是「中文名 (English)」，拆开。学习者自己加的那节没有英文名，补一个。 */
+const named = (whole) => { const at = /^(.*) \(([^()]*)\)$/.exec(whole); return at ? { title: at[1], en: at[2] } : { title: whole, en: 'Practice' } }
 /** 从课程状态里读出还没上的课。读得全，才说明真导师也有东西可照着改。 */
 const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\\.)*"), day (\d+)[^,]*, (\d+) min, not started(.*)$/gm)].map(([, test, title, day, minutes, rest]) => ({
-  kind: test ? 'test' : 'lesson', title: JSON.parse(title), day: Number(day), minutes: Number(minutes),
+  kind: test ? 'test' : 'lesson', ...named(JSON.parse(title)), ...(/; question: /.test(rest) ? { ask: JSON.parse(/; question: ("(?:[^"\\]|\\.)*")/.exec(rest)[1]) } : {}), day: Number(day), minutes: Number(minutes),
   goal: JSON.parse(/; goal: ("(?:[^"\\]|\\.)*")/.exec(rest)?.[1] ?? '"把学过的练熟"'),
   points: JSON.parse(`[${/; points: (.*)$/.exec(rest)?.[1] ?? '"练习"'}]`),
 }))
@@ -77,6 +79,10 @@ export function decideCourse(messages, seq) {
     if (said.startsWith('我打断一下') && said.includes('讲错了')) return tool('whiteboard_teach', { ...FIX, lesson: open })
     if (said.startsWith('我打断一下')) return tool('whiteboard_teach', { ...JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)), lesson: open })
   }
+  // 学习者还没打开这一节，先把第一段备好
+  const early = /prepare lesson (l\d+) before/.exec(next)?.[1]
+  if (early && done.length === 0) return tool('whiteboard_teach', { ...LESSON[0], lesson: early, covers: [1] })
+  if (/Respond to what the learner wrote/.test(next)) return tool('whiteboard_teach', { kind: 'answer', title: '你说的这一点', lesson: open, steps: [{ say: '对，慢就慢在每个数都要来回跑一趟。', do: { type: 'write', id: `own${seq}`, text: '来回一趟，叫一次**往返（round trip）**' } }] })
   if (next.includes('Call whiteboard_listen now')) return tool('whiteboard_listen', listen(state, results.length === 0))
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
   if (/course_plan now/.test(next)) return tool('course_plan', PLAN)
@@ -86,7 +92,7 @@ export function decideCourse(messages, seq) {
   if (test) return tool('course_quiz', quiz(test, 1))
   if (/Call whiteboard_teach (again )?now/.test(next)) {
     // 两段课轮着用；同一块白板上编号不能重
-    const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) || said.includes('我的回答') || said.includes('先跳过') ? LESSON[1] : LESSON[0]
+    const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? LESSON[1] : LESSON[0]
     return tool('whiteboard_teach', { ...part, lesson: open, covers: part === LESSON[0] ? [1] : [2] })
   }
   return { kind: 'text', text: '好了，去白板上看吧。' }

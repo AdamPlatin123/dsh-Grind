@@ -50,7 +50,7 @@ try {
   const course = async () => (await page.eval(async (one) => (await fetch(`/diagnostic-tutor/course/state?sessionId=${one}`)).json(), id)).view.course
   const own = await course()
   check('没写题目：用书名和那一章当题目，只带勾了的页', own.topic === '《热学小课本》 第二章 冷却' && JSON.stringify(own.books[0].picks) === '[[7,10]]', JSON.stringify([own.topic, own.books?.[0]?.picks]))
-  for (let i = 0; i < 4 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
+  for (let i = 0; i < 6 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
   await waitFor('[data-dt2-batch="tutor"] .dt2-choice:not(:disabled)', '导师读过书再出的题', 30_000)
   await click('[data-dt2-batch="tutor"] .dt2-choice')
   await waitFor('[data-dt2-action="confirm-plan"]', '课排好了', 30_000)

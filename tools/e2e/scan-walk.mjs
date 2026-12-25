@@ -137,7 +137,7 @@ try {
 
   await click('[data-dt2-action="start-topic"]')
   await waitFor('[data-dt2-batch="basics"]', '摸底第一题')
-  for (let i = 0; i < 4 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
+  for (let i = 0; i < 6 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
   await waitFor('[data-dt2-course="piles"]', '题分好了', 40_000)
   await drawn('.dt2-desk')
   const piles = await page.eval(() => [...document.querySelectorAll('[data-dt2-pile]')].map((el) => [el.querySelector('.dt2-pile-name').innerText, Number(el.dataset.times)]))

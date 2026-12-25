@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { CourseExam } from '../../model/book/exam.js'
 import { pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
-import { lessonKey, midQuiz } from '../../model/course/types.js'
+import { lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import type { Unit } from '../../model/course/units.js'
@@ -53,10 +53,11 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
   const row = (point: string, mark: PointView): ReactNode => {
     const state = pointState(mark)
     const icon = MARKS[state]
+    const { term, text } = pointParts(point)
     return (
       <li key={point} data-point={state}>
         <span className="dt2-point-dot" aria-hidden="true">{icon && <Icon name={icon} size={13} />}</span>
-        <span><Line text={point} /></span>
+        <span>{term && <b><Line text={term} /></b>}<Line text={text} /></span>
         {!draft && lesson.kind === 'lesson' && <small>{mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : copy.pointStates[state]}</small>}
         {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part) }}>{copy.toPart}</button>}
       </li>
@@ -74,6 +75,9 @@ function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; r
   if (!pages || !book) return null
   return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${shortName(book.name)}》` : ` ${shortName(book.name)}, `}{pageName(book, pages.from, pages.to, locale)}</p>
 }
+
+/** 一节课的名字：专业名词，后面跟英文。 */
+export const LessonName = ({ lesson: { title, en } }: { readonly lesson: Pick<LessonView, 'title' | 'en'> }): ReactNode => <span className="dt2-name"><b><Line text={title} /></b>{en && <i lang="en">{en}</i>}</span>
 
 export interface UnitsProps {
   readonly exam?: CourseExam | undefined
@@ -94,11 +98,13 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
   const units = unitsOf(lessons)
   const stateOf = (lesson: LessonView): StopState => (lesson.done ? 'done' : lesson.id === next && !draft ? 'now' : 'todo')
   const lessonNo = (lesson: LessonView): number => lessons.indexOf(lesson) + 1
-  const detail = (lesson: LessonView): ReactNode => (
+  /** `named`：上面那一行已经写了名字的，就不再写一遍。 */
+  const detail = (lesson: LessonView, named = false): ReactNode => (
     <article key={lesson.id} className="dt2-lesson" data-dt2-detail={lesson.id} data-state={stateOf(lesson)}>
       <header>
-        <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<Line text={lesson.title} /></h3>
+        {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /></h3>}
         <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson)}</>}</p>
+        {!named && lesson.ask && <p className="dt2-lesson-ask"><Line text={lesson.ask} /></p>}
       </header>
       <FromBook lesson={lesson} books={books} />
       <AskedBefore lesson={lesson} exam={exam} />
@@ -108,6 +114,24 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</div>}
     </article>
   )
+  /** 目录里的一行：第几节、叫什么、要弄明白什么、哪天、多久。点开就在原地展开。 */
+  const line = (lesson: LessonView): ReactNode => {
+    const [state, on] = [stateOf(lesson), open === lesson.id]
+    const isToday = !draft && !lesson.done && lesson.day === today
+    return (
+      <li key={lesson.id} className="dt2-line" data-state={state} data-open={on ? '' : undefined}>
+        <button type="button" className="dt2-line-open" data-dt2-lesson={lesson.id} data-kind={lesson.kind} aria-expanded={on} onClick={() => onOpen(on ? '' : lesson.id)}>
+          <span className="dt2-line-no">{state === 'done' ? <Icon name="check" size={15} /> : lesson.kind === 'test' ? <Icon name="quiz" size={15} /> : lessonNo(lesson)}</span>
+          <span className="dt2-line-name"><LessonName lesson={lesson} />{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
+          {!draft && lesson.kind === 'lesson' && <Pips marks={lesson.marks} />}
+          <span className="dt2-line-when">{isToday ? <em>{copy.today}</em> : copy.day(lesson.day)}</span>
+          <span className="dt2-line-long">{lengthText(copy, lesson.minutes)}</span>
+          <Icon name="down" size={16} />
+        </button>
+        {on && detail(lesson, true)}
+      </li>
+    )
+  }
   const facts = ({ lessons: own }: Unit<LessonView>): string => {
     const done = own.filter((lesson) => lesson.done).length
     const points = own.reduce((sum, lesson) => sum + (lesson.kind === 'lesson' ? lesson.points.length : 0), 0)
@@ -126,7 +150,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
                 <small>{facts(unit)}</small>
               </header>
             )}
-            {list ? <div className="dt2-unit-list">{unit.lessons.map(detail)}</div> : (
+            {list ? <ul className="dt2-unit-list">{unit.lessons.map(line)}</ul> : (
               <>
                 <Track open={open} onOpen={onOpen} stops={unit.lessons.map((lesson) => ({ lesson, no: lessonNo(lesson), state: stateOf(lesson), today: !draft && !lesson.done && lesson.day === today }))} />
                 {chosen && detail(chosen)}

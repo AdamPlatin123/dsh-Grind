@@ -6,7 +6,7 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { courseView } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
-import { lessonKey } from '../../model/course/types.js'
+import { lessonKey, waysOf } from '../../model/course/types.js'
 import { pilesOf, questionOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
 import { moved } from '../../model/book/sort.js'
@@ -122,15 +122,15 @@ export class CourseStore {
 
   /* --------------------------------------------------------- 摸底 */
 
-  setBasics(sessionId: string, basics: Told[], way?: string): Promise<CourseView> {
+  setBasics(sessionId: string, basics: Told[], ways: { way?: string | undefined; learn?: string | undefined } = {}): Promise<CourseView> {
     return this.#patch(sessionId, ({ course }) => {
       if (course.basics) throw new CourseError('conflict', 'these questions are already answered')
-      return { basics, ...(way === undefined ? {} : { way }) }
+      return { basics, ...(ways.way === undefined ? {} : { way: ways.way }), ...(ways.learn === undefined ? {} : { learn: ways.learn }) }
     })
   }
-  /** 换一种听法。从导师写的下一段开始算，讲过的不动。 */
-  setWay(sessionId: string, way: string | undefined): Promise<CourseView> {
-    return this.#patch(sessionId, () => ({ way }))
+  /** 换讲法、换学法，给了哪个换哪个。从导师写的下一段开始算，讲过的不动。 */
+  setWay(sessionId: string, change: { way?: string | undefined; learn?: string | undefined }): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course }) => ({ ...waysOf(course), ...change }))
   }
 
   ask(sessionId: string, questions: Course['rounds'][number]['questions']): Promise<CourseView> {

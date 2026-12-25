@@ -79,7 +79,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
       if (kind === 'lesson' && !running && !renewing) {
         return <Hero topic={topic} say={copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
       }
-      return <Waiting topic={topic} say={copy.quizWriting} hint={kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint} onChat={onChat} />
+      return <Waiting topic={topic} say={copy.quizWriting} {...(kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint)} onChat={onChat} />
     }
     return (
       <Hero topic={topic} title={copy.quizEarly} say={copy.quizEarlyHint} data-dt2-course="quiz-early">

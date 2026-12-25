@@ -58,9 +58,9 @@ function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map
 export async function sharedOf({ lecture, segments }: LectureView, pictures: Pick<Pictures, 'read'>): Promise<SharedLesson> {
   const lessons = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped)
   const fixed = [...fixesOf(segments, lessons)]
-  const parts = lessons.map(({ id, title, steps }) => {
+  const parts = lessons.map(({ id, title, steps, sheet }) => {
     const fixes = fixed.flatMap(([fix, { host, step }]) => (host === id ? [{ step, title: fix.title, steps: fix.steps }] : []))
-    return { title, steps, ...(fixes.length > 0 ? { fixes } : {}) }
+    return { title, steps, ...(sheet ? { sheet } : {}), ...(fixes.length > 0 ? { fixes } : {}) }
   })
   const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}

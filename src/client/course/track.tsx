@@ -69,7 +69,7 @@ export function Track({ stops, open, onOpen }: { readonly stops: readonly Stop[]
               {state === 'now' ? <TutorFace size={48} /> : state === 'done' ? <Icon name="check" size={22} /> : lesson.kind === 'test' ? <Icon name="quiz" size={22} /> : no}
               {today && <em>{copy.today}</em>}
             </span>
-            <span className="dt2-stop-title"><Line text={lesson.title} /></span>
+            <span className="dt2-stop-title" title={lesson.en ? `${lesson.title} ${lesson.en}` : undefined}><Line text={lesson.title} /></span>
             {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-stop-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}
           </button>
         ))}

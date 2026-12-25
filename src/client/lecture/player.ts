@@ -105,7 +105,7 @@ export class LecturePlayer {
     const first = this.#segments.length === 0
     const before = new Set(this.#segments.map(({ id }) => id))
     this.#segments = segments
-    const activeKey = this.#order[this.#active]?.key
+    const { key: activeKey, step: was, segment: old } = this.#order[this.#active] ?? {}
     const shownKeys = new Set(this.#order.slice(0, this.#shown).map(({ key }) => key))
     if (first && cursor) shownKeys.add(`${cursor.segmentId}:0`)
     for (const segment of segments) {
@@ -128,7 +128,8 @@ export class LecturePlayer {
     }
     if (this.#phase === 'empty' && this.#order.length > 0) this.#phase = this.#restPhase()
     // 刚答完导师的题，跟举手提问一样是在等回应：点评一到就讲
-    else if (this.#phase === 'asking' && this.#answered()) { this.#sent = before; this.#phase = this.#restPhase() }
+    // 题目还没念完就选好了，也不用再念
+    else if (/^(asking|playing|paused)$/.test(this.#phase) && was?.do?.type === 'ask' && old?.reply === undefined && this.#answered()) { this.#settle(this.#active); this.#sent = before; this.#phase = this.#restPhase() }
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
     if ((this.#phase === 'interrupted' || this.#phase === 'paused') && this.#replied()) this.#begin(this.#shown)
     this.#emit()
@@ -386,7 +387,7 @@ export class LecturePlayer {
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
       phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption,
-      hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
+      hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
     }
   }
 

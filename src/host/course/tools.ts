@@ -71,7 +71,7 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
     }),
     tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {
       // 写得像目录只退一次，再像也照收：学习者自己能改
-      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, store.need(sessionId).course.way)
+      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, store.need(sessionId).course.locale === 'zh')
       if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }
       const view = await store.setPlan(sessionId, args)
       nagged.delete(sessionId)

@@ -55,7 +55,7 @@ try {
   const course = async () => (await page.eval(async (one) => (await fetch(`/diagnostic-tutor/course/state?sessionId=${one}`)).json(), id)).view.course
   const own = await course()
   check('四张卷子各编各的号，题目用课本和卷子的名字', own.exam.papers.map(({ key, questions }) => `${key}${questions.length}`).join() === 'a12,b10,c6,d6' && own.topic === '《热学小课本》和 4 张往年卷子', `${own.topic} ${own.exam.papers.map(({ key, name, questions }) => `${key}=${name}(${questions.length})`).join(' ')}`)
-  for (let i = 0; i < 4 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
+  for (let i = 0; i < 6 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
   await waitFor('[data-dt2-course="piles"]', '题分好了', 40_000)
   await drawn('.dt2-desk')
   const asked = (await records()).filter(({ action }) => action.kind === 'tool').map(({ action }) => action.name)

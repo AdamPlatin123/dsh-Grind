@@ -9,7 +9,7 @@ import { boot } from './boot.js'
 
 export const BASICS = [{ question: '什么时候考？', answer: '明天' }, { question: '现在是什么感觉？', answer: null }]
 export const QUESTIONS = { questions: [{ question: '下面哪一步你能自己做完？', options: ['求极限', '求导'], multi: true }, { question: '最怕哪种题？', options: ['计算', '证明'] }] }
-export const lesson = (title: string, day = 1, kind: 'lesson' | 'test' = 'lesson') => ({ kind, title, goal: `会做${title}`, points: ['要点'], minutes: 20, day })
+export const lesson = (title: string, day = 1, kind: 'lesson' | 'test' = 'lesson') => ({ kind, title, ...(kind === 'lesson' ? { en: 'Limit' } : {}), goal: `会做${title}`, points: ['要点'], minutes: 20, day })
 export const PLAN = { note: '先补极限', lessons: [lesson('极限'), lesson('导数', 2), lesson('模拟考', 3, 'test')] }
 export const quiz = (id: string) => ({ lesson: id, questions: [
   { question: '1 + 1 = ?', options: ['1', '2'], answer: '2', why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], answer: '4', why: '再数一数' },

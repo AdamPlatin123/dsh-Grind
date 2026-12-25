@@ -20,7 +20,7 @@ const pilesIn = (state) => [...state.matchAll(/^- (t\d+) ("(?:[^"\\]|\\.)*"): \d
 /** 超过 4 节要分单元，这里不分：第 4 摞往后并成一节。 */
 const plan = (piles) => ({
   note: '照你挑的排：考得最多的先讲，讲完马上拿真题练。',
-  lessons: (piles.length > 4 ? [...piles.slice(0, 3).map((one) => [one]), piles.slice(3)] : piles.map((one) => [one])).map((own) => ({ name: own.map((one) => one.name).join('和'), ids: own.map(({ id }) => id) })).map(({ ids, name }, i) => ({ kind: 'lesson', title: name, goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: ids })),
+  lessons: (piles.length > 4 ? [...piles.slice(0, 3).map((one) => [one]), piles.slice(3)] : piles.map((one) => [one])).map((own) => ({ name: own.map((one) => one.name).join('和'), ids: own.map(({ id }) => id) })).map(({ ids, name }, i) => ({ kind: 'lesson', title: name.replace(/温度是什么/, '温度的定义'), en: 'Newton\'s law of cooling', goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: ids })),
 })
 /** 印着图的那道曲线题：2022 年的第 10 题。照片认出来的字，度数的写法不一定一样，再退一次就只圈后半句。 */
 const curve = (state) => `${/^- paper ([a-z]) "2022/m.exec(state)?.[1] ?? 'a'}10`
@@ -29,6 +29,7 @@ const part = (q, snippet) => ({
   kind: 'lesson', title: '这道题在问什么', covers: [1, 2], last: true,
   card: { want: '看到这道题，知道从哪下手', stuck: '一看到曲线就想背公式；先看哪一段陡', because: '陡就是同样的时间里变得多，变凉快是因为和屋里差得多', words: [], try: '把室温换成 5 度，这条线会怎样？' },
   wonder: ['学这个有什么用？', '题目里哪几个字最要紧？'],
+  notes: { words: [{ word: '冷却曲线', en: 'cooling curve', def: '物体温度随时间变化的曲线，越接近室温越平。' }], learned: ['能从曲线的陡和平说出凉得快还是慢'] },
   steps: [
     { say: '先看一道真题，是二零二二年考的。', do: { type: 'exam', id: 'real', q } },
     { say: '看到这几个字，就知道考的是变凉有多快。', do: { type: 'mark', target: 'real', snippet, style: 'highlight' } },
@@ -65,6 +66,8 @@ export function decideExam({ said, state, results, next, open, seq }) {
   }
   const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
   if (test) return tool('course_quiz', quiz(test, piles[0].ids))
-  if (/Call whiteboard_teach (again )?now/.test(next)) return tool('whiteboard_teach', { ...part(curve(state), ['变凉的快慢', '在 20 ℃ 的房间里变凉'][results.length] ?? '的房间里变凉'), lesson: open })
+  // 学习者还没打开的那一节，第一段也照样先读、先写好
+  const early = results.some((text) => text.includes('"ok":true') && text.includes('"part"')) ? undefined : /prepare lesson (l\d+) before/.exec(next)?.[1]
+  if (early || /Call whiteboard_teach (again )?now/.test(next)) return tool('whiteboard_teach', { ...part(curve(state), ['变凉的快慢', '在 20 ℃ 的房间里变凉'][results.length] ?? '的房间里变凉'), lesson: early ?? open })
   return undefined
 }

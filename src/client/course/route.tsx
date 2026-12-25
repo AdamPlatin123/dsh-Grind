@@ -2,9 +2,8 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import { dayDate, dayNumber, localDay } from '../../model/course/types.js'
+import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
-import { unitsOf } from '../../model/course/units.js'
 import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
 import { Cover } from '../ui/cover.js'
@@ -16,7 +15,7 @@ import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, showPi
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 import { Ways } from './ways.js'
-import { wayName, waysCopy } from './ways-text.js'
+import { AXES, wayName, waysCopy } from './ways-text.js'
 
 /** 答错的题收在一起，考前翻一遍正好。 */
 function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
@@ -70,7 +69,10 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
-  const changing = reply?.tutorRunning === true
+  const ways = waysOf(course)
+  // 导师在忙：要么在提前备下一节，要么在改路线。备课的时候照样能改、能开始上
+  const early = reply?.tutorRunning ? lessons.findIndex(({ id }) => id === reply.ahead) : -1
+  const changing = reply?.tutorRunning === true && early < 0
   const shown = open ?? next ?? lessons[0]?.id ?? null
   // 一进课程页就看得到接着上哪一节，不用往下找
   const upNext = draft ? undefined : lessons.find(({ id }) => id === next)
@@ -97,21 +99,26 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
           )}
         </div>
       </header>
-      <p className="dt2-route-note"><TutorFace size={34} mood={changing ? 'think' : 'calm'} /><span>{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
+      <div className="dt2-route-body" data-draft={draft ? '' : undefined}>
+      <aside className="dt2-route-side">
+      <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
-          <summary><Icon name="tune" size={16} />{waysCopy(locale).label}<b>{wayName(course.way, locale)}</b><span>{waysCopy(locale).change}</span></summary>
-          <Ways way={course.way} />
+          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<em>{waysCopy(locale).change}</em></summary>
+          <Ways course={course} />
         </details>
       )}
+      </aside>
+      <main className="dt2-route-main">
       <div className="dt2-route-view">
-        <div className="dt2-seg" role="group" aria-label={copy.viewLabel} data-at={list ? 1 : 0}>
-          {([false, true] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={list === value} data-dt2-view={value ? 'list' : 'map'} onClick={() => showList(value)}><Icon name={value ? 'list' : 'route'} size={16} />{value ? copy.views.list : copy.views.map}</button>)}
+        <div className="dt2-seg" role="group" aria-label={copy.viewLabel} data-at={list ? 0 : 1}>
+          {([true, false] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={list === value} data-dt2-view={value ? 'list' : 'map'} onClick={() => showList(value)}><Icon name={value ? 'list' : 'route'} size={16} />{value ? copy.views.list : copy.views.map}</button>)}
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
       <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
       <Missed lessons={lessons} />
+      </main>
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}
         {draft && <p className="dt2-muted">{copy.draftHint}</p>}
@@ -122,6 +129,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
           {phase === 'finished' && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={onHome}>{copy.another}</button>}
         </div>
       </footer>
+      </div>
     </div>
   )
 }

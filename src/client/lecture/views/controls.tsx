@@ -36,8 +36,8 @@ export interface ControlsProps {
   readonly handStep?: string | undefined
   /** 存下来的文件里没有导师在：不能举手，也不找图。 */
   readonly shared?: boolean
-  /** 外面加进设置面板的一行，放在最前面。一门课里用它换讲法。 */
-  readonly tune?: { readonly label: string; readonly body: ReactNode } | undefined
+  /** 外面加进设置面板的一块，放在最前面。一门课里用它换讲法和学法。 */
+  readonly tune?: { readonly body: ReactNode } | undefined
 }
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
@@ -100,7 +100,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="tune" aria-expanded={open} aria-label={copy.tune} title={copy.tune} onClick={() => setOpen(!open)}><Icon name={sound ? 'tune' : 'mute'} /></button>
       {open && (
         <div className="dt2-wb-pop" role="group" aria-label={copy.tune}>
-          {tune && <div className="dt2-wb-pop-row">{tune.label}{tune.body}</div>}
+          {tune && <div className="dt2-wb-pop-row">{tune.body}</div>}
           <div className="dt2-wb-pop-row">{copy.sound}
             <div className="dt2-seg" data-at={sound ? 0 : 1}>
               <button type="button" className="dt2-seg-item" aria-pressed={sound} onClick={() => { if (!sound) onSound() }}><Icon name="sound" size={16} />{copy.soundOn}</button>
@@ -152,7 +152,9 @@ export function Controls(props: ControlsProps): ReactNode {
   const asking = phase === 'interrupted'
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
-  const mood = phase === 'playing' ? 'talk' : waitingNext || (asking && question === 'sent') ? 'think' : 'calm'
+  /** 刚写的那句话导师还在看。下一段备好了就先往下听，不用干等。 */
+  const reading = phase === 'part-end' && view.awaiting && tutorRunning
+  const mood = phase === 'playing' ? 'talk' : waitingNext || reading || (asking && question === 'sent') ? 'think' : 'calm'
   /** 学习者问了一句：等回答时她在想，刚开口回答时她听懂了，讲到第二步就换回小头像。自己改口的那种不算。 */
   const reaction = asking && question === 'sent' ? 'think' : !asking && beat?.segment.kind === 'answer' && !beat.segment.correction && beat.index === 0 && phase === 'playing' ? 'aha' : undefined
 
@@ -175,7 +177,7 @@ export function Controls(props: ControlsProps): ReactNode {
     )
   }
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
+    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
 
   return (
     <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>

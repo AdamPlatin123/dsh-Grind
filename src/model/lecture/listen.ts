@@ -34,6 +34,7 @@ function labelled(action: Action, snippet: string): string | undefined {
   if (action.type === 'diagram') { const node = action.nodes.find(({ label }) => same(label, snippet)); return node && `sn${node.id}` }
   if (action.type === 'bars') { const i = at(action.items, ({ label }) => same(label, snippet)); return i === undefined ? undefined : `sb${i}` }
   if (action.type === 'timeline') { const i = at(action.events, ({ when, what }) => same(when, snippet) || same(what, snippet)); return i === undefined ? undefined : `sv${i}` }
+  if (action.type === 'brace') { const i = at(action.items, ({ label, note = '' }) => same(label, snippet) || same(note, snippet)); return i === undefined ? undefined : `sv${i}` }
   if (action.type !== 'table') return undefined
   const head = (action.style ?? 'table') === 'table' ? 1 : 0
   for (const [r, row] of action.rows.entries()) {

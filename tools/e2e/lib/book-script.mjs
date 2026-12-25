@@ -1,11 +1,12 @@
 // 学习者带着《热学小课本》来上课时，假导师怎么做：先读书，再摸底、排课、把书页摆上白板讲。故意犯两个错，看插件退不退回。
 const tool = (name, args) => ({ kind: 'tool', name, args })
-const lesson = (title, pages, points) => ({ kind: 'lesson', title, goal: `能用自己的话说清${title}`, points, minutes: 15, day: 1, ...(pages ? { pages } : {}) })
-const plan = (book, pages) => ({ note: '照着书的顺序来：先看它怎么变凉，再看那条公式。', lessons: [lesson('咖啡为什么先快后慢', pages && { book, from: 7, to: 8 }, ['差得多凉得快', '最后停在室温']), lesson('牛顿冷却定律', pages && { book, from: 9, to: 10 }, ['成正比', '公式里的 20 和 70'])] })
+const lesson = (title, en, pages, points) => ({ kind: 'lesson', title, en, goal: `能用自己的话说清${title}`, points, minutes: 15, day: 1, ...(pages ? { pages } : {}) })
+const plan = (book, pages) => ({ note: '照着书的顺序来：先看它怎么变凉，再看那条公式。', lessons: [lesson('热传递与温差', 'Heat transfer', pages && { book, from: 7, to: 8 }, ['差得多凉得快', '最后停在室温']), lesson('牛顿冷却定律', 'Newton\'s law of cooling', pages && { book, from: 9, to: 10 }, ['成正比', '公式里的 20 和 70'])] })
 const part = (book, snippet) => ({
   kind: 'lesson', title: '刚倒出来的时候凉得最快', covers: [1, 2], last: true,
   card: { want: '想知道这杯咖啡再放多久能喝', stuck: '按每分钟降一样多去算，越往后差得越远；得看它和屋里差几度', because: '热是从烫的地方往凉的地方跑，差得越多跑得越快', words: [], try: '一杯冰水放在屋里会怎样变暖？' },
   wonder: ['学这个有什么用？', '最后会凉到几度？'],
+  notes: { words: [{ word: '温差', en: 'temperature difference', def: '两个物体温度的差。热总是从高温的一方传向低温的一方。' }], learned: ['能说清一杯咖啡为什么先快后慢地变凉'], careful: ['最后停在室温，不是 0 度。'] },
   steps: [
     { say: '我们翻到书上第 5 页。它一开头就说了一件有意思的事。', do: { type: 'page', id: 'sheet', book, page: 7, focus: '刚倒出来的咖啡' } },
     { say: '看这半句。差得最多的时候，凉得最快。', do: { type: 'mark', target: 'sheet', snippet, style: 'highlight' } },
@@ -32,10 +33,12 @@ export function decideBook({ said, state, results, next, open, seq }) {
     // 第一次忘了写是哪几页，要被退回来
     return tool('course_plan', plan(book, results.length > 1))
   }
-  if (/Call whiteboard_teach (again )?now/.test(next)) {
+  // 学习者还没打开的那一节，第一段也照样先读、先写好
+  const early = results.some((text) => text.includes('"ok":true') && text.includes('"part"')) ? undefined : /prepare lesson (l\d+) before/.exec(next)?.[1]
+  if (early || /Call whiteboard_teach (again )?now/.test(next)) {
     if (!read) return tool('book_read', { book, from: 7, look: true })
     // 第一次圈的字书上没有，要被退回来
-    return tool('whiteboard_teach', { ...part(book, results.length > 1 ? '差得最多，所以凉得最快' : '温度差最大'), lesson: open })
+    return tool('whiteboard_teach', { ...part(book, results.length > 1 ? '差得最多，所以凉得最快' : '温度差最大'), lesson: early ?? open })
   }
   return undefined
 }

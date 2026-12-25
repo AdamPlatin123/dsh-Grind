@@ -45,12 +45,13 @@ function tidy(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw
   const steps = unwrap((raw as { steps?: unknown }).steps)
   if (!Array.isArray(steps)) return raw
-  const { card: written, wonder } = raw as { card?: unknown; wonder?: unknown }
-  const card = unwrap(written)
+  const { card: written, wonder, notes: sheet } = raw as { card?: unknown; wonder?: unknown; notes?: unknown }
+  const [card, notes] = [unwrap(written), unwrap(sheet)]
   return {
     ...raw,
     ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: unwrap(card.words) } : card }),
     ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
+    ...(notes == null ? { notes: undefined } : { notes: typeof notes === 'object' ? Object.fromEntries(Object.entries(notes).map(([key, value]) => [key, unwrap(value)])) : notes }),
     steps: steps.map((step) => {
       const plain = unwrap(step)
       if (typeof plain !== 'object' || plain === null) return plain
@@ -61,11 +62,12 @@ function tidy(raw: unknown): unknown {
   }
 }
 
-/** 备课卡和现成的问题写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
+/** 备课卡、现成的问题和课后笔记写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
+const ASIDE: ReadonlySet<unknown> = new Set(['card', 'wonder', 'notes'])
 function readArgs(raw: unknown, forgive: boolean): TeachArgs {
   const args = tidy(raw)
   let parsed = TeachArgsSchema.safeParse(args)
-  if (forgive && !parsed.success && parsed.error.issues.every(({ path }) => path[0] === 'card' || path[0] === 'wonder')) {
+  if (forgive && !parsed.success && parsed.error.issues.every(({ path }) => ASIDE.has(path[0]))) {
     const spoilt = new Set(parsed.error.issues.map(({ path }) => path[0]))
     parsed = TeachArgsSchema.safeParse(Object.fromEntries(Object.entries(args as object).filter(([key]) => !spoilt.has(key))))
   }
@@ -84,8 +86,8 @@ export interface TeachRoute {
   /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
   keyOf(sessionId: string, lesson: string | undefined): string
   hint(sessionId: string): string
-  /** 学习者想怎么听。没说就是 undefined。 */
-  way?(sessionId: string): string | undefined
+  /** 学习者选的讲法和学法。没说就是 undefined。 */
+  ways?(sessionId: string): { way: string | undefined; learn: string | undefined }
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
@@ -125,7 +127,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, way: inCourse ? course.way?.(sessionId) : undefined, before: before.segments })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, ...(inCourse ? course.ways?.(sessionId) : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: before.segments })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
         let dropped: number[] = []
@@ -136,7 +138,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         if (inCourse && course.named) steps = course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
-        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, wonder: args.wonder, card: args.card, last: args.last === true, replan: args.replan === true })
+        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({

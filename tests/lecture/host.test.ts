@@ -160,9 +160,10 @@ describe('宿主端', () => {
     const first = await teach(one)
     expect(first).toMatchObject({ ok: true, steps: 7 })
     const id = String(first.part)
-    // 这一段以提问结尾，先等回答，不急着备下一段
+    // 这一段以提问结尾，也不等回答，下一段现在就备
     await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: id, step: 1 } })
-    expect(woken).toHaveLength(2)
+    expect(woken).toHaveLength(3)
+    expect(woken.at(-1)).toContain('请接着准备下一段')
     await call('/question', { sessionId: 'sess-1', text: '为什么先发地址？' })
     expect(woken.at(-1)).toContain('为什么先发地址？')
     const answer = await teach(ANSWER)
@@ -173,7 +174,21 @@ describe('宿主端', () => {
     expect(woken.at(-1)).toContain('要来回一趟')
     expect(await teach(two)).toMatchObject({ ok: true })
   })
-  it('同一个回答只回应一次：接在下一段开头，或者讲完后单独回应', async () => {
+  it('选了选项：备好的话马上接上，不叫导师；跳过也有一句', async () => {
+    for (const [text, said] of [['CPU 算得太慢', 0], [null, 3]] as const) {
+      const { call, teach, woken } = await host()
+      await call('/start', start)
+      const id = String((await teach(LESSON[0])).part)
+      await teach(LESSON[1])
+      const before = woken.length
+      const { view } = (await call('/reply', { sessionId: 'sess-1', segmentId: id, text })).body
+      const ask = LESSON[0]!.steps.at(-1)!.do as { replies: string[] }
+      expect(view.segments.at(-1)).toMatchObject({ kind: 'answer', instant: true, anchor: `${id}:6`, steps: [{ say: ask.replies[said] }] })
+      expect(woken).toHaveLength(before)
+      expect(nextHint(view)).toMatch(/^Stop now/)
+    }
+  })
+  it('自己写的回答只回应一次，另写一份，不接在下一段开头', async () => {
     // 真模型试讲时，最后一段已经回应过，又多发了一段内容重复的回答
     const { call, teach } = await host()
     await call('/start', start)
@@ -184,9 +199,10 @@ describe('宿主端', () => {
     await teach(ANSWER)
     // 作答之前的插话回答不算回应
     const owed = await call('/reply', { sessionId: 'sess-1', segmentId: first, text: '答错了' })
-    expect(nextHint(owed.body.view)).toMatch(new RegExp(`next lesson part.*answer to ${first}`))
-    const closing = await teach({ ...two, last: true })
-    expect(closing.next).toMatch(/^Stop now\..*responded to/)
+    expect(nextHint(owed.body.view)).toMatch(new RegExp(`answer to ${first} now: one kind "answer"`))
+    // 先交了下一段也不算回应过
+    expect((await teach({ ...two, last: true })).next).toMatch(/one kind "answer"/)
+    expect((await teach({ kind: 'answer', title: '往返', steps: [{ say: '你说得对。' }] })).next).toMatch(/^Stop now\..*responded to/)
   })
   it('讲完以后才作答，叫导师单独回应一次', async () => {
     const { call, teach } = await host()

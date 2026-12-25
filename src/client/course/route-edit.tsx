@@ -18,7 +18,7 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
   const [rows, setRows] = useState<readonly Row[]>(() => {
     const units = unitsOf(lessons)
     // 以前排的课没有单元名，先把看到的名字填上，改完一起存下来
-    return units.flatMap((unit) => unit.lessons.map(({ id, kind, title, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started, ...(units.length > 1 ? { unit: unit.name ?? unit.lessons[0]!.title.slice(0, 30) } : {}) })))
+    return units.flatMap((unit) => unit.lessons.map(({ id, kind, title, en, ask, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started, ...(en ? { en } : {}), ...(ask ? { ask } : {}), ...(units.length > 1 ? { unit: unit.name ?? unit.lessons[0]!.title.slice(0, 30) } : {}) })))
   })
   const [added, setAdded] = useState(0)
   /** 换了日子就马上排到那一天里去。 */
@@ -50,11 +50,11 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
       <ol className="dt2-edit-list">
         {rows.map((row, i) => (
           <Fragment key={row.key}>
-          {row.unit !== undefined && row.unit !== rows[i - 1]?.unit && <li className="dt2-edit-unit"><input className="dt2-input" aria-label={copy.fieldUnit} placeholder={copy.fieldUnit} maxLength={30} value={row.unit} onChange={(event) => rename(row.unit, event.target.value)} /></li>}
+          {row.unit !== undefined && row.unit !== rows[i - 1]?.unit && <li className="dt2-edit-unit"><input className="dt2-input" aria-label={copy.fieldUnit} placeholder={copy.fieldUnit} maxLength={80} value={row.unit} onChange={(event) => rename(row.unit, event.target.value)} /></li>}
           <li className="dt2-edit-row" data-dt2-edit={row.key}>
             <span className="dt2-edit-no">{row.kind === 'test' ? <Icon name="quiz" size={18} /> : i + 1}</span>
             <div className="dt2-edit-fields">
-              <input className="dt2-input" aria-label={copy.fieldTitle} placeholder={copy.fieldTitle} maxLength={60} value={row.title} autoFocus={row.title === ''} onChange={(event) => change(row.key, { title: event.target.value })} />
+              <input className="dt2-input" aria-label={copy.fieldTitle} placeholder={copy.fieldTitle} maxLength={80} value={row.title} autoFocus={row.title === ''} onChange={(event) => change(row.key, { title: event.target.value, en: undefined, ask: undefined })} />
               {row.kind === 'lesson' && <input className="dt2-input dt2-edit-goal" aria-label={copy.fieldGoal} placeholder={copy.fieldGoal} maxLength={200} value={row.goal} onChange={(event) => change(row.key, { goal: event.target.value })} />}
             </div>
             <select className="dt2-input" aria-label={copy.fieldDay} value={row.day} onChange={(event) => change(row.key, { day: Number(event.target.value) })}>

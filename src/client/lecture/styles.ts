@@ -1,11 +1,12 @@
 /** 白板讲课的排版，只作用在 `.dt2-wb-` 类名上。颜色、按钮和导师小球在 `../ui/styles.ts`，外框在 `../layout/styles.ts`。 */
 import { UI_STYLES } from '../ui/styles.js'
 import { SCENE_STYLES } from './styles-scene.js'
+import { TERM_STYLES } from './styles-terms.js'
 
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
-export const BOARD_STYLES = `
+export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
 .dt2-wb-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 :is(.dt2-wb-root, .dt2-wb-stage) > .dt2-hero { background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }
@@ -306,7 +307,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-pop { position: absolute; right: 0; bottom: calc(100% + 12px); width: 280px; max-height: max(220px, calc(100vh - 210px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 16px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); display: flex; flex-direction: column; gap: 14px; transform-origin: calc(100% - 17px) 100%; animation: dt2-pop-in 180ms var(--dt2-out); }
 @keyframes dt2-pop-in { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: none; } }
 .dt2-wb-pop-row { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
-.dt2-wb-pop .dt2-seg { width: 100%; }
+.dt2-wb-pop .dt2-seg { width: 100%; } .dt2-wb-pop:has(.dt2-ways) { width: 340px; max-width: calc(100vw - 32px); }
 .dt2-wb-voice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .dt2-wb-pop-row > small { font-size: 12px; line-height: 1.5; }
 .dt2-hero-voice { width: min(340px, 100%); padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); text-align: left; }
 .dt2-wb-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -383,4 +384,4 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
   .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
 `
-export const STYLES = UI_STYLES + BOARD_STYLES + SCENE_STYLES
+export const STYLES = UI_STYLES + BOARD_STYLES

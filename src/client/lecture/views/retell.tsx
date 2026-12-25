@@ -13,10 +13,10 @@ import { Tell } from './tell.js'
 import { Head, Said } from './told.js'
 
 /** 结尾卡上的那一块。讲不讲由学习者定；讲过的，说得出最近那一遍的样子。 */
-export function RetellOffer({ side }: { readonly side: RetellSide }): ReactNode {
+export function RetellOffer({ side, main = false }: { readonly side: RetellSide; /** 这是学习者自己选的学法，按钮摆在最前面。 */ readonly main?: boolean }): ReactNode {
   const copy = useText()
   const { open, last, declined, rounds } = side
-  const start = <button type="button" className="dt2-btn" data-dt2-wb-act="retell" onClick={side.start}><Icon name="chat" size={16} />{copy.retellStart}</button>
+  const start = <button type="button" className={main ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-wb-act="retell" onClick={side.start}><Icon name="chat" size={16} />{copy.retellStart}</button>
   if (declined && !open && !last) return <p className="dt2-wb-muted dt2-wb-retell-no">{copy.retellNoted}<button type="button" className="dt2-btn-link" data-dt2-wb-act="retell" onClick={side.start}>{copy.retellStart}</button></p>
   const facts = last && countHeard(last)
   return (

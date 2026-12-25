@@ -103,7 +103,7 @@ export function RecallPage({ openable }: { readonly openable: Openable }): React
   return (
     <div className="dt2-home dt2-recall-page" data-dt2-root="recall">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES + COURSE_STYLES}</style>
-      <header className="dt2-bar">
+      <header className="dt2-bar" data-window-drag="">
         <Trail levels={[{ at: 'home', label: copy.home, go: goHome }]} title={copy.recall} />
       </header>
       <div className="dt2-course">

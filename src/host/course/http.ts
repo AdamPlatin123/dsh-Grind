@@ -14,6 +14,7 @@ import type { CourseBook, Span } from '../../model/book/types.js'
 import { pilesOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
 import type { WakeResult } from '../lecture/prompt.js'
+import { aheadOf } from './prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import { guarded } from '../trust-fence.js'
 import { SaveError } from './save-notes.js'
@@ -42,8 +43,9 @@ export interface CourseHttpDeps {
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
 const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
-const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional() })
-const Way = Session.extend({ way: WaySchema.nullable() })
+const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional(), learn: WaySchema.optional() })
+/** null 是交给导师定，没写就是不动它。 */
+const Way = Session.extend({ way: WaySchema.nullable().optional(), learn: WaySchema.nullable().optional() })
 const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(ANSWER_MAX * 2).nullable()).min(1).max(5) })
 const Pick = Session.extend({ topics: z.array(TopicId).min(1).max(24) })
 const Move = Session.extend({ question: QuestionId, from: TopicId.optional(), to: TopicId.optional() })
@@ -103,7 +105,7 @@ const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], lon
 export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> =>
-    ({ ok: true, view: store.view(sessionId) ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ...extra })
+    ({ ok: true, view: store.view(sessionId) ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (store.has(sessionId) && aheadOf(store, lectures, sessionId)) || undefined, ...extra })
   /** 两边都答完了，就请导师排课。 */
   const planIfReady = (view: CourseView): Extra =>
     (view.phase === 'planning' ? wake(view.course.sessionId, say(view, '我都答完了，请按我的回答排课。', 'I have answered everything. Please plan the course.')) : {})
@@ -131,6 +133,16 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
         : say(view, `请出${which}的小测。`, `Please make the quiz for ${which}.`))
   }
 
+  /** 趁学习者还没打开，先请导师备好下一节的第一段，点开就能听。考试没有白板，不用备。 */
+  const prepareNext = async (view: CourseView): Promise<Extra> => {
+    const { sessionId, locale } = view.course
+    const at = view.lessons.findIndex(({ id }) => id === view.next)
+    const lesson = view.lessons[at]
+    if (!lectures || !lesson || lesson.kind !== 'lesson' || running(sessionId) || lectures.has(lessonKey(sessionId, lesson.id))) return {}
+    await lectures.start({ sessionId: lessonKey(sessionId, lesson.id), topic: lesson.title, locale, early: true })
+    return wake(sessionId, say(view, `请先把第 ${at + 1} 节「${lesson.title}」的第一段备好，我一会儿来上。`, `Please prepare the first part of lesson ${at + 1}, "${lesson.title}". I will open it soon.`))
+  }
+
   const routes: Record<string, (body: unknown) => Promise<Record<string, unknown>>> = {
     '/start': async (body) => {
       const { source, books: wanted, exams, ...input } = Start.parse(body)
@@ -144,13 +156,13 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`) + brought(view) + broughtPapers(view) + material(view, source)))
     },
     '/basics': async (body) => {
-      const { sessionId, answers, way } = Basics.parse(body)
-      return reply(sessionId, planIfReady(await store.setBasics(sessionId, answers, way)))
+      const { sessionId, answers, way, learn } = Basics.parse(body)
+      return reply(sessionId, planIfReady(await store.setBasics(sessionId, answers, { way, learn })))
     },
-    /** 换一种听法。不叫导师：它写下一段的时候自己会看到。 */
+    /** 换讲法、换学法。不叫导师：它写下一段的时候自己会看到。 */
     '/way': async (body) => {
-      const { sessionId, way } = Way.parse(body)
-      await store.setWay(sessionId, way ?? undefined)
+      const { sessionId, way, learn } = Way.parse(body)
+      await store.setWay(sessionId, { ...(way === undefined ? {} : { way: way ?? undefined }), ...(learn === undefined ? {} : { learn: learn ?? undefined }) })
       return reply(sessionId)
     },
     '/answers': async (body) => {
@@ -184,8 +196,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     },
     '/plan/confirm': async (body) => {
       const { sessionId, rev, today } = Confirm.parse(body)
-      await store.confirm(sessionId, rev, today)
-      return reply(sessionId)
+      return reply(sessionId, await prepareNext(await store.confirm(sessionId, rev, today)))
     },
     /** 开一节课，或者回看上过的。第一次打开才叫导师备课。 */
     '/lesson': async (body) => {
@@ -196,7 +207,12 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       if (lesson.started) return reply(sessionId)
       if (lesson.kind === 'test') return reply(sessionId, askQuiz(view, lessonId))
       if (!lectures) throw new CourseError('conflict', 'the whiteboard is not available')
-      await lectures.start({ sessionId: lessonKey(sessionId, lessonId), topic: lesson.title, locale: view.course.locale })
+      const key = lessonKey(sessionId, lessonId)
+      const early = lectures.view(key)
+      if (early) await lectures.opened(key, lesson.title)
+      else await lectures.start({ sessionId: key, topic: lesson.title, locale: view.course.locale })
+      // 提前备过：第一段已经好了，或者正在写，都不用再叫
+      if (early && (early.segments.length > 0 || running(sessionId))) return reply(sessionId)
       return reply(sessionId, wake(sessionId, say(view, `开始上第 ${at + 1} 节「${lesson.title}」吧。`, `Let's start lesson ${at + 1}, "${lesson.title}".`)))
     },
     '/quiz': async (body) => {
@@ -222,9 +238,10 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     },
     '/quiz/answer': async (body) => {
       const { sessionId, lessonId, no, index, choice } = QuizAnswer.parse(body)
-      await store.answerQuiz(sessionId, lessonId, no, index, choice)
+      const view = await store.answerQuiz(sessionId, lessonId, no, index, choice)
       onAnswer?.(1)
-      return reply(sessionId)
+      // 这一节考完了，多半接着上下一节
+      return reply(sessionId, view.lessons.find(({ id }) => id === lessonId)?.done ? await prepareNext(view) : {})
     },
     '/notes/save': async (body) => {
       const { course } = store.need(Session.parse(body).sessionId)

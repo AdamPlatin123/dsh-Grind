@@ -9,6 +9,7 @@ import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
+import { instantAnswer } from '../../model/lecture/instant.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 
@@ -61,19 +62,23 @@ export class LectureStore {
     return view
   }
 
-  start(input: { sessionId: string; topic: string; background?: string | undefined; locale: Locale }): Promise<LectureView> {
+  /** `early`：学习者还没打开这一节，先请导师备第一段。 */
+  start(input: { sessionId: string; topic: string; background?: string | undefined; locale: Locale; early?: boolean }): Promise<LectureView> {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new LectureError('conflict', 'this conversation already has a lecture')
       const lecture: Lecture = {
         v: 1, sessionId: input.sessionId, topic: input.topic, locale: input.locale, createdAt: new Date().toISOString(),
-        ...(input.background ? { background: input.background } : {}),
+        ...(input.background ? { background: input.background } : {}), ...(input.early ? { early: true } : {}),
       }
       await this.domain.table('lectures').put(input.sessionId, lecture)
       return this.need(input.sessionId)
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'correction' | 'wonder' | 'card'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  /** 学习者打开了提前备的那一节：从现在起算开课。 */
+  opened(sessionId: string, topic: string): Promise<LectureView> { return this.#patchLecture(sessionId, { early: undefined, topic, createdAt: new Date().toISOString() }) }
+
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
       const table = this.domain.table('segments')
@@ -88,6 +93,7 @@ export class LectureStore {
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
+        ...(input.last && input.kind === 'lesson' && input.sheet ? { sheet: input.sheet } : {}),
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}),
       }
       await table.put(segmentKey(sessionId, segment.id), segment)
@@ -170,12 +176,21 @@ export class LectureStore {
     })
   }
 
-  setReply(sessionId: string, id: string, reply: string | null): Promise<LectureView> {
-    const repliedAfter = Math.max(...this.need(sessionId).segments.map(({ seq }) => seq))
-    return this.#patchSegment(sessionId, id, (segment) => {
+  /** 记下回答。导师备好了回应的，同时接上；`owed`：还得请导师现回。 */
+  setReply(sessionId: string, id: string, reply: string | null): Promise<{ view: LectureView; owed: boolean }> {
+    return this.#write(async () => {
+      const { lecture, segments } = this.need(sessionId)
+      const segment = segments.find((one) => one.id === id)
+      if (!segment) throw new LectureError('not-found', `no part "${id}"`)
       if (segment.steps.at(-1)?.do?.type !== 'ask') throw new LectureError('invalid-input', 'this part has no question')
       if (segment.reply !== undefined) throw new LectureError('conflict', 'this question is already answered')
-      return { reply, repliedAfter }
+      const repliedAfter = Math.max(...segments.map(({ seq }) => seq))
+      const instant = instantAnswer(segment, reply, repliedAfter + 1, lecture.locale)
+      const owed = reply !== null && !instant
+      const table = this.domain.table('segments')
+      await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAfter, ...(owed ? { owed } : {}) })
+      if (instant) await table.put(segmentKey(sessionId, instant.id), instant)
+      return { view: this.need(sessionId), owed }
     })
   }
 }

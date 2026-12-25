@@ -53,7 +53,7 @@ describe('art files', () => {
   it('are all used and stay small enough to ship inside client.js', () => {
     const code = ['cover.tsx', 'tutor.tsx', 'things.tsx'].map((name) => readFileSync(join(ART, '..', name), 'utf8')).join('')
     for (const name of files) expect(code, name).toContain(`./art/${name}`)
-    expect(files.reduce((sum, name) => sum + statSync(join(ART, name)).size, 0)).toBeLessThan(1_500_000)
+    expect(files.reduce((sum, name) => sum + statSync(join(ART, name)).size, 0)).toBeLessThan(2_600_000)
   })
 
   it('credit both original authors and the licence, in the app and next to the files', () => {

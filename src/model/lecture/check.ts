@@ -245,7 +245,23 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       issues.push(...checkGrow(target.parts, action))
       break
     }
-    case 'ask': typeset([action.question, ...(action.options ?? [])].join('\n')); break
+    case 'term': {
+      typeset(action.def)
+      const problem = action.tex === undefined ? null : checkTex(bareTex(action.tex))
+      if (problem !== null) issues.push(`formula "${action.tex}" does not typeset: ${problem}`)
+      break
+    }
+    case 'brace': typeset(action.items.flatMap(({ label, note }) => [label, note ?? '']).join('\n')); break
+    case 'versus': typeset([...action.left.points, ...action.right.points].join('\n')); break
+    case 'ask': {
+      const { question, options = [], replies } = action
+      typeset([question, ...options].join('\n'))
+      if (!replies) break
+      if (options.length === 0) issues.push('"replies" belong to "options"; an open question has none')
+      else if (replies.length !== options.length && replies.length !== options.length + 1) issues.push(`"replies" needs ${options.length} lines, one for each option in the same order, and may have one more for a learner who skips; there are ${replies.length}`)
+      for (const [i, reply] of replies.entries()) { const problem = sayProblem(reply, checkTex, `reply ${i + 1}`); if (problem !== null) issues.push(problem) }
+      break
+    }
   }
   return issues
 }
@@ -299,6 +315,8 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
   input.steps.forEach((step, index) => {
     const say = plainSay(step.say, input.checkTex)
     let action = step.do
+    // 备好的回应写坏了就不用它，题照问，答完由导师现回
+    if (action?.type === 'ask' && action.replies && checkAction(action, known, input, planes).length > 0) action = { ...action, replies: undefined }
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
     if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
       dropped.push(index + 1)

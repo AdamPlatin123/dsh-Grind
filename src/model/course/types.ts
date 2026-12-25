@@ -29,10 +29,15 @@ export type LessonKind = 'lesson' | 'test'
 export interface PlanLesson {
   id: string
   kind: LessonKind
+  /** 专业的叫法，一看就知道学的是什么。 */
   title: string
+  /** 英文叫什么。 */
+  en?: string | undefined
+  /** 用大白话说，这一节回答的是哪个问题。 */
+  ask?: string | undefined
   /** 上完能做到什么。 */
   goal: string
-  /** 这一节讲哪几点。 */
+  /** 这一节讲哪几点，写成「术语（English）：是什么」。 */
   points: string[]
   minutes: number
   /** 从开课那天算起的第几天，第一天是 1。 */
@@ -45,6 +50,16 @@ export interface PlanLesson {
   exam?: string[] | undefined
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
+
+/** 讲法和学法。以前只有一道题，「先让我试」那时算讲法，现在是学法。 */
+export function waysOf({ way, learn }: Pick<Course, 'way' | 'learn'>): { way: string | undefined; learn: string | undefined } {
+  return way === 'try' ? { way: undefined, learn: learn ?? 'try' } : { way, learn }
+}
+/** 「术语（English）：是什么」拆成两半。没按这样写的，就没有术语。 */
+export function pointParts(point: string): { term?: string; text: string } {
+  const at = /^([^：:]{1,60}?)\s*[：:]\s*(?=\S)/.exec(point)
+  return at ? { term: at[1]!, text: point.slice(at[0].length) } : { text: point }
+}
 
 /** 照着什么来学：工作区里的一个文件，或者别的对话里的一段回答。 */
 export interface CourseSource { kind: 'file' | 'chat'; name: string; path?: string | undefined }
@@ -63,8 +78,10 @@ export interface Course {
   createdAt: string
   /** 开头几道每门课都问的题。没答完就没有。 */
   basics?: Told[] | undefined
-  /** 想怎么听：`TeachWay` 里的一种，或者学习者自己写的话。没有就是交给导师定。随时能换。 */
+  /** 讲法：`TeachWay` 里的一种，或者学习者自己写的话。没有就是交给导师定。随时能换。 */
   way?: string | undefined
+  /** 学法：`LearnWay` 里的一种，或者学习者自己写的话。 */
+  learn?: string | undefined
   rounds: Round[]
   plan?: Plan | undefined
   /** 学习者点头的时间。没点头就只是草稿。 */

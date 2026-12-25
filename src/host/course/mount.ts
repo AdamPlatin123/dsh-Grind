@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
-import { lessonKey } from '../../model/course/types.js'
+import { lessonKey, waysOf } from '../../model/course/types.js'
 import { registerBookHttp } from '../book/http.js'
 import { broughtExam } from '../book/exam.js'
 import { broughtBooks, nameSheets, pagesFor, questionsFor } from '../book/mount.js'
@@ -14,7 +14,7 @@ import type { LectureStore } from '../lecture/store.js'
 import type { TeachRoute } from '../lecture/tools.js'
 import { COURSE_PREFIX, createCourseHandler } from './http.js'
 import { nameChat } from './name-chat.js'
-import { hintOf, registerCoursePrompt } from './prompt.js'
+import { aheadOf, hintOf, registerCoursePrompt } from './prompt.js'
 import { saveNotes } from './save-notes.js'
 import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
@@ -51,7 +51,8 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
   has: (sessionId) => store.has(sessionId),
   keyOf: (sessionId, lesson) => {
     const { course } = store.need(sessionId)
-    const id = lesson ?? course.open
+    // 忘了写是哪一节时：正提前备着下一节，就是那一节
+    const id = lesson ?? aheadOf(store, lectures, sessionId) ?? course.open
     const key = id === undefined ? undefined : lessonKey(sessionId, id)
     if (key === undefined || !lectures?.has(key)) {
       throw new CourseError('conflict', `rejected: ${lesson ? `lesson ${lesson} has not been opened by the learner` : 'no lesson is open'}. ${course.open ? `The open lesson is ${course.open}.` : 'Wait for the learner to open one.'}`)
@@ -59,7 +60,7 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
     return key
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
-  way: (sessionId) => store.view(sessionId)?.course.way,
+  ways: (sessionId) => waysOf(store.need(sessionId).course),
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),

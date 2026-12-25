@@ -6,6 +6,7 @@ import type { LessonNotes, Slip } from '../../model/course/notes.js'
 import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
 import { familyOf, useBoardPrefs } from '../lecture/prefs.js'
 import { pauseName, saysWhy } from '../lecture/views/pauses.js'
+import { SheetView } from '../lecture/views/sheet.js'
 import { Said } from '../lecture/views/told.js'
 import { ApiError, post, request } from '../request.js'
 import { Cover } from '../ui/cover.js'
@@ -16,6 +17,7 @@ import { Line, Words } from '../ui/words.js'
 import { lookAt } from './check.js'
 import { openLesson, showRoute } from './state.js'
 import { useCourseText } from './text.js'
+import { LessonName } from './units.js'
 
 interface Reply { readonly notes: readonly LessonNotes[]; readonly markdown: string }
 
@@ -102,7 +104,8 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
       {reply.notes.map((lesson, i) => (
         <section key={lesson.id} data-dt2-notes-of={lesson.id}>
           {lesson.unit && lesson.unit !== reply.notes[i - 1]?.unit && <p className="dt2-notes-unit">{lesson.unit}</p>}
-          <h2>{copy.lessonName(lesson.no, lesson.title)}</h2>
+          <h2><span>{copy.fromLesson(lesson.no)}</span><LessonName lesson={lesson} /></h2>
+          {lesson.sheet && <article className="dt2-notes-sheet" key={String(covered)} style={{ fontFamily: familyOf(font) }}><SheetView sheet={lesson.sheet} cover={cover} /></article>}
           <div className="dt2-slips" style={{ fontFamily: familyOf(font) }}>
             {/* 挡住和打开时重新画，刚才点开的不留着 */}
             {lesson.slips.map((slip, at) => <SlipCard key={`${at}:${covered}`} slip={slip} cover={cover} onListen={() => { const target = lessonOf(lesson.id); if (target) void openLesson(target, 'board', slip.part) }} />)}

@@ -15,6 +15,7 @@ import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { ease, progressAt, useProgress } from './progress.js'
+import { Aside } from './terms.js'
 
 /** `shown`：不用等着写出来，一开始就在。 */
 export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly index: number; readonly shown?: boolean }): ReactNode {
@@ -23,8 +24,10 @@ export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly
   return <span data-u={index} className={shown ? 'dt2-wb-on' : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
 
+/** 圈边上的一句：接在第几个字所在的那一行底下。 */
+interface Beside { readonly mark: At<MarkAction>; readonly from: number; readonly no: number }
 /** 文字内容不变就不重画，已经显示出来的字才不会被 React 改回去。 */
-const Ink = memo(function Ink({ blocks }: { readonly blocks: readonly Block[] }): ReactNode {
+const Ink = memo(function Ink({ blocks, asides, player }: { readonly blocks: readonly Block[]; readonly asides: readonly Beside[]; readonly player: LecturePlayer }): ReactNode {
   let index = 0
   return blocks.map((block, at) => {
     const first = index
@@ -32,7 +35,7 @@ const Ink = memo(function Ink({ blocks }: { readonly blocks: readonly Block[] })
     return (
       <div key={at} className={`dt2-wb-line dt2-wb-line-${block.kind}`}>
         {block.marker !== undefined && <span className="dt2-wb-marker" data-u={first}>{block.marker}</span>}
-        <div className="dt2-wb-line-body">{units}</div>
+        <div className="dt2-wb-line-body">{units}{asides.filter(({ from }) => from >= first && from < first + block.units.length).map(({ mark, from, no }) => <Aside key={no} mark={mark} from={from} no={no} player={player} />)}</div>
       </div>
     )
   })
@@ -142,6 +145,13 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
   const [boxes, setBoxes] = useState<readonly (readonly Box[])[]>([])
   const marks = item.marks
   const markKey = marks.map(({ beat }) => beat).join()
+  // 还没圈到的先占好地方：拍子写成无穷大，就是还没轮到
+  const asides = useMemo((): Beside[] => {
+    const drawn = marks.flatMap(({ action, beat }) => (action.type === 'mark' && action.note !== undefined ? [{ action, beat }] : []))
+    const waiting = item.planned.filter((mark) => !drawn.some(({ action }) => action === mark)).map((action) => ({ action, beat: Number.MAX_SAFE_INTEGER }))
+    return [...drawn, ...waiting].flatMap((mark, no) => { const found = findSnippet(units, mark.action.snippet); return found ? [{ mark, from: found.from, no }] : [] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markKey, units])
   useLayoutEffect(() => {
     const el = root.current
     if (!el) return
@@ -157,7 +167,7 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
     <div ref={root} className="dt2-wb-note" data-style={style}>
       {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{copy.stickers[style]}</span>}
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
-      <Ink blocks={blocks} />
+      <Ink blocks={blocks} asides={asides} player={player} />
       <svg ref={pen} className="dt2-wb-pen" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">
         <g transform="rotate(38 1 19)">
           <path className="dt2-wb-pen-tip" d="M-1.2 19L-3 13H5L3.2 19z" />

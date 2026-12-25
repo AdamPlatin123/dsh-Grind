@@ -12,9 +12,7 @@ export interface Progress {
   readonly current: Segment | undefined
   /** 备好了、还没讲的课。 */
   readonly ahead: readonly Segment[]
-  /** 正等学习者回答的那段课。 */
-  readonly waiting: Segment | undefined
-  /** 学习者答了题、导师还没回应的那段课。 */
+  /** 学习者用自己的话答了题、导师还没回应的那段课。选了选项的，程序已经用备好的话回了。 */
   readonly owed: Segment | undefined
   readonly complete: boolean
 }
@@ -27,12 +25,11 @@ export function progressOf({ lecture, segments }: LectureView): Progress {
     current = current.anchor === undefined ? undefined : byId.get(current.anchor.split(':')[0] ?? '')
   }
   const lessons = segments.filter((segment) => segment.kind === 'lesson' && !segment.dropped).sort((a, b) => a.seq - b.seq)
-  const latest = lessons.at(-1)
   return {
     current,
     ahead: lessons.filter((segment) => segment.seq > (current?.seq ?? 0)),
-    waiting: latest?.steps.at(-1)?.do?.type === 'ask' && latest.reply === undefined ? latest : undefined,
-    owed: segments.find((segment) => typeof segment.reply === 'string' && !segments.some(({ seq }) => seq > (segment.repliedAfter ?? segment.seq))),
+    // 下一段不等回答就在备，所以只有另写的一份回答才算回应；以前的课把回应写在下一段开头，那时后面有新的一段就算回过了
+    owed: segments.find((segment) => typeof segment.reply === 'string' && !segments.some(({ kind, seq }) => (kind === 'answer' || !segment.owed) && seq > (segment.repliedAfter ?? segment.seq))),
     complete: lessons.some((segment) => segment.last),
   }
 }
@@ -69,11 +66,9 @@ export const listenHint = ({ lecture }: LectureView): string | undefined =>
 export function nextHint(view: LectureView): string {
   const listening = listenHint(view)
   if (listening) return listening
-  const { current, ahead, waiting, owed, complete } = progressOf(view)
-  if (waiting) return `Stop now. Part ${waiting.id} ends with a question; wait for the learner's answer.`
+  const { current, ahead, owed, complete } = progressOf(view)
   // 回应没回应过由程序记着，不让模型猜：猜的时候它会把同一个回答讲两遍
-  if (owed && complete) return `Respond to the learner's answer to ${owed.id} now with one kind "answer", then stop.`
-  if (owed) return `Call whiteboard_teach now with the next lesson part, and begin it by responding to the learner's answer to ${owed.id}.`
+  if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it. Then follow "next".`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
   if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
   if (ahead.length + (current ? 1 : 0) < 2) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
@@ -82,8 +77,8 @@ export function nextHint(view: LectureView): string {
 
 /** 正在讲最后一段备好的课，该叫导师接着准备了。 */
 export function needsPrep(view: LectureView): boolean {
-  const { current, ahead, waiting, complete } = progressOf(view)
-  return current !== undefined && ahead.length === 0 && !waiting && !complete && view.lecture.wokenAfter !== current.seq
+  const { current, ahead, complete } = progressOf(view)
+  return current !== undefined && ahead.length === 0 && !complete && view.lecture.wokenAfter !== current.seq
 }
 
 /** 学习者先猜过的图：猜成什么样、差在哪，都是程序算的。 */
@@ -136,7 +131,7 @@ function cardLines({ segments }: LectureView): string[] {
   return [
     'Your card for this lesson (the learner does not see it):',
     `- to get done: ${want}`, `- gets stuck: ${stuck}`, `- why it works: ${because}`, ...(breaks ? [`- fails when: ${breaks}`] : []),
-    `- new words: ${words.map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
+    `- new words: ${words.map(({ word, en, plain }) => `${JSON.stringify(en ? `${word} (${en})` : word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
     `- at the end they try: ${card.try}`, ...(next ? [`- leads on to: ${next}`] : []),
   ]
 }
@@ -164,7 +159,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     ...cardLines(view),
     ...segments.map((s) => {
-      const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
+      const status = s.dropped ? 'dropped' : s.instant ? 'your prepared reply, already said' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
       const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
       return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${s.circled ? ` about what the learner circled: ${JSON.stringify(s.circled.words)}` : ''}${reply}${guessesOf(s)}`
     }),

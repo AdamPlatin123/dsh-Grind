@@ -21,6 +21,8 @@ export interface PlayerView {
   readonly hasNext: boolean
   /** 接下来是一份还没讲的回应：离开的时候导师回好了。 */
   readonly answerNext: boolean
+  /** 刚写了一句话给导师，回应还没到。接下来那一段要是备好了，可以先往下听。 */
+  readonly awaiting: boolean
   readonly pace: Pace
   readonly rate: number
   readonly silent: boolean

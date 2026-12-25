@@ -62,6 +62,15 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
   const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
     send(res, 200, { ok: true, view: view ?? null, tutorRunning: view ? running(view.lecture.sessionId) || extra.prompted === true : false, ...extra })
 
+  /** 手头没有备好的下一段了，趁学习者在听，叫导师接着备。同一段只叫一次。 */
+  const prepare = async (view: LectureView): Promise<LectureView> => {
+    const { sessionId } = view.lecture
+    if (!needsPrep(view) || !teaching(sessionId) || running(sessionId)) return view
+    const { current } = progressOf(view)
+    const result = wake(sessionId, say(view, `「${current?.title}」已经开始讲了，请接着准备下一段。`, `"${current?.title}" is playing now. Please prepare the next part.`))
+    return result.prompted && current ? store.markWoken(sessionId, current.seq) : view
+  }
+
   const routes: Record<string, (body: unknown, res: ServerResponse) => Promise<void>> = {
     '/start': async (body, res) => {
       const { sessionId, topic, background, locale } = Start.parse(body)
@@ -70,15 +79,9 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
     },
     '/cursor': async (body, res) => {
       const { sessionId, cursor } = SetCursor.parse(body)
-      let view = await store.setCursor(sessionId, cursor)
+      const view = await store.setCursor(sessionId, cursor)
       onStudied?.('steps')
-      // 已经讲到最后一段备好的课，趁学习者在听，叫导师备下一段
-      if (needsPrep(view) && teaching(sessionId) && !running(sessionId)) {
-        const { current } = progressOf(view)
-        const result = wake(sessionId, say(view, `「${current?.title}」已经开始讲了，请接着准备下一段。`, `"${current?.title}" is playing now. Please prepare the next part.`))
-        if (result.prompted && current) view = await store.markWoken(sessionId, current.seq)
-      }
-      answer(res, view)
+      answer(res, await prepare(view))
     },
     '/anchor': async (body, res) => {
       const { sessionId, segmentId, anchor } = Anchor.parse(body)
@@ -91,13 +94,13 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
     },
     '/reply': async (body, res) => {
       const { sessionId, segmentId, text } = Reply.parse(body)
-      const view = await store.setReply(sessionId, segmentId, text)
+      const { view, owed } = await store.setReply(sessionId, segmentId, text)
       if (text !== null) onStudied?.('answers')
+      // 导师出题时备好了回应，或者跳过了：不用再叫它，下一段多半也已经备好
+      if (!owed) return answer(res, await prepare(view))
       const ask = view.segments.find(({ id }) => id === segmentId)?.steps.at(-1)?.do
       const question = ask?.type === 'ask' ? ask.question : ''
-      answer(res, view, wake(sessionId, text === null
-        ? say(view, `「${question}」这题我先跳过，请接着讲。`, `I'll skip "${question}". Please go on.`)
-        : say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
+      answer(res, view, wake(sessionId, say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
     },
     '/question': async (body, res) => {
       const { sessionId, text, circled, known } = Question.parse(body)

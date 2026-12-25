@@ -1,7 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
-  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SceneAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
+  Action, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
+  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SceneAction, SendAction, SetAction, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { grown } from '../../model/lecture/scene.js'
 import type { Beat } from './order.js'
@@ -10,7 +10,11 @@ export interface At<T> { readonly action: T; readonly beat: number }
 /** `crossed`：导师发现整样都讲错了，在第几拍把它划掉。 */
 export type Item = Made & { crossed?: number }
 type Made =
-  | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[] }
+  /** `planned`：后面要在圈边上写一句的几处，先把地方留好。 */
+  | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[]; readonly planned: readonly MarkAction[] }
+  | { readonly kind: 'term'; readonly beat: number; readonly action: TermAction }
+  | { readonly kind: 'brace'; readonly beat: number; readonly action: BraceAction }
+  | { readonly kind: 'versus'; readonly beat: number; readonly action: VersusAction }
   | { readonly kind: 'page'; readonly beat: number; readonly action: PageAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'exam'; readonly beat: number; readonly action: ExamAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
@@ -29,7 +33,8 @@ type Made =
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
-export interface Group { readonly key: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly correction: boolean; readonly items: Item[] }
+/** `instant`：选完一项，导师马上接着说的那句，不写板书，把话留在板上。 */
+export interface Group { readonly key: string; readonly beat: number; readonly instant?: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly correction: boolean; readonly items: Item[] }
 
 export function foldBoard(beats: readonly Beat[]): Group[] {
   const groups: Group[] = []
@@ -38,7 +43,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
   beats.forEach(({ segment, step, key }, beat) => {
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
-      group = { key, segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
+      group = { key, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
       titled.add(segment.id)
       groups.push(group)
     }
@@ -50,7 +55,10 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       segment.steps.flatMap(({ do: next }) => (next && 'target' in next && next.target === id && (types as string[]).includes(next.type) ? [next as Extract<Action, { type: T }>] : []))
     let item: Item | undefined
     switch (action.type) {
-      case 'write': item = { kind: 'write', beat, action, marks: [] }; break
+      case 'write': item = { kind: 'write', beat, action, marks: [], planned: later(action.id, 'mark').filter(({ note }) => note !== undefined) }; break
+      case 'term': item = { kind: 'term', beat, action }; break
+      case 'brace': item = { kind: 'brace', beat, action }; break
+      case 'versus': item = { kind: 'versus', beat, action }; break
       case 'page': item = { kind: 'page', beat, action, marks: [] }; break
       case 'exam': item = { kind: 'exam', beat, action, marks: [] }; break
       case 'derive': item = { kind: 'derive', beat, action }; break
@@ -101,6 +109,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
 /** 正在讲的这一步动的是哪样东西，画面要滚到它那里。 */
 export function focusBeat(beats: readonly Beat[], active: number): number {
   const action = beats[active]?.step.do
+  if (beats[active]?.segment.instant) return active
   // 主图每一段接过来一张，画面跟着这一段里的那张
   if (action?.type === 'grow') {
     let at = active

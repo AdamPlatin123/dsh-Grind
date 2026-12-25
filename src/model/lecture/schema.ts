@@ -5,7 +5,7 @@ import { PICK } from './types.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
-import type { Action, Circled, Lecture, LessonCard, Retell, Segment, Step, ToldLine } from './types.js'
+import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment, Step, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
@@ -27,6 +27,12 @@ const Out = z.array(z.number().int().min(1).max(3)).max(3)
 const Stuff = z.enum(['air', 'water', 'ice', 'glass', 'diamond'])
 const Angle = z.number().min(0).max(85)
 const Cell = z.string().trim().max(60)
+/** 关键词、它的英文、严格的定义、公式。 */
+const Term = z.string().trim().min(1).max(40)
+const English = z.string().trim().min(1).max(80)
+const Definition = z.string().trim().min(1).max(300)
+const Formula = z.string().trim().min(1).max(200)
+const Side = z.strictObject({ title: Label, points: z.array(z.string().trim().min(1).max(80)).min(1).max(5) })
 /** 行号、列号，从 1 数起。 */
 const Nth = z.number().int().min(1).max(12)
 
@@ -47,7 +53,7 @@ const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.opti
 export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
   z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
-  z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']) }),
+  z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']), note: z.string().trim().min(1).max(40).optional() }),
   z.strictObject({ type: z.literal('cross'), target: Id, snippet: z.string().min(1).max(120).optional() }),
   z.strictObject({
     type: z.literal('diagram'), id: Id,
@@ -68,6 +74,9 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill'), target: Id, row: Nth, col: Nth.optional(), values: z.array(Cell).min(1).max(8) }),
   z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
+  z.strictObject({ type: z.literal('term'), id: Id, word: Term, en: English.optional(), def: Definition, tex: Formula.optional() }),
+  z.strictObject({ type: z.literal('brace'), id: Id, title: Label, items: z.array(z.strictObject({ label: Label, note: z.string().trim().min(1).max(80).optional() })).min(2).max(6) }),
+  z.strictObject({ type: z.literal('versus'), id: Id, left: Side, right: Side }),
   z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
   z.strictObject({ type: z.literal('page'), id: Id, book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]'), page: z.number().int().min(1).max(MAX_PAGES), focus: z.string().trim().min(1).max(120).optional(), label: z.string().trim().max(60).optional() }),
   // 在哪几块、叫什么由程序填，导师写了也不算
@@ -78,7 +87,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),
   z.strictObject({ type: z.literal('scene'), id: Id, parts: z.array(PartSchema).min(1).max(MOST_PARTS), label: Label.optional() }),
   z.strictObject({ type: z.literal('grow'), target: Id, add: z.array(PartSchema).max(MOST_PARTS).optional(), change: z.array(ChangeSchema).max(MOST_PARTS).optional(), spread: z.number().int().min(1).max(4).optional(), clear: z.boolean().optional() }),
-  z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
+  z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(), replies: z.array(z.string().trim().min(1).max(400)).min(2).max(5).optional() }),
 ]) satisfies z.ZodType<Action>
 
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>
@@ -88,9 +97,15 @@ const Thought = z.string().trim().min(1).max(300)
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export const CardSchema = z.strictObject({
   want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
-  words: z.array(z.strictObject({ word: z.string().trim().min(1).max(30), plain: z.string().trim().min(1).max(120) })).max(6),
+  words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>
+
+/** 课后笔记。 */
+export const SheetSchema = z.strictObject({
+  words: z.array(z.strictObject({ word: Term, en: English.optional(), def: Definition, tex: Formula.optional() })).min(1).max(10),
+  learned: z.array(z.string().trim().min(1).max(240)).min(1).max(8), careful: z.array(z.string().trim().min(1).max(240)).max(4).optional(),
+}) satisfies z.ZodType<LessonSheet>
 
 export const TeachArgsSchema = z.strictObject({
   kind: z.enum(['lesson', 'answer']),
@@ -101,6 +116,8 @@ export const TeachArgsSchema = z.strictObject({
   /** 听到这里，没学过的人多半会想问的几句。 */
   wonder: z.array(z.string().trim().min(1).max(60)).max(3).optional(),
   last: z.boolean().optional(),
+  /** 课后笔记，跟着最后一段。 */
+  notes: SheetSchema.optional(),
   replan: z.boolean().optional(),
   /** 这份回应在更正之前讲错的地方。 */
   correction: z.boolean().optional(),
@@ -136,10 +153,10 @@ const RetellSchema: z.ZodType<Retell> = z.object({
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
   locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(),
-  retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
+  early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

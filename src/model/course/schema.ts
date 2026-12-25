@@ -54,17 +54,21 @@ const ExamSchema: z.ZodType<CourseExam> = z.object({
   topics: z.array(z.object({ id: TopicId, name: z.string(), questions: z.array(QuestionId), pages: Pages.optional() })).optional(),
   aside: z.array(QuestionId).optional(), picked: z.array(TopicId).optional(),
 })
+/** 放宽一点：为了超出几个字退回重写，学习者要多等一轮。 */
+const POINT_MAX = 200
 const lessonFields = {
   kind: z.enum(['lesson', 'test']),
-  title: z.string().trim().min(1).max(60),
-  goal: z.string().trim().min(1).max(200),
-  points: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
+  title: z.string().trim().min(1).max(80),
+  en: z.string().trim().min(1).max(100).optional(),
+  ask: z.string().trim().min(1).max(120).optional(),
+  goal: z.string().trim().min(1).max(300),
+  points: z.array(z.string().trim().min(1).max(POINT_MAX)).min(1).max(8),
   minutes: Minutes,
   day: Day,
-  unit: z.string().trim().min(1).max(30).optional(),
+  unit: z.string().trim().min(1).max(80).optional(),
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
-const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
+const loose = { ...lessonFields, goal: z.string().trim().max(300), points: z.array(z.string().trim().min(1).max(POINT_MAX)).max(8) }
 const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional(), exam: z.array(TopicId).optional() })
 
 const Name = z.string().trim().min(1).max(200)
@@ -80,7 +84,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
-  basics: BasicsSchema.optional(), way: WaySchema.optional(),
+  basics: BasicsSchema.optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
     answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),
@@ -109,7 +113,7 @@ export const QuizArgsSchema = z.strictObject({
     question: z.string().trim().min(1).max(400), options: Options,
     answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
     /** 考的是这一节的第几个知识点。 */
-    point: z.number().int().min(1).max(6).optional(),
+    point: z.number().int().min(1).max(8).optional(),
     /** 只在学习者点了「考我这几处」时用：考的是第几处，从 1 数起。 */
     place: z.number().int().min(1).max(5).optional(),
     /** 照着往年卷子上的哪一题出的。 */
@@ -119,9 +123,9 @@ export const QuizArgsSchema = z.strictObject({
 export type QuizArgs = z.infer<typeof QuizArgsSchema>
 /** 把往年卷子上的题按考点分开。`missed`：程序没认出来的题，指给程序看写在哪。 */
 export const SortArgsSchema = z.strictObject({
-  topics: z.array(z.strictObject({ name: z.string().trim().min(1).max(24), questions: z.array(QuestionId).max(200), pages: Pages.optional() })).min(1).max(24),
+  topics: z.array(z.strictObject({ name: z.string().trim().min(1).max(60), questions: z.array(QuestionId).max(200), pages: Pages.optional() })).min(1).max(24),
   aside: z.array(QuestionId).max(100).optional(),
-  missed: z.array(z.strictObject({ book: z.string().regex(BOOK_ID), sheet: Sheet, starts: z.string().trim().min(2).max(60), topic: z.string().trim().min(1).max(24) })).max(60).optional(),
+  missed: z.array(z.strictObject({ book: z.string().regex(BOOK_ID), sheet: Sheet, starts: z.string().trim().min(2).max(60), topic: z.string().trim().min(1).max(60) })).max(60).optional(),
 })
 export type SortArgs = z.infer<typeof SortArgsSchema>
 

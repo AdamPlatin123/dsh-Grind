@@ -9,6 +9,7 @@ import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
@@ -35,6 +36,7 @@ import { PlotCard } from './plot.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
+import { BraceCard, TermCard, VersusCard } from './terms.js'
 import { UnitView, WriteCard } from './write.js'
 
 export interface BoardProps extends EndProps {
@@ -78,16 +80,17 @@ const DOCK_LAP = 56
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
+const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
     const types = segment.steps.flatMap((step) => step.do?.type ?? [])
-    if (types.some((type) => FIGURES.has(type) || type === 'grow') && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
-    else if (types.some((type) => type === 'page' || type === 'exam') && types.some((type) => type === 'write' || type === 'derive')) ids.add(segment.id)
+    if (types.some((type) => FIGURES.has(type) || type === 'grow') && types.some((type) => TEXTS.has(type) || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
+    else if (types.some((type) => type === 'page' || type === 'exam') && types.some((type) => TEXTS.has(type))) ids.add(segment.id)
   }
   return ids
 }
@@ -250,6 +253,9 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'table': return <TableCard item={item} player={player} />
       case 'bars': return <BarsCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'timeline': return <TimelineCard item={item} player={player} />
+      case 'term': return <TermCard item={item} player={player} />
+      case 'brace': return <BraceCard item={item} player={player} />
+      case 'versus': return <VersusCard item={item} player={player} />
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
@@ -293,6 +299,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.beat} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
             const main = hasMain(view.beats, group.segmentId)
@@ -325,7 +332,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             </section>
             )
           })}
-          {over && <div data-beat="end"><EndCard groups={groups} onLook={lookAt} {...end} /></div>}
+          {over && <div data-beat="end"><EndCard groups={groups} segments={view.beats.map(({ segment }) => segment)} onLook={lookAt} {...end} /></div>}
         </div>
       </div>
       {onCircle && <Glass scroller={scroller} onStroke={stroke} />}

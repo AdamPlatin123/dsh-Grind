@@ -11,9 +11,10 @@ import type { CourseView, LessonView, Told } from '../../model/course/types.js'
 import type { LessonEdit } from '../../model/course/schema.js'
 import { ApiError, post, request } from '../request.js'
 import { basicsOf } from './text.js'
-import { wayFrom, wayQuestion } from './ways-text.js'
+import { AXES, wayFrom, waysQuestion } from './ways-text.js'
+import type { Axis } from './ways-text.js'
 
-export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
+export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string }
 /** `check`：只考停下来的那几处。 */
 export type Tab = 'board' | 'quiz' | 'check'
 export interface CourseState {
@@ -37,7 +38,7 @@ export interface CourseState {
   readonly piles: boolean
   readonly pile: string | null
   readonly chosen: readonly string[] | null
-  /** 课程页上点开的是哪一站，还有是不是换成了目录。去了一节再回来还是这样。 */
+  /** 课程页上点开的是哪一节，还有看的是目录还是地图。去了一节再回来还是这样。 */
   readonly picked: string | null
   readonly listed: boolean
   /** 正要直接去某一节，课程页先不画，免得闪一下。 */
@@ -47,7 +48,7 @@ export interface CourseState {
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: false, heading: false, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -126,11 +127,11 @@ async function act(path: string, body: Record<string, unknown> = {}): Promise<bo
 
 /* ------------------------------------------------------------- 摸底 */
 
-export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly hints?: readonly string[] | undefined }[] }
+export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly tag?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
 /** 现在该答的那一批题：先是标准题，再是导师出的。都答完了就没有。 */
 export function batchOf(view: CourseView): Batch | null {
   const { course, asking } = view
-  if (!course.basics) return { id: 'basics', own: false, questions: [...basicsOf(course.kind, course.locale), wayQuestion(course.locale)] }
+  if (!course.basics) return { id: 'basics', own: false, questions: [...basicsOf(course.kind, course.locale), ...AXES.map((axis) => waysQuestion(axis, course.locale))] }
   return asking && { id: asking.id, own: true, questions: asking.questions }
 }
 export const givenFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.given : [])
@@ -141,19 +142,20 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
   const all = given.length >= batch.questions.length ? given : [...given, text]
   patch({ answers: { batch: batch.id, given: all }, error: null })
   if (all.length < batch.questions.length) return
-  // 标准题的最后一道问的是想怎么听，单独记，以后好换
-  const way = batch.own ? null : all.at(-1) ?? null
+  // 标准题的最后两道问的是讲法和学法，单独记，以后好换
+  const [plain, locale] = [batch.questions.length - AXES.length, state.reply?.view?.course.locale ?? 'zh']
+  const ways = Object.fromEntries(AXES.flatMap((axis, i) => { const said = all[plain + i]; return said == null ? [] : [[axis, wayFrom(axis, said, locale)]] }))
   const done = batch.own
     ? await act('/answers', { roundId: batch.id, answers: all })
-    : await act('/basics', { answers: batch.questions.slice(0, -1).map(({ question }, i): Told => ({ question, answer: all[i] ?? null })), ...(way === null ? {} : { way: wayFrom(way, state.reply?.view?.course.locale ?? 'zh') }) })
+    : await act('/basics', { answers: batch.questions.slice(0, plain).map(({ question }, i): Told => ({ question, answer: all[i] ?? null })), ...ways })
   if (!done) patch({ answers: { batch: batch.id, given: all.slice(0, -1) } })
 }
 export function previousAnswer(batch: Batch): void {
   patch({ answers: { batch: batch.id, given: givenFor(state, batch).slice(0, -1) } })
 }
 
-/** 换一种听法。null 是交给导师定。 */
-export const chooseWay = (way: string | null): Promise<boolean> => act('/way', { way })
+/** 换讲法或者学法。null 是交给导师定。 */
+export const chooseWay = (axis: Axis, value: string | null): Promise<boolean> => act('/way', { [axis]: value })
 
 /* ------------------------------------------------------------- 考点 */
 

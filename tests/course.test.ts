@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { COURSE_PREFIX } from '../src/host/course/http.js'
 import { STUDY_PREFIX } from '../src/host/http-study.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
-import { dayDate, lessonKey, localDay, splitKey } from '../src/model/course/types.js'
+import { dayDate, lessonKey, localDay, splitKey, waysOf } from '../src/model/course/types.js'
 import type { CourseView, PlanLesson } from '../src/model/course/types.js'
 import { tidyUnits, unitsOf } from '../src/model/course/units.js'
 import { PREPARED } from './lecture/lesson.js'
@@ -62,7 +62,7 @@ describe('摸底和排课', () => {
     const { text } = await it.sees(it.a)
     expect(text).toContain('"最后一考", day 3 (2026-12-26), 20 min, not started; goal: "会做模拟考"; points: "要点"')
     expect(text).toContain('"练十道", day 2 (2026-12-25), 15 min, not started')
-    expect(text).toMatch(/l1 "极限"[^\n]*taught, quiz not taken$/m)
+    expect(text).toMatch(/l1 "极限 \(Limit\)"[^\n]*taught, quiz not taken$/m)
     // 别处已经改过，旧的一份交上来不算
     expect((await it.post('/plan/edit', { rev: 1, lessons: [{ id: 'l1', ...first }] })).status).toBe(409)
   })
@@ -120,9 +120,16 @@ describe('一节节上课', () => {
     expect(view.lessons[0]).toMatchObject({ done: true, quiz: { no: 2, answered: 0 } })
   })
 
-  it('没开过的课，导师写不进去；测试不用白板', async () => {
+  it('没开过的课，导师写不进去；下一节先备好第一段，点开就能听；测试不用白板', async () => {
     const it = await planned()
-    await expect(it.use(it.a, 'whiteboard_teach', TEACH)).rejects.toThrow(/no lesson is open/)
+    await expect(it.use(it.a, 'whiteboard_teach', { ...TEACH, lesson: 'l2' })).rejects.toThrow(/l2 has not been opened/)
+    // 路线一点头，第一节的第一段就开始备了
+    expect(it.asked().at(-1)).toContain('先把第 1 节')
+    await it.use(it.a, 'whiteboard_teach', { ...TEACH, last: false, lesson: 'l1' })
+    const before = it.asked().length
+    const opened = await it.post('/lesson', { lessonId: 'l1' })
+    expect(opened.view.course.open).toBe('l1')
+    expect(it.asked()).toHaveLength(before)
     await it.post('/lesson', { lessonId: 'l3' })
     expect(it.asked().at(-1)).toContain('我来做第 3 节「模拟考」，请出题')
     await expect(it.use(it.a, 'whiteboard_teach', TEACH)).rejects.toThrow(/rejected/)
@@ -144,7 +151,7 @@ describe('一节节上课', () => {
 
 describe('怎么讲', () => {
   const wants = async (it: Started): Promise<string> => /How they want to be taught: (.*)/.exec((await it.sees(it.a)).text)![1]!
-  const opening = (say: string, more = {}): Record<string, unknown> => ({ kind: 'lesson', title: '杯子里的茶', steps: [{ say, do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], card: { ...PREPARED.card, words: [{ word: '极限', plain: '越来越靠近的那个数' }] }, ...more })
+  const opening = (say: string, more = {}): Record<string, unknown> => ({ kind: 'lesson', title: '杯子里的茶', steps: [{ say, do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], card: { ...PREPARED.card, words: [{ word: '极限', en: 'limit', plain: '越来越靠近的那个数' }] }, ...more })
 
   it('没说就交给导师定；上课中途也能换，导师看得到，不为这个叫它', async () => {
     const it = await planned()
@@ -161,19 +168,22 @@ describe('怎么讲', () => {
 
   it('开课时说的听法存得住，重启还在', async () => {
     const it = await start()
-    await it.post('/basics', { answers: BASICS, way: 'try' })
+    await it.post('/basics', { answers: BASICS, way: 'direct', learn: 'tell' })
     await it.stop()
     const again = await start('review', it.root)
-    expect(await wants(again)).toBe('try')
+    expect(await wants(again)).toBe('direct')
+    expect((await again.sees(again.a)).text).toContain('How they want to learn: tell')
+    // 以前只有一个选项时存下来的「我先试试」，现在算学法
+    expect(waysOf({ way: 'try' })).toEqual({ way: undefined, learn: 'try' })
   })
 
-  it('排课写得像书的目录，退一次；再写成这样也收下，学习者自己能改', async () => {
+  it('课名写成一句问话、漏了英文、目标看不见摸不着，退一次；再写成这样也收下，学习者自己能改', async () => {
     const it = await start()
     await it.use(it.a, 'course_ask', QUESTIONS)
     const { view } = await it.post('/basics', { answers: BASICS })
     await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
-    const bookish = { note: '从头讲起', lessons: [{ ...lesson('微积分概述'), goal: '理解极限的概念' }] }
-    await expect(it.use(it.a, 'course_plan', bookish)).rejects.toThrow(/table of contents[\s\S]*cannot be seen from outside/)
+    const bookish = { note: '从头讲起', lessons: [{ ...lesson('为什么越来越近？'), en: undefined, goal: '理解极限的概念' }] }
+    await expect(it.use(it.a, 'course_plan', bookish)).rejects.toThrow(/"en" is missing[\s\S]*is a question[\s\S]*cannot be seen from outside/)
     expect(await it.use(it.a, 'course_plan', bookish)).toMatchObject({ ok: true })
   })
 
@@ -188,7 +198,7 @@ describe('怎么讲', () => {
     await it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。'))
     const { text } = await it.sees(it.a)
     expect(text).toContain(`- to get done: ${PREPARED.card.want}`)
-    expect(text).toContain('- new words: "极限" = 越来越靠近的那个数. Not said yet: "极限"')
+    expect(text).toContain('- new words: "极限 (limit)" = 越来越靠近的那个数. Not said yet: "极限"')
   })
 
   it('要直接讲重点的，名字一开口就能说', async () => {

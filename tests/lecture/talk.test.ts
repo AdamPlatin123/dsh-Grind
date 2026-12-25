@@ -7,14 +7,15 @@ import { checkSteps } from '../../src/model/lecture/check.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import { checkTalk, mentions, unsaid } from '../../src/model/lecture/talk.js'
 import type { TalkInput } from '../../src/model/lecture/talk.js'
-import type { LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
+import type { LessonCard, LessonSheet, Segment, Step } from '../../src/model/lecture/types.js'
 import { cost } from '../../tools/lessons/cost.js'
 import { reach } from '../../tools/lessons/reach.js'
 
 const card: LessonCard = {
   want: '想知道这场免费的演唱会，到底花了你多少', stuck: '只看掏出去的钱，是 0 元，可是下午本来能挣 200', because: '一个下午只能用一次，去了这边就没了那边',
-  words: [{ word: '机会成本', plain: '为了选这个，放掉的最好的那一个' }], try: '免费奶茶要排两小时队',
+  words: [{ word: '机会成本', en: 'opportunity cost', plain: '为了选这个，放掉的最好的那一个' }], try: '免费奶茶要排两小时队',
 }
+const notes: LessonSheet = { words: [{ word: '机会成本', en: 'opportunity cost', def: '选择一样东西时，放弃的选项中价值最高的那一个。' }], learned: ['能算出一个选择的机会成本'] }
 const open: Step[] = [{ say: '星期六下午，你有空。朋友送你一张演唱会的票，奶茶店老板也问你能不能去帮忙。', do: { type: 'write', id: 'a', text: '演唱会：票价 0 元' } }, { say: '去奶茶店能挣 200。' }]
 const ask: Step = { say: '你去哪边？', do: { type: 'ask', question: '你去哪边？' } }
 const part = (steps: Step[], more: Partial<Segment> = {}): Segment => ({ v: 1, id: 's1', sessionId: 'a', seq: 1, kind: 'lesson', title: '只有一个下午', steps, createdAt: '', card, ...more })
@@ -50,12 +51,23 @@ describe('讲法的检查', () => {
     expect(checkTalk({ kind: 'answer', title: '', steps: [{ say: '太棒了，这个问题问得好。' }], before: [] })).toHaveLength(1)
   })
 
-  it('连着两段光听，第三段就要轮到学生；想自己试的，隔一段就要', () => {
+  it('按学法：连着两段光听，第三段就要轮到学生；先自己试的隔一段就要；只想听的不催；自己讲的每段都请他讲', () => {
     const quiet = [part(open), part(open, { id: 's2', seq: 2, card: undefined })]
     expect(check({ steps: open, before: quiet })[0]).toMatch(/only been listening for the last 2 parts/)
     expect(check({ steps: open, before: quiet.slice(0, 1) })).toEqual([])
-    expect(check({ steps: open, before: quiet.slice(0, 1), way: 'try' })[0]).toMatch(/the last part/)
-    for (const more of [{ way: 'direct' }, { last: true }, { steps: [...open, ask] }]) expect(check({ steps: open, before: quiet, ...more })).toEqual([])
+    expect(check({ steps: open, before: quiet.slice(0, 1), learn: 'try' })[0]).toMatch(/the last part/)
+    expect(check({ steps: open, before: quiet, learn: 'listen' })).toEqual([])
+    expect(check({ steps: open, before: quiet, learn: 'tell' })[0]).toMatch(/open "ask"/)
+    expect(check({ before: quiet, learn: 'tell' })).toEqual([])
+    for (const more of [{ way: 'direct' }, { last: true, notes }, { steps: [...open, ask] }]) expect(check({ steps: open, before: quiet, ...more })).toEqual([])
+  })
+
+  it('中文的课，每个词都要有英文名；最后一段要带课后笔记；选择题要备好回应', () => {
+    expect(check({ zh: true })).toEqual([])
+    expect(check({ zh: true, card: { ...card, words: [{ word: '机会成本', plain: '放掉的那一个' }] } })[0]).toMatch(/English name.*"机会成本"/)
+    expect(check({ last: true })[0]).toMatch(/needs "notes"/)
+    expect(check({ zh: true, last: true, notes: { ...notes, words: [{ word: '沉没成本', def: '已经花掉、收不回来的钱。' }] } })[0]).toMatch(/"notes" need the English name.*"沉没成本"/)
+    expect(check({ steps: [...open, { say: '选哪个？', do: { type: 'ask', question: '选哪个？', options: ['甲', '乙'] } }] })[0]).toMatch(/needs "replies"/)
   })
 
   it('「记住这一句」不拿来开讲，一段也只有一张', () => {
@@ -88,8 +100,9 @@ describe.each([['两个按钮', reach, ['向量', '线性组合']], ['机会成�
     const before: Segment[] = []
     lesson.parts.forEach(({ title, steps, wonder }, i) => {
       const own = { ...card, words: words.map((word) => ({ word, plain: '…' })) }
-      const written = steps(null, lesson.parts.map(() => null))
-      expect(checkTalk({ kind: 'lesson', title, steps: written, wonder: [...(i === 0 ? ['学这个有什么用？'] : []), ...(wonder ?? []).map(({ q }) => q)], last: i === lesson.parts.length - 1, card: i === 0 ? own : undefined, before }), title).toEqual([])
+      // 这两节课定稿时，还没有「备好的回应」和「课后笔记」
+      const written = steps(null, lesson.parts.map(() => null)).map((step) => (step.do?.type === 'ask' && step.do.options ? { ...step, do: { ...step.do, replies: [...step.do.options, '跳过'] } } : step))
+      expect(checkTalk({ kind: 'lesson', title, steps: written, wonder: [...(i === 0 ? ['学这个有什么用？'] : []), ...(wonder ?? []).map(({ q }) => q)], last: i === lesson.parts.length - 1, notes, card: i === 0 ? own : undefined, before }), title).toEqual([])
       before.push({ ...part(written), id: `s${i + 1}`, seq: i + 1, title, card: i === 0 ? own : undefined })
     })
   })

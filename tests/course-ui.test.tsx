@@ -86,20 +86,24 @@ describe('摸底', () => {
     expect($(it, '.dt2-grill-q').textContent).toBe('哪一步你能自己做完？')
   })
 
-  it('最后问一句想怎么听：选了记哪一种，自己写的照原话记，不混进别的回答里', async () => {
-    for (const [answer, way] of [['pick', 'direct'], ['多举工作里的例子', '多举工作里的例子'], [null, undefined]] as const) {
+  it('最后分开问讲法和学法：选了记哪一种，自己写的照原话记，不混进别的回答里', async () => {
+    for (const [answer, way, learn] of [['pick', 'story', 'try'], ['多举工作里的例子', '多举工作里的例子', undefined], [null, undefined, undefined]] as const) {
       course = BASE; posts = []; resetCourseForTests()
       const it = await board()
       for (let i = 0; i < 3; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
-      expect($(it, '.dt2-grill-q').textContent).toBe('你想怎么听？')
-      expect(options(it).map((el) => el.querySelector('small')?.textContent).every(Boolean)).toBe(true)
+      expect($(it, '.dt2-grill-q').textContent).toBe('讲法你想让导师怎么讲？')
+      // 每一项都说清楚区别，讲法还带一句听起来像什么
+      expect(options(it).every((el) => el.querySelector('.dt2-choice-hint')?.textContent && el.querySelector('.dt2-choice-sample')?.textContent)).toBe(true)
       if (answer === 'pick') { await press(options(it)[1]!); await settle() } else if (answer === null) await press($(it, '[data-dt2-action="you-decide"]'))
       else {
         const field = $(it, 'textarea') as HTMLTextAreaElement
         await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, answer); field.dispatchEvent(new Event('input', { bubbles: true })) })
         await press($(it, '.dt2-answer-row button[type="submit"]'))
       }
+      expect($(it, '.dt2-grill-q').textContent).toBe('学法你想怎么学？')
+      if (learn) { await press(options(it)[1]!); await settle() } else await press($(it, '[data-dt2-action="you-decide"]'))
       expect(posts[0]!.body.way, String(answer)).toBe(way)
+      expect(posts[0]!.body.learn, String(answer)).toBe(learn)
       expect(posts[0]!.body.answers).toHaveLength(3)
       await act(async () => { while (cleanup.length) cleanup.pop()!() })
     }
@@ -150,24 +154,33 @@ describe('路线', () => {
   })
 
   const units = ['向量', '向量', '矩阵', '矩阵', '矩阵']
-  const long = { ...PLAN, lessons: units.map((unit, i) => ({ ...lesson(`l${i + 1}`, `第${i + 1}课`, i + 1), unit, points: ['怎么算', '$u = (2, 1)$ 是什么'] })) }
-  it('分单元画成一条条路；点一站，看到它的每个知识点；也能换成目录', async () => {
+  const long = { ...PLAN, lessons: units.map((unit, i) => ({ ...lesson(`l${i + 1}`, `第${i + 1}课`, i + 1), unit, points: ['怎么算', '坐标（coordinate）：$u = (2, 1)$ 里的两个数'], ...(i === 0 ? { en: 'Vector', ask: '它朝哪边、有多长？' } : {}) })) }
+  it('分单元列成目录，一节一行；点开看到它的每个知识点；也能换成地图', async () => {
     course = { ...BASE, ...told, plan: long, confirmedAt: at, startOn: '2026-12-24' }
     quizzes = [{ ...quiz([0, 0]), lessonId: 'l1', questions: quiz([]).questions.map((question, i) => ({ ...question, point: i + 1 })) }]
     const it = await board()
     expect([...it.querySelectorAll('.dt2-unit-head h2')].map((el) => el.textContent)).toEqual(['向量', '矩阵'])
     expect(it.querySelectorAll('[data-dt2-lesson]')).toHaveLength(5)
-    // 每一站下面的小点就是知识点：第一课两题，错一题对一题
+    // 名字是专业名词，后面跟英文，下面一行小字是要弄明白的问题
+    expect($(it, '[data-dt2-lesson="l1"] .dt2-line-name').textContent).toBe('第1课Vector它朝哪边、有多长？')
+    // 每一行后面的小点就是知识点：第一课两题，错一题对一题
     expect([...$(it, '[data-dt2-lesson="l1"]').querySelectorAll<HTMLElement>('.dt2-pips > i')].map((el) => el.dataset.point)).toEqual(['missed', 'right'])
+    // 轮到的那一节已经展开；点别的换一节，再点一次收起
+    await press($(it, '[data-dt2-lesson="l2"]'))
+    expect([...it.querySelectorAll<HTMLElement>('[data-dt2-detail]')].map((el) => el.dataset.dt2Detail)).toEqual(['l2'])
+    await press($(it, '[data-dt2-lesson="l2"]'))
+    expect(it.querySelectorAll('[data-dt2-detail]')).toHaveLength(0)
     await press($(it, '[data-dt2-lesson="l1"]'))
     const points = [...$(it, '[data-dt2-detail="l1"]').querySelectorAll<HTMLElement>('.dt2-points > li')]
     expect(points[0]!.textContent).toContain('答对 0/1')
     // 知识点里的公式排好版，不会把 $ 露出来
     expect(points[1]!.querySelector('.katex, math')).not.toBeNull()
     expect(points[1]!.textContent).not.toContain('$')
+    expect(points[1]!.querySelector('b')!.textContent).toBe('坐标（coordinate）')
     expect(it.querySelectorAll('.dt2-btn-accent')).toHaveLength(1)
-    await press($(it, '[data-dt2-view="list"]'))
-    expect(it.querySelectorAll('[data-dt2-detail]')).toHaveLength(5)
+    await press($(it, '[data-dt2-view="map"]'))
+    expect(it.querySelectorAll('.dt2-stop')).toHaveLength(5)
+    expect(it.querySelectorAll('[data-dt2-detail]')).toHaveLength(1)
   })
 
   it('改单元的名字，这个单元里的每一节一起改', async () => {

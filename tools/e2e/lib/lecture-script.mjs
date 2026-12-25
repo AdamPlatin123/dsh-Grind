@@ -2,7 +2,7 @@
 export const LESSON = [
   {
     kind: 'lesson', title: 'CPU 怎么从内存里取一个数',
-    card: { want: '想知道电脑从内存里取一个数，中间到底发生了什么', stuck: '以为数自己会跑过来；可是内存有那么多格子，得先说清要哪一格', because: '数据放在有编号的格子里，不先报编号，内存不知道该给哪一个', breaks: '数早就在 CPU 手边时，就不用跑这一趟', words: [{ word: '往返', plain: '一去一回，合起来算一趟' }], try: '要连着取 100 个数，时间花在哪？', next: '有没有办法少跑几趟？' },
+    card: { want: '想知道电脑从内存里取一个数，中间到底发生了什么', stuck: '以为数自己会跑过来；可是内存有那么多格子，得先说清要哪一格', because: '数据放在有编号的格子里，不先报编号，内存不知道该给哪一个', breaks: '数早就在 CPU 手边时，就不用跑这一趟', words: [{ word: '往返', en: 'round trip', plain: '一去一回，合起来算一趟', def: '一次请求从发出到收到回应的全过程' }], try: '要连着取 100 个数，时间花在哪？', next: '有没有办法少跑几趟？' },
     wonder: ['学这个有什么用？', '为什么不直接把数送过来？'],
     steps: [
       { say: '假设 CPU 想要内存里五号格子的数。这件事要三样东西配合：CPU、内存，还有中间的总线。', do: { type: 'diagram', id: 'bus', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0, value: '?' }, { id: 'ram', label: '内存', row: 0, col: 2, value: '[5] = 42' }], edges: [{ from: 'cpu', to: 'ram', label: '总线' }] } },
@@ -10,8 +10,9 @@ export const LESSON = [
       { say: '内存找到五号格子，把里面的四十二沿着总线送回来。', do: { type: 'send', target: 'bus', from: 'ram', to: 'cpu', label: '42' } },
       { say: '现在 CPU 手里就有四十二了。', do: { type: 'set', target: 'bus', node: 'cpu', value: '42' } },
       { say: '把刚才这一去一回记下来，合起来叫一次往返。', do: { type: 'write', id: 'steps', text: '## 读一次内存\n1. CPU → 内存：发**地址**\n2. 内存 → CPU：回**数据**\n\n取一个数要来回各走一趟，所以 $t = t_1 + t_2$' } },
-      { say: '最容易记混的是第一步，先发的是地址，不是数据。', do: { type: 'mark', target: 'steps', snippet: '地址', style: 'circle' } },
-      { say: '那你来预测一下。如果 CPU 要连着取一百个数，最耽误时间的是什么？', do: { type: 'ask', question: 'CPU 要连着取 100 个数，最耽误时间的是什么？', options: ['CPU 算得太慢', '每个数都要在总线上来回一趟', '内存的格子不够用'] } },
+      { say: '最容易记混的是第一步，先发的是地址，不是数据。', do: { type: 'mark', target: 'steps', snippet: '地址', style: 'circle', note: '不是数据！' } },
+      { say: '那你来预测一下。如果 CPU 要连着取一百个数，最耽误时间的是什么？', do: { type: 'ask', question: 'CPU 要连着取 100 个数，最耽误时间的是什么？', options: ['CPU 算得太慢', '每个数都要在总线上来回一趟', '内存的格子不够用'],
+        replies: ['CPU 算一次其实很快，它大半时间在干等。慢在每个数都得来回跑一趟。', '就是这个。跑一趟的时间，够 CPU 算好几百次。', '格子够用，内存能放几十亿个数。慢在每个数都得来回跑一趟。', '那我来说：慢在每个数都得来回跑一趟。'] } },
     ],
   },
   {
@@ -23,7 +24,18 @@ export const LESSON = [
       { say: '坡变缓了，步子也跟着变小。', do: { type: 'point', target: 'loss', x: 1.4, label: '第 2 步' } },
       { say: '写成公式就是这样：新的位置，等于旧的位置，减去步长乘以坡度。', do: { type: 'write', id: 'rule', text: '## 梯度下降\n$$x_{\\text{new}} = x - \\eta \\cdot f\'(x)$$\n- $\\eta$ 是步长，自己定\n- $f\'(x)$ 是坡度，越陡步子越大' } },
       { say: '记住越陡步子越大，这就是它能自己慢下来的原因。', do: { type: 'mark', target: 'rule', snippet: '越陡步子越大', style: 'highlight' } },
+      { say: '这个办法叫梯度下降，英文是 gradient descent。', do: { type: 'term', id: 'gd', word: '梯度下降', en: 'gradient descent', def: '沿着坡度的反方向一步步走，让函数值越来越小的办法。', tex: 'x_{new} = x - \\eta f\'(x)' } },
+      { say: '每一步走多远，看两样东西：步长和坡度。', do: { type: 'brace', id: 'size', title: '一步走多远', items: [{ label: '步长 learning rate', note: '自己定，一般不变' }, { label: '坡度 gradient', note: '越陡越大，到最低点变成 0' }] } },
     ],
+    notes: {
+      words: [
+        { word: '梯度下降', en: 'gradient descent', def: '沿着坡度的反方向一步步走，让函数值越来越小的办法。', tex: 'x_{new} = x - \\eta f\'(x)' },
+        { word: '学习率', en: 'learning rate', def: '每一步要迈多大的系数，记作 $\\eta$，由人来定。' },
+        { word: '往返', en: 'round trip', def: '一次请求从发出到收到回应的全过程。' },
+      ],
+      learned: ['能说清 CPU 取一个数要先发地址、再等数据', '能沿着坡度找到曲线的最低点'],
+      careful: ['先发出去的是地址，不是数据。'],
+    },
   },
 ]
 
@@ -31,6 +43,7 @@ export const ANSWER = {
   kind: 'answer', title: '先发地址，是因为内存得知道找哪一格', steps: [
     { say: '好问题。你可以把内存想成一排带编号的抽屉。', do: { type: 'write', id: 'why', text: '- 内存 = 一排**带编号**的抽屉\n- 地址 = 抽屉的编号' } },
     { say: '不先说编号，内存就不知道该开哪个抽屉。', do: { type: 'mark', target: 'why', snippet: '抽屉的编号', style: 'underline' } },
+    { say: '把两样放在一起看，就不会混了。', do: { type: 'versus', id: 'pair', left: { title: '地址 address', points: ['说要哪一格', 'CPU 先发出去'] }, right: { title: '数据 data', points: ['格子里放的东西', '内存后送回来'] } } },
   ],
 }
 
@@ -64,7 +77,7 @@ export function decideLecture(messages, seq) {
   if (results.some(result => result.includes('"ok":true'))) return { kind: 'text', text: '写在白板上了。' }
   if (ask.includes('请开始在白板上讲')) return teach(results.length === 0 ? broken : LESSON[0])
   if (ask.startsWith('我打断一下') && ask.includes('讲错了')) return teach(FIX)
-  if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)))
+  if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`).replaceAll('"pair"', `"pair${seq}"`)))
   if (/我的回答|先跳过|准备下一段/.test(ask)) return teach(LESSON[1])
   return { kind: 'text', text: '（假模型）收到。' }
 }

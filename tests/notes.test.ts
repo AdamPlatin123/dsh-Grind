@@ -35,11 +35,19 @@ describe('收哪些', () => {
     expect(notesOf(view(one), () => undefined)).toEqual([])
   })
 
-  it('听到过的新词，带着大白话排在最前面；还没讲到的不提前露出来', () => {
-    const card = { want: '甲', stuck: '乙', because: '丙', words: [{ word: '极限', plain: '越来越靠近的那个数' }, { word: '导数', plain: '那一刻变得多快' }], try: '丁' }
+  it('课后笔记排在最前面：讲到过的词，中英文和定义；还没讲到的不提前露出来；导师随最后一段交来的那份优先', () => {
+    const card = { want: '甲', stuck: '乙', because: '丙', words: [{ word: '极限', en: 'limit', plain: '越来越靠近的那个数' }, { word: '导数', plain: '那一刻变得多快' }], try: '丁' }
     const with_ = (cursor: string): LectureView => { const it = lecture(cursor); return { ...it, segments: [{ ...it.segments[0]!, card }, ...it.segments.slice(1)] } }
-    const [first] = notesOf(view(one), () => with_('s2'))[0]!.slips
-    expect(first).toEqual({ kind: 'word', text: '- **极限**：越来越靠近的那个数', part: 's1' })
+    expect(notesOf(view(one), () => with_('s2'))[0]!.sheet).toEqual({ words: [{ word: '极限', en: 'limit', def: '越来越靠近的那个数' }], learned: [] })
+    const sheet = { words: [{ word: '极限（limit）', def: '自变量趋近某值时，函数值无限接近的那个数。', tex: '\\lim f(x)' }], learned: ['能用定义判断极限存不存在'], careful: ['极限值和函数值可以不一样。'] }
+    const done = with_('s4'); const all = { ...done, segments: done.segments.map((segment) => (segment.id === 's3' ? { ...segment, last: true, sheet } : segment)) }
+    const [lesson] = notesOf(view({ ...one, taught: true, points: ['别的'] } as LessonView), () => all)
+    expect(lesson!.sheet!.words[0]).toEqual({ word: '极限（limit）', en: 'limit', def: sheet.words[0]!.def, tex: sheet.words[0]!.tex })
+    expect(lesson!.sheet).toMatchObject({ learned: sheet.learned, careful: sheet.careful })
+    const text = notesMarkdown('极限和导数', [lesson!], 'zh', '2026-12-26')
+    expect(text).toContain('| 术语 | 定义 |')
+    expect(text).toContain('| **极限（limit）** | 自变量趋近某值时，函数值无限接近的那个数。 $\\lim f(x)$ |')
+    expect(text).toContain('**学了什么**')
   })
 
   it('小测答错的带上正确答案和原因，还没答的不露答案', () => {

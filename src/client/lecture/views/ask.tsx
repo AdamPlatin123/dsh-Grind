@@ -32,7 +32,7 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
         </AnswerRow>
       )}
       {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : <>{copy.yourAnswer}<Line text={picked ? shownOf(item.reply ?? '') : item.reply ?? ''} /></>}</p>}
-      {!open && shared && <p className="dt2-wb-muted">{copy.sharedNote}</p>}
+      {!open && shared && !item.action.replies && <p className="dt2-wb-muted">{copy.sharedNote}</p>}
     </div>
   )
 }

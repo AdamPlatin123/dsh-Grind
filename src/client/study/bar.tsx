@@ -47,7 +47,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
     ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: key === 'board' ? tab === 'board' : tab !== 'board', go: () => showTab(key) })) : []
     : (['teach', 'review'] as const).map((key) => ({ key, icon: key === 'teach' ? 'board' : 'quiz', label: copy.modes[key], on: mode === key, go: () => switchMode(topic.sessionId, key) }))
   return (
-    <header className="dt2-bar">
+    <header className="dt2-bar" data-window-drag="">
       <Trail levels={levels} title={inside ?? topic.title} cover={topic.original ?? topic.title} />
       {options.length > 0 ? (
         <div className="dt2-seg" role="group" data-at={options.findIndex(({ on }) => on)} aria-label={lesson ? course.tabsLabel : copy.switchLabel}>

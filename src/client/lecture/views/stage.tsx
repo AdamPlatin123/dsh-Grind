@@ -98,13 +98,17 @@ export interface StageProps {
   readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
   /** 讲完能存成文件发给别人。这是后台认的编号。 */
   readonly shareKey?: string | undefined
-  /** 设置面板里多加的一行。 */
+  /** 设置面板里多加的一块。 */
   readonly tune?: ControlsProps['tune']
+  /** 一门课里选的学法。听老师讲就不请人先猜，自己讲一遍就在讲完时先请人来讲。 */
+  readonly learn?: string | undefined
+  /** 排课时说好这一节要学的几点，课后笔记里用。 */
+  readonly points?: readonly string[] | undefined
   /** 这就是存下来的那个文件：没有导师在，不能举手，也不找图。 */
   readonly shared?: boolean
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, onAsked, sample, shareKey, tune, shared = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, onAsked, sample, shareKey, tune, learn, points, shared = false }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -158,7 +162,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
     return () => player.dispose()
   }, [player])
-  useEffect(() => player.setOffer(trying !== 'listen'), [player, trying])
+  // 自己在设置里定过的，比学法算数
+  const offer = trying === 'ask' ? learn !== 'listen' : trying === 'try'
+  useEffect(() => player.setOffer(offer), [player, offer])
   // 语音列表来晚了：把「没有语音」的结论作废，下次点播放时重新找
   useEffect(() => warmVoices(() => { if (voice.current && !voice.current.voice) voice.current = null }), [])
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
@@ -299,7 +305,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor}
-        pauses={pauses} check={check} retell={retell} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
+        pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}

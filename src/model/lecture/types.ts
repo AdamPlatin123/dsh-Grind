@@ -10,7 +10,8 @@ export interface WriteAction { type: 'write'; id: string; text: string; style?: 
 /** 一步步推下来的式子，每一步旁边写一句为什么。 */
 export interface DeriveAction { type: 'derive'; id: string; lines: { tex: string; why?: string | undefined }[] }
 export type MarkStyle = 'circle' | 'highlight' | 'underline'
-export interface MarkAction { type: 'mark'; target: string; snippet: string; style: MarkStyle }
+/** `note`：圈完在旁边手写的几个字，说明圈住的是什么。 */
+export interface MarkAction { type: 'mark'; target: string; snippet: string; style: MarkStyle; note?: string | undefined }
 /** 划掉板上讲错的东西。`snippet` 是便签里的几个字；不写就是整样都错了。 */
 export interface CrossAction { type: 'cross'; target: string; snippet?: string | undefined }
 export interface DiagramNode { id: string; label: string; row: number; col: number; value?: string | undefined }
@@ -57,6 +58,13 @@ export interface FillAction { type: 'fill'; target: string; row: number; col?: n
 
 export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined; guess?: string | undefined }
 export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
+/** 关键词卡：术语、英文、严格的定义，有公式就写上公式。这一节的每个关键词都有一张，下课以后收进笔记。 */
+export interface TermAction { type: 'term'; id: string; word: string; en?: string | undefined; def: string; tex?: string | undefined }
+/** 大括号：一样东西分成哪几种、由哪几块组成。 */
+export interface BraceAction { type: 'brace'; id: string; title: string; items: { label: string; note?: string | undefined }[] }
+/** 左右对照：容易弄混的两样东西，一行说一件事。 */
+export interface VersusSide { title: string; points: string[] }
+export interface VersusAction { type: 'versus'; id: string; left: VersusSide; right: VersusSide }
 /** 贴一张真实的图片。`pick` 是导师从搜到的图里挑的那一张，图存在本机（`host/lecture/pictures.ts`）。 */
 export interface PictureAction { type: 'picture'; id: string; pick: string; label?: string | undefined }
 /** 学习者自己的书翻到一页，摆上白板。`focus`：先翻到有这几个字的地方。`label` 是书名和印的页码，由程序填。 */
@@ -85,12 +93,13 @@ export interface AdjustAction {
   wiring?: Wiring | undefined; volts?: number | undefined; out?: number[] | undefined
   angle?: number | undefined; from?: Medium | undefined; to?: Medium | undefined
 }
-export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined }
+/** `replies`：每个选项选了以后导师会说的话，和 `options` 一一对应；多出来的最后一句给跳过的人。选完马上就说，不用等导师现想。 */
+export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined; replies?: string[] | undefined }
 
 export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
-  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | PageAction | ExamAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction
   | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
@@ -108,10 +117,14 @@ export type SegmentKind = 'lesson' | 'answer'
 export interface Circled { at: string; spots: string[]; words: string; within?: string | undefined }
 
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
-/** 学习者想怎么听：从一件事讲起、直接讲重点、先让他试、按书上的来。 */
-export type TeachWay = 'story' | 'direct' | 'try' | 'book'
-export const TEACH_WAYS: readonly TeachWay[] = ['story', 'direct', 'try', 'book']
+/** 讲法，导师怎么讲：直接上手、简单上手、按书上的来。 */
+export type TeachWay = 'direct' | 'story' | 'book'
+export const TEACH_WAYS: readonly TeachWay[] = ['direct', 'story', 'book']
 export const isTeachWay = (text: string | undefined): text is TeachWay => TEACH_WAYS.some((way) => way === text)
+/** 学法，学习者自己做多少：听老师讲、先自己试、自己讲一遍。 */
+export type LearnWay = 'listen' | 'try' | 'tell'
+export const LEARN_WAYS: readonly LearnWay[] = ['listen', 'try', 'tell']
+export const isLearnWay = (text: string | undefined): text is LearnWay => LEARN_WAYS.some((way) => way === text)
 
 /** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。 */
 export interface LessonCard {
@@ -124,11 +137,18 @@ export interface LessonCard {
   /** 什么时候不灵。 */
   breaks?: string | undefined
   /** 这一节的新词，和一句大白话。 */
-  words: { word: string; plain: string }[]
+  words: { word: string; en?: string | undefined; plain: string; def?: string | undefined }[]
   /** 最后换一个没见过的情形，让学习者做什么。 */
   try: string
   /** 留给下一节的尾巴。 */
   next?: string | undefined
+}
+
+/** 课后笔记：这一节学到的硬知识，跟着最后一段交上来。`words` 是关键词和严格的定义，`learned` 是结论，`careful` 是容易错的地方。 */
+export interface LessonSheet {
+  words: { word: string; en?: string | undefined; def: string; tex?: string | undefined }[]
+  learned: string[]
+  careful?: string[] | undefined
 }
 
 export interface Segment {
@@ -157,6 +177,12 @@ export interface Segment {
   wonder?: string[] | undefined
   /** 这一节的备课卡，跟着第一段交上来。 */
   card?: LessonCard | undefined
+  /** 课后笔记，跟着最后一段交上来。 */
+  sheet?: LessonSheet | undefined
+  /** 学习者另写了一句回答，等导师回应。 */
+  owed?: boolean | undefined
+  /** 这份 `answer` 是导师出题时就备好的，学习者一选完就接上。 */
+  instant?: boolean | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
@@ -198,6 +224,8 @@ export interface Lecture {
   asked?: Circled | undefined
   /** 刚问的那句话，导师还没在白板上回答。 */
   question?: string | undefined
+  /** 学习者还没打开这一节，先请导师把第一段备好。打开以后就去掉。 */
+  early?: boolean | undefined
   /** 学习者自己讲过的几遍，最新的在最后。 */
   retells?: Retell[] | undefined
   createdAt: string
@@ -207,7 +235,7 @@ export interface LectureView { lecture: Lecture; segments: Segment[] }
 export const stepKey = (segmentId: string, step: number): string => `${segmentId}:${step}`
 
 /** 存成文件、发给别人的一堂课。只有导师讲的，没有学习者的回答和对话编号。`fixes` 是讲到第几步时插进来的更正。 */
-export interface SharedPart extends Pick<Segment, 'title' | 'steps'> { readonly fixes?: readonly (Pick<Segment, 'title' | 'steps'> & { readonly step: number })[] | undefined }
+export interface SharedPart extends Pick<Segment, 'title' | 'steps' | 'sheet'> { readonly fixes?: readonly (Pick<Segment, 'title' | 'steps'> & { readonly step: number })[] | undefined }
 export interface SharedLesson {
   readonly v: 1
   readonly topic: string

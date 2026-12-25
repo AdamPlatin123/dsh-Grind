@@ -100,9 +100,12 @@ try {
   await fill('.dt2-grill-card textarea', '听过课，但一做题就错')
   await page.eval(() => document.querySelector('.dt2-grill-card textarea').focus())
   await pressEnter(page)
-  for (let i = 0; i < 4 && !(await $('.dt2-grill-q')).includes('怎么听'); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
+  for (let i = 0; i < 4 && !(await $('.dt2-grill-q')).includes('讲法'); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
   await shot('03b-way')
-  await click('[data-dt2-batch="basics"] .dt2-choice')
+  await page.eval(() => document.querySelectorAll('[data-dt2-batch="basics"] .dt2-choice')[1].click())
+  await until(async () => (await $('.dt2-grill-q')).includes('学法'), '再问学法', signal, 5000); await sleep(400)
+  await shot('03c-learn')
+  await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]')
   await waitFor('[data-dt2-batch="tutor"]', '导师按主题出的题', 30_000)
   check('摸底：导师只拿到课程和讲课这一套', !(await seen(from)).includes('诊断'), await seen(from))
   await page.eval(() => [...document.querySelectorAll('.dt2-choice')].slice(0, 2).forEach((el) => el.click()))
@@ -143,7 +146,7 @@ try {
   const first = await wayIs()
   await click('.dt2-route-ways > summary'); await sleep(500)
   await shot('07b-ways')
-  await click('.dt2-route-ways [data-dt2-way="own"]')
+  await click('.dt2-route-ways [data-dt2-ways="way"] [data-dt2-way="own"]')
   await fill('.dt2-route-ways textarea', '多举工作里的例子')
   await page.eval(() => document.querySelector('.dt2-route-ways textarea').focus())
   await pressEnter(page)
@@ -151,7 +154,11 @@ try {
   await size(420); await sleep(300); await shot('07c-ways-slim'); await size(1360)
   await click('.dt2-route-ways [data-dt2-way="story"]')
   await until(async () => (await wayIs()) === 'story', '再换回来', signal, 5000)
-  check('怎么讲：开课时选的记下来了，课程页上能换、能自己说', first === 'story')
+  check('讲法：开课时选的记下来了，课程页上能换、能自己说；学法另外记', first === 'story' && (await state()).course.learn === undefined && await page.eval(() => document.querySelectorAll('.dt2-route-ways [data-dt2-ways]').length) === 2)
+  // 路线一点头，第一节的第一段就开始备：点开之前已经好了
+  const firstUp = (await state()).next
+  const ready = await until(async () => page.eval(async (id) => (await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(id)}`)).json()).view?.segments?.length, `${course}--${firstUp}`).catch(() => 0), '第一节提前备好', signal, 20_000).catch(() => 0)
+  check('提前备课：还没点开第一节，第一段已经写好了', ready === 1, String(ready))
 
   await click('.dt2-lesson[data-state="now"] [data-dt2-open]')
   await waitFor('[data-dt2-wb-act="play"]', '第一节备好', 30_000)
@@ -242,6 +249,15 @@ try {
   const crossed = await page.eval(() => ({ words: document.querySelectorAll('.dt2-wb-note .dt2-wb-stroke').length, whole: document.querySelectorAll('[data-crossed]').length, tag: document.querySelector('[data-fix] .dt2-wb-tag')?.textContent }))
   check('上课：说讲错了，错的划掉、写上对的', crossed.words >= 1 && crossed.whole === 1 && crossed.tag === '导师的更正', JSON.stringify(crossed))
   await step('skip'); await sleep(300); await step('resume')
+  // 选一项：备好的话马上说出来，不叫导师
+  for (let i = 0; i < 30 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip', 'play') }
+  const calls = (await records()).length
+  await page.eval(() => document.querySelectorAll('[data-dt2-wb-ask="open"] button')[0].click())
+  const quick = Date.now()
+  await waitFor('.dt2-wb-instant', '备好的回应', 5000)
+  const took = Date.now() - quick
+  await sleep(500); await shot('10g-instant')
+  check('选一项：马上就有回应，不用等导师', took < 2000 && (await $('.dt2-wb-instant')).includes('大半时间在干等'), `${took} 毫秒，这之间导师被叫了 ${(await records()).length - calls} 次`)
   await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip-ask', 'next-part', 'skip', 'play') } })
   await waitFor('[data-dt2-wb-end]', '第一节讲完')
   const lines = await page.eval(() => ({ shown: [...window.shownLines], heard: window.heardLines }))
@@ -274,8 +290,13 @@ try {
   await shot('11a-lesson-end-slim')
   await size(1360); await sleep(400)
   // 白板记得哪里没懂：两次提问都在清单里，说讲错了的那次和「直接听」的图不在
-  const inSight = await page.eval(() => { const [card, pane] = ['.dt2-wb-pauses', '[data-dt2-wb-board]'].map((one) => document.querySelector(one).getBoundingClientRect()); return card.top >= pane.top && card.top < pane.bottom - 120 })
-  check('讲完：中途翻回去看过，下课的清单也自己到眼前', inSight)
+  const inSight = await page.eval(() => { const [card, pane] = ['.dt2-wb-sheetcard', '[data-dt2-wb-board]'].map((one) => document.querySelector(one).getBoundingClientRect()); return card.top >= pane.top && card.top < pane.bottom - 120 })
+  check('讲完：中途翻回去看过，课后笔记也自己到眼前', inSight)
+  const sheet = await page.eval(() => ({ words: [...document.querySelectorAll('.dt2-wb-sheetcard dt')].map((el) => el.innerText.replace(/\s+/g, ' ')), defs: [...document.querySelectorAll('.dt2-wb-sheetcard dd')].every((el) => el.textContent.trim().length > 5), kinds: [...document.querySelectorAll('.dt2-wb-sheetcard [data-kind]')].map((el) => el.dataset.kind).join() }))
+  check('课后笔记：术语中英文都有，对着定义；再是学了什么、哪里容易错', sheet.words.join() === '梯度下降 gradient descent,学习率 learning rate,往返 round trip' && sheet.defs && sheet.kinds === 'learned,careful', JSON.stringify(sheet))
+  await page.eval(() => document.querySelector('.dt2-wb-sheetcard').scrollIntoView({ block: 'start' })); await sleep(300); await shot('11z-sheet')
+  for (const [name, at] of [['term', '.dt2-wb-term'], ['versus', '.dt2-wb-versus'], ['aside', '.dt2-wb-aside']]) { await page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), at); await sleep(500); await shot(`11z-${name}`) }
+  await page.eval(() => document.querySelector('.dt2-wb-pauses').scrollIntoView({ block: 'center' })); await sleep(500)
   const paused = () => page.eval(() => [...document.querySelectorAll('[data-dt2-wb-pause]')].map((el) => ({ kind: el.dataset.kind, text: el.innerText.replace(/\s+/g, ' ') })))
   const stops = await paused()
   check('停下来的地方：圈着问的和举手问的都在，更正和直接听的不算', stops.length === 2 && stops.some(({ kind, text }) => kind === 'circle' && text.includes('CPU')) && stops.some(({ kind, text }) => kind === 'ask' && text.includes('为什么要先发地址')), JSON.stringify(stops))
@@ -384,8 +405,9 @@ try {
   check('小测：公式排得出来，跟旁边的字一样大', sizes.length > 0 && sizes.every((times) => times < 1.1) && !(await $('[data-dt2-quiz-result]')).includes('$f'), sizes.join())
   check('小测做完：这一节上完了，下一节接上', (await state()).lessons[0].done && (await state()).next === (await state()).lessons[1].id, await $('[data-dt2-quiz-result] h2'))
   await click('[data-dt2-action="route"]')
-  await waitFor('.dt2-stop[data-state="done"]')
+  await waitFor('.dt2-line[data-state="done"]')
   await shot('14-route-done')
+  await click('[data-dt2-view="map"]'); await sleep(500); await shot('14a-route-map'); await click('[data-dt2-view="list"]')
   // 小抄：听过的都收着，存进工作区是真的写了文件，再存一次不覆盖
   await click('[data-dt2-action="notes"]')
   await waitFor('.dt2-slip', '小抄')
@@ -417,9 +439,9 @@ try {
   check('回顾：刚做完的小测当天不问，排在后面几天', plan.cards.length === 0 && plan.coming.length > 0, plan.coming.map(({ date, count }) => `${date} ${count} 题`).join('，'))
   await shot('14d-notes')
   await click('[data-dt2-action="route"]')
-  await waitFor('.dt2-stop[data-state="done"]')
+  await waitFor('.dt2-line[data-state="done"]')
   from = (await records()).length
-  await page.eval(() => document.querySelector('.dt2-stop[data-state="done"]').click())
+  await page.eval(() => document.querySelector('.dt2-line[data-state="done"] .dt2-line-open').click())
   await sleep(300)
   await click('.dt2-lesson[data-state="done"] [data-dt2-open$=":board"]')
   await waitFor('[data-dt2-wb-board]', '回看')
@@ -443,6 +465,21 @@ try {
   await waitFor('[data-dt2-wb-act="play"]', '接着上的那一节备好课', 20_000)
   check('主页点「接着上」：直接进该上的那一节，顶栏写着三层', (await trail()).startsWith('主页 › 明天考高数：导数 › 第 2 节'), await trail())
   await shot('15c-lesson')
+
+  // 苹果电脑上把 DSH 的侧栏收起来：窗口的三个圆点和 DSH 自己的图标浮在左上角，我们的顶栏要让开
+  const fold = () => page.eval(() => { const el = [...document.querySelectorAll('button')].find((one) => one.getClientRects().length && !one.closest('[data-dt2-root]') && /(收起|展开|打开|折叠|切换|隐藏|显示|collapse|expand|toggle|hide|show|open)[^a-z]*.*(侧边?栏|sidebar)/i.test(one.getAttribute('aria-label') || one.title || '')); el?.click(); return el?.getAttribute('aria-label') ?? el?.title })
+  await page.eval(() => { document.documentElement.dataset.platform = 'darwin' })
+  const folded = await fold(); await sleep(700)
+  await shot('15d-folded')
+  const clash = await page.eval(() => {
+    const seen = (list) => list.map((el) => ({ what: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 12), box: el.getBoundingClientRect() })).filter(({ box }) => box.width > 0 && box.top < 56 && box.left < innerWidth / 2)
+    const theirs = [...seen([...document.querySelectorAll('button')].filter((el) => !el.closest('[data-dt2-root]'))), { what: '窗口的三个圆点', box: { left: 0, right: 76, top: 0, bottom: 56 } }]
+    const ours = seen([...document.querySelectorAll('.dt2-bar :is(button, .dt2-art, .dt2-bar-title)')])
+    return { count: ours.length, theirs: theirs.map(({ what }) => what), hit: ours.flatMap((a) => theirs.filter((b) => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom).map((b) => `${a.what} × ${b.what}`)) }
+  })
+  check('收起 DSH 的侧栏：顶栏不和窗口按钮叠在一起', clash.count >= 2 && clash.hit.length === 0, `${folded} ${JSON.stringify(clash)}`)
+  await fold(); await sleep(500)
+  await page.eval(() => { delete document.documentElement.dataset.platform })
 
   // 单独打开对话，再回来
   if (!(await page.eval(() => document.querySelector('[data-dt2-chat-col]')?.getClientRects().length))) await click('[data-dt2-action="toggle-chat"]')

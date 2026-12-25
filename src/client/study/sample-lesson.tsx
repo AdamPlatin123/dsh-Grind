@@ -26,7 +26,7 @@ export function SampleLesson(): ReactNode {
   return (
     <div className="dt2-shell" data-dt2-root="sample">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
-      <header className="dt2-bar">
+      <header className="dt2-bar" data-window-drag="">
         <Trail levels={[{ at: 'leave-sample', label: from === 'home' ? copy.home : copy.sampleFrom, go: closeSample }]} title={copy.sampleName} />
       </header>
       <div className="dt2-cols">

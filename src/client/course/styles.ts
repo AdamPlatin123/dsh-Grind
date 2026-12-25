@@ -32,35 +32,38 @@ export const COURSE_STYLES = `
 .dt2-told dt { color: var(--dt2-muted); font-size: 12px; }
 .dt2-told dd { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 
-/* 路线：一条波浪线串起一站站 */
-.dt2-route { width: 100%; max-width: 780px; margin: 0 auto; padding: 32px 32px 40px; }
+/* 课程页：够宽就分两栏，左边是课，右边是导师的话和讲法、学法；窄了就上下排 */
+.dt2-route { width: 100%; max-width: 1120px; margin: 0 auto; padding: 32px 32px 40px; }
 .dt2-route-head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 24px; }
 .dt2-route-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 20px; }
 .dt2-route-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .dt2-route-head .dt2-row { margin-top: 10px; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
-.dt2-course .dt2-route-note { display: flex; align-items: center; gap: 12px; margin: 20px 0 28px; padding: 12px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
-/* 怎么讲：平时只有一行，点开才换 */
-.dt2-route-ways { margin: -12px 0 24px; padding: 0 16px; }
-.dt2-route-ways > summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }
-.dt2-route-ways > summary > b { max-width: 100%; color: var(--dt2-text); font-weight: 600; overflow-wrap: anywhere; } .dt2-route-ways > summary > span { color: var(--dt2-accent-ink); } .dt2-route-ways > summary:hover > span { text-decoration: underline; text-underline-offset: 3px; } .dt2-route-ways[open] > summary > span { visibility: hidden; }
-.dt2-route-ways > .dt2-ways { margin-top: 8px; animation: dt2-arrive 320ms var(--dt2-spring) both; }
-.dt2-ways { display: flex; flex-direction: column; gap: 8px; } .dt2-ways-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt2-route-body { display: flex; flex-direction: column; gap: 22px; margin-top: 24px; } .dt2-route-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .dt2-route-main { min-width: 0; }
+@container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }
+.dt2-route-note b { display: block; margin-bottom: 4px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
+.dt2-course .dt2-route-note { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+/* 讲法和学法：平时只写着现在选的，点开才换 */
+.dt2-route-ways { padding: 8px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-route-ways > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }
+.dt2-route-ways > summary > span > b { margin-left: 6px; color: var(--dt2-text); font-weight: 600; overflow-wrap: anywhere; } .dt2-route-ways > summary > em { margin-left: auto; color: var(--dt2-accent-ink); font-style: normal; } .dt2-route-ways > summary:hover > em { text-decoration: underline; text-underline-offset: 3px; } .dt2-route-ways[open] > summary > em { visibility: hidden; }
+.dt2-route-ways > .dt2-ways { margin: 10px 0 6px; animation: dt2-arrive 320ms var(--dt2-spring) both; }
+.dt2-ways { display: flex; flex-direction: column; gap: 14px; } .dt2-ways-axis > b { display: block; margin-bottom: 6px; color: var(--dt2-text); font-size: 13px; font-weight: 600; } .dt2-ways-axis .dt2-muted { margin: 8px 0 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; } .dt2-ways > small { font-size: 12px; line-height: 1.5; } .dt2-ways-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .dt2-way { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: 0; padding: 0 12px; border: 0; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; cursor: pointer; transition: background-color 160ms, color 160ms, transform 160ms var(--dt2-out); }
 .dt2-way:hover:not(:disabled) { background: var(--dt2-tint-2); } .dt2-way:active:not(:disabled) { transform: scale(0.97); } .dt2-way:disabled { cursor: default; }
 .dt2-way[aria-pressed="true"] { background: var(--dt2-tint-2); box-shadow: inset 0 0 0 1.5px var(--dt2-accent); color: var(--dt2-accent-ink); font-weight: 600; }
-.dt2-ways > p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; } .dt2-ways > p > small { display: block; font-size: 12px; }
-.dt2-choice-hint { display: block; margin-top: 1px; color: var(--dt2-muted); font-size: 13px; line-height: 1.45; }
+.dt2-choice-hint { display: block; margin-top: 1px; color: var(--dt2-muted); font-size: 13px; line-height: 1.45; } .dt2-choice-sample { display: block; margin-top: 5px; padding-left: 9px; border-left: 2.5px solid var(--dt2-amber-mark); color: var(--dt2-text); font-size: 13px; line-height: 1.5; }
+.dt2-grill-q > em { display: inline-block; margin-right: 10px; padding: 1px 10px; border-radius: 99px; background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-size: 13px; font-style: normal; font-weight: 600; line-height: 1.7; vertical-align: 3px; }
 .dt2-route-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
 .dt2-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--dt2-muted); font-size: 12px; } .dt2-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 
 /* 一个单元一张卡，四种颜色轮着用 */
 .dt2-units { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .dt2-unit-0 { --u: var(--dt2-accent); --u-ink: var(--dt2-accent-ink); --u-tint: var(--dt2-tint-2); } .dt2-unit-1 { --u: var(--dt2-teal); --u-ink: var(--dt2-teal); --u-tint: var(--dt2-teal-tint); } .dt2-unit-2 { --u: var(--dt2-plum); --u-ink: var(--dt2-plum); --u-tint: var(--dt2-plum-tint); } .dt2-unit-3 { --u: var(--dt2-amber); --u-ink: var(--dt2-amber-ink); --u-tint: var(--dt2-amber-tint); }
-.dt2-unit { border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
-.dt2-unit-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 16px 24px; background: linear-gradient(100deg, var(--u-tint), transparent 92%); }
-.dt2-unit-head > b { color: var(--u); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
-.dt2-unit-head p { color: var(--u-ink); font-size: 12px; font-weight: 600; } .dt2-unit-head h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.dt2-unit { border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); overflow: hidden; }
+.dt2-unit-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 22px; background: linear-gradient(100deg, var(--u-tint), transparent 92%); }
+.dt2-unit-head > b { color: var(--u); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 32px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.dt2-unit-head p { color: var(--u-ink); font-size: 12px; font-weight: 600; } .dt2-unit-head h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .dt2-unit-head > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* 路和站。站的位置全由 left/top 定，不用 transform，鼠标移上去才不会跑位 */
@@ -82,13 +85,23 @@ export const COURSE_STYLES = `
 
 /* 点开的一站 */
 .dt2-lesson { display: flex; flex-direction: column; gap: 12px; margin: 4px 14px 14px; padding: 18px 20px; border-radius: 20px; background: var(--dt2-hover); animation: dt2-unfold 260ms var(--dt2-out); }
-.dt2-unit-list > .dt2-lesson { margin: 0; padding: 18px 24px; border-radius: 0; background: none; animation: none; } .dt2-unit-list > .dt2-lesson + .dt2-lesson { border-top: 0.5px solid var(--dt2-line); } .dt2-unit-head + .dt2-unit-list { border-top: 0.5px solid var(--dt2-line); }
+/* 目录：一节一行，名字、哪天、多久都对齐；点开在原地展开 */
+.dt2-unit-list { margin: 0; padding: 0; list-style: none; } .dt2-unit-head + .dt2-unit-list, .dt2-line + .dt2-line { border-top: 0.5px solid var(--dt2-line); }
+.dt2-line-open { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 62px 62px 16px; align-items: center; gap: 0 14px; width: 100%; min-height: 58px; padding: 10px 20px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 160ms; } .dt2-line-open:hover { background: var(--dt2-hover); } .dt2-line[data-open] > .dt2-line-open { background: color-mix(in srgb, var(--u-tint) 55%, transparent); }
+.dt2-line-open > .dt2-pips { grid-column: 3; } .dt2-line-open > .dt2-line-when { grid-column: 4; } .dt2-line-open > .dt2-line-long { grid-column: 5; } .dt2-line-open > svg { grid-column: 6; }
+.dt2-line-open:focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: -2px; } .dt2-line-open > svg { color: var(--dt2-faint); transition: transform 220ms var(--dt2-out); } .dt2-line[data-open] > .dt2-line-open > svg { transform: rotate(180deg); }
+.dt2-line-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--u) 42%, var(--dt2-raised)); color: var(--u-ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; } .dt2-line[data-state="done"] .dt2-line-no { background: var(--u); box-shadow: none; color: var(--dt2-raised); } .dt2-line[data-state="now"] .dt2-line-no { background: var(--u-tint); box-shadow: inset 0 0 0 2px var(--u); }
+.dt2-name { overflow-wrap: anywhere; } .dt2-name > b { font-weight: 600; } .dt2-name > i { margin-left: 9px; color: var(--dt2-muted); font-size: 0.88em; font-weight: 400; }
+.dt2-line-name { min-width: 0; font-size: 15px; line-height: 1.5; } .dt2-line-name > small { display: block; color: var(--dt2-muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.dt2-line-when, .dt2-line-long { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; } .dt2-line-when > em { padding: 1px 8px; border-radius: 99px; background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); font-size: 12px; font-style: normal; font-weight: 600; }
+.dt2-line > .dt2-lesson { margin: 0; padding: 4px 20px 18px 62px; border-radius: 0; background: color-mix(in srgb, var(--u-tint) 55%, transparent); animation: dt2-unfold 260ms var(--dt2-out); }
+.dt2-lesson-ask { color: var(--dt2-muted); } .dt2-points > li b { margin-right: 10px; font-weight: 600; }
 .dt2-lesson h3 { margin: 0 0 2px; font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-lesson h3 > :is(em, span:first-child:not(:only-child)) { margin-right: 10px; color: var(--u-ink); font-size: 13px; font-style: normal; }
 .dt2-lesson-book { display: flex; align-items: center; gap: 7px; margin: -4px 0 0; color: var(--dt2-amber-ink); font-size: 13px; font-weight: 500; }
 .dt2-lesson header p { font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
-.dt2-point-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; }
+.dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px; min-height: 30px; padding: 3px 0; line-height: 1.6; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
+.dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
 .dt2-route-foot > .dt2-row { justify-content: flex-end; }
@@ -143,7 +156,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-notes { width: 100%; max-width: 1080px; margin: 0 auto; padding: 32px 32px 56px; }
 .dt2-notes-head { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 22px; } .dt2-notes-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 18px; } .dt2-notes-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .dt2-notes-tools { position: sticky; z-index: 2; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 20px 0 4px -8px; padding: 8px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); } .dt2-notes-tools > [role="status"] { padding: 0 8px; color: var(--dt2-muted); font-size: 13px; overflow-wrap: anywhere; } .dt2-notes-tools > [role="status"]:empty { display: none; }
-.dt2-notes-unit { margin-top: 32px; color: var(--dt2-muted); font-size: 13px; font-weight: 600; } .dt2-notes h2 { margin: 22px 0 14px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; } .dt2-notes-unit + h2 { margin-top: 2px; }
+.dt2-notes-unit { margin-top: 32px; color: var(--dt2-muted); font-size: 13px; font-weight: 600; } .dt2-notes h2 { margin: 22px 0 14px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; } .dt2-notes-unit + h2 { margin-top: 2px; } .dt2-notes h2 > span:first-child { margin-right: 10px; color: var(--dt2-muted); font-size: 14px; }
+.dt2-notes-sheet { position: relative; margin-bottom: 16px; padding: 10px 26px 18px 38px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); } .dt2-notes-sheet::before { content: ''; position: absolute; left: 21px; top: 14px; bottom: 14px; width: 1.5px; background: color-mix(in srgb, var(--dt2-coral) 46%, transparent); }
 .dt2-slips { columns: 3 280px; column-gap: 16px; }
 .dt2-slip { break-inside: avoid; margin-bottom: 16px; padding: 10px 18px 16px; border-radius: 6px 20px 20px 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
 .dt2-slip > header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin: 0 -10px 2px 0; font-family: var(--dsw-font-family, system-ui, sans-serif); } .dt2-slip > header > b { color: var(--dt2-muted); font-size: 12px; font-weight: 600; } .dt2-slip > header > .dt2-btn { width: 32px; min-height: 32px; }
@@ -186,7 +200,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
   .dt2-grill { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; } .dt2-grill > .dt2-tutor { display: none; }
   .dt2-route { padding: 20px 16px 28px; }
   .dt2-route-head { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .dt2-route-head h1 { font-size: 20px; }
-  .dt2-unit-head { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 14px 18px; } .dt2-unit-head > b { font-size: 36px; } .dt2-unit-head > small { grid-column: 2; text-align: left; } .dt2-track { margin-inline: 8px; } .dt2-lesson { margin-inline: 8px; }
+  .dt2-unit-head { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 14px 18px; } .dt2-unit-head > b { font-size: 28px; } .dt2-unit-head > small { grid-column: 2; text-align: left; } .dt2-track { margin-inline: 8px; } .dt2-lesson { margin-inline: 8px; }
+  .dt2-line-open { grid-template-columns: 28px minmax(0, 1fr) auto 16px; padding: 10px 16px; } .dt2-line-open > .dt2-pips, .dt2-line-open > .dt2-line-when:not(:has(> em)), .dt2-line-when:has(> em) + .dt2-line-long { display: none; } .dt2-line-open > :is(.dt2-line-when, .dt2-line-long) { grid-column: 3; grid-row: 1; } .dt2-line-open > svg { grid-column: 4; } .dt2-line > .dt2-lesson { padding: 4px 16px 16px; }
   .dt2-points > li { grid-template-columns: 20px minmax(0, 1fr) auto; } .dt2-points .dt2-btn-link { grid-column: 2; justify-self: start; }
   .dt2-edit-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .dt2-edit-fields { grid-column: 2 / -1; } .dt2-edit-row > select { grid-column: 2; } .dt2-edit-row > select + select { grid-column: 3; } .dt2-edit-tools { grid-column: 2 / -1; justify-self: end; }
   .dt2-cq, .dt2-cq-result { padding: 20px 16px; }

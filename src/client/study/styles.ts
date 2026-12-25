@@ -1,6 +1,7 @@
 /** 主页和顶栏的样式。颜色、按钮、滑块和封面在 `../ui/styles.ts`，这里只管排版。 */
 export const STUDY_STYLES = `
-.dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px; border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
+/* 收起 DSH 的侧栏后，窗口按钮和 DSH 自己的两个图标会浮在左上角；要让开多宽，DSH 写在 --dsh-frame-leading-clearance 里 */
+.dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px 0 max(16px, var(--dsh-frame-leading-clearance, 0px)); border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
 .dt2-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .dt2-bar-left .dt2-art { flex: none; width: 44px; height: 30px; border-radius: 8px; }
 .dt2-crumb { flex: 0 50 auto; min-width: 0; max-width: 150px; margin: 0 -2px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .dt2-crumb:hover { background: var(--dt2-hover); color: var(--dt2-text); } .dt2-crumb[data-dt2-crumb="home"] { flex: none; }
@@ -11,13 +12,13 @@ export const STUDY_STYLES = `
 /* 地方不宽：中间那排不用正好居中，先把路径写全 */
 @container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container dt2-shell (max-width: 640px) {
-  .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; }
+  .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
   .dt2-bar > span:empty, .dt2-bar .dt2-crumb, .dt2-bar .dt2-crumb-gap { display: none; }
-  .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; }
+  .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; margin-left: min(0px, calc(12px - var(--dsh-frame-leading-clearance, 0px))); }
 }
 
 .dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: var(--dt2-bg); container: dt2-home / inline-size; }
-.dt2-home-body { max-width: 976px; margin: 0 auto; padding: 32px 32px 80px; display: flex; flex-direction: column; gap: 44px; }
+.dt2-home-body { max-width: 976px; margin: 0 auto; padding: calc(32px + min(24px, var(--dsh-frame-leading-clearance, 0px))) 32px 80px; display: flex; flex-direction: column; gap: 44px; }
 .dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
 .dt2-home-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--dt2-coral-tint); }
 
@@ -188,31 +189,32 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-kind-chip small { font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-kind-chip[aria-pressed="true"] { background: var(--dt2-tint); box-shadow: none; color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-search { position: relative; flex: 0 1 220px; margin-left: auto; } .dt2-search > svg { position: absolute; left: 11px; top: 50%; color: var(--dt2-muted); transform: translateY(-50%); pointer-events: none; } .dt2-search > .dt2-input { min-height: 34px; padding: 4px 10px 4px 34px; border-radius: 99px; font-size: 13px; }
 
-/* 一门学科一张卡 */
-.dt2-binders { columns: 2; column-gap: 18px; }
-.dt2-binder { break-inside: avoid; margin-bottom: 18px; padding: 8px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
-.dt2-binder > header { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 4px 12px 8px 4px; } .dt2-binder > header .dt2-art { aspect-ratio: 8 / 5; border-radius: 16px; }
-.dt2-binder h3 { margin: 0; font-size: 16px; font-weight: 600; } .dt2-binder > header small { margin-right: 22px; color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* 一门学科一条：左边封面，右边是学过的几门，名字、进度、时间上下对齐 */
+.dt2-binders { display: flex; flex-direction: column; gap: 12px; }
+.dt2-binder { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: start; gap: 0 14px; padding: 10px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); } .dt2-binder > .dt2-art { grid-row: 1 / span 3; width: 132px; aspect-ratio: 8 / 5; border-radius: 16px; } .dt2-binder > :not(.dt2-art) { grid-column: 2; }
+.dt2-binder > header { display: flex; align-items: baseline; gap: 10px; padding: 4px 12px 2px; }
+.dt2-binder h3 { margin: 0; color: var(--dt2-muted); font-size: 13px; font-weight: 600; } .dt2-binder > header small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dt2-binder ul { margin: 0; padding: 0; list-style: none; }
 .dt2-topic { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 16px; } .dt2-topic:hover, .dt2-topic:focus-within { background: var(--dt2-hover); } .dt2-topic > .dt2-input { grid-column: 1 / -1; margin: 6px; width: auto; }
-.dt2-topic-open { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; width: 100%; padding: 10px 0 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-topic-open > svg { margin-top: 3px; color: var(--dt2-accent); } .dt2-topic[data-done] .dt2-topic-open > svg { color: var(--dt2-green); }
-.dt2-topic-title { font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; } .dt2-topic-open > :nth-child(n + 3) { grid-column: 2; }
-.dt2-topic-meta { display: flex; gap: 10px; color: var(--dt2-muted); font-size: 12px; } .dt2-topic-meta > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-topic-meta > time { flex: none; font-variant-numeric: tabular-nums; }
-.dt2-topic-steps { display: flex; gap: 2px; margin-top: 5px; } .dt2-topic-steps > i { flex: 1; max-width: 26px; height: 4px; border-radius: 99px; background: var(--dt2-tint-line); } .dt2-topic-steps > i[data-on] { background: var(--dt2-accent); }
+.dt2-topic-open { display: grid; grid-template-columns: 16px minmax(0, 1fr) 96px 178px 74px; align-items: center; gap: 2px 14px; width: 100%; min-height: 42px; padding: 8px 0 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-topic-open > svg { color: var(--dt2-accent); } .dt2-topic[data-done] .dt2-topic-open > svg { color: var(--dt2-green); }
+.dt2-topic-title { font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.dt2-topic-at, .dt2-topic-open > time { min-width: 0; overflow: hidden; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .dt2-topic-open > time { text-align: right; }
+.dt2-topic-steps { grid-column: 3; display: flex; gap: 2px; } .dt2-topic-at { grid-column: 4; } .dt2-topic-open > time { grid-column: 5; } .dt2-topic-steps > i { flex: 1; max-width: 26px; height: 4px; border-radius: 99px; background: var(--dt2-tint-line); } .dt2-topic-steps > i[data-on] { background: var(--dt2-accent); }
 .dt2-row-menu { position: relative; } .dt2-row-menu > .dt2-btn { color: var(--dt2-muted); opacity: 0; } .dt2-topic:hover .dt2-row-menu > .dt2-btn, .dt2-row-menu > .dt2-btn:focus-visible, .dt2-row-menu[data-open="true"] > .dt2-btn { opacity: 1; }
 @media (hover: none) { .dt2-row-menu > .dt2-btn { opacity: 1; } }
 .dt2-menu { position: absolute; z-index: 5; right: 4px; top: calc(100% - 4px); display: flex; flex-direction: column; min-width: 148px; padding: 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); animation: dt2-unfold 160ms var(--dt2-out); } .dt2-menu > .dt2-btn { justify-content: flex-start; font-weight: 400; }
 .dt2-binder-all { width: 100%; }
 
 @container dt2-home (max-width: 760px) {
-  .dt2-home-body { padding: 20px 20px 56px; gap: 36px; }
+  .dt2-home-body { padding: calc(20px + min(36px, var(--dsh-frame-leading-clearance, 0px))) 20px 56px; gap: 36px; }
   .dt2-today-top { gap: 20px; padding: 0 4px; } .dt2-today-date { font-size: 30px; } .dt2-tutor { height: 210px; } .dt2-bubble blockquote { font-size: 17px; }
   .dt2-today-log { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .dt2-today-facts { grid-template-columns: 1fr 1fr; padding: 14px 0 0; border-left: 0; border-top: 0.5px solid var(--dt2-line); }
   .dt2-release { grid-template-columns: minmax(0, 1fr); } .dt2-release-age { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; } .dt2-release-name h2 { font-size: 20px; }
   .dt2-resume { margin-top: -16px; } .dt2-recall { margin-top: -24px; }
   .dt2-recall-done { grid-template-columns: minmax(0, 460px); padding: 20px; } .dt2-recall-done > .dt2-tutor { justify-self: center; height: 200px; }
-  .dt2-binders { columns: 1; } .dt2-search { flex: 1 1 100%; margin-left: 0; }
+  .dt2-binder { grid-template-columns: 72px minmax(0, 1fr); gap: 0 6px; } .dt2-binder > .dt2-art { width: 72px; border-radius: 12px; } .dt2-topic-open { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 1px 10px; } .dt2-topic-title { grid-column: 2 / -1; } .dt2-topic-steps { display: none; } .dt2-topic-at { grid-column: 2; } .dt2-topic-open > time { grid-column: 3; }
+  .dt2-search { flex: 1 1 100%; margin-left: 0; }
 }
 @container dt2-home (max-width: 600px) { .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-scan { grid-column: 1 / -1; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
 @container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: minmax(0, 1fr); padding: 4px 4px 10px; } .dt2-resume-open { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume > .dt2-btn { margin: 0 6px; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }

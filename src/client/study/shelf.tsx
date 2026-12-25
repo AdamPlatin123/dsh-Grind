@@ -1,5 +1,5 @@
 /**
- * 以前学过的：同一门学科收在一张卡里，一张封面配几行主题，不会摆一排一样的画。
+ * 以前学过的：同一门学科收成一条，左边一张封面，右边几行主题，名字、进度、时间上下对齐。
  * 所有主题都在这里，正在学的也在，免得点过一次就换了地方。能按学没学完筛、能搜；每个主题能置顶、改名、收起来。收起来只是不摆在外面，什么都不会删。
  */
 import type { KeyboardEvent, ReactNode } from 'react'
@@ -91,8 +91,9 @@ function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
       <button type="button" className="dt2-topic-open" data-dt2-topic={topic.sessionId} onClick={() => openTopic(topic.sessionId)}>
         <Icon name={isDone(topic) ? 'check' : MODE_ICONS[topic.mode]} size={16} />
         <span className="dt2-topic-title">{topic.title}</span>
-        <span className="dt2-topic-meta"><span>{progressText(copy, topic)}</span><time dateTime={topic.lastAt}>{whenText(copy, locale, topic.lastAt)}</time></span>
         {course && course.phase === 'learning' && course.total <= 40 && <span className="dt2-topic-steps" aria-hidden="true">{Array.from({ length: course.total }, (_, i) => <i key={i} data-on={i < course.done ? '' : undefined} />)}</span>}
+        <span className="dt2-topic-at">{progressText(copy, topic)}</span>
+        <time dateTime={topic.lastAt}>{whenText(copy, locale, topic.lastAt)}</time>
       </button>
       <Menu topic={topic} onRename={() => setNaming(true)} />
     </li>
@@ -105,8 +106,8 @@ function Binder({ group: { key, topics } }: { readonly group: Group }): ReactNod
   const rows = all || topics.length <= ROWS + 1 ? topics : topics.slice(0, ROWS)
   return (
     <article className="dt2-binder" data-dt2-subject={key}>
+      <Cover title={nameOf(topics[0]!)} />
       <header>
-        <Cover title={nameOf(topics[0]!)} />
         <h3>{key === 'pinned' ? copy.pinned : copy.subjects[key]}</h3>
         {topics.length > 1 && <small>{copy.topicCount(topics.length)}</small>}
       </header>
