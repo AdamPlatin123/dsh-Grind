@@ -4,7 +4,8 @@
  */
 import type { DiagramAction } from './types.js'
 
-export const THINGS = ['sun', 'moon', 'earth', 'ground', 'person', 'people', 'astronaut', 'cpu', 'ram', 'lamp', 'torch', 'bulb'] as const
+export const THINGS = ['sun', 'moon', 'earth', 'ground', 'person', 'people', 'astronaut', 'cpu', 'ram', 'lamp', 'torch', 'bulb',
+  'laptop', 'phone', 'server', 'file', 'coins', 'shop', 'factory', 'bank', 'drop', 'ice', 'cloud', 'tree'] as const
 export type Thing = (typeof THINGS)[number]
 
 const NAMES: Readonly<Record<Thing, string>> = {
@@ -12,6 +13,9 @@ const NAMES: Readonly<Record<Thing, string>> = {
   ground: '地面上的人|地上的人|观察者|observer', person: '人|一个人|用户|学生|person|user|student', people: '人们|大家|一群人|人群|居民|消费者|people|consumers',
   astronaut: '宇航员|航天员|astronaut', cpu: 'cpu|处理器|中央处理器|processor', ram: '内存|主存|内存条|ram|main memory',
   lamp: '台灯|desk lamp|lamp', torch: '手电筒|手电|flashlight|torch', bulb: '灯泡|电灯|light bulb|bulb',
+  laptop: '电脑|笔记本电脑|计算机|computer|laptop', phone: '手机|智能手机|phone|smartphone', server: '服务器|server', file: '文件|文档|file|document',
+  coins: '钱|硬币|货币|现金|money|coins|cash', shop: '商店|店铺|商家|shop|store', factory: '工厂|factory', bank: '银行|bank',
+  drop: '水|水滴|water|water drop', ice: '冰|冰块|ice', cloud: '云|云朵|cloud', tree: '树|大树|树木|tree',
 }
 const BY_NAME = new Map(THINGS.flatMap((thing) => NAMES[thing].split('|').map((name) => [name, thing] as const)))
 const WE = new Set(['我们', 'we', 'us'])
@@ -28,10 +32,12 @@ export function thingsOf({ nodes, edges }: Pick<DiagramAction, 'nodes' | 'edges'
   const words = [...nodes.flatMap(({ label, value }) => [label, value]), ...edges.map(({ label }) => label), ...values.map(({ value }) => value)].join(' ')
   // 月亮画的是从太空看：朝太阳的一半亮。讲月食、影子时不是这样，旁边没有太阳时也不知道该亮哪边
   const lit = kinds.has('sun') && !/影|食|shadow|eclipse|umbra/i.test(words)
+  // 写代码的课里，「树」是一种数据结构，不是真的树
+  const structure = /节点|结点|子树|二叉|遍历|指针|\b(node|binary|root|heap)/i.test(words)
   const out = new Map<string, Thing>()
   for (const { id, label } of nodes) {
     const thing = found.get(id) ?? (WE.has(nameOf(label)) ? (sky ? 'ground' : 'people') : undefined)
-    if (thing && (thing !== 'moon' || lit)) out.set(id, thing)
+    if (thing && (thing !== 'moon' || lit) && (thing !== 'tree' || !structure)) out.set(id, thing)
   }
   return out
 }

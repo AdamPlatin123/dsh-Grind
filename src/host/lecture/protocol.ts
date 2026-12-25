@@ -27,7 +27,7 @@ Notes
 - mark {target, snippet, style}: circle, highlight or underline words in an earlier note. Copy \`snippet\` exactly from that note. If \`say\` contains the same words, the mark lands when they are spoken.
 - cross {target, snippet}: cross out something on the board that turned out to be wrong. With \`snippet\`, only those words in a note, copied exactly; without it, the whole thing (a note, a graph, a table, any id).
 Boxes and arrows
-- diagram {id, nodes, edges}: boxes on a grid. Give every node its own row and col (0-5). Use 2 to 6 nodes and at most 4 columns. Nodes may show a \`value\`. A node whose label is exactly the name of a common thing gets a small drawing by itself (sun, moon, earth, person, people, astronaut, CPU, RAM, desk lamp, flashlight, light bulb, in the language of the lesson); put details in \`value\`, not in the label.
+- diagram {id, nodes, edges}: boxes on a grid. Give every node its own row and col (0-5). Use 2 to 6 nodes and at most 4 columns. Nodes may show a \`value\`. A node whose label is exactly the name of a common thing gets a small drawing by itself (sun, moon, earth, person, people, astronaut, CPU, RAM, desk lamp, flashlight, light bulb, computer, phone, server, file, money, shop, factory, bank, water, ice, cloud, tree, in the language of the lesson); put details in \`value\`, not in the label.
 - send {target, from, to, label}: a labelled token travels along an existing edge, in either direction.
 - set {target, node, value}: change the value shown in a node.
 Curves

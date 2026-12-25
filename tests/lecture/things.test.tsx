@@ -18,9 +18,17 @@ describe('方框配什么图', () => {
     expect(drawn(boxes('CPU', '内存', 'RAM', 'Processor', '台灯＝太阳'))).toEqual(['cpu', 'ram', 'ram', 'cpu', 'lamp'])
     expect(drawn(boxes('CPU 寄存器', '地球影子', '人均收入', '原点', 'memory'))).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
+  it('写代码的课里，「树」不是真的树', () => {
+    expect(drawn(boxes('水', '树'))).toEqual(['drop', 'tree'])
+    expect(drawn(boxes('树', '根节点', '子树'))).toEqual([undefined, undefined, undefined])
+  })
+  it('一个名字只对一样东西，图和名单对得上', () => {
+    expect(drawn(boxes('电脑', '手机', '服务器', '文件', '钱', '商店'))).toEqual(['laptop', 'phone', 'server', 'file', 'coins', 'shop'])
+    expect(drawn(boxes('Factory', 'Bank', 'Ice', '云', '文件夹'))).toEqual(['factory', 'bank', 'ice', 'cloud', undefined])
+  })
   it('「我们」在讲天上的事时是抬头看天的人，别的课里是一群人', () => {
     expect(drawn(boxes('太阳', '我们'))).toEqual(['sun', 'ground'])
-    expect(drawn(boxes('商店', '我们'))).toEqual([undefined, 'people'])
+    expect(drawn(boxes('学校', '我们'))).toEqual([undefined, 'people'])
   })
   it('讲月食、影子，或者图上没有太阳，就不画月亮', () => {
     expect(drawn(boxes('太阳', '月亮', '地球'))).toEqual(['sun', 'moon', 'earth'])
