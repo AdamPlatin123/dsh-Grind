@@ -98,7 +98,7 @@ export function Piles({ view }: { readonly view: CourseView }): ReactNode {
       <li key={topic.id} className="dt2-pile" data-dt2-pile={topic.id} data-times={pile.times} data-on={on} data-open={open === topic.id ? '' : undefined}>
         <button type="button" className="dt2-pile-open" aria-expanded={open === topic.id} aria-label={copy.openPile(topic.name)} onClick={() => openPile(open === topic.id ? null : topic.id)}><Stack exam={exam} pile={pile} most={most} /></button>
         <b className="dt2-pile-name"><span>{topic.name}</span></b>
-        <small><span>{copy.inPapers(papers.length, exam.papers.length)}{marks !== undefined && ' ·'}&nbsp;</span>{marks !== undefined && <span>{copy.marks(marks)}</span>}</small>
+        <small>{copy.inPapers(papers.length, exam.papers.length) !== '' && <span>{copy.inPapers(papers.length, exam.papers.length)}</span>}{marks !== undefined && <span>{copy.marks(marks)}</span>}</small>
         <label className="dt2-pile-take"><input type="checkbox" checked={on} disabled={busy} onChange={() => choosePiles(on ? [...mine].filter((id) => id !== topic.id) : [...mine, topic.id])} /><i aria-hidden="true">{on && <Icon name="check" size={13} />}</i>{on ? copy.take : copy.skip}</label>
       </li>
     )

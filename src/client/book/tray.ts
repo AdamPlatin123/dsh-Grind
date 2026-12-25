@@ -16,6 +16,10 @@ export interface Paper {
   readonly name: string
   readonly book?: Book | undefined
   readonly trouble?: string | undefined
+  /** 扫描的页正在照着图认字：一共几页，认了几页。 */
+  readonly scan?: { readonly done: number; readonly of: number } | undefined
+  /** 几张照片拼成的一份，原来的照片先留着，好再加几张。 */
+  readonly photos?: readonly File[] | undefined
   /** 勾了目录里的哪几条。 */
   readonly chosen: readonly number[]
   /** 当往年卷子用，不当教材。程序先猜，学习者说了算。 */
@@ -27,6 +31,8 @@ export type KeptBook = Book & { readonly used: boolean }
 interface Tray { readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null }
 
 const PATIENCE = 200_000
+/** 隔多久问一次认到哪了。 */
+const ASK_EVERY = 500
 /** 这么薄的，多半整份都要学，先替他全勾上。 */
 const THIN = 30
 /** 选了这么多页，一门课讲不细，提醒一句。 */
@@ -51,24 +57,58 @@ export async function loadKept(): Promise<void> {
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 function settle(key: number, book: Book): void {
   if (tray.papers.some((paper) => paper.key !== key && paper.book?.id === book.id)) return dropPaper(key)
-  change(key, { book, name: book.name, exam: book.exam?.likely === true, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [1 + (book.shift ?? 0), Math.min(book.pages, THIN + (book.shift ?? 0))] })
+  change(key, { book, scan: undefined, name: book.name, exam: book.exam?.likely === true, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [1 + (book.shift ?? 0), Math.min(book.pages, THIN + (book.shift ?? 0))] })
 }
-async function read(name: string, ask: () => Promise<{ readonly book: Book }>): Promise<boolean> {
+/** 有扫描的页，要等宿主照着图认完。学习者不带这一份了，就不再问。 */
+async function scanned(key: number, first: Book): Promise<Book | undefined> {
+  let book = first
+  while (book.scan && book.scan.todo.length > 0) {
+    change(key, { scan: { done: book.scan.all.length - book.scan.todo.length, of: book.scan.all.length } })
+    await new Promise((resolve) => { setTimeout(resolve, ASK_EVERY) })
+    if (!paperOf(key)) return undefined
+    try { book = (await request<{ book: Book }>(`/one?id=${first.id}`, undefined, 'book')).book } catch (error) { throw error instanceof ApiError && error.code === 'not-found' ? new ApiError('nothing readable', 'faint', []) : error }
+  }
+  return book
+}
+async function fetchInto(key: number, ask: () => Promise<{ readonly book: Book }>): Promise<boolean> {
+  try {
+    const book = await scanned(key, (await ask()).book)
+    if (book) { settle(key, book); void loadKept() }
+    return book !== undefined
+  } catch (error) { change(key, { trouble: (error instanceof ApiError && error.code) || 'failed', scan: undefined }); return false }
+}
+async function read(name: string, ask: () => Promise<{ readonly book: Book }>, photos?: readonly File[]): Promise<boolean> {
   if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', exam: false, chosen: [], range: [1, 1] }] }); return false }
   const key = (last += 1)
-  put({ papers: [...tray.papers, { key, name, exam: false, chosen: [], range: [1, 1] }] })
-  try { settle(key, (await ask()).book); void loadKept(); return true } catch (error) { change(key, { trouble: (error instanceof ApiError && error.code) || 'failed' }); return false }
+  put({ papers: [...tray.papers, { key, name, photos, exam: false, chosen: [], range: [1, 1] }] })
+  return fetchInto(key, ask)
 }
 /** 一份一份地读，几本厚书一起来也不会把电脑拖住。 */
 let queue: Promise<unknown> = Promise.resolve()
-export function addFiles(files: readonly File[]): void {
-  for (const file of files) {
-    void read(file.name, () => {
-      const turn = queue.then(() => request<{ book: Book }>(`/add?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file, patience: PATIENCE }, 'book'))
-      queue = turn.catch(() => undefined)
-      return turn
-    })
-  }
+const send = (path: string, body: Blob): Promise<{ book: Book }> => {
+  const turn = queue.then(() => request<{ book: Book }>(path, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body, patience: PATIENCE }, 'book'))
+  queue = turn.catch(() => undefined)
+  return turn
+}
+const isPhoto = ({ name, type }: File): boolean => /\.(jpe?g|png|heic|heif|webp)$/i.test(name) || type.startsWith('image/')
+/** 照片按名字里的数排：手机拍的是接着编的。 */
+const inOrder = (photos: readonly File[]): File[] => [...photos].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+const sendPhotos = (photos: readonly File[], name: string) => (): Promise<{ book: Book }> => send(`/photos?name=${encodeURIComponent(name)}&sizes=${photos.map(({ size }) => size).join()}`, new Blob([...photos]))
+/** 一起放进来的几张照片算一份：一张卷子常常要拍好几张。`photoName`：几张照片的一份叫什么。 */
+export function addFiles(files: readonly File[], photoName: (count: number) => string): void {
+  for (const file of files) if (!isPhoto(file)) void read(file.name, () => send(`/add?name=${encodeURIComponent(file.name)}`, file))
+  const photos = inOrder(files.filter(isPhoto))
+  if (photos.length > 0) void read(photoName(photos.length), sendPhotos(photos, photoName(photos.length)), photos)
+}
+/** 还有几张没拍上，加进这一份，整份重新认。 */
+export function morePhotos(key: number, files: readonly File[], photoName: (count: number) => string): void {
+  const paper = paperOf(key)
+  const photos = [...(paper?.photos ?? []), ...inOrder(files.filter(isPhoto))]
+  if (!paper?.photos || photos.length === paper.photos.length) return
+  // 原来那一份没用了，不留在电脑里
+  if (paper.book) void post('/forget', { id: paper.book.id }, 'book').catch(() => undefined)
+  change(key, { name: photoName(photos.length), photos, book: undefined, trouble: undefined, scan: undefined })
+  void fetchInto(key, sendPhotos(photos, photoName(photos.length)))
 }
 /** 学习者在 DSH 里正看着这个文件。 */
 export const addPath = (path: string, name: string): Promise<boolean> =>

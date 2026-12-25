@@ -71,6 +71,8 @@ export function createBookTool(ctx: Context, { books, onTable, examOf }: Pick<Bo
       }
       // 读到哪，多半就要讲到哪，先把图画好
       void books.draw(id, Array.from({ length: last - from + 1 }, (_, i) => from + i))
+      const scanned = (await books.get(id))?.scan?.all.filter((no) => no >= from && no <= last) ?? []
+      if (scanned.length > 0) parts.push(`(sheets ${scanned.join(', ')} are a scan or photos: their text was recognized from the picture and can be wrong in places, above all in formulas, units and small print; when something matters or looks odd, call again with look: true)`)
       if (last < (parsed.data.to ?? from)) parts.push(`(stopped after sheet ${last}; call again from ${last + 1} for the rest)`)
       let image: Record<string, unknown> | undefined
       if (look) {

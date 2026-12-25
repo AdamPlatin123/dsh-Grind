@@ -32,8 +32,9 @@ const Pages = z.strictObject({ book: z.string().regex(BOOK_ID, 'must be the id o
 const Span = z.tuple([Sheet, Sheet]).refine(([from, to]) => from <= to)
 /** 开课时带来的：哪几份，勾了哪几张。 */
 export const PicksSchema = z.array(z.object({ id: z.string().regex(BOOK_ID), picks: z.array(Span).min(1).max(300) })).min(1).max(MAX_BOOKS)
+const BookKindSchema = z.enum(['pdf', 'word', 'slides', 'photos'])
 const CourseBookSchema: z.ZodType<CourseBook> = z.object({
-  id: z.string().regex(BOOK_ID), name: z.string(), kind: z.enum(['pdf', 'word', 'slides']), pages: Sheet, shift: z.number().int().nonnegative().optional(),
+  id: z.string().regex(BOOK_ID), name: z.string(), kind: BookKindSchema, pages: Sheet, shift: z.number().int().nonnegative().optional(),
   chapters: z.array(z.object({ title: z.string(), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })), picks: z.array(z.tuple([Sheet, Sheet])).min(1),
 })
 /** 开课时带来的往年卷子：哪几份文件。 */
@@ -41,7 +42,7 @@ export const ExamsSchema = z.array(z.string().regex(BOOK_ID)).min(1).max(MAX_BOO
 export const QuestionId = z.string().regex(/^[a-z]\d{1,3}$/, 'must be the id of a question, such as "a12"')
 export const TopicId = z.string().regex(/^t\d{1,2}$/, 'must be the id of a topic in [Course State], such as "t2"')
 const ExamSchema: z.ZodType<CourseExam> = z.object({
-  files: z.array(z.object({ id: z.string().regex(BOOK_ID), name: z.string(), kind: z.enum(['pdf', 'word', 'slides']), pages: Sheet })).min(1).max(MAX_BOOKS),
+  files: z.array(z.object({ id: z.string().regex(BOOK_ID), name: z.string(), kind: BookKindSchema, pages: Sheet })).min(1).max(MAX_BOOKS),
   papers: z.array(z.object({
     key: z.string().regex(/^[a-z]$/), book: z.string().regex(BOOK_ID), name: z.string(), from: Sheet, to: Sheet,
     questions: z.array(z.object({

@@ -68,7 +68,7 @@ describe('桌上的资料', () => {
     replies['book/add'] = () => ({ status: 200, body: { ok: true, book: BOOK } })
     vi.stubGlobal('fetch', ((before) => async (url: string, init?: RequestInit) => { if (url.includes('/add')) await wait; return before(url, init) })(globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>))
     expect(trayState(traysNow())).toBe('none')
-    addFiles([file('热学小课本.pdf')])
+    addFiles([file('热学小课本.pdf')], String)
     expect(trayState(traysNow())).toBe('wait')
     expect(broughtNow()).toBeUndefined()
     done()
@@ -103,7 +103,7 @@ describe('桌上的资料', () => {
     await settled()
     expect(trayState(traysNow())).toBe('ready')
     const home = await render(<Home />)
-    expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('扫描或者拍照来的')
+    expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('只有在 Mac 上能做')
   })
 })
 

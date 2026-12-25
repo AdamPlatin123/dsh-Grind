@@ -4,7 +4,7 @@
  * - 字到哪为止程序知道；字下面还有没有图，要看画出来的那一页，所以图到了再量一次，把下面的空白剪掉。
  * - 卷子存在这台电脑上，存成文件的课里没有。
  */
-import type { ReactNode } from 'react'
+import type { ReactNode, SyntheticEvent } from 'react'
 import { useEffect, useState } from 'react'
 
 import type { Cut } from '../../model/book/exam.js'
@@ -18,8 +18,18 @@ export const Letters = ({ page, wide, high }: { readonly page: BookPage; readonl
     {page.lines.flatMap(({ y, h, runs }, i) => runs.map(([x, w, text], n) => <text key={`${i}-${n}`} x={x * wide} y={(y + h * 0.77) * high} fontSize={h * high * 0.83} textLength={Math.max(1, w * wide)} lengthAdjust="spacingAndGlyphs">{text}</text>))}
   </svg>
 )
-export const Face = ({ sheet, wide, high }: { readonly sheet: Sheet; readonly wide: number; readonly high: number }): ReactNode =>
-  (sheet.src ? <img src={sheet.src} alt="" draggable={false} /> : <Letters page={sheet.page} wide={wide} high={high} />)
+/** 扫描的卷子纸是灰的，贴在白纸条上像一块补丁：量一下纸有多亮，灰的提到白。白纸、深色的底都不动。 */
+function lighten({ currentTarget: image }: SyntheticEvent<HTMLImageElement>): void {
+  const pen = Object.assign(document.createElement('canvas'), { width: 40, height: 40 }).getContext('2d', { willReadFrequently: true })
+  if (!pen) return
+  pen.drawImage(image, 0, 0, 40, 40)
+  const { data } = pen.getImageData(0, 0, 40, 40)
+  const light = Array.from({ length: 1600 }, (_, i) => (data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]!) / 765).sort((a, b) => b - a)[160]!
+  if (light > 0.7 && light < 0.985) image.style.filter = `brightness(${(1 / light).toFixed(3)})`
+}
+/** `cut`：是剪下来的一块，要贴在白纸条上。 */
+export const Face = ({ sheet, wide, high, cut = false }: { readonly sheet: Sheet; readonly wide: number; readonly high: number; readonly cut?: boolean }): ReactNode =>
+  (sheet.src ? <img src={sheet.src} alt="" draggable={false} {...(cut ? { onLoad: lighten } : {})} /> : <Letters page={sheet.page} wide={wide} high={high} />)
 
 /** 量过的不再量。 */
 const measured = new Map<string, number>()
@@ -35,9 +45,13 @@ async function inkEnd(src: string, { x, y, w, h, low = 0 }: Cut): Promise<number
   if (!pen || width < 4 || height < 4) return y + h
   pen.drawImage(image, left, top, width, height, 0, 0, width, height)
   const { data } = pen.getImageData(0, 0, width, height)
+  // 扫描的纸不是纯白：先看纸有多亮，比纸暗一截的才算墨
+  const light: number[] = []
+  for (let at = 0; at < data.length; at += 4 * 97) light.push(data[at]! + data[at + 1]! + data[at + 2]!)
+  const ink = Math.min(560, (light.sort((a, b) => b - a)[Math.floor(light.length / 4)] ?? 765) - 130)
   for (let row = height - 1; row >= 0; row -= 1) {
     let dark = 0
-    for (let at = row * width * 4; at < (row + 1) * width * 4; at += 4) if (data[at]! + data[at + 1]! + data[at + 2]! < 560 && (dark += 1) > 2) return (top + row) / high + 0.006
+    for (let at = row * width * 4; at < (row + 1) * width * 4; at += 4) if (data[at]! + data[at + 1]! + data[at + 2]! < ink && (dark += 1) > 2) return (top + row) / high + 0.006
   }
   return y + h
 }
@@ -69,7 +83,7 @@ function Piece({ book, cut }: { readonly book: string; readonly cut: Cut }): Rea
   const high = Math.max(0.01, end - y)
   return (
     <span className="dt2-clip-piece" data-state={sheet ? 'ready' : sheet === null ? 'lost' : 'loading'} style={{ aspectRatio: `${w} / ${high * tall}` }}>
-      {sheet && <span style={{ width: `${100 / w}%`, height: `${100 / high}%`, left: `${(-100 * x) / w}%`, top: `${(-100 * y) / high}%` }}><Face sheet={sheet} wide={1000} high={1000 * tall} /></span>}
+      {sheet && <span style={{ width: `${100 / w}%`, height: `${100 / high}%`, left: `${(-100 * x) / w}%`, top: `${(-100 * y) / high}%` }}><Face sheet={sheet} wide={1000} high={1000 * tall} cut /></span>}
     </span>
   )
 }

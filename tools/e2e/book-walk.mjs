@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { until } from './lib/cdp.mjs'
 import { printBook } from './lib/heat-book.mjs'
-import { $, check, circleIt, click, finish, media, mouse, overflow, page, records, root, shot, signal, size, toHome, waitFor } from './lib/walk.mjs'
+import { $, check, circleIt, click, finish, media, mouse, overflow, page, records, root, shot, signal, size, toHome, waitFor, whole } from './lib/walk.mjs'
 
 const file = await printBook(join(root, 'book'))
 const drag = (type, x, y) => page.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [file], dragOperationsMask: 1 } })
@@ -71,6 +71,7 @@ try {
   check('导师看得到那一页的图', (await records()).some(({ pictures }) => pictures > 0), `最后一次带着 ${said.pictures} 张图`)
   await skipTo(() => page.eval(() => document.querySelectorAll('.dt2-wb-page .dt2-wb-hl').length > 0), '导师划了书上的字')
   await sleep(700)
+  check('书页在白板上露全了，右边没被盖住', await whole())
   check('书页写着哪本书第几页', (await $('.dt2-wb-page figcaption')).includes('《热学小课本》第 5 页'), await $('.dt2-wb-page figcaption'))
   await shot('55-page-marked')
   // 划的地方正好盖着那几个字：跟程序记下的字的位置对一对
@@ -85,7 +86,11 @@ try {
   await skipTo(() => page.eval(() => document.querySelectorAll('.dt2-wb-page .dt2-wb-stroke').length >= 2), '导师在图下面划了线')
   await sleep(900)
   const far = await slid()
-  check('讲到下面的图，书自己滑过去', far > 20, `滑了 ${far} 像素`)
+  const under = await page.eval(() => {
+    const [view, line] = [document.querySelector('.dt2-wb-page-view').getBoundingClientRect(), [...document.querySelectorAll('.dt2-wb-page .dt2-wb-stroke')].at(-1).getBoundingClientRect()]
+    return Math.round(view.bottom - line.bottom)
+  })
+  check('讲到下面的图，书自己滑过去，图的标题露出来了', far > 0 && under > 8, `滑了 ${far} 像素，标题离底边 ${under} 像素`)
   await shot('56-page-slid')
 
   // 圈书上的一句话来问

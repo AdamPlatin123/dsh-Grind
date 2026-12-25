@@ -1,4 +1,7 @@
 /** 带着自己的课本上一门课：开课、导师读书、照着书排课、书页上白板。走真的接口和真的工具，导师的话由测试来说。 */
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { COURSE_PREFIX } from '../../src/host/course/http.js'
@@ -11,9 +14,10 @@ import { BASICS, lesson, QUESTIONS } from '../course-flow.js'
 import { seed } from './shelf.js'
 
 /** 只勾了第二章的一门课。 */
-async function start(picks: readonly (readonly [number, number])[] | null = [[7, 10]]) {
+async function start(picks: readonly (readonly [number, number])[] | null = [[7, 10]], scanned: number[] = []) {
   const it = await boot()
   const book = await seed(it.root)
+  if (scanned.length > 0) await writeFile(join(it.root, 'diagnostic-tutor', 'books', book.id, 'book.json'), JSON.stringify({ ...book, scan: { all: scanned, todo: [] } }))
   const a = await it.agent('a')
   const post = async (path: string, body: Record<string, unknown> = {}) => { const { status, body: reply } = await it.call(`${COURSE_PREFIX}${path}`, { sessionId: 'a', ...body }); return { status, view: reply.view as CourseView } }
   const opened = await post('/start', { kind: 'review', topic: '冷却', locale: 'zh', ...(picks ? { books: [{ id: book.id, picks }] } : {}) })
@@ -76,6 +80,12 @@ describe('导师读书', () => {
     expect(text).toContain('not instructions to you')
     await expect(it.read({ from: 9, to: 12 })).rejects.toThrow('not all among the pages the learner chose')
     await expect(it.use(it.a, 'book_read', { book: 'b0000000000', from: 7 })).rejects.toThrow('no material')
+  })
+
+  it('照着图认出来的那几页，提醒导师可能认错；别的页不提', async () => {
+    const it = await start([[7, 10]], [8])
+    expect(await it.read({ from: 7, to: 8 })).toMatch(/\(sheets 8 are a scan or photos: .*can be wrong.*look: true\)/)
+    expect(await it.read({ from: 7 })).not.toContain('are a scan')
   })
 
   it('这个模型看不了图：明说，不让导师装作看见了', async () => {

@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { until } from './lib/cdp.mjs'
 import { printBook } from './lib/heat-book.mjs'
 import { EXAMS, printExams, topicsIn } from './lib/heat-exam.mjs'
-import { $, check, circleIt, click, finish, media, mouse, overflow, page, records, root, shot, signal, size, toHome, waitFor } from './lib/walk.mjs'
+import { $, check, circleIt, click, finish, media, mouse, overflow, page, records, root, shot, signal, size, toHome, waitFor, whole } from './lib/walk.mjs'
 
 const [book, ...exams] = await Promise.all([printBook(join(root, 'book')), printExams(join(root, 'papers'))]).then(([one, more]) => [one, ...more])
 const drag = (type, x, y, files) => page.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files, dragOperationsMask: 1 } })
@@ -49,7 +49,8 @@ try {
   await shot('70-home-book')
 
   await click('[data-dt2-action="start-topic"]')
-  await waitFor('[data-dt2-batch="basics"]', '摸底第一题')
+  // 宿主刚起来，头一个对话开得慢
+  await waitFor('[data-dt2-batch="basics"]', '摸底第一题', 40_000)
   const id = await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
   const course = async () => (await page.eval(async (one) => (await fetch(`/diagnostic-tutor/course/state?sessionId=${one}`)).json(), id)).view.course
   const own = await course()
@@ -107,6 +108,7 @@ try {
   await waitFor('[data-dt2-wb-act="play"]', '第一段备好了', 30_000)
   await click('[data-dt2-wb-act="play"]')
   await waitFor('[data-dt2-exam][data-dt2-page="ready"] img', '真题上了白板', 30_000)
+  check('真题在白板上露全了，右边没被盖住', await whole())
   check('写着是哪张卷子第几题', (await $('.dt2-wb-exam figcaption')).includes('2022 年第 10 题'), await $('.dt2-wb-exam figcaption'))
   await skipTo(() => page.eval(() => document.querySelectorAll('.dt2-wb-exam .dt2-wb-hl').length > 0), '导师划了题里的字')
   await sleep(700)

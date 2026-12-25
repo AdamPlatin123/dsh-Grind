@@ -8,7 +8,8 @@
 import type { Locale } from '../lecture/types.js'
 import type { FoundExam } from './exam.js'
 
-export type BookKind = 'pdf' | 'word' | 'slides'
+/** `photos`：几张照片拼成的一份。 */
+export type BookKind = 'pdf' | 'word' | 'slides' | 'photos'
 export const BOOK_ID = /^b[0-9a-f]{10}$/
 /** 一门课最多带几份，课本和卷子加起来算。 */
 export const MAX_BOOKS = 8
@@ -33,6 +34,8 @@ export interface Book {
   tall: number
   /** 照题号认出来的题。太厚的不认；像往年卷子的，主页上先替学习者归到卷子里。 */
   exam?: FoundExam | undefined
+  /** 字是照着图认的：一共哪几张，还有哪几张没认。认完了 `todo` 是空的。 */
+  scan?: { all: number[]; todo: number[] } | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
@@ -58,12 +61,12 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
   const printed = a !== undefined && b !== undefined
   const range = printed ? (a === b ? `${a}` : `${a}–${b}`) : from === to ? `${from}` : `${from}–${to}`
   const file = !printed && book.kind === 'pdf' ? 'PDF ' : ''
-  if (locale === 'zh') return `${file}第 ${range} ${book.kind === 'slides' && !printed ? '张' : '页'}`
-  return book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
+  if (locale === 'zh') return `${file}第 ${range} ${(book.kind === 'slides' && !printed) || book.kind === 'photos' ? '张' : '页'}`
+  return book.kind === 'photos' ? `photo ${range}` : book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
 }
 /** 书名去掉后缀，太长就截短。 */
 export function shortName(name: string, most = 24): string {
-  const plain = name.replace(/\.(pdf|docx?|pptx?)$/i, '').trim() || name
+  const plain = name.replace(/\.(pdf|docx?|pptx?|jpe?g|png|heic|heif|webp)$/i, '').trim() || name
   return plain.length > most ? `${plain.slice(0, most - 1)}…` : plain
 }
 

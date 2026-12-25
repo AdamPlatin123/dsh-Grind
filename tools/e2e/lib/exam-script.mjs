@@ -17,11 +17,14 @@ function sortAll(state) {
 }
 /** 状态里写着的几摞：编号、名字、有没有挑。 */
 const pilesIn = (state) => [...state.matchAll(/^- (t\d+) ("(?:[^"\\]|\\.)*"): \d+ questions? in [^\n]*\(([^)]*)\)([^\n]*)$/gm)].map(([, id, name, ids, rest]) => ({ id, name: JSON.parse(name), ids: ids.split(' '), out: rest.includes('left this one out') }))
+/** 超过 4 节要分单元，这里不分：第 4 摞往后并成一节。 */
 const plan = (piles) => ({
   note: '照你挑的排：考得最多的先讲，讲完马上拿真题练。',
-  lessons: piles.map(({ id, name }, i) => ({ kind: 'lesson', title: name, goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: [id] })),
+  lessons: (piles.length > 4 ? [...piles.slice(0, 3).map((one) => [one]), piles.slice(3)] : piles.map((one) => [one])).map((own) => ({ name: own.map((one) => one.name).join('和'), ids: own.map(({ id }) => id) })).map(({ ids, name }, i) => ({ kind: 'lesson', title: name, goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: ids })),
 })
-/** 哪一题：印着图的那道曲线题。 */
+/** 印着图的那道曲线题：2022 年的第 10 题。照片认出来的字，度数的写法不一定一样，再退一次就只圈后半句。 */
+const curve = (state) => `${/^- paper ([a-z]) "2022/m.exec(state)?.[1] ?? 'a'}10`
+/** 哪一题。 */
 const part = (q, snippet) => ({
   kind: 'lesson', title: '这道题在问什么', covers: [1, 2], last: true, steps: [
     { say: '先看一道真题，是二零二二年考的。', do: { type: 'exam', id: 'real', q } },
@@ -59,6 +62,6 @@ export function decideExam({ said, state, results, next, open, seq }) {
   }
   const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
   if (test) return tool('course_quiz', quiz(test, piles[0].ids))
-  if (/Call whiteboard_teach (again )?now/.test(next)) return tool('whiteboard_teach', { ...part('a10', results.length > 0 ? '在 20 ℃ 的房间里变凉' : '变凉的快慢'), lesson: open })
+  if (/Call whiteboard_teach (again )?now/.test(next)) return tool('whiteboard_teach', { ...part(curve(state), ['变凉的快慢', '在 20 ℃ 的房间里变凉'][results.length] ?? '的房间里变凉'), lesson: open })
   return undefined
 }

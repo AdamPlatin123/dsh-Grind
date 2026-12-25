@@ -14,10 +14,11 @@ import { Icon } from '../ui/icons.js'
 import { Clip } from './clip.js'
 import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
-import { addFiles, dropPaper, examsIn, forget, loadKept, MUCH, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import { addFiles, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper } from './tray.js'
 
-const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx'
+const PHOTOS = '.jpg,.jpeg,.png,.heic,.heif,.webp'
+const ACCEPT = `.pdf,.doc,.docx,.ppt,.pptx,${PHOTOS}`
 /** 目录不长就全摊开，长的先只看每一章。 */
 const SHORT = 14
 
@@ -70,7 +71,7 @@ function Pages({ paper: { key, range }, book: { pages, shift = 0 } }: { readonly
 
 function Front({ book }: { readonly book: Book }): ReactNode {
   const sheet = useSheet(book.id, 1)
-  return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name="book" size={22} />}</span>
+  return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined} data-photo={book.kind === 'photos' ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name="book" size={22} />}</span>
 }
 
 /** 剪出来的头几道题，叠着露个头。 */
@@ -91,7 +92,8 @@ function Snips({ book, last }: { readonly book: Book; readonly last: boolean }):
 /** `lax`：带了卷子，教材不勾章节也行。`last`：几份卷子里的最后一份，接下来会怎样只在这里说一遍。 */
 function PaperCard({ paper, lax, last }: { readonly paper: Paper; readonly lax: boolean; readonly last: boolean }): ReactNode {
   const copy = useBookText()
-  const { key, name, book, trouble, exam } = paper
+  const { key, name, book, trouble, exam, scan, photos } = paper
+  const more = useRef<HTMLInputElement | null>(null)
   const count = pagesIn(paper)
   // 只说选了的那几页里有几页；封面、插页没有字是常事
   const mute = book ? book.blank.filter((no) => within(spansOf(paper), no)).length : 0
@@ -100,8 +102,16 @@ function PaperCard({ paper, lax, last }: { readonly paper: Paper; readonly lax: 
       {book ? <Front book={book} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{name}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? exam ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? copy.exam.whole : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides')}</span>}</> : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? exam ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? copy.exam.whole : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides' || book.kind === 'photos')}</span>}</> : scan ? copy.scanning(scan.done, scan.of) : photos ? copy.developing : copy.reading}</p>
+        {!book && scan && trouble === undefined && <span className="dt2-paper-bar" data-dt2-scan={scan.done} aria-hidden="true"><i style={{ width: `${Math.max(4, (scan.done / scan.of) * 100)}%` }} /></span>}
+        {book?.scan && <p>{copy.scanned(book.scan.all.length, book.pages)}</p>}
         {mute > 0 && <p>{copy.some(mute)}</p>}
+        {photos && book && (
+          <p>
+            <input ref={more} type="file" hidden multiple accept={PHOTOS} data-dt2-more="" onChange={(event) => { morePhotos(key, [...event.target.files ?? []], copy.photos); event.target.value = '' }} />
+            <button type="button" className="dt2-btn-link" data-dt2-action="more-photos" onClick={() => more.current?.click()}>{copy.more}</button>
+          </p>
+        )}
         {book && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-at={exam ? 1 : 0}>
             {copy.roles.map((label, i) => <button key={label} type="button" className="dt2-seg-item" aria-pressed={exam === (i === 1)} data-dt2-role={i === 1 ? 'exam' : 'book'} onClick={() => readAs(key, i === 1)}>{label}</button>)}
@@ -131,7 +141,7 @@ export function PaperPicker(): ReactNode {
       {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard key={paper.key} paper={paper} lax={exams.length > 0} last={paper.key === exams.at(-1)?.key} />)}</ul>}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
       <div className="dt2-papers-put">
-        <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []]); event.target.value = '' }} />
+        <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name="book" size={18} />{copy.put}</button>
         <small>{papers.length > 0 ? copy.stay : copy.putHint}</small>
       </div>
@@ -152,6 +162,7 @@ export function PaperPicker(): ReactNode {
 
 /** 整个主页都接得住拖进来的文件。自己接了，就不再传给 DSH 的输入框，免得两边都收一份。 */
 export function useDropping(): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
+  const copy = useBookText()
   const depth = useRef(0)
   const [over, setOver] = useState(false)
   const mine = (then: (event: DragEvent) => void) => (event: DragEvent): void => {
@@ -167,7 +178,7 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
       onDragEnter: mine(() => { depth.current += 1; setOver(true) }),
       onDragOver: mine((event) => { event.dataTransfer.dropEffect = 'copy' }),
       onDragLeave: mine(() => { depth.current -= 1; if (depth.current <= 0) reset() }),
-      onDrop: mine((event) => { reset(); addFiles([...event.dataTransfer.files]) }),
+      onDrop: mine((event) => { reset(); addFiles([...event.dataTransfer.files], copy.photos) }),
     },
   }
 }

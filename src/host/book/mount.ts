@@ -10,6 +10,7 @@ import { mergeSpans, pageName, shortName, within } from '../../model/book/types.
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
 import type { CourseStore } from '../course/store.js'
 import { linesOn } from './exam.js'
+import { macEyes } from './eyes.js'
 import { hostOffice } from './office.js'
 import { Books } from './shelf.js'
 
@@ -21,7 +22,7 @@ export interface BookSide {
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
 }
-export const bookSide = (ctx: Context, courses: CourseStore, books = new Books(hostOffice(ctx))): BookSide => ({
+export const bookSide = (ctx: Context, courses: CourseStore, books = new Books(hostOffice(ctx), undefined, undefined, macEyes())): BookSide => ({
   books,
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,

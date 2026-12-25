@@ -143,7 +143,7 @@ describe('architecture structure guard', () => {
     for (const file of files) {
       const rel = relative(SRC, file).replace(/\\/g, '/')
       const code = stripComments(readFileSync(file, 'utf8'))
-      expect(code, `${rel} must not use dynamic import()`).not.toMatch(/\bimport\s*\(/)
+      expect(code, `${rel} must not use dynamic import()`).not.toMatch(/(?<!\.)\bimport\s*\(/) // `ObjC.import(...)` 是 osascript 里的方法，不是这个
     }
   })
 

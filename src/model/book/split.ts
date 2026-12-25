@@ -8,7 +8,7 @@
  */
 import type { Cut, FoundExam, FoundPaper, FoundQuestion } from './exam.js'
 import { lineText } from './types.js'
-import type { BookPage } from './types.js'
+import type { BookPage, PageLine } from './types.js'
 
 /** 比这厚的多半是课本，不去认题。 */
 export const MOST_PAGES = 240
@@ -76,13 +76,17 @@ function runningOf(pages: readonly (readonly Plain[])[]): (row: Plain) => boolea
   return (row) => (row.y < 0.09 || row.low > 0.91) && ((FOOT.test(row.text) && row.text.trim() !== '') || (seen.get(key(row))?.size ?? 0) >= Math.max(3, pages.length * 0.5))
 }
 
-/** 按读的顺序排好的一行行。 */
-function rowsOf(pages: readonly BookPage[]): Row[] {
-  const plain = pages.map(({ lines }, i) => lines.flatMap((line, no): Plain[] => {
-    const own = line.runs.filter(([, , text]) => text.trim() !== '')
-    return own.length === 0 ? [] : [{ page: i + 1, line: no, x: Math.min(...own.map(([x]) => x)), right: Math.max(...own.map(([x, w]) => x + w)), y: line.y, low: line.y + line.h, text: lineText(line) }]
-  }))
-  const running = runningOf(plain)
+const plainOf = (lines: readonly PageLine[], page: number): Plain[] => lines.flatMap((line, no): Plain[] => {
+  const own = line.runs.filter(([, , text]) => text.trim() !== '')
+  return own.length === 0 ? [] : [{ page, line: no, x: Math.min(...own.map(([x]) => x)), right: Math.max(...own.map(([x, w]) => x + w)), y: line.y, low: line.y + line.h, text: lineText(line) }]
+})
+/** 照着图认出来的字没有先后，按读的顺序排好：分栏的先读完一栏，再从上到下、从左到右。 */
+export const readingOrder = (lines: readonly PageLine[]): PageLine[] => rowsOf([{ w: 1, h: 1, lines: [...lines] }], false).map(({ line }) => lines[line]!)
+
+/** 按读的顺序排好的一行行。`trim`：页眉页脚不要。 */
+function rowsOf(pages: readonly BookPage[], trim = true): Row[] {
+  const plain = pages.map(({ lines }, i) => plainOf(lines, i + 1))
+  const running = trim ? runningOf(plain) : () => false
   return plain.flatMap((all) => {
     const own = all.filter((row) => !running(row))
     const columns = columnsOf(own)

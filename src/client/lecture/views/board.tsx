@@ -217,8 +217,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     return ring ? { spots: ring.circled.spots, n: flash.n } : null
   }
   const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), now: view.active === beat && view.phase !== 'done', onNote: showNote, decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
-  const card = (item: Item, room: number, scale = figure): ReactNode => {
-    // 图整个放大缩小，留给它的宽度要先除回去
+  /** `scale`：这一张整个放大缩小了多少，留给它的宽度要先除回去。书页和真题照原宽摆，除了就会露不全。 */
+  const card = (item: Item, room: number, scale = SCALED.has(item.kind) ? figure : 1): ReactNode => {
     const width = Math.floor(room / scale)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />

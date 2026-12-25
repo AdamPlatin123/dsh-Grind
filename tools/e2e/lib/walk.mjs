@@ -31,7 +31,7 @@ export const fill = (selector, text) => page.eval((sel, value) => {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }, selector, text)
-export const shell = () => page.eval(() => { const el = document.querySelector('[data-dt2-root]'); return { root: el?.dataset.dt2Root, shown: el?.dataset.dt2Shown, id: el?.dataset.dt2Session } })
+export const shell = () => page.eval(() => { const el = document.querySelector('[data-dt2-root]'); return { root: el?.dataset.dt2Root, shown: el?.dataset.dt2Shown, id: el?.dataset.dt2Session, start: document.querySelector('[data-dt2-action="start-topic"]')?.disabled, alert: [...document.querySelectorAll('[data-dt2-root] [role="alert"]')].map((one) => one.textContent).join('；') || undefined, dialog: document.querySelector('[role="dialog"]')?.innerText.slice(0, 40), told: window.told, drags: window.drags?.slice(0, 6) } })
 export const shot = async (name) => { await sleep(350); await page.shot(join(shots, `${name}.png`)) }
 export const records = async () => (await (await fetch(`${mock}/__mock/records`)).json()).records
 /** 从第 from 条起，学习导师每次请求拿到的东西，合并成一句。 */
@@ -73,12 +73,13 @@ export const talk = async (text) => {
   await sendChat(page, text, signal)
 }
 
+let told = false
 /** 等宿主打开，走到主页。 */
 export async function toHome() {
   await size(1360)
   await until(() => page.eval(() => Boolean(document.querySelector('[data-conversation-content]'))), '宿主对话页', signal, 40_000)
   // 宿主的「预览版说明」弹窗出现得早晚不定，出现了就关掉
-  await page.eval(() => setInterval(() => [...document.querySelectorAll('[role="dialog"] button')].find((el) => /^(Continue|继续)$/.test(el.textContent.trim()))?.click(), 150))
+  await page.eval(() => setInterval(() => { const go = [...document.querySelectorAll('[role="dialog"] button')].find((el) => /^(Continue|继续)$/.test(el.textContent.trim())); if (go) { go.click(); window.told = true } }, 150))
   await page.eval(() => { window.errs = []; addEventListener('error', (e) => errs.push(e.message)); addEventListener('unhandledrejection', (e) => errs.push(String(e.reason))) })
   await until(async () => {
     if (await $('[data-dt2-root="home"]')) return true
@@ -86,8 +87,14 @@ export async function toHome() {
     return false
   }, '打开主页', signal, 20_000)
   await waitFor('[data-dt2-form="new-topic"]')
+  // 机器忙的时候弹窗来得晚，会挡住拖进来的文件：头一次进主页等它来过再动手
+  for (let i = 0; i < 40 && !told && !(await page.eval(() => window.told === true)); i += 1) await sleep(200)
+  told = true
   await sleep(900)
+  await page.eval(() => { window.drags = []; for (const type of ['dragenter', 'dragover', 'drop']) window.addEventListener(type, (e) => window.drags.push(`${type}:${[...e.dataTransfer.types].join('+')}:${e.target.closest?.('[data-dt2-root]')?.dataset.dt2Root ?? e.target.tagName + '.' + String(e.target.className).slice(0, 60)}`), true) })
 }
+/** 白板上的书页和真题，摆出来的宽度和留给它的一样，右边没有露不全。 */
+export const whole = () => page.eval(() => { const all = [...document.querySelectorAll('.dt2-wb-page-view')]; return all.length > 0 && all.every((el) => Math.abs(parseFloat(el.style.width) - el.offsetWidth) < 1.5) })
 /** 收尾：报一句结果，关掉浏览器。`error`：半路断了。 */
 export async function finish(error) {
   if (error) {
