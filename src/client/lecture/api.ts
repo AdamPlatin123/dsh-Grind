@@ -1,6 +1,8 @@
 /** 界面和宿主端之间的接口。 */
 import type { Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
 import { post, request } from '../request.js'
+import type { EarOffer } from './hear/ear.js'
+import { hostEars } from './hear/host-ear.js'
 
 export interface StateReply { readonly view: LectureView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
 export interface LectureApi {
@@ -15,6 +17,8 @@ export interface LectureApi {
   more(): Promise<StateReply>
   /** 学习者自己讲一遍，请导师听。没有导师在的地方没有这个。 */
   retell?(lines: readonly ToldLine[]): Promise<StateReply>
+  /** 学习者开口讲时，有谁能把话变成字。没有这个就只能打字。 */
+  ears?(locale: Locale): Promise<EarOffer>
 }
 
 const call = (path: string, body?: unknown): Promise<StateReply> =>
@@ -31,5 +35,6 @@ export function httpApi(sessionId: string): LectureApi {
     question: (text, circled, known) => call('/question', { sessionId, text, circled, known }),
     more: () => call('/continue', { sessionId }),
     retell: (lines) => call('/retell', { sessionId, lines }),
+    ears: hostEars,
   }
 }

@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import type { Desk } from '../desk.js'
 import { focusBeat, foldBoard } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
@@ -11,7 +12,7 @@ import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
-import { regionOf } from '../circle/shape.js'
+import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
@@ -30,7 +31,7 @@ import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
-import { WriteCard } from './write.js'
+import { UnitView, WriteCard } from './write.js'
 
 export interface BoardProps extends EndProps {
   readonly player: LecturePlayer
@@ -50,8 +51,8 @@ export interface BoardProps extends EndProps {
   readonly onCircle?: ((picked: Picked | null) => void) | undefined
   /** 板上的圈：刚圈的、等着回答的、回答过的。 */
   readonly rings?: readonly Ring[] | undefined
-  /** 换学习者来讲：结尾卡先收起来，`covered` 时挡住关键的字，`goto` 说白板翻到哪。 */
-  readonly talk?: { readonly covered: boolean; readonly goto: Goto | null } | undefined
+  /** 换学习者来讲：结尾卡先收起来，`goto` 说白板翻到哪。`desk`：面前只摆这几张图和数据；没有就是整块白板，`covered` 时挡住关键的字。 */
+  readonly talk?: { readonly covered: boolean; readonly goto: Goto | null; readonly desk: Desk | null; /** 正指着哪样东西讲。 */ readonly at?: string | undefined } | undefined
 }
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
@@ -59,6 +60,11 @@ const ANSWER_INSET = 48
 /** 白板够宽时，字和图各占一边，讲到后面图还看得见；先讲到的那样放左边。再窄就上下排。 */
 const SPLIT_WIDTH = 820
 const SPLIT_GAP = 44
+/** 摆在学习者面前的图：太窄了字看不清，就整张缩小；一张图不用撑满整块白板。 */
+const DESK_GAP = 18
+const DESK_PAD = 14
+const DESK_NATURAL = 430
+const DESK_WIDEST = 620
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
 
@@ -98,6 +104,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const now = focusBeat(view.beats, view.active)
   const { font, size } = useBoardPrefs()
   const { text, figure } = SIZE_PX[size]
+  const desk = talk?.desk ?? null
   const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(view.beats) : new Set<string>()), [view.beats, width])
   const over = view.phase === 'done' && !plain && !talk
   const focus = over ? 'end' : now
@@ -180,7 +187,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const playing = view.beats[view.active]?.segment
   useEffect(() => { if (playing?.circled) setFollow(true) }, [playing?.id])
   const stroke = (dots: readonly Dot[]): boolean => {
-    const circled = sheet.current && readBoard(sheet.current, regionOf(dots), copy.spots)
+    const drawn = regionOf(dots)
+    // 一个数据很小，圈到、点到都算指着它整个
+    const onFact = desk !== null && [...(sheet.current?.querySelectorAll('.dt2-wb-fact') ?? [])].some((el) => { const { left, top, width: w, height: h } = el.getBoundingClientRect(); return inBox({ x: left, y: top, w, h }, middle(drawn.box), 0) })
+    const circled = sheet.current && readBoard(sheet.current, onFact ? { ...drawn, kind: 'tap' } : drawn, copy.spots)
     onCircle?.(circled ? { circled, raw: dots } : null)
     return circled !== null
   }
@@ -196,9 +206,9 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
 
   const lastGroup = groups.at(-1)?.segmentId
   const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), now: view.active === beat && view.phase !== 'done', onNote: showNote, decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
-  const card = (item: Item, room: number): ReactNode => {
+  const card = (item: Item, room: number, scale = figure): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
-    const width = Math.floor(room / figure)
+    const width = Math.floor(room / scale)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
@@ -216,20 +226,40 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     }
   }
 
+  const ringsAt = (at: string | undefined): ReactNode => { const own = rings.filter(({ circled }) => circled.at === at); return own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} /> }
+  /** 换学习者来讲时面前摆的：上面一排数据，下面几张图。一张图居中，两张以上并排，尽量一眼都看得见。 */
+  const laid = ({ pictures, facts }: Desk): ReactNode => {
+    const cols = pictures.length < 2 || width < 480 ? 1 : pictures.length === 3 && width >= 960 ? 3 : 2
+    const inner = Math.min(DESK_WIDEST, Math.floor((width - DESK_GAP * (cols - 1)) / cols)) - DESK_PAD * 2
+    const small = Math.min(1, inner / DESK_NATURAL)
+    return (
+      <div className="dt2-wb-desk" data-dt2-wb-desk={pictures.length}>
+        {facts.length > 0 && <div className="dt2-wb-facts" role="group" aria-label={copy.deskFacts}>{facts.map(({ beat, from, units }) => {
+          const at = view.beats[beat]?.key
+          return <div key={`${beat}-${from}`} data-beat={beat} data-at={at} className="dt2-wb-item dt2-wb-fact"><div className="dt2-wb-line"><div className="dt2-wb-line-body">{units.map((unit, i) => <UnitView key={i} unit={unit} index={from + i} shown />)}</div></div>{ringsAt(at)}</div>
+        })}</div>}
+        {pictures.length > 0 && <div className="dt2-wb-cards" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${DESK_WIDEST}px))` }}>{pictures.map((item) => {
+          const at = view.beats[item.beat]?.key
+          const zoom = SCALED.has(item.kind) ? figure * small : small
+          return <div key={item.beat} className="dt2-wb-card" data-kind={item.kind} data-now={at !== undefined && at === talk?.at ? '' : undefined}><div data-beat={item.beat} data-at={at} className="dt2-wb-item" style={{ zoom }}>{card(item, inner, zoom)}{ringsAt(at)}</div></div>
+        })}</div>}
+      </div>
+    )
+  }
+
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const at = view.beats[item.beat]?.key
-    const own = rings.filter(({ circled }) => circled.at === at)
     return (
-    <div key={item.beat} data-beat={item.beat} data-at={at} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} />}</div>
+    <div key={item.beat} data-beat={item.beat} data-at={at} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
     )
   })
 
   return (
     <div className="dt2-wb-board-wrap">
       <style>{FONT_FACES}</style>
-      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
+      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
-          {groups.map((group) => {
+          {desk ? laid(desk) : groups.map((group) => {
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
             const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)

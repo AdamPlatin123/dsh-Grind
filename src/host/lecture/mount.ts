@@ -5,12 +5,20 @@ import { splitKey } from '../../model/course/types.js'
 import type { CourseSide } from '../course/mount.js'
 import type { WebServerLike } from '../http.js'
 import type { Study } from '../study.js'
+import { registerHearHttp } from './dictate.js'
 import { API_PREFIX, createHandler } from './http.js'
 import type { HttpDeps } from './http.js'
 import type { Pictures } from './pictures.js'
 import { registerPictureHttp } from './pictures-tool.js'
 import { wake } from './prompt.js'
 import { registerShareHttp } from './share.js'
+import { registerVoiceHttp } from './speech.js'
+
+/** 出声的和听声的：导师念课文，和学习者开口讲。 */
+export function registerSoundHttp(ctx: Context, server: WebServerLike): () => void {
+  const disposers = [registerVoiceHttp(ctx, server), registerHearHttp(ctx, server)]
+  return () => { for (const dispose of disposers) dispose() }
+}
 
 export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, course, pictures, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
   readonly study: Study

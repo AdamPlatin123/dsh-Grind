@@ -20,7 +20,7 @@ import { ease } from './progress.js'
 /** 刚圈好、还没问出去的那一处。`raw` 是手画的那一笔，用来从它收紧成整齐的圈。 */
 export interface Picked { readonly circled: Circled; readonly raw: readonly Dot[] }
 /** 板上的一个圈。`answer`：回答它的是哪一段。换学习者来讲时：`tag` 是第几句，`tone` 是导师标的对错，`note` 写在圈旁边。 */
-export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined; readonly tone?: 'right' | 'wrong' | undefined; readonly tag?: string | undefined; readonly note?: string | undefined }
+export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined; readonly tone?: 'right' | 'wrong' | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; /** 学习者现在正指着它讲。 */ readonly now?: boolean | undefined }
 
 const idOf = ({ at, spots }: Circled): string => [at, ...spots].join('|')
 /**
@@ -159,8 +159,8 @@ export function Rings({ rings, flash, onAnswer }: { readonly rings: readonly Rin
     <>
       <svg ref={svg} className="dt2-wb-rings" viewBox={shot ? `0 0 ${shot.w || 1} ${shot.h || 1}` : undefined} preserveAspectRatio="none" aria-hidden="true">
         {/* 照编号找位置：刚换了一处圈、还没量好的那一下，不画，免得圈落在上一处 */}
-        {rings.map(({ id, thinking, answer, tone }) => (
-          <g key={id} data-dt2-wb-ring={tone ?? (thinking ? 'thinking' : answer ? 'answered' : 'new')}>
+        {rings.map(({ id, thinking, answer, tone, now }) => (
+          <g key={id} data-now={now ? '' : undefined} data-dt2-wb-ring={tone ?? (thinking ? 'thinking' : answer ? 'answered' : 'new')}>
             <g key={flash?.id === id ? flash.n : 0} data-flash={flash?.id === id ? '' : undefined}>{shot?.rings.get(id)?.boxes.map((box, n) => <Loop key={n} box={box} raw={n === 0 ? shot.rings.get(id)!.raw : undefined} />)}</g>
           </g>
         ))}

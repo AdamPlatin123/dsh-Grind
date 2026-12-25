@@ -125,7 +125,7 @@ export const BOARD_STYLES = `
 .dt2-wb-curve-more { stroke: var(--n); }
 
 /* 先猜再讲：橙色是学习者的，蓝色是真的 */
-.dt2-wb-board-wrap { --mine: #f59a23; } body[data-ds-dark-theme] .dt2-wb-board-wrap { --mine: #ffb84d; }
+:is(.dt2-wb-board-wrap, .dt2-wb-tell) { --mine: #f59a23; } body[data-ds-dark-theme] :is(.dt2-wb-board-wrap, .dt2-wb-tell) { --mine: #ffb84d; }
 .dt2-wb-turn { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; font-family: var(--dsw-font-family, system-ui); font-size: 14px; animation: dt2-unfold 260ms var(--dt2-out); }
 .dt2-wb-invite { margin: 0; max-width: 34em; font-size: 15.5px; font-weight: 600; line-height: 1.6; text-align: center; text-wrap: balance; }
 .dt2-wb-turn-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -311,7 +311,7 @@ export const BOARD_STYLES = `
 .dt2-wb-retell > .dt2-row { justify-content: flex-start; margin-top: 12px; } .dt2-wb-retell-no .dt2-btn-link { margin-left: 8px; }
 .dt2-wb-board[data-covered] :is(.dt2-wb-bold, .dt2-wb-code, .dt2-wb-math), .dt2-wb-board[data-covered] .dt2-wb-note[data-style="key"] .dt2-wb-line-body [data-u] { background: color-mix(in srgb, var(--dt2-amber) 22%, var(--dt2-raised)); color: transparent; } .dt2-wb-board[data-covered] .dt2-wb-marks { opacity: 0; }
 .dt2-wb-rings [data-dt2-wb-ring="right"] .dt2-wb-loop { fill: var(--dt2-green); stroke: var(--dt2-green); } .dt2-wb-rings [data-dt2-wb-ring="wrong"] .dt2-wb-loop { fill: var(--dt2-coral); stroke: var(--dt2-coral); }
-.dt2-wb-ring-tag { position: absolute; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; transform: translate(-70%, -70%); background: var(--mine); color: #3a2300; box-shadow: 0 0 0 2px var(--dt2-raised), var(--dt2-lift-1); font: 700 12px/1 var(--dsw-font-family, system-ui); pointer-events: none; animation: dt2-pop-ring 320ms var(--dt2-out) both; }
+.dt2-wb-ring-tag { position: absolute; z-index: 2; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; corner-shape: round; transform: translate(-70%, -70%); background: var(--mine); color: #3a2300; box-shadow: 0 0 0 2px var(--dt2-raised), var(--dt2-lift-1); font: 700 12px/1 var(--dsw-font-family, system-ui); pointer-events: none; animation: dt2-pop-ring 320ms var(--dt2-out) both; }
 .dt2-wb-ring-tag[data-tone] { color: var(--dt2-raised); background: var(--dt2-coral); } .dt2-wb-ring-tag[data-tone="right"] { background: var(--dt2-green); }
 .dt2-wb-ring-note { position: absolute; z-index: 3; width: max-content; max-width: min(270px, 100%); box-sizing: border-box; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--dt2-raised); color: var(--dt2-coral-ink); box-shadow: 0 0 0 1.5px var(--dt2-coral), var(--dt2-lift-2); font-family: var(--dsw-font-family, system-ui); font-size: 14px; font-weight: 600; line-height: 1.55; pointer-events: none; animation: dt2-pop-ring 360ms var(--dt2-out) 420ms both; } .dt2-wb-ring-note[data-side="right"] { border-radius: 14px 4px 14px 14px; }
 .dt2-wb-told { display: flex; flex-direction: column; gap: 2px; max-height: min(32vh, 260px); margin: 10px 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; counter-reset: told; }
@@ -326,7 +326,21 @@ export const BOARD_STYLES = `
 .dt2-wb-todo { display: flex; flex-direction: column; gap: 4px; max-height: 110px; margin: 10px 4px 0; padding: 0; overflow-y: auto; list-style: none; color: var(--dt2-muted); font-size: 13px; line-height: 1.55; } .dt2-wb-todo li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; } .dt2-wb-todo svg { align-self: center; flex: none; } .dt2-wb-todo b { color: var(--dt2-text); font-weight: 600; } .dt2-wb-todo li[data-kind="hard"] { color: var(--dt2-green-ink); } .dt2-wb-todo li[data-used] { color: var(--dt2-amber-ink); font-weight: 600; }
 .dt2-wb-tell-in { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; } .dt2-wb-tell-in > .dt2-answer-text { flex: none; width: 100%; box-sizing: border-box; } .dt2-wb-tell-in > .dt2-wb-caught { max-width: 100%; box-sizing: border-box; margin: 4px 4px 0; font-size: 13px; line-height: 1.6; } .dt2-wb-tell-in .dt2-wb-caught > button { margin-left: 4px; padding: 2px; border: 0; border-radius: 6px; background: none; color: inherit; line-height: 0; vertical-align: -2px; cursor: pointer; } .dt2-wb-tell-in .dt2-wb-caught > button:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
 .dt2-wb-tell-row { margin-top: 10px; } .dt2-wb-tell-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; } .dt2-wb-tell-bar > :first-child:not(:only-child):not(.dt2-btn-accent) { margin-right: auto; }
-.dt2-wb-sheet [data-lit] { border-radius: 18px; animation: dt2-lit 1500ms var(--dt2-out) 260ms; } @keyframes dt2-lit { 0%, 100% { box-shadow: 0 0 0 6px transparent; } 25%, 70% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--dt2-amber) 46%, transparent); } }
+/* 讲得再多，面板也只长到三句高，不去压住前面的图；新写的那句总看得见 */
+.dt2-wb-tell[data-dt2-wb-tell="tell"] .dt2-wb-told { max-height: min(20vh, 128px); }
+/* 面前只摆几张图和数据：像几张照片铺在桌上，正指着的那张亮起来 */
+.dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 26px 36px 60px; } .dt2-wb-desk { display: flex; flex-direction: column; gap: 18px; animation: dt2-arrive 420ms var(--dt2-spring) both; }
+.dt2-wb-cards { display: grid; justify-content: center; align-items: stretch; gap: 18px; } .dt2-wb-card { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 14px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); transition: box-shadow 220ms var(--dt2-out); } .dt2-wb-card[data-now] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mine) 62%, transparent), var(--dt2-lift-3); }
+.dt2-wb-card :is(.dt2-wb-paper, .dt2-wb-plane-box) { box-shadow: none; } .dt2-wb-card .dt2-wb-figure { padding: 0; overflow: visible; }
+.dt2-wb-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; } .dt2-wb-fact { padding: 7px 18px 8px; border-radius: 14px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 1.08em; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+/* 开口讲：话筒是学习者的，用橙色；外面那圈跟着声音大小动 */
+.dt2-wb-choose { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 84px; margin: 14px 4px 4px; text-align: center; } .dt2-wb-choose > small { color: var(--dt2-muted); font-size: 13px; line-height: 1.6; text-wrap: pretty; } .dt2-wb-choose small .dt2-btn-link { margin-left: 8px; font-size: 13px; }
+.dt2-wb-talk { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin: 12px 4px 2px 10px; } .dt2-wb-talk > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; font-size: 14px; line-height: 1.55; } .dt2-wb-talk small { font-size: 12px; } .dt2-wb-talk .dt2-wb-caught { max-width: 100%; box-sizing: border-box; } .dt2-wb-talk .dt2-wb-caught > button { margin-left: 4px; padding: 2px; border: 0; border-radius: 6px; background: none; color: inherit; line-height: 0; vertical-align: -2px; cursor: pointer; }
+.dt2-wb-mic { --level: 0; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; corner-shape: round; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); cursor: pointer; transition: background 200ms var(--dt2-out), box-shadow 110ms linear, transform 160ms var(--dt2-out); } .dt2-wb-mic:hover:not(:disabled) { transform: scale(1.05); } .dt2-wb-mic:active:not(:disabled) { transform: scale(0.97); } .dt2-wb-mic:disabled { opacity: 0.5; cursor: default; } .dt2-wb-mic:focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 3px; }
+.dt2-wb-mic[aria-pressed="true"] { background: var(--mine); color: #3a2300; box-shadow: 0 0 0 calc(3px + var(--level) * 13px) color-mix(in srgb, var(--mine) 30%, transparent); }
+.dt2-wb-writing { color: var(--dt2-faint); } .dt2-wb-writing > span { padding: 4px 6px; animation: dt2-writing 1100ms ease-in-out infinite alternate; } @keyframes dt2-writing { from { opacity: 0.45; } to { opacity: 1; } }
+.dt2-wb-trouble { margin: 10px 4px 0; padding: 8px 12px; border-radius: 12px; background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); font-size: 13px; line-height: 1.6; } .dt2-wb-trouble .dt2-btn-link { margin-left: 8px; font-size: 13px; } .dt2-wb-lack-note { margin: 10px 6px 0; font-size: 13px; line-height: 1.6; }
+.dt2-wb-sheet [data-lit] { border-radius: 18px; animation: dt2-lit 1500ms var(--dt2-out) 260ms; } .dt2-wb-desk [data-lit] { animation: none; } @keyframes dt2-lit { 0%, 100% { box-shadow: 0 0 0 6px transparent; } 25%, 70% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--dt2-amber) 46%, transparent); } }
 .dt2-wb-share { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-wb-share > small { color: var(--dt2-muted); font-size: 12px; line-height: 1.5; } .dt2-wb-share > small[role="alert"] { color: var(--dt2-red); }
 .dt2-wb-end > .dt2-wb-share { justify-content: center; margin-top: 6px; }
 .dt2-wb-burst { position: absolute; left: 50%; top: 92px; width: 200px; height: 200px; margin: -100px; overflow: visible; pointer-events: none; }
@@ -345,6 +359,7 @@ export const BOARD_STYLES = `
   .dt2-wb-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
   .dt2-wb-hand-label { display: none; }
   .dt2-wb-ask { padding: 18px 16px; }
+  .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
 `
 export const STYLES = UI_STYLES + BOARD_STYLES

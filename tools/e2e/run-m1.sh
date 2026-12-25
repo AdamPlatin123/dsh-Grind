@@ -149,6 +149,12 @@ else
 YAML
 fi
 "${clean_env[@]}" "$node" "$bin" plugin --profile "$profile" add "link:$repo"
+# 语音输入：DTUTOR_E2E_SPEECH 指向下载好的本机模型目录（…/speech-to-text）。拷一份进来，不动原来的。
+if [ -n "${DTUTOR_E2E_SPEECH:-}" ]; then
+  [ -f "$DTUTOR_E2E_SPEECH/sensevoice/models/sensevoice-onnx/model.int8.onnx" ] || die "找不到本机的语音模型：$DTUTOR_E2E_SPEECH"
+  cp -Rc "$DTUTOR_E2E_SPEECH" "$root/dsh-home/speech-to-text" 2>/dev/null || cp -R "$DTUTOR_E2E_SPEECH" "$root/dsh-home/speech-to-text"
+  "$node" -e 'const fs = require("node:fs"); const file = process.argv[1]; const json = JSON.parse(fs.readFileSync(file, "utf8")); json.dsh.profile.bundles.push("@deepseek-ai/dsh-experimental-voice-input-bundle"); fs.writeFileSync(file, JSON.stringify(json, null, 2))' "$root/dsh-home/profiles/$profile/package.json"
+fi
 
 host=("$node" "$bin" --profile "$profile" --no-open --port "$port")
 if [ "$mode" = mock ]; then

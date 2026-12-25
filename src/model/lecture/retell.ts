@@ -4,9 +4,9 @@
  */
 import type { Circled, Heard, HeardBack, Lecture, LineMark, Retell } from './types.js'
 
-/** 一遍最多讲这么多句，一句最多这么长。讲给没学过的人听，本来就该短。 */
-export const TELL_LINES = 8
-export const TELL_LENGTH = 200
+/** 一遍最多讲这么多段，一段最多这么长。一段是指着同一处说的话。讲给没学过的人听，本来就该短。 */
+export const TELL_LINES = 12
+export const TELL_LENGTH = 400
 /** 留着最近这几遍。 */
 export const KEEP_ROUNDS = 6
 

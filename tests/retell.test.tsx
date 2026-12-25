@@ -99,15 +99,28 @@ describe('讲不讲由学习者定', () => {
 })
 
 describe('讲的时候', () => {
-  it('关键的字挡住，结尾卡让开；点「看一眼」才露出来', async () => {
+  it('板书收起来，面前只留图和数据，结尾卡让开；点「翻看白板」整块都在', async () => {
     await open()
     await press('retell')
-    expect(has('[data-covered]')).toBe(true)
+    expect($('[data-dt2-wb-desk]').dataset.dt2WbDesk).toBe('1')
+    expect(all('.dt2-wb-fact')).toEqual(['茶 90 度'])
+    expect(has('.dt2-wb-note')).toBe(false)
     expect(has('[data-dt2-wb-end]')).toBe(false)
     await press('peek')
+    expect(has('[data-dt2-wb-desk]')).toBe(false)
+    expect(has('.dt2-wb-note')).toBe(true)
     expect(has('[data-covered]')).toBe(false)
     await press('peek')
+    expect(has('[data-dt2-wb-desk]')).toBe(true)
+  })
+  it('没有图、也没有数据的课：照旧用整块白板，关键的字挡住', async () => {
+    view = { ...view, segments: [{ ...lesson, steps: [{ say: '记一句。', do: { type: 'write', id: 'cup', text: '热往 **冷** 的地方跑' } }, { say: '讲完了。' }] }], lecture: { ...view.lecture, cursor: { segmentId: 's1', step: 1 } } }
+    await open()
+    await press('retell')
+    expect(has('[data-dt2-wb-desk]')).toBe(false)
     expect(has('[data-covered]')).toBe(true)
+    await press('peek')
+    expect(has('[data-covered]')).toBe(false)
   })
   it('回车说完一句；选字时的回车不算；没点加号的那句也一起交；改旧句子时，写到一半的不丢', async () => {
     await open()
