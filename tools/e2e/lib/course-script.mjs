@@ -1,4 +1,5 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
+import { decideBook } from './book-script.mjs'
 import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
 
 const lesson = (title, day, goal, points, minutes = 20, kind = 'lesson', unit = '变化有多快') => ({ kind, title, goal, points, minutes, day, unit })
@@ -55,7 +56,9 @@ export function decideCourse(messages, seq) {
   for (const message of messages) {
     const text = textOf(message.content)
     if (text.includes('[Course State]')) state = text.slice(text.lastIndexOf('[Course State]'))
-    if (message.role === 'user' && text.trim() && !text.trim().startsWith('<system-reminder>')) { said = text.trim(); results = [] }
+    // 工具带回来的图，DSH 另起一条消息递过来，不是学习者说的话
+    const picture = Array.isArray(message.content) && message.content.some((one) => one?.type === 'image_url')
+    if (message.role === 'user' && !picture && text.trim() && !text.trim().startsWith('<system-reminder>')) { said = text.trim(); results = [] }
     if (message.role === 'tool') results.push(text)
   }
   const done = results.filter((text) => text.includes('"ok":true'))
@@ -63,6 +66,8 @@ export function decideCourse(messages, seq) {
   const next = done.length ? JSON.parse(done.at(-1)).next : /Next: ([^\n]*)/g.exec(state.slice(state.lastIndexOf('Next: ')))?.[1] ?? ''
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  const byBook = decideBook({ said, state, results, next, open, seq })
+  if (byBook) return byBook
   if (done.length === 0) {
     if (said.startsWith('请按我的要求改')) return tool('course_plan', { note: '按你说的，第二天空出来。', lessons: routeIn(state).map((one) => ({ ...one, day: one.day === 2 ? 3 : one.day })) })
     if (said.includes('再出一份')) return tool('course_quiz', quiz(open, 2))

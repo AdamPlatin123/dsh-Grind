@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react'
 import type { Source } from '../../model/course/schema.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
+import { addPath, broughtNow, clearTray, trayState, traysNow } from '../book/tray.js'
+import { bookText } from '../book/text.js'
 import { headTo } from '../course/state.js'
 import type { Stop } from '../course/state.js'
 import { startGoal } from '../data.js'
@@ -228,6 +230,13 @@ export function learnFrom(source: Source, topic: string): void {
   host?.showPanel()
 }
 
+/** 正在 DSH 里看的 PDF、Word、PPT：收进来，停在主页上勾章节。 */
+export function learnBook(path: string, name: string): void {
+  void addPath(path, name)
+  goHome()
+  host?.showPanel()
+}
+
 /** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
 export function startIdea(topic: string): Promise<void> {
   editDraft({ topic, source: undefined })
@@ -260,14 +269,17 @@ async function settleSession(target: StudyHost): Promise<string | undefined> {
 
 export async function startTopic(): Promise<void> {
   const { draft, starting } = state
-  const topic = draft.topic.trim()
-  if (!host || starting || !topic) return
+  const brought = broughtNow()
+  const topic = draft.topic.trim() || (brought ? bookText(getLocale()).title(brought.names, brought.chapter).slice(0, 300) : '')
+  // 还在读的、还没勾章节的，先等一等
+  if (!host || starting || !topic || (!brought && trayState(traysNow()) !== 'none')) return
   patch({ starting: true, startError: null })
   let sessionId: string | undefined
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}) }, 'course')
+    await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought ? { books: brought.books } : {}) }, 'course')
+    clearTray()
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board', draft: { ...EMPTY_DRAFT, kind: draft.kind } })
   } catch (error) {

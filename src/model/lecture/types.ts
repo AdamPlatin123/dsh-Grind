@@ -54,6 +54,8 @@ export interface BarsAction { type: 'bars'; id: string; items: { label: string; 
 export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
 /** 贴一张真实的图片。`pick` 是导师从搜到的图里挑的那一张，图存在本机（`host/lecture/pictures.ts`）。 */
 export interface PictureAction { type: 'picture'; id: string; pick: string; label?: string | undefined }
+/** 学习者自己的书翻到一页，摆上白板。`focus`：先翻到有这几个字的地方。`label` 是书名和印的页码，由程序填。 */
+export interface PageAction { type: 'page'; id: string; book: string; page: number; focus?: string | undefined; label?: string | undefined }
 /** 编号最后是图的宽和高：图还没读出来，先按这个留好地方，画面不会跳。 */
 export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
 /** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
@@ -81,7 +83,7 @@ export interface AskAction { type: 'ask'; question: string; options?: string[] |
 export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
-  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | PageAction
   | MoleculeAction | CircuitAction | RayAction | AdjustAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */

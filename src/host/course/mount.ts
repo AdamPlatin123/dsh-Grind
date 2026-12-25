@@ -3,6 +3,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 import { lessonKey } from '../../model/course/types.js'
+import { registerBookHttp } from '../book/http.js'
+import { broughtBooks, nameSheets, pagesFor } from '../book/mount.js'
+import type { BookSide } from '../book/mount.js'
+import { createBookTool } from '../book/tool.js'
 import type { WebServerLike } from '../http.js'
 import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
@@ -23,19 +27,26 @@ export interface CourseSide {
   readonly active: (sessionId: string) => boolean
   readonly wake: (sessionId: string, text: string) => WakeResult
   readonly onAnswer: (count: number) => void
+  /** 学习者带来的教材和资料。 */
+  readonly shelf: BookSide
 }
 
-export const registerCourseHttp = (ctx: Context, server: WebServerLike, side: CourseSide): (() => void) =>
-  server.register({ kind: 'prefix', path: COURSE_PREFIX, auth: 'required', handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args) }) })
+export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
+  const disposers = [registerBookHttp(server, side.shelf.books, side.shelf.used), server.register({
+    kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
+    handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted) }),
+  })]
+  return () => { for (const dispose of disposers) dispose() }
+}
 
 export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, active }: CourseSide): (() => void) =>
   registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active)
 
-export const courseTools = (ctx: Context, { store, lectures, active }: CourseSide): ReturnType<typeof createCourseRegistry> =>
-  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId))
+export const courseTools = (ctx: Context, { store, lectures, active, shelf }: CourseSide): ReturnType<typeof createCourseRegistry> =>
+  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf.books, shelf.onTable, isLinked))
 
 /** 白板工具在课程里往哪一节写。 */
-export const courseRoute = ({ store, lectures }: Pick<CourseSide, 'store' | 'lectures'>): TeachRoute => ({
+export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store' | 'lectures' | 'shelf'>): TeachRoute => ({
   has: (sessionId) => store.has(sessionId),
   keyOf: (sessionId, lesson) => {
     const { course } = store.need(sessionId)
@@ -47,4 +58,6 @@ export const courseRoute = ({ store, lectures }: Pick<CourseSide, 'store' | 'lec
     return key
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
+  pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
+  named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),
 })

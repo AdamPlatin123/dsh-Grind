@@ -1,0 +1,110 @@
+/**
+ * 桌上放着的几份资料：正在读的、读好了等着勾章节的、没读成的。
+ *
+ * - 主页可能随宿主切换对话重新挂载，所以放在这里，不放在组件里。
+ * - 读一本厚书、转一份 Word 都要几秒，所以给够时间，也不挡着学习者先写题目、先挑学法。
+ */
+import { useSyncExternalStore } from 'react'
+
+import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
+import { countPages, MAX_BOOKS, shortName } from '../../model/book/types.js'
+import type { Book, Span } from '../../model/book/types.js'
+import { ApiError, post, request } from '../request.js'
+
+export interface Paper {
+  readonly key: number
+  readonly name: string
+  readonly book?: Book | undefined
+  readonly trouble?: string | undefined
+  /** 勾了目录里的哪几条。 */
+  readonly chosen: readonly number[]
+  /** 没有目录的，学第几张到第几张。 */
+  readonly range: Readonly<Span>
+}
+export type KeptBook = Book & { readonly used: boolean }
+interface Tray { readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null }
+
+const PATIENCE = 200_000
+/** 这么薄的，多半整份都要学，先替他全勾上。 */
+const THIN = 30
+/** 选了这么多页，一门课讲不细，提醒一句。 */
+export const MUCH = 120
+
+let tray: Tray = { papers: [], kept: null }
+let last = 0
+const listeners = new Set<() => void>()
+const put = (next: Partial<Tray>): void => { tray = { ...tray, ...next }; for (const listener of [...listeners]) listener() }
+export const traysNow = (): Tray => tray
+export const useTray = (): Tray => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, traysNow, traysNow)
+const change = (key: number, next: Partial<Paper>): void => put({ papers: tray.papers.map((paper) => (paper.key === key ? { ...paper, ...next } : paper)) })
+
+export const spansOf = ({ book, chosen, range }: Paper): Span[] => (!book ? [] : book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
+export const pagesIn = (paper: Paper): number => countPages(spansOf(paper))
+
+export async function loadKept(): Promise<void> {
+  try { put({ kept: (await request<{ books: KeptBook[] }>('/list', undefined, 'book')).books }) } catch { /* 读不到就不列 */ }
+}
+
+/** 读好了，摆上桌。同一份放了两次，只留一份。 */
+function settle(key: number, book: Book): void {
+  if (tray.papers.some((paper) => paper.key !== key && paper.book?.id === book.id)) return dropPaper(key)
+  change(key, { book, name: book.name, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [1 + (book.shift ?? 0), Math.min(book.pages, THIN + (book.shift ?? 0))] })
+}
+async function read(name: string, ask: () => Promise<{ readonly book: Book }>): Promise<boolean> {
+  if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', chosen: [], range: [1, 1] }] }); return false }
+  const key = (last += 1)
+  put({ papers: [...tray.papers, { key, name, chosen: [], range: [1, 1] }] })
+  try { settle(key, (await ask()).book); void loadKept(); return true } catch (error) { change(key, { trouble: (error instanceof ApiError && error.code) || 'failed' }); return false }
+}
+/** 一份一份地读，几本厚书一起来也不会把电脑拖住。 */
+let queue: Promise<unknown> = Promise.resolve()
+export function addFiles(files: readonly File[]): void {
+  for (const file of files) {
+    void read(file.name, () => {
+      const turn = queue.then(() => request<{ book: Book }>(`/add?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file, patience: PATIENCE }, 'book'))
+      queue = turn.catch(() => undefined)
+      return turn
+    })
+  }
+}
+/** 学习者在 DSH 里正看着这个文件。 */
+export const addPath = (path: string, name: string): Promise<boolean> =>
+  read(name, () => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }), patience: PATIENCE }, 'book'))
+export const readable = (name: string): boolean => /\.(pdf|docx?|pptx?)$/i.test(name)
+export const takeKept = (book: Book): void => { void read(book.name, () => Promise.resolve({ book })) }
+
+export function dropPaper(key: number): void { put({ papers: tray.papers.filter((paper) => paper.key !== key) }) }
+/** 从电脑上删掉存着的一份。有课在用的删不掉。 */
+export async function forget(id: string): Promise<void> {
+  try { await post('/forget', { id }, 'book') } catch { /* 重新读一遍就知道还在不在 */ }
+  put({ papers: tray.papers.filter(({ book }) => book?.id !== id) })
+  await loadKept()
+}
+
+const paperOf = (key: number): Paper | undefined => tray.papers.find((paper) => paper.key === key)
+export function tick(key: number, at: number): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: toggled(paper.book.chapters, paper.chosen, at) }) }
+export function tickAll(key: number, on: boolean): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: on ? allLeaves(paper.book.chapters) : [] }) }
+export function setRange(key: number, from: number, to: number): void {
+  const paper = paperOf(key)
+  if (!paper?.book) return
+  const fit = (value: number): number => Math.min(paper.book!.pages, Math.max(1, Math.round(value) || 1))
+  change(key, { range: [Math.min(fit(from), fit(to)), Math.max(fit(from), fit(to))] })
+}
+
+/** 能不能开课：`none` 是没带资料，`wait` 是还在读，`pick` 是有一份还没勾。 */
+export function trayState({ papers }: Tray): 'none' | 'wait' | 'pick' | 'ready' {
+  const good = papers.filter(({ trouble }) => trouble === undefined)
+  return good.length === 0 ? 'none' : good.some(({ book }) => !book) ? 'wait' : good.some((paper) => pagesIn(paper) === 0) ? 'pick' : 'ready'
+}
+/** 开课时交上去的。 */
+export function broughtNow(): { readonly books: { id: string; picks: Span[] }[]; readonly names: string[]; readonly chapter: string | undefined } | undefined {
+  if (trayState(tray) !== 'ready') return undefined
+  const good = tray.papers.filter((paper): paper is Paper & { book: Book } => paper.book !== undefined && paper.trouble === undefined)
+  return { books: good.map((paper) => ({ id: paper.book.id, picks: spansOf(paper) })), names: good.map(({ book }) => shortName(book.name)), chapter: good.length === 1 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined }
+}
+/** 开课了，桌上收干净。这几份从现在起有课在用，不等下次去问宿主，免得回主页时删除按钮亮一下。 */
+export function clearTray(): void {
+  const gone = new Set(tray.papers.flatMap(({ book }) => book?.id ?? []))
+  put({ papers: [], kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
+}
+export function resetTrayForTests(): void { tray = { papers: [], kept: null }; queue = Promise.resolve() }

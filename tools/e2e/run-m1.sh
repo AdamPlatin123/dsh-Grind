@@ -132,6 +132,7 @@ if [ "$mode" = mock ]; then
           - id: mock-tutor
             name: Mock Tutor
             reasoningEfforts: false
+${DTUTOR_MOCK_SEES:+            input: [text, image]}
 - id: agent-default-model
   config:
     provider: mock-local

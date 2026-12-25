@@ -1,0 +1,151 @@
+/** 主页上放教材和资料：一份一张卡，左边是它的第一页，右边是它的目录，勾要学的章节。勾上的像用荧光笔划过。 */
+import type { DragEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { branchesOf, tickedOf } from '../../model/book/pick.js'
+import type { Branch, Ticked } from '../../model/book/pick.js'
+import { pageName, shortName, within } from '../../model/book/types.js'
+import type { Book, Chapter } from '../../model/book/types.js'
+import { useLocale } from '../text.js'
+import { Icon } from '../ui/icons.js'
+import { useSheet } from './sheets.js'
+import { useBookText } from './text.js'
+import { addFiles, dropPaper, forget, loadKept, MUCH, pagesIn, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import type { Paper } from './tray.js'
+
+const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx'
+/** 目录不长就全摊开，长的先只看每一章。 */
+const SHORT = 14
+
+function Tick({ state, onTick, label, children }: { readonly state: Ticked; readonly onTick: () => void; readonly label: string; readonly children: ReactNode }): ReactNode {
+  const box = useRef<HTMLInputElement | null>(null)
+  useEffect(() => { if (box.current) box.current.indeterminate = state === 'some' }, [state])
+  return (
+    <label className="dt2-toc-row" data-ticked={state}>
+      <input ref={box} type="checkbox" checked={state === 'all'} aria-label={label} onChange={onTick} />
+      <i className="dt2-toc-box" aria-hidden="true">{state === 'all' && <Icon name="check" size={13} />}</i>
+      {children}
+    </label>
+  )
+}
+
+function Contents({ paper, book }: { readonly paper: Paper; readonly book: Book }): ReactNode {
+  const copy = useBookText()
+  const locale = useLocale()
+  const branches = branchesOf(book.chapters)
+  const chosen = new Set(paper.chosen)
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(book.chapters.length <= SHORT ? branches.map(({ at }) => at) : []))
+  const row = ({ title, from, to }: Chapter, at: number, state: Ticked): ReactNode => (
+    <Tick state={state} label={title} onTick={() => tick(paper.key, at)}><span className="dt2-toc-name"><span><b>{title}</b></span></span><small>{pageName(book, from, to, locale)}</small></Tick>
+  )
+  const branch = (one: Branch): ReactNode => (
+    <li key={one.at}>
+      <div className="dt2-toc-line">
+        {row(one.chapter, one.at, tickedOf(one, chosen))}
+        {one.subs.length > 0 && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-toc-more" aria-expanded={open.has(one.at)} aria-label={copy.open(one.chapter.title)} title={copy.open(one.chapter.title)} onClick={() => { const next = new Set(open); if (!next.delete(one.at)) next.add(one.at); setOpen(next) }}><Icon name="forward" size={14} /></button>}
+      </div>
+      {one.subs.length > 0 && open.has(one.at) && <ul>{one.subs.map(({ at, chapter }) => <li key={at}>{row(chapter, at, chosen.has(at) ? 'all' : 'none')}</li>)}</ul>}
+    </li>
+  )
+  return (
+    <div className="dt2-toc" data-dt2-toc={book.id}>
+      <p className="dt2-toc-ask"><span>{copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
+      <ul>{branches.map(branch)}</ul>
+    </div>
+  )
+}
+
+/** 没有目录的，就说第几页到第几页。印着页码的照印的数。 */
+function Pages({ paper: { key, range }, book: { pages, shift = 0 } }: { readonly paper: Paper; readonly book: Book }): ReactNode {
+  const copy = useBookText()
+  const input = (label: string, value: number, onSet: (value: number) => void): ReactNode => (
+    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
+  )
+  return <p className="dt2-toc-pages"><span>{copy.noChapters}</span>{input(copy.from, range[0], (from) => setRange(key, from, range[1]))}<span>{copy.until}</span>{input(copy.to, range[1], (to) => setRange(key, range[0], to))}</p>
+}
+
+function Front({ book }: { readonly book: Book }): ReactNode {
+  const sheet = useSheet(book.id, 1)
+  return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name="book" size={22} />}</span>
+}
+
+function PaperCard({ paper }: { readonly paper: Paper }): ReactNode {
+  const copy = useBookText()
+  const { key, name, book, trouble } = paper
+  const count = pagesIn(paper)
+  // 只说选了的那几页里有几页；封面、插页没有字是常事
+  const mute = book ? book.blank.filter((no) => within(spansOf(paper), no)).length : 0
+  return (
+    <li className="dt2-paper" data-dt2-paper={trouble !== undefined ? 'failed' : book ? 'ready' : 'reading'}>
+      {book ? <Front book={book} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
+      <div className="dt2-paper-head">
+        <b title={name}>{name}</b>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? <>{copy.size[book.kind](book.pages)} · <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides')}</span></> : copy.reading}</p>
+        {mute > 0 && <p>{copy.some(mute)}</p>}
+      </div>
+      <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="drop-paper" aria-label={copy.remove} title={copy.remove} onClick={() => dropPaper(key)}><Icon name="close" size={16} /></button>
+      {book && (book.chapters.length > 0 ? <Contents paper={paper} book={book} /> : <Pages paper={paper} book={book} />)}
+    </li>
+  )
+}
+
+export function PaperPicker(): ReactNode {
+  const copy = useBookText()
+  const { papers, kept } = useTray()
+  const file = useRef<HTMLInputElement | null>(null)
+  const list = useRef<HTMLUListElement | null>(null)
+  useEffect(() => { void loadKept() }, [])
+  // 拖进来时这一块可能不在屏幕上，放好以后让他看得见
+  const count = useRef(papers.length)
+  useEffect(() => { if (papers.length > count.current) list.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); count.current = papers.length }, [papers.length])
+  const rest = (kept ?? []).filter(({ id }) => !papers.some(({ book }) => book?.id === id)).slice(0, 4)
+  const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
+  return (
+    <div className="dt2-papers">
+      {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard key={paper.key} paper={paper} />)}</ul>}
+      {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
+      <div className="dt2-papers-put">
+        <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []]); event.target.value = '' }} />
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name="book" size={18} />{copy.put}</button>
+        <small>{papers.length > 0 ? copy.stay : copy.putHint}</small>
+      </div>
+      {rest.length > 0 && (
+        <div className="dt2-papers-kept" role="group" aria-label={copy.before}>
+          <small>{copy.before}</small>
+          {rest.map((book) => (
+            <span key={book.id} className="dt2-kept">
+              <button type="button" data-dt2-kept={book.id} title={copy.use(book.name)} onClick={() => takeKept(book)}>{shortName(book.name, 16)}</button>
+              <button type="button" aria-label={copy.forget(book.name)} title={book.used ? copy.inUse : copy.forgetHint} disabled={book.used} onClick={() => { void forget(book.id) }}><Icon name="close" size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 整个主页都接得住拖进来的文件。自己接了，就不再传给 DSH 的输入框，免得两边都收一份。 */
+export function useDropping(): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
+  const depth = useRef(0)
+  const [over, setOver] = useState(false)
+  const mine = (then: (event: DragEvent) => void) => (event: DragEvent): void => {
+    if (![...event.dataTransfer.types].includes('Files')) return
+    event.preventDefault()
+    event.stopPropagation()
+    then(event)
+  }
+  const reset = (): void => { depth.current = 0; setOver(false) }
+  return {
+    over,
+    catches: {
+      onDragEnter: mine(() => { depth.current += 1; setOver(true) }),
+      onDragOver: mine((event) => { event.dataTransfer.dropEffect = 'copy' }),
+      onDragLeave: mine(() => { depth.current -= 1; if (depth.current <= 0) reset() }),
+      onDrop: mine((event) => { reset(); addFiles([...event.dataTransfer.files]) }),
+    },
+  }
+}
+export function DropHere(): ReactNode {
+  const copy = useBookText()
+  return <div className="dt2-drop" aria-hidden="true"><Icon name="book" size={30} /><b>{copy.drop}</b><span>{copy.dropHint}</span></div>
+}

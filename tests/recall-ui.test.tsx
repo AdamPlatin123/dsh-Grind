@@ -260,12 +260,20 @@ describe('从 DSH 别的地方过来学', () => {
     await press($(home, '[data-dt2-action="start-topic"]'))
     expect(posts[0]).toMatchObject({ path: 'course/start', body: { sessionId: 'fresh', topic: '为什么 0.1 + 0.2 不等于 0.3？', source: { kind: 'chat', text: '因为二进制' } } })
 
-    await press($(await render(<LearnFromFile absolutePath="/w/课本/第三章 导数.pdf" />), 'button'))
-    expect(getStudy().draft).toMatchObject({ topic: '第三章 导数', source: { kind: 'file', name: '第三章 导数.pdf', path: '/w/课本/第三章 导数.pdf' } })
+    await press($(await render(<LearnFromFile absolutePath="/w/课本/第三章 导数.md" />), 'button'))
+    expect(getStudy().draft).toMatchObject({ topic: '第三章 导数', source: { kind: 'file', name: '第三章 导数.md', path: '/w/课本/第三章 导数.md' } })
     const again = await render(<Home />)
     await press($(again, '[data-dt2-action="drop-material"]'))
     expect(getStudy().draft.source).toBeUndefined()
     expect(getStudy().draft.topic).toBe('第三章 导数')
+  })
+
+  it('正看着的是课本：点「学这份」就放进资料里，等着勾章节，不直接开课', async () => {
+    const it = host()
+    await press($(await render(<LearnFromFile absolutePath="/w/课本/高等数学.pdf" />), 'button'))
+    expect(posts).toEqual([{ path: 'book/import', body: { path: '/w/课本/高等数学.pdf' } }])
+    expect(it.showPanel).toHaveBeenCalled()
+    expect(getStudy().draft.source).toBeUndefined()
   })
 
   it('已经是学习对话的，回答下面不放这个按钮', async () => {

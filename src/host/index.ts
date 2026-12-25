@@ -19,6 +19,7 @@ import type {} from '@deepseek-ai/dsh-tools'
 
 import { ACTIVITY_DOMAIN, openActivity } from './activity.js'
 import { mountBoardSignal } from './board-signal.js'
+import { bookSide } from './book/mount.js'
 import { attachAnswerCapture } from './capture.js'
 import { courseRoute, courseTools, mountCoursePrompt, registerCourseHttp } from './course/mount.js'
 import type { CourseSide } from './course/mount.js'
@@ -91,7 +92,7 @@ export async function apply(ctx: Context): Promise<void> {
   const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
   const side: CourseSide | undefined = course && {
-    store: course, lectures: lecture, running, active: coursing,
+    store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course),
     wake: (sessionId, text) => { void study.enter(sessionId, 'course'); return wakeLecturer(ctx, sessionId, text, coursing(sessionId)) },
     onAnswer: (count) => activity?.add('answers', count),
   }

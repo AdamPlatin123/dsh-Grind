@@ -460,10 +460,12 @@ const server = createServer(async (req, res) => {
       hasStateSummary,
       stateSnapshotCount: stateSnapshots.length,
       latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 4000) ?? null,
+      circled: /The learner circled this on the board[^\n]*/.exec(latestContext)?.[0] ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
       toolNames,
       messageCount: messages.length,
+      pictures: messages.reduce((sum, { content }) => sum + (Array.isArray(content) ? content.filter((one) => one?.type === 'image_url').length : 0), 0),
       action,
     }
     records.push(entry)

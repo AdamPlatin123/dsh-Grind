@@ -26,6 +26,7 @@ import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
 import { Glass, Rings } from './pen.js'
 import type { Picked, Ring } from './pen.js'
+import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
@@ -72,12 +73,13 @@ const COLUMN_WIDTH = 760
 const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray'])
-/** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。 */
+/** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
     const types = segment.steps.flatMap((step) => step.do?.type ?? [])
-    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask')) ids.add(segment.id)
+    if (types.some((type) => FIGURES.has(type)) && types.some((type) => type === 'write' || type === 'derive' || type === 'ask' || type === 'page')) ids.add(segment.id)
+    else if (types.includes('page') && types.some((type) => type === 'write' || type === 'derive')) ids.add(segment.id)
   }
   return ids
 }
@@ -85,9 +87,10 @@ function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
  * 分成两栏：按坐标画的图在一边，字在另一边；表格、条形图和时间线放哪边都行，哪边东西少就放哪边，不会一边很长一边空着。
  * 每一样只看排在它前面的，后面再讲多少，前面的都不会挪地方。
  */
-function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictures: Item[] } {
+function pile(items: readonly Item[], drawn: boolean): { readonly notes: Item[]; readonly pictures: Item[] } {
   const [notes, pictures]: [Item[], Item[]] = [[], []]
-  for (const item of items) (SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
+  // 导师在这一段里还要画图，书页就摆在字那边，和图并排；不画，书页自己占图的那一边
+  for (const item of items) (item.kind === 'page' ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   return { notes, pictures }
 }
 
@@ -127,8 +130,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   useEffect(() => {
     const el = scroller.current
     const target = el?.querySelector<HTMLElement>(`[data-beat="${focus}"]`)
-    if (!el || !target || !follow) return
+    if (!el || !target || (!follow && !onCircle)) return
     const box = target.getBoundingClientRect()
+    // 拿起笔的时候，眼前有东西就不动，一动要圈的地方就跑了；从结尾卡过来眼前是空的，才滑回刚讲的地方
+    if (onCircle && box.bottom > el.getBoundingClientRect().top + el.clientHeight * 0.55) return
     const top = el.scrollTop + box.top - el.getBoundingClientRect().top
     const spare = Math.max(24, (el.clientHeight - box.height) / 2.6)
     // 图停在右边一直看得见，画面就不用为它来回滚
@@ -205,12 +210,18 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   }
 
   const lastGroup = groups.at(-1)?.segmentId
+  /** 要闪一下的圈就在这一页书上：书得先滑回那一处。 */
+  const lookAtPage = (beat: number): { spots: readonly string[]; n: number } | null => {
+    const ring = flash && rings.find(({ id, circled }) => id === flash.id && circled.at === view.beats[beat]?.key)
+    return ring ? { spots: ring.circled.spots, n: flash.n } : null
+  }
   const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), now: view.active === beat && view.phase !== 'done', onNote: showNote, decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
   const card = (item: Item, room: number, scale = figure): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
     const width = Math.floor(room / scale)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
+      case 'page': return <PageCard item={item} player={player} width={width} look={lookAtPage(item.beat)} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
       case 'plot': return <PlotCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'plane': return <PlaneCard item={item} player={player} width={width} />
@@ -263,7 +274,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
             const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)
-            const piles = pile(group.items)
+            const piles = pile(group.items, view.beats.some(({ segment }) => segment.id === group.segmentId && segment.steps.some(({ do: action }) => action && FIGURES.has(action.type))))
             const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
             const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, room)}</div>

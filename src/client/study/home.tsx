@@ -2,6 +2,9 @@
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
+import { useBookText } from '../book/text.js'
+import { trayState, useTray } from '../book/tray.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -22,11 +25,15 @@ import { Today } from './today.js'
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock' } as const
 
 /** 说一个主题，挑一种学法就能开始。基础、目标、有多少时间，都在后面用选择题问。 */
-function Composer({ first }: { readonly first: boolean }): ReactNode {
+function Composer({ first, over }: { readonly first: boolean; readonly over: boolean }): ReactNode {
   const copy = useStudyText()
   const course = useCourseText()
   const { draft, starting, startError } = useStudy()
-  const ready = draft.topic.trim() !== ''
+  const paper = useBookText()
+  const tray = useTray()
+  const papers = trayState(tray)
+  // 带了资料可以不写题目，照着资料学；资料还没读好、章节还没勾，就先不能开始
+  const ready = papers === 'none' ? draft.topic.trim() !== '' : papers === 'ready'
   const { source } = draft
   const form = useRef<HTMLFormElement | null>(null)
   // 带着材料过来的，直接看到填好的这一块
@@ -50,9 +57,10 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
           </p>
         )}
         <div className="dt2-composer-ask">
-          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={copy.topicPlaceholders[draft.kind]} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
-          <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready}>{starting ? copy.starting : copy.start}</button>
+          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
+          <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'wait' ? paper.wait : papers === 'pick' ? paper.pick : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
+        <PaperPicker />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">
@@ -62,9 +70,10 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
             </label>
           ))}
         </fieldset>
+        {over && <DropHere />}
       </form>
       {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : copy.startFailed}</p>}
-      {first && (
+      {first && papers === 'none' && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>
           {copy.ideas[draft.kind].map((topic, i) => (
@@ -103,6 +112,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const copy = useStudyText()
   const { topics, order, failed, draft } = useStudy()
   const root = useRef<HTMLDivElement | null>(null)
+  const { over, catches } = useDropping()
+  const busy = trayState(useTray()) !== 'none'
   useEffect(() => { void loadTopics(); return homeShown() }, [])
   useLayoutEffect(() => {
     const el = root.current
@@ -122,7 +133,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
     return () => clearInterval(timer)
   }, [planning])
   return (
-    <div ref={root} className="dt2-home" data-dt2-root="home">
+    <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div className="dt2-home-body" data-first={known.length === 0}>
         <Today />
@@ -132,10 +143,10 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
             <button type="button" className="dt2-btn" onClick={() => { void loadTopics() }}>{copy.retry}</button>
           </div>
         )}
-        {latest && <Resume topic={latest} quiet={draft.topic.trim() !== ''} />}
+        {latest && <Resume topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
         <RecallTeaser openable={openable} />
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
-        {(order !== null || failed) && <Composer first={known.length === 0} />}
+        {(order !== null || failed) && <Composer first={known.length === 0} over={over} />}
         {(known.length > 1 || (known.length > 0 && !latest)) && <Shelf topics={known} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}

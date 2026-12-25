@@ -13,6 +13,8 @@ allowBuilds:
   esbuild: true
 overrides:
   zod: 4.6.7
+  # 只用 pdf.js 取文字，不在宿主里画图，用不着它那份几十兆的画布
+  'pdfjs-dist>@napi-rs/canvas': '-'
 
 minimumReleaseAgeExclude:
   # DSH RC packages are official @deepseek-ai releases and are often newer than

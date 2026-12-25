@@ -298,7 +298,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor}
         pauses={pauses} check={check} retell={retell} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
-        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
+        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}

@@ -19,6 +19,10 @@
  * string whose selectors all carry the plugin prefix, and each plugin root
  * renders it inside its own tree (no global stylesheet is injected).
  *
+ * The host half has one bundled file as well: `lib/book-reader.js`, the thread
+ * that reads a PDF. pdf.js (Apache-2.0) is inlined there with its character
+ * maps and its license next to it, so installing the plugin does not pull in the 40 MB package.
+ *
  * Pictures (`src/client/ui/art/*.webp`) and board fonts (`src/client/lecture/fonts/*.woff2`) are inlined as `data:` URLs for the same
  * single-file reason.
  *
@@ -77,5 +81,20 @@ export default defineConfig([
     deps: { alwaysBundle: [/./] },
     plugins: [onlyFaces],
     outputOptions: { entryFileNames: 'share.js' },
+  },
+  // 读 PDF 的线程，由 `host/book/read.ts` 打开。只取文字，不画图。
+  {
+    entry: { 'book-reader': 'src/host/book/reader.ts' },
+    outDir: 'lib',
+    format: 'esm',
+    platform: 'node',
+    dts: false,
+    sourcemap: false,
+    minify: true,
+    clean: false,
+    deps: { alwaysBundle: [/./] },
+    // 压缩会丢掉原来的授权说明，而 Apache-2.0 要求带着：开头写一行，全文放在旁边
+    copy: [{ from: 'node_modules/pdfjs-dist/cmaps', to: 'lib' }, { from: 'node_modules/pdfjs-dist/LICENSE', to: 'lib', rename: 'book-reader.LICENSE' }],
+    outputOptions: { entryFileNames: 'book-reader.js', banner: '/*! Contains PDF.js, Copyright Mozilla Foundation, Apache License 2.0. See book-reader.LICENSE. */' },
   },
 ])

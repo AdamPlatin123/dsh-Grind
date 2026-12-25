@@ -73,6 +73,7 @@ export const COURSE_STYLES = `
 .dt2-lesson { display: flex; flex-direction: column; gap: 12px; margin: 4px 14px 14px; padding: 18px 20px; border-radius: 20px; background: var(--dt2-hover); animation: dt2-unfold 260ms var(--dt2-out); }
 .dt2-unit-list > .dt2-lesson { margin: 0; padding: 18px 24px; border-radius: 0; background: none; animation: none; } .dt2-unit-list > .dt2-lesson + .dt2-lesson { border-top: 0.5px solid var(--dt2-line); } .dt2-unit-head + .dt2-unit-list { border-top: 0.5px solid var(--dt2-line); }
 .dt2-lesson h3 { margin: 0 0 2px; font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-lesson h3 > :is(em, span:first-child:not(:only-child)) { margin-right: 10px; color: var(--u-ink); font-size: 13px; font-style: normal; }
+.dt2-lesson-book { display: flex; align-items: center; gap: 7px; margin: -4px 0 0; color: var(--dt2-amber-ink); font-size: 13px; font-weight: 500; }
 .dt2-lesson header p { font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }

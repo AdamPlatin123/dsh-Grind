@@ -1,10 +1,14 @@
 /** 路线的主体：一个单元一张卡，卡里是一条路；点开一站，看它讲哪几个知识点、每个走到哪了。也能换成一份从头列到尾的目录。 */
 import type { ReactNode } from 'react'
 
+import { pageName, shortName } from '../../model/book/types.js'
+import type { CourseBook } from '../../model/book/types.js'
 import { lessonKey, midQuiz } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import type { Unit } from '../../model/course/units.js'
+import { useBookText } from '../book/text.js'
+import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
 import { Line } from '../ui/words.js'
@@ -60,7 +64,17 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
   return <ul className="dt2-points">{lesson.points.map((point, i) => row(point, lesson.marks[i]!))}</ul>
 }
 
+/** 照着学习者自己的哪本书、第几页讲。 */
+function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; readonly books: readonly CourseBook[] }): ReactNode {
+  const copy = useBookText()
+  const locale = useLocale()
+  const book = pages && books.find(({ id }) => id === pages.book)
+  if (!pages || !book) return null
+  return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${shortName(book.name)}》` : ` ${shortName(book.name)}, `}{pageName(book, pages.from, pages.to, locale)}</p>
+}
+
 export interface UnitsProps {
+  readonly books?: readonly CourseBook[] | undefined
   readonly lessons: readonly LessonView[]
   readonly next: string | null
   readonly draft: boolean
@@ -71,7 +85,7 @@ export interface UnitsProps {
   readonly onOpen: (id: string) => void
 }
 
-export function Units({ lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
+export function Units({ books = [], lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
   const units = unitsOf(lessons)
@@ -83,6 +97,7 @@ export function Units({ lessons, next, draft, list, open, today, dayName, onOpen
         <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<Line text={lesson.title} /></h3>
         <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson)}</>}</p>
       </header>
+      <FromBook lesson={lesson} books={books} />
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />

@@ -67,6 +67,7 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
 /** 按会话开放工具，做法和白板那边一样。 */
 export function createCourseRegistry(
   ctx: Context, store: CourseStore, isActive: (sessionId: string) => boolean, hintOf: (sessionId: string) => string,
+  bookTool?: (isLinked: (agent: Agent | undefined) => boolean) => ToolDefinition,
 ): Pick<ToolRegistry, 'get' | 'getAll'> {
   const linked = new WeakSet<ScopeKey>()
   const refresh = (agent: Agent): void => { if (store.has(String(agent.id))) linked.add(agent); else linked.delete(agent) }
@@ -78,7 +79,11 @@ export function createCourseRegistry(
     if (agent) refresh(agent)
   })
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
-  const tools = createCourseTools(store, (agent) => agent !== undefined && teaching(agent), hintOf)
-  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? tools : [])
+  const mine = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
+  const tools = createCourseTools(store, mine, hintOf)
+  const book = bookTool?.(mine)
+  /** 学习者带了资料，才给读资料的工具。开课时就定了，中途不会多出来。 */
+  const brought = (scope: ScopeKey): boolean => (store.view(String((scope as Agent).id))?.course.books?.length ?? 0) > 0
+  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [...tools, ...(book && (scope === undefined || brought(scope)) ? [book] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }

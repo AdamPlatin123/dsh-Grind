@@ -1,0 +1,78 @@
+/**
+ * 学习者放进来的教材和资料：一本书有几页、目录是什么、每页有哪些字、印的页码是多少。
+ *
+ * - 页数一律数「第几张」，从 1 数起；书上印的页码往往差几张（封面、目录不算），差多少记在 `shift` 里，只在显示时换算。
+ * - 字的位置按这一页宽高的几分之几记，图放大缩小都对得上。
+ * - 两边都用，不带 zod。
+ */
+import type { Locale } from '../lecture/types.js'
+
+export type BookKind = 'pdf' | 'word' | 'slides'
+export const BOOK_ID = /^b[0-9a-f]{10}$/
+/** 一门课最多带几份。 */
+export const MAX_BOOKS = 5
+export const MAX_PAGES = 1500
+
+/** 目录里的一条。`to` 是讲到第几张为止。 */
+export interface Chapter { title: string; level: 1 | 2; from: number; to: number }
+export type Span = [from: number, to: number]
+
+export interface Book {
+  v: 1
+  id: string
+  name: string
+  kind: BookKind
+  pages: number
+  /** 第几张减去印的页码。认不出来就没有。 */
+  shift?: number | undefined
+  chapters: Chapter[]
+  /** 这几张上没有能读的字，多半整张是图片。 */
+  blank: number[]
+  /** 第一页的高是宽的几倍，图还没画好时先照它留地方。 */
+  tall: number
+  addedAt: string
+}
+/** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
+export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' | 'shift' | 'chapters'> { picks: Span[] }
+/** 一节课照着哪一份的哪几张讲。 */
+export interface LessonPages { book: string; from: number; to: number }
+
+/** 一行字。`runs` 是从左到右的几截：从哪开始、多宽、写着什么。 */
+export interface PageLine { y: number; h: number; runs: [x: number, w: number, text: string][] }
+/** 一页。`w`、`h` 是原来的大小，只用来算比例。 */
+export interface BookPage { w: number; h: number; lines: PageLine[] }
+
+export const lineText = ({ runs }: PageLine): string => runs.map(([, , text]) => text).join('')
+
+type Numbered = Pick<Book, 'kind' | 'shift'>
+/** 书上印的页码。前面几张没有印，就没有。 */
+export function printedOf({ shift }: Numbered, page: number): number | undefined {
+  return shift !== undefined && page > shift ? page - shift : undefined
+}
+/** 「第 5 页」「PDF 第 7 页」「第 7 张」：说的都是学习者翻得到的那个数。印的页码认不出来时，说清是文件里的第几页。 */
+export function pageName(book: Numbered, from: number, to = from, locale: Locale = 'zh'): string {
+  const [a, b] = [printedOf(book, from), printedOf(book, to)]
+  const printed = a !== undefined && b !== undefined
+  const range = printed ? (a === b ? `${a}` : `${a}–${b}`) : from === to ? `${from}` : `${from}–${to}`
+  const file = !printed && book.kind === 'pdf' ? 'PDF ' : ''
+  if (locale === 'zh') return `${file}第 ${range} ${book.kind === 'slides' && !printed ? '张' : '页'}`
+  return book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
+}
+/** 书名去掉后缀，太长就截短。 */
+export function shortName(name: string, most = 24): string {
+  const plain = name.replace(/\.(pdf|docx?|pptx?)$/i, '').trim() || name
+  return plain.length > most ? `${plain.slice(0, most - 1)}…` : plain
+}
+
+/** 挨着的、重叠的并成一段，按先后排好。 */
+export function mergeSpans(spans: readonly Readonly<Span>[]): Span[] {
+  const out: Span[] = []
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = out.at(-1)
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to)
+    else out.push([from, to])
+  }
+  return out
+}
+export const countPages = (spans: readonly Readonly<Span>[]): number => mergeSpans(spans).reduce((sum, [from, to]) => sum + to - from + 1, 0)
+export const within = (spans: readonly Readonly<Span>[], from: number, to = from): boolean => mergeSpans(spans).some(([a, b]) => from >= a && to <= b)

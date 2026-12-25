@@ -10,5 +10,7 @@
     "declarationDir": "lib/types",
     "sourceMap": true
   },
-  "include": ["src/host", "src/model"]
+  "include": ["src/host", "src/model"],
+  // 读 PDF 的线程由 tsdown 单独打包，里面带着 pdf.js
+  "exclude": ["src/host/book/reader.ts", "src/host/book/bare-dom.ts"]
 }

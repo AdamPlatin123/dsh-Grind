@@ -7,7 +7,8 @@ import type { ReactNode } from 'react'
 import { useRef } from 'react'
 
 import type { ChatSnapshotLike } from '../host-types.js'
-import { learnFrom, useStudy } from '../study/state.js'
+import { readable } from '../book/tray.js'
+import { learnBook, learnFrom, useStudy } from '../study/state.js'
 import { useStudyText } from '../study/text.js'
 import { Icon } from '../ui/icons.js'
 import { LEARN_STYLES } from '../ui/styles.js'
@@ -55,6 +56,6 @@ export function LearnFromReply({ sessionId, messageId, useChat }: { readonly ses
 export function LearnFromFile({ absolutePath }: { readonly absolutePath: string }): ReactNode {
   const copy = useStudyText()
   const name = absolutePath.split(/[\\/]/).filter(Boolean).at(-1) ?? absolutePath
-  const go = (): void => learnFrom({ kind: 'file', name, path: absolutePath }, name.replace(/\.[^.]+$/, ''))
+  const go = (): void => (readable(name) ? learnBook(absolutePath, name) : learnFrom({ kind: 'file', name, path: absolutePath }, name.replace(/\.[^.]+$/, '')))
   return <span className="dt2-learn"><style>{LEARN_STYLES}</style><button type="button" data-dt2-action="learn-file" title={copy.learnFileHint} onClick={go}><Icon name="board" size={16} />{copy.learnFile}</button></span>
 }

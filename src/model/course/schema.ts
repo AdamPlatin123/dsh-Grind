@@ -1,6 +1,8 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod'
 
+import { BOOK_ID, MAX_BOOKS, MAX_PAGES } from '../book/types.js'
+import type { CourseBook } from '../book/types.js'
 import { LocaleSchema, SAFE_KEY } from '../schema.js'
 import type { Course, Quiz } from './types.js'
 
@@ -22,6 +24,16 @@ const Question = z.strictObject({ question: z.string().trim().min(1).max(200), o
 
 const Minutes = z.number().int().min(5).max(90)
 const Day = z.number().int().min(1).max(365)
+/** 第几张，从 1 数起。 */
+const Sheet = z.number().int().min(1).max(MAX_PAGES)
+const Pages = z.strictObject({ book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]'), from: Sheet, to: Sheet }).refine(({ from, to }) => from <= to, 'from must not be after to')
+const Span = z.tuple([Sheet, Sheet]).refine(([from, to]) => from <= to)
+/** 开课时带来的：哪几份，勾了哪几张。 */
+export const PicksSchema = z.array(z.object({ id: z.string().regex(BOOK_ID), picks: z.array(Span).min(1).max(300) })).min(1).max(MAX_BOOKS)
+const CourseBookSchema: z.ZodType<CourseBook> = z.object({
+  id: z.string().regex(BOOK_ID), name: z.string(), kind: z.enum(['pdf', 'word', 'slides']), pages: Sheet, shift: z.number().int().nonnegative().optional(),
+  chapters: z.array(z.object({ title: z.string(), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })), picks: z.array(z.tuple([Sheet, Sheet])).min(1),
+})
 const lessonFields = {
   kind: z.enum(['lesson', 'test']),
   title: z.string().trim().min(1).max(60),
@@ -33,7 +45,7 @@ const lessonFields = {
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
 const loose = { ...lessonFields, goal: z.string().trim().max(200), points: z.array(z.string().trim().min(1).max(80)).max(6) }
-const Lesson = z.object({ id: LessonId, ...loose })
+const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional() })
 
 const Name = z.string().trim().min(1).max(200)
 export const SOURCE_TEXT_MAX = 12_000
@@ -47,6 +59,7 @@ export type Source = z.infer<typeof SourceSchema>
 export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
+  books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(),
   basics: BasicsSchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
@@ -67,7 +80,7 @@ export const QuizSchema: z.ZodType<Quiz> = z.object({
 export const AskArgsSchema = z.strictObject({ questions: z.array(Question).min(1).max(5) })
 export const PlanArgsSchema = z.strictObject({
   note: z.string().trim().min(1).max(300),
-  lessons: z.array(z.strictObject(lessonFields)).min(1).max(MAX_LESSONS),
+  lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional() })).min(1).max(MAX_LESSONS),
 })
 export type PlanArgs = z.infer<typeof PlanArgsSchema>
 export const QuizArgsSchema = z.strictObject({

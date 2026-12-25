@@ -2,13 +2,13 @@
  * 浏览器端唯一的 HTTP 请求函数，四组接口都走这里：诊断（`goal-store.ts`、`data.ts`、`data-blueprint.ts`）、
  * 白板讲课（`lecture/api.ts`）、课程（`course/state.ts`）、主页和模式（`study/state.ts`）。
  *
- * - 8 秒没有回应就放弃。`keepalive` 明确传给 `fetch`。
+ * - 8 秒没有回应就放弃，`patience` 能放宽（读一整本书要久一点）。`keepalive` 明确传给 `fetch`。
  * - 出错时抛 `ApiError`，带服务端的 `code` 和 `issues`。
  */
 import type { Issue } from '../model/blueprint.js'
 
 const BASE = '/diagnostic-tutor'
-type Group = 'api' | 'lecture' | 'course' | 'study' | 'picture'
+type Group = 'api' | 'lecture' | 'course' | 'study' | 'picture' | 'book'
 const TIMEOUT_MS = 8000
 
 interface Envelope {
@@ -25,11 +25,11 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  init?: RequestInit & { readonly keepalive?: boolean },
+  init?: RequestInit & { readonly keepalive?: boolean; readonly patience?: number },
   group: Group = 'api',
 ): Promise<T> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), init?.patience ?? TIMEOUT_MS)
   try {
     const response = await fetch(`${BASE}/${group}${path}`, {
       ...init,

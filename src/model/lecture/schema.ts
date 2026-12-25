@@ -1,5 +1,6 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
 import { z } from 'zod'
+import { BOOK_ID, MAX_PAGES } from '../book/types.js'
 import { PICK } from './types.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
 import type { Action, Circled, Lecture, Retell, Segment, Step, ToldLine } from './types.js'
@@ -52,6 +53,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
   z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
+  z.strictObject({ type: z.literal('page'), id: Id, book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]'), page: z.number().int().min(1).max(MAX_PAGES), focus: z.string().trim().min(1).max(120).optional(), label: z.string().trim().max(60).optional() }),
   z.strictObject({ type: z.literal('molecule'), id: Id, formula: z.enum(['H2O', 'CO2', 'H2S', 'SO2', 'NO2', 'O3']), show: Show.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),
@@ -85,7 +87,7 @@ export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().no
 export const QUESTION_MAX = 300
 /** 圈住的一处。编号只有这几种写法，见 `client/lecture/circle/read.ts`。 */
 export const CircledSchema: z.ZodType<Circled> = z.object({
-  at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), spots: z.array(z.string().regex(/^[umslxr][\w.,:@>-]{1,79}$/)).min(1).max(12),
+  at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), spots: z.array(z.string().regex(/^[umslxrpq][\w.,:@>-]{1,79}$/)).min(1).max(12),
   words: z.string().trim().min(1).max(400), within: z.string().trim().min(1).max(400).optional(),
 })
 

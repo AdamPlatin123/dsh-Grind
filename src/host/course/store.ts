@@ -7,6 +7,8 @@ import { courseView } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
 import { lessonKey } from '../../model/course/types.js'
+import { mergeSpans, within } from '../../model/book/types.js'
+import type { CourseBook } from '../../model/book/types.js'
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
 import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
@@ -43,6 +45,18 @@ function checkPlaces(count: number, questions: QuizArgs['questions']): void {
   if (problems.length > 0) throw new CourseError('invalid-input', `the learner asked to be tested only on the places where they paused. ${problems.join('; ')}`)
 }
 
+/** 照着资料排的课：每节的页码要在学习者勾的范围里。 */
+function checkPages(books: readonly CourseBook[] | undefined, lessons: PlanArgs['lessons']): void {
+  const problems = lessons.flatMap(({ pages }, i) => {
+    if (!pages) return []
+    const book = books?.find(({ id }) => id === pages.book)
+    if (!book) return [`lesson ${i + 1}: the learner brought no material "${pages.book}"${books ? `; available: ${books.map(({ id }) => id).join(', ')}` : ', so leave out "pages"'}`]
+    return within(book.picks, pages.from, pages.to) ? [] : [`lesson ${i + 1}: sheets ${pages.from} to ${pages.to} are not all among the chosen ones: ${mergeSpans(book.picks).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ')}`]
+  })
+  if (books && !lessons.some(({ pages }) => pages)) problems.push('the learner brought their own material: say with "pages" which sheets each lesson covers')
+  if (problems.length > 0) throw new CourseError('invalid-input', problems.join('; '))
+}
+
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
   constructor(private readonly domain: Domain<typeof domainDef>, private readonly lectures: { view(id: string): LectureView | undefined } | undefined) {}
@@ -76,7 +90,7 @@ export class CourseStore {
     return lesson
   }
 
-  start(input: { sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined }): Promise<CourseView> {
+  start(input: { sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined; books?: CourseBook[] | undefined }): Promise<CourseView> {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new CourseError('conflict', 'this conversation already has a course')
       await this.domain.table('courses').put(input.sessionId, { v: 1, ...input, createdAt: new Date().toISOString(), rounds: [], lastLesson: 0 })
@@ -130,6 +144,7 @@ export class CourseStore {
       if (kept.length + lessons.length > MAX_LESSONS) throw new CourseError('invalid-input', `at most ${MAX_LESSONS} lessons in all`)
       const loose = lessons.findIndex(({ unit }) => !unit)
       if (kept.length + lessons.length > UNIT_FREE && loose >= 0) throw new CourseError('invalid-input', `lesson ${loose + 1} has no unit. With more than ${UNIT_FREE} lessons, group them: give every lesson the name of its unit`)
+      checkPages(course.books, lessons)
       let last = course.lastLesson
       // 新课排在上过的课后面，日子也不会跑到前面去
       const floor = Math.max(1, ...kept.map(({ day }) => day))
@@ -149,7 +164,7 @@ export class CourseStore {
       let last = course.lastLesson
       const lessons = edits.map(({ id, ...edit }): PlanLesson => {
         const before = now.find((lesson) => lesson.id === id)
-        return { ...edit, id: id ?? `l${(last += 1)}`, kind: before?.kind ?? edit.kind }
+        return { ...edit, id: id ?? `l${(last += 1)}`, kind: before?.kind ?? edit.kind, ...(before?.pages ? { pages: before.pages } : {}) }
       })
       return { plan: { ...course.plan, rev: rev + 1, lessons: inOrder(lessons), by: 'learner' }, lastLesson: last }
     })

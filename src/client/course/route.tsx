@@ -100,7 +100,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
+      <Units books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
       <Missed lessons={lessons} />
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}

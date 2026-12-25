@@ -247,8 +247,8 @@ describe('上课时圈', () => {
     pointer('pointerup', dots.at(-1)!)
   })
 
-  async function open(shared = false): Promise<void> {
-    let view = viewOf([lesson], { cursor: undefined })
+  async function open(shared = false, own = lesson): Promise<void> {
+    let view = viewOf([own], { cursor: undefined })
     let running = false
     const now = (): StateReply => ({ view, tutorRunning: running })
     const api: LectureApi = {
@@ -298,6 +298,28 @@ describe('上课时圈', () => {
     await press('[data-dt2-wb-act="type-instead"]')
     await press('[data-dt2-wb-way]')
     expect(asked.map(([, spot]) => spot)).toEqual([undefined])
+  })
+
+  it('讲完了再拿起笔圈：眼前有板书就不动，眼前是空的才滑回去；不圈了回到结尾', async () => {
+    await open(false, { ...lesson, last: true })
+    for (let i = 0; i < 30 && !find('[data-dt2-wb-end]'); i += 1) await press('[data-dt2-wb-act="skip"]')
+    expect(find('[data-dt2-wb-end]')).not.toBeNull()
+    Object.defineProperty(find('.dt2-wb-board'), 'clientHeight', { value: 400 })
+    const last = [...document.querySelectorAll<HTMLElement>('[data-beat]')].filter((el) => el.dataset.beat !== 'end').at(-1)!
+    const moved = vi.fn()
+    Element.prototype.scrollTo = moved
+    const stop = (): Promise<void> => act(async () => { find('.dt2-wb-stage')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+
+    last.setAttribute('data-box', '0 300 600 60') // 往回翻着看，最后一块在屏幕下半边
+    await press('[data-dt2-wb-act="circle"]')
+    expect(moved).not.toHaveBeenCalled()
+    await stop()
+    expect(find('[data-dt2-wb-end]')).not.toBeNull()
+    expect(moved).toHaveBeenCalledTimes(1)
+
+    last.setAttribute('data-box', '0 -90 600 60') // 停在结尾卡上，最后一块已经翻过去了
+    await press('[data-dt2-wb-act="circle"]')
+    expect(moved).toHaveBeenCalledTimes(2)
   })
 
   it('存成文件的课里没有导师，不给圈', async () => {

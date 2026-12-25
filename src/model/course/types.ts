@@ -4,6 +4,7 @@
  * - 三种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
+import type { CourseBook, LessonPages } from '../book/types.js'
 import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
 
@@ -37,6 +38,8 @@ export interface PlanLesson {
   day: number
   /** 属于哪个单元。连着几节写同一个名字，就是一个单元。 */
   unit?: string | undefined
+  /** 照着学习者带来的哪一份、哪几张讲。 */
+  pages?: LessonPages | undefined
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
 
@@ -49,6 +52,8 @@ export interface Course {
   kind: CourseKind
   topic: string
   source?: CourseSource | undefined
+  /** 学习者带来的教材和资料，和勾好的范围。 */
+  books?: CourseBook[] | undefined
   locale: Locale
   createdAt: string
   /** 开头几道每门课都问的题。没答完就没有。 */

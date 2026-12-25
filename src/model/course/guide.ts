@@ -3,6 +3,8 @@
  *
  * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
  */
+import { mergeSpans, within } from '../book/types.js'
+import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
 import type { LectureView } from '../lecture/types.js'
@@ -90,11 +92,11 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined): 
   const { course, phase, asking, lessons } = view
   if (phase === 'asking') {
     return course.rounds.length === 0
-      ? 'Call course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.'
+      ? `${course.books ? 'Look at the learner\'s material with book_read first: the first page or two of each chosen chapter. Then call' : 'Call'} course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.`
       : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
   }
   if (phase === 'planning') {
-    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now.`
+    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}.`
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change.'
   const open = lessons.find(({ id }) => id === course.open)
@@ -126,9 +128,20 @@ function placeLine({ kind, at, what, said, during, answer, result }: PauseView):
   return `${asked}${result === undefined ? '' : result === 'right' ? '; answered right when tested later' : '; missed when tested later'}`
 }
 
+const sheets = (from: number, to: number): string => (from === to ? `sheet ${from}` : `sheets ${from}-${to}`)
+/** 学习者带来的一份资料：勾了哪几张、目录里这几张讲什么、印的页码差多少。 */
+function bookLine(book: CourseBook): string {
+  // 一页上常有两章的内容：没勾满的那一章不列，免得导师顺手讲了学习者没选的
+  const whole = ({ from, to }: Chapter): boolean => within(book.picks, from, to)
+  const own = book.chapters.filter((chapter, i) => whole(chapter) || (chapter.level === 1 && book.chapters.slice(i + 1).some((sub, n, rest) => sub.level === 2 && whole(sub) && !rest.slice(0, n).some(({ level }) => level === 1))))
+  const listed = own.slice(0, 60).map((chapter) => `${chapter.from}-${chapter.to} ${JSON.stringify(chapter.title)}${whole(chapter) ? '' : ' (only the sections listed next)'}`)
+  return `- ${book.id} ${JSON.stringify(book.name)} (${book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+}
+
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
 function lessonLine(lesson: LessonView, startOn: string | undefined): string {
   const { id, kind, title, goal, points, minutes, day, quiz, pauses } = lesson
+  const from = lesson.pages && `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}`
   const state = lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started'
   const missed = quiz?.items.flatMap(({ question, options, chosen, right }) =>
     (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
@@ -136,7 +149,7 @@ function lessonLine(lesson: LessonView, startOn: string | undefined): string {
   const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed)
   const content = lesson.started ? (weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : '') : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
   const stuck = pauses.filter((pause) => pause.result !== 'right').slice(-4).map(({ what }) => JSON.stringify(what))
-  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
+  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${from ?? ''}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
 }
 
 export function courseSummary(view: CourseView, lecture: LectureView | undefined, today: string): string {
@@ -148,6 +161,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     '[Course State]',
     `Topic: ${JSON.stringify(course.topic)}`,
     ...(course.source ? [`Material: ${course.source.kind === 'file' ? `the file ${JSON.stringify(course.source.path)}` : 'the text quoted in the learner\'s first message'}`] : []),
+    ...(course.books ? ['The learner\'s own material:', ...course.books.map(bookLine)] : []),
     `Way of learning: ${KINDS[course.kind]}`,
     `Speak and write in: ${course.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     `Today: ${today} | Phase: ${phase}`,
@@ -156,7 +170,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...unitsOf(lessons).flatMap(({ name, lessons: list }) => [...(name ? [`Unit ${JSON.stringify(name)}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn))])] : []),
   ]
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
-  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${open.minutes} minutes.`)
+  lines.push(`Open lesson: ${open.id} ${JSON.stringify(open.title)}. Goal: ${open.goal || 'not written; choose a sensible one'}. Cover: ${open.points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${open.minutes} minutes.${open.pages ? ` It is about ${sheets(open.pages.from, open.pages.to)} of ${open.pages.book}; read them with book_read before you teach them.` : ''}`)
   const parts = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
   if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)

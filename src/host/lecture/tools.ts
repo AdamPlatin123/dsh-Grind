@@ -13,10 +13,12 @@ import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext 
 import katex from 'katex'
 
 import { actionsOf, checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
+import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
+import type { Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
@@ -69,6 +71,9 @@ export interface TeachRoute {
   /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
   keyOf(sessionId: string, lesson: string | undefined): string
   hint(sessionId: string): string
+  /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
+  pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
+  named?(sessionId: string, steps: readonly Step[]): Step[]
 }
 
 export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
@@ -95,7 +100,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
         // 图先拿到手再上板，不会讲到一半是个空框
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
-        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const onBoard = elementsOf(before.segments)
+        const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         let steps = args.steps
         let dropped: number[] = []
@@ -105,6 +112,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           ({ steps, dropped } = salvage(input))
         }
+        if (inCourse && course.named) steps = course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
         const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, last: args.last === true, replan: args.replan === true })

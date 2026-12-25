@@ -2,6 +2,8 @@
  * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
  * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
  */
+import { findOnPage, pageText } from '../book/find.js'
+import type { BookPage } from '../book/types.js'
 import { compileExpr } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
@@ -24,6 +26,8 @@ export interface CheckInput {
   readonly checkTex: (tex: string) => string | null
   /** 这张图拿到了没有，返回原因，拿到了返回 null。不给就不查。 */
   readonly checkPick?: ((pick: string) => string | null) | undefined
+  /** 这份资料的这一页上有哪些字；翻不到就返回原因。不给就是这节课没有带资料。 */
+  readonly pageOf?: ((book: string, page: number) => BookPage | string) | undefined
 }
 export interface Issue { readonly step: number; readonly message: string }
 
@@ -49,7 +53,7 @@ export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick }: Pick<CheckInput, 'checkTex' | 'checkPick'>, planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -63,6 +67,12 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     const options = [...known.values()].filter((e) => e.type === type).map((e) => e.id)
     issues.push(`target "${id}" is not a ${type} on the board yet; available: ${listed(options)}`)
     return undefined
+  }
+  /** 要圈的字在不在这一页上。 */
+  const onPage = (book: string, no: number, snippet: string | undefined): void => {
+    const page = pageOf?.(book, no) ?? 'there is no material in this course; draw instead'
+    if (typeof page === 'string') issues.push(page)
+    else if (snippet !== undefined && !findOnPage(page, snippet)) issues.push(`"${snippet}" is not on that page; copy a few words exactly from: ${JSON.stringify(pageText(page).slice(0, 900))}`)
   }
   if ('id' in action && known.has(action.id)) issues.push(`id "${action.id}" is already used; pick a new id`)
 
@@ -81,6 +91,8 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       }
       break
     case 'mark': {
+      const sheet = known.get(action.target)
+      if (sheet?.type === 'page') { onPage(sheet.book, sheet.page, action.snippet); break }
       const target = find(action.target, 'write')
       if (target && !findSnippet(unitsOf(parseInk(target.text)), action.snippet)) {
         issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from: ${JSON.stringify(target.text)}`)
@@ -200,6 +212,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     }
     case 'bars': if (action.items.some(({ value }) => value < 0)) issues.push('bars cannot be negative; use a plot or a table'); break
     case 'timeline': action.events.forEach(({ what }) => typeset(what)); break
+    case 'page': onPage(action.book, action.page, action.focus); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
     case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
     case 'adjust': {

@@ -74,7 +74,7 @@ export function loopPath({ x, y, w, h }: Box): string {
   return `M${points.join('L')}`
 }
 
-function Mark({ mark, boxes, player }: { readonly mark: At<MarkAction | CrossAction>; readonly boxes: readonly Box[]; readonly player: LecturePlayer }): ReactNode {
+export function Mark({ mark, boxes, player }: { readonly mark: At<MarkAction | CrossAction>; readonly boxes: readonly Box[]; readonly player: LecturePlayer }): ReactNode {
   const p = ease(useProgress(player, mark.beat))
   if (p === 0) return null
   return boxes.map((box, i) => {

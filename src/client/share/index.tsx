@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import type { SharedLesson } from '../../model/lecture/types.js'
+import { leaveBooks } from '../book/sheets.js'
 import { providePictures } from '../lecture/pictures.js'
 import { STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
@@ -39,5 +40,6 @@ dark.addEventListener('change', dress)
 const lesson = JSON.parse(document.getElementById('lesson')!.textContent!) as SharedLesson
 setLocale(lesson.locale)
 providePictures(lesson.pictures)
+leaveBooks()
 if (lesson.cover) provideCover(lesson.cover)
 createRoot(document.getElementById('app')!).render(<Page lesson={lesson} />)
