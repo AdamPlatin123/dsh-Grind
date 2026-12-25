@@ -77,8 +77,8 @@ const zh = {
   back: '回课程路线', lessonName: (no: number, title: string) => `第 ${no} 节 · ${title}`, tabs: { board: '听课', quiz: '小测' }, tabsLabel: '这一节',
   lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, lessonAllDone: '讲完了，题也做过了。这一节上完了。', toQuiz: '做小测',
 
-  quizWriting: '导师正在出题…', quizWritingHint: '按这一节讲过的内容出，不会考没讲的。', testWritingHint: '按你学过的和要考的来出。',
-  quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
+  quizWriting: '导师正在出题…', quizWritingHint: '按这一节讲过的内容出，不会考没讲的。', quizEarlyWritingHint: '按整节课的内容出，你还没听到的也可能考到。', testWritingHint: '按你学过的和要考的来出。',
+  quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
   right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '答错的在下面，看一眼为什么。',
   explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
@@ -128,8 +128,8 @@ const en: CourseCopy = {
   back: 'Back to the route', lessonName: (no, title) => `Lesson ${no} · ${title}`, tabs: { board: 'Lesson', quiz: 'Quiz' }, tabsLabel: 'This lesson',
   lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, lessonAllDone: 'You heard all of it and took the quiz. This lesson is done.', toQuiz: 'Take the quiz',
 
-  quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: 'Only about what this lesson covered.', testWritingHint: 'Based on what you have learned and what the exam asks.',
-  quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can also take it now.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
+  quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: 'Only about what this lesson covered.', quizEarlyWritingHint: 'It covers the whole lesson, including parts you have not heard yet.', testWritingHint: 'Based on what you have learned and what the exam asks.',
+  quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
   right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'The ones you missed are below, with the reason.',
   explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,

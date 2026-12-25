@@ -24,6 +24,7 @@ import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
 import { Icon } from '../ui/icons.js'
+import { Steady } from '../ui/steady.js'
 import { TutorFace } from '../ui/tutor.js'
 
 export { EmbeddedConversation } from './embedded-chat.js'
@@ -69,6 +70,10 @@ export interface MainPanelProps extends PropsRenderSlots<'dtutor.board' | 'dtuto
 
 /** 方案 A 主面板：主页，或者当前会话的主题。当前会话不是学习对话时也回主页。 */
 export function TutorMainPanel(props: MainPanelProps): ReactNode {
+  return <Steady><Panel {...props} /></Steady>
+}
+
+function Panel(props: MainPanelProps): ReactNode {
   const copy = useStudyText()
   const study = useStudy()
   const currentId = useCurrentSessionId(props.uiSession)

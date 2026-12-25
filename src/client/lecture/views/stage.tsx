@@ -207,7 +207,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     else play()
   }
 
-  if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
+  const opening = <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
+  if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : opening
   if (!lecture) {
     return (
       <div className="dt2-wb-stage">
@@ -217,6 +218,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   if (view.phase === 'empty') {
+    // 课读到了，只是还没装进播放器：这一眼不能说「导师停下了」
+    if (lecture.segments.length > 0) return opening
     if (running) return <Preparing topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.createdAt)} onSample={onSample} />
     return (
       <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : copy.idle} data-dt2-wb-phase="empty">

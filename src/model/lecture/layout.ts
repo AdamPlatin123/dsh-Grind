@@ -82,6 +82,33 @@ function leave(box: NodeBox, toward: Pt, gap: number): Pt {
   return { x: cx + dx * scale + (dx / length) * gap, y: cy + dy * scale + (dy / length) * gap }
 }
 
+/** 箭头上的一句话：折好的行，最宽的一行多宽。 */
+interface Note { readonly lines: readonly string[]; readonly w: number }
+interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+const inside = (p: Pt, area: Area): boolean => p.x > area.left && p.x < area.right && p.y > area.top && p.y < area.bottom
+const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top
+
+/** 字贴着线写：先试线的上面（竖线是右边），再试另一边，最后才压在线上。不碰方框、箭头尖和别的字，能不压别的线就不压。 */
+function placeNote(curve: EdgeCurve, note: Note, width: number, boxes: readonly NodeBox[], placed: readonly Area[], others: readonly EdgeCurve[]): Area {
+  const [hw, hh] = [note.w / 2, (NOTE + 4 + (note.lines.length - 1) * NOTE_H) / 2]
+  const around = (x: number, y: number): Area => ({ left: x - hw, right: x + hw, top: y - hh, bottom: y + hh })
+  const spots = [1, -1, 0].flatMap((side) => [0.5, 0.42, 0.58, 0.34, 0.66].map((t) => {
+    const [on, before, after] = [curveAt(curve, t), curveAt(curve, t - 0.05), curveAt(curve, t + 0.05)]
+    const length = Math.hypot(after.x - before.x, after.y - before.y) || 1
+    let [nx, ny] = [(after.y - before.y) / length, -(after.x - before.x) / length]
+    if (Math.abs(ny) > 0.05 ? ny > 0 : nx < 0) [nx, ny] = [-nx, -ny]
+    // 顺着垂直的方向挪开，刚好让出这条线
+    const off = side * (hw * Math.abs(nx) + hh * Math.abs(ny) + 4)
+    return around(on.x + nx * off, on.y + ny * off)
+  }))
+  const own = [curve.b, curveAt(curve, 0.9), curve.a]
+  const clear = (area: Area): boolean => area.left >= 0 && area.right <= width && !own.some((p) => inside(p, area))
+    && !boxes.some((box) => overlap(area, { left: box.x, right: box.x + box.w, top: box.y, bottom: box.y + box.h }))
+  const apart = (area: Area): boolean => clear(area) && !placed.some((one) => overlap(area, one))
+  const lonely = (area: Area): boolean => apart(area) && !others.some((other) => Array.from({ length: 21 }, (_, i) => curveAt(other, i / 20)).some((p) => inside(p, area)))
+  return spots.find(lonely) ?? spots.find(apart) ?? spots.find(clear) ?? spots[0]!
+}
+
 const center = (box: NodeBox): Pt => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 })
 
 function crosses(a: Pt, b: Pt, box: NodeBox): boolean {
@@ -102,7 +129,7 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   // 空着的列只占半格，省下的宽度让给有字的方框
   const shares = Array.from({ length: cols }, (_, i) => (action.nodes.some((n) => n.col === minCol + i) ? 1 : 0.5))
   const total = shares.reduce((sum, share) => sum + share, 0)
-  const notes = action.edges.map(({ label }) => {
+  const notes = action.edges.map(({ label }): Note => {
     const lines = label ? evenly(label) : []
     return { lines, w: Math.max(0, ...lines.map((line) => textWidth(line, NOTE))) }
   })
@@ -135,7 +162,12 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   const { cell, sized, push, width } = roomy.width > available ? fit(Math.max(MIN_CELL, Math.floor(roomy.cell - (roomy.width - available) / total))) : roomy
   const left = (col: number): number => PAD + span(0, col, cell) + pushed(push, 0, col)
   const rowH = Array.from({ length: rows }, (_, i) => Math.max(NODE_H, ...sized.filter(({ node }) => node.row === minRow + i).map(({ h }) => h)))
-  const topOf = (row: number): number => PAD + rowH.slice(0, row).reduce((sum, h) => sum + h + ROW_GAP, 0)
+  // 两排之间的箭头写了好几行字，这两排就离远一点
+  const gaps = rowH.map((_, r) => Math.max(ROW_GAP, ...action.edges.map((edge, i) => {
+    const [up, down] = [edge.from, edge.to].map((id) => (action.nodes.find((node) => node.id === id)?.row ?? 0) - minRow).sort((p, q) => p - q)
+    return up === r && down === r + 1 && notes[i]!.w > 0 ? 34 + notes[i]!.lines.length * NOTE_H : 0
+  })))
+  const topOf = (row: number): number => PAD + rowH.slice(0, row).reduce((sum, h, r) => sum + h + gaps[r]!, 0)
   const nodes = sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
     id: node.id, label: node.label, value: node.value, w, h, labelLines, valueLines,
     x: left(node.col - minCol) + (cell - w) / 2,
@@ -144,8 +176,8 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   const byId = new Map(nodes.map((node) => [node.id, node]))
   // 绕开中间方框的弧线会鼓到最外排之外，上下留出空间
   let top = 0
-  let bottom = topOf(rows) - ROW_GAP + PAD
-  const edges = action.edges.flatMap((edge, i): DiagramLayout['edges'][number][] => {
+  let bottom = topOf(rows) - gaps.at(-1)! + PAD
+  const curves = action.edges.flatMap((edge, i): (EdgeCurve & { readonly note: Note })[] => {
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     if (!from || !to) return []
@@ -156,17 +188,20 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     const twoWay = action.edges.some((other) => other.from === edge.to && other.to === edge.from)
     const bend = blocked ? 104 : twoWay ? 34 : 0
     const c = { x: (p.x + q.x) / 2 + normal.x * bend, y: (p.y + q.y) / 2 + normal.y * bend }
-    const curve = { edge, a: leave(from, c, 3), c, b: leave(to, c, 9) }
-    const { lines, w } = notes[i]!
-    const tall = (lines.length - 1) * NOTE_H
+    return [{ edge, a: leave(from, c, 3), c, b: leave(to, c, 9), note: notes[i]! }]
+  })
+  const placed: Area[] = []
+  const edges = curves.map(({ note, ...curve }): DiagramLayout['edges'][number] => {
     const peak = curveAt(curve, 0.5).y
-    // 字写在线的上面。正中间碰到方框就沿着线挪一挪，再不行写到线的下面
-    const spots = [-7 - tall, 19].flatMap((dy) => [0.5, 0.42, 0.58, 0.34, 0.66].map((t): Pt => { const on = curveAt(curve, t); return { x: on.x, y: on.y + dy } }))
-    const free = ({ x, y }: Pt): boolean => nodes.every((box) => x + w / 2 < box.x || x - w / 2 > box.x + box.w || y + tall + 4 < box.y || y - NOTE > box.y + box.h)
-    const at = spots.find(free) ?? spots[0]!
-    top = Math.min(top, peak - 24, ...(w > 0 ? [at.y - NOTE - 4] : []))
-    bottom = Math.max(bottom, peak + 24, ...(w > 0 ? [at.y + tall + 8] : []))
-    return [w > 0 ? { ...curve, label: { lines, at } } : curve]
+    top = Math.min(top, peak - 24)
+    bottom = Math.max(bottom, peak + 24)
+    if (note.w === 0) return curve
+    const others = curves.filter(({ edge }) => edge !== curve.edge)
+    const area = placeNote(curve, note, width, nodes, placed, others)
+    placed.push(area)
+    top = Math.min(top, area.top - 4)
+    bottom = Math.max(bottom, area.bottom + 4)
+    return { ...curve, label: { lines: note.lines, at: { x: (area.left + area.right) / 2, y: area.top + NOTE } } }
   })
   const shift = <T extends Pt>(p: T): T => ({ ...p, y: p.y - top })
   return {

@@ -57,6 +57,7 @@ const FACTS = [
 /** 箭头上写了字的图，都是真模型写过的。 */
 const EDGES = [
   board('谁挡住了谁', [
+    { say: '宇航员绕到了靠太阳的那一边。', do: { type: 'diagram', id: 'd0', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'moon', label: '月球', row: 0, col: 2, value: '朝太阳的左半边亮' }, { id: 'man', label: '宇航员', row: 1, col: 1, value: '在靠太阳的一边看' }], edges: [{ from: 'sun', to: 'moon', label: '照亮左半边' }, { from: 'man', to: 'moon', label: '正对亮面，看见整个亮圆面' }] } },
     { say: '月食的时候，地球挡在中间。', do: { type: 'diagram', id: 'd1', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'earth', label: '地球', row: 0, col: 1, value: '挡在中间' }, { id: 'moon', label: '月亮', row: 0, col: 2, value: '走进地影' }], edges: [{ from: 'sun', to: 'earth', label: '阳光送到这里' }, { from: 'earth', to: 'moon', label: '地球的影子' }] } },
     { say: '记住这个顺序。', do: { type: 'write', id: 'n1', style: 'key', text: '月食：太阳 → **地球** → 月亮' } },
     { say: '月亮的光是反射来的。', do: { type: 'diagram', id: 'd2', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'moon', label: '月亮', row: 0, col: 2, value: '反射阳光' }, { id: 'earth', label: '地球', row: 1, col: 2, value: '我们在这里' }], edges: [{ from: 'sun', to: 'moon', label: '阳光' }, { from: 'moon', to: 'earth', label: '反射光' }] } },

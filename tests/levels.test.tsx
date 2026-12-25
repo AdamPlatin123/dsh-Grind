@@ -172,6 +172,26 @@ describe('主页 › 课程页 › 某一节', () => {
     expect(where(it)).toBe('主页 › 线性代数 › 第 1 节 · 向量')
   })
 
+  it('回到讲了一半的白板：中间不会闪一下「导师停下了」', async () => {
+    const it = await panel()
+    // 一闪而过的也要抓到：看每次加进来的是什么，不看最后剩下什么
+    const seen = new Set<string>()
+    const note = (records: MutationRecord[]): void => {
+      for (const node of records.flatMap(({ addedNodes }) => [...addedNodes])) {
+        if (!(node instanceof HTMLElement)) continue
+        for (const el of [node, ...node.querySelectorAll<HTMLElement>('*')]) seen.add(el.dataset.dt2WbAct ?? el.className)
+      }
+    }
+    const watch = new MutationObserver(note)
+    watch.observe(it, { childList: true, subtree: true })
+    await press(it, '[data-dt2-action="resume"]')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    note(watch.takeRecords())
+    watch.disconnect()
+    expect(seen).toContain('dt2-wb-board')
+    expect(seen).not.toContain('call-again')
+  })
+
   it('停在主页等排课：排好了主页自己就变', async () => {
     const plain = TOPICS
     const phase = (now: 'planning' | 'draft'): StudyTopic[] => plain.map((topic) => (topic.course ? { ...topic, course: { ...topic.course, phase: now } } : topic))

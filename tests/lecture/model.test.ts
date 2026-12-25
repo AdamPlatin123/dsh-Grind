@@ -104,11 +104,20 @@ describe('排版和时长', () => {
       chain(['光送到这里', '地球的影子'], '发出阳光'),
       { type: 'diagram', id: 'd', nodes: [{ id: 'a', label: '地球', row: 0, col: 0, value: '挡住阳光' }, { id: 'b', label: '地球影子', row: 0, col: 1, value: '月食：月亮才碰到' }, { id: 'c', label: '普通弯月', row: 1, col: 1, value: '月亮：影子碰不到' }], edges: [{ from: 'a', to: 'b', label: '影子伸向背着太阳的那边' }, { from: 'a', to: 'c', label: '碰不到' }] },
       chain(['request over the bus', 'copy 64 bytes', 'hit'], 'address 5'),
+      // 斜着的箭头：字曾经把箭头尖盖住，看不出指向谁
+      { type: 'diagram', id: 'd', nodes: [{ id: 'a', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'b', label: '月球', row: 0, col: 2, value: '朝太阳的左半边亮' }, { id: 'c', label: '宇航员', row: 1, col: 1, value: '在靠太阳的一边看' }], edges: [{ from: 'a', to: 'b', label: '照亮左半边' }, { from: 'c', to: 'b', label: '正对亮面，看见整个亮圆面' }] },
+      { type: 'diagram', id: 'd', nodes: [{ id: 'a', label: '月亮', row: 0, col: 0, value: '反射阳光' }, { id: 'b', label: '地球', row: 1, col: 0, value: '我们在这里' }], edges: [{ from: 'a', to: 'b', label: '反射光照到我们的眼睛里' }, { from: 'b', to: 'a', label: '抬头看' }] },
       { ...bus, edges: [{ from: 'cpu', to: 'ram', label: '绕过缓存直接读' }, { from: 'cpu', to: 'mid', label: '先问' }, { from: 'mid', to: 'cpu', label: '没有' }] },
     ]
     const wide = (line: string): number => Array.from(line).reduce((n, ch) => n + (/[\u2e80-\uffef]/.test(ch) ? 12 : 7.2), 0)
     for (const action of cases) for (const width of [280, 370, 480, 560, 760]) {
       const { nodes, edges, height, ...layout } = layoutDiagram(action, width)
+      const spots = edges.map(({ label }) => { const w = Math.max(...label!.lines.map(wide)); return { x: label!.at.x - w / 2, y: label!.at.y - 12, w, h: 16 + (label!.lines.length - 1) * 15 } })
+      spots.forEach((p, i) => {
+        const [tip, edge] = [edges[i]!.b, edges[i]!.edge]
+        expect(tip.x > p.x && tip.x < p.x + p.w && tip.y > p.y && tip.y < p.y + p.h, `${width}: ${edge.label} 盖住了箭头尖`).toBe(false)
+        spots.slice(i + 1).forEach((q, j) => expect(p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y, `${width}: ${edge.label} 和 ${edges[i + 1 + j]!.edge.label} 叠在一起`).toBe(false))
+      })
       for (const { edge, label } of edges) {
         expect(label!.lines.join('').replace(/ /g, '')).toBe(edge.label!.replace(/ /g, ''))
         label!.lines.forEach((line, i) => {
