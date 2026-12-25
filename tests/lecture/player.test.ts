@@ -185,6 +185,36 @@ describe('播放器', () => {
     finishStep()
     expect(phase()).toBe('answered')
   })
+  it('答完导师的题：点评一到就讲，讲完接着往下；这期间自己停下来就不抢', () => {
+    const ask = step('你来试试。', { type: 'ask', question: '几个？', options: ['三', '四'] })
+    const lesson = seg(1, [step('课一。'), ask])
+    const answered = { ...lesson, reply: '四' } as Segment
+    const review = seg(2, [step('答对了。')], { kind: 'answer' })
+    const start = () => {
+      const it = setup([lesson])
+      it.player.play(); it.finishStep(); it.finishStep()
+      expect(it.phase()).toBe('asking')
+      it.player.load([answered])
+      expect(it.phase()).toBe('part-end')
+      return it
+    }
+    const { player, voice, finishStep, phase } = start()
+    player.load([answered, review])
+    expect([phase(), voice.said.at(-1)]).toEqual(['playing', '答对了。'])
+    player.load([answered, review, seg(3, [step('课二。')])])
+    finishStep()
+    expect(phase()).toBe('part-end')
+    // 答案和点评一起到的，也一样
+    const both = setup([lesson])
+    both.player.play(); both.finishStep(); both.finishStep()
+    both.player.load([answered, review])
+    expect([both.phase(), both.voice.said.at(-1)]).toEqual(['playing', '答对了。'])
+    // 等的时候退回去重听，又按了暂停：点评到了也不出声
+    const away = start()
+    away.player.back(); away.player.pause()
+    away.player.load([answered, review])
+    expect(away.phase()).toBe('paused')
+  })
   it('离开的时候导师答好了：回来停着，但知道接下来是一份回答', () => {
     const lesson = seg(1, [step('课一。'), step('课二。')])
     const voice = new FakeVoice()

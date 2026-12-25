@@ -30,7 +30,7 @@ export interface PlayerView {
   readonly caption: string
   /** 下一段课已经备好。 */
   readonly hasNext: boolean
-  /** 接下来是一份还没讲的回答：离开的时候导师答好了。 */
+  /** 接下来是一份还没讲的回应：离开的时候导师回好了。 */
   readonly answerNext: boolean
   readonly pace: Pace
   readonly rate: number
@@ -63,7 +63,7 @@ export class LecturePlayer {
   #instant = false
   #hooks: PlayerHooks
   #breaks: Breakpoint[] = []
-  /** 问题发出去时板上已经有哪些段落。没有就是还没发。 */
+  /** 问题或者答案发出去时，板上已经有哪些段落。没有就是不在等回应。 */
   #sent: ReadonlySet<string> | undefined
 
   // 当前这一步的进度
@@ -102,6 +102,7 @@ export class LecturePlayer {
   /** 服务端的段落有变化时调用。第一次带上 `cursor`，恢复到上次讲到的地方。 */
   load(segments: readonly Segment[], cursor?: Cursor): void {
     const first = this.#segments.length === 0
+    const before = new Set(this.#segments.map(({ id }) => id))
     this.#segments = segments
     const activeKey = this.#order[this.#active]?.key
     const shownKeys = new Set(this.#order.slice(0, this.#shown).map(({ key }) => key))
@@ -125,9 +126,10 @@ export class LecturePlayer {
       this.#shown = this.#order.reduce((last, { key }, index) => (shownKeys.has(key) ? index + 1 : last), 0)
     }
     if (this.#phase === 'empty' && this.#order.length > 0) this.#phase = this.#restPhase()
-    else if (this.#phase === 'interrupted' && this.#replied()) this.#begin(this.#shown)
-    else if (this.#phase === 'asking' && this.#answered()) this.#phase = this.#restPhase()
+    // 刚答完导师的题，跟举手提问一样是在等回应：点评一到就讲
+    else if (this.#phase === 'asking' && this.#answered()) { this.#sent = before; this.#phase = this.#restPhase() }
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
+    if ((this.#phase === 'interrupted' || this.#phase === 'paused') && this.#replied()) this.#begin(this.#shown)
     this.#emit()
   }
 
@@ -176,6 +178,7 @@ export class LecturePlayer {
 
   /** 回到断点，从被打断的那一句开头接着讲。不想问了也走这里。 */
   resume(): void {
+    this.#sent = undefined
     const at = this.#breaks.pop()
     const index = at ? this.#order.findIndex(({ key }) => key === at.key) : -1
     if (!at || index < 0) { this.#next(); this.#emit(); return }
@@ -242,6 +245,7 @@ export class LecturePlayer {
   /* ------------------------------------------------------------ 内部 */
 
   #begin(index: number): void {
+    this.#sent = undefined
     const beat = this.#order[index]
     if (!beat) return
     this.#hush()
