@@ -1,6 +1,6 @@
 /** 示范课的网页：用的是上课那块真白板，导师的话提前写好。不联网、不用模型，双击就能听。 */
 import type { ReactNode } from 'react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { leaveBooks } from '../../src/client/book/sheets.js'
@@ -17,6 +17,7 @@ import { COURSE_STYLES } from '../../src/client/course/styles.js'
 import { cost } from './cost.js'
 import { COURSE_PAGE, CoursePage } from './course.js'
 import { MODEL } from './model.js'
+import { reach } from './reach.js'
 import { snow } from './snow.js'
 import type { Lesson, Said } from './types.js'
 import { quoted } from './types.js'
@@ -68,11 +69,26 @@ function Play({ lesson, next, home, finished }: Around & { readonly lesson: Less
   return <div className="dt2-wb-root"><Stage api={api} {...(next ? { onReview: next.go } : {})} {...(home ? { onHome: home } : {})} {...(finished ? { onFinished: finished } : {})} end={{ title: '这一节讲完了', facts: (parts, answers) => `一共 ${parts} 段，你自己动手 ${answers} 次。`, main: next?.label ?? '', home: '回到课程' }} /></div>
 }
 
-function Page({ lesson }: { readonly lesson: Lesson | null }): ReactNode {
+/** 同一个题目的两种讲法，同一块白板，点一下就换。`before` 是真导师原来讲的那节，一个字没改。 */
+function Compare({ now, before }: { readonly now: Lesson; readonly before: Lesson }): ReactNode {
+  const [old, setOld] = useState(false)
+  const lesson = old ? before : now
+  return (
+    <>
+      <nav className="dt2-mirror dt2-demo-bar" role="group" aria-label="换一种讲法">
+        <button type="button" className={old ? 'dt2-btn dt2-btn-quiet' : 'dt2-btn dt2-btn-accent'} aria-pressed={!old} data-dt2-demo="now" onClick={() => setOld(false)}>重写的</button>
+        <button type="button" className={old ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} aria-pressed={old} data-dt2-demo="before" onClick={() => setOld(true)}>导师原来讲的</button>
+      </nav>
+      <Play key={old ? 'before' : 'now'} lesson={lesson} />
+    </>
+  )
+}
+
+function Page({ lesson, before }: { readonly lesson: Lesson | null; readonly before: Lesson | null }): ReactNode {
   return (
     <main className="dt2-shared">
       <style>{BOARD + STYLES + COURSE_STYLES + SHARE_STYLES + COURSE_PAGE}</style>
-      {lesson ? <Play lesson={lesson} /> : <CoursePage course={MODEL} play={(one, on) => <Play key={one.topic} lesson={one} {...on} />} />}
+      {lesson && before ? <Compare now={lesson} before={before} /> : lesson ? <Play lesson={lesson} /> : <CoursePage course={MODEL} play={(one, on) => <Play key={one.topic} lesson={one} {...on} />} />}
       <footer className="dt2-shared-foot"><span>Grind 示范课，导师的话是提前写好的</span></footer>
     </main>
   )
@@ -84,7 +100,7 @@ dress()
 dark.addEventListener('change', dress)
 setLocale('zh')
 leaveBooks()
-const data = JSON.parse(document.getElementById('lesson')!.textContent!) as { readonly name: 'snow' | 'cost' | 'model'; readonly pictures: Record<string, Picture>; readonly cover: string }
+const data = JSON.parse(document.getElementById('lesson')!.textContent!) as { readonly name: 'snow' | 'cost' | 'model' | 'reach'; readonly before?: { readonly topic: string; readonly parts: readonly { readonly title: string; readonly steps: Step[] }[] }; readonly pictures: Record<string, Picture>; readonly cover: string }
 providePictures(data.pictures)
 provideCover(data.cover)
-createRoot(document.getElementById('app')!).render(<Page lesson={{ snow, cost, model: null }[data.name]} />)
+createRoot(document.getElementById('app')!).render(<Page lesson={{ snow, cost, reach, model: null }[data.name]} before={data.before ? { topic: data.before.topic, parts: data.before.parts.map(({ title, steps }) => ({ title, steps: () => steps })) } : null} />)

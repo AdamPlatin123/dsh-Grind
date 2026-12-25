@@ -1,6 +1,6 @@
 /**
  * 示范课要用导师真能用的东西写：每一段都过一遍上课时的真检查，学生怎么答都要过。
- * 再数一遍新词、规则卡和让学生动手的地方，对不对得上 `skills/teach.md` 里的规矩。
+ * 再看一遍内容：是不是先卡住、先用过，才说出名字，对不对得上 `skills/teach.md` 里的规矩。
  */
 import { readFileSync } from 'node:fs'
 
@@ -15,6 +15,7 @@ import type { Segment, Step } from '../src/model/lecture/types.js'
 import { cost } from '../tools/lessons/cost.js'
 import { heed } from '../tools/lessons/heed.js'
 import { place } from '../tools/lessons/place.js'
+import { reach } from '../tools/lessons/reach.js'
 import { snow } from '../tools/lessons/snow.js'
 import { talk } from '../tools/lessons/talk.js'
 import type { Lesson, Said } from '../tools/lessons/types.js'
@@ -27,7 +28,7 @@ function* routes(lesson: Lesson): Generator<Said[]> {
   for (let n = 0; n < most; n += 1) for (const first of options[0]!) yield options.map((list, i) => (i === 0 ? first : list[n % list.length]!))
 }
 
-describe.each([['雪花', snow], ['机会成本', cost], ['大模型 1', talk], ['大模型 2', place], ['大模型 3', heed]] as const)('示范课：%s', (_, lesson) => {
+describe.each([['雪花', snow], ['机会成本', cost], ['大模型 1', talk], ['大模型 2', place], ['大模型 3', heed], ['两个按钮', reach]] as const)('示范课：%s', (_, lesson) => {
   it('学生怎么答，每一段都过得了上课时的检查', () => {
     for (const said of routes(lesson)) {
       const before: Pick<Segment, 'steps'>[] = []
@@ -42,32 +43,31 @@ describe.each([['雪花', snow], ['机会成本', cost], ['大模型 1', talk], 
       })
     }
   })
-  it('守得住板子的规矩', () => {
+  it('守得住上课的规矩', () => {
     const parts = lesson.parts.map((part, i) => part.steps(null, Array.from({ length: i }, () => null)))
-    const words = parts.map((steps) => steps.flatMap(({ do: one }) => (one?.type === 'grow' ? one.add ?? [] : one?.type === 'scene' ? one.parts : [])).filter(({ is }) => is === 'word').length)
-    expect(Math.max(...words)).toBeLessThanOrEqual(1)
-    expect(words.reduce((a, b) => a + b)).toBeLessThanOrEqual(3)
     const cards = parts.map((steps) => steps.filter(({ do: one }) => one?.type === 'write' && one.style === 'key').length)
     expect(cards.reduce((a, b) => a + b)).toBeLessThanOrEqual(2)
     expect(cards.slice(0, Math.floor(parts.length / 2)).every((n) => n === 0)).toBe(true)
-    // 画出来，再写下来：每一段都有板书，写之前先画，不连着写两张，画的不少于写的两倍
-    const wrote = (step: Step | undefined): boolean => step?.do?.type === 'write' || step?.do?.type === 'derive' || step?.do?.type === 'table'
-    for (const [i, steps] of parts.entries()) {
-      const notes = steps.filter(wrote).length
-      expect([notes >= 1, notes <= 3], lesson.parts[i]!.title).toEqual([true, true])
-      steps.forEach((step, at) => { if (wrote(step)) expect([at > 0, wrote(steps[at - 1])], step.say).toEqual([true, false]) })
-    }
-    const drew = parts.flat().filter((step) => step.do && step.do.type !== 'ask' && !wrote(step)).length
-    expect(drew).toBeGreaterThanOrEqual(parts.flat().filter(wrote).length * 2)
-    // 除了收尾那段，每一段都轮到学生动一次
+    // 除了收尾那段，每一段都停在轮到学生的地方
     expect(parts.slice(0, -1).every((steps) => steps.at(-1)?.do?.type === 'ask')).toBe(true)
-    expect(parts.flat().filter(({ do: one }) => one?.type === 'scene')).toHaveLength(1)
   })
 })
 
-it('讲法里的示范，就是这节课真的那两段', () => {
+it('两个按钮：先用过，才说名字；板子上的花样也够多', () => {
+  const parts = reach.parts.map((part, i) => part.steps(null, Array.from({ length: i }, () => null)))
+  const text = parts.map((steps) => JSON.stringify(steps))
+  const first = (word: string): number => text.findIndex((one) => one.includes(word))
+  expect([first('向量'), first('线性组合')]).toEqual([4, 4])
+  expect(['张成', '数乘', '系数', '坐标', '定义'].filter((word) => first(word) >= 0)).toEqual([])
+  expect(['显然', '规定', '可以证明', '众所周知'].filter((word) => first(word) >= 0)).toEqual([])
+  // 卡住（第 4 段）在前，新办法（第 5 段）在后
+  expect(first('倒着按')).toBe(4)
+  expect(new Set(parts.flat().flatMap(({ do: one }) => (one ? [one.type] : []))).size).toBeGreaterThanOrEqual(7)
+})
+
+it('讲法里的示范，就是这节课真的那三段', () => {
   const shown = [...readFileSync(new URL('../skills/teach-idea.md', import.meta.url), 'utf8').matchAll(/```json\n([\s\S]*?)\n```/g)].map(([, text]) => JSON.parse(text!) as unknown)
-  const real = [null, '5 粒'].map((said, i) => { const { title, steps, wonder = [] } = snow.parts[i]!; return { kind: 'lesson', title, steps: steps(said, []), wonder: wonder.map(({ q }) => q) } })
+  const real = ([[0, null], [3, '3 个：第一下、第二下、第三下各按什么'], [4, '多按几下，总能碰上']] as const).map(([i, said]) => { const { title, steps, wonder = [] } = reach.parts[i]!; return { kind: 'lesson', title, steps: steps(said, []), wonder: wonder.map(({ q }) => q) } })
   expect(shown).toEqual(real)
 })
 

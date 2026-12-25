@@ -42,16 +42,22 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   const { line, head } = shaft(a, b)
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   const label = plainMath(arrow.label ?? arrow.name)
-  const text = label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`
+  // 两个点停在同一处：字合成一份，写在后画的那个上，不叠在一起
+  const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
+  const others = same.at(-1) === arrow ? same.slice(0, -1).map((one) => plainMath(one.label ?? one.name)) : []
+  const text = `${others.map((one) => `${one}：`).join('')}${label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`}`
+  const start = point && arrow.x === 0 && arrow.y === 0
   const name = point ? spots.point(text) : spots.arrow(text)
   // 接在别人尖上的，字写在箭头中间旁边；从原点出发的，字写在尖的外面
   const middle = arrow.from !== undefined && !point
   const [ux, uy] = length < 1 ? [0, -1] : [(b.x - a.x) / length, (b.y - a.y) / length]
   // 差不多平着的箭头，字抬到上面去，不压在轴线上
   const lift = !middle && !point && Math.abs(uy) < 0.2 ? -13 : 0
-  const at = middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : { x: b.x + (point ? 10 : ux * 12), y: b.y + lift + (point ? -10 : uy * 14) }
-  const side = middle ? -uy : point ? 1 : ux
   const wide = Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 13.5 : 7.4), 0)
+  // 点靠着右边，旁边写不下：字挪到点的下面，不往回挤着盖住点
+  const under = point && !start && b.x + 10 + wide > layout.width - 6
+  const at = middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : start ? { x: b.x, y: b.y + 32 } : under ? { x: b.x, y: b.y + 20 } : { x: b.x + (point ? 10 : ux * 12), y: b.y + lift + (point ? -10 : uy * 14) }
+  const side = middle ? -uy : start || under ? 0 : point ? 1 : ux
   const anchor = side > 0.35 ? 'start' : side < -0.35 ? 'end' : 'middle'
   // 贴着边写不下时往里收
   const left = anchor === 'start' ? at.x : anchor === 'end' ? at.x - wide : at.x - wide / 2
@@ -60,7 +66,7 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
     <g className={`dt2-tone-${tone}`} data-vector={arrow.name}>
       {length > 1 && !point && <><path className="dt2-wb-vec" {...spot(`v${arrow.name}`, name, 'line')} d={line} /><path className="dt2-wb-vec-head" d={head} /></>}
       {(point || length <= 1) && show > 0 && <circle className="dt2-wb-vec-head" {...spot(`v${arrow.name}`, name)} cx={b.x} cy={b.y} r={5.5 * show} />}
-      {show === 1 && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={x} y={Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={anchor}>{text}</text>}
+      {show === 1 && same.at(-1) === arrow && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={x} y={Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={anchor}>{text}</text>}
       {onGrab && <circle className="dt2-wb-grab" cx={b.x} cy={b.y} r={15} tabIndex={0} role="slider" aria-label={label} aria-valuenow={arrow.x} aria-valuetext={`${num(arrow.x)}, ${num(arrow.y)}`} onPointerDown={onGrab} onKeyDown={onKey} />}
     </g>
   )
