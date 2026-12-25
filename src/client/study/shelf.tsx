@@ -130,7 +130,7 @@ export function Shelf({ topics }: { readonly topics: readonly StudyTopic[] }): R
         <h2 className="dt2-home-h">{copy.pastHeading}</h2>
         {kinds.length > 1 && (
           <div className="dt2-shelf-kinds" role="group" aria-label={copy.shelfFilter}>
-            {kinds.map((kind) => <button key={kind} type="button" className="dt2-chip" aria-pressed={shown === kind} data-dt2-kind={kind} onClick={() => setChosen(kind)}>{copy.shelfKinds[kind]}<small>{lists[kind].length}</small></button>)}
+            {kinds.map((kind) => <button key={kind} type="button" className="dt2-kind-chip" aria-pressed={shown === kind} data-dt2-kind={kind} onClick={() => setChosen(kind)}>{copy.shelfKinds[kind]}<small>{lists[kind].length}</small></button>)}
           </div>
         )}
         {topics.length >= SEARCH_FROM && <label className="dt2-search"><Icon name="search" size={16} /><input type="search" className="dt2-input" placeholder={copy.search} aria-label={copy.search} value={query} onChange={(event) => setQuery(event.target.value)} /></label>}

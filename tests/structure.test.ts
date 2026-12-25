@@ -167,6 +167,22 @@ describe('architecture structure guard', () => {
     }
   })
 
+  it('defines each class in one style sheet only', () => {
+    // 几份样式会装在同一页上。两处各写一个 .dt2-node，一处的 :hover 就会盖掉另一处的定位
+    const owners = new Map<string, Set<string>>()
+    for (const file of files.filter((one) => one.endsWith('styles.ts'))) {
+      const css = stripComments(readFileSync(file, 'utf8'))
+      for (const [, selectors] of css.matchAll(/([^{}`]+)\{/g)) {
+        for (const selector of selectors!.replace(/\([^()]*\)/g, '').split(',')) {
+          const name = /^\s*(?:button)?\.(dt2-[\w-]+)(?::(?!:)[\w-]+|\[[^\]]*\])*\s*$/.exec(selector)?.[1]
+          if (name) owners.set(name, (owners.get(name) ?? new Set()).add(relative(SRC, file)))
+        }
+      }
+    }
+    expect(owners.size).toBeGreaterThan(200)
+    expect([...owners].filter(([, sheets]) => sheets.size > 1).map(([name, sheets]) => `${name}: ${[...sheets].join(', ')}`)).toEqual([])
+  })
+
   it('keeps zod out of the built client bundle (lib/client.js)', () => {
     const clientBundle = join(ROOT, 'lib', 'client.js')
     if (!existsSync(clientBundle)) {

@@ -145,8 +145,8 @@ export const STUDY_STYLES = `
 
 .dt2-shelf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; } .dt2-shelf-head > .dt2-home-h { margin: 0; }
 .dt2-shelf-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-.dt2-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1px var(--dt2-line); color: var(--dt2-muted); font: inherit; font-size: 13px; cursor: pointer; } .dt2-chip:hover { background: var(--dt2-hover); color: var(--dt2-text); }
-.dt2-chip small { font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-chip[aria-pressed="true"] { background: var(--dt2-tint); box-shadow: none; color: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-kind-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1px var(--dt2-line); color: var(--dt2-muted); font: inherit; font-size: 13px; cursor: pointer; } .dt2-kind-chip:hover { background: var(--dt2-hover); color: var(--dt2-text); }
+.dt2-kind-chip small { font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-kind-chip[aria-pressed="true"] { background: var(--dt2-tint); box-shadow: none; color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-search { position: relative; flex: 0 1 220px; margin-left: auto; } .dt2-search > svg { position: absolute; left: 11px; top: 50%; color: var(--dt2-muted); transform: translateY(-50%); pointer-events: none; } .dt2-search > .dt2-input { min-height: 34px; padding: 4px 10px 4px 34px; border-radius: 99px; font-size: 13px; }
 
 /* 一门学科一张卡 */

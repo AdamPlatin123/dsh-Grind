@@ -220,7 +220,7 @@ try {
   check('小测：公式排得出来，跟旁边的字一样大', sizes.length > 0 && sizes.every((times) => times < 1.1) && !(await $('[data-dt2-quiz-result]')).includes('$f'), sizes.join())
   check('小测做完：这一节上完了，下一节接上', (await state()).lessons[0].done && (await state()).next === (await state()).lessons[1].id, await $('[data-dt2-quiz-result] h2'))
   await click('[data-dt2-action="route"]')
-  await waitFor('.dt2-node[data-state="done"]')
+  await waitFor('.dt2-stop[data-state="done"]')
   await shot('14-route-done')
   // 小抄：听过的都收着，存进工作区是真的写了文件，再存一次不覆盖
   await click('[data-dt2-action="notes"]')
@@ -252,9 +252,9 @@ try {
   check('回顾：刚做完的小测当天不问，排在后面几天', plan.cards.length === 0 && plan.coming.length > 0, plan.coming.map(({ date, count }) => `${date} ${count} 题`).join('，'))
   await shot('14d-notes')
   await click('[data-dt2-action="route"]')
-  await waitFor('.dt2-node[data-state="done"]')
+  await waitFor('.dt2-stop[data-state="done"]')
   from = (await records()).length
-  await page.eval(() => document.querySelector('.dt2-node[data-state="done"]').click())
+  await page.eval(() => document.querySelector('.dt2-stop[data-state="done"]').click())
   await sleep(300)
   await click('.dt2-lesson[data-state="done"] [data-dt2-open$=":board"]')
   await waitFor('[data-dt2-wb-board]', '回看')

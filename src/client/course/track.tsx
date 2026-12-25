@@ -64,13 +64,13 @@ export function Track({ stops, open, onOpen }: { readonly stops: readonly Stop[]
           {stops.slice(0, -1).map(({ lesson, state }, i) => <path key={lesson.id} data-state={state} d={trackPath(spots[i]!, spots[i + 1]!, cell, width)} />)}
         </svg>
         {stops.map(({ lesson, no, state, today }, i) => (
-          <button key={lesson.id} type="button" className="dt2-node" data-dt2-lesson={lesson.id} data-state={state} data-kind={lesson.kind} aria-pressed={open === lesson.id} style={{ left: spots[i]!.x, top: spots[i]!.y, width: cell - 10 }} onClick={() => onOpen(lesson.id)}>
-            <span className="dt2-node-dot">
+          <button key={lesson.id} type="button" className="dt2-stop" data-dt2-lesson={lesson.id} data-state={state} data-kind={lesson.kind} aria-pressed={open === lesson.id} style={{ left: spots[i]!.x - (cell - 10) / 2, top: spots[i]!.y, width: cell - 10 }} onClick={() => onOpen(lesson.id)}>
+            <span className="dt2-stop-dot">
               {state === 'now' ? <TutorFace size={48} /> : state === 'done' ? <Icon name="check" size={22} /> : lesson.kind === 'test' ? <Icon name="quiz" size={22} /> : no}
               {today && <em>{copy.today}</em>}
             </span>
-            <span className="dt2-node-title"><Line text={lesson.title} /></span>
-            {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-node-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}
+            <span className="dt2-stop-title"><Line text={lesson.title} /></span>
+            {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-stop-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}
           </button>
         ))}
       </div>

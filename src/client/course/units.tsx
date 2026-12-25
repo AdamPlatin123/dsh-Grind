@@ -36,6 +36,7 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
 }
 
 const MARKS: Record<PointState, IconName | null> = { none: null, heard: 'sound', right: 'check', missed: 'refresh' }
+/** 讲过的才能跳回去。备好了还没听到的，从「接着上」进去。 */
 function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft: boolean }): ReactNode {
   const copy = useCourseText()
   const { busy } = useCourse()
@@ -47,7 +48,7 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
         <span className="dt2-point-dot" aria-hidden="true">{icon && <Icon name={icon} size={13} />}</span>
         <span><Line text={point} /></span>
         {!draft && lesson.kind === 'lesson' && <small>{mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : copy.pointStates[state]}</small>}
-        {mark.part !== undefined && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part) }}>{copy.toPart}</button>}
+        {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part) }}>{copy.toPart}</button>}
       </li>
     )
   }
