@@ -13,6 +13,8 @@ import { Icon } from '../../ui/icons.js'
 import { TutorReaction } from '../../ui/tutor.js'
 import { spot } from '../circle/spots.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
+import { shownOf } from '../../../model/lecture/said.js'
+import { Line } from '../../ui/words.js'
 import { useLocale, useText } from '../text.js'
 import { follow } from './drag.js'
 
@@ -59,7 +61,7 @@ export function TurnBar({ invite, turn, trying, ready, touched, onStart, onReset
     }
     return (
       <div className="dt2-wb-turn" data-dt2-wb-turn="choose">
-        <p className="dt2-wb-invite">{invite}</p>
+        <p className="dt2-wb-invite"><Line text={shownOf(invite ?? '')} /></p>
         <div className="dt2-wb-turn-ways">
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="try-first" onClick={() => choose('try')}><Icon name="edit" />{copy.tryFirst}</button>
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="just-listen" onClick={() => choose('listen')}><Icon name="sound" />{copy.justListen}</button>
@@ -70,7 +72,7 @@ export function TurnBar({ invite, turn, trying, ready, touched, onStart, onReset
   }
   return (
     <div className="dt2-wb-turn" data-dt2-wb-turn="try">
-      <p className="dt2-wb-invite">{invite}</p>
+      <p className="dt2-wb-invite"><Line text={shownOf(invite ?? '')} /></p>
       {children}
       <div className="dt2-wb-turn-ways">
         <button type="button" className={ready ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-wb-act="reveal" disabled={!ready} onClick={onReveal}>{copy.reveal}</button>

@@ -8,6 +8,7 @@ import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
+import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { CircleCaption, CirclePanel } from './circle.js'
@@ -169,7 +170,7 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
           {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
-          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} /> : caption}</p>
+          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} /> : <Line text={caption} />}</p>
         </div>
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}

@@ -1,5 +1,6 @@
 /** 播放器的状态和对外的约定。规则在 `player.ts`。 */
 import type { GuessAction } from '../../model/lecture/guess.js'
+import type { Sentence } from '../../model/lecture/said.js'
 import type { Action, Cursor, Guess } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
@@ -40,10 +41,21 @@ export interface PlayerHooks {
 /** 被插话打断时停在哪。 */
 export interface Breakpoint { readonly key: string; readonly sentence: number; readonly finished: boolean; readonly phase: Phase }
 
+export const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
+
 /** 动作该在说到第几个字时开始。圈字等说到那几个字，稍微提前一点；其他动作一开口就动。 */
-export function cueOf(action: Action | undefined, words: string): number {
+export function cueOf(action: Action | undefined, lines: readonly Sentence[]): number {
   if (!action || !('snippet' in action) || action.snippet === undefined) return 0
-  const said = words.toLowerCase()
-  const at = said.indexOf(action.snippet.trim().toLowerCase())
-  return at < 0 ? Math.floor(said.length * 0.25) : Math.max(0, at - 2)
+  const wanted = bare(action.snippet)
+  let before = 0
+  for (const { text, aloud } of lines) {
+    // 圈的是公式的话，念出来的字和写的不一样，按写到第几成来算
+    for (const line of [aloud, text]) {
+      const at = bare(line).indexOf(wanted)
+      if (at >= 0) return Math.max(0, before + Math.floor((at / bare(line).length) * aloud.length) - 2)
+    }
+    before += aloud.length
+  }
+  return Math.floor(before * 0.25)
 }
+const bare = (text: string): string => text.replace(/[$\s]/g, '').toLowerCase()

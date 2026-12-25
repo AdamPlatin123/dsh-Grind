@@ -12,6 +12,7 @@ import type { GuessAction } from './guess.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
+import { aloudOf, plainSay, sayProblem } from './said.js'
 import type { Action, Segment, SegmentKind, Step } from './types.js'
 
 export type Element = Extract<Action, { id: string }>
@@ -244,20 +245,21 @@ export function checkSteps(input: CheckInput): Issue[] {
   let guessed = false
   steps.forEach(({ say, do: action }, index) => {
     const step = index + 1
-    if (/[$\\`]|\*\*/.test(say)) issues.push({ step, message: 'say is read aloud: write plain spoken words, no $, \\, ` or **' })
+    const unclear = sayProblem(say, input.checkTex)
+    if (unclear !== null) issues.push({ step, message: unclear })
     if (!action) return
     if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
       issues.push({ step, message: 'ask must be the final step of a lesson part' })
     }
     if (inviteOf(action) !== undefined) {
-      const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed })
+      const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed, checkTex: input.checkTex })
       if (problem !== null) issues.push({ step, message: problem })
       guessed = true
     }
     const found = checkAction(action, known, input, planes)
     if (found.length === 0) {
       const model = action.type === 'adjust' ? known.get(action.target) : action
-      const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], say) : null
+      const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
       if (problem !== null) found.push(problem)
     }
     noteVector(planes, action)
@@ -282,7 +284,7 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
   const planes = planesOf(input.drawn ?? [...input.onBoard.values()])
   let guessed = false
   input.steps.forEach((step, index) => {
-    const say = step.say.replace(/[$\\`]|\*\*/g, '').trim()
+    const say = plainSay(step.say, input.checkTex)
     let action = step.do
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
     if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
@@ -291,7 +293,7 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
     }
     // 先猜这件事放错了地方，就不猜，图照画
     if (inviteOf(action) !== undefined) {
-      if (checkGuess(action as GuessAction, { lesson: input.kind === 'lesson', index: kept.length, used: guessed }) === null) guessed = true
+      if (checkGuess(action as GuessAction, { lesson: input.kind === 'lesson', index: kept.length, used: guessed, checkTex: input.checkTex }) === null) guessed = true
       else action = { ...(action as GuessAction), guess: undefined }
     }
     if (action) noteVector(planes, action)

@@ -18,6 +18,7 @@ import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
+import { mended } from '../../model/lecture/said.js'
 import type { Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
 import type { Pictures } from './pictures.js'
@@ -48,7 +49,8 @@ function tidy(raw: unknown): unknown {
     steps: steps.map((step) => {
       const plain = unwrap(step)
       if (typeof plain !== 'object' || plain === null) return plain
-      const { do: action, ...rest } = plain as { do?: unknown }
+      const { do: action, ...rest } = plain as Record<string, unknown>
+      if (typeof rest['say'] === 'string') rest['say'] = mended(rest['say'])
       return action === undefined || action === null ? rest : { ...rest, do: unwrap(action) }
     }),
   }

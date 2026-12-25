@@ -142,6 +142,24 @@ try {
   await waitFor('[data-dt2-wb-act="play"]', '第一节备好', 30_000)
   await shot('08-lesson-ready')
   check('上课：对话默认收着，地方都给白板', !(await page.eval(() => document.querySelector('[data-dt2-chat-col]')?.getClientRects().length)))
+  // 从这里起，记下字幕上写过什么、配音念过什么
+  await page.eval(() => {
+    Object.assign(window, { heardLines: [], shownLines: new Set() })
+    const speak = speechSynthesis.speak.bind(speechSynthesis)
+    speechSynthesis.speak = (u) => { window.heardLines.push(u.text); u.volume = 0; speak(u) }
+    new MutationObserver(() => {
+      const caption = document.querySelector('.dt2-wb-dock .dt2-wb-caption')?.cloneNode(true)
+      caption?.querySelectorAll('annotation').forEach((el) => el.remove())
+      if (caption) window.shownLines.add(`${caption.querySelector('math') ? '[式子]' : ''}${caption.textContent}`)
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  let maths = false
+  const superscript = { size: 1 }
+  const spotMaths = async () => { if (!maths && await $('.dt2-wb-dock .dt2-wb-caption .dt2-math')) {
+    maths = true
+    await shot('09b-caption-maths')
+    superscript.size = await page.eval(() => { const el = document.querySelector('.dt2-wb-dock .dt2-math .msupsub .mtight'); return el ? parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(el.closest('.katex')).fontSize) : 1 })
+  } }
   await click('[data-dt2-wb-act="play"]'); await sleep(900)
   for (let i = 0; i < 4; i += 1) { await step('skip'); await sleep(250) }
   await step('pause')
@@ -196,8 +214,13 @@ try {
   const crossed = await page.eval(() => ({ words: document.querySelectorAll('.dt2-wb-note .dt2-wb-stroke').length, whole: document.querySelectorAll('[data-crossed]').length, tag: document.querySelector('[data-fix] .dt2-wb-tag')?.textContent }))
   check('上课：说讲错了，错的划掉、写上对的', crossed.words >= 1 && crossed.whole === 1 && crossed.tag === '导师的更正', JSON.stringify(crossed))
   await step('skip'); await sleep(300); await step('resume')
-  await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await step('just-listen', 'resume', 'skip-ask', 'next-part', 'skip', 'play') } })
+  await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip-ask', 'next-part', 'skip', 'play') } })
   await waitFor('[data-dt2-wb-end]', '第一节讲完')
+  const lines = await page.eval(() => ({ shown: [...window.shownLines], heard: window.heardLines }))
+  check('字幕：式子写成记号，没有露出 $ 和反斜杠', lines.shown.some((line) => line.startsWith('[式子]') && line.includes('先站在')) && !lines.shown.some((line) => /[$\\]|的平方|逗号/.test(line)), lines.shown.find((line) => line.startsWith('[式子]')))
+  check('公式：上标比底下的字小', superscript.size < 0.8, superscript.size.toFixed(2))
+  check('配音：式子念成话', lines.heard.some((line) => line === '曲线是 y 等于 x 的平方减二 x 加 2，先站在 x 等于 3.5 这里。') && !lines.heard.some((line) => /[$\\^]/.test(line)), lines.heard.find((line) => line.includes('曲线是')))
+  check('字幕：以前那样用汉字说的数，也换成数字', lines.shown.some((line) => line.includes('手里就有 42 了')) && lines.heard.some((line) => line.includes('四十二了')))
   await until(async () => (await state()).lessons[0].quiz, '小测已经出好', signal, 30_000)
   const guesses = await page.eval(async () => Object.assign({}, ...(await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession)}`)).json()).view.segments.map((s) => s.guesses ?? {})))
   check('先猜再讲：课上选了「直接听」，记下来了，不会再问', JSON.stringify(guesses) === '{"loss":null}', JSON.stringify(guesses))

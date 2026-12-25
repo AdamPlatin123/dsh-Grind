@@ -102,7 +102,8 @@ describe('导师写错了就退回', () => {
     expect(problems([intro, step('讲。', tea), step('讲。', cups)])[0]).toContain('one guess per part')
     expect(problems([intro, step('讲。', { ...tea, label: 'T = 20 + 70e^{-0.09x}' })])[0]).toContain('gives the curve away')
     expect(problems([intro, step('讲。', { ...tea, label: '20+70*e^(-0.09x)' })])[0]).toContain('gives the curve away')
-    expect(problems([intro, step('讲。', { ...tea, guess: '画 $x^2$' })])[0]).toContain('read aloud')
+    expect(problems([intro, step('讲。', { ...tea, guess: '画 `x`' })])[0]).toContain('read aloud')
+    expect(problems([intro, step('讲。', { ...tea, guess: '画出 $x^2$ 的样子' })])).toEqual([])
     expect(problems([intro, step('讲。', { ...tea, fn: '1 / x' })])[0]).toContain('value everywhere')
   })
   it('改不对时只去掉「先猜」，图照画', () => {

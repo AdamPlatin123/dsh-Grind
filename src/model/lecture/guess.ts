@@ -6,6 +6,7 @@ import { compileExpr } from './expr.js'
 import { plainMath } from './ink.js'
 import { checkLiveGuess, isLive, liveFits, sayLive } from './live.js'
 import type { LiveAction } from './live.js'
+import { sayProblem } from './said.js'
 import type { Action, BarsAction, Guess, Locale, PlotAction } from './types.js'
 
 /** 一条曲线记成横轴上等距的这么多个高度。 */
@@ -136,12 +137,13 @@ export function verdictText(action: GuessAction, guess: Guess, locale: Locale): 
 
 const bare = (text: string): string => text.replace(/[\s*$]/g, '')
 /** 先猜这件事放得对不对。返回原因，没问题返回 null。 */
-export function checkGuess(action: GuessAction, at: { readonly lesson: boolean; readonly index: number; readonly used: boolean }): string | null {
+export function checkGuess(action: GuessAction, at: { readonly lesson: boolean; readonly index: number; readonly used: boolean; readonly checkTex: (tex: string) => string | null }): string | null {
   const { guess = '', label = '' } = action
   if (!at.lesson) return 'guess only works in a lesson part, not in an answer; leave it out'
   if (at.index === 0) return 'a guess needs a step before it that sets the scene without giving the answer away'
   if (at.used) return 'only one guess per part; keep the one where a wrong first idea is most likely'
-  if (/[$\\`]|\*\*/.test(guess)) return 'guess is read aloud: write plain spoken words, no $, \\, ` or **'
+  const unclear = sayProblem(guess, at.checkTex, 'guess')
+  if (unclear !== null) return unclear
   if (isLive(action)) return checkLiveGuess(action)
   if (action.type === 'plot') {
     if (/=/.test(label) || bare(label).includes(bare(action.fn))) return 'the label is visible while the learner draws and gives the curve away; name what it shows instead of the formula'

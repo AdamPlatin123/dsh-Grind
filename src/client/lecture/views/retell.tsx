@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { countHeard, gapsOf, piecesOf } from '../../../model/lecture/retell.js'
 import type { Gap, Piece } from '../../../model/lecture/retell.js'
+import { shownOf } from '../../../model/lecture/said.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
@@ -54,7 +55,7 @@ function HeardBack({ side, inCourse }: { readonly side: RetellSide; readonly inC
   const gapOf = (index: number): Gap | undefined => gaps.find(({ id }) => id === `r${last.no}-${index}`)
   return (
     <>
-      <Head side={side} mood={hearing ? 'talk' : 'calm'}>{hearing ? <><small className="dt2-wb-hearing">{copy.heardHearing}</small>{hearing.saying}</> : <Line text={say} />}</Head>
+      <Head side={side} mood={hearing ? 'talk' : 'calm'}>{hearing ? <><small className="dt2-wb-hearing">{copy.heardHearing}</small><Line text={hearing.saying} /></> : <Line text={shownOf(say)} />}</Head>
       <div className="dt2-wb-heard" data-dt2-wb-heard={gaps.length}>
         {was > gaps.length && <p className="dt2-wb-less">{copy.heardLess(was, gaps.length)}</p>}
         <ol className="dt2-wb-told">

@@ -12,11 +12,13 @@
  */
 import { inviteOf } from '../../model/lecture/guess.js'
 import type { GuessAction } from '../../model/lecture/guess.js'
-import { actionMs, sentencesOf, speechMs } from '../../model/lecture/timing.js'
+import { aloudOf, linesOf } from '../../model/lecture/said.js'
+import type { Sentence } from '../../model/lecture/said.js'
+import { actionMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { cueOf } from './playing.js'
+import { aloudLength, cueOf } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -48,7 +50,7 @@ export class LecturePlayer {
   #guesses = new Map<string, Guess>()
 
   // 当前这一步的进度
-  #sentences: string[] = []
+  #sentences: Sentence[] = []
   #sentence = 0
   #sentenceMs = 0
   #heard = 0
@@ -231,7 +233,7 @@ export class LecturePlayer {
     if (this.#phase !== 'playing') return
     this.#sentenceMs += dt
     if (!this.#live) { this.#waited += dt; if (this.#waited > GATE_MS) this.#live = true }
-    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || this.#spoken() >= cueOf(this.#order[this.#active]?.step.do, this.#sentences.join(''))
+    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || this.#spoken() >= cueOf(this.#order[this.#active]?.step.do, this.#sentences)
     if (this.#drawing) this.#elapsed += dt
     if (this.#speechDone && this.#elapsed >= this.#duration) {
       this.#rest += dt
@@ -257,8 +259,8 @@ export class LecturePlayer {
     else if (this.#held === beat.key) this.#held = undefined
     const guess = this.guessAt(index)
     const verdict = invite === undefined && guess ? this.#hooks.verdict?.(beat.step.do as GuessAction, guess) ?? '' : ''
-    this.#sentences = invite === undefined ? [...sentencesOf(verdict), ...sentencesOf(beat.step.say)] : sentencesOf(invite)
-    this.#duration = this.#instant || invite !== undefined ? 0 : actionMs(beat.step.do, speechMs(beat.step.say, this.#rate))
+    this.#sentences = invite === undefined ? [...linesOf(verdict), ...linesOf(beat.step.say)] : linesOf(invite)
+    this.#duration = this.#instant || invite !== undefined ? 0 : actionMs(beat.step.do, speechMs(aloudOf(beat.step.say), this.#rate))
     this.#elapsed = 0
     this.#drawing = false
     this.#finished = false
@@ -277,7 +279,7 @@ export class LecturePlayer {
     const beat = this.#order[index]
     this.#hush()
     this.#active = index
-    this.#sentences = beat ? sentencesOf(beat.step.say) : []
+    this.#sentences = beat ? linesOf(beat.step.say) : []
     this.#sentence = Math.max(0, this.#sentences.length - 1)
     this.#duration = 0
     this.#elapsed = Infinity
@@ -295,7 +297,7 @@ export class LecturePlayer {
     this.#waited = 0
     this.#live = false
     this.#speechDone = false
-    const text = this.#sentences[index]
+    const text = this.#sentences[index]?.aloud
     if (text === undefined) { this.#speechDone = true; this.#live = true; return }
     this.#voice.prepare?.(this.#coming(index))
     this.#stopVoice = this.#voice.speak(text, {
@@ -321,7 +323,7 @@ export class LecturePlayer {
     const waiting = this.#phase === 'guessing' ? this.#order[this.#active] : undefined
     const next = waiting ?? this.#order[this.#shown]
     const flows = next !== undefined && next.part === this.#order[this.#active]?.part
-    return [...this.#sentences.slice(index + 1), ...(flows ? sentencesOf((waiting ? undefined : this.#inviteAt(this.#shown)) ?? next.step.say) : [])].slice(0, 2)
+    return [...this.#sentences.slice(index + 1), ...(flows ? linesOf((waiting ? undefined : this.#inviteAt(this.#shown)) ?? next.step.say) : [])].slice(0, 2).map(({ aloud }) => aloud)
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
@@ -373,15 +375,15 @@ export class LecturePlayer {
 
   /** 这一步已经说到第几个字。引擎报的位置优先，没报就按时间估。 */
   #spoken(): number {
-    const before = this.#sentences.slice(0, this.#sentence).join('').length
-    const text = this.#sentences[this.#sentence] ?? ''
+    const before = aloudLength(this.#sentences.slice(0, this.#sentence))
+    const text = this.#sentences[this.#sentence]?.aloud ?? ''
     const guess = text.length * Math.min(1, this.#sentenceMs / speechMs(text, this.#rate))
     return before + (this.#heard > 0 ? this.#heard : guess)
   }
 
   #snapshot(): PlayerView {
     const next = this.#order[this.#shown]
-    const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence] ?? '')
+    const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
       phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption,
       hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,

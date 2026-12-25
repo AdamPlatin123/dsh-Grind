@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { joined } from '../../../model/lecture/cut.js'
 import { gapsOf, lastHeard, openRetell, TELL_LENGTH, TELL_LINES } from '../../../model/lecture/retell.js'
 import type { Gap, HeardRetell } from '../../../model/lecture/retell.js'
+import { aloudOf, shownOf } from '../../../model/lecture/said.js'
+import type { Sentence } from '../../../model/lecture/said.js'
 import { stepKey } from '../../../model/lecture/types.js'
 import type { Circled, LectureView, Retell, ToldLine } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
@@ -66,14 +68,14 @@ export interface RetellSide {
 }
 
 /** 导师讲这样东西时说过的话：画它的那一步，和后来在它身上动的几步。 */
-export function saysAbout({ segments }: LectureView, at: string): string[] {
+export function saysAbout({ segments }: LectureView, at: string): Sentence[] {
   const [id, step] = at.split(':')
   const segment = segments.find((one) => one.id === id)
   const made = segment?.steps[Number(step)]
   if (!segment || !made) return []
   const target = made.do && 'id' in made.do ? made.do.id : undefined
   const more = target === undefined ? [] : segment.steps.slice(Number(step) + 1).filter(({ do: action }) => action && 'target' in action && action.target === target)
-  return [made, ...more].map(({ say }) => say).filter(Boolean).slice(0, 4)
+  return [made, ...more].map(({ say }) => ({ text: shownOf(say), aloud: aloudOf(say) })).filter(({ text }) => text).slice(0, 4)
 }
 /** 换他来讲时，白板先翻到第一张图那里：指着图讲最好讲。导师讲错了、整张划掉的不算。 */
 function firstPicture({ segments }: LectureView): string | undefined {
@@ -183,7 +185,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
     seen.current = heardNo
     hush()
     if (gaps[0]) pick(gaps[0])
-    quiet.current = speak(last.back.say, () => undefined)
+    quiet.current = speak(aloudOf(last.back.say), () => undefined)
   }, [heardNo])
 
   if (!api.retell || !lecture) return undefined
@@ -262,8 +264,8 @@ export function useRetell({ api, act, lecture, running, speak }: {
       const next = (i: number): void => {
         const saying = says[i]
         if (saying === undefined) { hush(); return }
-        setHearing({ id: gap.id, saying })
-        quiet.current = speak(saying, () => next(i + 1))
+        setHearing({ id: gap.id, saying: saying.text })
+        quiet.current = speak(saying.aloud, () => next(i + 1))
       }
       next(0)
     },

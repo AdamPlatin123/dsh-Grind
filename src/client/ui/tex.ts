@@ -18,7 +18,20 @@ function hostDressed(): boolean {
   return dressed
 }
 
+/** 浏览器自己排 (−2, 0) 时，把负号当成减号，两边都空一格。把「−2」圈成一组就贴紧了。 */
+const tight = (source: string): string => source.replace(/(?<!\\)([(,]\s*)-(\d+(?:\.\d+)?|[a-zA-Z])/g, '$1{-$2}')
+
+/**
+ * DSH 0.3 带的 KaTeX 比我们新，把这些样式名都加了 `katex-` 开头。名字对不上，上标下标就不会缩小。
+ * 两个名字都写上，新旧 DSH 都认。
+ */
+const RENAMED = new Set(['accent', 'base', 'fix', 'hbox', 'hdashline', 'hline', 'inner', 'newline', 'overlay', 'overline', 'root', 'rule', 'sizing', 'smash', 'sout', 'stretchy', 'strut', 'tag', 'thinbox', 'underline', 'vbox'])
+export const bothNames = (html: string): string => html.replace(/ class="([^"]*)"/g, (_, names: string) =>
+  ` class="${names.split(' ').flatMap((name) => (RENAMED.has(name) ? [name, `katex-${name}`] : [name])).join(' ')}"`)
+
 /** 写错的公式原样显示，不会让整页出错。 */
 export function tex(source: string, display = false): string {
-  return katex.renderToString(source, { displayMode: display, output: hostDressed() ? 'htmlAndMathml' : 'mathml', throwOnError: false, strict: 'ignore', trust: false })
+  const styled = hostDressed()
+  const html = katex.renderToString(styled ? source : tight(source), { displayMode: display, output: styled ? 'htmlAndMathml' : 'mathml', throwOnError: false, strict: 'ignore', trust: false })
+  return styled ? bothNames(html) : html
 }

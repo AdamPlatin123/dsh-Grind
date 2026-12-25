@@ -169,8 +169,8 @@ describe('导师听完', () => {
     expect(document.querySelectorAll('.dt2-wb-tell .dt2-btn-accent')).toHaveLength(1)
   })
   it('回去听这里：把导师当时讲这一处的几句再念一遍', async () => {
-    expect(saysAbout(view, 's1:1')).toEqual(['掉得最猛。', '看右边这一段，越来越平。'])
-    expect(saysAbout(view, 's1:0')).toEqual(['一杯茶。'])
+    expect(saysAbout(view, 's1:1')).toEqual([{ text: '掉得最猛。', aloud: '掉得最猛。' }, { text: '看右边这一段，越来越平。', aloud: '看右边这一段，越来越平。' }])
+    expect(saysAbout(view, 's1:0')).toEqual([{ text: '一杯茶。', aloud: '一杯茶。' }])
     expect(saysAbout(view, 's9:0')).toEqual([])
     await open()
     await press('retell'); await tell('最后变成 0 度', '这叫指数衰减'); await mark(ROUND_1)
