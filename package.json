@@ -1,6 +1,6 @@
 {
-  "name": "dsh-diagnostic-tutor",
-  "version": "2.0.0-beta.1",
+  "name": "dsh-grind",
+  "version": "2.0.0-beta.2",
   "description": "A learning plugin for DeepSeek Harness: a tutor plans a route with you, teaches on a whiteboard you can interrupt, and quizzes you afterwards.",
   "repository": {
     "type": "git",

@@ -5,7 +5,7 @@
     "namespace": "senmuuuu",
     "name": "diagnostic-tutor",
     "coordinate": "senmuuuu/diagnostic-tutor",
-    "packageName": "dsh-diagnostic-tutor"
+    "packageName": "dsh-grind"
   },
   "names": {
     "pluginNames": [

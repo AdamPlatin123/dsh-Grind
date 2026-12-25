@@ -57,7 +57,7 @@ export default defineConfig([
     deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
     outputOptions: {
       entryFileNames: 'client.js',
-      banner: "window.__ModuleLoader__.load({ id: 'dsh-diagnostic-tutor', factory: (require) => {",
+      banner: "window.__ModuleLoader__.load({ id: 'dsh-grind', factory: (require) => {",
       footer: 'return module.exports; } });',
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
