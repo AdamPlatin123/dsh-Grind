@@ -5,7 +5,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import { useRef, useState } from 'react'
 
-import { GUESS_POINTS, guessXs, judge, verdictText } from '../../../model/lecture/guess.js'
+import { GUESS_POINTS, guessXs, nailed, verdictText } from '../../../model/lecture/guess.js'
 import type { GuessAction } from '../../../model/lecture/guess.js'
 import type { PlotLayout } from '../../../model/lecture/layout.js'
 import type { Guess, PlotAction } from '../../../model/lecture/types.js'
@@ -32,13 +32,15 @@ export function useTrying(turn: Turn): readonly [trying: boolean, start: () => v
   return [turn.waiting && (started || trying === 'try'), () => setStarted(true)]
 }
 
-export function TurnBar({ invite, turn, trying, ready, touched, onStart, onReset, onReveal }: {
+export function TurnBar({ invite, turn, trying, ready, touched, onStart, onReset, onReveal, children }: {
   /** 导师的那句邀请。念过就没了，所以写在图下面。 */
   readonly invite: string | undefined
   readonly turn: Turn; readonly trying: boolean
   /** 都猜完了，可以看真的。 */
   readonly ready: boolean; readonly touched: boolean
   readonly onStart: () => void; readonly onReset: () => void; readonly onReveal: () => void
+  /** 怎么动手，或者几个选项：放在问题和按钮中间。 */
+  readonly children?: ReactNode
 }): ReactNode {
   const copy = useText()
   const [always, setAlways] = useState(false)
@@ -63,6 +65,7 @@ export function TurnBar({ invite, turn, trying, ready, touched, onStart, onReset
   return (
     <div className="dt2-wb-turn" data-dt2-wb-turn="try">
       <p className="dt2-wb-invite">{invite}</p>
+      {children}
       <div className="dt2-wb-turn-ways">
         <button type="button" className={ready ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-wb-act="reveal" disabled={!ready} onClick={onReveal}>{copy.reveal}</button>
         {touched && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="redo-guess" onClick={onReset}>{copy.redoGuess}</button>}
@@ -82,7 +85,7 @@ export function TurnNote({ action, turn, label }: { readonly action: GuessAction
   return (
     <div className="dt2-wb-turn dt2-wb-turn-note" data-dt2-wb-turn="done">
       <p><b>{label}</b>{what}</p>
-      {onAsk && judge(action, guess).kind !== 'close' && <button type="button" className="dt2-btn-link" data-dt2-wb-act="why-mine" onClick={() => onAsk(copy.askMine(what))}><Icon name="hand" size={15} />{copy.aboutMine}</button>}
+      {onAsk && !nailed(action, guess) && <button type="button" className="dt2-btn-link" data-dt2-wb-act="why-mine" onClick={() => onAsk(copy.askMine(what))}><Icon name="hand" size={15} />{copy.aboutMine}</button>}
     </div>
   )
 }

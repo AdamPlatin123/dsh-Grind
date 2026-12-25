@@ -15,6 +15,13 @@ const vectorFields = {
 }
 /** 请学习者先猜的一句话，会念出来。 */
 const Invite = z.string().trim().min(1).max(90)
+const Show = z.array(z.enum(['angle', 'pairs', 'charge'])).max(3)
+const Wire = z.enum(['series', 'parallel'])
+const Volts = z.number().min(1).max(24)
+/** 拧下来的灯，从 1 数起。 */
+const Out = z.array(z.number().int().min(1).max(3)).max(3)
+const Stuff = z.enum(['air', 'water', 'ice', 'glass', 'diamond'])
+const Angle = z.number().min(0).max(85)
 const Cell = z.string().trim().max(60)
 /** 行号、列号，从 1 数起。 */
 const Nth = z.number().int().min(1).max(12)
@@ -44,6 +51,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
   z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
+  z.strictObject({ type: z.literal('molecule'), id: Id, formula: z.enum(['H2O', 'CO2', 'H2S', 'SO2', 'NO2', 'O3']), show: Show.optional(), label: Label.optional(), guess: Invite.optional() }),
+  z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
+  z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),
+  z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
 ]) satisfies z.ZodType<Action>
 

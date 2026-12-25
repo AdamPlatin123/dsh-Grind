@@ -1,7 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AreaAction, AskAction, BarsAction, CrossAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
-  PictureAction, PlaneAction, PlotAction, PointAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
+  Action, AdjustAction, AreaAction, AskAction, BarsAction, CircuitAction, CrossAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
+  MoleculeAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
@@ -18,6 +18,9 @@ type Made =
   | { readonly kind: 'bars'; readonly beat: number; readonly action: BarsAction }
   | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
   | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
+  | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
@@ -51,6 +54,10 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(action.id, 'curve') }; break
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(action.id, 'vector', 'transform') }; break
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
+      case 'molecule': item = { kind: 'molecule', beat, action, moves: [] }; break
+      case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
+      case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
+      case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
       case 'mark': if (target?.kind === 'write') target.marks.push({ action, beat }); break
       case 'cross':

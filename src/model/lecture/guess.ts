@@ -1,17 +1,20 @@
 /**
- * 先猜再讲：学习者先画一笔、拖几根柱子，再和真的比。
+ * 先猜再讲：学习者先画一笔、拖几根柱子、动一动活模型，再和真的比。
  * 差在哪由程序算，说法也由程序写，所以马上就能说，不用等导师，也不会说错。不打分，只说事实。
  */
 import { compileExpr } from './expr.js'
 import { plainMath } from './ink.js'
+import { checkLiveGuess, isLive, liveFits, sayLive } from './live.js'
+import type { LiveAction } from './live.js'
 import type { Action, BarsAction, Guess, Locale, PlotAction } from './types.js'
 
 /** 一条曲线记成横轴上等距的这么多个高度。 */
 export const GUESS_POINTS = 41
-export type GuessAction = PlotAction | BarsAction
+type Drawn = PlotAction | BarsAction
+export type GuessAction = Drawn | LiveAction
 
 /** 这一步画之前可以先猜，就给出导师的那句邀请。 */
-export const inviteOf = (action: Action | undefined): string | undefined => (action?.type === 'plot' || action?.type === 'bars' ? action.guess : undefined)
+export const inviteOf = (action: Action | undefined): string | undefined => (action?.type === 'plot' || action?.type === 'bars' || isLive(action) ? action.guess : undefined)
 
 export const guessXs = ({ xMin, xMax }: Pick<PlotAction, 'xMin' | 'xMax'>): number[] => Array.from({ length: GUESS_POINTS }, (_, i) => xMin + ((xMax - xMin) * i) / (GUESS_POINTS - 1))
 
@@ -32,7 +35,7 @@ export function barsStep(action: Pick<BarsAction, 'items'>): number {
 
 /** 收到的这份猜测对不对得上这张图。 */
 export const guessFits = (action: Action | undefined, guess: readonly number[]): boolean =>
-  inviteOf(action) !== undefined && guess.every(Number.isFinite) && guess.length === (action!.type === 'bars' ? (action as BarsAction).items.length : GUESS_POINTS)
+  inviteOf(action) !== undefined && guess.every(Number.isFinite) && (isLive(action) ? liveFits(action, guess) : guess.length === (action!.type === 'bars' ? (action as BarsAction).items.length : GUESS_POINTS))
 
 export type Verdict =
   | { readonly kind: 'close' }
@@ -88,13 +91,17 @@ function judgeBars({ items }: BarsAction, guess: readonly number[]): Verdict {
   return { kind: 'bar', index, drew, real, flipped: (drew - first) * (real - first) < 0 && Math.abs(real - first) > most * 0.05 }
 }
 
-export const judge = (action: GuessAction, guess: readonly number[]): Verdict => (action.type === 'plot' ? judgeCurve(action, guess) : judgeBars(action, guess))
+export const judge = (action: Drawn, guess: readonly number[]): Verdict => (action.type === 'plot' ? judgeCurve(action, guess) : judgeBars(action, guess))
+
+/** 猜中了，或者差得不多。 */
+export const nailed = (action: GuessAction, guess: readonly number[]): boolean => (isLive(action) ? sayLive(action, guess, 'en').close : judge(action, guess).kind === 'close')
 
 const short = (value: number): string => String(Number(value.toFixed(Math.abs(value) < 10 ? 2 : Math.abs(value) < 100 ? 1 : 0)) + 0)
 
 /** 说给学习者听的一两句话：念出来，也写在图下面。英文那份还会给导师看。 */
 export function verdictText(action: GuessAction, guess: Guess, locale: Locale): string {
   if (guess === null) return ''
+  if (isLive(action)) return sayLive(action, guess, locale).text
   const zh = locale === 'zh'
   const verdict = judge(action, guess)
   switch (verdict.kind) {
@@ -135,6 +142,7 @@ export function checkGuess(action: GuessAction, at: { readonly lesson: boolean; 
   if (at.index === 0) return 'a guess needs a step before it that sets the scene without giving the answer away'
   if (at.used) return 'only one guess per part; keep the one where a wrong first idea is most likely'
   if (/[$\\`]|\*\*/.test(guess)) return 'guess is read aloud: write plain spoken words, no $, \\, ` or **'
+  if (isLive(action)) return checkLiveGuess(action)
   if (action.type === 'plot') {
     if (/=/.test(label) || bare(label).includes(bare(action.fn))) return 'the label is visible while the learner draws and gives the curve away; name what it shows instead of the formula'
     try { if (!guessXs(action).map(compileExpr(action.fn)).every(Number.isFinite)) return 'a guess needs a curve that has a value everywhere between xMin and xMax' } catch { return null }

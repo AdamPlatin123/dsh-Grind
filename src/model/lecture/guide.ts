@@ -1,6 +1,8 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
 import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { adjusted, factsOf, isLive } from './live.js'
+import type { LiveAction } from './live.js'
 import type { LectureView, Segment } from './types.js'
 
 export interface Progress {
@@ -95,7 +97,14 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const actions = segments.filter((segment) => !segment.dropped).flatMap((segment) => segment.steps.flatMap(({ do: action }) => action ?? []))
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  // 活模型记的是动过以后的样子，数是程序算的
+  const live = new Map<string, LiveAction>()
+  for (const action of actions) {
+    if (isLive(action)) live.set(action.id, action)
+    const target = action.type === 'adjust' ? live.get(action.target) : undefined
+    if (action.type === 'adjust' && target) live.set(target.id, adjusted(target, action))
+  }
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,

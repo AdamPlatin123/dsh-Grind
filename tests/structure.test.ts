@@ -50,7 +50,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
 const DEFAULT_CAP = 400
 
 /** 浏览器端可以直接用的纯函数文件。它们自己不带 zod，也不从别的文件间接带进来。 */
-const CLIENT_MODEL_FILES = ['text', 'done', 'graph', 'lecture/types', 'lecture/timing', 'lecture/ink', 'lecture/layout', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'course/types', 'course/units']
+const CLIENT_MODEL_FILES = ['text', 'done', 'graph', 'lecture/types', 'lecture/timing', 'lecture/ink', 'lecture/layout', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'lecture/live', 'lecture/molecule', 'lecture/circuit', 'lecture/ray', 'course/types', 'course/units']
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []

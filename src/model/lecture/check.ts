@@ -7,6 +7,7 @@ import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
 import { checkGuess, inviteOf } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
 import type { Action, Segment, SegmentKind, Step } from './types.js'
@@ -26,11 +27,19 @@ export interface CheckInput {
 }
 export interface Issue { readonly step: number; readonly message: string }
 
+/** 上板的记下来；活模型被动过以后，记的是动过的样子。 */
+function noteElement(known: Map<string, Element>, action: Action | undefined): void {
+  if (!action) return
+  if ('id' in action) known.set(action.id, action)
+  const target = action.type === 'adjust' ? known.get(action.target) : undefined
+  if (action.type === 'adjust' && isLive(target)) known.set(target.id, adjusted(target, action))
+}
+
 export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Map<string, Element> {
   const out = new Map<string, Element>()
   for (const segment of segments) {
     if (segment.dropped) continue
-    for (const { do: action } of segment.steps) if (action && 'id' in action) out.set(action.id, action)
+    for (const { do: action } of segment.steps) noteElement(out, action)
   }
   return out
 }
@@ -192,6 +201,13 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'bars': if (action.items.some(({ value }) => value < 0)) issues.push('bars cannot be negative; use a plot or a table'); break
     case 'timeline': action.events.forEach(({ what }) => typeset(what)); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
+    case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
+    case 'adjust': {
+      const target = known.get(action.target)
+      if (isLive(target)) issues.push(...checkAdjust(target, action))
+      else issues.push(`target "${action.target}" is not a molecule, circuit or ray on the board yet; available: ${listed([...known.values()].filter(isLive).map(({ id }) => id))}`)
+      break
+    }
     case 'ask': typeset([action.question, ...(action.options ?? [])].join('\n')); break
   }
   return issues
@@ -216,10 +232,15 @@ export function checkSteps(input: CheckInput): Issue[] {
       guessed = true
     }
     const found = checkAction(action, known, input, planes)
+    if (found.length === 0) {
+      const model = action.type === 'adjust' ? known.get(action.target) : action
+      const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], say) : null
+      if (problem !== null) found.push(problem)
+    }
     noteVector(planes, action)
     issues.push(...found.map((message) => ({ step, message })))
     // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
-    if ('id' in action && !known.has(action.id)) known.set(action.id, action)
+    if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
   })
   // 光说不画、或者整段只写了一样东西，学习者面前就是一块空板子
   if (kind === 'lesson' && steps.length >= 5) {
@@ -251,7 +272,7 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
       else action = { ...(action as GuessAction), guess: undefined }
     }
     if (action) noteVector(planes, action)
-    if (action && 'id' in action) known.set(action.id, action)
+    noteElement(known, action)
     if (say || action) kept.push({ say: say || '…', ...(action ? { do: action } : {}) })
   })
   return { steps: kept, dropped }

@@ -140,6 +140,47 @@ export const BOARD_STYLES = `
 .dt2-wb-figure .dt2-wb-draw-hint { text-anchor: middle; fill: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13.5px; pointer-events: none; }
 .dt2-wb-draw rect { fill: transparent; cursor: crosshair; touch-action: none; outline: none; } .dt2-wb-draw rect:focus-visible { stroke: var(--dt2-accent); stroke-width: 2; }
 
+/* 活模型：分子、电路、光线 */
+.dt2-wb-live { --metal: #4a546b; } body[data-ds-dark-theme] .dt2-wb-live { --metal: #75819c; }
+.dt2-wb-figure :is(.dt2-wb-live-title, .dt2-wb-angle text, .dt2-wb-sign text, .dt2-wb-lamp-name, .dt2-wb-stuff-name, .dt2-wb-normal-name, .dt2-wb-battery text) { font-family: var(--dsw-font-family, system-ui); } .dt2-wb-figure .dt2-wb-live-title { font-weight: 600; fill: var(--dt2-text); font-size: 15px; }
+.dt2-wb-live .dt2-wb-grab { stroke: var(--dt2-accent); stroke-width: 3; stroke-opacity: 0; transition: stroke-opacity 160ms; } .dt2-wb-live .dt2-wb-grab:is(:hover, :focus-visible, :active) { fill-opacity: 0; stroke-opacity: 0.5; }
+.dt2-wb-live-note { max-width: 40em; margin: 8px auto 0; color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.6; text-align: center; text-wrap: balance; } .dt2-wb-live-note b { color: var(--dt2-text); font-weight: 600; }
+.dt2-wb-shows { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.dt2-wb-show { min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-muted); font: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
+.dt2-wb-show:hover { background: var(--dt2-press); color: var(--dt2-text); } .dt2-wb-show[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; } .dt2-wb-show:active { transform: scale(0.97); }
+.dt2-wb-atom { --el: #8b93a3; --sym: #ffffff; } .dt2-wb-atom[data-el="O"] { --el: #e2583e; } .dt2-wb-atom[data-el="H"] { --el: #e9edf5; --sym: #46506a; } .dt2-wb-atom[data-el="C"] { --el: #56607a; } .dt2-wb-atom[data-el="N"] { --el: #4a78e0; } .dt2-wb-atom[data-el="S"] { --el: #f2cb3d; --sym: #5a4500; }
+.dt2-wb-atom circle { fill: var(--el); stroke: color-mix(in srgb, var(--el) 78%, #1c2540); stroke-width: 1.4; } .dt2-wb-atom-shade { fill: #1c2540; opacity: 0.11; } .dt2-wb-atom-shine { fill: #ffffff; opacity: 0.55; }
+.dt2-wb-figure .dt2-wb-atom text { text-anchor: middle; fill: var(--sym); font-family: var(--dsw-font-family, system-ui); font-weight: 700; }
+.dt2-wb-bond { fill: none; stroke: color-mix(in srgb, var(--dt2-text) 34%, var(--dt2-raised)); stroke-linecap: round; } .dt2-wb-bond[data-half] { stroke-linecap: butt; }
+.dt2-wb-orbit { fill: none; stroke: var(--mine); stroke-opacity: 0.55; stroke-width: 1.6; stroke-dasharray: 2 7; stroke-linecap: round; transition: opacity 240ms; }
+.dt2-wb-was :is(circle, path) { fill: none; stroke: var(--mine); stroke-width: 2; stroke-dasharray: 5 5; stroke-linecap: round; } .dt2-wb-was circle { fill: var(--mine); fill-opacity: 0.1; }
+.dt2-wb-angle path { fill: none; stroke: var(--dt2-accent); stroke-width: 2.4; stroke-linecap: round; } .dt2-wb-figure .dt2-wb-angle text { text-anchor: middle; fill: var(--dt2-accent-ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 5px; stroke-linejoin: round; }
+.dt2-wb-lobe { animation: dt2-wb-in 320ms var(--dt2-out); } .dt2-wb-lobe ellipse { fill: var(--dt2-plum-tint); stroke: var(--dt2-plum); stroke-width: 1.4; } .dt2-wb-lobe circle { fill: var(--dt2-plum); }
+@keyframes dt2-wb-in { from { opacity: 0; } }
+.dt2-wb-sign { animation: dt2-wb-in 320ms var(--dt2-out); } .dt2-wb-figure .dt2-wb-sign text { text-anchor: middle; font-size: 16px; font-weight: 700; fill: var(--dt2-coral-ink); } .dt2-wb-figure .dt2-wb-sign [data-sign="δ−"] { fill: var(--dt2-accent-ink); }
+.dt2-wb-wire { fill: none; stroke: color-mix(in srgb, var(--dt2-text) 30%, var(--dt2-raised)); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.dt2-wb-flow { fill: none; stroke: var(--dt2-accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0.1 17.9; animation: dt2-wb-flow 1s linear infinite; } @keyframes dt2-wb-flow { to { stroke-dashoffset: -18; } }
+@media (prefers-reduced-motion: reduce) { .dt2-wb-flow { animation: none; } }
+.dt2-wb-bulb { transition: transform 420ms var(--dt2-spring); } .dt2-wb-bulb[data-out] { transform: translate(16px, -20px) rotate(24deg); }
+.dt2-wb-glass { fill: color-mix(in srgb, var(--dt2-accent) 7%, var(--dt2-raised)); stroke: color-mix(in srgb, var(--dt2-text) 46%, var(--dt2-raised)); stroke-width: 1.8; } .dt2-wb-lit { fill: #ffd23f; stroke: #e5a800; stroke-width: 1.8; } .dt2-wb-lit, .dt2-wb-halo { transition: opacity 300ms; }
+.dt2-wb-filament { fill: none; stroke: color-mix(in srgb, var(--dt2-text) 60%, transparent); stroke-width: 1.6; stroke-linejoin: round; } .dt2-wb-screw { fill: #a9b0bf; } .dt2-wb-socket { fill: var(--metal); }
+[data-mine] > .dt2-wb-bulb .dt2-wb-glass { stroke: var(--mine); stroke-width: 2.4; stroke-dasharray: 5 4; }
+.dt2-wb-figure .dt2-wb-unknown { text-anchor: middle; fill: var(--dt2-amber-ink); font-family: var(--dsw-font-family, system-ui); font-size: 20px; font-weight: 700; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 6px; }
+.dt2-wb-figure .dt2-wb-lamp-name { font-size: 13.5px; font-weight: 600; } .dt2-wb-amps { fill: var(--dt2-accent-ink); font-variant-numeric: tabular-nums; }
+.dt2-wb-battery rect { fill: var(--metal); } .dt2-wb-battery path { fill: #dd8a2f; } .dt2-wb-figure .dt2-wb-battery text { text-anchor: middle; fill: #ffffff; font-weight: 700; font-size: 15px; } .dt2-wb-figure .dt2-wb-battery .dt2-wb-volts { font-size: 13px; font-variant-numeric: tabular-nums; }
+.dt2-wb-switch path { fill: none; stroke: color-mix(in srgb, var(--dt2-text) 62%, var(--dt2-raised)); stroke-width: 5; stroke-linecap: round; transform-origin: -22px 0; transform: rotate(-32deg); transition: transform 260ms var(--dt2-spring); } .dt2-wb-switch[data-closed] path { transform: none; } .dt2-wb-switch circle { fill: var(--metal); }
+.dt2-wb-press { fill: var(--dt2-text); fill-opacity: 0; cursor: pointer; transition: fill-opacity 160ms; } .dt2-wb-press:is(:hover, :focus-visible) { fill-opacity: 0.07; outline: none; }
+.dt2-wb-levels { display: flex; flex-direction: column; align-items: center; gap: 8px; } .dt2-wb-levels p { margin: 0; color: var(--dt2-muted); font-size: 13px; }
+.dt2-wb-levels > div { display: flex; align-items: center; gap: 6px; } .dt2-wb-levels b { min-width: 3em; font-weight: 600; }
+.dt2-wb-levels button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; cursor: pointer; transition: background 160ms; } .dt2-wb-levels button:hover { background: var(--dt2-press); } .dt2-wb-levels button[aria-checked="true"] { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); box-shadow: inset 0 0 0 1.5px var(--mine); font-weight: 600; }
+.dt2-wb-stuff-fill { --in: transparent; fill: color-mix(in srgb, var(--in) 20%, var(--dt2-raised)); transition: fill 260ms; } .dt2-wb-stuff-fill[data-stuff="water"] { --in: #18a7b5; } .dt2-wb-stuff-fill[data-stuff="ice"] { --in: #86c5ee; } .dt2-wb-stuff-fill[data-stuff="glass"] { --in: #4fae86; } .dt2-wb-stuff-fill[data-stuff="diamond"] { --in: #9a7ff0; } .dt2-wb-stuff-fill[data-stuff="air"] { fill: var(--dt2-raised); }
+.dt2-wb-surface { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.38; stroke-width: 1.6; } .dt2-wb-normal { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.34; stroke-width: 1.6; stroke-dasharray: 6 6; }
+.dt2-wb-figure .dt2-wb-stuff-name { font-size: 13.5px; font-weight: 600; } .dt2-wb-stuff-name tspan { fill: var(--dt2-muted); font-size: 12px; font-weight: 400; } .dt2-wb-figure .dt2-wb-normal-name { font-size: 12px; fill: var(--dt2-muted); }
+.dt2-wb-beam { fill: none; stroke: var(--dt2-accent); stroke-width: 4; stroke-linecap: round; } .dt2-wb-beam-soft { fill: none; stroke: var(--dt2-accent); stroke-opacity: 0.16; stroke-width: 13; stroke-linecap: round; } .dt2-wb-beam-tip { fill: none; stroke: var(--dt2-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.dt2-wb-laser rect { fill: var(--metal); } .dt2-wb-laser rect + rect { fill: var(--dt2-accent); } .dt2-wb-laser circle { fill: #ffffff; opacity: 0.85; }
+.dt2-wb-aim { fill: transparent; cursor: crosshair; touch-action: none; outline: none; }
+.dt2-wb-ray-ends { display: inline-flex; align-items: center; gap: 7px; } .dt2-wb-stuff { min-height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-weight: 600; cursor: pointer; }
+
 /* 推导、表格、条形图、时间线 */
 .dt2-wb-derive, .dt2-wb-timeline, .dt2-wb-bars ul { margin: 0; padding: 0; list-style: none; }
 .dt2-wb-derive { display: flex; flex-direction: column; gap: 6px; }

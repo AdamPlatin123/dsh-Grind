@@ -78,4 +78,23 @@ const PHOTO = [
     { say: '按时间排一下。', do: { type: 'timeline', id: 'l1', events: [{ when: '前 246', what: '开始修陵墓' }, { when: '前 210', what: '秦始皇去世' }, { when: '1974', what: '农民打井时发现' }] } },
   ], 2),
 ]
-export const BOARDS: Readonly<Record<string, Segment[]>> = { photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }
+const LIVE = [
+  board('水分子长什么样', [
+    { say: '水分子只有三个原子，两个氢各自连着氧。', do: { type: 'write', id: 'n1', text: '- 一个**氧**（O）\n- 两个**氢**（H）' } },
+    { say: '两个氢没有站成一条直线，中间的夹角是 104.5 度。', do: { type: 'molecule', id: 'water', formula: 'H2O', guess: '两个氢原子会站在氧的哪边？你来摆摆看。' } },
+    { say: '挤它们的是这两团没成键的电子。', do: { type: 'adjust', target: 'water', show: ['angle', 'pairs'] } },
+    { say: '二氧化碳就是直的。', do: { type: 'molecule', id: 'co2', formula: 'CO2', show: ['angle', 'charge'] } },
+  ]),
+  board('两个灯泡会多亮', [
+    { say: '先只接一个灯泡。', do: { type: 'circuit', id: 'one', wiring: 'series', volts: 6, ohms: [20], label: '只接一个灯泡' } },
+    { say: '两个串在一条路上，电流只剩一半，都暗了。', do: { type: 'circuit', id: 'two', wiring: 'series', volts: 6, ohms: [20, 20], label: '两个灯泡', guess: '再串进来一个一样的，它们会多亮？' } },
+    { say: '换成并联就又亮回来了。', do: { type: 'adjust', target: 'two', wiring: 'parallel' } },
+  ], 2),
+  board('光进水里会拐弯', [
+    { say: '吸管插进水里，看着像折了。', do: { type: 'write', id: 'n2', text: '吸管没断，是**光拐了弯**' } },
+    { say: '光一进水就往虚线那边靠。', do: { type: 'ray', id: 'ray', from: 'air', to: 'water', angle: 50, guess: '一束光斜着射进水里，进去以后它会往哪走？' } },
+    { say: '从水里往外照，太斜了就出不去。', do: { type: 'adjust', target: 'ray', from: 'water', to: 'air', angle: 60 } },
+  ], 3),
+]
+
+export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }

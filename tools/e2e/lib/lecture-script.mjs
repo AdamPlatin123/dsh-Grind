@@ -13,7 +13,7 @@ export const LESSON = [
   },
   {
     kind: 'lesson', title: '换个例子：沿着曲线往低处走', last: true, steps: [
-      { say: '接着看函数图像。这次算的是 x 的平方减去两倍的 x，再加二。' },
+      { say: '换个例子。从水里往外照一束光，太斜了就出不去。这条光路是算出来的，下面这条曲线也是：x 的平方减去两倍的 x，再加二。', do: { type: 'ray', id: 'beam', from: 'water', to: 'air', angle: 60 } },
       { say: '它先往下走，到最低点以后又往上翻。我们想找到这个最低点。', do: { type: 'plot', id: 'loss', fn: 'x^2 - 2*x + 2', xMin: -2, xMax: 4, label: '算出来的数', guess: 'x 从负二走到四，你觉得它会怎么变？先画一笔。' } },
       { say: '先随便站在一个地方，比如三点五。', do: { type: 'point', target: 'loss', x: 3.5, label: '起点' } },
       { say: '这里的坡很陡，所以往左迈一大步。', do: { type: 'point', target: 'loss', x: 2, label: '第 1 步' } },

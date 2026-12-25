@@ -55,6 +55,11 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'bars': return clamp(action.items.length * 300, 900, 2200)
     case 'timeline': return clamp(spokenMs * 0.8, action.events.length * 400, action.events.length * 1600)
     case 'picture': return 900
+    case 'molecule': return 1500
+    case 'circuit': return 1600
+    case 'ray': return 1700
+    // 角度慢慢转过去，才看得见光是怎么跟着拐的
+    case 'adjust': return action.angle === undefined ? 1100 : 2400
     case 'ask': return 250
   }
 }

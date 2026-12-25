@@ -12,14 +12,17 @@ import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
+import { CircuitCard } from './circuit.js'
 import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
 import type { Turn } from './guess.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
+import { MoleculeCard } from './molecule.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { RayCard } from './ray.js'
 import { WriteCard } from './write.js'
 
 export interface BoardProps extends EndProps {
@@ -47,9 +50,9 @@ const SPLIT_GAP = 44
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
-const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane'])
+const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。 */
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
@@ -138,6 +141,9 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'bars': return <BarsCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'timeline': return <TimelineCard item={item} player={player} />
       case 'picture': return <PictureCard item={item} player={player} />
+      case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }

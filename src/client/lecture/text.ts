@@ -1,4 +1,5 @@
 /** 白板讲课的界面文字，中英各一份。语言和插件其余部分共用一个开关（`../text.ts`）。 */
+import { liveEn, liveZh } from './live-text.js'
 import { getLocale, useLocale } from '../text.js'
 
 const zh = {
@@ -34,6 +35,7 @@ const zh = {
   noVoice: '现在用不了语音，先用字幕讲。', follow: '回到正在讲的地方',
   part: (n: number, step: number, total: number) => `第 ${n} 段 ${step}/${total}`, failed: '没有成功，请再试一次。', loadFailed: '白板没打开', loadFailedHint: '讲过的内容都还在，再试一次就好。', retry: '重试',
   card: (title: string) => `写在白板上了：${title}`, cardAnswer: (title: string) => `在白板上回答你：${title}`, cardFix: (title: string) => `在白板上更正了：${title}`, cardBusy: '正在写板书…', cardFailed: '这段板书写得不对，导师正在重写', openBoard: '去白板看',
+  live: liveZh,
 }
 export type Copy = typeof zh
 const en: Copy = {
@@ -69,6 +71,7 @@ const en: Copy = {
   noVoice: 'Speech is not available right now, so the lesson uses captions.', follow: 'Back to the current step',
   part: (n, step, total) => `Part ${n} ${step}/${total}`, failed: 'That did not work. Please try again.', loadFailed: 'The board did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   card: (title) => `On the board: ${title}`, cardAnswer: (title) => `Answered on the board: ${title}`, cardFix: (title) => `Corrected on the board: ${title}`, cardBusy: 'Writing on the board…', cardFailed: 'This part had mistakes; the tutor is rewriting it', openBoard: 'Open the whiteboard',
+  live: liveEn,
 }
 
 export { useLocale }

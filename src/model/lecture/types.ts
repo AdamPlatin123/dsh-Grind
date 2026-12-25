@@ -58,18 +58,37 @@ export interface PictureAction { type: 'picture'; id: string; pick: string; labe
 export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
 /** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
 export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string }
+/** 活模型：角度、亮暗、折射都由程序按真实规律算，导师只管挑哪一个、什么时候动它。学习者讲完也能自己动手。 */
+export type Formula = 'H2O' | 'CO2' | 'H2S' | 'SO2' | 'NO2' | 'O3'
+/** 夹角、没成键的电子、哪头偏正哪头偏负。 */
+export type MoleculeShow = 'angle' | 'pairs' | 'charge'
+export interface MoleculeAction { type: 'molecule'; id: string; formula: Formula; show?: MoleculeShow[] | undefined; label?: string | undefined; guess?: string | undefined }
+export type Wiring = 'series' | 'parallel'
+/** `ohms`：每个灯泡的电阻。`out`：一开始就拧下来的灯，从 1 数起。 */
+export interface CircuitAction { type: 'circuit'; id: string; wiring: Wiring; volts: number; ohms: number[]; out?: number[] | undefined; label?: string | undefined; guess?: string | undefined }
+export type Medium = 'air' | 'water' | 'ice' | 'glass' | 'diamond'
+/** 一束光从 `from` 射进 `to`，`angle` 是和法线的夹角。 */
+export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; angle: number; label?: string | undefined; guess?: string | undefined }
+/** 动一动画好的活模型：分子用 `show`，电路用 `wiring`、`volts`、`out`，光线用 `angle`、`from`、`to`。没提到的照旧。 */
+export interface AdjustAction {
+  type: 'adjust'; target: string
+  show?: MoleculeShow[] | undefined
+  wiring?: Wiring | undefined; volts?: number | undefined; out?: number[] | undefined
+  angle?: number | undefined; from?: Medium | undefined; to?: Medium | undefined
+}
 export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined }
 
 export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
-  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | AskAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction
+  | MoleculeAction | CircuitAction | RayAction | AdjustAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }
 
 export type Locale = 'zh' | 'en'
-/** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长。null 是选了直接听。 */
+/** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
 export type Guess = readonly number[] | null
 export type SegmentKind = 'lesson' | 'answer'
 
