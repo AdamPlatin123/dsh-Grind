@@ -1,0 +1,167 @@
+<p align="center">
+  <img src="docs/readme/banner-en.webp" width="100%" alt="Grind: to keep at it. Say what you want to learn. A tutor draws it out for you on a whiteboard.">
+</p>
+
+<p align="center">
+  <b>A whiteboard tutor for DeepSeek Harness</b><br>
+  Circle the part you don't get and ask. Then teach it back, and see on the figure where you slipped.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
+  <img src="https://img.shields.io/badge/status-beta-e8862a" alt="Beta">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="#try-it">Try it</a> · <a href="docs/guide.md">User guide (Chinese)</a> · <a href="docs/development.md">Development (Chinese)</a> · <a href="README.md">中文</a>
+</p>
+
+<p align="center">
+  <img src="docs/readme/hero-en.webp" width="880" alt="The tutor explains how coffee cools: notes, a curve, a formula. The student circles the 70 in the formula and the tutor answers about that 70.">
+</p>
+
+## Why a whiteboard
+
+Ask an AI a question and you get a wall of text. It all looks right, you close it, and it's gone. You can't even say which part lost you.
+
+Grind turns that into a lesson. The tutor draws while it talks. You circle, guess, drag things around, and explain it back at the end.
+
+|  | Asking a chatbot | With Grind |
+| --- | --- | --- |
+| **You get** | A wall of text | A whiteboard, written and drawn as it talks |
+| **When you're lost** | You find words for what you don't get | You circle it |
+| **What you do** | Keep reading | Guess, drag the figure, teach it back |
+| **What's left** | A chat log | A cheat sheet, plus questions that come back days later |
+
+## See a lesson
+
+<sub>Recorded in the plugin's real interface and trimmed. The lessons, answers, textbook and exam papers shown are prepared demo material; the sample book and papers are in Chinese.</sub>
+
+### Guess first, then see the real thing
+
+Before it draws, the tutor asks if you'd like to try. Sketch your guess, then watch the real curve appear next to it. Nothing is scored. Prefer to listen? Press "Just listen" and it carries on.
+
+<p align="center"><img src="docs/readme/guess-en.webp" width="820" alt="The student draws a straight line. The tutor draws the real curve and the gap between them is shaded."></p>
+
+### Now you teach
+
+This is the Feynman technique: explain it to someone who has never seen it, and the gaps show up by themselves.
+
+When the lesson ends, the notes are put away and only the figures and numbers stay. Point at them and talk. The tutor plays the beginner, underlines what you got right, circles what you got wrong on the figure, and tells you what you left out. Then you try again in simpler words.
+
+<p align="center"><img src="docs/readme/teach-en.webp" width="820" alt="The student points at the curve and says it ends at 0 degrees. The tutor circles the spot and notes that it stops at 20, because the room is at 20."></p>
+
+### Past papers, stacked by topic
+
+Drop in old exam papers. Every question is cut out like a slip of paper and stacked by topic, so the tallest stack is the topic that came up most. You pick which stacks to review.
+
+The counts are exactly that: counts. It never claims to know what's on the next exam.
+
+<p align="center"><img src="docs/readme/exam-en.webp" width="820" alt="22 questions from two papers, stacked into 5 topics. Opening a stack shows the original questions."></p>
+
+### Taught from your own textbook
+
+Drag in a PDF, Word file, slides or photos, and tick the chapters you want. In class, that very page sits on the board while the tutor underlines the text. Stuck on a figure in the book? Circle it.
+
+<p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two. The tutor puts that page on the board and highlights it. The student circles a figure in the book and the tutor explains it."></p>
+
+### Figures you can play with
+
+Swing the laser, unscrew a bulb, tug on an atom. How far the light bends and how much current flows are calculated by code from the actual physics, not made up by the model.
+
+<p align="center"><img src="docs/readme/live-en.webp" width="820" alt="Dragging the laser takes light from refraction to total reflection. Unscrewing one bulb kills both in series but not in parallel. The water molecule shows its electron pairs and bond angle."></p>
+
+## From one sentence to a course
+
+1. **Say what you want to learn**, and pick a pace: get it quickly, study over weeks, or review for an exam.
+2. **Answer a few multiple-choice questions**, so the tutor knows where you stand and how much time you have.
+3. **Edit the route.** Add, drop or move lessons, or just tell the tutor what to change. Nothing starts until you say so.
+4. **Take the lessons**, one at a time, with a short quiz after each.
+5. **Come back.** Questions you've answered return after 1, 3, 7, 14 and 30 days.
+
+Also in the box:
+
+- **Real photos.** A lesson on snowflakes can show you one, with its author and source.
+- **Cheat sheet.** Key points and missed questions on one page. Cover the answers to test yourself.
+- **Share a lesson.** Save it as a single web page. The other person needs no install and no connection.
+- **"Is this wrong?"** Press it, and the tutor checks its own work. If it was wrong, it crosses it out and rewrites it.
+- **Start from anywhere.** Turn a chat answer or a file you have open into a course.
+
+The interface comes in English and Chinese.
+
+## Try it
+
+About two minutes, no commands. You need [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) `0.3.0-rc.2` or later.
+
+1. Download the latest `dsh-grind-….tgz` from [Releases](../../releases). **Don't unpack it.**
+2. Copy the path of that file. On a Mac, select it and press `Option + Command + C`.
+3. In DSH, open the plugins page from the left sidebar, choose to add a plugin, paste the path and install.
+4. Enable it. A new learning entry appears in the sidebar. That's Grind.
+
+**First time in, start with the sample lesson on the home page.** It takes a minute, was written in advance, and uses no model, so it costs nothing.
+
+## Questions
+
+<details>
+<summary><b>Does it cost anything?</b></summary>
+<br>
+
+The plugin is free. Questions, routes, lessons and answers run on the model you picked in DSH and count against your own quota.
+
+The default voice is the one built into your computer, also free. Three things use extra quota: the DeepSeek voice, DeepSeek transcription when you teach out loud, and asking a model to read scanned pages. Each one says so first and only starts when you press it.
+</details>
+
+<details>
+<summary><b>Where do my books and records go?</b></summary>
+<br>
+
+They stay on your computer. Nothing is sent to the people who make this plugin.
+
+During a lesson, what you say goes to the model you chose, just like a normal chat. Textbook pages are sent only when the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can switch that off.
+</details>
+
+<details>
+<summary><b>Can it use scanned books or phone photos?</b></summary>
+<br>
+
+Yes. The model you chose reads the pages, in the same way on Mac, Windows and Linux. You see how many pages there are before anything starts. The model has to be able to see images, and DSH has to be `0.3.0-rc.5` or later. Expect some misread characters, mostly in formulas and small print.
+</details>
+
+<details>
+<summary><b>Will it get things wrong?</b></summary>
+<br>
+
+Sometimes. Every model does. Press "Is this wrong?" when something looks off, and check anything important against your textbook.
+</details>
+
+<details>
+<summary><b>Does it run on Windows and Linux?</b></summary>
+<br>
+
+It should, but so far it has only been used on a Mac. If you try it elsewhere, please [tell us](../../issues/new/choose) how it went.
+</details>
+
+## Where it stands
+
+This is a beta of `2.0.0`. You can take a course from start to finish. What still needs more testing:
+
+- Circling, teaching back, textbooks and past papers work with our own sample material and a simulated tutor. They have not yet had a proper run with real books, real papers and a real model.
+- It has only been used on a Mac.
+
+Those two come next, and then a proper release.
+
+## Join in
+
+- **Something felt off?** [Send feedback](../../issues/new/choose). The most useful things to hear are where you got stuck, and whether the tutor went too shallow or too deep.
+- **Want to change the code?** See [Development](docs/development.md) (in Chinese).
+
+If this is how you think learning should feel, a ⭐ helps other people find it.
+
+## License and credits
+
+- **Code**: [MIT](LICENSE).
+- **Illustrations**: derivative works, **not covered by MIT**. That includes the tutor in the banner and recordings. The original character 溟月 is by 上善无形 and the DeepSeek whale girl design is by [ZipZipPipe](https://space.bilibili.com/4168597), both on Bilibili. Used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial only. Details are in the [art credits](src/client/ui/art/README.md) (in Chinese).
+- **PDF reading**: Mozilla's [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0). The full license ships as `lib/book-reader.LICENSE`.
+
+Grind is not affiliated with or endorsed by DeepSeek.
