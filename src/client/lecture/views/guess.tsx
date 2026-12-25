@@ -3,13 +3,14 @@
  * 两个按钮一样大，不劝，不打分；勾上「以后都这样」就不再问，在设置里随时能改回来。
  */
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { GUESS_POINTS, guessXs, nailed, verdictText } from '../../../model/lecture/guess.js'
 import type { GuessAction } from '../../../model/lecture/guess.js'
 import type { PlotLayout } from '../../../model/lecture/layout.js'
 import type { Guess, PlotAction } from '../../../model/lecture/types.js'
 import { Icon } from '../../ui/icons.js'
+import { TutorReaction } from '../../ui/tutor.js'
 import { spot } from '../circle/spots.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
@@ -21,6 +22,10 @@ export interface Turn {
   readonly waiting: boolean
   readonly live: boolean
   readonly guess: Guess | undefined
+  /** 正讲到这张图。导师的反应只在这时候露面，讲到下一步就走。 */
+  readonly now: boolean
+  /** 差在哪那句话写出来了，别让控制条挡着。 */
+  readonly onNote?: () => void
   readonly decide: (guess: Guess) => void
   /** 请导师讲讲自己哪里想错了。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string) => void) | undefined
@@ -81,12 +86,15 @@ export function TurnNote({ action, turn, label }: { readonly action: GuessAction
   const copy = useText()
   const locale = useLocale()
   const { guess, onAsk } = turn
+  useEffect(() => { if (turn.now) turn.onNote?.() }, [turn.now])
   if (!guess) return null
   const what = verdictText(action, guess, locale)
+  const close = nailed(action, guess)
   return (
     <div className="dt2-wb-turn dt2-wb-turn-note" data-dt2-wb-turn="done">
+      {turn.now && <TutorReaction kind={close ? 'right' : 'miss'} />}
       <p><b>{label}</b>{what}</p>
-      {onAsk && !nailed(action, guess) && <button type="button" className="dt2-btn-link" data-dt2-wb-act="why-mine" onClick={() => onAsk(copy.askMine(what))}><Icon name="hand" size={15} />{copy.aboutMine}</button>}
+      {onAsk && !close && <button type="button" className="dt2-btn-link" data-dt2-wb-act="why-mine" onClick={() => onAsk(copy.askMine(what))}><Icon name="hand" size={15} />{copy.aboutMine}</button>}
     </div>
   )
 }

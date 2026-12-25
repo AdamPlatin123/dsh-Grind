@@ -279,6 +279,8 @@ describe('上课时圈', () => {
     await press('[data-dt2-wb-way="这是什么意思？"]')
     expect(asked).toEqual([['这是什么意思？', { at: 's1:0', spots: ['u3-4'], words: '「90」', within: '咖啡 90 度' }]])
     expect(find('[data-dt2-wb-ring="thinking"]')).not.toBeNull()
+    // 等回答的时候，导师在控制条里想
+    expect(find('.dt2-wb-dock .dt2-react')!.dataset.dt2React).toBe('think')
   })
 
   it('圈到空白就说没圈到，前面圈好的还在；换成打字问，就不带圈的地方', async () => {

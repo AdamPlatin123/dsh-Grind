@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 
 import { studyText } from '../src/client/study/text.js'
 import { Cover, paletteOf } from '../src/client/ui/cover.js'
-import { TutorFace } from '../src/client/ui/tutor.js'
+import { TutorFace, TutorReaction } from '../src/client/ui/tutor.js'
+import type { Reaction } from '../src/client/ui/tutor.js'
 
 const ART = resolve(import.meta.dirname, '../src/client/ui/art')
 const files = readdirSync(ART).filter((name) => name.endsWith('.webp'))
@@ -35,6 +36,16 @@ describe('tutor face', () => {
     expect(images('calm')).toEqual(['tutor-calm'])
     expect(images('think')).toEqual(['tutor-think'])
     expect(images('talk')).toEqual(['tutor-calm', 'tutor-talk'])
+  })
+})
+
+describe('tutor reactions', () => {
+  it('gives each moment its own picture and leaves the words to the text next to it', () => {
+    for (const [kind, file] of Object.entries({ think: 'think', aha: 'aha', right: 'right', miss: 'miss', bye: 'bye' })) {
+      const html = renderToStaticMarkup(<TutorReaction kind={kind as Reaction} />)
+      expect(html).toContain(`react-${file}.webp`)
+      expect(html).toContain('alt=""')
+    }
   })
 })
 
