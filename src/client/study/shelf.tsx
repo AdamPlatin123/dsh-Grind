@@ -11,6 +11,7 @@ import { useLocale } from '../text.js'
 import { Cover, subjectOf } from '../ui/cover.js'
 import type { Subject } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
+import { loadRecall } from './recall-state.js'
 import { arrangeTopic, openTopic } from './state.js'
 import { progressText, useStudyText, whenText } from './text.js'
 
@@ -20,6 +21,9 @@ const ROWS = 4
 /** 主题多到这个数，才值得摆一个搜索框。 */
 const SEARCH_FROM = 7
 type Shown = 'all' | 'open' | 'done' | 'away'
+
+/** 收起来的不再问，改了名的回顾里也跟着改：整理完，回顾要重读一次。 */
+const arrange: typeof arrangeTopic = async (sessionId, change) => { await arrangeTopic(sessionId, change); await loadRecall() }
 
 /** 认学科和配封面时，改过名的也看原来的名字。 */
 export const nameOf = ({ title, original }: StudyTopic): string => (original === undefined ? title : `${title} ${original}`)
@@ -57,7 +61,7 @@ function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly onRena
         <div className="dt2-menu" role="menu">
           {item('pin', topic.pinned ? copy.unpin : copy.pin, () => { void arrangeTopic(topic.sessionId, { pinned: !topic.pinned }) })}
           {item('edit', copy.rename, onRename)}
-          {item('box', topic.away ? copy.putBack : copy.putAway, () => { void arrangeTopic(topic.sessionId, { away: !topic.away }) })}
+          {item('box', topic.away ? copy.putBack : copy.putAway, () => { void arrange(topic.sessionId, { away: !topic.away }) })}
         </div>
       )}
     </div>
@@ -72,7 +76,7 @@ function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
   const save = (title: string): void => {
     setNaming(false)
     // 清空就是用回原来的名字
-    if (title.trim() !== topic.title) void arrangeTopic(topic.sessionId, { title: title.trim() || null })
+    if (title.trim() !== topic.title) void arrange(topic.sessionId, { title: title.trim() || null })
   }
   if (naming) {
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

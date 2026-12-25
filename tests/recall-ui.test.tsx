@@ -34,12 +34,13 @@ const NOTES = [{ id: 'l1', no: 1, title: '极限', slips: [{ kind: 'key', text: 
 let recall: RecallView
 let posts: { path: string; body: Record<string, unknown> }[]
 let conflict: boolean
+let topics: StudyTopic[]
 let saved: { status: number; body: object }
 const cleanup: (() => void)[] = []
 const ask = (view: Partial<RecallView>): void => { recall = { today: TODAY, cards: [], coming: [], ...view } }
 
 beforeEach(() => {
-  ask({}); posts = []; conflict = false; saved = { status: 200, body: { ok: true, path: '学习笔记/极限和导数.md' } }
+  ask({}); posts = []; conflict = false; topics = []; saved = { status: 200, body: { ok: true, path: '学习笔记/极限和导数.md' } }
   setLocale('zh'); resetStudyForTests(); resetCourseForTests(); resetRecallForTests(); localStorage.clear()
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   HTMLCanvasElement.prototype.getContext = (() => null) as never
@@ -55,7 +56,13 @@ beforeEach(() => {
       return send(200, { ok: true, right: RIGHT, why: '因为乙', correct: choice === RIGHT, due: choice === RIGHT ? '2026-12-31' : '2026-12-25' })
     }
     if (path === 'study/recall') return send(200, { ok: true, ...recall })
-    if (path === 'study/topics') return send(200, { ok: true, topics: [] })
+    if (path === 'study/topics') return send(200, { ok: true, topics })
+    if (path === 'study/arrange') {
+      const away = posts.at(-1)!.body.away === true
+      // 后台：收起来的不问
+      if (away) ask({})
+      return send(200, { ok: true, topic: { ...topics[0], away } })
+    }
     if (path === 'study/activity') return send(200, { ok: true, days: [], firstAt: null })
     if (path === 'course/notes') return send(200, { ok: true, notes: NOTES, markdown: '# 极限和导数' })
     if (path === 'course/notes/save') return send(saved.status, saved.body)
@@ -83,6 +90,19 @@ const host = () => {
 }
 
 describe('主页上的入口', () => {
+  it('把一门课收起来，回顾的题数马上跟着变，不用离开再回来', async () => {
+    host()
+    topics = ['a', 'b'].map((sessionId) => ({ sessionId, title: sessionId === 'a' ? '极限和导数' : '唐诗', mode: 'course', createdAt: '', lastAt: '2026-12-24T01:00:00.000Z' }) as unknown as StudyTopic)
+    ask({ coming: [{ sessionId: 'a', date: '2026-12-25', count: 4 }] })
+    const home = await render(<Home openable={all} />)
+    expect($(home, '[data-dt2-recall]').textContent).toContain('4 题')
+    const row = [...home.querySelectorAll<HTMLElement>('.dt2-topic')].find((el) => el.textContent!.includes('极限和导数'))!
+    await press($(row, '.dt2-row-menu > button'))
+    await press($(home, '[data-dt2-do="box"]'))
+    expect(posts.map(({ path }) => path)).toEqual(['study/arrange'])
+    expect(home.querySelector('[data-dt2-recall]')).toBeNull()
+  })
+
   it('没做过题的人看不到；今天没有就说哪天有；有题才给按钮', async () => {
     expect((await render(<RecallTeaser openable={all} />)).textContent).toBe('')
     ask({ coming: [{ sessionId: 'a', date: '2026-12-26', count: 2 }, { sessionId: 'gone', date: '2026-12-25', count: 9 }] })
