@@ -19,6 +19,7 @@ import { BarsCard } from './bars.js'
 import { CircuitCard } from './circuit.js'
 import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
+import { Earlier, earlierOf } from './earlier.js'
 import type { Turn } from './guess.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
@@ -291,7 +292,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       <style>{FONT_FACES}</style>
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
-          {desk ? laid(desk) : groups.map((group) => {
+          {desk ? laid(desk) : groups.map((group, index) => {
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             const two = split.has(group.segmentId) && group.items.length > 0
             const main = hasMain(view.beats, group.segmentId)
@@ -299,11 +300,12 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
             const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
             const piles = pile(group.items, view.beats.some(({ segment }) => segment.id === group.segmentId && segment.steps.some(({ do: action }) => action && FIGURES.has(action.type))), main)
-            const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
+            const earlier = two && main && !talk ? earlierOf(groups, index) : []
+            const notes = two && <div key="notes" className="dt2-wb-col">{earlier.length > 0 && <Earlier list={earlier} onLook={(beat) => turnTo(({ dataset }) => dataset.at === view.beats[beat]?.key, true)} />}{items(piles.notes, room)}</div>
             const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, drawRoom)}</div>
             return (
-            <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-dt2-wb-group={group.segmentId}>
+            <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-scene={main ? '' : undefined} data-dt2-wb-group={group.segmentId}>
               {group.kind === 'answer' && group.heading && (
                 <div className="dt2-wb-answer-head">
                   <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>

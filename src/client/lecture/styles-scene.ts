@@ -14,6 +14,15 @@ export const SCENE_STYLES = `
 /* 主图是这节课的主角，纸面带一点蓝，不是一张白卡片 */
 .dt2-wb-figure.dt2-wb-scene .dt2-wb-paper { background: radial-gradient(130% 100% at 50% 0%, color-mix(in srgb, var(--dt2-accent) 15%, var(--dt2-raised)), color-mix(in srgb, var(--dt2-accent) 5%, var(--dt2-raised)) 72%); }
 .dt2-wb-scene-thing image { transition: opacity 300ms, filter 300ms; } .dt2-wb-scene-thing[data-look="ghost"] image { opacity: 0.4; filter: grayscale(1); }
+/* 前面几段写过的，缩成一行留在上面 */
+.dt2-wb-earlier { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px dashed color-mix(in srgb, var(--dt2-accent) 34%, transparent); }
+.dt2-wb-earlier > span { color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 12px; }
+.dt2-wb-earlier > button { margin: 0 -8px; padding: 3px 8px; border: 0; border-radius: 8px; background: none; color: color-mix(in srgb, var(--dt2-text) 72%, var(--dt2-board)); font: inherit; font-size: 0.86em; line-height: 1.6; text-align: left; cursor: pointer; transition: background-color 160ms; }
+.dt2-wb-earlier > button:hover { background: var(--dt2-tint); }
+/* 主图旁边的板书：画通一步写一行，一行接一行往下长。左边一条线串起来，看得出是一步推一步 */
+.dt2-wb-group[data-scene] .dt2-wb-note:not([data-style]) { padding: 2px 0 2px 22px; font-size: 1.12em; line-height: 1.75; }
+.dt2-wb-group[data-scene] .dt2-wb-note:not([data-style])::before { content: ''; position: absolute; top: 0.72em; bottom: 0.5em; left: 5px; width: 3px; border-radius: 9px; background: linear-gradient(var(--dt2-accent), color-mix(in srgb, var(--dt2-accent) 18%, transparent)); }
+.dt2-wb-group[data-scene] .dt2-wb-note:not([data-style])::after { content: ''; position: absolute; top: 0.62em; left: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--dt2-accent); box-shadow: 0 0 0 4px var(--dt2-board); }
 .dt2-wb-scene-shape { fill: color-mix(in srgb, var(--p) 13%, var(--dt2-raised)); stroke: color-mix(in srgb, var(--p) 80%, var(--dt2-text)); stroke-width: 2.6; stroke-linejoin: round; } .dt2-wb-scene-shape[data-look="ghost"] { fill: none; stroke-dasharray: 5 7; } .dt2-wb-scene-shape[data-look="bright"] { fill: color-mix(in srgb, var(--p) 26%, var(--dt2-raised)); }
 .dt2-wb-scene-block path { stroke: color-mix(in srgb, var(--p) 62%, var(--dt2-text)); stroke-linecap: round; } .dt2-wb-scene-body { fill: var(--p); stroke: color-mix(in srgb, var(--p) 46%, var(--dt2-text)); stroke-width: 2; } .dt2-wb-scene-shine { fill: #ffffff; opacity: 0.55; }
 .dt2-wb-scene-palm { fill: var(--dt2-raised); stroke: color-mix(in srgb, var(--p) 62%, var(--dt2-text)); stroke-width: 1.8; }
