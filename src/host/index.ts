@@ -26,13 +26,12 @@ import { COURSE_DOMAIN, openCourseStore } from './course/store.js'
 import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
-import { registerLectureHttp } from './lecture/mount.js'
+import { registerLectureHttp, registerSoundHttp } from './lecture/mount.js'
 import { Pictures } from './lecture/pictures.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
 import type { LectureStore } from './lecture/store.js'
-import { registerVoiceHttp } from './lecture/speech.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { openRecall, RECALL_DOMAIN } from './recall.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
@@ -104,7 +103,7 @@ export async function apply(ctx: Context): Promise<void> {
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
     target.effect(() => registerStudyHttp(server, study, recall))
-    target.effect(() => registerVoiceHttp(ctx, server))
+    target.effect(() => registerSoundHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,
       tutorRunning: running,

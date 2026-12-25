@@ -21,6 +21,8 @@ export async function openBrowser(root, url, signal) {
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--use-mock-keychain', '--password-store=basic',
     '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
+    // 假麦克风：放一段录好的声音，不碰真的麦克风。Chrome 的声音进程平时读不到这个文件，关掉它的沙箱才行
+    ...(process.env.DTUTOR_E2E_MIC ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${process.env.DTUTOR_E2E_MIC}%noloop`, '--disable-features=AudioServiceSandbox'] : []),
     '--window-size=1600,1000', '--lang=zh-CN', '--accept-lang=zh-CN,zh', `--user-data-dir=${profile}`, 'about:blank',
   ], {
     stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],

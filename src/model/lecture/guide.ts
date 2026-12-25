@@ -111,6 +111,7 @@ function retellLines(view: LectureView): string[] {
   if (!open) return before ? [`The learner explained the lesson back in their own words; ${before}`] : []
   return [
     `The learner is explaining the lesson back to you, round ${open.no}. Their lines, by number:`,
+    ...(open.lines.some(({ spoken }) => spoken) ? ['They said this out loud and speech recognition typed it. A word that makes no sense but sounds like the right one was misheard, not wrong: judge what they meant.'] : []),
     ...open.lines.map(({ text, circled }, i) => `${i + 1}) ${JSON.stringify(text)}${circled ? `, pointing at ${pointed(view, circled)}` : ''}`),
     ...(before ? [`For comparison, ${before}${last!.back.hard.length ? `. Words they were asked to do without: ${last!.back.hard.map((word) => JSON.stringify(word)).join(', ')}` : ''}${last!.back.why ? `. You had asked: ${JSON.stringify(last!.back.why)}` : ''}`] : []),
   ]

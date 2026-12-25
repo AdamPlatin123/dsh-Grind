@@ -89,7 +89,7 @@ export const CircledSchema: z.ZodType<Circled> = z.object({
   words: z.string().trim().min(1).max(400), within: z.string().trim().min(1).max(400).optional(),
 })
 
-export const ToldLineSchema: z.ZodType<ToldLine> = z.object({ text: z.string().trim().min(1).max(TELL_LENGTH), circled: CircledSchema.optional() })
+export const ToldLineSchema: z.ZodType<ToldLine> = z.object({ text: z.string().trim().min(1).max(TELL_LENGTH), circled: CircledSchema.optional(), spoken: z.boolean().optional() })
 const Told = z.string().min(1).max(TELL_LENGTH)
 const RetellSchema: z.ZodType<Retell> = z.object({
   no: z.number().int().positive(), lines: z.array(ToldLineSchema).min(1).max(TELL_LINES), toldAt: z.string(),

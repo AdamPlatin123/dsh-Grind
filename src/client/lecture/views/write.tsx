@@ -16,10 +16,11 @@ import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { ease, progressAt, useProgress } from './progress.js'
 
-function UnitView({ unit, index }: { readonly unit: Unit; readonly index: number }): ReactNode {
-  if (unit.kind === 'math') return <span data-u={index} className="dt2-wb-math" dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />
+/** `shown`：不用等着写出来，一开始就在。 */
+export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly index: number; readonly shown?: boolean }): ReactNode {
+  if (unit.kind === 'math') return <span data-u={index} className={shown ? 'dt2-wb-math dt2-wb-on' : 'dt2-wb-math'} dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />
   if (unit.ch === '\n') return <span data-u={index}><br /></span>
-  return <span data-u={index} className={unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
+  return <span data-u={index} className={shown ? 'dt2-wb-on' : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
 
 /** 文字内容不变就不重画，已经显示出来的字才不会被 React 改回去。 */

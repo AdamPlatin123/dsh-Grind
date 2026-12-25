@@ -7,6 +7,8 @@ import { pausesOf } from '../../../model/lecture/pauses.js'
 import type { Circled, Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
+import { deskOf } from '../desk.js'
+import { foldBoard } from '../fold.js'
 import { LecturePlayer } from '../player.js'
 import { useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
@@ -229,6 +231,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   const retell = useRetell({ api, act, lecture, running, speak })
   const talking = retell?.on === true && view.phase === 'done' ? retell : undefined
+  // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
+  const laying = talking?.stage === 'tell'
+  const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
+  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (beat) => wanted.split(',').includes(view.beats[beat]?.key ?? '')) : null), [laying, view.beats, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
@@ -291,9 +297,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor}
-        pauses={pauses} check={check} retell={retell} talk={talking && { covered: talking.covered, goto: talking.goto }}
+        pauses={pauses} check={check} retell={retell} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
-      {talking ? <RetellDock side={talking} inCourse={end !== undefined} /> : <Controls
+      {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
         // 「讲深一点」是听懂了才问的，不算没懂的地方

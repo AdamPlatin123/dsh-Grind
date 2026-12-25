@@ -1,14 +1,15 @@
-/** 换你来讲：下课时问一声要不要讲，讲的时候一句一句写、指着板上的地方，讲完看导师逐句标的。 */
-import type { KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+/** 换你来讲：下课时问一声要不要讲，讲完看导师逐句标的。讲的时候那一块在 `tell.tsx`。 */
+import type { ReactNode } from 'react'
 
-import { countHeard, gapsOf, hardIn, piecesOf, TELL_LENGTH, TELL_LINES } from '../../../model/lecture/retell.js'
+import { countHeard, gapsOf, piecesOf } from '../../../model/lecture/retell.js'
 import type { Gap, Piece } from '../../../model/lecture/retell.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import type { RetellSide } from './retell-state.js'
+import { Tell } from './tell.js'
+import { Head, Said } from './told.js'
 
 /** 结尾卡上的那一块。讲不讲由学习者定；讲过的，说得出最近那一遍的样子。 */
 export function RetellOffer({ side }: { readonly side: RetellSide }): ReactNode {
@@ -27,83 +28,6 @@ export function RetellOffer({ side }: { readonly side: RetellSide }): ReactNode 
             : <>{start}<button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="retell-no" onClick={side.decline}>{copy.retellNo}</button></>}
       </div>
     </div>
-  )
-}
-
-/** 学习者说的一句话，讲对的和没讲对的分开标。他打的字原样摆，里面的记号不当格式。 */
-export const Said = ({ pieces }: { readonly pieces: readonly Piece[] }): ReactNode => pieces.map(({ text, mark }, i) => <span key={i} className="dt2-wb-piece" data-heard={mark?.heard}>{text}</span>)
-
-function Head({ side, mood, children }: { readonly side: RetellSide; readonly mood: 'calm' | 'talk' | 'think'; readonly children: ReactNode }): ReactNode {
-  const copy = useText()
-  return (
-    <div className="dt2-wb-say">
-      <TutorFace mood={mood} size={36} />
-      <p className="dt2-wb-caption" aria-live="polite">{children}</p>
-      <span className="dt2-wb-tell-tag" data-round={side.stage === 'tell' ? side.rounds + 1 : undefined}>{copy.feynman}</span>
-    </div>
-  )
-}
-
-function Tell({ side }: { readonly side: RetellSide }): ReactNode {
-  const copy = useText()
-  const input = useRef<HTMLTextAreaElement | null>(null)
-  const { lines, draft, missed, covered, busy, last, gaps } = side
-  const text = draft.text.trim()
-  const editing = draft.at !== undefined
-  const full = !editing && lines.length >= TELL_LINES
-  // 指好了就能接着打字
-  useEffect(() => { if (draft.spot || editing) input.current?.focus({ preventScroll: true }) }, [draft.spot, draft.at])
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
-    event.preventDefault()
-    if (text && !busy) side.add()
-  }
-  const hard = last?.back.hard ?? []
-  // 没讲对的几句，下面那张单子上划着；其实是怎样，点了「看一眼」才摆出来
-  const left = gaps.filter(({ heard }) => heard === 'missed' || !covered)
-  const used = new Set([...lines.filter((_, i) => i !== draft.at).map((line) => line.text), draft.text].flatMap((one) => hardIn(one, hard)))
-  const again = hardIn(draft.text, hard)[0]
-  const marks = (i: number): readonly Piece[] => {
-    const same = last?.lines.findIndex((line) => line.text === lines[i]!.text) ?? -1
-    return same < 0 ? [{ text: lines[i]!.text }] : piecesOf(lines[i]!.text, last!.back.marks.filter(({ line }) => line === same + 1))
-  }
-  const wordsOf = (words: string, spot: string): string => (covered && /^[um]/.test(spot) ? copy.tellHidden : words)
-  const caption = missed ? copy.tellMissed : again ? copy.tellUsed(again) : full ? copy.tellFull : last ? copy.tellAgain : lines.length > 0 ? copy.tellMore : copy.tellHow
-  return (
-    <>
-      <Head side={side} mood="calm">{caption}</Head>
-      {last && (left.length > 0 || hard.length > 0 || last.back.why) && (
-        <ul className="dt2-wb-todo" aria-label={copy.tellTodo}>
-          {left.map(({ id, heard, what, note }) => <li key={id} data-kind={heard}>{heard === 'missed' ? <b>{copy.tellAlso}「<Line text={what} />」</b> : <s>{what}</s>}{!covered && <Line text={note} />}</li>)}
-          {hard.map((word) => <li key={word} data-kind="hard" data-used={used.has(word) ? '' : undefined}><Icon name={used.has(word) ? 'alert' : 'check'} size={13} />{copy.tellAvoid(word)}</li>)}
-          {last.back.why && <li data-kind="why">{copy.tellWhy(last.back.why)}</li>}
-        </ul>
-      )}
-      {lines.length > 0 && (
-        <ol className="dt2-wb-told" data-dt2-wb-told={lines.length}>
-          {lines.map((line, i) => (
-            <li key={i} data-now={draft.at === i ? '' : undefined}>
-              <button type="button" title={copy.tellChange} disabled={busy} data-dt2-wb-act="tell-change" onClick={() => side.change(i)}><Said pieces={marks(i)} /></button>
-              <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.tellDrop} title={copy.tellDrop} disabled={busy} onClick={() => side.drop(i)}><Icon name="close" size={14} /></button>
-            </li>
-          ))}
-        </ol>
-      )}
-      {!full && (
-        <form className="dt2-answer-row dt2-wb-tell-row" onSubmit={(event) => { event.preventDefault(); if (text && !busy) side.add() }}>
-          <span className="dt2-wb-tell-in">
-            {draft.spot && <span className="dt2-wb-caught" data-dt2-wb-caught="">{copy.tellAt} <Line text={wordsOf(draft.spot.circled.words, draft.spot.circled.spots[0] ?? '')} /><button type="button" aria-label={copy.tellUnpoint} title={copy.tellUnpoint} onClick={side.unpoint}><Icon name="close" size={12} /></button></span>}
-            <textarea ref={input} className="dt2-answer-text" name="tell" rows={1} value={draft.text} maxLength={TELL_LENGTH} readOnly={busy} placeholder={copy.tellPlaceholder((draft.at ?? lines.length) + 1)} aria-label={copy.tellPlaceholder((draft.at ?? lines.length) + 1)} onChange={(event) => side.write(event.target.value)} onKeyDown={onKeyDown} />
-          </span>
-          <button type="submit" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="tell-add" aria-label={editing ? copy.tellEdit : copy.tellAdd} title={editing ? copy.tellEdit : copy.tellAdd} disabled={busy || !text}><Icon name={editing ? 'check' : 'plus'} /></button>
-        </form>
-      )}
-      <div className="dt2-wb-tell-bar">
-        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="peek" aria-pressed={!covered} title={covered ? copy.covered : undefined} onClick={side.peek}><Icon name={covered ? 'eye' : 'hide'} size={16} />{covered ? copy.peek : copy.cover}</button>
-        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="tell-quit" onClick={side.close}>{copy.tellQuit}</button>
-        <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-wb-act="tell-finish" disabled={busy || (lines.length === 0 && !text)} onClick={side.finish}>{copy.tellFinish}</button>
-      </div>
-    </>
   )
 }
 
@@ -174,7 +98,7 @@ function Wait({ side }: { readonly side: RetellSide }): ReactNode {
   )
 }
 
-/** 白板下沿的面板，讲课的控制台先让开。 */
-export function RetellDock({ side, inCourse }: { readonly side: RetellSide; readonly inCourse: boolean }): ReactNode {
-  return <footer className="dt2-wb-dock dt2-wb-tell" data-dt2-wb-tell={side.stage}>{side.stage === 'tell' ? <Tell side={side} /> : side.stage === 'wait' ? <Wait side={side} /> : <HeardBack side={side} inCourse={inCourse} />}</footer>
+/** 白板下沿的面板，讲课的控制台先让开。`desk`：面前摆的是图和数据，不是整块白板。 */
+export function RetellDock({ side, desk, inCourse }: { readonly side: RetellSide; readonly desk: boolean; readonly inCourse: boolean }): ReactNode {
+  return <footer className="dt2-wb-dock dt2-wb-tell" data-dt2-wb-tell={side.stage}>{side.stage === 'tell' ? <Tell side={side} desk={desk} /> : side.stage === 'wait' ? <Wait side={side} /> : <HeardBack side={side} inCourse={inCourse} />}</footer>
 }

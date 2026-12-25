@@ -11,7 +11,7 @@ import { LectureError } from './store.js'
 import type { LectureStore } from './store.js'
 
 export const API_PREFIX = '/diagnostic-tutor/lecture'
-const MAX_BODY = 32 * 1024
+const MAX_BODY = 64 * 1024
 
 type Handler = (req: IncomingMessage, res: ServerResponse, peer?: unknown) => Promise<void>
 export interface WebServerLike {
@@ -115,13 +115,15 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       const { sessionId, lines } = Tell.parse(body)
       const before = store.need(sessionId)
       if (!before.lecture.cursor) throw new LectureError('conflict', 'there is nothing to explain back yet')
-      const onBoard = lines.map(({ text, circled }) => ({ text, ...(circled && stepAt(before, circled.at) ? { circled } : {}) }))
+      const onBoard = lines.map(({ text, circled, spoken }) => ({ text, ...(circled && stepAt(before, circled.at) ? { circled } : {}), ...(spoken ? { spoken } : {}) }))
       const view = await store.tell(sessionId, onBoard)
       onStudied?.('answers')
       const again = (view.lecture.retells?.at(-1)?.no ?? 1) > 1
+      const aloud = onBoard.some(({ spoken }) => spoken)
       answer(res, view, wake(sessionId, [
         again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
           : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:'),
+        ...(aloud ? [say(view, '（我是开口说的，字是自动转出来的，有的字可能听错了。）', '(I said this out loud. The words were typed automatically, so a few may be misheard.)')] : []),
         ...onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`),
       ].join('\n')))
     },

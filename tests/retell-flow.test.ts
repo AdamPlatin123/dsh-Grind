@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { COURSE_PREFIX } from '../src/host/course/http.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { sharedOf } from '../src/host/lecture/share.js'
+import { TELL_LENGTH, TELL_LINES } from '../src/model/lecture/retell.js'
 import { lessonKey } from '../src/model/course/types.js'
 import type { CourseView } from '../src/model/course/types.js'
 import type { LectureView, Retell, ToldLine } from '../src/model/lecture/types.js'
@@ -73,9 +74,21 @@ describe('讲给导师听', () => {
     expect((await board(it, '/retell', { lines: LINES })).status).not.toBe(200)
     await it.use(it.a, 'whiteboard_teach', TEACH)
     await board(it, '/cursor', { cursor: { segmentId: 's1', step: 2 } })
-    for (const lines of [[], [{ text: '  ' }], [{ text: '长'.repeat(201) }], Array.from({ length: 9 }, () => ({ text: '好' }))]) expect((await board(it, '/retell', { lines })).status).toBe(400)
+    for (const lines of [[], [{ text: '  ' }], [{ text: '长'.repeat(TELL_LENGTH + 1) }], Array.from({ length: TELL_LINES + 1 }, () => ({ text: '好' }))]) expect((await board(it, '/retell', { lines })).status).toBe(400)
     const { view } = await board(it, '/retell', { lines: [{ text: '看这里', circled: { ...END, at: 's9:0' } }] })
     expect(last(view).lines).toEqual([{ text: '看这里' }])
+  })
+
+  it('开口说的：导师知道字是自动转的，听错的字不算讲错；打字的不提', async () => {
+    const it = await finished()
+    const { view } = await board(it, '/retell', { lines: [{ ...LINES[0], spoken: true }, LINES[1]] })
+    expect(last(view).lines).toEqual([{ ...LINES[0], spoken: true }, LINES[1]])
+    expect(it.asked().at(-1)).toContain('（我是开口说的，字是自动转出来的，有的字可能听错了。）\\n1. （指着')
+    expect((await it.sees(it.a)).text).toContain('misheard, not wrong: judge what they meant')
+    await it.use(it.a, 'whiteboard_listen', HEARD)
+    await board(it, '/retell', { lines: LINES })
+    expect(it.asked().at(-1)).not.toContain('我是开口说的')
+    expect((await it.sees(it.a)).text).not.toContain('misheard, not wrong')
   })
 
   it('导师漏标、抄错字、指错地方，都说清楚哪里不对；第三次收下对得上的', async () => {

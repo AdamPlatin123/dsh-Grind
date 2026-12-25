@@ -13,7 +13,7 @@ export const ListenArgsSchema = z.strictObject({
   marks: z.array(z.strictObject({
     line: z.number().int().min(1).max(TELL_LINES), quote: z.string().trim().min(1).max(200).optional(), heard: z.enum(['right', 'wrong', 'unclear']),
     note: z.string().trim().min(1).max(160).optional(), show: Show.optional(),
-  })).min(1).max(20),
+  })).min(1).max(TELL_LINES * 3),
   missed: z.array(z.strictObject({ what: z.string().trim().min(1).max(60), note: z.string().trim().min(1).max(160), show: Show.optional() })).max(2).optional(),
   hard: z.array(z.string().trim().min(1).max(40)).max(3).optional(),
   why: z.string().trim().min(1).max(120).optional(),

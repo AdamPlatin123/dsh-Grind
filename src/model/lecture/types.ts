@@ -132,8 +132,8 @@ export interface Segment {
 
 export interface Cursor { segmentId: string; step: number }
 
-/** 换学习者来讲：他说的一句话，和说的时候指着板上的哪一处。 */
-export interface ToldLine { text: string; circled?: Circled | undefined }
+/** 换学习者来讲：他说的一段话，和说的时候指着板上的哪一处。`spoken`：是开口说的，字由语音识别写下，可能听错。 */
+export interface ToldLine { text: string; circled?: Circled | undefined; spoken?: boolean | undefined }
 /** `unclear`：没说错，但没学过的人听不明白。 */
 export type Heard = 'right' | 'wrong' | 'unclear'
 /** 导师对第几句话的标注，从 1 数起。`quote`：只说其中这几个字。`shown`：该看板上的哪一处。 */
