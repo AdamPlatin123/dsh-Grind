@@ -37,7 +37,7 @@ The tutor asks a few multiple-choice questions, drafts a day-by-day route for yo
 
 ## 开发状态
 
-`2.0.0` 正在开发中，尚未发布。现在是 `2.0.0-beta.2`，小范围试用。
+`2.0.0` 正在开发中，尚未发布。现在是 `2.0.0-beta.3`，小范围试用。
 
 - **M1 已完成**。从学习目标到自适应提问，再到带证据的白板，已在桌面版 DSH `0.3.0-rc.2` 上实测。
 - **课程**。摸底、排课、上课、小测、回看已经连起来，用假模型在隔离的 DSH 里从头走通过，也在日常用的 DSH 里请真模型讲过一节。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并在里面。
