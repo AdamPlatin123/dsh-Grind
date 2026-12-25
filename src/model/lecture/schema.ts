@@ -1,5 +1,6 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
 import { z } from 'zod'
+import { PICK } from './types.js'
 import type { Action, Lecture, Segment, Step } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
@@ -39,6 +40,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fill'), target: Id, row: Nth, col: Nth.optional(), values: z.array(Cell).min(1).max(8) }),
   z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional() }),
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
+  z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
 ]) satisfies z.ZodType<Action>
 

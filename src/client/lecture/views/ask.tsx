@@ -8,7 +8,8 @@ import { Line, Words } from '../../ui/words.js'
 import type { Item } from '../fold.js'
 import { useText } from '../text.js'
 
-export function AskCard({ item, onReply }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly onReply: (segmentId: string, text: string | null) => Promise<void> }): ReactNode {
+/** `shared`：存成文件的课，答完提醒一句，后面回应的是当时那位同学。 */
+export function AskCard({ item, shared = false, onReply }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly shared?: boolean; readonly onReply: (segmentId: string, text: string | null) => Promise<void> }): ReactNode {
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const reply = async (text: string | null): Promise<void> => {
@@ -29,6 +30,7 @@ export function AskCard({ item, onReply }: { readonly item: Extract<Item, { kind
         </AnswerRow>
       )}
       {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : <>{copy.yourAnswer}<Line text={item.reply ?? ''} /></>}</p>}
+      {!open && shared && <p className="dt2-wb-muted">{copy.sharedNote}</p>}
     </div>
   )
 }

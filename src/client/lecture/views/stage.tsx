@@ -87,9 +87,13 @@ export interface StageProps {
   readonly onAsked?: () => void
   /** 这就是试听课：打开就讲，讲到 `handStep` 时提示举手，讲完只有一个去处。 */
   readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
+  /** 讲完能存成文件发给别人。这是后台认的编号。 */
+  readonly shareKey?: string | undefined
+  /** 这就是存下来的那个文件：没有导师在，不能举手，也不找图。 */
+  readonly shared?: boolean
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, look = null, ask = null, onAsked, sample }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, look = null, ask = null, onAsked, sample, shareKey, shared = false }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -242,10 +246,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     if (sample) return <div className="dt2-wb-stage" />
     return (
       <div className="dt2-wb-stage">
-        <Hero topic={lecture.lecture.topic} say={copy.ready} data-dt2-wb-phase={view.phase}>
+        <Hero topic={lecture.lecture.topic} say={shared ? copy.sharedReady : copy.ready} data-dt2-wb-phase={view.phase}>
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" onClick={play}><Icon name="play" />{copy.play}</button>
           <button type="button" className="dt2-btn dt2-btn-quiet dt2-hero-sound" aria-pressed={sound} onClick={toggleSound}><Icon name={sound ? 'sound' : 'mute'} size={16} />{sound ? copy.withSound : copy.withoutSound}</button>
-          {sound && (picking ? <div className="dt2-hero-voice"><VoicePick locale={lecture.lecture.locale} /></div> : <button type="button" className="dt2-btn-link" data-dt2-wb-act="change-voice" onClick={() => setPicking(true)}>{copy.changeVoice}</button>)}
+          {sound && (picking ? <div className="dt2-hero-voice"><VoicePick locale={lecture.lecture.locale} ownOnly={shared} /></div> : <button type="button" className="dt2-btn-link" data-dt2-wb-act="change-voice" onClick={() => setPicking(true)}>{copy.changeVoice}</button>)}
         </Hero>
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
       </div>
@@ -253,13 +257,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
         onAsk={send}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep}
+        onChat={onChat} handStep={sample?.handStep} shared={shared}
       />
     </div>
   )

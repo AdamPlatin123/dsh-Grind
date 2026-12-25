@@ -1,5 +1,5 @@
 /**
- * 导师唯一的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。
+ * 讲课的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。另一个是找图片的，在 `pictures-tool.ts`。
  *
  * - 只给正在上课的会话，普通对话和复习考试里看不到它。
  * - 写错了就退回，说清每一处怎么改；同一会话连着两次改不对，第三次去掉画不出来的动作，话照讲。
@@ -17,6 +17,8 @@ import { actionsOf, checkSteps, elementsOf, salvage } from '../../model/lecture/
 import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
+import type { Pictures } from './pictures.js'
+import { createPictureTool } from './pictures-tool.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import type { LectureStore } from './store.js'
 
@@ -95,7 +97,7 @@ export interface TeachRoute {
   hint(sessionId: string): string
 }
 
-export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute): ToolDefinition {
+export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
   const failures = new Map<string, number>()
   return {
     name: TOOL_NAME,
@@ -117,7 +119,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
         const before = store.need(board)
         if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
-        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), drawn: actionsOf(before.segments), checkTex }
+        // 图先拿到手再上板，不会讲到一半是个空框
+        const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
+        const input = { kind: args.kind, steps: args.steps, onBoard: elementsOf(before.segments), drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         let steps = args.steps
         let dropped: number[] = []
@@ -145,7 +149,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
 
 /** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
 export function createRegistry(
-  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute,
+  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute, pictures?: Pictures,
 ): Pick<ToolRegistry, 'get' | 'getAll'> {
   const lectures = new WeakMap<ScopeKey, string>()
   const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id) || course?.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
@@ -158,7 +162,10 @@ export function createRegistry(
   })
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
 
-  const tools = [createTeachTool(store, (agent) => agent !== undefined && teaching(agent), course)]
-  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? tools : [])
+  const linked = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
+  const teach = createTeachTool(store, linked, course, pictures)
+  const find = pictures && createPictureTool(pictures, linked)
+  // 学习者把网上找图关掉了，导师就看不到找图的工具
+  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [teach, ...(find && pictures.on ? [find] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }

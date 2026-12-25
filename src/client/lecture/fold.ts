@@ -1,7 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
   Action, AreaAction, AskAction, BarsAction, CurveAction, DeriveAction, DiagramAction, FillAction, LightAction, MarkAction,
-  PlaneAction, PlotAction, PointAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
+  PictureAction, PlaneAction, PlotAction, PointAction, SendAction, SetAction, TableAction, TimelineAction, TransformAction, VectorAction, WriteAction,
 } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
@@ -15,6 +15,7 @@ export type Item =
   | { readonly kind: 'table'; readonly beat: number; readonly action: TableAction; readonly changes: At<LightAction | FillAction>[] }
   | { readonly kind: 'bars'; readonly beat: number; readonly action: BarsAction }
   | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
+  | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
@@ -43,6 +44,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'derive': item = { kind: 'derive', beat, action }; break
       case 'bars': item = { kind: 'bars', beat, action }; break
       case 'timeline': item = { kind: 'timeline', beat, action }; break
+      case 'picture': item = { kind: 'picture', beat, action }; break
       case 'diagram': item = { kind: 'diagram', beat, action, sends: [], sets: [], planned: later(action.id, 'set') }; break
       case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(action.id, 'curve') }; break
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(action.id, 'vector', 'transform') }; break

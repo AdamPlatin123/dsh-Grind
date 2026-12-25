@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import type { Group } from '../fold.js'
+import { ShareButton } from '../share.js'
 import { useText } from '../text.js'
 
 const INKS = ['accent', 'coral', 'amber', 'teal']
@@ -30,8 +31,12 @@ export interface EndProps {
   readonly end?: { readonly title: string; readonly facts: (parts: number, answers: number) => string; readonly main: string; readonly home: string } | undefined
   /** 试听课的结尾：只有一个按钮，去说自己的主题，或者回去等导师备课。 */
   readonly sample?: 'home' | 'study' | undefined
+  /** 能存成文件的那一堂课。 */
+  readonly share?: { readonly lessonKey: string; readonly title: string } | undefined
+  /** 存下来的文件里：只说讲完了，再听一遍。 */
+  readonly shared?: boolean
 }
-export function EndCard({ groups, onReview, onHome, onReplay, end, sample }: EndProps & { readonly groups: readonly Group[] }): ReactNode {
+export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false }: EndProps & { readonly groups: readonly Group[] }): ReactNode {
   const copy = useText()
   if (sample) {
     return (
@@ -51,12 +56,13 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample }: End
       <Burst />
       <TutorFace size={56} />
       <h3>{end?.title ?? copy.done}</h3>
-      <p className="dt2-wb-muted">{(end?.facts ?? copy.doneFacts)(parts, answers)}</p>
+      <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
       <div className="dt2-row">
         {onReview && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="review" onClick={onReview}>{end?.main ?? copy.toReview}</button>}
         {onReplay && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="replay" onClick={onReplay}><Icon name="refresh" size={16} />{copy.replay}</button>}
         {onHome && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-lg" onClick={onHome}>{end?.home ?? copy.toHome}</button>}
       </div>
+      {share && <ShareButton {...share} />}
     </section>
   )
 }

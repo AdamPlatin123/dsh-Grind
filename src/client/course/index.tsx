@@ -39,7 +39,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
         key={lesson.id} api={api} signal={signal} onChat={onChat} onSample={onSample}
         onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}
         end={done ? { title: copy.lessonDone, facts: () => copy.lessonAllDone, main: copy.toRoute, home: copy.seeQuiz } : { title: copy.lessonDone, facts: copy.lessonDoneFacts, main: midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz, home: copy.toRoute }}
-        look={part} ask={question} onAsked={questionSent}
+        look={part} ask={question} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
       />
     </div>
   )

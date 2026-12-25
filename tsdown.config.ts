@@ -37,21 +37,45 @@ const CLIENT_EXTERNALS = [
   '@deepseek-ai/cordis',
 ]
 
-export default defineConfig({
-  entry: { client: 'src/client/index.tsx' },
-  outDir: 'lib',
-  format: 'cjs',
-  platform: 'browser',
-  dts: false,
-  sourcemap: true,
-  clean: false,
-  loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
-  // `deps.neverBundle` is the current spelling of the old `external` option.
-  deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
-  outputOptions: {
-    entryFileNames: 'client.js',
-    banner: "window.__ModuleLoader__.load({ id: 'dsh-diagnostic-tutor', factory: (require) => {",
-    footer: 'return module.exports; } });',
-    intro: 'var module = { exports: {} }; var exports = module.exports;',
+/** 存成文件的课只带讲课时用得到的三张小头像。封面由界面挑好那一张一起放进去，别的画不带，文件才不会太大。 */
+const onlyFaces = {
+  name: 'only-faces',
+  load: (id: string) => (/\/ui\/art\/(?!tutor-(calm|talk|think)\.webp)[\w-]+\.webp$/.test(id) ? { code: "export default ''", moduleType: 'js' as const } : null),
+}
+
+export default defineConfig([
+  {
+    entry: { client: 'src/client/index.tsx' },
+    outDir: 'lib',
+    format: 'cjs',
+    platform: 'browser',
+    dts: false,
+    sourcemap: true,
+    clean: false,
+    loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+    // `deps.neverBundle` is the current spelling of the old `external` option.
+    deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
+    outputOptions: {
+      entryFileNames: 'client.js',
+      banner: "window.__ModuleLoader__.load({ id: 'dsh-diagnostic-tutor', factory: (require) => {",
+      footer: 'return module.exports; } });',
+      intro: 'var module = { exports: {} }; var exports = module.exports;',
+    },
   },
-})
+  // 存成文件的课用的播放器：不依赖 DSH，连 React 也带在里面，由 `host/lecture/share.ts` 放进网页里。
+  {
+    entry: { share: 'src/client/share/index.tsx' },
+    outDir: 'lib',
+    format: 'iife',
+    platform: 'browser',
+    dts: false,
+    sourcemap: false,
+    minify: true,
+    clean: false,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+    deps: { alwaysBundle: [/./] },
+    plugins: [onlyFaces],
+    outputOptions: { entryFileNames: 'share.js' },
+  },
+])

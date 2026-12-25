@@ -27,6 +27,7 @@ import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp } from './http.js'
 import type { WebServerLike } from './http.js'
 import { registerLectureHttp } from './lecture/mount.js'
+import { Pictures } from './lecture/pictures.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
@@ -74,6 +75,7 @@ export async function apply(ctx: Context): Promise<void> {
     }
   }
   const running = (sessionId: string): boolean => isTutorRunning(ctx, sessionId)
+  const pictures = await new Pictures().open()
 
   const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
   if (!store) return
@@ -112,7 +114,7 @@ export async function apply(ctx: Context): Promise<void> {
         return promptSession(ctx, sessionId, text)
       },
     }))
-    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, running, study, course: side, onStudied: (what) => activity?.add(what) }))
+    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, course: side, onStudied: (what) => activity?.add(what) }))
     if (side) target.effect(() => registerCourseHttp(ctx, server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })
@@ -132,7 +134,7 @@ export async function apply(ctx: Context): Promise<void> {
   ctx.effect(() => attachAnswerCapture(ctx, store, reviewing))
 
   const registry = createTutorRegistry(ctx, store, reviewing)
-  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, (id) => teaching(id) || coursing(id), side && courseRoute(side))))
+  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, (id) => teaching(id) || coursing(id), side && courseRoute(side), pictures)))
   if (side) ctx.effect(() => tools.include(courseTools(ctx, side)))
   ctx.effect(() => {
     const disposeRegistry = tools.include(registry)

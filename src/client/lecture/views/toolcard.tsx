@@ -38,3 +38,18 @@ export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly 
     </div>
   )
 }
+
+/** 导师去找图了。找到几张只说一声，挑中的那张在白板上看。 */
+export function PictureToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
+  const copy = useText()
+  const done = String(props.phase ?? '') === 'result'
+  const found = resultOf(props)?.results
+  const count = Array.isArray(found) ? found.length : 0
+  return (
+    <div className="dt2-wb-toolcard" data-dt2-wb-toolcard={done ? 'ok' : 'busy'}>
+      <style>{STYLES}</style>
+      <TutorFace mood={done ? 'calm' : 'think'} size={24} />
+      <span>{!done ? copy.photoSearching : count > 0 ? copy.photoFound(count) : copy.photoNone}</span>
+    </div>
+  )
+}

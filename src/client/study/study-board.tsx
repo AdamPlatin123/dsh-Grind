@@ -35,7 +35,7 @@ export function StudyBoard({ lectureSignal, ...props }: StudyBoardProps): ReactN
         prefill={topic ? { topic: topic.title, background: topic.background ?? '' } : undefined}
         onStarted={() => { void topicStarted(sessionId) }}
         onReview={() => { void continueAs(sessionId, 'review') }} onHome={goHome}
-        starting={study.starting} startFailed={study.startError !== null}
+        shareKey={sessionId} starting={study.starting} startFailed={study.startError !== null}
         {...beside}
       />
     </div>

@@ -65,4 +65,17 @@ const EDGES = [
     { say: '取数据要来回两趟。', do: { type: 'diagram', id: 'd4', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] } },
   ]),
 ]
-export const BOARDS: Readonly<Record<string, Segment[]>> = { edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }
+/** 贴照片的两段：一张方的一张宽的。预览里照片用现成的画代替，想看真照片就给 `PICTURES`（见 `serve.mjs`）。 */
+const PHOTO = [
+  board('红细胞为什么长成这样', [
+    { say: '先看看它真正的样子：中间薄、边上厚，像一个没挖穿的面包圈。', do: { type: 'picture', id: 'f1', pick: 'p84a58b8f69-960x960', label: '血管里的红细胞' } },
+    { say: '这个形状让表面积变大了。', do: { type: 'write', id: 'n1', style: 'key', text: '中间**凹进去**，同样的体积就有更大的表面，氧气进出更快。' } },
+    { say: '还有一个好处，它能对折着挤过很细的血管。', do: { type: 'write', id: 'n2', text: '- 红细胞直径约 $7\\,\\mu m$\n- 最细的血管只有约 $5\\,\\mu m$' } },
+    { say: '猜一猜，如果它是个圆球会怎样？', do: { type: 'ask', question: '同样体积的**圆球**，表面积会怎样？', options: ['更大', '更小', '一样大'] } },
+  ]),
+  board('两千年前的一支军队', [
+    { say: '这是秦始皇陵旁边挖出来的兵马俑，一排一排站着。', do: { type: 'picture', id: 'f2', pick: 'p5472d16f3a-960x636', label: '一号坑里的兵马俑' } },
+    { say: '按时间排一下。', do: { type: 'timeline', id: 'l1', events: [{ when: '前 246', what: '开始修陵墓' }, { when: '前 210', what: '秦始皇去世' }, { when: '1974', what: '农民打井时发现' }] } },
+  ], 2),
+]
+export const BOARDS: Readonly<Record<string, Segment[]>> = { photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }

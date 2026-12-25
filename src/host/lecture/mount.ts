@@ -7,13 +7,17 @@ import type { WebServerLike } from '../http.js'
 import type { Study } from '../study.js'
 import { API_PREFIX, createHandler } from './http.js'
 import type { HttpDeps } from './http.js'
+import type { Pictures } from './pictures.js'
+import { registerPictureHttp } from './pictures-tool.js'
 import { wake } from './prompt.js'
+import { registerShareHttp } from './share.js'
 
-export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, course, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
+export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, course, pictures, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
   readonly study: Study
   readonly course: CourseSide | undefined
+  readonly pictures: Pictures
 }): () => void {
-  return server.register({
+  const disposers = [registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures), server.register({
     kind: 'prefix', path: API_PREFIX, auth: 'required',
     handler: createHandler({
       ...deps,
@@ -26,5 +30,6 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
         return wake(ctx, sessionId, text, study.active(sessionId) === 'teach')
       },
     }),
-  })
+  })]
+  return () => { for (const dispose of disposers) dispose() }
 }

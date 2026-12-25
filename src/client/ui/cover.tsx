@@ -40,8 +40,13 @@ const pictureOf = (title: string): Picture => PICTURES.find(([words]) => words.t
 export const paletteOf = (title: string): Palette => pictureOf(title)[2]
 export const subjectOf = (title: string): Subject => pictureOf(title)[3]
 
+/** 存成文件的课自己带着那一张封面，别的画不在文件里。 */
+let own: string | undefined
+export const provideCover = (src: string): void => { own = src }
+export const coverOf = (title: string): string => own ?? pictureOf(title)[1]
+
 /** `draw`：第一次出现时像刚印出来一样，从上往下露出来。 */
 export function Cover({ title, draw = false, className = '' }: { readonly title: string; readonly draw?: boolean; readonly className?: string }): ReactNode {
-  const [, src, palette] = pictureOf(title)
-  return <span className={`dt2-art dt2-art-${palette}${draw ? ' dt2-art-draw' : ''} ${className}`} aria-hidden="true"><img src={src} alt="" draggable={false} /></span>
+  const palette = paletteOf(title)
+  return <span className={`dt2-art dt2-art-${palette}${draw ? ' dt2-art-draw' : ''} ${className}`} aria-hidden="true"><img src={coverOf(title)} alt="" draggable={false} /></span>
 }

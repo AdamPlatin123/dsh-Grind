@@ -15,6 +15,7 @@ import { BarsCard, DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
+import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { WriteCard } from './write.js'
@@ -42,7 +43,7 @@ const SPLIT_GAP = 44
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。 */
@@ -118,6 +119,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     if (el && target) el.scrollTo({ top: el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 16 })
   }, [look, width])
 
+  const lastGroup = groups.at(-1)?.segmentId
   const card = (item: Item, room: number): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
     const width = Math.floor(room / figure)
@@ -130,7 +132,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'table': return <TableCard item={item} player={player} />
       case 'bars': return <BarsCard item={item} player={player} />
       case 'timeline': return <TimelineCard item={item} player={player} />
-      case 'ask': return <AskCard item={item} onReply={onReply} />
+      case 'picture': return <PictureCard item={item} player={player} />
+      case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }
 

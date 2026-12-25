@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ANSWER, LESSON } from './lesson.js'
 import { API_PREFIX, createHandler } from '../../src/host/lecture/http.js'
+import { Pictures } from '../../src/host/lecture/pictures.js'
 import { openLectureStore } from '../../src/host/lecture/store.js'
 import { createRegistry, TOOL_NAME } from '../../src/host/lecture/tools.js'
 import { nextHint } from '../../src/model/lecture/guide.js'
@@ -28,7 +29,7 @@ afterEach(async () => {
   while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true })
 })
 
-async function host(dir?: string) {
+async function host(dir?: string, pictures?: Pictures) {
   const root = dir ?? await mkdtemp(join(tmpdir(), 'wblecture-test-'))
   if (!dir) dirs.push(root)
   const ctx = new Context()
@@ -43,7 +44,7 @@ async function host(dir?: string) {
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(Tools, {})
   ctx.tools.setRoot(new NativeToolRegistry())
-  const registry = createRegistry(ctx, store)
+  const registry = createRegistry(ctx, store, undefined, undefined, pictures)
   const agent = { id: 'sess-1', session: { id: 'sess-1' } } as unknown as Agent
   await ctx.agents.register(agent)
   const woken: string[] = []
@@ -70,6 +71,19 @@ describe('宿主端', () => {
     expect(registry.getAll(agent as never)).toEqual([])
     expect((await call('/start', start)).body.view.lecture.topic).toBe('总线')
     expect(registry.getAll(agent as never).map((t) => t.name)).toEqual([TOOL_NAME])
+  })
+  it('关掉网上找图，找图的工具就不见了；没有的图上不了板', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'wblecture-pic-'))
+    dirs.push(dir)
+    const pictures = new Pictures(dir, async () => { throw new Error('offline') })
+    const { registry, agent, call, teach } = await host(undefined, pictures)
+    await call('/start', start)
+    const names = (): string[] => registry.getAll(agent as never).map((t) => t.name)
+    expect(names()).toEqual([TOOL_NAME, 'whiteboard_pictures'])
+    await pictures.turn(false)
+    expect(names()).toEqual([TOOL_NAME])
+    const part = { kind: 'lesson', title: '看图', steps: [{ say: '先看这张照片。', do: { type: 'picture', id: 'f1', pick: 'p0123456789-960x640' } }, { say: '再写一句。', do: { type: 'write', id: 'n1', text: '记住它' } }] }
+    await expect(teach(part)).rejects.toThrow(/unknown/)
   })
   it('没登录一律拒绝；坏输入、未知路径、重复开课各有明确的错误', async () => {
     const { call } = await host()

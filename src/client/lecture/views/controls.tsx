@@ -9,6 +9,7 @@ import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
+import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { VoicePick } from './voices.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
@@ -28,6 +29,8 @@ export interface ControlsProps {
   readonly onChat?: (() => void) | undefined
   /** 试听课讲到举手这一步：让「举手提问」亮一下。 */
   readonly handStep?: string | undefined
+  /** 存下来的文件里没有导师在：不能举手，也不找图。 */
+  readonly shared?: boolean
 }
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
@@ -57,7 +60,22 @@ function Type(): ReactNode {
   )
 }
 
-export function Tune({ player, view, sound, locale, onSound }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound'>): ReactNode {
+/** 导师能不能去网上找图。这是给以后的课定的，已经贴上的图不受影响。 */
+function Photos(): ReactNode {
+  const copy = useText()
+  const on = usePicturesOn()
+  if (on === null) return null
+  return (
+    <div className="dt2-wb-pop-row">{copy.photos}
+      <div className="dt2-seg" data-at={on ? 0 : 1}>
+        {([true, false] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={on === value} data-dt2-photos={value ? 'on' : 'off'} onClick={() => { void setPicturesOn(value) }}>{value ? copy.photosOn : copy.photosOff}</button>)}
+      </div>
+      <small>{copy.photosHint}</small>
+    </div>
+  )
+}
+
+export function Tune({ player, view, sound, locale, onSound, shared = false }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound' | 'shared'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -80,7 +98,7 @@ export function Tune({ player, view, sound, locale, onSound }: Pick<ControlsProp
               <button type="button" className="dt2-seg-item" aria-pressed={!sound} onClick={() => { if (sound) onSound() }}><Icon name="mute" size={16} />{copy.soundOff}</button>
             </div>
           </div>
-          {sound && <VoicePick locale={locale} />}
+          {sound && <VoicePick locale={locale} ownOnly={shared} />}
           <div className="dt2-wb-pop-row">{copy.pace}
             <div className="dt2-seg" data-at={view.pace === 'step' ? 1 : 0}>
               {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => player.setPace(pace)}>{copy[pace]}</button>)}
@@ -90,6 +108,7 @@ export function Tune({ player, view, sound, locale, onSound }: Pick<ControlsProp
             <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
           </div>
           <Type />
+          {!shared && <Photos />}
         </div>
       )}
     </div>
@@ -97,7 +116,7 @@ export function Tune({ player, view, sound, locale, onSound }: Pick<ControlsProp
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep, shared = false } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const { phase } = view
@@ -152,7 +171,7 @@ export function Controls(props: ControlsProps): ReactNode {
           <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
-            {started && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
+            {started && !shared && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
             <Tune {...props} />
           </div>
         </div>

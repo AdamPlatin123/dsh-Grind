@@ -1,13 +1,14 @@
 /** 路线的主体：一个单元一张卡，卡里是一条路；点开一站，看它讲哪几个知识点、每个走到哪了。也能换成一份从头列到尾的目录。 */
 import type { ReactNode } from 'react'
 
-import { midQuiz } from '../../model/course/types.js'
+import { lessonKey, midQuiz } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import type { Unit } from '../../model/course/units.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
 import { Line } from '../ui/words.js'
+import { ShareButton } from '../lecture/share.js'
 import { openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -71,6 +72,7 @@ export interface UnitsProps {
 
 export function Units({ lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
+  const { sessionId } = useCourse()
   const units = unitsOf(lessons)
   const stateOf = (lesson: LessonView): StopState => (lesson.done ? 'done' : lesson.id === next && !draft ? 'now' : 'todo')
   const lessonNo = (lesson: LessonView): number => lessons.indexOf(lesson) + 1
@@ -82,7 +84,7 @@ export function Units({ lessons, next, draft, list, open, today, dayName, onOpen
       </header>
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
-      {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} /></div>}
+      {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</div>}
     </article>
   )
   const facts = ({ lessons: own }: Unit<LessonView>): string => {

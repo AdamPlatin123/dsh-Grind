@@ -1,6 +1,7 @@
 /**
  * 界面预览：不启动宿主、不用模型，直接在浏览器里看真实组件配假数据的样子。改代码后自动刷新。
  *   DSH_THEME=<宿主仓库>/packages/client/ui-theme/src/styles node tools/preview/serve.mjs
+ * 想看贴照片的场景（`?s=teach-photo`）用真照片，再加 PICTURES=<DSH 数据目录>/diagnostic-tutor/pictures。
  * 打开 http://127.0.0.1:5199/?s=home ，`s` 是场景（见 `main.tsx` 的 SCENES），`theme=dark` 看深色，`lang=en` 看英文。
  */
 import { readdirSync, readFileSync } from 'node:fs'
@@ -23,8 +24,13 @@ const hostTheme = {
     return `export default ${JSON.stringify(css)}`
   },
 }
+// 给了 PICTURES（DSH 数据目录下的 diagnostic-tutor/pictures），贴照片的场景就用里面的真照片
+const pictures = {
+  name: 'pictures',
+  configureServer: ({ middlewares }) => { middlewares.use('/pictures', (req, res, next) => { try { res.setHeader('content-type', 'application/json').end(readFileSync(join(process.env.PICTURES ?? '', req.url.replace(/[^\w.-]/g, '')))) } catch { next() } }) },
+}
 const server = await createServer({
-  root: import.meta.dirname, configFile: false, plugins: [hostTheme], cacheDir: join(root, 'node_modules/.vite-preview'),
+  root: import.meta.dirname, configFile: false, plugins: [hostTheme, pictures], cacheDir: join(root, 'node_modules/.vite-preview'),
   esbuild: { jsx: 'automatic' }, server: { host: '127.0.0.1', port: Number(process.env.PORT || 5199), strictPort: true, fs: { allow: [root] } },
 })
 await server.listen()

@@ -54,6 +54,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'fill': return 900
     case 'bars': return clamp(action.items.length * 300, 900, 2200)
     case 'timeline': return clamp(spokenMs * 0.8, action.events.length * 400, action.events.length * 1600)
+    case 'picture': return 900
     case 'ask': return 250
   }
 }

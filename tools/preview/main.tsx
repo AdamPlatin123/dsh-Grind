@@ -18,6 +18,7 @@ import { QuestionCardBody } from '../../src/client/views/question-card.js'
 import { TutorJudgeToolView } from '../../src/client/views/toolviews.js'
 import { fakeCourse } from './course.js'
 import { activity, lecture, review, SESSION, TOPICS } from './fixtures.js'
+import standIn from '../../src/client/ui/art/biology.webp'
 import { notes, recall, recallAnswer } from './recall.js'
 
 const query = new URLSearchParams(location.search)
@@ -56,12 +57,17 @@ function enter(sessionId: string): void {
 }
 const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && query.get('idle') === null
 
+const realFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   const url = new URL(String(input), location.href)
   const path = url.pathname.replace('/diagnostic-tutor/', '')
   const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
   await new Promise((resolve) => setTimeout(resolve, 120))
   let reply: Record<string, unknown> = {}
+  if (path === 'picture/one') return realFetch(`/pictures/${url.searchParams.get('pick')}.json`).then(async (r) => new Response(JSON.stringify({ ok: true, picture: r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : { title: 'Sample', by: 'Somebody', license: 'CC BY 4.0', page: 'https://commons.wikimedia.org/', src: standIn } })))
+  if (path === 'picture/settings') return new Response(JSON.stringify({ ok: true, on: true }))
+  if (path === 'picture/on' || path === 'picture/off') return new Response(JSON.stringify({ ok: true, on: path === 'picture/on' }))
+  if (path === 'share/lesson') return new Response('<!DOCTYPE html>', { status: query.has('sharefail') ? 500 : 200 })
   if (path === 'voice/speak') return new Response(null, { status: 502 })
   if (path === 'voice/state') reply = { ready: true }
   else if (path === 'study/topics') reply = { topics }

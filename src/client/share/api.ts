@@ -1,0 +1,21 @@
+/** 一堂存下来的课，当成一块只读的白板。进度和回答只在这一页里，关掉就没了。 */
+import type { LectureView, SharedLesson } from '../../model/lecture/types.js'
+import type { LectureApi, StateReply } from '../lecture/api.js'
+
+export function sharedApi({ topic, locale, parts }: SharedLesson): LectureApi {
+  const at = '1970-01-01T00:00:00.000Z'
+  let view: LectureView = {
+    lecture: { v: 1, sessionId: 'shared', topic, locale, createdAt: at },
+    // 存的时候课可能还没讲完，到最后一段就算到头，不会停在那儿等下一段
+    segments: parts.map(({ title, steps }, i) => ({ v: 1, id: `shared-${i + 1}`, sessionId: 'shared', seq: i + 1, kind: 'lesson', title, steps, createdAt: at, ...(i === parts.length - 1 ? { last: true } : {}) })),
+  }
+  const now = async (): Promise<StateReply> => ({ view, tutorRunning: false })
+  return {
+    state: now, start: now, more: now, anchor: now, question: now,
+    cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
+    reply: async (id, text) => {
+      view = { ...view, segments: view.segments.map((segment) => (segment.id === id ? { ...segment, reply: text, repliedAfter: view.segments.length } : segment)) }
+      return now()
+    },
+  }
+}

@@ -19,6 +19,8 @@ export interface CheckInput {
   readonly drawn?: readonly Action[] | undefined
   /** 试排一个公式，返回错误原因，排得出返回 null。 */
   readonly checkTex: (tex: string) => string | null
+  /** 这张图拿到了没有，返回原因，拿到了返回 null。不给就不查。 */
+  readonly checkPick?: ((pick: string) => string | null) | undefined
 }
 export interface Issue { readonly step: number; readonly message: string }
 
@@ -36,7 +38,7 @@ export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkTex: CheckInput['checkTex'], planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick }: Pick<CheckInput, 'checkTex' | 'checkPick'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -178,12 +180,14 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, checkT
     }
     case 'bars': if (action.items.some(({ value }) => value < 0)) issues.push('bars cannot be negative; use a plot or a table'); break
     case 'timeline': action.events.forEach(({ what }) => typeset(what)); break
+    case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
     case 'ask': typeset([action.question, ...(action.options ?? [])].join('\n')); break
   }
   return issues
 }
 
-export function checkSteps({ kind, steps, onBoard, drawn, checkTex }: CheckInput): Issue[] {
+export function checkSteps(input: CheckInput): Issue[] {
+  const { kind, steps, onBoard, drawn } = input
   const issues: Issue[] = []
   const known = new Map(onBoard)
   const planes = planesOf(drawn ?? [...onBoard.values()])
@@ -194,7 +198,7 @@ export function checkSteps({ kind, steps, onBoard, drawn, checkTex }: CheckInput
     if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
       issues.push({ step, message: 'ask must be the final step of a lesson part' })
     }
-    const found = checkAction(action, known, checkTex, planes)
+    const found = checkAction(action, known, input, planes)
     noteVector(planes, action)
     issues.push(...found.map((message) => ({ step, message })))
     // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
@@ -219,7 +223,7 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
     const say = step.say.replace(/[$\\`]|\*\*/g, '').trim()
     let action = step.do
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
-    if (action && (misplacedAsk || checkAction(action, known, input.checkTex, planes).length > 0)) {
+    if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
       dropped.push(index + 1)
       action = undefined
     }

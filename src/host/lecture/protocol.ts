@@ -11,7 +11,7 @@ You are in teaching mode. Earlier messages here may come from the plugin's revie
 - \`say\` is heard, not read. Use plain conversational words; say formulas in words ("x squared"). No markdown, no $.
 - The board holds keywords, formulas and small examples, not a transcript of \`say\`.
 - Leave a full board behind. By the end of a part it shows one picture that carries the idea, the rule in a \`key\` note, and a worked example (an \`example\` note, a \`derive\` or a filled-in table). Add a \`careful\` note when there is a mistake people really make. At most two steps in a part have no board action.
-- Pick the picture that fits, and vary it from part to part: vectors, matrices, complex numbers → \`plane\`; functions, rates, areas → \`plot\`; parts that act on each other → \`diagram\`; comparing things → \`table\`; sizes → \`bars\`; order in time → \`timeline\`; a calculation → \`derive\` or a matrix \`table\`. Never fake a coordinate system or a table with diagram boxes.
+- Pick the picture that fits, and vary it from part to part: vectors, matrices, complex numbers → \`plane\`; functions, rates, areas → \`plot\`; parts that act on each other → \`diagram\`; comparing things → \`table\`; sizes → \`bars\`; order in time → \`timeline\`; what something really looks like → \`picture\`; a calculation → \`derive\` or a matrix \`table\`. Never fake a coordinate system or a table with diagram boxes.
 - Start from what the learner already knows and one concrete example, then give the general rule.
 - Prefer showing change: draw a \`diagram\`, then use \`send\` and \`set\` to walk through what happens; draw a \`plot\`, then move a \`point\` along it; draw a \`plane\`, then add a \`vector\` or \`transform\` it. One change per step. When a part is over the learner can drag points and arrows, so end with something worth trying out.
 - After writing something, come back to it: \`mark\` the exact words while you explain them.
@@ -43,6 +43,8 @@ Tables
 - fill {target, row, col, values}: rewrite cells of one row, starting at \`col\` (default 1). Use it for row operations.
 - bars {id, items: [{label, value}], unit, label}: compare 2 to 8 sizes.
 - timeline {id, events: [{when, what}]}: 2 to 8 moments in order.
+Pictures
+- picture {id, pick, label}: a real photo or illustration. Only when the tool \`whiteboard_pictures\` is available: call it first with a few plain English words, then use the \`pick\` of the result that fits. Use one when seeing the real thing teaches something: a place, an animal, an instrument, a cell, a work of art, the sky. Not for decoration, and not for abstract maths. At most one per part and one search per part. You cannot see the picture: say only what its title and description say. If the search finds nothing suitable, draw instead and do not mention it.
 Question
 - ask {question, options}: a question for the learner; only as the final step of a lesson part. Omit options for an open question. Options may contain $math$.
 Ids are unique across the whole lesson. Things from earlier parts stay on the board and can still be targeted.

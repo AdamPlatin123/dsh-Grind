@@ -156,7 +156,7 @@ describe('architecture structure guard', () => {
 
   it('keeps styles scoped to .dt2- without !important', () => {
     const sheets = files.filter((file) => file.endsWith('styles.ts'))
-    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/course/styles.ts', 'client/layout/styles.ts', 'client/lecture/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
+    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/course/styles.ts', 'client/layout/styles.ts', 'client/lecture/styles.ts', 'client/share/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
     for (const file of sheets) {
       const content = readFileSync(file, 'utf8')
       expect(content).not.toContain('!important')
@@ -192,5 +192,7 @@ describe('architecture structure guard', () => {
     const code = stripComments(readFileSync(clientBundle, 'utf8'))
     expect(code).not.toMatch(/\bZodError\b/)
     expect(code).not.toMatch(/\bzod\b/i)
+    // 存成文件那一页自己的样式会改整页的底色，不能混进 DSH 里
+    expect(code).not.toContain('dt2-shared-foot')
   })
 })

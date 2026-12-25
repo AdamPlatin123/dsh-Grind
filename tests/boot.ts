@@ -31,6 +31,8 @@ export interface Reply { readonly status: number; readonly body: { ok: boolean; 
 export async function boot(options: { dir?: string; broken?: string } = {}) {
   const root = options.dir ?? await mkdtemp(join(tmpdir(), 'dtstudy-'))
   if (!options.dir) dirs.push(root)
+  // 图片和它的开关放在 DSH 的数据目录里，测试不能去读写真的那一份
+  process.env.DSH_HOME = root
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(Storage)

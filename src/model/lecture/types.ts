@@ -49,12 +49,18 @@ export interface FillAction { type: 'fill'; target: string; row: number; col?: n
 
 export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined }
 export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
+/** 贴一张真实的图片。`pick` 是导师从搜到的图里挑的那一张，图存在本机（`host/lecture/pictures.ts`）。 */
+export interface PictureAction { type: 'picture'; id: string; pick: string; label?: string | undefined }
+/** 编号最后是图的宽和高：图还没读出来，先按这个留好地方，画面不会跳。 */
+export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
+/** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
+export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string }
 export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined }
 
 export type Action =
   | WriteAction | DeriveAction | MarkAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
-  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | AskAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | PictureAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }
@@ -106,3 +112,14 @@ export interface Lecture {
 
 export interface LectureView { lecture: Lecture; segments: Segment[] }
 export const stepKey = (segmentId: string, step: number): string => `${segmentId}:${step}`
+
+/** 存成文件、发给别人的一堂课。只有导师讲的，没有学习者的回答和对话编号。 */
+export interface SharedLesson {
+  readonly v: 1
+  readonly topic: string
+  readonly locale: Locale
+  readonly parts: readonly Pick<Segment, 'title' | 'steps'>[]
+  /** 封面，`data:` 地址。 */
+  readonly cover?: string | undefined
+  readonly pictures: Readonly<Record<string, Picture>>
+}

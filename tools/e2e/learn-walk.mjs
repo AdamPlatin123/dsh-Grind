@@ -208,6 +208,16 @@ try {
   check('讲完：还没测，不算上完', (await state()).lessons[0].taught && !(await state()).lessons[0].done)
   const big = await page.eval(() => [...document.querySelectorAll('.dt2-wb-math math')].map((el) => parseFloat(getComputedStyle(el).fontSize)).filter((px) => px > 21))
   check('白板：公式没有被宿主的样式放大', big.length === 0 && Boolean(await $('.dt2-wb-math math')), big.join())
+  // 存成文件：真的从宿主拿回来一份，看里面有什么、没有什么
+  await click('[data-dt2-wb-act="share"]')
+  await waitFor('[data-dt2-share="made"]', '文件做好了')
+  const file = await page.eval(async () => {
+    const reply = await fetch('/diagnostic-tutor/share/lesson', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession }) })
+    const text = await reply.text()
+    const doc = new DOMParser().parseFromString(text, 'text/html')
+    return { status: reply.status, kb: Math.round(text.length / 1024), parts: JSON.parse(doc.getElementById('lesson').textContent).parts.length, asked: text.includes('我打断一下'), key: text.includes(location.pathname.split('/').at(-1) || '\0') }
+  })
+  check('存成文件：课都在，学生打断时说的话不在', file.status === 200 && file.parts >= 2 && !file.asked, JSON.stringify(file))
   await shot('11-lesson-end')
   await click('[data-dt2-wb-act="review"]')
   await waitFor('[data-dt2-quiz-item]')

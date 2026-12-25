@@ -10,7 +10,8 @@ import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
 import { chosenVoice, listVoices } from '../voice.js'
 
-export function VoicePick({ locale }: { readonly locale: Locale }): ReactNode {
+/** `ownOnly`：只列电脑自带的，存成文件的课用。 */
+export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale; readonly ownOnly?: boolean }): ReactNode {
   const copy = useText()
   const { voice } = useBoardPrefs()
   const [own, setOwn] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
@@ -21,9 +22,9 @@ export function VoicePick({ locale }: { readonly locale: Locale }): ReactNode {
   useEffect(() => {
     let live = true
     void listVoices(locale).then((list) => { if (live) setOwn(list) })
-    void cloudReady().then((is) => { if (live) setReady(is) })
+    if (!ownOnly) void cloudReady().then((is) => { if (live) setReady(is) })
     return () => { live = false; stop.current() }
-  }, [locale])
+  }, [locale, ownOnly])
   const cloud = voice.startsWith('deepseek:')
   const quiet = (): void => { stop.current(); stop.current = () => {}; setTrying(false) }
   const hear = async (): Promise<void> => {
@@ -43,9 +44,9 @@ export function VoicePick({ locale }: { readonly locale: Locale }): ReactNode {
             <option value="">{copy.autoVoice}</option>
             {own.map(({ name, good }) => <option key={name} value={`system:${name}`}>{name}{good ? ` · ${copy.goodVoice}` : ''}</option>)}
           </optgroup>
-          <optgroup label={copy.cloudVoices}>
+          {!ownOnly && <optgroup label={copy.cloudVoices}>
             {CLOUD_VOICES.map((id) => <option key={id} value={`deepseek:${id}`} disabled={ready === false}>{copy.cloudNames[id]}</option>)}
-          </optgroup>
+          </optgroup>}
         </select>
         <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="try-voice" aria-pressed={trying} aria-label={trying ? copy.stopTrying : copy.tryVoice} title={trying ? copy.stopTrying : copy.tryVoice} onClick={() => { void hear() }}><Icon name={trying ? 'pause' : 'play'} size={16} /></button>
       </div>
