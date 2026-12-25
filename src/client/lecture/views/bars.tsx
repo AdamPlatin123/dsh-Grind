@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { barsStep, barsTop } from '../../../model/lecture/guess.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
@@ -43,12 +44,15 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
           const part = asked && i === 0 ? 1 : ease(clamp01(p - i * 0.7))
           const own = turn.waiting && i > 0
           const value = own ? mine[i] ?? null : one.value * part
+          const shown = own && value === null ? '?' : text(own ? value! : one.value)
+          // 名字、柱子和数字是同一样东西，圈住哪一处都算这一根
+          const name = spot(`b${i}`, copy.spots.bar(plainMath(one.label), shown))
           return (
             <li key={i}>
-              <span>{plainMath(one.label)}</span>
+              <span {...name}>{plainMath(one.label)}</span>
               <span className="dt2-wb-bar-track">
-                <i data-most={!asked && one.value === most ? '' : undefined} data-mine={own ? '' : undefined} style={{ width: `${((value ?? 0) / top) * 100}%` }} />
-                <b style={{ opacity: own ? 1 : part }}>{own && value === null ? '?' : text(own ? value! : one.value)}</b>
+                <i {...name} data-most={!asked && one.value === most ? '' : undefined} data-mine={own ? '' : undefined} style={{ width: `${((value ?? 0) / top) * 100}%` }} />
+                <b {...name} style={{ opacity: own ? 1 : part }}>{shown}</b>
                 {own && trying && turn.live && (
                   <span className="dt2-wb-bar-room" tabIndex={0} role="slider" aria-label={plainMath(one.label)} aria-valuemin={0} aria-valuemax={top} aria-valuenow={value ?? 0} aria-valuetext={value === null ? '?' : text(value)} onPointerDown={grab(i)} onKeyDown={nudge(i)}>
                     <u style={{ left: `${((value ?? 0) / top) * 100}%` }} />

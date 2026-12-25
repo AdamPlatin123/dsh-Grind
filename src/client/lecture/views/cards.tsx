@@ -5,8 +5,10 @@ import { bareTex, plainMath } from '../../../model/lecture/ink.js'
 import type { FillAction } from '../../../model/lecture/types.js'
 import { tex } from '../../ui/tex.js'
 import { Line } from '../../ui/words.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
+import { useText } from '../text.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
 interface CardProps<K extends Item['kind']> { readonly item: Extract<Item, { kind: K }>; readonly player: LecturePlayer }
@@ -15,6 +17,7 @@ const wipe = (part: number): { clipPath: string } | undefined => (part >= 1 ? un
 
 /** 左边是式子，右边是这一步为什么能这么写。 */
 export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
+  const { spots } = useText()
   const { lines } = item.action
   const p = useProgress(player, item.beat) * lines.length
   return (
@@ -24,7 +27,7 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
         return (
           <li key={i} data-on={part > 0 ? '' : undefined}>
             <span className="dt2-math" style={wipe(ease(clamp01(part * 1.5)))} dangerouslySetInnerHTML={{ __html: tex(bareTex(source), true) }} />
-            {why && <span className="dt2-wb-why" style={{ opacity: clamp01(part * 3 - 1.6) }}><Line text={why} /></span>}
+            {why && <span className="dt2-wb-why" {...spot(`y${i}`, spots.quote(why))} style={{ opacity: clamp01(part * 3 - 1.6) }}><Line text={why} /></span>}
           </li>
         )
       })}
@@ -33,6 +36,7 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
 }
 
 export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
+  const { spots } = useText()
   const { rows, style = 'table', label } = item.action
   const p = useProgress(player, item.beat) * rows.length
   const last = item.changes.at(-1)
@@ -47,14 +51,16 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const fresh = (row: number, col: number): boolean => last?.action.type === 'fill' && changing < 1 && last.action.row === row && col >= (last.action.col ?? 1) && col < (last.action.col ?? 1) + last.action.values.length
   const cell = (text: string): ReactNode => (style === 'table' ? <Line text={text} /> : <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bareTex(text)) }} />)
   const fade = Math.min(1, Math.abs(changing - 0.4) * 4)
+  /** 矩阵里的每一格都是公式，念给导师时带上记号。 */
+  const said = (text: string): string => (style === 'table' || text === '' ? text : `$${bareTex(text)}$`)
   return (
     <figure className="dt2-wb-table" data-style={style}>
       <table>
-        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col">{cell(text)}</th>)}</tr></thead>}
+        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" {...spot(`h${i}`, spots.head(text))}>{cell(text)}</th>)}</tr></thead>}
         <tbody>
           {cells.slice(head).map((row, r) => (
-            <tr key={r} style={{ opacity: clamp01(p - r - head) }}>
-              {row.map((text, c) => <td key={c} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
+            <tr key={r} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
+              {row.map((text, c) => <td key={c} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
             </tr>
           ))}
         </tbody>
@@ -65,13 +71,14 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
 }
 
 export function TimelineCard({ item, player }: CardProps<'timeline'>): ReactNode {
+  const { spots } = useText()
   const { events } = item.action
   const p = useProgress(player, item.beat) * events.length
   return (
     <ol className="dt2-wb-timeline">
       {events.map(({ when, what }, i) => {
         const part = ease(clamp01(p - i))
-        return <li key={i} className={`dt2-tone-${i % 4}`} style={{ opacity: part, transform: part < 1 ? `translateX(${(1 - part) * -8}px)` : undefined }}><b>{when}</b><span><Line text={what} /></span></li>
+        return <li key={i} className={`dt2-tone-${i % 4}`} {...spot(`v${i}`, spots.event(when, what))} style={{ opacity: part, transform: part < 1 ? `translateX(${(1 - part) * -8}px)` : undefined }}><b>{when}</b><span><Line text={what} /></span></li>
       })}
     </ol>
   )

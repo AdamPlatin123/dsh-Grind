@@ -6,8 +6,10 @@ import { LINE_H, NOTE_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue
 import { plainMath } from '../../../model/lecture/ink.js'
 import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
+import { spot } from '../circle/spots.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
+import { useText } from '../text.js'
 import { clamp01, ease, useProgress } from './progress.js'
 import { sketchBox } from './sketch.js'
 
@@ -32,6 +34,7 @@ function Token({ send, layout, player }: { readonly send: At<SendAction>; readon
 function NodeView({ node, index, show, sets, arriving, player }: {
   readonly node: NodeBox; readonly index: number; readonly show: number; readonly sets: readonly At<SetAction>[]; readonly arriving: number; readonly player: LecturePlayer
 }): ReactNode {
+  const { spots } = useText()
   const latest = sets.at(-1)
   const changing = useProgress(player, latest?.beat ?? -1)
   const arrived = useProgress(player, arriving)
@@ -44,7 +47,7 @@ function NodeView({ node, index, show, sets, arriving, player }: {
   const valueTop = 44 + (node.labelLines.length - 1 + (node.valueLines - lines.length) / 2) * LINE_H
   const outline = useMemo(() => sketchBox(node.w, node.h, index + 1), [node.w, node.h, index])
   return (
-    <g className={`dt2-tone-${index % INKS}`} opacity={show} transform={`translate(${node.x} ${node.y + (1 - show) * 6})`} data-node={node.id}>
+    <g className={`dt2-tone-${index % INKS}`} opacity={show} transform={`translate(${node.x} ${node.y + (1 - show) * 6})`} data-node={node.id} {...spot(`n${node.id}`, spots.node(node.label, value))}>
       <path className="dt2-wb-node-shade" d={outline} transform="translate(4 5)" />
       <path className="dt2-wb-node" d={outline} />
       {glow > 0 && <path className="dt2-wb-node-glow" d={outline} opacity={glow} />}
@@ -67,7 +70,9 @@ function plain({ action, sends, sets, planned, ...rest }: Extract<Item, { kind: 
 export function DiagramCard({ item: raw, player, width, active }: {
   readonly item: Extract<Item, { kind: 'diagram' }>; readonly player: LecturePlayer; readonly width: number; readonly active: number
 }): ReactNode {
+  const { spots } = useText()
   const item = useMemo(() => plain(raw), [raw])
+  const labelOf = (id: string): string => item.action.nodes.find((node) => node.id === id)?.label ?? id
   const values = [...item.planned, ...item.sets.map(({ action }) => action)]
   const valuesKey = values.map(({ node, value }) => `${node}=${value}`).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- values 每次都是新数组，用拼出来的键判断有没有变
@@ -88,10 +93,11 @@ export function DiagramCard({ item: raw, player, width, active }: {
         {layout.edges.map(({ edge, a, b, c, label }, i) => {
           const drawn = slot(layout.nodes.length + i)
           if (drawn === 0) return null
+          const name = spots.edge(labelOf(edge.from), labelOf(edge.to), edge.label)
           return (
             <g key={`${edge.from}>${edge.to}`}>
-              <path className="dt2-wb-edge" d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${item.action.id})` : undefined} />
-              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}>{line}</text>)}
+              <path className="dt2-wb-edge" {...spot(`e${i}`, name, 'line')} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${item.action.id})` : undefined} />
+              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}>{line}</text>)}
             </g>
           )
         })}

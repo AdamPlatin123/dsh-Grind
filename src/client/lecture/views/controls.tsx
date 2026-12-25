@@ -10,6 +10,8 @@ import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
+import { CircleCaption, CirclePanel } from './circle.js'
+import type { PenState } from './circle.js'
 import { VoicePick } from './voices.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
@@ -21,6 +23,8 @@ export interface ControlsProps {
   /** 这堂课用哪种语言讲，决定列哪些声音。 */
   readonly locale: Locale
   readonly question: QuestionState
+  /** 圈一下就问。没有导师在的地方不给。 */
+  readonly pen?: PenState | undefined
   readonly onPlay: () => void
   readonly onSound: () => void
   readonly onAsk: (text: string) => Promise<void>
@@ -122,7 +126,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false }: P
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep, shared = false } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep, pen, shared = false } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
@@ -131,6 +135,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const parts = [...new Set(view.beats.map(({ part }) => part))]
   const started = view.active >= 0
   const asking = phase === 'interrupted'
+  const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
   const mood = phase === 'playing' ? 'talk' : waitingNext || (asking && question === 'sent') ? 'think' : 'calm'
 
@@ -162,13 +167,15 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
           <TutorFace mood={mood} size={36} />
-          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption ? undefined : ''}>{caption}</p>
+          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} /> : caption}</p>
         </div>
       )}
-      {asking && question === 'typing' && (
+      {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}
+      {asking && question === 'typing' && !circling && (
         <div className="dt2-wb-raise" data-dt2-wb-question="">
           {/* 说不清哪里没懂时，点一下就行 */}
           <div className="dt2-wb-ways">
+            {pen && <button type="button" className="dt2-chip dt2-wb-circle" title={copy.circleTip} disabled={busy} data-dt2-wb-act="circle" onClick={pen.start}><Icon name="circle" size={16} />{copy.circleOut}</button>}
             {copy.ways.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void ask(text) }}>{label}</button>)}
             <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.doubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void ask(copy.doubt[1]) }}><Icon name="alert" size={15} />{copy.doubt[0]}</button>
           </div>
@@ -183,6 +190,7 @@ export function Controls(props: ControlsProps): ReactNode {
           <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
+            {started && pen && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="circle" title={copy.circleTip} aria-label={copy.circle} onClick={pen.start}><Icon name="circle" /><span className="dt2-wb-hand-label">{copy.circle}</span></button>}
             {started && !shared && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
             <Tune {...props} />
           </div>

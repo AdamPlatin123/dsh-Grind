@@ -1,7 +1,7 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
 import { z } from 'zod'
 import { PICK } from './types.js'
-import type { Action, Lecture, Segment, Step } from './types.js'
+import type { Action, Circled, Lecture, Segment, Step } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
@@ -80,12 +80,18 @@ const Key = z.string().regex(SAFE_KEY)
 export const LocaleSchema = z.enum(['zh', 'en'])
 export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().nonnegative() })
 
+/** 圈住的一处。编号只有这几种写法，见 `client/lecture/circle/read.ts`。 */
+export const CircledSchema: z.ZodType<Circled> = z.object({
+  at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), spots: z.array(z.string().regex(/^[umslxr][\w.,:@>-]{1,79}$/)).min(1).max(12),
+  words: z.string().trim().min(1).max(400), within: z.string().trim().min(1).max(400).optional(),
+})
+
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), createdAt: z.string(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

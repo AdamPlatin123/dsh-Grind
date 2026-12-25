@@ -17,7 +17,7 @@ interface Script {
   readonly closing: { readonly title: string; readonly steps: readonly Step[] }
   /** 对三个选项、自己写的回答、跳过，各自先接一句。 */
   readonly react: { readonly picked: readonly string[]; readonly own: string; readonly skipped: string }
-  readonly answer: { readonly title: string; readonly steps: (question: string) => Step[] }
+  readonly answer: { readonly title: string; readonly steps: (question: string, circled: string | undefined) => Step[] }
 }
 
 const zh: Script = {
@@ -30,7 +30,7 @@ const zh: Script = {
     { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
-    { say: '听的时候有哪里不明白，就点下面的「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
+    { say: '哪里不明白，就点下面的「圈一下」，把它圈出来。也可以点「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**圈一下**，圈住哪里就问哪里\n- 想打字问：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
     { say: '轮到你了。想记得更久，听完一课以后，先做哪件事最管用？', do: { type: 'ask', question: '想记得更久，听完一课以后，先做哪件事最管用？', options: ['马上再听一遍', '合上书，考考自己', '接着学下一课'] } },
   ],
   react: {
@@ -48,8 +48,10 @@ const zh: Script = {
   },
   answer: {
     title: '举手以后是这样的',
-    steps: (question) => [
-      { say: '我停下来了。正式上课时，导师会照着你的问题，在白板上写给你看。', do: { type: 'write', id: 'q', text: `- 你问的是：${question}` } },
+    steps: (question, circled) => [
+      circled
+        ? { say: '你圈的这一处，我看到了。正式上课时，导师会就着它讲给你听。', do: { type: 'write', id: 'q', text: `- 你圈的是：${circled}\n- 你问的是：${question}` } }
+        : { say: '我停下来了。正式上课时，导师会照着你的问题，在白板上写给你看。', do: { type: 'write', id: 'q', text: `- 你问的是：${question}` } },
       { say: '这节试听课是提前写好的，所以这一题我先答不了。点下面的按钮，回到刚才讲到的地方。' },
     ],
   },
@@ -65,7 +67,7 @@ const en: Script = {
     { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
-    { say: 'If something is unclear, press Raise hand below, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
+    { say: 'If something is unclear, press Circle it below and draw around it. Or press Raise hand, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Circle it** and circle the part you mean\n- Rather type? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
     { say: 'Your turn. To remember for longer, what helps most right after a lesson?', do: { type: 'ask', question: 'To remember for longer, what helps most right after a lesson?', options: ['Listen to it again', 'Close the book and quiz yourself', 'Move on to the next lesson'] } },
   ],
   react: {
@@ -83,8 +85,10 @@ const en: Script = {
   },
   answer: {
     title: 'This is what happens when you raise your hand',
-    steps: (question) => [
-      { say: 'I stopped. In a real lesson the tutor writes an answer to your question on the board.', do: { type: 'write', id: 'q', text: `- You asked: ${question}` } },
+    steps: (question, circled) => [
+      circled
+        ? { say: 'I see what you circled. In a real lesson the tutor explains that very spot.', do: { type: 'write', id: 'q', text: `- You circled: ${circled}\n- You asked: ${question}` } }
+        : { say: 'I stopped. In a real lesson the tutor writes an answer to your question on the board.', do: { type: 'write', id: 'q', text: `- You asked: ${question}` } },
       { say: 'This sample was written in advance, so I cannot answer this one. Press the button below to go back to where we stopped.' },
     ],
   },
@@ -122,11 +126,11 @@ export function sampleApi(locale: Locale, thinkMs = 700): LectureApi {
     guess: async () => now(),
     cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
     anchor: async (id, anchor) => { change(id, { anchor }); return now() },
-    question: async (text) => {
+    question: async (text, circled) => {
       await think()
       const seq = view.segments.length + 1
-      const steps = script.answer.steps(quoted(text)).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
-      add(segment(seq, 'answer', script.answer.title, steps))
+      const steps = script.answer.steps(quoted(text), circled?.words).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
+      add(segment(seq, 'answer', script.answer.title, steps, circled ? { circled } : {}))
       return now()
     },
     reply: async (id, text) => {

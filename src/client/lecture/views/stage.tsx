@@ -3,7 +3,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
-import type { Locale } from '../../../model/lecture/types.js'
+import type { Circled, Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { LecturePlayer } from '../player.js'
@@ -16,6 +16,8 @@ import { Board } from './board.js'
 import { Controls } from './controls.js'
 import type { QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
+import { ringsOf } from './pen.js'
+import type { Picked } from './pen.js'
 import { VoicePick } from './voices.js'
 import { Hero, Opening } from '../../ui/hero.js'
 
@@ -109,6 +111,11 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [sound, setSound] = useState(true)
   const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
+  /** 手里拿着笔，和刚圈住的那一处。`missed`：刚才那一笔什么都没圈到。 */
+  const [pen, setPen] = useState(false)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [missed, setMissed] = useState(false)
+  const root = useRef<HTMLDivElement | null>(null)
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
   const { voice: choice, trying } = useBoardPrefs()
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
@@ -164,13 +171,15 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useClock(player, view.phase === 'playing')
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
-  const send = async (text: string): Promise<void> => {
+  const send = async (text: string, circled?: Circled): Promise<void> => {
     player.asked()
-    if (await act(() => api.question(text))) setQuestion('sent')
+    if (await act(() => api.question(text, circled))) { setQuestion('sent'); setPen(false) }
     else { player.asked(false); setQuestion('typing') }
   }
   /** 板上的按钮替学习者举手问一句，不用再打开输入框。 */
-  const askFor = (text: string): void => { player.interrupt(); setQuestion('sent'); void send(text) }
+  const askFor = (text: string): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text) }
+  /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
+  const takePen = (): void => { player.interrupt(); setPicked(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
   const canAsk = ask !== null && view.active >= 0
@@ -181,7 +190,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [canAsk])
 
   // 提问发出去以后，导师停下来却没在白板上回答，就提示去看对话
-  useEffect(() => { if (view.phase !== 'interrupted') setQuestion('typing') }, [view.phase])
+  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null) } }, [view.phase])
   useEffect(() => {
     if (question !== 'sent' || running) return undefined
     const timer = setTimeout(() => setQuestion('unanswered'), 2500)
@@ -212,7 +221,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useEffect(() => { if (autoplay) play() }, [autoplay])
   const [calledAt, setCalledAt] = useState<number | null>(null)
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== ' ' || (event.target as HTMLElement).closest('button, input, select, textarea')) return
+    if (event.key === 'Escape' && pen) { event.stopPropagation(); player.resume(); return }
+    if (event.key !== ' ' || pen || (event.target as HTMLElement).closest('button, input, select, textarea')) return
     event.preventDefault()
     if (view.phase === 'playing') player.pause()
     else play()
@@ -263,12 +273,14 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor} />
+    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor}
+        onCircle={pen ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={ringsOf(lecture, view, picked, question === 'sent', running)} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
-        onAsk={send}
+        onAsk={(text) => send(text, pen ? picked?.circled : undefined)}
+        pen={shared ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep} shared={shared}
       />

@@ -1,0 +1,49 @@
+/** 「圈一下就问」用到的字，中英各一份，合进 `text.ts` 里用。圈到的东西叫什么，学习者和导师看到的是同一句。 */
+export const circleZh = {
+  circle: '圈一下', circleOut: '圈出来问', circleTip: '在白板上圈住没懂的地方，再问', circleHow: '圈住没懂的地方：几个字、一个式子、图上的一块，都行。', circleMissed: '这里没圈到东西，再圈一次。',
+  circleGot: '你圈的是', circleAgain: '圈得不对，就再圈一次', circleType: '改成打字问', circlePlaceholder: '想问它什么？', circleBack: '看看圈在哪', circleAnswer: '看导师怎么回答这一处',
+  circleWays: [
+    ['这是什么意思？', '这是什么意思？'], ['为什么是这样？', '为什么是这样？'], ['举个例子', '请拿它举一个具体的例子。'], ['讲简单点', '请把它讲得再简单一点。'],
+  ] as readonly (readonly [string, string])[],
+  circleDoubt: ['这里讲错了吧？', '这里好像讲错了。请从头核对一遍，再告诉我对不对。'] as readonly [string, string],
+  spots: {
+    join: '、', quote: (text: string) => `「${text}」`, whole: (title: string) => `整张图${title ? `（${title}）` : ''}`, part: (where: string) => `图的${where}`, photo: (where: string) => `照片的${where}`,
+    where: [['左上角', '上面', '右上角'], ['左边', '中间', '右边'], ['左下角', '下面', '右下角']] as readonly (readonly string[])[],
+    line: (n: number, tex: string) => `第 ${n} 行「${tex}」`,
+    node: (label: string, value: string | undefined) => `「${label}」这个方框${value ? `（写着 ${value}）` : ''}`,
+    edge: (from: string, to: string, label: string | undefined) => `从「${from}」到「${to}」的箭头${label ? `（${label}）` : ''}`,
+    row: (n: number, text: string) => `第 ${n} 行（${text}）`, cell: (row: number, col: number, text: string) => `第 ${row} 行第 ${col} 列的「${text}」`, head: (text: string) => `表头「${text}」`,
+    bar: (label: string, value: string) => `「${label}」这一根（${value}）`, event: (when: string, what: string) => `「${when}：${what}」`,
+    point: (text: string) => `点 ${text}`, curve: (from: string, to: string, label: string | undefined) => `${label ? `「${label}」那条` : ''}曲线上，横轴从 ${from} 到 ${to} 的一段`,
+    tangent: (slope: string) => `切线（斜率 ${slope}）`, tick: (across: boolean, value: string) => `${across ? '横轴' : '纵轴'}上的 ${value}`, area: (label: string | undefined) => `涂了色的那块${label ? `（${label}）` : ''}`, unit: (size: string) => `那块方格（面积 ${size}）`, arrow: (text: string) => `箭头 ${text}`,
+    atom: (name: string, side: 'middle' | 'left' | 'right') => `${{ middle: '中间', left: '左边', right: '右边' }[side]}的${name}原子`,
+    bond: (a: string, b: string) => `${a}和${b}之间的键`, pairs: '没成键的电子', angle: (text: string) => `夹角 ${text}`, sign: (name: string, sign: string) => `${name}这头的 ${sign}`,
+    lamp: (name: string, state: string) => `${name}（${state}）`, out: '拧下来了', battery: (volts: string) => `电池（${volts}）`, gate: (closed: boolean): string => (closed ? '合上的开关' : '断开的开关'), wire: '电线',
+    light: { in: (angle: string) => `射进来的光（${angle}）`, out: (angle: string) => `拐弯以后的光（${angle}）`, back: (angle: string) => `反射回来的光（${angle}）` },
+    normal: '虚线（法线）', stuff: (name: string, index: string) => `${name}（折射率 ${index}）`,
+  },
+}
+export const circleEn: typeof circleZh = {
+  circle: 'Circle it', circleOut: 'Circle it on the board', circleTip: 'Circle the part you do not get, then ask', circleHow: 'Circle the part you do not get: some words, a formula, or a piece of a picture.', circleMissed: 'Nothing was inside that. Try circling again.',
+  circleGot: 'You circled', circleAgain: 'Not right? Just circle again', circleType: 'Type instead', circlePlaceholder: 'What do you want to know about it?', circleBack: 'Show me where', circleAnswer: 'See the answer about this',
+  circleWays: [
+    ['What does this mean?', 'What does this mean?'], ['Why is it like this?', 'Why is it like this?'], ['Give an example', 'Please give a concrete example with it.'], ['Make it simpler', 'Please explain it in a simpler way.'],
+  ],
+  circleDoubt: ['Is this wrong?', 'I think this may be wrong. Please check it from the start, then tell me whether it is right.'],
+  spots: {
+    join: ', ', quote: (text) => `“${text}”`, whole: (title) => `the whole picture${title ? ` (${title})` : ''}`, part: (where) => `the ${where} of the picture`, photo: (where) => `the ${where} of the photo`,
+    where: [['top left', 'top', 'top right'], ['left side', 'middle', 'right side'], ['bottom left', 'bottom', 'bottom right']],
+    line: (n, tex) => `line ${n}, “${tex}”`,
+    node: (label, value) => `the box “${label}”${value ? ` (showing ${value})` : ''}`,
+    edge: (from, to, label) => `the arrow from “${from}” to “${to}”${label ? ` (${label})` : ''}`,
+    row: (n, text) => `row ${n} (${text})`, cell: (row, col, text) => `“${text}” in row ${row}, column ${col}`, head: (text) => `the header “${text}”`,
+    bar: (label, value) => `the bar “${label}” (${value})`, event: (when, what) => `“${when}: ${what}”`,
+    point: (text) => `the point ${text}`, curve: (from, to, label) => `the ${label ? `“${label}” ` : ''}curve from ${from} to ${to}`,
+    tangent: (slope) => `the tangent line (slope ${slope})`, tick: (across, value) => `${value} on the ${across ? 'horizontal' : 'vertical'} axis`, area: (label) => `the shaded area${label ? ` (${label})` : ''}`, unit: (size) => `the square (area ${size})`, arrow: (text) => `the arrow ${text}`,
+    atom: (name, side) => `the ${name} atom ${{ middle: 'in the middle', left: 'on the left', right: 'on the right' }[side]}`,
+    bond: (a, b) => `the bond between ${a} and ${b}`, pairs: 'the unbonded electrons', angle: (text) => `the angle ${text}`, sign: (name, sign) => `the ${sign} at the ${name} end`,
+    lamp: (name, state) => `${name} (${state})`, out: 'unscrewed', battery: (volts) => `the battery (${volts})`, gate: (closed) => (closed ? 'the closed switch' : 'the open switch'), wire: 'the wire',
+    light: { in: (angle) => `the light coming in (${angle})`, out: (angle) => `the light after it bends (${angle})`, back: (angle) => `the reflected light (${angle})` },
+    normal: 'the dashed line (the normal)', stuff: (name, index) => `the ${name} (index ${index})`,
+  },
+}

@@ -10,6 +10,9 @@ import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
+import { readBoard } from '../circle/read.js'
+import { regionOf } from '../circle/shape.js'
+import type { Dot } from '../circle/shape.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
 import { CircuitCard } from './circuit.js'
@@ -19,6 +22,8 @@ import type { Turn } from './guess.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
 import { MoleculeCard } from './molecule.js'
+import { Glass, Rings } from './pen.js'
+import type { Picked, Ring } from './pen.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
@@ -39,6 +44,10 @@ export interface BoardProps extends EndProps {
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
   /** 替学习者举手问一句。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string) => void) | undefined
+  /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
+  readonly onCircle?: ((picked: Picked | null) => void) | undefined
+  /** 板上的圈：刚圈的、等着回答的、回答过的。 */
+  readonly rings?: readonly Ring[] | undefined
 }
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
@@ -72,7 +81,7 @@ function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictur
   return { notes, pictures }
 }
 
-export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, ...end }: BoardProps): ReactNode {
+export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -126,6 +135,27 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     if (el && target) el.scrollTo({ top: el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 16 })
   }, [look, width])
 
+  /** 回答和圈互相找得到：点回答上的「你圈的」就翻回那一处，那个圈闪一下；点圈边上的问号就翻到回答。 */
+  const [flash, setFlash] = useState<{ readonly id: string; readonly n: number } | null>(null)
+  const turnTo = (find: (el: HTMLElement) => boolean): void => {
+    const el = scroller.current
+    const target = [...(el?.querySelectorAll<HTMLElement>('[data-at], [data-dt2-wb-group]') ?? [])].find(find)
+    if (!el || !target) return
+    setFollow(false)
+    const [box, pane] = [target.getBoundingClientRect(), el.getBoundingClientRect()]
+    if (box.top >= pane.top + 12 && box.bottom <= pane.bottom - 40) return
+    el.scrollTo({ top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - box.height) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+  const lookBack = (ring: Ring): void => { turnTo(({ dataset }) => dataset.at === ring.circled.at); setFlash((last) => ({ id: ring.id, n: (last?.n ?? 0) + 1 })) }
+  // 圈着问的，开始回答时白板翻到回答那里，不用自己找
+  const playing = view.beats[view.active]?.segment
+  useEffect(() => { if (playing?.circled) setFollow(true) }, [playing?.id])
+  const stroke = (dots: readonly Dot[]): boolean => {
+    const circled = sheet.current && readBoard(sheet.current, regionOf(dots), copy.spots)
+    onCircle?.(circled ? { circled, raw: dots } : null)
+    return circled !== null
+  }
+
   const lastGroup = groups.at(-1)?.segmentId
   const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
   const card = (item: Item, room: number): ReactNode => {
@@ -148,14 +178,18 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     }
   }
 
-  const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => (
-    <div key={item.beat} data-beat={item.beat} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}</div>
-  ))
+  const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
+    const at = view.beats[item.beat]?.key
+    const own = rings.filter(({ circled }) => circled.at === at)
+    return (
+    <div key={item.beat} data-beat={item.beat} data-at={at} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} />}</div>
+    )
+  })
 
   return (
     <div className="dt2-wb-board-wrap">
       <style>{FONT_FACES}</style>
-      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
+      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {groups.map((group) => {
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
@@ -163,10 +197,16 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             const room = two ? Math.floor((width - inset - SPLIT_GAP) / 2) : Math.min(COLUMN_WIDTH, width - inset)
             const piles = pile(group.items)
             const notes = two && <div key="notes" className="dt2-wb-col">{items(piles.notes, room)}</div>
+            const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const pictures = two && <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={piles.pictures.length === 1 ? '' : undefined}>{items(piles.pictures, room)}</div>
             return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>}
+              {group.kind === 'answer' && group.heading && (
+                <div className="dt2-wb-answer-head">
+                  <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>
+                  {ring && <button type="button" className="dt2-wb-caught" data-dt2-wb-act="look-back" title={copy.circleBack} onClick={() => lookBack(ring)}><Icon name="circle" size={15} /><span>{copy.circleGot} <Line text={ring.circled.words} /></span></button>}
+                </div>
+              )}
               {group.heading && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
@@ -183,6 +223,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
           {over && <div data-beat="end"><EndCard groups={groups} {...end} /></div>}
         </div>
       </div>
+      {onCircle && <Glass scroller={scroller} onStroke={stroke} />}
       <div className="dt2-wb-float">
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
         {!follow && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{copy.follow}</button>}

@@ -123,6 +123,29 @@ describe('宿主端', () => {
     expect((await call('/guess', { ...at, guess: null })).body.view.segments[0]!.guesses).toEqual({ loss: guess })
     expect(woken).toHaveLength(before)
   })
+  it('圈着一处问：说清圈的是什么，记到那段回答上；圈的东西不在板上了，就当普通提问', async () => {
+    const { call, teach, woken, store } = await host()
+    await call('/start', start)
+    await teach({ kind: 'lesson', title: '烧水', steps: [{ say: '水一百度烧开。', do: { type: 'write', id: 'rule', text: '水 100 度烧开' } }] })
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: 's1', step: 0 } })
+    const circled = { at: 's1:0', spots: ['u2-4'], words: '「100」', within: '水 100 度烧开' }
+    const ask = (body: object) => call('/question', { sessionId: 'sess-1', text: '这是什么意思？', ...body })
+    expect((await ask({ circled })).body.view.lecture.asked).toEqual(circled)
+    expect(woken.at(-1)).toBe('我打断一下（正讲到「烧水」）：我在白板上圈住了「100」。这是什么意思？')
+    const reply = { kind: 'answer', title: '一百度', steps: [{ say: '你圈的是一百。' }] }
+    await teach(reply)
+    expect(store.need('sess-1').segments.at(-1)!.circled).toEqual(circled)
+    expect(store.need('sess-1').lecture.asked).toBeUndefined()
+    await teach(reply)
+    expect(store.need('sess-1').segments.at(-1)!.circled).toBeUndefined()
+    // 圈过、又改成打字问：不能把上一个圈算到这个问题头上
+    await ask({ circled })
+    expect((await ask({})).body.view.lecture.asked).toBeUndefined()
+    expect(woken.at(-1)).toBe('我打断一下（正讲到「烧水」）：这是什么意思？')
+    expect((await ask({ circled: { ...circled, at: 's9:0' } })).body.view.lecture.asked).toBeUndefined()
+    expect(woken.at(-1)).not.toContain('圈')
+    expect((await ask({ circled: { ...circled, spots: ['<b>'] } })).status).toBe(400)
+  })
   it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)

@@ -9,7 +9,7 @@ import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
-import type { Cursor, Guess, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
+import type { Circled, Cursor, Guess, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
 const domainDef = defineDomain({
@@ -80,13 +80,16 @@ export class LectureStore {
       const discarded = input.replan ? progressOf(before).ahead : []
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = (before.segments.at(-1)?.seq ?? 0) + 1
+      const asked = input.kind === 'answer' ? before.lecture.asked : undefined
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
         ...(input.covers?.length ? { covers: [...new Set(input.covers)] } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
+        ...(asked ? { circled: asked } : {}),
       }
       await table.put(segmentKey(sessionId, segment.id), segment)
+      if (asked) await this.domain.table('lectures').put(sessionId, { ...before.lecture, asked: undefined })
       return { segment, view: this.need(sessionId), discarded: discarded.map(({ id }) => id) }
     })
   }
@@ -118,6 +121,9 @@ export class LectureStore {
   }
 
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
+
+  /** 学习者刚圈着哪一处在问。没圈就清掉，免得算到下一个问题头上。 */
+  setAsked(sessionId: string, asked: Circled | undefined): Promise<LectureView> { return this.#patchLecture(sessionId, { asked }) }
 
   /** 回答接在哪一步后面，由先看到它的界面定，之后不再改。 */
   setAnchor(sessionId: string, id: string, anchor: string): Promise<LectureView> {

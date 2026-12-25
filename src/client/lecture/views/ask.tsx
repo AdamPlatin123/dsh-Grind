@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { AnswerRow, Choice } from '../../ui/answer.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Line, Words } from '../../ui/words.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import { useText } from '../text.js'
 
@@ -22,8 +23,8 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
   return (
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
       <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
-      <div className="dt2-wb-question"><Words text={question} /></div>
-      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}><Line text={option} /></Choice>)}
+      <div className="dt2-wb-question" {...spot('q', copy.spots.quote(question))}><Words text={question} /></div>
+      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }}><span {...spot(`o${i}`, copy.spots.quote(option))}><Line text={option} /></span></Choice>)}
       {open && (
         <AnswerRow placeholder={options.length > 0 ? copy.replyInstead : copy.replyPlaceholder} send={copy.submit} disabled={busy} onSend={reply}>
           <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="skip-ask" disabled={busy} onClick={() => { void reply(null) }}>{copy.skipAsk}</button>

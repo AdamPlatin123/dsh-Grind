@@ -7,6 +7,7 @@ import { ELEMENTS, middleOf, MOLECULES, placed, RADII, spread } from '../../../m
 import type { Atom, Molecule } from '../../../model/lecture/molecule.js'
 import type { MoleculeAction, MoleculeShow } from '../../../model/lecture/types.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
@@ -26,10 +27,12 @@ const ball = (atom: Atom, k: number): number => (12 + RADII[atom] * 0.26) * k
 const turnTo = (a: number, b: number): number => (((b - a + 180) % 360) + 360) % 360 - 180
 const degrees = (value: number): string => `${Number(value.toFixed(1))}°`
 
-function Ball({ at, atom, k, faint }: { readonly at: Point; readonly atom: Atom; readonly k: number; readonly faint?: boolean }): ReactNode {
+function Ball({ at, atom, k, faint, side }: { readonly at: Point; readonly atom: Atom; readonly k: number; readonly faint?: boolean; readonly side: 'middle' | 'left' | 'right' }): ReactNode {
+  const { spots } = useText()
+  const locale = useLocale()
   const r = ball(atom, k)
   return (
-    <g className="dt2-wb-atom" data-el={atom} opacity={faint ? 0.55 : 1}>
+    <g className="dt2-wb-atom" data-el={atom} {...spot(`o${side}`, spots.atom(ELEMENTS[atom][locale], side))} opacity={faint ? 0.55 : 1}>
       <circle cx={at.x} cy={at.y} r={r} />
       <path className="dt2-wb-atom-shade" d={`M${at.x - r} ${at.y}a${r} ${r} 0 0 0 ${2 * r} 0a${r * 1.25} ${r * 1.02} 0 0 1 ${-2 * r} 0z`} />
       <ellipse className="dt2-wb-atom-shine" cx={at.x - r * 0.34} cy={at.y - r * 0.42} rx={r * 0.3} ry={r * 0.19} transform={`rotate(-32 ${at.x - r * 0.34} ${at.y - r * 0.42})`} />
@@ -49,7 +52,7 @@ function Bond({ from, to, order, k }: { readonly from: Point; readonly to: Point
 export function MoleculeCard({ item, player, width, turn }: { readonly item: Extract<Item, { kind: 'molecule' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn }): ReactNode {
   const copy = useText()
   const locale = useLocale()
-  const { live } = copy
+  const { live, spots } = copy
   const { action, moves } = item
   const facts = MOLECULES[action.formula]
   const drawn = useProgress(player, item.beat)
@@ -114,6 +117,8 @@ export function MoleculeCard({ item, player, width, turn }: { readonly item: Ext
   const atoms: readonly Point[] = turn.waiting
     ? mine.map((angle, i) => (angle === null ? { x: outer + 14, y: center.y + (i === 0 ? -1 : 1) * (outer + 8 * k) } : aim(angle, arm)))
     : angles.map((angle) => aim(angle, guess ? arm : arm * (1 + (1 - ease(clamp01(drawn * 1.6 - 0.4))) * 0.7)))
+  /** 两边的原子哪个在左、哪个在右，叫出来才分得清。 */
+  const sides = atoms[0]!.x <= atoms[1]!.x ? ['left', 'right'] as const : ['right', 'left'] as const
   const joined = (i: number): boolean => (turn.waiting ? mine[i] !== null : guess !== null || drawn > 0.8)
   const seen = turn.waiting || guess ? 1 : clamp01(drawn * 5)
   const arc = inner + 13 * k
@@ -132,22 +137,22 @@ export function MoleculeCard({ item, player, width, turn }: { readonly item: Ext
         <g opacity={seen}>
           {was?.map((angle, i) => { const at = aim(angle, arm); return <g key={i} className="dt2-wb-was"><path d={`M${center.x} ${center.y}L${at.x} ${at.y}`} /><circle cx={at.x} cy={at.y} r={outer} /></g> })}
           {was && settled && spread(was[0]!, real[0]) + spread(was[1]!, real[1]) > 24 && <text className="dt2-wb-mine-label" textAnchor="middle" x={aim(was[0]!, reach + 24).x} y={aim(was[0]!, reach + 24).y + 4}>{live.minePlaced}</text>}
-          {atoms.map((at, i) => joined(i) && <Bond key={i} from={center} to={at} order={facts.order} k={k} />)}
+          {atoms.map((at, i) => joined(i) && <g key={i} {...spot(`k${sides[i]}`, spots.bond(spots.atom(ELEMENTS[facts.center][locale], 'middle'), spots.atom(name, sides[i]!)), 'weak')}><Bond from={center} to={at} order={facts.order} k={k} /></g>)}
           {showing('pairs') && facts.spare.length > 0 && lobes.map((angle, i) => {
             const at = aim(angle, inner + 13 * k)
             return (
-              <g key={i} className="dt2-wb-lobe" transform={`translate(${at.x} ${at.y}) rotate(${angle})`}>
+              <g key={i} className="dt2-wb-lobe" {...spot(`p${i}`, spots.pairs)} transform={`translate(${at.x} ${at.y}) rotate(${angle})`}>
                 <ellipse rx={20 * k} ry={13 * k} />
                 {facts.spare[i] === 2 ? <><circle cx={5 * k} cy={-4.5 * k} r={2.8 * k} /><circle cx={5 * k} cy={4.5 * k} r={2.8 * k} /></> : <circle cx={5 * k} cy={0} r={2.8 * k} />}
               </g>
             )
           })}
-          <Ball at={center} atom={facts.center} k={k} />
-          {showing('angle') && <g className="dt2-wb-angle"><path d={`M${begin.x} ${begin.y}A${arc} ${arc} 0 0 1 ${end.x} ${end.y}`} /><text x={aim(facing, arc + 22 * k).x} y={aim(facing, arc + 22 * k).y + 5}>{degrees(gap)}</text></g>}
-          {atoms.map((at, i) => <Ball key={i} at={at} atom={facts.outer} k={k} faint={turn.waiting && !trying} />)}
+          <Ball at={center} atom={facts.center} k={k} side="middle" />
+          {showing('angle') && <g className="dt2-wb-angle" {...spot('angle', spots.angle(degrees(gap)))}><path d={`M${begin.x} ${begin.y}A${arc} ${arc} 0 0 1 ${end.x} ${end.y}`} /><text x={aim(facing, arc + 22 * k).x} y={aim(facing, arc + 22 * k).y + 5}>{degrees(gap)}</text></g>}
+          {atoms.map((at, i) => <Ball key={i} at={at} atom={facts.outer} k={k} faint={turn.waiting && !trying} side={sides[i]!} />)}
           {showing('charge') && <g className="dt2-wb-sign">
-            <text data-sign={signs[0]} x={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).x} y={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).y + 5}>{signs[0]}</text>
-            {angles.map((angle, i) => { const at = aim(angle, arm + outer + 15 * k); return <text key={i} data-sign={signs[1]} x={at.x} y={at.y + 5}>{signs[1]}</text> })}
+            <text data-sign={signs[0]} {...spot('q0', spots.sign(ELEMENTS[facts.center][locale], signs[0]!))} x={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).x} y={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).y + 5}>{signs[0]}</text>
+            {angles.map((angle, i) => { const at = aim(angle, arm + outer + 15 * k); return <text key={i} data-sign={signs[1]} {...spot(`q${i + 1}`, spots.sign(name, signs[1]!))} x={at.x} y={at.y + 5}>{signs[1]}</text> })}
           </g>}
           {(turn.live && trying || settled) && ([0, 1] as const).map((i) => (
             <circle key={i} className="dt2-wb-grab" cx={atoms[i]!.x} cy={atoms[i]!.y} r={outer + 6} tabIndex={0} role="slider" aria-label={live.atom(name, i + 1)} aria-valuenow={Math.round((turn.waiting ? mine[i] : angles[i]) ?? 0)} aria-valuetext={!turn.waiting ? degrees(gap) : mine[i] === null ? '?' : `${Math.round(mine[i]!)}°`} onPointerDown={turn.waiting ? grabMine(i) : grabReal(i)} onKeyDown={keys(i)} />

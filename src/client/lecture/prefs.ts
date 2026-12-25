@@ -17,7 +17,8 @@ export const SIZE_PX: Record<BoardSize, { readonly text: number; readonly figure
   small: { text: 14, figure: 0.84 }, medium: { text: 16, figure: 0.94 }, large: { text: 19, figure: 1.08 },
 }
 
-const SONG = '"Songti SC", STSong, SimSun, "Noto Serif CJK SC", serif'
+// `dt2-small` 只管 H₂O、x⁶ 这样的小数字，见最下面
+const SONG = 'dt2-small, "Songti SC", STSong, SimSun, "Noto Serif CJK SC", serif'
 const HEI = 'var(--dsw-font-family, "PingFang SC", "Microsoft YaHei", sans-serif)'
 export const CMU = 'cmu'
 export const SYSTEM = 'system'
@@ -83,4 +84,6 @@ export const useBoardPrefs = (): BoardPrefs =>
   useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, get, () => DEFAULTS)
 
 const face = (url: string, style: string, weight: string): string => `@font-face { font-family: dt2-cmu; src: url(${url}) format("woff2"); font-style: ${style}; font-weight: ${weight}; font-display: block; }`
-export const FONT_FACES = [face(regular, 'normal', '100 500'), face(bold, 'normal', '600 900'), face(italic, 'italic', '100 900')].join('\n')
+/** 自带的字体里没有 H₂O、x⁶ 这样的小数字；让宋体来补，每个会占满一个汉字宽，中间空一截。 */
+const SMALL = '@font-face { font-family: dt2-small; src: local("STIX Two Text Regular"), local("STIXTwoText"), local("Cambria"), local("Palatino"), local("Liberation Serif"), local("DejaVu Serif"); unicode-range: U+2070-209C; }'
+export const FONT_FACES = [face(regular, 'normal', '100 500'), face(bold, 'normal', '600 900'), face(italic, 'italic', '100 900'), SMALL].join('\n')

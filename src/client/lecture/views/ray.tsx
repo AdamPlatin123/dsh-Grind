@@ -7,6 +7,7 @@ import { adjusted } from '../../../model/lecture/live.js'
 import { bend, headingOf, INDEX, MAX_ANGLE, MEDIA } from '../../../model/lecture/ray.js'
 import type { RayState } from '../../../model/lecture/ray.js'
 import type { Medium, RayAction } from '../../../model/lecture/types.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
@@ -68,7 +69,7 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
     const tight = half < 15
     const mid = tight ? aim(from + Math.sign(from - to) * 34, r + 8) : aim((from + to) / 2, Math.max(r + 20, 27 / Math.sin((half * Math.PI) / 180)))
     const [a, b] = [aim(from, r), aim(to, r)]
-    return <g className="dt2-wb-angle"><path d={`M${a.x} ${a.y}A${r} ${r} 0 0 ${(to > from) === (flip === 1) ? 0 : 1} ${b.x} ${b.y}`} /><text x={mid.x} y={mid.y + 5}>{degrees(value)}°</text></g>
+    return <g className="dt2-wb-angle" {...spot(`g${from}`, copy.spots.angle(`${degrees(value)}°`))}><path d={`M${a.x} ${a.y}A${r} ${r} 0 0 ${(to > from) === (flip === 1) ? 0 : 1} ${b.x} ${b.y}`} /><text x={mid.x} y={mid.y + 5}>{degrees(value)}°</text></g>
   }
 
   const grabMine = (event: PointerEvent): void => follow(event, svg, ({ x, y }) => {
@@ -93,7 +94,8 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
 
   const title = action.label === undefined ? '' : plainMath(action.label)
   /** 名字躲着光走：射进去那种写在左边，没有光经过；射出来那种写在右边，光贴着面弹回去时挪到角上。 */
-  const name = (stuff: Medium): ReactNode => <text className="dt2-wb-stuff-name" {...(stuff === state.to ? { x: 16, y: stuff === top ? cy - 12 : cy + 23 } : { x: W - 16, y: state.angle < 70 ? (stuff === top ? cy - 12 : cy + 23) : stuff === top ? 27 : H - 16, textAnchor: 'end' })}>{MEDIA[stuff][locale]}<tspan> {live.index} {INDEX[stuff]}</tspan></text>
+  const stuffed = (stuff: Medium, kind?: 'weak'): Record<string, string> => spot(`m${stuff}`, copy.spots.stuff(MEDIA[stuff][locale], String(INDEX[stuff])), kind)
+  const name = (stuff: Medium): ReactNode => <text className="dt2-wb-stuff-name" {...stuffed(stuff)} {...(stuff === state.to ? { x: 16, y: stuff === top ? cy - 12 : cy + 23 } : { x: W - 16, y: state.angle < 70 ? (stuff === top ? cy - 12 : cy + 23) : stuff === top ? 27 : H - 16, textAnchor: 'end' })}>{MEDIA[stuff][locale]}<tspan> {live.index} {INDEX[stuff]}</tspan></text>
   const pick = (end: 'from' | 'to'): ReactNode => (
     <select className="dt2-wb-stuff" aria-label={end === 'from' ? live.from : live.into} data-dt2-wb-stuff={end} value={state[end]} onChange={(event) => {
       const next = event.target.value as Medium
@@ -112,23 +114,23 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
       <svg ref={svg} className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title || live.rayName}>
         <defs><clipPath id={`dt2-wb-clip-${action.id}`}><rect width={W} height={H} rx={16} /></clipPath></defs>
         <g clipPath={`url(#dt2-wb-clip-${action.id})`}>
-          <rect className="dt2-wb-stuff-fill" data-stuff={top} width={W} height={cy} />
-          <rect className="dt2-wb-stuff-fill" data-stuff={bottom} y={cy} width={W} height={H - cy} />
+          <rect className="dt2-wb-stuff-fill" data-stuff={top} {...stuffed(top, 'weak')} width={W} height={cy} />
+          <rect className="dt2-wb-stuff-fill" data-stuff={bottom} {...stuffed(bottom, 'weak')} y={cy} width={W} height={H - cy} />
           <path className="dt2-wb-surface" d={`M0 ${cy}H${W}`} />
-          <path className="dt2-wb-normal" d={`M${cx} 16V${H - 16}`} />
+          <path className="dt2-wb-normal" {...spot('normal', copy.spots.normal, 'line')} d={`M${cx} 16V${H - 16}`} />
           {mine !== null && turn.waiting && <path className="dt2-wb-mine" d={beam(mine, 0, edge(mine))} />}
           {guess !== undefined && told && <path className="dt2-wb-mine" d={beam(guess, 0, edge(guess))} />}
-          {going > 0 && <><path className="dt2-wb-beam-soft" d={beam(incoming, reach, reach * (1 - going))} /><path className="dt2-wb-beam" d={beam(incoming, reach, reach * (1 - going))} /></>}
+          {going > 0 && <><path className="dt2-wb-beam-soft" d={beam(incoming, reach, reach * (1 - going))} /><path className="dt2-wb-beam" {...spot('in', copy.spots.light.in(`${degrees(state.angle)}°`), 'line')} d={beam(incoming, reach, reach * (1 - going))} /></>}
           {going === 1 && <path className="dt2-wb-beam-tip" d={tip(incoming, reach * 0.5, true)} />}
-          {leaving > 0 && out !== null && <g opacity={0.35 + 0.65 * (1 - back)}><path className="dt2-wb-beam-soft" d={beam(out, 0, edge(out) * leaving)} /><path className="dt2-wb-beam" d={beam(out, 0, edge(out) * leaving)} />{leaving === 1 && <path className="dt2-wb-beam-tip" d={tip(out, reach * 0.62)} />}</g>}
-          {leaving > 0 && state.angle > 0 && <g opacity={out === null ? 1 : 0.16 + 0.84 * back}><path className="dt2-wb-beam" d={beam(180 - state.angle, 0, edge(180 - state.angle) * leaving)} />{leaving === 1 && <path className="dt2-wb-beam-tip" d={tip(180 - state.angle, reach * 0.62)} />}</g>}
+          {leaving > 0 && out !== null && <g opacity={0.35 + 0.65 * (1 - back)}><path className="dt2-wb-beam-soft" d={beam(out, 0, edge(out) * leaving)} /><path className="dt2-wb-beam" {...spot('out', copy.spots.light.out(`${degrees(out)}°`), 'line')} d={beam(out, 0, edge(out) * leaving)} />{leaving === 1 && <path className="dt2-wb-beam-tip" d={tip(out, reach * 0.62)} />}</g>}
+          {leaving > 0 && state.angle > 0 && <g opacity={out === null ? 1 : 0.16 + 0.84 * back}><path className="dt2-wb-beam" {...spot('back', copy.spots.light.back(`${degrees(state.angle)}°`), 'line')} d={beam(180 - state.angle, 0, edge(180 - state.angle) * leaving)} />{leaving === 1 && <path className="dt2-wb-beam-tip" d={tip(180 - state.angle, reach * 0.62)} />}</g>}
           {going === 1 && state.angle >= 12 && arc(-180, incoming, 40, state.angle)}
           {leaving === 1 && (out === null ? arc(180, 180 - state.angle, 40, state.angle) : out >= 6 && arc(0, out, 46, out))}
         </g>
         <text className="dt2-wb-live-title" x={18} y={27}>{title}</text>
         {name(top)}
         {name(bottom)}
-        <text className="dt2-wb-normal-name" x={cx - 7} y={up ? 26 : H - 18} textAnchor="end">{live.normal}</text>
+        <text className="dt2-wb-normal-name" {...spot('normal', copy.spots.normal)} x={cx - 7} y={up ? 26 : H - 18} textAnchor="end">{live.normal}</text>
         <g className="dt2-wb-laser" transform={`translate(${pen.x} ${pen.y}) rotate(${(Math.atan2(cy - pen.y, cx - pen.x) * 180) / Math.PI})`}><rect x={-30} y={-8} width={32} height={16} rx={5} /><rect x={0} y={-5} width={7} height={10} rx={2} /><circle cx={-14} r={2.4} /></g>
         {label && told && settled && Math.abs(guess! - heading) > 9 && <text className="dt2-wb-mine-label" textAnchor="middle" x={label.x} y={label.y + 4}>{copy.mineDrawn}</text>}
         {turn.waiting && <circle className="dt2-wb-mine-dot" cx={cx} cy={cy} r={7} />}

@@ -92,6 +92,12 @@ export type Locale = 'zh' | 'en'
 export type Guess = readonly number[] | null
 export type SegmentKind = 'lesson' | 'answer'
 
+/**
+ * 学习者在白板上圈住的一处。`at` 是那样板书是哪一步画的（`段 id:第几步`），`spots` 是圈住的几处的编号，用来再描出那个圈
+ * （写法见 `client/lecture/circle/read.ts`）。`words` 是圈住了什么，学习者和导师看到的是同一句；`within` 是那几个字所在的一整行。
+ */
+export interface Circled { at: string; spots: string[]; words: string; within?: string | undefined }
+
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
 export interface Segment {
   v: 1
@@ -111,6 +117,8 @@ export interface Segment {
   correction?: boolean | undefined
   /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
   anchor?: string | undefined
+  /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
+  circled?: Circled | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
@@ -135,6 +143,8 @@ export interface Lecture {
   finishedAt?: string | undefined
   /** 完整听到过第几段（`seq`）。翻回去重听时不会变小。 */
   heardTo?: number | undefined
+  /** 刚圈住、导师还没在白板上回答的那一处。 */
+  asked?: Circled | undefined
   createdAt: string
 }
 

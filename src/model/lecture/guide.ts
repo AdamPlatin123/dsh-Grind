@@ -3,7 +3,7 @@ import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
-import type { LectureView, Segment } from './types.js'
+import type { Circled, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
   /** 正在讲的那段课，还没开讲就没有。 */
@@ -83,6 +83,18 @@ const guessesOf = ({ steps, guesses = {} }: Segment): string => steps.flatMap(({
   return guess && inviteOf(action) !== undefined ? [`; before seeing "${(action as GuessAction).id}" the learner tried it, and the program told them: ${JSON.stringify(verdictText(action as GuessAction, guess, 'en'))}`] : []
 }).join('')
 
+/** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。 */
+export function stepAt({ segments }: LectureView, key: string): Step | undefined {
+  const [id, step] = key.split(':')
+  return segments.find((segment) => segment.id === id && !segment.dropped)?.steps[Number(step)]
+}
+/** 学习者圈着哪一处在问。它看不见白板，所以要说清是哪样板书里的什么。 */
+function circledLine(view: LectureView, { at, words, within }: Circled): string {
+  const action = stepAt(view, at)?.do
+  const where = action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
+  return `The learner circled this on the board and is asking about it: ${JSON.stringify(words)}${where}${within ? `, in the line ${JSON.stringify(within)}` : ''}. "This", "it" and "here" in the question mean exactly that.`
+}
+
 /** 下一步要请学习者先猜，还没猜：这时来的问题，别把答案说出来。 */
 const pendingGuess = ({ steps, guesses = {} }: Segment, index: number): string => {
   const action = steps[index]?.do
@@ -113,12 +125,13 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     ...segments.map((s) => {
       const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
       const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
-      return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${reply}${guessesOf(s)}`
+      return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${s.circled ? ` about what the learner circled: ${JSON.stringify(s.circled.words)}` : ''}${reply}${guessesOf(s)}`
     }),
     at && playing
       ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}${pendingGuess(playing, at.step + 1)}`
       : 'Learner has not started yet.',
     `On the board: ${board.join(', ') || 'nothing'}`,
+    ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
     `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
   ]

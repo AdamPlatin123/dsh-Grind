@@ -125,7 +125,7 @@ export const BOARD_STYLES = `
 .dt2-wb-curve-more { stroke: var(--n); }
 
 /* 先猜再讲：橙色是学习者的，蓝色是真的 */
-.dt2-wb-figure, .dt2-wb-bars { --mine: #f59a23; } body[data-ds-dark-theme] :is(.dt2-wb-figure, .dt2-wb-bars) { --mine: #ffb84d; }
+.dt2-wb-board-wrap { --mine: #f59a23; } body[data-ds-dark-theme] .dt2-wb-board-wrap { --mine: #ffb84d; }
 .dt2-wb-turn { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; font-family: var(--dsw-font-family, system-ui); font-size: 14px; animation: dt2-unfold 260ms var(--dt2-out); }
 .dt2-wb-invite { margin: 0; max-width: 34em; font-size: 15.5px; font-weight: 600; line-height: 1.6; text-align: center; text-wrap: balance; }
 .dt2-wb-turn-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -233,6 +233,27 @@ export const BOARD_STYLES = `
 .dt2-wb-yours { margin: 4px 0 0; color: var(--dt2-muted); }
 
 /* 悬在白板下沿的控制台 */
+/* 圈一下就问：橙色的圈是学习者画的 */
+.dt2-wb-board[data-pen] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg transform='rotate(42 4 28)' stroke='white' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath fill='%23333' d='M2.8 28 1 22h6l-1.8 6z'/%3E%3Cpath fill='%23f59a23' d='M0 22.5V3a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v19.5z'/%3E%3C/g%3E%3C/svg%3E") 4 28, crosshair; touch-action: none; user-select: none; -webkit-user-select: none; } .dt2-wb-board[data-pen] .dt2-wb-sheet { pointer-events: none; }
+.dt2-wb-ink { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.dt2-wb-loop { fill: var(--mine); fill-opacity: 0.07; stroke: var(--mine); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.dt2-wb-loop[data-small] { stroke-width: 2.4; } .dt2-wb-ink .dt2-wb-loop { fill: none; } .dt2-wb-loop[data-lost] { opacity: 0; transition: opacity 700ms 260ms; }
+.dt2-wb-rings { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dt2-wb-rings [data-dt2-wb-ring="answered"] { opacity: 0.72; } .dt2-wb-rings [data-dt2-wb-ring="thinking"] .dt2-wb-loop { animation: dt2-ring 1400ms ease-in-out infinite alternate; }
+@keyframes dt2-ring { from { fill-opacity: 0.04; } to { fill-opacity: 0.2; } }
+.dt2-wb-rings [data-flash] .dt2-wb-loop { animation: dt2-ring-flash 1100ms var(--dt2-out) 260ms; }
+@keyframes dt2-ring-flash { 0%, 60% { fill-opacity: 0.07; stroke-width: 3; } 20%, 80% { fill-opacity: 0.3; stroke-width: 5; } }
+.dt2-wb-ring-look, .dt2-wb-ring-mark { position: absolute; z-index: 2; transform: translate(-40%, -40%); } .dt2-wb-ring-look { transform: translate(-40%, -12%); animation: dt2-pop-ring 320ms var(--dt2-out) both; }
+@keyframes dt2-pop-ring { from { opacity: 0; scale: 0.5; } }
+.dt2-wb-ring-mark { width: 19px; height: 19px; padding: 0; border: 0; border-radius: 50%; background: var(--mine); color: #3a2300; box-shadow: 0 0 0 2px var(--dt2-raised), var(--dt2-lift-1); font: 700 12px/1 var(--dsw-font-family, system-ui); cursor: pointer; transition: transform 160ms var(--dt2-out); } .dt2-wb-ring-mark:is(:hover, :focus-visible) { transform: translate(-40%, -40%) scale(1.2); outline: none; }
+.dt2-wb-caught { display: inline; padding: 3px 9px; border: 0; border-radius: 9px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.dt2-wb-caption .dt2-wb-caught { line-height: 1.75; }
+.dt2-wb-answer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dt2-wb-answer-head .dt2-wb-caught { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 28px; font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; } .dt2-wb-answer-head .dt2-wb-caught:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
+.dt2-wb-answer-head .dt2-wb-caught > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-wb-answer-head .dt2-wb-caught > svg { flex: none; }
+.dt2-wb-ways .dt2-wb-circle { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); } .dt2-wb-ways .dt2-wb-circle:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); color: var(--dt2-amber-ink); }
+.dt2-wb-again { display: block; margin: 6px 6px 0; color: var(--dt2-muted); font-size: 12px; }
+
 .dt2-wb-dock { position: relative; z-index: 2; flex: 0 0 auto; width: min(680px, calc(100% - 32px)); margin: -28px auto 14px; padding: 12px 14px 10px; border-radius: 26px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }
 .dt2-wb-steps { display: flex; gap: 4px; margin: 0 4px 12px; }
 .dt2-wb-steps > i { flex: 1; height: 4px; border-radius: 99px; background: var(--dt2-press); overflow: hidden; }

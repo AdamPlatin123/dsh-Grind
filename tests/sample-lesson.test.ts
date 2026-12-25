@@ -77,10 +77,24 @@ describe.each(['zh', 'en'] as const)('试听课（%s）', (locale) => {
     expect(at.phase()).toBe('asking')
   })
 
+  it('圈着一处问：回答里说得出圈的是什么，圈也跟着回答', async () => {
+    const at = await stage(locale)
+    at.player.play()
+    at.run(1000)
+    at.player.interrupt()
+    at.player.asked()
+    const circled = { at: `${FIRST}:0`, spots: ['u5-9'], words: locale === 'zh' ? '「100 个」' : '“100 words”' }
+    const { view } = await settle(at.api.question('why?', circled))
+    valid(view!.segments)
+    const answer = view!.segments.at(-1)!
+    expect(answer.circled).toEqual(circled)
+    expect(JSON.stringify(answer.steps[0]!.do)).toContain('100')
+  })
+
   it('举手那一步真的在说举手，主页小窗里没有要回答的题', async () => {
     const { segments } = (await sampleApi(locale).state()).view!
     const [id, step] = HAND_STEP.split(':')
-    expect(segments.find((s) => s.id === id)!.steps[Number(step)]!.say).toMatch(/举手|Raise hand/)
+    expect(segments.find((s) => s.id === id)!.steps[Number(step)]!.say).toMatch(/圈一下.*举手|Circle it.*Raise hand/)
     expect(optionsOf(samplePreview(locale))).toEqual([])
   })
 })

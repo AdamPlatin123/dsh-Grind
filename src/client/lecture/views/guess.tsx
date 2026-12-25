@@ -10,6 +10,7 @@ import type { GuessAction } from '../../../model/lecture/guess.js'
 import type { PlotLayout } from '../../../model/lecture/layout.js'
 import type { Guess, PlotAction } from '../../../model/lecture/types.js'
 import { Icon } from '../../ui/icons.js'
+import { spot } from '../circle/spots.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
 import { follow } from './drag.js'
@@ -172,8 +173,8 @@ export function MineLayer({ plot, action, guess, part, label }: { readonly plot:
   return (
     <g>
       {upTo > 0 && <path className="dt2-wb-gap" d={`${lineOf(plot, xs, guess.slice(0, upTo + 1))}L${real.join('L')}Z`} />}
-      <path className="dt2-wb-mine" d={lineOf(plot, xs, guess)} />
-      <text className="dt2-wb-mine-label" x={toX(xs[at]!)} y={Math.min(frame.bottom - 6, Math.max(frame.top + 12, y))} textAnchor="middle">{label}</text>
+      <path className="dt2-wb-mine" {...spot('mine', label, 'line')} d={lineOf(plot, xs, guess)} />
+      <text className="dt2-wb-mine-label" {...spot('mine', label)} x={toX(xs[at]!)} y={Math.min(frame.bottom - 6, Math.max(frame.top + 12, y))} textAnchor="middle">{label}</text>
     </g>
   )
 }

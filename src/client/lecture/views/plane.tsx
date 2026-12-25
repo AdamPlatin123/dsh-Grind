@@ -9,6 +9,7 @@ import { plainMath } from '../../../model/lecture/ink.js'
 import { det, gridLines, IDENTITY, apply, layoutPlane, num, resolve, startOf, step, tailOf } from '../../../model/lecture/plane.js'
 import type { Arrow, Mat, PlaneLayout, PlaneState, Vec } from '../../../model/lecture/plane.js'
 import { tex } from '../../ui/tex.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
@@ -33,6 +34,7 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   readonly arrow: Arrow; readonly arrows: readonly Arrow[]; readonly layout: PlaneLayout; readonly tone: number; readonly show: number
   readonly onGrab: ((event: PointerEvent) => void) | undefined; readonly onKey: (event: KeyboardEvent) => void
 }): ReactNode {
+  const { spots } = useText()
   const tail = tailOf(arrows, arrow)
   const tip = { x: tail.x + arrow.x * show, y: tail.y + arrow.y * show }
   const [a, b] = [{ x: layout.toX(tail.x), y: layout.toY(tail.y) }, { x: layout.toX(tip.x), y: layout.toY(tip.y) }]
@@ -41,6 +43,7 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   const label = plainMath(arrow.label ?? arrow.name)
   const text = label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`
+  const name = point ? spots.point(text) : spots.arrow(text)
   // 接在别人尖上的，字写在箭头中间旁边；从原点出发的，字写在尖的外面
   const middle = arrow.from !== undefined && !point
   const [ux, uy] = length < 1 ? [0, -1] : [(b.x - a.x) / length, (b.y - a.y) / length]
@@ -55,9 +58,9 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   const x = at.x + Math.max(0, 6 - left) - Math.max(0, left + wide - (layout.width - 6))
   return (
     <g className={`dt2-tone-${tone}`} data-vector={arrow.name}>
-      {length > 1 && !point && <><path className="dt2-wb-vec" d={line} /><path className="dt2-wb-vec-head" d={head} /></>}
-      {(point || length <= 1) && show > 0 && <circle className="dt2-wb-vec-head" cx={b.x} cy={b.y} r={5.5 * show} />}
-      {show === 1 && <text className="dt2-wb-vec-label" x={x} y={Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={anchor}>{text}</text>}
+      {length > 1 && !point && <><path className="dt2-wb-vec" {...spot(`v${arrow.name}`, name, 'line')} d={line} /><path className="dt2-wb-vec-head" d={head} /></>}
+      {(point || length <= 1) && show > 0 && <circle className="dt2-wb-vec-head" {...spot(`v${arrow.name}`, name)} cx={b.x} cy={b.y} r={5.5 * show} />}
+      {show === 1 && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={x} y={Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={anchor}>{text}</text>}
       {onGrab && <circle className="dt2-wb-grab" cx={b.x} cy={b.y} r={15} tabIndex={0} role="slider" aria-label={label} aria-valuenow={arrow.x} aria-valuetext={`${num(arrow.x)}, ${num(arrow.y)}`} onPointerDown={onGrab} onKeyDown={onKey} />}
     </g>
   )
@@ -134,19 +137,19 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
             <rect className="dt2-wb-plane-paper" width={layout.width} height={layout.height} />
             {gridLines(layout, IDENTITY).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${corner(a)}L${corner(b)}`} />)}
             {changed && gridLines(layout, state.grid).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-warp dt2-wb-warp-axis' : 'dt2-wb-warp'} d={`M${corner(a)}L${corner(b)}`} />)}
-            {ticks(layout.left + 0.3, layout.right - 0.3).map((at) => <text key={`x${at}`} className="dt2-wb-tick" x={layout.toX(at)} y={Math.min(layout.height - 5, layout.toY(0) + 15)} textAnchor="middle">{num(at)}</text>)}
-            {ticks(layout.bottom + 0.3, layout.top - 0.3).map((at) => <text key={`y${at}`} className="dt2-wb-tick" x={Math.max(14, layout.toX(0) - 6)} y={layout.toY(at) + 4} textAnchor="end">{num(at)}</text>)}
-            {action.square && <path className="dt2-wb-unit" data-flip={area < 0 ? '' : undefined} d={`M${corner({ x: 0, y: 0 })}L${corner(e1)}L${corner({ x: e1.x + e2.x, y: e1.y + e2.y })}L${corner(e2)}Z`} />}
+            {ticks(layout.left + 0.3, layout.right - 0.3).map((at) => <text key={`x${at}`} className="dt2-wb-tick" {...spot(`t${at}`, copy.spots.tick(true, num(at)), 'weak')} x={layout.toX(at)} y={Math.min(layout.height - 5, layout.toY(0) + 15)} textAnchor="middle">{num(at)}</text>)}
+            {ticks(layout.bottom + 0.3, layout.top - 0.3).map((at) => <text key={`y${at}`} className="dt2-wb-tick" {...spot(`y${at}`, copy.spots.tick(false, num(at)), 'weak')} x={Math.max(14, layout.toX(0) - 6)} y={layout.toY(at) + 4} textAnchor="end">{num(at)}</text>)}
+            {action.square && <path className="dt2-wb-unit" {...spot('unit', copy.spots.unit(num(area)), 'weak')} data-flip={area < 0 ? '' : undefined} d={`M${corner({ x: 0, y: 0 })}L${corner(e1)}L${corner({ x: e1.x + e2.x, y: e1.y + e2.y })}L${corner(e2)}Z`} />}
             {guides.length === 2 && target && settled && guides.map((side, i) => <path key={i} className="dt2-wb-guide" d={`M${corner({ x: 0, y: 0 })}L${corner(side)}L${tail(target)}`} />)}
           </g>
-          {action.square && drawn === 1 && <text className="dt2-wb-unit-label" x={layout.toX((e1.x + e2.x) / 2)} y={layout.toY((e1.y + e2.y) / 2) + 5}>{copy.area(num(area))}</text>}
+          {action.square && drawn === 1 && <text className="dt2-wb-unit-label" {...spot('unit', copy.spots.unit(num(area)))} x={layout.toX((e1.x + e2.x) / 2)} y={layout.toY((e1.y + e2.y) / 2) + 5}>{copy.area(num(area))}</text>}
           {arrows.map((arrow, i) => {
             const show = clamp01(drawn * slots - 1 - i)
             return show > 0 && <ArrowView key={arrow.name} arrow={arrow} arrows={arrows} layout={layout} tone={i % TONES} show={show} onKey={nudge(arrow)} onGrab={settled && !arrow.combo ? grab(arrow) : undefined} />
           })}
         </svg>
         {transform?.action.type === 'transform' && (
-          <div className="dt2-wb-badge">
+          <div className="dt2-wb-badge" {...spot('matrix', copy.spots.quote(`$${matrixTex(transform.action.matrix as unknown as Mat)}$`))}>
             {transform.action.label && <span>{plainMath(transform.action.label)}</span>}
             <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(matrixTex(transform.action.matrix as unknown as Mat)) }} />
           </div>

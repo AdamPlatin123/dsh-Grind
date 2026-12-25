@@ -7,6 +7,7 @@ import type { CircuitState } from '../../../model/lecture/circuit.js'
 import { plainMath } from '../../../model/lecture/ink.js'
 import { adjusted } from '../../../model/lecture/live.js'
 import type { CircuitAction, Wiring } from '../../../model/lecture/types.js'
+import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
@@ -23,15 +24,16 @@ const amps = (value: number): string => `${value === 0 ? 0 : value.toFixed(value
 
 /** 一段电线；`flow` 是流过它的电流，有电流就有一串小点往前走，电流大就走得快。 */
 function Wire({ d, flow, full }: { readonly d: string; readonly flow: number; readonly full: number }): ReactNode {
-  return <><path className="dt2-wb-wire" d={d} />{flow > 0 && <path className="dt2-wb-flow" d={d} style={{ animationDuration: `${Math.min(4, Math.max(0.09, (18 / 64) * (full / flow))).toFixed(3)}s` }} />}</>
+  const { spots } = useText()
+  return <><path className="dt2-wb-wire" {...spot(`w${d.replace(/[^\d.]+/g, '-')}`, spots.wire, 'line')} d={d} />{flow > 0 && <path className="dt2-wb-flow" d={d} style={{ animationDuration: `${Math.min(4, Math.max(0.09, (18 / 64) * (full / flow))).toFixed(3)}s` }} />}</>
 }
 
-function Bulb({ x, y, glow, out, mine, unknown, halo, children }: { readonly x: number; readonly y: number; readonly glow: number; readonly out: boolean; readonly mine: boolean; readonly unknown: boolean; readonly halo: string; readonly children?: ReactNode }): ReactNode {
+function Bulb({ x, y, glow, out, mine, unknown, halo, name, children }: { readonly name: Record<string, string>; readonly x: number; readonly y: number; readonly glow: number; readonly out: boolean; readonly mine: boolean; readonly unknown: boolean; readonly halo: string; readonly children?: ReactNode }): ReactNode {
   return (
     <g transform={`translate(${x} ${y})`} data-mine={mine ? '' : undefined}>
       <g className="dt2-wb-bulb" data-out={out ? '' : undefined}>
         <circle cy={-37} r={54} fill={`url(#${halo})`} opacity={glow} className="dt2-wb-halo" />
-        <path className="dt2-wb-glass" d="M-8.5 -11C-8.5 -19 -21 -23 -21 -38A21 21 0 1 1 21 -38C21 -23 8.5 -19 8.5 -11Z" />
+        <path className="dt2-wb-glass" {...name} d="M-8.5 -11C-8.5 -19 -21 -23 -21 -38A21 21 0 1 1 21 -38C21 -23 8.5 -19 8.5 -11Z" />
         <path className="dt2-wb-lit" style={{ opacity: glow }} d="M-8.5 -11C-8.5 -19 -21 -23 -21 -38A21 21 0 1 1 21 -38C21 -23 8.5 -19 8.5 -11Z" />
         <path className="dt2-wb-filament" d="M-5 -12L-8 -35L-4 -41L0 -34L4 -41L8 -35L5 -12" />
         <path className="dt2-wb-screw" d="M-8.5 -11h17v4h-17zM-7.5 -7h15v4h-15zM-6 -3h12v3h-12z" />
@@ -97,19 +99,21 @@ export function CircuitCard({ item, player, width, turn }: { readonly item: Extr
               {i < rungs - 1 && <><Wire full={full} flow={above(i)} d={`M${L} ${yOf(i + 1)}V${yOf(i)}`} /><Wire full={full} flow={above(i)} d={`M${R} ${yOf(i)}V${yOf(i + 1)}`} /></>}
             </g>
           ))}
-          <g className="dt2-wb-battery" transform={`translate(${bat} ${floor})`}>
+          <g className="dt2-wb-battery" {...spot('battery', copy.spots.battery(`${state.volts} V`))} transform={`translate(${bat} ${floor})`}>
             <rect x={-46} y={-17} width={92} height={34} rx={8} /><path d="M-38 -17h20v34h-20a8 8 0 0 1 -8 -8v-18a8 8 0 0 1 8 -8z" />
             <text x={-32} y={5}>+</text><text x={35} y={4}>−</text><text className="dt2-wb-volts" x={5} y={5}>{state.volts} V</text>
           </g>
-          <g className="dt2-wb-switch" transform={`translate(${gate} ${floor})`} data-closed={closed ? '' : undefined}><path d="M-22 0L20 0" /><circle cx={-22} r={5} /><circle cx={22} r={5} /></g>
+          <g className="dt2-wb-switch" {...spot('gate', copy.spots.gate(closed))} transform={`translate(${gate} ${floor})`} data-closed={closed ? '' : undefined}><path d="M-22 0L20 0" /><circle cx={-22} r={5} /><circle cx={22} r={5} /></g>
           {ohms.map((ohm, i) => {
             const lamp = lamps[i]!
             const guessing = turn.waiting
             const drew = turn.guess?.[i]
             const [tx, ty, anchor] = row ? [0, 28, 'middle'] as const : [28, 24, 'start'] as const
+            const state = isOut(i) ? copy.spots.out : guessing || lit < 1 ? '?' : amps(lamp.amps)
+            const name = spot(`b${i}`, copy.spots.lamp(`${live.lamp(i + 1)}${same ? '' : ` · ${ohm} Ω`}`, state))
             return (
-              <Bulb key={i} x={xOf(i)} y={yOf(i)} halo={halo} out={isOut(i)} mine={guessing} unknown={guessing && mine[i] === null} glow={guessing ? (mine[i] ?? 0) / 2 : glowOf(lamp.share) * lit}>
-                <text className="dt2-wb-lamp-name" x={tx} y={ty} textAnchor={anchor}>{live.lamp(i + 1)}{same ? '' : ` · ${ohm} Ω`}{!guessing && lit === 1 ? <tspan className="dt2-wb-amps" x={tight ? tx : undefined} dy={tight ? 17 : undefined}> {amps(lamp.amps)}</tspan> : ''}</text>
+              <Bulb key={i} name={name} x={xOf(i)} y={yOf(i)} halo={halo} out={isOut(i)} mine={guessing} unknown={guessing && mine[i] === null} glow={guessing ? (mine[i] ?? 0) / 2 : glowOf(lamp.share) * lit}>
+                <text className="dt2-wb-lamp-name" {...name} x={tx} y={ty} textAnchor={anchor}>{live.lamp(i + 1)}{same ? '' : ` · ${ohm} Ω`}{!guessing && lit === 1 ? <tspan className="dt2-wb-amps" x={tight ? tx : undefined} dy={tight ? 17 : undefined}> {amps(lamp.amps)}</tspan> : ''}</text>
                 {drew !== undefined && lit === 1 && !isOut(i) && drew !== levelOf(solve(ohms, circuitStart(action)).lamps[i]!) && moves.length === 0 && !reset && <text className="dt2-wb-mine-label" x={tx} y={ty + (tight ? 35 : 18)} textAnchor={anchor}>{live.mineLevel(live.levels[drew]!)}</text>}
                 {settled && <rect className="dt2-wb-press" x={-26} y={-66} width={52} height={76} rx={14} data-dt2-wb-bulb={i + 1} aria-pressed={isOut(i)} aria-label={isOut(i) ? live.screwIn(i + 1) : live.unscrew(i + 1)} {...press(() => twist(i))} />}
               </Bulb>

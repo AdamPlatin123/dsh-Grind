@@ -95,7 +95,7 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-btn-icon { width: 34px; padding: 0; }
 .dt2-btn-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; color: var(--dt2-accent-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .dt2-btn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-:is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 2px; }
+:is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(button, input, select, textarea, summary, a, [tabindex="0"]):focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 2px; }
 
 .dt2-input { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 14px; line-height: 1.5; transition: background-color 160ms, box-shadow 160ms; }
 .dt2-input:focus { background: var(--dt2-raised); box-shadow: 0 0 0 1.5px var(--dt2-accent); outline: none; }

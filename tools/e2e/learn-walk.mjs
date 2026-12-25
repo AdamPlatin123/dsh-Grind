@@ -54,6 +54,27 @@ const media = (scheme) => page.send('Emulation.setEmulatedMedia', { features: [{
 const size = (width, height = 860) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
 const overflow = () => page.eval(() => [...document.querySelectorAll('.dt2-home, .dt2-bar, .dt2-cols, .dt2-board-col, .dt2-wb-board, .dt2-course')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className))
 
+const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+/** 在白板上用鼠标围着一样东西画一圈，画得有点歪。返回程序说圈住了什么，和描好的圈离那样东西有多远。 */
+const circleIt = async (selector) => {
+  await click('[data-dt2-wb-act="circle"]')
+  await page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), selector)
+  await sleep(500)
+  const box = () => page.eval((sel) => { const { left, top, width, height } = document.querySelector(sel).getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2, w: width, h: height } }, selector)
+  const { x, y, w, h } = await box()
+  const at = (i) => { const turn = -2 + (i / 24) * Math.PI * 2.02; const far = 1.14 + 0.05 * Math.sin(i * 1.3); return [x + Math.cos(turn) * (w / 2 + 4) * far, y + Math.sin(turn) * (h / 2 + 4) * far] }
+  await mouse('mousePressed', ...at(0))
+  for (let i = 1; i <= 24; i += 1) await mouse('mouseMoved', ...at(i))
+  await mouse('mouseReleased', ...at(24))
+  await waitFor('[data-dt2-wb-caught]', '认出圈住了什么')
+  await sleep(500)
+  const now = await box()
+  return page.eval((want) => {
+    const { left, top, width, height } = document.querySelector('[data-dt2-wb-ring="new"] path').getBoundingClientRect()
+    return { words: document.querySelector('[data-dt2-wb-caught]').textContent, off: Math.round(Math.hypot(left + width / 2 - want.x, top + height / 2 - want.y)) }
+  }, now)
+}
+
 /** 在右边的对话里说一句；对话收着就先打开。 */
 const talk = async (text) => {
   if (!(await page.eval(() => document.querySelector('[data-dt2-chat-col]')?.getClientRects().length))) await click('[data-dt2-action="toggle-chat"]')
@@ -92,7 +113,6 @@ try {
   await click('[data-dt2-wb-act="try-first"]')
   await sleep(300)
   const pad = await page.eval(() => { const [area, dot] = ['.dt2-wb-draw rect', '.dt2-wb-mine-dot'].map((sel) => document.querySelector(sel).getBoundingClientRect()); return { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, right: area.right - 14, bottom: area.bottom - 40 } })
-  const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
   await mouse('mousePressed', pad.x, pad.y)
   for (let i = 1; i <= 12; i += 1) await mouse('mouseMoved', pad.x + ((pad.right - pad.x) * i) / 12, pad.y + ((pad.bottom - pad.y) * i) / 12)
   await mouse('mouseReleased', pad.right, pad.bottom)
@@ -108,11 +128,11 @@ try {
   await sleep(600)
   check('试听课：讲到举手时，按钮亮起来', await page.eval(() => Boolean(document.querySelector('[data-dt2-wb-act="interrupt"][data-hint]'))))
   await shot('01b-sample-hand')
-  await click('[data-dt2-wb-act="interrupt"]')
-  await fill('[data-dt2-wb-question] textarea', '为什么刚学完忘得最快？')
-  await page.eval(() => document.querySelector('[data-dt2-wb-question] textarea').focus())
-  await pressEnter(page)
+  const tried = await circleIt('.dt2-wb-note .dt2-wb-bold + .dt2-wb-bold')
+  await shot('01b-sample-circled')
+  await click('[data-dt2-wb-way="这是什么意思？"]')
   await waitFor('.dt2-wb-group-answer', '试听课的回答')
+  check('试听课：圈住几个字就能问，圈正好描在那几个字上', tried.words.includes('100') && tried.off < 8, JSON.stringify(tried))
   for (let i = 0; i < 8 && !(await $('[data-dt2-wb-act="resume"]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
   await click('[data-dt2-wb-act="resume"]')
   for (let i = 0; i < 8 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
@@ -122,7 +142,7 @@ try {
   await shot('01c-sample-end')
   await click('[data-dt2-wb-act="sample-done"]')
   await waitFor('[data-dt2-root="home"]')
-  check('试听课：能举手、能答题、能讲完，没有叫过模型', (await records()).length === before.asked && (await page.eval(() => location.href)) === before.hash)
+  check('试听课：能提问、能答题、能讲完，没有叫过模型', (await records()).length === before.asked && (await page.eval(() => location.href)) === before.hash)
 
   // 一门课：选学法 → 摸底 → 排课 → 自己改 → 上课 → 小测 → 回看
   const open = async (path) => (await page.eval(async (p) => (await fetch(`/diagnostic-tutor/${p}`)).json(), path))
@@ -222,6 +242,19 @@ try {
   await waitFor('.dt2-wb-group-answer', '课上提问的回答', 20_000)
   check('上课：能打断提问', true)
   await step('skip'); await sleep(300); await step('skip'); await sleep(300); await step('resume')
+  // 圈一下就问：圈住图上的一个方框
+  await step('pause'); await sleep(300)
+  const spot = await circleIt('[data-spot="ncpu"]')
+  await shot('10d-circled')
+  await click('[data-dt2-wb-way="这是什么意思？"]')
+  await waitFor('[data-dt2-wb-act="look-back"]', '圈着问的回答', 20_000)
+  await sleep(900)
+  await shot('10e-circle-answer')
+  const answered = await page.eval(async () => (await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession)}`)).json()).view)
+  check('圈一下就问：圈住一个方框，导师的回答记着圈的是它，板上留着圈和小问号', spot.words.includes('CPU') && spot.off < 8 && answered.segments.at(-1).circled?.words === spot.words && !answered.lecture.asked && Boolean(await $('[data-dt2-wb-act="ring-answer"]')), JSON.stringify({ ...spot, told: answered.segments.at(-1).circled }))
+  await click('[data-dt2-wb-act="look-back"]'); await sleep(900)
+  await shot('10f-look-back')
+  await step('skip'); await sleep(300); await step('skip'); await sleep(300); await step('resume')
   // 觉得讲错了：点一下就问出去，导师划掉错的、写上对的
   await step('pause'); await sleep(300)
   await click('[data-dt2-wb-act="interrupt"]')
@@ -257,7 +290,7 @@ try {
     const reply = await fetch('/diagnostic-tutor/share/lesson', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession }) })
     const text = await reply.text()
     const doc = new DOMParser().parseFromString(text, 'text/html')
-    return { status: reply.status, kb: Math.round(text.length / 1024), parts: JSON.parse(doc.getElementById('lesson').textContent).parts.length, fixes: JSON.parse(doc.getElementById('lesson').textContent).parts.flatMap((part) => part.fixes ?? []).length, asked: text.includes('我打断一下'), key: text.includes(location.pathname.split('/').at(-1) || '\0') }
+    return { status: reply.status, kb: Math.round(text.length / 1024), parts: JSON.parse(doc.getElementById('lesson').textContent).parts.length, fixes: JSON.parse(doc.getElementById('lesson').textContent).parts.flatMap((part) => part.fixes ?? []).length, asked: text.includes('我打断一下') || text.includes('我在白板上圈住') || doc.getElementById('lesson').textContent.includes('circled'), key: text.includes(location.pathname.split('/').at(-1) || '\0') }
   })
   check('存成文件：课和更正都在，学生打断时说的话不在', file.status === 200 && file.parts >= 2 && file.fixes === 1 && !file.asked, JSON.stringify(file))
   await shot('11-lesson-end')

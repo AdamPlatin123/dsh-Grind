@@ -2,8 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
-import { needsPrep, progressOf } from '../../model/lecture/guide.js'
-import { CursorSchema, LocaleSchema, SAFE_KEY } from '../../model/lecture/schema.js'
+import { needsPrep, progressOf, stepAt } from '../../model/lecture/guide.js'
+import { CircledSchema, CursorSchema, LocaleSchema, SAFE_KEY } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import type { WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
@@ -32,7 +32,7 @@ const SetCursor = Session.extend({ cursor: CursorSchema })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
-const Question = Session.extend({ text: z.string().trim().min(1).max(2000) })
+const Question = Session.extend({ text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional() })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
@@ -97,11 +97,15 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
         : say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
     },
     '/question': async (body, res) => {
-      const { sessionId, text } = Question.parse(body)
-      const view = store.need(sessionId)
+      const { sessionId, text, circled } = Question.parse(body)
+      // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
+      const spot = circled && stepAt(store.need(sessionId), circled.at) ? circled : undefined
+      const view = await store.setAsked(sessionId, spot)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
-      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${text}`, `Let me interrupt (we are at "${title}"): ${text}`)))
+      const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
+      const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
+      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}`, `Let me interrupt (we are at "${title}"): ${en}`)))
     },
     '/continue': async (body, res) => {
       const view = store.need(Session.parse(body).sessionId)
