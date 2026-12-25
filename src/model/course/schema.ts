@@ -19,6 +19,7 @@ export const MAX_LESSONS = 30
 
 const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(ANSWER_MAX).nullable() })
 export const BasicsSchema = z.array(Told).min(1).max(6)
+export const WaySchema = z.string().trim().min(1).max(ANSWER_MAX)
 
 const Options = z.array(z.string().trim().min(1).max(120)).min(2).max(5)
   .refine((options) => new Set(options).size === options.length, 'options must all be different')
@@ -79,7 +80,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
-  basics: BasicsSchema.optional(),
+  basics: BasicsSchema.optional(), way: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
     answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),

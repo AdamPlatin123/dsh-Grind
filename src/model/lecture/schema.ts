@@ -5,7 +5,7 @@ import { PICK } from './types.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
-import type { Action, Circled, Lecture, Retell, Segment, Step, ToldLine } from './types.js'
+import type { Action, Circled, Lecture, LessonCard, Retell, Segment, Step, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
@@ -84,10 +84,22 @@ export const ActionSchema = z.discriminatedUnion('type', [
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>
 export const MAX_STEPS = { lesson: 9, answer: 5 } as const
 
+const Thought = z.string().trim().min(1).max(300)
+/** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
+export const CardSchema = z.strictObject({
+  want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
+  words: z.array(z.strictObject({ word: z.string().trim().min(1).max(30), plain: z.string().trim().min(1).max(120) })).max(6),
+  try: Thought, next: Thought.optional(),
+}) satisfies z.ZodType<LessonCard>
+
 export const TeachArgsSchema = z.strictObject({
   kind: z.enum(['lesson', 'answer']),
   title: z.string().trim().min(1).max(60),
+  /** 一节课的第一段带着它。 */
+  card: CardSchema.optional(),
   steps: z.array(StepSchema).min(1).max(MAX_STEPS.lesson),
+  /** 听到这里，没学过的人多半会想问的几句。 */
+  wonder: z.array(z.string().trim().min(1).max(60)).max(3).optional(),
   last: z.boolean().optional(),
   replan: z.boolean().optional(),
   /** 这份回应在更正之前讲错的地方。 */
@@ -129,5 +141,5 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

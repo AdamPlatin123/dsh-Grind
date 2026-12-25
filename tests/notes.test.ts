@@ -35,6 +35,13 @@ describe('收哪些', () => {
     expect(notesOf(view(one), () => undefined)).toEqual([])
   })
 
+  it('听到过的新词，带着大白话排在最前面；还没讲到的不提前露出来', () => {
+    const card = { want: '甲', stuck: '乙', because: '丙', words: [{ word: '极限', plain: '越来越靠近的那个数' }, { word: '导数', plain: '那一刻变得多快' }], try: '丁' }
+    const with_ = (cursor: string): LectureView => { const it = lecture(cursor); return { ...it, segments: [{ ...it.segments[0]!, card }, ...it.segments.slice(1)] } }
+    const [first] = notesOf(view(one), () => with_('s2'))[0]!.slips
+    expect(first).toEqual({ kind: 'word', text: '- **极限**：越来越靠近的那个数', part: 's1' })
+  })
+
   it('小测答错的带上正确答案和原因，还没答的不露答案', () => {
     const items = [
       { question: '1 + 1 = ?', options: ['1', '2'], chosen: 0, right: 1, why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], chosen: 0, right: 0, why: '再数' }, { question: '3 + 3 = ?', options: ['6', '7'] },

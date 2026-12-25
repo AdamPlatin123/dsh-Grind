@@ -17,6 +17,9 @@ import { Setup } from './setup.js'
 import { declineCheck, loadCourse, questionSent, showRoute, showTab, startCheck, useCourse } from './state.js'
 import { COURSE_STYLES } from './styles.js'
 import { useCourseText } from './text.js'
+import { Ways } from './ways.js'
+import { waysCopy } from './ways-text.js'
+import { useLocale } from '../text.js'
 
 export interface CourseBoardProps {
   readonly sessionId: string
@@ -29,6 +32,7 @@ export interface CourseBoardProps {
 
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
   const copy = useCourseText()
+  const ways = waysCopy(useLocale()).label
   const { tab, part, question, busy, error, declined } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
@@ -47,6 +51,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
           busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
         }}
         look={part} ask={question} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
+        tune={{ label: ways, body: <Ways way={view.course.way} /> }}
       />
     </div>
   )

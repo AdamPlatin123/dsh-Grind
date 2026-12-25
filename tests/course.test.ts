@@ -7,7 +7,9 @@ import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { dayDate, lessonKey, localDay, splitKey } from '../src/model/course/types.js'
 import type { CourseView, PlanLesson } from '../src/model/course/types.js'
 import { tidyUnits, unitsOf } from '../src/model/course/units.js'
+import { PREPARED } from './lecture/lesson.js'
 import { BASICS, heard, lesson, PLAN, planned, quiz, QUESTIONS, start, TEACH } from './course-flow.js'
+import type { Started } from './course-flow.js'
 
 describe('摸底和排课', () => {
   it('普通对话没有课程的规则；课程里只有课程和白板的工具', async () => {
@@ -137,6 +139,63 @@ describe('一节节上课', () => {
     const { topics } = (await again.call(`${STUDY_PREFIX}/topics`)).body
     expect(topics).toHaveLength(1)
     expect(topics[0]).toMatchObject({ sessionId: 'a', title: '极限和导数', mode: 'course', course: { phase: 'learning', done: 0, total: 3, next: { no: 1, title: '极限', started: true, taught: true } } })
+  })
+})
+
+describe('怎么讲', () => {
+  const wants = async (it: Started): Promise<string> => /How they want to be taught: (.*)/.exec((await it.sees(it.a)).text)![1]!
+  const opening = (say: string, more = {}): Record<string, unknown> => ({ kind: 'lesson', title: '杯子里的茶', steps: [{ say, do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], card: { ...PREPARED.card, words: [{ word: '极限', plain: '越来越靠近的那个数' }] }, ...more })
+
+  it('没说就交给导师定；上课中途也能换，导师看得到，不为这个叫它', async () => {
+    const it = await planned()
+    expect(await wants(it)).toMatch(/^left to you/)
+    const before = it.asked().length
+    expect((await it.post('/way', { way: 'direct' })).view.course.way).toBe('direct')
+    expect(await wants(it)).toBe('direct')
+    await it.post('/way', { way: '多举厨房里的例子' })
+    expect(await wants(it)).toBe('in their own words: "多举厨房里的例子"')
+    expect((await it.post('/way', { way: null })).view.course.way).toBeUndefined()
+    expect((await it.post('/way', { way: ' ' })).status).toBe(400)
+    expect(it.asked()).toHaveLength(before)
+  })
+
+  it('开课时说的听法存得住，重启还在', async () => {
+    const it = await start()
+    await it.post('/basics', { answers: BASICS, way: 'try' })
+    await it.stop()
+    const again = await start('review', it.root)
+    expect(await wants(again)).toBe('try')
+  })
+
+  it('排课写得像书的目录，退一次；再写成这样也收下，学习者自己能改', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    const bookish = { note: '从头讲起', lessons: [{ ...lesson('微积分概述'), goal: '理解极限的概念' }] }
+    await expect(it.use(it.a, 'course_plan', bookish)).rejects.toThrow(/table of contents[\s\S]*cannot be seen from outside/)
+    expect(await it.use(it.a, 'course_plan', bookish)).toMatchObject({ ok: true })
+  })
+
+  it('一节课的第一段没有备课卡就退回，只退一次；收下以后导师一直看得到自己的卡', async () => {
+    const it = await planned()
+    await it.post('/lesson', { lessonId: 'l1' })
+    expect((await it.sees(it.a)).text).toContain('Work out its "card" first')
+    await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).rejects.toThrow(/this part: the first part of a lesson needs "card"/)
+    await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).resolves.toMatchObject({ ok: true })
+    await it.post('/lesson', { lessonId: 'l2' })
+    await expect(it.use(it.a, 'whiteboard_teach', opening('先记住极限这个词。'))).rejects.toThrow(/step 1: "极限" is a new word/)
+    await it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。'))
+    const { text } = await it.sees(it.a)
+    expect(text).toContain(`- to get done: ${PREPARED.card.want}`)
+    expect(text).toContain('- new words: "极限" = 越来越靠近的那个数. Not said yet: "极限"')
+  })
+
+  it('要直接讲重点的，名字一开口就能说', async () => {
+    const it = await planned()
+    await it.post('/way', { way: 'direct' })
+    await it.post('/lesson', { lessonId: 'l1' })
+    await expect(it.use(it.a, 'whiteboard_teach', opening('极限，就是越来越靠近的那个数。'))).resolves.toMatchObject({ ok: true })
   })
 })
 

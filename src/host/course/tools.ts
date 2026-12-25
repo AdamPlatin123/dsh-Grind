@@ -14,6 +14,7 @@ import type { z } from 'zod'
 
 import { pilesOf } from '../../model/book/exam.js'
 import { leftOver, sorted, sortIssues } from '../../model/book/sort.js'
+import { checkPlan } from '../../model/course/check-plan.js'
 import { AskArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
 import { within } from '../../model/book/types.js'
 import type { Course, CourseView } from '../../model/course/types.js'
@@ -42,6 +43,8 @@ const STRICT_TRIES = 2
 
 export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | undefined) => boolean, hintOf: (sessionId: string) => string, books?: Books): ToolDefinition[] {
   const failures = new Map<string, number>()
+  /** 这次排课已经为写法退过一次的会话。 */
+  const nagged = new Set<string>()
   const tool = <T>(name: string, title: string, description: string, schema: z.ZodType<T>, run: (sessionId: string, args: T) => Promise<Record<string, unknown>>): ToolDefinition => ({
     name,
     description,
@@ -66,7 +69,14 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       await store.ask(sessionId, questions)
       return { questionCount: questions.length }
     }),
-    tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => planned(await store.setPlan(sessionId, args))),
+    tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {
+      // 写得像目录只退一次，再像也照收：学习者自己能改
+      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, store.need(sessionId).course.way)
+      if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }
+      const view = await store.setPlan(sessionId, args)
+      nagged.delete(sessionId)
+      return planned(view)
+    }),
     ...(books ? [tool('course_topics', 'Sort the questions', TOPICS_DESCRIPTION, SortArgsSchema, async (sessionId, args) => {
       const { course } = store.need(sessionId)
       if (!course.exam) throw new Error('the learner brought no past papers; do not call course_topics here')

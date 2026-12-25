@@ -4,6 +4,7 @@ import type { GuessAction } from './guess.js'
 import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
+import { cardOf, unsaid } from './talk.js'
 import type { Circled, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
@@ -74,6 +75,7 @@ export function nextHint(view: LectureView): string {
   if (owed && complete) return `Respond to the learner's answer to ${owed.id} now with one kind "answer", then stop.`
   if (owed) return `Call whiteboard_teach now with the next lesson part, and begin it by responding to the learner's answer to ${owed.id}.`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
+  if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
   if (ahead.length + (current ? 1 : 0) < 2) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
   return 'Stop now. You will be asked for the next part when the learner gets close.'
 }
@@ -125,6 +127,20 @@ const pendingGuess = ({ steps, guesses = {} }: Segment, index: number): string =
   return inviteOf(action) !== undefined && !((action as GuessAction).id in guesses) ? `. Next they may try "${(action as GuessAction).id}" themselves before seeing it: if they ask something now, do not give that answer away` : ''
 }
 
+/** 备课卡：导师自己写的，讲到后面几段时好照着走。 */
+function cardLines({ segments }: LectureView): string[] {
+  const card = cardOf(segments)
+  if (!card) return []
+  const { want, stuck, because, breaks, words, next } = card
+  const left = unsaid(card, segments)
+  return [
+    'Your card for this lesson (the learner does not see it):',
+    `- to get done: ${want}`, `- gets stuck: ${stuck}`, `- why it works: ${because}`, ...(breaks ? [`- fails when: ${breaks}`] : []),
+    `- new words: ${words.map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
+    `- at the end they try: ${card.try}`, ...(next ? [`- leads on to: ${next}`] : []),
+  ]
+}
+
 /** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
 export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const { lecture, segments } = view
@@ -146,6 +162,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     `Topic: ${lecture.topic}`,
     `Learner background: ${lecture.background ?? 'not given'}`,
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
+    ...cardLines(view),
     ...segments.map((s) => {
       const status = s.dropped ? 'dropped' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
       const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`

@@ -10,13 +10,14 @@ import { useChoiceKeys, Waiting } from './parts.js'
 import { answer, batchOf, givenFor, previousAnswer, useCourse } from './state.js'
 import type { Batch } from './state.js'
 import { useCourseText } from './text.js'
+import { wayName, waysCopy } from './ways-text.js'
 import { Line } from '../ui/words.js'
 
 function Question({ batch, at }: { readonly batch: Batch; readonly at: number }): ReactNode {
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const [picked, setPicked] = useState<readonly number[]>([])
-  const { question, options, multi = false } = batch.questions[at]!
+  const { question, options, multi = false, hints } = batch.questions[at]!
   const pick = useCallback((index: number): void => {
     if (multi) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
     setPicked([index])
@@ -34,7 +35,7 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
       <h2 className="dt2-grill-q"><Line text={question} /></h2>
       {multi && <p className="dt2-muted">{copy.multi}</p>}
       <div className="dt2-grill-options">
-        {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} /></Choice>)}
+        {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} />{hints?.[i] && <small className="dt2-choice-hint">{hints[i]}</small>}</Choice>)}
       </div>
       <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onSend={(text) => answer(batch, multi && picked.length ? [...picked.map((i) => options[i]), text].join(copy.separator) : text)} />
       <div className="dt2-grill-foot">
@@ -50,8 +51,8 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
 /** 等的时候把刚才的回答摆出来，好知道导师是按什么排的。 */
 function Told({ view }: { readonly view: CourseView }): ReactNode {
   const copy = useCourseText()
-  const { basics = [], rounds } = view.course
-  const told = [...basics, ...rounds.flatMap(({ questions, answers }) => (answers ? questions.map(({ question }, i) => ({ question, answer: answers[i] ?? null })) : []))]
+  const { basics, rounds, way, locale } = view.course
+  const told = [...(basics ? [...basics, { question: waysCopy(locale).question, answer: way === undefined ? null : wayName(way, locale) }] : []), ...rounds.flatMap(({ questions, answers }) => (answers ? questions.map(({ question }, i) => ({ question, answer: answers[i] ?? null })) : []))]
   return (
     <dl className="dt2-told" aria-label={copy.told}>
       {told.map(({ question, answer: said }, i) => <div key={i}><dt><Line text={question} /></dt><dd>{said === null ? copy.leftToTutor : <Line text={said} />}</dd></div>)}

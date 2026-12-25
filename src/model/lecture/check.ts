@@ -33,7 +33,9 @@ export interface CheckInput {
   /** 往年卷子上的这一题印着哪些字，一块一块的；没有这一题就返回原因。 */
   readonly questionOf?: ((q: string) => readonly Pick<BookPage, 'lines'>[] | string) | undefined
 }
+/** `step` 从 1 数起；0 说的是整段。 */
 export interface Issue { readonly step: number; readonly message: string }
+export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
 
 /** 上板的记下来；活模型被动过、主图又长了以后，记的是最新的样子。 */
 function noteElement(known: Map<string, Element>, action: Action | undefined): void {
@@ -282,7 +284,7 @@ export function checkSteps(input: CheckInput): Issue[] {
   if (kind === 'lesson' && steps.length >= 5) {
     const silent = steps.filter((step) => !step.do).length
     const made = steps.filter((step) => step.do && ('id' in step.do || step.do.type === 'grow')).length
-    if (silent > 2 || made < 2) issues.push({ step: steps.length, message: `the board stays nearly empty (${made} new things, ${silent} steps without an action); show a picture and write the rule or an example next to it` })
+    if (silent > 2 || made < 2) issues.push({ step: steps.length, message: `the board stays nearly empty (${made} new things, ${silent} steps without an action); show what the lines are about, and write down what was just worked out` })
   }
   return issues
 }

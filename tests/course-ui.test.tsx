@@ -44,7 +44,8 @@ beforeEach(() => {
       if (broken) return { ok: false, status: 500, json: async () => ({ ok: false, error: { code: 'internal' } }) }
       const { sessionId: _, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
       posts.push({ path, body })
-      if (path === '/basics') course = { ...course, basics: body.answers as Course['basics'] & {}, rounds: [ROUND] }
+      if (path === '/basics') course = { ...course, basics: body.answers as Course['basics'] & {}, way: body.way as string | undefined, rounds: [ROUND] }
+      if (path === '/way') course = { ...course, way: (body.way as string | null) ?? undefined }
       if (path === '/answers') course = { ...course, rounds: [{ ...ROUND, answers: body.answers as string[], answeredAt: at }] }
       if (path === '/plan/confirm') course = { ...course, confirmedAt: at, startOn: '2026-12-24' }
       if (path === '/quiz/answer') quizzes = quizzes.map((one) => ({ ...one, answers: [...one.answers, body.choice as number | null] }))
@@ -83,6 +84,25 @@ describe('摸底', () => {
     expect((posts[0]!.body.answers as { answer: string | null }[]).every(({ answer }) => answer === null)).toBe(true)
     // 接着就是导师按主题出的题
     expect($(it, '.dt2-grill-q').textContent).toBe('哪一步你能自己做完？')
+  })
+
+  it('最后问一句想怎么听：选了记哪一种，自己写的照原话记，不混进别的回答里', async () => {
+    for (const [answer, way] of [['pick', 'direct'], ['多举工作里的例子', '多举工作里的例子'], [null, undefined]] as const) {
+      course = BASE; posts = []; resetCourseForTests()
+      const it = await board()
+      for (let i = 0; i < 3; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
+      expect($(it, '.dt2-grill-q').textContent).toBe('你想怎么听？')
+      expect(options(it).map((el) => el.querySelector('small')?.textContent).every(Boolean)).toBe(true)
+      if (answer === 'pick') { await press(options(it)[1]!); await settle() } else if (answer === null) await press($(it, '[data-dt2-action="you-decide"]'))
+      else {
+        const field = $(it, 'textarea') as HTMLTextAreaElement
+        await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, answer); field.dispatchEvent(new Event('input', { bubbles: true })) })
+        await press($(it, '.dt2-answer-row button[type="submit"]'))
+      }
+      expect(posts[0]!.body.way, String(answer)).toBe(way)
+      expect(posts[0]!.body.answers).toHaveLength(3)
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+    }
   })
 
   it('能多选的题，选好再确认；答完就等排课，并把说过的话摆出来', async () => {

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { Line, Words } from '../src/client/ui/words.js'
+import { Line, LineWithTerms, termPattern, Words } from '../src/client/ui/words.js'
 import { InlineRichText, RichText } from '../src/client/views/rich-text.js'
 import { normalizeModelText } from '../src/model/text.js'
 
@@ -103,4 +103,15 @@ describe('课程里的公式', () => {
   it('以前的复习考试不受影响', () => {
     expect(renderToStaticMarkup(<RichText text="路径 $HOME/$x$" />)).toContain('$HOME/$x$')
   })
+})
+
+describe('句子里的新词能点', () => {
+  const html = (text: string, words: string[]): string => renderToStaticMarkup(<LineWithTerms text={text} words={words} open={null} tip="点一下" onTap={() => {}} />)
+  const found = (text: string, words: string[]): string[] => [...html(text, words).matchAll(/data-dt2-term="([^"]*)"/g)].map(([, word]) => word!)
+  it('长的先认；加粗里的也认；公式和代码里的不碰', () => {
+    expect(found('这个叫**线性组合**，不是组合。', ['组合', '线性组合'])).toEqual(['线性组合', '组合'])
+    expect(found('$slope$ 和 `slope`，The Slope is 2, slopes differ', ['slope'])).toEqual(['slope'])
+    expect(html('没有新词', [])).toBe(renderToStaticMarkup(<Line text="没有新词" />))
+  })
+  it('一个字的不认', () => expect(termPattern(['点'])).toBeNull())
 })

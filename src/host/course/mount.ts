@@ -59,6 +59,7 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
     return key
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
+  way: (sessionId) => store.view(sessionId)?.course.way,
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),

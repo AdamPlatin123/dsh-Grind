@@ -122,11 +122,15 @@ export class CourseStore {
 
   /* --------------------------------------------------------- 摸底 */
 
-  setBasics(sessionId: string, basics: Told[]): Promise<CourseView> {
+  setBasics(sessionId: string, basics: Told[], way?: string): Promise<CourseView> {
     return this.#patch(sessionId, ({ course }) => {
       if (course.basics) throw new CourseError('conflict', 'these questions are already answered')
-      return { basics }
+      return { basics, ...(way === undefined ? {} : { way }) }
     })
+  }
+  /** 换一种听法。从导师写的下一段开始算，讲过的不动。 */
+  setWay(sessionId: string, way: string | undefined): Promise<CourseView> {
+    return this.#patch(sessionId, () => ({ way }))
   }
 
   ask(sessionId: string, questions: Course['rounds'][number]['questions']): Promise<CourseView> {

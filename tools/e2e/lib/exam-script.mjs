@@ -26,7 +26,10 @@ const plan = (piles) => ({
 const curve = (state) => `${/^- paper ([a-z]) "2022/m.exec(state)?.[1] ?? 'a'}10`
 /** 哪一题。 */
 const part = (q, snippet) => ({
-  kind: 'lesson', title: '这道题在问什么', covers: [1, 2], last: true, steps: [
+  kind: 'lesson', title: '这道题在问什么', covers: [1, 2], last: true,
+  card: { want: '看到这道题，知道从哪下手', stuck: '一看到曲线就想背公式；先看哪一段陡', because: '陡就是同样的时间里变得多，变凉快是因为和屋里差得多', words: [], try: '把室温换成 5 度，这条线会怎样？' },
+  wonder: ['学这个有什么用？', '题目里哪几个字最要紧？'],
+  steps: [
     { say: '先看一道真题，是二零二二年考的。', do: { type: 'exam', id: 'real', q } },
     { say: '看到这几个字，就知道考的是变凉有多快。', do: { type: 'mark', target: 'real', snippet, style: 'highlight' } },
     { say: '前面陡，是因为差得多。', do: { type: 'write', id: 'steep', text: '- 刚倒出来：差 **70 度**，凉得快\n- 快到室温：差得少，凉得慢' } },

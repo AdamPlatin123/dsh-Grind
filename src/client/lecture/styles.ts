@@ -282,6 +282,11 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-stage:has(.dt2-wb-dock .dt2-react) .dt2-wb-turn-note > .dt2-react { visibility: hidden; }
 .dt2-wb-caption { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; text-wrap: pretty; }
 .dt2-wb-caption[data-quiet] { color: var(--dt2-muted); }
+/* 新词：底下一道虚线，点开是一句大白话 */
+.dt2-term { display: inline; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted var(--dt2-accent) 1.5px; text-underline-offset: 4px; cursor: help; } .dt2-term:hover, .dt2-term[aria-expanded="true"] { color: var(--dt2-accent-ink); text-decoration-style: solid; }
+.dt2-wb-mean { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 4px 0; padding: 8px 6px 8px 12px; border-radius: 10px; background: var(--dt2-tint-2); font-size: 14px; line-height: 1.5; animation: dt2-arrive 240ms var(--dt2-spring) both; }
+.dt2-wb-met { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 10px 4px 0; color: var(--dt2-muted); font-size: 13px; } .dt2-wb-met > .dt2-term { padding: 2px 0; color: var(--dt2-text); font-size: 14px; }
+.dt2-wb-mean > span { min-width: 0; overflow-wrap: anywhere; } .dt2-wb-mean > span > b { margin-right: 10px; color: var(--dt2-accent-ink); } .dt2-wb-mean > button { flex: none; }
 .dt2-wb-ways { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 4px 10px; }
 .dt2-wb-ways .dt2-chip { min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; }
 .dt2-wb-ways .dt2-wb-doubt { background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); }

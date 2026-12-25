@@ -8,7 +8,7 @@ import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
-import { Line } from '../../ui/words.js'
+import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { CircleCaption, CirclePanel } from './circle.js'
@@ -36,6 +36,8 @@ export interface ControlsProps {
   readonly handStep?: string | undefined
   /** 存下来的文件里没有导师在：不能举手，也不找图。 */
   readonly shared?: boolean
+  /** 外面加进设置面板的一行，放在最前面。一门课里用它换讲法。 */
+  readonly tune?: { readonly label: string; readonly body: ReactNode } | undefined
 }
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
@@ -80,7 +82,7 @@ function Photos(): ReactNode {
   )
 }
 
-export function Tune({ player, view, sound, locale, onSound, shared = false }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound' | 'shared'>): ReactNode {
+export function Tune({ player, view, sound, locale, onSound, shared = false, tune }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound' | 'shared' | 'tune'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
   const { trying } = useBoardPrefs()
@@ -98,6 +100,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false }: P
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="tune" aria-expanded={open} aria-label={copy.tune} title={copy.tune} onClick={() => setOpen(!open)}><Icon name={sound ? 'tune' : 'mute'} /></button>
       {open && (
         <div className="dt2-wb-pop" role="group" aria-label={copy.tune}>
+          {tune && <div className="dt2-wb-pop-row">{tune.label}{tune.body}</div>}
           <div className="dt2-wb-pop-row">{copy.sound}
             <div className="dt2-seg" data-at={sound ? 0 : 1}>
               <button type="button" className="dt2-seg-item" aria-pressed={sound} onClick={() => { if (!sound) onSound() }}><Icon name="sound" size={16} />{copy.soundOn}</button>
@@ -138,6 +141,14 @@ export function Controls(props: ControlsProps): ReactNode {
   /** 这一段准备好的几句问话，问过的不再列。 */
   const asked = new Set(view.beats.map(({ segment }) => segment.question))
   const wonders = (view.beats.findLast(({ segment }, i) => i <= view.active && segment.kind === 'lesson')?.segment.wonder ?? []).filter((text) => !asked.has(text))
+  /** 这一节的新词。字幕里说到了就能点，点开时先停下来等人看完。 */
+  const words = view.beats.findLast(({ segment }) => segment.card)?.segment.card?.words ?? []
+  const [picked, setPicked] = useState<string | null>(null)
+  useEffect(() => { if (phase === 'playing') setPicked(null) }, [phase])
+  const meaning = words.find(({ word }) => word === picked)
+  const tap = (word: string): void => { if (phase === 'playing') player.pause(); setPicked(word === picked ? null : word) }
+  /** 已经从导师嘴里说出来过的那几个。没讲到的不提前露出来。 */
+  const met = words.filter(({ word }) => { const said = termPattern([word]); return said !== null && view.beats.some(({ segment, index }, i) => i <= view.active && said.test(segment.steps[index]?.say ?? '')) })
   const asking = phase === 'interrupted'
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
@@ -173,8 +184,15 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
           {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
-          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} /> : <Line text={caption} />}</p>
+          <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} />
+            : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}</p>
         </div>
+      )}
+      {asking && question === 'typing' && !circling && met.length > 0 && (
+        <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}>{word}</button>)}</p>
+      )}
+      {meaning && (!asking || (question === 'typing' && !circling)) && (
+        <p className="dt2-wb-mean" role="note" data-dt2-wb-mean=""><span><b>{meaning.word}</b><Line text={meaning.plain} /></span><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.termClose} title={copy.termClose} onClick={() => setPicked(null)}><Icon name="close" size={14} /></button></p>
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}
       {/* 说不出该问什么的人，从这几句开口 */}

@@ -15,6 +15,8 @@ import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
+import { Ways } from './ways.js'
+import { wayName, waysCopy } from './ways-text.js'
 
 /** 答错的题收在一起，考前翻一遍正好。 */
 function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
@@ -55,6 +57,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
 
 export function Route({ view, onHome }: { readonly view: CourseView; readonly onHome: () => void }): ReactNode {
   const copy = useCourseText()
+  const locale = useLocale()
   const { reply, busy, error, picked: open, listed: list } = useCourse()
   const { course, lessons, phase, next } = view
   const root = useRef<HTMLDivElement | null>(null)
@@ -95,6 +98,12 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
         </div>
       </header>
       <p className="dt2-route-note"><TutorFace size={34} mood={changing ? 'think' : 'calm'} /><span>{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
+      {phase !== 'finished' && (
+        <details className="dt2-route-ways">
+          <summary><Icon name="tune" size={16} />{waysCopy(locale).label}<b>{wayName(course.way, locale)}</b><span>{waysCopy(locale).change}</span></summary>
+          <Ways way={course.way} />
+        </details>
+      )}
       <div className="dt2-route-view">
         <div className="dt2-seg" role="group" aria-label={copy.viewLabel} data-at={list ? 1 : 0}>
           {([false, true] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={list === value} data-dt2-view={value ? 'list' : 'map'} onClick={() => showList(value)}><Icon name={value ? 'list' : 'route'} size={16} />{value ? copy.views.list : copy.views.map}</button>)}

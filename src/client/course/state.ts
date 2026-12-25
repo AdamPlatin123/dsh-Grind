@@ -11,6 +11,7 @@ import type { CourseView, LessonView, Told } from '../../model/course/types.js'
 import type { LessonEdit } from '../../model/course/schema.js'
 import { ApiError, post, request } from '../request.js'
 import { basicsOf } from './text.js'
+import { wayFrom, wayQuestion } from './ways-text.js'
 
 export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
 /** `check`：只考停下来的那几处。 */
@@ -125,11 +126,11 @@ async function act(path: string, body: Record<string, unknown> = {}): Promise<bo
 
 /* ------------------------------------------------------------- 摸底 */
 
-export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined }[] }
+export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly hints?: readonly string[] | undefined }[] }
 /** 现在该答的那一批题：先是标准题，再是导师出的。都答完了就没有。 */
 export function batchOf(view: CourseView): Batch | null {
   const { course, asking } = view
-  if (!course.basics) return { id: 'basics', own: false, questions: basicsOf(course.kind, course.locale) }
+  if (!course.basics) return { id: 'basics', own: false, questions: [...basicsOf(course.kind, course.locale), wayQuestion(course.locale)] }
   return asking && { id: asking.id, own: true, questions: asking.questions }
 }
 export const givenFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.given : [])
@@ -140,14 +141,19 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
   const all = given.length >= batch.questions.length ? given : [...given, text]
   patch({ answers: { batch: batch.id, given: all }, error: null })
   if (all.length < batch.questions.length) return
+  // 标准题的最后一道问的是想怎么听，单独记，以后好换
+  const way = batch.own ? null : all.at(-1) ?? null
   const done = batch.own
     ? await act('/answers', { roundId: batch.id, answers: all })
-    : await act('/basics', { answers: batch.questions.map(({ question }, i): Told => ({ question, answer: all[i] ?? null })) })
+    : await act('/basics', { answers: batch.questions.slice(0, -1).map(({ question }, i): Told => ({ question, answer: all[i] ?? null })), ...(way === null ? {} : { way: wayFrom(way, state.reply?.view?.course.locale ?? 'zh') }) })
   if (!done) patch({ answers: { batch: batch.id, given: all.slice(0, -1) } })
 }
 export function previousAnswer(batch: Batch): void {
   patch({ answers: { batch: batch.id, given: givenFor(state, batch).slice(0, -1) } })
 }
+
+/** 换一种听法。null 是交给导师定。 */
+export const chooseWay = (way: string | null): Promise<boolean> => act('/way', { way })
 
 /* ------------------------------------------------------------- 考点 */
 

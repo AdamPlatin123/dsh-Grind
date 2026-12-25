@@ -40,6 +40,17 @@ export const COURSE_STYLES = `
 .dt2-route-head .dt2-row { margin-top: 10px; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: center; gap: 12px; margin: 20px 0 28px; padding: 12px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+/* 怎么讲：平时只有一行，点开才换 */
+.dt2-route-ways { margin: -12px 0 24px; padding: 0 16px; }
+.dt2-route-ways > summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }
+.dt2-route-ways > summary > b { max-width: 100%; color: var(--dt2-text); font-weight: 600; overflow-wrap: anywhere; } .dt2-route-ways > summary > span { color: var(--dt2-accent-ink); } .dt2-route-ways > summary:hover > span { text-decoration: underline; text-underline-offset: 3px; } .dt2-route-ways[open] > summary > span { visibility: hidden; }
+.dt2-route-ways > .dt2-ways { margin-top: 8px; animation: dt2-arrive 320ms var(--dt2-spring) both; }
+.dt2-ways { display: flex; flex-direction: column; gap: 8px; } .dt2-ways-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt2-way { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: 0; padding: 0 12px; border: 0; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; cursor: pointer; transition: background-color 160ms, color 160ms, transform 160ms var(--dt2-out); }
+.dt2-way:hover:not(:disabled) { background: var(--dt2-tint-2); } .dt2-way:active:not(:disabled) { transform: scale(0.97); } .dt2-way:disabled { cursor: default; }
+.dt2-way[aria-pressed="true"] { background: var(--dt2-tint-2); box-shadow: inset 0 0 0 1.5px var(--dt2-accent); color: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-ways > p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; } .dt2-ways > p > small { display: block; font-size: 12px; }
+.dt2-choice-hint { display: block; margin-top: 1px; color: var(--dt2-muted); font-size: 13px; line-height: 1.45; }
 .dt2-route-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
 .dt2-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--dt2-muted); font-size: 12px; } .dt2-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 

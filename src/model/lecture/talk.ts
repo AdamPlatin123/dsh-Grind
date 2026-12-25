@@ -1,0 +1,100 @@
+/**
+ * 讲法的检查：话是不是说给一个没学过的大人听的，新词是不是先用过才说出名字，学习者是不是一直光听着。
+ *
+ * 画不画得出来归 `check.ts` 管，这里只管讲得好不好。能由程序看出来的才查，看不出来的写在讲课协议里，不在这里装懂。
+ * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
+ */
+import type { Issue } from './check.js'
+import type { LessonCard, Segment, SegmentKind, Step } from './types.js'
+
+export interface TalkInput {
+  readonly kind: SegmentKind
+  readonly title: string
+  readonly steps: readonly Step[]
+  readonly wonder?: readonly string[] | undefined
+  readonly last?: boolean | undefined
+  readonly card?: LessonCard | undefined
+  /** 学习者想怎么听（`TeachWay`，或者他自己写的话）。没说就当从一件事讲起。 */
+  readonly way?: string | undefined
+  /** 这一节之前已经写好的几段。 */
+  readonly before: readonly Segment[]
+}
+
+/** 编号、种类这些字不是说给人听的。 */
+const NOT_WORDS = new Set(['type', 'id', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
+const wordsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(wordsIn)
+  : typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inner]) => (NOT_WORDS.has(key) ? [] : wordsIn(inner))) : [])
+const textOf = ({ say, do: action }: Step): string => [say, ...wordsIn(action)].join('\n').replace(/\*\*/g, '')
+
+/** 这段字里有没有说到这个词。英文按整个词认；单个汉字太容易撞上别的词，不认。 */
+export function mentions(text: string, word: string): boolean {
+  const plain = word.trim().toLowerCase()
+  if (/^[\x20-\x7e]+$/.test(plain)) return plain.length > 1 && new RegExp(`(?<![a-z0-9])${plain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(text.toLowerCase())
+  return plain.length > 1 && text.toLowerCase().includes(plain)
+}
+
+/** 这一节的备课卡。被作废的那段带来的也算，除非后来又交了新的。 */
+export const cardOf = (segments: readonly Segment[]): LessonCard | undefined =>
+  (segments.findLast(({ card, dropped }) => card && !dropped) ?? segments.findLast(({ card }) => card))?.card
+/** 备课卡上的新词，哪几个还没说出口。 */
+export function unsaid(card: LessonCard, segments: readonly Segment[]): string[] {
+  const said = segments.filter(({ dropped }) => !dropped).flatMap(({ title, steps }) => [title, ...steps.map(textOf)]).join('\n')
+  return card.words.flatMap(({ word }) => (mentions(said, word) ? [] : [word]))
+}
+
+const PHRASES: readonly (readonly [RegExp, string])[] = [
+  [/显然|众所周知|不难看出|不难发现|毋庸置疑|可以证明|规定如此|就是这么规定的|\b(?:obviously|trivially|needless to say|as we all know|it can be (?:shown|proved|proven))\b/i, 'skips the reason. Say why, in words a newcomer would accept'],
+  [/小朋友|小可爱|真棒|太棒了|真聪明|你真厉害|\b(?:great job|good job|well done|good boy|good girl|kiddo|boys and girls|you(?:'|’)re so smart)\b/i, 'sounds like talking to a child. The learner is an adult: say what they noticed instead of praising'],
+  [/(?:已经|完全|彻底)(?:学会|掌握)了|\byou(?: have|(?:'|’)ve)(?: now)? mastered\b/i, 'claims more than you know. You only know what they answered'],
+]
+const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从今天起|这节课|这一节|本节课?|这堂课|接下来)[^。！？]{0,10}(?:学|讲|介绍|认识|了解|看看)|(?:hello|hi|welcome)\b|(?:today|in this lesson|in this part),? (?:we|you|i)\b|let(?:'|’)s (?:learn|talk about|look at)\b)/i
+
+/** 第一段里，从第几步起可以说出新词的名字。 */
+const NAME_FROM = 5
+const active = ({ steps }: Pick<Segment, 'steps'>): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
+
+/** `step: 0` 说的是整段。 */
+export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, way, before }: TalkInput): Issue[] {
+  const issues: Issue[] = []
+  const tell = (step: number, message: string): void => { issues.push({ step, message }) }
+  const shown = steps.map(textOf)
+  for (const [pattern, why] of PHRASES) {
+    shown.forEach((text, i) => { const found = pattern.exec(text); if (found) tell(i + 1, `"${found[0]}" ${why}`) })
+  }
+  if (kind === 'answer') return issues
+
+  const lessons = before.filter((segment) => segment.kind === 'lesson' && !segment.dropped)
+  const first = lessons.length === 0
+  const card = sent ?? cardOf(before)
+  // 直接讲重点、按书上的来，名字可以一开口就说
+  const walks = way !== 'direct' && way !== 'book'
+
+  if (first && !card) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
+  if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
+  if (first && walks && OPENERS.test(steps[0]!.say.trim())) tell(1, 'do not announce the lesson. Open with the situation itself: what is going on and what has to be done')
+
+  if (card) {
+    const fresh = unsaid(card, before)
+    if (first && walks) {
+      // 一段走得完几步的短课，名字可以在这一段的后半说
+      for (const word of fresh) {
+        const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
+        if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
+        const at = shown.findIndex((text) => mentions(text, word)) + 1
+        if (at > 0 && at < NAME_FROM) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
+      }
+    }
+    const most = way === 'book' ? 3 : 2
+    const now = fresh.filter((word) => [title, ...shown].some((text) => mentions(text, word)))
+    if (now.length > most) tell(0, `${now.length} new words in one part (${now.map((word) => `"${word}"`).join(', ')}); at most ${most}. Move some to a later part or say them in plain words`)
+  }
+
+  const keys = steps.flatMap(({ do: action }, i) => (action?.type === 'write' && action.style === 'key' ? [i + 1] : []))
+  if (keys.length > 1) tell(keys[1]!, 'one "key" card in a part is enough; write this one as a plain note')
+  if (first && walks && !last && keys.length > 0) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')
+
+  const quiet = walks ? lessons.length - 1 - lessons.findLastIndex(active) : 0
+  const most = way === 'try' ? 1 : 2
+  if (walks && !last && quiet >= most && !active({ steps: [...steps] })) tell(steps.length, `the learner has only been listening for ${quiet === 1 ? 'the last part' : `the last ${quiet} parts`}. Give them something to do: a "guess" on a picture, or an "ask" as the final step`)
+  return issues
+}

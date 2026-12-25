@@ -1,0 +1,96 @@
+/** 讲法的检查：新词先用后说、不报幕、不哄人、不让人一直光听着。示范和真的示范课都得过自己的关。 */
+import { describe, expect, it } from 'vitest'
+
+import { LECTURE_PROTOCOL } from '../../src/host/lecture/protocol.js'
+import { checkTex } from '../../src/host/lecture/tools.js'
+import { checkSteps } from '../../src/model/lecture/check.js'
+import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
+import { checkTalk, mentions, unsaid } from '../../src/model/lecture/talk.js'
+import type { TalkInput } from '../../src/model/lecture/talk.js'
+import type { LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
+import { cost } from '../../tools/lessons/cost.js'
+import { reach } from '../../tools/lessons/reach.js'
+
+const card: LessonCard = {
+  want: '想知道这场免费的演唱会，到底花了你多少', stuck: '只看掏出去的钱，是 0 元，可是下午本来能挣 200', because: '一个下午只能用一次，去了这边就没了那边',
+  words: [{ word: '机会成本', plain: '为了选这个，放掉的最好的那一个' }], try: '免费奶茶要排两小时队',
+}
+const open: Step[] = [{ say: '星期六下午，你有空。朋友送你一张演唱会的票，奶茶店老板也问你能不能去帮忙。', do: { type: 'write', id: 'a', text: '演唱会：票价 0 元' } }, { say: '去奶茶店能挣 200。' }]
+const ask: Step = { say: '你去哪边？', do: { type: 'ask', question: '你去哪边？' } }
+const part = (steps: Step[], more: Partial<Segment> = {}): Segment => ({ v: 1, id: 's1', sessionId: 'a', seq: 1, kind: 'lesson', title: '只有一个下午', steps, createdAt: '', card, ...more })
+const check = (more: Partial<TalkInput>): string[] => checkTalk({ kind: 'lesson', title: '只有一个下午', steps: [...open, ask], wonder: ['学这个有什么用？'], card, before: [], ...more }).map(({ step, message }) => `${step} ${message}`)
+
+describe('讲法的检查', () => {
+  it('写得好的一段，一句意见也没有', () => expect(check({})).toEqual([]))
+
+  it('第一段要带备课卡和现成的问题；已经讲了一半的老课不追着要', () => {
+    expect(check({ card: undefined, wonder: undefined }).join()).toMatch(/needs "card".*needs "wonder"/)
+    expect(check({ card: undefined, wonder: undefined, before: [part([...open, ask], { card: undefined })] })).toEqual([])
+  })
+
+  it('新词先用过才说名字；直接讲重点、按书上的来不用等', () => {
+    const early = [{ say: '先记住一个词：机会成本。' }, ...open, ask]
+    expect(check({ steps: early })[0]).toMatch(/^1 "机会成本" is a new word/)
+    expect(check({ title: '什么是机会成本' })[0]).toMatch(/^0 "机会成本".*title/)
+    for (const way of ['direct', 'book']) expect(check({ steps: early, title: '什么是机会成本', way })).toEqual([])
+    // 短课一段走完好几步，名字放在后半段说，没问题
+    expect(check({ steps: [...open, ...open.map(({ say }) => ({ say })), { say: '放掉的这 200，书上叫机会成本。' }, ask] })).toEqual([])
+    // 讲过一段以后也不拦
+    expect(check({ steps: early, before: [part([...open, ask])] })).toEqual([])
+  })
+
+  it('不报幕，不哄人，不拿「显然」糊弄', () => {
+    const say = (text: string): string[] => check({ steps: [{ say: text }, ...open, ask] })
+    for (const text of ['今天我们来学习机会成本。', '大家好，欢迎来上课。', '这节课我们看看什么是成本。', 'Today we will learn about cost.']) expect(say(text)[0], text).toMatch(/^1 do not announce|^1 "机会成本"/)
+    for (const text of ['今天的油价是 8 块。', '接下来的一个下午，只有你一个人看店。', '学过的人会先算一笔账。']) expect(say(text), text).toEqual([])
+    for (const text of ['你真棒！我们接着看。', 'Great job! Next one.']) expect(say(text)[0], text).toMatch(/like talking to a child/)
+    for (const text of ['显然，这边更划算。', '可以证明，永远是这样。', 'Obviously it is cheaper.']) expect(say(text)[0], text).toMatch(/skips the reason/)
+    expect(say('你已经掌握了这一节。')[0]).toMatch(/more than you know/)
+    // 插话的回答也一样要像对大人说话
+    expect(checkTalk({ kind: 'answer', title: '', steps: [{ say: '太棒了，这个问题问得好。' }], before: [] })).toHaveLength(1)
+  })
+
+  it('连着两段光听，第三段就要轮到学生；想自己试的，隔一段就要', () => {
+    const quiet = [part(open), part(open, { id: 's2', seq: 2, card: undefined })]
+    expect(check({ steps: open, before: quiet })[0]).toMatch(/only been listening for the last 2 parts/)
+    expect(check({ steps: open, before: quiet.slice(0, 1) })).toEqual([])
+    expect(check({ steps: open, before: quiet.slice(0, 1), way: 'try' })[0]).toMatch(/the last part/)
+    for (const more of [{ way: 'direct' }, { last: true }, { steps: [...open, ask] }]) expect(check({ steps: open, before: quiet, ...more })).toEqual([])
+  })
+
+  it('「记住这一句」不拿来开讲，一段也只有一张', () => {
+    const key = (id: string): Step => ({ say: '记下来。', do: { type: 'write', id, style: 'key', text: '去了这边，就没了那边' } })
+    expect(check({ steps: [...open, key('k'), ask] })[0]).toMatch(/^3 a "key" card closes/)
+    expect(check({ steps: [...open, key('k'), ask], before: [part([...open, ask])] })).toEqual([])
+    expect(check({ steps: [...open, key('k'), key('l'), ask], before: [part([...open, ask])] })[0]).toMatch(/^4 one "key" card/)
+  })
+
+  it('认词：英文按整个词，单个汉字不认，加粗的也认', () => {
+    expect(mentions('The interests of both', 'interest')).toBe(false)
+    expect(mentions('This is called Interest.', 'interest')).toBe(true)
+    expect(mentions('再努力一点', '力')).toBe(false)
+    expect(unsaid(card, [part([{ say: '好', do: { type: 'write', id: 'x', text: '**机会**成本' } }])])).toEqual([])
+    expect(unsaid(card, [part(open)])).toEqual(['机会成本'])
+  })
+
+  it('讲课协议里的示范，自己过得了每一道检查', () => {
+    const text = /## Example call\n.*\n([\s\S]*?)\n\n## /.exec(LECTURE_PROTOCOL)![1]!
+    const args = TeachArgsSchema.parse(JSON.parse(text))
+    expect(checkSteps({ kind: args.kind, steps: args.steps, onBoard: new Map(), checkTex })).toEqual([])
+    expect(checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, card: args.card, before: [] })).toEqual([])
+    expect(args.steps.every(({ do: action }) => action)).toBe(true)
+  })
+})
+
+/** 用户点过头的两节示范课，是「讲得好」的样子。检查要是退它，就是检查错了。 */
+describe.each([['两个按钮', reach, ['向量', '线性组合']], ['机会成本', cost, ['机会成本']]] as const)('定稿的示范课：%s', (_, lesson, words) => {
+  it('从头到尾，没有一段会被退回', () => {
+    const before: Segment[] = []
+    lesson.parts.forEach(({ title, steps, wonder }, i) => {
+      const own = { ...card, words: words.map((word) => ({ word, plain: '…' })) }
+      const written = steps(null, lesson.parts.map(() => null))
+      expect(checkTalk({ kind: 'lesson', title, steps: written, wonder: [...(i === 0 ? ['学这个有什么用？'] : []), ...(wonder ?? []).map(({ q }) => q)], last: i === lesson.parts.length - 1, card: i === 0 ? own : undefined, before }), title).toEqual([])
+      before.push({ ...part(written), id: `s${i + 1}`, seq: i + 1, title, card: i === 0 ? own : undefined })
+    })
+  })
+})

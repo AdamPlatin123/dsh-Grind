@@ -1,12 +1,15 @@
 // 教学模式的剧本：示范课，和假模型扮演讲课导师时的反应。`tests/lecture/` 也用这份示范课。
 export const LESSON = [
   {
-    kind: 'lesson', title: 'CPU 怎么从内存里取一个数', steps: [
+    kind: 'lesson', title: 'CPU 怎么从内存里取一个数',
+    card: { want: '想知道电脑从内存里取一个数，中间到底发生了什么', stuck: '以为数自己会跑过来；可是内存有那么多格子，得先说清要哪一格', because: '数据放在有编号的格子里，不先报编号，内存不知道该给哪一个', breaks: '数早就在 CPU 手边时，就不用跑这一趟', words: [{ word: '往返', plain: '一去一回，合起来算一趟' }], try: '要连着取 100 个数，时间花在哪？', next: '有没有办法少跑几趟？' },
+    wonder: ['学这个有什么用？', '为什么不直接把数送过来？'],
+    steps: [
       { say: '假设 CPU 想要内存里五号格子的数。这件事要三样东西配合：CPU、内存，还有中间的总线。', do: { type: 'diagram', id: 'bus', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0, value: '?' }, { id: 'ram', label: '内存', row: 0, col: 2, value: '[5] = 42' }], edges: [{ from: 'cpu', to: 'ram', label: '总线' }] } },
       { say: '第一步，CPU 发出去的不是数据，而是地址。它在说：我要五号格子。', do: { type: 'send', target: 'bus', from: 'cpu', to: 'ram', label: '地址 5' } },
       { say: '内存找到五号格子，把里面的四十二沿着总线送回来。', do: { type: 'send', target: 'bus', from: 'ram', to: 'cpu', label: '42' } },
       { say: '现在 CPU 手里就有四十二了。', do: { type: 'set', target: 'bus', node: 'cpu', value: '42' } },
-      { say: '把刚才的过程记下来，一共两步，方向正好相反。', do: { type: 'write', id: 'steps', text: '## 读一次内存\n1. CPU → 内存：发**地址**\n2. 内存 → CPU：回**数据**\n\n取一个数要来回各走一趟，所以 $t = t_1 + t_2$' } },
+      { say: '把刚才这一去一回记下来，合起来叫一次往返。', do: { type: 'write', id: 'steps', text: '## 读一次内存\n1. CPU → 内存：发**地址**\n2. 内存 → CPU：回**数据**\n\n取一个数要来回各走一趟，所以 $t = t_1 + t_2$' } },
       { say: '最容易记混的是第一步，先发的是地址，不是数据。', do: { type: 'mark', target: 'steps', snippet: '地址', style: 'circle' } },
       { say: '那你来预测一下。如果 CPU 要连着取一百个数，最耽误时间的是什么？', do: { type: 'ask', question: 'CPU 要连着取 100 个数，最耽误时间的是什么？', options: ['CPU 算得太慢', '每个数都要在总线上来回一趟', '内存的格子不够用'] } },
     ],

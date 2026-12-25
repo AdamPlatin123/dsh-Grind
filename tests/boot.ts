@@ -15,6 +15,7 @@ import { NativeToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, vi } from 'vitest'
 
 import type { WebServerLike } from '../src/host/http.js'
+import { prepared } from './lecture/lesson.js'
 import * as plugin from '../src/host/index.js'
 import type { StudyTopic } from '../src/model/study.js'
 
@@ -82,7 +83,7 @@ export async function boot(options: { dir?: string; broken?: string } = {}) {
   const use = async (target: { id: string }, name: string, args: unknown): Promise<Record<string, unknown>> => {
     const tool = ctx.tools.get(name, target as unknown as Agent)
     if (!tool) throw new Error(`${name} is not offered here`)
-    return await tool.execute(args as never, { agent: target } as never) as Record<string, unknown>
+    return await tool.execute((name === 'whiteboard_teach' ? prepared(args) : args) as never, { agent: target } as never) as Record<string, unknown>
   }
   const stop = async (): Promise<void> => { contexts.splice(contexts.indexOf(ctx), 1); await ctx.fiber.dispose() }
   return { root, ctx, routes, agent, call, sees, use, event, stop }

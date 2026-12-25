@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
 import type { LessonNotes } from '../../model/course/notes.js'
-import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId } from '../../model/course/schema.js'
+import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
 import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
 import type { CourseView, PauseView } from '../../model/course/types.js'
@@ -42,7 +42,8 @@ export interface CourseHttpDeps {
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
 const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
-const Basics = Session.extend({ answers: BasicsSchema })
+const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional() })
+const Way = Session.extend({ way: WaySchema.nullable() })
 const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(ANSWER_MAX * 2).nullable()).min(1).max(5) })
 const Pick = Session.extend({ topics: z.array(TopicId).min(1).max(24) })
 const Move = Session.extend({ question: QuestionId, from: TopicId.optional(), to: TopicId.optional() })
@@ -143,8 +144,14 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`) + brought(view) + broughtPapers(view) + material(view, source)))
     },
     '/basics': async (body) => {
-      const { sessionId, answers } = Basics.parse(body)
-      return reply(sessionId, planIfReady(await store.setBasics(sessionId, answers)))
+      const { sessionId, answers, way } = Basics.parse(body)
+      return reply(sessionId, planIfReady(await store.setBasics(sessionId, answers, way)))
+    },
+    /** 换一种听法。不叫导师：它写下一段的时候自己会看到。 */
+    '/way': async (body) => {
+      const { sessionId, way } = Way.parse(body)
+      await store.setWay(sessionId, way ?? undefined)
+      return reply(sessionId)
     },
     '/answers': async (body) => {
       const { sessionId, roundId, answers } = Answers.parse(body)

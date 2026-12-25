@@ -12,12 +12,13 @@ import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
 
-import { actionsOf, checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
+import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
+import { checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
@@ -44,8 +45,12 @@ function tidy(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw
   const steps = unwrap((raw as { steps?: unknown }).steps)
   if (!Array.isArray(steps)) return raw
+  const { card: written, wonder } = raw as { card?: unknown; wonder?: unknown }
+  const card = unwrap(written)
   return {
     ...raw,
+    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: unwrap(card.words) } : card }),
+    ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
     steps: steps.map((step) => {
       const plain = unwrap(step)
       if (typeof plain !== 'object' || plain === null) return plain
@@ -56,8 +61,14 @@ function tidy(raw: unknown): unknown {
   }
 }
 
-function readArgs(raw: unknown): TeachArgs {
-  const parsed = TeachArgsSchema.safeParse(tidy(raw))
+/** 备课卡和现成的问题写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
+function readArgs(raw: unknown, forgive: boolean): TeachArgs {
+  const args = tidy(raw)
+  let parsed = TeachArgsSchema.safeParse(args)
+  if (forgive && !parsed.success && parsed.error.issues.every(({ path }) => path[0] === 'card' || path[0] === 'wonder')) {
+    const spoilt = new Set(parsed.error.issues.map(({ path }) => path[0]))
+    parsed = TeachArgsSchema.safeParse(Object.fromEntries(Object.entries(args as object).filter(([key]) => !spoilt.has(key))))
+  }
   if (parsed.success) return parsed.data
   const problems = parsed.error.issues.slice(0, 8).map((issue) => {
     const [root, index, ...rest] = issue.path
@@ -73,6 +84,8 @@ export interface TeachRoute {
   /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
   keyOf(sessionId: string, lesson: string | undefined): string
   hint(sessionId: string): string
+  /** 学习者想怎么听。没说就是 undefined。 */
+  way?(sessionId: string): string | undefined
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
@@ -82,6 +95,8 @@ export interface TeachRoute {
 
 export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
   const failures = new Map<string, number>()
+  /** 这一段已经为讲法退过一次的会话。 */
+  const nagged = new Set<string>()
   return {
     name: TOOL_NAME,
     description: TOOL_DESCRIPTION,
@@ -96,7 +111,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const sessionId = String(agent.id)
       const tries = failures.get(sessionId) ?? 0
       try {
-        const args = readArgs(raw)
+        const args = readArgs(raw, tries >= STRICT_TRIES)
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
         const inCourse = course?.has(sessionId) === true
         const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
@@ -109,19 +124,21 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
+        // 讲得好不好只退一次：再退，学习者就要一直等着
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, way: inCourse ? course.way?.(sessionId) : undefined, before: before.segments })
+        if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
         let dropped: number[] = []
-        if (issues.length > 0) {
-          if (tries < STRICT_TRIES) {
-            throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issues.map(({ step, message }) => `- step ${step}: ${message}`).join('\n')}`)
-          }
-          ({ steps, dropped } = salvage(input))
+        if (issues.length + talk.length > 0) {
+          if (tries < STRICT_TRIES) throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
+          ;({ steps, dropped } = salvage(input))
         }
         if (inCourse && course.named) steps = course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
-        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, last: args.last === true, replan: args.replan === true })
+        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, wonder: args.wonder, card: args.card, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
+        nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
           ...(segment.correction ? { correction: true } : {}),

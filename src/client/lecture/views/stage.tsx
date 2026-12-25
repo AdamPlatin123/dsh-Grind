@@ -17,7 +17,7 @@ import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
 import { Board } from './board.js'
 import { Controls } from './controls.js'
-import type { QuestionState } from './controls.js'
+import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
 import type { Picked } from './pen.js'
@@ -98,11 +98,13 @@ export interface StageProps {
   readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
   /** 讲完能存成文件发给别人。这是后台认的编号。 */
   readonly shareKey?: string | undefined
+  /** 设置面板里多加的一行。 */
+  readonly tune?: ControlsProps['tune']
   /** 这就是存下来的那个文件：没有导师在，不能举手，也不找图。 */
   readonly shared?: boolean
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, onAsked, sample, shareKey, shared = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, onAsked, sample, shareKey, tune, shared = false }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -306,7 +308,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         onAsk={(text) => send(text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         pen={shared ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared}
+        onChat={onChat} handStep={sample?.handStep} shared={shared} tune={tune}
       />}
     </div>
   )

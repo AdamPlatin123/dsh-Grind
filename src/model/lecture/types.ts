@@ -108,6 +108,29 @@ export type SegmentKind = 'lesson' | 'answer'
 export interface Circled { at: string; spots: string[]; words: string; within?: string | undefined }
 
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
+/** 学习者想怎么听：从一件事讲起、直接讲重点、先让他试、按书上的来。 */
+export type TeachWay = 'story' | 'direct' | 'try' | 'book'
+export const TEACH_WAYS: readonly TeachWay[] = ['story', 'direct', 'try', 'book']
+export const isTeachWay = (text: string | undefined): text is TeachWay => TEACH_WAYS.some((way) => way === text)
+
+/** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。 */
+export interface LessonCard {
+  /** 学习者想办到的那件事，从头用到尾。 */
+  want: string
+  /** 用老办法会卡在哪，添哪一样正好解开。 */
+  stuck: string
+  /** 凭什么行，一两句大白话。 */
+  because: string
+  /** 什么时候不灵。 */
+  breaks?: string | undefined
+  /** 这一节的新词，和一句大白话。 */
+  words: { word: string; plain: string }[]
+  /** 最后换一个没见过的情形，让学习者做什么。 */
+  try: string
+  /** 留给下一节的尾巴。 */
+  next?: string | undefined
+}
+
 export interface Segment {
   v: 1
   id: string
@@ -132,6 +155,8 @@ export interface Segment {
   question?: string | undefined
   /** 听到这里，没学过的人多半会想问的几句，点一下就问。说不出哪里不懂的人，从这里开口。 */
   wonder?: string[] | undefined
+  /** 这一节的备课卡，跟着第一段交上来。 */
+  card?: LessonCard | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */

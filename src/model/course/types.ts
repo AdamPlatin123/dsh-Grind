@@ -63,6 +63,8 @@ export interface Course {
   createdAt: string
   /** 开头几道每门课都问的题。没答完就没有。 */
   basics?: Told[] | undefined
+  /** 想怎么听：`TeachWay` 里的一种，或者学习者自己写的话。没有就是交给导师定。随时能换。 */
+  way?: string | undefined
   rounds: Round[]
   plan?: Plan | undefined
   /** 学习者点头的时间。没点头就只是草稿。 */

@@ -9,6 +9,7 @@ import { mergeSpans, within } from '../book/types.js'
 import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
+import { isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
 import { MAX_ROUNDS } from './schema.js'
 import { dayDate } from './types.js'
@@ -128,6 +129,9 @@ const KINDS = {
   short: 'understand it quickly (in one sitting)',
 } as const
 
+/** 想怎么听。四种讲法各是什么，写在讲课协议里。 */
+const wayText = (way: string | undefined): string => (way === undefined ? 'left to you; choose what fits their level and purpose, "story" when unsure' : isTeachWay(way) ? way : `in their own words: ${JSON.stringify(way)}`)
+
 /** 停下来的一处，写给导师看。 */
 function placeLine({ kind, at, what, said, during, answer, result }: PauseView): string {
   const words = JSON.stringify(what)
@@ -183,6 +187,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.books ? ['The learner\'s own material:', ...course.books.map(bookLine)] : []),
     ...(course.exam ? examLines(course.exam) : []),
     `Way of learning: ${KINDS[course.kind]}`,
+    `How they want to be taught: ${wayText(course.way)}`,
     `Speak and write in: ${course.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     `Today: ${today} | Phase: ${phase}`,
     'What the learner told you (self-report, not proof):',

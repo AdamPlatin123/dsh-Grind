@@ -14,7 +14,7 @@ import Tools, { type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ANSWER, LESSON } from './lesson.js'
+import { ANSWER, LESSON, prepared } from './lesson.js'
 import { API_PREFIX, createHandler } from '../../src/host/lecture/http.js'
 import { Pictures } from '../../src/host/lecture/pictures.js'
 import { openLectureStore } from '../../src/host/lecture/store.js'
@@ -59,7 +59,7 @@ async function host(dir?: string, pictures?: Pictures) {
   const teach = (args: unknown): Promise<Record<string, unknown>> => {
     const tool = registry.getAll(agent as never)[0]
     if (!tool) throw new Error('tool hidden')
-    return tool.execute(args as never, { agent } as unknown as ToolRunContext) as Promise<Record<string, unknown>>
+    return tool.execute(prepared(args) as never, { agent } as unknown as ToolRunContext) as Promise<Record<string, unknown>>
   }
   return { root, ctx, store, registry, agent, call, teach, woken, setRunning: (on: boolean) => { running = on } }
 }
@@ -220,6 +220,16 @@ describe('宿主端', () => {
     const { call, teach } = await host()
     await call('/start', start)
     expect(await teach({ kind: 'lesson', title: '甲', steps: JSON.stringify([{ say: '写', do: JSON.stringify({ type: 'write', id: 'a', text: '好' }) }, { say: '完', do: null }]) })).toMatchObject({ ok: true, steps: 2 })
+  })
+  it('备课卡写成字符串也读得懂；一直写不对，第三次不要它，课照讲', async () => {
+    const { call, teach } = await host()
+    await call('/start', start)
+    const { card, ...part } = LESSON[0]!
+    expect(await teach({ ...part, card: JSON.stringify({ ...card, words: JSON.stringify(card!.words) }), wonder: JSON.stringify(part.wonder) })).toMatchObject({ ok: true })
+    expect((await call('/state?sessionId=sess-1')).body.view.segments[0]!.card).toEqual(card)
+    const bad = { kind: 'lesson', title: '再一段', card: { want: '' }, steps: [{ say: '写一行字。', do: { type: 'write', id: 'z', text: '好' } }, { say: '就这样。' }] }
+    for (let i = 0; i < 2; i += 1) await expect(teach(bad)).rejects.toThrow('card')
+    expect(await teach(bad)).toMatchObject({ ok: true, steps: 2 })
   })
   it('重启后课和进度都在', async () => {
     const a = await host()

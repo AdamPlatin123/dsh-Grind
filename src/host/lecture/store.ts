@@ -73,7 +73,7 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'correction'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'correction' | 'wonder' | 'card'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
       const table = this.domain.table('segments')
@@ -87,6 +87,7 @@ export class LectureStore {
         ...(input.covers?.length ? { covers: [...new Set(input.covers)] } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
+        ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}),
       }
       await table.put(segmentKey(sessionId, segment.id), segment)
