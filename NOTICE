@@ -1,0 +1,61 @@
+Grind · 分发声明 / Distribution notices
+https://github.com/SenmuuuuW/dsh-Grind
+
+一、项目代码 / Project code
+
+Grind 的项目代码按 MIT 许可分发，全文见安装包根目录的 LICENSE。
+安装包所含插画、字体和第三方组件适用各自的许可。
+The Grind source code is distributed under the MIT license in LICENSE.
+Artwork, fonts and bundled third-party components have their own terms.
+
+二、插画 / Illustrations
+
+原角色「溟月」 / Original character: 上善无形
+https://www.bilibili.com/opus/1231977657712771073
+鲸鱼娘造型设计 / Character design: ZipZipPipe
+https://space.bilibili.com/4168597
+
+本项目使用 Codex 生图工具对上述形象进行二次创作，制作了导师头像、表情、
+姿态、学科封面和配图。项目插画位于源码的 src/client/ui/art/，分发时嵌入
+lib/client.js 和 lib/share.js。Grind 与深度求索公司没有隶属关系。
+
+Grind adapted the character and design using Codex image generation to make
+tutor portraits, expressions, poses, subject covers and illustrations.
+The project artwork is bundled in the client and shared lesson player.
+Grind is independent of DeepSeek.
+
+插画授权 / Artwork license: CC BY-NC-SA 4.0
+署名、标明修改、限非商业用途，分享改编作品时须遵守相同方式共享条款。
+Give credit, indicate changes, use only for noncommercial purposes and
+share adaptations under the same terms.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Full text / 完整条款: licenses/CC-BY-NC-SA-4.0.txt
+
+课堂中另外选取的外部图片按各自的署名、来源和许可使用。
+Third-party pictures chosen during a lesson retain their own credits and terms.
+
+三、数学排版和字体 / Math rendering and fonts
+
+KaTeX 与其 KaTeX_Main 三款字体（常规、粗体、斜体）以 MIT 许可分发。
+字体仅改文件名为 cmu-*.woff2，内容未改，内嵌于前端和分享播放器。
+KaTeX and the regular, bold and italic KaTeX_Main fonts use the MIT license.
+The fonts were renamed and embedded without changes to the font data.
+https://github.com/KaTeX/KaTeX
+Copyright and full license / 版权和完整条款: lib/katex.LICENSE
+
+四、PDF 阅读 / PDF reading
+
+PDF.js (Mozilla Foundation) is bundled and minified in lib/book-reader.js.
+PDF.js 打包压缩后随阅读器分发，使用 Apache License 2.0。
+https://github.com/mozilla/pdf.js
+Full text / 完整条款: lib/book-reader.LICENSE
+
+Adobe 字符映射表 / Adobe CMaps (distributed with PDF.js)
+Copyright and full redistribution terms / 版权和分发条款: lib/cmaps/LICENSE
+
+五、分享播放器 / Shared lesson player
+
+分享播放器内含 React、React DOM 和 Scheduler，采用 MIT 许可。
+The offline player bundles React, React DOM and Scheduler under MIT.
+https://github.com/facebook/react
+Copyright and full license / 版权和完整条款: lib/react.LICENSE

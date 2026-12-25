@@ -30,7 +30,17 @@
  * table actually exposes. Two published plugins list the bare `cordis` name
  * instead, which silently does nothing.
  */
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'tsdown'
+
+// 分享网页可以脱离安装包单独分发。保留插画出处及内嵌字体、播放器的许可。
+const sharedCredits = [
+  'Grind artwork adapted from 上善无形 (溟月) and ZipZipPipe by the Grind project.',
+  'https://www.bilibili.com/opus/1231977657712771073 https://space.bilibili.com/4168597',
+  'CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  'KaTeX and KaTeX_Main fonts', readFileSync('src/client/lecture/fonts/LICENSE', 'utf8'),
+  'React, React DOM and Scheduler', readFileSync('node_modules/react/LICENSE', 'utf8'),
+].join('\n')
 
 /** Seed words of the web module table (`apps/web`'s PLATFORM_MODULES). */
 const CLIENT_EXTERNALS = [
@@ -80,7 +90,11 @@ export default defineConfig([
     loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
     deps: { alwaysBundle: [/./] },
     plugins: [onlyFaces],
-    outputOptions: { entryFileNames: 'share.js' },
+    copy: [
+      { from: 'src/client/lecture/fonts/LICENSE', to: 'lib', rename: 'katex.LICENSE' },
+      { from: 'node_modules/react/LICENSE', to: 'lib', rename: 'react.LICENSE' },
+    ],
+    outputOptions: { entryFileNames: 'share.js', banner: '/*!\n' + sharedCredits.replaceAll('*/', '* /') + '\n*/' },
   },
   // 读 PDF 的线程，由 `host/book/read.ts` 打开。只取文字，不画图。
   {
