@@ -57,7 +57,7 @@ describe('划掉', () => {
     expect(summary).toContain('s2 [answer] "是 100 度", 3 steps, correction')
   })
   it('小抄不收划掉的，收更正里写的', () => {
-    const course = { lessons: [{ id: 'l1', title: '烧水', taught: true }] } as unknown as CourseView
+    const course = { lessons: [{ id: 'l1', title: '烧水', taught: true, pauses: [] }] } as unknown as CourseView
     expect(notesOf(course, () => lecture([lesson, fix]))[0]!.slips.map(({ text }) => text)).toEqual(['在海平面，水 100 度烧开'])
   })
 })

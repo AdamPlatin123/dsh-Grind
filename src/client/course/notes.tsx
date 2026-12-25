@@ -3,14 +3,16 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 
 import type { LessonNotes, Slip } from '../../model/course/notes.js'
-import type { CourseView, LessonView } from '../../model/course/types.js'
+import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
 import { familyOf, useBoardPrefs } from '../lecture/prefs.js'
+import { pauseName } from '../lecture/views/pauses.js'
 import { ApiError, post, request } from '../request.js'
 import { Cover } from '../ui/cover.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { Cloze, InkText } from '../ui/ink-text.js'
 import { Line, Words } from '../ui/words.js'
+import { lookAt } from './check.js'
 import { openLesson, showRoute } from './state.js'
 import { useCourseText } from './text.js'
 
@@ -35,6 +37,22 @@ function SlipCard({ slip, cover, onListen }: { readonly slip: Slip; readonly cov
       <header><b>{label}</b><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="hear-slip" aria-label={copy.toPart} title={copy.toPart} onClick={onListen}><Icon name="sound" size={15} /></button></header>
       <InkText text={slip.text} cover={cover} />
       {slip.rows && <Table rows={slip.rows} cover={cover} />}
+    </article>
+  )
+}
+
+/** 停下来过的一处。挡住的时候，先自己想想当时差在哪、导师怎么说的。 */
+function PauseCard({ pause, cover, onLook }: { readonly pause: PauseView; readonly cover: string | null; readonly onLook: () => void }): ReactNode {
+  const copy = useCourseText()
+  const { kind, said, during, answer, result } = pause
+  const told = kind === 'guess' ? <Line text={said} /> : answer?.title ?? ''
+  return (
+    <article className="dt2-slip" data-kind="pause" data-dt2-slip-pause={kind}>
+      <header><b>{[copy.pauseKinds[kind], ...(result ? [copy.pauseStates[result]] : [])].join(' · ')}</b><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="look-at" aria-label={copy.pauseLook} title={copy.pauseLook} onClick={onLook}><Icon name="board" size={15} /></button></header>
+      <p><strong>{pauseName(pause)}</strong></p>
+      {kind === 'circle' && said !== '' && <p>{copy.pauseAsked(said)}</p>}
+      {kind === 'ask' && during && <p className="dt2-muted">{copy.pauseDuring(during)}</p>}
+      <p>{kind !== 'guess' && copy.pauseTaught('')}{cover === null ? told : <Cloze label={cover}>{told}</Cloze>}</p>
     </article>
   )
 }
@@ -87,6 +105,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
           <div className="dt2-slips" style={{ fontFamily: familyOf(font) }}>
             {/* 挡住和打开时重新画，刚才点开的不留着 */}
             {lesson.slips.map((slip, at) => <SlipCard key={`${at}:${covered}`} slip={slip} cover={cover} onListen={() => { const target = lessonOf(lesson.id); if (target) void openLesson(target, 'board', slip.part) }} />)}
+            {lesson.pauses.map((pause) => <PauseCard key={`${pause.id}:${covered}`} pause={pause} cover={cover} onLook={() => { const target = lessonOf(lesson.id); if (target) lookAt(target, pause) }} />)}
             {lesson.missed.map(({ question, answer, why }, at) => (
               <article key={`missed-${at}:${covered}`} className="dt2-slip" data-kind="missed">
                 <header><b>{copy.slips.missed}</b></header>

@@ -30,7 +30,7 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 ## 3. Teach (whiteboard_teach)
 - When the learner opens a lesson, teach that lesson only, following the Whiteboard Lecture Protocol below. There, "the topic" means the open lesson. Pass its id as \`lesson\` in every call, and in \`covers\` the numbers of the points this part teaches.
 - One part takes the learner about two minutes. Keep to the lesson's minutes, cover its points, and set \`last: true\` on its final part.
-- Build on earlier lessons and on questions they missed in quizzes. For exam review, be brief and work through typical exam questions.
+- Build on earlier lessons, on questions they missed in quizzes, and on what they paused at ("paused at" in [Course State]: guesses that were off, things they circled or asked about). For exam review, be brief and work through typical exam questions.
 
 ## 4. Check (course_quiz)
 - Once every part of the lesson is written, call \`course_quiz\` for it without being asked.
@@ -40,6 +40,7 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - \`answer\` is the right option, copied exactly. \`why\` explains in one or two sentences why it is right and what the usual mistake is.
 - Math in questions, options, answers and reasons is written like on the whiteboard: $x^2$. Lesson titles, goals and points are plain text, because the learner edits them.
 - The program marks the answers. Another quiz for the same lesson must use new questions and lean towards what was missed.
+- After a lesson the learner may ask to be tested only on the places where they paused. [Course State] then numbers those places. Every question is about one of them and carries its number in \`place\`. Test the idea they were unsure about, in a new situation; do not ask what you wrote in your answer or what they guessed.
 
 ## In chat
 One short sentence after each call at most. Never put quiz answers in chat. Never say the learner has mastered something; you only know what they answered.`

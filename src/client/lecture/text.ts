@@ -1,6 +1,7 @@
 /** 白板讲课的界面文字，中英各一份。语言和插件其余部分共用一个开关（`../text.ts`）。 */
 import { circleEn, circleZh } from './circle-text.js'
 import { liveEn, liveZh } from './live-text.js'
+import { pauseEn, pauseZh } from './pause-text.js'
 import { getLocale, useLocale } from '../text.js'
 
 const zh = {
@@ -33,10 +34,10 @@ const zh = {
   shareHint: '文件里有导师讲的内容和图片。你的回答和提问不会放进去，但导师讲课时提到你的话会留着。',
   sharedReady: '这是一堂 AI 导师讲的课。边讲边画，中间会停下来问你。', sharedFacts: (parts: number) => `一共讲了 ${parts} 段。`, sharedMade: 'AI 讲的课，可能有讲错的地方 · 做自 ', sharedPlugin: 'DeepSeek Harness 学习插件', sharedArt: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
   sharedNote: '接下来，导师回应的是当时那位同学的回答。',
-  noVoice: '现在用不了语音，先用字幕讲。', follow: '回到正在讲的地方',
+  noVoice: '现在用不了语音，先用字幕讲。', follow: '回到正在讲的地方', followEnd: '回到最后',
   part: (n: number, step: number, total: number) => `第 ${n} 段 ${step}/${total}`, failed: '没有成功，请再试一次。', loadFailed: '白板没打开', loadFailedHint: '讲过的内容都还在，再试一次就好。', retry: '重试',
   card: (title: string) => `写在白板上了：${title}`, cardAnswer: (title: string) => `在白板上回答你：${title}`, cardFix: (title: string) => `在白板上更正了：${title}`, cardBusy: '正在写板书…', cardFailed: '这段板书写得不对，导师正在重写', openBoard: '去白板看',
-  live: liveZh, ...circleZh,
+  live: liveZh, ...circleZh, ...pauseZh,
 }
 export type Copy = typeof zh
 const en: Copy = {
@@ -69,10 +70,10 @@ const en: Copy = {
   shareHint: 'The file has what the tutor taught and the pictures. Your answers and questions are left out, but anything the tutor said about you while teaching stays in.',
   sharedReady: 'A lesson taught by an AI tutor. It draws as it talks and stops to ask you questions.', sharedFacts: (parts) => (parts === 1 ? '1 part in total.' : `${parts} parts in total.`), sharedMade: 'Taught by AI, so it may contain mistakes · Made with the ', sharedPlugin: 'DeepSeek Harness learning plugin', sharedArt: 'Fan art · original character Mingyue by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',
   sharedNote: 'Next, the tutor responds to the answer given by the original learner.',
-  noVoice: 'Speech is not available right now, so the lesson uses captions.', follow: 'Back to the current step',
+  noVoice: 'Speech is not available right now, so the lesson uses captions.', follow: 'Back to the current step', followEnd: 'Back to the end',
   part: (n, step, total) => `Part ${n} ${step}/${total}`, failed: 'That did not work. Please try again.', loadFailed: 'The board did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   card: (title) => `On the board: ${title}`, cardAnswer: (title) => `Answered on the board: ${title}`, cardFix: (title) => `Corrected on the board: ${title}`, cardBusy: 'Writing on the board…', cardFailed: 'This part had mistakes; the tutor is rewriting it', openBoard: 'Open the whiteboard',
-  live: liveEn, ...circleEn,
+  live: liveEn, ...circleEn, ...pauseEn,
 }
 
 export { useLocale }

@@ -29,7 +29,7 @@ const COURSE: Course = {
   v: 1, sessionId: 'a', kind: 'review', topic: '极限和导数', locale: 'zh', createdAt: '', basics: [], rounds: [{ id: 'r', askedAt: '', questions: [], answers: [], answeredAt: '' }], lastLesson: 1, confirmedAt: '', startOn: TODAY,
   plan: { rev: 1, note: '', by: 'tutor', lessons: [{ id: 'l1', kind: 'lesson', title: '极限', goal: '会求', points: ['要点'], minutes: 20, day: 1 }] },
 }
-const NOTES = [{ id: 'l1', no: 1, title: '极限', slips: [{ kind: 'key', text: '**极限**是越来越近', part: 's1' }], missed: [{ question: '1 + 1 = ?', answer: '2', why: '数一数' }] }]
+const NOTES = [{ id: 'l1', no: 1, title: '极限', slips: [{ kind: 'key', text: '**极限**是越来越近', part: 's1' }], pauses: [], missed: [{ question: '1 + 1 = ?', answer: '2', why: '数一数' }] }]
 
 let recall: RecallView
 let posts: { path: string; body: Record<string, unknown> }[]

@@ -80,16 +80,16 @@ export class LectureStore {
       const discarded = input.replan ? progressOf(before).ahead : []
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = (before.segments.at(-1)?.seq ?? 0) + 1
-      const asked = input.kind === 'answer' ? before.lecture.asked : undefined
+      const { asked, question } = input.kind === 'answer' ? before.lecture : {}
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
         ...(input.covers?.length ? { covers: [...new Set(input.covers)] } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
-        ...(asked ? { circled: asked } : {}),
+        ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}),
       }
       await table.put(segmentKey(sessionId, segment.id), segment)
-      if (asked) await this.domain.table('lectures').put(sessionId, { ...before.lecture, asked: undefined })
+      if (asked || question) await this.domain.table('lectures').put(sessionId, { ...before.lecture, asked: undefined, question: undefined })
       return { segment, view: this.need(sessionId), discarded: discarded.map(({ id }) => id) }
     })
   }
@@ -122,8 +122,8 @@ export class LectureStore {
 
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
 
-  /** 学习者刚圈着哪一处在问。没圈就清掉，免得算到下一个问题头上。 */
-  setAsked(sessionId: string, asked: Circled | undefined): Promise<LectureView> { return this.#patchLecture(sessionId, { asked }) }
+  /** 学习者刚圈着哪一处、问了什么。没有就清掉，免得把上一个问题的算到这一个头上。 */
+  setAsked(sessionId: string, asked: Circled | undefined, question?: string): Promise<LectureView> { return this.#patchLecture(sessionId, { asked, question }) }
 
   /** 回答接在哪一步后面，由先看到它的界面定，之后不再改。 */
   setAnchor(sessionId: string, id: string, anchor: string): Promise<LectureView> {

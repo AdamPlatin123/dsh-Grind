@@ -35,6 +35,14 @@ function shuffled(options: readonly string[]): string[] {
 }
 const inOrder = (lessons: PlanLesson[]): PlanLesson[] => tidyUnits(lessons.map((lesson, i) => [lesson, i] as const).sort(([a, i], [b, j]) => a.day - b.day || i - j).map(([lesson]) => lesson))
 
+/** 每一题都要说清考的是哪一处，每一处都要考到。 */
+function checkPlaces(count: number, questions: QuizArgs['questions']): void {
+  const given = questions.map(({ place }) => place)
+  const problems = given.flatMap((place, i) => (place !== undefined && place <= count ? [] : [`question ${i + 1}: "place" must be the number of the place it is about, 1 to ${count}`]))
+  for (let place = 1; place <= count; place += 1) if (!given.includes(place)) problems.push(`no question about place ${place}`)
+  if (problems.length > 0) throw new CourseError('invalid-input', `the learner asked to be tested only on the places where they paused. ${problems.join('; ')}`)
+}
+
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
   constructor(private readonly domain: Domain<typeof domainDef>, private readonly lectures: { view(id: string): LectureView | undefined } | undefined) {}
@@ -160,24 +168,40 @@ export class CourseStore {
     this.needLesson(sessionId, lessonId)
     return this.#patch(sessionId, ({ course }) => {
       if (course.confirmedAt === undefined) throw new CourseError('conflict', 'confirm the route first')
-      return { open: lessonId }
+      // 去上别的课了，刚才说要考的那几处就先放下
+      return { open: lessonId, ...(course.checking && course.checking.lessonId !== lessonId ? { checking: undefined } : {}) }
     })
+  }
+
+  /** 学习者点了「考我这几处」。题出好以后就清掉。 */
+  setChecking(sessionId: string, lessonId: string, pauses: string[]): Promise<CourseView> {
+    return this.#patch(sessionId, () => ({ checking: { lessonId, pauses } }))
   }
 
   /* --------------------------------------------------------- 小测 */
 
+  /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
   addQuiz(sessionId: string, { lesson: lessonId, questions }: QuizArgs): Promise<CourseView> {
     return this.#write(async () => {
       const lesson = this.needLesson(sessionId, lessonId)
-      if (lesson.quiz && !lesson.quiz.done) throw new CourseError('conflict', `lesson ${lessonId} already has a quiz the learner has not finished; stop and wait`)
+      const { course } = this.need(sessionId)
+      const places = course.checking?.lessonId === lessonId ? course.checking.pauses : []
+      const waiting = lesson.quiz !== undefined && !lesson.quiz.done
+      const check = places.length > 0 && (waiting || questions.some(({ place }) => place !== undefined))
+      if (check) checkPlaces(places.length, questions)
+      else if (waiting) throw new CourseError('conflict', `lesson ${lessonId} already has a quiz the learner has not finished; stop and wait`)
       const problems = questions.flatMap(({ options, answer }, i) => (options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
       questions.forEach(({ point }, i) => { if (point !== undefined && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
       if (problems.length) throw new CourseError('invalid-input', problems.join('; '))
       const no = Math.max(0, ...this.quizzes(sessionId).filter((quiz) => quiz.lessonId === lessonId).map((quiz) => quiz.no)) + 1
       await this.domain.table('quizzes').put(`${lessonKey(sessionId, lessonId)}--q${no}`, {
         v: 1, sessionId, lessonId, no, createdAt: new Date().toISOString(), answers: [],
-        questions: questions.map(({ question, options: given, answer, why, point }) => { const options = shuffled(given); return { question, options, right: options.indexOf(answer), why, ...(point === undefined || lesson.points.length === 0 ? {} : { point }) } }),
+        questions: questions.map(({ question, options: given, answer, why, point, place }) => {
+          const options = shuffled(given)
+          return { question, options, right: options.indexOf(answer), why, ...(point === undefined || lesson.points.length === 0 ? {} : { point }), ...(check ? { pause: places[place! - 1]! } : {}) }
+        }),
       })
+      if (check) await this.domain.table('courses').put(sessionId, { ...course, checking: undefined })
       return this.need(sessionId)
     })
   }

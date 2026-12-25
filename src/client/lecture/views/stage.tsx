@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
+import { pausesOf } from '../../../model/lecture/pauses.js'
 import type { Circled, Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
@@ -82,6 +83,7 @@ export interface StageProps {
   readonly onSample?: (() => void) | undefined
   /** 一门课里的一节：讲完时的说法，还有讲完了告诉外面一声。 */
   readonly end?: EndProps['end']
+  readonly check?: EndProps['check']
   readonly onFinished?: () => void
   /** 打开时先翻到这一段看，不改讲到哪了。 */
   readonly look?: string | null
@@ -96,7 +98,7 @@ export interface StageProps {
   readonly shared?: boolean
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, onFinished, look = null, ask = null, onAsked, sample, shareKey, shared = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, onAsked, sample, shareKey, shared = false }: StageProps): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -167,17 +169,18 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
 
   const lecture = reply?.view
   spoken.current = lecture?.lecture.locale ?? locale
+  const pauses = useMemo(() => (lecture && !shared ? pausesOf(lecture) : []), [lecture, shared])
   useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
   useClock(player, view.phase === 'playing')
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
-  const send = async (text: string, circled?: Circled): Promise<void> => {
+  const send = async (text: string, circled?: Circled, known?: boolean): Promise<void> => {
     player.asked()
-    if (await act(() => api.question(text, circled))) { setQuestion('sent'); setPen(false) }
+    if (await act(() => api.question(text, circled, known))) { setQuestion('sent'); setPen(false) }
     else { player.asked(false); setQuestion('typing') }
   }
-  /** 板上的按钮替学习者举手问一句，不用再打开输入框。 */
-  const askFor = (text: string): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text) }
+  /** 板上的按钮替学习者举手问一句，不用再打开输入框。问的都是记下来过的：猜偏的那张图、小测里答错的题。 */
+  const askFor = (text: string): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true) }
   /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
   const takePen = (): void => { player.interrupt(); setPicked(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   const finished = view.phase === 'done'
@@ -275,11 +278,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor}
+        pauses={pauses} check={check}
         onCircle={pen ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={ringsOf(lecture, view, picked, question === 'sent', running)} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
-        onAsk={(text) => send(text, pen ? picked?.circled : undefined)}
+        // 「讲深一点」是听懂了才问的，不算没懂的地方
+        onAsk={(text) => send(text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         pen={shared ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep} shared={shared}

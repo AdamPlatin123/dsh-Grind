@@ -10,8 +10,8 @@ export interface LectureApi {
   anchor(segmentId: string, anchor: string): Promise<StateReply>
   guess(segmentId: string, target: string, guess: Guess): Promise<StateReply>
   reply(segmentId: string, text: string | null): Promise<StateReply>
-  /** `circled`：圈着板上的哪一处问的。 */
-  question(text: string, circled?: Circled): Promise<StateReply>
+  /** `circled`：圈着板上的哪一处问的。`known`：问的是已经记下来的事，下课的清单里不再多记一处。 */
+  question(text: string, circled?: Circled, known?: boolean): Promise<StateReply>
   more(): Promise<StateReply>
 }
 
@@ -26,7 +26,7 @@ export function httpApi(sessionId: string): LectureApi {
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
     guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
-    question: (text, circled) => call('/question', { sessionId, text, circled }),
+    question: (text, circled, known) => call('/question', { sessionId, text, circled, known }),
     more: () => call('/continue', { sessionId }),
   }
 }

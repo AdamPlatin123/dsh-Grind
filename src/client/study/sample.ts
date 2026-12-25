@@ -123,14 +123,18 @@ export function sampleApi(locale: Locale, thinkMs = 700): LectureApi {
     state: async () => now(),
     start: async () => now(),
     more: async () => now(),
-    guess: async () => now(),
+    guess: async (id, target, guess) => {
+      const guesses = view.segments.find((s) => s.id === id)?.guesses ?? {}
+      if (!(target in guesses)) change(id, { guesses: { ...guesses, [target]: guess && [...guess] } })
+      return now()
+    },
     cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
     anchor: async (id, anchor) => { change(id, { anchor }); return now() },
     question: async (text, circled) => {
       await think()
       const seq = view.segments.length + 1
       const steps = script.answer.steps(quoted(text), circled?.words).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
-      add(segment(seq, 'answer', script.answer.title, steps, circled ? { circled } : {}))
+      add(segment(seq, 'answer', script.answer.title, steps, { question: quoted(text), ...(circled ? { circled } : {}) }))
       return now()
     },
     reply: async (id, text) => {

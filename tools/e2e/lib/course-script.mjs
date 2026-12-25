@@ -16,6 +16,10 @@ const quiz = (id, round) => ({ lesson: id, questions: [
   { question: `（第 ${round} 份）$f(x) = x^2$ 从 1 到 3 的平均变化率是？`, options: ['2', '4', '8'], point: 1, answer: '4', why: '(9 − 1) ÷ (3 − 1) = 4，只算 9 − 1 会得到 8。' },
   { question: `（第 ${round} 份）哪种情况里，平均速度等于每一刻的速度？`, options: ['一直加速', '匀速', '先快后慢'], answer: '匀速', why: '每一刻都一样快，平均下来还是它。' },
 ] })
+/** 学习者只想考停下来的那几处：每处一题，写明考的是第几处。 */
+const checkQuiz = (id, state) => ({ lesson: id, questions: [...state.slice(state.lastIndexOf('Places to test, by number:')).matchAll(/^(\d+)\) (?:circled|asked|guessed) ("(?:[^"\\]|\\.)*")/gm)].map(([, no, what]) => (
+  { question: `（考第 ${no} 处）说到${JSON.parse(what)}，下面哪句对？`, options: ['先说清要找哪里，再去拿', '随便拿一个就行'], point: 1, place: Number(no), answer: '先说清要找哪里，再去拿', why: '没说清地址，就不知道该拿哪一个。' }
+)) })
 /** 从课程状态里读出还没上的课。读得全，才说明真导师也有东西可照着改。 */
 const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\\.)*"), day (\d+)[^,]*, (\d+) min, not started(.*)$/gm)].map(([, test, title, day, minutes, rest]) => ({
   kind: test ? 'test' : 'lesson', title: JSON.parse(title), day: Number(day), minutes: Number(minutes),
@@ -49,6 +53,8 @@ export function decideCourse(messages, seq) {
   }
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
   if (/course_plan now/.test(next)) return tool('course_plan', PLAN)
+  const checking = /numbered places where they paused in lesson (l\d+)/.exec(next)?.[1]
+  if (checking) return tool('course_quiz', checkQuiz(checking, state))
   const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
   if (test) return tool('course_quiz', quiz(test, 1))
   if (/Call whiteboard_teach (again )?now/.test(next)) {

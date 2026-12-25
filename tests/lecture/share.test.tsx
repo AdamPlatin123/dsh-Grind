@@ -26,7 +26,7 @@ const view: LectureView = {
   lecture: { v: 1, sessionId: 'sess-secret', topic: '月亮 </title><script>alert(1)</script>', locale: 'zh', createdAt: at, background: '我是初中生' },
   segments: [
     segment(1, { steps: [{ say: '看这张。', do: { type: 'picture', id: 'f1', pick: PICK } }, { say: '答一下。', do: { type: 'ask', question: '月亮会发光吗？', options: ['会', '不会'] } }], reply: '我猜的，不会', repliedAfter: 1 }),
-    segment(2, { kind: 'answer', title: '回答你的问题', steps: [{ say: '你问的是潮汐。' }], anchor: '我听不懂潮汐' }),
+    segment(2, { kind: 'answer', title: '回答你的问题', steps: [{ say: '你问的是潮汐。' }], anchor: '我听不懂潮汐', question: '我听不懂潮汐' }),
     segment(3, { title: '写坏的一段', dropped: true }),
     segment(4, { title: '收尾', steps: [{ say: '讲完了。</script><img src=x>' }] }),
   ],

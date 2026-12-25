@@ -6,6 +6,7 @@ import type { Course, Quiz } from './types.js'
 
 const Key = z.string().regex(SAFE_KEY)
 export const LessonId = z.string().regex(/^l\d+$/)
+const PauseId = z.string().min(1).max(160)
 export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const CourseKindSchema = z.enum(['review', 'long', 'short'])
 export const ANSWER_MAX = 300
@@ -53,10 +54,11 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   })),
   plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']) }).optional(),
   confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(),
+  checking: z.object({ lessonId: LessonId, pauses: z.array(PauseId).min(1) }).optional(),
 })
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional() })).min(1),
+  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), answeredAt: z.string().optional(),
 })
 
@@ -75,6 +77,8 @@ export const QuizArgsSchema = z.strictObject({
     answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
     /** 考的是这一节的第几个知识点。 */
     point: z.number().int().min(1).max(6).optional(),
+    /** 只在学习者点了「考我这几处」时用：考的是第几处，从 1 数起。 */
+    place: z.number().int().min(1).max(5).optional(),
   })).min(2).max(12),
 })
 export type QuizArgs = z.infer<typeof QuizArgsSchema>

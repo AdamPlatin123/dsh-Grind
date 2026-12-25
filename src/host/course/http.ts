@@ -6,8 +6,8 @@ import { notesMarkdown, notesOf } from '../../model/course/notes.js'
 import type { LessonNotes } from '../../model/course/notes.js'
 import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, LessonId, SourceSchema } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
-import { lessonKey, localDay } from '../../model/course/types.js'
-import type { CourseView } from '../../model/course/types.js'
+import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
+import type { CourseView, PauseView } from '../../model/course/types.js'
 import { LocaleSchema, SAFE_KEY } from '../../model/schema.js'
 import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
@@ -69,6 +69,10 @@ function material(view: CourseView, source: Source | undefined): string {
   if (source.kind === 'file') return say(view, `\n\n材料是这个文件，请先读一遍：\`${source.path}\``, `\n\nThe material is this file. Please read it first: \`${source.path}\``)
   return `${say(view, '\n\n我想弄懂的是下面这段：', '\n\nThis is the text I want to understand:')}\n\n${source.text.replace(/^/gm, '> ')}`
 }
+/** 停下来的一处，用学习者自己的话说。 */
+const placeText = (view: CourseView, { kind, what, said, during }: PauseView): string => (kind === 'guess'
+  ? say(view, `看图之前我先猜了「${what}」，猜偏了。${said}`, `I guessed “${what}” before seeing it and was off. ${said}`)
+  : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const
 
 export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name }: CourseHttpDeps): ReturnType<typeof guarded> {
@@ -151,6 +155,21 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const view = await store.open(sessionId, lessonId)
       // 导师可能正好在写这份题，不重复叫
       return reply(sessionId, running(sessionId) && !view.lessons.find(({ id }) => id === lessonId)?.quiz ? {} : askQuiz(view, lessonId))
+    },
+    /** 下课以后只考停下来的那几处。学习者点了才有。 */
+    '/check': async (body) => {
+      const { sessionId, lessonId } = Lesson.parse(body)
+      const { course, lessons } = await store.open(sessionId, lessonId)
+      const at = lessons.findIndex(({ id }) => id === lessonId)
+      const { check, pauses, title } = lessons[at]!
+      if ((check && !check.done) || (course.checking && running(sessionId))) return reply(sessionId)
+      const places = toCheck(pauses)
+      if (places.length === 0) throw new CourseError('conflict', 'the learner did not pause anywhere in this lesson')
+      const view = await store.setChecking(sessionId, lessonId, places.map(({ id }) => id))
+      return reply(sessionId, wake(sessionId, [
+        say(view, `第 ${at + 1} 节「${title}」里，我在这几处停下来过。请只围着它们出题考我：`, `I paused at these places in lesson ${at + 1}, "${title}". Please test me on them only:`),
+        ...places.map((place, i) => `${i + 1}. ${placeText(view, place)}`),
+      ].join('\n')))
     },
     '/quiz/answer': async (body) => {
       const { sessionId, lessonId, no, index, choice } = QuizAnswer.parse(body)

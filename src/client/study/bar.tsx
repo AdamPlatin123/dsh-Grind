@@ -44,7 +44,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const levels: readonly Level[] = [{ at: 'home', label: copy.home, go: goHome }, ...(inside === undefined ? [] : [{ at: 'route' as const, label: topic.title, go: showRoute }])]
   // 一节课里是「听课」和「小测」；更早的主题是「教学」和「复习考试」；课程路线上没有可换的
   const options: readonly Option[] = topic.course
-    ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: tab === key, go: () => showTab(key) })) : []
+    ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: key === 'board' ? tab === 'board' : tab !== 'board', go: () => showTab(key) })) : []
     : (['teach', 'review'] as const).map((key) => ({ key, icon: key === 'teach' ? 'board' : 'quiz', label: copy.modes[key], on: mode === key, go: () => switchMode(topic.sessionId, key) }))
   return (
     <header className="dt2-bar">

@@ -13,7 +13,8 @@ import { ApiError, post, request } from '../request.js'
 import { basicsOf } from './text.js'
 
 export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
-export type Tab = 'board' | 'quiz'
+/** `check`：只考停下来的那几处。 */
+export type Tab = 'board' | 'quiz' | 'check'
 export interface CourseState {
   readonly sessionId: string | null
   readonly reply: CourseReply | null
@@ -36,10 +37,12 @@ export interface CourseState {
   readonly listed: boolean
   /** 正要直接去某一节，课程页先不画，免得闪一下。 */
   readonly heading: boolean
+  /** 下课时说了不用再考的那几节。 */
+  readonly declined: readonly string[]
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, picked: null, listed: false, heading: false }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, picked: null, listed: false, heading: false, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -70,6 +73,8 @@ async function run(sessionId: string, task: () => Promise<CourseReply>): Promise
 /** 从对话回到白板时，上次的那一节没上完就回到那一节；小测答到一半就回到小测。从主页点一门课不走这里，先到课程页。 */
 function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   const open = view?.lessons.find(({ id }) => id === view.course.open)
+  const checking = open && (view?.course.checking?.lessonId === open.id || open.check?.done === false)
+  if (open && checking) return { lesson: open.id, tab: 'check' }
   const answering = open?.quiz?.done === false && (open.taught || midQuiz(open))
   return open?.started && (!open.done || answering) ? { lesson: open.id, tab: answering ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
 }
@@ -161,6 +166,9 @@ export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: s
   if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, picked, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
+/** 只考停下来的那几处。上次没答完的就接着答。 */
+export async function startCheck(lessonId: string): Promise<void> { if (await act('/check', { lessonId })) patch({ tab: 'check' }) }
+export const declineCheck = (lessonId: string): void => patch({ declined: [...state.declined, lessonId] })
 export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })
 
 /** 去白板上问这一题；没有白板的测试就在对话里问，返回 false。 */

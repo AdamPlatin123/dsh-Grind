@@ -21,6 +21,7 @@ import { DiagramCard } from './diagram.js'
 import type { Turn } from './guess.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
+import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
 import { Glass, Rings } from './pen.js'
 import type { Picked, Ring } from './pen.js'
@@ -128,25 +129,41 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     el.scrollTo({ top: top - spare, behavior: jump ? 'auto' : 'smooth' })
   }, [focus, view.active, follow, width])
 
+  // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
+  const phase = useRef(view.phase)
+  useEffect(() => {
+    if (view.phase === 'playing' && phase.current !== 'playing') setFollow(true)
+    phase.current = view.phase
+  }, [view.phase])
+
   // 从路线上点一个知识点过来：直接停在讲它的那一段，不跟着讲课的地方跑
   useEffect(() => {
     const el = scroller.current
     const target = look === null ? undefined : [...(el?.querySelectorAll<HTMLElement>('[data-dt2-wb-group]') ?? [])].find((group) => group.dataset.dt2WbGroup === look)
+    if (el && look?.includes(':')) turnTo(({ dataset }) => dataset.at === look, true)
     if (el && target) el.scrollTo({ top: el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 16 })
   }, [look, width])
 
   /** 回答和圈互相找得到：点回答上的「你圈的」就翻回那一处，那个圈闪一下；点圈边上的问号就翻到回答。 */
   const [flash, setFlash] = useState<{ readonly id: string; readonly n: number } | null>(null)
-  const turnTo = (find: (el: HTMLElement) => boolean): void => {
+  const turnTo = (find: (el: HTMLElement) => boolean, light = false): void => {
     const el = scroller.current
     const target = [...(el?.querySelectorAll<HTMLElement>('[data-at], [data-dt2-wb-group]') ?? [])].find(find)
     if (!el || !target) return
     setFollow(false)
+    // 翻过去以后亮一下，一眼看得出说的是哪样东西
+    if (light) { target.removeAttribute('data-lit'); void target.offsetWidth; target.setAttribute('data-lit', '') }
     const [box, pane] = [target.getBoundingClientRect(), el.getBoundingClientRect()]
     if (box.top >= pane.top + 12 && box.bottom <= pane.bottom - 40) return
     el.scrollTo({ top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - box.height) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   const lookBack = (ring: Ring): void => { turnTo(({ dataset }) => dataset.at === ring.circled.at); setFlash((last) => ({ id: ring.id, n: (last?.n ?? 0) + 1 })) }
+  /** 从下课的清单翻回去：圈过的让那个圈闪一下，猜偏的亮一下那张图，打字问的看导师的回答。 */
+  const lookAt = ({ kind, at, what, answer }: Pause): void => {
+    const ring = kind === 'circle' ? rings.find(({ circled }) => circled.at === at && circled.words === what) : undefined
+    if (ring) lookBack(ring)
+    else turnTo(({ dataset }) => (kind === 'ask' ? dataset.dt2WbGroup === answer?.id : dataset.at === at), true)
+  }
   // 圈着问的，开始回答时白板翻到回答那里，不用自己找
   const playing = view.beats[view.active]?.segment
   useEffect(() => { if (playing?.circled) setFollow(true) }, [playing?.id])
@@ -220,13 +237,13 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             </section>
             )
           })}
-          {over && <div data-beat="end"><EndCard groups={groups} {...end} /></div>}
+          {over && <div data-beat="end"><EndCard groups={groups} onLook={lookAt} {...end} /></div>}
         </div>
       </div>
       {onCircle && <Glass scroller={scroller} onStroke={stroke} />}
       <div className="dt2-wb-float">
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
-        {!follow && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{copy.follow}</button>}
+        {!follow && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
       </div>
     </div>
   )

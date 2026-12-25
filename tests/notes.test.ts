@@ -7,7 +7,7 @@ import { nameChat } from '../src/host/course/name-chat.js'
 import { fileName, saveNotes } from '../src/host/course/save-notes.js'
 import type { LessonNotes } from '../src/model/course/notes.js'
 import { notesMarkdown, notesOf } from '../src/model/course/notes.js'
-import type { CourseView, LessonView } from '../src/model/course/types.js'
+import type { CourseView, LessonView, PauseView } from '../src/model/course/types.js'
 import type { LectureView, Segment } from '../src/model/lecture/types.js'
 import { boot } from './boot.js'
 import { heard, planned, quiz } from './course-flow.js'
@@ -21,7 +21,7 @@ const SEGMENTS = [
   part(4, [write('f', '你问的那句', 'example')], { kind: 'answer', anchor: 's1:1' }),
 ]
 const lecture = (cursor: string, extra: object = {}): LectureView => ({ lecture: { cursor: { segmentId: cursor, step: 1 }, ...extra }, segments: SEGMENTS }) as unknown as LectureView
-const one = { id: 'l1', title: '极限', unit: '打底', taught: false } as unknown as LessonView
+const one = { id: 'l1', title: '极限', unit: '打底', taught: false, pauses: [] } as unknown as LessonView
 const view = (lesson: LessonView): CourseView => ({ lessons: [lesson] }) as unknown as CourseView
 const texts = (notes: LessonNotes[]): string[] => notes.flatMap(({ slips }) => slips.map(({ text }) => text))
 
@@ -44,11 +44,15 @@ describe('收哪些', () => {
     expect(JSON.stringify(notes)).not.toContain('3 + 3')
   })
 
-  it('写成 Markdown：单元、第几节、标签、表格都在', () => {
-    const text = notesMarkdown('极限和导数', [{ id: 'l1', no: 1, title: '极限', unit: '打底', missed: [{ question: '1 + 1 = ?', answer: '2', why: '数一数' }], slips: [
+  it('写成 Markdown：单元、第几节、标签、表格、停下来的地方都在', () => {
+    const pauses: PauseView[] = [
+      { id: 's1:2', kind: 'guess', at: 's1:2', what: '茶的温度', said: '其实它降得先快后慢。' },
+      { id: 's4', kind: 'circle', at: 's1:0', what: '「70」', said: '这是什么意思？', answer: { id: 's4', title: '70 是一共要降的度数' } },
+    ]
+    const text = notesMarkdown('极限和导数', [{ id: 'l1', no: 1, title: '极限', unit: '打底', pauses, missed: [{ question: '1 + 1 = ?', answer: '2', why: '数一数' }], slips: [
       { kind: 'key', text: '**极限**是越来越近', part: 's1' }, { kind: 'table', text: '', rows: [['说法', '意思'], ['a|b', '或\n者']], part: 's1' },
     ] }], 'zh', '2026-12-24')
-    expect(text.split('\n').filter(Boolean)).toEqual(['# 极限和导数', '从白板和小测里整理，2026-12-24', '## 打底', '### 第 1 节 极限', '**记住**', '**极限**是越来越近', '| 说法 | 意思 |', '| --- | --- |', '| a\\|b | 或 者 |', '**小测答错过**', '- 1 + 1 = ?', '  - 答案：2', '  - 数一数'])
+    expect(text.split('\n').filter(Boolean)).toEqual(['# 极限和导数', '从白板和小测里整理，2026-12-24', '## 打底', '### 第 1 节 极限', '**记住**', '**极限**是越来越近', '| 说法 | 意思 |', '| --- | --- |', '| a\\|b | 或 者 |', '**停下来的地方**', '- 先猜「茶的温度」，猜偏了：其实它降得先快后慢。', '- 圈着问过「70」：这是什么意思？', '  - 导师讲了：70 是一共要降的度数', '**小测答错过**', '- 1 + 1 = ?', '  - 答案：2', '  - 数一数'])
   })
 })
 

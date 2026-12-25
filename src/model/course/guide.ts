@@ -4,15 +4,18 @@
  * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
  */
 import { nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
+import { pausesOf } from '../lecture/pauses.js'
 import type { LectureView } from '../lecture/types.js'
 import { MAX_ROUNDS } from './schema.js'
 import { dayDate } from './types.js'
-import type { Course, CoursePhase, CourseView, LessonView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
+import type { Course, CoursePhase, CourseView, LessonView, PauseView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
 import { unitsOf } from './units.js'
 
 export function quizView(quiz: Quiz): QuizView {
-  const items = quiz.questions.map(({ question, options, right, why, point }, i): QuizItem =>
-    (i < quiz.answers.length ? { question, options, chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }) } : { question, options }))
+  const items = quiz.questions.map(({ question, options, right, why, point, pause }, i): QuizItem => ({
+    question, options, ...(pause === undefined ? {} : { pause }),
+    ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }) } : {}),
+  }))
   return {
     no: quiz.no, createdAt: quiz.createdAt, items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
     correct: items.filter(({ chosen, right }) => right !== undefined && chosen === right).length,
@@ -44,6 +47,19 @@ function marksOf(lesson: PlanLesson, taught: boolean, lecture: LectureView | und
   })
 }
 
+/** 这一份只围着停下来的地方出。 */
+export const isCheck = ({ questions }: Quiz): boolean => questions.some(({ pause }) => pause !== undefined)
+
+/** 停下来的地方，加上后来考过没有。 */
+function pausesFor(lecture: LectureView | undefined, checks: readonly Quiz[]): PauseView[] {
+  const asked = checks.flatMap(({ no, questions, answers }) => answers.map((choice, i) => ({ no, pause: questions[i]?.pause, right: choice === questions[i]?.right })))
+  return (lecture ? pausesOf(lecture) : []).map((pause): PauseView => {
+    const mine = asked.filter((one) => one.pause === pause.id)
+    const latest = mine.filter(({ no }) => no === mine.at(-1)?.no)
+    return latest.length === 0 ? pause : { ...pause, result: latest.every(({ right }) => right) ? 'right' : 'missed' }
+  })
+}
+
 export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseView {
   const lessons = (course.plan?.lessons ?? []).map((lesson): LessonView => {
     const lecture = lectureOf(lesson.id)
@@ -51,11 +67,13 @@ export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseV
     const mine = quizzes.filter(({ lessonId }) => lessonId === lesson.id).sort((a, b) => a.no - b.no)
     const taught = heard?.finished === true
     // 测过一次就算测过；又要了一份新的还没做，也不退回去
-    const tested = mine.some(({ questions, answers }) => answers.length >= questions.length)
-    const latest = mine.at(-1)
+    const [checks, own] = [mine.filter(isCheck), mine.filter((quiz) => !isCheck(quiz))]
+    const tested = own.some(({ questions, answers }) => answers.length >= questions.length)
+    const [latest, check] = [own.at(-1), checks.at(-1)]
     return {
       ...lesson, marks: marksOf(lesson, taught, lecture, mine), taught, started: lecture !== undefined || mine.length > 0,
       ...(heard?.at ? { at: heard.at } : {}), ...(latest ? { quiz: quizView(latest) } : {}),
+      pauses: pausesFor(lecture, checks), ...(check ? { check: quizView(check) } : {}),
       done: lesson.kind === 'test' ? tested : taught && tested,
     }
   })
@@ -82,6 +100,7 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined): 
   const open = lessons.find(({ id }) => id === course.open)
   const change = 'If the learner\'s latest message asks to change the route, call course_plan with every lesson that has not started. If it asks for another quiz, call course_quiz. Otherwise: '
   if (!open) return `${change}stop and wait for the learner to open a lesson.`
+  if (course.checking?.lessonId === open.id) return `The learner asked to be tested on the numbered places where they paused in lesson ${open.id}. Call course_quiz now for lesson ${open.id} with questions about those places only: one each, or two when there is only one place. Write the number of the place in "place" on every question. Then stop.`
   if (open.kind === 'test') return change + (open.quiz ? 'stop and wait.' : `call course_quiz now for lesson ${open.id}.`)
   if (!lecture) return `${change}stop and wait.`
   const { complete, waiting, owed } = progressOf(lecture)
@@ -95,16 +114,25 @@ const KINDS = {
   short: 'understand it quickly (in one sitting)',
 } as const
 
+/** 停下来的一处，写给导师看。 */
+function placeLine({ kind, at, what, said, during, answer, result }: PauseView): string {
+  const words = JSON.stringify(what)
+  const asked = kind === 'guess' ? `guessed ${words} (${at}) before seeing it; the program told them: ${JSON.stringify(said)}`
+    : `${kind === 'circle' ? `circled ${words} and asked ${JSON.stringify(said)}` : `asked ${words} while hearing ${JSON.stringify(during ?? '')}`}; you answered in ${answer?.id} ${JSON.stringify(answer?.title)}`
+  return `${asked}${result === undefined ? '' : result === 'right' ? '; answered right when tested later' : '; missed when tested later'}`
+}
+
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
 function lessonLine(lesson: LessonView, startOn: string | undefined): string {
-  const { id, kind, title, goal, points, minutes, day, quiz } = lesson
+  const { id, kind, title, goal, points, minutes, day, quiz, pauses } = lesson
   const state = lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started'
   const missed = quiz?.items.flatMap(({ question, options, chosen, right }) =>
     (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
   const result = quiz && quiz.answered > 0 ? `; quiz: ${quiz.correct} of ${quiz.answered} answered correctly${missed.length ? `, missed ${missed.join('; ')}` : ''}` : ''
   const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed)
   const content = lesson.started ? (weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : '') : `${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
-  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${content}${result}`
+  const stuck = pauses.filter((pause) => pause.result !== 'right').slice(-4).map(({ what }) => JSON.stringify(what))
+  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
 }
 
 export function courseSummary(view: CourseView, lecture: LectureView | undefined, today: string): string {
@@ -128,5 +156,8 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const parts = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
   if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)
+  const testing = course.checking?.lessonId === open.id ? course.checking.pauses.flatMap((id) => open.pauses.find((pause) => pause.id === id) ?? []) : undefined
+  if (testing) lines.push('Places to test, by number:', ...testing.map((pause, i) => `${i + 1}) ${placeLine(pause)}`))
+  else if (open.pauses.length > 0) lines.push('Where the learner paused in this lesson:', ...open.pauses.map((pause) => `- ${placeLine(pause)}`))
   return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint)}` : [...lines, `Next: ${hint}`].join('\n')
 }

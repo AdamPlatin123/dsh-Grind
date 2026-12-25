@@ -4,6 +4,7 @@
  * - 三种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
+import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
 
 export type CourseKind = 'review' | 'long' | 'short'
@@ -62,12 +63,16 @@ export interface Course {
   lastLesson: number
   /** 正在上的（或正在回看的）那一节。 */
   open?: string | undefined
+  /** 学习者点了「考我这几处」，导师还没出好题：哪一节、哪几处（`Pause.id`）。 */
+  checking?: { lessonId: string; pauses: string[] } | undefined
 }
 
 export interface QuizQuestion {
   question: string; options: string[]; right: number; why: string
   /** 考的是这一节的第几个知识点，从 1 数起。 */
   point?: number | undefined
+  /** 考的是学习者停下来的哪一处（`Pause.id`）。带着它的那一份只围着这几处出，不算这一节的小测。 */
+  pause?: string | undefined
 }
 /** 一节课可以测好几次，每次一份。 */
 export interface Quiz {
@@ -83,7 +88,7 @@ export interface Quiz {
 }
 
 /** 给界面的题：没答的题不带答案。 */
-export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined }
+export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined }
 export interface QuizView { no: number; createdAt: string; items: QuizItem[]; answered: number; correct: number; done: boolean }
 
 export type CoursePhase =
@@ -107,6 +112,16 @@ export interface PointView {
   /** 最近一次考它，没答对。 */
   missed: boolean
 }
+/** 停下来的一处，后来考过没有：最近一次考它的题全对才算答对。 */
+export interface PauseView extends Pause { readonly result?: 'right' | 'missed' | undefined }
+/** 一次最多考几处，再多就成大考了。 */
+const CHECK_MAX = 5
+/** 「考我这几处」考哪几处：还没答对的先来；都答对过了，就都再考一次。 */
+export function toCheck<T extends Pick<PauseView, 'result'>>(pauses: readonly T[]): T[] {
+  const open = pauses.filter(({ result }) => result !== 'right')
+  return (open.length > 0 ? open : pauses).slice(0, CHECK_MAX)
+}
+
 export interface LessonView extends PlanLesson {
   /** 和 `points` 一一对应。 */
   marks: PointView[]
@@ -116,6 +131,10 @@ export interface LessonView extends PlanLesson {
   at?: { part: number; title: string } | undefined
   taught: boolean
   quiz?: QuizView | undefined
+  /** 这节课停下来的地方，照上课的先后排。 */
+  pauses: PauseView[]
+  /** 最近一次围着停下来的地方出的题。 */
+  check?: QuizView | undefined
   /** 这一节该做的都做了。 */
   done: boolean
 }

@@ -119,6 +119,8 @@ export interface Segment {
   anchor?: string | undefined
   /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
   circled?: Circled | undefined
+  /** 这份 `answer` 回答的是学习者问的哪句话。 */
+  question?: string | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
@@ -145,6 +147,8 @@ export interface Lecture {
   heardTo?: number | undefined
   /** 刚圈住、导师还没在白板上回答的那一处。 */
   asked?: Circled | undefined
+  /** 刚问的那句话，导师还没在白板上回答。 */
+  question?: string | undefined
   createdAt: string
 }
 

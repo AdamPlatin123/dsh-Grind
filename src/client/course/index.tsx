@@ -8,11 +8,12 @@ import { httpApi } from '../lecture/api.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
+import { Check } from './check.js'
 import { Notes } from './notes.js'
 import { Quiz } from './quiz.js'
 import { Route } from './route.js'
 import { Setup } from './setup.js'
-import { loadCourse, questionSent, showRoute, showTab, useCourse } from './state.js'
+import { declineCheck, loadCourse, questionSent, showRoute, showTab, startCheck, useCourse } from './state.js'
 import { COURSE_STYLES } from './styles.js'
 import { useCourseText } from './text.js'
 
@@ -27,11 +28,12 @@ export interface CourseBoardProps {
 
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
   const copy = useCourseText()
-  const { tab, part, question } = useCourse()
+  const { tab, part, question, busy, error, declined } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
   // 题已经做过了，讲完就去看下一节
   const done = lesson.quiz?.done === true
+  if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
   if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
@@ -39,6 +41,10 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
         key={lesson.id} api={api} signal={signal} onChat={onChat} onSample={onSample}
         onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}
         end={done ? { title: copy.lessonDone, facts: () => copy.lessonAllDone, main: copy.toRoute, home: copy.seeQuiz } : { title: copy.lessonDone, facts: copy.lessonDoneFacts, main: midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz, home: copy.toRoute }}
+        check={{
+          results: Object.fromEntries(lesson.pauses.map(({ id, result }) => [id, result])), left: lesson.check && !lesson.check.done ? lesson.check.items.length - lesson.check.answered : 0,
+          busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
+        }}
         look={part} ask={question} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
       />
     </div>

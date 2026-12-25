@@ -5,7 +5,10 @@ import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import type { Group } from '../fold.js'
 import { ShareButton } from '../share.js'
+import type { Pause } from '../../../model/lecture/pauses.js'
 import { useText } from '../text.js'
+import { Pauses } from './pauses.js'
+import type { CheckSide } from './pauses.js'
 
 const INKS = ['accent', 'coral', 'amber', 'teal']
 /** 一圈马克笔短线，讲完时划一次。 */
@@ -35,9 +38,13 @@ export interface EndProps {
   readonly share?: { readonly lessonKey: string; readonly title: string } | undefined
   /** 存下来的文件里：只说讲完了，再听一遍。 */
   readonly shared?: boolean
+  /** 这节课停下来的地方，还有要不要再考。 */
+  readonly pauses?: readonly Pause[] | undefined
+  readonly check?: CheckSide | undefined
 }
-export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false }: EndProps & { readonly groups: readonly Group[] }): ReactNode {
+export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false, pauses = [], check, onLook }: EndProps & { readonly groups: readonly Group[]; readonly onLook: (pause: Pause) => void }): ReactNode {
   const copy = useText()
+  const paused = pauses.length > 0 && <Pauses pauses={pauses} check={check} sample={sample !== undefined} onLook={onLook} />
   if (sample) {
     return (
       <section className="dt2-wb-end" data-dt2-wb-end="sample">
@@ -45,6 +52,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
         <TutorFace size={56} />
         <h3>{copy.sampleDone}</h3>
         <p className="dt2-wb-muted">{copy.sampleFacts}</p>
+        {paused}
         <div className="dt2-row"><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="sample-done" onClick={onHome}>{sample === 'home' ? copy.sampleHome : copy.sampleBack}</button></div>
       </section>
     )
@@ -57,6 +65,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
       <TutorFace size={56} />
       <h3>{end?.title ?? copy.done}</h3>
       <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
+      {paused}
       <div className="dt2-row">
         {onReview && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="review" onClick={onReview}>{end?.main ?? copy.toReview}</button>}
         {onReplay && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="replay" onClick={onReplay}><Icon name="refresh" size={16} />{copy.replay}</button>}

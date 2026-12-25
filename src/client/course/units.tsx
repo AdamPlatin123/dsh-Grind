@@ -9,6 +9,7 @@ import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
 import { Line } from '../ui/words.js'
 import { ShareButton } from '../lecture/share.js'
+import { PausedAt } from './check.js'
 import { openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -84,6 +85,7 @@ export function Units({ lessons, next, draft, list, open, today, dayName, onOpen
       </header>
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
+      <PausedAt lesson={lesson} />
       {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</div>}
     </article>
   )

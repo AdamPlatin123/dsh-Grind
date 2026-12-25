@@ -1,6 +1,7 @@
 /** 课程界面的文字，中英各一份。摸底的几道标准题也在这里：题目和选项就是界面上的字，答案原样交给导师。 */
 import type { CourseKind } from '../../model/course/types.js'
 import type { Locale } from '../../model/schema.js'
+import { pauseEn, pauseZh } from '../lecture/pause-text.js'
 import { getLocale, useLocale } from '../text.js'
 
 export interface BasicQuestion { readonly question: string; readonly options: readonly string[] }
@@ -88,6 +89,9 @@ const zh = {
   cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…' } as Record<string, string>, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
   failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
   separator: '、',
+
+  ...pauseZh, checkWriting: '导师正在围着这几处出题…', checkWritingHint: '只考你停下来的地方，不考别的。', checkGone: '这几处的题还没出', toBoard: '回白板',
+  checkResult: (right: number, total: number) => `这 ${total} 处，答对了 ${right} 处`, checkAll: '刚才停下来的地方，这次都答对了。', checkMore: '没答对的在前面，回白板看一眼，或者让导师再讲讲。', checkRest: '再考没答对的',
 }
 export type CourseCopy = typeof zh
 const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
@@ -139,6 +143,9 @@ const en: CourseCopy = {
   cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…' }, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
   failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   separator: ', ',
+
+  ...pauseEn, checkWriting: 'Your tutor is writing questions about these…', checkWritingHint: 'Only about where you paused.', checkGone: 'No questions about these yet', toBoard: 'Back to the board',
+  checkResult: (right, total) => `${right} of ${total} places right`, checkAll: 'You got everything you had paused at.', checkMore: 'The ones you missed come first. Look at the board again, or have them explained.', checkRest: 'Try the missed ones again',
 }
 
 export const courseText = (locale: Locale): CourseCopy => (locale === 'zh' ? zh : en)

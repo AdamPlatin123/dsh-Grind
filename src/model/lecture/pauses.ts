@@ -1,0 +1,57 @@
+/**
+ * 停下来的地方：学习者先猜时猜偏了的图，圈着问过、举手问过的话。照白板的记录整理，不用学习者另外记。
+ * 只摆事实：在哪、是什么、当时怎么说的。不打分，也不替他说懂没懂。
+ */
+import { inviteOf, nailed, verdictText } from './guess.js'
+import type { GuessAction } from './guess.js'
+import { stepKey } from './types.js'
+import type { LectureView } from './types.js'
+
+export type PauseKind = 'guess' | 'circle' | 'ask'
+export interface Pause {
+  /** 小测里靠它对上是哪一处：猜偏的是那一步的位置，问过的是回答它的那一段。 */
+  readonly id: string
+  readonly kind: PauseKind
+  /** 在白板的哪一步（`段 id:第几步`）。回答还没播过，就还不知道接在哪。 */
+  readonly at?: string | undefined
+  /** 图的名字、圈住的东西，或者问的那句话。 */
+  readonly what: string
+  /** 猜偏的：差在哪。圈着问的：问的那句话。 */
+  readonly said: string
+  /** 停下来时正讲到的那一段的标题。「刚才这里」指的就是它。 */
+  readonly during?: string | undefined
+  /** 导师在哪一段回答的。 */
+  readonly answer?: { readonly id: string; readonly title: string } | undefined
+}
+
+export function pausesOf({ lecture, segments }: LectureView): Pause[] {
+  const byId = new Map(segments.map((segment) => [segment.id, segment]))
+  /** 在课上排第几。回答排在它接着的那一步后面。 */
+  const placeOf = (key: string | undefined, hop = 0): number => {
+    const [id = '', step] = key?.split(':') ?? []
+    const segment = byId.get(id)
+    if (!segment || hop > segments.length) return Number.MAX_SAFE_INTEGER
+    return segment.kind === 'lesson' ? segment.seq * 1000 + Number(step) * 2 : placeOf(segment.anchor, hop + 1) + 1
+  }
+  const found = new Map<string, Pause & { readonly place: number }>()
+  for (const { id, title, steps, guesses = {}, kind, dropped, correction, circled, question, anchor } of segments) {
+    if (dropped) continue
+    steps.forEach(({ do: action }, step) => {
+      const guess = inviteOf(action) === undefined ? undefined : guesses[(action as GuessAction).id]
+      if (!guess || nailed(action as GuessAction, guess)) return
+      const at = stepKey(id, step)
+      found.set(at, { id: at, kind: 'guess', at, during: title, what: (action as GuessAction).label ?? title, said: verdictText(action as GuessAction, guess, lecture.locale), place: placeOf(at) })
+    })
+    // 是导师讲错了，不算学习者没懂
+    if (kind !== 'answer' || correction || (!circled && !question)) continue
+    const place = placeOf(anchor)
+    const answer = { id, title }
+    const during = byId.get((circled?.at ?? anchor)?.split(':')[0] ?? '')?.title
+    if (!circled) { found.set(id, { id, kind: 'ask', at: anchor, during, what: question!, said: '', answer, place }); continue }
+    // 同一处问了好几次，算一处，记最近那一次问的
+    const key = `${circled.at}|${circled.words}`
+    const before = found.get(key)
+    found.set(key, { id: before?.id ?? id, kind: 'circle', at: circled.at, during, what: circled.words, said: question ?? '', answer, place: before?.place ?? place })
+  }
+  return [...found.values()].sort((a, b) => a.place - b.place).map(({ place: _, ...pause }) => pause)
+}
