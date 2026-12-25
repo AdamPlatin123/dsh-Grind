@@ -15,7 +15,7 @@ export function sharedApi({ topic, locale, parts }: SharedLesson): LectureApi {
   }
   const now = async (): Promise<StateReply> => ({ view, tutorRunning: false })
   return {
-    state: now, start: now, more: now, anchor: now, question: now,
+    state: now, start: now, more: now, anchor: now, question: now, guess: now,
     cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
     reply: async (id, text) => {
       view = { ...view, segments: view.segments.map((segment) => (segment.id === id ? { ...segment, reply: text, repliedAfter: view.segments.length } : segment)) }

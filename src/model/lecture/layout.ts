@@ -275,15 +275,25 @@ export function plotRange(action: PlotAction): { min: number; max: number; valid
   return { min: min - pad, max: max + pad, valid: ys.length / (SAMPLES + 1) }
 }
 
-/** `others` 是这张图上早晚会画的别的曲线，一开始就把高低留够，免得加一条线整张图跳一下。 */
-export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = []): PlotLayout {
+/**
+ * `others` 是这张图上早晚会画的别的曲线，一开始就把高低留够，免得加一条线整张图跳一下。
+ * `room`：要让学习者先猜，起点上下都留出能画的地方，不然往哪边画一看就知道。
+ */
+export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = [], room = false): PlotLayout {
   const width = Math.min(620, Math.max(280, available))
   const height = Math.max(250, Math.round(width * 0.52))
   const frame = { left: 46, right: width - 18, top: 16, bottom: height - 30 }
   const ranges = [action.fn, ...others].map((fn) => plotRange({ ...action, fn }))
-  const min = Math.min(...ranges.map((range) => range.min))
-  const max = Math.max(...ranges.map((range) => range.max))
   const fn = compileExpr(action.fn)
+  let min = Math.min(...ranges.map((range) => range.min))
+  let max = Math.max(...ranges.map((range) => range.max))
+  if (room) {
+    const [start, spare] = [fn(action.xMin), (max - min) * 0.45]
+    // 本来就不会是负的东西（温度、人数、比例），不往零下面留
+    const floor = Array.from({ length: SAMPLES + 1 }, (_, i) => fn(action.xMin + ((action.xMax - action.xMin) * i) / SAMPLES)).every((y) => y >= 0) ? 0 : -Infinity
+    min = Math.min(min, Math.max(floor, start - spare))
+    max = Math.max(max, start + spare)
+  }
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
   const trace = (curve: (x: number) => number): (Pt | null)[] => Array.from({ length: SAMPLES + 1 }, (_, i): Pt | null => {

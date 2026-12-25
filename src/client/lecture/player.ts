@@ -6,49 +6,25 @@
  * - 圈字等说到那几个字才圈。
  * - 话说完、画也画完，才算这一步结束。
  * - 每一段讲完都停下，由学习者点「接着讲」。
+ * - 导师请学习者先猜的图，先空着停下来；选了试试还是直接听，才开始讲这一步。
  * - 插话时记住停在哪一句；答完由学习者点一下，从那一句的开头接着讲。听回答时又插话，就一层层退回来。
  * - 问题发出去以后才等回答，而且只认新来的那一份：还在打字时，别的回答到了也不抢话。
  */
+import { inviteOf } from '../../model/lecture/guess.js'
+import type { GuessAction } from '../../model/lecture/guess.js'
 import { actionMs, sentencesOf, speechMs } from '../../model/lecture/timing.js'
-import type { Cursor, Segment } from '../../model/lecture/types.js'
+import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
+import { cueOf } from './playing.js'
+import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
 
-export type Phase =
-  | 'empty' | 'ready' | 'playing' | 'paused' | 'asking'
-  | 'interrupted' | 'answered' | 'part-end' | 'done'
-export type Pace = 'flow' | 'step'
-
-export interface PlayerView {
-  readonly phase: Phase
-  /** 已经上板的步子。 */
-  readonly beats: readonly Beat[]
-  /** 正在讲（或刚讲完）的那一步。 */
-  readonly active: number
-  readonly caption: string
-  /** 下一段课已经备好。 */
-  readonly hasNext: boolean
-  /** 接下来是一份还没讲的回应：离开的时候导师回好了。 */
-  readonly answerNext: boolean
-  readonly pace: Pace
-  readonly rate: number
-  readonly silent: boolean
-}
-
-export interface PlayerHooks {
-  /** 开始讲新的一步，用来告诉导师讲到哪了。 */
-  readonly onCursor?: (cursor: Cursor) => void
-  readonly onAnchor?: (segmentId: string, anchor: string) => void
-  /** 语音引擎用不了，已经换成无声。 */
-  readonly onVoiceFail?: () => void
-}
+export type { Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
 
 const GAP_MS = 450
 const GATE_MS = 1500
-
-interface Breakpoint { readonly key: string; readonly sentence: number; readonly finished: boolean; readonly phase: Phase }
 
 export class LecturePlayer {
   #segments: readonly Segment[] = []
@@ -65,6 +41,11 @@ export class LecturePlayer {
   #breaks: Breakpoint[] = []
   /** 问题或者答案发出去时，板上已经有哪些段落。没有就是不在等回应。 */
   #sent: ReadonlySet<string> | undefined
+  /** 让不让学习者先猜。主页小窗里没有人在猜，默认不停。 */
+  #offer = false
+  /** 空着等人猜的是哪一步。中间插话去听回答，它也还空着。 */
+  #held: string | undefined
+  #guesses = new Map<string, Guess>()
 
   // 当前这一步的进度
   #sentences: string[] = []
@@ -96,8 +77,26 @@ export class LecturePlayer {
   readonly onFrame = (fn: () => void): (() => void) => { this.#frames.add(fn); return () => { this.#frames.delete(fn) } }
   /** 某一步的动作演了多少毫秒。已经演完的是 Infinity，还没轮到的是 0。 */
   readonly elapsedOf = (beat: number): number =>
-    beat < this.#active ? Infinity : beat > this.#active ? (beat < this.#shown ? Infinity : 0) : this.#elapsed
+    this.heldAt(beat) ? 0 : beat < this.#active ? Infinity : beat > this.#active ? (beat < this.#shown ? Infinity : 0) : this.#elapsed
   readonly durationOf = (beat: number): number => (beat === this.#active ? this.#duration : 0)
+
+  /** 这张图学习者猜过没有。null 是选了直接听，undefined 是还没选。 */
+  guessAt(beat: number): Guess | undefined {
+    const { key = '', segment, step } = this.#order[beat] ?? {}
+    return this.#guesses.has(key) ? this.#guesses.get(key) : step?.do && 'id' in step.do ? segment?.guesses?.[step.do.id] : undefined
+  }
+  /** 这张图还空着，等人猜。 */
+  heldAt(beat: number): boolean { return this.#held !== undefined && this.#order[beat]?.key === this.#held }
+  setOffer(offer: boolean): void { this.#offer = offer; if (!offer) this.decide(null) }
+  /** 猜好了，或者直接听：从这一步讲起。 */
+  decide(guess: Guess): void {
+    const { key, segment, step } = this.#order[this.#active] ?? {}
+    if (this.#phase !== 'guessing' || !key || !segment || !step?.do || !('id' in step.do)) return
+    this.#guesses.set(key, guess)
+    this.#hooks.onGuess?.(segment.id, step.do.id, guess)
+    this.#begin(this.#active, true)
+    this.#emit()
+  }
 
   /** 服务端的段落有变化时调用。第一次带上 `cursor`，恢复到上次讲到的地方。 */
   load(segments: readonly Segment[], cursor?: Cursor): void {
@@ -149,7 +148,7 @@ export class LecturePlayer {
 
   play(): void {
     if (this.#phase === 'answered' || this.#phase === 'interrupted') return this.resume()
-    if (this.#phase === 'playing' || this.#phase === 'asking' || this.#phase === 'empty') return
+    if (this.#phase === 'playing' || this.#phase === 'asking' || this.#phase === 'guessing' || this.#phase === 'empty') return
     if (this.#finished) this.#next()
     else { this.#phase = 'playing'; this.#say(this.#sentence) }
     this.#emit()
@@ -182,6 +181,7 @@ export class LecturePlayer {
     const at = this.#breaks.pop()
     const index = at ? this.#order.findIndex(({ key }) => key === at.key) : -1
     if (!at || index < 0) { this.#next(); this.#emit(); return }
+    if (at.phase === 'guessing') { this.#begin(index, true); this.#emit(); return }
     this.#settle(index)
     if (at.finished) {
       this.#phase = at.phase === 'asking' ? 'asking' : this.#restPhase()
@@ -231,7 +231,7 @@ export class LecturePlayer {
     if (this.#phase !== 'playing') return
     this.#sentenceMs += dt
     if (!this.#live) { this.#waited += dt; if (this.#waited > GATE_MS) this.#live = true }
-    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || this.#spoken() >= this.#cue()
+    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || this.#spoken() >= cueOf(this.#order[this.#active]?.step.do, this.#sentences.join(''))
     if (this.#drawing) this.#elapsed += dt
     if (this.#speechDone && this.#elapsed >= this.#duration) {
       this.#rest += dt
@@ -244,21 +244,32 @@ export class LecturePlayer {
 
   /* ------------------------------------------------------------ 内部 */
 
-  #begin(index: number): void {
+  /** `keep`：后面已经上板的（插话的回答）留着，不收起来。 */
+  #begin(index: number, keep = false): void {
     this.#sent = undefined
     const beat = this.#order[index]
     if (!beat) return
     this.#hush()
     this.#active = index
-    this.#shown = index + 1
-    this.#sentences = sentencesOf(beat.step.say)
-    this.#duration = this.#instant ? 0 : actionMs(beat.step.do, speechMs(beat.step.say, this.#rate))
+    this.#shown = keep ? Math.max(this.#shown, index + 1) : index + 1
+    const invite = this.#inviteAt(index)
+    if (invite !== undefined) this.#held = beat.key
+    else if (this.#held === beat.key) this.#held = undefined
+    const guess = this.guessAt(index)
+    const verdict = invite === undefined && guess ? this.#hooks.verdict?.(beat.step.do as GuessAction, guess) ?? '' : ''
+    this.#sentences = invite === undefined ? [...sentencesOf(verdict), ...sentencesOf(beat.step.say)] : sentencesOf(invite)
+    this.#duration = this.#instant || invite !== undefined ? 0 : actionMs(beat.step.do, speechMs(beat.step.say, this.#rate))
     this.#elapsed = 0
     this.#drawing = false
     this.#finished = false
-    this.#phase = 'playing'
-    this.#hooks.onCursor?.({ segmentId: beat.segment.id, step: beat.index })
+    this.#phase = invite === undefined ? 'playing' : 'guessing'
+    // 还没猜就不算讲到这一步：关掉再打开，会重新问
+    if (invite === undefined) this.#hooks.onCursor?.({ segmentId: beat.segment.id, step: beat.index })
     this.#say(0)
+  }
+
+  #inviteAt(index: number): string | undefined {
+    return this.#offer && this.guessAt(index) === undefined ? inviteOf(this.#order[index]?.step.do) : undefined
   }
 
   /** 把某一步摆成「已经演完」的样子。 */
@@ -306,9 +317,11 @@ export class LecturePlayer {
 
   /** 紧跟着要说的两句。停在提问或者一段末尾的，后面那句不一定会说，就不备。 */
   #coming(index: number): string[] {
-    const next = this.#order[this.#shown]
+    // 等人猜的时候，接下来说的是这一步自己的话
+    const waiting = this.#phase === 'guessing' ? this.#order[this.#active] : undefined
+    const next = waiting ?? this.#order[this.#shown]
     const flows = next !== undefined && next.part === this.#order[this.#active]?.part
-    return [...this.#sentences.slice(index + 1), ...(flows ? sentencesOf(next.step.say) : [])].slice(0, 2)
+    return [...this.#sentences.slice(index + 1), ...(flows ? sentencesOf((waiting ? undefined : this.#inviteAt(this.#shown)) ?? next.step.say) : [])].slice(0, 2)
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
@@ -337,7 +350,10 @@ export class LecturePlayer {
   }
 
   #next(): void {
-    if (this.#shown < this.#order.length) this.#begin(this.#shown)
+    // 退回去听回答以后，前面还空着一张图：先回到它那里
+    const held = this.#held === undefined ? -1 : this.#order.findIndex(({ key }) => key === this.#held)
+    if (held >= 0 && held < this.#active && this.#order[this.#shown]?.segment.kind !== 'answer') this.#begin(held, true)
+    else if (this.#shown < this.#order.length) this.#begin(this.#shown)
     else this.#phase = this.#restPhase()
   }
 
@@ -361,15 +377,6 @@ export class LecturePlayer {
     const text = this.#sentences[this.#sentence] ?? ''
     const guess = text.length * Math.min(1, this.#sentenceMs / speechMs(text, this.#rate))
     return before + (this.#heard > 0 ? this.#heard : guess)
-  }
-
-  /** 动作该在说到第几个字时开始。圈字等说到那几个字，稍微提前一点；其他动作一开口就动。 */
-  #cue(): number {
-    const action = this.#order[this.#active]?.step.do
-    if (!action || !('snippet' in action) || action.snippet === undefined) return 0
-    const said = this.#sentences.join('').toLowerCase()
-    const at = said.indexOf(action.snippet.trim().toLowerCase())
-    return at < 0 ? Math.floor(said.length * 0.25) : Math.max(0, at - 2)
   }
 
   #snapshot(): PlayerView {

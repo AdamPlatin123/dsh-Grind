@@ -124,6 +124,22 @@ export const BOARD_STYLES = `
 .dt2-wb-tangent { fill: none; stroke: var(--dt2-coral); stroke-width: 2.4; stroke-linecap: round; }
 .dt2-wb-curve-more { stroke: var(--n); }
 
+/* 先猜再讲：橙色是学习者的，蓝色是真的 */
+.dt2-wb-figure, .dt2-wb-bars { --mine: #f59a23; } body[data-ds-dark-theme] :is(.dt2-wb-figure, .dt2-wb-bars) { --mine: #ffb84d; }
+.dt2-wb-turn { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; font-family: var(--dsw-font-family, system-ui); font-size: 14px; animation: dt2-unfold 260ms var(--dt2-out); }
+.dt2-wb-invite { margin: 0; max-width: 34em; font-size: 15.5px; font-weight: 600; line-height: 1.6; text-align: center; text-wrap: balance; }
+.dt2-wb-turn-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dt2-wb-turn[data-dt2-wb-turn="choose"] .dt2-btn { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); } .dt2-wb-turn[data-dt2-wb-turn="choose"] .dt2-btn:hover { background: var(--dt2-tint-line); }
+.dt2-wb-always { display: inline-flex; align-items: center; gap: 7px; color: var(--dt2-muted); font-size: 13px; cursor: pointer; } .dt2-wb-always input { margin: 0; accent-color: var(--dt2-fill); }
+.dt2-wb-turn-note { gap: 4px; } .dt2-wb-turn-note p { margin: 0; line-height: 1.6; text-align: center; text-wrap: pretty; }
+.dt2-wb-turn-note b { margin-right: 8px; padding: 2px 8px; border-radius: 7px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dt2-wb-mine { fill: none; stroke: var(--mine); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; } .dt2-wb-gap { fill: var(--mine); fill-opacity: 0.16; }
+.dt2-wb-mine-dot { fill: var(--mine); stroke: var(--dt2-raised); stroke-width: 3; } .dt2-wb-draw[data-live] .dt2-wb-mine-dot { animation: dt2-dot 1500ms var(--dt2-inout) 4; }
+@keyframes dt2-dot { 0%, 100% { stroke: var(--dt2-raised); stroke-width: 3; } 50% { stroke: color-mix(in srgb, var(--mine) 38%, transparent); stroke-width: 12; } }
+.dt2-wb-figure .dt2-wb-mine-label { fill: var(--dt2-amber-ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 5px; }
+.dt2-wb-figure .dt2-wb-draw-hint { text-anchor: middle; fill: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13.5px; pointer-events: none; }
+.dt2-wb-draw rect { fill: transparent; cursor: crosshair; touch-action: none; outline: none; } .dt2-wb-draw rect:focus-visible { stroke: var(--dt2-accent); stroke-width: 2; }
+
 /* 推导、表格、条形图、时间线 */
 .dt2-wb-derive, .dt2-wb-timeline, .dt2-wb-bars ul { margin: 0; padding: 0; list-style: none; }
 .dt2-wb-derive { display: flex; flex-direction: column; gap: 6px; }
@@ -154,7 +170,12 @@ export const BOARD_STYLES = `
 .dt2-wb-bars ul { display: grid; grid-template-columns: fit-content(38%) minmax(0, 1fr); gap: 10px 14px; } .dt2-wb-bars li { display: contents; }
 .dt2-wb-bars li > span { align-self: center; line-height: 1.4; } .dt2-wb-bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 92px; }
 .dt2-wb-bar-track > i { flex: none; height: 22px; min-width: 3px; border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--dt2-accent) 52%, var(--dt2-raised)); } .dt2-wb-bar-track > i[data-most] { background: var(--dt2-accent); }
-.dt2-wb-bar-track > b { flex: none; font-size: 0.9em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt2-wb-bar-track { position: relative; } .dt2-wb-bar-track > i[data-mine] { background: color-mix(in srgb, var(--mine) 60%, var(--dt2-raised)); min-width: 0; }
+.dt2-wb-bar-room { position: absolute; left: 0; right: 92px; top: -5px; bottom: -5px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--dt2-line); cursor: ew-resize; touch-action: none; outline: none; } .dt2-wb-bar-room:focus-visible { box-shadow: 0 0 0 2px var(--dt2-accent); }
+.dt2-wb-bar-room > u { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; border-radius: 99px; background: var(--mine); box-shadow: 0 0 0 2px var(--dt2-raised), var(--dt2-lift-1); }
+.dt2-wb-bar-was { box-shadow: none; pointer-events: none; } .dt2-wb-bar-was > u { width: 4px; margin-left: -2px; }
+.dt2-wb-bars-hint { margin: 0 0 10px; color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13.5px; }
+.dt2-wb-bar-track > b { position: relative; z-index: 1; flex: none; pointer-events: none; font-size: 0.9em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt2-wb-timeline { position: relative; } .dt2-wb-timeline::before { content: ''; position: absolute; left: 6px; top: 14px; bottom: 18px; width: 2px; border-radius: 2px; background: var(--dt2-tint-line); }
 .dt2-wb-timeline > li { position: relative; display: grid; gap: 1px; padding: 0 0 16px 30px; line-height: 1.55; } .dt2-wb-timeline > li::before { content: ''; position: absolute; left: 0; top: 5px; width: 14px; height: 14px; border-radius: 50%; corner-shape: round; background: var(--n); box-shadow: 0 0 0 4px var(--dt2-board); }
 .dt2-wb-timeline b { color: color-mix(in srgb, var(--n) 82%, var(--dt2-text)); font-size: 0.9em; font-variant-numeric: tabular-nums; }

@@ -5,6 +5,8 @@
 import { compileExpr } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
+import { checkGuess, inviteOf } from './guess.js'
+import type { GuessAction } from './guess.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
 import type { Action, Segment, SegmentKind, Step } from './types.js'
@@ -200,12 +202,18 @@ export function checkSteps(input: CheckInput): Issue[] {
   const issues: Issue[] = []
   const known = new Map(onBoard)
   const planes = planesOf(drawn ?? [...onBoard.values()])
+  let guessed = false
   steps.forEach(({ say, do: action }, index) => {
     const step = index + 1
     if (/[$\\`]|\*\*/.test(say)) issues.push({ step, message: 'say is read aloud: write plain spoken words, no $, \\, ` or **' })
     if (!action) return
     if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
       issues.push({ step, message: 'ask must be the final step of a lesson part' })
+    }
+    if (inviteOf(action) !== undefined) {
+      const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed })
+      if (problem !== null) issues.push({ step, message: problem })
+      guessed = true
     }
     const found = checkAction(action, known, input, planes)
     noteVector(planes, action)
@@ -228,6 +236,7 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
   const kept: Step[] = []
   const known = new Map(input.onBoard)
   const planes = planesOf(input.drawn ?? [...input.onBoard.values()])
+  let guessed = false
   input.steps.forEach((step, index) => {
     const say = step.say.replace(/[$\\`]|\*\*/g, '').trim()
     let action = step.do
@@ -235,6 +244,11 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
     if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
       dropped.push(index + 1)
       action = undefined
+    }
+    // 先猜这件事放错了地方，就不猜，图照画
+    if (inviteOf(action) !== undefined) {
+      if (checkGuess(action as GuessAction, { lesson: input.kind === 'lesson', index: kept.length, used: guessed }) === null) guessed = true
+      else action = { ...(action as GuessAction), guess: undefined }
     }
     if (action) noteVector(planes, action)
     if (action && 'id' in action) known.set(action.id, action)

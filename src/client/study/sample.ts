@@ -8,7 +8,7 @@ import type { LectureApi, StateReply } from '../lecture/api.js'
 
 export const SAMPLE_SESSION = 'sample'
 /** 讲到这一步时，底栏的「举手提问」亮一下。 */
-export const HAND_STEP = `${SAMPLE_SESSION}-1:5`
+export const HAND_STEP = `${SAMPLE_SESSION}-1:6`
 
 interface Script {
   readonly topic: string
@@ -24,9 +24,10 @@ const zh: Script = {
   topic: '学过的东西，怎么才记得住',
   title: '学过的东西，去哪了？',
   steps: [
-    { say: '你好，我是你的导师。我一边讲，一边写在这块白板上。先看这条线，它画的是学完一样东西以后，你还记得多少。', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '还记得多少（示意图）' } },
-    { say: '刚学完那一阵，掉得最快。', do: { type: 'point', target: 'memory', x: 0.8, label: '掉得最快' } },
-    { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '0.55 + 0.45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
+    { say: '你好，我是你的导师。我一边讲，一边写在这块白板上。', do: { type: 'write', id: 'ask', text: '- 今天记住 **100 个**单词\n- 之后一次也不复习' } },
+    { say: '刚学完那一阵忘得最快，后面就慢下来了。', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '还记得几个（横轴是天数，示意图）', guess: '往后六天，你觉得还能记得几个？先画画看。' } },
+    { say: '看这里，不到一天，就忘掉了一大截。', do: { type: 'point', target: 'memory', x: 0.8, label: '掉得最快' } },
+    { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
     { say: '听的时候有哪里不明白，就点下面的「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
@@ -58,9 +59,10 @@ const en: Script = {
   topic: 'How to remember what you learn',
   title: 'Where does it all go?',
   steps: [
-    { say: 'Hi, I am your tutor. I talk while I write on this board. This line shows how much you still remember after learning something.', do: { type: 'plot', id: 'memory', fn: '0.25 + 0.75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'What you remember (sketch)' } },
-    { say: 'It drops fastest right after you finish.', do: { type: 'point', target: 'memory', x: 0.8, label: 'Fastest drop' } },
-    { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '0.55 + 0.45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
+    { say: 'Hi, I am your tutor. I talk while I write on this board.', do: { type: 'write', id: 'ask', text: '- You learn **100 words** today\n- You never review them' } },
+    { say: 'Most of the forgetting happens right after you learn. Then it slows down.', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'Words you still know, by day (sketch)', guess: 'How many will you still know over the next six days? Try drawing it.' } },
+    { say: 'Look here. Less than a day later, a good part is already gone.', do: { type: 'point', target: 'memory', x: 0.8, label: 'Fastest drop' } },
+    { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
     { say: 'If something is unclear, press Raise hand below, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
@@ -93,10 +95,10 @@ const at = '2026-01-01T00:00:00.000Z'
 const segment = (seq: number, kind: Segment['kind'], title: string, steps: readonly Step[], extra: Partial<Segment> = {}): Segment =>
   ({ v: 1, id: `${SAMPLE_SESSION}-${seq}`, sessionId: SAMPLE_SESSION, seq, kind, title, steps: [...steps], createdAt: at, ...extra })
 
-/** 主页小窗里循环放的那几步，不带提问。 */
+/** 主页小窗里循环放的那几步：从那条线开始，不带提问。 */
 export function samplePreview(locale: Locale): Segment[] {
   const { title, steps } = scriptOf(locale)
-  return [segment(1, 'lesson', title, steps.slice(0, 5), { last: true })]
+  return [segment(1, 'lesson', title, steps.slice(1, 6), { last: true })]
 }
 
 /** 学习者自己打的字要写上白板：去掉会被当成格式的记号，太长就截断。 */
@@ -117,6 +119,7 @@ export function sampleApi(locale: Locale, thinkMs = 700): LectureApi {
     state: async () => now(),
     start: async () => now(),
     more: async () => now(),
+    guess: async () => now(),
     cursor: async (cursor) => { view = { ...view, lecture: { ...view.lecture, cursor } }; return now() },
     anchor: async (id, anchor) => { change(id, { anchor }); return now() },
     question: async (text) => {

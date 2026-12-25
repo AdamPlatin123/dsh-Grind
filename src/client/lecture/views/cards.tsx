@@ -1,4 +1,4 @@
-/** 几样小的板书：一步步推导、表格和矩阵、条形图、时间线。 */
+/** 几样小的板书：一步步推导、表格和矩阵、时间线。 */
 import type { ReactNode } from 'react'
 
 import { bareTex, plainMath } from '../../../model/lecture/ink.js'
@@ -60,28 +60,6 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
         </tbody>
       </table>
       {label && <figcaption>{plainMath(label)}</figcaption>}
-    </figure>
-  )
-}
-
-export function BarsCard({ item, player }: CardProps<'bars'>): ReactNode {
-  const { items, unit = '', label } = item.action
-  const p = useProgress(player, item.beat) * items.length
-  const most = Math.max(...items.map(({ value }) => value), 1e-9)
-  return (
-    <figure className="dt2-wb-bars">
-      {label && <figcaption>{plainMath(label)}</figcaption>}
-      <ul>
-        {items.map((one, i) => {
-          const part = ease(clamp01(p - i * 0.7))
-          return (
-            <li key={i}>
-              <span>{plainMath(one.label)}</span>
-              <span className="dt2-wb-bar-track"><i data-most={one.value === most ? '' : undefined} style={{ width: `${(one.value / most) * 100 * part}%` }} /><b style={{ opacity: part }}>{Number(one.value.toFixed(2)).toLocaleString('en')}{unit}</b></span>
-            </li>
-          )
-        })}
-      </ul>
     </figure>
   )
 }

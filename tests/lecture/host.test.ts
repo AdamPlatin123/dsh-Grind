@@ -108,6 +108,21 @@ describe('宿主端', () => {
     await call('/start', start)
     expect((await call('/start', start)).status).toBe(409)
   })
+  it('先猜的那一笔：对得上图才记，记过一次不再改，不为这个叫导师', async () => {
+    const { call, teach, woken } = await host()
+    await call('/start', start)
+    const { part } = await teach(LESSON[1])
+    const at = { sessionId: 'sess-1', segmentId: String(part), target: 'loss' }
+    const guess = Array.from({ length: 41 }, (_, i) => 10 - i / 5)
+    const before = woken.length
+    expect((await call('/guess', { ...at, guess: [1, 2, 3] })).status).toBe(400)
+    expect((await call('/guess', { ...at, target: 'nope', guess })).status).toBe(400)
+    expect((await call('/guess', { ...at, segmentId: 's99', guess })).status).toBe(404)
+    expect((await call('/guess', { ...at, guess: 'x' })).status).toBe(400)
+    expect((await call('/guess', { ...at, guess })).body.view.segments[0]!.guesses).toEqual({ loss: guess })
+    expect((await call('/guess', { ...at, guess: null })).body.view.segments[0]!.guesses).toEqual({ loss: guess })
+    expect(woken).toHaveLength(before)
+  })
   it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)

@@ -103,11 +103,15 @@ describe('界面', () => {
     expect(document.querySelector('[data-dt2-photo="ready"] img')!.getAttribute('src')).toBe(photo.src)
     expect(document.querySelector('.dt2-wb-photo small')!.textContent).toBe('Ann · CC0 · 出处')
     expect(document.querySelector('[data-dt2-wb-act="interrupt"]')).toBeNull()
+    // 收到文件的人也能先猜，这里选直接听
+    let offered = 0
     for (let i = 0; i < 120 && !document.querySelector('[data-dt2-wb-end]'); i += 1) {
-      const next = ['.dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-choice', '[data-dt2-wb-act="skip-ask"]', '[data-dt2-wb-act="next-part"]', '[data-dt2-wb-act="skip"]', '[data-dt2-wb-act="play"]'].find((one) => document.querySelector(one))
+      const next = ['.dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-choice', '[data-dt2-wb-act="just-listen"]', '[data-dt2-wb-act="skip-ask"]', '[data-dt2-wb-act="next-part"]', '[data-dt2-wb-act="skip"]', '[data-dt2-wb-act="play"]'].find((one) => document.querySelector(one))
+      if (next?.includes('just-listen')) offered += 1
       if (next) await press(next)
       else await settle(20)
     }
+    expect(offered).toBe(1)
     expect(document.querySelector('[data-dt2-wb-end]')!.textContent).toContain(`一共讲了 ${lesson.parts.length} 段`)
     expect(document.querySelector('[data-dt2-wb-end] [data-dt2-wb-act="share"]')).toBeNull()
     // 后面还有的那几题才提醒

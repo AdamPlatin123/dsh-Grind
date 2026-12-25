@@ -13,7 +13,8 @@ export interface DiagramEdge { from: string; to: string; label?: string | undefi
 export interface DiagramAction { type: 'diagram'; id: string; nodes: DiagramNode[]; edges: DiagramEdge[] }
 export interface SendAction { type: 'send'; target: string; from: string; to: string; label: string }
 export interface SetAction { type: 'set'; target: string; node: string; value: string }
-export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number; xMax: number; label?: string | undefined }
+/** `guess`：画之前先让学习者猜，这是导师说的那句邀请。猜不猜由学习者自己选（`guess.ts`）。 */
+export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number; xMax: number; label?: string | undefined; guess?: string | undefined }
 /** `tangent`：点上带一条切线，滑动时跟着转。 */
 export interface PointAction { type: 'point'; target: string; x: number; label?: string | undefined; tangent?: boolean | undefined }
 /** 在同一张图上再画一条曲线。 */
@@ -49,7 +50,7 @@ export interface LightAction { type: 'light'; target: string; row?: number | und
 /** 改写一行里的几格，从 `col` 开始，不写就从第一格开始。 */
 export interface FillAction { type: 'fill'; target: string; row: number; col?: number | undefined; values: string[] }
 
-export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined }
+export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined; guess?: string | undefined }
 export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
 /** 贴一张真实的图片。`pick` 是导师从搜到的图里挑的那一张，图存在本机（`host/lecture/pictures.ts`）。 */
 export interface PictureAction { type: 'picture'; id: string; pick: string; label?: string | undefined }
@@ -68,6 +69,8 @@ export type Action =
 export interface Step { say: string; do?: Action | undefined }
 
 export type Locale = 'zh' | 'en'
+/** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长。null 是选了直接听。 */
+export type Guess = readonly number[] | null
 export type SegmentKind = 'lesson' | 'answer'
 
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
@@ -91,6 +94,8 @@ export interface Segment {
   anchor?: string | undefined
   /** 学习者对这一段提问的回答，null 表示跳过。 */
   reply?: string | null | undefined
+  /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
+  guesses?: Record<string, number[] | null> | undefined
   /** 作答那一刻最新一段的序号。之后再有新的段落，就算导师回应过了。 */
   repliedAfter?: number | undefined
   createdAt: string

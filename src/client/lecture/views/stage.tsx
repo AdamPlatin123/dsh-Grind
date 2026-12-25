@@ -2,6 +2,7 @@
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
+import { verdictText } from '../../../model/lecture/guess.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
@@ -109,7 +110,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
-  const { voice: choice } = useBoardPrefs()
+  const { voice: choice, trying } = useBoardPrefs()
+  /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
+  const spoken = useRef(locale)
   const tickets = useRef({ next: 0, applied: 0 })
 
   /** 请求可能乱序返回，只认更晚发出的那一次。 */
@@ -131,12 +134,16 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     // 进度没报上去不影响听课，下一步会再报
     onCursor: (cursor) => { run(() => api.cursor(cursor)).catch(() => undefined) },
     onAnchor: (id, anchor) => { run(() => api.anchor(id, anchor)).catch(() => undefined) },
+    // 没记上也不影响这一次，只是下回打开会再问
+    onGuess: (id, target, guess) => { run(() => api.guess(id, target, guess)).catch(() => undefined) },
+    verdict: (action, guess) => verdictText(action, guess, spoken.current),
     onVoiceFail: () => { voice.current = voice.current && { ...voice.current, voice: undefined }; setNotice(copy.noVoice) },
   }), [api, copy.noVoice, run])
   useEffect(() => {
     player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
     return () => player.dispose()
   }, [player])
+  useEffect(() => player.setOffer(trying !== 'listen'), [player, trying])
   // 语音列表来晚了：把「没有语音」的结论作废，下次点播放时重新找
   useEffect(() => warmVoices(() => { if (voice.current && !voice.current.voice) voice.current = null }), [])
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
@@ -152,6 +159,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [refresh, running, reply?.view === null])
 
   const lecture = reply?.view
+  spoken.current = lecture?.lecture.locale ?? locale
   useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
   useClock(player, view.phase === 'playing')
 
@@ -161,15 +169,14 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     if (await act(() => api.question(text))) setQuestion('sent')
     else { player.asked(false); setQuestion('typing') }
   }
+  /** 板上的按钮替学习者举手问一句，不用再打开输入框。 */
+  const askFor = (text: string): void => { player.interrupt(); setQuestion('sent'); void send(text) }
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
   const canAsk = ask !== null && view.active >= 0
   useEffect(() => {
     if (!canAsk) return
-    player.interrupt()
-    // 话已经替学习者说了，不用再给一个空的输入框
-    setQuestion('sent')
-    void send(ask)
+    askFor(ask)
     onAsked?.()
   }, [canAsk])
 
@@ -257,7 +264,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   return (
     <div className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} />
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : askFor} />
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}

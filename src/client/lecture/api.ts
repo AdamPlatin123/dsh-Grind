@@ -1,5 +1,5 @@
 /** 界面和宿主端之间的接口。 */
-import type { Cursor, LectureView, Locale } from '../../model/lecture/types.js'
+import type { Cursor, Guess, LectureView, Locale } from '../../model/lecture/types.js'
 import { post, request } from '../request.js'
 
 export interface StateReply { readonly view: LectureView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
@@ -8,6 +8,7 @@ export interface LectureApi {
   start(input: { topic: string; background?: string; locale: Locale }): Promise<StateReply>
   cursor(cursor: Cursor): Promise<StateReply>
   anchor(segmentId: string, anchor: string): Promise<StateReply>
+  guess(segmentId: string, target: string, guess: Guess): Promise<StateReply>
   reply(segmentId: string, text: string | null): Promise<StateReply>
   question(text: string): Promise<StateReply>
   more(): Promise<StateReply>
@@ -22,6 +23,7 @@ export function httpApi(sessionId: string): LectureApi {
     start: (input) => call('/start', { sessionId, ...input }),
     cursor: (cursor) => call('/cursor', { sessionId, cursor }),
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
+    guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
     question: (text) => call('/question', { sessionId, text }),
     more: () => call('/continue', { sessionId }),

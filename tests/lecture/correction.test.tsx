@@ -99,7 +99,7 @@ describe('举手面板', () => {
   const open = async (question: (text: string) => Promise<void>): Promise<(next: LectureView) => Promise<void>> => {
     let view = lecture([lesson])
     const now = async () => ({ view, tutorRunning: true })
-    const api = { state: now, start: now, more: now, cursor: now, anchor: now, reply: now, question: async (text: string) => { await question(text); return now() } } as unknown as LectureApi
+    const api = { state: now, start: now, more: now, cursor: now, anchor: now, guess: now, reply: now, question: async (text: string) => { await question(text); return now() } } as unknown as LectureApi
     const draw = async (signal: number): Promise<void> => { await act(async () => { root.render(<Stage api={api} signal={signal} />) }); await settle(20) }
     await draw(0)
     await press('[data-dt2-wb-act="interrupt"]')

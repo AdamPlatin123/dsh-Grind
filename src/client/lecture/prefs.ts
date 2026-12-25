@@ -50,10 +50,13 @@ export function familyOf(font: string): string {
   return `"${cleanName(font)}", ${LOCAL.find(({ name }) => name === font)?.fallback ?? SONG}`
 }
 
+/** 遇到能先猜的图：每次问、总是先试、总是直接听。 */
+export type Trying = 'ask' | 'try' | 'listen'
+export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
 /** `voice`：空着是自动挑电脑自带的；`system:名字` 或 `deepseek:音色` 是自己选的。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string }
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '' }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask' }
 
 function stored(): BoardPrefs {
   try {
@@ -62,6 +65,7 @@ function stored(): BoardPrefs {
       font: typeof saved.font === 'string' && cleanName(saved.font) ? cleanName(saved.font) : DEFAULTS.font,
       size: SIZES.find((size) => size === saved.size) ?? DEFAULTS.size,
       voice: typeof saved.voice === 'string' && /^(system|deepseek):./.test(saved.voice) ? saved.voice.slice(0, 120) : DEFAULTS.voice,
+      trying: TRYING.find((one) => one === saved.trying) ?? DEFAULTS.trying,
     }
   } catch { return DEFAULTS }
 }

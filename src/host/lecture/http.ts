@@ -31,6 +31,7 @@ const Start = Session.extend({ topic: z.string().trim().min(1).max(300), backgro
 const SetCursor = Session.extend({ cursor: CursorSchema })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
+const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 const Question = Session.extend({ text: z.string().trim().min(1).max(2000) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -79,6 +80,11 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
     '/anchor': async (body, res) => {
       const { sessionId, segmentId, anchor } = Anchor.parse(body)
       answer(res, await store.setAnchor(sessionId, segmentId, anchor))
+    },
+    // 只记下来，不叫导师：差在哪程序已经说了，导师备后面的课时看得到
+    '/guess': async (body, res) => {
+      const { sessionId, segmentId, target, guess } = MakeGuess.parse(body)
+      answer(res, await store.setGuess(sessionId, segmentId, target, guess))
     },
     '/reply': async (body, res) => {
       const { sessionId, segmentId, text } = Reply.parse(body)

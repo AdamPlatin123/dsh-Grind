@@ -13,6 +13,8 @@ const vectorFields = {
   combo: z.array(z.strictObject({ of: Id, by: z.number().min(-20).max(20) })).min(1).max(3).optional(),
   from: Id.optional(), as: z.enum(['arrow', 'point']).optional(), label: Label.optional(),
 }
+/** 请学习者先猜的一句话，会念出来。 */
+const Invite = z.string().trim().min(1).max(90)
 const Cell = z.string().trim().max(60)
 /** 行号、列号，从 1 数起。 */
 const Nth = z.number().int().min(1).max(12)
@@ -29,7 +31,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('send'), target: Id, from: Id, to: Id, label: z.string().trim().min(1).max(24) }),
   z.strictObject({ type: z.literal('set'), target: Id, node: Id, value: Value }),
-  z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), label: Label.optional(), tangent: z.boolean().optional() }),
   z.strictObject({ type: z.literal('curve'), target: Id, fn: z.string().min(1).max(120), label: Label.optional() }),
   z.strictObject({ type: z.literal('area'), target: Id, from: z.number(), to: z.number(), label: Label.optional() }),
@@ -39,7 +41,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('table'), id: Id, rows: z.array(z.array(Cell).min(1).max(8)).min(1).max(9), style: z.enum(['table', 'matrix', 'augmented']).optional(), label: Label.optional() }),
   z.strictObject({ type: z.literal('light'), target: Id, row: Nth.optional(), col: Nth.optional() }),
   z.strictObject({ type: z.literal('fill'), target: Id, row: Nth, col: Nth.optional(), values: z.array(Cell).min(1).max(8) }),
-  z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('bars'), id: Id, items: z.array(z.strictObject({ label: Label, value: z.number() })).min(2).max(8), unit: z.string().trim().max(12).optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('timeline'), id: Id, events: z.array(z.strictObject({ when: z.string().trim().min(1).max(20), what: z.string().trim().min(1).max(80) })).min(2).max(8) }),
   z.strictObject({ type: z.literal('picture'), id: Id, pick: z.string().regex(PICK, 'must be a pick returned by whiteboard_pictures'), label: Label.optional() }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional() }),
@@ -74,5 +76,5 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), createdAt: z.string(),
+  anchor: z.string().max(160).optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

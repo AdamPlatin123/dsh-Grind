@@ -84,6 +84,26 @@ try {
   const before = { asked: (await records()).length, hash: await page.eval(() => location.href) }
   await click('[data-dt2-action="sample"]')
   await waitFor('[data-dt2-root="sample"] .dt2-wb-caption', '试听课开讲')
+  // 第一张图先自己画：选「我先试试」，用鼠标从起点拖一条直线到头，再看真的
+  for (let i = 0; i < 6 && !(await $('[data-dt2-wb-turn]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
+  await sleep(500)
+  check('先猜再讲：两个选择摆着，真的那条线还没露出来', Boolean(await $('[data-dt2-wb-act="try-first"]')) && Boolean(await $('[data-dt2-wb-act="just-listen"]')) && await page.eval(() => !document.querySelector('.dt2-wb-curve')?.getAttribute('d')))
+  await shot('01a-guess-choose')
+  await click('[data-dt2-wb-act="try-first"]')
+  await sleep(300)
+  const pad = await page.eval(() => { const [area, dot] = ['.dt2-wb-draw rect', '.dt2-wb-mine-dot'].map((sel) => document.querySelector(sel).getBoundingClientRect()); return { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, right: area.right - 14, bottom: area.bottom - 40 } })
+  const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  await mouse('mousePressed', pad.x, pad.y)
+  for (let i = 1; i <= 12; i += 1) await mouse('mouseMoved', pad.x + ((pad.right - pad.x) * i) / 12, pad.y + ((pad.bottom - pad.y) * i) / 12)
+  await mouse('mouseReleased', pad.right, pad.bottom)
+  await sleep(300)
+  await shot('01a-guess-drawn')
+  await click('[data-dt2-wb-act="reveal"]')
+  await until(() => page.eval(() => document.querySelector('.dt2-wb-turn-note')?.textContent), '画完以后那句话', signal, 10_000)
+  await sleep(400)
+  const verdict = await page.eval(() => ({ said: document.querySelector('.dt2-wb-turn-note').textContent, mine: document.querySelectorAll('.dt2-wb-mine').length, real: Boolean(document.querySelector('.dt2-wb-curve').getAttribute('d')) }))
+  check('先猜再讲：真的叠上来，自己那条还在，说清楚差在哪', verdict.said.includes('先快后慢') && verdict.mine === 1 && verdict.real, verdict.said)
+  await shot('01a-guess-real')
   for (let i = 0; i < 10 && !(await $('[data-dt2-wb-act="interrupt"][data-hint]')); i += 1) { await sleep(500); await click('[data-dt2-wb-act="skip"]') }
   await sleep(600)
   check('试听课：讲到举手时，按钮亮起来', await page.eval(() => Boolean(document.querySelector('[data-dt2-wb-act="interrupt"][data-hint]'))))
@@ -97,7 +117,7 @@ try {
   await click('[data-dt2-wb-act="resume"]')
   for (let i = 0; i < 8 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(400); if (await $('[data-dt2-wb-act="skip"]')) await click('[data-dt2-wb-act="skip"]') }
   await page.eval(() => document.querySelectorAll('[data-dt2-wb-ask="open"] button')[1].click())
-  for (let i = 0; i < 20 && !(await $('[data-dt2-wb-end="sample"]')); i += 1) { await sleep(500); for (const act of ['next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]`)) { await click(`[data-dt2-wb-act="${act}"]`); break } }
+  for (let i = 0; i < 20 && !(await $('[data-dt2-wb-end="sample"]')); i += 1) { await sleep(500); for (const act of ['just-listen', 'next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]`)) { await click(`[data-dt2-wb-act="${act}"]`); break } }
   await sleep(1200)
   await shot('01c-sample-end')
   await click('[data-dt2-wb-act="sample-done"]')
@@ -110,7 +130,7 @@ try {
   const listen = async () => {
     await waitFor('[data-dt2-wb-act="play"]', '这一节备好了', 30_000)
     await click('[data-dt2-wb-act="play"]')
-    for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await step('skip-ask', 'next-part', 'skip') }
+    for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await step('just-listen', 'skip-ask', 'next-part', 'skip') }
     await waitFor('[data-dt2-wb-end]', '这一节讲完')
   }
   const takeQuiz = async () => {
@@ -218,9 +238,11 @@ try {
   const crossed = await page.eval(() => ({ words: document.querySelectorAll('.dt2-wb-note .dt2-wb-stroke').length, whole: document.querySelectorAll('[data-crossed]').length, tag: document.querySelector('[data-fix] .dt2-wb-tag')?.textContent }))
   check('上课：说讲错了，错的划掉、写上对的', crossed.words >= 1 && crossed.whole === 1 && crossed.tag === '导师的更正', JSON.stringify(crossed))
   await step('skip'); await sleep(300); await step('resume')
-  await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await step('resume', 'skip-ask', 'next-part', 'skip', 'play') } })
+  await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await step('just-listen', 'resume', 'skip-ask', 'next-part', 'skip', 'play') } })
   await waitFor('[data-dt2-wb-end]', '第一节讲完')
   await until(async () => (await state()).lessons[0].quiz, '小测已经出好', signal, 30_000)
+  const guesses = await page.eval(async () => Object.assign({}, ...(await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession)}`)).json()).view.segments.map((s) => s.guesses ?? {})))
+  check('先猜再讲：课上选了「直接听」，记下来了，不会再问', JSON.stringify(guesses) === '{"loss":null}', JSON.stringify(guesses))
   check('讲完：还没测，不算上完', (await state()).lessons[0].taught && !(await state()).lessons[0].done)
   const big = await page.eval(() => [...document.querySelectorAll('.dt2-wb-math math')].map((el) => parseFloat(getComputedStyle(el).fontSize)).filter((px) => px > 21))
   check('白板：公式没有被宿主的样式放大', big.length === 0 && Boolean(await $('.dt2-wb-math math')), big.join())
@@ -430,7 +452,7 @@ try {
   await click('[data-dt2-wb-act="play"]')
   for (let i = 0; i < 60 && !(await $('[data-dt2-wb-end]')); i += 1) {
     await sleep(300)
-    for (const act of ['skip-ask', 'next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]:not(:disabled)`)) { await click(`[data-dt2-wb-act="${act}"]`); break }
+    for (const act of ['just-listen', 'skip-ask', 'next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]:not(:disabled)`)) { await click(`[data-dt2-wb-act="${act}"]`); break }
   }
   await sleep(800)
   await shot('33-teach-end')

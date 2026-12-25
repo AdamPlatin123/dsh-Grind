@@ -52,8 +52,8 @@ export function lecture(kind: string): LectureView {
     case 'mid': return { lecture: { ...base, cursor: at('seg-1', 4) }, segments: [segment(first!, 1)] }
     case 'ask': return { lecture: { ...base, cursor: at('seg-1', 6) }, segments: [segment(first!, 1)] }
     case 'answer': return { lecture: { ...base, cursor: at('seg-2', 1) }, segments: [segment(first!, 1, { reply: '每个数都要在总线上来回一趟', repliedAfter: 1 }), segment(ANSWER as Part, 2, { anchor: 'seg-1:6' }), segment(second!, 3)] }
-    case 'plot': return { lecture: { ...base, cursor: at('seg-2', 3) }, segments: [segment(first!, 1, { reply: null, repliedAfter: 1 }), segment(second!, 2)] }
-    default: return { lecture: { ...base, cursor: at('seg-2', 5) }, segments: [segment(first!, 1, { reply: '每个数都要在总线上来回一趟', repliedAfter: 1 }), segment(second!, 2)] }
+    case 'plot': return { lecture: { ...base, cursor: at('seg-2', 4) }, segments: [segment(first!, 1, { reply: null, repliedAfter: 1 }), segment(second!, 2)] }
+    default: return { lecture: { ...base, cursor: at('seg-2', 6) }, segments: [segment(first!, 1, { reply: '每个数都要在总线上来回一趟', repliedAfter: 1 }), segment(second!, 2)] }
   }
 }
 

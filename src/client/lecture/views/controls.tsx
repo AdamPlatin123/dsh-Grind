@@ -7,7 +7,7 @@ import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
-import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, useBoardPrefs } from '../prefs.js'
+import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { VoicePick } from './voices.js'
@@ -78,6 +78,7 @@ function Photos(): ReactNode {
 export function Tune({ player, view, sound, locale, onSound, shared = false }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound' | 'shared'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
+  const { trying } = useBoardPrefs()
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!open) return undefined
@@ -107,6 +108,11 @@ export function Tune({ player, view, sound, locale, onSound, shared = false }: P
           <div className="dt2-wb-pop-row">{copy.speed}
             <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
           </div>
+          <div className="dt2-wb-pop-row">{copy.trying}
+            <div className="dt2-seg" data-of="3" data-at={TRYING.indexOf(trying)}>
+              {TRYING.map((way) => <button key={way} type="button" className="dt2-seg-item" aria-pressed={trying === way} data-dt2-trying={way} onClick={() => setBoardPrefs({ trying: way })}>{copy.tryings[way]}</button>)}
+            </div>
+          </div>
           <Type />
           {!shared && <Photos />}
         </div>
@@ -131,7 +137,7 @@ export function Controls(props: ControlsProps): ReactNode {
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
     if (phase === 'answered') return <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
-    if (phase === 'asking' || phase === 'done' || waitingNext) return null
+    if (phase === 'asking' || phase === 'guessing' || phase === 'done' || waitingNext) return null
     if (phase === 'part-end') {
       return view.hasNext
         ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}<Icon name="forward" /></button>
@@ -147,7 +153,7 @@ export function Controls(props: ControlsProps): ReactNode {
     )
   }
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
+    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
 
   return (
     <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>

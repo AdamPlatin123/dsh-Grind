@@ -8,7 +8,8 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
-import type { Cursor, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
+import { guessFits, inviteOf } from '../../model/lecture/guess.js'
+import type { Cursor, Guess, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
 const domainDef = defineDomain({
@@ -126,6 +127,15 @@ export class LectureStore {
       // 只能接在更早的段落后面，不会绕成圈
       if (!host || host.seq >= segment.seq) throw new LectureError('invalid-input', 'the anchor must be an earlier step')
       return segment.anchor === undefined ? { anchor } : {}
+    })
+  }
+
+  /** 先猜的那一笔，或者选了直接听。记过一次就不再改。 */
+  setGuess(sessionId: string, id: string, target: string, guess: Guess): Promise<LectureView> {
+    return this.#patchSegment(sessionId, id, ({ steps, guesses = {} }) => {
+      const action = steps.find(({ do: one }) => one && 'id' in one && one.id === target)?.do
+      if (inviteOf(action) === undefined || (guess !== null && !guessFits(action, guess))) throw new LectureError('invalid-input', 'nothing to guess there')
+      return target in guesses ? {} : { guesses: { ...guesses, [target]: guess && [...guess] } }
     })
   }
 

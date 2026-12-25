@@ -11,8 +11,10 @@ import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { AskCard } from './ask.js'
-import { BarsCard, DeriveCard, TableCard, TimelineCard } from './cards.js'
+import { BarsCard } from './bars.js'
+import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
+import type { Turn } from './guess.js'
 import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
 import { PictureCard } from './picture.js'
@@ -32,6 +34,8 @@ export interface BoardProps extends EndProps {
   /** 从这一段重新听。 */
   readonly onHear?: (segmentId: string) => void
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
+  /** 替学习者举手问一句。没有导师在的地方不给。 */
+  readonly onAsk?: ((text: string) => void) | undefined
 }
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
@@ -65,7 +69,7 @@ function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictur
   return { notes, pictures }
 }
 
-export function Board({ player, view, notice, plain, look = null, onHear, onReply, ...end }: BoardProps): ReactNode {
+export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -120,17 +124,18 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   }, [look, width])
 
   const lastGroup = groups.at(-1)?.segmentId
+  const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
   const card = (item: Item, room: number): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
     const width = Math.floor(room / figure)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
-      case 'plot': return <PlotCard item={item} player={player} width={width} />
+      case 'plot': return <PlotCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'plane': return <PlaneCard item={item} player={player} width={width} />
       case 'derive': return <DeriveCard item={item} player={player} />
       case 'table': return <TableCard item={item} player={player} />
-      case 'bars': return <BarsCard item={item} player={player} />
+      case 'bars': return <BarsCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'timeline': return <TimelineCard item={item} player={player} />
       case 'picture': return <PictureCard item={item} player={player} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />

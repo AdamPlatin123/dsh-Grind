@@ -10,6 +10,8 @@ import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { follow } from './drag.js'
+import { blankDraft, DrawLayer, MineLayer, TurnBar, TurnNote, useTrying } from './guess.js'
+import type { Turn } from './guess.js'
 import { ease, useProgress } from './progress.js'
 
 interface Spot { readonly dx: number; readonly dy: number; readonly anchor: 'start' | 'middle' | 'end' }
@@ -79,12 +81,13 @@ function Area({ area, player, plot }: { readonly area: At<AreaAction>; readonly 
   )
 }
 
-export function PlotCard({ item, player, width }: { readonly item: Extract<Item, { kind: 'plot' }>; readonly player: LecturePlayer; readonly width: number }): ReactNode {
+export function PlotCard({ item, player, width, turn }: { readonly item: Extract<Item, { kind: 'plot' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn }): ReactNode {
   const copy = useText()
   const { action, points: moves, curves, areas, planned } = item
   // 这一段里会加的曲线先算进高低；后来几段加的接在后面
   const others = useMemo(() => [...planned, ...curves.map((curve) => curve.action).filter((curve) => !planned.includes(curve))], [planned, curves.length])
-  const plot = useMemo(() => layoutPlot(action, width, others.map(({ fn }) => fn)), [action, width, others])
+  const asked = turn.waiting || turn.guess !== undefined
+  const plot = useMemo(() => layoutPlot(action, width, others.map(({ fn }) => fn), asked), [action, width, others, asked])
   const drawn = useProgress(player, item.beat)
   const last = moves.at(-1)
   const sliding = ease(useProgress(player, last?.beat ?? -1))
@@ -93,6 +96,10 @@ export function PlotCard({ item, player, width }: { readonly item: Extract<Item,
   /** 自己拖到的位置。导师再动这个点时作废。 */
   const [mine, setMine] = useState<{ readonly key: number; readonly x: number } | null>(null)
   const held = mine?.key === moves.length ? mine.x : undefined
+
+  const [trying, start] = useTrying(turn)
+  const blank = useMemo(() => blankDraft(plot.fn(action.xMin)), [plot, action])
+  const [draft, setDraft] = useState(blank)
 
   const from = moves.at(-2)?.action.x ?? last?.action.x ?? 0
   const x = held ?? (last ? from + (last.action.x - from) * sliding : 0)
@@ -129,7 +136,7 @@ export function PlotCard({ item, player, width }: { readonly item: Extract<Item,
 
   return (
     <div className="dt2-wb-figure">
-      <svg ref={svg} className="dt2-wb-paper" width={plot.width} height={plot.height} role="group" aria-label={plainMath(action.label ?? action.fn)}>
+      <svg ref={svg} className="dt2-wb-paper" width={plot.width} height={plot.height} role="group" aria-label={plainMath(action.label ?? (turn.waiting ? copy.drawLabel : action.fn))}>
         {plot.yTicks.map((tick) => (
           <g key={`y${tick}`}><path className={tick === 0 ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${frame.left} ${plot.toY(tick)}H${frame.right}`} /><text className="dt2-wb-tick" x={frame.left - 8} y={plot.toY(tick) + 4} textAnchor="end">{short(tick)}</text></g>
         ))}
@@ -138,8 +145,10 @@ export function PlotCard({ item, player, width }: { readonly item: Extract<Item,
         ))}
         {areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} />)}
         {curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={curve.label ?? curve.fn} beat={beat} player={player} plot={plot} /> })}
+        {turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
         <path className="dt2-wb-curve" d={pathOf(plot.points, drawn)} />
-        {action.label && drawn === 1 && <text className="dt2-wb-plot-label" x={frame.left + 10} y={frame.top + 14}>{plainMath(action.label)}</text>}
+        {turn.waiting && <DrawLayer plot={plot} action={action} svg={svg} draft={draft} live={turn.live && trying} onChange={setDraft} />}
+        {action.label && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" x={frame.left + 10} y={frame.top + 14}>{plainMath(action.label)}</text>}
         {held === undefined && moves.slice(0, -1).map(({ action: { x: old }, beat }) => <circle key={beat} className="dt2-wb-ghost" cx={plot.toX(old)} cy={inside(plot.toY(plot.fn(old)))} r={4.5} />)}
         {dot && spot && (
           <g opacity={visible}>
@@ -151,6 +160,8 @@ export function PlotCard({ item, player, width }: { readonly item: Extract<Item,
           </g>
         )}
       </svg>
+      <TurnBar invite={action.guess} turn={turn} trying={trying} ready={draft.every((y) => y !== null)} touched={draft.some((y, i) => i > 0 && y !== null)} onStart={start} onReset={() => setDraft(blank)} onReveal={() => turn.decide(draft.map((y) => y ?? 0))} />
+      {drawn === 1 && <TurnNote action={action} turn={turn} label={copy.mineDrawn} />}
       {live && (
         <div className="dt2-wb-play">
           {slope !== undefined && Number.isFinite(slope) && <b>{copy.slope(short(slope))}</b>}
