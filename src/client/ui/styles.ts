@@ -139,6 +139,10 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 @keyframes dt2-speak { 0% { opacity: 1; } 45% { opacity: 0; } 70% { opacity: 1; } 88% { opacity: 0; } }
 @keyframes dt2-think { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
+/* 上课时的反应：冒出来一下，下边淡掉，不像被切了一刀 */
+.dt2-react { flex: none; display: block; width: auto; height: 104px; pointer-events: none; user-select: none; -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); transform-origin: 50% 100%; animation: dt2-pop-up 420ms var(--dt2-spring) both; }
+@keyframes dt2-pop-up { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
+
 /* 主题封面 */
 ${ART_CSS}
 .dt2-art { display: block; position: relative; overflow: hidden; background: linear-gradient(160deg, var(--dt2-art-0), var(--dt2-art-1)); }

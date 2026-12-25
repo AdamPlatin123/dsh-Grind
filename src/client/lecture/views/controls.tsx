@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
-import { TutorFace } from '../../ui/tutor.js'
+import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
@@ -138,6 +138,8 @@ export function Controls(props: ControlsProps): ReactNode {
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
   const mood = phase === 'playing' ? 'talk' : waitingNext || (asking && question === 'sent') ? 'think' : 'calm'
+  /** 学习者问了一句：等回答时她在想，刚开口回答时她听懂了，讲到第二步就换回小头像。自己改口的那种不算。 */
+  const reaction = asking && question === 'sent' ? 'think' : !asking && beat?.segment.kind === 'answer' && !beat.segment.correction && beat.index === 0 && phase === 'playing' ? 'aha' : undefined
 
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
@@ -166,7 +168,7 @@ export function Controls(props: ControlsProps): ReactNode {
       {/* 讲完以后，板上的结尾卡已经说了，这里不再说一遍 */}
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
-          <TutorFace mood={mood} size={36} />
+          {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
           <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} /> : caption}</p>
         </div>
       )}

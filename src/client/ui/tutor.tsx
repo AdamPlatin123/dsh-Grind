@@ -4,6 +4,11 @@ import type { ReactNode } from 'react'
 import cheerFist from './art/cheer-fist.webp'
 import cheerRead from './art/cheer-read.webp'
 import cheerTea from './art/cheer-tea.webp'
+import aha from './art/react-aha.webp'
+import bye from './art/react-bye.webp'
+import miss from './art/react-miss.webp'
+import right from './art/react-right.webp'
+import wonder from './art/react-think.webp'
 import figure from './art/tutor.webp'
 import calm from './art/tutor-calm.webp'
 import talk from './art/tutor-talk.webp'
@@ -19,6 +24,13 @@ export function TutorFace({ mood = 'calm', size }: { readonly mood?: Mood; reado
       {mood === 'talk' && <img className="dt2-face-open" src={talk} alt="" draggable={false} />}
     </i>
   )
+}
+
+const REACTIONS = { think: wonder, aha, right, miss, bye }
+export type Reaction = keyof typeof REACTIONS
+/** 上课时的反应：在想、听懂了、猜对了、没猜中、下课了。旁边都有字说同一件事，所以读屏时跳过。 */
+export function TutorReaction({ kind }: { readonly kind: Reaction }): ReactNode {
+  return <img key={kind} className="dt2-react" data-dt2-react={kind} src={REACTIONS[kind]} alt="" draggable={false} />
 }
 
 /** `behind`：图只画到裙摆，要站在下面那张卡片后面。 */

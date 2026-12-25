@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sharedOf } from '../../src/host/lecture/share.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
 import { checkSteps, salvage } from '../../src/model/lecture/check.js'
-import { barsStep, barsTop, GUESS_POINTS, guessFits, guessXs, judge, verdictText } from '../../src/model/lecture/guess.js'
+import { barsStep, barsTop, GUESS_POINTS, guessFits, guessXs, judge, nailed, verdictText } from '../../src/model/lecture/guess.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { SegmentSchema } from '../../src/model/lecture/schema.js'
@@ -16,6 +16,7 @@ import type { Action, BarsAction, Guess, LectureView, PlotAction, Segment, Step 
 import type { LectureApi } from '../../src/client/lecture/api.js'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { setBoardPrefs } from '../../src/client/lecture/prefs.js'
+import { TurnNote } from '../../src/client/lecture/views/guess.js'
 import { Stage } from '../../src/client/lecture/views/stage.js'
 import { setLocale } from '../../src/client/text.js'
 
@@ -299,6 +300,27 @@ describe('界面', () => {
     expect($('.dt2-wb-dock').dataset.dt2WbPhase).toBe('interrupted')
     // 正在等回答，不能再点一次
     expect(document.querySelector('[data-dt2-wb-act="why-mine"]')).toBeNull()
+  })
+  it('猜完导师露一下面：没猜中就安慰，猜中了就高兴；讲到下一步就收起来', async () => {
+    const face = (): string | undefined => document.querySelector<HTMLElement>('.dt2-wb-turn-note .dt2-react')?.dataset.dt2React
+    await open()
+    await press('[data-dt2-wb-act="try-first"]')
+    await key($('.dt2-wb-draw rect'), 'ArrowRight', 20)
+    await press('[data-dt2-wb-act="reveal"]')
+    await press('[data-dt2-wb-act="pause"]')
+    await press('[data-dt2-wb-act="skip"]')
+    expect(document.querySelector('.dt2-wb-turn-note')).not.toBeNull()
+    expect(face()).toBeUndefined()
+    await press('[data-dt2-wb-act="back"]')
+    await settle(60)
+    expect(face()).toBe('miss')
+    act(() => root.unmount())
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+    const even: BarsAction = { ...cups, items: cups.items.map((item) => ({ ...item, value: 48 })) }
+    expect(nailed(even, [48, 48, 48])).toBe(true)
+    const turn = { waiting: false, live: false, now: true, guess: [48, 48, 48], decide: () => {} }
+    await act(async () => { root.render(<TurnNote action={even} turn={turn} label="你猜的" />) })
+    expect(face()).toBe('right')
   })
   it('柱子：第一根是给的，后面的没猜之前是问号，也看不到真的；都拖过才能看', async () => {
     await open([step('先看马克杯。'), step('保温杯几乎不散热。', cups), step('讲完了。')])

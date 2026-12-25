@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { Icon } from '../../ui/icons.js'
-import { TutorFace } from '../../ui/tutor.js'
+import { TutorReaction } from '../../ui/tutor.js'
 import type { Group } from '../fold.js'
 import { ShareButton } from '../share.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
@@ -53,7 +53,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
     return (
       <section className="dt2-wb-end" data-dt2-wb-end="sample">
         <Burst />
-        <TutorFace size={56} />
+        <TutorReaction kind="bye" />
         <h3>{copy.sampleDone}</h3>
         <p className="dt2-wb-muted">{copy.sampleFacts}</p>
         {paused}
@@ -66,7 +66,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
   return (
     <section className="dt2-wb-end" data-dt2-wb-end="">
       <Burst />
-      <TutorFace size={56} />
+      <TutorReaction kind="bye" />
       <h3>{end?.title ?? copy.done}</h3>
       <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
       {retell && <RetellOffer side={retell} />}

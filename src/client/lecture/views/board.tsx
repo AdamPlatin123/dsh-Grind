@@ -185,8 +185,17 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     return circled !== null
   }
 
+  /** 正讲的那张图底下多出一句话，被控制条挡住时往上挪一点。学习者自己翻走了就不动。 */
+  const showNote = (): void => {
+    const el = scroller.current
+    const note = el?.querySelector(`[data-beat="${now}"] .dt2-wb-turn-note`)
+    if (!el || !note || !follow) return
+    const hidden = note.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom - 56)
+    if (hidden > 0) el.scrollTo({ top: el.scrollTop + hidden, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+
   const lastGroup = groups.at(-1)?.segmentId
-  const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
+  const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), now: view.active === beat && view.phase !== 'done', onNote: showNote, decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
   const card = (item: Item, room: number): ReactNode => {
     // 图整个放大缩小，留给它的宽度要先除回去
     const width = Math.floor(room / figure)
