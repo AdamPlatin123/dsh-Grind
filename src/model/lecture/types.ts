@@ -132,6 +132,19 @@ export interface Segment {
 
 export interface Cursor { segmentId: string; step: number }
 
+/** 换学习者来讲：他说的一句话，和说的时候指着板上的哪一处。 */
+export interface ToldLine { text: string; circled?: Circled | undefined }
+/** `unclear`：没说错，但没学过的人听不明白。 */
+export type Heard = 'right' | 'wrong' | 'unclear'
+/** 导师对第几句话的标注，从 1 数起。`quote`：只说其中这几个字。`shown`：该看板上的哪一处。 */
+export interface LineMark { line: number; quote?: string | undefined; heard: Heard; note?: string | undefined; shown?: Circled | undefined }
+/** 讲明白这件事少不了、但没讲到的一点。 */
+export interface LeftOut { what: string; note: string; shown?: Circled | undefined }
+/** 导师听完交回来的。`hard`：没学过的人听不懂的词，照学习者的原话抄。`why`：一个没学过的人会接着问的。 */
+export interface HeardBack { marks: LineMark[]; missed: LeftOut[]; hard: string[]; why?: string | undefined; say: string }
+/** 学习者自己讲的一遍。没有 `back` 就是导师还没听完。 */
+export interface Retell { no: number; lines: ToldLine[]; toldAt: string; back?: HeardBack | undefined }
+
 export interface Lecture {
   v: 1
   sessionId: string
@@ -149,6 +162,8 @@ export interface Lecture {
   asked?: Circled | undefined
   /** 刚问的那句话，导师还没在白板上回答。 */
   question?: string | undefined
+  /** 学习者自己讲过的几遍，最新的在最后。 */
+  retells?: Retell[] | undefined
   createdAt: string
 }
 

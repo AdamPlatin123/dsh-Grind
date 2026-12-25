@@ -10,9 +10,11 @@ import type { IconName } from '../../ui/icons.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 
-export const PAUSE_ICONS: Record<PauseKind, IconName> = { guess: 'edit', circle: 'circle', ask: 'hand' }
+export const PAUSE_ICONS: Record<PauseKind, IconName> = { guess: 'edit', circle: 'circle', ask: 'hand', told: 'chat', left: 'plus' }
 /** 这一处叫什么。图的名字和圈住的东西照板书排；学习者自己打的字原样摆出来，里面的记号不当格式。 */
-export const pauseName = ({ kind, what }: Pause): ReactNode => (kind === 'ask' ? what : <Line text={what} />)
+export const pauseName = ({ kind, what }: Pause): ReactNode => (kind === 'ask' || kind === 'told' ? what : <Line text={what} />)
+/** 副标题直接摆原因的几种：差在哪、其实是怎样。 */
+export const saysWhy = ({ kind }: Pause): boolean => kind === 'guess' || kind === 'told' || kind === 'left'
 /** 一次先摆这么多，再多点开看。 */
 const SHOWN = 4
 
@@ -60,7 +62,7 @@ export function Pauses({ pauses, check, sample = false, onLook }: { readonly pau
             <li key={id}>
               <button type="button" data-kind={kind} data-dt2-wb-pause={id} title={copy.pauseLook} onClick={() => onLook(pause)}>
                 <span className="dt2-wb-pause-dot" title={copy.pauseKinds[kind]}><Icon name={PAUSE_ICONS[kind]} size={16} /></span>
-                <span><b>{pauseName(pause)}</b><small>{kind === 'guess' ? <Line text={said} /> : kind === 'circle' && said ? copy.pauseAsked(said) : during ? copy.pauseDuring(during) : copy.pauseTaught(answer?.title ?? '')}</small></span>
+                <span><b>{pauseName(pause)}</b><small>{saysWhy(pause) ? <Line text={said} /> : kind === 'circle' && said ? copy.pauseAsked(said) : during ? copy.pauseDuring(during) : copy.pauseTaught(answer?.title ?? '')}</small></span>
                 {result ? <em data-result={result}>{copy.pauseStates[result]}</em> : <Icon name="forward" size={16} />}
               </button>
             </li>

@@ -20,7 +20,7 @@ import type {} from './host-types.js'
 import { COURSE_TOOLS, CourseToolCard } from './course/toolcard.js'
 import { PANEL_ID, TAB_ID } from './layout/index.js'
 import { registerWorkspaceSlots } from './layout/slots.js'
-import { PictureToolCard, ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
+import { ListenToolCard, PictureToolCard, ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
 import { createStudyHost, openableSessions } from './study/host.js'
 import { bindStudyHost, getStudy, showBoard, shownMode } from './study/state.js'
 import { bindHostLocale } from './text.js'
@@ -108,6 +108,12 @@ export function apply(ctx: Context): void {
         },
       ),
       ctx.slots.register({ name: 'tool.call.toolview', key: 'whiteboard_pictures' }, PictureToolCard),
+      ctx.slots.register(
+        { name: 'tool.call.toolview', key: 'whiteboard_listen' },
+        function BoundListenToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
+          return <ListenToolCard {...props} onOpen={() => openBoard(shownMode(getStudy(), studyHost.currentSession() ?? '') === 'course' ? 'course' : 'teach')} />
+        },
+      ),
       ...COURSE_TOOLS.map((tool) => ctx.slots.register(
         { name: 'tool.call.toolview', key: tool },
         function BoundCourseToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {

@@ -3,7 +3,7 @@
  *
  * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
  */
-import { nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
+import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
 import type { LectureView } from '../lecture/types.js'
 import { MAX_ROUNDS } from './schema.js'
@@ -98,6 +98,9 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined): 
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change.'
   const open = lessons.find(({ id }) => id === course.open)
+  // 学习者刚自己讲完一遍，先听他的
+  const listening = lecture && listenHint(lecture)
+  if (open && listening) return listening
   const change = 'If the learner\'s latest message asks to change the route, call course_plan with every lesson that has not started. If it asks for another quiz, call course_quiz. Otherwise: '
   if (!open) return `${change}stop and wait for the learner to open a lesson.`
   if (course.checking?.lessonId === open.id) return `The learner asked to be tested on the numbered places where they paused in lesson ${open.id}. Call course_quiz now for lesson ${open.id} with questions about those places only: one each, or two when there is only one place. Write the number of the place in "place" on every question. Then stop.`
@@ -117,7 +120,8 @@ const KINDS = {
 /** 停下来的一处，写给导师看。 */
 function placeLine({ kind, at, what, said, during, answer, result }: PauseView): string {
   const words = JSON.stringify(what)
-  const asked = kind === 'guess' ? `guessed ${words} (${at}) before seeing it; the program told them: ${JSON.stringify(said)}`
+  const asked = kind === 'told' || kind === 'left' ? `${kind === 'told' ? `said ${words} when explaining the lesson back, which was not right or not clear` : `left out ${words} when explaining the lesson back`}; you told them: ${JSON.stringify(said)}`
+    : kind === 'guess' ? `guessed ${words} (${at}) before seeing it; the program told them: ${JSON.stringify(said)}`
     : `${kind === 'circle' ? `circled ${words} and asked ${JSON.stringify(said)}` : `asked ${words} while hearing ${JSON.stringify(during ?? '')}`}; you answered in ${answer?.id} ${JSON.stringify(answer?.title)}`
   return `${asked}${result === undefined ? '' : result === 'right' ? '; answered right when tested later' : '; missed when tested later'}`
 }

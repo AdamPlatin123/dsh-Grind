@@ -55,14 +55,25 @@ export function axisOf(root: Element): Axis | undefined {
   }
 }
 export const CURVE_DOTS = 160
+/** 图上的几条曲线。最先画的那条永远排第 0，后来再添几条，圈过的也不会串。 */
+export const curvesOf = (root: Element): Element[] => { const list = [...root.querySelectorAll('[data-curve]')]; const more = (el: Element): boolean => el.classList.contains('dt2-wb-curve-more'); return [...list.filter((el) => !more(el)), ...list.filter(more)] }
 
+/** 手指点一下，离线这么近就算点中。 */
+const TAP_NEAR = 16
 function readCurves(root: Element, region: Region, names: Names): { key: string; name: string }[] {
   const scale = axisOf(root)
-  if (!scale || region.kind === 'tap') return []
+  if (!scale) return []
+  const tapped = region.kind === 'tap' ? middle(region.box) : undefined
   const short = (value: number): string => String(Number(value.toFixed(scale.wide < 4 ? 2 : 1)))
-  return [...root.querySelectorAll('[data-curve]')].flatMap((path, i) => {
-    const inside = along(path, CURVE_DOTS).filter(region.has)
-    if (inside.length === 0) return []
+  const found = curvesOf(root).map((path, i) => {
+    const dots = along(path, CURVE_DOTS)
+    if (!tapped) return { path, i, inside: dots.filter(region.has), far: 0 }
+    // 点一下：离得最近的那条，算点中的那一小段
+    const far = Math.min(...dots.map(({ x, y }) => Math.hypot(x - tapped.x, y - tapped.y)))
+    const long = Math.max(...dots.map(({ x }) => x)) - Math.min(...dots.map(({ x }) => x))
+    return { path, i, inside: far < TAP_NEAR ? dots.filter(({ x }) => Math.abs(x - tapped.x) < long * 0.045) : [], far }
+  }).filter(({ inside }) => inside.length > 0).sort((a, b) => a.far - b.far)
+  return (tapped ? found.slice(0, 1) : found).flatMap(({ path, i, inside }) => {
     const { x, w } = boundsOf(inside)
     const [a, b] = [scale.toX(x), scale.toX(x + w)]
     return [{ key: `x${i}:${a.toFixed(3)}:${b.toFixed(3)}`, name: names.curve(short(a), short(b), path.getAttribute('data-curve') || undefined) }]

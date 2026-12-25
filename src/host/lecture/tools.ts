@@ -1,5 +1,5 @@
 /**
- * 讲课的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。另一个是找图片的，在 `pictures-tool.ts`。
+ * 讲课的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。找图片的在 `pictures-tool.ts`，听学习者讲的在 `listen-tool.ts`。
  *
  * - 只给正在上课的会话，普通对话和复习考试里看不到它。
  * - 写错了就退回，说清每一处怎么改；同一会话连着两次改不对，第三次去掉画不出来的动作，话照讲。
@@ -9,45 +9,24 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
-import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
+import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
-import { z } from 'zod'
 
 import { actionsOf, checkSteps, elementsOf, salvage } from '../../model/lecture/check.js'
 import { nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
+import { openRetell } from '../../model/lecture/retell.js'
+import { createListenTool } from './listen-tool.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import type { LectureStore } from './store.js'
+import { toSpec, unwrap } from './tool-spec.js'
 
 export const TOOL_NAME = 'whiteboard_teach'
 /** 前两次退回重写，第三次开始尽量救。 */
 const STRICT_TRIES = 2
-
-/** zod 定义转成宿主认识的参数格式。长度之类的细节宿主格式不带，执行时再用 zod 查一遍。 */
-export function toSpec(schema: z.ZodType): ValueSchemaSpec {
-  const project = (node: Record<string, unknown>): ValueSchemaSpec => {
-    const union = (node.oneOf ?? node.anyOf) as Record<string, unknown>[] | undefined
-    if (union) return { oneOf: union.map(project) as [ValueSchemaSpec, ValueSchemaSpec, ...ValueSchemaSpec[]] }
-    if (node.type === 'object') {
-      const required = new Set((node.required ?? []) as string[])
-      const properties: ParameterSchemaSpec = {}
-      for (const [key, child] of Object.entries((node.properties ?? {}) as Record<string, Record<string, unknown>>)) {
-        properties[key] = { ...project(child), ...(required.has(key) ? { required: true as const } : {}) }
-      }
-      return { type: 'object', additionalProperties: false, properties }
-    }
-    if (node.type === 'array') return { type: 'array', items: project(node.items as Record<string, unknown>) }
-    return {
-      type: node.type ?? typeof node.const,
-      ...(node.enum === undefined ? {} : { enum: node.enum }),
-      ...(node.const === undefined ? {} : { const: node.const }),
-    } as ValueSchemaSpec
-  }
-  return project(z.toJSONSchema(schema) as Record<string, unknown>)
-}
 
 export function checkTex(tex: string): string | null {
   try {
@@ -58,11 +37,6 @@ export function checkTex(tex: string): string | null {
   }
 }
 
-/** 有的模型会把嵌套的对象写成 JSON 字符串，先还原再检查。 */
-export function unwrap(value: unknown): unknown {
-  if (typeof value === 'string' && /^\s*[[{]/.test(value)) { try { return JSON.parse(value) as unknown } catch { return value } }
-  return value
-}
 function tidy(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw
   const steps = unwrap((raw as { steps?: unknown }).steps)
@@ -168,7 +142,12 @@ export function createRegistry(
   const linked = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
   const teach = createTeachTool(store, linked, course, pictures)
   const find = pictures && createPictureTool(pictures, linked)
+  /** 这个会话正开着的那块白板。一门课里还没打开哪一节，就没有。 */
+  const boardOf = (id: string): string | undefined => { if (course?.has(id) !== true) return id; try { return course.keyOf(id, undefined) } catch { return undefined } }
+  const listen = createListenTool(store, linked, boardOf, (id) => (course?.has(id) === true ? course.hint(id) : nextHint(store.need(id))))
+  /** 学习者刚讲完、等着导师听的时候，才给听讲的工具。 */
+  const telling = (scope: ScopeKey): boolean => { const board = boardOf(lectures.get(scope) ?? ''); const view = board === undefined ? undefined : store.view(board); return view !== undefined && openRetell(view.lecture) !== undefined }
   // 学习者把网上找图关掉了，导师就看不到找图的工具
-  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [teach, ...(find && pictures.on ? [find] : [])] : [])
+  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [teach, ...(find && pictures.on ? [find] : []), ...(scope !== undefined && telling(scope) ? [listen] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }

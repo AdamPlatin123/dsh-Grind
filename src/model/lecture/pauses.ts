@@ -1,22 +1,24 @@
 /**
- * 停下来的地方：学习者先猜时猜偏了的图，圈着问过、举手问过的话。照白板的记录整理，不用学习者另外记。
+ * 停下来的地方：学习者先猜时猜偏了的图，圈着问过、举手问过的话，自己讲的时候没讲清的几处。照白板的记录整理，不用学习者另外记。
  * 只摆事实：在哪、是什么、当时怎么说的。不打分，也不替他说懂没懂。
  */
 import { inviteOf, nailed, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { gapsOf, lastHeard } from './retell.js'
 import { stepKey } from './types.js'
 import type { LectureView } from './types.js'
 
-export type PauseKind = 'guess' | 'circle' | 'ask'
+/** `told`：自己讲的时候没讲对、没讲清的几个字；`left`：自己讲的时候漏掉的一点。 */
+export type PauseKind = 'guess' | 'circle' | 'ask' | 'told' | 'left'
 export interface Pause {
   /** 小测里靠它对上是哪一处：猜偏的是那一步的位置，问过的是回答它的那一段。 */
   readonly id: string
   readonly kind: PauseKind
   /** 在白板的哪一步（`段 id:第几步`）。回答还没播过，就还不知道接在哪。 */
   readonly at?: string | undefined
-  /** 图的名字、圈住的东西，或者问的那句话。 */
+  /** 图的名字、圈住的东西、问的那句话，或者自己讲的那几个字。 */
   readonly what: string
-  /** 猜偏的：差在哪。圈着问的：问的那句话。 */
+  /** 猜偏的：差在哪。圈着问的：问的那句话。自己讲的：导师说其实是怎样。 */
   readonly said: string
   /** 停下来时正讲到的那一段的标题。「刚才这里」指的就是它。 */
   readonly during?: string | undefined
@@ -52,6 +54,10 @@ export function pausesOf({ lecture, segments }: LectureView): Pause[] {
     const key = `${circled.at}|${circled.words}`
     const before = found.get(key)
     found.set(key, { id: before?.id ?? id, kind: 'circle', at: circled.at, during, what: circled.words, said: question ?? '', answer, place: before?.place ?? place })
+  }
+  // 只看最近讲的那一遍：后来讲清了的，就不再算
+  for (const { id, heard, what, note, shown } of (lastHeard(lecture) ? gapsOf(lastHeard(lecture)!) : [])) {
+    found.set(id, { id, kind: heard === 'missed' ? 'left' : 'told', at: shown?.at, during: byId.get(shown?.at.split(':')[0] ?? '')?.title, what, said: note, place: placeOf(shown?.at) })
   }
   return [...found.values()].sort((a, b) => a.place - b.place).map(({ place: _, ...pause }) => pause)
 }

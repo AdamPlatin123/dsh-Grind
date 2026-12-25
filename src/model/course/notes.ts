@@ -2,9 +2,12 @@
  * 小抄：一门课里听过的重点收成一页。
  *
  * - 只收白板上真讲过的：贴成便签的、推出来的式子、对照表；一段里这些都没有，就收那段的第一条板书。
- * - 停下来过的地方（猜偏的图、圈着或举手问过的）和小测答错过的题也放进来。没听到的不提前露出来。
+ * - 停下来过的地方（猜偏的图、圈着或举手问过的、自己讲时没讲清的）和小测答错过的题也放进来。没听到的不提前露出来。
+ * - 学习者自己讲过一遍的，他的原话也收着：考前先看自己是怎么说明白的。
  * - 导师更正时划掉的不收，收更正里写的那一份。
  */
+import { lastHeard, piecesOf } from '../lecture/retell.js'
+import type { Piece } from '../lecture/retell.js'
 import type { LectureView, NoteStyle, Segment } from '../lecture/types.js'
 import type { CourseView, LessonView, PauseView } from './types.js'
 
@@ -23,6 +26,8 @@ export interface LessonNotes {
   readonly title: string
   readonly unit?: string
   readonly slips: readonly Slip[]
+  /** 最近一次自己讲的，一句句切成「讲对的」和「没讲对的」。 */
+  readonly own?: readonly (readonly Piece[])[]
   readonly pauses: readonly PauseView[]
   readonly missed: readonly MissedQuestion[]
 }
@@ -62,19 +67,23 @@ export function notesOf(view: CourseView, lectureOf: (lessonId: string) => Lectu
     const slips = parts.flatMap((part) => slipsOf(part, crossed)).slice(0, PER_LESSON)
     const missed = missedOf(lesson)
     const { pauses } = lesson
-    if (slips.length + pauses.length + missed.length === 0) return []
-    return [{ id: lesson.id, no: i + 1, title: lesson.title, ...(lesson.unit ? { unit: lesson.unit } : {}), slips, pauses, missed }]
+    const told = lecture && lastHeard(lecture.lecture)
+    const own = told?.lines.map(({ text }, line) => piecesOf(text, told.back.marks.filter((mark) => mark.line === line + 1)))
+    if (slips.length + pauses.length + missed.length === 0 && !own) return []
+    return [{ id: lesson.id, no: i + 1, title: lesson.title, ...(lesson.unit ? { unit: lesson.unit } : {}), slips, ...(own ? { own } : {}), pauses, missed }]
   })
 }
 
 const LABELS = {
   zh: {
-    key: '记住', example: '举例', careful: '容易错', plain: '', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', paused: '停下来的地方',
+    key: '记住', example: '举例', careful: '容易错', plain: '', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', paused: '停下来的地方', own: '我自己是这么讲的',
+    told: (what: string, said: string) => `自己讲的时候说「${what}」，没讲清${said && `：${said}`}`, left: (what: string, said: string) => `自己讲的时候漏了「${what}」${said && `：${said}`}`,
     guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
     lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
   },
   en: {
-    key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', paused: 'Where you paused',
+    key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', paused: 'Where you paused', own: 'How I explained it',
+    told: (what: string, said: string) => `Said “${what}”, which was not clear${said && `: ${said}`}`, left: (what: string, said: string) => `Left out “${what}”${said && `: ${said}`}`,
     guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
     lesson: (no: number, title: string) => `Lesson ${no}: ${title}`, from: (date: string) => `Collected from the board and quizzes, ${date}`,
   },
@@ -96,6 +105,7 @@ export function notesMarkdown(topic: string, notes: readonly LessonNotes[], loca
       const [head, ...body] = rows ?? []
       if (head) out.push([head, head.map(() => '---'), ...body].map((row) => `| ${row.map(cell).join(' | ')} |`).join('\n'))
     }
+    if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}`).join('\n'))
     if (lesson.pauses.length > 0) out.push(`**${copy.paused}**`, ...lesson.pauses.map(({ kind, what, said, during = '', answer }) => `- ${copy[kind](what, kind === 'ask' ? during : said)}${answer ? `\n  - ${copy.taught(answer.title)}` : ''}`))
     if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why }) => `- ${question}\n  - ${copy.answer}${answer}\n  - ${why}`))
   }

@@ -13,7 +13,7 @@ import type { z } from 'zod'
 
 import { AskArgsSchema, PlanArgsSchema, QuizArgsSchema } from '../../model/course/schema.js'
 import type { CourseView } from '../../model/course/types.js'
-import { toSpec, unwrap } from '../lecture/tools.js'
+import { toSpec, unwrap } from '../lecture/tool-spec.js'
 import { ASK_DESCRIPTION, PLAN_DESCRIPTION, QUIZ_DESCRIPTION } from './protocol.js'
 import { COURSE_DOMAIN } from './store.js'
 import type { CourseStore } from './store.js'

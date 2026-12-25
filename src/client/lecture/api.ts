@@ -1,5 +1,5 @@
 /** 界面和宿主端之间的接口。 */
-import type { Circled, Cursor, Guess, LectureView, Locale } from '../../model/lecture/types.js'
+import type { Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
 import { post, request } from '../request.js'
 
 export interface StateReply { readonly view: LectureView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
@@ -13,6 +13,8 @@ export interface LectureApi {
   /** `circled`：圈着板上的哪一处问的。`known`：问的是已经记下来的事，下课的清单里不再多记一处。 */
   question(text: string, circled?: Circled, known?: boolean): Promise<StateReply>
   more(): Promise<StateReply>
+  /** 学习者自己讲一遍，请导师听。没有导师在的地方没有这个。 */
+  retell?(lines: readonly ToldLine[]): Promise<StateReply>
 }
 
 const call = (path: string, body?: unknown): Promise<StateReply> =>
@@ -28,5 +30,6 @@ export function httpApi(sessionId: string): LectureApi {
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
     question: (text, circled, known) => call('/question', { sessionId, text, circled, known }),
     more: () => call('/continue', { sessionId }),
+    retell: (lines) => call('/retell', { sessionId, lines }),
   }
 }

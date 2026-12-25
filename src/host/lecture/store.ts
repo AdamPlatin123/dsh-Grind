@@ -9,7 +9,8 @@ import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
-import type { Circled, Cursor, Guess, Lecture, LectureView, Locale, Segment, Step } from '../../model/lecture/types.js'
+import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
+import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
 const domainDef = defineDomain({
@@ -124,6 +125,29 @@ export class LectureStore {
 
   /** 学习者刚圈着哪一处、问了什么。没有就清掉，免得把上一个问题的算到这一个头上。 */
   setAsked(sessionId: string, asked: Circled | undefined, question?: string): Promise<LectureView> { return this.#patchLecture(sessionId, { asked, question }) }
+
+  /** 学习者自己讲了一遍。上一遍导师还没听完，就当是重讲，换成这一遍。 */
+  tell(sessionId: string, lines: ToldLine[]): Promise<LectureView> {
+    return this.#patchRetells(sessionId, (retells) => {
+      const last = retells.at(-1)
+      const next: Retell = { no: last ? last.no + (last.back ? 1 : 0) : 1, lines, toldAt: new Date().toISOString() }
+      return [...(last && !last.back ? retells.slice(0, -1) : retells), next].slice(-KEEP_ROUNDS)
+    })
+  }
+  /** 导师听完了，把标注记到那一遍上。 */
+  heed(sessionId: string, no: number, back: HeardBack): Promise<LectureView> {
+    return this.#patchRetells(sessionId, (retells) => {
+      if (!retells.some((one) => one.no === no && !one.back)) throw new LectureError('conflict', 'the learner is not explaining anything right now')
+      return retells.map((one) => (one.no === no ? { ...one, back } : one))
+    })
+  }
+  #patchRetells(sessionId: string, change: (retells: Retell[]) => Retell[]): Promise<LectureView> {
+    return this.#write(async () => {
+      const { lecture } = this.need(sessionId)
+      await this.domain.table('lectures').put(sessionId, { ...lecture, retells: change(lecture.retells ?? []) })
+      return this.need(sessionId)
+    })
+  }
 
   /** 回答接在哪一步后面，由先看到它的界面定，之后不再改。 */
   setAnchor(sessionId: string, id: string, anchor: string): Promise<LectureView> {

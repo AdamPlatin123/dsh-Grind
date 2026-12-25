@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import { needsPrep, progressOf, stepAt } from '../../model/lecture/guide.js'
-import { CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY } from '../../model/lecture/schema.js'
+import { TELL_LINES } from '../../model/lecture/retell.js'
+import { CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import type { WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
@@ -34,6 +35,7 @@ const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.st
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
 const Question = Session.extend({ text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional() })
+const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
@@ -107,6 +109,21 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
       const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
       answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}`, `Let me interrupt (we are at "${title}"): ${en}`)))
+    },
+    // 换学习者来讲。他说的话原样进对话，导师听完用 `whiteboard_listen` 标在板上
+    '/retell': async (body, res) => {
+      const { sessionId, lines } = Tell.parse(body)
+      const before = store.need(sessionId)
+      if (!before.lecture.cursor) throw new LectureError('conflict', 'there is nothing to explain back yet')
+      const onBoard = lines.map(({ text, circled }) => ({ text, ...(circled && stepAt(before, circled.at) ? { circled } : {}) }))
+      const view = await store.tell(sessionId, onBoard)
+      onStudied?.('answers')
+      const again = (view.lecture.retells?.at(-1)?.no ?? 1) > 1
+      answer(res, view, wake(sessionId, [
+        again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
+          : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:'),
+        ...onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`),
+      ].join('\n')))
     },
     '/continue': async (body, res) => {
       const view = store.need(Session.parse(body).sessionId)

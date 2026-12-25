@@ -29,6 +29,7 @@ import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { RayCard } from './ray.js'
+import type { Goto } from './retell-state.js'
 import { WriteCard } from './write.js'
 
 export interface BoardProps extends EndProps {
@@ -49,6 +50,8 @@ export interface BoardProps extends EndProps {
   readonly onCircle?: ((picked: Picked | null) => void) | undefined
   /** 板上的圈：刚圈的、等着回答的、回答过的。 */
   readonly rings?: readonly Ring[] | undefined
+  /** 换学习者来讲：结尾卡先收起来，`covered` 时挡住关键的字，`goto` 说白板翻到哪。 */
+  readonly talk?: { readonly covered: boolean; readonly goto: Goto | null } | undefined
 }
 
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
@@ -82,7 +85,7 @@ function pile(items: readonly Item[]): { readonly notes: Item[]; readonly pictur
   return { notes, pictures }
 }
 
-export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], ...end }: BoardProps): ReactNode {
+export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -96,7 +99,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const { font, size } = useBoardPrefs()
   const { text, figure } = SIZE_PX[size]
   const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(view.beats) : new Set<string>()), [view.beats, width])
-  const over = view.phase === 'done' && !plain
+  const over = view.phase === 'done' && !plain && !talk
   const focus = over ? 'end' : now
 
   useEffect(() => {
@@ -157,12 +160,21 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     if (box.top >= pane.top + 12 && box.bottom <= pane.bottom - 40) return
     el.scrollTo({ top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - box.height) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
+  // 换学习者来讲：指到哪、标到哪，白板就翻到哪；讲完收起来，回到结尾卡
+  const talking = talk !== undefined
+  useEffect(() => { if (!talking) setFollow(look === null) }, [talking])
+  useEffect(() => {
+    if (!talk?.goto) return
+    const { at, ring } = talk.goto
+    turnTo(({ dataset }) => dataset.at === at, ring === undefined)
+    if (ring) setFlash((last) => ({ id: ring, n: (last?.n ?? 0) + 1 }))
+  }, [talk?.goto?.n])
   const lookBack = (ring: Ring): void => { turnTo(({ dataset }) => dataset.at === ring.circled.at); setFlash((last) => ({ id: ring.id, n: (last?.n ?? 0) + 1 })) }
   /** 从下课的清单翻回去：圈过的让那个圈闪一下，猜偏的亮一下那张图，打字问的看导师的回答。 */
   const lookAt = ({ kind, at, what, answer }: Pause): void => {
     const ring = kind === 'circle' ? rings.find(({ circled }) => circled.at === at && circled.words === what) : undefined
     if (ring) lookBack(ring)
-    else turnTo(({ dataset }) => (kind === 'ask' ? dataset.dt2WbGroup === answer?.id : dataset.at === at), true)
+    else if (kind === 'ask' ? answer : at) turnTo(({ dataset }) => (kind === 'ask' ? dataset.dt2WbGroup === answer?.id : dataset.at === at), true)
   }
   // 圈着问的，开始回答时白板翻到回答那里，不用自己找
   const playing = view.beats[view.active]?.segment
@@ -206,7 +218,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   return (
     <div className="dt2-wb-board-wrap">
       <style>{FONT_FACES}</style>
-      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
+      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered ? '' : undefined} onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {groups.map((group) => {
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
@@ -243,7 +255,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       {onCircle && <Glass scroller={scroller} onStroke={stroke} />}
       <div className="dt2-wb-float">
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
-        {!follow && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
+        {!follow && !talk && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
       </div>
     </div>
   )

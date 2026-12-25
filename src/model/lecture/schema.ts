@@ -1,7 +1,8 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
 import { z } from 'zod'
 import { PICK } from './types.js'
-import type { Action, Circled, Lecture, Segment, Step } from './types.js'
+import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
+import type { Action, Circled, Lecture, Retell, Segment, Step, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
@@ -88,9 +89,20 @@ export const CircledSchema: z.ZodType<Circled> = z.object({
   words: z.string().trim().min(1).max(400), within: z.string().trim().min(1).max(400).optional(),
 })
 
+export const ToldLineSchema: z.ZodType<ToldLine> = z.object({ text: z.string().trim().min(1).max(TELL_LENGTH), circled: CircledSchema.optional() })
+const Told = z.string().min(1).max(TELL_LENGTH)
+const RetellSchema: z.ZodType<Retell> = z.object({
+  no: z.number().int().positive(), lines: z.array(ToldLineSchema).min(1).max(TELL_LINES), toldAt: z.string(),
+  back: z.object({
+    marks: z.array(z.object({ line: z.number().int().positive(), quote: Told.optional(), heard: z.enum(['right', 'wrong', 'unclear']), note: Told.optional(), shown: CircledSchema.optional() })),
+    missed: z.array(z.object({ what: Told, note: Told, shown: CircledSchema.optional() })), hard: z.array(Told), why: Told.optional(), say: z.string().min(1).max(300),
+  }).optional(),
+})
+
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), createdAt: z.string(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(),
+  retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),

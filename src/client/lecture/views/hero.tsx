@@ -9,6 +9,8 @@ import type { Pause } from '../../../model/lecture/pauses.js'
 import { useText } from '../text.js'
 import { Pauses } from './pauses.js'
 import type { CheckSide } from './pauses.js'
+import { RetellOffer } from './retell.js'
+import type { RetellSide } from './retell-state.js'
 
 const INKS = ['accent', 'coral', 'amber', 'teal']
 /** 一圈马克笔短线，讲完时划一次。 */
@@ -41,8 +43,10 @@ export interface EndProps {
   /** 这节课停下来的地方，还有要不要再考。 */
   readonly pauses?: readonly Pause[] | undefined
   readonly check?: CheckSide | undefined
+  /** 换学习者来讲一遍。没有导师在的地方不给。 */
+  readonly retell?: RetellSide | undefined
 }
-export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false, pauses = [], check, onLook }: EndProps & { readonly groups: readonly Group[]; readonly onLook: (pause: Pause) => void }): ReactNode {
+export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false, pauses = [], check, retell, onLook }: EndProps & { readonly groups: readonly Group[]; readonly onLook: (pause: Pause) => void }): ReactNode {
   const copy = useText()
   const paused = pauses.length > 0 && <Pauses pauses={pauses} check={check} sample={sample !== undefined} onLook={onLook} />
   if (sample) {
@@ -65,6 +69,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
       <TutorFace size={56} />
       <h3>{end?.title ?? copy.done}</h3>
       <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
+      {retell && <RetellOffer side={retell} />}
       {paused}
       <div className="dt2-row">
         {onReview && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="review" onClick={onReview}>{end?.main ?? copy.toReview}</button>}

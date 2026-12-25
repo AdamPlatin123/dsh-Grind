@@ -20,6 +20,24 @@ const quiz = (id, round) => ({ lesson: id, questions: [
 const checkQuiz = (id, state) => ({ lesson: id, questions: [...state.slice(state.lastIndexOf('Places to test, by number:')).matchAll(/^(\d+)\) (?:circled|asked|guessed) ("(?:[^"\\]|\\.)*")/gm)].map(([, no, what]) => (
   { question: `（考第 ${no} 处）说到${JSON.parse(what)}，下面哪句对？`, options: ['先说清要找哪里，再去拿', '随便拿一个就行'], point: 1, place: Number(no), answer: '先说清要找哪里，再去拿', why: '没说清地址，就不知道该拿哪一个。' }
 )) })
+/**
+ * 学习者自己讲了一遍，一句句标。认得的错只有一样：说停在最高点。
+ * `sloppy`：第一次故意抄错一个字，看插件会不会退回、能不能改对。
+ */
+const listen = (state, sloppy) => {
+  const at = state.lastIndexOf('Their lines, by number:')
+  const told = [...state.slice(at).split('\nNext: ')[0].matchAll(/^(\d+)\) ("(?:[^"\\]|\\.)*")/gm)].map(([, no, text]) => ({ line: Number(no), text: JSON.parse(text) }))
+  const wrong = /最后停在最高点/
+  const off = told.some(({ text }) => wrong.test(text))
+  return {
+    marks: told.flatMap(({ line, text }) => (wrong.test(text) ? [
+      { line, quote: text.slice(0, text.search(wrong)), heard: 'right' },
+      { line, quote: sloppy ? '最后停到最高点' : '最后停在最高点', heard: 'wrong', note: '停在最低点，那里的坡是平的。', show: { target: 'loss', x: 1 } },
+    ] : [{ line, heard: 'right' }])),
+    ...(off ? { missed: [{ what: '步子为什么会变小', note: '坡变缓了，步子就跟着变小。', show: { target: 'rule', snippet: '越陡步子越大' } }], hard: ['梯度下降'], why: '要是步子一直很大，会怎么样？' } : {}),
+    say: off ? '前面我听懂了。可是往低处走，怎么会停在最高点呢？' : '这回我听明白了。',
+  }
+}
 /** 从课程状态里读出还没上的课。读得全，才说明真导师也有东西可照着改。 */
 const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\\.)*"), day (\d+)[^,]*, (\d+) min, not started(.*)$/gm)].map(([, test, title, day, minutes, rest]) => ({
   kind: test ? 'test' : 'lesson', title: JSON.parse(title), day: Number(day), minutes: Number(minutes),
@@ -51,6 +69,7 @@ export function decideCourse(messages, seq) {
     if (said.startsWith('我打断一下') && said.includes('讲错了')) return tool('whiteboard_teach', { ...FIX, lesson: open })
     if (said.startsWith('我打断一下')) return tool('whiteboard_teach', { ...JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`)), lesson: open })
   }
+  if (next.includes('Call whiteboard_listen now')) return tool('whiteboard_listen', listen(state, results.length === 0))
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
   if (/course_plan now/.test(next)) return tool('course_plan', PLAN)
   const checking = /numbered places where they paused in lesson (l\d+)/.exec(next)?.[1]

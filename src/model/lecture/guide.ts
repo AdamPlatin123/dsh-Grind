@@ -3,6 +3,7 @@ import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
+import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import type { Circled, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
@@ -59,8 +60,14 @@ export function atEnd({ lecture: { cursor }, segments }: LectureView): boolean {
   return last !== undefined && cursor?.segmentId === last.id && cursor.step === last.steps.length - 1
 }
 
+/** 学习者讲完一遍，等着导师听。没有就是 undefined。 */
+export const listenHint = ({ lecture }: LectureView): string | undefined =>
+  (openRetell(lecture) ? 'The learner has just explained this lesson to you in their own words. Call whiteboard_listen now, exactly once, with a mark for every line. Do not call whiteboard_teach and do not reply in chat. Then stop.' : undefined)
+
 /** 手头总保持「正在讲一段，备好一段」。 */
 export function nextHint(view: LectureView): string {
+  const listening = listenHint(view)
+  if (listening) return listening
   const { current, ahead, waiting, owed, complete } = progressOf(view)
   if (waiting) return `Stop now. Part ${waiting.id} ends with a question; wait for the learner's answer.`
   // 回应没回应过由程序记着，不让模型猜：猜的时候它会把同一个回答讲两遍
@@ -89,10 +96,24 @@ export function stepAt({ segments }: LectureView, key: string): Step | undefined
   return segments.find((segment) => segment.id === id && !segment.dropped)?.steps[Number(step)]
 }
 /** 学习者圈着哪一处在问。它看不见白板，所以要说清是哪样板书里的什么。 */
-function circledLine(view: LectureView, { at, words, within }: Circled): string {
+const circledLine = (view: LectureView, circled: Circled): string => `The learner circled this on the board and is asking about it: ${pointed(view, circled)}. "This", "it" and "here" in the question mean exactly that.`
+function pointed(view: LectureView, { at, words, within }: Circled): string {
   const action = stepAt(view, at)?.do
   const where = action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
-  return `The learner circled this on the board and is asking about it: ${JSON.stringify(words)}${where}${within ? `, in the line ${JSON.stringify(within)}` : ''}. "This", "it" and "here" in the question mean exactly that.`
+  return `${JSON.stringify(words)}${where}${within ? `, in the line ${JSON.stringify(within)}` : ''}`
+}
+/** 学习者自己讲的那一遍：等着听的，一句句编上号；听过的，只说还差哪几处。 */
+function retellLines(view: LectureView): string[] {
+  const open = openRetell(view.lecture)
+  const last = lastHeard(view.lecture)
+  const left = last ? gapsOf(last).map(({ what, note }) => `${JSON.stringify(what)} (${note})`) : []
+  const before = last ? `the last time (round ${last.no}), ${countHeard(last).right} of the pieces you marked were right${left.length ? `; not right yet: ${left.join('; ')}` : ''}` : ''
+  if (!open) return before ? [`The learner explained the lesson back in their own words; ${before}`] : []
+  return [
+    `The learner is explaining the lesson back to you, round ${open.no}. Their lines, by number:`,
+    ...open.lines.map(({ text, circled }, i) => `${i + 1}) ${JSON.stringify(text)}${circled ? `, pointing at ${pointed(view, circled)}` : ''}`),
+    ...(before ? [`For comparison, ${before}${last!.back.hard.length ? `. Words they were asked to do without: ${last!.back.hard.map((word) => JSON.stringify(word)).join(', ')}` : ''}${last!.back.why ? `. You had asked: ${JSON.stringify(last!.back.why)}` : ''}`] : []),
+  ]
 }
 
 /** 下一步要请学习者先猜，还没猜：这时来的问题，别把答案说出来。 */
@@ -132,8 +153,9 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
       : 'Learner has not started yet.',
     `On the board: ${board.join(', ') || 'nothing'}`,
     ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),
+    ...retellLines(view),
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
-    `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
+    openRetell(lecture) ? `Next: ${next}` : `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
   ]
   return lines.join('\n')
 }

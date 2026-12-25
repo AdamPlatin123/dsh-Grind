@@ -11,7 +11,7 @@ import type { Circled } from '../../../model/lecture/types.js'
 import { glyphsOf } from './maths.js'
 import { boundsOf, grid, inBox, middle, shareOf } from './shape.js'
 import type { Box, Region } from './shape.js'
-import { along, axisOf, CURVE_DOTS, readPlace, readThings, rectOf, things } from './spots.js'
+import { along, axisOf, CURVE_DOTS, curvesOf, readPlace, readThings, rectOf, things } from './spots.js'
 import type { Caught, Names } from './spots.js'
 import { all, holdersOf, readLines, readText, WRITTEN } from './words.js'
 
@@ -58,7 +58,7 @@ function find(root: Element, key: string): Box[] {
     case 'x': {
       const [index = 0, a = 0, b = 0] = rest.split(':').map(Number)
       const scale = axisOf(root)
-      const path = root.querySelectorAll('[data-curve]')[index]
+      const path = curvesOf(root)[index]
       return scale && path ? from(along(path, CURVE_DOTS).filter(({ x }) => x >= scale.toPx(a) - 2 && x <= scale.toPx(b) + 2)) : []
     }
     case 'r': {

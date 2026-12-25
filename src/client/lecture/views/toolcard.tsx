@@ -39,6 +39,22 @@ export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly 
   )
 }
 
+/** 导师听学习者讲了一遍。逐句标的在白板上看，这里只说有几处。 */
+export function ListenToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly onOpen: () => void }): ReactNode {
+  const copy = useText()
+  const done = String(props.phase ?? '') === 'result'
+  const result = resultOf(props)
+  const ok = result?.ok === true
+  return (
+    <div className="dt2-wb-toolcard" data-dt2-wb-toolcard={ok ? 'ok' : done ? 'rejected' : 'busy'}>
+      <style>{STYLES}</style>
+      <TutorFace mood={done ? 'calm' : 'think'} size={24} />
+      <span>{ok ? copy.toolHeard(Number(result.right), Number(result.left)) : done ? copy.toolUnheard : copy.toolHearing}</span>
+      {ok && <button type="button" className="dt2-btn" onClick={props.onOpen}>{copy.openBoard}</button>}
+    </div>
+  )
+}
+
 /** 导师去找图了。找到几张只说一声，挑中的那张在白板上看。 */
 export function PictureToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
   const copy = useText()

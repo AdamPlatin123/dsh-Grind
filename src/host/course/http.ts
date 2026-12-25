@@ -70,7 +70,8 @@ function material(view: CourseView, source: Source | undefined): string {
   return `${say(view, '\n\n我想弄懂的是下面这段：', '\n\nThis is the text I want to understand:')}\n\n${source.text.replace(/^/gm, '> ')}`
 }
 /** 停下来的一处，用学习者自己的话说。 */
-const placeText = (view: CourseView, { kind, what, said, during }: PauseView): string => (kind === 'guess'
+const placeText = (view: CourseView, { kind, what, said, during }: PauseView): string => (kind === 'told' ? say(view, `我自己讲的时候说「${what}」，没讲清。${said}`, `When I explained it I said “${what}”, which was not clear. ${said}`)
+  : kind === 'left' ? say(view, `我自己讲的时候漏了「${what}」。${said}`, `When I explained it I left out “${what}”. ${said}`) : kind === 'guess'
   ? say(view, `看图之前我先猜了「${what}」，猜偏了。${said}`, `I guessed “${what}” before seeing it and was off. ${said}`)
   : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const

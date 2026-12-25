@@ -3,10 +3,12 @@
  * 圈是照编号现找位置画的，窗口变了、字号换了、图自己动了，它都跟着走。
  */
 import type { ReactNode, RefObject } from 'react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { Circled, LectureView } from '../../../model/lecture/types.js'
+import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { Line } from '../../ui/words.js'
 import { boxesOf } from '../circle/read.js'
 import { between, inkPath, loopAround, loopsAround, matched } from '../circle/shape.js'
 import type { Box, Dot } from '../circle/shape.js'
@@ -17,8 +19,8 @@ import { ease } from './progress.js'
 
 /** 刚圈好、还没问出去的那一处。`raw` 是手画的那一笔，用来从它收紧成整齐的圈。 */
 export interface Picked { readonly circled: Circled; readonly raw: readonly Dot[] }
-/** 板上的一个圈。`answer`：回答它的是哪一段。 */
-export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined }
+/** 板上的一个圈。`answer`：回答它的是哪一段。换学习者来讲时：`tag` 是第几句，`tone` 是导师标的对错，`note` 写在圈旁边。 */
+export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined; readonly tone?: 'right' | 'wrong' | undefined; readonly tag?: string | undefined; readonly note?: string | undefined }
 
 const idOf = ({ at, spots }: Circled): string => [at, ...spots].join('|')
 /**
@@ -104,7 +106,7 @@ function Loop({ box, raw }: { readonly box: Box; readonly raw: readonly Dot[] | 
   goal.current = tidy
   // 松手那一下：从手画的样子收成整齐的圈
   useLayoutEffect(() => {
-    if (!raw || still()) return undefined
+    if (!raw?.length || still()) return undefined
     const from = matched(raw, tidy)
     const start = performance.now()
     let frame = 0
@@ -157,12 +159,23 @@ export function Rings({ rings, flash, onAnswer }: { readonly rings: readonly Rin
     <>
       <svg ref={svg} className="dt2-wb-rings" viewBox={shot ? `0 0 ${shot.w || 1} ${shot.h || 1}` : undefined} preserveAspectRatio="none" aria-hidden="true">
         {/* 照编号找位置：刚换了一处圈、还没量好的那一下，不画，免得圈落在上一处 */}
-        {rings.map(({ id, thinking, answer }) => (
-          <g key={id} data-dt2-wb-ring={thinking ? 'thinking' : answer ? 'answered' : 'new'}>
+        {rings.map(({ id, thinking, answer, tone }) => (
+          <g key={id} data-dt2-wb-ring={tone ?? (thinking ? 'thinking' : answer ? 'answered' : 'new')}>
             <g key={flash?.id === id ? flash.n : 0} data-flash={flash?.id === id ? '' : undefined}>{shot?.rings.get(id)?.boxes.map((box, n) => <Loop key={n} box={box} raw={n === 0 ? shot.rings.get(id)!.raw : undefined} />)}</g>
           </g>
         ))}
       </svg>
+      {rings.map(({ id, tone, tag, note }) => {
+        const box = shot?.rings.get(id)?.boxes.at(-1)
+        if (!box || !shot || (!tone && !tag)) return null
+        return (
+          <Fragment key={id}>
+            <span className="dt2-wb-ring-tag" data-tone={tone} style={{ left: share(box.x, shot.w), top: share(box.y, shot.h) }} aria-hidden="true">{tag ?? <Icon name={tone === 'right' ? 'check' : 'edit'} size={12} />}</span>
+            {/* 圈靠右边时，字条往左让，不伸到白板外面去 */}
+            {note && <span className="dt2-wb-ring-note" data-dt2-wb-note="" data-side={box.x > shot.w / 2 ? 'right' : 'left'} style={{ top: share(box.y + box.h + 12, shot.h), ...(box.x > shot.w / 2 ? { right: share(Math.max(0, shot.w - box.x - box.w), shot.w) } : { left: share(Math.max(0, box.x), shot.w) }) }}><Line text={note} /></span>}
+          </Fragment>
+        )
+      })}
       {rings.map(({ id, thinking, answer }) => {
         const box = shot?.rings.get(id)?.boxes[0]
         if (!box || (!thinking && !answer)) return null
