@@ -96,6 +96,8 @@ describe('一节节上课', () => {
     const right = await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: two })
     expect(right.view.lessons[0]!.quiz!.items[0]).toMatchObject({ chosen: two, right: two, why: '数一数' })
     expect((await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: 0 })).status).toBe(409)
+    // 做到一半回主页：主页说得出做了几题
+    expect((await it.call(`${STUDY_PREFIX}/topics`)).body.topics[0]!.course!.next).toMatchObject({ no: 1, quiz: { answered: 1, total: 2 } })
     const end = await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 1, choice: null })
     expect(end.view).toMatchObject({ next: 'l2', lessons: [{ done: true, quiz: { correct: 1, done: true } }, { done: false }, { done: false }] })
     expect((await it.sees(it.a)).text).toContain('quiz: 1 of 2 answered correctly, missed "2 + 2 = ?" (chose "not sure")')

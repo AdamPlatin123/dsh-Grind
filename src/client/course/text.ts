@@ -17,7 +17,7 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
     { question: '每周能花多少时间？', options: ['一两个小时', '三到五个小时', '每天一小时左右', '时间很多，越快越好'] },
   ],
   short: [
-    { question: '你现在的基础是？', options: ['完全没接触过', '听说过这个词', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
+    { question: '你现在的基础是？', options: ['完全没接触过', '听说过，没细想过', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
     { question: '弄懂以后想干什么？', options: ['就是好奇', '马上要用到', '要讲给别人听', '看懂别的内容要靠它'] },
     { question: '现在能留多少时间？', options: ['十五分钟', '半小时', '一小时', '今天一整天都行'] },
   ],
@@ -34,7 +34,7 @@ const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
     { question: 'How much time do you have each week?', options: ['An hour or two', 'Three to five hours', 'About an hour a day', 'Plenty, the faster the better'] },
   ],
   short: [
-    { question: 'Where are you starting from?', options: ['Never touched it', 'I know the word', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
+    { question: 'Where are you starting from?', options: ['Never touched it', 'Heard of it, never looked into it', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
     { question: 'What do you need it for?', options: ['Just curious', 'I need to use it right away', 'I have to explain it to someone', 'I need it to understand something else'] },
     { question: 'How much time do you have now?', options: ['Fifteen minutes', 'Half an hour', 'An hour', 'All day'] },
   ],
@@ -42,6 +42,7 @@ const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 
 const zh = {
   kinds: { short: '短时间搞懂', long: '长期自学', review: '复习备考' } satisfies Record<CourseKind, string>,
+  opening: '正在打开…',
   kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '要考试了，时间不多' } satisfies Record<CourseKind, string>,
   routeName: { short: '学习路线', long: '课程路线', review: '复习指南' } satisfies Record<CourseKind, string>,
 
@@ -64,7 +65,7 @@ const zh = {
   fieldUnit: '这个单元叫什么', addUnit: '加一个单元',
   day: (n: number) => `第 ${n} 天`, today: '今天', tomorrow: '明天', late: '原定',
   test: '测试', testPoints: '不讲课，直接做题',
-  start: '开始上课', startTest: '开始做题', go: '接着上', look: '回看', goQuiz: '去做小测', seeQuiz: '看答题', next: '下一节',
+  start: '开始上课', startTest: '开始做题', go: '接着上', look: '回看', goQuiz: '去做小测', goOnQuiz: '接着做小测', seeQuiz: '看答题', next: '下一节',
   notStarted: '还没上', at: (part: number, title: string) => `讲到第 ${part} 段「${title}」`, taught: '讲完了，小测还没做', quizResult: (right: number, total: number) => `小测答对 ${right}/${total}`, quizOpen: (done: number, total: number) => `小测做到第 ${done}/${total} 题`,
   finishedTitle: '这门课上完了', finishedFacts: (lessons: number, right: number, total: number) => `上了 ${lessons} 节，小测 ${total} 题答对 ${right} 题。`, another: '再学点别的',
   wrongTitle: (count: number) => `答错的题（${count}）`, wrongHint: '回头看看这几题，比再做一遍对的更有用。', fromLesson: (no: number) => `第 ${no} 节`,
@@ -74,10 +75,10 @@ const zh = {
   saveNotes: '存进工作区', copyNotes: '复制', copied: '复制好了', copyFailed: '没有复制成功', saved: (path: string) => `存好了：${path}`, saveProblem: (code?: string): string | undefined => (code === 'no-workspace' ? '这个对话没有打开的文件夹，先用「复制」吧' : code === 'read-only' ? '这个对话现在是「仅可查看」。打开对话，在输入框下面改成「工作区内修改」，再点一次' : undefined), saveFailed: '没有存成功，请再试一次',
   notesEmpty: '还没有重点。听完一段再来看。', notesFailed: '小抄没读出来', slips: { key: '记住', example: '举例', careful: '容易错', plain: '要点', derive: '推导', table: '对照', missed: '小测答错过' } as Record<string, string>,
   back: '回课程路线', lessonName: (no: number, title: string) => `第 ${no} 节 · ${title}`, tabs: { board: '听课', quiz: '小测' }, tabsLabel: '这一节',
-  lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, toQuiz: '做小测',
+  lessonDone: '这一节讲完了', lessonDoneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你回答了 ${answers} 题` : ''}。趁热做几道题，看看记住了多少。`, lessonAllDone: '讲完了，题也做过了。这一节上完了。', toQuiz: '做小测',
 
   quizWriting: '导师正在出题…', quizWritingHint: '按这一节讲过的内容出，不会考没讲的。', testWritingHint: '按你学过的和要考的来出。',
-  quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课',
+  quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
   right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '答错的在下面，看一眼为什么。',
   explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
@@ -92,6 +93,7 @@ export type CourseCopy = typeof zh
 const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
 const en: CourseCopy = {
   kinds: { short: 'Get it quickly', long: 'Study it properly', review: 'Prepare for an exam' },
+  opening: 'Opening…',
   kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'The exam is close' },
   routeName: { short: 'Your route', long: 'Course route', review: 'Review guide' },
 
@@ -114,7 +116,7 @@ const en: CourseCopy = {
   fieldUnit: 'What is this unit about', addUnit: 'Add a unit',
   day: (n) => `Day ${n}`, today: 'today', tomorrow: 'tomorrow', late: 'planned for',
   test: 'Test', testPoints: 'No lecture, just questions',
-  start: 'Start the lesson', startTest: 'Start the test', go: 'Continue', look: 'Look back', goQuiz: 'Take the quiz', seeQuiz: 'See answers', next: 'Up next',
+  start: 'Start the lesson', startTest: 'Start the test', go: 'Continue', look: 'Look back', goQuiz: 'Take the quiz', goOnQuiz: 'Continue the quiz', seeQuiz: 'See answers', next: 'Up next',
   notStarted: 'Not started', at: (part, title) => `Part ${part}: ${title}`, taught: 'Taught, quiz not taken', quizResult: (right, total) => `Quiz ${right}/${total}`, quizOpen: (done, total) => `Quiz: ${done}/${total} answered`,
   finishedTitle: 'You finished this course', finishedFacts: (lessons, right, total) => `${plural(lessons, 'lesson')}, and ${right} of ${total} quiz questions right.`, another: 'Learn something else',
   wrongTitle: (count) => `Questions you missed (${count})`, wrongHint: 'Going over these helps more than repeating what you already know.', fromLesson: (no) => `Lesson ${no}`,
@@ -124,10 +126,10 @@ const en: CourseCopy = {
   saveNotes: 'Save to workspace', copyNotes: 'Copy', copied: 'Copied', copyFailed: 'Could not copy', saved: (path) => `Saved: ${path}`, saveProblem: (code) => (code === 'no-workspace' ? 'This chat has no open folder. Use “Copy” instead' : code === 'read-only' ? 'This chat is “Read Only”. Open the chat, switch to “Workspace Write” below the message box, then try again' : undefined), saveFailed: 'Could not save. Please try again',
   notesEmpty: 'No key points yet. Come back after the first part.', notesFailed: 'The cheat sheet did not load', slips: { key: 'Remember', example: 'Example', careful: 'Watch out', plain: 'Point', derive: 'Working', table: 'Compare', missed: 'Missed in a quiz' },
   back: 'Back to the route', lessonName: (no, title) => `Lesson ${no} · ${title}`, tabs: { board: 'Lesson', quiz: 'Quiz' }, tabsLabel: 'This lesson',
-  lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, toQuiz: 'Take the quiz',
+  lessonDone: 'That’s the whole lesson', lessonDoneFacts: (parts, answers) => `${plural(parts, 'part')}${answers > 0 ? `, and you answered ${plural(answers, 'question')}` : ''}. Try a few questions while it is fresh.`, lessonAllDone: 'You heard all of it and took the quiz. This lesson is done.', toQuiz: 'Take the quiz',
 
   quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: 'Only about what this lesson covered.', testWritingHint: 'Based on what you have learned and what the exam asks.',
-  quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can also take it now.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson',
+  quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can also take it now.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
   right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'The ones you missed are below, with the reason.',
   explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,

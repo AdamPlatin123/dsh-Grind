@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
-import { localDay } from '../../model/course/types.js'
+import { localDay, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView, Told } from '../../model/course/types.js'
 import type { LessonEdit } from '../../model/course/schema.js'
 import { ApiError, post, request } from '../request.js'
@@ -70,9 +70,11 @@ async function run(sessionId: string, task: () => Promise<CourseReply>): Promise
 /** 从对话回到白板时，上次的那一节没上完就回到那一节；小测答到一半就回到小测。从主页点一门课不走这里，先到课程页。 */
 function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   const open = view?.lessons.find(({ id }) => id === view.course.open)
-  const answering = open?.quiz?.done === false
+  const answering = open?.quiz?.done === false && (open.taught || midQuiz(open))
   return open?.started && (!open.done || answering) ? { lesson: open.id, tab: answering ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
 }
+/** 「接着上」落在哪一边：小测做到一半就接着做，讲完了去小测，其余回白板。主页和课程页都问这里。 */
+export const tabOf = (lesson: LessonView): Tab => (lesson.kind === 'test' || midQuiz(lesson) || lesson.taught ? 'quiz' : 'board')
 
 export async function loadCourse(sessionId: string): Promise<void> {
   const going = wanted?.sessionId === sessionId && wanted.to !== 'route'
@@ -87,8 +89,7 @@ export async function loadCourse(sessionId: string): Promise<void> {
   const { to } = wanted
   wanted = null
   const lesson = to === 'route' || (view.phase !== 'learning' && view.phase !== 'finished') ? undefined : view.lessons.find(({ id }) => id === (to === 'next' ? view.next : to.lessonId))
-  // 和课程页上的「接着上」落到同一处：讲完了就去小测
-  if (lesson) await openLesson(lesson, to === 'next' && lesson.taught ? 'quiz' : 'board')
+  if (lesson) await openLesson(lesson, to === 'next' ? tabOf(lesson) : 'board')
   patch({ heading: false })
 }
 export function headTo(sessionId: string, to: Stop): void {

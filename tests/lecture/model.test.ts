@@ -94,6 +94,36 @@ describe('排版和时长', () => {
     expect(peak.y).toBeGreaterThan(0)
     expect(peak.y).toBeLessThan(layout.height)
   })
+  it('箭头上的字不压着方框，也不出边；宽窄都一样', () => {
+    const chain = (labels: readonly string[], value: string): DiagramAction => ({
+      type: 'diagram', id: 'd', edges: labels.map((label, i) => ({ from: `n${i}`, to: `n${i + 1}`, label })),
+      nodes: [...labels, ''].map((_, i) => ({ id: `n${i}`, label: ['太阳', '地球', '月亮', '普通弯月'][i]!, row: 0, col: i, value })),
+    })
+    const cases: DiagramAction[] = [
+      // 真模型试讲时写出来的两张图，字都压在方框上
+      chain(['光送到这里', '地球的影子'], '发出阳光'),
+      { type: 'diagram', id: 'd', nodes: [{ id: 'a', label: '地球', row: 0, col: 0, value: '挡住阳光' }, { id: 'b', label: '地球影子', row: 0, col: 1, value: '月食：月亮才碰到' }, { id: 'c', label: '普通弯月', row: 1, col: 1, value: '月亮：影子碰不到' }], edges: [{ from: 'a', to: 'b', label: '影子伸向背着太阳的那边' }, { from: 'a', to: 'c', label: '碰不到' }] },
+      chain(['request over the bus', 'copy 64 bytes', 'hit'], 'address 5'),
+      { ...bus, edges: [{ from: 'cpu', to: 'ram', label: '绕过缓存直接读' }, { from: 'cpu', to: 'mid', label: '先问' }, { from: 'mid', to: 'cpu', label: '没有' }] },
+    ]
+    const wide = (line: string): number => Array.from(line).reduce((n, ch) => n + (/[\u2e80-\uffef]/.test(ch) ? 12 : 7.2), 0)
+    for (const action of cases) for (const width of [280, 370, 480, 560, 760]) {
+      const { nodes, edges, height, ...layout } = layoutDiagram(action, width)
+      for (const { edge, label } of edges) {
+        expect(label!.lines.join('').replace(/ /g, '')).toBe(edge.label!.replace(/ /g, ''))
+        label!.lines.forEach((line, i) => {
+          const [x, y, w] = [label!.at.x, label!.at.y + i * 15, wide(line)]
+          for (const box of nodes) expect(x + w / 2 <= box.x || x - w / 2 >= box.x + box.w || y + 3 <= box.y || y - 11 >= box.y + box.h, `${width}: ${edge.label} 压着 ${box.label}`).toBe(true)
+          expect(x - w / 2).toBeGreaterThanOrEqual(0)
+          expect(x + w / 2).toBeLessThanOrEqual(layout.width)
+          expect(y - 11).toBeGreaterThanOrEqual(0)
+          expect(y + 3).toBeLessThanOrEqual(height)
+        })
+      }
+      // 地方够的时候不必缩小
+      if (width >= 560 && nodes.length <= 3) expect(layout.width).toBeLessThanOrEqual(width)
+    }
+  })
   it('后面换上的长值也装得进方框，换值前后方框不变', () => {
     // 真模型试讲时写出来的图：值从「5 号格 = 42」换成长一倍的字
     const action: DiagramAction = { type: 'diagram', id: 'bus', nodes: [

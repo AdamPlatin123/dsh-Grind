@@ -114,6 +114,13 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   // 收起来的不当成「接着上次」；还有没学完的，就不拿学完的来接着
   const out = known.filter(({ away }) => !away)
   const latest = out.find((topic) => !isDone(topic)) ?? out[0]
+  // 导师在排课，排好了这里自己就变，不用学习者来回点
+  const planning = out.some(({ course }) => course?.phase === 'planning')
+  useEffect(() => {
+    if (!planning) return undefined
+    const timer = setInterval(() => { void loadTopics() }, 4000)
+    return () => clearInterval(timer)
+  }, [planning])
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>

@@ -54,4 +54,14 @@ const FACTS = [
     { say: '举个例子。', do: { type: 'write', id: 'n1', style: 'example', text: '购物车会加会减，用**列表**；一个点的坐标用**元组**。' } },
   ]),
 ]
-export const BOARDS: Readonly<Record<string, Segment[]>> = { vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }
+/** 箭头上写了字的图，都是真模型写过的。 */
+const EDGES = [
+  board('谁挡住了谁', [
+    { say: '月食的时候，地球挡在中间。', do: { type: 'diagram', id: 'd1', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'earth', label: '地球', row: 0, col: 1, value: '挡在中间' }, { id: 'moon', label: '月亮', row: 0, col: 2, value: '走进地影' }], edges: [{ from: 'sun', to: 'earth', label: '阳光送到这里' }, { from: 'earth', to: 'moon', label: '地球的影子' }] } },
+    { say: '记住这个顺序。', do: { type: 'write', id: 'n1', style: 'key', text: '月食：太阳 → **地球** → 月亮' } },
+    { say: '月亮的光是反射来的。', do: { type: 'diagram', id: 'd2', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'moon', label: '月亮', row: 0, col: 2, value: '反射阳光' }, { id: 'earth', label: '地球', row: 1, col: 2, value: '我们在这里' }], edges: [{ from: 'sun', to: 'moon', label: '阳光' }, { from: 'moon', to: 'earth', label: '反射光' }] } },
+    { say: '新月的时候，暗面朝着我们。', do: { type: 'diagram', id: 'd3', nodes: [{ id: 'sun', label: '太阳', row: 0, col: 0, value: '发出阳光' }, { id: 'moon', label: '月球', row: 0, col: 1, value: '在太阳和地球中间' }, { id: 'earth', label: '地球', row: 0, col: 2, value: '我们在这里' }], edges: [{ from: 'sun', to: 'moon', label: '照亮朝太阳的一面' }, { from: 'moon', to: 'earth', label: '暗面朝着我们' }] } },
+    { say: '取数据要来回两趟。', do: { type: 'diagram', id: 'd4', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] } },
+  ]),
+]
+export const BOARDS: Readonly<Record<string, Segment[]>> = { edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }

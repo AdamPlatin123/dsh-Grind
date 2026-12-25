@@ -1,6 +1,7 @@
 /** 路线的主体：一个单元一张卡，卡里是一条路；点开一站，看它讲哪几个知识点、每个走到哪了。也能换成一份从头列到尾的目录。 */
 import type { ReactNode } from 'react'
 
+import { midQuiz } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import type { Unit } from '../../model/course/units.js'
@@ -31,6 +32,7 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
   )
   if (kind === 'test') return button(done ? copy.seeQuiz : started ? copy.go : copy.startTest, 'quiz', true)
   if (!started) return button(copy.start, 'board', true)
+  if (midQuiz(lesson)) return <>{button(copy.goOnQuiz, 'quiz', true)}{only === undefined && button(taught ? copy.look : copy.backToBoard, 'board', false)}</>
   if (!taught) return button(copy.go, 'board', true)
   return <>{button(quiz?.done ? copy.seeQuiz : copy.goQuiz, 'quiz', true)}{only === undefined && button(copy.look, 'board', false)}</>
 }

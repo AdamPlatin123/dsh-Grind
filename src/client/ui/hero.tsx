@@ -17,3 +17,8 @@ export function Hero({ topic, title = topic, say, building = false, mood = 'calm
     </div>
   )
 }
+
+/** 正在读取。很快就好的话什么都不露，慢一点才出来，免得一闪而过，也免得看着像卡住了。 */
+export function Opening({ say }: { readonly say: string }): ReactNode {
+  return <p className="dt2-opening" role="status"><TutorFace mood="think" size={36} /><span>{say}</span></p>
+}

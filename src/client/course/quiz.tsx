@@ -30,7 +30,10 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
         <span className="dt2-cq-row" aria-hidden="true">{quiz.items.map((item, i) => <i key={i} data-right={item.chosen === item.right} />)}</span>
         <p className="dt2-muted">{quiz.correct === quiz.items.length ? copy.resultAll : copy.resultMore}</p>
         <div className="dt2-row">
-          {next && next.id !== lesson.id
+          {/* 题先做完了，课还没听完：先回去听完 */}
+          {lesson.kind === 'lesson' && !lesson.taught
+            ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="hear-rest" onClick={() => showTab('board')}>{copy.hearRest}</button>
+            : next && next.id !== lesson.id
             ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}>{copy.nextLesson(next.title)}<Icon name="forward" /></button>
             : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={showRoute}>{copy.toRoute}</button>}
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={() => { void requestQuiz(lesson.id) }}>{copy.retake}</button>

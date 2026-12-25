@@ -21,7 +21,7 @@ const zh = {
     review: ['高等数学：极限和导数', '有机化学反应', '中国近代史'],
   } as Record<CourseKind, readonly string[]>,
   modes: { teach: '教学', review: '复习考试', course: '课程' } satisfies Record<StudyMode, string>,
-  resume: { teach: '接着听', start: '开始听', again: '再看一遍', answer: '去答题', route: '看学习路线', asking: '接着答', planning: '看看排好没', draft: '看看排课', lesson: (no: number) => `去上第 ${no} 节`, go: '接着上', quiz: '去做小测', finished: '回看' },
+  resume: { teach: '接着听', start: '开始听', again: '再看一遍', answer: '去答题', route: '看学习路线', asking: '接着答', planning: '看看排好没', draft: '看看排课', lesson: (no: number) => `去上第 ${no} 节`, go: '接着上', quiz: '去做小测', midQuiz: '接着做小测', finished: '回看' },
   newHeading: '今天想学点什么？', topic: '想学什么',
   recall: '今天的回顾', recallHint: (count: number) => `以前小测里的 ${count} 题，看看还记得吗`, recallGo: '开始回顾', recallNext: (days: number, count: number) => `今天没有要回顾的。${days <= 1 ? '明天' : `${days} 天后`}有 ${count} 题`,
   recallAgain: '刚才没答对，再试一次', recallDue: (days: number) => (days <= 1 ? '明天再问你' : `${days} 天后再问你`), recallOver: '这题记牢了，不再问了', recallLesson: '回到那一节',
@@ -36,6 +36,7 @@ const zh = {
   loadFailed: '学过的主题读不出来。', retry: '重试', loading: '正在读取…',
   reviewThis: '用这个主题做一次复习考试',
   course: { asking: '还没答完开头几道题', planning: '导师正在排课', draft: '课排好了，等你点头', finished: '全部上完了' } satisfies Omit<Record<CoursePhase, string>, 'learning'>,
+  lessonQuiz: (done: number, total: number, no: number, answered: number, all: number) => `上完 ${done}/${total} 节，第 ${no} 节的小测做了 ${answered}/${all} 题`,
   lessonsDone: (done: number, total: number, next: string) => `上完 ${done}/${total} 节，下一节「${next}」`, lessonOn: (done: number, total: number, no: number, title: string) => `上完 ${done}/${total} 节，正在上第 ${no} 节「${title}」`, lessonTaught: (done: number, total: number, no: number, title: string) => `上完 ${done}/${total} 节，第 ${no} 节「${title}」讲完了，还没小测`,
   notStarted: '还没开始讲', firstReady: '第一段备好了，还没开始听', at: (part: number, title: string) => `讲到第 ${part} 段「${title}」`, finished: '讲完了',
   notAnswered: '还没答题', answered: (count: number) => `答了 ${count} 题`, pending: '有一题等你回答',
@@ -59,7 +60,7 @@ const en: StudyCopy = {
     review: ['Calculus: limits and derivatives', 'Organic chemistry reactions', 'The Roman Empire'],
   },
   modes: { teach: 'Teach', review: 'Review', course: 'Course' },
-  resume: { teach: 'Keep listening', start: 'Start listening', again: 'Watch again', answer: 'Answer questions', route: 'See your route', asking: 'Keep answering', planning: 'Check the plan', draft: 'See the plan', lesson: (no) => `Go to lesson ${no}`, go: 'Continue', quiz: 'Take the quiz', finished: 'Look back' },
+  resume: { teach: 'Keep listening', start: 'Start listening', again: 'Watch again', answer: 'Answer questions', route: 'See your route', asking: 'Keep answering', planning: 'Check the plan', draft: 'See the plan', lesson: (no) => `Go to lesson ${no}`, go: 'Continue', quiz: 'Take the quiz', midQuiz: 'Continue the quiz', finished: 'Look back' },
   newHeading: 'What do you want to learn today?', topic: 'What to learn',
   recall: 'Today’s recall', recallHint: (count) => `${count} ${count === 1 ? 'question' : 'questions'} from earlier quizzes. Still remember?`, recallGo: 'Start', recallNext: (days, count) => `Nothing to recall today. ${count} ${days <= 1 ? 'tomorrow' : `in ${days} days`}`,
   recallAgain: 'You missed this one, try again', recallDue: (days) => (days <= 1 ? 'Asking again tomorrow' : `Asking again in ${days} days`), recallOver: 'You know this one, no more asking', recallLesson: 'Back to that lesson',
@@ -74,6 +75,7 @@ const en: StudyCopy = {
   loadFailed: 'Could not load your topics.', retry: 'Retry', loading: 'Loading…',
   reviewThis: 'Review this topic',
   course: { asking: 'A few questions left to answer', planning: 'The tutor is planning', draft: 'Plan ready, waiting for you', finished: 'All lessons done' },
+  lessonQuiz: (done, total, no, answered, all) => `${done}/${total} lessons done, ${answered}/${all} answered in the quiz for lesson ${no}`,
   lessonsDone: (done, total, next) => `${done}/${total} lessons done, next: ${next}`, lessonOn: (done, total, no, title) => `${done}/${total} lessons done, on lesson ${no}: ${title}`, lessonTaught: (done, total, no, title) => `${done}/${total} lessons done, lesson ${no} still needs its quiz: ${title}`,
   notStarted: 'Not started yet', firstReady: 'The first part is ready', at: (part, title) => `Part ${part}: ${title}`, finished: 'Finished',
   notAnswered: 'No answers yet', answered: (count) => (count === 1 ? '1 answer' : `${count} answers`), pending: 'one question is waiting for you',
@@ -90,6 +92,7 @@ export function progressText(copy: StudyCopy, topic: StudyTopic): string {
   if (course) {
     const { phase, done, total, next } = course
     if (phase !== 'learning') return copy.course[phase]
+    if (next?.quiz) return copy.lessonQuiz(done, total, next.no, next.quiz.answered, next.quiz.total)
     if (next?.taught) return copy.lessonTaught(done, total, next.no, next.title)
     return next?.started ? copy.lessonOn(done, total, next.no, next.title) : copy.lessonsDone(done, total, next?.title ?? '')
   }
@@ -111,7 +114,7 @@ export function progressText(copy: StudyCopy, topic: StudyTopic): string {
 /** 主页「接着学」按钮上的字：点下去会发生什么就写什么。 */
 export function resumeText(copy: StudyCopy, { mode, teach, review, course }: StudyTopic): string {
   const { resume } = copy
-  if (course) return course.phase !== 'learning' ? resume[course.phase] : course.next?.taught ? resume.quiz : course.next?.started ? resume.go : resume.lesson(course.next?.no ?? 1)
+  if (course) return course.phase !== 'learning' ? resume[course.phase] : course.next?.quiz ? resume.midQuiz : course.next?.taught ? resume.quiz : course.next?.started ? resume.go : resume.lesson(course.next?.no ?? 1)
   if (mode === 'teach') return teach?.finished ? resume.again : teach?.at ? resume.teach : resume.start
   return review && review.phase !== 'intake' && review.phase !== 'diagnosing' ? resume.route : resume.answer
 }

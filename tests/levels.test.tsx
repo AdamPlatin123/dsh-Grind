@@ -11,7 +11,7 @@ import { bindStudyHost, getStudy, resetStudyForTests, showBoard } from '../src/c
 import { StudyBoard } from '../src/client/study/study-board.js'
 import { setLocale } from '../src/client/text.js'
 import { courseView } from '../src/model/course/guide.js'
-import type { Course } from '../src/model/course/types.js'
+import type { Course, Quiz } from '../src/model/course/types.js'
 import type { LectureView } from '../src/model/lecture/types.js'
 import type { StudyTopic } from '../src/model/study.js'
 
@@ -25,7 +25,10 @@ const COURSE: Course = {
   plan: { rev: 1, note: '先直觉后计算', by: 'tutor', lessons: [plan('l1', '向量', 1), plan('l2', '矩阵', 2), plan('l3', '消元', 3)] },
 }
 let LECTURE = { lecture: { v: 1, sessionId: 'a.l1', topic: '向量', locale: 'zh', createdAt: at, cursor: { segmentId: 's1', step: 0 } }, segments: [{ v: 1, id: 's1', seq: 1, kind: 'lesson', title: '箭头', createdAt: at, steps: [{ say: '看这个箭头。', do: [] }, { say: '它有方向。', do: [] }] }] } as unknown as LectureView
-const view = () => courseView({ course: COURSE, quizzes: [], lectureOf: (key) => (key.endsWith('l1') ? LECTURE : undefined) })
+let QUIZZES: Quiz[] = []
+/** 第 1 节的小测，答了几题。 */
+const quiz = (answers: (number | null)[]): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l1', no: 1, createdAt: at, answers, questions: ['一', '二'].map((question) => ({ question, options: ['对', '错'], right: 0, why: '因为' })) })
+const view = () => courseView({ course: COURSE, quizzes: QUIZZES, lectureOf: (key) => (key.endsWith('l1') ? LECTURE : undefined) })
 const base = { background: '', locale: 'zh' as const, lastAt: at, teach: null, review: null }
 let TOPICS: StudyTopic[] = [
   { ...base, sessionId: 'b', title: '光合作用', mode: 'teach', teach: { ready: true, finished: true }, course: null },
@@ -34,10 +37,11 @@ let TOPICS: StudyTopic[] = [
 
 const [FRESH, SHELF] = [LECTURE, TOPICS]
 
+let slow: Promise<void> | undefined
 let posts: { path: string; body: Record<string, unknown> }[]
 const cleanup: (() => void)[] = []
 beforeEach(() => {
-  posts = []; LECTURE = FRESH; TOPICS = SHELF
+  posts = []; LECTURE = FRESH; TOPICS = SHELF; QUIZZES = []; slow = undefined
   setLocale('zh'); resetStudyForTests(); resetCourseForTests(); localStorage.clear()
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   HTMLCanvasElement.prototype.getContext = (() => null) as never
@@ -53,6 +57,7 @@ beforeEach(() => {
     if (path === 'study/activity') return send({ days: [], firstAt: null })
     if (path === 'study/recall') return send({ today: '2026-12-24', cards: [], coming: [] })
     if (path === 'course/notes') return send({ notes: [], markdown: '' })
+    if (path.startsWith('course/')) await slow
     if (path.startsWith('course/')) return send({ view: view(), tutorRunning: false })
     if (path.startsWith('lecture/')) return send({ view: LECTURE, tutorRunning: false })
     return send({ view: null })
@@ -117,6 +122,70 @@ describe('主页 › 课程页 › 某一节', () => {
     await press(it, '[data-dt2-action="resume"]')
     expect(where(it)).toBe('主页 › 线性代数 › 第 1 节 · 向量')
     expect(getCourse().tab).toBe('quiz')
+  })
+
+  it('小测做到一半回主页：主页说得出做了几题；主页、课程页、从对话回来，都接着做那份小测', async () => {
+    QUIZZES = [quiz([0])]
+    TOPICS = TOPICS.map((topic) => (topic.course ? { ...topic, course: { ...topic.course, next: { ...topic.course.next!, quiz: { answered: 1, total: 2 } } } } : topic))
+    const it = await panel()
+    expect(find(it, '.dt2-resume').textContent).toContain('第 1 节的小测做了 1/2 题')
+    expect(find(it, '[data-dt2-action="resume"]').textContent).toBe('接着做小测')
+    await press(it, '[data-dt2-action="resume"]')
+    expect(find(it, '[data-dt2-quiz-item]').dataset.dt2QuizItem).toBe('1')
+    await press(it, '[data-dt2-action="route"]')
+    expect(find(it, '.dt2-route-head [data-dt2-open]').textContent).toContain('接着做小测')
+    // 课还没听完，也能回去听
+    expect(find(it, '[data-dt2-detail="l1"] [data-dt2-open="l1:board"]').textContent).toBe('接着听课')
+    await press(it, '.dt2-route-head [data-dt2-open]')
+    expect(getCourse().tab).toBe('quiz')
+  })
+
+  it('导师提前把题出好了，课还没听完：不会被带去做题', async () => {
+    QUIZZES = [quiz([])]
+    open('a')
+    const it = await panel()
+    await act(async () => { showBoard('course'); await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(getCourse()).toMatchObject({ lesson: 'l1', tab: 'board' })
+    await press(it, '[data-dt2-action="route"]')
+    expect(find(it, '.dt2-route-head [data-dt2-open]').dataset.dt2Open).toBe('l1:board')
+  })
+
+  it('题先做完了，课还没听完：结果页带回去听完，不说成上完了', async () => {
+    QUIZZES = [quiz([0, 1])]
+    const it = await panel()
+    await press(it, '[data-dt2-action="resume"]')
+    await press(it, '[data-dt2-mode="quiz"]')
+    expect(find(it, '[data-dt2-quiz-result]').dataset.dt2QuizResult).toBe('1/2')
+    expect(find(it, '[data-dt2-action="hear-rest"]').textContent).toBe('把这一节听完')
+    await press(it, '[data-dt2-action="hear-rest"]')
+    expect(it.querySelector('[data-dt2-wb-root]')).not.toBeNull()
+  })
+
+  it('读得慢的时候说一声正在打开，不会一片空白', async () => {
+    const it = await panel()
+    let go = (): void => {}
+    slow = new Promise((resolve) => { go = resolve })
+    await press(it, '[data-dt2-action="resume"]')
+    expect(find(it, '.dt2-opening').textContent).toBe('正在打开…')
+    await act(async () => { go(); await new Promise((resolve) => setTimeout(resolve, 10)) })
+    expect(it.querySelector('.dt2-opening')).toBeNull()
+    expect(where(it)).toBe('主页 › 线性代数 › 第 1 节 · 向量')
+  })
+
+  it('停在主页等排课：排好了主页自己就变', async () => {
+    const plain = TOPICS
+    const phase = (now: 'planning' | 'draft'): StudyTopic[] => plain.map((topic) => (topic.course ? { ...topic, course: { ...topic.course, phase: now } } : topic))
+    TOPICS = phase('planning')
+    vi.useFakeTimers()
+    try {
+      const it = await panel()
+      await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+      expect(find(it, '.dt2-resume').textContent).toContain('导师正在排课')
+      TOPICS = phase('draft')
+      await act(async () => { await vi.advanceTimersByTimeAsync(4100) })
+      expect(find(it, '.dt2-resume').textContent).toContain('课排好了')
+      expect(vi.getTimerCount()).toBeLessThan(3)
+    } finally { vi.useRealTimers() }
   })
 
   it('刚从某一节回到主页，再点这门课，还是先到课程页', async () => {

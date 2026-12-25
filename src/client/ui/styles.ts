@@ -161,6 +161,9 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 .dt2-hero .dt2-art { flex: none; width: min(440px, 100%); aspect-ratio: 8 / 5; border-radius: 28px; }
 .dt2-hero-title { margin: 26px 0 0; max-width: 24em; font-size: 26px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .dt2-hero-say { display: flex; align-items: center; gap: 10px; margin: 10px 0 24px; max-width: 34em; color: var(--dt2-muted); font-size: 15px; text-align: left; }
+/* 很快就读到的话不露面 */
+.dt2-opening { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 24px; color: var(--dt2-muted); font-size: 15px; animation: dt2-late 260ms ease-out 350ms backwards; }
+@keyframes dt2-late { from { opacity: 0; } }
 .dt2-building .dt2-art { animation: dt2-idle 5.4s ease-in-out infinite; }
 @keyframes dt2-idle { 0%, 100% { transform: translateY(4px); } 50% { transform: translateY(-4px); } }
 

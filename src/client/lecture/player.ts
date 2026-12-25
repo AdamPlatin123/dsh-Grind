@@ -6,7 +6,8 @@
  * - 圈字等说到那几个字才圈。
  * - 话说完、画也画完，才算这一步结束。
  * - 每一段讲完都停下，由学习者点「接着讲」。
- * - 插话时记住停在哪一句；答完由学习者点一下，从那一句的开头接着讲。
+ * - 插话时记住停在哪一句；答完由学习者点一下，从那一句的开头接着讲。听回答时又插话，就一层层退回来。
+ * - 问题发出去以后才等回答，而且只认新来的那一份：还在打字时，别的回答到了也不抢话。
  */
 import { actionMs, sentencesOf, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Segment } from '../../model/lecture/types.js'
@@ -29,6 +30,8 @@ export interface PlayerView {
   readonly caption: string
   /** 下一段课已经备好。 */
   readonly hasNext: boolean
+  /** 接下来是一份还没讲的回答：离开的时候导师答好了。 */
+  readonly answerNext: boolean
   readonly pace: Pace
   readonly rate: number
   readonly silent: boolean
@@ -59,7 +62,9 @@ export class LecturePlayer {
   #voice: Voice = silentVoice
   #instant = false
   #hooks: PlayerHooks
-  #break: Breakpoint | undefined
+  #breaks: Breakpoint[] = []
+  /** 问题发出去时板上已经有哪些段落。没有就是还没发。 */
+  #sent: ReadonlySet<string> | undefined
 
   // 当前这一步的进度
   #sentences: string[] = []
@@ -120,7 +125,7 @@ export class LecturePlayer {
       this.#shown = this.#order.reduce((last, { key }, index) => (shownKeys.has(key) ? index + 1 : last), 0)
     }
     if (this.#phase === 'empty' && this.#order.length > 0) this.#phase = this.#restPhase()
-    else if (this.#phase === 'interrupted' && this.#order[this.#shown]?.segment.kind === 'answer') this.#begin(this.#shown)
+    else if (this.#phase === 'interrupted' && this.#replied()) this.#begin(this.#shown)
     else if (this.#phase === 'asking' && this.#answered()) this.#phase = this.#restPhase()
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
     this.#emit()
@@ -159,17 +164,19 @@ export class LecturePlayer {
   interrupt(): void {
     if (this.#active < 0 || this.#phase === 'interrupted') return
     this.#hush()
-    // 听回答时又插话，仍然回到最早的那个断点
-    this.#break ??= { key: this.#order[this.#active]?.key ?? '', sentence: this.#sentence, finished: this.#finished, phase: this.#phase }
+    // 回答已经听完了才又插话，就没有新的断点，直接回到上一个
+    if (this.#phase !== 'answered') this.#breaks.push({ key: this.#order[this.#active]?.key ?? '', sentence: this.#sentence, finished: this.#finished, phase: this.#phase })
     this.#elapsed = Infinity
     this.#phase = 'interrupted'
+    this.#sent = undefined
     this.#emit()
   }
+  /** 问题发出去了，等导师回答。没发成就 `asked(false)`。 */
+  asked(sent = true): void { this.#sent = sent ? new Set(this.#segments.map(({ id }) => id)) : undefined }
 
   /** 回到断点，从被打断的那一句开头接着讲。不想问了也走这里。 */
   resume(): void {
-    const at = this.#break
-    this.#break = undefined
+    const at = this.#breaks.pop()
     const index = at ? this.#order.findIndex(({ key }) => key === at.key) : -1
     if (!at || index < 0) { this.#next(); this.#emit(); return }
     this.#settle(index)
@@ -187,7 +194,7 @@ export class LecturePlayer {
   back(): void {
     if (this.#active < 0) return
     const fresh = this.#phase !== 'playing' || (this.#sentence === 0 && this.#sentenceMs < 1500)
-    this.#break = undefined
+    this.#breaks = []
     this.#begin(fresh ? Math.max(0, this.#active - 1) : this.#active)
     this.#emit()
   }
@@ -195,7 +202,7 @@ export class LecturePlayer {
   /** 讲完以后从头再听一遍：板书一步步重新写出来。 */
   restart(): void {
     if (this.#order.length === 0) return
-    this.#break = undefined
+    this.#breaks = []
     this.#begin(0)
     this.#emit()
   }
@@ -204,7 +211,7 @@ export class LecturePlayer {
   replayFrom(segmentId: string): void {
     const index = this.#order.findIndex(({ segment }) => segment.id === segmentId)
     if (index < 0 || index >= this.#shown) return
-    this.#break = undefined
+    this.#breaks = []
     this.#begin(index)
     this.#emit()
   }
@@ -310,10 +317,19 @@ export class LecturePlayer {
     if (!beat) return
     const next = this.#order[this.#shown]
     if (beat.step.do?.type === 'ask' && !this.#answered()) this.#phase = 'asking'
-    else if (this.#break && next?.segment.id !== beat.segment.id) this.#phase = 'answered'
+    else if (this.#breaks.length > 0 && next?.segment.id !== beat.segment.id && !this.#goesOn(next)) this.#phase = 'answered'
     else if (next?.part !== beat.part) this.#phase = this.#restPhase()
     else if (this.#pace === 'step' && !forced) this.#phase = 'paused'
     else this.#next()
+  }
+
+  /** 等的那份回答来了。它总是排在正在讲的这一步后面；前面要是还有没讲的回答，从那一份讲起。 */
+  #replied(): boolean {
+    return this.#segments.some(({ id, kind }) => kind === 'answer' && this.#sent?.has(id) === false) && this.#order[this.#shown]?.segment.kind === 'answer'
+  }
+  /** 一份回答讲完，后面还是回答：另一份从头讲起，或者没有断点停在里面，就不用停下。 */
+  #goesOn(next: Beat | undefined): boolean {
+    return next?.segment.kind === 'answer' && (next.index === 0 || !this.#breaks.at(-1)?.key.startsWith(`${next.segment.id}:`))
   }
 
   #next(): void {
@@ -353,10 +369,11 @@ export class LecturePlayer {
   }
 
   #snapshot(): PlayerView {
+    const next = this.#order[this.#shown]
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence] ?? '')
     return {
       phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption,
-      hasNext: this.#shown < this.#order.length, pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
+      hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
     }
   }
 

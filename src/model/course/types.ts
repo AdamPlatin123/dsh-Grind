@@ -119,6 +119,8 @@ export interface LessonView extends PlanLesson {
   /** 这一节该做的都做了。 */
   done: boolean
 }
+/** 小测做了几题就放下了。导师提前出好、一题没动的不算，免得还没听完就被带去做题。 */
+export const midQuiz = ({ quiz }: Pick<LessonView, 'quiz'>): boolean => quiz !== undefined && !quiz.done && quiz.answered > 0
 export interface CourseView {
   course: Course
   phase: CoursePhase

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { LINE_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { LINE_H, NOTE_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
 import { plainMath } from '../../../model/lecture/ink.js'
 import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
@@ -85,14 +85,13 @@ export function DiagramCard({ item: raw, player, width, active }: {
         <defs>
           <marker id={`dt2-wb-arrow-${item.action.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="dt2-wb-arrow" d="M0 1L9 5L0 9z" /></marker>
         </defs>
-        {layout.edges.map(({ edge, a, b, c }, i) => {
+        {layout.edges.map(({ edge, a, b, c, label }, i) => {
           const drawn = slot(layout.nodes.length + i)
-          const middle = curveAt({ a, b, c }, 0.5)
           if (drawn === 0) return null
           return (
             <g key={`${edge.from}>${edge.to}`}>
               <path className="dt2-wb-edge" d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${item.action.id})` : undefined} />
-              {edge.label && <text className="dt2-wb-edge-label" x={middle.x} y={middle.y - 7} opacity={drawn}>{edge.label}</text>}
+              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}>{line}</text>)}
             </g>
           )
         })}

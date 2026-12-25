@@ -127,7 +127,7 @@ export function Controls(props: ControlsProps): ReactNode {
     )
   }
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : waitingNext ? copy.preparingNext : view.caption
+    : phase === 'asking' ? copy.askFirst : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
 
   return (
     <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>

@@ -2,12 +2,12 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo } from 'react'
 
-import { lessonKey } from '../../model/course/types.js'
+import { lessonKey, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { httpApi } from '../lecture/api.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
-import { Hero } from '../ui/hero.js'
+import { Hero, Opening } from '../ui/hero.js'
 import { Notes } from './notes.js'
 import { Quiz } from './quiz.js'
 import { Route } from './route.js'
@@ -30,13 +30,15 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   const { tab, part, question } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
+  // 题已经做过了，讲完就去看下一节
+  const done = lesson.quiz?.done === true
   if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
       <Stage
         key={lesson.id} api={api} signal={signal} onChat={onChat} onSample={onSample}
-        onReview={() => showTab('quiz')} onHome={showRoute} onFinished={() => { void loadCourse(sessionId) }}
-        end={{ title: copy.lessonDone, facts: copy.lessonDoneFacts, main: lesson.quiz?.done ? copy.seeQuiz : copy.toQuiz, home: copy.toRoute }}
+        onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}
+        end={done ? { title: copy.lessonDone, facts: () => copy.lessonAllDone, main: copy.toRoute, home: copy.seeQuiz } : { title: copy.lessonDone, facts: copy.lessonDoneFacts, main: midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz, home: copy.toRoute }}
         look={part} ask={question} onAsked={questionSent}
       />
     </div>
@@ -60,8 +62,8 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
   const view = ours ? reply?.view : undefined
   const lesson = view?.lessons.find(({ id }) => id === state.lesson)
   const page = (): ReactNode => {
-    if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : null
-    if (state.heading) return null
+    if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : <Opening say={copy.opening} />
+    if (state.heading) return <Opening say={copy.opening} />
     if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} />

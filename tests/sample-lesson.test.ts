@@ -64,6 +64,7 @@ describe.each(['zh', 'en'] as const)('试听课（%s）', (locale) => {
     for (const text of ['**why** $x_1$ `code`?', 'x'.repeat(500)]) {
       at.run(1000)
       at.player.interrupt()
+      at.player.asked()
       const { view } = await settle(at.api.question(text))
       valid(view!.segments)
       at.load(view)

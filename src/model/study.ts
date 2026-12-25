@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 
+import { midQuiz } from './course/types.js'
 import type { CourseKind, CoursePhase, CourseView } from './course/types.js'
 import type { GoalPhase, GoalView } from './derive.js'
 import { summarizeLecture } from './lecture/guide.js'
@@ -40,8 +41,8 @@ export interface CourseSummary {
   readonly phase: CoursePhase
   readonly total: number
   readonly done: number
-  /** 接下来那一节：第几节、叫什么、开始过没有。 */
-  readonly next?: { readonly no: number; readonly title: string; readonly started: boolean; readonly taught?: boolean }
+  /** 接下来那一节：第几节、叫什么、开始过没有。`quiz` 是小测做到一半，做了几题。 */
+  readonly next?: { readonly no: number; readonly title: string; readonly started: boolean; readonly taught?: boolean; readonly quiz?: { readonly answered: number; readonly total: number } }
 }
 export interface StudyTopic {
   readonly sessionId: string
@@ -63,9 +64,10 @@ export interface StudyTopic {
 function summarizeCourse({ course, phase, lessons, next }: CourseView): CourseSummary {
   const at = lessons.findIndex(({ id }) => id === next)
   const lesson = lessons[at]
+  const quiz = lesson?.quiz
   return {
     kind: course.kind, phase, total: lessons.length, done: lessons.filter(({ done }) => done).length,
-    ...(lesson ? { next: { no: at + 1, title: lesson.title, started: lesson.started, taught: lesson.taught } } : {}),
+    ...(lesson ? { next: { no: at + 1, title: lesson.title, started: lesson.started, taught: lesson.taught, ...(quiz && midQuiz(lesson) ? { quiz: { answered: quiz.answered, total: quiz.items.length } } : {}) } } : {}),
   }
 }
 

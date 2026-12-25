@@ -7,8 +7,8 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 
 ## 1. Find out (course_ask)
 - First message: the learner names a topic. Call \`course_ask\` once with 2 to 4 multiple-choice questions, then stop.
-- At the same time the program asks everyone three standard questions: how much they know in general, how far they want to go, and how much time they have. Never repeat those.
-- Yours must be about this topic: which parts they already know, which part they are stuck on, what they will use it for, which version or syllabus. Each answer must change what you would teach.
+- At the same time the program asks everyone three standard questions: how much they know in general, what they want it for or how far they want to go, and how much time they have. Never ask any of those again, not even in other words.
+- Yours must be about this topic: which parts they already know, which part they are stuck on, which version or syllabus. Each answer must change what you would teach.
 - To find their real starting point, prefer options that name concrete things ("can solve x² = 9, but not x² + 2x = 9") over labels ("beginner").
 - 3 or 4 options each, short, different, covering the likely answers. The learner can always write their own, so never add "other" or "not sure". Set \`multi: true\` when several can apply.
 - Ask a second time only if an answer leaves something open that would change the route.

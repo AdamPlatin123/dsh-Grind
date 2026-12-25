@@ -16,7 +16,7 @@ import { Controls } from './controls.js'
 import type { QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { VoicePick } from './voices.js'
-import { Hero } from '../../ui/hero.js'
+import { Hero, Opening } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
 
@@ -151,13 +151,21 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
   useClock(player, view.phase === 'playing')
 
+  /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
+  const send = async (text: string): Promise<void> => {
+    player.asked()
+    if (await act(() => api.question(text))) setQuestion('sent')
+    else { player.asked(false); setQuestion('typing') }
+  }
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
   const canAsk = ask !== null && view.active >= 0
   useEffect(() => {
     if (!canAsk) return
     player.interrupt()
-    void act(() => api.question(ask)).then((sent) => { if (sent) setQuestion('sent') })
+    // 话已经替学习者说了，不用再给一个空的输入框
+    setQuestion('sent')
+    void send(ask)
     onAsked?.()
   }, [canAsk])
 
@@ -199,7 +207,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     else play()
   }
 
-  if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : <div className="dt2-wb-stage" />
+  if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
   if (!lecture) {
     return (
       <div className="dt2-wb-stage">
@@ -246,7 +254,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
       <Controls
         player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
-        onAsk={async (text) => { if (await act(() => api.question(text))) setQuestion('sent') }}
+        onAsk={send}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep}
       />

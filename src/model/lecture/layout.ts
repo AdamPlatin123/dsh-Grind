@@ -17,7 +17,9 @@ export function slopeAt(fn: (x: number) => number, x: number, span: number): num
 
 /** 所有连线都是二次曲线，直线就是控制点在中点的特例，方块沿线移动时只用一套算法。 */
 export interface EdgeCurve { readonly edge: DiagramEdge; readonly a: Pt; readonly c: Pt; readonly b: Pt }
-export interface DiagramLayout { readonly width: number; readonly height: number; readonly nodes: readonly NodeBox[]; readonly edges: readonly EdgeCurve[] }
+/** 箭头上的字：折好的行，和第一行的位置（居中对齐，写在基线上）。 */
+export interface EdgeLabel { readonly lines: readonly string[]; readonly at: Pt }
+export interface DiagramLayout { readonly width: number; readonly height: number; readonly nodes: readonly NodeBox[]; readonly edges: readonly (EdgeCurve & { readonly label?: EdgeLabel })[] }
 
 const NODE_H = 58
 const ROW_GAP = 60
@@ -26,6 +28,11 @@ const NODE_PAD = 28
 const PAD = 14
 const MIN_CELL = 118
 const MAX_CELL = 200
+/** 箭头上的字：字号、行高，一行最宽多少；离方框至少留这么多，箭头也露得出来。 */
+const NOTE = 12
+export const NOTE_H = 15
+const NOTE_W = NOTE * 6.5
+const NOTE_GAP = 12
 
 const textWidth = (text: string, size: number): number =>
   Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? size : size * 0.6), 0)
@@ -47,6 +54,17 @@ export function wrapText(text: string, width: number, size: number): string[] {
   return lines
 }
 export const wrapValue = (box: Pick<NodeBox, 'w'>, value: string): string[] => wrapText(value, box.w - NODE_PAD + 8, 13)
+
+/** 箭头上的字折成差不多长的几行，不留一个尾巴。 */
+function evenly(label: string): string[] {
+  let lines = wrapText(label, NOTE_W, NOTE)
+  for (let width = NOTE_W - NOTE; width >= NOTE * 2; width -= NOTE) {
+    const tighter = wrapText(label, width, NOTE)
+    if (tighter.length > lines.length) break
+    lines = tighter
+  }
+  return lines
+}
 
 export function curveAt({ a, c, b }: Pick<EdgeCurve, 'a' | 'b' | 'c'>, t: number): Pt {
   const u = 1 - t
@@ -84,16 +102,38 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   // 空着的列只占半格，省下的宽度让给有字的方框
   const shares = Array.from({ length: cols }, (_, i) => (action.nodes.some((n) => n.col === minCol + i) ? 1 : 0.5))
   const total = shares.reduce((sum, share) => sum + share, 0)
-  const cell = Math.min(MAX_CELL, Math.max(MIN_CELL, Math.floor((available - PAD * 2) / total)))
-  const left = (col: number): number => PAD + shares.slice(0, col).reduce((sum, share) => sum + share, 0) * cell
-  const sized = action.nodes.map((node) => {
-    const all = [node.value ?? '', ...values.filter((v) => v.node === node.id).map((v) => v.value)]
-    const want = Math.max(textWidth(node.label, 14), ...all.map((value) => textWidth(value, 13))) + NODE_PAD
-    const w = Math.min(cell - 30, Math.max(76, want))
-    const labelLines = wrapText(node.label, w - NODE_PAD + 8, 14)
-    const valueLines = Math.max(...all.map((value) => wrapValue({ w }, value).length))
-    return { node, w, labelLines, valueLines, h: NODE_H + (labelLines.length - 1 + Math.max(0, valueLines - 1)) * LINE_H }
+  const notes = action.edges.map(({ label }) => {
+    const lines = label ? evenly(label) : []
+    return { lines, w: Math.max(0, ...lines.map((line) => textWidth(line, NOTE))) }
   })
+  const span = (from: number, to: number, cell: number): number => shares.slice(from, to).reduce((sum, share) => sum + share, 0) * cell
+  const pushed = (push: readonly number[], from: number, to: number): number => push.slice(from, to).reduce((sum, more) => sum + more, 0)
+  /** 一格这么宽时，方框各多大，后面的列要往右推多少。 */
+  const fit = (cell: number) => {
+    const sized = action.nodes.map((node) => {
+      const all = [node.value ?? '', ...values.filter((v) => v.node === node.id).map((v) => v.value)]
+      const want = Math.max(textWidth(node.label, 14), ...all.map((value) => textWidth(value, 13))) + NODE_PAD
+      const w = Math.min(cell - 30, Math.max(76, want))
+      const labelLines = wrapText(node.label, w - NODE_PAD + 8, 14)
+      const valueLines = Math.max(...all.map((value) => wrapValue({ w }, value).length))
+      return { node, w, labelLines, valueLines, h: NODE_H + (labelLines.length - 1 + Math.max(0, valueLines - 1)) * LINE_H }
+    })
+    // 横着的箭头写了字，两个方框之间就要放得下它，不够就把后面的列往右推
+    const push = shares.map(() => 0)
+    action.edges.forEach((edge, i) => {
+      const [near, far] = [edge.from, edge.to].map((id) => sized.find(({ node }) => node.id === id)).sort((p, q) => (p?.node.col ?? 0) - (q?.node.col ?? 0))
+      if (!near || !far || notes[i]!.w === 0 || near.node.row !== far.node.row || near.node.col === far.node.col) return
+      // 中间隔着别的方框的，线会绕过去，字也跟着走
+      if (sized.some(({ node }) => node.row === near.node.row && node.col > near.node.col && node.col < far.node.col)) return
+      const [from, to] = [near.node.col - minCol, far.node.col - minCol]
+      push[to - 1] = push[to - 1]! + Math.max(0, notes[i]!.w + NOTE_GAP * 2 - (span(from, to, cell) + pushed(push, from, to) - (near.w + far.w) / 2))
+    })
+    return { cell, sized, push, width: PAD * 2 + total * cell + pushed(push, 0, cols) }
+  }
+  // 推宽了放不下，就让方框窄一点，字多折一行，比整张图缩小好认
+  const roomy = fit(Math.min(MAX_CELL, Math.max(MIN_CELL, Math.floor((available - PAD * 2) / total))))
+  const { cell, sized, push, width } = roomy.width > available ? fit(Math.max(MIN_CELL, Math.floor(roomy.cell - (roomy.width - available) / total))) : roomy
+  const left = (col: number): number => PAD + span(0, col, cell) + pushed(push, 0, col)
   const rowH = Array.from({ length: rows }, (_, i) => Math.max(NODE_H, ...sized.filter(({ node }) => node.row === minRow + i).map(({ h }) => h)))
   const topOf = (row: number): number => PAD + rowH.slice(0, row).reduce((sum, h) => sum + h + ROW_GAP, 0)
   const nodes = sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
@@ -105,7 +145,7 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
   // 绕开中间方框的弧线会鼓到最外排之外，上下留出空间
   let top = 0
   let bottom = topOf(rows) - ROW_GAP + PAD
-  const edges = action.edges.flatMap((edge): EdgeCurve[] => {
+  const edges = action.edges.flatMap((edge, i): DiagramLayout['edges'][number][] => {
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     if (!from || !to) return []
@@ -117,17 +157,23 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     const bend = blocked ? 104 : twoWay ? 34 : 0
     const c = { x: (p.x + q.x) / 2 + normal.x * bend, y: (p.y + q.y) / 2 + normal.y * bend }
     const curve = { edge, a: leave(from, c, 3), c, b: leave(to, c, 9) }
+    const { lines, w } = notes[i]!
+    const tall = (lines.length - 1) * NOTE_H
     const peak = curveAt(curve, 0.5).y
-    top = Math.min(top, peak - 24)
-    bottom = Math.max(bottom, peak + 24)
-    return [curve]
+    // 字写在线的上面。正中间碰到方框就沿着线挪一挪，再不行写到线的下面
+    const spots = [-7 - tall, 19].flatMap((dy) => [0.5, 0.42, 0.58, 0.34, 0.66].map((t): Pt => { const on = curveAt(curve, t); return { x: on.x, y: on.y + dy } }))
+    const free = ({ x, y }: Pt): boolean => nodes.every((box) => x + w / 2 < box.x || x - w / 2 > box.x + box.w || y + tall + 4 < box.y || y - NOTE > box.y + box.h)
+    const at = spots.find(free) ?? spots[0]!
+    top = Math.min(top, peak - 24, ...(w > 0 ? [at.y - NOTE - 4] : []))
+    bottom = Math.max(bottom, peak + 24, ...(w > 0 ? [at.y + tall + 8] : []))
+    return [w > 0 ? { ...curve, label: { lines, at } } : curve]
   })
   const shift = <T extends Pt>(p: T): T => ({ ...p, y: p.y - top })
   return {
-    width: PAD * 2 + total * cell,
+    width,
     height: bottom - top,
     nodes: nodes.map(shift),
-    edges: edges.map(({ edge, a, b, c }) => ({ edge, a: shift(a), b: shift(b), c: shift(c) })),
+    edges: edges.map(({ edge, a, b, c, label }) => ({ edge, a: shift(a), b: shift(b), c: shift(c), ...(label ? { label: { ...label, at: shift(label.at) } } : {}) })),
   }
 }
 
