@@ -1,7 +1,7 @@
 {
   "name": "dsh-diagnostic-tutor",
-  "version": "2.0.0",
-  "description": "Learning plugin for DeepSeek Harness with two modes: a tutor that teaches on a whiteboard and can be interrupted, and a review that asks one question at a time and builds a knowledge map only from your own answers.",
+  "version": "2.0.0-beta.1",
+  "description": "A learning plugin for DeepSeek Harness: a tutor plans a route with you, teaches on a whiteboard you can interrupt, and quizzes you afterwards.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SenmuuuuW/dsh-diagnostic-tutor.git"
@@ -24,12 +24,15 @@
       "default": "./lib/host/index.js"
     },
     "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
     "./client": {
       "default": "./lib/client.js"
     }
   },
   "files": [
     "lib",
+    "!lib/**/*.map",
+    "locale",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
