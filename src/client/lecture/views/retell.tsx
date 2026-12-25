@@ -112,7 +112,7 @@ function GapNote({ side, gap }: { readonly side: RetellSide; readonly gap: Gap }
   const copy = useText()
   const hearing = side.hearing?.id === gap.id
   return (
-    <div className="dt2-wb-gap" data-dt2-wb-gap={gap.heard} data-now={side.picked === gap.id ? '' : undefined}>
+    <div className="dt2-wb-lack" data-dt2-wb-gap={gap.heard} data-now={side.picked === gap.id ? '' : undefined}>
       <p><b>{copy.heardKinds[gap.heard]}</b>{gap.heard === 'missed' && <strong><Line text={gap.what} /></strong>}<Line text={gap.note} /></p>
       {gap.shown && <button type="button" className="dt2-btn-link" data-dt2-wb-act="gap-hear" aria-pressed={hearing} onClick={() => side.hear(gap)}><Icon name={hearing ? 'sound' : 'refresh'} size={14} />{copy.heardLook}</button>}
     </div>
