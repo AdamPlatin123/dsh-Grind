@@ -32,11 +32,28 @@ setLocale(query.get('lang') === 'en' ? 'en' : 'zh')
 
 const mode = place === 'review' ? 'review' : 'teach'
 const home = place === 'home'
+/** 主页上每个主题点进去各有各的内容，这样能从主页一路点到某一节再回来。 */
+const INSIDE: Record<string, string> = { 's-1': 'course-lesson', [SESSION]: 'teach-mid', 's-2': 'review-draft', 's-3': 'teach-end', 's-4': 'review-open', 's-5': 'teach-ready', 's-6': 'teach-ready', 's-8': 'course-long', 's-9': 'course-basics', 's-10': 'course-done', 's-11': 'teach-end', 's-7': 'teach-end' }
+let current: string = SESSION
+let snapshot = { key: current }
+const watching = new Set<() => void>()
 let teachView: LectureView | null = place === 'teach' ? lecture(kind) : null
 let goalView: GoalView | null = place === 'review' && kind !== 'start' ? review(kind) : null
-const course = place === 'course' ? fakeCourse(kind || 'route', SESSION, '高等数学：极限和导数', lecture(kind === 'lesson' ? 'mid' : 'default')) : null
+let course = place === 'course' ? fakeCourse(kind || 'route', SESSION, '高等数学：极限和导数', lecture(kind === 'lesson' ? 'mid' : 'default')) : null
 const topics = course ? [{ ...TOPICS[0]!, sessionId: SESSION }] : home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[1]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[1]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[1]!.teach : null }]
 const agentless = query.has('noagent')
+const courses = new Map<string, ReturnType<typeof fakeCourse>>()
+function enter(sessionId: string): void {
+  current = sessionId
+  const [what, state = ''] = (INSIDE[sessionId] ?? '').split('-')
+  const title = topics.find((topic) => topic.sessionId === sessionId)?.title ?? ''
+  if (what === 'course' && !courses.has(sessionId)) courses.set(sessionId, fakeCourse(state, sessionId, title, lecture('default')))
+  course = courses.get(sessionId) ?? null
+  teachView = what === 'teach' ? lecture(state) : null
+  goalView = what === 'review' ? review(state) : null
+  snapshot = { key: sessionId }
+  for (const tell of watching) tell()
+}
 const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && query.get('idle') === null
 
 window.fetch = async (input, init) => {
@@ -64,13 +81,12 @@ window.fetch = async (input, init) => {
   return new Response(JSON.stringify({ ok: true, ...reply }), { headers: { 'content-type': 'application/json' } })
 }
 
-bindStudyHost({ currentSession: () => SESSION, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
+bindStudyHost({ currentSession: () => current, isBlank: () => false, openSession: (sessionId: string) => { if (home) enter(sessionId) }, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
 resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: query.has('chat') ? true : query.has('nochat') ? false : null })
 resetCourseForTests()
 if (query.has('notes')) setTimeout(showNotes, 700)
 if (query.has('from')) learnFrom(query.get('from') === 'file' ? { kind: 'file', name: '第三章 导数.pdf', path: '/课本/第三章 导数.pdf' } : { kind: 'chat', name: '为什么 0.1 + 0.2 不等于 0.3', text: '…' }, query.get('from') === 'file' ? '第三章 导数' : '为什么 0.1 + 0.2 不等于 0.3')
-const snapshot = { key: SESSION }
-const uiSession = { adapter: { current: { subscribe: () => () => {}, getSnapshot: () => snapshot } } }
+const uiSession = { adapter: { current: { subscribe: (tell: () => void) => { watching.add(tell); return () => { watching.delete(tell) } }, getSnapshot: () => snapshot } } }
 
 const block = (body: unknown): Record<string, unknown> => ({ phase: 'result', sessionId: SESSION, block: { content: [{ type: 'text', text: JSON.stringify(body) }] } })
 const Tool = ({ body }: { body: unknown }): ReactNode => <ToolCard {...block(body) as unknown as Parameters<typeof ToolCard>[0]} onOpen={() => {}} />
@@ -92,7 +108,7 @@ const Chat = (): ReactNode => (
     <div style={{ marginTop: 'auto', padding: '14px 16px', borderRadius: 20, boxShadow: 'var(--dsw-elevation-soft, 0 0 0 .5px rgba(0,0,0,.16))', color: 'var(--dsw-alias-label-tertiary)' }}>给 DeepSeek 发送消息</div>
   </div>
 )
-const renderSlot = (name: string): ReactNode => (name === BOARD_SLOT ? <StudyBoard sessionId={SESSION} variant="embedded" onOpenMirror={() => {}} /> : <Chat />)
+const renderSlot = (name: string): ReactNode => (name === BOARD_SLOT ? <StudyBoard sessionId={current} variant="embedded" onOpenMirror={() => {}} /> : <Chat />)
 const Provider = ({ children }: { children?: ReactNode }): ReactNode => <>{children}</>
 const Panel = TutorMainPanel as unknown as (props: Record<string, unknown>) => ReactNode
 createRoot(document.getElementById('app')!).render(<Panel uiSession={uiSession} renderSlot={renderSlot} SessionProvider={Provider} onReturnToChat={() => {}} />)

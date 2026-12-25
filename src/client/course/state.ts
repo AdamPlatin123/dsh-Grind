@@ -31,15 +31,22 @@ export interface CourseState {
   readonly question: string | null
   /** 在看小抄。 */
   readonly notes: boolean
+  /** 课程页上点开的是哪一站，还有是不是换成了目录。去了一节再回来还是这样。 */
+  readonly picked: string | null
+  readonly listed: boolean
+  /** 正要直接去某一节，课程页先不画，免得闪一下。 */
+  readonly heading: boolean
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, picked: null, listed: false, heading: false }
 let state = INITIAL
 let tickets = 0
 let applied = 0
-/** 从今日回顾点过来的：课一读到就打开这一节。 */
-let wanted: { readonly sessionId: string; readonly lessonId: string } | null = null
+/** 打开一门课时停在哪：课程页、该上的那一节，或者指定的某一节。 */
+export type Stop = 'route' | 'next' | { readonly lessonId: string }
+/** 学习者说了要去哪，课一读到就去。没说就是从对话回来，停在原来的地方。 */
+let wanted: { readonly sessionId: string; readonly to: Stop } | null = null
 const listeners = new Set<() => void>()
 function patch(next: Partial<CourseState>): void {
   state = { ...state, ...next }
@@ -60,7 +67,7 @@ async function run(sessionId: string, task: () => Promise<CourseReply>): Promise
   patch({ reply, loadFailed: false, ...(first && wanted?.sessionId !== sessionId ? resting(reply.view) : {}) })
   return true
 }
-/** 重新打开一门课时，上次的那一节没上完就直接回到那一节；小测答到一半就回到小测。 */
+/** 从对话回到白板时，上次的那一节没上完就回到那一节；小测答到一半就回到小测。从主页点一门课不走这里，先到课程页。 */
 function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   const open = view?.lessons.find(({ id }) => id === view.course.open)
   const answering = open?.quiz?.done === false
@@ -68,12 +75,27 @@ function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
 }
 
 export async function loadCourse(sessionId: string): Promise<void> {
-  if (state.sessionId !== sessionId) patch({ ...INITIAL, sessionId })
-  try { await run(sessionId, () => request<CourseReply>(`/state?sessionId=${encodeURIComponent(sessionId)}`, undefined, 'course')) } catch { return patch({ loadFailed: true }) }
-  const lesson = wanted?.sessionId === sessionId ? state.reply?.view?.lessons.find(({ id }) => id === wanted?.lessonId) : undefined
-  if (lesson) { wanted = null; await openLesson(lesson) }
+  const going = wanted?.sessionId === sessionId && wanted.to !== 'route'
+  if (state.sessionId !== sessionId) patch({ ...INITIAL, sessionId, heading: going })
+  try { await run(sessionId, () => request<CourseReply>(`/state?sessionId=${encodeURIComponent(sessionId)}`, undefined, 'course')) } catch {
+    // 课已经在屏幕上了，就停在课程页，不要过一会儿突然跳走
+    if (state.reply) wanted = null
+    return patch({ loadFailed: true, heading: false })
+  }
+  const view = state.reply?.view
+  if (wanted?.sessionId !== sessionId || !view) return
+  const { to } = wanted
+  wanted = null
+  const lesson = to === 'route' || (view.phase !== 'learning' && view.phase !== 'finished') ? undefined : view.lessons.find(({ id }) => id === (to === 'next' ? view.next : to.lessonId))
+  // 和课程页上的「接着上」落到同一处：讲完了就去小测
+  if (lesson) await openLesson(lesson, to === 'next' && lesson.taught ? 'quiz' : 'board')
+  patch({ heading: false })
 }
-export const wantLesson = (sessionId: string, lessonId: string): void => { wanted = { sessionId, lessonId } }
+export function headTo(sessionId: string, to: Stop): void {
+  wanted = { sessionId, to }
+  // 这门课还停在上次的那一节，先收起来
+  if (state.sessionId === sessionId) patch({ lesson: null, notes: false, question: null, error: null, picked: null, heading: to !== 'route' })
+}
 
 async function act(path: string, body: Record<string, unknown> = {}): Promise<boolean> {
   const { sessionId } = state
@@ -128,10 +150,14 @@ export const nudge = (): Promise<boolean> => act('/nudge')
 
 export const showRoute = (): void => patch({ lesson: null, error: null, question: null, notes: false })
 export const showNotes = (): void => patch({ lesson: null, error: null, notes: true })
+export const pickStop = (picked: string): void => patch({ picked })
+export const showList = (listed: boolean): void => patch({ listed })
 export const showTab = (tab: Tab): void => patch({ tab, error: null })
 /** 开一节课或回看。上过的停在白板上；只有题的停在题上。 */
 export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null): Promise<void> {
-  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
+  // 上的就是该上的那一节，上完回来课程页自己指到下一节；回看别的，回来还停在那一站
+  const picked = lesson.id === state.reply?.view?.next ? null : lesson.id
+  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, picked, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })

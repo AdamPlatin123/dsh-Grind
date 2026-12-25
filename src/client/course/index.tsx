@@ -61,6 +61,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
   const lesson = view?.lessons.find(({ id }) => id === state.lesson)
   const page = (): ReactNode => {
     if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : null
+    if (state.heading) return null
     if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} />

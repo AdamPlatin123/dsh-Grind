@@ -163,11 +163,11 @@ describe('home page', () => {
     expect(line()).not.toBe(first)
   })
 
-  it('puts the latest topic first, lists the rest, and leaves out conversations that are gone', async () => {
+  it('puts the latest topic first, keeps every topic on the shelf, and leaves out conversations that are gone', async () => {
     server = { b: topic('b', '光合作用', { mode: 'review', review: REVIEW }), a: topic('a', 'CPU 取数'), gone: topic('gone', '已归档') }
     const home = await render(<Home openable={(id) => id !== 'gone'} />)
     expect($(home, '.dt2-resume').textContent).toMatch(/^光合作用答了 3 题，有一题等你回答 · 今天 \d\d:\d\d去答题$/)
-    expect([...home.querySelectorAll('.dt2-shelf [data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^CPU 取数讲到第 2 段「第二段」今天 \d\d:\d\d$/)])
+    expect([...home.querySelectorAll('.dt2-shelf [data-dt2-topic]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^光合作用/), expect.stringMatching(/^CPU 取数讲到第 2 段「第二段」今天 \d\d:\d\d$/)])
     await act(async () => { setLocale('en') })
     expect($(home, '.dt2-resume').textContent).toContain('3 answers, one question is waiting for you')
   })
@@ -179,7 +179,7 @@ describe('home page', () => {
     expect(home.querySelectorAll('.dt2-shelf .dt2-art')).toHaveLength(2)
     expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(5)
     await press($(home, '.dt2-binder-all'))
-    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(10)
+    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(11)
   })
 
   it('finds a topic by typing, and by whether it is finished', async () => {

@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react'
 import type { Source } from '../../model/course/schema.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
+import { headTo } from '../course/state.js'
+import type { Stop } from '../course/state.js'
 import { startGoal } from '../data.js'
 import { httpApi } from '../lecture/api.js'
 import { ApiError, post, request } from '../request.js'
@@ -160,7 +162,9 @@ export async function arrangeTopic(sessionId: string, change: Arrange): Promise<
   try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics() }
 }
 
-export function openTopic(sessionId: string): void {
+/** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
+export function openTopic(sessionId: string, to: Stop = 'route'): void {
+  headTo(sessionId, to)
   patch({ place: 'study', peek: null, side: 'board', startError: null })
   enter(sessionId)
   if (host?.currentSession() !== sessionId) host?.openSession(sessionId)

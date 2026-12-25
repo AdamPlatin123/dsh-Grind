@@ -8,6 +8,7 @@ import { STUDY_PREFIX } from '../src/host/http-study.js'
 import { API_PREFIX } from '../src/host/http.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { boot } from './boot.js'
+import { TEACH as TEACH_ONE } from './course-flow.js'
 
 /** 只比这三样，别的字段不关心。 */
 const rules = async (what: Promise<{ tools: (string | undefined)[]; protocols: string[]; states: string[] }>) => { const { tools, protocols, states } = await what; return { tools, protocols, states } }
@@ -121,6 +122,27 @@ describe('学习模式', () => {
       expect(await titles(first)).toEqual(['内存 teach', 'HTTP 缓存 review'])
       await first.stop()
       expect(await titles(await boot({ dir: first.root }))).toEqual(['内存 teach', 'HTTP 缓存 review'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('学完的打开看看，不算又学了一次；没学完的才算', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime('2026-12-20T10:00:00Z')
+      const it = await boot()
+      const a = await it.agent('a')
+      await it.call(...lecture('a', '总线'))
+      const open = async (day: string): Promise<string> => {
+        vi.setSystemTime(`2026-12-${day}T10:00:00Z`)
+        return ((await it.call(`${STUDY_PREFIX}/open`, { sessionId: 'a' })).body.topic as unknown as { lastAt: string }).lastAt.slice(8, 10)
+      }
+      expect(await open('21')).toBe('21')
+      await it.use(a, 'whiteboard_teach', TEACH_ONE)
+      const { view } = (await it.call(`${LECTURE_PREFIX}/state?sessionId=a`)).body as unknown as { view: { segments: { id: string }[] } }
+      await it.call(`${LECTURE_PREFIX}/cursor`, { sessionId: 'a', cursor: { segmentId: view.segments[0]!.id, step: 1 } })
+      expect(await open('23')).toBe('21')
     } finally {
       vi.useRealTimers()
     }

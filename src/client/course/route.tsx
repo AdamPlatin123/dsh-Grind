@@ -1,6 +1,6 @@
 /** 课程路线：几个单元，每个单元一条路，一站一节课。草稿时等学习者点头，上课以后每一站都能回看；随时能改。 */
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { dayDate, dayNumber, localDay } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
@@ -12,7 +12,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { RouteEditor } from './route-edit.js'
-import { askPlan, confirmPlan, openLesson, showNotes, useCourse } from './state.js'
+import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 
@@ -55,24 +55,28 @@ function useDayName(startOn: string | undefined): (day: number) => string {
 
 export function Route({ view, onHome }: { readonly view: CourseView; readonly onHome: () => void }): ReactNode {
   const copy = useCourseText()
-  const { reply, busy, error } = useCourse()
+  const { reply, busy, error, picked: open, listed: list } = useCourse()
   const { course, lessons, phase, next } = view
-  const [open, setOpen] = useState<string | null>(null)
+  const root = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
-  const [list, setList] = useState(false)
+  // 回看完一节回来，还停在那一站
+  useEffect(() => {
+    const stop = open && root.current?.querySelector(`[data-dt2-detail="${open}"]`)
+    if (stop && stop.getBoundingClientRect().bottom > innerHeight) stop.scrollIntoView?.({ block: 'center' })
+  }, [])
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
   const changing = reply?.tutorRunning === true
   const shown = open ?? next ?? lessons[0]?.id ?? null
-  // 单元一多，该上的那一节可能在下面很远，就在最上面也放一个按钮
-  const upNext = draft || unitsOf(lessons).length < 2 ? undefined : lessons.find(({ id }) => id === next)
+  // 一进课程页就看得到接着上哪一节，不用往下找
+  const upNext = draft ? undefined : lessons.find(({ id }) => id === next)
   const heard = lessons.some(({ at, taught, quiz }) => at || taught || quiz?.answered)
   const tested = lessons.flatMap(({ quiz }) => (quiz?.done ? [quiz] : []))
   const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, localDay())
   if (editing) return <RouteEditor plan={plan} lessons={lessons} dayName={dayName} onClose={() => setEditing(false)} />
   return (
-    <div className="dt2-route" data-dt2-course={phase}>
+    <div ref={root} className="dt2-route" data-dt2-course={phase}>
       <header className="dt2-route-head">
         <Cover title={course.topic} draw />
         <div>
@@ -80,7 +84,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
           <h1>{phase === 'finished' ? copy.finishedTitle : draft ? copy.draftTitle : course.topic}</h1>
           <p className="dt2-muted">{phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
-            : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0)))}</p>
+            : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0))) + (draft || !heard ? '' : ` · ${copy.unitDone(lessons.filter(({ done }) => done).length, lessons.length)}`)}</p>
           {(upNext || heard) && (
             <div className="dt2-row">
               {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
@@ -92,11 +96,11 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
       <p className="dt2-route-note"><TutorFace size={34} mood={changing ? 'think' : 'calm'} /><span>{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
       <div className="dt2-route-view">
         <div className="dt2-seg" role="group" aria-label={copy.viewLabel} data-at={list ? 1 : 0}>
-          {([false, true] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={list === value} data-dt2-view={value ? 'list' : 'map'} onClick={() => setList(value)}><Icon name={value ? 'list' : 'route'} size={16} />{value ? copy.views.list : copy.views.map}</button>)}
+          {([false, true] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={list === value} data-dt2-view={value ? 'list' : 'map'} onClick={() => showList(value)}><Icon name={value ? 'list' : 'route'} size={16} />{value ? copy.views.list : copy.views.map}</button>)}
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={(id) => setOpen(id)} />
+      <Units lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
       <Missed lessons={lessons} />
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}

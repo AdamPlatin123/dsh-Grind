@@ -5,7 +5,6 @@ import { useEffect } from 'react'
 import { dayNumber } from '../../model/course/types.js'
 import type { QuizItem } from '../../model/course/types.js'
 import { QuestionCard } from '../course/question-card.js'
-import { wantLesson } from '../course/state.js'
 import { COURSE_STYLES } from '../course/styles.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
@@ -13,6 +12,7 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFigure } from '../ui/tutor.js'
+import { Trail } from './bar.js'
 import { answerRecall, loadRecall, nextRecall, roundOf, startRecall, useRecall } from './recall-state.js'
 import type { Entry, Round } from './recall-state.js'
 import { goHome, openTopic } from './state.js'
@@ -98,17 +98,13 @@ export function RecallPage({ openable }: { readonly openable: Openable }): React
   const due = entry?.reply?.due
   const lookBack = (): void => {
     if (!card) return
-    wantLesson(card.sessionId, card.lessonId)
-    openTopic(card.sessionId)
+    openTopic(card.sessionId, { lessonId: card.lessonId })
   }
   return (
     <div className="dt2-home dt2-recall-page" data-dt2-root="recall">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES + COURSE_STYLES}</style>
       <header className="dt2-bar">
-        <div className="dt2-bar-left">
-          <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="home" aria-label={copy.home} title={copy.home} onClick={goHome}><Icon name="back" /></button>
-          <h1 className="dt2-bar-title">{copy.recall}</h1>
-        </div>
+        <Trail levels={[{ at: 'home', label: copy.home, go: goHome }]} title={copy.recall} />
       </header>
       <div className="dt2-course">
         {!entry || !card ? <Done deck={deck} round={view && roundOf(view, openable)} /> : (

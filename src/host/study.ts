@@ -8,6 +8,7 @@
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
+import { isDone } from '../model/done.js'
 import { arranged, StudyRecordSchema, summarizeTopic } from '../model/study.js'
 import type { ActivityDay, Arrange, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
 import type { Activity } from './activity.js'
@@ -68,12 +69,14 @@ export class Study {
     return this.#busyWith.get(sessionId) ?? this.mode(sessionId)
   }
 
-  /** 进入某种模式，顺便记下这个主题刚学过。那一边得先建好。 */
+  /** 进入某种模式，顺便记下这个主题刚学过。那一边得先建好。学完的打开看看不算又学了一次，时间不动。 */
   async enter(sessionId: string, mode: StudyMode): Promise<void> {
     const before = this.active(sessionId)
+    const topic = this.topic(sessionId)
+    const openedAt = topic?.mode === mode && isDone(topic) ? this.#records.get(sessionId)?.openedAt ?? topic.lastAt : new Date().toISOString()
     // 又打开来学，就不再算收起来的
     const { away: _, ...kept } = this.#records.get(sessionId) ?? {}
-    const record: StudyRecord = { ...kept, v: 1, sessionId, mode, openedAt: new Date().toISOString() }
+    const record: StudyRecord = { ...kept, v: 1, sessionId, mode, openedAt }
     this.#records.set(sessionId, record)
     if (before === mode) this.#busyWith.delete(sessionId)
     else if (before !== undefined && this.sides.running(sessionId)) this.#busyWith.set(sessionId, before)

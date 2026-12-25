@@ -41,7 +41,7 @@ export interface CourseSummary {
   readonly total: number
   readonly done: number
   /** 接下来那一节：第几节、叫什么、开始过没有。 */
-  readonly next?: { readonly no: number; readonly title: string; readonly started: boolean }
+  readonly next?: { readonly no: number; readonly title: string; readonly started: boolean; readonly taught?: boolean }
 }
 export interface StudyTopic {
   readonly sessionId: string
@@ -65,7 +65,7 @@ function summarizeCourse({ course, phase, lessons, next }: CourseView): CourseSu
   const lesson = lessons[at]
   return {
     kind: course.kind, phase, total: lessons.length, done: lessons.filter(({ done }) => done).length,
-    ...(lesson ? { next: { no: at + 1, title: lesson.title, started: lesson.started } } : {}),
+    ...(lesson ? { next: { no: at + 1, title: lesson.title, started: lesson.started, taught: lesson.taught } } : {}),
   }
 }
 

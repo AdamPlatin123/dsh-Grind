@@ -80,7 +80,7 @@ export function Units({ lessons, next, draft, list, open, today, dayName, onOpen
       </header>
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
-      {!draft && <div className="dt2-row"><Actions lesson={lesson} main={lesson.id === next && units.length < 2} /></div>}
+      {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} /></div>}
     </article>
   )
   const facts = ({ lessons: own }: Unit<LessonView>): string => {

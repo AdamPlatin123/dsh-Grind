@@ -1,10 +1,11 @@
 /**
  * 以前学过的：同一门学科收在一张卡里，一张封面配几行主题，不会摆一排一样的画。
- * 能按学没学完筛、能搜；每个主题能置顶、改名、收起来。收起来只是不摆在外面，什么都不会删。
+ * 所有主题都在这里，正在学的也在，免得点过一次就换了地方。能按学没学完筛、能搜；每个主题能置顶、改名、收起来。收起来只是不摆在外面，什么都不会删。
  */
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
 import { useLocale } from '../text.js'
 import { Cover, subjectOf } from '../ui/cover.js'
@@ -22,8 +23,6 @@ type Shown = 'all' | 'open' | 'done' | 'away'
 
 /** 认学科和配封面时，改过名的也看原来的名字。 */
 export const nameOf = ({ title, original }: StudyTopic): string => (original === undefined ? title : `${title} ${original}`)
-export const isDone = ({ mode, course, teach, review }: StudyTopic): boolean =>
-  (course ? course.phase === 'finished' : mode === 'teach' ? teach?.finished === true : review?.phase === 'confirmed')
 
 interface Group { readonly key: Subject | 'pinned'; readonly topics: readonly StudyTopic[] }
 /** 置顶的单独一张卡放最前，其余按学科收，最近学过的学科在前。 */

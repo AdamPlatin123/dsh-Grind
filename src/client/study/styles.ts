@@ -3,11 +3,16 @@ export const STUDY_STYLES = `
 .dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px; border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
 .dt2-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .dt2-bar-left .dt2-art { flex: none; width: 44px; height: 30px; border-radius: 8px; }
-.dt2-bar-title { min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt2-crumb { flex: 0 50 auto; min-width: 0; max-width: 150px; margin: 0 -2px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .dt2-crumb:hover { background: var(--dt2-hover); color: var(--dt2-text); } .dt2-crumb[data-dt2-crumb="home"] { flex: none; }
+.dt2-crumb-gap { flex: none; width: 5px; height: 5px; margin: 0 2px 0 -5px; border: solid var(--dt2-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+@container dt2-shell (max-width: 1240px) { .dt2-bar-left[data-depth="2"] > .dt2-art { display: none; } }
+.dt2-bar-title { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt2-bar-right { display: flex; justify-content: flex-end; gap: 8px; }
+/* 地方不宽：中间那排不用正好居中，先把路径写全 */
+@container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container dt2-shell (max-width: 640px) {
   .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; }
-  .dt2-bar > span:empty { display: none; }
+  .dt2-bar > span:empty, .dt2-bar .dt2-crumb, .dt2-bar .dt2-crumb-gap { display: none; }
   .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; }
 }
 
@@ -69,10 +74,11 @@ export const STUDY_STYLES = `
 .dt2-release-year { position: absolute; top: 12px; padding: 18px 0 0 5px; border-left: 1px solid var(--dt2-line); color: var(--dt2-muted); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
 
 /* 接着上次：细细一行 */
-.dt2-resume { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: -24px; padding: 10px 14px 10px 10px; border-radius: 20px; background: var(--dt2-hover); }
+.dt2-resume { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: -24px; padding: 4px 14px 4px 4px; border-radius: 20px; background: var(--dt2-hover); }
+.dt2-resume-open { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 0 16px; padding: 6px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-resume-open:hover { background: var(--dt2-press); } .dt2-resume-open > .dt2-art { grid-row: 1 / 3; }
 .dt2-resume .dt2-art { height: 48px; border-radius: 12px; }
-.dt2-resume h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dt2-resume p { margin: 0; color: var(--dt2-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt2-resume-name { align-self: end; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt2-resume-at { align-self: start; color: var(--dt2-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 今日回顾：一叠卡片，点开一张张答 */
 .dt2-recall { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: -30px; padding: 10px 14px 10px 10px; border-radius: 20px; background: var(--dt2-hover); }
@@ -153,7 +159,7 @@ export const STUDY_STYLES = `
 .dt2-binders { columns: 2; column-gap: 18px; }
 .dt2-binder { break-inside: avoid; margin-bottom: 18px; padding: 8px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-binder > header { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 4px 12px 8px 4px; } .dt2-binder > header .dt2-art { aspect-ratio: 8 / 5; border-radius: 16px; }
-.dt2-binder h3 { margin: 0; font-size: 16px; font-weight: 600; } .dt2-binder > header small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dt2-binder h3 { margin: 0; font-size: 16px; font-weight: 600; } .dt2-binder > header small { margin-right: 22px; color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dt2-binder ul { margin: 0; padding: 0; list-style: none; }
 .dt2-topic { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 16px; } .dt2-topic:hover, .dt2-topic:focus-within { background: var(--dt2-hover); } .dt2-topic > .dt2-input { grid-column: 1 / -1; margin: 6px; width: auto; }
 .dt2-topic-open { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; width: 100%; padding: 10px 0 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-topic-open > svg { margin-top: 3px; color: var(--dt2-accent); } .dt2-topic[data-done] .dt2-topic-open > svg { color: var(--dt2-green); }
@@ -176,5 +182,5 @@ export const STUDY_STYLES = `
   .dt2-binders { columns: 1; } .dt2-search { flex: 1 1 100%; margin-left: 0; }
 }
 @container dt2-home (max-width: 600px) { .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
-@container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume > .dt2-btn { grid-column: 1 / -1; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }
+@container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: minmax(0, 1fr); padding: 4px 4px 10px; } .dt2-resume-open { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume > .dt2-btn { margin: 0 6px; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }
 `

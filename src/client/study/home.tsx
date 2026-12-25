@@ -1,8 +1,9 @@
 /** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { COURSE_KINDS } from '../../model/course/types.js'
+import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
 import { useCourseText } from '../course/text.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
@@ -13,7 +14,7 @@ import { Icon } from '../ui/icons.js'
 import { RecallTeaser } from './recall.js'
 import { SampleCard } from './sample-lesson.js'
 import { nameOf, Shelf } from './shelf.js'
-import { editDraft, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
+import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
@@ -78,34 +79,43 @@ function Composer({ first }: { readonly first: boolean }): ReactNode {
   )
 }
 
-/** 接着上次：一行就够，不抢今天的风头。已经在写新主题时，蓝色按钮让给「开始」。 */
+/** 接着上次：一行就够，不抢今天的风头。点名字到课程页，点按钮直接接着上。已经在写新主题时，蓝色按钮让给「开始」。 */
 function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: boolean }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
   return (
-    <section className="dt2-resume" data-dt2-topic={topic.sessionId}>
-      <Cover title={nameOf(topic)} />
-      <div className="dt2-resume-body">
-        <h2>{topic.title}</h2>
-        <p>{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</p>
-      </div>
-      <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId)}>{resumeText(copy, topic)}</button>
+    <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
+      <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
+        <Cover title={nameOf(topic)} />
+        <span className="dt2-resume-name">{topic.title}</span>
+        <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
+      </button>
+      <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
     </section>
   )
 }
+
+/** 进了一个主题再回来，还停在刚才点的地方。从 DSH 别处过来就从头看。 */
+let leftAt = 0
 
 /** `openable`：对话还在不在。归档或删掉的打不开，不列出来。 */
 export function Home({ openable = () => true }: { readonly openable?: (sessionId: string) => boolean }): ReactNode {
   const copy = useStudyText()
   const { topics, order, failed, draft } = useStudy()
+  const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => { void loadTopics(); return homeShown() }, [])
+  useLayoutEffect(() => {
+    const el = root.current
+    if (el) el.scrollTop = leftAt
+    return () => { leftAt = getStudy().place === 'home' ? 0 : el?.scrollTop ?? 0 }
+  }, [])
 
   const known = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
-  // 收起来的不当成「接着上次」
-  const latest = known.find(({ away }) => !away)
-  const past = known.filter((topic) => topic !== latest)
+  // 收起来的不当成「接着上次」；还有没学完的，就不拿学完的来接着
+  const out = known.filter(({ away }) => !away)
+  const latest = out.find((topic) => !isDone(topic)) ?? out[0]
   return (
-    <div className="dt2-home" data-dt2-root="home">
+    <div ref={root} className="dt2-home" data-dt2-root="home">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div className="dt2-home-body" data-first={known.length === 0}>
         <Today />
@@ -119,7 +129,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         <RecallTeaser openable={openable} />
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
         {(order !== null || failed) && <Composer first={known.length === 0} />}
-        {past.length > 0 && <Shelf topics={past} />}
+        {(known.length > 1 || (known.length > 0 && !latest)) && <Shelf topics={known} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}
         <p className="dt2-home-credit">{copy.artCredit}</p>

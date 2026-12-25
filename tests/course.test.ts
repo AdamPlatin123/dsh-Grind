@@ -134,7 +134,7 @@ describe('一节节上课', () => {
     const again = await start('review', it.root)
     const { topics } = (await again.call(`${STUDY_PREFIX}/topics`)).body
     expect(topics).toHaveLength(1)
-    expect(topics[0]).toMatchObject({ sessionId: 'a', title: '极限和导数', mode: 'course', course: { phase: 'learning', done: 0, total: 3, next: { no: 1, title: '极限', started: true } } })
+    expect(topics[0]).toMatchObject({ sessionId: 'a', title: '极限和导数', mode: 'course', course: { phase: 'learning', done: 0, total: 3, next: { no: 1, title: '极限', started: true, taught: true } } })
   })
 })
 

@@ -12,7 +12,7 @@ const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).
 export const SESSION = 's-now'
 
 export const TOPICS: StudyTopic[] = [
-  { sessionId: 's-1', title: '高等数学：极限和导数', locale: 'zh', mode: 'course', lastAt: ago(0.4), teach: null, review: null, course: { kind: 'review', phase: 'learning', total: 6, done: 2, next: { no: 3, title: '平均速度', started: true } } },
+  { sessionId: 's-1', title: '高等数学：极限和导数', locale: 'zh', mode: 'course', lastAt: ago(0.4), teach: null, review: null, course: { kind: 'review', phase: 'learning', total: 6, done: 2, next: { no: 3, title: '平均速度', started: true, taught: true } } },
   { sessionId: SESSION, title: 'CPU 是怎么从内存里取数据的', background: '会一点 Python', locale: 'zh', mode: 'teach', lastAt: ago(1), teach: { ready: true, finished: false, at: { part: 2, title: '沿着曲线往低处走' } }, review: null, course: null },
   { sessionId: 's-2', title: 'HTTP 缓存', locale: 'zh', mode: 'review', lastAt: ago(27), teach: null, review: { phase: 'blueprint-draft', answered: 12, pending: false }, course: null },
   { sessionId: 's-3', title: '导数的直觉：为什么切线的斜率就是变化率', locale: 'zh', mode: 'teach', lastAt: ago(70), teach: { ready: true, finished: true, at: { part: 4, title: '小结' } }, review: null, course: null },
@@ -46,6 +46,7 @@ export function lecture(kind: string): LectureView {
   const base = { v: 1 as const, sessionId: SESSION, topic: TOPICS[0]!.title, background: '会一点 Python', locale: 'zh' as const, createdAt: ago(1) }
   const at = (segmentId: string, step: number): Cursor => ({ segmentId, step })
   switch (kind) {
+    case 'end': return { lecture: { ...base, cursor: at('seg-2', second!.steps.length - 1), finishedAt: ago(1) }, segments: [segment(first!, 1, { reply: null, repliedAfter: 1 }), segment(second!, 2, { last: true })] }
     case 'empty': return { lecture: { ...base, createdAt: ago(0.012) }, segments: [] }
     case 'ready': return { lecture: base, segments: [segment(first!, 1)] }
     case 'mid': return { lecture: { ...base, cursor: at('seg-1', 4) }, segments: [segment(first!, 1)] }

@@ -12,6 +12,7 @@ import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { HAND_STEP, sampleApi, samplePreview } from './sample.js'
+import { Trail } from './bar.js'
 import { closeSample, openSample, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { useStudyText } from './text.js'
@@ -25,10 +26,7 @@ export function SampleLesson(): ReactNode {
     <div className="dt2-shell" data-dt2-root="sample">
       <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <header className="dt2-bar">
-        <div className="dt2-bar-left">
-          <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="leave-sample" aria-label={copy.sampleSkip} title={copy.sampleSkip} onClick={closeSample}><Icon name="back" /></button>
-          <h1 className="dt2-bar-title">{copy.sampleName}</h1>
-        </div>
+        <Trail levels={[{ at: 'leave-sample', label: from === 'home' ? copy.home : copy.sampleFrom, go: closeSample }]} title={copy.sampleName} />
       </header>
       <div className="dt2-cols">
         <section className="dt2-board-col"><div className="dt2-wb-root"><Stage key={locale} api={api} sample={{ handStep: HAND_STEP, from }} onHome={closeSample} /></div></section>

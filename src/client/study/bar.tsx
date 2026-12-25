@@ -1,5 +1,6 @@
-/** 主题里的顶栏：左边回上一层，中间换着看，右边收起或打开对话；窗口窄时右边改成在白板和对话之间来回。 */
+/** 主题里的顶栏：左边写着现在在哪一层、能回哪一层，中间换着看，右边收起或打开对话；窗口窄时右边改成在白板和对话之间来回。 */
 import type { ReactNode } from 'react'
+import { Fragment } from 'react'
 
 import type { StudyMode, StudyTopic } from '../../model/study.js'
 import { showRoute, showTab, useCourse } from '../course/state.js'
@@ -11,6 +12,21 @@ import { chatOpenIn, goHome, setChatOpen, showSide, switchMode, useStudy } from 
 import { useStudyText } from './text.js'
 
 interface Option { readonly key: string; readonly icon: IconName; readonly label: string; readonly on: boolean; readonly go: () => void }
+
+export interface Level { readonly at: 'home' | 'route' | 'leave-sample'; readonly label: string; readonly go: () => void }
+/** 主页 › 课程 › 某一节。箭头回上一层，点名字能一下回到那一层；地方窄就只留箭头和现在这一层。 */
+export function Trail({ levels, title, cover }: { readonly levels: readonly Level[]; readonly title: string; readonly cover?: string }): ReactNode {
+  const copy = useStudyText()
+  const back = levels.at(-1)
+  return (
+    <nav className="dt2-bar-left" aria-label={copy.trail} data-depth={levels.length}>
+      {back && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={back.at} aria-label={copy.backTo(back.label)} title={copy.backTo(back.label)} onClick={back.go}><Icon name="back" /></button>}
+      {cover !== undefined && <Cover title={cover} />}
+      {levels.map(({ at, label, go }) => <Fragment key={at}><button type="button" className="dt2-crumb" data-dt2-crumb={at} title={label} onClick={go}>{label}</button><i className="dt2-crumb-gap" aria-hidden="true" /></Fragment>)}
+      <h1 className="dt2-bar-title" title={title}>{title}</h1>
+    </nav>
+  )
+}
 
 /** `narrow`：窗口窄，一次只看一边。 */
 export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; readonly mode: StudyMode; readonly narrow: boolean }): ReactNode {
@@ -24,20 +40,15 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const lessons = topic.course && sessionId === topic.sessionId ? reply?.view?.lessons ?? [] : []
   const at = lessons.findIndex(({ id }) => id === open)
   const lesson = lessons[at]
-  const title = lesson ? course.lessonName(at + 1, lesson.title) : topic.title
-  const inside = lesson !== undefined || (notes && lessons.length > 0)
-  const back = inside ? { label: course.back, go: showRoute } : { label: copy.home, go: goHome }
+  const inside = lesson ? course.lessonName(at + 1, lesson.title) : notes && lessons.length > 0 ? course.notes : undefined
+  const levels: readonly Level[] = [{ at: 'home', label: copy.home, go: goHome }, ...(inside === undefined ? [] : [{ at: 'route' as const, label: topic.title, go: showRoute }])]
   // 一节课里是「听课」和「小测」；更早的主题是「教学」和「复习考试」；课程路线上没有可换的
   const options: readonly Option[] = topic.course
     ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: tab === key, go: () => showTab(key) })) : []
     : (['teach', 'review'] as const).map((key) => ({ key, icon: key === 'teach' ? 'board' : 'quiz', label: copy.modes[key], on: mode === key, go: () => switchMode(topic.sessionId, key) }))
   return (
     <header className="dt2-bar">
-      <div className="dt2-bar-left">
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={inside ? 'route' : 'home'} aria-label={back.label} title={back.label} onClick={back.go}><Icon name="back" /></button>
-        <Cover title={topic.original ?? topic.title} />
-        <h1 className="dt2-bar-title" title={title}>{title}</h1>
-      </div>
+      <Trail levels={levels} title={inside ?? topic.title} cover={topic.original ?? topic.title} />
       {options.length > 0 ? (
         <div className="dt2-seg" role="group" data-at={options.findIndex(({ on }) => on)} aria-label={lesson ? course.tabsLabel : copy.switchLabel}>
           {options.map(({ key, icon, label, on, go }) => <button key={key} type="button" className="dt2-seg-item" aria-pressed={on} data-dt2-mode={key} onClick={go}><Icon name={icon} size={16} />{label}</button>)}
