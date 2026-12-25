@@ -21,6 +21,7 @@ const code = output[0].code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, 
 const LESSONS = [
   { name: 'snow', file: '示范课一-雪花为什么总是六个角.html', picks: ['p6f0921d47c-960x768'], cover: 'physics' },
   { name: 'cost', file: '示范课二-免费的演唱会真的免费吗.html', picks: [], cover: 'economy' },
+  { name: 'model', file: '示范课程-零基础搞懂大模型.html', picks: [], cover: 'other' },
 ]
 mkdirSync(out, { recursive: true })
 for (const { name, file, picks, cover: art } of LESSONS) {
@@ -28,7 +29,7 @@ for (const { name, file, picks, cover: art } of LESSONS) {
   const cover = `data:image/webp;base64,${readFileSync(join(root, 'src/client/ui/art', `${art}.webp`)).toString('base64')}`
   const data = JSON.stringify({ name, pictures, cover }).replace(/</g, '\\u003c')
   const page = `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${file.slice(5, -5)}</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${file.slice(file.indexOf('-') + 1, -5)}</title>
 <style>html, body { height: 100%; margin: 0; } body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; } #app { height: 100%; height: 100dvh; }</style></head>
 <body><div id="app"></div><script type="application/json" id="lesson">${data}</script><script>${code}</script></body></html>
 `

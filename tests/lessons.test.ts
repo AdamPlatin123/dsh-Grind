@@ -13,7 +13,10 @@ import { actionsOf, checkSteps, elementsOf } from '../src/model/lecture/check.js
 import { StepSchema } from '../src/model/lecture/schema.js'
 import type { Segment, Step } from '../src/model/lecture/types.js'
 import { cost } from '../tools/lessons/cost.js'
+import { heed } from '../tools/lessons/heed.js'
+import { place } from '../tools/lessons/place.js'
 import { snow } from '../tools/lessons/snow.js'
+import { talk } from '../tools/lessons/talk.js'
 import type { Lesson, Said } from '../tools/lessons/types.js'
 
 const segment = (steps: Step[]): Pick<Segment, 'steps'> => ({ steps })
@@ -24,7 +27,7 @@ function* routes(lesson: Lesson): Generator<Said[]> {
   for (let n = 0; n < most; n += 1) for (const first of options[0]!) yield options.map((list, i) => (i === 0 ? first : list[n % list.length]!))
 }
 
-describe.each([['雪花', snow], ['机会成本', cost]] as const)('示范课：%s', (_, lesson) => {
+describe.each([['雪花', snow], ['机会成本', cost], ['大模型 1', talk], ['大模型 2', place], ['大模型 3', heed]] as const)('示范课：%s', (_, lesson) => {
   it('学生怎么答，每一段都过得了上课时的检查', () => {
     for (const said of routes(lesson)) {
       const before: Pick<Segment, 'steps'>[] = []

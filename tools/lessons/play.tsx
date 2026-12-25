@@ -13,7 +13,10 @@ import { STYLES as BOARD } from '../../src/client/lecture/styles.js'
 import { provideCover } from '../../src/client/ui/cover.js'
 import { setLocale } from '../../src/client/text.js'
 import type { LectureView, Picture, Segment, Step } from '../../src/model/lecture/types.js'
+import { COURSE_STYLES } from '../../src/client/course/styles.js'
 import { cost } from './cost.js'
+import { COURSE_PAGE, CoursePage } from './course.js'
+import { MODEL } from './model.js'
 import { snow } from './snow.js'
 import type { Lesson, Said } from './types.js'
 import { quoted } from './types.js'
@@ -59,12 +62,17 @@ export function lessonApi(lesson: Lesson): LectureApi {
   }
 }
 
-function Page({ lesson }: { readonly lesson: Lesson }): ReactNode {
+interface Around { readonly next?: { readonly label: string; readonly go: () => void }; readonly home?: () => void; readonly finished?: () => void }
+function Play({ lesson, next, home, finished }: Around & { readonly lesson: Lesson }): ReactNode {
   const api = useMemo(() => lessonApi(lesson), [lesson])
+  return <div className="dt2-wb-root"><Stage api={api} {...(next ? { onReview: next.go } : {})} {...(home ? { onHome: home } : {})} {...(finished ? { onFinished: finished } : {})} end={{ title: '这一节讲完了', facts: (parts, answers) => `一共 ${parts} 段，你自己动手 ${answers} 次。`, main: next?.label ?? '', home: '回到课程' }} /></div>
+}
+
+function Page({ lesson }: { readonly lesson: Lesson | null }): ReactNode {
   return (
     <main className="dt2-shared">
-      <style>{BOARD + STYLES + SHARE_STYLES}</style>
-      <div className="dt2-wb-root"><Stage api={api} end={{ title: '这节示范课讲完了', facts: (parts, answers) => `一共 ${parts} 段，你自己动手 ${answers} 次。`, main: '', home: '' }} /></div>
+      <style>{BOARD + STYLES + COURSE_STYLES + SHARE_STYLES + COURSE_PAGE}</style>
+      {lesson ? <Play lesson={lesson} /> : <CoursePage course={MODEL} play={(one, on) => <Play key={one.topic} lesson={one} {...on} />} />}
       <footer className="dt2-shared-foot"><span>Grind 示范课，导师的话是提前写好的</span></footer>
     </main>
   )
@@ -76,7 +84,7 @@ dress()
 dark.addEventListener('change', dress)
 setLocale('zh')
 leaveBooks()
-const data = JSON.parse(document.getElementById('lesson')!.textContent!) as { readonly name: 'snow' | 'cost'; readonly pictures: Record<string, Picture>; readonly cover: string }
+const data = JSON.parse(document.getElementById('lesson')!.textContent!) as { readonly name: 'snow' | 'cost' | 'model'; readonly pictures: Record<string, Picture>; readonly cover: string }
 providePictures(data.pictures)
 provideCover(data.cover)
-createRoot(document.getElementById('app')!).render(<Page lesson={{ snow, cost }[data.name]} />)
+createRoot(document.getElementById('app')!).render(<Page lesson={{ snow, cost, model: null }[data.name]} />)
