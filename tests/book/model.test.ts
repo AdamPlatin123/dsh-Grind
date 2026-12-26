@@ -1,7 +1,7 @@
 /** 一本书读出来以后的那些规则：一行行字怎么拼、目录怎么认、印的页码差几张、一句话在哪、勾了算哪几页。 */
 import { describe, expect, it } from 'vitest'
 
-import { captionOf, charsOf, findOnPage, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
+import { captionOf, charsOf, findChars, findOnPage, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
 import { linesOf } from '../../src/model/book/lines.js'
 import type { Piece } from '../../src/model/book/lines.js'
 import { blankOf, chaptersOf, shiftOf } from '../../src/model/book/outline.js'
@@ -14,6 +14,15 @@ const book = { chapters: own }
 
 describe('把一截截字拼成行', () => {
   const piece = (text: string, x: number, base: number, w = Array.from(text).length * 10, size = 10): Piece => ({ text, x, base, w, size })
+  it.each(['34', '.34'])('从 PDF 拼行保留数字列的间隔（12 和 %s）', (right) => {
+    const lines = linesOf([piece('12', 60, 100, 12, 12), piece(right, 90, 100, 12, 12)], 600, 800)
+    expect(findOnPage({ lines }, '12' + right)).toBeNull()
+    expect(findOnPage({ lines }, '12 ' + right)).toHaveLength(2)
+    expect(findOnPage({ lines }, right)![0]?.x).toBeCloseTo(0.15)
+    const close = linesOf([piece('12', 60, 100, 12, 12), piece(right, 72, 100, 12, 12)], 600, 800)
+    expect(findOnPage({ lines: close }, '12' + right)).toHaveLength(1)
+  })
+
   it('挨着的拼成一行，隔得远的当成另一栏；连字换成平常的字', () => {
     const lines = linesOf([piece('温度', 50, 100), piece('和热', 70, 100), piece('5', 400, 100), piece('ﬁre', 50, 130)], 500, 700)
     expect(pageText({ lines }).split('\n').sort()).toEqual(['5', 'fire', '温度和热'].sort())
@@ -58,6 +67,28 @@ describe('认目录和页码', () => {
 
 describe('一句话写在哪', () => {
   const page = PAGES[6]!
+  it('表格两列不能拼成一个数，照抄两列可以圈，原来的字序不变', () => {
+    const cells = sheet({ y: 0.2, h: 0.02, runs: [[0.1, 0.08, '12'], [0.25, 0.08, '３４']] })
+    expect(pageText(cells)).toBe('12   ３４')
+    expect(findOnPage(cells, '1234')).toBeNull()
+    expect(findOnPage(cells, '２３')).toBeNull()
+    expect(findOnPage(cells, '12 34')).toHaveLength(2)
+    expect(spotsFrom(findChars(cells, '３４')!)).toEqual(['p0:2-3'])
+    expect(findChars(sheet(...cells.lines, line(0.3, '1234')), '1234')?.[0]?.line).toBe(1)
+    const apart = sheet({ y: 0.2, h: 0.02, runs: [[0.1, 0.08, '12']] }, { y: 0.2, h: 0.02, runs: [[0.5, 0.08, '34']] })
+    expect(findOnPage(apart, '1234')).toBeNull()
+    expect(findOnPage(apart, '12\n34')).toHaveLength(2)
+  })
+
+  it('图表标题也留列缝，紧挨的编号和跨行的中文仍能找回', () => {
+    const title = sheet({ y: 0.2, h: 0.02, runs: [[0.1, 0.08, '表 1'], [0.18, 0.02, '2'], [0.3, 0.1, '34 例']] }, line(0.24, '的结果'))
+    const caption = captionOf(title, { x: 0.1, y: 0.23, w: 0.4, h: 0.1 })
+    expect(caption).toBe('表 12   34 例')
+    expect(findOnPage(title, '表１２ 34例的结果')).toHaveLength(3)
+    expect(findOnPage(title, '表1234')).toBeNull()
+    expect(spotsFrom(findChars(sheet(line(0.1, '𠮷的编号12')), '12')!)).toEqual(['p0:4-5'])
+  })
+
   it('空格、全角半角的标点不计较；跨行的给两个框；书上没有就是没有', () => {
     expect(findOnPage(page, '差得最多, 所以凉得最快.')).toHaveLength(1)
     expect(findOnPage(page, '凉得最快。差得越少')).toHaveLength(2)

@@ -34,26 +34,48 @@ const plain = (ch: string): string => {
   return (SAME[ch] ?? SAME[half] ?? half).toLowerCase()
 }
 
-/** 同一行挨着的几个字，合成一个框。 */
+/** 隔多宽算另一格：占页宽的几分之几，比两个词中间的空白宽。 */
+export const COLUMN_GAP = 0.012
+
+/** 同一行挨着的几个字，合成一个框。隔着列缝的各自圈。 */
 export function boxesFrom(chars: readonly PageChar[]): Spot[] {
   const out: { line: number; at: number; box: { x: number; y: number; w: number; h: number } }[] = []
   for (const { line, at, x, y, w, h } of chars) {
     const last = out.at(-1)
-    if (last && last.line === line && at <= last.at + 2) { last.box.w = x + w - last.box.x; last.at = at } else out.push({ line, at, box: { x, y, w, h } })
+    if (last && last.line === line && at <= last.at + 2 && x - last.box.x - last.box.w <= COLUMN_GAP) { last.box.w = x + w - last.box.x; last.at = at } else out.push({ line, at, box: { x, y, w, h } })
   }
   return out.map(({ box }) => box)
 }
 
 /** 这句话在这一页上是哪几个字。找不到就是 null。 */
 export function findChars({ lines }: Pick<BookPage, 'lines'>, snippet: string): PageChar[] | null {
-  const needle = Array.from(snippet).map(plain).join('')
+  // 记住原话里连写的数字。摘录「12 34」能跨列，「1234」不能拿两格拼。
+  let needle = ''
+  const joined: number[] = []
+  let afterNumber = false
+  for (const ch of snippet) {
+    const next = plain(ch)
+    const numeric = /[\d.,]/.test(next)
+    if (afterNumber && numeric) joined.push(needle.length)
+    afterNumber = numeric
+    needle += next
+  }
   if (needle === '') return null
   const chars = lines.flatMap(charsOf)
   let hay = ''
   const owner: number[] = []
-  chars.forEach(({ ch }, i) => { for (const one of plain(ch)) { hay += one; owner.push(i) } })
-  const at = hay.indexOf(needle)
-  return at < 0 ? null : chars.slice(owner[at]!, owner[at + needle.length - 1]! + 1)
+  // indexOf 按 UTF-16 编号，生僻字的两个位置都归原来那个字。
+  chars.forEach(({ ch }, i) => { hay += plain(ch); while (owner.length < hay.length) owner.push(i) })
+  for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
+    const split = joined.some((index) => {
+      const a = chars[owner[at + index - 1]!]!
+      const b = chars[owner[at + index]!]!
+      // PDF 有时把同行相隔很远的两格读成两行。正常换行的文字仍能连起来找。
+      return b.x - a.x - a.w > COLUMN_GAP && (a.line === b.line || Math.abs(a.y - b.y) < Math.min(a.h, b.h) / 2)
+    })
+    if (!split) return chars.slice(owner[at]!, owner[at + needle.length - 1]! + 1)
+  }
+  return null
 }
 /** 这句话在这一页上的几个框，跨行就有好几个。没有这句话是 null；有，可是不知道印在哪，就是空的。 */
 export function findOnPage(page: Pick<BookPage, 'lines'>, snippet: string): Spot[] | null {
@@ -75,7 +97,7 @@ export function spotsFrom(chars: readonly PageChar[]): string[] {
 
 /** 图和表的标题：「图 2-1 …」「表 3-1 …」「Figure 4 …」。 */
 const CAPTION = /^\s*(图|表|fig(?:ure)?\.?|table)\s*[\d０-９一二三四五六七八九十]/i
-const textOf = ({ runs }: PageLine): string => runs.map(([, , text]) => text).join('').trim()
+const textOf = (line: PageLine): string => lineText(line).trim()
 /** 圈的这一块是哪张图、哪张表：标题就挨在它上面或者下面，也可能一起圈进来了。 */
 export function captionOf({ lines }: Pick<BookPage, 'lines'>, area: Spot): string | undefined {
   const off = ({ y, h }: PageLine): number => Math.max(0, area.y - (y + h), y - (area.y + area.h))
@@ -91,7 +113,5 @@ export const lineText = ({ runs }: Pick<PageLine, 'runs'>): string => runs.map((
   const before = runs[i - 1]
   return `${before && x - before[0] - before[1] > COLUMN_GAP && !/\s$/.test(before[2]) ? '   ' : ''}${text}`
 }).join('')
-/** 隔多宽算另一格：占页宽的几分之几，比两个词中间的空白宽。 */
-const COLUMN_GAP = 0.012
 /** 一页的字，一行一行的。 */
 export const pageText = ({ lines }: Pick<BookPage, 'lines'>): string => lines.map(lineText).join('\n')

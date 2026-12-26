@@ -1,5 +1,5 @@
 /** 把 PDF 里零零散散的一截截字，拼成一行一行的。纯函数，不碰 PDF 本身。 */
-import { wide } from './find.js'
+import { COLUMN_GAP, wide } from './find.js'
 import type { PageLine } from './types.js'
 
 /** 一截字：`x` 从左边算，`base` 是字脚离页顶多远，`size` 是字号。都是原来的长度。 */
@@ -72,6 +72,8 @@ export function linesOf(pieces: readonly Piece[], width: number, height: number)
     const runs: PageLine['runs'] = []
     for (const { text, x, w } of own) {
       const last = runs.at(-1)
+      // 列间的空格保留在文字里，宽度留在两格之间，别合成一个字块再按字数平摊。
+      if (last && isBlank(text) && w / width > COLUMN_GAP) { last[2] += text; continue }
       // 一个字一截的 PDF 很多，挨着的合起来，存起来省地方
       if (last && Math.abs(last[0] + last[1] - x / width) < 0.004) { last[1] = round((x + w) / width - last[0]); last[2] += text } else runs.push([round(x / width), round(w / width), text])
     }
