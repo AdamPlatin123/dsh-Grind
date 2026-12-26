@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="需要 DeepSeek Harness 0.3.0-rc.2 或更新">
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.1-e8862a" alt="现在是 0.2.1">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.2-e8862a" alt="现在是 0.2.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-14203f" alt="代码按 MIT 授权"></a>
 </p>
 
@@ -122,7 +122,7 @@ Grind 是「磨」的意思。它把那一大段字换成一堂课：导师边�
 大约两分钟，不用写命令。
 
 1. **看版本**。[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（下面简称 DSH）要 `0.3.0-rc.2` 或更新。Mac 上点左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」能看到。
-2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.1.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
+2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.2.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
 3. **复制它的路径**。Mac 上在访达里选中文件，按 `Option + Command + C`。
 4. **装上**。DSH 左栏点「插件」›「添加插件」，把路径粘进去，点「安装」。安装要联网。
 5. **启用**。装好后点「立即启用」，过几秒左栏会多出一个「学习」，点它就进来了。
@@ -184,7 +184,7 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 <summary><b>Windows 和 Linux 能用吗？</b></summary>
 <br>
 
-Windows 上有人在用。0.2.0 和更早的版本在 Windows 上放不进教材和卷子，请换成 0.2.1。从头到尾上完一门课，目前只在 Mac 上试过。Linux 照理也能用，还没听说有人试过。不管行不行，都请[告诉我们](../../issues/new/choose)。
+Windows 上有人在用。0.2.0 和更早的版本在 Windows 上放不进教材和卷子，请换成最新的 0.2.2。从头到尾上完一门课，目前只在 Mac 上试过。Linux 照理也能用，还没听说有人试过。不管行不行，都请[告诉我们](../../issues/new/choose)。
 </details>
 
 <details>
@@ -237,6 +237,10 @@ Windows 上有人在用。0.2.0 和更早的版本在 Windows 上放不进教材
 <details>
 <summary><b>最近几版改了什么</b></summary>
 <br>
+
+**0.2.2**
+
+- **厚的扫描书认得了**。以前会说「页面画不成图」，在哪种电脑上都会碰到。文件没坏，也不是模型看不了图，是 Grind 用的画页工具不收 50 MB 以上的文件。
 
 **0.2.1**
 
