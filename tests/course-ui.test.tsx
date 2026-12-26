@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CourseBoard } from '../src/client/course/index.js'
-import { getCourse, resetCourseForTests, showRoute } from '../src/client/course/state.js'
+import { getCourse, loadCourse, resetCourseForTests, showRoute } from '../src/client/course/state.js'
 import { CourseToolCard } from '../src/client/course/toolcard.js'
 import { CMU, familyOf, setBoardPrefs, SYSTEM } from '../src/client/lecture/prefs.js'
 import { Tune } from '../src/client/lecture/views/controls.js'
@@ -209,6 +209,24 @@ describe('路线', () => {
     await press($(it, '[data-dt2-view="map"]'))
     expect(it.querySelectorAll('.dt2-stop')).toHaveLength(5)
     expect(it.querySelectorAll('[data-dt2-detail]')).toHaveLength(1)
+  })
+
+  it('想多学：在单元里挑一样，说清加在哪；加好了标出新的，问的那块收起来', async () => {
+    const own = (id: string, unit: string, day: number) => ({ ...lesson(id, `课${id}`, day), unit })
+    course = { ...BASE, basics: [], confirmedAt: at, startOn: '2026-12-24', plan: { ...PLAN, lessons: [own('l1', '向量', 1), own('l2', '向量', 2), own('l3', '矩阵', 3), own('l4', '矩阵', 4), own('l5', '矩阵', 5)] } }
+    const it = await board()
+    expect(it.querySelector('.dt2-more:not(.dt2-more-end)')).toBeNull()
+    await press($(it, '[data-dt2-more="矩阵"]'))
+    expect($(it, '.dt2-more').textContent).toContain('这个单元想怎么学细一点')
+    running = true
+    await press($(it, '.dt2-more [data-dt2-more-way]'))
+    expect(posts.at(-1)).toMatchObject({ path: '/plan/ask', body: { request: expect.stringMatching(/^「矩阵」这个单元我想学细一点：.+只在这个单元里加课/) as string } })
+    expect(it.querySelector('.dt2-more-busy')).not.toBeNull()
+    running = false
+    course = { ...course, plan: { ...course.plan!, rev: 2, lessons: [...course.plan!.lessons, own('l6', '矩阵', 6)] } }
+    await act(async () => { await loadCourse('a') })
+    expect(it.querySelector('.dt2-more:not(.dt2-more-end)')).toBeNull()
+    expect([...it.querySelectorAll('.dt2-new')].map((tag) => tag.closest('.dt2-line')!.querySelector('b')!.textContent)).toEqual(['课l6'])
   })
 
   it('改单元的名字，这个单元里的每一节一起改', async () => {

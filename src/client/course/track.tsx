@@ -12,7 +12,7 @@ export type StopState = 'done' | 'now' | 'todo'
 export type PointState = 'none' | 'heard' | 'right' | 'missed' | 'unfound'
 export const pointState = ({ heard, asked, missed, unfound }: PointView): PointState => (asked > 0 ? (missed ? 'missed' : 'right') : unfound ? 'unfound' : heard ? 'heard' : 'none')
 
-export interface Stop { readonly lesson: LessonView; readonly no: number; readonly state: StopState; readonly today: boolean }
+export interface Stop { readonly lesson: LessonView; readonly no: number; readonly state: StopState; readonly today: boolean; readonly added: boolean }
 
 const CELL = 124
 const CELL_MAX = 176
@@ -63,11 +63,11 @@ export function Track({ stops, open, onOpen }: { readonly stops: readonly Stop[]
         <svg width={width} height={height} aria-hidden="true">
           {stops.slice(0, -1).map(({ lesson, state }, i) => <path key={lesson.id} data-state={state} d={trackPath(spots[i]!, spots[i + 1]!, cell, width)} />)}
         </svg>
-        {stops.map(({ lesson, no, state, today }, i) => (
+        {stops.map(({ lesson, no, state, today, added }, i) => (
           <button key={lesson.id} type="button" className="dt2-stop" data-dt2-lesson={lesson.id} data-state={state} data-kind={lesson.kind} aria-pressed={open === lesson.id} style={{ left: spots[i]!.x - (cell - 10) / 2, top: spots[i]!.y, width: cell - 10 }} onClick={() => onOpen(lesson.id)}>
             <span className="dt2-stop-dot">
               {state === 'now' ? <TutorFace size={48} /> : state === 'done' ? <Icon name="check" size={22} /> : lesson.kind === 'test' ? <Icon name="quiz" size={22} /> : no}
-              {today && <em>{copy.today}</em>}
+              {(added || today) && <em data-new={added ? '' : undefined}>{added ? copy.more.added : copy.today}</em>}
             </span>
             <span className="dt2-stop-title" title={lesson.en ? `${lesson.title} ${lesson.en}` : undefined}><Line text={lesson.title} /></span>
             {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-stop-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}

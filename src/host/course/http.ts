@@ -22,8 +22,8 @@ import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
 
 export const COURSE_PREFIX = '/diagnostic-tutor/course'
-/** 学习者改路线时交的是整张单子。真课一节不到 1 KB，但 60 节都写得很长时会过 64 KB，留点余地。 */
-const MAX_BODY = 256 * 1024
+/** 学习者改路线时交的是整张单子。真课一节不到 1 KB，学习者可以一直加课，几百节也要存得下。 */
+const MAX_BODY = 1024 * 1024
 
 export interface CourseHttpDeps {
   readonly store: CourseStore

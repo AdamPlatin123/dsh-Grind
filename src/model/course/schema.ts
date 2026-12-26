@@ -15,8 +15,8 @@ export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const CourseKindSchema = z.enum(['review', 'long', 'short'])
 export const ANSWER_MAX = 300
 export const MAX_ROUNDS = 2
-/** 只防离谱的。一门课多长由内容定，不拿这个数当目标：以前写给导师「6 到 20 节」，它门门都排满 20 节、四个单元。 */
-export const MAX_LESSONS = 60
+/** 只防离谱的，平时碰不到。一门课多长由内容定，学习者想多学随时能加。以前写给导师「6 到 20 节」，它门门都排满 20 节、四个单元。 */
+export const MAX_LESSONS = 300
 
 const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(ANSWER_MAX).nullable() })
 export const BasicsSchema = z.array(Told).min(1).max(6)
@@ -27,7 +27,7 @@ const Options = z.array(z.string().trim().min(1).max(120)).min(2).max(5)
 const Question = z.strictObject({ question: z.string().trim().min(1).max(200), options: Options, multi: z.boolean().optional(), newcomer: z.boolean().optional() })
 
 const Minutes = z.number().int().min(5).max(90)
-const Day = z.number().int().min(1).max(365)
+const Day = z.number().int().min(1).max(3000)
 /** 第几张，从 1 数起。 */
 const Sheet = z.number().int().min(1).max(MAX_PAGES)
 const Pages = z.strictObject({ book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]'), from: Sheet, to: Sheet }).refine(({ from, to }) => from <= to, 'from must not be after to')
@@ -106,6 +106,8 @@ export const AskArgsSchema = z.strictObject({ questions: z.array(Question).min(1
 export const PlanArgsSchema = z.strictObject({
   note: z.string().trim().min(1).max(300),
   lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional(), exam: z.array(TopicId).min(1).max(8).optional() })).min(1).max(MAX_LESSONS),
+  /** 只加几节时才写：跟在哪一节后面，换掉哪几节还没上的。别的课原样不动。 */
+  after: LessonId.optional(), instead_of: z.array(LessonId).min(1).max(40).optional(),
 })
 export type PlanArgs = z.infer<typeof PlanArgsSchema>
 export const QuizArgsSchema = z.strictObject({

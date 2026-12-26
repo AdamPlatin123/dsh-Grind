@@ -48,6 +48,18 @@ const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\
   goal: JSON.parse(/; goal: ("(?:[^"\\]|\\.)*")/.exec(rest)?.[1] ?? '"把学过的练熟"'),
   points: JSON.parse(`[${/; points: (.*)$/.exec(rest)?.[1] ?? '"练习"'}]`),
 }))
+/** 学习者想多学一点：只交新的两节。说了单元名就加在它的测试前面；没说就在最后加一个单元。 */
+const more = (said, state, seq) => {
+  const unit = /「(.+)」这个单元我想学细一点/.exec(said)?.[1]
+  let now
+  const all = [...state.matchAll(/^(?:Unit ("(?:[^"\\]|\\.)*")[^\n]*:|- (l\d+)( \[test\])? .*?, day (\d+))/gm)].flatMap(([, name, id, test, day]) => {
+    if (name) { now = JSON.parse(name); return [] }
+    return [{ unit: now, id, test, day: Number(day) }]
+  })
+  const last = (unit === undefined ? all : all.filter((one) => one.unit === unit && !one.test)).at(-1)
+  const lessons = ['拆开', '再练'].map((name, i) => lesson(`${name}${seq}`, 'Practice', '换一个数，还成立吗？', last.day + 1 + i, '能换一个数再做对一遍', ['换个数（another number）：只换数，走法不变'], 10, 'lesson', unit ?? '积分入门（Integration）'))
+  return { note: unit === undefined ? '后面加了一个单元，前面的都没动。' : '这个单元拆细了，多了两节。', after: last.id, lessons }
+}
 const tool = (name, args) => ({ kind: 'tool', name, args })
 const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part) => part?.text ?? '').join('\n') : '')
 
@@ -79,6 +91,7 @@ export function decideCourse(messages, seq) {
   const byBook = decideBook({ said, state, results, next, open, seq })
   if (byBook) return byBook
   if (done.length === 0) {
+    if (/我想(学细|多学)一点/.test(said)) return tool('course_plan', more(said, state, seq))
     if (said.startsWith('请按我的要求改')) return tool('course_plan', { note: '按你说的，第二天空出来。', lessons: routeIn(state).map((one) => ({ ...one, day: one.day === 2 ? 3 : one.day })) })
     if (said.includes('再出一份')) return tool('course_quiz', quiz(open, 2))
     if (said.startsWith('我打断一下') && said.includes('讲错了')) return tool('whiteboard_teach', { ...FIX, lesson: open })

@@ -17,6 +17,7 @@ import { Line } from '../ui/words.js'
 import { ShareButton } from '../lecture/share.js'
 import { PausedAt } from './check.js'
 import { AskedBefore } from './from-exam.js'
+import { MoreButton, MoreHere } from './more.js'
 import { makeUp, openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -94,10 +95,12 @@ export interface UnitsProps {
   readonly open: string | null
   readonly today: number | undefined
   readonly dayName: (day: number) => string
+  /** 刚加上的那几节。 */
+  readonly added: ReadonlySet<string>
   readonly onOpen: (id: string) => void
 }
 
-export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, onOpen }: UnitsProps): ReactNode {
+export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
   const units = unitsOf(lessons)
@@ -127,7 +130,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       <li key={lesson.id} className="dt2-line" data-state={state} data-open={on ? '' : undefined}>
         <button type="button" className="dt2-line-open" data-dt2-lesson={lesson.id} data-kind={lesson.kind} aria-expanded={on} onClick={() => onOpen(on ? '' : lesson.id)}>
           <span className="dt2-line-no">{state === 'done' ? <Icon name="check" size={15} /> : lesson.kind === 'test' ? <Icon name="quiz" size={15} /> : lessonNo(lesson)}</span>
-          <span className="dt2-line-name"><LessonName lesson={lesson} />{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
+          <span className="dt2-line-name"><LessonName lesson={lesson} />{added.has(lesson.id) && <em className="dt2-new">{copy.more.added}</em>}{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
           {!draft && lesson.kind === 'lesson' && <Pips marks={lesson.marks} />}
           <span className="dt2-line-when">{isToday ? <em>{copy.today}</em> : copy.day(lesson.day)}</span>
           <span className="dt2-line-long">{lengthText(copy, lesson.minutes)}</span>
@@ -146,18 +149,22 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
     <ol className="dt2-units" data-view={list ? 'list' : 'map'}>
       {units.map((unit, u) => {
         const chosen = unit.lessons.find(({ id }) => id === open)
+        const name = unit.name ?? unit.lessons[0]!.title
         return (
           <li key={unit.from} className={`dt2-unit dt2-unit-${u % 4}`} data-done={unit.lessons.every(({ done }) => done) ? '' : undefined}>
             {units.length > 1 && (
-              <header className="dt2-unit-head">
-                <b aria-hidden="true">{u + 1}</b>
-                <div><p>{copy.unit(u + 1)}</p><h2>{unit.name ?? unit.lessons[0]!.title}</h2></div>
-                <small>{facts(unit)}</small>
-              </header>
+              <>
+                <header className="dt2-unit-head">
+                  <b aria-hidden="true">{u + 1}</b>
+                  <div><p>{copy.unit(u + 1)}</p><h2>{name}</h2></div>
+                  <div className="dt2-unit-side"><small>{facts(unit)}</small><MoreButton unit={name} /></div>
+                </header>
+                <MoreHere unit={name} added={added.size > 0} />
+              </>
             )}
             {list ? <ul className="dt2-unit-list">{unit.lessons.map(line)}</ul> : (
               <>
-                <Track open={open} onOpen={onOpen} stops={unit.lessons.map((lesson) => ({ lesson, no: lessonNo(lesson), state: stateOf(lesson), today: !draft && !lesson.done && lesson.day === today }))} />
+                <Track open={open} onOpen={onOpen} stops={unit.lessons.map((lesson) => ({ lesson, no: lessonNo(lesson), state: stateOf(lesson), added: added.has(lesson.id), today: !draft && !lesson.done && lesson.day === today }))} />
                 {chosen && detail(chosen)}
               </>
             )}

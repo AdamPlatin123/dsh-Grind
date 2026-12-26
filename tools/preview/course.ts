@@ -1,4 +1,5 @@
 /** 预览用的一门课：假的接口照着真规则记账，点下去会真的往前走。`kind` 是从哪一步开始看。 */
+import { addLessons } from '../../src/model/course/add.js'
 import { courseView } from '../../src/model/course/guide.js'
 import { lessonKey, localDay } from '../../src/model/course/types.js'
 import type { Course, CourseKind, CourseView, PlanLesson, Quiz } from '../../src/model/course/types.js'
@@ -46,7 +47,7 @@ const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz =>
   ],
 })
 
-export function fakeCourse(kind: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; call: (path: string, body: Record<string, unknown>) => void } {
+export function fakeCourse(kind: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; busy: () => boolean; call: (path: string, body: Record<string, unknown>) => void } {
   const long = kind === 'long' || kind === 'old' || kind === 'big'
   const lessons = kind === 'big' ? BIG() : long ? LONG(kind === 'long') : LESSONS
   const from = long ? 4 : ['basics', 'asked', 'planning', 'draft', 'route', 'lesson', 'quiz', 'marked', 'result', 'done'].indexOf(kind)
@@ -76,9 +77,22 @@ export function fakeCourse(kind: string, sessionId: string, topic: string, board
   const lectureOf = (id: string): LectureView | undefined => started.has(id)
     ? { ...covered, lecture: { ...board.lecture, sessionId: lessonKey(sessionId, id), topic: lessons.find((one) => one.id === id)!.title, ...(taught.has(id) ? { finishedAt: now } : {}) } } : undefined
   const change = (next: Partial<Course>): void => { course = { ...course, ...next } }
+  let [writing, given] = [false, lessons.length]
+  /** 说了想多学，过几秒加上两节：说了单元名就加在那个单元里，没说就在最后加一个单元。 */
+  const more = (request: string): void => {
+    const plan = course.plan!
+    const unit = /^「(.+)」这个单元/.exec(request)?.[1]
+    const last = unit === undefined ? plan.lessons.at(-1)! : plan.lessons.filter((one) => one.unit === unit).at(-2) ?? plan.lessons[0]!
+    const fresh = (unit === undefined ? ['张量与多重线性', '矩阵微积分'] : ['换两支箭头再走一遍', '五道小题']).map((title, i) => lesson(`l${(given += 1)}`, title, `能自己算对一道「${title}」的小题`, ['一个新名字', '怎么算'], last.day + i + 1, 10, 'lesson', unit ?? '往前再走一步（Further topics）'))
+    const route = addLessons(plan.lessons, started, fresh, { after: last.id })
+    if (typeof route !== 'string') change({ plan: { rev: plan.rev + 1, by: 'tutor', note: unit === undefined ? '在最后加了一个单元，前面的都没动。' : `「${unit}」拆细了，多了两节，别的都没动。`, lessons: route } })
+    writing = false
+  }
   return {
     view: () => courseView({ course, quizzes, lectureOf }),
+    busy: () => writing,
     call: (path, body) => {
+      if (path === '/plan/ask') { writing = true; setTimeout(() => more(String(body.request)), 4000) }
       if (path === '/basics') change({ basics: body.answers as Course['basics'] & {}, rounds: [asked] })
       if (path === '/answers') { change({ rounds: [{ ...asked, answers: body.answers as (string | null)[], answeredAt: now }] }); setTimeout(() => change({ plan: { rev: 1, note: '先补地基，再练应用题。', by: 'tutor', lessons } }), 4000) }
       if (path === '/plan/edit') change({ plan: { ...course.plan!, rev: course.plan!.rev + 1, by: 'learner', lessons: (body.lessons as (PlanLesson & { id?: string })[]).map((one, i) => ({ ...one, id: one.id ?? `l${20 + i}` })) } })

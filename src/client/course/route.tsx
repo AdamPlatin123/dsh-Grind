@@ -10,6 +10,7 @@ import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
+import { addedIn, MoreAtEnd } from './more.js'
 import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
@@ -57,7 +58,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
 export function Route({ view, onHome, foot }: { readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const locale = useLocale()
-  const { reply, busy, error, picked: open, listed: list } = useCourse()
+  const { reply, busy, error, picked: open, listed: list, more } = useCourse()
   const { course, lessons, phase, next } = view
   const root = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
@@ -66,6 +67,10 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
     const stop = open && root.current?.querySelector(`[data-dt2-detail="${open}"]`)
     if (stop && stop.getBoundingClientRect().bottom > innerHeight) stop.scrollIntoView?.({ block: 'center' })
   }, [])
+  const added = addedIn(view, more)
+  const [firstNew] = added
+  // 加好了，带学习者去看新的在哪
+  useEffect(() => { if (firstNew) root.current?.querySelector(`[data-dt2-lesson="${firstNew}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }) }, [firstNew])
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
@@ -116,7 +121,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
+      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} added={added} onOpen={pickStop} />
+      <MoreAtEnd />
       <Missed lessons={lessons} />
       {foot}
       </main>

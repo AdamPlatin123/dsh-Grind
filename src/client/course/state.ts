@@ -15,6 +15,8 @@ import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
 export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string }
+/** `at` 是单元的名字，空的是加在路线最后。 */
+export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
 /** `check`：只考停下来的那几处。 */
 export type Tab = 'board' | 'quiz' | 'check'
 export interface CourseState {
@@ -45,12 +47,14 @@ export interface CourseState {
   readonly listed: boolean
   /** 正要直接去某一节，课程页先不画，免得闪一下。 */
   readonly heading: boolean
+  /** 正在哪个单元里挑「学细一点」；说过以后记着当时有哪几节，加好了才认得出哪几节是新的。 */
+  readonly more: More | null
   /** 下课时说了不用再考的那几节。 */
   readonly declined: readonly string[]
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -174,7 +178,15 @@ export const askSort = (request: string): Promise<boolean> => act('/ask', { requ
 
 export const confirmPlan = (rev: number): Promise<boolean> => act('/plan/confirm', { rev, today: localDay() })
 export const savePlan = (rev: number, lessons: readonly LessonEdit[]): Promise<boolean> => act('/plan/edit', { rev, lessons })
-export const askPlan = (text: string): Promise<boolean> => act('/plan/ask', { request: text })
+export const askPlan = (text: string): Promise<boolean> => { patch({ more: null }); return act('/plan/ask', { request: text }) }
+export const openMore = (at: string | null): void => patch({ more: at === null ? null : { at }, error: null })
+/** 想多学一点。原来有哪几节先记下来，等导师加好了，指给学习者看新的在哪。 */
+export async function askMore(at: string, text: string): Promise<void> {
+  const view = state.reply?.view
+  if (!view?.course.plan) return
+  patch({ more: { at, asked: { rev: view.course.plan.rev, ids: view.lessons.map(({ id }) => id) } } })
+  if (!(await act('/plan/ask', { request: text }))) patch({ more: { at } })
+}
 export const nudge = (): Promise<boolean> => act('/nudge')
 
 /* ------------------------------------------------------------- 上课和小测 */

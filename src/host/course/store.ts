@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
+import { addLessons } from '../../model/course/add.js'
 import { courseView } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
@@ -196,22 +197,31 @@ export class CourseStore {
 
   /* --------------------------------------------------------- 路线 */
 
-  /** 导师排课。已经开始过的课原样留着，只换还没开始的。 */
-  setPlan(sessionId: string, { note, lessons }: PlanArgs): Promise<CourseView> {
+  /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
+  setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView> {
     return this.#patch(sessionId, ({ course, asking, lessons: now }) => {
       if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
       if (course.exam && !course.exam.picked) throw new CourseError('conflict', 'the learner has not chosen what to review yet; stop and wait')
-      const kept = (course.plan?.lessons ?? []).filter(({ id }) => now.find((lesson) => lesson.id === id)?.started)
+      const started = new Set(now.flatMap(({ id, started: begun }) => (begun ? [id] : [])))
+      const adding = after !== undefined || insteadOf !== undefined
+      if (adding && !course.plan) throw new CourseError('conflict', 'there is no route yet, so leave out "after" and "instead_of" and send all of it')
+      const kept = (course.plan?.lessons ?? []).filter(({ id }) => (adding ? !insteadOf?.includes(id) : started.has(id)))
       if (kept.length + lessons.length > MAX_LESSONS) throw new CourseError('invalid-input', `at most ${MAX_LESSONS} lessons in all`)
-      const loose = lessons.findIndex(({ unit }) => !unit)
+      const loose = adding ? -1 : lessons.findIndex(({ unit }) => !unit)
       if (kept.length + lessons.length > UNIT_FREE && loose >= 0) throw new CourseError('invalid-input', `lesson ${loose + 1} has no unit. With more than ${UNIT_FREE} lessons, group them: give every lesson the name of its unit`)
-      checkPages(course.books, lessons, course.exam !== undefined)
+      checkPages(course.books, lessons, adding || course.exam !== undefined)
       checkTopics(course.exam, lessons, kept)
       let last = course.lastLesson
+      const rev = (course.plan?.rev ?? 0) + 1
+      if (adding) {
+        const route = addLessons(course.plan!.lessons, started, lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson })), { after, insteadOf }, course.kind === 'review')
+        if (typeof route === 'string') throw new CourseError('invalid-input', route)
+        return { plan: { rev, note, lessons: route, by: 'tutor' }, lastLesson: last }
+      }
       // 新课排在上过的课后面，日子也不会跑到前面去
       const floor = Math.max(1, ...kept.map(({ day }) => day))
       const added = inOrder(lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson, day: Math.max(floor, lesson.day) })))
-      return { plan: { rev: (course.plan?.rev ?? 0) + 1, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor' }, lastLesson: last }
+      return { plan: { rev, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor' }, lastLesson: last }
     })
   }
 

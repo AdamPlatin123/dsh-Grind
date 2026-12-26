@@ -62,8 +62,9 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       return JSON.parse(JSON.stringify({ ok: true, ...result, next: hintOf(sessionId) })) as Record<string, unknown>
     },
   } as ToolDefinition)
-  const planned = ({ course, lessons }: CourseView): Record<string, unknown> => ({
-    rev: course.plan?.rev, lessonCount: lessons.length, lessons: lessons.map(({ id, title, day }) => ({ id, title, day })),
+  /** `before`：加课以前就有的，不用再报一遍。 */
+  const planned = ({ course, lessons }: CourseView, before: ReadonlySet<string> = new Set()): Record<string, unknown> => ({
+    rev: course.plan?.rev, lessonCount: lessons.length, [before.size > 0 ? 'added' : 'lessons']: lessons.filter(({ id }) => !before.has(id)).map(({ id, title, day }) => ({ id, title, day })),
   })
   return [
     tool('course_ask', 'Questions', ASK_DESCRIPTION, AskArgsSchema, async (sessionId, { questions }) => {
@@ -73,11 +74,12 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
     tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {
       // 写得像目录只退一次，再像也照收：学习者自己能改
       const { course, lessons } = store.need(sessionId)
-      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh', isNewcomer(course) && !lessons.some(({ started }) => started))
+      const adding = args.after !== undefined || args.instead_of !== undefined
+      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh', isNewcomer(course) && !lessons.some(({ started }) => started) && (!adding || args.instead_of?.includes(lessons[0]?.id ?? '') === true))
       if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }
       const view = await store.setPlan(sessionId, args)
       nagged.delete(sessionId)
-      return planned(view)
+      return adding ? planned(view, new Set(lessons.map(({ id }) => id))) : planned(view)
     }),
     ...(books ? [tool('course_topics', 'Sort the questions', TOPICS_DESCRIPTION, SortArgsSchema, async (sessionId, args) => {
       const { course } = store.need(sessionId)

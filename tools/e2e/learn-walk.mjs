@@ -132,8 +132,8 @@ try {
   await until(async () => (await state()).lessons.length === 4, '自己改的存下来', signal, 5000)
   check('路线：自己能加一节', (await state()).lessons.at(-1).title === '再练十道')
   await waitFor('[data-dt2-action="confirm-plan"]')
-  await fill('.dt2-route .dt2-answer-text', '第 2 天没空')
-  await page.eval(() => document.querySelector('.dt2-route .dt2-answer-text').focus())
+  await fill('.dt2-route-foot .dt2-answer-text', '第 2 天没空')
+  await page.eval(() => document.querySelector('.dt2-route-foot .dt2-answer-text').focus())
   await pressEnter(page)
   await until(async () => (await state()).course.plan.by === 'tutor' && (await state()).course.plan.rev === 3, '导师按要求改', signal, 20_000)
   const after = (await state()).lessons

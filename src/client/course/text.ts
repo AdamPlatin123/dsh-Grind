@@ -70,7 +70,14 @@ const zh = {
 
   draftTitle: '导师给你排好了，看看行不行', draftHint: '哪里不合适直接改，也可以说一句让导师改。你点头了才开始。',
   confirm: '就按这个上', edit: '自己改', editDone: '改好了', editCancel: '不改了', addLesson: '加一节', addTest: '加一次测试',
-  askChange: '让导师改：比如「再讲细一点」「第 2 天没空」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
+  askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
+  more: {
+    unit: '学细一点', unitTitle: '这个单元想怎么学细一点？', unitWays: ['步子再小一点，拆开讲', '多加几道题来练', '往深里讲，讲到为什么'], unitOwn: '或者自己说：比如「多举几个例子」',
+    unitAsk: (unit: string, want: string) => `「${unit}」这个单元我想学细一点：${want}。只在这个单元里加课或者拆课，别的都不动。`,
+    endTitle: '还想多学？', endHint: '不够就接着加，加几次都行。只写新加的课，原来的不动。', endWays: ['接着往深里学', '学怎么用到实际里', '把这次没讲的补上'], endOwn: '或者自己说：比如「再加两个单元」',
+    endAsk: (want: string) => `我想多学一点：${want}。请加在现在的路线后面，原来的都不动。`,
+    send: '加课', busy: '导师正在写新加的课，原来的不动。一般一两分钟。', none: '导师停下了，这次没加上。原因一般写在对话里，也可以再说一次。', added: '新加的',
+  },
   facts: (lessons: number, minutes: string) => `${lessons} 节，一共约 ${minutes}`, minutes: (count: number) => `${count} 分钟`, hours: (count: number) => `${count} 小时`,
   views: { map: '地图', list: '目录' }, viewLabel: '怎么看路线', unit: (n: number) => `第 ${n} 单元`, unitSize: (lessons: number, points: number) => `${lessons} 节 · ${points} 个知识点`, unitDone: (done: number, lessons: number) => `上完 ${done}/${lessons} 节`,
   legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过', unfound: '没找到对应讲解' }, makeUp: '补讲', makeUpAsk: (no: number, point: string) => `这一节的第 ${no} 个知识点「${point}」，我没找到是在哪一段讲的。请给我补讲一下。`, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
@@ -132,7 +139,14 @@ const en: CourseCopy = {
 
   draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Change anything yourself, or tell the tutor what to change. Nothing starts until you agree.',
   confirm: 'Looks good, start', edit: 'Edit', editDone: 'Save', editCancel: 'Cancel', addLesson: 'Add a lesson', addTest: 'Add a test',
-  askChange: 'Ask the tutor: “go into more detail”, “I’m busy on day 2”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
+  askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
+  more: {
+    unit: 'More detail', unitTitle: 'What would you like more of in this unit?', unitWays: ['Smaller steps', 'More problems to practise', 'Go deeper, into the reasons'], unitOwn: 'Or say it yourself: “more examples”',
+    unitAsk: (unit, want) => `I want more in the unit “${unit}”: ${want}. Add or split lessons in this unit only and leave everything else as it is.`,
+    endTitle: 'Want to learn more?', endHint: 'Add as much as you like, as often as you like. Only the new lessons are written; the rest stays.', endWays: ['Go further into the subject', 'How to use it for real', 'Cover what was left out'], endOwn: 'Or say it yourself: “add two more units”',
+    endAsk: (want) => `I want to learn more: ${want}. Add it behind the route as it is now and leave everything else unchanged.`,
+    send: 'Add lessons', busy: 'Your tutor is writing the new lessons; the rest stays. Usually a minute or two.', none: 'The tutor stopped and nothing was added. The chat usually says why. You can ask again.', added: 'New',
+  },
   facts: (lessons, minutes) => `${plural(lessons, 'lesson')}, about ${minutes}`, minutes: (count) => `${count} min`, hours: (count) => `${count} h`,
   views: { map: 'Map', list: 'Outline' }, viewLabel: 'How to view the route', unit: (n) => `Unit ${n}`, unitSize: (lessons, points) => `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'} · ${points} ${points === 1 ? 'point' : 'points'}`, unitDone: (done, lessons) => `${done}/${lessons} lessons done`,
   legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed', unfound: 'no matching part found' }, makeUp: 'Teach me this', makeUpAsk: (no, point) => `I could not find the part that teaches point ${no} of this lesson, “${point}”. Please teach it to me now.`, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,

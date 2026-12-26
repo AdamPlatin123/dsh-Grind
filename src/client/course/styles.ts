@@ -64,7 +64,14 @@ export const COURSE_STYLES = `
 .dt2-unit-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 22px; background: linear-gradient(100deg, var(--u-tint), transparent 92%); }
 .dt2-unit-head > b { color: var(--u); font-family: Montserrat, var(--dsw-font-family, system-ui); font-size: 32px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
 .dt2-unit-head p { color: var(--u-ink); font-size: 12px; font-weight: 600; } .dt2-unit-head h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.dt2-unit-head > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.dt2-unit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; } .dt2-unit-side > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dt2-unit-side > .dt2-more-open { display: inline-flex; align-items: center; gap: 4px; color: var(--u-ink); font-size: 13px; }
+/* 想多学一点：在单元名字下面问一句；路线最后也有一块 */
+.dt2-more { display: flex; flex-direction: column; gap: 10px; padding: 14px 22px 16px; background: color-mix(in srgb, var(--u-tint) 55%, transparent); animation: dt2-unfold 260ms var(--dt2-out); } .dt2-more > p { margin: 0; font-size: 14px; }
+.dt2-more-ways { display: flex; flex-wrap: wrap; gap: 8px; } .dt2-more-ways > .dt2-chip { padding: 7px 14px; border-radius: 99px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 14px; } .dt2-more > .dt2-answer-row { background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-more-end { margin-top: 18px; padding: 20px 22px; border: 1.5px dashed var(--dt2-faint); border-radius: 24px; background: none; animation: none; } .dt2-more-end > h2 { margin: 0; font-size: 17px; font-weight: 600; } .dt2-more-end > h2 + p { margin-top: -6px; color: var(--dt2-muted); }
+.dt2-more > .dt2-more-busy { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--dt2-accent-ink); } .dt2-more > .dt2-more-none { color: var(--dt2-amber-ink); }
+.dt2-new { padding: 1px 8px; border-radius: 99px; background: var(--dt2-green-ink); color: var(--dt2-bg); font-size: 11px; font-style: normal; font-weight: 600; line-height: 1.6; white-space: nowrap; }
 
 /* 路和站。站的位置全由 left/top 定，不用 transform，鼠标移上去才不会跑位 */
 .dt2-track { margin: 14px 18px 0; } .dt2-track > div { position: relative; margin: 0 auto; }
@@ -77,7 +84,7 @@ export const COURSE_STYLES = `
 .dt2-stop:hover .dt2-stop-dot { transform: translateY(-3px); } .dt2-stop:active .dt2-stop-dot { transform: scale(0.95); }
 .dt2-stop[aria-pressed="true"] .dt2-stop-dot { box-shadow: 0 0 0 4px var(--dt2-raised), 0 0 0 7px var(--u), 0 10px 22px -6px color-mix(in srgb, var(--u) 70%, transparent); }
 .dt2-stop:focus-visible { outline: none; } .dt2-stop:focus-visible .dt2-stop-dot { outline: 3px solid var(--dt2-accent); outline-offset: 9px; }
-.dt2-stop-dot > em { position: absolute; left: 50%; top: -11px; padding: 1px 8px; border-radius: 99px; background: var(--dt2-coral-ink); color: var(--dt2-bg); font-family: var(--dsw-font-family, system-ui); font-size: 11px; font-style: normal; font-weight: 600; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); }
+.dt2-stop-dot > em { position: absolute; left: 50%; top: -11px; padding: 1px 8px; border-radius: 99px; background: var(--dt2-coral-ink); color: var(--dt2-bg); font-family: var(--dsw-font-family, system-ui); font-size: 11px; font-style: normal; font-weight: 600; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); } .dt2-stop-dot > em[data-new] { background: var(--dt2-green-ink); } .dt2-line-name > .dt2-new { margin-left: 8px; vertical-align: 1px; }
 .dt2-stop-title { max-width: 100%; font-size: 13px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .dt2-stop[aria-pressed="true"] .dt2-stop-title { color: var(--u-ink); font-weight: 600; }
 .dt2-stop-score { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dt2-pips { display: inline-flex; gap: 4px; } .dt2-pips > i { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); }
@@ -200,7 +207,7 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
   .dt2-grill { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; } .dt2-grill > .dt2-tutor { display: none; }
   .dt2-route { padding: 20px 16px 28px; }
   .dt2-route-head { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .dt2-route-head h1 { font-size: 20px; }
-  .dt2-unit-head { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 14px 18px; } .dt2-unit-head > b { font-size: 28px; } .dt2-unit-head > small { grid-column: 2; text-align: left; } .dt2-track { margin-inline: 8px; } .dt2-lesson { margin-inline: 8px; }
+  .dt2-unit-head { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 14px 18px; } .dt2-unit-head > b { font-size: 28px; } .dt2-unit-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; } .dt2-more { padding-inline: 18px; } .dt2-track { margin-inline: 8px; } .dt2-lesson { margin-inline: 8px; }
   .dt2-line-open { grid-template-columns: 28px minmax(0, 1fr) auto 16px; padding: 10px 16px; } .dt2-line-open > .dt2-pips, .dt2-line-open > .dt2-line-when:not(:has(> em)), .dt2-line-when:has(> em) + .dt2-line-long { display: none; } .dt2-line-open > :is(.dt2-line-when, .dt2-line-long) { grid-column: 3; grid-row: 1; } .dt2-line-open > svg { grid-column: 4; } .dt2-line > .dt2-lesson { padding: 4px 16px 16px; }
   .dt2-points > li { grid-template-columns: 20px minmax(0, 1fr) auto; } .dt2-points .dt2-btn-link { grid-column: 2; justify-self: start; }
   .dt2-edit-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .dt2-edit-fields { grid-column: 2 / -1; } .dt2-edit-row > select { grid-column: 2; } .dt2-edit-row > select + select { grid-column: 3; } .dt2-edit-tools { grid-column: 2 / -1; justify-self: end; }
