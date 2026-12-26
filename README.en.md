@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner-en.webp" width="100%" alt="Grind: to keep at it. Say what you want to learn. A tutor draws it out for you on a whiteboard.">
+  <img src="docs/readme/banner-en.webp" width="100%" alt="Grind. Understanding is earned. From the tutor's first stroke to you explaining it back.">
 </p>
 
 <p align="center">
@@ -80,7 +80,19 @@ Swing the laser, unscrew a bulb, tug on an atom. How far the light bends and how
 4. **Take the lessons**, one at a time, with a short quiz after each.
 5. **Come back.** Questions you've answered return after 1, 3, 7, 14 and 30 days.
 
-Also in the box:
+### You choose how it's taught
+
+The same idea, opportunity cost, opened three ways. These are sketches; in a real lesson your tutor writes its own.
+
+| You pick | The tutor opens with |
+| --- | --- |
+| **Straight in** | Opportunity cost is the value of the best thing you give up by choosing this one. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200. |
+| **Easy start** | There's a free concert on Saturday afternoon. At the same time the shop needs someone, and the shift pays 200. You go to the concert and spend nothing. Was that afternoon really free? |
+| **By the book** | Definition: the value of the highest-valued alternative given up when a choice is made. It applies when the options exclude each other. Next, line by line, the cost of each extra unit. |
+
+You also choose how you learn: listen, try it yourself first, or explain it back after each part. Write your own request if you like, and switch at any time.
+
+### Also in the box
 
 - **Real photos.** A lesson on snowflakes can show you one, with its author and source.
 - **Cheat sheet.** Key points and missed questions on one page. Cover the answers to test yourself.
