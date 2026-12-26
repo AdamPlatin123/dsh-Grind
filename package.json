@@ -1,6 +1,6 @@
 {
   "name": "dsh-grind",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A learning plugin for DeepSeek Harness: a tutor plans a route with you, teaches on a whiteboard you can interrupt, and quizzes you afterwards.",
   "repository": {
     "type": "git",

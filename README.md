@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="需要 DeepSeek Harness 0.3.0-rc.2 或更新">
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.0-e8862a" alt="现在是 0.2.0">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.1-e8862a" alt="现在是 0.2.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-14203f" alt="代码按 MIT 授权"></a>
 </p>
 
@@ -122,7 +122,7 @@ Grind 是「磨」的意思。它把那一大段字换成一堂课：导师边�
 大约两分钟，不用写命令。
 
 1. **看版本**。[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（下面简称 DSH）要 `0.3.0-rc.2` 或更新。Mac 上点左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」能看到。
-2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.0.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
+2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.1.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
 3. **复制它的路径**。Mac 上在访达里选中文件，按 `Option + Command + C`。
 4. **装上**。DSH 左栏点「插件」›「添加插件」，把路径粘进去，点「安装」。安装要联网。
 5. **启用**。装好后点「立即启用」，过几秒左栏会多出一个「学习」，点它就进来了。
@@ -184,7 +184,7 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 <summary><b>Windows 和 Linux 能用吗？</b></summary>
 <br>
 
-照理能，但目前只在 Mac 上用过。你在别的电脑上装了，不管行不行，都请[告诉我们](../../issues/new/choose)。
+Windows 上有人在用。0.2.0 和更早的版本在 Windows 上放不进教材和卷子，请换成 0.2.1。从头到尾上完一门课，目前只在 Mac 上试过。Linux 照理也能用，还没听说有人试过。不管行不行，都请[告诉我们](../../issues/new/choose)。
 </details>
 
 <details>
@@ -198,7 +198,7 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 
 ## 已经知道的问题
 
-- 只在 Mac 上试过，Windows 和 Linux 没试过。你要是用这些，装不装得上都请告诉我。
+- 从头到尾上完一门课，只在 Mac 上试过。你要是用 Windows 或 Linux，碰到怪事请截张图告诉我。
 - 课本、卷子、圈一下、换你来讲这些功能，只用我自己编的课本和卷子、还有假导师走过，没用真课本、真卷子和真导师试过。碰到怪事很正常，请告诉我。
 - 请模型认扫描件和照片，还没用真的模型试过。先拿一两页试试，再放整本。
 - 表和图的数对不上，程序会退回去让导师改。但导师嘴里说的数、题目里的数，程序还查不了。看到对不上的，请截张图给我。
@@ -237,6 +237,11 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 <details>
 <summary><b>最近几版改了什么</b></summary>
 <br>
+
+**0.2.1**
+
+- **Windows 上放得进教材和卷子了**。以前每一份都说「文件可能坏了」，PDF、Word、PPT 和照片都一样，文件其实没坏。
+- **没放进去，会说清是谁的问题**：文件坏了、太大没读完，还是 Grind 自己的毛病。
 
 **0.2.0**
 

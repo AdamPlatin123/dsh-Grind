@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.2.0-e8862a" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.2.1-e8862a" alt="Version 0.2.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -165,16 +165,16 @@ Sometimes. Every model does. Press "Is this wrong?" when something looks off, an
 <summary><b>Does it run on Windows and Linux?</b></summary>
 <br>
 
-It should, but so far it has only been used on a Mac. If you try it elsewhere, please [tell us](../../issues/new/choose) how it went.
+People do use it on Windows. Version 0.2.0 and earlier could not open textbooks or past papers there, so please use 0.2.1. A whole course from start to finish has only been tried on a Mac. Linux should work, but nobody has told us yet. Either way, please [tell us](../../issues/new/choose) how it went.
 </details>
 
 ## Where it stands
 
-This is `0.2.0`. You can take a course from start to finish. What still needs more testing:
+This is `0.2.1`. You can take a course from start to finish. What still needs more testing:
 
 - Circling, teaching back, textbooks and past papers work with our own sample material and a simulated tutor. They have not yet had a proper run with real books, real papers and a real model.
 - The five kinds of lesson are new in 0.2.0 and have only been run with a simulated tutor.
-- It has only been used on a Mac.
+- A whole course has only been taken on a Mac.
 
 ## Join in
 
