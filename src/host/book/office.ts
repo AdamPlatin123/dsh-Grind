@@ -36,7 +36,11 @@ export function hostOffice(ctx: Context): Office {
       const tool = kit()
       if (!tool?.renderImages) return new Map()
       const bytes = await pdf()
-      const { images } = await tool.renderImages({ extension: 'pdf', source: source(id, bytes.length, async () => new Uint8Array(bytes)), pages, dpi, maxImages: pages.length, ...LIMITS }, AbortSignal.timeout(TIMEOUT_MS))
+      const { images } = await tool.renderImages({ extension: 'pdf', source: source(id, bytes.length, async () => new Uint8Array(bytes)), pages, dpi, maxImages: pages.length, ...LIMITS }, AbortSignal.timeout(TIMEOUT_MS)).catch((error: unknown) => {
+        const { code, name } = error as { readonly code?: unknown; readonly name?: string }
+        ctx.logger.warn(`[diagnostic-tutor] could not draw ${pages.length} page(s) of a ${bytes.length}-byte PDF: ${typeof code === 'string' ? code : name ?? 'unknown'}`)
+        throw error
+      })
       return new Map(images.map(({ page, png }, i) => [page ?? pages[i]!, png]))
     },
   }

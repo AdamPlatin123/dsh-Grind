@@ -22,7 +22,7 @@ import type { Eyes } from './eyes.js'
 import type { Office, OfficeKind } from './office.js'
 import { jpegSize, photosToPdf } from './photo-pdf.js'
 import { turnedPng } from './png.js'
-import { readPdf } from './read.js'
+import { drawPdf, readPdf } from './read.js'
 import type { BookTrouble, ReadReply } from './read.js'
 import { photoType } from './scan.js'
 
@@ -78,7 +78,7 @@ export class Books {
   /** 同一份的几次改动排着队写，后写的不会盖掉先写的。 */
   readonly #changing = new Map<string, Promise<unknown>>()
 
-  constructor(private readonly office: Office, private readonly dir = home(), private readonly read: (bytes: Uint8Array) => Promise<ReadReply> = readPdf, private readonly eyes: Eyes = noEyes) {}
+  constructor(private readonly office: Office, private readonly dir = home(), private readonly read: (bytes: Uint8Array) => Promise<ReadReply> = readPdf, private readonly eyes: Eyes = noEyes, private readonly pictures: typeof drawPdf = drawPdf) {}
 
   #once(id: string, work: () => Promise<Book>): Promise<Book> {
     const busy = this.#adding.get(id)
@@ -268,8 +268,12 @@ export class Books {
         if (todo.length === 0) return
         const { w, h } = own.pages[todo[0]! - 1]!
         const dpi = Math.round(Math.min(300, Math.max(60, (LONG / Math.max(w, h)) * 72)))
-        const images = await this.office.draw(() => readFile(this.fileOf(id)), id, todo, dpi)
-        await Promise.all([...images].map(async ([no, png]) => {
+        const file = await readFile(this.fileOf(id))
+        // 扫描的页自己拿图。别的请 DSH 画，只给它抽出来的这几页：它不收 50 MB 以上的，书厚了也画得慢
+        const { pngs, rough, rest, pdf } = await this.pictures(file, todo, LONG) ?? { pngs: new Map<number, Uint8Array>(), rough: new Map<number, Uint8Array>(), rest: todo, pdf: undefined }
+        const asked = rest.length === 0 ? undefined : pdf ? this.office.draw(async () => pdf, `${id}-${rest.join('-')}`, rest.map((_, i) => i + 1), dpi) : this.office.draw(async () => file, id, rest, dpi)
+        const drawn = [...await asked?.catch(() => undefined) ?? []].map(([at, png]) => [pdf ? rest[at - 1]! : at, png] as const)
+        await Promise.all([...new Map([...rough, ...pngs, ...drawn])].map(async ([no, png]) => {
           const { turn } = own.pages[no - 1] ?? {}
           await this.#put(join(folder, `p${no}.png`), (turn && turnedPng(png, turn)) || png)
         }))

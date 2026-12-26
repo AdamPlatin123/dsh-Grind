@@ -18,7 +18,7 @@ const zh = {
     done: (own: number, all: number, by: string, photos: boolean) => `${own < all ? `有 ${own} ${photos ? '张' : '页'}` : '字'}是${by === '' ? '' : ` ${by} `}照着图认的，公式和小字可能认错。`, first: '先把扫描的那一份认出来',
     trouble: {
       'no-key': '这个模型还不能用：没登录，或者钥匙不对。先到 DSH 里弄好，再回来点一次。', 'no-balance': '这个模型的额度用完了，先停在这。认好的都存着，充好了接着认。', busy: '模型那边正忙，先停在这。认好的都存着，过一会儿接着认。',
-      'cannot-see': '这个模型看不了图。到 DSH 里换一个看得了图的，再回来点一次。', 'no-picture': '这一份的页面画不成图，没法请模型看。换成 PDF 再放一次试试。', faint: '没认出字来，可能太糊、太暗，或者这几页本来就没有字。换几页，或者拍清楚一点再试。', failed: '没认成，可能是网络断了一下。认好的都存着，再点一次接着认。',
+      'cannot-see': '这个模型看不了图。到 DSH 里换一个看得了图的，再回来点一次。', 'no-picture': '没能把这一页变成图，没法请模型看。这回是 Grind 的毛病，不是模型看不了。把这里截个图发给我们。', faint: '没认出字来，可能太糊、太暗，或者这几页本来就没有字。换几页，或者拍清楚一点再试。', failed: '没认成，可能是网络断了一下。认好的都存着，再点一次接着认。',
     } as Readonly<Record<ReadTrouble, string>>,
   },
   size: { pdf: (count: number) => `${count} 页`, word: (count: number) => `${count} 页`, slides: (count: number) => `${count} 张`, photos: (count: number) => `${count} 张照片` },
@@ -61,7 +61,7 @@ const en: BookCopy = {
     done: (own, all, by, photos) => `${own < all ? `${own} ${photos ? 'photos' : 'pages'} were` : 'The words were'} read from pictures${by === '' ? '' : ` by ${by === 'This Mac' ? 'this Mac' : by}`}. Formulas and small print may be wrong.`, first: 'Have the scan read first',
     trouble: {
       'no-key': 'This model cannot be used yet: not signed in, or the key is wrong. Fix that in DSH, then try again.', 'no-balance': 'The quota of this model is used up, so it stopped here. What was read is saved; carry on after topping up.', busy: 'The model is busy, so it stopped here. What was read is saved; carry on in a while.',
-      'cannot-see': 'This model cannot see pictures. Choose another one in DSH, then try again.', 'no-picture': 'The pages could not be turned into pictures. Save it as a PDF and add it again.', faint: 'No words could be read. The pages may be blurry or dark, or have no words on them. Try other pages or clearer photos.', failed: 'That did not work; the connection may have dropped. What was read is saved. Press again to carry on.',
+      'cannot-see': 'This model cannot see pictures. Choose another one in DSH, then try again.', 'no-picture': 'This page could not be turned into a picture, so the model has nothing to look at. The fault is in Grind, not in the model. Please send us a screenshot of this.', faint: 'No words could be read. The pages may be blurry or dark, or have no words on them. Try other pages or clearer photos.', failed: 'That did not work; the connection may have dropped. What was read is saved. Press again to carry on.',
     },
   },
   size: { pdf: (count) => (count === 1 ? '1 page' : `${count} pages`), word: (count) => (count === 1 ? '1 page' : `${count} pages`), slides: (count) => (count === 1 ? '1 slide' : `${count} slides`), photos: (count) => (count === 1 ? '1 photo' : `${count} photos`) },

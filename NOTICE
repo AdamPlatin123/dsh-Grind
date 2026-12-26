@@ -53,6 +53,11 @@ Full text / 完整条款: lib/book-reader.LICENSE
 Adobe 字符映射表 / Adobe CMaps (distributed with PDF.js)
 Copyright and full redistribution terms / 版权和分发条款: lib/cmaps/LICENSE
 
+解图用的 PDFium JBIG2 和 OpenJPEG（随 PDF.js 分发，未改动）
+Image decoders from PDFium (JBIG2) and OpenJPEG, distributed with PDF.js, unchanged:
+lib/wasm/jbig2.wasm: lib/wasm/LICENSE_JBIG2, lib/wasm/LICENSE_PDFJS_JBIG2
+lib/wasm/openjpeg.wasm: lib/wasm/LICENSE_OPENJPEG, lib/wasm/LICENSE_PDFJS_OPENJPEG
+
 五、分享播放器 / Shared lesson player
 
 分享播放器内含 React、React DOM 和 Scheduler，采用 MIT 许可。

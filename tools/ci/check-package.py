@@ -14,8 +14,12 @@ LICENSES = {
     "lib/react.LICENSE": "node_modules/react/LICENSE",
     "lib/book-reader.LICENSE": "node_modules/pdfjs-dist/LICENSE",
     "lib/cmaps/LICENSE": "node_modules/pdfjs-dist/cmaps/LICENSE",
+    **{f"lib/wasm/{name}": f"node_modules/pdfjs-dist/wasm/{name}"
+       for name in ["LICENSE_JBIG2", "LICENSE_PDFJS_JBIG2", "LICENSE_OPENJPEG", "LICENSE_PDFJS_OPENJPEG"]},
 }
-REQUIRED = set(LICENSES) | {
+# Image decoders shipped with PDF.js, unchanged.
+DECODERS = {f"lib/wasm/{name}": f"node_modules/pdfjs-dist/wasm/{name}" for name in ["jbig2.wasm", "openjpeg.wasm"]}
+REQUIRED = set(LICENSES) | set(DECODERS) | {
     "package.json", "README.md", "README.en.md", "cordis.patch.yml", "locale/en.json", "locale/zh.json",
     "lib/host/index.js", "lib/types/host/index.d.ts", "lib/client.js", "lib/share.js", "lib/book-reader.js",
 }
@@ -56,6 +60,9 @@ def inspect(archive):
             data = tgz.extractfile(member).read()
             if path in cmaps:
                 require(data == cmaps[path].read_bytes(), "Unexpected CMap content: " + path)
+                continue
+            if path in DECODERS:
+                require(data == Path(DECODERS[path]).read_bytes(), "Unexpected decoder content: " + path)
                 continue
             require(not PRIVATE.search(data), "Check local path, credential or inline source map in " + path)
             if path in LICENSES:
