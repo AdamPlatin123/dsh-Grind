@@ -10,6 +10,7 @@ import { plotRange } from './layout.js'
 import { checkGuess, inviteOf } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
+import { checkNumbers } from './check-numbers.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
 import { LOST_SAY, pointsAt } from './pointing.js'
@@ -309,6 +310,7 @@ export function checkSteps(input: CheckInput): Issue[] {
     // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
     if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
   })
+  issues.push(...checkNumbers(drawn ?? [...onBoard.values()], steps))
   // 点在动、在涂色、在圈字，都算画面在变，一张图讲透就行，不逼着再添东西。只拦学习者真的对着空板子听的
   const still = steps.every((step) => !step.do)
   if (kind === 'lesson' && steps.length >= 5 && (bare > 2 || still)) {

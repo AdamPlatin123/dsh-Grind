@@ -233,6 +233,21 @@ describe('宿主端', () => {
     await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(part), step: 0 } })
     expect(woken).toHaveLength(1)
   })
+  it('表和图的数对不上就退回，说清差在哪；改对了收下。连着改不对，课照讲，表和图都留着', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    const part = (fn: string, xMax: number, id = '') => ({ kind: 'lesson', title: '小麦和机器', steps: [
+      { say: '同一个小时，种麦子收 10 斤，造机器出 2 台。', do: { type: 'table', id: `hour${id}`, rows: [['这一小时', '得到', '放弃'], ['种小麦', '10 斤小麦', '2 台机器'], ['造机器', '2 台机器', '10 斤小麦']] } },
+      { say: '把每一种分法都连起来。', do: { type: 'plot', id: `ppc${id}`, fn, xMin: 0, xMax, xLabel: '小麦（斤）', yLabel: '机器（台）' } },
+    ] })
+    await expect(teach(part('20 - 0.8*x', 25))).rejects.toThrow(/nothing was shown.*[^]*step 2: the table "hour" and the graph "ppc" disagree/)
+    expect(store.need('sess-1').segments).toHaveLength(0)
+    await expect(teach(part('20 - 0.2*x', 100))).resolves.toMatchObject({ ok: true, steps: 2 })
+    for (let i = 0; i < 2; i += 1) await expect(teach(part('20 - 0.8*x', 25, 'b'))).rejects.toThrow(/disagree/)
+    const kept = await teach(part('20 - 0.8*x', 25, 'b'))
+    expect(kept).toMatchObject({ ok: true, steps: 2 })
+    expect(kept['droppedActions']).toBeUndefined()
+  })
   it('写错两次退回并说明，第三次去掉画不出来的动作', async () => {
     const { call, teach, store } = await host()
     await call('/start', start)
