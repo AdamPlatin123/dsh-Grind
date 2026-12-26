@@ -301,8 +301,11 @@ try {
   const stops = await paused()
   check('停下来的地方：圈着问的和举手问的都在，更正和直接听的不算', stops.length === 2 && stops.some(({ kind, text }) => kind === 'circle' && text.includes('CPU')) && stops.some(({ kind, text }) => kind === 'ask' && text.includes('为什么要先发地址')), JSON.stringify(stops))
   await click('[data-dt2-wb-pause][data-kind="circle"]')
-  await sleep(700)
-  const flashed = await page.eval(() => { const box = document.querySelector('.dt2-wb-rings [data-flash]')?.getBoundingClientRect(); const pane = document.querySelector('[data-dt2-wb-board]').getBoundingClientRect(); return box ? { top: Math.round(box.top - pane.top), bottom: Math.round(pane.bottom - box.bottom) } : null })
+  const flash = () => page.eval(() => { const box = document.querySelector('.dt2-wb-rings [data-flash]')?.getBoundingClientRect(); const pane = document.querySelector('[data-dt2-wb-board]').getBoundingClientRect(); return box ? { top: Math.round(box.top - pane.top), bottom: Math.round(pane.bottom - box.bottom) } : null })
+  // 白板是慢慢滚过去的，等它停稳再量。电脑忙的时候，700 毫秒还没滚完
+  await sleep(500)
+  let flashed = await flash()
+  for (let tries = 0; tries < 8; tries += 1) { await sleep(150); const now = await flash(); if (!now || now.top === flashed?.top) break; flashed = now }
   await shot('11b-look-at')
   check('停下来的地方：点一处，白板翻回去，那个圈闪一下', flashed !== null && flashed.top >= 0 && flashed.bottom >= 0, JSON.stringify(flashed))
   await click('.dt2-wb-follow'); await sleep(900)
