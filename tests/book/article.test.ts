@@ -120,7 +120,7 @@ describe('同一篇，照人来教', () => {
     const text = lines('curious', 'never', 'quarter')
     expect(text).toContain('one easy story around one concrete example')
     expect(text).toContain('two or three real terms')
-    expect(text).toContain('no more than 20')
+    expect(text).toContain('no more than 15')
     expect(text).not.toContain('pseudocode')
   })
 
@@ -132,8 +132,14 @@ describe('同一篇，照人来教', () => {
   })
 
   it('没接触过、但是要弄懂要考试的，不换成故事，只补用得上的', () => {
-    expect(lines('class', 'never', 'days')).toContain('right before it is needed')
-    expect(lines('class', 'never', 'days')).not.toContain('easy story')
+    expect(lines('exam', 'never', 'days')).toContain('right before it is needed')
+    expect(lines('exam', 'never', 'days')).not.toContain('easy story')
+  })
+
+  it('课堂讨论的帮他有自己的看法，要考的才要默写；明天就要的，离不了的都排在今天', () => {
+    expect(lines('class', 'heard', 'tomorrow')).toMatch(/position of their own[\s\S]*day 1, about an hour in all/)
+    expect(lines('class', 'heard', 'tomorrow')).not.toContain('without the paper')
+    expect(lines('exam', 'heard', 'days')).toContain('write it down without the paper')
   })
 
   it('英文的答案也认得；自己写的认不出，就不替他猜', () => {

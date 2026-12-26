@@ -32,8 +32,8 @@ const zh = {
   examTitle: (names: readonly string[], papers: number, book: boolean) => (book ? `${names.map((name) => `《${name}》`).join('')}和 ${papers} 张往年卷子` : papers === 1 ? `《${names[0]}》` : `《${names[0]}》等 ${papers} 张往年卷子`),
   role: '这一份是什么', roles: { book: '教材、资料', exam: '往年卷子', article: '论文' } satisfies Record<PaperRole, string>,
   article: {
-    found: (figures: number, tables: number, formulas: number) => { const list = [figures > 0 && `${figures} 张图`, tables > 0 && `${tables} 张表`, formulas > 0 && `${formulas} 条公式`].filter(Boolean); return list.length > 0 ? `认出 ${list.join('、')}，讲到哪一样就剪哪一样` : '没认出编了号的图和公式，讲到哪里就剪哪里' },
-    reading: '正在找里面的图、表和公式…', next: '点「开始」以后先问你三句：为什么读、这个方向熟不熟、有多少时间。同一篇论文，照你的情况来讲。',
+    found: (figures: number, tables: number, formulas: number) => { const list = [figures > 0 && `${figures} 张图`, tables > 0 && `${tables} 张表`, formulas > 0 && `${formulas} 条公式`].filter(Boolean); return list.length > 0 ? `认出 ${list.join('、')}，讲到哪一样就剪哪一样` : '没找到编了号的图、表和公式，不要紧。讲到哪句原话，就把那句放上白板' },
+    reading: '正在找里面的图、表和公式…', next: '点「开始」以后先问你几句：为什么读、这个方向熟不熟、有多少时间、想怎么学。导师读完论文可能再问两三句，然后照你的情况来讲。',
     topic: '有特别想弄懂的就写在这，比如：第 3 节那条公式到底在干什么', first: '先把论文放进来', which: '哪一份是论文？在上面点一下', title: (names: readonly string[]) => (names.length > 1 ? names.map((name) => `《${name}》`).join('') : names.join('')),
     whole: '整本都带上，缺什么翻什么', lookup: '只翻其中几章？不勾就整本都能翻，缺什么翻什么。',
   },
@@ -82,8 +82,8 @@ const en: BookCopy = {
   examTitle: (names, papers, book) => (book ? `${names.join(' + ')} and ${papers} past ${papers === 1 ? 'paper' : 'papers'}` : papers === 1 ? names[0]! : `${names[0]} and ${papers - 1} more past ${papers === 2 ? 'paper' : 'papers'}`),
   role: 'What is this', roles: { book: 'Textbook or notes', exam: 'Past exam', article: 'Research paper' },
   article: {
-    found: (figures, tables, formulas) => { const some = (count: number, one: string): string | false => count > 0 && `${count} ${one}${count === 1 ? '' : 's'}`; const list = [some(figures, 'figure'), some(tables, 'table'), some(formulas, 'formula')].filter(Boolean); return list.length > 0 ? `Found ${list.join(', ')}, cut out when the lesson gets there` : 'No numbered figures or formulas found. Pieces are cut out as the lesson needs them' },
-    reading: 'Looking for the figures, tables and formulas…', next: 'After you press Start you get three questions: why you read it, how well you know the field, and how much time you have. The same paper is taught differently to different people.',
+    found: (figures, tables, formulas) => { const some = (count: number, one: string): string | false => count > 0 && `${count} ${one}${count === 1 ? '' : 's'}`; const list = [some(figures, 'figure'), some(tables, 'table'), some(formulas, 'formula')].filter(Boolean); return list.length > 0 ? `Found ${list.join(', ')}, cut out when the lesson gets there` : 'No numbered figures, tables or formulas found. That is fine: when the lesson needs the exact words, they go on the whiteboard' },
+    reading: 'Looking for the figures, tables and formulas…', next: 'After you press Start you get a few questions: why you read it, how well you know the field, how much time you have and how you like to learn. The tutor reads the paper, may ask two or three more, and then teaches it to suit you.',
     topic: 'Anything you really want to understand? For example: what the formula in section 3 does', first: 'Add the paper first', which: 'Which one is the paper? Choose it above', title: (names) => names.join(' + '),
     whole: 'the whole book, to look things up', lookup: 'Only some chapters? Leave them empty and the tutor looks up whatever you are missing.',
   },

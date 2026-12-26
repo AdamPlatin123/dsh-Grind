@@ -30,7 +30,8 @@ vi.mock('node:fs/promises', async (original) => {
 let own: string
 let dir: string
 beforeEach(async () => { own = await mkdtemp(join(tmpdir(), 'dtbook-')); dir = join(own, 'books') })
-afterEach(() => rm(own, { recursive: true, force: true }))
+// 刚放进来的书，后台还在画第一页，删的时候可能又多出一个文件：再试几次
+afterEach(() => rm(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }))
 const DOCX = Buffer.concat([Buffer.from('504b0304', 'hex'), Buffer.from('word')])
 
 describe('放进来', () => {

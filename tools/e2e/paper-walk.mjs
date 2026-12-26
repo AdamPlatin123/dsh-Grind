@@ -64,9 +64,9 @@ try {
   await click('[data-dt2-action="start-topic"]')
   await waitFor('[data-dt2-batch="basics"]', '第一句', 40_000)
   const asked = []
-  for (const want of ['想真正弄懂它是怎么做到的', '听说过几个词，没正经学过', '一小时左右']) {
+  for (const want of ['想真正弄懂，每一步都要明白', '听说过几个词，没正经学过', '一小时左右']) {
     asked.push((await $('[data-dt2-batch="basics"]')).split('\n').find((line) => line.includes('？')) ?? '')
-    if (asked.length === 1) await shot('82-why')
+    if (asked.length === 1) { await sleep(1500); await shot('82-why') }
     await page.eval((text) => [...document.querySelectorAll('[data-dt2-batch="basics"] button')].find((el) => el.textContent.includes(text)).click(), want)
     await sleep(600)
   }
@@ -79,7 +79,7 @@ try {
   check('先读论文再问；超时的、照小标题起名的路线被退回一次', tools.indexOf('book_read') < tools.indexOf('course_ask') && tools.filter((name) => name === 'course_plan').length === 2, tools.join(' → '))
   const id = await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
   const { course } = (await page.eval(async (one) => (await fetch(`/diagnostic-tutor/course/state?sessionId=${one}`)).json(), id)).view
-  check('路线在一小时里，写明了哪些不讲；没写题目，用论文的名字', course.plan.lessons.reduce((sum, { minutes }) => sum + minutes, 0) <= 70 && course.topic === TITLE, `${course.topic}　${course.plan.note}`)
+  check('路线在一小时里，写明了哪些不讲；没写题目，用论文的名字', course.plan.lessons.reduce((sum, { minutes }) => sum + minutes, 0) <= 60 && course.topic === TITLE, `${course.topic}　${course.plan.note}`)
   await shot('84-route')
   await click('[data-dt2-action="confirm-plan"]:not(:disabled)')
   await click('.dt2-lesson[data-state="now"] [data-dt2-open]')
