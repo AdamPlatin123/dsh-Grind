@@ -107,6 +107,18 @@ describe('宿主端', () => {
     expect(again).not.toHaveProperty('look')
     expect(store.need('sess-1').segments).toHaveLength(2)
   })
+  it('学生答错时划掉刚写的个人错例，不把答疑变成可分享的老师更正', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    await teach({ kind: 'lesson', title: '单价', steps: [{ say: '总价除以数量。', do: { type: 'write', id: 'price', text: '24 ÷ 4 = 6' } }] })
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: 's1', step: 0 } })
+    const reply = await teach({ kind: 'answer', title: '两个量别放反', steps: [
+      { say: '这是你写的。', do: { type: 'write', id: 'own', text: '4 ÷ 24' } },
+      { say: '这个算的是每元能买几斤。', do: { type: 'cross', target: 'own' } },
+    ] })
+    expect(reply).not.toHaveProperty('correction')
+    expect(store.need('sess-1').segments.at(-1)?.correction).toBeUndefined()
+  })
   it('没登录一律拒绝；坏输入、未知路径、重复开课各有明确的错误', async () => {
     const { call } = await host()
     expect((await call('/start', start, null)).status).toBe(401)

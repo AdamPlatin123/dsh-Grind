@@ -36,6 +36,10 @@ export class LectureError extends Error {
 }
 const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
 
+/** 回头重听不会使听完的段落变回待备课。旧课可能只记了结课时间。 */
+export const discardable = (view: LectureView): readonly Segment[] =>
+  view.lecture.finishedAt !== undefined ? [] : progressOf(view).ahead.filter(({ seq }) => seq > (view.lecture.heardTo ?? 0))
+
 export class LectureStore {
   #queue: Promise<unknown> = Promise.resolve()
   constructor(private readonly domain: LectureDomain) {}
@@ -143,12 +147,16 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
       const table = this.domain.table('segments')
-      // 推倒重排只作废还没开讲的课，讲过的留在板上
-      const discarded = input.replan ? progressOf(before).ahead : []
+      // 工具按当时待作废的段落检查了板书编号。等图时可能已开讲，写入前在队列内复核。
+      const expected = input.replan
+      const discarded = expected ? discardable(before) : []
+      if (expected && (expected.size !== discarded.length || discarded.some(({ id }) => !expected.has(id)))) {
+        throw new LectureError('conflict', 'rejected: the pending parts changed while preparing this part. Nothing was replaced. Check the current board and replan only what has not been taught.')
+      }
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = this.#last(sessionId) + 1
       const { asked, question, point } = input.kind === 'answer' ? before.lecture : {}
@@ -186,15 +194,23 @@ export class LectureStore {
     })
   }
 
-  async setCursor(sessionId: string, cursor: Cursor, rate = 1): Promise<LectureView> {
-    const { lecture, segments } = this.need(sessionId)
-    const segment = segments.find((s) => s.id === cursor.segmentId)
-    if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
-    const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : cursor.step === segment.steps.length - 1 ? segment.seq : segment.seq - 1)
-    // 补讲听到了最后一步才算听过；备好了没播、听一半就走的都不算
-    if (segment.kind === 'answer' && segment.covers && !segment.heard && cursor.step === segment.steps.length - 1) await this.#patchSegment(sessionId, segment.id, () => ({ heard: true }))
-    return this.#patchLecture(sessionId, { cursor, heardTo, rate: rate === 1 ? undefined : rate }).then((view) =>
-      (atEnd(view) && view.lecture.finishedAt === undefined ? this.#patchLecture(sessionId, { finishedAt: new Date().toISOString() }) : view))
+  setCursor(sessionId: string, cursor: Cursor, rate = 1): Promise<LectureView> {
+    return this.#write(async () => {
+      const { lecture, segments } = this.need(sessionId)
+      const segment = segments.find((s) => s.id === cursor.segmentId)
+      if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
+      if (segment.dropped) throw new LectureError('conflict', 'this part has been replaced')
+      const end = cursor.step === segment.steps.length - 1
+      const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : end ? segment.seq : segment.seq - 1)
+      // 补讲听到了最后一步才算听过；备好了没播、听一半就走的都不算
+      if (segment.kind === 'answer' && segment.covers && !segment.heard && end) {
+        await this.domain.table('segments').put(segmentKey(sessionId, segment.id), { ...segment, heard: true })
+      }
+      const next = { ...lecture, cursor, heardTo, rate: rate === 1 ? undefined : rate }
+      if (next.finishedAt === undefined && atEnd({ lecture: next, segments })) next.finishedAt = new Date().toISOString()
+      await this.domain.table('lectures').put(sessionId, next)
+      return this.need(sessionId)
+    })
   }
 
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }

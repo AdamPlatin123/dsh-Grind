@@ -14,7 +14,7 @@ import katex from 'katex'
 
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
-import { listeningMs, nextHint, progressOf } from '../../model/lecture/guide.js'
+import { listeningMs, nextHint } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
@@ -27,6 +27,7 @@ import { mendAction } from './mend.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
+import { discardable } from './store.js'
 import type { LectureStore } from './store.js'
 import { toSpec, unwrap } from './tool-spec.js'
 
@@ -128,8 +129,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         // 图先拿到手再上板，不会讲到一半是个空框
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
         // 推倒重排时，作废的那几段上的东西不算在板上，编号也能再用
-        const gone = args.replan ? new Set(progressOf(before).ahead) : undefined
-        const standing = gone ? before.segments.filter((segment) => !gone.has(segment)) : before.segments
+        const gone = args.replan ? new Set(discardable(before).map(({ id }) => id)) : undefined
+        const standing = gone ? before.segments.filter(({ id }) => !gone.has(id)) : before.segments
         const onBoard = elementsOf(standing)
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
@@ -151,9 +152,12 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ;({ steps, dropped, lost } = salvage(input))
         }
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
-        // 导师划掉了东西，就算忘了说这是更正，也按更正算
-        const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
-        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })
+        // 只有改动正式板书才自动算更正。答疑里现写现划的学生错例不能因此随课分享。
+        const crossed = new Set(steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : []))
+        const correction = args.correction === true || (crossed.size > 0 && standing.some((part) =>
+          !part.dropped && (part.kind === 'lesson' || part.correction) &&
+          part.steps.some(({ do: a }) => a && 'id' in a && crossed.has(a.id))))
+        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({

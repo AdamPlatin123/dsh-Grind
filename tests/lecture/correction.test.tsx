@@ -75,6 +75,14 @@ describe('存成文件', () => {
     expect(player.getView().beats.map(({ key }) => key)).toEqual(['shared-1:0', 'fix-1-1:0', 'fix-1-1:1', 'fix-1-1:2', 'shared-1:1'])
     expect(player.getView().phase).toBe('done')
   })
+  it('旧版答疑只划掉了私人的错例，即便锚点在正文也不随课分享', async () => {
+    const own = segment(3, { kind: 'answer', correction: true, title: '错例', anchor: 's1:1',
+      steps: steps({ type: 'write', id: 'own', text: '学生的例子' }, { type: 'cross', target: 'own' }) })
+    const result = await sharedOf(lecture([lesson, own]), none)
+    expect(result.parts[0]!.fixes).toBeUndefined()
+    const spoken = { ...own, title: '口误更正', steps: [{ say: '刚才念错了单位。' }] }
+    expect((await sharedOf(lecture([lesson, spoken]), none)).parts[0]!.fixes?.[0]?.title).toBe('口误更正')
+  })
   it('只更正某次单独的回答，别人没看过，就不带；更正到课里的东西，就带上', async () => {
     const plain = segment(3, { kind: 'answer', title: '你问的海拔', anchor: 's1:1', steps: steps({ type: 'write', id: 'own', text: '高原上高一些' }) })
     const own = segment(4, { kind: 'answer', correction: true, title: '说反了', anchor: 's3:0', steps: steps({ type: 'cross', target: 'own' }) })

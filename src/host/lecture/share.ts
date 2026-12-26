@@ -43,6 +43,9 @@ function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map
   const out = new Map<Segment, { host: string; step: number }>()
   for (const fix of [...segments].sort((a, b) => a.seq - b.seq)) {
     if (!fix.correction || fix.dropped || fix.anchor === undefined) continue
+    // 旧版本把每个 cross 都当作更正。只划掉个人答疑里的东西，不属于可分享的正文。
+    const crossed = fix.steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : [])
+    if (crossed.length && !crossed.some((target) => taught.has(target))) continue
     let [host = '', step = '0'] = fix.anchor.split(':')
     if (!told.has(host) && !fix.steps.some(({ do: action }) => action && 'target' in action && taught.has(action.target))) continue
     // 在听另一份回应时提出来的，顺着找回原来那段课
@@ -50,6 +53,7 @@ function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map
     if (!lessons.some(({ id }) => id === host)) continue
     out.set(fix, { host, step: Number(step) })
     told.add(fix.id)
+    for (const { do: action } of fix.steps) if (action && 'id' in action) taught.add(action.id)
   }
   return out
 }
