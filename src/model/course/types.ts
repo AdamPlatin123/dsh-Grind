@@ -174,6 +174,8 @@ export interface LessonView extends PlanLesson {
   started: boolean
   /** 白板上讲到第几段。 */
   at?: { part: number; title: string } | undefined
+  /** 哪天听完的。 */
+  on?: string | undefined
   taught: boolean
   quiz?: QuizView | undefined
   /** 这节课停下来的地方，照上课的先后排。 */

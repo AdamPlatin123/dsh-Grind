@@ -79,6 +79,8 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   const card = sent ?? cardOf(before)
   // 直接上手、按书上的来，名字可以一开口就说
   const walks = way !== 'direct' && way !== 'book'
+  // 背单词的课，词本身就是要学的；讲历史的课，人名国名一开口就得说。这两种不用先用过再说名字
+  const later = walks && card?.kind !== 'keep' && card?.kind !== 'past'
 
   if (first && !card) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
   // 说中文的术语都带着英文，少一个也不行；本来就说英文的（token）不用配翻译。一次说完，免得一个一个退
@@ -101,7 +103,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
 
   if (card) {
     const fresh = unsaid(card, before)
-    if (first && walks) {
+    if (first && later) {
       // 一段走得完几步的短课，名字可以在这一段的后半说
       // 课名里就有的词，学习者已经看见了
       for (const word of fresh.filter((one) => !mentions(topic, one))) {
@@ -115,6 +117,14 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     const now = fresh.filter((word) => [title, ...shown].some((text) => mentions(text, word)))
     if (now.length > most) tell(0, `${now.length} new words in one part (${now.map((word) => `"${word}"`).join(', ')}); at most ${most}. Move some to a later part or say them in plain words`)
   }
+
+  if (last && card?.kind === 'keep') {
+    // 见一次记不住，得隔一段再让他想一遍
+    const parts = [...lessons.map(({ title: name, steps: own }) => [name, ...own.map(textOf)].join('\n')), [title, ...shown].join('\n')]
+    const once = card.words.filter(({ word }) => parts.filter((text) => mentions(text, word)).length < 2).map(({ word }) => `"${word}"`)
+    if (once.length > 0) tell(0, `the learner has met ${once.join(', ')} in one part only, and nothing stays after one look. Before the lesson ends bring each back in a new sentence with a gap, and fill the gap one step later. If an item is new in this part, do not close the lesson yet: send this without "last" and bring it back in the next part`)
+  }
+  if (last && card?.kind === 'solve' && learn !== 'listen' && ![...lessons, { steps: [...steps] }].some(active)) tell(0, 'this lesson is about solving a type of problem, and the learner has not had one to solve. Make this part a problem of their own that ends in an "ask", and close the lesson in the part after it')
 
   const keys = steps.flatMap(({ do: action }, i) => (action?.type === 'write' && action.style === 'key' ? [i + 1] : []))
   if (keys.length > 1) tell(keys[1]!, 'one "key" card in a part is enough; write this one as a plain note')

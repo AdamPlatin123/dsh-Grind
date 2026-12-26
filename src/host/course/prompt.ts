@@ -2,6 +2,7 @@
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 import { courseHint, courseSummary } from '../../model/course/guide.js'
+import type { Settled } from '../../model/course/guide.js'
 import { lessonKey, localDay } from '../../model/course/types.js'
 import { progressOf } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
@@ -32,6 +33,8 @@ export function hintOf(store: CourseStore, lectures: LectureStore | undefined, s
 
 export function registerCoursePrompt(
   systemPrompt: Pick<SystemPrompt, 'section' | 'context'>, store: CourseStore, lectures: LectureStore | undefined, isActive: (sessionId: string) => boolean,
+  /** 这道题后来在每天回顾里答对了没有。 */
+  settled: (sessionId: string, ...at: Parameters<Settled>) => boolean = () => false,
 ): () => void {
   const idOf = (assembly: { agent?: { id?: unknown } | undefined }): string | undefined => {
     const id = String(assembly.agent?.id ?? '')
@@ -49,7 +52,7 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       const view = id === undefined ? undefined : store.view(id)
-      return id !== undefined && view ? courseSummary(view, openLecture(store, lectures, id), localDay(), aheadOf(store, lectures, id)) : ''
+      return id !== undefined && view ? courseSummary(view, openLecture(store, lectures, id), localDay(), aheadOf(store, lectures, id), (...at) => settled(id, ...at)) : ''
     },
   })
   return () => { disposeContext(); disposeSection() }

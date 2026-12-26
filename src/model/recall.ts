@@ -55,7 +55,7 @@ export interface RecallView {
 export interface RecallReply { readonly right: number; readonly why: string; readonly correct: boolean; readonly due: string | null }
 
 export interface Planned extends Turn { readonly id: string; readonly quiz: Quiz; readonly index: number }
-export const recallId = ({ sessionId, lessonId, no }: Quiz, index: number): string => `${sessionId}--${lessonId}--${no}-${index}`
+export const recallId = ({ sessionId, lessonId, no }: Pick<Quiz, 'sessionId' | 'lessonId' | 'no'>, index: number): string => `${sessionId}--${lessonId}--${no}-${index}`
 
 /** 做完的小测里，每一题下次是哪天。 */
 export function planRecall(quizzes: readonly Quiz[], recordOf: (id: string) => RecallRecord | undefined): Planned[] {

@@ -3,7 +3,7 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { localDay } from '../model/course/types.js'
-import { CARDS_MAX, comingUp, dueToday, planRecall, RecallSchema, turnAfter } from '../model/recall.js'
+import { CARDS_MAX, comingUp, dueToday, planRecall, recallId, RecallSchema, turnAfter } from '../model/recall.js'
 import type { Planned, RecallCard, RecallRecord, RecallReply, RecallView } from '../model/recall.js'
 import type { StudyTopic } from '../model/study.js'
 import type { CourseStore } from './course/store.js'
@@ -45,6 +45,11 @@ export class Recall {
       return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options }
     })
     return { today, cards, coming: comingUp(planned, today) }
+  }
+
+  /** 小测里答错的这道题，后来回顾时答对了没有。 */
+  settled(sessionId: string, lessonId: string, no: number, index: number): boolean {
+    return this.domain.table('cards').get(recallId({ sessionId, lessonId, no }, index))?.right === true
   }
 
   /** 课真的删掉了，这些题的安排也不留。 */

@@ -5,6 +5,7 @@ import { PICK } from './types.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
+import { LESSON_KINDS } from './types.js'
 import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment, Step, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
@@ -98,7 +99,7 @@ export const MAX_STEPS = { lesson: 9, answer: 5 } as const
 const Thought = z.string().trim().min(1).max(300)
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export const CardSchema = z.strictObject({
-  want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
+  kind: z.enum(LESSON_KINDS).optional(), want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
   words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>

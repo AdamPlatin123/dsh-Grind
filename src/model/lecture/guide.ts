@@ -160,6 +160,7 @@ function cardLines({ segments }: LectureView): string[] {
   const left = unsaid(card, segments)
   return [
     'Your card for this lesson (the learner does not see it):',
+    ...(card.kind ? [`- kind of lesson: ${card.kind}`] : []),
     `- to get done: ${want}`, `- gets stuck: ${stuck}`, `- why it works: ${because}`, ...(breaks ? [`- fails when: ${breaks}`] : []),
     `- new words: ${words.map(({ word, en, plain }) => `${JSON.stringify(en ? `${word} (${en})` : word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
     `- at the end they try: ${card.try}`, ...(next ? [`- leads on to: ${next}`] : []),

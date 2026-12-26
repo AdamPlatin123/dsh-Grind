@@ -95,7 +95,7 @@ export async function apply(ctx: Context): Promise<void> {
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course),
     wake: (sessionId, text) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, coursing(sessionId))),
-    onAnswer: (count) => activity?.add('answers', count),
+    onAnswer: (count) => activity?.add('answers', count), settled: (...at) => recall?.settled(...at) ?? false,
   }
 
   // 这一轮结束，切换才对导师生效

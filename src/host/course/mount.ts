@@ -28,6 +28,8 @@ export interface CourseSide {
   readonly active: (sessionId: string) => boolean
   readonly wake: (sessionId: string, text: string) => WakeResult
   readonly onAnswer: (count: number) => void
+  /** 小测里答错的题，后来在每天回顾里答对了没有。 */
+  readonly settled?: (sessionId: string, lessonId: string, quizNo: number, index: number) => boolean
   /** 学习者带来的教材和资料。 */
   readonly shelf: BookSide
 }
@@ -40,8 +42,8 @@ export function registerCourseHttp(ctx: Context, server: WebServerLike, side: Co
   return () => { for (const dispose of disposers) dispose() }
 }
 
-export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, active }: CourseSide): (() => void) =>
-  registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active)
+export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, active, settled }: CourseSide): (() => void) =>
+  registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active, settled)
 
 export const courseTools = (ctx: Context, { store, lectures, active, shelf }: CourseSide): ReturnType<typeof createCourseRegistry> =>
   createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf, isLinked), shelf.books)

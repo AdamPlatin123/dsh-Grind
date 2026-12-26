@@ -127,7 +127,11 @@ export const LEARN_WAYS: readonly LearnWay[] = ['listen', 'try', 'tell']
 export const isLearnWay = (text: string | undefined): text is LearnWay => LEARN_WAYS.some((way) => way === text)
 
 /** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。 */
+/** 课型，按学完以后能做什么分：弄懂一个道理、会解这类题、会动手做、看懂来龙去脉、用的时候想得起来。 */
+export const LESSON_KINDS = ['idea', 'solve', 'make', 'past', 'keep'] as const
 export interface LessonCard {
+  /** 哪一种课。以前的卡没有这一项。 */
+  kind?: (typeof LESSON_KINDS)[number] | undefined
   /** 学习者想办到的那件事，从头用到尾。 */
   want: string
   /** 用老办法会卡在哪，添哪一样正好解开。 */

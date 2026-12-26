@@ -58,6 +58,26 @@ describe('从小测到回顾', () => {
     expect(Object.keys(cards[0]!).sort()).toEqual(['id', 'lesson', 'lessonId', 'options', 'question', 'sessionId', 'topic'])
   })
 
+  it('后来答对的，不再当成没弄懂的报给导师；隔几天回来，导师知道上次听的是哪一节', async () => {
+    const it = await tested()
+    const state = async (): Promise<string> => (await it.sees(it.a)).text
+    expect(await state()).toContain('missed "2 + 2 = ?"')
+    expect(await state()).not.toContain('Last lesson heard')
+    goTo('2026-12-27')
+    const { cards } = await look(it)
+    const again = cards.find(({ question }) => question === '2 + 2 = ?')!
+    // 又答错一次，还是没弄懂
+    await reply(it, again.id, null)
+    expect(await state()).toContain('missed "2 + 2 = ?"')
+    goTo('2026-12-28')
+    await reply(it, again.id, again.options.indexOf('4'))
+    await it.post('/lesson', { lessonId: 'l2' })
+    const text = await state()
+    expect(text).toContain('quiz: 1 of 2 answered correctly, 1 more right when asked again later')
+    expect(text).not.toContain('missed "2 + 2')
+    expect(text).toContain('Last lesson heard: l1 "极限", 4 days ago')
+  })
+
   it('答完当场给对错和原因，同一题当天不能再答；记录重启以后还在', async () => {
     const it = await tested()
     goTo('2026-12-27')
