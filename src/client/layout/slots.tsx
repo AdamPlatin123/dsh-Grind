@@ -15,7 +15,7 @@ import { useEffect } from 'react'
 
 import type {} from '../host-types.js'
 import { getText } from '../text.js'
-import type { openableSessions } from '../study/host.js'
+import type { openableSessions, StudyWindow } from '../study/host.js'
 import { loadRecall, roundOf, useRecall } from '../study/recall-state.js'
 import { StudyBoard } from '../study/study-board.js'
 import {
@@ -32,9 +32,9 @@ import { LearnFromFile, LearnFromReply } from './learn-from.js'
 import { ReturnButton } from './return-button.js'
 
 export interface WorkspaceActions {
-  readonly openEmbeddedPanel: () => void
-  readonly returnToHostChat: () => void
-  readonly openMirrorTab: () => void
+  readonly openEmbeddedPanel: (sessionId: string) => void
+  /** 「学习」自己开着的那段对话。 */
+  readonly window: StudyWindow
   readonly openable: ReturnType<typeof openableSessions>
   readonly subscribeBoardFocus?: ((listener: () => void) => () => void) | undefined
 }
@@ -70,7 +70,7 @@ function PanelIcon({ size, active, openable }: { readonly size: number; readonly
 
 export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions): void {
   const uiSession = ctx.get('uiSession')
-  const { openEmbeddedPanel, returnToHostChat, openMirrorTab, openable, subscribeBoardFocus } = actions
+  const { openEmbeddedPanel, window, openable, subscribeBoardFocus } = actions
 
   // 方案 B：右侧栏镜像 tab 类型（先注册类型，再注册 body 和 title）
   ctx.effect(() =>
@@ -120,7 +120,7 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
     ),
   )
 
-  // 方案 A：main 主面板（主页；进入主题后左白板 + 右嵌入当前会话）
+  // 方案 A：main 主面板（主页；进入主题后左白板 + 右边是这门课自己的对话）
   ctx.effect(() =>
     ctx.slots.inject('main', () =>
       ctx.slots.register(
@@ -136,9 +136,8 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
           return (
             <TutorMainPanel
               {...props}
-              uiSession={uiSession}
+              window={window}
               openable={openable}
-              onReturnToChat={returnToHostChat}
               subscribeBoardFocus={subscribeBoardFocus}
             />
           )
@@ -157,7 +156,6 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
               sessionId={props.sessionId}
               variant={props.variant ?? 'embedded'}
               lectureSignal={props.useProjection?.('wblecture')}
-              onOpenMirror={openMirrorTab}
             />
           )
         },
@@ -177,7 +175,7 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
       ctx.slots.register(
         { name: 'sidebar.right.pane.tab', key: TAB_ID },
         function BoundMirrorTab(props: PropsRuntime<'sidebar.right.pane.tab'>): ReactNode {
-          return <MirrorTab {...props} onOpenEmbedded={openEmbeddedPanel} />
+          return <MirrorTab {...props} onOpenEmbedded={() => openEmbeddedPanel(props.sessionId)} />
         },
       ),
     ),

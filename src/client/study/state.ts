@@ -20,11 +20,13 @@ import { getLocale } from '../text.js'
 
 /** 宿主提供的动作，由 `host.ts` 接上。 */
 export interface StudyHost {
+  /** 「学习」里开着的那段对话，不是宿主主区里的那个。 */
   currentSession(): string | undefined
   /** 还没说过话的空白对话。 */
   isBlank(sessionId: string): boolean
   /** 还在列表里，没归档也没删。 */
   canOpen(sessionId: string): boolean
+  /** 在「学习」里打开，宿主的主区不动。 */
   openSession(sessionId: string): void
   /** 等宿主读完工作区和对话列表，等太久就先放行。 */
   ready(): Promise<void>
@@ -70,9 +72,7 @@ let state = INITIAL
 let host: StudyHost | undefined
 let writes = 0
 let homesShown = 0
-/** 上课前开着的普通对话，回主页时还给学习者。 */
-let before: string | undefined
-/** 我们建好了、课却没开成的空白对话，下次接着用，免得左栏越堆越多。 */
+/** 我们建好了、课却没开成的空白对话，下次接着用，免得越堆越多。 */
 let spare: string | undefined
 const listeners = new Set<() => void>()
 
@@ -131,23 +131,8 @@ export const loadActivity = (): Promise<void> => read<NonNullable<StudyState['ac
 
 /* ------------------------------------------------------------- 走动 */
 
-/** 当前是普通对话的话记下来。 */
-function leavingFor(next: string): void {
-  const current = host?.currentSession()
-  if (current && current !== next && current !== spare && !state.topics[current]) before = current
-}
-/** 离开课程：把上课前的普通对话换回来，接下来在 DSH 里打的字不会进到课里。 */
-function giveBack(): void {
-  const [current, back] = [host?.currentSession(), before]
-  before = undefined
-  if (!host || !current || !back || !state.topics[current] || !host.canOpen(back)) return
-  host.openSession(back)
-  host.showPanel()
-}
-
 export function goHome(): void {
   patch({ place: 'home', peek: null, startError: null })
-  giveBack()
   void loadTopics()
 }
 
@@ -203,11 +188,11 @@ export const forgetRemoved = (): void => patch({ removed: null })
 
 /** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
 export function openTopic(sessionId: string, to: Stop = 'route'): void {
-  leavingFor(sessionId)
+  // 打不开就停在原地，别的都先不动
+  host?.openSession(sessionId)
   headTo(sessionId, to)
   patch({ place: 'study', peek: null, side: 'board', startError: null })
   enter(sessionId)
-  if (host?.currentSession() !== sessionId) host?.openSession(sessionId)
   host?.showPanel()
 }
 
@@ -221,9 +206,9 @@ export function switchMode(sessionId: string, mode: StudyMode): void {
 }
 
 /** 从对话里的卡片打开白板，显示卡片所属的那一边。 */
-export function showBoard(mode: StudyMode): void {
+export function showBoard(mode: StudyMode, sessionId = host?.currentSession()): void {
   patch({ place: 'study', side: 'board' })
-  const sessionId = host?.currentSession()
+  if (sessionId) host?.openSession(sessionId)
   if (sessionId) void loadTopic(sessionId).then(() => switchMode(sessionId, mode))
   host?.showPanel()
 }
@@ -290,7 +275,6 @@ async function settleSession(target: StudyHost): Promise<string | undefined> {
   const sessionId = spare !== undefined && target.canOpen(spare) && target.isBlank(spare) ? spare : await target.newSession()
   spare = sessionId
   if (left()) return undefined
-  leavingFor(sessionId)
   target.openSession(sessionId)
   target.showPanel()
   return sessionId
@@ -334,6 +318,6 @@ export async function startTopic(): Promise<void> {
 /** 测试用：回到刚打开的样子。 */
 export function resetStudyForTests(next: Partial<StudyState> = {}): void {
   writes = 0
-  before = spare = undefined
+  spare = undefined
   patch({ ...INITIAL, ...next })
 }

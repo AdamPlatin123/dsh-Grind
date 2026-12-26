@@ -116,12 +116,12 @@ export function TutorBlueprintRowView(
 }
 
 /** 可选挂接 `uiConversation`：将 `tutor_blueprint` 大纲卡片提升为不被折叠的对话行。 */
-export function mountBlueprintRow(ctx: Context, onOpenBoard: () => void): void {
+export function mountBlueprintRow(ctx: Context, onOpenBoard: (sessionId?: string) => void): void {
   mountTurnRow(
     ctx,
     tutorBlueprintDefinition,
     function BoundBlueprintRowView(props: PropsRuntime<'conversation.chat.node'>): ReactNode {
-      return <TutorBlueprintRowView {...props} onOpenBoard={onOpenBoard} />
+      return <TutorBlueprintRowView {...props} onOpenBoard={() => onOpenBoard(props.sessionId)} />
     },
     setBlueprintRowActive,
   )

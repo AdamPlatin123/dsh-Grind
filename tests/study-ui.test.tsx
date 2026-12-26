@@ -71,6 +71,7 @@ beforeEach(() => {
 const cleanup: (() => void)[] = []
 afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.unstubAllGlobals() })
 
+const NONE = { key: undefined }
 function host(over: Partial<StudyHost> = {}) {
   const it = {
     currentSession: vi.fn((): string | undefined => 'now'), isBlank: vi.fn(() => false), openSession: vi.fn<(id: string) => void>(), ready: vi.fn(async () => {}),
@@ -302,34 +303,13 @@ describe('starting a topic', () => {
     expect(shownMode(getStudy(), 'fresh')).toBe('course')
   })
 
-  it('gives the ordinary conversation back on the way home, once', async () => {
-    let current = 'plain'
-    const it = host({ currentSession: vi.fn(() => current), openSession: vi.fn((id: string) => { current = id }) })
-    editDraft({ topic: 'HTTP 缓存' })
-    await startTopic()
-    expect(current).toBe('fresh')
-    openTopic('fresh')
-    goHome()
-    expect([current, getStudy().place]).toEqual(['plain', 'home'])
-    goHome()
-    expect(it.openSession).toHaveBeenCalledTimes(2)
-    // 从一门课直接去另一门，记着的还是最早那个普通对话
-    server.other = topic('other', 'CPU 取数')
-    await loadTopic('other')
-    openTopic('fresh'); openTopic('other'); goHome()
-    expect(current).toBe('plain')
-  })
-
-  it('stays put when that conversation is gone, or the learner already went elsewhere', async () => {
-    let current = 'plain'
-    const it = host({ currentSession: vi.fn(() => current), openSession: vi.fn((id: string) => { current = id }), canOpen: vi.fn((id: string) => id !== 'plain') })
+  it('goes home without opening any other conversation', async () => {
+    const it = host()
     editDraft({ topic: 'HTTP 缓存' })
     await startTopic()
     goHome()
-    expect(current).toBe('fresh')
-    current = 'elsewhere'
-    goHome()
-    expect([current, it.openSession.mock.calls.length]).toEqual(['elsewhere', 1])
+    expect(getStudy().place).toBe('home')
+    expect(it.openSession.mock.calls).toEqual([['fresh']])
   })
 
   it('uses its own empty conversation again after a failed start, not one more', async () => {
@@ -488,7 +468,7 @@ describe('going on to the other side', () => {
 })
 
 describe('sample lesson', () => {
-  const panel = <TutorMainPanel uiSession={undefined} renderSlot={(() => null) as never} SessionProvider={(() => null) as never} />
+  const panel = <TutorMainPanel window={{ getSnapshot: () => NONE, subscribe: () => () => {}, hold: () => undefined }} renderSlot={(() => null) as never} SessionProvider={(() => null) as never} />
   it('opens without a conversation or a request to the tutor, and goes back to where it was opened', async () => {
     const it = host({ currentSession: vi.fn(() => undefined) })
     const at = await render(panel)
@@ -504,9 +484,11 @@ describe('sample lesson', () => {
 })
 
 describe('main panel', () => {
+  const spots = new Map<string, { key: string }>()
+  const spot = (key: string): { key: string } => { if (!spots.has(key)) spots.set(key, { key }); return spots.get(key)! }
   const panel = (key: string): ReactElement => (
     <TutorMainPanel
-      uiSession={{ adapter: { current: { getSnapshot: () => ({ key }), subscribe: () => () => {} } } }}
+      window={{ getSnapshot: () => spot(key), subscribe: () => () => {}, hold: () => undefined }}
       renderSlot={((slot: string) => <i>{slot}</i>) as never} SessionProvider={(({ children }: { children: ReactElement }) => children) as never}
     />
   )
@@ -588,6 +570,29 @@ describe('host services', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(done).toHaveBeenCalledWith('own')
     expect(sessions.create).not.toHaveBeenCalled()
+  })
+  it('holds the course conversation itself, and never moves the one the host has open', () => {
+    const live = new Map<string, unknown>()
+    const release = vi.fn((_: string) => {})
+    const retain = vi.fn((sessionId: string) => { const binding = {}; live.set(sessionId, binding); return { sessionId, binding, release: () => { release(sessionId); if (live.get(sessionId) === binding) live.delete(sessionId) } } })
+    const openSession = vi.fn()
+    const it = createStudyHost(context({ uiSession, workspaces, uiWorkspace: { openSession }, sessions: { list: list({ phase: 'ready', byId: {} }), retain, binding: (id: string) => live.get(id) } }), () => {})
+    const seen = vi.fn()
+    it.window.subscribe(seen)
+    it.openSession('a'); it.openSession('a')
+    expect(retain).toHaveBeenCalledOnce()
+    expect([it.currentSession(), it.window.hold()?.sessionId]).toEqual(['a', 'a'])
+    it.openSession('b')
+    expect(release.mock.calls).toEqual([['a']])
+    expect(seen).toHaveBeenCalledTimes(2)
+    // 对话没了就不再交出去，免得整个面板报错；再点一次重新拿
+    live.delete('b')
+    expect(it.window.hold()).toBeUndefined()
+    it.openSession('b')
+    expect(it.window.hold()?.sessionId).toBe('b')
+    it.close()
+    expect(it.currentSession()).toBeUndefined()
+    expect(openSession).not.toHaveBeenCalled()
   })
   it('waits for the host to list a workspace, but not forever', async () => {
     vi.useFakeTimers()

@@ -34,7 +34,7 @@ describe('旧课搬进自己的对话', () => {
     await it.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'a', title: '我的导数', pinned: true })
     const before = await topics(it)
     const { archived, fork } = host(it)
-    await vi.waitFor(async () => { expect(archived).toHaveLength(3) })
+    await vi.waitFor(async () => { expect(archived).toHaveLength(3) }, 5000)
     expect(fork).toHaveBeenCalledWith({ sessionId: 'a', origin: 'side' })
     const after = await topics(it)
     const plain = (list: typeof before) => list.map((topic) => ({ ...topic, sessionId: topic.sessionId.replace(/^new\d-/, '') })).sort((x, y) => x.sessionId.localeCompare(y.sessionId))

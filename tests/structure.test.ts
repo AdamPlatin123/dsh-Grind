@@ -156,7 +156,7 @@ describe('architecture structure guard', () => {
 
   it('keeps styles scoped to .dt2- without !important', () => {
     const sheets = files.filter((file) => file.endsWith('styles.ts'))
-    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/course/styles.ts', 'client/layout/styles.ts', 'client/lecture/styles.ts', 'client/share/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
+    expect(sheets.map((file) => relative(SRC, file).replace(/\\/g, '/'))).toEqual(['client/course/styles.ts', 'client/layout/chat-styles.ts', 'client/layout/styles.ts', 'client/lecture/styles.ts', 'client/share/styles.ts', 'client/study/styles.ts', 'client/styles.ts', 'client/ui/styles.ts'])
     for (const file of sheets) {
       const content = readFileSync(file, 'utf8')
       expect(content).not.toContain('!important')

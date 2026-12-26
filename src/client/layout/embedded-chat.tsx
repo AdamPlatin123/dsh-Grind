@@ -1,10 +1,11 @@
-/** 主面板右边：把宿主当前会话的对话原样嵌进来。 */
+/** 主面板右边：这门课自己的对话。样子见 `chat-styles.ts`。 */
 import type { FactoryLocalComponentPropsOf, PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect } from 'react'
 
 import { useBoardSignal } from '../goal-store.js'
 import { loadTopic } from '../study/state.js'
+import { useText } from '../text.js'
 
 /** conversation.content 的 views 局部插槽：固定显示 Chat 视图（照 t9 实验）。 */
 function FixedChatView(props: FactoryLocalComponentPropsOf<'conversation.content', 'views'>): ReactNode {
@@ -16,6 +17,7 @@ export function EmbeddedConversation(
   props: PropsRuntime<'dtutor.chat'> & PropsRenderFactories,
 ): ReactNode {
   const { sessionId, useSession, useConversation, useSessions, renderFactorySlot } = props
+  const copy = useText()
   const rev = useBoardSignal(sessionId, props.useProjection)
   // 在对话的题卡上作答会让宿主端进入复习考试，顶上的开关要跟着变
   useEffect(() => { if (rev !== undefined) void loadTopic(sessionId) }, [sessionId, rev])
@@ -33,7 +35,7 @@ export function EmbeddedConversation(
   const phase = settling ? 'settling' : hero ? 'hero' : 'active'
 
   return (
-    <div className="dt2-chat-body" data-dt2-board-rev={rev}>
+    <div className="dt2-chat-body" data-dt2-board-rev={rev} style={{ '--dt2-ask': JSON.stringify(copy.chatAsk) } as CSSProperties}>
       {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero }, { slots: { views: FixedChatView } })}
     </div>
   )

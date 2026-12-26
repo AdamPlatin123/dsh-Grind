@@ -63,9 +63,10 @@ beforeEach(() => {
     return send({ view: null })
   })
   let current = 'b'
-  open = (id) => { current = id; for (const listener of listeners) listener() }
+  let spot = { key: current }
+  open = (id) => { if (id !== current) spot = { key: id }; current = id; for (const listener of listeners) listener() }
   const listeners = new Set<() => void>()
-  session = { getSnapshot: () => ({ key: current }), subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
+  session = { getSnapshot: () => spot, subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
   cleanup.push(bindStudyHost({ currentSession: () => current, isBlank: () => false, canOpen: () => true, openSession: open, ready: async () => {}, newSession: async () => 'fresh', showPanel: () => {} }))
 })
 let open: (sessionId: string) => void
@@ -77,7 +78,7 @@ async function panel(): Promise<HTMLElement> {
   const root = createRoot(container)
   cleanup.push(() => { root.unmount(); container.remove() })
   const slot = (name: string): ReactElement => (name === 'dtutor.board' ? <StudyBoard sessionId={session.getSnapshot().key} variant="embedded" /> : <i>{name}</i>)
-  await act(async () => { root.render(<TutorMainPanel uiSession={{ adapter: { current: session } }} renderSlot={slot as never} SessionProvider={(({ children }: { children: ReactElement }) => children) as never} />) })
+  await act(async () => { root.render(<TutorMainPanel window={{ ...session, hold: () => undefined }} renderSlot={slot as never} SessionProvider={(({ children }: { children: ReactElement }) => children) as never} />) })
   return container
 }
 const find = (from: HTMLElement, selector: string): HTMLElement => { const el = from.querySelector<HTMLElement>(selector); if (!el) throw new Error(`no ${selector} in ${from.textContent}`); return el }

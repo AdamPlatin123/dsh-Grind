@@ -18,7 +18,7 @@ import type { ReactNode } from 'react'
 import type { StudyMode } from '../model/study.js'
 import type {} from './host-types.js'
 import { COURSE_TOOLS, CourseToolCard } from './course/toolcard.js'
-import { PANEL_ID, TAB_ID } from './layout/index.js'
+import { PANEL_ID } from './layout/index.js'
 import { registerWorkspaceSlots } from './layout/slots.js'
 import { ListenToolCard, PictureToolCard, ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
 import { createStudyHost, openableSessions } from './study/host.js'
@@ -59,34 +59,20 @@ export function apply(ctx: Context): void {
 
   const studyHost = createStudyHost(ctx, () => layout?.selectPanel(panelRef))
   ctx.effect(() => bindStudyHost(studyHost))
+  ctx.effect(() => () => studyHost.close())
 
-  /** 打开当前对话的白板，停在指定的那一边。 */
-  const openBoard = (mode: StudyMode): void => {
-    showBoard(mode)
+  /** 打开这个对话的白板，停在指定的那一边。 */
+  const openBoard = (mode: StudyMode, sessionId?: string): void => {
+    showBoard(mode, sessionId)
     for (const listener of [...boardFocusListeners]) listener()
   }
-  const openReviewBoard = (): void => openBoard('review')
-
-  const returnToHostChat = (): void => {
-    layout?.selectPanel(null)
-  }
-
-  const openMirrorTab = (attempt = 0): void => {
-    if (attempt === 0) layout?.selectPanel(null)
-    const sidebarRight = ctx.get('sidebarRight')
-    if (!sidebarRight) return
-    try {
-      sidebarRight.openTab(TAB_ID)
-    } catch {
-      if (attempt < 8) setTimeout(() => openMirrorTab(attempt + 1), 300)
-    }
-  }
+  const openReviewBoard = (sessionId?: string): void => openBoard('review', sessionId)
+  const modeOf = (sessionId: string): StudyMode | undefined => shownMode(getStudy(), sessionId)
 
   registerWorkspaceSlots(ctx, {
-    openEmbeddedPanel: () => openBoard(shownMode(getStudy(), studyHost.currentSession() ?? '') ?? 'review'),
+    openEmbeddedPanel: (sessionId) => openBoard(modeOf(sessionId) ?? 'review', sessionId),
     openable: openableSessions(ctx),
-    returnToHostChat,
-    openMirrorTab: () => openMirrorTab(0),
+    window: studyHost.window,
     subscribeBoardFocus,
   })
 
@@ -98,26 +84,26 @@ export function apply(ctx: Context): void {
       ctx.slots.register(
         { name: 'tool.call.toolview', key: 'tutor_blueprint' },
         function BoundBlueprintToolView(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
-          return <TutorBlueprintToolView {...props} onOpenBoard={openReviewBoard} />
+          return <TutorBlueprintToolView {...props} onOpenBoard={() => openReviewBoard(props.sessionId)} />
         },
       ),
       ctx.slots.register(
         { name: 'tool.call.toolview', key: 'whiteboard_teach' },
         function BoundLectureToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
-          return <LectureToolCard {...props} onOpen={() => openBoard('teach')} />
+          return <LectureToolCard {...props} onOpen={() => openBoard('teach', props.sessionId)} />
         },
       ),
       ctx.slots.register({ name: 'tool.call.toolview', key: 'whiteboard_pictures' }, PictureToolCard),
       ctx.slots.register(
         { name: 'tool.call.toolview', key: 'whiteboard_listen' },
         function BoundListenToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
-          return <ListenToolCard {...props} onOpen={() => openBoard(shownMode(getStudy(), studyHost.currentSession() ?? '') === 'course' ? 'course' : 'teach')} />
+          return <ListenToolCard {...props} onOpen={() => openBoard(modeOf(props.sessionId) === 'course' ? 'course' : 'teach', props.sessionId)} />
         },
       ),
       ...COURSE_TOOLS.map((tool) => ctx.slots.register(
         { name: 'tool.call.toolview', key: tool },
         function BoundCourseToolCard(props: PropsRuntime<'tool.call.toolview'>): ReactNode {
-          return <CourseToolCard {...props} tool={tool} onOpen={() => openBoard('course')} />
+          return <CourseToolCard {...props} tool={tool} onOpen={() => openBoard('course', props.sessionId)} />
         },
       )),
     ]),
