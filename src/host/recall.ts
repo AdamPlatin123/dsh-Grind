@@ -8,6 +8,9 @@ import type { Planned, RecallCard, RecallRecord, RecallReply, RecallView } from 
 import type { StudyTopic } from '../model/study.js'
 import type { CourseStore } from './course/store.js'
 
+import { carryRows } from './carry.js'
+import type { Carried } from './carry.js'
+
 export const RECALL_DOMAIN = 'dtrecall'
 const domainDef = defineDomain({
   name: RECALL_DOMAIN,
@@ -57,6 +60,9 @@ export class Recall {
     const cards = this.domain.table('cards')
     await cards.deleteMany([...cards.entries()].flatMap(([key, card]) => (card.sessionId === sessionId ? [key] : [])))
   }
+
+  /** 课换了对话，这些题的安排跟着抄过去。 */
+  async carry(from: string, to: string): Promise<Carried> { return { cards: await carryRows(this.domain.table('cards'), from, to) } }
 
   /** 今天没到时候、或者已经答过的，不再算一次。 */
   answer(id: string, choice: number | null, today = localDay()): Promise<RecallReply | undefined> {

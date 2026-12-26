@@ -13,6 +13,7 @@ import { isDone } from '../model/done.js'
 import { daysKept } from '../model/kept.js'
 import { arranged, StudyRecordSchema, summarizeTopic } from '../model/study.js'
 import type { ActivityDay, Arrange, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
+import type { Carried } from './carry.js'
 import type { Activity, Past } from './activity.js'
 import type { CourseStore } from './course/store.js'
 import type { LectureStore } from './lecture/store.js'
@@ -43,6 +44,8 @@ export interface StudySides {
   readonly stop?: (sessionId: string) => void
   /** 真的删掉时，别处为它记的东西也一起删。 */
   readonly forget?: (sessionId: string) => Promise<void>
+  /** 课换了对话，别处为它记的东西也跟着抄。 */
+  readonly carry?: (from: string, to: string) => Promise<Carried | undefined>
   readonly onSaveError?: (error: unknown) => void
 }
 
@@ -156,8 +159,11 @@ export class Study {
   /** 真的删掉，找不回来了。只删学习者已经删掉的；这个对话的记录最后删，中途断了下次接着删。 */
   async erase(sessionId: string): Promise<void> {
     if (!this.gone(sessionId)) return
-    const { tutor, lecture, course, activity, forget } = this.sides
-    await activity?.keep(this.#past().past)
+    await this.sides.activity?.keep(this.#past().past)
+    await this.#wipe(sessionId)
+  }
+  async #wipe(sessionId: string): Promise<void> {
+    const { tutor, lecture, course, forget } = this.sides
     await forget?.(sessionId)
     await lecture?.erase(sessionId)
     await course?.erase(sessionId)
@@ -165,6 +171,43 @@ export class Study {
     await this.domain.table('sessions').delete(sessionId)
     this.#records.delete(sessionId)
   }
+
+  /* ------------------------------------------------------------- 换个对话 */
+
+  /**
+   * 整个主题换到另一个对话名下。先抄，核对一样了、`keep` 存好备份了，才删原来的。
+   * 新的那条记着从哪儿来、抄齐没有：没抄齐就断了，抄的作废，原来的照用；抄齐了才断的，下次接着删原来的。
+   */
+  async carry(from: string, to: string, keep: (rows: Carried) => Promise<void>): Promise<void> {
+    const before = this.#recordOf(from)
+    if (!before || this.#records.has(to)) throw new Error('nothing to move, or the new conversation is taken')
+    const moving: StudyRecord = { ...before, sessionId: to, movedFrom: from }
+    await this.#put(moving)
+    try {
+      const { tutor, lecture, course, carry } = this.sides
+      const rows: Carried = { study: [before], ...(await lecture?.carry(from, to)), ...(await course?.carry(from, to)), ...(await tutor.carry(from, to)), ...(await carry?.(from, to)) }
+      const look = (id: string): string => JSON.stringify([lecture?.view(id), course?.view(id), tutor.getSessionLink(id)], (key, value: unknown) => (key === 'sessionId' ? undefined : value))
+      if (look(from) !== look(to)) throw new Error('the copy does not match')
+      await keep(rows)
+      await this.#put({ ...moving, carried: true })
+    } catch (error) {
+      await this.#wipe(to)
+      throw error
+    }
+    await this.#leave(to)
+  }
+  async #leave(to: string): Promise<void> {
+    const { movedFrom, carried: _, ...record } = this.#records.get(to)!
+    if (movedFrom !== undefined) await this.#wipe(movedFrom)
+    await this.#put(record)
+  }
+  /** 上次搬到一半断了的，收拾好。 */
+  async settleCarried(): Promise<void> {
+    for (const [id, { movedFrom, carried }] of [...this.#records]) {
+      if (movedFrom !== undefined) await (carried ? this.#leave(id) : this.#wipe(id))
+    }
+  }
+
   /** 到了日子的，真的删掉。一个没删成不碍着别的，下次再来。 */
   async sweep(now = Date.now()): Promise<void> {
     for (const [id, { deletedAt }] of [...this.#records]) {
@@ -189,7 +232,8 @@ export class Study {
   /** 学过的全部主题，最近的在前。删掉还没到日子的也在，带着 `deletedAt`。 */
   topics(): StudyTopic[] {
     const ids = new Set([...(this.sides.lecture?.sessionIds() ?? []), ...this.sides.tutor.linkedSessionIds(), ...(this.sides.course?.sessionIds() ?? [])])
-    return [...ids].flatMap((id) => this.topic(id) ?? []).sort((a, b) => b.lastAt.localeCompare(a.lastAt))
+    // 正往这边抄、还没抄齐的不算
+    return [...ids].filter((id) => { const { movedFrom, carried } = this.#records.get(id) ?? {}; return movedFrom === undefined || carried === true }).flatMap((id) => this.topic(id) ?? []).sort((a, b) => b.lastAt.localeCompare(a.lastAt))
   }
 
   /** 每天学了多少，还有第一次来学是什么时候。 */

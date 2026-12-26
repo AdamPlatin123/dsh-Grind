@@ -572,6 +572,23 @@ describe('host services', () => {
     await expect(createStudyHost(context({ uiSession, workspaces }), () => {}).newSession()).rejects.toThrow('cannot create')
     await expect(createStudyHost(context({}), () => {}).newSession()).rejects.toThrow(NoWorkspaceError)
   })
+  it('takes the course its own conversation, once the host has listed it', async () => {
+    const byId: Record<string, unknown> = {}
+    let changed = (): void => {}
+    const sessions = { list: { getSnapshot: () => ({ phase: 'ready', byId }), subscribe: (listener: () => void) => { changed = listener; return () => {} } }, create: vi.fn() }
+    const ask = vi.fn(async () => new Response(JSON.stringify({ ok: true, sessionId: 'own' })))
+    vi.stubGlobal('fetch', ask)
+    cleanup.push(() => { vi.unstubAllGlobals() })
+    const done = vi.fn()
+    void createStudyHost(context({ uiSession, workspaces, sessions }), () => {}).newSession().then(done)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(done).not.toHaveBeenCalled()
+    byId.own = {}
+    changed()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(done).toHaveBeenCalledWith('own')
+    expect(sessions.create).not.toHaveBeenCalled()
+  })
   it('waits for the host to list a workspace, but not forever', async () => {
     vi.useFakeTimers()
     cleanup.push(() => { vi.useRealTimers() })

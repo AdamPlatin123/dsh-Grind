@@ -17,6 +17,9 @@ import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLess
 import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 
+import { carryRows } from '../carry.js'
+import type { Carried } from '../carry.js'
+
 export const COURSE_DOMAIN = 'dtcourse'
 const domainDef = defineDomain({
   name: COURSE_DOMAIN,
@@ -96,6 +99,11 @@ export class CourseStore {
       await this.domain.table('quizzes').deleteMany([...this.domain.table('quizzes').entries()].flatMap(([key, quiz]) => (quiz.sessionId === sessionId ? [key] : [])))
       await this.domain.table('courses').delete(sessionId)
     })
+  }
+
+  /** 整门课照抄到另一个对话名下，返回抄了什么。 */
+  carry(from: string, to: string): Promise<Carried> {
+    return this.#write(async () => ({ courses: await carryRows(this.domain.table('courses'), from, to), quizzes: await carryRows(this.domain.table('quizzes'), from, to) }))
   }
 
   view(sessionId: string): CourseView | undefined {

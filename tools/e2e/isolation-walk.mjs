@@ -1,12 +1,12 @@
 /**
  * 课和普通对话分开的走查：真实宿主、真实浏览器、假模型。先用 `run-m1.sh --mock` 起好宿主，再运行
  *   DTUTOR_E2E_ROOT=/tmp/<目录> node tools/e2e/isolation-walk.mjs
- * 看四件事：开课不占用正开着的空白对话；它的名字、草稿都不变；回主页就换回它；两门课各用各的对话。
+ * 看五件事：课不出现在 DSH 的左栏里；开课不占用正开着的空白对话；它的名字、草稿都不变；回主页就换回它；两门课各用各的对话。
  */
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { until } from './lib/cdp.mjs'
-import { $, check, click, fill, finish, page, shot, signal, toHome, waitFor } from './lib/walk.mjs'
+import { $, check, click, fill, finish, listed, page, shot, signal, toHome, waitFor } from './lib/walk.mjs'
 
 const DRAFT = '这是我自己写了一半的话'
 const ask = (path) => page.eval(async (to) => (await fetch(`/diagnostic-tutor/${to}`)).json(), path)
@@ -52,6 +52,8 @@ try {
   check('从主页还能点回第一门课', (await current()) === first, await current())
   await click('[data-dt2-action="home"]')
   await until(async () => (await current()) === plain, '换回来', signal, 5000)
+  const { open, rows } = await listed()
+  check('左栏展开着，列着普通对话，没有这两门课', open && rows.length === 1 && !/光合作用|导数到底/.test(rows.join()), rows.join('|'))
   // 刷新页面，宿主会恢复它记着的对话
   await page.send('Page.reload'); await sleep(4000)
   const text = await until(() => page.eval((sel) => { const el = document.querySelector(sel); return el ? (el.value ?? el.textContent) : null }, box), '宿主的输入框', signal, 20_000).catch(() => null)

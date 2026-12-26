@@ -111,3 +111,10 @@ export async function finish(error) {
   console.log(failures.length === 0 ? '全部通过' : `没通过 ${failures.length} 项`)
   process.exit(failures.length === 0 ? 0 : 1)
 }
+/** 宿主左栏里列着的对话。工作区收着的先展开，不然什么都看不见。 */
+export const listed = async () => {
+  await waitFor('[data-row-key^="workspace:"]')
+  await page.eval(() => document.querySelectorAll('[data-row-key^="workspace:"][aria-expanded="false"]').forEach((el) => el.click()))
+  await sleep(700)
+  return page.eval(() => ({ open: [...document.querySelectorAll('[data-row-key^="workspace:"]')].every((el) => el.getAttribute('aria-expanded') === 'true'), rows: [...document.querySelectorAll('[role="tree"] [role="treeitem"]:not([data-row-key^="workspace:"])')].map((el) => el.textContent.trim()) }))
+}

@@ -13,6 +13,7 @@ import { guarded } from './trust-fence.js'
 export const STUDY_PREFIX = '/diagnostic-tutor/study'
 const MAX_BODY = 4 * 1024
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
+const Room = z.object({ workspaceId: z.string().min(1).max(200) })
 const Open = Session.extend({ mode: StudyModeSchema.optional() })
 const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: z.number().int().nonnegative().nullable() })
 const Arranged = Session.extend(ArrangeSchema.shape)
@@ -37,11 +38,14 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown } catch { return undefined }
 }
 
-export function createStudyHandler(study: Study, recall?: Recall): ReturnType<typeof guarded> {
+type RoomSides = [room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>]
+
+export function createStudyHandler(study: Study, recall?: Recall, room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>): ReturnType<typeof guarded> {
   return guarded(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
     if (route === 'GET /topics') {
+      await moved?.()
       await study.sweep()
       return send(res, 200, { ok: true, topics: study.topics() })
     }
@@ -57,6 +61,11 @@ export function createStudyHandler(study: Study, recall?: Recall): ReturnType<ty
       const parsed = Session.safeParse(Object.fromEntries(url.searchParams))
       if (!parsed.success) return fail(res, 400, 'invalid-input', 'sessionId is missing or malformed')
       return send(res, 200, { ok: true, topic: study.topic(parsed.data.sessionId) ?? null })
+    }
+    if (route === 'POST /room') {
+      const parsed = Room.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {workspaceId}')
+      try { return send(res, 200, { ok: true, sessionId: await room?.(parsed.data.workspaceId) }) } catch (error) { return fail(res, 503, 'no-room', error instanceof Error ? error.message : String(error)) }
     }
     if (route === 'POST /open') {
       const parsed = Open.safeParse(await readBody(req))
@@ -88,6 +97,6 @@ export function createStudyHandler(study: Study, recall?: Recall): ReturnType<ty
   })
 }
 
-export function registerStudyHttp(server: WebServerLike, study: Study, recall?: Recall): () => void {
-  return server.register({ kind: 'prefix', path: STUDY_PREFIX, auth: 'required', handler: createStudyHandler(study, recall) })
+export function registerStudyHttp(server: WebServerLike, study: Study, recall?: Recall, ...rooms: RoomSides): () => void {
+  return server.register({ kind: 'prefix', path: STUDY_PREFIX, auth: 'required', handler: createStudyHandler(study, recall, ...rooms) })
 }

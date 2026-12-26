@@ -34,8 +34,8 @@ const zh = {
   pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来、删除', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
   removing: {
     here: '删除这门课', ask: (title: string) => `删除「${title}」？`, note: (mode: StudyMode) => `${mode === 'course' ? '每节课、课后笔记和小测' : mode === 'teach' ? '这堂课和板书' : '答过的题和学习路线'}都会删掉。30 天内能在主页的「最近删除」里放回来。`,
-    askForever: (title: string) => `彻底删掉「${title}」？`, foreverNote: '删了就再也找不回来。', yes: '删除', yesForever: '彻底删掉', foreverOf: (title: string) => `彻底删掉「${title}」`, no: '先留着', failed: '没有删成，请再试一次。',
-    done: (title: string) => `删掉了「${title}」`, undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。DSH 左栏里的对话不会跟着删。', empty: '这里没有别的了。',
+    askForever: (title: string) => `彻底删掉「${title}」？`, foreverNote: '课、笔记和小测删了就再也找不回来。和导师的聊天记录归 DSH 保管，它不提供删除，会留在这台电脑上。', yes: '删除', yesForever: '彻底删掉', foreverOf: (title: string) => `彻底删掉「${title}」`, no: '先留着', failed: '没有删成，请再试一次。',
+    done: (title: string) => `删掉了「${title}」`, undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。和导师的聊天记录归 DSH 保管，不会跟着删。', empty: '这里没有别的了。',
     goneBoard: (title: string, days: number) => `「${title}」已经删掉了，还能放回来，留 ${days} 天。`,
   },
   subjects: {
@@ -83,8 +83,8 @@ const en: StudyCopy = {
   pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename, put away or delete', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
   removing: {
     here: 'Delete this course', ask: (title) => `Delete “${title}”?`, note: (mode) => `This deletes ${mode === 'course' ? 'its lessons, notes and quizzes' : mode === 'teach' ? 'the lesson and its board' : 'your answers and the route'}. For 30 days you can put it back from “Recently deleted” on the home page.`,
-    askForever: (title) => `Delete “${title}” for good?`, foreverNote: 'There is no way to get it back.', yes: 'Delete', yesForever: 'Delete for good', foreverOf: (title) => `Delete ${title} for good`, no: 'Keep it', failed: 'That was not deleted. Please try again.',
-    done: (title) => `Deleted “${title}”`, undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. The chats in the DSH sidebar are not deleted.', empty: 'Nothing else here.',
+    askForever: (title) => `Delete “${title}” for good?`, foreverNote: 'The lessons, notes and quizzes cannot be brought back. DSH keeps the chat with your tutor and has no way to delete it, so that stays on this computer.', yes: 'Delete', yesForever: 'Delete for good', foreverOf: (title) => `Delete ${title} for good`, no: 'Keep it', failed: 'That was not deleted. Please try again.',
+    done: (title) => `Deleted “${title}”`, undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. DSH keeps the chats with your tutor; those are not deleted.', empty: 'Nothing else here.',
     goneBoard: (title, days) => `“${title}” was deleted. You can still put it back for ${days === 1 ? '1 day' : `${days} days`}.`,
   },
   subjects: {

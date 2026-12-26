@@ -7,6 +7,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 
 import type { HostSessionSummary, HostUiSessionService } from '../host-types.js'
+import { post } from '../request.js'
 import { NoWorkspaceError } from './state.js'
 import type { StudyHost } from './state.js'
 
@@ -28,6 +29,14 @@ const workspaceList = (ctx: Context): HostWorkspaces['list'] | undefined => (ctx
 const READY_LIMIT_MS = 4000
 
 export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost {
+  /** 宿主端建的对话，通知比回话晚到一步；列表里还没有就切过去，宿主会报错（rc.5 `sessions.retain`）。 */
+  const listed = (sessionId: string): Promise<void> => new Promise((resolve, reject) => {
+    const list = sessionList(ctx)
+    const here = (): boolean => list?.getSnapshot().byId[sessionId] !== undefined
+    if (!list || here()) return resolve()
+    const stop = list.subscribe(() => { if (here()) { clearTimeout(timer); stop(); resolve() } })
+    const timer = setTimeout(() => { stop(); reject(new Error('the new conversation never showed up')) }, READY_LIMIT_MS)
+  })
   const currentSession = (): string | undefined =>
     (ctx.get('uiSession') as HostUiSessionService | undefined)?.adapter?.current.getSnapshot().key || undefined
   return {
@@ -51,6 +60,9 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       const current = currentSession()
       const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
       if (!workspace) throw new NoWorkspaceError('open a workspace first')
+      // 课有自己的对话，左栏里不出现。这一版宿主给不了，才退回到新建一个普通对话
+      const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study').catch(() => undefined)
+      if (own?.sessionId) { await listed(own.sessionId); return own.sessionId }
       // 宿主自己的「新对话」（`openWorkspace`）会先找现成的空白对话来用，所以直接建
       const sessions = ctx.get('sessions') as unknown as HostSessions | undefined
       if (!sessions?.create) throw new Error('this host cannot create a conversation')

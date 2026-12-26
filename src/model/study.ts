@@ -25,6 +25,8 @@ export const StudyRecordSchema = z.object({
   title: z.string().min(1).max(120).optional(), pinned: z.boolean().optional(), away: z.boolean().optional(),
   /** 学习者什么时候删掉的。删掉的先留着，过了 `KEEP_DAYS` 天才真的没有。 */
   deletedAt: z.string().optional(),
+  /** 正从这个对话搬过来，`carried` 是抄齐了。搬完两个都去掉。 */
+  movedFrom: z.string().regex(SAFE_KEY).optional(), carried: z.boolean().optional(),
 })
 export type StudyRecord = z.infer<typeof StudyRecordSchema>
 
