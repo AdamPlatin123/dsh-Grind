@@ -20,8 +20,9 @@ REQUIRED = set(LICENSES) | {
     "lib/host/index.js", "lib/types/host/index.d.ts", "lib/client.js", "lib/share.js", "lib/book-reader.js",
 }
 # Do not print any matching text. Keep the short, synthetic /home example in PDF.js out of this rule.
+# Embedded images are base64, where "/tMP/" can turn up by chance; a real path never follows a letter or digit.
 PRIVATE = re.compile(
-    rb"(?i:/(?:Users|home|root|tmp|private/(?:tmp|var/folders)|opt/homebrew)/[^/\s]+/|[a-z]:[\\/]+Users[\\/]+)"
+    rb"(?<![A-Za-z0-9+])(?i:/(?:Users|home|root|tmp|private/(?:tmp|var/folders)|opt/homebrew)/[^/\s]+/|[a-z]:[\\/]+Users[\\/]+)"
     rb"|\b(?:sk-|gh[pousr]_|github_pat_|AKIA|AIza)[\w-]{16,}|-----BEGIN [\w ]*PRIVATE KEY-----"
     rb"|sourceMappingURL=data:"
 )
