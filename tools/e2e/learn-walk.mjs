@@ -484,14 +484,10 @@ try {
   await fold(); await sleep(500)
   await page.eval(() => { delete document.documentElement.dataset.platform })
 
-  // 单独打开对话，再回来
+  // 对话只在这里看，没有通往 DSH 对话页的口子
   if (!(await page.eval(() => document.querySelector('[data-dt2-chat-col]')?.getClientRects().length))) await click('[data-dt2-action="toggle-chat"]')
-  await click('[data-dt2-action="return-chat"]')
-  await waitFor('[data-dt2-action="return-board"]', '宿主对话页上的返回按钮')
-  await shot('16-chat-alone')
-  await click('[data-dt2-action="return-board"]')
-  await waitFor('[data-dt2-wb-act="play"], [data-dt2-wb-board]', '回到刚才那一节')
-  check('单独打开对话：左上角能回到白板，还是这门课', await page.eval((id) => document.querySelector('[data-dt2-root="course"]')?.dataset.dt2Session === id, course))
+  await shot('16-chat')
+  check('导师对话：在课旁边打开，能打字，不通向 DSH 的对话页', await page.eval(() => Boolean(document.querySelector('[data-dt2-chat-col] [contenteditable="true"]')) && !document.querySelector('[data-dt2-action="return-chat"]')))
   await media('dark'); await shot('17-course-dark')
   await size(700); await sleep(500)
   check('窄窗口：课程不横向滚动', (await overflow()).length === 0, (await overflow()).join())
@@ -619,9 +615,6 @@ try {
   check('考考我：一点就出题，不用再填主题', (await shell()).id === third.id && goal.text === '光合作用', goal.text)
   await shot('34-review-after-lesson')
 
-  if (!(await $('[data-dt2-action="return-chat"]'))) await click('[data-dt2-action="toggle-chat"]')
-  await click('[data-dt2-action="return-chat"]')
-  await sleep(500)
   await page.eval(() => [...document.querySelectorAll('button,[role="button"]')].find((el) => el.getClientRects().length && /^(New session|New chat|新建对话|新对话|新会话|新建会话)/.test((el.getAttribute('aria-label') || el.innerText || '').trim()))?.click())
   await until(() => page.eval(() => Boolean(document.querySelector('[data-content-phase="hero"] [contenteditable="true"]'))), '普通新对话', signal, 10_000)
   from = (await records()).length
@@ -631,8 +624,8 @@ try {
   await until(async () => (await records()).length > from, '普通对话的请求', signal, 10_000)
   check('普通对话：哪一套都没有，也没有返回按钮', (await seen(from)) === '普通' && !(await $('[data-dt2-action="return-board"]')), await seen(from))
   await sidebar()
-  await waitFor('[data-dt2-root="home"]')
-  check('在普通对话里打开学习：先到主页', true)
+  await waitFor('[data-dt2-root="embedded"]')
+  check('从普通对话点回学习：还是刚才那门课', (await shell()).id === third.id)
   }
   if (!half || half === 'dsh') {
   // 从 DSH 自己的界面过来学：先在普通对话里问一句
@@ -671,11 +664,11 @@ try {
   check('拿去学：导师用的是课程这一套', !(await seen(from)).includes('诊断'), await seen(from))
   await click('[data-dt2-action="toggle-chat"]')
   await sleep(600)
-  await page.eval(() => [...document.querySelectorAll('[data-dt2-chat-col] button')].find((el) => el.innerText.includes('收到执行请求'))?.click())
+  // 我们替学习者发的那句话不显示，点开它看里面写了什么
+  await page.eval(() => document.querySelector('[data-dt2-chat-col] [data-turn-trigger] button').click())
   await sleep(500)
-  check('拿去学：那段回答原样引用在对话里', ((await $('[data-dt2-chat-col]')) ?? '').includes('Ordinary session mock reply'))
+  check('拿去学：那段回答原样交给了导师，对话里不显示', await page.eval(() => { const col = document.querySelector('[data-dt2-chat-col]'); return col.textContent.includes('Ordinary session mock reply') && !col.innerText.includes('Ordinary session mock reply') }))
   check('学习对话里，回答下面不再放「拿去学」', !(await $('[data-dt2-chat-col] [data-dt2-action="learn-reply"]')))
-  check('左栏里，这个对话用题目当名字', await page.eval(() => [...document.querySelectorAll('nav *, aside *, [class*="sidebar" i] *')].some((el) => !el.children.length && el.textContent.trim() === '为什么天空是蓝的？' && el.getClientRects().length && el.getBoundingClientRect().x < 280)))
   await shot('42-learn-course')
 
   // 右侧栏里打开一个文件

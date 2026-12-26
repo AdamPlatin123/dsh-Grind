@@ -1,7 +1,7 @@
 /**
  * 工作区布局外壳：全仓只有这里知道方案 A（嵌入对话）和方案 B（镜像右侧栏）。
  *
- * - 方案 A（首选）：插件 `main` 面板。先到主页；进入主题后顶栏带模式开关，左边白板，右边嵌入当前会话
+ * - 方案 A（首选）：插件 `main` 面板。先到主页；进入主题后顶栏带模式开关，左边白板，右边是这门课自己的对话
  *   （`embedded-chat.tsx`）。对话可以收起。窗口窄时一次只显示一边，顶栏右边的按钮在白板和对话之间来回。
  * - 方案 B（退路）：右侧栏 tab 渲染同一块白板，对话留在宿主中栏。
  */
@@ -14,7 +14,7 @@ import { useBoardSignal } from '../goal-store.js'
 import type { HostUiSessionService } from '../host-types.js'
 import { StudyBar } from '../study/bar.js'
 import { Home } from '../study/home.js'
-import type { openableSessions } from '../study/host.js'
+import type { openableSessions, StudyWindow } from '../study/host.js'
 import { RecallPage } from '../study/recall.js'
 import { SampleLesson } from '../study/sample-lesson.js'
 import { chatOpenIn, loadTopic, showSide, shownMode, useStudy } from '../study/state.js'
@@ -23,7 +23,6 @@ import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
-import { Icon } from '../ui/icons.js'
 import { Steady } from '../ui/steady.js'
 import { TutorFace } from '../ui/tutor.js'
 
@@ -36,7 +35,7 @@ export const CHAT_SLOT = 'dtutor.chat'
 /** 低于这个宽度就一次只显示一边。白板讲课要画图，需要的地方大一些。 */
 const NARROW_WIDTH_PX: Record<StudyMode, number> = { teach: 860, review: 820, course: 860 }
 
-/** 订阅宿主中栏当前打开的会话 id（给 root 作用域组件使用）。 */
+/** 订阅宿主中栏当前打开的会话 id。只给宿主对话页上的按钮用，「学习」里开着哪门课看 `StudyWindow`。 */
 export function useCurrentSessionId(uiSession: unknown): string | undefined {
   const adapter = (uiSession as HostUiSessionService | undefined)?.adapter
   const key = useSyncExternalStore(
@@ -62,13 +61,12 @@ function useContainerWidth(ref: { readonly current: HTMLElement | null }): numbe
 }
 
 export interface MainPanelProps extends PropsRenderSlots<'dtutor.board' | 'dtutor.chat'> {
-  readonly uiSession: unknown
+  readonly window: StudyWindow
   readonly subscribeBoardFocus?: ((listener: () => void) => () => void) | undefined
   readonly openable?: ReturnType<typeof openableSessions>
-  readonly onReturnToChat?: () => void
 }
 
-/** 方案 A 主面板：主页，或者当前会话的主题。当前会话不是学习对话时也回主页。 */
+/** 方案 A 主面板：主页，或者正开着的主题。 */
 export function TutorMainPanel(props: MainPanelProps): ReactNode {
   return <Steady><Panel {...props} /></Steady>
 }
@@ -76,8 +74,8 @@ export function TutorMainPanel(props: MainPanelProps): ReactNode {
 function Panel(props: MainPanelProps): ReactNode {
   const copy = useStudyText()
   const study = useStudy()
-  const currentId = useCurrentSessionId(props.uiSession)
-  const { openable } = props
+  const { openable, window } = props
+  const currentId = useSyncExternalStore(window.subscribe, window.getSnapshot, window.getSnapshot).key
   useSyncExternalStore((listener) => openable?.subscribe(listener) ?? (() => {}), () => openable?.getSnapshot() ?? '', () => '')
   useEffect(() => { if (currentId) void loadTopic(currentId) }, [currentId])
 
@@ -92,9 +90,8 @@ function Panel(props: MainPanelProps): ReactNode {
 }
 
 function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonly mode: StudyMode }): ReactNode {
-  const { renderSlot, SessionProvider, topic, mode, subscribeBoardFocus, onReturnToChat = () => {} } = props
+  const { renderSlot, SessionProvider, topic, mode, subscribeBoardFocus, window } = props
   const copy = useText()
-  const labels = useStudyText()
   const study = useStudy()
   const { side } = study
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -117,19 +114,16 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
     >
       <style>{STYLES + STUDY_STYLES}</style>
       <StudyBar topic={topic} mode={mode} narrow={narrow} />
-      <div className="dt2-cols">
-        <section className={column('board')} data-dt2-board-col="">{renderSlot(BOARD_SLOT, { variant: 'embedded' })}</section>
-        <aside className={column('chat')} data-dt2-chat-col="">
-          <div className="dt2-chat-head">
-            {copy.chatHeading}
-            <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="return-chat" title={labels.returnToChatHint} onClick={onReturnToChat}><Icon name="exit" size={16} />{labels.returnToChat}</button>
-          </div>
-          {/* 继承外围当前会话绑定：切勿传 session 属性（SessionProvider 用 Object.hasOwn 判断） */}
-          <SessionProvider empty={() => <div className="dt2-chat-body"><p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p></div>}>
+      {/* 白板和对话都认这门课自己的对话，不认宿主主区里的那个 */}
+      <SessionProvider session={window.hold() as never} empty={() => <p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p>}>
+        <div className="dt2-cols">
+          <section className={column('board')} data-dt2-board-col="">{renderSlot(BOARD_SLOT, { variant: 'embedded' })}</section>
+          <aside className={column('chat')} data-dt2-chat-col="">
+            <div className="dt2-chat-head">{copy.chatHeading}</div>
             {renderSlot(CHAT_SLOT, {})}
-          </SessionProvider>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      </SessionProvider>
     </div>
   )
 }

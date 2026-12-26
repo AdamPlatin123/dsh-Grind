@@ -6,7 +6,7 @@ import { useLocale } from '../text.js'
 import type { Subject } from '../ui/cover.js'
 
 const zh = {
-  home: '主页', trail: '现在在哪', backTo: (where: string) => `回到「${where}」`, sampleFrom: '刚才的主题', switchLabel: '怎么学', returnToChat: '单独打开', returnToChatHint: '离开白板，用整个窗口看这段对话', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
+  home: '主页', trail: '现在在哪', backTo: (where: string) => `回到「${where}」`, sampleFrom: '刚才的主题', switchLabel: '怎么学', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
   artCredit: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
   anotherQuote: '换一句', daysUnit: '天', daysAgoUnit: '天前',
   models: 'DeepSeek 模型', olderModel: '更早的模型', newerModel: '更新的模型', releasedOn: (on: string) => `${on}发布`, releaseGap: (days: number) => `跟上一个隔了 ${days} 天`, releaseFirst: '官方更新日志里最早的一个',
@@ -55,7 +55,7 @@ const zh = {
 }
 type StudyCopy = typeof zh
 const en: StudyCopy = {
-  home: 'Home', trail: 'Where you are', backTo: (where) => `Back to ${where}`, sampleFrom: 'Your topic', switchLabel: 'How to learn', returnToChat: 'Open on its own', returnToChatHint: 'Leave the board and use the whole window for this chat', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
+  home: 'Home', trail: 'Where you are', backTo: (where) => `Back to ${where}`, sampleFrom: 'Your topic', switchLabel: 'How to learn', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
   artCredit: 'Fan art · Original character “Mingyue” by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',
   anotherQuote: 'Another one', daysUnit: 'days', daysAgoUnit: 'days ago',
   models: 'DeepSeek models', olderModel: 'Older model', newerModel: 'Newer model', releasedOn: (on) => `Released ${on}`, releaseGap: (days) => `${days} days after the one before`, releaseFirst: 'The first one in the official change log',

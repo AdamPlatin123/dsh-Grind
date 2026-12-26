@@ -6,13 +6,14 @@
  * - 地图节点的字号和内边距取自 `NODE_METRICS`，和布局算法估算行数用的是同一组数字。
  */
 import { NODE_METRICS } from './board/layout.js'
+import { CHAT_STYLES } from './layout/chat-styles.js'
 import { LAYOUT_STYLES } from './layout/styles.js'
 import { UI_STYLES } from './ui/styles.js'
 
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 const NUMERAL = 'Montserrat, var(--dsw-font-family, system-ui)'
 
-export const STYLES = UI_STYLES + LAYOUT_STYLES + `
+export const STYLES = UI_STYLES + LAYOUT_STYLES + CHAT_STYLES + `
 .dt2-board { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; container: dt2-review / inline-size; background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }
 .dt2-page { flex: 1; display: flex; flex-direction: column; gap: 36px; width: 100%; max-width: 824px; margin: 0 auto; padding: 24px 32px 72px; }
 .dt2-page > .dt2-hero { padding: 0 0 48px; }

@@ -776,6 +776,7 @@ describe('mountBlueprintRow and client apply integration', () => {
       layout: { selectPanel },
       uiSession: undefined,
       sidebarRight: undefined,
+      sessions: { retain: (sessionId: string) => ({ sessionId, binding: {}, release: () => {} }) },
       ...(opts.withUiConversation === false ? {} : { uiConversation }),
     }
 
