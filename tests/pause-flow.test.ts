@@ -8,7 +8,7 @@ import { planned, quiz } from './course-flow.js'
 import type { Started } from './course-flow.js'
 
 const PLOT = { type: 'plot', id: 'tea', fn: '20 + 70 * e^(-0.09 * x)', xMin: 0, xMax: 40, label: '茶的温度', guess: '它会怎么凉下来？先画一笔。' }
-const TEACH = { kind: 'lesson', title: '热茶', last: true, steps: [{ say: '桌上有一杯茶。', do: { type: 'write', id: 'cup', text: '茶 90 度，屋里 20 度' } }, { say: '一开始掉得最猛。', do: PLOT }, { say: '讲完了。' }] }
+const TEACH = { kind: 'lesson', title: '热茶', covers: [1], last: true, steps: [{ say: '桌上有一杯茶。', do: { type: 'write', id: 'cup', text: '茶 90 度，屋里 20 度' } }, { say: '一开始掉得最猛。', do: PLOT }, { say: '讲完了。' }] }
 const LINE = Array.from({ length: 41 }, (_, i) => 90 - i * 1.7)
 const CIRCLED = { at: 's1:0', spots: ['u2-3'], words: '「90」', within: '茶 90 度，屋里 20 度' }
 

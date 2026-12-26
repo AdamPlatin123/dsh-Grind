@@ -152,11 +152,11 @@ const RetellSchema: z.ZodType<Retell> = z.object({
 
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(),
   early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
+  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
   anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

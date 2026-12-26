@@ -14,7 +14,7 @@ export const PLAN = { note: '先补极限', lessons: [lesson('极限'), lesson('
 export const quiz = (id: string) => ({ lesson: id, questions: [
   { question: '1 + 1 = ?', options: ['1', '2'], answer: '2', why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], answer: '4', why: '再数一数' },
 ] })
-export const TEACH = { kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], last: true }
+export const TEACH = { kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], covers: [1], last: true }
 
 export async function start(kind = 'review', dir?: string) {
   const it = await boot(dir === undefined ? {} : { dir })

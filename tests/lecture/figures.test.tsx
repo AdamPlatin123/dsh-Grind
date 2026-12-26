@@ -90,8 +90,20 @@ describe('检查', () => {
   })
   it('一段课只说不画，退回去重写', () => {
     const talk = Array.from({ length: 5 }, (): Step => ({ say: '说一句。' }))
-    expect(checkSteps({ kind: 'lesson', steps: talk, onBoard: new Map(), checkTex })[0]!.message).toContain('nearly empty')
+    expect(checkSteps({ kind: 'lesson', steps: talk, onBoard: new Map(), checkTex })[0]!.message).toContain('stays empty for 5 steps')
     expect(checkSteps({ kind: 'answer', steps: talk, onBoard: new Map(), checkTex })).toEqual([])
+    // 板上有旧图，可是整整一段什么都没动
+    const old = elementsOf([{ steps: steps({ type: 'plot', id: 'g', fn: 'x', xMin: 0, xMax: 2 }) }])
+    expect(checkSteps({ kind: 'lesson', steps: talk, onBoard: old, checkTex })[0]!.message).toContain('nothing on the board changes')
+  })
+  it('一张图讲透就行：点移四次、对着图多说几句，都不逼着再添东西；画错的照样拦', () => {
+    const ppc: Action = { type: 'plot', id: 'ppc', fn: '20-0.8*x', xMin: 0, xMax: 25, label: 'PPC：机器产量' }
+    const lesson = (list: Step[]): string[] => checkSteps({ kind: 'lesson', steps: list, onBoard: new Map(), checkTex }).map(({ step: at, message }) => `${at}: ${message}`)
+    const moves = (target: string, ...xs: number[]): Step[] => steps(ppc, ...xs.map((x): Action => ({ type: 'point', target, x })))
+    expect(lesson(moves('ppc', 0, 5, 10, 15))).toEqual([])
+    expect(lesson([...steps(ppc), ...Array.from({ length: 4 }, (): Step => ({ say: '接着说这张图。' }))])).toEqual([])
+    expect(lesson(moves('nope', 0, 5, 10, 15))[0]).toMatch(/^2: target "nope" is not a plot/)
+    expect(lesson(moves('ppc', 0, 5, 10, 90))).toEqual(['5: x must stay between 0 and 25'])
   })
   it('旧的课里存着的动作照样读得出来', () => {
     expect(ActionSchema.safeParse({ type: 'write', id: 'n', text: 'x' }).success).toBe(true)

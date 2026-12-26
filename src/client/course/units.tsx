@@ -16,7 +16,7 @@ import { Line } from '../ui/words.js'
 import { ShareButton } from '../lecture/share.js'
 import { PausedAt } from './check.js'
 import { AskedBefore } from './from-exam.js'
-import { openLesson, useCourse } from './state.js'
+import { makeUp, openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
 import { Pips, pointState, Track } from './track.js'
@@ -45,12 +45,12 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
   return <>{button(quiz?.done ? copy.seeQuiz : copy.goQuiz, 'quiz', true)}{only === undefined && button(copy.look, 'board', false)}</>
 }
 
-const MARKS: Record<PointState, IconName | null> = { none: null, heard: 'sound', right: 'check', missed: 'refresh' }
-/** 讲过的才能跳回去。备好了还没听到的，从「接着上」进去。 */
+const MARKS: Record<PointState, IconName | null> = { none: null, heard: 'sound', right: 'check', missed: 'refresh', unfound: 'search' }
+/** 讲过的才能跳回去。备好了还没听到的，从「接着上」进去；整节放完了还找不到在哪讲的，请导师补讲。 */
 function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft: boolean }): ReactNode {
   const copy = useCourseText()
   const { busy } = useCourse()
-  const row = (point: string, mark: PointView): ReactNode => {
+  const row = (point: string, mark: PointView, no: number): ReactNode => {
     const state = pointState(mark)
     const icon = MARKS[state]
     const { term, text } = pointParts(point)
@@ -58,13 +58,14 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
       <li key={point} data-point={state}>
         <span className="dt2-point-dot" aria-hidden="true">{icon && <Icon name={icon} size={13} />}</span>
         <span>{term && <b><Line text={term} /></b>}<Line text={text} /></span>
-        {!draft && lesson.kind === 'lesson' && <small>{mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : copy.pointStates[state]}</small>}
+        {!draft && lesson.kind === 'lesson' && <small>{[mark.unfound && copy.pointStates.unfound, mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : !mark.unfound && copy.pointStates[state]].filter(Boolean).join(' · ')}</small>}
         {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part) }}>{copy.toPart}</button>}
+        {!draft && mark.unfound && <button type="button" className="dt2-btn-link" data-dt2-make-up={no} disabled={busy} onClick={() => { void makeUp(lesson, no, copy.makeUpAsk(no, term || text)) }}>{copy.makeUp}</button>}
       </li>
     )
   }
   if (lesson.points.length === 0) return lesson.kind === 'test' ? <p className="dt2-muted">{copy.testPoints}</p> : null
-  return <ul className="dt2-points">{lesson.points.map((point, i) => row(point, lesson.marks[i]!))}</ul>
+  return <ul className="dt2-points">{lesson.points.map((point, i) => row(point, lesson.marks[i]!, i + 1))}</ul>
 }
 
 /** 照着学习者自己的哪本书、第几页讲。 */
@@ -167,6 +168,8 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
 export function Legend({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
   const copy = useCourseText()
   if (!lessons.some(({ marks }) => marks.some((mark) => pointState(mark) !== 'none'))) return null
-  const sample = (state: PointState): PointView => ({ heard: state !== 'none', asked: state === 'right' || state === 'missed' ? 1 : 0, right: state === 'right' ? 1 : 0, missed: state === 'missed' })
-  return <p className="dt2-legend"><span>{copy.legend}</span>{(['none', 'heard', 'right', 'missed'] as const).map((state) => <span key={state}><Pips marks={[sample(state)]} />{copy.pointStates[state]}</span>)}</p>
+  const sample = (state: PointState): PointView => ({ heard: state !== 'none', asked: state === 'right' || state === 'missed' ? 1 : 0, right: state === 'right' ? 1 : 0, missed: state === 'missed', unfound: state === 'unfound' })
+  // 没找到的不多见，有才列
+  const states: readonly PointState[] = ['none', 'heard', 'right', 'missed', ...(lessons.some(({ marks }) => marks.some((mark) => pointState(mark) === 'unfound')) ? ['unfound' as const] : [])]
+  return <p className="dt2-legend"><span>{copy.legend}</span>{states.map((state) => <span key={state}><Pips marks={[sample(state)]} />{copy.pointStates[state]}</span>)}</p>
 }

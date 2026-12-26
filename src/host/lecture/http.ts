@@ -34,7 +34,7 @@ const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
-const Question = Session.extend({ text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional() })
+const Question = Session.extend({ text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -103,10 +103,10 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       answer(res, view, wake(sessionId, say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
     },
     '/question': async (body, res) => {
-      const { sessionId, text, circled, known } = Question.parse(body)
+      const { sessionId, text, circled, known, point } = Question.parse(body)
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const spot = circled && stepAt(store.need(sessionId), circled.at) ? circled : undefined
-      const view = await store.setAsked(sessionId, spot, known ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX))
+      const view = await store.setAsked(sessionId, spot, known ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text

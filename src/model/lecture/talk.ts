@@ -23,6 +23,10 @@ export interface TalkInput {
   readonly topic?: string | undefined
   /** 用中文讲的课，关键词都要带英文。 */
   readonly zh?: boolean | undefined
+  /** 排课时说好这一节要讲的几个知识点。不在一门课里就没有。 */
+  readonly points?: readonly string[] | undefined
+  /** 这一段标了讲到第几个知识点，从 1 数起。 */
+  readonly covers?: readonly number[] | undefined
   /** 这一节之前已经写好的几段。 */
   readonly before: readonly Segment[]
 }
@@ -61,7 +65,7 @@ const NAME_FROM = 5
 const active = ({ steps }: Pick<Segment, 'steps'>): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, before }: TalkInput): Issue[] {
+export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -86,6 +90,12 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   named(steps.flatMap(({ do: action }) => (action?.type === 'term' ? [action] : [])), '"term" cards')
   if (last && !notes) tell(0, 'the last part of a lesson needs "notes": the key terms of the whole lesson with their exact definitions, what was learned, and what is easily got wrong. The learner keeps them')
   named(notes?.words, 'the words in "notes"')
+  if (last) {
+    // 学习者下课后要从知识点跳回讲它的那一段。没标的，他就不知道去哪找
+    const taught = new Set([...covers, ...lessons.flatMap(({ covers: own = [] }) => own)])
+    const left = points.flatMap((point, i) => (taught.has(i + 1) ? [] : [`${i + 1}) ${point}`]))
+    if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part did teach one, recap it here in one line and add its number`)
+  }
   if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
   if (first && walks && OPENERS.test(steps[0]!.say.trim())) tell(1, 'do not announce the lesson. Open with the situation itself: what is going on and what has to be done')
 

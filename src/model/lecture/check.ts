@@ -12,9 +12,10 @@ import type { GuessAction } from './guess.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
+import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
 import { checkGrow, grown } from './scene.js'
-import type { Action, Segment, SegmentKind, Step } from './types.js'
+import type { Action, Locale, Segment, SegmentKind, Step } from './types.js'
 
 export type Element = Extract<Action, { id: string }>
 export interface CheckInput {
@@ -32,6 +33,8 @@ export interface CheckInput {
   readonly pageOf?: ((book: string, page: number) => BookPage | string) | undefined
   /** 往年卷子上的这一题印着哪些字，一块一块的；没有这一题就返回原因。 */
   readonly questionOf?: ((q: string) => readonly Pick<BookPage, 'lines'>[] | string) | undefined
+  /** 这堂课用哪种语言讲。只有救场时要替导师说一句才用得到。 */
+  readonly locale?: Locale | undefined
 }
 /** `step` 从 1 数起；0 说的是整段。 */
 export interface Issue { readonly step: number; readonly message: string }
@@ -272,8 +275,11 @@ export function checkSteps(input: CheckInput): Issue[] {
   const known = new Map(onBoard)
   const planes = planesOf(drawn ?? [...onBoard.values()])
   let guessed = false
+  /** 对着一块空板子说了几步。 */
+  let bare = 0
   steps.forEach(({ say, do: action }, index) => {
     const step = index + 1
+    if (known.size === 0 && !action) bare += 1
     const unclear = sayProblem(say, input.checkTex)
     if (unclear !== null) issues.push({ step, message: unclear })
     if (!action) return
@@ -296,31 +302,57 @@ export function checkSteps(input: CheckInput): Issue[] {
     // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
     if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
   })
-  // 光说不画、或者整段只写了一样东西，学习者面前就是一块空板子
-  if (kind === 'lesson' && steps.length >= 5) {
-    const silent = steps.filter((step) => !step.do).length
-    const made = steps.filter((step) => step.do && ('id' in step.do || step.do.type === 'grow')).length
-    if (silent > 2 || made < 2) issues.push({ step: steps.length, message: `the board stays nearly empty (${made} new things, ${silent} steps without an action); show what the lines are about, and write down what was just worked out` })
+  // 点在动、在涂色、在圈字，都算画面在变，一张图讲透就行，不逼着再添东西。只拦学习者真的对着空板子听的
+  const still = steps.every((step) => !step.do)
+  if (kind === 'lesson' && steps.length >= 5 && (bare > 2 || still)) {
+    issues.push({ step: steps.length, message: still && bare === 0 ? 'nothing on the board changes in this whole part; point at, move or add what the lines are about'
+      : `the board stays empty for ${bare} steps; show what the lines are about. One picture is enough: moving a point, colouring or circling on it counts` })
   }
   return issues
 }
 
-/** 模型连着几次改不对时的退路：去掉画不出来的动作，话照讲。提示错的地方仍然退回给模型看。 */
-export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] } {
+export interface Salvaged {
+  steps: Step[]
+  /** 送来的第几步（从 1 数起）去掉了动作。 */
+  dropped: number[]
+  /** 留下来的第几步（从 0 数起）少了画面，界面上要照实说。 */
+  lost: number[]
+}
+/**
+ * 模型连着几次改不对时的退路：去掉画不出来的动作，不靠画面也听得懂的话照讲。
+ * 指着那样东西说的话一起换掉，后面接着指的也是，直到板上又有了新的动静。
+ */
+export function salvage(input: CheckInput): Salvaged {
   const dropped: number[] = []
+  const lost: number[] = []
   const kept: Step[] = []
   const known = new Map(input.onBoard)
   const planes = planesOf(input.drawn ?? [...input.onBoard.values()])
+  const notice = LOST_SAY[input.locale ?? 'zh']
   let guessed = false
+  /** 刚有一样东西没画出来，后面还没有新的可看。 */
+  let missing = false
   input.steps.forEach((step, index) => {
     const say = plainSay(step.say, input.checkTex)
     let action = step.do
     // 备好的回应写坏了就不用它，题照问，答完由导师现回
     if (action?.type === 'ask' && action.replies && checkAction(action, known, input, planes).length > 0) action = { ...action, replies: undefined }
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
+    let gone = false
     if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
       dropped.push(index + 1)
+      gone = action.type !== 'ask'
       action = undefined
+    }
+    if (gone) missing = true
+    else if (action && action.type !== 'ask') missing = false
+    if (missing && (say === '' || pointsAt(say) || (action?.type === 'ask' && pointsAt(action.question)))) {
+      if (action) dropped.push(index + 1)
+      // 连着几步指着同一样看不见的东西，说一遍就够了
+      if (kept.at(-1)?.say === notice) return
+      lost.push(kept.length)
+      kept.push({ say: notice })
+      return
     }
     // 先猜这件事放错了地方，就不猜，图照画
     if (inviteOf(action) !== undefined) {
@@ -329,7 +361,8 @@ export function salvage(input: CheckInput): { steps: Step[]; dropped: number[] }
     }
     if (action) noteVector(planes, action)
     noteElement(known, action)
+    if (gone) lost.push(kept.length)
     if (say || action) kept.push({ say: say || '…', ...(action ? { do: action } : {}) })
   })
-  return { steps: kept, dropped }
+  return { steps: kept, dropped, lost }
 }

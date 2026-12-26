@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
-import { lessonKey, waysOf } from '../../model/course/types.js'
+import { lessonKey, splitKey, waysOf } from '../../model/course/types.js'
 import { registerBookHttp } from '../book/http.js'
 import { broughtExam } from '../book/exam.js'
 import { broughtBooks, nameSheets, pagesFor, questionsFor } from '../book/mount.js'
@@ -61,6 +61,7 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
   ways: (sessionId) => waysOf(store.need(sessionId).course),
+  points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),

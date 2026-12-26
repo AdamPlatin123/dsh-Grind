@@ -11,7 +11,7 @@ export interface BasicQuestion { readonly question: string; readonly options: re
 const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
     { question: '什么时候考？', options: ['今天', '明天', '这周内', '还有一两周', '还早，先复习起来'] },
-    { question: '现在是什么感觉？', options: ['大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
+    { question: '现在是什么感觉？', options: ['没学过，第一次接触', '学过，大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
     { question: '想考到什么程度？', options: ['及格就行', '稳稳八十分', '尽量满分', '不考试，就是想捡起来'] },
   ],
   long: [
@@ -28,7 +28,7 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
     { question: 'When is the exam?', options: ['Today', 'Tomorrow', 'This week', 'In a week or two', 'Not soon, just getting started'] },
-    { question: 'How does it feel right now?', options: ['I forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
+    { question: 'How does it feel right now?', options: ['Never learned it, this is my first time', 'I learned it but forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
     { question: 'What result do you want?', options: ['A pass is fine', 'A safe 80%', 'As close to full marks as possible', 'No exam, I just want it back'] },
   ],
   long: [
@@ -72,7 +72,7 @@ const zh = {
   askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
   facts: (lessons: number, minutes: string) => `${lessons} 节，一共约 ${minutes}`, minutes: (count: number) => `${count} 分钟`, hours: (count: number) => `${count} 小时`,
   views: { map: '地图', list: '目录' }, viewLabel: '怎么看路线', unit: (n: number) => `第 ${n} 单元`, unitSize: (lessons: number, points: number) => `${lessons} 节 · ${points} 个知识点`, unitDone: (done: number, lessons: number) => `上完 ${done}/${lessons} 节`,
-  legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过' }, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
+  legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过', unfound: '没找到对应讲解' }, makeUp: '补讲', makeUpAsk: (no: number, point: string) => `这一节的第 ${no} 个知识点「${point}」，我没找到是在哪一段讲的。请给我补讲一下。`, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
   fieldUnit: '这个单元叫什么', addUnit: '加一个单元',
   day: (n: number) => `第 ${n} 天`, today: '今天', tomorrow: '明天', late: '原定',
   test: '测试', testPoints: '不讲课，直接做题',
@@ -134,7 +134,7 @@ const en: CourseCopy = {
   askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
   facts: (lessons, minutes) => `${plural(lessons, 'lesson')}, about ${minutes}`, minutes: (count) => `${count} min`, hours: (count) => `${count} h`,
   views: { map: 'Map', list: 'Outline' }, viewLabel: 'How to view the route', unit: (n) => `Unit ${n}`, unitSize: (lessons, points) => `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'} · ${points} ${points === 1 ? 'point' : 'points'}`, unitDone: (done, lessons) => `${done}/${lessons} lessons done`,
-  legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed' }, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,
+  legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed', unfound: 'no matching part found' }, makeUp: 'Teach me this', makeUpAsk: (no, point) => `I could not find the part that teaches point ${no} of this lesson, “${point}”. Please teach it to me now.`, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,
   fieldUnit: 'What is this unit about', addUnit: 'Add a unit',
   day: (n) => `Day ${n}`, today: 'today', tomorrow: 'tomorrow', late: 'planned for',
   test: 'Test', testPoints: 'No lecture, just questions',

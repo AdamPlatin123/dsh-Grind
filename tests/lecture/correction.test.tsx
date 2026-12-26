@@ -84,6 +84,43 @@ describe('存成文件', () => {
   })
 })
 
+describe('画面没画出来的那一步', () => {
+  let root: Root
+  beforeEach(() => {
+    ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+    window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as never
+    Element.prototype.scrollTo = (() => {}) as never
+    setLocale('zh')
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+  })
+  afterEach(() => { act(() => root.unmount()); document.body.innerHTML = '' })
+  const settle = async (ms = 0): Promise<void> => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) }) }
+
+  it('照实说没画出来，点一下就请导师重画；补过了就不再提；存成的文件里没有导师，不给按钮', async () => {
+    const asked = vi.fn()
+    const broken = { ...lesson, lost: [0] }
+    let view = { ...lecture([broken]), lecture: { ...lecture([broken]).lecture, cursor: { segmentId: broken.id, step: 0 } } }
+    const now = async () => ({ view, tutorRunning: true })
+    const api = { state: now, start: now, more: now, cursor: now, anchor: now, guess: now, reply: now, question: async (...args: unknown[]) => { asked(...args); return now() } } as unknown as LectureApi
+    const draw = async (signal: number, shared = false): Promise<void> => { await act(async () => { root.render(<Stage key={String(shared)} api={api} signal={signal} shared={shared} />) }); await settle(20) }
+    await draw(0, true)
+    expect(document.querySelector('[data-dt2-wb-lost]')!.textContent).toBe('这一步少了画面。')
+    await draw(0)
+    const button = document.querySelector<HTMLElement>('[data-dt2-wb-act="redraw"]')!
+    await act(async () => { button.click() })
+    await settle(20)
+    // 是画面坏了，不算学习者没懂
+    expect(asked.mock.calls).toEqual([['刚才这一步的画面没画出来，我看不到。请换个简单点的画法重新画一次。', undefined, true, undefined]])
+    expect(document.querySelector('[data-dt2-wb-lost]')).toBeNull()
+    view = { ...view, segments: [broken, segment(2, { kind: 'answer', title: '重画', anchor: `${broken.id}:0`, steps: steps({ type: 'write', id: 'again', text: '重新画的' }) })] }
+    await draw(1)
+    await settle(60)
+    await act(async () => { document.querySelector<HTMLElement>('[data-dt2-wb-act="resume"], [data-dt2-wb-act="back"]')?.click() })
+    await settle(20)
+    expect(document.querySelector('[data-dt2-wb-lost]')).toBeNull()
+  })
+})
+
 describe('举手面板', () => {
   let root: Root
   beforeEach(() => {

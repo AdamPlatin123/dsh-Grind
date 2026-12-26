@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { LESSON, ANSWER } from './lesson.js'
 import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
+import { LOST_SAY, pointsAt } from '../../src/model/lecture/pointing.js'
 import { compileExpr } from '../../src/model/lecture/expr.js'
 import { findSnippet, parseInk, unitsOf } from '../../src/model/lecture/ink.js'
 import { curveAt, findRoute, layoutDiagram, layoutPlot, tokenSpan, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
@@ -77,8 +78,30 @@ describe('检查', () => {
       { say: '好的', do: { type: 'write', id: 'a', text: '好' } }, { say: '圈 $这里$', do: { type: 'mark', target: 'a', snippet: '坏', style: 'circle' } },
     ] })
     expect(dropped).toEqual([2])
-    expect(steps[1]).toEqual({ say: '圈 这里' })
+    expect(steps[1]).toEqual({ say: LOST_SAY.zh })
     expect(steps[0]?.do?.type).toBe('write')
+  })
+  it('画不出来时，指着它说的话一起换掉，后面接着指的也是；不靠画面的话留着', () => {
+    const save = (steps: Step[], locale?: 'en') => salvage({ kind: 'lesson', onBoard: new Map(), checkTex, steps, locale })
+    const point = { type: 'point', target: 'missing', x: 10 } as const
+    expect(save([{ say: '看曲线内部这个点。', do: point }])).toEqual({ steps: [{ say: LOST_SAY.zh }], dropped: [1], lost: [0] })
+    // 下一句还要在那个点上做标记，再下一句光说不画也指着它：只说一遍没画出来
+    const { steps, dropped, lost } = save([
+      { say: '看这个点。', do: point }, { say: '把这个点涂红。', do: { type: 'area', target: 'missing', from: 1, to: 2 } }, { say: '这个点在图上偏左。' },
+      { say: '最多能造 12 台，现在只造了 8 台，还有 4 台的余量。' }, { say: '这一点很重要。' },
+      { say: '写下来。', do: { type: 'write', id: 'n', text: '12 - 8 = 4' } }, { say: '看这个框里的数。' }, { say: '图上这个点说明什么？', do: { type: 'ask', question: '还剩几台？' } },
+    ])
+    expect(steps.map(({ say }) => say)).toEqual([LOST_SAY.zh, '最多能造 12 台，现在只造了 8 台，还有 4 台的余量。', '这一点很重要。', '写下来。', '看这个框里的数。', '图上这个点说明什么？'])
+    expect([dropped, lost]).toEqual([[1, 2], [0]])
+    // 话不靠画面，留着；可画面确实少了，界面上照样说一声
+    expect(save([{ say: '还剩 4 台的余量。', do: point }])).toEqual({ steps: [{ say: '还剩 4 台的余量。' }], dropped: [1], lost: [0] })
+    // 题问的就是看不见的那个点，答不了，不问
+    expect(save([{ say: '看这个点。', do: point }, { say: '想一想。', do: { type: 'ask', question: '图上这个点说明什么？' } }])).toEqual({ steps: [{ say: LOST_SAY.zh }], dropped: [1, 2], lost: [0] })
+    expect(save([{ say: 'Look at this point.', do: point }], 'en').steps).toEqual([{ say: LOST_SAY.en }])
+  })
+  it('认得出哪句话指着板上的东西，也不冤枉普通的话', () => {
+    for (const say of ['看曲线内部这个点。', '这条红线往上走。', '你看左边。', '横轴是粮食。', '图里有三个箭头。', '那几个格子是空的。', 'Look at the graph.', 'This red dot moves.', 'Follow the arrow on the curve, right here.']) expect(pointsAt(say), say).toBe(true)
+    for (const say of ['这一点很重要。', '这个表示每天的量。', '讲到这里，先停一下。', '你看，还剩 4 台。', '这个线索够了。', '看得远一点。', '最多能造 12 台。', 'It costs 3 kg each.', 'At this rate, you lose 5 kg.']) expect(pointsAt(say), say).toBe(false)
   })
 })
 

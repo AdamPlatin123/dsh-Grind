@@ -12,7 +12,7 @@ import { planned, quiz } from './course-flow.js'
 import type { Started } from './course-flow.js'
 
 const PLOT = { type: 'plot', id: 'tea', fn: '20 + 70 * e^(-0.09 * x)', xMin: 0, xMax: 40, label: '茶的温度' }
-const TEACH = { kind: 'lesson', title: '热茶', last: true, steps: [{ say: '桌上有一杯茶。', do: { type: 'write', id: 'cup', text: '茶 90 度，屋里 20 度' } }, { say: '一开始掉得最猛。', do: PLOT }, { say: '讲完了。' }] }
+const TEACH = { kind: 'lesson', title: '热茶', covers: [1], last: true, steps: [{ say: '桌上有一杯茶。', do: { type: 'write', id: 'cup', text: '茶 90 度，屋里 20 度' } }, { say: '一开始掉得最猛。', do: PLOT }, { say: '讲完了。' }] }
 const END = { at: 's1:1', spots: ['x0:37.000:40.000'], words: '曲线上，横轴从 37 到 40 的一段' }
 const LINES: ToldLine[] = [{ text: '一开始凉得快，后来慢，最后变成 0 度。', circled: END }, { text: '这叫指数衰减' }]
 const HEARD = {

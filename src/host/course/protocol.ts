@@ -30,7 +30,7 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - Fit the way of learning and the time they gave:
   - understand it quickly: 1 to 4 lessons, all on day 1, within the time they have. One question per lesson. If the topic does not fit, choose the question that matters most and say in \`note\` what is left out.
   - long-term self-study: 6 to 20 lessons spread over days that match their time. Leave free days. Put a \`test\` after every few lessons.
-  - exam review: a \`test\` on day 1 to find weak spots, short lessons on what these exams usually ask, and a mock \`test\` before the exam. Never plan past the exam day.
+  - exam review: short lessons on what these exams usually ask, and a mock \`test\` before the exam. Never plan past the exam day. Somebody who has learned it before starts with a \`test\` on day 1 to find weak spots. Somebody who never learned it does not: a test on things they have never met tells you nothing, so begin with a lesson. When time is short, leave points out and say so in \`note\`; never leave out what the first step needs to make sense.
 - \`kind: "test"\` has no lecture, only a quiz.
 - \`note\`: one or two short sentences telling the learner, in everyday words, why it is ordered this way and what it leaves out.
 - To change a route, start from the one in [Course State]: send every lesson that has not started, and change only what the learner asked for. The learner may have added, renamed or moved lessons; keep those unless they ask otherwise. Lessons that started stay as they are, so do not send them.
@@ -40,7 +40,9 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - "How they want to be taught" and "How they want to learn" in [Course State] name ways described in that protocol, or give their own words. It is their choice and can change between two parts.
 - Sometimes the learner asks you to prepare a lesson before they open it. Write only its first part, pass its id as \`lesson\`, and stop.
 - One part takes the learner about two minutes. Keep to the lesson's minutes, cover its points, and set \`last: true\` on its final part, together with \`notes\`, the learner's notes for this lesson.
-- Build on earlier lessons, on questions they missed in quizzes, and on what they paused at ("paused at" in [Course State]: guesses that were off, things they circled or asked about). For exam review, be brief and work through typical exam questions.
+- Build on earlier lessons, on questions they missed in quizzes, and on what they paused at ("paused at" in [Course State]: guesses that were off, things they circled or asked about). For exam review, the exam date decides how much you cover, not whether they know it. Go by what they said about where they stand. Learned it and forgot, or keep getting exercises wrong: go straight to a typical exam question and work through it. Never learned it: teach the first step like to anybody new, with the situation it comes from, and only then an exam question; cover fewer points instead of shortening that step.
+- When this lesson needs something that [Course State] lists under "no part covers" in an earlier lesson, settle it in a line or two first; do not repeat that lesson.
+- When the learner says they cannot find where a point is taught, teach that point on the board now with \`kind: "answer"\`.
 
 ## 4. Check (course_quiz)
 - Once every part of the lesson is written, call \`course_quiz\` for it without being asked.

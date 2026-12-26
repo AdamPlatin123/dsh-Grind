@@ -6,13 +6,14 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CourseBoard } from '../src/client/course/index.js'
-import { getCourse, resetCourseForTests } from '../src/client/course/state.js'
+import { getCourse, resetCourseForTests, showRoute } from '../src/client/course/state.js'
 import { CourseToolCard } from '../src/client/course/toolcard.js'
 import { CMU, familyOf, setBoardPrefs, SYSTEM } from '../src/client/lecture/prefs.js'
 import { Tune } from '../src/client/lecture/views/controls.js'
 import { setLocale } from '../src/client/text.js'
 import { courseView } from '../src/model/course/guide.js'
 import type { Course, PlanLesson, Quiz } from '../src/model/course/types.js'
+import type { LectureView } from '../src/model/lecture/types.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -30,15 +31,20 @@ let quizzes: Quiz[]
 let running: boolean
 let posts: { path: string; body: Record<string, unknown> }[]
 let broken: boolean
+let lecture: LectureView | undefined
 const cleanup: (() => void)[] = []
 
 beforeEach(() => {
-  course = BASE; quizzes = []; running = false; posts = []; broken = false
+  course = BASE; quizzes = []; running = false; posts = []; broken = false; lecture = undefined
   setLocale('zh'); resetCourseForTests(); localStorage.clear(); setBoardPrefs({ font: CMU, size: 'medium' })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   // jsdom 没有画布；量不出宽度，就当这些字体都没装
   HTMLCanvasElement.prototype.getContext = (() => null) as never
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/diagnostic-tutor/lecture')) {
+      if (init?.method === 'POST') posts.push({ path: new URL(url, 'http://localhost').pathname, body: JSON.parse(String(init.body)) as Record<string, unknown> })
+      return { ok: true, status: 200, json: async () => ({ ok: true, view: lecture ?? null, tutorRunning: running }) }
+    }
     const path = new URL(url, 'http://localhost').pathname.replace('/diagnostic-tutor/course', '')
     if (init?.method === 'POST') {
       if (broken) return { ok: false, status: 500, json: async () => ({ ok: false, error: { code: 'internal' } }) }
@@ -50,7 +56,7 @@ beforeEach(() => {
       if (path === '/plan/confirm') course = { ...course, confirmedAt: at, startOn: '2026-12-24' }
       if (path === '/quiz/answer') quizzes = quizzes.map((one) => ({ ...one, answers: [...one.answers, body.choice as number | null] }))
     }
-    return { ok: true, status: 200, json: async () => ({ ok: true, view: courseView({ course, quizzes, lectureOf: () => undefined }), tutorRunning: running }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, view: courseView({ course, quizzes, lectureOf: (id) => (id === 'l1' ? lecture : undefined) }), tutorRunning: running }) }
   })
 })
 afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -67,6 +73,28 @@ const $ = (from: HTMLElement, selector: string): HTMLElement => { const el = fro
 const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() })
 const options = (from: HTMLElement): HTMLElement[] => [...from.querySelectorAll<HTMLElement>('.dt2-choice')]
 const settle = (ms = 250): Promise<void> => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
+
+describe('下课以后', () => {
+  it('没找到对应讲解的知识点照实说，旁边能补讲；讲过的照样点得回去', async () => {
+    Element.prototype.scrollTo = (() => {}) as never
+    const part = (n: number, more: object = {}) => ({ v: 1 as const, id: `s${n}`, sessionId: 'a--l1', seq: n, kind: 'lesson' as const, title: `第 ${n} 段`, steps: [{ say: '看' }], covers: [n], createdAt: at, ...more })
+    lecture = { lecture: { v: 1, sessionId: 'a--l1', topic: '生产可能性', locale: 'zh', createdAt: at, finishedAt: at, heardTo: 2, cursor: { segmentId: 's2', step: 0 } }, segments: [part(1), part(2, { last: true })] }
+    course = { ...BASE, basics: [], rounds: [{ ...ROUND, answers: [null] }], confirmedAt: at, startOn: '2026-12-24', open: 'l1', plan: { ...PLAN, lessons: [{ ...lesson('l1', '生产可能性'), points: ['两个方向：各代表什么', '图上的点：说明什么', '整条线移动：为什么'] }, lesson('l2', '导数', 2)] } }
+    const it = await board()
+    // 小测还没做，打开就停在这一节的白板上；先回到课程页
+    await act(async () => { showRoute() })
+    if (!it.querySelector('.dt2-points')) await press($(it, '[data-dt2-lesson="l1"]'))
+    const rows = [...it.querySelectorAll<HTMLElement>('.dt2-points > li')]
+    expect(rows.map((row) => [row.dataset.point, row.querySelector('small')!.textContent])).toEqual([['heard', '讲过了'], ['heard', '讲过了'], ['unfound', '没找到对应讲解']])
+    expect(rows.map((row) => row.querySelector('button')!.textContent)).toEqual(['回到这里', '回到这里', '补讲'])
+    expect($(it, '.dt2-legend').textContent).toContain('没找到对应讲解')
+    await press($(it, '[data-dt2-make-up="3"]'))
+    await settle(50)
+    expect(posts.filter(({ path }) => /lesson|question/.test(path))).toEqual([{ path: '/lesson', body: { lessonId: 'l1' } },
+      { path: '/diagnostic-tutor/lecture/question', body: { sessionId: 'a--l1', text: '这一节的第 3 个知识点「整条线移动」，我没找到是在哪一段讲的。请给我补讲一下。', known: true, point: 3 } }])
+    expect(getCourse()).toMatchObject({ lesson: 'l1', tab: 'board', question: null, point: null })
+  })
+})
 
 describe('摸底', () => {
   it('一次只问一题；选、自己写、交给导师都行，答完才一起交', async () => {

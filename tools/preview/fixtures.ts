@@ -1,4 +1,5 @@
 /** 预览用的假数据：几个学过的主题、一堂示范课、一份诊断到各个阶段的样子。 */
+import { LOST_SAY } from '../../src/model/lecture/pointing.js'
 import { BOARDS } from './boards.js'
 import { deriveGoalView } from '../../src/model/derive.js'
 import type { GoalView } from '../../src/model/derive.js'
@@ -50,6 +51,8 @@ export function lecture(kind: string): LectureView {
     case 'empty': return { lecture: { ...base, createdAt: ago(0.012) }, segments: [] }
     case 'ready': return { lecture: base, segments: [segment(first!, 1)] }
     case 'mid': return { lecture: { ...base, cursor: at('seg-1', 4) }, segments: [segment(first!, 1)] }
+    // 这一步的画面没画出来
+    case 'lost': { const part = segment(first!, 1); return { lecture: { ...base, cursor: at('seg-1', 3) }, segments: [{ ...part, lost: [3], steps: part.steps.map((step, i) => (i === 3 ? { say: LOST_SAY.zh } : step)) }] } }
     case 'ask': return { lecture: { ...base, cursor: at('seg-1', 6) }, segments: [segment(first!, 1)] }
     case 'answer': return { lecture: { ...base, cursor: at('seg-2', 1) }, segments: [segment(first!, 1, { reply: '每个数都要在总线上来回一趟', repliedAfter: 1 }), segment(ANSWER as Part, 2, { anchor: 'seg-1:6' }), segment(second!, 3)] }
     case 'plot': return { lecture: { ...base, cursor: at('seg-2', 4) }, segments: [segment(first!, 1, { reply: null, repliedAfter: 1 }), segment(second!, 2)] }

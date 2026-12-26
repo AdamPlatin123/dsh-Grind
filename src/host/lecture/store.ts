@@ -88,7 +88,7 @@ export class LectureStore {
   /** 学习者打开了提前备的那一节：从现在起算开课。 */
   opened(sessionId: string, topic: string): Promise<LectureView> { return this.#patchLecture(sessionId, { early: undefined, topic, createdAt: new Date().toISOString() }) }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
       const table = this.domain.table('segments')
@@ -96,10 +96,12 @@ export class LectureStore {
       const discarded = input.replan ? progressOf(before).ahead : []
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = (before.segments.at(-1)?.seq ?? 0) + 1
-      const { asked, question } = input.kind === 'answer' ? before.lecture : {}
+      const { asked, question, point } = input.kind === 'answer' ? before.lecture : {}
+      // 补讲的是第几个知识点，由程序记着，不靠导师再标一遍
+      const covers = [...new Set([...(input.covers ?? []), ...(point ? [point] : [])])]
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
-        ...(input.covers?.length ? { covers: [...new Set(input.covers)] } : {}),
+        ...(covers.length ? { covers } : {}), ...(input.lost?.length ? { lost: input.lost } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
@@ -107,7 +109,7 @@ export class LectureStore {
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}),
       }
       await table.put(segmentKey(sessionId, segment.id), segment)
-      if (asked || question) await this.domain.table('lectures').put(sessionId, { ...before.lecture, asked: undefined, question: undefined })
+      if (asked || question || point) await this.domain.table('lectures').put(sessionId, { ...before.lecture, asked: undefined, question: undefined, point: undefined })
       return { segment, view: this.need(sessionId), discarded: discarded.map(({ id }) => id) }
     })
   }
@@ -129,11 +131,13 @@ export class LectureStore {
     })
   }
 
-  setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
+  async setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
     const { lecture, segments } = this.need(sessionId)
     const segment = segments.find((s) => s.id === cursor.segmentId)
     if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
     const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : cursor.step === segment.steps.length - 1 ? segment.seq : segment.seq - 1)
+    // 补讲听到了最后一步才算听过；备好了没播、听一半就走的都不算
+    if (segment.kind === 'answer' && segment.covers && !segment.heard && cursor.step === segment.steps.length - 1) await this.#patchSegment(sessionId, segment.id, () => ({ heard: true }))
     return this.#patchLecture(sessionId, { cursor, heardTo }).then((view) =>
       (atEnd(view) && view.lecture.finishedAt === undefined ? this.#patchLecture(sessionId, { finishedAt: new Date().toISOString() }) : view))
   }
@@ -141,7 +145,7 @@ export class LectureStore {
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
 
   /** 学习者刚圈着哪一处、问了什么。没有就清掉，免得把上一个问题的算到这一个头上。 */
-  setAsked(sessionId: string, asked: Circled | undefined, question?: string): Promise<LectureView> { return this.#patchLecture(sessionId, { asked, question }) }
+  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number): Promise<LectureView> { return this.#patchLecture(sessionId, { asked, question, point }) }
 
   /** 学习者自己讲了一遍。上一遍导师还没听完，就当是重讲，换成这一遍。 */
   tell(sessionId: string, lines: ToldLine[]): Promise<LectureView> {

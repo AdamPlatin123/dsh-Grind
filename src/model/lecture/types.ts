@@ -161,6 +161,10 @@ export interface Segment {
   steps: Step[]
   /** 这一段讲到了这节课的第几个知识点，从 1 数起。 */
   covers?: number[] | undefined
+  /** 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画。 */
+  lost?: number[] | undefined
+  /** 这份 `answer` 是补讲某个知识点的，已经听完了。 */
+  heard?: boolean | undefined
   /** 整堂课到这一段结束。 */
   last?: boolean | undefined
   /** 学习者的提问改变了安排，这一段还没讲就作废了。 */
@@ -224,6 +228,8 @@ export interface Lecture {
   asked?: Circled | undefined
   /** 刚问的那句话，导师还没在白板上回答。 */
   question?: string | undefined
+  /** 刚请导师补讲第几个知识点，导师还没在白板上回答。 */
+  point?: number | undefined
   /** 学习者还没打开这一节，先请导师把第一段备好。打开以后就去掉。 */
   early?: boolean | undefined
   /** 学习者自己讲过的几遍，最新的在最后。 */

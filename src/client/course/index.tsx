@@ -32,7 +32,7 @@ export interface CourseBoardProps {
 
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
   const copy = useCourseText()
-  const { tab, part, question, busy, error, declined } = useCourse()
+  const { tab, part, question, point, busy, error, declined } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
   // 题已经做过了，讲完就去看下一节
@@ -49,7 +49,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
           results: Object.fromEntries(lesson.pauses.map(({ id, result }) => [id, result])), left: lesson.check && !lesson.check.done ? lesson.check.items.length - lesson.check.answered : 0,
           busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
         }}
-        look={part} ask={question} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
+        look={part} ask={question} askPoint={point} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
         tune={{ body: <Ways course={view.course} /> }} learn={waysOf(view.course).learn} points={lesson.points}
       />
     </div>

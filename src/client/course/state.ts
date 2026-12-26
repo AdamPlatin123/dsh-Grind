@@ -32,6 +32,8 @@ export interface CourseState {
   readonly part: string | null
   /** 带着这句话去白板上问导师。 */
   readonly question: string | null
+  /** 这句话是请导师补讲第几个知识点。 */
+  readonly point: number | null
   /** 在看小抄。 */
   readonly notes: boolean
   /** 在看考点那一页；摊开的是哪一摞；还没交上去的，挑了哪几摞。 */
@@ -48,7 +50,7 @@ export interface CourseState {
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -177,7 +179,7 @@ export const nudge = (): Promise<boolean> => act('/nudge')
 
 /* ------------------------------------------------------------- 上课和小测 */
 
-export const showRoute = (): void => patch({ lesson: null, error: null, question: null, notes: false, piles: false })
+export const showRoute = (): void => patch({ lesson: null, error: null, question: null, point: null, notes: false, piles: false })
 export const showNotes = (): void => patch({ lesson: null, error: null, notes: true, piles: false })
 export const pickStop = (picked: string): void => patch({ picked })
 export const showList = (listed: boolean): void => patch({ listed })
@@ -196,10 +198,15 @@ export const answerQuiz = (lessonId: string, no: number, index: number, choice: 
 
 /** 去白板上问这一题；没有白板的测试就在对话里问，返回 false。 */
 export async function askAbout(lesson: LessonView, text: string): Promise<'board' | 'chat' | null> {
-  if (lesson.kind === 'lesson' && lesson.at) { patch({ tab: 'board', question: text }); return 'board' }
+  if (lesson.kind === 'lesson' && lesson.at) { patch({ tab: 'board', question: text, point: null }); return 'board' }
   return await act('/ask', { request: text }) ? 'chat' : null
 }
-export const questionSent = (): void => patch({ question: null })
+/** 整节放完了，有一点找不到在哪讲的：打开白板，请导师当场补讲，讲完还停在这一节。 */
+export async function makeUp(lesson: LessonView, point: number, text: string): Promise<void> {
+  await openLesson(lesson)
+  if (state.lesson === lesson.id && state.error === null) patch({ question: text, point })
+}
+export const questionSent = (): void => patch({ question: null, point: null })
 
 /** 测试用。 */
 export function resetCourseForTests(next: Partial<CourseState> = {}): void {

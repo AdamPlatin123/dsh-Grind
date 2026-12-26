@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { COURSE_PREFIX } from '../src/host/course/http.js'
 import { STUDY_PREFIX } from '../src/host/http-study.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
+import { courseView } from '../src/model/course/guide.js'
 import { dayDate, lessonKey, localDay, splitKey, waysOf } from '../src/model/course/types.js'
 import type { CourseView, PlanLesson } from '../src/model/course/types.js'
 import { tidyUnits, unitsOf } from '../src/model/course/units.js'
@@ -285,6 +286,78 @@ describe('单元和知识点', () => {
     await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: items[0]!.options.indexOf('1') })
     await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 1, choice: items[1]!.options.indexOf('4') })
     expect((await marks()).lessons[0]!.marks.map(({ asked, right, missed }) => [asked, right, missed])).toEqual([[1, 0, true], [1, 1, false]])
+  })
+})
+
+describe('下课以后找得到每个知识点', () => {
+  /** 一节课三个知识点，导师只标了前两个。 */
+  const three = async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    await it.use(it.a, 'course_plan', { note: '一节', lessons: [{ ...lesson('生产可能性'), points: ['两个方向', '图上的点', '整条线移动'] }, lesson('导数', 2)] })
+    await it.post('/plan/confirm', { rev: 1, today: '2026-12-24' })
+    await it.post('/lesson', { lessonId: 'l1' })
+    const board = { sessionId: lessonKey('a', 'l1') }
+    const first = async () => (await it.call(`${COURSE_PREFIX}/state?sessionId=a`)).body.view as CourseView
+    const segments = async () => ((await it.call(`${LECTURE_PREFIX}/state?sessionId=${board.sessionId}`)).body.view as { segments: { id: string; covers?: number[] }[] }).segments
+    const hear = (segmentId: string, step = 1) => it.call(`${LECTURE_PREFIX}/cursor`, { ...board, cursor: { segmentId, step } })
+    const teach = (more: object) => it.use(it.a, 'whiteboard_teach', { ...TEACH, ...more })
+    await teach({ covers: [1], last: false })
+    return { ...it, board, segments, hear, teach, marks: async () => (await first()).lessons[0]!.marks, note: async () => (await first()).lessons[0]! }
+  }
+  const part = (id: string) => ({ steps: [{ say: '看这里', do: { type: 'write', id, text: '往外移' } }, { say: '就这样' }] })
+
+  it('最后一段还有没标到的，退回一次说清是哪几个；第二次照收', async () => {
+    const it = await three()
+    await expect(it.teach({ ...part('m'), covers: [2] })).rejects.toThrow('points no part covers: 3) 整条线移动')
+    expect(await it.teach({ ...part('m'), covers: [2] })).toMatchObject({ ok: true })
+  })
+  it('整节放完，没标到的说找不到，不算听过；补讲听完才算，还能点回去', async () => {
+    const it = await three()
+    await it.teach({ ...part('m'), covers: [2] }).catch(() => undefined)
+    await it.teach({ ...part('m'), covers: [2] })
+    const [one, two] = await it.segments()
+    await it.hear(one!.id)
+    expect((await it.marks())[2]).toEqual({ heard: false, asked: 0, right: 0, missed: false })
+    await it.hear(two!.id)
+    expect(await it.note()).toMatchObject({ taught: true, marks: [{ heard: true, part: one!.id }, { heard: true, part: two!.id }, { heard: false, unfound: true }] })
+    expect((await it.sees(it.a)).text).toContain('no part covers: "整条线移动"')
+
+    await it.call(`${LECTURE_PREFIX}/question`, { ...it.board, text: '请补讲第 3 个', known: true, point: 3 })
+    // 导师忘了标是第几个，程序记着
+    await it.use(it.a, 'whiteboard_teach', { kind: 'answer', title: '线为什么会移动', ...part('x') })
+    const extra = (await it.segments()).at(-1)!
+    expect(extra.covers).toEqual([3])
+    await it.call(`${LECTURE_PREFIX}/anchor`, { ...it.board, segmentId: extra.id, anchor: `${two!.id}:1` })
+    await it.hear(extra.id, 0)
+    expect((await it.marks())[2]).toMatchObject({ unfound: true })
+    await it.hear(extra.id)
+    expect((await it.marks())[2]).toMatchObject({ heard: true, part: extra.id })
+    expect((await it.marks())[2]).not.toHaveProperty('unfound')
+    expect((await it.note()).pauses).toEqual([])
+  })
+  it('以前的课整节都没标过，照旧算听过', () => {
+    const at = '2026-12-24T01:00:00.000Z'
+    const old = { v: 1 as const, sessionId: 'a', kind: 'review' as const, topic: '极限', locale: 'zh' as const, createdAt: at, rounds: [], lastLesson: 1, confirmedAt: at, plan: { rev: 1, note: '', by: 'tutor' as const, lessons: [{ id: 'l1', ...lesson('极限'), points: ['甲', '乙'] }] } }
+    const lecture = { lecture: { v: 1 as const, sessionId: 'a--l1', topic: '极限', locale: 'zh' as const, createdAt: at, finishedAt: at, cursor: { segmentId: 's1', step: 0 } }, segments: [{ v: 1 as const, id: 's1', sessionId: 'a--l1', seq: 1, kind: 'lesson' as const, title: '极限', steps: [{ say: '看' }], last: true, createdAt: at }] }
+    expect(courseView({ course: old, quizzes: [], lectureOf: () => lecture }).lessons[0]!.marks.map(({ heard, unfound }) => [heard, unfound])).toEqual([[true, undefined], [true, undefined]])
+  })
+})
+
+describe('考前复习', () => {
+  it('不先认定学过：照学生说的来，换了基础，导师看到的就不一样', async () => {
+    const seen = async (answer: string): Promise<string> => {
+      const it = await start()
+      await it.use(it.a, 'course_ask', QUESTIONS)
+      await it.post('/basics', { answers: [{ question: '什么时候考？', answer: '明天' }, { question: '现在是什么感觉？', answer }] })
+      return (await it.sees(it.a)).text
+    }
+    const [fresh, rusty] = [await seen('没学过，第一次接触'), await seen('学过，大部分忘光了')]
+    expect(fresh).toContain('现在是什么感觉？ → 没学过，第一次接触')
+    expect(rusty).toContain('现在是什么感觉？ → 学过，大部分忘光了')
+    for (const text of [fresh, rusty]) { expect(text).not.toContain('has seen this before'); expect(text).toContain('Never learned it: teach the first step like to anybody new') }
   })
 })
 

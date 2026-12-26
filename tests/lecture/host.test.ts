@@ -230,7 +230,7 @@ describe('宿主端', () => {
     await expect(teach(bad)).rejects.toThrow(/nothing was shown/)
     expect(store.view('sess-1')!.segments).toEqual([])
     expect(await teach(bad)).toMatchObject({ ok: true, droppedActions: [2] })
-    expect(store.view('sess-1')!.segments[0]!.steps[1]).toEqual({ say: '圈' })
+    expect(store.view('sess-1')!.segments[0]).toMatchObject({ steps: [{ say: '写' }, { say: '圈' }], lost: [1] })
   })
   it('弱模型把嵌套内容写成 JSON 字符串，也能读懂', async () => {
     const { call, teach } = await host()

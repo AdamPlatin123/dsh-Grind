@@ -2,7 +2,7 @@
  * 讲课的工具 `whiteboard_teach`：收下一小段课，检查通过才上板。找图片的在 `pictures-tool.ts`，听学习者讲的在 `listen-tool.ts`。
  *
  * - 只给正在上课的会话，普通对话和复习考试里看不到它。
- * - 写错了就退回，说清每一处怎么改；同一会话连着两次改不对，第三次去掉画不出来的动作，话照讲。
+ * - 写错了就退回，说清每一处怎么改；同一会话连着两次改不对，第三次去掉画不出来的动作，不靠画面的话照讲。
  * - 这里不执行模型写的任何代码：动作只有固定几种，画面全部由程序画。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -88,6 +88,8 @@ export interface TeachRoute {
   hint(sessionId: string): string
   /** 学习者选的讲法和学法。没说就是 undefined。 */
   ways?(sessionId: string): { way: string | undefined; learn: string | undefined }
+  /** 排课时说好这块白板要讲的几个知识点。 */
+  points?(board: string): readonly string[]
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
@@ -124,27 +126,28 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const onBoard = elementsOf(before.segments)
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, ...(inCourse ? course.ways?.(sessionId) : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: before.segments })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: before.segments })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
         let dropped: number[] = []
+        let lost: number[] = []
         if (issues.length + talk.length > 0) {
           if (tries < STRICT_TRIES) throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
-          ;({ steps, dropped } = salvage(input))
+          ;({ steps, dropped, lost } = salvage(input))
         }
         if (inCourse && course.named) steps = course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
-        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })
+        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
           ...(segment.correction ? { correction: true } : {}),
-          ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown; their spoken lines were kept.' } : {}),
+          ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>

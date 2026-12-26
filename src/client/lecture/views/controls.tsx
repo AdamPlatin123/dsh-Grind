@@ -30,6 +30,10 @@ export interface ControlsProps {
   readonly onSound: () => void
   readonly onAsk: (text: string) => Promise<void>
   readonly onMore: () => void
+  /** 这一步少了画面，还没补上。 */
+  readonly lost?: boolean
+  /** 请导师重画。没有导师在的地方不给。 */
+  readonly onRedraw?: (() => void) | undefined
   /** 打开旁边的对话。右侧栏里没有这一栏，就不给。 */
   readonly onChat?: (() => void) | undefined
   /** 试听课讲到举手这一步：让「举手提问」亮一下。 */
@@ -130,7 +134,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, onChat, handStep, pen, shared = false } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
@@ -190,6 +194,8 @@ export function Controls(props: ControlsProps): ReactNode {
             : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}</p>
         </div>
       )}
+      {/* 照实说，不让人以为是自己漏看了 */}
+      {lost && !asking && phase !== 'done' && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
       {asking && question === 'typing' && !circling && met.length > 0 && (
         <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}>{word}</button>)}</p>
       )}

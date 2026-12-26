@@ -33,7 +33,10 @@ export interface CourseFacts {
   readonly lectureOf: (lessonId: string) => LectureView | undefined
 }
 
-/** 每个知识点讲没讲过、考得怎么样。讲到哪一段由导师标，标漏了的，整节讲完就算都讲过。 */
+/**
+ * 每个知识点讲没讲过、考得怎么样。讲到哪一段由导师标，下课后补讲的由程序标。
+ * 整节放完了还没有哪一段标着它，就是「没找到」，不算听过。以前的课整节都没标过，看不出漏了谁，照旧算都听过。
+ */
 function marksOf(lesson: PlanLesson, taught: boolean, lecture: LectureView | undefined, quizzes: readonly Quiz[]): PointView[] {
   const { current } = lecture ? progressOf(lecture) : { current: undefined }
   const cursor = lecture?.lecture.cursor
@@ -41,12 +44,17 @@ function marksOf(lesson: PlanLesson, taught: boolean, lecture: LectureView | und
   const over = ({ id, steps }: LectureView['segments'][number]): boolean => id !== current?.id || (cursor?.segmentId === id && cursor.step >= steps.length - 1)
   const answers = quizzes.flatMap(({ questions, answers: given }) => given.map((choice, i) => ({ point: questions[i]?.point, right: choice === questions[i]?.right })))
   const all = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
+  const extra = lecture?.segments.filter(({ kind, heard }) => kind === 'answer' && heard) ?? []
+  const marked = all.some(({ covers }) => covers?.length)
   return lesson.points.map((_, i) => {
     const about = all.filter(({ covers }) => covers?.includes(i + 1))
     const parts = about.filter((segment) => reached.includes(segment))
+    const later = extra.find(({ covers }) => covers?.includes(i + 1))
+    const part = parts[0] ?? later
+    const unfound = taught && marked && about.length === 0 && !later
     const mine = answers.filter(({ point }) => point === i + 1)
     return {
-      heard: taught || parts.some(over) || about.some(({ seq }) => seq <= (lecture?.lecture.heardTo ?? 0)), ...(parts[0] ? { part: parts[0].id } : {}),
+      heard: (taught && !unfound) || later !== undefined || parts.some(over) || about.some(({ seq }) => seq <= (lecture?.lecture.heardTo ?? 0)), ...(part ? { part: part.id } : {}), ...(unfound ? { unfound } : {}),
       asked: mine.length, right: mine.filter(({ right }) => right).length, missed: mine.at(-1)?.right === false,
     }
   })
@@ -128,7 +136,7 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
 }
 
 const KINDS = {
-  review: 'exam review (the learner has seen this before and is short of time)',
+  review: 'exam review (short of time; this says nothing about whether they ever learned it, so go by what they told you below)',
   long: 'long-term self-study (build it up properly, over many days)',
   short: 'understand it quickly (in one sitting)',
 } as const
@@ -176,7 +184,8 @@ function lessonLine(lesson: LessonView, startOn: string | undefined): string {
     (right === undefined || chosen === right ? [] : [`${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])})`])) ?? []
   const result = quiz && quiz.answered > 0 ? `; quiz: ${quiz.correct} of ${quiz.answered} answered correctly${missed.length ? `, missed ${missed.join('; ')}` : ''}` : ''
   const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed)
-  const content = lesson.started ? (weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : '') : `${ask ? `; question: ${JSON.stringify(ask)}` : ''}${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
+  const lost = lesson.points.filter((_, i) => lesson.marks[i]?.unfound)
+  const content = lesson.started ? `${weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : ''}${lost.length ? `; no part covers: ${lost.map((point) => JSON.stringify(point)).join(', ')}` : ''}` : `${ask ? `; question: ${JSON.stringify(ask)}` : ''}${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
   const stuck = pauses.filter((pause) => pause.result !== 'right').slice(-4).map(({ what }) => JSON.stringify(what))
   return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(en ? `${title} (${en})` : title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${from}${content}${result}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
 }
@@ -210,7 +219,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   if (coming) lines.push(`Lesson to prepare ahead: ${lessonBrief(coming)}`)
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
   lines.push(`Open lesson: ${lessonBrief(open)}`)
-  const parts = lecture?.segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped) ?? []
+  const parts = lecture?.segments.filter(({ kind, dropped, covers }) => (kind === 'lesson' || covers !== undefined) && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
   if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)
   const testing = course.checking?.lessonId === open.id ? course.checking.pauses.flatMap((id) => open.pauses.find((pause) => pause.id === id) ?? []) : undefined

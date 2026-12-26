@@ -9,8 +9,8 @@ import { Line } from '../ui/words.js'
 import { useCourseText } from './text.js'
 
 export type StopState = 'done' | 'now' | 'todo'
-export type PointState = 'none' | 'heard' | 'right' | 'missed'
-export const pointState = ({ heard, asked, missed }: PointView): PointState => (asked > 0 ? (missed ? 'missed' : 'right') : heard ? 'heard' : 'none')
+export type PointState = 'none' | 'heard' | 'right' | 'missed' | 'unfound'
+export const pointState = ({ heard, asked, missed, unfound }: PointView): PointState => (asked > 0 ? (missed ? 'missed' : 'right') : unfound ? 'unfound' : heard ? 'heard' : 'none')
 
 export interface Stop { readonly lesson: LessonView; readonly no: number; readonly state: StopState; readonly today: boolean }
 

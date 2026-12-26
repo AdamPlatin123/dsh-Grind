@@ -29,5 +29,6 @@ export const SCENE_STYLES = `
 .dt2-wb-scene-block[data-look="bright"] .dt2-wb-scene-body { stroke-width: 4; }
 .dt2-wb-scene-open { fill: var(--mine); fill-opacity: 0; stroke: none; cursor: pointer; } .dt2-wb-scene-open:is(:hover, :focus-visible) { fill-opacity: 0.32; outline: none; }
 .dt2-wb-scene-word rect { fill: var(--dt2-fill); } .dt2-wb-figure .dt2-wb-scene-word text { fill: var(--dt2-on-fill); } .dt2-wb-figure .dt2-wb-scene-word .dt2-wb-scene-note { opacity: 0.92; } .dt2-wb-scene-leader { fill: none; stroke: var(--dt2-fill); stroke-width: 2.4; stroke-linecap: round; }
+.dt2-wb-lost { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 4px 2px; color: var(--dt2-coral-ink); font-size: 13px; } .dt2-wb-lost > .dt2-chip { min-height: 32px; padding: 0 12px; border-radius: 99px; }
 .dt2-wb-wonder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 4px 2px; color: var(--dt2-muted); font-size: 13px; } .dt2-wb-wonder > .dt2-chip { min-height: 32px; padding: 0 12px; border-radius: 99px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 13px; } .dt2-wb-wonder > .dt2-chip:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); color: var(--dt2-amber-ink); }
 `

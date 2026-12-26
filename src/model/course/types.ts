@@ -144,6 +144,8 @@ export interface PointView {
   right: number
   /** 最近一次考它，没答对。 */
   missed: boolean
+  /** 整节放完了，却没有哪一段标着讲过它：可能漏讲，也可能只是漏标。照实说找不到，不算听过。 */
+  unfound?: boolean | undefined
 }
 /** 停下来的一处，后来考过没有：最近一次考它的题全对才算答对。 */
 export interface PauseView extends Pause { readonly result?: 'right' | 'missed' | undefined }
