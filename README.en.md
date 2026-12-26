@@ -166,7 +166,7 @@ Those two come next, and then a proper release.
 ## Join in
 
 - **Something felt off?** [Send feedback](../../issues/new/choose). The most useful things to hear are where you got stuck, and whether the tutor went too shallow or too deep.
-- **Want to change the code?** See [Development](docs/development.md) (in Chinese).
+- **Want to change the code?** Start with [Contributing](CONTRIBUTING.en.md). Changes that are written but not yet released are listed under "未发布" in the [changelog](CHANGELOG.md) (in Chinese).
 
 If this is how you think learning should feel, a ⭐ helps other people find it.
 

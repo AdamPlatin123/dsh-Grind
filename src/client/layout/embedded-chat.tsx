@@ -1,4 +1,4 @@
-/** 主面板右边：把宿主当前会话的对话原样嵌进来（照 spikes/embedded-chat 的结论）。 */
+/** 主面板右边：把宿主当前会话的对话原样嵌进来。 */
 import type { FactoryLocalComponentPropsOf, PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'

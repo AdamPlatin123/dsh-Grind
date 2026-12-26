@@ -61,4 +61,4 @@ See [the development guide](docs/development.md) for more scenarios. Use a mock 
 
 ## Before opening a PR
 
-Describe the problem, the change, how to reproduce it, the commands you ran, results and gaps. **UI changes require screenshots**, ideally before and after. **Disclose AI assistance** with code or documentation, including the tool and its role. Read every change yourself and personally run the affected code and tests. For documentation, preview and check it yourself. Confirm that you have the right to contribute all submitted material.
+Describe the problem, the change, how to reproduce it, the commands you ran, results and gaps. **UI changes require screenshots**, ideally before and after. Whether or not you used AI, read every change yourself and personally run the affected code and tests. For documentation, preview and check it yourself. Confirm that you have the right to contribute all submitted material.
