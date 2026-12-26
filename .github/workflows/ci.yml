@@ -51,6 +51,7 @@ jobs:
       # 路径的写法各个系统不一样：真的读一份 PDF，光看代码看不出来
       - name: Read a real PDF on this system
         if: runner.os != 'Linux'
+        shell: bash
         run: |
           pnpm exec tsdown
           pnpm exec vitest run tests/book/shelf.test.ts

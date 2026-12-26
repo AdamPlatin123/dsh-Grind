@@ -147,8 +147,8 @@ describe('接口', () => {
 })
 
 const READER = new URL('../../lib/book-reader.js', import.meta.url)
-/** 要先编译过才有读书的线程。 */
-describe.skipIf(!existsSync(fileURLToPath(READER)))('真的读一份 PDF', () => {
+/** 要先编译过才有读书的线程。自动检查里一定编译过，没有就该报错，不能悄悄跳过。 */
+describe.skipIf(!process.env.CI && !existsSync(fileURLToPath(READER)))('真的读一份 PDF', () => {
   /** 手写一份三页的 PDF，带书签。 */
   const tiny = (): Buffer => {
     const words = ['Chapter 1 Heat', 'Chapter 2 Cooling', 'It cools fast at first.']

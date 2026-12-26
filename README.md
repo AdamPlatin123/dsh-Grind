@@ -9,16 +9,16 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="需要 DeepSeek Harness 0.3.0-rc.2 或更新">
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.0-e8862a" alt="现在是 0.2.0">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.2.1-e8862a" alt="现在是 0.2.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-14203f" alt="代码按 MIT 授权"></a>
 </p>
 
 <p align="center">
-  <a href="#装上试试">装上试试</a> · <a href="docs/guide.md">使用说明</a> · <a href="#更新和卸载">更新和卸载</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="README.en.md">English</a>
+  <a href="#装上试试">装上试试</a> · <a href="docs/guide.md">使用说明</a> · <a href="#更新和卸载">更新和卸载</a> · <a href="#来群里聊聊">交流群</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
-  <img src="docs/readme/hero-zh.webp" width="880" alt="导师在白板上讲咖啡怎么变凉：写字、画曲线、写式子。学生圈住式子里的 70，导师就着 70 回答。">
+  <img src="docs/readme/hero-zh.webp" width="880" alt="导师在白板上讲梯度怎么一层层往回传：画出每一层，再画曲线、写式子。学生圈住式子里的 σ′，导师就着 σ′ 回答。">
 </p>
 
 ## 为什么是一块白板
@@ -50,27 +50,29 @@ Grind 是「磨」的意思。它把那一大段字换成一堂课：导师边�
 
 下课时，板书收起来，只留图和数。你指着图开口讲，导师当自己没学过。讲对的画线，讲错的圈到图上，漏了什么也告诉你。然后换更简单的话，再讲一遍。
 
-<p align="center"><img src="docs/readme/teach-zh.webp" width="820" alt="学生指着曲线开口讲，说最后变成 0 度。导师在图上圈出那一处，写着停在 20 度，因为房间就是 20 度。"></p>
+<p align="center"><img src="docs/readme/teach-zh.webp" width="820" alt="学生指着曲线开口讲，说梯度越来越小是因为前面的层不重要。导师在图上圈出那一处，写着：是每一层都乘了一个不超过 0.25 的数。"></p>
 
 ### 往年卷子，叠成一摞一摞
 
-把往年卷子放进来，每道题剪成一张纸条，按考点叠好。哪一摞高，哪个考点考过的次数就多。先复习哪几摞，你来挑。
+把往年卷子放进来，每道题剪成一张纸条，按考点叠好。哪一摞高，哪个考点考过的次数就多。先复习哪几摞，你来挑。觉得分得不对，跟导师说一句，它会重新叠。
 
 次数是一道一道数出来的。它不猜下次考什么。
 
-<p align="center"><img src="docs/readme/exam-zh.webp" width="820" alt="两张卷子的 22 道题按考点叠成 5 摞，点开一摞能看到每道原题。"></p>
+<p align="center"><img src="docs/readme/exam-zh.webp" width="820" alt="两张《机器学习》期末卷的 22 道题按考点叠成 5 摞。学生说一句，两摞合成一摞；点开能看到每道原题。"></p>
 
 ### 照着你自己的课本讲
 
 拖进 PDF、Word、PPT，或者拍的照片，勾上想学的几章。上课时，书的那一页就摆在白板上，导师在原文上划线。书上的图没看懂，也能圈。
 
-<p align="center"><img src="docs/readme/book-zh.webp" width="820" alt="学生勾了课本第二章，导师把那一页摆上白板划重点。学生圈住书上的图，导师对着图讲。"></p>
+<p align="center"><img src="docs/readme/book-zh.webp" width="820" alt="学生勾了《西方哲学导论》第二章，导师把讲休谟的那一页摆上白板划重点。学生圈住书上的台球图，导师对着图讲。"></p>
 
 ### 图是活的
 
-激光笔能转，灯泡能拧，原子能拽。光拐多大的弯、电流有多大，都是程序按规律算的，不是模型编的。
+向量能拖，切线能滑，激光笔能转，灯泡能拧。箭头落在哪、切线有多陡、光拐多大的弯，都是程序按规律算的，不是模型编的。
 
-<p align="center"><img src="docs/readme/live-zh.webp" width="820" alt="拖动激光笔，光从折射变成全反射；拧下灯泡，另一个也灭了，换成并联又亮了；点开水分子的电子和夹角。"></p>
+讲到一半冒出个问题，点一下就能问，导师直接在图上演给你看。
+
+<p align="center"><img src="docs/readme/live-zh.webp" width="820" alt="拖动向量 u，让 2u + v 落到 (3, 2)；拖着切线，找到导数是 0 的地方；问一句「火灭了呢？」，柏拉图洞穴里的影子就没了。"></p>
 
 ## 从一句话到一门课
 
@@ -120,7 +122,7 @@ Grind 是「磨」的意思。它把那一大段字换成一堂课：导师边�
 大约两分钟，不用写命令。
 
 1. **看版本**。[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（下面简称 DSH）要 `0.3.0-rc.2` 或更新。Mac 上点左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」能看到。
-2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.0.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
+2. **下载安装包**。到 [Releases](../../releases) 下载最新的 `dsh-grind-0.2.1.tgz`，**不要解压**。它比 `2.0.0-beta.4` 新，别看数字小。
 3. **复制它的路径**。Mac 上在访达里选中文件，按 `Option + Command + C`。
 4. **装上**。DSH 左栏点「插件」›「添加插件」，把路径粘进去，点「安装」。安装要联网。
 5. **启用**。装好后点「立即启用」，过几秒左栏会多出一个「学习」，点它就进来了。
@@ -182,7 +184,7 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 <summary><b>Windows 和 Linux 能用吗？</b></summary>
 <br>
 
-照理能，但目前只在 Mac 上用过。你在别的电脑上装了，不管行不行，都请[告诉我们](../../issues/new/choose)。
+Windows 上有人在用。0.2.0 和更早的版本在 Windows 上放不进教材和卷子，请换成 0.2.1。从头到尾上完一门课，目前只在 Mac 上试过。Linux 照理也能用，还没听说有人试过。不管行不行，都请[告诉我们](../../issues/new/choose)。
 </details>
 
 <details>
@@ -196,7 +198,7 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 
 ## 已经知道的问题
 
-- 只在 Mac 上试过，Windows 和 Linux 没试过。你要是用这些，装不装得上都请告诉我。
+- 从头到尾上完一门课，只在 Mac 上试过。你要是用 Windows 或 Linux，碰到怪事请截张图告诉我。
 - 课本、卷子、圈一下、换你来讲这些功能，只用我自己编的课本和卷子、还有假导师走过，没用真课本、真卷子和真导师试过。碰到怪事很正常，请告诉我。
 - 请模型认扫描件和照片，还没用真的模型试过。先拿一两页试试，再放整本。
 - 表和图的数对不上，程序会退回去让导师改。但导师嘴里说的数、题目里的数，程序还查不了。看到对不上的，请截张图给我。
@@ -217,6 +219,16 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 
 带一张截图最好。截图前看一眼左栏，别把不想给人看的对话名字截进去。
 
+## 来群里聊聊
+
+微信群「DSH-Grind」，用 Grind 的人和做 Grind 的人都在。装不上、哪里没看懂、想要什么功能，或者想晒一晒自己上的课，都可以来说。
+
+<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind」的二维码，2027 年 1 月 2 日前有效"></p>
+
+微信的群二维码 7 天换一次，这张在 **2027 年 1 月 2 日前**有效。扫不进去就[说一声](../../issues/new/choose)，我换张新的。
+
+讲错了、点不动这类毛病，最好还是[写一条反馈](../../issues/new/choose)，群里的消息容易被冲走。
+
 ## 更新和卸载
 
 - **更新**：在「插件」页先卸载旧的，再照上面装新的，然后**把 DSH 完全退出再打开**（Mac 上按 `Command + Q`），不然看到的还是旧界面。学过的课都还在。0.1、0.2 开头的都比 `2.0.0-beta.4` 新，别看数字小。
@@ -225,6 +237,11 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 <details>
 <summary><b>最近几版改了什么</b></summary>
 <br>
+
+**0.2.1**
+
+- **Windows 上放得进教材和卷子了**。以前每一份都说「文件可能坏了」，PDF、Word、PPT 和照片都一样，文件其实没坏。
+- **没放进去，会说清是谁的问题**：文件坏了、太大没读完，还是 Grind 自己的毛病。
 
 **0.2.0**
 
