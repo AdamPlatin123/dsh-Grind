@@ -89,6 +89,14 @@ export class CourseStore {
     return [...this.domain.table('quizzes').entries()].flatMap(([, quiz]) => (quiz.sessionId === sessionId ? [quiz] : []))
   }
 
+  /** 整门课真的删掉，连同小测。课最后删，中途断了下次还找得到。 */
+  erase(sessionId: string): Promise<void> {
+    return this.#write(async () => {
+      await this.domain.table('quizzes').deleteMany([...this.domain.table('quizzes').entries()].flatMap(([key, quiz]) => (quiz.sessionId === sessionId ? [key] : [])))
+      await this.domain.table('courses').delete(sessionId)
+    })
+  }
+
   view(sessionId: string): CourseView | undefined {
     const course = this.domain.table('courses').get(sessionId)
     return course && courseView({ course, quizzes: this.quizzes(sessionId), lectureOf: (id) => this.lectures?.view(lessonKey(sessionId, id)) })

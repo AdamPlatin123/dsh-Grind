@@ -19,7 +19,7 @@ const domainDef = defineDomain({
 
 export interface RecallSides {
   readonly course: CourseStore | undefined
-  /** 主题现在的名字，还有收起来没有。收起来的不问。 */
+  /** 主题现在的名字，还有收起来没有。收起来的、删掉的不问。 */
   readonly topic: (sessionId: string) => StudyTopic | undefined
   readonly onAnswer?: () => void
 }
@@ -33,7 +33,7 @@ export class Recall {
   #planned(): Planned[] {
     const { course, topic } = this.sides
     const cards = this.domain.table('cards')
-    return (course?.sessionIds() ?? []).flatMap((id) => (topic(id)?.away ? [] : planRecall(course!.quizzes(id), (key) => cards.get(key))))
+    return (course?.sessionIds() ?? []).flatMap((id) => (topic(id)?.away || topic(id)?.deletedAt ? [] : planRecall(course!.quizzes(id), (key) => cards.get(key))))
   }
 
   view(today = localDay()): RecallView {
@@ -45,6 +45,12 @@ export class Recall {
       return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options }
     })
     return { today, cards, coming: comingUp(planned, today) }
+  }
+
+  /** 课真的删掉了，这些题的安排也不留。 */
+  async forget(sessionId: string): Promise<void> {
+    const cards = this.domain.table('cards')
+    await cards.deleteMany([...cards.entries()].flatMap(([key, card]) => (card.sessionId === sessionId ? [key] : [])))
   }
 
   /** 今天没到时候、或者已经答过的，不再算一次。 */

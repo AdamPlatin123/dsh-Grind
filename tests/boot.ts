@@ -54,7 +54,7 @@ export async function boot(options: { dir?: string; broken?: string } = {}) {
   await ctx.plugin(plugin)
 
   const agent = async (id: string) => {
-    const it = { id, status: 'idle', session: { id }, followup: vi.fn(), steer: vi.fn() }
+    const it = { id, status: 'idle', session: { id }, followup: vi.fn(), steer: vi.fn(), cancel: vi.fn() }
     await ctx.agents.register(it as unknown as Agent)
     return it
   }

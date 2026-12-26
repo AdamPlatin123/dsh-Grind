@@ -13,7 +13,7 @@ export function ReturnButton({ uiSession, onReturn }: { readonly uiSession: unkn
   const sessionId = useCurrentSessionId(uiSession)
   const topic = useStudy().topics[sessionId ?? '']
   useEffect(() => { if (sessionId && topic === undefined) void loadTopic(sessionId) }, [sessionId, topic])
-  if (!topic) return null
+  if (!topic || topic.deletedAt) return null
   return (
     <div className="dt2-return" data-dt2-root="return">
       <style>{UI_STYLES}</style>

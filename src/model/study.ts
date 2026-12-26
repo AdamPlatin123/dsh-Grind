@@ -23,6 +23,8 @@ export const StudyRecordSchema = z.object({
   v: z.literal(1), sessionId: z.string().regex(SAFE_KEY), mode: StudyModeSchema, openedAt: z.string(),
   /** 学习者自己起的名字；没有就用当时说的那句。 */
   title: z.string().min(1).max(120).optional(), pinned: z.boolean().optional(), away: z.boolean().optional(),
+  /** 学习者什么时候删掉的。删掉的先留着，过了 `KEEP_DAYS` 天才真的没有。 */
+  deletedAt: z.string().optional(),
 })
 export type StudyRecord = z.infer<typeof StudyRecordSchema>
 
@@ -52,6 +54,8 @@ export interface StudyTopic {
   readonly pinned?: boolean
   /** 收起来了：不摆在主页外面，什么都没删。 */
   readonly away?: boolean
+  /** 删掉了：只在「最近删除」里看得到，导师也不再管它。 */
+  readonly deletedAt?: string
   readonly background?: string
   readonly locale: Locale
   readonly mode: StudyMode
@@ -75,11 +79,11 @@ function summarizeCourse({ course, phase, lessons, next }: CourseView): CourseSu
 export const ArrangeSchema = z.object({ title: z.string().trim().min(1).max(120).nullable().optional(), pinned: z.boolean().optional(), away: z.boolean().optional() })
 export type Arrange = z.infer<typeof ArrangeSchema>
 
-/** 套上学习者自己的整理：名字、置顶、收起来。 */
-export function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'pinned' | 'away'> | undefined): StudyTopic {
-  const { original = topic.title, pinned: _, away: __, ...rest } = topic
+/** 套上学习者自己的整理：名字、置顶、收起来、删掉。 */
+export function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'pinned' | 'away' | 'deletedAt'> | undefined): StudyTopic {
+  const { original = topic.title, pinned: _, away: __, deletedAt: ___, ...rest } = topic
   const own = record?.title !== undefined && record.title !== original
-  return { ...rest, title: own ? record.title! : original, ...(own ? { original } : {}), ...(record?.pinned ? { pinned: true } : {}), ...(record?.away ? { away: true } : {}) }
+  return { ...rest, title: own ? record.title! : original, ...(own ? { original } : {}), ...(record?.pinned ? { pinned: true } : {}), ...(record?.away ? { away: true } : {}), ...(record?.deletedAt ? { deletedAt: record.deletedAt } : {}) }
 }
 
 export function summarizeTopic(input: {

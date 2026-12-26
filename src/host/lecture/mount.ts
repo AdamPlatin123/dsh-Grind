@@ -34,8 +34,7 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
       wake: (key, text) => {
         const { sessionId, lessonId } = splitKey(key)
         if (lessonId !== undefined && course) return course.wake(sessionId, text)
-        void study.enter(sessionId, 'teach')
-        return wake(ctx, sessionId, text, study.active(sessionId) === 'teach')
+        return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, study.active(sessionId) === 'teach'))
       },
     }),
   })]

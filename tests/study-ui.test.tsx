@@ -51,6 +51,8 @@ beforeEach(() => {
         reply = { status: 200, body: { ok: true, topic: server[id] ?? null } }
       }
       if (path === 'study/arrange') { const { sessionId: _, ...change } = body; server[id] = { ...server[id]!, ...change }; reply = { status: 200, body: { ok: true, topic: server[id] } } }
+      if ((path === 'study/remove' && !answers[path]) || path === 'study/restore') { const { deletedAt: _, ...known } = server[id]!; server[id] = path === 'study/remove' ? { ...known, deletedAt: new Date().toISOString() } : known; reply = { status: 200, body: { ok: true, topic: server[id] } } }
+      if (path === 'study/erase') { delete server[id]; reply = { status: 200, body: { ok: true, topic: null } } }
       if (path === 'lecture/start' && !answers[path]) server[id] = topic(id, String(body.topic), { teach: { ready: false, finished: false } })
       if (path === 'course/start' && !answers[path]) server[id] = topic(id, String(body.topic), { mode: 'course', teach: null, course: { kind: body.kind as 'short', phase: 'asking', total: 0, done: 0 } })
       if (path === 'api/start') server[id] = topic(id, String(body.goal), { mode: 'review', teach: null, review: { phase: 'intake', answered: 0, pending: false } })
@@ -222,6 +224,41 @@ describe('home page', () => {
     await press($(home, '[data-dt2-kind="away"]'))
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).not.toBeNull()
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
+  })
+
+  it('asks before deleting, can undo it, and erases for good only from the recently deleted ones', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    const rows = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((row) => row.dataset.dt2Topic!).sort()
+    const askFor = async (id: string): Promise<void> => {
+      await press($($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, '[aria-haspopup="menu"]'))
+      await press($(home, '[data-dt2-do="trash"]'))
+    }
+    await askFor('a')
+    expect($(home, '[role="alertdialog"]').textContent).toContain('删除「导数」？')
+    await press($(home, '[data-dt2-action="remove-no"]'))
+    expect(posts).toEqual([])
+    // 没存成：如实说，还在原处
+    answers['study/remove'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
+    await askFor('a')
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    expect($(home, '[role="alertdialog"] [role="alert"]').textContent).toBe('没有删成，请再试一次。')
+    expect(rows()).toEqual(['a', 'b'])
+    delete answers['study/remove']
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    expect(rows()).toEqual(['b'])
+    expect($(home, '[data-dt2-latest]').dataset.dt2Latest).toBe('b')
+    await press($(home, '[data-dt2-action="undo-remove"]'))
+    expect(rows()).toEqual(['a', 'b'])
+    await askFor('a')
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    await press($(home, '[data-dt2-kind="gone"]'))
+    expect($(home, '[data-dt2-gone="a"]').textContent).toContain('还留 30 天')
+    await press($(home, '[data-dt2-action="erase"]'))
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    expect(home.querySelector('[data-dt2-gone]')).toBeNull()
+    expect(home.querySelector('.dt2-removed')).toBeNull()
+    expect(posts.map(({ path, body }) => `${path} ${String(body.sessionId)}`)).toEqual(['study/remove a', 'study/remove a', 'study/restore a', 'study/remove a', 'study/erase a'])
   })
 
   it('says so when the topics cannot be read, and still lets the learner start one', async () => {

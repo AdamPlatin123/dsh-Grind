@@ -1,4 +1,4 @@
-/** 主页和模式开关用的接口：列出学过的主题、每天学了多少、读一个主题、打开主题或切换模式、整理主题。 */
+/** 主页和模式开关用的接口：列出学过的主题、每天学了多少、读一个主题、打开主题或切换模式、整理主题、删掉和放回来。 */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
@@ -41,7 +41,10 @@ export function createStudyHandler(study: Study, recall?: Recall): ReturnType<ty
   return guarded(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
-    if (route === 'GET /topics') return send(res, 200, { ok: true, topics: study.topics() })
+    if (route === 'GET /topics') {
+      await study.sweep()
+      return send(res, 200, { ok: true, topics: study.topics() })
+    }
     if (route === 'GET /activity') return send(res, 200, { ok: true, ...study.activity() })
     if (route === 'GET /recall') return send(res, 200, { ok: true, ...(recall?.view() ?? { today: localDay(), cards: [], coming: [] }) })
     if (route === 'POST /recall') {
@@ -59,7 +62,7 @@ export function createStudyHandler(study: Study, recall?: Recall): ReturnType<ty
       const parsed = Open.safeParse(await readBody(req))
       if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, mode?}')
       const { sessionId, mode = study.mode(sessionId) } = parsed.data
-      if (!mode || !study.has(sessionId, mode)) return fail(res, 404, 'not-found', 'this conversation has nothing to open in that mode')
+      if (!mode || study.gone(sessionId) || !study.has(sessionId, mode)) return fail(res, 404, 'not-found', 'this conversation has nothing to open in that mode')
       await study.enter(sessionId, mode)
       return send(res, 200, { ok: true, topic: study.topic(sessionId) ?? null })
     }
@@ -70,6 +73,16 @@ export function createStudyHandler(study: Study, recall?: Recall): ReturnType<ty
       if (!study.topic(sessionId)) return fail(res, 404, 'not-found', 'this conversation is not a topic')
       await study.arrange(sessionId, change)
       return send(res, 200, { ok: true, topic: study.topic(sessionId) })
+    }
+    if (route === 'POST /remove' || route === 'POST /restore' || route === 'POST /erase') {
+      const parsed = Session.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId}')
+      const { sessionId } = parsed.data
+      if (!study.topic(sessionId)) return fail(res, 404, 'not-found', 'this conversation is not a topic')
+      if (route !== 'POST /remove' && !study.gone(sessionId)) return fail(res, 409, 'conflict', 'this topic is not deleted')
+      const how = route === 'POST /remove' ? 'remove' : route === 'POST /restore' ? 'restore' : 'erase'
+      try { await study[how](sessionId) } catch { return fail(res, 500, 'internal', 'the change could not be saved') }
+      return send(res, 200, { ok: true, topic: study.topic(sessionId) ?? null })
     }
     fail(res, 404, 'not-found', 'no such route')
   })

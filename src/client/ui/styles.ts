@@ -91,6 +91,7 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-btn-accent:disabled { box-shadow: none; }
 .dt2-btn-quiet { background: transparent; color: var(--dt2-muted); }
 .dt2-btn-quiet:hover:not(:disabled) { background: var(--dt2-hover); color: var(--dt2-text); }
+.dt2-btn-danger { background: color-mix(in srgb, var(--dt2-red) 11%, transparent); color: var(--dt2-red); font-weight: 600; } .dt2-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dt2-red) 18%, transparent); }
 .dt2-btn-lg { min-height: 44px; padding: 0 22px; border-radius: 14px; font-size: 15px; }
 .dt2-btn-icon { width: 34px; padding: 0; }
 .dt2-btn-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; color: var(--dt2-accent-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }

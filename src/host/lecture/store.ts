@@ -48,6 +48,16 @@ export class LectureStore {
   /** 单独的一堂课，不含一门课里的各节。 */
   sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id).filter((id) => splitKey(id).lessonId === undefined) }
 
+  /** 这个对话里的白板课都真的删掉，一门课里的每一节也算。 */
+  erase(sessionId: string): Promise<void> {
+    const own = (key: string): boolean => splitKey(key).sessionId === sessionId
+    return this.#write(async () => {
+      const { segments, lectures } = { segments: this.domain.table('segments'), lectures: this.domain.table('lectures') }
+      await segments.deleteMany([...segments.entries()].flatMap(([key, segment]) => (own(segment.sessionId) ? [key] : [])))
+      await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
+    })
+  }
+
   view(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
     if (!lecture) return undefined

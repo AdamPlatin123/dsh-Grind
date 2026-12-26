@@ -84,6 +84,7 @@ export async function apply(ctx: Context): Promise<void> {
   const activity = await open(ACTIVITY_DOMAIN, 'Daily activity is not recorded.', () => openActivity(facility, (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the daily activity: ${String(error)}`)))
   const study = await open<Study>(STUDY_DOMAIN_NAME, 'Plugin loaded inert.', () => openStudy(facility, {
     tutor: store, lecture, course, activity, running,
+    stop: (sessionId) => ctx.get('agents')?.get(sessionId as never)?.cancel({ kind: 'user' }), forget: async (sessionId) => { await recall?.forget(sessionId) },
     onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
   }))
   if (!study) return
@@ -93,7 +94,7 @@ export async function apply(ctx: Context): Promise<void> {
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course),
-    wake: (sessionId, text) => { void study.enter(sessionId, 'course'); return wakeLecturer(ctx, sessionId, text, coursing(sessionId)) },
+    wake: (sessionId, text) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, coursing(sessionId))),
     onAnswer: (count) => activity?.add('answers', count),
   }
 
@@ -109,9 +110,8 @@ export async function apply(ctx: Context): Promise<void> {
       store,
       tutorRunning: running,
       prompt: (sessionId, text) => {
-        // 学习者在哪一边做了事，就进入哪种模式
-        if (sessionId) void study.enter(sessionId, 'review')
-        return promptSession(ctx, sessionId, text)
+        const go = (): ReturnType<typeof promptSession> => promptSession(ctx, sessionId, text)
+        return sessionId ? study.during(sessionId, 'review', go) : go()
       },
     }))
     if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, course: side, onStudied: (what) => activity?.add(what) }))

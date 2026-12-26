@@ -26,6 +26,8 @@ export interface CourseBoardProps {
   readonly onChat?: (() => void) | undefined
   readonly onSample?: (() => void) | undefined
   readonly onHome: () => void
+  /** 摆在课程页课表底下的东西。 */
+  readonly foot?: ReactNode
 }
 
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
@@ -55,7 +57,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
 }
 
 export function CourseBoard(props: CourseBoardProps): ReactNode {
-  const { sessionId, signal, onChat, onHome } = props
+  const { sessionId, signal, onChat, onHome, foot } = props
   const copy = useCourseText()
   const state = useCourse()
   const { reply, loadFailed } = state
@@ -77,7 +79,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
     if (state.piles && view.course.exam?.topics) return <Piles view={view} />
-    return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} />
+    return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} foot={foot} />
   }
   return (
     <div className="dt2-course" data-dt2-root="course" data-dt2-session={sessionId}>

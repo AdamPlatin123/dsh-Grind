@@ -20,6 +20,8 @@ const domainDef = defineDomain({
   tables: { days: domainTable<string, DayRecord>(DayRecord) },
 })
 
+export interface Past { readonly at: string; readonly what: 'steps' | 'answers'; readonly count: number }
+
 export class Activity {
   #queue: Promise<unknown> = Promise.resolve()
   constructor(private readonly domain: Domain<typeof domainDef>, private readonly onSaveError: (error: unknown) => void = () => {}) {}
@@ -35,8 +37,21 @@ export class Activity {
     }).catch(this.onSaveError)
   }
 
+  /** 旧记录要删掉以前，把从它倒推出来的日子记下来：课删了，学过的日子还在。 */
+  keep(past: readonly Past[]): Promise<void> {
+    const kept = this.#queue.then(async () => {
+      const table = this.domain.table('days')
+      for (const day of this.days(past)) {
+        const before = table.get(day.date)
+        if (before?.steps !== day.steps || before.answers !== day.answers) await table.put(day.date, { v: 1, ...day })
+      }
+    })
+    this.#queue = kept.catch(() => undefined)
+    return kept
+  }
+
   /** `past` 是旧记录里留下的时间：哪天听过、答过。 */
-  days(past: readonly { readonly at: string; readonly what: 'steps' | 'answers'; readonly count: number }[]): ActivityDay[] {
+  days(past: readonly Past[]): ActivityDay[] {
     const old = new Map<string, { steps: number; answers: number }>()
     for (const { at, what, count } of past) {
       const date = localDay(new Date(at))

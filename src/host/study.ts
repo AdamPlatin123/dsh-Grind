@@ -3,15 +3,17 @@
  *
  * - 几套规则互相矛盾，所以导师同一时间只拿到一套规则和工具，由 `active()` 决定。
  * - 切换时导师可能正忙。那一轮还按原来的规则做完，下一轮才换，免得备了一半的课或判了一半的题作废。
- * - 哪边都没有记录的对话没有模式，就是普通对话。
+ * - 哪边都没有记录的对话没有模式，就是普通对话。删掉的主题也一样，直到学习者把它放回来。
  */
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
+import { localDay } from '../model/course/types.js'
 import { isDone } from '../model/done.js'
+import { daysKept } from '../model/kept.js'
 import { arranged, StudyRecordSchema, summarizeTopic } from '../model/study.js'
 import type { ActivityDay, Arrange, StudyMode, StudyRecord, StudyTopic } from '../model/study.js'
-import type { Activity } from './activity.js'
+import type { Activity, Past } from './activity.js'
 import type { CourseStore } from './course/store.js'
 import type { LectureStore } from './lecture/store.js'
 import type { DtutorStore } from './store.js'
@@ -37,6 +39,10 @@ export interface StudySides {
   readonly course?: CourseStore | undefined
   readonly activity?: Activity | undefined
   readonly running: (sessionId: string) => boolean
+  /** 让导师停下手头的事。删掉主题时用，免得还在为它备课。 */
+  readonly stop?: (sessionId: string) => void
+  /** 真的删掉时，别处为它记的东西也一起删。 */
+  readonly forget?: (sessionId: string) => Promise<void>
   readonly onSaveError?: (error: unknown) => void
 }
 
@@ -58,7 +64,11 @@ export class Study {
   }
 
   /** 学习者选的模式。合并以前的旧记录没有选过，有哪边就是哪边。 */
-  mode(sessionId: string): StudyMode | undefined {
+  mode(sessionId: string): StudyMode | undefined { return this.gone(sessionId) ? undefined : this.#modeOf(sessionId) }
+  /** 学习者删掉了，还没到真的没有的那一天。 */
+  gone(sessionId: string): boolean { return this.#records.get(sessionId)?.deletedAt !== undefined }
+
+  #modeOf(sessionId: string): StudyMode | undefined {
     const chosen = this.#records.get(sessionId)?.mode
     if (chosen && this.has(sessionId, chosen)) return chosen
     return (['course', 'teach', 'review'] as const).find((mode) => this.has(sessionId, mode))
@@ -83,6 +93,13 @@ export class Study {
     await this.#save(record)
   }
 
+  /** 学习者在哪一边做了事，就进入哪种模式，再去叫导师。主题已经删掉、别处还开着旧页面的，不叫。 */
+  during<T>(sessionId: string, mode: StudyMode, call: () => T): T | { readonly prompted: false; readonly reason: string } {
+    if (this.gone(sessionId)) return { prompted: false, reason: 'deleted' }
+    void this.enter(sessionId, mode)
+    return call()
+  }
+
   async #save(record: StudyRecord): Promise<void> {
     try {
       await this.domain.table('sessions').put(record.sessionId, record)
@@ -93,22 +110,65 @@ export class Study {
 
   /** 置顶、改名、收起来。不算学过一次，排在哪里不变。 */
   async arrange(sessionId: string, { title, pinned, away }: Arrange): Promise<void> {
-    const topic = this.topic(sessionId)
-    if (!topic) return
-    const before: StudyRecord = this.#records.get(sessionId) ?? { v: 1, sessionId, mode: topic.mode, openedAt: topic.lastAt }
+    const before = this.#recordOf(sessionId)
+    if (!before) return
     const next = { title: title === null ? undefined : title ?? before.title, pinned: pinned ?? before.pinned, away: away ?? before.away }
     const record: StudyRecord = {
       v: 1, sessionId, mode: before.mode, openedAt: before.openedAt,
-      ...(next.title === undefined ? {} : { title: next.title }), ...(next.pinned ? { pinned: true } : {}), ...(next.away ? { away: true } : {}),
+      ...(next.title === undefined ? {} : { title: next.title }), ...(next.pinned ? { pinned: true } : {}), ...(next.away ? { away: true } : {}), ...(before.deletedAt ? { deletedAt: before.deletedAt } : {}),
     }
     this.#records.set(sessionId, record)
     await this.#save(record)
+  }
+  #recordOf(sessionId: string): StudyRecord | undefined {
+    const topic = this.topic(sessionId)
+    return topic && (this.#records.get(sessionId) ?? { v: 1, sessionId, mode: topic.mode, openedAt: topic.lastAt })
+  }
+
+  /* --------------------------------------------------------- 删掉、放回来 */
+
+  /** 删掉：记录先都留着，只是哪里都不再用它。没存成就当没删，如实报出去。 */
+  async remove(sessionId: string): Promise<void> {
+    const before = this.#recordOf(sessionId)
+    if (!before || before.deletedAt) return
+    const teaching = this.active(sessionId) !== undefined
+    await this.#put({ ...before, deletedAt: new Date().toISOString() })
+    this.#busyWith.delete(sessionId)
+    if (teaching && this.sides.running(sessionId)) this.sides.stop?.(sessionId)
+  }
+  async restore(sessionId: string): Promise<void> {
+    const { deletedAt, ...before } = this.#records.get(sessionId) ?? {}
+    if (deletedAt !== undefined) await this.#put(before as StudyRecord)
+  }
+  async #put(record: StudyRecord): Promise<void> {
+    await this.domain.table('sessions').put(record.sessionId, record)
+    this.#records.set(record.sessionId, record)
+  }
+
+  /** 真的删掉，找不回来了。只删学习者已经删掉的；这个对话的记录最后删，中途断了下次接着删。 */
+  async erase(sessionId: string): Promise<void> {
+    if (!this.gone(sessionId)) return
+    const { tutor, lecture, course, activity, forget } = this.sides
+    await activity?.keep(this.#past().past)
+    await forget?.(sessionId)
+    await lecture?.erase(sessionId)
+    await course?.erase(sessionId)
+    await tutor.erase(sessionId)
+    await this.domain.table('sessions').delete(sessionId)
+    this.#records.delete(sessionId)
+  }
+  /** 到了日子的，真的删掉。一个没删成不碍着别的，下次再来。 */
+  async sweep(now = Date.now()): Promise<void> {
+    for (const [id, { deletedAt }] of [...this.#records]) {
+      if (deletedAt === undefined || daysKept(deletedAt, now) > 0) continue
+      try { await this.erase(id) } catch (error) { this.sides.onSaveError?.(error) }
+    }
   }
 
   turnEnded(sessionId: string): void { this.#busyWith.delete(sessionId) }
 
   topic(sessionId: string): StudyTopic | undefined {
-    const mode = this.mode(sessionId)
+    const mode = this.#modeOf(sessionId)
     const record = this.#records.get(sessionId)
     const topic = mode && summarizeTopic({
       sessionId, mode, record,
@@ -118,7 +178,7 @@ export class Study {
     return topic && arranged(topic, record)
   }
 
-  /** 学过的全部主题，最近的在前。 */
+  /** 学过的全部主题，最近的在前。删掉还没到日子的也在，带着 `deletedAt`。 */
   topics(): StudyTopic[] {
     const ids = new Set([...(this.sides.lecture?.sessionIds() ?? []), ...this.sides.tutor.linkedSessionIds(), ...(this.sides.course?.sessionIds() ?? [])])
     return [...ids].flatMap((id) => this.topic(id) ?? []).sort((a, b) => b.lastAt.localeCompare(a.lastAt))
@@ -126,8 +186,16 @@ export class Study {
 
   /** 每天学了多少，还有第一次来学是什么时候。 */
   activity(): { days: ActivityDay[]; firstAt: string | null } {
-    const { tutor, lecture, course, activity } = this.sides
-    const past: { at: string; what: 'steps' | 'answers'; count: number }[] = []
+    const { past, starts } = this.#past()
+    const days = this.sides.activity?.days(past) ?? []
+    const [first, day] = [starts.sort()[0], days[0]?.date]
+    // 最早学的那门删掉了，就从最早有记录的那天算
+    return { days, firstAt: day !== undefined && (first === undefined || day < localDay(new Date(first))) ? new Date(`${day}T12:00`).toISOString() : first ?? null }
+  }
+  /** 从旧记录里倒推：哪天听过、答过，还有每个主题是什么时候开始的。 */
+  #past(): { past: Past[]; starts: string[] } {
+    const { tutor, lecture, course } = this.sides
+    const past: Past[] = []
     const starts: string[] = []
     for (const id of lecture?.sessionIds() ?? []) {
       const view = lecture?.view(id)
@@ -146,7 +214,7 @@ export class Study {
       for (const { answer } of goal.probes) if (answer) past.push({ at: answer.at, what: 'answers', count: 1 })
     }
     for (const id of course?.sessionIds() ?? []) starts.push(course!.need(id).course.createdAt)
-    return { days: activity?.days(past) ?? [], firstAt: starts.sort()[0] ?? null }
+    return { past, starts }
   }
 }
 

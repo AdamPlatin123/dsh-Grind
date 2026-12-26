@@ -46,6 +46,8 @@ export interface StudyState {
   readonly failed: boolean
   /** 每天学了多少，还有第一次来学是什么时候。null 是还没读过。 */
   readonly activity: { readonly days: readonly ActivityDay[]; readonly firstAt: string | null } | null
+  /** 刚删掉的那个主题，底下留一条能撤销。 */
+  readonly removed: string | null
   /** 点了还没开过的那种模式：先看它的开始表单，导师不受影响。 */
   readonly peek: { readonly sessionId: string; readonly mode: StudyMode } | null
   readonly draft: Draft
@@ -59,7 +61,7 @@ export interface StudyState {
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
-  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null,
+  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null,
 }
 
 let state = INITIAL
@@ -80,6 +82,7 @@ export function useStudy(): StudyState {
 }
 /** 这个对话现在该显示哪一边；还没读到或是普通对话时没有。 */
 export function shownMode({ topics, peek }: StudyState, sessionId: string): StudyMode | undefined {
+  if (topics[sessionId]?.deletedAt) return undefined
   return peek?.sessionId === sessionId ? peek.mode : topics[sessionId]?.mode
 }
 
@@ -164,6 +167,18 @@ export async function arrangeTopic(sessionId: string, change: Arrange): Promise<
   putTopic(sessionId, { ...rest, ...(title === original ? {} : { original }), title, pinned: change.pinned ?? topic.pinned ?? false, away: change.away ?? topic.away ?? false })
   try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics() }
 }
+
+/** 删掉、放回来、彻底删掉。这几样要等真的存好了才算数，没存成返回 false。 */
+async function settle(sessionId: string, how: 'remove' | 'restore' | 'erase'): Promise<boolean> {
+  writes += 1
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic | null }>(`/${how}`, { sessionId }, 'study')).topic) } catch { await loadTopics(); return false }
+  patch({ removed: how === 'remove' ? sessionId : state.removed === sessionId ? null : state.removed })
+  return true
+}
+export const removeTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'remove')
+export const restoreTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'restore')
+export const eraseTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'erase')
+export const forgetRemoved = (): void => patch({ removed: null })
 
 /** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
 export function openTopic(sessionId: string, to: Stop = 'route'): void {

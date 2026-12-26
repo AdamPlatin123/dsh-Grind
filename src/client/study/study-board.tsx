@@ -8,6 +8,7 @@ import { STYLES as LECTURE_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { BoardView } from '../views/board.js'
 import type { BoardViewProps } from '../views/board.js'
+import { GoneBoard, RemoveHere } from './remove.js'
 import { continueAs, goHome, loadTopic, openSample, showChat, shownMode, topicStarted, useStudy } from './state.js'
 
 export interface StudyBoardProps extends BoardViewProps {
@@ -22,10 +23,11 @@ export function StudyBoard({ lectureSignal, ...props }: StudyBoardProps): ReactN
   const api = useMemo(() => (sessionId ? httpApi(sessionId) : undefined), [sessionId])
   useEffect(() => { if (sessionId && topic === undefined) void loadTopic(sessionId) }, [sessionId, topic])
 
+  if (topic?.deletedAt) return <GoneBoard topic={topic} />
   const mode = sessionId ? shownMode(study, sessionId) : undefined
   // 右侧栏的旁边就是对话，也没有地方放试听课
   const beside = props.variant === 'embedded' ? { onChat: showChat, onSample: openSample } : {}
-  if (sessionId && mode === 'course') return <CourseBoard key={sessionId} sessionId={sessionId} signal={lectureSignal} onHome={goHome} {...beside} />
+  if (sessionId && mode === 'course') return <CourseBoard key={sessionId} sessionId={sessionId} signal={lectureSignal} onHome={goHome} foot={topic && props.variant === 'embedded' && <RemoveHere topic={topic} />} {...beside} />
   if (!sessionId || !api || mode !== 'teach') return <BoardView {...props} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={sessionId}>

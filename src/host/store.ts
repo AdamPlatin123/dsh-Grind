@@ -19,6 +19,7 @@ import type { GoalView } from '../model/derive.js'
 import {
   applyMapOperations, checkBlueprintRevision, prepareBlueprint, prepareDiagnosisEnd, prepareJudgment, StoreError, validateAskAgainstView,
 } from './store-ops.js'
+import { eraseGoal } from './erase-goal.js'
 import type { AskInput, CreateBlueprintInput, EditBlueprintInput, JudgeInput, MapOp, TutorBlueprintAttempt } from './store-ops.js'
 
 export { StoreError } from './store-ops.js'
@@ -57,6 +58,7 @@ export class DtutorStore {
 
   get name(): string { return this.domain.name }
   close(): Promise<void> { return this.domain.close() }
+  erase(sessionId: string): Promise<void> { return this.withWrite(() => eraseGoal(this.domain, sessionId)) }
 
   private withWrite<T>(task: () => Promise<T>): Promise<T> {
     const run = this.writeChain.then(task, task)

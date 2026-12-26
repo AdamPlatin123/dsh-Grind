@@ -30,8 +30,14 @@ const zh = {
   topicPlaceholders: { short: '想弄懂什么？比如：CPU 是怎么从内存里取数据的', long: '想学会什么？比如：从零开始学 Python', review: '要考什么？比如：明天考高数，极限和导数' } satisfies Record<CourseKind, string>,
   more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
   startFailed: '没有开始成功，写好的内容还在，请再试一次。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
-  pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
-  pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
+  pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的', gone: '最近删除' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
+  pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来、删除', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
+  removing: {
+    here: '删除这门课', ask: (title: string) => `删除「${title}」？`, note: (mode: StudyMode) => `${mode === 'course' ? '每节课、课后笔记和小测' : mode === 'teach' ? '这堂课和板书' : '答过的题和学习路线'}都会删掉。30 天内能在主页的「最近删除」里放回来。`,
+    askForever: (title: string) => `彻底删掉「${title}」？`, foreverNote: '删了就再也找不回来。', yes: '删除', yesForever: '彻底删掉', foreverOf: (title: string) => `彻底删掉「${title}」`, no: '先留着', failed: '没有删成，请再试一次。',
+    done: (title: string) => `删掉了「${title}」`, undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。DSH 左栏里的对话不会跟着删。', empty: '这里没有别的了。',
+    goneBoard: (title: string, days: number) => `「${title}」已经删掉了，还能放回来，留 ${days} 天。`,
+  },
   subjects: {
     math: '数学', stats: '概率统计', ai: '人工智能', code: '编程', hardware: '计算机', network: '网络', engineering: '工程',
     physics: '物理', astronomy: '天文', chemistry: '化学', biology: '生物', medicine: '医学', geography: '地理', psychology: '心理学',
@@ -73,8 +79,14 @@ const en: StudyCopy = {
   topicPlaceholders: { short: 'What do you want to understand? e.g. how a CPU reads data from memory', long: 'What do you want to learn? e.g. Python from scratch', review: 'What is the exam about? e.g. calculus tomorrow: limits and derivatives' },
   more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
   startFailed: 'That did not start. Your text is still here, so please try again.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
-  pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
-  pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename or put away', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
+  pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away', gone: 'Recently deleted' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
+  pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename, put away or delete', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
+  removing: {
+    here: 'Delete this course', ask: (title) => `Delete “${title}”?`, note: (mode) => `This deletes ${mode === 'course' ? 'its lessons, notes and quizzes' : mode === 'teach' ? 'the lesson and its board' : 'your answers and the route'}. For 30 days you can put it back from “Recently deleted” on the home page.`,
+    askForever: (title) => `Delete “${title}” for good?`, foreverNote: 'There is no way to get it back.', yes: 'Delete', yesForever: 'Delete for good', foreverOf: (title) => `Delete ${title} for good`, no: 'Keep it', failed: 'That was not deleted. Please try again.',
+    done: (title) => `Deleted “${title}”`, undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. The chats in the DSH sidebar are not deleted.', empty: 'Nothing else here.',
+    goneBoard: (title, days) => `“${title}” was deleted. You can still put it back for ${days === 1 ? '1 day' : `${days} days`}.`,
+  },
   subjects: {
     math: 'Math', stats: 'Statistics', ai: 'Artificial intelligence', code: 'Programming', hardware: 'Computers', network: 'Networks', engineering: 'Engineering',
     physics: 'Physics', astronomy: 'Astronomy', chemistry: 'Chemistry', biology: 'Biology', medicine: 'Medicine', geography: 'Geography', psychology: 'Psychology',

@@ -205,6 +205,14 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-menu { position: absolute; z-index: 5; right: 4px; top: calc(100% - 4px); display: flex; flex-direction: column; min-width: 148px; padding: 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); animation: dt2-unfold 160ms var(--dt2-out); } .dt2-menu > .dt2-btn { justify-content: flex-start; font-weight: 400; }
 .dt2-binder-all { width: 100%; }
 
+/* 删掉以前问一句；删完底下留一条能撤销；最近删除里一行一个 */
+.dt2-remove-ask { display: flex; flex-direction: column; gap: 6px; width: min(300px, 74vw); box-sizing: border-box; padding: 10px 10px 8px; text-align: left; white-space: normal; } .dt2-remove-ask > b { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; } .dt2-remove-ask > p { margin: 0; font-size: 13px; line-height: 1.6; } .dt2-remove-ask > p:not(.dt2-error) { color: var(--dt2-muted); } .dt2-remove-ask > .dt2-row { margin-top: 6px; }
+.dt2-remove { margin-top: 28px; } .dt2-remove > .dt2-btn { margin-left: -14px; } .dt2-remove > .dt2-remove-ask { width: min(420px, 100%); padding: 16px 18px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-topic-gone { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 10px; min-height: 42px; padding: 4px 4px 4px 12px; } .dt2-topic-gone > .dt2-topic-title { grid-column: 1; color: var(--dt2-muted); } .dt2-topic-gone > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt2-row-ask { position: relative; } .dt2-shelf-note { margin: -4px 0 14px; font-size: 13px; line-height: 1.6; }
+.dt2-removed { position: sticky; z-index: 6; bottom: 20px; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 40px); box-sizing: border-box; margin: 0 auto 20px; padding: 10px 18px; border-radius: 99px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); font-size: 13px; animation: dt2-unfold 200ms var(--dt2-out); } .dt2-removed > svg { flex: none; color: var(--dt2-muted); } .dt2-removed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-removed > .dt2-btn-link { flex: none; }
+.dt2-gone-board { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; padding: 32px; text-align: center; } .dt2-gone-board > p { margin: 0; line-height: 1.7; }
+
 @container dt2-home (max-width: 760px) {
   .dt2-home-body { padding: calc(20px + min(36px, var(--dsh-frame-leading-clearance, 0px))) 20px 56px; gap: 36px; }
   .dt2-today-top { gap: 20px; padding: 0 4px; } .dt2-today-date { font-size: 30px; } .dt2-tutor { height: 210px; } .dt2-bubble blockquote { font-size: 17px; }

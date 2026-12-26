@@ -54,7 +54,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
   }
 }
 
-export function Route({ view, onHome }: { readonly view: CourseView; readonly onHome: () => void }): ReactNode {
+export function Route({ view, onHome, foot }: { readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const locale = useLocale()
   const { reply, busy, error, picked: open, listed: list } = useCourse()
@@ -118,6 +118,7 @@ export function Route({ view, onHome }: { readonly view: CourseView; readonly on
       </div>
       <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} onOpen={pickStop} />
       <Missed lessons={lessons} />
+      {foot}
       </main>
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}

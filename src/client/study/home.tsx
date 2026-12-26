@@ -15,6 +15,7 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { RecallTeaser } from './recall.js'
+import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
 import { nameOf, Shelf } from './shelf.js'
 import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
@@ -124,7 +125,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
     return () => { leftAt = getStudy().place === 'home' ? 0 : el?.scrollTop ?? 0 }
   }, [])
 
-  const known = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
+  const all = (order ?? []).filter(openable).flatMap((id) => topics[id] ?? [])
+  const known = all.filter(({ deletedAt }) => !deletedAt)
   // 收起来的不当成「接着上次」；还有没学完的，就不拿学完的来接着
   const out = known.filter(({ away }) => !away)
   const latest = out.find((topic) => !isDone(topic)) ?? out[0]
@@ -150,11 +152,13 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         <RecallTeaser openable={openable} />
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
         {(order !== null || failed) && <Composer first={known.length === 0} over={over} />}
-        {(known.length > 1 || (known.length > 0 && !latest)) && <Shelf topics={known} />}
+        {/* 只有一门课时上面已经有了；更早的主题没有课程页，要整理只能在这里 */}
+        {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}
         <p className="dt2-home-credit">{copy.artCredit}</p>
       </div>
+      <JustRemoved />
     </div>
   )
 }
