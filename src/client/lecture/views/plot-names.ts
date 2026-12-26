@@ -30,6 +30,9 @@ export function titleName(plot: PlotLayout, text: string, others: readonly Area[
   const at = (x: number, y: number, anchor: 'start' | 'end'): Name => ({ x, y, anchor, area: areaOf(x, y, anchor, text) })
   const first = at(left + 10, top + 14, 'start')
   if (still) return first
+  // 写在下面的时候，不压着横轴那条线
+  const [zero, floor] = [plot.toY(0), bottom - 10]
+  const low = zero <= bottom && zero > bottom - 40 ? zero - 10 : floor
   const cost = ({ area }: Name): number => hits(area, others) * 200 + crossed(plot, area)
-  return [first, at(right - 6, top + 14, 'end'), at(left + 10, bottom - 10, 'start'), at(right - 6, bottom - 10, 'end')].reduce((best, one) => (cost(one) < cost(best) ? one : best))
+  return [first, at(right - 6, top + 14, 'end'), at(left + 10, low, 'start'), at(right - 6, low, 'end')].reduce((best, one) => (cost(one) < cost(best) ? one : best))
 }

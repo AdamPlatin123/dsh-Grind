@@ -13,7 +13,7 @@ import type { Segment } from '../../src/model/lecture/types.js'
 
 const at = '2026-12-26T00:00:00.000Z'
 const part = (seq: number, more: Partial<Segment> = {}): Segment => ({ v: 1, id: `s${seq}`, sessionId: 'a', seq, kind: 'lesson', title: `第 ${seq} 段`, steps: [{ say: '好。' }], createdAt: at, ...more })
-const ASK = part(2, { wonder: ['为什么 (1, 7) 不放在曲线上？'], steps: [{ say: '看图。' }, { say: '哪个点不在线上？', do: { type: 'ask', question: '哪个点不在线上？', options: ['甲', '乙'] } }] })
+const ASK = part(2, { wonder: ['这条线有什么用？', '为什么 (1, 7) 不放在曲线上？'], steps: [{ say: '看图。' }, { say: '哪个点不在线上？', do: { type: 'ask', question: '哪个点不在线上？', options: ['甲', '乙'] } }] })
 
 describe('两段中间', () => {
   let root: Root
@@ -53,7 +53,7 @@ describe('两段中间', () => {
     expect($('[data-dt2-wb-phase]')!.dataset.dt2WbPhase).toBe('playing')
     expect($('.dt2-wb-caption')!.textContent).toContain('第二段讲得长一点')
   })
-  it('题没答完，这一段的问话不列，举手也不列，只列上一段的；答完就列', async () => {
+  it('题没答完，不列会漏答案的问话，举手也不列；问有什么用的、上一段的照列；答完都列', async () => {
     const first = part(1, { wonder: ['学这个有什么用？'] })
     const wonder = (): string => $('[data-dt2-wb-wonder]')?.textContent ?? ''
     await open([first, ASK], { segmentId: 's2', step: 1 })
@@ -61,6 +61,7 @@ describe('两段中间', () => {
     expect(wonder()).toBe('')
     await press('interrupt')
     expect(wonder()).toContain('学这个有什么用？')
+    expect(wonder()).toContain('这条线有什么用？')
     expect(wonder()).not.toContain('(1, 7)')
     await open([first, { ...ASK, reply: '乙' }], { segmentId: 's2', step: 1 })
     expect(wonder()).toContain('(1, 7)')

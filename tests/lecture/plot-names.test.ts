@@ -18,6 +18,7 @@ describe('图上的字不叠在一起', () => {
     const dots = dotRooms(plot, POINTS)
     const title = titleName(plot, NAME, dots)
     expect([hits(title.area, dots), crossed(plot, title.area)]).toEqual([0, 0])
+    expect(title.area.bottom < plot.toY(0) || title.area.top > plot.toY(0)).toBe(true)
     const tracks = tracksOf(POINTS.map((action, beat) => ({ beat, action })) as unknown as Parameters<typeof tracksOf>[0])
     const labels = placeLabels(plot, tracks, {}, [title.area]).map(({ dx, dy, anchor }, i): Area => areaOf(plot.toX(POINTS[i]!.x) + dx, plot.toY(POINTS[i]!.y!) + dy, anchor, `${POINTS[i]!.name}  (${POINTS[i]!.x}, ${POINTS[i]!.y})`))
     expect(labels.map((label) => hits(label, [title.area]))).toEqual(POINTS.map(() => 0))

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace, TutorReaction } from '../../ui/tutor.js'
-import type { Locale } from '../../../model/lecture/types.js'
+import type { Locale, Segment } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { BREATH_MS } from '../playing.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
@@ -134,6 +134,10 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
   )
 }
 
+/** 这一段出了题，还没答。 */
+const owing = ({ reply, steps }: Segment): boolean => reply === undefined && steps.some((step) => step.do?.type === 'ask')
+const PURPOSE = /有什么用|有啥用|good for/i
+
 export function Controls(props: ControlsProps): ReactNode {
   const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false } = props
   const copy = useText()
@@ -143,9 +147,11 @@ export function Controls(props: ControlsProps): ReactNode {
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
   const started = view.active >= 0
-  /** 这一段准备好的几句问话，问过的不再列。这一段还有题没答就先不列它的，免得把答案说出来。 */
+  /** 准备好的几句问话，问过的不再列。这一段还有题没答，就先列上一段的，免得把答案说出来；问「有什么用」的漏不了，照列。 */
   const asked = new Set(view.beats.map(({ segment }) => segment.question))
-  const wonders = (view.beats.findLast(({ segment }, i) => i <= view.active && segment.kind === 'lesson' && (segment.reply !== undefined || !segment.steps.some((step) => step.do?.type === 'ask')))?.segment.wonder ?? []).filter((text) => !asked.has(text))
+  const lessons = view.beats.flatMap(({ segment }, i) => (i <= view.active && segment.kind === 'lesson' ? [segment] : []))
+  const [here, settled] = [lessons.at(-1), lessons.findLast((segment) => !owing(segment))]
+  const wonders = [...new Set([...(settled?.wonder ?? []), ...(here?.wonder ?? []).filter((text) => here === settled || PURPOSE.test(text))])].filter((text) => !asked.has(text))
   /** 这一节的新词。字幕里说到了就能点，点开时先停下来等人看完。 */
   const words = view.beats.findLast(({ segment }) => segment.card)?.segment.card?.words ?? []
   const [picked, setPicked] = useState<string | null>(null)
