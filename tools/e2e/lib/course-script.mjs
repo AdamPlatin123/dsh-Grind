@@ -51,6 +51,11 @@ const routeIn = (state) => [...state.matchAll(/^- l\d+( \[test\])? ("(?:[^"\\]|\
 const tool = (name, args) => ({ kind: 'tool', name, args })
 const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((part) => part?.text ?? '').join('\n') : '')
 
+/** 主题里写着「漏标」的课是给 `gap-walk.mjs` 用的：第一段有一步怎么改都画不出来，第二个知识点一直没标在哪讲的。 */
+const gap = (state, part, covers) => (!state.includes('漏标') ? { ...part, covers } : {
+  ...part, covers: [1], steps: part.steps.map((step, i) => (part === LESSON[0] && i === 3 ? { say: '看这个点，它就是四十二。', do: { type: 'point', target: 'nowhere', x: 1 } } : step)),
+})
+
 /** 看学习者最后一句话、这一轮的工具结果和最新的课程状态，决定这一步。 */
 export function decideCourse(messages, seq) {
   let said = ''
@@ -81,7 +86,7 @@ export function decideCourse(messages, seq) {
   }
   // 学习者还没打开这一节，先把第一段备好
   const early = /prepare lesson (l\d+) before/.exec(next)?.[1]
-  if (early && done.length === 0) return tool('whiteboard_teach', { ...LESSON[0], lesson: early, covers: [1] })
+  if (early && done.length === 0) return tool('whiteboard_teach', { ...gap(state, LESSON[0], [1]), lesson: early })
   if (/Respond to what the learner wrote/.test(next)) return tool('whiteboard_teach', { kind: 'answer', title: '你说的这一点', lesson: open, steps: [{ say: '对，慢就慢在每个数都要来回跑一趟。', do: { type: 'write', id: `own${seq}`, text: '来回一趟，叫一次**往返（round trip）**' } }] })
   if (next.includes('Call whiteboard_listen now')) return tool('whiteboard_listen', listen(state, results.length === 0))
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
@@ -93,7 +98,7 @@ export function decideCourse(messages, seq) {
   if (/Call whiteboard_teach (again )?now/.test(next)) {
     // 两段课轮着用；同一块白板上编号不能重
     const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? LESSON[1] : LESSON[0]
-    return tool('whiteboard_teach', { ...part, lesson: open, covers: part === LESSON[0] ? [1] : [2] })
+    return tool('whiteboard_teach', { ...gap(state, part, part === LESSON[0] ? [1] : [2]), lesson: open })
   }
   return { kind: 'text', text: '好了，去白板上看吧。' }
 }
