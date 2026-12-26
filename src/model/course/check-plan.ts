@@ -10,7 +10,7 @@ const CHINESE = /[\u3400-\u9fff]/
 export function checkPlan(lessons: PlanArgs['lessons'], zh: boolean): string[] {
   const nameless = zh ? lessons.flatMap(({ kind, title, en }, i) => (kind === 'lesson' && !en && CHINESE.test(title) ? [i + 1] : [])) : []
   return [
-    ...(nameless.length > 0 ? [`lesson ${nameless.join(', ')}: "en" is missing. Give the English name of what the lesson teaches`] : []),
+    ...(nameless.length > 0 ? [`lesson ${nameless.join(', ')}: "en" is missing. Give the English name of what the lesson teaches, or use that English as the title when it is what people really say`] : []),
     ...lessons.flatMap(({ kind, title, goal }, i) => (kind === 'test' ? [] : [
       ...(QUESTION.test(title) ? [`lesson ${i + 1}: ${JSON.stringify(title)} is a question. The title is the professional name of what is taught, such as "Markov decision process"; put the question in "ask"`] : []),
       ...(VAGUE.test(goal) ? [`lesson ${i + 1}: the goal ${JSON.stringify(goal)} cannot be seen from outside. Say what they can do afterwards, such as "can say why ..." or "can work out ..."`] : []),

@@ -81,10 +81,10 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   const walks = way !== 'direct' && way !== 'book'
 
   if (first && !card) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
-  // 学习者选的是听到什么术语都带着英文，少一个也不行；一次说完，免得一个一个退
+  // 说中文的术语都带着英文，少一个也不行；本来就说英文的（token）不用配翻译。一次说完，免得一个一个退
   const named = (list: readonly { word: string; en?: string | undefined }[] | undefined, where: string): void => {
     const lost = zh ? (list ?? []).filter(({ word, en }) => !en && /[\u3400-\u9fff]/.test(word)).map(({ word }) => `"${word}"`) : []
-    if (lost.length > 0) tell(0, `${where} need the English name in "en": ${lost.join(', ')}`)
+    if (lost.length > 0) tell(0, `${where} need the English name in "en" (or, when people say the term in English, that English as the \`word\` itself): ${lost.join(', ')}`)
   }
   named(sent?.words, 'the words on the card')
   named(steps.flatMap(({ do: action }) => (action?.type === 'term' ? [action] : [])), '"term" cards')

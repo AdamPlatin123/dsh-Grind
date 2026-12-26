@@ -9,8 +9,8 @@ import type { LessonSheet, Segment } from './types.js'
 
 type Word = LessonSheet['words'][number]
 const bare = (text: string): string => text.replace(/[（(].*$/, '').replace(/\s+/g, '').toLowerCase()
-/** 「折扣因子」和「折扣因子（discount factor）」是同一个词。 */
-const same = (a: string, b: string): boolean => bare(a) === bare(b)
+/** 「折扣因子」和「折扣因子（discount factor）」是同一个词；前面叫「词元 token」、后来改叫「token」的，也是同一个。 */
+const same = (a: Pick<Word, 'word' | 'en'>, b: Pick<Word, 'word' | 'en'>): boolean => bare(a.word) === bare(b.word) || (a.en !== undefined && bare(a.en) === bare(b.word)) || (b.en !== undefined && bare(b.en) === bare(a.word))
 
 /** `segments`：听到过的那几段。`points`：排课时说好要学的几点，导师没写学会了什么就用它。 */
 export function sheetOf(segments: readonly Segment[], points: readonly string[] = []): LessonSheet | undefined {
@@ -22,7 +22,7 @@ export function sheetOf(segments: readonly Segment[], points: readonly string[] 
   const missing = card ? unsaid(card, alive) : []
   const words: Word[] = []
   const add = ({ word, en, def, tex }: Word): void => {
-    const at = words.findIndex((one) => same(one.word, word))
+    const at = words.findIndex((one) => same(one, { word, en }))
     const was = words[at]
     const [name, formula] = [was?.en ?? en, was?.tex ?? tex]
     const next = { ...(was ?? { word, def }), ...(name ? { en: name } : {}), ...(formula ? { tex: formula } : {}) }

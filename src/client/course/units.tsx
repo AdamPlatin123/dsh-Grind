@@ -7,6 +7,7 @@ import type { CourseBook } from '../../model/book/types.js'
 import { lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
+import { englishOf } from '../../model/lecture/sheet.js'
 import type { Unit } from '../../model/course/units.js'
 import { useBookText } from '../book/text.js'
 import { useLocale } from '../text.js'
@@ -78,7 +79,10 @@ function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; r
 }
 
 /** 一节课的名字：专业名词，后面跟英文。 */
-export const LessonName = ({ lesson: { title, en } }: { readonly lesson: Pick<LessonView, 'title' | 'en'> }): ReactNode => <span className="dt2-name"><b><Line text={title} /></b>{en && <i lang="en">{en}</i>}</span>
+export const LessonName = ({ lesson: { title, en: also } }: { readonly lesson: Pick<LessonView, 'title' | 'en'> }): ReactNode => {
+  const en = englishOf({ word: title, en: also })
+  return <span className="dt2-name"><b><Line text={title} /></b>{en && <i lang="en">{en}</i>}</span>
+}
 
 export interface UnitsProps {
   readonly exam?: CourseExam | undefined

@@ -108,4 +108,13 @@ const LIVE = [
   ], 3),
 ]
 
-export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }
+/** 名字照大家平时叫的写：token 就写 token，说中文的才带英文名。 */
+const NAMES = [
+  board('模型一次读多长', [
+    { say: '模型不是一个字一个字地读，它读的是一小块一小块。', do: { type: 'write', id: 'nm1', text: '「出门记得带伞」→ 出门 / 记得 / 带 / 伞' } },
+    { say: '这样的一小块，叫 token。', do: { type: 'term', id: 'nm2', word: 'token', def: '模型读写文字时的最小单位：可以是一个字、一个词，或者一个词的一部分。' } },
+    { say: '把错的程度一点点改小的办法，叫梯度下降，英文是 gradient descent。', do: { type: 'term', id: 'nm3', word: '梯度下降', en: 'gradient descent', def: '沿着让误差变小最快的方向，一小步一小步地改参数。' } },
+  ]),
+]
+
+export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE, names: NAMES,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }

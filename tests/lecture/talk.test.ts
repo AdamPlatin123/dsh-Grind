@@ -5,6 +5,7 @@ import { LECTURE_PROTOCOL } from '../../src/host/lecture/protocol.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
+import { englishOf, sheetOf } from '../../src/model/lecture/sheet.js'
 import { checkTalk, mentions, unsaid } from '../../src/model/lecture/talk.js'
 import type { TalkInput } from '../../src/model/lecture/talk.js'
 import type { LessonCard, LessonSheet, Segment, Step } from '../../src/model/lecture/types.js'
@@ -70,6 +71,14 @@ describe('讲法的检查', () => {
     expect(check({ last: true })[0]).toMatch(/needs "notes"/)
     expect(check({ zh: true, last: true, notes: { ...notes, words: [{ word: '沉没成本', def: '已经花掉、收不回来的钱。' }] } })[0]).toMatch(/"notes" need the English name.*"沉没成本"/)
     expect(check({ steps: [...open, { say: '选哪个？', do: { type: 'ask', question: '选哪个？', options: ['甲', '乙'] } }] })[0]).toMatch(/needs "replies"/)
+  })
+
+  it('大家本来就说英文的词，不用配翻译；写重了只显示一遍；前面叫「词元」后来改叫 token 的，笔记里算一个', () => {
+    const token = { word: 'token', def: '模型读写文字时的最小单位。' }
+    expect(check({ zh: true, last: true, card: { ...card, words: [{ ...token, plain: '一小块文字' }] }, notes: { ...notes, words: [token] } })).toEqual([])
+    expect([englishOf({ word: 'token', en: 'Token' }), englishOf({ word: '梯度下降', en: 'gradient descent' })]).toEqual([undefined, 'gradient descent'])
+    const older: Step = { say: '这一小块叫词元，英文是 token。', do: { type: 'term', id: 't', word: '词元', en: 'token', def: '文本切开以后的小块。' } }
+    expect(sheetOf([part([older], { card: undefined }), part(open, { card: undefined, sheet: { words: [token], learned: ['一块一块地写'] } })])?.words.map(({ word }) => word)).toEqual(['token'])
   })
 
   it('「记住这一句」不拿来开讲，一段也只有一张', () => {

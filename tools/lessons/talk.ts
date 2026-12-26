@@ -1,7 +1,7 @@
 /**
  * 零基础搞懂大模型，第 1 节：它说话的时候，其实在做什么？给天天在用、没学过的人。
  *
- * 课型：弄懂一个道理。贯穿的一件事：给「今天下雨，出门记得带」接下一个词。新词：词元（第 3 段）。
+ * 课型：弄懂一个道理。贯穿的一件事：给「今天下雨，出门记得带」接下一个词。新词：token（第 3 段）。
  * 图里的可能性是举例用的数，道理是真的。学完换个情形：它给一本不存在的书写出了作者和页码。
  */
 import { quoted } from './types.js'
@@ -48,13 +48,13 @@ export const talk: Lesson = {
         { say: said === '500 次' ? '对，500 次。一个词猜一次，没有捷径。' : said === '1 次，想好了再写' ? '看着像想好了才写，其实不是。500 个词，就猜了 500 次。' : '转了 500 次。一个词猜一次，没有捷径。', do: { type: 'grow', target: M, clear: true, add: [{ id: 'a', is: 'box', x: 13, y: 26, text: '…记得带' }, { id: 'b', is: 'box', x: 32, y: 26, text: '伞', look: 'bright' }] } },
         { say: '伞，逗号，别，淋湿，了。每写一个，前面写好的全都要再读一遍。', do: { type: 'grow', target: M, change: [{ id: 'b', look: 'plain' }], add: [{ id: 'c', is: 'box', x: 45, y: 26, text: '，' }, { id: 'd', is: 'box', x: 58, y: 26, text: '别' }, { id: 'e', is: 'box', x: 72.5, y: 26, text: '淋湿' }, { id: 'f', is: 'box', x: 87.5, y: 26, text: '了' }] } },
         { say: '所以它的字是一个一个往外蹦的。那不是在装打字，是真的刚猜出来。', do: { type: 'grow', target: M, change: [{ id: 'f', look: 'bright' }], add: [{ id: 'back', is: 'line', x: 87, y: 44, x2: 13, y2: 44, arrow: true, text: '写完一个，回头全读一遍' }] } },
-        { say: '它每次写出来的这一小块，有个名字，叫词元，英文是 token。一块常常是一两个字，标点也算一块。', do: { type: 'grow', target: M, change: [{ id: 'f', look: 'plain' }, { id: 'back', look: 'gone' }, { id: 'e', look: 'bright' }], add: [{ id: 'name', is: 'word', by: 'e', side: 'below', text: '词元 token', note: '它一次写出的一小块' }] } },
-        { say: '还有一点很要紧：写出去的，它不会回头擦掉，只能接着往下写。开头歪了一点，后面就容易顺着歪下去。', do: { type: 'write', id: 'w3', text: '500 个词元 → 猜 **500 次**\n写出去的不擦 → 后面只能**接着它**写' } },
+        { say: '它每次写出来的这一小块，有个名字，叫 token。一块常常是一两个字，标点也算一块。', do: { type: 'grow', target: M, change: [{ id: 'f', look: 'plain' }, { id: 'back', look: 'gone' }, { id: 'e', look: 'bright' }], add: [{ id: 'name', is: 'word', by: 'e', side: 'below', text: 'token', note: '它一次写出的一小块' }] } },
+        { say: '还有一点很要紧：写出去的，它不会回头擦掉，只能接着往下写。开头歪了一点，后面就容易顺着歪下去。', do: { type: 'write', id: 'w3', text: '500 个 token → 猜 **500 次**\n写出去的不擦 → 后面只能**接着它**写' } },
         { say: '再想一件你可能碰到过的事。同一个问题，问它两遍，两次答案常常不一样。你猜为什么？', do: { type: 'ask', question: '同一个问题问两遍，**答案为什么常常不一样？**', options: ['它不是每次都挑最高的', '它有很多份答案，轮着给', '看它心情'] } },
       ],
       wonder: [
         { q: '它回答前先「思考」，也是这样吗？', title: '思考也是一个一个写的', steps: [
-          { say: '也是。那一大段思考，也是一个词元一个词元写出来的，等于先打草稿。', do: { type: 'scene', id: 'draft', label: '先写草稿，再写答案', parts: [{ id: 'q', is: 'box', x: 16, y: 30, text: '你的问题' }, { id: 'd', is: 'box', x: 50, y: 30, text: '草稿', look: 'bright' }, { id: 'a', is: 'box', x: 84, y: 30, text: '答案' }, { id: 'l1', is: 'line', from: 'q', to: 'd', arrow: true }, { id: 'l2', is: 'line', from: 'd', to: 'a', arrow: true }] } },
+          { say: '也是。那一大段思考，也是一个 token 一个 token 写出来的，等于先打草稿。', do: { type: 'scene', id: 'draft', label: '先写草稿，再写答案', parts: [{ id: 'q', is: 'box', x: 16, y: 30, text: '你的问题' }, { id: 'd', is: 'box', x: 50, y: 30, text: '草稿', look: 'bright' }, { id: 'a', is: 'box', x: 84, y: 30, text: '答案' }, { id: 'l1', is: 'line', from: 'q', to: 'd', arrow: true }, { id: 'l2', is: 'line', from: 'd', to: 'a', arrow: true }] } },
           { say: '写答案的时候，它能把草稿也读一遍，接起来就更有根据。所以难题先思考，常常答得更准。' },
         ] },
       ],

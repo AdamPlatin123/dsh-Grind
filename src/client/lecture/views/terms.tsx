@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { bareTex } from '../../../model/lecture/ink.js'
+import { englishOf } from '../../../model/lecture/sheet.js'
 import type { MarkAction } from '../../../model/lecture/types.js'
 import { tex } from '../../ui/tex.js'
 import { Line } from '../../ui/words.js'
@@ -20,7 +21,8 @@ const rise = (part: number): { opacity: number; transform: string | undefined } 
 /** 先写出名字，再写英文，定义跟着，公式最后。 */
 export function TermCard({ item, player }: CardProps<'term'>): ReactNode {
   const { spots } = useText()
-  const { word, en, def, tex: formula } = item.action
+  const { word, def, tex: formula } = item.action
+  const en = englishOf(item.action)
   const p = useProgress(player, item.beat)
   const at = (from: number, to: number): number => ease(clamp01((p - from) / (to - from)))
   return (
