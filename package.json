@@ -101,7 +101,7 @@
   "scripts": {
     "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown",
     "typecheck": "tsc --noEmit",
-    "pretest": "tsdown",
+    "pretest": "pnpm build",
     "test": "vitest run"
   },
   "dependencies": {
