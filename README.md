@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#装上试试">装上试试</a> · <a href="docs/guide.md">使用说明</a> · <a href="#更新和卸载">更新和卸载</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="README.en.md">English</a>
+  <a href="#装上试试">装上试试</a> · <a href="docs/guide.md">使用说明</a> · <a href="#更新和卸载">更新和卸载</a> · <a href="#来群里聊聊">交流群</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
@@ -216,6 +216,16 @@ Grind 以前叫 `dsh-diagnostic-tutor`。装过它或者 `dsh-whiteboard-lecture
 - 学完以后，你还想不想再打开它
 
 带一张截图最好。截图前看一眼左栏，别把不想给人看的对话名字截进去。
+
+## 来群里聊聊
+
+微信群「DSH-Grind」，用 Grind 的人和做 Grind 的人都在。装不上、哪里没看懂、想要什么功能，或者想晒一晒自己上的课，都可以来说。
+
+<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind」的二维码，2027 年 1 月 2 日前有效"></p>
+
+微信的群二维码 7 天换一次，这张在 **2027 年 1 月 2 日前**有效。扫不进去就[说一声](../../issues/new/choose)，我换张新的。
+
+讲错了、点不动这类毛病，最好还是[写一条反馈](../../issues/new/choose)，群里的消息容易被冲走。
 
 ## 更新和卸载
 

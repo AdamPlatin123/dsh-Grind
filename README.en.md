@@ -177,6 +177,7 @@ This is `0.2.0`. You can take a course from start to finish. What still needs mo
 ## Join in
 
 - **Something felt off?** [Send feedback](../../issues/new/choose). The most useful things to hear are where you got stuck, and whether the tutor went too shallow or too deep.
+- **Want to chat?** There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 2, 2027.
 - **Want to change the code?** Start with [Contributing](CONTRIBUTING.en.md). Changes that are written but not yet released are listed under "未发布" in the [changelog](CHANGELOG.md) (in Chinese).
 
 If this is how you think learning should feel, a ⭐ helps other people find it.
