@@ -14,7 +14,7 @@ import { bestOf, halfwayOf } from '../lecture/tellings.js'
 import { isLearnWay, isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
 import { isDated, LESSON_RULES } from '../rules.js'
-import { leftLine, standsOn, taughtNames } from './carry.js'
+import { coveredOnly, leftLine, standsOn, taughtNames } from './carry.js'
 import type { Heard, Left } from './carry.js'
 import { readerLines } from './reading.js'
 import { MAX_ROUNDS } from './schema.js'
@@ -28,7 +28,7 @@ export function quizView(quiz: Quiz): QuizView {
     ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }), ...(like === undefined ? {} : { like }) } : {}),
   }))
   return {
-    no: quiz.no, createdAt: quiz.createdAt, items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
+    no: quiz.no, createdAt: quiz.createdAt, ...(quiz.answeredAt ? { answeredAt: quiz.answeredAt } : {}), items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
     correct: items.filter(({ chosen, right }) => right !== undefined && chosen === right).length,
   }
 }
@@ -225,11 +225,10 @@ const wrongLine = ({ question, options, chosen, right }: QuizItem): string =>
   `${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])}; right: ${JSON.stringify(options[right ?? 0])})`
 
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
-function lessonLine(lesson: LessonView, startOn: string | undefined, settled: Settled, far = false, names = '', apart = false): string {
+function lessonLine(lesson: LessonView, startOn: string | undefined, open: readonly QuizItem[], far = false, names = '', apart = false): string {
   const { id, kind, title, en, ask, goal, points, minutes, day, quiz, pauses } = lesson
   const from = `${lesson.pages ? `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}` : ''}${lesson.exam?.length ? `; topics ${lesson.exam.join(', ')}` : ''}`
   const state = (lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started') + (isAgain(lesson) ? ', being taught again now' : '')
-  const open = wrongIn(lesson, settled)
   const since = quiz ? quiz.answered - quiz.correct - open.length : 0
   // 正在备课时，错题另外收在一处，这里就不再写一遍
   const missed = apart ? [] : open.map(wrongLine)
@@ -261,13 +260,24 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const units = unitsOf(lessons)
   const here = units.findIndex(({ lessons: own }) => own.some(({ id }) => id === (open?.id ?? view.next)))
   const farFrom = phase === 'learning' && lessons.length > MANY ? here + 2 : units.length
-  const heard = lessons.flatMap((lesson): Heard[] => { const left = lesson.taught ? leftOf(lesson) : undefined; return left ? [{ lesson, left }] : [] })
-  const namesOf = (id: string): string => { const one = heard.find(({ lesson }) => lesson.id === id); return one ? taughtNames(one.left) : '' }
+  // 同一天也可能跳着上课。按听完的时间排，只有考试才看交卷时间。
+  const notes = new Map<string, Left>()
+  for (const lesson of lessons) {
+    const left = lesson.taught ? leftOf(lesson) : undefined
+    if (left) notes.set(lesson.id, coveredOnly(lesson, left))
+  }
+  const namesOf = (id: string): string => { const left = notes.get(id); return left ? taughtNames(left) : '' }
+  const finished = ({ id, kind, quiz }: LessonView): string => (kind === 'test' ? quiz?.answeredAt : notes.get(id)?.finishedAt) ?? ''
+  const studied = lessons.filter(({ on, taught }) => on || taught).sort((a, b) => (a.on ?? '').localeCompare(b.on ?? '') || finished(a).localeCompare(finished(b)))
   const [ways, coming] = [waysOf(course), lessons.find(({ id }) => id === ahead)]
   const again = open?.kind === 'lesson' && isAgain(open) ? open : undefined
   const next = coming ?? (open?.kind === 'lesson' && !open.taught ? open : again)
   // 错题散在几十节课里，看不出是同一个误会：备课时收到一处
-  const wrong = next ? lessons.flatMap((lesson) => wrongIn(lesson, settled).map((item) => `- ${lesson.id} ${wrongLine(item)}`)) : []
+  const misses = new Map(lessons.map((lesson) => [lesson.id, wrongIn(lesson, settled)]))
+  // 整卷交完才有时间；还没交完或旧卷没记时间，就按出题时间排。卷内照答题顺序。
+  const when = ({ quiz }: LessonView): string => quiz?.answeredAt ?? quiz?.createdAt ?? ''
+  const wrong = next ? [...lessons].sort((a, b) => when(a).localeCompare(when(b)))
+    .flatMap(({ id }) => misses.get(id)!.map((item) => ({ id, item }))) : []
   const lines = [
     '[Course State]',
     `Topic: ${JSON.stringify(course.topic)}`,
@@ -282,26 +292,33 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     'What the learner told you (self-report, not proof):',
     ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
     ...(course.kind === 'paper' ? readerLines(course) : []),
-    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, settled, u >= farFrom, namesOf(lesson.id), wrong.length > 0 && wrong.length <= WRONG))])] : []),
+    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, misses.get(lesson.id)!, u >= farFrom, namesOf(lesson.id), next !== undefined))])] : []),
   ]
-  // 隔了几天回来的人，得有一句话把他接上
-  const last = lessons.filter(({ on, id, done }) => on !== undefined && (id !== course.open || done)).sort((a, b) => a.on!.localeCompare(b.on!)).at(-1)
+  // 听完就有上课日期，不用等交了小测才接得上。
+  const last = studied.findLast(({ on }) => on !== undefined)
   const away = last ? dayNumber(last.on!, today) - 1 : 0
   if (last && away > 0) lines.push(`Last lesson heard: ${last.id} ${JSON.stringify(last.title)}, ${away} ${away === 1 ? 'day' : 'days'} ago`)
   if (coming) lines.push(`Lesson to prepare ahead: ${lessonBrief(coming)}`)
   // 提前备的这一段，常常要过几天才打开：备的时候还没隔几天，得先说好
   if (coming && last && coming.day > last.day) lines.push(`They open ${coming.id} on a later day than ${last.id}, so begin it the way a lesson begins after a break of a day or more.`)
   // 重讲前面的一节时，后面上过的不能拿来当底子
-  const before = next ? heard.filter(({ lesson }) => (next === again ? lessons.indexOf(lesson) < lessons.indexOf(next) : lesson.id !== next.id)) : []
+  const early = ({ id }: LessonView): boolean => (next === again ? lessons.findIndex((one) => one.id === id) < lessons.indexOf(next!) : id !== next!.id)
+  const before = next ? studied.flatMap((lesson): Heard[] => {
+    const left = notes.get(lesson.id)
+    return left && early(lesson) ? [{ lesson, left }] : []
+  }) : []
   if (next && before.length > 0) lines.push(`Earlier lessons that ${next.id} most likely stands on, and what is on the learner's notes from them:`, ...standsOn(next, before).map(leftLine))
-  if (wrong.length > 0) lines.push('Still wrong in quizzes, oldest first (is one wrong idea behind several of them, and does this lesson need it?):', ...wrong.slice(-WRONG))
+  if (wrong.length > 0) lines.push(
+    `Still wrong in quizzes, oldest first by quiz completion or, if unknown, creation${wrong.length > WRONG ? ` (${wrong.length - WRONG} earlier omitted)` : ''}. Is one wrong idea behind several of them, and does this lesson need it?`,
+    ...wrong.slice(-WRONG).map(({ id, item }) => `- ${id} ${wrongLine(item)}`),
+  )
   const dated = next ? lessons.flatMap(({ id, dated: old }) => (old ? [id] : [])) : []
   if (dated.length > 0) lines.push(`Taught before these rules were last changed: ${dated.length > 6 ? `${dated[0]} to ${dated.at(-1)}, ${dated.length} lessons` : dated.join(', ')}. What they established still holds. The way they were written does not: if you see them earlier in this conversation, do not copy their tone, pace or layout.`)
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
   lines.push(`Open lesson: ${lessonBrief(open)}`)
   if (again?.again) {
-    const last = heard.find(({ lesson }) => lesson.id === again.id)
-    lines.push(`They asked you to teach ${again.id} again from the start; this is time number ${again.again.no}.${again.again.want ? ` How they want it this time: ${JSON.stringify(again.again.want)}.` : ''} Nothing from last time is on the board.`, ...(last ? [`What it was last time: ${leftLine(last).slice(2)}`] : []))
+    const last = notes.get(again.id)
+    lines.push(`They asked you to teach ${again.id} again from the start; this is time number ${again.again.no}.${again.again.want ? ` How they want it this time: ${JSON.stringify(again.again.want)}.` : ''} Nothing from last time is on the board.`, ...(last ? [`What it was last time: ${leftLine({ lesson: again, left: last }).slice(2)}`] : []))
   }
   const parts = lecture?.segments.filter(({ kind, dropped, covers }) => (kind === 'lesson' || covers !== undefined) && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))

@@ -133,7 +133,7 @@ export interface Quiz {
 
 /** 给界面的题：没答的题不带答案。 */
 export interface QuizItem { question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined }
-export interface QuizView { no: number; createdAt: string; items: QuizItem[]; answered: number; correct: number; done: boolean }
+export interface QuizView { no: number; createdAt: string; answeredAt?: string | undefined; items: QuizItem[]; answered: number; correct: number; done: boolean }
 
 export type CoursePhase =
   /** 还在问情况。 */
