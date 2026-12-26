@@ -144,7 +144,7 @@ It should, but so far it has only been used on a Mac. If you try it elsewhere, p
 
 ## Where it stands
 
-This is a beta of `2.0.0`. You can take a course from start to finish. What still needs more testing:
+This is `0.1.0`, an early version. You can take a course from start to finish. What still needs more testing:
 
 - Circling, teaching back, textbooks and past papers work with our own sample material and a simulated tutor. They have not yet had a proper run with real books, real papers and a real model.
 - It has only been used on a Mac.
