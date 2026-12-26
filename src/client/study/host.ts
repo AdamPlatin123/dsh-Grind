@@ -16,6 +16,8 @@ export interface HostWorkspaces {
 }
 export interface HostSessions {
   readonly list: Snapshot<{ readonly phase?: string; readonly byId: Readonly<Record<string, HostSessionSummary | undefined>> }>
+  /** 不指明现成的空白对话，宿主就一定新建一个（rc.5 `ISessions.create`）。 */
+  create?(options: { readonly workspaceId: string }): Promise<string>
 }
 
 // 这两个服务没有公开的浏览器端类型；`sessions` 在宿主端还有一个同名但不同的服务，所以不写进全局类型
@@ -32,6 +34,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
     currentSession,
     showPanel,
     isBlank: (sessionId) => sessionList(ctx)?.getSnapshot().byId[sessionId]?.blank === true,
+    canOpen: openableSessions(ctx).has,
     openSession: (sessionId) => ctx.get('uiWorkspace')?.openSession?.(sessionId),
     ready: () => new Promise((resolve) => {
       const lists = [workspaceList(ctx), sessionList(ctx)]
@@ -48,10 +51,10 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       const current = currentSession()
       const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
       if (!workspace) throw new NoWorkspaceError('open a workspace first')
-      let created: string | undefined
-      await ctx.get('uiWorkspace')?.openWorkspace?.(workspace.workspaceId, (sessionId) => { created = sessionId })
-      if (created !== undefined) showPanel()
-      return created
+      // 宿主自己的「新对话」（`openWorkspace`）会先找现成的空白对话来用，所以直接建
+      const sessions = ctx.get('sessions') as unknown as HostSessions | undefined
+      if (!sessions?.create) throw new Error('this host cannot create a conversation')
+      return sessions.create({ workspaceId: workspace.workspaceId })
     },
   }
 }

@@ -38,12 +38,22 @@ const recall = async (it: Started) => (await it.call(`${STUDY_PREFIX}/recall`)).
 const files = async (root: string): Promise<string[]> => (await readdir(root, { recursive: true })).filter((path) => path.endsWith('.json'))
 
 describe('删掉和放回来', () => {
+  it('这个对话正忙着学习者自己的别的事，删课不打断它', async () => {
+    const it = await learned()
+    it.a.status = 'running'
+    it.event('a', 'user/message', { source: { kind: 'user' } })
+    it.event('a', 'tool/call', { name: 'bash' })
+    await go(it, 'remove')
+    expect(it.a.cancel).not.toHaveBeenCalled()
+  })
+
   it('删掉以后导师不再管它，正忙的也停下；放回来，一样都不少', async () => {
     const it = await learned()
     const before = { view: await course(it), board: await board(it), recall: await recall(it), topic: (await all(it)).find(({ sessionId }) => sessionId === 'a') }
     expect(before.recall.length).toBeGreaterThan(0)
     expect((await it.sees(it.a)).tools).not.toEqual([])
     it.a.status = 'running'
+    it.event('a', 'user/message', { source: { kind: 'whiteboard-lecture' } })
     expect((await go(it, 'remove')).body.topic).toMatchObject({ sessionId: 'a', deletedAt: new Date().toISOString() })
     expect(it.a.cancel).toHaveBeenCalledOnce()
     it.a.status = 'idle'

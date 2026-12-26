@@ -66,7 +66,7 @@ beforeEach(() => {
   open = (id) => { current = id; for (const listener of listeners) listener() }
   const listeners = new Set<() => void>()
   session = { getSnapshot: () => ({ key: current }), subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
-  cleanup.push(bindStudyHost({ currentSession: () => current, isBlank: () => false, openSession: open, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} }))
+  cleanup.push(bindStudyHost({ currentSession: () => current, isBlank: () => false, canOpen: () => true, openSession: open, ready: async () => {}, newSession: async () => 'fresh', showPanel: () => {} }))
 })
 let open: (sessionId: string) => void
 let session: { getSnapshot(): { key: string }; subscribe(listener: () => void): () => void }

@@ -108,7 +108,7 @@ describe('桌上的资料', () => {
 })
 
 describe('主页上', () => {
-  const host = (): void => { cleanup.push(bindStudyHost({ currentSession: () => undefined, isBlank: () => false, openSession: vi.fn<(id: string) => void>(), ready: async () => {}, newSession: async () => 'fresh', showPanel: vi.fn<() => void>() })) }
+  const host = (): void => { cleanup.push(bindStudyHost({ currentSession: () => undefined, isBlank: () => false, canOpen: () => true, openSession: vi.fn<(id: string) => void>(), ready: async () => {}, newSession: async () => 'fresh', showPanel: vi.fn<() => void>() })) }
 
   it('勾一章，不写题目也能开课：带上编号和范围，题目用书名和那一章；开课以后桌上清空', async () => {
     host()

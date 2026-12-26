@@ -87,7 +87,7 @@ window.fetch = async (input, init) => {
   return new Response(JSON.stringify({ ok: true, ...reply }), { headers: { 'content-type': 'application/json' } })
 }
 
-bindStudyHost({ currentSession: () => current, isBlank: () => false, openSession: (sessionId: string) => { if (home) enter(sessionId) }, ready: async () => {}, newSession: async () => undefined, showPanel: () => {} })
+bindStudyHost({ currentSession: () => current, isBlank: () => false, canOpen: () => true, openSession: (sessionId: string) => { if (home) enter(sessionId) }, ready: async () => {}, newSession: async () => 'fresh', showPanel: () => {} })
 resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'study', chatOpen: query.has('chat') ? true : query.has('nochat') ? false : null })
 resetCourseForTests()
 if (query.has('notes')) setTimeout(showNotes, 700)

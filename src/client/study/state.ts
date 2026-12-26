@@ -23,11 +23,13 @@ export interface StudyHost {
   currentSession(): string | undefined
   /** 还没说过话的空白对话。 */
   isBlank(sessionId: string): boolean
+  /** 还在列表里，没归档也没删。 */
+  canOpen(sessionId: string): boolean
   openSession(sessionId: string): void
   /** 等宿主读完工作区和对话列表，等太久就先放行。 */
   ready(): Promise<void>
-  /** 新建对话并切过去。中途被别的切换顶掉就返回 undefined。 */
-  newSession(): Promise<string | undefined>
+  /** 新建一个对话，不切过去。绝不拿现成的空白对话来用：那是学习者自己的。 */
+  newSession(): Promise<string>
   showPanel(): void
 }
 export class NoWorkspaceError extends Error {}
@@ -68,6 +70,10 @@ let state = INITIAL
 let host: StudyHost | undefined
 let writes = 0
 let homesShown = 0
+/** 上课前开着的普通对话，回主页时还给学习者。 */
+let before: string | undefined
+/** 我们建好了、课却没开成的空白对话，下次接着用，免得左栏越堆越多。 */
+let spare: string | undefined
 const listeners = new Set<() => void>()
 
 function patch(next: Partial<StudyState>): void {
@@ -125,8 +131,23 @@ export const loadActivity = (): Promise<void> => read<NonNullable<StudyState['ac
 
 /* ------------------------------------------------------------- 走动 */
 
+/** 当前是普通对话的话记下来。 */
+function leavingFor(next: string): void {
+  const current = host?.currentSession()
+  if (current && current !== next && current !== spare && !state.topics[current]) before = current
+}
+/** 离开课程：把上课前的普通对话换回来，接下来在 DSH 里打的字不会进到课里。 */
+function giveBack(): void {
+  const [current, back] = [host?.currentSession(), before]
+  before = undefined
+  if (!host || !current || !back || !state.topics[current] || !host.canOpen(back)) return
+  host.openSession(back)
+  host.showPanel()
+}
+
 export function goHome(): void {
   patch({ place: 'home', peek: null, startError: null })
+  giveBack()
   void loadTopics()
 }
 
@@ -182,6 +203,7 @@ export const forgetRemoved = (): void => patch({ removed: null })
 
 /** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
 export function openTopic(sessionId: string, to: Stop = 'route'): void {
+  leavingFor(sessionId)
   headTo(sessionId, to)
   patch({ place: 'study', peek: null, side: 'board', startError: null })
   enter(sessionId)
@@ -259,28 +281,19 @@ export function startIdea(topic: string): Promise<void> {
   return startTopic()
 }
 
-async function freshSession(target: StudyHost): Promise<string | undefined> {
-  const current = target.currentSession()
-  if (current && target.isBlank(current)) {
-    await loadTopic(current)
-    if (state.topics[current] === null) return current
-  }
-  return target.newSession()
-}
-
-/**
- * 宿主刚打开时会恢复上次的对话，可能顶掉我们的新建（rc.5 `restoreSelection` → `layout.beginNavigation`），也不报错。
- * 主页还在屏幕上，说明学习者没走，就再来一次；人已经去了别处才安静停下。
- */
+/** 每门课都用自己新建的对话。等的时候学习者已经离开主页，就安静停下。 */
 async function settleSession(target: StudyHost): Promise<string | undefined> {
   const fromHome = homesShown > 0
+  const left = (): boolean => fromHome && homesShown === 0
   await target.ready()
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (fromHome && homesShown === 0) return undefined
-    const sessionId = await freshSession(target)
-    if (sessionId !== undefined || !fromHome) return sessionId
-  }
-  throw new Error('the host kept cancelling the new conversation')
+  if (left()) return undefined
+  const sessionId = spare !== undefined && target.canOpen(spare) && target.isBlank(spare) ? spare : await target.newSession()
+  spare = sessionId
+  if (left()) return undefined
+  leavingFor(sessionId)
+  target.openSession(sessionId)
+  target.showPanel()
+  return sessionId
 }
 
 /** 没写题目，就用带来的东西起名。 */
@@ -300,12 +313,14 @@ export async function startTopic(): Promise<void> {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
     await post('/start', { sessionId, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course')
+    spare = undefined
     clearTray()
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board', draft: { ...EMPTY_DRAFT, kind: draft.kind } })
   } catch (error) {
-    // 宿主重用了一个空白对话，里面已经有没开始的主题：先带学习者去看它，写好的内容留着
+    // 上次其实开成了，只是没收到回话：带学习者去看它，写好的内容留着
     if (sessionId !== undefined && error instanceof ApiError && error.code === 'conflict') {
+      spare = undefined
       await topicStarted(sessionId)
       patch({ place: 'study', side: 'board' })
     } else {
@@ -319,5 +334,6 @@ export async function startTopic(): Promise<void> {
 /** 测试用：回到刚打开的样子。 */
 export function resetStudyForTests(next: Partial<StudyState> = {}): void {
   writes = 0
+  before = spare = undefined
   patch({ ...INITIAL, ...next })
 }

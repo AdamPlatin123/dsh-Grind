@@ -74,7 +74,8 @@ afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.p
 function host(over: Partial<StudyHost> = {}) {
   const it = {
     currentSession: vi.fn((): string | undefined => 'now'), isBlank: vi.fn(() => false), openSession: vi.fn<(id: string) => void>(), ready: vi.fn(async () => {}),
-    newSession: vi.fn(async (): Promise<string | undefined> => 'fresh'), showPanel: vi.fn<() => void>(), ...over as object,
+    canOpen: vi.fn((_: string) => true),
+    newSession: vi.fn(async () => 'fresh'), showPanel: vi.fn<() => void>(), ...over as object,
   }
   cleanup.push(bindStudyHost(it))
   return it
@@ -290,14 +291,58 @@ describe('home page', () => {
 })
 
 describe('starting a topic', () => {
-  it('starts a course in the blank conversation that is already open', async () => {
+  it('never takes the blank conversation that is open: it belongs to the learner', async () => {
     const it = host({ isBlank: vi.fn(() => true) })
     editDraft({ topic: ' CPU 取数 ' })
     await startTopic()
-    expect(it.newSession).not.toHaveBeenCalled()
-    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'now', kind: 'short', topic: 'CPU 取数', locale: 'zh' } }])
+    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'fresh', kind: 'short', topic: 'CPU 取数', locale: 'zh' } }])
+    expect(it.openSession.mock.calls).toEqual([['fresh']])
+    expect(it.showPanel).toHaveBeenCalledAfter(it.openSession)
     expect(getStudy()).toMatchObject({ place: 'study', starting: false, draft: { topic: '' } })
-    expect(shownMode(getStudy(), 'now')).toBe('course')
+    expect(shownMode(getStudy(), 'fresh')).toBe('course')
+  })
+
+  it('gives the ordinary conversation back on the way home, once', async () => {
+    let current = 'plain'
+    const it = host({ currentSession: vi.fn(() => current), openSession: vi.fn((id: string) => { current = id }) })
+    editDraft({ topic: 'HTTP 缓存' })
+    await startTopic()
+    expect(current).toBe('fresh')
+    openTopic('fresh')
+    goHome()
+    expect([current, getStudy().place]).toEqual(['plain', 'home'])
+    goHome()
+    expect(it.openSession).toHaveBeenCalledTimes(2)
+    // 从一门课直接去另一门，记着的还是最早那个普通对话
+    server.other = topic('other', 'CPU 取数')
+    await loadTopic('other')
+    openTopic('fresh'); openTopic('other'); goHome()
+    expect(current).toBe('plain')
+  })
+
+  it('stays put when that conversation is gone, or the learner already went elsewhere', async () => {
+    let current = 'plain'
+    const it = host({ currentSession: vi.fn(() => current), openSession: vi.fn((id: string) => { current = id }), canOpen: vi.fn((id: string) => id !== 'plain') })
+    editDraft({ topic: 'HTTP 缓存' })
+    await startTopic()
+    goHome()
+    expect(current).toBe('fresh')
+    current = 'elsewhere'
+    goHome()
+    expect([current, it.openSession.mock.calls.length]).toEqual(['elsewhere', 1])
+  })
+
+  it('uses its own empty conversation again after a failed start, not one more', async () => {
+    const it = host({ isBlank: vi.fn(() => true) })
+    answers['course/start'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
+    editDraft({ topic: 'HTTP 缓存' })
+    await startTopic()
+    delete answers['course/start']
+    await startTopic()
+    expect(it.newSession).toHaveBeenCalledTimes(1)
+    editDraft({ topic: '下一门' })
+    await startTopic()
+    expect(it.newSession).toHaveBeenCalledTimes(2)
   })
 
   it('makes a new conversation when the open one is in use, and remembers the way of learning', async () => {
@@ -309,21 +354,17 @@ describe('starting a topic', () => {
     expect(getStudy().draft.kind).toBe('long')
   })
 
-  it('does nothing when the learner walked away before the conversation opened', async () => {
-    host({ newSession: vi.fn(async () => undefined) })
-    editDraft({ topic: 'HTTP 缓存' })
-    await startTopic()
-    expect(posts).toEqual([])
-    expect(getStudy()).toMatchObject({ place: 'home', starting: false, draft: { topic: 'HTTP 缓存' } })
-  })
-
-  it('tries again when the host cancels the new conversation while the learner is still here', async () => {
-    const newSession = vi.fn<() => Promise<string | undefined>>().mockResolvedValueOnce(undefined).mockResolvedValue('fresh')
-    host({ newSession })
+  it('leaves the learner alone when they walked away before the conversation was made', async () => {
+    let made = (_: string): void => {}
+    const it = host({ newSession: vi.fn(() => new Promise<string>((resolve) => { made = resolve })) })
     await render(<Home />)
-    await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
-    expect(newSession).toHaveBeenCalledTimes(2)
-    expect(posts.map(({ body }) => body.sessionId)).toEqual(['fresh'])
+    editDraft({ topic: 'HTTP 缓存' })
+    const starting = startTopic()
+    await act(async () => { cleanup.pop()!() })
+    made('fresh')
+    await starting
+    expect([posts, it.openSession.mock.calls]).toEqual([[], []])
+    expect(getStudy()).toMatchObject({ place: 'home', starting: false, startError: null, draft: { topic: 'HTTP 缓存' } })
   })
 
   it('stops quietly when the learner leaves while the host is still getting ready', async () => {
@@ -337,14 +378,6 @@ describe('starting a topic', () => {
     await starting
     expect(it.newSession).not.toHaveBeenCalled()
     expect(getStudy()).toMatchObject({ starting: false, startError: null })
-  })
-
-  it('says so instead of staying silent when the host keeps cancelling', async () => {
-    host({ newSession: vi.fn(async () => undefined) })
-    const home = await render(<Home />)
-    await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
-    expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
-    expect(posts).toEqual([])
   })
 
   it('keeps the text when starting fails, and says why', async () => {
@@ -531,18 +564,13 @@ describe('host services', () => {
   const uiSession = { adapter: { current: list({ key: 'now' }) } }
   const workspaces = { list: list({ items: [{ workspaceId: 'w1', sessionIds: ['x'] }, { workspaceId: 'w2', sessionIds: ['now'] }], archivedSessionIds: ['old'] }) }
 
-  it('makes the new conversation in the current workspace and brings the panel back', async () => {
-    const showPanel = vi.fn()
-    const openWorkspace = vi.fn(async (_id: string, before: (id: string) => void) => { before('fresh') })
-    expect(await createStudyHost(context({ uiSession, workspaces, uiWorkspace: { openWorkspace } }), showPanel).newSession()).toBe('fresh')
-    expect(openWorkspace).toHaveBeenCalledWith('w2', expect.any(Function))
-    expect(showPanel).toHaveBeenCalledAfter(openWorkspace)
-  })
-  it('stays out of the way when the host dropped the navigation, and needs a workspace', async () => {
-    const showPanel = vi.fn()
-    expect(await createStudyHost(context({ uiSession, workspaces, uiWorkspace: { openWorkspace: async () => {} } }), showPanel).newSession()).toBeUndefined()
-    expect(showPanel).not.toHaveBeenCalled()
-    await expect(createStudyHost(context({}), showPanel).newSession()).rejects.toThrow(NoWorkspaceError)
+  it('makes the new conversation in the current workspace, never naming one to reuse', async () => {
+    const create = vi.fn(async () => 'fresh')
+    const sessions = { list: list({ phase: 'ready', byId: { now: { blank: true } } }), create }
+    expect(await createStudyHost(context({ uiSession, workspaces, sessions }), () => {}).newSession()).toBe('fresh')
+    expect(create.mock.calls).toEqual([[{ workspaceId: 'w2' }]])
+    await expect(createStudyHost(context({ uiSession, workspaces }), () => {}).newSession()).rejects.toThrow('cannot create')
+    await expect(createStudyHost(context({}), () => {}).newSession()).rejects.toThrow(NoWorkspaceError)
   })
   it('waits for the host to list a workspace, but not forever', async () => {
     vi.useFakeTimers()
