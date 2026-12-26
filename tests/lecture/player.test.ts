@@ -31,7 +31,7 @@ function setup(segments: Segment[]) {
   /** 把当前这句说完。 */
   const talk = (): void => { voice.now?.onStart(); run(100); voice.now?.onEnd() }
   /** 把当前这一步讲完，画也画完。 */
-  const finishStep = (): void => { const at = player.getView().active; for (let i = 0; i < 6 && player.getView().active === at && player.getView().phase === 'playing' && voice.now; i += 1) { const { now } = voice; talk(); if (voice.now === now) break } run(5000) }
+  const finishStep = (): void => { const at = player.getView().active; for (let i = 0; i < 6 && player.getView().active === at && player.getView().phase === 'playing' && voice.now; i += 1) { const { now } = voice; talk(); if (voice.now === now) break } for (let t = 0; t < 5000 && player.getView().active === at && player.getView().phase === 'playing'; t += 50) player.tick(50) }
   return { player, voice, cursors, anchors, run, talk, finishStep, phase: () => player.getView().phase }
 }
 
@@ -62,7 +62,57 @@ describe('播放器', () => {
     voice.now!.onProgress(14); run(100)
     expect(player.elapsedOf(1)).toBeGreaterThan(0)
   })
-  it('一段讲完就停，等学习者点继续；最后一段讲完是 done', () => {
+  describe('两段中间', () => {
+    const [one, two] = [seg(1, [step('一。', write('a'))]), seg(2, [step('二。')], { last: true })]
+    const start = (segments = [one, two]) => { const it = setup(segments); it.player.play(); it.finishStep(); expect(it.phase()).toBe('part-end'); return it }
+    it('没有题要答，留一小会儿就自己接着讲；讲完最后一段就停', () => {
+      const { player, voice, run, finishStep, phase } = start()
+      expect(player.getView().onward).toBe(true)
+      run(2000)
+      expect(phase()).toBe('part-end')
+      run(600)
+      expect([phase(), voice.said.at(-1)]).toEqual(['playing', '二。'])
+      finishStep(); run(5000)
+      expect(phase()).toBe('done')
+    })
+    it('说了先停一下，就一直等着；一步一停的也等着', () => {
+      const { player, run, phase } = start()
+      player.pause(); run(9000)
+      expect([phase(), player.getView().onward]).toEqual(['part-end', false])
+      const slow = start()
+      slow.player.setPace('step'); slow.run(9000)
+      expect(slow.phase()).toBe('part-end')
+    })
+    it('下一段来晚了：来了再等一小会儿，接着讲', () => {
+      const { player, run, phase } = start([one])
+      run(9000)
+      expect([phase(), player.getView().onward]).toEqual(['part-end', false])
+      player.load([one, two])
+      expect(player.getView().onward).toBe(true)
+      run(2000); expect(phase()).toBe('part-end')
+      run(600); expect(phase()).toBe('playing')
+    })
+    it('有题没答、在等导师回话、举着手，都不抢着往下讲；都办完了再接着讲', () => {
+      const asks = seg(1, [step('想想。', { type: 'ask', question: '几个？', options: ['三', '四'] })])
+      const { player, run, finishStep, phase } = setup([asks, two])
+      player.play(); finishStep(); run(9000)
+      expect(phase()).toBe('asking')
+      player.load([{ ...asks, reply: '四' }, two]); run(9000)
+      expect([phase(), player.getView().awaiting]).toEqual(['part-end', true])
+      player.load([{ ...asks, reply: '四' }, two, seg(3, [step('对。')], { kind: 'answer' })])
+      finishStep(); run(1000)
+      player.interrupt(); run(9000)
+      expect(phase()).toBe('interrupted')
+      player.resume(); run(2600)
+      expect(phase()).toBe('playing')
+    })
+    it('刚打开时停在段末，不会自己出声', () => {
+      const player = new LecturePlayer()
+      player.load([one, two], { segmentId: 's1', step: 0 })
+      expect(player.getView()).toMatchObject({ phase: 'part-end', hasNext: true, onward: false })
+    })
+  })
+  it('一段讲完可以不等，点一下就继续；最后一段讲完是 done', () => {
     const { player, finishStep, phase } = setup([seg(1, [step('一。', write('a'))]), seg(2, [step('二。')], { last: true })])
     player.play()
     finishStep()
@@ -265,9 +315,10 @@ describe('播放器', () => {
     expect(phase()).toBe('asking')
   })
   it('讲了一会儿按上一步是重讲这一步，再按才退回去，并擦掉后面的内容', () => {
-    const { player, finishStep } = setup([seg(1, [step('甲。', write('a')), step('乙。', write('b')), step('丙。')])])
+    const { player, run, finishStep } = setup([seg(1, [step('甲。', write('a')), step('乙。', write('b')), step('丙。')])])
     player.play(); finishStep()
     expect(player.getView().beats).toHaveLength(2)
+    run(2000)
     player.back()
     expect(player.getView()).toMatchObject({ active: 1, phase: 'playing' })
     expect(player.elapsedOf(1)).toBe(0)
@@ -291,7 +342,7 @@ describe('播放器', () => {
     expect(voice.said.at(-1)).toBe('新的。')
   })
   it('能从讲过的某一段重新听；还没讲到的那一段不行', () => {
-    const { player, voice, cursors, finishStep, phase } = setup([seg(1, [step('甲。', write('a'))]), seg(2, [step('乙。', write('b')), step('丙。')]), seg(3, [step('丁。')])])
+    const { player, voice, cursors, run, finishStep, phase } = setup([seg(1, [step('甲。', write('a'))]), seg(2, [step('乙。', write('b')), step('丙。')]), seg(3, [step('丁。')])])
     player.play(); finishStep()
     player.play(); finishStep(); finishStep()
     expect(phase()).toBe('part-end')
@@ -303,6 +354,7 @@ describe('播放器', () => {
     expect(cursors.at(-1)).toBe('s1:0')
     finishStep()
     // 停在这一段的末尾，不会自己一路讲下去
+    run(9000)
     expect(phase()).toBe('part-end')
   })
   it('语音引擎出错就换成字幕，从同一句继续', () => {

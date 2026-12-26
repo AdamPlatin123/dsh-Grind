@@ -12,8 +12,9 @@ import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { blankDraft, DrawLayer, MineLayer, TurnBar, TurnNote, useTrying } from './guess.js'
 import type { Turn } from './guess.js'
-import { isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
+import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
+import { endName, titleName } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
 /** 断开的地方抬笔，`part` 是画到了几成。 */
@@ -30,12 +31,11 @@ function pathOf(points: readonly (Pt | null)[], part: number): string {
 function Curve({ points, tone, label, beat, player, plot }: { readonly points: readonly (Pt | null)[]; readonly tone: number; readonly label: string; readonly beat: number; readonly player: LecturePlayer; readonly plot: PlotLayout }): ReactNode {
   const { spots } = useText()
   const p = useProgress(player, beat)
-  // 名字写在曲线右头，上下留在框里
-  const end = points.findLast((point) => point !== null)
+  const name = endName(plot, points, plainMath(label))
   return (
     <g className={`dt2-tone-${tone}`}>
       <path className="dt2-wb-curve dt2-wb-curve-more" data-curve={plainMath(label)} d={pathOf(points, p)} />
-      {end && p === 1 && <text className="dt2-wb-vec-label" {...named(`c${beat}`, spots.quote(plainMath(label)))} x={Math.min(end.x, plot.frame.right) - 6} y={Math.min(plot.frame.bottom - 8, Math.max(plot.frame.top + 14, end.y - 10))} textAnchor="end">{plainMath(label)}</text>}
+      {name && p === 1 && <text className="dt2-wb-vec-label" {...named(`c${beat}`, spots.quote(plainMath(label)))} x={name.x} y={name.y} textAnchor={name.anchor}>{plainMath(label)}</text>}
     </g>
   )
 }
@@ -81,7 +81,14 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
   const tracks = useMemo(() => tracksOf(moves), [moves, moves.length])
   const [mine, setMine] = useState<Readonly<Record<string, Held>>>({})
   const held = Object.fromEntries(tracks.flatMap(({ name, moves: { length } }) => (mine[name]?.key === length ? [[name, mine[name]]] : [])))
-  const spots = placeLabels(plot, tracks, held)
+  // 这一段里会加的线和点先都算上，讲到一半名字不会自己跳走
+  const { title, names } = useMemo(() => {
+    const ends = others.flatMap((curve, i) => endName(plot, plot.extra[i]?.points ?? [], plainMath(curve.label ?? curve.fn))?.area ?? [])
+    const dots = dotRooms(plot, [...planned, ...moves.map((move) => move.action)].filter((one) => one.type === 'point'))
+    const own = action.label ? titleName(plot, plainMath(action.label), [...ends, ...dots], asked) : undefined
+    return { title: own, names: [...ends, ...(own ? [own.area] : [])] }
+  }, [plot, others, planned, moves.length, action, asked])
+  const spots = placeLabels(plot, tracks, held, names)
 
   const [trying, start] = useTrying(turn)
   const blank = useMemo(() => blankDraft(plot.fn(action.xMin)), [plot, action])
@@ -107,7 +114,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
         {turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
         <path className="dt2-wb-curve" data-curve={curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />
         {turn.waiting && <DrawLayer plot={plot} action={action} svg={svg} draft={draft} live={turn.live && trying} onChange={setDraft} />}
-        {action.label && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={frame.left + 10} y={frame.top + 14}>{plainMath(action.label)}</text>}
+        {action.label && title && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}>{plainMath(action.label)}</text>}
         {tracks.map((track, i) => <PlotDot key={track.name} track={track} spot={spots[i]!} held={held[track.name]} onHold={(at) => setMine((now) => ({ ...now, [track.name]: { ...at, key: track.moves.length } }))} action={action} plot={plot} player={player} svg={svg} drawn={drawn} />)}
       </svg>
       <TurnBar invite={action.guess} turn={turn} trying={trying} ready={draft.every((y) => y !== null)} touched={draft.some((y, i) => i > 0 && y !== null)} onStart={start} onReset={() => setDraft(blank)} onReveal={() => turn.decide(draft.map((y) => y ?? 0))} />

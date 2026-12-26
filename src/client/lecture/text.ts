@@ -11,7 +11,7 @@ const zh = {
   start: '开始听讲', starting: '正在叫导师…', noAgent: '主题记下了，但没能叫到导师。在对话里随便发一句话，再回来点下面的按钮。',
   preparing: '导师正在备第一段课…', waited: (time: string) => `已经等了 ${time}`, waitHint: '一般要一到两分钟。备好了，这里会出现「开始听」。可以先去做别的，回来还在这里。', whileWaiting: '等的时候，先看试听课',
   idle: '导师停下了，第一段课还没备好。原因一般写在对话里。', callAgain: '再叫一次导师', openChat: '看对话', askPrep: '请导师接着准备', preparingNext: '正在准备下一段…',
-  ready: '第一段备好了，听不懂随时举手打断。', play: '开始听', withSound: '会出声', withoutSound: '静音，只看字幕', resumePlay: '接着讲', pause: '暂停', back: '上一步', skip: '下一步', nextPart: '接着讲下一段',
+  ready: '第一段备好了，听不懂随时举手打断。', play: '开始听', withSound: '会出声', withoutSound: '静音，只看字幕', resumePlay: '接着讲', pause: '暂停', back: '上一步', skip: '下一步', nextPart: '接着讲下一段', holdHere: '先停一下',
   interrupt: '举手提问', listening: '你说，我听着。', questionPlaceholder: '哪里没听懂？', send: '发送', cancel: '不问了', thinking: '导师正在想怎么回答…',
   inChat: '导师没有在白板上回答，可能写在对话里了。', resume: '回到刚才讲到的地方',
   ways: [
@@ -51,7 +51,7 @@ const en: Copy = {
   start: 'Start listening', starting: 'Calling the tutor…', noAgent: 'Your topic is saved, but the tutor could not be reached. Send any message in the chat, then come back and press the button below.',
   preparing: 'The tutor is preparing the first part…', waited: (time) => `${time} so far`, waitHint: 'Usually one to two minutes. “Start listening” appears here when it is ready. You can do something else; this page will wait.', whileWaiting: 'Watch the sample lesson meanwhile',
   idle: 'The tutor stopped before the first part was ready. The chat usually says why.', callAgain: 'Call the tutor again', openChat: 'Show chat', askPrep: 'Ask for the next part', preparingNext: 'Preparing the next part…',
-  ready: 'The first part is ready. Raise your hand whenever you are lost.', play: 'Start listening', withSound: 'Sound is on', withoutSound: 'Muted, captions only', resumePlay: 'Continue', pause: 'Pause', back: 'Previous step', skip: 'Next step', nextPart: 'Continue to the next part',
+  ready: 'The first part is ready. Raise your hand whenever you are lost.', play: 'Start listening', withSound: 'Sound is on', withoutSound: 'Muted, captions only', resumePlay: 'Continue', pause: 'Pause', back: 'Previous step', skip: 'Next step', nextPart: 'Continue to the next part', holdHere: 'Wait here',
   interrupt: 'Raise hand', listening: 'Go ahead, I’m listening.', questionPlaceholder: 'What was unclear?', send: 'Send', cancel: 'Never mind', thinking: 'The tutor is thinking…',
   inChat: 'The tutor did not answer on the board. The answer may be in the chat.', resume: 'Back to where we stopped',
   ways: [

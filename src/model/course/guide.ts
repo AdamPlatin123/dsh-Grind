@@ -12,7 +12,7 @@ import { pausesOf } from '../lecture/pauses.js'
 import { isLearnWay, isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
 import { MAX_ROUNDS } from './schema.js'
-import { dayDate, waysOf } from './types.js'
+import { dayDate, isNewcomer, waysOf } from './types.js'
 import type { Course, CoursePhase, CourseView, LessonView, PauseView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
 import { unitsOf } from './units.js'
 
@@ -98,7 +98,7 @@ export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseV
     : course.plan ? 'draft'
       // 带了往年卷子的，挑要复习哪几摞就是回答，不用再出题问
       : course.exam ? (!course.basics || !course.exam.topics || asking ? 'asking' : course.exam.picked ? 'planning' : 'picking')
-        : course.basics && course.rounds.length > 0 && !asking ? 'planning' : 'asking'
+        : course.basics && (course.rounds.length > 0 || isNewcomer(course)) && !asking ? 'planning' : 'asking'
   return { course, phase, asking, lessons, next }
 }
 
@@ -116,7 +116,7 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
       : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
   }
   if (phase === 'planning') {
-    return `${course.rounds.length < MAX_ROUNDS ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
+    return `${course.rounds.length < MAX_ROUNDS && !isNewcomer(course) ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change.'
   const open = lessons.find(({ id }) => id === course.open)

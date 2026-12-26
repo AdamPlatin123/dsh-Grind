@@ -346,6 +346,43 @@ describe('下课以后找得到每个知识点', () => {
   })
 })
 
+describe('一点没学过的人', () => {
+  const NEW = [{ question: '什么时候考？', answer: '明天' }, { question: '现在是什么感觉？', answer: '没学过，第一次接触' }]
+  const [quizzing, open] = [QUESTIONS.questions, { question: '用的是哪本教材？', options: ['高教版', '人教版'], newcomer: true }]
+
+  it('导师先出好的考点题一道都不弹，直接去排课', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: NEW })
+    expect(view).toMatchObject({ phase: 'planning', asking: null, course: { rounds: [] } })
+    expect(it.asked().at(-1)).toContain('请按我的回答排课')
+    expect((await it.sees(it.a)).text).toMatch(/Next: Call course_plan now/)
+    expect(await it.use(it.a, 'course_plan', PLAN)).toMatchObject({ ok: true, rev: 1 })
+  })
+  it('导师的题来晚了也不弹，告诉它直接排课', async () => {
+    const it = await start()
+    expect((await it.post('/basics', { answers: NEW })).view.phase).toBe('planning')
+    await expect(it.use(it.a, 'course_ask', QUESTIONS)).rejects.toThrow(/never learned this.*Plan the route now/)
+    expect((await it.call(`${COURSE_PREFIX}/state?sessionId=a`)).body.view).toMatchObject({ phase: 'planning', asking: null })
+  })
+  it('不用懂也答得上来的那道留下，先到后到都一样', async () => {
+    const early = await start()
+    await early.use(early.a, 'course_ask', { questions: [...quizzing, open] })
+    const { view } = await early.post('/basics', { answers: NEW })
+    expect(view.asking?.questions.map(({ question }) => question)).toEqual([open.question])
+    expect((await early.post('/answers', { roundId: view.asking!.id, answers: ['高教版'] })).view.phase).toBe('planning')
+    const late = await start()
+    await late.post('/basics', { answers: NEW })
+    await late.use(late.a, 'course_ask', { questions: [...quizzing, open] })
+    expect(((await late.call(`${COURSE_PREFIX}/state?sessionId=a`)).body.view as CourseView).asking?.questions).toHaveLength(1)
+  })
+  it('学过一些的，照旧都问', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    expect((await it.post('/basics', { answers: [{ question: '现在是什么感觉？', answer: '学过，大部分忘光了' }] })).view.asking?.questions).toHaveLength(2)
+  })
+})
+
 describe('考前复习', () => {
   it('不先认定学过：照学生说的来，换了基础，导师看到的就不一样', async () => {
     const seen = async (answer: string): Promise<string> => {

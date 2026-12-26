@@ -185,7 +185,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   spoken.current = lecture?.lecture.locale ?? locale
   const pauses = useMemo(() => (lecture && !shared ? pausesOf(lecture) : []), [lecture, shared])
   useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
-  useClock(player, view.phase === 'playing')
+  useClock(player, view.phase === 'playing' || view.onward)
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
   const send = async (text: string, circled?: Circled, known?: boolean, point?: number): Promise<void> => {
@@ -250,6 +250,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 试听课是点了「试听一下」进来的，不用再点一次播放
   const autoplay = sample !== undefined && view.phase === 'ready'
   useEffect(() => { if (autoplay) play() }, [autoplay])
+  /** 两段中间手一动，就是还想看看，不往下讲了。 */
+  const stay = (): void => { if (view.onward) player.pause() }
   const [calledAt, setCalledAt] = useState<number | null>(null)
   const onKeyDown = (event: KeyboardEvent): void => {
     if (talking) { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.stopPropagation(); talking.close() } return }
@@ -308,7 +310,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />

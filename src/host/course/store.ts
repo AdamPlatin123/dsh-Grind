@@ -6,7 +6,7 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { courseView } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
-import { lessonKey, waysOf } from '../../model/course/types.js'
+import { forNewcomer, isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
 import { pilesOf, questionOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
 import { moved } from '../../model/book/sort.js'
@@ -133,7 +133,9 @@ export class CourseStore {
   setBasics(sessionId: string, basics: Told[], ways: { way?: string | undefined; learn?: string | undefined } = {}): Promise<CourseView> {
     return this.#patch(sessionId, ({ course }) => {
       if (course.basics) throw new CourseError('conflict', 'these questions are already answered')
-      return { basics, ...(ways.way === undefined ? {} : { way: ways.way }), ...(ways.learn === undefined ? {} : { learn: ways.learn }) }
+      // 导师的题是同时在写的，写的时候还不知道人家学没学过
+      const rounds = isNewcomer({ ...course, basics }) ? course.rounds.flatMap((round) => { const questions = round.answers ? round.questions : forNewcomer(round.questions); return questions.length > 0 ? [{ ...round, questions }] : [] }) : course.rounds
+      return { basics, rounds, ...(ways.way === undefined ? {} : { way: ways.way }), ...(ways.learn === undefined ? {} : { learn: ways.learn }) }
     })
   }
   /** 换讲法、换学法，给了哪个换哪个。从导师写的下一段开始算，讲过的不动。 */
@@ -147,7 +149,9 @@ export class CourseStore {
       if (asking) throw new CourseError('conflict', 'your earlier questions are still waiting for answers; stop and wait')
       if (course.exam && !course.exam.picked) throw new CourseError('conflict', course.exam.topics ? 'the learner is choosing from the topics; stop and wait' : 'sort the questions of the past papers with course_topics first; the learner answers by choosing from the topics')
       if (course.rounds.length >= MAX_ROUNDS) throw new CourseError('conflict', `you have already asked ${MAX_ROUNDS} times; plan the route with what you know`)
-      return { rounds: [...course.rounds, { id: `r-${randomUUID().slice(0, 8)}`, askedAt: new Date().toISOString(), questions }] }
+      const fit = isNewcomer(course) ? forNewcomer(questions) : questions
+      if (fit.length === 0) throw new CourseError('conflict', 'nothing was shown: the learner says they have never learned this, so do not ask what they know. Plan the route now, from the very first step')
+      return { rounds: [...course.rounds, { id: `r-${randomUUID().slice(0, 8)}`, askedAt: new Date().toISOString(), questions: fit }] }
     })
   }
 

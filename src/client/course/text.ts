@@ -1,4 +1,5 @@
 /** 课程界面的文字，中英各一份。摸底的几道标准题也在这里：题目和选项就是界面上的字，答案原样交给导师。 */
+import { NEVER_LEARNED } from '../../model/course/types.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { Locale } from '../../model/schema.js'
 import { pauseEn, pauseZh } from '../lecture/pause-text.js'
@@ -11,16 +12,16 @@ export interface BasicQuestion { readonly question: string; readonly options: re
 const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
     { question: '什么时候考？', options: ['今天', '明天', '这周内', '还有一两周', '还早，先复习起来'] },
-    { question: '现在是什么感觉？', options: ['没学过，第一次接触', '学过，大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
+    { question: '现在是什么感觉？', options: [NEVER_LEARNED.zh.review, '学过，大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
     { question: '想考到什么程度？', options: ['及格就行', '稳稳八十分', '尽量满分', '不考试，就是想捡起来'] },
   ],
   long: [
-    { question: '你现在的基础是？', options: ['完全没接触过', '听说过一点', '学过一部分，不成体系', '用过，想从头补扎实'] },
+    { question: '你现在的基础是？', options: [NEVER_LEARNED.zh.long, '听说过一点', '学过一部分，不成体系', '用过，想从头补扎实'] },
     { question: '想学到什么地步？', options: ['能听懂别人在说什么', '能自己动手做点东西', '能用在学习或工作里', '想学深、学透'] },
     { question: '每周能花多少时间？', options: ['一两个小时', '三到五个小时', '每天一小时左右', '时间很多，越快越好'] },
   ],
   short: [
-    { question: '你现在的基础是？', options: ['完全没接触过', '听说过，没细想过', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
+    { question: '你现在的基础是？', options: [NEVER_LEARNED.zh.short, '听说过，没细想过', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
     { question: '弄懂以后想干什么？', options: ['就是好奇', '马上要用到', '要讲给别人听', '看懂别的内容要靠它'] },
     { question: '现在能留多少时间？', options: ['十五分钟', '半小时', '一小时', '今天一整天都行'] },
   ],
@@ -28,16 +29,16 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
     { question: 'When is the exam?', options: ['Today', 'Tomorrow', 'This week', 'In a week or two', 'Not soon, just getting started'] },
-    { question: 'How does it feel right now?', options: ['Never learned it, this is my first time', 'I learned it but forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
+    { question: 'How does it feel right now?', options: [NEVER_LEARNED.en.review, 'I learned it but forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
     { question: 'What result do you want?', options: ['A pass is fine', 'A safe 80%', 'As close to full marks as possible', 'No exam, I just want it back'] },
   ],
   long: [
-    { question: 'Where are you starting from?', options: ['Never touched it', 'Heard a little about it', 'Learned some parts, no big picture', 'Used it, want solid foundations'] },
+    { question: 'Where are you starting from?', options: [NEVER_LEARNED.en.long, 'Heard a little about it', 'Learned some parts, no big picture', 'Used it, want solid foundations'] },
     { question: 'How far do you want to go?', options: ['Follow what others say about it', 'Make something myself', 'Use it for study or work', 'Go deep'] },
     { question: 'How much time do you have each week?', options: ['An hour or two', 'Three to five hours', 'About an hour a day', 'Plenty, the faster the better'] },
   ],
   short: [
-    { question: 'Where are you starting from?', options: ['Never touched it', 'Heard of it, never looked into it', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
+    { question: 'Where are you starting from?', options: [NEVER_LEARNED.en.short, 'Heard of it, never looked into it', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
     { question: 'What do you need it for?', options: ['Just curious', 'I need to use it right away', 'I have to explain it to someone', 'I need it to understand something else'] },
     { question: 'How much time do you have now?', options: ['Fifteen minutes', 'Half an hour', 'An hour', 'All day'] },
   ],

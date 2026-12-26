@@ -23,7 +23,7 @@ export const WaySchema = z.string().trim().min(1).max(ANSWER_MAX)
 
 const Options = z.array(z.string().trim().min(1).max(120)).min(2).max(5)
   .refine((options) => new Set(options).size === options.length, 'options must all be different')
-const Question = z.strictObject({ question: z.string().trim().min(1).max(200), options: Options, multi: z.boolean().optional() })
+const Question = z.strictObject({ question: z.string().trim().min(1).max(200), options: Options, multi: z.boolean().optional(), newcomer: z.boolean().optional() })
 
 const Minutes = z.number().int().min(5).max(90)
 const Day = z.number().int().min(1).max(365)
@@ -86,7 +86,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
   basics: BasicsSchema.optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
-    id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional() })).min(1),
+    id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional() })).min(1),
     answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),
   })),
   plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']) }).optional(),

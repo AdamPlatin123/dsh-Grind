@@ -1,5 +1,5 @@
 /** 白板下沿的控制台：导师正在说的话、播放、举手提问。节奏、语速和声音收在一个小面板里。 */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { AnswerRow } from '../../ui/answer.js'
@@ -7,6 +7,7 @@ import { Icon } from '../../ui/icons.js'
 import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
+import { BREATH_MS } from '../playing.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
 import { useText } from '../text.js'
@@ -142,15 +143,15 @@ export function Controls(props: ControlsProps): ReactNode {
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
   const started = view.active >= 0
-  /** 这一段准备好的几句问话，问过的不再列。 */
+  /** 这一段准备好的几句问话，问过的不再列。这一段还有题没答就先不列它的，免得把答案说出来。 */
   const asked = new Set(view.beats.map(({ segment }) => segment.question))
-  const wonders = (view.beats.findLast(({ segment }, i) => i <= view.active && segment.kind === 'lesson')?.segment.wonder ?? []).filter((text) => !asked.has(text))
+  const wonders = (view.beats.findLast(({ segment }, i) => i <= view.active && segment.kind === 'lesson' && (segment.reply !== undefined || !segment.steps.some((step) => step.do?.type === 'ask')))?.segment.wonder ?? []).filter((text) => !asked.has(text))
   /** 这一节的新词。字幕里说到了就能点，点开时先停下来等人看完。 */
   const words = view.beats.findLast(({ segment }) => segment.card)?.segment.card?.words ?? []
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => { if (phase === 'playing') setPicked(null) }, [phase])
   const meaning = words.find(({ word }) => word === picked)
-  const tap = (word: string): void => { if (phase === 'playing') player.pause(); setPicked(word === picked ? null : word) }
+  const tap = (word: string): void => { player.pause(); setPicked(word === picked ? null : word) }
   /** 已经从导师嘴里说出来过的那几个。没讲到的不提前露出来。 */
   const met = words.filter(({ word }) => { const said = termPattern([word]); return said !== null && view.beats.some(({ segment, index }, i) => i <= view.active && said.test(segment.steps[index]?.say ?? '')) })
   const asking = phase === 'interrupted'
@@ -168,7 +169,12 @@ export function Controls(props: ControlsProps): ReactNode {
     if (phase === 'asking' || phase === 'guessing' || phase === 'done' || waitingNext) return null
     if (phase === 'part-end') {
       return view.hasNext
-        ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}<Icon name="forward" /></button>
+        ? (
+            <>
+              <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-onward={view.onward ? '' : undefined} style={{ '--breath': `${BREATH_MS}ms` } as CSSProperties} data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}<Icon name="forward" /></button>
+              {view.onward && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="hold" onClick={() => player.pause()}>{copy.holdHere}</button>}
+            </>
+          )
         : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{copy.askPrep}</button>
     }
     const playing = phase === 'playing'
@@ -204,7 +210,7 @@ export function Controls(props: ControlsProps): ReactNode {
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}
       {/* 说不出该问什么的人，从这几句开口 */}
-      {!shared && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'asking' || phase === 'part-end') && (
+      {!shared && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'part-end') && (
         <div className="dt2-wb-wonder" data-dt2-wb-wonder=""><span>{copy.wonder}</span>{wonders.map((text) => <button key={text} type="button" className="dt2-chip" disabled={busy} onClick={() => { if (!asking) player.interrupt(); void ask(text) }}><Line text={text} /></button>)}</div>
       )}
       {asking && question === 'typing' && !circling && (

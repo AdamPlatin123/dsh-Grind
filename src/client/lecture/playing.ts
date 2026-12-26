@@ -1,8 +1,15 @@
 /** 播放器的状态和对外的约定。规则在 `player.ts`。 */
 import type { GuessAction } from '../../model/lecture/guess.js'
 import type { Sentence } from '../../model/lecture/said.js'
-import type { Action, Cursor, Guess } from '../../model/lecture/types.js'
+import { speechMs } from '../../model/lecture/timing.js'
+import type { Action, Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
+
+/** 两步之间空多久；语音多久没开口就先画。 */
+export const GAP_MS = 450
+export const GATE_MS = 1500
+/** 一段讲完，留多久看一眼板书再往下讲。 */
+export const BREATH_MS = 2500
 
 /** `guessing`：停在一张还没画的图前面，等学习者选先试试还是直接听。 */
 export type Phase =
@@ -23,6 +30,8 @@ export interface PlayerView {
   readonly answerNext: boolean
   /** 刚写了一句话给导师，回应还没到。接下来那一段要是备好了，可以先往下听。 */
   readonly awaiting: boolean
+  /** 一段讲完了，没有题要答，停一小会儿就自己接着讲下一段。 */
+  readonly onward: boolean
   readonly pace: Pace
   readonly rate: number
   readonly silent: boolean
@@ -44,7 +53,23 @@ export interface PlayerHooks {
 /** 被插话打断时停在哪。 */
 export interface Breakpoint { readonly key: string; readonly sentence: number; readonly finished: boolean; readonly phase: Phase }
 
-export const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
+const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
+
+/** 这一步已经说到第几个字。引擎报的位置（`heard`）优先，没报就按这一句说了多久来估。 */
+export function spokenOf(lines: readonly Sentence[], at: number, heard: number, ms: number, rate: number): number {
+  const text = lines[at]?.aloud ?? ''
+  return aloudLength(lines.slice(0, at)) + (heard > 0 ? heard : text.length * Math.min(1, ms / speechMs(text, rate)))
+}
+
+/** 停下来时该显示什么。 */
+export function restPhaseOf(order: readonly Beat[], active: number, shown: number, segments: readonly Segment[]): Phase {
+  const beat = order[active]
+  if (!beat) return order.length > 0 ? 'ready' : 'empty'
+  if (beat.step.do?.type === 'ask' && beat.segment.reply === undefined) return 'asking'
+  const next = order[shown]
+  if (next) return next.part === beat.part ? 'paused' : 'part-end'
+  return segments.some((s) => s.kind === 'lesson' && s.last && !s.dropped) ? 'done' : 'part-end'
+}
 
 /** 动作该在说到第几个字时开始。圈字等说到那几个字，稍微提前一点；其他动作一开口就动。 */
 export function cueOf(action: Action | undefined, lines: readonly Sentence[]): number {

@@ -10,10 +10,11 @@ import type { At } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { follow } from './drag.js'
+import { areaOf, crossed, dotArea, hits } from './plot-names.js'
+import type { Anchor, Area } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
-interface Spot { readonly dx: number; readonly dy: number; readonly anchor: 'start' | 'middle' | 'end' }
-interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+interface Spot { readonly dx: number; readonly dy: number; readonly anchor: Anchor }
 /** 同一个点先后去过的地方。没起名的都算同一个点。 */
 export interface Track { readonly name: string; readonly moves: readonly At<PointAction>[]; readonly last: At<PointAction> }
 /** 学习者自己拖到的地方。导师再动这个点时作废。 */
@@ -30,6 +31,9 @@ const placeOf = (plot: PlotLayout, { x, y }: PointAction): Pt => ({ x, y: y ?? p
 export const short = (value: number): string => String(Number(value.toFixed(Math.abs(value) < 10 ? 2 : 1)) + 0)
 /** 高低留在框里。 */
 const inside = ({ frame, toY }: PlotLayout, y: number): number => Math.min(frame.bottom, Math.max(frame.top, toY(y)))
+const spotOf = (plot: PlotLayout, at: Pt): Pt => ({ x: plot.toX(at.x), y: inside(plot, at.y) })
+/** 这几个点停下来以后各占哪块地方，连同右上方写标签的位置。 */
+export const dotRooms = (plot: PlotLayout, points: readonly PointAction[]): Area[] => points.map((point) => { const own = dotArea(spotOf(plot, placeOf(plot, point))); return { ...own, right: own.right + 60, top: own.top - 14 } })
 /** 自己拖开以后，导师给那个位置起的名字就不对了，只写坐标。 */
 const captionOf = ({ last }: Track, at: Pt, held: boolean): string => `${last.action.label && !held ? `${plainMath(last.action.label)}  ` : ''}(${short(at.x)}, ${short(at.y)})`
 
@@ -37,27 +41,21 @@ const SPOTS: readonly Spot[] = [
   { dx: 12, dy: -10, anchor: 'start' }, { dx: -12, dy: -10, anchor: 'end' }, { dx: 0, dy: -18, anchor: 'middle' },
   { dx: 0, dy: -44, anchor: 'middle' }, { dx: 12, dy: 22, anchor: 'start' }, { dx: -12, dy: 22, anchor: 'end' },
 ]
-function areaOf(at: Pt, { dx, dy, anchor }: Spot, text: string): Area {
-  const width = Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 13.5 : 7.4), 0)
-  const left = at.x + dx - (anchor === 'end' ? width : anchor === 'middle' ? width / 2 : 0)
-  return { left, right: left + width, top: at.y + dy - 13, bottom: at.y + dy + 5 }
-}
+const labelArea = (at: Pt, { dx, dy, anchor }: Spot, text: string): Area => areaOf(at.x + dx, at.y + dy, anchor, text)
 
-/** 每个点的标签放哪边：不挡曲线，也不压着别的点和它们的标签。按终点选，滑动时就不会跳来跳去。 */
-export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Readonly<Record<string, Held>>): Spot[] {
-  const lines = [plot.points, ...plot.extra.map(({ points }) => points)]
-  const rests = tracks.map((track) => { const at = held[track.name] ?? placeOf(plot, track.last.action); return { at: { x: plot.toX(at.x), y: inside(plot, at.y) }, text: captionOf(track, at, track.name in held) } })
-  const taken: Area[] = []
+/** 每个点的标签放哪边：不挡曲线，也不压着别的点、它们的标签和曲线的名字（`names`）。按终点选，滑动时就不会跳来跳去。 */
+export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Readonly<Record<string, Held>>, names: readonly Area[] = []): Spot[] {
+  const rests = tracks.map((track) => { const at = held[track.name] ?? placeOf(plot, track.last.action); return { at: spotOf(plot, at), text: captionOf(track, at, track.name in held) } })
+  const taken: Area[] = [...names]
   return rests.map(({ at, text }, i) => {
-    const others = [...taken, ...rests.flatMap(({ at: { x, y } }, k) => (k === i ? [] : [{ left: x - 9, right: x + 9, top: y - 9, bottom: y + 9 }]))]
+    const others = [...taken, ...rests.flatMap((rest, k) => (k === i ? [] : [dotArea(rest.at)]))]
     const cost = (spot: Spot): number => {
-      const box = areaOf(at, spot, text)
+      const box = labelArea(at, spot, text)
       const outside = box.left < plot.frame.left || box.right > plot.frame.right || box.top < plot.frame.top - 6 || box.bottom > plot.frame.bottom
-      return (outside ? 1000 : 0) + others.filter((o) => o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top).length * 200
-        + lines.reduce((sum, points) => sum + points.filter((p) => p && p.x > box.left - 3 && p.x < box.right + 3 && p.y > box.top && p.y < box.bottom).length, 0)
+      return (outside ? 1000 : 0) + hits(box, others) * 200 + crossed(plot, box)
     }
     const best = SPOTS.reduce((found, spot) => (cost(spot) < cost(found) ? spot : found))
-    taken.push(areaOf(at, best, text))
+    taken.push(labelArea(at, best, text))
     return best
   })
 }

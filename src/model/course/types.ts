@@ -19,7 +19,8 @@ export interface Told { question: string; answer: string | null }
 export interface Round {
   id: string
   askedAt: string
-  questions: { question: string; options: string[]; multi?: boolean | undefined }[]
+  /** `newcomer`：一点没学过的人也答得上来的题，比如想用它做什么、用哪本教材。 */
+  questions: { question: string; options: string[]; multi?: boolean | undefined; newcomer?: boolean | undefined }[]
   answers?: (string | null)[] | undefined
   answeredAt?: string | undefined
 }
@@ -50,6 +51,15 @@ export interface PlanLesson {
   exam?: string[] | undefined
 }
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
+
+/** 开头标准题里「一点没学过」的那一项，界面上的字就是这几个。 */
+export const NEVER_LEARNED: Record<Locale, Record<CourseKind, string>> = {
+  zh: { review: '没学过，第一次接触', long: '完全没接触过', short: '完全没接触过' },
+  en: { review: 'Never learned it, this is my first time', long: 'Never touched it', short: 'Never touched it' },
+}
+/** 说了一点没学过。这样的人不拿这门课里的东西去考他：考什么都答不上来，也问不出东西。 */
+export const isNewcomer = ({ basics, kind, locale }: Pick<Course, 'basics' | 'kind' | 'locale'>): boolean => basics?.some(({ answer }) => answer === NEVER_LEARNED[locale][kind]) ?? false
+export const forNewcomer = <T extends { newcomer?: boolean | undefined }>(questions: readonly T[]): T[] => questions.filter(({ newcomer }) => newcomer === true)
 
 /** 讲法和学法。以前只有一道题，「先让我试」那时算讲法，现在是学法。 */
 export function waysOf({ way, learn }: Pick<Course, 'way' | 'learn'>): { way: string | undefined; learn: string | undefined } {
