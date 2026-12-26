@@ -3,191 +3,154 @@
 </p>
 
 <p align="center">
-  <b>A whiteboard tutor for DeepSeek Harness</b><br>
-  Circle the part you don't get and ask. Then teach it back, and see on the figure where you slipped.
-</p>
-
-<p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
   <img src="https://img.shields.io/badge/version-0.2.2-e8862a" alt="Version 0.2.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="#try-it">Try it</a> · <a href="docs/guide.md">User guide (Chinese)</a> · <a href="docs/development.md">Development (Chinese)</a> · <a href="README.md">中文</a>
+  <a href="#install">Install</a> · <a href="docs/guide.md">User guide (Chinese)</a> · <a href="CHANGELOG.md">Changelog (Chinese)</a> · <a href="CONTRIBUTING.en.md">Contributing</a> · <a href="README.md">中文</a>
 </p>
+
+Grind is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). Tell it what you want to learn and it asks a few questions to see where you are, plans a course, then teaches it lesson by lesson on a whiteboard, writing and drawing while it talks.
+
+When something doesn't make sense, press "Circle it", circle the spot on the board and ask. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
 
 <p align="center">
   <img src="docs/readme/hero-en.webp" width="880" alt="The tutor explains how a gradient travels back through a network: the layers, a curve, a formula. The student circles σ′ in the formula and the tutor answers about σ′.">
 </p>
 
-## Why a whiteboard
+<sub>The recordings on this page show the plugin's real interface, trimmed for length. The lessons, answers, textbook and papers in them were written in advance as demo material. The sample book and papers are in Chinese.</sub>
 
-Ask an AI a question and you get a wall of text. It all looks right, you close it, and it's gone. You can't even say which part lost you.
+## Features
 
-Grind turns that into a lesson. The tutor draws while it talks. You circle, guess, drag things around, and explain it back at the end.
+### Guess before it draws
 
-|  | Asking a chatbot | With Grind |
-| --- | --- | --- |
-| **You get** | A wall of text | A whiteboard, written and drawn as it talks |
-| **When you're lost** | You find words for what you don't get | You circle it |
-| **What you do** | Keep reading | Guess, drag the figure, teach it back |
-| **What's left** | A chat log | A cheat sheet, plus questions that come back days later |
-
-## See a lesson
-
-<sub>Recorded in the plugin's real interface and trimmed. The lessons, answers, textbook and exam papers shown are prepared demo material; the sample book and papers are in Chinese.</sub>
-
-### Guess first, then see the real thing
-
-Before it draws, the tutor asks if you'd like to try. Sketch your guess, then watch the real curve appear next to it. Nothing is scored. Prefer to listen? Press "Just listen" and it carries on.
+Before some figures, the tutor asks whether you want to sketch it yourself first. If you do, the real curve is drawn over yours and the gap is shaded. There is no score, and "Just listen" skips it.
 
 <p align="center"><img src="docs/readme/guess-en.webp" width="820" alt="The student draws a straight line. The tutor draws the real curve and the gap between them is shaded."></p>
 
 ### Now you teach
 
-This is the Feynman technique: explain it to someone who has never seen it, and the gaps show up by themselves.
+This is the Feynman technique. When a lesson ends you can choose to teach it back. The notes are put away, and you explain the lesson from its figures and a few numbers, out loud or by typing, to a tutor who acts as if it never learned any of it. It then marks which of your sentences were right and which weren't, circles the wrong ones on the figure, and tells you what you left out.
 
-When the lesson ends, the notes are put away and only the figures and numbers stay. Point at them and talk. The tutor plays the beginner, underlines what you got right, circles what you got wrong on the figure, and tells you what you left out. Then you try again in simpler words.
+In the recording, the student says the gradient shrinks because the early layers don't matter. The tutor's correction is that every layer multiplies it by 0.25 at most.
 
 <p align="center"><img src="docs/readme/teach-en.webp" width="820" alt="The student points at the curve and says the gradient shrinks because the early layers don't matter. The tutor circles the spot and notes that every layer multiplies by 0.25 at most."></p>
 
-### Past papers, stacked by topic
+### Past papers
 
-Drop in old exam papers. Every question is cut out like a slip of paper and stacked by topic, so the tallest stack is the topic that came up most. You pick which stacks to review. Want them grouped differently? Tell the tutor and it stacks them again.
+Drop in old exam papers as PDFs or phone photos. Grind cuts out each question and the tutor sorts them by topic, so you can see how often each topic came up and choose which ones to review. If a question is in the wrong stack you can move it, or tell the tutor something like "merge gradient descent and backpropagation".
 
-The counts are exactly that: counts. It never claims to know what's on the next exam.
+It counts what has been asked before. It doesn't predict the next exam.
 
 <p align="center"><img src="docs/readme/exam-en.webp" width="820" alt="22 questions from two machine learning finals, stacked into 5 topics. One sentence from the student merges two stacks. Opening a stack shows the original questions."></p>
 
-### Taught from your own textbook
+### Your own textbook
 
-Drag in a PDF, Word file, slides or photos, and tick the chapters you want. In class, that very page sits on the board while the tutor underlines the text. Stuck on a figure in the book? Circle it.
+PDF, Word, PowerPoint and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too.
 
 <p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two of a philosophy textbook. The tutor puts the page on Hume on the board and highlights it. The student circles the billiard balls in the book and the tutor explains them."></p>
 
-### Figures you can play with
+### Figures you can drag
 
-Drag a vector, slide a tangent, swing the laser, unscrew a bulb. Where the arrow lands, how steep the tangent is and how far the light bends are calculated by code, not made up by the model.
+Vectors, tangents, lasers, bulb circuits and small molecules can be moved by hand. The angle of a refracted ray and the current in a circuit are computed from the formulas in code.
 
-A question pops up halfway? One tap asks it, and the tutor plays the answer out on the figure.
+To ask something in the middle of a lesson, press "Raise hand" and type it, or pick one of the questions on the board. The last clip is about Plato's cave: picking the question about the fire going out puts the fire out, and the shadow on the wall disappears with it.
 
 <p align="center"><img src="docs/readme/live-en.webp" width="820" alt="Dragging the vector u until 2u + v lands on (3, 2). Sliding a tangent to where the derivative is 0. Asking what happens if the fire goes out, and the shadow in Plato's cave disappears."></p>
 
-## From one sentence to a course
+### Planning and review
 
-1. **Say what you want to learn**, and pick a pace: get it quickly, study over weeks, or review for an exam.
-2. **Answer a few multiple-choice questions**, so the tutor knows where you stand and how much time you have.
-3. **Edit the route.** Add, drop or move lessons, or just tell the tutor what to change. Nothing starts until you say so.
-4. **Take the lessons**, one at a time, with a short quiz after each.
-5. **Come back.** Questions you've answered return after 1, 3, 7, 14 and 30 days.
+Pick a pace first: a quick understanding, long-term study, or exam review. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
 
-### You choose how it's taught
+Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
-The same idea, opportunity cost, opened three ways. These are sketches; in a real lesson your tutor writes its own.
+There are three teaching styles. For opportunity cost, the openings would go roughly like this (a sketch; in a real lesson the tutor writes its own):
 
-| You pick | The tutor opens with |
-| --- | --- |
-| **Straight in** | Opportunity cost is the value of the best thing you give up by choosing this one. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200. |
-| **Easy start** | There's a free concert on Saturday afternoon. At the same time the shop needs someone, and the shift pays 200. You go to the concert and spend nothing. Was that afternoon really free? |
-| **By the book** | Definition: the value of the highest-valued alternative given up when a choice is made. It applies when the options exclude each other. Next, line by line, the cost of each extra unit. |
+- Straight in: opportunity cost is the value of the best thing you give up by choosing this one. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200.
+- Easy start: there's a free concert on Saturday afternoon. At the same time the shop needs someone, and the shift pays 200. You go to the concert and spend nothing. Was that afternoon really free?
+- By the book: opportunity cost is defined as the value of the highest-valued alternative given up when a choice is made. It applies when the options exclude each other. Next, line by line, the cost of each extra unit.
 
-You also choose how you learn: listen, try it yourself first, or explain it back after each part. Write your own request if you like, and switch at any time.
+You can write your own request instead, and switch partway through. The change applies to whatever hasn't been prepared yet.
 
-### The lesson fits what you're learning
+### Other things it does
 
-Understanding an idea and practicing a type of problem shouldn't be the same lesson. The tutor first decides what you should be able to do afterwards, then plans the lesson around it.
+- Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
+- Keeps a page of notes for each lesson, and one cheat sheet per course with key points and missed questions. You can cover the key points to test yourself.
+- Saves a lesson as a single web page. Whoever you send it to can play it without DSH and without a connection. Book pages, papers and your questions are left out, but anything the tutor says about your answers stays in, so listen to it once before you send it.
+- Checks itself when you press "Is this wrong?", and crosses out and rewrites anything that was.
+- Starts a course from a chat answer or an open file in DSH.
 
-| Afterwards you can | What the lesson includes |
-| --- | --- |
-| **Say why it's so** | Getting stuck the old way, then adding the one thing that solves it |
-| **Solve this type of problem** | One worked with the thinking behind each line, one you finish, one you do alone |
-| **Make it yourself** | The smallest version that works, one change at a time, and breaking it once on purpose |
-| **Tell how it came about** | Standing with the people of the time: what they wanted and what they didn't know yet |
-| **Recall it when you need it** | A gap after you first meet it, then bringing it back without the board |
+The interface is available in English and Chinese.
 
-### Also in the box
+## Install
 
-- **Real photos.** A lesson on snowflakes can show you one, with its author and source.
-- **Cheat sheet.** Key points and missed questions on one page. Cover the answers to test yourself.
-- **Share a lesson.** Save it as a single web page. The other person needs no install and no connection.
-- **"Is this wrong?"** Press it, and the tutor checks its own work. If it was wrong, it crosses it out and rewrites it.
-- **Start from anywhere.** Turn a chat answer or a file you have open into a course.
+You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF.
 
-The interface comes in English and Chinese.
+1. Download `dsh-grind-0.2.2.tgz` from [Releases](../../releases). Don't unpack it.
+2. Copy the path of the file. On a Mac, select it in Finder and press `Option + Command + C`.
+3. In DSH, open the plugins page from the left sidebar, choose to add a plugin, paste the path and install. This step needs a connection.
+4. Enable it. A learning entry shows up in the sidebar after a few seconds.
 
-## Try it
+The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
-About two minutes, no commands. You need [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) `0.3.0-rc.2` or later.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.2.2, because the numbering restarted at 0.1.0; uninstall that first too.
 
-1. Download the latest `dsh-grind-….tgz` from [Releases](../../releases). **Don't unpack it.**
-2. Copy the path of that file. On a Mac, select it and press `Option + Command + C`.
-3. In DSH, open the plugins page from the left sidebar, choose to add a plugin, paste the path and install.
-4. Enable it. A new learning entry appears in the sidebar. That's Grind.
+To update, uninstall the old version, install the new one, then quit DSH completely and open it again. Your courses are kept.
 
-**First time in, start with the sample lesson on the home page.** It takes a minute, was written in advance, and uses no model, so it costs nothing.
+## FAQ
 
-## Questions
+**Does it cost anything?**
 
-<details>
-<summary><b>Does it cost anything?</b></summary>
-<br>
+The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. The default voice is the one built into your computer, which is free.
 
-The plugin is free. Questions, routes, lessons and answers run on the model you picked in DSH and count against your own quota.
+Three things cost extra. Each says so first and starts only when you press it:
 
-The default voice is the one built into your computer, also free. Three things use extra quota: the DeepSeek voice, DeepSeek transcription when you teach out loud, and asking a model to read scanned pages. Each one says so first and only starts when you press it.
-</details>
+- The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
+- DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
+- Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
 
-<details>
-<summary><b>Where do my books and records go?</b></summary>
-<br>
+**Where do my books and records go?**
 
-They stay on your computer. Nothing is sent to the people who make this plugin.
+They stay on your computer. I don't receive any of it.
 
-During a lesson, what you say goes to the model you chose, just like a normal chat. Textbook pages are sent only when the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can switch that off.
-</details>
+What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
 
-<details>
-<summary><b>Can it use scanned books or phone photos?</b></summary>
-<br>
+**Can it read scanned books or phone photos?**
 
-Yes. The model you chose reads the pages, in the same way on Mac, Windows and Linux. You see how many pages there are before anything starts. The model has to be able to see images, and DSH has to be `0.3.0-rc.5` or later. Expect some misread characters, mostly in formulas and small print.
-</details>
+Yes, a model reads the characters from the image. If the one you normally use can't see images, you get a list of ones that can and pick one just for this. Expect some misread characters, mostly in formulas and small print. A single PDF can be up to 120 MB; split anything larger.
 
-<details>
-<summary><b>Will it get things wrong?</b></summary>
-<br>
+**Does it get things wrong?**
 
-Sometimes. Every model does. Press "Is this wrong?" when something looks off, and check anything important against your textbook.
-</details>
+Yes. Check anything important against your textbook.
 
-<details>
-<summary><b>Does it run on Windows and Linux?</b></summary>
-<br>
+**Does it run on Windows and Linux?**
 
-People do use it on Windows. Version 0.2.0 and earlier could not open textbooks or past papers there, so please use the latest, 0.2.2. A whole course from start to finish has only been tried on a Mac. Linux should work, but nobody has told us yet. Either way, please [tell us](../../issues/new/choose) how it went.
-</details>
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.2.2. Linux should work, but I haven't heard from anyone who has tried.
 
-## Where it stands
+## Known issues
 
-This is `0.2.2`. You can take a course from start to finish. What still needs more testing:
+- Circling, teaching back, textbooks, past papers and the five kinds of lesson added in 0.2.0 have only been tried with material I made up and a fake tutor. I haven't tried them with real books, real papers and a real model yet.
+- Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
+- A whole course from start to finish has only been taken on a Mac.
+- When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
+- Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.
 
-- Circling, teaching back, textbooks and past papers work with our own sample material and a simulated tutor. They have not yet had a proper run with real books, real papers and a real model.
-- The five kinds of lesson are new in 0.2.0 and have only been run with a simulated tutor.
-- A whole course has only been taken on a Mac.
+## Feedback
 
-## Join in
+Please [open an issue](../../issues/new/choose) if something breaks, with a screenshot if you can. I'd also like to know if the tutor was too shallow, too deep or too wordy.
 
-- **Something felt off?** [Send feedback](../../issues/new/choose). The most useful things to hear are where you got stuck, and whether the tutor went too shallow or too deep.
-- **Want to chat?** There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 2, 2027.
-- **Want to change the code?** Start with [Contributing](CONTRIBUTING.en.md). Changes that are written but not yet released are listed under "未发布" in the [changelog](CHANGELOG.md) (in Chinese).
+There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 2, 2027.
 
-If this is how you think learning should feel, a ⭐ helps other people find it.
+To work on the code, start with [Contributing](CONTRIBUTING.en.md). The code here is sometimes newer than the released package; the [changelog](CHANGELOG.md) (in Chinese) says what changed.
 
 ## License and credits
 
-- **Code**: [MIT](LICENSE).
-- **Illustrations**: derivative works, **not covered by MIT**. That includes the tutor in the banner and recordings. The original character 溟月 is by 上善无形 and the DeepSeek whale girl design is by [ZipZipPipe](https://space.bilibili.com/4168597), both on Bilibili. Used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial only. Details are in the [art credits](src/client/ui/art/README.md) (in Chinese).
-- **PDF reading**: Mozilla's [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0). The full license ships as `lib/book-reader.LICENSE`.
+The code is under the [MIT](LICENSE) license.
+
+The illustrations are derivative works and are not covered by MIT. That includes the tutor in the banner and recordings. The original character 溟月 is by 上善无形 and the DeepSeek whale girl design is by [ZipZipPipe](https://space.bilibili.com/4168597), both on Bilibili. They are used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial only. Details are in the [art credits](src/client/ui/art/README.md) (in Chinese).
+
+PDF reading uses Mozilla's [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0); the full license ships as `lib/book-reader.LICENSE`. Everything else is listed in [NOTICE](NOTICE).
 
 Grind is not affiliated with or endorsed by DeepSeek.
