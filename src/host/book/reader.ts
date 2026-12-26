@@ -15,7 +15,7 @@ import { linesOf } from '../../model/book/lines.js'
 import type { Mark } from '../../model/book/outline.js'
 import { MAX_PAGES } from '../../model/book/types.js'
 import type { BookPage } from '../../model/book/types.js'
-import type { ReadReply, ReadTask } from './read.js'
+import type { BookTrouble, ReadReply, ReadTask } from './read.js'
 
 type Outline = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>
 
@@ -48,11 +48,14 @@ async function marksOf(doc: PDFDocumentProxy, items: Outline, level = 1): Promis
   return out
 }
 
+/** pdf.js 说得准的只有这两种，别的都不能怪文件。 */
+const TROUBLES: Readonly<Record<string, BookTrouble>> = { PasswordException: 'locked', InvalidPDFException: 'broken' }
+
 async function read({ data, cmaps }: ReadTask): Promise<ReadReply> {
   let doc: PDFDocumentProxy
   try {
     doc = await getDocument({ data, cMapUrl: cmaps, cMapPacked: true, disableFontFace: true, useSystemFonts: false, verbosity: VerbosityLevel.ERRORS }).promise
-  } catch (error) { return { trouble: (error as Error | null)?.name === 'PasswordException' ? 'locked' : 'broken' } }
+  } catch (error) { return { trouble: TROUBLES[(error as Error | null)?.name ?? ''] ?? 'unread' } }
   if (doc.numPages > MAX_PAGES) return { trouble: 'too-long' }
   const pages: BookPage[] = []
   for (let no = 1; no <= doc.numPages; no += 1) {

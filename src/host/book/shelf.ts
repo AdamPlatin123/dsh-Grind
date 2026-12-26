@@ -7,7 +7,7 @@
  * - 这里不联网。发给模型的，只有讲到的那几页的字，和学习者点了头请它认的那几页的图。
  */
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,6 +17,7 @@ import { BOOK_ID, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage, PageLine } from '../../model/book/types.js'
 import { noEyes } from './eyes.js'
+import { move } from './move.js'
 import type { Eyes } from './eyes.js'
 import type { Office, OfficeKind } from './office.js'
 import { jpegSize, photosToPdf } from './photo-pdf.js'
@@ -152,7 +153,7 @@ export class Books {
       for (const one of written) if (one.status === 'rejected') throw one.reason
       await Promise.all([...had].map((no) => copyFile(join(this.dir, before!.book.id, `p${no}.png`), join(draft, `p${no}.png`)).catch(() => undefined)))
       await rm(join(this.dir, id), { recursive: true, force: true })
-      await rename(draft, join(this.dir, id))
+      await move(draft, join(this.dir, id))
     } catch (error) {
       await rm(draft, { recursive: true, force: true }).catch(() => undefined)
       throw (error as NodeJS.ErrnoException).code === 'ENOSPC' ? new BookError('no-room') : error
@@ -283,7 +284,7 @@ export class Books {
   async #put(file: string, data: Uint8Array | string): Promise<void> {
     const draft = `${file}.${process.pid}.new`
     await writeFile(draft, data)
-    await rename(draft, file)
+    await move(draft, file)
   }
   /** 从本机删掉我们存的这一份。学习者自己的原文件不动。 */
   async remove(id: string): Promise<void> {

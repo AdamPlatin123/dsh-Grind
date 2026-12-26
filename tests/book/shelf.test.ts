@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BOOK_PREFIX, createBookHandler } from '../../src/host/book/http.js'
 import { noEyes } from '../../src/host/book/eyes.js'
-import { readPdf } from '../../src/host/book/read.js'
+import { move } from '../../src/host/book/move.js'
+import { folderFor, readPdf } from '../../src/host/book/read.js'
 import { Scans } from '../../src/host/book/scans.js'
 import { noSeer } from '../../src/host/book/seer.js'
 import { Books, MAX_BYTES, typeOf } from '../../src/host/book/shelf.js'
@@ -146,8 +147,8 @@ describe('接口', () => {
 })
 
 const READER = new URL('../../lib/book-reader.js', import.meta.url)
-/** 要先编译过才有读书的线程。 */
-describe.skipIf(!existsSync(fileURLToPath(READER)))('真的读一份 PDF', () => {
+/** 要先编译过才有读书的线程。自动检查里一定编译过，没有就该报错，不能悄悄跳过。 */
+describe.skipIf(!process.env.CI && !existsSync(fileURLToPath(READER)))('真的读一份 PDF', () => {
   /** 手写一份三页的 PDF，带书签。 */
   const tiny = (): Buffer => {
     const words = ['Chapter 1 Heat', 'Chapter 2 Cooling', 'It cools fast at first.']
@@ -175,4 +176,28 @@ describe.skipIf(!existsSync(fileURLToPath(READER)))('真的读一份 PDF', () =>
     expect(page!.lines[0]!.runs[0]![0]).toBeCloseTo(0.1, 2)
     await expect(books.add(Buffer.from('%PDF-1.7 不是真的'), 'bad.pdf')).rejects.toMatchObject({ code: 'broken' })
   }, 30_000)
+
+  it('我们自己没弄对的，不说是文件坏了', async () => {
+    // 字表的路径少了结尾的 `/`，pdf.js 不肯收：以前 Windows 上每一份都卡在这里
+    expect(await readPdf(tiny(), READER, new URL('../../lib/cmaps', import.meta.url))).toEqual({ trouble: 'unread' })
+    expect(await readPdf(tiny(), new URL('../../lib/no-such-reader.js', import.meta.url))).toEqual({ trouble: 'unread' })
+  }, 30_000)
+})
+
+describe('Windows', () => {
+  it('字表的文件夹写成 pdf.js 认的样子；别的系统原样不动', () => {
+    expect(folderFor(new URL('file:///C:/Users/%E5%B0%8F%E6%98%8E/lib/cmaps/'), true)).toBe('C:/Users/小明/lib/cmaps/')
+    expect(folderFor(new URL('file:///Users/me/a%5Cb/cmaps/'), false)).toBe('/Users/me/a\\b/cmaps/')
+  })
+
+  it('刚写好的文件被占住一会儿，等一等就换过去了；别的错马上报，一直占着也报', async () => {
+    const fails = (code: string, times: number) => { let tried = 0; return Object.assign(async () => { tried += 1; if (tried <= times) throw Object.assign(new Error(code), { code }) }, { tried: () => tried }) }
+    const held = fails('EPERM', 2)
+    await move('a', 'b', [1, 1, 1], held)
+    expect(held.tried()).toBe(3)
+    const gone = fails('ENOENT', 9)
+    await expect(move('a', 'b', [1, 1, 1], gone)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(gone.tried()).toBe(1)
+    await expect(move('a', 'b', [1, 1], fails('EBUSY', 9))).rejects.toMatchObject({ code: 'EBUSY' })
+  })
 })

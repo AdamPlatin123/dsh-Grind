@@ -40,7 +40,7 @@ const zh = {
   trouble: {
     type: '只认得 PDF、Word、PPT 和照片。', 'too-big': '太大了。PDF 最多 120 MB，Word 和 PPT 最多 50 MB。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
     'bad-photo': '有一张照片打不开，换一张再放。', faint: '没认出字来，可能太糊、太暗，或者拍歪得太厉害。拍清楚一点再放一次。',
-    locked: '这一份加了密码。先去掉密码，再放进来。', broken: '打不开，文件可能坏了。', 'too-long': '页数太多了，最多 1500 页。先拆成几份再放。',
+    locked: '这一份加了密码。先去掉密码，再放进来。', broken: '打不开，文件可能坏了。', heavy: '这一份太大，没读完。先拆成几份再放。', unread: '没读成，这回是 Grind 的毛病，不是你的文件坏了。把这里截个图发给我们。', 'too-long': '页数太多了，最多 1500 页。先拆成几份再放。',
     'no-office': '这个 DSH 还不会读 Word 和 PPT。先存成 PDF 再放进来。', 'not-converted': '没读成。先存成 PDF 再放进来试试。', 'no-room': '这台电脑的硬盘满了，存不下。腾点地方再放一次。', full: '一门课最多带 8 份。', failed: '没读成，再放一次试试。',
   } as Readonly<Record<string, string>>,
   fromBook: '照着', openPage: '看整页', closePage: '收起来', turning: '正在翻到这一页…', lostPage: '这一页翻不出来了，资料可能已经从这台电脑上删掉。', sharedPage: '讲的是书上的这一页。书没有跟着课一起存，圈出来的是这几句：', said: '说的是这一页上的这句：', sharedPlain: '讲的是书上的这一页。书没有跟着课一起存。',
@@ -83,7 +83,7 @@ const en: BookCopy = {
   trouble: {
     type: 'Only PDF, Word, PowerPoint and photos work.', 'too-big': 'Too large. PDF up to 120 MB, Word and PowerPoint up to 50 MB.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
     'bad-photo': 'One of the photos would not open. Try another one.', faint: 'No words could be read. The picture may be too blurry, dark or tilted. Take a clearer one and add it again.',
-    locked: 'This file has a password. Remove it first, then add the file again.', broken: 'It would not open. The file may be damaged.', 'too-long': 'Too many pages, 1500 at most. Split it first.',
+    locked: 'This file has a password. Remove it first, then add the file again.', broken: 'It would not open. The file may be damaged.', heavy: 'This file is too big to finish reading. Split it first.', unread: 'That did not work. The fault is in Grind, not in your file. Please send us a screenshot of this.', 'too-long': 'Too many pages, 1500 at most. Split it first.',
     'no-office': 'This version of DSH cannot read Word or PowerPoint yet. Save it as a PDF first.', 'not-converted': 'That did not work. Save it as a PDF and try again.', 'no-room': 'The disk on this computer is full. Free up some space and add it again.', full: 'A course can use 8 files at most.', failed: 'That did not work. Please add it again.',
   },
   fromBook: 'From', openPage: 'Whole page', closePage: 'Fold it back', turning: 'Turning to this page…', lostPage: 'This page is gone. The file may have been removed from this computer.', sharedPage: 'This part is about a page of a book. The book was not saved with the lesson. The marked words:', said: 'This is about these words on the page:', sharedPlain: 'This part is about a page of a book. The book was not saved with the lesson.',
