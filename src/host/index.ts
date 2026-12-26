@@ -25,9 +25,9 @@ import { courseRoute, courseTools, mountCoursePrompt, registerCourseHttp } from 
 import type { CourseSide } from './course/mount.js'
 import { COURSE_DOMAIN, openCourseStore } from './course/store.js'
 import { registerStudyHttp } from './http-study.js'
-import { API_PREFIX, registerHttp } from './http.js'
-import type { WebServerLike } from './http.js'
+import { API_PREFIX, registerHttp, type WebServerLike } from './http.js'
 import { registerLectureHttp, registerSoundHttp } from './lecture/mount.js'
+import { forgetBackup, MoveIn } from './move-in.js'
 import { Pictures } from './lecture/pictures.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
@@ -35,8 +35,9 @@ import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store
 import type { LectureStore } from './lecture/store.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { openRecall, RECALL_DOMAIN } from './recall.js'
-import { DTUTOR_DOMAIN_NAME, openDtutorStore } from './store.js'
-import type { DtutorStore } from './store.js'
+import type { Recall } from './recall.js'
+import { openRoom } from './room.js'
+import { DTUTOR_DOMAIN_NAME, openDtutorStore, type DtutorStore } from './store.js'
 import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME } from './study.js'
 import type { Study } from './study.js'
 import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
@@ -47,7 +48,6 @@ import { createTutorRegistry } from './tutor/tools.js'
 export const name = 'diagnostic-tutor'
 export const inject = ['tools', 'storageDomain']
 
-/** 服务已经在就直接挂，还没来就等它。 */
 function withService(ctx: Context, service: 'webServer' | 'systemPrompt', mount: (target: Context, value: unknown) => void): void {
   const ready: unknown = ctx.get(service)
   if (ready) mount(ctx, ready)
@@ -85,11 +85,11 @@ export async function apply(ctx: Context): Promise<void> {
   const activity = await open(ACTIVITY_DOMAIN, 'Daily activity is not recorded.', () => openActivity(facility, (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the daily activity: ${String(error)}`)))
   const study = await open<Study>(STUDY_DOMAIN_NAME, 'Plugin loaded inert.', () => openStudy(facility, {
     tutor: store, lecture, course, activity, running,
-    stop: (sessionId) => ctx.get('agents')?.get(sessionId as never)?.cancel({ kind: 'user' }), forget: async (sessionId) => { await recall?.forget(sessionId) },
+    stop: (sessionId) => ctx.get('agents')?.get(sessionId as never)?.cancel({ kind: 'user' }), forget: async (sessionId) => { await recall?.forget(sessionId); await forgetBackup(sessionId) }, carry: async (from, to) => recall?.carry(from, to),
     onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
   }))
   if (!study) return
-  const recall = await open(RECALL_DOMAIN, 'Daily recall is off.', () => openRecall(facility, { course, topic: (id) => study.topic(id), onAnswer: () => activity?.add('answers') }))
+  const recall: Recall | undefined = await open(RECALL_DOMAIN, 'Daily recall is off.', () => openRecall(facility, { course, topic: (id) => study.topic(id), onAnswer: () => activity?.add('answers') }))
   const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
   const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
@@ -100,10 +100,11 @@ export async function apply(ctx: Context): Promise<void> {
   }
 
   ctx.effect(() => watchTurns(ctx, study))
-
+  const moving = new MoveIn(ctx, study, running)
+  moving.start()
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
-    target.effect(() => registerStudyHttp(server, study, recall))
+    target.effect(() => registerStudyHttp(server, study, recall, (workspaceId) => openRoom(ctx, workspaceId), () => moving.settled()))
     target.effect(() => registerSoundHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,

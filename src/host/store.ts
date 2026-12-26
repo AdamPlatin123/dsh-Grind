@@ -19,11 +19,11 @@ import type { GoalView } from '../model/derive.js'
 import {
   applyMapOperations, checkBlueprintRevision, prepareBlueprint, prepareDiagnosisEnd, prepareJudgment, StoreError, validateAskAgainstView,
 } from './store-ops.js'
+import { carryRows, type Carried } from './carry.js'
 import { eraseGoal } from './erase-goal.js'
 import type { AskInput, CreateBlueprintInput, EditBlueprintInput, JudgeInput, MapOp, TutorBlueprintAttempt } from './store-ops.js'
 
-export { StoreError } from './store-ops.js'
-export type { AskInput, JudgeInput, MapOp, StoreErrorCode } from './store-ops.js'
+export { StoreError, type AskInput, type JudgeInput, type MapOp, type StoreErrorCode } from './store-ops.js'
 
 export const DTUTOR_DOMAIN_NAME = 'dtutor'
 export const DTUTOR_DOMAIN_VERSION = 1
@@ -59,6 +59,7 @@ export class DtutorStore {
   get name(): string { return this.domain.name }
   close(): Promise<void> { return this.domain.close() }
   erase(sessionId: string): Promise<void> { return this.withWrite(() => eraseGoal(this.domain, sessionId)) }
+  carry(from: string, to: string): Promise<Carried> { return this.withWrite(async () => ({ session_links: await carryRows(this.domain.table('session_links'), from, to) })) }
 
   private withWrite<T>(task: () => Promise<T>): Promise<T> {
     const run = this.writeChain.then(task, task)

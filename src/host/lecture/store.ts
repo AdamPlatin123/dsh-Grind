@@ -26,6 +26,9 @@ const domainDef = defineDomain({
 })
 type LectureDomain = Domain<typeof domainDef>
 
+import { carryRows } from '../carry.js'
+import type { Carried } from '../carry.js'
+
 export class LectureError extends Error {
   constructor(readonly code: 'not-found' | 'conflict' | 'invalid-input', message: string) { super(message) }
 }
@@ -56,6 +59,11 @@ export class LectureStore {
       await segments.deleteMany([...segments.entries()].flatMap(([key, segment]) => (own(segment.sessionId) ? [key] : [])))
       await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
     })
+  }
+
+  /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
+  carry(from: string, to: string): Promise<Carried> {
+    return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.domain.table('segments'), from, to) }))
   }
 
   view(sessionId: string): LectureView | undefined {
