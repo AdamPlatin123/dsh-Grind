@@ -26,6 +26,16 @@ const LONG = (units: boolean): PlanLesson[] => {
   let no = 0
   return plan.flatMap(([unit, list]) => list.map(([title, points, kind]) => { no += 1; return lesson(`l${no}`, title, kind ? '看看这几节哪里还没拿稳' : `能用自己的话讲清楚「${title}」，并算对一道小题`, points, no * 2 - 1, kind ? 30 : 35, kind ?? 'lesson', units ? unit : undefined) }))
 }
+/** 一整门大学的课：九个单元，各单元不一样长。 */
+const BIG = (): PlanLesson[] => {
+  const units: [string, string[]][] = [
+    ['线性方程组（Systems of linear equations）', ['方程组的几何意义', '高斯消元', '简化行阶梯形', '秩与解的结构']], ['向量与矩阵（Vectors and matrices）', ['向量与线性组合', '矩阵乘法', '逆矩阵', '初等矩阵', 'LU 分解']],
+    ['行列式（Determinants）', ['行列式与面积', '行列式的计算']], ['向量空间（Vector spaces）', ['子空间', '张成与线性无关', '基与维数', '列空间与零空间', '秩—零化度定理', '坐标变换']], ['线性映射（Linear maps）', ['线性映射与矩阵', '核与像', '相似矩阵']],
+    ['特征值与特征向量（Eigenvalues and eigenvectors）', ['特征方程', '对角化', '矩阵的幂', '复特征值', '马尔可夫矩阵']], ['正交性（Orthogonality）', ['内积与正交', '正交投影', '格拉姆–施密特正交化', '最小二乘', 'QR 分解']], ['二次型（Quadratic forms）', ['对称矩阵与谱定理', '正定矩阵']], ['奇异值分解（Singular value decomposition）', ['奇异值', '低秩近似', '主成分分析']],
+  ]
+  let no = 0
+  return units.flatMap(([unit, titles]) => [...titles, `${unit.split('（')[0]!}检测`].map((title, i, all) => { no += 1; const test = i === all.length - 1; return lesson(`l${no}`, title, `能自己算对一道「${title}」的小题`, test ? ['这个单元'] : ['一个新名字', '怎么算', '哪里容易错'], no, test ? 12 : 10, test ? 'test' : 'lesson', unit) }))
+}
 const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz => ({
   v: 1, sessionId: 's-now', lessonId, no, createdAt: now, answers,
   questions: [
@@ -37,8 +47,8 @@ const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz =>
 })
 
 export function fakeCourse(kind: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; call: (path: string, body: Record<string, unknown>) => void } {
-  const long = kind === 'long' || kind === 'old'
-  const lessons = long ? LONG(kind === 'long') : LESSONS
+  const long = kind === 'long' || kind === 'old' || kind === 'big'
+  const lessons = kind === 'big' ? BIG() : long ? LONG(kind === 'long') : LESSONS
   const from = long ? 4 : ['basics', 'asked', 'planning', 'draft', 'route', 'lesson', 'quiz', 'marked', 'result', 'done'].indexOf(kind)
   const way: CourseKind = long ? 'long' : 'review'
   let course: Course = { v: 1, sessionId, kind: way, topic, locale: 'zh', createdAt: now, rounds: [], lastLesson: lessons.length }

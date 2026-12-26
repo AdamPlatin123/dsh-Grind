@@ -252,6 +252,22 @@ describe('单元和知识点', () => {
     expect((await it.post('/plan/edit', { rev: 1, lessons: many.map((one) => ({ ...one, unit: '极限入门' })) })).view.lessons.map(({ unit }) => unit)).toEqual(Array(5).fill('极限入门'))
   })
 
+  it('大课排得下：各单元不一样长，改一处整张单子也存得下', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    const sizes = [6, 8, 5, 4, 3, 7, 8, 6, 5, 8]
+    const point = '线性组合（linear combination）：把几支箭头各自放大缩小以后，再头尾相接地加起来，能走到哪里'
+    const big = sizes.flatMap((size, u) => Array.from({ length: size }, (_, i) => ({ ...lesson(`第 ${u + 1} 块的第 ${i + 1} 节`, u * 7 + i + 1), unit: `向量空间与线性映射（Vector spaces）${u + 1}`, goal: '给两支箭头，说得出它们走不走得遍整张地图，走不遍时能指出哪些地方去不了，再换两支箭头自己验证一遍，说清为什么', points: Array.from({ length: 6 }, (_, n) => `${point} ${n + 1}`), ask: '两支箭头什么时候走得遍整张地图，什么时候走不遍？' })))
+    // 比 64 KB 大：以前的上限，这样一份改完存不进去
+    expect(Buffer.byteLength(JSON.stringify(big))).toBeGreaterThan(64 * 1024)
+    await it.use(it.a, 'course_plan', { note: '一整门课', lessons: big })
+    const edited = await it.post('/plan/edit', { rev: 1, lessons: big.map((one, i) => (i === 40 ? { ...one, title: '我改的名字' } : one)) })
+    expect(edited.view.lessons[40]!.title).toBe('我改的名字')
+    expect(unitsOf(edited.view.lessons).map(({ lessons }) => lessons.length)).toEqual(sizes)
+  })
+
   it('每个知识点讲没讲过、考得怎么样，都从真做过的事里算出来', async () => {
     const it = await start()
     await it.use(it.a, 'course_ask', QUESTIONS)

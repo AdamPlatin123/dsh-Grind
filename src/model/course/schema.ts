@@ -15,7 +15,8 @@ export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const CourseKindSchema = z.enum(['review', 'long', 'short'])
 export const ANSWER_MAX = 300
 export const MAX_ROUNDS = 2
-export const MAX_LESSONS = 30
+/** 只防离谱的。一门课多长由内容定，不拿这个数当目标：以前写给导师「6 到 20 节」，它门门都排满 20 节、四个单元。 */
+export const MAX_LESSONS = 60
 
 const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(ANSWER_MAX).nullable() })
 export const BasicsSchema = z.array(Told).min(1).max(6)
