@@ -214,6 +214,8 @@ export interface Lecture {
   background?: string | undefined
   locale: Locale
   cursor?: Cursor | undefined
+  /** 学习者用几倍速在听。没有就是 1 倍。 */
+  rate?: number | undefined
   /** 已经为第几段之后叫过导师备课，避免重复叫。 */
   wokenAfter?: number | undefined
   /** 第一次听完最后一步的时间。回头再看也不会清掉。 */

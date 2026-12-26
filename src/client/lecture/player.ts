@@ -267,7 +267,7 @@ export class LecturePlayer {
     this.#finished = false
     this.#phase = invite === undefined ? 'playing' : 'guessing'
     // 还没猜就不算讲到这一步：关掉再打开，会重新问
-    if (invite === undefined) this.#hooks.onCursor?.({ segmentId: beat.segment.id, step: beat.index })
+    if (invite === undefined) this.#hooks.onCursor?.({ segmentId: beat.segment.id, step: beat.index }, this.#rate)
     this.#say(0)
   }
 

@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
-import { needsPrep, progressOf, stepAt } from '../../model/lecture/guide.js'
+import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
 import { TELL_LINES } from '../../model/lecture/retell.js'
 import { CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
@@ -29,7 +29,7 @@ export interface HttpDeps {
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Start = Session.extend({ topic: z.string().trim().min(1).max(300), background: z.string().trim().max(500).optional(), locale: LocaleSchema })
-const SetCursor = Session.extend({ cursor: CursorSchema })
+const SetCursor = Session.extend({ cursor: CursorSchema, rate: z.number().min(0.25).max(4).optional() })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
@@ -62,13 +62,14 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
   const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
     send(res, 200, { ok: true, view: view ?? null, tutorRunning: view ? running(view.lecture.sessionId) || extra.prompted === true : false, ...extra })
 
-  /** 手头没有备好的下一段了，趁学习者在听，叫导师接着备。同一段只叫一次。 */
+  /** 备好的快听完了，趁学习者在听，叫导师接着备。同一段后面只叫一次。 */
   const prepare = async (view: LectureView): Promise<LectureView> => {
     const { sessionId } = view.lecture
-    if (!needsPrep(view) || !teaching(sessionId) || running(sessionId)) return view
+    const after = prepAfter(view)
+    if (after === undefined || !teaching(sessionId) || running(sessionId)) return view
     const { current } = progressOf(view)
-    const result = wake(sessionId, say(view, `「${current?.title}」已经开始讲了，请接着准备下一段。`, `"${current?.title}" is playing now. Please prepare the next part.`))
-    return result.prompted && current ? store.markWoken(sessionId, current.seq) : view
+    const result = wake(sessionId, say(view, `正讲到「${current?.title}」，请接着准备下一段。`, `We are at "${current?.title}". Please prepare the next part.`))
+    return result.prompted ? store.markWoken(sessionId, after) : view
   }
 
   const routes: Record<string, (body: unknown, res: ServerResponse) => Promise<void>> = {
@@ -78,8 +79,8 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始在白板上讲。`, `I want to learn "${topic}". Please start teaching on the whiteboard.`)))
     },
     '/cursor': async (body, res) => {
-      const { sessionId, cursor } = SetCursor.parse(body)
-      const view = await store.setCursor(sessionId, cursor)
+      const { sessionId, cursor, rate } = SetCursor.parse(body)
+      const view = await store.setCursor(sessionId, cursor, rate)
       onStudied?.('steps')
       answer(res, await prepare(view))
     },
