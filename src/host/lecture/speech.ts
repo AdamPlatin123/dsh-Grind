@@ -4,6 +4,7 @@
  * - 只有学习者自己选了 DeepSeek 的声音才会用到，按字数从他的余额里扣。默认用电脑自带的语音。
  * - 账号向宿主要（和宿主自带的联网搜索同一个办法），只发给 DeepSeek 自己的地址，不写进文件、日志和回复。
  * - 念过的存在系统的临时文件夹里，马上重听不用再合成。放多了就先丢最早的。
+ * - 断了一下的，隔半秒自己再要一次。每次断都在同一个文件夹的 `trouble.log` 里记一行：什么时候、对方回了什么。不记念的是什么，也不记密钥。
  */
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -22,9 +23,14 @@ const ENDPOINT = 'https://api.deepseek.com/v1/tools/tts'
 const KEY_NAME = 'DEEPSEEK_API_KEY'
 const TIMEOUT_MS = 30_000
 const KEEP_BYTES = 300 * 1024 * 1024
+const AGAIN_MS = 500
+const LOG = 'trouble.log'
+const LOG_LINES = 200
 const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.enum(CLOUD_VOICES) })
 
-export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'failed'
+/** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
+export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed'
+const PROBLEMS: Record<number, SpeechProblem> = { 401: 'no-account', 402: 'no-balance', 429: 'busy', 503: 'busy', 504: 'busy' }
 export class SpeechError extends Error {
   constructor(readonly code: SpeechProblem) { super(code) }
 }
@@ -51,11 +57,18 @@ export function fixLength(wav: Buffer): Buffer {
   return wav
 }
 
+/** 为什么没连上。只取系统给的错误代号：原来的话里可能带着请求头。 */
+function reasonOf(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
+  const code = (error as { cause?: { code?: unknown } } | undefined)?.cause?.code
+  return typeof code === 'string' && /^[A-Z0-9_]{2,40}$/.test(code) ? code : 'network'
+}
+
 export class Speech {
   /** 同一句话正在合成时，后来的等同一份，不多花一份钱。 */
   readonly #pending = new Map<string, Promise<Buffer>>()
 
-  constructor(readonly keys: Keys, private readonly send: typeof fetch = fetch, private readonly dir = join(tmpdir(), 'dsh-diagnostic-tutor-voice')) {}
+  constructor(readonly keys: Keys, private readonly send: typeof fetch = fetch, private readonly dir = join(tmpdir(), 'dsh-diagnostic-tutor-voice'), private readonly againMs = AGAIN_MS) {}
 
   speak(text: string, voice: string): Promise<Buffer> {
     const name = createHash('sha256').update(`${voice}\n${text}`).digest('hex').slice(0, 40)
@@ -78,18 +91,35 @@ export class Speech {
   async #synthesize(text: string, voice: string): Promise<Buffer> {
     const key = await this.keys.key()
     if (!key) throw new SpeechError('no-account')
-    try {
-      const reply = await this.send(ENDPOINT, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ text, voice_id: voice, format: 'wav' }),
-      })
-      if (!reply.ok) throw new SpeechError(({ 401: 'no-account', 402: 'no-balance', 429: 'busy', 503: 'busy', 504: 'busy' } as Record<number, SpeechProblem>)[reply.status] ?? 'failed')
-      return fixLength(Buffer.from(await reply.arrayBuffer()))
-    } catch (error) {
-      // 原来的错误里可能带着请求头，不往外传
-      throw error instanceof SpeechError ? error : new SpeechError('failed')
+    for (let tries = 1; ; tries += 1) {
+      const from = Date.now()
+      let status: number | undefined
+      let why = 'not-audio'
+      try {
+        const reply = await this.send(ENDPOINT, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS),
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ text, voice_id: voice, format: 'wav' }),
+        })
+        status = reply.status
+        if (reply.ok) return fixLength(Buffer.from(await reply.arrayBuffer()))
+        why = `http-${status}`
+      } catch (error) {
+        if (!(error instanceof SpeechError)) why = reasonOf(error)
+      }
+      await this.#note({ at: new Date().toISOString(), why, ms: Date.now() - from, chars: text.length, tries }).catch(() => undefined)
+      // 等太久的、已经开始回话又断掉的，可能已经收过钱，不再要第二次
+      const again = tries === 1 && (status === undefined ? why !== 'timeout' : [500, 502, 503].includes(status))
+      if (!again) throw new SpeechError(status === undefined ? (why === 'timeout' ? 'busy' : 'offline') : PROBLEMS[status] ?? 'failed')
+      await new Promise((resolve) => setTimeout(resolve, this.againMs))
     }
+  }
+
+  async #note(line: Record<string, string | number>): Promise<void> {
+    await mkdir(this.dir, { recursive: true, mode: 0o700 })
+    const file = join(this.dir, LOG)
+    const before = (await readFile(file, 'utf8').catch(() => '')).split('\n').filter(Boolean)
+    await writeFile(file, `${[...before, JSON.stringify(line)].slice(-LOG_LINES).join('\n')}\n`, { mode: 0o600 })
   }
 
   async #keep(file: string, wav: Buffer): Promise<void> {

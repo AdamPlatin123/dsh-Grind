@@ -12,6 +12,7 @@ import { foldBoard } from '../fold.js'
 import { LecturePlayer } from '../player.js'
 import { useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
+import { PASSING } from '../cloud-voice.js'
 import { chosenVoice, silentVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
@@ -116,12 +117,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [reply, setReply] = useState<StateReply | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  // 用不了语音只是知会一声，看到就够了；别的提示要学习者处理，一直留着
+  // 用不了语音、语音断了一下，只是知会一声，看到就够了；别的提示要学习者处理，一直留着
   useEffect(() => {
-    if (notice !== copy.noVoice) return undefined
+    if (notice !== copy.noVoice && !PASSING.some((problem) => notice === copy.cloudTrouble[problem])) return undefined
     const timer = setTimeout(() => setNotice(null), 6000)
     return () => clearTimeout(timer)
-  }, [notice, copy.noVoice])
+  }, [notice, copy])
   const [sound, setSound] = useState(true)
   const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
