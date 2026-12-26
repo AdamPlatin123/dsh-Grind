@@ -7,9 +7,10 @@ import { crc32, deflateSync, inflateSync } from 'node:zlib'
 import type { Gray } from '../../model/book/ink.js'
 
 const CHANNELS: Readonly<Record<number, number>> = { 0: 1, 2: 3, 4: 2, 6: 4 }
+const KINDS: Readonly<Record<number, number>> = { 1: 0, 2: 4, 3: 2, 4: 6 }
 /** 再大的就不是一页纸了。 */
 const MOST_PIXELS = 24_000_000
-interface Pixels { readonly w: number; readonly h: number; /** 一个点占几格。 */ readonly step: number; readonly kind: number; readonly data: Uint8Array }
+interface Pixels { readonly w: number; readonly h: number; /** 一个点占几格。 */ readonly step: number; readonly data: Uint8Array }
 
 function pixelsOf(png: Uint8Array): Pixels | undefined {
   const file = Buffer.from(png.buffer, png.byteOffset, png.byteLength)
@@ -42,7 +43,7 @@ function pixelsOf(png: Uint8Array): Pixels | undefined {
       data[to + i] = raw[from + i]! + guess
     }
   }
-  return { w, h, step, kind, data }
+  return { w, h, step, data }
 }
 
 export function grayOf(png: Uint8Array): Gray | undefined {
@@ -67,28 +68,36 @@ const chunk = (name: string, body: Uint8Array): Buffer => {
   out.writeUInt32BE(crc32(out.subarray(4, body.length + 8)), body.length + 8)
   return out
 }
+/** 一个点占 `step` 格的一张图，写成 PNG。 */
+export function pngFile(w: number, h: number, step: number, data: Uint8Array): Buffer {
+  const wide = w * step
+  const raw = Buffer.alloc((wide + 1) * h)
+  for (let y = 0; y < h; y += 1) {
+    const [row, from] = [y * (wide + 1), y * wide]
+    // 每格记和左边那格的差，纸面大片一个颜色，压得小
+    raw[row] = 1
+    for (let i = 0; i < wide; i += 1) raw[row + 1 + i] = data[from + i]! - (i >= step ? data[from + i - step]! : 0)
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(w, 0)
+  head.writeUInt32BE(h, 4)
+  head.set([8, KINDS[step]!, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 5 })), chunk('IEND', new Uint8Array())])
+}
 /** 顺时针转这么多度，字就正了。 */
 export type Turn = 90 | 180 | 270
 export function turnedPng(png: Uint8Array, turn: Turn): Buffer | undefined {
   const own = pixelsOf(png)
   if (!own) return undefined
-  const { w, h, step, kind, data } = own
+  const { w, h, step, data } = own
   const [wide, high] = turn === 180 ? [w, h] : [h, w]
-  const raw = Buffer.alloc((wide * step + 1) * high)
+  const out = new Uint8Array(wide * high * step)
   for (let y = 0; y < high; y += 1) {
-    const row = y * (wide * step + 1)
-    // 每格记和左边那格的差，纸面大片一个颜色，压得小
-    raw[row] = 1
     for (let x = 0; x < wide; x += 1) {
       const [fromX, fromY] = turn === 90 ? [y, h - 1 - x] : turn === 180 ? [w - 1 - x, h - 1 - y] : [w - 1 - y, x]
       const from = (fromY * w + fromX) * step
-      for (let i = 0; i < step; i += 1) raw[row + 1 + x * step + i] = data[from + i]!
+      for (let i = 0; i < step; i += 1) out[(y * wide + x) * step + i] = data[from + i]!
     }
-    for (let i = wide * step; i > step; i -= 1) raw[row + i] = raw[row + i]! - raw[row + i - step]!
   }
-  const head = Buffer.alloc(13)
-  head.writeUInt32BE(wide, 0)
-  head.writeUInt32BE(high, 4)
-  head.set([8, kind, 0, 0, 0], 8)
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 5 })), chunk('IEND', new Uint8Array())])
+  return pngFile(wide, high, step, out)
 }

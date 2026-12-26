@@ -96,7 +96,7 @@ export default defineConfig([
     ],
     outputOptions: { entryFileNames: 'share.js', banner: '/*!\n' + sharedCredits.replaceAll('*/', '* /') + '\n*/' },
   },
-  // 读 PDF 的线程，由 `host/book/read.ts` 打开。只取文字，不画图。
+  // 读 PDF 的线程，由 `host/book/read.ts` 打开。取文字，也拿扫描页上的图；`wasm` 里是解黑白扫描件和 JPEG 2000 用的。
   {
     entry: { 'book-reader': 'src/host/book/reader.ts' },
     outDir: 'lib',
@@ -108,7 +108,8 @@ export default defineConfig([
     clean: false,
     deps: { alwaysBundle: [/./] },
     // 压缩会丢掉原来的授权说明，而 Apache-2.0 要求带着：开头写一行，全文放在旁边
-    copy: [{ from: 'node_modules/pdfjs-dist/cmaps', to: 'lib' }, { from: 'node_modules/pdfjs-dist/LICENSE', to: 'lib', rename: 'book-reader.LICENSE' }],
+    copy: [{ from: 'node_modules/pdfjs-dist/cmaps', to: 'lib' }, { from: 'node_modules/pdfjs-dist/LICENSE', to: 'lib', rename: 'book-reader.LICENSE' },
+      ...['jbig2.wasm', 'openjpeg.wasm', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2', 'LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG'].map((name) => ({ from: `node_modules/pdfjs-dist/wasm/${name}`, to: 'lib/wasm' }))],
     outputOptions: { entryFileNames: 'book-reader.js', banner: '/*! Contains PDF.js, Copyright Mozilla Foundation, Apache License 2.0. See book-reader.LICENSE. */' },
   },
 ])
