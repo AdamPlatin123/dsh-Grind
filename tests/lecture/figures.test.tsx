@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { actionsOf, checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
 import { plainMath, unitsOf, parseInk, weightOf } from '../../src/model/lecture/ink.js'
-import { layoutPlot, slopeAt } from '../../src/model/lecture/layout.js'
+import { dropAt, layoutPlot, slopeAt } from '../../src/model/lecture/layout.js'
 import { apply, compose, det, layoutPlane, num, partway, resolve, startOf, step, tipOf } from '../../src/model/lecture/plane.js'
 import { ActionSchema } from '../../src/model/lecture/schema.js'
-import type { Action, PlaneAction, Segment, Step } from '../../src/model/lecture/types.js'
+import type { Action, PlaneAction, PlotAction, Segment, Step } from '../../src/model/lecture/types.js'
 import { foldBoard } from '../../src/client/lecture/fold.js'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { Board } from '../../src/client/lecture/views/board.js'
@@ -18,6 +18,7 @@ import { setLocale } from '../../src/client/text.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
 
 const plane: PlaneAction = { type: 'plane', id: 'p', vectors: [{ name: 'u', x: 2, y: 1 }, { name: 'v', x: -1, y: 2 }] }
+const limit: PlotAction = { type: 'plot', id: 'g', fn: '20 - 0.8*x', xMin: 0, xMax: 25, xLabel: '小麦（斤）', yLabel: '机器（台）' }
 const steps = (...actions: Action[]): Step[] => actions.map((action) => ({ say: '看这里。', do: action }))
 const issues = (...actions: Action[]): string[] => checkSteps({ kind: 'answer', steps: steps(...actions), onBoard: new Map(), checkTex }).map(({ step: at, message }) => `${at}: ${message}`)
 
@@ -52,6 +53,23 @@ describe('算得对', () => {
     const plot = { type: 'plot' as const, id: 'g', fn: 'x', xMin: 0, xMax: 2 }
     expect(layoutPlot(plot, 500, ['10*x']).toY(2)).toBeGreaterThan(layoutPlot(plot, 500).toY(2))
   })
+  it('离开线的点：高低一开始就留够，轴名另外占地方，画线的那块不变小', () => {
+    const [plain, high] = [layoutPlot(limit, 500), layoutPlot(limit, 500, [], false, [30])]
+    expect(plain.yMax).toBeLessThan(30)
+    expect(high.yMax).toBeGreaterThan(30)
+    const bare = layoutPlot({ ...limit, xLabel: undefined, yLabel: undefined }, 500)
+    expect(plain.frame.bottom - plain.frame.top).toBe(bare.frame.bottom - bare.frame.top)
+    expect(plain.height).toBeGreaterThan(bare.height)
+  })
+  it('往上拖：手抖一点横着不动，到了线上就贴住；拖得动别处，也不会拖到负数', () => {
+    const plot = layoutPlot(limit, 500, [], false, [8])
+    const drop = (x: number, y: number, shake = 0) => dropAt(limit, plot, { x: plot.toX(x) + shake, y: plot.toY(y) + shake / 2 }, { x: 10, y: 8 })
+    expect(drop(10, 12, 6)).toEqual({ x: 10, y: 12 })
+    expect(drop(10, 10, -6).x).toBe(10)
+    expect(drop(18, 3)).toEqual({ x: 18, y: 3 })
+    expect(drop(18, -9).y).toBe(0)
+    expect(drop(99, 99)).toEqual({ x: 25, y: plot.yMax })
+  })
   it('坐标不写成 -0', () => { expect([num(-0), num(1 / 3), num(-2)]).toEqual(['0', '0.33', '-2']) })
 })
 
@@ -81,6 +99,14 @@ describe('检查', () => {
     expect(issues({ type: 'plot', id: 'g', fn: 'x', xMin: 0, xMax: 2 }, { type: 'area', target: 'g', from: 1, to: 9 }, { type: 'curve', target: 'g', fn: 'x+' })).toHaveLength(2)
     expect(issues({ type: 'bars', id: 'b', items: [{ label: 'a', value: -1 }, { label: 'b', value: 2 }] })[0]).toContain('negative')
     expect(checkSteps({ kind: 'lesson', steps: steps({ type: 'ask', question: '$\\frac{1$ 是多少' }), onBoard: new Map(), checkTex })[0]!.message).toContain('does not typeset')
+  })
+  it('点可以离开曲线，但离得太远、又要切线，都说清楚', () => {
+    expect(issues(limit, { type: 'point', target: 'g', name: 'a', x: 10, y: 8 }, { type: 'point', target: 'g', name: 'b', x: 10, y: 16 }, { type: 'point', target: 'g', x: 10 })).toEqual([])
+    // 平平的一条线，上下也有地方放点
+    expect(issues({ ...limit, fn: '12' }, { type: 'point', target: 'g', x: 10, y: 8 })).toEqual([])
+    expect(issues(limit, { type: 'point', target: 'g', x: 10, y: 900 }, { type: 'point', target: 'g', x: 10, y: 8, tangent: true }, { type: 'point', target: 'g', x: 99, y: 8 })).toEqual([
+      expect.stringContaining('too far from the curve'), expect.stringContaining('a tangent needs a point on the curve'), expect.stringContaining('x must stay between 0 and 25'),
+    ])
   })
   it('前几段加到平面上的箭头，后面还能用', () => {
     const before = [{ steps: steps(plane, { type: 'vector', target: 'p', name: 'w', x: 1, y: 1 }) }] as unknown as Segment[]
@@ -128,6 +154,24 @@ describe('画出来', () => {
     expect(document.querySelector('[data-vector="w"]')!.textContent).toContain('(1.5, 3)')
     act(() => { [...document.querySelectorAll('button')].find(({ textContent }) => textContent === '恢复原样')!.click() })
     expect(document.querySelector('[data-vector="w"]')!.textContent).toContain('(1, 3)')
+  })
+  it('一张图上摆三个点，轴名写在边上；离开线的点上下左右都挪得动，线上的还是顺着线', () => {
+    const dots = (): string[] => [...document.querySelectorAll('[data-dot]')].map((el) => `${el.getAttribute('data-dot')}:${el.getAttribute('data-at')}`)
+    show(steps(limit, { type: 'point', target: 'g', name: 'now', x: 10, y: 8, label: '有人闲着' }, { type: 'point', target: 'g', x: 10 }, { type: 'point', target: 'g', name: 'far', x: 10, y: 16 }))
+    expect(dots()).toEqual(['now:10,8', ':10,12', 'far:10,16'])
+    expect([...document.querySelectorAll('.dt2-wb-axis-name')].map(({ textContent }) => textContent)).toEqual(['机器（台）', '小麦（斤）'])
+    const line = document.querySelector('.dt2-wb-curve')!.getAttribute('d')
+    const press = (at: number, key: string): void => act(() => { document.querySelectorAll('[role="slider"]')[at]!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) })
+    press(0, 'ArrowUp')
+    press(1, 'ArrowUp')
+    press(1, 'ArrowRight')
+    const [now, on, far] = dots()
+    expect(now).toMatch(/^now:10,(?!8$)/)
+    expect(on).toBe(':10.5,11.6')
+    expect(far).toBe('far:10,16')
+    expect(document.querySelector('.dt2-wb-curve')!.getAttribute('d')).toBe(line)
+    act(() => { [...document.querySelectorAll('button')].find(({ textContent }) => textContent === '恢复原样')!.click() })
+    expect(dots()).toEqual(['now:10,8', ':10,12', 'far:10,16'])
   })
   it('改写过的格子显示新的数，照亮的是那一行', () => {
     show(steps({ type: 'table', id: 't', style: 'matrix', rows: [['1', '2'], ['3', '4']] }, { type: 'light', target: 't', row: 2 }, { type: 'fill', target: 't', row: 2, values: ['0', '-2'] }))

@@ -45,6 +45,17 @@ const CURVE = [
     { say: '这一块面积，就是走过的路。', do: { type: 'area', target: 'g1', from: 0, to: 1, label: '路程' } },
   ]),
 ]
+/** 上限是一条线，实际做到多少是一个点：点能离开线。 */
+const LIMIT = [
+  board('工人和机器', [
+    { say: '一共就这么多人手。多种一点粮，就少造几台机器。', do: { type: 'plot', id: 'g1', fn: '20 - 0.8*x', xMin: 0, xMax: 25, label: '人手用满时的上限', xLabel: '小麦（斤）', yLabel: '机器（台）' } },
+    { say: '现在有人闲着。粮有 10 斤，机器只有 8 台。', do: { type: 'point', target: 'g1', name: 'now', x: 10, y: 8, label: '有人闲着' } },
+    { say: '人都用上，10 斤粮最多配 12 台。', do: { type: 'point', target: 'g1', name: 'full', x: 10, y: 12, label: '刚好用满' } },
+    { say: '16 台，眼下做不到。', do: { type: 'point', target: 'g1', name: 'far', x: 10, y: 16, label: '做不到' } },
+    { say: '记一句。', do: { type: 'write', id: 'n1', style: 'key', text: '**线**是上限，**点**是现在真的做到多少。' } },
+    { say: '粮还是 10 斤，把闲着的人叫去造机器，你拖拖看，最多能造几台。' },
+  ]),
+]
 const FACTS = [
   board('几件事放在一起比', [
     { say: '先看先后顺序。', do: { type: 'timeline', id: 'l1', events: [{ when: '1687', what: '牛顿写出三条运动定律' }, { when: '1865', what: '麦克斯韦把电和磁写成一组方程' }, { when: '1905', what: '爱因斯坦提出 $E=mc^2$' }] } },
@@ -97,4 +108,4 @@ const LIVE = [
   ], 3),
 ]
 
-export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, facts: FACTS }
+export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }

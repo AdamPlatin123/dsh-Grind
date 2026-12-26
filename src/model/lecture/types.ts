@@ -19,10 +19,10 @@ export interface DiagramEdge { from: string; to: string; label?: string | undefi
 export interface DiagramAction { type: 'diagram'; id: string; nodes: DiagramNode[]; edges: DiagramEdge[] }
 export interface SendAction { type: 'send'; target: string; from: string; to: string; label: string }
 export interface SetAction { type: 'set'; target: string; node: string; value: string }
-/** `guess`：画之前先让学习者猜，这是导师说的那句邀请。猜不猜由学习者自己选（`guess.ts`）。 */
-export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number; xMax: number; label?: string | undefined; guess?: string | undefined }
-/** `tangent`：点上带一条切线，滑动时跟着转。 */
-export interface PointAction { type: 'point'; target: string; x: number; label?: string | undefined; tangent?: boolean | undefined }
+/** `xLabel`、`yLabel`：横轴、纵轴各是什么，带单位。`guess`：画之前先让学习者猜，这是导师说的那句邀请。猜不猜由学习者自己选（`guess.ts`）。 */
+export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number; xMax: number; label?: string | undefined; xLabel?: string | undefined; yLabel?: string | undefined; guess?: string | undefined }
+/** `y`：点有多高，不写就在曲线上。`name`：同时摆几个点时各起一个名字，名字一样的是同一个点在动。`tangent`：点上带一条切线，滑动时跟着转。 */
+export interface PointAction { type: 'point'; target: string; x: number; y?: number | undefined; name?: string | undefined; label?: string | undefined; tangent?: boolean | undefined }
 /** 在同一张图上再画一条曲线。 */
 export interface CurveAction { type: 'curve'; target: string; fn: string; label?: string | undefined }
 /** 把曲线和横轴之间的一段涂上色。 */
