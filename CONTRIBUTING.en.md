@@ -12,7 +12,7 @@ A useful contribution can be as simple as pointing out the sentence where a less
 
 ## Install and open the whiteboard
 
-To try a packaged build, download `dsh-grind-*.tgz` from [Releases](https://github.com/SenmuuuuW/dsh-Grind/releases). Leave it packed. In DeepSeek Harness (DSH), open Plugins → Add plugin, enter the full path to the archive, then install and enable it.
+To just use it, download `dsh-grind-*.tgz` from [Releases](https://github.com/SenmuuuuW/dsh-Grind/releases). Leave it packed. In DeepSeek Harness (DSH), open Plugins → Add plugin, enter the full path to the archive, then install and enable it.
 
 For development, use Node.js 24, pnpm 11.7.0 and DSH desktop `0.3.0-rc.2` or later. See [package.json](package.json) for supported versions. Word, PowerPoint and model-based image reading need DSH `0.3.0-rc.5` or later.
 

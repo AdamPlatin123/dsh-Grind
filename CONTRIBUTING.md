@@ -12,7 +12,7 @@
 
 ## 装好并看到白板
 
-只想试用？从 [Releases](https://github.com/SenmuuuuW/dsh-Grind/releases) 下载 `dsh-grind-*.tgz`，保留压缩包，在 DeepSeek Harness（DSH）的「插件 → 添加插件」里填包的完整路径，安装并启用。
+只想用？从 [Releases](https://github.com/SenmuuuuW/dsh-Grind/releases) 下载 `dsh-grind-*.tgz`，保留压缩包，在 DeepSeek Harness（DSH）的「插件 → 添加插件」里填包的完整路径，安装并启用。
 
 本地开发推荐 Node.js 24、pnpm 11.7.0 和 DSH 桌面版 `0.3.0-rc.2` 或更新版本。完整版本范围见 [package.json](package.json)。Word、PPT 和模型读图需要 DSH `0.3.0-rc.5` 或更新版本。
 

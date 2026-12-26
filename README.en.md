@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/status-beta-e8862a" alt="Beta">
+  <img src="https://img.shields.io/badge/version-0.2.0-e8862a" alt="Version 0.2.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -92,6 +92,18 @@ The same idea, opportunity cost, opened three ways. These are sketches; in a rea
 
 You also choose how you learn: listen, try it yourself first, or explain it back after each part. Write your own request if you like, and switch at any time.
 
+### The lesson fits what you're learning
+
+Understanding an idea and practicing a type of problem shouldn't be the same lesson. The tutor first decides what you should be able to do afterwards, then plans the lesson around it.
+
+| Afterwards you can | What the lesson includes |
+| --- | --- |
+| **Say why it's so** | Getting stuck the old way, then adding the one thing that solves it |
+| **Solve this type of problem** | One worked with the thinking behind each line, one you finish, one you do alone |
+| **Make it yourself** | The smallest version that works, one change at a time, and breaking it once on purpose |
+| **Tell how it came about** | Standing with the people of the time: what they wanted and what they didn't know yet |
+| **Recall it when you need it** | A gap after you first meet it, then bringing it back without the board |
+
 ### Also in the box
 
 - **Real photos.** A lesson on snowflakes can show you one, with its author and source.
@@ -156,12 +168,11 @@ It should, but so far it has only been used on a Mac. If you try it elsewhere, p
 
 ## Where it stands
 
-This is `0.1.1`, an early version. You can take a course from start to finish. What still needs more testing:
+This is `0.2.0`. You can take a course from start to finish. What still needs more testing:
 
 - Circling, teaching back, textbooks and past papers work with our own sample material and a simulated tutor. They have not yet had a proper run with real books, real papers and a real model.
+- The five kinds of lesson are new in 0.2.0 and have only been run with a simulated tutor.
 - It has only been used on a Mac.
-
-Those two come next, and then a proper release.
 
 ## Join in
 
