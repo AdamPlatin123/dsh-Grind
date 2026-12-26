@@ -94,7 +94,9 @@ export interface TeachRoute {
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
   questions?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['questionOf']>
-  named?(sessionId: string, steps: readonly Step[]): Step[]
+  /** 这几步要从论文上剪的几块，印着哪些字。 */
+  clips?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['clipOf']>
+  named?(sessionId: string, steps: readonly Step[]): Promise<Step[]>
 }
 
 export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
@@ -126,7 +128,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const onBoard = elementsOf(before.segments)
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, drawn: actionsOf(before.segments), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(before.segments), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
         const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: before.segments })
@@ -138,7 +141,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           if (tries < STRICT_TRIES) throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
           ;({ steps, dropped, lost } = salvage(input))
         }
-        if (inCourse && course.named) steps = course.named(sessionId, steps)
+        if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
         const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })

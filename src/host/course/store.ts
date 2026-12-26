@@ -60,7 +60,7 @@ function checkPages(books: readonly CourseBook[] | undefined, lessons: PlanArgs[
     if (!book) return [`lesson ${i + 1}: the learner brought no material "${pages.book}"${books ? `; available: ${books.map(({ id }) => id).join(', ')}` : ', so leave out "pages"'}`]
     return within(book.picks, pages.from, pages.to) ? [] : [`lesson ${i + 1}: sheets ${pages.from} to ${pages.to} are not all among the chosen ones: ${mergeSpans(book.picks).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ')}`]
   })
-  // 带了往年卷子的，课本是拿来查的，不要求每节都写
+  // 带了往年卷子的、读论文的，资料是拿来查的，不要求每节都写
   if (books && !lookup && !lessons.some(({ pages }) => pages)) problems.push('the learner brought their own material: say with "pages" which sheets each lesson covers')
   if (problems.length > 0) throw new CourseError('invalid-input', problems.join('; '))
 }
@@ -217,7 +217,7 @@ export class CourseStore {
       if (kept.length + lessons.length > MAX_LESSONS) throw new CourseError('invalid-input', `at most ${MAX_LESSONS} lessons in all`)
       const loose = adding ? -1 : lessons.findIndex(({ unit }) => !unit)
       if (kept.length + lessons.length > UNIT_FREE && loose >= 0) throw new CourseError('invalid-input', `lesson ${loose + 1} has no unit. With more than ${UNIT_FREE} lessons, group them: give every lesson the name of its unit`)
-      checkPages(course.books, lessons, adding || course.exam !== undefined)
+      checkPages(course.books, lessons, adding || course.exam !== undefined || course.books?.some(({ article }) => article) === true)
       checkTopics(course.exam, lessons, kept)
       let last = course.lastLesson
       const rev = (course.plan?.rev ?? 0) + 1

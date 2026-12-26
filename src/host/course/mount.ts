@@ -5,7 +5,7 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { lessonKey, splitKey, waysOf } from '../../model/course/types.js'
 import { registerBookHttp } from '../book/http.js'
 import { broughtExam } from '../book/exam.js'
-import { broughtBooks, nameSheets, pagesFor, questionsFor } from '../book/mount.js'
+import { broughtBooks, clipsFor, nameSheets, pagesFor, questionsFor } from '../book/mount.js'
 import type { BookSide } from '../book/mount.js'
 import { createBookTool } from '../book/tool.js'
 import type { WebServerLike } from '../http.js'
@@ -66,5 +66,6 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
   points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
+  clips: (sessionId, steps, onBoard) => clipsFor(shelf, sessionId, steps, onBoard),
   named: (sessionId, steps) => nameSheets(shelf, sessionId, steps, store.need(sessionId).course.locale),
 })

@@ -68,6 +68,8 @@ export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books'
         // 以前放过的，换一章接着学时不用再放一次
         case 'GET /list': return json(res, 200, { ok: true, books: (await books.list()).slice(0, 12).map((book) => ({ ...book, used: used(book.id) })) })
         case 'GET /one': { const found = await scans.look(id); return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found') }
+        // 学习者说这一份是论文，程序原来没看出来：照论文拆一遍给他看
+        case 'GET /article': { const own = await books.article(id); return own ? json(res, 200, { ok: true, article: own.found }) : fail(res, 404, 'not-found') }
         // 扫描的页请谁认：他选的模型看不看得了图，看不了还能换谁
         case 'GET /eyes': return json(res, 200, { ok: true, ways: await scans.ways() })
         case 'POST /scan': {

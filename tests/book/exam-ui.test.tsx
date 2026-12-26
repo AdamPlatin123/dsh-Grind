@@ -18,7 +18,7 @@ import { foldBoard } from '../../src/client/lecture/fold.js'
 import type { Item } from '../../src/client/lecture/fold.js'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { Board } from '../../src/client/lecture/views/board.js'
-import { ExamCard } from '../../src/client/lecture/views/exam.js'
+import { CutCard } from '../../src/client/lecture/views/exam.js'
 import { Home } from '../../src/client/study/home.js'
 import { bindStudyHost, resetStudyForTests } from '../../src/client/study/state.js'
 import { setLocale } from '../../src/client/text.js'
@@ -92,7 +92,7 @@ describe('卷子摆上桌', () => {
     // 接下来会怎样，只说一遍
     expect(home.textContent!.match(/你来挑复习哪几摞/g)).toHaveLength(1)
     await press($(home, '[data-dt2-role="book"]'))
-    expect(traysNow().papers.map(({ exam }) => exam)).toEqual([false, true])
+    expect(traysNow().papers.map(({ role }) => role)).toEqual(['book', 'exam'])
     expect(home.querySelectorAll('[data-dt2-snips]')).toHaveLength(1)
   })
 
@@ -112,7 +112,7 @@ describe('卷子摆上桌', () => {
   it('只剩课本、一章没勾，还是开不了课', async () => {
     await take(ONE, TEXT)
     tickAll(traysNow().papers[1]!.key, false)
-    readAs(traysNow().papers[0]!.key, false)
+    readAs(traysNow().papers[0]!.key, 'book')
     expect(trayState(traysNow())).toBe('pick')
   })
 })
@@ -338,7 +338,7 @@ describe('真题在白板上', () => {
   const card = async (snippets: readonly string[]): Promise<HTMLElement> => {
     const player = playing(snippets)
     const [item] = foldBoard(player.getView().beats).flatMap((group) => group.items) as [Extract<Item, { kind: 'exam' }>]
-    return render(<div data-at="s1:0"><ExamCard item={item} player={player} width={500} /></div>)
+    return render(<div data-at="s1:0"><CutCard item={item} player={player} width={500} /></div>)
   }
 
   it('跨了两页的两块都在；导师圈的字只划在写着它的那一块上，剪掉的别的题不会划到', async () => {

@@ -6,7 +6,7 @@ import type { Settled } from '../../model/course/guide.js'
 import { lessonKey, localDay } from '../../model/course/types.js'
 import { progressOf } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { BOOK_PROTOCOL, EXAM_PROTOCOL } from '../book/protocol.js'
+import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL } from '../book/protocol.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
 import { COURSE_PROTOCOL } from './protocol.js'
@@ -44,7 +44,9 @@ export function registerCoursePrompt(
     name: 'learning-course:protocol', order: 655, interpolate: false,
     text: (assembly) => {
       const id = idOf(assembly)
-      return id === undefined ? '' : [COURSE_PROTOCOL, ...(store.view(id)?.course.books ? [BOOK_PROTOCOL] : []), ...(store.view(id)?.course.exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      if (id === undefined) return ''
+      const { books = [], exam } = store.view(id)?.course ?? {}
+      return [COURSE_PROTOCOL, ...(books.some(({ article }) => !article) ? [BOOK_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

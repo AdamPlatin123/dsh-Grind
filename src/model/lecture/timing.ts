@@ -58,7 +58,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'brace': return clamp(spokenMs * 0.8, action.items.length * 420, action.items.length * 1600)
     case 'versus': return clamp(spokenMs * 0.8, 1200, (action.left.points.length + action.right.points.length) * 900)
     case 'picture': return 900
-    case 'page': case 'exam': return 1100
+    case 'page': case 'exam': case 'clip': return 1100
     case 'molecule': return 1500
     case 'circuit': return 1600
     case 'ray': return 1700

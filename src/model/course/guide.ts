@@ -5,12 +5,14 @@
  */
 import { pilesOf } from '../book/exam.js'
 import type { CourseExam } from '../book/exam.js'
+import { partName } from '../book/article.js'
 import { mergeSpans, within } from '../book/types.js'
 import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
 import { isLearnWay, isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
+import { readerLines } from './reading.js'
 import { MAX_ROUNDS } from './schema.js'
 import { dayDate, dayNumber, isNewcomer, localDay, pointParts, waysOf } from './types.js'
 import type { Course, CoursePhase, CourseView, LessonView, PauseView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
@@ -112,11 +114,12 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
   }
   if (phase === 'asking') {
     return course.rounds.length === 0
-      ? `${course.books ? 'Look at the learner\'s material with book_read first: the first page or two of each chosen chapter. Then call' : 'Call'} course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.`
+      ? course.kind === 'paper' ? 'Read the whole paper with book_read first, except the list of references. Then call course_ask once with 2 or 3 multiple-choice questions about what this paper stands on, and stop.'
+        : `${course.books ? 'Look at the learner\'s material with book_read first: the first page or two of each chosen chapter. Then call' : 'Call'} course_ask now with 2 to 4 multiple-choice questions written for this exact topic, then stop.`
       : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
   }
   if (phase === 'planning') {
-    return `${course.rounds.length < MAX_ROUNDS && !isNewcomer(course) ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? ', with the `pages` of the learner\'s material that each lesson covers' : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
+    return `${course.rounds.length < MAX_ROUNDS && !isNewcomer(course) ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? `, with the \`pages\` of the ${course.kind === 'paper' ? 'paper that each lesson is about' : 'learner\'s material that each lesson covers'}` : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change; to add or split lessons, send only the new ones with "after" or "instead_of".'
   const open = lessons.find(({ id }) => id === course.open)
@@ -139,6 +142,7 @@ const KINDS = {
   review: 'exam review (short of time; this says nothing about whether they ever learned it, so go by what they told you below)',
   long: 'long-term self-study (build it up properly, over many days)',
   short: 'understand it quickly (in one sitting)',
+  paper: 'read a research paper (see READING A PAPER)',
 } as const
 
 /** 讲法和学法各是什么，写在讲课协议里。 */
@@ -162,7 +166,16 @@ function bookLine(book: CourseBook): string {
   const whole = ({ from, to }: Chapter): boolean => within(book.picks, from, to)
   const own = book.chapters.filter((chapter, i) => whole(chapter) || (chapter.level === 1 && book.chapters.slice(i + 1).some((sub, n, rest) => sub.level === 2 && whole(sub) && !rest.slice(0, n).some(({ level }) => level === 1))))
   const listed = own.slice(0, 60).map((chapter) => `${chapter.from}-${chapter.to} ${JSON.stringify(chapter.title)}${whole(chapter) ? '' : ' (only the sections listed next)'}`)
-  return `- ${book.id} ${JSON.stringify(book.name)} (${book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+  const { article } = book
+  return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${article ? 'a research paper' : book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+}
+
+/** 论文上程序找好了的图、表、公式，编号能直接拿来剪。公式读出来是散的，只说在哪一张。`brief`：上课时每讲一段都要读一遍，图注写短些。 */
+function partLines({ id, article }: CourseBook, brief: boolean): string[] {
+  if (!article) return []
+  if (article.parts.length === 0) return [`The program found no numbered figures, tables or formulas in ${id}. Cut out what you need by its words.`]
+  const listed = article.parts.map((part) => `${part.id} (${partName(part, 'en')}, sheet ${part.cuts[0]!.page})${part.kind === 'formula' ? '' : ` ${JSON.stringify(part.text.slice(0, brief ? 60 : 160))}`}`)
+  return [`Pieces of ${id} you can put on the board with "clip": ${listed.join('; ')}`]
 }
 
 /** 往年卷子：有哪几张、每张哪些题；按考点分好的，次数写明白，导师不用自己数。 */
@@ -218,7 +231,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     '[Course State]',
     `Topic: ${JSON.stringify(course.topic)}`,
     ...(course.source ? [`Material: ${course.source.kind === 'file' ? `the file ${JSON.stringify(course.source.path)}` : 'the text quoted in the learner\'s first message'}`] : []),
-    ...(course.books ? ['The learner\'s own material:', ...course.books.map(bookLine)] : []),
+    ...(course.books ? ['The learner\'s own material:', ...course.books.flatMap((book) => [bookLine(book), ...partLines(book, phase === 'learning' || phase === 'finished')])] : []),
     ...(course.exam ? examLines(course.exam) : []),
     `Way of learning: ${KINDS[course.kind]}`,
     `How they want to be taught: ${wayText(ways.way)}`,
@@ -227,6 +240,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     `Today: ${today} | Phase: ${phase}`,
     'What the learner told you (self-report, not proof):',
     ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
+    ...(course.kind === 'paper' ? readerLines(course) : []),
     ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, settled, u >= farFrom))])] : []),
   ]
   // 隔了几天回来的人，得有一句话把他接上

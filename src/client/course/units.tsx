@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 
 import type { CourseExam } from '../../model/book/exam.js'
-import { pageName, shortName } from '../../model/book/types.js'
+import { nameOfBook, pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
 import { lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
@@ -76,7 +76,8 @@ function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; r
   const locale = useLocale()
   const book = pages && books.find(({ id }) => id === pages.book)
   if (!pages || !book) return null
-  return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${shortName(book.name)}》` : ` ${shortName(book.name)}, `}{pageName(book, pages.from, pages.to, locale)}</p>
+  const name = shortName(nameOfBook(book), book.article ? 48 : undefined)
+  return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${name}》` : ` ${name}, `}{pageName(book, pages.from, pages.to, locale)}</p>
 }
 
 /** 一节课的名字：专业名词，后面跟英文。 */

@@ -7,7 +7,7 @@ import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
 import { actionMs, speechMs } from './timing.js'
-import type { Circled, LectureView, Segment, Step } from './types.js'
+import type { Circled, ClipAction, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
   /** 正在讲的那段课，还没开讲就没有。 */
@@ -124,11 +124,14 @@ export function stepAt({ segments }: LectureView, key: string): Step | undefined
 }
 /** 学习者圈着哪一处在问。它看不见白板，所以要说清是哪样板书里的什么。 */
 const circledLine = (view: LectureView, circled: Circled): string => `The learner circled this on the board and is asking about it: ${pointed(view, circled)}. "This", "it" and "here" in the question mean exactly that.`
+/** 论文上剪下来的是哪一块。 */
+const clipName = ({ part, from }: ClipAction): string => (part !== undefined ? `${part} cut from the paper` : `the words from ${JSON.stringify(from)} cut from the paper`)
 function pointed(view: LectureView, { at, words, within, spots }: Circled): string {
   const action = stepAt(view, at)?.do
-  const where = action?.type === 'page' ? ` in ${action.id}, sheet ${action.page} of ${action.book} on the board` : action?.type === 'exam' ? ` in ${action.id}, question ${action.q} of the past papers (sheet ${action.cuts?.[Number(/@(\d+)$/.exec(spots[0] ?? '')?.[1] ?? 0)]?.page} of ${action.book}) on the board` : action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
+  const sheet = (cuts: readonly { readonly page: number }[] | undefined): number | undefined => cuts?.[Number(/@(\d+)$/.exec(spots[0] ?? '')?.[1] ?? 0)]?.page
+  const where = action?.type === 'clip' ? ` in ${action.id}, ${clipName(action)} (sheet ${sheet(action.cuts)} of ${action.book}) on the board` : action?.type === 'page' ? ` in ${action.id}, sheet ${action.page} of ${action.book} on the board` : action?.type === 'exam' ? ` in ${action.id}, question ${action.q} of the past papers (sheet ${sheet(action.cuts)} of ${action.book}) on the board` : action && 'id' in action ? ` in ${action.id} (${action.type})` : ''
   // 圈的是书上的一块图：字里看不出来，得去看那一页的图
-  if ((action?.type === 'page' || action?.type === 'exam') && spots[0]?.startsWith('q')) return `${JSON.stringify(words)}, an area${where} that holds a picture, table or formula${within ? ` with the words ${JSON.stringify(within)}` : ''}; see it with book_read and "look": true`
+  if ((action?.type === 'page' || action?.type === 'exam' || action?.type === 'clip') && spots[0]?.startsWith('q')) return `${JSON.stringify(words)}, an area${where} that holds a picture, table or formula${within ? ` with the words ${JSON.stringify(within)}` : ''}; see it with book_read and "look": true`
   return `${JSON.stringify(words)}${where}${within ? `, in the line ${JSON.stringify(within)}` : ''}`
 }
 /** 学习者自己讲的那一遍：等着听的，一句句编上号；听过的，只说还差哪几处。 */
@@ -182,7 +185,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     const target = action.type === 'adjust' ? live.get(action.target) : undefined
     if (action.type === 'adjust' && target) live.set(target.id, adjusted(target, action))
   }
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,

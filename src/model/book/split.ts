@@ -39,8 +39,8 @@ const NUMERALS = '一二三四五六七八九十'
 /** 「十二」是 12。 */
 const numeral = (text: string): number => { const at = text.indexOf('十'); return at < 0 ? NUMERALS.indexOf(text) + 1 : (at === 0 ? 1 : NUMERALS.indexOf(text[0]!) + 1) * 10 + (at === text.length - 1 ? 0 : NUMERALS.indexOf(text.at(-1)!) + 1) }
 
-interface Column { readonly from: number; readonly to: number }
-interface Row { readonly page: number; readonly line: number; readonly col: number; readonly box: Column; readonly x: number; readonly right: number; readonly y: number; readonly low: number; readonly text: string; readonly edge: boolean; /** 这一行、这一整页，不知道印在哪。 */ readonly loose: 'line' | 'page' | undefined }
+export interface Column { readonly from: number; readonly to: number }
+export interface Row { readonly page: number; readonly line: number; readonly col: number; readonly box: Column; readonly x: number; readonly right: number; readonly y: number; readonly low: number; readonly text: string; readonly edge: boolean; /** 这一行、这一整页，不知道印在哪。 */ readonly loose: 'line' | 'page' | undefined }
 type Plain = Omit<Row, 'col' | 'box' | 'edge'>
 
 /** 这一页分几栏：中间有一条从上到下都没有字的缝，两边又都像正文。选项排成几列的不算。 */
@@ -70,6 +70,13 @@ function columnsOf(rows: readonly Plain[]): Column[] {
   return edges.slice(0, -1).map((_, i) => { const own = inside(i); return { from: Math.max(edges[i]!, Math.min(...own.map(({ x }) => x)) - 0.012), to: Math.min(edges[i + 1]!, Math.max(...own.map((row) => row.right)) + 0.012) } })
 }
 
+/** 别的页都从这里分成两栏，这一页的题目和摘要横跨过去，没分出来：照同一条缝分。大半的行都横跨着的不分。 */
+function splitAt(rows: readonly Plain[], seam: number): Column[] | undefined {
+  const [left, right] = [rows.filter((row) => row.right <= seam + 0.01), rows.filter(({ x }) => x >= seam - 0.01)]
+  if (left.length < 4 || right.length < 4 || rows.length - left.length - right.length > rows.length * 0.4) return undefined
+  return [left, right].map((own) => ({ from: Math.max(0, Math.min(...own.map(({ x }) => x)) - 0.012), to: Math.min(1, Math.max(...own.map((row) => row.right)) + 0.012) }))
+}
+
 /** 每页都印着的一行：页眉、页脚。照高低和字来认，数字不算。 */
 function runningOf(pages: readonly (readonly Plain[])[]): (row: Plain) => boolean {
   const key = ({ text, y }: Plain): string => `${y < 0.5 ? 'top' : 'end'}:${text.replace(/[\d\s]+/g, '')}`
@@ -85,13 +92,14 @@ const plainOf = (lines: readonly PageLine[], page: number, whole = adrift({ line
 /** 照着图认出来的字没有先后，按读的顺序排好：分栏的先读完一栏，再从上到下、从左到右。 */
 export const readingOrder = (lines: readonly PageLine[]): PageLine[] => rowsOf([{ w: 1, h: 1, lines: [...lines] }], false).map(({ line }) => lines[line]!)
 
-/** 按读的顺序排好的一行行。`trim`：页眉页脚不要。 */
-function rowsOf(pages: readonly BookPage[], trim = true): Row[] {
+/** 按读的顺序排好的一行行。`trim`：页眉页脚不要。`seam`：两栏之间的缝多半在哪，论文的第一页要靠它。 */
+export function rowsOf(pages: readonly BookPage[], trim = true, seam?: number): Row[] {
   const plain = pages.map(({ lines }, i) => plainOf(lines, i + 1))
   const running = trim ? runningOf(plain) : () => false
   return plain.flatMap((all) => {
     const own = all.filter((row) => !running(row))
-    const columns = columnsOf(own)
+    const plainly = columnsOf(own)
+    const columns = (seam !== undefined && plainly.length === 1 ? splitAt(own, seam) : undefined) ?? plainly
     const colOf = ({ x, right }: Plain): number => (columns.length === 1 ? 0 : right - x > 0.62 ? 0 : Math.max(0, columns.findIndex(({ to }) => (x + right) / 2 <= to + 0.02)))
     return columns.flatMap((box, col) => {
       const rows = own.filter((row) => colOf(row) === col)

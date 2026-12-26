@@ -28,7 +28,7 @@ import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
 import { Glass, Rings } from './pen.js'
 import type { Picked, Ring } from './pen.js'
-import { ExamCard } from './exam.js'
+import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
@@ -85,12 +85,14 @@ const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', '
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
 const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
+/** 从学习者自己的资料上来的：书页、卷子上的题、论文上剪的一块。 */
+const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
 function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const { segment } of beats) {
     const types = segment.steps.flatMap((step) => step.do?.type ?? [])
-    if (types.some((type) => FIGURES.has(type) || type === 'grow') && types.some((type) => TEXTS.has(type) || type === 'ask' || type === 'page' || type === 'exam')) ids.add(segment.id)
-    else if (types.some((type) => type === 'page' || type === 'exam') && types.some((type) => TEXTS.has(type))) ids.add(segment.id)
+    if (types.some((type) => FIGURES.has(type) || type === 'grow') && types.some((type) => TEXTS.has(type) || type === 'ask' || SHEETS.has(type))) ids.add(segment.id)
+    else if (types.some((type) => SHEETS.has(type)) && types.some((type) => TEXTS.has(type))) ids.add(segment.id)
   }
   return ids
 }
@@ -104,7 +106,7 @@ function pile(items: readonly Item[], drawn: boolean, main: boolean): { readonly
   const [notes, pictures]: [Item[], Item[]] = [[], []]
   if (main) { for (const item of items) (item.kind === 'scene' ? pictures : notes).push(item); return { notes, pictures } }
   // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
-  for (const item of items) (item.kind === 'page' || item.kind === 'exam' ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
+  for (const item of items) (SHEETS.has(item.kind) ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   return { notes, pictures }
 }
 
@@ -245,7 +247,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} />
       case 'page': return <PageCard item={item} player={player} width={width} look={lookAtPage(item.beat)} />
-      case 'exam': return <ExamCard item={item} player={player} width={width} />
+      case 'exam': case 'clip': return <CutCard item={item} player={player} width={width} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
       case 'plot': return <PlotCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'plane': return <PlaneCard item={item} player={player} width={width} />

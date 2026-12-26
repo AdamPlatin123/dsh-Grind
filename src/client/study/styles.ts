@@ -113,7 +113,7 @@ export const STUDY_STYLES = `
 .dt2-composer-go { min-height: 42px; margin: 0 4px 7px 0; padding: 0 24px; border-radius: 14px; font-size: 14px; }
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
 .dt2-papers { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; } .dt2-papers > ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
+.dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; } .dt2-papers-put > .dt2-btn-quiet { color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
 .dt2-papers-note { margin: 0; padding: 10px 16px; border-radius: 16px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 13px; }
 .dt2-papers-kept { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 6px 14px; } .dt2-papers-kept > small { margin-right: 4px; color: var(--dt2-muted); font-size: 12px; }
 .dt2-kept { display: inline-flex; align-items: center; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--dt2-line); color: var(--dt2-muted); font-size: 12px; } .dt2-kept > button { display: grid; place-items: center; min-height: 28px; padding: 0 9px 0 4px; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; cursor: pointer; } .dt2-kept > button:first-child { padding: 0 2px 0 12px; } .dt2-kept > button:hover:not(:disabled) { color: var(--dt2-text); } .dt2-kept > button:disabled { opacity: 0.3; cursor: default; }
@@ -144,7 +144,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-toc-pages { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; } .dt2-toc-pages > .dt2-input { width: 76px; min-height: 34px; padding: 4px 10px; }
 .dt2-drop { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px dashed #f59a23; border-radius: inherit; background: color-mix(in srgb, var(--dt2-amber-tint) 40%, var(--dt2-raised)); color: var(--dt2-amber-ink); text-align: center; pointer-events: none; } .dt2-drop > b { color: var(--dt2-text); font-size: 17px; } .dt2-drop > span { color: var(--dt2-muted); font-size: 13px; }
 /* 三种学法 */
-.dt2-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
+.dt2-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
 .dt2-kind { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px; border-radius: 18px; background: var(--dt2-hover); color: var(--dt2-muted); cursor: pointer; transition: background-color 160ms, box-shadow 160ms, transform 160ms var(--dt2-out); }
 .dt2-kind:hover { background: var(--dt2-press); }
 .dt2-kind:active { transform: scale(0.985); }

@@ -2,6 +2,7 @@
  * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
  * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
  */
+import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
 import type { BookPage } from '../book/types.js'
 import { compileExpr } from './expr.js'
@@ -34,6 +35,8 @@ export interface CheckInput {
   readonly pageOf?: ((book: string, page: number) => BookPage | string) | undefined
   /** 往年卷子上的这一题印着哪些字，一块一块的；没有这一题就返回原因。 */
   readonly questionOf?: ((q: string) => readonly Pick<BookPage, 'lines'>[] | string) | undefined
+  /** 论文上要剪的这一块印着哪些字，一块一块的；剪不出来就返回原因。 */
+  readonly clipOf?: ((clip: Clipping) => readonly Pick<BookPage, 'lines'>[] | string) | undefined
   /** 这堂课用哪种语言讲。只有救场时要替导师说一句才用得到。 */
   readonly locale?: Locale | undefined
 }
@@ -65,7 +68,7 @@ export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf'>, planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -92,6 +95,14 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     if (typeof pieces === 'string') issues.push(pieces)
     else if (snippet !== undefined && !pieces.some((piece) => findOnPage(piece, snippet))) issues.push(`"${snippet}" is not in question ${q}; copy a few words exactly from: ${JSON.stringify(pieces.map(pageText).join('\n').slice(0, 900))}`)
   }
+  /** 要圈的字在不在剪下来的这一块里。 */
+  const onClip = (clip: Clipping, snippet: string | undefined): void => {
+    const pieces = clipOf?.(clip) ?? 'there is no paper in this course; draw instead'
+    if (typeof pieces === 'string') { issues.push(pieces); return }
+    if (snippet === undefined || pieces.some((piece) => findOnPage(piece, snippet))) return
+    const words = pieces.map(pageText).join('\n').trim()
+    issues.push(words === '' ? 'there are no words to mark in that piece; point at it with what you say, or draw it yourself next to it' : `"${snippet}" is not in that piece; copy a few words exactly from: ${JSON.stringify(words.slice(0, 900))}`)
+  }
   if ('id' in action && known.has(action.id)) issues.push(`id "${action.id}" is already used; pick a new id`)
 
   switch (action.type) {
@@ -112,6 +123,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       const sheet = known.get(action.target)
       if (sheet?.type === 'page') { onPage(sheet.book, sheet.page, action.snippet); break }
       if (sheet?.type === 'exam') { onQuestion(sheet.q, action.snippet); break }
+      if (sheet?.type === 'clip') { onClip(sheet, action.snippet); break }
       const target = find(action.target, 'write')
       if (target && !findSnippet(unitsOf(parseInk(target.text)), action.snippet)) {
         issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from: ${JSON.stringify(target.text)}`)
@@ -240,6 +252,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'timeline': action.events.forEach(({ what }) => typeset(what)); break
     case 'page': onPage(action.book, action.page, action.focus); break
     case 'exam': onQuestion(action.q, undefined); break
+    case 'clip': onClip(action, undefined); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
     case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
     case 'adjust': {

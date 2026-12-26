@@ -7,7 +7,7 @@ export const circleZh = {
   ] as readonly (readonly [string, string])[],
   circleDoubt: ['这里讲错了吧？', '这里好像讲错了。请从头核对一遍，再告诉我对不对。'] as readonly [string, string],
   spots: {
-    join: '、', quote: (text: string) => `「${text}」`, whole: (title: string) => `整张图${title ? `（${title}）` : ''}`, part: (where: string) => `图的${where}`, photo: (where: string) => `照片的${where}`, onPage: (where: string) => `书上这一页${where}的那一块`, onQuestion: (where: string) => `这道题里，${where}的那一块`, onFigure: (title: string) => `书上的「${title}」`,
+    join: '、', quote: (text: string) => `「${text}」`, whole: (title: string) => `整张图${title ? `（${title}）` : ''}`, part: (where: string) => `图的${where}`, photo: (where: string) => `照片的${where}`, onPage: (where: string) => `书上这一页${where}的那一块`, onQuestion: (where: string) => `这道题里，${where}的那一块`, onFigure: (title: string) => `书上的「${title}」`, onClip: (name: string, where: string, text: string) => { const own = name.replace(/([\d)])$/, '$1 '); return text ? `${own}里的「${text}」` : `${own}里，${where}的那一处` },
     where: [['左上角', '上面', '右上角'], ['左边', '中间', '右边'], ['左下角', '下面', '右下角']] as readonly (readonly string[])[],
     line: (n: number, tex: string) => `第 ${n} 行「${tex}」`,
     node: (label: string, value: string | undefined) => `「${label}」这个方框${value ? `（写着 ${value}）` : ''}`,
@@ -32,7 +32,7 @@ export const circleEn: typeof circleZh = {
   ],
   circleDoubt: ['Is this wrong?', 'I think this may be wrong. Please check it from the start, then tell me whether it is right.'],
   spots: {
-    join: ', ', quote: (text) => `“${text}”`, whole: (title) => `the whole picture${title ? ` (${title})` : ''}`, part: (where) => `the ${where} of the picture`, photo: (where) => `the ${where} of the photo`, onPage: (where) => `the part in the ${where} of this page`, onQuestion: (where) => `the part in the ${where} of this question`, onFigure: (title) => `“${title}” in the book`,
+    join: ', ', quote: (text) => `“${text}”`, whole: (title) => `the whole picture${title ? ` (${title})` : ''}`, part: (where) => `the ${where} of the picture`, photo: (where) => `the ${where} of the photo`, onPage: (where) => `the part in the ${where} of this page`, onQuestion: (where) => `the part in the ${where} of this question`, onFigure: (title) => `“${title}” in the book`, onClip: (name, where, text) => (text ? `“${text}” in ${name}` : `the part in the ${where} of ${name}`),
     where: [['top left', 'top', 'top right'], ['left side', 'middle', 'right side'], ['bottom left', 'bottom', 'bottom right']],
     line: (n, tex) => `line ${n}, “${tex}”`,
     node: (label, value) => `the box “${label}”${value ? ` (showing ${value})` : ''}`,

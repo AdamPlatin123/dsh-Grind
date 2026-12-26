@@ -14,7 +14,8 @@ import type { z } from 'zod'
 
 import { pilesOf } from '../../model/book/exam.js'
 import { leftOver, sorted, sortIssues } from '../../model/book/sort.js'
-import { checkPlan } from '../../model/course/check-plan.js'
+import { checkPlan, checkReading } from '../../model/course/check-plan.js'
+import { readerOf } from '../../model/course/reading.js'
 import { AskArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
 import { within } from '../../model/book/types.js'
 import { isNewcomer } from '../../model/course/types.js'
@@ -76,6 +77,8 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       const { course, lessons } = store.need(sessionId)
       const adding = args.after !== undefined || args.instead_of !== undefined
       const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh', isNewcomer(course) && !lessons.some(({ started }) => started) && (!adding || args.instead_of?.includes(lessons[0]?.id ?? '') === true))
+      // 时间只管第一次排的；后来他自己要加，要多少加多少
+      if (!nagged.has(sessionId) && course.kind === 'paper' && !adding) problems.push(...checkReading(args.lessons, course.confirmedAt === undefined && (course.plan === undefined || course.plan.by === 'tutor') ? readerOf(course).room : undefined))
       if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }
       const view = await store.setPlan(sessionId, args)
       nagged.delete(sessionId)

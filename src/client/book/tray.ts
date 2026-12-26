@@ -9,7 +9,8 @@ import { useSyncExternalStore } from 'react'
 
 import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
 import { countPages, MAX_BOOKS, shortName, unreadYet } from '../../model/book/types.js'
-import type { Book, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
+import type { FoundArticle } from '../../model/book/article.js'
+import type { Book, PaperRole, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
 import { ApiError, post, request } from '../request.js'
 import { asJpeg } from './photo.js'
 import { refreshSheets } from './sheets.js'
@@ -25,8 +26,8 @@ export interface Paper {
   readonly photos?: readonly File[] | undefined
   /** 勾了目录里的哪几条。 */
   readonly chosen: readonly number[]
-  /** 当往年卷子用，不当教材。程序先猜，学习者说了算。 */
-  readonly exam: boolean
+  /** 当教材、当往年卷子，还是当论文。程序先猜，学习者说了算。 */
+  readonly role: PaperRole
   /** 没有目录的，学第几张到第几张。 */
   readonly range: Readonly<Span>
 }
@@ -50,8 +51,8 @@ export const traysNow = (): Tray => tray
 export const useTray = (): Tray => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, traysNow, traysNow)
 const change = (key: number, next: Partial<Paper>): void => put({ papers: tray.papers.map((paper) => (paper.key === key ? { ...paper, ...next } : paper)) })
 
-/** 卷子整份都要，不算在「选了几页」里。 */
-export const spansOf = ({ book, chosen, range, exam }: Paper): Span[] => (!book || exam ? [] : book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
+/** 卷子和论文整份都要，不算在「选了几页」里。 */
+export const spansOf = ({ book, chosen, range, role }: Paper): Span[] => (!book || role !== 'book' ? [] : book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
 export const pagesIn = (paper: Paper): number => countPages(spansOf(paper))
 
 export async function loadKept(): Promise<void> {
@@ -70,7 +71,7 @@ function fresh(book: Book): Partial<Paper> {
   const todo = new Set(book.scan?.todo)
   const read = Array.from({ length: book.pages }, (_, i) => i + 1).filter((no) => !todo.has(no))
   const from = Math.max(1 + (book.shift ?? 0), read[0] ?? 1)
-  return { book, name: book.name, exam: book.exam?.likely === true, chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(read.at(-1) ?? book.pages, from + THIN - 1))] }
+  return { book, name: book.name, role: book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(read.at(-1) ?? book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>): Promise<boolean> {
@@ -129,9 +130,9 @@ export function readScan(key: number, by: ReadBy, from: number, to: number): voi
 /** 先停在这：认好的几页留着用。 */
 export function stopScan(key: number): void { halting.add(key); waking.get(key)?.() }
 async function read(name: string, ask: () => Promise<Found>, photos?: readonly File[]): Promise<boolean> {
-  if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', exam: false, chosen: [], range: [1, 1] }] }); return false }
+  if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', role: 'book', chosen: [], range: [1, 1] }] }); return false }
   const key = (last += 1)
-  put({ papers: [...tray.papers, { key, name, photos, exam: false, chosen: [], range: [1, 1] }] })
+  put({ papers: [...tray.papers, { key, name, photos, role: 'book', chosen: [], range: [1, 1] }] })
   return fetchInto(key, ask)
 }
 /** 一份一份地读，几本厚书一起来也不会把电脑拖住。 */
@@ -185,7 +186,13 @@ export async function forget(id: string): Promise<void> {
   await loadKept()
 }
 
-export const readAs = (key: number, exam: boolean): void => change(key, { exam })
+/** 学习者说了这一份是什么。程序原来没看出是论文的，现在才去找里面的图、表、公式。 */
+export function readAs(key: number, role: PaperRole): void {
+  change(key, { role })
+  const book = paperOf(key)?.book
+  if (role !== 'article' || !book || book.article?.likely || (book.article?.parts.length ?? 0) > 0) return
+  void request<{ article: FoundArticle }>(`/article?id=${book.id}`, undefined, 'book').then(({ article }) => { const now = paperOf(key)?.book; if (now?.id === book.id) change(key, { book: { ...now, article } }) }, () => undefined)
+}
 const paperOf = (key: number): Paper | undefined => tray.papers.find((paper) => paper.key === key)
 export function tick(key: number, at: number): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: toggled(paper.book.chapters, paper.chosen, at) }) }
 export function tickAll(key: number, on: boolean): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: on ? allLeaves(paper.book.chapters) : [] }) }
@@ -196,19 +203,25 @@ export function setRange(key: number, from: number, to: number): void {
   change(key, { range: [Math.min(fit(from), fit(to)), Math.max(fit(from), fit(to))] })
 }
 
-export const examsIn = ({ papers }: Pick<Tray, 'papers'>): (Paper & { book: Book })[] => papers.filter((paper): paper is Paper & { book: Book } => paper.exam && paper.book !== undefined && paper.trouble === undefined)
-/** 能不能开课：`none` 是没带资料，`wait` 是还在读，`scan` 是有一份扫描的还没认字，`pick` 是有一份还没勾。带了卷子，教材不勾也行：考到哪，翻到哪。 */
+type Ready = Paper & { readonly book: Book }
+const inRole = (want: PaperRole) => ({ papers }: Pick<Tray, 'papers'>): Ready[] => papers.filter((paper): paper is Ready => paper.role === want && paper.book !== undefined && paper.trouble === undefined)
+export const examsIn = inRole('exam')
+export const articlesIn = inRole('article')
+export const booksIn = inRole('book')
+/** 论文印在上面的名字：文件名常常是一串数字。 */
+export const nameOfPaper = ({ role, book, name }: Pick<Paper, 'role' | 'book' | 'name'>): string => (role === 'article' ? book?.article?.title : undefined) ?? name
+/** 能不能开课：`none` 是没带资料，`wait` 是还在读，`scan` 是有一份扫描的还没认字，`pick` 是有一份还没勾。带了卷子或者论文，教材不勾也行：用到哪，翻到哪。 */
 export function trayState({ papers }: Pick<Tray, 'papers'>): 'none' | 'wait' | 'scan' | 'pick' | 'ready' {
   const good = papers.filter(({ trouble }) => trouble === undefined)
-  return good.length === 0 ? 'none' : good.some(({ book, now }) => !book || (now && now.trouble === undefined)) ? 'wait' : good.some(({ book }) => unreadYet(book!)) ? 'scan' : good.some((paper) => !paper.exam && pagesIn(paper) === 0) && examsIn({ papers }).length === 0 ? 'pick' : 'ready'
+  return good.length === 0 ? 'none' : good.some(({ book, now }) => !book || (now && now.trouble === undefined)) ? 'wait' : good.some(({ book }) => unreadYet(book!)) ? 'scan' : good.some((paper) => paper.role === 'book' && pagesIn(paper) === 0) && examsIn({ papers }).length + articlesIn({ papers }).length === 0 ? 'pick' : 'ready'
 }
 /** 开课时交上去的。 */
-export function broughtNow(): { readonly books: { id: string; picks: Span[] }[]; readonly exams: string[]; /** 一共几张卷子。 */ readonly papers: number; readonly names: string[]; readonly chapter: string | undefined } | undefined {
+export function broughtNow(): { readonly books: { id: string; picks: Span[]; article?: true }[]; /** 论文叫什么。 */ readonly articles: string[]; readonly exams: string[]; /** 一共几张卷子。 */ readonly papers: number; readonly names: string[]; readonly chapter: string | undefined } | undefined {
   if (trayState(tray) !== 'ready') return undefined
-  const good = tray.papers.filter((paper): paper is Paper & { book: Book } => !paper.exam && paper.book !== undefined && paper.trouble === undefined)
-  const exams = examsIn(tray)
+  const [good, exams, articles] = [booksIn(tray), examsIn(tray), articlesIn(tray)]
   return {
-    books: good.map((paper) => ({ id: paper.book.id, picks: pagesIn(paper) === 0 ? [[1, paper.book.pages]] : spansOf(paper) })),
+    books: [...articles.map(({ book }) => ({ id: book.id, picks: [[1, book.pages] as Span], article: true as const })), ...good.map((paper) => ({ id: paper.book.id, picks: pagesIn(paper) === 0 ? [[1, paper.book.pages] as Span] : spansOf(paper) }))],
+    articles: articles.map((paper) => shortName(nameOfPaper(paper), 120)),
     exams: exams.map(({ book }) => book.id), papers: exams.reduce((sum, { book }) => sum + Math.max(1, book.exam?.papers.length ?? 1), 0),
     names: (good.length > 0 ? good : exams).map(({ book }) => shortName(book.name)), chapter: good.length === 1 && exams.length === 0 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined,
   }

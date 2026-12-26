@@ -15,7 +15,7 @@ const TOC_LINE = /^(.*?\D)[\s.．…·•_—-]*?(\d{1,4})$/
 const SKIP = /^(目\s*录|封面|封底|版权页?|书名页|扉页|contents|table of contents|cover|title page|copyright|copyright page)$/i
 
 /** 一页里正文的字有多高：字数最多的那个高度。 */
-function bodyHeight(pages: readonly BookPage[]): number {
+export function bodyHeight(pages: readonly BookPage[]): number {
   const count = new Map<number, number>()
   for (const { lines } of pages) for (const line of lines) { const h = Math.round(line.h * 500) / 500; count.set(h, (count.get(h) ?? 0) + lineText(line).length) }
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0

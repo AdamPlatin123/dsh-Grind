@@ -6,6 +6,7 @@
  * - 两边都用，不带 zod。
  */
 import type { Locale } from '../lecture/types.js'
+import type { ArticlePart, FoundArticle } from './article.js'
 import type { FoundExam } from './exam.js'
 
 /** `photos`：几张照片拼成的一份。 */
@@ -34,13 +35,21 @@ export interface Book {
   tall: number
   /** 照题号认出来的题。太厚的不认；像往年卷子的，主页上先替学习者归到卷子里。 */
   exam?: FoundExam | undefined
+  /** 拆开的论文：叫什么，图、表、公式各在哪。像论文的，主页上先替学习者归到论文里。以前存的没有这一项。 */
+  article?: FoundArticle | undefined
   /** 是图、没有字的那几张：一共哪几张，还有哪几张没认字，请谁认的。全认完了 `todo` 是空的。 */
   scan?: { all: number[]; todo: number[]; by?: string | undefined } | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
-export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' | 'shift' | 'chapters'> { picks: Span[] }
+export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' | 'shift' | 'chapters'> {
+  picks: Span[]
+  /** 这一份是论文，照论文的讲法讲。没有这一项的就是教材。 */
+  article?: { title?: string | undefined; parts: ArticlePart[] } | undefined
+}
 /** 一节课照着哪一份的哪几张讲。 */
+/** 学习者带来的一份是什么：教材资料、往年卷子、论文。程序先猜，他说了算。 */
+export type PaperRole = 'book' | 'exam' | 'article'
 export interface LessonPages { book: string; from: number; to: number }
 
 /** 一行字。`runs` 是从左到右的几截：从哪开始、多宽、写着什么。`loose`：照着图认出来的，不知道印在哪，位置是随便放的，不能拿来剪题、划线。 */
@@ -86,6 +95,8 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
   if (locale === 'zh') return `${file}第 ${range} ${(book.kind === 'slides' && !printed) || book.kind === 'photos' ? '张' : '页'}`
   return book.kind === 'photos' ? `photo ${range}` : book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
 }
+/** 这一份叫什么。论文写它印在上面的题目，文件名常常只是一串数字。 */
+export const nameOfBook = ({ name, article }: { readonly name: string; readonly article?: { readonly title?: string | undefined } | undefined }): string => article?.title ?? name
 /** 书名去掉后缀，太长就截短。 */
 export function shortName(name: string, most = 24): string {
   const plain = name.replace(/\.(pdf|docx?|pptx?|jpe?g|png|heic|heif|webp)$/i, '').trim() || name

@@ -11,11 +11,13 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import type { FoundArticle } from '../../model/book/article.js'
+import { dissect, sectionsOf } from '../../model/book/dissect.js'
 import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
 import { splitExam } from '../../model/book/split.js'
 import { BOOK_ID, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
-import type { Book, BookKind, BookPage, PageLine } from '../../model/book/types.js'
+import type { Book, BookKind, BookPage, Chapter, PageLine } from '../../model/book/types.js'
 import { noEyes } from './eyes.js'
 import { move } from './move.js'
 import type { Eyes } from './eyes.js'
@@ -41,6 +43,8 @@ export const MAX_BYTES = { pdf: 120 * 1024 * 1024, office: 50 * 1024 * 1024 } as
 export const MOST_PHOTOS = 40
 /** 一页长的那边画多少个点：A4 够放大看清小字。横着的卷子、横着存的照片也一样清楚，不然缩小了发给模型，小字就认不出来。 */
 const LONG = 1754
+/** 论文的图和公式会剪下来放大了看，画得更细。 */
+const SHARP = 2400
 const KEEP_OPEN = 4
 
 const hex = (bytes: Uint8Array, count: number): string => Buffer.from(bytes.subarray(0, count)).toString('hex')
@@ -57,13 +61,17 @@ const idOf = (bytes: readonly Uint8Array[]): string => { const hash = createHash
 function idsBefore(photos: readonly Uint8Array[]): string[] { const hash = createHash('sha256'); return photos.slice(0, -1).map((one) => `b${hash.update(one).copy().digest('hex').slice(0, 10)}`).reverse() }
 /** 书签和页码，认完扫描的页还要用。 */
 type Extra = Pick<Extract<ReadReply, { pages: unknown }>, 'marks' | 'labels'>
-/** 从字里认出来的：目录、印的页码、哪几页没有字、有哪些题。 */
-function knownOf(pages: readonly BookPage[], { marks, labels }: Extra, kind: BookKind, name: string): Pick<Book, 'chapters' | 'shift' | 'blank' | 'exam'> {
+/** 论文多半没有书签，也没有目录页：照「1 Introduction」「二、方法」这样的小标题找。认出来不到三节才用。 */
+const sectioned = (pages: readonly BookPage[], had: Chapter[], shift: number | undefined): Chapter[] => { const own = had.length < 3 ? chaptersOf(pages, sectionsOf(pages), 'pdf', shift) : had; return own.length > had.length ? own : had }
+/** 从字里认出来的：目录、印的页码、哪几页没有字、有哪些题；像论文的，还有图、表、公式。 */
+function knownOf(pages: readonly BookPage[], { marks, labels }: Extra, kind: BookKind, name: string): Pick<Book, 'chapters' | 'shift' | 'blank' | 'exam' | 'article'> {
   const shift = kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels)
-  return { ...(shift === undefined ? {} : { shift }), chapters: chaptersOf(pages, marks, kind, shift), blank: blankOf(pages), exam: splitExam(pages, name) }
+  const article: FoundArticle = kind === 'slides' ? { likely: false, parts: [] } : dissect(pages)
+  const chapters = chaptersOf(pages, marks, kind, shift)
+  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam: splitExam(pages, name), article }
 }
-/** 照片没有名字，卷子上印着的标题就是它的名字。 */
-const titled = (book: Book): Book => { const title = book.exam?.papers[0]?.name; return book.kind === 'photos' && title !== undefined ? { ...book, name: title } : book }
+/** 照片没有名字，卷子、论文上印着的标题就是它的名字。 */
+const titled = (book: Book): Book => { const title = book.article?.likely ? book.article.title : book.exam?.papers[0]?.name; return book.kind === 'photos' && title !== undefined ? { ...book, name: title } : book }
 interface Own { readonly book: Book; readonly pages: readonly BookPage[] }
 /** 认出来的一页。`turn`：图转了多少才正，`png` 是转正了的。 */
 export interface ReadPage { readonly lines: PageLine[]; readonly turn?: BookPage['turn']; readonly png?: Uint8Array | undefined }
@@ -228,6 +236,14 @@ export class Books {
     return own && splitExam(own.pages, own.book.name, extra)
   }
 
+  /** 学习者说了这一份是论文：看着像不像都照论文拆开，图、表、公式各在哪，有哪几节。 */
+  async article(id: string): Promise<{ readonly found: FoundArticle; readonly chapters: Chapter[] } | undefined> {
+    const own = await this.#pages(id)
+    if (!own) return undefined
+    const { pages, book: { article, chapters, shift } } = own
+    return { found: article?.likely ? article : dissect(pages, true), chapters: sectioned(pages, chapters, shift) }
+  }
+
   #pages(id: string): Promise<Own | undefined> {
     if (!BOOK_ID.test(id)) return Promise.resolve(undefined)
     const known = this.#open.get(id)
@@ -267,10 +283,11 @@ export class Books {
         const todo = (await Promise.all(missing.map(async (no) => (await readFile(join(folder, `p${no}.png`)).then(() => true, () => false) ? [] : [no])))).flat()
         if (todo.length === 0) return
         const { w, h } = own.pages[todo[0]! - 1]!
-        const dpi = Math.round(Math.min(300, Math.max(60, (LONG / Math.max(w, h)) * 72)))
+        const long = own.book.article?.likely ? SHARP : LONG
+        const dpi = Math.round(Math.min(300, Math.max(60, (long / Math.max(w, h)) * 72)))
         const file = await readFile(this.fileOf(id))
         // 扫描的页自己拿图。别的请 DSH 画，只给它抽出来的这几页：它不收 50 MB 以上的，书厚了也画得慢
-        const { pngs, rough, rest, pdf } = await this.pictures(file, todo, LONG) ?? { pngs: new Map<number, Uint8Array>(), rough: new Map<number, Uint8Array>(), rest: todo, pdf: undefined }
+        const { pngs, rough, rest, pdf } = await this.pictures(file, todo, long) ?? { pngs: new Map<number, Uint8Array>(), rough: new Map<number, Uint8Array>(), rest: todo, pdf: undefined }
         const asked = rest.length === 0 ? undefined : pdf ? this.office.draw(async () => pdf, `${id}-${rest.join('-')}`, rest.map((_, i) => i + 1), dpi) : this.office.draw(async () => file, id, rest, dpi)
         const drawn = [...await asked?.catch(() => undefined) ?? []].map(([at, png]) => [pdf ? rest[at - 1]! : at, png] as const)
         await Promise.all([...new Map([...rough, ...pngs, ...drawn])].map(async ([no, png]) => {

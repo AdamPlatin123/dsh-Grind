@@ -1,4 +1,5 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
+import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
 import type { GrowAction, SceneAction } from './scene.js'
 
@@ -71,6 +72,8 @@ export interface PictureAction { type: 'picture'; id: string; pick: string; labe
 export interface PageAction { type: 'page'; id: string; book: string; page: number; focus?: string | undefined; label?: string | undefined }
 /** 往年卷子上的一道题，剪下来摆上白板。`q` 是题的编号；`book`、`cuts`、`label` 由程序填：在哪份文件的哪几块、是哪张卷子第几题。 */
 export interface ExamAction { type: 'exam'; id: string; q: string; book?: string | undefined; cuts?: Cut[] | undefined; label?: string | undefined }
+/** 论文上剪下来的一块：一张图、一张表、一条公式，或者几句原文。`cuts`、`label` 由程序填。 */
+export interface ClipAction extends Clipping { type: 'clip'; id: string; book?: string | undefined; part?: string | undefined; page?: number | undefined; from?: string | undefined; to?: string | undefined; cuts?: Cut[] | undefined; label?: string | undefined }
 /** 编号最后是图的宽和高：图还没读出来，先按这个留好地方，画面不会跳。 */
 export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
 /** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
@@ -99,7 +102,7 @@ export interface AskAction { type: 'ask'; question: string; options?: string[] |
 export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
-  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction
+  | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
   | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */

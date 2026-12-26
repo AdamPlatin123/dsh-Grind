@@ -1,10 +1,10 @@
 /** 放教材和资料时用到的字，中英各一份。 */
-import type { ReadTrouble } from '../../model/book/types.js'
+import type { PaperRole, ReadTrouble } from '../../model/book/types.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { useLocale } from '../text.js'
 
 const zh = {
-  put: '放教材和往年卷子', putHint: 'PDF、Word、PPT、拍的照片，也可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、往年卷子都行，拍的照片也行，可以一次放几份',
+  put: '放教材、往年卷子或论文', putPaper: '把论文放进来', putHint: 'PDF、Word、PPT、拍的照片，也可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、往年卷子、论文都行，拍的照片也行，可以一次放几份',
   before: '以前放过的', use: (name: string) => `用「${name}」`, forget: (name: string) => `从这台电脑上删掉存着的「${name}」`, forgetHint: '只删这里存着的一份，你自己的原文件不动', inUse: '有课在用它，先留着',
   reading: '正在读，认一认目录…', remove: '不带这一份',
   photos: (count: number) => `照片（${count} 张）`, developing: '正在把照片摆正…', more: '再加几张照片',
@@ -30,13 +30,20 @@ const zh = {
   topic: '有特别想弄懂的就写在这，不写就照着资料从头学', wait: '还在读…', pick: '先勾上要学的章节',
   title: (names: readonly string[], chapter: string | undefined) => names.map((name) => `《${name}》`).join('') + (chapter ? ` ${chapter}` : ''),
   examTitle: (names: readonly string[], papers: number, book: boolean) => (book ? `${names.map((name) => `《${name}》`).join('')}和 ${papers} 张往年卷子` : papers === 1 ? `《${names[0]}》` : `《${names[0]}》等 ${papers} 张往年卷子`),
-  role: '这一份是什么', roles: ['教材、资料', '往年卷子'],
+  role: '这一份是什么', roles: { book: '教材、资料', exam: '往年卷子', article: '论文' } satisfies Record<PaperRole, string>,
+  article: {
+    found: (figures: number, tables: number, formulas: number) => { const list = [figures > 0 && `${figures} 张图`, tables > 0 && `${tables} 张表`, formulas > 0 && `${formulas} 条公式`].filter(Boolean); return list.length > 0 ? `认出 ${list.join('、')}，讲到哪一样就剪哪一样` : '没认出编了号的图和公式，讲到哪里就剪哪里' },
+    reading: '正在找里面的图、表和公式…', next: '点「开始」以后先问你三句：为什么读、这个方向熟不熟、有多少时间。同一篇论文，照你的情况来讲。',
+    topic: '有特别想弄懂的就写在这，比如：第 3 节那条公式到底在干什么', first: '先把论文放进来', which: '哪一份是论文？在上面点一下', title: (names: readonly string[]) => (names.length > 1 ? names.map((name) => `《${name}》`).join('') : names.join('')),
+    whole: '整本都带上，缺什么翻什么', lookup: '只翻其中几章？不勾就整本都能翻，缺什么翻什么。',
+  },
   exam: {
     found: (papers: number, count: number) => (count === 0 ? '没认出题号，导师会自己翻一遍，把题找出来' : papers > 1 ? `里面有 ${papers} 张卷子，剪出 ${count} 道题` : `剪出 ${count} 道题`),
     later: '开始以后再把题一道道剪出来', next: '点「开始」以后，导师把考同一个考点的题叠成一摞，你来挑复习哪几摞。', whole: '整本都带上', which: '只学其中几章？不勾就整本都能翻，考到哪里翻到哪里。',
     topic: '哪门课、什么时候考，想写就写，不写也能开始',
   },
   cutFrom: '剪自', lostExam: '这道题翻不出来了，卷子可能已经从这台电脑上删掉。', sharedExam: '讲的是往年卷子上的这道题。卷子没有跟着课一起存，圈出来的是这几句：', sharedExamPlain: '讲的是往年卷子上的这道题。卷子没有跟着课一起存。',
+  lostClip: '论文上的这一块翻不出来了，论文可能已经从这台电脑上删掉。', sharedClip: '讲的是论文上的这一块。论文没有跟着课一起存，圈出来的是这几句：', sharedClipPlain: '讲的是论文上的这一块。论文没有跟着课一起存。',
   trouble: {
     type: '只认得 PDF、Word、PPT 和照片。', 'too-big': '太大了。PDF 最多 120 MB，Word 和 PPT 最多 50 MB。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
     'bad-photo': '有一张照片打不开，换一张再放。', faint: '没认出字来，可能太糊、太暗，或者拍歪得太厉害。拍清楚一点再放一次。',
@@ -47,7 +54,7 @@ const zh = {
 }
 type BookCopy = typeof zh
 const en: BookCopy = {
-  put: 'Add a textbook or past papers', putHint: 'PDF, Word, PowerPoint or photos. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, past exam papers or photos of them, several at once if you like',
+  put: 'Add a textbook, past papers or a research paper', putPaper: 'Add the paper', putHint: 'PDF, Word, PowerPoint or photos. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, past exam papers, research papers or photos of them, several at once if you like',
   before: 'Added earlier', use: (name) => `Use “${name}”`, forget: (name) => `Delete the stored copy of “${name}” from this computer`, forgetHint: 'Only the copy kept here. Your own file stays', inUse: 'A course still uses it, so it stays',
   reading: 'Reading it and finding the contents…', remove: 'Leave this one out',
   photos: (count) => `Photos (${count})`, developing: 'Straightening the photos…', more: 'Add more photos',
@@ -73,13 +80,20 @@ const en: BookCopy = {
   topic: 'Anything you really want to understand? Leave it empty to go through the material', wait: 'Reading…', pick: 'Tick the chapters first',
   title: (names, chapter) => names.join(' + ') + (chapter ? `: ${chapter}` : ''),
   examTitle: (names, papers, book) => (book ? `${names.join(' + ')} and ${papers} past ${papers === 1 ? 'paper' : 'papers'}` : papers === 1 ? names[0]! : `${names[0]} and ${papers - 1} more past ${papers === 2 ? 'paper' : 'papers'}`),
-  role: 'What is this', roles: ['Textbook or notes', 'Past exam paper'],
+  role: 'What is this', roles: { book: 'Textbook or notes', exam: 'Past exam', article: 'Research paper' },
+  article: {
+    found: (figures, tables, formulas) => { const some = (count: number, one: string): string | false => count > 0 && `${count} ${one}${count === 1 ? '' : 's'}`; const list = [some(figures, 'figure'), some(tables, 'table'), some(formulas, 'formula')].filter(Boolean); return list.length > 0 ? `Found ${list.join(', ')}, cut out when the lesson gets there` : 'No numbered figures or formulas found. Pieces are cut out as the lesson needs them' },
+    reading: 'Looking for the figures, tables and formulas…', next: 'After you press Start you get three questions: why you read it, how well you know the field, and how much time you have. The same paper is taught differently to different people.',
+    topic: 'Anything you really want to understand? For example: what the formula in section 3 does', first: 'Add the paper first', which: 'Which one is the paper? Choose it above', title: (names) => names.join(' + '),
+    whole: 'the whole book, to look things up', lookup: 'Only some chapters? Leave them empty and the tutor looks up whatever you are missing.',
+  },
   exam: {
     found: (papers, count) => (count === 0 ? 'No question numbers found. The tutor will read it and find the questions' : papers > 1 ? `${papers} papers inside, ${count} questions cut out` : `${count} ${count === 1 ? 'question' : 'questions'} cut out`),
     later: 'The questions are cut out after you start', next: 'After you press Start, the tutor stacks questions on the same topic together, and you choose which stacks to review.', whole: 'the whole book', which: 'Only some chapters? Leave them empty and the tutor looks up whatever the papers ask.',
     topic: 'Which course, and when is the exam? Leave it empty if you like',
   },
   cutFrom: 'Cut from', lostExam: 'This question is gone. The paper may have been removed from this computer.', sharedExam: 'This part is about a question from a past paper. The paper was not saved with the lesson. The marked words:', sharedExamPlain: 'This part is about a question from a past paper. The paper was not saved with the lesson.',
+  lostClip: 'This piece of the paper is gone. The file may have been removed from this computer.', sharedClip: 'This part is about a piece of the paper. The paper was not saved with the lesson. The marked words:', sharedClipPlain: 'This part is about a piece of the paper. The paper was not saved with the lesson.',
   trouble: {
     type: 'Only PDF, Word, PowerPoint and photos work.', 'too-big': 'Too large. PDF up to 120 MB, Word and PowerPoint up to 50 MB.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
     'bad-photo': 'One of the photos would not open. Try another one.', faint: 'No words could be read. The picture may be too blurry, dark or tilted. Take a clearer one and add it again.',

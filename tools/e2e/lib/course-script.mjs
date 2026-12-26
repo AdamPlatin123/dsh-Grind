@@ -2,6 +2,7 @@
 import { decideBook } from './book-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
+import { decidePaper } from './paper-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
 const ASK = { questions: [
@@ -88,6 +89,8 @@ export function decideCourse(messages, seq) {
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
+  const byPaper = decidePaper({ said, state, results, next, open, seq })
+  if (byPaper) return byPaper
   const byBook = decideBook({ said, state, results, next, open, seq })
   if (byBook) return byBook
   if (done.length === 0) {

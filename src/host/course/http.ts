@@ -38,7 +38,7 @@ export interface CourseHttpDeps {
   readonly name: (sessionId: string, topic: string) => void
   /** 照编号找出学习者带来的资料。有一份不见了就是 undefined。 */
   readonly exam?: (ids: readonly string[]) => Promise<CourseExam | undefined>
-  readonly books?: (wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[] }[]) => Promise<CourseBook[] | undefined>
+  readonly books?: (wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[]; readonly article?: true | undefined }[]) => Promise<CourseBook[] | undefined>
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
@@ -86,6 +86,7 @@ function material(view: CourseView, source: Source | undefined): string {
 const brought = (view: CourseView): string => (view.course.books ?? []).map((book) => {
   const all = countPages(book.picks) === book.pages
   const pages = mergeSpans(book.picks).map(([from, to]) => pageName(book, from, to, view.course.locale))
+  if (book.article) return say(view, `\n\n论文在这里：《${book.article.title ?? book.name}》${all ? '' : `，主要看${pages.join('、')}`}。`, `\n\nHere is the paper: ${JSON.stringify(book.article.title ?? book.name)}${all ? '' : `, mainly ${pages.join(', ')}`}.`)
   return say(view, `\n\n我带了资料《${book.name}》，${all ? '整份都要学' : `要学${pages.join('、')}`}。`, `\n\nI brought ${JSON.stringify(book.name)} and want to study ${all ? 'all of it' : pages.join(', ')}.`)
 }).join('')
 /** 带来的往年卷子，和请导师先做的事。 */
@@ -101,7 +102,7 @@ const placeText = (view: CourseView, { kind, what, said, during }: PauseView): s
   : kind === 'left' ? say(view, `我自己讲的时候漏了「${what}」。${said}`, `When I explained it I left out “${what}”. ${said}`) : kind === 'guess'
   ? say(view, `看图之前我先猜了「${what}」，猜偏了。${said}`, `I guessed “${what}” before seeing it and was off. ${said}`)
   : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
-const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'] } as const
+const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'], paper: ['读懂这篇论文', 'understand this paper'] } as const
 
 export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
@@ -151,10 +152,13 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       if (exams && !papers) throw new CourseError('not-found', 'a past paper is no longer on this computer')
       const own = wanted && await books?.(wanted)
       if (wanted && !own) throw new CourseError('not-found', 'a material is no longer on this computer')
+      if (input.kind === 'paper' && !own?.some(({ article }) => article)) throw new CourseError('invalid-input', 'there is no paper to read')
       const view = await store.start({ ...input, ...(own ? { books: own } : {}), ...(papers ? { exam: papers } : {}), ...(source ? { source: source.kind === 'file' ? source : { kind: source.kind, name: source.name } } : {}) })
       const [zh, en] = KIND_NAMES[input.kind]
       name(input.sessionId, input.topic)
-      return reply(input.sessionId, open(input.sessionId, say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`) + brought(view) + broughtPapers(view) + material(view, source)))
+      // 读论文的，先看完再问：问的是这篇论文站在什么上面
+      const first = input.kind === 'paper' ? say(view, `我想读懂一篇论文：「${input.topic}」。先把它看一遍，再出两三道选择题，问清楚我缺什么。`, `I want to understand a paper: "${input.topic}". Please read it first, then ask me two or three multiple-choice questions to find out what I am missing.`) : undefined
+      return reply(input.sessionId, open(input.sessionId, (first ?? say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`)) + brought(view) + broughtPapers(view) + material(view, source)))
     },
     '/basics': async (body) => {
       const { sessionId, answers, way, learn } = Basics.parse(body)

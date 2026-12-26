@@ -1,11 +1,14 @@
 /** 把资料接到课程和白板上：哪门课带着哪几份、要用的页先读到手边、上板的书页写明是哪本书第几页。 */
 import type { Context } from '@deepseek-ai/cordis'
 
+import { clippingKey, partName } from '../../model/book/article.js'
+import type { Clipping } from '../../model/book/article.js'
+import { between, linesIn } from '../../model/book/dissect.js'
 import type { CheckInput } from '../../model/lecture/check.js'
 import type { Element } from '../../model/lecture/check.js'
 import type { Step } from '../../model/lecture/types.js'
 import { questionName, questionOf } from '../../model/book/exam.js'
-import type { CourseExam } from '../../model/book/exam.js'
+import type { CourseExam, Cut } from '../../model/book/exam.js'
 import { mergeSpans, pageName, shortName, within } from '../../model/book/types.js'
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
 import type { CourseStore } from '../course/store.js'
@@ -34,14 +37,16 @@ export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice
 })
 
 /** 开课时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */
-export async function broughtBooks({ books }: BookSide, wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[] }[]): Promise<CourseBook[] | undefined> {
+export async function broughtBooks({ books }: BookSide, wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[]; readonly article?: true | undefined }[]): Promise<CourseBook[] | undefined> {
   const out: CourseBook[] = []
-  for (const { id, picks } of wanted) {
+  for (const { id, picks, article: isArticle } of wanted) {
     const book = await books.get(id)
     const own = book && mergeSpans(picks).filter(([from]) => from <= book.pages).map(([from, to]): Span => [from, Math.min(to, book.pages)])
     if (!book || !own || own.length === 0) return undefined
     const { name, kind, pages, shift, chapters } = book
-    out.push({ id, name, kind, pages, ...(shift === undefined ? {} : { shift }), chapters, picks: own })
+    const read = isArticle ? await books.article(id) : undefined
+    const article = read && { ...(read.found.title === undefined ? {} : { title: read.found.title }), parts: read.found.parts }
+    out.push({ id, name, kind, pages, ...(shift === undefined ? {} : { shift }), chapters: read?.chapters ?? chapters, picks: own, ...(article ? { article } : {}) })
   }
   return out
 }
@@ -75,11 +80,58 @@ export async function questionsFor({ books, examOf }: BookSide, sessionId: strin
   const ready = new Map(await Promise.all([...wanted].map(async (q) => [q, await linesOn(books, exam, q)] as const)))
   return (q) => ready.get(q) ?? `no question "${q}" in the past papers`
 }
-/** 书页上写明是哪本书、印的第几页，真题写明是哪张卷子第几题；顺手把图先画好。 */
-export function nameSheets({ books, onTable, examOf }: BookSide, sessionId: string, steps: readonly Step[], locale: 'zh' | 'en'): Step[] {
+interface Cutting { readonly book: string; readonly cuts: Cut[]; readonly label: string; /** 剪下来的几块里印着的字。 */ readonly pieces: Pick<BookPage, 'lines'>[] }
+/** 照导师说的，从论文上剪一块：编了号的图、表、公式，或者从哪句到哪句。剪不出来就是原因。 */
+async function clipped(books: Books, own: readonly CourseBook[], { book: id, part, page, from, to }: Clipping, locale: 'zh' | 'en'): Promise<Cutting | string> {
+  const articles = own.filter(({ article }) => article)
+  const listed = own.map((one) => one.id).join(', ')
+  const book = id === undefined ? (articles.length === 1 ? articles[0] : own.length === 1 ? own[0] : undefined) : own.find((one) => one.id === id)
+  if (!book) return id === undefined ? `say which material with "book"; available: ${listed || 'none'}` : `no material "${id}"; available: ${listed || 'none'}`
+  const zh = locale === 'zh'
+  const whose = articles.length > 1 || !book.article ? (zh ? `《${shortName(book.article?.title ?? book.name)}》` : `${shortName(book.article?.title ?? book.name)}, `) : ''
+  let cuts: Cut[]
+  let what: string
+  if (part !== undefined) {
+    const found = book.article?.parts.find((one) => one.id === part)
+    if (!found) return `no "${part}" was found in ${book.id}; available: ${book.article?.parts.map((one) => one.id).join(', ') || 'none'}. For anything else give "page", "from" and "to" with words copied from the sheet, or use a "page" action`
+    cuts = found.cuts
+    what = `${partName(found, locale)} · `
+  } else {
+    if (page === undefined || from === undefined) return 'say what to cut out: "part" for a numbered figure, table or formula, or "page" with "from" and "to"'
+    if (!within(book.picks, page)) return `sheet ${page} of "${book.id}" is not among the pages the learner chose`
+    const sheet = await books.page(book.id, page)
+    if (!sheet) return `sheet ${page} of "${book.id}" cannot be opened any more; draw instead`
+    const found = between(sheet, page, from, to)
+    if (typeof found === 'string') return found
+    cuts = [found]
+    what = whose === '' ? (zh ? '原文 · ' : 'From the paper · ') : ''
+  }
+  const sheets = await Promise.all(cuts.map((cut) => books.page(book.id, cut.page)))
+  if (sheets.includes(undefined)) return `"${book.id}" is no longer on this computer; draw instead`
+  return { book: book.id, cuts, label: `${whose}${what}${pageName(book, cuts[0]!.page, undefined, locale)}`, pieces: cuts.map((cut, i) => ({ lines: linesIn(sheets[i]!, cut) })) }
+}
+/** 这几步要从论文上剪的几块，一次剪好。 */
+export async function clipsFor({ books, onTable }: BookSide, sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['clipOf']> {
+  const own = onTable(sessionId)
+  if (own.length === 0) return undefined
+  const wanted = new Map(steps.flatMap(({ do: action }) => {
+    const shown = action?.type === 'clip' ? action : action?.type === 'mark' ? onBoard.get(action.target) : undefined
+    return shown?.type === 'clip' ? [[clippingKey(shown), shown] as const] : []
+  }))
+  const ready = new Map(await Promise.all([...wanted].map(async ([key, clip]) => { const got = await clipped(books, own, clip, 'en'); return [key, typeof got === 'string' ? got : got.pieces] as const })))
+  return (clip) => ready.get(clippingKey(clip)) ?? 'that piece cannot be cut out; draw instead'
+}
+/** 书页上写明是哪本书、印的第几页，真题写明是哪张卷子第几题，剪下来的写明是图几；顺手把图先画好。 */
+export async function nameSheets({ books, onTable, examOf }: BookSide, sessionId: string, steps: readonly Step[], locale: 'zh' | 'en'): Promise<Step[]> {
   const own = onTable(sessionId)
   const exam = examOf(sessionId)
-  return steps.map((step) => {
+  return Promise.all(steps.map(async (step) => {
+    if (step.do?.type === 'clip') {
+      const got = await clipped(books, own, step.do, locale)
+      if (typeof got === 'string') return step
+      void books.draw(got.book, got.cuts.map(({ page }) => page))
+      return { ...step, do: { ...step.do, book: got.book, cuts: got.cuts, label: got.label } }
+    }
     const found = step.do?.type === 'exam' && exam ? questionOf(exam, step.do.q) : undefined
     if (step.do?.type === 'exam' && exam && found) {
       const { paper, question: { cuts } } = found
@@ -91,5 +143,5 @@ export function nameSheets({ books, onTable, examOf }: BookSide, sessionId: stri
     void books.draw(book.id, [step.do.page])
     const name = shortName(book.name)
     return { ...step, do: { ...step.do, label: `${locale === 'zh' ? `《${name}》` : `${name}, `}${pageName(book, step.do.page, undefined, locale)}` } }
-  })
+  }))
 }
