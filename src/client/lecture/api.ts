@@ -8,7 +8,8 @@ export interface StateReply { readonly view: LectureView | null; readonly tutorR
 export interface LectureApi {
   state(): Promise<StateReply>
   start(input: { topic: string; background?: string; locale: Locale }): Promise<StateReply>
-  cursor(cursor: Cursor): Promise<StateReply>
+  /** `rate`：用几倍速在听，导师照这个算备好的课还能听多久。 */
+  cursor(cursor: Cursor, rate: number): Promise<StateReply>
   anchor(segmentId: string, anchor: string): Promise<StateReply>
   guess(segmentId: string, target: string, guess: Guess): Promise<StateReply>
   reply(segmentId: string, text: string | null): Promise<StateReply>
@@ -28,7 +29,7 @@ export function httpApi(sessionId: string): LectureApi {
   return {
     state: () => call(`/state?sessionId=${encodeURIComponent(sessionId)}`),
     start: (input) => call('/start', { sessionId, ...input }),
-    cursor: (cursor) => call('/cursor', { sessionId, cursor }),
+    cursor: (cursor, rate) => call('/cursor', { sessionId, cursor, rate }),
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
     guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),

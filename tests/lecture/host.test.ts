@@ -214,6 +214,17 @@ describe('宿主端', () => {
     expect((await teach(ANSWER)).next).toMatch(/^Stop now\./)
     expect((await call(`/state?sessionId=sess-1`)).body.view.segments).toHaveLength(2)
   })
+  it('记得用几倍速在听；调回 1 倍就不记了，旧页面不报也行', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    const cursor = { segmentId: String((await teach(LESSON[0])).part), step: 0 }
+    await call('/cursor', { sessionId: 'sess-1', cursor, rate: 1.5 })
+    expect(store.view('sess-1')!.lecture.rate).toBe(1.5)
+    await call('/cursor', { sessionId: 'sess-1', cursor, rate: 1 })
+    expect(store.view('sess-1')!.lecture.rate).toBeUndefined()
+    expect((await call('/cursor', { sessionId: 'sess-1', cursor })).status).toBe(200)
+    expect((await call('/cursor', { sessionId: 'sess-1', cursor, rate: 0 })).status).toBe(400)
+  })
   it('导师正在忙时不重复叫它', async () => {
     const { call, teach, woken, setRunning } = await host()
     await call('/start', start)

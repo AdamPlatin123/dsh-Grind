@@ -5,6 +5,8 @@ import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { cardOf, unsaid } from './talk.js'
+import { aloudOf } from './said.js'
+import { actionMs, speechMs } from './timing.js'
 import type { Circled, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
@@ -62,7 +64,34 @@ export function atEnd({ lecture: { cursor }, segments }: LectureView): boolean {
 export const listenHint = ({ lecture }: LectureView): string | undefined =>
   (openRetell(lecture) ? 'The learner has just explained this lesson to you in their own words. Call whiteboard_listen now, exactly once, with a mark for every line. Do not call whiteboard_teach and do not reply in chat. Then stop.' : undefined)
 
-/** 手头总保持「正在讲一段，备好一段」。 */
+/**
+ * 手里要有够听这么久的课，导师才停下来。只改这一个数就行。
+ * 从 7 节真课的记录里算的：一段能听 33 到 109 秒，多数一分钟左右；接着写下一段要 7 到 73 秒。这里取最慢的两倍。
+ */
+export const AHEAD_MS = 150_000
+/** 段子都很短时，也不会一口气备太多：学习者一问，后面的可能要重写。 */
+export const MOST_AHEAD = 4
+
+/** 备好的课还能听多久：正在听的这一段剩下的，加上后面备好的。停下来答题、提问的工夫没算，实际只会更久。 */
+export function listeningMs(view: LectureView): number {
+  const { lecture: { cursor, rate = 1 }, segments } = view
+  const from = ({ steps }: Segment, step: number): number => steps.slice(step).reduce((sum, { say, do: action }) => { const spoken = speechMs(aloudOf(say), rate); return sum + Math.max(spoken, actionMs(action, spoken)) }, 0)
+  let left = progressOf(view).ahead.reduce((sum, segment) => sum + from(segment, 0), 0)
+  let at = cursor
+  // 正在听插话的回答：听完还要回到原来那段课，把剩下的听完
+  for (let hop = 0; at && hop <= segments.length; hop += 1) {
+    const { segmentId, step } = at
+    const playing = segments.find(({ id }) => id === segmentId)
+    if (!playing) break
+    left += from(playing, step)
+    const [id, after] = playing.kind === 'answer' ? playing.anchor?.split(':') ?? [] : []
+    at = id === undefined ? undefined : { segmentId: id, step: Number(after) + 1 }
+  }
+  return left
+}
+const enough = (view: LectureView): boolean => progressOf(view).ahead.length >= MOST_AHEAD || listeningMs(view) >= AHEAD_MS
+
+/** 手头总留着够听一阵的课。按能听多久算，不按段数：两段各 10 秒和两段各 2 分钟，能给导师争取的工夫差很多。 */
 export function nextHint(view: LectureView): string {
   const listening = listenHint(view)
   if (listening) return listening
@@ -71,14 +100,15 @@ export function nextHint(view: LectureView): string {
   if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it. Then follow "next".`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
   if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
-  if (ahead.length + (current ? 1 : 0) < 2) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
+  if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
   return 'Stop now. You will be asked for the next part when the learner gets close.'
 }
 
-/** 正在讲最后一段备好的课，该叫导师接着准备了。 */
-export function needsPrep(view: LectureView): boolean {
+/** 备好的快听完了，该叫导师接着准备。给的是现在备到第几段，同一段后面只叫一次；不用叫就是 undefined。 */
+export function prepAfter(view: LectureView): number | undefined {
   const { current, ahead, complete } = progressOf(view)
-  return current !== undefined && ahead.length === 0 && !complete && view.lecture.wokenAfter !== current.seq
+  const ready = ahead.at(-1) ?? current
+  return current !== undefined && ready && !complete && !enough(view) && view.lecture.wokenAfter !== ready.seq ? ready.seq : undefined
 }
 
 /** 学习者先猜过的图：猜成什么样、差在哪，都是程序算的。 */

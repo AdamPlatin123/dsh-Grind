@@ -249,12 +249,17 @@ export interface PlotLayout {
   /** 同一张图上别的曲线，按给的顺序。 */
   readonly extra: readonly { readonly fn: (x: number) => number; readonly points: readonly (Pt | null)[] }[]
   readonly frame: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+  readonly yMin: number; readonly yMax: number
+}
+
+/** 不小于 `raw` 的、最近的一个好读的步子：1、2、5、10…… */
+export function tidyStep(raw: number): number {
+  const base = 10 ** Math.floor(Math.log10(raw))
+  return ([1, 2, 5, 10].find((k) => k * base >= raw) ?? 10) * base
 }
 
 function ticks(min: number, max: number): number[] {
-  const raw = (max - min) / 5
-  const base = 10 ** Math.floor(Math.log10(raw))
-  const step = ([1, 2, 5, 10].find((k) => k * base >= raw) ?? 10) * base
+  const step = tidyStep((max - min) / 5)
   const out: number[] = []
   for (let k = Math.ceil(min / step - 1e-9); k * step <= max + step * 1e-9; k += 1) out.push(Number((k * step).toPrecision(12)))
   return out
@@ -284,11 +289,14 @@ export function plotRange(action: PlotAction): { min: number; max: number; valid
 /**
  * `others` 是这张图上早晚会画的别的曲线，一开始就把高低留够，免得加一条线整张图跳一下。
  * `room`：要让学习者先猜，起点上下都留出能画的地方，不然往哪边画一看就知道。
+ * `heights` 是离开曲线的点各有多高，也一开始就留够。
  */
-export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = [], room = false): PlotLayout {
+export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = [], room = false, heights: readonly number[] = []): PlotLayout {
   const width = Math.min(620, Math.max(280, available))
-  const height = Math.max(250, Math.round(width * 0.52))
-  const frame = { left: 46, right: width - 18, top: 16, bottom: height - 30 }
+  // 轴的名字另外占地方，画线的那一块不变小
+  const [above, below] = [action.yLabel ? 22 : 0, action.xLabel ? 20 : 0]
+  const height = Math.max(250, Math.round(width * 0.52)) + above + below
+  const frame = { left: 46, right: width - 18, top: 16 + above, bottom: height - 30 - below }
   const ranges = [action.fn, ...others].map((fn) => plotRange({ ...action, fn }))
   const fn = compileExpr(action.fn)
   let min = Math.min(...ranges.map((range) => range.min))
@@ -300,6 +308,11 @@ export function layoutPlot(action: PlotAction, available: number, others: readon
     min = Math.min(min, Math.max(floor, start - spare))
     max = Math.max(max, start + spare)
   }
+  if (heights.length > 0) {
+    const spare = (Math.max(max, ...heights) - Math.min(min, ...heights)) * 0.08
+    min = Math.min(min, ...heights.map((y) => (y >= 0 ? Math.max(Math.min(min, 0), y - spare) : y - spare)))
+    max = Math.max(max, ...heights.map((y) => y + spare))
+  }
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
   const trace = (curve: (x: number) => number): (Pt | null)[] => Array.from({ length: SAMPLES + 1 }, (_, i): Pt | null => {
@@ -308,5 +321,26 @@ export function layoutPlot(action: PlotAction, available: number, others: readon
     return Number.isFinite(y) && y >= min && y <= max ? { x: toX(x), y: toY(y) } : null
   })
   const extra = others.map((source) => { const curve = compileExpr(source); return { fn: curve, points: trace(curve) } })
-  return { width, height, points: trace(fn), extra, frame, toX, toY, fn, xTicks: ticks(action.xMin, action.xMax), yTicks: ticks(min, max) }
+  return { width, height, points: trace(fn), extra, frame, toX, toY, fn, xTicks: ticks(action.xMin, action.xMax), yTicks: ticks(min, max), yMin: min, yMax: max }
+}
+
+const clean = (value: number): number => Number(value.toPrecision(12)) + 0
+/** 离开曲线的点最远能到哪。本来就不会是负的东西（人数、斤数），不让拖到零下面。 */
+export function freeRange({ xMin, xMax }: PlotAction, plot: PlotLayout): { readonly x: readonly [number, number]; readonly y: readonly [number, number] } {
+  const zero = plot.toY(0) + 0.01
+  return { x: [xMin, xMax], y: [plot.points.every((point) => point === null || point.y <= zero) ? Math.max(0, plot.yMin) : plot.yMin, plot.yMax] }
+}
+/**
+ * 手拖到了 `hand`（图里的像素），离开曲线的点落在哪。横竖都落在好读的数上；
+ * 还在原来那一竖排附近，横着就不动；快碰到线了就贴上去。手抖一点，也能直直地往上拖到线上。
+ */
+export function dropAt(action: PlotAction, plot: PlotLayout, hand: Pt, home: Pt): Pt {
+  const { frame } = plot
+  const range = freeRange(action, plot)
+  const within = (value: number, [low, high]: readonly [number, number]): number => Math.min(high, Math.max(low, value))
+  const round = (value: number, size: number, limits: readonly [number, number]): number => { const step = tidyStep(size / 100); return clean(within(Math.round(value / step) * step, limits)) }
+  const x = Math.abs(plot.toX(home.x) - hand.x) < 10 ? home.x : round(action.xMin + ((hand.x - frame.left) / (frame.right - frame.left)) * (action.xMax - action.xMin), action.xMax - action.xMin, range.x)
+  const line = plot.fn(x)
+  if (Number.isFinite(line) && line >= range.y[0] && line <= range.y[1] && Math.abs(plot.toY(line) - hand.y) < 8) return { x, y: clean(line) }
+  return { x, y: round(plot.yMin + ((frame.bottom - hand.y) / (frame.bottom - frame.top)) * (plot.yMax - plot.yMin), plot.yMax - plot.yMin, range.y) }
 }

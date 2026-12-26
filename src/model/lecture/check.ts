@@ -172,7 +172,14 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       const target = find(action.target, 'plot')
       if (!target) break
       if (action.x < target.xMin || action.x > target.xMax) issues.push(`x must stay between ${target.xMin} and ${target.xMax}`)
-      else {
+      else if (action.y !== undefined) {
+        if (action.tangent) issues.push('a tangent needs a point on the curve; leave out y, or leave out tangent')
+        // 离曲线太远，整条线会被压扁
+        let range
+        try { range = plotRange(target) } catch { break }
+        const far = Math.max(range.max - range.min, Math.abs(range.max), Math.abs(range.min))
+        if (action.y < range.min - far || action.y > range.max + far) issues.push(`y = ${action.y} is too far from the curve, which runs from about ${Number(range.min.toPrecision(3))} to ${Number(range.max.toPrecision(3))}`)
+      } else {
         let y = 0
         // 算式本身读不懂时，画曲线那一步已经报过错，这里不重复报
         try { y = compileExpr(target.fn)(action.x) } catch { break }

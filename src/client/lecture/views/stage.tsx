@@ -153,7 +153,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
 
   const player = useMemo(() => new LecturePlayer({
     // 进度没报上去不影响听课，下一步会再报
-    onCursor: (cursor) => { run(() => api.cursor(cursor)).catch(() => undefined) },
+    onCursor: (cursor, rate) => { run(() => api.cursor(cursor, rate)).catch(() => undefined) },
     onAnchor: (id, anchor) => { run(() => api.anchor(id, anchor)).catch(() => undefined) },
     // 没记上也不影响这一次，只是下回打开会再问
     onGuess: (id, target, guess) => { run(() => api.guess(id, target, guess)).catch(() => undefined) },

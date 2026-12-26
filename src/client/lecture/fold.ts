@@ -18,7 +18,7 @@ type Made =
   | { readonly kind: 'page'; readonly beat: number; readonly action: PageAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'exam'; readonly beat: number; readonly action: ExamAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
-  | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly CurveAction[] }
+  | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly (CurveAction | PointAction)[] }
   | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction }
   | { readonly kind: 'plane'; readonly beat: number; readonly action: PlaneAction; readonly moves: At<VectorAction | TransformAction>[]; readonly planned: readonly (VectorAction | TransformAction)[] }
   | { readonly kind: 'table'; readonly beat: number; readonly action: TableAction; readonly changes: At<LightAction | FillAction>[] }
@@ -66,7 +66,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'timeline': item = { kind: 'timeline', beat, action }; break
       case 'picture': item = { kind: 'picture', beat, action }; break
       case 'diagram': item = { kind: 'diagram', beat, action, sends: [], sets: [], planned: later(action.id, 'set') }; break
-      case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(action.id, 'curve') }; break
+      case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(action.id, 'curve', 'point') }; break
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(action.id, 'vector', 'transform') }; break
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'molecule': item = { kind: 'molecule', beat, action, moves: [] }; break

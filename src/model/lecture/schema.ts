@@ -11,6 +11,8 @@ export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
 const Label = z.string().trim().min(1).max(40)
 const Value = z.string().trim().max(24)
+/** 轴的名字和单位。 */
+const AxisName = z.string().trim().min(1).max(30)
 const Coord = z.number().min(-100).max(100)
 const vectorFields = {
   name: Id, x: Coord.optional(), y: Coord.optional(),
@@ -62,8 +64,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('send'), target: Id, from: Id, to: Id, label: z.string().trim().min(1).max(24) }),
   z.strictObject({ type: z.literal('set'), target: Id, node: Id, value: Value }),
-  z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional(), guess: Invite.optional() }),
-  z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), label: Label.optional(), tangent: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional(), xLabel: AxisName.optional(), yLabel: AxisName.optional(), guess: Invite.optional() }),
+  z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), y: z.number().optional(), name: Id.optional(), label: Label.optional(), tangent: z.boolean().optional() }),
   z.strictObject({ type: z.literal('curve'), target: Id, fn: z.string().min(1).max(120), label: Label.optional() }),
   z.strictObject({ type: z.literal('area'), target: Id, from: z.number(), to: z.number(), label: Label.optional() }),
   z.strictObject({ type: z.literal('plane'), id: Id, vectors: z.array(z.strictObject(vectorFields)).max(6), square: z.boolean().optional(), label: Label.optional() }),
@@ -152,7 +154,7 @@ const RetellSchema: z.ZodType<Retell> = z.object({
 
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), rate: z.number().positive().optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(),
   early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({

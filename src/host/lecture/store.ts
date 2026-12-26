@@ -131,14 +131,14 @@ export class LectureStore {
     })
   }
 
-  async setCursor(sessionId: string, cursor: Cursor): Promise<LectureView> {
+  async setCursor(sessionId: string, cursor: Cursor, rate = 1): Promise<LectureView> {
     const { lecture, segments } = this.need(sessionId)
     const segment = segments.find((s) => s.id === cursor.segmentId)
     if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
     const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : cursor.step === segment.steps.length - 1 ? segment.seq : segment.seq - 1)
     // 补讲听到了最后一步才算听过；备好了没播、听一半就走的都不算
     if (segment.kind === 'answer' && segment.covers && !segment.heard && cursor.step === segment.steps.length - 1) await this.#patchSegment(sessionId, segment.id, () => ({ heard: true }))
-    return this.#patchLecture(sessionId, { cursor, heardTo }).then((view) =>
+    return this.#patchLecture(sessionId, { cursor, heardTo, rate: rate === 1 ? undefined : rate }).then((view) =>
       (atEnd(view) && view.lecture.finishedAt === undefined ? this.#patchLecture(sessionId, { finishedAt: new Date().toISOString() }) : view))
   }
 

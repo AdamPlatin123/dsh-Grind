@@ -25,7 +25,7 @@ const zh: Script = {
   title: '学过的东西，去哪了？',
   steps: [
     { say: '你好，我是你的导师。我一边讲，一边写在这块白板上。', do: { type: 'write', id: 'ask', text: '- 今天记住 **100 个**单词\n- 之后一次也不复习' } },
-    { say: '刚学完那一阵忘得最快，后面就慢下来了。', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '还记得几个（横轴是天数，示意图）', guess: '往后六天，你觉得还能记得几个？先画画看。' } },
+    { say: '刚学完那一阵忘得最快，后面就慢下来了。', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: '示意图', xLabel: '过了几天', yLabel: '还记得几个单词', guess: '往后六天，你觉得还能记得几个？先画画看。' } },
     { say: '看这里，不到一天，就忘掉了一大截。', do: { type: 'point', target: 'memory', x: 0.8, label: '掉得最快' } },
     { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
@@ -62,7 +62,7 @@ const en: Script = {
   title: 'Where does it all go?',
   steps: [
     { say: 'Hi, I am your tutor. I talk while I write on this board.', do: { type: 'write', id: 'ask', text: '- You learn **100 words** today\n- You never review them' } },
-    { say: 'Most of the forgetting happens right after you learn. Then it slows down.', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'Words you still know, by day (sketch)', guess: 'How many will you still know over the next six days? Try drawing it.' } },
+    { say: 'Most of the forgetting happens right after you learn. Then it slows down.', do: { type: 'plot', id: 'memory', fn: '25 + 75 * e^(-0.9 * x)', xMin: 0, xMax: 6, label: 'Sketch', xLabel: 'Days later', yLabel: 'Words you still know', guess: 'How many will you still know over the next six days? Try drawing it.' } },
     { say: 'Look here. Less than a day later, a good part is already gone.', do: { type: 'point', target: 'memory', x: 0.8, label: 'Fastest drop' } },
     { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },

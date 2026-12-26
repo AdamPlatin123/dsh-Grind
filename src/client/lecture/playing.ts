@@ -30,7 +30,8 @@ export interface PlayerView {
 
 export interface PlayerHooks {
   /** 开始讲新的一步，用来告诉导师讲到哪了。 */
-  readonly onCursor?: (cursor: Cursor) => void
+  /** `rate`：这会儿用几倍速在听。 */
+  readonly onCursor?: (cursor: Cursor, rate: number) => void
   readonly onAnchor?: (segmentId: string, anchor: string) => void
   /** 学习者先猜了一笔，或者选了直接听（null）。 */
   readonly onGuess?: (segmentId: string, target: string, guess: Guess) => void
