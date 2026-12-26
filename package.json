@@ -4,14 +4,14 @@
   "description": "A learning plugin for DeepSeek Harness: a tutor plans a route with you, teaches on a whiteboard you can interrupt, and quizzes you afterwards.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SenmuuuuW/dsh-diagnostic-tutor.git"
+    "url": "git+https://github.com/SenmuuuuW/dsh-Grind.git"
   },
-  "homepage": "https://github.com/SenmuuuuW/dsh-diagnostic-tutor#readme",
+  "homepage": "https://github.com/SenmuuuuW/dsh-Grind#readme",
   "bugs": {
-    "url": "https://github.com/SenmuuuuW/dsh-diagnostic-tutor/issues"
+    "url": "https://github.com/SenmuuuuW/dsh-Grind/issues"
   },
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN NOTICE",
   "engines": {
     "dsh": ">=0.3.0-rc.2",
     "node": "^22.19.0 || >=24.0.0"
@@ -35,7 +35,9 @@
     "locale",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE",
+    "licenses/CC-BY-NC-SA-4.0.txt"
   ],
   "dsh": {
     "bundle": {
@@ -93,7 +95,8 @@
     "react-dom": "18.2.0",
     "tsdown": "^0.22.14",
     "typescript": "^5.6.3",
-    "vitest": "^3.0.5"
+    "vitest": "^3.0.5",
+    "yaml": "2.9.1"
   },
   "scripts": {
     "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown",
