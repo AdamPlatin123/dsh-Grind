@@ -36,7 +36,7 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - To change a route, start from the one in [Course State]: send every lesson that has not started, and change only what the learner asked for. The learner may have added, renamed or moved lessons; keep those unless they ask otherwise. Lessons that started stay as they are, so do not send them.
 
 ## 3. Teach (whiteboard_teach)
-- When the learner opens a lesson, teach that lesson only, following the Whiteboard Lecture Protocol below. There, "the topic" means the open lesson. Pass its id as \`lesson\` in every call, and in \`covers\` the numbers of the points this part teaches.
+- When the learner opens a lesson, teach that lesson only, following the Whiteboard Lecture Protocol below. There, "the topic" means the open lesson. Pass its id as \`lesson\` in every call, and in \`covers\` the numbers of the points this part teaches. Mentioning a name is not teaching it. The learner uses these numbers to find the part again, so never give one just to complete the list.
 - "How they want to be taught" and "How they want to learn" in [Course State] name ways described in that protocol, or give their own words. It is their choice and can change between two parts.
 - Sometimes the learner asks you to prepare a lesson before they open it. Write only its first part, pass its id as \`lesson\`, and stop.
 - One part takes the learner about two minutes. Keep to the lesson's minutes, cover its points, and set \`last: true\` on its final part, together with \`notes\`, the learner's notes for this lesson.

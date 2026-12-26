@@ -94,7 +94,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     // 学习者下课后要从知识点跳回讲它的那一段。没标的，他就不知道去哪找
     const taught = new Set([...covers, ...lessons.flatMap(({ covers: own = [] }) => own)])
     const left = points.flatMap((point, i) => (taught.has(i + 1) ? [] : [`${i + 1}) ${point}`]))
-    if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part did teach one, recap it here in one line and add its number`)
+    if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part already taught one, recap it here in a line or two and add its number; never add the number of something no part explains`)
   }
   if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
   if (first && walks && OPENERS.test(steps[0]!.say.trim())) tell(1, 'do not announce the lesson. Open with the situation itself: what is going on and what has to be done')
@@ -123,8 +123,8 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   const ask = steps.at(-1)?.do
   if (ask?.type === 'ask' && ask.options && !ask.replies) tell(steps.length, 'an "ask" with options needs "replies": for each option, in the same order, what you say to somebody who chose it, plus one for a learner who skips. The program says it at once, so nobody has to wait')
   if (learn === 'tell' && !last && (ask?.type !== 'ask' || ask.options)) tell(steps.length, 'this learner wants to explain things back. End the part with an open "ask" (no options) that has them say its idea in their own words')
-  // 只想听的，不逼着做题；想先自己试的，一段都不能光听
-  const most = learn === 'try' ? 1 : learn === 'listen' || learn === 'tell' || (!walks && learn === undefined) ? Infinity : 2
+  // 只想听的，不逼着做题；想先自己试的，一段都不能光听；没说的，连着听几分钟都行，只防一整节都没轮到他
+  const most = learn === 'try' ? 1 : learn === 'listen' || learn === 'tell' || (!walks && learn === undefined) ? Infinity : 4
   const quiet = lessons.length - 1 - lessons.findLastIndex(active)
   if (!last && quiet >= most && !active({ steps: [...steps] })) tell(steps.length, `the learner has only been listening for ${quiet === 1 ? 'the last part' : `the last ${quiet} parts`}. Give them something to do: a "guess" on a picture, or an "ask" as the final step`)
   return issues

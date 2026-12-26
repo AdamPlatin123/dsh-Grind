@@ -51,12 +51,14 @@ describe('讲法的检查', () => {
     expect(checkTalk({ kind: 'answer', title: '', steps: [{ say: '太棒了，这个问题问得好。' }], before: [] })).toHaveLength(1)
   })
 
-  it('按学法：连着两段光听，第三段就要轮到学生；先自己试的隔一段就要；只想听的不催；自己讲的每段都请他讲', () => {
+  it('按学法：没说的能连着听几分钟，四段都光听才轮到学生；先自己试的隔一段就要；只想听的不催；自己讲的每段都请他讲', () => {
     const quiet = [part(open), part(open, { id: 's2', seq: 2, card: undefined })]
-    expect(check({ steps: open, before: quiet })[0]).toMatch(/only been listening for the last 2 parts/)
+    const long = [1, 2, 3, 4].map((n) => part(open, { id: `s${n}`, seq: n, ...(n > 1 ? { card: undefined } : {}) }))
+    expect(check({ steps: open, before: long })[0]).toMatch(/only been listening for the last 4 parts/)
+    expect(check({ steps: open, before: long.slice(0, 3) })).toEqual([])
     expect(check({ steps: open, before: quiet.slice(0, 1) })).toEqual([])
     expect(check({ steps: open, before: quiet.slice(0, 1), learn: 'try' })[0]).toMatch(/the last part/)
-    expect(check({ steps: open, before: quiet, learn: 'listen' })).toEqual([])
+    expect(check({ steps: open, before: long, learn: 'listen' })).toEqual([])
     expect(check({ steps: open, before: quiet, learn: 'tell' })[0]).toMatch(/open "ask"/)
     expect(check({ before: quiet, learn: 'tell' })).toEqual([])
     for (const more of [{ way: 'direct' }, { last: true, notes }, { steps: [...open, ask] }]) expect(check({ steps: open, before: quiet, ...more })).toEqual([])

@@ -28,7 +28,7 @@ const zh: WaysCopy = {
     label: '学法', question: '你想怎么学？',
     names: { listen: '听老师讲', try: '先自己试', tell: '自己讲一遍' },
     hints: { listen: '一路听下去，很少停下来问你。', try: '先给你一道题，自己想一想，再听讲解。', tell: '每讲完一段，换你用自己的话说一遍，导师告诉你漏了什么。' },
-    leaveHint: '讲两段左右，停下来让你动一动手。', ownPlaceholder: '比如：每讲完一个概念就出一道题',
+    leaveHint: '值得动手的地方请你试，没有就一直讲下去。', ownPlaceholder: '比如：每讲完一个概念就出一道题',
   },
   change: '换一种', leave: '你看着办', own: '自己说', ownSend: '就这样', later: '随时能换。讲过的和已经备好的不变，再往后就换。',
 }
@@ -44,7 +44,7 @@ const en: WaysCopy = {
     label: 'Learning', question: 'How do you want to learn it?',
     names: { listen: 'Listen', try: 'Try first', tell: 'Explain it back' },
     hints: { listen: 'It keeps going and rarely stops to ask you anything.', try: 'You get a problem first, think about it, then hear the explanation.', tell: 'After each part you say it in your own words, and the tutor tells you what is missing.' },
-    leaveHint: 'You get something to do about every second part.', ownPlaceholder: 'e.g. one exercise after every concept',
+    leaveHint: 'You get something to do where trying helps. Otherwise it keeps going.', ownPlaceholder: 'e.g. one exercise after every concept',
   },
   change: 'Change', leave: 'You decide', own: 'In my words', ownSend: 'Do it this way', later: 'Change it any time. Parts already taught or prepared stay; later ones follow.',
 }
