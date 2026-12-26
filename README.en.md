@@ -89,7 +89,9 @@ The interface is available in English and Chinese.
 You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF.
 
 1. Download `dsh-grind-0.2.2.tgz` from [Releases](../../releases). Don't unpack it.
-2. Copy the path of the file. On a Mac, select it in Finder and press `Option + Command + C`.
+2. Copy the path of the file.
+   - Mac: select it in Finder and press `Option + Command + C`.
+   - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
 3. In DSH, open the plugins page from the left sidebar, choose to add a plugin, paste the path and install. This step needs a connection.
 4. Enable it. A learning entry shows up in the sidebar after a few seconds.
 
@@ -97,7 +99,12 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.2.2, because the numbering restarted at 0.1.0; uninstall that first too.
 
-To update, uninstall the old version, install the new one, then quit DSH completely and open it again. Your courses are kept.
+To update, uninstall the old version, install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
+
+To quit completely:
+
+- Mac: press `Command + Q`.
+- Windows: closing the window only hides it. Find the DSH icon at the bottom right of the screen (click the small arrow there if you don't see it), right-click it and choose "Quit DeepSeek Harness".
 
 ## FAQ
 
