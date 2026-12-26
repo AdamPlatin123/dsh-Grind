@@ -41,6 +41,7 @@ import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME } from './study.js'
 import type { Study } from './study.js'
 import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
 import type { SystemPromptLike } from './tutor/prompt.js'
+import { watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
 
 export const name = 'diagnostic-tutor'
@@ -98,9 +99,7 @@ export async function apply(ctx: Context): Promise<void> {
     onAnswer: (count) => activity?.add('answers', count), settled: (...at) => recall?.settled(...at) ?? false,
   }
 
-  // 这一轮结束，切换才对导师生效
-  ctx.effect(() => ctx.on('session/event', (session, event) => { if (event.type === 'turn/end') study.turnEnded(String(session.id)) }))
-  ctx.effect(() => ctx.on('session/disposed', (session) => { study.turnEnded(String(session.id)) }))
+  ctx.effect(() => watchTurns(ctx, study))
 
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike

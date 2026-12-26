@@ -84,7 +84,7 @@ const press = (el: HTMLElement): Promise<void> => act(async () => { el.click() }
 const pick = (from: HTMLElement, text: string): Promise<void> => press([...from.querySelectorAll<HTMLElement>('.dt2-choice')].find((el) => el.textContent!.endsWith(text))!)
 const all = (): boolean => true
 const host = () => {
-  const it = { currentSession: () => 'a', isBlank: () => false, openSession: vi.fn<(id: string) => void>(), ready: async () => {}, newSession: async () => 'fresh', showPanel: vi.fn<() => void>() }
+  const it = { currentSession: () => 'a', isBlank: () => false, canOpen: () => true, openSession: vi.fn<(id: string) => void>(), ready: async () => {}, newSession: async () => 'fresh', showPanel: vi.fn<() => void>() }
   cleanup.push(bindStudyHost(it))
   return it
 }

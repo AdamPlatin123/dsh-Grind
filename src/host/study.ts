@@ -51,6 +51,8 @@ export class Study {
   readonly #records = new Map<string, StudyRecord>()
   /** 切换时导师正忙的对话：这一轮结束前仍按这里的模式。 */
   readonly #busyWith = new Map<string, StudyMode>()
+  /** 正在跑的这一轮是课里的事。 */
+  readonly #ours = new Set<string>()
 
   constructor(private readonly domain: Domain<typeof studyDomain>, private readonly sides: StudySides) {
     for (const [id, record] of domain.table('sessions').entries()) this.#records.set(id, record)
@@ -76,8 +78,14 @@ export class Study {
 
   /** 导师这一轮用的模式。 */
   active(sessionId: string): StudyMode | undefined {
-    return this.#busyWith.get(sessionId) ?? this.mode(sessionId)
+    const busy = this.#busyWith.get(sessionId)
+    if (busy) return busy
+    // 收起来的主题就是普通对话：手头这一轮做完，规则和工具都撤掉，再打开来学才回来
+    if (this.#records.get(sessionId)?.away && !this.#ours.has(sessionId)) return undefined
+    return this.mode(sessionId)
   }
+  /** 这一轮是课里叫起来的，或者导师已经动了课里的工具。 */
+  turnIsOurs(sessionId: string): void { this.#ours.add(sessionId) }
 
   /** 进入某种模式，顺便记下这个主题刚学过。那一边得先建好。学完的打开看看不算又学了一次，时间不动。 */
   async enter(sessionId: string, mode: StudyMode): Promise<void> {
@@ -131,10 +139,10 @@ export class Study {
   async remove(sessionId: string): Promise<void> {
     const before = this.#recordOf(sessionId)
     if (!before || before.deletedAt) return
-    const teaching = this.active(sessionId) !== undefined
     await this.#put({ ...before, deletedAt: new Date().toISOString() })
     this.#busyWith.delete(sessionId)
-    if (teaching && this.sides.running(sessionId)) this.sides.stop?.(sessionId)
+    // 正忙的是学习者在这个对话里的别的事，就让它做完
+    if (this.#ours.has(sessionId) && this.sides.running(sessionId)) this.sides.stop?.(sessionId)
   }
   async restore(sessionId: string): Promise<void> {
     const { deletedAt, ...before } = this.#records.get(sessionId) ?? {}
@@ -165,7 +173,7 @@ export class Study {
     }
   }
 
-  turnEnded(sessionId: string): void { this.#busyWith.delete(sessionId) }
+  turnEnded(sessionId: string): void { this.#busyWith.delete(sessionId); this.#ours.delete(sessionId) }
 
   topic(sessionId: string): StudyTopic | undefined {
     const mode = this.#modeOf(sessionId)

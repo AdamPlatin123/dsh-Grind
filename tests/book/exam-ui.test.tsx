@@ -97,7 +97,7 @@ describe('卷子摆上桌', () => {
   })
 
   it('带着卷子开课：先选好「复习备考」，送上卷子的编号；课本一章没勾，就整本都带上', async () => {
-    cleanup.push(bindStudyHost({ currentSession: () => undefined, isBlank: () => false, openSession: () => {}, ready: async () => {}, newSession: async () => 'fresh', showPanel: () => {} }))
+    cleanup.push(bindStudyHost({ currentSession: () => undefined, isBlank: () => false, canOpen: () => true, openSession: () => {}, ready: async () => {}, newSession: async () => 'fresh', showPanel: () => {} }))
     await take(ONE, TWO, TEXT)
     const home = await render(<Home />)
     expect($<HTMLInputElement>(home, '.dt2-kind input:checked').value).toBe('review')

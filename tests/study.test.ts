@@ -33,6 +33,19 @@ describe('学习模式', () => {
     expect(await rules(sees(b))).toEqual(REVIEW)
   })
 
+  it('收起来的主题就是普通对话；正在备的这一轮先做完，再打开来学规则才回来', async () => {
+    const { agent, call, sees, event } = await boot()
+    const a = await agent('a')
+    await call(...lecture('a'))
+    event('a', 'user/message', { source: { kind: 'whiteboard-lecture' } })
+    await call(`${STUDY_PREFIX}/arrange`, { sessionId: 'a', away: true })
+    expect(await rules(sees(a))).toEqual(TEACH)
+    event('a', 'turn/end', { reason: { kind: 'completed' } })
+    expect(await rules(sees(a))).toEqual(NOTHING)
+    await call(`${STUDY_PREFIX}/open`, { sessionId: 'a', mode: 'teach' })
+    expect(await rules(sees(a))).toEqual(TEACH)
+  })
+
   it('同一个主题两边都开过，来回切换时始终只有一套', async () => {
     const { ctx, agent, call, sees } = await boot()
     const a = await agent('a')
