@@ -21,7 +21,7 @@ export const PLUGIN_SOURCE = 'diagnostic-tutor'
 export const TUTOR_SECTION_NAME = 'diagnostic-tutor:protocol'
 export const TUTOR_CONTEXT_NAME = 'diagnostic-tutor:state'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'diagnostic-tutor': { readonly kind: 'diagnostic-tutor' }
   }

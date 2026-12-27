@@ -1,7 +1,7 @@
 /**
  * 以前开的课用的是 DSH 左栏里的普通对话。这里把它们搬进课自己的对话：
  *
- *   1. 用宿主自己的分叉接口（rc.5 `session.fork`，`origin: 'side'`）把整段对话抄一份，左栏不列它；
+ *   1. 用宿主自己的分叉接口（rc.5 `session.fork`；0.4 起它只抄成普通对话，要抄成 `side` 得用 `forkSession`）把整段对话抄一份，左栏不列它；
  *   2. 原来的记录存成一个备份文件，再把课、板书、小测、回顾换到新编号下（`Study.carry`）；
  *   3. 原来的对话归档，不删，学习者在左栏的筛选里还找得到。
  *
@@ -17,8 +17,13 @@ import { openRoomAt } from './room.js'
 import type { Study } from './study.js'
 
 interface Header { readonly origin?: string; readonly cwd?: string }
+interface Forked { readonly sessionId: string }
 interface Host {
-  readonly sessionController: { fork(request: { sessionId: string; origin: 'side' }): Promise<{ readonly sessionId: string }> }
+  readonly sessionController: {
+    fork(request: { sessionId: string; origin: 'side' }): Promise<Forked>
+    /** 0.4 起才有。 */
+    forkSession?(sessionId: string, plan: () => { readonly cut: { readonly kind: 'latest-completed-turn' }; readonly meta: { readonly origin: 'side' } }): Promise<Forked>
+  }
   readonly sessionPersistence: { stat(sessionId: string): Promise<{ readonly header: Header } | undefined> }
   readonly workspaceRegistry: { readonly archivedSessionIds: readonly string[]; archiveSession(sessionId: string): Promise<void> }
 }
@@ -61,7 +66,10 @@ export class MoveIn {
     if (workspaceRegistry.archivedSessionIds.includes(from)) return
     const header = (await sessionPersistence.stat(from))?.header
     if (!header || header.origin !== undefined) return
-    const to = await sessionController.fork({ sessionId: from, origin: 'side' }).then(({ sessionId }) => sessionId, (error: unknown) => {
+    const copied = sessionController.forkSession
+      ? sessionController.forkSession(from, () => ({ cut: { kind: 'latest-completed-turn' }, meta: { origin: 'side' } }))
+      : sessionController.fork({ sessionId: from, origin: 'side' })
+    const to = await copied.then(({ sessionId }) => sessionId, (error: unknown) => {
       // 一轮都没说完的对话没什么可抄，给它一个空的
       if ((error as { code?: unknown }).code === 'session/fork-unavailable' && header.cwd !== undefined) return openRoomAt(this.ctx, header.cwd)
       throw error

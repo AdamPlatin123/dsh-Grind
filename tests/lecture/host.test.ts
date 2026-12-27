@@ -21,6 +21,7 @@ import { openLectureStore } from '../../src/host/lecture/store.js'
 import { createRegistry, TOOL_NAME } from '../../src/host/lecture/tools.js'
 import { nextHint } from '../../src/model/lecture/guide.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
+import { enroll } from '../enroll.js'
 
 const dirs: string[] = []
 const contexts: Context[] = []
@@ -46,7 +47,7 @@ async function host(dir?: string, pictures?: Pictures) {
   ctx.tools.setRoot(new NativeToolRegistry())
   const registry = createRegistry(ctx, store, undefined, undefined, pictures)
   const agent = { id: 'sess-1', session: { id: 'sess-1' } } as unknown as Agent
-  await ctx.agents.register(agent)
+  await enroll(ctx, agent)
   const woken: string[] = []
   let running = false
   const handler = createHandler({ store, wake: (_id, text) => { woken.push(text); return { prompted: true } }, running: () => running })

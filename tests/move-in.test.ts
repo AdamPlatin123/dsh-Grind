@@ -12,13 +12,13 @@ import { boot } from './boot.js'
 type Booted = Awaited<ReturnType<typeof boot>>
 const topics = async (it: Booted) => (await it.call(`${STUDY_PREFIX}/topics`)).body.topics
 /** 宿主的服务晚于插件起来，跟真的一样。 */
-const host = (it: Booted, options: { origins?: Record<string, string>; archived?: string[]; fork?: () => Promise<never> } = {}) => {
+const host = (it: Booted, options: { origins?: Record<string, string>; archived?: string[]; fork?: () => Promise<never>; forkSession?: unknown } = {}) => {
   const archived = [...(options.archived ?? [])]
   let count = 0
   const fork = vi.fn(options.fork ?? (async ({ sessionId }: { sessionId: string }) => ({ sessionId: `new${++count}-${sessionId}` })))
   it.ctx.provide('sessionPersistence' as never, { stat: async (id: string) => (id === 'lost' ? undefined : { header: { cwd: '/w', ...(options.origins?.[id] ? { origin: options.origins[id] } : {}) } }) } as never)
   it.ctx.provide('workspaceRegistry' as never, { archivedSessionIds: archived, get: () => undefined, archiveSession: async (id: string) => { archived.push(id) } } as never)
-  it.ctx.provide('sessionController' as never, { fork } as never)
+  it.ctx.provide('sessionController' as never, { fork, ...(options.forkSession ? { forkSession: options.forkSession } : {}) } as never)
   return { archived, fork }
 }
 const backups = async (it: Booted) => readdir(join(it.root, 'diagnostic-tutor', 'moved')).catch(() => [])
@@ -51,6 +51,18 @@ describe('旧课搬进自己的对话', () => {
     await again.call(`${STUDY_PREFIX}/erase`, { sessionId: moved })
     expect(await backups(again)).not.toContain(`${moved}.json`)
     expect(await topics(again)).toHaveLength(2)
+  })
+
+  it('DSH 0.4 的 fork 只抄成普通对话：有 forkSession 就用它，抄出来的左栏不列', async () => {
+    const it = await boot()
+    await it.agent('a')
+    await startCourse(it, 'a', '导数')
+    const forkSession = vi.fn(async (sessionId: string, plan: () => unknown) => ({ sessionId: `side-${sessionId}`, plan: plan() }))
+    const { archived, fork } = host(it, { forkSession })
+    await vi.waitFor(async () => { expect(archived).toEqual(['a']) }, 5000)
+    expect(fork).not.toHaveBeenCalled()
+    expect((await forkSession.mock.results[0]?.value).plan).toEqual({ cut: { kind: 'latest-completed-turn' }, meta: { origin: 'side' } })
+    expect((await topics(it)).map(({ sessionId }) => sessionId)).toEqual(['side-a'])
   })
 
   it('不搬：已经搬过的、收起来的、自己归档过的、正忙着的、对话已经没了的', async () => {
