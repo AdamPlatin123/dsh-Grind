@@ -114,6 +114,9 @@ export interface StageProps {
   readonly past?: boolean
 }
 
+/** 停在这几处，接下来是导师自己开口，不经过播放按钮。 */
+const SPEAKS_NEXT = /^(interrupted|asking|guessing|answered)$/
+
 export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, shared = false, past = false }: StageProps): ReactNode {
   const still = shared || past
   const copy = useText()
@@ -229,6 +232,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     }
     player.setVoice(voice.current.voice ?? silentVoice)
   }
+  // 重新进来没点过播放，直接举手问、答题：老师的回应是自己开讲的，得先把声音备好，不然是哑的
+  const readying = SPEAKS_NEXT.test(view.phase)
+  useEffect(() => { if (readying && sound && !voice.current) void applyVoice(true) }, [readying])
   // 换了人来讲：正在讲就从这一句起换过来
   const lastChoice = useRef(choice)
   useEffect(() => {
