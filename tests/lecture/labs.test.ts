@@ -8,7 +8,11 @@ import { comparePosition, predictionFits, scaleOf } from '../../src/model/lectur
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { StepSchema } from '../../src/model/lecture/schema.js'
 import type { PhysicsAction } from '../../src/model/lecture/types.js'
-import { lesson, topics } from '../../tools/lessons/labs/cases.js'
+import { lesson } from '../../tools/lessons/labs/cases.js'
+import { examples } from '../../tools/lessons/labs/subjects.js'
+import { examples as physics } from '../../tools/lessons/labs/physics.js'
+
+const topics={...physics,...examples}
 
 describe('离线试讲、本地模型、导师回执', () => {
   it.each(Object.keys(topics))('%s 一套题、一套数、同一个终点', name => {
@@ -19,7 +23,7 @@ describe('离线试讲、本地模型、导师回执', () => {
     expect(study.source).toBeTruthy()
     for (const formula of study.tex) expect(renderToString(formula, {throwOnError:true})).toContain('katex')
     for (const zh of [true,false]) {
-      const {steps} = lesson(name,zh)
+      const {steps} = lesson(name,zh,topics)
       const bad = checkSteps({steps,kind:'lesson',checkTex:()=>null,onBoard:new Map()})
       expect(bad).toEqual([])
       let action: PhysicsAction | undefined
@@ -55,6 +59,9 @@ describe('离线试讲、本地模型、导师回执', () => {
         for(const line of study.traces??[]) expect(Number.isFinite(line.read(p,t))).toBe(true)
         const sample=spec.sample(p,t,true)
         spec.sample(pair,0,false)
+        for(const value of sample.metrics.map(m=>m.value)){
+          expect(typeof value==='string'?!!value.trim():Number.isFinite(value)).toBe(true)
+        }
         expect(sample).toEqual(spec.sample(p,t,true))
       }
     }

@@ -105,7 +105,8 @@ export function comparePosition(action: PhysicsAction, values: readonly number[]
     const gap = (Math.round(result*1000)-Math.round(values[0]!*1000))/1000
     const close = Math.abs(gap) <= forecast.scale(p).step/2 + 1e-9
     const actual = positionText(action.model, result, zh)
-    const size = `${decimal(Math.abs(gap),3)} ${unit}`.trim()
+    const differenceUnit = unit === '%' ? zh ? '个百分点' : 'percentage points' : unit
+    const size = `${decimal(Math.abs(gap),3)} ${differenceUnit}`.trim()
     const delta = gap === 0 ? zh ? '与你的标记重合。' : 'Right on your mark.'
       : zh ? `比你标的${gap>0?'大':'小'} ${size}。` : `${size} ${gap>0?'above':'below'} your mark.`
     const because = close ? '' : forecast.explain(p,t,zh)
