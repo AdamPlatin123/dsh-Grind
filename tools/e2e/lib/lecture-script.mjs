@@ -56,6 +56,20 @@ export const FIX = {
   ],
 }
 
+/** 主题写「学习率怎么选」的课给 `lab-walk.mjs` 用：第一段把小球放在谷底，第二段接着同一个实验换条件，再演一个超出原来滑块范围的。 */
+const ball = (start, rate) => [{ key: 'start', value: start }, { key: 'rate', value: rate }]
+export const LAB = [
+  { kind: 'lesson', title: '学习率怎么选', card: LESSON[0].card, wonder: ['学习率是谁定的？'], steps: [
+    { say: '看这个小球，学习率取 0.25，让它更新 6 次。', do: { type: 'physics', id: 'ball', model: 'descent', params: ball(0, 0.25) } },
+    { say: '每更新 1 次，新的位置都等于旧的位置减去学习率乘以斜率。', do: { type: 'write', id: 'step', text: '$x_{\\text{new}} = x - \\eta \\cdot x$' } },
+  ] },
+  { kind: 'lesson', title: '换个起点再看', last: true, steps: [
+    { say: '从 3 出发，学习率取 1.5。它来回跨过最低点，却越来越近。', do: { type: 'tune', target: 'ball', params: ball(3, 1.5) } },
+    { say: '学习率取 2.2，它就越跑越远。', do: { type: 'tune', target: 'ball', params: [{ key: 'rate', value: 2.2 }] } },
+    { say: '再看一块焦距 8 厘米的透镜，东西放在 60 厘米远。', do: { type: 'physics', id: 'glass', model: 'lens', params: [{ key: 'focal', value: 8 }, { key: 'distance', value: 60 }] } },
+  ] },
+]
+
 // 第一次故意圈一个板书里没有的词，看插件会不会退回、导师能不能改对
 const broken = structuredClone(LESSON[0])
 broken.steps.find(({ do: action }) => action.type === 'mark').do.snippet = '指令'
@@ -75,6 +89,10 @@ export function decideLecture(messages, seq) {
     if (message.role === 'tool') results.push(textOf(message.content))
   }
   if (results.some(result => result.includes('"ok":true'))) return { kind: 'text', text: '写在白板上了。' }
+  if (messages.some(({ role, content }) => role !== 'assistant' && textOf(content).includes('学习率怎么选'))) {
+    if (ask.includes('请开始在白板上讲')) return teach(LAB[0])
+    if (/我的回答|先跳过|准备下一段/.test(ask)) return teach(LAB[1])
+  }
   if (ask.includes('请开始在白板上讲')) return teach(results.length === 0 ? broken : LESSON[0])
   if (ask.startsWith('我打断一下') && ask.includes('讲错了')) return teach(FIX)
   if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`).replaceAll('"pair"', `"pair${seq}"`)))
