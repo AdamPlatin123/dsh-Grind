@@ -37,4 +37,8 @@ export interface SceneProps {
   t: number
   zh: boolean
   uid: string
+  /** 窄栏改画 400 × 400，宽栏 640 × 320。 */
+  compact?: boolean
+  /** 定格时标出位置，播放中不让数字反复闪动。 */
+  still?: boolean
 }

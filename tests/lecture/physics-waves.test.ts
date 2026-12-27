@@ -1,5 +1,6 @@
+import { moments } from '../../src/model/lecture/physics/moments.js'
 import { describe, expect, it } from 'vitest'
-import { coulomb, imageOf, induction, longitudinal, orbit, superpose, transverse, waves } from '../../src/model/lecture/physics/waves.js'
+import { coulomb, imageOf, induction, knotPhase, longitudinal, orbit, superpose, transverse, waves } from '../../src/model/lecture/physics/waves.js'
 
 describe('法拉第电磁感应定律', () => {
   const p = { field: 80, frequency: 0.5 }
@@ -29,6 +30,25 @@ describe('法拉第电磁感应定律', () => {
 })
 
 describe('波的传播与叠加', () => {
+  it('调过波速和频率后，2 m 处的绳结仍依次经过波峰、平衡位置、波谷', () => {
+    for (let frequency = 0.5; frequency <= 2; frequency += 0.25) for (let speed = 2; speed <= 4; speed += 0.5) {
+      const p = { amplitude: 20, frequency, speed }
+      const end = waves.wave!.duration(p)
+      const stops = moments('wave', p, end)
+      expect(stops.map(({ key }) => key)).toEqual(['crest', 'quarter', 'trough'])
+      stops.forEach(({ t }, i) => {
+        expect(t).toBeGreaterThanOrEqual(0)
+        expect(t).toBeLessThanOrEqual(end)
+        expect(t - stops[0]!.t).toBeCloseTo(i / (4 * frequency))
+        const spot = knotPhase(p, t)
+        expect(spot.mark).toBe(i)
+        expect(spot.crestAt).toBeCloseTo(2 + i * speed / (4 * frequency))
+        expect(transverse(p, t).y(spot.crestAt)).toBeCloseTo(20)
+        expect(transverse(p, t).y(2)).toBeCloseTo([20, 0, -20][i]!)
+      })
+    }
+  })
+
   it('波峰以 v 传播，同一质点一个周期后回到原位', () => {
     const p = { amplitude: 15, frequency: 2, speed: 3 }
     const a = transverse(p, 0)

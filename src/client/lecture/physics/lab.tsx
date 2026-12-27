@@ -1,12 +1,18 @@
 /** 跟讲课共用一只钟。自己试时暂停讲课；继续听、退回或换一步，不把学生的实验值写回讲稿。 */
 import type { ReactNode } from 'react'
 import { useEffect, useId, useState } from 'react'
+import { handleHint, observation } from './observe.js'
+import { TutorFace } from '../../ui/tutor.js'
+import { Icon } from '../../ui/icons.js'
+import { useLabRoom } from './room.js'
+import { Hand } from './drag.js'
+import type { Hands } from './drag.js'
 import { moments } from '../../../model/lecture/physics/moments.js'
 import { checkModel, decimal, modelOf, reading, settings, stopTime, tuned } from '../../../model/lecture/physics/registry.js'
 import { fluids } from '../../../model/lecture/physics/fluids.js'
 import { mechanics } from '../../../model/lecture/physics/mechanics.js'
 import { waves } from '../../../model/lecture/physics/waves.js'
-import type { Params, PhysicsSpec, SceneProps } from '../../../model/lecture/physics/types.js'
+import type { Control, Params, PhysicsSpec, SceneProps } from '../../../model/lecture/physics/types.js'
 import type { PhysicsAction } from '../../../model/lecture/types.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
@@ -24,13 +30,15 @@ export function LabScene(props: SceneProps): ReactNode {
 }
 
 type LabItem = Extract<Item, { kind: 'physics' }>
-export function PhysicsCard({ item, player, playing }: { item: LabItem; player: LecturePlayer; playing: boolean }): ReactNode {
+export function PhysicsCard({ item, player, playing, frozen }: { item: LabItem; player: LecturePlayer; playing: boolean; frozen: boolean }): ReactNode {
   const zh = useLocale() === 'zh'
   const { action, moves } = item
   const last = moves.at(-1)
   const before = moves.slice(0, -1).reduce<PhysicsAction>((state, move) => tuned(state, move.action), action)
   const now = last ? tuned(before, last.action) : action
-  const progress = useProgress(player, last?.beat ?? item.beat)
+  const beat = last?.beat ?? item.beat
+  const progress = useProgress(player, beat)
+  const paused = frozen || !!player.parkedAt(beat)
   const spec = modelOf(now.model)
   if (!spec || checkModel(now).length) return <p className="dt2-wb-muted">{zh ? '实验条件无法还原。' : 'Experiment settings unavailable.'}</p>
   const init = settings(spec, now)
@@ -39,7 +47,7 @@ export function PhysicsCard({ item, player, playing }: { item: LabItem; player: 
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const clock = reduced || progress === 1 ? end : start + (end - start) * progress
   return <Experiment key={`${now.id}-${moves.length}`} name={now.model} spec={spec} initial={init} zh={zh}
-    clock={clock} following={playing} moving={playing && !reduced && progress < 1 && start !== end} onPause={() => player.pause()} />
+    clock={clock} following={playing && !paused} frozen={paused} moving={playing && !paused && !reduced && progress < 1 && start !== end} onPause={() => player.pause()} />
 }
 
 interface ExperimentProps {
@@ -50,99 +58,214 @@ interface ExperimentProps {
   clock: number
   following?: boolean
   moving?: boolean
+  frozen?: boolean
   onPause?: () => void
   autoplay?: boolean
+  prompt?: string
 }
-interface Trial { p: Params; t: number; running: boolean }
+interface Trial { p: Params; t: number; running: boolean; goal?: number }
 const clockText = (t: number, end: number): string => {
   const [factor, unit] = end < 0.001 ? [1e6, 'μs'] : end < 1 ? [1000, 'ms'] : [1, 's']
   return `${(factor * t).toFixed(2)} ${unit}`
 }
 
-export function Experiment({ name, spec, initial, zh, clock, following = false, moving = false, onPause, autoplay }: ExperimentProps): ReactNode {
-  const uid = useId().replace(/:/g, '')
-  const [own, setOwn] = useState<Trial | null>(() => autoplay ? { p: initial, t: 0, running: true } : null)
+/** 第一次只拿出跟这次观察最有关的一把尺；其余条件不改值。 */
+const first: Record<string, string> = {
+  heat: 'mass', gas: 'volume', phase: 'power', spring: 'amplitude', collision: 'restitution',
+  lever: 'arm', interference: 'phase', field: 'probe', magnetic: 'field', induction: 'frequency',
+}
+type Drawer = 'time' | 'values'
+const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+const clamp = (n: number, max: number): number => Math.min(max, Math.max(0, n))
+const rail = (fraction: number) => ({ '--dt2-lab-progress': `${100 * fraction}%` }) as React.CSSProperties
+
+function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: boolean; visible: boolean; onSlide: (n: number) => void }): ReactNode {
+  const label = zh ? c.label : c.en
+  const amount = amountOf(c, n)
+  // 给最长读数留出位置。从 950 调到 1000 时，尺子不能在指尖下突然变短。
+  const places = Math.max(...[c.step, c.min, c.max].map((v) => String(v).split('.')[1]?.length ?? 0))
+  const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
+  const reserve = `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
+  return <div className="dt2-lab-ruler" hidden={!visible}>
+    <input type="range" aria-label={label} min={c.min} max={c.max} step={c.step} value={n} aria-valuetext={amount}
+      style={rail((n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(+e.currentTarget.value)} />
+    <b data-reserve={reserve} {...spot(`lab-${c.key}`, `${label} ${amount}`)}>{amount}</b>
+  </div>
+}
+
+function amountOf(c: Control, n: number): string {
+  return `${decimal(n, 5)}${c.unit === '°' || !c.unit ? '' : ' '}${c.unit}`
+}
+
+// 细窄白板上别把数值和单位拆到两行。保留原文本给圈选和朗读。
+const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
+  .map((text, i) => i % 2 ? <span className="dt2-lab-number" key={i}>{text}</span> : text)
+
+export function Experiment({ name, spec, initial, zh, clock, following = false, frozen = false, moving = false, onPause, autoplay, prompt }: ExperimentProps): ReactNode {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const [own, setOwn] = useState<Trial | null>(() => autoplay && !lessMotion() ? { p: initial, t: clock, running: true } : null)
   const [slow, setSlow] = useState(false)
+  const [drawer, open] = useState<Drawer | null>(null)
+  const [touched, touch] = useState(false)
+  const [opening, defer] = useState(false)
+  const [selected, choose] = useState(first[name] ?? spec.controls[0]!.key)
   const trial = following ? null : own
   const p = trial?.p ?? initial
   const t = trial?.t ?? clock
-  const running = trial?.running ?? false
+  const running = !frozen && (trial?.running ?? false)
+  const stepping = running && trial?.goal !== undefined
+  const exploring = (!!trial && !opening) || !onPause
+  const { frame, compact } = useLabRoom(exploring, frozen)
   const duration = spec.duration(p)
   const { metrics, formula, note } = spec.sample(p, t, zh)
   const title = zh ? spec.title : spec.en
   const stops = moments(name, p, duration)
   const tick = spec.illustrative ? `${Math.round(100 * t / duration)}%` : clockText(t, duration)
   const caption = `${title} · ${tick} · ${spec.controls.map((c) => `${zh ? c.label : c.en} ${p[c.key]} ${c.unit}`).join(', ')}`
-  useEffect(() => { if (following) setOwn(null) }, [following])
+  const main = spec.controls.find((c) => c.key === selected) ?? spec.controls[0]!
+  useEffect(() => {
+    if (frozen) setOwn((state) => state?.running ? { p: state.p, t: state.t, running: false } : state)
+  }, [frozen])
+  useEffect(() => { if (following) { setOwn(null); open(null); setSlow(false); touch(false); defer(false) } }, [following])
   useEffect(() => {
     if (!running) return
     let id = 0, prev = performance.now()
-    const rate = (spec.speed ?? 1) * (slow ? 0.25 : 1)
+    const rate = (spec.speed ?? 1) * (slow || stepping ? 0.25 : 1)
     const frame = (stamp: number): void => {
       const dt = Math.min(100, Math.max(0, stamp - prev)) * rate / 1000
       prev = stamp
       setOwn((state) => {
         if (!state?.running) return state
         const time = state.t + dt
+        if (state.goal !== undefined && time >= state.goal) return { p: state.p, t: state.goal, running: false }
         return { ...state, t: spec.loop ? time % duration : Math.min(duration, time), running: !!spec.loop || time < duration }
       })
       id = requestAnimationFrame(frame)
     }
     id = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(id)
-  }, [running, duration, spec, slow])
+  }, [running, duration, spec, slow, stepping])
 
   function change(next: Trial): void {
+    if (frozen) return
     if (following) onPause?.()
     setOwn(next)
   }
+  const stop = (time: number): void => change({ p, t: clamp(time, duration), running: false })
+  const hands: Hands = { zh, controls: spec.controls, p, t, duration, tick, change(key, n, at, gesture) {
+    if (!Number.isFinite(n)) return
+    // 按住器材的过程中不展开工具栏，否则手指还没动，纸面就挪了位置。
+    if (gesture === 'hold') { if (!exploring) defer(true); stop(t); return }
+    if (gesture !== 'move') defer(false)
+    if (gesture === 'cancel') { stop(t); return }
+    if (gesture === 'drop') touch(true)
+    if (key === 'time') { stop(n); return }
+    const c = spec.controls.find((c) => c.key === key)
+    if (!c) return
+    const v = c.min + Math.round(clamp(n - c.min, c.max - c.min) / c.step) * c.step
+    const next = { ...p, [key]: Number(v.toFixed(8)) }
+    if (gesture === 'drop') choose(key)
+    const end = spec.duration(next)
+    const release = (at === 'release' || at === 'opposite') && gesture === 'drop'
+    const time = at === 'end' ? end : at === 'keep' ? Math.min(t, end) : at === 'opposite' ? end / 2 : 0
+    change({ p: next, t: time, running: release && !lessMotion() })
+  } }
+  const ruler = (c: Control): ReactNode => <Ruler key={c.key} visible={main === c} c={c} n={p[c.key]!} zh={zh} onSlide={(n) => {
+    touch(true)
+    const next = { ...p, [c.key]: n }
+    // 定格在末尾时，调完条件仍看新条件的末尾，方便直接比较两次结果。
+    const end = spec.duration(next)
+    change({ p: next, t: t === duration ? end : Math.min(t, end), running })
+  }} />
+  const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
   const playLabel = running || moving ? (zh ? '暂停' : 'Pause') : t >= duration ? (zh ? '重播' : 'Replay') : (zh ? '播放' : 'Play')
-  return <section className="dt2-lab" data-model={name} aria-label={title}>
+  const view = following ? null : drawer
+  const feedback = stepping ? (zh ? '看蓝箭头往右移。红绳结也往右走了吗？' : 'The blue arrow moves right. Does the knot follow it?')
+    : touched ? observation(name, p, t, metrics, running, zh) : prompt ?? (exploring ? handleHint(name, p, zh) : undefined)
+  const seek = (time: number): void => { touch(true); stop(time) }
+  const focus = stops.findIndex((m) => !running && Math.abs(m.t - t) < 1e-10)
+  const cue = name === 'wave' ? stops[(focus + 1) % 3] : undefined
+  const advance = (): void => {
+    if (!cue) return
+    if (trial?.goal !== undefined) { seek(trial.goal); return }
+    if (cue.key === 'crest' || lessMotion()) { seek(cue.t); return }
+    touch(true)
+    // 真正放慢同一只钟，任意一帧都可以暂停或圈出来。终点按原值精确停住。
+    change({ p, t, goal: cue.t, running: true })
+  }
+  const toggle = (key: Drawer, label: string, icon: 'clock' | 'book'): ReactNode =>
+    <button type="button" className="dt2-btn dt2-btn-quiet dt2-lab-switch" title={label} aria-label={label}
+      aria-expanded={view === key} aria-controls={`${uid}-${key}`}
+      onClick={() => { if (following) stop(t); open(view === key ? null : key) }}>
+      <Icon name={icon} /><span>{label}</span>
+    </button>
+  return <section className="dt2-lab" data-model={name} aria-label={title} data-following={following || undefined}
+    data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
+    onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
     <header>
-      <div><strong {...spot('lab-title', title)}>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
-      <button type="button" disabled={!trial && !slow} onClick={() => { setOwn(null); setSlow(false) }}>{onPause ? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')}</button>
+      <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
+      <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
+        onClick={() => {
+          if (!exploring) { stop(t); return }
+          setOwn(null); setSlow(false); open(null); touch(false); choose(first[name] ?? spec.controls[0]!.key)
+        }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>
     </header>
-    <div className="dt2-lab-stage">
-      <svg viewBox="0 0 640 320" role="img" aria-label={caption} fill="var(--lab-ink)" fontSize={18} {...spot('lab-view', caption, 'weak')}>
-        <LabScene name={name} p={p} t={t} zh={zh} uid={uid} />
+    <div className="dt2-lab-stage" ref={frame}>
+      <svg viewBox={compact ? '0 0 400 400' : '0 0 640 320'} role="group" aria-label={caption} fill="var(--lab-ink)"
+        strokeLinecap="round" strokeLinejoin="round" fontSize={18} {...spot('lab-view', caption, 'weak')}>
+        <Hand.Provider value={frozen ? null : hands}><LabScene name={name} p={p} t={t} zh={zh} uid={uid} compact={compact} still={!running && !moving} /></Hand.Provider>
       </svg>
+    </div>
+    <div className="dt2-lab-tools" hidden={!exploring}>
       <div className="dt2-lab-time">
-        <button type="button" aria-label={playLabel} title={playLabel} onClick={() => {
-          if (moving) { onPause?.(); return }
-          change({ p, t: t >= duration ? 0 : t, running: !running })
-        }}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
-          {moving || running ? <path d="M5 4h3v12H5zm7 0h3v12h-3z" /> : t >= duration ? <path d="M4 6a7 7 0 1 1-1 7l2-1a5 5 0 1 0 1-5l3 2H2V2Z" /> : <path d="M5 3l12 7-12 7Z" />}
-        </svg></button>
-        <input type="range" aria-label={spec.illustrative ? (zh ? '示意进度' : 'Illustration progress') : (zh ? '实验时间' : 'Experiment time')} aria-valuetext={tick} min={0} max={duration} step="any" value={t}
-          onChange={(e) => change({ p, t: +e.currentTarget.value, running: false })} />
+        <input type="range" aria-label={spec.illustrative ? (zh ? '示意进度' : 'Illustration progress') : (zh ? '实验时间' : 'Experiment time')}
+          title={tick} aria-valuetext={tick} min={0} max={duration} step="any" value={t} style={rail(t / duration)}
+          onChange={(e) => seek(+e.currentTarget.value)} />
+      </div>
+      {feedback && <div className="dt2-lab-observation" data-guide={prompt ? '' : undefined}>
+        {prompt && <TutorFace size={40} />}
+        <span {...spot('lab-observation', feedback)}>{withUnits(feedback)}</span>
+      </div>}
+      <div className="dt2-lab-controls">
+        <button type="button" className="dt2-btn dt2-lab-play" aria-label={playLabel} title={playLabel} onClick={() => {
+          if (moving) { stop(t); return }
+          change({ p, t: !running && t >= duration ? 0 : t, running: !running })
+        }}><Icon name={moving || running ? 'pause' : t >= duration ? 'refresh' : 'play'} size={21} /></button>
+        <div className="dt2-lab-settings">
+          <label className="dt2-lab-pick">
+            <span>{zh ? main.label : main.en}</span>
+            {spec.controls.length > 1 && <><Icon name="forward" size={15} />
+              <select value={main.key} aria-label={zh ? '选择实验条件' : 'Choose a variable'} onChange={(e) => choose(e.currentTarget.value)}>
+                {spec.controls.map((c) => <option key={c.key} value={c.key}>{zh ? c.label : c.en}　{amountOf(c, p[c.key]!)}</option>)}
+              </select>
+            </>}
+          </label>
+          {spec.controls.map(ruler)}
+        </div>
+        <div className="dt2-lab-switches">
+          {cue && <button type="button" className="dt2-btn dt2-btn-quiet dt2-lab-step" onClick={advance}>
+            {stepping ? (zh ? '直接看结果' : 'Skip ahead') : cue.key === 'crest' ? (zh ? '停在波峰' : 'To crest') : (zh ? '走 ¼ 周期' : 'Step ¼ cycle')}<Icon name="forward" size={15} />
+          </button>}
+          {toggle('time', zh ? '回看' : 'Replay controls', 'clock')}
+          {toggle('values', zh ? '读数' : 'Readings', 'book')}
+        </div>
+      </div>
+      <div className="dt2-lab-drawer dt2-lab-moments" id={`${uid}-time`} hidden={view !== 'time'}>
         <span>{tick}</span>
-        <button type="button" aria-pressed={slow} title={zh ? '自己播放时放慢到四分之一' : 'Quarter speed in replay'}
-          onClick={() => { setSlow(!slow); if (!running) change({ p, t: t >= duration ? 0 : t, running: true }) }}>{zh ? '慢放' : 'Slow'}</button>
+        <button type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={stepping || slow} disabled={stepping} title={zh ? '自己播放时放慢到四分之一' : 'Quarter speed in replay'}
+          onClick={() => { setSlow(!slow); if (!running) change({ p, t: t >= duration ? 0 : t, running: true }) }}>{zh ? '慢放' : 'Slow'} ¼×</button>
+        {stops.map((m) => <button key={m.key} type="button" className="dt2-btn dt2-btn-quiet" title={clockText(m.t, duration)}
+          aria-pressed={!running && !moving && Math.abs(t - m.t) < 1e-10} onClick={() => seek(m.t)}>{zh ? m.zh : m.en}</button>)}
+      </div>
+      <div className="dt2-lab-drawer dt2-lab-notes" id={`${uid}-values`} hidden={view !== 'values'}>
+        <div className="dt2-lab-metrics">{metrics.map((m, i) => {
+          const label = zh ? m.label : m.en
+          return <span key={i} {...spot(`lab-m${i}`, `${caption} · ${label} ${reading(m)} ${m.unit}`)}>
+            {label} <b>{reading(m)} {m.value !== '—' && m.unit}</b>
+          </span>
+        })}</div>
+        <b {...spot('lab-formula', formula)}>{formula}</b><div {...spot('lab-note', note)}>{withUnits(note)}</div>
       </div>
     </div>
-    {stops.length > 0 && <div className="dt2-lab-moments" role="group" aria-label={zh ? '关键时刻' : 'Key moments'}>
-      {stops.map((m) => <button key={m.key} type="button" title={clockText(m.t, duration)}
-        aria-pressed={!running && !moving && t === m.t} onClick={() => change({ p, t: m.t, running: false })}>{zh ? m.zh : m.en}</button>)}
-    </div>}
-    <div className="dt2-lab-metrics">{metrics.map((m, i) => {
-      const label = zh ? m.label : m.en
-      return <div key={i} {...spot(`lab-m${i}`, `${caption} · ${label} ${reading(m)} ${m.unit}`)}>
-        <small>{label}</small><b>{reading(m)}</b> <span>{m.unit}</span>
-      </div>
-    })}</div>
-    <div className="dt2-lab-controls">{spec.controls.map(({ key, label, en, min, max, step, unit }) => {
-      const text = zh ? label : en
-      const amount = `${decimal(p[key]!, 5)} ${unit}`
-      return <label key={key}>
-        <span {...spot(`lab-${key}`, `${text} ${amount}`)}>{text}<b>{amount}</b></span>
-        <input type="range" aria-label={text} min={min} max={max} step={step} value={p[key]} aria-valuetext={amount}
-          onChange={(e) => {
-            const next = { ...p, [key]: +e.currentTarget.value }
-            const again = t >= duration && !running && !spec.loop && typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
-            change({ p: next, t: again ? 0 : Math.min(t, spec.duration(next)), running: running || again })
-          }} />
-      </label>
-    })}</div>
-    <footer><b {...spot('lab-formula', formula)}>{formula}</b><span {...spot('lab-note', note)}>{note}</span></footer>
   </section>
 }

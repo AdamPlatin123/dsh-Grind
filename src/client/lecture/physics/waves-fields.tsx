@@ -1,92 +1,132 @@
 import { coulomb, orbit } from '../../../model/lecture/physics/waves.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { Arrow } from './marks.js'
+import { spot } from '../circle/spots.js'
+import { Drag } from './drag.js'
+import { blue, FieldSign, ink, muted, paper, rounded, Scale, steps, Stroke, warm } from './waves-art.js'
 
-const guide = 'var(--lab-line)', paper = 'var(--lab-paper)', muted = 'var(--lab-muted)'
-const teal = 'var(--lab-accent)', blue = 'var(--lab-blue)', warm = 'var(--lab-warm)', violet = 'var(--lab-violet)'
-const signOf = (n: number) => n === 0 ? '0' : n > 0 ? '+' : '−'
-const chargeColor = (n: number) => n === 0 ? muted : n > 0 ? warm : blue
-
-export function Electric({ p, t, zh }: SceneProps) {
-  const { field, force } = coulomb(p)
-  const cx = 184, cy = 157
-  const testX = cx + 133 * p.radius!
-  const source = chargeColor(p.source!), probe = chargeColor(p.probe!)
-  const vectors = [
-    { y: 117, label: zh ? 'E  电场方向' : 'E  Electric field', color: teal, value: field },
-    { y: 230, label: zh ? 'F  受力方向' : 'F  Force on q', color: violet, value: force },
-  ]
-  return <g>
-    {[0.25, 0.5, 0.75, 1].map((r) => <circle key={r} cx={cx} cy={cy} r={r * 133} fill="none" stroke={guide} strokeDasharray="4 6" />)}
-    {field !== 0 && Array.from({ length: 12 }, (_, i) => i === 0 ? null :
-      <g key={i} transform={`translate(${cx} ${cy}) rotate(${i * 30})`}>
-        <line x1={18} x2={145} stroke={teal} opacity={0.24} strokeWidth={1.75} />
-        {[48, 91, 132].map((r, j) => {
-          const offset = Math.sign(field) * (14 - j * 2)
-          return <Arrow key={r} x1={r - offset} x2={r + offset} y1={0} y2={0} color={teal} width={2.75} />
-        })}
-      </g>,
-    )}
-    <line x1={cx} x2={testX} y1={cy} y2={cy} stroke={muted} strokeDasharray="5 4" strokeWidth={2} />
-    <circle cx={cx} cy={cy} r={17} fill={source} />
-    <text x={cx} y={cy + 7} fontWeight={700} textAnchor="middle" fill={paper}>{signOf(p.source!)}</text>
-    <circle cx={testX} cy={cy} r={15} fill="none" stroke={probe} strokeWidth={2.5} opacity={0.55 + 0.45 * Math.cos(2 * Math.PI * t / 3)} />
-    <circle cx={testX} cy={cy} r={12} fill={probe} />
-    <text x={testX} y={cy + 6} textAnchor="middle" fontWeight={700} fill={paper}>{signOf(p.probe!)}</text>
-    <g textAnchor="middle" fontWeight={600}>
-      <circle cx={cx} cy={cy + 34} r={13} fill={paper} />
-      <circle cx={testX} cy={cy + 34} r={13} fill={paper} />
-      <circle cx={cx + (testX - cx) / 2} cy={cy - 29} r={11} fill={paper} />
-      <text x={cx} y={cy + 40} fill={source}>Q</text>
-      <text x={testX} y={cy + 40} fill={probe}>q</text>
-      <text x={cx + (testX - cx) / 2} y={cy - 23}>r</text>
-    </g>
-    <rect x={365} y={28} width={250} height={264} rx={18} fill={paper} stroke={guide} />
-    <line x1={382} x2={598} y1={164} y2={164} stroke={guide} />
-    {vectors.map(({ y, label, value, color }) => <g key={y}>
-      <text x={490} y={y - 39} fill={color} textAnchor="middle" fontWeight={600}>{label}</text>
-      <line x1={391} x2={589} y1={y} y2={y} stroke={guide} strokeWidth={2} />
-      {value !== 0 && <Arrow x1={490} y1={y} x2={490 + Math.sign(value) * 90} y2={y} color={color} width={5} />}
-      <circle cx={490} cy={y} r={7} stroke={color} strokeWidth={3} fill={paper} />
-      {value === 0 && <text x={490} y={y + 33} fill={muted} textAnchor="middle">{zh ? '大小为零' : 'Zero'}</text>}
-    </g>)}
+function Charge({ x, y, r, q }: { x: number; y: number; r: number; q: number }) {
+  const fill = q > 0 ? warm : q < 0 ? blue : muted
+  return <g transform={`translate(${x} ${y}) scale(${r / 20})`}>
+    <ellipse cx={2} cy={6} rx={20} ry={18} fill={ink} opacity={0.12} />
+    <circle r={20} fill={fill} stroke={ink} strokeWidth={1.9} />
+    <path d="M14 -12A18 18 0 0 1 -13 13Q14 17 14 -12" fill={ink} opacity={0.32} />
+    <path d="M-14 -5Q-12 -11 -6 -13M-2 -14l2 -.2" fill="none" stroke={paper} strokeWidth={3} opacity={0.8} />
+    {q === 0 ? <ellipse rx={5} ry={8} stroke={paper} strokeWidth={2.6} fill="none" /> :
+      <path d={q > 0 ? 'M-8 0H8M0 -8V8' : 'M-8 0H8'} strokeWidth={3.5} stroke={paper} />}
   </g>
 }
 
-export function Magnetic({ p, t, zh }: SceneProps) {
-  const { ux, uy, radius, x, y } = orbit(p, t)
-  const sign = Math.sign(p.field!)
-  const scale = radius === null ? 46 : Math.min(46, 115 / radius)
-  const origin = radius === null ? 274 : 174
-  const px = 320 + scale * x, py = origin - scale * y
-  const velocity = 50 * p.speed! / 200
-  const force = 0.16 * p.speed! * p.field!
-  const direction = !sign ? (zh ? '无磁场' : 'No field') : sign > 0 ? (zh ? '⊙ B 向外' : '⊙ B out of page') : (zh ? '⊗ B 向里' : '⊗ B into page')
+export function Electric({ p, zh, compact }: SceneProps) {
+  const { field, force } = coulomb(p)
+  const cx = compact ? 98 : 179, cy = compact ? 178 : 136
+  const unit = compact ? 208 : 330
+  const tx = cx + unit * p.radius!
+  const rim = compact ? 86 : 116
+  const vectors = [
+    { key: 'E', y: cy - (compact ? 95 : 70), label: zh ? '电场' : 'Field', color: blue, value: field },
+    { key: 'F', y: cy + (compact ? 94 : 71), label: zh ? '电场力' : 'Force', color: warm, value: force },
+  ]
   return <g>
-    <text x={30} y={34} fill={blue} fontWeight={600}>{direction}</text>
-    <Arrow x1={267} x2={306} y1={28} y2={28} color={teal} />
-    <text x={316} y={34} fill={teal}>{zh ? '速度 v' : 'Velocity v'}</text>
-    {sign !== 0 && <g>
-      <Arrow x1={458} x2={497} y1={28} y2={28} color={warm} />
-      <text x={507} y={34} fill={warm}>{zh ? '磁力 F' : 'Force F'}</text>
-      <g fill="none" stroke={blue} strokeWidth={1.6} opacity={0.4}>
-        {Array.from({ length: 60 }, (_, i) => <g key={i} transform={`translate(${45 + (i % 12) * 50} ${72 + Math.floor(i / 12) * 50})`}>
-          <circle r={8} />
-          {sign > 0 ? <circle r={1.5} fill={blue} /> : <path d="M-4 -4L4 4M-4 4L4 -4" />}
-        </g>)}
+    {/* 电场线只描述 Q。试探电荷上、下的两支箭头共用它所在的竖线。 */}
+    {field !== 0 && steps(12).map((i) => {
+      const sign = Math.sign(field)
+      return <g key={i} transform={`translate(${cx} ${cy}) rotate(${30 * i})`}>
+        <line {...spot(`lab-fieldline-${i}`, zh ? 'Q 产生的电场线' : 'Field line of Q', 'line')} x1={15} x2={rim} stroke={blue} opacity={0.28} strokeWidth={1.6} />
+        {i !== 0 && <path d="M-6 -4L1 0L-6 4" stroke={blue} strokeWidth={2} fill="none"
+          transform={`translate(${rim * 0.73} 0) scale(${sign})`} opacity={0.68} />}
+      </g>
+    })}
+    <path d={`M${cx} ${cy}h${unit} M${cx} ${cy}V${compact ? 338 : 266}`} stroke={muted} strokeDasharray="4 6" fill="none" />
+    <path d={`M${tx} ${vectors[0]!.y}V${compact ? 338 : 266}`} stroke={muted} strokeDasharray="3 5" strokeWidth={1.5} />
+    <Scale x={cx} y={compact ? 349 : 276} length={unit} span={1} every={compact ? 0.5 : 0.25} />
+    <text x={cx - 35} y={compact ? 355 : 282} textAnchor="middle" fontStyle="italic" fill={muted}>r</text>
+    <path d={`M${tx} ${compact ? 349 : 276}l-6 -10 h12Z`} fill={warm} />
+    {vectors.map(({ key, y, value, color, label }) => {
+      const len = compact ? 68 : 95
+      const dir = Math.sign(value)
+      const centre = tx + dir * len / 2
+      const direction = dir > 0 ? (zh ? '向右' : 'right') : dir < 0 ? (zh ? '向左' : 'left') : ''
+      const name = `${label} ${key} ${rounded(Math.abs(value))} ${key === 'E' ? 'N/C' : 'nN'} ${direction}`.trim()
+      return <g key={key} {...spot(`lab-vector-${key}`, name)}>
+        <circle cx={tx} cy={y} r={3.7} fill={color} />
+        <Arrow x1={tx} y1={y} x2={tx + dir * len} y2={y} color={color} width={3.8} />
+        <text x={centre} y={key === 'F' ? y + 29 : y - 14} fill={color} textAnchor="middle" fontWeight={600}>{label} {key}{value === 0 && ' = 0'}</text>
+      </g>
+    })}
+    <g {...spot('lab-source', `${zh ? '源电荷' : 'Source'} Q = ${p.source} nC`)}>
+      <Charge x={cx} y={cy} r={compact ? 19 : 23} q={p.source!} />
+    </g>
+    <g {...spot('lab-probe', `${zh ? '试探电荷' : 'Test charge'} q = ${p.probe} nC, r = ${p.radius} m`)}>
+      <Charge x={tx} y={cy} r={16} q={p.probe!} />
+    </g>
+    <text x={cx} y={cy + 46} textAnchor="middle" fill={ink} fontStyle="italic">Q</text>
+    <text x={tx} y={cy + 43} textAnchor="middle" fill={ink} fontStyle="italic">q</text>
+    <path d={`M${tx - 14} ${cy - 29} h28 m-5 -4l6 4 -6 4 m-18 0l-6 -4 6 -4`} fill="none" stroke={warm} strokeWidth={2} />
+    <Drag cx={tx} cy={cy} r={25} control="radius" value={(x) => (x - cx) / unit} />
+  </g>
+}
+
+export function Magnetic({ p, t, zh, compact }: SceneProps) {
+  const { ux, uy, radius, x, y, period, force: magnitude } = orbit(p, t)
+  const sign = Math.sign(p.field!)
+  const w = compact ? 400 : 640
+  const unit = compact ? 49 : 45
+  const mid = w / 2
+  const origin = radius === null ? (compact ? 298 : 269) : (compact ? 201 : 172)
+  const r = (radius ?? 0) * unit
+  const start = compact ? mid - sign * r : mid, cx = start + sign * r
+  const px = start + unit * x, py = origin - unit * y
+  const velocity = (compact ? 46 : 49) * p.speed! / 200
+  const force = 0.19 * p.speed! * p.field!
+  const direction = !sign ? (zh ? '无磁场' : 'No field') : sign > 0 ? (zh ? 'B 向外' : 'B out of page') : (zh ? 'B 向里' : 'B into page')
+  const fieldName = `${direction} · B = ${p.field} mT`
+  const cols = compact ? 5 : 8
+  const bar = compact ? 369 : 295
+  const theta = (a: number, b: number) => {
+    if (!period) return (origin - b) / (unit * p.speed! * 1000)
+    const alpha = Math.atan2(origin - b, sign * (cx - a))
+    return ((alpha / (2 * Math.PI) + 1) % 1) * period
+  }
+  return <g>
+    {sign !== 0 && <g color={blue}>
+      <FieldSign x={32} y={26} outward={sign > 0} radius={10} />
+      <g opacity={0.3}>
+        {steps(cols * 4).map((i) => <g key={i} {...spot(`lab-sign-${i}`, fieldName, 'weak')}><FieldSign x={40 + (i % cols) * 80} y={(compact ? 82 : 76) + Math.floor(i / cols) * (compact ? 79 : 62)} outward={sign > 0} /></g>)}
       </g>
     </g>}
-    {radius === null ? <line x1={320} x2={320} y1={origin} y2={origin - 4 * scale} stroke={muted} strokeDasharray="6 5" strokeWidth={2} /> :
+    <text {...spot('lab-magnetic', fieldName)} x={sign ? 50 : 21} y={32} fill={blue} fontWeight={600}>{direction}</text>
+    <text x={w - 24} y={32} fill={muted} textAnchor="end">{zh ? '质子' : 'Proton'} +e</text>
+    {radius === null ? <path {...spot('lab-straight', zh ? '质子的直线轨迹' : 'Straight trajectory', 'line')} d={`M${mid} ${origin}v${-4 * unit}`} stroke={muted} strokeDasharray="5 6" strokeWidth={2} /> :
       <g>
-        <circle cx={320 + sign * radius * scale} cy={origin} r={radius * scale} stroke={violet} strokeWidth={2.5} fill={violet} fillOpacity={0.05} strokeDasharray="7 5" />
-        <line x1={px} y1={py} x2={320 + sign * radius * scale} y2={origin} stroke={muted} strokeDasharray="4 4" strokeWidth={1.8} />
-        <circle cx={320 + sign * radius * scale} cy={origin} r={4} fill={muted} />
+        <circle {...spot('lab-orbit', `${zh ? '质子轨迹' : 'Trajectory'} · r = ${rounded(radius)} m`, 'line')} cx={cx} cy={origin} r={r} stroke={ink} strokeWidth={1.9} fill="none" strokeDasharray="4 6" opacity={0.58} />
+        <line x1={px} y1={py} x2={cx} y2={origin} stroke={muted} strokeDasharray="4 4" strokeWidth={1.5} />
+        <circle {...spot('lab-orbit-center', zh ? '轨道圆心' : 'Orbit center')} cx={cx} cy={origin} r={3.3} fill={ink} />
+        <path d={`M${start} ${origin}a${r} ${r} 0 1 ${sign > 0 ? 1 : 0} ${2 * sign * r} 0a${r} ${r} 0 1 ${sign > 0 ? 1 : 0} ${-2 * sign * r} 0`}
+          pathLength={1} strokeDasharray={`${Math.min(1, t / period)} 1`} stroke={blue} strokeWidth={3.2} fill="none" />
       </g>}
-    <Arrow x1={px} y1={py} x2={px + velocity * ux} y2={py - velocity * uy} color={teal} width={4} />
-    <Arrow x1={px} y1={py} x2={px + force * uy} y2={py + force * ux} color={warm} width={3.5} />
-    <circle cx={px} cy={py} r={8} fill={violet} stroke={paper} strokeWidth={1.5} />
-    <path d={`M${px - 5} ${py} h10 m-5 -5 v10`} fill="none" stroke={paper} strokeWidth={2.5} />
-    <path d="M35 297v-9m0 5h46m0 -5v9" stroke={muted} strokeWidth={2} />
-    <text x={92} y={300} fill={muted}>{Number((46 / scale).toPrecision(2))} m</text>
+    {[
+      { label: 'v', x: ux * velocity, y: -uy * velocity, color: blue },
+      { label: 'F', x: uy * force, y: ux * force, color: warm },
+    ].map((v) => {
+      if (!v.x && !v.y) return null
+      const delta = 1 + 14 / Math.hypot(v.x, v.y)
+      const name = v.label === 'v' ? `${zh ? '质子速度' : 'Proton velocity'} v · ${p.speed} km/s` :
+        `${zh ? '磁力' : 'Magnetic force'} F · ${rounded(magnitude * 1e17)} × 10⁻¹⁷ N`
+      return <g key={v.label}>
+        <line {...spot(`lab-${v.label}`, name, 'line')} x1={px} y1={py} x2={px + v.x} y2={py + v.y} stroke="transparent" />
+        <Arrow x1={px} y1={py} x2={px + v.x} y2={py + v.y} color={v.color} width={3.4} />
+        <text {...spot(`lab-label-${v.label}`, name)} x={px + delta * v.x} y={py + delta * v.y + 6} fill={v.color} fontWeight={700} fontStyle="italic" textAnchor="middle">{v.label}</text>
+      </g>
+    })}
+    <g {...spot('lab-proton', `${zh ? '质子' : 'Proton'} +e · (${rounded(x)}, ${rounded(y)}) m`)}>
+      <Charge x={px} y={py} r={8} q={1} />
+    </g>
+    <g transform={`translate(30 ${bar})`}>
+      <path d={`M0 -5v10 m0 -5h${unit} m0 -5v10`} stroke={muted} strokeWidth={2} />
+      <text x={unit + 11} y={6} fill={muted}>1 m</text>
+    </g>
+    {sign === 0 && <g><Stroke x={w - 77} y={bar} w={74} /><text className="dt2-lab-bare" x={w - 77} y={bar + 4} textAnchor="middle">F = 0</text></g>}
+    <Drag cx={px} cy={py} control="time" value={theta} />
   </g>
 }

@@ -83,7 +83,7 @@ export const extra: Record<string, PhysicsSpec> = {
       return {
         metrics: [{ label: '轨道速率', en: 'Speed', value: speed, unit: 'km/s' }, { label: '向心加速度', en: 'Acceleration', value: a, unit: 'm/s²' }, { label: '周期', en: 'Period', value: period / 60, unit: 'min' }],
         formula: 'v = √(GM/r)    T = 2πr/v',
-        note: zh ? '地心到卫星的距离 r = 6371 km + 高度。调高轨道，绕一圈会更久。忽略空气阻力。' : 'Radius = 6371 km + altitude. A higher circular orbit takes longer. Air drag is ignored.',
+        note: zh ? '地心到卫星的距离 r = 6371 km + 高度。调高轨道，绕一圈会更久。卫星图标已放大，忽略空气阻力。' : 'Radius = 6371 km + altitude. A higher circular orbit takes longer. The satellite icon is enlarged. Air drag is ignored.',
       }
     },
   },

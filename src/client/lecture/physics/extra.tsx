@@ -1,145 +1,121 @@
 import type { ReactNode } from 'react'
-import { balance, emission, orbit, push } from '../../../model/lecture/physics/extra.js'
+import { balance, push } from '../../../model/lecture/physics/extra.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
+import { spot } from '../circle/spots.js'
+import { Drag } from './drag.js'
 import { Arrow } from './marks.js'
+import { Block, Mark, Rail, amber, blue, ink, line, many, muted, num, ochre, paper, warm, wash } from './mechanics-art.js'
+import { Photons, Satellite } from './extra-sky.js'
 
-const ink = 'var(--lab-ink)', paper = 'var(--lab-paper)', line = 'var(--lab-line)', muted = 'var(--lab-muted)'
-const teal = 'var(--lab-accent)', orange = 'var(--lab-warm)', blue = 'var(--lab-blue)'
-const fixed = (v: number): number => Number(v.toFixed(2))
-
-function Force({ p, t, zh, uid }: SceneProps) {
+/** 一把力尺和一块木块分开画。箭头同源同尺，拖蓝箭头本身也能改变施力。 */
+function Force({ p, t, zh, compact }: SceneProps) {
   const { x, a, normal, friction, applied } = push(p, t)
-  const end = Math.max(3, push(p, 3).x)
-  const at = 140 + 360 * x / end
-  const unit = 95 / Math.max(normal, applied)
+  const w = compact ? 400 : 324
+  const start = 126, stop = w - 56, max = Math.max(3, push(p, 3).x)
+  const at = start + x * (stop - start) / max
+  const state = a ? (zh ? '向右加速' : 'Accelerating') : (zh ? '仍然静止' : 'At rest')
+  const unit = Math.min(3, (compact ? 88 : 106) / normal)
+  const y = compact ? 123 : 185
+  const left = at - 40, mid = y - 27
+  const reach = 7 + 0.68 * (40 - applied)
   return <g>
-    <defs>
-      <pattern id={uid} width="9" height="9" patternUnits="userSpaceOnUse">
-        <path d="M0 9L9 0" stroke={line} strokeWidth="2" />
-      </pattern>
-    </defs>
-    <text x="24" y="30" fill={muted}>{zh ? (a ? '向右加速' : '保持静止') : (a ? 'Accelerating' : 'At rest')}</text>
-    <text x="613" y="30" textAnchor="end" fill={ink}>x = {fixed(x)} m</text>
-    <rect x="15" y="195" width="610" height="14" fill={`url(#${uid})`} />
-    <path d="M15 195h610M140 279h360" stroke={muted} strokeWidth="2" />
-    {Array.from({ length: 5 }, (_, i) => <g key={i} transform={`translate(${140 + i * 90} 279)`}>
-      <path d="M0 0v6" stroke={muted} strokeWidth="2" />
-      <text y="27" textAnchor="middle" fill={muted}>{fixed(end * i / 4)}</text>
-    </g>)}
-    <text x="550" y="304" fill={muted}>x / m</text>
-    <path d={`M${at} 196V279`} stroke={teal} strokeDasharray="4 5" strokeWidth="1.8" />
-    <circle cx={at} cy="279" r="5.5" fill={teal} />
-    <g transform={`translate(${at} 159)`}>
-      <rect x="-43" y="-36" width="86" height="72" rx="7" fill={paper} stroke={ink} strokeWidth="2.5" />
-      <path d="M-40 -32H40V-17H-40ZM-40 21H40V33H-40Z" fill={blue} opacity="0.17" />
-      <text x="-21" y="-10" fontSize="16" textAnchor="middle" fontWeight="600">{p.mass}</text>
-      <text x="21" y="-10" fontSize="16" textAnchor="middle">kg</text>
-      <circle r="4" fill={ink} />
-      <Arrow x1={0} x2={0} y1={0} y2={-normal * unit} color={blue} width={4} />
-      <Arrow x1={0} x2={0} y1={0} y2={normal * unit} color={blue} width={4} />
-      <Arrow x1={0} x2={applied * unit} y1={0} y2={0} color={teal} width={5} />
-      <Arrow x1={0} x2={-friction * unit} y1={0} y2={0} color={orange} width={5} />
-      <g fill={blue}><text x="9" y="-75">N = {fixed(normal)} N</text><text x="9" y="86">G = {fixed(normal)} N</text></g>
-      <text x="51" y="-13" fill={teal}>F {applied} N</text>
-      <text x="-50" y="-13" textAnchor="end" fill={orange}>f {fixed(friction)} N</text>
+    <Mark x={w / 2} y={compact ? 23 : 39} width={zh ? 90 : 120}>{state}</Mark>
+    <g transform={`translate(${left} ${mid})`} {...spot('lab-applied', `${zh ? '水平推力' : 'Push'} ${applied} N`)}>
+      <path d={`M-4 -4h-${reach + 13}v8H-4Z`} fill={line} stroke={ink} strokeWidth={1.6} />
+      <path d={`M-7 -4h-${reach + 9}`} stroke={paper} strokeWidth={1.4} />
+      <g transform={`translate(${-reach} 0)`}>
+        <path d="M-45 -13L-45 13M-45 0h13" stroke={ink} strokeWidth={4} />
+        <path d="M-33 -9Q-32 -13 -28 -13L-3 -13Q0 -11 0 -8V9L-3 13H-30L-33 10Z" fill={wash} stroke={ink} strokeWidth={1.9}/>
+        <path d="M-31 6H-1V11H-30Z" fill={blue} opacity=".35" />
+        {many(5, i => <path key={i} d={`M${-5 - 5 * i} -12v${i % 2 ? 4 : 7}`} stroke={blue} strokeWidth={1.5}/>)}
+      </g>
+      <rect x="-5" y="-15" width="6" height="30" rx="2" fill={blue} stroke={ink} strokeWidth={1.6} />
     </g>
+    <g transform={`translate(${at} ${y})`} {...spot('lab-mass', `m = ${p.mass} kg`)}><Block /></g>
+    <Rail left={14} y={y} right={w - 14} />
+    <path d={`M${start} ${y + 13}v13H${at}V${y + 13}`} fill="none" stroke={muted} strokeWidth={1.3}/>
+    <circle cx={at} cy={y + 26} r={3.6} fill={blue}/>
+    <text x={w / 2} y={y + 52} textAnchor="middle">x = {num(x)} m</text>
+    {a > 0 && <Drag cx={at} cy={mid} r={32} control="time" value={xx => Math.sqrt(2 * Math.max(0, xx - start) * max / (stop - start) / a)} />}
+    <g transform={compact ? 'translate(200 285)' : 'translate(485 161)'}>
+      <path d="M-86 0H86M0 -78V78" stroke={line} strokeDasharray="4 6" strokeWidth={1.2} />
+      {[-1, 1].map(s => <g key={s}>
+        <Arrow x1={0} x2={0} y1={0} y2={s * normal * unit} color={muted} width={3}/>
+        <text x={10} y={s * (compact ? 71 : 100)} fill={muted} fontSize={17}>{s < 0 ? 'N' : 'G'} = {num(normal)} N</text>
+      </g>)}
+      <g {...spot('lab-friction', `${zh ? '摩擦力' : 'Friction'} ${num(friction)} N`)}>
+        <Arrow x1={0} x2={-friction * unit} y1={0} y2={0} color={warm} width={4.8}/>
+        <text x={-76} y={-16} textAnchor="middle" fill={warm} fontWeight={600}>f = {num(friction)} N</text>
+      </g>
+      <Arrow x1={0} x2={applied * unit} y1={0} y2={0} color={blue} width={4.8}/>
+      <text x={76} y={-16} textAnchor="middle" fill={blue} fontWeight={600}>F = {applied} N</text>
+      <circle r={3.7} fill={ink}/>
+      <Drag cx={applied * unit} cy={0} control="force" value={xx => xx / unit}/>
+    </g>
+    {!compact && <text x={w / 2} y={290} textAnchor="middle" fill={muted}>m = {p.mass} kg</text>}
   </g>
 }
 
-function Lever({ p, t, zh }: SceneProps) {
+/** 两个砝码的质心正好在杆上。重力竖直，量力臂时投影到水平线。 */
+function Lever({ p, t, zh, compact }: SceneProps) {
   const { angle, left, right } = balance(p, t)
-  const l = p.arm! * 87, r = 174
-  const legs = [{ x: -l, m: p.left! }, { x: r, m: p.right! }]
+  const w = compact ? 400 : 640
+  const x = compact ? 229 : 367, y = compact ? 182 : 153, step = compact ? 58 : 96
+  const L = -p.arm! * step, R = 2 * step
+  const a = Math.cos(angle), b = Math.sin(angle)
+  const status = Math.abs(left - right) < 1e-8 ? (zh ? '平衡' : 'Balanced') :
+    left > right ? (zh ? '左端下沉' : 'Left side falls') : (zh ? '右端下沉' : 'Right side falls')
+  const legs = [{ u: L, m: p.left!, color: blue, moment: left }, { u: R, m: p.right!, color: warm, moment: right }]
+  const foot = compact ? 123 : 105
   return <g>
-    <text x="320" y="31" textAnchor="middle" fontWeight="600">{zh ? (left === right ? '平衡' : left > right ? '左端向下' : '右端向下') : (left === right ? 'Balanced' : left > right ? 'Left falls' : 'Right falls')}</text>
-    <path d="M30 159h580" stroke={muted} strokeDasharray="7 7" />
-    <g transform="translate(348 159)">
-      <path d="M0 0L-34 95H34Z" fill={line} stroke={muted} strokeWidth="2" />
-      <rect x="-60" y="95" width="120" height="9" rx="4" fill={muted} />
-      <g transform={`rotate(${angle * 180 / Math.PI})`}>
-        <path d={`M${-l} 0 H${r}`} stroke={ink} strokeWidth="12" strokeLinecap="round" />
-        {Array.from({ length: 11 }, (_, i) => (i - 6) * 43.5 >= -l && <path key={i} d={`M${(i - 6) * 43.5} -5v6`} stroke={paper} strokeWidth="2" />)}
-        <text x={-l / 2} y="-17" textAnchor="middle">{p.arm} m</text>
-        <text x={r / 2} y="-17" textAnchor="middle">2 m</text>
+    <Mark x={w / 2} y={28} width={zh ? 88 : 130}>{status}</Mark>
+    <g transform={`translate(${x} ${y})`}>
+      <path d={`M${12 - x} 0H${w - x - 12}`} stroke={muted} strokeWidth={1.3} strokeDasharray="4 6" opacity=".68" />
+      <g {...spot('lab-pivot', zh ? '支点' : 'Pivot')}>
+        <ellipse cx={3} cy={foot + 9} rx={72} ry={4.5} fill={ink} opacity=".09" />
+        <path d={`M-7 -2Q0 -14 7 -2L36 ${foot}H-36Z`} fill={wash} stroke={ink} strokeWidth={2.1}/>
+        <path d={`M6 0L35 ${foot}H21Z`} fill={blue} fillOpacity=".24" />
+        <path d={`M0 33L15 ${foot - 10}H-15Z`} fill={paper} stroke={muted} strokeWidth={1.5} />
+        <rect x={-53} width={106} y={foot} height={9} rx={3} fill={line} stroke={ink} strokeWidth={2} />
+        <path d={`M-46 ${foot + 3}H26`} stroke={paper} strokeWidth={2.4} />
       </g>
-      <circle r="10" fill={paper} stroke={ink} strokeWidth="4" />
-      {legs.map(({ x, m }, i) => {
-        const fill = i === 0 ? teal : orange
-        const tx = x * Math.cos(angle), ty = x * Math.sin(angle)
-        return <g key={i} transform={`translate(${tx} ${ty})`}>
-          <circle r="14" fill={fill} stroke={paper} strokeWidth="3" />
-          <text x={i ? 21 : -21} y="-11" textAnchor={i ? 'start' : 'end'} fill={fill}>{m} kg</text>
-          <Arrow x1={0} x2={0} y1={16} y2={m * 9 + 16} color={fill} width={5} />
+      <g transform={`rotate(${angle * 180 / Math.PI})`}>
+        <rect x={L - 10} y={-8} width={R - L + 20} height={16} rx={3} stroke={ink} strokeWidth={2} fill={paper} />
+        <path d={`M${L - 9} -7H${R + 9}V7H${L - 9}Z`} fill={amber} fillOpacity=".74"/>
+        <path d={`M${L - 9} 5.5H${R + 9}`} stroke={ochre} opacity=".42" strokeWidth={2.6}/>
+        {many(51, i => {
+          const xx = (i - 30) * step / 10
+          return xx >= L && <path key={i} d={`M${xx} -7v${i % 5 ? 4 : 9}`} stroke={ochre} strokeWidth={i % 5 ? 1 : 1.8}/>
+        })}
+      </g>
+      <circle r={10} fill={paper} stroke={ink} strokeWidth={2.8}/><circle r={4} fill={muted} />
+      {legs.map(({u, m, color},i) => {
+        const dx = u * a, dy = u * b, h = Math.min(dy, 0) - 32
+        const near = Math.abs(dx) < (compact ? 78 : 88)
+        const labelAt = near ? -57 : dx / 2
+        const labelLeft = i !== 0 || near
+        return <g key={i}>
+          <path d={`M${dx} ${dy - 12}V${h - 4}M0 ${h - 4}V-14M${dx} ${h}H0`}
+            stroke={muted} fill="none" strokeWidth={1.2}/>
+          <text x={labelAt} y={h - 7} textAnchor="middle" fontSize={compact ? 17 : 18} fill={muted}>{num(Math.abs(dx) / step)} m</text>
+          <g transform={`translate(${dx} ${dy})`} {...spot(`lab-weight-${i}`, `${m} kg, ${num(Math.abs(dx) / step)} m`)}>
+            <circle cx={2} cy={3} r={15} opacity=".24" fill={ink} />
+            <circle r={15} fill={paper} stroke={ink} strokeWidth={2} />
+            <circle r={13} fill={color} />
+            <path d="M-9 -5Q-6 -11 1 -10" stroke="#fff" opacity=".8" strokeWidth={2} fill="none"/>
+            <circle r={4.2} fill={paper} stroke={ink} strokeWidth={1.4}/>
+            <Arrow x1={0} x2={0} y1={15} y2={15 + m * (compact ? 8 : 5.5)} color={color} width={3.6}/>
+            <text x={labelLeft ? -12 : 12} y={39} textAnchor={labelLeft ? 'end' : 'start'} fill={color} fontWeight={600}>{m} kg</text>
+          </g>
         </g>
       })}
+      <Drag cx={L * a} cy={L * b} r={27} control="arm" at="release" value={xx => -xx / step}/>
     </g>
-    <text x="348" y="291" fill={muted} textAnchor="middle">{zh ? '支点' : 'Pivot'}</text>
-  </g>
-}
-
-function Satellite({ p, t, zh, uid }: SceneProps) {
-  const { radius, period } = orbit(p)
-  const r = 124, earth = r * 6371 / radius, angle = -Math.PI * 2 * t / period
-  const x = r * Math.cos(angle), y = r * Math.sin(angle)
-  return <g>
-    <defs>
-      <radialGradient id={uid} cx="30%" cy="25%" r="78%"><stop stopColor="#91e1ed" /><stop offset="0.58" stopColor="#398ad2" /><stop offset="1" stopColor="#1d4278" /></radialGradient>
-    </defs>
-    <g transform="translate(196 160)">
-      <circle r={r} fill="none" stroke={muted} strokeWidth="1.6" strokeDasharray="4 5" />
-      <circle r={earth} fill={`url(#${uid})`} />
-      <g transform={`scale(${earth / 100})`} fill="#94d7a6" opacity="0.88">
-        <path d="M-92 -23Q-72 -87 -18 -87L-8 -59L-49 -44L-37 -19L-45 3L-71 -17Z M-30 0L9 18L-7 42L-31 72L-28 36L-41 14Z M25 -74L55 -71L85 -39L67 -15L39 -22L62 3L48 48L26 45L10 1L28 -31L3 -41Z" />
-        <circle r="85" fill="none" stroke="#fff" strokeOpacity="0.1" />
-      </g>
-      <path d={`M0 0 L${x} ${y}`} stroke={ink} strokeDasharray="4 6" />
-      <circle r="3" fill={ink} />
-      <g transform={`translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`}>
-        <rect x="-5" y="-24" width="10" height="48" fill={blue} stroke={paper} strokeWidth="1.5" />
-        <rect x="-10" y="-8" width="20" height="16" rx="4" fill={ink} stroke={paper} strokeWidth="1.5" />
-        <Arrow x1={0} y1={0} x2={0} y2={-75} color={teal} width={5} />
-        <Arrow x1={0} y1={0} x2={-65} y2={0} color={orange} width={5} />
-      </g>
+    <g transform={`translate(${w / 2} ${compact ? 365 : 303})`} fontSize={compact ? 19 : 20} fontWeight={600}>
+      <text x={-23} textAnchor="end" fill={blue}>{num(left)} N·m</text>
+      <text textAnchor="middle">{Math.abs(left - right) < 1e-8 ? '=' : left > right ? '>' : '<'}</text>
+      <text x={23} fill={warm}>{num(right)} N·m</text>
     </g>
-    <g transform="translate(380 65)">
-      <text y="0" fontWeight="600">r = {radius} km</text>
-      <text y="34" fill={muted}>{zh ? '图随轨道缩放' : 'Orbit fits the view'}</text>
-      <Arrow x1={0} x2={34} y1={78} y2={78} color={teal} width={4} />
-      <text x="46" y="84">{zh ? '速度沿切线' : 'Velocity · tangent'}</text>
-      <Arrow x1={0} x2={34} y1={122} y2={122} color={orange} width={4} />
-      <text x="46" y="128">{zh ? '引力指向地心' : 'Gravity · inward'}</text>
-      <text y="184" fill={muted}>{zh ? '箭头只表示方向' : 'Direction only'}</text>
-    </g>
-  </g>
-}
-
-function Photons({ p, t, zh }: SceneProps) {
-  const { energy, photon, digits } = emission(p)
-  const color = p.wavelength! < 450 ? 'var(--lab-violet)' : p.wavelength! < 500 ? blue : p.wavelength! < 590 ? 'var(--lab-green)' : orange
-  const n = Math.round(p.flux!)
-  return <g>
-    <rect x="156" y="212" width="328" height="76" rx="8" fill={line} />
-    {Array.from({ length: 9 }, (_, i) => <circle key={i} cx={181 + i * 35} cy="261" r="10" stroke={muted} fill={paper} />)}
-    <text x="320" y="238" textAnchor="middle">{zh ? '金属表面' : 'Metal surface'}</text>
-    <text x="25" y="39" fill={color}>E = {Number(photon.toFixed(digits))} eV</text>
-    <text x="610" y="39" textAnchor="end" fill={energy >= 0 ? teal : muted}>{zh ? (energy >= 0 ? '电子逸出' : '没有电子逸出') : (energy >= 0 ? 'Emission' : 'No emission')}</text>
-    <path d="M70 70L320 212L570 70" fill="none" stroke={muted} opacity="0.45" strokeDasharray="6 7" />
-    {Array.from({ length: n * 2 }, (_, i) => {
-      const u = (t / 2 + (i + 0.12) / n) % 2
-      if (u >= 1) {
-        if (energy < 0) return null
-        const pos = (u - 1) * Math.sqrt(energy / 2)
-        return <g key={i} transform={`translate(${320 + 205 * pos} ${211 - 116.44 * pos})`} opacity={Math.min(1, 6 * (2 - u), Math.max(0, (1.43 - pos) * 8))}>
-          <circle r="10" fill={teal} /><path d="M-5 0h10" stroke={paper} strokeWidth="2.5" />
-        </g>
-      }
-      return <g key={i} transform={`translate(${70 + u * 250} ${70 + u * 142}) rotate(29.6)`}>
-        <path d="M-32 0Q-28 -14 -24 0T-16 0T-8 0T0 0" stroke={color} strokeWidth="3" fill="none" />
-        <circle r="5" fill={color} />
-      </g>
-    })}
-    <text x="320" y="105" textAnchor="middle" fill={muted}>{zh ? '需要' : 'Needs'} {p.work} eV</text>
-    <text x="320" y="142" textAnchor="middle" fontSize="25" fontWeight="600">{energy >= 0 ? 'E ≥ W' : 'E < W'}</text>
   </g>
 }
 

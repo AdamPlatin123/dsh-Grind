@@ -51,7 +51,20 @@ export interface PlayerHooks {
 }
 
 /** 被插话打断时停在哪。 */
-export interface Breakpoint { readonly key: string; readonly sentence: number; readonly finished: boolean; readonly phase: Phase }
+export interface Breakpoint {
+  readonly key: string
+  readonly sentence: number
+  readonly finished: boolean
+  readonly phase: Phase
+  readonly experiment: { elapsed: number; duration: number } | undefined
+}
+
+/** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
+export function breakpoint(beat: Beat | undefined, sentence: number, finished: boolean, phase: Phase, elapsed: number, duration: number): Breakpoint {
+  const action = beat?.step.do
+  const experiment = action?.type === 'physics' || action?.type === 'tune' ? { elapsed, duration } : undefined
+  return { key: beat?.key ?? '', sentence, finished, phase, experiment }
+}
 
 const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
 

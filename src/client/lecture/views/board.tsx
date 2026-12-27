@@ -262,7 +262,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
-      case 'physics': return <PhysicsCard item={item} player={player} playing={view.phase === 'playing'} />
+      case 'physics': return <PhysicsCard item={item} player={player} playing={view.phase === 'playing'} frozen={!!onCircle || view.phase === 'interrupted'} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />

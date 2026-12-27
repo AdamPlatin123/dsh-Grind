@@ -18,7 +18,7 @@ import { actionMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { BREATH_MS, cueOf, GAP_MS, GATE_MS, restPhaseOf, spokenOf } from './playing.js'
+import { breakpoint, BREATH_MS, cueOf, GAP_MS, GATE_MS, restPhaseOf, spokenOf } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -79,9 +79,10 @@ export class LecturePlayer {
   /** 每一帧通知一次，画面按 `elapsedOf` 取进度。 */
   readonly onFrame = (fn: () => void): (() => void) => { this.#frames.add(fn); return () => { this.#frames.delete(fn) } }
   /** 某一步的动作演了多少毫秒。已经演完的是 Infinity，还没轮到的是 0。 */
+  readonly parkedAt = (beat: number) => this.#breaks.findLast((at) => at.key === this.#order[beat]?.key)?.experiment
   readonly elapsedOf = (beat: number): number =>
-    this.heldAt(beat) ? 0 : beat < this.#active ? Infinity : beat > this.#active ? (beat < this.#shown ? Infinity : 0) : this.#elapsed
-  readonly durationOf = (beat: number): number => (beat === this.#active ? this.#duration : 0)
+    this.parkedAt(beat)?.elapsed ?? (this.heldAt(beat) ? 0 : beat < this.#active ? Infinity : beat > this.#active ? (beat < this.#shown ? Infinity : 0) : this.#elapsed)
+  readonly durationOf = (beat: number): number => this.parkedAt(beat)?.duration ?? (beat === this.#active ? this.#duration : 0)
 
   /** 这张图学习者猜过没有。null 是选了直接听，undefined 是还没选。 */
   guessAt(beat: number): Guess | undefined {
@@ -166,12 +167,12 @@ export class LecturePlayer {
     this.#emit()
   }
 
-  /** 学习者要插话：停下来，记住断点。手上正画的东西直接画完，免得留个半截。 */
+  /** 学习者要插话：停下来，记住断点。文字补完，物理实验保留被打断的那一帧。 */
   interrupt(): void {
     if (this.#active < 0 || this.#phase === 'interrupted') return
     this.#hush()
     // 回答已经听完了才又插话，就没有新的断点，直接回到上一个
-    if (this.#phase !== 'answered') this.#breaks.push({ key: this.#order[this.#active]?.key ?? '', sentence: this.#sentence, finished: this.#finished, phase: this.#phase })
+    if (this.#phase !== 'answered') this.#breaks.push(breakpoint(this.#order[this.#active], this.#sentence, this.#finished, this.#phase, this.#elapsed, this.#duration))
     this.#elapsed = Infinity
     this.#flowing = false
     this.#phase = 'interrupted'
@@ -189,6 +190,7 @@ export class LecturePlayer {
     if (!at || index < 0) { this.#next(); this.#emit(); return }
     if (at.phase === 'guessing') { this.#begin(index, true); this.#emit(); return }
     this.#settle(index)
+    if (at.experiment) { this.#elapsed = at.experiment.elapsed; this.#duration = at.experiment.duration }
     if (at.finished) {
       this.#phase = at.phase === 'asking' ? 'asking' : this.#restPhase()
       this.#breathe()

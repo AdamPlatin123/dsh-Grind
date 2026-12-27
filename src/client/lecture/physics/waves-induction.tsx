@@ -1,58 +1,73 @@
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { induction, inductionDuration } from '../../../model/lecture/physics/waves.js'
+import { spot } from '../circle/spots.js'
+import { Drag } from './drag.js'
+import { blue, FieldSign, guide, ink, muted, ochre, paper, point, rounded, steps, Stroke, warm, wash } from './waves-art.js'
 
-const guide = 'var(--lab-line)', muted = 'var(--lab-muted)', paper = 'var(--lab-paper)'
-const blue = 'var(--lab-blue)', warm = 'var(--lab-warm)'
+/** 一匝导线，下方串接电阻。正电流沿逆时针方向走，最高点的箭头向左。 */
+function Loop({ field, current, zh, flow }: { field: number; current: number; zh: boolean; flow: string }) {
+  const wire = 'M-24 81 C-62 70 -85 39 -84 -1 C-83 -50 -47 -85 0 -84 C48 -83 84 -47 84 0 Q85 59 24 81'
+  return <g>
+    <path d={wire} fill="none" stroke={ink} opacity={0.12} strokeWidth={14} transform="translate(1 4)" />
+    <path {...spot('lab-loop', zh ? '单匝闭合线圈，面积 100 cm²' : 'Single closed loop, area 100 cm²', 'line')} d={wire} fill={blue} fillOpacity={0.001 * Math.abs(field)} stroke={ink} strokeWidth={11} />
+    <path d={wire} fill="none" stroke={ochre} strokeWidth={7.5} />
+    <path d={wire} fill="none" stroke={paper} strokeWidth={2.8} opacity={0.65} transform="translate(-1 -1)" />
+    <g {...spot('lab-resistor', `${zh ? '电阻' : 'Resistor'} 10 Ω`)} transform="translate(0 81)" stroke={ink} strokeWidth={2}>
+      <path d="M-26 -7 Q-26 -10 -21 -10 H23Q26 -10 26 -6V7 Q26 10 23 10H-22Q-26 10 -26 7Z" fill={wash} />
+      <path d="M-20 0H-16L-12 -5 -6 5 0 -5 6 5 12 -5 16 0H20" fill="none" />
+    </g>
+    {field !== 0 && <g color={blue} opacity={0.38 + Math.abs(field) * 0.0062}>
+      {steps(9).map((i) => <g key={i} {...spot(`lab-B-${i}`, `B = ${rounded(field, 3)} mT`, 'weak')}><FieldSign x={(i % 3 - 1) * 39} y={(Math.floor(i / 3) - 1) * 39} outward={field > 0} radius={10} /></g>)}
+    </g>}
+    {current !== 0 && [0, 90, 270].map((angle) => <g key={angle} {...spot(`lab-current-${angle}`, flow)} transform={`rotate(${angle}) translate(0 -84)`}>
+      <path d="M-14 0L11 -11L8 0L11 11Z" fill={warm} stroke={paper} strokeWidth={1.8} transform={current < 0 ? 'rotate(180)' : undefined} />
+    </g>)}
+  </g>
+}
 
-export function Induction({ p, t, zh }: SceneProps) {
+export function Induction({ p, t, zh, compact }: SceneProps) {
   const now = induction(p, t)
   const end = inductionDuration(p)
   const field = now.field === 0 ? 'B = 0' : now.field > 0 ? (zh ? '⊙ B 向外' : '⊙ B out of page') : (zh ? '⊗ B 向里' : '⊗ B into page')
   const flow = now.current > 0 ? (zh ? '逆时针' : 'Counterclockwise') : now.current < 0 ? (zh ? '顺时针' : 'Clockwise') : (zh ? '无电流' : 'No current')
-  const samples = Array.from({ length: 129 }, (_, i) => induction(p, end * i / 128))
-  // 两图同一时刻、各自带单位。极小信号切换量程，刻度跟着换。
+  const currentName = `${flow} · I = ${rounded(now.current, 4)} mA`
+  const samples = steps(129).map((i) => induction(p, end * i / 128))
   const rows = [
-    { key: 'flux', label: 'Φ / mWb', y: 86, max: Math.abs(p.field!) <= 20 ? 0.2 : 1, color: blue },
-    { key: 'emf', label: 'ε / mV', y: 222, max: Math.abs(p.field! * p.frequency!) <= 15 ? 1 : 6.5, color: warm },
+    { key: 'flux', label: 'Φ / mWb', y: compact ? 219 : 86, max: Math.abs(p.field!) <= 20 ? 0.2 : 1, color: blue },
+    { key: 'emf', label: 'ε / mV', y: compact ? 318 : 222, max: Math.abs(p.field! * p.frequency!) <= 15 ? 1 : 6.5, color: warm },
   ] as const
-  const x = (ratio: number) => 358 + 248 * ratio
+  const left = compact ? 111 : 358, length = compact ? 257 : 248
+  const x = (ratio: number) => left + length * ratio
   const at = x(t / end)
+  const label = compact ? 279 : 142
+  const height = compact ? 34 : 42
   return <g>
-    <g>
-      <text x={144} y={30} textAnchor="middle" fill={blue} fontWeight={600}>{field}</text>
-      <g transform="translate(144 140)">
-        <circle r={84} fill={blue} fillOpacity={Math.abs(now.field) / 600} stroke={guide} strokeWidth={10} />
-        <circle r={84} fill="none" stroke={now.current === 0 ? muted : warm} strokeWidth={4} />
-        {now.field !== 0 && <g stroke={blue} strokeWidth={2} opacity={0.35 + Math.abs(now.field) * 0.0065}>
-          {Array.from({ length: 9 }, (_, i) => <g key={i} transform={`translate(${(i % 3 - 1) * 40} ${(Math.floor(i / 3) - 1) * 40})`}>
-            <circle r={11} fill="none" />
-            {now.field > 0 ? <circle r={2.1} fill={blue} /> : <path d="M-5 -5L5 5M-5 5L5 -5" />}
-          </g>)}
-        </g>}
-        {now.current !== 0 && [0, 90, 180, 270].map((angle) => <g key={angle} transform={`rotate(${angle}) translate(0 -84)`}>
-          {/* 正电流逆时针，线圈最高点的箭头向左。 */}
-          <path d="M-14 0L10 -11L10 11Z" fill={warm} stroke={paper} strokeWidth={1.5} transform={now.current < 0 ? 'rotate(180)' : undefined} />
-        </g>)}
-      </g>
-      <text x={144} y={263} textAnchor="middle" fontWeight={600} fill={now.current === 0 ? muted : warm}>{flow}</text>
-      <text x={144} y={297} textAnchor="middle" fill={muted}>S = 100 cm² · R = 10 Ω</text>
+    <g transform={compact ? 'translate(96 85) scale(.78)' : 'translate(142 136)'}>
+      <Loop flow={currentName} zh={zh} field={now.field} current={now.current} />
     </g>
-    <line x1={271} x2={271} y1={22} y2={298} stroke={guide} />
-    {rows.map(({ key, label, y, max, color }) => {
-      const ordinate = (value: number) => y - 42 * value / max
-      const points = samples.map((s, i) => `${x(i / 128)},${ordinate(s[key]).toFixed(2)}`).join(' ')
+    <text {...spot('lab-B', `${field} · ${rounded(now.field, 3)} mT`)} x={label} y={compact ? 36 : 28} textAnchor="middle" fill={blue} fontWeight={600}>{field}</text>
+    {now.current !== 0 && <Stroke x={label} y={compact ? 68 : 255} w={zh ? 81 : 154} />}
+    <text {...spot('lab-current', currentName)} x={label} y={compact ? 72 : 259} className="dt2-lab-bare" textAnchor="middle" fontWeight={600} fill={ink}>{flow}</text>
+    <text x={compact ? label : 83} y={compact ? 112 : 298} textAnchor="middle" fill={muted}>S = 100 cm²</text>
+    <text x={compact ? label : 219} y={compact ? 142 : 298} textAnchor="middle" fill={muted}>R = 10 Ω</text>
+    {rows.map(({ key, label: title, y, max, color }) => {
+      const name = key === 'flux' ? (zh ? '磁通量 Φ' : 'Magnetic flux Φ') : (zh ? '感应电动势 ε' : 'Induced EMF ε')
+      const readout = `t = ${rounded(t, 3)} s, ${name} = ${rounded(now[key], 3)} ${key === 'flux' ? 'mWb' : 'mV'}`
+      const ordinate = (value: number) => y - height * value / max
+      const path = samples.map((s, i) => (i ? 'L' : 'M') + point(x(i / 128), ordinate(s[key]))).join('')
       return <g key={key}>
-        <text x={358} y={y - 61} fill={color} fontWeight={600}>{label}</text>
+        <text x={compact ? 15 : left} y={compact ? y + 6 : y - 60} fill={color} fontWeight={600}>{title}</text>
         {[-max, 0, max].map((value) => <g key={value}>
-          <line x1={358} x2={606} y1={ordinate(value)} y2={ordinate(value)} stroke={value ? guide : muted} strokeWidth={value ? 1 : 1.5} />
-          <text x={346} y={ordinate(value) + 6} fill={muted} textAnchor="end">{value}</text>
+          <line x1={left} x2={x(1)} y1={ordinate(value)} y2={ordinate(value)} stroke={value ? guide : muted} strokeWidth={value ? 1 : 1.4} />
+          {(!compact || value !== 0) && <text x={left - 12} y={ordinate(value) + 6} fill={muted} textAnchor="end">{value}</text>}
         </g>)}
-        {[0, 0.25, 0.5, 0.75, 1].map((k) => <line key={k} x1={x(k)} x2={x(k)} y1={y - 42} y2={y + 42} stroke={guide} />)}
-        <polyline points={points} stroke={color} strokeWidth={3.5} fill="none" />
-        <line x1={at} x2={at} y1={y - 46} y2={y + 46} stroke={muted} strokeWidth={2} strokeDasharray="5 4" />
-        <circle cx={at} cy={ordinate(now[key])} r={7} fill={color} stroke={paper} strokeWidth={2} />
+        {[0, 0.25, 0.5, 0.75, 1].map((k) => <line key={k} x1={x(k)} x2={x(k)} y1={y - height} y2={y + height} stroke={guide} />)}
+        <path {...spot(`lab-${key}-curve`, name, 'line')} d={path} stroke={color} strokeWidth={3.3} fill="none" />
+        <line x1={at} x2={at} y1={y - height - 4} y2={y + height + 4} stroke={muted} strokeWidth={1.6} strokeDasharray="4 4" />
+        <circle {...spot(`lab-${key}`, readout)} cx={at} cy={ordinate(now[key])} r={7} fill={color} stroke={paper} strokeWidth={2} />
+        <Drag cx={at} cy={ordinate(now[key])} r={22} control="time" value={(px) => end * (px - left) / length} />
       </g>
     })}
-    {[0, 0.5, 1].map((k) => <text key={k} x={x(k)} y={296} textAnchor="middle" fill={muted}>{Number((k * end).toFixed(2))} s</text>)}
+    {[0, 0.5, 1].map((k) => <text key={k} x={x(k)} y={compact ? 381 : 296} textAnchor="middle" fill={muted}>{Number((k * end).toFixed(2))} s</text>)}
   </g>
 }

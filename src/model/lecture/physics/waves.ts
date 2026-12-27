@@ -10,6 +10,18 @@ export function transverse(p: Params, t: number) {
   return { wavelength, y }
 }
 
+/** 追踪从红结出发的一个波峰。每过一周期，交给下一座刚到 2 m 处的峰。 */
+export function knotPhase(p: Params, t: number) {
+  const f = p.frequency!, speed = p.speed!
+  const offset = (2 * f / speed + 0.25) % 1
+  const cycles = f * t - offset
+  const cycle = Math.floor(cycles + 1e-8)
+  const fraction = Math.max(0, cycles - cycle)
+  const step = Math.round(4 * fraction)
+  const mark = step < 3 && Math.abs(4 * fraction - step) < 1e-8 ? step : -1
+  return { offset, cycle, fraction, mark, first: offset / f, crestAt: 2 + speed * fraction / f }
+}
+
 /** 声波的质点位移与压缩程度相差 1/4 周期。横坐标是平衡位置（m），位移用 μm。 */
 export function longitudinal(p: Params, t: number) {
   const wavelength = AIR / p.frequency!
@@ -116,7 +128,7 @@ export const waves: Record<string, PhysicsSpec> = {
           { label: '标记点位移', en: 'Marker shift', value: y(2), unit: 'cm' },
         ],
         formula: 'v = fλ     T = 1/f',
-        note: zh ? '看 2 m 处的橙点。波峰向右走，橙点只上下振动。竖直位移已放大。' : 'Watch the dot at 2 m. The crest travels right, but the dot only moves up and down. Vertical motion is enlarged.',
+        note: zh ? '2 m 处的绳结在原地上下振动。波峰向右走，每过 1 个周期就前进 1 个波长。图中竖直位移已放大。' : 'The knot at 2 m moves up and down. The crest travels one wavelength to the right each period. Vertical motion is magnified.',
       }
     },
   },
@@ -169,7 +181,7 @@ export const waves: Record<string, PhysicsSpec> = {
       const image = imageOf(p)
       const note = !image ? (zh ? '物体在焦平面上。同一点发出的光通过透镜后互相平行，有限距离内没有清晰的像。' : 'At the focal plane, rays from one point emerge parallel. No sharp image forms at a finite distance.')
         : image.v < 0 ? (zh ? '虚线是光线的反向延长线。它们在物体一侧交出正立虚像，光屏接不到。' : 'Follow the dashed extensions back. They meet at an upright virtual image that cannot be caught on a screen.')
-          : (zh ? '两条出射光线在右边相交，交点就是箭头尖的像。把物体移到焦点以内再看。' : 'The rays meet at the image of the arrow tip. Move the object inside the focal length and compare.')
+          : (zh ? '两条出射光线在右边相交，交点就是旗杆顶端的像。把物体移到焦点以内再看。' : 'The rays meet at the image of the tip of the flagpole. Move the object inside the focal length and compare.')
       return {
         metrics: [
           { label: '像距 v', en: 'Image distance v', value: image?.v ?? '∞', unit: 'cm' },

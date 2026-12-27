@@ -144,6 +144,38 @@ describe('播放器', () => {
     expect(voice.said.at(-1)).toBe('第二句。')
     expect(player.getView().active).toBe(0)
   })
+  it.each([0, 1])('实验第 %i 步中途圈图，答疑和恢复时都留在同一帧', (i) => {
+    const lesson = seg(1, [
+      step('盯着绳结下面的刻度。', { type: 'physics', id: 'rope', model: 'wave', at: 'crest' }),
+      step('波峰往右走，再看绳结。', { type: 'tune', target: 'rope', at: 'quarter' }),
+    ])
+    const { player, voice, run, finishStep, phase } = setup([lesson])
+    player.play()
+    if (i) finishStep()
+    voice.now!.onStart()
+    run(250)
+    const elapsed = player.elapsedOf(i), duration = player.durationOf(i)
+    expect(elapsed).toBeGreaterThan(0)
+    expect(elapsed).toBeLessThan(duration)
+    player.interrupt()
+    run(1000)
+    expect(player.parkedAt(i)).toEqual({ elapsed, duration })
+    player.asked()
+    player.load([lesson, seg(2, [step('这时绳结还在同一条刻度上。')], { kind: 'answer' })])
+    expect(player.elapsedOf(i)).toBe(elapsed)
+    expect(player.durationOf(i)).toBe(duration)
+    finishStep()
+    expect(phase()).toBe('answered')
+    expect(player.elapsedOf(i)).toBe(elapsed)
+    player.play()
+    expect(player.parkedAt(i)).toBeUndefined()
+    expect(player.elapsedOf(i)).toBe(elapsed)
+    expect(player.durationOf(i)).toBe(duration)
+    voice.now!.onStart()
+    run(50)
+    expect(player.elapsedOf(i)).toBeGreaterThan(elapsed)
+  })
+
   it('打断：停声、记断点；回答插在这一步后面；答完由学习者点一下，回到那一句', () => {
     const lesson = seg(1, [step('开头。', write('a')), step('第一句。第二句。第三句。'), step('后面。')])
     const { player, voice, anchors, talk, finishStep, phase, cursors } = setup([lesson])

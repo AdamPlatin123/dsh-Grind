@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, it, expect } from 'vitest'
+import { handleHint, observation } from '../../src/client/lecture/physics/observe.js'
 import { LabScene } from '../../src/client/lecture/physics/lab.js'
 import { foldBoard, focusBeat } from '../../src/client/lecture/fold.js'
 import { orderBeats } from '../../src/client/lecture/order.js'
@@ -106,12 +107,44 @@ describe('实验从导师指令到白板', () => {
       expect(Number.isFinite(end) && end > 0).toBe(true)
       for (const t of [0, end * 0.375, end]) for (const zh of [true, false]) {
         const out = spec.sample(p, t, zh)
-        const svg = renderToStaticMarkup(<svg><LabScene name={name} p={p} t={t} zh={zh} uid="s" /></svg>)
-        expect(svg.length).toBeGreaterThan(150)
-        expect(svg + out.note + out.metrics.map(reading).join(' ')).not.toMatch(/NaN|Infinity|undefined/)
+        for (const compact of [true, false]) {
+          const svg = renderToStaticMarkup(<svg><LabScene name={name} p={p} t={t} zh={zh} uid="s" compact={compact} /></svg>)
+          expect(svg.length).toBeGreaterThan(150)
+          expect(svg + out.note + out.metrics.map(reading).join(' ')).not.toMatch(/NaN|Infinity|undefined/)
+        }
+        const hints = [handleHint(name, p, zh), ...[true, false].map((run) => observation(name, p, t, out.metrics, run, zh))]
+        for (const hint of hints) {
+          expect(hint.length).toBeGreaterThan(5)
+          expect(hint).not.toMatch(/NaN|Infinity|undefined/)
+          expect(/[\u4e00-\u9fff]/.test(hint)).toBe(zh)
+        }
       }
     }
   })
+})
+
+it('移动砝码或试探电荷时，即使方向没反转，观察提示也会跟着位置更新', () => {
+  for (const zh of [true, false]) {
+    const field = (radius: number) => {
+      const p = { radius, source: 3, probe: 1 }
+      const { metrics } = MODELS.field!.sample(p, 1, zh)
+      return observation('field', p, 1, metrics, false, zh)
+    }
+    expect(field(0.65)).toContain('0.65 m')
+    expect(field(0.85)).toContain('0.85 m')
+    const trial = (arm: number) => observation('lever', { arm, left: 4, right: 2 }, 0, [], false, zh)
+    expect(trial(1.5)).toContain('4 × 1.5 > 2 × 2')
+    expect(trial(2.2)).toContain('4 × 2.2 > 2 × 2')
+  }
+})
+
+it('两支温度计读到 50.17 和 49.83 时，板上的温差也是两数相减的结果', () => {
+  const p = { hot: 80, cold: 20, mass: 200 }
+  const t = MODELS.heat!.duration(p) * 0.4
+  const svg = renderToStaticMarkup(<svg><LabScene name="heat" p={p} t={t} zh uid="h" compact /></svg>)
+  expect(svg).toContain('50.17 °C')
+  expect(svg).toContain('49.83 °C')
+  expect(svg).toContain('ΔT ≈ 0.34 °C')
 })
 
 describe('力、轨道与光电阈值', () => {

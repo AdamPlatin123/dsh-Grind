@@ -1,5 +1,6 @@
 import { phaseAt } from './fluids.js'
 import { collisionAt, motionAt, projectileAt } from './mechanics.js'
+import { knotPhase } from './waves.js'
 import type { Params } from './types.js'
 
 /** 教师和学生都能精确停到同一帧；条件改变后重新求时间。 */
@@ -8,6 +9,13 @@ export function moments(name: string, p: Params, end: number): Moment[] {
   const when = (key: string, zh: string, en: string, t: number): Moment => ({ key, zh, en, t })
   const release = when('release', '松手', 'Release', 0)
   switch (name) {
+    case 'wave': {
+      // x = 2 m 处质点到达波峰，之后波峰右移，质点原地上下振动。
+      const f = p.frequency!
+      const crest = knotPhase(p, 0).first
+      return [when('crest', '结在波峰', 'At the crest', crest), when('quarter', '过平衡位置', 'Through zero', crest + 0.25 / f),
+        when('trough', '结在波谷', 'At the trough', crest + 0.5 / f)]
+    }
     case 'buoyancy': return [release, when('early', '0.25 s', '0.25 s', 0.25), when('end', '5 s', '5 s', end)]
     case 'phase': {
       const { melt, thawed, boil } = phaseAt(p, 0)
