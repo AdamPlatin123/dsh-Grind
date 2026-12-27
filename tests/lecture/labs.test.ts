@@ -8,12 +8,13 @@ import { comparePosition, predictionFits, scaleOf } from '../../src/model/lectur
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { StepSchema } from '../../src/model/lecture/schema.js'
 import type { PhysicsAction } from '../../src/model/lecture/types.js'
-import { lesson } from '../../tools/lessons/labs/cases.js'
+import { lesson, topics as offline } from '../../tools/lessons/labs/cases.js'
 import { examples } from '../../tools/lessons/labs/subjects.js'
 import { examples as physics } from '../../tools/lessons/labs/physics.js'
 
 const topics={...physics,...examples}
 it('学科实验不能覆盖旧物理课的模型编号',()=>{
+  expect(Object.keys(offline).sort()).toEqual(Object.keys(topics).sort())
   expect(Object.keys(examples).filter(key=>Object.hasOwn(physics,key))).toEqual([])
 })
 
@@ -26,7 +27,7 @@ describe('离线试讲、本地模型、导师回执', () => {
     expect(study.source).toBeTruthy()
     for (const formula of study.tex) expect(renderToString(formula, {throwOnError:true})).toContain('katex')
     for (const zh of [true,false]) {
-      const {steps} = lesson(name,zh,topics)
+      const {steps} = lesson(name,zh)
       const bad = checkSteps({steps,kind:'lesson',checkTex:()=>null,onBoard:new Map()})
       expect(bad).toEqual([])
       let action: PhysicsAction | undefined

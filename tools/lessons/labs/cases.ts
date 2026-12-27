@@ -10,7 +10,9 @@ export interface Example {
   ask?: Pair
   lecture: Cue[]
 }
-import { examples } from './subjects.js'
+import { examples as physics } from './physics.js'
+import { examples as other } from './subjects.js'
+const examples = { ...physics, ...other }
 export { subject } from './subjects.js'
 export const topics: Record<string,Pair> = Object.fromEntries(Object.keys(examples).map(name=>{
   const spec = modelOf(name)!
