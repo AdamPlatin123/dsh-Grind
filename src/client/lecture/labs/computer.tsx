@@ -148,14 +148,16 @@ function RoundTrip({p,t,compact,zh}:SceneProps){
   return <g>
     <Tag x={w/2} y={compact?46:25} strong>{phase}</Tag>
     <g {...spot('client',zh?'请求端':'Client')}>
-      <rect x={left-65} y={y-17} width={48} height={33} fill={faint} stroke={ink}/>
-      <rect x={left-64} y={y+14} width={48} height={4} fill={muted}/>
-      <Skin name="computer/terminal" x={left-75} y={y-22} w={68} h={46}/>
+      <Skin name="computer/terminal" x={left-75} y={y-21.5} w={68} h={43}>
+        <rect x={left-65} y={y-17} width={48} height={33} fill={faint} stroke="var(--lab-print)"/>
+        <rect x={left-64} y={y+14} width={48} height={4} fill={muted}/>
+      </Skin>
       <Tag x={left-42} y={y+54} color={muted} size={17}>{zh?'电脑':'Client'}</Tag>
     </g>
     <g {...spot('server',zh?'服务器':'Server')}>
-      <rect x={right+24} y={y-26} width={28} height={51} fill={faint} stroke={ink}/>
-      <Skin name="computer/server" x={right+19} y={y-32} w={40} h={64}/>
+      <Skin name="computer/server" x={right+20.5} y={y-32} w={37} h={64}>
+        <rect x={right+24} y={y-26} width={28} height={51} fill={faint} stroke="var(--lab-print)"/>
+      </Skin>
       <Tag x={right+39} y={y+54} color={muted} size={17}>{zh?'服务器':'Server'}</Tag>
     </g>
     {[a.forward,a.back].map((part,i)=>{

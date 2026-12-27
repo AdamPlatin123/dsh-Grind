@@ -8,19 +8,13 @@
 | Frames | 阶乘 | 栈底 (119,300) / (211,238)。栈顶随每次进出移动 |
 | Network | 图搜索 | 从 (55,48) / (79,48) 起，横距 94 / 103，纵距 76。边两端为顶点中心 |
 | Pointers | 链表 | 原链 y=104 / 87，X 在 y=256 / 210。箭头指向下个节点外缘，自环另走曲线 |
-| terminal.webp | RoundTrip 的请求端，正面笔记本 | 192 × 130。右侧中央 (192,65)，接线另留 7 单位。屏幕不承担数据 |
-| server.webp | RoundTrip 的回复端，正面服务器 | 98 × 159。左侧中央 (0,79.5)，接线另留 19 单位。蓝色面板配米白机壳 |
+| terminal.webp | RoundTrip 的请求端，正面笔记本 | 174 × 110。右侧中央 (174,55)，接线另留 7 单位。屏幕不承担数据 |
+| server.webp | RoundTrip 的回复端，正面服务器 | 118 × 206。左侧中央 (0,103)，接线另留 20.5 单位。蓝色面板配米白机壳 |
 
-先看正面笔记本，与物理的蓝色车身、暖木色物块同样使用深色轮廓和平涂，再定服务器。预览见离线页中的「网络请求的往返时延」。正式课堂按需取本地图片，单课文件仅带相应设备。设备下面有 SVG 外壳，丢图仍可读传播过程。
+正面笔记本和服务器都用米白色外壳，底部以群青网点收边。预览见离线页中的「网络请求的往返时延」。正式课堂按需取本地图片，单课文件仅带相应设备。设备下面有 SVG 外壳，丢图仍可读传播过程。
 
-## 制图记录
+## 制图记录和许可
 
-使用内置 imagegen 生成透明物件。按透明边缘裁切并压成 WebP。只作器材外观，数据由白板叠画。图片未取自第三方素材库，没有挪用导师形象。
+以用户提供的紫白豌豆花为本次样板，另对照项目 `src/client/ui/art/` 中的 `biology.webp` 左下小盆栽、`thing-tree.webp` 和 `thing-ice.webp`。用 imagegen 重新画出独立透明部件，群青线条有粗细，暗部用丝网印刷网点，实色留少量纸白颗粒和高光。按轮廓裁边、压成透明 WebP。数字、标注和动态结构由程序画。图中无角色和商标。没有复制参考图进插件或覆盖原有封面。
 
-### terminal
-
-A single real transparent sprite for a quiet hand-inked science textbook. A small librarian's laptop shown directly from its keyboard side, open screen clear matte light cornflower blue #99B7ED with absolutely no content, a broad ivory case with blue-black contour, and one thin low horizontal keyboard base with two fine lines. Compact silhouette, nearly square aspect ratio 1.4:1, displayed at just 60 pixels. Scientifically plain neutral front view. Perfect orthographic front elevation, flat and straight edges, center, no perspective. One isolated object, centered on transparent background, no floor or shadow. Drawn with extremely economical slightly imperfect near-black dark navy #242B38 ink contours, supple clean slightly dry linework 2.2% of the object's height, flat gouache fill, limited palette, broad unshaded areas. Almost diagrammatic, thoughtfully hand drawn for small sizes, no texture noise, no decorative props or accessories. No 3D rendering, gloss, gradient, kawaii, faces. Absolutely NO text, numerals, arrow, symbol, lettering, ticks, logos or watermark.
-
-### server
-
-A single real transparent sprite for a quiet hand-inked science textbook. One compact box-shaped computer server seen exactly from front. A slightly taller than wide ivory rectangle with gently rounded corners and dark ink edge. Just two horizontal pale blue drive bays in the upper half and a small group of three round air-holes lower down, plain body, no lights or glowing details. All details big enough to read at 48 pixels. Same family as a blue-screen laptop with ivory case. Perfect orthographic front elevation, flat and straight edges, center, no perspective. One isolated object, centered on transparent background, no floor or shadow. Drawn with extremely economical slightly imperfect near-black dark navy #242B38 ink contours, supple clean slightly dry linework 2.2% of the object's height, flat gouache fill, limited palette, broad unshaded areas. Almost diagrammatic, thoughtfully hand drawn for small sizes, no texture noise, no decorative props or accessories. No 3D rendering, gloss, gradient, kawaii, faces. Absolutely NO text, numerals, arrow, symbol, lettering, ticks, logos or watermark.
+插画沿用项目 [NOTICE](../../../../../NOTICE) 中的 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，使用时须署名、注明改动，限非商业用途，改编后以相同方式共享。原角色「溟月」出自上善无形，鲸鱼娘造型设计为 ZipZipPipe，本组实验未使用角色。SVG 程序图形随项目代码许可。

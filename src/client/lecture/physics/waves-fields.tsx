@@ -9,7 +9,7 @@ function Charge({ x, y, r, q }: { x: number; y: number; r: number; q: number }) 
   const fill = q > 0 ? warm : q < 0 ? blue : muted
   return <g transform={`translate(${x} ${y}) scale(${r / 20})`}>
     <ellipse cx={2} cy={6} rx={20} ry={18} fill={ink} opacity={0.12} />
-    <circle r={20} fill={fill} stroke={ink} strokeWidth={1.9} />
+    <circle r={20} fill={fill} stroke="var(--lab-print)" strokeWidth={1.9} />
     <path d="M14 -12A18 18 0 0 1 -13 13Q14 17 14 -12" fill={ink} opacity={0.32} />
     <path d="M-14 -5Q-12 -11 -6 -13M-2 -14l2 -.2" fill="none" stroke={paper} strokeWidth={3} opacity={0.8} />
     {q === 0 ? <ellipse rx={5} ry={8} stroke={paper} strokeWidth={2.6} fill="none" /> :
