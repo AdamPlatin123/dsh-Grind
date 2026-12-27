@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.2.4-e8862a" alt="Version 0.2.4">
+  <img src="https://img.shields.io/badge/version-0.3.0-e8862a" alt="Version 0.3.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -50,7 +50,19 @@ It counts what has been asked before. It doesn't predict the next exam.
 
 PDF, Word, PowerPoint and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too.
 
+If you don't have a book, choose "Find me a book" when a course starts. It picks a few from a list of 155 (60 of them in Chinese) to suit your level and time, and says which chapter to start with, what you should know first and where to get it. You download the file yourself and drop it in.
+
 <p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two of a philosophy textbook. The tutor puts the page on Hume on the board and highlights it. The student circles the billiard balls in the book and the tutor explains them."></p>
+
+### Experiments
+
+When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.
+
+There are 81 of them in 13 subjects. Physics has the most, 24. The others are maths, chemistry, biology, statistics, computing, AI, economics, geography and astronomy, history, language, music and logic. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+
+### Read a paper
+
+Choose "Read a paper" and drop in the PDF. It asks why you're reading it, how well you know the field and how much time you have, and teaches accordingly: someone who is curious, someone with an exam and someone who wants to build it get different lessons. If you're missing some background, it covers the parts you need first. Figures, tables and formulas are cut out of the paper and put on the board, and you can circle them to ask.
 
 ### Figures you can drag
 
@@ -62,7 +74,7 @@ To ask something in the middle of a lesson, press "Raise hand" and type it, or p
 
 ### Planning and review
 
-Pick a pace first: a quick understanding, long-term study, or exam review. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
+Pick one first: a quick understanding, long-term study, exam review, or reading a paper. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
 
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
@@ -88,7 +100,7 @@ The interface is available in English and Chinese.
 
 You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
 
-1. Download `dsh-grind-0.2.4.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.3.0.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -97,9 +109,11 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 
 The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.2.4, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.0, because the numbering restarted at 0.1.0; uninstall that first too.
 
-To update, uninstall the old version, install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
+To update, uninstall the old version (0.2.4 and earlier are listed as "Grind"), install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
+
+Courses you started earlier can use the new way of teaching too, so there's no need to delete them. Lessons you haven't heard switch by themselves; openings the tutor had already written are rewritten, which uses a little of your quota. If you're partway through a lesson, it asks whether to change the rest. A lesson you've finished can be taught again, for about the cost of one lesson, and the old version stays available. It also asks before it reorders lessons you haven't taken.
 
 To quit completely:
 
@@ -134,11 +148,12 @@ Yes. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.2.4. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.0. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Known issues
 
-- Circling, teaching back, textbooks, past papers and the five kinds of lesson added in 0.2.0 have only been tried with material I made up and a fake tutor. I haven't tried them with real books, real papers and a real model yet.
+- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 80 experiments have only been tried with material I made up and a fake tutor.
+- In the gradient descent experiment, the tutor sometimes starts the ball at the minimum, so nothing moves. Press "Try it" and drag the starting point away.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
