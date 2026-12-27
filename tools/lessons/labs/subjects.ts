@@ -1,9 +1,10 @@
 // node tools/lessons/labs/index.mjs
 import * as ai from './ai.js'
+import * as biology from './biology.js'
 import * as chemistry from './chemistry.js'
 import * as computer from './computer.js'
 import * as math from './math.js'
 import * as statistics from './statistics.js'
 import type { Pair,Example } from './cases.js'
 export const subject: Pair = ['学科白板','Grind']
-export const examples: Record<string, Example> = { ...ai.examples, ...chemistry.examples, ...computer.examples, ...math.examples, ...statistics.examples, }
+export const examples: Record<string, Example> = { ...ai.examples, ...biology.examples, ...chemistry.examples, ...computer.examples, ...math.examples, ...statistics.examples, }
