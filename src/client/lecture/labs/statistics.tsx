@@ -11,10 +11,11 @@ function Coin({p,t,zh,compact,focus}:SceneProps){
   const head=v.n?(v.last?(zh?'正':'H'):(zh?'反':'T')):'?'
   return <g>
     <g {...spot('coin',zh?`第 ${v.n} 次 · ${head}`:`Toss ${v.n} · ${head}`)}>
-      <circle cx={54} cy={40} r={22} fill="#dbe7f5" stroke="#29304b" strokeWidth={2}/>
-      <Skin name="statistics/token" x={28} y={14} w={52} h={52}/>
-      <circle cx={54} cy={40} r={21} fill={v.last?"#dae7fe":"#fff2d7"}/>
-      <text x={54} y={47} textAnchor="middle" fontSize={21} fontWeight={600} className="dt2-lab-bare" fill="#243456">{head}</text>
+      <Skin name="statistics/token" x={28} y={14} w={52} h={52}>
+        <circle cx={54} cy={40} r={25} fill="#ffc82b" stroke="var(--lab-print)" strokeWidth={2}/>
+        <circle cx={54} cy={40} r={19} fill="#fff2d7" stroke="#173587" strokeWidth={1}/>
+      </Skin>
+      <text x={54} y={47} textAnchor="middle" fontSize={21} fontWeight={600} className="dt2-lab-bare" style={{fill:'#173587'}}>{head}</text>
     </g>
     <Tag x={(w+48)/2} y={47} strong>{zh?`${v.n} 次中有 ${v.heads} 次正面`:`${v.heads} heads in ${v.n} tosses`}</Tag>
     {[0,.5,1].map(r=><g key={r}>
