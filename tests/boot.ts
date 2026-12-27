@@ -18,6 +18,7 @@ import type { WebServerLike } from '../src/host/http.js'
 import { prepared } from './lecture/lesson.js'
 import * as plugin from '../src/host/index.js'
 import type { StudyTopic } from '../src/model/study.js'
+import { enroll } from './enroll.js'
 
 const dirs: string[] = []
 const contexts: Context[] = []
@@ -55,7 +56,7 @@ export async function boot(options: { dir?: string; broken?: string } = {}) {
 
   const agent = async (id: string) => {
     const it = { id, status: 'idle', session: { id }, followup: vi.fn(), steer: vi.fn(), cancel: vi.fn() }
-    await ctx.agents.register(it as unknown as Agent)
+    await enroll(ctx, it as unknown as Agent)
     return it
   }
   const call = async (path: string, body?: unknown): Promise<Reply> => {

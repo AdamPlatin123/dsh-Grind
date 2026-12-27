@@ -9,14 +9,21 @@ import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type { CreateAgentOptions } from '@deepseek-ai/dsh-agent'
 
 /** 宿主这三个服务里，这里用得到的那一小块。 */
-interface Workspaces { get(id: string): { readonly path: string } | undefined }
+interface Workspaces {
+  /** 0.4 起工作区不再直接记文件夹（`path`），要从它的默认环境里读主目录。 */
+  get(id: string): { readonly path?: string; readonly defaultEnvironmentId?: string } | undefined
+  readonly environments?: { mainDirectory(id: string): string }
+}
 interface DefaultModel { currentSelection(): { readonly provider: string; readonly model: string } }
 interface Presets { resolve(id?: string): Promise<{ readonly id: string }>; mount(ctx: Context, id?: string): Promise<unknown> }
 
 export class NoRoomError extends Error {}
 
-export const openRoom = (ctx: Context, workspaceId: string): Promise<string> =>
-  openRoomAt(ctx, ((ctx.get as (name: string) => unknown)('workspaceRegistry') as Workspaces | undefined)?.get(workspaceId)?.path)
+export async function openRoom(ctx: Context, workspaceId: string): Promise<string> {
+  const registry = (ctx.get as (name: string) => unknown)('workspaceRegistry') as Workspaces | undefined
+  const { path, defaultEnvironmentId } = registry?.get(workspaceId) ?? {}
+  return openRoomAt(ctx, path ?? (defaultEnvironmentId === undefined ? undefined : registry?.environments?.mainDirectory(defaultEnvironmentId)))
+}
 
 export async function openRoomAt(ctx: Context, cwd: string | undefined): Promise<string> {
   const service = <T>(name: string): T | undefined => (ctx.get as (name: string) => unknown)(name) as T | undefined
@@ -27,7 +34,7 @@ export async function openRoomAt(ctx: Context, cwd: string | undefined): Promise
   const preset = (await presets?.resolve())?.id
   const { provider, model: name } = model
   const { agent } = await agents.create({
-    sessionId: `session-${randomUUID()}` as CreateAgentOptions['sessionId'],
+    sessionId: `session-${randomUUID()}` as NonNullable<CreateAgentOptions['sessionId']>,
     meta: { cwd, origin: 'side', ...(preset === undefined ? {} : { agentPreset: preset }) },
     agentOptions: { provider, model: name },
     setup: async (agentCtx) => {

@@ -22,6 +22,7 @@ import { isTutorRunning, registerTutorPrompt } from '../src/host/tutor/prompt.js
 import { TUTOR_PROTOCOL, TUTOR_PROTOCOL_MARKER } from '../src/host/tutor/protocol.js'
 import { createTutorRegistry } from '../src/host/tutor/tools.js'
 import { MAX_PROBES, MIN_PROBES } from '../src/model/schema.js'
+import { enroll } from './enroll.js'
 
 const cleanupDirs: string[] = []
 const activeContexts: Context[] = []
@@ -108,8 +109,8 @@ describe('systemPrompt gating and dynamic context', () => {
     const followup = vi.fn(() => ToolStep.capture(ctx.tools, learner))
     const learner = { id: 'learner', session: { id: 'learner' }, followup } as unknown as Agent
     const ordinary = { id: 'ordinary', session: { id: 'ordinary' } } as Agent
-    await ctx.agents.register(learner)
-    await ctx.agents.register(ordinary)
+    await enroll(ctx, learner)
+    await enroll(ctx, ordinary)
     const schemas = async (toolStep: ToolStep) => {
       const { agent } = toolStep
       const prompt = await ctx.systemPrompt.assemble({ agent, scope: agent, toolStep })

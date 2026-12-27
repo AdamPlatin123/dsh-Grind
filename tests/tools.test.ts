@@ -19,6 +19,7 @@ import { REPLAN_PREREQUISITE_HINT } from '../src/host/tutor/protocol.js'
 import { createTutorRegistry } from '../src/host/tutor/tools.js'
 import { nextHint } from '../src/model/derive.js'
 import { ProbeSchema } from '../src/model/schema.js'
+import { enroll } from './enroll.js'
 
 const cleanupDirs: string[] = []
 const activeContexts: Context[] = []
@@ -68,7 +69,7 @@ async function setupTools() {
   ctx.tools.include(createTutorRegistry(ctx, store))
   const execFor = async (sessionId: string) => {
     const agent = fakeAgent(sessionId)
-    await ctx.agents.register(agent)
+    await enroll(ctx, agent)
     return fakeExec(agent)
   }
   return { ctx, store, tools: ctx.tools.getAll(), execFor }
@@ -124,7 +125,7 @@ describe('tutor_* tools by Agent', () => {
     const parent = fakeAgent('sess-linked')
     const child = fakeAgent('sess-child')
     bindScopeParent(child, parent)
-    await ctx.agents.register(parent)
+    await enroll(ctx, parent)
     const declared = (agent: Agent) => ToolStep.capture(ctx.tools, agent).declarations.map(t => t.name)
     expect(tools.map(t => t.name)).toEqual(names)
     expect(declared(parent)).toEqual([])
@@ -136,7 +137,7 @@ describe('tutor_* tools by Agent', () => {
     for (const tool of tools) expect(ctx.tools.get(tool.name, parent)).toBe(tool)
     await expect(store.createGoalForSession(goal)).rejects.toThrow(/already linked/)
 
-    await ctx.agents.register(child)
+    await enroll(ctx, child)
     expect(declared(child)).toEqual([])
     for (const name of names) expect(ctx.tools.get(name, child)).toBeUndefined()
     expect(declared(parent)).toEqual(names)
@@ -152,8 +153,8 @@ describe('tutor_* tools by Agent', () => {
     const ordinary = fakeAgent('sess-ordinary')
     await store.createGoalForSession({ sessionId: linked.id, text: 'HTTP caching', locale: 'en' })
     await store.close()
-    const dispose = await ctx.agents.register(linked)
-    await ctx.agents.register(ordinary)
+    const dispose = await enroll(ctx, linked)
+    await enroll(ctx, ordinary)
     await applyDiagnosticTutor(ctx)
     expect(ctx.tools.getAll(linked).map(t => t.name)).toEqual(names)
     expect(ctx.tools.getAll(ordinary)).toEqual([])
@@ -164,7 +165,7 @@ describe('tutor_* tools by Agent', () => {
     expect(ctx.tools.getAll(linked)).toEqual([])
     await expect(state.execute({}, fakeExec(linked))).rejects.toThrow(/not-a-learning-session/)
     const resumed = fakeAgent(linked.id)
-    await ctx.agents.register(resumed)
+    await enroll(ctx, resumed)
     expect(ctx.tools.getAll(resumed).map(t => t.name)).toEqual(names)
     expect(ctx.tools.getAll(linked)).toEqual([])
 

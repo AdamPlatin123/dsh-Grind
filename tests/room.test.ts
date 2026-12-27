@@ -23,6 +23,14 @@ describe('a course has its own conversation', () => {
     expect(create.mock.calls[0]?.[0]).toMatchObject({ sessionId: id, meta: { cwd: '/work', origin: 'side', agentPreset: 'standard' }, agentOptions: { provider: 'p', model: 'm' } })
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty('meta.parentSession')
   })
+  it('asks a 0.4 host for the main folder of the workspace environment', async () => {
+    const mainDirectory = vi.fn((id: string) => `/env/${id}`)
+    const { create, ctx } = services({ workspaceRegistry: { get: (id: string) => (id === 'w1' ? { defaultEnvironmentId: 'e1' } : undefined), environments: { mainDirectory } } })
+    await openRoom(ctx, 'w1')
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ meta: { cwd: '/env/e1', origin: 'side' } })
+    await expect(openRoom(ctx, 'gone')).rejects.toThrow(NoRoomError)
+    expect(mainDirectory).toHaveBeenCalledOnce()
+  })
   it('works without presets, and says so when the host cannot do it', async () => {
     const { create, ctx } = services({ agentPresets: undefined })
     await openRoom(ctx, 'w1')
