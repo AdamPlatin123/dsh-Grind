@@ -1,6 +1,7 @@
 // node tools/lessons/labs/index.mjs
 import type { Collection } from './definitions.js'
 import { models as ai } from './ai.js'
+import { models as chemistry } from './chemistry.js'
 import { models as computer } from './computer.js'
 import { models as math } from './math.js'
-export const subjects: Collection = { ...ai, ...computer, ...math, }
+export const subjects: Collection = { ...ai, ...chemistry, ...computer, ...math, }

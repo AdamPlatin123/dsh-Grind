@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { views as ai } from './ai.js'
+import { views as chemistry } from './chemistry.js'
 import { views as computer } from './computer.js'
 import { views as math } from './math.js'
-export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...computer, ...math, }
+export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...chemistry, ...computer, ...math, }
