@@ -14,6 +14,7 @@ import { Stage } from '../lecture/views/stage.js'
 import { useText } from '../lecture/text.js'
 import { setLocale } from '../text.js'
 import { provideCover } from '../ui/cover.js'
+import { provideArt } from '../lecture/experiment/art.js'
 import { sharedApi } from './api.js'
 import { SHARE_STYLES } from './styles.js'
 
@@ -40,6 +41,7 @@ dark.addEventListener('change', dress)
 const lesson = JSON.parse(document.getElementById('lesson')!.textContent!) as SharedLesson
 setLocale(lesson.locale)
 providePictures(lesson.pictures)
+provideArt(lesson.art ?? {})
 leaveBooks()
 if (lesson.cover) provideCover(lesson.cover)
 createRoot(document.getElementById('app')!).render(<Page lesson={lesson} />)

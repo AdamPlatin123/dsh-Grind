@@ -30,7 +30,7 @@
  * table actually exposes. Two published plugins list the bare `cordis` name
  * instead, which silently does nothing.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'tsdown'
 
 // 分享网页可以脱离安装包单独分发。保留插画出处及内嵌字体、播放器的许可。
@@ -91,6 +91,9 @@ export default defineConfig([
     deps: { alwaysBundle: [/./] },
     plugins: [onlyFaces],
     copy: [
+      ...readdirSync('src/client/lecture/art', { withFileTypes: true }).filter(d => d.isDirectory()).map(d => ({
+        from: `src/client/lecture/art/${d.name}/*.webp`, to: `lib/lab-art/${d.name}`,
+      })),
       { from: 'src/client/lecture/fonts/LICENSE', to: 'lib', rename: 'katex.LICENSE' },
       { from: 'node_modules/react/LICENSE', to: 'lib', rename: 'react.LICENSE' },
     ],

@@ -89,6 +89,21 @@ export interface CircuitAction { type: 'circuit'; id: string; wiring: Wiring; vo
 export type Medium = 'air' | 'water' | 'ice' | 'glass' | 'diamond'
 /** 一束光从 `from` 射进 `to`，`angle` 是和法线的夹角。 */
 export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; angle: number; label?: string | undefined; guess?: string | undefined }
+/** 实验在说话时播到 at 指定的秒数或关键时刻，省略就演完整段。同一段里 tune 改条件或停在指定时刻。 */
+export interface TrialFrame {
+  at: string
+  setups: { values: number[]; time: number }[]
+}
+export interface PhysicsAction {
+  type: 'physics'; id: string; model: string
+  /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */
+  guess?: string | undefined; focus?: string | undefined
+  params?: { key: string; value: number }[] | undefined; at?: number | string | undefined
+}
+export interface TuneAction {
+  type: 'tune'; target: string; focus?: string | undefined
+  params?: PhysicsAction['params']; at?: number | string | undefined
+}
 /** 动一动画好的活模型：分子用 `show`，电路用 `wiring`、`volts`、`out`，光线用 `angle`、`from`、`to`。没提到的照旧。 */
 export interface AdjustAction {
   type: 'adjust'; target: string
@@ -106,7 +121,7 @@ export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
-  | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
+  | MoleculeAction | CircuitAction | RayAction | PhysicsAction | TuneAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }
@@ -277,5 +292,6 @@ export interface SharedLesson {
   readonly parts: readonly SharedPart[]
   /** 封面，`data:` 地址。 */
   readonly cover?: string | undefined
+  readonly art?: Readonly<Record<string, string>>
   readonly pictures: Readonly<Record<string, Picture>>
 }

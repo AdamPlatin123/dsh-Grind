@@ -33,6 +33,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
@@ -80,10 +81,12 @@ const DOCK_LAP = 56
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'physics', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
+/** 主图和实验：讲它的时候一直停在眼前。 */
+const isMain = ({ kind }: Pick<Item, 'kind'>): boolean => kind === 'scene' || kind === 'physics'
 const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
 /** 从学习者自己的资料上来的：书页、卷子上的题、论文上剪的一块。 */
 const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
@@ -107,7 +110,7 @@ interface Row { readonly notes: Item[]; readonly pictures: Item[] }
 function pile(items: readonly Item[], drawn: boolean, main: boolean): Row[] {
   const rows: Row[] = [{ notes: [], pictures: [] }]
   // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
-  const big = ({ kind }: Item): boolean => (main ? kind === 'scene' : SHEETS.has(kind) ? !drawn : SCALED.has(kind))
+  const big = ({ kind }: Item): boolean => (main ? isMain({ kind }) : SHEETS.has(kind) ? !drawn : SCALED.has(kind))
   for (const item of items) {
     if (big(item) && rows.at(-1)!.pictures.some(big)) rows.push({ notes: [], pictures: [] })
     const { notes, pictures } = rows.at(-1)!
@@ -295,6 +298,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
@@ -324,22 +328,25 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const { at } = item
     return (
-    <div key={at} data-beat={at} data-at={at} data-copy={isCopy(item) ? '' : undefined} data-main={item.kind === 'scene' ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
+    <div key={at} data-beat={at} data-at={at} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
     )
   })
 
   return (
     <div className="dt2-wb-board-wrap">
       <style>{FONT_FACES}</style>
-      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
+      <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-retell={talking || undefined} data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
             if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
-            const two = split.has(group.segmentId) && group.items.length > 0
+            // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
+            const covered = group.items.find(i => i.kind === 'physics' && i.action.guess &&
+              (player.heldAt(i.beat) || (player.guessAt(i.beat) && (view.active === i.beat || player.parkedAt(i.beat)))))
+            const two = !covered && split.has(group.segmentId) && group.items.length > 0
             const own = kinds.get(group.segmentId)
-            // 这一段里有主图：图那边只放它，别的都放字那边，它一直停在眼前，提问的时候也看得见
-            const main = own?.has('scene') === true
+            // 这一段里有主图或者实验：图那边只放它，别的都放字那边，它一直停在眼前，提问的时候也看得见
+            const main = own?.has('scene') === true || own?.has('physics') === true
             const both = width - inset - SPLIT_GAP
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
             const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
@@ -361,14 +368,14 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                   {ring && <button type="button" className="dt2-wb-caught" data-dt2-wb-act="look-back" title={copy.circleBack} onClick={() => lookBack(ring)}><Icon name="circle" size={15} /><span>{copy.circleGot} <Line text={ring.circled.words} /></span></button>}
                 </div>
               )}
-              {group.heading && (
+              {group.heading && !covered && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
                   <h2 className="dt2-wb-title"><span><Line text={group.title} /></span></h2>
                   {onHear && group.kind === 'lesson' && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-wb-hear" data-dt2-wb-hear={group.segmentId} aria-label={copy.hearAgain} title={copy.hearAgain} onClick={() => { setFollow(true); onHear(group.segmentId) }}><Icon name="refresh" size={16} /></button>}
                 </div>
               )}
-              {two ? rows.map(row) : items(group.items, room)}
+              {two ? rows.map(row) : items(covered ? [covered] : group.items, room)}
             </section>
             )
           })}

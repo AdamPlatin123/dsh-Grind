@@ -12,7 +12,7 @@ import type { Group, Item } from './fold.js'
 
 export const MOST_PICTURES = 4
 export const MOST_FACTS = 6
-const PICTURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
+const PICTURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'physics', 'scene'])
 
 /** 一个数据：`from`、`to` 是它在那张便签里的第几个字到第几个字。 */
 export interface Fact { readonly beat: number; readonly at: string; readonly from: number; readonly to: number; readonly units: readonly Unit[] }

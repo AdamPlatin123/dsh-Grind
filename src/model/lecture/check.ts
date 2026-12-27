@@ -11,16 +11,21 @@ import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
 import { checkGuess, inviteOf } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { noteElement } from './elements.js'
+import type { Element } from './elements.js'
+import { checkModel } from './physics/registry.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkNumbers } from './check-numbers.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
 import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
-import { checkGrow, grown } from './scene.js'
-import type { Action, Locale, Segment, SegmentKind, Step } from './types.js'
+import { checkGrow } from './scene.js'
+import type { Action, Locale, SegmentKind, Step } from './types.js'
 
-export type Element = Extract<Action, { id: string }>
+export { actionsOf, elementsOf } from './elements.js'
+export type { Element } from './elements.js'
+
 export interface CheckInput {
   readonly kind: SegmentKind
   readonly steps: readonly Step[]
@@ -44,29 +49,6 @@ export interface CheckInput {
 /** `step` 从 1 数起；0 说的是整段。 */
 export interface Issue { readonly step: number; readonly message: string }
 export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
-
-/** 上板的记下来；活模型被动过、主图又长了以后，记的是最新的样子。 */
-function noteElement(known: Map<string, Element>, action: Action | undefined): void {
-  if (!action) return
-  if ('id' in action) known.set(action.id, action)
-  const target = action.type === 'adjust' ? known.get(action.target) : undefined
-  if (action.type === 'adjust' && isLive(target)) known.set(target.id, adjusted(target, action))
-  const scene = action.type === 'grow' ? known.get(action.target) : undefined
-  if (action.type === 'grow' && scene?.type === 'scene') known.set(scene.id, { ...scene, parts: grown(scene.parts, action) })
-}
-
-/** 课上现在是什么样。插话的回答里对课上的图做的改动，只留在那份回答里，不算进来，和白板上一样。 */
-export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'> & Partial<Pick<Segment, 'kind'>>)[]): Map<string, Element> {
-  const out = new Map<string, Element>()
-  for (const { kind, steps } of segments.filter(({ dropped }) => !dropped)) {
-    const lesson = kind === 'answer' ? new Set(out.keys()) : undefined
-    for (const { do: action } of steps) if (!(action && 'target' in action && lesson?.has(action.target))) noteElement(out, action)
-  }
-  return out
-}
-
-export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Action[] =>
-  segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => action ?? [])))
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
@@ -262,6 +244,12 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'exam': onQuestion(action.q, undefined); break
     case 'clip': onClip(action, undefined); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
+    case 'physics': issues.push(...checkModel(action)); break
+    case 'tune': {
+      const lab = find(action.target, 'physics')
+      if (lab) issues.push(...checkModel(lab, action))
+      break
+    }
     case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
     case 'adjust': {
       const target = known.get(action.target)

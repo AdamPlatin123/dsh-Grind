@@ -1,4 +1,6 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
+import { modelFor } from './physics/choose.js'
+import { experimentFacts, tuned } from './physics/registry.js'
 import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { adjusted, factsOf, isLive } from './live.js'
@@ -9,7 +11,7 @@ import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
 import { actionMs, speechMs } from './timing.js'
-import type { Circled, ClipAction, LectureView, Segment, Step } from './types.js'
+import type { PhysicsAction, Circled, ClipAction, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
   /** 正在讲的那段课，还没开讲就没有。 */
@@ -172,15 +174,48 @@ function cardLines({ segments }: LectureView): string[] {
   ]
 }
 
+/** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
+function shownExperiments({ lecture, segments }: LectureView, current: Segment | undefined): Map<string, PhysicsAction> {
+  const shown = new Map<string, PhysicsAction>()
+  const limits = new Map<string, number>()
+  let at = lecture.cursor
+  while (at && !limits.has(at.segmentId)) {
+    const { segmentId, step } = at
+    limits.set(segmentId, step)
+    const anchor = segments.find((s) => s.id === segmentId)?.anchor
+    if (!anchor) break
+    const [parent, index] = anchor.split(':')
+    at = { segmentId: parent!, step: Number(index) }
+  }
+  for (const s of segments) {
+    if (s.dropped) continue
+    const last = limits.get(s.id) ?? (s.kind === 'lesson' && current && s.seq < current.seq ? s.steps.length - 1 : -1)
+    for (const { do: a } of s.steps.slice(0, last + 1)) {
+      if (a?.type === 'physics') shown.set(a.id, a)
+      if (a?.type === 'tune') {
+        const lab = shown.get(a.target)
+        if (lab) shown.set(lab.id, tuned(lab, a))
+      }
+    }
+  }
+  return shown
+}
+
 /** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
 export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const { lecture, segments } = view
   const { current } = progressOf(view)
+  const hint = modelFor(lecture.topic)
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const actions = segments.filter((segment) => !segment.dropped).flatMap((segment) => segment.steps.flatMap(({ do: action }) => action ?? []))
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
+  const labs = shownExperiments(view, current)
+  const labStatus = (a: PhysicsAction): string => {
+    const shown = labs.get(a.id)
+    return shown ? experimentFacts(shown) : `${a.model}, reserved id, not in the current playback`
+  }
   const live = new Map<string, LiveAction>()
   // 坐标平面上的箭头现在各在哪：接着往下画的时候要对得上
   const planes = new Map<string, PlaneState>()
@@ -198,10 +233,11 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
     }
   }
   const arrowsOf = (id: string): string => planes.get(id)?.arrows.map(({ name, x, y }) => `${name} (${num(x)}, ${num(y)})`).join(', ') || 'no arrows'
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${action.type === 'physics' ? `: ${labStatus(action)}` : live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,
+    ...(hint && !labs.size ? [`For this topic, use the working physics model "${hint}" only if it makes the crucial step easier to see. A standard board action may suffice.`] : []),
     `Learner background: ${lecture.background ?? 'not given'}`,
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     ...cardLines(view),

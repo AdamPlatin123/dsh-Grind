@@ -1,0 +1,27 @@
+export const labels={
+ wave:['波峰往右走，绳结呢？','盯住红绳结下的刻度。波峰过去后，绳结还对着那里吗？','Does the knot travel with the crest?','Drag the red knot up and down. Which mark on the ruler stays under it?'],
+ sound:['声音传过去时，空气也跟着走吗？','左右拖红点回看，密部经过时，红点走了多远？','Does the air travel with the sound?','Drag the red dot to scrub. How far does it move as a compression passes?'],
+ interference:['两列波叠在一起，能变成一条直线吗？','振幅相等时，左右拖波 2，试着让合波变成一条直线。','Can two waves add up to a flat line?','With equal amplitudes, drag wave 2 sideways until the sum is flat.'],
+ lens:['旗子靠近透镜时，像往哪儿走？','把小旗拖到焦点 F 两侧各停一次。留意像是正的还是倒的。','Where does the image go as the flag moves closer?','Drag the flag past F. Is the image upright or inverted on either side?'],
+ buoyancy:['物块露出水面时，浮力怎么变？','把木块往水里按，松手。它露出水面时，哪支箭头开始变短？','How does buoyancy change as the block emerges?','Push the block under water and let go. Which arrow shrinks as the block emerges?'],
+ pressure:['探头下沉 1 m，压强增加多少？','把探头从 2 m 拖到 3 m，再从 3 m 拖到 4 m，比较两次表压的变化。','How much does pressure rise per metre?','Drag the probe from 2 to 3 m, then from 3 to 4 m. Compare the two changes in gauge pressure.'],
+ heat:['两杯水最后会停在几度？','上下拖动温度计旁的蓝色三角，松手后看两边的水温怎么变。','What temperature will the two samples reach?','Drag a blue triangle to set the starting temperature. Release it and watch both readings.'],
+ phase:['一直在加热，温度怎么停住了？','让曲线停在第一段水平线上。冰和水的总质量没变，变的是哪一部分？','Why does the temperature stop rising?','Pause on the first plateau. The total mass stays the same. What is changing inside the beaker?'],
+ gas:['体积减半，气压会变成多少？','温度不变，拖活塞把气体从 6 L 压到 3 L。','What happens to pressure if the volume halves?','Keep the temperature fixed. Drag the piston from 6 L to 3 L.'],
+ force:['推力多大，箱子才会动？','从 0 N 慢慢加力。先看哪两支箭头一样长，再看它们从哪一刻开始不同。','Why can the box stay still when pushed?','Start at 0 N. Increase the push and watch when the two horizontal arrows stop matching.'],
+ motion:['小车掉头时，加速度也变成 0 了吗？','让小车先向左开。等速度曲线碰到横轴，看看车在哪里。','Is acceleration zero when the cart turns?','Start the cart moving left. Where is it when the velocity curve crosses the axis?'],
+ projectile:['球飞到最高点，速度就没了吗？','斜着抛一次，停在最高点。比较水平和竖直两个方向的速度。','Does the ball stop at the top?','Launch at an angle and pause at the highest point. Compare the horizontal and vertical velocities.'],
+ incline:['坡要多陡，木块才会开始下滑？','把坡放缓，再一点点抬高。留意木块刚开始滑动时的角度。','How steep must the ramp be for the block to slide?','Start at a shallow angle. Raise the ramp and watch for the first sign of sliding.'],
+ spring:['弹簧回到原长，木块怎么还在动？','把木块拉开再松手。它经过 0 时，看下方哪种能量占满了整条。','Why does the block pass the rest position?','Pull the block and let go. As it crosses 0, which form of energy fills the bar?'],
+ pendulum:['摆长翻倍，周期也会翻倍吗？','把摆球拉开再松手。摆角不变，比较 1 m 和 2 m 两种摆长。','Does doubling the length double the period?','Drag and release the bob. Use the same angle with a 1 m string and a 2 m string.'],
+ collision:['两车撞上后，还会分开吗？','把恢复系数拨到 0，重播一次。再调到 1，对比碰撞后的速度。','Will the carts separate after impact?','Replay with restitution set to 0, then to 1. Compare the velocities after contact.'],
+ lever:['把左边的砝码挪到哪里，杆才平衡？','拖动左边的砝码。先看两端各有多重，再看它们离支点多远。','Where should the left weight go to balance the beam?','Drag the left weight. Compare the two masses and their distances from the pivot.'],
+ pulley:['两边一样重，绳子还有拉力吗？','让左侧质量和右侧相同。两边都不动时，看绳子对重物施加的力。','Is the string still taut when the masses match?','Set the left mass equal to the right one. Check the tension when both masses stay still.'],
+ circular:['速率没变，为什么还有加速度？','沿圆周走过 ¼ 圈，比较前后两次速度箭头的长度和方向。','How can speed stay constant while velocity changes?','Look a quarter turn ahead. Compare the length and direction of the velocity arrows.'],
+ orbit:['轨道抬高，卫星绕一圈要多久？','把轨道升高，比较一圈的时间。图会缩放，地球的实际大小没有变。','How long is a lap in a higher orbit?','Raise the orbit and compare periods. The view rescales while Earth stays the same size.'],
+ field:['试探电荷换个符号，电场会掉头吗？','把 q 从 +1 nC 调到 −1 nC。看 E 和 F 里哪支箭头反了向。','Will changing the test charge reverse the field?','Change q from +1 nC to −1 nC. Which arrow turns around, E or F?'],
+ magnetic:['磁场反向，质子会往哪边弯？','让磁场从 +1 mT 经过 0，再调到 −1 mT。对照三条轨迹。','Which way does a proton turn if the field reverses?','Compare the paths at +1 mT, 0 and −1 mT.'],
+ induction:['磁场最强的时候，电流也最大吗？','等磁通量 Φ 的曲线走到峰顶，对照同一时刻的感应电动势。','Is the current largest when the field is strongest?','Pause at a peak of magnetic flux Φ. Find the induced emf at that same instant.'],
+ photoelectric:['光子越多，就越容易打出电子吗？','把波长调到截止波长以上，再增加光子通量。观察金属表面。','Can more photons always release electrons?','Go beyond the cutoff wavelength, then increase the photon flux and watch the surface.']
+} as const
+export type ExperimentName = keyof typeof labels

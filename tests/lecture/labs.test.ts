@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest'
+import { renderToString } from 'katex'
+import { modelLine } from '../../src/host/lecture/physics.js'
+import { checkModel, experimentFacts, modelOf, settings, studies, stopTime, tuned } from '../../src/model/lecture/physics/registry.js'
+import { matches } from '../../src/model/lecture/physics/choose.js'
+import { moments } from '../../src/model/lecture/physics/moments.js'
+import { comparePosition, predictionFits, scaleOf } from '../../src/model/lecture/physics/prediction.js'
+import { checkSteps } from '../../src/model/lecture/check.js'
+import { StepSchema } from '../../src/model/lecture/schema.js'
+import type { PhysicsAction } from '../../src/model/lecture/types.js'
+import { lesson, topics } from '../../tools/lessons/labs/cases.js'
+
+describe('离线试讲、本地模型、导师回执', () => {
+  it.each(Object.keys(topics))('%s 一套题、一套数、同一个终点', name => {
+    const spec = modelOf(name)!, study = studies[name]!
+    expect(modelLine(name)).toContain(study.whyEn)
+    expect(matches(spec.title)).toContain(name)
+    expect(matches(spec.en)).toContain(name)
+    expect(study.source).toBeTruthy()
+    for (const formula of study.tex) expect(renderToString(formula, {throwOnError:true})).toContain('katex')
+    for (const zh of [true,false]) {
+      const {steps} = lesson(name,zh)
+      const bad = checkSteps({steps,kind:'lesson',checkTex:()=>null,onBoard:new Map()})
+      expect(bad).toEqual([])
+      let action: PhysicsAction | undefined
+      for (const step of steps) {
+        const a=StepSchema.parse(step).do!
+        if (a.type==='physics') action=a
+        else if (a.type==='tune') action=tuned(action!,a)
+        else continue
+        expect(checkModel(action)).toEqual([])
+        const facts = experimentFacts(action)
+        expect(facts).not.toMatch(/NaN|Infinity|undefined/)
+        const p=settings(spec,action), t=stopTime(action,p,spec)
+        if (action.guess && study.forecast) {
+          const value=study.forecast.read(p,t)
+          expect(predictionFits(action,[value])).toBe(true)
+          expect(comparePosition(action,[value],zh?'zh':'en')).toMatchObject({close:true})
+          const scale=scaleOf(name,p)!
+          const miss=value>(scale.max+scale.min)/2?scale.min:scale.max
+          expect(comparePosition(action,[miss],zh?'zh':'en').text).toContain(study.forecast.explain(p,t,zh))
+          expect(predictionFits(action,[scale.max+1])).toBe(false)
+        }
+      }
+    }
+    for (const mode of ['min','initial','max'] as const) {
+      const p=Object.fromEntries(spec.controls.map(c=>[c.key,c[mode]]))
+      const end=spec.duration(p), marks=moments(name,p,end), pair=study.compare!(p)
+      expect(end).toBeGreaterThan(0)
+      expect(spec.controls.filter(c=>pair[c.key]!==p[c.key])).toHaveLength(1)
+      expect(checkModel({type:'physics',id:'try',model:name,params:Object.entries(pair).map(([key,value])=>({key,value}))})).toEqual([])
+      for(const t of [0,end/2,...marks.map(m=>m.t),end]) {
+        expect(t).toBeGreaterThanOrEqual(0)
+        expect(t).toBeLessThanOrEqual(end+1e-8)
+        for(const line of study.traces??[]) expect(Number.isFinite(line.read(p,t))).toBe(true)
+        const sample=spec.sample(p,t,true)
+        spec.sample(pair,0,false)
+        expect(sample).toEqual(spec.sample(p,t,true))
+      }
+    }
+  })
+})

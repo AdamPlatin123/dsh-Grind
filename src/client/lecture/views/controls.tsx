@@ -161,7 +161,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const meaning = words.find(({ word }) => word === picked)
   const tap = (word: string): void => { player.pause(); setPicked(word === picked ? null : word) }
   /** 已经从导师嘴里说出来过的那几个。没讲到的不提前露出来。 */
-  const met = words.filter(({ word }) => { const said = termPattern([word]); return said !== null && view.beats.some(({ segment, index }, i) => i <= view.active && said.test(segment.steps[index]?.say ?? '')) })
+  const met = words.filter(({ word }) => { const said = termPattern([word]); return said !== null && view.beats.some(({ segment, index }, i) => i <= view.active && !player.heldAt(i) && said.test(segment.steps[index]?.say ?? '')) })
   const asking = phase === 'interrupted'
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
@@ -194,8 +194,10 @@ export function Controls(props: ControlsProps): ReactNode {
       </>
     )
   }
+  const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
+  const guide = props.locale === 'zh' ? '看橙色标记和物体的位置。' : 'Compare your orange mark with the object.'
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : view.caption
+    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
 
   return (
     <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>
@@ -204,6 +206,7 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
           {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
+          {!asking && <p className="dt2-lab-trying" role="status">{props.locale === 'zh' ? '正在用你调的条件。点「回到板书」就能恢复原题。' : 'Trying your settings. Restore the lesson to see the original setup.'}</p>}
           <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} />
             : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}</p>
         </div>

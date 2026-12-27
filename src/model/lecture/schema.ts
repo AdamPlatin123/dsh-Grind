@@ -1,4 +1,5 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
+import { modelOf } from './physics/registry.js'
 import { z } from 'zod'
 import { PART_ID } from '../book/article.js'
 import { BOOK_ID, MAX_PAGES } from '../book/types.js'
@@ -11,6 +12,11 @@ import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
+const Experiment = {
+  focus: Id.optional(),
+  params: z.array(z.strictObject({ key: Id, value: z.number() })).min(1).max(6).optional(),
+  at: z.union([z.number().nonnegative(), Id]).optional(),
+}
 const Label = z.string().trim().min(1).max(40)
 const Value = z.string().trim().max(24)
 /** 轴的名字和单位。 */
@@ -90,6 +96,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('clip'), id: Id, book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]').optional(), part: z.string().regex(PART_ID, 'must be the id of a figure, table or formula in [Course State], such as "f1", "t2" or "e3"').optional(), page: z.number().int().min(1).max(MAX_PAGES).optional(), from: z.string().trim().min(1).max(160).optional(), to: z.string().trim().min(1).max(160).optional(), label: z.string().trim().max(80).optional(), cuts: Cuts.optional() }),
   z.strictObject({ type: z.literal('molecule'), id: Id, formula: z.enum(['H2O', 'CO2', 'H2S', 'SO2', 'NO2', 'O3']), show: Show.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
+  z.strictObject({ type: z.literal('physics'), id: Id, model: Id.refine(k => !!modelOf(k), 'Choose a demonstration available for this topic'), guess: Invite.optional(), ...Experiment }),
+  z.strictObject({ type: z.literal('tune'), target: Id, ...Experiment }),
   z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),
   z.strictObject({ type: z.literal('scene'), id: Id, parts: z.array(PartSchema).min(1).max(MOST_PARTS), label: Label.optional() }),

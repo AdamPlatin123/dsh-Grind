@@ -1,0 +1,17 @@
+import type { TrialFrame } from '../../../model/lecture/types.js'
+
+/** 只随主动插话带上正看着的实验。不记录拖动历史，也不把 A 的数当成 B。 */
+export function visibleTrial(root: Element | null, circledAt?: string): TrialFrame | undefined {
+  if (!root) return
+  const pane = root.querySelector('.dt2-wb-board')?.getBoundingClientRect()
+  if (!pane) return
+  const visible = [...root.querySelectorAll<HTMLElement>('.dt2-lab[data-lesson=try]')].filter(el => {
+    const box = el.getBoundingClientRect()
+    const key = el.closest<HTMLElement>('[data-at]')?.dataset.at
+    return key && (!circledAt || key === circledAt) && box.width && box.bottom > pane.top && box.top < pane.bottom
+  })
+  if (visible.length !== 1) return
+  const el = visible[0]!, at = el.closest<HTMLElement>('[data-at]')!.dataset.at!
+  const setups = [...el.querySelectorAll<SVGElement>('svg[data-trial]')].map(e => JSON.parse(e.dataset.trial!) as TrialFrame['setups'][number])
+  if (setups.length) return { at, setups }
+}

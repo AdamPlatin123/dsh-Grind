@@ -32,7 +32,7 @@ export interface TalkInput {
 }
 
 /** 编号、种类这些字不是说给人听的。 */
-const NOT_WORDS = new Set(['type', 'id', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
+const NOT_WORDS = new Set(['type', 'id', 'model', 'key', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
 const wordsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(wordsIn)
   : typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inner]) => (NOT_WORDS.has(key) ? [] : wordsIn(inner))) : [])
 const textOf = ({ say, do: action }: Step): string => [say, ...wordsIn(action)].join('\n').replace(/\*\*/g, '')

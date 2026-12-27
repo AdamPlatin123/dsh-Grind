@@ -1,5 +1,6 @@
 /** 播放器的状态和对外的约定。规则在 `player.ts`。 */
 import type { GuessAction } from '../../model/lecture/guess.js'
+import { linesOf } from '../../model/lecture/said.js'
 import type { Sentence } from '../../model/lecture/said.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Action, Cursor, Guess, Segment } from '../../model/lecture/types.js'
@@ -24,6 +25,8 @@ export interface PlayerView {
   /** 正在讲（或刚讲完）的那一步。 */
   readonly active: number
   readonly caption: string
+  /** 差距和原因已经写在实验下方，字幕条不重复抄写。 */
+  readonly comparingMark?: boolean | undefined
   /** 下一段课已经备好。 */
   readonly hasNext: boolean
   /** 接下来是一份还没讲的回应：离开的时候导师回好了。 */
@@ -50,8 +53,29 @@ export interface PlayerHooks {
   readonly onVoiceFail?: () => void
 }
 
+/** 恢复断点时仍使用带比较结果的原句序号。 */
+export type PlayerLine = Sentence & { readonly comparingMark?: boolean }
+export function beatLines(beat: Beat, guess: Guess | undefined, verdict: PlayerHooks['verdict']): PlayerLine[] {
+  const response = guess ? verdict?.(beat.step.do as GuessAction, guess) ?? '' : ''
+  const comparison = linesOf(response).map(line => ({ ...line, comparingMark: beat.step.do?.type === 'physics' }))
+  return [...comparison, ...linesOf(beat.step.say)]
+}
+
 /** 被插话打断时停在哪。 */
-export interface Breakpoint { readonly key: string; readonly sentence: number; readonly finished: boolean; readonly phase: Phase }
+export interface Breakpoint {
+  readonly key: string
+  readonly sentence: number
+  readonly finished: boolean
+  readonly phase: Phase
+  readonly experiment: { elapsed: number; duration: number } | undefined
+}
+
+/** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
+export function breakpoint(beat: Beat | undefined, sentence: number, finished: boolean, phase: Phase, elapsed: number, duration: number): Breakpoint {
+  const action = beat?.step.do
+  const experiment = action?.type === 'physics' || action?.type === 'tune' ? { elapsed, duration } : undefined
+  return { key: beat?.key ?? '', sentence, finished, phase, experiment }
+}
 
 const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
 

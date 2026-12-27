@@ -51,7 +51,11 @@ export function Glass({ scroller, onStroke }: { readonly scroller: RefObject<HTM
       const { left, top } = el.getBoundingClientRect()
       ink.current?.setAttribute('d', inkPath(dots.map(({ x, y }) => ({ x: x - left, y: y - top }))))
     }
+    // 复述时允许抓住器材、播放或定格，空白和文字依然可以圈。普通插话保持整面冻结。
+    const trying = (event: Event) => el.hasAttribute('data-retell') && event.target instanceof Element &&
+      event.target.closest('.dt2-lab :is(.dt2-lab-drag,button,input,select,option,label)')
     const down = (event: PointerEvent): void => {
+      if (trying(event)) return
       const at = { x: event.clientX, y: event.clientY }
       if (event.button !== 0 || at.x - el.getBoundingClientRect().left > el.clientWidth) return
       event.preventDefault()
@@ -86,7 +90,7 @@ export function Glass({ scroller, onStroke }: { readonly scroller: RefObject<HTM
       if (event.type === 'pointercancel' || done.current(dots)) { dots = []; show() } else ink.current?.setAttribute('data-lost', '')
     }
     // 圈的时候，板上的按钮、链接和能拖的图都先不响应
-    const still = (event: Event): void => { event.preventDefault(); event.stopPropagation() }
+    const still = (event: Event): void => { if (trying(event)) return; event.preventDefault(); event.stopPropagation() }
     const on = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['click', still]] as unknown as [string, EventListener][]
     for (const [type, listener] of on) el.addEventListener(type, listener, true)
     return () => { for (const [type, listener] of on) el.removeEventListener(type, listener, true) }

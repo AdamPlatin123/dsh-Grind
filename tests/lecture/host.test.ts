@@ -67,6 +67,53 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
+  it('有实验能演却只画了框：手上没别的课听就先照讲、下一段再补，还有得听才退回一次', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const boxes = { type: 'diagram', id: 'flow', nodes: [{ id: 'a', label: '水', row: 0, col: 0 }, { id: 'b', label: '物体', row: 0, col: 1 }], edges: [{ from: 'a', to: 'b' }] }
+    const first = { kind: 'lesson', title: '浮力', steps: [{ say: '水对物体有浮力。', do: boxes }, ...Array.from({ length: 5 }, () => ({ say: '慢慢讲清楚这一句。'.repeat(20) }))] }
+    const result = await teach(first)
+    expect(result).toMatchObject({ ok: true, steps: 6, look: expect.stringMatching(/buoyancy.*next part/s) as string })
+    expect(result.readings).toBeUndefined()
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(first.steps)
+    const second = { kind: 'lesson', title: '浮力有多大', steps: [{ say: '再看水和物体。', do: { ...boxes, id: 'flow2' } }] }
+    await expect(teach(second)).rejects.toThrow(/buoyancy/)
+    expect(await teach(second)).toMatchObject({ ok: true })
+  })
+  it('同一个工具能讲物理和回答插话。用指定条件保存实验', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const boxes = { type: 'diagram', id: 'flow', nodes: [{ id: 'a', label: '水', row: 0, col: 0 }, { id: 'b', label: '物体', row: 0, col: 1 }], edges: [{ from: 'a', to: 'b' }] }
+    const first = { kind: 'lesson', title: '浮力', steps: [{ say: '水对物体有浮力。', do: boxes }] }
+    const steps = [{ say: '把木块按在水下。', do: { type: 'physics', id: 'block', model: 'buoyancy', at: 0 } },
+      { say: '一松手，木块就升起来。', do: { type: 'tune', target: 'block', at: 0.25 } }]
+    const run = await teach({ ...first, steps })
+    expect(run).toMatchObject({ ok: true, steps: 2 })
+    expect(run.readings).toEqual([expect.stringContaining('Buoyancy=9.8N'), expect.stringContaining('Buoyancy=7.47N')])
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: 's1', step: 0 } })
+    expect(await teach({ kind: 'answer', title: '换成更密的材料呢', steps: [{ say: '先换一种比水密的材料，看它沉下去。', do: { type: 'physics', id: 'sink', model: 'buoyancy', params: [{ key: 'density', value: 1400 }] } }] })).toMatchObject({ ok: true })
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    expect(store.need('sess-1').segments[1]?.steps[0]?.do).toMatchObject({ model: 'buoyancy', id: 'sink' })
+  })
+  it('插话时只把本课试到的两帧按原条件重算，不改讲稿，不信失效的题号或时间', async () => {
+    const { call, teach, woken, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const steps = [{ say: '把木块按在水下。', do: { type: 'physics', id: 'wood', model: 'buoyancy', at: 0 } }]
+    await teach({ kind: 'lesson', title: '浮力', steps })
+    const question = (at: string, time: number) => call('/question', {
+      sessionId: 'sess-1', text: '这两组怎么不一样？', trial: { at, setups: [
+        { time: 0, values: [600, 1030, 1, 10, -10] }, { time, values: [900, 790, 1, 10, -10] },
+      ] },
+    })
+    await question('s1:0', .01)
+    expect(woken.at(-1)).toMatch(/A · buoyancy.*Buoyancy=10.3N.*\nB · buoyancy.*Buoyancy=7.9N/)
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    await question('s2:0', .01)
+    expect(woken.at(-1)).not.toContain('Buoyancy=')
+    await question('s1:0', 120)
+    expect(woken.at(-1)).not.toContain('Buoyancy=')
+    expect((await call('/lab-art?key=../unknown')).status).toBe(404)
+  })
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()
     expect(registry.getAll(agent as never)).toEqual([])
@@ -131,6 +178,24 @@ describe('宿主端', () => {
     expect((await call('/question', { sessionId: 'nobody', text: '喂' })).status).toBe(404)
     await call('/start', start)
     expect((await call('/start', start)).status).toBe(409)
+  })
+  it('物理也走原来的 /guess：检查有符号的位置，只记一次，直接听仍记 null', async () => {
+    for (const guess of [[-6.5], null]) {
+      const { call, teach, woken } = await host()
+      await call('/start', start)
+      const result = await teach({ kind: 'lesson', title: '水里的物块', steps: [
+        { say: '从水下松手。', do: { type: 'write', id: 'data', text: '物块高 10 cm' } },
+        { say: '露出水面后浮力会变小。', do: { type: 'physics', id: 'tank', model: 'buoyancy', guess: '停稳后中心在哪儿？' } },
+        { say: '现在浮力和重力相等。', do: { type: 'tune', target: 'tank', focus: 'balance' } },
+      ] })
+      expect(result).toMatchObject({ ok: true })
+      const at = { sessionId: 'sess-1', segmentId: String(result.part), target: 'tank' }
+      const before = woken.length
+      for (const invalid of [[-18.1], [5.1], [0, 1]]) expect((await call('/guess', { ...at, guess: invalid })).status).toBe(400)
+      expect((await call('/guess', { ...at, guess })).body.view.segments[0]!.guesses).toEqual({ tank: guess })
+      expect((await call('/guess', { ...at, guess: [0] })).body.view.segments[0]!.guesses).toEqual({ tank: guess })
+      expect(woken).toHaveLength(before)
+    }
   })
   it('先猜的那一笔：对得上图才记，记过一次不再改，不为这个叫导师', async () => {
     const { call, teach, woken } = await host()
