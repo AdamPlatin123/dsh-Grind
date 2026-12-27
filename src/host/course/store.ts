@@ -10,14 +10,20 @@ import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.j
 import { forNewcomer, isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
 import { pilesOf, questionOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
+import { draftOf } from '../../model/book/pick.js'
 import { moved } from '../../model/book/sort.js'
 import { mergeSpans, within } from '../../model/book/types.js'
+import type { DraftBook } from '../../model/book/textbook.js'
 import type { CourseBook } from '../../model/book/types.js'
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
 import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 import { ROUTE_RULES } from '../../model/rules.js'
 
+import { searchFor } from '../textbooks/search.js'
+import type { Outcome } from '../textbooks/search.js'
+import { topics } from '../textbooks/topics.js'
+import { recommend, wantsBooks } from '../textbooks/catalog.js'
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
 
@@ -125,10 +131,12 @@ export class CourseStore {
     return lesson
   }
 
-  start(input: { sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined; books?: CourseBook[] | undefined; exam?: CourseExam | undefined }): Promise<CourseView> {
+  start(input: { textbooks?: boolean | undefined; sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined; books?: CourseBook[] | undefined; exam?: CourseExam | undefined }): Promise<CourseView> {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new CourseError('conflict', 'this conversation already has a course')
-      await this.domain.table('courses').put(input.sessionId, { v: 1, ...input, createdAt: new Date().toISOString(), rounds: [], lastLesson: 0 })
+      const { textbooks, ...rest } = input
+      const offer = textbooks && !input.books?.length && !input.exam && input.kind !== 'paper' && !input.source
+      await this.domain.table('courses').put(input.sessionId, { v: 1, ...rest, ...(offer ? { textbooks: { step: 'ask' as const } } : {}), createdAt: new Date().toISOString(), rounds: [], lastLesson: 0 })
       return this.need(input.sessionId)
     })
   }
@@ -136,12 +144,58 @@ export class CourseStore {
   #patch(sessionId: string, change: (view: CourseView) => Partial<Course>): Promise<CourseView> {
     return this.#write(async () => {
       const view = this.need(sessionId)
-      await this.domain.table('courses').put(sessionId, { ...view.course, ...change(view) })
+      const next = { ...view.course, ...change(view) }
+      if (next.textbooks?.step === 'ask' && next.basics && (next.rounds.length || isNewcomer(next)) &&
+          next.rounds.every(({ answers }) => answers) && wantsBooks(next)) next.textbooks = recommend(next)
+      await this.domain.table('courses').put(sessionId, next)
       return this.need(sessionId)
     })
   }
 
-  /* --------------------------------------------------------- 摸底 */
+  saveDraft(sessionId: string, draft: DraftBook[]): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course: { textbooks }, phase }) => {
+      if (phase !== 'textbooks' || !textbooks || textbooks.step === 'ask') throw new CourseError('conflict', 'the learner is not choosing books')
+      return { textbooks: { ...textbooks, draft } }
+    })
+  }
+
+  chooseBooks(sessionId: string, choice: 'own' | 'find' | 'use' | 'skip' | 'revise', books?: CourseBook[], topic?: string): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course, phase }) => {
+      if (choice === 'revise') {
+        const selection = course.textbooks
+        if (phase !== 'planning' || selection?.step !== 'use' || course.plan || !course.books) throw new CourseError('conflict', 'the selection is closed')
+        return { books: undefined, textbooks: { ...selection, step: selection.cards ? 'find' : 'own', draft: course.books.map(draftOf), read: undefined } }
+      }
+      if (phase !== 'textbooks' || !course.textbooks || course.books || course.exam || course.plan || course.confirmedAt) throw new CourseError('conflict', 'the learner is not choosing books')
+      if (choice === 'find' && !course.textbooks.topic && topic && Object.hasOwn(topics, topic)) return { textbooks: { ...recommend(course, topic), draft: course.textbooks.draft } }
+      if (choice === 'find' && !course.textbooks.cards) return { textbooks: { ...recommend(course), draft: course.textbooks.draft } }
+      if (choice === 'use' && !books?.length) throw new CourseError('invalid-input', 'choose chapters first')
+      return { textbooks: { ...course.textbooks, step: choice, draft: choice === 'own' || choice === 'find' ? course.textbooks.draft : undefined }, ...(choice === 'use' ? { books } : {}) }
+    })
+  }
+
+  /** 补书后的第一条路线必须先读过实页。记编号，不额外保存书中文字。 */
+  async recordReading(sessionId: string, id: string): Promise<void> {
+    const own = this.view(sessionId)?.course
+    if (own?.textbooks?.step !== 'use' || own.plan || own.textbooks.read?.includes(id)) return
+    await this.#patch(sessionId, ({ course }) => {
+      const selection = course.textbooks
+      if (selection?.step !== 'use' || course.plan || !course.books?.some((book) => book.id === id)) return {}
+      return { textbooks: { ...selection, read: [...new Set([...(selection.read ?? []), id])] } }
+    })
+  }
+
+  /** 请求之前先在磁盘记一笔，重复点击、重启都不重复扣搜索额度。 */
+  searchBooks(sessionId: string, result?: Outcome): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course, phase }) => {
+      const choice = course.textbooks
+      if (phase !== 'textbooks' || !choice || !searchFor(course) || choice.search !== (result ? 'pending' : undefined)) {
+        throw new CourseError('conflict', 'search already used or no longer needed')
+      }
+      if (!result) return { textbooks: { ...choice, search: 'pending' } }
+      return { textbooks: { ...choice, search: result.status, cards: [...choice.cards ?? [], ...result.books].slice(0, 3) } }
+    })
+  }
 
   setBasics(sessionId: string, basics: Told[], ways: { way?: string | undefined; learn?: string | undefined } = {}): Promise<CourseView> {
     return this.#patch(sessionId, ({ course }) => {
@@ -211,7 +265,8 @@ export class CourseStore {
 
   /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
   setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView> {
-    return this.#patch(sessionId, ({ course, asking, lessons: now }) => {
+    return this.#patch(sessionId, ({ course, asking, lessons: now, phase }) => {
+      if (phase === 'textbooks') throw new CourseError('conflict', 'the learner is choosing a textbook; stop and wait')
       if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
       if (course.exam && !course.exam.picked) throw new CourseError('conflict', 'the learner has not chosen what to review yet; stop and wait')
       const started = new Set(now.flatMap(({ id, started: begun }) => (begun ? [id] : [])))
@@ -221,7 +276,14 @@ export class CourseStore {
       if (kept.length + lessons.length > MAX_LESSONS) throw new CourseError('invalid-input', `at most ${MAX_LESSONS} lessons in all`)
       const loose = adding ? -1 : lessons.findIndex(({ unit }) => !unit)
       if (kept.length + lessons.length > UNIT_FREE && loose >= 0) throw new CourseError('invalid-input', `lesson ${loose + 1} has no unit. With more than ${UNIT_FREE} lessons, group them: give every lesson the name of its unit`)
+      if (course.textbooks?.step === 'use' && !adding && lessons.some((lesson) => lesson.kind !== 'test' && !lesson.pages)) {
+        throw new CourseError('invalid-input', 'give the selected sheets in "pages" for each lesson')
+      }
       checkPages(course.books, lessons, adding || course.exam !== undefined || course.books?.some(({ article }) => article) === true)
+      if (!course.plan && course.textbooks?.step === 'use') {
+        const missing = course.books?.find(({ id }) => !course.textbooks?.read?.includes(id))
+        if (missing) throw new CourseError('conflict', 'Read the chosen pages with book_read first. No readable text or image yet for ' + missing.id)
+      }
       checkTopics(course.exam, lessons, kept)
       let last = course.lastLesson
       const rev = (course.plan?.rev ?? 0) + 1

@@ -14,7 +14,7 @@ import type { Row } from './split.js'
 import type { BookPage, PageLine } from './types.js'
 
 /** 比这厚的不拆：多半是一本书。 */
-const MOST_PAGES = 260
+export const MOST_PAGES = 260
 const MOST_PARTS = 80
 /** 公式和它的编号至少离这么开。 */
 const GAP = 0.022

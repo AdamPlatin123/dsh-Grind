@@ -21,7 +21,11 @@ export function idFor(text: string): string {
 function renamed(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(renamed)
   if (!isFields(value)) return value
-  const out: Fields = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, NAMES.has(key) && typeof inner === 'string' ? idFor(inner) : renamed(inner)]))
+  const out: Fields = Object.fromEntries(Object.entries(value).map(([key, inner]) => {
+    // 剪论文时 from 和 to 是原文里的起止短句，必须原样查找。
+    const quote = value['type'] === 'clip' && (key === 'from' || key === 'to')
+    return [key, !quote && NAMES.has(key) && typeof inner === 'string' ? idFor(inner) : renamed(inner)]
+  }))
   // 箭头没有另写标签时，画面上写的就是它的名字
   const { name, label } = value
   return typeof name === 'string' && name.trim() !== out['name'] && label === undefined ? { ...out, label: name.trim().slice(0, 40) } : out

@@ -4,6 +4,7 @@
  * 单独打成 `lib/book-reader.js`，在自己的线程里跑（`read.ts` 开它）：书再厚也不卡住 DSH；
  * 文件是别处来的，读坏了只坏这一个线程。PDF 里带的程序一概不跑。
  */
+import { flushCompileCache } from 'node:module'
 import { parentPort, workerData } from 'node:worker_threads'
 
 import './bare-dom.js'
@@ -13,11 +14,11 @@ import 'pdfjs-dist/legacy/build/pdf.worker.mjs'
 
 import { linesOf } from '../../model/book/lines.js'
 import type { Mark } from '../../model/book/outline.js'
-import { MAX_PAGES } from '../../model/book/types.js'
 import type { BookPage } from '../../model/book/types.js'
 import { pastedOn, plateOf, scanned } from './plate.js'
 import type { Drawing, Matrix, Picture } from './plate.js'
-import type { BookTrouble, Drawn, ReadReply, ReadTask } from './read.js'
+import { Ranges } from './ranges.js'
+import type { BookTrouble, Drawn, Progress, ReadReply, ReadTask } from './read.js'
 
 type Outline = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>
 
@@ -56,7 +57,12 @@ const TROUBLES: Readonly<Record<string, BookTrouble>> = { PasswordException: 'lo
 /** 再大的图就不是一页纸了。A4 按 600 的密度扫是三千五百万个点。 */
 const MOST_PIXELS = 60_000_000
 /** `strict`：有一样没弄明白就算没成，不悄悄跳过去。 */
-const open = ({ data, cmaps, wasm }: ReadTask, strict = false): Promise<PDFDocumentProxy> => getDocument({ data, stopAtErrors: strict, cMapUrl: cmaps, cMapPacked: true, wasmUrl: wasm, maxImageSize: MOST_PIXELS, disableFontFace: true, useSystemFonts: false, verbosity: VerbosityLevel.ERRORS }).promise
+// 只缓存程序代码。先交给 Node 落盘，随后才打开教材，线程中断也不影响下一批。
+try { flushCompileCache() } catch { /* 不影响读书 */ }
+const task: ReadTask = workerData ?? await new Promise<ReadTask>((resolve) => parentPort!.once('message', resolve))
+const range = task.file ? new Ranges(task.file) : undefined
+const input = range ? { range, rangeChunkSize: range.block, disableAutoFetch: true, disableStream: true } : { data: task.data! }
+const open = ({ cmaps, wasm }: ReadTask, strict = false): Promise<PDFDocumentProxy> => getDocument({ ...input, stopAtErrors: strict, cMapUrl: cmaps, cMapPacked: true, wasmUrl: wasm, maxImageSize: MOST_PIXELS, disableFontFace: true, useSystemFonts: false, verbosity: VerbosityLevel.ERRORS }).promise
 
 async function draw(task: ReadTask, { pages, long }: NonNullable<ReadTask['draw']>): Promise<Drawn | undefined> {
   const doc = await open(task, true).catch(() => undefined)
@@ -84,15 +90,34 @@ async function read(task: ReadTask): Promise<ReadReply> {
   try {
     doc = await open(task)
   } catch (error) { return { trouble: TROUBLES[(error as Error | null)?.name ?? ''] ?? 'unread' } }
-  if (doc.numPages > MAX_PAGES) return { trouble: 'too-long' }
+  if (!Number.isSafeInteger(doc.numPages) || doc.numPages < 1) return { trouble: 'broken' }
+  const total = doc.numPages
+  if (range && !task.sheets) parentPort?.postMessage({ opened: { pages: [], marks: [], labels: null, total } } satisfies Progress)
+  const marks = task.sheets ? [] : await doc.getOutline().then((outline) => marksOf(doc, outline)).catch(() => [])
+  const labels = task.sheets || total > 100_000 ? null : await doc.getPageLabels().catch(() => null)
   const pages: BookPage[] = []
-  for (let no = 1; no <= doc.numPages; no += 1) {
-    try { pages.push(await pageOf(doc, no)) } catch { pages.push({ w: 595, h: 842, lines: [] }) }
+  const reply = { pages, marks, labels, ...(range ? { total } : {}) }
+  // 有书签的书不必等全部读完才选章。短卷子、短论文和无书签的普通材料保留全文识别。
+  const separate = !!range && (!!task.sheets || total > (marks.length > 1 ? 40 : 100) || range.length >= 32 * 1024 ** 2)
+  const count = separate ? Math.min(marks.length > 1 ? 6 : 12, total) : total
+  const wanted = task.sheets ?? Array.from({ length: count }, (_, i) => i + 1)
+  if (range) parentPort?.postMessage({ opened: reply } satisfies Progress)
+  for (const no of wanted) {
+    try {
+      const page = await pageOf(doc, no)
+      pages.push(page)
+      if (range) parentPort?.postMessage({ page } satisfies Progress)
+    } catch {
+      if (range) return { ...reply, stopped: true }
+      pages.push({ w: 595, h: 842, lines: [] })
+    }
   }
-  const marks = await doc.getOutline().then((outline) => marksOf(doc, outline)).catch(() => [])
-  const labels = await doc.getPageLabels().catch(() => null)
-  return { pages, marks, labels }
+  return reply
 }
 
-const task = workerData as ReadTask
-void (task.draw ? draw(task, task.draw) : read(task)).then((reply) => { parentPort?.postMessage(reply) })
+void (task.draw ? draw(task, task.draw) : read(task)).then((reply) => {
+  range?.abort()
+  // 逐页传过的字不再整批复制。
+  if (range && reply && 'pages' in reply) parentPort?.postMessage({ finished: true, stopped: !!reply.stopped } satisfies Progress)
+  else parentPort?.postMessage(reply)
+})

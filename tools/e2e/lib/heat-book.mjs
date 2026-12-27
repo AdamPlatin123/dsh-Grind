@@ -18,27 +18,27 @@ const MORE = {
   '3.1': '<p>两边一样浓时，水照样来回跑，只是跑过去的和跑回来的一样多，所以看起来不动。</p>', '3.2': TABLE,
 }
 
-function html() {
+function html(name, chapters) {
   const toc = []
   const pages = []
-  for (const [chapter, parts] of CHAPTERS) {
+  for (const [chapter, parts] of chapters) {
     parts.forEach(([title, text], i) => {
       toc.push(`${i === 0 ? `<p class="toc"><b>${chapter}</b><i></i>${pages.length + 1}</p>` : ''}<p class="toc sub">${title}<i></i>${pages.length + 1}</p>`)
-      pages.push(`${i === 0 ? `<h1>${chapter}</h1>` : ''}<h2>${title}</h2><p>${text}</p>${MORE[title.slice(0, 3)]}`)
+      pages.push(`${i === 0 ? `<h1>${chapter}</h1>` : ''}<h2>${title}</h2><p>${text}</p>${chapters === CHAPTERS ? MORE[title.slice(0, 3)] : ''}`)
       pages.push(`<h3>练一练</h3><ol><li>用自己的话说说：${title.slice(4)}。</li><li>举一个生活里的例子，说明「${text.split('。')[0]}」。</li><li>和同桌互相讲一遍，看看哪里讲不下去。</li></ol>`)
     })
   }
   const page = (body, no) => `<section>${body}${no ? `<footer>${no}</footer>` : ''}</section>`
-  return `<!doctype html><html lang="zh"><meta charset="utf-8"><title>热学小课本</title><style>@page{size:176mm 250mm;margin:0}*{box-sizing:border-box}body{margin:0;font:16px/1.95 "Songti SC","Noto Serif CJK SC",serif;color:#222}section{position:relative;width:176mm;height:250mm;padding:22mm 20mm;break-after:page;overflow:hidden}h1,h2,h3{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}h1{font-size:27px}h2{font-size:20px;color:#1d4f91}h3{font-size:17px}svg{display:block;margin:auto}footer{position:absolute;bottom:12mm;left:0;right:0;text-align:center;font-size:13px}.eq{font:italic 24px "Times New Roman";text-align:center}.cap{text-align:center;font-size:13px;color:#555}table{border-collapse:collapse;margin:14px auto}td,th{border:1px solid #888;padding:6px 14px}.toc{display:flex;gap:8px;margin:6px 0}.toc i{flex:1;border-bottom:1px dotted #999}.sub{padding-left:2em}.cover{margin-top:62mm;text-align:center;font-size:40px}</style>
-${page('<h1 class="cover">热学小课本</h1><p style="text-align:center">自己编的，只用来试</p>')}
+  return `<!doctype html><html lang="zh"><meta charset="utf-8"><title>${name}</title><style>@page{size:176mm 250mm;margin:0}*{box-sizing:border-box}body{margin:0;font:16px/1.95 "Songti SC","Noto Serif CJK SC",serif;color:#222}section{position:relative;width:176mm;height:250mm;padding:22mm 20mm;break-after:page;overflow:hidden}h1,h2,h3{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}h1{font-size:27px}h2{font-size:20px;color:#1d4f91}h3{font-size:17px}svg{display:block;margin:auto}footer{position:absolute;bottom:12mm;left:0;right:0;text-align:center;font-size:13px}.eq{font:italic 24px "Times New Roman";text-align:center}.cap{text-align:center;font-size:13px;color:#555}table{border-collapse:collapse;margin:14px auto}td,th{border:1px solid #888;padding:6px 14px}.toc{display:flex;gap:8px;margin:6px 0}.toc i{flex:1;border-bottom:1px dotted #999}.sub{padding-left:2em}.cover{margin-top:62mm;text-align:center;font-size:40px}</style>
+${page(`<h1 class="cover">${name}</h1><p style="text-align:center">自己编的，只用来试</p>`)}
 ${page(`<h1>目录</h1>${toc.join('')}`)}
 ${pages.map((body, i) => page(body, i + 1)).join('\n')}</html>`
 }
 
 /** 在 `folder` 里做一本《热学小课本》，返回 PDF 的位置。 */
-export async function printBook(folder) {
+export async function printBook(folder, name = '热学小课本', chapters = CHAPTERS) {
   await mkdir(folder, { recursive: true })
-  const [source, out] = [join(folder, 'book.html'), join(folder, '热学小课本.pdf')]
-  await writeFile(source, html())
+  const [source, out] = [join(folder, 'book.html'), join(folder, `${name}.pdf`)]
+  await writeFile(source, html(name, chapters))
   return made(out, folder, '--generate-pdf-document-outline', '--no-pdf-header-footer', `--print-to-pdf=${out}`, pathToFileURL(source).href)
 }

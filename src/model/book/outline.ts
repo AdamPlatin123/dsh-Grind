@@ -34,11 +34,11 @@ function tocOf({ lines }: BookPage): { title: string; no: number }[] {
 }
 
 /** 照书自己的目录来。印的页码对不上第几张时用不了。 */
-function fromToc(pages: readonly BookPage[], shift: number | undefined): Mark[] {
+function fromToc(pages: readonly BookPage[], shift: number | undefined, total: number): Mark[] {
   if (shift === undefined) return []
   const rows = pages.slice(0, 40).flatMap(tocOf)
   const known = rows.filter(({ title }) => BIG.test(title) || SMALL.test(title))
-  return (known.length >= 2 ? known : rows).map(({ title, no }) => ({ title, page: no + shift, level: known.length >= 2 && !BIG.test(title) ? 2 : 1 })).filter(({ page }) => page <= pages.length)
+  return (known.length >= 2 ? known : rows).map(({ title, no }) => ({ title, page: no + shift, level: known.length >= 2 && !BIG.test(title) ? 2 : 1 })).filter(({ page }) => page <= total)
 }
 
 function fromText(pages: readonly BookPage[]): Mark[] {
@@ -89,18 +89,21 @@ function atTop(page: BookPage | undefined, title: string): boolean {
   return at < 0 || at <= 1
 }
 
-const MAX_CHAPTERS = 300
-export function chaptersOf(pages: readonly BookPage[], bookmarks: readonly Mark[], kind: BookKind, shift?: number): Chapter[] {
-  const usable = bookmarks.map((mark) => ({ ...mark, title: squeeze(mark.title).slice(0, 80) })).filter(({ title, page }) => title !== '' && !SKIP.test(title) && page >= 1 && page <= pages.length)
+export const MAX_CHAPTERS = 300
+/** 没有书签和目录时，分批取标题。文件末尾还没读过，就不能断言预览里的最后一章覆盖余下的页。 */
+export const headingsOf = (pages: readonly BookPage[], kind: BookKind): Mark[] => kind === 'slides' ? fromSlides(pages) : fromText(pages)
+
+export function chaptersOf(pages: readonly BookPage[], bookmarks: readonly Mark[], kind: BookKind, shift?: number, total = pages.length): Chapter[] {
+  const usable = bookmarks.map((mark) => ({ ...mark, title: squeeze(mark.title).slice(0, 80) })).filter(({ title, page }) => title !== '' && !SKIP.test(title) && page >= 1 && page <= total)
   // 幻灯片的书签会把重名的写成「（2）」，不如看每张最大的那行字
-  let marks = kind === 'slides' ? fromSlides(pages) : lift(usable)
-  if (marks.length < 2 && kind !== 'slides') marks = lift(fromToc(pages, shift))
-  if (marks.length < 2) marks = lift(kind === 'slides' ? usable : fromText(pages))
+  let marks = kind === 'slides' && pages.length === total ? fromSlides(pages) : lift(usable)
+  if (marks.length < 2 && kind !== 'slides') marks = lift(fromToc(pages, shift, total))
+  if (marks.length < 2 && pages.length === total) marks = lift(kind === 'slides' ? usable : fromText(pages))
   if (marks.length < 2) return []
   marks = [...marks].sort((a, b) => a.page - b.page).slice(0, MAX_CHAPTERS)
   const all = marks.map(({ title, page, level }, i): Chapter => {
     const next = marks.slice(i + 1).find((other) => other.level <= level)
-    const to = next === undefined ? pages.length : atTop(pages[next.page - 1], next.title) ? next.page - 1 : next.page
+    const to = next === undefined ? total : atTop(pages[next.page - 1], next.title) ? next.page - 1 : next.page
     return { title, level: level === 1 ? 1 : 2, from: page, to: Math.max(page, to) }
   })
   // 正文第 1 页之前的封面、书名，不当成一章

@@ -7,7 +7,7 @@
  */
 import { alignLines } from '../../model/book/align.js'
 import { inkRows } from '../../model/book/ink.js'
-import type { Book, ReadBy, Reader, Reading, ReadTrouble, ReadWays } from '../../model/book/types.js'
+import type { Book, ReadBy, Reader, Reading, ReadTrouble, ReadWays, Span } from '../../model/book/types.js'
 import type { Eyes } from './eyes.js'
 import { grayOf, turnedPng } from './png.js'
 import { scannedLines, tidy } from './scan.js'
@@ -33,9 +33,9 @@ export class Scans {
   async ways(): Promise<ReadWays> { return { ...await this.seer.choices(), draws: this.draws(), mac: this.eyes.ready() } }
 
   /** 学习者点了头：请 `by` 认第 `from` 张到第 `to` 张里还没认的。 */
-  async start(id: string, by: ReadBy, from: number, to: number): Promise<{ readonly book: Book; readonly now?: Reading | undefined } | undefined> {
+  async start(id: string, by: ReadBy, from: number, to: number, picks?: readonly Span[]): Promise<{ readonly book: Book; readonly now?: Reading | undefined } | undefined> {
     const book = await this.books.get(id)
-    const wanted = book?.scan?.todo.filter((no) => no >= from && no <= to) ?? []
+    const wanted = book?.scan?.todo.filter((no) => no >= from && no <= to && (!picks || picks.some(([a, b]) => no >= a && no <= b))) ?? []
     const job = this.#jobs.get(id)
     if (book && wanted.length > 0 && (!job || job.trouble !== undefined)) this.#jobs.set(id, { by, wanted, halt: new AbortController(), asked: 0, busy: false })
     return this.look(id)

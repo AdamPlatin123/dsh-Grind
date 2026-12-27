@@ -128,7 +128,7 @@ export function createCourseRegistry(
   const mine = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
   const tools = createCourseTools(store, mine, hintOf, books)
   const book = bookTool?.(mine)
-  /** 学习者带了资料，才给读资料的工具。开课时就定了，中途不会多出来。 */
+  /** 学习者带了资料，才给读资料的工具。排课前也能补书，每轮都查。 */
   const courseOf = (scope: ScopeKey): Course | undefined => store.view(String((scope as Agent).id))?.course
   const brought = (scope: ScopeKey): boolean => { const course = courseOf(scope); return course?.exam !== undefined || (course?.books?.length ?? 0) > 0 }
   const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [...tools.filter(({ name }) => name !== 'course_topics' || scope === undefined || courseOf(scope)?.exam !== undefined), ...(book && (scope === undefined || brought(scope)) ? [book] : [])] : [])

@@ -88,7 +88,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
   const { reply, loadFailed } = state
   const ours = state.sessionId === sessionId
   useEffect(() => { void loadCourse(sessionId) }, [sessionId, signal])
-  const running = reply?.tutorRunning === true
+  const running = reply?.tutorRunning === true || reply?.searching === true
   // 推送是主要途径，轮询只兜底：导师在忙时 3 秒一次，平时 15 秒一次
   useEffect(() => {
     const timer = setInterval(() => { void loadCourse(sessionId) }, running ? 3000 : 15_000)
@@ -101,7 +101,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (!view) return loadFailed ? <Hero topic="" title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void loadCourse(sessionId) }}>{copy.retry}</button></Hero> : <Opening say={copy.opening} />
     if (state.heading) return <Opening say={copy.opening} />
     if (view.phase === 'picking') return <Piles view={view} />
-    if (view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
+    if (view.phase === 'textbooks' || view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
     if (state.piles && view.course.exam?.topics) return <Piles view={view} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} foot={foot} />

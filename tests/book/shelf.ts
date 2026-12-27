@@ -33,7 +33,7 @@ export function fakeOffice(): Fake {
       ready: () => it.ready,
       draws: () => true,
       toPdf: async (_, id, kind) => { it.converted.push(kind); return Buffer.from(`%PDF-${id}`) },
-      draw: async (_, __, pages) => { it.drawn.push([...pages]); return new Map(pages.map((no) => [no, PNG])) },
+      draw: async (_, id, pages) => { it.drawn.push(id.split('-').slice(1).map(Number)); return new Map(pages.map((no) => [no, PNG])) },
     },
   }
   return it
@@ -41,3 +41,8 @@ export function fakeOffice(): Fake {
 export const readsAs = (reply: Partial<Extract<ReadReply, { pages: unknown }>> = {}) => async (): Promise<ReadReply> => ({ pages: PAGES, marks: MARKS, labels: null, ...reply })
 /** 先把书放进这个 DSH 的数据目录，插件起来以后就找得到。 */
 export const seed = (root: string, office = fakeOffice()): Promise<Book> => new Books(office.office, join(root, 'diagnostic-tutor', 'books'), readsAs()).add(PDF, '热学小课本.pdf')
+
+/** 假课本的字节不是 PDF，画图的替身也只向宿主交出拆好的页。 */
+export const cutForTest = async (_source: unknown, pages: readonly number[]) => ({
+  pngs: new Map<number, Uint8Array>(), rough: new Map<number, Uint8Array>(), rest: pages, pdf: Buffer.from('selected pages'),
+})

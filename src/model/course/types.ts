@@ -4,6 +4,7 @@
  * - 四种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂、读懂一篇论文。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
+import type { SelectionState } from '../book/textbook.js'
 import type { CourseExam } from '../book/exam.js'
 import type { CourseBook, LessonPages } from '../book/types.js'
 import type { Pause } from '../lecture/pauses.js'
@@ -19,7 +20,7 @@ export interface Told { question: string; answer: string | null }
 export interface Round {
   id: string
   askedAt: string
-  /** `newcomer`：一点没学过的人也答得上来的题，比如想用它做什么、用哪本教材。 */
+  /** `newcomer`：一点没学过的人也答得上来的题，比如想用它做什么、考哪份大纲。 */
   questions: { question: string; options: string[]; multi?: boolean | undefined; newcomer?: boolean | undefined }[]
   answers?: (string | null)[] | undefined
   answeredAt?: string | undefined
@@ -83,6 +84,7 @@ export interface Course {
   source?: CourseSource | undefined
   /** 学习者带来的教材和资料，和勾好的范围。 */
   books?: CourseBook[] | undefined
+  textbooks?: SelectionState | undefined
   /** 学习者带来的往年卷子，和按考点分好的题。 */
   exam?: CourseExam | undefined
   locale: Locale
@@ -136,6 +138,7 @@ export interface QuizView { no: number; createdAt: string; items: QuizItem[]; an
 export type CoursePhase =
   /** 还在问情况。 */
   | 'asking'
+  | 'textbooks'
   /** 往年卷子上的题按考点分好了，等学习者挑要复习哪几摞。 */
   | 'picking'
   /** 都答完了，等导师排课。 */

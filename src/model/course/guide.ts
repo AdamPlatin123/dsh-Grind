@@ -120,13 +120,16 @@ export function courseView({ course, quizzes, lectureOf, pastOf }: CourseFacts):
     : course.plan ? 'draft'
       // 带了往年卷子的，挑要复习哪几摞就是回答，不用再出题问
       : course.exam ? (!course.basics || !course.exam.topics || asking ? 'asking' : course.exam.picked ? 'planning' : 'picking')
-        : course.basics && (course.rounds.length > 0 || isNewcomer(course)) && !asking ? 'planning' : 'asking'
+        : course.basics && (course.rounds.length > 0 || isNewcomer(course)) && !asking
+          ? course.textbooks && !['skip', 'use'].includes(course.textbooks.step) ? 'textbooks' : 'planning'
+          : 'asking'
   return { course, phase, asking, lessons, next }
 }
 
 /** 导师下一步做什么。`lecture` 是正开着的那一节在白板上的进度，`ahead` 是要提前备第一段的那一节。 */
 export function courseHint(view: CourseView, lecture: LectureView | undefined, ahead?: string): string {
   const { course, phase, asking, lessons } = view
+  if (phase === 'textbooks') return 'Stop and wait. The learner is choosing a textbook. No recommended book has been supplied yet.'
   if (phase === 'picking') return 'Stop now and wait. The learner is looking at the topics and choosing what to review. Call course_topics again only if their latest message asks you to sort the questions differently.'
   if (phase === 'asking' && course.exam && !course.exam.picked) {
     return course.exam.topics ? 'Stop now and wait. The questions are sorted; the learner is still answering the standard questions.'
@@ -139,6 +142,8 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
       : `Stop now and wait. ${asking ? 'Your questions are on the learner\'s screen.' : 'The learner is still answering the standard questions.'}`
   }
   if (phase === 'planning') {
+    if (course.textbooks?.step === 'skip') return 'Call course_plan now from the answers. The learner chose to proceed without a book. Leave out pages.'
+    if (course.textbooks?.step === 'use') return 'Read the chosen chapters with book_read then call course_plan now. Give the selected sheets in pages for every lesson.'
     return `${course.rounds.length < MAX_ROUNDS && !isNewcomer(course) ? 'If one unclear answer would really change the route, call course_ask once more with 1 to 3 questions. Otherwise call' : 'Call'} course_plan now${course.books ? `, with the \`pages\` of the ${course.kind === 'paper' ? 'paper that each lesson is about' : 'learner\'s material that each lesson covers'}` : ''}${course.exam ? ', and with "exam": the ids of the chosen topics that each lesson covers' : ''}.`
   }
   if (phase === 'draft') return 'Stop now. The learner is reading the draft and will confirm it. Call course_plan again only if their latest message asks for a change; to add or split lessons, send only the new ones with "after" or "instead_of".'

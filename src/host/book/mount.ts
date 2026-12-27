@@ -1,4 +1,5 @@
 /** 把资料接到课程和白板上：哪门课带着哪几份、要用的页先读到手边、上板的书页写明是哪本书第几页。 */
+import { hostUploadBytes } from './upload.js'
 import type { Context } from '@deepseek-ai/cordis'
 
 import { clippingKey, partName } from '../../model/book/article.js'
@@ -20,6 +21,7 @@ import { hostSeer } from './seer.js'
 import { Books } from './shelf.js'
 
 export interface BookSide {
+  readonly uploadBytes?: () => number
   readonly books: Books
   readonly scans: Scans
   /** 导师翻得到的几份：课本勾了的那几张，卷子的每一张。 */
@@ -30,19 +32,23 @@ export interface BookSide {
 }
 export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
+  uploadBytes: () => hostUploadBytes(ctx as unknown as { get(name: string): unknown }),
   scans: new Scans(books, hostSeer(ctx), eyes, office.draws),
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
-  used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? [])].some((one) => one.id === id) }),
+  used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []), ...(course?.textbooks?.draft ?? [])].some((one) => one.id === id) }),
 })
 
-/** 开课时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */
+/** 开课和补书时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */
 export async function broughtBooks({ books }: BookSide, wanted: readonly { readonly id: string; readonly picks: readonly Readonly<Span>[]; readonly article?: true | undefined }[]): Promise<CourseBook[] | undefined> {
   const out: CourseBook[] = []
   for (const { id, picks, article: isArticle } of wanted) {
     const book = await books.get(id)
     const own = book && mergeSpans(picks).filter(([from]) => from <= book.pages).map(([from, to]): Span => [from, Math.min(to, book.pages)])
     if (!book || !own || own.length === 0) return undefined
+    if (book.index?.state === 'reading' && !isArticle && JSON.stringify(book.index.picks) !== JSON.stringify(own)) {
+      await books.progress(id, 'paused')
+    }
     const { name, kind, pages, shift, chapters } = book
     const read = isArticle ? await books.article(id) : undefined
     const article = read && { ...(read.found.title === undefined ? {} : { title: read.found.title }), parts: read.found.parts }

@@ -17,7 +17,7 @@ import { Scans } from '../../src/host/book/scans.js'
 import { noSeer } from '../../src/host/book/seer.js'
 import { Books, MAX_BYTES, typeOf } from '../../src/host/book/shelf.js'
 import type { Book } from '../../src/model/book/types.js'
-import { fakeOffice, line, MARKS, PAGES, PDF, PNG, readsAs, sheet } from './shelf.js'
+import { cutForTest, fakeOffice, line, MARKS, PAGES, PDF, PNG, readsAs, sheet } from './shelf.js'
 
 /** 装作硬盘满了：打开以后，写什么都写不进去。 */
 const disk = vi.hoisted(() => ({ full: false }))
@@ -88,7 +88,7 @@ describe('放进来', () => {
 
   it('一页只画一次，几处一起要也不重复', async () => {
     const fake = fakeOffice()
-    const books = new Books(fake.office, dir, readsAs())
+    const books = new Books(fake.office, dir, readsAs(), noEyes, cutForTest)
     const { id } = await books.add(PDF, 'a.pdf')
     await Promise.all([books.picture(id, 7), books.picture(id, 7), books.draw(id, [7, 8, 99])])
     expect(fake.drawn.flat().sort()).toEqual([7, 8])
@@ -100,7 +100,7 @@ describe('放进来', () => {
     const dpis: number[] = []
     const { office } = fakeOffice()
     const wide = { ...sheet(line(0.1, '横着的卷子，一行很长')), w: 842, h: 595 }
-    const books = new Books({ ...office, draw: (pdf, id, pages, dpi) => { dpis.push(dpi); return office.draw(pdf, id, pages, dpi) } }, dir, async (bytes) => ({ pages: [bytes.at(-1) === 49 ? wide : { ...wide, w: 595, h: 842 }], marks: [], labels: null }))
+    const books = new Books({ ...office, draw: (pdf, id, pages, dpi) => { dpis.push(dpi); return office.draw(pdf, id, pages, dpi) } }, dir, async (bytes) => ({ pages: [bytes.at(-1) === 49 ? wide : { ...wide, w: 595, h: 842 }], marks: [], labels: null }), noEyes, cutForTest)
     for (const no of [1, 2]) await books.picture((await books.add(Buffer.from(`%PDF-${no}`), 'a.pdf')).id, 1)
     expect(dpis).toEqual([150, 150])
   })
@@ -128,7 +128,7 @@ describe('放进来', () => {
 
 describe('接口', () => {
   const setup = (used = false) => {
-    const books = new Books(fakeOffice().office, dir, readsAs())
+    const books = new Books(fakeOffice().office, dir, readsAs(), noEyes, cutForTest)
     const handler = createBookHandler({ books, scans: new Scans(books, noSeer, noEyes, () => true), used: () => used })
     return async (path: string, body?: Buffer | object) => {
       const bytes = body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]
@@ -187,7 +187,7 @@ describe.skipIf(!process.env.CI && !existsSync(fileURLToPath(READER)))('真的�
     out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((from) => `${String(from).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
     return Buffer.from(out, 'latin1')
   }
-  const read = (bytes: Uint8Array) => readPdf(bytes, READER, new URL('../../lib/cmaps/', import.meta.url))
+  const read = (bytes: string | Uint8Array) => readPdf(bytes, READER, new URL('../../lib/cmaps/', import.meta.url))
 
   it('字、位置和书签都对；坏文件只说打不开，不会拖垮别的', async () => {
     const books = new Books(fakeOffice().office, dir, read)
