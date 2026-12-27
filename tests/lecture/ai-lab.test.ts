@@ -43,3 +43,23 @@ it('反传 · 损失对称，导数反号，有限差分交叉检查',()=>{
   expect(f(.79).dw).toBeCloseTo(-f(-.79).dw)
   expect(f(.79).dw).toBeCloseTo((f(.790001).loss-f(.789999).loss)/.000002)
 })
+
+import { models } from '../../src/model/lecture/labs/ai.js'
+import { modelLine } from '../../src/host/lecture/physics.js'
+it('梯度下降 · 起点在谷底时说清为什么不动，对比换成会动的起点；别处照旧只换学习率',()=>{
+  const lab=models.descent!,at=(start:number,rate:number)=>({start,rate})
+  for(const rate of [.01,.25,1.5,2.2]){
+    expect(new Set([0,1,2,6].map(t=>descent(at(0,rate),t).x))).toEqual(new Set([0]))
+    expect(lab.still!(at(0,rate))).toMatch(/start=3/)
+    expect(lab.feedback!(at(0,rate),3,true)).toMatch(/最低点.*都不动/)
+    const other=lab.study.compare!(at(0,rate))
+    expect(other).toEqual(at(3,rate))
+    expect(descent(other,6).x).not.toBe(3)
+  }
+  expect(lab.still!(at(.1,.25))).toBeUndefined()
+  expect(lab.feedback!(at(3,.5),1,true)).toBe('每更新 1 次，到 0 的距离就乘 0.5。')
+  expect(lab.study.compare!(at(3,1.5))).toEqual(at(3,2.2))
+  expect(lab.study.compare!(at(3,2.2))).toEqual(at(3,1.5))
+  expect(lab.study.primary).toBe('rate')
+  expect(modelLine('descent')).toMatch(/start=0 is already the minimum.*above 2 it runs away/)
+})

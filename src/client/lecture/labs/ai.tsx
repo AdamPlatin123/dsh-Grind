@@ -3,7 +3,7 @@ import type { SceneProps } from './paper.js'
 import { ink,blue,teal,warm,muted,faint,seq,poly,Tag,Pin,Guide,Drag,spot,MathLine,useMark,waitingForMark,PlaceOnAxis,Arrow } from './paper.js'
 import { clamp,fmt,tex } from '../../../model/lecture/labs/lab-kit.js'
 import { niceTop,digits } from '../../../model/lecture/physics/controls.js'
-import { gradientScale,soften,descent,attend,filterAt,chain } from '../../../model/lecture/labs/ai.js'
+import { gradientScale,atMinimum,soften,descent,attend,filterAt,chain } from '../../../model/lecture/labs/ai.js'
 
 function Gradient({p,t,zh,compact,counterpart}:SceneProps){
   const mark=useMark(),hidden=waitingForMark(mark),a=descent(p,t)
@@ -33,7 +33,9 @@ function Gradient({p,t,zh,compact,counterpart}:SceneProps){
       <Pin x={X(mine)} y={Y(mine)} id="idea" word={mark.describe(mine)} color={warm} outline r={8}/>
     </g>}
     {mark?.phase==='done'&&<circle data-answer="" cx={X(a.x)} cy={Y(a.x)} r={5} fill={blue}/>}
-    {!mark&&<Tag x={ox} y={base+62} color={teal} size={17}>{zh?'起点':'Start'} {fmt(p.start!)}　{zh?'学习率':'Rate'} {fmt(p.rate!)}</Tag>}
+    {!mark&&<Tag x={ox} y={base+62} color={teal} size={17}>{atMinimum(p)
+      ?zh?'起点 0 就在最低点，斜率是 0，不会动':'Start 0 is the minimum: slope 0, no movement'
+      :<>{zh?'起点':'Start'} {fmt(p.start!)}　{zh?'学习率':'Rate'} {fmt(p.rate!)}</>}</Tag>}
     <PlaceOnAxis x={28} y={39} width={w-56} height={base-12} zero={ox} unit={scale}/>
     <Drag cx={X(p.start!)} cy={Y(p.start!)} control="start" at="start" value={xx=>(xx-ox)/scale}/>
   </g>

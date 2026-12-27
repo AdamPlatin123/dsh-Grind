@@ -10,6 +10,8 @@ export interface LessonLab {
   hint: [string, string]
   given?: (p: Params, zh: boolean) => string
   feedback?: (p: Params, t: number, zh: boolean) => string
+  /** 这组条件下从头到尾停在原地时，写给导师的原因。画面照实演，不替他改数。 */
+  still?: (p: Params) => string | undefined
   art?: string[]
 }
 export type Collection = Record<string, LessonLab>

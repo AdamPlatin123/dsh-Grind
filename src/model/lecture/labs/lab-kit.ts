@@ -44,6 +44,7 @@ export type Definition = {
   forecast?:Forecast & {at:string;direct?:boolean}
   given?:LessonLab['given']
   feedback?:LessonLab['feedback']
+  still?:LessonLab['still']
   caption?:Text
   art?:string[]
   inline?:string[]
@@ -57,7 +58,7 @@ export function lab(o:Definition):LessonLab {
   const frame=o.frame??((p,t,zh)=>progress(t,duration(p),zh))
   return {
     cue:o.cue, hint:o.hint, moments:o.marks, ...(o.art?{art:o.art}:{}),
-    ...(o.given?{given:o.given}:{}), ...(o.feedback?{feedback:o.feedback}:{}),
+    ...(o.given?{given:o.given}:{}), ...(o.feedback?{feedback:o.feedback}:{}),...(o.still?{still:o.still}:{}),
     spec:{
       title:o.title[0], en:o.title[1],controls:o.controls,duration,speed:o.speed??1,...(o.sharedEnd?{sharedEnd:true}:{}),
       focuses:o.fields.map(row=>row[0]),...(q?{predictAt:q.at}:{}),

@@ -3,6 +3,7 @@ import type { LectureView, Step } from '../../model/lecture/types.js'
 import { moments } from '../../model/lecture/physics/moments.js'
 import { experimentFacts, modelOf, studies, settings, tuned } from '../../model/lecture/physics/registry.js'
 
+import { subjects } from '../../model/lecture/labs/catalog.js'
 import { selectModels } from '../../model/lecture/physics/choose.js'
 import type { PlanLesson } from '../../model/course/types.js'
 
@@ -22,6 +23,7 @@ export function modelLine(name: string): string {
   return [`${name} (${spec.en})`, study?.whyEn, study?.assumptionEn, controls.join(' '),
     spec.controls.some(c=>c.key==='field') && 'For teslas use fieldT instead of field (mT)',
     name === 'titration' && 'Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
+    name === 'descent' && 'start=0 is already the minimum, so nothing moves. Each update multiplies x by (1-rate): below 1 it closes in from one side, from 1 to 2 it crosses and still settles, above 2 it runs away. Below 0.05 six steps barely move. Pick the rates you ask them to try from these ranges, another loss has other thresholds',
     name === 'motion' && 'Constant acceleration continues past rest. For braking, stop at turn (v=0) when it lies inside the time window', stops.length && `at: ${stops.join('/')}`,
     focus.length && `focus: ${focus.join('/')}`, invitation && `guess: ${invitation}`].filter(Boolean).join(' · ')
 }
@@ -56,4 +58,27 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
     out.push(`step ${i + 1}, ${experiment.id}: ${experimentFacts(experiment)}`)
   })
   return out
+}
+
+// 本来就在讲「站在最低点不会动」，那就是对的。
+const SAID = /不动|不会动|不再动|停在|留在原|斜率.{0,4}(?:0|零)|does(?:n['’]t| not) move|stays? (?:put|there|at)|slope is (?:0|zero)/i
+
+/** 这一段的实验从头到尾停在原地，话里却没说为什么：给导师一句提醒。有一步动起来就不提。 */
+export function motionless(steps: readonly Step[], onBoard: ReadonlyMap<string, Element> = new Map()): string | undefined {
+  if (steps.some(({ say }) => SAID.test(say))) return
+  const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
+  const stuck = new Map<string, string>()
+  const moved = new Set<string>()
+  for (const { do: action } of steps) {
+    if (action?.type !== 'physics' && action?.type !== 'tune') continue
+    const prev = action.type === 'tune' ? models.get(action.target) : undefined
+    const experiment = action.type === 'physics' ? action : prev && tuned(prev, action)
+    const spec = experiment && modelOf(experiment.model)
+    if (!experiment || !spec) continue
+    models.set(experiment.id, experiment)
+    const why = subjects[experiment.model]?.still?.(settings(spec, experiment))
+    if (why) stuck.set(experiment.id, why)
+    else moved.add(experiment.id)
+  }
+  return [...stuck].find(([id]) => !moved.has(id))?.[1]
 }

@@ -18,6 +18,7 @@ import { ANSWER, LESSON, prepared } from './lesson.js'
 import { API_PREFIX, createHandler } from '../../src/host/lecture/http.js'
 import { Pictures } from '../../src/host/lecture/pictures.js'
 import { openLectureStore } from '../../src/host/lecture/store.js'
+import { motionless } from '../../src/host/lecture/physics.js'
 import { createRegistry, TOOL_NAME } from '../../src/host/lecture/tools.js'
 import { nextHint } from '../../src/model/lecture/guide.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
@@ -79,6 +80,24 @@ describe('宿主端', () => {
     const second = { kind: 'lesson', title: '浮力有多大', steps: [{ say: '再看水和物体。', do: { ...boxes, id: 'flow2' } }] }
     await expect(teach(second)).rejects.toThrow(/buoyancy/)
     expect(await teach(second)).toMatchObject({ ok: true })
+  })
+  it('梯度下降的小球放在谷底不动：手上没课听先照讲，还有得听才提醒一次；话里说明了、后来动起来了都不提', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '学习率' })
+    const ball = (id: string, from: number) => ({ type: 'physics', id, model: 'descent', params: [{ key: 'start', value: from }, { key: 'rate', value: 0.25 }] })
+    const part = (title: string, steps: unknown[]) => ({ kind: 'lesson', title, steps })
+    const long = Array.from({ length: 5 }, () => ({ say: '慢慢讲清楚这一句。'.repeat(20) }))
+    expect(await teach(part('学习率', [{ say: '看小球一步一步往下走。', do: ball('a', 0) }, ...long]))).toMatchObject({ ok: true, look: expect.stringMatching(/never moves.*start=3.*next part/s) as string })
+    // 接着上一段的实验只换学习率，还是不动，也要提醒
+    const retune = part('换个学习率', [{ say: '学习率大一点，步子就大一点。', do: { type: 'tune', target: 'a', params: [{ key: 'rate', value: 0.1 }] } }])
+    await expect(teach(retune)).rejects.toThrow(/start=0 is already the minimum/)
+    expect(await teach(retune)).toMatchObject({ ok: true })
+    const quiet = (steps: unknown[]) => motionless(steps as never)
+    expect(quiet([{ say: '看它走。', do: ball('b', 0) }])).toMatch(/never moves/)
+    expect(quiet([{ say: '站在最低点，斜率是 0，它就不动了。', do: ball('b', 0) }])).toBeUndefined()
+    expect(quiet([{ say: '先放在这里。', do: ball('c', 0) }, { say: '再从 3 出发，看它往下走。', do: { type: 'tune', target: 'c', params: [{ key: 'start', value: 3 }] } }])).toBeUndefined()
+    expect(quiet([{ say: '看它往下走。', do: ball('d', 3) }])).toBeUndefined()
+    expect(store.need('sess-1').segments[0]?.steps[0]?.do).toMatchObject({ params: [{ key: 'start', value: 0 }, { key: 'rate', value: 0.25 }] })
   })
   it('超出模型假设一次说全，照原数改用普通板书能继续，同一个坏实验也不反复退', async () => {
     const { call, teach, store } = await host()

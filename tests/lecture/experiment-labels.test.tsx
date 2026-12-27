@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { things } from '../../src/client/lecture/circle/spots.js'
+import { views } from '../../src/client/lecture/labs/ai.js'
 import { Flight } from '../../src/client/lecture/physics/flight.js'
 
 it('两次抛球叠在一张图里，能分别圈住 A 的虚线、A 的球和 B 的球', () => {
@@ -33,4 +34,15 @@ it('一条线由多段画成时，圈到线身和箭头都能按同一组坐标�
     ])
     expect(things(box, 'solid').map(({ key, name }) => [key, name])).toEqual([['A-target', '[A] B']])
   } finally { rect.mockRestore() }
+})
+
+it('梯度下降的起点放在谷底，图上直接写明不会动；放在别处写条件', () => {
+  const Scene = views.descent!
+  const shown = (start: number, zh: boolean) => renderToStaticMarkup(<svg>
+    <Scene name="descent" p={{ start, rate: 0.25 }} t={3} zh={zh} uid="g" compact />
+  </svg>).replace(/<[^>]+>/g, '|')
+  expect(shown(0, true)).toContain('起点 0 就在最低点，斜率是 0，不会动')
+  expect(shown(0, false)).toContain('no movement')
+  expect(shown(3, true)).not.toContain('不会动')
+  expect(shown(3, true)).toMatch(/学习率/)
 })

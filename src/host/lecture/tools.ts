@@ -27,7 +27,7 @@ import { createListenTool } from './listen-tool.js'
 import { mendAction } from './mend.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
-import { measurements } from './physics.js'
+import { measurements, motionless } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import { discardable } from './store.js'
 import type { LectureStore } from './store.js'
@@ -147,7 +147,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = tries === 0 ? omittedModel(args.title, args.steps, opening ? before.lecture.topic : '',
           [before.lecture.topic, ...(inCourse ? course.subject?.(board) ?? [] : [])]) : undefined
-        const bare = lab ? labHint(lab) : tries === 0 ? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
+        const bare = lab ? labHint(lab) : tries === 0 ? motionless(args.steps, onBoard) ?? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)

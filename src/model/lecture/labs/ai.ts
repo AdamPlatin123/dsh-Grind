@@ -23,6 +23,8 @@ export function descent(p:Params,t:number){
   const x=xs.at(-1)!
   return {step,xs,x,loss:.5*x*x}
 }
+/** 起点就在谷底：斜率是 0，学习率取多少都留在原地。 */
+export const atMinimum=(p:Params)=>p.start===0
 export function attend(p:Params,t:number){
   const step=Math.min(5,Math.floor(t+1e-8)),keys=[p.keyA!,p.keyB!,p.keyC!],values=[2,4,p.last!]
   const scores=keys.map(k=>k*p.query!),weights=probabilities(scores)
@@ -39,7 +41,9 @@ export const models: Collection={
       domain(ctl('rate','学习率','Learning rate',0,2.25,1.5,.05),0,5,'nonnegative constant learning rate for a six-step quadratic example'),
       domain(ctl('start','起点 x','Initial x',-4,4,3,.1),-100,100),
     ],
-    duration:6,compare:['rate',2.2,1.5],
+    // 起点在谷底时，换学习率看不出差别，另一组改从 3 出发。
+    duration:6,primary:'rate',compare:p=>atMinimum(p)?{...p,start:3}:{...p,rate:p.rate===2.2?1.5:2.2},
+    still:p=>atMinimum(p)?'the ball never moves here: start=0 is already the minimum of x²/2, the slope is 0 and every learning rate leaves it there. To show the steps, start it away from 0, for example start=3':undefined,
     fields:[['position','当前位置 x','Parameter x'],['loss','损失','Loss','',5],['step','已更新','Updates']],
     data:(p,t)=>{const v=descent(p,t);return [v.x,v.loss,v.step]},
     marks:(_,e)=>[stop('initial','起点','Initial',0),stop('first','第 1 步','Step 1',1),stop('twice','第 2 步','Step 2',2),stop('last','第 6 步','Step 6',e)],
@@ -50,7 +54,10 @@ export const models: Collection={
       explain:(p,_,zh)=>zh?`从 ${p.start} 减去学习率和斜率的乘积。这里的斜率刚好也是 ${p.start}。`:`Subtract the learning rate times the slope from ${p.start}. Here the slope equals the initial x.`},
     given:(p,zh)=>zh?`从 x = ${p.start} 开始，学习率取 ${p.rate}。`:`Start at x = ${p.start} with learning rate ${p.rate}.`,
     hint:['左右拖空心起点。比较每次更新后离 0 是更近还是更远。','Drag the open starting point. Compare the distance to zero after each update.'],
-    feedback:(p,t,zh)=>{const n=descent(p,t).step;return n===0?(zh?'从空心点出发。':'Begin at the open point.'):
+    feedback:(p,t,zh)=>{const n=descent(p,t).step
+      if(atMinimum(p))return zh?'0 就是最低点，斜率是 0，所以每次更新都不动。把空心点拖开再试。':'0 is the minimum. The slope is 0, so no update moves it. Drag the open point away and try again.'
+      if(p.rate===0)return zh?'学习率是 0，每次更新都不动。把它调大一点。':'With learning rate 0 no update moves it. Raise it a little.'
+      return n===0?(zh?'从空心点出发。':'Begin at the open point.'):
       zh?`每更新 1 次，到 0 的距离就乘 ${fmt(Math.abs(1-p.rate!))}。`:`Each update multiplies the distance to zero by ${fmt(Math.abs(1-p.rate!))}.`},
     note:['学习率超过 1 就会跨过 0。只有超过 2，非零起点才会越走越远。','Above 1 the steps cross zero. Above 2 a nonzero start moves farther away.'],
     math:[tex`L(x)=x^2/2,\quad L'(x)=x`,tex`x_{k+1}=x_k-\eta x_k=(1-\eta)x_k`],
