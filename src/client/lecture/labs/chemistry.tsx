@@ -122,18 +122,21 @@ function Titration({p,t,compact,zh}:SceneProps){
   const ts=[...seq(141).map(i=>i*t/140),v.tEq,...seq(10).flatMap(i=>[v.tEq-10**-i,v.tEq+10**-i])]
     .filter(s=>s>=0&&s<=t).sort((a,b)=>a-b)
   const tx=compact?9:32,ty=compact?71:39,sw=compact?105:124,sh=sw*431/248
-  const pipette=tx+sw*.349,tubeBottom=ty+sh*.59
-  const beaker=ty+sh*.936,liquid=sh*(.065+.19*(p.initial!+v.dose)/200)
+  const pipette=tx+sw*86/248,tubeBottom=ty+sh*.59
+  const beaker=ty+sh*404/431,liquid=sh*(.065+.19*(p.initial!+v.dose)/200)
   return <g>
     <g {...spot('apparatus',zh?`滴定管 · 已加 ${fmt(v.dose)} mL`:`Burette · ${fmt(v.dose)} mL`)}>
-      <path d={`M${tx+sw*.09} ${ty+3}v${sh*.95}m0 ${-sh*.8}h${sw*.25}`} stroke={ink} fill="none" strokeWidth={4}/>
-      <rect x={tx+3} y={ty+sh*.95} width={sw-6} height={sh*.045} rx={2} fill={teal}/>
-      <Skin name="chemistry/stand" x={tx} y={ty} w={sw} h={sh}/>
-      <path d={`M${pipette-6} ${ty-6}v${sh*.5}l6 7v${sh*.07}m0 ${-sh*.07}l6 -7v${-sh*.5}`} fill={paper} stroke={ink} strokeWidth={2}/>
+      <Skin name="chemistry/stand" x={tx} y={ty} w={sw} h={sh}>
+        <path d={`M${tx+sw*21/248} ${ty+3}v${sh*404/431}m0 ${-sh*336/431}h${sw*65/248}`} stroke="var(--lab-print)" fill="none" strokeWidth={4}/>
+        <rect x={tx+3} y={ty+sh*404/431} width={sw-6} height={sh*.045} rx={2} fill={teal}/>
+      </Skin>
+      <path d={`M${pipette-6} ${ty-6}v${sh*.5}l6 7v${sh*.07}m0 ${-sh*.07}l6 -7v${-sh*.5}`} fill={paper} stroke="var(--lab-print)" strokeWidth={2}/>
       <rect x={pipette-4.5} y={ty-4+sh*.47*t/6} width={9} height={sh*.47*(1-t/6)} fill={blue} opacity={.4}/>
       <path d={`M${pipette-10} ${tubeBottom-14}h20`} stroke={ink} strokeWidth={3}/>
       <rect x={pipette-22} y={beaker-liquid} width={44} height={liquid} fill={teal} fillOpacity={.23}/>
-      <path d={`M${pipette-23} ${beaker-sh*.3}v${sh*.3}h46v${-sh*.3}`} stroke={ink} strokeWidth={2} fill="none"/>
+      <path d={`M${pipette-23} ${beaker-sh*.3}v${sh*.3}h46v${-sh*.3}`} stroke="var(--lab-print)" strokeWidth={2} fill="none"/>
+      <path d={`M${pipette-18} ${beaker-sh*.27}v${sh*.15}m0 5v3`} stroke="#fff" strokeWidth={2.4} strokeLinecap="round" opacity=".88"/>
+      <path d={`M${pipette-26} ${beaker-sh*.3}h52`} stroke="var(--lab-print)" strokeWidth={2} strokeLinecap="round"/>
     </g>
     <path d={`M${ax} ${y0-11}V${base}H${right+8}`} fill="none" stroke={muted} strokeWidth={1.6}/>
     <Tag x={ax-14} y={24} size={17}>pH</Tag>
