@@ -2,6 +2,7 @@
 export const LAB_STYLES = `
 .dt2-lab {
   --lab-ink: var(--dt2-text); --lab-muted: var(--dt2-muted); --lab-paper: var(--dt2-raised);
+  --lab-print: #143283; --lab-sky: #c5dafd;
   --lab-line: color-mix(in srgb, var(--lab-muted) 32%, var(--lab-paper));
   --lab-blue: var(--dt2-accent-ink); --lab-accent: var(--dt2-teal); --lab-warm: var(--dt2-coral);
   --lab-green: var(--dt2-green-ink); --lab-amber: var(--dt2-amber-mark); --lab-ochre: var(--dt2-amber-ink);
@@ -9,6 +10,8 @@ export const LAB_STYLES = `
   container: dt2-lab / inline-size; width: 100%; max-width: 760px; min-width: 0;
   color: var(--lab-ink); margin: 0 auto; text-align: start; line-height: 1.5;
 }
+body[data-ds-dark-theme] .dt2-lab { --lab-print: #9abaff; --lab-sky: #314672; }
+body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness(1.08); }
 .dt2-lab header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dt2-lab header strong { font-size: 1.12em; margin-right: 0.65em; }
 .dt2-lab header small { display: inline-block; font-size: 0.92em; color: var(--lab-muted); }

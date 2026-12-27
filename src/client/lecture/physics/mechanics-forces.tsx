@@ -63,31 +63,32 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
 
 function Drum({ turn, size }: { turn: number; size: number }) {
   return <g transform={`scale(${size})`}>
-    <path d="M-53 -46H53M0 -46V0" stroke={ink} strokeWidth="4" />
+    <path d="M-53 -46H53M0 -46V0" stroke="var(--lab-print)" strokeWidth="4" />
     {many(11, i => <path key={i} d={`M${-51 + 9.5 * i} -48l7 -8`} stroke={muted} strokeWidth="1.6"/>)}
     <g transform={`rotate(${turn})`}>
-      <circle r="37" fill={wash} stroke={ink} strokeWidth="2.3"/>
-      <circle r="33.5" fill="none" stroke={line} strokeWidth="5.5"/>
-      <circle r="30" fill="none" stroke={muted} strokeWidth="1.5"/>
-      {many(6, i => <g key={i} transform={`rotate(${60 * i})`}>
-        <path d="M-3 0L-2 -29H2L3 0Z" fill={line} stroke={muted} strokeWidth="1.3" />
-      </g>)}
-      <Skin name="physics/wheel" x={-37} y={-37} w={74} h={74} />
+      <Skin name="physics/wheel" x={-38} y={-38} w={76} h={76}>
+        <circle r="37" fill={wash} stroke="var(--lab-print)" strokeWidth="2.3"/>
+        <circle r="33.5" fill="none" stroke={line} strokeWidth="5.5"/>
+        <circle r="30" fill="none" stroke={muted} strokeWidth="1.5"/>
+        {many(6, i => <g key={i} transform={`rotate(${60 * i})`}>
+          <path d="M-3 0L-2 -29H2L3 0Z" fill={line} stroke={muted} strokeWidth="1.3" />
+        </g>)}
+      </Skin>
       <circle cy="-26" r="4.4" fill={warm} stroke={paper} strokeWidth="1.6"/>
     </g>
-    <path d="M-5 -44H5L8 -1A8 8 0 0 1 -8 0Z" stroke={ink} fill={paper} strokeWidth="1.8" />
+    <path d="M-5 -44H5L8 -1A8 8 0 0 1 -8 0Z" stroke="var(--lab-print)" fill={paper} strokeWidth="1.8" />
     <circle r="4.5" fill={ink}/><circle r="1.8" fill={paper}/>
   </g>
 }
 
 function Weight({ name, color }: { name: string; color: string }) {
   return <g>
-    <path d="M-4 10V5A4 4 0 0 1 4 5V10" stroke={ink} fill="none" strokeWidth="2.2"/>
-    <path d="M-22 16Q-21 8 0 9Q22 8 22 16V42Q0 49 -22 42Z" fill={paper} stroke={ink} strokeWidth="2.3"/>
+    <path d="M-4 10V5A4 4 0 0 1 4 5V10" stroke="var(--lab-print)" fill="none" strokeWidth="2.2"/>
+    <path d="M-22 16Q-21 8 0 9Q22 8 22 16V42Q0 49 -22 42Z" fill={paper} stroke="var(--lab-print)" strokeWidth="2.3"/>
     <path d="M-21 15Q0 21 21 15V41Q0 47 -21 41Z" fill={color} opacity=".3"/>
     <path d="M-21 16Q0 21 21 16M-21 39Q0 45 21 39" fill="none" stroke={color} strokeWidth="1.65" />
     <path d="M-16 20V37" stroke="white" strokeWidth="3" opacity=".78"/>
-    <path d="M16 20V37" stroke={ink} strokeWidth="5" opacity=".16"/>
+    <path d="M16 20V37" stroke="var(--lab-print)" strokeWidth="5" opacity=".16"/>
     <text className="dt2-lab-bare" y="36" fontWeight="650" textAnchor="middle">{name}</text>
   </g>
 }
