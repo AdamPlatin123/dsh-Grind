@@ -17,13 +17,18 @@ function Peas({p,t,compact,zh}:SceneProps){
       <Tag x={x-24} y={y+(i+.5)*h+5} strong color={teal}>{a.b[i]}</Tag>
     </g>)}
     {a.grid.map((pair,i)=>{
-      const l=x+i%2*w,top=y+Math.floor(i/2)*h,cx=l+w/2,cy=top+h*.39,r=compact?30:23
+      const l=x+i%2*w,top=y+Math.floor(i/2)*h,cx=l+w/2,cy=top+h*.38,fh=compact?82:56,fw=fh*130/188
       const word=pair==='pp'?(zh?'白花':'white'):(zh?'紫花':'purple')
       return <g key={i}>
         <rect x={l} y={top} width={w} height={h} fill={i===a.n-1?blue:'none'} fillOpacity={.07} stroke={faint}/>
         {i<a.n&&<g {...spot('cell'+i,`${a.a[i%2]} × ${a.b[Math.floor(i/2)]} → ${pair} · ${word}`)}>
-          <ellipse cx={cx} cy={cy} rx={r*.63} ry={r*.6} fill={pair==='pp'?'#fff':'#946be3'} stroke="#293554" strokeWidth={1.5}/>
-          <Skin name={pair==='pp'?'biology/pea-white':'biology/pea-violet'} x={cx-r} y={cy-r*.92} w={2*r} h={1.84*r}/>
+          <Skin name={pair==='pp'?'biology/pea-white':'biology/pea-violet'} x={cx-fw/2} y={cy-fh/2} w={fw} h={fh}>
+            <g transform={`translate(${cx} ${cy}) scale(${fh/64})`} stroke="var(--lab-print)" strokeWidth={1.5}>
+              <path d="M-5 29Q1 13 -5 2M-3 20Q-18 21 -17 9Q-5 8 -3 20ZM-3 23Q3 11 14 13Q12 24 -3 23Z" fill="#bfe637"/>
+              <path d="M-5 5Q-26 -4 -17 -16Q-19 -28 -5 -27Q8 -35 14 -21Q26 -11 12 -6Q1 -2 -5 5Z" fill={pair==='pp'?'#fff':'#a965ee'}/>
+              <path d="M-16 0Q-8 -12 7 -7M-6 4Q-7 -4 -12 -10" fill="none"/>
+            </g>
+          </Skin>
           <Tag x={cx} y={top+h-12} size={17} strong>{pair} · {word}</Tag>
         </g>}
       </g>

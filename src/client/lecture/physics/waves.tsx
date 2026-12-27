@@ -24,7 +24,7 @@ function Rope({ start, end, height, name }: { name: string; start: number; end: 
   }
   return <g fill="none">
     <path d={d} stroke={ink} strokeWidth={11.5} opacity={0.08} transform="translate(0 2.6)" />
-    <path d={d} stroke={ink} strokeWidth={9.5} />
+    <path d={d} stroke="var(--lab-print)" strokeWidth={9.5} />
     <path {...spot('lab-rope', name, 'line')} d={d} stroke={blue} strokeWidth={7.2} />
     <path d={d} stroke={paper} strokeWidth={4.8} opacity={0.33} />
     <path d={twists.join('')} stroke={ink} strokeWidth={1.2} opacity={0.77} />
@@ -33,7 +33,7 @@ function Rope({ start, end, height, name }: { name: string; start: number; end: 
 }
 
 function Knot({ x, y, angle }: { x: number; y: number; angle: number }) {
-  return <g transform={`translate(${x} ${y})`} stroke={ink} strokeWidth={1.55}>
+  return <g transform={`translate(${x} ${y})`} stroke="var(--lab-print)" strokeWidth={1.55}>
     <path d="M-6 2 Q-8 11 -14 16 L-7 14 -5 18 1 4 Q4 13 12 18 L11 11 16 9 4 2Z" fill={warm} />
     <g transform={`rotate(${angle})`}>
       <path d="M-12 4 Q-15 -9 -6 -11 Q-1 -13 7 -10 Q14 -10 12 3 Q10 14 -1 10 Q-10 11 -12 4Z" fill={warm} />

@@ -12,7 +12,7 @@ function Thermometer({ x, base, scale, temp, start, side }: {
   const y = (v: number) => base - v * scale
   const last = y(100)
   return <g transform={`translate(${x} 0)`}>
-    <path d={`M-8 ${base - 2}V${last - 4}a8 8 0 1 1 16 0V${base - 2}a15 15 0 1 1-16 0Z`} fill={paper} stroke={ink} strokeWidth={2} />
+    <path d={`M-8 ${base - 2}V${last - 4}a8 8 0 1 1 16 0V${base - 2}a15 15 0 1 1-16 0Z`} fill={tint(blue, 10)} stroke="var(--lab-print)" strokeWidth={2} />
     <path d={`M0 ${base + 10}V${last - 4}`} stroke={tint(muted, 18)} strokeWidth={9} />
     {range(21).map(i => <path key={i} d={`M${side * 8} ${y(i * 5)}h${side * (i % 5 === 0 ? 12 : 6)}`} stroke={muted} strokeWidth={1.65} />)}
     <path d={`M0 ${base + 10}V${y(temp)}`} stroke={warm} strokeWidth={7.6} />

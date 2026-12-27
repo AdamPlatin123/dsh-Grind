@@ -33,24 +33,25 @@ function Block({ uid, x, y, w, h, wet, metal }: {
       </pattern>
     </defs>
     <rect y={3} x={2} width={w} height={h} rx={4} fill={ink} opacity=".13" />
-    <rect width={w} height={h} rx={3} fill={`url(#${uid}-face)`} />
-    {!metal && <rect width={w} height={h} rx={3} fill={`url(#${uid}-wood)`} opacity=".72" />}
-    {!metal && <g transform={`translate(${w - 8} 2)`}>
-      <path d={`M-1 0H6V${h - 4}H-1Z`} stroke={grain} strokeWidth={1} fill={tint(gold, 62)} />
-      {range(Math.floor((h - 6) / 7)).map(i => <path key={i} d={`M0 ${i * 7 + 6}l5-5`} stroke={grain} strokeWidth={1.25} opacity=".85" />)}
-    </g>}
-    {metal && <g>
-      <path d={`M4 ${h * .6}L${w * .55} 3h${w * .28}L4 ${h * .86}ZM${w * .55} ${h - 4}L${w - 4} ${h * .6}V${h * .7}L${w * .7} ${h - 4}Z`} fill={paper} opacity=".35" />
-      {[7, w - 7].map(a => [7, h - 7].map(b => <g key={a + '-' + b} transform={`translate(${a} ${b})`}>
-        <circle r={2.6} fill={paper} stroke={muted} strokeWidth={1.2} /><path d="M-1 1L1-1" stroke={ink} />
-      </g>))}
-    </g>}
-    <path d={`M2 ${h - 5}V3H${w - 5}`} fill="none" stroke={paper} strokeWidth={2.4} opacity=".72" />
-    <path d={`M4 ${h - 3}H${w - 3}V5`} fill="none" stroke={grain} strokeWidth={3.4} opacity=".65" />
-    <Skin name={metal ? 'physics/mass' : 'physics/block'} x={0} y={0} w={w} h={h} />
+    <Skin name={metal ? 'physics/mass' : 'physics/block'} x={0} y={0} w={w} h={h}>
+      <rect width={w} height={h} rx={3} fill={`url(#${uid}-face)`} />
+      {!metal && <rect width={w} height={h} rx={3} fill={`url(#${uid}-wood)`} opacity=".72" />}
+      {!metal && <g transform={`translate(${w - 8} 2)`}>
+        <path d={`M-1 0H6V${h - 4}H-1Z`} stroke={grain} strokeWidth={1} fill={tint(gold, 62)} />
+        {range(Math.floor((h - 6) / 7)).map(i => <path key={i} d={`M0 ${i * 7 + 6}l5-5`} stroke={grain} strokeWidth={1.25} opacity=".85" />)}
+      </g>}
+      {metal && <g>
+        <path d={`M4 ${h * .6}L${w * .55} 3h${w * .28}L4 ${h * .86}ZM${w * .55} ${h - 4}L${w - 4} ${h * .6}V${h * .7}L${w * .7} ${h - 4}Z`} fill={paper} opacity=".35" />
+        {[7, w - 7].map(a => [7, h - 7].map(b => <g key={a + '-' + b} transform={`translate(${a} ${b})`}>
+          <circle r={2.6} fill={paper} stroke={muted} strokeWidth={1.2} /><path d="M-1 1L1-1" stroke={ink} />
+        </g>))}
+      </g>}
+      <path d={`M2 ${h - 5}V3H${w - 5}`} fill="none" stroke={paper} strokeWidth={2.4} opacity=".72" />
+      <path d={`M4 ${h - 3}H${w - 3}V5`} fill="none" stroke={grain} strokeWidth={3.4} opacity=".65" />
+    </Skin>
     <rect y={h - wet} width={w} height={wet} fill={tint(teal, 80)} opacity=".26" />
     <rect y={h - wet} width={w} height={wet} fill={`url(#${uid}-wet)`} />
-    <rect width={w} height={h} rx={3} fill="none" stroke={ink} strokeWidth={2.4} />
+    <rect width={w} height={h} rx={3} fill="none" stroke="var(--lab-print)" strokeWidth={1.2} />
     {wet < h && <path d={`M-8 ${h - wet}h${w + 16}`} stroke={teal} strokeWidth={2.4} />}
   </g>
 }
