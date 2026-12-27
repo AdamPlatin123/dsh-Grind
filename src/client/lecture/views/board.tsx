@@ -375,7 +375,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                   {onHear && group.kind === 'lesson' && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-wb-hear" data-dt2-wb-hear={group.segmentId} aria-label={copy.hearAgain} title={copy.hearAgain} onClick={() => { setFollow(true); onHear(group.segmentId) }}><Icon name="refresh" size={16} /></button>}
                 </div>
               )}
-              {two ? rows.map(row) : items(covered ? [covered] : group.items, room)}
+              {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics')
+                // 量到宽度前、窄屏和先猜时沿用双栏里放图的那个节点。改排版不卸载实验，也不打乱单栏原有顺序。
+                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : group.items, room)}</div></div>]
+                : items(group.items, room)}
             </section>
             )
           })}
