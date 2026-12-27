@@ -65,9 +65,9 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
     const at = stopTime(next, p, spec)
     if (typeof next.at === 'string' && !Number.isFinite(at)) {
       const keys = moments(next.model, p, end).map((m) => m.key).join(', ')
-      return [`No such moment for these conditions. Use ${keys ? keys + ' or ' : ''}a time in seconds from 0 to ${end}`]
+      return [`No such moment for these conditions. Use ${keys ? keys + ' or ' : ''}a playback time in seconds from 0 to ${end}`]
     }
-    if (!Number.isFinite(at) || at < 0 || at > end) problems.push(`at is physical time, from 0 to ${end} s. Omit it to play the whole experiment`)
+    if (!Number.isFinite(at) || at < 0 || at > end) problems.push(`at is playback time, from 0 to ${end} s. Omit it to play the whole experiment`)
   }
   return problems
 }
