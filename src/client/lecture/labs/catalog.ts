@@ -5,6 +5,7 @@ import { views as ai } from './ai.js'
 import { views as biology } from './biology.js'
 import { views as chemistry } from './chemistry.js'
 import { views as computer } from './computer.js'
+import { views as economics } from './economics.js'
 import { views as math } from './math.js'
 import { views as statistics } from './statistics.js'
-export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...biology, ...chemistry, ...computer, ...math, ...statistics, }
+export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...biology, ...chemistry, ...computer, ...economics, ...math, ...statistics, }
