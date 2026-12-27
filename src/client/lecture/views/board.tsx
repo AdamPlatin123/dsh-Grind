@@ -262,7 +262,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
-      case 'physics': return <PhysicsCard item={item} player={player} playing={view.phase === 'playing'} frozen={!!onCircle || view.phase === 'interrupted'} />
+      case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!!onCircle || view.phase === 'interrupted'} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
@@ -305,7 +305,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
           {desk ? laid(desk) : groups.map((group, index) => {
             if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.beat} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
-            const two = split.has(group.segmentId) && group.items.length > 0
+            // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
+            const covered = group.items.find(i => i.kind === 'physics' && i.action.guess &&
+              (player.heldAt(i.beat) || (player.guessAt(i.beat) && (view.active === i.beat || player.parkedAt(i.beat)))))
+            const two = !covered && split.has(group.segmentId) && group.items.length > 0
             const main = hasMain(view.beats, group.segmentId)
             const both = width - inset - SPLIT_GAP
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
@@ -323,7 +326,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                   {ring && <button type="button" className="dt2-wb-caught" data-dt2-wb-act="look-back" title={copy.circleBack} onClick={() => lookBack(ring)}><Icon name="circle" size={15} /><span>{copy.circleGot} <Line text={ring.circled.words} /></span></button>}
                 </div>
               )}
-              {group.heading && (
+              {group.heading && !covered && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
                   <h2 className="dt2-wb-title"><span><Line text={group.title} /></span></h2>
@@ -332,7 +335,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
               )}
               {two ? (
                 <div className="dt2-wb-two" style={main ? { gridTemplateColumns: piles.pictures[0] === group.items[0] ? `${drawRoom}px minmax(0, 1fr)` : `minmax(0, 1fr) ${drawRoom}px` } : undefined}>{piles.pictures[0] === group.items[0] ? [pictures, notes] : [notes, pictures]}</div>
-              ) : items(group.items, room)}
+              ) : items(covered ? [covered] : group.items, room)}
             </section>
             )
           })}

@@ -16,7 +16,7 @@ export function moments(name: string, p: Params, end: number): Moment[] {
       return [when('crest', '结在波峰', 'At the crest', crest), when('quarter', '过平衡位置', 'Through zero', crest + 0.25 / f),
         when('trough', '结在波谷', 'At the trough', crest + 0.5 / f)]
     }
-    case 'buoyancy': return [release, when('early', '0.25 s', '0.25 s', 0.25), when('end', '5 s', '5 s', end)]
+    case 'buoyancy': return [release, when('early', '0.25 s', '0.25 s', 0.25), ...(end > 5 ? [when('five', '5 s', '5 s', 5)] : []), when('end', '稳定后', 'Settled', end)]
     case 'phase': {
       const { melt, thawed, boil } = phaseAt(p, 0)
       return [when('melting', '熔化一半', 'Half melted', (melt + thawed) / 2),

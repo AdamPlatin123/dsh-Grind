@@ -42,7 +42,7 @@ export function pausesOf({ lecture, segments }: LectureView): Pause[] {
       const guess = inviteOf(action) === undefined ? undefined : guesses[(action as GuessAction).id]
       if (!guess || nailed(action as GuessAction, guess)) return
       const at = stepKey(id, step)
-      found.set(at, { id: at, kind: 'guess', at, during: title, what: (action as GuessAction).label ?? title, said: verdictText(action as GuessAction, guess, lecture.locale), place: placeOf(at) })
+      found.set(at, { id: at, kind: 'guess', at, during: title, what: (action && 'label' in action && action.label) || title, said: verdictText(action as GuessAction, guess, lecture.locale), place: placeOf(at) })
     })
     // 是导师讲错了，不算学习者没懂
     if (kind !== 'answer' || correction || (!circled && !question)) continue

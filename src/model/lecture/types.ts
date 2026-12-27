@@ -92,10 +92,12 @@ export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; 
 /** 实验在说话时播到 at 指定的秒数或关键时刻，省略就演完整段。同一段里 tune 改条件或停在指定时刻。 */
 export interface PhysicsAction {
   type: 'physics'; id: string; model: string
+  /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */
+  guess?: string | undefined; focus?: string | undefined
   params?: { key: string; value: number }[] | undefined; at?: number | string | undefined
 }
 export interface TuneAction {
-  type: 'tune'; target: string
+  type: 'tune'; target: string; focus?: string | undefined
   params?: PhysicsAction['params']; at?: number | string | undefined
 }
 /** 动一动画好的活模型：分子用 `show`，电路用 `wiring`、`volts`、`out`，光线用 `angle`、`from`、`to`。没提到的照旧。 */

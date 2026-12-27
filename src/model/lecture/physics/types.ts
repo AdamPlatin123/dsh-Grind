@@ -21,6 +21,9 @@ export interface PhysicsSpec {
   title: string
   en: string
   controls: Control[]
+  /** 只有能让人先标出位置的实验才指定这个关键时刻。 */
+  predictAt?: string
+  focuses?: readonly string[]
   duration: (p: Params) => number
   loop?: boolean
   illustrative?: boolean
@@ -41,4 +44,6 @@ export interface SceneProps {
   compact?: boolean
   /** 定格时标出位置，播放中不让数字反复闪动。 */
   still?: boolean
+  /** 老师此刻正在讲的量。学生自己试时留空，恢复完整画面。 */
+  focus?: string | undefined
 }

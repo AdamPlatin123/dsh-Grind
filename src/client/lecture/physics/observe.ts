@@ -1,7 +1,7 @@
 import type { Metric, Params } from '../../../model/lecture/physics/types.js'
 import { decimal, reading } from '../../../model/lecture/physics/registry.js'
 import { knotPhase } from '../../../model/lecture/physics/waves.js'
-import { heatAt, phaseAt } from '../../../model/lecture/physics/fluids.js'
+import { buoyancyAt, heatAt, phaseAt } from '../../../model/lecture/physics/fluids.js'
 import { projectileAt, pulleyAt } from '../../../model/lecture/physics/mechanics.js'
 import { emission } from '../../../model/lecture/physics/extra.js'
 
@@ -23,11 +23,15 @@ export function observation(name: string, p: Params, t: number, metrics: Metric[
       return one(`绳结的竖直位移是 ${value(2)}，它还在 2 m 处。`, `The knot’s vertical displacement is ${value(2)}. Its horizontal position is still 2 m.`)
     }
     case 'buoyancy': {
-      if (p.density === p.fluid) return one(`密度相同，浮力和重力都是 ${value(2)}。松手后物块悬浮。`, `Equal densities. Both forces are ${value(2)} and the block stays suspended.`)
+      if (p.density === p.fluid) return one('两者密度相同。松手后两支箭头一直等长，物块留在原处。', 'Equal densities. The arrows stay the same length and the block stays put.')
       if (running) return p.density! > p.fluid!
         ? one('完全浸没时浮力仍小于重力。触底时再找一支向上的箭头。', 'Weight exceeds buoyancy even under water. Look for a new force at the bottom.')
-        : one('物块露出水面时，蓝色斜线覆盖的部分和浮力一起减小。', 'As the block emerges, the striped volume and the buoyant force decrease together.')
-      return one(`排开 ${value(0)} 液体，浮力是 ${value(1)}。重力是 ${value(2)}。`, `${value(0)} displaced. Buoyancy is ${value(1)} and weight is ${value(2)}.`)
+        : one('物块露出液面时，蓝色斜线覆盖的部分和浮力一起减小。', 'As the block emerges, the striped volume and the buoyant force decrease together.')
+      const s = buoyancyAt(p, t)
+      if (s.resting) return one('浮力托不住物块。网架补上了向上的支持力。', 'Buoyancy is too small. The grate supplies the remaining upward force.')
+      if (s.settled) return one('停稳时，两支箭头一样长。调大物块密度，看它会沉下去多少。', 'At rest the arrows match. Increase the block density. How much must be submerged?')
+      if (s.ratio === 1) return one('物块还全浸在液体里。看浮力和重力哪支箭头更长。', 'The whole block is submerged. Which is longer, buoyancy or weight?')
+      return one('物块还没停稳。露出液面的部分越多，浮力越小。', 'It is still settling. The more it emerges, the smaller the buoyant force.')
     }
     case 'pressure': return running
       ? one('看探头到液面的竖直距离。停在不同深度，比一比表压。', 'Watch the vertical depth. Compare the gauge readings at two stops.')
@@ -49,7 +53,12 @@ export function observation(name: string, p: Params, t: number, metrics: Metric[
     case 'motion': return running ? one('速度在横轴下方时，小车向左开。', 'Below the time axis the cart moves left.')
       : one(`小车走了 ${value(2)}，相对起点的位移是 ${value(0)}。`, `The cart travelled ${value(2)}. Its displacement is ${value(0)}.`)
     case 'projectile': {
-      const { vx, peak } = projectileAt(p, 0)
+      const { vx, peak, flight, vy } = projectileAt(p, t)
+      if (flight === 0) return one('球已经在地面上了。试试调高起点，或向上抛。', 'It starts on the ground. Raise the launch point or throw upwards.')
+      if (t < flight) return !vx
+        ? one('小球沿竖直线运动。留意相同时间内走过的距离。', 'The path is vertical. Compare distances over equal times.')
+        : vy > 0 ? one('小球还在上升。蓝箭头长度不变，向上的红箭头越来越短。', 'Still rising. The blue arrow stays the same length while the upward red arrow shrinks.')
+          : one('每两个点之间用时相同。看水平方向的间隔怎么变。', 'Each pair of dots spans the same time. Compare the horizontal gaps.')
       return one(`最高处离地 ${decimal(peak)} m，水平速度为 ${decimal(vx)} m/s。`, `At the peak, height is ${decimal(peak)} m and horizontal velocity is ${decimal(vx)} m/s.`)
     }
     case 'incline': return metrics[0]!.value === 0

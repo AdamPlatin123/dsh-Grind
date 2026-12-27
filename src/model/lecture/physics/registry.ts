@@ -16,19 +16,27 @@ export const settings = (spec: PhysicsSpec, action: PhysicsAction): Params =>
 /** 换条件就从头演。只给一个时间则沿用刚才的条件。 */
 export function tuned(action: PhysicsAction, step: TuneAction): PhysicsAction {
   const all = [...(action.params ?? []), ...(step.params ?? [])]
-  return { ...action, params: [...new Map(all.map((item) => [keyOf(item.key), item])).values()], at: step.at }
+  // 续讲只继承实验条件。上一句的邀请和重点到这里结束。
+  const keep = !step.params?.length && step.at === undefined
+  const at = keep ? action.at ?? (action.guess ? modelOf(action.model)?.predictAt : undefined) : step.at
+  return { type: 'physics', id: action.id, model: action.model, params: [...new Map(all.map((item) => [keyOf(item.key), item])).values()], at, focus: step.focus }
 }
 
 export function stopTime(action: PhysicsAction, p: Params, spec: PhysicsSpec): number {
   const end = spec.duration(p)
-  return typeof action.at === 'string' ? moments(action.model, p, end).find((m) => m.key === action.at)?.t ?? NaN : action.at ?? end
+  const at = action.at ?? (action.guess ? spec.predictAt : undefined)
+  return typeof at === 'string' ? moments(action.model, p, end).find((m) => m.key === at)?.t ?? NaN : at ?? end
 }
 
 export function checkModel(action: PhysicsAction, change?: TuneAction): string[] {
   const spec = modelOf(action.model)
   if (!spec) return [`unknown physics model, use one of ${Object.keys(MODELS).join(', ')}`]
-  if (change && !change.params?.length && change.at === undefined) return ['tune needs params or an instant in seconds (at)']
+  if (change && !change.params?.length && change.at === undefined && !change.focus) return ['tune needs params, focus or an instant in seconds (at)']
   const problems: string[] = []
+  const focus = (change ?? action).focus
+  if (focus !== undefined && !spec.focuses?.includes(focus)) {
+    problems.push(spec.focuses ? `Use focus: ${spec.focuses.join(', ')} for ${action.model}` : `Omit focus for ${action.model}`)
+  }
   const valid = new Set<string>()
   for (const item of (change ?? action).params ?? []) {
     const key = keyOf(item.key), value = item.value
@@ -44,7 +52,8 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
   if (spec.illustrative && next.at) return ['motion is illustrative here. Omit at or give 0 for the starting view']
   if (next.at !== undefined) {
     const p = settings(spec, next)
-    const end = spec.duration(p)
+    // 旧讲稿中 0–5 s 的任意时间仍可回看。没有指定时间时，浮沉按题设算到稳定。
+    const end = Math.max(spec.duration(p), next.model === 'buoyancy' && typeof next.at === 'number' ? 5 : 0)
     const at = stopTime(next, p, spec)
     if (typeof next.at === 'string' && !Number.isFinite(at)) {
       const keys = moments(next.model, p, end).map((m) => m.key).join(', ')

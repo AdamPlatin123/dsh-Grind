@@ -7,12 +7,13 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 const out = process.argv[2]
+const review = process.argv.includes('--samples')
 if (!out) throw new Error('请指定输出目录')
 const root = resolve(import.meta.dirname, '../../..')
 const require = createRequire(join(root, 'package.json'))
 const { build } = await import(createRequire(require.resolve('tsdown')).resolve('rolldown'))
 const { output } = await build({
-  input: join(import.meta.dirname, 'gallery.tsx'), platform: 'browser', cwd: root, write: false, logLevel: 'warn',
+  input: join(import.meta.dirname, review ? 'review.tsx' : 'gallery.tsx'), platform: 'browser', cwd: root, write: false, logLevel: 'warn',
   moduleTypes: { '.webp': 'dataurl', '.woff2': 'dataurl', '.svg': 'dataurl' },
   transform: { define: { 'process.env.NODE_ENV': '"production"' } },
   output: { format: 'iife', minify: true, codeSplitting: false },
@@ -22,12 +23,13 @@ const notices = [
   ...['NOTICE', 'LICENSE', 'licenses/CC-BY-NC-SA-4.0.txt', 'src/client/lecture/fonts/LICENSE'].map((path) => join(root, path)),
   join(require.resolve('react/package.json'), '../LICENSE'), join(require.resolve('react-dom/package.json'), '../LICENSE'),
   join(reactDom.resolve('scheduler/package.json'), '../LICENSE'),
+  ...(review ? [join(require.resolve('katex/package.json'), '../LICENSE')] : []),
 ].map((path) => readFileSync(path, 'utf8')).join('\n\n').replace(/\*\//g, '* /')
 const code = `/*! \n${notices}\n*/\n${output[0].code}`.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
 const html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;font-src data:">
-<title>Grind · 物理实验</title></head>
-<body style="margin:0"><div id="root"></div><script>${code}</script></body></html>`
+<title>Grind · ${review ? '先猜再讲' : '物理实验'}</title></head>
+<body style="margin:0"><div id="root"></div><script>${review ? `(()=>{const localStorage={getItem:()=>null,setItem:()=>{}};${code}\n})();` : code}</script></body></html>`
 mkdirSync(out, { recursive: true })
-writeFileSync(join(out, 'Grind-物理实验室.html'), html)
+writeFileSync(join(out, review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)

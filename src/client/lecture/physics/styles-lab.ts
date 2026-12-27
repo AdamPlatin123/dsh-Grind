@@ -21,6 +21,32 @@ export const LAB_STYLES = `
 .dt2-wb-col-draw[data-one]:has(.dt2-lab[data-lesson=try]) { position: static; }
 /* 讲义这时还没有推导，先让学生看整幅实验。旁边真的写了字再分栏。 */
 .dt2-wb-two:has(> .dt2-wb-col-draw .dt2-lab):has(> .dt2-wb-col:not(.dt2-wb-col-draw):empty) { display: block; }
+.dt2-lab-trying { display: none; flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try]) .dt2-wb-say .dt2-lab-trying { display: block; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try]) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
+.dt2-lab[data-prediction] header { min-height: 36px; }
+.dt2-lab[data-prediction] header > div { max-width: calc(100% - 106px); }
+.dt2-lab [data-guess-axis] { outline: none; }
+.dt2-lab [data-guess-axis]:focus-visible { stroke-width: 1.75px; stroke: var(--dt2-accent-ink); stroke-dasharray: 4 5; }
+.dt2-lab-givens { color: var(--lab-muted); text-wrap: balance; font-size: .96em; padding: 2px 0 6px; }
+.dt2-lab-compare { min-height: 126px; }
+.dt2-lab-compare .dt2-wb-turn { margin: 2px 0 0; gap: 9px; }
+.dt2-lab-compare .dt2-wb-invite { margin: 0; text-wrap: balance; }
+.dt2-lab-compare .dt2-btn { font-size: 14px; padding-inline: 15px; min-height: 40px; }
+.dt2-lab-instruction { font-size: 14px; text-align: center; color: var(--lab-muted); text-wrap: pretty; }
+.dt2-lab-compare .dt2-wb-turn-note p { font-size: 15px; }
+.dt2-lab-compare .dt2-wb-turn-note:not(:has(> .dt2-react)) p { max-width: 36em; }
+@container dt2-lab (max-width: 499px) {
+  .dt2-lab-compare { min-height: 146px; }
+  .dt2-lab-compare .dt2-wb-turn { gap: 6px; }
+  .dt2-lab-compare .dt2-btn { padding-inline: 10px; }
+}
+@container dt2-lab (max-width: 325px) {
+  .dt2-lab-compare { min-height: 128px; }
+  .dt2-lab-compare .dt2-wb-invite { font-size: 14.5px; }
+  .dt2-lab-compare .dt2-wb-turn-note p, .dt2-lab-givens { font-size: 14px; line-height: 1.45; }
+  .dt2-lab-compare .dt2-wb-turn-ways { gap: 6px; }
+}
 .dt2-lab-stage { margin-block: 6px 4px; }
 .dt2-lab-stage > svg { display: block; width: 100%; max-width: var(--dt2-lab-fit, 100%); margin: auto; height: auto; user-select: none; -webkit-user-select: none; }
 .dt2-lab-stage text { paint-order: stroke; stroke: var(--lab-paper); stroke-width: 4px; }
@@ -111,6 +137,7 @@ export const LAB_STYLES = `
   .dt2-lab-pick { max-width: 42%; }
 }
 @container dt2-lab (max-width: 310px) {
+  .dt2-lab[data-prediction] header > div { max-width: calc(100% - 49px); }
   .dt2-lab-controls .dt2-lab-settings { display: grid; grid-template-columns: 1fr auto; gap: 0 5px; }
   .dt2-lab-settings .dt2-lab-pick { max-width: none; min-height: 32px; }
   .dt2-lab .dt2-lab-ruler:not([hidden]) { display: contents; }

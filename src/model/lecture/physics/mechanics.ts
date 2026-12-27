@@ -119,6 +119,7 @@ export function pulleyAt(p: Params, t: number) {
 export const mechanics: Record<string, PhysicsSpec> = {
   projectile: {
     title: '抛体运动与自由落体', en: 'Projectile motion and free fall',
+    predictAt: 'landing', focuses: ['x', 'y', 'vx', 'vy'],
     controls: [
       control('speed', '初速', 'Launch speed', 0, 32, 1, 18, 'm/s'),
       control('angle', '仰角', 'Launch angle', 0, 90, 1, 40, '°'),
@@ -161,6 +162,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   spring: {
     title: '弹簧振子', en: 'Spring oscillator',
+    predictAt: 'compressed', focuses: ['x', 'v', 'force', 'kinetic', 'potential'],
     controls: [control('stiffness', '劲度系数', 'Stiffness', 4, 200, 1, 16, 'N/m'), mass, control('amplitude', '振幅', 'Amplitude', 0.1, 1, 0.05, 0.7, 'm')],
     duration: (p) => springAt(p, 0).period, loop: true, speed: 0.6,
     sample(p, t, zh) {

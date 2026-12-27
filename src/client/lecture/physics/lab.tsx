@@ -1,6 +1,11 @@
 /** 跟讲课共用一只钟。自己试时暂停讲课；继续听、退回或换一步，不把学生的实验值写回讲稿。 */
 import type { ReactNode } from 'react'
 import { useEffect, useId, useState } from 'react'
+import { Position, PositionTrial } from '../experiment/position.js'
+import type { Comparison } from '../experiment/position.js'
+import type { Turn } from '../views/guess.js'
+import { focusOf, givens, markPrompt } from './focus.js'
+import { positionText, scaleOf } from '../../../model/lecture/physics/prediction.js'
 import { handleHint, observation } from './observe.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Icon } from '../../ui/icons.js'
@@ -30,7 +35,7 @@ export function LabScene(props: SceneProps): ReactNode {
 }
 
 type LabItem = Extract<Item, { kind: 'physics' }>
-export function PhysicsCard({ item, player, playing, frozen }: { item: LabItem; player: LecturePlayer; playing: boolean; frozen: boolean }): ReactNode {
+export function PhysicsCard({ item, player, playing, frozen, turn, follow }: { follow: boolean; item: LabItem; player: LecturePlayer; playing: boolean; frozen: boolean; turn: Turn }): ReactNode {
   const zh = useLocale() === 'zh'
   const { action, moves } = item
   const last = moves.at(-1)
@@ -43,11 +48,22 @@ export function PhysicsCard({ item, player, playing, frozen }: { item: LabItem; 
   if (!spec || checkModel(now).length) return <p className="dt2-wb-muted">{zh ? '实验条件无法还原。' : 'Experiment settings unavailable.'}</p>
   const init = settings(spec, now)
   const end = stopTime(now, init, spec)
-  const start = last && !last.action.params?.length ? stopTime(before, init, spec) : 0
+  // 回到较早一刻就重演到那里。倒着放会让速度箭头与运动方向相反。
+  const prior = last && !last.action.params?.length ? stopTime(before, init, spec) : 0
+  const start = prior <= end ? prior : 0
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  const clock = reduced || progress === 1 ? end : start + (end - start) * progress
-  return <Experiment key={`${now.id}-${moves.length}`} name={now.model} spec={spec} initial={init} zh={zh}
-    clock={clock} following={playing && !paused} frozen={paused} moving={playing && !paused && !reduced && progress < 1 && start !== end} onPause={() => player.pause()} />
+  const arrived = reduced || progress === 1 || player.durationOf(beat) === 0
+  // 先猜时强制使用初态。即使系统选择了减弱动态，也不能先显示最后一帧。
+  const clock = turn.waiting ? 0 : arrived ? end : start + (end - start) * progress
+  const focus = focusOf(now, player.getView().beats[beat]?.step.say ?? '')
+  const render = (comparison?: Comparison): ReactNode => <Experiment key={`${now.id}-${moves.length}`} name={now.model}
+    spec={spec} initial={init} zh={zh} clock={clock} focus={focus} comparison={comparison} following={playing && !paused}
+    inView={follow && player.getView().active === beat && !!focus} frozen={paused} moving={playing && !paused && !arrived && start !== end} onPause={() => player.pause()} />
+  const axis = now.guess && scaleOf(now.model, init)
+  if (!axis || (!turn.waiting && !turn.guess)) return render()
+  return <PositionTrial action={now} turn={turn} axis={axis} arrived={arrived} frozen={paused} timed={now.at === 5 || now.at === 'five'}
+    {...markPrompt(now.model, zh, now.at === 5 || now.at === 'five')} tag={zh ? '对照' : 'Compare'}
+    describe={v => (zh ? '你标在 ' : 'Your mark · ') + positionText(now.model, v, zh, init.fluid)}>{render}</PositionTrial>
 }
 
 interface ExperimentProps {
@@ -56,12 +72,15 @@ interface ExperimentProps {
   initial: Params
   zh: boolean
   clock: number
+  inView?: boolean
   following?: boolean
   moving?: boolean
   frozen?: boolean
   onPause?: () => void
   autoplay?: boolean
   prompt?: string
+  focus?: string | undefined
+  comparison?: Comparison | undefined
 }
 interface Trial { p: Params; t: number; running: boolean; goal?: number }
 const clockText = (t: number, end: number): string => {
@@ -109,7 +128,7 @@ function amountOf(c: Control, n: number): string {
 const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
   .map((text, i) => i % 2 ? <span className="dt2-lab-number" key={i}>{text}</span> : text)
 
-export function Experiment({ name, spec, initial, zh, clock, following = false, frozen = false, moving = false, onPause, autoplay, prompt }: ExperimentProps): ReactNode {
+export function Experiment({ name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, autoplay, prompt, focus: topic, comparison }: ExperimentProps): ReactNode {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [own, setOwn] = useState<Trial | null>(() => autoplay && !lessMotion() ? { p: initial, t: clock, running: true } : null)
   const [slow, setSlow] = useState(false)
@@ -117,14 +136,16 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
   const [touched, touch] = useState(false)
   const [opening, defer] = useState(false)
   const [selected, choose] = useState(first[name] ?? spec.controls[0]!.key)
-  const trial = following ? null : own
+  const locked = comparison !== undefined && comparison.marker.phase !== 'done'
+  const trial = following || locked ? null : own
   const p = trial?.p ?? initial
   const t = trial?.t ?? clock
   const running = !frozen && (trial?.running ?? false)
   const stepping = running && trial?.goal !== undefined
   const exploring = (!!trial && !opening) || !onPause
-  const { frame, compact } = useLabRoom(exploring, frozen)
-  const duration = spec.duration(p)
+  const comparing = exploring ? undefined : comparison
+  const { frame, compact } = useLabRoom(inView || exploring || !!comparing, frozen)
+  const duration = Math.max(spec.duration(p), name === 'buoyancy' && initial === p ? clock : 0)
   const { metrics, formula, note } = spec.sample(p, t, zh)
   const title = zh ? spec.title : spec.en
   const stops = moments(name, p, duration)
@@ -138,7 +159,7 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
   useEffect(() => {
     if (!running) return
     let id = 0, prev = performance.now()
-    const rate = (spec.speed ?? 1) * (slow || stepping ? 0.25 : 1)
+    const rate = Math.max(spec.speed ?? 1, name === 'buoyancy' ? duration / 10 : 0) * (slow || stepping ? 0.25 : 1)
     const frame = (stamp: number): void => {
       const dt = Math.min(100, Math.max(0, stamp - prev)) * rate / 1000
       prev = stamp
@@ -152,7 +173,7 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
     }
     id = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(id)
-  }, [running, duration, spec, slow, stepping])
+  }, [running, name, duration, spec, slow, stepping])
 
   function change(next: Trial): void {
     if (frozen) return
@@ -207,22 +228,29 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
       <Icon name={icon} /><span>{label}</span>
     </button>
   return <section className="dt2-lab" data-model={name} aria-label={title} data-following={following || undefined}
-    data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
+    data-prediction={comparing?.marker.phase} data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
     onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
     <header>
       <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
-      <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
+      {!locked && <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
         onClick={() => {
           if (!exploring) { stop(t); return }
           setOwn(null); setSlow(false); open(null); touch(false); choose(first[name] ?? spec.controls[0]!.key)
-        }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>
+        }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>}
     </header>
+    {comparing && <div className="dt2-lab-givens">{withUnits(givens(name, initial, zh, name === 'buoyancy' && comparison?.marker.timed === true))}</div>}
     <div className="dt2-lab-stage" ref={frame}>
       <svg viewBox={compact ? '0 0 400 400' : '0 0 640 320'} role="group" aria-label={caption} fill="var(--lab-ink)"
         strokeLinecap="round" strokeLinejoin="round" fontSize={18} {...spot('lab-view', caption, 'weak')}>
-        <Hand.Provider value={frozen ? null : hands}><LabScene name={name} p={p} t={t} zh={zh} uid={uid} compact={compact} still={!running && !moving} /></Hand.Provider>
+        <Position.Provider value={comparing?.marker ?? null}>
+          <Hand.Provider value={frozen || locked ? null : hands}>
+            <LabScene name={name} p={p} t={t} zh={zh} uid={uid} compact={compact} still={!running && !moving} focus={exploring ? undefined : topic} />
+          </Hand.Provider>
+        </Position.Provider>
       </svg>
     </div>
+    <div className="dt2-lab-below">
+    {comparing ? <div className="dt2-lab-compare">{comparing.panel}</div> :
     <div className="dt2-lab-tools" hidden={!exploring}>
       <div className="dt2-lab-time">
         <input type="range" aria-label={spec.illustrative ? (zh ? '示意进度' : 'Illustration progress') : (zh ? '实验时间' : 'Experiment time')}
@@ -264,7 +292,7 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
         {stops.map((m) => <button key={m.key} type="button" className="dt2-btn dt2-btn-quiet" title={clockText(m.t, duration)}
           aria-pressed={!running && !moving && Math.abs(t - m.t) < 1e-10} onClick={() => seek(m.t)}>{zh ? m.zh : m.en}</button>)}
       </div>
-      <div className="dt2-lab-drawer dt2-lab-notes" id={`${uid}-values`} hidden={view !== 'values'}>
+      {exploring && view === 'values' && <div className="dt2-lab-drawer dt2-lab-notes" id={`${uid}-values`} hidden={view !== 'values'}>
         <div className="dt2-lab-metrics">{metrics.map((m, i) => {
           const label = zh ? m.label : m.en
           return <span key={i} {...spot(`lab-m${i}`, `${caption} · ${label} ${reading(m)} ${m.unit}`)}>
@@ -272,7 +300,8 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
           </span>
         })}</div>
         <b {...spot('lab-formula', formula)}>{formula}</b><div {...spot('lab-note', note)}>{withUnits(note)}</div>
-      </div>
+      </div>}
+    </div>}
     </div>
   </section>
 }

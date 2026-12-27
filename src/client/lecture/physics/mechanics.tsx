@@ -1,3 +1,6 @@
+import { useContext } from 'react'
+import { Position, PlaceOnAxis, waitingForMark } from '../experiment/position.js'
+import { Flight } from './flight.js'
 import type { ReactNode } from 'react'
 import { collisionAt, motionAt, projectileAt, springAt } from '../../../model/lecture/physics/mechanics.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
@@ -33,7 +36,7 @@ function Projectile({ p, t, zh, compact }: SceneProps) {
   const { x, y, height, flight, vx, vy, peak, range } = projectileAt(p, t)
   const W = compact ? 400 : 640, H = compact ? 400 : 320, floor = H - 68
   const g = p.gravity ?? 9.8, angle = p.angle ?? 40, speed = p.speed ?? 18
-  // 水平、竖直共用一把尺。轨迹在当前位置拆成两段二次 Bézier，曲线切向就是瞬时速度。
+  // 水平、竖直共用一把尺，轨迹画到当前时刻，曲线切向就是瞬时速度。
   // 给量角器留出空位，尤其是从高处水平发射的情形。
   const scale = min((W - 138) / max(range, .00001), (floor - 83) / max(peak, .00001),
     speed > 0 ? (floor - 123) / max(height, .00001) : Infinity)
@@ -45,22 +48,23 @@ function Projectile({ p, t, zh, compact }: SceneProps) {
   }
   const px = X(x), py = Y(y), top = X(vx * projectileAt(p, 0).vy / g)
   const k = 45 / max(1, Math.hypot(vx, projectileAt(p, flight).vy))
-  const vertical = vx === 0, peakHere = peak > 0 && (peak - height) * scale > 16
+  const vertical = vx === 0, peakHere = vy <= 0 && peak > 0 && (peak - height) * scale > 16
   const dots = compact ? 8 : 12, base = Y(height)
-  const step = flight / dots, delta = range / dots
+  const step = flight / dots, delta = range / dots, landed = t >= flight
+  const visited = landed ? dots : Math.floor(t / step)
   const separated = range * scale > 155, space = Y(peak) > 174 && separated
   const ruler = min(131, Y(peak) - 52)
   const interval = step > 0 && step < .1 ? num(step * 1000) + ' ms' : num(step) + ' s'
   return <g>
     <Rail y={floor + 10} right={W - 18} />
-    {space && <g>
-      <path d={`M${origin} ${ruler}h${range * scale}`} stroke={muted} strokeWidth="1.3" />
+    {space && visited > 0 && <g>
+      <path d={`M${origin} ${ruler}h${x * scale}`} stroke={muted} strokeWidth="1.3" />
       <text x={W / 2} y={ruler - 16} textAnchor="middle">Δx = {delta < .01 ? num(delta * 1000) + ' mm' : num(delta) + ' m'}</text>
-      {many(dots + 1, i => {
+      {many(visited + 1, i => {
         const here = X(delta * i), yy = Y(projectileAt(p, step * i).y)
         return <g key={i}>
           <path d={`M${here} ${ruler + 4}V${yy - 6}`} stroke={muted} strokeDasharray="2 6" opacity=".46" />
-          <circle cx={here} cy={ruler} r="3.1" fill={i * step <= t ? blue : muted} />
+          <circle cx={here} cy={ruler} r="3.1" fill={blue} />
         </g>
       })}
     </g>}
@@ -72,14 +76,13 @@ function Projectile({ p, t, zh, compact }: SceneProps) {
       <circle cx={origin - 34} cy={base + 4} r="1.8" fill={muted} />
       <circle cx={origin - 15} cy={base + 4} r="1.8" fill={muted} />
     </g>}
-    {flight > 0 && <g fill="none">
-      <path {...spot('mv-future', `${zh ? '剩余轨迹' : 'Remaining path'} · Δt = ${interval}`, 'line')} d={arc(t, flight)} stroke={muted} strokeDasharray="5 6" strokeWidth="1.7" />
+    {flight > 0 && t > 0 && <g fill="none">
       <path {...spot('mv-trail', `${zh ? '已走的轨迹' : 'Path travelled'} · Δt = ${interval}`, 'line')} d={arc(0, t)} stroke={blue} strokeWidth="2.6" />
-      {many(dots + 1, i => {
+      {many(visited + 1, i => {
         const when = flight * i / dots, point = projectileAt(p, when), cx = X(point.x)
         return <g key={i}>
           {separated && !space && <path d={`M${cx} ${floor + 14}V${floor + 6}`} stroke={muted} strokeWidth="1.4" />}
-          <circle cx={cx} cy={Y(point.y)} r="3.35" stroke={when <= t ? blue : muted} fill={when <= t ? blue : paper} strokeWidth="1.5" />
+          <circle cx={cx} cy={Y(point.y)} r="3.35" stroke={blue} fill={blue} strokeWidth="1.5" />
         </g>
       })}
     </g>}
@@ -97,12 +100,13 @@ function Projectile({ p, t, zh, compact }: SceneProps) {
     {flight > 0 ? <text x={W - 20} y="28" textAnchor="end">{zh ? '每点间隔' : 'Time step'} {interval}</text>
       : <Mark x={W / 2} y={floor - 48} width={zh ? 158 : 235}>{zh ? '试着调高初始高度' : 'Raise the launch point'}</Mark>}
     {speed > 0 && <Aim x={26} y={77} angle={angle} />}
-    <text {...spot('mv-span', `${vertical ? 'h' : 'R'} = ${num(vertical ? height : range)} m`)} x="23" y={H - 18}>{vertical ? 'h' : zh ? '射程' : 'Range'} = {!vertical && range > 0 && range < .01 ? num(range * 1000) + ' mm' : num(vertical ? height : range) + ' m'}</text>
+    {vertical || landed ? <text {...spot('mv-span', `${vertical ? 'h' : 'R'} = ${num(vertical ? height : range)} m`)} x="23" y={H - 18}>{vertical ? 'h' : zh ? '射程' : 'Range'} = {!vertical && range > 0 && range < .01 ? num(range * 1000) + ' mm' : num(vertical ? height : range) + ' m'}</text>
+      : <text {...spot('mv-x', `x = ${num(x)} m`)} x="23" y={H - 18}>x = {num(x)} m</text>}
     {!vertical && <g transform={`translate(${W - 160} ${H - 24})`}>
       <Arrow x1={0} y1={0} x2={31} y2={0} color={blue} /><text {...spot('mv-vx-label', `vₓ = ${num(vx)} m/s`)} x="40" y="6">vₓ</text>
       <Arrow x1={94} y1={11} x2={94} y2={-15} color={warm} /><text {...spot('mv-vy-label', `vᵧ = ${num(vy)} m/s`)} x="108" y="6">vᵧ</text>
     </g>}
-    {vertical && flight > 0 && <g>
+    {vertical && flight > 0 && vy <= 0 && <g>
       <path d={`M${origin + 38} ${Y(peak)}h12m-6 0V${floor}m-6 0h12`} stroke={muted} strokeWidth="1.6" fill="none"/>
       <text x={origin + 57} y={(Y(peak) + floor) / 2 + 6}>{num(peak)} m</text>
       {speed === 0 && <Drag control="time" cx={px} cy={py} value={(_, yy) => Math.sqrt(2 * max(0, yy - base) / (scale * g))} />}
@@ -125,9 +129,72 @@ function Coil({ start, end, y, n }: { start: number; end: number; y: number; n: 
   </g>
 }
 
-function Spring({ p, t, zh, compact = false, uid }: SceneProps) {
+/** 猜反向位置时只留真实刻度和起点。不能先用 −A 替学生标出答案。 */
+function SpringRuler({ x, cx, origin, unit, rail, size, zh, wide }: {
+  x: number; cx: number; origin: number; unit: number; rail: number; size: number; zh: boolean; wide: boolean
+}) {
+  const mark = useContext(Position)
+  const predicted = mark?.value ?? (mark?.phase === 'place' ? mark.axis.start : undefined)
+  const row = rail + 44, chosen = predicted === undefined ? undefined : origin + unit * predicted
+  return <g>
+    <path d={`M${origin - unit} ${row}h${2 * unit}`} stroke={ink} strokeWidth={1.5} />
+    {many(21, i => {
+      const v = (i - 10) / 10, major = i % 5 === 0
+      return <g key={i} transform={`translate(${origin + unit * v} ${row})`}>
+        <path d={major ? 'M0 -9V4' : 'M0 -5V1'} stroke={muted} strokeWidth={major ? 2 : 1.4} />
+        {major && <text y={27} fill={i === 10 ? ink : muted} textAnchor="middle">{String(v).replace('-', '−')}{i === 20 && ' m'}</text>}
+      </g>
+    })}
+    <text x={origin} y={row + 58} textAnchor="middle" fontSize={wide ? 18 : 17} fill={muted}>{zh ? '平衡位置' : 'Equilibrium'}</text>
+    <path d={`M${cx} ${rail + 6}V${row - 9}`} stroke={blue} strokeWidth={2.4} strokeDasharray="4 4" />
+    {chosen !== undefined && <g data-student-mark={predicted} {...spot('lab-my-mark', mark!.describe(predicted!))}>
+      <g transform={`translate(${chosen} ${rail}) scale(${size})`}>
+        <rect x={-43} y={-58} width={86} height={61} rx={8} fill={warm} fillOpacity=".065" stroke={paper} strokeWidth={5} strokeDasharray="7 5" />
+        <rect x={-43} y={-58} width={86} height={61} rx={8} fill="none" stroke={warm} strokeWidth={2.8} strokeDasharray="7 5" />
+      </g>
+      <path d={`M${chosen} ${rail - 66}V${row - 5}`} stroke={warm} strokeWidth={2.25} strokeDasharray="5 4" />
+      <path d={`M${chosen} ${rail + 7}l-5 -8h10Z`} fill={warm} />
+      <text x={chosen} y={rail - 76} textAnchor="middle" fill={warm} fontWeight={620}>
+        {mark?.value === undefined ? (zh ? '拖动' : 'Drag') : (zh ? '你标的' : 'Yours')}
+      </text>
+      {mark?.phase === 'done' && Math.abs(cx - chosen) > 8 &&
+        <path d={`M${chosen} ${row - 25}v9m0-5H${cx}m0-4v9`} fill="none" stroke={warm} strokeWidth={2} />}
+    </g>}
+    {mark && !waitingForMark(mark) && <circle cx={origin + unit * x} cy={row} r={4.5} fill={blue} stroke={paper} strokeWidth={1.6} />}
+    <PlaceOnAxis x={origin - unit - 38} y={rail - 107} width={2 * unit + 76} height={184} zero={origin} unit={unit} />
+  </g>
+}
+
+function SpringFocus({ focus, p, t, w, cx, rail, zh }: {
+  focus: string; p: SceneProps['p']; t: number; w: number; cx: number; rail: number; zh: boolean
+}) {
+  const { x, v, force, kinetic, potential, A, period } = springAt(p, t)
+  const forceView = focus === 'force', motion = focus === 'v'
+  const charge = focus === 'kinetic' || focus === 'potential'
+  const value = motion ? v : forceView ? force : charge ? (focus === 'kinetic' ? kinetic : potential) : x
+  const unit = motion ? 'm/s' : forceView ? 'N' : charge ? 'J' : 'm'
+  const label = motion ? (zh ? '速度' : 'Velocity') : forceView ? (zh ? '回复力' : 'Force')
+    : charge ? focus === 'kinetic' ? (zh ? '动能' : 'Kinetic energy') : (zh ? '弹性势能' : 'Spring energy') : (zh ? '位移' : 'Position')
+  const color = forceView ? warm : blue, name = `${label} ${num(value)} ${unit}`
+  const span = motion ? (v * period / (2 * PI * A)) : -x / A
+  const length = Math.min(84, Math.max(0, w - cx - 17), Math.max(0, cx - 17))
+  return <g {...spot('mv-spring-value', name)}>
+    <text x={w / 2} y={31} fill={color} textAnchor="middle" fontSize={21} fontWeight={620}>{name}</text>
+    {(motion || forceView) && <g transform={`translate(${cx} ${rail - 80})`}>
+      <Vector id="mv-focus" name={name} x1={0} y1={0} x2={length * span} y2={0} width={3.7} color={color} />
+      <circle r={3.2} fill={color} />
+    </g>}
+    {charge && <g transform={`translate(${w / 2 - 92} 48)`}>
+      <path d="M0 0H184" stroke={line} strokeWidth={9} />
+      {value > 1e-9 && <path d={`M0 0h${184 * value / (kinetic + potential)}`} stroke={blue} strokeWidth={9} />}
+    </g>}
+  </g>
+}
+
+function Spring({ p, t, zh, compact = false, uid, focus }: SceneProps) {
+  const mark = useContext(Position)
   const { x, kinetic, potential, force, A } = springAt(p, t)
-  const w = compact ? 400 : 640, rail = compact ? 183 : 148
+  const w = compact ? 400 : 640, rail = focus ? (compact ? 207 : 160) : compact ? 183 : 148
   const origin = compact ? 242 : 368, unit = compact ? 101 : 191, cx = origin + unit * x
   // 每一组实验内，箭长正比于回复力；拉到最大时，箭头不会越过平衡线。
   const f = cx + force * unit / (p.stiffness ?? 16), size = compact ? .86 : 1, y = rail - 27 * size
@@ -140,11 +207,11 @@ function Spring({ p, t, zh, compact = false, uid }: SceneProps) {
       <path d="M0 0V-96M-16 -96H3" stroke={ink} strokeWidth="3.3" />
     </g>
     <path {...spot('mv-equilibrium', zh ? '平衡位置 x = 0' : 'Equilibrium x = 0', 'line')} d={`M${origin} 41V${rail + 27}`} stroke={muted} strokeDasharray="5 5" strokeWidth="1.6" />
-    <path d={`M${origin - unit * A} ${rail + 15}h${2 * unit * A}`} stroke={blue} strokeWidth="2" />
+    {!focus && <><path d={`M${origin - unit * A} ${rail + 15}h${2 * unit * A}`} stroke={blue} strokeWidth="2" />
     {[-1, 0, 1].map(i => <g key={i} transform={`translate(${origin + unit * A * i} ${rail + 15})`}>
       <path d="M0 -5V7" stroke={ink} strokeWidth="1.8" />
       <text {...spot(`mv-end-${i}`, `x = ${num(A * i)} m`)} x={gap * i} y="29" textAnchor="middle">{i === 0 ? '0' : i < 0 ? '−A' : '+A'}</text>
-    </g>)}
+    </g>)}</>}
     <ellipse cx={cx} cy={rail} rx={40 * size} ry="4" fill={ink} opacity=".13" />
     <g {...spot('mv-coil', `${zh ? '弹簧' : 'Spring'} · k = ${p.stiffness ?? 16} N/m, x = ${num(x)} m`)}>
       <Coil start={49} end={cx - 39 * size - 17} y={y} n={compact ? 8 : 12} />
@@ -153,6 +220,10 @@ function Spring({ p, t, zh, compact = false, uid }: SceneProps) {
     <path d={`M30 ${y}h12`} stroke={ink} strokeWidth="3" />
     <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · m = ${p.mass ?? 1} kg, x = ${num(x)} m, t = ${num(t)} s`)} transform={`translate(${cx} ${rail})`}><Block size={size} /></g>
     <path d={`M${cx} ${rail + 5}l-5 -8h10Z`} fill={blue} />
+    {focus ? <>
+      <SpringRuler x={x} cx={cx} origin={origin} unit={unit} rail={rail} size={size} zh={zh} wide={!compact} />
+      {!mark && <SpringFocus {...{ focus, p, t, w, cx, rail, zh }} />}
+    </> : <>
     <g transform={`translate(0 ${rail - 83})`}>
       <Vector id="mv-force" name={`${zh ? '回复力' : 'Restoring force'} F = ${num(force)} N`} x1={cx} y1={0} x2={f} y2={0} width={4} color={warm} />
       <circle cx={cx} r="3.6" fill={warm} />
@@ -160,7 +231,8 @@ function Spring({ p, t, zh, compact = false, uid }: SceneProps) {
     </g>
     <Mark x={compact ? 200 : 320} y={compact ? 267 : 219} width={zh ? 107 : 153}>{zh ? '拉开后松手' : 'Pull and release'}</Mark>
     <Energy {...{ kinetic, total: kinetic + potential, zh, compact, uid }} />
-    <Drag cx={cx} cy={y} r={35} control="amplitude" at={xx => xx < origin ? 'opposite' : 'release'} value={xx => abs(xx - origin) / unit} />
+    </>}
+    {!mark && <Drag cx={cx} cy={y} r={35} control="amplitude" at={xx => xx < origin ? 'opposite' : 'release'} value={xx => abs(xx - origin) / unit} />}
   </g>
 }
 
@@ -245,7 +317,7 @@ function Motion({ p, t, zh, compact }: SceneProps) {
 
 export function MechanicsScene(props: SceneProps): ReactNode {
   switch (props.name) {
-    case 'projectile': return <Projectile {...props} />
+    case 'projectile': return props.focus ? <Flight {...props} aim={<Aim x={26} y={77} angle={props.p.angle!} />} /> : <Projectile {...props} />
     case 'motion': return <Motion {...props} />
     case 'incline': return <Incline {...props} />
     case 'spring': return <Spring {...props} />

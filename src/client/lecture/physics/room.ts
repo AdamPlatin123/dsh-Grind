@@ -28,8 +28,12 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       setCompact(narrow)
       if (!board || !board.clientHeight) return
       // 短窗里先保住器材和刻度。再小就滚动白板，不能继续把字缩成一条线。
-      const room = board.clientHeight - 65 - (el.previousElementSibling?.clientHeight ?? 0) - (tools?.clientHeight ?? 0)
-      el.style.setProperty('--dt2-lab-fit', `${narrow ? Math.max(306, room) : Math.max(470, room * 2)}px`)
+      const lab = el.parentElement
+      const marking = lab?.hasAttribute('data-prediction')
+      // 猜之前还有一行题设。把标题和题设都算进去，揭晓时也给下方的说明留足同一块地方。
+      const above = (lab?.querySelector('header')?.clientHeight ?? 0) + (lab?.querySelector('.dt2-lab-givens')?.clientHeight ?? 0)
+      const room = board.clientHeight - (marking ? 88 : 65) - above - (tools?.clientHeight ?? 0)
+      el.style.setProperty('--dt2-lab-fit', `${narrow ? Math.max(marking ? 260 : board.clientHeight < 580 ? 244 : 306, room) : Math.max(470, room * 2)}px`)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -37,6 +41,7 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     observer.observe(el)
     if (board) observer.observe(board)
     if (tools && board) observer.observe(tools)
+    if (el.parentElement && board) observer.observe(el.parentElement)
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
@@ -49,7 +54,8 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     const reveal = (): void => {
       const pane = board.getBoundingClientRect(), box = tools.getBoundingClientRect()
       if (box.bottom < pane.top || box.top > pane.bottom + pane.height / 2) return
-      const down = box.bottom - (pane.bottom - 43)
+      const overlay = board.closest('.dt2-wb-stage')?.querySelector('.dt2-wb-dock') ? 43 : 10
+      const down = box.bottom - (pane.bottom - overlay)
       const top = el.getBoundingClientRect().top - pane.top - 4
       // 展开工具后器材会重新适配高度，别按适配前的图高多滚一截。
       const distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0

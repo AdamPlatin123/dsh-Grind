@@ -137,6 +137,24 @@ describe('宿主端', () => {
     await call('/start', start)
     expect((await call('/start', start)).status).toBe(409)
   })
+  it('物理也走原来的 /guess：检查有符号的位置，只记一次，直接听仍记 null', async () => {
+    for (const guess of [[-6.5], null]) {
+      const { call, teach, woken } = await host()
+      await call('/start', start)
+      const result = await teach({ kind: 'lesson', title: '水里的物块', steps: [
+        { say: '从水下松手。', do: { type: 'write', id: 'data', text: '物块高 10 cm' } },
+        { say: '露出水面后浮力会变小。', do: { type: 'physics', id: 'tank', model: 'buoyancy', guess: '停稳后中心在哪儿？' } },
+        { say: '现在浮力和重力相等。', do: { type: 'tune', target: 'tank', focus: 'balance' } },
+      ] })
+      expect(result).toMatchObject({ ok: true })
+      const at = { sessionId: 'sess-1', segmentId: String(result.part), target: 'tank' }
+      const before = woken.length
+      for (const invalid of [[-18.1], [5.1], [0, 1]]) expect((await call('/guess', { ...at, guess: invalid })).status).toBe(400)
+      expect((await call('/guess', { ...at, guess })).body.view.segments[0]!.guesses).toEqual({ tank: guess })
+      expect((await call('/guess', { ...at, guess: [0] })).body.view.segments[0]!.guesses).toEqual({ tank: guess })
+      expect(woken).toHaveLength(before)
+    }
+  })
   it('先猜的那一笔：对得上图才记，记过一次不再改，不为这个叫导师', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)

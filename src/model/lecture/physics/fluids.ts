@@ -6,44 +6,78 @@ const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 
 // Wide tank, fixed free surface. The block stays upright; the porous stop lets
 // water reach the underside even when the block rests on the bottom.
 export const tank = { height: 0.10, start: 0.10, bottom: 0.23 }
-const settlingTime = 5
-export function buoyancyAt(p: Params, t: number) {
-  const density = p.density ?? 600
-  const liquid = p.fluid ?? 1000
-  const gravity = p.gravity ?? gControl.initial
-  const litres = p.volume ?? 1
-  const volume = litres / 1000
-  const mass = density * volume
-  const weight = mass * gravity
-  const fullLift = liquid * gravity * volume
+// 完全浸没时浮力、重力不变，只有阻力随速度变。对线性阻力的逐格递推求和，
+// 密度差特别小、要上浮好几分钟时也不用从头循环数万格。离开液面后再逐格算。
+function floatMotion(rho: number, liquid: number, g: number, t: number) {
   const { height, start, bottom } = tank
-  const stop = bottom - height / 2
-  const equilibrium = density === liquid ? start : density > liquid ? stop : height * (density / liquid - 0.5)
-  const fraction = (d: number): number => Math.min(1, Math.max(0, d / height + 0.5))
-  const drag = 10 * liquid * volume // Linear resistance, N per m/s (illustrative).
-  let depth = start // block centre, positive down from the surface
-  let speed = 0
-  // Integrate from release on a fixed grid, so scrubbing back retraces the
-  // same trajectory regardless of frame rate. The bottom impact is inelastic.
-  const elapsed = Math.min(settlingTime, Math.max(0, t))
-  // 轻木块放在高密度液体里，阻力时间常数 m/b 可以小于 1/240 s。
-  // 按同一组参数固定细分网格，避免一步越过平衡后发散，也保留原题的重放轨迹。
-  const hz = Math.max(240, Math.ceil(4 * drag / mass))
-  for (let i = 0; i / hz < elapsed; i++) {
-    const dt = Math.min(1 / hz, elapsed - i / hz)
-    const lift = fullLift * fraction(depth)
-    speed += dt * (weight - lift - drag * speed) / mass
-    depth += dt * speed
-    if (depth >= stop) { depth = stop; speed = 0; break }
+  const onGrate = bottom - height / 2
+  if (rho === liquid) return { depth: start, speed: 0, settled: true, time: 0 }
+  const sinking = rho > liquid
+  const boundary = sinking ? onGrate : height / 2
+  const terminal = (rho - liquid) / liquid * g / 10
+  const tau = rho / (10 * liquid)
+  const hz = Math.max(240, Math.ceil(4 / tau)), dt = 1 / hz
+  const logStep = Math.log1p(-dt / tau)
+  const progress = (n: number) => -Math.expm1(n * logStep)
+  const travel = (n: number) => n / hz - (tau - dt) * progress(n)
+  const span = (boundary - start) / terminal
+  // 首次露出液面（或接触网架）的那一格。即使密度只差一个浮点间隔也有界。
+  let low = Math.floor(span * hz), high = Math.ceil((span + tau) * hz)
+  for (let i = 0; i < 20 && high - low > 1; i++) {
+    const mid = Math.floor((low + high) / 2)
+    if (travel(mid) < span) low = mid
+    else high = mid
   }
-  if (Math.abs(depth - equilibrium) < 1e-7 && Math.abs(speed) < 1e-6) { depth = equilibrium; speed = 0 }
-  const resting = depth === stop
-  const ratio = fraction(depth)
+  const crossing = high / hz
+  const tick = t < crossing ? Math.floor(t * hz) : high
+  let depth = start + terminal * travel(tick), speed = terminal * progress(tick)
+  if (t < crossing) {
+    const remainder = t - tick / hz
+    speed += (terminal - speed) * remainder / tau
+    depth += remainder * speed
+    const settled = sinking && depth >= onGrate
+    return { depth: settled ? onGrate : depth, speed: settled ? 0 : speed, settled, time: t }
+  }
+  if (sinking) return { depth: onGrate, speed: 0, settled: true, time: crossing }
+  const equilibrium = height * (rho / liquid - 0.5)
+  const atRest = () => Math.abs(depth - equilibrium) < 1e-8 && Math.abs(speed) < 1e-7
+  if (atRest()) return { depth: equilibrium, speed: 0, settled: true, time: crossing }
+  // 用相对出水时刻的时间，避免超长的完全浸没阶段吞掉小步长。
+  // 可选重力下最慢的衰减时间常数不超过 0.625 s，给 48 倍余量。
+  // 仍未收敛就报告无可用终态，绝不把超时当成静止。
+  const elapsed = Math.min(30, Math.max(0, t - crossing))
+  for (let i = 0; i / hz < elapsed; i++) {
+    const step = Math.min(dt, elapsed - i / hz)
+    const wet = Math.min(1, Math.max(0, depth / height + 0.5))
+    speed += step * (g * (rho - liquid * wet) / rho - speed / tau)
+    depth += step * speed
+    if (atRest()) {
+      return { depth: equilibrium, speed: 0, settled: true, time: crossing + i / hz + step }
+    }
+  }
+  return { depth, speed, settled: false, time: t }
+}
+
+/** 保留早期的 0.25 s 观察点，其余只演到位置、速度都收敛或碰到支架。
+ * 旧课显式指定 5 s 时仍可继续看静止帧，见 checkModel。 */
+export function buoyancyDuration(p: Params): number {
+  const s = floatMotion(p.density ?? 600, p.fluid ?? 1000, p.gravity ?? gControl.initial, Infinity)
+  return s.settled ? Math.max(.25, s.time, Math.ceil((s.time + .01) * 100) / 100) : NaN
+}
+
+export function buoyancyAt(p: Params, t: number) {
+  const density = p.density ?? 600, liquid = p.fluid ?? 1000
+  const gravity = p.gravity ?? gControl.initial, litres = p.volume ?? 1
+  const { depth, speed, settled } = floatMotion(density, liquid, gravity, Math.max(0, t))
+  const weight = density * gravity * litres / 1000
+  const fullLift = liquid * gravity * litres / 1000
+  const resting = depth === tank.bottom - tank.height / 2
+  const ratio = Math.max(0, Math.min(1, depth / tank.height + 0.5))
   const displaced = litres * ratio
-  const lift = liquid * gravity * displaced / 1000
+  const lift = fullLift * ratio
   const support = resting ? Math.max(0, weight - lift) : 0
-  const resistance = drag * speed // force positive up, velocity positive down
-  return { density, liquid, gravity, fullLift, litres, depth, speed, ratio, displaced, weight, lift, support, resistance, resting }
+  const resistance = 10 * liquid * litres / 1000 * speed
+  return { density, liquid, gravity, fullLift, litres, depth, speed, ratio, displaced, weight, lift, support, resistance, resting, settled }
 }
 
 // Gauge pressure relative to the open surface. The probe is gently lowered
@@ -132,12 +166,13 @@ export const fluids: Record<string, PhysicsSpec> = {
   },
   buoyancy: {
     title: '浮力与浮沉', en: 'Buoyancy',
+    predictAt: 'end', focuses: ['lift', 'weight', 'displaced', 'balance', 'support', 'depth'],
     controls: [
       { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³' },
       fluidControl(),
       { key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, gControl,
     ],
-    duration: () => settlingTime, speed: 0.65,
+    duration: buoyancyDuration, speed: 0.65,
     sample: (p, t, zh) => {
       const s = buoyancyAt(p, t)
       const percent = Math.round(1000 * s.density / s.liquid) / 10
