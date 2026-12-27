@@ -18,6 +18,28 @@ const at = (a: PhysicsAction) => {
   return { p, t: stopTime(a, p, spec) }
 }
 
+it('同一根弹簧，猜最快和猜掉头用不同的时刻，二者相差四分之一周期', () => {
+  const fastest = sample('spring', false, true).steps[1]!.do as PhysicsAction
+  expect(checkPrediction(fastest)).toBe(null)
+  expect(at(fastest).t).toBeCloseTo(at(spring).t / 2)
+  expect(verdictText(fastest, [0], 'zh')).toMatch(/最快.*6 m.s.*重合/)
+  expect(verdictText(fastest, [.6], 'zh')).toMatch(/左边 0.6 m.*动能/)
+})
+
+it('可以从液面上、液面下和网架松手。全浸之前浮力随深度变，最后各力平衡', () => {
+  for (const centre of [5, 0, -4.99999, -5, -10, -18]) for (const density of [100, 600, 999.99, 1000, 1000.0000000000001, 1400, 22500]) {
+    const p = { centre, gravity: 10, density }, end = buoyancyDuration(p)
+    const start = buoyancyAt(p, 0)
+    expect(start.depth).toBeCloseTo(-centre / 100)
+    expect(start.lift).toBeCloseTo(Math.min(10, 5 - centre))
+    expect(Number.isFinite(end)).toBe(true)
+    const state = buoyancyAt(p, end)
+    expect(state.settled).toBe(true)
+    expect(state.weight).toBeCloseTo(state.lift + state.support)
+    expect(state.speed).toBe(0)
+  }
+})
+
 describe('三次先猜再讲使用真实的讲稿检查和同一组数', () => {
   for (const part of [sample('buoyancy'), sample('buoyancy', true), sample('projectile'), sample('spring')]) {
     it(part.title + part.steps[0]!.say + part.steps[1]!.say, () => {

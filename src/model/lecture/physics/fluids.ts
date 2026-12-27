@@ -8,8 +8,58 @@ const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 
 export const tank = { height: 0.10, start: 0.10, bottom: 0.23 }
 // 完全浸没时浮力、重力不变，只有阻力随速度变。对线性阻力的逐格递推求和，
 // 密度差特别小、要上浮好几分钟时也不用从头循环数万格。离开液面后再逐格算。
-function floatMotion(rho: number, liquid: number, g: number, t: number) {
-  const { height, start, bottom } = tank
+interface Motion { depth: number; speed: number; settled: boolean; time: number }
+export const startDepth = (p: Params): number => p.centre === undefined ? tank.start : -p.centre / 100
+
+/** 物块可从液面附近松手，此时排液量会在第一帧就变。完全进入液体时可能仍有向下的速度。 */
+function enter(rho: number, liquid: number, g: number, t: number, start: number): Motion {
+  const tau = rho / (10 * liquid)
+  const hz = Math.max(240, Math.ceil(4 / tau))
+  const equilibrium = tank.height * (rho / liquid - .5)
+  let depth = start, speed = 0
+  for (let i = 0; i / hz < Math.min(36, t); i++) {
+    const step = Math.min(1 / hz, t - i / hz)
+    const wet = Math.max(0, depth / tank.height + .5)
+    speed += step * (g * (1 - liquid * wet / rho) - speed / tau)
+    depth += step * speed
+    const elapsed = i / hz + step
+    if (depth >= tank.height / 2 || (rho > liquid && depth >= tank.height / 2 - 1e-12)) {
+      const rest = submerged(rho, liquid, g, Math.max(0, t - elapsed), depth, speed)
+      return { ...rest, time: elapsed + rest.time }
+    }
+    if (rho <= liquid && Math.abs(depth - equilibrium) < 1e-8 && Math.abs(speed) < 1e-7) {
+      return { depth: equilibrium, speed: 0, settled: true, time: elapsed }
+    }
+  }
+  return { depth, speed, settled: false, time: t }
+}
+
+/** 全浸后速度 v = u + (v₀ − u) exp(−t/τ)。解出触底或反向的时刻，密度差再小也不用逐帧找。 */
+function submerged(rho: number, liquid: number, g: number, t: number, start: number, v0: number): Motion {
+  const tau = rho / (10 * liquid), u = (rho - liquid) / liquid * g / 10
+  const floor = tank.bottom - tank.height / 2
+  const at = (time: number): Motion => ({ time, settled: false,
+    depth: start + u * time - (v0 - u) * tau * Math.expm1(-time / tau),
+    speed: u + (v0 - u) * Math.exp(-time / tau) })
+  const turn = u < 0 ? tau * Math.log1p(-v0 / u) : u === 0 ? 24 * tau : (floor - start) / u + 2 * tau
+  if (at(turn).depth >= floor) {
+    let a = 0, b = turn
+    for (let i = 0; i < 96; i++) {
+      const mid = (a + b) / 2
+      if (at(mid).depth < floor) a = mid
+      else b = mid
+    }
+    return t < b ? at(t) : { time: b, depth: floor, speed: 0, settled: true }
+  }
+  if (t < turn) return at(t)
+  if (u === 0) return { time: turn, depth: start + tau * v0, speed: 0, settled: true }
+  const rest = floatMotion(rho, liquid, g, t - turn, at(turn).depth)
+  return { ...rest, time: turn + rest.time }
+}
+
+function floatMotion(rho: number, liquid: number, g: number, t: number, start: number): Motion {
+  const { height, bottom } = tank
+  if (start < height / 2) return enter(rho, liquid, g, t, start)
   const onGrate = bottom - height / 2
   if (rho === liquid) return { depth: start, speed: 0, settled: true, time: 0 }
   const sinking = rho > liquid
@@ -61,17 +111,17 @@ function floatMotion(rho: number, liquid: number, g: number, t: number) {
 /** 保留早期的 0.25 s 观察点，其余只演到位置、速度都收敛或碰到支架。
  * 旧课显式指定 5 s 时仍可继续看静止帧，见 checkModel。 */
 export function buoyancyDuration(p: Params): number {
-  const s = floatMotion(p.density ?? 600, p.fluid ?? 1000, p.gravity ?? gControl.initial, Infinity)
+  const s = floatMotion(p.density ?? 600, p.fluid ?? 1000, p.gravity ?? gControl.initial, Infinity, startDepth(p))
   return s.settled ? Math.max(.25, s.time, Math.ceil((s.time + .01) * 100) / 100) : NaN
 }
 
 export function buoyancyAt(p: Params, t: number) {
   const density = p.density ?? 600, liquid = p.fluid ?? 1000
   const gravity = p.gravity ?? gControl.initial, litres = p.volume ?? 1
-  const { depth, speed, settled } = floatMotion(density, liquid, gravity, Math.max(0, t))
+  const { depth, speed, settled } = floatMotion(density, liquid, gravity, Math.max(0, t), startDepth(p))
   const weight = density * gravity * litres / 1000
   const fullLift = liquid * gravity * litres / 1000
-  const resting = depth === tank.bottom - tank.height / 2
+  const resting = density > liquid && depth === tank.bottom - tank.height / 2
   const ratio = Math.max(0, Math.min(1, depth / tank.height + 0.5))
   const displaced = litres * ratio
   const lift = fullLift * ratio
@@ -171,6 +221,7 @@ export const fluids: Record<string, PhysicsSpec> = {
       { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³' },
       fluidControl(),
       { key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, gControl,
+      { key: 'centre', label: '松手高度（液面为 0）', en: 'Release height above surface', min: -18, max: 5, initial: -10, step: .1, unit: 'cm' },
     ],
     duration: buoyancyDuration, speed: 0.65,
     sample: (p, t, zh) => {
@@ -179,7 +230,7 @@ export const fluids: Record<string, PhysicsSpec> = {
       const note = s.density > s.liquid
         ? zh ? '完全浸没时，重力仍大于浮力。沉底后，网架的支持力补足差额。' : 'Even fully submerged, weight wins. The grate supports the difference on contact.'
         : s.density === s.liquid
-          ? zh ? '密度相同。完全浸没时浮力等于重力，松手后悬浮。' : 'Equal densities: buoyancy balances weight anywhere fully submerged. The block stays put.'
+          ? zh ? '密度相同。完全浸没时浮力等于重力。若松手时还有一部分露在外面，物块会先往下走。' : 'Equal densities: buoyancy balances weight anywhere fully submerged. Released partly above the surface, it first moves down.'
           : zh ? '露出液面的部分越多，排液越少。漂浮时浮力等于重力，约 ' + percent + '% 的体积浸在液体里。' : 'As the block emerges buoyancy falls to match its weight. About ' + percent + '% stays submerged at rest.'
       return {
         metrics: [

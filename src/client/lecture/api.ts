@@ -1,5 +1,6 @@
 /** 界面和宿主端之间的接口。 */
-import type { Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
+import type { TrialFrame, Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
+import { provideArt } from './experiment/art.js'
 import { post, request } from '../request.js'
 import type { EarOffer } from './hear/ear.js'
 import { hostEars } from './hear/host-ear.js'
@@ -14,7 +15,7 @@ export interface LectureApi {
   guess(segmentId: string, target: string, guess: Guess): Promise<StateReply>
   reply(segmentId: string, text: string | null): Promise<StateReply>
   /** `circled`：圈着板上的哪一处问的。`known`：问的是已经记下来的事，下课的清单里不再多记一处。`point`：请导师补讲第几个知识点。 */
-  question(text: string, circled?: Circled, known?: boolean, point?: number): Promise<StateReply>
+  question(text: string, circled?: Circled, known?: boolean, point?: number, trial?: TrialFrame): Promise<StateReply>
   more(): Promise<StateReply>
   /** 学习者自己讲一遍，请导师听。没有导师在的地方没有这个。 */
   retell?(lines: readonly ToldLine[]): Promise<StateReply>
@@ -26,6 +27,7 @@ const call = (path: string, body?: unknown): Promise<StateReply> =>
   body === undefined ? request<StateReply>(path, undefined, 'lecture') : post<StateReply>(path, body, 'lecture')
 
 export function httpApi(sessionId: string): LectureApi {
+  provideArt({}, async key => (await request<{ data: string }>(`/lab-art?key=${encodeURIComponent(key)}`, undefined, 'lecture')).data)
   return {
     state: () => call(`/state?sessionId=${encodeURIComponent(sessionId)}`),
     start: (input) => call('/start', { sessionId, ...input }),
@@ -33,7 +35,7 @@ export function httpApi(sessionId: string): LectureApi {
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
     guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
-    question: (text, circled, known, point) => call('/question', { sessionId, text, circled, known, point }),
+    question: (text, circled, known, point, trial) => call('/question', { sessionId, text, circled, known, point, trial }),
     more: () => call('/continue', { sessionId }),
     retell: (lines) => call('/retell', { sessionId, lines }),
     ears: hostEars,

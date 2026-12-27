@@ -150,6 +150,31 @@ export const LAB_STYLES = `
 @container dt2-lab (max-width: 359px) {
   .dt2-lab .dt2-lab-step { font-size: 12px; padding: 0 2px; }
 }
+/* 对比时两边共用时钟。把要比较的条件放在对应画面上方。 */
+.dt2-lab .dt2-lab-stage > .dt2-lab-saved-data { display:none; }
+.dt2-lab-pair-key, .dt2-lab-stage[data-twin] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; }
+.dt2-lab-pair-key { font: 550 14px/1.45 var(--dsw-font-family,system-ui); text-align:center; margin-top:8px; text-wrap:balance; overflow-wrap:anywhere; }
+.dt2-lab-pair-key > span:first-child { color:var(--lab-muted); }
+.dt2-lab-pair-key > span:last-child { color:var(--lab-blue); }
+.dt2-lab-pair-key[data-overlay] > span::before { display:inline-block; content:""; width:24px; vertical-align:middle; margin-right:8px; border-top:2px solid; }
+.dt2-lab-pair-key[data-overlay] > span:first-child::before { border-top-style:dashed; }
+.dt2-lab-traces { display:block; margin:0 auto; width:100%; max-width:560px; font: 14px var(--dsw-font-family,system-ui); font-variant-numeric:tabular-nums; user-select:none; }
+.dt2-lab-tex { display:flex; flex-wrap:wrap; gap:10px 20px; font-size:1.12em; align-items:center; }
+.dt2-lab-tex > span { max-width:100%; overflow:auto; padding:3px 0; }
+.dt2-lab-notes small { color:var(--lab-muted); line-height:1.55; }
+.dt2-lab-tools:has(.dt2-lab-traces) .dt2-lab-observation { display:none; }
+.dt2-lab-switches .dt2-btn { white-space:nowrap; }
+.dt2-lab-stage[data-twin] > svg { min-width:0; }
+.dt2-lab .dt2-lab-tools:has(.dt2-lab-traces) { padding-top:10px; }
+.dt2-lab .dt2-lab-controls { flex-wrap:wrap; }
+.dt2-lab .dt2-lab-switches { margin-left:auto; }
+.dt2-lab .dt2-lab-settings { min-width:min(248px,100%); }
+@container dt2-lab (max-width: 615px) {
+  .dt2-lab .dt2-lab-switches { margin-left:0; justify-content:space-around; min-width:0; flex-wrap:wrap; }
+  .dt2-lab .dt2-lab-settings { min-width:0; }
+  .dt2-lab-pair-key { font-size:13px; }
+  .dt2-lab .dt2-lab-switches .dt2-btn { padding-inline:6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .dt2-lab input[type=range]::-webkit-slider-thumb { transition: none; }
   .dt2-lab .dt2-btn { transition: none; }

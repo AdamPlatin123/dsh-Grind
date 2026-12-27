@@ -11,6 +11,7 @@ import {
   Ball, Block, BUMPER, Cart, Energy, Mark, Rail, Vector,
   amber, blue, ink, line, many, muted, num, paper, teal, warm, wash,
 } from './mechanics-art.js'
+import { Skin } from '../experiment/art.js'
 import { Circular, Pendulum } from './mechanics-orbit.js'
 import { Incline, Pulley } from './mechanics-forces.js'
 
@@ -191,9 +192,10 @@ function SpringFocus({ focus, p, t, w, cx, rail, zh }: {
   </g>
 }
 
-function Spring({ p, t, zh, compact = false, uid, focus }: SceneProps) {
+function Spring({ p, t, zh, compact = false, uid, focus, paired, graph }: SceneProps) {
   const mark = useContext(Position)
   const { x, kinetic, potential, force, A } = springAt(p, t)
+  if (paired || graph) focus = 'v'
   const w = compact ? 400 : 640, rail = focus ? (compact ? 207 : 160) : compact ? 183 : 148
   const origin = compact ? 242 : 368, unit = compact ? 101 : 191, cx = origin + unit * x
   // 每一组实验内，箭长正比于回复力；拉到最大时，箭头不会越过平衡线。
@@ -218,11 +220,16 @@ function Spring({ p, t, zh, compact = false, uid, focus }: SceneProps) {
     </g>
     <path d={`M30 ${y - 7}c15 0 15 14 0 14Z`} fill={paper} stroke={ink} strokeWidth="2.7" />
     <path d={`M30 ${y}h12`} stroke={ink} strokeWidth="3" />
-    <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · m = ${p.mass ?? 1} kg, x = ${num(x)} m, t = ${num(t)} s`)} transform={`translate(${cx} ${rail})`}><Block size={size} /></g>
+    <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · m = ${p.mass ?? 1} kg, x = ${num(x)} m, t = ${num(t)} s`)} transform={`translate(${cx} ${rail})`}><Block size={size} />
+      <Skin name="physics/block" x={-39 * size} y={-55 * size} w={79 * size} h={54 * size} /></g>
     <path d={`M${cx} ${rail + 5}l-5 -8h10Z`} fill={blue} />
-    {focus ? <>
+    {paired ? <g>
+      <text x={w / 2} y={66} fontSize={31} fontWeight="600" textAnchor="middle" {...spot('spring-paired-x', `x = ${num(x)} m`)}>{`x = ${num(x)} m`}</text>
+      <path d={`M${origin} ${rail+49}H${cx}`} stroke={teal} strokeWidth={6} />
+      <text x={origin} y={rail+91} textAnchor="middle" fontSize={27}>0</text>
+    </g> : focus ? <>
       <SpringRuler x={x} cx={cx} origin={origin} unit={unit} rail={rail} size={size} zh={zh} wide={!compact} />
-      {!mark && <SpringFocus {...{ focus, p, t, w, cx, rail, zh }} />}
+      {!mark && !graph && <SpringFocus {...{ focus, p, t, w, cx, rail, zh }} />}
     </> : <>
     <g transform={`translate(0 ${rail - 83})`}>
       <Vector id="mv-force" name={`${zh ? '回复力' : 'Restoring force'} F = ${num(force)} N`} x1={cx} y1={0} x2={f} y2={0} width={4} color={warm} />
@@ -317,7 +324,7 @@ function Motion({ p, t, zh, compact }: SceneProps) {
 
 export function MechanicsScene(props: SceneProps): ReactNode {
   switch (props.name) {
-    case 'projectile': return props.focus ? <Flight {...props} aim={<Aim x={26} y={77} angle={props.p.angle!} />} /> : <Projectile {...props} />
+    case 'projectile': return props.focus || props.reference || props.graph ? <Flight {...props} aim={<Aim x={26} y={77} angle={props.p.angle!} />} /> : <Projectile {...props} />
     case 'motion': return <Motion {...props} />
     case 'incline': return <Incline {...props} />
     case 'spring': return <Spring {...props} />

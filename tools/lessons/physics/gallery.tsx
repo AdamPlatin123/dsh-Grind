@@ -1,3 +1,7 @@
+import { provideArt } from '../../../src/client/lecture/experiment/art.js'
+declare const __LESSON_ART__: Record<string, string>
+if (typeof __LESSON_ART__ !== 'undefined') provideArt(__LESSON_ART__)
+
 /** 离线实验册复用课堂的 Experiment，示例问题和目录只在这里出现。 */
 import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'

@@ -1,3 +1,7 @@
+import { provideArt } from '../../../src/client/lecture/experiment/art.js'
+declare const __LESSON_ART__: Record<string, string>
+if (typeof __LESSON_ART__ !== 'undefined') provideArt(__LESSON_ART__)
+
 /** 只挂真实的白板与播放器，讲稿来自 samples.ts。没有宿主、账号、网络请求或合成语音。 */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -19,7 +23,7 @@ const theme = new URLSearchParams(location.search).get('theme')
 document.body.toggleAttribute('data-ds-dark-theme', theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
 
 const names = Object.keys(topics) as Sample[]
-const current = () => names.find(k => k === location.hash.slice(1)) ?? 'buoyancy'
+const current = () => location.hash === '#fast' ? 'spring' : names.find(k => k === location.hash.slice(1)) ?? 'buoyancy'
 
 const style = `
 html, body, #root { height:100%; }
@@ -55,7 +59,7 @@ html, body, #root { height:100%; }
 function Lesson({ name, slow, change, reset }: {
   name: Sample; slow: boolean; change: () => void; reset: () => void
 }) {
-  const segment = useMemo(() => sample(name, slow), [name, slow])
+  const segment = useMemo(() => sample(name, slow, location.hash === '#fast'), [name, slow])
   const player = useMemo(() => new LecturePlayer({ verdict: (action, guess) => verdictText(action, guess, 'zh') }), [])
   const view = useSyncExternalStore(player.subscribe, player.getView)
   const { trying } = useBoardPrefs()
@@ -77,13 +81,16 @@ function Lesson({ name, slow, change, reset }: {
     else player.play()
   }
   const canChange = name === 'buoyancy' && waiting
+  const spring = name === 'spring' && waiting
   const comparing = view.active === 1 && player.guessAt(1) && player.elapsedOf(1) >= player.durationOf(1)
   const title = comparing ? '点「自己试试」可改变条件，点「接着讲」看下一步。' : view.caption
   return <>
     <div className="dt2-wb-stage"><Board plain player={player} view={view} onReply={async () => {}} /></div>
     <div className="dt2-samples-bottom" data-review-phase={view.phase}>
-      {waiting ? <><span className="dt2-samples-tag">离线试讲 · {canChange ? '浮力' : '可用鼠标、手指或方向键标位置'}</span>
-        <div style={{flex:1}} />{canChange && <button type="button" data-density="" className="dt2-btn dt2-btn-quiet" onClick={change}>
+      {waiting ? <><span className="dt2-samples-tag">离线试讲 · {canChange ? '浮力' : spring ? '弹簧' : '可用鼠标、手指或方向键标位置'}</span>
+        <div style={{flex:1}} />{spring && <button type="button" data-fast="" className="dt2-btn dt2-btn-quiet"
+          onClick={() => { location.hash = location.hash === '#fast' ? 'spring' : 'fast' }}>
+          <Icon name="refresh" size={16} />{location.hash === '#fast' ? '猜掉头' : '猜哪里最快'}</button>}{canChange && <button type="button" data-density="" className="dt2-btn dt2-btn-quiet" onClick={change}>
           <Icon name="refresh" size={16} />换成 {slow ? 600 : 995} kg/m³</button>}</> :
         <>{!finished && !comparing && playing && <button className="dt2-btn dt2-btn-quiet" type="button" aria-label="暂停" data-play=""
           onClick={() => player.pause()}><Icon name="pause" /></button>}
@@ -101,7 +108,7 @@ function App() {
   const [take, again] = useState(0)
   const reset = (): void => { setBoardPrefs({ trying: 'ask' }); again(x => x + 1) }
   useEffect(() => {
-    const choose = () => { select(current()); setSlow(location.hash === '#slow') }
+    const choose = () => { select(current()); setSlow(location.hash === '#slow'); reset() }
     window.addEventListener('hashchange', choose)
     return () => window.removeEventListener('hashchange', choose)
   }, [])

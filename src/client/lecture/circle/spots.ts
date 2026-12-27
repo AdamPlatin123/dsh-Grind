@@ -39,7 +39,11 @@ export function along(path: Element, n = 48): Dot[] {
 interface Thing { readonly el: Element; readonly key: string; readonly name: string; readonly box: Box }
 type Kind = 'solid' | 'line' | 'weak'
 export const things = (root: Element, kind: Kind): Thing[] => [...root.querySelectorAll(kind === 'solid' ? '[data-spot]:not([data-spot-kind])' : `[data-spot-kind="${kind}"]`)]
-  .map((el) => ({ el, key: el.getAttribute('data-spot')!, name: el.getAttribute('data-name') ?? '', box: rectOf(el) }))
+  .map((el) => {
+    const group = el.closest('[data-setup]')?.getAttribute('data-setup')
+    const key = el.getAttribute('data-spot')!, name = el.getAttribute('data-name') ?? ''
+    return { el, key: group ? group + '-' + key : key, name: group ? group + ' · ' + name : name, box: rectOf(el) }
+  })
   .filter(({ box }) => box.w > 0 || box.h > 0)
 
 export interface Axis { readonly toX: (px: number) => number; readonly toPx: (x: number) => number; readonly wide: number }

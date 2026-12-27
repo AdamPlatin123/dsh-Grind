@@ -95,6 +95,25 @@ describe('宿主端', () => {
     expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
     expect(store.need('sess-1').segments[1]?.steps[0]?.do).toMatchObject({ model: 'buoyancy', id: 'sink' })
   })
+  it('插话时只把本课试到的两帧按原条件重算，不改讲稿，不信失效的题号或时间', async () => {
+    const { call, teach, woken, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const steps = [{ say: '把木块按在水下。', do: { type: 'physics', id: 'wood', model: 'buoyancy', at: 0 } }]
+    await teach({ kind: 'lesson', title: '浮力', steps })
+    const question = (at: string, time: number) => call('/question', {
+      sessionId: 'sess-1', text: '这两组怎么不一样？', trial: { at, setups: [
+        { time: 0, values: [600, 1030, 1, 10, -10] }, { time, values: [900, 790, 1, 10, -10] },
+      ] },
+    })
+    await question('s1:0', .01)
+    expect(woken.at(-1)).toMatch(/A · buoyancy.*Buoyancy=10.3N.*\nB · buoyancy.*Buoyancy=7.9N/)
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    await question('s2:0', .01)
+    expect(woken.at(-1)).not.toContain('Buoyancy=')
+    await question('s1:0', 120)
+    expect(woken.at(-1)).not.toContain('Buoyancy=')
+    expect((await call('/lab-art?key=../unknown')).status).toBe(404)
+  })
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()
     expect(registry.getAll(agent as never)).toEqual([])

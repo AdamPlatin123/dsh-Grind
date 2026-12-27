@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { illustrations } from './art.js'
 import { SAFE_KEY } from '../../model/lecture/schema.js'
 import type { LectureView, Picture, Segment, SharedLesson } from '../../model/lecture/types.js'
 import type { WebServerLike } from '../http.js'
@@ -65,7 +66,9 @@ export async function sharedOf({ lecture, segments }: LectureView, pictures: Pic
   const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}
   for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture }
-  return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept }
+  const art = await illustrations(parts.flatMap(({steps, fixes = []}) => [...steps, ...fixes.flatMap(f => f.steps)]
+    .flatMap(({ do: action }) => action?.type === 'physics' ? [action.model] : [])))
+  return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept, ...(Object.keys(art).length ? { art } : {}) }
 }
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)

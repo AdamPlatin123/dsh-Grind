@@ -1,0 +1,24 @@
+/** 只查本版白板附带的物件。请求参数永远不拼成路径。 */
+import { readFile } from 'node:fs/promises'
+
+const files: Record<string, string[]> = {
+  buoyancy: ['physics/block', 'physics/mass'],
+  spring: ['physics/block'],
+}
+const assets = new Map(Object.values(files).flat().map(file => [file, new URL(`../../lab-art/${file}.webp`, import.meta.url)]))
+export async function artUrl(name: string): Promise<string | undefined> {
+  const path = assets.get(name)
+  if (!path) return
+  try {
+    const data = await readFile(path)
+    return `data:image/webp;base64,${data.toString('base64')}`
+  } catch { return undefined } // 缺图时白板自带的形状还在。
+}
+export async function illustrations(models: string[]): Promise<Record<string, string>> {
+  const out: Record<string,string> = {}
+  for (const file of new Set(models.flatMap(k => Object.hasOwn(files, k) ? files[k]! : []))) {
+    const url = await artUrl(file)
+    if (url) out[file] = url
+  }
+  return out
+}

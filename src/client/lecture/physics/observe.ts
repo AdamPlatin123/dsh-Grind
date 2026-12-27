@@ -23,6 +23,7 @@ export function observation(name: string, p: Params, t: number, metrics: Metric[
       return one(`绳结的竖直位移是 ${value(2)}，它还在 2 m 处。`, `The knot’s vertical displacement is ${value(2)}. Its horizontal position is still 2 m.`)
     }
     case 'buoyancy': {
+      if ((p.centre ?? -10) > -5 && p.density! <= p.fluid!) return one('物块没完全浸入时，蓝色斜线越多，浮力越大。完全浸入后再往下压呢？', 'Until full immersion, more striped volume means more buoyancy. What changes below that point?')
       if (p.density === p.fluid) return one('两者密度相同。松手后两支箭头一直等长，物块留在原处。', 'Equal densities. The arrows stay the same length and the block stays put.')
       if (running) return p.density! > p.fluid!
         ? one('完全浸没时浮力仍小于重力。触底时再找一支向上的箭头。', 'Weight exceeds buoyancy even under water. Look for a new force at the bottom.')
@@ -113,9 +114,7 @@ export function handleHint(name: string, p: Params, zh: boolean): string {
   const one = (cn: string, en: string) => zh ? cn : en
   switch (name) {
     case 'wave': return one('上下拖红绳结，留意它正对着哪条刻度。', 'Move the knot up and down. Which mark stays below it?')
-    case 'buoyancy': return p.density === p.fluid
-      ? one('试着减小物体密度再重播。', 'Lower the block density, then replay.')
-      : one('沿轨迹拖动物块，比较浮力和重力。', 'Drag the block along its path and compare the forces.')
+    case 'buoyancy': return one('把物块拖进液体，松开手。换个深度再试。', 'Drag the block into the liquid and let go. Try a different depth.')
     case 'pressure': return one('把探头往下拖 1 m，表压会增加多少？', 'Lower the probe by 1 m. How much does the gauge reading rise?')
     case 'heat': return one('上下拖温度计旁的蓝色三角，改变初温。', 'Drag the blue tabs beside the thermometers to set the starting temperatures.')
     case 'phase': return one('拖动曲线上的点，在水平段停一下。', 'Move the dot along the curve and pause on a plateau.')

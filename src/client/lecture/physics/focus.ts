@@ -25,7 +25,9 @@ export function focusOf(action: PhysicsAction, said: string): string | undefined
   }
 }
 
-export function markPrompt(model: string, zh: boolean, timed: boolean) {
+export function markPrompt(model: string, zh: boolean, timed: boolean, fast = false) {
+  if (fast) return zh ? { label: '速率最大的位置', hint: '把虚线框拖到你认为木块跑得最快的地方。' }
+    : { label: 'Position of maximum speed', hint: 'Mark where the block moves fastest.' }
   switch (model) {
     case 'buoyancy': return zh
       ? { label: timed ? '5 秒后物块中心的位置' : '稳定后物块中心的位置', hint: '上下拖虚线框，把中心对准你猜的位置。' }
@@ -45,7 +47,8 @@ export function givens(name: string, p: Record<string, number>, zh: boolean, tim
     const conditions = zh
       ? `物块高 10 cm，密度 ${p.density} kg/m³。${p.fluid === 1000 ? '水' : '液体'}的密度是 ${p.fluid} kg/m³。`
       : `Block height 10 cm, density ${p.density} kg/m³. Liquid density ${p.fluid} kg/m³.`
-    return timed ? conditions + (zh ? `g = ${p.gravity} N/kg，计入液体阻力。` : ` g = ${p.gravity} N/kg. Includes drag.`) : conditions
+    const given = conditions + (zh ? `松手时中心高度 ${p.centre ?? -10} cm，液面为 0。` : ` Centre ${p.centre ?? -10} cm at release, surface = 0.`)
+    return timed ? given + (zh ? `g = ${p.gravity} N/kg，计入液体阻力。` : ` g = ${p.gravity} N/kg. Includes drag.`) : given
   }
   if (name === 'spring') return zh
     ? `从右边 ${p.amplitude} m 处静止松手，水平面没有摩擦。`

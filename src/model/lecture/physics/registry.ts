@@ -1,4 +1,6 @@
 import type { PhysicsAction, TuneAction } from '../types.js'
+import { studies } from './study.js'
+export { studies }
 import { keyOf } from './controls.js'
 import { moments } from './moments.js'
 import { fluids } from './fluids.js'
@@ -34,7 +36,7 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
   if (change && !change.params?.length && change.at === undefined && !change.focus) return ['tune needs params, focus or an instant in seconds (at)']
   const problems: string[] = []
   const focus = (change ?? action).focus
-  if (focus !== undefined && !spec.focuses?.includes(focus)) {
+  if (focus !== undefined && !spec.focuses?.includes(focus) && !(focus === 'trace' && studies[action.model]?.traces?.length)) {
     problems.push(spec.focuses ? `Use focus: ${spec.focuses.join(', ')} for ${action.model}` : `Omit focus for ${action.model}`)
   }
   const valid = new Set<string>()
@@ -72,12 +74,12 @@ export function decimal(value: number, digits = 2): string {
 }
 export const reading = ({ value, digits }: Metric): string => typeof value === 'number' ? decimal(value, digits) : value
 
-export function experimentFacts(action: PhysicsAction): string {
+export function experimentFacts(action: PhysicsAction, sampledAt?: number): string {
   const spec = modelOf(action.model)
   if (!spec || checkModel(action).length) return action.model
   const p = settings(spec, action)
-  const t = stopTime(action, p, spec)
+  const t = sampledAt ?? stopTime(action, p, spec)
   const { metrics, formula } = spec.sample(p, t, false)
-  const phase = spec.illustrative ? 'schematic motion' : `t=${decimal(t, 6)}s`
+  const phase = studies[action.model]?.frame?.(p, t, false) ?? (spec.illustrative ? `schematic motion ${decimal(100 * t / spec.duration(p))}%` : `t=${decimal(t, 6)}s`)
   return `${action.model} (${spec.controls.map(({ key, unit }) => key + '=' + p[key] + unit).join(', ')}), ${formula}, ${phase}, ${metrics.map((m) => m.en + '=' + reading(m) + m.unit).join(', ')}`
 }

@@ -2,6 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { trialFacts } from './trial.js'
+import { artUrl } from './art.js'
 import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
 import { TELL_LINES } from '../../model/lecture/retell.js'
 import { CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
@@ -34,7 +36,10 @@ const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
-const Question = Session.extend({ text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
+const Frame = z.object({ at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), setups: z.array(z.object({
+  values: z.array(z.number()).max(6), time: z.number().nonnegative(),
+})).min(1).max(2) })
+const Question = Session.extend({ trial: Frame.optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -104,15 +109,16 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       answer(res, view, wake(sessionId, say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)))
     },
     '/question': async (body, res) => {
-      const { sessionId, text, circled, known, point } = Question.parse(body)
+      const { sessionId, text, circled, known, point, trial } = Question.parse(body)
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const spot = circled && stepAt(store.need(sessionId), circled.at) ? circled : undefined
       const view = await store.setAsked(sessionId, spot, known ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
+      const reading = trial && (!circled || trial.at === spot?.at) ? trialFacts(view, trial) : ''
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
       const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
-      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}`, `Let me interrupt (we are at "${title}"): ${en}`)))
+      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}${reading}`, `Let me interrupt (we are at "${title}"): ${en}${reading}`)))
     },
     // 换学习者来讲。他说的话原样进对话，导师听完用 `whiteboard_listen` 标在板上
     '/retell': async (body, res) => {
@@ -143,6 +149,10 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : url.pathname
     try {
+      if (path === '/lab-art' && req.method === 'GET') {
+        const data = await artUrl(url.searchParams.get('key') ?? '')
+        return data ? send(res, 200, { ok: true, data }) : send(res, 404, { ok: false })
+      }
       if (path === '/state' && req.method === 'GET') return answer(res, store.view(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId))
       const route = Object.hasOwn(routes, path) ? routes[path] : undefined
       if (!route) return send(res, 404, { ok: false, error: { code: 'not-found', message: 'no such route' } })

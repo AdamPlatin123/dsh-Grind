@@ -90,6 +90,10 @@ export type Medium = 'air' | 'water' | 'ice' | 'glass' | 'diamond'
 /** 一束光从 `from` 射进 `to`，`angle` 是和法线的夹角。 */
 export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; angle: number; label?: string | undefined; guess?: string | undefined }
 /** 实验在说话时播到 at 指定的秒数或关键时刻，省略就演完整段。同一段里 tune 改条件或停在指定时刻。 */
+export interface TrialFrame {
+  at: string
+  setups: { values: number[]; time: number }[]
+}
 export interface PhysicsAction {
   type: 'physics'; id: string; model: string
   /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */
@@ -269,5 +273,6 @@ export interface SharedLesson {
   readonly parts: readonly SharedPart[]
   /** 封面，`data:` 地址。 */
   readonly cover?: string | undefined
+  readonly art?: Readonly<Record<string, string>>
   readonly pictures: Readonly<Record<string, Picture>>
 }

@@ -31,9 +31,10 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       const lab = el.parentElement
       const marking = lab?.hasAttribute('data-prediction')
       // 猜之前还有一行题设。把标题和题设都算进去，揭晓时也给下方的说明留足同一块地方。
-      const above = (lab?.querySelector('header')?.clientHeight ?? 0) + (lab?.querySelector('.dt2-lab-givens')?.clientHeight ?? 0)
+      const tags = lab?.querySelector('.dt2-lab-pair-key')?.clientHeight ?? 0
+      const above = tags + (lab?.querySelector('header')?.clientHeight ?? 0) + (lab?.querySelector('.dt2-lab-givens')?.clientHeight ?? 0)
       const room = board.clientHeight - (marking ? 88 : 65) - above - (tools?.clientHeight ?? 0)
-      el.style.setProperty('--dt2-lab-fit', `${narrow ? Math.max(marking ? 260 : board.clientHeight < 580 ? 244 : 306, room) : Math.max(470, room * 2)}px`)
+      el.style.setProperty('--dt2-lab-fit', `${narrow ? Math.max(marking ? 260 : board.clientHeight < 580 ? 218 : 238, room - 14) : Math.max(470, room * 2)}px`)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return

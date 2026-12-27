@@ -9,7 +9,7 @@ const change = (target: string, at: string | number, focus: string, say: string)
   ({ say, do: { type: 'tune', target, at, focus } })
 const example = (act: PhysicsAction, say: string): Step => ({ say, do: act })
 
-export function sample(name: Sample, slow = false): Segment {
+export function sample(name: Sample, slow = false, fast = false): Segment {
   const density = slow ? 995 : 600
   const title = name === 'spring' ? '弹簧回到原长，木块会停吗？' : name === 'projectile' ? '球会落在多远的地方？' : '松手后，物块最后停在哪儿？'
   const steps: Step[] = name === 'buoyancy' ? [
@@ -35,5 +35,8 @@ export function sample(name: Sample, slow = false): Segment {
     change('block', 'equilibrium', 'v', '到中点，弹簧刚好恢复原长，拉力消失。看蓝箭头，木块还在以 6 m/s 向左走。'),
     change('block', 'compressed', 'v', '到了左边 0.6 m 处，速度才变成 0。接下来它会向右走。'),
   ]
+  if (name === 'spring' && fast) steps[1] = example({ type: 'physics', id: 'block', model: 'spring',
+    params: values({ stiffness: 20, mass: 0.2, amplitude: 0.6 }), at: 'equilibrium', focus: 'v',
+    guess: '木块从右边松开，第一次到哪里时跑得最快？' }, '弹簧回到原长，弹性势能全部转成动能。这一刻木块的速率最大。')
   return { v: 1, id: name, sessionId: 'offline', seq: 1, kind: 'lesson', title, createdAt: '2026-12-27T00:00:00Z', steps }
 }

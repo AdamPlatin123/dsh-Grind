@@ -19,7 +19,7 @@ export function landingScale(p: Params): Scale {
 
 export function scaleOf(name: string, p: Params): Scale | undefined {
   switch (name) {
-    case 'buoyancy': return { min: -Math.round((tank.bottom - tank.height / 2) * 100), max: tank.height * 50, start: -tank.start * 100, step: 0.05, unit: 'cm' }
+    case 'buoyancy': return { min: -Math.round((tank.bottom - tank.height / 2) * 100), max: tank.height * 50, start: p.centre ?? -tank.start * 100, step: 0.05, unit: 'cm' }
     case 'spring': return { min: -1, max: 1, start: p.amplitude!, step: 0.01, unit: 'm' }
     case 'projectile': return landingScale(p)
     default: return undefined
@@ -36,6 +36,12 @@ export function checkPrediction(action: PhysicsAction): string | null {
     const mentionsFive = /(?:^|[^\d.])(?:5|五|five)\s*(?:秒|s\b|seconds?\b)/i.test(action.guess ?? '')
     if (timed !== mentionsFive) return 'For the final position omit at. To ask about motion at 5 seconds, say 5 seconds in guess and use at:5'
     if (timed) return null
+  }
+  const fastest = /最快|速[度率].{0,5}最[大快]|fastest|max(?:imum)?.{0,5}speed/i.test(action.guess ?? '')
+  if (action.model === 'spring' && fastest && action.at !== 'equilibrium') return 'For maximum speed use at: equilibrium'
+  if (action.model === 'spring' && action.at === 'equilibrium') {
+    return fastest ? null :
+      'To predict a reversal, use compressed. For equilibrium, ask where the speed is greatest'
   }
   const target = stopTime({ ...action, at: spec.predictAt }, p, spec)
   if (!Number.isFinite(target) || target <= 0) return 'guess needs motion. A ball already on the ground with no upward velocity has no landing to predict'
@@ -73,11 +79,13 @@ function reason(model: string, p: Params, t: number, zh: boolean): string {
   }
   const s = buoyancyAt(p, t)
   if (s.resting) return say('物块全浸在液体里，浮力也托不住它，底下的网架补上了这股力。', 'Even fully submerged, buoyancy is too small. The grate supplies the rest.')
+  if ((p.centre ?? -10) > -5 && s.density === s.liquid) return say('刚松手时还没有全浸入，浮力小于重力。全浸入后，阻力才慢慢让它停下来。', 'It initially displaces too little liquid. After immersion drag brings it to rest.')
   if (s.density === s.liquid) return say('两者密度相同，浮力正好抵住重力，松手时物块就没动。', 'The densities match. Buoyancy balances weight from the start.')
   if (!s.settled) return s.density > s.liquid
     ? say('重力较大，物块还在往下沉。', 'Weight exceeds buoyancy. The block is still sinking.')
     : s.ratio === 1 ? say('浮力比重力大，物块还在往上走。', 'Buoyancy exceeds weight. The block is still rising.')
       : say('露出液面后排液变少，浮力也变小，这时还没停稳。', 'It displaces less as it emerges. Buoyancy drops and the block is still settling.')
+  if (100 * s.depth > -(p.centre ?? -10)) return say('松手时排液太少。往下沉，排开的液体增多，浮力也跟着增大。', 'It first displaces too little liquid. As it sinks, the displaced volume and buoyancy grow.')
   return say(s.liquid === 1000 ? '露出水面后，排开的水变少，浮力减小到刚好托住物块。' : '露出液面后，排开的液体变少，浮力减小到刚好托住物块。', 'As the block emerges it displaces less liquid, until buoyancy just balances its weight.')
 }
 
@@ -93,6 +101,15 @@ export function comparePosition(action: PhysicsAction, values: readonly number[]
   const real = Math.round(arrived * factor), mine = Math.round(values[0]! * factor)
   const gap = (real - mine) / factor
   const actual = positionText(action.model, real / factor, zh, p.fluid)
+  if (action.model === 'spring' && action.at === 'equilibrium') {
+    const speed = decimal(Math.abs(springAt(p, t).v), 3)
+    const where = zh ? `在 0 m 处最快，速率为 ${speed} m/s` : `Peak speed is ${speed} m/s at 0 m`
+    if (!gap) return { close: true, text: where + (zh ? '，和你标的位置重合。' : ', right on your mark.') }
+    const direction = zh ? gap > 0 ? '右' : '左' : gap > 0 ? 'right' : 'left'
+    return { close: Math.abs(gap) <= .005, text: zh
+      ? `${where}，在你标记的${direction}边 ${Math.abs(gap)} m。到这里弹簧恢复原长，弹性势能全变成了动能。`
+      : `${where}, ${Math.abs(gap)} m to the ${direction} of your mark. The spring is relaxed and all its energy is kinetic.` }
+  }
   const where = zh ? water ? `${timed ? '5 秒后' : '停稳后'}，物块中心在${actual}` : ball ? `小球落在 ${actual} 处` : `木块在 ${actual} 处第一次掉头`
     : water ? `${timed ? 'After 5 s' : 'At rest'}, the centre is ${actual}` : ball ? `The ball lands at ${actual}` : `The block first turns around at ${actual}`
   const close = Math.abs(gap) <= scaleOf(action.model, p)!.step / 2

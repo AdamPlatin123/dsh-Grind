@@ -1,31 +1,14 @@
 import { useContext } from 'react'
 import type { ReactNode } from 'react'
-import { buoyancyAt, buoyancyDuration, tank } from '../../../model/lecture/physics/fluids.js'
+import { buoyancyAt, tank } from '../../../model/lecture/physics/fluids.js'
 import { decimal } from '../../../model/lecture/physics/registry.js'
 import type { Params, SceneProps } from '../../../model/lecture/physics/types.js'
 import { spot } from '../circle/spots.js'
 import { PlaceOnAxis, Position } from '../experiment/position.js'
+import { Skin } from '../experiment/art.js'
 import { Arrow } from './marks.js'
 import { Drag } from './drag.js'
 import { Glass, Liquid, Marker, blue, gold, green, ink, muted, paper, range, teal, tint, warm } from './fluids-glass.js'
-
-// 拎动物块时沿第一次上浮或下沉的轨迹找时间。到平衡位置就显示静止帧，
-// 小幅回摆仍能在时间轴上查看。密度相同时没有可拖动的轨迹。
-function timeAtDepth(p: Params, depth: number): number {
-  const duration = buoyancyDuration(p)
-  const start = tank.start, end = buoyancyAt(p, duration).depth, direction = Math.sign(end - start)
-  if ((depth - start) * direction <= 0) return 0
-  if ((depth - end) * direction >= 0) return duration
-  let a = 0, b = 1 / 40
-  const before = (t: number) => (buoyancyAt(p, t).depth - depth) * direction < 0
-  while (b < duration && before(b)) { a = b; b = Math.min(duration, b + Math.max(1 / 40, duration / 200)) }
-  for (let i = 0; i < 10; i++) {
-    const mid = (a + b) / 2
-    if (before(mid)) a = mid
-    else b = mid
-  }
-  return b
-}
 
 function Block({ uid, x, y, w, h, wet, metal }: {
   uid: string; x: number; y: number; w: number; h: number; wet: number; metal: boolean
@@ -64,6 +47,7 @@ function Block({ uid, x, y, w, h, wet, metal }: {
     </g>}
     <path d={`M2 ${h - 5}V3H${w - 5}`} fill="none" stroke={paper} strokeWidth={2.4} opacity=".72" />
     <path d={`M4 ${h - 3}H${w - 3}V5`} fill="none" stroke={grain} strokeWidth={3.4} opacity=".65" />
+    <Skin name={metal ? 'physics/mass' : 'physics/block'} x={0} y={0} w={w} h={h} />
     <rect y={h - wet} width={w} height={wet} fill={tint(teal, 80)} opacity=".26" />
     <rect y={h - wet} width={w} height={wet} fill={`url(#${uid}-wet)`} />
     <rect width={w} height={h} rx={3} fill="none" stroke={ink} strokeWidth={2.4} />
@@ -97,7 +81,7 @@ function Forces({ s, zh, compact, x, y, width, focus }: {
       const length = -unit * value
       const start = line ? 0 : -Math.min(19, width * .34)
       const amount = newtons(value)
-      const direction = value > 0 ? (zh ? '向上' : 'up') : (zh ? '向下' : 'down')
+      const direction = !value ? '' : value > 0 ? (zh ? '向上' : 'up') : (zh ? '向下' : 'down')
       const part = spot('lab-force-' + key, `${label} ${amount} ${direction}`)
       const show = focus ? focus === key : !(key === 'weight' && !s.resting && s.settled)
       const dx = width / 2 + (compact ? 18 : 30), dy = labels - y + line * spacing
@@ -119,9 +103,9 @@ function Forces({ s, zh, compact, x, y, width, focus }: {
 
 function status(s: Floating, zh: boolean): string {
   if (s.resting) return zh ? '沉底' : 'On the grate'
-  if (s.density === s.liquid) return zh ? '悬浮' : 'Suspended'
+  if (s.density === s.liquid && s.settled) return zh ? '悬浮' : 'Suspended'
   if (s.settled) return zh ? '漂浮' : 'Floating'
-  return s.speed < 0 || (s.speed === 0 && s.density < s.liquid) ? (zh ? '上浮' : 'Rising') : (zh ? '下沉' : 'Sinking')
+  return s.speed < 0 || (s.speed === 0 && s.lift > s.weight) ? (zh ? '上浮' : 'Rising') : (zh ? '下沉' : 'Sinking')
 }
 
 /** 一把尺只量物块中心的高度。箭头、排液量、浮沉状态都等到预测结束再讲。 */
@@ -166,9 +150,11 @@ function WaterMark({ s, x, y, w, h, surface, zh, compact }: {
   </g>
 }
 
-export function Buoyancy({ p, t, zh, uid, compact = false, focus }: SceneProps): ReactNode {
+export function Buoyancy({ p, t, zh, uid, compact = false, focus, paired, graph }: SceneProps): ReactNode {
   const s = buoyancyAt(p, t)
   const marker = useContext(Position)
+  if (paired) focus = 'depth'
+  if (graph && !paired) focus = 'trace'
   const level = marker !== null || focus === 'depth'
   const surface = compact ? 143 : 110, floor = compact ? 342 : 266
   const scale = (floor - surface) / tank.bottom
@@ -182,7 +168,8 @@ export function Buoyancy({ p, t, zh, uid, compact = false, focus }: SceneProps):
   const block = spot('lab-block', `${zh ? '物块' : 'Block'} ${s.litres} L · ${s.density} kg/m³` +
     (level ? '' : ` · ${zh ? '浸没' : 'submerged'} ${(s.ratio * 100).toFixed(1)}%`))
   const markY = Math.max(surface + 28, Math.min(floor - 19, base - wet / 2))
-  const label = status(s, zh)
+  const label = !s.settled && t === 0 ? (s.lift > s.weight ? zh ? '即将上浮' : 'Will rise' :
+    s.lift < s.weight ? zh ? '即将下沉' : 'Will sink' : zh ? '平衡' : 'Balanced') : status(s, zh)
   const balance = s.resting ? (zh ? '浮力 + 支持力 = 重力' : 'Buoyancy + support = weight') : (zh ? '浮力 = 重力' : 'Buoyancy = weight')
   const head = (focus === 'balance' && s.settled) ? `${zh ? label + ' · ' : ''}${balance} = ${newtons(s.weight)}` :
     focus ? label : `${label} · ${zh ? '浸没 ' : ''}${decimal(100 * s.ratio, 1)}%${zh ? '' : ' submerged'}`
@@ -207,9 +194,14 @@ export function Buoyancy({ p, t, zh, uid, compact = false, focus }: SceneProps):
       </g>}
       <g {...block}><Block uid={uid} x={x} y={y} w={w} h={h} wet={wet} metal={s.density > 1000} /></g>
     </Glass>
-    {level ? <WaterMark {...{ s, x, y, w, h, surface, zh, compact }} /> :
+    {paired ? <g {...spot('lab-level', `${zh ? '中心高度' : 'Centre'} ${decimal(-100*s.depth)} cm`)}>
+      <path d={`M${x} ${y}H${r - 18}`} stroke={blue} strokeWidth={3} strokeDasharray="9 7"/>
+      <circle cx={x} cy={y} r={8} stroke={paper} strokeWidth={3} fill={blue} />
+      <text x={x} y={43} fill={blue} fontSize={32} fontWeight={650} textAnchor="middle">{decimal(-s.depth * 100)} cm</text>
+      <text x={l + 12} y={surface - 10} fill={teal} fontSize={27}>0</text>
+    </g> : level ? <WaterMark {...{ s, x, y, w, h, surface, zh, compact }} /> :
       <Forces s={s} zh={zh} compact={compact} x={x} y={y} width={w} focus={focus} />}
     {!level && s.resting && <text x={x} y={floor + 44} fill={muted} fontSize={16} textAnchor="middle">{zh ? '透水网架' : 'Permeable grate'}</text>}
-    {!marker && s.density !== s.liquid && <Drag cx={x} cy={y} r={h / 2} control="time" label={zh ? '沿浮沉轨迹调整时间' : 'Time along the block’s path'} value={(_, py) => timeAtDepth(p, (py - surface) / scale)} />}
+    {!marker && <Drag cx={x} cy={y} r={paired ? 59 : h / 2} control="centre" at="release" label={zh ? '拖到新高度再松手，液面为 0' : 'Release the block at a new height'} value={(_, py) => 100 * (surface - py) / scale} />}
   </g>
 }

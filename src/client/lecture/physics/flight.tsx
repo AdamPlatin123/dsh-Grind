@@ -10,15 +10,17 @@ import { Arrow } from './marks.js'
 import { Ball, Rail, blue, ink, many, muted, paper, warm, wash } from './mechanics-art.js'
 
 /** 课堂从给定条件定尺，不从真实落点倒推画幅。横竖同一比例，只给经过的路上色。 */
-export function Flight({ p, t, zh, compact, focus, aim }: SceneProps & { aim: ReactNode }) {
+export function Flight({ p, t, zh, compact, focus, aim, reference, elapsed, graph }: SceneProps & { aim: ReactNode }) {
   const mark = useContext(Position), waiting = waitingForMark(mark)
-  const axis = landingScale(p)
+  const current = landingScale(p)
+  const axis = reference && landingScale(reference).max > current.max ? landingScale(reference) : current
   const w = compact ? 400 : 640, h = compact ? 400 : 320
   const limit = h - (compact ? 86 : 78)
   const { x, y, vx, vy, height, flight } = projectileAt(p, t)
   const { vy: vy0 } = projectileAt(p, 0)
   const speed = p.speed!, angle = p.angle! * Math.PI / 180
-  const ceiling = height + (vy0 > 0 ? speed * speed / (2 * p.gravity!) : 0)
+  const ceiling = Math.max(height + ((vy0 > 0 || reference) ? speed * speed / (2 * p.gravity!) : 0),
+    reference ? reference.height! + reference.speed! ** 2 / (2 * reference.gravity!) : 0)
   const scale = Math.min((w - 86) / axis.max, (limit - (mark ? 60 : 112)) / Math.max(ceiling, 0.001))
   const floor = Math.min(limit, (limit + ceiling * scale + (mark ? 88 : 137)) / 2)
   const ticks = Math.round(axis.max / 10 ** Math.floor(Math.log10(axis.max)))
@@ -27,8 +29,11 @@ export function Flight({ p, t, zh, compact, focus, aim }: SceneProps & { aim: Re
   const X = (u: number) => left + u * scale, Y = (u: number) => floor - u * scale
   const px = X(x), py = Y(y), base = Y(height), time = Math.min(t, flight)
   const controlY = Y(height + vy0 * time / 2)
+  const prior = reference && projectileAt(reference, elapsed ?? time)
+  const before = reference && projectileAt(reference, 0)
+  const oldTime = prior ? Math.min(prior.flight, elapsed ?? time) : 0
   const landed = t >= flight
-  const vScale = 55 / Math.max(1, speed, Math.sqrt(2 * p.gravity! * height))
+  const vScale = Math.min(50, Math.max(8, w - px - 6)) / Math.max(1, Math.hypot(speed, Math.sqrt(2 * p.gravity! * height)))
   const flag = mark?.value ?? (mark?.phase === 'place' ? axis.start : undefined)
   const label = focus === 'vx' ? `vₓ = ${decimal(vx)} m/s` : focus === 'vy' ? `vᵧ = ${decimal(vy)} m/s`
     : focus === 'y' ? `y = ${decimal(y)} m` : `x = ${decimal(x)} m`
@@ -48,6 +53,12 @@ export function Flight({ p, t, zh, compact, focus, aim }: SceneProps & { aim: Re
     </g>}
     {waiting && speed > 0 && <g>
       <Arrow x1={left} y1={base} x2={left + Math.cos(angle) * 54} y2={base - Math.sin(angle) * 54} color={blue} width={3.6} />
+    </g>}
+    {prior && before && <g opacity=".76" data-trail="A"
+      {...spot('mv-previous', `A · ${reference!.angle}° · x = ${decimal(prior.x)} m, y = ${decimal(prior.y)} m`)}>
+      <path d={`M${left} ${Y(before.height)}Q${(left + X(prior.x)) / 2} ${Y(before.height + before.vy * oldTime / 2)} ${X(prior.x)} ${Y(prior.y)}`}
+        fill="none" stroke={muted} strokeWidth={2.8} strokeDasharray="7 5" />
+      <circle cx={X(prior.x)} cy={Y(prior.y)} r={10.6} fill="none" stroke={muted} strokeDasharray="4 3" strokeWidth="2.3" />
     </g>}
     {time > 0 && !waiting && <g>
       <path {...spot('mv-trail', zh ? '小球飞过的路线' : 'Path travelled', 'line')} d={`M${left} ${base}Q${(left + px) / 2} ${controlY} ${px} ${py}`}
@@ -72,9 +83,14 @@ export function Flight({ p, t, zh, compact, focus, aim }: SceneProps & { aim: Re
       <path d={`M${X(flag)} ${floor + 17}v9m0-4H${px}m0-5v9`} fill="none" stroke={warm} strokeWidth={2} />}
     {!mark && <g>
       {speed > 0 && aim}
-      <text {...spot('mv-value', label)} x={w - 26} y={31} fontWeight={600} fontSize={21} fill={focus === 'vy' ? warm : blue} textAnchor="end">{label}</text>
-      {focus === 'vx' && <Arrow x1={px} y1={py} x2={px + vx * vScale} y2={py} color={blue} width={3.5} />}
-      {focus === 'vy' && <Arrow x1={px} y1={py} x2={px} y2={py - vy * vScale} color={warm} width={3.5} />}
+      {!graph && <text {...spot('mv-value', label)} x={w - 26} y={31} fontWeight={600} fontSize={21} fill={focus === 'vy' ? warm : blue} textAnchor="end">{label}</text>}
+      {graph && <g>
+        <path d={`M${left} ${py}H${px}V${floor}`} stroke={muted} strokeDasharray="5 6" fill="none" />
+        <g {...spot('mv-horiz', `vₓ = ${decimal(vx)} m/s`)}><Arrow x1={px} y1={py} x2={px + vx * vScale} y2={py} color={blue} width={3.5} /></g>
+        <g {...spot('mv-vert', `vᵧ = ${decimal(vy)} m/s`)}><Arrow x1={px} y1={py} x2={px} y2={py - vy * vScale} color={warm} width={3.5} /></g>
+      </g>}
+      {!graph && focus === 'vx' && <Arrow x1={px} y1={py} x2={px + vx * vScale} y2={py} color={blue} width={3.5} />}
+      {!graph && focus === 'vy' && <Arrow x1={px} y1={py} x2={px} y2={py - vy * vScale} color={warm} width={3.5} />}
       {focus === 'y' && <path d={`M${px + 15} ${py}h8m-4 0V${floor}m-4 0h8`} stroke={blue} strokeWidth={1.8} fill="none" />}
     </g>}
     <ellipse cx={px} cy={floor + 10} rx={12} ry={2.8} fill={ink} opacity=".14" />
