@@ -71,10 +71,24 @@ describe('短标题、课程和本段提问',()=>{
     expect(omittedModel('斜面上的摩擦力',[{say:'看看这张图。'},{say:'沿斜面下滑。'}],'')).toBe('incline')
   })
 
+  it('设问可以只补条件。先按句子相关性，再按本句中出现的顺序',()=>{
+    expect(selectModels(['换成弱酸呢','酸碱滴定'],['化学'])).toEqual([])
+    expect(selectModels(['滴定'],['化学'],'弱酸和弱碱')).toEqual([])
+    expect(selectModels(['用盐酸和氢氧化钠','滴定'],['化学'])).toEqual(['titration'])
+    expect(selectModels(['化学方程式'],['化学'],'氧化还原')).toEqual([])
+    expect(selectModels(['温度采样'],['AI'],'情绪记录')).toEqual([])
+    expect(selectModels(['注意力'],['AI'],'人脑怎样处理信息')).toEqual([])
+    expect(matches('递归、导数、滴定和学习率','动量')).toEqual(['recursion','secant','titration'])
+    expect(matches('水的沸腾')).toEqual(['phase'])
+    expect(matches('生成模型中的温度')).toEqual(['temperature'])
+  })
+
   it('题目已超出模型假设时不硬套同名示范',()=>{
     for(const q of ['背单词 derivative','外汇杠杆交易','英语名词复数','重复数据','动滑轮','滑轮组','滚动摩擦力',
       '理想气体压强的单位是什么','固体压强','求不定积分','偏导数','期货和金融衍生品 financial derivatives',
-      '反转链表','双向链表','递归查询','朴素贝叶斯分类','四季酒店','维瓦尔第的四季','药物半衰期','麦哲伦星云',
+      '反转链表','反转一个链表','删除一个链表节点','链表怎么删节点','delete a node from a linked list',
+      '复数除法','复数相加','配平甲烷燃烧的化学方程式','压强和天气有什么关系','杠杆在银行业的应用',
+      'attention mechanism in psychology','用户需求量的变动','derivatives trading','双向链表','递归查询','朴素贝叶斯分类','四季酒店','维瓦尔第的四季','药物半衰期','麦哲伦星云',
       '软件需求变动管理','弱酸滴定','非匀速圆周运动','角动量','attention deficit','the momentum of a story']){
       const want=q.includes('理想气体')?['gas']:[]
       expect(matches(q),q).toEqual(want)
