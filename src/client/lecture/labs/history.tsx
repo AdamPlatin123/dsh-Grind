@@ -1,0 +1,131 @@
+import type { ComponentType } from 'react'
+import { ports,voyage,events,dateLabel,timeline,dust } from '../../../model/lecture/labs/history.js'
+import { shore } from './coast-data.js'
+import type { SceneProps } from './paper.js'
+import { Pin,Tag,Guide,Skin,Drag,PlaceOnAxis,useMark,waitingForMark,seq,spot,ink,warm,blue,teal,muted,faint,paper } from './paper.js'
+
+/** 分站显示。海图上的虚线是相邻记录的连接符，跨换日线时在两侧断开。 */
+function Journey({p,t,zh,compact}:SceneProps){
+  const w=compact?400:640,a=voyage(p,t),lang=zh?0:1
+  const width=compact?366:402,x0=(w-width)/2,y0=compact?78:54,k=width/360,y=compact?342:292
+  const X=(i:number)=>34+i*(w-68)/5,point=(i:number)=>[x0+k*(180+ports[i]!.lon),y0+k*(90-ports[i]!.lat)] as const
+  const [x,v]=point(a.at),[shipX,shipY]=point(a.stage)
+  const stopped=a.person&&a.stage>2
+  const links=['M174 52.6 Q149 68 159 93 Q166 129 109 143.4','M109 143.4 Q87 149 68 113 T0 82 M360 82 Q334 70 304 79.7',
+    'M304 79.7L307.4 89.3','M307.4 89.3 Q312 111 246 121 Q205 140 187 118 Q144 92 173.6 53.2','M173.6 53.2L174 52.6']
+  const caption=stopped?(zh?'麦哲伦的记录止于 1521 年 4 月':'Magellan’s record ends in April 1521'):a.record.event[lang]
+  return <g>
+    <Tag x={w/2} y={compact?24:21} strong color={blue} id="date" word={a.current.date[lang]}>{a.current.date[lang]}</Tag>
+    <Tag x={w/2} y={compact?56:44} size={18} strong>{a.person?(zh?'麦哲伦':'Magellan'):(zh?'船队':'Expedition')} · {a.record.place[lang]}</Tag>
+    <rect x={x0} y={y0} width={width} height={width/2} rx={3} fill={blue} fillOpacity={.035} stroke={faint}/>
+    <g opacity={.75}>
+      <Skin name="history/land" x={x0} y={y0} w={width} h={width/2}>
+        <path d={shore} fill="var(--lab-sky)" stroke="var(--lab-print)" strokeWidth={.24} fillRule="evenodd"
+          transform={`translate(${x0} ${y0}) scale(${k*2})`}/>
+      </Skin>
+    </g>
+    <g transform={`translate(${x0} ${y0}) scale(${k})`}>
+      {links.slice(0,a.stage).map((d,i)=><path key={i} d={d} fill="none" stroke={blue} opacity={i>=a.at ? .5 : 1} strokeWidth={1.65} strokeDasharray="4 3"
+        {...spot('leg'+i,ports[i]!.place[lang]+' → '+ports[i+1]!.place[lang],'line')}/>)}
+    </g>
+    {ports.slice(0,a.stage).map((site,i)=>{
+      const [cx,cy]=point(i)
+      if(Math.hypot(cx-x,cy-v)<6)return null
+      return <Pin key={i} x={cx} y={cy} r={3.4} word={site.date[lang]+' · '+site.place[lang]} id={'port'+i} color={i===2?warm:blue}/>
+    })}
+    {stopped&&a.stage>=4&&<g {...spot('shipPlace',(zh?'船队 · ':'Expedition · ')+a.current.place[lang])}>
+      <rect x={shipX-5} y={shipY-5} width={10} height={10} fill={blue} stroke={paper} strokeWidth={2}/>
+      <Guide x={shipX-5} y={shipY-5} u={shipX-23} v={shipY-18} dash={false} color={blue}/>
+      <Tag x={shipX-26} y={shipY-15} anchor="end" color={blue} size={15} strong>{zh?'船':'Ship'}</Tag>
+    </g>}
+    <circle cx={x} cy={v} r={12} fill="none" stroke={a.person?warm:blue} strokeWidth={1.8}/>
+    <Pin x={x} y={v} r={6.5} id="here" word={a.record.place[lang]+' · '+caption} color={a.person?warm:blue}/>
+    <Tag x={w/2} y={compact?294:279} size={17} color={stopped?warm:ink} id="record" word={caption}>{caption}</Tag>
+    <Guide x={X(0)} y={y} u={X(5)} v={y} color={faint} dash={false} width={4}/>
+    <Guide x={X(0)} y={y} u={X(a.stage)} v={y} color={blue} dash={false} width={3}/>
+    {ports.map((e,i)=><Pin key={i} x={X(i)} y={y} r={a.stage===i?7:4} color={i<=a.stage?blue:muted}
+      word={e.date[lang]+' · '+e.event[lang]} id={'stop'+i}/>)}
+    <Tag x={X(0)} y={y+(compact?34:23)} color={muted} size={16}>1519</Tag>
+    <Tag x={X(5)} y={y+(compact?34:23)} color={muted} size={16}>1522</Tag>
+    <Tag x={w/2} y={y+(compact?34:23)} color={muted} size={16}>{zh?'第 '+(a.stage+1)+' 条记录':'Record '+(a.stage+1)} / 6</Tag>
+    <Drag cx={X(a.stage)} cy={y} control="time" value={n=>Math.round((n-34)*5/(w-68))} label={zh?'时间线上的记录':'Chronological record'}/>
+  </g>
+}
+
+function Dates({p,t,zh,compact}:SceneProps){
+  const mark=useMark(),wait=waitingForMark(mark),a=timeline(p,wait?0:t),ix=zh?0:1
+  const w=compact?400:640,h=compact?400:320,y=h-48,X=(n:number)=>42+(w-84)*n/a.max
+  const day=a.days,trial=mark?.value??0
+  const tick=zh?' 天':' d'
+  const year=zh?'1945 年':'1945'
+  return <g>
+    <Tag x={w/2} y={25} strong>{year}　{a.stop.day===a.current?(zh?'地点与事件':'Places and events'):dateLabel(a.current,zh)}</Tag>
+    {events.map((e,i)=>{
+      const known=e.day<=a.current, zero=i===p.from,latest=i===a.index
+      const Y=(compact?72:61)+i*(compact?52:43)
+      const color=latest?blue:known?ink:muted
+      const date=known?dateLabel(e.day,zh):'…',event=known?e.title[ix]:zh?'尚未发生':'Yet to come'
+      const word=e.where[ix]+' · '+date+' · '+event
+      return <g key={i} {...spot('event'+i,word)}>
+        {i<3&&<Guide x={30} y={Y-5} u={30} v={Y+(compact?47:38)} color={faint} dash={false} width={2}/>}
+        {i<2?<circle cx={30} cy={Y-6} r={6} stroke={color} fill={known?color:paper} strokeWidth={2}/>:
+          <rect x={24} y={Y-12} width={12} height={12} stroke={color} fill={known?color:paper} strokeWidth={2}/>}
+        <Tag x={compact?75:100} y={Y} size={16} color={muted}>{e.where[ix]}</Tag>
+        <Tag x={compact?145:216} y={Y} size={16} color={color} strong={zero}>{date}</Tag>
+        <Tag x={compact?206:332} y={Y} color={color} anchor="start" strong={latest} size={compact?15:18}>{event}</Tag>
+      </g>
+    })}
+    <Tag x={w/2} y={y-(compact?46:37)} color={muted} size={16}>{wait?(zh?'把签字日标在下方':'Mark the signing day below'):(zh?'过了 '+day+' 天':'Elapsed · '+day+' d')}</Tag>
+    <Guide x={X(0)} y={y} u={X(a.max)} v={y} dash={false} color={faint} width={5}/>
+    {!wait&&<g {...(mark?.phase==='done'?{'data-answer':''}:{})}>
+      <Guide x={X(0)} y={y} u={X(day)} v={y} dash={false} color={blue} width={4}/>
+      <Pin id="elapsed" word={(zh?'过去的天数 ':'Calendar days ')+day} x={X(day)} y={y} r={7}/>
+    </g>}
+    {seq(6).map(i=><Tag key={i} x={X(i*a.max/5)} y={y+32} size={15} color={muted}>{i*a.max/5}{tick}</Tag>)}
+    {mark&&(mark.value!==undefined||mark.set)&&<g data-mark="">
+      <Guide x={X(trial)} y={y-24} u={X(trial)} v={y+12} color={warm} width={2.8}/>
+      <Pin x={X(trial)} y={y} r={10} color={warm} outline id="calendarGuess" word={mark.describe(trial)}/>
+      {!wait&&Math.abs(trial-day)<3&&<circle cx={X(day)} cy={y} r={5} fill={blue}/>}
+    </g>}
+    <PlaceOnAxis x={27} y={y-32} width={w-54} height={73} zero={42} unit={(w-84)/a.max}/>
+    <Drag cx={X(day)} cy={y} control="time" value={n=>6*Math.round((n-42)*a.max/(w-84))/a.span} label={zh?'按日期翻看记录':'View the record by date'}/>
+  </g>
+}
+
+function Plains({p,t,zh,compact}:SceneProps){
+  const a=dust(p,t),w=compact?400:640,h=compact?400:320,base=h-37
+  const causes=zh?['开垦、保护不足','接连干旱','冷锋和强风']:['Poor land care','Repeated drought','Front and wind']
+  const flags=zh?['耕作材料','干旱记录','天气记录']:['Land use','Drought record','Weather record']
+  const reasons=zh?['表土易流失','地面干燥','扬起尘土']:['Vulnerable soil','Dry ground','Dust lifted']
+  const start=compact?92:70,step=compact?66:51,ox=compact?223:338,end=compact?266:452
+  const X=(i:number)=>42+(w-84)*i/3
+  return <g>
+    <Tag x={w/2} y={26} color={blue} strong>{a.record[zh?0:1]}</Tag>
+    {causes.map((v,i)=>{
+      const y=start+i*step,on=a.present[i]
+      const word=on?v+' · '+reasons[i]:zh?'这条材料未展开':'Evidence not displayed'
+      return <g key={i} {...spot('evidence'+i,word)}>
+        <circle cx={30} cy={y-7} r={6} stroke={on?teal:faint} strokeWidth={2.2} fill={on?teal:paper}/>
+        {on?<g>
+          <Tag x={48} y={y-8} anchor="start" strong size={17}>{v}</Tag>
+          <Tag x={48} y={y+14} anchor="start" size={16} color={muted}>{reasons[i]}</Tag>
+          <path d={`M${ox-31} ${y-6} C${ox} ${y-6} ${ox} ${start+step-6} ${end} ${start+step-6}`}
+            fill="none" stroke={teal} strokeWidth={2.4} strokeDasharray={i===2?'6 3':undefined}/>
+        </g>:<Tag x={48} y={y-3} anchor="start" size={16} color={muted}>{flags[i]} · {i>a.stage?(zh?'待看':'later'):(zh?'已收起':'hidden')}</Tag>}
+      </g>
+    })}
+    {a.stage>=2&&<g {...spot('storm',zh?'1935 年 4 月 14 日，黑色星期日尘暴':'Black Sunday dust storm, 14 April 1935')}>
+      <Pin x={end} y={start+step-6} id="stormPin" word={zh?'尘暴当天':'Day of the dust storm'} color={warm}/>
+      <Tag x={(end+w)/2} y={start+step-12} color={warm} strong>{zh?'4 月 14 日':'14 April'}</Tag>
+      <Tag x={(end+w)/2} y={start+step+13} strong>{zh?'尘暴':'Dust storm'}</Tag>
+    </g>}
+    {a.present[3]&&<g {...spot('act',zh?'1935 年 4 月 27 日，土壤保护立法':'Soil conservation law on 27 April 1935')}>
+      <Guide x={36} y={base-78} u={w-36} v={base-78} color={faint} dash={false}/>
+      <Tag x={w/2} y={base-45} color={blue} strong size={17}>{zh?`${a.interval} 天后通过土壤保护法`:`${a.interval} days later · Soil Conservation Act`}</Tag>
+    </g>}
+    <Guide x={X(0)} y={base} u={X(3)} v={base} dash={false} width={3} color={faint}/>
+    {seq(4).map(i=><Pin key={i} x={X(i)} y={base} r={i===a.stage?8:5} outline={i>a.stage} word={dust(p,i*2).record[zh?0:1]} id={'dust'+i}/>)}
+    <Drag cx={X(a.stage)} cy={base} control="time" value={x=>2*Math.round(3*(x-42)/(w-84))} label={zh?'翻到哪条证据':'Evidence timeline'}/>
+  </g>
+}
+export const views:Record<string,ComponentType<SceneProps>>={voyage:Journey,surrender:Dates,dustBowl:Plains}

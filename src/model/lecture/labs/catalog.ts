@@ -1,3 +1,4 @@
 // node tools/lessons/labs/index.mjs
 import type { Collection } from './definitions.js'
-export const subjects: Collection = { }
+import { models as history } from './history.js'
+export const subjects: Collection = { ...history, }

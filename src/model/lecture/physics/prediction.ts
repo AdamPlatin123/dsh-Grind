@@ -63,7 +63,7 @@ export function predictionFits(action: PhysicsAction, values: readonly number[])
 /** y 从水面起算，向上为正。用语言描述方向，避免负的「水深」。 */
 export function positionText(model: string, value: number, zh: boolean, fluid = 1000): string {
   const forecast = studies[model]?.forecast
-  if (forecast) return `${decimal(value, 3)} ${forecast.unit}`.trim()
+  if (forecast) return `${decimal(value, 3)} ${zh && forecast.unit === 'd' ? '天' : forecast.unit}`.trim()
   if (model !== 'buoyancy') return `${decimal(value, 3)} m`
   const surface = fluid === 1000 ? '水面' : '液面'
   if (Math.abs(value) < 1e-9) return zh ? surface + '处' : 'at the surface'
@@ -105,7 +105,8 @@ export function comparePosition(action: PhysicsAction, values: readonly number[]
     const gap = (Math.round(result*1000)-Math.round(values[0]!*1000))/1000
     const close = Math.abs(gap) <= forecast.scale(p).step/2 + 1e-9
     const actual = positionText(action.model, result, zh)
-    const size = `${decimal(Math.abs(gap),3)} ${unit}`.trim()
+    const differenceUnit = unit === '%' ? zh ? '个百分点' : 'percentage points' : zh && unit === 'd' ? '天' : unit
+    const size = `${decimal(Math.abs(gap),3)} ${differenceUnit}`.trim()
     const delta = gap === 0 ? zh ? '与你的标记重合。' : 'Right on your mark.'
       : zh ? `比你标的${gap>0?'大':'小'} ${size}。` : `${size} ${gap>0?'above':'below'} your mark.`
     const because = close ? '' : forecast.explain(p,t,zh)
