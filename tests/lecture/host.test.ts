@@ -80,6 +80,24 @@ describe('宿主端', () => {
     await expect(teach(second)).rejects.toThrow(/buoyancy/)
     expect(await teach(second)).toMatchObject({ ok: true })
   })
+  it('超出模型假设一次说全，照原数改用普通板书能继续，同一个坏实验也不反复退', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '弹簧' })
+    const steps = [
+      { say: '这一步先写下条件。', do: { type: 'write', id: 'conditions', text: '核对方向和单位' } },
+      { say: '先看质量和劲度系数。', do: { type: 'physics', id: 'coil', model: 'spring',
+        params: [{ key:'mass', value:-1 }, { key:'stiffness', value:0 }] } },
+    ]
+    const attempt = { kind:'lesson', title:'检查题面', steps }
+    await expect(teach(attempt)).rejects.toThrow(/ordinary board actions.*positive mass.*positive spring constant/s)
+    expect(store.need('sess-1').segments).toHaveLength(0)
+    expect(await teach({ ...attempt, steps: steps.slice(0,1) })).toMatchObject({ ok:true })
+    const next = { ...attempt, steps: [steps[1]!] }
+    await expect(teach(next)).rejects.toThrow(/ordinary board actions/)
+    expect(await teach(next)).toMatchObject({ ok:true, droppedActions:[1] })
+    expect(store.need('sess-1').segments.flatMap(s=>s.steps).filter(s=>s.do).map(s=>s.do?.type)).toEqual(['write'])
+  })
+
   it('同一个工具能讲物理和回答插话。用指定条件保存实验', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })

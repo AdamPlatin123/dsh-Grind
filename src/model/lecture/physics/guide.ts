@@ -1,7 +1,7 @@
 /** 同一题只换一个条件。默认另一组只在学生点「对比」且讲稿没给上一组时用。 */
 import { push, balance } from './extra.js'
 import { heatAt, phaseAt, pressureAt } from './fluids.js'
-import { motionAt, inclineAt, pendulumAt, collisionAt, pulleyAt } from './mechanics.js'
+import { motionAt, motionSpan, inclineAt, pendulumAt, collisionAt, pulleyAt } from './mechanics.js'
 import { induction, transverse, superpose, longitudinal } from './waves.js'
 import type { Study, Trace } from './types.js'
 
@@ -10,8 +10,8 @@ function lesson(why: string, whyEn: string, primary: string, a: number, b: numbe
   return { oneReading: true, why, whyEn, primary, compare: p => ({ ...p, [primary]: p[primary] === a ? b : a }),
     tex, assumption, assumptionEn, source: 'OpenStax · ' + section, ...(traces ? { traces } : {}) }
 }
-function line(key: string, label: string, en: string, unit: string, tone: Trace['tone'], read: Trace['read']): Trace {
-  return { key, label, en, unit, tone, read }
+function line(key: string, label: string, en: string, unit: string, tone: Trace['tone'], read: Trace['read'], digits = 2): Trace {
+  return { key, label, en, unit, tone, read, digits }
 }
 export const quantities: Record<string, string[]> = {
   pressure:['depth','gauge','absolute'], heat:['hot','cold','energy'], phase:['temperature','water','energy'],
@@ -34,7 +34,9 @@ export const physicsGuide: Record<string, Study> = {
       ]),
     forecast: { label: '平衡温度', en: 'Final temperature', unit: '°C',
       scale: p => ({ min: 0, max: 100, step: .1, start: p.cold! }), read: p => heatAt(p,0).equilibrium,
-      explain: (p,_,zh) => p.mass === 200
+      explain: (p,_,zh) => p.hot === p.cold
+        ? zh ? '两边一开始同温，没有热量净传递。' : 'The temperatures start equal, so there is no net heat transfer.'
+        : p.mass === 200
         ? zh ? '两边都是 200 g，热水降几度，冷水就升几度。' : 'Both have 200 g of water, so one warms as much as the other cools.'
         : zh ? '水多的一杯每变 1 °C 要交换更多热量，温度变化就小。' : 'The larger sample needs more heat per degree, so its temperature changes less.' },
   },
@@ -45,7 +47,7 @@ export const physicsGuide: Record<string, Study> = {
         line('gauge','表压','Gauge','kPa','blue',(p,t)=>pressureAt(p,t).gauge),
       ]),
     forecast: { label: '到目标深度时的表压', en: 'Gauge pressure at target depth', unit: 'kPa',
-      scale: p => ({ min: 0, max: Math.ceil(11 * p.fluid! * p.gravity! / 10000) * 10, step: .1, start: 0 }),
+      scale: p => ({ min: 0, max: Math.ceil(1.1 * Math.max(10,p.depth!) * p.fluid! * p.gravity! / 10000) * 10, step: p.depth! > 100 ? 1 : .1, start: 0 }),
       read: (p,t) => pressureAt(p,t).gauge,
       explain: (_,__,zh) => zh ? '表压从液面算起，只算上方液柱的重量，没有把大气压加进去。' : 'Gauge pressure counts only the column above the probe. It starts at zero at the surface.' },
   },
@@ -59,16 +61,17 @@ export const physicsGuide: Record<string, Study> = {
       explain: (_,__,zh) => zh ? '还有冰和水共存，送进去的热量用于熔化冰。' : 'Ice and water coexist. The energy goes into melting more ice.' },
   },
   gas: lesson('压缩到一半，压强怎么变？','Does squeezing a gas halve its pressure?', 'volume', 4, 8,
-    [f`pV=nRT`,f`v_{\rm rms}\propto\sqrt T`], '0.2 mol 理想气体，K、L、kPa。粒子数与运动示意，只比较平衡态。',
-    '0.2 mol ideal gas, K, L, kPa. Equilibrium states only. Particle counts and motion illustrative.', 'University Physics II §2'),
+    [f`pV=nRT`,f`v_{\rm rms}\propto\sqrt T`], '定量理想气体，K、L、kPa。粒子数与运动示意，只比较平衡态。',
+    'Fixed amount of ideal gas, K, L, kPa. Equilibrium states only. Particle counts and motion illustrative.', 'University Physics II §2'),
   motion: {
     ...lesson('回到出发点，路程也回到 0 吗？','Is distance zero on returning to the start?', 'acceleration', 0, 2,
       [f`x=v_0t+\tfrac12 at^2`,f`v=v_0+at`,f`s=\int_0^t |v|\,dt`],
-      '向右为正，恒加速度，车长示意。速度过 0 时分段累加路程。','Right positive, constant acceleration. Split distance at reversals. Car size schematic.',
+      '向右为正，加速度不变。刹车题算到速度为 0 即止，之后的虚线表示继续施加同样的加速度。','Right positive, constant acceleration. For braking stop at zero velocity. The dashed continuation assumes unchanged acceleration.',
       'University Physics I §3', [line('v','速度','Velocity','m/s','blue',(p,t)=>motionAt(p,t).v)]),
-    forecast: { label: '6 s 后的位置', en: 'Position at 6 s', unit: 'm',
+    forecast: { label: '时间轴末端的位置', en: 'Position at the end of the time axis', unit: 'm',
       scale: p => {
-        const span = Math.max(10, 10*Math.ceil((6*Math.abs(p.speed!) + 18*Math.abs(p.acceleration!) + 2)/10))
+        const end = motionSpan(p)
+        const span = Math.max(10, 10*Math.ceil((end*Math.abs(p.speed!) + end*end*Math.abs(p.acceleration!)/2 + 2)/10))
         return { min:-span, max:span, start:0, step:.1 }
       }, read: (p,t)=>motionAt(p,t).x,
       explain: (p,t,zh) => {
@@ -101,8 +104,8 @@ export const physicsGuide: Record<string, Study> = {
     ...lesson('动量守恒，动能也一定守恒吗？','Does momentum conservation imply kinetic energy conservation?', 'restitution', 1, 0,
       [f`m_Au=m_Av_A+m_Bv_B`, f`v_B-v_A=eu`], '沿直线瞬间碰撞，乙车起初静止。忽略外力冲量，车身大小示意。',
       'Instant 1-D impact. B starts at rest. Negligible external impulse. Cart sizes schematic.', 'University Physics I §9'),
-    forecast: { label: '碰后甲车速度，向右为正', en: 'Velocity of A after impact, right positive', unit: 'm/s',
-      scale: () => ({ min:-6, max:6, step:.05, start:0 }), read: (p,t)=>collisionAt(p,t).v1,
+    forecast: { label: '碰后甲车速度（向右为正）', en: 'Velocity of A after impact, right positive', unit: 'm/s',
+      scale: p => ({ min:-Math.max(6,p.speed!), max:Math.max(6,p.speed!), step:p.speed! > 10 ? .1 : .05, start:0 }), read: (p,t)=>collisionAt(p,t).v1,
       explain: (p,t,zh) => {
         const {v1} = collisionAt(p,t)
         return zh ? `乙车向右带走动量，甲车${Math.abs(v1)<1e-10?'刚好停下':v1<0?'向左弹回':'继续向右走'}。两车的总动量没变。`
@@ -143,7 +146,7 @@ export const physicsGuide: Record<string, Study> = {
       'University Physics I §16', [line('one','波 1','Wave 1','cm','blue',(p,t)=>superpose(p,t).first(2)),
         line('two','波 2','Wave 2','cm','warm',(p,t)=>superpose(p,t).second(2)),
         line('sum','叠加后','Sum','cm','green',(p,t)=>superpose(p,t).sum(2))]),
-    forecast: { label: '合波振幅', en: 'Resultant amplitude', unit: 'cm', scale:()=>({min:0,max:6,step:.01,start:0}),
+    forecast: { label: '合波振幅', en: 'Resultant amplitude', unit: 'cm', scale:p=>({min:0,max:2*Math.max(3,p.a!,p.b!),step:.01,start:0}),
       read: (p,t)=>superpose(p,t).amplitude,
       explain: (p,_,zh) => p.phase === 180
         ? zh ? '相位相反，合振幅是两个振幅的差的绝对值。' : 'Opposite phases leave the absolute difference of the amplitudes.'
@@ -151,8 +154,8 @@ export const physicsGuide: Record<string, Study> = {
   },
   induction: lesson('磁通量最大那一刻，电流也最大吗？','Does peak flux mean peak current?', 'frequency', 0, .5,
     [f`\Phi=AB_0\cos(2\pi ft)`,f`\mathcal{E}=-d\Phi/dt`,f`I=\mathcal{E}/R`], '单匝线圈，面积 0.01 m²，电阻 10 Ω，磁场垂直线圈平面，忽略自感。','One 0.01 m² loop, 10 Ω. Field normal to the loop. No self-induction.',
-    'University Physics II §13', [line('flux','磁通量','Flux','mWb','blue',(p,t)=>induction(p,t).flux),
-      line('emf','感应电动势','EMF','mV','warm',(p,t)=>induction(p,t).emf)]),
+    'University Physics II §13', [line('flux','磁通量','Flux','mWb','blue',(p,t)=>induction(p,t).flux,3),
+      line('emf','感应电动势','EMF','mV','warm',(p,t)=>induction(p,t).emf,3)]),
   magnetic: lesson('磁力一直推着质子，速率会增大吗？','Does a magnetic force speed up a proton?', 'field', -1, 1,
     [f`\mathbf F=q\mathbf v\times\mathbf B`,f`r=mv/(q|B|)\quad(B\ne 0)`],
     '初速度垂直均匀磁场，忽略其他作用。B 为 0 时走直线。速度用 km/s，磁场用 mT，运动放慢。',
@@ -169,18 +172,20 @@ export const physicsGuide: Record<string, Study> = {
 }
 
 const notes: Record<string, [string,string]> = {
-  phase:['加速演示，气泡大小示意','Time compressed, bubbles schematic'],
+  wave:['横轴按波长缩放，竖直位移放大','Horizontal view fits the wavelength. Displacement enlarged.'],
+  interference:['三条曲线共用同一位移刻度','Shared displacement scale for all three curves'],
+  phase:['时间与容器按条件缩放，气泡大小为示意','Time and vessel scaled to fit. Bubbles schematic'],
   gas:['粒子数和运动示意','Particle count and motion schematic'],
-  heat:['加速演示，横向宽度表示水量','Time compressed. Width represents water mass.'],
+  heat:['时间和水杯宽度为示意，水量看克数','Time and widths are schematic. Compare masses in grams.'],
   force:['距离随题设缩放','Distance scale fits the example'],
   motion:['车身放大，轨道随题设缩放','Cart enlarged. Track scaled to fit.'],
   collision:['车身放大，记录碰撞前后','Carts enlarged. Impact is instantaneous.'],
   pulley:['砝码大小示意','Weight sizes schematic'],
   pendulum:['摆球放大，摆长按图缩放','Bob enlarged. Length scaled to fit.'],
-  circular:['速度、加速度的箭头不能直接比长度','Velocity and acceleration have different units.'],
+  circular:['半径随题目缩放，速度与加速度分开看','Velocity and acceleration have different units.'],
   sound:['质点位移放大，慢放','Displacement magnified. Slow motion.'],
-  magnetic:['质子放大，慢放','Proton enlarged. Slow motion.'],
-  field:['试探电荷固定，箭头只表示方向和相对大小','Fixed charges. Arrows show direction and relative size.'],
+  magnetic:['轨道按比例缩放，质子放大，箭头标方向','Orbit scaled. Proton enlarged. Arrows show directions.'],
+  field:['试探电荷固定，箭头只标方向','Fixed charges. Arrows show directions.'],
   lens:['分步画光路，光速不按时间条计算','Ray construction only. Time does not measure light travel.'],
 }
 for (const [name,[sketch,sketchEn]] of Object.entries(notes)) Object.assign(physicsGuide[name]!,{sketch,sketchEn})

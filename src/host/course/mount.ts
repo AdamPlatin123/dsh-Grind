@@ -70,6 +70,11 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
   },
   hint: (sessionId) => hintOf(store, lectures, sessionId),
   ways: (sessionId) => waysOf(store.need(sessionId).course),
+  subject: (board) => {
+    const { sessionId, lessonId } = splitKey(board)
+    const { course } = store.need(sessionId)
+    return [course.topic, course.plan?.lessons.find(l => l.id === lessonId)?.unit]
+  },
   points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),

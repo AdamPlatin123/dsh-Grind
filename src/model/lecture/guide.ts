@@ -202,10 +202,10 @@ function shownExperiments({ lecture, segments }: LectureView, current: Segment |
 }
 
 /** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
-export function stateSummary(view: LectureView, next = nextHint(view)): string {
+export function stateSummary(view: LectureView, next = nextHint(view), shortHint = true): string {
   const { lecture, segments } = view
   const { current } = progressOf(view)
-  const hint = modelFor(lecture.topic)
+  const hint = shortHint ? modelFor(lecture.topic) : undefined
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const actions = segments.filter((segment) => !segment.dropped).flatMap((segment) => segment.steps.flatMap(({ do: action }) => action ?? []))

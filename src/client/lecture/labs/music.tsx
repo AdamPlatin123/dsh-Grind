@@ -7,32 +7,32 @@ import type { SceneProps } from './paper.js'
 const turn=2*Math.PI
 function Pitch({p,t,zh,compact,focus}:SceneProps){
   const a=pitch(p,t),w=compact?400:640,h=compact?400:320
-  const X=(v:number)=>32+(w-64)*v,now=X(a.seconds/.012),bar=h-55
+  const X=(v:number)=>32+(w-64)*v,now=X(a.seconds/a.span),bar=h-55
   const ys=compact?[82,193]:[64,150]
+  const direction=a.difference>0?(zh?'增加':'Increase'):a.difference<0?(zh?'降低':'Decrease'):(zh?'频差':'Difference')
+  const readout=focus==='ratio'?(zh?'频率比　':'Ratio　')+fmt(a.ratio,6):direction+'　'+fmt(Math.abs(a.difference))+' Hz'
   return <g>
     <Guide x={now} y={ys[0]!-34} u={now} v={ys[1]!+36} dash width={1.7}/>
     {[a.low,a.high].map((f,i)=>{
       const y=ys[i]!,amp=compact?29:25,color=i?teal:blue
       const Y=(s:number)=>y-amp*Math.sin(turn*s*f)
-      const amount=fmt(f)+' Hz',label=i?zh?'移高后':'Transposed':zh?'起始频率':'Start'
+      const amount=fmt(f)+' Hz',label=i?zh?'移调后':'Transposed':zh?'起始频率':'Start'
       return <g key={i} {...spot('signal'+i,label+' '+amount,'line')}>
         <Tag x={32} y={y-amp-16} anchor="start" color={color} size={17} strong>{label}　{amount}</Tag>
         <Guide x={32} y={y} u={w-32} v={y} color={faint} dash={false}/>
-        <polyline points={poly(264,v=>[X(v*a.seconds/.012),Y(v*a.seconds)])}
+        <polyline points={poly(264,v=>[X(v*a.seconds/a.span),Y(v*a.seconds)])}
           fill="none" stroke={color} strokeWidth={2.8} strokeLinejoin="round"/>
         <Pin x={now} y={Y(a.seconds)} color={color} r={5} outline={!!i} id={'phase'+i}
           word={label+' · '+fmt(a.turns[i]!)+(zh?' 个周期':' cycles')}/>
       </g>
     })}
-    {[0,4,8,12].map(n=><Tag key={n} x={X(n/12)} y={ys[1]!+(compact?55:47)} size={15} color={muted}>{n} ms</Tag>)}
-    <Tag x={w/2} y={bar-(compact?46:32)} id="change" word={fmt(a.difference)+' Hz'} size={compact?19:20} strong color={teal}>
-      {focus==='ratio'?(zh?'频率比　':'Ratio　')+fmt(a.ratio,6):(zh?'增加　':'Increase　')+fmt(a.difference)+' Hz'}
-    </Tag>
+    {[0,1,2,3].map(n=><Tag key={n} x={X(n/3)} y={ys[1]!+(compact?55:47)} size={15} color={muted}>{fmt(n*a.span*1000/3,2)} ms</Tag>)}
+    <Tag x={w/2} y={bar-(compact?46:32)} id="change" word={readout} size={compact?19:20} strong color={teal}>{readout}</Tag>
     <Guide x={32} y={bar} u={w-32} v={bar} color={muted} dash={false}/>
-    {seq(13).map(n=><Guide key={n} x={X(n/12)} y={bar-6} u={X(n/12)} v={bar+6} color={muted} dash={false}/>)}
-    <Tag x={w/2} y={h-15} size={17} color={blue} strong>{zh?'升高的半音数':'Semitones up'}　{p.steps}</Tag>
-    <Pin x={X(p.steps!/12)} y={bar} r={8} id="interval" word={p.steps+(zh?' 个半音':' semitones')}/>
-    <Drag control="steps" cx={X(p.steps!/12)} cy={bar} value={x=>(x-32)*12/(w-64)} at="end" />
+    {seq(25).map(n=><Guide key={n} x={X(n/24)} y={bar-(n===12?10:5)} u={X(n/24)} v={bar+(n===12?10:5)} color={muted} dash={false}/>)}
+    <Tag x={w/2} y={h-15} size={17} color={blue} strong>{zh?'移动的半音数':'Semitone shift'}　{p.steps}</Tag>
+    <Pin x={X((p.steps!+12)/24)} y={bar} r={8} id="interval" word={p.steps+(zh?' 个半音':' semitones')}/>
+    <Drag control="steps" cx={X((p.steps!+12)/24)} cy={bar} value={x=>(x-32)*24/(w-64)-12} at="end" />
   </g>
 }
 
@@ -47,6 +47,7 @@ function Beats({p,t,zh,compact,focus}:SceneProps){
   const base=h-44,X=(v:number)=>36+(w-72)*v,Y=(v:number)=>base-(compact?60:46)*v
   const dx=Math.cos(a.phase),dy=-Math.sin(a.phase)
   const motion=a.height===0?(zh?'相互抵消':'Cancel'):a.height===2?(zh?'同向叠加':'In phase'):(zh?'部分叠加':'Partial sum')
+  const readout=focus==='hz'?(zh?'拍频　':'Beat frequency　')+fmt(a.diff)+' Hz':motion
   return <g>
     {[a.low,a.high,a.height].map((v,i)=>{
       const x=(i===0?.184:i===1?.509:.825)*w
@@ -65,9 +66,7 @@ function Beats({p,t,zh,compact,focus}:SceneProps){
         <circle cx={x} cy={cy} r={3.6} fill={color}/>
       </g>
     })}
-    <Tag x={w/2} y={compact?189:167} color={teal} strong id="result" word={motion} size={17}>
-      {focus==='hz'?(zh?'拍频　':'Beat frequency　')+fmt(a.diff)+' Hz':motion}
-    </Tag>
+    <Tag x={w/2} y={compact?189:167} color={teal} strong id="result" word={readout} size={17}>{readout}</Tag>
     <Guide x={36} y={base} u={w-36} v={base} dash={false} color={muted}/>
     {[0,1,2].map(n=><g key={n}>
       <Tag x={17} y={Y(n)+6} size={15} color={muted}>{n}</Tag>

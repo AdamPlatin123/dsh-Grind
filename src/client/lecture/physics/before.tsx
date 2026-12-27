@@ -19,7 +19,7 @@ export function useStart({ name, p, zh, compact }: SceneProps) {
         <text x={w/2} y={y-43} textAnchor="middle">{zh?'波':'Wave'} {i+1}</text>
         <path d={`M24 ${y}H${w-24}`} stroke={muted} strokeDasharray="5 5" />
         <polyline fill="none" strokeWidth="3.5" stroke={i ? teal:blue}
-          points={Array.from({length:201},(_,j)=>`${24+j/200*(w-48)},${y-10*fn(j*8/200)}`).join(' ')} />
+          points={Array.from({length:201},(_,j)=>`${24+j/200*(w-48)},${y-34*fn(j*8/200)/Math.max(.001,p.a!,p.b!)}`).join(' ')} />
       </g>
     })}</g>
   }
@@ -35,12 +35,12 @@ export function useStart({ name, p, zh, compact }: SceneProps) {
   if (name === 'force') return <g transform={`translate(${w/2} ${mid+30})`}>
     <Rail left={-155} right={155} y={0} />
     <g {...spot('lab-mass',`m = ${p.mass} kg`)}><Block size={1.5}/></g>
-    {p.force! > 0 && <Arrow x1={-66-p.force! * .54} x2={-60} y1={-42} y2={-42} width={4} color={blue}/>}
+    {p.force! > 0 && <Arrow x1={-66-Math.min(108,p.force! * .54)} x2={-60} y1={-42} y2={-42} width={4} color={blue}/>}
     <text x={-98} y={-73} fill={blue} textAnchor="middle">{zh?'推力':'Push'}</text>
     <text y={49} textAnchor="middle">{zh?'从静止开始':'Initially at rest'}</text>
   </g>
   if (name === 'motion') {
-    const dx = p.speed! * 18
+    const dx = Math.sign(p.speed!) * Math.min(157, Math.abs(p.speed!) * 18)
     return <g transform={`translate(${w/2} ${mid+20})`}>
       <Rail left={-177} right={177} y={0} />
       <g {...spot('mv-cart',`v₀ = ${p.speed} m/s`)}><Cart x={0} y={0} roll={0} name="x" color={blue}/></g>

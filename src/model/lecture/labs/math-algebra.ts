@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import { lab, ctl, stop, clamp, fmt, tex } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -28,7 +29,11 @@ export const algebra:Collection={
     cue:/高斯消(?:元|去)|行消元|增广矩阵.{0,6}消元|gaussian elimination|row elimination/i,
     title:['高斯消元法','Gaussian elimination'],
     why:['第二行的 4x 能消掉，等号右边的数可以不动吗？','When 4x is removed, can the right-hand side stay put?'],
-    controls:[ctl('rhsA','第 1 行右侧','Row 1 RHS',-20,20,5,.5),ctl('rhsB','第 2 行右侧','Row 2 RHS',-20,20,-2,.5),ctl('rhsC','第 3 行右侧','Row 3 RHS',-20,20,9,.5)],
+    controls: [
+      domain(ctl('rhsA','第 1 行右侧','Row 1 RHS',-20,20,5,.5),-10000,10000),
+      domain(ctl('rhsB','第 2 行右侧','Row 2 RHS',-20,20,-2,.5),-10000,10000),
+      domain(ctl('rhsC','第 3 行右侧','Row 3 RHS',-20,20,9,.5),-10000,10000),
+    ],
     duration:6,compare:['rhsA',4,5],
     fields:[['row','这次改的行','Changed row'],['z','解 z','Solved z'],['y','解 y','Solved y'],['x','解 x','Solved x']],
     data:(p,t,zh)=>{const {step,x,y,z}=elimination(p,t);return [[zh?'原式':'Start','R2','R3','R3','R3','R2','R1'][step]!,step>=4?z:'—',step>=5?y:'—',step>=6?x:'—']},
@@ -46,10 +51,14 @@ export const algebra:Collection={
     source:'OpenStax · Systems of linear equations in three variables',
   }),
   eigen:lab({
-    cue:/特征向量|矩阵.{0,6}(?:拉伸|剪切|变换平面)|eigenvectors?|matrix shear/i,
+    cue:/特征(?:值|向量)|矩阵.{0,6}(?:拉伸|剪切|变换平面)|\beigen(?:values?|vectors?)\b|matrix shear/i,
     title:['矩阵变换与特征向量','Matrix action and eigenvectors'],
     why:['特征向量一定朝原来的方向吗？','Must an eigenvector keep pointing the same way?'],
-    controls:[ctl('stretch','横向倍数','Horizontal factor',-2,2,-1.5,.1),ctl('shear','水平剪切','Shear',-1.5,1.5,.5,.1),ctl('direction','向量方向','Direction',-180,180,0,5,'°')],
+    controls: [
+      domain(ctl('stretch','横向倍数','Horizontal factor',-2,2,-1.5,.1),-10,10),
+      domain(ctl('shear','水平剪切','Shear',-1.5,1.5,.5,.1),-10,10),
+      ctl('direction','向量方向','Direction',-180,180,0,5,'°'),
+    ],
     compare:['direction',45,0],
     fields:[['direction','与原向量相比','Compared with the original'],['x','新横坐标','New x'],['y','新纵坐标','New y'],['det','行列式','Determinant']],
     data:(p,t,zh)=>{const {u,y,kind,det}=warp(p,t)
@@ -62,10 +71,15 @@ export const algebra:Collection={
     source:'MIT · Introduction to Linear Algebra, 6.1',
   }),
   complex:lab({
-    cue:/复数(?:的)?乘法|复数相乘|复数.{0,5}旋转|complex (?:number )?multiplication|multiply complex/i,
+    cue:/复数(?:的?乘法|相乘)?|复平面|\bcomplex (?:numbers?|multiplication|plane)\b|multiply complex/i,
     title:['复数相乘与旋转','Complex multiplication'],
     why:['乘一个模为 1 的复数，点还会动吗？','Can a point move when you multiply by a number of modulus one?'],
-    controls:[ctl('start','原幅角','Initial argument',-180,180,30,5,'°'),ctl('radius','原来的模','Input modulus',.1,2,1,.1),ctl('turn','乘数幅角','Multiplier angle',-180,180,90,5,'°'),ctl('factor','乘数的模','Multiplier modulus',.1,2,1,.1)],
+    controls: [
+      domain(ctl('start','原幅角','Initial argument',-180,180,30,5,'°'),-360,360),
+      domain(ctl('radius','原来的模','Input modulus',.1,2,1,.1),0.01,10,'nonzero input modulus for a defined argument'),
+      domain(ctl('turn','乘数幅角','Multiplier angle',-180,180,90,5,'°'),-360,360),
+      domain(ctl('factor','乘数的模','Multiplier modulus',.1,2,1,.1),0.01,10,'a positive scale for a nonzero complex multiplier'),
+    ],
     compare:['factor',1.5,1],duration:5,
     fields:[['arg','累计角度','Angle','°'],['mod','模','Modulus'],['real','实部','Real part'],['imag','虚部','Imaginary part']],
     data:(p,t)=>{const {angle,r,x,y}=polar(p,t);return [angle,r,x,y]},

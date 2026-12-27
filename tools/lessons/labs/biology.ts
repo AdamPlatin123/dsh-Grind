@@ -7,9 +7,9 @@ export const examples:Record<string,Example>={
     ['把上面那株换成 PP。它照样开紫花，但这次每格都能得到 P。','Replace the upper parent with PP. It is still purple, yet now every cell receives a P.','all','white',{a:0}],
   ]},
   population:{lecture:[
-    ['数量从 20 开始，环境容得下约 100。到 50 时，上面的线最陡，下面的点也最高。','Starting at 20 with capacity 100, the population curve is steepest at 50. Growth peaks below.','peak','change'],
+    ['数量从 20 开始，环境容得下约 100。到 50 时，上面的线最陡，下面的点也最高。','Start at 20 with a carrying capacity of 100. At 50 the upper curve is steepest and the growth rate below peaks.','peak','change'],
     ['到第 12 年，数量离 100 更近了，可这一年里继续增加的势头已经很弱。','At year 12 the count is closer to 100, but the growth rate has dwindled.','end','change'],
-    ['把起点拉到 120。超过环境容纳量，下面的线从 0 以下出发。','Start at 120. Above capacity the rate starts below zero.','start','change',{start:120}],
+    ['把起点拉到 120。超过环境容纳量，下面的线从 0 以下出发。','Start at 120, above carrying capacity. The growth rate begins below 0.','start','change',{start:120}],
   ]},
   osmosis:{
     setup:['水可以穿过中间的膜，溶质留在两边，膜能左右移动。起初各有 50 mL。','Only water crosses the movable membrane. Both sides start with 50 mL.'],
@@ -21,11 +21,11 @@ export const examples:Record<string,Example>={
   },
   selection:{lecture:[
     ['甲原来占 20%，乙占 80%。甲留下后代的数量是乙的 2 倍，指的是平均每个个体。','A starts at 20%. Each A contributes twice as many offspring on average as each B.','start','a'],
-    ['一代后，甲乙的贡献比是 40 比 80，所以甲占了三分之一。','After one generation the contributions are 40 to 80. A now makes up one third.','one','a'],
-    ['第 2 代，甲占了一半。没有哪个方块变成圆，变的是下一代里两类各占多少。','At generation 2, A reaches half. No square became a circle. The mix of offspring changed.','two','a'],
+    ['过 1 代，甲和乙留下的后代数之比是 40 比 80。甲占总数的约 33.3%。','After 1 generation the contributions are in the ratio 40 to 80. A now accounts for about 33.3%.','one','a'],
+    ['第 2 代，甲占了一半。没有哪个方块变成圆，变的是下一代里两类各占多少。','By generation 2, A makes up 50%. The mix changed without a single square turning into a circle.','two','a'],
   ]},
   division:{lecture:[
-    ['一开始有一对同源染色体。复制后，两个 X 各只有一个空心圆，染色体还是 2 条。','Start with one homologous pair. After copying, each X has one ring. There are still two chromosomes.','copy','r'],
+    ['一开始有一对同源染色体。复制后，两个 X 各只有一个空心圆，染色体还是 2 条。','Count the centromere rings in this homologous pair. Even after replication they mark only 2 chromosomes.','copy','r'],
     ['上排的姐妹已经分开。下排先把同源染色体分开，每个细胞里还留着一个 X。','Sisters are apart above. Below, homologues split first. Each cell keeps a whole X.','first','r'],
     ['下排再分一次，姐妹这才分开。数空心圆，每个细胞还是 1 条。','Only now do sisters separate below. Each cell still has one chromosome.','second','r'],
   ]},

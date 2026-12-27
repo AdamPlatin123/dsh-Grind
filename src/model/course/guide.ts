@@ -330,5 +330,5 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     if (now.length > 0) lines.push('Where the learner paused in this lesson:', ...now.map((pause) => `- ${placeLine(pause)}`))
     if (again && earlier.length > 0) lines.push('Where they paused when you taught it before (step numbers are of that board):', ...earlier.map((pause) => `- ${placeLine(pause)}`))
   }
-  return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint)}` : [...lines, `Next: ${hint}`].join('\n')
+  return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint, false)}` : [...lines, `Next: ${hint}`].join('\n')
 }

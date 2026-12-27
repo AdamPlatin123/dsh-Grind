@@ -39,10 +39,17 @@ export function along(path: Element, n = 48): Dot[] {
 interface Thing { readonly el: Element; readonly key: string; readonly name: string; readonly box: Box }
 type Kind = 'solid' | 'line' | 'weak'
 export const things = (root: Element, kind: Kind): Thing[] => [...root.querySelectorAll(kind === 'solid' ? '[data-spot]:not([data-spot-kind])' : `[data-spot-kind="${kind}"]`)]
-  .map((el) => {
+  .flatMap((el) => {
     const group = el.closest('[data-setup]')?.getAttribute('data-setup')
-    const key = el.getAttribute('data-spot')!, name = el.getAttribute('data-name') ?? ''
-    return { el, key: group ? group + '-' + key : key, name: group ? group + ' · ' + name : name, box: rectOf(el) }
+    const id = el.getAttribute('data-spot')!, label = el.getAttribute('data-name') ?? ''
+    const key = group ? group + '-' + id : id, name = group ? `[${group}] ${label}` : label
+    // <g> 自身没有弧长。按绘制顺序给各段编号，重新描圈时沿用每段自己的变换和长度。
+    if (kind === 'line' && el.localName === 'g') {
+      return [...el.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')]
+        .filter(part => part.closest('[data-spot]') === el && !part.closest('defs'))
+        .map((part, i) => ({ el: part, key: `${key}:${i}`, name, box: rectOf(part) }))
+    }
+    return [{ el, key, name, box: rectOf(el) }]
   })
   .filter(({ box }) => box.w > 0 || box.h > 0)
 

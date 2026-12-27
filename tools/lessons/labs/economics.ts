@@ -2,8 +2,8 @@ import type { Example,Pair } from './cases.js'
 export const subject:Pair=['经济金融','Economics and finance']
 export const examples:Record<string,Example>={
   frontier:{lecture:[
-    ['只有 10 个工时，每小时能收 10 斤麦或造 2 台机器。先拿 1 小时收麦，剩下 9 小时造 18 台。','Each of our ten hours gives 10 jin of wheat or 2 machines. One hour for wheat leaves nine hours for 18 machines.','hour','pair'],
-    ['把半小时还给机器。多出 1 台，小麦就从 10 斤降到 5 斤。','Return half an hour to machines. That gives one extra machine and cuts wheat from 10 jin to 5.',.25,'pair'],
+    ['只有 10 个工时，每小时能收 10 斤麦或造 2 台机器。先拿 1 小时收麦，剩下 9 小时造 18 台。','Each of 10 hours gives 10 jin of wheat or 2 machines. Use 1 hour on wheat and the other 9 make 18 machines.','hour','pair'],
+    ['把半小时还给机器。多出 1 台，小麦就从 10 斤降到 5 斤。','Shift 0.5 h back to machines. That buys 1 extra machine at the cost of 5 jin of wheat.',.25,'pair'],
     ['这 5 斤小麦，就是多造那 1 台的机会成本。','The 5 jin of wheat forgone is the opportunity cost of the extra machine.',.25,'cost'],
   ]},
   market:{lecture:[
@@ -23,11 +23,11 @@ export const examples:Record<string,Example>={
   ]},
   purchasing:{lecture:[
     ['起初有 1,000 元，年利率 5%，物价每年涨 8%。1 年后，账上有 1,050 元。','Start at ¥1,000. Interest is 5% and prices rise 8% each year. After one year the balance is ¥1,050.','one','nominal'],
-    ['5 年后看虚线。换回最初的物价，只相当于 868.62 元。','After five years the dashed line is worth just ¥868.62 at the original prices.','end','real'],
+    ['5 年后看虚线。换回最初的物价，只相当于 868.62 元。','Follow the dashed line to year 5. At the original prices the balance is worth only ¥868.62.','end','real'],
     ['让物价和利息都按每年 5% 增长。账面还在涨，虚线却平了。','Set both annual rates to 5%. The balance grows but purchasing power stays level.','end','real',{inflation:5}],
   ]},
   repay:{lecture:[
-    ['借 1,000 元分 3 期还，每期利率 10%。第 1 期利息 100 元，还的本金是 302.11 元。','Take a hypothetical ¥1,000 loan over three periods at 10% per period. The first payment includes ¥100 interest and ¥302.11 principal.','first','principal'],
+    ['借 1,000 元分 3 期还，每期利率 10%。第 1 期利息 100 元，还的本金是 302.11 元。','Repay ¥1,000 in 3 equal payments at 10% per period. The first covers ¥100 interest and ¥302.11 principal.','first','principal'],
     ['最后一期的柱子一样高，利息那截却变短了。这次能还掉 365.56 元本金。','The last bar is equally tall, but its interest segment shrinks. Principal paid rises to ¥365.56.','end','principal'],
   ]},
 }

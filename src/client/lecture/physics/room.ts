@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 export function useLabRoom(active: boolean, frozen: boolean) {
   const frame = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
+  const [stack, setStack] = useState(false)
   useLayoutEffect(() => {
     const el = frame.current
     if (!el) return
@@ -26,6 +27,8 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       if (!width) return
       const narrow = width < 500
       setCompact(narrow)
+      // 并排时每列至少留 334px，400 格里的 15 号字能读到约 12.5px。
+      setStack(width < 674)
       if (!board || !board.clientHeight) return
       // 短窗里先保住器材和刻度。再小就滚动白板，不能继续把字缩成一条线。
       const lab = el.parentElement
@@ -59,7 +62,16 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       const down = box.bottom - (pane.bottom - overlay)
       const top = el.getBoundingClientRect().top - pane.top - 4
       // 展开工具后器材会重新适配高度，别按适配前的图高多滚一截。
-      const distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0
+      let distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0
+      // 读数太长时，先保住回到板书和第一行。不要为了显示最末的出处，把按钮卷走。
+      const first = tools.querySelector('.dt2-lab-notes .dt2-lab-metrics > span')
+      const header = el.parentElement?.querySelector('header')
+      if (first && header) {
+        const start = header.getBoundingClientRect().top
+        const fits = first.getBoundingClientRect().bottom - start <= pane.height - overlay - 4
+        // 极矮的窗里先让控件和读数一起出现，白板仍可上下滚动。
+        distance = Math.min(distance, (fits ? start : box.top) - pane.top - 4)
+      }
       if (Math.abs(distance) > 1) board.scrollTo({ top: board.scrollTop + distance, behavior: 'auto' })
     }
     if (typeof ResizeObserver === 'undefined') { reveal(); return }
@@ -69,5 +81,5 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     observer.observe(board)
     return () => observer.disconnect()
   }, [active, frozen])
-  return { frame, compact }
+  return { frame, compact, stack }
 }

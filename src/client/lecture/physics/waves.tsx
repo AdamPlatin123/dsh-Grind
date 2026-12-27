@@ -1,3 +1,4 @@
+import { digits } from '../../../model/lecture/physics/controls.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { knotPhase, longitudinal, superpose, transverse } from '../../../model/lecture/physics/waves.js'
 import { spot } from '../circle/spots.js'
@@ -44,17 +45,19 @@ function Knot({ x, y, angle }: { x: number; y: number; angle: number }) {
 }
 
 const turn = 2 * Math.PI
-function Transverse({ p, t, zh, compact, still }: SceneProps) {
+function Transverse({ p, t, zh, compact, still, rulers }: SceneProps) {
   const { wavelength: lambda, y } = transverse(p, t)
   const f = p.frequency!, amplitude = p.amplitude!
   const w = compact ? 400 : 640
   const middle = compact ? 189 : 149
-  // 无论怎样调频率、波速，8 m 的绳子在同一把尺上都能看到完整的一个波长。
-  const span = 8
+  // 仍跟着 x=2 m 的那个绳结。太长就拉远，太短就只看绳结附近，改的是取景范围。
+  const zoom = lambda > 5.9 || lambda < 1.7
+  const span = zoom ? 2.5 * lambda : 8, from = zoom ? 2 - span / 2 : 0
   const unit = (w - 64) / span
-  const x = (m: number) => 32 + unit * m
-  const lift = compact ? 4.1 : 2.95
-  const height = (px: number) => middle - lift * y((px - 32) / unit)
+  const x = (m: number) => 32 + unit * (m - from)
+  const ampMax = rulers?.find(c=>c.key==='amplitude')?.max ?? amplitude
+  const lift = (compact ? 89 : 61) / Math.max(ampMax,amplitude)
+  const height = (px: number) => middle - lift * y(from + (px - 32) / unit)
   const dx = x(2), dy = height(dx), peak = middle - lift * amplitude
   const angle = Math.atan((height(dx + 0.4) - height(dx - 0.4)) / 0.8) * 180 / Math.PI
   const { offset, cycle, fraction, mark, crestAt } = knotPhase(p, t)
@@ -69,21 +72,21 @@ function Transverse({ p, t, zh, compact, still }: SceneProps) {
     return (time < 0 ? time + 1 : time > 3 ? time - 1 : time) / f
   }
   const measure = lambda * unit
-  const start = x(Math.min(2, span - lambda)), base = compact ? 360 : 301
-  const middleGap = !compact && measure >= 132 ? 53 : 0
+  const start = x(2), base = compact ? 360 : 301
+  const middleGap = !compact && measure >= 146 ? 65 : 0
   const labelX = compact || middleGap ? start + measure / 2 : start + measure + 65
   const low = middle + lift * amplitude
   const knot = zh ? `2 m 处的绳结，此刻位移 ${rounded(y(2))} cm` : `Knot at 2 m, current displacement ${rounded(y(2))} cm`
-  const wavelength = `${zh ? '波长' : 'Wavelength'} λ = ${rounded(lambda)} m`
+  const wavelength = `${zh ? '波长' : 'Wavelength'} λ = ${digits(lambda,4)} m`
   const fade = (n: number) => Math.max(0, Math.min(1, n))
   return <g>
     <path {...spot('lab-equilibrium', zh ? '平衡位置' : 'Equilibrium', 'line')} d={`M15 ${middle} H${w - 15}`} fill="none" stroke={muted} strokeDasharray="6 7" strokeWidth={1.4} />
     <path d={`M${dx} ${peak - 10} V${ruler - 10}`} stroke={warm} strokeWidth={1.8} strokeDasharray="3 5" opacity={0.8} />
-    <Scale x={32} y={ruler} length={w - 64} span={span} every={2} mark={2} />
+    <Scale x={32} y={ruler} length={w - 64} span={span} offset={from} every={zoom ? span/2 : 2} mark={2} />
     <g transform={`translate(${start} ${base})`} stroke={muted} strokeWidth={1.4} fill="none">
       <path {...spot('lab-wave-span', wavelength, 'line')} d={`M0 -7V5 M0 0 L${measure / 2 - middleGap} -.7 M${measure / 2 + middleGap} -.7 L${measure} 0 m0 -7 v12`} />
     </g>
-    <text data-detail="" {...spot('lab-wavelength', wavelength)} x={labelX} y={base + (compact ? 28 : 5)} fill={ink} textAnchor="middle" fontStyle="italic">λ = {rounded(lambda)} m</text>
+    <text data-detail="" {...spot('lab-wavelength', wavelength)} x={labelX} y={base + (compact ? 28 : 5)} fill={ink} textAnchor="middle" fontStyle="italic">λ = {digits(lambda,4)} m</text>
     <g fill="none" opacity={fade((crest - dx) / 20) * fade((1 - fraction) * 6)}>
       <path d={curve(dx - old, old * 2, (s) => middle - lift * amplitude * Math.cos(turn * (s - 0.5) * 2 * old / measure))} stroke={muted} strokeWidth={5} opacity={0.25} />
       <circle {...(crest - dx > 18 && fraction < 0.95 && spot('lab-ghost', zh ? '绳结在波峰时的旧位置' : 'Previous crest at the knot', 'weak'))} cx={dx} cy={peak} r={9} stroke={warm} strokeWidth={2} opacity={0.46} strokeDasharray="3 3" />
@@ -95,7 +98,7 @@ function Transverse({ p, t, zh, compact, still }: SceneProps) {
       const age = fraction - i
       const opacity = fade((age + 0.3) / 0.3) * fade((1 - age) / 0.3) * fade((w - cx - 10) / 26) * fade((cx - 10) / 26)
       if (opacity === 0) return null
-      const pos = rounded((cx - 32) / unit)
+      const pos = digits(from + (cx - 32) / unit, 5)
       const name = zh ? `此刻波峰位于 ${pos} m` : `Crest currently at ${pos} m`
       const flag = opacity > 0.25 && spot(i ? 'lab-next-crest' : 'lab-crest', name)
       return <g key={i} opacity={opacity} transform={`translate(${cx} ${peak - 16})`} stroke={blue} fill="none" strokeWidth={2.4}>
@@ -122,14 +125,17 @@ function Sound({ p, t, zh, compact }: SceneProps) {
   const w = compact ? 400 : 640
   const left = compact ? 94 : 119, right = w - 27
   const width = right - left, cy = compact ? 193 : 151
-  const amp = width * 0.00079
+  // 密部与疏部都要看得见。红点的平衡位置始终是 1 m，截取很短的一段时标出断轴。
+  const span = Math.max(1.8*wavelength, Math.min(2,3.2*wavelength))
+  const from = Math.max(0,1-span/2), center = from + span/2
+  const amp = .09 * width * wavelength / (25 * span)
   const diaphragm = amp * shift(0)
-  const x = (m: number) => left + width * m / 2 + shift(m) * amp
+  const x = (m: number) => left + width * (m-from) / span + shift(m) * amp
   const rows = compact ? 9 : 7, cols = compact ? 32 : 52
   const mark = left + width / 2
-  const phase = (t * p.frequency! - 1 / wavelength) % 1
+  const phase = (t * p.frequency! - center / wavelength) % 1
   // 拖动的是声波的时间轴，滑过一个波长正好过一个周期。红点仍按真实的质点运动取值。
-  const speed = width / 2 * wavelength * p.frequency!
+  const speed = width / span * wavelength * p.frequency!
   const travel = speed * t
   return <g>
     <g transform={`translate(${left - 8} ${cy}) scale(${compact ? 0.85 : 1})`} fill={paper} stroke={ink} strokeWidth={2}>
@@ -145,9 +151,9 @@ function Sound({ p, t, zh, compact }: SceneProps) {
       <path d="M-70 -27 V-35 H-53 V-12 H-70Z M-70 27 V35 H-53 V12 H-70Z" fill={muted} />
       <path d="M-10 -87 Q-2 -80 -10 -72 M-10 87Q-2 80 -10 72" fill="none" strokeWidth={6} />
     </g>
-    <path d={`M${mark} ${cy - 69}v138`} stroke={warm} strokeWidth={1.8} strokeDasharray="3 5" />
+    <path d={`M${left+width*(1-from)/span} ${cy - 69}v138`} stroke={warm} strokeWidth={1.8} strokeDasharray="3 5" />
     {steps(cols + 1).map((i) => {
-      const m = 2 * i / cols
+      const m = from + span * i / cols
       return <g key={i} transform={`translate(${x(m)} ${cy})`} fill={compression(m) > 0 ? blue : muted}>
         {steps(rows).map((j) => <circle key={j} cy={(j / (rows - 1) - 0.5) * 120} r={compact ? 2.5 : 2.9} />)}
       </g>
@@ -160,12 +166,12 @@ function Sound({ p, t, zh, compact }: SceneProps) {
       const type = i ? (zh ? '疏部' : 'Rarefaction') : (zh ? '密部' : 'Compression')
       return <g key={i} transform={`translate(${mark} ${cy + sign * 79})`}>
         {[-1, 0].map((j) => {
-          const dx = width * wavelength * (a + j) / 2
+          const dx = width * wavelength * (a + j) / span
           const fade = Math.min(1, Math.max(0, (width / 2 - Math.abs(dx) - 15) / 24))
           const alpha = fade * Math.min(1, (1 - Math.abs(a + j)) * 1.75)
           return <g key={j} opacity={alpha} fill="none" stroke={color}>
             <path d={`M0 ${sign * 18}L${dx} ${sign * 3}`} strokeWidth={1.5} />
-            <path {...(alpha > 0.25 && spot(`lab-band-${i}-${j + 1}`, `${type} · ${rounded(1 + 2 * dx / width)} m`))} d="M-15 1Q-7 -2 15 1 M-15 -3V5 M15 -3V5" transform={`translate(${dx} 0)`} strokeWidth={2} />
+            <path {...(alpha > 0.25 && spot(`lab-band-${i}-${j + 1}`, `${type} · ${digits(center + span * dx / width, 4)} m`))} d="M-15 1Q-7 -2 15 1 M-15 -3V5 M15 -3V5" transform={`translate(${dx} 0)`} strokeWidth={2} />
           </g>
         })}
         <text {...spot(`lab-zone-${i}`, type)} x={0} y={i ? 36 : -24} textAnchor="middle" fill={color} fontWeight={600}>{type}</text>
@@ -175,7 +181,8 @@ function Sound({ p, t, zh, compact }: SceneProps) {
       <Drag cx={travel} cy={0} r={41} control="time" value={(px) => px / speed}
         label={zh ? '拖动红点回看声波' : 'Scrub the sound wave at the red dot'} />
     </g>
-    <Scale x={left} y={cy + (compact ? 146 : 130)} length={width} span={2} />
+    <Scale x={left} y={cy + (compact ? 146 : 130)} length={width} span={span} offset={from} every={span / 2} />
+    {from > 0 && <path d={`M${left-9} ${cy+(compact?153:137)}l4 -14m2 14l4 -14`} stroke={muted} strokeWidth={1.8} />}
     <text x={left / 2} y={cy + 117} fill={muted} textAnchor="middle">{zh ? '振膜' : 'Cone'}</text>
     <text x={w - 141} y={32} fill={blue} fontWeight={600} textAnchor="end">{zh ? '声波' : 'Sound'}</text>
     <path d={`M${w - 127} 26 Q${w - 75} 24 ${w - 22} 26m-10 -6l10 6 -11 6`} stroke={blue} fill="none" strokeWidth={2.4} />
@@ -205,7 +212,7 @@ function Interference({ p, t, zh, compact }: SceneProps) {
       const y = firstY + i * step
       const value = fn(2)
       const probeName = `${label} · x = 2 m, y = ${rounded(value)} cm`
-      const height = (m: number) => y - fn(m) * (compact ? 9 : 7)
+      const height = (m: number) => y - fn(m) * (compact ? 49 : 38) / Math.max(.001, p.a! + p.b!)
       const cancelled = i === 2 && amplitude < 1e-10
       return <g key={i}>
         {i !== 0 && <text x={58} y={y - step / 2 + 6} fill={muted} fontSize={24} textAnchor="middle">{i === 1 ? '+' : '='}</text>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chord, sums, sinePoint } from '../../src/model/lecture/labs/math.js'
+import { chord, strips, sums, sinePoint } from '../../src/model/lecture/labs/math.js'
 
 describe('数学 · 可手算的几何量',()=>{
   it('割线斜率 · 左右相同间隔取平均，得到切线斜率',()=>{
@@ -82,4 +82,14 @@ describe('数学 · 用另一种写法交叉核对',()=>{
     expect(taylor(p,5,0).error).toBe(0)
     expect(taylor(p,5,-3.2).error).toBeCloseTo(taylor(p,5,3.2).error)
   })
+})
+
+it('密集矩形合画只改列数，保留面积、取样点规则和总宽度',()=>{
+  for(const sample of [0,.5,.63,1]){
+    const {b,n,dx,total}=sums({endX:2,parts:10000,sample},5)
+    const bars=strips(n,dx,sample,120)
+    expect(bars.length).toBeLessThanOrEqual(120)
+    expect(bars.reduce((s,r)=>s+r.width,0)).toBeCloseTo(b,12)
+    expect(bars.reduce((s,r)=>s+r.height*r.width,0)).toBeCloseTo(total,12)
+  }
 })

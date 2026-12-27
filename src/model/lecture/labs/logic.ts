@@ -66,7 +66,7 @@ export const models:Collection={
     note:['逻辑或只要有一项真就成立，包括两项都真。异或只接受恰好一项真。「并且」要求两项都真。','Inclusive OR accepts one or both. XOR accepts exactly one. AND requires both.'],
     assume:['A 表示有图，B 表示有字。这里只比较经典二值逻辑里的联结词。日常说的「或」需要看语境。','A means a picture, B means text. Classical two-valued logic. In ordinary speech the intended reading depends on context.'],
     math:[tex`A\lor B`,tex`A\oplus B\equiv (A\lor B)\land\neg(A\land B)`],
-    source:'forall x Calgary · Truth-functional connectives `10',
+    source:'forall x Calgary · Ch. 10 Truth-functional connectives',
   }),
   premises:lab({
     title:['前提依赖与反例','Premise dependence and counterexamples'],
@@ -82,7 +82,7 @@ export const models:Collection={
     note:['一列就是一种可能。只要有一列符合所有保留的前提，最后一格却是假，就没法保证结论。','A column is a possible situation. A single column satisfying the remaining premises but making the conclusion false blocks the inference.'],
     assume:['自拟规则。A 有票，B 可以入场，C 可以领手册。只看列出的前提，没说持票是入场的唯一办法。只演示经典命题逻辑。','Invented rules. A has a ticket, B may enter, C may collect a guide. Only the stated premises apply. A ticket need not be the only way to enter. Classical propositional logic.'],
     math:[tex`A,\;A\to B,\;B\to C \models C`,tex`A,\;B\to C \not\models C`],
-    source:'forall x Calgary · Semantic concepts `12 and truth table shortcuts `14',
+    source:'forall x Calgary · Ch. 12 Semantic concepts, Ch. 14 Truth table shortcuts',
   }),
   inference:lab({
     title:['条件推理与肯定后件','Conditional inference and affirming the consequent'],
@@ -98,6 +98,6 @@ export const models:Collection={
     note:['反例要同时满足全部前提，并且使结论为假。即使结论碰巧是真的，这个推法也可能无效。','A counterexample satisfies every premise and falsifies the conclusion. A conclusion can happen to be true even when the inference is invalid.'],
     assume:['只在假定下雨就会路湿的情境讨论。A 是下雨，B 是路湿。没有给出反向保证。这里判断能否必然推出，不估算可能性。','Assume rain guarantees a wet road. A means rain, B means a wet road. No converse is assumed. This checks deduction, not probability.'],
     math:[tex`A\to B\equiv \neg A\lor B`,tex`A\to B,\;B \not\models A`],
-    source:'OpenStax · Introduction to Philosophy `5.4 and forall x Calgary `12',
+    source:'OpenStax · Introduction to Philosophy 5.4 Types of Inferences / forall x Calgary · Ch. 12',
   }),
 }

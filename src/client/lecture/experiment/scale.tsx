@@ -1,11 +1,12 @@
 import { spot } from '../circle/spots.js'
+import { positionText } from '../../../model/lecture/physics/prediction.js'
 import { decimal } from '../../../model/lecture/physics/registry.js'
 import { PlaceOnAxis, Position } from './position.js'
 import type { Comparison } from './position.js'
 
 /** 量尺跟着图走。虚线始终是学习者的标记，实心点只在演示结束时出现。 */
-export function ForecastScale({ marker, answer, zh, compact }: {
-  marker: Comparison['marker']; answer: number; zh: boolean; compact: boolean
+export function ForecastScale({ name, marker, answer, zh, compact }: {
+  name: string; marker: Comparison['marker']; answer: number; zh: boolean; compact: boolean
 }) {
   const {axis, phase, value, label, describe} = marker
   const w = compact ? 360 : 580
@@ -24,7 +25,7 @@ export function ForecastScale({ marker, answer, zh, compact }: {
           {i%5===0 && <text y={28} textAnchor="middle">{decimal(v,2)}</text>}
         </g>
       })}
-      {phase==='done' && value!==undefined && <g {...spot('lab-reality',`${label} ${decimal(answer,3)} ${unit}`)}>
+      {phase==='done' && value!==undefined && <g {...spot('lab-reality',`${label} ${positionText(name,answer,zh)}`)}>
         <path d={`M${x(a)} 42H${b}`} stroke={tone} opacity=".32" strokeWidth={5} />
         <circle data-answer="" cx={b} cy={44} r={6} fill={tone} stroke="var(--lab-paper)" strokeWidth={1.8} />
       </g>}

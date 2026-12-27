@@ -29,7 +29,7 @@ it('浓度扰动 · B 连续，A 跳变，总量守恒，终态两向速率非�
   for(const t of [1,1.9,4,11])expect(f(t).a+f(t).b).toBeCloseTo(1.6)
 })
 
-import { pH,decay } from '../../src/model/lecture/labs/chemistry.js'
+import { pH,decaySpan,decay } from '../../src/model/lecture/labs/chemistry.js'
 it('滴定 · 过当量点不相消，浓度交换的酸碱互补，电荷守恒',()=>{
   const p={initial:25,maxVolume:50,acid:.1,base:.1}
   expect(pH(p,0).ph).toBeCloseTo(1)
@@ -47,4 +47,15 @@ it('一级反应 · 连续两次减半，物质总量不变',()=>{
   expect(f(0).left).toBe(1);expect(f(4).left).toBe(.25)
   expect(f(9).left).toBeCloseTo(f(7).left/2)
   expect(f(2.1).left+f(2.1).made).toBeCloseTo(1)
+})
+it('按题给的 60 s 半衰期标时刻，保留原来的 12 s 示例。1 mol/L 强酸按理想模型核对',()=>{
+  const p={half:60,initial:3}
+  expect(decaySpan({half:2})).toBe(12)
+  expect(decaySpan(p)).toBeGreaterThanOrEqual(120)
+  expect(decay(p,60).left).toBe(1.5)
+  expect(decay(p,120).left).toBe(.75)
+  const v={initial:25,maxVolume:50,acid:1,base:1}
+  expect(pH(v,0).ph).toBeCloseTo(0)
+  expect(pH(v,3)).toMatchObject({ph:7,eq:25})
+  expect(pH(v,6).ph).toBeCloseTo(14+Math.log10(1/3))
 })

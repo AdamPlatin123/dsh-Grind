@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Buoyancy } from './buoyancy.js'
+import { digits, niceTop } from '../../../model/lecture/physics/controls.js'
 import { pressureAt } from '../../../model/lecture/physics/fluids.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { spot } from '../circle/spots.js'
@@ -37,7 +38,7 @@ function Gauge({ gauge, dial, x, y, compact }: { gauge: number; dial: number; x:
       <circle cx={-19} r={5} fill={warm} />
     </g>
     {[0, 50, 100, 150].map(v => <text key={v} transform={`rotate(${angle(v)}) translate(62) rotate(${-angle(v)})`}
-      textAnchor="middle" y={6} fontSize={dial >= 1000 ? 16 : compact ? 20 : 18}>{v * dial / 150}</text>)}
+      textAnchor="middle" y={6} fontSize={dial >= 1000 ? 16 : compact ? 20 : 18}>{digits(v * dial / 150)}</text>)}
     <circle r={10} fill={ink} />
     <circle r={5} fill={tint(muted, 34)} />
     <path d="M-2 2L2-2" stroke={ink} strokeWidth={2} />
@@ -45,12 +46,13 @@ function Gauge({ gauge, dial, x, y, compact }: { gauge: number; dial: number; x:
   </g>
 }
 
-function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
+function Pressure({ p, t, uid, zh, rulers, compact = false }: SceneProps): ReactNode {
   const { depth, gauge, absolute, liquid, gravity } = pressureAt(p, t)
-  // 同一种液体和重力下从 0 到 10 m 用一块表，水银也不会绕回 0。
-  const dial = [150, 300, 600, 1500, 3000, 6000].find(limit => limit >= liquid * gravity / 100) ?? 6000
+  // 表盘量程按整把深度尺计算。指针不因下潜绕回 0，刻度不会追着探头走。
+  const metres = niceTop(rulers?.find(c => c.key === 'depth')?.max ?? Math.max(10,p.depth!))
+  const dial = 3 * niceTop(liquid * gravity * metres / 3000)
   const l = 26, r = compact ? 177 : 306, floor = compact ? 338 : 289
-  const surface = compact ? 91 : 73, step = (floor - surface - 54) / 10
+  const surface = compact ? 91 : 73, step = (floor - surface - 54) / metres
   const x = compact ? 126 : 171, y = surface + step * depth
   const gx = compact ? 298 : 474, gy = compact ? 154 : 127
   const gaugeTag = spot('lab-gauge', `${zh ? '表压' : 'Gauge'} ${gauge.toFixed(2)} kPa · ${zh ? '绝对压强' : 'Absolute'} ${absolute.toFixed(3)} kPa`)
@@ -59,9 +61,9 @@ function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
   return <g>
     <Glass l={l} r={r} top={surface - 26} bottom={floor}>
       <Liquid id={uid + '-water'} l={l} r={r} level={surface} floor={floor} color={tint(blue, 35, teal)} />
-      {range(21).map(i => <g key={i} transform={`translate(${l + 4} ${surface + i * step / 2})`}>
+      {range(21).map(i => <g key={i} transform={`translate(${l + 4} ${surface + i * step * metres / 20})`}>
         <path d={i % 2 === 0 ? 'M0 0h15' : 'M0 0h7'} stroke={muted} strokeWidth={1.7} />
-        {i % 10 === 0 && <text x={19} y={i === 0 ? -6 : 5} fontSize={compact ? 15 : 17}>{i / 2} m</text>}
+        {i % 10 === 0 && <text x={19} y={i === 0 ? -6 : 5} fontSize={compact ? 15 : 17}>{digits(i * metres / 20)} m</text>}
       </g>)}
       {depth > 0 && <path d={`M${r - 25} ${surface}h6V${y}h-6`} stroke={teal} strokeWidth={2} fill="none" />}
       <path d={`M${x} ${y}H${r - 19}`} stroke={teal} strokeWidth={1.6} strokeDasharray="4 6" />
@@ -81,7 +83,7 @@ function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
     <g {...gaugeTag}><Gauge gauge={gauge} dial={dial} x={gx} y={gy} compact={compact} /></g>
     <g data-detail="" {...gaugeTag} transform={`translate(${gx} ${compact ? 296 : 270})`} textAnchor="middle">
       <Marker x={0} y={0} w={compact ? 132 : 193} />
-      <text className="dt2-lab-bare" fontWeight={640} fontSize={21}>{!compact && (zh ? '表压 ' : 'Gauge ')}{gauge.toFixed(2)} kPa</text>
+      <text className="dt2-lab-bare" fontWeight={640} fontSize={21}>{!compact && (zh ? '表压 ' : 'Gauge ')}{digits(gauge, 5)} kPa</text>
       {compact && <text y={-28} fill={muted}>{zh ? '表压' : 'Gauge pressure'}</text>}
       <text y={compact ? 35 : 32} fontSize={17} fill={muted}>{zh ? '绝对压强' : 'Absolute'}<tspan x={compact ? 0 : undefined} dy={compact ? 23 : 0}> {absolute.toFixed(3)} kPa</tspan></text>
     </g>

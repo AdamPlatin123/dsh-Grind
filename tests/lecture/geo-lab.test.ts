@@ -54,3 +54,25 @@ it('本影 · 边界、进出对称、轨迹偏离时不编相切时刻',()=>{
   expect(stops(0)).toHaveLength(5)
   expect(f(2,stops(2)[0]!.t).d).toBeCloseTo(3.6)
 })
+
+it('天北朝上，月球相对地影从右往左。初亏在右，复圆在左，遮挡左右对称',()=>{
+  const p={offset:0}
+  const stops=models.eclipse!.moments(p,6)
+  const at=(key:string)=>shadow(p,stops.find(v=>v.key===key)!.t)
+  expect(at('touch').x).toBeCloseTo(3.6)
+  expect(at('nearest').x).toBe(0)
+  expect(at('out').x).toBeCloseTo(-3.6)
+  for(const t of [0,1,2,2.5,3]){
+    const left=shadow(p,6-t),right=shadow(p,t)
+    expect(left.x).toBeCloseTo(-right.x)
+    expect(left.cover).toBeCloseTo(right.cover)
+  }
+})
+it('极点在两个分点都按相邻纬度的极限标注，不用浮点余差判断昼夜',()=>{
+  for(const lat of [90,-90]){
+    const p={lat,tilt:23.44}
+    for(const t of [0,4,8])expect(sunshine(p,t)).toMatchObject({horizon:true,hours:12,noon:0})
+    expect(sunshine(p,2).hours).toBe(lat>0?24:0)
+    expect(sunshine(p,6).hours).toBe(lat>0?0:24)
+  }
+})

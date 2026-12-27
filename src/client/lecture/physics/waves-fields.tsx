@@ -1,3 +1,4 @@
+import { digits, niceTop } from '../../../model/lecture/physics/controls.js'
 import { coulomb, orbit } from '../../../model/lecture/physics/waves.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { Arrow } from './marks.js'
@@ -17,10 +18,13 @@ function Charge({ x, y, r, q }: { x: number; y: number; r: number; q: number }) 
   </g>
 }
 
-export function Electric({ p, zh, compact }: SceneProps) {
+export function Electric({ p, zh, rulers, compact }: SceneProps) {
   const { field, force } = coulomb(p)
   const cx = compact ? 98 : 179, cy = compact ? 178 : 136
-  const unit = compact ? 208 : 330
+  const length = compact ? 208 : 330
+  const span = niceTop(rulers?.find(c => c.key === 'radius')?.max ?? p.radius! * 1.5)
+  const unit = length / span
+  const mm = span < .1
   const tx = cx + unit * p.radius!
   const rim = compact ? 86 : 116
   const vectors = [
@@ -37,15 +41,16 @@ export function Electric({ p, zh, compact }: SceneProps) {
           transform={`translate(${rim * 0.73} 0) scale(${sign})`} opacity={0.68} />}
       </g>
     })}
-    <path d={`M${cx} ${cy}h${unit} M${cx} ${cy}V${compact ? 338 : 266}`} stroke={muted} strokeDasharray="4 6" fill="none" />
+    <path d={`M${cx} ${cy}h${length} M${cx} ${cy}V${compact ? 338 : 266}`} stroke={muted} strokeDasharray="4 6" fill="none" />
     <path d={`M${tx} ${vectors[0]!.y}V${compact ? 338 : 266}`} stroke={muted} strokeDasharray="3 5" strokeWidth={1.5} />
-    <Scale x={cx} y={compact ? 349 : 276} length={unit} span={1} every={compact ? 0.5 : 0.25} />
+    <Scale x={cx} y={compact ? 349 : 276} length={length} unit={mm ? 'mm' : 'm'}
+      span={mm ? 1000 * span : span} every={(mm ? 1000 * span : span) / (compact || span < 1 ? 2 : 4)} />
     <text x={cx - 35} y={compact ? 355 : 282} textAnchor="middle" fontStyle="italic" fill={muted}>r</text>
     <path d={`M${tx} ${compact ? 349 : 276}l-6 -10 h12Z`} fill={warm} />
     {vectors.map(({ key, y, value, color, label }) => {
       const len = compact ? 68 : 95
       const dir = Math.sign(value)
-      const centre = tx + dir * len / 2
+      const centre = Math.max(68, Math.min((compact ? 400 : 640) - 65, tx + dir * len / 2))
       const direction = dir > 0 ? (zh ? '向右' : 'right') : dir < 0 ? (zh ? '向左' : 'left') : ''
       const name = `${label} ${key} ${rounded(Math.abs(value))} ${key === 'E' ? 'N/C' : 'nN'} ${direction}`.trim()
       return <g key={key} {...spot(`lab-vector-${key}`, name)}>
@@ -71,14 +76,18 @@ export function Magnetic({ p, t, zh, compact }: SceneProps) {
   const { ux, uy, radius, x, y, period, force: magnitude } = orbit(p, t)
   const sign = Math.sign(p.field!)
   const w = compact ? 400 : 640
-  const unit = compact ? 49 : 45
+  // 由真半径换算所有坐标，尺条也使用相同的 m→px 比例。
+  const barMetres = radius === null ? 1 : niceTop(radius / 2)
+  const unit = radius === null ? (compact ? 49 : 45) : (compact ? 96 : 87) / radius
+  const barWidth = unit * barMetres
   const mid = w / 2
   const origin = radius === null ? (compact ? 298 : 269) : (compact ? 201 : 172)
   const r = (radius ?? 0) * unit
-  const start = compact ? mid - sign * r : mid, cx = start + sign * r
+  const start = mid - sign * r, cx = mid
   const px = start + unit * x, py = origin - unit * y
-  const velocity = (compact ? 46 : 49) * p.speed! / 200
-  const force = 0.19 * p.speed! * p.field!
+  // 异量纲的两个向量只比较方向，不能把 mT 当成像素长度。
+  const velocity = compact ? 43 : 39
+  const force = sign * 46
   const direction = !sign ? (zh ? '无磁场' : 'No field') : sign > 0 ? (zh ? 'B 向外' : 'B out of page') : (zh ? 'B 向里' : 'B into page')
   const fieldName = `${direction} · B = ${p.field} mT`
   const cols = compact ? 5 : 8
@@ -99,7 +108,7 @@ export function Magnetic({ p, t, zh, compact }: SceneProps) {
     <text x={w - 24} y={32} fill={muted} textAnchor="end">{zh ? '质子' : 'Proton'} +e</text>
     {radius === null ? <path {...spot('lab-straight', zh ? '质子的直线轨迹' : 'Straight trajectory', 'line')} d={`M${mid} ${origin}v${-4 * unit}`} stroke={muted} strokeDasharray="5 6" strokeWidth={2} /> :
       <g>
-        <circle {...spot('lab-orbit', `${zh ? '质子轨迹' : 'Trajectory'} · r = ${rounded(radius)} m`, 'line')} cx={cx} cy={origin} r={r} stroke={ink} strokeWidth={1.9} fill="none" strokeDasharray="4 6" opacity={0.58} />
+        <circle {...spot('lab-orbit', `${zh ? '质子轨迹' : 'Trajectory'} · r = ${digits(radius,4)} m`, 'line')} cx={cx} cy={origin} r={r} stroke={ink} strokeWidth={1.9} fill="none" strokeDasharray="4 6" opacity={0.58} />
         <line x1={px} y1={py} x2={cx} y2={origin} stroke={muted} strokeDasharray="4 4" strokeWidth={1.5} />
         <circle {...spot('lab-orbit-center', zh ? '轨道圆心' : 'Orbit center')} cx={cx} cy={origin} r={3.3} fill={ink} />
         <path d={`M${start} ${origin}a${r} ${r} 0 1 ${sign > 0 ? 1 : 0} ${2 * sign * r} 0a${r} ${r} 0 1 ${sign > 0 ? 1 : 0} ${-2 * sign * r} 0`}
@@ -119,12 +128,12 @@ export function Magnetic({ p, t, zh, compact }: SceneProps) {
         <text {...spot(`lab-label-${v.label}`, name)} x={px + delta * v.x} y={py + delta * v.y + 6} fill={v.color} fontWeight={700} fontStyle="italic" textAnchor="middle">{v.label}</text>
       </g>
     })}
-    <g {...spot('lab-proton', `${zh ? '质子' : 'Proton'} +e · (${rounded(x)}, ${rounded(y)}) m`)}>
+    <g {...spot('lab-proton', `${zh ? '质子' : 'Proton'} +e · (${digits(x,4)}, ${digits(y,4)}) m`)}>
       <Charge x={px} y={py} r={8} q={1} />
     </g>
     <g transform={`translate(30 ${bar})`}>
-      <path d={`M0 -5v10 m0 -5h${unit} m0 -5v10`} stroke={muted} strokeWidth={2} />
-      <text x={unit + 11} y={6} fill={muted}>1 m</text>
+      <path d={`M0 -5v10 m0 -5h${barWidth} m0 -5v10`} stroke={muted} strokeWidth={2} />
+      <text x={barWidth + 11} y={6} fill={muted}>{digits(barMetres)} m</text>
     </g>
     {sign === 0 && <g><Stroke x={w - 77} y={bar} w={74} /><text className="dt2-lab-bare" x={w - 77} y={bar + 4} textAnchor="middle">F = 0</text></g>}
     <Drag cx={px} cy={py} control="time" value={theta} />

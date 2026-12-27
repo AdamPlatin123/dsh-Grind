@@ -27,7 +27,7 @@ export function registerPrompt(
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view) + experimentsFor(view) : '' },
+    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view, undefined, false) + experimentsFor(view) : '' },
   })
   return () => { disposeContext(); disposeSection() }
 }

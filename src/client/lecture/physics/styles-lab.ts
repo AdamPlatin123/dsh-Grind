@@ -58,6 +58,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab-disclaimer { color:var(--lab-muted); font-size:13px; text-align:center; text-wrap:balance; }
 .dt2-lab-stage text { paint-order: stroke; stroke: var(--lab-paper); stroke-width: 4px; }
 .dt2-lab-stage text.dt2-lab-bare { stroke: none; }
+/* 普通圈问时整张纸冻结。复述时只把器材和控制交还给学生，其余地方仍能下笔。 */
+.dt2-wb-board[data-retell][data-pen] .dt2-lab :is(.dt2-lab-drag, button, input, select, option, label) { pointer-events: auto; }
 .dt2-lab-drag { cursor: grab; touch-action: none; transition: stroke 150ms, fill 150ms; }
 .dt2-lab-drag:active { cursor: grabbing; }
 @media (hover: hover) and (pointer: fine) {
@@ -130,6 +132,10 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 }
 @container dt2-lab (max-width: 499px) {
   .dt2-lab header div { display: grid; }
+  .dt2-lab-notes { margin-top: 6px; padding-top: 6px; gap: 6px; }
+  .dt2-lab-notes .dt2-lab-metrics { gap: 3px 1em; }
+  .dt2-lab-notes .dt2-lab-tex { row-gap: 4px; }
+  .dt2-lab-notes .dt2-lab-tex > span { padding-block: 2px; }
   .dt2-lab[data-lesson] .dt2-lab-tools:has(.dt2-lab-drawer:not([hidden])) .dt2-lab-observation { display: none; }
   .dt2-lab .dt2-lab-controls { display: grid; grid-template-columns: 40px 1fr auto; gap: 3px 10px; }
   .dt2-lab-controls > .dt2-lab-settings { grid-column: 2 / 4; grid-row: 1; }
@@ -143,13 +149,15 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab-ruler > input[type=range] { flex: 1 1 40px; min-width: 40px; }
   .dt2-lab-pick { max-width: 42%; }
 }
-@container dt2-lab (max-width: 310px) {
-  .dt2-lab[data-prediction] header > div { max-width: calc(100% - 49px); }
-  .dt2-lab-controls .dt2-lab-settings { display: grid; grid-template-columns: 1fr auto; gap: 0 5px; }
+@container dt2-lab (max-width: 380px) {
+  .dt2-lab-controls .dt2-lab-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 5px; }
   .dt2-lab-settings .dt2-lab-pick { max-width: none; min-height: 32px; }
   .dt2-lab .dt2-lab-ruler:not([hidden]) { display: contents; }
   .dt2-lab .dt2-lab-ruler > input[type=range] { grid-area: 2 / 1 / 3 / 3; height: 28px; }
   .dt2-lab .dt2-lab-ruler > b { grid-area: 1 / 2; }
+}
+@container dt2-lab (max-width: 310px) {
+  .dt2-lab[data-prediction] header > div { max-width: calc(100% - 49px); }
   .dt2-lab .dt2-lab-switches { gap: 0; }
   .dt2-lab-switch > span, .dt2-lab header button > span { display: none; }
   .dt2-lab .dt2-lab-switch { width: 42px; }
@@ -173,7 +181,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab-switches .dt2-btn { white-space:nowrap; }
 .dt2-lab-stage[data-twin] > svg { min-width:0; }
 .dt2-lab-stage[data-stack] { grid-template-columns:minmax(0,1fr); }
-.dt2-lab-stage[data-stack] > svg { max-width:min(100%,410px); }
+.dt2-lab-stage[data-stack] > svg { max-width:min(100%,392px); }
+.dt2-lab-stage[data-stack] > .dt2-lab-case { width:min(100%,420px); margin-inline:auto; overflow-wrap:anywhere; }
 .dt2-lab-stage [data-dim] { opacity:.38; }
 .dt2-lab-stage [data-pick]:focus-visible { outline:2px solid var(--lab-blue); outline-offset:3px; }
 .dt2-lab-stage[data-stack] [data-detail] { display:none; }

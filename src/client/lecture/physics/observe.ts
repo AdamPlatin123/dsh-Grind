@@ -38,6 +38,7 @@ export function observation(name: string, p: Params, t: number, metrics: Metric[
       ? one('看探头到液面的竖直距离。停在不同深度，比一比表压。', 'Watch the vertical depth. Compare the gauge readings at two stops.')
       : one(`深度 ${value(0)}，表压 ${value(1)}。加上大气压就是 ${value(2)}。`, `At ${value(0)}, the gauge reads ${value(1)}. Adding atmospheric pressure gives ${value(2)}.`)
     case 'heat': {
+      if (p.hot === p.cold) return one('两边一开始同温，没有热量净传递。', 'Both sides start at the same temperature. No net heat flows.')
       const temp = decimal(heatAt(p, 0).equilibrium)
       return one(`热水 ${p.mass} g，冷水 200 g。两边的水温都趋近 ${temp} °C。`, `With ${p.mass} g of hot water and 200 g of cold water, both approach ${temp} °C.`)
     }

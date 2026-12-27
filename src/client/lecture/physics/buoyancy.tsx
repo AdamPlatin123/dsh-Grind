@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import type { ReactNode } from 'react'
 import { buoyancyAt, tank } from '../../../model/lecture/physics/fluids.js'
+import { digits } from '../../../model/lecture/physics/controls.js'
 import { decimal } from '../../../model/lecture/physics/registry.js'
 import type { Params, SceneProps } from '../../../model/lecture/physics/types.js'
 import { spot } from '../circle/spots.js'
@@ -59,7 +60,7 @@ function Block({ uid, x, y, w, h, wet, metal }: {
 type Floating = ReturnType<typeof buoyancyAt>
 
 // 微小的支持力或阻力不能写成 0.00 N。
-const newtons = (v: number) => (Math.abs(v) < .01 ? decimal(Math.abs(v), 4) : Math.abs(v).toFixed(2)) + ' N'
+const newtons = (v: number) => (Math.abs(v) >= 1000 ? digits(Math.abs(v), 5) : Math.abs(v) < .01 ? decimal(Math.abs(v)) : Math.abs(v).toFixed(2)) + ' N'
 
 /** 运动中共用一把力的尺。极轻的物块漂稳后，若两支等长箭头都小得看不见，就一起放大。 */
 function Forces({ s, zh, compact, x, y, width, focus }: {
@@ -69,7 +70,7 @@ function Forces({ s, zh, compact, x, y, width, focus }: {
   const unit = enlarge ? 30 / s.weight : (compact ? 67 : 60) / Math.max(s.fullLift, s.weight)
   const spacing = compact ? 52 : 46
   // 避开上面的状态和玻璃边沿，细引线仍指向各自的箭头。
-  const labels = compact ? Math.min(299, Math.max(152, y)) : Math.min(222, Math.max(126, y))
+  const labels = compact ? Math.min(264, Math.max(152, y)) : Math.min(193, Math.max(126, y))
   const third = s.resting ? s.support : s.resistance
   const extra = s.resting ? third > 1e-10 : Math.abs(third) >= .005
   const forces = [
@@ -91,7 +92,7 @@ function Forces({ s, zh, compact, x, y, width, focus }: {
         <path d={`M${start} 0V${length}`} stroke={paper} strokeWidth="6.5" />
         <Arrow x1={start} y1={0} x2={start} y2={length} color={color} width={4.1} />
         <text x={dx} y={dy + (show ? -2 : 5)} fill={color} fontWeight={show ? 680 : 530} fontSize={compact ? 17 : 19}>{label}{value !== 0 && Math.abs(length) < 9 && (value > 0 ? ' ↑' : ' ↓')}
-          {show && <tspan x={dx} dy={21} fill={ink} fontWeight={600}>{amount}</tspan>}
+          {show && <tspan x={dx} y={dy + 19} fill={ink} fontWeight={600}>{amount}</tspan>}
         </text>
       </g>
     })}

@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import type { Control, Params, PhysicsSpec, SceneProps, Study, Metric } from '../../../model/lecture/physics/types.js'
 import type { Moment } from '../../../model/lecture/physics/moments.js'
+import { playbackRate, rulerFor } from '../../../model/lecture/physics/controls.js'
 import { decimal, reading } from '../../../model/lecture/physics/registry.js'
 import { tex } from '../../ui/tex.js'
 import { TutorFace } from '../../ui/tutor.js'
@@ -45,7 +46,7 @@ export interface ExperimentProps {
   focus?: string | undefined
   comparison?: Comparison | undefined
 }
-interface Trial { p: Params; t: number; running: boolean; goal?: number }
+interface Trial { p: Params; t: number; running: boolean; goal?: number; origin?: Params }
 const clockText = (t: number, end: number): string => {
   const [factor, unit] = end < 0.001 ? [1e6, 'μs'] : end < 1 ? [1000, 'ms'] : [1, 's']
   return `${(factor * t).toFixed(2)} ${unit}`
@@ -60,13 +61,14 @@ function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: bool
   const label = zh ? c.label : c.en
   const amount = amountOf(c, n, zh)
   // 给最长读数留出位置。从 950 调到 1000 时，尺子不能在指尖下突然变短。
-  const places = Math.max(...[c.step, c.min, c.max].map((v) => String(v).split('.')[1]?.length ?? 0))
+  // 只按屏幕显示的小数位预留空间。像 2π 这样的原值可能有 15 位小数。
+  const places = Math.min(5, Math.max(...[c.step, c.min, c.max].map(v => decimal(v, 5).split('.')[1]?.length ?? 0)))
   const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
-  const reserve = `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
+  const reserve = c.choices ? '' : `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
   return <div className="dt2-lab-ruler" hidden={!visible}>
     {/* 原生 range 会偷偷把 1030 改成 1050。题面不在格上时保留原数，只有人动尺子才吸附。 */}
     <input type="range" aria-label={label} min={c.min} max={c.max} step={onScale(c, n) ? c.step : 'any'} value={n} aria-valuetext={amount}
-      style={rail((n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(snapToScale(c, +e.currentTarget.value))}
+      disabled={c.min === c.max} style={rail(c.max === c.min ? 0 : (n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(snapToScale(c, +e.currentTarget.value))}
       onKeyDown={(e) => {
         const dx = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0
         if (!dx) return
@@ -80,6 +82,7 @@ function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: bool
 
 function amountOf(c: Control, n: number, zh: boolean): string {
   if (c.choices?.[n]) return c.choices[n][zh ? 0 : 1]
+  if (c.unit === '¥') return zh ? decimal(n, 5) + ' 元' : '¥' + decimal(n, 5)
   return `${decimal(n, 5)}${c.unit === '°' || !c.unit ? '' : ' '}${c.unit}`
 }
 
@@ -105,13 +108,13 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const stepping = running && trial?.goal !== undefined
   const exploring = (!!trial && !opening) || !onPause
   const comparing = exploring ? undefined : comparison
-  const { frame, compact } = useLabRoom(inView || exploring || !!comparing, frozen)
+  const { frame, compact, stack } = useLabRoom(inView || exploring || !!comparing, frozen)
   const pair = exploring ? saved : undefined
   const extent = (parameters: Params) => Math.max(spec.duration(parameters), pair ? spec.duration(pair) : 0)
   const localEnd = Math.max(spec.duration(p), legacyTime && initial === p ? clock : 0)
   const duration = Math.max(localEnd, pair ? spec.duration(pair) : 0)
   // 周期实验仍共用绝对时钟。某一组先走完一圈时，按自己的周期继续。
-  const timeFor = (end: number) => spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
+  const timeFor = (end: number) => pair && spec.sharedEnd ? t : spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
   const now = timeFor(localEnd)
   const { metrics, formula, note } = spec.sample(p, now, zh)
   const title = zh ? spec.title : spec.en
@@ -119,9 +122,17 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const labelAt = (time: number) => study?.frame?.(p, time, zh) ?? (spec.illustrative ? `${Math.round(100 * time / duration)}%` : clockText(time, duration))
   const tick = labelAt(t)
   const caption = `${title} · ${tick} · ${spec.controls.map((c) => `${zh ? c.label : c.en} ${p[c.key]} ${c.unit}`).join(', ')}`
-  const main = spec.controls.find((c) => c.key === selected) ?? spec.controls[0]!
+  const origin = trial?.origin ?? initial
+  const rulers = spec.controls.map(c => {
+    const r = rulerFor(c, origin[c.key]!, p)
+    if (name === 'heat' && c.key === 'cold') r.max = Math.min(r.max, p.hot!)
+    if (name === 'heat' && c.key === 'hot') r.min = Math.max(r.min, p.cold!)
+    return r
+  })
+  const main = rulers.find((c) => c.key === selected) ?? rulers[0]!
+  const rate = playbackRate(duration, spec.speed) * (slow || stepping ? 0.25 : 1)
   useEffect(() => {
-    if (frozen) setOwn((state) => state?.running ? { p: state.p, t: state.t, running: false } : state)
+    if (frozen) setOwn((state) => state?.running ? { ...state, running: false } : state)
   }, [frozen])
   // 切回讲课要在按钮能再次接收按键前清空旧试验。延后一帧会抹掉紧接着的「自己试试」。
   useLayoutEffect(() => {
@@ -131,29 +142,28 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   useEffect(() => {
     if (!running) return
     let id = 0, prev = performance.now()
-    const rate = Math.max(spec.speed ?? 1, legacyTime ? duration / 10 : 0) * (slow || stepping ? 0.25 : 1)
     const frame = (stamp: number): void => {
       const dt = Math.min(100, Math.max(0, stamp - prev)) * rate / 1000
       prev = stamp
       setOwn((state) => {
         if (!state?.running) return state
         const time = state.t + dt
-        if (state.goal !== undefined && time >= state.goal) return { p: state.p, t: state.goal, running: false }
+        if (state.goal !== undefined && time >= state.goal) return { p: state.p, t: state.goal, running: false, origin: state.origin ?? initial }
         return { ...state, t: spec.loop ? time % duration : Math.min(duration, time), running: !!spec.loop || time < duration }
       })
       id = requestAnimationFrame(frame)
     }
     id = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(id)
-  }, [running, name, duration, spec, slow, stepping])
+  }, [running, duration, spec, rate])
 
   function change(next: Trial): void {
     if (frozen) return
     if (following) onPause?.()
-    setOwn(next)
+    setOwn({ origin, ...next })
   }
   const stop = (time: number): void => change({ p, t: clamp(time, duration), running: false })
-  const hands: Hands = { zh, controls: spec.controls, p, t, duration, tick, change(key, n, at, gesture) {
+  const hands: Hands = { zh, controls: rulers, p, t, duration, tick, change(key, n, at, gesture) {
     if (!Number.isFinite(n)) return
     // 按住器材的过程中不展开工具栏，否则手指还没动，纸面就挪了位置。
     if (gesture === 'hold') { hold.current = trial; if (!exploring) defer(true); stop(t); return }
@@ -161,7 +171,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     if (gesture === 'cancel') { setOwn(hold.current); return }
     if (gesture === 'drop') touch(true)
     if (key === 'time') { stop(n); return }
-    const c = spec.controls.find((c) => c.key === key)
+    const c = rulers.find((c) => c.key === key)
     if (!c) return
     const next = { ...p, [key]: n === p[key] ? n : snapToScale(c, n) }
     if (gesture === 'drop') choose(key)
@@ -215,7 +225,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     touch(false)
     choose(primary)
     open(null)
-    change({ p: next, t: lessMotion() ? Math.max(spec.duration(a), spec.duration(next)) : 0, running: !lessMotion() })
+    change({ p: next, origin: next, t: lessMotion() ? Math.max(spec.duration(a), spec.duration(next)) : 0, running: !lessMotion() })
   }
   const changed = pair && spec.controls.filter(c => pair[c.key] !== p[c.key])
   const captionFor = (setup: Params) => (changed?.length ? changed : [main])
@@ -227,26 +237,34 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
   const notice = zh ? study?.sketch : study?.sketchEn
   const twin = pair && !study?.overlay
-  const stacked = twin && compact && study?.oneReading
-  const tight = !stacked && (compact || !!twin)
+  const stacked = twin && stack
+  const tight = compact || !!twin
+  const pairHeight = stacked ? study?.pairHeight : undefined
+  // 仅让绘图共用两组的轴域，手势和键盘继续用各自的刻度。
+  const chartRulers = pair ? rulers.map((r,i) => {
+    const other = rulerFor(spec.controls[i]!, pair[r.key]!, pair)
+    return { ...r, min: Math.min(r.min,other.min), max: Math.max(r.max,other.max) }
+  }) : rulers
   const groupLabel = (setup: Params, group: 'A' | 'B') => {
     const at = timeFor(spec.duration(setup))
     const values = spec.sample(setup,at,zh).metrics
     const n = Math.max(0,spec.focuses?.indexOf(topic ?? '') ?? 0)
     const value = values[n]!
-    const focus = `${zh ? value.label : value.en} ${reading(value)} ${value.value==='—'?'':value.unit}`
+    const result = value.value==='—' ? '—' : `${reading(value)} ${value.unit}`.trim()
+    const focus = `${zh ? value.label : value.en} ${result}`
     const title = `${group}　${captionFor(setup)}`
-    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,title+' · '+focus)}>{title}<b>{focus}</b></div>
+    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,`[${group}] ${captionFor(setup)} · ${focus}`)}>{title}<b>{focus}</b></div>
   }
   const picture = (setup: Params, reference: boolean) => {
     const stamp = reference ? timeFor(spec.duration(setup)) : now
-    return <svg viewBox={tight ? '0 0 400 400' : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={reference ? captionFor(setup) : caption}
+    return <svg viewBox={tight ? `0 0 400 ${pairHeight ?? 400}` : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={reference ? captionFor(setup) : caption}
       fill="var(--lab-ink)" strokeLinecap="round" strokeLinejoin="round" fontSize={18}
-      {...spot(reference ? 'lab-saved' : 'lab-view', reference ? 'A · ' + captionFor(setup) : caption, 'weak')}>
+      {...spot(reference ? 'lab-saved' : 'lab-view', reference ? captionFor(setup) : caption, 'weak')}>
       <Position.Provider value={comparing?.marker ?? null}>
         <Hand.Provider value={frozen || locked || reference ? null : hands}>
-          <Scene name={name} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} still={!running && !moving}
-            focus={focusOn} reference={study?.overlay ? pair : undefined} elapsed={t} paired={!!pair} graph={!!graph} />
+          <Scene name={name} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} pairHeight={pairHeight} still={!running && !moving}
+            rulers={chartRulers}
+            focus={focusOn} counterpart={reference ? p : pair} reference={study?.overlay ? pair : undefined} elapsed={t} paired={!!pair} graph={!!graph} />
         </Hand.Provider>
       </Position.Provider>
     </svg>
@@ -264,8 +282,8 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </header>
     {comparing && <div className="dt2-lab-givens">{withUnits(conditions(name, initial, zh, legacyTime && comparison?.marker.timed === true))}</div>}
     {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
-      <span {...spot('lab-ref', 'A · ' + captionFor(pair))}>A　{captionFor(pair)}</span>
-      <span {...spot('lab-variant', 'B · ' + captionFor(p))}>B　{captionFor(p)}</span>
+      <span {...spot('lab-ref', '[A] ' + captionFor(pair))}>A　{captionFor(pair)}</span>
+      <span {...spot('lab-variant', '[B] ' + captionFor(p))}>B　{captionFor(p)}</span>
     </div>}
     <div className="dt2-lab-stage" ref={frame} data-twin={twin || undefined} data-stack={stacked || undefined}>
       {pair && study?.overlay && <svg aria-hidden="true" className="dt2-lab-saved-data"
@@ -281,7 +299,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </div>}
     {notice && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}
     {!exploring && graph && <TracePlot p={p} t={now} end={localEnd} tick={tick} compact={compact} lines={lines} labelAt={labelAt} zh={zh} />}
-    {comparing && study?.forecast && !study.directMark && <ForecastScale marker={comparing.marker} compact={compact} zh={zh}
+    {comparing && study?.forecast && !study.directMark && <ForecastScale name={name} marker={comparing.marker} compact={compact} zh={zh}
       answer={comparing.marker.phase === 'done' ? study.forecast.read(p,now) : 0} />}
     {comparing ? <div className="dt2-lab-compare">{comparing.panel}</div> :
     <div className="dt2-lab-tools" hidden={!exploring}>
@@ -306,7 +324,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
               </select>
             </>}
           </label>
-          {spec.controls.map(ruler)}
+          {rulers.map(ruler)}
         </div>
         <div className="dt2-lab-switches">
           {cue && <button type="button" className="dt2-btn dt2-btn-quiet dt2-lab-step" onClick={advance}>
@@ -321,7 +339,8 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
         </div>
       </div>
       <div className="dt2-lab-drawer dt2-lab-moments" id={`${uid}-time`} hidden={view !== 'time'}>
-        <span>{tick}</span>
+        <span>{tick}{!spec.illustrative && !study?.frame && rate !== 1 && !lessMotion() &&
+          <small> · {zh ? '播放' : 'Replay '}{decimal(rate, 3)}×</small>}</span>
         <button type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={stepping || slow} disabled={stepping || lessMotion()} title={zh ? '自己播放时放慢到四分之一' : 'Quarter speed in replay'}
           onClick={() => { setSlow(!slow); if (!running) change({ p, t: t >= duration ? 0 : t, running: true }) }}>{zh ? '慢放' : 'Slow'} ¼×</button>
         {stops.map((m) => <button key={m.key} type="button" className="dt2-btn dt2-btn-quiet" title={labelAt(m.t)}
@@ -334,9 +353,9 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
             {label} <b>{reading(m)} {m.value !== '—' && m.unit}</b>
           </span>
         })}</div>
-        <div className="dt2-lab-tex" {...spot('lab-formula', formula)}>
+        {!!(study?.tex.length ?? formula) && <div className="dt2-lab-tex" {...spot('lab-formula', formula)}>
           {study?.tex.map(line => <span key={line} dangerouslySetInnerHTML={{ __html: tex(line) }} />) ?? formula}
-        </div>
+        </div>}
         <div {...spot('lab-note', note)}>{withUnits(note)}</div>
         {study && <small>{zh ? study.assumption : study.assumptionEn} · {study.source}</small>}
       </div>}

@@ -1,4 +1,4 @@
-import { clamp,lab,pick,stop,tex } from './lab-kit.js'
+import { clamp,lab,pick,stop } from './lab-kit.js'
 import type { Params,Text } from './lab-kit.js'
 import type { Collection } from './definitions.js'
 
@@ -63,12 +63,17 @@ export function dust(p:Params,t:number){
 export const models:Collection={
   voyage:lab({
     title:['麦哲伦与首次环球航行','Magellan and the first circumnavigation'],
-    cue:/麦哲伦.{0,9}(航|船|环球|海峡)|首次环球航行|埃尔卡诺|first circumnavigation|magellan.{0,18}(voyage|circumnavigation)|elcano/i,
+    cue:/麦哲伦|首次环球航行|埃尔卡诺|first circumnavigation|\bmagellan\b|elcano/i,
     why:['维多利亚号回到塞维利亚时，麦哲伦也在船上吗？','Was Magellan on Victoria when she returned to Seville?'],
     controls:[pick('follow','跟着谁','Follow',[['船队','Expedition'],['麦哲伦','Magellan']])],
     duration:5,art:['history/land'],compare:['follow',0,1],
     fields:[['site','最后到达','Last location'],['date','所看日期','Date in view'],['fact','当地记录','Record at location']],
-    data:(p,t,z)=>{const a=voyage(p,t),i=z?0:1;return [a.record.place[i],a.current.date[i],a.record.event[i]]},
+    data:(p,t,z)=>{
+      const a=voyage(p,t),i=z?0:1
+      // 船队的时间线继续走。人物没有新记录时，给导师的旧事件必须自带日期。
+      const fact=a.at===a.stage?a.record.event[i]:a.record.date[i]+' · '+a.record.event[i]
+      return [a.record.place[i],a.current.date[i],fact]
+    },
     inline:['site','date','fact'],
     marks:()=>[stop('passage','过海峡','Passage',1),stop('mactan','麦克坦岛','Mactan',2),stop('port','返港','Return to port',4),stop('home','回起点','Seville',5)],
     hint:['拖下方的圆点翻记录。切换到麦哲伦，找他和船队分开的那一站。','Drag along the records. Switch to Magellan and find the last shared stop.'],
@@ -76,7 +81,6 @@ export const models:Collection={
     frame:(p,t,z)=>voyage(p,t).current.date[z?0:1],
     assume:['选了 6 条记录。地点为近似位置，间距不代表时长。现代海岸线仅供定位，不画疆界。','Six selected records. Approximate places, ordinal steps. Modern coastline for orientation only. No borders.'],
     caption:['虚线只连已知地点，不代表实际航迹。','Dashed links show sequence, not a ship’s track.'],
-    math:[tex`i_{\rm fleet}=i,\qquad i_{\rm Magellan}=\min(i,2),\quad i=0,\dots,5`],
     source:'Armada Española · Memoria Chilena · NHCP · Fundación Elkano · Natural Earth',
   }),
   surrender:lab({
@@ -99,7 +103,6 @@ export const models:Collection={
     hint:['拖动时间线上的点，按日历数到签字那天。','Drag the date marker to count calendar days up to the signature.'],
     note:['兰斯文本规定 5 月 8 日中欧时间 23:01 停止军事行动。这里分开记录签署日与广播日。','The Reims text specified a halt to operations at 23:01 CET on 8 May. Signing and broadcast dates are separate entries.'],
     assume:['只对照列出的 4 条记录。按当地公历日期相减，不换算时区。起始日不计入天数。','Four selected records. Subtract local Gregorian dates without time-zone conversion. Exclude the first day.'],
-    math:[tex`\Delta d=d_{\rm now}-d_0`],
     source:'US National Archives · National Diet Library of Japan',
   }),
   dustBowl:lab({
@@ -117,7 +120,6 @@ export const models:Collection={
     frame:(p,t,z)=>dust(p,t).record[z?0:1],
     assume:['取美国大平原的部分记录，比较证据，不预测天气。计数无权重。立法在风暴之后，先后顺序不能证明它只有一个原因。','Selected Great Plains records. Evidence counts are unweighted, never weather predictions. Sequence alone cannot establish why a law passed.'],
     caption:['换材料只改变视野，不改史实。','Filtering evidence does not change events.'],
-    math:[tex`N=\sum_{i=1}^{3}\mathbf1_{\{i\ \mathrm{visible}\}}`],
     source:'National Drought Mitigation Center · NOAA / NWS · USDA NRCS',
   }),
 }

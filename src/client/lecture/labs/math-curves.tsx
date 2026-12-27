@@ -1,27 +1,32 @@
+import { niceTop,digits } from '../../../model/lecture/physics/controls.js'
 import { ink, muted, faint, blue, warm, teal, seq, poly, Drag, Guide, Tag, Pin, MathLine, spot } from './paper.js'
 import { fmt, tex } from '../../../model/lecture/labs/lab-kit.js'
 import { arcAngles, taylor, mapping } from '../../../model/lecture/labs/math-curves.js'
 import type { SceneProps } from './paper.js'
 
-function Transform({p,t,zh,uid,compact}:SceneProps){
+function Transform({p,t,zh,uid,compact,counterpart}:SceneProps){
   const {x,y,k,h}=mapping(p,t)
   const w=compact?400:640,ox=w/2,oy=compact?289:227
-  const u=(w-52)/12.8,v=(oy-37)/4.6
+  const radius=Math.max(2.1,Math.abs(p.original!),Math.abs(counterpart?.original??0))
+  const reach=(q:typeof p)=>Math.abs(q.shift!)+radius/Math.min(q.factor!,1)
+  const bound=niceTop(Math.max(radius,reach(p),counterpart?reach(counterpart):0))
+  const top=niceTop(radius*radius)
+  const u=(w-106)/(2*bound),v=(oy-44)/top
   const X=(x:number)=>ox+u*x,Y=(y:number)=>oy-v*y
   return <g>
     <defs><clipPath id={uid+'window'}><rect x="14" width={w-28} y="20" height={oy+6}/></clipPath></defs>
-    {[-6,-4,-2,0,2,4,6].map(i=><g key={i}>
+    {[-1,-.5,0,.5,1].map(j=>j*bound).map(i=><g key={i}>
       <Guide x={X(i)} y={oy} u={X(i)} v={27} color={i===0?muted:faint} dash={false}/>
       <Tag x={X(i)} y={oy+21} color={muted} size={15}>{i}</Tag>
     </g>)}
-    {[0,2,4].map(i=><g key={i}>
-      <Guide x={X(-6)} y={Y(i)} u={X(6)} v={Y(i)} color={i===0?muted:faint} dash={false}/>
-      {!!i&&<Tag x={X(-6)-14} y={Y(i)+5} color={muted} size={15}>{i}</Tag>}
+    {[0,top/2,top].map(i=><g key={i}>
+      <Guide x={X(-bound)} y={Y(i)} u={X(bound)} v={Y(i)} color={i===0?muted:faint} dash={false}/>
+      {!!i&&<Tag x={X(-bound)-14} y={Y(i)+5} color={muted} size={15}>{i}</Tag>}
     </g>)}
-    <Tag x={X(6)+17} y={oy+5}>x</Tag><Tag x={17} y={30}>y</Tag>
+    <Tag x={X(bound)+17} y={oy+5}>x</Tag><Tag x={17} y={30}>y</Tag>
     <g clipPath={`url(#${uid}window)`}>
       {[0,t].map((time,i)=><polyline key={i} points={poly(120,f=>{
-        const v=mapping(p,time,(f-.5)*4.8);return [X(v.x),Y(v.y)]
+        const v=mapping(p,time,(2*f-1)*Math.sqrt(top));return [X(v.x),Y(v.y)]
       })} fill="none" strokeWidth={i?3.2:2.2} stroke={i?blue:warm} strokeDasharray={i?undefined:'6 4'}
       {...spot(i?'shift':'input',i?`k=${fmt(k)}, h=${fmt(h)}`:'f(u)=u²','line')}/>)}
     </g>
@@ -63,23 +68,33 @@ function Inscribed({p,t,zh,compact}:SceneProps){
   </g>
 }
 function Taylor({p,t,zh,compact}:SceneProps){
-  const w=compact?400:640,ox=w/2,base=compact?304:243
-  const u=(w-84)/6.4, xx=p.point!, v=taylor(p,t), points=seq(161).map(i=>taylor(p,t,(i-80)/25).value)
-  const a=Math.min(-1.1,...points)-.1,b=Math.max(1.1,...points)+.1
-  const X=(x:number)=>ox+x*u,Y=(y:number)=>base-(y-a)/(b-a)*(base-51)
+  const w=compact?400:640,ox=w/2+13,base=compact?294:222,xx=p.point!,v=taylor(p,t)
+  const bound=Math.max(3.2,Math.ceil(Math.abs(xx)*2)/2)
+  const u=(w-108)/(2*bound),points=seq(241).map(i=>taylor(p,t,bound*(i-120)/120).value)
+  const low=Math.min(-1,...points,v.value),high=Math.max(1,...points,v.value)
+  // 保住 cos x 的振幅，超过 ±1 的部分另用有标记的压缩刻度，真实值仍从多项式读。
+  const compressed=high-low>7
+  const scale=(n:number)=>compressed&&Math.abs(n)>1?Math.sign(n)*(1+Math.log10(Math.abs(n))*.55):n
+  const a=scale(low)-.15,b=scale(high)+.15
+  const X=(x:number)=>ox+x*u,Y=(y:number)=>base-(scale(y)-a)/(b-a)*(base-51)
+  const marks=[-1,0,1,...[low,high].filter(z=>Math.abs(Y(z)-Y(Math.sign(z)))>23)]
   return <g>
-    <path d={`M${X(-3.2)} ${Y(0)}H${X(3.2)}M${ox} 43V${base}`} stroke={muted} strokeWidth={1.5} fill="none"/>
-    {[-3,-2,-1,0,1,2,3].map(q=><Tag key={q} x={X(q)} y={base+20} color={muted} size={16}>{q}</Tag>)}
-    {[-1,0,1,...(a<-4?[-4]:[])].map(q=><Tag key={q} x={X(-3.2)-7} y={Y(q)+5} anchor="end" color={muted} size={16}>{q}</Tag>)}
-    <Tag x={X(3.2)+14} y={base+20} color={muted} size={16}>x</Tag>
+    <path d={`M${X(-bound)} ${Y(0)}H${X(bound)}M${ox} 43V${base}`} stroke={muted} strokeWidth={1.5} fill="none"/>
+    {[-1,-.5,0,.5,1].map(q=>q*bound).map(q=><Tag key={q} x={X(q)} y={base+20} color={muted} size={16}>{q}</Tag>)}
+    {marks.map(q=><Tag key={q} x={X(-bound)-7} y={Y(q)+5} anchor="end" color={muted} size={16}>{digits(q,3)}</Tag>)}
+    <Tag x={X(bound)+31} y={base+20} color={muted} size={16}>x</Tag>
+    {compressed&&<>
+      {[-1,1].map(q=><Guide key={q} x={X(-bound)} y={Y(q)} u={X(bound)} v={Y(q)} color={faint}/>)}
+      <Tag x={ox} y={base+84} color={muted} size={15}>{zh?'±1 以外的纵轴用对数刻度':'Log spacing beyond ±1 on y'}</Tag>
+    </>}
     <Tag x={w*.29} y={25} color={muted}>cos x</Tag><Tag x={w*.69} y={25} color={blue} strong>{zh?`${v.order} 次多项式`:`Degree ${v.order}`}</Tag>
-    <polyline points={poly(180,f=>[X((f-.5)*6.4),Y(Math.cos((f-.5)*6.4))])} fill="none" stroke={ink} strokeDasharray="6 4" strokeWidth={2.5} {...spot('cos','cos x','line')}/>
-    <polyline points={points.map((z,i)=>[X((i-80)/25),Y(z)].join(',')).join(' ')} fill="none" stroke={blue} strokeWidth={3} {...spot('series',`P${v.order}`,'line')}/>
+    <polyline points={poly(180,f=>[X((2*f-1)*bound),Y(Math.cos((2*f-1)*bound))])} fill="none" stroke={ink} strokeDasharray="6 4" strokeWidth={2.5} {...spot('cos','cos x','line')}/>
+    <polyline points={points.map((z,i)=>[X((i-120)*bound/120),Y(z)].join(',')).join(' ')} fill="none" stroke={blue} strokeWidth={3} {...spot('series',`P${v.order}`,'line')}/>
     <Guide x={X(xx)} y={46} u={X(xx)} v={base} color={teal}/>
     <Guide x={X(xx)} y={Y(v.value)} u={X(xx)} v={Y(Math.cos(xx))} width={4} color={warm} dash={false}/>
     <Pin x={X(xx)} y={Y(Math.cos(xx))} color={ink} id="actual" word={'cos x = '+fmt(Math.cos(xx),6)} outline r={8}/>
     <Pin x={X(xx)} y={Y(v.value)} id="probe" word={`P${v.order} = ${fmt(v.value,6)}`}/>
-    <MathLine x={ox} y={base+51} w={w-10} math={tex`x=${fmt(xx)}\quad P_{${v.order}}(x)${v.order===0?'=':'\\approx'}${fmt(v.value,5)}`}/>
+    <MathLine x={ox} y={base+51} w={w-10} h={34} math={tex`x=${fmt(xx)}\quad P_{${v.order}}(x)${v.order===0?'=':'\\approx'}${fmt(v.value,5)}`}/>
     <Drag cx={X(xx)} cy={Y(v.value)} control="point" value={x=>(x-ox)/u}/>
   </g>
 }

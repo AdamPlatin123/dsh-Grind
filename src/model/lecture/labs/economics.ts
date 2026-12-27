@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import { ctl,lab,fmt,stop,tex,clamp } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -6,21 +7,27 @@ export function allocation(p:Params,t:number){
   const h=p.hours!*clamp(t/5),rest=p.hours!-h,wheat=h*p.grain!,machines=rest*p.machine!
   return {h,rest,wheat,machines,cost:p.grain!/p.machine!,maxX:p.hours!*p.grain!,maxY:p.hours!*p.machine!}
 }
+// C 是零价需求量。高于截距时没有人买，不能用负数延长直线。
+const intercept=domain(ctl('intercept','免费时的需求量','Demand at zero price',20,400,100,10),1,100000,'positive demand intercept in units')
+const quantityAt=(c:number,price:number)=>Math.max(0,c-10*price)
 export function demand(p:Params,t:number){
-  const price=p.before!+(p.after!-p.before!)*clamp(t/2),move=p.shift!*clamp((t-2)/2)
-  return {price,move,base:100-10*price,amount:100-10*price+move}
+  const c=p.intercept??100,price=t>=2?p.after!:p.before!+(p.after!-p.before!)*clamp(t/2)
+  const shift=p.shift!*clamp((t-2)/2),base=quantityAt(c,price),amount=quantityAt(c+shift,price)
+  return {price,c,base,amount,shift,move:amount-base}
 }
 export function shortage(p:Params,t:number){
   const eq=p.peak!/2,cap=eq+(p.cap!-eq)*clamp(t/4),price=Math.min(cap,eq)
   const supplied=p.units!*price/p.peak!,wanted=p.units!-supplied
   return {eq,cap,price,supplied,wanted,traded:Math.min(supplied,wanted),lack:Math.max(0,wanted-supplied)}
 }
-const price=(key:string,label:string,en:string,x:number)=>ctl(key,label,en,1,8,x,.5,'¥')
+const price=(key:string,label:string,en:string,x:number)=>domain(ctl(key,label,en,1,8,x,.5,'¥'),0,10000,'a nonnegative price in yuan')
 export function elasticity(p:Params,t:number){
-  const a=p.a!,b=a+(p.b!-a)*clamp(t/4),quantity=100-10*b,initial=100-10*a
+  const c=p.intercept??100,a=p.a!,b=t>=4?p.b!:a+(p.b!-a)*clamp(t/4)
+  const quantity=quantityAt(c,b),initial=quantityAt(c,a)
   const meanPrice=(a+b)/2,meanUnits=(quantity+initial)/2
-  const dp=(b-a)/meanPrice,dq=(quantity-initial)/meanUnits
-  return {a,b,quantity,initial,dp,dq,ratio:a===b?undefined:10*meanPrice/meanUnits}
+  const dp=meanPrice?(b-a)/meanPrice:undefined,dq=meanUnits?(quantity-initial)/meanUnits:undefined
+  const ratio=dp&&dq!==undefined?Math.abs(dq/dp):undefined
+  return {c,a,b,quantity,initial,dp,dq,ratio}
 }
 export function balance(p:Params,t:number){
   const year=Math.floor(clamp(t/5)*p.years!+1e-8)
@@ -29,22 +36,28 @@ export function balance(p:Params,t:number){
 }
 export function loan(p:Params,t:number){
   const n=p.periods!,rate=p.rate!/100
-  const payment=rate===0?p.principal!/n:p.principal!*rate/(-Math.expm1(-n*Math.log1p(rate)))
+  // 从剩余期数的现值直接算每一行。按上期余额迭代，舍入误差会随期数放大。
+  const log=Math.log1p(rate),discount=(k:number)=>-Math.expm1(-k*log)
+  const payment=rate===0?p.principal!/n:p.principal!*rate/discount(n)
   const k=Math.floor(clamp(t/5)*n+1e-8)
-  let debt=p.principal!
   const rows=Array.from({length:n},(_,j)=>{
-    const interest=debt*rate,principal=j===n-1?debt:payment-interest
-    debt-=principal
+    const left=n-j
+    const debt=p.principal!*(rate===0?(left-1)/n:discount(left-1)/discount(n))
+    const interest=payment*discount(left),principal=payment*Math.exp(-left*log)
     return {debt,interest,principal}
   })
   return {rows,k,payment,debt:k?rows[k-1]!.debt:p.principal!,part:k?rows[k-1]:undefined}
 }
 export const models:Collection={
   frontier:lab({
-    cue:/机会成本.{0,14}(?:工时|生产|小麦|机器|产量)|(?:工时|生产|小麦|机器|产量).{0,14}机会成本|生产可能性(?:曲线|边界)|opportunity cost.{0,24}(?:worker|hour|produc|wheat)|production possibilit(?:y|ies) (?:curve|frontier)|\bPPF\b/i,
+    cue:/机会成本|生产可能性(?:曲线|边界)|\bopportunity costs?\b|production possibilit(?:y|ies) (?:curve|frontier)|\bPPF\b/i,
     title:['生产可能性边界与机会成本','Production possibilities frontier and opportunity cost'],
     why:['多造 1 台机器，放弃的是 1 小时里收的全部小麦吗？','Does one more machine cost a full hour of wheat?'],
-    controls:[ctl('hours','可用工时','Time available',2,24,10,1,'h'),ctl('grain','每小时收麦（斤）','Wheat per hour (jin)',1,40,10,.5),ctl('machine','每小时造机器（台）','Machines per hour',.5,10,2,.5)],
+    controls: [
+      domain(ctl('hours','可用工时','Time available',2,24,10,1,'h'),1,1000,'at least one hour for the one-hour marker'),
+      domain(ctl('grain','每小时收麦（斤）','Wheat per hour (jin)',1,40,10,.5),0.01,1000,'positive output per hour'),
+      domain(ctl('machine','每小时造机器（台）','Machines per hour',.5,10,2,.5),0.01,1000,'positive output per hour'),
+    ],
     duration:5,compare:['machine',4,2],art:['economics/grain'],
     fields:[['pair','小麦与机器','Wheat and machines'],['cost','每台放弃的小麦（斤）','Wheat cost per machine (jin)'],['hours','收麦用时','Wheat time','h'],['lost','少造的机器（台）','Machines forgone']],
     data:(p,t)=>{const a=allocation(p,t);return [`(${fmt(a.wheat)}, ${fmt(a.machines)})`,a.cost,a.h,a.maxY-a.machines]},
@@ -61,23 +74,32 @@ export const models:Collection={
     cue:/需求曲线|需求量的?变动|需求变动|需求移动|需求与需求量|demand curve|shift in demand|quantity demanded/i,
     title:['沿需求曲线移动和整条线移动','Moving along or shifting a demand curve'],
     why:['涨价后少买了 20 份，需求曲线也要向左挪吗？','If a price rise cuts purchases by 20, must the demand curve shift left?'],
-    controls:[price('before','原来单价','Initial price',4),price('after','后来单价','Next price',6),ctl('shift','同价时多买的份数','Change at each price',-20,40,20,5)],
+    controls: [
+      price('before','原来单价','Initial price',4),
+      price('after','后来单价','Next price',6),
+      domain(ctl('shift','需求截距的变化','Intercept shift',-20,40,20,5),-100,500),
+      intercept,
+    ],
     compare:['shift',0,20],
     fields:[['amount','需求量（份）','Quantity demanded'],['price','单价','Price','¥'],['shift','同价时多买（份）','Change at same price']],
     data:(p,t)=>{const a=demand(p,t);return [a.amount,a.price,a.move]},
     marks:(_,e)=>[stop('start','原来','Original',0),stop('along','只变价格','Price only',2),stop('end','再变需求','Demand shifts',e)],
     frame:(_,t,zh)=>t<=2?zh?'先变价格':'Price changes':zh?'保持价格':'Price held',
     hint:['拖图上的点先看价格变化，再看同一价格下的需求变化。','Drag the point through the price change, then through a shift at a fixed price.'],
-    note:['价格变时，点沿原来的线走。相同价格下也会多买或少买，才要把整条线移过去。','Changing price traces the old curve. Changes in quantities at unchanged prices move the entire curve.'],
-    math:[tex`Q_D=100-10P+\Delta`],
-    assume:['线性例子。P 为每份价格，单位元，Q 为同一时期的份数。先只调价格，后只改截距。只画非负的量。','Linear example, yuan per item and units per period. First vary price, then shift the intercept. Only nonnegative quantities drawn.'],
+    note:['价格变时，点沿原来的线走。别的条件改变时看整条线。价格太高时，线挪了，买的人也可能还是 0。','Price moves the point along a curve. Other changes can shift the curve even if nobody buys at this high price.'],
+    math:[tex`Q_D=\max(0,C-10P+\Delta)`],
+    assume:['C 是零价需求量，默认 100。P 为每份价格，单位元，Q 为同一时期的份数。先只调价格，后只改截距。只画非负的量。','Zero-price quantity C defaults to 100, yuan per item and units per period. First vary price, then shift the intercept. Only nonnegative quantities drawn.'],
     source:'OpenStax · Shifts in demand and supply',
   }),
   ceiling:lab({
     cue:/价格上限|限价与短缺|最高限价|price ceiling|binding price cap/i,
     title:['价格上限与短缺','Price ceiling and shortage'],
     why:['把最高价压下来，想买的人增加，买到的数量也一定增加吗？','Does a lower price ceiling let more people actually buy?'],
-    controls:[ctl('cap','价格上限','Price cap',0,12,3,.5,'¥'),ctl('peak','需求降到 0 时的单价','Choke price',6,16,10,1,'¥'),ctl('units','免费时的需求量','Demand at zero price',20,200,100,10)],
+    controls: [
+      domain(ctl('cap','价格上限','Price cap',0,12,3,.5,'¥'),0,10000,'a nonnegative price ceiling'),
+      domain(ctl('peak','需求降到 0 时的单价','Choke price',6,16,10,1,'¥'),0.1,10000,'positive choke price'),
+      domain(ctl('units','免费时的需求量','Demand at zero price',20,200,100,10),1,100000,'positive quantity intercept'),
+    ],
     compare:['cap',10,3],
     fields:[['traded','最多成交（份）','Maximum traded'],['supply','供给量（份）','Supplied'],['demand','需求量（份）','Demanded'],['gap','短缺（份）','Shortage'],['price','成交单价','Price','¥']],
     data:(p,t)=>{const v=shortage(p,t);return [v.traded,v.supplied,v.wanted,v.lack,v.traded>0?v.price:'—']},
@@ -97,22 +119,32 @@ export const models:Collection={
     cue:/需求价格弹性|需求的价格弹性|需求弹性.{0,6}(?:中点|价格|百分比)|中点法.{0,5}(?:需求|弹性)|price elasticity of demand|midpoint elasticity/i,
     title:['需求价格弹性与中点法','Price elasticity of demand by the midpoint method'],
     why:['沿着同一条直线，斜率相同，弹性也相同吗？','Does constant slope imply constant elasticity along a straight line?'],
-    controls:[price('a','起点价格','Start price',2),price('b','终点价格','End price',4)],
-    compare:['a',6,2],
+    controls:[price('a','起点价格','Start price',2),price('b','终点价格','End price',4),intercept],
+    compare:['a',6,2],pairHeight:206,
     fields:[['elasticity','需求价格弹性（绝对值）','Absolute elasticity'],['dp','价格变化率','Price change','%'],['dq','需求量变化率','Quantity change','%']],
-    data:(p,t)=>{const a=elasticity(p,t);return [a.ratio??'—',100*a.dp,100*a.dq]},
+    data:(p,t)=>{const a=elasticity(p,t);return [a.ratio??'—',a.dp===undefined?'—':100*a.dp,a.dq===undefined?'—':100*a.dq]},
     marks:(_,e)=>[stop('start','同一点','Same point',0),stop('end','第二个价格','Second price',e)],
     hint:['上下拖动两端，菱形表示中点。两点重合时不报弧弹性。','Drag either price. The diamond marks the midpoint. Use two distinct prices to measure arc elasticity.'],
-    note:['都涨 2 元、少卖 20 份，百分比却要分别除以中点的价格和数量。两个分母都变了。','A rise of 2 yuan cuts demand by 20. Percentage changes divide by midpoint price and quantity, both of which vary.'],
-    math:[tex`Q=100-10P`,tex`|E|=\left|\frac{\Delta Q/\bar Q}{\Delta P/\bar P}\right|`],
-    assume:['同一条线性需求曲线上的两点，价格为每份元数，数量为份。中点法，结果取绝对值。两点重合时不把点弹性当弧弹性。','Two points on one linear curve, yuan per unit and units. Absolute midpoint arc elasticity, not evaluated at identical prices.'],
+    note:(p,t,zh)=>{
+      const v=elasticity(p,t)
+      if(v.dq===undefined)return zh?'两处的需求量都是 0。用中点法要除以平均需求量，这里除不了。':'Both quantities are zero. The midpoint formula would divide by zero.'
+      if(v.a===v.b)return zh?'两个价格相同，价格没变，算不出这段的弹性。':'The two prices coincide. There is no price change to divide by.'
+      return zh?'把价格差除以平均价格，再把数量差除以平均数量。两种变化率的比值取绝对值。':'Divide each change by its own midpoint. Take the absolute ratio of the quantity change rate to the price change rate.'
+    },
+    math:[tex`Q=\max(0,C-10P)`,tex`|E|=\left|\frac{\Delta Q/\bar Q}{\Delta P/\bar P}\right|`],
+    assume:['C 是零价需求量，默认 100 份。单价以元计。价格相同或平均数量为 0 时，弧弹性没有定义。','Price in yuan. Q=max(0, C−10P), with C=100 unless given. No arc elasticity at equal prices or zero mean quantity.'],
     source:'OpenStax · Price elasticity of demand',
   }),
   purchasing:lab({
     cue:/复利|名义收益|实际购买力|通胀.{0,6}(?:购买力|储蓄)|compound interest|purchasing power|real returns/i,
     title:['复利与实际购买力','Compound interest and purchasing power'],
     why:['余额每年都增加，能买到的东西就一定更多吗？','Does a growing balance always buy more?'],
-    controls:[ctl('cash','起始金额','Starting amount',100,10000,1000,100,'¥'),ctl('interest','年利率','Annual interest',0,15,5,.5,'%'),ctl('inflation','年通胀率','Annual inflation',-3,15,8,.5,'%'),ctl('years','年数','Years',2,20,5,1,'yr',true)],
+    controls: [
+      domain(ctl('cash','起始金额','Starting amount',100,10000,1000,100,'¥'),1,100000000,'positive principal in yuan'),
+      domain(ctl('interest','年利率','Annual interest',0,15,5,.5,'%'),-10,30),
+      domain(ctl('inflation','年通胀率','Annual inflation',-3,15,8,.5,'%'),-10,30),
+      domain(ctl('years','年数','Years',2,20,5,1,'yr',true),1,100,'whole years of compounding'),
+    ],
     duration:5,compare:['inflation',0,8],
     fields:[['real','按起初物价折算','At initial prices','¥',2],['nominal','账面余额','Nominal balance','¥',2],['index','价格倍数','Price multiple']],
     data:(p,t)=>{const a=balance(p,t);return [a.real,a.nominal,a.index]},
@@ -129,7 +161,11 @@ export const models:Collection={
     cue:/等额本息|摊还贷款|贷款摊销|等额还款|loan amortization|amortizing loan/i,
     title:['等额本息与贷款摊销','Loan amortization with level payments'],
     why:['每期还同样的钱，欠的本金就每次少同样多吗？','Do equal payments reduce principal by equal amounts?'],
-    controls:[ctl('principal','借款本金','Initial principal',100,50000,1000,100,'¥'),ctl('rate','每期利率','Rate per period',0,12,10,.5,'%'),ctl('periods','期数','Periods',2,18,3,1,'',true)],
+    controls: [
+      domain(ctl('principal','借款本金','Initial principal',100,50000,1000,100,'¥'),1,100000000,'positive loan amount in yuan'),
+      domain(ctl('rate','每期利率','Rate per period',0,12,10,.5,'%'),0,12,'a nonnegative percentage per payment period'),
+      domain(ctl('periods','期数','Periods',2,18,3,1,'',true),1,600,'whole level payments, in periods rather than years'),
+    ],
     duration:5,compare:['rate',0,10],
     fields:[['principal','当期归还本金','Principal paid','¥',2],['interest','当期利息','Current interest','¥',2],['debt','剩余本金','Balance','¥',2],['payment','每期还款','Payment','¥',2]],
     data:(p,t)=>{const a=loan(p,t);return [a.part?.principal??0,a.part?.interest??0,a.debt,a.payment]},

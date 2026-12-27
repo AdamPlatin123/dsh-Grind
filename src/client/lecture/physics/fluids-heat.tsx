@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { digits, niceTop } from '../../../model/lecture/physics/controls.js'
 import { gasAt, heatAt, phaseAt } from '../../../model/lecture/physics/fluids.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { spot } from '../circle/spots.js'
@@ -26,14 +27,15 @@ function Thermometer({ x, base, scale, temp, start, side }: {
 export function Heat({ p, t, zh, compact = false, uid }: SceneProps): ReactNode {
   const s = heatAt(p, t)
   const w = compact ? 400 : 640, top = compact ? 121 : 94, bottom = compact ? 338 : 268
-  const l = 28, r = w - l, mid = l + 8 + (r - l - 16) * s.mass / (s.mass + 200)
+  // 水量悬殊时给温度计留地方，质量按克标明。
+  const l = 28, r = w - l, mid = l + 8 + (r - l - 16) * Math.max(.35, Math.min(.65, s.mass / (s.mass + 200)))
   const base = bottom - 37, scale = (base - top + 9) / 100
-  const spread = s.difference / (s.hot - s.cold)
+  const spread = s.hot === s.cold ? 0 : s.difference / (s.hot - s.cold)
   const sides = [
     { a: l, b: mid - 8, x: l + 33, temp: s.left, start: s.hot, mass: s.mass, wash: warm },
     { a: mid + 8, b: r, x: r - 33, temp: s.right, start: s.cold, mass: 200, wash: blue },
   ]
-  const power = 32 + Math.sqrt(spread) * (compact ? 18 : 58)
+  const power = Math.min(mid - l - 57, r - mid - 57, 32 + Math.sqrt(spread) * (compact ? 18 : 58))
   // 仪器只读到百分位，板上的差值取这两次读数之差。热量与动画仍用未舍入的物理量。
   const gap = (Number(s.left.toFixed(2)) - Number(s.right.toFixed(2))).toFixed(2)
   const equilibrium = Number(gap) === 0
@@ -80,23 +82,27 @@ export function Heat({ p, t, zh, compact = false, uid }: SceneProps): ReactNode 
   </g>
 }
 
-export function Gas({ p, t, compact = false, zh }: SceneProps): ReactNode {
+export function Gas({ p, t, rulers, compact = false, zh }: SceneProps): ReactNode {
   const s = gasAt(p)
-  const left = 49, right = compact ? 214 : 252, axis = (left + right) / 2
-  const base = compact ? 170 : 264, step = compact ? 14 : 24, top = base - step * s.volume
+  const left = 66, right = compact ? 214 : 252, axis = (left + right) / 2
+  const rail = rulers?.find(c => c.key === 'volume')
+  const high = rail?.max ?? 1.6 * s.volume
+  const low = Math.min(s.volume,Math.max(high / 5, rail?.min ?? .4 * s.volume))
+  const ceiling = 3 * niceTop(s.nRT / low / 3)
+  const base = compact ? 170 : 264, step = (compact ? 112 : 192) / high, top = base - step * s.volume
   const phase = t * s.rate / 9
   const reflect = (n: number) => 1 - Math.abs((n % 1) * 2 - 1)
-  const x = (v: number) => (compact ? 72 : 367) + (compact ? 58 : 47) * (v - 3)
-  const y = (kPa: number) => (compact ? 344 : 257) - (compact ? .37 : .54) * kPa
+  const x = (v: number) => (compact ? 91 : 374) + (compact ? 269 : 223) * (v - low) / (high - low)
+  const y = (kPa: number) => (compact ? 344 : 257) - (compact ? 112 : 172) * kPa / ceiling
   const curve = range(101).map(i => {
-    const v = 3 + i / 20
+    const v = low + (high - low) * i / 100
     return `${i === 0 ? 'M' : 'L'}${x(v)} ${y(s.nRT / v)}`
   }).join(' ')
   const barrel = right - left
   const gasState = `V = ${s.volume} L, T = ${s.temperature} K, p = ${s.absolute.toFixed(2)} kPa`
   const piston = spot('lab-piston', `${zh ? '活塞' : 'Piston'} · ${gasState}`)
   return <g>
-    <Glass l={left} r={right} top={base - 8 * step - 22} bottom={base}>
+    <Glass l={left} r={right} top={base - high * step - 22} bottom={base}>
       <rect x={left} y={top} width={barrel} height={base - top} fill={blue} opacity=".075" />
       {range(28).map(i => {
         // 示意粒子限在活塞下，保持往返周期与温度联动。
@@ -122,34 +128,34 @@ export function Gas({ p, t, compact = false, zh }: SceneProps): ReactNode {
       <path d={`M${barrel - 61}-18l-13 10h12l13-10Zm16 0-13 10h5l13-10Z`} fill={paper} opacity=".67" />
       <path d={`M${barrel / 2 - 7}-15l6-4 6 4m-12 3 6 4 6-4`} fill="none" stroke={ink} strokeWidth={2} />
     </g>
-    {range(9).map(i => <g key={i} transform={`translate(40 ${base - step * i})`}>
+    {range(9).map(i => <g key={i} transform={`translate(58 ${base - step * high * i / 8})`}>
       <path d={i % 2 ? 'M0 0h-6' : 'M0 0h-10'} stroke={muted} strokeWidth={1.5} />
-      {i % 4 === 0 && <text x={-15} y={6} fontSize={16} textAnchor="end" fill={muted}>{i}</text>}
+      {i % 4 === 0 && <text x={-15} y={6} fontSize={16} textAnchor="end" fill={muted}>{digits(i * high / 8)}</text>}
     </g>)}
-    <path d={`M39 ${top}l-9-5v10Z`} fill={warm} />
-    <text x={20} y={base - 8 * step - 19} textAnchor="middle" fill={muted}>L</text>
+    <path d={`M57 ${top}l-9-5v10Z`} fill={warm} />
+    <text x={20} y={base - high * step - 19} textAnchor="middle" fill={muted}>L</text>
     <g transform={compact ? 'translate(310 88)' : 'translate(150 309)'} textAnchor="middle">
-      <text data-detail="" y={compact ? -18 : 0} fill={muted}>{compact ? '0.20 mol' : `0.20 mol · ${s.temperature} K · ${s.volume} L`}</text>
+      <text data-detail="" y={compact ? -18 : 0} fill={muted}>{compact ? `${s.moles} mol` : `${s.moles} mol · ${s.temperature} K · ${s.volume} L`}</text>
       {compact && <><text data-detail="" y={10} fontWeight={600}>{s.temperature} K</text><text data-detail="" y={39} fontWeight={600} fill={blue}>{s.volume} L</text></>}
     </g>
 
     <text x={compact ? 70 : 341} y={compact ? 208 : 45} textAnchor="middle">p / kPa</text>
     <g transform={`translate(${compact ? 280 : 508} ${compact ? 208 : 45})`} textAnchor="middle">
       <Marker x={0} y={0} w={zh ? 165 : 198} />
-      <text className="dt2-lab-bare" fontWeight={600}>{zh ? '等温线' : 'Isotherm'}<tspan data-detail=""> · {s.absolute.toFixed(2)} kPa</tspan></text>
+      <text className="dt2-lab-bare" fontWeight={600}>{zh ? '等温线' : 'Isotherm'}<tspan data-detail=""> · {digits(s.absolute, 4)} kPa</tspan></text>
     </g>
-    <path d={`M${x(3) - 12} ${y(340)}V${y(0)}H${x(8) + 12}`} stroke={ink} strokeWidth={2} fill="none" />
-    {[0, 100, 200, 300].map(v => <g key={v}>
-      <text x={x(3) - 21} y={y(v) + 6} textAnchor="end" fontSize={17}>{v}</text>
-      <path d={`M${x(3) - 12} ${y(v)}H${x(8) + 8}`} stroke={muted} opacity=".32" strokeDasharray="4 6" />
+    <path d={`M${x(low) - 12} ${y(ceiling)}V${y(0)}H${x(high) + 12}`} stroke={ink} strokeWidth={2} fill="none" />
+    {[0, ceiling / 3, 2 * ceiling / 3, ceiling].map(v => <g key={v}>
+      <text x={x(low) - 21} y={y(v) + 6} textAnchor="end" fontSize={17}>{digits(v)}</text>
+      <path d={`M${x(low) - 12} ${y(v)}H${x(high) + 8}`} stroke={muted} opacity=".32" strokeDasharray="4 6" />
     </g>)}
-    {range(6).map(i => <g key={i}>
-      <path d={`M${x(i + 3)} ${y(0)}v5`} stroke={ink} strokeWidth={1.5} />
-      <text x={x(i + 3)} y={y(0) + 24} textAnchor="middle" fontSize={17}>{i + 3}</text>
+    {[low,(low+high)/2,high].map(v => <g key={v}>
+      <path d={`M${x(v)} ${y(0)}v5`} stroke={ink} strokeWidth={1.5} />
+      <text x={x(v)} y={y(0) + 24} textAnchor="middle" fontSize={17}>{digits(v)}</text>
     </g>)}
-    <text x={x(5.5)} y={y(0) + 46} textAnchor="middle">V / L</text>
+    <text x={x((low + high) / 2)} y={y(0) + 46} textAnchor="middle">V / L</text>
     <path {...spot('lab-isotherm', `${zh ? '等温线' : 'Isotherm'} · ${s.temperature} K`, 'line')} d={curve} stroke={blue} strokeWidth={3.4} fill="none" />
-    <path d={`M${x(3) - 12} ${y(s.absolute)}H${x(s.volume)}V${y(0)}`} stroke={warm} strokeWidth={2} strokeDasharray="5 5" fill="none" />
+    <path d={`M${x(low) - 12} ${y(s.absolute)}H${x(s.volume)}V${y(0)}`} stroke={warm} strokeWidth={2} strokeDasharray="5 5" fill="none" />
     <circle {...spot('lab-pv', gasState)} cx={x(s.volume)} cy={y(s.absolute)} r={7} fill={warm} stroke={paper} strokeWidth={2} />
     <Drag cx={axis} cy={top - 23} r={34} control="volume" value={(_, py) => (base - py - 23) / step} />
   </g>
@@ -191,14 +197,16 @@ export function Phase({ p, t, zh, compact = false, uid }: SceneProps): ReactNode
   const mark = spot('lab-phase-point', reading)
   const sample = spot('lab-phase-sample', `${reading} · ${zh ? '冰' : 'Ice'} ${s.ice.toFixed(1)} g · ${zh ? '水' : 'Water'} ${s.liquid.toFixed(1)} g · ${zh ? '已汽化' : 'Vapour'} ${s.vapour.toFixed(1)} g`)
   const steam = s.stage === 'boiling' || s.stage === 'vapour'
-  const l = 44, r = compact ? 161 : 187, floor = compact ? 148 : 228, factor = compact ? .182 : .274
+  const l = 44, r = compact ? 161 : 187, floor = compact ? 148 : 228
+  const capacity = niceTop(p.mass ?? 200)
+  const factor = (compact ? 91 : 137) / capacity
   const waterHeight = factor * s.liquid, iceHeight = factor * s.ice / .917
   const level = floor - waterHeight
   const chart = compact ? 60 : 267, span = compact ? 312 : 343
   const x = (seconds: number) => chart + span * seconds / s.end
   const y = (temp: number) => (compact ? 313 : 201) - (compact ? .82 : 1.43) * temp
   const baseline = y(-20) + 11
-  const clock = (seconds: number) => String(Number(seconds.toFixed(1)))
+  const clock = (seconds: number) => digits(seconds, 4)
   const stops = [
     { at: 0, temp: -20 }, { at: s.melt, temp: 0 }, { at: s.thawed, temp: 0 },
     { at: s.boil, temp: 100 }, { at: s.end, temp: 100 },
@@ -210,7 +218,7 @@ export function Phase({ p, t, zh, compact = false, uid }: SceneProps): ReactNode
     <g {...sample}><Glass l={l} r={r} top={compact ? 32 : 59} bottom={floor} spout>
       <Liquid id={uid + '-bath'} l={l} r={r} level={level} floor={floor} />
       <Ice l={l} w={r - l} y={level - iceHeight} h={iceHeight} />
-      {range(9).map(i => <path key={i} d={`M${r - 3} ${floor - (i + 1) * 50 * factor}h${i % 2 ? -20 : -11}`} stroke={muted} strokeWidth={1.6} />)}
+      {range(9).map(i => <path key={i} d={`M${r - 3} ${floor - (i + 1) * capacity * factor / 10}h${i % 2 ? -20 : -11}`} stroke={muted} strokeWidth={1.6} />)}
       {s.stage === 'boiling' && waterHeight > 12 && range(9).map(i =>
         <circle key={i} cx={l + 16 + (i * 43 % (r - l - 31))} cy={floor - 6 - (waterHeight - 12) * ((s.elapsed / 42 + i * .29) % 1)}
           r={2 + i % 4} stroke={teal} strokeWidth={1.7} fill={paper} opacity=".9" />)}
