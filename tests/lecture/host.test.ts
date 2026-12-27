@@ -67,14 +67,17 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
-  it('开场退回重写后仍只有流程框，保留原图，补独立的浮沉实验', async () => {
+  it('漏掉模型时退回一次。导师仍用流程框就按原稿保存，不往课里塞入另一组条件', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })
     const boxes = { type: 'diagram', id: 'flow', nodes: [{ id: 'a', label: '水', row: 0, col: 0 }, { id: 'b', label: '物体', row: 0, col: 1 }], edges: [{ from: 'a', to: 'b' }] }
     const first = { kind: 'lesson', title: '浮力', steps: [{ say: '水对物体有浮力。', do: boxes }] }
     await expect(teach(first)).rejects.toThrow(/buoyancy/)
-    expect(await teach(first)).toMatchObject({ ok: true, steps: 2 })
-    expect(store.need('sess-1').segments[0]?.steps.map((s) => s.do?.type)).toEqual(['diagram', 'physics'])
+    expect(store.need('sess-1').segments).toHaveLength(0)
+    const result = await teach(first)
+    expect(result).toMatchObject({ ok: true, steps: 1 })
+    expect(result.readings).toBeUndefined()
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(first.steps)
   })
   it('同一个工具能讲物理和回答插话。只给流程框时建议重写，用指定条件保存实验', async () => {
     const { call, teach, store } = await host()

@@ -6,7 +6,7 @@ import { foldBoard, focusBeat } from '../../src/client/lecture/fold.js'
 import { orderBeats } from '../../src/client/lecture/order.js'
 import { deskOf } from '../../src/client/lecture/desk.js'
 import { LECTURE_PROTOCOL } from '../../src/host/lecture/protocol.js'
-import { PHYSICS, illustrativeStep } from '../../src/host/lecture/physics.js'
+import { PHYSICS } from '../../src/host/lecture/physics.js'
 import { toSpec } from '../../src/host/lecture/tool-spec.js'
 import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
@@ -67,12 +67,6 @@ describe('实验从导师指令到白板', () => {
     const input = { ...initial, onBoard: elementsOf([part]), steps: [steps[1]!] }
     expect(checkSteps(input)[0]?.message).toContain('fresh physics')
     expect(salvage(input).dropped).toEqual([1])
-  })
-  it('不拿默认数冒充原题，不给学生猜之前先放答案', () => {
-    const boxes: Step[] = [{ say: '看浮力。', do: { type: 'diagram', id: 'd', nodes: [], edges: [] } }]
-    expect(illustrativeStep('浮力 500 克', boxes, true)).toBeUndefined()
-    expect(illustrativeStep('不要模型，讲浮力', boxes, true)).toBeUndefined()
-    expect(illustrativeStep('浮力', [...boxes, { say: '想一想。', do: { type: 'ask', question: '沉还是浮？' } }], true)).toBeUndefined()
   })
   it('指定关键时刻会按题设重算，找不到这一步就给出有效选项', () => {
     const spec = MODELS.projectile!
