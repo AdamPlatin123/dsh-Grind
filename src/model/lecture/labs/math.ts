@@ -75,7 +75,7 @@ export const models:Collection={
     feedback:(p,t,zh)=>{const r=sums(p,t);return zh?`同样切 ${r.n} 份，左端和右端取样的面积差是 ${fmt(r.right-r.left,5)}。`:`The right sum exceeds the left sum by ${fmt(r.right-r.left,5)}.`},
     note:['函数递增，左端取样会漏一块，右端取样会多一块。增大份数看两者差距。','The square increases on this interval. Left endpoints omit area, right endpoints add it.'],
     math:[tex`f(x)=x^2,\quad\Delta x=b/n`,tex`S_n=\sum_{i=0}^{n-1}[(i+s)\Delta x]^2\Delta x`,tex`R_n-L_n=b^3/n,\quad\int_0^b x^2\,dx=b^3/3`],
-    assume:['在 [0,b] 等宽切分。s 是取样点在小区间的位置，0 取左端，1 取右端。面积用坐标单位的平方。','Equal subintervals of [0,b]. Sample fraction s ranges from 0 (left) to 1 (right). Area in squared coordinate units.'],
+    assume:['只演示平方函数在 [0,b] 上的等宽切分。s 是取样点在小区间的位置，0 取左端，1 取右端。面积用坐标单位的平方。','Square function only, equal subintervals of [0,b]. Sample fraction s ranges from 0 (left) to 1 (right). Area in squared coordinate units.'],
     source:'OpenStax · Calculus 1, 5.1',
   }),
   sine:lab({

@@ -79,8 +79,34 @@ describe('短标题、课程和本段提问',()=>{
     expect(selectModels(['温度采样'],['AI'],'情绪记录')).toEqual([])
     expect(selectModels(['注意力'],['AI'],'人脑怎样处理信息')).toEqual([])
     expect(matches('递归、导数、滴定和学习率','动量')).toEqual(['recursion','secant','titration'])
+    expect(matches('三角函数、导数、递归和链表')).toEqual(['sine','secant','recursion'])
+    expect(matches('三角函数','导数','定积分')).toEqual(['sine','secant','riemann'])
     expect(matches('水的沸腾')).toEqual(['phase'])
     expect(matches('生成模型中的温度')).toEqual(['temperature'])
+  })
+
+  it('能讲这个题目，不代表能拿另一个函数、算法或反应替它演',()=>{
+    for (const [topic,allowed,other,id] of [
+      ['导数','求 x² 在 1 处的导数','求 x³ 的导数','secant'],
+      ['derivative','derivative of x^2','derivative of sin(x)','secant'],
+      ['定积分','求 x^{2} 的定积分','三角函数的定积分','riemann'],
+      ['泰勒公式','cos x 的泰勒公式','用泰勒公式展开 e^x','taylor'],
+      ['递归','阶乘的递归','递归求斐波那契数列','recursion'],
+      ['recursion','factorial recursion','quicksort recursion','recursion'],
+      ['注意力机制','注意力机制怎么算','多头注意力机制','attention'],
+      ['滴定','盐酸和氢氧化钠滴定','醋酸滴定','titration'],
+      ['配平','配平 H₂ + O₂ → H₂O','配平 Mg + O₂ → MgO','balancing'],
+    ] as const){
+      expect(matches(allowed),allowed).toEqual([id])
+      expect(matches(other),other).toEqual([])
+      expect(selectModels([other,topic]),other).toEqual([])
+    }
+    expect(selectModels(['换成固体呢','液体压强'])).toEqual([])
+    expect(selectModels(['换成双向的呢','链表'])).toEqual([])
+    expect(selectModels(['换成 sin x 呢','导数'])).toEqual([])
+    expect(omittedModel('导数',[{say:'看 y=x³。'},{say:'现在求它的斜率。'}],'')).toBeUndefined()
+    expect(matches('价格从 10 涨到 20 元，需求量怎么变？')).toEqual(['market'])
+    expect(matches('软件工程的需求量变动')).toEqual([])
   })
 
   it('题目已超出模型假设时不硬套同名示范',()=>{

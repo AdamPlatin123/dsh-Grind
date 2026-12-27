@@ -73,7 +73,7 @@ export const curves:Collection={
     hint:['拖竖线到 0 附近和远处。竖线上两点隔得越远，误差就越大。','Drag the probe near and far from zero. The gap shows the absolute error.'],
     note:['在 0 处匹配的导数越多，多项式和曲线通常能在越宽的范围内贴近。','Matching more derivatives at zero can extend the interval of good agreement.'],
     math:[tex`P_{2n}(x)=\sum_{j=0}^n(-1)^j\frac{x^{2j}}{(2j)!}`,tex`E=P_{2n}(x)-\cos x`],
-    assume:['展开中心 0，用弧度。纵轴随次数调整以保留完整曲线，误差最多显示 6 位小数，显示 0 不保证恒等。','Maclaurin series, radians. Vertical axis rescales. Errors shown to six decimals may round to zero.'],
+    assume:['只展开余弦函数，中心在 0，用弧度。纵轴随次数调整以保留完整曲线，误差最多显示 6 位小数，显示 0 不保证恒等。','Maclaurin series of cosine only, radians. Vertical axis rescales. Errors shown to six decimals may round to zero.'],
     source:'OpenStax · Taylor and Maclaurin series',
   }),
 }

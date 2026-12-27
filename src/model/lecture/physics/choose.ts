@@ -38,7 +38,7 @@ const different: Readonly<Record<string,RegExp>> = {
   market: /(?:软件|用户|产品|业务|客户|系统|项目|功能|版本|变更管理|研发|产品经理).{0,8}需求量?(?:的)?(?:变动|变更)|需求变动管理|requirements? (?:change|management)/i,
   temperature: /情绪|情感|体温|气象|水温|水的温度|沸腾|热力学|温度传感器|测温|温度计|室温|天气|mood|weather/i,
   attention: /不集中|专注力|注意力缺陷|心理学|人脑|注意力训练|psychology|attention deficit/i,
-  descent: /识字率|升学率|学习率统计|学习效率/,
+  descent: /识字率|升学率|学习率统计|学习效率|(?:学员|课程|学生)的?学习率|学习率(?:调度|衰减)|learning rate (?:schedule|decay)/i,
   secant: /偏导数|高阶导数|二阶导数|方向导数|金融|证券|期权|期货|衍生品|financial|partial derivative|higher[- ]order|derivative works?|derivatives? (?:trading|market|contracts?|securities)|derivative of (?:a |the )?constant/i,
   riemann: /反常积分|广义积分|多重积分|二重积分|improper integral/i,
   complex: /重[复複]数|恢复数|反复数|奇复数|单复数|名词|复数(?:形式|后缀|变形|结尾|名词|的?[加减除]法)|复数相[加减除]|英语复数|plural|(?:add|subtract|divide) complex numbers?/i,
@@ -58,7 +58,7 @@ const different: Readonly<Record<string,RegExp>> = {
   collision: /角动量|动量矩|动量(?:法|优化|因子|交易|算子)|动量定理.{0,5}变力|光子动量|(?:梯度|投资|金融|量子).{0,8}动量|(?:financial|market|angular|story) momentum/i,
   spring: /阻尼振动|受迫振动|双摆|弹簧秤|弹簧测力计/,
   circular: /非匀速|变速圆周|竖直圆周|vertical circle/i,
-  lever: /杠杆(?:率|资金|交易|融资|倍数|效应|投资|收购|基金)|(?:财务|金融|股票|经营|去|加|降|资本|债务|融资)杠杆|杠杆炒股/,
+  lever: /杠杆的?(?:率|资金|交易|融资|倍数|效应|投资|收购|基金)|(?:财务|金融|股票|经营|去|加|降|资本|债务|融资)杠杆|杠杆炒股/,
   pulley: /滑轮组|动滑轮|滑轮鞋|滑轮滑|滑轮运动|复合滑轮|movable pulley|pulley system/i,
   incline: /斜面图|斜面设计|建筑斜面|斜面培养基/,
   wave: /电磁波|地震波/,
@@ -69,13 +69,35 @@ const econ = /经济|市场|价格|需求曲线|供求|供需|均衡价|弹性�
 const ai = /机器学习|深度学习|生成模型|大模型|神经网络|自然语言处理|人工智能|注意力机制|梯度|\b(?:LLM|AI|GPT|logits?|softmax|transformers?)\b|machine learning/i
 const language = /英语|德语|法语|语法|语文|写作|名词|词法|单词|外语|grammar|vocabulary/i
 const software = /软件工程|项目管理|产品经理|需求管理|需求分析|软件开发|产品设计|产品研发|用户研究|产品需求|项目需求/
-const normalize = (s: Topic): string => s?.normalize('NFKC').replace(/[‐‑–—]/g, '-').replace(/\s+/g,' ').trim() ?? ''
+// NFKC 会把 x³ 折成 x3。先留下乘方，化学式里的下标仍照常转成数字。
+const normalize = (s: Topic): string => s?.replace(/([xe])([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/gi, '$1^$2').normalize('NFKC').replace(/[‐‑–—]/g, '-').replace(/\s+/g,' ').trim() ?? ''
 
+// 标题可以只说「导数」或「递归」。一旦指定对象，演示的固定例子必须能用。
+// 条件常在上一句或插话里，和标题分开检查。这里不解析、也不执行学生的表达式。
+const notSquare = /立方|三次函数|反比例|绝对值函数|\bcos(?:ine)?(?:x\b|\b)|x\s*\^\s*\{?(?!2\b)[\da-z-]/i
+const otherCurve = /指数函数|对数函数|根号|\b(?:sin|tan|ln|log|exp|sqrt)(?:x\b|\b)|\be\s*\^|√/i
+const otherExample: Readonly<Record<string, RegExp>> = {
+  recursion: /斐波那契|斐波纳契|汉诺塔|快(?:速)?排序|快排|归并排序|二分查找|树的?遍历|fibonacci|towers? of hanoi|quick\s*sort|merge sort|binary search/i,
+  linked: /双向的|换成双向|换成循环链|改成双向|倒转|就地逆序|\bdoubly\b/i,
+  pressure: /(?:换成|改成|考虑|换作)(?:了)?(?:固体|气体)|(?:固体|气体)(?:呢|怎么办)|solid pressure/i,
+  attention: /多头|掩码|因果注意力|multi[- ]?head|(?:causal|masked) (?:self[- ])?attention/i,
+  titration: /醋酸|乙酸|碳酸|硫酸|磷酸|氨水|H2SO4|H3PO4|CH3COOH|acetic acid|sulf(?:uric|urous) acid/i,
+  balancing: /过氧化氢|双氧水|氧化镁|氧化铜|碳酸|氯化|硫酸|燃烧镁|铁生锈|H2O2|Fe2O3|MgO|NaOH|CuO|H2SO4/i,
+}
+// 「三角函数、导数」是两项课题。「三角函数的导数」两张演示都讲不了。
+function trigTask(text: string): boolean {
+  return text.split(/[、;；]/).some(part => /三角函数|正弦|余弦|正切函数|trigonometr|sine/i.test(part)
+    && /导数|积分|求导|泰勒|平移|伸缩|derivative|integral|taylor/i.test(part))
+}
 function applicable(name: string, text: string, context: string): boolean {
-  if (different[name]?.test(text)) return false
+  if (different[name]?.test(text) || otherExample[name]?.test(context)) return false
   switch (name) {
-    case 'market': return /需求曲线|供求|供需|均衡价|需求量|quantity demanded|demand curve|shift in demand/i.test(text)
-      || (!software.test(context) && econ.test(context))
+    case 'sine': return !trigTask(text)
+    case 'secant': case 'riemann': case 'transform':
+      return !trigTask(text) && !otherCurve.test(context) && !notSquare.test(context)
+    case 'taylor': return !otherCurve.test(context) && !/x\s*\^|正弦|正切函数|立方函数/i.test(context)
+    case 'market': return /需求曲线|供求|供需|均衡价|quantity demanded|demand curve|shift in demand/i.test(text)
+      || (!software.test(context) && (econ.test(context) || /需求量/.test(text)))
     // 设问常常只补一句「换成弱酸呢」。条件和实验名可能分散在提问、单元与课题里。
     case 'titration': case 'balancing': case 'linked':
       return !different[name]!.test(context)
@@ -124,7 +146,9 @@ export function selectModels(inputs: readonly Topic[], context: readonly Topic[]
       if (/注意力|\battention\b/i.test(text) && applicable('attention', text, scope)) local.add('attention')
     }
     if (econ.test(scope) && /需求弹性|需求的弹性/.test(text)) local.add('elasticity')
-    if (/液体|水下|静水|水深|流体静力/.test(scope) && /压力|深度|水深/.test(text) && !/工作|心理|情绪/.test(text)) local.add('pressure')
+    if (econ.test(scope) && /需求量/.test(text) && !/弹性/.test(text) && applicable('market',text,scope)) local.add('market')
+    if (/液体|水下|静水|水深|流体静力/.test(scope) && /压力|深度|水深/.test(text)
+      && !/工作|心理|情绪/.test(text) && applicable('pressure',text,scope)) local.add('pressure')
     if (/^(?:momentum|linear momentum)$/i.test(text) && applicable('collision',text,scope)) local.add('collision')
     // 同一句里有几个明确课题时按提到的顺序。只靠上下文推断的排在后面。
     const rank = (name: string) => position.get(name) ?? text.length
@@ -146,7 +170,7 @@ export function omittedModel(title: string, steps: readonly Step[], opening: str
   // 一句澄清可以直接说。中途的流程图，只在说的内容确实涉及该现象时提醒。
   const boxes = steps.some(({ do: a }) => a?.type === 'diagram' || a?.type === 'scene')
   if (!boxes && !opening && steps.length < 2) return
-  return selectModels([title, boxes ? speech : undefined, opening], context)[0]
+  return selectModels([title, boxes ? speech : undefined, opening], boxes ? context : [...context, speech])[0]
 }
 
 /** 有现成的实验能演，这一段却没用上：请导师看看讲变化的那一步该不该演出来。 */
