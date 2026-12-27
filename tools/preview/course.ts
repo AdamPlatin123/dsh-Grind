@@ -4,6 +4,7 @@ import { courseView } from '../../src/model/course/guide.js'
 import { lessonKey, localDay } from '../../src/model/course/types.js'
 import type { Course, CourseKind, CourseView, PlanLesson, Quiz } from '../../src/model/course/types.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
+import { LESSON_RULES } from '../../src/model/rules.js'
 
 const now = new Date().toISOString()
 const at = (days: number): string => localDay(new Date(Date.now() + days * 86_400_000))
@@ -47,7 +48,10 @@ const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz =>
   ],
 })
 
-export function fakeCourse(kind: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; busy: () => boolean; call: (path: string, body: Record<string, unknown>) => void } {
+/** `half` 和 `lesson` 一样是上到一半，只是这一节照以前的讲法写的。 */
+export function fakeCourse(state: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; busy: () => boolean; call: (path: string, body: Record<string, unknown>) => void } {
+  const kind = state === 'half' ? 'lesson' : state
+  let marks: { rules?: number; kept?: number } = state === 'half' ? {} : { rules: LESSON_RULES }
   const long = kind === 'long' || kind === 'old' || kind === 'big'
   const lessons = kind === 'big' ? BIG() : long ? LONG(kind === 'long') : LESSONS
   const from = long ? 4 : ['basics', 'asked', 'planning', 'draft', 'route', 'lesson', 'quiz', 'marked', 'result', 'done'].indexOf(kind)
@@ -75,7 +79,7 @@ export function fakeCourse(kind: string, sessionId: string, topic: string, board
   }
   const covered: LectureView = { ...board, segments: board.segments.map((segment, i) => ({ ...segment, covers: [i + 1] })) }
   const lectureOf = (id: string): LectureView | undefined => started.has(id)
-    ? { ...covered, lecture: { ...board.lecture, sessionId: lessonKey(sessionId, id), topic: lessons.find((one) => one.id === id)!.title, ...(taught.has(id) ? { finishedAt: now } : {}) } } : undefined
+    ? { ...covered, lecture: { ...board.lecture, ...marks, sessionId: lessonKey(sessionId, id), topic: lessons.find((one) => one.id === id)!.title, ...(taught.has(id) ? { finishedAt: now } : {}) } } : undefined
   const change = (next: Partial<Course>): void => { course = { ...course, ...next } }
   let [writing, given] = [false, lessons.length]
   /** 说了想多学，过几秒加上两节：说了单元名就加在那个单元里，没说就在最后加一个单元。 */
@@ -102,6 +106,8 @@ export function fakeCourse(kind: string, sessionId: string, topic: string, board
         const no = Math.max(0, ...quizzes.filter((one) => one.lessonId === body.lessonId).map((one) => one.no))
         if (path === '/quiz' || no === 0) setTimeout(() => quizzes.push(quiz(body.lessonId as string, no + 1, [])), 3000)
       }
+      if (path === '/lesson/rest') marks = { rules: LESSON_RULES }
+      if (path === '/lesson/keep') marks = { kept: LESSON_RULES }
       if (path === '/quiz/answer') quizzes = quizzes.map((one) => (one.lessonId === body.lessonId && one.no === body.no ? { ...one, answers: [...one.answers, body.choice as number | null] } : one))
     },
   }

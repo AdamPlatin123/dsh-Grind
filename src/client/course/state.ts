@@ -53,10 +53,12 @@ export interface CourseState {
   readonly more: More | null
   /** 下课时说了不用再考的那几节。 */
   readonly declined: readonly string[]
+  /** 刚请导师把后面换成新讲法的是哪一节。 */
+  readonly renewing: string | null
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, telling: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, telling: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [], renewing: null }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -217,6 +219,14 @@ export async function teachAgain(lesson: LessonView, want?: string): Promise<boo
   patch({ notes: false, piles: false, picked: lesson.id, lesson: lesson.id, part: null, telling: null, question: null, point: null, tab: 'board' })
   return true
 }
+/** 上到一半，讲课的规则改过了：后面没听的换成新讲法，从停下的地方接着听。没叫到导师就什么都没变，返回 false。 */
+export async function renewRest(lesson: LessonView): Promise<boolean> {
+  if (!(await act('/lesson/rest', { lessonId: lesson.id })) || state.reply?.prompted === false) return false
+  patch({ renewing: lesson.id, notes: false, piles: false, picked: lesson.id, lesson: lesson.id, part: null, telling: null, question: null, point: null, tab: 'board' })
+  return true
+}
+/** 上到一半，说照旧接着上。 */
+export const keepLesson = (lesson: LessonView): Promise<boolean> => act('/lesson/keep', { lessonId: lesson.id })
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 /** 只考停下来的那几处。上次没答完的就接着答。 */
 export async function startCheck(lessonId: string): Promise<void> { if (await act('/check', { lessonId })) patch({ tab: 'check' }) }

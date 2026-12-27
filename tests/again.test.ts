@@ -9,7 +9,7 @@ import { lessonKey } from '../src/model/course/types.js'
 import type { CourseView, LessonView } from '../src/model/course/types.js'
 import type { LessonNotes } from '../src/model/course/notes.js'
 import type { LectureView } from '../src/model/lecture/types.js'
-import { ROUTE_RULES } from '../src/model/rules.js'
+import { LESSON_RULES, ROUTE_RULES } from '../src/model/rules.js'
 import { heard, lesson, planned, quiz, start, TEACH } from './course-flow.js'
 import type { Started } from './course-flow.js'
 
@@ -207,5 +207,107 @@ describe('重讲这一节', () => {
     expect((await board(it, 'l1')).lecture.retells!.map(({ no }) => no)).toEqual([2])
     const ids = (await first(it)).pauses.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+/** 第 1 节备好了三段，听到第 2 段。 */
+async function halfway(last = false): Promise<Started> {
+  const it = await planned()
+  await it.post('/lesson', { lessonId: 'l1' })
+  const part = (title: string, id: string, more = {}) => it.use(it.a, 'whiteboard_teach', { ...TEACH, lesson: 'l1', last: false, title, steps: [{ say: '看这里。', do: { type: 'write', id, text: `**${title}**` } }, { say: '讲完了。' }], ...more })
+  await part('旧一', 'n1')
+  await part('旧二', 'n2', last ? { last: true } : {})
+  if (!last) await part('旧三', 'n3')
+  await listen(it, 'l1', 's1')
+  await it.call(`${LECTURE_PREFIX}/cursor`, { sessionId: lessonKey('a', 'l1'), cursor: { segmentId: 's2', step: 0 } })
+  return it
+}
+const titles = async (it: Started) => (await board(it, 'l1')).segments.filter(({ dropped }) => !dropped).map(({ id, title }) => [id, title])
+
+describe('上到一半，讲课的规则改了', () => {
+  it('后面没听的换成新讲法：听过的和停在哪都不动，导师从下一段接着写', async () => {
+    const it = await upgraded(await halfway())
+    const { half, at } = await first(it)
+    expect([half, at]).toEqual([{ part: 2, rest: true }, { part: 2, title: '旧二' }])
+    const before = await board(it, 'l1')
+
+    const { view } = await it.post('/lesson/rest', { lessonId: 'l1' })
+    expect(it.asked().at(-1)).toContain('第 1 节「极限」我听到第 2 段，还没上完，后面的请照现在的讲法来。听过的不用重讲；后面备好的我都没听，不用了。请接着写下一段。')
+    expect(view.lessons[0]!.half).toBeUndefined()
+    expect(view.lessons[0]).toMatchObject({ started: true, taught: false, at: { part: 2 } })
+    expect(await titles(it)).toEqual([['s1', '旧一'], ['s2', '旧二']])
+    expect((await board(it, 'l1')).lecture.cursor).toEqual(before.lecture.cursor)
+
+    const { text } = await it.sees(it.a)
+    expect(text).toContain('The parts up to s2 were written by older rules')
+    expect(text).toMatch(/s3 \[lesson\] "旧三", 2 steps, dropped/)
+    expect(text).toMatch(/Otherwise: Call whiteboard_teach again now with the next lesson part/)
+    await it.use(it.a, 'whiteboard_teach', { ...TEACH, lesson: 'l1', title: '新三', steps: [{ say: '接着看。', do: { type: 'write', id: 'n4', text: '**新三**' } }, { say: '你来答。', do: { type: 'ask', question: '极限是什么？', options: ['到达', '靠近'], replies: ['不用真的到。', '对。'] } }] })
+    expect(await titles(it)).toEqual([['s1', '旧一'], ['s2', '旧二'], ['s4', '新三']])
+    // 听完就是正常上完
+    await listen(it, 'l1', 's4')
+    expect(await first(it)).toMatchObject({ taught: true })
+    expect((await first(it)).dated).toBeUndefined()
+  })
+
+  it('翻回第 1 段重听的时候换，第 2 段听过也留着', async () => {
+    const old = await halfway()
+    await listen(old, 'l1', 's2')
+    await listen(old, 'l1', 's1')
+    const it = await upgraded(old)
+    expect((await first(it)).half).toEqual({ part: 2, rest: true })
+    await it.post('/lesson/rest', { lessonId: 'l1' })
+    expect(await titles(it)).toEqual([['s1', '旧一'], ['s2', '旧二']])
+  })
+
+  it('没叫到导师，后面那几段原样放回去；导师正忙不接；现在的讲法讲的不能换', async () => {
+    const it = await upgraded(await halfway())
+    const before = await board(it, 'l1')
+    ;(it.a as { status: string }).status = 'running'
+    expect((await it.post('/lesson/rest', { lessonId: 'l1' })).status).toBe(409)
+    ;(it.a as { status: string }).status = 'idle'
+    const agents = it.ctx.get('agents') as unknown as { get: (id: string) => unknown }
+    const get = agents.get.bind(agents)
+    agents.get = () => undefined
+    expect((await it.post('/lesson/rest', { lessonId: 'l1' })).reply).toMatchObject({ prompted: false })
+    expect(await board(it, 'l1')).toEqual(before)
+    agents.get = get
+    await it.post('/lesson/rest', { lessonId: 'l1' })
+    expect((await it.post('/lesson/rest', { lessonId: 'l1' })).status).toBe(409)
+    expect(it.asked()).toHaveLength(1)
+  })
+
+  it('说照旧就不再问，还是能换；只剩最后一段的没有后面可换', async () => {
+    const it = await upgraded(await halfway())
+    const { view } = await it.post('/lesson/keep', { lessonId: 'l1' })
+    expect(view.lessons[0]!.half).toEqual({ part: 2, rest: true, kept: true })
+    expect((await board(it, 'l1')).lecture.kept).toBe(LESSON_RULES)
+    expect(it.asked()).toHaveLength(0)
+    expect((await it.post('/lesson/rest', { lessonId: 'l1' })).status).toBe(200)
+
+    const end = await upgraded(await halfway(true))
+    expect((await first(end)).half).toEqual({ part: 2, rest: false })
+    expect((await end.post('/lesson/rest', { lessonId: 'l1' })).status).toBe(409)
+  })
+
+  it('点开了一句都没听的：跟没点开一样，开头自动换新', async () => {
+    const old = await planned()
+    await old.post('/lesson', { lessonId: 'l1' })
+    await old.use(old.a, 'whiteboard_teach', { ...TEACH, lesson: 'l1', last: false, title: '旧的开头' })
+    const it = await upgraded(old)
+    expect(await state(it)).toMatchObject({ stale: 'l1' })
+    await it.post('/freshen')
+    expect(it.asked().at(-1)).toMatch(/第 1 节「极限」的第一段请重新备一份/)
+    expect(await titles(it)).toEqual([])
+    expect((await it.sees(it.a)).text).toMatch(/Open lesson: l1[^]*Otherwise: Call whiteboard_teach now with the first lesson part/)
+
+    // 课程页没来得及换就点开：点开时换
+    const old2 = await planned()
+    await old2.post('/lesson', { lessonId: 'l1' })
+    await old2.use(old2.a, 'whiteboard_teach', { ...TEACH, lesson: 'l1', last: false, title: '旧的开头' })
+    const other = await upgraded(old2)
+    await other.post('/lesson', { lessonId: 'l1' })
+    expect(other.asked().at(-1)).toMatch(/以前备的开头不用了/)
+    expect(await titles(other)).toEqual([])
   })
 })

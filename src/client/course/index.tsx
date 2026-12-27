@@ -10,7 +10,7 @@ import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
-import { dayText } from './again.js'
+import { dayText, HalfwayBar } from './again.js'
 import { Check } from './check.js'
 import { Notes } from './notes.js'
 import { Piles } from './piles.js'
@@ -58,15 +58,16 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   const { tab, part, telling, question, point, busy, error, declined } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
-  // 题已经做过了，讲完就去看下一节
+  // 题已经做过了，讲完就去看下一节。`signal` 里加的零头：后面没听的刚作废，白板马上重读一次，不会再放旧的
   const done = lesson.quiz?.done === true
   if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
   if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
   if (telling !== null) return <Past lesson={lesson} no={telling} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
+      <HalfwayBar lesson={lesson} />
       <Stage
-        key={`${lesson.id}:${lesson.again?.no ?? 1}`} api={api} signal={signal} onChat={onChat} onSample={onSample}
+        key={`${lesson.id}:${lesson.again?.no ?? 1}`} api={api} signal={(signal ?? 0) + (lesson.half ? 0.5 : 0)} onChat={onChat} onSample={onSample}
         onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}
         end={done ? { title: copy.lessonDone, facts: () => copy.lessonAllDone, main: copy.toRoute, home: copy.seeQuiz } : { title: copy.lessonDone, facts: copy.lessonDoneFacts, main: midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz, home: copy.toRoute }}
         check={{

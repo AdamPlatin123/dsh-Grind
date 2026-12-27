@@ -248,6 +248,10 @@ export interface Lecture {
   retells?: Retell[] | undefined
   /** 写这一遍时，讲课规则是第几版（`model/rules.ts`）。 */
   rules?: number | undefined
+  /** 上到一半时讲课规则改了，学习者要后面的换成新讲法：到第几段（`seq`）为止还是以前写的。 */
+  renewed?: number | undefined
+  /** 上到一半时讲课规则改到了第几版，学习者说照旧接着上。 */
+  kept?: number | undefined
   /** 现在这一遍从第几段（`seq`）算起。重讲过，或者提前备的开头重写过才有。 */
   from?: number | undefined
   /** 请导师重讲时，学习者说想怎么听。 */

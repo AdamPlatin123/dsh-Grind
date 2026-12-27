@@ -191,6 +191,8 @@ export interface LessonView extends PlanLesson {
   heardIn?: number | undefined
   /** 听过的那一遍，是讲课规则大改以前写的。 */
   dated?: boolean | undefined
+  /** 上到一半，讲课的规则改过了。`part`：听到第几段；`rest`：后面还有没听的可以换；`kept`：学习者说过照旧接着上。 */
+  half?: { readonly part: number; readonly rest: boolean; readonly kept?: boolean | undefined } | undefined
   /** 这一节该做的都做了。 */
   done: boolean
 }

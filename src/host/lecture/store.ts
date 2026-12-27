@@ -11,7 +11,7 @@ import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
-import { bestOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
+import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 
@@ -122,8 +122,26 @@ export class LectureStore {
       return lecture
     })
   }
+  /** 上到一半，讲课的规则改过了：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
+  renewRest(sessionId: string): Promise<{ lecture: Lecture; unheard: readonly Segment[]; part: number }> {
+    return this.#write(async () => {
+      const view = this.need(sessionId)
+      const half = halfwayOf(view)
+      if (!half || half.upto.last) throw new LectureError('conflict', 'there is nothing left of this lesson to write again')
+      for (const old of half.ahead) await this.domain.table('segments').put(segmentKey(sessionId, old.id), { ...old, dropped: true })
+      await this.domain.table('lectures').put(sessionId, { ...view.lecture, rules: LESSON_RULES, renewed: half.upto.seq, wokenAfter: half.upto.seq, kept: undefined })
+      return { lecture: view.lecture, unheard: half.ahead, part: half.part }
+    })
+  }
+  /** 上到一半，学习者说照旧接着上：这一版不再问。 */
+  keepOld(sessionId: string): Promise<LectureView> { return this.#patchLecture(sessionId, { kept: LESSON_RULES }) }
   /** 没叫到导师：记录放回原来的样子。 */
-  restore(lecture: Lecture): Promise<void> { return this.#write(async () => { await this.domain.table('lectures').put(lecture.sessionId, lecture) }) }
+  restore(lecture: Lecture, unheard: readonly Segment[] = []): Promise<void> {
+    return this.#write(async () => {
+      for (const old of unheard) await this.domain.table('segments').put(segmentKey(lecture.sessionId, old.id), old)
+      await this.domain.table('lectures').put(lecture.sessionId, lecture)
+    })
+  }
 
   addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {

@@ -10,10 +10,10 @@ import { mergeSpans, within } from '../book/types.js'
 import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
-import { bestOf } from '../lecture/tellings.js'
+import { bestOf, halfwayOf } from '../lecture/tellings.js'
 import { isLearnWay, isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
-import { isDated } from '../rules.js'
+import { isDated, LESSON_RULES } from '../rules.js'
 import { leftLine, standsOn, taughtNames } from './carry.js'
 import type { Heard, Left } from './carry.js'
 import { readerLines } from './reading.js'
@@ -94,6 +94,7 @@ export function courseView({ course, quizzes, lectureOf, pastOf }: CourseFacts):
     const best = bestOf(tellings)
     const mine = quizzes.filter(({ lessonId }) => lessonId === lesson.id).sort((a, b) => a.no - b.no)
     const taught = best !== undefined && summarizeLecture(best).finished
+    const half = lecture && isDated(lecture.lecture) ? halfwayOf(lecture) : undefined
     // 测过一次就算测过；又要了一份新的还没做，也不退回去
     const [checks, own] = [mine.filter(isCheck), mine.filter((quiz) => !isCheck(quiz))]
     const tested = own.some(({ questions, answers }) => answers.length >= questions.length)
@@ -109,6 +110,7 @@ export function courseView({ course, quizzes, lectureOf, pastOf }: CourseFacts):
         past: past.map(({ lecture: { finishedAt: over, createdAt } }, i) => ({ no: i + 1, on: localDay(new Date(over ?? createdAt)) })),
       } : {}),
       ...(best && best !== lecture ? { heardIn: tellings.indexOf(best) + 1 } : {}), ...(best?.lecture.cursor && isDated(best.lecture) ? { dated: true } : {}),
+      ...(half ? { half: { part: half.part, rest: half.upto.last !== true, ...(lecture!.lecture.kept === LESSON_RULES ? { kept: true } : {}) } } : {}),
       done: lesson.kind === 'test' ? tested : taught && tested,
     }
   })

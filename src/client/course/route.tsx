@@ -10,7 +10,7 @@ import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
-import { isOldRoute, OldRoute } from './again.js'
+import { Halfway, isOldRoute, OldRoute } from './again.js'
 import { addedIn, MoreAtEnd } from './more.js'
 import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
@@ -109,6 +109,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
           )}
         </div>
       </header>
+      <Halfway view={view} />
       <div className="dt2-route-body" data-draft={draft ? '' : undefined}>
       <aside className="dt2-route-side">
       <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>

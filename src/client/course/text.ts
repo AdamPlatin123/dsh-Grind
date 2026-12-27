@@ -90,8 +90,16 @@ const zh = {
     plain: '再讲一遍', plainNew: '用现在的讲法再讲一遍', ways: ['慢一点，多铺垫几步', '换个例子讲', '多让我自己动手试'], own: '或者自己说：比如「第 2 个知识点没听懂」', send: '重讲',
     busy: '导师正在忙，等写完了再点。', none: '没能叫到导师，什么都没变。在对话里随便发一句话，再回来点一次。',
     go: '去听重讲', goOn: '接着听重讲', state: (part: number | undefined, title: string | undefined) => (part === undefined ? '正在重讲，还没开始听' : `重讲到第 ${part} 段「${title}」`),
+    rest: (part: number) => `只换后面没听的，前 ${part} 段留着`,
     before: '以前讲的：', look: (no: number, day: string) => `第 ${no} 遍（${day}）`, pastBar: (no: number, day: string) => `以前讲的第 ${no} 遍${day && `，${day}听的`}。只能回看，不能提问。`, toNow: '看现在这一遍',
     pastDone: (no: number) => `第 ${no} 遍就讲到这里`, pastFacts: (parts: number) => `一共讲了 ${parts} 段。`,
+  },
+  half: {
+    say: (no: number, part: number) => `讲课的办法改进过，还没上的课会自动用上。第 ${no} 节你听到第 ${part} 段，后面没听的要不要也换成新讲法？听过的留着，从停下的地方接着听。`,
+    sayLast: (no: number) => `讲课的办法改进过，还没上的课会自动用上。第 ${no} 节只剩最后一段了，可以先听完，也可以从头用新讲法再听一遍。`,
+    bar: '讲课的办法改进过，这一节后面没听的可以换成新讲法，会多用一点额度。', barBusy: '讲课的办法改进过，后面没听的可以换。导师正在写，等写完再点。', writing: '后面的正在照新讲法写，先接着听，写好了会自己接上。',
+    rest: '后面的换成新讲法', all: '从头用新讲法讲', keep: '照旧接着上', cost: '换后面的会多用一点额度，从头讲要用掉差不多一节课的。', costAll: '从头讲要用掉差不多一节课的额度。',
+    busy: '导师正在忙，等写完了再点。', none: '没能叫到导师，什么都没变。在对话里随便发一句话，再回来点一次。',
   },
   oldRoute: {
     say: '排课的办法改进过。还没上的课是按以前的办法排的，要让导师重新排一下吗？上过的不动。', go: '重排没上的课', keep: '不用',
@@ -172,8 +180,16 @@ const en: CourseCopy = {
     plain: 'Once more', plainNew: 'Teach it the new way', ways: ['Slower, with more steps', 'With another example', 'Let me try more myself'], own: 'Or say it yourself: “I did not get point 2”', send: 'Teach again',
     busy: 'Your tutor is busy. Try again when it has finished writing.', none: 'The tutor could not be reached and nothing changed. Send any message in the chat, then try again.',
     go: 'Hear it again', goOn: 'Continue the new one', state: (part, title) => (part === undefined ? 'Being taught again, not started' : `Again, part ${part}: ${title}`),
+    rest: (part) => `Only write the unheard parts again, keep ${part === 1 ? 'part 1' : `parts 1 to ${part}`}`,
     before: 'Earlier: ', look: (no, day) => `time ${no} (${day})`, pastBar: (no, day) => `This is time ${no}${day && `, heard on ${day}`}. You can look back at it but not ask questions.`, toNow: 'See the current one',
     pastDone: (no) => `That was time ${no}`, pastFacts: (parts) => `${plural(parts, 'part')} in total.`,
+  },
+  half: {
+    say: (no, part) => `The teaching has improved, and lessons you have not started will use it. You are at part ${part} of lesson ${no}. Should the rest of it change too? What you heard stays, and you go on from where you stopped.`,
+    sayLast: (no) => `The teaching has improved, and lessons you have not started will use it. Lesson ${no} has only its last part left. Finish it first, or hear the lesson again from the start, taught the new way.`,
+    bar: 'The teaching has improved. The part of this lesson you have not heard can change too, at a little extra cost.', barBusy: 'The teaching has improved and the rest can change too. Your tutor is writing now, so wait for it to finish.', writing: 'The rest is being written the new way. Keep listening, and it will follow on.',
+    rest: 'Teach the rest the new way', all: 'Start over the new way', keep: 'Go on as it is', cost: 'The rest costs a little extra. Starting over uses about as much as one lesson.', costAll: 'Starting over uses about as much as one lesson.',
+    busy: 'Your tutor is busy. Try again when it has finished writing.', none: 'The tutor could not be reached and nothing changed. Send any message in the chat, then try again.',
   },
   oldRoute: {
     say: 'Planning has improved. The lessons you have not started were planned the old way. Should the tutor plan them again? Finished lessons stay.', go: 'Plan them again', keep: 'No need',

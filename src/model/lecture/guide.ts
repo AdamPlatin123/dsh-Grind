@@ -210,6 +210,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
       const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
       return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${s.circled ? ` about what the learner circled: ${JSON.stringify(s.circled.words)}` : ''}${reply}${guessesOf(s)}`
     }),
+    ...(lecture.renewed === undefined ? [] : [`The parts up to s${lecture.renewed} were written by older rules, and the learner asked for the rest the new way. What those parts established still holds, and their pictures can still be used. Do not teach them again, and do not copy their tone, pace or layout: write every part from here on by the rules as they are now.`]),
     at && playing
       ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}${pendingGuess(playing, at.step + 1)}`
       : 'Learner has not started yet.',

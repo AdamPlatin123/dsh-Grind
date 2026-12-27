@@ -116,10 +116,10 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     const view = store.view(sessionId)
     return { ok: true, view: view ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (view && aheadOf(store, lectures, sessionId)) || undefined, stale: (view && staleAhead(view))?.id, ...extra }
   }
-  /** 升级以前提前备好的开头，还没人听过：讲课的规则已经改了，该请导师重写。 */
+  /** 升级以前备好的开头，还没人听过（点开了没听的也算）：讲课的规则已经改了，该请导师重写。 */
   const isStale = ({ course: { sessionId } }: CourseView, lesson: LessonView | undefined): lesson is LessonView => {
-    const board = lesson && !lesson.started ? lectures?.view(lessonKey(sessionId, lesson.id)) : undefined
-    return board?.lecture.early === true && board.segments.length > 0 && isDated(board.lecture)
+    const board = lesson && lectures?.view(lessonKey(sessionId, lesson.id))
+    return board !== undefined && board.lecture.cursor === undefined && board.segments.length > 0 && isDated(board.lecture)
   }
   const staleAhead = (view: CourseView): LessonView | undefined => { const lesson = view.phase === 'learning' ? view.lessons.find(({ id }) => id === view.next) : undefined; return isStale(view, lesson) ? lesson : undefined }
   /** 两边都答完了，就请导师排课。 */
@@ -224,13 +224,15 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       await store.keepPlan(sessionId)
       return reply(sessionId)
     },
-    /** 升级以前提前备好的开头，趁学习者还没点开，请导师照现在的规则重写。没叫到就还用原来的。 */
+    /** 升级以前备好的开头，趁学习者还没听，请导师照现在的规则重写。没叫到就还用原来的。 */
     '/freshen': async (body) => {
       const { sessionId } = Session.parse(body)
       const view = store.need(sessionId)
       const lesson = staleAhead(view)
       if (!lesson || !lectures || running(sessionId)) return reply(sessionId)
       const before = await lectures.renew(lessonKey(sessionId, lesson.id))
+      // 点开过的，导师要照「正在上的一节」来写
+      if (!before.early) await store.open(sessionId, lesson.id)
       const at = view.lessons.indexOf(lesson) + 1
       const sent = wake(sessionId, say(view, `第 ${at} 节「${lesson.title}」的第一段请重新备一份，照现在的讲法来。以前备的那段不用了，我还没听过。`, `Please prepare the first part of lesson ${at}, "${lesson.title}", again, the way you teach now. I have not heard the one you prepared before, so forget it.`))
       if (!sent.prompted) await lectures.restore(before)
@@ -252,7 +254,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const old = isStale(view, lesson) && !running(sessionId) ? await lectures!.renew(key) : undefined
       // 小测要是也提前备好了，这一节就已经算开始过；不先记下「打开了」，它永远上不完
       if (early?.lecture.early) await lectures!.opened(key, lesson.title)
-      if (lesson.started) return reply(sessionId)
+      if (lesson.started && !old) return reply(sessionId)
       if (lesson.kind === 'test') return reply(sessionId, askQuiz(view, lessonId))
       if (!lectures) throw new CourseError('conflict', 'the whiteboard is not available')
       if (!early) await lectures.start({ sessionId: key, topic: lesson.title, locale: view.course.locale })
@@ -277,6 +279,28 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const sent = wake(sessionId, say(view, `请把第 ${at} 节「${title}」从头重讲一遍。${want ? `我想这样听：${want}` : ''}`, `Please teach lesson ${at}, "${title}", again from the start.${want ? ` This is how I want it: ${want}` : ''}`))
       if (!sent.prompted) await lectures.restore(before)
       return reply(sessionId, sent)
+    },
+    /** 上到一半，讲课的规则改过了：听过的留着，后面没听的请导师照现在的讲法写。 */
+    '/lesson/rest': async (body) => {
+      const { sessionId, lessonId } = Lesson.parse(body)
+      const key = lessonKey(sessionId, lessonId)
+      const { title, half } = store.needLesson(sessionId, lessonId)
+      if (!lectures || !half?.rest) throw new CourseError('conflict', 'there is nothing left of this lesson to write again')
+      // 导师手上正写着的一段是照旧的想法写的，等它写完
+      if (running(sessionId)) throw new CourseError('conflict', 'the tutor is busy')
+      const view = await store.open(sessionId, lessonId)
+      const { lecture, unheard, part } = await lectures.renewRest(key)
+      const at = view.lessons.findIndex(({ id }) => id === lessonId) + 1
+      const sent = wake(sessionId, say(view, `第 ${at} 节「${title}」我听到第 ${part} 段，还没上完，后面的请照现在的讲法来。听过的不用重讲${unheard.length ? '；后面备好的我都没听，不用了' : ''}。请接着写下一段。`, `I am at part ${part} of lesson ${at}, "${title}". Please teach the rest the way you teach now. Do not repeat what I have heard${unheard.length ? '; I have not heard the parts you prepared after it, so forget those' : ''}. Write the next part.`))
+      if (!sent.prompted) await lectures.restore(lecture, unheard)
+      return reply(sessionId, sent)
+    },
+    /** 上到一半，说照旧接着上：不再问。 */
+    '/lesson/keep': async (body) => {
+      const { sessionId, lessonId } = Lesson.parse(body)
+      if (!lectures || !store.needLesson(sessionId, lessonId).half) throw new CourseError('conflict', 'this lesson is not half way')
+      await lectures.keepOld(lessonKey(sessionId, lessonId))
+      return reply(sessionId)
     },
     '/quiz': async (body) => {
       const { sessionId, lessonId } = Lesson.parse(body)
