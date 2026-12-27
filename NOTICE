@@ -1,11 +1,11 @@
-Grind · 分发声明 / Distribution notices
+DSH-Grind · 分发声明 / Distribution notices
 https://github.com/SenmuuuuW/dsh-Grind
 
 一、项目代码 / Project code
 
-Grind 的项目代码按 MIT 许可分发，全文见安装包根目录的 LICENSE。
+DSH-Grind 的项目代码按 MIT 许可分发，全文见安装包根目录的 LICENSE。
 安装包所含插画、字体和第三方组件适用各自的许可。
-The Grind source code is distributed under the MIT license in LICENSE.
+The DSH-Grind source code is distributed under the MIT license in LICENSE.
 Artwork, fonts and bundled third-party components have their own terms.
 
 二、插画 / Illustrations
@@ -17,12 +17,12 @@ https://space.bilibili.com/4168597
 
 本项目使用 Codex 生图工具对上述形象进行二次创作，制作了导师头像、表情、
 姿态、学科封面和配图。项目插画位于源码的 src/client/ui/art/，分发时嵌入
-lib/client.js 和 lib/share.js。Grind 与深度求索公司没有隶属关系。
+lib/client.js 和 lib/share.js。DSH-Grind 与深度求索公司没有隶属关系。
 
-Grind adapted the character and design using Codex image generation to make
+DSH-Grind adapted the character and design using Codex image generation to make
 tutor portraits, expressions, poses, subject covers and illustrations.
 The project artwork is bundled in the client and shared lesson player.
-Grind is independent of DeepSeek.
+DSH-Grind is independent of DeepSeek.
 
 插画授权 / Artwork license: CC BY-NC-SA 4.0
 署名、标明修改、限非商业用途，分享改编作品时须遵守相同方式共享条款。
@@ -31,9 +31,9 @@ share adaptations under the same terms.
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 Full text / 完整条款: licenses/CC-BY-NC-SA-4.0.txt
 
-实验器材图由 Grind 用生图工具单独制作，沿用上面的项目插画许可。
+实验器材图由 DSH-Grind 用生图工具单独制作，沿用上面的项目插画许可。
 源图与接点说明在 src/client/lecture/art/，按学科分发到 lib/lab-art/。
-Grind generated the equipment illustrations separately. They use the
+DSH-Grind generated the equipment illustrations separately. They use the
 artwork license above. Subject-specific files are in lib/lab-art/.
 
 课堂中另外选取的外部图片按各自的署名、来源和许可使用。

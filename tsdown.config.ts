@@ -35,7 +35,7 @@ import { defineConfig } from 'tsdown'
 
 // 分享网页可以脱离安装包单独分发。保留插画出处及内嵌字体、播放器的许可。
 const sharedCredits = [
-  'Grind artwork adapted from 上善无形 (溟月) and ZipZipPipe by the Grind project.',
+  'DSH-Grind artwork adapted from 上善无形 (溟月) and ZipZipPipe by the DSH-Grind project.',
   'https://www.bilibili.com/opus/1231977657712771073 https://space.bilibili.com/4168597',
   'CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/',
   'KaTeX and KaTeX_Main fonts', readFileSync('src/client/lecture/fonts/LICENSE', 'utf8'),

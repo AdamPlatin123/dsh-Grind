@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner-zh.webp" width="100%" alt="Grind。懂，是磨出来的。从导师落下第一笔，到你能讲给别人听。">
+  <img src="docs/readme/banner-zh.webp" width="100%" alt="DSH-Grind。懂，是磨出来的。从导师落下第一笔，到你能讲给别人听。">
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
   <a href="#安装">安装</a> · <a href="docs/guide.md">使用说明</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="#反馈和交流">微信群</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="README.en.md">English</a>
 </p>
 
-Grind 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（下面简称 DSH）的学习插件。跟它说想学什么，它先出几道题看看你的基础，排好课，然后在白板上一节一节讲，边写边画，带配音。
+DSH-Grind 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（下面简称 DSH）的学习插件。跟它说想学什么，它先出几道题看看你的基础，排好课，然后在白板上一节一节讲，边写边画，带配音。
 
 听到没懂的地方，点「圈一下」，在白板上把它圈出来就能问。一节讲完还可以反过来，你讲给它听，它来挑错。
 
@@ -90,7 +90,7 @@ PDF、Word、PPT 和照片都能放。勾上要学的章节，导师照着书的
 
 ## 安装
 
-DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0.3.0-rc.5` 或更新，旧一点的可以先把 Word 和 PPT 存成 PDF。DSH 升到 0.4 的，Grind 要用 0.2.4 或更新，不然新开的课会跑进左边的会话列表。Mac 上可以在左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」里看版本。
+DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0.3.0-rc.5` 或更新，旧一点的可以先把 Word 和 PPT 存成 PDF。DSH 升到 0.4 的，DSH-Grind 要用 0.2.4 或更新，不然新开的课会跑进左边的会话列表。Mac 上可以在左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」里看版本。
 
 1. 到 [Releases](../../releases) 下载 `dsh-grind-0.2.4.tgz`，不要解压。
 2. 复制这个文件的路径。
@@ -106,7 +106,7 @@ DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0
 容易卡住的几处：
 
 - 下载下来的文件变成了 `.tar`：浏览器自动解压了，换个浏览器重新下。
-- 装过 `dsh-diagnostic-tutor`（Grind 以前的名字）或 `dsh-whiteboard-lecture`：先在「插件」页卸掉，不能一起装。
+- 装过 `dsh-diagnostic-tutor`（DSH-Grind 以前的名字）或 `dsh-whiteboard-lecture`：先在「插件」页卸掉，不能一起装。
 - 装的是 `2.0.0-beta` 开头的：数字看着大，其实比 0.2.4 旧。先卸掉，再装 0.2.4。
 
 ### 更新和卸载
@@ -118,7 +118,7 @@ DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0
 - Mac：按 `Command + Q`。
 - Windows：点窗口右上角的叉，只是把它藏起来了。要在屏幕右下角找到 DSH 的图标（没看到就点一下那里的小箭头），右键点它，选「退出 DeepSeek Harness」。
 
-卸载在「插件」页，点「Grind」›「卸载」。
+卸载在「插件」页，点「DSH-Grind」›「卸载」。
 
 ## 常见问题
 
@@ -180,4 +180,4 @@ Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请
 
 读 PDF 用的是 Mozilla 的 [PDF.js](https://github.com/mozilla/pdf.js)（Apache-2.0），授权全文随安装包放在 `lib/book-reader.LICENSE`。雪花照片是 Janek Lass 拍的，CC BY 4.0。其余用到的东西、作者和授权都列在 [NOTICE](NOTICE)。
 
-Grind 和深度求索公司没有隶属关系，不是官方出品。
+DSH-Grind 和深度求索公司没有隶属关系，不是官方出品。

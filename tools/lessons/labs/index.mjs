@@ -17,7 +17,7 @@ catalog(ui,"import type { ComponentType } from 'react'\nimport type { SceneProps
 
 const demos=labs.length?labs:['physics']
 const sources=demos.map(n=>`import * as ${n} from './${n}.js'\n`).join('')
-const subject=demos.length===1?demos[0]+'.subject':"['学科白板','Grind']"
+const subject=demos.length===1?demos[0]+'.subject':"['学科白板','DSH-Grind']"
 writeFileSync(resolve(import.meta.dirname,'subjects.ts'),kind+sources+
   "import type { Pair,Example } from './cases.js'\nexport const subject: Pair = "+subject+
   "\nexport const examples: Record<string, Example> = {"+demos.map(n=>` ...${n}.examples,`).join('')+" }\n")

@@ -1,4 +1,4 @@
-# Contributing to Grind
+# Contributing to DSH-Grind
 
 [简体中文](CONTRIBUTING.md) · [User guide (Chinese)](docs/guide.md) · [Development notes (Chinese)](docs/development.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
@@ -24,7 +24,7 @@ For development, use Node.js 24, pnpm 11.7.0 and DSH desktop `0.3.0-rc.2` or lat
    pnpm build
    ```
 
-2. In a **test installation** of DSH, open Plugins → Add plugin. Enter `link:<absolute-path-to-your-clone>`, replacing the entire placeholder including the brackets. Install and enable it. Avoid running it alongside another Grind build, the older Diagnostic Tutor or the standalone whiteboard plugin.
+2. In a **test installation** of DSH, open Plugins → Add plugin. Enter `link:<absolute-path-to-your-clone>`, replacing the entire placeholder including the brackets. Install and enable it. Avoid running it alongside another DSH-Grind build, the older Diagnostic Tutor or the standalone whiteboard plugin.
 3. Open Learning in the sidebar and try the sample lesson. Check that the board draws in steps, captions or speech follow along, and the learner can skip the guess. This lesson is scripted and needs no tutor model. After source edits, run `pnpm build` again and restart the test host.
 
 ## Verify your change

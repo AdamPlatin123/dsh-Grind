@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner-en.webp" width="100%" alt="Grind. Understanding is earned. From the tutor's first stroke to you explaining it back.">
+  <img src="docs/readme/banner-en.webp" width="100%" alt="DSH-Grind. Understanding is earned. From the tutor's first stroke to you explaining it back.">
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
   <a href="#install">Install</a> · <a href="docs/guide.md">User guide (Chinese)</a> · <a href="CHANGELOG.md">Changelog (Chinese)</a> · <a href="CONTRIBUTING.en.md">Contributing</a> · <a href="README.md">中文</a>
 </p>
 
-Grind is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). Tell it what you want to learn and it asks a few questions to see where you are, plans a course, then teaches it lesson by lesson on a whiteboard, writing and drawing while it talks.
+DSH-Grind is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). Tell it what you want to learn and it asks a few questions to see where you are, plans a course, then teaches it lesson by lesson on a whiteboard, writing and drawing while it talks.
 
 When something doesn't make sense, press "Circle it", circle the spot on the board and ask. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
 
@@ -40,7 +40,7 @@ In the recording, the student says the gradient shrinks because the early layers
 
 ### Past papers
 
-Drop in old exam papers as PDFs or phone photos. Grind cuts out each question and the tutor sorts them by topic, so you can see how often each topic came up and choose which ones to review. If a question is in the wrong stack you can move it, or tell the tutor something like "merge gradient descent and backpropagation".
+Drop in old exam papers as PDFs or phone photos. DSH-Grind cuts out each question and the tutor sorts them by topic, so you can see how often each topic came up and choose which ones to review. If a question is in the wrong stack you can move it, or tell the tutor something like "merge gradient descent and backpropagation".
 
 It counts what has been asked before. It doesn't predict the next exam.
 
@@ -86,7 +86,7 @@ The interface is available in English and Chinese.
 
 ## Install
 
-You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
+You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
 
 1. Download `dsh-grind-0.2.4.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
@@ -97,7 +97,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 
 The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.2.4, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.2.4, because the numbering restarted at 0.1.0; uninstall that first too.
 
 To update, uninstall the old version, install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
 
@@ -160,4 +160,4 @@ The illustrations are derivative works and are not covered by MIT. That includes
 
 PDF reading uses Mozilla's [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0); the full license ships as `lib/book-reader.LICENSE`. Everything else is listed in [NOTICE](NOTICE).
 
-Grind is not affiliated with or endorsed by DeepSeek.
+DSH-Grind is not affiliated with or endorsed by DeepSeek.

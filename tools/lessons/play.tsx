@@ -89,7 +89,7 @@ function Page({ lesson, before }: { readonly lesson: Lesson | null; readonly bef
     <main className="dt2-shared">
       <style>{BOARD + STYLES + COURSE_STYLES + SHARE_STYLES + COURSE_PAGE}</style>
       {lesson && before ? <Compare now={lesson} before={before} /> : lesson ? <Play lesson={lesson} /> : <CoursePage course={MODEL} play={(one, on) => <Play key={one.topic} lesson={one} {...on} />} />}
-      <footer className="dt2-shared-foot"><span>Grind 示范课，导师的话是提前写好的</span></footer>
+      <footer className="dt2-shared-foot"><span>DSH-Grind 示范课，导师的话是提前写好的</span></footer>
     </main>
   )
 }

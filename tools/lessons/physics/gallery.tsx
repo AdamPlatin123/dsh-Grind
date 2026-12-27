@@ -46,7 +46,7 @@ function App() {
   useEffect(() => { if (prefs) dialog.current?.showModal() }, [prefs])
   useEffect(() => {
     document.documentElement.lang = zh ? 'zh-Hans' : 'en'
-    document.title = (zh ? spec.title : spec.en) + ' · Grind'
+    document.title = (zh ? spec.title : spec.en) + ' · DSH-Grind'
     document.body.toggleAttribute('data-ds-dark-theme', dark)
   }, [zh, spec, dark])
   useEffect(() => {
@@ -133,9 +133,9 @@ function App() {
         <label>{zh ? '语言' : 'Language'}<select value={zh ? 'zh' : 'en'} onChange={(e) => setZh(e.target.value === 'zh')}>
           <option value="zh">简体中文</option><option value="en">English</option>
         </select></label>
-        <details><summary>Grind · {zh ? '插画与字体' : 'Art and type'}</summary>
-          <p>{zh ? '「溟月」原作上善无形，鲸鱼娘设计 ZipZipPipe，Grind 二次创作。' :
-            'Original character by 上善无形, whale design by ZipZipPipe. Adaptation by Grind.'} CC BY-NC-SA 4.0 · CMU Serif
+        <details><summary>DSH-Grind · {zh ? '插画与字体' : 'Art and type'}</summary>
+          <p>{zh ? '「溟月」原作上善无形，鲸鱼娘设计 ZipZipPipe，DSH-Grind 二次创作。' :
+            'Original character by 上善无形, whale design by ZipZipPipe. Adaptation by DSH-Grind.'} CC BY-NC-SA 4.0 · CMU Serif
             {zh ? '。完整授权见文件内附声明。' : '. Full notices are included in this file.'}</p>
         </details>
       </div>

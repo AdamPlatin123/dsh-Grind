@@ -1,6 +1,6 @@
 # 社区行为准则 / Code of conduct
 
-Grind 欢迎初学者、教师、开发者和使用者。此准则适用于项目的 Issue、PR、评审、讨论，以及代表项目开展的交流。
+DSH-Grind 欢迎初学者、教师、开发者和使用者。此准则适用于项目的 Issue、PR、评审、讨论，以及代表项目开展的交流。
 
 ## 一起做事
 
@@ -18,7 +18,7 @@ Grind 欢迎初学者、教师、开发者和使用者。此准则适用于项�
 
 ## English
 
-Grind welcomes beginners, teachers, developers and testers. This code covers issues, pull requests, reviews, discussions and communications made while representing the project.
+DSH-Grind welcomes beginners, teachers, developers and testers. This code covers issues, pull requests, reviews, discussions and communications made while representing the project.
 
 - Respect differences in experience, language, identity and pace of learning. Answer beginner questions patiently and concretely.
 - Describe what happened. Point to the step, sentence or code involved and allow room for clarification and correction.

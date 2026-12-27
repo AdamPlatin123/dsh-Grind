@@ -34,7 +34,7 @@ const code = `/*! \n${notices}\n*/\n${output[0].code}`.replace(/<\/(script)/gi, 
 const html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;font-src data:">
-<title>Grind · ${lab ? '学科白板' : review ? '先猜再讲' : '物理实验'}</title></head>
+<title>DSH-Grind · ${lab ? '学科白板' : review ? '先猜再讲' : '物理实验'}</title></head>
 <body style="margin:0"><div id="root"></div><script>${review ? `(()=>{const localStorage={getItem:()=>null,setItem:()=>{}};${code}\n})();` : code}</script></body></html>`
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, lab ? '试玩.html' : review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)
