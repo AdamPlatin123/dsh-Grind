@@ -1,5 +1,5 @@
 /** 播放台只持有学生这次试验的副本。画面、参数、读数、关键时刻都由学科给出。 */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import type { Control, Params, PhysicsSpec, SceneProps, Study, Metric } from '../../../model/lecture/physics/types.js'
 import type { Moment } from '../../../model/lecture/physics/moments.js'
@@ -122,7 +122,11 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   useEffect(() => {
     if (frozen) setOwn((state) => state?.running ? { p: state.p, t: state.t, running: false } : state)
   }, [frozen])
-  useEffect(() => { if (following) { setOwn(null); preserve(undefined); open(null); setSlow(false); touch(false); defer(false) } }, [following])
+  // 切回讲课要在按钮能再次接收按键前清空旧试验。延后一帧会抹掉紧接着的「自己试试」。
+  useLayoutEffect(() => {
+    if (!following) return
+    setOwn(null); preserve(undefined); open(null); setSlow(false); touch(false); defer(false)
+  }, [following])
   useEffect(() => {
     if (!running) return
     let id = 0, prev = performance.now()

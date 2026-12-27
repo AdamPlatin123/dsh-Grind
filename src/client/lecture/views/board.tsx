@@ -335,7 +335,12 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
               )}
               {two ? (
                 <div className="dt2-wb-two" style={main ? { gridTemplateColumns: piles.pictures[0] === group.items[0] ? `${drawRoom}px minmax(0, 1fr)` : `minmax(0, 1fr) ${drawRoom}px` } : undefined}>{piles.pictures[0] === group.items[0] ? [pictures, notes] : [notes, pictures]}</div>
-              ) : items(covered ? [covered] : group.items, room)}
+              ) : group.items.some(i => i.kind === 'physics') ? (
+                // 量到宽度前、窄屏和先猜时沿用双栏的图片节点。改排版不卸载实验，也不打乱单栏原有顺序。
+                <div style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>
+                  {items(covered ? [covered] : group.items, room)}
+                </div></div>
+              ) : items(group.items, room)}
             </section>
             )
           })}
