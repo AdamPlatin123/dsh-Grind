@@ -141,7 +141,8 @@ try {
   await until(async () => (await state()).course.plan.by === 'tutor' && (await state()).course.plan.rev === 3, '导师按要求改', signal, 20_000)
   const after = (await state()).lessons
   check('路线：说一句，导师也能改；自己加的那节还在', after.length === 4 && after.every(({ day }) => day !== 2) && after.at(-1).title === '再练十道', after.map(({ title, day }) => `${title} 第 ${day} 天`).join('，'))
-  await sleep(1500)
+  // 导师这一轮还没收工时按钮是灰的，点了不算
+  await until(() => page.eval(() => document.querySelector('[data-dt2-action="confirm-plan"]')?.disabled === false), '导师收工，按钮能点了', signal, 20_000)
   await click('[data-dt2-action="confirm-plan"]')
   await waitFor('[data-dt2-open^="l"]', '可以上课了')
   await shot('07-route')
@@ -264,10 +265,10 @@ try {
   check('选一项：马上就有回应，不用等导师', took < 2000 && (await $('.dt2-wb-instant')).includes('大半时间在干等'), `${took} 毫秒，这之间导师被叫了 ${(await records()).length - calls} 次`)
   await listen().catch(async () => { for (let i = 0; i < 80 && !(await $('[data-dt2-wb-end]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip-ask', 'next-part', 'skip', 'play') } })
   await waitFor('[data-dt2-wb-end]', '第一节讲完')
-  const lines = await page.eval(() => ({ shown: [...window.shownLines], heard: window.heardLines }))
+  const lines = await page.eval(() => ({ shown: [...window.shownLines], heard: window.heardLines, voices: speechSynthesis.getVoices().length }))
   check('字幕：式子写成记号，没有露出 $ 和反斜杠', lines.shown.some((line) => line.startsWith('[式子]') && line.includes('先站在')) && !lines.shown.some((line) => /[$\\]|的平方|逗号/.test(line)), lines.shown.find((line) => line.startsWith('[式子]')))
   check('公式：上标比底下的字小', superscript.size < 0.8, superscript.size.toFixed(2))
-  check('配音：式子念成话', lines.heard.some((line) => line === '曲线是 y 等于 x 的平方减二 x 加 2，先站在 x 等于 3.5 这里。') && !lines.heard.some((line) => /[$\\^]/.test(line)), lines.heard.find((line) => line.includes('曲线是')))
+  check('配音：式子念成话', lines.heard.some((line) => line === '曲线是 y 等于 x 的平方减二 x 加 2，先站在 x 等于 3.5 这里。') && !lines.heard.some((line) => /[$\\^]/.test(line)), lines.heard.find((line) => line.includes('曲线是')) ?? `念了 ${lines.heard.length} 句，浏览器里有 ${lines.voices} 个声音`)
   check('字幕：以前那样用汉字说的数，也换成数字', lines.shown.some((line) => line.includes('手里就有 42 了')) && lines.heard.some((line) => line.includes('四十二了')))
   await until(async () => (await state()).lessons[0].quiz, '小测已经出好', signal, 30_000)
   const guesses = await page.eval(async () => Object.assign({}, ...(await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession)}`)).json()).view.segments.map((s) => s.guesses ?? {})))
