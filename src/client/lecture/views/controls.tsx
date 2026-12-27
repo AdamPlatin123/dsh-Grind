@@ -41,6 +41,8 @@ export interface ControlsProps {
   readonly handStep?: string | undefined
   /** 存下来的文件里没有导师在：不能举手，也不找图。 */
   readonly shared?: boolean
+  /** 只能回看：不能举手，也没有准备好的问话。 */
+  readonly still?: boolean
   /** 外面加进设置面板的一块，放在最前面。一门课里用它换讲法和学法。 */
   readonly tune?: { readonly body: ReactNode } | undefined
 }
@@ -139,7 +141,7 @@ const owing = ({ reply, steps }: Segment): boolean => reply === undefined && ste
 const PURPOSE = /有什么用|有啥用|good for/i
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false, still = shared } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
@@ -216,7 +218,7 @@ export function Controls(props: ControlsProps): ReactNode {
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()} />}
       {/* 说不出该问什么的人，从这几句开口 */}
-      {!shared && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'part-end') && (
+      {!still && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'part-end') && (
         <div className="dt2-wb-wonder" data-dt2-wb-wonder=""><span>{copy.wonder}</span>{wonders.map((text) => <button key={text} type="button" className="dt2-chip" disabled={busy} onClick={() => { if (!asking) player.interrupt(); void ask(text) }}><Line text={text} /></button>)}</div>
       )}
       {asking && question === 'typing' && !circling && (
@@ -239,7 +241,7 @@ export function Controls(props: ControlsProps): ReactNode {
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
             {started && pen && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="circle" title={copy.circleTip} aria-label={copy.circle} onClick={pen.start}><Icon name="circle" /><span className="dt2-wb-hand-label">{copy.circle}</span></button>}
-            {started && !shared && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
+            {started && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
             <Tune {...props} />
           </div>
         </div>

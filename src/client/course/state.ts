@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
-import { localDay, midQuiz } from '../../model/course/types.js'
+import { isAgain, localDay, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView, Told } from '../../model/course/types.js'
 import type { LessonEdit } from '../../model/course/schema.js'
 import { ApiError, post, request } from '../request.js'
@@ -14,7 +14,7 @@ import { basicsOf } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
-export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string }
+export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
 /** `at` 是单元的名字，空的是加在路线最后。 */
 export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
 /** `check`：只考停下来的那几处。 */
@@ -32,6 +32,8 @@ export interface CourseState {
   readonly answers: { readonly batch: string; readonly given: readonly (string | null)[] }
   /** 打开白板时先翻到这一段。 */
   readonly part: string | null
+  /** 在回看以前讲的第几遍；null 是现在这一遍。 */
+  readonly telling: number | null
   /** 带着这句话去白板上问导师。 */
   readonly question: string | null
   /** 这句话是请导师补讲第几个知识点。 */
@@ -54,7 +56,7 @@ export interface CourseState {
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [] }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, part: null, telling: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [] }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -86,12 +88,12 @@ async function run(sessionId: string, task: () => Promise<CourseReply>): Promise
 function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   const open = view?.lessons.find(({ id }) => id === view.course.open)
   const checking = open && (view?.course.checking?.lessonId === open.id || open.check?.done === false)
-  if (open && checking) return { lesson: open.id, tab: 'check' }
+  if (open && checking && !isAgain(open)) return { lesson: open.id, tab: 'check' }
   const answering = open?.quiz?.done === false && (open.taught || midQuiz(open))
-  return open?.started && (!open.done || answering) ? { lesson: open.id, tab: answering ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
+  return open?.started && (!open.done || answering || isAgain(open)) ? { lesson: open.id, tab: answering && !isAgain(open) ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
 }
 /** 「接着上」落在哪一边：小测做到一半就接着做，讲完了去小测，其余回白板。主页和课程页都问这里。 */
-export const tabOf = (lesson: LessonView): Tab => (lesson.kind === 'test' || midQuiz(lesson) || lesson.taught ? 'quiz' : 'board')
+export const tabOf = (lesson: LessonView): Tab => (isAgain(lesson) ? 'board' : lesson.kind === 'test' || midQuiz(lesson) || lesson.taught ? 'quiz' : 'board')
 
 export async function loadCourse(sessionId: string): Promise<void> {
   const going = wanted?.sessionId === sessionId && wanted.to !== 'route'
@@ -179,6 +181,13 @@ export const askSort = (request: string): Promise<boolean> => act('/ask', { requ
 export const confirmPlan = (rev: number): Promise<boolean> => act('/plan/confirm', { rev, today: localDay() })
 export const savePlan = (rev: number, lessons: readonly LessonEdit[]): Promise<boolean> => act('/plan/edit', { rev, lessons })
 export const askPlan = (text: string): Promise<boolean> => { patch({ more: null }); return act('/plan/ask', { request: text }) }
+/** 排课的规则改过了，没上的课还是照旧。 */
+export const keepPlan = (): Promise<boolean> => act('/plan/keep')
+/** 提前备好的开头是升级以前写的：请导师重写。学习者没点什么，按钮不用跟着变灰，没成也不用说。 */
+export async function freshen(): Promise<void> {
+  const { sessionId } = state
+  if (sessionId !== null) await run(sessionId, () => post<CourseReply>('/freshen', { sessionId }, 'course')).catch(() => undefined)
+}
 export const openMore = (at: string | null): void => patch({ more: at === null ? null : { at }, error: null })
 /** 想多学一点。原来有哪几节先记下来，等导师加好了，指给学习者看新的在哪。 */
 export async function askMore(at: string, text: string): Promise<void> {
@@ -195,12 +204,18 @@ export const showRoute = (): void => patch({ lesson: null, error: null, question
 export const showNotes = (): void => patch({ lesson: null, error: null, notes: true, piles: false })
 export const pickStop = (picked: string): void => patch({ picked })
 export const showList = (listed: boolean): void => patch({ listed })
-export const showTab = (tab: Tab): void => patch({ tab, error: null })
+export const showTab = (tab: Tab): void => patch({ tab, error: null, telling: null })
 /** 开一节课或回看。上过的停在白板上；只有题的停在题上。 */
-export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null): Promise<void> {
+export async function openLesson(lesson: LessonView, tab: Tab = 'board', part: string | null = null, telling: number | null = null): Promise<void> {
   // 上的就是该上的那一节，上完回来课程页自己指到下一节；回看别的，回来还停在那一站
   const picked = lesson.id === state.reply?.view?.next ? null : lesson.id
-  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, piles: false, picked, lesson: lesson.id, part, tab: lesson.kind === 'test' ? 'quiz' : tab })
+  if (await act('/lesson', { lessonId: lesson.id })) patch({ notes: false, piles: false, picked, lesson: lesson.id, part, telling, tab: lesson.kind === 'test' ? 'quiz' : tab })
+}
+/** 从头重讲一节，`want` 是想怎么听。没叫到导师就什么都没变，返回 false。 */
+export async function teachAgain(lesson: LessonView, want?: string): Promise<boolean> {
+  if (!(await act('/lesson/again', { lessonId: lesson.id, ...(want ? { want } : {}) })) || state.reply?.prompted === false) return false
+  patch({ notes: false, piles: false, picked: lesson.id, lesson: lesson.id, part: null, telling: null, question: null, point: null, tab: 'board' })
+  return true
 }
 export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', { lessonId })
 /** 只考停下来的那几处。上次没答完的就接着答。 */
@@ -210,7 +225,7 @@ export const answerQuiz = (lessonId: string, no: number, index: number, choice: 
 
 /** 去白板上问这一题；没有白板的测试就在对话里问，返回 false。 */
 export async function askAbout(lesson: LessonView, text: string): Promise<'board' | 'chat' | null> {
-  if (lesson.kind === 'lesson' && lesson.at) { patch({ tab: 'board', question: text, point: null }); return 'board' }
+  if (lesson.kind === 'lesson' && lesson.at) { patch({ tab: 'board', telling: null, question: text, point: null }); return 'board' }
   return await act('/ask', { request: text }) ? 'chat' : null
 }
 /** 整节放完了，有一点找不到在哪讲的：打开白板，请导师当场补讲，讲完还停在这一节。 */

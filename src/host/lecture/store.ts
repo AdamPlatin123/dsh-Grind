@@ -11,6 +11,8 @@ import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
+import { bestOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
+import { LESSON_RULES } from '../../model/rules.js'
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
@@ -66,13 +68,22 @@ export class LectureStore {
     return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.domain.table('segments'), from, to) }))
   }
 
-  view(sessionId: string): LectureView | undefined {
+  #all(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
     if (!lecture) return undefined
     const segments: Segment[] = []
     for (const [, segment] of this.domain.table('segments').entries()) if (segment.sessionId === sessionId) segments.push(segment)
     return { lecture, segments: segments.sort((a, b) => a.seq - b.seq) }
   }
+  /** 已经用到的最后一个段号。以前几遍的、换掉不用的都算，新的一段不会盖住旧的。 */
+  #last(sessionId: string): number { return this.#all(sessionId)?.segments.at(-1)?.seq ?? 0 }
+
+  /** 讲过的每一遍，最后一个是现在这一遍。 */
+  tellings(sessionId: string): LectureView[] { const all = this.#all(sessionId); return all ? tellingsOf(all) : [] }
+  /** 现在这一遍；写了 `no` 就是第几遍。 */
+  view(sessionId: string, no?: number): LectureView | undefined { return this.tellings(sessionId).at(no === undefined ? -1 : no - 1) }
+  /** 听完了的最近一遍。 */
+  best(sessionId: string): LectureView | undefined { return bestOf(this.tellings(sessionId)) }
 
   need(sessionId: string): LectureView {
     const view = this.view(sessionId)
@@ -85,7 +96,7 @@ export class LectureStore {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new LectureError('conflict', 'this conversation already has a lecture')
       const lecture: Lecture = {
-        v: 1, sessionId: input.sessionId, topic: input.topic, locale: input.locale, createdAt: new Date().toISOString(),
+        v: 1, sessionId: input.sessionId, topic: input.topic, locale: input.locale, rules: LESSON_RULES, createdAt: new Date().toISOString(),
         ...(input.background ? { background: input.background } : {}), ...(input.early ? { early: true } : {}),
       }
       await this.domain.table('lectures').put(input.sessionId, lecture)
@@ -96,6 +107,24 @@ export class LectureStore {
   /** 学习者打开了提前备的那一节：从现在起算开课。 */
   opened(sessionId: string, topic: string): Promise<LectureView> { return this.#patchLecture(sessionId, { early: undefined, topic, createdAt: new Date().toISOString() }) }
 
+  /** 从头重讲。以前那一遍留着，随时能回看。返回改之前的记录，没叫到导师时放得回去。 */
+  again(sessionId: string, want?: string): Promise<Lecture> {
+    return this.#replace(sessionId, (lecture) => startedAgain(lecture, this.#last(sessionId), LESSON_RULES, want))
+  }
+  /** 提前备的开头还没人听过，讲课的规则已经改了：旧的不用了，请导师重写。 */
+  renew(sessionId: string): Promise<Lecture> {
+    return this.#replace(sessionId, (lecture) => ({ ...lecture, from: this.#last(sessionId) + 1, rules: LESSON_RULES }))
+  }
+  #replace(sessionId: string, change: (lecture: Lecture) => Lecture): Promise<Lecture> {
+    return this.#write(async () => {
+      const { lecture } = this.need(sessionId)
+      await this.domain.table('lectures').put(sessionId, change(lecture))
+      return lecture
+    })
+  }
+  /** 没叫到导师：记录放回原来的样子。 */
+  restore(lecture: Lecture): Promise<void> { return this.#write(async () => { await this.domain.table('lectures').put(lecture.sessionId, lecture) }) }
+
   addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & { steps: Step[]; last: boolean; replan: boolean }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
@@ -103,7 +132,7 @@ export class LectureStore {
       // 推倒重排只作废还没开讲的课，讲过的留在板上
       const discarded = input.replan ? progressOf(before).ahead : []
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
-      const seq = (before.segments.at(-1)?.seq ?? 0) + 1
+      const seq = this.#last(sessionId) + 1
       const { asked, question, point } = input.kind === 'answer' ? before.lecture : {}
       // 补讲的是第几个知识点，由程序记着，不靠导师再标一遍
       const covers = [...new Set([...(input.covers ?? []), ...(point ? [point] : [])])]
@@ -157,9 +186,9 @@ export class LectureStore {
 
   /** 学习者自己讲了一遍。上一遍导师还没听完，就当是重讲，换成这一遍。 */
   tell(sessionId: string, lines: ToldLine[]): Promise<LectureView> {
-    return this.#patchRetells(sessionId, (retells) => {
+    return this.#patchRetells(sessionId, (retells, before) => {
       const last = retells.at(-1)
-      const next: Retell = { no: last ? last.no + (last.back ? 1 : 0) : 1, lines, toldAt: new Date().toISOString() }
+      const next: Retell = { no: last ? last.no + (last.back ? 1 : 0) : before + 1, lines, toldAt: new Date().toISOString() }
       return [...(last && !last.back ? retells.slice(0, -1) : retells), next].slice(-KEEP_ROUNDS)
     })
   }
@@ -170,10 +199,12 @@ export class LectureStore {
       return retells.map((one) => (one.no === no ? { ...one, back } : one))
     })
   }
-  #patchRetells(sessionId: string, change: (retells: Retell[]) => Retell[]): Promise<LectureView> {
+  /** `before`：这节课重讲以前，已经自己讲过几遍。编号接着往下编。 */
+  #patchRetells(sessionId: string, change: (retells: Retell[], before: number) => Retell[]): Promise<LectureView> {
     return this.#write(async () => {
       const { lecture } = this.need(sessionId)
-      await this.domain.table('lectures').put(sessionId, { ...lecture, retells: change(lecture.retells ?? []) })
+      const before = Math.max(0, ...(lecture.past ?? []).flatMap(({ retells = [] }) => retells.map(({ no }) => no)))
+      await this.domain.table('lectures').put(sessionId, { ...lecture, retells: change(lecture.retells ?? [], before) })
       return this.need(sessionId)
     })
   }

@@ -108,7 +108,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
           {lesson.sheet && <article className="dt2-notes-sheet" key={String(covered)} style={{ fontFamily: familyOf(font) }}><SheetView sheet={lesson.sheet} cover={cover} /></article>}
           <div className="dt2-slips" style={{ fontFamily: familyOf(font) }}>
             {/* 挡住和打开时重新画，刚才点开的不留着 */}
-            {lesson.slips.map((slip, at) => <SlipCard key={`${at}:${covered}`} slip={slip} cover={cover} onListen={() => { const target = lessonOf(lesson.id); if (target) void openLesson(target, 'board', slip.part) }} />)}
+            {lesson.slips.map((slip, at) => <SlipCard key={`${at}:${covered}`} slip={slip} cover={cover} onListen={() => { const target = lessonOf(lesson.id); if (target) void openLesson(target, 'board', slip.part, lesson.heardIn ?? null) }} />)}
             {lesson.own && (
               <article className="dt2-slip" data-kind="own" data-dt2-slip-own="">
                 <header><b>{copy.ownWords}</b></header>

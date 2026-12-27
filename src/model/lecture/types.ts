@@ -243,8 +243,20 @@ export interface Lecture {
   early?: boolean | undefined
   /** 学习者自己讲过的几遍，最新的在最后。 */
   retells?: Retell[] | undefined
+  /** 写这一遍时，讲课规则是第几版（`model/rules.ts`）。 */
+  rules?: number | undefined
+  /** 现在这一遍从第几段（`seq`）算起。重讲过，或者提前备的开头重写过才有。 */
+  from?: number | undefined
+  /** 请导师重讲时，学习者说想怎么听。 */
+  want?: string | undefined
+  /** 以前讲过的几遍，旧的在前。 */
+  past?: Telling[] | undefined
   createdAt: string
 }
+/** 想怎么重讲，最多写这么长。 */
+export const WANT_MAX = 300
+/** 以前讲过的一遍：管哪几段，当时听到哪、讲回来过什么。 */
+export interface Telling extends Pick<Lecture, 'cursor' | 'finishedAt' | 'heardTo' | 'retells' | 'rules' | 'want' | 'createdAt'> { from: number; to: number }
 
 export interface LectureView { lecture: Lecture; segments: Segment[] }
 export const stepKey = (segmentId: string, step: number): string => `${segmentId}:${step}`

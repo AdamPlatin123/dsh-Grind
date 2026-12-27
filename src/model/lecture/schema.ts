@@ -6,8 +6,8 @@ import { PICK } from './types.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
-import { LESSON_KINDS } from './types.js'
-import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment, Step, ToldLine } from './types.js'
+import { LESSON_KINDS, WANT_MAX } from './types.js'
+import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment, Step, Telling, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
@@ -157,10 +157,15 @@ const RetellSchema: z.ZodType<Retell> = z.object({
   }).optional(),
 })
 
+const TellingSchema: z.ZodType<Telling> = z.object({
+  from: z.number().int().positive(), to: z.number().int().nonnegative(), cursor: CursorSchema.optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(),
+  retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), rules: z.number().int().optional(), want: z.string().max(WANT_MAX).optional(), createdAt: z.string(),
+})
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
   locale: LocaleSchema, cursor: CursorSchema.optional(), rate: z.number().positive().optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(),
   early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
+  rules: z.number().int().optional(), from: z.number().int().positive().optional(), want: z.string().max(WANT_MAX).optional(), past: z.array(TellingSchema).optional(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),

@@ -113,7 +113,7 @@ export function decideCourse(messages, seq) {
   if (test) return tool('course_quiz', quiz(test, 1))
   if (/Call whiteboard_teach (again )?now/.test(next)) {
     // 两段课轮着用；同一块白板上编号不能重
-    const part = /- s1 \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? LESSON[1] : LESSON[0]
+    const part = /- s\d+ \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? LESSON[1] : LESSON[0]
     return tool('whiteboard_teach', { ...gap(state, part, part === LESSON[0] ? [1] : [2]), lesson: open })
   }
   return { kind: 'text', text: '好了，去白板上看吧。' }

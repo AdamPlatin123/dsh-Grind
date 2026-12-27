@@ -16,6 +16,7 @@ import type { CourseBook } from '../../model/book/types.js'
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
 import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
+import { ROUTE_RULES } from '../../model/rules.js'
 
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
@@ -77,7 +78,7 @@ function checkTopics(exam: CourseExam | undefined, lessons: PlanArgs['lessons'],
 
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
-  constructor(private readonly domain: Domain<typeof domainDef>, private readonly lectures: { view(id: string): LectureView | undefined } | undefined) {}
+  constructor(private readonly domain: Domain<typeof domainDef>, private readonly lectures: { tellings(id: string): LectureView[] } | undefined) {}
 
   close(): Promise<void> { return this.domain.close() }
 
@@ -108,7 +109,10 @@ export class CourseStore {
 
   view(sessionId: string): CourseView | undefined {
     const course = this.domain.table('courses').get(sessionId)
-    return course && courseView({ course, quizzes: this.quizzes(sessionId), lectureOf: (id) => this.lectures?.view(lessonKey(sessionId, id)) })
+    if (!course) return undefined
+    const found = new Map<string, LectureView[]>()
+    const tellings = (id: string): LectureView[] => { const all = found.get(id) ?? this.lectures?.tellings(lessonKey(sessionId, id)) ?? []; found.set(id, all); return all }
+    return courseView({ course, quizzes: this.quizzes(sessionId), lectureOf: (id) => tellings(id).at(-1), pastOf: (id) => tellings(id).slice(0, -1) })
   }
   need(sessionId: string): CourseView {
     const view = this.view(sessionId)
@@ -224,12 +228,19 @@ export class CourseStore {
       if (adding) {
         const route = addLessons(course.plan!.lessons, started, lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson })), { after, insteadOf }, course.kind === 'review')
         if (typeof route === 'string') throw new CourseError('invalid-input', route)
-        return { plan: { rev, note, lessons: route, by: 'tutor' }, lastLesson: last }
+        return { plan: { rev, note, lessons: route, by: 'tutor', rules: course.plan!.rules }, lastLesson: last }
       }
       // 新课排在上过的课后面，日子也不会跑到前面去
       const floor = Math.max(1, ...kept.map(({ day }) => day))
       const added = inOrder(lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson, day: Math.max(floor, lesson.day) })))
-      return { plan: { rev, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor' }, lastLesson: last }
+      return { plan: { rev, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor', rules: ROUTE_RULES }, lastLesson: last }
+    })
+  }
+  /** 排课的规则改过了，学习者说没上的课不用重排：以后不再问。 */
+  keepPlan(sessionId: string): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course }) => {
+      if (!course.plan) throw new CourseError('conflict', 'there is no route yet')
+      return { plan: { ...course.plan, rules: ROUTE_RULES } }
     })
   }
 
@@ -259,12 +270,13 @@ export class CourseStore {
     })
   }
 
-  open(sessionId: string, lessonId: string): Promise<CourseView> {
+  /** `again`：从头重讲，刚才说要考的那几处也先放下。 */
+  open(sessionId: string, lessonId: string, again = false): Promise<CourseView> {
     this.needLesson(sessionId, lessonId)
     return this.#patch(sessionId, ({ course }) => {
       if (course.confirmedAt === undefined) throw new CourseError('conflict', 'confirm the route first')
       // 去上别的课了，刚才说要考的那几处就先放下
-      return { open: lessonId, ...(course.checking && course.checking.lessonId !== lessonId ? { checking: undefined } : {}) }
+      return { open: lessonId, ...(course.checking && (again || course.checking.lessonId !== lessonId) ? { checking: undefined } : {}) }
     })
   }
 

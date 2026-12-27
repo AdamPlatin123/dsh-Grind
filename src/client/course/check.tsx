@@ -21,7 +21,7 @@ function Place({ pause }: { readonly pause: PauseView }): ReactNode {
 }
 
 /** 去白板上看这一处。猜偏的和圈过的停在那样东西上，打字问的停在回答那里。 */
-export const lookAt = (lesson: LessonView, { kind, at, answer }: PauseView): void => { void openLesson(lesson, 'board', (kind === 'ask' ? answer?.id : at) ?? null) }
+export const lookAt = (lesson: LessonView, { kind, at, answer, telling }: PauseView): void => { void openLesson(lesson, 'board', (kind === 'ask' ? answer?.id : at) ?? null, telling ?? null) }
 
 function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readonly check: QuizView; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
@@ -47,7 +47,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
           {quizDone
             ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={showRoute}>{copy.toRoute}</button>
             : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="to-quiz" onClick={() => showTab('quiz')}>{midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz}</button>}
-          {right < places.length && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="check-again" disabled={busy} onClick={() => { void startCheck(lesson.id) }}>{copy.checkRest}</button>}
+          {places.some((place) => !place.right && place.pause.telling === undefined) && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="check-again" disabled={busy} onClick={() => { void startCheck(lesson.id) }}>{copy.checkRest}</button>}
           <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-lg" onClick={() => showTab('board')}>{copy.toBoard}</button>
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}

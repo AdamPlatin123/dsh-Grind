@@ -36,7 +36,7 @@ export interface EndProps {
   /** 从头再听一遍。 */
   readonly onReplay?: (() => void) | undefined
   /** 一门课里的一节，讲完有自己的说法和去处。 */
-  readonly end?: { readonly title: string; readonly facts: (parts: number, answers: number) => string; readonly main: string; readonly home: string } | undefined
+  readonly end?: { readonly title: string; readonly facts: (parts: number, answers: number) => string; readonly main: string; readonly home: string; /** 课后笔记收没收进小抄。回看以前那一遍时，小抄里已经是新的了。 */ readonly kept?: boolean } | undefined
   /** 试听课的结尾：只有一个按钮，去说自己的主题，或者回去等导师备课。 */
   readonly sample?: 'home' | 'study' | undefined
   /** 能存成文件的那一堂课。 */
@@ -83,7 +83,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
         {onReplay && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="replay" onClick={onReplay}><Icon name="refresh" size={16} />{copy.replay}</button>}
         {onHome && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-lg" onClick={onHome}>{end?.home ?? copy.toHome}</button>}
       </div>
-      {sheet && <LessonNote sheet={sheet} inCourse={end !== undefined} />}
+      {sheet && <LessonNote sheet={sheet} inCourse={end !== undefined && end.kept !== false} />}
       {!tell && retell && <RetellOffer side={retell} />}
       {paused}
       {share && <ShareButton {...share} />}

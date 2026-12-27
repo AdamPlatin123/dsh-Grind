@@ -28,6 +28,8 @@ export interface HttpDeps {
 }
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
+/** 不写就是现在这一遍。 */
+const Look = Session.extend({ telling: z.coerce.number().int().positive().optional() })
 const Start = Session.extend({ topic: z.string().trim().min(1).max(300), background: z.string().trim().max(500).optional(), locale: LocaleSchema })
 const SetCursor = Session.extend({ cursor: CursorSchema, rate: z.number().min(0.25).max(4).optional() })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
@@ -122,7 +124,7 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
       const onBoard = lines.map(({ text, circled, spoken }) => ({ text, ...(circled && stepAt(before, circled.at) ? { circled } : {}), ...(spoken ? { spoken } : {}) }))
       const view = await store.tell(sessionId, onBoard)
       onStudied?.('answers')
-      const again = (view.lecture.retells?.at(-1)?.no ?? 1) > 1
+      const again = (view.lecture.retells?.length ?? 1) > 1
       const aloud = onBoard.some(({ spoken }) => spoken)
       answer(res, view, wake(sessionId, [
         again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
@@ -143,7 +145,10 @@ export function createHandler({ store, wake, running, teaching = () => true, onS
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : url.pathname
     try {
-      if (path === '/state' && req.method === 'GET') return answer(res, store.view(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId))
+      if (path === '/state' && req.method === 'GET') {
+        const { sessionId, telling } = Look.parse({ sessionId: url.searchParams.get('sessionId'), telling: url.searchParams.get('telling') ?? undefined })
+        return answer(res, store.view(sessionId, telling))
+      }
       const route = Object.hasOwn(routes, path) ? routes[path] : undefined
       if (!route) return send(res, 404, { ok: false, error: { code: 'not-found', message: 'no such route' } })
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use POST' } })

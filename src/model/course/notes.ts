@@ -25,6 +25,8 @@ export interface MissedQuestion { readonly question: string; readonly answer: st
 export interface LessonNotes {
   readonly id: string
   readonly no: number
+  /** 记的是以前讲的第几遍。就是现在这一遍时不写。 */
+  readonly heardIn?: number
   readonly title: string
   readonly en?: string
   readonly unit?: string
@@ -77,7 +79,7 @@ export function notesOf(view: CourseView, lectureOf: (lessonId: string) => Lectu
     const told = lecture && lastHeard(lecture.lecture)
     const own = told?.lines.map(({ text }, line) => piecesOf(text, told.back.marks.filter((mark) => mark.line === line + 1)))
     if (slips.length + pauses.length + missed.length === 0 && !own && !sheet) return []
-    return [{ id: lesson.id, no: i + 1, title: lesson.title, ...(lesson.en ? { en: lesson.en } : {}), ...(lesson.unit ? { unit: lesson.unit } : {}), ...(sheet ? { sheet } : {}), slips, ...(own ? { own } : {}), pauses, missed }]
+    return [{ id: lesson.id, no: i + 1, ...(lesson.heardIn ? { heardIn: lesson.heardIn } : {}), title: lesson.title, ...(lesson.en ? { en: lesson.en } : {}), ...(lesson.unit ? { unit: lesson.unit } : {}), ...(sheet ? { sheet } : {}), slips, ...(own ? { own } : {}), pauses, missed }]
   })
 }
 

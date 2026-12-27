@@ -93,7 +93,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional() })).min(1),
     answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),
   })),
-  plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']) }).optional(),
+  plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']), rules: z.number().int().optional() }).optional(),
   confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(),
   checking: z.object({ lessonId: LessonId, pauses: z.array(PauseId).min(1) }).optional(),
 })

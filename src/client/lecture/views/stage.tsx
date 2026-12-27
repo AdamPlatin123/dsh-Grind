@@ -109,9 +109,12 @@ export interface StageProps {
   readonly points?: readonly string[] | undefined
   /** 这就是存下来的那个文件：没有导师在，不能举手，也不找图。 */
   readonly shared?: boolean
+  /** 重讲以前的那一遍：只能回看。 */
+  readonly past?: boolean
 }
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, shared = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, shared = false, past = false }: StageProps): ReactNode {
+  const still = shared || past
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
@@ -312,7 +315,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay}>
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={shared || sample ? undefined : (text) => askFor(text)}
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
@@ -320,10 +323,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         onSound={toggleSound}
         // 「讲深一点」是听懂了才问的，不算没懂的地方
         onAsk={(text) => send(text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
-        lost={blank} onRedraw={shared || sample ? undefined : () => askFor(copy.redrawAsk)}
-        pen={shared ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
+        lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
+        pen={still ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared} tune={tune}
+        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune}
       />}
     </div>
   )

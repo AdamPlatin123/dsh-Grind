@@ -10,13 +10,15 @@ import { mergeSpans, within } from '../book/types.js'
 import type { Chapter, CourseBook } from '../book/types.js'
 import { listenHint, nextHint, progressOf, stateSummary, summarizeLecture } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
+import { bestOf } from '../lecture/tellings.js'
 import { isLearnWay, isTeachWay } from '../lecture/types.js'
 import type { LectureView } from '../lecture/types.js'
+import { isDated } from '../rules.js'
 import { leftLine, standsOn, taughtNames } from './carry.js'
 import type { Heard, Left } from './carry.js'
 import { readerLines } from './reading.js'
 import { MAX_ROUNDS } from './schema.js'
-import { dayDate, dayNumber, isNewcomer, localDay, pointParts, waysOf } from './types.js'
+import { dayDate, dayNumber, isAgain, isNewcomer, localDay, pointParts, waysOf } from './types.js'
 import type { Course, CoursePhase, CourseView, LessonView, PauseView, PlanLesson, PointView, Quiz, QuizItem, QuizView } from './types.js'
 import { unitsOf } from './units.js'
 
@@ -34,7 +36,10 @@ export function quizView(quiz: Quiz): QuizView {
 export interface CourseFacts {
   readonly course: Course
   readonly quizzes: readonly Quiz[]
+  /** 现在这一遍。 */
   readonly lectureOf: (lessonId: string) => LectureView | undefined
+  /** 重讲以前的那几遍，旧的在前。 */
+  readonly pastOf?: ((lessonId: string) => readonly LectureView[]) | undefined
 }
 
 /**
@@ -77,24 +82,33 @@ function pausesFor(lecture: LectureView | undefined, checks: readonly Quiz[]): P
   })
 }
 
-export function courseView({ course, quizzes, lectureOf }: CourseFacts): CourseView {
+export function courseView({ course, quizzes, lectureOf, pastOf }: CourseFacts): CourseView {
   const lessons = (course.plan?.lessons ?? []).map((lesson): LessonView => {
     // 提前备着的，学习者还没打开过，不算开始
     const found = lectureOf(lesson.id)
     const lecture = found?.lecture.early ? undefined : found
     const heard = lecture && summarizeLecture(lecture)
+    // 重讲过的：听完了的最近一遍算数，新的一遍没听完也不退回去
+    const past = lecture ? pastOf?.(lesson.id) ?? [] : []
+    const tellings = lecture ? [...past, lecture] : []
+    const best = bestOf(tellings)
     const mine = quizzes.filter(({ lessonId }) => lessonId === lesson.id).sort((a, b) => a.no - b.no)
-    const taught = heard?.finished === true
+    const taught = best !== undefined && summarizeLecture(best).finished
     // 测过一次就算测过；又要了一份新的还没做，也不退回去
     const [checks, own] = [mine.filter(isCheck), mine.filter((quiz) => !isCheck(quiz))]
     const tested = own.some(({ questions, answers }) => answers.length >= questions.length)
     const [latest, check] = [own.at(-1), checks.at(-1)]
     // 考试没有白板，做完卷子那天算上过
-    const finishedAt = lesson.kind === 'test' ? own.findLast((quiz) => quiz.answeredAt !== undefined)?.answeredAt : taught ? lecture?.lecture.finishedAt : undefined
+    const finishedAt = lesson.kind === 'test' ? own.findLast((quiz) => quiz.answeredAt !== undefined)?.answeredAt : taught ? best.lecture.finishedAt : undefined
     return {
-      ...lesson, marks: marksOf(lesson, taught, lecture, mine), taught, started: lecture !== undefined || mine.length > 0,
+      ...lesson, marks: marksOf(lesson, taught, best, mine), taught, started: lecture !== undefined || mine.length > 0,
       ...(heard?.at ? { at: heard.at } : {}), ...(finishedAt ? { on: localDay(new Date(finishedAt)) } : {}), ...(latest ? { quiz: quizView(latest) } : {}),
-      pauses: pausesFor(lecture, checks), ...(check ? { check: quizView(check) } : {}),
+      pauses: tellings.flatMap((telling, i) => pausesFor(telling, checks).map((pause) => (telling === lecture ? pause : { ...pause, telling: i + 1 }))), ...(check ? { check: quizView(check) } : {}),
+      ...(lecture && heard && past.length > 0 ? {
+        again: { no: tellings.length, over: heard.finished, ...(lecture.lecture.want ? { want: lecture.lecture.want } : {}) },
+        past: past.map(({ lecture: { finishedAt: over, createdAt } }, i) => ({ no: i + 1, on: localDay(new Date(over ?? createdAt)) })),
+      } : {}),
+      ...(best && best !== lecture ? { heardIn: tellings.indexOf(best) + 1 } : {}), ...(best?.lecture.cursor && isDated(best.lecture) ? { dated: true } : {}),
       done: lesson.kind === 'test' ? tested : taught && tested,
     }
   })
@@ -137,6 +151,8 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
   if (course.checking?.lessonId === open.id) return `The learner asked to be tested on the numbered places where they paused in lesson ${open.id}. Call course_quiz now for lesson ${open.id} with questions about those places only: one each, or two when there is only one place. Write the number of the place in "place" on every question. Then stop.`
   if (open.kind === 'test') return change + (open.quiz ? idle('stop and wait.') : `call course_quiz now for lesson ${open.id}.`)
   if (!lecture) return `${change}stop and wait.`
+  // 刚说要重讲：他说的「多铺垫几步」是说这一节怎么讲，不是要改路线、加课
+  if (isAgain(open) && lecture.segments.length === 0) return nextHint(lecture)
   const { complete, owed } = progressOf(lecture)
   if (complete && !owed) return change + (open.quiz ? idle('stop now. The lesson and its quiz are ready.') : `call course_quiz now for lesson ${open.id}, so it is ready when the lesson ends.`)
   return change + nextHint(lecture)
@@ -205,7 +221,7 @@ const wrongLine = ({ question, options, chosen, right }: QuizItem): string =>
 function lessonLine(lesson: LessonView, startOn: string | undefined, settled: Settled, far = false, names = '', apart = false): string {
   const { id, kind, title, en, ask, goal, points, minutes, day, quiz, pauses } = lesson
   const from = `${lesson.pages ? `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}` : ''}${lesson.exam?.length ? `; topics ${lesson.exam.join(', ')}` : ''}`
-  const state = lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started'
+  const state = (lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started') + (isAgain(lesson) ? ', being taught again now' : '')
   const open = wrongIn(lesson, settled)
   const since = quiz ? quiz.answered - quiz.correct - open.length : 0
   // 正在备课时，错题另外收在一处，这里就不再写一遍
@@ -241,7 +257,8 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const heard = lessons.flatMap((lesson): Heard[] => { const left = lesson.taught ? leftOf(lesson) : undefined; return left ? [{ lesson, left }] : [] })
   const namesOf = (id: string): string => { const one = heard.find(({ lesson }) => lesson.id === id); return one ? taughtNames(one.left) : '' }
   const [ways, coming] = [waysOf(course), lessons.find(({ id }) => id === ahead)]
-  const next = coming ?? (open?.kind === 'lesson' && !open.taught ? open : undefined)
+  const again = open?.kind === 'lesson' && isAgain(open) ? open : undefined
+  const next = coming ?? (open?.kind === 'lesson' && !open.taught ? open : again)
   // 错题散在几十节课里，看不出是同一个误会：备课时收到一处
   const wrong = next ? lessons.flatMap((lesson) => wrongIn(lesson, settled).map((item) => `- ${lesson.id} ${wrongLine(item)}`)) : []
   const lines = [
@@ -267,16 +284,27 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   if (coming) lines.push(`Lesson to prepare ahead: ${lessonBrief(coming)}`)
   // 提前备的这一段，常常要过几天才打开：备的时候还没隔几天，得先说好
   if (coming && last && coming.day > last.day) lines.push(`They open ${coming.id} on a later day than ${last.id}, so begin it the way a lesson begins after a break of a day or more.`)
-  const before = next ? heard.filter(({ lesson }) => lesson.id !== next.id) : []
+  // 重讲前面的一节时，后面上过的不能拿来当底子
+  const before = next ? heard.filter(({ lesson }) => (next === again ? lessons.indexOf(lesson) < lessons.indexOf(next) : lesson.id !== next.id)) : []
   if (next && before.length > 0) lines.push(`Earlier lessons that ${next.id} most likely stands on, and what is on the learner's notes from them:`, ...standsOn(next, before).map(leftLine))
   if (wrong.length > 0) lines.push('Still wrong in quizzes, oldest first (is one wrong idea behind several of them, and does this lesson need it?):', ...wrong.slice(-WRONG))
+  const dated = next ? lessons.flatMap(({ id, dated: old }) => (old ? [id] : [])) : []
+  if (dated.length > 0) lines.push(`Taught before these rules were last changed: ${dated.length > 6 ? `${dated[0]} to ${dated.at(-1)}, ${dated.length} lessons` : dated.join(', ')}. What they established still holds. The way they were written does not: if you see them earlier in this conversation, do not copy their tone, pace or layout.`)
   if (!open || phase === 'draft') return [...lines, `Next: ${hint}`].join('\n')
   lines.push(`Open lesson: ${lessonBrief(open)}`)
+  if (again?.again) {
+    const last = heard.find(({ lesson }) => lesson.id === again.id)
+    lines.push(`They asked you to teach ${again.id} again from the start; this is time number ${again.again.no}.${again.again.want ? ` How they want it this time: ${JSON.stringify(again.again.want)}.` : ''} Nothing from last time is on the board.`, ...(last ? [`What it was last time: ${leftLine(last).slice(2)}`] : []))
+  }
   const parts = lecture?.segments.filter(({ kind, dropped, covers }) => (kind === 'lesson' || covers !== undefined) && !dropped) ?? []
   const left = open.points.flatMap((_, i) => (parts.some(({ covers }) => covers?.includes(i + 1)) ? [] : [i + 1]))
   if (open.kind === 'lesson' && parts.length > 0 && left.length > 0) lines.push(`Points no part covers yet: ${left.join(', ')}`)
   const testing = course.checking?.lessonId === open.id ? course.checking.pauses.flatMap((id) => open.pauses.find((pause) => pause.id === id) ?? []) : undefined
   if (testing) lines.push('Places to test, by number:', ...testing.map((pause, i) => `${i + 1}) ${placeLine(pause)}`))
-  else if (open.pauses.length > 0) lines.push('Where the learner paused in this lesson:', ...open.pauses.map((pause) => `- ${placeLine(pause)}`))
+  else {
+    const [now, earlier] = [open.pauses.filter(({ telling }) => telling === undefined), open.pauses.filter(({ telling }) => telling !== undefined)]
+    if (now.length > 0) lines.push('Where the learner paused in this lesson:', ...now.map((pause) => `- ${placeLine(pause)}`))
+    if (again && earlier.length > 0) lines.push('Where they paused when you taught it before (step numbers are of that board):', ...earlier.map((pause) => `- ${placeLine(pause)}`))
+  }
   return lecture ? `${lines.join('\n')}\n\n${stateSummary(lecture, hint)}` : [...lines, `Next: ${hint}`].join('\n')
 }

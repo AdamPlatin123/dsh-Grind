@@ -55,7 +55,7 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       const view = id === undefined ? undefined : store.view(id)
-      return id !== undefined && view ? courseSummary(view, openLecture(store, lectures, id), localDay(), aheadOf(store, lectures, id), (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.view(lessonKey(id, lesson.id)), lesson.points)) : ''
+      return id !== undefined && view ? courseSummary(view, openLecture(store, lectures, id), localDay(), aheadOf(store, lectures, id), (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points)) : ''
     },
   })
   return () => { disposeContext(); disposeSection() }

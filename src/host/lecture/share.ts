@@ -117,4 +117,4 @@ export function createShareHandler(store: Pick<LectureStore, 'view'>, pictures: 
   })
 }
 export const registerShareHttp = (server: WebServerLike, store: LectureStore, pictures: Pictures): (() => void) =>
-  server.register({ kind: 'prefix', path: SHARE_PREFIX, auth: 'required', handler: createShareHandler(store, pictures) })
+  server.register({ kind: 'prefix', path: SHARE_PREFIX, auth: 'required', handler: createShareHandler({ view: (key) => store.best(key) }, pictures) })

@@ -43,6 +43,13 @@ export const COURSE_STYLES = `
 @container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }
 .dt2-route-note b { display: block; margin-bottom: 4px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+/* 路线是照旧办法排的，问一句要不要重排 */
+.dt2-old-route { padding: 14px 16px; border: 1.5px dashed var(--dt2-faint); border-radius: 18px; } .dt2-old-route > p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; }
+/* 从头重讲 */
+.dt2-again { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); animation: dt2-unfold 260ms var(--dt2-out); } .dt2-again > p { margin: 0; font-size: 14px; line-height: 1.6; }
+.dt2-again > p:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .dt2-again .dt2-more-ways > .dt2-chip { background: var(--dt2-hover); box-shadow: none; }
+.dt2-lesson-past { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13px; }
+.dt2-past-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 8px 18px; border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1)); color: var(--dt2-muted); font-size: 13px; }
 /* 讲法和学法：平时只写着现在选的，点开才换 */
 .dt2-route-ways { padding: 8px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-route-ways > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }

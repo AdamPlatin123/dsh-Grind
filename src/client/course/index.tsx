@@ -5,9 +5,12 @@ import { useEffect, useMemo } from 'react'
 import { lessonKey, midQuiz, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { httpApi } from '../lecture/api.js'
+import { pastApi } from '../lecture/local-api.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
+import { Icon } from '../ui/icons.js'
+import { dayText } from './again.js'
 import { Check } from './check.js'
 import { Notes } from './notes.js'
 import { Piles } from './piles.js'
@@ -17,6 +20,7 @@ import { Setup } from './setup.js'
 import { declineCheck, loadCourse, questionSent, showRoute, showTab, startCheck, useCourse } from './state.js'
 import { COURSE_STYLES } from './styles.js'
 import { useCourseText } from './text.js'
+import { useLocale } from '../text.js'
 import { Ways } from './ways.js'
 
 export interface CourseBoardProps {
@@ -30,19 +34,39 @@ export interface CourseBoardProps {
   readonly foot?: ReactNode
 }
 
+/** 重讲以前的那一遍，原样回看。 */
+function Past({ lesson, no }: { readonly lesson: LessonView; readonly no: number }): ReactNode {
+  const copy = useCourseText()
+  const locale = useLocale()
+  const { part, sessionId } = useCourse()
+  const key = lessonKey(sessionId ?? '', lesson.id)
+  const api = useMemo(() => pastApi(key, no), [key, no])
+  const on = lesson.past?.find((one) => one.no === no)?.on
+  return (
+    <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-telling={no}>
+      <p className="dt2-past-bar"><Icon name="refresh" size={16} /><span>{copy.again.pastBar(no, on === undefined ? '' : dayText(on, locale))}</span><button type="button" className="dt2-btn-link" data-dt2-action="this-telling" onClick={() => showTab('board')}>{copy.again.toNow}</button></p>
+      <Stage
+        key={`${key}:${no}`} api={api} past onReview={showRoute} onHome={() => showTab('board')} look={part} points={lesson.points}
+        end={{ title: copy.again.pastDone(no), facts: copy.again.pastFacts, main: copy.toRoute, home: copy.again.toNow, kept: lesson.heardIn === no }}
+      />
+    </div>
+  )
+}
+
 function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & { readonly view: CourseView; readonly lesson: LessonView }): ReactNode {
   const copy = useCourseText()
-  const { tab, part, question, point, busy, error, declined } = useCourse()
+  const { tab, part, telling, question, point, busy, error, declined } = useCourse()
   const { sessionId } = view.course
   const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
   // 题已经做过了，讲完就去看下一节
   const done = lesson.quiz?.done === true
   if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
   if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
+  if (telling !== null) return <Past lesson={lesson} no={telling} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
       <Stage
-        key={lesson.id} api={api} signal={signal} onChat={onChat} onSample={onSample}
+        key={`${lesson.id}:${lesson.again?.no ?? 1}`} api={api} signal={signal} onChat={onChat} onSample={onSample}
         onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}
         end={done ? { title: copy.lessonDone, facts: () => copy.lessonAllDone, main: copy.toRoute, home: copy.seeQuiz } : { title: copy.lessonDone, facts: copy.lessonDoneFacts, main: midQuiz(lesson) ? copy.goOnQuiz : copy.toQuiz, home: copy.toRoute }}
         check={{

@@ -10,9 +10,10 @@ import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
+import { isOldRoute, OldRoute } from './again.js'
 import { addedIn, MoreAtEnd } from './more.js'
 import { RouteEditor } from './route-edit.js'
-import { askPlan, confirmPlan, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
+import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 import { Ways } from './ways.js'
@@ -71,6 +72,10 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const [firstNew] = added
   // 加好了，带学习者去看新的在哪
   useEffect(() => { if (firstNew) root.current?.querySelector(`[data-dt2-lesson="${firstNew}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }) }, [firstNew])
+  // 提前备好的开头是升级以前写的，趁还没点开换成新的。路线也旧的话，先等学习者说要不要重排，免得备了又不用
+  const stale = reply?.stale !== undefined && reply.tutorRunning !== true && !isOldRoute(view)
+  const tried = useRef(false)
+  useEffect(() => { if (stale && !tried.current) { tried.current = true; void freshen() } }, [stale])
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
@@ -107,6 +112,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <div className="dt2-route-body" data-draft={draft ? '' : undefined}>
       <aside className="dt2-route-side">
       <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
+      <OldRoute view={view} />
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
           <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<em>{waysCopy(locale).change}</em></summary>

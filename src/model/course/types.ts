@@ -50,7 +50,8 @@ export interface PlanLesson {
   /** 讲的是往年卷子上的哪几个考点（`ExamTopic.id`）。 */
   exam?: string[] | undefined
 }
-export interface Plan { rev: number; note: string; lessons: PlanLesson[]; by: 'tutor' | 'learner' }
+/** `rules`：排这条路线时，排课规则是第几版（`model/rules.ts`）。 */
+export interface Plan { rev: number; note: string; lessons: PlanLesson[]; rules?: number | undefined; by: 'tutor' | 'learner' }
 
 /** 开头标准题里「一点没学过」的那一项，界面上的字就是这几个。 */
 export const NEVER_LEARNED: Record<Locale, Record<CourseKind, string>> = {
@@ -157,8 +158,8 @@ export interface PointView {
   /** 整节放完了，却没有哪一段标着讲过它：可能漏讲，也可能只是漏标。照实说找不到，不算听过。 */
   unfound?: boolean | undefined
 }
-/** 停下来的一处，后来考过没有：最近一次考它的题全对才算答对。 */
-export interface PauseView extends Pause { readonly result?: 'right' | 'missed' | undefined }
+/** 停下来的一处，后来考过没有：最近一次考它的题全对才算答对。`telling`：是以前哪一遍里停下来的；现在这一遍的不写。 */
+export interface PauseView extends Pause { readonly result?: 'right' | 'missed' | undefined; readonly telling?: number | undefined }
 /** 一次最多考几处，再多就成大考了。 */
 const CHECK_MAX = 5
 /** 「考我这几处」考哪几处：还没答对的先来；都答对过了，就都再考一次。 */
@@ -182,9 +183,19 @@ export interface LessonView extends PlanLesson {
   pauses: PauseView[]
   /** 最近一次围着停下来的地方出的题。 */
   check?: QuizView | undefined
+  /** 重讲过才有：现在是第几遍，这一遍听完没有，学习者说想怎么听。 */
+  again?: { readonly no: number; readonly over: boolean; readonly want?: string | undefined } | undefined
+  /** 以前讲过的几遍，旧的在前。`on` 是哪天听的。 */
+  past?: readonly { readonly no: number; readonly on: string }[] | undefined
+  /** `marks` 和笔记照的是第几遍。就是现在这一遍时不写。 */
+  heardIn?: number | undefined
+  /** 听过的那一遍，是讲课规则大改以前写的。 */
+  dated?: boolean | undefined
   /** 这一节该做的都做了。 */
   done: boolean
 }
+/** 正在重讲，还没听完。 */
+export const isAgain = ({ again }: Pick<LessonView, 'again'>): boolean => again?.over === false
 /** 小测做了几题就放下了。导师提前出好、一题没动的不算，免得还没听完就被带去做题。 */
 export const midQuiz = ({ quiz }: Pick<LessonView, 'quiz'>): boolean => quiz !== undefined && !quiz.done && quiz.answered > 0
 export interface CourseView {

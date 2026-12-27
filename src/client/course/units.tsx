@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { CourseExam } from '../../model/book/exam.js'
 import { nameOfBook, pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
-import { lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
+import { isAgain, lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import { englishOf } from '../../model/lecture/sheet.js'
@@ -15,6 +15,7 @@ import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
 import { Line } from '../ui/words.js'
 import { ShareButton } from '../lecture/share.js'
+import { Again } from './again.js'
 import { PausedAt } from './check.js'
 import { AskedBefore } from './from-exam.js'
 import { MoreButton, MoreHere } from './more.js'
@@ -25,7 +26,9 @@ import { Pips, pointState, Track } from './track.js'
 import type { PointState, StopState } from './track.js'
 
 /** 上到哪了。只说事实。 */
-export function lessonState(copy: CourseCopy, { quiz, taught, at }: LessonView): string {
+export function lessonState(copy: CourseCopy, lesson: LessonView): string {
+  const { quiz, taught, at } = lesson
+  if (isAgain(lesson)) return copy.again.state(at?.part, at?.title)
   if (quiz && quiz.done) return copy.quizResult(quiz.correct, quiz.items.length)
   if (quiz && quiz.answered > 0) return copy.quizOpen(quiz.answered, quiz.items.length)
   if (taught) return copy.taught
@@ -42,6 +45,7 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
   )
   if (kind === 'test') return button(done ? copy.seeQuiz : started ? copy.go : copy.startTest, 'quiz', true)
   if (!started) return button(copy.start, 'board', true)
+  if (isAgain(lesson)) return <>{button(lesson.at ? copy.again.goOn : copy.again.go, 'board', true)}{only === undefined && quiz && (quiz.done || midQuiz(lesson)) && button(quiz.done ? copy.seeQuiz : copy.goOnQuiz, 'quiz', false)}</>
   if (midQuiz(lesson)) return <>{button(copy.goOnQuiz, 'quiz', true)}{only === undefined && button(taught ? copy.look : copy.backToBoard, 'board', false)}</>
   if (!taught) return button(copy.go, 'board', true)
   return <>{button(quiz?.done ? copy.seeQuiz : copy.goQuiz, 'quiz', true)}{only === undefined && button(copy.look, 'board', false)}</>
@@ -61,7 +65,7 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
         <span className="dt2-point-dot" aria-hidden="true">{icon && <Icon name={icon} size={13} />}</span>
         <span>{term && <b><Line text={term} /></b>}<Line text={text} /></span>
         {!draft && lesson.kind === 'lesson' && <small>{[mark.unfound && copy.pointStates.unfound, mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : !mark.unfound && copy.pointStates[state]].filter(Boolean).join(' · ')}</small>}
-        {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part) }}>{copy.toPart}</button>}
+        {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part, lesson.heardIn ?? null) }}>{copy.toPart}</button>}
         {!draft && mark.unfound && <button type="button" className="dt2-btn-link" data-dt2-make-up={no} disabled={busy} onClick={() => { void makeUp(lesson, no, copy.makeUpAsk(no, term || text)) }}>{copy.makeUp}</button>}
       </li>
     )
@@ -120,7 +124,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />
-      {!draft && <div className="dt2-row"><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</div>}
+      {!draft && <Again lesson={lesson}><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</Again>}
     </article>
   )
   /** 目录里的一行：第几节、叫什么、要弄明白什么、哪天、多久。点开就在原地展开。 */
