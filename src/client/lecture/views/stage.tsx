@@ -103,7 +103,7 @@ export interface StageProps {
   readonly shareKey?: string | undefined
   /** 设置面板里多加的一块。 */
   readonly tune?: ControlsProps['tune']
-  /** 一门课里选的学法。听老师讲就不请人先猜，自己讲一遍就在讲完时先请人来讲。 */
+  /** 一门课里选的学法。自己讲一遍的，讲完时先请人来讲。 */
   readonly learn?: string | undefined
   /** 排课时说好这一节要学的几点，课后笔记里用。 */
   readonly points?: readonly string[] | undefined
@@ -165,8 +165,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
     return () => player.dispose()
   }, [player])
-  // 自己在设置里定过的，比学法算数
-  const offer = trying === 'ask' ? learn !== 'listen' : trying === 'try'
+  // 遇到能先猜的图，停不停下来请他试，由他在设置里定。学法不拦：选了听老师讲，也照样请
+  const offer = trying !== 'listen'
   useEffect(() => player.setOffer(offer), [player, offer])
   // 语音列表来晚了：把「没有语音」的结论作废，下次点播放时重新找
   useEffect(() => warmVoices(() => { if (voice.current && !voice.current.voice) voice.current = null }), [])

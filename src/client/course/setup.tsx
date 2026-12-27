@@ -18,7 +18,7 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const [picked, setPicked] = useState<readonly number[]>([])
-  const { question, options, multi = false, tag, hints, samples } = batch.questions[at]!
+  const { question, note, options, multi = false, tag, hints, samples } = batch.questions[at]!
   const pick = useCallback((index: number): void => {
     if (multi) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
     setPicked([index])
@@ -34,9 +34,10 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
         <span>{copy.counter(at + 1, batch.questions.length)}</span>
       </div>
       <h2 className="dt2-grill-q">{tag && <em>{tag}</em>}<Line text={question} /></h2>
+      {note && <p className="dt2-muted">{note}</p>}
       {multi && <p className="dt2-muted">{copy.multi}</p>}
       <div className="dt2-grill-options">
-        {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} />{hints?.[i] && <small className="dt2-choice-hint">{hints[i]}</small>}{samples?.[i] && <small className="dt2-choice-sample">{copy.sample(samples[i])}</small>}</Choice>)}
+        {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} />{hints?.[i] && <small className="dt2-choice-hint">{hints[i]}</small>}{samples?.[i] && <small className="dt2-choice-sample">{samples[i]}</small>}</Choice>)}
       </div>
       <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onSend={(text) => answer(batch, multi && picked.length ? [...picked.map((i) => options[i]), text].join(copy.separator) : text)} />
       <div className="dt2-grill-foot">

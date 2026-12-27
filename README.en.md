@@ -66,10 +66,10 @@ Pick a pace first: a quick understanding, long-term study, or exam review. After
 
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
-There are three teaching styles. For opportunity cost, the openings would go roughly like this (a sketch; in a real lesson the tutor writes its own):
+There are three teaching styles. All of them lead up to things first and teach the proper terms; they differ in the words they use. For opportunity cost, it would go roughly like this (a sketch; in a real lesson the tutor writes its own):
 
-- Straight in: opportunity cost is the value of the best thing you give up by choosing this one. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200.
-- Easy start: there's a free concert on Saturday afternoon. At the same time the shop needs someone, and the shift pays 200. You go to the concert and spend nothing. Was that afternoon really free?
+- Straight in: resources are limited, so choosing one thing means giving up others, and the price alone misses that cost. The value of the best option you give up is the opportunity cost. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200.
+- Easy start: there's a free concert on Saturday afternoon. At the same time the shop needs someone, and the shift pays 200. You go to the concert and spend nothing, but the 200 you could have earned is gone. That is a cost too, and it's called the opportunity cost.
 - By the book: opportunity cost is defined as the value of the highest-valued alternative given up when a choice is made. It applies when the options exclude each other. Next, line by line, the cost of each extra unit.
 
 You can write your own request instead, and switch partway through. The change applies to whatever hasn't been prepared yet.

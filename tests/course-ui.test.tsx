@@ -120,7 +120,8 @@ describe('摸底', () => {
       const it = await board()
       for (let i = 0; i < 3; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
       expect($(it, '.dt2-grill-q').textContent).toBe('讲法你想让导师怎么讲？')
-      // 每一项都说清楚区别，讲法还带一句听起来像什么
+      // 先说几种的共同点；每一项都说清楚区别，讲法还带一句真话打样
+      expect($(it, '.dt2-grill-card > .dt2-muted').textContent).toMatch(/讲清来龙去脉/)
       expect(options(it).every((el) => el.querySelector('.dt2-choice-hint')?.textContent && el.querySelector('.dt2-choice-sample')?.textContent)).toBe(true)
       if (answer === 'pick') { await press(options(it)[1]!); await settle() } else if (answer === null) await press($(it, '[data-dt2-action="you-decide"]'))
       else {
@@ -129,6 +130,7 @@ describe('摸底', () => {
         await press($(it, '.dt2-answer-row button[type="submit"]'))
       }
       expect($(it, '.dt2-grill-q').textContent).toBe('学法你想怎么学？')
+      expect($(it, '.dt2-grill-card > .dt2-muted').textContent).toMatch(/有讲、有问、有练/)
       if (learn) { await press(options(it)[1]!); await settle() } else await press($(it, '[data-dt2-action="you-decide"]'))
       expect(posts[0]!.body.way, String(answer)).toBe(way)
       expect(posts[0]!.body.learn, String(answer)).toBe(learn)

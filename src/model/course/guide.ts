@@ -152,7 +152,7 @@ const KINDS = {
 /** 讲法和学法各是什么，写在讲课协议里。 */
 const own = (way: string): string => `in their own words: ${JSON.stringify(way)}`
 const wayText = (way: string | undefined): string => (way === undefined ? 'left to you; choose what fits their level and purpose, "story" when unsure' : isTeachWay(way) ? way : own(way))
-const learnText = (learn: string | undefined): string => (learn === undefined ? 'left to you; let them do something where people usually go wrong or where trying shows something, not by count' : isLearnWay(learn) ? learn : own(learn))
+const learnText = (learn: string | undefined): string => (learn === undefined ? 'left to you; decide at each new thing whether you or they go first' : isLearnWay(learn) ? learn : own(learn))
 
 /** 停下来的一处，写给导师看。 */
 function placeLine({ kind, at, what, said, during, answer, result }: PauseView): string {

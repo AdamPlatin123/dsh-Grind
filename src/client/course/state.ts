@@ -133,7 +133,7 @@ async function act(path: string, body: Record<string, unknown> = {}): Promise<bo
 
 /* ------------------------------------------------------------- 摸底 */
 
-export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly tag?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
+export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
 /** 现在该答的那一批题：先是标准题，再是导师出的。都答完了就没有。 */
 export function batchOf(view: CourseView): Batch | null {
   const { course, asking } = view

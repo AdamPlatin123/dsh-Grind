@@ -62,7 +62,10 @@ const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从�
 
 /** 第一段里，从第几步起可以说出新词的名字。 */
 const NAME_FROM = 5
-const active = ({ steps }: Pick<Segment, 'steps'>): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
+type Part = Pick<Segment, 'steps'>
+const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
+/** 这一段结尾请他用自己的话讲。 */
+const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
 export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
@@ -99,7 +102,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part already taught one, recap it here in a line or two and add its number; never add the number of something no part explains`)
   }
   if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
-  if (first && walks && OPENERS.test(steps[0]!.say.trim())) tell(1, 'do not announce the lesson. Open with the situation itself: what is going on and what has to be done')
+  if (first && OPENERS.test(steps[0]!.say.trim())) tell(1, `do not announce the lesson. ${walks ? 'Open with the situation itself: what is going on and what has to be done' : 'Lead up to it: say what one wants to settle here, and why what they have so far does not settle it'}`)
 
   if (card) {
     const fresh = unsaid(card, before)
@@ -124,7 +127,9 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     const once = card.words.filter(({ word }) => parts.filter((text) => mentions(text, word)).length < 2).map(({ word }) => `"${word}"`)
     if (once.length > 0) tell(0, `the learner has met ${once.join(', ')} in one part only, and nothing stays after one look. Before the lesson ends bring each back in a new sentence with a gap, and fill the gap one step later. If an item is new in this part, do not close the lesson yet: send this without "last" and bring it back in the next part`)
   }
-  if (last && card?.kind === 'solve' && learn !== 'listen' && ![...lessons, { steps: [...steps] }].some(active)) tell(0, 'this lesson is about solving a type of problem, and the learner has not had one to solve. Make this part a problem of their own that ends in an "ask", and close the lesson in the part after it')
+  const now = { steps: [...steps] }
+  const everActive = [...lessons, now].some(active)
+  if (last && card?.kind === 'solve' && !everActive) tell(0, 'this lesson is about solving a type of problem, and the learner has not had one to solve. Make this part a problem of their own that ends in an "ask", and close the lesson in the part after it')
 
   // 定义摆在头一个，后面的例子还没来，没学过的人只能硬背。背单词和讲历史的课，词和人名本来就先说
   if (first && card?.kind !== 'keep' && card?.kind !== 'past') {
@@ -148,10 +153,12 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
 
   const ask = steps.at(-1)?.do
   if (ask?.type === 'ask' && ask.options && !ask.replies) tell(steps.length, 'an "ask" with options needs "replies": for each option, in the same order, what you say to somebody who chose it, plus one for a learner who skips. The program says it at once, so nobody has to wait')
-  if (learn === 'tell' && !last && (ask?.type !== 'ask' || ask.options)) tell(steps.length, 'this learner wants to explain things back. End the part with an open "ask" (no options) that has them say its idea in their own words')
-  // 只想听的，不逼着做题；想先自己试的，一段都不能光听；没说的，连着听几分钟都行，只防一整节都没轮到他
-  const most = learn === 'try' ? 1 : learn === 'listen' || learn === 'tell' || (!walks && learn === undefined) ? Infinity : 4
-  const quiet = lessons.length - 1 - lessons.findLastIndex(active)
-  if (!last && quiet >= most && !active({ steps: [...steps] })) tell(steps.length, `the learner has only been listening for ${quiet === 1 ? 'the last part' : `the last ${quiet} parts`}. Give them something to do: a "guess" on a picture, or an "ask" as the final step`)
+  // 哪种学法都有讲、有问、有练。哪里值得问，程序看不出来，写在协议里；这里只兜底，防一直光听。
+  // 选了先自己试、自己讲一遍的，连着两段都没轮到，就不是他选的那种学法了
+  const since = (was: (part: Part) => boolean): number => lessons.length - 1 - lessons.findLastIndex(was)
+  const quiet = since(active)
+  if (!last && quiet >= (learn === 'try' ? 2 : 4) && !active(now)) tell(steps.length, `the learner has only been listening for the last ${quiet} parts. Find the place in this part where people usually go wrong, or the step they can do by now, and give it to them: a "guess" on a picture, or an "ask" as the final step`)
+  else if (!last && learn === 'tell' && since(retells) >= 2 && !retells(now)) tell(steps.length, `this learner wants to explain things back, and has had no chance to for the last ${since(retells)} parts. End this part with an open "ask" (no options) that has them say the idea of these parts in their own words`)
+  if (last && lessons.length > 1 && card?.kind !== 'solve' && !everActive) tell(0, 'the lesson would end without the learner having answered or done anything. Give them the key step, or a choice where people really go wrong, as an "ask" at the end of this part; or send that part first, without "last", and close the lesson after it')
   return issues
 }

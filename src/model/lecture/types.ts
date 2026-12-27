@@ -120,11 +120,11 @@ export type SegmentKind = 'lesson' | 'answer'
 export interface Circled { at: string; spots: string[]; words: string; within?: string | undefined }
 
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
-/** 讲法，导师怎么讲：直接上手、简单上手、按书上的来。 */
+/** 讲法，导师用什么话讲：直接上手（专业词）、简单上手（先用好懂的话）、按书上的来。不管快慢和铺垫多少。 */
 export type TeachWay = 'direct' | 'story' | 'book'
 export const TEACH_WAYS: readonly TeachWay[] = ['direct', 'story', 'book']
 export const isTeachWay = (text: string | undefined): text is TeachWay => TEACH_WAYS.some((way) => way === text)
-/** 学法，学习者自己做多少：听老师讲、先自己试、自己讲一遍。 */
+/** 学法，新东西由谁先开口：听老师讲、先自己试、自己讲一遍。三种都有讲、有问、有练。 */
 export type LearnWay = 'listen' | 'try' | 'tell'
 export const LEARN_WAYS: readonly LearnWay[] = ['listen', 'try', 'tell']
 export const isLearnWay = (text: string | undefined): text is LearnWay => LEARN_WAYS.some((way) => way === text)

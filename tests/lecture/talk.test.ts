@@ -41,6 +41,15 @@ describe('讲法的检查', () => {
     expect(check({ steps: early, before: [part([...open, ask])] })).toEqual([])
   })
 
+  it('讲法只管用什么话讲：哪一种都不能一上来报幕，也都不能一整节光听', () => {
+    const quiet = [1, 2, 3, 4].map((n) => part(open, { id: `s${n}`, seq: n, ...(n > 1 ? { card: undefined } : {}) }))
+    for (const way of ['direct', 'story', 'book']) {
+      expect(check({ steps: [{ say: '今天我们来学机会成本。' }, ...open, ask], way })[0]).toMatch(/^1 do not announce the lesson/)
+      expect(check({ steps: open, before: quiet, way })[0]).toMatch(/only been listening for the last 4 parts/)
+    }
+    expect(check({ steps: [{ say: '今天我们来学机会成本。' }, ...open, ask], way: 'direct' })[0]).toMatch(/Lead up to it/)
+  })
+
   it('第一笔板书不能是定义；背单词、讲历史的课不管', () => {
     const term: Step = { say: '先看定义。', do: { type: 'term', id: 't', word: '机会成本', en: 'opportunity cost', def: '放弃的选项中价值最高的那一个。' } }
     for (const way of ['direct', 'book']) {
@@ -71,17 +80,25 @@ describe('讲法的检查', () => {
     expect(checkTalk({ kind: 'answer', title: '', steps: [{ say: '太棒了，这个问题问得好。' }], before: [] })).toHaveLength(1)
   })
 
-  it('按学法：没说的能连着听几分钟，四段都光听才轮到学生；先自己试的隔一段就要；只想听的不催；自己讲的每段都请他讲', () => {
-    const quiet = [part(open), part(open, { id: 's2', seq: 2, card: undefined })]
-    const long = [1, 2, 3, 4].map((n) => part(open, { id: `s${n}`, seq: n, ...(n > 1 ? { card: undefined } : {}) }))
-    expect(check({ steps: open, before: long })[0]).toMatch(/only been listening for the last 4 parts/)
-    expect(check({ steps: open, before: long.slice(0, 3) })).toEqual([])
-    expect(check({ steps: open, before: quiet.slice(0, 1) })).toEqual([])
-    expect(check({ steps: open, before: quiet.slice(0, 1), learn: 'try' })[0]).toMatch(/the last part/)
-    expect(check({ steps: open, before: long, learn: 'listen' })).toEqual([])
-    expect(check({ steps: open, before: quiet, learn: 'tell' })[0]).toMatch(/open "ask"/)
-    expect(check({ before: quiet, learn: 'tell' })).toEqual([])
-    for (const more of [{ way: 'direct' }, { last: true, notes }, { steps: [...open, ask] }]) expect(check({ steps: open, before: quiet, ...more })).toEqual([])
+  it('学法三种都有讲、有问、有练：能连着听几分钟，只防一直光听、一整节都没轮到他', () => {
+    const parts = (count: number, steps = open): Segment[] => Array.from({ length: count }, (_, i) => part(steps, { id: `s${i + 1}`, seq: i + 1, ...(i > 0 ? { card: undefined } : {}) }))
+    for (const learn of [undefined, 'listen', 'tell'] as const) {
+      expect(check({ steps: open, before: parts(4), learn })[0], String(learn)).toMatch(/only been listening for the last 4 parts/)
+      expect(check({ steps: open, before: parts(1), learn }), String(learn)).toEqual([])
+    }
+    for (const learn of [undefined, 'listen']) expect(check({ steps: open, before: parts(3), learn })).toEqual([])
+    // 先自己试的，不用段段都试，连着两段没轮到才提醒
+    expect(check({ steps: open, before: parts(1), learn: 'try' })).toEqual([])
+    expect(check({ steps: open, before: parts(2), learn: 'try' })[0]).toMatch(/the last 2 parts/)
+    // 自己讲一遍的，一个意思讲完再请他讲；带选项的提问不算他自己讲
+    const choice: Step = { say: '哪一样是代价？', do: { type: 'ask', question: '哪一样是代价？', options: ['门票', '工钱'], replies: ['门票是 0。', '对，这 200 没了。', '是工钱。'] } }
+    expect(check({ steps: [...open, choice], before: parts(1), learn: 'tell' })).toEqual([])
+    expect(check({ steps: [...open, choice], before: parts(2), learn: 'tell' })[0]).toMatch(/explain things back/)
+    expect(check({ before: parts(2), learn: 'tell' })).toEqual([])
+    // 收尾前总得有一次是他自己来的；两三段的短课、已经问过的不管
+    for (const learn of [undefined, 'listen'] as const) expect(check({ steps: open, before: parts(2), last: true, notes, learn })[0]).toMatch(/without the learner having answered/)
+    expect(check({ steps: open, before: parts(1), last: true, notes })).toEqual([])
+    expect(check({ steps: open, before: [...parts(1, [...open, ask]), ...parts(2).slice(1)], last: true, notes })).toEqual([])
   })
 
   it('中文的课，每个词都要有英文名；最后一段要带课后笔记；选择题要备好回应', () => {

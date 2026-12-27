@@ -46,11 +46,11 @@ describe('五种课型', () => {
     expect(check(say('1989 年，东德的人想去西边。', '墙还在。'), { card: { ...names, kind: 'idea' } })[0]).toContain('is a new word')
   })
 
-  it('讲做题的课，下课前得有一道是他自己做的；只想听的不勉强', () => {
+  it('讲做题的课，下课前得有一道是他自己做的；选了听老师讲也一样', () => {
     const solve = before(say('先看左边。'), { card: { ...card, kind: 'solve' } })
     const tell = (learn?: string): string => check(say('再看右边。'), { before: [solve], last: true, notes, learn }).join()
     expect(tell()).toContain('has not had one to solve')
-    expect(tell('listen')).toBe('')
+    expect(tell('listen')).toContain('has not had one to solve')
     const asked = before([...say('先看左边。'), { say: '你来。', do: { type: 'ask', question: 'x 是几？' } }], { card: { ...card, kind: 'solve' } })
     expect(check(say('再看右边。'), { before: [asked], last: true, notes, learn: undefined })).toEqual([])
   })
