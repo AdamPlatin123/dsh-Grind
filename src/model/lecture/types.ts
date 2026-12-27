@@ -99,11 +99,14 @@ export interface AdjustAction {
 /** `replies`：每个选项选了以后导师会说的话，和 `options` 一一对应；多出来的最后一句给跳过的人。选完马上就说，不用等导师现想。 */
 export interface AskAction { type: 'ask'; question: string; options?: string[] | undefined; replies?: string[] | undefined }
 
+/** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
+export interface ShowAction { type: 'show'; target: string }
+
 export type Action =
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
-  | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | AskAction
+  | MoleculeAction | CircuitAction | RayAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 export interface Step { say: string; do?: Action | undefined }

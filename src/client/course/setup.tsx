@@ -18,6 +18,8 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const [picked, setPicked] = useState<readonly number[]>([])
+  /** 自己写的那一格。选了几个又写了几个字，点「选好了」要一起交，不能丢。 */
+  const [own, setOwn] = useState('')
   const { question, note, options, multi = false, tag, hints, samples } = batch.questions[at]!
   const pick = useCallback((index: number): void => {
     if (multi) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
@@ -26,6 +28,7 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
     setTimeout(() => { void answer(batch, options[index] ?? null) }, 180)
   }, [batch, multi, options])
   const locked = busy || (!multi && picked.length > 0 && error === null)
+  const together = (text: string): string => [...picked.map((i) => options[i] ?? ''), text].filter(Boolean).join(copy.separator)
   useChoiceKeys(options.length, !locked, pick)
   return (
     <div className="dt2-grill-card" data-dt2-question={at} data-dt2-batch={batch.own ? 'tutor' : 'basics'}>
@@ -39,11 +42,11 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
       <div className="dt2-grill-options">
         {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} />{hints?.[i] && <small className="dt2-choice-hint">{hints[i]}</small>}{samples?.[i] && <small className="dt2-choice-sample">{samples[i]}</small>}</Choice>)}
       </div>
-      <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onSend={(text) => answer(batch, multi && picked.length ? [...picked.map((i) => options[i]), text].join(copy.separator) : text)} />
+      <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onDraft={setOwn} onSend={(text) => answer(batch, multi && picked.length ? together(text) : text)} />
       <div className="dt2-grill-foot">
         {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={busy} onClick={() => previousAnswer(batch)}><Icon name="back" size={16} />{copy.previous}</button>}
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="you-decide" disabled={locked} onClick={() => { void answer(batch, null) }}>{copy.youDecide}</button>
-        {multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="picked" disabled={busy || picked.length === 0} onClick={() => { void answer(batch, picked.map((i) => options[i]).join(copy.separator)) }}>{copy.pickDone}</button>}
+        {multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="picked" disabled={busy || (picked.length === 0 && own === '')} onClick={() => { void answer(batch, together(own)) }}>{copy.pickDone}</button>}
       </div>
       {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
     </div>

@@ -6,17 +6,18 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
-import { det, gridLines, IDENTITY, apply, layoutPlane, num, resolve, startOf, step, tailOf } from '../../../model/lecture/plane.js'
+import { det, gridLines, IDENTITY, apply, layoutPlane, num, passedOver, resolve, startOf, step, tailOf } from '../../../model/lecture/plane.js'
 import type { Arrow, Mat, PlaneLayout, PlaneState, Vec } from '../../../model/lecture/plane.js'
 import { tex } from '../../ui/tex.js'
 import { spot } from '../circle/spots.js'
+import { domId } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { follow } from './drag.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
-const TONES = 4
+const TONES = 6
 const matrixTex = ([a, b, c, d]: Mat): string => `\\begin{pmatrix}${num(a)}&${num(b)}\\\\${num(c)}&${num(d)}\\end{pmatrix}`
 
 /** 箭头：杆和尖一起画，太短时尖也跟着缩小。 */
@@ -50,14 +51,16 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   const name = point ? spots.point(text) : spots.arrow(text)
   // 接在别人尖上的，字写在箭头中间旁边；从原点出发的，字写在尖的外面
   const middle = arrow.from !== undefined && !point
+  // 更长的一支从它身上穿过去，字挪到尖的旁边
+  const beside = passedOver(arrows, arrow)
   const [ux, uy] = length < 1 ? [0, -1] : [(b.x - a.x) / length, (b.y - a.y) / length]
   // 差不多平着的箭头，字抬到上面去，不压在轴线上
-  const lift = !middle && !point && Math.abs(uy) < 0.2 ? -13 : 0
+  const lift = !middle && !beside && !point && Math.abs(uy) < 0.2 ? -13 : 0
   const wide = Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 13.5 : 7.4), 0)
   // 点靠着右边，旁边写不下：字挪到点的下面，不往回挤着盖住点
   const under = point && !start && b.x + 10 + wide > layout.width - 6
-  const at = middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : start ? { x: b.x, y: b.y + 32 } : under ? { x: b.x, y: b.y + 20 } : { x: b.x + (point ? 10 : ux * 12), y: b.y + lift + (point ? -10 : uy * 14) }
-  const side = middle ? -uy : start || under ? 0 : point ? 1 : ux
+  const at = beside ? { x: b.x - uy * 13, y: b.y + ux * 15 } : middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : start ? { x: b.x, y: b.y + 32 } : under ? { x: b.x, y: b.y + 20 } : { x: b.x + (point ? 10 : ux * 12), y: b.y + lift + (point ? -10 : uy * 14) }
+  const side = middle || beside ? -uy : start || under ? 0 : point ? 1 : ux
   const anchor = side > 0.35 ? 'start' : side < -0.35 ? 'end' : 'middle'
   // 贴着边写不下时往里收
   const left = anchor === 'start' ? at.x : anchor === 'end' ? at.x - wide : at.x - wide / 2
@@ -138,8 +141,8 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
     <div className="dt2-wb-figure dt2-wb-plane" data-live={settled ? '' : undefined}>
       <div className="dt2-wb-plane-box" style={{ width: layout.width }}>
         <svg ref={svg} width={layout.width} height={layout.height} role="group" aria-label={plainMath(action.label ?? copy.plane)}>
-          <defs><clipPath id={`dt2-wb-clip-${action.id}`}><rect width={layout.width} height={layout.height} rx={16} /></clipPath></defs>
-          <g clipPath={`url(#dt2-wb-clip-${action.id})`} opacity={clamp01(drawn * 4)}>
+          <defs><clipPath id={`dt2-wb-clip-${domId(item.at)}`}><rect width={layout.width} height={layout.height} rx={16} /></clipPath></defs>
+          <g clipPath={`url(#dt2-wb-clip-${domId(item.at)})`} opacity={clamp01(drawn * 4)}>
             <rect className="dt2-wb-plane-paper" width={layout.width} height={layout.height} />
             {gridLines(layout, IDENTITY).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${corner(a)}L${corner(b)}`} />)}
             {changed && gridLines(layout, state.grid).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-warp dt2-wb-warp-axis' : 'dt2-wb-warp'} d={`M${corner(a)}L${corner(b)}`} />)}
@@ -149,7 +152,8 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
             {guides.length === 2 && target && settled && guides.map((side, i) => <path key={i} className="dt2-wb-guide" d={`M${corner({ x: 0, y: 0 })}L${corner(side)}L${tail(target)}`} />)}
           </g>
           {action.square && drawn === 1 && <text className="dt2-wb-unit-label" {...spot('unit', copy.spots.unit(num(area)))} x={layout.toX((e1.x + e2.x) / 2)} y={layout.toY((e1.y + e2.y) / 2) + 5}>{copy.area(num(area))}</text>}
-          {arrows.map((arrow, i) => {
+          {/* 短的画在长的上面：两支叠在一起，短的那支也看得见 */}
+          {arrows.map((arrow, i) => ({ arrow, i })).sort((p, q) => Math.hypot(q.arrow.x, q.arrow.y) - Math.hypot(p.arrow.x, p.arrow.y)).map(({ arrow, i }) => {
             const show = clamp01(drawn * slots - 1 - i)
             return show > 0 && <ArrowView key={arrow.name} arrow={arrow} arrows={arrows} layout={layout} tone={i % TONES} show={show} onKey={nudge(arrow)} onGrab={settled && !arrow.combo ? grab(arrow) : undefined} />
           })}

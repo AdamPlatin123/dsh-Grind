@@ -34,7 +34,7 @@ describe('图', () => {
   it('最多四张：导师讲得最细的先留，照原来的先后摆；划掉的不要', () => {
     const many = board(plot('a'), plot('b'), plot('c'), plot('d'), plot('e'), { type: 'point', target: 'e', x: 1 }, plot('bad'), { type: 'cross', target: 'bad' })
     expect(deskOf(many)!.pictures.map(({ beat }) => beat)).toEqual([0, 1, 2, 4])
-    expect(deskOf(many, (beat) => beat === 3)!.pictures.map(({ beat }) => beat)).toEqual([0, 1, 3, 4])
+    expect(deskOf(many, (at) => at === 's1:3')!.pictures.map(({ beat }) => beat)).toEqual([0, 1, 3, 4])
   })
   it('没有图、数据也不到两个：不摆，照旧用整块白板', () => {
     expect(deskOf(board(note('a', '热往冷的地方跑，茶 90 度')))).toBeNull()

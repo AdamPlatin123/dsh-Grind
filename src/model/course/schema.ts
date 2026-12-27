@@ -15,11 +15,13 @@ const PauseId = z.string().min(1).max(160)
 export const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const CourseKindSchema = z.enum(['review', 'long', 'short', 'paper'])
 export const ANSWER_MAX = 300
+/** 摸底题能选好几个，还能再写一句：全选（5 个，每个最多 120 字）加上自己写的也收得下。 */
+export const PICKED_MAX = 1000
 export const MAX_ROUNDS = 2
 /** 只防离谱的，平时碰不到。一门课多长由内容定，学习者想多学随时能加。以前写给导师「6 到 20 节」，它门门都排满 20 节、四个单元。 */
 export const MAX_LESSONS = 300
 
-const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(ANSWER_MAX).nullable() })
+const Told = z.object({ question: z.string().min(1).max(200), answer: z.string().trim().min(1).max(PICKED_MAX).nullable() })
 export const BasicsSchema = z.array(Told).min(1).max(6)
 export const WaySchema = z.string().trim().min(1).max(ANSWER_MAX)
 
@@ -91,7 +93,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   basics: BasicsSchema.optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional() })).min(1),
-    answers: z.array(z.string().max(1000).nullable()).optional(), answeredAt: z.string().optional(),
+    answers: z.array(z.string().max(PICKED_MAX).nullable()).optional(), answeredAt: z.string().optional(),
   })),
   plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']), rules: z.number().int().optional() }).optional(),
   confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(),

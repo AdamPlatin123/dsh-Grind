@@ -50,8 +50,11 @@ export function step(state: PlaneState, move: PlaneMove, t = 1): PlaneState {
   const list: PlaneVector[] = old ? state.arrows.map((arrow) => (arrow.name === next.name ? { ...next, label: next.label ?? old.label, as: next.as ?? old.as, from: next.from ?? old.from } : arrow)) : [...state.arrows, next]
   const after = resolve(list)
   if (t >= 1) return { ...state, arrows: after }
-  // 挪动的从老地方滑过去，新来的从起点长出来；靠它拼出来的那些也一起动
-  return { ...state, arrows: after.map((arrow) => { const from = state.arrows.find(({ name }) => name === arrow.name) ?? { x: 0, y: 0 }; return { ...arrow, x: mix(from.x, arrow.x, t), y: mix(from.y, arrow.y, t) } }) }
+  // 挪动的从老地方滑过去，新来的从起点长出来；靠它拼出来的那些也一起动。
+  // 只是另一支的几倍，就从那一支上拉长、缩短，乘负数当场掉头：倍数是什么意思，看这一下就知道
+  const before = (one: string): Arrow | undefined => state.arrows.find(({ name }) => name === one)
+  const start = ({ name, combo, from }: Arrow): Vec => before(name) ?? (combo?.length === 1 && from === undefined ? before(combo[0]!.of) : undefined) ?? { x: 0, y: 0 }
+  return { ...state, arrows: after.map((arrow) => { const from = start(arrow); return { ...arrow, x: mix(from.x, arrow.x, t), y: mix(from.y, arrow.y, t) } }) }
 }
 
 /** 箭头从哪里出发：别的箭头的尖上，或者原点。 */
@@ -64,6 +67,12 @@ export function tailOf(arrows: readonly Arrow[], arrow: Arrow, depth = 0): Vec {
 export function tipOf(arrows: readonly Arrow[], arrow: Arrow): Vec {
   const tail = tailOf(arrows, arrow)
   return { x: tail.x + arrow.x, y: tail.y + arrow.y }
+}
+
+/** 有别的箭头从同一个起点、朝同一个方向穿过它的尖（或者这个点）：名字写在外面会被压住。 */
+export function passedOver(arrows: readonly Arrow[], arrow: Arrow): boolean {
+  return arrow.from === undefined && arrows.some((other) => other !== arrow && other.as !== 'point' && other.from === undefined
+    && Math.abs(arrow.x * other.y - arrow.y * other.x) < 1e-6 && arrow.x * other.x + arrow.y * other.y > arrow.x ** 2 + arrow.y ** 2 + 1e-6)
 }
 
 export interface PlaneLayout {

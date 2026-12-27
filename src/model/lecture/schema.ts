@@ -94,6 +94,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),
   z.strictObject({ type: z.literal('scene'), id: Id, parts: z.array(PartSchema).min(1).max(MOST_PARTS), label: Label.optional() }),
   z.strictObject({ type: z.literal('grow'), target: Id, add: z.array(PartSchema).max(MOST_PARTS).optional(), change: z.array(ChangeSchema).max(MOST_PARTS).optional(), spread: z.number().int().min(1).max(4).optional(), clear: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('show'), target: Id }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(), replies: z.array(z.string().trim().min(1).max(400)).min(2).max(5).optional() }),
 ]) satisfies z.ZodType<Action>
 

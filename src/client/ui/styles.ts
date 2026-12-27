@@ -41,7 +41,7 @@ ${each()} {
   --dt2-tint-line: var(--dsw-static-deepseek-200, #d3e2ff);
   --dt2-coral: #dd5a35; --dt2-coral-ink: #b8401d; --dt2-coral-tint: #ffeee8;
   --dt2-amber: #b57305; --dt2-amber-ink: #8a5700; --dt2-amber-tint: #fff5e0; --dt2-amber-mark: #ffe08a;
-  --dt2-teal: #0b8578; --dt2-teal-tint: #e2f6f3;
+  --dt2-teal: #0b8578; --dt2-teal-tint: #e2f6f3; --dt2-plum: #8a4bb0; --dt2-moss: #5b7a1c;
   --dt2-green: #1f8a45; --dt2-green-ink: #1a7339; --dt2-green-tint: #e6f7ea;
   --dt2-plum: #9444b5; --dt2-plum-tint: #f6ebfb;
   --dt2-red: var(--dsw-alias-state-error-primary, #ec1313);
@@ -69,7 +69,7 @@ ${each('body[data-ds-dark-theme] ')} {
   --dt2-tint-line: rgba(122, 170, 255, 0.28);
   --dt2-coral: #ff9a7a; --dt2-coral-ink: #ff9a7a; --dt2-coral-tint: rgba(255, 138, 105, 0.13);
   --dt2-amber: #f9bd57; --dt2-amber-ink: #f9bd57; --dt2-amber-tint: rgba(247, 184, 75, 0.13); --dt2-amber-mark: rgba(247, 184, 75, 0.34);
-  --dt2-teal: #4cd3c0; --dt2-teal-tint: rgba(63, 208, 188, 0.13);
+  --dt2-teal: #4cd3c0; --dt2-teal-tint: rgba(63, 208, 188, 0.13); --dt2-plum: #cf9bf0; --dt2-moss: #b5d36b;
   --dt2-green: #5fd487; --dt2-green-ink: #5fd487; --dt2-green-tint: rgba(78, 209, 126, 0.13);
   --dt2-plum: #d69af0; --dt2-plum-tint: rgba(205, 140, 236, 0.14);
   --dt2-dot: rgba(190, 208, 255, 0.11);
@@ -170,7 +170,7 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 /* 四支马克笔轮着用：流程图的方框、学习路线的模块 */
 /* 宿主会把公式放大 1.21 倍，这里压回跟旁边的字一样大 */
 .dt2-math > span, .dt2-math > span > span { margin: 0; font-size: 1em; }
-.dt2-tone-0 { --n: var(--dt2-accent); } .dt2-tone-1 { --n: var(--dt2-teal); } .dt2-tone-2 { --n: var(--dt2-amber); } .dt2-tone-3 { --n: var(--dt2-coral); }
+.dt2-tone-0 { --n: var(--dt2-accent); } .dt2-tone-1 { --n: var(--dt2-teal); } .dt2-tone-2 { --n: var(--dt2-amber); } .dt2-tone-3 { --n: var(--dt2-coral); } .dt2-tone-4 { --n: var(--dt2-plum); } .dt2-tone-5 { --n: var(--dt2-moss); }
 
 /* 开场、备课、读不出来：一幅画、一句话、一个按钮 */
 .dt2-hero { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 32px 24px; text-align: center; }

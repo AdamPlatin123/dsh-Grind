@@ -2,6 +2,7 @@
  * 界面预览：不启动宿主、不用模型，直接在浏览器里看真实组件配假数据的样子。改代码后自动刷新。
  *   DSH_THEME=<宿主仓库>/packages/client/ui-theme/src/styles node tools/preview/serve.mjs
  * 想看贴照片的场景（`?s=teach-photo`）用真照片，再加 PICTURES=<DSH 数据目录>/diagnostic-tutor/pictures。
+ * 想看一整节写好的课（`?s=teach-file&lesson=文件名`），再加 LESSONS=<放课的文件夹>，文件是 { topic, parts: [whiteboard_teach 的参数…] }。
  * 打开 http://127.0.0.1:5199/?s=home ，`s` 是场景（见 `main.tsx` 的 SCENES），`theme=dark` 看深色，`lang=en` 看英文。
  */
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
@@ -29,8 +30,12 @@ const pictures = {
   name: 'pictures',
   configureServer: ({ middlewares }) => { middlewares.use('/pictures', (req, res, next) => { try { res.setHeader('content-type', 'application/json').end(readFileSync(join(process.env.PICTURES ?? '', req.url.replace(/[^\w.-]/g, '')))) } catch { next() } }) },
 }
+const lessons = {
+  name: 'lessons',
+  configureServer: ({ middlewares }) => { middlewares.use('/lessons', (req, res, next) => { try { res.setHeader('content-type', 'application/json').end(readFileSync(join(process.env.LESSONS ?? '', req.url.replace(/[^\w.-]/g, '')))) } catch { next() } }) },
+}
 const server = await createServer({
-  root: import.meta.dirname, configFile: false, plugins: [hostTheme, pictures], cacheDir: join(root, 'node_modules/.vite-preview'),
+  root: import.meta.dirname, configFile: false, plugins: [hostTheme, pictures, lessons], cacheDir: join(root, 'node_modules/.vite-preview'),
   esbuild: { jsx: 'automatic' }, server: { host: '127.0.0.1', port: Number(process.env.PORT || 5199), strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
 })
 await server.listen()

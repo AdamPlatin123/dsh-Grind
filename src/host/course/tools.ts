@@ -69,7 +69,8 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
   })
   return [
     tool('course_ask', 'Questions', ASK_DESCRIPTION, AskArgsSchema, async (sessionId, { questions }) => {
-      await store.ask(sessionId, questions)
+      // 一个人常常不止一个答案，默认能选好几个；导师说了只能选一个，或者就两个选项，才是单选
+      await store.ask(sessionId, questions.map((one) => ({ ...one, multi: one.multi ?? one.options.length > 2 })))
       return { questionCount: questions.length }
     }),
     tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {

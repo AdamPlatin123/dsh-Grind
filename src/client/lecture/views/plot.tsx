@@ -69,8 +69,8 @@ function Area({ area, player, plot }: { readonly area: At<AreaAction>; readonly 
 export function PlotCard({ item, player, width, turn }: { readonly item: Extract<Item, { kind: 'plot' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn }): ReactNode {
   const copy = useText()
   const { action, points: moves, curves, areas, planned } = item
-  // 这一段里会加的曲线先算进高低；后来几段加的接在后面
-  const others = useMemo(() => { const first = planned.filter((one) => one.type === 'curve'); return [...first, ...curves.map((curve) => curve.action).filter((curve) => !first.includes(curve))] }, [planned, curves.length])
+  // 已经画上的在前，这一段里还会加的先算进高低。先后不变，接到下一段颜色也就不变
+  const others = useMemo(() => { const drawn = curves.map((curve) => curve.action); return [...drawn, ...planned.filter((one) => one.type === 'curve').filter((curve) => !drawn.includes(curve))] }, [planned, curves.length])
   const heights = useMemo(() => [...planned, ...moves.map((move) => move.action)].flatMap((one) => (one.type === 'point' && one.y !== undefined ? [one.y] : [])), [planned, moves.length])
   const asked = turn.waiting || turn.guess !== undefined
   const plot = useMemo(() => layoutPlot(action, width, others.map(({ fn }) => fn), asked, heights), [action, width, others, asked, heights])

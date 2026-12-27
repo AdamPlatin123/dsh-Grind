@@ -10,6 +10,7 @@ import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
 import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
+import { domId } from '../fold.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
@@ -93,7 +94,7 @@ export function DiagramCard({ item: raw, player, width, active }: {
     <div className="dt2-wb-figure" tabIndex={layout.width * scale > width + 1 ? 0 : undefined}>
       <svg width={layout.width * scale} height={layout.height * scale} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={layout.nodes.map((n) => n.label).join(', ')}>
         <defs>
-          <marker id={`dt2-wb-arrow-${item.action.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="dt2-wb-arrow" d="M0 1L9 5L0 9z" /></marker>
+          <marker id={`dt2-wb-arrow-${domId(item.at)}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="dt2-wb-arrow" d="M0 1L9 5L0 9z" /></marker>
         </defs>
         {layout.edges.map(({ edge, a, b, c, label }, i) => {
           const drawn = slot(layout.nodes.length + i)
@@ -101,7 +102,7 @@ export function DiagramCard({ item: raw, player, width, active }: {
           const name = spots.edge(labelOf(edge.from), labelOf(edge.to), edge.label)
           return (
             <g key={`${edge.from}>${edge.to}`}>
-              <path className="dt2-wb-edge" {...spot(`e${i}`, name, 'line')} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${item.action.id})` : undefined} />
+              <path className="dt2-wb-edge" {...spot(`e${i}`, name, 'line')} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${domId(item.at)})` : undefined} />
               {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}>{line}</text>)}
             </g>
           )

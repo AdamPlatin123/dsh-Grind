@@ -8,6 +8,7 @@ import { bend, headingOf, INDEX, MAX_ANGLE, MEDIA } from '../../../model/lecture
 import type { RayState } from '../../../model/lecture/ray.js'
 import type { Medium, RayAction } from '../../../model/lecture/types.js'
 import { spot } from '../circle/spots.js'
+import { domId } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
@@ -112,8 +113,8 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
   return (
     <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined}>
       <svg ref={svg} className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title || live.rayName}>
-        <defs><clipPath id={`dt2-wb-clip-${action.id}`}><rect width={W} height={H} rx={16} /></clipPath></defs>
-        <g clipPath={`url(#dt2-wb-clip-${action.id})`}>
+        <defs><clipPath id={`dt2-wb-clip-${domId(item.at)}`}><rect width={W} height={H} rx={16} /></clipPath></defs>
+        <g clipPath={`url(#dt2-wb-clip-${domId(item.at)})`}>
           <rect className="dt2-wb-stuff-fill" data-stuff={top} {...stuffed(top, 'weak')} width={W} height={cy} />
           <rect className="dt2-wb-stuff-fill" data-stuff={bottom} {...stuffed(bottom, 'weak')} y={cy} width={W} height={H - cy} />
           <path className="dt2-wb-surface" d={`M0 ${cy}H${W}`} />

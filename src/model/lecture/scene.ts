@@ -235,6 +235,19 @@ export function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Pla
   }
   return [edge(a, b.at), edge(b, a.at)]
 }
+/** 线上的字写在哪：平时在正中间；那里有别的东西挡着就沿着线挪一挪，线太短、写上去会把线整条盖住，就写到旁边。 */
+export function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px = PX): Vec {
+  const own = rectOf({ id: '', is: 'text', text }, { x: 0, y: 0 }, px)
+  const long = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long]
+  const covers = Math.abs(ux) * own.w + Math.abs(uy) * own.h > long * 0.8
+  const taken = parts.flatMap((part) => { const at = places.get(part.id); return at && (part.is === 'box' || part.is === 'thing' || part.is === 'text' || part.is === 'word') ? [rectOf(part, at, px)] : [] })
+  const away = (Math.abs(uy) * own.w + Math.abs(ux) * own.h) / 2 + 0.8
+  const spots = [0.5, 0.4, 0.6, 0.3, 0.7].flatMap((t) => [0, -away, away].map((off, i) => ({ x: a.x + (b.x - a.x) * t + uy * off, y: a.y + (b.y - a.y) * t - ux * off, extra: Math.abs(t - 0.5) * 8 + (i === 0 ? (covers ? 40 : 0) : 6) })))
+  const cost = ({ x, y, extra }: Vec & { extra: number }): number => { const rect = { x: x - own.w / 2, y: y - own.h / 2, w: own.w, h: own.h }; return extra + taken.reduce((sum, one) => sum + cross(one, rect), 0) * 4 + outside(rect) * 4 }
+  const best = spots.reduce((one, two) => (cost(two) < cost(one) - 0.01 ? two : one))
+  return { x: best.x, y: best.y }
+}
 export const turned = ({ x, y }: Vec, about: Vec, deg: number): Vec => { const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))]; return { x: about.x + (x - about.x) * c - (y - about.y) * s, y: about.y + (x - about.x) * s + (y - about.y) * c } }
 export const centreOf = (part: ScenePart, places: Places): Vec => (part.about === undefined ? undefined : places.get(part.about)) ?? { x: FRAME.w / 2, y: FRAME.h / 2 }
 export const corners = ({ r = 10, sides = 0, turn = 0 }: ScenePart, at: Vec): Vec[] => fan(turn - 90, sides).map((way) => reach(at, way, r))

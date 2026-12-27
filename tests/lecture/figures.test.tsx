@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { actionsOf, checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
 import { plainMath, unitsOf, parseInk, weightOf } from '../../src/model/lecture/ink.js'
 import { dropAt, layoutPlot, slopeAt } from '../../src/model/lecture/layout.js'
-import { apply, compose, det, layoutPlane, num, partway, resolve, startOf, step, tipOf } from '../../src/model/lecture/plane.js'
+import { apply, compose, det, layoutPlane, num, partway, passedOver, resolve, startOf, step, tipOf } from '../../src/model/lecture/plane.js'
 import { ActionSchema } from '../../src/model/lecture/schema.js'
 import type { Action, PlaneAction, PlotAction, Segment, Step } from '../../src/model/lecture/types.js'
 import { foldBoard } from '../../src/client/lecture/fold.js'
@@ -37,6 +37,17 @@ describe('算得对', () => {
     expect(partway([3, 2, 0, 1], 0.5)).toEqual([2, 1, 0, 1])
     const turned = step(startOf(plane), { type: 'transform', target: 'p', matrix: [2, 0, 0, 3] })
     expect(turned.arrows[0]).toMatchObject({ x: 4, y: 3 })
+  })
+  it('只是另一支的几倍：从那支上拉长，乘负数半路掉头；拼起来的照旧从起点长出来', () => {
+    const half = (combo: { of: string; by: number }[]) => step(startOf(plane), { type: 'vector', target: 'p', name: 'w', combo }, 0.5).arrows.at(-1)
+    const [u] = startOf(plane).arrows
+    expect(half([{ of: 'u', by: 2 }])).toMatchObject({ x: u!.x * 1.5, y: u!.y * 1.5 })
+    expect(half([{ of: 'u', by: -1 }])).toMatchObject({ x: 0, y: 0 })
+    expect(half([{ of: 'u', by: 1 }, { of: 'v', by: 1 }])).toMatchObject({ x: 0.5, y: 1.5 })
+  })
+  it('更长的一支从它身上穿过去，它的名字要让开；反方向的不用', () => {
+    const arrows = resolve([{ name: 'u', x: 2, y: 1 }, { name: 'a', combo: [{ of: 'u', by: 2 }] }, { name: 'b', combo: [{ of: 'u', by: -3 }] }, { name: 'c', x: 0, y: 1 }, { name: 'd', x: 0, y: 4, as: 'point' }, { name: 'e', x: 3, y: 1.5, as: 'point' }])
+    expect(arrows.map((arrow) => passedOver(arrows, arrow))).toEqual([true, false, false, false, false, true])
   })
   it('首尾相接时，尖在两支箭头加起来的地方', () => {
     const arrows = resolve([{ name: 'a', x: 2, y: 0 }, { name: 'b', x: 1, y: 3, from: 'a' }])

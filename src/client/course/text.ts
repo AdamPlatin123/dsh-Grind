@@ -8,7 +8,8 @@ import { getLocale, useLocale } from '../text.js'
 
 /** 一般要多久，和过了多少秒就算比平时久。照真的等过的时间往宽了说：说两分钟等了一分半，比说一分钟等了一分半好。 */
 export interface Usual { readonly hint: string; readonly over: number }
-export interface BasicQuestion { readonly question: string; readonly options: readonly string[] }
+/** `multi`：一个人常常不止一个答案，可以选好几个。 */
+export interface BasicQuestion { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean }
 
 /** 读论文的三道题：为什么读、熟不熟、有多少时间。答案宿主也要认，所以字放在 `reading.ts`。 */
 const reading = (locale: Locale): BasicQuestion[] => { const { purpose, footing, room } = READING[locale]; return [purpose, footing, room].map(({ question, options }) => ({ question, options: Object.values(options) })) }
@@ -20,12 +21,12 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   ],
   long: [
     { question: '你现在的基础是？', options: [NEVER_LEARNED.zh.long, '听说过一点', '学过一部分，不成体系', '用过，想从头补扎实'] },
-    { question: '想学到什么地步？', options: ['能听懂别人在说什么', '能自己动手做点东西', '能用在学习或工作里', '想学深、学透'] },
+    { question: '想学到什么地步？', options: ['能听懂别人在说什么', '能自己动手做点东西', '能用在学习或工作里', '想学深、学透'], multi: true },
     { question: '每周能花多少时间？', options: ['一两个小时', '三到五个小时', '每天一小时左右', '时间很多，越快越好'] },
   ],
   short: [
     { question: '你现在的基础是？', options: [NEVER_LEARNED.zh.short, '听说过，没细想过', '大概知道，但说不清楚', '懂一点，卡在某个地方'] },
-    { question: '弄懂以后想干什么？', options: ['就是好奇', '马上要用到', '要讲给别人听', '看懂别的内容要靠它'] },
+    { question: '弄懂以后想干什么？', options: ['就是好奇', '马上要用到', '要讲给别人听', '看懂别的内容要靠它'], multi: true },
     { question: '现在能留多少时间？', options: ['十五分钟', '半小时', '一小时', '今天一整天都行'] },
   ],
   paper: reading('zh'),
@@ -38,12 +39,12 @@ const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   ],
   long: [
     { question: 'Where are you starting from?', options: [NEVER_LEARNED.en.long, 'Heard a little about it', 'Learned some parts, no big picture', 'Used it, want solid foundations'] },
-    { question: 'How far do you want to go?', options: ['Follow what others say about it', 'Make something myself', 'Use it for study or work', 'Go deep'] },
+    { question: 'How far do you want to go?', options: ['Follow what others say about it', 'Make something myself', 'Use it for study or work', 'Go deep'], multi: true },
     { question: 'How much time do you have each week?', options: ['An hour or two', 'Three to five hours', 'About an hour a day', 'Plenty, the faster the better'] },
   ],
   short: [
     { question: 'Where are you starting from?', options: [NEVER_LEARNED.en.short, 'Heard of it, never looked into it', 'I have a rough idea but cannot explain it', 'I know a bit and am stuck somewhere'] },
-    { question: 'What do you need it for?', options: ['Just curious', 'I need to use it right away', 'I have to explain it to someone', 'I need it to understand something else'] },
+    { question: 'What do you need it for?', options: ['Just curious', 'I need to use it right away', 'I have to explain it to someone', 'I need it to understand something else'], multi: true },
     { question: 'How much time do you have now?', options: ['Fifteen minutes', 'Half an hour', 'An hour', 'All day'] },
   ],
   paper: reading('en'),

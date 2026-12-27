@@ -11,7 +11,7 @@ import { resetCourseForTests, showNotes } from '../../src/client/course/state.js
 import { CourseToolCard } from '../../src/client/course/toolcard.js'
 import { setLocale } from '../../src/client/text.js'
 import type { GoalView } from '../../src/model/derive.js'
-import type { LectureView } from '../../src/model/lecture/types.js'
+import type { LectureView, Segment } from '../../src/model/lecture/types.js'
 import { ToolCard } from '../../src/client/lecture/views/toolcard.js'
 import { BlueprintCardBody } from '../../src/client/views/blueprint-card.js'
 import { QuestionCardBody } from '../../src/client/views/question-card.js'
@@ -38,7 +38,14 @@ const INSIDE: Record<string, string> = { 's-1': 'course-lesson', [SESSION]: 'tea
 let current: string = SESSION
 let snapshot = { key: current }
 const watching = new Set<() => void>()
-let teachView: LectureView | null = place === 'teach' ? lecture(kind) : null
+/** 一整节写好的课，从头放。`at=段:步` 直接停在那一步。 */
+async function lessonFile(): Promise<LectureView> {
+  const { topic, parts } = await (await fetch(`/lessons/${query.get('lesson') ?? ''}.json`)).json() as { topic: string; parts: Pick<Segment, 'kind' | 'title' | 'steps' | 'last'>[] }
+  const segments = parts.map((part, i): Segment => ({ v: 1, id: `seg-${i + 1}`, sessionId: SESSION, seq: i + 1, createdAt: new Date().toISOString(), ...part, ...(part.steps.some(({ do: action }) => action?.type === 'ask') ? { reply: null, repliedAfter: 1 } : {}) }))
+  const [part, step] = (query.get('at') ?? '').split(':').map(Number)
+  return { lecture: { ...lecture('ready').lecture, topic, ...(part ? { cursor: { segmentId: `seg-${part}`, step: step ?? 0 } } : {}) }, segments }
+}
+let teachView: LectureView | null = place !== 'teach' ? null : kind === 'file' ? await lessonFile() : lecture(kind)
 let goalView: GoalView | null = place === 'review' && kind !== 'start' ? review(kind) : null
 let course = place === 'course' ? fakeCourse(kind || 'route', SESSION, '高等数学：极限和导数', lecture(kind === 'lesson' ? 'mid' : 'default')) : null
 const topics = course ? [{ ...TOPICS[0]!, sessionId: SESSION }] : home ? (kind === 'empty' ? [] : kind === 'one' ? TOPICS.slice(0, 1) : TOPICS) : [{ ...TOPICS[1]!, mode, title: mode === 'review' ? 'Python 列表' : TOPICS[1]!.title, review: goalView ? { phase: goalView.phase, answered: 5, pending: true } : null, teach: teachView ? TOPICS[1]!.teach : null }]

@@ -55,11 +55,12 @@ function noteElement(known: Map<string, Element>, action: Action | undefined): v
   if (action.type === 'grow' && scene?.type === 'scene') known.set(scene.id, { ...scene, parts: grown(scene.parts, action) })
 }
 
-export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Map<string, Element> {
+/** 课上现在是什么样。插话的回答里对课上的图做的改动，只留在那份回答里，不算进来，和白板上一样。 */
+export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'> & Partial<Pick<Segment, 'kind'>>)[]): Map<string, Element> {
   const out = new Map<string, Element>()
-  for (const segment of segments) {
-    if (segment.dropped) continue
-    for (const { do: action } of segment.steps) noteElement(out, action)
+  for (const { kind, steps } of segments.filter(({ dropped }) => !dropped)) {
+    const lesson = kind === 'answer' ? new Set(out.keys()) : undefined
+    for (const { do: action } of steps) if (!(action && 'target' in action && lesson?.has(action.target))) noteElement(out, action)
   }
   return out
 }
@@ -276,6 +277,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       issues.push(...checkGrow(target.parts, action))
       break
     }
+    case 'show': if (!known.has(action.target)) issues.push(`target "${action.target}" is not on the board; available: ${listed(known.keys())}`); break
     case 'term': {
       typeset(action.def)
       const problem = action.tex === undefined ? null : checkTex(bareTex(action.tex))

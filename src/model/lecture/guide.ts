@@ -3,6 +3,8 @@ import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
+import { num, startOf, step } from './plane.js'
+import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
@@ -180,12 +182,23 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
   const live = new Map<string, LiveAction>()
-  for (const action of actions) {
-    if (isLive(action)) live.set(action.id, action)
-    const target = action.type === 'adjust' ? live.get(action.target) : undefined
-    if (action.type === 'adjust' && target) live.set(target.id, adjusted(target, action))
+  // 坐标平面上的箭头现在各在哪：接着往下画的时候要对得上
+  const planes = new Map<string, PlaneState>()
+  for (const segment of segments) {
+    if (segment.dropped) continue
+    // 回答里对课上的图做的改动只留在那份回答里，后面的课接着的还是课上的样子
+    const lesson = segment.kind === 'answer' ? new Set([...live.keys(), ...planes.keys()]) : undefined
+    for (const { do: action } of segment.steps) {
+      if (isLive(action)) live.set(action.id, action)
+      if (action?.type === 'plane') planes.set(action.id, startOf(action))
+      if (!action || !('target' in action) || lesson?.has(action.target)) continue
+      const [model, plane] = [live.get(action.target), planes.get(action.target)]
+      if (action.type === 'adjust' && model) live.set(model.id, adjusted(model, action))
+      if ((action.type === 'vector' || action.type === 'transform') && plane) planes.set(action.target, step(plane, action))
+    }
   }
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const arrowsOf = (id: string): string => planes.get(id)?.arrows.map(({ name, x, y }) => `${name} (${num(x)}, ${num(y)})`).join(', ') || 'no arrows'
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,

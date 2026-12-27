@@ -66,6 +66,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'adjust': return action.angle === undefined ? 1100 : 2400
     case 'scene': return clamp(action.parts.length * 420, 900, 3600)
     case 'grow': return action.spread ? 1200 + action.spread * 900 : clamp((action.add?.length ?? 0) * 420, 1000, 4200)
+    case 'show': return 500
     case 'ask': return 250
   }
 }

@@ -150,6 +150,35 @@ describe('摸底', () => {
     expect($(it, '[data-dt2-course="waiting"]').textContent).toContain('明天')
   })
 
+  it('选了几个又自己写了几个字，点「选好了」一起交；只写字也能点', async () => {
+    const write = async (it: HTMLElement, text: string): Promise<void> => {
+      const field = $(it, 'textarea') as HTMLTextAreaElement
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text); field.dispatchEvent(new Event('input', { bubbles: true })) })
+    }
+    for (const [pick, answer] of [[true, '求极限、会一点积分'], [false, '会一点积分']] as const) {
+      course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [ROUND] }; posts = []; resetCourseForTests()
+      const it = await board()
+      const done = $(it, '[data-dt2-action="picked"]') as HTMLButtonElement
+      expect(done.disabled).toBe(true)
+      if (pick) await press(options(it)[0]!)
+      await write(it, '会一点积分')
+      await press(done)
+      expect(posts.at(-1)!.body.answers).toEqual([answer])
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+    }
+  })
+  it('标准题里，想学到什么地步可以选好几个', async () => {
+    course = { ...BASE, kind: 'long' }
+    const it = await board()
+    expect(it.querySelector('[data-dt2-action="picked"]')).toBeNull()
+    await press($(it, '[data-dt2-action="you-decide"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('想学到什么地步？')
+    await press(options(it)[1]!)
+    await press(options(it)[2]!)
+    await press($(it, '[data-dt2-action="picked"]'))
+    expect(getCourse().answers.given).toEqual([null, '能自己动手做点东西、能用在学习或工作里'])
+  })
+
   it('键盘按 A、B 也能选，正在打字时不算', async () => {
     const it = await board()
     const field = $(it, 'textarea, input')

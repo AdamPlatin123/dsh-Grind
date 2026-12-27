@@ -34,7 +34,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + `
 .dt2-wb-follow { border-radius: 99px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
 .dt2-wb-group { display: flex; flex-direction: column; gap: 1.1em; margin-bottom: 2.4em; }
 /* 左边写字，右边画图；只有一张图时它跟着停在眼前 */
-.dt2-wb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+.dt2-wb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: start; } .dt2-wb-two + .dt2-wb-two { margin-top: 1.6em; }
 .dt2-wb-col { display: flex; flex-direction: column; gap: 1.1em; min-width: 0; }
 .dt2-wb-col-draw[data-one] { position: sticky; top: 24px; }
 .dt2-wb-group-head { display: flex; align-items: baseline; gap: 14px; }
@@ -47,6 +47,10 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + `
 .dt2-wb-group-answer .dt2-wb-title { font-size: 1.1em; }
 .dt2-wb-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--dt2-accent-ink); font-family: var(--dsw-font-family, system-ui); font-size: 13px; font-weight: 600; }
 .dt2-wb-item { position: relative; min-width: 0; }
+/* 从前面接过来的一份：轻轻落下来，不重画一遍 */
+.dt2-wb-item[data-copy] { animation: dt2-wb-land 420ms var(--dt2-out) both; }
+@keyframes dt2-wb-land { from { opacity: 0; translate: 0 -14px; } }
+@media (prefers-reduced-motion: reduce) { .dt2-wb-item[data-copy] { animation: none; } }
 /* 导师更正时整样划掉：淡下去，上面让出一行贴张小条，不盖住内容 */
 .dt2-wb-item { transition: padding-top 320ms var(--dt2-out); } .dt2-wb-item[data-crossed] { padding-top: 36px; }
 .dt2-wb-item > :first-child { transition: opacity 400ms; } .dt2-wb-item[data-crossed] > :first-child { opacity: 0.38; }

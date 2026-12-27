@@ -17,9 +17,11 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
 }
 
 /** 回车发送，Shift 加回车换行。发送失败时写好的字留着。 */
-export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, onSend, children }: {
+export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, onSend, onDraft, children }: {
   readonly placeholder: string; readonly send: string; readonly maxLength?: number; readonly disabled?: boolean; readonly autoFocus?: boolean
   readonly onSend: (text: string) => Promise<void> | void
+  /** 正在写的字，边写边告诉外面。 */
+  readonly onDraft?: ((text: string) => void) | undefined
   /** 放在发送按钮左边的次要按钮。 */
   readonly children?: ReactNode
 }): ReactNode {
@@ -33,7 +35,7 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
   }
   return (
     <form className="dt2-answer-row" onSubmit={(event) => { event.preventDefault(); submit() }}>
-      <textarea autoFocus={autoFocus} className="dt2-answer-text" rows={1} value={draft} maxLength={maxLength} readOnly={disabled} placeholder={placeholder} aria-label={placeholder} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} />
+      <textarea autoFocus={autoFocus} className="dt2-answer-text" rows={1} value={draft} maxLength={maxLength} readOnly={disabled} placeholder={placeholder} aria-label={placeholder} onChange={(event) => { setDraft(event.target.value); onDraft?.(event.target.value.trim()) }} onKeyDown={onKeyDown} />
       {children}
       <button type="submit" className={text ? 'dt2-btn dt2-btn-icon dt2-btn-accent' : 'dt2-btn dt2-btn-icon'} aria-label={send} title={send} disabled={disabled || !text}><Icon name="send" /></button>
     </form>

@@ -7,6 +7,7 @@
  */
 import { parseInk, plainMath } from '../../model/lecture/ink.js'
 import type { Unit } from '../../model/lecture/ink.js'
+import { idOf } from './fold.js'
 import type { Group, Item } from './fold.js'
 
 export const MOST_PICTURES = 4
@@ -14,7 +15,7 @@ export const MOST_FACTS = 6
 const PICTURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
 
 /** 一个数据：`from`、`to` 是它在那张便签里的第几个字到第几个字。 */
-export interface Fact { readonly beat: number; readonly from: number; readonly to: number; readonly units: readonly Unit[] }
+export interface Fact { readonly beat: number; readonly at: string; readonly from: number; readonly to: number; readonly units: readonly Unit[] }
 export interface Desk { readonly pictures: readonly Item[]; readonly facts: readonly Fact[] }
 
 /** 导师在它身上花了多少步：画它算一步，后来每动一下再算一步。 */
@@ -48,7 +49,7 @@ function factsIn(item: Extract<Item, { kind: 'write' }>): Fact[] {
       while (a <= b && blank(a)) a += 1
       while (b >= a && blank(b)) b -= 1
       const units = block.units.slice(a, b + 1)
-      if (isFact(plain(units))) out.push({ beat: item.beat, from: first + a, to: first + b, units })
+      if (isFact(plain(units))) out.push({ beat: item.beat, at: item.at, from: first + a, to: first + b, units })
       from = to + 1
     }
     block.units.forEach((unit, i) => {
@@ -63,11 +64,27 @@ function factsIn(item: Extract<Item, { kind: 'write' }>): Fact[] {
   return out
 }
 
-/** `keep`：这几拍的东西一定要摆上，比如上一遍没讲清的那张图。没什么可摆的就是空的，照旧用整块白板。 */
-export function deskOf(groups: readonly Group[], keep: (beat: number) => boolean = () => false): Desk | null {
-  const items = groups.flatMap(({ items: list }) => list).filter(({ crossed }) => crossed === undefined)
+/** 同一张图每讲到一段就接着往下画一份，这里只留画得最全的那份，按它第一次出现的地方摆、认。 */
+function once(items: readonly Item[]): Item[] {
+  const full = new Map<string, Item>()
+  for (const item of items) { const id = idOf(item); const had = id === undefined ? undefined : full.get(id); if (id !== undefined && (!had || effort(item) >= effort(had))) full.set(id, item) }
+  const seen = new Set<string>()
+  return items.flatMap((item) => {
+    const id = idOf(item)
+    if (id === undefined) return [item]
+    if (seen.has(id)) return []
+    seen.add(id)
+    return [{ ...full.get(id)!, beat: item.beat, at: item.at }]
+  })
+}
+
+/** `keep`：板上这几处（`at`）的东西一定要摆上，比如上一遍没讲清的那张图。没什么可摆的就是空的，照旧用整块白板。 */
+export function deskOf(groups: readonly Group[], keep: (at: string) => boolean = () => false): Desk | null {
+  const every = groups.flatMap(({ items: list }) => list).filter(({ crossed }) => crossed === undefined)
+  const kept = new Set(every.flatMap((item) => (keep(item.at) ? idOf(item) ?? [] : [])))
+  const items = once(every)
   const all = items.filter(({ kind }) => PICTURES.has(kind))
-  const rank = (item: Item): number => (keep(item.beat) ? 1000 : 0) + effort(item)
+  const rank = (item: Item): number => (kept.has(idOf(item) ?? '') ? 1000 : 0) + effort(item)
   const chosen = new Set([...all].sort((a, b) => rank(b) - rank(a) || a.beat - b.beat).slice(0, MOST_PICTURES))
   const seen = new Set<string>()
   const facts = items.flatMap((item) => (item.kind === 'write' && item.action.style !== 'key' ? factsIn(item) : [])).filter(({ units }) => {

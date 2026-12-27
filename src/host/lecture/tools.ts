@@ -14,10 +14,11 @@ import katex from 'katex'
 
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
-import { nextHint, progressOf } from '../../model/lecture/guide.js'
+import { listeningMs, nextHint, progressOf } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
+import { CALM_MS, unseen } from '../../model/lecture/seen.js'
 import { checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { Step } from '../../model/lecture/types.js'
@@ -137,6 +138,10 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
         const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
+        // 从头到尾没东西看：他手上还有够听的，才请导师补；快听完了就先照讲，下一段再补
+        const bare = tries === 0 ? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
+        const calm = listeningMs(before) >= CALM_MS
+        if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
         let dropped: number[] = []
@@ -156,6 +161,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ...(segment.correction ? { correction: true } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),
+          ...(bare && !calm ? { look: `This part was accepted, but ${bare}. Do that in the next part.` } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>
       } catch (error) {

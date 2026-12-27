@@ -96,6 +96,17 @@ describe('宿主端', () => {
     expect(await teach({ kind: 'answer', title: '没讲错', steps: [{ say: '再算一遍，没有错。' }] })).not.toHaveProperty('correction')
     expect(store.need('sess-1').segments.map(({ correction }) => correction)).toEqual([undefined, true, undefined])
   })
+  it('一整段没有东西看：手上还有得听就请导师补一次，快听完了先照讲、下一段再补', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', start)
+    const words = (title: string, id: string, long = 1) => ({ kind: 'lesson', title, steps: Array.from({ length: 4 }, (_, i) => ({ say: '这一句慢慢讲清楚。'.repeat(long), do: { type: 'write', id: `${id}${i}`, text: `要点 ${i}` } })) })
+    expect(await teach(words('第一段', 'a', 20))).toMatchObject({ ok: true, look: expect.stringMatching(/next part/) as string })
+    await expect(teach(words('第二段', 'b'))).rejects.toThrow(/only words and formulas.*send the same part again unchanged/s)
+    const again = await teach(words('第二段', 'b'))
+    expect(again).toMatchObject({ ok: true })
+    expect(again).not.toHaveProperty('look')
+    expect(store.need('sess-1').segments).toHaveLength(2)
+  })
   it('没登录一律拒绝；坏输入、未知路径、重复开课各有明确的错误', async () => {
     const { call } = await host()
     expect((await call('/start', start, null)).status).toBe(401)

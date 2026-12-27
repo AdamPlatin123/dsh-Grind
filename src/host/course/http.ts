@@ -9,7 +9,7 @@ import type { LectureView } from '../../model/lecture/types.js'
 import { isDated } from '../../model/rules.js'
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
 import type { LessonNotes } from '../../model/course/notes.js'
-import { ANSWER_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
+import { PICKED_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
 import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
 import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
@@ -53,7 +53,7 @@ const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().
 const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional(), learn: WaySchema.optional() })
 /** null 是交给导师定，没写就是不动它。 */
 const Way = Session.extend({ way: WaySchema.nullable().optional(), learn: WaySchema.nullable().optional() })
-const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(ANSWER_MAX * 2).nullable()).min(1).max(5) })
+const Answers = Session.extend({ roundId: z.string().regex(SAFE_KEY), answers: z.array(z.string().trim().min(1).max(PICKED_MAX).nullable()).min(1).max(5) })
 const Pick = Session.extend({ topics: z.array(TopicId).min(1).max(24) })
 const Move = Session.extend({ question: QuestionId, from: TopicId.optional(), to: TopicId.optional() })
 const Edit = Session.extend({ rev: z.number().int().positive(), lessons: EditSchema })

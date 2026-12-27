@@ -248,7 +248,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
-  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (beat) => wanted.split(',').includes(view.beats[beat]?.key ?? '')) : null), [laying, view.beats, wanted])
+  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放

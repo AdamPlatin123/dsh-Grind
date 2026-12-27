@@ -1,0 +1,139 @@
+/** 图跟着正在讲的那一段走：用到前面的图，就在这一段接一份新的；上面那份留着讲完时的样子。 */
+import { describe, expect, it } from 'vitest'
+
+import { deskOf } from '../../src/client/lecture/desk.js'
+import { focusOf, foldBoard, idOf, isCopy, pictureOf } from '../../src/client/lecture/fold.js'
+import type { Item } from '../../src/client/lecture/fold.js'
+import type { Beat } from '../../src/client/lecture/order.js'
+import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
+import { stateSummary } from '../../src/model/lecture/guide.js'
+import { CALM_MS, unseen } from '../../src/model/lecture/seen.js'
+import { endsOf, labelAt, placesOf, rectOf } from '../../src/model/lecture/scene.js'
+import type { ScenePart } from '../../src/model/lecture/scene.js'
+import type { Action, Lecture, Segment } from '../../src/model/lecture/types.js'
+
+type Do = Action | null
+const seg = (id: string, actions: Do[], extra: Partial<Segment> = {}): Segment => ({
+  v: 1, id, sessionId: 'a', seq: Number(id.slice(1)), kind: 'lesson', title: id, createdAt: '', steps: actions.map((action) => (action ? { say: '。', do: action } : { say: '。' })), ...extra,
+})
+const beatsOf = (...segments: Segment[]): Beat[] => segments.flatMap((segment) => segment.steps.map((step, index): Beat => ({ segment, step, index, key: `${segment.id}:${index}` }) as unknown as Beat))
+const fold = (...segments: Segment[]) => foldBoard(beatsOf(...segments))
+const plane: Action = { type: 'plane', id: 'p', vectors: [{ name: 'v', x: 2, y: 1 }] }
+const add = (name: string, extra: object = { x: 1, y: 2 }): Action => ({ type: 'vector', target: 'p', name, ...extra } as Action)
+const note = (id: string, text = '一句'): Action => ({ type: 'write', id, text })
+const names = (item: Item | undefined): string[] => (item?.kind === 'plane' ? item.moves.flatMap(({ action }) => (action.type === 'vector' ? [action.name] : [])) : [])
+
+describe('这一段用到前面的图', () => {
+  const [one, two, three] = fold(seg('s1', [plane, add('w')]), seg('s2', [note('n1'), add('u')]), seg('s3', [note('n2')]))
+  it('一开头就接一份过来，已经画好，摆在这一段最前面', () => {
+    expect(two!.items.map((item) => [idOf(item), isCopy(item)])).toEqual([['p', true], ['n1', false]])
+    expect(two!.items[0]).toMatchObject({ at: 's2:1', beat: -1 })
+  })
+  it('新的往下画，上面那份停在讲完时的样子', () => {
+    expect(names(two!.items[0])).toEqual(['w', 'u'])
+    expect(names(one!.items[0])).toEqual(['w'])
+  })
+  it('先要看的那张一开头就摆好；别的讲到了才接，落在正讲的地方', () => {
+    const other: Action = { type: 'plane', id: 'q', vectors: [{ name: 'a', x: 1, y: 1 }] }
+    const beats = beatsOf(seg('s1', [plane, other, note('n')]), seg('s2', [note('n1'), add('u'), note('n2'), { type: 'show', target: 'q' }]), seg('s3', [{ ...other, id: 'new' }, note('n3'), { type: 'show', target: 'p' }]))
+    const ids = (upTo: number, at: number) => foldBoard(beats.slice(0, upTo))[at]!.items.map(idOf)
+    expect(ids(4, 1)).toEqual(['p', 'n1'])
+    expect(ids(7, 1)).toEqual(['p', 'n1', 'n2', 'q'])
+    // 先画了新的：旧的那张等讲到再接
+    expect(ids(8, 2)).toEqual(['new'])
+    expect(ids(10, 2)).toEqual(['new', 'n3', 'p'])
+  })
+  it('用不到的那一段不接', () => { expect(three!.items.map(idOf)).toEqual(['n2']) })
+  it('同一段里画的就接着画，不再多一份', () => { expect(fold(seg('s1', [plane, add('w'), add('u')]))[0]!.items).toHaveLength(1) })
+  it('隔了好几段，接的是最新的样子', () => {
+    const groups = fold(seg('s1', [plane]), seg('s2', [add('w')]), seg('s3', [note('n')]), seg('s4', [add('u')]))
+    expect(names(groups[3]!.items[0])).toEqual(['w', 'u'])
+    expect(names(groups[1]!.items[0])).toEqual(['w'])
+  })
+  it('讲到这一段只退回开头，也看得见图；眼睛先看接过来的那一份', () => {
+    const beats = beatsOf(seg('s1', [plane]), seg('s2', [null, add('u')]))
+    const groups = foldBoard(beats.slice(0, 2))
+    expect(names(groups[1]!.items[0])).toEqual([])
+    expect(focusOf(groups, beats, 1)).toBe('s2:1')
+    expect(focusOf(foldBoard(beats), beats, 2)).toBe('s2:1')
+  })
+})
+
+describe('滚动时带着哪张图', () => {
+  const kinds = new Set(['plane', 'table'])
+  const table: Action = { type: 'table', id: 't', rows: [['月份', '钱'], ['1', '3']] }
+  const beats = beatsOf(seg('s1', [plane, note('n1')]), seg('s2', [note('n2'), table, note('n3'), add('w'), note('n4')]), seg('s3', [note('n5')]))
+  const at = (active: number) => pictureOf(foldBoard(beats.slice(0, active + 1)), beats, active, kinds)
+  it('这一段里最近动过的那张；还没动过就是接过来的；一张都没有就不带', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(at)).toEqual(['s1:0', 's1:0', undefined, 's2:1', 's2:1', 's2:3', 's2:3', undefined])
+  })
+})
+
+describe('接过来的时候', () => {
+  it('点亮的格子不带过来，填好的数带过来', () => {
+    const table: Action = { type: 'table', id: 't', rows: [['月份', '钱'], ['1', '']] }
+    const groups = fold(seg('s1', [table, { type: 'fill', target: 't', row: 2, col: 2, values: ['30'] }, { type: 'light', target: 't', rows: [2] } as Action]), seg('s2', [{ type: 'show', target: 't' }]))
+    const copy = groups[1]!.items[0]
+    expect(copy?.kind === 'table' && copy.changes.map(({ action }) => action.type)).toEqual(['fill'])
+  })
+  it('插话里多画的不带回课里；课后面要拿它来拼，才借过来', () => {
+    const answer = seg('s2', [add('x'), add('y')], { kind: 'answer', anchor: 's1:0' })
+    const [, said, plain] = fold(seg('s1', [plane]), answer, seg('s3', [add('u')]))
+    expect(names(said!.items[0])).toEqual(['x', 'y'])
+    expect(names(plain!.items[0])).toEqual(['u'])
+    expect(names(fold(seg('s1', [plane]), answer, seg('s3', [add('u', { combo: [{ of: 'x', by: 2 }] })]))[2]!.items[0])).toEqual(['x', 'u'])
+  })
+  it('讲错了要划掉，每一份都划', () => {
+    const groups = fold(seg('s1', [plane]), seg('s2', [add('u')]), seg('s3', [{ type: 'cross', target: 'p' }]))
+    expect(groups.flatMap(({ items }) => items).map(({ crossed }) => crossed)).toEqual([2, 2, 2])
+  })
+  it('回看时同一张图只摆一次，用画得最全的那份', () => {
+    const desk = deskOf(fold(seg('s1', [plane, note('a', '茶 90 度')]), seg('s2', [add('w')]), seg('s3', [add('u')])))
+    expect(desk!.pictures.map((item) => names(item))).toEqual([['w', 'u']])
+  })
+})
+
+describe('把旧图再摆一次', () => {
+  const run = (target: string) => checkSteps({ kind: 'lesson', steps: [{ say: '再看一眼。', do: { type: 'show', target } }], onBoard: elementsOf([seg('s1', [plane])]), checkTex: () => null })
+  it('板上有的才能摆', () => {
+    expect(run('p')).toEqual([])
+    expect(run('zzz')).toHaveLength(1)
+  })
+  it('导师看得到坐标平面现在有哪几支箭头', () => {
+    const lecture = { v: 1, sessionId: 'a', topic: '向量', locale: 'zh', createdAt: '' } as Lecture
+    expect(stateSummary({ lecture, segments: [seg('s1', [plane, add('w')])] })).toMatch(/v.*2.*1.*w.*1.*2/s)
+  })
+})
+
+describe('一整段没有东西看', () => {
+  const words = seg('s2', [note('a'), note('b'), null, note('c')]).steps
+  const onBoard = elementsOf([seg('s1', [plane, note('n')])])
+  it('提醒导师，并告诉它现成的有哪几张', () => {
+    expect(unseen({ kind: 'lesson', steps: words, onBoard })).toMatch(/p \(plane\)/)
+    expect(unseen({ kind: 'lesson', steps: words, onBoard: new Map() })).toMatch(/only words and formulas/)
+  })
+  it('画了新的、接着画旧的、再摆一次，都算有', () => {
+    for (const action of [plane, add('u'), { type: 'show', target: 'p' } as Action]) expect(unseen({ kind: 'lesson', steps: [...words, { say: '。', do: action }], onBoard })).toBeUndefined()
+    expect(unseen({ kind: 'lesson', steps: [...words, { say: '。', do: { type: 'show', target: 'n' } }], onBoard })).toBeDefined()
+  })
+  it('回答、收尾、两三句的小段不问', () => {
+    expect(unseen({ kind: 'answer', steps: words, onBoard })).toBeUndefined()
+    expect(unseen({ kind: 'lesson', steps: words, last: true, onBoard })).toBeUndefined()
+    expect(unseen({ kind: 'lesson', steps: words.slice(0, 3), onBoard })).toBeUndefined()
+  })
+  it('等学习者快没得听了才放过去', () => { expect(CALM_MS).toBeGreaterThanOrEqual(60_000) })
+})
+
+describe('主图里线上的字', () => {
+  const box = (id: string, x: number, y: number): ScenePart => ({ id, is: 'box', x, y, text: id })
+  const line: ScenePart = { id: 'l', is: 'line', from: '甲', to: '乙', text: '约好了' }
+  const at = (parts: ScenePart[]) => { const places = placesOf(parts); return { spot: labelAt(endsOf(line, parts, places)!, '约好了', parts, places), places } }
+  it('没有东西挡着就在正中间', () => { const { spot } = at([box('甲', 10, 35), box('乙', 90, 35), line]); expect(spot.x).toBeCloseTo(50); expect(spot.y).toBeCloseTo(35) })
+  it('中间有个方框：挪开，不压在它上面', () => {
+    const middle = box('丙', 50, 35)
+    const { spot, places } = at([box('甲', 10, 35), box('乙', 90, 35), middle, line])
+    const [a, b] = [rectOf(middle, places.get('丙')!), rectOf({ id: '', is: 'text', text: '约好了' }, spot)]
+    expect(Math.max(a.x, b.x) >= Math.min(a.x + a.w, b.x + b.w) || Math.max(a.y, b.y) >= Math.min(a.y + a.h, b.y + b.h)).toBe(true)
+  })
+  it('线太短：字写到旁边，线还看得见', () => { const { spot } = at([box('甲', 40, 35), box('乙', 58, 35), line]); expect(Math.abs(spot.y - 35)).toBeGreaterThan(2) })
+})

@@ -38,6 +38,14 @@ describe('摸底和排课', () => {
     expect(text).toContain('- 最怕哪种题？ → (left it to you)')
   })
 
+  it('导师没说单选还是多选，三个选项以上就能多选；说了只能选一个就照它', async () => {
+    const it = await start()
+    const three = ['看懂论文', '自己做项目', '准备考试']
+    await it.use(it.a, 'course_ask', { questions: [{ question: '学完想用它做什么？', options: three }, { question: '用的哪一本教材？', options: three, multi: false }, { question: '学过导数吗？', options: ['学过', '没学过'] }] })
+    const { view } = await it.post('/basics', { answers: BASICS })
+    expect(view.asking!.questions.map(({ multi }) => multi)).toEqual([true, false, false])
+  })
+
   it('导师排的只是草稿，只有学习者能点头；点头之前开不了课', async () => {
     const it = await start()
     await it.use(it.a, 'course_ask', QUESTIONS)
