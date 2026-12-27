@@ -1,7 +1,8 @@
 import type { Control, Params, PhysicsSpec } from './types.js'
 import { domain, gravity as gControl } from './controls.js'
 
-const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 'Fluid density', min: 500, max: 13600, step: 50, initial: 1000, unit: 'kg/m³' })
+const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 'Fluid density', min: 500, max: 13600, step: 50, initial: 1000, unit: 'kg/m³',
+  limit: 'one uniform liquid in the supported range up to mercury' })
 
 // Wide tank, fixed free surface. The block stays upright; the porous stop lets
 // water reach the underside even when the block rests on the bottom.
@@ -219,10 +220,12 @@ export const fluids: Record<string, PhysicsSpec> = {
     title: '浮力与浮沉', en: 'Buoyancy',
     predictAt: 'end', focuses: ['lift', 'weight', 'displaced', 'balance', 'support', 'depth'],
     controls: [
-      { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³' },
+      { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³',
+        limit: 'a positive bulk density in the solid-block range' },
       fluidControl(),
       domain({ key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, 0.01, 100, 'positive displaced volume in litres'), gControl,
-      { key: 'centre', label: '松手高度（液面为 0）', en: 'Release height above surface', min: -18, max: 5, initial: -10, step: .1, unit: 'cm' },
+      { key: 'centre', label: '松手高度（液面为 0）', en: 'Release height above surface', min: -18, max: 5, initial: -10, step: .1, unit: 'cm',
+        limit: 'the 10 cm block must clear the grate and touch the liquid on release' },
     ],
     duration: buoyancyDuration, speed: 0.65,
     sample: (p, t, zh) => {

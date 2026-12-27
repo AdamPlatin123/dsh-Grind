@@ -80,6 +80,13 @@ describe('题面条件、尺子和回执', () => {
     }
   })
 
+  it('错误说明区分物理假设、有限选项和数值范围', () => {
+    expect(checkModel(example('collision',{restitution:1.3})).join()).toContain('passive impact')
+    expect(checkModel(example('buoyancy',{centre:-20})).join()).toContain('grate')
+    expect(checkModel(example('coin',{chance:50})).join()).toContain('fraction')
+    expect(checkModel(example('traversal',{method:8})).join()).toContain('0=BFS, 1=DFS')
+  })
+
   it('不舍入离散数量，也不接受假设不成立的输入', () => {
     for (const [name, params] of [
       ['pendulum',{angle:92}], ['heat',{cold:48,hot:15}], ['magnetic',{speed:30000}],

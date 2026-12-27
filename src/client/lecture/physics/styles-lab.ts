@@ -149,13 +149,15 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab-ruler > input[type=range] { flex: 1 1 40px; min-width: 40px; }
   .dt2-lab-pick { max-width: 42%; }
 }
-@container dt2-lab (max-width: 310px) {
-  .dt2-lab[data-prediction] header > div { max-width: calc(100% - 49px); }
-  .dt2-lab-controls .dt2-lab-settings { display: grid; grid-template-columns: 1fr auto; gap: 0 5px; }
+@container dt2-lab (max-width: 380px) {
+  .dt2-lab-controls .dt2-lab-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 5px; }
   .dt2-lab-settings .dt2-lab-pick { max-width: none; min-height: 32px; }
   .dt2-lab .dt2-lab-ruler:not([hidden]) { display: contents; }
   .dt2-lab .dt2-lab-ruler > input[type=range] { grid-area: 2 / 1 / 3 / 3; height: 28px; }
   .dt2-lab .dt2-lab-ruler > b { grid-area: 1 / 2; }
+}
+@container dt2-lab (max-width: 310px) {
+  .dt2-lab[data-prediction] header > div { max-width: calc(100% - 49px); }
   .dt2-lab .dt2-lab-switches { gap: 0; }
   .dt2-lab-switch > span, .dt2-lab header button > span { display: none; }
   .dt2-lab .dt2-lab-switch { width: 42px; }

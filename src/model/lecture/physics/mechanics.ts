@@ -130,7 +130,8 @@ export const mechanics: Record<string, PhysicsSpec> = {
     predictAt: 'landing', focuses: ['x', 'y', 'vx', 'vy'],
     controls: [
       domain(control('speed', '初速', 'Launch speed', 0, 32, 1, 18, 'm/s'), 0, 150, 'near-surface flight without air drag'),
-      control('angle', '仰角', 'Launch angle', 0, 90, 1, 40, '°'),
+      { ...control('angle', '仰角', 'Launch angle', 0, 90, 1, 40, '°'),
+        limit: 'horizontal or upward launch to the right, measured from horizontal' },
       domain(control('height', '初始高度', 'Initial height', 0, 50, 0.1, 3, 'm'), 0, 500, 'level ground with approximately constant gravity'), gravity,
       domain(control('mass', '小球质量', 'Ball mass', 0.05, 20, 0.1, 0.2, 'kg'), 0.01, 1000, 'positive mass in kg'),
     ],
@@ -196,7 +197,10 @@ export const mechanics: Record<string, PhysicsSpec> = {
   collision: {
     predictAt: 'after', title: '一维碰撞', en: 'One-dimensional collision',
     controls: [domain(control('mass1', '甲车质量', 'Mass A', 0.05, 20, 0.25, 1, 'kg'), 0.01, 1000, 'positive mass in kg'), domain(control('mass2', '乙车质量', 'Mass B', 0.05, 20, 0.25, 1.5, 'kg'), 0.01, 1000, 'positive mass in kg'),
-      domain(control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), 0.01, 100, 'cart A must approach stationary cart B'), control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, '')],
+      domain(control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), 0.01, 100, 'cart A must approach stationary cart B'),
+      { ...control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, ''),
+        limit: 'passive impact, separating speed cannot exceed approach speed' },
+    ],
     duration: (p) => collisionAt(p, 0).hit * 2, speed: 0.5,
     sample(p, t, zh) {
       const { v1, v2, momentum } = collisionAt(p, t)

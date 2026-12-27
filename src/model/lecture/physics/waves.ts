@@ -117,7 +117,7 @@ export const waves: Record<string, PhysicsSpec> = {
     controls: [
       domain({ key: 'frequency', label: '频率', en: 'Frequency', min: 0.5, max: 2, step: 0.25, initial: 1, unit: 'Hz' }, 0.01, 1000, 'positive frequency in Hz'),
       domain({ key: 'speed', label: '波速', en: 'Wave speed', min: 2, max: 4, step: 0.5, initial: 3, unit: 'm/s' }, 0.01, 3000, 'positive propagation speed'),
-      domain({ key: 'amplitude', label: '振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'cm' }, 0.01, 100),
+      domain({ key: 'amplitude', label: '振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'cm' }, 0.01, 100, 'positive transverse displacement amplitude in centimetres'),
     ],
     duration: (p) => 3 / p.frequency!, loop: true,
     sample: (p, t, zh) => {
@@ -137,7 +137,7 @@ export const waves: Record<string, PhysicsSpec> = {
     title: '声波的疏密变化', en: 'Longitudinal sound wave',
     controls: [
       domain({ key: 'frequency', label: '频率', en: 'Frequency', min: 250, max: 750, step: 50, initial: 500, unit: 'Hz' }, 20, 20000, 'audible sound in air at about 20 °C'),
-      domain({ key: 'amplitude', label: '位移振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'μm' }, 0.01, 25),
+      domain({ key: 'amplitude', label: '位移振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'μm' }, 0.01, 25, 'small air displacements in micrometres, not the travel of the sound wave'),
     ],
     duration: (p) => 3 / p.frequency!, speed: 0.001, loop: true,
     sample: (p, t, zh) => ({
@@ -154,9 +154,9 @@ export const waves: Record<string, PhysicsSpec> = {
   interference: {
     predictAt: 'cycle', title: '波的叠加与干涉', en: 'Wave interference',
     controls: [
-      domain({ key: 'a', label: '振幅 A₁', en: 'Amplitude A₁', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50),
-      domain({ key: 'b', label: '振幅 A₂', en: 'Amplitude A₂', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50),
-      { key: 'phase', label: '相位差', en: 'Phase offset', min: 0, max: 360, step: 15, initial: 90, unit: '°' },
+      domain({ key: 'a', label: '振幅 A₁', en: 'Amplitude A₁', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50, 'nonnegative displacement amplitude, phase is separate'),
+      domain({ key: 'b', label: '振幅 A₂', en: 'Amplitude A₂', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50, 'nonnegative displacement amplitude, phase is separate'),
+      { key: 'phase', label: '相位差', en: 'Phase offset', min: 0, max: 360, step: 15, initial: 90, unit: '°', limit: 'phase difference within one full cycle' },
     ],
     duration: () => 4, loop: true,
     sample: (p, t, zh) => {

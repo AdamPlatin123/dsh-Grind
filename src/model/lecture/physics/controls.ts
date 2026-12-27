@@ -4,6 +4,7 @@ import type { Control } from './types.js'
 export const gravity: Control = {
   key: 'gravity', label: '重力加速度', en: 'Gravity', unit: 'm/s²',
   min: 1.6, max: 25, step: 0.1, initial: 9.8,
+  limit: 'positive downward gravity, constant over the height of the apparatus',
 }
 
 /** 题面上的 g 和早期讲稿里的 gravity 是同一个量。 */

@@ -57,8 +57,12 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
     const control = spec.controls.find((one) => one.key === key)
     if (!control) problems.push(`${action.model} has no ${key}. Use ${spec.controls.map((one) => one.key).join(', ')}`)
     else if (!Number.isFinite(value) || value < control.min || value > control.max) {
-      const why = control.limit ?? (control.choices ? 'only the listed choices are available' : 'outside the supported range of this example')
-      problems.push(`${action.model}.${key}=${value}${control.unit} needs ${control.min} to ${control.max} ${control.unit} (${why})`)
+      const { min, max, unit, choices } = control
+      const why = control.limit ?? (choices ? choices.map(([,word], i) => `${i}=${word}`).join(', ')
+        : unit === '%' && min === 0 && max === 100 ? 'a share of the whole expressed in percent'
+        : unit === '' && min === 0 && max === 1 ? 'a fraction of the whole, from 0 to 1'
+        : control.count ? 'whole numbers in this demonstration only' : `supported span for ${control.en} in this demonstration`)
+      problems.push(`${action.model}.${key}=${value}${unit} needs ${min} to ${max}${unit ? ' ' + unit : ''} (${why})`)
     } else if (control.count && !Number.isInteger(value)) {
       problems.push(`${key}=${value} is a count and must be an integer. Do not round the learner’s data`)
     } else if (valid.has(key)) problems.push(`give ${key} just once`)

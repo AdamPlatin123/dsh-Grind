@@ -61,9 +61,10 @@ function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: bool
   const label = zh ? c.label : c.en
   const amount = amountOf(c, n, zh)
   // 给最长读数留出位置。从 950 调到 1000 时，尺子不能在指尖下突然变短。
-  const places = Math.max(...[c.step, c.min, c.max].map((v) => String(v).split('.')[1]?.length ?? 0))
+  // 只按屏幕显示的小数位预留空间。像 2π 这样的原值可能有 15 位小数。
+  const places = Math.min(5, Math.max(...[c.step, c.min, c.max].map(v => decimal(v, 5).split('.')[1]?.length ?? 0)))
   const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
-  const reserve = `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
+  const reserve = c.choices ? '' : `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
   return <div className="dt2-lab-ruler" hidden={!visible}>
     {/* 原生 range 会偷偷把 1030 改成 1050。题面不在格上时保留原数，只有人动尺子才吸附。 */}
     <input type="range" aria-label={label} min={c.min} max={c.max} step={onScale(c, n) ? c.step : 'any'} value={n} aria-valuetext={amount}
