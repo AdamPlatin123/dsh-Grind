@@ -480,6 +480,8 @@ const server = createServer(async (req, res) => {
       hasStateSummary,
       stateSnapshotCount: stateSnapshots.length,
       latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 4000) ?? null,
+      // 这一次给导师的实验说明
+      demos: latestContext.includes('Working demonstrations') ? latestContext.slice(latestContext.lastIndexOf('Working demonstrations')).slice(0, 4000) : null,
       circled: /The learner circled this on the board[^\n]*/.exec(latestContext)?.[0] ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),

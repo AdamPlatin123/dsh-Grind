@@ -1,13 +1,13 @@
 /**
  * 白板上动手实验的走查：真实宿主、真实浏览器、假模型，半分钟左右。先用 `run-m1.sh --mock` 起好宿主，再运行
  *   DTUTOR_E2E_ROOT=/tmp/<目录> node tools/e2e/lab-walk.mjs
- * 梯度下降的小球放在谷底时图上说清为什么不动，点「对比」就有一个会动的；接着讲的那段在当前段另放一份实验；
+ * 走的是一门课里的一节：先核对导师收到了对得上的实验说明，再看画面。梯度下降的小球放在谷底时图上说清为什么不动，点「对比」就有一个会动的；接着讲的那段在当前段另放一份实验；
  * 题面超出原来滑块范围的照原数演；窄窗口里滑块够长、不横向滚动。
  */
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { startOldMode } from './lib/m1-board.mjs'
-import { $, check, click, fill, finish, media, overflow, page, shot, size, toHome, waitFor } from './lib/walk.mjs'
+import { until } from './lib/cdp.mjs'
+import { $, check, click, fill, finish, media, overflow, page, records, shot, signal, size, toHome, waitFor } from './lib/walk.mjs'
 
 /** 最后一个（或指定段里的）实验：画面上的字、两组的条件和时间。 */
 const labs = () => page.eval(() => [...document.querySelectorAll('.dt2-lab')].map((el) => ({
@@ -23,9 +23,31 @@ let broken
 try {
   await toHome()
   await fill('textarea[name="topic"]', '学习率怎么选')
-  await startOldMode(page, 'teach')
+  await sleep(200)
   await click('[data-dt2-action="start-topic"]')
-  await waitFor('[data-dt2-shown="teach"] [data-dt2-wb-act="play"]', '第一段课备好', 30_000)
+  await waitFor('[data-dt2-batch="basics"]', '开始了', 30_000)
+  const id = await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
+  const ask = (path, body) => page.eval(async (to, data) => (await fetch(`/diagnostic-tutor/${to}`, data ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {})).json(), path, body)
+  const state = async () => (await ask(`course/state?sessionId=${id}`)).view
+  const quiet = (what) => until(async () => !(await ask(`course/state?sessionId=${id}`)).tutorRunning, what, signal, 30_000)
+  await until(async () => (await state()).asking, '摸底题', signal, 30_000)
+  await ask('course/basics', { sessionId: id, answers: [{ question: '基础', answer: null }, { question: '用处', answer: null }] })
+  const { asking } = await state()
+  await ask('course/answers', { sessionId: id, roundId: asking.id, answers: asking.questions.map(() => null) })
+  await click('[data-dt2-book-choice="2"]') // 不用书，直接讲
+  await until(async () => (await state()).phase === 'draft', '课排好了', signal, 30_000)
+  await quiet('导师说完了')
+  await click('[data-dt2-action="confirm-plan"]')
+  await until(async () => (await state()).phase === 'learning', '开始上课', signal, 10_000)
+  await quiet('第一节备好了')
+  const told = async (from) => (await records()).slice(from).map((one) => one.demos ?? '').filter(Boolean).at(-1) ?? ''
+  const names = (text) => (text.match(/\n\w+(?= \()/g) ?? []).map((one) => one.trim()).join('、') || '什么都没收到'
+  const right = (text) => names(text) === 'descent' && text.includes('start=0 is already the minimum') && text.includes('above 2 it runs away')
+  const early = await told(0)
+  check('还没点开就提前备课：导师已经收到「梯度下降」的实验说明，写着起点 0 不会动、学习率多大会跑远', right(early), names(early))
+  await click('.dt2-lesson[data-state="now"] [data-dt2-open]')
+  await waitFor('[data-dt2-wb-act="play"]', '第一段课备好', 30_000)
+  const from = (await records()).length
   await click('[data-dt2-wb-act="play"]')
   await waitFor('.dt2-lab', '实验上板')
   await sleep(2500)
@@ -56,6 +78,7 @@ try {
     for (const act of ['just-listen', 'skip-ask', 'next-part', 'skip']) if (await $(`[data-dt2-wb-act="${act}"]:not(:disabled)`)) { await click(`[data-dt2-wb-act="${act}"]`); break }
     await sleep(400)
   }
+  check('接着备下一段：说明还在', right(await told(from)), names(await told(from)))
   await sleep(3500)
   await click('[data-dt2-wb-act="pause"]')
   await show(); await sleep(400)

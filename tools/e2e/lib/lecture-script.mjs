@@ -89,10 +89,6 @@ export function decideLecture(messages, seq) {
     if (message.role === 'tool') results.push(textOf(message.content))
   }
   if (results.some(result => result.includes('"ok":true'))) return { kind: 'text', text: '写在白板上了。' }
-  if (messages.some(({ role, content }) => role !== 'assistant' && textOf(content).includes('学习率怎么选'))) {
-    if (ask.includes('请开始在白板上讲')) return teach(LAB[0])
-    if (/我的回答|先跳过|准备下一段/.test(ask)) return teach(LAB[1])
-  }
   if (ask.includes('请开始在白板上讲')) return teach(results.length === 0 ? broken : LESSON[0])
   if (ask.startsWith('我打断一下') && ask.includes('讲错了')) return teach(FIX)
   if (ask.startsWith('我打断一下')) return teach(JSON.parse(JSON.stringify(ANSWER).replaceAll('"why"', `"why${seq}"`).replaceAll('"pair"', `"pair${seq}"`)))

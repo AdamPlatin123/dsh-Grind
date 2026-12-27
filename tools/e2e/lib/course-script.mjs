@@ -1,7 +1,7 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
 import { decideBook } from './book-script.mjs'
 import { decideExam } from './exam-script.mjs'
-import { ANSWER, FIX, LESSON } from './lecture-script.mjs'
+import { ANSWER, FIX, LAB, LESSON } from './lecture-script.mjs'
 import { decidePaper } from './paper-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
@@ -86,6 +86,7 @@ export function decideCourse(messages, seq) {
   // 工具结果里的 next 比状态摘要新
   const next = done.length ? JSON.parse(done.at(-1)).next : /Next: ([^\n]*)/g.exec(state.slice(state.lastIndexOf('Next: ')))?.[1] ?? ''
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
+  const parts = state.includes('学习率怎么选') ? LAB : LESSON
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
@@ -102,19 +103,19 @@ export function decideCourse(messages, seq) {
   }
   // 学习者还没打开这一节，先把第一段备好
   const early = /prepare lesson (l\d+) before/.exec(next)?.[1]
-  if (early && done.length === 0) return tool('whiteboard_teach', { ...gap(state, LESSON[0], [1]), lesson: early })
+  if (early && done.length === 0) return tool('whiteboard_teach', { ...gap(state, parts[0], [1]), lesson: early })
   if (/Respond to what the learner wrote/.test(next)) return tool('whiteboard_teach', { kind: 'answer', title: '你说的这一点', lesson: open, steps: [{ say: '对，慢就慢在每个数都要来回跑一趟。', do: { type: 'write', id: `own${seq}`, text: '来回一趟，叫一次**往返（round trip）**' } }] })
   if (next.includes('Call whiteboard_listen now')) return tool('whiteboard_listen', listen(state, results.length === 0))
   if (next.includes('Call course_ask now')) return tool('course_ask', ASK)
-  if (/course_plan now/.test(next)) return tool('course_plan', PLAN)
+  if (/course_plan now/.test(next)) return tool('course_plan', parts === LAB ? { ...PLAN, lessons: [PLAN.lessons[1], PLAN.lessons[0], PLAN.lessons[2]] } : PLAN)
   const checking = /numbered places where they paused in lesson (l\d+)/.exec(next)?.[1]
   if (checking) return tool('course_quiz', checkQuiz(checking, state))
   const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
   if (test) return tool('course_quiz', quiz(test, 1))
   if (/Call whiteboard_teach (again )?now/.test(next)) {
     // 两段课轮着用；同一块白板上编号不能重
-    const part = /- s\d+ \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? LESSON[1] : LESSON[0]
-    return tool('whiteboard_teach', { ...gap(state, part, part === LESSON[0] ? [1] : [2]), lesson: open })
+    const part = /- s\d+ \[lesson\]/.test(state) || done.some((text) => text.includes('"part"')) ? parts[1] : parts[0]
+    return tool('whiteboard_teach', { ...gap(state, part, part === parts[0] ? [1] : [2]), lesson: open })
   }
   return { kind: 'text', text: '好了，去白板上看吧。' }
 }
