@@ -1,12 +1,13 @@
 /** 白板讲课的排版，只作用在 `.dt2-wb-` 类名上。颜色、按钮和导师小球在 `../ui/styles.ts`，外框在 `../layout/styles.ts`。 */
 import { UI_STYLES } from '../ui/styles.js'
 import { SCENE_STYLES } from './styles-scene.js'
+import { LAB_STYLES } from './physics/styles-lab.js'
 import { TERM_STYLES } from './styles-terms.js'
 
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
-export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + `
+export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
 .dt2-wb-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 :is(.dt2-wb-root, .dt2-wb-stage) > .dt2-hero { background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }

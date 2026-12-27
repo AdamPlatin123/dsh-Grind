@@ -67,6 +67,31 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
+  it('开场退回重写后仍只有流程框，保留原图，补独立的浮沉实验', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const boxes = { type: 'diagram', id: 'flow', nodes: [{ id: 'a', label: '水', row: 0, col: 0 }, { id: 'b', label: '物体', row: 0, col: 1 }], edges: [{ from: 'a', to: 'b' }] }
+    const first = { kind: 'lesson', title: '浮力', steps: [{ say: '水对物体有浮力。', do: boxes }] }
+    await expect(teach(first)).rejects.toThrow(/buoyancy/)
+    expect(await teach(first)).toMatchObject({ ok: true, steps: 2 })
+    expect(store.need('sess-1').segments[0]?.steps.map((s) => s.do?.type)).toEqual(['diagram', 'physics'])
+  })
+  it('同一个工具能讲物理和回答插话。只给流程框时建议重写，用指定条件保存实验', async () => {
+    const { call, teach, store } = await host()
+    await call('/start', { ...start, topic: '浮力' })
+    const boxes = { type: 'diagram', id: 'flow', nodes: [{ id: 'a', label: '水', row: 0, col: 0 }, { id: 'b', label: '物体', row: 0, col: 1 }], edges: [{ from: 'a', to: 'b' }] }
+    const first = { kind: 'lesson', title: '浮力', steps: [{ say: '水对物体有浮力。', do: boxes }] }
+    await expect(teach(first)).rejects.toThrow(/buoyancy/)
+    const steps = [{ say: '把木块按在水下。', do: { type: 'physics', id: 'block', model: 'buoyancy', at: 0 } },
+      { say: '一松手，木块就升起来。', do: { type: 'tune', target: 'block', at: 0.25 } }]
+    const run = await teach({ ...first, steps })
+    expect(run).toMatchObject({ ok: true, steps: 2 })
+    expect(run.readings).toEqual([expect.stringContaining('Buoyancy=9.8N'), expect.stringContaining('Buoyancy=7.47N')])
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: 's1', step: 0 } })
+    expect(await teach({ kind: 'answer', title: '换成更密的材料呢', steps: [{ say: '先换一种比水密的材料，看它沉下去。', do: { type: 'physics', id: 'sink', model: 'buoyancy', params: [{ key: 'density', value: 1400 }] } }] })).toMatchObject({ ok: true })
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    expect(store.need('sess-1').segments[1]?.steps[0]?.do).toMatchObject({ model: 'buoyancy', id: 'sink' })
+  })
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()
     expect(registry.getAll(agent as never)).toEqual([])

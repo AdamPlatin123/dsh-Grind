@@ -10,6 +10,7 @@ import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
 import { checkGuess, inviteOf } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { checkModel, tuned } from './physics/registry.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkNumbers } from './check-numbers.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
@@ -47,13 +48,14 @@ export const issueLines = (issues: readonly Issue[]): string => issues.map(({ st
 /** 上板的记下来；活模型被动过、主图又长了以后，记的是最新的样子。 */
 function noteElement(known: Map<string, Element>, action: Action | undefined): void {
   if (!action) return
-  if ('id' in action) known.set(action.id, action)
+  if ('id' in action) { known.set(action.id, action); return }
+  const experiment = action.type === 'tune' ? known.get(action.target) : undefined
+  if (action.type === 'tune' && experiment?.type === 'physics') known.set(experiment.id, tuned(experiment, action))
   const target = action.type === 'adjust' ? known.get(action.target) : undefined
   if (action.type === 'adjust' && isLive(target)) known.set(target.id, adjusted(target, action))
   const scene = action.type === 'grow' ? known.get(action.target) : undefined
   if (action.type === 'grow' && scene?.type === 'scene') known.set(scene.id, { ...scene, parts: grown(scene.parts, action) })
 }
-
 export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Map<string, Element> {
   const out = new Map<string, Element>()
   for (const segment of segments) {
@@ -62,13 +64,12 @@ export function elementsOf(segments: readonly Pick<Segment, 'steps' | 'dropped'>
   }
   return out
 }
-
 export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Action[] =>
   segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => action ?? [])))
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf, onBoard }: Pick<CheckInput, 'onBoard' | 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -256,6 +257,12 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'exam': onQuestion(action.q, undefined); break
     case 'clip': onClip(action, undefined); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
+    case 'physics': issues.push(...checkModel(action)); break
+    case 'tune': {
+      const lab = find(action.target, 'physics')
+      if (lab) issues.push(...(onBoard.has(lab.id) ? ['tune works within this part only. Start a fresh physics model here with the same conditions and a new id'] : checkModel(lab, action)))
+      break
+    }
     case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
     case 'adjust': {
       const target = known.get(action.target)

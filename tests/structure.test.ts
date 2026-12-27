@@ -50,7 +50,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
 const DEFAULT_CAP = 400
 
 /** 浏览器端可以直接用的纯函数文件。它们自己不带 zod，也不从别的文件间接带进来。 */
-const CLIENT_MODEL_FILES = ['book/types', 'book/find', 'book/exam', 'book/pick', 'book/paper', 'book/article', 'text', 'done', 'kept', 'graph', 'lecture/types', 'lecture/timing', 'lecture/said', 'lecture/aloud', 'lecture/symbols', 'lecture/ink', 'lecture/layout', 'lecture/things', 'lecture/scene', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'lecture/pauses', 'lecture/retell', 'lecture/cut', 'lecture/live', 'lecture/molecule', 'lecture/circuit', 'lecture/ray', 'lecture/instant', 'lecture/talk', 'lecture/sheet', 'course/types', 'course/units', 'course/reading']
+const CLIENT_MODEL_FILES = ['book/types', 'book/find', 'book/exam', 'book/pick', 'book/paper', 'book/article', 'text', 'done', 'kept', 'graph', 'lecture/types', 'lecture/timing', 'lecture/said', 'lecture/aloud', 'lecture/symbols', 'lecture/ink', 'lecture/layout', 'lecture/things', 'lecture/scene', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'lecture/pauses', 'lecture/retell', 'lecture/cut', 'lecture/live', 'lecture/molecule', 'lecture/circuit', 'lecture/ray', 'lecture/physics/choose', 'lecture/physics/moments', 'lecture/physics/registry', 'lecture/physics/fluids', 'lecture/physics/mechanics', 'lecture/physics/waves', 'lecture/physics/extra', 'lecture/instant', 'lecture/talk', 'lecture/sheet', 'course/types', 'course/units', 'course/reading']
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -130,7 +130,7 @@ describe('architecture structure guard', () => {
 
   it('keeps the model files used by the client free of zod, directly or through other files', () => {
     for (const name of CLIENT_MODEL_FILES) {
-      const folder = name.includes('/') ? `${name.split('/')[0]}/` : ''
+      const folder = name.slice(0, name.lastIndexOf('/') + 1)
       for (const imp of parseImports(readFileSync(join(SRC, 'model', `${name}.ts`), 'utf8'))) {
         if (imp.isTypeOnly) continue
         const target = folder + imp.specifier.replace(/^\.\//, '').replace(/\.js$/, '')

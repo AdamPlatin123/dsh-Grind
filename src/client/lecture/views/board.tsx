@@ -33,6 +33,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
@@ -80,7 +81,7 @@ const DOCK_LAP = 56
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'scene'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'physics', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
@@ -97,14 +98,14 @@ function splitting(beats: PlayerView['beats']): ReadonlySet<string> {
   return ids
 }
 /** 这一段里有没有主图。有的话，图那边只放它，别的都放字那边：它一直停在眼前，提问的时候也看得见。 */
-const hasMain = (beats: PlayerView['beats'], segmentId: string): boolean => beats.some(({ segment }) => segment.id === segmentId && segment.steps.some(({ do: action }) => action?.type === 'scene' || action?.type === 'grow'))
+const hasMain = (beats: PlayerView['beats'], segmentId: string): boolean => beats.some(({ segment }) => segment.id === segmentId && segment.steps.some(({ do: action }) => action?.type === 'scene' || action?.type === 'grow' || action?.type === 'physics'))
 /**
  * 分成两栏：按坐标画的图在一边，字在另一边；表格、条形图和时间线放哪边都行，哪边东西少就放哪边，不会一边很长一边空着。
  * 每一样只看排在它前面的，后面再讲多少，前面的都不会挪地方。
  */
 function pile(items: readonly Item[], drawn: boolean, main: boolean): { readonly notes: Item[]; readonly pictures: Item[] } {
   const [notes, pictures]: [Item[], Item[]] = [[], []]
-  if (main) { for (const item of items) (item.kind === 'scene' ? pictures : notes).push(item); return { notes, pictures } }
+  if (main) { for (const item of items) (item.kind === 'scene' || item.kind === 'physics' ? pictures : notes).push(item); return { notes, pictures } }
   // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
   for (const item of items) (SHEETS.has(item.kind) ? (drawn ? notes : pictures) : SCALED.has(item.kind) || (FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   return { notes, pictures }
@@ -261,6 +262,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'physics': return <PhysicsCard item={item} player={player} playing={view.phase === 'playing'} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
@@ -291,7 +293,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const at = view.beats[item.beat]?.key
     return (
-    <div key={item.beat} data-beat={item.beat} data-at={at} data-main={item.kind === 'scene' ? '' : undefined} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
+    <div key={item.beat} data-beat={item.beat} data-at={at} data-main={item.kind === 'scene' || item.kind === 'physics' ? '' : undefined} className={item.beat === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}</div>
     )
   })
 

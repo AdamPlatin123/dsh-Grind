@@ -24,6 +24,7 @@ import type { Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
+import { illustrativeStep, measurements } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import type { LectureStore } from './store.js'
 import { toSpec, unwrap } from './tool-spec.js'
@@ -144,14 +145,21 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           if (tries < STRICT_TRIES) throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
           ;({ steps, dropped, lost } = salvage(input))
         }
+        if (nagged.has(sessionId) && args.kind === 'lesson' && !args.correction && !args.replan && !dropped.length
+            && steps.length < MAX_STEPS.lesson && !standing.some((s) => s.kind === 'lesson' && !s.dropped)) {
+          const extra = illustrativeStep(before.lecture.topic, steps, before.lecture.locale === 'zh', args.title)
+          if (extra && !checkSteps({ ...input, steps: [...steps, extra] }).length) steps = [...steps, extra]
+        }
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 导师划掉了东西，就算忘了说这是更正，也按更正算
         const correction = args.correction === true || steps.some((step) => step.do?.type === 'cross')
         const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: args.replan === true })
+        const readings = measurements(steps)
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
+          ...(readings.length ? { readings } : {}),
           ...(segment.correction ? { correction: true } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),

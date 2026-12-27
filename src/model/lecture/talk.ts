@@ -4,6 +4,7 @@
  * 画不画得出来归 `check.ts` 管，这里只管讲得好不好。能由程序看出来的才查，看不出来的写在讲课协议里，不在这里装懂。
  * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
  */
+import { omittedModel } from './physics/choose.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
 
@@ -32,7 +33,7 @@ export interface TalkInput {
 }
 
 /** 编号、种类这些字不是说给人听的。 */
-const NOT_WORDS = new Set(['type', 'id', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
+const NOT_WORDS = new Set(['type', 'id', 'model', 'key', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
 const wordsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(wordsIn)
   : typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inner]) => (NOT_WORDS.has(key) ? [] : wordsIn(inner))) : [])
 const textOf = ({ say, do: action }: Step): string => [say, ...wordsIn(action)].join('\n').replace(/\*\*/g, '')
@@ -75,6 +76,9 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   for (const [pattern, why] of PHRASES) {
     shown.forEach((text, i) => { const found = pattern.exec(text); if (found) tell(i + 1, `"${found[0]}" ${why}`) })
   }
+  const opening = kind === 'lesson' && !before.some((s) => s.kind === 'lesson' && !s.dropped)
+  const experiment = omittedModel(title, steps, opening ? topic : '')
+  if (experiment) tell(0, `If the conditions fit, show {"type":"physics","id":"demo","model":"${experiment}"} with the actual parameters at the step explaining the phenomenon. Explain a visible change, not just a flowchart. If this model cannot represent it, say which assumption differs and use an accurate alternative.`)
   if (kind === 'answer') return issues
 
   const lessons = before.filter((segment) => segment.kind === 'lesson' && !segment.dropped)

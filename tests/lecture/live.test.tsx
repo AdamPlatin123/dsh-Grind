@@ -205,6 +205,28 @@ describe('画在白板上', () => {
   })
   afterEach(() => { act(() => root.unmount()); player.dispose(); box.remove(); vi.unstubAllGlobals() })
 
+  it('同一水槽可以自己调密度、拖回起点，回到讲课时恢复原值', () => {
+    const steps = [step('水里。', { type: 'physics', id: 'tank', model: 'buoyancy', at: 0 }), step('浮稳。', { type: 'tune', target: 'tank', at: 5 })]
+    show(steps)
+    expect(box.querySelectorAll('[data-model=buoyancy]')).toHaveLength(1)
+    expect(text()).toContain('漂浮')
+    const change = (query: string, value: string): void => {
+      const input = $(query)!
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    change('input[aria-label="物体密度"]', '1400')
+    expect(text()).toContain('沉底')
+    expect(text()).toContain('支持力')
+    change('.dt2-lab-time input', '0')
+    expect(text()).toContain('下沉')
+    click('.dt2-lab header button')
+    expect(text()).toContain('漂浮')
+    expect($('input[aria-label="物体密度"]')).toHaveProperty('value', '600')
+    expect(steps[0]!.do).not.toHaveProperty('params')
+  })
   it('分子：没猜以前看不到角度；键盘也能摆；看真的以后写着差在哪，出处也写着', () => {
     show([intro, step('讲。', water)], false)
     expect(text()).not.toContain('104.5')

@@ -1,7 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
   Action, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
-  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, RayAction, SceneAction, SendAction, SetAction, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
+  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { grown } from '../../model/lecture/scene.js'
 import type { Beat } from './order.js'
@@ -28,6 +28,7 @@ type Made =
   | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[] }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
   /** 主图。`carried`：是从前面几段接过来的，`action` 里已经是接过来时的样子。前面那几段留着自己讲完时的样子。 */
   | { readonly kind: 'scene'; readonly beat: number; readonly action: SceneAction; readonly grows: At<GrowAction>[]; readonly carried: boolean }
@@ -73,6 +74,8 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'molecule': item = { kind: 'molecule', beat, action, moves: [] }; break
       case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
+      case 'physics': item = { kind: 'physics', beat, action, moves: [] }; break
+      case 'tune': if (target?.kind === 'physics') target.moves.push({ action, beat }); break
       case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
       case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break
       case 'scene': item = { kind: 'scene', beat, action, grows: [], carried: false }; break
