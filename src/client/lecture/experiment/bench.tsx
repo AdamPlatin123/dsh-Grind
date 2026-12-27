@@ -58,7 +58,7 @@ const rail = (fraction: number) => ({ '--dt2-lab-progress': `${100 * fraction}%`
 
 function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: boolean; visible: boolean; onSlide: (n: number) => void }): ReactNode {
   const label = zh ? c.label : c.en
-  const amount = amountOf(c, n)
+  const amount = amountOf(c, n, zh)
   // 给最长读数留出位置。从 950 调到 1000 时，尺子不能在指尖下突然变短。
   const places = Math.max(...[c.step, c.min, c.max].map((v) => String(v).split('.')[1]?.length ?? 0))
   const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
@@ -78,7 +78,8 @@ function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: bool
   </div>
 }
 
-function amountOf(c: Control, n: number): string {
+function amountOf(c: Control, n: number, zh: boolean): string {
+  if (c.choices?.[n]) return c.choices[n][zh ? 0 : 1]
   return `${decimal(n, 5)}${c.unit === '°' || !c.unit ? '' : ' '}${c.unit}`
 }
 
@@ -214,11 +215,11 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   }
   const changed = pair && spec.controls.filter(c => pair[c.key] !== p[c.key])
   const captionFor = (setup: Params) => (changed?.length ? changed : [main])
-    .map(c => `${zh ? c.label : c.en} ${amountOf(c, setup[c.key]!)}`).join(zh ? '，' : ', ')
+    .map(c => `${zh ? c.label : c.en} ${amountOf(c, setup[c.key]!, zh)}`).join(zh ? '，' : ', ')
   const lines = study?.traces
   const graph = !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
   const focusOn = exploring ? undefined : topic === 'trace' ? lines?.[0]?.key : topic
-  const only = study?.oneReading && !exploring && !comparing && !graph
+  const only = study?.oneReading && !study.inline?.includes(focusOn ?? spec.focuses?.[0] ?? '') && !exploring && !comparing && !graph
     ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
   const notice = zh ? study?.sketch : study?.sketchEn
   const twin = pair && !study?.overlay
@@ -297,7 +298,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
             <span>{zh ? main.label : main.en}</span>
             {spec.controls.length > 1 && <><Icon name="forward" size={15} />
               <select value={main.key} aria-label={zh ? '选择实验条件' : 'Choose a variable'} onChange={(e) => choose(e.currentTarget.value)}>
-                {spec.controls.map((c) => <option key={c.key} value={c.key}>{zh ? c.label : c.en}　{amountOf(c, p[c.key]!)}</option>)}
+                {spec.controls.map((c) => <option key={c.key} value={c.key}>{zh ? c.label : c.en}　{amountOf(c, p[c.key]!, zh)}</option>)}
               </select>
             </>}
           </label>

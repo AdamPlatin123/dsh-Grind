@@ -13,6 +13,7 @@ import { setBoardPrefs, useBoardPrefs } from '../../../src/client/lecture/prefs.
 import { LecturePlayer } from '../../../src/client/lecture/player.js'
 import { Board } from '../../../src/client/lecture/views/board.js'
 import { Icon } from '../../../src/client/ui/icons.js'
+import { Line } from '../../../src/client/ui/words.js'
 import { TutorFace } from '../../../src/client/ui/tutor.js'
 import { verdictText } from '../../../src/model/lecture/guess.js'
 
@@ -94,7 +95,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
         {playing && <button className="dt2-btn dt2-btn-quiet dt2-bound" type="button" aria-label={local('暂停','Pause')} data-play=""
           onClick={()=>player.pause()}><Icon name="pause"/></button>}
         <p className="dt2-lab-trying">{local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
-        <p>{caption}</p>
+        <p><Line text={caption}/></p>
         <button type="button" className="dt2-btn dt2-btn-quiet dt2-bound" data-next="" onClick={next}>
           {finished ? local('再看一遍','Replay') : playing ? local('下一步','Next') : local('继续','Continue')}<Icon name={finished?'refresh':'forward'} size={17}/>
         </button>
