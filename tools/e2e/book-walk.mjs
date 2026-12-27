@@ -53,6 +53,7 @@ try {
   for (let i = 0; i < 6 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }
   await waitFor('[data-dt2-batch="tutor"] .dt2-choice:not(:disabled)', '导师读过书再出的题', 30_000)
   await click('[data-dt2-batch="tutor"] .dt2-choice')
+  if (await $('[data-dt2-action="picked"]')) await click('[data-dt2-action="picked"]')
   await waitFor('[data-dt2-action="confirm-plan"]', '课排好了', 30_000)
   const asked = (await records()).filter(({ action }) => action.kind === 'tool').map(({ action }) => action.name)
   check('导师先读书再出题，读了书才排课', asked.join().includes('book_read,course_ask') && asked.join().includes('book_read,course_plan'), asked.join(' → '))

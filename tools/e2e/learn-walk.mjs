@@ -114,6 +114,8 @@ try {
   await click('[data-dt2-action="picked"]')
   await waitFor('[data-dt2-batch="tutor"] .dt2-choice:not(:disabled)')
   await click('[data-dt2-batch="tutor"] .dt2-choice')
+  // 没写明只能选一个的题，默认可以选好几个
+  await click('[data-dt2-action="picked"]')
   await waitFor('[data-dt2-action="confirm-plan"]', '课排好了', 30_000)
   await sleep(900)
   const course = (await shell()).id ?? await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)
@@ -247,7 +249,8 @@ try {
   await step('skip'); await sleep(300); await step('skip'); await sleep(1200)
   await shot('10c-correction')
   const crossed = await page.eval(() => ({ words: document.querySelectorAll('.dt2-wb-note .dt2-wb-stroke').length, whole: document.querySelectorAll('[data-crossed]').length, tag: document.querySelector('[data-fix] .dt2-wb-tag')?.textContent }))
-  check('上课：说讲错了，错的划掉、写上对的', crossed.words >= 1 && crossed.whole === 1 && crossed.tag === '导师的更正', JSON.stringify(crossed))
+  // 课上一份、更正里接过来一份，两份都要划掉
+  check('上课：说讲错了，错的划掉、写上对的', crossed.words >= 2 && crossed.whole === 2 && crossed.tag === '导师的更正', JSON.stringify(crossed))
   await step('skip'); await sleep(300); await step('resume')
   // 选一项：备好的话马上说出来，不叫导师
   for (let i = 0; i < 30 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip', 'play') }
