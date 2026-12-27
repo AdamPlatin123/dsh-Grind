@@ -5,7 +5,7 @@ import { handleHint, observation } from './observe.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Icon } from '../../ui/icons.js'
 import { useLabRoom } from './room.js'
-import { Hand } from './drag.js'
+import { Hand, onScale, snapToScale } from './drag.js'
 import type { Hands } from './drag.js'
 import { moments } from '../../../model/lecture/physics/moments.js'
 import { checkModel, decimal, modelOf, reading, settings, stopTime, tuned } from '../../../model/lecture/physics/registry.js'
@@ -87,8 +87,16 @@ function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: bool
   const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
   const reserve = `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
   return <div className="dt2-lab-ruler" hidden={!visible}>
-    <input type="range" aria-label={label} min={c.min} max={c.max} step={c.step} value={n} aria-valuetext={amount}
-      style={rail((n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(+e.currentTarget.value)} />
+    {/* 原生 range 会偷偷把 1030 改成 1050。题面不在格上时保留原数，只有人动尺子才吸附。 */}
+    <input type="range" aria-label={label} min={c.min} max={c.max} step={onScale(c, n) ? c.step : 'any'} value={n} aria-valuetext={amount}
+      style={rail((n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(snapToScale(c, +e.currentTarget.value))}
+      onKeyDown={(e) => {
+        const dx = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0
+        if (!dx) return
+        e.preventDefault()
+        e.stopPropagation()
+        onSlide(snapToScale(c, n + dx * c.step, dx))
+      }} />
     <b data-reserve={reserve} {...spot(`lab-${c.key}`, `${label} ${amount}`)}>{amount}</b>
   </div>
 }
@@ -162,8 +170,7 @@ export function Experiment({ name, spec, initial, zh, clock, following = false, 
     if (key === 'time') { stop(n); return }
     const c = spec.controls.find((c) => c.key === key)
     if (!c) return
-    const v = c.min + Math.round(clamp(n - c.min, c.max - c.min) / c.step) * c.step
-    const next = { ...p, [key]: Number(v.toFixed(8)) }
+    const next = { ...p, [key]: n === p[key] ? n : snapToScale(c, n) }
     if (gesture === 'drop') choose(key)
     const end = spec.duration(next)
     const release = (at === 'release' || at === 'opposite') && gesture === 'drop'

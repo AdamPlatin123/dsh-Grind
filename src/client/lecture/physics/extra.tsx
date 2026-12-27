@@ -14,10 +14,10 @@ function Force({ p, t, zh, compact }: SceneProps) {
   const start = 126, stop = w - 56, max = Math.max(3, push(p, 3).x)
   const at = start + x * (stop - start) / max
   const state = a ? (zh ? '向右加速' : 'Accelerating') : (zh ? '仍然静止' : 'At rest')
-  const unit = Math.min(3, (compact ? 88 : 106) / normal)
+  const unit = Math.min(3, (compact ? 88 : 106) / normal, 116 / applied)
   const y = compact ? 123 : 185
   const left = at - 40, mid = y - 27
-  const reach = 7 + 0.68 * (40 - applied)
+  const reach = 7 + 0.68 * (40 - Math.min(40, applied))
   return <g>
     <Mark x={w / 2} y={compact ? 23 : 39} width={zh ? 90 : 120}>{state}</Mark>
     <g transform={`translate(${left} ${mid})`} {...spot('lab-applied', `${zh ? '水平推力' : 'Push'} ${applied} N`)}>
@@ -67,6 +67,7 @@ function Lever({ p, t, zh, compact }: SceneProps) {
     left > right ? (zh ? '左端下沉' : 'Left side falls') : (zh ? '右端下沉' : 'Right side falls')
   const legs = [{ u: L, m: p.left!, color: blue, moment: left }, { u: R, m: p.right!, color: warm, moment: right }]
   const foot = compact ? 123 : 105
+  const perKg = (compact ? 64 : 44) / Math.max(8, p.left!, p.right!)
   return <g>
     <Mark x={w / 2} y={28} width={zh ? 88 : 130}>{status}</Mark>
     <g transform={`translate(${x} ${y})`}>
@@ -104,7 +105,7 @@ function Lever({ p, t, zh, compact }: SceneProps) {
             <circle r={13} fill={color} />
             <path d="M-9 -5Q-6 -11 1 -10" stroke="#fff" opacity=".8" strokeWidth={2} fill="none"/>
             <circle r={4.2} fill={paper} stroke={ink} strokeWidth={1.4}/>
-            <Arrow x1={0} x2={0} y1={15} y2={15 + m * (compact ? 8 : 5.5)} color={color} width={3.6}/>
+            <Arrow x1={0} x2={0} y1={15} y2={15 + m * perKg} color={color} width={3.6}/>
             <text x={labelLeft ? -12 : 12} y={39} textAnchor={labelLeft ? 'end' : 'start'} fill={color} fontWeight={600}>{m} kg</text>
           </g>
         </g>

@@ -61,7 +61,7 @@ describe('实验从导师指令到白板', () => {
     const set = (key: string, value: number) => ({ key, value })
     expect(ActionSchema.safeParse({ ...tank, model: 'constructor' }).success).toBe(false)
     expect(ActionSchema.safeParse({ ...tank, code: 'anything' }).success).toBe(false)
-    for (const params of [[set('speed', 2)], [set('volume', 0)], [set('density', 725)], [set('volume', 1), set('volume', 1.5)]]) expect(checkModel({ ...tank, params })).not.toEqual([])
+    for (const params of [[set('speed', 2)], [set('volume', 0)], [set('density', 0)], [set('density', NaN)], [set('fluid', 13601)], [set('volume', 1), set('volume', 1.5)]]) expect(checkModel({ ...tank, params })).not.toEqual([])
     expect(checkModel({ ...tank, at: 6 })).not.toEqual([])
     expect(checkModel({ ...tank, model: 'lens', at: 1 })).not.toEqual([])
     const input = { ...initial, onBoard: elementsOf([part]), steps: [steps[1]!] }

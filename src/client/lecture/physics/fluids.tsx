@@ -84,7 +84,7 @@ type Floating = ReturnType<typeof buoyancyAt>
 function Forces({ s, zh, compact }: { s: Floating; zh: boolean; compact: boolean }): ReactNode {
   const level = s.density / s.liquid
   // 同一场实验里，箭头长度与力成正比。不能随浮力变小而放大重力箭头。
-  const unit = (compact ? 53 : 82) / Math.max(s.lift / s.ratio, s.weight)
+  const unit = (compact ? 53 : 82) / Math.max(s.fullLift, s.weight)
   const settled = Math.abs(s.speed) < 0.001 && Math.abs(s.ratio - level) < 0.001
   const status = s.resting ? (zh ? '沉底' : 'On the grate')
     : level === 1 ? (zh ? '悬浮' : 'Suspended')
@@ -129,7 +129,7 @@ function Buoyancy({ p, t, zh, uid, compact = false }: SceneProps): ReactNode {
   const s = buoyancyAt(p, t)
   const surface = compact ? 76 : 100, floor = compact ? 221 : 265
   const scale = (floor - surface) / tank.bottom
-  const x = 220, y = surface + s.depth * scale, h = tank.height * scale, w = h * s.litres
+  const x = 220, y = surface + s.depth * scale, h = tank.height * scale, w = h * Math.max(.42, Math.min(2, s.litres))
   const wet = h * s.ratio, base = y + h / 2, left = x - w / 2
   const displaced = spot('lab-displaced', `${zh ? '排液体积' : 'Displaced volume'} ${s.displaced.toFixed(2)} L`)
   const block = spot('lab-block', `${zh ? '物块' : 'Block'} ${s.litres} L · ${s.density} kg/m³ · ${zh ? '浸没' : 'submerged'} ${(s.ratio * 100).toFixed(1)}%`)
@@ -156,7 +156,7 @@ function Buoyancy({ p, t, zh, uid, compact = false }: SceneProps): ReactNode {
   </g>
 }
 
-function Gauge({ gauge, x, y, compact }: { gauge: number; x: number; y: number; compact: boolean }): ReactNode {
+function Gauge({ gauge, dial, x, y, compact }: { gauge: number; dial: number; x: number; y: number; compact: boolean }): ReactNode {
   const angle = (v: number) => 135 + v * 270 / 150
   return <g transform={`translate(${x} ${y}) scale(${compact ? .72 : .92})`}>
     <path d="M-118-11h-14l-5 5v12l5 5h14" stroke={ink} strokeWidth={2.6} fill={tint(gold, 47)} />
@@ -169,12 +169,12 @@ function Gauge({ gauge, x, y, compact }: { gauge: number; x: number; y: number; 
     <path d="M-68 68A96 96 0 1 1 68 68" fill="none" stroke={muted} strokeWidth={1.2} />
     {range(31).map(i => <path key={i} d={i % 5 === 0 ? 'M82 0H96' : 'M90 0H96'} transform={`rotate(${angle(i * 5)})`}
       stroke={i % 5 === 0 ? ink : muted} strokeWidth={i % 5 === 0 ? 2.7 : 1.8} />)}
-    <g transform={`rotate(${angle(gauge)})`}>
+    <g transform={`rotate(${angle(gauge * 150 / dial)})`}>
       <path d="M-21-4L90-1V1L-21 4Z" fill={warm} />
       <circle cx={-19} r={5} fill={warm} />
     </g>
     {[0, 50, 100, 150].map(v => <text key={v} transform={`rotate(${angle(v)}) translate(62) rotate(${-angle(v)})`}
-      textAnchor="middle" y={6} fontSize={compact ? 20 : 18}>{v}</text>)}
+      textAnchor="middle" y={6} fontSize={dial >= 1000 ? 16 : compact ? 20 : 18}>{v * dial / 150}</text>)}
     <circle r={10} fill={ink} />
     <circle r={5} fill={tint(muted, 34)} />
     <path d="M-2 2L2-2" stroke={ink} strokeWidth={2} />
@@ -183,7 +183,9 @@ function Gauge({ gauge, x, y, compact }: { gauge: number; x: number; y: number; 
 }
 
 function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
-  const { depth, gauge, absolute } = pressureAt(p, t)
+  const { depth, gauge, absolute, liquid, gravity } = pressureAt(p, t)
+  // 同一种液体和重力下从 0 到 10 m 用一块表，水银也不会绕回 0。
+  const dial = [150, 300, 600, 1500, 3000, 6000].find(limit => limit >= liquid * gravity / 100) ?? 6000
   const l = 26, r = compact ? 177 : 306, floor = compact ? 338 : 289
   const surface = compact ? 91 : 73, step = (floor - surface - 54) / 10
   const x = compact ? 126 : 171, y = surface + step * depth
@@ -209,11 +211,11 @@ function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
       <circle r={11.8} fill={blue} stroke={paper} strokeWidth={1.7} />
       <path d="M-7-2q1-6 7-6" stroke={paper} strokeWidth={2.4} fill="none" opacity=".84" />
       {[0, 90, 180, 270].map(rot => <g key={rot} transform={`rotate(${rot})`}>
-        <Arrow x1={22 + gauge * (compact ? .127 : .22)} y1={0} x2={22} y2={0} color={blue} width={2.7} />
+        <Arrow x1={22 + gauge * 150 / dial * (compact ? .127 : .22)} y1={0} x2={22} y2={0} color={blue} width={2.7} />
       </g>)}
     </g>
     <text {...probe} x={compact ? x - 10 : 239} y={compact ? 380 : 61} textAnchor="middle" fill={teal} fontWeight={600}>{depth.toFixed(2)} m</text>
-    <g {...gaugeTag}><Gauge gauge={gauge} x={gx} y={gy} compact={compact} /></g>
+    <g {...gaugeTag}><Gauge gauge={gauge} dial={dial} x={gx} y={gy} compact={compact} /></g>
     <g {...gaugeTag} transform={`translate(${gx} ${compact ? 296 : 270})`} textAnchor="middle">
       <Marker x={0} y={0} w={compact ? 132 : 193} />
       <text className="dt2-lab-bare" fontWeight={640} fontSize={21}>{!compact && (zh ? '表压 ' : 'Gauge ')}{gauge.toFixed(2)} kPa</text>

@@ -1,7 +1,7 @@
 import type { Control, Params, PhysicsSpec } from './types.js'
+import { gravity as gControl } from './controls.js'
 
-const gravity = 9.8
-const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 'Fluid density', min: 800, max: 1300, step: 50, initial: 1000, unit: 'kg/m³' })
+const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 'Fluid density', min: 500, max: 13600, step: 50, initial: 1000, unit: 'kg/m³' })
 
 // Wide tank, fixed free surface. The block stays upright; the porous stop lets
 // water reach the underside even when the block rests on the bottom.
@@ -10,10 +10,12 @@ const settlingTime = 5
 export function buoyancyAt(p: Params, t: number) {
   const density = p.density ?? 600
   const liquid = p.fluid ?? 1000
+  const gravity = p.gravity ?? gControl.initial
   const litres = p.volume ?? 1
   const volume = litres / 1000
   const mass = density * volume
   const weight = mass * gravity
+  const fullLift = liquid * gravity * volume
   const { height, start, bottom } = tank
   const stop = bottom - height / 2
   const equilibrium = density === liquid ? start : density > liquid ? stop : height * (density / liquid - 0.5)
@@ -24,9 +26,12 @@ export function buoyancyAt(p: Params, t: number) {
   // Integrate from release on a fixed grid, so scrubbing back retraces the
   // same trajectory regardless of frame rate. The bottom impact is inelastic.
   const elapsed = Math.min(settlingTime, Math.max(0, t))
-  for (let i = 0; i / 240 < elapsed; i++) {
-    const dt = Math.min(1 / 240, elapsed - i / 240)
-    const lift = liquid * gravity * volume * fraction(depth)
+  // 轻木块放在高密度液体里，阻力时间常数 m/b 可以小于 1/240 s。
+  // 按同一组参数固定细分网格，避免一步越过平衡后发散，也保留原题的重放轨迹。
+  const hz = Math.max(240, Math.ceil(4 * drag / mass))
+  for (let i = 0; i / hz < elapsed; i++) {
+    const dt = Math.min(1 / hz, elapsed - i / hz)
+    const lift = fullLift * fraction(depth)
     speed += dt * (weight - lift - drag * speed) / mass
     depth += dt * speed
     if (depth >= stop) { depth = stop; speed = 0; break }
@@ -38,7 +43,7 @@ export function buoyancyAt(p: Params, t: number) {
   const lift = liquid * gravity * displaced / 1000
   const support = resting ? Math.max(0, weight - lift) : 0
   const resistance = drag * speed // force positive up, velocity positive down
-  return { density, liquid, litres, depth, speed, ratio, displaced, weight, lift, support, resistance, resting }
+  return { density, liquid, gravity, fullLift, litres, depth, speed, ratio, displaced, weight, lift, support, resistance, resting }
 }
 
 // Gauge pressure relative to the open surface. The probe is gently lowered
@@ -47,10 +52,11 @@ const atmosphere = 101.325 // kPa
 const loweringTime = 3
 export function pressureAt(p: Params, t: number) {
   const liquid = p.fluid ?? 1000
+  const gravity = p.gravity ?? gControl.initial
   const u = Math.max(0, Math.min(1, t / loweringTime))
   const depth = (p.depth ?? 3) * u * u * (3 - 2 * u)
   const gauge = liquid * gravity * depth / 1000 // kPa
-  return { liquid, depth, gauge, absolute: atmosphere + gauge }
+  return { liquid, gravity, depth, gauge, absolute: atmosphere + gauge }
 }
 
 // Two well-stirred portions of water separated by a conducting wall. The
@@ -127,9 +133,9 @@ export const fluids: Record<string, PhysicsSpec> = {
   buoyancy: {
     title: '浮力与浮沉', en: 'Buoyancy',
     controls: [
-      { key: 'density', label: '物体密度', en: 'Block density', min: 300, max: 8000, step: 50, initial: 600, unit: 'kg/m³' },
+      { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³' },
       fluidControl(),
-      { key: 'volume', label: '物体体积', en: 'Block volume', min: 0.5, max: 2, step: 0.25, initial: 1, unit: 'L' },
+      { key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, gControl,
     ],
     duration: () => settlingTime, speed: 0.65,
     sample: (p, t, zh) => {
@@ -146,7 +152,7 @@ export const fluids: Record<string, PhysicsSpec> = {
           { label: '浮力', en: 'Buoyancy', value: s.lift, unit: 'N' },
           { label: '重力', en: 'Weight', value: s.weight, unit: 'N' },
         ],
-        formula: (zh ? 'F浮 = ρ液 g V排' : 'Fᵦ = ρ g Vdisplaced') + '   g = ' + gravity + ' m/s²',
+        formula: (zh ? 'F浮 = ρ液 g V排' : 'Fᵦ = ρ g Vdisplaced') + '   g = ' + s.gravity + ' m/s²',
         note,
       }
     },
@@ -155,7 +161,7 @@ export const fluids: Record<string, PhysicsSpec> = {
     title: '液体压强', en: 'Hydrostatic pressure',
     controls: [
       { key: 'depth', label: '目标深度', en: 'Target depth', min: 0, max: 10, step: 0.5, initial: 3, unit: 'm' },
-      fluidControl(),
+      fluidControl(), gControl,
     ],
     duration: () => loweringTime,
     sample: (p, t, zh) => {
@@ -166,9 +172,9 @@ export const fluids: Record<string, PhysicsSpec> = {
           { label: '表压', en: 'Gauge', value: s.gauge, unit: 'kPa' },
           { label: '绝对压强', en: 'Absolute', value: s.absolute, unit: 'kPa', digits: 3 },
         ],
-        formula: 'p − p₀ = ρ g h   p₀ = ' + atmosphere + ' kPa',
-        note: zh ? '液面处表压为 0。每深 1 m，表压增加 ' + (s.liquid * gravity / 1000).toFixed(2) + ' kPa。绝对压强还要加上大气压。'
-          : 'Gauge pressure starts at zero and gains ' + (s.liquid * gravity / 1000).toFixed(2) + ' kPa per metre. Add atmospheric pressure for absolute pressure.',
+        formula: 'p − p₀ = ρ g h   g = ' + s.gravity + ' m/s²   p₀ = ' + atmosphere + ' kPa',
+        note: zh ? '液面处表压为 0。每深 1 m，表压增加 ' + (s.liquid * s.gravity / 1000).toFixed(2) + ' kPa。绝对压强还要加上大气压。'
+          : 'Gauge pressure starts at zero and gains ' + (s.liquid * s.gravity / 1000).toFixed(2) + ' kPa per metre. Add atmospheric pressure for absolute pressure.',
       }
     },
   },

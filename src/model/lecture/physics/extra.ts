@@ -1,7 +1,8 @@
+import { gravity } from './controls.js'
 import type { Params, PhysicsSpec } from './types.js'
 
 export function push(p: Params, t: number) {
-  const mass = p.mass!, g = 9.8, applied = p.force!
+  const mass = p.mass!, g = p.gravity ?? gravity.initial, applied = p.force!
   // 简化为最大静摩擦系数和动摩擦系数相同。初态静止。
   const normal = mass * g
   const friction = Math.min(normal * p.friction!, applied)
@@ -11,7 +12,8 @@ export function push(p: Params, t: number) {
 
 export function balance(p: Params, t: number) {
   // 两端质点固定在无质量杆上，角度向右下为正。用短步长积分 θ'' = k cos θ。
-  const left = p.left! * p.arm! * 9.8, right = p.right! * 2 * 9.8
+  const g = p.gravity ?? gravity.initial
+  const left = p.left! * p.arm! * g, right = p.right! * 2 * g
   const k = (right - left) / (p.left! * p.arm! ** 2 + p.right! * 4)
   let angle = 0, speed = 0
   const dt = t / 80
@@ -42,9 +44,9 @@ export const extra: Record<string, PhysicsSpec> = {
   force: {
     title: '水平推力与摩擦力', en: 'Force & friction',
     controls: [
-      { key: 'force', label: '推力', en: 'Push', min: 0, max: 40, step: 0.5, initial: 16, unit: 'N' },
-      { key: 'mass', label: '质量', en: 'Mass', min: 1, max: 6, step: 0.5, initial: 2, unit: 'kg' },
-      { key: 'friction', label: '摩擦系数', en: 'Friction', min: 0, max: 1, step: 0.05, initial: 0.4, unit: '' },
+      { key: 'force', label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' },
+      { key: 'mass', label: '质量', en: 'Mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' },
+      { key: 'friction', label: '摩擦系数', en: 'Friction', min: 0, max: 1, step: 0.05, initial: 0.4, unit: '' }, gravity,
     ],
     duration: () => 3,
     sample(p, t, zh) {
@@ -59,9 +61,9 @@ export const extra: Record<string, PhysicsSpec> = {
   lever: {
     title: '杠杆平衡', en: 'Lever & torque',
     controls: [
-      { key: 'left', label: '左端质量', en: 'Left mass', min: 1, max: 8, step: 0.5, initial: 4, unit: 'kg' },
+      { key: 'left', label: '左端质量', en: 'Left mass', min: 0.05, max: 20, step: 0.5, initial: 4, unit: 'kg' },
       { key: 'arm', label: '左杆长', en: 'Left length', min: 0.5, max: 3, step: 0.1, initial: 1.5, unit: 'm' },
-      { key: 'right', label: '右端质量', en: 'Right mass', min: 1, max: 8, step: 0.5, initial: 2, unit: 'kg' },
+      { key: 'right', label: '右端质量', en: 'Right mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' }, gravity,
     ],
     duration(p) { return Math.min(1.5, Math.sqrt(0.56 / Math.abs(balance(p, 0).k))) },
     speed: 0.22,

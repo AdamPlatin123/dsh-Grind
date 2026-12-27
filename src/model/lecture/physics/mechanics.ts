@@ -1,13 +1,13 @@
 /** 所有位置、速度、力都按 SI 计算。每帧从初值和时间直接求解，拖回同一时刻不会漂移。 */
 import type { Control, Metric, Params, PhysicsSpec } from './types.js'
+import { gravity } from './controls.js'
 
-const G = 9.8
+const G = gravity.initial
 const DEG = Math.PI / 180
 const control = (key: string, label: string, en: string, min: number, max: number, step: number, initial: number, unit: string): Control =>
   ({ key, label, en, min, max, step, initial, unit })
 const metric = (label: string, en: string, value: number, unit: string): Metric => ({ label, en, value, unit })
-const mass = control('mass', '质量', 'Mass', 0.5, 4, 0.25, 1, 'kg')
-const gravity = control('gravity', '重力加速度', 'Gravity', 1.6, 25, 0.1, G, 'm/s²')
+const mass = control('mass', '质量', 'Mass', 0.05, 20, 0.25, 1, 'kg')
 
 export function projectileAt(p: Params, t: number) {
   const { speed = 18, angle = 40, height = 3, gravity: g = G } = p
@@ -33,7 +33,7 @@ export const RAMP_LENGTH = 5
 export function inclineAt(p: Params, t: number) {
   const { angle = 30, friction: mu = 0.25, mass: m = 1 } = p
   const theta = angle * DEG
-  const weight = m * G
+  const weight = m * (p.gravity ?? G)
   const normal = weight * Math.cos(theta)
   const drive = weight * Math.sin(theta)
   const still = drive <= mu * normal + 1e-12
@@ -123,6 +123,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
       control('speed', '初速', 'Launch speed', 0, 32, 1, 18, 'm/s'),
       control('angle', '仰角', 'Launch angle', 0, 90, 1, 40, '°'),
       control('height', '初始高度', 'Initial height', 0, 50, 0.1, 3, 'm'), gravity,
+      control('mass', '小球质量', 'Ball mass', 0.05, 20, 0.1, 0.2, 'kg'),
     ],
     duration: (p) => projectileAt(p, 0).flight || 0.1, speed: 0.8,
     sample(p, t, zh) {
@@ -130,7 +131,8 @@ export const mechanics: Record<string, PhysicsSpec> = {
       const note = flight === 0 ? (zh ? '小球已经触地。调高初始高度，或给它向上的初速度。' : 'Already on the ground. Raise the launch point or give the ball an upward velocity.')
         : vx === 0 ? (zh ? '忽略空气阻力。水平方向没有速度，小球沿竖直线运动。' : 'With no air drag or horizontal velocity, the path is vertical.')
           : (zh ? '忽略空气阻力。最高点只有竖直速度为 0，水平速度不变。' : 'Without drag, only the vertical velocity vanishes at the top.')
-      return { metrics: [metric('水平位移', 'Horizontal', x, 'm'), metric('高度', 'Height', y, 'm'), metric('竖直速度', 'Vertical v', vy, 'm/s')],
+      return { metrics: [metric('水平位移', 'Horizontal', x, 'm'), metric('高度', 'Height', y, 'm'), metric('竖直速度', 'Vertical v', vy, 'm/s'),
+        metric('重力', 'Weight', (p.mass ?? 0.2) * (p.gravity ?? G), 'N')],
         formula: 'x = v₀t cos θ    ·    y = h + v₀t sin θ − gt²/2', note }
     },
   },
@@ -147,7 +149,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   incline: {
     title: '斜面受力与摩擦', en: 'Forces on an incline',
-    controls: [control('angle', '倾角', 'Slope angle', 10, 55, 1, 30, '°'), control('friction', '摩擦系数', 'Friction μ', 0, 1, 0.05, 0.25, ''), mass],
+    controls: [control('angle', '倾角', 'Slope angle', 10, 55, 1, 30, '°'), control('friction', '摩擦系数', 'Friction μ', 0, 1, 0.05, 0.25, ''), mass, gravity],
     duration: (p) => inclineAt(p, 0).duration, speed: 0.6,
     sample(p, t, zh) {
       const { a, friction, normal, still } = inclineAt(p, t)
@@ -170,7 +172,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   collision: {
     title: '一维碰撞', en: 'One-dimensional collision',
-    controls: [control('mass1', '甲车质量', 'Mass A', 0.5, 4, 0.25, 1, 'kg'), control('mass2', '乙车质量', 'Mass B', 0.5, 4, 0.25, 1.5, 'kg'),
+    controls: [control('mass1', '甲车质量', 'Mass A', 0.05, 20, 0.25, 1, 'kg'), control('mass2', '乙车质量', 'Mass B', 0.05, 20, 0.25, 1.5, 'kg'),
       control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, '')],
     duration: (p) => collisionAt(p, 0).hit * 2, speed: 0.5,
     sample(p, t, zh) {
@@ -205,8 +207,8 @@ export const mechanics: Record<string, PhysicsSpec> = {
   pulley: {
     title: '定滑轮与阿特伍德机', en: 'Fixed pulley · Atwood machine',
     controls: [
-      control('mass1', '左侧质量 A', 'Left mass A', 0.5, 4, 0.25, 2, 'kg'),
-      control('mass2', '右侧质量 B', 'Right mass B', 0.5, 4, 0.25, 1, 'kg'), gravity,
+      control('mass1', '左侧质量 A', 'Left mass A', 0.05, 20, 0.25, 2, 'kg'),
+      control('mass2', '右侧质量 B', 'Right mass B', 0.05, 20, 0.25, 1, 'kg'), gravity,
     ],
     duration: (p) => pulleyAt(p, 0).duration, speed: 0.4,
     sample(p, t, zh) {

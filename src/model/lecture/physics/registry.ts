@@ -1,4 +1,5 @@
 import type { PhysicsAction, TuneAction } from '../types.js'
+import { keyOf } from './controls.js'
 import { moments } from './moments.js'
 import { fluids } from './fluids.js'
 import { mechanics } from './mechanics.js'
@@ -10,12 +11,12 @@ import type { Metric, Params, PhysicsSpec } from './types.js'
 export const MODELS: Readonly<Record<string, PhysicsSpec>> = { ...fluids, ...mechanics, ...waves, ...extra }
 export const modelOf = (name: string): PhysicsSpec | undefined => Object.hasOwn(MODELS, name) ? MODELS[name] : undefined
 export const settings = (spec: PhysicsSpec, action: PhysicsAction): Params =>
-  Object.fromEntries(spec.controls.map(({ key, initial }) => [key, action.params?.find((entry) => entry.key === key)?.value ?? initial]))
+  Object.fromEntries(spec.controls.map(({ key, initial }) => [key, action.params?.find((entry) => keyOf(entry.key) === key)?.value ?? initial]))
 
 /** 换条件就从头演。只给一个时间则沿用刚才的条件。 */
 export function tuned(action: PhysicsAction, step: TuneAction): PhysicsAction {
   const all = [...(action.params ?? []), ...(step.params ?? [])]
-  return { ...action, params: [...new Map(all.map((item) => [item.key, item])).values()], at: step.at }
+  return { ...action, params: [...new Map(all.map((item) => [keyOf(item.key), item])).values()], at: step.at }
 }
 
 export function stopTime(action: PhysicsAction, p: Params, spec: PhysicsSpec): number {
@@ -29,13 +30,12 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
   if (change && !change.params?.length && change.at === undefined) return ['tune needs params or an instant in seconds (at)']
   const problems: string[] = []
   const valid = new Set<string>()
-  for (const { key, value } of (change ?? action).params ?? []) {
+  for (const item of (change ?? action).params ?? []) {
+    const key = keyOf(item.key), value = item.value
     const control = spec.controls.find((one) => one.key === key)
     if (!control) problems.push(`${action.model} has no ${key}. Use ${spec.controls.map((one) => one.key).join(', ')}`)
     else if (!Number.isFinite(value) || value < control.min || value > control.max) {
       problems.push(`${key} must be ${control.min} to ${control.max} ${control.unit}. Keep the question's values. If outside the model, work them out on the board separately`)
-    } else if (Math.abs((value - control.min) / control.step - Math.round((value - control.min) / control.step)) > 1e-7) {
-      problems.push(`${key} moves in steps of ${control.step} ${control.unit} from ${control.min}. Do not silently round the problem's data`)
     } else if (valid.has(key)) problems.push(`give ${key} just once`)
     valid.add(key)
   }

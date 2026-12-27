@@ -4,6 +4,17 @@ import { createContext, useContext, useRef } from 'react'
 import type { Control, Params } from '../../../model/lecture/physics/types.js'
 import { decimal } from '../../../model/lecture/physics/registry.js'
 
+// 以原来的整格为基准，扩大下限不移动旧刻度。非整格的题面按方向键先到相邻一格。
+export const onScale = (c: Control, n: number): boolean =>
+  [c.min, n].every(v => Math.abs((v - c.initial) / c.step - Math.round((v - c.initial) / c.step)) < 1e-8)
+
+export function snapToScale(c: Control, value: number, direction = 0): number {
+  const index = (value - c.initial) / c.step
+  const grid = direction > 0 ? Math.floor(index + 1e-8) : direction < 0 ? Math.ceil(index - 1e-8) : Math.round(index)
+  if (!direction && (value <= c.min || value >= c.max)) return value <= c.min ? c.min : c.max
+  return Math.max(c.min, Math.min(c.max, Number((c.initial + grid * c.step).toFixed(10))))
+}
+
 export type Where = 'start' | 'end' | 'keep' | 'release' | 'opposite'
 type Gesture = 'hold' | 'move' | 'drop' | 'cancel'
 export interface Hands {
@@ -61,7 +72,7 @@ export function Drag({ cx, cy, r = 26, control, value, at = 'keep', label }: Han
     const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'PageDown' ? -1 : 1
     const target = e.key === 'Home' ? min : e.key === 'End' ? max :
       now + dir * step * (e.key.startsWith('Page') ? 10 : steps)
-    hand.change(control, target, where(cx, cy), 'drop')
+    hand.change(control, c ? snapToScale(c, target, e.key.startsWith('Arrow') ? dir : 0) : target, where(cx, cy), 'drop')
   }
   const start = (e: PointerEvent<SVGCircleElement>): void => {
     if (held.current || !e.isPrimary || e.button !== 0) return
