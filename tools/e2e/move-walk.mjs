@@ -32,6 +32,7 @@ try {
     const { asking } = await until(async () => { const now = await view(id); return now.asking ? now : null }, '导师出了摸底题', signal, 20_000)
     await ask('course/basics', { sessionId: id, answers: [{ question: '基础', answer: '听说过' }] })
     await ask('course/answers', { sessionId: id, roundId: asking.id, answers: asking.questions.map(() => null) })
+    await click('[data-dt2-book-choice="2"]') // 不用书，直接讲
     await until(async () => (await view(id)).phase === 'draft', '排出课来', signal, 20_000)
     await talk(SAID)
     await sleep(3000)

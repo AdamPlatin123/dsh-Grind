@@ -31,6 +31,7 @@ try {
   await ask('course/basics', { sessionId: id, answers: [{ question: '基础', answer: null }, { question: '用处', answer: null }] })
   const { asking } = await state()
   await ask('course/answers', { sessionId: id, roundId: asking.id, answers: asking.questions.map(() => null) })
+  await click('[data-dt2-book-choice="2"]') // 不用书，直接讲
   await until(async () => (await state()).phase === 'draft', '课排好了', signal, 30_000)
   await quiet('导师说完了')
 

@@ -25,6 +25,7 @@ const plan = async (sessionId) => {
   let view = await until(async () => { const now = await state(sessionId); return now.asking ? now : null }, '摸底题', signal, 30_000)
   await ask('course/basics', { sessionId, answers: [{ question: '基础', answer: null }, { question: '用处', answer: null }] })
   await ask('course/answers', { sessionId, roundId: view.asking.id, answers: view.asking.questions.map(() => null) })
+  await click('[data-dt2-book-choice="2"]') // 不用书，直接讲
   view = await until(async () => { const now = await state(sessionId); return now.phase === 'draft' ? now : null }, '课排好了', signal, 30_000)
   // 导师话还没说完时确认，程序不会提前备课
   await until(async () => !(await ask(`course/state?sessionId=${sessionId}`)).tutorRunning, '导师说完了', signal, 15_000)
