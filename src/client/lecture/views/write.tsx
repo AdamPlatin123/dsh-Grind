@@ -14,8 +14,8 @@ import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
+import { Aside, asidesOf } from './aside.js'
 import { ease, progressAt, useProgress } from './progress.js'
-import { Aside } from './terms.js'
 
 /** `shown`：不用等着写出来，一开始就在。 */
 export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly index: number; readonly shown?: boolean }): ReactNode {
@@ -35,13 +35,13 @@ const Ink = memo(function Ink({ blocks, asides, player }: { readonly blocks: rea
     return (
       <div key={at} className={`dt2-wb-line dt2-wb-line-${block.kind}`}>
         {block.marker !== undefined && <span className="dt2-wb-marker" data-u={first}>{block.marker}</span>}
-        <div className="dt2-wb-line-body">{units}{asides.filter(({ from }) => from >= first && from < first + block.units.length).map(({ mark, from, no }) => <Aside key={no} mark={mark} from={from} no={no} player={player} />)}</div>
+        <div className="dt2-wb-line-body">{units}{asides.filter(({ from }) => from >= first && from < first + block.units.length).map(({ mark, from, no }) => <Aside key={no} mark={mark} under={`[data-u="${from}"]`} no={no} player={player} />)}</div>
       </div>
     )
   })
 })
 
-interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+export interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
 /** 被标记的字在卡片里的位置，换行时每行一个框。 */
 function measure(root: HTMLElement, from: number, to: number): Box[] {
@@ -145,13 +145,10 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
   const [boxes, setBoxes] = useState<readonly (readonly Box[])[]>([])
   const marks = item.marks
   const markKey = marks.map(({ beat }) => beat).join()
-  // 还没圈到的先占好地方：拍子写成无穷大，就是还没轮到
-  const asides = useMemo((): Beside[] => {
-    const drawn = marks.flatMap(({ action, beat }) => (action.type === 'mark' && action.note !== undefined ? [{ action, beat }] : []))
-    const waiting = item.planned.filter((mark) => !drawn.some(({ action }) => action === mark)).map((action) => ({ action, beat: Number.MAX_SAFE_INTEGER }))
-    return [...drawn, ...waiting].flatMap((mark, no) => { const found = findSnippet(units, mark.action.snippet); return found ? [{ mark, from: found.from, no }] : [] })
+  const asides = useMemo((): Beside[] => (
+    asidesOf(marks, item.planned).flatMap((mark, no) => { const found = findSnippet(units, mark.action.snippet); return found ? [{ mark, from: found.from, no }] : [] })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markKey, units])
+  ), [markKey, units])
   useLayoutEffect(() => {
     const el = root.current
     if (!el) return

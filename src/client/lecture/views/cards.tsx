@@ -9,6 +9,7 @@ import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
+import { useMarks } from './marked.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
 interface CardProps<K extends Item['kind']> { readonly item: Extract<Item, { kind: K }>; readonly player: LecturePlayer }
@@ -20,18 +21,23 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
   const { spots } = useText()
   const { lines } = item.action
   const p = useProgress(player, item.beat) * lines.length
+  const { root, rings, beside } = useMarks<HTMLDivElement>(item, player)
   return (
-    <ol className="dt2-wb-derive">
-      {lines.map(({ tex: source, why }, i) => {
-        const part = clamp01(p - i)
-        return (
-          <li key={i} data-on={part > 0 ? '' : undefined}>
-            <span className="dt2-math" style={wipe(ease(clamp01(part * 1.5)))} dangerouslySetInnerHTML={{ __html: tex(bareTex(source), true) }} />
-            {why && <span className="dt2-wb-why" {...spot(`y${i}`, spots.quote(why))} style={{ opacity: clamp01(part * 3 - 1.6) }}><Line text={why} /></span>}
-          </li>
-        )
-      })}
-    </ol>
+    <div ref={root} className="dt2-wb-marked">
+      {rings}
+      <ol className="dt2-wb-derive">
+        {lines.map(({ tex: source, why }, i) => {
+          const part = clamp01(p - i)
+          return (
+            <li key={i} data-on={part > 0 ? '' : undefined}>
+              <span className="dt2-math" data-m={`x${i}`} style={wipe(ease(clamp01(part * 1.5)))} dangerouslySetInnerHTML={{ __html: tex(bareTex(source), true) }} />
+              {why && <span className="dt2-wb-why" data-m={`y${i}`} {...spot(`y${i}`, spots.quote(why))} style={{ opacity: clamp01(part * 3 - 1.6) }}><Line text={why} /></span>}
+              {beside(`x${i}`, `y${i}`)}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 

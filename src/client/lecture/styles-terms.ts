@@ -8,18 +8,18 @@ export const TERM_STYLES = `
 .dt2-wb-term > figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .dt2-wb-term > figcaption > b { padding: 0 3px; font-size: 1.24em; font-weight: 600; line-height: 1.5; background: linear-gradient(var(--dt2-amber-mark), var(--dt2-amber-mark)) 0 86% / 100% 30% no-repeat; }
 .dt2-wb-term > figcaption > i { color: var(--dt2-accent-ink); font-size: 1.02em; }
-.dt2-wb-term > p { margin: 5px 0 0; overflow-wrap: anywhere; }
+.dt2-wb-term > p:not(.dt2-wb-aside) { margin: 5px 0 0; overflow-wrap: anywhere; }
 .dt2-wb-term > .dt2-math { margin-top: 6px; font-size: 1.12em; overflow-x: auto; overflow-y: hidden; }
 
 /* 一个大括号，右边分几类 */
-.dt2-wb-brace { display: grid; grid-template-columns: minmax(3em, max-content) 22px minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0; padding: 6px 0; line-height: 1.6; }
+.dt2-wb-brace { position: relative; display: grid; grid-template-columns: minmax(3em, max-content) 22px minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0; padding: 6px 0; line-height: 1.6; }
 .dt2-wb-brace > figcaption { max-width: 9em; font-size: 1.1em; font-weight: 600; text-align: center; text-wrap: balance; }
-.dt2-wb-brace > svg { width: 22px; height: 100%; overflow: visible; } .dt2-wb-brace path { fill: none; stroke: var(--dt2-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dt2-wb-brace > svg:not(.dt2-wb-marks) { width: 22px; height: 100%; overflow: visible; } .dt2-wb-brace > svg:not(.dt2-wb-marks) path { fill: none; stroke: var(--dt2-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .dt2-wb-brace > ol { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 4px 0; list-style: none; }
 .dt2-wb-brace li { display: grid; gap: 0; overflow-wrap: anywhere; } .dt2-wb-brace li > b { color: color-mix(in srgb, var(--n) 82%, var(--dt2-text)); font-weight: 600; } .dt2-wb-brace li > span { color: var(--dt2-muted); font-size: 0.92em; }
 
 /* 两样东西对着比 */
-.dt2-wb-versus { margin: 0; padding: 12px 18px 10px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-versus { position: relative; margin: 0; padding: 12px 18px 10px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-wb-versus table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .dt2-wb-versus :is(th, td) { padding: 7px 14px 7px 0; text-align: left; vertical-align: top; line-height: 1.55; overflow-wrap: anywhere; } .dt2-wb-versus :is(th, td) + :is(th, td) { padding: 7px 0 7px 18px; border-left: 1.5px dashed var(--dt2-line); }
 .dt2-wb-versus th { padding-bottom: 9px; font-size: 1.08em; font-weight: 600; } .dt2-wb-versus tbody tr + tr td { border-top: 0.5px solid var(--dt2-line); }
@@ -27,6 +27,8 @@ export const TERM_STYLES = `
 
 /* 圈边上手写的一句 */
 .dt2-wb-aside { margin: -2px 0 2px; color: var(--dt2-coral-ink); font-family: ${HAND}; font-size: 0.95em; line-height: 1.5; }
+/* 荧光笔垫在字底下，不能盖住字 */
+.dt2-wb-marked { position: relative; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) { isolation: isolate; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) > .dt2-wb-marks { z-index: -1; } :is(.dt2-wb-derive > li, .dt2-wb-term > figcaption) > .dt2-wb-aside { flex: 1 0 100%; }
 .dt2-wb-aside > span { display: inline-flex; align-items: baseline; gap: 6px; } .dt2-wb-aside svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 选完一项，导师马上接着说的那句 */
@@ -47,7 +49,7 @@ export const TERM_STYLES = `
 .dt2-wb-sheetnote > section { margin-top: 14px; } .dt2-wb-sheetnote h5 { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-wb-sheetnote [data-kind="learned"] > h5 { color: var(--dt2-green-ink); } .dt2-wb-sheetnote [data-kind="careful"] > h5 { color: var(--dt2-coral-ink); }
 .dt2-wb-sheetnote ul { margin: 0; padding: 0 0 0 1.3em; } .dt2-wb-sheetnote li { padding: 1px 0; }
 @container (max-width: 560px) {
-  .dt2-wb-brace { grid-template-columns: minmax(0, 1fr); gap: 6px; } .dt2-wb-brace > figcaption { max-width: none; text-align: left; } .dt2-wb-brace > svg { display: none; } .dt2-wb-brace > ol { padding-left: 14px; border-left: 2.5px solid var(--dt2-accent); }
+  .dt2-wb-brace { grid-template-columns: minmax(0, 1fr); gap: 6px; } .dt2-wb-brace > figcaption { max-width: none; text-align: left; } .dt2-wb-brace > svg:not(.dt2-wb-marks) { display: none; } .dt2-wb-brace > ol { padding-left: 14px; border-left: 2.5px solid var(--dt2-accent); }
   .dt2-wb-sheetcard { padding: 14px 16px 16px 26px; } .dt2-wb-sheetcard::before { left: 13px; } .dt2-wb-sheetnote dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 `

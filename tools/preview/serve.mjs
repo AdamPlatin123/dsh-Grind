@@ -4,7 +4,7 @@
  * 想看贴照片的场景（`?s=teach-photo`）用真照片，再加 PICTURES=<DSH 数据目录>/diagnostic-tutor/pictures。
  * 打开 http://127.0.0.1:5199/?s=home ，`s` 是场景（见 `main.tsx` 的 SCENES），`theme=dark` 看深色，`lang=en` 看英文。
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -31,7 +31,7 @@ const pictures = {
 }
 const server = await createServer({
   root: import.meta.dirname, configFile: false, plugins: [hostTheme, pictures], cacheDir: join(root, 'node_modules/.vite-preview'),
-  esbuild: { jsx: 'automatic' }, server: { host: '127.0.0.1', port: Number(process.env.PORT || 5199), strictPort: true, fs: { allow: [root] } },
+  esbuild: { jsx: 'automatic' }, server: { host: '127.0.0.1', port: Number(process.env.PORT || 5199), strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } },
 })
 await server.listen()
 server.printUrls()

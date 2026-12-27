@@ -22,6 +22,7 @@ import { checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
+import { mendAction } from './mend.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
@@ -57,7 +58,7 @@ function tidy(raw: unknown): unknown {
       if (typeof plain !== 'object' || plain === null) return plain
       const { do: action, ...rest } = plain as Record<string, unknown>
       if (typeof rest['say'] === 'string') rest['say'] = mended(rest['say'])
-      return action === undefined || action === null ? rest : { ...rest, do: unwrap(action) }
+      return action === undefined || action === null ? rest : { ...rest, do: mendAction(unwrap(action)) }
     }),
   }
 }

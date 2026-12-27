@@ -75,6 +75,8 @@ describe('讲法的检查', () => {
     for (const text of ['今天的油价是 8 块。', '接下来的一个下午，只有你一个人看店。', '学过的人会先算一笔账。']) expect(say(text), text).toEqual([])
     for (const text of ['你真棒！我们接着看。', 'Great job! Next one.']) expect(say(text)[0], text).toMatch(/like talking to a child/)
     for (const text of ['显然，这边更划算。', '可以证明，永远是这样。', 'Obviously it is cheaper.']) expect(say(text)[0], text).toMatch(/skips the reason/)
+    // 牛排全熟就叫 well done；「他显然没想过」说的是人，不是拿它当理由
+    for (const text of ['想要不带红色，就说 well done。', 'Well done means no pink is left.', '发朋友圈的人显然没打算这样。']) expect(say(text), text).toEqual([])
     expect(say('你已经掌握了这一节。')[0]).toMatch(/more than you know/)
     // 插话的回答也一样要像对大人说话
     expect(checkTalk({ kind: 'answer', title: '', steps: [{ say: '太棒了，这个问题问得好。' }], before: [] })).toHaveLength(1)

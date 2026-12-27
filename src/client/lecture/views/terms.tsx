@@ -1,16 +1,15 @@
-/** 三样讲概念用的板书：术语卡（中英文、定义、公式）、一个大括号分几类、两样东西对着比。还有圈边上手写的一句旁注。 */
+/** 三样讲概念用的板书：术语卡（中英文、定义、公式）、一个大括号分几类、两样东西对着比。 */
 import type { ReactNode } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
 
 import { bareTex } from '../../../model/lecture/ink.js'
 import { englishOf } from '../../../model/lecture/sheet.js'
-import type { MarkAction } from '../../../model/lecture/types.js'
 import { tex } from '../../ui/tex.js'
 import { Line } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
-import type { At, Item } from '../fold.js'
+import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
+import { useMarks } from './marked.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
 interface CardProps<K extends Item['kind']> { readonly item: Extract<Item, { kind: K }>; readonly player: LecturePlayer }
@@ -25,14 +24,19 @@ export function TermCard({ item, player }: CardProps<'term'>): ReactNode {
   const en = englishOf(item.action)
   const p = useProgress(player, item.beat)
   const at = (from: number, to: number): number => ease(clamp01((p - from) / (to - from)))
+  const { root, rings, beside } = useMarks<HTMLElement>(item, player)
   return (
-    <figure className="dt2-wb-term" aria-label={word}>
+    <figure ref={root} className="dt2-wb-term" aria-label={word}>
+      {rings}
       <figcaption>
-        <b {...spot('tw', spots.quote(word))} style={wipe(at(0, 0.25))}>{word}</b>
-        {en && <i lang="en" {...spot('te', spots.quote(en))} style={wipe(at(0.2, 0.42))}>{en}</i>}
+        <b data-m="word" {...spot('tw', spots.quote(word))} style={wipe(at(0, 0.25))}>{word}</b>
+        {en && <i lang="en" data-m="en" {...spot('te', spots.quote(en))} style={wipe(at(0.2, 0.42))}>{en}</i>}
+        {beside('word', 'en')}
       </figcaption>
-      <p {...spot('td', spots.quote(def))} style={rise(at(0.4, 0.75))}><Line text={def} /></p>
-      {formula && <div className="dt2-math" {...spot('tf', spots.quote(`$${bareTex(formula)}$`))} style={wipe(at(0.7, 1))} dangerouslySetInnerHTML={{ __html: tex(bareTex(formula), true) }} />}
+      <p data-m="def" {...spot('td', spots.quote(def))} style={rise(at(0.4, 0.75))}><Line text={def} /></p>
+      {beside('def')}
+      {formula && <div className="dt2-math" data-m="tex" {...spot('tf', spots.quote(`$${bareTex(formula)}$`))} style={wipe(at(0.7, 1))} dangerouslySetInnerHTML={{ __html: tex(bareTex(formula), true) }} />}
+      {beside('tex')}
     </figure>
   )
 }
@@ -43,17 +47,19 @@ export function BraceCard({ item, player }: CardProps<'brace'>): ReactNode {
   const { title, items } = item.action
   const p = useProgress(player, item.beat) * (items.length + 1)
   const open = ease(clamp01(p)) * 50
+  const { root, rings, beside } = useMarks<HTMLElement>(item, player)
   return (
-    <figure className="dt2-wb-brace" aria-label={title}>
-      <figcaption style={rise(clamp01(p * 2))} {...spot('bt', spots.quote(title))}><Line text={title} /></figcaption>
+    <figure ref={root} className="dt2-wb-brace" aria-label={title}>
+      <figcaption style={rise(clamp01(p * 2))} {...spot('bt', spots.quote(title))}><span data-m="title"><Line text={title} /></span>{beside('title')}</figcaption>
       <svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true" style={{ clipPath: `inset(${(50 - open).toFixed(1)}% -4px)` }}><path vectorEffect="non-scaling-stroke" d="M21 1.5C11 1.5 13 12 12.6 28S13 48 3 50c10 2 9.2 6 9.6 22S11 98.500 21 98.500" /></svg>
       <ol>
         {items.map(({ label, note }, i) => (
           <li key={i} className={`dt2-tone-${i % 4}`} {...spot(`v${i}`, spots.quote(note ? `${label}：${note}` : label))} style={rise(ease(clamp01(p - i - 0.7)))}>
-            <b><Line text={label} /></b>{note && <span><Line text={note} /></span>}
+            <b data-m={`x${i}`}><Line text={label} /></b>{note && <span data-m={`y${i}`}><Line text={note} /></span>}{beside(`x${i}`, `y${i}`)}
           </li>
         ))}
       </ol>
+      {rings}
     </figure>
   )
 }
@@ -64,38 +70,17 @@ export function VersusCard({ item, player }: CardProps<'versus'>): ReactNode {
   const { left, right } = item.action
   const rows = Math.max(left.points.length, right.points.length)
   const p = useProgress(player, item.beat) * (rows + 1)
+  const { root, rings, beside } = useMarks<HTMLElement>(item, player)
   const cell = (text: string | undefined, side: 'l' | 'r', row: number): ReactNode => (
-    <td {...(text === undefined ? {} : spot(`c${side}${row}`, spots.quote(text)))} style={rise(ease(clamp01(p - row - (side === 'r' ? 1 : 0.7))))}>{text !== undefined && <Line text={text} />}</td>
+    <td {...(text === undefined ? {} : spot(`c${side}${row}`, spots.quote(text)))} style={rise(ease(clamp01(p - row - (side === 'r' ? 1 : 0.7))))}>{text !== undefined && <><span data-m={`${side}${row}`}><Line text={text} /></span>{beside(`${side}${row}`)}</>}</td>
   )
   return (
-    <figure className="dt2-wb-versus" aria-label={`${left.title} / ${right.title}`}>
+    <figure ref={root} className="dt2-wb-versus" aria-label={`${left.title} / ${right.title}`}>
+      {rings}
       <table>
-        <thead><tr style={rise(clamp01(p * 1.6))}><th scope="col" {...spot('cl', spots.quote(left.title))}><span><Line text={left.title} /></span></th><th scope="col" {...spot('cr', spots.quote(right.title))}><span><Line text={right.title} /></span></th></tr></thead>
+        <thead><tr style={rise(clamp01(p * 1.6))}><th scope="col" {...spot('cl', spots.quote(left.title))}><span data-m="l"><Line text={left.title} /></span>{beside('l')}</th><th scope="col" {...spot('cr', spots.quote(right.title))}><span data-m="r"><Line text={right.title} /></span>{beside('r')}</th></tr></thead>
         <tbody>{Array.from({ length: rows }, (_, row) => <tr key={row}>{cell(left.points[row], 'l', row)}{cell(right.points[row], 'r', row)}</tr>)}</tbody>
       </table>
     </figure>
-  )
-}
-
-/** 圈好以后，在那几个字底下用手写体写的一句。地方一开始就留好，写的时候别的字不会动。 */
-export function Aside({ mark, from, no, player }: { readonly mark: At<MarkAction>; readonly from: number; readonly no: number; readonly player: LecturePlayer }): ReactNode {
-  const { spots } = useText()
-  const { note = '' } = mark.action
-  const root = useRef<HTMLParagraphElement | null>(null)
-  const [left, setLeft] = useState(0)
-  const p = useProgress(player, mark.beat)
-  useLayoutEffect(() => {
-    const line = root.current?.parentElement
-    const first = line?.querySelector(`[data-u="${from}"]`)
-    if (!line || !first || !root.current) return
-    const [box, own] = [line.getBoundingClientRect(), root.current.firstElementChild!.getBoundingClientRect()]
-    setLeft(Math.max(0, Math.min(first.getBoundingClientRect().left - box.left, box.width - own.width - 4)))
-  }, [from, note])
-  return (
-    <p ref={root} className="dt2-wb-aside" style={{ paddingLeft: left }} aria-hidden={p === 0}>
-      <span {...spot(`n${no}`, spots.quote(note))} style={p === 0 ? { visibility: 'hidden' } : wipe(ease(clamp01(p * 1.6 - 0.6)))}>
-        <svg viewBox="0 0 16 14" width="16" height="14" aria-hidden="true"><path d="M3 1.500c0 6 2 9 10 9.500M10 7.500l3.200 3.600L9 13" /></svg><Line text={note} />
-      </span>
-    </p>
   )
 }

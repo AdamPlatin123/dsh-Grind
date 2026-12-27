@@ -54,8 +54,9 @@ export function unsaid(card: LessonCard, segments: readonly Segment[]): string[]
 }
 
 const PHRASES: readonly (readonly [RegExp, string])[] = [
-  [/显然|众所周知|不难看出|不难发现|毋庸置疑|可以证明|规定如此|就是这么规定的|\b(?:obviously|trivially|needless to say|as we all know|it can be (?:shown|proved|proven))\b/i, 'skips the reason. Say why, in words a newcomer would accept'],
-  [/小朋友|小可爱|真棒|太棒了|真聪明|你真厉害|\b(?:great job|good job|well done|good boy|good girl|kiddo|boys and girls|you(?:'|’)re so smart)\b/i, 'sounds like talking to a child. The learner is an adult: say what they noticed instead of praising'],
+  [/显然(?!没|不想|不打算|想|打算|以为|希望)|众所周知|不难看出|不难发现|毋庸置疑|可以证明|规定如此|就是这么规定的|\b(?:obviously|trivially|needless to say|as we all know|it can be (?:shown|proved|proven))\b/i, 'skips the reason. Say why, in words a newcomer would accept'],
+  // 英文夸人的话单独成一句才算：牛排的 well done 是全熟
+  [/小朋友|小可爱|真棒|太棒了|真聪明|你真厉害|(?:^|[.!?。！？]\s*)(?:great job|good job|well done)(?=\s*[,.!，。！])|\b(?:good boy|good girl|kiddo|boys and girls|you(?:'|’)re so smart)\b/i, 'sounds like talking to a child. The learner is an adult: say what they noticed instead of praising'],
   [/(?:已经|完全|彻底)(?:学会|掌握)了|\byou(?: have|(?:'|’)ve)(?: now)? mastered\b/i, 'claims more than you know. You only know what they answered'],
 ]
 const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从今天起|这节课|这一节|本节课?|这堂课|接下来)[^。！？]{0,10}(?:学|讲|介绍|认识|了解|看看)|(?:hello|hi|welcome)\b|(?:today|in this lesson|in this part),? (?:we|you|i)\b|let(?:'|’)s (?:learn|talk about|look at)\b)/i

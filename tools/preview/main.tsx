@@ -92,7 +92,7 @@ resetStudyForTests({ place: place === 'sample' ? 'sample' : home ? 'home' : 'stu
 resetCourseForTests()
 if (query.has('notes')) setTimeout(showNotes, 700)
 if (query.has('from')) learnFrom(query.get('from') === 'file' ? { kind: 'file', name: '第三章 导数.pdf', path: '/课本/第三章 导数.pdf' } : { kind: 'chat', name: '为什么 0.1 + 0.2 不等于 0.3', text: '…' }, query.get('from') === 'file' ? '第三章 导数' : '为什么 0.1 + 0.2 不等于 0.3')
-const uiSession = { adapter: { current: { subscribe: (tell: () => void) => { watching.add(tell); return () => { watching.delete(tell) } }, getSnapshot: () => snapshot } } }
+const studyWindow = { subscribe: (tell: () => void) => { watching.add(tell); return () => { watching.delete(tell) } }, getSnapshot: () => snapshot, hold: () => ({ sessionId: current }) }
 
 const block = (body: unknown): Record<string, unknown> => ({ phase: 'result', sessionId: SESSION, block: { content: [{ type: 'text', text: JSON.stringify(body) }] } })
 const Tool = ({ body }: { body: unknown }): ReactNode => <ToolCard {...block(body) as unknown as Parameters<typeof ToolCard>[0]} onOpen={() => {}} />
@@ -117,4 +117,4 @@ const Chat = (): ReactNode => (
 const renderSlot = (name: string): ReactNode => (name === BOARD_SLOT ? <StudyBoard sessionId={current} variant="embedded" onOpenMirror={() => {}} /> : <Chat />)
 const Provider = ({ children }: { children?: ReactNode }): ReactNode => <>{children}</>
 const Panel = TutorMainPanel as unknown as (props: Record<string, unknown>) => ReactNode
-createRoot(document.getElementById('app')!).render(<Panel uiSession={uiSession} renderSlot={renderSlot} SessionProvider={Provider} onReturnToChat={() => {}} />)
+createRoot(document.getElementById('app')!).render(<Panel window={studyWindow} renderSlot={renderSlot} SessionProvider={Provider} onReturnToChat={() => {}} />)

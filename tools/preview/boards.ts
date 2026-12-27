@@ -117,4 +117,25 @@ const NAMES = [
   ]),
 ]
 
-export const BOARDS: Readonly<Record<string, Segment[]>> = { live: LIVE, names: NAMES,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }
+/** 圈在推导、术语卡、大括号、对比上：公式里的一截、上标、分数、换行的长句。 */
+const RINGS = [
+  board('配方法解一元二次方程', [
+    { say: '两边开平方，会得到两个数。', do: { type: 'derive', id: 'r1', lines: [
+      { tex: 'x^2+6x=40', why: '把常数移到右边' }, { tex: '(x+3)^2=49', why: '两边都加 9，凑成平方' }, { tex: 'x+3=\\pm 7', why: '49 有两个平方根' }, { tex: 'x=\\frac{-6\\pm 14}{2}', why: '再把 3 移过去' },
+    ] } },
+    { say: '这里是平方。', do: { type: 'mark', target: 'r1', snippet: '(x+3)^2', style: 'highlight' } },
+    { say: '正负两个都要。', do: { type: 'mark', target: 'r1', snippet: '\\pm 7', style: 'circle', note: '两个都要' } },
+    { say: '分数整个圈起来。', do: { type: 'mark', target: 'r1', snippet: '\\frac{-6\\pm 14}{2}', style: 'circle' } },
+    { say: '要约是什么。', do: { type: 'term', id: 'r2', word: '要约', en: 'offer', def: '希望和他人订立合同的意思表示，内容具体确定，并且表明一经受要约人承诺，要约人就受这个意思表示约束，不能随便反悔。', tex: 'P(A \\mid B)' } },
+    { say: '内容要具体。', do: { type: 'mark', target: 'r2', snippet: '内容具体确定', style: 'underline', note: '第一问' } },
+    { say: '这一句很长。', do: { type: 'mark', target: 'r2', snippet: '一经受要约人承诺，要约人就受这个意思表示约束', style: 'highlight' } },
+  ]),
+  board('用索引还是全表扫描', [
+    { say: '两种走法。', do: { type: 'versus', id: 'r3', left: { title: '用索引', points: ['只读 4 页', '按字符串排好了顺序'] }, right: { title: '全表扫描', points: ['读 10,000 页', '每行先转成数字再比，所以树的顺序用不上'] } } },
+    { say: '这一步把顺序弄没了。', do: { type: 'mark', target: 'r3', snippet: '每行先转成数字', style: 'circle', note: '顺序没了' } },
+    { say: '牛排几分熟。', do: { type: 'brace', id: 'r4', title: '牛排熟度', items: [{ label: 'rare', note: '一分熟，中心是红的' }, { label: 'medium rare', note: '三分熟，中心红粉色' }, { label: 'well done', note: '全熟，不见粉色' }] } },
+    { say: '记住这一个。', do: { type: 'mark', target: 'r4', snippet: 'medium rare', style: 'circle', note: '最常点的' } },
+  ], 2),
+]
+
+export const BOARDS: Readonly<Record<string, Segment[]>> = { rings: RINGS, live: LIVE, names: NAMES,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }

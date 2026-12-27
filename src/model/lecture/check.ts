@@ -5,6 +5,7 @@
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
 import type { BookPage } from '../book/types.js'
+import { bitsOf, bitWith, hasBits } from './bits.js'
 import { compileExpr } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
@@ -81,7 +82,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     if (element?.type === type) return element as Extract<Element, { type: T }>
     const options = [...known.values()].filter((e) => e.type === type).map((e) => e.id)
     // 东西在板上，只是圈不了：说清该换什么，免得它以为没画上去
-    const other = type === 'write' && element ? `: it is a ${element.type}. Words can only be circled in a note${element.type === 'table' ? '; light up a row, a column or a cell with "light"' : ', so say which part you mean, or write it as a note first'}` : ' on the board yet'
+    const other = type === 'write' && element ? `: it is a ${element.type}. Words can be circled in a note, a derivation, a term card, a brace or a versus${element.type === 'table' ? '; light up a row, a column or a cell with "light"' : ', so say which part you mean, or write it as a note first'}` : ' on the board yet'
     issues.push(`target "${id}" is not a ${type}${other}; available: ${listed(options)}`)
     return undefined
   }
@@ -126,6 +127,10 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       if (sheet?.type === 'page') { onPage(sheet.book, sheet.page, action.snippet); break }
       if (sheet?.type === 'exam') { onQuestion(sheet.q, action.snippet); break }
       if (sheet?.type === 'clip') { onClip(sheet, action.snippet); break }
+      if (sheet && hasBits(sheet)) {
+        if (bitWith(sheet, action.snippet) === undefined) issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from one of: ${JSON.stringify(bitsOf(sheet).map(({ text }) => text))}`)
+        break
+      }
       const target = find(action.target, 'write')
       if (target && !findSnippet(unitsOf(parseInk(target.text)), action.snippet)) {
         issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from: ${JSON.stringify(target.text)}`)

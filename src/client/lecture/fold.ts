@@ -7,20 +7,22 @@ import { grown } from '../../model/lecture/scene.js'
 import type { Beat } from './order.js'
 
 export interface At<T> { readonly action: T; readonly beat: number }
+/** 圈，和后面要在圈边上写一句的几处：先把地方留好。 */
+interface Marks { readonly marks: At<MarkAction>[]; readonly planned: readonly MarkAction[] }
 /** `crossed`：导师发现整样都讲错了，在第几拍把它划掉。 */
 export type Item = Made & { crossed?: number }
 type Made =
   /** `planned`：后面要在圈边上写一句的几处，先把地方留好。 */
   | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[]; readonly planned: readonly MarkAction[] }
-  | { readonly kind: 'term'; readonly beat: number; readonly action: TermAction }
-  | { readonly kind: 'brace'; readonly beat: number; readonly action: BraceAction }
-  | { readonly kind: 'versus'; readonly beat: number; readonly action: VersusAction }
+  | { readonly kind: 'term'; readonly beat: number; readonly action: TermAction } & Marks
+  | { readonly kind: 'brace'; readonly beat: number; readonly action: BraceAction } & Marks
+  | { readonly kind: 'versus'; readonly beat: number; readonly action: VersusAction } & Marks
   | { readonly kind: 'page'; readonly beat: number; readonly action: PageAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'exam'; readonly beat: number; readonly action: ExamAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'clip'; readonly beat: number; readonly action: ClipAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'diagram'; readonly beat: number; readonly action: DiagramAction; readonly sends: At<SendAction>[]; readonly sets: At<SetAction>[]; readonly planned: readonly SetAction[] }
   | { readonly kind: 'plot'; readonly beat: number; readonly action: PlotAction; readonly points: At<PointAction>[]; readonly curves: At<CurveAction>[]; readonly areas: At<AreaAction>[]; readonly planned: readonly (CurveAction | PointAction)[] }
-  | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction }
+  | { readonly kind: 'derive'; readonly beat: number; readonly action: DeriveAction } & Marks
   | { readonly kind: 'plane'; readonly beat: number; readonly action: PlaneAction; readonly moves: At<VectorAction | TransformAction>[]; readonly planned: readonly (VectorAction | TransformAction)[] }
   | { readonly kind: 'table'; readonly beat: number; readonly action: TableAction; readonly changes: At<LightAction | FillAction>[] }
   | { readonly kind: 'bars'; readonly beat: number; readonly action: BarsAction }
@@ -54,16 +56,17 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     /** 同一段里后面要对它做的事先看一眼，一开始就留够地方。 */
     const later = <T extends Action['type']>(id: string, ...types: T[]): Extract<Action, { type: T }>[] =>
       segment.steps.flatMap(({ do: next }) => (next && 'target' in next && next.target === id && (types as string[]).includes(next.type) ? [next as Extract<Action, { type: T }>] : []))
+    const marks = (id: string) => ({ marks: [], planned: later(id, 'mark').filter(({ note }) => note !== undefined) })
     let item: Item | undefined
     switch (action.type) {
-      case 'write': item = { kind: 'write', beat, action, marks: [], planned: later(action.id, 'mark').filter(({ note }) => note !== undefined) }; break
-      case 'term': item = { kind: 'term', beat, action }; break
-      case 'brace': item = { kind: 'brace', beat, action }; break
-      case 'versus': item = { kind: 'versus', beat, action }; break
+      case 'write': item = { kind: 'write', beat, action, ...marks(action.id) }; break
+      case 'term': item = { kind: 'term', beat, action, ...marks(action.id) }; break
+      case 'brace': item = { kind: 'brace', beat, action, ...marks(action.id) }; break
+      case 'versus': item = { kind: 'versus', beat, action, ...marks(action.id) }; break
       case 'page': item = { kind: 'page', beat, action, marks: [] }; break
       case 'exam': item = { kind: 'exam', beat, action, marks: [] }; break
       case 'clip': item = { kind: 'clip', beat, action, marks: [] }; break
-      case 'derive': item = { kind: 'derive', beat, action }; break
+      case 'derive': item = { kind: 'derive', beat, action, ...marks(action.id) }; break
       case 'bars': item = { kind: 'bars', beat, action }; break
       case 'timeline': item = { kind: 'timeline', beat, action }; break
       case 'picture': item = { kind: 'picture', beat, action }; break
@@ -87,7 +90,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
         break
       }
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
-      case 'mark': if (target?.kind === 'write' || target?.kind === 'page' || target?.kind === 'exam' || target?.kind === 'clip') target.marks.push({ action, beat }); break
+      case 'mark': if (target && 'marks' in target) target.marks.push({ action, beat }); break
       case 'cross':
         if (action.snippet !== undefined && target?.kind === 'write') target.marks.push({ action, beat })
         else if (action.snippet === undefined && target) target.crossed = beat
