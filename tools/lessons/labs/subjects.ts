@@ -8,7 +8,8 @@ import * as geo from './geo.js'
 import * as history from './history.js'
 import * as language from './language.js'
 import * as math from './math.js'
+import * as music from './music.js'
 import * as statistics from './statistics.js'
 import type { Pair,Example } from './cases.js'
 export const subject: Pair = ['学科白板','Grind']
-export const examples: Record<string, Example> = { ...ai.examples, ...biology.examples, ...chemistry.examples, ...computer.examples, ...economics.examples, ...geo.examples, ...history.examples, ...language.examples, ...math.examples, ...statistics.examples, }
+export const examples: Record<string, Example> = { ...ai.examples, ...biology.examples, ...chemistry.examples, ...computer.examples, ...economics.examples, ...geo.examples, ...history.examples, ...language.examples, ...math.examples, ...music.examples, ...statistics.examples, }
