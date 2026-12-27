@@ -209,13 +209,14 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const view = await store.open(sessionId, lessonId)
       const at = view.lessons.findIndex(({ id }) => id === lessonId)
       const lesson = view.lessons[at]!
+      const key = lessonKey(sessionId, lessonId)
+      const early = lectures?.view(key)
+      // 小测要是也提前备好了，这一节就已经算开始过；不先记下「打开了」，它永远上不完
+      if (early?.lecture.early) await lectures!.opened(key, lesson.title)
       if (lesson.started) return reply(sessionId)
       if (lesson.kind === 'test') return reply(sessionId, askQuiz(view, lessonId))
       if (!lectures) throw new CourseError('conflict', 'the whiteboard is not available')
-      const key = lessonKey(sessionId, lessonId)
-      const early = lectures.view(key)
-      if (early) await lectures.opened(key, lesson.title)
-      else await lectures.start({ sessionId: key, topic: lesson.title, locale: view.course.locale })
+      if (!early) await lectures.start({ sessionId: key, topic: lesson.title, locale: view.course.locale })
       // 提前备过：第一段已经好了，或者正在写，都不用再叫
       if (early && (early.segments.length > 0 || running(sessionId))) return reply(sessionId)
       return reply(sessionId, wake(sessionId, say(view, `开始上第 ${at + 1} 节「${lesson.title}」吧。`, `Let's start lesson ${at + 1}, "${lesson.title}".`)))

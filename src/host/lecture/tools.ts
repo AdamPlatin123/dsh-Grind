@@ -14,7 +14,7 @@ import katex from 'katex'
 
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
-import { nextHint } from '../../model/lecture/guide.js'
+import { nextHint, progressOf } from '../../model/lecture/guide.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
@@ -122,17 +122,20 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const inCourse = course?.has(sessionId) === true
         const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
         const before = store.need(board)
-        if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson".')
+        if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson"; to correct a part you prepared, send the parts again and set "replan": true on the first one.')
         // 图先拿到手再上板，不会讲到一半是个空框
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
-        const onBoard = elementsOf(before.segments)
+        // 推倒重排时，作废的那几段上的东西不算在板上，编号也能再用
+        const gone = args.replan ? new Set(progressOf(before).ahead) : undefined
+        const standing = gone ? before.segments.filter((segment) => !gone.has(segment)) : before.segments
+        const onBoard = elementsOf(standing)
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(before.segments), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: before.segments })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
         let dropped: number[] = []

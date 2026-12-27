@@ -126,6 +126,22 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   }
   if (last && card?.kind === 'solve' && learn !== 'listen' && ![...lessons, { steps: [...steps] }].some(active)) tell(0, 'this lesson is about solving a type of problem, and the learner has not had one to solve. Make this part a problem of their own that ends in an "ask", and close the lesson in the part after it')
 
+  // 定义摆在头一个，后面的例子还没来，没学过的人只能硬背。背单词和讲历史的课，词和人名本来就先说
+  if (first && card?.kind !== 'keep' && card?.kind !== 'past') {
+    const at = steps.findIndex(({ do: action }) => action !== undefined)
+    if (steps[at]?.do?.type === 'term') tell(at + 1, 'a definition is the first thing on the board, before anything it could be the definition of. Do one short real case first, then name it')
+  }
+  // 数表被原地改掉，算式又没写出来，回头就看不出是怎么变的
+  const tables = new Map([...lessons.flatMap(({ steps: own }) => own), ...steps].flatMap(({ do: action }) => (action?.type === 'table' ? [[action.id, action] as const] : [])))
+  const worked = steps.some(({ do: action }) => action?.type === 'derive' || action?.type === 'write')
+  const wiped = steps.findIndex(({ do: action }) => {
+    if (action?.type !== 'fill') return false
+    const table = tables.get(action.target)
+    if (table?.style !== 'matrix' && table?.style !== 'augmented') return false
+    return action.values.some((value, i) => { const old = table.rows[action.row - 1]?.[(action.col ?? 1) - 1 + i]; return old !== undefined && /\d/.test(old) && old !== value })
+  })
+  if (wiped >= 0 && !worked) tell(wiped + 1, 'this writes over numbers that stood there, and how they changed is nowhere on the board. Put the arithmetic up first with "derive" or a note: the old row, what is done to it, the new row')
+
   const keys = steps.flatMap(({ do: action }, i) => (action?.type === 'write' && action.style === 'key' ? [i + 1] : []))
   if (keys.length > 1) tell(keys[1]!, 'one "key" card in a part is enough; write this one as a plain note')
   if (first && walks && !last && keys.length > 0) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')

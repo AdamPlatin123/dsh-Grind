@@ -80,7 +80,9 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     const element = known.get(id)
     if (element?.type === type) return element as Extract<Element, { type: T }>
     const options = [...known.values()].filter((e) => e.type === type).map((e) => e.id)
-    issues.push(`target "${id}" is not a ${type} on the board yet; available: ${listed(options)}`)
+    // 东西在板上，只是圈不了：说清该换什么，免得它以为没画上去
+    const other = type === 'write' && element ? `: it is a ${element.type}. Words can only be circled in a note${element.type === 'table' ? '; light up a row, a column or a cell with "light"' : ', so say which part you mean, or write it as a note first'}` : ' on the board yet'
+    issues.push(`target "${id}" is not a ${type}${other}; available: ${listed(options)}`)
     return undefined
   }
   /** 要圈的字在不在这一页上。 */

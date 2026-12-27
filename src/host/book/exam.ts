@@ -1,7 +1,7 @@
 /** 把往年卷子接到课里：开课时一张张编好号；导师指出漏认的题，照它说的开头几个字去卷子上找，找得到才算。 */
 import { keyOf, MAX_PAPERS, questionOf } from '../../model/book/exam.js'
 import type { CourseExam, ExamPaper, ExamQuestion, FoundPaper } from '../../model/book/exam.js'
-import { findChars } from '../../model/book/find.js'
+import { findChars, lineText } from '../../model/book/find.js'
 import { shortName } from '../../model/book/types.js'
 import type { BookPage, PageLine } from '../../model/book/types.js'
 import type { Books } from './shelf.js'
@@ -64,7 +64,7 @@ export async function withMissed(books: Books, exam: CourseExam, missed: readonl
 /** 给导师看的一页卷子：每题开头写上它的编号。 */
 export function numbered(exam: CourseExam, book: string, no: number, { lines }: BookPage): string {
   const ids = new Map(exam.papers.flatMap((paper) => (paper.book === book ? paper.questions : [])).filter(({ at }) => at[0] === no).map(({ id, at }) => [at[1], id]))
-  return lines.map(({ runs }, i) => `${ids.has(i) ? `[${ids.get(i)}] ` : ''}${runs.map(([, , text]) => text).join('')}`).join('\n')
+  return lines.map(({ runs }, i) => `${ids.has(i) ? `[${ids.get(i)}] ` : ''}${lineText({ runs })}`).join('\n')
 }
 
 /** 一题印着的字，一块一块的。白板上要圈的话，得在这几块里。 */

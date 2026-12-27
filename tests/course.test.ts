@@ -63,7 +63,7 @@ describe('摸底和排课', () => {
     const { text } = await it.sees(it.a)
     expect(text).toContain('"最后一考", day 3 (2026-12-26), 20 min, not started; goal: "会做模拟考"; points: "要点"')
     expect(text).toContain('"练十道", day 2 (2026-12-25), 15 min, not started')
-    expect(text).toMatch(/l1 "极限 \(Limit\)"[^\n]*taught, quiz not taken$/m)
+    expect(text).toMatch(/l1 "极限 \(Limit\)"[^\n]*taught, quiz not taken; taught: [^;]*$/m)
     // 别处已经改过，旧的一份交上来不算
     expect((await it.post('/plan/edit', { rev: 1, lessons: [{ id: 'l1', ...first }] })).status).toBe(409)
   })
@@ -103,7 +103,7 @@ describe('一节节上课', () => {
     expect((await it.call(`${STUDY_PREFIX}/topics`)).body.topics[0]!.course!.next).toMatchObject({ no: 1, quiz: { answered: 1, total: 2 } })
     const end = await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 1, choice: null })
     expect(end.view).toMatchObject({ next: 'l2', lessons: [{ done: true, quiz: { correct: 1, done: true } }, { done: false }, { done: false }] })
-    expect((await it.sees(it.a)).text).toContain('quiz: 1 of 2 answered correctly, missed "2 + 2 = ?" (chose "not sure")')
+    expect((await it.sees(it.a)).text).toMatch(/quiz: 1 of 2 answered correctly\n[^]*Still wrong in quizzes[^\n]*\n- l1 "2 \+ 2 = \?" \(chose "not sure"; right: "4"\)/)
   })
 
   it('回看不再叫导师，也不会退回没上完；再测一次是新的一份', async () => {

@@ -41,6 +41,25 @@ describe('讲法的检查', () => {
     expect(check({ steps: early, before: [part([...open, ask])] })).toEqual([])
   })
 
+  it('第一笔板书不能是定义；背单词、讲历史的课不管', () => {
+    const term: Step = { say: '先看定义。', do: { type: 'term', id: 't', word: '机会成本', en: 'opportunity cost', def: '放弃的选项中价值最高的那一个。' } }
+    for (const way of ['direct', 'book']) {
+      expect(check({ steps: [term, ...open, ask], way })[0]).toMatch(/^1 a definition is the first thing/)
+      expect(check({ steps: [...open, term, ask], way })).toEqual([])
+    }
+    for (const kind of ['keep', 'past'] as const) expect(check({ steps: [term, ...open, ask], card: { ...card, kind }, way: 'direct' })).toEqual([])
+  })
+
+  it('矩阵里原来的数被盖掉，算式得留在板上；填空格不管', () => {
+    const table = (cell: string): Step => ({ say: '抄成数表。', do: { type: 'table', id: 'm', style: 'augmented', rows: [['2', '1', '5'], [cell, '-6', '-2']] } })
+    const fill: Step = { say: '写回第 2 行。', do: { type: 'fill', target: 'm', row: 2, col: 1, values: ['0', '-6', '-2'] } }
+    const derive: Step = { say: '减去 2 倍。', do: { type: 'derive', id: 'd', lines: [{ tex: '4-2\\times2=0', why: '减 2 倍' }, { tex: '0', why: '消掉了' }] } }
+    const before = [part([...open, table('4')])]
+    expect(check({ steps: [fill, ask], before }).join()).toMatch(/1 this writes over numbers/)
+    expect(check({ steps: [derive, fill, ask], before })).toEqual([])
+    expect(check({ steps: [fill, ask], before: [part([...open, table('……')])] })).toEqual([])
+  })
+
   it('不报幕，不哄人，不拿「显然」糊弄', () => {
     const say = (text: string): string[] => check({ steps: [{ say: text }, ...open, ask] })
     for (const text of ['今天我们来学习机会成本。', '大家好，欢迎来上课。', '这节课我们看看什么是成本。', 'Today we will learn about cost.']) expect(say(text)[0], text).toMatch(/^1 do not announce|^1 "机会成本"/)

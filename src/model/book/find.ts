@@ -86,5 +86,12 @@ export function captionOf({ lines }: Pick<BookPage, 'lines'>, area: Spot): strin
 /** 说的是一张图的标题：图多半在它上面。 */
 export const overFigure = (snippet: string): boolean => /^\s*(图|fig)/i.test(snippet) && CAPTION.test(snippet)
 
+/** 一行的字。中间隔着一段空白的（表格的两格、公式和它的编号）空开，免得几个数粘成一个。 */
+export const lineText = ({ runs }: Pick<PageLine, 'runs'>): string => runs.map(([x, , text], i) => {
+  const before = runs[i - 1]
+  return `${before && x - before[0] - before[1] > COLUMN_GAP && !/\s$/.test(before[2]) ? '   ' : ''}${text}`
+}).join('')
+/** 隔多宽算另一格：占页宽的几分之几，比两个词中间的空白宽。 */
+const COLUMN_GAP = 0.012
 /** 一页的字，一行一行的。 */
-export const pageText = ({ lines }: Pick<BookPage, 'lines'>): string => lines.map(({ runs }) => runs.map(([, , text]) => text).join('')).join('\n')
+export const pageText = ({ lines }: Pick<BookPage, 'lines'>): string => lines.map(lineText).join('\n')
