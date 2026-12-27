@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import { lab, ctl, stop, clamp, tex } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -23,7 +24,11 @@ export const curves:Collection={
     cue:/函数.{0,7}(?:平移|伸缩)|抛物线平移|函数图像变换|function transformations?|horizontal (?:stretch|shift)/i,
     title:['函数平移与伸缩','Function transformations'],
     why:['把函数括号里的 x 换成 2x，横向会变成原来的 2 倍吗？','Does replacing x by 2x double the width?'],
-    controls:[ctl('factor','括号内的倍数','Inside factor',.5,3,2,.1),ctl('shift','平移量','Shift',-2,2,0,.1),ctl('original','原横坐标 u','Original x',-2,2,2,.1)],
+    controls: [
+      domain(ctl('factor','括号内的倍数','Inside factor',.5,3,2,.1),0.1,10,'a positive horizontal scale, no reflection in this example'),
+      domain(ctl('shift','平移量','Shift',-2,2,0,.1),-20,20),
+      domain(ctl('original','原横坐标 u','Original x',-2,2,2,.1),-10,10),
+    ],
     compare:['factor',1,2],
     fields:[['x','新横坐标','Mapped x'],['y','不变的高度','Height'],['scale','从顶点量的宽度倍数','Width factor']],
     data:(p,t)=>{const m=mapping(p,t);return [m.x,m.y,1/m.k]},
@@ -38,7 +43,10 @@ export const curves:Collection={
     cue:/圆周角|圆心角.{0,8}圆周|inscribed angle/i,
     title:['圆周角与圆心角','Inscribed angles'],
     why:['顶点移动时，只要对着同一段弧，角也会跟着变吗？','Does the angle change as the vertex moves opposite the same arc?'],
-    controls:[ctl('arc','小弧的度数','Minor arc',30,170,100,5,'°'),ctl('travel','沿大弧走的比例','Fraction travelled',.1,1,.82,.05)],
+    controls: [
+      domain(ctl('arc','小弧的度数','Minor arc',30,170,100,5,'°'),10,180,'the specified arc must be a minor arc or a semicircle'),
+      ctl('travel','沿大弧走的比例','Fraction travelled',.1,1,.82,.05),
+    ],
     compare:['travel',.3,.82],duration:5,
     fields:[['angle','圆周角 APB','Inscribed angle APB','°'],['arc','圆心角 AOB','Central angle AOB','°'],['at','P 的方位','Position of P','°']],
     data:(p,t)=>{const a=arcAngles(p,t);return [a.alpha,a.arc,a.position]},
@@ -53,7 +61,10 @@ export const curves:Collection={
     cue:/泰勒(?:级数|公式|展开|多项式)|麦克劳林|taylor (?:series|polynomial|expansion|formula)|maclaurin series/i,
     title:['余弦的泰勒展开','Taylor series for cosine'],
     why:['在 0 附近贴得很准，离 0 远一点也一样准吗？','Will a good fit near zero work equally well far from zero?'],
-    controls:[ctl('pairs','非常数项数 n','Maximum n',1,7,4,1,'',true),ctl('point','观察位置','Probe x',-3.2,3.2,2,.1,'rad')],
+    controls: [
+      domain(ctl('pairs','非常数项数 n','Maximum n',1,7,4,1,'',true),1,12,'a positive, whole number of even-power terms'),
+      domain(ctl('point','观察位置','Probe x',-3.2,3.2,2,.1,'rad'),-10,10,'radians, finite Taylor polynomial around zero'),
+    ],
     compare:['point',.5,2],duration:5,
     fields:[['error','多项式减真值','Signed error','',6],['value','近似值','Approximation','',6],['term','最新一项','Latest term','',6],['order','次数','Degree']],
     data:(p,t)=>{const a=taylor(p,t);return [a.error,a.value,a.term,a.order]},

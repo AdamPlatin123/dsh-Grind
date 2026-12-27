@@ -58,3 +58,18 @@ it('请求 · 两端互换往返时间相同，带宽加倍只缩短发送',()=>
   expect(flight({...p,rate:4},1).end).toBe(7)
   expect(flight({...p,request:500,reply:1000},1).end).toBe(flight(p,1).end)
 })
+
+it('零传播距离仍有串行发送时长，首尾比特坐标都在链路上',()=>{
+  const p={distance:0,rate:1000,request:1_000_000,reply:500}
+  expect(flight(p,0).send).toBe(8)
+  for(const t of [0,2,4,4.002]){
+    const {forward,back}=flight(p,t)
+    for(const f of [forward,back]){
+      expect(f.front>=f.back&&f.back>=0&&f.front<=1).toBe(true)
+      expect(f.received>=0&&f.received<=1).toBe(true)
+    }
+  }
+  expect(flight(p,2).forward.received).toBe(.5)
+  expect(flight(p,5).back.received).toBe(1)
+  expect(stack({input:18},23).returned).toBe(6402373705728000)
+})

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { SceneProps } from './paper.js'
 import { blue,muted,warm,faint,teal,ink,paper,Tag,Drag,Pin,Guide,Skin,seq,poly,spot,useMark,waitingForMark,PlaceOnAxis,Arrow } from './paper.js'
+import { digits } from '../../../model/lecture/physics/controls.js'
 import { fmt } from '../../../model/lecture/labs/lab-kit.js'
 import { growth,peas,water,stock,split } from '../../../model/lecture/labs/biology.js'
 
@@ -36,26 +37,38 @@ function Peas({p,t,compact,zh}:SceneProps){
     <Drag control="a" cx={handle} cy={47} r={35} value={x=>(x-mid)/100+1}/>
   </g>
 }
-function Population({p,t,zh,compact,focus}:SceneProps){
-  const v=growth(p,t),w=compact?400:640,h=compact?400:320,left=compact?68:72,U=w-2*left
-  const max=Math.max(p.start!,p.limit!),X=(n:number)=>left+n*U/12,base=h*.46
-  const low=Math.min(0,growth(p,0).change),high=p.limit!*p.rate!/4,bottom=h-48
-  const Y=(n:number)=>base-n*(base-49)/max,V=(n:number)=>bottom-(n-low)*(bottom-base-65)/(high-low)
+function Population({p,t,zh,compact,focus,counterpart,pairHeight}:SceneProps){
+  const v=growth(p,t),w=compact?400:640,h=pairHeight??(compact?400:320)
+  const left=pairHeight?113:compact?76:78,U=w-left-(pairHeight?34:left)
+  const both=counterpart?[p,counterpart]:[p]
+  const max=Math.max(...both.flatMap(q=>[q.start!,q.limit!])),X=(n:number)=>left+n*U/12,base=pairHeight?85:h*.46
+  const low=Math.min(0,...both.map(q=>growth(q,0).change))
+  const peak=(q:typeof p)=>growth(q,Math.min(12,growth(q,0).middle)).change
+  const high=Math.max(0,...both.map(peak)),bottom=pairHeight?h-36:h-48
+  const Y=(n:number)=>base-n*(base-(pairHeight?13:49))/max
+  const V=(n:number)=>bottom-(n-low)*(bottom-base-(pairHeight?23:65))/(high-low||1)
   return <g>
+    {pairHeight?<g>
+      <Tag x={8} y={23} size={17} anchor="start" strong color={blue}>{zh?'种群数量':'Population'}</Tag>
+      <Tag x={8} y={49} size={17} anchor="start" color={blue}>{digits(v.total,6)}</Tag>
+      <Tag x={8} y={76} size={16} anchor="start" color={muted}>K {digits(p.limit!,4)}</Tag>
+      <Tag x={8} y={124} size={17} anchor="start" strong color={teal}>{zh?'年增长量':'Growth/yr'}</Tag>
+      <Tag x={8} y={151} size={16} anchor="start" color={muted}>{zh?'虚线是 0':'Dash = 0'}</Tag>
+    </g>:<>
     <Tag x={left} y={29} anchor="start" strong color={blue}>{zh?'种群数量':'Population'}</Tag>
-    <Tag x={w-left} y={29} anchor="end" size={16} color={muted}>{zh?'容量':'Capacity'} {p.limit}</Tag>
-    <Guide x={left} y={Y(p.limit!)} u={w-left} v={Y(p.limit!)} color={muted}/>
-    <Guide x={left} y={base} u={w-left} v={base} color={faint} dash={false}/>
-    <Guide x={left} y={V(0)} u={w-left} v={V(0)} color={muted}/>
-    <Tag x={left-12} y={V(0)+5} color={muted} size={16}>0</Tag>
-    <Tag x={left} y={base+39} strong anchor="start" color={teal}>{zh?'此刻年增长量':'Growth per year'}</Tag>
+    <Tag x={w-left} y={29} anchor="end" size={16} color={muted}>{zh?'容量':'Capacity'} {digits(p.limit!,5)}</Tag></>}
+    <Guide x={left} y={Y(p.limit!)} u={X(12)} v={Y(p.limit!)} color={muted}/>
+    <Guide x={left} y={base} u={X(12)} v={base} color={faint} dash={false}/>
+    <Guide x={left} y={V(0)} u={X(12)} v={V(0)} color={muted}/>
+    {!pairHeight&&<><Tag x={left-12} y={V(0)+5} color={muted} size={16}>0</Tag>
+    <Tag x={left} y={base+39} strong anchor="start" color={teal}>{zh?'此刻年增长量':'Growth per year'}</Tag></>}
     <polyline points={poly(120,f=>[X(12*f),Y(growth(p,12*f).total)])} stroke={blue} fill="none" strokeWidth={3}/>
     <polyline points={poly(120,f=>[X(12*f),V(growth(p,12*f).change)])} stroke={teal} fill="none" strokeWidth={3}/>
     <Guide x={X(t)} y={Y(v.total)} u={X(t)} v={base+15} color={ink}/>
-    <Guide x={X(t)} y={base+48} u={X(t)} v={V(v.change)} color={ink}/>
-    {focus!=='total'&&Math.abs(v.total-p.limit!)>.001&&<g>
+    <Guide x={X(t)} y={base+(pairHeight?21:48)} u={X(t)} v={V(v.change)} color={ink}/>
+    {!pairHeight&&focus!=='total'&&Math.abs(v.total-p.limit!)>.001&&<g>
       <Guide x={left} y={Y(v.total)} u={X(t)} v={Y(v.total)} color={blue}/>
-      <Tag x={left-9} y={Y(v.total)+5} anchor="end" size={15} color={blue}>{fmt(v.total)}</Tag>
+      <Tag x={left-9} y={Y(v.total)+5} anchor="end" size={15} color={blue}>{digits(v.total,6)}</Tag>
     </g>}
     <Pin id="size" word={(zh?'种群数量 ':'Population ')+fmt(v.total)} x={X(t)} y={Y(v.total)} r={7}/>
     <rect x={X(t)-6} y={V(v.change)-6} width={12} height={12} fill={teal} stroke={paper} {...spot('rate',(zh?'年增长量 ':'Growth per year ')+fmt(v.change))}/>
@@ -79,7 +92,7 @@ function Osmosis({p,t,zh,compact}:SceneProps){
         {seq(Math.ceil(q)).map(j=>{
           const x=left+(right-left)*((j%cols)+.5)/Math.min(Math.ceil(q),cols)
           const y=Y+15+(B-Y-30)*(Math.floor(j/cols)+.5)/rows
-          const r=5.4*Math.sqrt(Math.min(1,q-j))
+          const r=Math.min(5.4,(right-left)/(2.3*cols),(B-Y-30)/(2.3*rows))*Math.sqrt(Math.min(1,q-j))
           return <g key={j} transform={`translate(${x} ${y})`}>{i?<rect x={-r} y={-r} width={2*r} height={2*r} fill={clr}/>:<circle r={r} fill={clr}/>}</g>
         })}
       </g>
@@ -88,7 +101,7 @@ function Osmosis({p,t,zh,compact}:SceneProps){
     <path d={`M${cut} ${Y}V${B}`} stroke={ink} strokeWidth={4} strokeDasharray="6 3" {...spot('membrane',zh?'可动半透膜':'Movable membrane','line')}/>
     {!wait&&<g>
       {[-1,1].map(j=>{
-        const y=(Y+B+j*26)/2,dx=(29+j*dir*10)*Math.min(1,(cut-L-2)/39,(w-L-cut-2)/39)
+        const y=(Y+B+j*26)/2,dx=(29+j*dir*10)*Math.max(0,Math.min(1,(cut-L-2)/39,(w-L-cut-2)/39))
         return <g key={j} {...spot('water'+j,j===1?zh?'向左过膜的水':'Water moving left':zh?'向右过膜的水':'Water moving right','line')}>
           <Arrow x1={cut+j*dx} y1={y} x2={cut-j*dx} y2={y} color={ink} width={2.6}/>
         </g>

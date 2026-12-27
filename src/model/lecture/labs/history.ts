@@ -1,4 +1,4 @@
-import { clamp,lab,pick,stop,tex } from './lab-kit.js'
+import { clamp,lab,pick,stop } from './lab-kit.js'
 import type { Params,Text } from './lab-kit.js'
 import type { Collection } from './definitions.js'
 
@@ -81,7 +81,6 @@ export const models:Collection={
     frame:(p,t,z)=>voyage(p,t).current.date[z?0:1],
     assume:['选了 6 条记录。地点为近似位置，间距不代表时长。现代海岸线仅供定位，不画疆界。','Six selected records. Approximate places, ordinal steps. Modern coastline for orientation only. No borders.'],
     caption:['虚线只连已知地点，不代表实际航迹。','Dashed links show sequence, not a ship’s track.'],
-    math:[tex`i_{\rm fleet}=i,\qquad i_{\rm Magellan}=\min(i,2),\quad i=0,\dots,5`],
     source:'Armada Española · Memoria Chilena · NHCP · Fundación Elkano · Natural Earth',
   }),
   surrender:lab({
@@ -104,7 +103,6 @@ export const models:Collection={
     hint:['拖动时间线上的点，按日历数到签字那天。','Drag the date marker to count calendar days up to the signature.'],
     note:['兰斯文本规定 5 月 8 日中欧时间 23:01 停止军事行动。这里分开记录签署日与广播日。','The Reims text specified a halt to operations at 23:01 CET on 8 May. Signing and broadcast dates are separate entries.'],
     assume:['只对照列出的 4 条记录。按当地公历日期相减，不换算时区。起始日不计入天数。','Four selected records. Subtract local Gregorian dates without time-zone conversion. Exclude the first day.'],
-    math:[tex`\Delta d=d_{\rm now}-d_0`],
     source:'US National Archives · National Diet Library of Japan',
   }),
   dustBowl:lab({
@@ -122,7 +120,6 @@ export const models:Collection={
     frame:(p,t,z)=>dust(p,t).record[z?0:1],
     assume:['取美国大平原的部分记录，比较证据，不预测天气。计数无权重。立法在风暴之后，先后顺序不能证明它只有一个原因。','Selected Great Plains records. Evidence counts are unweighted, never weather predictions. Sequence alone cannot establish why a law passed.'],
     caption:['换材料只改变视野，不改史实。','Filtering evidence does not change events.'],
-    math:[tex`N=\sum_{i=1}^{3}\mathbf1_{\{i\ \mathrm{visible}\}}`],
     source:'National Drought Mitigation Center · NOAA / NWS · USDA NRCS',
   }),
 }

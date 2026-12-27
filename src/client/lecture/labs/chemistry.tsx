@@ -2,22 +2,31 @@ import type { ComponentType } from 'react'
 import { useRef } from 'react'
 import type { SceneProps } from './paper.js'
 import { Skin,blue,teal,warm,muted,ink,paper,faint,Guide,Pin,Tag,Drag,MathLine,seq,poly,spot,PlaceOnAxis,useMark,waitingForMark } from './paper.js'
-import { balance,tally,molecule,pH,decay } from '../../../model/lecture/labs/chemistry.js'
+import { niceTop,digits } from '../../../model/lecture/physics/controls.js'
+import { balance,tally,molecule,pH,decay,decaySpan } from '../../../model/lecture/labs/chemistry.js'
 import { fmt,tex,clamp } from '../../../model/lecture/labs/lab-kit.js'
 
 function Count({p,t,compact,zh}:SceneProps){
   const v=tally(p,t),w=compact?400:640,h=compact?400:320,y0=compact?86:60,gap=compact?57:46
-  const row0=y0+(4-Math.max(p.hydrogen!,p.oxygen!,p.water!))*gap/2
-  const x1=w*.17,x2=w*.37,mid=w*.73,step=(w-132)/3,X=(i:number)=>66+(i-1)*step
-  const slots=(oxygen:boolean,i:number)=>[mid+(oxygen?0:i%2===0?-39:39),row0+(oxygen?i:Math.floor(i/2))*gap+(oxygen?-11:11)] as const
-  const start=(oxygen:boolean,i:number)=>[(oxygen?x1:x2)+(i%2?15:-15),row0+Math.floor(i/2)*gap] as const
+  const rows=Math.max(p.hydrogen!,p.oxygen!,p.water!),dense=rows>4
+  const row0=y0+(4-Math.min(rows,4))*gap/2
+  const x1=w*.17,x2=w*.37,mid=w*.73,step=(w-132)/11,X=(i:number)=>66+(i-1)*step
+  const radius=dense?8.5:13
+  const slots=(oxygen:boolean,i:number)=>{
+    const j=oxygen?i:Math.floor(i/2)
+    const x=dense?w*(.59+(j%3)*.16):mid
+    return [x+(oxygen?0:(i%2===0?-1:1)*(dense?19:39)),row0+(dense?Math.floor(j/3):j)*gap+(oxygen?-10:10)] as const
+  }
+  const start=(oxygen:boolean,i:number)=>dense
+    ?[w*((oxygen?.03:.275)+.11*(Math.floor(i/2)%2))+(i%2?20:0),row0-9+Math.floor(i/4)*gap*.59] as const
+    :[(oxygen?x1:x2)+(i%2?15:-15),row0+Math.floor(i/2)*gap] as const
   const coef=(n:number)=>n===1?'':String(n)
   return <g>
     <MathLine x={w/2} y={27} w={w-18} math={tex`${coef(p.hydrogen!)}\mathrm{H_2}+${coef(p.oxygen!)}\mathrm{O_2}\longrightarrow ${coef(p.water!)}\mathrm{H_2O}`} size={21}/>
     <Guide x={w*.49} y={55} u={w*.49} v={y0+3*gap+30} color={faint}/>
     {seq(v.goal).map(i=><g key={i}>
-      {([slots(true,i),slots(false,2*i),slots(false,2*i+1)]).map(([x,y],j)=><circle key={j} cx={x} cy={y} r={13} fill="none" stroke={muted} strokeDasharray="4 4"/>)}
-      {v.f===1&&seq(2).map(j=>i<v.o&&i*2+j<v.h&&<Guide key={j} x={mid} y={slots(true,i)[1]} u={slots(false,2*i+j)[0]} v={slots(false,i*2+j)[1]} dash={false} color={ink} width={2}/>)}
+      {([slots(true,i),slots(false,2*i),slots(false,2*i+1)]).map(([x,y],j)=><circle key={j} cx={x} cy={y} r={radius} fill="none" stroke={muted} strokeDasharray="4 4"/>)}
+      {v.f===1&&seq(2).map(j=>i<v.o&&i*2+j<v.h&&<Guide key={j} x={slots(true,i)[0]} y={slots(true,i)[1]} u={slots(false,2*i+j)[0]} v={slots(false,i*2+j)[1]} dash={false} color={ink} width={2}/>)}
     </g>)}
     {[false,true].map(o=>seq(o?v.o:v.h).map(i=>{
       const [x0,y]=start(o,i),[u,z]=slots(o,i)
@@ -30,15 +39,17 @@ function Count({p,t,compact,zh}:SceneProps){
       const q=y+(z-y)*(o?clamp(f*3-1):f)
       const label=o?'O':'H',color=o?warm:blue
       return <g key={label+i} {...spot(label+i,label+' #'+(i+1)+(zh?(hasRoom?'':' · 多出来的'):(hasRoom?'':' · extra')))}>
-        {i%2===0&&t<1&&<Guide x={x0} y={y} u={x0+30} v={y} color={ink} dash={false} width={o?4:2}/>}
-        {!hasRoom&&v.f===1&&<circle cx={x} cy={q} r={16} stroke={warm} strokeWidth={2} strokeDasharray="4 3" fill="none"/>}
-        <circle cx={x} cy={q} r={o?13:11.7} fill={paper} stroke={color} strokeWidth={2}/>
-        <Tag x={x} y={q+5} color={color} strong size={15}>{label}</Tag>
+        {i%2===0&&t<1&&<Guide x={x0} y={y} u={x0+(dense?20:30)} v={y} color={ink} dash={false} width={o?4:2}/>}
+        {!hasRoom&&v.f===1&&<circle cx={x} cy={q} r={radius+3} stroke={warm} strokeWidth={2} strokeDasharray="4 3" fill="none"/>}
+        {dense&&!o?<path d={`M${x} ${q-radius}l${radius} ${radius}l-${radius} ${radius}l-${radius} -${radius}Z`} fill={paper} stroke={color} strokeWidth={2}/>:
+          <circle cx={x} cy={q} r={dense?radius:o?13:11.7} fill={paper} stroke={color} strokeWidth={2}/>}
+        {!dense&&<Tag x={x} y={q+5} color={color} strong size={15}>{label}</Tag>}
       </g>
     }))}
-    <Tag x={w/2} y={h-82} size={16} color={muted}>{zh?'水分子个数':'Number of water molecules'}</Tag>
+    {dense&&<Tag x={w*.23} y={h-82} size={16} color={muted}>O ○　H ◇</Tag>}
+    <Tag x={dense?w*.71:w/2} y={h-82} size={16} color={muted}>{zh?'水分子个数':'Number of water molecules'}</Tag>
     <Guide x={66} y={h-56} u={w-66} v={h-56} color={faint} dash={false} width={3}/>
-    {seq(4).map(i=><Tag key={i} x={X(i+1)} y={h-28} color={v.goal===i+1?blue:muted}>{i+1}</Tag>)}
+    {seq(12).map(i=><Tag key={i} x={X(i+1)} y={h-25} size={16} color={v.goal===i+1?blue:muted}>{i+1}</Tag>)}
     <Pin x={X(v.goal)} y={h-56} outline id="waters" word={v.goal+' H₂O'}/>
     <Drag cx={X(v.goal)} cy={h-56} control="water" value={x=>(x-66)/step+1} r={21}/>
   </g>
@@ -73,10 +84,12 @@ function Shape({p,t,zh,compact}:SceneProps){
     </g>
   </g>
 }
-function Equilibrium({p,t,compact,zh}:SceneProps){
+function Equilibrium({p,t,compact,zh,rulers,counterpart}:SceneProps){
   const f=balance(p,t),mark=useMark(),hidden=waitingForMark(mark)
-  const w=compact?400:640,base=compact?301:231,unit=(base-54)/2.5,left=54,right=w-43
-  const zero=left+(right-left)*.25,X=(v:number)=>v<=1?left+(zero-left)*v:zero+(right-zero)*(v-1)/(10*f.tau)
+  const peak=niceTop(Math.max(2.5,1+(rulers?.find(c=>c.key==='add')?.max??p.add!),1+(counterpart?.add??0)))
+  const end=1+10*Math.max(f.tau,counterpart?balance(counterpart,0).tau:0)
+  const w=compact?400:640,base=compact?301:231,unit=(base-54)/peak,left=54,right=w-43
+  const zero=left+(right-left)*.25,X=(v:number)=>v<=1?left+(zero-left)*v:zero+(right-zero)*(v-1)/(end-1)
   const Y=(v:number)=>base-unit*v,now=X(t),mine=mark?.value??.5
   return <g>
     <Tag x={left} y={24} color={muted} size={16}>mol/L</Tag>
@@ -84,14 +97,14 @@ function Equilibrium({p,t,compact,zh}:SceneProps){
     <Tag x={w*.71} y={24} color={teal} strong>B</Tag>
     <Guide x={left} y={base} u={right+10} v={base} color={muted} dash={false}/>
     <Guide x={left} y={42} u={left} v={base} color={muted} dash={false}/>
-    {[0,.5,1,1.5,2,2.5].map(v=><g key={v}>
+    {seq(6).map(i=>Number((peak*i/5).toFixed(2))).map(v=><g key={v}>
       <Tag x={left-10} y={Y(v)+6} size={16} anchor="end">{v}</Tag>
       {!!v&&<Guide x={left} y={Y(v)} u={right} v={Y(v)} color={faint}/>}
     </g>)}
     <Guide x={zero} y={44} u={zero} v={base} color={mark?warm:muted}/>
     <Tag x={left} y={base+25} size={16}>0</Tag>
     <Tag x={zero} y={base+25} size={16} color={warm}>{zh?'1 s 加 A':'Add A at 1 s'}</Tag>
-    <Tag x={right} y={base+25} size={16} anchor="end">{fmt(1+10*f.tau,2)} s</Tag>
+    <Tag x={right} y={base+25} size={16} anchor="end">{fmt(end,2)} s</Tag>
     {(['a','b'] as const).map((q,i)=>{
       const row=i?f.b0:1-f.b0,color=i?teal:blue,span=Math.max(0,t-1)
       return <g key={q} {...spot(q,q.toUpperCase()+' = '+fmt(f[q])+' mol/L','line')}>
@@ -123,7 +136,7 @@ function Titration({p,t,compact,zh}:SceneProps){
     .filter(s=>s>=0&&s<=t).sort((a,b)=>a-b)
   const tx=compact?9:32,ty=compact?71:39,sw=compact?105:124,sh=sw*431/248
   const pipette=tx+sw*86/248,tubeBottom=ty+sh*.59
-  const beaker=ty+sh*404/431,liquid=sh*(.065+.19*(p.initial!+v.dose)/200)
+  const beaker=ty+sh*404/431,liquid=sh*(.065+.19*(p.initial!+v.dose)/(p.initial!+p.maxVolume!))
   return <g>
     <g {...spot('apparatus',zh?`滴定管 · 已加 ${fmt(v.dose)} mL`:`Burette · ${fmt(v.dose)} mL`)}>
       <Skin name="chemistry/stand" x={tx} y={ty} w={sw} h={sh}>
@@ -142,7 +155,7 @@ function Titration({p,t,compact,zh}:SceneProps){
     <Tag x={ax-14} y={24} size={17}>pH</Tag>
     {[0,7,14].map(n=><Tag key={n} x={ax-9} y={Y(n)+5} size={16} anchor="end" color={muted}>{n}</Tag>)}
     <Guide x={ax} y={Y(7)} u={right} v={Y(7)} color={faint}/>
-    {seq(3).map(i=><Tag key={i} x={X(i*3)} y={base+26} size={16} color={muted}>{fmt(p.maxVolume!*i/2,2)}</Tag>)}
+    {seq(3).map(i=><Tag key={i} x={X(i*3)} y={base+26} size={16} color={muted}>{digits(p.maxVolume!*i/2,4)}</Tag>)}
     {v.tEq<=6&&<Guide x={X(v.tEq)} y={base} u={X(v.tEq)} v={Y(7)} color={warm}/>}
     <polyline fill="none" stroke={blue} strokeWidth={2.8} points={ts.map(s=>[X(s),Y(pH(p,s).ph)].join(',')).join(' ')} {...spot('curve',`${fmt(v.dose)} mL · pH ${fmt(v.ph)}`,'line')}/>
     <Pin x={X(t)} y={Y(v.ph)} id="probe" word={'pH '+fmt(v.ph)}/>
@@ -152,32 +165,33 @@ function Titration({p,t,compact,zh}:SceneProps){
   </g>
 }
 
-function Decay({p,t,compact,zh}:SceneProps){
+function Decay({p,t,compact,zh,counterpart}:SceneProps){
   const v=decay(p,t),mark=useMark(),hidden=waitingForMark(mark)
-  const w=compact?400:640,left=68,right=w-31,base=compact?307:245,unit=(base-64)/p.initial!
-  const X=(s:number)=>left+s*(right-left)/12,Y=(a:number)=>base-a*unit,x=X(2*p.half!),mine=mark?.value??0
+  const peak=Math.max(p.initial!,counterpart?.initial??0),end=Math.max(decaySpan(p),counterpart?decaySpan(counterpart):0)
+  const w=compact?400:640,left=80,right=w-40,base=compact?307:245,unit=(base-64)/peak
+  const X=(s:number)=>left+s*(right-left)/end,Y=(a:number)=>base-a*unit,x=X(2*p.half!),mine=mark?.value??0
   return <g>
     <Tag x={left} y={26} color={muted} size={17}>A / mol/L</Tag>
     <path d={`M${left} 45V${base}H${right+11}`} fill="none" stroke={muted} strokeWidth={1.5}/>
     {seq(5).map(i=><g key={i}>
-      <Tag x={left-10} y={Y(i*p.initial!/4)+6} anchor="end" color={muted} size={15}>{fmt(i*p.initial!/4,3)}</Tag>
-      <Guide x={left} y={Y(i*p.initial!/4)} u={right} v={Y(i*p.initial!/4)} color={faint}/>
+      <Tag x={left-10} y={Y(i*peak/4)+6} anchor="end" color={muted} size={15}>{digits(i*peak/4,3)}</Tag>
+      <Guide x={left} y={Y(i*peak/4)} u={right} v={Y(i*peak/4)} color={faint}/>
     </g>)}
-    {[0,3,6,9,12].map(s=><Tag key={s} x={X(s)} y={base+24} color={muted} size={16}>{s}</Tag>)}
+    {seq(5).map(i=>i*end/4).map(s=><Tag key={s} x={X(s)} y={base+24} color={muted} size={16}>{digits(s,3)}</Tag>)}
     <Tag x={w/2} y={base+57} size={17}>{zh?'时间':'Time'} / s</Tag>
     <Guide x={x} y={49} u={x} v={base} color={warm}/>
     {!hidden&&<>
-      <polyline points={poly(160,f=>[X(t*f),Y(decay(p,t*f).left)])} stroke={blue} strokeWidth={3} fill="none" {...spot('curve','A = '+fmt(v.left,5)+' mol/L','line')}/>
+      <polyline points={poly(160,f=>[X(t*f),Y(decay(p,t*f).left)])} stroke={blue} strokeWidth={3} fill="none" {...spot('curve','A = '+digits(v.left,5)+' mol/L','line')}/>
       {seq(Math.min(4,Math.floor(t/p.half!))).map(i=><rect key={i} x={X(p.half!*(i+1))-4} y={Y(p.initial!/2**(i+1))-4} width={8} height={8} fill={teal}/>)}
     </>}
-    <Pin x={X(t)} y={Y(v.left)} id="current" word={fmt(t)+' s · '+fmt(v.left,5)+' mol/L'}/>
+    <Pin x={X(t)} y={Y(v.left)} id="current" word={fmt(t)+' s · '+digits(v.left,5)+' mol/L'}/>
     {mark&&(mark.set||mark.value!==undefined)&&<g data-mark="">
       <Pin x={x} y={Y(mine)} id="proposal" word={mark.describe(mine)} outline r={8} color={warm}/>
       <Guide x={x-28} y={Y(mine)} u={x+26} v={Y(mine)} color={warm} width={2.5}/>
     </g>}
     {mark?.phase==='done'&&<circle data-answer="" cx={X(t)} cy={Y(v.left)} r={4} fill={blue}/>}
     <PlaceOnAxis x={left} y={43} width={right-left+12} height={base-34} zero={base} unit={-unit} vertical/>
-    <Drag cx={X(t)} cy={Y(v.left)} control="time" value={u=>12*(u-left)/(right-left)}/>
+    <Drag cx={X(t)} cy={Y(v.left)} control="time" value={u=>end*(u-left)/(right-left)}/>
   </g>
 }
 views.titration=Titration

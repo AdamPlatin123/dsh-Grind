@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import type { Collection } from './definitions.js'
 import { lab, pick, ctl, stop, clamp, tex } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
@@ -69,7 +70,7 @@ export const models:Collection={
     cue:/冒泡排序|bubble sort/i,
     title:['冒泡排序','Bubble sort'],
     why:['从左往右扫 1 趟，最小的数就能跑到最左边吗？','Can the smallest number reach the left edge in one left-to-right pass?'],
-    controls:keys.map((k,i)=>ctl(k,'原第 '+(i+1)+' 格','Original slot '+(i+1),0,12,[5,2,4,3,1][i]!,.5)),
+    controls:keys.map((k,i)=>domain(ctl(k,'原第 '+(i+1)+' 格','Original slot '+(i+1),0,12,[5,2,4,3,1][i]!,.5),-10000,10000)),
     duration:p=>passes(p).frames.length*.8, compare:['v5',8,1],
     fields:[['slot','最小数所在格','First minimum at slot'],['checks','比较次数','Comparisons'],['swaps','已交换','Swaps'],['sorted','已确定的末尾格数','Fixed suffix']],
     data:(p,t)=>{const v=bubble(p,t);return [v.slot,v.count,v.swaps,v.settled]},
@@ -80,7 +81,7 @@ export const models:Collection={
     given:(_,zh)=>zh?'从左往右，相邻两数左大才换。遇到并列最小，跟着最早出现的那个。':'Compare left to right. Swap only if the left number is larger. Track the first minimum.',
     hint:['上下拖柱顶换一个数，再看最小的数走几格。','Drag a bar vertically. Watch how far the first minimum travels.'],
     note:['每趟把未排序区最大的数送到右端。相等不交换，一整趟没换就结束。','Each pass moves the largest remaining item to the right. Equal items stay in order. Stop after a pass with no swaps.'],
-    assume:['固定 5 个非负数，升序，读数只统计已完成的比较。每趟缩短右边界。','Five nonnegative keys, ascending. Counters include completed comparisons only. Shrink the suffix each pass.'],
+    assume:['固定 5 个数，升序，读数只统计已完成的比较。每趟缩短右边界。','Five numbers, ascending. Counters include completed comparisons only. Shrink the suffix each pass.'],
     math:[tex`a_j>a_{j+1}\ \Rightarrow\ (a_j,a_{j+1})\gets(a_{j+1},a_j)`],
     source:'Runestone · The bubble sort',
   }),
@@ -88,7 +89,11 @@ export const models:Collection={
     cue:/递归|阶乘.{0,5}调用栈|\brecursion\b|recursive (?:calls?|functions?|factorial)/i,
     title:['递归与调用栈','Recursion and stack frames'],
     why:['调用下一层时，上一层的乘法已经做完了吗？','Has the multiplication happened when a recursive call begins?'],
-    controls:[ctl('input','阶乘的输入','Factorial input',0,7,4,1,'',true)],compare:['input',2,4],
+    controls: [
+      domain(ctl('input','阶乘的输入','Factorial input',0,18,4,1,'',true),0,18,'a nonnegative factorial that can be represented exactly as a safe integer')],compare:['input',
+      2,
+      4,
+    ],
     duration:p=>(2*p.input!+1)*.6,
     fields:[['depth','还在栈里的层数','Stack depth'],['result','最近返回的值','Most recent return'],['calls','已调用次数','Calls made']],
     data:(p,t)=>{const a=stack(p,t);return [a.level,a.returned??'—',Math.min(a.n+1,a.step+1)]},
@@ -96,7 +101,7 @@ export const models:Collection={
     frame:(p,t,zh)=>stack(p,t).up?zh?'返回':'Return':zh?'调用':'Call',
     hint:['拖底下的输入点。到最深处暂停，看还有几次乘法没做。','Drag the input marker. At the base case count the pending multiplications.'],
     note:['每层保存自己的 n。到 0 才返回 1，上一层拿到返回值才做乘法。','Each frame keeps its own n. The base returns 1. Callers multiply only after a return.'],
-    assume:['自拟的递归阶乘，整数 0 到 7。栈帧按规则重算，不执行任何输入代码。','Factorial for integers 0 to 7. Precomputed stack steps. No input code runs.'],
+    assume:['自拟的递归阶乘，整数 0 到 18。栈帧按规则重算，不执行任何输入代码。','Factorial for integers 0 to 18. Precomputed stack steps. No input code runs.'],
     math:[tex`0!=1,\qquad n!=n(n-1)!\quad(n\ge 1)`],
     source:'Runestone · Stack frames',
   }),
@@ -133,10 +138,13 @@ export function flight(p:Params,t:number){
   const send=p.request!*.008/p.rate!, response=p.reply!*.008/p.rate!
   const delay=p.distance!/200, arrival=send+delay,end=arrival+response+delay,ms=Math.min(2*t,end)
   // 每个比特经过同样长的传播时间，先发的比特先到。
-  const traveling=(since:number,spread:number)=>({
-    front:clamp(since/delay),back:clamp((since-spread)/delay),received:since+1e-9>=delay+spread?1:clamp((since-delay)/spread),
+  // 距离为 0 时传播无需时间，串行发送仍要时间。按绝对时刻判断终点，免去相减误差。
+  const traveled=(s:number)=>delay?clamp(s/delay):Number(s>=0)
+  const traveling=(start:number,spread:number,last:number)=>({
+    front:traveled(ms-start),back:ms>=last?1:traveled(ms-start-spread),
+    received:ms>=last?1:clamp((ms-start-delay)/spread),
   })
-  return {send,response,delay,arrival,ms,end,forward:traveling(ms,send),back:traveling(ms-arrival,response)}
+  return {send,response,delay,arrival,ms,end,forward:traveling(0,send,arrival),back:traveling(arrival,response,end)}
 }
 
 models.linked=lab({
@@ -150,16 +158,20 @@ models.linked=lab({
   marks:(_,e)=>[stop('before','改之前','Original',0),stop('first','改 1 次','First write',1),stop('second','改 2 次','Second write',2),stop('end','从头走一次','Follow links',e)],
   frame:(p,t,zh)=>links(p,t).step<3?(zh?'写指针':'Write pointer'):(zh?'沿箭头走':'Follow links'),
   hint:['左右拖 X 选插入位置。点对比看先改哪一根箭头。','Drag X horizontally to choose a gap. Compare the two assignment orders.'],
-  note:['没保存旧后继时，先改前一个节点会让第二次赋值读到 X 自己。尾段仍在内存里，从 A 却走不到了。','Without saving the successor, writing the predecessor first makes X point to itself. The tail remains allocated but unreachable from A.'],
+  note:['把 X 插在 P 后，先让 X.next 指向原来的 P.next，再让 P.next 指向 X。反过来会把 X 连回自己，从 A 走不到原来的尾段。','Without saving the successor, writing the predecessor first makes X point to itself. The tail remains allocated but unreachable from A.'],
   assume:['单向链表 A → B → C，X 原来独立。没有额外变量保存旧后继。只模拟指向关系。','A to B to C. X starts unlinked. No temporary reference saves the old successor. Simulated pointers only.'],
-  math:[tex`X.next\gets P.next,\quad P.next\gets X`],
   source:'Open Data Structures · A singly-linked list',
 })
 models.roundtrip=lab({
   cue:/网络(?:请求)?.{0,6}(?:时延|延迟)|传播时延|传输时延|往返时延|packet round trip|(?:network|propagation|transmission) (?:delay|latency)|round[ -]trip time/i,
   title:['网络请求的往返时延','Packet round trip'],
   why:['带宽翻倍，从发出请求到收到回复的时间会减半吗？','Does doubling bandwidth halve the entire request time?'],
-  controls:[ctl('request','请求大小','Request',50,1500,1000,50,'B',true),ctl('reply','回复大小','Reply',50,1500,500,50,'B',true),ctl('rate','传输速率','Bit rate',1,100,2,.5,'Mb/s'),ctl('distance','单程距离','One-way span',20,2000,400,20,'km')],
+  controls: [
+    domain(ctl('request','请求大小','Request',50,1500,1000,50,'B',true),1,100000000,'whole, nonempty request in bytes'),
+    domain(ctl('reply','回复大小','Reply',50,1500,500,50,'B',true),1,100000000,'whole, nonempty reply in bytes'),
+    domain(ctl('rate','传输速率','Bit rate',1,100,2,.5,'Mb/s'),0.01,100000,'positive bit rate in Mb/s'),
+    domain(ctl('distance','单程距离','One-way span',20,2000,400,20,'km'),0,40000,'nonnegative one-way path length'),
+  ],
   duration:p=>flight(p,0).end/2,compare:['rate',4,2],art:['computer/terminal','computer/server'],
   fields:[['elapsed','已经过','Elapsed','ms'],['first','首比特单程传播','One-way propagation','ms'],['received','请求到达比例','Request delivered','%'],['reply','回复到达比例','Reply delivered','%']],
   data:(p,t)=>{const f=flight(p,t);return [f.ms,f.delay,100*f.forward.received,100*f.back.received]},
@@ -168,10 +180,10 @@ models.roundtrip=lab({
     return [stop('sent','请求刚发完','Last bit sent',a.send/2),stop('bit','首比特到达','First bit arrives',a.delay/2),
       stop('reply','开始回复','Reply starts',a.arrival/2),stop('end','收完回复','Reply complete',e)].sort((a,b)=>a.t-b.t)
   },
-  frame:(p,t)=>flight(p,t).ms.toFixed(2)+' ms',
+  frame:(p,t)=>Number(flight(p,t).ms.toPrecision(6))+' ms',
   hint:['沿时间线拖小圆点，比较第一个比特和最后一个比特到达的时间。','Drag the time marker. Watch the first and last bits arrive.'],
   note:['带宽决定把比特全部送上线要多久。首比特跑到另一头所用的时间由距离和传播速度决定。','Bit rate controls serialization. Distance and signal speed set propagation delay.'],
-  caption:['慢放 · 1 秒演 2 ms，线路长度示意','Slow motion · 2 ms per second, link not to scale'],
+  caption:['读数按毫秒算，播放速度按时长调整 · 线路示意','Time in ms · adaptive playback, link not to scale'],
   math:[tex`T=\frac{8(B_q+B_r)}{R}+\frac{2d}{v}`,tex`v=2\times 10^8\ \mathrm{m/s}`],
   assume:['单段双向链路，1 Mb/s = 10⁶ bit/s。收到完整请求立刻回复，忽略协议开销、排队、处理和重传。T 用 s，d 用 m。','Single link, same rate both ways, complete request before reply. No setup, overhead, queue, processing or retry. T in s, R in bit/s, d in m.'],
   source:'An Introduction to Computer Networks · Packets',

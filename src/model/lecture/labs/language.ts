@@ -1,4 +1,4 @@
-import { clamp,ctl,lab,pick,stop,tex } from './lab-kit.js'
+import { clamp,ctl,lab,pick,stop } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
 
@@ -46,9 +46,8 @@ export const models:Collection={
       a.reveal<1?(z?'还没说完':'In progress'):z?a.gloss:a.paraphrase]},
     marks:()=>[stop('words','原句','Sentence',0),stop('link','连起来','Attach',2),stop('sense','意思','Reading',4)],
     hint:['把望远镜拖到另一边。看英文单词没换位置，哪条连线换了？','Move the binoculars. Which link changes while the words stay in place?'],
-    note:['修饰动作时表示看的工具。修饰名词时表示向导带着望远镜，不能断定向导正在用它。','It can name the instrument used to see, or describe the guide’s equipment. Possession alone does not imply use.'],
+    note:['介词短语 PP 接在动词短语 VP 上，说明用什么看。接在名词短语 NP 上，说明向导带着望远镜。','The PP attaches to a VP for the instrument or to an NP for the guide’s equipment. Possession alone does not imply use.'],
     assume:['只比较本句的动词短语和名词短语两种附着。saw 标出动作所在位置，词序不变。上下文决定说话人想表达什么。','Two possible attachments in a fixed sentence. The link to saw marks the action. Context selects a reading.'],
-    math:[tex`\mathrm{VP}\rightarrow\mathrm{VP}\ \mathrm{PP}`,tex`\mathrm{NP}\rightarrow\mathrm{NP}\ \mathrm{PP}`],
     source:'Bear and Hobbs · Localizing expression of ambiguity, USC ISI',
   }),
   pastContinuous:lab({
@@ -66,7 +65,6 @@ export const models:Collection={
     hint:['拖动铃声的菱形，再拖读书线段的右端。只改结束时间，看看原句还合不合适。','Drag the call diamond and the end of the reading line. Does a later end change the sentence?'],
     note:['was reading 描写当时正在做的事。rang 把铃响放在过去的一个时点。这句话没有交代之后读到什么时候。','Was reading gives the ongoing background. Rang places a past event. This sentence leaves the end time open.'],
     assume:['自拟的 12 分钟记录。08:03 开始读。仅看铃响是否在读书过程中，同一分钟内不推断先后。长短不决定用哪种时态。','Invented 12-minute record. Reading starts at 08:03. Same-minute boundaries are unresolved. Length alone does not determine tense.'],
-    math:[tex`t_{\rm start}<t_{\rm call}<t_{\rm end}`],
     source:'British Council · Past continuous and past simple',
   }),
   unlockable:lab({
@@ -79,9 +77,8 @@ export const models:Collection={
     data:(p,t,z)=>{const a=wordParts(p,t);return [a.form,a.level===0?z?'上锁':'to lock':a.level===1?z?a.stage:a.en:z?a.zh:a.meaning]},
     marks:()=>[stop('root','词根','Base',0),stop('inner','先组合','Inner part',2),stop('outer','再组合','Whole word',4)],
     hint:['左右拖动第 1 层括号的圆点。先看括号里的词能不能单独说，再读整个词。','Drag the first bracket left or right. Read the inner word before the whole one.'],
-    note:['un- 接在动作前可以表示逆转，接在形容词前可以表示否定。这里的两种次序都能成词。','Here un- reverses the action in unlock, or negates the adjective lockable. Both orders are possible.'],
+    note:['先组成 unlock，再接 -able，意思是能解锁。先组成 lockable，再加 un-，意思是不能上锁。','Here un- reverses the action in unlock, or negates the adjective lockable. Both orders are possible.'],
     assume:['只分析 unlockable 这两个读法，不按字母从左到右一律拆词，也不自动分析任意输入。','Two readings of unlockable only. Letter order does not determine grouping. No automatic parsing of other words.'],
-    math:[tex`[[\mathrm{un}\ \mathrm{lock}]\ \mathrm{able}]`,tex`[\mathrm{un}\ [\mathrm{lock}\ \mathrm{able}]]`],
     source:'MIT OpenCourseWare 24.900 · Lecture 11',
   }),
 }

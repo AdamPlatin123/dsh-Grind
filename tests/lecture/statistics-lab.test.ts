@@ -1,6 +1,6 @@
 import { comparePosition } from "../../src/model/lecture/physics/prediction.js"
 import { expect,it } from 'vitest'
-import { toss,coverage,flagged,sampling,mix } from '../../src/model/lecture/labs/statistics.js'
+import { coinTrace,toss,coverage,flagged,sampling,mix } from '../../src/model/lecture/labs/statistics.js'
 it('硬币 · 相同种子有相同前缀，极端概率全部同面',()=>{
   const f=(t:number,chance=.5)=>toss({seed:17,chance,trials:200},t)
   expect(f(0).rate).toBeUndefined()
@@ -46,4 +46,25 @@ it('辛普森反转 · 各自加权，权重相同时恢复原差距',()=>{
   expect(f(20,80).rows.map(r=>r.total)).toEqual([50,70])
   expect(f(20,80).gap).toBe(-20)
   for(const w of [1,20,46.4,80,99])expect(f(w,w).gap).toBeCloseTo(10)
+})
+
+it('一万次抛掷按原数计数，压缩绘图只保留实际出现的点和终点',()=>{
+  const p={trials:10000,seed:42,chance:.5}
+  const raw=toss(p,6),plot=coinTrace(p,6,300)
+  expect(plot.points.length).toBeLessThanOrEqual(601)
+  expect(plot.points.at(-1)).toEqual({j:10000,rate:raw.heads/10000})
+  expect(plot.points.every(({j,rate})=>raw.xs[j-1]===rate)).toBe(true)
+  expect(coinTrace(p,3,300).rate).toEqual(raw.xs[4999])
+  expect(coinTrace({...p,chance:1},6,300).heads).toBe(10000)
+})
+it('每组超过 16 个数也真正抽满，旧样本是同一种子下的前缀',()=>{
+  for(const time of [1,3,6]){
+    const at=(sample:number)=>sampling({sample,seed:17},time)
+    const all=at(1000)
+    expect(all.current).toHaveLength(1000)
+    expect(all.current.slice(0,30)).toEqual(at(30).current)
+    expect(all.current.slice(0,16)).toEqual(at(16).current)
+    expect(all.last).toBeCloseTo(all.current.reduce((a,b)=>a+b,0)/1000)
+    expect(all.mean).toBeCloseTo(.5,1)
+  }
 })

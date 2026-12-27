@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import { lab,ctl,stop,pick,tex,fmt,clamp } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -5,10 +6,13 @@ import type { Collection } from './definitions.js'
 export const rad=Math.PI/180
 export function sunshine(p:Params,t:number){
   const lon=360*clamp(t/8),lat=p.lat!
-  const delta=Math.asin(Math.sin(p.tilt!*rad)*Math.sin(lon*rad))/rad
-  const noon=90-Math.abs(lat-delta)
-  const span=Math.acos(clamp(-Math.tan(lat*rad)*Math.tan(delta*rad),-1,1))
-  return {delta,noon,hours:span*24/Math.PI,angle:(lat-delta)*rad,lon}
+  const delta=lon%180===0?0:Math.asin(Math.sin(p.tilt!*rad)*Math.sin(lon*rad))/rad
+  const noon=90-Math.abs(lat-delta),pole=Math.abs(lat)===90
+  // 极点在分点的太阳中心恰在地平线上，不把 tan(90°) 和 sin(π) 的浮点余差当成昼长。
+  const horizon=pole&&delta===0
+  const span=pole?(horizon?Math.PI/2:lat*delta>0?Math.PI:0):
+    Math.acos(clamp(-Math.tan(lat*rad)*Math.tan(delta*rad),-1,1))
+  return {delta,noon,hours:span*24/Math.PI,angle:(lat-delta)*rad,lon,horizon}
 }
 export function lunar(p:Params,t:number){
   const age=Math.min(p.cycle!,Math.max(0,t)),a=age/p.cycle!*2*Math.PI
@@ -38,7 +42,8 @@ export function meridian(p:Params,t:number){
 }
 export const umbra=2.6
 export function shadow(p:Params,t:number){
-  const x=10*clamp(t/6)-5,y=p.offset!,d=Math.hypot(x,y)
+  // 天北朝上，天东在左。x 是屏幕向右的坐标，时间增加时月球向东运动。
+  const x=5-10*clamp(t/6),y=p.offset!,d=Math.hypot(x,y)
   const total=umbra-1,outer=umbra+1
   const kind=d>=outer-1e-10?0:d<=total+1e-10?2:1
   // 两圆相交的面积。外切为 0，内切及以内为整个月面。
@@ -57,7 +62,10 @@ export const models:Collection={
     cue:/地轴倾角|地轴倾斜|太阳直射点|四季|太阳高度角|昼夜长短|axial tilt|\bseasons\b|solar declination/i,
     title:['地轴倾斜、四季与昼长','Axial tilt, seasons and daylight'],
     why:['北半球白天最长那天，南半球也一样吗？','Is the longest day in the north also the longest in the south?'],
-    controls:[ctl('lat','纬度（北为正）','Latitude (north +)',-80,80,40,1,'°'),ctl('tilt','地轴倾角','Obliquity',0,30,23.44,.5,'°')],
+    controls: [
+      domain(ctl('lat','纬度（北为正）','Latitude (north +)',-80,80,40,1,'°'),-90,90,'geographic latitude in degrees'),
+      ctl('tilt','地轴倾角','Obliquity',0,30,23.44,.5,'°'),
+    ],
     duration:8,compare:p=>({...p,lat:p.lat===0?40:-p.lat!}),
     fields:[['day','白昼','Daylight','h',2],['night','黑夜','Night','h',2],['noon','正午太阳高度','Noon altitude','°',2],['subsolar','直射点纬度','Subsolar latitude','°',2]],
     data:(p,t)=>{const a=sunshine(p,t);return [a.hours,24-a.hours,a.noon,a.delta]},
@@ -65,16 +73,19 @@ export const models:Collection={
     frame:(_,t,zh)=>t%2===0?(zh?seasons:dates)[t/2]!:fmt(45*t,1)+'°',
     forecast:{at:'june',direct:true,label:'白昼长度',en:'Day length',unit:'h',scale:()=>({min:0,max:24,start:12,step:.1}),
       read:(p,t)=>sunshine(p,t).hours,explain:(p,t,zh)=>{
-        const len=sunshine(p,t).hours
+        const {hours:len,horizon}=sunshine(p,t)
+        if(horizon)return zh?'太阳中心整天在地平线上。12 h 是从相邻纬度取的极限。':'The solar center stays on the horizon. 12 h is the limit from nearby latitudes.'
         if(Math.abs(len-12)<1e-9)return zh?'这一纬圈在明暗两面各占一半。':'Half this latitude circle is in daylight.'
         return zh?(len>12?'这个纬圈在亮面走过的弧更长，白天超过 12 小时。':'这个纬圈在暗面走过的弧更长，白天不到 12 小时。'):(len>12?'More than half the latitude circle is sunlit.':'Less than half the latitude circle is sunlit.')
       }},
     given:(p,zh)=>zh?`纬度 ${p.lat}°，北为正。地轴倾角 ${p.tilt}°。`:`Latitude ${p.lat}° (north positive). Tilt ${p.tilt}°.`,
     hint:['上下拖地球边缘的小点换纬度。对照南北两个纬圈的亮弧。','Drag the rim point to change latitude. Compare sunlit arcs in opposite hemispheres.'],
-    note:['地轴方向近似不变。太阳直射点随公转南北移动，同一纬圈落在亮面的部分也随之改变。','The axis stays nearly fixed in space. The subsolar latitude moves, changing the sunlit share of a latitude circle.'],
+    note:(p,t,zh)=>sunshine(p,t).horizon
+      ?(zh?'极点上太阳中心整天贴着地平线。图中的 12 h 是相邻纬度的极限值。':'The solar center stays on the horizon at this pole. 12 h is a limit from nearby latitudes.')
+      :zh?'地轴方向近似不变。太阳直射点随公转南北移动，同一纬圈落在亮面的部分也随之改变。':'The axis stays nearly fixed in space. The subsolar latitude moves, changing the sunlit share of a latitude circle.',
     caption:['朝太阳的剖面与纬圈俯视 · 非天文日历','Sun-facing section and latitude ring · idealized year'],
     math:[tex`\sin\delta=\sin\varepsilon\sin L`,tex`D=\frac{24}{\pi}\arccos\big(\operatorname{clip}(-\tan\phi\tan\delta,-1,1)\big)`,tex`h=90^\circ-|\phi-\delta|`],
-    assume:['球形地球、匀速圆轨道，春分黄经为 0°。以太阳中心到地平线为界，忽略折射和太阳半径。截面里倾的是直射点与赤道的相对方向。','Spherical Earth on a circular orbit. Longitude starts at March equinox. Solar center on horizon, no refraction. The section shows relative solar direction.'],
+    assume:['球形地球、匀速圆轨道，春分黄经为 0°。以太阳中心到地平线为界，忽略折射和太阳半径。极点上太阳中心恰在地平线时，12 h 只表示相邻纬度的极限。截面里倾的是直射点与赤道的相对方向。','Spherical Earth on a circular orbit. Longitude starts at March equinox. Solar center on horizon, no refraction. At a pole with zero declination 12 h denotes a latitude limit only. The section shows relative solar direction.'],
     source:'NASA · Seasons / NOAA · Solar equations',
   }),
   moonPhase:lab({
@@ -98,16 +109,20 @@ export const models:Collection={
     cue:/等高线|地形剖面|等高距|地形截面|contour (?:map|lines?)|topographic profile/i,
     title:['等高线与地形剖面','Contour lines and topographic profiles'],
     why:['同一幅图上，等高线越挤，那里的海拔就越高吗？','Do tightly packed contours always mean higher ground?'],
-    controls:[ctl('width','东西尺度','East–west scale',.35,1,.8,.05,'km'),ctl('height','峰高','Peak',200,1200,800,100,'m'),ctl('tilt','视角','View tilt',0,60,0,5,'°')],
+    controls: [
+      domain(ctl('width','东西尺度','East–west scale',.35,1,.8,.05,'km'),0.1,100,'positive horizontal extent in kilometres'),
+      domain(ctl('height','峰高','Peak',200,1200,800,100,'m'),10,9000,'positive summit height in metres'),
+      ctl('tilt','视角','View tilt',0,60,0,5,'°'),
+    ],
     duration:5,compare:['width',.4,.8],
     fields:[['high','剖面最高处','Section maximum','m',1],['spacing','等高距','Elevation interval','m',1],['north','距中心向北','North of center','km',2]],
     data:(p,t)=>{const a=hill(p,t);return [a.peak,p.height!/5,a.y]},
     marks:()=>[stop('south','南坡','South',0),stop('ridge','穿过山顶','Summit',2.5),stop('north','北坡','North',5)],
     hint:['上下拖剖切线。把视角调到 45°，看线圈如何贴在山坡上。','Slide the section north or south. Tilt the map to 45° to see the contours wrap around the hill.'],
     note:['同一根线上的点一样高。穿过相同的高度差，走的水平距离越短，坡度就越大。','A contour joins equal elevations. For the same vertical rise, a shorter horizontal run means a steeper slope.'],
-    caption:['虚构山丘 · 剖面纵轴放大，北在上','Synthetic hill · profile height exaggerated, north up'],
+    caption:['虚构山丘 · 北在上，各轴按标注读数','Synthetic hill · north up, axes scaled separately'],
     math:[tex`z=H\exp[-(x/a)^2-(y/0.75)^2]`,tex`(x/a)^2+(y/0.75)^2=\ln(H/z)`],
-    assume:['高程用 m，平面用 km。四条线依次为峰高的 20%、40%、60%、80%。正交投影，线框透明，剖面纵轴固定为 0 至 1,200 m。','Elevation in m, horizontal distances in km. Four levels at fifths of peak height. Orthographic transparent wireframe, profile scale fixed at 0 to 1,200 m.'],
+    assume:['高程用 m，平面用 km。四条线依次为峰高的 20%、40%、60%、80%。线框透明，图上东西、南北方向分别缩放，剖面横轴为东西距离，纵轴随峰高调整。','Elevation in m, horizontal distances in km. Four levels at fifths of peak height. Transparent wireframe, independent horizontal scales. Profile shows east–west distance and elevation scaled to summit.'],
     source:'USGS · Topographic maps',
   }),
   longitude:lab({
@@ -148,12 +163,12 @@ export const models:Collection={
       return events.sort((a,b)=>a.t-b.t)
     },
     frame:(p,t,zh)=>shadowName(shadow(p,t).kind,zh),
-    hint:['上下拖亮圆改变轨道偏离的距离。再拖下方的进度点，逐帧看月面进入本影。','Drag the lunar disk vertically to move its track. Scrub horizontally with the point below.'],
+    hint:['上下拖亮圆改变轨道偏离的距离。下方的圆点往左拖，跟着月球向东走。','Drag the lunar disk vertically to move its track. Drag the lower point left to follow the Moon eastward.'],
     note:['月球轨道有倾角，多数满月从影子上面或下面经过。只有轨迹和本影有重叠时才出现本影月食。','The lunar orbit is tilted. Most full Moons pass above or below the umbra. Umbral eclipses require overlap.'],
     caption:['R 为月球半径 · 忽略半影、大气与真实时长','R = lunar radius · no penumbra, atmosphere or real timing'],
     math:[tex`R_{\rm u}=2.6R,\quad d=\sqrt{x^2+y^2}`,tex`d\le1.6R\Longrightarrow\text{totality}`],
-    assume:['满月附近用直线近似视轨迹。平均距离下本影半径近似取月球半径的 2.6 倍，面积按两圆交叠计算。颜色只标示遮挡，不模拟亮度。','Local straight path near full Moon. Approximate umbra radius of 2.6 lunar radii at mean distance. Area by circle overlap. Color indicates coverage, not brightness.'],
-    source:'Ohio State University · Eclipses of the Sun and Moon / NASA · Eclipses',
+    assume:['天北朝上，东在左。满月附近用直线近似视轨迹。平均距离下本影半径近似取月球半径的 2.6 倍，面积按两圆交叠计算。颜色只标示遮挡，不模拟亮度。','Celestial north up, east left. Local straight path near full Moon. Approximate umbra radius of 2.6 lunar radii at mean distance. Area by circle overlap. Color indicates coverage, not brightness.'],
+    source:'Ohio State University · Eclipses of the Sun and Moon / NASA GSFC · Lunar Eclipse Figures',
     inline:['kind'],
   }),
 }

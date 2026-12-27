@@ -1,3 +1,4 @@
+import { domain } from '../physics/controls.js'
 import { lab,ctl,stop,pick,tex,fmt,clamp } from './lab-kit.js'
 import type { Params,Text } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -11,7 +12,8 @@ export function peas(p:Params,t:number){
 }
 export function growth(p:Params,t:number){
   const n=p.start!,k=p.limit!,r=p.rate!
-  const total=k/(1+(k/n-1)*Math.exp(-r*t)),change=r*total*(1-total/k)
+  // 以 expm1 算出刚开始的微小增量，避免 N₀ 远大于 K 时两个近似值相减。
+  const f=-Math.expm1(-r*t),total=k*n/(k*(1-f)+n*f),change=r*total*(1-total/k)
   const middle=n<k/2?Math.log(k/n-1)/r:0
   return {total,change,middle}
 }
@@ -62,8 +64,13 @@ export const models:Collection={
     cue:/种群(?:数量|大小|规模|密度)?(?:增长|变化|增加|变动|曲线)|环境容纳量|逻辑斯蒂增长|逻辑斯谛增长|logistic growth|carrying capacity|population (?:size|growth|change)/i,
     title:['种群增长与环境容纳量','Logistic growth and carrying capacity'],
     why:['种群数量最大时，每年增加的数量也最大吗？','Is the population growing fastest when it is largest?'],
-    controls:[ctl('start','初始数量','Initial count',5,120,20,5),ctl('limit','环境容纳量','Capacity',40,200,100,10),ctl('rate','内禀增长率','Intrinsic rate',.1,1,.5,.05,'/yr')],
-    compare:['limit',160,100],duration:12,speed:2,
+    controls: [
+      domain(ctl('start','初始数量','Initial count',5,120,20,5),1,1000000,'positive initial population'),
+      domain(ctl('limit','环境容纳量','Capacity',40,200,100,10),1,1000000,'positive carrying capacity'),
+      domain(ctl('rate','内禀增长率','Intrinsic rate',.1,1,.5,.05,'/yr'),0.001,3,'constant positive logistic growth rate'),
+    ],
+    compare:p=>({...p,limit:p.limit===100?160:p.limit===160?100:p.limit!<=500000?p.limit!*2:p.limit!/2}),
+    duration:12,speed:2,pairHeight:208,
     fields:[['change','此刻年增长量','Current growth rate','/yr'],['total','种群数量','Population'],['year','经过时间','Elapsed','yr']],
     data:(p,t)=>{const v=growth(p,t);return [v.change,v.total,t]},
     marks:(p,e)=>{
@@ -81,7 +88,11 @@ export const models:Collection={
     cue:/渗透作用|渗透现象|半透膜|水的渗透|跨膜渗透|osmosis|semipermeable membrane/i,
     title:['半透膜两边的渗透作用','Osmosis across a semipermeable membrane'],
     why:['只有水能通过时，两边最后一定各占一半吗？','If only water can cross, must the volumes end up equal?'],
-    controls:[ctl('blue','左边溶质','Left solute',1,8,3,1,'mmol'),ctl('gold','右边溶质','Right solute',1,8,1,1,'mmol'),ctl('left','左边起始体积','Initial left volume',15,85,50,5,'mL')],
+    controls: [
+      domain(ctl('blue','左边溶质','Left solute',1,8,3,1,'mmol'),0.01,20,'positive solute amount for an interior equilibrium'),
+      domain(ctl('gold','右边溶质','Right solute',1,8,1,1,'mmol'),0.01,20,'positive solute amount for an interior equilibrium'),
+      domain(ctl('left','左边起始体积','Initial left volume',15,85,50,5,'mL'),1,99,'both compartments must contain water'),
+    ],
     compare:['blue',1,3],
     fields:[['left','左边体积','Left volume','mL'],['right','右边体积','Right volume','mL'],['diff','左侧净流入','Net into left','mL'],['l','左边浓度','Left concentration'],['r','右边浓度','Right concentration']],
     data:(p,t)=>{const v=water(p,t);return [v.now,100-v.now,v.move,concentration(v.c1),concentration(v.c2)]},
@@ -100,7 +111,10 @@ export const models:Collection={
     cue:/自然选择|定向选择|natural selection|directional selection/i,
     title:['自然选择与群体比例','Natural selection and population shares'],
     why:['一种特征越来越常见，说明每个个体都朝那个方向变了吗？','Does a more common trait mean that every individual changed?'],
-    controls:[ctl('share','甲的起始占比','Initial share of A',0,100,20,1,'%'),ctl('factor','相对繁殖成功率','Relative fitness of A',.5,2,2,.1)],
+    controls: [
+      ctl('share','甲的起始占比','Initial share of A',0,100,20,1,'%'),
+      domain(ctl('factor','相对繁殖成功率','Relative fitness of A',.5,2,2,.1),0.05,5,'positive relative fitness'),
+    ],
     duration:6,compare:['factor',1,2],
     fields:[['a','甲的占比','A share','%'],['b','乙的占比','B share','%'],['step','代数','Generation']],
     data:(p,t)=>{const v=stock(p,t);return [v.fraction,v.other,v.generation]},

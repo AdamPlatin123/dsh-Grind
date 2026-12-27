@@ -1,3 +1,4 @@
+import { domain, niceTop } from '../physics/controls.js'
 import { lab, ctl, pick, stop, clamp, fmt, tex, trend } from './lab-kit.js'
 import type { Params } from './lab-kit.js'
 import type { Collection } from './definitions.js'
@@ -9,6 +10,12 @@ export function probabilities(xs:number[],tau=1){
 export function soften(p:Params,t:number){
   const tau=1+(p.tau!-1)*clamp(t/4)
   return {tau,probs:probabilities([p.logitA!,p.logitB!,p.logitC!],tau)}
+}
+// 看给定起点与学习率所在的范围选尺子，预测时不拿第一步的落点定边界。
+export function gradientScale(p:Params){
+  const reach=Math.abs(p.start!)*(p.rate!>2.25?5:1.25)
+  const span=reach===0||reach>=1&&reach<=5?5:niceTop(reach)
+  return {min:-span,max:span,start:0,step:span/50}
 }
 export function descent(p:Params,t:number){
   const step=Math.min(6,Math.floor(t+1e-8)),xs=[p.start!]
@@ -28,7 +35,10 @@ export const models: Collection={
     cue:/梯度下降|学习率|gradient descent|\blearning rates?\b/i,
     title:['梯度下降和学习率','Gradient descent'],
     why:['越过最低点就一定跑飞了吗？','Does crossing the minimum always mean divergence?'],
-    controls:[ctl('rate','学习率','Learning rate',0,2.25,1.5,.05),ctl('start','起点 x','Initial x',-4,4,3,.1)],
+    controls: [
+      domain(ctl('rate','学习率','Learning rate',0,2.25,1.5,.05),0,5,'nonnegative constant learning rate for a six-step quadratic example'),
+      domain(ctl('start','起点 x','Initial x',-4,4,3,.1),-100,100),
+    ],
     duration:6,compare:['rate',2.2,1.5],
     fields:[['position','当前位置 x','Parameter x'],['loss','损失','Loss','',5],['step','已更新','Updates']],
     data:(p,t)=>{const v=descent(p,t);return [v.x,v.loss,v.step]},
@@ -36,7 +46,7 @@ export const models: Collection={
     frame:(p,t,zh)=>(zh?'更新 ':'Step ')+descent(p,t).step,
     trace:[trend('loss','损失','Loss','','blue',(p,t)=>descent(p,t).loss,true)],
     forecast:{at:'first',direct:true,label:'第 1 步的 x',en:'x after one step',unit:'',
-      scale:()=>({min:-5,max:5,start:0,step:.1}),read:(p,t)=>descent(p,t).x,
+      scale:gradientScale,read:(p,t)=>descent(p,t).x,
       explain:(p,_,zh)=>zh?`从 ${p.start} 减去学习率和斜率的乘积。这里的斜率刚好也是 ${p.start}。`:`Subtract the learning rate times the slope from ${p.start}. Here the slope equals the initial x.`},
     given:(p,zh)=>zh?`从 x = ${p.start} 开始，学习率取 ${p.rate}。`:`Start at x = ${p.start} with learning rate ${p.rate}.`,
     hint:['左右拖空心起点。比较每次更新后离 0 是更近还是更远。','Drag the open starting point. Compare the distance to zero after each update.'],
@@ -51,7 +61,10 @@ export const models: Collection={
     cue:/\bsoftmax\b|温度.{0,5}概率分布|temperature scaling|logit.{0,5}概率/i,
     title:['softmax 的温度','Softmax temperature'],
     why:['调高温度，原来排第 1 的选项会换成另一个吗？','Does raising the temperature change which option has the largest probability?'],
-    controls:[ctl('tau','目标温度','Target temperature',.2,5,2,.1),...['A','B','C'].map((v,i)=>ctl('logit'+v,'分数 '+v,'Logit '+v,-4,4,2-i,.1))],
+    controls: [
+      domain(ctl('tau','目标温度','Target temperature',.2,5,2,.1),0.01,100,'softmax divides by the temperature, which must be positive'),
+      ...['A','B','C'].map((v,i)=>domain(ctl('logit'+v,'分数 '+v,'Logit '+v,-4,4,2-i,.1),-100,100)),
+    ],
     compare:['tau',.5,2],
     fields:[['probA','A 的概率','P(A)','%'],['probB','B 的概率','P(B)','%'],['probC','C 的概率','P(C)','%'],['sum','概率和','Total','%']],
     data:(p,t)=>{const v=soften(p,t).probs;return [...v.map(x=>x*100),100*v.reduce((a,b)=>a+b,0)]},
@@ -67,7 +80,11 @@ export const models: Collection={
     cue:/注意力(?:机制|分数|权重|计算)|自注意力|缩放点积|点积注意力|(?:dot.product|self|transformer)[ -]attention\b|\battention (?:mechanisms?|weights?|scores?)\b/i,
     title:['缩放点积注意力','Scaled dot-product attention'],
     why:['注意力权重最大的 token 会独占输出吗？','Does the token with the highest attention weight determine the entire output?'],
-    controls:[ctl('query','查询 q','Query q',-3,3,1,.1),...['A','B','C'].map((v,i)=>ctl('key'+v,'键 '+v,'Key '+v,-3,3,i-1,.1)),ctl('last','C 的值','Value C',-6,8,0,.5)],
+    controls: [
+      domain(ctl('query','查询 q','Query q',-3,3,1,.1),-30,30),
+      ...['A','B','C'].map((v,i)=>domain(ctl('key'+v,'键 '+v,'Key '+v,-3,3,i-1,.1),-30,30)),
+      domain(ctl('last','C 的值','Value C',-6,8,0,.5),-100,100),
+    ],
     inline:['wc','score'],duration:5,compare:['last',6,0],
     fields:[['out','已加到的值','Partial output','',4],['wc','C 的权重','Weight of C','%'],['sum','权重和','Total weight','%'],['score','C 的分数','Score C']],
     data:(p,t)=>{const a=attend(p,t);return [a.step>2?a.out:'—',a.step>=2?a.weights[2]!*100:'—',a.step>=2?a.weights.reduce((x,y)=>x+y,0)*100:'—',a.step?a.scores[2]!:'—']},
@@ -100,7 +117,12 @@ models.convolution=lab({
   cue:/卷积(?:核|窗口|层|运算|神经)|二维互相关|convolution(?:al)? (?:filter|layer|window|kernel)|cross.correlation.{0,8}image/i,
   title:['卷积窗口与互相关','Convolution window'],
   why:['同一块亮区，中间和边缘的输出会一样吗？','Does the same bright patch give the same response inside and at its edge?'],
-  controls:[ctl('cut','左边占几列','Left columns',0,4,2,1,'',true),ctl('light','左边的值','Left value',0,5,3,.5),ctl('dark','右边的值','Right value',0,5,1,.5),pick('kind','核','Kernel',[['左右差','Contrast'],['平均','Mean']])],
+  controls: [
+    ctl('cut','左边占几列','Left columns',0,4,2,1,'',true),
+    domain(ctl('light','左边的值','Left value',0,5,3,.5),0,255),
+    domain(ctl('dark','右边的值','Right value',0,5,1,.5),0,255),
+    pick('kind','核','Kernel',[['左右差','Contrast'],['平均','Mean']]),
+  ],
   duration:4.96,compare:['kind',1,0],inline:['value'],
   fields:[['value','窗口结果','Current output'],['row','输出行','Output row'],['col','输出列','Output column']],
   data:(p,t)=>{const a=filterAt(p,t);return [a.out,Math.floor(a.index/3)+1,a.index%3+1]},
@@ -116,8 +138,12 @@ models.backprop=lab({
   cue:/反向传播|反传梯度|链式法则.{0,5}梯度|backpropagation|backward propagation/i,
   title:['反向传播','Backpropagation'],
   why:['输出偏大，权重就一定该调小吗？','When a prediction is too large, should the weight always decrease?'],
-  controls:[ctl('weight','权重 w','Weight w',-2,2,-1,.1),ctl('x','输入 x','Input x',-3,3,2,.1),ctl('target','目标 y','Target y',0,8,3,.5)],
-  duration:6,compare:['weight',1,-1],
+  controls: [
+    domain(ctl('weight','权重 w','Weight w',-2,2,-1,.1),-10,10),
+    domain(ctl('x','输入 x','Input x',-3,3,2,.1),-20,20),
+    domain(ctl('target','目标 y','Target y',0,8,3,.5),-100,100),
+  ],
+  duration:6,compare:p=>({...p,weight:p.weight===0?1:-p.weight!}),
   fields:[['grad','对 w 的梯度','Gradient for w'],['prediction','预测值','Prediction'],['loss','损失','Loss'],['inner','对 z 的梯度','Gradient for z']],
   data:(p,t)=>{const v=chain(p,t);return [v.step>=6?v.dw:'—',v.step>=2?v.f:'—',v.step>=3?v.loss:'—',v.step>=5?v.dz:'—']},
   inline:['grad','prediction','inner','loss'],

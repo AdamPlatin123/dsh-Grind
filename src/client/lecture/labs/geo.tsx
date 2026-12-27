@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { SceneProps } from './paper.js'
 import { blue,muted,warm,faint,teal,ink,paper,Tag,Drag,Pin,Guide,seq,poly,spot,useMark,waitingForMark,PlaceOnAxis,Arrow } from './paper.js'
+import { niceTop,digits } from '../../../model/lecture/physics/controls.js'
 import { fmt } from '../../../model/lecture/labs/lab-kit.js'
 import { sunshine,lunar,rad,altitude,hill,meridian,dial,shadow,umbra,shadowName } from '../../../model/lecture/labs/geo.js'
 
@@ -28,13 +29,14 @@ function Seasons({p,t,compact,zh}:SceneProps){
     <Guide x={x-2*r*Math.cos(p.lat!*rad)*u} y={y-2*r*Math.cos(p.lat!*rad)*v} u={x} v={y} width={2.5} color={amber} dash={false}/>
     {[-1,0,1].map(i=><Arrow key={i} x1={(c+r+q-R)/2+17} y1={cy+i*31} x2={(c+r+q-R)/2-17} y2={cy+i*31} color={warm} width={2}/>)}
     <Pin x={x} y={y} id="latitude" word={(zh?'纬度 ':'Latitude ')+fmt(p.lat!)+'°'} color={warm} r={7}/>
-    <circle cx={q} cy={cy} r={R} fill="none" stroke={wait?faint:night} strokeWidth={17}/>
-    {!wait&&<g {...spot('day',(zh?'白天 ':'Day ')+fmt(a.hours,2)+' h','line')}>
+    <circle cx={q} cy={cy} r={R} fill="none" stroke={wait||a.horizon?faint:night} strokeWidth={17}/>
+    {!wait&&!a.horizon&&a.hours>0&&<g {...spot('day',(zh?'白天 ':'Day ')+fmt(a.hours,2)+' h','line')}>
       <polyline points={poly(100,f=>[q+R*Math.cos((2*f-1)*angle),cy+R*Math.sin((2*f-1)*angle)])} stroke={amber} strokeWidth={17} fill="none"/>
       <Guide x={q+R*Math.cos(angle)} y={cy-R*Math.sin(angle)} u={q+R*Math.cos(angle)} v={cy+R*Math.sin(angle)} color={muted}/>
     </g>}
+    {!wait&&a.horizon&&<Tag x={q} y={cy+6} size={16} color={ink}>{zh?'极限 12 h':'Limit 12 h'}</Tag>}
     <Tag x={c} y={cy+r+28} size={16}>{wait?(zh?'春分起点':'March equinox'):(zh?'纬度 ':'Latitude ')+fmt(p.lat!)+'°'}</Tag>
-    <Tag x={q} y={cy+r+28} size={16}>{wait?zh?'待预测':'Your mark':zh?'亮弧代表白昼':'Gold arc · day'}</Tag>
+    <Tag x={q} y={cy+r+28} size={16}>{wait?zh?'待预测':'Your mark':a.horizon?zh?'太阳中心在地平线':'Sun on horizon':zh?'亮弧代表白昼':'Gold arc · day'}</Tag>
     <Guide x={48} y={H} u={w-48} v={H} dash={false} width={6} color={faint}/>
     {!wait&&<g>
       <Guide x={48} y={H} u={X(a.hours)} v={H} dash={false} width={6} color={amber}/>
@@ -82,30 +84,32 @@ function Moon({p,t,zh,compact}:SceneProps){
   </g>
 }
 
-function Contours({p,t,compact,zh}:SceneProps){
+function Contours({p,t,compact,zh,counterpart}:SceneProps){
   const a=hill(p,t),w=compact?400:640,h=compact?400:320,c=compact?200:169,cy=compact?121:165,k=compact?65:84
   const cos=Math.cos(p.tilt!*rad),sin=Math.sin(p.tilt!*rad)
-  const map=(x:number,y:number,z:number):[number,number]=>[c+k*x,cy-k*(y*cos+z/1000*sin)]
-  const left=compact?67:379,U=compact?298:222,B=h-51,top=compact?252:82
-  const X=(x:number)=>left+U*(x+1.4)/2.8,Y=(z:number)=>B-(B-top)*z/1200
-  const [x0,y0]=map(-1.4,a.y,0),[x1]=map(1.4,a.y,0)
+  const reach=niceTop(1.3*Math.max(p.width!,counterpart?.width??0)),high=niceTop(Math.max(p.height!,counterpart?.height??0))
+  const kx=(compact?122:116)/reach
+  const map=(x:number,y:number,z:number):[number,number]=>[c+kx*x,cy-k*(y*cos+z/high*sin)]
+  const left=compact?78:395,U=compact?273:200,B=h-51,top=compact?252:82
+  const X=(x:number)=>left+U*(x+reach)/(2*reach),Y=(z:number)=>B-(B-top)*z/high
+  const [x0,y0]=map(-reach,a.y,0),[x1]=map(reach,a.y,0)
   return <g>
     <Tag x={c} y={25} strong size={16}>{zh?'北 ↑　等高距':'North ↑ · Interval'} {fmt(p.height!/5)} m</Tag>
     {p.tilt!>0&&seq(13).map(i=>{
       const y=1.3-2.6*i/12
-      return <polyline key={i} points={poly(65,f=>map(f*2.8-1.4,y,altitude(p,f*2.8-1.4,y)))} fill="none" stroke={faint} strokeWidth={1}/>
+      return <polyline key={i} points={poly(65,f=>map((f*2-1)*reach,y,altitude(p,(f*2-1)*reach,y)))} fill="none" stroke={faint} strokeWidth={1}/>
     })}
     {a.lines.map(({z,rx,ry},i)=><g key={i} {...spot('level'+i,(zh?'等高线 ':'Contour ')+fmt(z)+' m','line')}>
-      <ellipse cx={c} cy={cy-k*z/1000*sin} rx={rx*k} ry={ry*k*cos} stroke={teal} strokeWidth={2} fill={teal} fillOpacity={p.tilt ? .03 : .09}/>
+      <ellipse cx={c} cy={cy-k*z/high*sin} rx={rx*kx} ry={ry*k*cos} stroke={teal} strokeWidth={2} fill={teal} fillOpacity={p.tilt ? .03 : .09}/>
     </g>)}
     <Guide x={x0} y={y0} u={x1} v={y0} color={warm} dash={false} width={2}/>
     <Pin x={x0} y={y0} outline id="cut" word={(zh?'剖面北坐标 ':'Northing ')+fmt(a.y)+' km'} color={warm} r={7}/>
-    <polyline points={poly(90,f=>map(f*2.8-1.4,a.y,altitude(p,f*2.8-1.4,a.y)))} fill="none" stroke={warm} strokeWidth={2.6}/>
+    <polyline points={poly(90,f=>map((f*2-1)*reach,a.y,altitude(p,(f*2-1)*reach,a.y)))} fill="none" stroke={warm} strokeWidth={2.6}/>
     <Tag x={left+U/2} y={top-16} color={warm} strong size={16}>{zh?'沿橙线看剖面':'Section along the cut'}</Tag>
     <path d={`M${left} ${top}V${B}H${left+U}`} fill="none" stroke={muted}/>
-    <Tag x={left-7} y={top+6} color={muted} size={15} anchor="end">1,200 m</Tag>
+    <Tag x={left-7} y={top+6} color={muted} size={15} anchor="end">{digits(high,4)} m</Tag>
     <Tag x={left-7} y={B+4} color={muted} size={15} anchor="end">0</Tag>
-    <polyline points={poly(100,f=>[X(f*2.8-1.4),Y(altitude(p,f*2.8-1.4,a.y))])} stroke={warm} strokeWidth={2.6} fill="none"/>
+    <polyline points={poly(100,f=>[X((f*2-1)*reach),Y(altitude(p,(f*2-1)*reach,a.y))])} stroke={warm} strokeWidth={2.6} fill="none"/>
     {a.lines.flatMap(({z,cross},i)=>cross===null?[]:[-1,1].map(s=>{
       const [x,y]=map(s*cross,a.y,z)
       return <g key={2*i+s/2} {...spot('cross'+i+s,fmt(z)+' m')}>
@@ -113,7 +117,7 @@ function Contours({p,t,compact,zh}:SceneProps){
         <circle cx={X(s*cross)} cy={Y(z)} r={3.5} fill={blue} stroke={paper}/>
       </g>
     }))}
-    {[-1.4,0,1.4].map(v=><Tag key={v} x={X(v)} y={B+28} color={muted} size={15}>{v} km</Tag>)}
+    {[-reach,0,reach].map(v=><Tag key={v} x={X(v)} y={B+28} color={muted} size={15}>{v} km</Tag>)}
     <Drag control="time" cx={x0} cy={y0} value={(_,y)=>5*((cy-y)/(k*cos)+1.3)/2.6}/>
   </g>
 }
@@ -146,8 +150,11 @@ function Shadow({p,t,compact,zh,uid}:SceneProps){
   const x=c+a.x*k,v=y-a.y*k,key=uid+'-disc',U=w-92
   return <g>
     <Tag x={c} y={25} strong size={17}>{shadowName(a.kind,zh)}</Tag>
+    <Tag x={18} y={46} anchor="start" color={teal} strong size={16}>{zh?'← 东':'← E'}</Tag>
+    <Tag x={w-18} y={46} anchor="end" color={muted} strong size={16}>{zh?'北 ↑':'N ↑'}</Tag>
     <circle cx={c} cy={y} r={umbra*k} fill={night} stroke={muted} fillOpacity={.34} strokeDasharray="6 3" {...spot('umbra',zh?'地球本影，半径约 2.6 R':'Umbra, radius about 2.6 R')}/>
     <Guide x={c-k*5} y={v} u={c+k*5} v={v} color={teal}/>
+    <Arrow x1={c-k*5.98} y1={v} x2={c-k*7.3} y2={v} color={teal} width={2}/>
     <circle cx={c} cy={y} r={3} fill={muted}/>
     <defs><clipPath id={key}><circle cx={x} cy={v} r={k}/></clipPath></defs>
     <g {...spot('lunar',(zh?'本影遮住 ':'Umbra covers ')+fmt(a.cover,2)+'%')}>
@@ -159,7 +166,7 @@ function Shadow({p,t,compact,zh,uid}:SceneProps){
     <Guide x={46} y={h-27} u={w-46} v={h-27} color={faint} width={4} dash={false}/>
     <Pin x={46+U*t/6} y={h-27} id="transit" word={(zh?'水平位置 ':'Horizontal ')+fmt(a.x)+' R'} r={7} outline/>
     <Drag control="offset" cx={x} cy={v} value={(_,v)=>(y-v)/k}/>
-    <Drag control="time" cx={46+U*t/6} cy={h-27} value={u=>6*(u-46)/U}/>
+    <Drag control="time" cx={w-46-U*t/6} cy={h-27} value={u=>6*(w-46-u)/U}/>
   </g>
 }
 export const views:Record<string,ComponentType<SceneProps>>={seasons:Seasons,moonPhase:Moon,contours:Contours,longitude:Local,eclipse:Shadow}

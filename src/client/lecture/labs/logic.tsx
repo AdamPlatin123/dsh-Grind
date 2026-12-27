@@ -29,7 +29,7 @@ function TruthTable({p,t,compact,zh}:SceneProps){
   return <g>
     {names.map((label,i)=><g key={i}>
       <Tag x={X(i)} y={27} size={compact?17:19} strong color={i<2?muted:i===2?blue:teal}>{label}</Tag>
-      <MathLine x={X(i)} y={compact?68:54} h={32} w={compact?90:120} size={17} math={['A','B',tex`A\lor B`,f][i]!}/>
+      <MathLine x={X(i)} y={compact?68:54} h={32} w={compact?76:120} size={17} math={['A','B',tex`A\lor B`,f][i]!}/>
     </g>)}
     <Guide x={w*.5} y={14} u={w*.5} v={Y(3)+16} color={faint} dash={false}/>
     {a.rows.map((r,i)=>{

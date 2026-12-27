@@ -54,3 +54,29 @@ it('机会成本能演示工时取舍，个人选择和价格弹性分开',()=>{
   expect(matches('10 个工时种小麦或造机器的机会成本')).toEqual(['frontier'])
   expect(matches('需求价格弹性')).toEqual(['elasticity'])
 })
+
+it('价格到 20 元也不产生负需求。中点分母为零时不报告弹性',()=>{
+  expect(demand({before:10,after:20,shift:20},4)).toMatchObject({base:0,amount:0,move:0})
+  expect(elasticity({a:10,b:20},4)).toMatchObject({initial:0,quantity:0,dq:undefined,ratio:undefined})
+  expect(elasticity({a:0,b:0},4).dp).toBeUndefined()
+  expect(elasticity({a:10,b:20,intercept:300},4)).toMatchObject({initial:200,quantity:100,ratio:1})
+  expect(elasticity({a:5,b:15},4).ratio).toBe(2)
+})
+
+it('长贷款用剩余期数的现值计算，最后一期也不靠改还款额抹平误差',()=>{
+  for(const rate of [0,.35,12]){
+    const p={principal:1_000_000,periods:360,rate}
+    const {rows,payment,debt}=loan(p,5)
+    expect(debt).toBe(0)
+    expect(rows.length).toBe(360)
+    expect(rows.reduce((sum,r)=>sum+r.principal,0)).toBeCloseTo(p.principal,6)
+    let previous=p.principal
+    for(const r of rows){
+      expect(r.interest).toBeCloseTo(previous*rate/100,7)
+      expect(r.principal+r.interest).toBeCloseTo(payment,7)
+      expect(r.debt).toBeCloseTo(previous-r.principal,7)
+      previous=r.debt
+    }
+    if(rate===.35)expect(payment).toBeCloseTo(4890.17,2)
+  }
+})

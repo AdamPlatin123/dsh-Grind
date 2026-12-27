@@ -2,12 +2,15 @@ import type { ComponentType } from 'react'
 import type { SceneProps } from './paper.js'
 import { Skin,ink,paper,muted,faint,blue,teal,warm,Guide,Pin,Tag,Drag,MathLine,PlaceOnAxis,seq,useMark,waitingForMark,spot } from './paper.js'
 import { bubble, stack, keys, nameAt, edges, walk, links, flight } from '../../../model/lecture/labs/computer.js'
+import { digits } from '../../../model/lecture/physics/controls.js'
 import { fmt,tex } from '../../../model/lecture/labs/lab-kit.js'
 
-function Sort({p,t,compact,zh}:SceneProps){
+function Sort({p,t,compact,zh,rulers}:SceneProps){
   const mark=useMark(),hidden=waitingForMark(mark)
-  const a=bubble(p,t),base=compact?292:233,w=compact?400:640,dx=(w-40)/5,unit=(base-88)/12
-  const X=(slot:number)=>20+(slot-.5)*dx,Y=(value:number)=>base-value*unit
+  const a=bubble(p,t),base=compact?292:233,w=compact?400:640,dx=(w-40)/5
+  const lo=Math.min(0,...a.values,...rulers?.map(c=>c.min)??[]),hi=Math.max(0,...a.values,...rulers?.map(c=>c.max)??[])
+  const unit=(base-105)/(hi-lo||1),zero=base-13+lo*unit
+  const X=(slot:number)=>20+(slot-.5)*dx,Y=(value:number)=>zero-value*unit
   const placed=mark?.value??1
   const done=a.count===a.total,rest=Math.abs(t-3.2)<1e-6,active=!hidden&&!done&&!rest
   const first=a.first
@@ -17,7 +20,8 @@ function Sort({p,t,compact,zh}:SceneProps){
       <Tag x={w/2} y={30} color={blue} strong>{zh?`比较第 ${a.j+1}、${a.j+2} 格`:`Compare slots ${a.j+1} and ${a.j+2}`}</Tag>
     </g>}
     {(done||rest)&&<Tag x={w/2} y={34} color={teal}>{done?(zh?'从小到大':'Ascending order'):(zh?'第 1 趟结束':'First pass complete')}</Tag>}
-    <Guide x={20} y={base} u={w-20} v={base} dash={false}/>
+    <Guide x={20} y={zero} u={w-20} v={zero} dash={false}/>
+    {lo<0&&<Tag x={12} y={zero+5} color={muted} size={16}>0</Tag>}
     {seq(5).map(i=><g key={i}>
       <Tag x={X(i+1)} y={base+29} color={muted}>{i+1}</Tag>
       {i>=5-a.settled&&<path d={`M${X(i+1)-15} ${base+38}h30`} stroke={teal} strokeWidth={3}/>}
@@ -29,11 +33,11 @@ function Sort({p,t,compact,zh}:SceneProps){
       const color=on?blue:j>=5-a.settled?teal:muted
       return <g key={key}>
         <g {...spot(key,zh?`原第 ${i+1} 格的 ${h}，第 ${j+1} 格`:`Item ${i+1} = ${h}, slot ${j+1}`)}>
-          <rect x={x-dx*.29} y={Math.min(y,base)-1} width={dx*.58} height={Math.max(1,base-y)} rx={3} fill={color} fillOpacity={on?.27:.12} stroke={color} strokeWidth={on?2.4:1.4}/>
-          <Tag x={x} y={y-10} size={String(h).length>4?14:20} color={on?blue:ink} strong={on}>{fmt(h,2)}</Tag>
-          {i===first&&<path d={`M${x} ${y+4}l-5 7h10z`} fill={teal}/>}
+          <rect x={x-dx*.29} y={Math.min(y,zero)} width={dx*.58} height={Math.max(1,Math.abs(zero-y))} rx={3} fill={color} fillOpacity={on?.27:.12} stroke={color} strokeWidth={on?2.4:1.4}/>
+          <Tag x={x} y={y+(h<0?17:-10)} size={String(h).length>4?15:20} color={on?blue:ink} strong={on}>{String(h).length>7?digits(h,3):fmt(h,2)}</Tag>
+          {i===first&&<path d={`M${x} ${y+(h<0?-4:4)}l-5 ${h<0?-7:7}h10z`} fill={teal}/>}
         </g>
-        <Drag cx={x} cy={Y(h)} control={key} at="start" value={(_,yy)=>(base-yy)/unit} r={23}/>
+        <Drag cx={x} cy={Y(h)} control={key} at="start" value={(_,yy)=>(zero-yy)/unit} r={23}/>
       </g>
     })}
     {mark&&(mark.value!==undefined||mark.set)&&<rect data-mark="" x={X(placed)-dx*.42} y={52} width={dx*.84} height={base-2} rx={5}
@@ -49,7 +53,7 @@ function PickLine({w,y,n,max,control,labels,start=0}:{w:number;y:number;n:number
     <Guide x={48} y={y} u={w-48} v={y} color={faint} dash={false} width={3}/>
     {seq(max-start+1).map(i=><g key={i}>
       <circle cx={X(i+start)} cy={y} r={3} fill={muted}/>
-      <Tag x={X(i+start)} y={y+27} color={n===i+start?blue:muted} strong={n===i+start} size={17}>{labels?labels(i+start):i+start}</Tag>
+      {(grid>26||i%3===0||i+start===max)&&<Tag x={X(i+start)} y={y+27} color={n===i+start?blue:muted} strong={n===i+start} size={17}>{labels?labels(i+start):i+start}</Tag>}
     </g>)}
     <Pin x={X(n)} y={y} id={control} word={control+' = '+n} outline r={7}/>
     <Drag cx={X(n)} cy={y} control={control} value={x=>(x-48)/grid+start} r={21}/>
@@ -59,22 +63,30 @@ function Frames({p,t,compact,zh}:SceneProps){
   const {frames,n,level,up,base,returned,resumed}=stack(p,t)
   const w=compact?400:640,x=compact?119:211,gap=compact?34:28,bottom=compact?300:238
   const right=compact?305:470
+  // 最深时保留底层和最近 6 层，正在返回的那一层始终可见。
+  const skipped=Math.max(0,level-7)
+  const visible=Math.min(n+1,8)
+  const long=String(returned??'').length>7
   return <g>
-    {seq(n+1).map(i=>{
-      const y=bottom-i*gap,on=i===level-1,call=n-i
+    {seq(visible).map(row=>{
+      const y=bottom-row*gap
+      if(skipped&&row===1)return <Tag key="skip" x={x} y={y+5} color={muted} size={16}>{zh?`… 省略 ${skipped} 层 …`:`… ${skipped} hidden …`}</Tag>
+      const i=row>0&&skipped?row+skipped-1:row,on=i===level-1,call=n-i
       if(i>=level)return <rect key={i} x={x-89} width={178} y={y-gap*.42} height={gap*.87} rx={3} stroke={faint} strokeDasharray="4 5" fill="none"/>
-      const tail=on&&up?returned:undefined
-      return <g key={i} {...spot('call'+i,`factorial(${call}) · ${call?call+' × '+(tail??'?'):1}`)}>
+      const tail=on&&up?(long?'↩':returned):undefined
+      return <g key={i} {...spot('call'+i,`factorial(${call}) · ${call?call+' × '+(on&&up?returned:'?'):1}`)}>
         <rect x={x-89} width={178} y={y-gap*.42} height={gap*.87} rx={3} stroke={on?blue:faint} strokeWidth={1.6} fill={on?blue:muted} fillOpacity={on?.1:.04}/>
         <Tag x={x-38} y={y+6} color={on?blue:ink} size={17} strong>f({frames[i]})</Tag>
         <Tag x={x+37} y={y+6} color={on?blue:muted} size={17}>{call?`${call} × ${tail??'?'}`:'1'}</Tag>
       </g>
     })}
+    <Tag x={right} y={bottom*.35-39} color={muted} size={17}>n = {n}</Tag>
     <Tag x={right} y={bottom*.35} strong color={up?teal:blue}>{up?zh?'返回':'Return':base?zh?'碰到 0':'Base case':zh?'等返回':'Waiting'}</Tag>
-    <MathLine x={right} y={bottom*.35+42} w={compact?160:240}
-      math={up?tex`${resumed}!=${returned}`:base?'0!=1':tex`${frames.at(-1)}!=${frames.at(-1)}\cdot ${frames.at(-1)!-1}!`} size={compact?16:18}/>
-    <path d={`M${x+94} ${bottom-(Math.max(1,level)-1)*gap}h20`} stroke={level?blue:faint} strokeWidth={2}/>
-    <PickLine w={w} y={compact?352:276} n={n} max={7} control="input"/>
+    <MathLine x={right} y={bottom*.35+42} w={compact?166:240}
+      math={up?tex`${resumed}!=${long&&compact?'':returned}`:base?'0!=1':tex`${frames.at(-1)}!=${frames.at(-1)}\cdot ${frames.at(-1)!-1}!`} size={compact?16:18}/>
+    {up&&long&&compact&&<Tag x={right} y={bottom*.35+79} size={16}>{returned}</Tag>}
+    <path d={`M${x+94} ${bottom-(Math.min(8,Math.max(1,level))-1)*gap}h20`} stroke={level?blue:faint} strokeWidth={2}/>
+    <PickLine w={w} y={compact?352:276} n={n} max={18} control="input"/>
   </g>
 }
 function Network({p,t,compact,zh}:SceneProps){
@@ -175,8 +187,8 @@ function RoundTrip({p,t,compact,zh}:SceneProps){
     })}
     <Tag x={w/2} y={h-82} color={muted} size={16}>{zh?'空心点是开头，方块是末尾':'Circle · first bit     Square · last bit'}</Tag>
     <Guide x={42} y={h-53} u={w-42} v={h-53} dash={false}/>
-    <Pin x={timeX} y={h-53} id="now" word={fmt(a.ms)+' ms'} color={blue}/>
-    <Tag x={42} y={h-23} size={16}>0</Tag><Tag x={w-40} y={h-23} size={16} anchor="end">{a.ms<a.end?fmt(a.end)+' ms':''}</Tag>
+    <Pin x={timeX} y={h-53} id="now" word={digits(a.ms,6)+' ms'} color={blue}/>
+    <Tag x={42} y={h-23} size={16}>0</Tag><Tag x={w-40} y={h-23} size={16} anchor="end">{a.ms<a.end?digits(a.end,6)+' ms':''}</Tag>
     <Drag cx={timeX} cy={h-53} control="time" value={px=>(px-42)/(w-84)*a.end/2}/>
   </g>
 }

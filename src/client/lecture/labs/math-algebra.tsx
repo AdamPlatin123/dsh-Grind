@@ -9,7 +9,7 @@ function Rows({p,t,zh,compact}:SceneProps){
   const base=useRef(p.rhsA!)
   const width=compact?400:640, mx=width/2, top=compact?111:79, gap=compact?50:42
   const index=[-1,1,2,2,2,1,0][step]!, col=[-1,0,0,1,2,1,0][step]!
-  const X=(i:number)=>mx+(compact?[-101,-35,31,132]:[-142,-54,34,166])[i]!
+  const X=(i:number)=>mx+(compact?[-112,-52,12,119]:[-142,-54,34,166])[i]!
   const Y=(i:number)=>top+gap*i
   const val=(n:number)=>fmt(n,4).replace('-','−')
   const names=['x','y','z',zh?'右边':'RHS']
@@ -31,7 +31,7 @@ function Rows({p,t,zh,compact}:SceneProps){
         </g>)}
       </g>
     })}
-    <path d={`M${mx+(compact?73:88)} ${top-21}v${2*gap+40}`} stroke={muted} strokeWidth={1.6}/>
+    <path d={`M${mx+(compact?55:88)} ${top-21}v${2*gap+40}`} stroke={muted} strokeWidth={1.6}/>
     <path data-detail="" d={`M${X(3)-20} ${Y(0)+13}h40`} stroke={teal} strokeWidth={2.4}/>
     {before && <>
       <Tag x={mx} y={Y(2)+gap} size={17} color={muted}>{zh?'原来这一行':'Before'}　{before.slice(0,3).map(val).join('　')}　│　{val(before[3]!)}</Tag>
@@ -48,7 +48,9 @@ function Rows({p,t,zh,compact}:SceneProps){
 
 function Eigen({p,t,zh,uid,compact}:SceneProps){
   const {x,y,u,a,b}=warp(p,t)
-  const cx=compact?200:211,cy=compact?169:159,k=compact?63:68
+  const cx=compact?200:211,cy=compact?169:159
+  const extent=Math.max(1,Math.abs(p.stretch!),Math.abs(p.shear!),Math.abs(p.stretch!+p.shear!),Math.hypot(p.stretch!,p.shear!))
+  const k=Math.min(compact?63:68,170/extent)
   const X=(z:number)=>cx+z*k, Y=(z:number)=>cy-z*k
   const line=(q:number,r:number,c:number,d:number)=>`M${X(a*q+b*r)} ${Y(r)}L${X(a*c+b*d)} ${Y(d)}`
   return <g>
@@ -71,7 +73,7 @@ function Eigen({p,t,zh,uid,compact}:SceneProps){
 }
 function Complex({p,t,zh,compact}:SceneProps){
   const {angle,r,x,y}=polar(p,t),v=polar(p,0)
-  const cx=compact?200:216,cy=compact?171:159,k=(compact?135:124)/Math.max(1,p.radius!,p.radius!*p.factor!)
+  const cx=compact?200:216,cy=compact?171:159,k=(compact?135:124)/Math.max(p.radius!,p.radius!*p.factor!)
   const X=(z:number)=>cx+z*k,Y=(z:number)=>cy-z*k
   return <g>
     <circle cx={cx} cy={cy} r={p.radius!*k} fill="none" stroke={faint} strokeWidth={1.5}/>
