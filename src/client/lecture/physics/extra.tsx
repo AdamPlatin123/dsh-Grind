@@ -21,15 +21,15 @@ function Force({ p, t, zh, compact }: SceneProps) {
   return <g>
     <Mark x={w / 2} y={compact ? 23 : 39} width={zh ? 90 : 120}>{state}</Mark>
     <g transform={`translate(${left} ${mid})`} {...spot('lab-applied', `${zh ? '水平推力' : 'Push'} ${applied} N`)}>
-      <path d={`M-4 -4h-${reach + 13}v8H-4Z`} fill={line} stroke={ink} strokeWidth={1.6} />
+      <path d={`M-4 -4h-${reach + 13}v8H-4Z`} fill={line} stroke="var(--lab-print)" strokeWidth={1.6} />
       <path d={`M-7 -4h-${reach + 9}`} stroke={paper} strokeWidth={1.4} />
       <g transform={`translate(${-reach} 0)`}>
-        <path d="M-45 -13L-45 13M-45 0h13" stroke={ink} strokeWidth={4} />
-        <path d="M-33 -9Q-32 -13 -28 -13L-3 -13Q0 -11 0 -8V9L-3 13H-30L-33 10Z" fill={wash} stroke={ink} strokeWidth={1.9}/>
+        <path d="M-45 -13L-45 13M-45 0h13" stroke="var(--lab-print)" strokeWidth={4} />
+        <path d="M-33 -9Q-32 -13 -28 -13L-3 -13Q0 -11 0 -8V9L-3 13H-30L-33 10Z" fill={wash} stroke="var(--lab-print)" strokeWidth={1.9}/>
         <path d="M-31 6H-1V11H-30Z" fill={blue} opacity=".35" />
         {many(5, i => <path key={i} d={`M${-5 - 5 * i} -12v${i % 2 ? 4 : 7}`} stroke={blue} strokeWidth={1.5}/>)}
       </g>
-      <rect x="-5" y="-15" width="6" height="30" rx="2" fill={blue} stroke={ink} strokeWidth={1.6} />
+      <rect x="-5" y="-15" width="6" height="30" rx="2" fill={blue} stroke="var(--lab-print)" strokeWidth={1.6} />
     </g>
     <g transform={`translate(${at} ${y})`} {...spot('lab-mass', `m = ${p.mass} kg`)}><Block /></g>
     <Rail left={14} y={y} right={w - 14} />
@@ -74,14 +74,14 @@ function Lever({ p, t, zh, compact }: SceneProps) {
       <path d={`M${12 - x} 0H${w - x - 12}`} stroke={muted} strokeWidth={1.3} strokeDasharray="4 6" opacity=".68" />
       <g {...spot('lab-pivot', zh ? '支点' : 'Pivot')}>
         <ellipse cx={3} cy={foot + 9} rx={72} ry={4.5} fill={ink} opacity=".09" />
-        <path d={`M-7 -2Q0 -14 7 -2L36 ${foot}H-36Z`} fill={wash} stroke={ink} strokeWidth={2.1}/>
+        <path d={`M-7 -2Q0 -14 7 -2L36 ${foot}H-36Z`} fill={wash} stroke="var(--lab-print)" strokeWidth={2.1}/>
         <path d={`M6 0L35 ${foot}H21Z`} fill={blue} fillOpacity=".24" />
         <path d={`M0 33L15 ${foot - 10}H-15Z`} fill={paper} stroke={muted} strokeWidth={1.5} />
-        <rect x={-53} width={106} y={foot} height={9} rx={3} fill={line} stroke={ink} strokeWidth={2} />
+        <rect x={-53} width={106} y={foot} height={9} rx={3} fill={line} stroke="var(--lab-print)" strokeWidth={2} />
         <path d={`M-46 ${foot + 3}H26`} stroke={paper} strokeWidth={2.4} />
       </g>
       <g transform={`rotate(${angle * 180 / Math.PI})`}>
-        <rect x={L - 10} y={-8} width={R - L + 20} height={16} rx={3} stroke={ink} strokeWidth={2} fill={paper} />
+        <rect x={L - 10} y={-8} width={R - L + 20} height={16} rx={3} stroke="var(--lab-print)" strokeWidth={2} fill={paper} />
         <path d={`M${L - 9} -7H${R + 9}V7H${L - 9}Z`} fill={amber} fillOpacity=".74"/>
         <path d={`M${L - 9} 5.5H${R + 9}`} stroke={ochre} opacity=".42" strokeWidth={2.6}/>
         {many(51, i => {
