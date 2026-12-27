@@ -1,19 +1,17 @@
 # 经济金融 · 素材和坐标
 
-一束麦穗只标明工时条中对应的小麦。蓝色系带、平涂、墨线，与已有器材同一风格。未采用第一版外缘带光晕的麦穗。图像由本次生成，按项目 NOTICE 的插画条件分发。代码图形随仓库许可。无外部照片、商品或标志。
+一束麦穗只标明工时条中对应的小麦。金黄麦粒、黄绿叶片和蓝色扎带。图像由本次生成，按项目 NOTICE 的插画条件分发。代码图形随仓库许可。无外部照片、商品或标志。
 
 |文件或组件|用途与接点|
 |---|---|
-|grain.webp|麦穗，108 × 118。图形中心 (54,59) 放在舞台 (33,31.5)。资源不可用时“收麦”和横轴单位仍保留。|
+|grain.webp|麦穗，116 × 147。图形中心 (58,73.5) 放在舞台 (33,31.5)。缺图时保留简笔麦穗、收麦用时和横轴单位。|
 |Frontier|x 从 68 到宽度减 48，工时分界与产量点共用 x。|
 |Market、Ceiling|两轴分别表示份数和价格，计量单位随轴给出。限价线、成交量与预测都由同一对供需线求得。|
 |Elasticity|空心为起点、实心为终点，菱形在中点。百分比箭头由中点法计算。|
 |Real、Repay|账面和实际金额共用时间与金额轴。贷款每格为 1 期，本金和利息之和对应整列。|
 
-## 制图记录
+## 制图记录和许可
 
-使用内置 imagegen 生成透明物件。按透明边缘裁切并压成 WebP。只作器材外观，数据由白板叠画。图片未取自第三方素材库，没有挪用导师形象。
+以用户提供的紫白豌豆花为本次样板，另对照项目 `src/client/ui/art/` 中的 `biology.webp` 左下小盆栽、`thing-tree.webp` 和 `thing-ice.webp`。用 imagegen 重新画出独立透明部件，群青线条有粗细，暗部用丝网印刷网点，实色留少量纸白颗粒和高光。按轮廓裁边、压成透明 WebP。数字、标注和动态结构由程序画。图中无角色和商标。没有复制参考图进插件或覆盖原有封面。
 
-### grain
-
-A single real transparent sprite for a quiet hand-inked science textbook. A single small tied sheaf of three ripe wheat ears, a thin plain cobalt blue band around their cut straw stems. Short stout icon, wide compact silhouette, just a few plump kernels per head, brushed cream straw color and matte ochre. Orthographic front view schoolbook illustration simple clip art. Very clear 2D ink drawing. No shadows at all. NO glow, no haze, no aura. Fully transparent between all strokes. No background effects, no 3D. No tiny details. Fill the square. Perfect orthographic front elevation, flat and straight edges, center, no perspective. One isolated object, centered on transparent background, no floor or shadow. Drawn with extremely economical slightly imperfect near-black dark navy #242B38 ink contours, supple clean slightly dry linework 2.2% of the object's height, flat gouache fill, limited palette, broad unshaded areas. Almost diagrammatic, thoughtfully hand drawn for small sizes, no texture noise, no decorative props or accessories. No 3D rendering, gloss, gradient, kawaii, faces. Absolutely NO text, numerals, arrow, symbol, lettering, ticks, logos or watermark.
+插画沿用项目 [NOTICE](../../../../../NOTICE) 中的 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，使用时须署名、注明改动，限非商业用途，改编后以相同方式共享。原角色「溟月」出自上善无形，鲸鱼娘造型设计为 ZipZipPipe，本组实验未使用角色。SVG 程序图形随项目代码许可。

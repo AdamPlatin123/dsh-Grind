@@ -9,7 +9,12 @@ function Frontier({p,t,compact,zh}:SceneProps){
   const X=(n:number)=>L+U*n/a.maxX,Y=(n:number)=>B-(B-top)*n/a.maxY
   const x=X(a.wheat),y=Y(a.machines),time=(x:number)=>5*(x-L)/U
   return <g>
-    <Skin name="economics/grain" x={15} y={12} w={36} h={39}/>
+    <Skin name="economics/grain" x={16} y={10} w={34} h={43}>
+      <g stroke="var(--lab-print)" strokeWidth={1.6} fill="#ffc833">
+        <path d="M33 50V26M33 45L24 29M33 45L42 29" fill="none"/>
+        {[0,-1,1].map(n=><ellipse key={n} cx={33+9*n} cy={20+8*Math.abs(n)} rx={4} ry={9}/>)}
+      </g>
+    </Skin>
     <Tag x={L} y={30} color={blue} size={17} anchor="start">{zh?'收麦':'Wheat'} {fmt(a.h)} h</Tag>
     <Tag x={w-44} y={30} color={teal} size={17} anchor="end">{zh?'造机器':'Machines'} {fmt(a.rest)} h</Tag>
     <path d={`M${L} 49H${L+U}`} stroke={teal} strokeWidth={10}/>
