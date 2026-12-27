@@ -108,7 +108,8 @@ function Plains({p,t,zh,compact}:SceneProps){
     <Tag x={w/2} y={26} color={blue} strong>{a.record[zh?0:1]}</Tag>
     {causes.map((v,i)=>{
       const y=start+i*step,on=a.present[i]
-      const word=on?v+' · '+reasons[i]:zh?'这条材料未展开':'Evidence not displayed'
+      const pending=flags[i]+' · '+(i>a.stage?(zh?'待看':'later'):(zh?'已收起':'hidden'))
+      const word=on?v+' · '+reasons[i]:pending
       return <g key={i} {...spot('evidence'+i,word)}>
         <circle cx={30} cy={y-7} r={6} stroke={on?teal:faint} strokeWidth={2.2} fill={on?teal:paper}/>
         {on?<g>
@@ -116,7 +117,7 @@ function Plains({p,t,zh,compact}:SceneProps){
           <Tag x={48} y={y+14} anchor="start" size={16} color={muted}>{reasons[i]}</Tag>
           <path d={`M${ox-31} ${y-6} C${ox} ${y-6} ${ox} ${start+step-6} ${end} ${start+step-6}`}
             fill="none" stroke={teal} strokeWidth={2.4} strokeDasharray={i===2?'6 3':undefined}/>
-        </g>:<Tag x={48} y={y-3} anchor="start" size={16} color={muted}>{flags[i]} · {i>a.stage?(zh?'待看':'later'):(zh?'已收起':'hidden')}</Tag>}
+        </g>:<Tag x={48} y={y-3} anchor="start" size={16} color={muted}>{pending}</Tag>}
       </g>
     })}
     {a.stage>=2&&<g {...spot('storm',zh?'1935 年 4 月 14 日，黑色星期日尘暴':'Black Sunday dust storm, 14 April 1935')}>

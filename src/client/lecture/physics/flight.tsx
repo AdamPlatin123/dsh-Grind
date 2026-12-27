@@ -54,11 +54,12 @@ export function Flight({ p, t, zh, compact, focus, aim, reference, elapsed, grap
     {waiting && speed > 0 && <g>
       <Arrow x1={left} y1={base} x2={left + Math.cos(angle) * 54} y2={base - Math.sin(angle) * 54} color={blue} width={3.6} />
     </g>}
-    {prior && before && <g opacity=".76" data-trail="A"
-      {...spot('mv-previous', `A · ${reference!.angle}° · x = ${decimal(prior.x)} m, y = ${decimal(prior.y)} m`)}>
+    {prior && before && <g opacity=".76" data-trail="A" data-setup="A">
       <path d={`M${left} ${Y(before.height)}Q${(left + X(prior.x)) / 2} ${Y(before.height + before.vy * oldTime / 2)} ${X(prior.x)} ${Y(prior.y)}`}
+        {...spot('mv-previous-trail', `${zh ? '小球飞过的路线' : 'Path travelled'} · θ = ${reference!.angle}°`, 'line')}
         fill="none" stroke={muted} strokeWidth={2.8} strokeDasharray="7 5" />
-      <circle cx={X(prior.x)} cy={Y(prior.y)} r={10.6} fill="none" stroke={muted} strokeDasharray="4 3" strokeWidth="2.3" />
+      <circle {...spot('mv-previous', `θ = ${reference!.angle}° · x = ${decimal(prior.x)} m, y = ${decimal(prior.y)} m`)}
+        cx={X(prior.x)} cy={Y(prior.y)} r={10.6} fill="none" stroke={muted} strokeDasharray="4 3" strokeWidth="2.3" />
     </g>}
     {time > 0 && !waiting && <g>
       <path {...spot('mv-trail', zh ? '小球飞过的路线' : 'Path travelled', 'line')} d={`M${left} ${base}Q${(left + px) / 2} ${controlY} ${px} ${py}`}

@@ -13,6 +13,7 @@ function Rows({p,t,zh,compact}:SceneProps){
   const Y=(i:number)=>top+gap*i
   const val=(n:number)=>fmt(n,4).replace('-','−')
   const names=['x','y','z',zh?'右边':'RHS']
+  const heading=names.map((name,j)=>j===3?name:zh?`${name} 的系数`:`coefficient of ${name}`)
   const rhs=(n:number)=>fmt(n,3)
   const ops=[tex`2x+y+z=${rhs(p.rhsA!)}`,tex`R_2\gets R_2-2R_1`,tex`R_3\gets R_3+R_1`,tex`R_3\gets R_3+R_2`,
     tex`z=${rhs(z)}`,tex`-8y-2(${rhs(z)})=${rhs(rows[1]![3]!)}`,tex`2x+(${rhs(y)})+(${rhs(z)})=${rhs(p.rhsA!)}`]
@@ -24,7 +25,7 @@ function Rows({p,t,zh,compact}:SceneProps){
       return <g key={i}>
         {on&&<rect x={mx-(compact?181:238)} y={Y(i)-gap*.47} width={compact?362:476} height={gap*.85} rx={5} fill={blue} fillOpacity={.09}/>}
         <Tag x={mx-(compact?158:213)} y={Y(i)+6} color={on?blue:muted} size={17}>R{i+1}</Tag>
-        {row.map((v,j)=><g key={j} {...spot('r'+i+j,`R${i+1} · ${names[j]} = ${val(v)}`)}>
+        {row.map((v,j)=><g key={j} {...spot('r'+i+j,`R${i+1} · ${heading[j]} ${val(v)}`)}>
           {on&&j===col&&<circle cx={X(j)} cy={Y(i)-1} r={17} stroke={blue} strokeWidth={2.2} fill="none"/>}
           <Tag x={X(j)} y={Y(i)+6} strong={on} color={on?blue:v===0?muted:ink} size={val(v).length>5?17:21}>{val(v)}</Tag>
         </g>)}

@@ -11,10 +11,10 @@ function Peas({p,t,compact,zh}:SceneProps){
     {['PP','Pp','pp'].map((v,i)=><Tag key={v} x={mid+(i-1)*100} y={27} strong={p.a===i} color={p.a===i?blue:muted}>{v}</Tag>)}
     <Guide x={mid-100} y={47} u={mid+100} v={47} color={faint} dash={false} width={3}/>
     <Pin x={handle} y={47} id="parent" word={(zh?'上方亲本 ':'Top parent ')+a.a} outline r={7}/>
-    <Tag x={x-22} y={y-19} size={17} color={teal} strong>{a.b}</Tag>
+    <Tag id="parent-b" word={(zh?'左侧亲本 ':'Left parent ')+a.b} x={x-22} y={y-19} size={17} color={teal} strong>{a.b}</Tag>
     {seq(2).map(i=><g key={i}>
-      <Tag x={x+(i+.5)*w} y={y-17} strong color={blue}>{a.a[i]}</Tag>
-      <Tag x={x-24} y={y+(i+.5)*h+5} strong color={teal}>{a.b[i]}</Tag>
+      <Tag id={'top'+i} word={(zh?'上方亲本的配子 ':'Gamete from top parent ')+a.a[i]} x={x+(i+.5)*w} y={y-17} strong color={blue}>{a.a[i]}</Tag>
+      <Tag id={'left'+i} word={(zh?'左侧亲本的配子 ':'Gamete from left parent ')+a.b[i]} x={x-24} y={y+(i+.5)*h+5} strong color={teal}>{a.b[i]}</Tag>
     </g>)}
     {a.grid.map((pair,i)=>{
       const l=x+i%2*w,top=y+Math.floor(i/2)*h,cx=l+w/2,cy=top+h*.38,fh=compact?82:56,fw=fh*130/188

@@ -51,6 +51,7 @@ function Secant({p,t,zh,uid,compact}:SceneProps){
 }
 
 function Riemann({p,t,zh,compact}:SceneProps) {
+  const sig=(v:number)=>Number(v.toPrecision(6))
   const {n,b,dx,total}=sums(p,t),w=compact?400:640,base=compact?308:248
   const u=(w-112)/4, v=(base-47)/16, left=57, x=(a:number)=>left+u*a
   // 横向尺固定，纵向随区间放大。b 变成原来的一半时，图上仍能看清取样点。
@@ -62,7 +63,8 @@ function Riemann({p,t,zh,compact}:SceneProps) {
     </g>)}
     {seq(n).map(i=>{
       const a=dx*i,z=a+dx*p.sample!,h=z*z
-      const word=`${zh?'第':'Strip '}${i+1}${zh?' 条':''} · ${fmt(dx)} × ${fmt(h)} = ${fmt(h*dx)}`
+      const word=zh?`第 ${i+1} 条 · 宽 ${sig(dx)}，高 ${sig(h)}，面积 ${sig(h*dx)}`
+        :`Strip ${i+1} · width ${sig(dx)}, height ${sig(h)}, area ${sig(h*dx)}`
       return <g key={i} {...spot('part'+i,word)}>
         <rect x={x(a)} y={y(h)} width={u*dx} height={h*scale} fill={blue} fillOpacity={.12+i%2*.045} stroke={blue} strokeWidth={Math.min(1.6,u*dx*.22)}/>
         <circle cx={x(z)} cy={y(h)} r={Math.min(3.6,Math.max(1,u*dx/4))} fill={warm} />

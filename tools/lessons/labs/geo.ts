@@ -19,13 +19,13 @@ export const examples:Record<string,Example>={
     ['只缩短东西方向的距离，山顶还是 800 米，坡面却陡了。','Compress the east–west scale. The peak stays at 800 m while the slope steepens.','ridge','high',{width:.4}],
   ]},
   longitude:{lecture:[
-    ['圆点在东经 30°。它转到正午时，方块所在的 0° 经线才到 10 点。','The dot at 30° east reaches noon when the square at zero longitude reads 10 am.','local','shift'],
-    ['地球又转了 2 小时，0° 到正午，东经 30° 已经是下午 2 点。相差还是 2 小时。','Two hours later it is noon at 0° and 2 pm at 30° E. The difference stays the same.','base','shift'],
+    ['圆点在东经 30°。它转到正午时，方块所在的 0° 经线才到 10 点。','The dot at 30° E reaches noon. At 0° longitude the square shows 10:00.','local','shift'],
+    ['地球又转了 2 小时，0° 到正午，东经 30° 已经是下午 2 点。相差还是 2 小时。','After 2 more hours it is noon at 0° and 14:00 at 30° E. Both clocks advanced by the same amount.','base','shift'],
     ['同一时刻看西经 30°，这里的地方平太阳时是上午 10 点。','Look west to 30° W at the same instant. Local mean solar time there is 10 am.','base','shift',{east:-30}],
   ]},
   eclipse:{lecture:[
     ['大圆是地球本影。满月从上方经过，离影心最近的时候，两个圆也没碰到。','The big circle is Earth’s umbra. At closest approach the full Moon still passes above it.','nearest','cover'],
-    ['把路径往下移。偏离影心 2 个月球半径时，只有部分月面进入本影。','Lower the path. With an offset of two lunar radii, part of the disk enters the umbra.','nearest','cover',{offset:2}],
+    ['把路径往下移。偏离影心 2 个月球半径时，只有部分月面进入本影。','Lower the path. When the centers miss by 2 lunar radii, only part of the Moon enters the umbra.','nearest','cover',{offset:2}],
     ['再把路径移到影心，这次整个月面都进去了。','Pass through the center. Now the whole lunar disk enters the umbra.','nearest','cover',{offset:0}],
   ]},
 }

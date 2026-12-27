@@ -133,7 +133,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
         : vx === 0 ? (zh ? '忽略空气阻力。水平方向没有速度，小球沿竖直线运动。' : 'With no air drag or horizontal velocity, the path is vertical.')
           : (zh ? '忽略空气阻力。最高点只有竖直速度为 0，水平速度不变。' : 'Without drag, only the vertical velocity vanishes at the top.')
       return { metrics: [metric('水平位移', 'Horizontal', x, 'm'), metric('高度', 'Height', y, 'm'), metric('竖直速度', 'Vertical v', vy, 'm/s'),
-        metric('重力', 'Weight', (p.mass ?? 0.2) * (p.gravity ?? G), 'N')],
+        metric('重力', 'Weight', (p.mass ?? 0.2) * (p.gravity ?? G), 'N'), metric('水平速度', 'Horizontal v', vx, 'm/s')],
         formula: 'x = v₀t cos θ    ·    y = h + v₀t sin θ − gt²/2', note }
     },
   },
@@ -166,8 +166,9 @@ export const mechanics: Record<string, PhysicsSpec> = {
     controls: [control('stiffness', '劲度系数', 'Stiffness', 4, 200, 1, 16, 'N/m'), mass, control('amplitude', '振幅', 'Amplitude', 0.1, 1, 0.05, 0.7, 'm')],
     duration: (p) => springAt(p, 0).period, loop: true, speed: 0.6,
     sample(p, t, zh) {
-      const { x, force, period } = springAt(p, t)
-      return { metrics: [metric('位移', 'Displacement', x, 'm'), metric('回复力', 'Force', force, 'N'), metric('周期', 'Period', period, 's')],
+      const { x, v, force, period, kinetic, potential } = springAt(p, t)
+      return { metrics: [metric('位移', 'Displacement', x, 'm'), metric('回复力', 'Force', force, 'N'), metric('周期', 'Period', period, 's'),
+        metric('速度', 'Velocity', v, 'm/s'), metric('动能', 'Kinetic energy', kinetic, 'J'), metric('弹性势能', 'Spring energy', potential, 'J')],
         formula: 'F = −kx    ·    T = 2π√(m/k)',
         note: zh ? '水平面无摩擦。经过平衡位置时回复力为 0，速度大小却达到最大。' : 'On a frictionless track, speed peaks where the restoring force is zero.' }
     },

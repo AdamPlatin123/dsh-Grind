@@ -2,8 +2,8 @@ import type { Example,Pair } from './cases.js'
 export const subject:Pair=['语言','Language']
 export const examples:Record<string,Example>={
   attachment:{lecture:[
-    ['先把 with binoculars 连到看的动作 saw。我用望远镜看见了向导。','Attach with binoculars to the action saw. I used binoculars to see the guide.','sense','reading'],
-    ['单词一个也没动。这次把介词短语接到 a guide 上。','Keep every word in place. This time attach the prepositional phrase to a guide.','link','target',{attach:1}],
+    ['先把 with binoculars 连到看的动作 saw。我用望远镜看见了向导。','Attach “with binoculars” to the verb “saw”. In this reading I used binoculars to see the guide.','sense','reading'],
+    ['单词一个也没动。这次把介词短语接到 a guide 上。','Keep every word in place. This time attach “with binoculars” to the noun phrase “a guide”.','link','target',{attach:1}],
     ['我看见的这位向导带着望远镜。光凭原句，不能确定是哪一种。','The guide I saw had binoculars. The sentence in isolation allows both readings.','sense','reading'],
   ]},
   pastContinuous:{lecture:[

@@ -68,7 +68,12 @@ export const models:Collection={
     controls:[pick('follow','跟着谁','Follow',[['船队','Expedition'],['麦哲伦','Magellan']])],
     duration:5,art:['history/land'],compare:['follow',0,1],
     fields:[['site','最后到达','Last location'],['date','所看日期','Date in view'],['fact','当地记录','Record at location']],
-    data:(p,t,z)=>{const a=voyage(p,t),i=z?0:1;return [a.record.place[i],a.current.date[i],a.record.event[i]]},
+    data:(p,t,z)=>{
+      const a=voyage(p,t),i=z?0:1
+      // 船队的时间线继续走。人物没有新记录时，给导师的旧事件必须自带日期。
+      const fact=a.at===a.stage?a.record.event[i]:a.record.date[i]+' · '+a.record.event[i]
+      return [a.record.place[i],a.current.date[i],fact]
+    },
     inline:['site','date','fact'],
     marks:()=>[stop('passage','过海峡','Passage',1),stop('mactan','麦克坦岛','Mactan',2),stop('port','返港','Return to port',4),stop('home','回起点','Seville',5)],
     hint:['拖下方的圆点翻记录。切换到麦哲伦，找他和船队分开的那一站。','Drag along the records. Switch to Magellan and find the last shared stop.'],

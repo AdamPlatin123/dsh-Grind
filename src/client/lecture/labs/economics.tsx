@@ -19,7 +19,8 @@ function Frontier({p,t,compact,zh}:SceneProps){
     <Tag x={w-44} y={30} color={teal} size={17} anchor="end">{zh?'造机器':'Machines'} {fmt(a.rest)} h</Tag>
     <path d={`M${L} 49H${L+U}`} stroke={teal} strokeWidth={10}/>
     <path d={`M${L} 49H${x}`} stroke={blue} strokeWidth={10}/>
-    <Pin x={x} y={49} id="hours" word={`${fmt(a.h)} h + ${fmt(a.rest)} h`} outline r={6}/>
+    <Pin x={x} y={49} id="hours" word={zh?`收麦 ${fmt(a.h)} h，造机器 ${fmt(a.rest)} h`
+      :`Wheat ${fmt(a.h)} h, machines ${fmt(a.rest)} h`} outline r={6}/>
     <Tag x={L} y={85} anchor="start" color={teal} size={17}>{zh?'机器（台）':'Machines (units)'}</Tag>
     <path d={`M${L} ${top-7}V${B}H${w-36}`} stroke={muted} fill="none" strokeWidth={1.5}/>
     <path d={`M${L} ${top}L${L+U} ${B}`} stroke={blue} strokeWidth={3} {...spot('ppf',zh?'生产可能性边界':'Production possibilities frontier','line')}/>
@@ -28,7 +29,8 @@ function Frontier({p,t,compact,zh}:SceneProps){
     <Tag x={L+U} y={B+23} size={16} color={muted}>{fmt(a.maxX)}</Tag>
     <Tag x={L-12} y={B+19} anchor="end" size={16} color={muted}>0</Tag>
     <Tag x={L+U/2} y={h-13} size={17} color={blue}>{zh?'小麦（斤）':'Wheat (jin)'}</Tag>
-    <Pin x={x} y={y} id="plan" word={`(${fmt(a.wheat)}, ${fmt(a.machines)})`} r={7}/>
+    <Pin x={x} y={y} id="plan" word={zh?`小麦 ${fmt(a.wheat)} 斤，机器 ${fmt(a.machines)} 台`
+      :`Wheat ${fmt(a.wheat)} jin, machines ${fmt(a.machines)} units`} r={7}/>
     <Drag cx={x} cy={y} control="time" value={(u,v)=>5*((u-L)*U+(v-top)*(B-top))/(U*U+(B-top)**2)}/>
     <Drag cx={x} cy={49} control="time" value={time}/>
   </g>
@@ -43,11 +45,11 @@ function Market({p,t,compact,zh}:SceneProps){
     <path d={`M${L} 45V${B}H${w-38}`} fill="none" stroke={muted} strokeWidth={1.5}/>
     <Guide x={L} y={Y(10)} u={X(100)} v={B} color={muted} width={2}/>
     <Guide x={L} y={Y(10+a.move/10)} u={X(100+a.move)} v={B} color={blue} dash={false} width={3}/>
-    <Pin x={X(old)} y={Y(p.before!)} id="orig" word={(zh?'原来 ':'Before ')+old} outline color={muted}/>
+    <Pin x={X(old)} y={Y(p.before!)} id="orig" word={`${zh?'原来':'Before'} ¥${p.before} · ${fmt(old)}${zh?' 份':' units'}`} outline color={muted}/>
     <Guide x={L} y={y} u={x} v={y}/>
     <Guide x={x} y={y} u={x} v={B}/>
     {Math.abs(x-now)>6&&<>
-      <Pin x={now} y={y} id="previous" word={(zh?'原线同价 ':'Old demand ')+fmt(a.base)} outline color={warm}/>
+      <Pin x={now} y={y} id="previous" word={`${zh?'原线同价':'Old demand'} ¥${fmt(a.price)} · ${fmt(a.base)}${zh?' 份':' units'}`} outline color={warm}/>
       <Arrow x1={now} x2={x} y1={y} y2={y} color={warm}/>
     </>}
     <Tag x={L-12} y={y+5} color={muted} size={17} anchor="end">{fmt(a.price,2)}</Tag>
@@ -165,7 +167,9 @@ function Repay({p,t,compact,zh}:SceneProps){
     <Tag x={w/2} y={62} color={teal} size={17}>{zh?'上段是利息':'Interest on top'}　¥{fmt(a.part?.interest??0,2)}</Tag>
     {a.rows.map((r,i)=>{
       const x=X(i),wide=step*.72,part=(B-top)*r.interest/a.payment
-      return <g key={i} opacity={i===a.k-1?1:i<a.k?.6:.18} {...spot('period'+i,(zh?`第 ${i+1} 期，本金`:`Period ${i+1}, principal `)+fmt(r.principal,2)+' + '+fmt(r.interest,2))}>
+      const word=zh?`第 ${i+1} 期，本金 ¥${fmt(r.principal,2)}，利息 ¥${fmt(r.interest,2)}`
+        :`Period ${i+1}, principal ¥${fmt(r.principal,2)}, interest ¥${fmt(r.interest,2)}`
+      return <g key={i} opacity={i===a.k-1?1:i<a.k?.6:.18} {...spot('period'+i,word)}>
         <rect x={x-wide/2} y={top} width={wide} height={part} fill={teal}/>
         <rect x={x-wide/2} y={top+part} width={wide} height={B-top-part} fill={blue}/>
         <path d={`M${x-wide/2} ${top+part}h${wide}`} stroke={paper} strokeWidth={1.5}/>

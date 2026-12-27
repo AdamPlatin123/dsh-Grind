@@ -234,9 +234,12 @@ export const fluids: Record<string, PhysicsSpec> = {
           : zh ? '露出液面的部分越多，排液越少。漂浮时浮力等于重力，约 ' + percent + '% 的体积浸在液体里。' : 'As the block emerges buoyancy falls to match its weight. About ' + percent + '% stays submerged at rest.'
       return {
         metrics: [
-          { label: '排液体积', en: 'Displaced', value: s.displaced, unit: 'L' },
+          { label: '排液体积', en: 'Displaced', value: s.displaced, unit: 'L', digits: 3 },
           { label: '浮力', en: 'Buoyancy', value: s.lift, unit: 'N' },
           { label: '重力', en: 'Weight', value: s.weight, unit: 'N' },
+          { label: '中心高度（液面为 0）', en: 'Centre above surface', value: -100 * s.depth, unit: 'cm' },
+          s.resting ? { label: '支持力', en: 'Support', value: s.support, unit: 'N' }
+            : { label: '阻力（向上为正）', en: 'Drag (up positive)', value: s.resistance, unit: 'N' },
         ],
         formula: (zh ? 'F浮 = ρ液 g V排' : 'Fᵦ = ρ g Vdisplaced') + '   g = ' + s.gravity + ' m/s²',
         note,

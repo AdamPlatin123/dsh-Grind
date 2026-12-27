@@ -1,3 +1,4 @@
+import { decimal } from '../../../model/lecture/physics/registry.js'
 import { Skin } from '../experiment/art.js'
 /** 所有器材共用纸、墨、两色笔。手画的小偏差只落在外观上，接触点、轴心和尺不动。 */
 import type { ComponentProps, ReactNode } from 'react'
@@ -19,7 +20,7 @@ export const teal = 'var(--lab-accent)', blue = 'var(--lab-blue)', warm = 'var(-
 const press = 'var(--lab-print)'
 export const amber = 'var(--lab-amber)', ochre = 'var(--lab-ochre)'
 export const many = (n: number, each: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => each(i))
-export const num = (x: number) => Number(x.toFixed(2))
+export const num = (x: number) => Number(decimal(x))
 
 export function Mark({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   return <g transform={`translate(${x} ${y})`}>

@@ -7,8 +7,8 @@ export const examples:Record<string,Example>={
     ['右边换成「并且」。现在最后一行相同了。只出现一样的两行反倒不同。','Now use AND on the right. The last row agrees. The two cases with just one item now differ.','end','count',{right:1}],
   ]},
   premises:{lecture:[
-    ['第 1 条说我有票。左边 4 列都说我没票，可以划掉。','The first premise says I have a ticket. That rules out the four columns on the left.','one','remaining'],
-    ['有票就能入场，能入场就能领册。最后只剩 1 列，一定能领。','A ticket guarantees entry, and entry guarantees a guide. The only remaining column has all three.','end','entails'],
+    ['第 1 条说我有票。左边 4 列都说我没票，可以划掉。','Premise 1 says I have a ticket. The 4 columns on the left all say I do not, so we can cross them out.','one','remaining'],
+    ['有票就能入场，能入场就能领册。最后只剩 1 列，一定能领。','A ticket guarantees entry and entry guarantees a guide. The only column left includes the guide.','end','entails'],
     ['把第 2 条拿掉。有票的人现在可能进不了场。看最后一格，能领和不能领都还有可能。','Drop premise 2. A ticket may no longer ensure entry. Look at the last cells. Getting a guide and not getting one are both possible.','end','no',{remove:2}],
   ]},
   inference:{lecture:[

@@ -65,7 +65,9 @@ export function lab(o:Definition):LessonLab {
     study:{
       why:o.why[0],whyEn:o.why[1],primary,frame,compare:other,oneReading:true,...(o.inline?{inline:o.inline}:{}),source:o.source,
       assumption:o.assume[0],assumptionEn:o.assume[1],tex:o.math,
-      ...(q?{forecast:q,directMark:q.direct??false}:{}), ...(o.trace?{traces:o.trace}:{}),
+      // 猜题默认以第 1 项为目标，图线按量名取精度。两者都允许单独指定。
+      ...(q?{forecast:{digits:o.fields[0]?.[4]??3,...q},directMark:q.direct??false}:{}),
+      ...(o.trace?{traces:o.trace.map(row=>({digits:o.fields.find(f=>f[0]===row.key)?.[4]??3,...row}))}:{}),
       ...(o.caption?{sketch:o.caption[0],sketchEn:o.caption[1]}:{}),
     },
   }

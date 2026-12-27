@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it, vi } from 'vitest'
+import { things } from '../../src/client/lecture/circle/spots.js'
+import { Flight } from '../../src/client/lecture/physics/flight.js'
+
+it('两次抛球叠在一张图里，能分别圈住 A 的虚线、A 的球和 B 的球', () => {
+  const p = { speed: 10, angle: 0, gravity: 10, height: 5 }
+  const reference = { ...p, angle: 60 }
+  const box = document.createElement('div')
+  box.innerHTML = renderToStaticMarkup(<svg data-setup="B">
+    <Flight uid="pair" name="projectile" p={p} reference={reference} t={1} zh aim={null} />
+  </svg>)
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 12, 12))
+  try {
+    const names = [...things(box, 'solid'), ...things(box, 'line')].map(({ key, name }) => [key, name])
+    expect(names).toContainEqual(['A-mv-previous', '[A] θ = 60° · x = 5 m, y = 8.66 m'])
+    expect(names).toContainEqual(['A-mv-previous-trail', '[A] 小球飞过的路线 · θ = 60°'])
+    expect(names).toContainEqual(['B-mv-ball', '[B] t = 1 s, x = 10 m, y = 0 m'])
+    expect(names).toContainEqual(['B-mv-trail', '[B] 小球飞过的路线'])
+  } finally { rect.mockRestore() }
+})
+
+it('一条线由多段画成时，圈到线身和箭头都能按同一组坐标重新找到，跳过内层独立命名的点', () => {
+  const box = document.createElement('div')
+  box.innerHTML = '<svg data-setup="A"><g data-spot="edge" data-name="A → B" data-spot-kind="line">' +
+    '<g transform="rotate(60)"><line x2="10"/><path d="M10 0L9 1V-1Z"/></g>' +
+    '<circle r="3" data-spot="target" data-name="B"/></g></svg>'
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 12, 12))
+  try {
+    expect(things(box, 'line').map(({ el, key, name }) => [el.localName, key, name])).toEqual([
+      ['line', 'A-edge:0', '[A] A → B'], ['path', 'A-edge:1', '[A] A → B'],
+    ])
+    expect(things(box, 'solid').map(({ key, name }) => [key, name])).toEqual([['A-target', '[A] B']])
+  } finally { rect.mockRestore() }
+})

@@ -59,7 +59,16 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       const down = box.bottom - (pane.bottom - overlay)
       const top = el.getBoundingClientRect().top - pane.top - 4
       // 展开工具后器材会重新适配高度，别按适配前的图高多滚一截。
-      const distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0
+      let distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0
+      // 读数太长时，先保住回到板书和第一行。不要为了显示最末的出处，把按钮卷走。
+      const first = tools.querySelector('.dt2-lab-notes .dt2-lab-metrics > span')
+      const header = el.parentElement?.querySelector('header')
+      if (first && header) {
+        const start = header.getBoundingClientRect().top
+        const fits = first.getBoundingClientRect().bottom - start <= pane.height - overlay - 4
+        // 极矮的窗里先让控件和读数一起出现，白板仍可上下滚动。
+        distance = Math.min(distance, (fits ? start : box.top) - pane.top - 4)
+      }
       if (Math.abs(distance) > 1) board.scrollTo({ top: board.scrollTop + distance, behavior: 'auto' })
     }
     if (typeof ResizeObserver === 'undefined') { reveal(); return }

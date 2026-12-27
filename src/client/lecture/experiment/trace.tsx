@@ -38,7 +38,7 @@ export function TracePlot({ p, t, end, lines, zh, tick, compact, labelAt }: Prop
       const Y = (v: number) => bottom - (height - 18) * (v - lo) / (hi - lo || 1)
       const path = [...points.filter(v => v.at < t), { at:t, value }].map(({at,value}, j) =>
         j === 0 ? `M${l} ${Y(value)}` : row.steps ? `H${X(at)}V${Y(value)}` : `L${X(at)} ${Y(value)}`).join('')
-      const n = `${decimal(value, 3)} ${row.unit}`
+      const n = `${decimal(value, row.digits)} ${row.unit}`
       const word = `${tick} · ${name} ${n}`
       return <g key={row.key} data-trace={row.key}>
         <g {...spot('lab-line-' + row.key, word)} transform={`translate(3 ${bottom - height / 2 + 5})`}>

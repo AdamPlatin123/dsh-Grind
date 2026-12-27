@@ -57,6 +57,8 @@ export interface SceneProps {
 
 /** 所有学科都交给同一个播放台。read 必须和画面从同一个状态求值。 */
 export interface Trace {
+  /** 与对应读数的 decimal 精度一致。 */
+  digits?: number
   key: string
   label: string
   en: string
@@ -67,6 +69,8 @@ export interface Trace {
   steps?: boolean
 }
 export interface Forecast {
+  /** 只影响读数和差值的显示。坐标、轨迹和时刻保留原值。 */
+  digits?: number
   label: string
   en: string
   unit: string

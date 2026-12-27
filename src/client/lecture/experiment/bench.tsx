@@ -236,13 +236,13 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     const value = values[n]!
     const focus = `${zh ? value.label : value.en} ${reading(value)} ${value.value==='—'?'':value.unit}`
     const title = `${group}　${captionFor(setup)}`
-    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,title+' · '+focus)}>{title}<b>{focus}</b></div>
+    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,`[${group}] ${captionFor(setup)} · ${focus}`)}>{title}<b>{focus}</b></div>
   }
   const picture = (setup: Params, reference: boolean) => {
     const stamp = reference ? timeFor(spec.duration(setup)) : now
     return <svg viewBox={tight ? '0 0 400 400' : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={reference ? captionFor(setup) : caption}
       fill="var(--lab-ink)" strokeLinecap="round" strokeLinejoin="round" fontSize={18}
-      {...spot(reference ? 'lab-saved' : 'lab-view', reference ? 'A · ' + captionFor(setup) : caption, 'weak')}>
+      {...spot(reference ? 'lab-saved' : 'lab-view', reference ? captionFor(setup) : caption, 'weak')}>
       <Position.Provider value={comparing?.marker ?? null}>
         <Hand.Provider value={frozen || locked || reference ? null : hands}>
           <Scene name={name} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} still={!running && !moving}
@@ -264,8 +264,8 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </header>
     {comparing && <div className="dt2-lab-givens">{withUnits(conditions(name, initial, zh, legacyTime && comparison?.marker.timed === true))}</div>}
     {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
-      <span {...spot('lab-ref', 'A · ' + captionFor(pair))}>A　{captionFor(pair)}</span>
-      <span {...spot('lab-variant', 'B · ' + captionFor(p))}>B　{captionFor(p)}</span>
+      <span {...spot('lab-ref', '[A] ' + captionFor(pair))}>A　{captionFor(pair)}</span>
+      <span {...spot('lab-variant', '[B] ' + captionFor(p))}>B　{captionFor(p)}</span>
     </div>}
     <div className="dt2-lab-stage" ref={frame} data-twin={twin || undefined} data-stack={stacked || undefined}>
       {pair && study?.overlay && <svg aria-hidden="true" className="dt2-lab-saved-data"
@@ -281,7 +281,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </div>}
     {notice && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}
     {!exploring && graph && <TracePlot p={p} t={now} end={localEnd} tick={tick} compact={compact} lines={lines} labelAt={labelAt} zh={zh} />}
-    {comparing && study?.forecast && !study.directMark && <ForecastScale marker={comparing.marker} compact={compact} zh={zh}
+    {comparing && study?.forecast && !study.directMark && <ForecastScale name={name} marker={comparing.marker} compact={compact} zh={zh}
       answer={comparing.marker.phase === 'done' ? study.forecast.read(p,now) : 0} />}
     {comparing ? <div className="dt2-lab-compare">{comparing.panel}</div> :
     <div className="dt2-lab-tools" hidden={!exploring}>

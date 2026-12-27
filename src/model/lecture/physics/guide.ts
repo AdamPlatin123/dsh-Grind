@@ -10,8 +10,8 @@ function lesson(why: string, whyEn: string, primary: string, a: number, b: numbe
   return { oneReading: true, why, whyEn, primary, compare: p => ({ ...p, [primary]: p[primary] === a ? b : a }),
     tex, assumption, assumptionEn, source: 'OpenStax · ' + section, ...(traces ? { traces } : {}) }
 }
-function line(key: string, label: string, en: string, unit: string, tone: Trace['tone'], read: Trace['read']): Trace {
-  return { key, label, en, unit, tone, read }
+function line(key: string, label: string, en: string, unit: string, tone: Trace['tone'], read: Trace['read'], digits = 2): Trace {
+  return { key, label, en, unit, tone, read, digits }
 }
 export const quantities: Record<string, string[]> = {
   pressure:['depth','gauge','absolute'], heat:['hot','cold','energy'], phase:['temperature','water','energy'],
@@ -101,7 +101,7 @@ export const physicsGuide: Record<string, Study> = {
     ...lesson('动量守恒，动能也一定守恒吗？','Does momentum conservation imply kinetic energy conservation?', 'restitution', 1, 0,
       [f`m_Au=m_Av_A+m_Bv_B`, f`v_B-v_A=eu`], '沿直线瞬间碰撞，乙车起初静止。忽略外力冲量，车身大小示意。',
       'Instant 1-D impact. B starts at rest. Negligible external impulse. Cart sizes schematic.', 'University Physics I §9'),
-    forecast: { label: '碰后甲车速度，向右为正', en: 'Velocity of A after impact, right positive', unit: 'm/s',
+    forecast: { label: '碰后甲车速度（向右为正）', en: 'Velocity of A after impact, right positive', unit: 'm/s',
       scale: () => ({ min:-6, max:6, step:.05, start:0 }), read: (p,t)=>collisionAt(p,t).v1,
       explain: (p,t,zh) => {
         const {v1} = collisionAt(p,t)
@@ -151,8 +151,8 @@ export const physicsGuide: Record<string, Study> = {
   },
   induction: lesson('磁通量最大那一刻，电流也最大吗？','Does peak flux mean peak current?', 'frequency', 0, .5,
     [f`\Phi=AB_0\cos(2\pi ft)`,f`\mathcal{E}=-d\Phi/dt`,f`I=\mathcal{E}/R`], '单匝线圈，面积 0.01 m²，电阻 10 Ω，磁场垂直线圈平面，忽略自感。','One 0.01 m² loop, 10 Ω. Field normal to the loop. No self-induction.',
-    'University Physics II §13', [line('flux','磁通量','Flux','mWb','blue',(p,t)=>induction(p,t).flux),
-      line('emf','感应电动势','EMF','mV','warm',(p,t)=>induction(p,t).emf)]),
+    'University Physics II §13', [line('flux','磁通量','Flux','mWb','blue',(p,t)=>induction(p,t).flux,3),
+      line('emf','感应电动势','EMF','mV','warm',(p,t)=>induction(p,t).emf,3)]),
   magnetic: lesson('磁力一直推着质子，速率会增大吗？','Does a magnetic force speed up a proton?', 'field', -1, 1,
     [f`\mathbf F=q\mathbf v\times\mathbf B`,f`r=mv/(q|B|)\quad(B\ne 0)`],
     '初速度垂直均匀磁场，忽略其他作用。B 为 0 时走直线。速度用 km/s，磁场用 mT，运动放慢。',

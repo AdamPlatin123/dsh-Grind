@@ -5,6 +5,9 @@ import { matches } from '../../src/model/lecture/physics/choose.js'
 it('环球航行记人和记船是两条线，日期向前走不会把麦哲伦本人带回西班牙',()=>{
   expect(voyage({follow:0},5).record.place).toEqual(ports[0]!.place)
   expect(voyage({follow:1},5).record.place[0]).toBe('麦克坦岛')
+  const seen=(zh:boolean)=>models.voyage!.spec.sample({follow:1},5,zh).metrics.map(m=>m.value)
+  expect(seen(true)).toEqual(['麦克坦岛','1522 年 9 月 8 日','1521 年 4 月 27 日 · 麦哲伦在战斗中身亡'])
+  expect(seen(false)).toEqual(['Mactan','8 Sep 1522','27 Apr 1521 · Magellan dies in battle'])
   for(let i=0;i<=5;i++){
     const ship=voyage({follow:0},i),person=voyage({follow:1},i)
     expect(person.current).toEqual(ship.current)

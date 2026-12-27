@@ -59,7 +59,7 @@ function Block({ uid, x, y, w, h, wet, metal }: {
 type Floating = ReturnType<typeof buoyancyAt>
 
 // 微小的支持力或阻力不能写成 0.00 N。
-const newtons = (v: number) => (Math.abs(v) < .01 ? decimal(Math.abs(v), 4) : Math.abs(v).toFixed(2)) + ' N'
+const newtons = (v: number) => (Math.abs(v) < .01 ? decimal(Math.abs(v)) : Math.abs(v).toFixed(2)) + ' N'
 
 /** 运动中共用一把力的尺。极轻的物块漂稳后，若两支等长箭头都小得看不见，就一起放大。 */
 function Forces({ s, zh, compact, x, y, width, focus }: {
