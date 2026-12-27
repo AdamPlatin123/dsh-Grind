@@ -66,13 +66,18 @@ function Dates({p,t,zh,compact}:SceneProps){
       const color=latest?blue:known?ink:muted
       const date=known?dateLabel(e.day,zh):'…',event=known?e.title[ix]:zh?'尚未发生':'Yet to come'
       const word=e.where[ix]+' · '+date+' · '+event
+      // 窄栏的日期列不能挤掉。把英文事件按词组分两行，圈问仍得到完整记录。
+      const split=known&&compact&&!zh?event.split(' '):null
       return <g key={i} {...spot('event'+i,word)}>
         {i<3&&<Guide x={30} y={Y-5} u={30} v={Y+(compact?47:38)} color={faint} dash={false} width={2}/>}
         {i<2?<circle cx={30} cy={Y-6} r={6} stroke={color} fill={known?color:paper} strokeWidth={2}/>:
           <rect x={24} y={Y-12} width={12} height={12} stroke={color} fill={known?color:paper} strokeWidth={2}/>}
         <Tag x={compact?75:100} y={Y} size={16} color={muted}>{e.where[ix]}</Tag>
         <Tag x={compact?145:216} y={Y} size={16} color={color} strong={zero}>{date}</Tag>
-        <Tag x={compact?206:332} y={Y} color={color} anchor="start" strong={latest} size={compact?15:18}>{event}</Tag>
+        <Tag x={compact?206:332} y={Y} color={color} anchor="start" strong={latest} size={compact?15:18}>
+          {split?<><tspan dy={-9}>{split.slice(0,2).join(' ')}</tspan>
+            <tspan x={206} dy={19}>{split.slice(2).join(' ')}</tspan></>:event}
+        </Tag>
       </g>
     })}
     <Tag x={w/2} y={y-(compact?46:37)} color={muted} size={16}>{wait?(zh?'把签字日标在下方':'Mark the signing day below'):(zh?'过了 '+day+' 天':'Elapsed · '+day+' d')}</Tag>
