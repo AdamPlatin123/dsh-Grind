@@ -78,6 +78,7 @@ export interface Study {
   forecast?: Forecast
   directMark?: boolean
   oneReading?: boolean
+  inline?: string[]
   sketch?: string
   sketchEn?: string
   why: string

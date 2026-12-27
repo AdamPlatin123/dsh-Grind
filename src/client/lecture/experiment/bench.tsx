@@ -219,7 +219,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const lines = study?.traces
   const graph = !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
   const focusOn = exploring ? undefined : topic === 'trace' ? lines?.[0]?.key : topic
-  const only = study?.oneReading && !exploring && !comparing && !graph
+  const only = study?.oneReading && !study.inline?.includes(focusOn ?? spec.focuses?.[0] ?? '') && !exploring && !comparing && !graph
     ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
   const notice = zh ? study?.sketch : study?.sketchEn
   const twin = pair && !study?.overlay
