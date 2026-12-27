@@ -8,6 +8,7 @@ import { views as computer } from './computer.js'
 import { views as economics } from './economics.js'
 import { views as geo } from './geo.js'
 import { views as history } from './history.js'
+import { views as language } from './language.js'
 import { views as math } from './math.js'
 import { views as statistics } from './statistics.js'
-export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...biology, ...chemistry, ...computer, ...economics, ...geo, ...history, ...math, ...statistics, }
+export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...biology, ...chemistry, ...computer, ...economics, ...geo, ...history, ...language, ...math, ...statistics, }
