@@ -16,8 +16,8 @@ export const topics: Record<string,Pair> = Object.fromEntries(Object.keys(exampl
   const spec = modelOf(name)!
   return [name,[spec.title,spec.en]]
 }))
-export function lesson(name:string,zh:boolean): Segment {
-  const example = examples[name]!, study = studies[name]!
+export function lesson(name:string,zh:boolean,from=examples): Segment {
+  const example = from[name]!, study = studies[name]!
   const key = zh?0:1
   const steps = example.lecture.map<Step>((cue,i)=>{
     const [,,at,focus]=cue
