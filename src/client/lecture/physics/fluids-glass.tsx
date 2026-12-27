@@ -28,9 +28,9 @@ export function Glass({ l, r, top, bottom, children, spout = false }: {
     {children}
     <g transform={`translate(${l} ${top})`} fill="none">
       <path d={`M-5 0q-2 ${h * .45} 0 ${h - 8}q0 14 13 14h${w - 16}q14 0 13-14q1-80 0 ${-h + 8}`}
-        stroke={tint(teal, 14)} strokeWidth={6} />
+        stroke="var(--lab-sky)" strokeWidth={6} />
       <path d={`M-8 0q-1.3 ${h * .73} .3 ${h - 6}q0 15 16 15Q${w * .5} ${h + 11} ${w - 8} ${h + 9}Q${w + 8} ${h + 9} ${w + 8} ${h - 6}V0`}
-        stroke={ink} strokeWidth={2.5} />
+        stroke="var(--lab-print)" strokeWidth={2.5} />
       <path d={`M0 4V${h - 6}q0 7 9 6H${w - 10}q10 0 10-6V1`} stroke={muted} strokeWidth={1.5} />
       <path d={`M-4 5v${h * .64}m0 6v12M${w + 4} 21V${h - 8}q0 11-10 11h-13M6 ${h + 5}h${w * .64}`}
         stroke={paper} strokeWidth={2.6} />
@@ -38,11 +38,12 @@ export function Glass({ l, r, top, bottom, children, spout = false }: {
         stroke={paper} strokeWidth={3.2} opacity=".78" />
     </g>
     <path d={`M${l - 8} ${top}${lip}Q${mid} ${top - 13} ${r + 8} ${top - 9}q12 3 0 9Q${mid} ${top + 2} ${l - 8} ${top}Z`}
-      stroke={ink} strokeWidth={2} fill={tint(teal, 8)} />
+      stroke="var(--lab-print)" strokeWidth={2} fill={tint(blue, 16)} />
     <path d={`M${l + 4} ${top - 4}Q${mid} ${top - 10} ${r - 2} ${top - 4}Q${mid} ${top + 1} ${l + 4} ${top - 4}Z`} fill={paper} stroke={muted} opacity=".72" strokeWidth={1.2} />
     <path d={`M${l + 20} ${top - 2}h${w * .2}m6-1h11M${r - 7} ${top - 5}h-21`} stroke={paper} strokeWidth={2.7} />
     <g stroke={muted} strokeWidth={1.05} opacity=".65">
-      {range(6).map(i => <path key={i} d={`M${r - 2 - 4 * i} ${bottom + 7}l4-5`} />)}
+      <path d={`M${r-30} ${bottom+6}h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m-14 -3h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1m0 -3h.1m0 -4h.1`}
+        stroke="var(--lab-print)" strokeWidth={1.65} strokeLinecap="round"/>
       <path d={`M${l - 5} ${bottom - 35}v17m1 4v6M${r + 5} ${top + 6}v14m-1 4v4`} />
     </g>
   </g>

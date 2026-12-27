@@ -220,8 +220,11 @@ function Spring({ p, t, zh, compact = false, uid, focus, paired, graph }: SceneP
     </g>
     <path d={`M30 ${y - 7}c15 0 15 14 0 14Z`} fill={paper} stroke={ink} strokeWidth="2.7" />
     <path d={`M30 ${y}h12`} stroke={ink} strokeWidth="3" />
-    <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · m = ${p.mass ?? 1} kg, x = ${num(x)} m, t = ${num(t)} s`)} transform={`translate(${cx} ${rail})`}><Block size={size} />
-      <Skin name="physics/block" x={-39 * size} y={-55 * size} w={79 * size} h={54 * size} /></g>
+    <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · m = ${p.mass ?? 1} kg, x = ${num(x)} m, t = ${num(t)} s`)} transform={`translate(${cx} ${rail})`}>
+      <Skin name="physics/block" x={-39 * size} y={-55 * size} w={79 * size} h={55 * size}>
+        <Block size={size} />
+      </Skin>
+    </g>
     <path d={`M${cx} ${rail + 5}l-5 -8h10Z`} fill={blue} />
     {paired ? <g>
       <text x={w / 2} y={66} fontSize={31} fontWeight="600" textAnchor="middle" {...spot('spring-paired-x', `x = ${num(x)} m`)}>{`x = ${num(x)} m`}</text>

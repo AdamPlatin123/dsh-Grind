@@ -9,7 +9,7 @@ function Loop({ field, current, zh, flow }: { field: number; current: number; zh
   const wire = 'M-24 81 C-62 70 -85 39 -84 -1 C-83 -50 -47 -85 0 -84 C48 -83 84 -47 84 0 Q85 59 24 81'
   return <g>
     <path d={wire} fill="none" stroke={ink} opacity={0.12} strokeWidth={14} transform="translate(1 4)" />
-    <path {...spot('lab-loop', zh ? '单匝闭合线圈，面积 100 cm²' : 'Single closed loop, area 100 cm²', 'line')} d={wire} fill={blue} fillOpacity={0.001 * Math.abs(field)} stroke={ink} strokeWidth={11} />
+    <path {...spot('lab-loop', zh ? '单匝闭合线圈，面积 100 cm²' : 'Single closed loop, area 100 cm²', 'line')} d={wire} fill={blue} fillOpacity={0.001 * Math.abs(field)} stroke="var(--lab-print)" strokeWidth={11} />
     <path d={wire} fill="none" stroke={ochre} strokeWidth={7.5} />
     <path d={wire} fill="none" stroke={paper} strokeWidth={2.8} opacity={0.65} transform="translate(-1 -1)" />
     <g {...spot('lab-resistor', `${zh ? '电阻' : 'Resistor'} 10 Ω`)} transform="translate(0 81)" stroke={ink} strokeWidth={2}>
