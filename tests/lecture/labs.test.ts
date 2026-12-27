@@ -13,6 +13,9 @@ import { examples } from '../../tools/lessons/labs/subjects.js'
 import { examples as physics } from '../../tools/lessons/labs/physics.js'
 
 const topics={...physics,...examples}
+it('学科实验不能覆盖旧物理课的模型编号',()=>{
+  expect(Object.keys(examples).filter(key=>Object.hasOwn(physics,key))).toEqual([])
+})
 
 describe('离线试讲、本地模型、导师回执', () => {
   it.each(Object.keys(topics))('%s 一套题、一套数、同一个终点', name => {
