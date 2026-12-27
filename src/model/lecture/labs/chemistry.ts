@@ -30,7 +30,7 @@ export function balance(p:Params,t:number){
 }
 export const models:Collection={
   balancing:lab({
-    cue:/化学(?:反应)?方程式.{0,6}配平|配平.{0,6}化学|原子守恒|balancing chemical equations/i,
+    cue:/化学(?:反应)?方程式|配平|原子守恒|chemical (?:reaction )?equations?|balancing equations/i,
     title:['化学方程式配平','Balancing chemical equations'],
     why:['氢原子数对上了，方程式就配平了吗？','Is matching the hydrogen atoms enough to balance this equation?'],
     controls:[ctl('hydrogen','氢分子数','Hydrogen molecules',1,4,2,1,'',true),ctl('oxygen','氧分子数','Oxygen molecules',1,3,1,1,'',true),ctl('water','水分子数','Water molecules',1,4,2,1,'',true)],
@@ -100,7 +100,7 @@ export function decay(p:Params,t:number){
   return {fraction,left,made:p.initial!-left,rate:Math.LN2*left/p.half!}
 }
 models.titration=lab({
-  cue:/酸碱滴定|滴定曲线|强酸.{0,5}强碱.{0,5}滴定|acid.base titration|titration curve/i,
+  cue:/滴定|\btitrations?\b/i,
   title:['酸碱滴定曲线','Acid–base titration curve'],
   why:['每次加入同样多的碱，pH 也会每次升高一样多吗？','Do equal additions of base raise pH by equal amounts?'],
   controls:[ctl('acid','初始酸浓度','Acid',.01,.2,.1,.01,'mol/L'),ctl('base','碱浓度','Base',.01,.2,.1,.01,'mol/L'),ctl('initial','初始酸体积','Acid volume',10,50,25,1,'mL'),ctl('maxVolume','最多加到','Base limit',10,150,50,5,'mL')],
@@ -122,7 +122,7 @@ models.titration=lab({
   source:'OpenStax Chemistry 2e · 14.7',
 })
 models.firstorder=lab({
-  cue:/一级反应|一级动力学|反应半衰期|first.order (?:kinetics|reaction)/i,
+  cue:/一级反应|一级动力学|半衰期|first.order (?:kinetics|reaction)|\bhalf[- ]li(?:fe|ves)\b/i,
   title:['一级反应与半衰期','First-order reaction'],
   why:['过了 2 个半衰期，剩下的量会变成 0 吗？','Is everything gone after two half-lives?'],
   controls:[ctl('half','半衰期','Half-life',.5,6,2,.1,'s'),ctl('initial','初始 A','Initial A',.1,2,1,.1,'mol/L')],

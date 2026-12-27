@@ -63,7 +63,7 @@ export function dust(p:Params,t:number){
 export const models:Collection={
   voyage:lab({
     title:['麦哲伦与首次环球航行','Magellan and the first circumnavigation'],
-    cue:/麦哲伦.{0,9}(航|船|环球|海峡)|首次环球航行|埃尔卡诺|first circumnavigation|magellan.{0,18}(voyage|circumnavigation)|elcano/i,
+    cue:/麦哲伦|首次环球航行|埃尔卡诺|first circumnavigation|\bmagellan\b|elcano/i,
     why:['维多利亚号回到塞维利亚时，麦哲伦也在船上吗？','Was Magellan on Victoria when she returned to Seville?'],
     controls:[pick('follow','跟着谁','Follow',[['船队','Expedition'],['麦哲伦','Magellan']])],
     duration:5,art:['history/land'],compare:['follow',0,1],

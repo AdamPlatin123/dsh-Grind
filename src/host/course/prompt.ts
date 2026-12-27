@@ -8,6 +8,7 @@ import { lessonKey, localDay } from '../../model/course/types.js'
 import { progressOf } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL } from '../book/protocol.js'
+import { experimentsFor } from '../lecture/physics.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
 import { COURSE_PROTOCOL } from './protocol.js'
@@ -55,7 +56,15 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       const view = id === undefined ? undefined : store.view(id)
-      return id !== undefined && view ? courseSummary(view, openLecture(store, lectures, id), localDay(), aheadOf(store, lectures, id), (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points)) : ''
+      if (id === undefined || !view) return ''
+      const live = openLecture(store, lectures, id)
+      const ahead = aheadOf(store, lectures, id)
+      const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points))
+      if (view.phase !== 'learning' || view.course.checking) return text
+      // 提前备课不能沿用上一节的插话、游标和单元。
+      const target = view.lessons.find(l => l.id === (ahead ?? view.course.open))
+      if (!target || target.kind !== 'lesson' || (!ahead && !live)) return text
+      return text + experimentsFor(ahead ? undefined : live, target, view.course.topic)
     },
   })
   return () => { disposeContext(); disposeSection() }

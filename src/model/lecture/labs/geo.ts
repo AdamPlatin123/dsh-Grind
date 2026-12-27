@@ -54,7 +54,7 @@ const terms=[['没进本影','Outside umbra'],['部分在本影里','Partly insi
 export const shadowName=(kind:number,zh:boolean)=>terms[kind]![zh?0:1]
 export const models:Collection={
   seasons:lab({
-    cue:/地轴倾角|地轴倾斜|太阳直射点|四季成因|四季.{0,6}昼长|太阳高度角|昼夜长短|axial tilt|seasons and daylight|solar declination/i,
+    cue:/地轴倾角|地轴倾斜|太阳直射点|四季|太阳高度角|昼夜长短|axial tilt|\bseasons\b|solar declination/i,
     title:['地轴倾斜、四季与昼长','Axial tilt, seasons and daylight'],
     why:['北半球白天最长那天，南半球也一样吗？','Is the longest day in the north also the longest in the south?'],
     controls:[ctl('lat','纬度（北为正）','Latitude (north +)',-80,80,40,1,'°'),ctl('tilt','地轴倾角','Obliquity',0,30,23.44,.5,'°')],

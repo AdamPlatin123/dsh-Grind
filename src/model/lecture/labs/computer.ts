@@ -85,7 +85,7 @@ export const models:Collection={
     source:'Runestone · The bubble sort',
   }),
   recursion:lab({
-    cue:/递归.{0,5}(?:阶乘|调用栈|栈帧)|阶乘递归|recursive factorial|recursion.{0,8}(?:stack|factorial)/i,
+    cue:/递归|阶乘.{0,5}调用栈|\brecursion\b|recursive (?:calls?|functions?|factorial)/i,
     title:['递归与调用栈','Recursion and stack frames'],
     why:['调用下一层时，上一层的乘法已经做完了吗？','Has the multiplication happened when a recursive call begins?'],
     controls:[ctl('input','阶乘的输入','Factorial input',0,7,4,1,'',true)],compare:['input',2,4],
@@ -140,7 +140,7 @@ export function flight(p:Params,t:number){
 }
 
 models.linked=lab({
-  cue:/单链表|链表.{0,6}(?:指针|插入|改接)|linked list insertion|singly linked list/i,
+  cue:/链表|\blinked[ -]lists?\b/i,
   title:['单链表插入','Linked list insertion'],
   why:['插入 X 时先把前一个节点指向 X，还能找回原来的下一个节点吗？','If you point the predecessor at X first, what happens to the old next node?'],
   controls:[pick('order','先改谁','First write',[['新节点','New node'],['前一个','Predecessor']]),pick('after','插在谁后面','After',[['A','A'],['B','B']])],
@@ -156,7 +156,7 @@ models.linked=lab({
   source:'Open Data Structures · A singly-linked list',
 })
 models.roundtrip=lab({
-  cue:/网络请求.{0,8}(?:往返|时延|延迟)|传播时延|传输时延|往返时延|packet round trip|propagation delay|transmission delay/i,
+  cue:/网络(?:请求)?.{0,6}(?:时延|延迟)|传播时延|传输时延|往返时延|packet round trip|(?:network|propagation|transmission) (?:delay|latency)|round[ -]trip time/i,
   title:['网络请求的往返时延','Packet round trip'],
   why:['带宽翻倍，从发出请求到收到回复的时间会减半吗？','Does doubling bandwidth halve the entire request time?'],
   controls:[ctl('request','请求大小','Request',50,1500,1000,50,'B',true),ctl('reply','回复大小','Reply',50,1500,500,50,'B',true),ctl('rate','传输速率','Bit rate',1,100,2,.5,'Mb/s'),ctl('distance','单程距离','One-way span',20,2000,400,20,'km')],

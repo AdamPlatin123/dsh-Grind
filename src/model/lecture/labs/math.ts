@@ -21,7 +21,7 @@ export function sinePoint(p:Params,t:number) {
 }
 export const models:Collection={
   secant:lab({
-    cue:/割线.{0,8}切线|切线斜率|差商|导数的定义|导数定义|secant.{0,10}tangent|difference quotient|definition of (?:the )?derivative/i,
+    cue:/导数|割线.{0,8}切线|切线斜率|差商|secant.{0,10}tangent|difference quotient|\bderivatives?\b|slope of (?:the |a )?tangent/i,
     title:['割线逼近切线','Secant to tangent'],
     why:['两点重合以后，能把 0 除以 0 当斜率吗？','Can you get a slope by dividing zero by zero?'],
     controls:[ctl('point','切点横坐标','Anchor x',-1.5,1.5,1,.05),ctl('stepX','初始横向间隔','Starting gap',-1,1,1,.05)],
@@ -43,7 +43,7 @@ export const models:Collection={
     source:'OpenStax · Calculus 1, 3.1',
   }),
   riemann:lab({
-    cue:/黎曼和|矩形(?:法|逼近)|定积分.{0,6}(?:切分|面积|定义)|面积切分|riemann sum|rectangular sums?/i,
+    cue:/黎曼和|矩形(?:法|逼近)|(?<!不)定积分|面积切分|riemann sum|rectangular sums?|\bdefinite integrals?\b/i,
     title:['面积切分与黎曼和','Riemann sums'],
     why:['切成很多条以后，每个小矩形的高度该取哪一点？','Which height belongs to a rectangle under a curve?'],
     controls:[ctl('parts','最多几份','Max strips',2,64,16,1,'',true),ctl('endX','区间右端','Right endpoint',.5,4,2,.1),
@@ -61,7 +61,7 @@ export const models:Collection={
     source:'OpenStax · Calculus 1, 5.1',
   }),
   sine:lab({
-    cue:/单位圆.{0,10}正弦|正弦.{0,10}单位圆|正弦曲线|三角函数.{0,6}单位圆|unit circle.{0,10}sine|sine.{0,10}unit circle/i,
+    cue:/三角函数|单位圆|正弦曲线|正弦函数|unit circle|sine (?:curve|wave|function)|\btrigonometry\b|trigonometric functions?/i,
     title:['单位圆与正弦曲线','Unit circle and sine'],
     why:['角越大，圆上的点就一直越高吗？','Does a larger angle always give a higher point?'],
     controls:[ctl('angle','终点角度','Final angle',10,720,360,5,'°')], duration:6,compare:['angle',180,360],

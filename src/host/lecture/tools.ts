@@ -95,6 +95,8 @@ export interface TeachRoute {
   ways?(sessionId: string): { way: string | undefined; learn: string | undefined }
   /** 排课时说好这块白板要讲的几个知识点。 */
   points?(board: string): readonly string[]
+  /** 学科和单元只用来消除歧义。 */
+  subject?(board: string): (string | undefined)[]
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
@@ -143,7 +145,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
-        const lab = tries === 0 ? omittedModel(args.title, args.steps, opening ? before.lecture.topic : '') : undefined
+        const lab = tries === 0 ? omittedModel(args.title, args.steps, opening ? before.lecture.topic : '',
+          [before.lecture.topic, ...(inCourse ? course.subject?.(board) ?? [] : [])]) : undefined
         const bare = lab ? labHint(lab) : tries === 0 ? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })

@@ -41,7 +41,7 @@ export function loan(p:Params,t:number){
 }
 export const models:Collection={
   frontier:lab({
-    cue:/机会成本.{0,14}(?:工时|生产|小麦|机器|产量)|(?:工时|生产|小麦|机器|产量).{0,14}机会成本|生产可能性(?:曲线|边界)|opportunity cost.{0,24}(?:worker|hour|produc|wheat)|production possibilit(?:y|ies) (?:curve|frontier)|\bPPF\b/i,
+    cue:/机会成本|生产可能性(?:曲线|边界)|\bopportunity costs?\b|production possibilit(?:y|ies) (?:curve|frontier)|\bPPF\b/i,
     title:['生产可能性边界与机会成本','Production possibilities frontier and opportunity cost'],
     why:['多造 1 台机器，放弃的是 1 小时里收的全部小麦吗？','Does one more machine cost a full hour of wheat?'],
     controls:[ctl('hours','可用工时','Time available',2,24,10,1,'h'),ctl('grain','每小时收麦（斤）','Wheat per hour (jin)',1,40,10,.5),ctl('machine','每小时造机器（台）','Machines per hour',.5,10,2,.5)],

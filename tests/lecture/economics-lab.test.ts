@@ -48,8 +48,9 @@ it('等额本息 · 零息等分，分项之和等于每期还款，本金合计
     for(const row of a.rows)expect(row.interest+row.principal).toBeCloseTo(a.payment)
   }
 })
-it('泛问机会成本不强套线性生产边界，具体工时和需求弹性不混入物理',()=>{
-  expect(matches('什么是机会成本')).toEqual([])
+it('机会成本能演示工时取舍，个人选择和价格弹性分开',()=>{
+  expect(matches('什么是机会成本')).toEqual(['frontier'])
+  expect(matches('上大学的机会成本')).toEqual([])
   expect(matches('10 个工时种小麦或造机器的机会成本')).toEqual(['frontier'])
   expect(matches('需求价格弹性')).toEqual(['elasticity'])
 })

@@ -36,7 +36,7 @@ export function wordParts(p:Params,t:number){
 export const models:Collection={
   attachment:lab({
     title:['介词短语的修饰对象','Prepositional phrase attachment'],
-    cue:/介词短语.{0,9}(修饰|歧义|附着)|英语.{0,8}介词附着|prepositional phrase attachment|pp attachment|saw (?:a|the) guide with binoculars/i,
+    cue:/介词短语|英语.{0,8}介词附着|prepositional phrases?|pp attachment|saw (?:a|the) guide with binoculars/i,
     why:['I saw a guide with binoculars. 望远镜在谁手里？','I saw a guide with binoculars. Who had the binoculars?'],
     controls:[pick('attach','接到哪儿','Attach to',[['动作','Action'],['名词','Noun']])],
     compare:['attach',0,1],art:['language/binoculars'],

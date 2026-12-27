@@ -50,7 +50,7 @@ export const curves:Collection={
     source:'Dickinson College · About inscribed angles',
   }),
   taylor:lab({
-    cue:/泰勒(?:级数|展开|多项式)|麦克劳林|taylor (?:series|polynomial|expansion)|maclaurin series/i,
+    cue:/泰勒(?:级数|公式|展开|多项式)|麦克劳林|taylor (?:series|polynomial|expansion|formula)|maclaurin series/i,
     title:['余弦的泰勒展开','Taylor series for cosine'],
     why:['在 0 附近贴得很准，离 0 远一点也一样准吗？','Will a good fit near zero work equally well far from zero?'],
     controls:[ctl('pairs','非常数项数 n','Maximum n',1,7,4,1,'',true),ctl('point','观察位置','Probe x',-3.2,3.2,2,.1,'rad')],

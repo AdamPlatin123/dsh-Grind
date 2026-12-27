@@ -59,7 +59,7 @@ export const models:Collection={
     source:'OpenStax · Laws of inheritance',
   }),
   population:lab({
-    cue:/种群增长|环境容纳量|逻辑斯蒂增长|逻辑斯谛增长|logistic growth|carrying capacity|population growth/i,
+    cue:/种群(?:数量|大小|规模|密度)?(?:增长|变化|增加|变动|曲线)|环境容纳量|逻辑斯蒂增长|逻辑斯谛增长|logistic growth|carrying capacity|population (?:size|growth|change)/i,
     title:['种群增长与环境容纳量','Logistic growth and carrying capacity'],
     why:['种群数量最大时，每年增加的数量也最大吗？','Is the population growing fastest when it is largest?'],
     controls:[ctl('start','初始数量','Initial count',5,120,20,5),ctl('limit','环境容纳量','Capacity',40,200,100,10),ctl('rate','内禀增长率','Intrinsic rate',.1,1,.5,.05,'/yr')],
@@ -114,7 +114,7 @@ export const models:Collection={
     source:'OpenStax · Adaptive evolution',
   }),
   division:lab({
-    cue:/有丝分裂|减数分裂|分裂时染色体|meiosis|mitosis|mitotic division/i,
+    cue:/细胞分裂|有丝分裂|减数分裂|分裂时染色体|meiosis|mitosis|mitotic division|cell division/i,
     title:['有丝分裂和减数分裂','Mitosis and meiosis'],
     why:['染色体复制以后，单个细胞里的染色体数就翻倍了吗？','Does DNA replication double the chromosome count per cell?'],
     controls:[ctl('pairs','同源染色体对数','Homologous pairs',1,2,1,1,'',true)],

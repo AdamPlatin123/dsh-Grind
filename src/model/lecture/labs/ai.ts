@@ -25,7 +25,7 @@ export function attend(p:Params,t:number){
 }
 export const models: Collection={
   descent:lab({
-    cue:/梯度下降|学习率.{0,6}(?:梯度|发散|收敛)|gradient descent|learning rate.{0,7}(?:diverge|overshoot)/i,
+    cue:/梯度下降|学习率|gradient descent|\blearning rates?\b/i,
     title:['梯度下降和学习率','Gradient descent'],
     why:['越过最低点就一定跑飞了吗？','Does crossing the minimum always mean divergence?'],
     controls:[ctl('rate','学习率','Learning rate',0,2.25,1.5,.05),ctl('start','起点 x','Initial x',-4,4,3,.1)],
@@ -48,7 +48,7 @@ export const models: Collection={
     source:'Dive into Deep Learning · Gradient descent',
   }),
   temperature:lab({
-    cue:/softmax|温度.{0,5}(?:采样|概率分布)|temperature scaling|logit.{0,5}概率/i,
+    cue:/\bsoftmax\b|温度.{0,5}概率分布|temperature scaling|logit.{0,5}概率/i,
     title:['softmax 的温度','Softmax temperature'],
     why:['调高温度，原来排第 1 的选项会换成另一个吗？','Does raising the temperature change which option has the largest probability?'],
     controls:[ctl('tau','目标温度','Target temperature',.2,5,2,.1),...['A','B','C'].map((v,i)=>ctl('logit'+v,'分数 '+v,'Logit '+v,-4,4,2-i,.1))],
@@ -64,7 +64,7 @@ export const models: Collection={
     source:'Stanford CS224N · Softmax temperature; Keras · temperature scaling',
   }),
   attention:lab({
-    cue:/注意力(?:机制|分数|权重|计算)|自注意力|缩放点积|点积注意力|(?:dot.product|self|transformer) attention|attention weights/i,
+    cue:/注意力(?:机制|分数|权重|计算)|自注意力|缩放点积|点积注意力|(?:dot.product|self|transformer)[ -]attention\b|\battention (?:mechanisms?|weights?|scores?)\b/i,
     title:['缩放点积注意力','Scaled dot-product attention'],
     why:['注意力权重最大的 token 会独占输出吗？','Does the token with the highest attention weight determine the entire output?'],
     controls:[ctl('query','查询 q','Query q',-3,3,1,.1),...['A','B','C'].map((v,i)=>ctl('key'+v,'键 '+v,'Key '+v,-3,3,i-1,.1)),ctl('last','C 的值','Value C',-6,8,0,.5)],

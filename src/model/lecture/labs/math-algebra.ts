@@ -46,7 +46,7 @@ export const algebra:Collection={
     source:'OpenStax · Systems of linear equations in three variables',
   }),
   eigen:lab({
-    cue:/特征向量|矩阵.{0,6}(?:拉伸|剪切|变换平面)|eigenvectors?|matrix shear/i,
+    cue:/特征(?:值|向量)|矩阵.{0,6}(?:拉伸|剪切|变换平面)|\beigen(?:values?|vectors?)\b|matrix shear/i,
     title:['矩阵变换与特征向量','Matrix action and eigenvectors'],
     why:['特征向量一定朝原来的方向吗？','Must an eigenvector keep pointing the same way?'],
     controls:[ctl('stretch','横向倍数','Horizontal factor',-2,2,-1.5,.1),ctl('shear','水平剪切','Shear',-1.5,1.5,.5,.1),ctl('direction','向量方向','Direction',-180,180,0,5,'°')],
@@ -62,7 +62,7 @@ export const algebra:Collection={
     source:'MIT · Introduction to Linear Algebra, 6.1',
   }),
   complex:lab({
-    cue:/复数(?:的)?乘法|复数相乘|复数.{0,5}旋转|complex (?:number )?multiplication|multiply complex/i,
+    cue:/复数(?:的?乘法|相乘)?|复平面|\bcomplex (?:numbers?|multiplication|plane)\b|multiply complex/i,
     title:['复数相乘与旋转','Complex multiplication'],
     why:['乘一个模为 1 的复数，点还会动吗？','Can a point move when you multiply by a number of modulus one?'],
     controls:[ctl('start','原幅角','Initial argument',-180,180,30,5,'°'),ctl('radius','原来的模','Input modulus',.1,2,1,.1),ctl('turn','乘数幅角','Multiplier angle',-180,180,90,5,'°'),ctl('factor','乘数的模','Multiplier modulus',.1,2,1,.1)],

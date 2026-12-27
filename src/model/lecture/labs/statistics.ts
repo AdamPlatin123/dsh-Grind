@@ -100,7 +100,7 @@ export const models:Collection={
     source:'OpenStax · Known population standard deviation',
   }),
   bayes:lab({
-    cue:/贝叶斯(?:定理|公式|法则|概率)|基率谬误|Bayes.{0,4}(?:theorem|rule)|base.rate fallacy/i,
+    cue:/贝叶斯|基率谬误|\bbayes\b|bayesian probability|base.rate fallacy/i,
     title:['贝叶斯公式与基率','Bayes rule and base rates'],
     why:['有章的卡片能认出 90%，被标记的卡片里就有 90% 真的有章吗？','If 90% of stamped cards are flagged, are 90% of flagged cards stamped?'],
     controls:[ctl('base','有章比例','Base rate',.1,90,1,.1,'%'),ctl('hit','有章时标记率','Hit rate',1,100,90,1,'%'),ctl('falseRate','无章时误报率','False alarm',0,100,10,1,'%')],
