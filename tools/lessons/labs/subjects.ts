@@ -1,5 +1,5 @@
 // node tools/lessons/labs/index.mjs
-import * as physics from './physics.js'
+import * as economics from './economics.js'
 import type { Pair,Example } from './cases.js'
-export const subject: Pair = physics.subject
-export const examples: Record<string, Example> = { ...physics.examples, }
+export const subject: Pair = economics.subject
+export const examples: Record<string, Example> = { ...economics.examples, }
