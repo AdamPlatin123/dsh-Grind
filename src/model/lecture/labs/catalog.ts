@@ -4,4 +4,5 @@ import { models as ai } from './ai.js'
 import { models as chemistry } from './chemistry.js'
 import { models as computer } from './computer.js'
 import { models as math } from './math.js'
-export const subjects: Collection = { ...ai, ...chemistry, ...computer, ...math, }
+import { models as statistics } from './statistics.js'
+export const subjects: Collection = { ...ai, ...chemistry, ...computer, ...math, ...statistics, }
