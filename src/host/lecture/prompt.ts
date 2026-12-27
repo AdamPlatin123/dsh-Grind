@@ -6,6 +6,7 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 import { stateSummary } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
+import { experimentsFor } from './physics.js'
 import { LECTURE_PROTOCOL } from './protocol.js'
 import type { LectureStore } from './store.js'
 
@@ -26,7 +27,7 @@ export function registerPrompt(
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view) : '' },
+    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view) + experimentsFor(view) : '' },
   })
   return () => { disposeContext(); disposeSection() }
 }

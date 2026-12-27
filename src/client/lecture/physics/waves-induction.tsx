@@ -48,8 +48,8 @@ export function Induction({ p, t, zh, compact }: SceneProps) {
     <text {...spot('lab-B', `${field} · ${rounded(now.field, 3)} mT`)} x={label} y={compact ? 36 : 28} textAnchor="middle" fill={blue} fontWeight={600}>{field}</text>
     {now.current !== 0 && <Stroke x={label} y={compact ? 68 : 255} w={zh ? 81 : 154} />}
     <text {...spot('lab-current', currentName)} x={label} y={compact ? 72 : 259} className="dt2-lab-bare" textAnchor="middle" fontWeight={600} fill={ink}>{flow}</text>
-    <text x={compact ? label : 83} y={compact ? 112 : 298} textAnchor="middle" fill={muted}>S = 100 cm²</text>
-    <text x={compact ? label : 219} y={compact ? 142 : 298} textAnchor="middle" fill={muted}>R = 10 Ω</text>
+    <text data-detail="" x={compact ? label : 83} y={compact ? 112 : 298} textAnchor="middle" fill={muted}>S = 100 cm²</text>
+    <text data-detail="" x={compact ? label : 219} y={compact ? 142 : 298} textAnchor="middle" fill={muted}>R = 10 Ω</text>
     {rows.map(({ key, label: title, y, max, color }) => {
       const name = key === 'flux' ? (zh ? '磁通量 Φ' : 'Magnetic flux Φ') : (zh ? '感应电动势 ε' : 'Induced EMF ε')
       const readout = `t = ${rounded(t, 3)} s, ${name} = ${rounded(now[key], 3)} ${key === 'flux' ? 'mWb' : 'mV'}`

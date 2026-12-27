@@ -1,0 +1,15 @@
+import type { Params, PhysicsSpec, Study } from '../physics/types.js'
+import type { Moment } from '../physics/moments.js'
+
+/** 线上的动作名沿用 physics 和 tune。目录只收随版本发布的确定性模型，不接收脚本或动态模块。 */
+export interface LessonLab {
+  cue: RegExp
+  spec: PhysicsSpec
+  study: Study
+  moments: (p: Params, end: number) => Moment[]
+  hint: [string, string]
+  given?: (p: Params, zh: boolean) => string
+  feedback?: (p: Params, t: number, zh: boolean) => string
+  art?: string[]
+}
+export type Collection = Record<string, LessonLab>

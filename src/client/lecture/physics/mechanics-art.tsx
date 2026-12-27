@@ -1,3 +1,4 @@
+import { Skin } from '../experiment/art.js'
 /** 所有器材共用纸、墨、两色笔。手画的小偏差只落在外观上，接触点、轴心和尺不动。 */
 import type { ComponentProps, ReactNode } from 'react'
 import { spot } from '../circle/spots.js'
@@ -75,6 +76,7 @@ function Wheel({ x, roll }: { x: number; roll: number }) {
     <circle r="7.6" fill={paper} />
     <path d="M0 -7V7M-6 -3.5L6 3.5M6 -3.5L-6 3.5" stroke={muted} strokeWidth="1.5" />
     <circle r="3.3" fill={ink} /><circle r="1.3" fill={paper} />
+    <Skin name="physics/wheel" x={-11} y={-11} w={22} h={22} />
   </g>
 }
 
@@ -94,7 +96,9 @@ export function Cart({ x, y, color, name, roll, size = 1 }: {
       <circle cx={dx} cy="-36" r="2.6" fill={ink} />
       <circle cx={dx} cy="-36.5" r="1" fill={paper} />
     </g>)}
-    <text className="dt2-lab-bare" textAnchor="middle" y="-30" fontWeight="700">{name}</text>
+    <Skin name="physics/cart" x={-43} y={-53} w={86} h={39}/>
+    <path d="M-39 -19H39" stroke={color} strokeWidth={3} />
+    <text className="dt2-lab-bare" style={{fill:'#162440',paintOrder:'stroke',stroke:'#bed6ff',strokeWidth:2}} textAnchor="middle" y="-29" fontWeight="700">{name}</text>
     <Wheel x={-22} roll={roll / size} /><Wheel x={22} roll={roll / size} />
   </g>
 }

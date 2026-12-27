@@ -77,9 +77,9 @@ function Pressure({ p, t, uid, zh, compact = false }: SceneProps): ReactNode {
         <Arrow x1={22 + gauge * 150 / dial * (compact ? .127 : .22)} y1={0} x2={22} y2={0} color={blue} width={2.7} />
       </g>)}
     </g>
-    <text {...probe} x={compact ? x - 10 : 239} y={compact ? 380 : 61} textAnchor="middle" fill={teal} fontWeight={600}>{depth.toFixed(2)} m</text>
+    <text data-detail="" {...probe} x={compact ? x - 10 : 239} y={compact ? 380 : 61} textAnchor="middle" fill={teal} fontWeight={600}>{depth.toFixed(2)} m</text>
     <g {...gaugeTag}><Gauge gauge={gauge} dial={dial} x={gx} y={gy} compact={compact} /></g>
-    <g {...gaugeTag} transform={`translate(${gx} ${compact ? 296 : 270})`} textAnchor="middle">
+    <g data-detail="" {...gaugeTag} transform={`translate(${gx} ${compact ? 296 : 270})`} textAnchor="middle">
       <Marker x={0} y={0} w={compact ? 132 : 193} />
       <text className="dt2-lab-bare" fontWeight={640} fontSize={21}>{!compact && (zh ? '表压 ' : 'Gauge ')}{gauge.toFixed(2)} kPa</text>
       {compact && <text y={-28} fill={muted}>{zh ? '表压' : 'Gauge pressure'}</text>}

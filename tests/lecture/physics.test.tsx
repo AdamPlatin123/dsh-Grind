@@ -6,7 +6,7 @@ import { foldBoard, focusBeat } from '../../src/client/lecture/fold.js'
 import { orderBeats } from '../../src/client/lecture/order.js'
 import { deskOf } from '../../src/client/lecture/desk.js'
 import { LECTURE_PROTOCOL } from '../../src/host/lecture/protocol.js'
-import { PHYSICS } from '../../src/host/lecture/physics.js'
+import { experimentsFor, modelLine } from '../../src/host/lecture/physics.js'
 import { toSpec } from '../../src/host/lecture/tool-spec.js'
 import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
@@ -16,7 +16,11 @@ import { modelFor, omittedModel } from '../../src/model/lecture/physics/choose.j
 import { ActionSchema, StepSchema } from '../../src/model/lecture/schema.js'
 import type { Lecture, PhysicsAction, Segment, Step } from '../../src/model/lecture/types.js'
 
-const steps: Step[] = PHYSICS.split('\n').filter((s) => s.trim().startsWith('{"say"')).map((s) => StepSchema.parse(JSON.parse(s)))
+const steps: Step[] = `
+  {"say":"把密度 600 千克每立方米、体积 1 升的木块按进水里。刚松手时它全部浸没，浮力是 9.8 牛。","do":{"type":"physics","id":"tank","model":"buoyancy","at":0,"focus":"lift"}}
+  {"say":"松手后看蓝箭头。木块一露出水面，排开的水变少，浮力就跟着减小。","do":{"type":"tune","target":"tank","at":0.25,"focus":"displaced"}}
+  {"say":"浮稳后排水体积是 0.6 升，浮力和重力都是 5.88 牛。","do":{"type":"tune","target":"tank","at":"end","focus":"balance"}}
+  {"say":"体积不变，换成密度 1400 千克每立方米的物块。它会沉到底，看看向上的力还多了哪一个。","do":{"type":"tune","target":"tank","focus":"support","params":[{"key":"density","value":1400}]}}`.split('\n').filter((s) => s.trim().startsWith('{"say"')).map((s) => StepSchema.parse(JSON.parse(s)))
 const at = '2026-12-25T00:00:00.000Z'
 const tank: PhysicsAction = { type: 'physics', model: 'buoyancy', id: 'tank' }
 const part: Segment = { v: 1, id: 's1', sessionId: 'x', seq: 1, kind: 'lesson', title: '水中的木块', createdAt: at, steps }
@@ -84,11 +88,24 @@ describe('实验从导师指令到白板', () => {
     expect(stopTime({ ...ball, at: 'melting', model: 'phase' }, { mass: 200, power: 1000 }, MODELS.phase!)).toBeCloseTo(41.8)
     expect(stopTime({ ...ball, at: 'melting', model: 'phase' }, { mass: 200, power: 500 }, MODELS.phase!)).toBeCloseTo(83.6)
   })
+  it('只给导师本题用得上的实验，插话优先，不泄露题干', () => {
+    const hint = (topic: string, question?: string) => experimentsFor({ lecture: { ...lecture, topic, question }, segments: [] })
+    for (const topic of ['工作压力', '需求弹性', '树', '背单词 buoyancy', '古代航海史']) expect(hint(topic)).toBe('')
+    const text = hint('浮力', '私有题干：热平衡呢？')
+    expect(text).not.toContain('私有题干')
+    expect(text).toContain('buoyancy (')
+    expect(text.indexOf('heat (')).toBeLessThan(text.indexOf('buoyancy ('))
+    expect(text).not.toContain('gas (')
+    expect(JSON.stringify(toSpec(ActionSchema))).not.toContain('"buoyancy"')
+    expect(ActionSchema.safeParse({ ...tank, model: 'constructor' }).success).toBe(false)
+  })
+
   it.each(Object.keys(MODELS))('%s 在工具里可见，两种语言、最小值、最大值和默认值都能画并算出读数', (name) => {
     const spec = MODELS[name]!
     const tool = JSON.stringify(toSpec(ActionSchema))
-    expect(tool).toContain(`"${name}"`)
-    expect(LECTURE_PROTOCOL).toContain(name + ' (')
+    expect(tool).not.toContain('["buoyancy","pressure"')
+    expect(LECTURE_PROTOCOL).not.toContain(name + ' (')
+    expect(modelLine(name)).toContain(name + ' (')
     const action = { ...tank, model: name }
     expect(ActionSchema.parse(action)).toEqual(action)
     const initialValues = settings(spec, action)

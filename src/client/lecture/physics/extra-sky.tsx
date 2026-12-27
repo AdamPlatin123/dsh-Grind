@@ -1,3 +1,4 @@
+import { Skin } from '../experiment/art.js'
 /** 圆轨道和光电效应。地球/轨道半径按比例，仪器与箭头只示意；光子的个数只表示相对通量。 */
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { emission, orbit } from '../../../model/lecture/physics/extra.js'
@@ -50,6 +51,7 @@ function Craft() {
     <path d="M-5 -2L3 -8M-2 2L6 -4M0 7v4" stroke={ochre} />
     <path d="M-7 12Q0 4 7 12Z" fill={paper} />
     <circle cy={15} r={1.4} fill={ink}/>
+    <Skin name="physics/satellite" x={-28} y={-5} w={56} h={10}/>
   </g>
 }
 
@@ -77,15 +79,15 @@ export function Satellite({ p, t, zh, compact, uid }: SceneProps) {
       <Drag cx={x} cy={y} control="time" label={zh ? '卫星运行时间' : 'Time in orbit'} value={(u, v) => ((turn - Math.atan2(v, u)) % turn) * period / turn} />
     </g>
     <g transform={compact ? 'translate(200 24)' : 'translate(473 56)'} textAnchor="middle">
-      <Mark x={0} y={0} width={195}>T = {periodText}</Mark>
-      <text y={compact ? 307 : 41} fill={muted}>r = {radius} km</text>
+      <g data-detail=""><Mark x={0} y={0} width={195}>T = {periodText}</Mark></g>
+      <text data-detail="" y={compact ? 307 : 41} fill={muted}>r = {radius} km</text>
       {[{ label: tangent, c: blue, value: `v = ${num(speed)} km/s` },
         { label: inward, c: warm, value: `a = ${num(a)} m/s²` }].map(({ label, c, value }, i) => {
         const dx = compact ? -98 + i * 196 : 0
         const dy = compact ? 342 : 93 + i * 68
         return <g key={label} transform={`translate(${dx} ${dy})`} fill={c} fontWeight={600}>
           <text fontSize={compact ? 16 : 18}>{label}</text>
-          {!compact && <text y={26} fill={ink} fontSize={18}>{value}</text>}
+          {!compact && <text data-detail="" y={26} fill={ink} fontSize={18}>{value}</text>}
         </g>
       })}
       <text fontSize={16} y={compact ? 369 : 231} fill={muted}>{zh ? '箭头只标方向，图随轨道缩放' : 'Directions only · view fits orbit'}</text>
@@ -155,12 +157,12 @@ export function Photons({ p, t, zh, compact }: SceneProps) {
       {many(7,i => <path key={i} d={`M${step * i} 0v5`} stroke={muted} strokeWidth={1.2} />)}
       <g {...spot('lab-photon', `${zh ? '光子能量' : 'Photon energy'} E = ${beam} eV`)}>
         <path d={`M0 -8H${step * photon}`} stroke={blue} strokeWidth={9} strokeLinecap="butt" />
-        <text x={compact ? 0 : step * 3.2} y={compact ? -17 : -37} textAnchor={compact ? 'start' : 'middle'} fill={blue} fontWeight={600}>E = {beam} eV</text>
+        <text x={compact ? 0 : step * 3.2} y={compact ? -17 : -37} textAnchor={compact ? 'start' : 'middle'} fill={blue} fontWeight={600}>E<tspan data-detail=""> = {beam} eV</tspan></text>
       </g>
       <g {...spot('lab-work', `${zh ? '逸出功' : 'Work function'} W = ${work} eV`)}>
         <path d={`M${step * work} -17v35`} stroke={warm} strokeWidth={2.5}/>
         <circle cx={step * work} cy={18} r={5.5} fill={warm} stroke={paper} strokeWidth={1.4}/>
-        <text x={compact ? step * 6.3 : step * 3.2} y={compact ? 42 : 52} textAnchor={compact ? 'end' : 'middle'} fill={warm} fontWeight={600}>W = {work} eV</text>
+        <text x={compact ? step * 6.3 : step * 3.2} y={compact ? 42 : 52} textAnchor={compact ? 'end' : 'middle'} fill={warm} fontWeight={600}>W<tspan data-detail=""> = {work} eV</tspan></text>
       </g>
       <Drag cx={step * work} cy={18} control="work" value={x => x / step}/>
       <text y={compact ? 65 : 123} x={compact ? 171 : step * 3.2} textAnchor="middle" fill={muted}>{zh ? '运动示意' : 'Schematic motion'}</text>

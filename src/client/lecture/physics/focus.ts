@@ -1,8 +1,19 @@
+import { quantities } from '../../../model/lecture/physics/guide.js'
+import { studies, modelOf } from '../../../model/lecture/physics/registry.js'
 import type { PhysicsAction } from '../../../model/lecture/types.js'
+
+const preferred: Record<string, number> = { pressure:1, orbit:2, pendulum:1, magnetic:2, wave:2, lever:2, pulley:2, force:2, photoelectric:2, induction:1, circular:1, field:1 }
 
 /** 优先采用导师明确指定的量。没有 focus 的老讲稿按本句选，不从后文借读数。 */
 export function focusOf(action: PhysicsAction, said: string): string | undefined {
   if (action.focus) return action.focus
+  const keys = quantities[action.model] ?? modelOf(action.model)?.focuses
+  if (keys && !['buoyancy','projectile','spring'].includes(action.model)) {
+    const spec = modelOf(action.model)!
+    const p = Object.fromEntries(spec.controls.map(c=>[c.key,c.initial]))
+    const i = spec.sample(p,0,true).metrics.findIndex(m=>said.includes(m.label)||said.toLowerCase().includes(m.en.toLowerCase()))
+    return keys[i] ?? keys[preferred[action.model] ?? 0]
+  }
   switch (action.model) {
     case 'buoyancy':
       if (/平衡|托住|浮稳|(?:浮力|重力).{0,10}(相等|等于|一样|抵消)|balanc|equal|at rest/i.test(said)) return 'balance'
@@ -26,6 +37,10 @@ export function focusOf(action: PhysicsAction, said: string): string | undefined
 }
 
 export function markPrompt(model: string, zh: boolean, timed: boolean, fast = false) {
+  const q = studies[model]?.forecast
+  if (q && studies[model]?.directMark) return zh ? { label:q.label, hint:`在图上标出${q.label}。` } : { label:q.en, hint:`Mark your prediction on the picture. ${q.en}.` }
+  if (q) return zh ? { label: q.label, hint: `在尺上标出你猜的${q.label}。` }
+    : { label: q.en, hint: `Mark your prediction on the scale. ${q.en}.` }
   if (fast) return zh ? { label: '速率最大的位置', hint: '把虚线框拖到你认为木块跑得最快的地方。' }
     : { label: 'Position of maximum speed', hint: 'Mark where the block moves fastest.' }
   switch (model) {
@@ -43,6 +58,10 @@ export function markPrompt(model: string, zh: boolean, timed: boolean, fast = fa
 
 /** 暂收讲义时仍把这道题的给定条件留在图旁。 */
 export function givens(name: string, p: Record<string, number>, zh: boolean, timed: boolean): string {
+  const spec = modelOf(name)
+  if (spec && studies[name]?.forecast) return spec.controls.map(c => `${zh?c.label:c.en} ${p[c.key]} ${c.unit}`.trim()).join(' · ')
+    + (name==='heat' ? zh ? ' · 冷水 200 g' : ' · Cold water 200 g' : '')
+    + (name==='collision' ? zh ? ' · 乙车静止' : ' · B at rest' : '')
   if (name === 'buoyancy') {
     const conditions = zh
       ? `物块高 10 cm，密度 ${p.density} kg/m³。${p.fluid === 1000 ? '水' : '液体'}的密度是 ${p.fluid} kg/m³。`

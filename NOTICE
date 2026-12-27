@@ -31,6 +31,11 @@ share adaptations under the same terms.
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 Full text / 完整条款: licenses/CC-BY-NC-SA-4.0.txt
 
+实验器材图由 Grind 用生图工具单独制作，沿用上面的项目插画许可。
+源图与接点说明在 src/client/lecture/art/，按学科分发到 lib/lab-art/。
+Grind generated the equipment illustrations separately. They use the
+artwork license above. Subject-specific files are in lib/lab-art/.
+
 课堂中另外选取的外部图片按各自的署名、来源和许可使用。
 Third-party pictures chosen during a lesson retain their own credits and terms.
 

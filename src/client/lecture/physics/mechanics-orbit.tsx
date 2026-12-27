@@ -36,7 +36,7 @@ function Cycle({ t, period, limit, series, compact, uid }: {
         <Drag control="time" cx={x} cy={Y(now)} value={xx => (xx - left) / width * period} />
       </g>
     })}
-    {!compact && <text x={X(.5)} y="293" textAnchor="middle">T = {num(period)} s</text>}
+    {!compact && <text data-detail="" x={X(.5)} y="293" textAnchor="middle">T = {num(period)} s</text>}
   </g>
 }
 
@@ -47,8 +47,8 @@ export function Pendulum({ p, t, zh, compact = false, uid }: SceneProps) {
   const values = Array.from({ length: 65 }, (_, i) => pendulumAt(p, i * period / 64).angle)
   const extent = num(limit * 180 / PI), x = X(theta), y = Y(theta)
   return <g>
-    <text x={compact ? 23 : 19} y="33">L = {num(length)} m</text>
-    <text {...spot('mv-angle', `θ = ${num(angle)}°`)} x={compact ? 375 : 308} y="33" textAnchor="end" style={{ fill: blue }}>θ = {num(angle)}°</text>
+    <text data-detail="" x={compact ? 23 : 19} y="33">L = {num(length)} m</text>
+    <text data-detail="" {...spot('mv-angle', `θ = ${num(angle)}°`)} x={compact ? 375 : 308} y="33" textAnchor="end" style={{ fill: blue }}>θ = {num(angle)}°</text>
     <g transform={`translate(${ox} ${oy})`}>
       <path d="M-55 -27L54 -26V-13H-55Z" fill={wash} stroke={ink} strokeWidth="1.9" />
       {many(13, i => <path key={i} d={`M${-52 + 8 * i} -15l7 -10`} stroke={muted} strokeWidth="1.25"/>)}
@@ -87,7 +87,7 @@ export function Circular({ p, t, zh, uid, compact = false }: SceneProps) {
   const dx = vx * len / v, dy = -vy * len / v
   const inward = min(46, radius * .74)
   return <g>
-    <text x="17" y="29">r = {num(r)} m</text>
+    <text data-detail="" x="17" y="29">r = {num(r)} m</text>
     <circle {...spot('mv-path', `r = ${r} m, T = ${num(period)} s`, 'line')} cx={ox} cy={oy} r={radius} fill={wash} fillOpacity=".52" stroke={muted} strokeWidth="1.8" strokeDasharray="5 5" />
     <circle cx={ox} cy={oy} r={radius} transform={`translate(0 ${2 * oy}) scale(1 -1)`} pathLength="1"
       fill="none" stroke={blue} strokeWidth="2.3" strokeDasharray={`${min(t / period, 1)} 1`} />

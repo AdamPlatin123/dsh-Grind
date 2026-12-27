@@ -3,7 +3,7 @@ export const labels={
  sound:['声音传过去时，空气也跟着走吗？','左右拖红点回看，密部经过时，红点走了多远？','Does the air travel with the sound?','Drag the red dot to scrub. How far does it move as a compression passes?'],
  interference:['两列波叠在一起，能变成一条直线吗？','振幅相等时，左右拖波 2，试着让合波变成一条直线。','Can two waves add up to a flat line?','With equal amplitudes, drag wave 2 sideways until the sum is flat.'],
  lens:['旗子靠近透镜时，像往哪儿走？','把小旗拖到焦点 F 两侧各停一次。留意像是正的还是倒的。','Where does the image go as the flag moves closer?','Drag the flag past F. Is the image upright or inverted on either side?'],
- buoyancy:['物块露出水面时，浮力怎么变？','沿着木块的轨迹往回拖。它露出水面时，哪支箭头开始变短？','How does buoyancy change as the block emerges?','Drag the block along its path. Which arrow shrinks as the block emerges?'],
+ buoyancy:['物块露出水面时，浮力怎么变？','把木块往水里按，松手。它露出水面时，哪支箭头开始变短？','How does buoyancy change as the block emerges?','Push the block under water and let go. Which arrow shrinks as the block emerges?'],
  pressure:['探头下沉 1 m，压强增加多少？','把探头从 2 m 拖到 3 m，再从 3 m 拖到 4 m，比较两次表压的变化。','How much does pressure rise per metre?','Drag the probe from 2 to 3 m, then from 3 to 4 m. Compare the two changes in gauge pressure.'],
  heat:['两杯水最后会停在几度？','上下拖动温度计旁的蓝色三角，松手后看两边的水温怎么变。','What temperature will the two samples reach?','Drag a blue triangle to set the starting temperature. Release it and watch both readings.'],
  phase:['一直在加热，温度怎么停住了？','让曲线停在第一段水平线上。冰和水的总质量没变，变的是哪一部分？','Why does the temperature stop rising?','Pause on the first plateau. The total mass stays the same. What is changing inside the beaker?'],

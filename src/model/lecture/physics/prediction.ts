@@ -1,7 +1,7 @@
 import type { PhysicsAction, Locale } from '../types.js'
 import { buoyancyAt, tank } from './fluids.js'
 import { projectileAt, springAt } from './mechanics.js'
-import { checkModel, decimal, modelOf, settings, stopTime } from './registry.js'
+import { checkModel, decimal, modelOf, studies, settings, stopTime } from './registry.js'
 import type { Params } from './types.js'
 
 /** 只记录物理坐标。尺寸、像素、学生第一次打开白板的设备不参与比较。 */
@@ -18,6 +18,8 @@ export function landingScale(p: Params): Scale {
 }
 
 export function scaleOf(name: string, p: Params): Scale | undefined {
+  const q = studies[name]?.forecast
+  if (q) return { ...q.scale(p), unit: q.unit }
   switch (name) {
     case 'buoyancy': return { min: -Math.round((tank.bottom - tank.height / 2) * 100), max: tank.height * 50, start: p.centre ?? -tank.start * 100, step: 0.05, unit: 'cm' }
     case 'spring': return { min: -1, max: 1, start: p.amplitude!, step: 0.01, unit: 'm' }
@@ -28,7 +30,7 @@ export function scaleOf(name: string, p: Params): Scale | undefined {
 
 export function checkPrediction(action: PhysicsAction): string | null {
   const spec = modelOf(action.model)
-  if (!spec?.predictAt) return 'guess is available on buoyancy, projectile and spring only. Omit guess here'
+  if (!spec?.predictAt) return 'This demonstration does not take a position. Omit guess here'
   if (checkModel(action).length) return null // 参数问题由 checkModel 说明，不带着错误值求解。
   const p = settings(spec, action)
   if (action.model === 'buoyancy') {
@@ -60,6 +62,8 @@ export function predictionFits(action: PhysicsAction, values: readonly number[])
 
 /** y 从水面起算，向上为正。用语言描述方向，避免负的「水深」。 */
 export function positionText(model: string, value: number, zh: boolean, fluid = 1000): string {
+  const forecast = studies[model]?.forecast
+  if (forecast) return `${decimal(value, 3)} ${forecast.unit}`.trim()
   if (model !== 'buoyancy') return `${decimal(value, 3)} m`
   const surface = fluid === 1000 ? '水面' : '液面'
   if (Math.abs(value) < 1e-9) return zh ? surface + '处' : 'at the surface'
@@ -95,6 +99,18 @@ export function comparePosition(action: PhysicsAction, values: readonly number[]
   const p = settings(spec, action), t = stopTime(action, p, spec)
   const water = action.model === 'buoyancy', ball = action.model === 'projectile'
   const timed = action.at === 5 || action.at === 'five'
+  const forecast = studies[action.model]?.forecast
+  if (forecast) {
+    const result = forecast.read(p,t), unit = forecast.unit
+    const gap = (Math.round(result*1000)-Math.round(values[0]!*1000))/1000
+    const close = Math.abs(gap) <= forecast.scale(p).step/2 + 1e-9
+    const actual = positionText(action.model, result, zh)
+    const size = `${decimal(Math.abs(gap),3)} ${unit}`.trim()
+    const delta = gap === 0 ? zh ? '与你的标记重合。' : 'Right on your mark.'
+      : zh ? `比你标的${gap>0?'大':'小'} ${size}。` : `${size} ${gap>0?'above':'below'} your mark.`
+    const because = close ? '' : forecast.explain(p,t,zh)
+    return { close, text: zh ? `${forecast.label}是 ${actual}，${delta}${because}` : `${forecast.en} · ${actual}. ${delta} ${because}`.trim() }
+  }
   const arrived = water ? -100 * buoyancyAt(p, t).depth : ball ? projectileAt(p, t).x : springAt(p, t).x
   // 先用尺上能读到的精度，再相减。显示相同的两个数不报微小误差。
   const factor = water ? 100 : 1000

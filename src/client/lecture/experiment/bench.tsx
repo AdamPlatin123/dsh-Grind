@@ -8,6 +8,7 @@ import { tex } from '../../ui/tex.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Icon } from '../../ui/icons.js'
 import { spot } from '../circle/spots.js'
+import { ForecastScale } from './scale.js'
 import { Position } from './position.js'
 import type { Comparison } from './position.js'
 import { Hand, onScale, snapToScale } from '../physics/drag.js'
@@ -108,7 +109,9 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const extent = (parameters: Params) => Math.max(spec.duration(parameters), pair ? spec.duration(pair) : 0)
   const localEnd = Math.max(spec.duration(p), legacyTime && initial === p ? clock : 0)
   const duration = Math.max(localEnd, pair ? spec.duration(pair) : 0)
-  const now = Math.min(t, localEnd)
+  // 周期实验仍共用绝对时钟。某一组先走完一圈时，按自己的周期继续。
+  const timeFor = (end: number) => spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
+  const now = timeFor(localEnd)
   const { metrics, formula, note } = spec.sample(p, now, zh)
   const title = zh ? spec.title : spec.en
   const stops = stopsFor(name, p, localEnd)
@@ -187,7 +190,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     // 真正放慢同一只钟，任意一帧都可以暂停或圈出来。终点按原值精确停住。
     change({ p, t, goal: cue.t, running: true })
   }
-  const timeLabel = spec.illustrative ? (zh ? '示意进度' : 'Illustration progress') : (zh ? '实验时间' : 'Experiment time')
+  const timeLabel = study?.frame ? (zh?'演示进度':'Progress') : spec.illustrative ? (zh ? '示意进度' : 'Illustration progress') : (zh ? '实验时间' : 'Experiment time')
   const play = () => {
     if (moving) { stop(t); return }
     if (!running && lessMotion()) { seek(t >= duration ? 0 : stops.filter(s => s.t > t + 1e-10).sort((a,b) => a.t - b.t)[0]?.t ?? duration); return }
@@ -215,10 +218,23 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const lines = study?.traces
   const graph = !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
   const focusOn = exploring ? undefined : topic === 'trace' ? lines?.[0]?.key : topic
+  const only = study?.oneReading && !exploring && !comparing && !graph
+    ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
+  const notice = zh ? study?.sketch : study?.sketchEn
   const twin = pair && !study?.overlay
-  const tight = compact || !!twin
+  const stacked = twin && compact && study?.oneReading
+  const tight = !stacked && (compact || !!twin)
+  const groupLabel = (setup: Params, group: 'A' | 'B') => {
+    const at = timeFor(spec.duration(setup))
+    const values = spec.sample(setup,at,zh).metrics
+    const n = Math.max(0,spec.focuses?.indexOf(topic ?? '') ?? 0)
+    const value = values[n]!
+    const focus = `${zh ? value.label : value.en} ${reading(value)} ${value.value==='—'?'':value.unit}`
+    const title = `${group}　${captionFor(setup)}`
+    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,title+' · '+focus)}>{title}<b>{focus}</b></div>
+  }
   const picture = (setup: Params, reference: boolean) => {
-    const stamp = reference ? Math.min(spec.duration(setup), t) : now
+    const stamp = reference ? timeFor(spec.duration(setup)) : now
     return <svg viewBox={tight ? '0 0 400 400' : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={reference ? captionFor(setup) : caption}
       fill="var(--lab-ink)" strokeLinecap="round" strokeLinejoin="round" fontSize={18}
       {...spot(reference ? 'lab-saved' : 'lab-view', reference ? 'A · ' + captionFor(setup) : caption, 'weak')}>
@@ -231,7 +247,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </svg>
   }
   return <section className="dt2-lab" data-model={name} aria-label={title} data-following={following || undefined}
-    data-prediction={comparing?.marker.phase} data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
+    data-quiet={study?.oneReading && !exploring || undefined} data-prediction={comparing?.marker.phase} data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
     onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
     <header>
       <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
@@ -242,18 +258,26 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
         }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>}
     </header>
     {comparing && <div className="dt2-lab-givens">{withUnits(conditions(name, initial, zh, legacyTime && comparison?.marker.timed === true))}</div>}
-    {pair && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
+    {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
       <span {...spot('lab-ref', 'A · ' + captionFor(pair))}>A　{captionFor(pair)}</span>
       <span {...spot('lab-variant', 'B · ' + captionFor(p))}>B　{captionFor(p)}</span>
     </div>}
-    <div className="dt2-lab-stage" ref={frame} data-twin={twin || undefined}>
+    <div className="dt2-lab-stage" ref={frame} data-twin={twin || undefined} data-stack={stacked || undefined}>
       {pair && study?.overlay && <svg aria-hidden="true" className="dt2-lab-saved-data"
         data-trial={JSON.stringify({ values: spec.controls.map(c => pair[c.key]), time: Math.min(spec.duration(pair), t) })} />}
+      {stacked && groupLabel(pair,'A')}
       {twin && picture(pair, true)}
+      {stacked && groupLabel(p,'B')}
       {picture(p, false)}
     </div>
     <div className="dt2-lab-below">
+    {only && <div className="dt2-lab-current" {...spot('lab-current', `${zh ? only.label : only.en} ${reading(only)} ${only.unit}`)}>
+      {zh ? only.label : only.en}　<b>{reading(only)} {only.value !== '—' && only.unit}</b>
+    </div>}
+    {notice && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}
     {!exploring && graph && <TracePlot p={p} t={now} end={localEnd} tick={tick} compact={compact} lines={lines} labelAt={labelAt} zh={zh} />}
+    {comparing && study?.forecast && !study.directMark && <ForecastScale marker={comparing.marker} compact={compact} zh={zh}
+      answer={comparing.marker.phase === 'done' ? study.forecast.read(p,now) : 0} />}
     {comparing ? <div className="dt2-lab-compare">{comparing.panel}</div> :
     <div className="dt2-lab-tools" hidden={!exploring}>
       <div id={`${uid}-lines`}>{exploring && graph && <TracePlot p={p} t={now} end={localEnd} tick={labelAt(now)} compact={compact} lines={lines} labelAt={labelAt} zh={zh} />}</div>

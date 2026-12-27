@@ -81,7 +81,7 @@ export function Lens({ p, t, zh, compact }: SceneProps) {
     <path d={`M${x0} ${floor - 7}v14m0 -7H${center - gap}M${center + gap} ${floor}H${cx}m0 -7v14`} stroke={muted} strokeWidth={1.4} fill="none" />
     {ruler < 134 && <path d={`M${x0} ${floor}H${cx}`} stroke={muted} strokeWidth={1.4} />}
     <Stroke x={center} y={labelY + 1} w={103} />
-    <text {...spot('lab-measure', objectName)} className="dt2-lab-bare" x={center} y={labelY + 6} textAnchor="middle" fontStyle="italic" fill={ink}>u = {u} cm</text>
+    <text {...spot('lab-measure', objectName)} className="dt2-lab-bare" x={center} y={labelY + 6} textAnchor="middle" fontStyle="italic" fill={ink}>{zh?'物距':'u'}<tspan data-detail=""> = {u} cm</tspan></text>
     <path transform={`translate(${x0} ${y + 14})`} d="M-15 0h30 M-10 -4L-16 0L-10 4 M10 -4L16 0L10 4" stroke={warm} strokeWidth={2} fill="none" />
     <Drag cx={x0} cy={y - h / 2} r={Math.max(27, h / 2 + 6)} control="distance" value={(px) => 50 - (px - 48) / step} />
   </g>

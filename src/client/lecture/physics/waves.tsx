@@ -83,7 +83,7 @@ function Transverse({ p, t, zh, compact, still }: SceneProps) {
     <g transform={`translate(${start} ${base})`} stroke={muted} strokeWidth={1.4} fill="none">
       <path {...spot('lab-wave-span', wavelength, 'line')} d={`M0 -7V5 M0 0 L${measure / 2 - middleGap} -.7 M${measure / 2 + middleGap} -.7 L${measure} 0 m0 -7 v12`} />
     </g>
-    <text {...spot('lab-wavelength', wavelength)} x={labelX} y={base + (compact ? 28 : 5)} fill={ink} textAnchor="middle" fontStyle="italic">λ = {rounded(lambda)} m</text>
+    <text data-detail="" {...spot('lab-wavelength', wavelength)} x={labelX} y={base + (compact ? 28 : 5)} fill={ink} textAnchor="middle" fontStyle="italic">λ = {rounded(lambda)} m</text>
     <g fill="none" opacity={fade((crest - dx) / 20) * fade((1 - fraction) * 6)}>
       <path d={curve(dx - old, old * 2, (s) => middle - lift * amplitude * Math.cos(turn * (s - 0.5) * 2 * old / measure))} stroke={muted} strokeWidth={5} opacity={0.25} />
       <circle {...(crest - dx > 18 && fraction < 0.95 && spot('lab-ghost', zh ? '绳结在波峰时的旧位置' : 'Previous crest at the knot', 'weak'))} cx={dx} cy={peak} r={9} stroke={warm} strokeWidth={2} opacity={0.46} strokeDasharray="3 3" />
@@ -210,8 +210,8 @@ function Interference({ p, t, zh, compact }: SceneProps) {
       return <g key={i}>
         {i !== 0 && <text x={58} y={y - step / 2 + 6} fill={muted} fontSize={24} textAnchor="middle">{i === 1 ? '+' : '='}</text>}
         <text x={58} y={y - 6} textAnchor="middle" fill={color} fontWeight={600}>{label}</text>
-        {i === 2 && <Stroke x={58} y={y + 16} w={77} />}
-        <text {...spot(`lab-value-${i}`, probeName)} x={58} y={y + 19} textAnchor="middle" className="dt2-lab-bare" fill={ink}>{Math.abs(value) < 0.005 ? '0.00' : value.toFixed(2)} cm</text>
+        {i === 2 && <g data-detail=""><Stroke x={58} y={y + 16} w={77} /></g>}
+        <text data-detail="" {...spot(`lab-value-${i}`, probeName)} x={58} y={y + 19} textAnchor="middle" className="dt2-lab-bare" fill={ink}>{Math.abs(value) < 0.005 ? '0.00' : value.toFixed(2)} cm</text>
         <line x1={left} x2={left + w} y1={y} y2={y} stroke={muted} strokeDasharray="6 6" strokeWidth={1.2} />
         <path {...spot(`lab-wave-${i}`, label, 'line')} d={curve(left, w, (s) => height(s * 8))} fill="none" stroke={color} strokeWidth={i === 2 ? 4.5 : 3.2} />
         <line x1={probe} x2={probe} y1={y} y2={height(2)} stroke={warm} strokeWidth={4} />
@@ -223,7 +223,7 @@ function Interference({ p, t, zh, compact }: SceneProps) {
       <Drag cx={slide} cy={0} r={radius} control="phase" value={phaseAt}
         label={zh ? '波 2 的相位差' : 'Phase offset of wave 2'} />
     </g>
-    <text x={probe} y={23} textAnchor="middle" fill={warm}>x = 2 m</text>
+    <text data-detail="" x={probe} y={23} textAnchor="middle" fill={warm}>x = 2 m</text>
   </g>
 }
 

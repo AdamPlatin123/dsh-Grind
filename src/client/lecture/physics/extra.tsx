@@ -35,24 +35,24 @@ function Force({ p, t, zh, compact }: SceneProps) {
     <Rail left={14} y={y} right={w - 14} />
     <path d={`M${start} ${y + 13}v13H${at}V${y + 13}`} fill="none" stroke={muted} strokeWidth={1.3}/>
     <circle cx={at} cy={y + 26} r={3.6} fill={blue}/>
-    <text x={w / 2} y={y + 52} textAnchor="middle">x = {num(x)} m</text>
+    <text data-detail="" x={w / 2} y={y + 52} textAnchor="middle">x = {num(x)} m</text>
     {a > 0 && <Drag cx={at} cy={mid} r={32} control="time" value={xx => Math.sqrt(2 * Math.max(0, xx - start) * max / (stop - start) / a)} />}
     <g transform={compact ? 'translate(200 285)' : 'translate(485 161)'}>
       <path d="M-86 0H86M0 -78V78" stroke={line} strokeDasharray="4 6" strokeWidth={1.2} />
       {[-1, 1].map(s => <g key={s}>
         <Arrow x1={0} x2={0} y1={0} y2={s * normal * unit} color={muted} width={3}/>
-        <text x={10} y={s * (compact ? 71 : 100)} fill={muted} fontSize={17}>{s < 0 ? 'N' : 'G'} = {num(normal)} N</text>
+        <text x={10} y={s * (compact ? 71 : 100)} fill={muted} fontSize={17}>{s < 0 ? 'N' : 'G'}<tspan data-detail=""> = {num(normal)} N</tspan></text>
       </g>)}
       <g {...spot('lab-friction', `${zh ? '摩擦力' : 'Friction'} ${num(friction)} N`)}>
         <Arrow x1={0} x2={-friction * unit} y1={0} y2={0} color={warm} width={4.8}/>
-        <text x={-76} y={-16} textAnchor="middle" fill={warm} fontWeight={600}>f = {num(friction)} N</text>
+        <text x={-76} y={-16} textAnchor="middle" fill={warm} fontWeight={600}>f<tspan data-detail=""> = {num(friction)} N</tspan></text>
       </g>
       <Arrow x1={0} x2={applied * unit} y1={0} y2={0} color={blue} width={4.8}/>
-      <text x={76} y={-16} textAnchor="middle" fill={blue} fontWeight={600}>F = {applied} N</text>
+      <text x={76} y={-16} textAnchor="middle" fill={blue} fontWeight={600}>F<tspan data-detail=""> = {applied} N</tspan></text>
       <circle r={3.7} fill={ink}/>
       <Drag cx={applied * unit} cy={0} control="force" value={xx => xx / unit}/>
     </g>
-    {!compact && <text x={w / 2} y={290} textAnchor="middle" fill={muted}>m = {p.mass} kg</text>}
+    {!compact && <text data-detail="" x={w / 2} y={290} textAnchor="middle" fill={muted}>m = {p.mass} kg</text>}
   </g>
 }
 
@@ -98,7 +98,7 @@ function Lever({ p, t, zh, compact }: SceneProps) {
         return <g key={i}>
           <path d={`M${dx} ${dy - 12}V${h - 4}M0 ${h - 4}V-14M${dx} ${h}H0`}
             stroke={muted} fill="none" strokeWidth={1.2}/>
-          <text x={labelAt} y={h - 7} textAnchor="middle" fontSize={compact ? 17 : 18} fill={muted}>{num(Math.abs(dx) / step)} m</text>
+          <text data-detail="" x={labelAt} y={h - 7} textAnchor="middle" fontSize={compact ? 17 : 18} fill={muted}>{num(Math.abs(dx) / step)} m</text>
           <g transform={`translate(${dx} ${dy})`} {...spot(`lab-weight-${i}`, `${m} kg, ${num(Math.abs(dx) / step)} m`)}>
             <circle cx={2} cy={3} r={15} opacity=".24" fill={ink} />
             <circle r={15} fill={paper} stroke={ink} strokeWidth={2} />
@@ -106,16 +106,16 @@ function Lever({ p, t, zh, compact }: SceneProps) {
             <path d="M-9 -5Q-6 -11 1 -10" stroke="#fff" opacity=".8" strokeWidth={2} fill="none"/>
             <circle r={4.2} fill={paper} stroke={ink} strokeWidth={1.4}/>
             <Arrow x1={0} x2={0} y1={15} y2={15 + m * perKg} color={color} width={3.6}/>
-            <text x={labelLeft ? -12 : 12} y={39} textAnchor={labelLeft ? 'end' : 'start'} fill={color} fontWeight={600}>{m} kg</text>
+            <text data-detail="" x={labelLeft ? -12 : 12} y={39} textAnchor={labelLeft ? 'end' : 'start'} fill={color} fontWeight={600}>{m} kg</text>
           </g>
         </g>
       })}
       <Drag cx={L * a} cy={L * b} r={27} control="arm" at="release" value={xx => -xx / step}/>
     </g>
     <g transform={`translate(${w / 2} ${compact ? 365 : 303})`} fontSize={compact ? 19 : 20} fontWeight={600}>
-      <text x={-23} textAnchor="end" fill={blue}>{num(left)} N·m</text>
-      <text textAnchor="middle">{Math.abs(left - right) < 1e-8 ? '=' : left > right ? '>' : '<'}</text>
-      <text x={23} fill={warm}>{num(right)} N·m</text>
+      <text data-detail="" x={-23} textAnchor="end" fill={blue}>{num(left)} N·m</text>
+      <text data-detail="" textAnchor="middle">{Math.abs(left - right) < 1e-8 ? '=' : left > right ? '>' : '<'}</text>
+      <text data-detail="" x={23} fill={warm}>{num(right)} N·m</text>
     </g>
   </g>
 }

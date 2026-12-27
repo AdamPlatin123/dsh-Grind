@@ -6,6 +6,7 @@ import { TurnBar, TurnNote, useTrying } from '../views/guess.js'
 import type { Turn } from '../views/guess.js'
 
 interface Axis {
+  unit: string
   min: number
   max: number
   start: number

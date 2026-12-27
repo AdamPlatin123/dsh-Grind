@@ -38,7 +38,7 @@ export function Heat({ p, t, zh, compact = false, uid }: SceneProps): ReactNode 
   const gap = (Number(s.left.toFixed(2)) - Number(s.right.toFixed(2))).toFixed(2)
   const equilibrium = Number(gap) === 0
   return <g>
-    <g {...spot('lab-gap', `ΔT ≈ ${gap} °C`)} transform={`translate(${w / 2} 31)`} textAnchor="middle">
+    <g data-detail="" {...spot('lab-gap', `ΔT ≈ ${gap} °C`)} transform={`translate(${w / 2} 31)`} textAnchor="middle">
       <Marker x={0} y={0} w={145} />
       <text className="dt2-lab-bare" fontSize={22} fontWeight={630}>ΔT ≈ {gap} °C</text>
     </g>
@@ -69,11 +69,11 @@ export function Heat({ p, t, zh, compact = false, uid }: SceneProps): ReactNode 
       const y = base - start * scale
       return <g key={i}>
         <g {...bulb}><Thermometer x={x} base={base} scale={scale} temp={temp} start={start} side={dir} /></g>
-        <text {...initial} x={x + dir * 4} y={31} fontSize={compact ? 16 : 18} fill={blue} textAnchor="middle">{zh ? '初温' : 'Start'} {start} °C</text>
+        <text data-detail="" {...initial} x={x + dir * 4} y={31} fontSize={compact ? 16 : 18} fill={blue} textAnchor="middle">{zh ? '初温' : 'Start'} {start} °C</text>
         <path {...initial} transform={`translate(${x} ${y}) scale(${dir} 1)`} d="M-9 0L-28-11V11Z" fill={blue} stroke={paper} strokeWidth={2} />
         <Drag cx={x - dir * 13} cy={y} r={30} control={control} label={name} at="release" value={(_, py) => (base - py) / scale} />
-        <text {...bulb} x={center} y={compact ? top - 48 : top + 62} textAnchor="middle" fontSize={compact ? 21 : 24} fontWeight={630}>{temp.toFixed(2)} °C</text>
-        <text {...bulb} x={center} y={compact ? bottom + 45 : top + 31} textAnchor="middle" fill={muted}>{mass} g</text>
+        <text data-detail="" {...bulb} x={center} y={compact ? top - 48 : top + 62} textAnchor="middle" fontSize={compact ? 21 : 24} fontWeight={630}>{temp.toFixed(2)} °C</text>
+        <text data-detail="" {...bulb} x={center} y={compact ? bottom + 45 : top + 31} textAnchor="middle" fill={muted}>{mass} g</text>
       </g>
     })}
     {!compact && <text x={mid} y={314} fontSize={17} fill={muted} textAnchor="middle">{zh ? '导热隔板' : 'Conducting wall'}</text>}
@@ -129,14 +129,14 @@ export function Gas({ p, t, compact = false, zh }: SceneProps): ReactNode {
     <path d={`M39 ${top}l-9-5v10Z`} fill={warm} />
     <text x={20} y={base - 8 * step - 19} textAnchor="middle" fill={muted}>L</text>
     <g transform={compact ? 'translate(310 88)' : 'translate(150 309)'} textAnchor="middle">
-      <text y={compact ? -18 : 0} fill={muted}>{compact ? '0.20 mol' : `0.20 mol · ${s.temperature} K · ${s.volume} L`}</text>
-      {compact && <><text y={10} fontWeight={600}>{s.temperature} K</text><text y={39} fontWeight={600} fill={blue}>{s.volume} L</text></>}
+      <text data-detail="" y={compact ? -18 : 0} fill={muted}>{compact ? '0.20 mol' : `0.20 mol · ${s.temperature} K · ${s.volume} L`}</text>
+      {compact && <><text data-detail="" y={10} fontWeight={600}>{s.temperature} K</text><text data-detail="" y={39} fontWeight={600} fill={blue}>{s.volume} L</text></>}
     </g>
 
     <text x={compact ? 70 : 341} y={compact ? 208 : 45} textAnchor="middle">p / kPa</text>
     <g transform={`translate(${compact ? 280 : 508} ${compact ? 208 : 45})`} textAnchor="middle">
       <Marker x={0} y={0} w={zh ? 165 : 198} />
-      <text className="dt2-lab-bare" fontWeight={600}>{zh ? '等温线' : 'Isotherm'} · {s.absolute.toFixed(2)} kPa</text>
+      <text className="dt2-lab-bare" fontWeight={600}>{zh ? '等温线' : 'Isotherm'}<tspan data-detail=""> · {s.absolute.toFixed(2)} kPa</tspan></text>
     </g>
     <path d={`M${x(3) - 12} ${y(340)}V${y(0)}H${x(8) + 12}`} stroke={ink} strokeWidth={2} fill="none" />
     {[0, 100, 200, 300].map(v => <g key={v}>
@@ -226,8 +226,8 @@ export function Phase({ p, t, zh, compact = false, uid }: SceneProps): ReactNode
     <g transform={compact ? 'translate(287 68)' : 'translate(116 31)'} textAnchor="middle">
       <Marker x={0} y={0} w={zh ? stage.length * 22 + 10 : stage.length * 11 + 10} />
       <text {...mark} className="dt2-lab-bare" fontSize={21} fontWeight={640}>{stage}</text>
-      {compact && <text y={31} fontSize={21} fill={blue}>{s.temperature.toFixed(1)} °C</text>}
-      <text {...sample} y={compact ? 64 : 271} fill={muted}>
+      {compact && <text data-detail="" y={31} fontSize={21} fill={blue}>{s.temperature.toFixed(1)} °C</text>}
+      <text data-detail="" {...sample} y={compact ? 64 : 271} fill={muted}>
         {steam ? (zh ? '已汽化 ' : 'Vapour ') + s.vapour.toFixed(1)
           : s.stage === 'water' ? (zh ? '水 ' : 'Water ') + s.liquid.toFixed(1) : (zh ? '冰 ' : 'Ice ') + s.ice.toFixed(1)} g
       </text>

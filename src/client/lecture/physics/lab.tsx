@@ -19,13 +19,18 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useLocale } from '../text.js'
 import { useProgress } from '../views/progress.js'
+import { scenes } from '../labs/catalog.js'
+import { subjects } from '../../../model/lecture/labs/catalog.js'
+import { useStart } from './before.js'
 import { FluidsScene } from './fluids.js'
 import { MechanicsScene } from './mechanics.js'
 import { WavesScene } from './waves.js'
 import { ExtraScene } from './extra.js'
 
 export function LabScene(props: SceneProps): ReactNode {
-  const Scene = Object.hasOwn(fluids, props.name) ? FluidsScene : Object.hasOwn(mechanics, props.name) ? MechanicsScene : Object.hasOwn(waves, props.name) ? WavesScene : ExtraScene
+  const start = useStart(props)
+  if (start) return start
+  const Scene = scenes[props.name] ?? (Object.hasOwn(fluids, props.name) ? FluidsScene : Object.hasOwn(mechanics, props.name) ? MechanicsScene : Object.hasOwn(waves, props.name) ? WavesScene : ExtraScene)
   return <Scene {...props} />
 }
 
@@ -68,8 +73,10 @@ const first: Record<string, string> = {
 }
 
 export function Experiment(props: ExperimentProps) {
-  const { name } = props, study = studies[name]
+  const { name } = props, study = studies[name], lab = subjects[name]
   return <Bench {...props} Scene={LabScene} study={study} primary={study?.primary ?? first[name] ?? props.spec.controls[0]!.key}
-    stopsFor={moments} observation={observation} hint={handleHint} legacyTime={name === 'buoyancy'} steppingWave={name === 'wave'}
-    conditions={givens} />
+    stopsFor={moments}
+    observation={lab ? (_,p,t,__metrics,__running,zh)=>lab.feedback?.(p,t,zh) ?? lab.hint[zh?0:1] : observation}
+    hint={lab ? (_name,_p,zh)=>lab.hint[zh?0:1] : handleHint} legacyTime={name === 'buoyancy'} steppingWave={name === 'wave'}
+    conditions={lab?.given ? (_,p,zh)=>lab.given!(p,zh) : givens} />
 }

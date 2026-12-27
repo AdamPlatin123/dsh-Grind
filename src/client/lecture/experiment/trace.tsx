@@ -29,7 +29,10 @@ export function TracePlot({ p, t, end, lines, zh, tick, compact, labelAt }: Prop
     <path d={`M${px} 3V${base}`} stroke="var(--lab-muted)" strokeWidth="1.1" strokeDasharray="3 3" />
     {lines.map((row, i) => {
       const color = `var(--lab-${row.tone})`, name = zh ? row.label : row.en
-      const { points, lo, hi } = samples[i]!
+      const { points } = samples[i]!
+      // 同一个单位用同一把纵尺，温度相等时两边的点才落在各自行的同一高度。
+      const related = samples.filter((_,j)=>lines[j]?.unit===row.unit)
+      const lo = Math.min(...related.map(s=>s.lo)), hi = Math.max(...related.map(s=>s.hi))
       const value = row.read(p, t)
       const bottom = i * height + height - 9
       const Y = (v: number) => bottom - (height - 18) * (v - lo) / (hi - lo || 1)
@@ -49,7 +52,7 @@ export function TracePlot({ p, t, end, lines, zh, tick, compact, labelAt }: Prop
         </g>
       </g>
     })}
-    <text x={3} y={base+16} fill="var(--lab-muted)">{tick}</text>
+    {t>0 && t<end && <text x={3} y={base+16} fill="var(--lab-muted)">{tick}</text>}
     <text x={l} y={base+16} fill="var(--lab-muted)">0</text>
     <text x={r} y={base+16} textAnchor="end" fill="var(--lab-muted)">{labelAt(end)}</text>
   </svg>

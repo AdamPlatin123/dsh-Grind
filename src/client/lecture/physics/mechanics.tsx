@@ -253,7 +253,7 @@ function Collision({ p, t, zh, compact = false, uid }: SceneProps) {
     <Mark x={compact ? 86 : 108} y={33} width={zh ? 78 : 139}>
       {t < hit ? (zh ? '碰撞前' : 'Before impact') : (zh ? '碰撞后' : 'After impact')}
     </Mark>
-    <text x={w - 20} y="33" textAnchor="end">{zh ? '碰撞时刻' : 'Impact at'} {num(hit)} s</text>
+    <text data-detail="" x={w - 20} y="33" textAnchor="end">{zh ? '碰撞时刻' : 'Impact at'} {num(hit)} s</text>
     <Rail right={w - 15} y={rail} />
     <path {...spot('mv-impact', `${zh ? '碰撞时刻' : 'Impact'} t = ${num(hit)} s`, 'line')} d={`M${contact} 53V${rail + 18}`} stroke={muted} strokeDasharray="4 5" strokeWidth="1.6" />
     <path d={`M${contact - 5} ${rail + 20}l5 -8 5 8Z`} fill={warm} />
@@ -265,9 +265,9 @@ function Collision({ p, t, zh, compact = false, uid }: SceneProps) {
     </g>
     <Vector id="mv-v1" name={`v₁ = ${num(v1)} m/s`} x1={a} y1={rail - 70} x2={a + 28 * v1 / u} y2={rail - 70} width={3.8} color={blue} />
     <Vector id="mv-v2" name={`v₂ = ${num(v2)} m/s`} x1={b} y1={rail - 94} x2={b + 28 * v2 / u} y2={rail - 94} width={3.8} color={teal} />
-    <text {...spot('mv-v1-label', `v₁ = ${num(v1)} m/s`)} x={max(51, min(a, (a + b) / 2 - 53))} y={rail + 46} textAnchor="middle" style={{ fill: blue }}>{num(v1)} m/s</text>
-    <text {...spot('mv-v2-label', `v₂ = ${num(v2)} m/s`)} x={min(w - 51, max(b, (a + b) / 2 + 53))} y={rail + 46} textAnchor="middle" style={{ fill: teal }}>{num(v2)} m/s</text>
-    <Energy {...{ kinetic, total: initial, collision: true, zh, compact, uid }} />
+    <text data-detail="" {...spot('mv-v1-label', `v₁ = ${num(v1)} m/s`)} x={max(51, min(a, (a + b) / 2 - 53))} y={rail + 46} textAnchor="middle" style={{ fill: blue }}>{num(v1)} m/s</text>
+    <text data-detail="" {...spot('mv-v2-label', `v₂ = ${num(v2)} m/s`)} x={min(w - 51, max(b, (a + b) / 2 + 53))} y={rail + 46} textAnchor="middle" style={{ fill: teal }}>{num(v2)} m/s</text>
+    <g data-detail=""><Energy {...{ kinetic, total: initial, collision: true, zh, compact, uid }} /></g>
     {t <= hit && <Drag cx={a} cy={rail - 23} control="time" r={31} value={xx => min(hit, hit + (xx - contact + half) / (scale * u))} />}
     {t >= hit && <Drag cx={b} cy={rail - 23} control="time" r={31} value={xx => max(hit, hit + (xx - contact - half) / (scale * v2))} />}
   </g>

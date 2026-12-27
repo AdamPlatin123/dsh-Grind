@@ -1,3 +1,4 @@
+import { studies } from '../../src/model/lecture/physics/study.js'
 import { moments } from '../../src/model/lecture/physics/moments.js'
 import { describe, expect, it } from 'vitest'
 import { coulomb, imageOf, induction, knotPhase, longitudinal, orbit, superpose, transverse, waves } from '../../src/model/lecture/physics/waves.js'
@@ -138,4 +139,18 @@ describe('电场与磁场', () => {
     expect(orbit(p, 1e-5)).toMatchObject({ radius: null, period: null, force: 0, x: 0, y: 2 })
     expect(waves.magnetic!.duration(p)).toBeCloseTo(2e-5, 9)
   })
+})
+
+it('声波同看 1 m 处的红点、图线、回执，密部经过后 ¼ 周期到最右端', () => {
+  for (const frequency of [250, 343, 500, 748.35]) {
+    const p = {frequency, amplitude:17}
+    const stops = moments('sound',p,3/frequency)
+    expect(stops.map(m=>m.key)).toEqual(['dense','right','cycle'])
+    stops.forEach(({t},i)=>{
+      const v=longitudinal(p,t).shift(1)
+      expect(v).toBeCloseTo(i===1?17:0,8)
+      expect(studies.sound!.traces![0]!.read(p,t)).toBe(v)
+      expect(waves.sound!.sample(p,t,true).metrics.at(-1)!.value).toBe(v)
+    })
+  }
 })

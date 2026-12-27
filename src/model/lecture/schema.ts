@@ -1,5 +1,5 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
-import { MODELS } from './physics/registry.js'
+import { modelOf } from './physics/registry.js'
 import { z } from 'zod'
 import { PART_ID } from '../book/article.js'
 import { BOOK_ID, MAX_PAGES } from '../book/types.js'
@@ -96,7 +96,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('clip'), id: Id, book: z.string().regex(BOOK_ID, 'must be the id of a material in [Course State]').optional(), part: z.string().regex(PART_ID, 'must be the id of a figure, table or formula in [Course State], such as "f1", "t2" or "e3"').optional(), page: z.number().int().min(1).max(MAX_PAGES).optional(), from: z.string().trim().min(1).max(160).optional(), to: z.string().trim().min(1).max(160).optional(), label: z.string().trim().max(80).optional(), cuts: Cuts.optional() }),
   z.strictObject({ type: z.literal('molecule'), id: Id, formula: z.enum(['H2O', 'CO2', 'H2S', 'SO2', 'NO2', 'O3']), show: Show.optional(), label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('circuit'), id: Id, wiring: Wire, volts: Volts, ohms: z.array(z.number().min(1).max(100)).min(1).max(3), out: Out.optional(), label: Label.optional(), guess: Invite.optional() }),
-  z.strictObject({ type: z.literal('physics'), id: Id, model: z.enum(Object.keys(MODELS)), guess: Invite.optional(), ...Experiment }),
+  z.strictObject({ type: z.literal('physics'), id: Id, model: Id.refine(k => !!modelOf(k), 'Choose a demonstration available for this topic'), guess: Invite.optional(), ...Experiment }),
   z.strictObject({ type: z.literal('tune'), target: Id, ...Experiment }),
   z.strictObject({ type: z.literal('ray'), id: Id, from: Stuff, to: Stuff, angle: Angle, label: Label.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('adjust'), target: Id, show: Show.optional(), wiring: Wire.optional(), volts: Volts.optional(), out: Out.optional(), angle: Angle.optional(), from: Stuff.optional(), to: Stuff.optional() }),

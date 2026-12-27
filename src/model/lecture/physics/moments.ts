@@ -1,14 +1,34 @@
-import { phaseAt } from './fluids.js'
+import { subjects } from '../labs/catalog.js'
+import { phaseAt, heatAt } from './fluids.js'
 import { collisionAt, motionAt, projectileAt } from './mechanics.js'
-import { knotPhase } from './waves.js'
+import { knotPhase, longitudinal } from './waves.js'
 import type { Params } from './types.js'
 
 /** 教师和学生都能精确停到同一帧；条件改变后重新求时间。 */
 export interface Moment { key: string; zh: string; en: string; t: number }
 export function moments(name: string, p: Params, end: number): Moment[] {
+  if (Object.hasOwn(subjects,name)) return subjects[name]!.moments(p,end)
   const when = (key: string, zh: string, en: string, t: number): Moment => ({ key, zh, en, t })
   const release = when('release', '松手', 'Release', 0)
   switch (name) {
+    case 'pressure': return [when('surface','液面','Surface',0),when('half','一半深度','Half depth',end/2),when('target','目标深度','Target depth',end)]
+    case 'heat': return [when('half','温差减半','Half difference',Math.log(2)*heatAt(p,0).tau),when('equilibrium','接近平衡','Near equilibrium',end)]
+    case 'force': return [when('start','开始推','Start',0),when('one','1 s','1 s',1),when('end','3 s','3 s',end)]
+    case 'incline': case 'pulley': return [release,when('half','经过一半时间','Half the time',end/2),when('end','结束','End',end)]
+    case 'lever': return [release,when('end','看倾斜方向','After release',end)]
+    case 'orbit': case 'circular': case 'magnetic': return name === 'magnetic' && !p.field
+      ? [when('end','直行 4 m','After 4 m',end)]
+      : [when('quarter','¼ 圈','¼ turn',end/4),when('half','半圈','Half turn',end/2),when('cycle','绕一圈','One turn',end)]
+    case 'sound': {
+      const period = 1/p.frequency!
+      const at = (1/longitudinal(p,0).wavelength % 1) * period
+      return [when('dense','红点在密部中心','Compression at 1 m',at),
+        when('right','红点最靠右','Rightmost',at+period/4),when('cycle','经过 1 周期','One cycle later',at+period)]
+    }
+    case 'interference': {
+      const period = 2
+      return [when('quarter','¼ 周期','¼ cycle',period/4),when('half','½ 周期','½ cycle',period/2),when('cycle','1 周期','One cycle',period)]
+    }
     case 'wave': {
       // x = 2 m 处质点到达波峰，之后波峰右移，质点原地上下振动。
       const f = p.frequency!
@@ -31,7 +51,7 @@ export function moments(name: string, p: Params, end: number): Moment[] {
     }
     case 'motion': {
       const { turn } = motionAt(p, 0)
-      return turn > 0 && turn < end ? [when('turn', '换向瞬间', 'Reversal', turn)] : []
+      return [...(turn > 0 && turn < end ? [when('turn', '换向瞬间', 'Reversal', turn)] : []), when('end','6 s','6 s',end)]
     }
     case 'spring': return [release, when('equilibrium', '经过平衡位置', 'Equilibrium', end / 4), when('compressed', '最大压缩', 'Compressed', end / 2)]
     case 'pendulum': return [release, when('bottom', '最低点', 'Lowest point', end / 4), when('opposite', '另一端', 'Far side', end / 2)]

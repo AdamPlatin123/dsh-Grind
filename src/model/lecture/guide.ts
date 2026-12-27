@@ -224,7 +224,7 @@ export function stateSummary(view: LectureView, next = nextHint(view)): string {
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,
-    ...(hint && !labs.size ? [`For this topic, check whether the working physics model "${hint}" fits and use it as you explain the first physical change.`] : []),
+    ...(hint && !labs.size ? [`For this topic, use the working physics model "${hint}" only if it makes the crucial step easier to see. A standard board action may suffice.`] : []),
     `Learner background: ${lecture.background ?? 'not given'}`,
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
     ...cardLines(view),

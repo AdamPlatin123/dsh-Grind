@@ -1,4 +1,6 @@
 import type { PhysicsAction, TuneAction } from '../types.js'
+import { subjects } from '../labs/catalog.js'
+import { quantities } from './guide.js'
 import { studies } from './study.js'
 export { studies }
 import { keyOf } from './controls.js'
@@ -10,8 +12,10 @@ import { extra } from './extra.js'
 import type { Metric, Params, PhysicsSpec } from './types.js'
 
 /** 一份模型同时供工具检查、导师读数、课堂和离线回放用。只接收表中的名字和有限数值。 */
-export const MODELS: Readonly<Record<string, PhysicsSpec>> = { ...fluids, ...mechanics, ...waves, ...extra }
-export const modelOf = (name: string): PhysicsSpec | undefined => Object.hasOwn(MODELS, name) ? MODELS[name] : undefined
+const physical = { ...fluids, ...mechanics, ...waves, ...extra }
+export const MODELS: Readonly<Record<string, PhysicsSpec>> = Object.fromEntries(Object.entries(physical)
+  .map(([name, spec]) => [name, quantities[name] ? { ...spec, focuses: quantities[name] } : spec]))
+export const modelOf = (name: string): PhysicsSpec | undefined => Object.hasOwn(MODELS, name) ? MODELS[name] : Object.hasOwn(subjects, name) ? subjects[name]?.spec : undefined
 export const settings = (spec: PhysicsSpec, action: PhysicsAction): Params =>
   Object.fromEntries(spec.controls.map(({ key, initial }) => [key, action.params?.find((entry) => keyOf(entry.key) === key)?.value ?? initial]))
 
@@ -32,7 +36,7 @@ export function stopTime(action: PhysicsAction, p: Params, spec: PhysicsSpec): n
 
 export function checkModel(action: PhysicsAction, change?: TuneAction): string[] {
   const spec = modelOf(action.model)
-  if (!spec) return [`unknown physics model, use one of ${Object.keys(MODELS).join(', ')}`]
+  if (!spec) return ['Unknown model. Use a name from this lesson’s demonstrations or a standard board action.']
   if (change && !change.params?.length && change.at === undefined && !change.focus) return ['tune needs params, focus or an instant in seconds (at)']
   const problems: string[] = []
   const focus = (change ?? action).focus
@@ -46,6 +50,8 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
     if (!control) problems.push(`${action.model} has no ${key}. Use ${spec.controls.map((one) => one.key).join(', ')}`)
     else if (!Number.isFinite(value) || value < control.min || value > control.max) {
       problems.push(`${key} must be ${control.min} to ${control.max} ${control.unit}. Keep the question's values. If outside the model, work them out on the board separately`)
+    } else if (control.count && !Number.isInteger(value)) {
+      problems.push(`${key} is a count. Use an integer; do not round the learner’s data`)
     } else if (valid.has(key)) problems.push(`give ${key} just once`)
     valid.add(key)
   }

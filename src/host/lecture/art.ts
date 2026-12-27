@@ -1,9 +1,15 @@
 /** 只查本版白板附带的物件。请求参数永远不拼成路径。 */
+import { subjects } from '../../model/lecture/labs/catalog.js'
 import { readFile } from 'node:fs/promises'
 
 const files: Record<string, string[]> = {
+  ...Object.fromEntries(Object.entries(subjects).map(([k,v])=>[k,v.art ?? []])),
   buoyancy: ['physics/block', 'physics/mass'],
   spring: ['physics/block'],
+  collision: ['physics/cart', 'physics/wheel'],
+  motion: ['physics/cart', 'physics/wheel'],
+  pulley: ['physics/wheel'],
+  orbit: ['physics/satellite'],
 }
 const assets = new Map(Object.values(files).flat().map(file => [file, new URL(`../../lab-art/${file}.webp`, import.meta.url)]))
 export async function artUrl(name: string): Promise<string | undefined> {

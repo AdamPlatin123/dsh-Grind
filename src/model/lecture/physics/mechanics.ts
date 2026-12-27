@@ -138,7 +138,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
     },
   },
   motion: {
-    title: '匀变速直线运动', en: 'Constant acceleration',
+    predictAt: 'end', title: '匀变速直线运动', en: 'Constant acceleration',
     controls: [control('speed', '初速度', 'Initial velocity', -6, 6, 0.5, -4, 'm/s'), control('acceleration', '加速度', 'Acceleration', -3, 3, 0.25, 2, 'm/s²')],
     duration: () => 6,
     sample(p, t, zh) {
@@ -173,7 +173,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
     },
   },
   collision: {
-    title: '一维碰撞', en: 'One-dimensional collision',
+    predictAt: 'after', title: '一维碰撞', en: 'One-dimensional collision',
     controls: [control('mass1', '甲车质量', 'Mass A', 0.05, 20, 0.25, 1, 'kg'), control('mass2', '乙车质量', 'Mass B', 0.05, 20, 0.25, 1.5, 'kg'),
       control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, '')],
     duration: (p) => collisionAt(p, 0).hit * 2, speed: 0.5,

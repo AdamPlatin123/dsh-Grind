@@ -7,6 +7,8 @@ export interface Control {
   min: number
   max: number
   step: number
+  /** 只有离散个数（如样本量）才限制整数。连续量不受滑块步长约束。 */
+  count?: boolean
   initial: number
   unit: string
 }
@@ -63,7 +65,20 @@ export interface Trace {
   /** 离散实验保留每一步，不能把两个状态之间的直线当成结果。 */
   steps?: boolean
 }
+export interface Forecast {
+  label: string
+  en: string
+  unit: string
+  scale: (p: Params) => { min: number; max: number; step: number; start: number }
+  read: (p: Params, t: number) => number
+  explain: (p: Params, t: number, zh: boolean) => string
+}
 export interface Study {
+  forecast?: Forecast
+  directMark?: boolean
+  oneReading?: boolean
+  sketch?: string
+  sketchEn?: string
   why: string
   whyEn: string
   /** 只放仓库里的 TeX，不把学习者或模型写的文本当公式。 */

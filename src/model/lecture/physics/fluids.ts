@@ -194,7 +194,7 @@ export function phaseAt(p: Params, t: number) {
 
 export const fluids: Record<string, PhysicsSpec> = {
   phase: {
-    title: '冰的熔化与水的沸腾', en: 'Melting and boiling',
+    predictAt: 'melting', title: '冰的熔化与水的沸腾', en: 'Melting and boiling',
     controls: [
       { key: 'mass', label: '冰的质量', en: 'Ice mass', min: 100, max: 500, step: 50, initial: 200, unit: 'g' },
       { key: 'power', label: '加热功率', en: 'Heating power', min: 200, max: 2000, step: 100, initial: 1000, unit: 'W' },
@@ -244,7 +244,7 @@ export const fluids: Record<string, PhysicsSpec> = {
     },
   },
   pressure: {
-    title: '液体压强', en: 'Hydrostatic pressure',
+    predictAt: 'target', title: '液体压强', en: 'Hydrostatic pressure',
     controls: [
       { key: 'depth', label: '目标深度', en: 'Target depth', min: 0, max: 10, step: 0.5, initial: 3, unit: 'm' },
       fluidControl(), gControl,
@@ -265,7 +265,7 @@ export const fluids: Record<string, PhysicsSpec> = {
     },
   },
   heat: {
-    title: '热传递与热平衡', en: 'Thermal equilibrium',
+    predictAt: 'equilibrium', title: '热传递与热平衡', en: 'Thermal equilibrium',
     controls: [
       { key: 'hot', label: '热水初温', en: 'Hot start', min: 50, max: 95, step: 5, initial: 80, unit: '°C' },
       { key: 'cold', label: '冷水初温', en: 'Cold start', min: 5, max: 45, step: 5, initial: 20, unit: '°C' },

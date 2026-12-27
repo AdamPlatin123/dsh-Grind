@@ -1,3 +1,4 @@
+import { Skin } from '../experiment/art.js'
 import { inclineAt, pulleyAt, RAMP_LENGTH } from '../../../model/lecture/physics/mechanics.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { spot } from '../circle/spots.js'
@@ -23,7 +24,7 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
     <Mark x={compact ? 60 : 92} y={compact ? 29 : 34} width={zh ? 62 : 88}>
       {still ? (zh ? '静止' : 'At rest') : (zh ? '下滑' : 'Sliding')}
     </Mark>
-    <text x={compact ? 382 : 311} y={compact ? 29 : 34} textAnchor="end">{num(x)} / {RAMP_LENGTH} m</text>
+    <text data-detail="" x={compact ? 382 : 311} y={compact ? 29 : 34} textAnchor="end">{num(x)} / {RAMP_LENGTH} m</text>
     <Rail left={start - 14} right={end + 11} y={base} />
     <path d={`M${start} ${top}L${end} ${base}H${start}Z`} fill={wash} stroke={ink} strokeWidth="2.2" />
     {many(15, i => {
@@ -34,7 +35,7 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
     <path {...spot('mv-ramp', `θ = ${num(theta * 180 / PI)}°, μ = ${p.friction ?? .25}`, 'line')} d={`M${start} ${top}L${end} ${base}`} stroke={ink} strokeWidth="3.4" />
     <path d={`M${end} ${base}h-45A45 45 0 0 1 ${end - 45 * c} ${base - 45 * s}Z`} fill={amber} stroke={ochre} strokeWidth="1.5" />
     <path d={`M${end - 27} ${base - 6}l29 -18 14 -1`} fill="none" stroke={ochre} strokeWidth="1.6" />
-    <text {...spot('mv-angle', `θ = ${num(theta * 180 / PI)}°`)} x={end + 19} y={base - 19} style={{ fill: ochre }}>{num(theta * 180 / PI)}°</text>
+    <text data-detail="" {...spot('mv-angle', `θ = ${num(theta * 180 / PI)}°`)} x={end + 19} y={base - 19} style={{ fill: ochre }}>{num(theta * 180 / PI)}°</text>
     <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · s = ${num(x)} m, a = ${num(a)} m/s²`)} transform={`translate(${bx} ${by}) rotate(${theta * 180 / PI})`}>
       <ellipse cy="-1" rx={margin + 2} ry="3" fill={ink} opacity=".14" />
       <Block size={margin / 42} />
@@ -71,6 +72,7 @@ function Drum({ turn, size }: { turn: number; size: number }) {
       {many(6, i => <g key={i} transform={`rotate(${60 * i})`}>
         <path d="M-3 0L-2 -29H2L3 0Z" fill={line} stroke={muted} strokeWidth="1.3" />
       </g>)}
+      <Skin name="physics/wheel" x={-37} y={-37} w={74} h={74} />
       <circle cy="-26" r="4.4" fill={warm} stroke={paper} strokeWidth="1.6"/>
     </g>
     <path d="M-5 -44H5L8 -1A8 8 0 0 1 -8 0Z" stroke={ink} fill={paper} strokeWidth="1.8" />
@@ -115,14 +117,14 @@ export function Pulley({ p, t, zh, compact }: SceneProps) {
         <g {...spot(`mv-${name}`, info)} transform={`translate(${cx} ${y})`}><Weight {...{ name, color }} /></g>
         <Vector id={`mv-travel-${name}`} name={info} x1={guide} y1={zero + 26} x2={guide} y2={y + 26} color={color} width={3.2} />
         <text x={compact ? ox + dx * 121 : ox + dx * 73} y={compact ? 92 : 302} textAnchor="middle" style={{ fill: color }}>
-          {name} {x === 0 ? '' : y > zero ? '↓' : '↑'} {num(Math.abs(x))} m
+          {name} {x === 0 ? '' : y > zero ? '↓' : '↑'} <tspan data-detail="">{num(Math.abs(x))} m</tspan>
         </text>
         <Vector id={`mv-tension-${name}`} name={`${name} · T = ${num(tension)} N`} x1={fx} y1={centre} x2={fx} y2={up} color={teal} width={3.5} />
         <Vector id={`mv-weight-${name}`} name={`m${sub}g = ${num(weight)} N`} x1={fx} y1={centre} x2={fx} y2={down} color={warm} width={3.5} />
         <circle cx={fx} cy={centre} r="3.5" fill={ink} />
-        <text {...spot(`mv-tension-tag-${name}`, `${name} · T = ${num(tension)} N`)} x={fx} y={up - 10} textAnchor="middle" style={{ fill: teal }}>T = {num(tension)}{compact ? ' N' : ''}</text>
-        <text {...spot(`mv-weight-tag-${name}`, `m${sub}g = ${num(weight)} N`)} x={fx} y={down + 21} textAnchor="middle" style={{ fill: warm }}>m{sub}g = {num(weight)}{compact ? ' N' : ''}</text>
-        <text x={fx} y={compact ? 390 : 302} textAnchor="middle" style={{ fill: color }}>{name} · m{sub} = {mass} kg</text>
+        <text {...spot(`mv-tension-tag-${name}`, `${name} · T = ${num(tension)} N`)} x={fx} y={up - 10} textAnchor="middle" style={{ fill: teal }}>T<tspan data-detail=""> = {num(tension)}{compact ? ' N' : ''}</tspan></text>
+        <text {...spot(`mv-weight-tag-${name}`, `m${sub}g = ${num(weight)} N`)} x={fx} y={down + 21} textAnchor="middle" style={{ fill: warm }}>m{sub}g<tspan data-detail=""> = {num(weight)}{compact ? ' N' : ''}</tspan></text>
+        <text data-detail="" x={fx} y={compact ? 390 : 302} textAnchor="middle" style={{ fill: color }}>{name} · m{sub} = {mass} kg</text>
         {a !== 0 && <Drag cx={cx} cy={y + 26} r={26} control="time" value={(_, yy) => sqrt(max(0, -2 * dx * (yy - zero - 26) / (unit * a)))} />}
       </g>
     })}

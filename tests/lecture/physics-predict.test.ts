@@ -61,14 +61,14 @@ describe('三次先猜再讲使用真实的讲稿检查和同一组数', () => {
       expect(verdictText(a, [real], 'en')).toContain('right on your mark')
     }
   })
-  it('只收三种模型的目标时刻；不适用的邀请可摘掉，模型和条件留下', () => {
+  it('检查预测的目标时刻；不适用的邀请可摘掉，模型和条件留下', () => {
     expect(checkPrediction({ ...spring, at: 'equilibrium' })).toContain('compressed')
     expect(checkPrediction({ ...ball, at: 1 })).toContain('landing')
     expect(checkPrediction({ ...tank, at: 0.25 })).toContain('end')
     expect(checkPrediction({ ...ball, params: [{ key: 'speed', value: 0 }, { key: 'height', value: 0 }] })).toContain('motion')
     const steps = [...sample('spring').steps.slice(0, 1), { say: '看物体的位置。', do: { ...tank, model: 'pendulum', params: [{ key: 'length', value: 1.3 }] } }]
     const input = { steps, kind: 'lesson' as const, checkTex, onBoard: new Map() }
-    expect(checkSteps(input).some(i => i.message.includes('buoyancy'))).toBe(true)
+    expect(checkSteps(input).some(i => i.message.includes('Omit guess'))).toBe(true)
     expect(salvage(input).steps.at(-1)?.do).toMatchObject({ ...steps[1]!.do, guess: undefined })
     expect(checkModel({ ...tank, focus: 'vx' })).not.toEqual([])
     expect(checkModel(tank, { type: 'tune', target: tank.id, focus: 'weight' })).toEqual([])

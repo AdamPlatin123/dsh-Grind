@@ -42,7 +42,7 @@ export function emission(p: Params) {
 
 export const extra: Record<string, PhysicsSpec> = {
   force: {
-    title: '水平推力与摩擦力', en: 'Force & friction',
+    predictAt: 'end', title: '水平推力与摩擦力', en: 'Force & friction',
     controls: [
       { key: 'force', label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' },
       { key: 'mass', label: '质量', en: 'Mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' },

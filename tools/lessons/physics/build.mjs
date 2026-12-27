@@ -7,7 +7,8 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 const out = process.argv[2]
-const review = process.argv.includes('--samples')
+const lab = process.argv.includes('--lab')
+const review = lab || process.argv.includes('--samples')
 if (!out) throw new Error('请指定输出目录')
 const root = resolve(import.meta.dirname, '../../..')
 const require = createRequire(join(root, 'package.json'))
@@ -17,7 +18,7 @@ const skins = Object.fromEntries(readdirSync(art, {recursive:true}).filter(n => 
   n.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(art, n)).toString('base64'),
 ]))
 const { output } = await build({
-  input: join(import.meta.dirname, review ? 'review.tsx' : 'gallery.tsx'), platform: 'browser', cwd: root, write: false, logLevel: 'warn',
+  input: join(import.meta.dirname, lab ? '../labs/review.tsx' : review ? 'review.tsx' : 'gallery.tsx'), platform: 'browser', cwd: root, write: false, logLevel: 'warn',
   moduleTypes: { '.webp': 'dataurl', '.woff2': 'dataurl', '.svg': 'dataurl' },
   transform: { define: { 'process.env.NODE_ENV': '"production"', __LESSON_ART__: JSON.stringify(skins) } },
   output: { format: 'iife', minify: true, codeSplitting: false },
@@ -33,7 +34,7 @@ const code = `/*! \n${notices}\n*/\n${output[0].code}`.replace(/<\/(script)/gi, 
 const html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;font-src data:">
-<title>Grind · ${review ? '先猜再讲' : '物理实验'}</title></head>
+<title>Grind · ${lab ? '学科白板' : review ? '先猜再讲' : '物理实验'}</title></head>
 <body style="margin:0"><div id="root"></div><script>${review ? `(()=>{const localStorage={getItem:()=>null,setItem:()=>{}};${code}\n})();` : code}</script></body></html>`
 mkdirSync(out, { recursive: true })
-writeFileSync(join(out, review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)
+writeFileSync(join(out, lab ? '试玩.html' : review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)

@@ -144,13 +144,14 @@ export const waves: Record<string, PhysicsSpec> = {
         { label: '波长', en: 'Wavelength', value: longitudinal(p, t).wavelength, unit: 'm' },
         { label: '周期', en: 'Period', value: 1000 / p.frequency!, unit: 'ms' },
         { label: '波速', en: 'Wave speed', value: AIR, unit: 'm/s', digits: 0 },
+        { label: '红点位移', en: 'Displacement at 1 m', value: longitudinal(p,t).shift(1), unit: 'μm' },
       ],
       formula: 'λ = v/f     T = 1/f',
       note: zh ? '空气约 20 °C。橙点只在原位附近左右振动，向右传的是疏密变化。位移放大，动作已放慢。' : 'Air at 20 °C. The dot moves back and forth as compressions travel right. Motion is enlarged and slowed down.',
     }),
   },
   interference: {
-    title: '波的叠加与干涉', en: 'Wave interference',
+    predictAt: 'cycle', title: '波的叠加与干涉', en: 'Wave interference',
     controls: [
       { key: 'a', label: '振幅 A₁', en: 'Amplitude A₁', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' },
       { key: 'b', label: '振幅 A₂', en: 'Amplitude A₂', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' },
