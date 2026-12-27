@@ -9,6 +9,7 @@ export interface Control {
   step: number
   /** 只有离散个数（如样本量）才限制整数。连续量不受滑块步长约束。 */
   count?: boolean
+  choices?: [string,string][]
   initial: number
   unit: string
 }
@@ -77,6 +78,7 @@ export interface Study {
   forecast?: Forecast
   directMark?: boolean
   oneReading?: boolean
+  inline?: string[]
   sketch?: string
   sketchEn?: string
   why: string
