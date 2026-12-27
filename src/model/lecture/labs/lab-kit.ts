@@ -15,6 +15,8 @@ export const tex=String.raw
 export function trend(key:string,label:string,en:string,unit:string,tone:Trace['tone'],read:Trace['read'],steps=false): Trace {
   return {key,label,en,unit,tone,read,steps}
 }
+export const pick=(key:string,label:string,en:string,choices:Text[],initial=0):Control=>
+  ({...ctl(key,label,en,0,choices.length-1,initial,1,'',true),choices})
 export type Definition = {
   cue:RegExp
   title:Text
@@ -39,6 +41,7 @@ export type Definition = {
   feedback?:LessonLab['feedback']
   caption?:Text
   art?:string[]
+  inline?:string[]
 }
 export const progress=(t:number,end:number,zh:boolean)=>zh?`演示 ${Math.round(100*t/end)}%`:`${Math.round(100*t/end)}%`
 export function lab(o:Definition):LessonLab {
@@ -60,7 +63,7 @@ export function lab(o:Definition):LessonLab {
       },
     },
     study:{
-      why:o.why[0],whyEn:o.why[1],primary,frame,compare:other,oneReading:true,source:o.source,
+      why:o.why[0],whyEn:o.why[1],primary,frame,compare:other,oneReading:true,...(o.inline?{inline:o.inline}:{}),source:o.source,
       assumption:o.assume[0],assumptionEn:o.assume[1],tex:o.math,
       ...(q?{forecast:q,directMark:q.direct??false}:{}), ...(o.trace?{traces:o.trace}:{}),
       ...(o.caption?{sketch:o.caption[0],sketchEn:o.caption[1]}:{}),

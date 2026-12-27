@@ -13,7 +13,7 @@ export function modelLine(name: string): string {
   const spec = modelOf(name)!
   const p = settings(spec, { type: 'physics', id: 'demo', model: name })
   const stops = moments(name, p, spec.duration(p)).map(m => m.key)
-  const controls = spec.controls.map(c => `${c.key}=${c.initial}${c.unit}[${c.min}..${c.max}]${c.count?" integer":""}`)
+  const controls = spec.controls.map(c => `${c.key}=${c.initial}${c.unit}[${c.min}..${c.max}]${c.choices?' ('+c.choices.map(([,word],i)=>i+'='+word).join('/')+')':c.count?' integer':''}`)
   const study = studies[name]
   const focus = [...(spec.focuses ?? []), ...(study?.traces?.length ? ['trace'] : [])]
   const invitation = name === 'spring' ? 'first reversal (compressed), or where speed peaks (equilibrium)'

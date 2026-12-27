@@ -23,7 +23,7 @@ export function MathLine({x,y,w,h=42,math,size=18}:{x:number;y:number;w:number;h
 export function Tag({x,y,children,color=ink,size=18,anchor='middle',strong,detail,id,word}:{
   x:number;y:number;children:ReactNode;color?:string;size?:number;anchor?:'start'|'middle'|'end';strong?:boolean;detail?:boolean;id?:string;word?:string
 }){
-  return <text x={x} y={y} textAnchor={anchor} fontSize={size} fontWeight={strong?620:450} fill={color}
+  return <text className={color===paper?'dt2-lab-bare':undefined} x={x} y={y} textAnchor={anchor} fontSize={size} fontWeight={strong?620:450} fill={color}
     data-detail={detail?'':undefined} {...(id && word ? spot(id,word):{})}>{children}</text>
 }
 export function Pin({x,y,id,word,color=blue,r=6,outline=false}:{x:number;y:number;id:string;word:string;color?:string;r?:number;outline?:boolean}){
