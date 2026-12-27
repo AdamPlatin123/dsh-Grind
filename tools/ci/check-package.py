@@ -40,7 +40,10 @@ def require(ok, message):
 def inspect(archive):
     cmaps = {"lib/cmaps/" + f.name: f for f in Path("node_modules/pdfjs-dist/cmaps").glob("*.bcmap")}
     require(cmaps, "PDF.js CMaps unavailable")
-    allowed = REQUIRED | set(cmaps)
+    # Experiment artwork, copied by subject from the source folder and covered by NOTICE.
+    art = {f"lib/lab-art/{f.parent.name}/{f.name}": f for f in Path("src/client/lecture/art").glob("*/*.webp")}
+    require(art, "Experiment artwork unavailable")
+    allowed = REQUIRED | set(cmaps) | set(art)
     # Host JS and declarations must correspond to source modules in this checkout.
     for area in ("host", "model"):
         for src in Path("src", area).rglob("*.ts"):
@@ -60,6 +63,9 @@ def inspect(archive):
             data = tgz.extractfile(member).read()
             if path in cmaps:
                 require(data == cmaps[path].read_bytes(), "Unexpected CMap content: " + path)
+                continue
+            if path in art:
+                require(data == art[path].read_bytes(), "Unexpected artwork content: " + path)
                 continue
             if path in DECODERS:
                 require(data == Path(DECODERS[path]).read_bytes(), "Unexpected decoder content: " + path)
@@ -86,9 +92,9 @@ def inspect(archive):
                     require(Path(LICENSES[name]).read_bytes().strip() in data, "Missing offline license: " + name)
                 require(b"creativecommons.org/licenses/by-nc-sa/4.0/" in data, "Missing offline artwork attribution")
 
-    missing = (REQUIRED | set(cmaps)) - seen
+    missing = (REQUIRED | set(cmaps) | set(art)) - seen
     require(not missing, "Missing package entries: " + ", ".join(sorted(missing)))
-    print(f"Checked {len(seen)} entries including {len(cmaps)} CMaps and {len(LICENSES)} notice/license files.")
+    print(f"Checked {len(seen)} entries including {len(cmaps)} CMaps, {len(art)} artwork files and {len(LICENSES)} notice/license files.")
 
 
 if __name__ == "__main__":
