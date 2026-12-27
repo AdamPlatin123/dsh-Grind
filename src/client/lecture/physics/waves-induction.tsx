@@ -1,3 +1,4 @@
+import { digits, niceTop } from '../../../model/lecture/physics/controls.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { induction, inductionDuration } from '../../../model/lecture/physics/waves.js'
 import { spot } from '../circle/spots.js'
@@ -33,8 +34,8 @@ export function Induction({ p, t, zh, compact }: SceneProps) {
   const currentName = `${flow} · I = ${rounded(now.current, 4)} mA`
   const samples = steps(129).map((i) => induction(p, end * i / 128))
   const rows = [
-    { key: 'flux', label: 'Φ / mWb', y: compact ? 219 : 86, max: Math.abs(p.field!) <= 20 ? 0.2 : 1, color: blue },
-    { key: 'emf', label: 'ε / mV', y: compact ? 318 : 222, max: Math.abs(p.field! * p.frequency!) <= 15 ? 1 : 6.5, color: warm },
+    { key: 'flux', label: 'Φ / mWb', y: compact ? 219 : 86, max: niceTop(Math.abs(p.field!) * .01), color: blue },
+    { key: 'emf', label: 'ε / mV', y: compact ? 318 : 222, max: niceTop(Math.abs(p.field! * p.frequency!) * Math.PI * .02), color: warm },
   ] as const
   const left = compact ? 111 : 358, length = compact ? 257 : 248
   const x = (ratio: number) => left + length * ratio
@@ -52,14 +53,14 @@ export function Induction({ p, t, zh, compact }: SceneProps) {
     <text data-detail="" x={compact ? label : 219} y={compact ? 142 : 298} textAnchor="middle" fill={muted}>R = 10 Ω</text>
     {rows.map(({ key, label: title, y, max, color }) => {
       const name = key === 'flux' ? (zh ? '磁通量 Φ' : 'Magnetic flux Φ') : (zh ? '感应电动势 ε' : 'Induced EMF ε')
-      const readout = `t = ${rounded(t, 3)} s, ${name} = ${rounded(now[key], 3)} ${key === 'flux' ? 'mWb' : 'mV'}`
+      const readout = `t = ${digits(t, 5)} s, ${name} = ${rounded(now[key], 3)} ${key === 'flux' ? 'mWb' : 'mV'}`
       const ordinate = (value: number) => y - height * value / max
       const path = samples.map((s, i) => (i ? 'L' : 'M') + point(x(i / 128), ordinate(s[key]))).join('')
       return <g key={key}>
         <text x={compact ? 15 : left} y={compact ? y + 6 : y - 60} fill={color} fontWeight={600}>{title}</text>
         {[-max, 0, max].map((value) => <g key={value}>
           <line x1={left} x2={x(1)} y1={ordinate(value)} y2={ordinate(value)} stroke={value ? guide : muted} strokeWidth={value ? 1 : 1.4} />
-          {(!compact || value !== 0) && <text x={left - 12} y={ordinate(value) + 6} fill={muted} textAnchor="end">{value}</text>}
+          {(!compact || value !== 0) && <text x={left - 12} y={ordinate(value) + 6} fill={muted} textAnchor="end">{digits(value)}</text>}
         </g>)}
         {[0, 0.25, 0.5, 0.75, 1].map((k) => <line key={k} x1={x(k)} x2={x(k)} y1={y - height} y2={y + height} stroke={guide} />)}
         <path {...spot(`lab-${key}-curve`, name, 'line')} d={path} stroke={color} strokeWidth={3.3} fill="none" />
@@ -68,6 +69,6 @@ export function Induction({ p, t, zh, compact }: SceneProps) {
         <Drag cx={at} cy={ordinate(now[key])} r={22} control="time" value={(px) => end * (px - left) / length} />
       </g>
     })}
-    {[0, 0.5, 1].map((k) => <text key={k} x={x(k)} y={compact ? 381 : 296} textAnchor="middle" fill={muted}>{Number((k * end).toFixed(2))} s</text>)}
+    {[0, 0.5, 1].map((k) => <text key={k} x={x(k)} y={compact ? 381 : 296} textAnchor="middle" fill={muted}>{digits(k * end, 3)} s</text>)}
   </g>
 }

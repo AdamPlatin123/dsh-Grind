@@ -1,4 +1,4 @@
-import { gravity } from './controls.js'
+import { domain, gravity } from './controls.js'
 import type { Params, PhysicsSpec } from './types.js'
 
 export function push(p: Params, t: number) {
@@ -44,9 +44,9 @@ export const extra: Record<string, PhysicsSpec> = {
   force: {
     predictAt: 'end', title: '水平推力与摩擦力', en: 'Force & friction',
     controls: [
-      { key: 'force', label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' },
-      { key: 'mass', label: '质量', en: 'Mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' },
-      { key: 'friction', label: '摩擦系数', en: 'Friction', min: 0, max: 1, step: 0.05, initial: 0.4, unit: '' }, gravity,
+      domain({ key: 'force', label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' }, 0, 10000, 'nonnegative horizontal push from rest'),
+      domain({ key: 'mass', label: '质量', en: 'Mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' }, 0.01, 1000, 'positive mass in kg'),
+      domain({ key: 'friction', label: '摩擦系数', en: 'Friction', min: 0, max: 1, step: 0.05, initial: 0.4, unit: '' }, 0, 2, 'use a nonnegative coefficient for both static and sliding friction'), gravity,
     ],
     duration: () => 3,
     sample(p, t, zh) {
@@ -61,9 +61,9 @@ export const extra: Record<string, PhysicsSpec> = {
   lever: {
     title: '杠杆平衡', en: 'Lever & torque',
     controls: [
-      { key: 'left', label: '左端质量', en: 'Left mass', min: 0.05, max: 20, step: 0.5, initial: 4, unit: 'kg' },
-      { key: 'arm', label: '左杆长', en: 'Left length', min: 0.5, max: 3, step: 0.1, initial: 1.5, unit: 'm' },
-      { key: 'right', label: '右端质量', en: 'Right mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' }, gravity,
+      domain({ key: 'left', label: '左端质量', en: 'Left mass', min: 0.05, max: 20, step: 0.5, initial: 4, unit: 'kg' }, 0.01, 1000, 'positive mass in kg'),
+      domain({ key: 'arm', label: '左杆长', en: 'Left length', min: 0.5, max: 3, step: 0.1, initial: 1.5, unit: 'm' }, 0.1, 10, 'positive length measured from the fulcrum'),
+      domain({ key: 'right', label: '右端质量', en: 'Right mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' }, 0.01, 1000, 'positive mass in kg'), gravity,
     ],
     duration(p) { return Math.min(1.5, Math.sqrt(0.56 / Math.abs(balance(p, 0).k))) },
     speed: 0.22,
@@ -78,7 +78,7 @@ export const extra: Record<string, PhysicsSpec> = {
   },
   orbit: {
     title: '卫星圆轨道', en: 'Circular orbit',
-    controls: [{ key: 'height', label: '距地表高度', en: 'Altitude', min: 200, max: 40000, step: 100, initial: 2000, unit: 'km' }],
+    controls: [domain({ key: 'height', label: '距地表高度', en: 'Altitude', min: 200, max: 40000, step: 100, initial: 2000, unit: 'km' }, 100, 100000, 'a circular Earth orbit above the lower atmosphere, neglecting drag')],
     duration: (p) => orbit(p).period, loop: true, speed: 1200,
     sample(p, t, zh) {
       const { speed, period, a } = orbit(p)
@@ -93,8 +93,8 @@ export const extra: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '光电效应', en: 'Photoelectric effect',
     controls: [
-      { key: 'wavelength', label: '波长', en: 'Wavelength', min: 200, max: 800, step: 5, initial: 400, unit: 'nm' },
-      { key: 'work', label: '逸出功', en: 'Work function', min: 1, max: 5, step: 0.1, initial: 2.3, unit: 'eV' },
+      domain({ key: 'wavelength', label: '波长', en: 'Wavelength', min: 200, max: 800, step: 5, initial: 400, unit: 'nm' }, 100, 1500, 'UV to near-infrared, single-photon approximation'),
+      domain({ key: 'work', label: '逸出功', en: 'Work function', min: 1, max: 5, step: 0.1, initial: 2.3, unit: 'eV' }, 0.5, 8, 'positive work function in eV'),
       { key: 'flux', label: '相对光子通量', en: 'Relative flux', min: 1, max: 4, step: 1, initial: 2, unit: '×' },
     ],
     duration: () => 4, loop: true,

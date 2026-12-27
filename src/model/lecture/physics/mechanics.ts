@@ -1,13 +1,13 @@
 /** 所有位置、速度、力都按 SI 计算。每帧从初值和时间直接求解，拖回同一时刻不会漂移。 */
 import type { Control, Metric, Params, PhysicsSpec } from './types.js'
-import { gravity } from './controls.js'
+import { domain, gravity } from './controls.js'
 
 const G = gravity.initial
 const DEG = Math.PI / 180
 const control = (key: string, label: string, en: string, min: number, max: number, step: number, initial: number, unit: string): Control =>
   ({ key, label, en, min, max, step, initial, unit })
 const metric = (label: string, en: string, value: number, unit: string): Metric => ({ label, en, value, unit })
-const mass = control('mass', '质量', 'Mass', 0.05, 20, 0.25, 1, 'kg')
+const mass = domain(control('mass', '质量', 'Mass', 0.05, 20, 0.25, 1, 'kg'), 0.01, 1000, 'positive mass in kg')
 
 export function projectileAt(p: Params, t: number) {
   const { speed = 18, angle = 40, height = 3, gravity: g = G } = p
@@ -17,6 +17,14 @@ export function projectileAt(p: Params, t: number) {
   const time = Math.min(t, flight)
   const y = time === flight ? 0 : height + vy0 * time - g * time * time / 2
   return { x: vx * time, y, vx, vy: vy0 - g * time, height, flight, range: vx * flight, peak: height + vy0 * vy0 / (2 * g) }
+}
+
+/** 保留旧课 6 s 的画面。新量级的刹车若更晚停住，时间轴要够长，分成 6 格。 */
+export function motionSpan(p: Params): number {
+  const { v0, a, turn } = motionAt(p, 0)
+  if (turn <= 6 || (Math.abs(v0) <= 6 && Math.abs(a) <= 3)) return 6
+  const end = 6 * Math.ceil(turn / 4)
+  return Number.isSafeInteger(end) ? end : 6
 }
 
 export function motionAt(p: Params, t: number) {
@@ -121,10 +129,10 @@ export const mechanics: Record<string, PhysicsSpec> = {
     title: '抛体运动与自由落体', en: 'Projectile motion and free fall',
     predictAt: 'landing', focuses: ['x', 'y', 'vx', 'vy'],
     controls: [
-      control('speed', '初速', 'Launch speed', 0, 32, 1, 18, 'm/s'),
+      domain(control('speed', '初速', 'Launch speed', 0, 32, 1, 18, 'm/s'), 0, 150, 'near-surface flight without air drag'),
       control('angle', '仰角', 'Launch angle', 0, 90, 1, 40, '°'),
-      control('height', '初始高度', 'Initial height', 0, 50, 0.1, 3, 'm'), gravity,
-      control('mass', '小球质量', 'Ball mass', 0.05, 20, 0.1, 0.2, 'kg'),
+      domain(control('height', '初始高度', 'Initial height', 0, 50, 0.1, 3, 'm'), 0, 500, 'level ground with approximately constant gravity'), gravity,
+      domain(control('mass', '小球质量', 'Ball mass', 0.05, 20, 0.1, 0.2, 'kg'), 0.01, 1000, 'positive mass in kg'),
     ],
     duration: (p) => projectileAt(p, 0).flight || 0.1, speed: 0.8,
     sample(p, t, zh) {
@@ -139,18 +147,26 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   motion: {
     predictAt: 'end', title: '匀变速直线运动', en: 'Constant acceleration',
-    controls: [control('speed', '初速度', 'Initial velocity', -6, 6, 0.5, -4, 'm/s'), control('acceleration', '加速度', 'Acceleration', -3, 3, 0.25, 2, 'm/s²')],
-    duration: () => 6,
+    controls: [
+      domain(control('speed', '初速度', 'Initial velocity', -6, 6, 0.5, -4, 'm/s'), -200, 200),
+      domain(control('acceleration', '加速度', 'Acceleration', -3, 3, 0.25, 2, 'm/s²'), -100, 100),
+    ],
+    duration: motionSpan,
     sample(p, t, zh) {
       const { x, v, distance } = motionAt(p, t)
       return { metrics: [metric('位移', 'Displacement', x, 'm'), metric('速度', 'Velocity', v, 'm/s'), metric('路程', 'Distance', distance, 'm')],
         formula: 'v = v₀ + at    ·    x = v₀t + at²/2',
-        note: zh ? '向右为正。速度图上方的面积减去下方的面积是位移，两块相加是路程。' : 'Right is positive. Subtract the area below zero for displacement. Add both areas for distance.' }
+        note: zh ? '向右为正。刹车题算到速度为 0 即止。若加速度不变，速度过 0 后会反向。上下两块面积相减是位移，相加是路程。' : 'Right is positive. For braking, stop at zero velocity. Continued acceleration would reverse the motion. Subtract the area below zero for displacement, add both for distance.' }
     },
   },
   incline: {
     title: '斜面受力与摩擦', en: 'Forces on an incline',
-    controls: [control('angle', '倾角', 'Slope angle', 10, 55, 1, 30, '°'), control('friction', '摩擦系数', 'Friction μ', 0, 1, 0.05, 0.25, ''), mass, gravity],
+    controls: [
+      domain(control('angle', '倾角', 'Slope angle', 10, 55, 1, 30, '°'), 0, 90, 'slope measured from the horizontal with contact maintained'),
+      domain(control('friction', '摩擦系数', 'Friction μ', 0, 1, 0.05, 0.25, ''), 0, 2, 'use a nonnegative coefficient for both static and sliding friction'),
+      mass,
+      gravity,
+    ],
     duration: (p) => inclineAt(p, 0).duration, speed: 0.6,
     sample(p, t, zh) {
       const { a, friction, normal, still } = inclineAt(p, t)
@@ -163,7 +179,11 @@ export const mechanics: Record<string, PhysicsSpec> = {
   spring: {
     title: '弹簧振子', en: 'Spring oscillator',
     predictAt: 'compressed', focuses: ['x', 'v', 'force', 'kinetic', 'potential'],
-    controls: [control('stiffness', '劲度系数', 'Stiffness', 4, 200, 1, 16, 'N/m'), mass, control('amplitude', '振幅', 'Amplitude', 0.1, 1, 0.05, 0.7, 'm')],
+    controls: [
+      domain(control('stiffness', '劲度系数', 'Stiffness', 4, 200, 1, 16, 'N/m'), 0.1, 10000, 'a positive spring constant in the linear regime'),
+      mass,
+      domain(control('amplitude', '振幅', 'Amplitude', 0.1, 1, 0.05, 0.7, 'm'), 0.001, 5, 'a nonzero displacement in the linear regime'),
+    ],
     duration: (p) => springAt(p, 0).period, loop: true, speed: 0.6,
     sample(p, t, zh) {
       const { x, v, force, period, kinetic, potential } = springAt(p, t)
@@ -175,8 +195,8 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   collision: {
     predictAt: 'after', title: '一维碰撞', en: 'One-dimensional collision',
-    controls: [control('mass1', '甲车质量', 'Mass A', 0.05, 20, 0.25, 1, 'kg'), control('mass2', '乙车质量', 'Mass B', 0.05, 20, 0.25, 1.5, 'kg'),
-      control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, '')],
+    controls: [domain(control('mass1', '甲车质量', 'Mass A', 0.05, 20, 0.25, 1, 'kg'), 0.01, 1000, 'positive mass in kg'), domain(control('mass2', '乙车质量', 'Mass B', 0.05, 20, 0.25, 1.5, 'kg'), 0.01, 1000, 'positive mass in kg'),
+      domain(control('speed', '甲车初速', 'Initial A', 1, 6, 0.25, 3, 'm/s'), 0.01, 100, 'cart A must approach stationary cart B'), control('restitution', '恢复系数', 'Restitution e', 0, 1, 0.05, 0.8, '')],
     duration: (p) => collisionAt(p, 0).hit * 2, speed: 0.5,
     sample(p, t, zh) {
       const { v1, v2, momentum } = collisionAt(p, t)
@@ -187,7 +207,11 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   pendulum: {
     title: '单摆', en: 'Simple pendulum',
-    controls: [control('length', '摆长', 'Length', 0.4, 3, 0.1, 1.5, 'm'), control('angle', '初始摆角', 'Initial angle', 5, 70, 5, 35, '°'), gravity],
+    controls: [
+      domain(control('length', '摆长', 'Length', 0.4, 3, 0.1, 1.5, 'm'), 0.01, 100, 'positive string length'),
+      domain(control('angle', '初始摆角', 'Initial angle', 5, 70, 5, 35, '°'), 0.1, 90, 'a taut string released from rest needs an angle no larger than 90 degrees'),
+      gravity,
+    ],
     duration: pendulumPeriod, loop: true, speed: 0.75,
     sample(p, t, zh) {
       const { angle, period, v } = pendulumAt(p, t)
@@ -198,7 +222,11 @@ export const mechanics: Record<string, PhysicsSpec> = {
   },
   circular: {
     title: '匀速圆周运动', en: 'Uniform circular motion',
-    controls: [control('radius', '半径', 'Radius', 0.5, 3, 0.1, 2, 'm'), control('speed', '速率', 'Speed', 1, 5, 0.25, 3, 'm/s'), mass],
+    controls: [
+      domain(control('radius', '半径', 'Radius', 0.5, 3, 0.1, 2, 'm'), 0.01, 1000, 'positive radius'),
+      domain(control('speed', '速率', 'Speed', 1, 5, 0.25, 3, 'm/s'), 0.01, 200, 'nonzero uniform speed'),
+      mass,
+    ],
     duration: (p) => circularAt(p, 0).period, loop: true, speed: 0.55,
     sample(p, t, zh) {
       const { v, a, force } = circularAt(p, t)
@@ -210,8 +238,8 @@ export const mechanics: Record<string, PhysicsSpec> = {
   pulley: {
     title: '定滑轮与阿特伍德机', en: 'Fixed pulley · Atwood machine',
     controls: [
-      control('mass1', '左侧质量 A', 'Left mass A', 0.05, 20, 0.25, 2, 'kg'),
-      control('mass2', '右侧质量 B', 'Right mass B', 0.05, 20, 0.25, 1, 'kg'), gravity,
+      domain(control('mass1', '左侧质量 A', 'Left mass A', 0.05, 20, 0.25, 2, 'kg'), 0.01, 1000, 'positive mass in kg'),
+      domain(control('mass2', '右侧质量 B', 'Right mass B', 0.05, 20, 0.25, 1, 'kg'), 0.01, 1000, 'positive mass in kg'), gravity,
     ],
     duration: (p) => pulleyAt(p, 0).duration, speed: 0.4,
     sample(p, t, zh) {

@@ -22,7 +22,10 @@ export function scaleOf(name: string, p: Params): Scale | undefined {
   if (q) return { ...q.scale(p), unit: q.unit }
   switch (name) {
     case 'buoyancy': return { min: -Math.round((tank.bottom - tank.height / 2) * 100), max: tank.height * 50, start: p.centre ?? -tank.start * 100, step: 0.05, unit: 'cm' }
-    case 'spring': return { min: -1, max: 1, start: p.amplitude!, step: 0.01, unit: 'm' }
+    case 'spring': {
+      const span = Math.max(.01, 10 ** Math.ceil(Math.log10(p.amplitude!)))
+      return { min: -span, max: span, start: p.amplitude!, step: span / 100, unit: 'm' }
+    }
     case 'projectile': return landingScale(p)
     default: return undefined
   }

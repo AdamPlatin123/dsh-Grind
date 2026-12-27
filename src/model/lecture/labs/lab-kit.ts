@@ -1,4 +1,5 @@
 /** 每科只写条件和读数；题面、讲课工具、圈选和保存复用同一份定义。 */
+import { digits } from '../physics/controls.js'
 import type { Moment } from '../physics/moments.js'
 import type { Control, Forecast, Params, Study, Trace } from '../physics/types.js'
 import type { LessonLab } from './definitions.js'
@@ -10,7 +11,9 @@ export const ctl=(key:string,label:string,en:string,min:number,max:number,initia
   ({key,label,en,min,max,initial,step,unit,count})
 export const stop=(key:string,zh:string,en:string,t:number):Moment=>({key,zh,en,t})
 export const clamp=(n:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
-export const fmt=(v:number,d=3)=>String(Number(v.toFixed(d)))
+/** 小浓度、小剂量不能四舍五入成 0。三角函数在整圈附近的浮点尾差仍记作 0。 */
+export const fmt=(v:number,d=3)=>d>0 && Math.abs(v)>1e-12 && Math.abs(v)<10**-d
+  ? digits(v) : String(Number(v.toFixed(d)))
 export const tex=String.raw
 export function trend(key:string,label:string,en:string,unit:string,tone:Trace['tone'],read:Trace['read'],steps=false): Trace {
   return {key,label,en,unit,tone,read,steps}
@@ -26,14 +29,16 @@ export type Definition = {
   data:Data
   marks:LessonLab['moments']
   hint:Text
-  note:Text
+  note:Text|((p:Params,t:number,zh:boolean)=>string)
   assume:Text
   source:string
-  math:string[]
+  math?:string[]
   compare:[string,number,number] | ((p:Params)=>Params)
+  pairHeight?:number
   primary?:string
   duration?:number|((p:Params)=>number)
   speed?:number
+  sharedEnd?:boolean
   trace?:Trace[]
   frame?:Study['frame']
   forecast?:Forecast & {at:string;direct?:boolean}
@@ -54,17 +59,17 @@ export function lab(o:Definition):LessonLab {
     cue:o.cue, hint:o.hint, moments:o.marks, ...(o.art?{art:o.art}:{}),
     ...(o.given?{given:o.given}:{}), ...(o.feedback?{feedback:o.feedback}:{}),
     spec:{
-      title:o.title[0], en:o.title[1],controls:o.controls,duration,speed:o.speed??1,
+      title:o.title[0], en:o.title[1],controls:o.controls,duration,speed:o.speed??1,...(o.sharedEnd?{sharedEnd:true}:{}),
       focuses:o.fields.map(row=>row[0]),...(q?{predictAt:q.at}:{}),
       sample(p,t,zh){
         const data=o.data(p,t,zh)
         const metrics=o.fields.map(([,label,en,unit='',digits=3],i)=>({label,en,value:data[i]!,unit,digits}))
-        return {metrics,note:o.note[zh?0:1],formula:o.math.join(' · ')}
+        return {metrics,note:typeof o.note==='function'?o.note(p,t,zh):o.note[zh?0:1],formula:o.math?.join(' · ')??''}
       },
     },
     study:{
-      why:o.why[0],whyEn:o.why[1],primary,frame,compare:other,oneReading:true,...(o.inline?{inline:o.inline}:{}),source:o.source,
-      assumption:o.assume[0],assumptionEn:o.assume[1],tex:o.math,
+      why:o.why[0],whyEn:o.why[1],primary,frame,compare:other,oneReading:true,...(o.pairHeight?{pairHeight:o.pairHeight}:{}),...(o.inline?{inline:o.inline}:{}),source:o.source,
+      assumption:o.assume[0],assumptionEn:o.assume[1],tex:o.math??[],
       // 猜题默认以第 1 项为目标，图线按量名取精度。两者都允许单独指定。
       ...(q?{forecast:{digits:o.fields[0]?.[4]??3,...q},directMark:q.direct??false}:{}),
       ...(o.trace?{traces:o.trace.map(row=>({digits:o.fields.find(f=>f[0]===row.key)?.[4]??3,...row}))}:{}),

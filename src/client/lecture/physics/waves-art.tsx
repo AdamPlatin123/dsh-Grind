@@ -1,9 +1,10 @@
+import { digits } from '../../../model/lecture/physics/controls.js'
 /** 数值线严格走模型坐标，手画的笔触只落在引线、尺子和实体上。 */
 export const ink = 'var(--lab-ink)', guide = 'var(--lab-line)', paper = 'var(--lab-paper)', muted = 'var(--lab-muted)'
 export const teal = 'var(--lab-accent)', blue = 'var(--lab-blue)', warm = 'var(--lab-warm)'
 export const amber = 'var(--lab-amber)', ochre = 'var(--lab-ochre)', wash = 'var(--lab-wash)'
 
-export const rounded = (value: number, digits = 2) => Number(value.toFixed(digits))
+export const rounded = (value: number, places = 2) => Math.abs(value) < 1e-12 ? 0 : Math.abs(value) < 10 ** -places ? Number(value.toPrecision(3)) : Number(value.toFixed(places))
 export const steps = (n: number) => Array.from({ length: n }, (_, i) => i)
 export const point = (x: number, y: number) => `${x.toFixed(2)} ${y.toFixed(2)}`
 export const curve = (left: number, width: number, fn: (ratio: number) => number, n = 192) =>
@@ -21,18 +22,20 @@ export function FieldSign({ x, y, outward, radius = 8 }: { x: number; y: number;
   </g>
 }
 
-export function Scale({ x, y, length, span, every = 1, unit = 'm', mark }: {
-  x: number; y: number; length: number; span: number; every?: number; unit?: string; mark?: number
+export function Scale({ x, y, length, span, every = 1, unit = 'm', mark, offset = 0 }: {
+  x: number; y: number; length: number; span: number; every?: number; unit?: string; mark?: number; offset?: number
 }) {
   const n = Math.round(span / every)
   return <g transform={`translate(${x} ${y})`}>
     <path d={`M0 .6 Q${length / 2} -.7 ${length} 0`} fill="none" stroke={muted} strokeWidth={1.5} />
     {steps(4 * n + 1).map((i) => {
-      const active = mark === i * every / 4
+      const value = offset + i * every / 4
+      const active = mark !== undefined && Math.abs(value - mark) < every / 1000
+      const label = digits(value, 5)
       return <g key={i} transform={`translate(${i * length / (4 * n)} 0)`}>
         <path d={i % 4 ? 'M0 -3v3' : 'M0 -8v10'} stroke={active ? warm : muted} strokeWidth={i % 4 ? 1 : 1.8} />
         {active && <Stroke x={0} y={23} w={40} />}
-        {i % 4 === 0 && <text x={0} y={24} fill={active ? warm : muted} fontWeight={active ? 700 : 400} textAnchor="middle" className={active ? 'dt2-lab-bare' : undefined}>{i * every / 4}{' '}{unit}</text>}
+        {i % 4 === 0 && <text x={0} y={24} fill={active ? warm : muted} fontWeight={active ? 700 : 400} textAnchor={label.length <= 4 ? 'middle' : i === 0 ? 'start' : i === 4*n ? 'end' : 'middle'} className={active ? 'dt2-lab-bare' : undefined}>{label}{' '}{unit}</text>}
       </g>
     })}
   </g>

@@ -17,7 +17,7 @@ function Flag({ x, base, h, cloth, size, name, id }: { name: string; id: string;
   </g>
 }
 
-export function Lens({ p, t, zh, compact }: SceneProps) {
+export function Lens({ p, t, zh, rulers, compact }: SceneProps) {
   const u = p.distance!, f = p.focal!
   const w = compact ? 400 : 640, y = compact ? 199 : 155
   const image = imageOf(p)
@@ -25,8 +25,10 @@ export function Lens({ p, t, zh, compact }: SceneProps) {
   const inView = image !== null && Math.abs(image.v) <= 5 * f
   const v = inView ? image.v : 0
   // 旗杆在固定的拖动区内。其余部分按薄透镜成像关系重排，让焦点和像都留在纸面。
-  const step = compact ? 2.4 : 4
-  const x0 = 48 + (50 - u) * step
+  const rail = rulers?.find(c => c.key === 'distance')
+  const near = rail?.min ?? .4 * u, far = rail?.max ?? 1.6 * u
+  const step = (compact ? 123 : 211) / (far - near)
+  const x0 = 56 + (far - u) * step
   const extent = Math.max(f, -v)
   const unit = Math.min((w - 45 - x0) / (u + Math.max(v, f)), extent > u ? (x0 - 33) / (extent - u) : Infinity)
   const cx = x0 + u * unit, x1 = cx + v * unit
@@ -40,7 +42,7 @@ export function Lens({ p, t, zh, compact }: SceneProps) {
   const floor = compact ? 359 : 286
   const size = Math.min(1, h / 36, inView ? 1 / Math.abs(image.m) : 1)
   const ruler = cx - x0
-  const center = (x0 + cx) / 2, gap = Math.min(55, ruler / 2)
+  const center = Math.max(78, (x0 + cx) / 2), gap = Math.min(55, ruler / 2)
   const labelY = floor + (ruler < 134 ? 19 : 0)
   return <g>
     <text {...spot('lab-object', objectName)} x={24} y={33} fontWeight={600} fill={warm}>{zh ? '物体' : 'Object'}</text>
@@ -83,6 +85,6 @@ export function Lens({ p, t, zh, compact }: SceneProps) {
     <Stroke x={center} y={labelY + 1} w={103} />
     <text {...spot('lab-measure', objectName)} className="dt2-lab-bare" x={center} y={labelY + 6} textAnchor="middle" fontStyle="italic" fill={ink}>{zh?'物距':'u'}<tspan data-detail=""> = {u} cm</tspan></text>
     <path transform={`translate(${x0} ${y + 14})`} d="M-15 0h30 M-10 -4L-16 0L-10 4 M10 -4L16 0L10 4" stroke={warm} strokeWidth={2} fill="none" />
-    <Drag cx={x0} cy={y - h / 2} r={Math.max(27, h / 2 + 6)} control="distance" value={(px) => 50 - (px - 48) / step} />
+    <Drag cx={x0} cy={y - h / 2} r={Math.max(27, h / 2 + 6)} control="distance" value={(px) => far - (px - 56) / step} />
   </g>
 }

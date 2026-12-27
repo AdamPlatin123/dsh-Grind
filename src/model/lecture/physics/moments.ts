@@ -51,7 +51,7 @@ export function moments(name: string, p: Params, end: number): Moment[] {
     }
     case 'motion': {
       const { turn } = motionAt(p, 0)
-      return [...(turn > 0 && turn < end ? [when('turn', '换向瞬间', 'Reversal', turn)] : []), when('end','6 s','6 s',end)]
+      return [...(turn > 0 && turn <= end ? [when('turn', '速度为 0', 'Zero speed', turn)] : []), when('end',`${end} s`,`${end} s`,end)]
     }
     case 'spring': return [release, when('equilibrium', '经过平衡位置', 'Equilibrium', end / 4), when('compressed', '最大压缩', 'Compressed', end / 2)]
     case 'pendulum': return [release, when('bottom', '最低点', 'Lowest point', end / 4), when('opposite', '另一端', 'Far side', end / 2)]

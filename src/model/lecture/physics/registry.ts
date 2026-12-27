@@ -3,7 +3,7 @@ import { subjects } from '../labs/catalog.js'
 import { quantities } from './guide.js'
 import { studies } from './study.js'
 export { studies }
-import { keyOf } from './controls.js'
+import { keyOf, valueOf } from './controls.js'
 import { moments } from './moments.js'
 import { fluids } from './fluids.js'
 import { mechanics } from './mechanics.js'
@@ -16,8 +16,15 @@ const physical = { ...fluids, ...mechanics, ...waves, ...extra }
 export const MODELS: Readonly<Record<string, PhysicsSpec>> = Object.fromEntries(Object.entries(physical)
   .map(([name, spec]) => [name, quantities[name] ? { ...spec, focuses: quantities[name] } : spec]))
 export const modelOf = (name: string): PhysicsSpec | undefined => Object.hasOwn(MODELS, name) ? MODELS[name] : Object.hasOwn(subjects, name) ? subjects[name]?.spec : undefined
-export const settings = (spec: PhysicsSpec, action: PhysicsAction): Params =>
-  Object.fromEntries(spec.controls.map(({ key, initial }) => [key, action.params?.find((entry) => keyOf(entry.key) === key)?.value ?? initial]))
+export function settings(spec: PhysicsSpec, action: PhysicsAction): Params {
+  const given = new Map(action.params?.map(v => [keyOf(v.key), valueOf(v)]))
+  const p: Params = Object.fromEntries(spec.controls.map(c => [c.key, given.get(c.key) ?? c.initial]))
+  for (const c of spec.controls) {
+    if (!c.windowFor || given.has(c.key)) continue
+    p[c.key] = Math.min(c.max, Math.max(c.min, c.windowFor(p)))
+  }
+  return p
+}
 
 /** 换条件就从头演。只给一个时间则沿用刚才的条件。 */
 export function tuned(action: PhysicsAction, step: TuneAction): PhysicsAction {
@@ -44,22 +51,27 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
     problems.push(spec.focuses ? `Use focus: ${spec.focuses.join(', ')} for ${action.model}` : `Omit focus for ${action.model}`)
   }
   const valid = new Set<string>()
+  const next = change ? tuned(action, change) : action
   for (const item of (change ?? action).params ?? []) {
-    const key = keyOf(item.key), value = item.value
+    const key = keyOf(item.key), value = valueOf(item)
     const control = spec.controls.find((one) => one.key === key)
     if (!control) problems.push(`${action.model} has no ${key}. Use ${spec.controls.map((one) => one.key).join(', ')}`)
     else if (!Number.isFinite(value) || value < control.min || value > control.max) {
-      problems.push(`${key} must be ${control.min} to ${control.max} ${control.unit}. Keep the question's values. If outside the model, work them out on the board separately`)
+      const why = control.limit ?? (control.choices ? 'only the listed choices are available' : 'outside the supported range of this example')
+      problems.push(`${action.model}.${key}=${value}${control.unit} needs ${control.min} to ${control.max} ${control.unit} (${why})`)
     } else if (control.count && !Number.isInteger(value)) {
-      problems.push(`${key} is a count. Use an integer; do not round the learner’s data`)
+      problems.push(`${key}=${value} is a count and must be an integer. Do not round the learner’s data`)
     } else if (valid.has(key)) problems.push(`give ${key} just once`)
     valid.add(key)
   }
+  // 一次指出同一题的全部条件问题。上一帧尚未通过检查时，别让 tune 带着负质量之类的值求解。
+  const p = settings(spec, next)
+  if (action.model === 'heat' && p.cold! > p.hot!) problems.push('The hot side cannot start colder than the cold side in this heat-transfer model')
+  if (change && spec.controls.some(c => !valid.has(c.key) && (!(p[c.key]! >= c.min && p[c.key]! <= c.max) || (c.count && !Number.isInteger(p[c.key])))))
+    problems.push('The preceding experiment has an invalid starting condition')
   if (problems.length) return problems
-  const next = change ? tuned(action, change) : action
   if (spec.illustrative && next.at) return ['motion is illustrative here. Omit at or give 0 for the starting view']
   if (next.at !== undefined) {
-    const p = settings(spec, next)
     // 旧讲稿中 0–5 s 的任意时间仍可回看。没有指定时间时，浮沉按题设算到稳定。
     const end = Math.max(spec.duration(p), next.model === 'buoyancy' && typeof next.at === 'number' ? 5 : 0)
     const at = stopTime(next, p, spec)
@@ -87,5 +99,5 @@ export function experimentFacts(action: PhysicsAction, sampledAt?: number): stri
   const t = sampledAt ?? stopTime(action, p, spec)
   const { metrics, formula } = spec.sample(p, t, false)
   const phase = studies[action.model]?.frame?.(p, t, false) ?? (spec.illustrative ? `schematic motion ${decimal(100 * t / spec.duration(p))}%` : `t=${decimal(t, 6)}s`)
-  return `${action.model} (${spec.controls.map(({ key, unit }) => key + '=' + p[key] + unit).join(', ')}), ${formula}, ${phase}, ${metrics.map((m) => m.en + '=' + reading(m) + m.unit).join(', ')}`
+  return `${action.model} (${spec.controls.map(({ key, unit }) => key + '=' + p[key] + unit).join(', ')}), ${formula ? formula + ', ' : ''}${phase}, ${metrics.map((m) => m.en + '=' + reading(m) + (m.value === '—' ? '' : m.unit)).join(', ')}`
 }

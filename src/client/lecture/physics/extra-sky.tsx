@@ -108,12 +108,14 @@ function Lamp() {
     <path d="M-13 -18V18" stroke={ink} strokeWidth={2} />
   </g>
 }
-export function Photons({ p, t, zh, compact }: SceneProps) {
+export function Photons({ p, t, zh, rulers, compact }: SceneProps) {
   const { energy, photon, digits } = emission(p)
   const yes = energy >= 0, flux = p.flux!, work = p.work!
   const status = yes ? (zh ? '有电子逸出' : 'Electrons escape') : (zh ? '没有电子逸出' : 'No emission')
   const hit = compact ? 197 : 202, top = compact ? 203 : 211
-  const energyX = compact ? 22 : 408, energyY = compact ? 326 : 161, step = compact ? 54 : 30
+  const bound = Math.ceil(Math.max(6, photon, rulers?.find(c => c.key === 'work')?.max ?? work))
+  const energyX = compact ? 22 : 408, energyY = compact ? 326 : 161
+  const span = compact ? 342 : 191, step = span / bound
   const beam = decimal(photon, digits)
   return <g>
     <g transform={`translate(${hit} ${top})`}>
@@ -154,19 +156,19 @@ export function Photons({ p, t, zh, compact }: SceneProps) {
     </g>
     <Mark x={compact ? 234 : 509} y={compact ? 30 : 53} width={166}>{status}</Mark>
     <g transform={`translate(${energyX} ${energyY})`}>
-      <path d={`M0 0h${6.3 * step}`} stroke={muted} strokeWidth={1.5}/>
-      {many(7,i => <path key={i} d={`M${step * i} 0v5`} stroke={muted} strokeWidth={1.2} />)}
+      <path d={`M0 0h${span}`} stroke={muted} strokeWidth={1.5}/>
+      {many(bound+1,i => <path key={i} d={`M${step * i} 0v5`} stroke={muted} strokeWidth={1.2} />)}
       <g {...spot('lab-photon', `${zh ? '光子能量' : 'Photon energy'} E = ${beam} eV`)}>
         <path d={`M0 -8H${step * photon}`} stroke={blue} strokeWidth={9} strokeLinecap="butt" />
-        <text x={compact ? 0 : step * 3.2} y={compact ? -17 : -37} textAnchor={compact ? 'start' : 'middle'} fill={blue} fontWeight={600}>E<tspan data-detail=""> = {beam} eV</tspan></text>
+        <text x={compact ? 0 : span / 2} y={compact ? -17 : -37} textAnchor={compact ? 'start' : 'middle'} fill={blue} fontWeight={600}>E<tspan data-detail=""> = {beam} eV</tspan></text>
       </g>
       <g {...spot('lab-work', `${zh ? '逸出功' : 'Work function'} W = ${work} eV`)}>
         <path d={`M${step * work} -17v35`} stroke={warm} strokeWidth={2.5}/>
         <circle cx={step * work} cy={18} r={5.5} fill={warm} stroke={paper} strokeWidth={1.4}/>
-        <text x={compact ? step * 6.3 : step * 3.2} y={compact ? 42 : 52} textAnchor={compact ? 'end' : 'middle'} fill={warm} fontWeight={600}>W<tspan data-detail=""> = {work} eV</tspan></text>
+        <text x={compact ? span : span / 2} y={compact ? 42 : 52} textAnchor={compact ? 'end' : 'middle'} fill={warm} fontWeight={600}>W<tspan data-detail=""> = {work} eV</tspan></text>
       </g>
       <Drag cx={step * work} cy={18} control="work" value={x => x / step}/>
-      <text y={compact ? 65 : 123} x={compact ? 171 : step * 3.2} textAnchor="middle" fill={muted}>{zh ? '运动示意' : 'Schematic motion'}</text>
+      <text y={compact ? 65 : 123} x={compact ? 171 : span / 2} textAnchor="middle" fill={muted}>{zh ? '运动示意' : 'Schematic motion'}</text>
     </g>
   </g>
 }

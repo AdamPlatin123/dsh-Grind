@@ -14,7 +14,7 @@ const cues: readonly [string, RegExp][] = [
   ['pulley', /阿特伍德(?:机|装置)|滑轮|atwood.{0,3} machine|\bpulleys?\b/i],
   ['incline', /斜面|inclined plane|forces on an incline/i],
   ['projectile', /自由落体|平抛|竖直上抛|斜抛|抛体运动|projectile motion|\bfree fall\b/i],
-  ['motion', /^motion$|匀(?:变速|加速|减速|速)(?:直线)?运动|匀变速|匀减速|速度时间图|constant acceleration|kinematics/i],
+  ['motion', /^motion$|匀(?:变速|加速|减速|速)(?:直线)?运动|匀变速|匀减速|刹车距离|刹车时|制动距离|速度时间图|constant acceleration|kinematics/i],
   ['pendulum', /单摆|摆长|摆球|pendulum/i],
   ['orbit', /卫星.{0,5}(?:绕地|轨道)|地球同步轨道|orbital speed|satellite orbit|circular orbit/i],
   ['induction', /电磁感应|楞次定律|感应电动势|感应电流|electromagnetic induction|faraday.{0,3} law|lenz.{0,3} law/i],

@@ -48,7 +48,7 @@ function Force({ p, t, zh, compact }: SceneProps) {
         <text x={-76} y={-16} textAnchor="middle" fill={warm} fontWeight={600}>f<tspan data-detail=""> = {num(friction)} N</tspan></text>
       </g>
       <Arrow x1={0} x2={applied * unit} y1={0} y2={0} color={blue} width={4.8}/>
-      <text x={76} y={-16} textAnchor="middle" fill={blue} fontWeight={600}>F<tspan data-detail=""> = {applied} N</tspan></text>
+      <text x={76} y={-16} textAnchor="middle" fill={blue} fontWeight={600}>F<tspan data-detail=""> = {num(applied)} N</tspan></text>
       <circle r={3.7} fill={ink}/>
       <Drag cx={applied * unit} cy={0} control="force" value={xx => xx / unit}/>
     </g>
@@ -57,17 +57,19 @@ function Force({ p, t, zh, compact }: SceneProps) {
 }
 
 /** 两个砝码的质心正好在杆上。重力竖直，量力臂时投影到水平线。 */
-function Lever({ p, t, zh, compact }: SceneProps) {
+function Lever({ p, t, zh, rulers, compact }: SceneProps) {
   const { angle, left, right } = balance(p, t)
   const w = compact ? 400 : 640
-  const x = compact ? 229 : 367, y = compact ? 182 : 153, step = compact ? 58 : 96
+  const x = compact ? 229 : 367, y = compact ? 182 : 153
+  const reach = Math.max(3,rulers?.find(c => c.key === 'arm')?.max ?? p.arm!)
+  const step = (compact ? 174 : 288) / reach
   const L = -p.arm! * step, R = 2 * step
   const a = Math.cos(angle), b = Math.sin(angle)
   const status = Math.abs(left - right) < 1e-8 ? (zh ? '平衡' : 'Balanced') :
     left > right ? (zh ? '左端下沉' : 'Left side falls') : (zh ? '右端下沉' : 'Right side falls')
   const legs = [{ u: L, m: p.left!, color: blue, moment: left }, { u: R, m: p.right!, color: warm, moment: right }]
   const foot = compact ? 123 : 105
-  const perKg = (compact ? 64 : 44) / Math.max(8, p.left!, p.right!)
+  const perKg = (compact ? 64 : 44) / Math.max(p.left!, p.right!)
   return <g>
     <Mark x={w / 2} y={28} width={zh ? 88 : 130}>{status}</Mark>
     <g transform={`translate(${x} ${y})`}>
@@ -84,8 +86,8 @@ function Lever({ p, t, zh, compact }: SceneProps) {
         <rect x={L - 10} y={-8} width={R - L + 20} height={16} rx={3} stroke="var(--lab-print)" strokeWidth={2} fill={paper} />
         <path d={`M${L - 9} -7H${R + 9}V7H${L - 9}Z`} fill={amber} fillOpacity=".74"/>
         <path d={`M${L - 9} 5.5H${R + 9}`} stroke={ochre} opacity=".42" strokeWidth={2.6}/>
-        {many(51, i => {
-          const xx = (i - 30) * step / 10
+        {many(Math.floor(10 * p.arm!) + 21, i => {
+          const xx = (20 - i) * step / 10
           return xx >= L && <path key={i} d={`M${xx} -7v${i % 5 ? 4 : 9}`} stroke={ochre} strokeWidth={i % 5 ? 1 : 1.8}/>
         })}
       </g>
@@ -93,8 +95,8 @@ function Lever({ p, t, zh, compact }: SceneProps) {
       {legs.map(({u, m, color},i) => {
         const dx = u * a, dy = u * b, h = Math.min(dy, 0) - 32
         const near = Math.abs(dx) < (compact ? 78 : 88)
-        const labelAt = near ? -57 : dx / 2
-        const labelLeft = i !== 0 || near
+        const labelAt = near ? i === 0 ? -57 : 57 : dx / 2
+        const labelLeft = near ? i === 0 : i !== 0
         return <g key={i}>
           <path d={`M${dx} ${dy - 12}V${h - 4}M0 ${h - 4}V-14M${dx} ${h}H0`}
             stroke={muted} fill="none" strokeWidth={1.2}/>

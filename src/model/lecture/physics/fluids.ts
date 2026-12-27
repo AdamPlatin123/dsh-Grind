@@ -1,5 +1,5 @@
 import type { Control, Params, PhysicsSpec } from './types.js'
-import { gravity as gControl } from './controls.js'
+import { domain, gravity as gControl } from './controls.js'
 
 const fluidControl = (): Control => ({ key: 'fluid', label: '液体密度', en: 'Fluid density', min: 500, max: 13600, step: 50, initial: 1000, unit: 'kg/m³' })
 
@@ -166,8 +166,9 @@ export function heatAt(p: Params, t: number) {
 export function gasAt(p: Params) {
   const volume = p.volume ?? 5
   const temperature = p.temperature ?? 300
-  const nRT = 0.2 * 8.314462618 * temperature
-  return { volume, temperature, nRT, absolute: nRT / volume, rate: Math.sqrt(temperature / 300) }
+  const moles = p.moles ?? 0.2
+  const nRT = moles * 8.314462618 * temperature
+  return { volume, temperature, moles, nRT, absolute: nRT / volume, rate: Math.sqrt(temperature / 300) }
 }
 
 // Approximate heating curve of pure water at one atmosphere. Heat capacities
@@ -196,8 +197,8 @@ export const fluids: Record<string, PhysicsSpec> = {
   phase: {
     predictAt: 'melting', title: '冰的熔化与水的沸腾', en: 'Melting and boiling',
     controls: [
-      { key: 'mass', label: '冰的质量', en: 'Ice mass', min: 100, max: 500, step: 50, initial: 200, unit: 'g' },
-      { key: 'power', label: '加热功率', en: 'Heating power', min: 200, max: 2000, step: 100, initial: 1000, unit: 'W' },
+      domain({ key: 'mass', label: '冰的质量', en: 'Ice mass', min: 100, max: 500, step: 50, initial: 200, unit: 'g' }, 1, 10000, 'positive water mass in g'),
+      domain({ key: 'power', label: '加热功率', en: 'Heating power', min: 200, max: 2000, step: 100, initial: 1000, unit: 'W' }, 1, 10000, 'constant positive heating power'),
     ],
     duration: p => phaseAt(p, 0).end, speed: 90,
     sample: (p, t, zh) => {
@@ -220,7 +221,7 @@ export const fluids: Record<string, PhysicsSpec> = {
     controls: [
       { key: 'density', label: '物体密度', en: 'Block density', min: 100, max: 22500, step: 50, initial: 600, unit: 'kg/m³' },
       fluidControl(),
-      { key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, gControl,
+      domain({ key: 'volume', label: '物体体积', en: 'Block volume', min: 0.05, max: 10, step: 0.25, initial: 1, unit: 'L' }, 0.01, 100, 'positive displaced volume in litres'), gControl,
       { key: 'centre', label: '松手高度（液面为 0）', en: 'Release height above surface', min: -18, max: 5, initial: -10, step: .1, unit: 'cm' },
     ],
     duration: buoyancyDuration, speed: 0.65,
@@ -249,7 +250,7 @@ export const fluids: Record<string, PhysicsSpec> = {
   pressure: {
     predictAt: 'target', title: '液体压强', en: 'Hydrostatic pressure',
     controls: [
-      { key: 'depth', label: '目标深度', en: 'Target depth', min: 0, max: 10, step: 0.5, initial: 3, unit: 'm' },
+      domain({ key: 'depth', label: '目标深度', en: 'Target depth', min: 0, max: 10, step: 0.5, initial: 3, unit: 'm' }, 0, 1000, 'nonnegative depth in a uniform, incompressible liquid'),
       fluidControl(), gControl,
     ],
     duration: () => loweringTime,
@@ -270,9 +271,9 @@ export const fluids: Record<string, PhysicsSpec> = {
   heat: {
     predictAt: 'equilibrium', title: '热传递与热平衡', en: 'Thermal equilibrium',
     controls: [
-      { key: 'hot', label: '热水初温', en: 'Hot start', min: 50, max: 95, step: 5, initial: 80, unit: '°C' },
-      { key: 'cold', label: '冷水初温', en: 'Cold start', min: 5, max: 45, step: 5, initial: 20, unit: '°C' },
-      { key: 'mass', label: '热水质量', en: 'Hot mass', min: 100, max: 300, step: 25, initial: 200, unit: 'g' },
+      domain({ key: 'hot', label: '热水初温', en: 'Hot start', min: 50, max: 95, step: 5, initial: 80, unit: '°C' }, 0, 100, 'liquid water at one atmosphere without phase change'),
+      domain({ key: 'cold', label: '冷水初温', en: 'Cold start', min: 5, max: 45, step: 5, initial: 20, unit: '°C' }, 0, 100, 'liquid water at one atmosphere without phase change'),
+      domain({ key: 'mass', label: '热水质量', en: 'Hot mass', min: 100, max: 300, step: 25, initial: 200, unit: 'g' }, 1, 10000, 'positive water mass in g'),
     ],
     duration: p => 13 * heatAt(p, 0).tau, speed: 24,
     sample: (p, t, zh) => {
@@ -293,8 +294,9 @@ export const fluids: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '理想气体状态方程', en: 'Ideal gas law',
     controls: [
-      { key: 'temperature', label: '热力学温度', en: 'Temperature', min: 200, max: 600, step: 20, initial: 300, unit: 'K' },
-      { key: 'volume', label: '气体体积', en: 'Volume', min: 3, max: 8, step: 0.5, initial: 5, unit: 'L' },
+      domain({ key: 'temperature', label: '热力学温度', en: 'Temperature', min: 200, max: 600, step: 20, initial: 300, unit: 'K' }, 1, 2000, 'positive absolute temperature in kelvin for an ideal gas'),
+      domain({ key: 'volume', label: '气体体积', en: 'Volume', min: 3, max: 8, step: 0.5, initial: 5, unit: 'L' }, 0.01, 1000, 'positive gas volume in litres'),
+      domain({ key: 'moles', label: '气体的物质的量', en: 'Gas amount', min: 0.1, max: 2, step: 0.1, initial: 0.2, unit: 'mol' }, 0.001, 100, 'positive amount of ideal gas'),
     ],
     duration: p => 9 / gasAt(p).rate, loop: true,
     sample: (p, _t, zh) => {
@@ -306,8 +308,8 @@ export const fluids: Record<string, PhysicsSpec> = {
           { label: '温度', en: 'Temperature', value: s.temperature, unit: 'K' },
         ],
         formula: 'pV = nRT',
-        note: zh ? '封住 0.20 mol 气体。温度不变时，体积减半，绝对压强加倍。粒子运动为示意。'
-          : 'Sealed 0.20 mol. At fixed temperature, halving volume doubles absolute pressure. Particle motion is illustrative.',
+        note: zh ? `封住 ${s.moles} mol 气体。温度不变时，体积减半，绝对压强加倍。粒子运动为示意。`
+          : `Sealed ${s.moles} mol. At fixed temperature, halving volume doubles absolute pressure. Particle motion is illustrative.`,
       }
     },
   },

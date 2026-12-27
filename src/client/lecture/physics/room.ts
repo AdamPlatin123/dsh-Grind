@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 export function useLabRoom(active: boolean, frozen: boolean) {
   const frame = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
+  const [stack, setStack] = useState(false)
   useLayoutEffect(() => {
     const el = frame.current
     if (!el) return
@@ -26,6 +27,8 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       if (!width) return
       const narrow = width < 500
       setCompact(narrow)
+      // 并排时每列至少留 334px，400 格里的 15 号字能读到约 12.5px。
+      setStack(width < 674)
       if (!board || !board.clientHeight) return
       // 短窗里先保住器材和刻度。再小就滚动白板，不能继续把字缩成一条线。
       const lab = el.parentElement
@@ -78,5 +81,5 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     observer.observe(board)
     return () => observer.disconnect()
   }, [active, frozen])
-  return { frame, compact }
+  return { frame, compact, stack }
 }

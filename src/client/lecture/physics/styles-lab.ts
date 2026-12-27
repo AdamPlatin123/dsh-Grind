@@ -179,7 +179,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab-switches .dt2-btn { white-space:nowrap; }
 .dt2-lab-stage[data-twin] > svg { min-width:0; }
 .dt2-lab-stage[data-stack] { grid-template-columns:minmax(0,1fr); }
-.dt2-lab-stage[data-stack] > svg { max-width:min(100%,410px); }
+.dt2-lab-stage[data-stack] > svg { max-width:min(100%,392px); }
+.dt2-lab-stage[data-stack] > .dt2-lab-case { width:min(100%,420px); margin-inline:auto; overflow-wrap:anywhere; }
 .dt2-lab-stage [data-dim] { opacity:.38; }
 .dt2-lab-stage [data-pick]:focus-visible { outline:2px solid var(--lab-blue); outline-offset:3px; }
 .dt2-lab-stage[data-stack] [data-detail] { display:none; }

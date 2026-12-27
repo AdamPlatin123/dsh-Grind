@@ -2,7 +2,8 @@ import { useContext } from 'react'
 import { Position, PlaceOnAxis, waitingForMark } from '../experiment/position.js'
 import { Flight } from './flight.js'
 import type { ReactNode } from 'react'
-import { collisionAt, motionAt, projectileAt, springAt } from '../../../model/lecture/physics/mechanics.js'
+import { digits, niceTop } from '../../../model/lecture/physics/controls.js'
+import { collisionAt, motionAt, motionSpan, projectileAt, springAt } from '../../../model/lecture/physics/mechanics.js'
 import type { SceneProps } from '../../../model/lecture/physics/types.js'
 import { Arrow } from './marks.js'
 import { spot } from '../circle/spots.js'
@@ -131,19 +132,19 @@ function Coil({ start, end, y, n }: { start: number; end: number; y: number; n: 
 }
 
 /** 猜反向位置时只留真实刻度和起点。不能先用 −A 替学生标出答案。 */
-function SpringRuler({ x, cx, origin, unit, rail, size, zh, wide }: {
-  x: number; cx: number; origin: number; unit: number; rail: number; size: number; zh: boolean; wide: boolean
+function SpringRuler({ x, cx, origin, unit, span, rail, size, zh, wide }: {
+  x: number; cx: number; origin: number; unit: number; span: number; rail: number; size: number; zh: boolean; wide: boolean
 }) {
   const mark = useContext(Position)
   const predicted = mark?.value ?? (mark?.phase === 'place' ? mark.axis.start : undefined)
   const row = rail + 44, chosen = predicted === undefined ? undefined : origin + unit * predicted
   return <g>
-    <path d={`M${origin - unit} ${row}h${2 * unit}`} stroke={ink} strokeWidth={1.5} />
+    <path d={`M${origin - span * unit} ${row}h${2 * span * unit}`} stroke={ink} strokeWidth={1.5} />
     {many(21, i => {
-      const v = (i - 10) / 10, major = i % 5 === 0
+      const v = span * (i - 10) / 10, major = i % (wide || span === 1 ? 5 : 10) === 0
       return <g key={i} transform={`translate(${origin + unit * v} ${row})`}>
         <path d={major ? 'M0 -9V4' : 'M0 -5V1'} stroke={muted} strokeWidth={major ? 2 : 1.4} />
-        {major && <text y={27} fill={i === 10 ? ink : muted} textAnchor="middle">{String(v).replace('-', '−')}{i === 20 && ' m'}</text>}
+        {major && <text y={27} fill={i === 10 ? ink : muted} textAnchor="middle">{digits(v, 4).replace('-', '−')}{i === 20 && ' m'}</text>}
       </g>
     })}
     <text x={origin} y={row + 58} textAnchor="middle" fontSize={wide ? 18 : 17} fill={muted}>{zh ? '平衡位置' : 'Equilibrium'}</text>
@@ -162,7 +163,7 @@ function SpringRuler({ x, cx, origin, unit, rail, size, zh, wide }: {
         <path d={`M${chosen} ${row - 25}v9m0-5H${cx}m0-4v9`} fill="none" stroke={warm} strokeWidth={2} />}
     </g>}
     {mark && !waitingForMark(mark) && <circle cx={origin + unit * x} cy={row} r={4.5} fill={blue} stroke={paper} strokeWidth={1.6} />}
-    <PlaceOnAxis x={origin - unit - 38} y={rail - 107} width={2 * unit + 76} height={184} zero={origin} unit={unit} />
+    <PlaceOnAxis x={origin - span * unit - 38} y={rail - 107} width={2 * span * unit + 76} height={184} zero={origin} unit={unit} />
   </g>
 }
 
@@ -192,12 +193,13 @@ function SpringFocus({ focus, p, t, w, cx, rail, zh }: {
   </g>
 }
 
-function Spring({ p, t, zh, compact = false, uid, focus, paired, graph }: SceneProps) {
+function Spring({ p, t, zh, rulers, compact = false, uid, focus, paired, graph }: SceneProps) {
   const mark = useContext(Position)
   const { x, kinetic, potential, force, A } = springAt(p, t)
   if (paired || graph) focus = 'v'
   const w = compact ? 400 : 640, rail = focus ? (compact ? 207 : 160) : compact ? 183 : 148
-  const origin = compact ? 242 : 368, unit = compact ? 101 : 191, cx = origin + unit * x
+  const span = mark?.axis.max ?? niceTop(rulers?.find(c => c.key === 'amplitude')?.max ?? 1.2 * A)
+  const origin = compact ? 242 : 368, unit = (compact ? 101 : 191) / span, cx = origin + unit * x
   // 每一组实验内，箭长正比于回复力；拉到最大时，箭头不会越过平衡线。
   const f = cx + force * unit / (p.stiffness ?? 16), size = compact ? .86 : 1, y = rail - 27 * size
   const gap = max(0, 34 - unit * A)
@@ -231,7 +233,7 @@ function Spring({ p, t, zh, compact = false, uid, focus, paired, graph }: SceneP
       <path d={`M${origin} ${rail+49}H${cx}`} stroke={teal} strokeWidth={6} />
       <text x={origin} y={rail+91} textAnchor="middle" fontSize={27}>0</text>
     </g> : focus ? <>
-      <SpringRuler x={x} cx={cx} origin={origin} unit={unit} rail={rail} size={size} zh={zh} wide={!compact} />
+      <SpringRuler span={span} x={x} cx={cx} origin={origin} unit={unit} rail={rail} size={size} zh={zh} wide={!compact} />
       {!mark && !graph && <SpringFocus {...{ focus, p, t, w, cx, rail, zh }} />}
     </> : <>
     <g transform={`translate(0 ${rail - 83})`}>
@@ -249,7 +251,7 @@ function Spring({ p, t, zh, compact = false, uid, focus, paired, graph }: SceneP
 function Collision({ p, t, zh, compact = false, uid }: SceneProps) {
   const { v1, v2, hit, u, x1, x2, initial, kinetic } = collisionAt(p, t)
   const w = compact ? 400 : 640, rail = compact ? 208 : 168, size = compact ? .78 : 1
-  const half = BUMPER * size, scale = (w - 4 * half - 44) / 5.56
+  const half = BUMPER * size, scale = (w - 4 * half - 48) / 6
   const contact = 22 + 2 * half + scale * 2
   const a = contact - half + x1 * scale, b = contact + half + x2 * scale
   return <g>
@@ -277,14 +279,15 @@ function Collision({ p, t, zh, compact = false, uid }: SceneProps) {
 }
 
 function Motion({ p, t, zh, compact }: SceneProps) {
-  const end = motionAt(p, 6), { x, v, v0, turn } = motionAt(p, t)
+  const span = motionSpan(p), intervals = span > 600 ? 3 : 6
+  const end = motionAt(p, span), { x, v, v0, turn } = motionAt(p, t)
   const w = compact ? 400 : 640, rail = compact ? 107 : 88
-  const extreme = turn > 0 && turn < 6 ? motionAt(p, turn).x : 0
+  const extreme = turn > 0 && turn < span ? motionAt(p, turn).x : 0
   const lo = min(0, end.x, extreme), hi = max(0, end.x, extreme)
   const X = (s: number) => w / 2 + (w - 128) * (s - (lo + hi) / 2) / max(hi - lo, 1)
   const vmax = max(1, abs(v0), abs(end.v))
   const zero = compact ? 267 : 218, top = compact ? 86 : 55
-  const T = (s: number) => 62 + s * (w - 105) / 6, V = (u: number) => zero - u * top / vmax
+  const T = (s: number) => 62 + s * (w - 105) / span, V = (u: number) => zero - u * top / vmax
   const edge = min(t, max(0, turn))
   const fill = (from: number, to: number) => {
     const a = motionAt(p, from).v, b = motionAt(p, to).v
@@ -297,11 +300,12 @@ function Motion({ p, t, zh, compact }: SceneProps) {
   }
   return <g>
     <Rail y={rail} right={w - 18} />
+    <text data-detail="" x={w / 2} y={23} textAnchor="middle" fontWeight={600}>x = {num(x)} m</text>
     <path d={`M${X(0)} 25V${rail + 14}`} stroke={muted} strokeDasharray="4 5" strokeWidth="1.6" />
     <text x={X(0)} y={rail + 31} textAnchor="middle">0 m</text>
     {abs(X(extreme) - X(0)) > 62 && <g>
       <path d={`M${X(extreme)} ${rail}v14`} stroke={warm} strokeWidth="2" />
-      <text {...spot('mv-turn', `${zh ? '折返' : 'Turn'} · x = ${num(extreme)} m, t = ${num(turn)} s`)} x={X(extreme)} y={rail + 31} textAnchor="middle" style={{ fill: warm }}>{zh ? '折返' : 'Turn'}</text>
+      <text {...spot('mv-turn', `${zh ? '折返' : 'Turn'} · x = ${num(extreme)} m, t = ${num(turn)} s`)} x={X(extreme)} y={rail + 31} textAnchor="middle" style={{ fill: warm }}>v = 0</text>
     </g>}
     <g {...spot('mv-cart', `${zh ? '小车' : 'Cart'} · x = ${num(x)} m, v = ${num(v)} m/s`)}>
       <Cart x={X(x)} y={rail} roll={X(x) - X(0)} name="x" color={blue} />
@@ -309,19 +313,19 @@ function Motion({ p, t, zh, compact }: SceneProps) {
     <Vector id="mv-velocity" name={`v = ${num(v)} m/s`} x1={X(x)} y1={rail - 68} x2={X(x) + 48 * v / vmax} y2={rail - 68} color={v < 0 ? warm : blue} width={3.6} />
     <text x="16" y={V(vmax) - 18}>v (m/s)</text>
     <text x={w - 21} y={V(vmax) - 18} textAnchor="end">{zh ? '带符号面积 = 位移' : 'Signed area = displacement'}</text>
-    {many(7, i => <g key={i}><path d={`M${T(i)} ${V(vmax)}V${V(-vmax)}`} stroke={line} />
-      <text x={T(i)} y={V(-vmax) + 30} textAnchor="middle">{i}</text></g>)}
+    {Array.from({ length: intervals + 1 }, (_, i) => i * span / intervals).map(i => <g key={i}><path d={`M${T(i)} ${V(vmax)}V${V(-vmax)}`} stroke={line} />
+      <text x={T(i)} y={V(-vmax) + 30} textAnchor="middle">{digits(i, 4)}</text></g>)}
     {[vmax, 0, -vmax].map(u => <g key={u}>
-      <path d={`M62 ${V(u)}H${T(6)}`} stroke={u ? line : muted} strokeWidth={u ? 1 : 1.8} />
+      <path d={`M62 ${V(u)}H${T(span)}`} stroke={u ? line : muted} strokeWidth={u ? 1 : 1.8} />
       <text x="53" y={V(u) + 6} textAnchor="end">{num(u)}</text>
     </g>)}
     <text x={w - 15} y={V(-vmax) + 30} textAnchor="end">s</text>
     {fill(0, edge)}{fill(edge, t)}
-    <path {...spot('mv-velocity-graph', `v₀ = ${v0} m/s, a = ${end.a} m/s²`, 'line')} d={`M62 ${V(v0)}L${T(6)} ${V(end.v)}`} stroke={muted} strokeDasharray="5 6" strokeWidth="1.8" />
+    <path {...spot('mv-velocity-graph', `v₀ = ${v0} m/s, a = ${end.a} m/s²`, 'line')} d={`M62 ${V(v0)}L${T(span)} ${V(end.v)}`} stroke={muted} strokeDasharray="5 6" strokeWidth="1.8" />
     <path d={`M62 ${V(v0)}L${T(t)} ${V(v)}`} stroke={blue} strokeWidth="3" />
     <path d={`M${T(t)} ${V(v)}V${zero}`} stroke={warm} strokeWidth="1.7" />
     <circle {...spot('mv-now', `t = ${num(t)} s, v = ${num(v)} m/s`)} cx={T(t)} cy={V(v)} r="6.5" fill={warm} stroke={paper} strokeWidth="2" />
-    <Drag control="time" cx={T(t)} cy={V(v)} value={xx => (xx - 62) * 6 / (w - 105)} />
+    <Drag control="time" cx={T(t)} cy={V(v)} value={xx => (xx - 62) * span / (w - 105)} />
   </g>
 }
 

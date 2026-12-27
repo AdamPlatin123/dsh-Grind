@@ -1,3 +1,4 @@
+import { domain } from './controls.js'
 import type { Params, PhysicsSpec } from './types.js'
 
 const TURN = 2 * Math.PI
@@ -91,8 +92,8 @@ export const waves: Record<string, PhysicsSpec> = {
   induction: {
     title: '法拉第电磁感应定律', en: 'Faraday’s law of induction',
     controls: [
-      { key: 'field', label: '初始磁场 B₀', en: 'Initial field B₀', min: -100, max: 100, step: 10, initial: 80, unit: 'mT' },
-      { key: 'frequency', label: '频率 f', en: 'Frequency f', min: 0, max: 1, step: 0.25, initial: 0.5, unit: 'Hz' },
+      domain({ key: 'field', label: '初始磁场 B₀', en: 'Initial field B₀', min: -100, max: 100, step: 10, initial: 80, unit: 'mT' }, -2000, 2000, 'uniform field in mT across a single loop'),
+      domain({ key: 'frequency', label: '频率 f', en: 'Frequency f', min: 0, max: 1, step: 0.25, initial: 0.5, unit: 'Hz' }, 0, 1000, 'sinusoidal external field with negligible self-induction'),
     ],
     duration: inductionDuration, speed: 0.4, loop: true,
     sample(p, t, zh) {
@@ -114,9 +115,9 @@ export const waves: Record<string, PhysicsSpec> = {
   wave: {
     title: '横波的传播', en: 'Transverse wave',
     controls: [
-      { key: 'frequency', label: '频率', en: 'Frequency', min: 0.5, max: 2, step: 0.25, initial: 1, unit: 'Hz' },
-      { key: 'speed', label: '波速', en: 'Wave speed', min: 2, max: 4, step: 0.5, initial: 3, unit: 'm/s' },
-      { key: 'amplitude', label: '振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'cm' },
+      domain({ key: 'frequency', label: '频率', en: 'Frequency', min: 0.5, max: 2, step: 0.25, initial: 1, unit: 'Hz' }, 0.01, 1000, 'positive frequency in Hz'),
+      domain({ key: 'speed', label: '波速', en: 'Wave speed', min: 2, max: 4, step: 0.5, initial: 3, unit: 'm/s' }, 0.01, 3000, 'positive propagation speed'),
+      domain({ key: 'amplitude', label: '振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'cm' }, 0.01, 100),
     ],
     duration: (p) => 3 / p.frequency!, loop: true,
     sample: (p, t, zh) => {
@@ -135,8 +136,8 @@ export const waves: Record<string, PhysicsSpec> = {
   sound: {
     title: '声波的疏密变化', en: 'Longitudinal sound wave',
     controls: [
-      { key: 'frequency', label: '频率', en: 'Frequency', min: 250, max: 750, step: 50, initial: 500, unit: 'Hz' },
-      { key: 'amplitude', label: '位移振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'μm' },
+      domain({ key: 'frequency', label: '频率', en: 'Frequency', min: 250, max: 750, step: 50, initial: 500, unit: 'Hz' }, 20, 20000, 'audible sound in air at about 20 °C'),
+      domain({ key: 'amplitude', label: '位移振幅', en: 'Amplitude', min: 5, max: 25, step: 5, initial: 20, unit: 'μm' }, 0.01, 25),
     ],
     duration: (p) => 3 / p.frequency!, speed: 0.001, loop: true,
     sample: (p, t, zh) => ({
@@ -153,8 +154,8 @@ export const waves: Record<string, PhysicsSpec> = {
   interference: {
     predictAt: 'cycle', title: '波的叠加与干涉', en: 'Wave interference',
     controls: [
-      { key: 'a', label: '振幅 A₁', en: 'Amplitude A₁', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' },
-      { key: 'b', label: '振幅 A₂', en: 'Amplitude A₂', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' },
+      domain({ key: 'a', label: '振幅 A₁', en: 'Amplitude A₁', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50),
+      domain({ key: 'b', label: '振幅 A₂', en: 'Amplitude A₂', min: 0.5, max: 3, step: 0.5, initial: 2.5, unit: 'cm' }, 0, 50),
       { key: 'phase', label: '相位差', en: 'Phase offset', min: 0, max: 360, step: 15, initial: 90, unit: '°' },
     ],
     duration: () => 4, loop: true,
@@ -174,8 +175,8 @@ export const waves: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '凸透镜成像', en: 'Converging lens',
     controls: [
-      { key: 'distance', label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' },
-      { key: 'focal', label: '焦距 f', en: 'Focal length f', min: 10, max: 20, step: 5, initial: 10, unit: 'cm' },
+      domain({ key: 'distance', label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' }, 0.1, 1000, 'a real object on the incident side of the lens'),
+      domain({ key: 'focal', label: '焦距 f', en: 'Focal length f', min: 10, max: 20, step: 5, initial: 10, unit: 'cm' }, 0.1, 500, 'positive focal length for a thin converging lens'),
     ],
     duration: () => 3, loop: true,
     sample: (p, _t, zh) => {
@@ -197,9 +198,9 @@ export const waves: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '点电荷的电场', en: 'Electric field of a point charge',
     controls: [
-      { key: 'source', label: '源电荷 Q', en: 'Source Q', min: -4, max: 4, step: 1, initial: 3, unit: 'nC' },
-      { key: 'radius', label: '距离 r', en: 'Distance r', min: 0.25, max: 1, step: 0.05, initial: 0.65, unit: 'm' },
-      { key: 'probe', label: '试探电荷 q', en: 'Test charge q', min: -2, max: 2, step: 1, initial: 1, unit: 'nC' },
+      domain({ key: 'source', label: '源电荷 Q', en: 'Source Q', min: -4, max: 4, step: 1, initial: 3, unit: 'nC' }, -1000, 1000),
+      domain({ key: 'radius', label: '距离 r', en: 'Distance r', min: 0.25, max: 1, step: 0.05, initial: 0.65, unit: 'm' }, 0.001, 100, 'test point distinct from the source charge'),
+      domain({ key: 'probe', label: '试探电荷 q', en: 'Test charge q', min: -2, max: 2, step: 1, initial: 1, unit: 'nC' }, -100, 100),
     ],
     duration: () => 3, loop: true,
     sample: (p, _t, zh) => {
@@ -218,8 +219,8 @@ export const waves: Record<string, PhysicsSpec> = {
   magnetic: {
     title: '磁场中的质子', en: 'Proton in a magnetic field',
     controls: [
-      { key: 'speed', label: '初速 v', en: 'Speed v', min: 100, max: 200, step: 25, initial: 150, unit: 'km/s' },
-      { key: 'field', label: '磁感应强度 B', en: 'Field B', min: -2, max: 2, step: 1, initial: 1, unit: 'mT' },
+      domain({ key: 'speed', label: '初速 v', en: 'Speed v', min: 100, max: 200, step: 25, initial: 150, unit: 'km/s' }, 1, 3000, 'positive, nonrelativistic proton speed in km/s (up to about 1% of c)'),
+      domain({ key: 'field', label: '磁感应强度 B', en: 'Field B', min: -2, max: 2, step: 1, initial: 1, unit: 'mT' }, -5000, 5000, 'uniform perpendicular field in mT'),
     ],
     duration: (p) => orbit(p, 0).period ?? 4 / (p.speed! * 1000), speed: 0.000015, loop: true,
     sample: (p, t, zh) => {

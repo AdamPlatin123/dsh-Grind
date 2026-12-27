@@ -18,7 +18,7 @@ function Cycle({ t, period, limit, series, compact, uid }: {
   return <g>
     <defs><clipPath id={`${uid}-trace`}><rect x={left} width={max(0, x - left)} height="400" /></clipPath></defs>
     {[-limit, 0, limit].map(v => <g key={v}>
-      <text x={left - 8} y={Y(v) + 5} textAnchor="end">{num(v)}</text>
+      <text x={left - 8} y={Y(v) + 5} textAnchor="end">{Number(v.toPrecision(3))}</text>
       <path d={`M${left} ${Y(v)}h${width}`} stroke={v === 0 ? muted : line} strokeWidth={v === 0 ? 1.6 : 1} />
     </g>)}
     {['0', 'T/4', 'T/2', '3T/4', 'T'].map((name, i) => <g key={i}>
@@ -42,10 +42,11 @@ function Cycle({ t, period, limit, series, compact, uid }: {
 
 export function Pendulum({ p, t, zh, compact = false, uid }: SceneProps) {
   const { theta, limit, length, angle, period, v } = pendulumAt(p, t)
-  const radius = 82 + length * (compact ? 21 : 23), ox = compact ? 200 : 163, oy = compact ? 46 : 69
+  const radius = min(compact ? 135 : 137, 82 + length * (compact ? 21 : 23))
+  const ox = compact ? 200 : 163, oy = compact ? 64 : 69
   const X = (a: number) => ox + radius * sin(a), Y = (a: number) => oy + radius * cos(a)
   const values = Array.from({ length: 65 }, (_, i) => pendulumAt(p, i * period / 64).angle)
-  const extent = num(limit * 180 / PI), x = X(theta), y = Y(theta)
+  const extent = p.angle ?? 35, x = X(theta), y = Y(theta)
   return <g>
     <text data-detail="" x={compact ? 23 : 19} y="33">L = {num(length)} m</text>
     <text data-detail="" {...spot('mv-angle', `θ = ${num(angle)}°`)} x={compact ? 375 : 308} y="33" textAnchor="end" style={{ fill: blue }}>θ = {num(angle)}°</text>
@@ -79,8 +80,8 @@ export function Pendulum({ p, t, zh, compact = false, uid }: SceneProps) {
 
 export function Circular({ p, t, zh, uid, compact = false }: SceneProps) {
   const { v, r, vx, vy, theta, period, a } = circularAt(p, t)
-  const radius = compact ? 50 + r * 12 : 56 + r * 16
-  const ox = compact ? 193 : 155, oy = compact ? 121 : 155
+  const radius = compact ? min(84,50 + r * 12) : min(101,56 + r * 16)
+  const ox = compact ? 186 : 155, oy = compact ? 113 : 155
   const x = ox + radius * cos(theta), y = oy - radius * sin(theta)
   const phases = Array.from({ length: 65 }, (_, i) => i * PI / 32)
   const len = min(0.63 * radius, 33 + 4 * v)

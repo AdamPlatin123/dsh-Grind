@@ -12,15 +12,20 @@ export function trialFacts(view: LectureView, trial: TrialFrame): string {
   const spec = modelOf(act.model)
   if (!spec) return ''
   const readings: string[] = []
+  let longest = 0
   for (const { values, time } of trial.setups) {
     if (values.length !== spec.controls.length) return ''
     const params = spec.controls.map((c, i) => ({ key: c.key, value: values[i]! }))
     const frame = { ...act, params, at: undefined, guess: undefined }
     if (checkModel(frame).length) return ''
     const end = spec.duration(settings(spec, frame))
-    if (!Number.isFinite(time) || time < 0 || time > Math.max(end, act.model === 'buoyancy' ? 5 : 0)) return ''
+    longest = Math.max(longest, end)
+    if (!Number.isFinite(time) || time < 0) return ''
+    if (!spec.sharedEnd && time > Math.max(end, act.model === 'buoyancy' ? 5 : 0)) return ''
     readings.push(experimentFacts(frame, time))
   }
+  // 只有能继续求解的模型才能使用另一组较长的展示窗口，两组仍只用一个时刻。
+  if (spec.sharedEnd && trial.setups.some(s => s.time > longest || s.time !== trial.setups[0]?.time)) return ''
   const prefix = view.lecture.locale === 'zh' ? '此刻自己试的条件与读数' : 'Current trial, not the scripted endpoint'
   return '\n[' + prefix + ']\n' + readings.map((r, i) => readings.length === 1 ? r : (i ? 'B · ' : 'A · ') + r).join('\n')
 }

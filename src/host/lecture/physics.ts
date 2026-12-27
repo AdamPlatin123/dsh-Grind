@@ -5,7 +5,6 @@ import { experimentFacts, modelOf, studies, settings, tuned } from '../../model/
 
 import { selectModels } from '../../model/lecture/physics/choose.js'
 import type { PlanLesson } from '../../model/course/types.js'
-import { subjects } from '../../model/lecture/labs/catalog.js'
 
 export const PHYSICS = 'Use the physics / tune actions for a listed subject demonstration only where a standard board tool cannot show the change.'
 
@@ -14,13 +13,16 @@ export function modelLine(name: string): string {
   const spec = modelOf(name)!
   const p = settings(spec, { type: 'physics', id: 'demo', model: name })
   const stops = moments(name, p, spec.duration(p)).map(m => m.key)
-  const controls = spec.controls.map(c => `${c.key}=${c.initial}${c.unit}[${c.min}..${c.max}]${c.choices?' ('+c.choices.map(([,word],i)=>i+'='+word).join('/')+')':c.count?' integer':''}`)
+  const controls = spec.controls.map(c => `${c.key}=${c.windowFor?'auto':c.initial}${c.unit}[${c.min}..${c.max}]${c.choices?' ('+c.choices.map(([,word],i)=>i+'='+word).join('/')+')':c.count?' integer':''}`)
   const study = studies[name]
   const focus = [...(spec.focuses ?? []), ...(study?.traces?.length ? ['trace'] : [])]
   const invitation = name === 'spring' ? 'first reversal (compressed), or where speed peaks (equilibrium)'
     : name === 'buoyancy' ? 'block centre when settled (end). Use at:5 only if explicitly asking for 5 seconds'
     : name === 'projectile' ? 'landing position (landing)' : study?.forecast?.en
-  return [`${name} (${spec.en})`, study?.whyEn, Object.hasOwn(subjects,name) && study?.assumptionEn, controls.join(' '), stops.length && `at: ${stops.join('/')}`,
+  return [`${name} (${spec.en})`, study?.whyEn, study?.assumptionEn, controls.join(' '),
+    spec.controls.some(c=>c.key==='field') && 'For teslas use fieldT instead of field (mT)',
+    name === 'titration' && 'Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
+    name === 'motion' && 'Constant acceleration continues past rest. For braking, stop at turn (v=0) when it lies inside the time window', stops.length && `at: ${stops.join('/')}`,
     focus.length && `focus: ${focus.join('/')}`, invitation && `guess: ${invitation}`].filter(Boolean).join(' · ')
 }
 

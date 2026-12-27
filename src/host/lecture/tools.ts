@@ -155,7 +155,18 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         let dropped: number[] = []
         let lost: number[] = []
         if (issues.length + talk.length > 0) {
-          if (tries < STRICT_TRIES) throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
+          const isLab = ({ step }: { step: number }) => {
+            const a = args.steps[step - 1]?.do
+            return a?.type === 'physics' || a?.type === 'tune'
+          }
+          // 参数不成立时，一次说全，再交还不成立就保住能用的板书。其余校验仍按原来的次数。
+          const labOnly = issues.length > 0 && issues.every(isLab)
+          if (tries < (labOnly ? 1 : STRICT_TRIES)) {
+            const how = issues.some(isLab)
+              ? " Keep the learner's numbers and units. If these conditions do not fit this model, use ordinary board actions for this part, without the experiment or its tune steps."
+              : ''
+            throw new Error(`rejected, nothing was shown to the learner. Fix and send the whole part again:${how}\n${issueLines([...issues, ...talk].sort((a, b) => a.step - b.step))}`)
+          }
           ;({ steps, dropped, lost } = salvage(input))
         }
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
