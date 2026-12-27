@@ -44,7 +44,7 @@ export const extra: Record<string, PhysicsSpec> = {
   force: {
     predictAt: 'end', title: '水平推力与摩擦力', en: 'Force & friction',
     controls: [
-      domain({ key: 'force', label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' }, 0, 10000, 'nonnegative horizontal push from rest'),
+      domain({ key: 'force', crossing: p => p.friction! * p.mass! * p.gravity!, label: '推力', en: 'Push', min: 0, max: 200, step: 0.5, initial: 16, unit: 'N' }, 0, 10000, 'nonnegative horizontal push from rest'),
       domain({ key: 'mass', label: '质量', en: 'Mass', min: 0.05, max: 20, step: 0.5, initial: 2, unit: 'kg' }, 0.01, 1000, 'positive mass in kg'),
       domain({ key: 'friction', label: '摩擦系数', en: 'Friction', min: 0, max: 1, step: 0.05, initial: 0.4, unit: '' }, 0, 2, 'use a nonnegative coefficient for both static and sliding friction'), gravity,
     ],

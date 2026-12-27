@@ -124,7 +124,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const caption = `${title} · ${tick} · ${spec.controls.map((c) => `${zh ? c.label : c.en} ${p[c.key]} ${c.unit}`).join(', ')}`
   const origin = trial?.origin ?? initial
   const rulers = spec.controls.map(c => {
-    const r = rulerFor(c, origin[c.key]!)
+    const r = rulerFor(c, origin[c.key]!, p)
     if (name === 'heat' && c.key === 'cold') r.max = Math.min(r.max, p.hot!)
     if (name === 'heat' && c.key === 'hot') r.min = Math.max(r.min, p.cold!)
     return r
@@ -242,7 +242,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const pairHeight = stacked ? study?.pairHeight : undefined
   // 仅让绘图共用两组的轴域，手势和键盘继续用各自的刻度。
   const chartRulers = pair ? rulers.map((r,i) => {
-    const other = rulerFor(spec.controls[i]!, pair[r.key]!)
+    const other = rulerFor(spec.controls[i]!, pair[r.key]!, pair)
     return { ...r, min: Math.min(r.min,other.min), max: Math.max(r.max,other.max) }
   }) : rulers
   const groupLabel = (setup: Params, group: 'A' | 'B') => {

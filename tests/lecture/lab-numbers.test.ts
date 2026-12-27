@@ -20,7 +20,7 @@ describe('题面条件、尺子和回执', () => {
       const p = settings(spec, action), end = spec.duration(p)
       for (const entry of action.params!) expect(p[keyOf(entry.key)], name).toBe(valueOf(entry))
       for (const c of spec.controls) {
-        const val = p[c.key]!, rail = rulerFor(c, val)
+        const val = p[c.key]!, rail = rulerFor(c, val, p)
         expect(rail.min >= c.min && rail.min <= val && rail.max >= val && rail.max <= c.max, name + '.' + c.key).toBe(true)
         expect(rail.step).toBeGreaterThan(0)
       }
@@ -77,6 +77,23 @@ describe('题面条件、尺子和回执', () => {
       const rail=rulerFor(spec.controls[0]!,w)
       expect(rail.min<=-w && rail.max>=-w).toBe(true)
       expect(studies.backprop!.compare!(p)).toEqual({...p,weight:-w})
+    }
+  })
+
+  it('滑块能越过改变现象的临界值，拖动时不追着本次的读数跑', () => {
+    for (const [name,key,values,point] of [
+      ['buoyancy','density',{density:600,fluid:1000},1000],
+      ['buoyancy','density',{density:700,fluid:13600},13600],
+      ['lens','distance',{distance:60,focal:8},8],
+      ['population','start',{start:100,limit:1000},1000],
+      ['force','force',{force:5,friction:.4,gravity:10,mass:50},200],
+    ] as const) {
+      const spec=modelOf(name)!, control=spec.controls.find(c=>c.key===key)!
+      const p=settings(spec,example(name,values))
+      const rail=rulerFor(control,p[key]!,p)
+      expect(rail.min,name).toBeLessThan(point)
+      expect(rail.max,name).toBeGreaterThan(point)
+      expect(rulerFor(control,p[key]!,{...p,[key]:rail.max})).toEqual(rail)
     }
   })
 

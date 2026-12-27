@@ -65,7 +65,8 @@ export const models:Collection={
     title:['种群增长与环境容纳量','Logistic growth and carrying capacity'],
     why:['种群数量最大时，每年增加的数量也最大吗？','Is the population growing fastest when it is largest?'],
     controls: [
-      domain(ctl('start','初始数量','Initial count',5,120,20,5),1,1000000,'positive initial population'),
+      { ...domain(ctl('start','初始数量','Initial count',5,120,20,5),1,1000000,'positive initial population'),
+        crossing:p=>p.limit! },
       domain(ctl('limit','环境容纳量','Capacity',40,200,100,10),1,1000000,'positive carrying capacity'),
       domain(ctl('rate','内禀增长率','Intrinsic rate',.1,1,.5,.05,'/yr'),0.001,3,'constant positive logistic growth rate'),
     ],

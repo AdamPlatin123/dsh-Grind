@@ -16,6 +16,9 @@ it('圈问频率比或拍频，读到的和正在讲的量一致', () => {
   const forks = { fork: 440, gap: 2 }
   check('temperament', pitch, 'ratio', 'change', true, '频率比 2')
   check('temperament', pitch, 'difference', 'change', false, 'Increase 440 Hz')
+  check('temperament', { ...pitch, steps: -12 }, 'difference', 'change', true, '降低 220 Hz')
+  check('temperament', { ...pitch, steps: -12 }, 'difference', 'change', false, 'Decrease 220 Hz')
+  check('temperament', { ...pitch, steps: 0 }, 'difference', 'change', true, '频差 0 Hz')
   check('beats', forks, 'hz', 'result', false, 'Beat frequency 2 Hz')
   check('beats', forks, 'amplitude', 'result', true, '同向叠加')
 })

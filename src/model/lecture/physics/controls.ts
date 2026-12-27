@@ -1,4 +1,4 @@
-import type { Control } from './types.js'
+import type { Control, Params } from './types.js'
 
 /** 只用于可以把近地面重力看成常量的题。卫星轨道另由 GM / r² 求。 */
 export const gravity: Control = {
@@ -20,7 +20,7 @@ export const domain = (c: Control, min: number, max: number, limit?: string): Co
 const round = (x: number) => Number(x.toPrecision(12))
 
 /** 同一次试验的尺子固定在题给值附近，不能一边拖，尺子的两端一边跟着走。 */
-export function rulerFor(c: Control, given: number): Control {
+function localRuler(c: Control, given: number): Control {
   if (c.choices || !Number.isFinite(given)) return { ...c }
   const rail = c.slider ?? c
   const width = rail.max - rail.min
@@ -47,6 +47,21 @@ export function rulerFor(c: Control, given: number): Control {
   const mirror = rail.min < 0 && rail.max > 0 ? -given : given
   return { ...c, min: Math.max(c.min, Math.min(min, given, mirror)),
     max: Math.min(c.max, Math.max(max, given, mirror)), step, initial: centre }
+}
+
+/** 一道题要能在原条件附近调，也要能跨过会改变现象的点，如液体密度或焦距。 */
+export function rulerFor(c: Control, given: number, conditions?: Params): Control {
+  const r = localRuler(c, given)
+  if (!c.crossing || !conditions) return r
+  const point = c.crossing(conditions)
+  if (!(point >= c.min && point <= c.max)) return r
+  const margin = Math.max(2 * r.step, .4 * Math.abs(point))
+  const below = Math.floor((point - margin - r.initial) / r.step + 1e-8)
+  const above = Math.ceil((point + margin - r.initial) / r.step - 1e-8)
+  return { ...r,
+    min: Math.max(c.min, Math.min(r.min, round(r.initial + below * r.step))),
+    max: Math.min(c.max, Math.max(r.max, round(r.initial + above * r.step))),
+  }
 }
 
 /** 只改屏幕播放速度，不改采样时间、课件的终点或圈选回执。 */

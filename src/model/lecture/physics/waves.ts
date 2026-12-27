@@ -175,7 +175,7 @@ export const waves: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '凸透镜成像', en: 'Converging lens',
     controls: [
-      domain({ key: 'distance', label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' }, 0.1, 1000, 'a real object on the incident side of the lens'),
+      domain({ key: 'distance', crossing: p => p.focal!, label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' }, 0.1, 1000, 'a real object on the incident side of the lens'),
       domain({ key: 'focal', label: '焦距 f', en: 'Focal length f', min: 10, max: 20, step: 5, initial: 10, unit: 'cm' }, 0.1, 500, 'positive focal length for a thin converging lens'),
     ],
     duration: () => 3, loop: true,

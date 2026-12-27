@@ -9,7 +9,8 @@ function Pitch({p,t,zh,compact,focus}:SceneProps){
   const a=pitch(p,t),w=compact?400:640,h=compact?400:320
   const X=(v:number)=>32+(w-64)*v,now=X(a.seconds/a.span),bar=h-55
   const ys=compact?[82,193]:[64,150]
-  const readout=focus==='ratio'?(zh?'频率比　':'Ratio　')+fmt(a.ratio,6):(zh?'频差　':'Change　')+fmt(a.difference)+' Hz'
+  const direction=a.difference>0?(zh?'增加':'Increase'):a.difference<0?(zh?'降低':'Decrease'):(zh?'频差':'Difference')
+  const readout=focus==='ratio'?(zh?'频率比　':'Ratio　')+fmt(a.ratio,6):direction+'　'+fmt(Math.abs(a.difference))+' Hz'
   return <g>
     <Guide x={now} y={ys[0]!-34} u={now} v={ys[1]!+36} dash width={1.7}/>
     {[a.low,a.high].map((f,i)=>{

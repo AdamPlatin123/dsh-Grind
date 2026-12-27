@@ -11,6 +11,8 @@ export interface Control {
   slider?: { min: number; max: number }
   /** 只为题面没指定的显示范围选初值，不能改动已给条件。 */
   windowFor?: (p: Params) => number
+  /** 教学中需要跨过的临界值，只依赖同题的其他条件。 */
+  crossing?: (p: Params) => number
   limit?: string
   /** 只有离散个数（如样本量）才限制整数。连续量不受滑块步长约束。 */
   count?: boolean
