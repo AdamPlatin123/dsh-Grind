@@ -14,7 +14,11 @@ import { basicsOf } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
-export interface CourseReply { readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
+export interface CourseReply {
+  readonly query?: string
+  readonly choices?: [string, string][]
+  readonly searching?: boolean
+  readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
 /** `at` 是单元的名字，空的是加在路线最后。 */
 export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
 /** `check`：只考停下来的那几处。 */
@@ -161,6 +165,11 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
 export function previousAnswer(batch: Batch): void {
   patch({ answers: { batch: batch.id, given: givenFor(state, batch).slice(0, -1) } })
 }
+
+/** 选择教材或带上勾选的页。 */
+export const searchBooks = (): Promise<boolean> => act('/textbooks/search')
+export const selectTopic = (topic: string): Promise<boolean> => act('/textbooks', { choice: 'find', topic })
+export const chooseBooks = (choice: 'find' | 'own' | 'skip' | 'use' | 'revise', books?: { id: string; picks: [number, number][] }[]): Promise<boolean> => act('/textbooks', { choice, books })
 
 /** 换讲法或者学法。null 是交给导师定。 */
 export const chooseWay = (axis: Axis, value: string | null): Promise<boolean> => act('/way', { [axis]: value })

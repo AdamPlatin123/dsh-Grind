@@ -7,10 +7,9 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
-import { unreadYet } from '../../model/book/types.js'
 import type { Book, ReadBy } from '../../model/book/types.js'
 import { useBookText } from './text.js'
-import { loadWays, readScan, stopScan, useTray } from './tray.js'
+import { loadWays, needsScan, readScan, scanPages, stopScan, useTray } from './tray.js'
 import type { Paper } from './tray.js'
 
 /** 这么厚的先认前面一段，看看认得好不好，再往下认。 */
@@ -20,14 +19,15 @@ const FIRST = 30
 const FEW = 8
 
 /** `lead`：最该先做的就是这一步，按钮用蓝的。 */
-export function ScanAsk({ paper: { key, now }, book, lead }: { readonly paper: Paper; readonly book: Book; readonly lead: boolean }): ReactNode {
+export function ScanAsk({ paper, book, lead }: { readonly paper: Paper; readonly book: Book; readonly lead: boolean }): ReactNode {
   const { scan: copy, from: fromLabel, to: toLabel, until } = useBookText()
   const { ways } = useTray()
-  const todo = book.scan?.todo ?? []
+  const { key, now } = paper
+  const todo = scanPages(paper)
   const [span, setSpan] = useState<readonly [number, number]>()
   if (todo.length === 0) return null
   const photos = book.kind === 'photos'
-  const whole = unreadYet(book)
+  const whole = needsScan(paper)
   const [from, to] = span ?? [todo[0]!, todo.length > LONG ? todo[FIRST - 1]! : todo.at(-1)!]
   const count = todo.filter((no) => no >= from && no <= to).length
   const go = (by: ReadBy): void => { setSpan(undefined); readScan(key, by, from, to) }

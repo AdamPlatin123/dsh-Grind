@@ -138,6 +138,17 @@ ${DTUTOR_MOCK_SEES:+            input: [text, image]}
     provider: mock-local
     model: mock-tutor
 YAML
+  if [ "${DTUTOR_MOCK_SEARCH:-}" = 1 ]; then
+    cat >> "$patch" <<YAML
+- id: web
+  config:
+    searchProvider: deepseek-search-api
+- id: web-deepseek-api
+  config:
+    searchBaseURL: http://127.0.0.1:$mock_port/v1/tools
+    searchApiKeyEnv: DTUTOR_MOCK_TOKEN
+YAML
+  fi
 else
   cat >> "$patch" <<YAML
 - id: llm-deepseek
@@ -189,6 +200,16 @@ else
   ' m1-host "${host[@]}" 3< <(builtin printf '%s\n' "$DEEPSEEK_API_KEY") > "$root/host.log" 2>&1 &
 fi
 host_pid=$!
+# 选择了章节还没排课时，关闭并重开同一个隔离宿主。仅教材假模型走查设置此开关。
+if [ "$mode" = mock ] && [ "${DTUTOR_MOCK_REOPEN:-}" = 1 ]; then
+  echo '宿主已启动。运行第一次教材走查，等待重开。'
+  while [ ! -f "$root/reopen" ]; do kill -0 "$host_pid" 2>/dev/null || die '隔离宿主已关闭'; sleep 0.5; done
+  kill "$host_pid"
+  wait "$host_pid" || :
+  "${clean_env[@]}" "${eyes[@]}" DTUTOR_MOCK_TOKEN=local-mock-placeholder "${host[@]}" > "$root/host.log" 2>&1 &
+  host_pid=$!
+  echo '已重启隔离宿主。'
+fi
 printf '%s\n%s\n%s\n%s\n' "$mode" "$model" "$port" "$host_pid" > "$root/m1-mode"
 echo "宿主日志 $root/host.log"
 if [ "$#" -gt 0 ]; then

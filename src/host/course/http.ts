@@ -15,6 +15,7 @@ import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
 import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
 import { LocaleSchema, SAFE_KEY } from '../../model/schema.js'
 import { countPages, mergeSpans, pageName } from '../../model/book/types.js'
+import { DraftBooks } from '../../model/book/textbook.js'
 import type { CourseBook, Span } from '../../model/book/types.js'
 import { pilesOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
@@ -23,6 +24,9 @@ import { aheadOf } from './prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import { guarded } from '../trust-fence.js'
 import { SaveError } from './save-notes.js'
+import { findOnline, searchFor } from '../textbooks/search.js'
+import type { Search } from '../textbooks/search.js'
+import { topics } from '../textbooks/topics.js'
 import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
 
@@ -31,6 +35,7 @@ export const COURSE_PREFIX = '/diagnostic-tutor/course'
 const MAX_BODY = 1024 * 1024
 
 export interface CourseHttpDeps {
+  readonly search?: Search
   readonly store: CourseStore
   readonly lectures: LectureStore | undefined
   readonly wake: (sessionId: string, text: string) => WakeResult
@@ -49,7 +54,8 @@ export interface CourseHttpDeps {
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
 const Again = Lesson.extend({ want: z.string().trim().min(1).max(WANT_MAX).optional() })
-const Start = Session.extend({ kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
+const ChooseBooks = Session.extend({ topic: z.string().max(60).optional(), choice: z.enum(['own', 'find', 'skip', 'use', 'revise']), books: PicksSchema.optional() })
+const Start = Session.extend({ textbooks: z.boolean().optional(), kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
 const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional(), learn: WaySchema.optional() })
 /** null 是交给导师定，没写就是不动它。 */
 const Way = Session.extend({ way: WaySchema.nullable().optional(), learn: WaySchema.nullable().optional() })
@@ -110,11 +116,15 @@ const placeText = (view: CourseView, { kind, what, said, during }: PauseView): s
   : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'], paper: ['读懂这篇论文', 'understand this paper'] } as const
 
-export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam }: CourseHttpDeps): ReturnType<typeof guarded> {
+export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam, search }: CourseHttpDeps): ReturnType<typeof guarded> {
+  const jobs = new Map<string, AbortController>()
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> => {
     const view = store.view(sessionId)
-    return { ok: true, view: view ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (view && aheadOf(store, lectures, sessionId)) || undefined, stale: (view && staleAhead(view))?.id, ...extra }
+    const choosing = view?.phase === 'textbooks' && view.course.textbooks?.step === 'find'
+    const query = choosing ? searchFor(view.course)?.query : undefined
+    const choices = choosing && !view.course.textbooks?.topic ? Object.entries(topics).map(([key, terms]) => [key, terms[view.course.locale === 'zh' ? 0 : 1]]) : undefined
+    return { ok: true, query, choices, searching: jobs.has(sessionId), view: view ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (view && aheadOf(store, lectures, sessionId)) || undefined, stale: (view && staleAhead(view))?.id, ...extra }
   }
   /** 升级以前提前备好的开头，还没人听过：讲课的规则已经改了，该请导师重写。 */
   const isStale = ({ course: { sessionId } }: CourseView, lesson: LessonView | undefined): lesson is LessonView => {
@@ -178,6 +188,31 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       // 读论文的，先看完再问：问的是这篇论文站在什么上面
       const first = input.kind === 'paper' ? say(view, `我想读懂一篇论文：「${input.topic}」。先把它看一遍，再出两三道选择题，问清楚我缺什么。`, `I want to understand a paper: "${input.topic}". Please read it first, then ask me two or three multiple-choice questions to find out what I am missing.`) : undefined
       return reply(input.sessionId, open(input.sessionId, (first ?? say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`)) + brought(view) + broughtPapers(view) + material(view, source)))
+    },
+    '/textbooks/draft': async (body) => {
+      const { sessionId, draft } = Session.extend({ draft: DraftBooks }).parse(body)
+      await store.saveDraft(sessionId, draft)
+      return { ok: true }
+    },
+    '/textbooks/search': async (body) => {
+      const { sessionId } = Session.parse(body)
+      const { course } = await store.searchBooks(sessionId)
+      const controller = new AbortController()
+      jobs.set(sessionId, controller)
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(22_000)])
+      void findOnline(course, search, signal).then((result) => store.searchBooks(sessionId, result))
+        .catch(() => undefined).finally(() => jobs.delete(sessionId))
+      return reply(sessionId)
+    },
+    '/textbooks': async (body) => {
+      const { sessionId, choice, books: wanted, topic } = ChooseBooks.parse(body)
+      if (choice === 'revise' && running(sessionId)) throw new CourseError('conflict', 'the tutor is still reading')
+      if (choice === 'use' && (!wanted || wanted.some(({ article }) => article) || new Set(wanted.map(({ id }) => id)).size !== wanted.length)) throw new CourseError('invalid-input', 'choose a textbook and its chapters')
+      const own = choice === 'use' && wanted ? await books?.(wanted) : undefined
+      if (choice === 'use' && !own) throw new CourseError('not-found', 'a material is no longer on this computer')
+      const view = await store.chooseBooks(sessionId, choice, own, topic)
+      if (choice === 'use' || choice === 'skip') jobs.get(sessionId)?.abort()
+      return reply(sessionId, own ? wake(sessionId, brought(view) + say(view, '请先读我勾的章节，再按这些页排课。', 'Read the selected chapters first, then plan from those pages.')) : planIfReady(view))
     },
     '/basics': async (body) => {
       const { sessionId, answers, way, learn } = Basics.parse(body)
@@ -321,7 +356,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     '/nudge': async (body) => {
       const { sessionId } = Session.parse(body)
       const view = store.need(sessionId)
-      if (running(sessionId) || view.asking) return reply(sessionId)
+      if (running(sessionId) || view.asking || view.phase === 'textbooks') return reply(sessionId)
       const first = unsent.get(sessionId)
       if (first !== undefined) return reply(sessionId, open(sessionId, first))
       return reply(sessionId, view.phase === 'planning' ? planIfReady(view) : wake(sessionId, say(view, '请接着来。', 'Please go on.')))

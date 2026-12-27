@@ -10,6 +10,7 @@ import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys, Waiting } from './parts.js'
 import { answer, batchOf, givenFor, previousAnswer, useCourse } from './state.js'
 import type { Batch } from './state.js'
+import { FindBooks } from './find-books.js'
 import { useCourseText } from './text.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
 import { Line } from '../ui/words.js'
@@ -69,6 +70,7 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
   const { topic, kind } = view.course
   const batch = batchOf(view)
   const reading = kind === 'paper'
+  if (view.phase === 'textbooks' && view.course.textbooks) return <FindBooks key={view.course.sessionId} course={view.course} selection={view.course.textbooks} />
   if (!batch || view.phase === 'planning') {
     const planning = view.phase === 'planning'
     return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : view.course.exam ? copy.sorting : reading ? copy.opened : copy.writing} {...(planning ? copy.planningHint[kind] : view.course.exam ? copy.sortingHint : reading ? copy.openedHint : copy.writingHint)} onChat={onChat}><Told view={view} /></Waiting>

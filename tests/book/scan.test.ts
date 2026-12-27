@@ -56,7 +56,9 @@ function rig(pages: readonly BookPage[], { mac = false, own = pages.map(() => sh
       return { turn: 0, lines: pages[no - 1]!.lines.map(lineText) }
     },
   }
-  const books = new Books(draw, dir, readsAs({ pages: own, marks: [] }), eyes)
+  const books = new Books(draw, dir, readsAs({ pages: own, marks: [] }), eyes, async (_, wanted) => ({
+    pngs: new Map(wanted.map((no) => [no, inked(no)])), rough: new Map(), rest: [],
+  }))
   return { books, scans: new Scans(books, seer, eyes, office.draws), asked, eyed, mode }
 }
 /** 像界面那样，隔一会儿问一次，问到不再认为止。 */

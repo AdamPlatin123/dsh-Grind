@@ -12,6 +12,7 @@ import type { WebServerLike } from '../http.js'
 import type { WakeResult } from '../lecture/prompt.js'
 import type { LectureStore } from '../lecture/store.js'
 import type { TeachRoute } from '../lecture/tools.js'
+import { hostSearch } from '../textbooks/search.js'
 import { COURSE_PREFIX, createCourseHandler } from './http.js'
 import { nameChat } from './name-chat.js'
 import { aheadOf, hintOf, registerCoursePrompt } from './prompt.js'
@@ -35,18 +36,24 @@ export interface CourseSide {
 }
 
 export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
+  // 教材查询需要先删掉原话。预设里的通用联网工具会附上原问题，开课时不要让导师另搜。
+  const stop = ctx.get('tools')?.guard?.(({ name, agent }) => {
+    if (!agent || (name !== 'web_search' && name !== 'web_fetch')) return
+    const course = side.store.view(String(agent.id))?.course
+    if (course?.textbooks && !course.plan) return 'The course page handles textbook lookup. Do not search or fetch pages during intake.'
+  })
   const disposers = [registerBookHttp(server, side.shelf), server.register({
     kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
-    handler: createCourseHandler({ ...side, save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
+    handler: createCourseHandler({ ...side, search: hostSearch(ctx), save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
   })]
-  return () => { for (const dispose of disposers) dispose() }
+  return () => { stop?.(); for (const dispose of disposers) dispose() }
 }
 
 export const mountCoursePrompt = (systemPrompt: unknown, { store, lectures, active, settled }: CourseSide): (() => void) =>
   registerCoursePrompt(systemPrompt as SystemPrompt, store, lectures, active, settled)
 
 export const courseTools = (ctx: Context, { store, lectures, active, shelf }: CourseSide): ReturnType<typeof createCourseRegistry> =>
-  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf, isLinked), shelf.books)
+  createCourseRegistry(ctx, store, active, (sessionId) => hintOf(store, lectures, sessionId), (isLinked) => createBookTool(ctx, shelf, isLinked, (sessionId, id) => store.recordReading(sessionId, id)), shelf.books)
 
 /** 白板工具在课程里往哪一节写。 */
 export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store' | 'lectures' | 'shelf'>): TeachRoute => ({

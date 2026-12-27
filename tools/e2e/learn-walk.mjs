@@ -114,6 +114,7 @@ try {
   await click('[data-dt2-action="picked"]')
   await waitFor('[data-dt2-batch="tutor"] .dt2-choice:not(:disabled)')
   await click('[data-dt2-batch="tutor"] .dt2-choice')
+  await click('[data-dt2-book-choice="2"]')
   await waitFor('[data-dt2-action="confirm-plan"]', '课排好了', 30_000)
   await sleep(900)
   const course = (await shell()).id ?? await page.eval(() => document.querySelector('[data-dt2-root="course"]').dataset.dt2Session)

@@ -1,6 +1,7 @@
 /** 勾目录：勾一章就是勾它下面的几节；勾好的章节算成要学的页。纯函数，两边都用。 */
-import { mergeSpans } from './types.js'
-import type { Book, Chapter, Span } from './types.js'
+import type { DraftBook } from './textbook.js'
+import { mergeSpans, within } from './types.js'
+import type { Book, Chapter, CourseBook, Span } from './types.js'
 
 /** 目录里的一章，带着它的几节。`at` 是它在目录里排第几。 */
 export interface Branch { readonly at: number; readonly chapter: Chapter; readonly subs: readonly { readonly at: number; readonly chapter: Chapter }[] }
@@ -47,4 +48,11 @@ export function onlyChapter({ chapters }: Pick<Book, 'chapters'>, chosen: readon
   const [branch] = some as [Branch]
   const subs = branch.subs.filter(({ at }) => now.has(at))
   return tickedOf(branch, now) === 'some' && subs.length === 1 ? subs[0]!.chapter.title : branch.chapter.title
+}
+
+/** 导师读不出勾选的页时，还原点排课时的选项，学生可以换章或在原地认字。 */
+export function draftOf({ id, chapters, picks }: CourseBook): DraftBook {
+  const chosen = allLeaves(chapters).filter((i) => within(picks, chapters[i]!.from, chapters[i]!.to))
+  const exact = JSON.stringify(picksOf({ chapters }, chosen)) === JSON.stringify(mergeSpans(picks))
+  return { id, chosen, range: picks[0]!, ...(exact ? {} : { byPage: true }) }
 }

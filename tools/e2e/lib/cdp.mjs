@@ -16,6 +16,10 @@ export async function until(test, label, signal, limit = Infinity) {
 }
 
 export async function openBrowser(root, url, signal) {
+  const english = process.env.DTUTOR_E2E_LANG === 'en'
+  const locale = english ? 'en-US' : 'zh-CN'
+  const acceptLanguage = english ? 'en-US,en' : 'zh-CN,zh'
+  const systemLocale = english ? 'en_US.UTF-8' : 'zh_CN.UTF-8'
   const profile = await mkdtemp(join(root, 'tmp', 'chrome-'))
   const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
@@ -23,10 +27,10 @@ export async function openBrowser(root, url, signal) {
     '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
     // 假麦克风：放一段录好的声音，不碰真的麦克风。Chrome 的声音进程平时读不到这个文件，关掉它的沙箱才行
     ...(process.env.DTUTOR_E2E_MIC ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${process.env.DTUTOR_E2E_MIC}%noloop`, '--disable-features=AudioServiceSandbox'] : []),
-    '--window-size=1600,1000', '--lang=zh-CN', '--accept-lang=zh-CN,zh', `--user-data-dir=${profile}`, 'about:blank',
+    '--window-size=1600,1000', '--lang=' + locale, '--accept-lang=' + acceptLanguage, `--user-data-dir=${profile}`, 'about:blank',
   ], {
     stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
-    env: { PATH: '/usr/bin:/bin', HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), LANG: 'zh_CN.UTF-8', LC_ALL: 'zh_CN.UTF-8' },
+    env: { PATH: '/usr/bin:/bin', HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), LANG: systemLocale, LC_ALL: systemLocale },
   })
   const pending = new Map()
   let id = 0
@@ -87,8 +91,8 @@ export async function openBrowser(root, url, signal) {
     const { targetInfos } = await send('Target.getTargets')
     const target = targetInfos.find(page => page.type === 'page') ?? await send('Target.createTarget', { url: 'about:blank' })
     ;({ sessionId } = await send('Target.attachToTarget', { targetId: target.targetId, flatten: true }))
-    await send('Emulation.setLocaleOverride', { locale: 'zh-CN' })
-    await send('Emulation.setUserAgentOverride', { userAgent, acceptLanguage: 'zh-CN,zh' })
+    await send('Emulation.setLocaleOverride', { locale })
+    await send('Emulation.setUserAgentOverride', { userAgent, acceptLanguage })
     await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false })
     await send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await send('Page.navigate', { url })

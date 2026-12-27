@@ -30,6 +30,10 @@ export function decideBook({ said, state, results, next, open, seq }) {
   if (next.includes('call course_ask now') || next.includes('Call course_ask now')) return read ? tool('course_ask', { questions: [{ question: '书上「冷却」这一章，你看过吗？', options: ['没看过', '看过，没看懂那张图', '看懂了'] }] }) : tool('book_read', { book, from: 7 })
   if (/course_plan now/.test(next)) {
     if (!read) return tool('book_read', { book, from: 7, to: 10 })
+    if (state.includes('线代小课本')) return tool('course_plan', { note: '先用消元法解出交点，再看两条直线平行时会发生什么。', lessons: [
+      lesson('消元法', 'Elimination', { book, from: 7, to: 8 }, ['消去未知数', '回代']),
+      lesson('方程组的解', 'Solutions', { book, from: 9, to: 10 }, ['平行', '重合']),
+    ] })
     // 第一次忘了写是哪几页，要被退回来
     return tool('course_plan', plan(book, results.length > 1))
   }

@@ -10,6 +10,32 @@ export const COURSE_STYLES = `
 .dt2-course .dt2-rich-text code { padding: 1px 5px; border-radius: 6px; background: var(--dt2-tint-2); font-family: var(--ds-font-family-code, ui-monospace, Menlo, monospace); font-size: 0.9em; }
 .dt2-course .dt2-code-block { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--dt2-hover); font-family: var(--ds-font-family-code, ui-monospace, Menlo, monospace); font-size: 13px; font-weight: 400; line-height: 1.7; white-space: pre; overflow-x: auto; }
 
+.dt2-grill.dt2-find { max-width: 1100px; overflow-wrap: anywhere; }
+.dt2-find .dt2-grill-main, .dt2-find .dt2-grill-say > div { min-width: 0; }
+.dt2-grill.dt2-find > .dt2-tutor { position: sticky; top: max(20px, calc(50vh - 240px)); align-self: start; }
+.dt2-find h2:focus { outline: none; }
+.dt2-book-desk { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 14px; line-height: 1.55; }
+.dt2-book-desk > .dt2-biblio-actions { justify-content: space-between; }
+.dt2-biblios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; align-items: start; }
+.dt2-biblios:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; }
+.dt2-book-topics, .dt2-book-search { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dt2-book-topics select { max-width: 100%; padding: 8px; color: inherit; background: var(--dt2-raised); border: 1px solid var(--dt2-muted); border-radius: 10px; font: inherit; }
+.dt2-book-search bdi { display: block; color: var(--dt2-accent-ink); }
+.dt2-biblio { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 18px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
+.dt2-biblio[data-first] { box-shadow: inset 0 0 0 2px var(--dt2-fill), var(--dt2-lift-2); }
+.dt2-biblio h3 { font-size: 18px; line-height: 1.35; margin: 0; }
+.dt2-biblio-needs, .dt2-biblio-meta, .dt2-biblio summary, .dt2-biblio dl { font-size: 13px; color: var(--dt2-muted); }
+.dt2-biblio strong { margin-right: 8px; padding: 3px 8px; border-radius: 10px; background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
+.dt2-biblio summary { cursor: pointer; padding-block: 4px; }
+.dt2-biblio dl { margin: 6px 0 0; }
+.dt2-biblio dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin: 4px 0; }
+.dt2-biblio dd { margin: 0; color: var(--dt2-text); }
+.dt2-biblio-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dt2-biblio a:not(.dt2-btn), .dt2-biblio-start { color: var(--dt2-accent-ink); font-size: 13px; }
+.dt2-biblio .dt2-btn { text-decoration: none; }
+.dt2-find :is(a,button,summary,select):focus-visible { outline: 2px solid var(--dt2-fill); outline-offset: 2px; }
+.dt2-book-drop { container: dt2-home / inline-size; }
+
 /* 摸底：导师站在旁边，一次问一题 */
 .dt2-grill { margin: auto; width: 100%; max-width: 960px; padding: 32px; display: grid; grid-template-columns: clamp(200px, 29%, 264px) minmax(0, 1fr); align-items: center; gap: 12px 32px; }
 .dt2-grill > .dt2-tutor { height: auto; width: 100%; margin: 0; }

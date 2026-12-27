@@ -19,10 +19,10 @@ Board actions for past papers
 - exam {id, q}: one question cut out of its paper, with its figure. \`q\` is the id of the question, such as "a12".
 - mark {target, snippet, style} also works on it: \`target\` is the id on the board, \`snippet\` is copied exactly from the question.`
 
-/** 学习者带了资料时，给导师多加的一段规则。一门课带没带资料开课时就定了，中途不会变。 */
+/** 学习者带了资料时，给导师多加的一段规则。排课前也能补进来。 */
 export const BOOK_PROTOCOL = `# THE LEARNER'S OWN MATERIAL
 
-The learner brought their own textbook, slides or notes. [Course State] lists each one with its id, the pages they chose and its contents. The course is about those pages, in that order and in those terms.
+The learner brought their own textbook, slides or notes. [Course State] lists each one with its id, the pages they chose and its contents. The course is about those pages, in that order and in those terms. For an English text in a Chinese course, explain in Chinese and include the English term on first use.
 
 - Two ways to count pages: every tool counts the sheets of the file. The learner sees the number printed on the page, which may differ; [Course State] and \`book_read\` tell you both. When you speak or write to the learner, use the printed one.
 - A sheet may also hold the end or the start of a chapter the learner did not choose. If [Course State] does not list it under Contents, leave it out.

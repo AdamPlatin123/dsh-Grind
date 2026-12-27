@@ -1,5 +1,6 @@
 /** 界面放资料、看书页用的接口。 */
-import { readFile, stat } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -14,9 +15,12 @@ import type { Book } from '../../model/book/types.js'
 export const BOOK_PREFIX = '/diagnostic-tutor/book'
 const Forget = z.object({ id: z.string().regex(BOOK_ID) })
 const Import = z.object({ path: z.string().min(1).max(1000) })
+const Check = z.object({ size: z.number().int().nonnegative(), name: z.string().max(1000) })
+const PageNumber = z.number().int().positive()
+const Chosen = z.array(z.tuple([PageNumber, PageNumber]).refine(([a, b]) => a <= b)).min(1).max(300)
 const Word = z.string().min(1).max(200)
 /** 学习者点了头：请谁认、认哪几张。 */
-const Read = z.object({ id: z.string().regex(BOOK_ID), from: z.number().int().min(1), to: z.number().int().min(1), by: z.union([z.literal('mac'), z.object({ provider: Word, model: Word, name: Word })]) })
+const Read = z.object({ picks: Chosen.optional(), id: z.string().regex(BOOK_ID), from: z.number().int().min(1), to: z.number().int().min(1), by: z.union([z.literal('mac'), z.object({ provider: Word, model: Word, name: Word })]) })
 
 async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
   const chunks: Buffer[] = []
@@ -30,7 +34,7 @@ async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
 }
 
 /** `used`：有没有哪门课还带着这一份。带着的不删。 */
-export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books' | 'scans' | 'used'>): ReturnType<typeof guarded> {
+export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_BYTES.pdf }: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes'>): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown, cache = 'no-store'): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', cache); res.end(JSON.stringify(body)) }
   const fail = (res: ServerResponse, status: number, code: string): void => json(res, status, { ok: false, error: { code } })
   const plain = async <T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | undefined> => { try { return schema.safeParse(JSON.parse((await bytesOf(req, 8192)).toString('utf8'))).data } catch { return undefined } }
@@ -46,11 +50,21 @@ export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books'
     const id = url.searchParams.get('id') ?? ''
     try {
       switch (route) {
-        case 'POST /add': return await added(res, books.add(await bytesOf(req, MAX_BYTES.pdf), url.searchParams.get('name') ?? ''))
+        case 'POST /check': {
+          const info = await plain(req, Check)
+          if (!info) return fail(res, 400, 'invalid-input')
+          await books.check(info.size, uploadBytes(), info.name)
+          return json(res, 200, { ok: true })
+        }
+        case 'POST /add': {
+          const size = req.headers['content-length']
+          const input = req.iterator({ destroyOnReturn: false })
+          return await added(res, books.receive(input, url.searchParams.get('name') ?? '', size === undefined ? undefined : Number(size), uploadBytes()))
+        }
         // 几张照片接在一起送来，`sizes` 写着每张多大
         case 'POST /photos': {
           const sizes = (url.searchParams.get('sizes') ?? '').split(',').map(Number)
-          const all = await bytesOf(req, MAX_BYTES.pdf)
+          const all = await bytesOf(req, MAX_BYTES.photos)
           if (sizes.length > MOST_PHOTOS || !sizes.every((size) => Number.isInteger(size) && size > 0) || sizes.reduce((sum, size) => sum + size, 0) !== all.length) return fail(res, 400, 'invalid-input')
           let at = 0
           return await added(res, books.addPhotos(sizes.map((size) => all.subarray(at, at += size)), url.searchParams.get('name') ?? ''))
@@ -61,13 +75,19 @@ export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books'
           if (path === undefined || !isAbsolute(path)) return fail(res, 400, 'invalid-input')
           const info = await stat(path).catch(() => undefined)
           if (!info?.isFile()) return fail(res, 404, 'not-found')
-          if (info.size > MAX_BYTES.pdf) throw new BookError('too-big')
           if (!/\.(pdf|docx?|pptx?)$/i.test(path)) throw new BookError('type')
-          return await added(res, books.add(await readFile(path), basename(path)))
+          const stream = createReadStream(path, { highWaterMark: 256 * 1024 })
+          try { return await added(res, books.receive(stream, basename(path), info.size, uploadBytes())) } finally { stream.destroy() }
         }
         // 以前放过的，换一章接着学时不用再放一次
         case 'GET /list': return json(res, 200, { ok: true, books: (await books.list()).slice(0, 12).map((book) => ({ ...book, used: used(book.id) })) })
-        case 'GET /one': { const found = await scans.look(id); return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found') }
+        case 'POST /progress': {
+          const wanted = await plain(req, Forget.extend({ state: z.enum(['reading', 'paused']), picks: Chosen.optional() }))
+          if (!wanted) return fail(res, 400, 'invalid-input')
+          const book = await books.progress(wanted.id, wanted.state, wanted.picks)
+          return book ? json(res, 200, { ok: true, book }) : fail(res, 404, 'not-found')
+        }
+        case 'GET /one': { await books.progress(id); const found = await scans.look(id); return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found') }
         // 学习者说这一份是论文，程序原来没看出来：照论文拆一遍给他看
         case 'GET /article': { const own = await books.article(id); return own ? json(res, 200, { ok: true, article: own.found }) : fail(res, 404, 'not-found') }
         // 扫描的页请谁认：他选的模型看不看得了图，看不了还能换谁
@@ -75,7 +95,7 @@ export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books'
         case 'POST /scan': {
           const wanted = await plain(req, Read)
           if (!wanted) return fail(res, 400, 'invalid-input')
-          const found = await scans.start(wanted.id, wanted.by, wanted.from, wanted.to)
+          const found = await scans.start(wanted.id, wanted.by, wanted.from, wanted.to, wanted.picks)
           return found ? json(res, 200, { ok: true, ...found }) : fail(res, 404, 'not-found')
         }
         case 'POST /halt': {
@@ -103,8 +123,8 @@ export function createBookHandler({ books, scans, used }: Pick<BookSide, 'books'
         }
         default: return fail(res, 404, 'not-found')
       }
-    } catch (error) { fail(res, error instanceof BookError ? 422 : 500, error instanceof BookError ? error.code : 'failed') }
+    } catch (error) { req.resume(); fail(res, error instanceof BookError ? 422 : 500, error instanceof BookError ? error.code : 'failed') }
   })
 }
-export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used'>): (() => void) =>
+export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes'>): (() => void) =>
   server.register({ kind: 'prefix', path: BOOK_PREFIX, auth: 'required', handler: createBookHandler(side) })

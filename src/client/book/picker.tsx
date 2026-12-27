@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { branchesOf, tickedOf } from '../../model/book/pick.js'
 import type { Branch, Ticked } from '../../model/book/pick.js'
 import { countParts, showcase } from '../../model/book/article.js'
-import { pageName, shortName, unreadYet, within } from '../../model/book/types.js'
+import { pageName, shortName, within } from '../../model/book/types.js'
 import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
@@ -16,7 +16,7 @@ import { Clip } from './clip.js'
 import { ScanAsk, ScanBar } from './scan.js'
 import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
-import { addFiles, articlesIn, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import { addFiles, articlesIn, bookProgress, chooseByPage, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper } from './tray.js'
 
 const PHOTOS = '.jpg,.jpeg,.png,.heic,.heif,.webp'
@@ -67,12 +67,13 @@ function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: 
 }
 
 /** 没有目录的，就说第几页到第几页。印着页码的照印的数。 */
-function Pages({ paper: { key, range }, book: { pages, shift = 0 } }: { readonly paper: Paper; readonly book: Book }): ReactNode {
+function Pages({ paper: { key, range }, book: { pages, shift: printed, chapters } }: { readonly paper: Paper; readonly book: Book }): ReactNode {
   const copy = useBookText()
+  const shift = printed && range[0] > printed ? printed : 0
   const input = (label: string, value: number, onSet: (value: number) => void): ReactNode => (
-    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
+    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={shift + '-' + value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
   )
-  return <p className="dt2-toc-pages"><span>{copy.noChapters}</span>{input(copy.from, range[0], (from) => setRange(key, from, range[1]))}<span>{copy.until}</span>{input(copy.to, range[1], (to) => setRange(key, range[0], to))}</p>
+  return <p className="dt2-toc-pages"><span>{printed && !shift ? copy.index.sheet : chapters.length ? copy.index.range : copy.noChapters}</span>{input(copy.from, range[0], (from) => setRange(key, from, range[1]))}<span>{copy.until}</span>{input(copy.to, range[1], (to) => setRange(key, range[0], to))}</p>
 }
 
 /** `busy`：正在照着图认字，有一道光扫过去。 */
@@ -111,16 +112,24 @@ function Pieces({ book, last }: { readonly book: Book; readonly last: boolean })
 }
 
 /** `lead`：这是第一份等着认字的。`lax`：带了卷子或者论文，教材不勾章节也行。`last`：几份卷子、几篇论文里的最后一份，接下来会怎样只在这里说一遍。 */
-function PaperCard({ paper, lax, last, lead }: { readonly paper: Paper; readonly lax: Lax; readonly last: boolean; readonly lead: boolean }): ReactNode {
+function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: boolean; readonly paper: Paper; readonly lax: Lax; readonly last: boolean; readonly lead: boolean }): ReactNode {
   const copy = useBookText()
   const { key, name, book, trouble, role, now, photos } = paper
   const more = useRef<HTMLInputElement | null>(null)
+  const indexing = book?.index?.state === 'reading'
+  useEffect(() => {
+    if (!indexing) return undefined
+    const timer = setInterval(() => { void bookProgress(key) }, 900)
+    return () => clearInterval(timer)
+  }, [key, indexing])
   const count = pagesIn(paper)
+  const firstPick = book?.index?.picks?.[0]?.[0]
+  const same = book?.index?.picks && JSON.stringify(book.index.picks) === JSON.stringify(spansOf(paper))
   // 只说选了的那几页里有几页；封面、插页没有字是常事
   const mute = book ? book.blank.filter((no) => within(spansOf(paper), no) && !book.scan?.todo.includes(no)).length : 0
   const busy = now !== undefined && now.trouble === undefined
   // 扫描的，一页都还没认：先认字，别的等认好了再说
-  const unread = book !== undefined && unreadYet(book)
+  const unread = needsScan(paper)
   const read = book?.scan ? book.scan.all.length - book.scan.todo.length : 0
   return (
     <li className="dt2-paper" data-dt2-paper={trouble !== undefined ? 'failed' : !book ? 'reading' : busy ? 'scanning' : unread ? 'unread' : 'ready'}>
@@ -128,6 +137,15 @@ function PaperCard({ paper, lax, last, lead }: { readonly paper: Paper; readonly
       <div className="dt2-paper-head">
         <b title={name}>{nameOfPaper(paper)}</b>
         <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides' || book.kind === 'photos')}</span>}</> : photos ? copy.developing : copy.reading}</p>
+        {book?.index && book.index.state !== 'ready' && <p data-dt2-progress={book.index.state}>
+          <span role="status">{firstPick && indexing ? (book.index.through ?? 0) < firstPick ? copy.index.starting(firstPick) : copy.index.picking(book.index.through!) : copy.index[book.index.state](book.index.through ?? book.index.done, book.pages)}</span>{' '}
+          <button type="button" className="dt2-btn-link" data-dt2-action="index-book" onClick={() => void bookProgress(key, indexing ? 'paused' : 'reading')}>{indexing ? copy.index.pause : copy.index.go}</button>{' '}
+          {count > 0 && count < book.pages && !(same && (indexing || book.index.state === 'selected')) &&
+            <button type="button" className="dt2-btn-link" data-dt2-action="index-picks" onClick={() => void bookProgress(key, 'reading', spansOf(paper))}>{copy.index.pick(count)}</button>}
+        </p>}
+        {book?.index && role === 'book' && book.chapters.length > 0 && <p>
+          <button type="button" className="dt2-btn-link" data-dt2-action="by-page" disabled={busy} onClick={() => chooseByPage(key, !paper.byPage)}>{paper.byPage ? copy.index.byChapter : copy.index.byPage}</button>
+        </p>}
         {book?.scan && read > 0 && !busy && <p>{copy.scan.done(read, book.pages, copy.scan.who(book.scan.by), book.kind === 'photos')}</p>}
         {mute > 0 && !unread && <p>{copy.some(mute)}</p>}
         {photos && book && !busy && (
@@ -136,7 +154,7 @@ function PaperCard({ paper, lax, last, lead }: { readonly paper: Paper; readonly
             <button type="button" className="dt2-btn-link" data-dt2-action="more-photos" onClick={() => more.current?.click()}>{copy.more}</button>
           </p>
         )}
-        {book && !unread && (
+        {book && !unread && !textbook && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-of={ROLES.length} data-at={ROLES.indexOf(role)}>
             {ROLES.map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
           </div>
@@ -144,7 +162,7 @@ function PaperCard({ paper, lax, last, lead }: { readonly paper: Paper; readonly
       </div>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="drop-paper" aria-label={copy.remove} title={copy.remove} onClick={() => dropPaper(key)}><Icon name="close" size={16} /></button>
       {book && (busy ? <ScanBar paper={paper} photos={book.kind === 'photos'} /> : <ScanAsk paper={paper} book={book} lead={lead} />)}
-      {book && !unread && (role === 'exam' ? <Snips book={book} last={last} /> : role === 'article' ? <Pieces book={book} last={last} /> : book.chapters.length > 0 ? <Contents paper={paper} book={book} lax={lax} /> : <Pages paper={paper} book={book} />)}
+      {book && (!unread || book.index) && (role === 'exam' ? <Snips book={book} last={last} /> : role === 'article' ? <Pieces book={book} last={last} /> : !paper.byPage && book.chapters.length > 0 ? <Contents paper={paper} book={book} lax={lax} /> : <Pages paper={paper} book={book} />)}
     </li>
   )
 }
@@ -152,7 +170,7 @@ function PaperCard({ paper, lax, last, lead }: { readonly paper: Paper; readonly
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
-export function PaperPicker({ want = false }: { readonly want?: boolean }): ReactNode {
+export function PaperPicker({ want = false, textbook = false }: { readonly textbook?: boolean; readonly want?: boolean }): ReactNode {
   const copy = useBookText()
   const { papers, kept } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
@@ -164,16 +182,16 @@ export function PaperPicker({ want = false }: { readonly want?: boolean }): Reac
   const rest = (kept ?? []).filter(({ id }) => !papers.some(({ book }) => book?.id === id)).slice(0, 4)
   const [exams, articles] = [examsIn({ papers }), articlesIn({ papers })]
   const lax: Lax = exams.length > 0 ? 'exam' : articles.length > 0 ? 'article' : undefined
-  const waiting = papers.find(({ book, now }) => book && unreadYet(book) && (!now || now.trouble !== undefined))?.key
+  const waiting = papers.find((paper) => needsScan(paper) && (!paper.now || paper.now.trouble !== undefined))?.key
   const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
   return (
     <div className="dt2-papers">
-      {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard key={paper.key} paper={paper} lax={lax} last={paper.key === exams.at(-1)?.key || paper.key === articles.at(-1)?.key} lead={paper.key === waiting} />)}</ul>}
+      {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard textbook={textbook} key={paper.key} paper={paper} lax={lax} last={paper.key === exams.at(-1)?.key || paper.key === articles.at(-1)?.key} lead={paper.key === waiting} />)}</ul>}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
-        <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{want ? copy.putPaper : copy.put}</button>
-        <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? copy.stay : copy.putHint}</small>
+        <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
+        <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
       {rest.length > 0 && (
         <div className="dt2-papers-kept" role="group" aria-label={copy.before}>
@@ -212,7 +230,7 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
     },
   }
 }
-export function DropHere(): ReactNode {
+export function DropHere({ textbook = false }: { textbook?: boolean }): ReactNode {
   const copy = useBookText()
-  return <div className="dt2-drop" aria-hidden="true"><Icon name="book" size={30} /><b>{copy.drop}</b><span>{copy.dropHint}</span></div>
+  return <div className="dt2-drop" aria-hidden="true"><Icon name="book" size={30} /><b>{copy.drop}</b><span>{textbook ? copy.putHint : copy.dropHint}</span></div>
 }

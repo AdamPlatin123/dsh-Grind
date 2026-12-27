@@ -7,7 +7,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { leaveBooks, provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, addPath, broughtNow, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { addFiles, addPath, bookProgress, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { circleZh } from '../../src/client/lecture/circle-text.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { regionOf } from '../../src/client/lecture/circle/shape.js'
@@ -94,6 +94,24 @@ describe('桌上的资料', () => {
     const { key } = traysNow().papers[0]!
     setRange(key, 99, 5)
     expect(broughtNow()?.books[0]?.picks).toEqual([[5, 14]])
+  })
+
+  it('手填页码后才读出目录，原范围不变，还能改用勾选和切回来', async () => {
+    const reading = { ...THICK, chapters: [], index: { state: 'reading', done: 12, preview: 12 } }
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: reading } })
+    takeKept({ ...THICK, index: { state: 'reading', done: 12, preview: 12 } })
+    await settled()
+    const { key } = traysNow().papers[0]!
+    setRange(key, 80, 91)
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: { ...reading, chapters: BOOK.chapters } } })
+    await bookProgress(key)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[80, 91]])
+    chooseByPage(key, false)
+    expect(trayState(traysNow())).toBe('pick')
+    tickAll(key, true)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[3, 14]])
+    chooseByPage(key, true)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[80, 91]])
   })
 
   it('没读成的说清是为什么，不挡着别的', async () => {

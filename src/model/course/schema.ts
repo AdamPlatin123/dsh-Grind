@@ -1,6 +1,7 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod'
 
+import { Selection } from '../book/textbook.js'
 import { MAX_PAPERS } from '../book/exam.js'
 import { PART_ID } from '../book/article.js'
 import type { CourseExam } from '../book/exam.js'
@@ -88,6 +89,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
+  textbooks: Selection.optional(),
   basics: BasicsSchema.optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional() })).min(1),

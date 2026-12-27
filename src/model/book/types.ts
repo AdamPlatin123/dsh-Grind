@@ -14,7 +14,8 @@ export type BookKind = 'pdf' | 'word' | 'slides' | 'photos'
 export const BOOK_ID = /^b[0-9a-f]{10}$/
 /** 一门课最多带几份，课本和卷子加起来算。 */
 export const MAX_BOOKS = 8
-export const MAX_PAGES = 1500
+// 页码仍校验为安全整数。文件大小由宿主配置决定。
+export const MAX_PAGES = Number.MAX_SAFE_INTEGER
 
 /** 目录里的一条。`to` 是讲到第几张为止。 */
 export interface Chapter { title: string; level: 1 | 2; from: number; to: number }
@@ -39,6 +40,12 @@ export interface Book {
   article?: FoundArticle | undefined
   /** 是图、没有字的那几张：一共哪几张，还有哪几张没认字，请谁认的。全认完了 `todo` 是空的。 */
   scan?: { all: number[]; todo: number[]; by?: string | undefined } | undefined
+  /** 边读边用的 PDF。done 之前的正文已经连续保存，后面还可以按页点读。旧书没有这一项。 */
+  index?: {
+    /** done 是从第一页连续读过的页数。挑着读时另外记选了哪些、上次读到哪页。 */
+    done: number; preview: number; state: 'reading' | 'paused' | 'ready' | 'stopped' | 'selected'
+    picks?: Span[] | undefined; through?: number | undefined
+  } | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
