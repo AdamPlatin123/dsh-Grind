@@ -16,6 +16,7 @@ export function Vector({ id, name, ...arrow }: ComponentProps<typeof Arrow> & { 
 
 export const ink = 'var(--lab-ink)', muted = 'var(--lab-muted)', line = 'var(--lab-line)', paper = 'var(--lab-paper)'
 export const teal = 'var(--lab-accent)', blue = 'var(--lab-blue)', warm = 'var(--lab-warm)', wash = 'var(--lab-wash)'
+const press = 'var(--lab-print)'
 export const amber = 'var(--lab-amber)', ochre = 'var(--lab-ochre)'
 export const many = (n: number, each: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => each(i))
 export const num = (x: number) => Number(x.toFixed(2))
@@ -31,27 +32,28 @@ export function Mark({ x, y, width, children }: { x: number; y: number; width: n
 export function Rail({ left = 18, right, y }: { left?: number; right: number; y: number }) {
   const w = right - left
   return <g transform={`translate(${left} ${y})`} fill="none">
-    <path d={`M0 0h${w}l-5 10Q${w / 2} 7 0 10Z`} fill={line} fillOpacity=".29" />
+    <path d={`M0 0h${w}l-5 10Q${w / 2} 7 0 10Z`} fill="var(--lab-sky)" fillOpacity=".53" />
     {many(Math.floor(w / 10), (i) =>
       <path key={i} d={`M${9.5 + i * 10} 1.5l${-6.6 + Math.sin(i)} ${6 + 1.8 * Math.cos(i * 4)}`} stroke={muted} opacity={i % 3 ? 0.45 : 0.69} strokeWidth="1.25"/>)}
-    <path d={`M-1 0h${w + 2}`} stroke={ink} strokeWidth="2.4" />
+    <path d={`M-1 0h${w + 2}`} stroke={press} strokeWidth="2.4" />
   </g>
 }
 
 export function Ball({ x, y, r, color = blue }: { x: number; y: number; r: number; color?: string }) {
   return <g transform={`translate(${x} ${y}) scale(${r / 15})`}>
     <circle r="15" fill={paper} />
-    <circle r="14.8" fill={color} fillOpacity=".82" stroke={ink} strokeWidth="2" />
-    <path d="M-12 7Q2 16 11 -1L14 -2A14 14 0 0 1 -12 7Z" fill={ink} opacity=".27" />
+    <circle r="14.8" fill={color} fillOpacity=".82" stroke={press} strokeWidth="2" />
+    <path d="M-12 7Q2 16 11 -1L14 -2A14 14 0 0 1 -12 7Z" fill={press} opacity=".36" />
     <path d="M-10 -3Q-9 -8 -3 -10" fill="none" stroke="white" strokeWidth="3.3" />
     <circle cx="1" cy="-10" r="1.25" fill="white" />
-    <path d="M5 9L9 5M2.4 8.3L6 4.7" stroke={ink} strokeOpacity=".49" strokeWidth="1.4" />
+    <path d="M-6 6h.1m4 0h.1m4 0h.1m4 0h.1m4 0h.1M-4 9h.1m4 0h.1m4 0h.1m4 0h.1M-1 12h.1m4 0h.1"
+      stroke={press} strokeLinecap="round" opacity=".75" strokeWidth="1.55" />
   </g>
 }
 
 /** 木滑块，(0,0) 在底面中心。侧面、年轮和手抓的位置都随木块一起走。 */
 export function Block({ size = 1 }: { size?: number }) {
-  return <g transform={`scale(${size})`} stroke={ink} strokeLinejoin="round">
+  return <g transform={`scale(${size})`} stroke={press} strokeLinejoin="round">
     <path d="M-39 -3L-39 -52Q-38 -55 -34 -55L30 -55L40 -49V-3Q39 -1 36 -1H-36Z" fill={paper} strokeWidth="2.6" />
     <path d="M-38 -3L-38 -53L30 -54V-2Z" fill={amber} fillOpacity=".55" stroke="none" />
     <path d="M30 -55L40 -49V-3L30 -1Z" strokeWidth="1.65" fill={ochre} fillOpacity=".36" />
@@ -72,11 +74,12 @@ export function Block({ size = 1 }: { size?: number }) {
 
 function Wheel({ x, roll }: { x: number; roll: number }) {
   return <g transform={`translate(${x} -11) rotate(${roll * 180 / (11 * Math.PI)})`}>
-    <circle r="11" fill={ink} />
-    <circle r="7.6" fill={paper} />
-    <path d="M0 -7V7M-6 -3.5L6 3.5M6 -3.5L-6 3.5" stroke={muted} strokeWidth="1.5" />
-    <circle r="3.3" fill={ink} /><circle r="1.3" fill={paper} />
-    <Skin name="physics/wheel" x={-11} y={-11} w={22} h={22} />
+    <Skin name="physics/wheel" x={-11} y={-11} w={22} h={22}>
+      <circle r="11" fill={press} />
+      <circle r="7.6" fill={paper} />
+      <path d="M0 -7V7M-6 -3.5L6 3.5M6 -3.5L-6 3.5" stroke={muted} strokeWidth="1.5" />
+      <circle r="3.3" fill={press} /><circle r="1.3" fill={paper} />
+    </Skin>
   </g>
 }
 
@@ -87,18 +90,19 @@ export function Cart({ x, y, color, name, roll, size = 1 }: {
 }) {
   return <g transform={`translate(${x} ${y}) scale(${size})`}>
     <ellipse cy="1" rx="40" ry="4" fill={ink} opacity=".10" />
-    <path d="M-43 -23H43V-14H-43Z" fill={ink} />
-    <path d="M-35 -20L-33 -46Q-33 -53 -27 -53L25 -53Q31 -54 32 -48L35 -20Z" fill={paper} stroke={ink} strokeWidth="2.5" />
-    <path d="M-33 -21L-31 -47Q-31 -51 -27 -51H25Q30 -51 30 -46L33 -21Z" fill={color} opacity=".26" />
-    <path d="M-28 -47Q-7 -49 26 -47" stroke={paper} strokeWidth="3" />
-    <path d="M-33 -25H33" stroke={color} strokeWidth="4" />
-    {[-25, 25].map(dx => <g key={dx}>
-      <circle cx={dx} cy="-36" r="2.6" fill={ink} />
-      <circle cx={dx} cy="-36.5" r="1" fill={paper} />
-    </g>)}
-    <Skin name="physics/cart" x={-43} y={-53} w={86} h={39}/>
-    <path d="M-39 -19H39" stroke={color} strokeWidth={3} />
-    <text className="dt2-lab-bare" style={{fill:'#162440',paintOrder:'stroke',stroke:'#bed6ff',strokeWidth:2}} textAnchor="middle" y="-29" fontWeight="700">{name}</text>
+    <Skin name="physics/cart" x={-43} y={-50} w={86} h={34}>
+      <path d="M-43 -23H43V-14H-43Z" fill={press} />
+      <path d="M-35 -20L-33 -46Q-33 -53 -27 -53L25 -53Q31 -54 32 -48L35 -20Z" fill={paper} stroke={press} strokeWidth="2.5" />
+      <path d="M-33 -21L-31 -47Q-31 -51 -27 -51H25Q30 -51 30 -46L33 -21Z" fill={color} opacity=".26" />
+      <path d="M-28 -47Q-7 -49 26 -47" stroke={paper} strokeWidth="3" />
+      <path d="M-33 -25H33" stroke={color} strokeWidth="4" />
+      {[-25, 25].map(dx => <g key={dx}>
+        <circle cx={dx} cy="-36" r="2.6" fill={press} />
+        <circle cx={dx} cy="-36.5" r="1" fill={paper} />
+      </g>)}
+    </Skin>
+    <path d="M-39 -19H39" stroke={color} strokeWidth={2.6} />
+    <text className="dt2-lab-bare" style={{fill:'#122f84',paintOrder:'stroke',stroke:'#dce7ff',strokeWidth:2.1}} textAnchor="middle" y="-28" fontWeight="700">{name}</text>
     <Wheel x={-22} roll={roll / size} /><Wheel x={22} roll={roll / size} />
   </g>
 }

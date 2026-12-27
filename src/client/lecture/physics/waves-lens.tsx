@@ -47,7 +47,7 @@ export function Lens({ p, t, zh, compact }: SceneProps) {
     <text {...spot('lab-image', imageName)} x={w - 24} y={33} fill={ink} textAnchor="end" fontWeight={600}>{caption}</text>
     <path d={`M15 ${y} H${w - 15}`} stroke={muted} strokeWidth={1.3} />
     <g transform={`translate(${cx} ${y})`}>
-      <path {...spot('lab-lens', `${zh ? '凸透镜' : 'Converging lens'} · f = ${f} cm`, 'weak')} d={`M2 ${-r} q37 ${r} 0 ${r * 2} h-4 q-37 ${-r} 0 ${-r * 2}Z`} fill={wash} stroke={ink} strokeWidth={1.8} />
+      <path {...spot('lab-lens', `${zh ? '凸透镜' : 'Converging lens'} · f = ${f} cm`, 'weak')} d={`M2 ${-r} q37 ${r} 0 ${r * 2} h-4 q-37 ${-r} 0 ${-r * 2}Z`} fill={wash} stroke="var(--lab-print)" strokeWidth={1.8} />
       <path d={`M0 ${-r} q37 ${r} 0 ${r * 2} q-37 ${-r} 0 ${-r * 2}Z`} fill={blue} opacity={0.13} />
       <path d={`M0 ${-r + 10} Q-26 -10 -8 ${r - 32}`} stroke={paper} strokeWidth={4} fill="none" />
       <path d={`M8 ${-r + 43} Q26 7 3 ${r - 10} M12 -20l4 -6 M12 -13l5 -7 M12 -6l5 -5`} stroke={blue} opacity={0.48} strokeWidth={1.5} fill="none" />

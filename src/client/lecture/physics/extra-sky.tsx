@@ -41,17 +41,18 @@ function Globe({ uid, r }: { uid: string; r: number }) {
 
 function Craft() {
   return <g stroke={ink} strokeWidth={1.4}>
-    <path d="M-14 0H16" strokeWidth={4} />
-    {[-1, 1].map(s => <g key={s} transform={`scale(${s} 1)`}>
-      <rect x={10} y={-5} width={17} height={10} rx={1} fill={blue} />
-      <path d="M15 -4V4M21 -4V4M11 0H26" stroke={paper} strokeWidth={1} opacity=".76" />
-    </g>)}
-    <rect x={-7} y={-9} width={14} height={17} rx={2} fill={paper} />
-    <path d="M-6 -8H6V3H-6Z" fill={amber} stroke="none" />
-    <path d="M-5 -2L3 -8M-2 2L6 -4M0 7v4" stroke={ochre} />
-    <path d="M-7 12Q0 4 7 12Z" fill={paper} />
-    <circle cy={15} r={1.4} fill={ink}/>
-    <Skin name="physics/satellite" x={-28} y={-5} w={56} h={10}/>
+    <Skin name="physics/satellite" x={-28.56} y={-6} w={57.12} h={12}>
+      <path d="M-14 0H16" strokeWidth={4} />
+      {[-1, 1].map(s => <g key={s} transform={`scale(${s} 1)`}>
+        <rect x={10} y={-5} width={17} height={10} rx={1} fill={blue} />
+        <path d="M15 -4V4M21 -4V4M11 0H26" stroke={paper} strokeWidth={1} opacity=".76" />
+      </g>)}
+      <rect x={-7} y={-9} width={14} height={17} rx={2} fill={paper} />
+      <path d="M-6 -8H6V3H-6Z" fill={amber} stroke="none" />
+      <path d="M-5 -2L3 -8M-2 2L6 -4M0 7v4" stroke={ochre} />
+      <path d="M-7 12Q0 4 7 12Z" fill={paper} />
+      <circle cy={15} r={1.4} fill={ink}/>
+    </Skin>
   </g>
 }
 
