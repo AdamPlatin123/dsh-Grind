@@ -53,10 +53,10 @@ const TOKEN = /\\(?:text|textbf|textrm|mathrm|operatorname)\*?\s*\{[^{}]*\}|\\[a
 const isSkipped = (token: string): boolean => /^(\\[,;:! ]|~|\\(quad|qquad|left|right|[bB]igg?[lrm]?|displaystyle|textstyle|limits|nolimits|hline|middle)|\{|\}|&|\\\\)$/.test(token)
 
 class Reader {
-  readonly tokens: readonly string[]
+  readonly tokens: string[]
   readonly lang: 0 | 1
   #at = 0
-  constructor(tokens: readonly string[], lang: 0 | 1) { this.tokens = tokens; this.lang = lang }
+  constructor(tokens: string[], lang: 0 | 1) { this.tokens = tokens; this.lang = lang }
 
   get zh(): boolean { return this.lang === 0 }
   say([zh, en]: Pair): string { return this.zh ? zh : en }
@@ -157,7 +157,13 @@ class Reader {
   }
 
   fraction(): Item {
-    const [top, bottom] = [this.group(), this.group()]
+    // 省了花括号时分子和分母各取一个记号。比如 \frac12x 中的 12 不能当成一个数。
+    const part = (): Item[] => {
+      const token = this.peek()
+      if (token && /^\d\d+$/.test(token)) this.tokens.splice(this.#at, 1, token[0]!, token.slice(1))
+      return this.group()
+    }
+    const [top, bottom] = [part(), part()]
     const [n, d] = [this.compose(top), this.compose(bottom)]
     if (/^(d|partial|偏) /.test(n) && /^(d|partial|偏) /.test(d)) return { kind: 'text', say: this.zh ? `${n} 比 ${d}` : `${n} by ${d}` }
     if (this.zh && simple(top) && simple(bottom) && /^\S+$/.test(d)) return { kind: 'text', say: `${d} 分之 ${n}` }

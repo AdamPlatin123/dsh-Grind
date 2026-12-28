@@ -69,6 +69,13 @@ describe('现在的课：导师写公式，程序念成话', () => {
     ['(t + \\Delta t)^2 - t^2', 't 加 delta t，整体的平方，减 t 的平方', 't plus delta t, all squared, minus t squared'],
     ['\\frac{\\Delta y}{\\Delta x}', 'delta y 除以 delta x', 'delta y over delta x'],
     ['\\frac{1}{2}', '2 分之 1', '1 over 2'],
+    ['\\frac12', '2 分之 1', '1 over 2'],
+    ['\\dfrac12x', '2 分之 1 x', '1 over 2 x'],
+    ['\\tfrac12 + \\tfrac34', '2 分之 1 加 4 分之 3', '1 over 2 plus 3 over 4'],
+    ['\\frac{x}23', '2 分之 x 3', 'x over 2 3'],
+    ['\\frac1 23', '2 分之 1 3', '1 over 2 3'],
+    ['\\begin{matrix}1\\\\frac12\\end{matrix}', '1，f r a c 12', '1, f r a c 12'],
+    ['\\frac{12}{34}', '34 分之 12', '12 over 34'],
     ['\\frac{x^2 - 1}{x - 1}', '分子是 x 的平方减 1，分母是 x 减 1', 'x squared minus 1, all over x minus 1'],
     ['\\sqrt{x^2 + y^2} \\ge 0', '根号下 x 的平方加 y 的平方大于等于 0', 'the square root of x squared plus y squared is at least 0'],
     ["f'(x) = 2x", 'f 撇 x 等于二 x', 'f prime of x equals 2 x'],
@@ -91,6 +98,10 @@ describe('现在的课：导师写公式，程序念成话', () => {
       { text: '如果 $u = (1.5, 0)$，那 $2u$ 是 $(3, 0)$。', aloud: '如果 u 等于 1.5，0，那二 u 是 3，0。' }, { text: '方向没变！', aloud: '方向没变！' },
     ])
     expect(linesOf('If $x^2 = 4$, then $x$ is 2 or $-2$. Check it.')[0]).toEqual({ text: 'If $x^2 = 4$, then $x$ is 2 or $-2$.', aloud: 'If x squared equals 4, then x is 2 or negative 2.' })
+  })
+  it('分数省掉花括号，字幕不变，配音不把后面的等号当成分母', () => {
+    const text = '算一算 $1 + \\frac12 = 1.5$。'
+    expect(linesOf(text)).toEqual([{ text, aloud: '算一算 1 加 2 分之 1 等于 1.5。' }])
   })
   it('忘了写 $ 的也照样排好', () => { expect(linesOf('这时 x = 2，y ≥ 3。')).toEqual([{ text: '这时 $x = 2$，$y \\ge 3$。', aloud: '这时 x 等于 2，y 大于等于 3。' }]) })
   it('钱不是公式', () => { expect(linesOf('A coffee is $5 and a cake is $10.')).toEqual([{ text: 'A coffee is $5 and a cake is $10.', aloud: 'A coffee is $5 and a cake is $10.' }]) })
