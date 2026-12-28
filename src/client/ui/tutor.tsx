@@ -13,11 +13,14 @@ import figure from './art/tutor.webp'
 import calm from './art/tutor-calm.webp'
 import talk from './art/tutor-talk.webp'
 import think from './art/tutor-think.webp'
+import { usePlain } from './plain.js'
 
 export type Mood = 'calm' | 'talk' | 'think'
 
 /** 讲话时，张嘴和闭嘴两张图轮着露出来。 */
 export function TutorFace({ mood = 'calm', size }: { readonly mood?: Mood; readonly size?: number }): ReactNode {
+  // 简约模式里只在她「在想」的时候留一个会动的点，免得看着像停住了
+  if (usePlain()) return mood === 'think' ? <i className="dt2-thinking" aria-hidden="true" /> : null
   return (
     <i className="dt2-face" data-mood={mood} style={size === undefined ? undefined : { width: size, height: size }} aria-hidden="true">
       <img src={mood === 'think' ? think : calm} alt="" draggable={false} />
@@ -30,6 +33,7 @@ const REACTIONS = { think: wonder, aha, right, miss, bye }
 export type Reaction = keyof typeof REACTIONS
 /** 上课时的反应：在想、听懂了、猜对了、没猜中、下课了。旁边都有字说同一件事，所以读屏时跳过。 */
 export function TutorReaction({ kind }: { readonly kind: Reaction }): ReactNode {
+  if (usePlain()) return null
   return <img key={kind} className="dt2-react" data-dt2-react={kind} src={REACTIONS[kind]} alt="" draggable={false} />
 }
 
@@ -37,10 +41,12 @@ export function TutorReaction({ kind }: { readonly kind: Reaction }): ReactNode 
 const CHEERS = [{ src: cheerRead }, { src: cheerFist, behind: true }, { src: cheerTea, behind: true }] as const
 /** `turn` 是第几天。 */
 export function CheerFigure({ turn }: { readonly turn: number }): ReactNode {
+  if (usePlain()) return null
   const { src, ...cheer } = CHEERS[turn % CHEERS.length]!
   return <img className="dt2-tutor" src={src} data-behind={'behind' in cheer ? '' : undefined} alt="" draggable={false} />
 }
 
 export function TutorFigure(): ReactNode {
+  if (usePlain()) return null
   return <img className="dt2-tutor" src={figure} alt="" draggable={false} />
 }

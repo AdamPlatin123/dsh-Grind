@@ -38,7 +38,7 @@ export const COURSE_STYLES = `
 
 /* 摸底：导师站在旁边，一次问一题 */
 .dt2-grill { margin: auto; width: 100%; max-width: 960px; padding: 32px; display: grid; grid-template-columns: clamp(200px, 29%, 264px) minmax(0, 1fr); align-items: center; gap: 12px 32px; }
-.dt2-grill > .dt2-tutor { height: auto; width: 100%; margin: 0; }
+.dt2-grill > .dt2-tutor { height: auto; width: 100%; margin: 0; } .dt2-grill:not(:has(> .dt2-tutor)) { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
 .dt2-grill-main { display: flex; flex-direction: column; gap: 16px; }
 .dt2-grill-say { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
 .dt2-grill-say .dt2-muted { font-weight: 400; }

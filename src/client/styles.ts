@@ -80,7 +80,7 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + CHAT_STYLES + `
 
 /* 答完了：先说结果，再给路线 */
 .dt2-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 26px 28px; border-radius: 28px; background: linear-gradient(160deg, var(--dt2-tint), var(--dt2-tint-2)); }
-.dt2-result > .dt2-face { grid-row: span 2; }
+.dt2-result > .dt2-face { grid-row: span 2; } .dt2-result:not(:has(> .dt2-face)) { padding-left: 8px; } .dt2-result:not(:has(> .dt2-face))::before { content: ''; grid-row: span 2; }
 .dt2-result > .dt2-title { font-size: 24px; }
 .dt2-result > .dt2-line { grid-column: 2; color: var(--dt2-muted); }
 .dt2-result > .dt2-btn { grid-column: 3; grid-row: 1 / span 2; }

@@ -32,7 +32,7 @@ export const TERM_STYLES = `
 .dt2-wb-aside > span { display: inline-flex; align-items: baseline; gap: 6px; } .dt2-wb-aside svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 选完一项，导师马上接着说的那句 */
-.dt2-wb-group.dt2-wb-instant { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; max-width: 760px; }
+.dt2-wb-group.dt2-wb-instant { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; max-width: 760px; } .dt2-wb-group.dt2-wb-instant:not(:has(> .dt2-face)) { grid-template-columns: minmax(0, 1fr); }
 .dt2-wb-instant > p { margin: 0; padding: 10px 16px; border-radius: 6px 18px 18px 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); line-height: 1.7; overflow-wrap: anywhere; }
 
 /* 换你来讲时先挡住的几样 */

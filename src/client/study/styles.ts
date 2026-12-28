@@ -31,7 +31,10 @@ export const STUDY_STYLES = `
 .dt2-today { isolation: isolate; }
 .dt2-tutor[data-behind] { position: relative; z-index: -1; margin-bottom: -10px; }
 .dt2-bubble { position: relative; margin: 0; padding: 18px 12px 10px 22px; border-radius: 24px; background: var(--dt2-tint); }
-/* 气泡的尾巴指着鲸鱼娘 */
+/* 气泡的尾巴指着鲸鱼娘；简约模式里她不在，也就没有尾巴 */
+.dt2-today-top:not(:has(> .dt2-tutor)) { grid-template-columns: minmax(0, 1fr); padding-right: 8px; } .dt2-today-top:not(:has(> .dt2-tutor)) .dt2-bubble::after { display: none; }
+.dt2-recall-done:not(:has(> .dt2-tutor)) { grid-template-columns: minmax(0, 460px); }
+.dt2-about-look { display: grid; gap: 8px; font-size: 14px; } .dt2-about-look > small { color: var(--dt2-muted); font-size: 12px; }
 .dt2-bubble::after { content: ''; position: absolute; right: -13px; bottom: 30px; border: 9px solid transparent; border-left: 15px solid var(--dt2-tint); border-right: 0; border-bottom-width: 5px; }
 .dt2-bubble blockquote { margin: 0; padding-right: 10px; font-size: 20px; font-weight: 500; line-height: 1.6; text-wrap: balance; animation: dt2-unfold 320ms var(--dt2-out); }
 .dt2-bubble figcaption { display: flex; align-items: center; justify-content: space-between; color: var(--dt2-muted); font-size: 13px; }

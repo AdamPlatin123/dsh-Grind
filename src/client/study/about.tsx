@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { localDay } from '../../model/course/types.js'
 import groupCode from '../ui/art/wechat-group.webp'
 import { Icon } from '../ui/icons.js'
+import { PlainSwitch } from '../ui/plain.js'
+import { useLocale } from '../text.js'
 import { useStudyText } from './text.js'
 import { updatingFrom, useUpdate } from './update.js'
 
@@ -21,6 +23,7 @@ const Out = ({ href, children }: { readonly href: string; readonly children: Rea
 export function About({ now }: { readonly now?: Date }): ReactNode {
   const copy = useStudyText()
   const { about } = copy
+  const locale = useLocale()
   const [open, setOpen] = useState(() => updatingFrom() !== null)
   const box = useRef<HTMLDialogElement | null>(null)
   useEffect(() => { if (open) box.current?.showModal() }, [open])
@@ -64,6 +67,7 @@ export function About({ now }: { readonly now?: Date }): ReactNode {
               <p>{about.troubleNote}</p>
               <div className="dt2-about-links"><Out href={`${REPO}/issues/new/choose`}>{about.issue}</Out><Out href={`${REPO}/blob/main/CHANGELOG.md`}>{about.changes}</Out><Out href={REPO}>GitHub</Out></div>
             </section>
+            <section className="dt2-about-look"><PlainSwitch locale={locale} /></section>
             <p className="dt2-about-credit">{copy.artCredit}</p>
           </div>
         </dialog>

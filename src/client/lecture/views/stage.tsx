@@ -24,6 +24,7 @@ import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
 import type { Picked } from './pen.js'
+import { useKeys } from './keys.js'
 import { QuoteButton } from './quote.js'
 import type { Quoted } from './quote.js'
 import { RetellDock } from './retell.js'
@@ -149,10 +150,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [copy.failed, run])
 
   const offline = still || sample !== undefined
+  /** 按住快进时，平常是几倍速。 */
+  const usual = useRef<number | null>(null)
   const player = useMemo(() => new LecturePlayer({
     offline,
     // 进度没报上去不影响听课，下一步会再报
-    onCursor: (cursor, rate) => { run(() => api.cursor(cursor, rate)).catch(() => undefined) },
+    onCursor: (cursor, rate) => { run(() => api.cursor(cursor, usual.current ?? rate)).catch(() => undefined) },
     onAnchor: (id, anchor) => { run(() => api.anchor(id, anchor)).catch(() => undefined) },
     // 没记上也不影响这一次，只是下回打开会再问
     onGuess: (id, target, guess) => { run(() => api.guess(id, target, guess)).catch(() => undefined) },
@@ -261,12 +264,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [calledAt, setCalledAt] = useState<number | null>(null)
   const onKeyDown = (event: KeyboardEvent): void => {
     if (talking) { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.stopPropagation(); talking.close() } return }
-    if (event.key === 'Escape' && pen) { event.stopPropagation(); player.resume(); return }
-    if (event.key !== ' ' || pen || (event.target as HTMLElement).closest('button, input, select, textarea')) return
-    event.preventDefault()
-    if (view.phase === 'playing') player.pause()
-    else play()
+    if (event.key === 'Escape' && pen) { event.stopPropagation(); player.resume() }
   }
+  const { fast, press } = useKeys({ root, player, blocked: pen || talking !== undefined || view.active < 0, play, usual })
 
   const opening = <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
   if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : opening
@@ -316,7 +316,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay}>
+    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
+      {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />

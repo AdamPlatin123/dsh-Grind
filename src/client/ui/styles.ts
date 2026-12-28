@@ -150,6 +150,7 @@ body[data-ds-dark-theme] .dt2-snip { filter: brightness(0.9); }
 /* 导师的头像：讲话时嘴一张一合，想事情时轻轻上下晃 */
 .dt2-face { position: relative; flex: none; display: inline-block; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; overflow: hidden; background: #b9e6fd; }
 .dt2-face img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dt2-thinking { flex: none; display: inline-block; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: var(--dt2-accent); animation: dt2-think 1.2s ease-in-out infinite; }
 .dt2-face-open { animation: dt2-speak 640ms steps(1) infinite; }
 .dt2-face[data-mood="think"] { animation: dt2-think 1.8s ease-in-out infinite; }
 @keyframes dt2-speak { 0% { opacity: 1; } 45% { opacity: 0; } 70% { opacity: 1; } 88% { opacity: 0; } }

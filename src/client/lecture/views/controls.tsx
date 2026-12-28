@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
+import { PlainSwitch } from '../../ui/plain.js'
 import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale, Segment } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { BREATH_MS } from '../playing.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
-import { useText } from '../text.js'
+import { useLocale, useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { CircleCaption, CirclePanel } from './circle.js'
 import type { PenState } from './circle.js'
@@ -94,6 +95,7 @@ function Photos(): ReactNode {
 export function Tune({ player, view, sound, locale, onSound, shared = false, tune }: Pick<ControlsProps, 'player' | 'view' | 'sound' | 'locale' | 'onSound' | 'shared' | 'tune'>): ReactNode {
   const copy = useText()
   const [open, setOpen] = useState(false)
+  const look = useLocale()
   const { trying } = useBoardPrefs()
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -131,6 +133,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
             </div>
           </div>
           <Type />
+          <div className="dt2-wb-pop-row"><PlainSwitch locale={look} /></div>
           {!shared && <Photos />}
         </div>
       )}
@@ -196,9 +199,9 @@ export function Controls(props: ControlsProps): ReactNode {
     const playing = phase === 'playing'
     return (
       <>
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
-        <button type="button" className={playing ? 'dt2-btn dt2-wb-round dt2-wb-pause' : 'dt2-btn dt2-btn-accent dt2-wb-round'} data-dt2-wb-act={playing ? 'pause' : 'play'} title={playing ? copy.pause : copy.resumePlay} aria-label={playing ? copy.pause : copy.resumePlay} onClick={playing ? () => player.pause() : onPlay}><Icon name={playing ? 'pause' : 'play'} size={22} /></button>
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="skip" title={copy.skip} aria-label={copy.skip} onClick={() => player.skip()}><Icon name="next" /></button>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
+        <button type="button" className={playing ? 'dt2-btn dt2-wb-round dt2-wb-pause' : 'dt2-btn dt2-btn-accent dt2-wb-round'} data-dt2-wb-act={playing ? 'pause' : 'play'} title={playing ? copy.keys.pause : copy.keys.play} aria-label={playing ? copy.pause : copy.resumePlay} onClick={playing ? () => player.pause() : onPlay}><Icon name={playing ? 'pause' : 'play'} size={22} /></button>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="skip" title={copy.keys.skip} aria-label={copy.skip} onClick={() => player.skip()}><Icon name="next" /></button>
       </>
     )
   }
