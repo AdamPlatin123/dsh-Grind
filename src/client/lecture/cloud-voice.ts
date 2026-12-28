@@ -30,17 +30,21 @@ async function clip(text: string, voice: CloudVoice): Promise<string> {
 
 export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem) => void): Voice {
   const clips = new Map<string, Promise<string>>()
-  let broken = false
+  let blocked: 'no-account' | 'no-balance' | undefined
+  let notified = false
   let missed = 0
   let restUntil = 0
-  const off = (): boolean => broken || Date.now() < restUntil
+  const resting = (): boolean => Date.now() < restUntil
   const load = (text: string): Promise<string> => {
     const known = clips.get(text)
     if (known) return known
     const next = clip(text, id)
     clips.set(text, next)
-    // 没拿到的不留着，下次再要
-    next.catch(() => clips.delete(text))
+    // 提前备的句子也可能先得知账号或余额不可用。记在这个声音上，后面不再发新请求。
+    next.catch((error: unknown) => {
+      if (clips.get(text) === next) clips.delete(text)
+      if (error instanceof Error && (error.message === 'no-account' || error.message === 'no-balance')) blocked ??= error.message
+    })
     for (const [old, url] of clips) {
       if (clips.size <= KEEP) break
       clips.delete(old)
@@ -50,10 +54,18 @@ export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble:
   }
   return {
     silent: false,
-    prepare: (texts) => { if (!off()) for (const text of texts) load(text).catch(() => undefined) },
+    prepare: (texts) => { if (!blocked && !resting()) for (const text of texts) void load(text) },
     speak(text, options) {
-      const instead = (): (() => void) => { if (backup) return backup.speak(text, options); options.onFail(); return () => {} }
-      if (off()) return instead()
+      const instead = (): (() => void) => {
+        // 预取时不打断正在讲的那句，真的换声音了才提示一次。
+        if (blocked && !notified) { notified = true; onTrouble(blocked) }
+        if (backup) return backup.speak(text, options)
+        // 播放器要先接住停止函数。同步报错会盖掉它刚换上的无声计时器，暂停也停不住。
+        let live = true
+        queueMicrotask(() => { if (live) options.onFail() })
+        return () => { live = false }
+      }
+      if (resting() || (blocked && !clips.has(text))) return instead()
       let stop = (): void => {}
       let live = true
       /** 这一句已经换了别的声音，迟到的就不放了，免得两个声音叠在一起。 */
@@ -63,12 +75,10 @@ export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble:
         given = true
         clearTimeout(late)
         stop()
-        const known = (['no-account', 'no-balance', 'busy', 'offline'] as const).find((one) => one === problem) ?? 'failed'
-        broken = known === 'no-account' || known === 'no-balance'
         missed += 1
         if (missed > 1) restUntil = Date.now() + RESTS_MS[Math.min(missed - 2, RESTS_MS.length - 1)]!
         // 连着断的只说一次
-        if (broken || missed === 1) onTrouble(known)
+        if (!blocked && missed === 1) onTrouble(problem === 'busy' || problem === 'offline' ? problem : 'failed')
         stop = instead()
       }
       const late = setTimeout(() => giveUp('busy'), missed > 0 ? WAIT_AGAIN_MS : WAIT_MS)

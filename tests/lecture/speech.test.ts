@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cloudVoice } from '../../src/client/lecture/cloud-voice.js'
+import { LecturePlayer } from '../../src/client/lecture/player.js'
 import type { Voice } from '../../src/client/lecture/voice.js'
 import { createVoiceHandler, fixLength, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
 
@@ -135,6 +136,89 @@ describe('界面这边', () => {
     expect(calls).toEqual(['第一句'])
     expect(trouble).toHaveBeenCalledTimes(1)
     expect(trouble).toHaveBeenCalledWith('no-balance')
+  })
+  it.each(['no-account', 'no-balance'])('提前备课就遇到 %s：不再发新请求，已经备好的仍能放', async (problem) => {
+    const said: string[] = []
+    const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => {} } }
+    const trouble = vi.fn()
+    const voice = cloudVoice('stella', backup, trouble)
+    const { events, options } = log()
+    voice.prepare!(['第一句'])
+    await settle()
+    status = 502
+    code = problem
+    voice.prepare!(['第二句'])
+    await settle()
+    voice.prepare!(['第三句'])
+    voice.speak('第一句', options)
+    await settle()
+    made[0]!.onended!()
+    expect(trouble).not.toHaveBeenCalled()
+    voice.speak('第二句', options)
+    await settle()
+    voice.speak('第三句', options)
+    await settle()
+    expect(calls).toEqual(['第一句', '第二句'])
+    expect(said).toEqual(['第二句', '第三句'])
+    expect(events).toEqual(['start', 'end', 'end', 'end'])
+    expect(trouble.mock.calls).toEqual([[problem]])
+  })
+  it('预取时余额不足且没有本机声音，切到无声后按暂停，字幕也停下', async () => {
+    vi.useFakeTimers()
+    const player = new LecturePlayer()
+    try {
+      vi.stubGlobal('fetch', async (_: string, init: RequestInit) =>
+        (JSON.parse(String(init.body)) as { text: string }).text === '第二句。'
+          ? Response.json({ error: { code: 'no-balance' } }, { status: 502 })
+          : reply(200))
+      player.setVoice(cloudVoice('stella', undefined, () => {}))
+      player.load([{ v: 1, id: 's1', sessionId: 's', seq: 1, kind: 'lesson', title: '示范', createdAt: '', steps: [{ say: '第一句。第二句。第三句。' }] }])
+      player.play()
+      await settle()
+      made[0]!.onended!()
+      await settle()
+      expect(player.getView()).toMatchObject({ silent: true, caption: '第二句。' })
+      player.pause()
+      vi.advanceTimersByTime(5000)
+      expect(player.getView()).toMatchObject({ phase: 'paused', caption: '第二句。' })
+    } finally { player.dispose(); vi.useRealTimers() }
+  })
+  it('预取后没有本机声音，立刻停下就不再报播放失败', async () => {
+    const voice = cloudVoice('stella', undefined, () => {})
+    const { events, options } = log()
+    status = 502
+    voice.prepare!(['第一句'])
+    await settle()
+    const stop = voice.speak('第一句', options)
+    stop()
+    await settle()
+    expect(events).toEqual([])
+    expect(calls).toEqual(['第一句'])
+  })
+  it('重新打开声音创建新实例，登录恢复后可以再用云配音', async () => {
+    const voice = cloudVoice('stella', undefined, () => {})
+    status = 502; code = 'no-account'
+    voice.prepare!(['第一句'])
+    await settle()
+    status = 200
+    const again = cloudVoice('stella', undefined, () => {})
+    again.speak('第一句', log().options)
+    await settle()
+    expect(calls).toEqual(['第一句', '第一句'])
+    expect(made).toHaveLength(1)
+  })
+  it('预取时暂时断网，轮到这一句时仍能重新合成', async () => {
+    const trouble = vi.fn()
+    const voice = cloudVoice('stella', undefined, trouble)
+    status = 502; code = 'offline'
+    voice.prepare!(['下一句'])
+    await settle()
+    status = 200
+    voice.speak('下一句', log().options)
+    await settle()
+    expect(calls).toEqual(['下一句', '下一句'])
+    expect(made).toHaveLength(1)
+    expect(trouble).not.toHaveBeenCalled()
   })
   it('断了一句：只有那句换成电脑的声音，下一句还是 DeepSeek；连着断才歇一会儿，提示只说一次', async () => {
     vi.useFakeTimers()
