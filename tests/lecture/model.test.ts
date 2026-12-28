@@ -185,6 +185,52 @@ describe('排版和时长', () => {
     expect(wrapText('abcdefghijkl', 36, 10)).toEqual(['abcdef', 'ghijkl'])
     expect(wrapText('', 50, 10)).toEqual([])
   })
+  it('状态图允许自环：无上方同列节点时朝上，上方已有节点时朝下，重复自环仍拒绝', () => {
+    const dfa: DiagramAction = {
+      type: 'diagram', id: 'dfa',
+      nodes: [
+        { id: 'q1', label: 'q1', row: 0, col: 0 },
+        { id: 'q2', label: 'q2', row: 0, col: 1 },
+      ],
+      edges: [
+        { from: 'q1', to: 'q2', label: '1' },
+        { from: 'q2', to: 'q1', label: '0' },
+        { from: 'q1', to: 'q1', label: '0' },
+        { from: 'q2', to: 'q2', label: '1' },
+      ],
+    }
+    expect(checkSteps({ kind: 'lesson', steps: [{ say: '看状态图。', do: dfa }, { say: '读 0 留在 q1。', do: { type: 'send', target: 'dfa', from: 'q1', to: 'q1', label: '0' } }], onBoard: new Map(), checkTex: () => null })).toEqual([])
+    const dup: DiagramAction = { ...dfa, edges: [...dfa.edges, { from: 'q1', to: 'q1', label: 'dup' }] }
+    expect(checkSteps({ kind: 'lesson', steps: [{ say: '重复自环。', do: dup }], onBoard: new Map(), checkTex: () => null })).toEqual([{ step: 1, message: 'edge q1 → q1 is listed twice' }])
+    const lay1 = layoutDiagram(dfa, 500)
+    for (const id of ['q1', 'q2']) {
+      const box = lay1.nodes.find((n) => n.id === id)!
+      const self = lay1.edges.find(({ edge }) => edge.from === id && edge.to === id)!
+      const peak = curveAt(self, 0.5)
+      expect(peak.y).toBeGreaterThan(0)
+      expect(peak.y).toBeLessThan(box.y)
+      expect(self.label!.at.y - 12).toBeGreaterThanOrEqual(0)
+      const [start, end] = tokenSpan(lay1, findRoute(lay1, id, id)!, id, id, 30)
+      expect(Number.isFinite(start) && Number.isFinite(end) && end > start).toBe(true)
+    }
+    const twoRow: DiagramAction = {
+      type: 'diagram', id: 'tr',
+      nodes: [
+        { id: 'top', label: 'q1', row: 0, col: 0 },
+        { id: 'bot', label: 'q2', row: 1, col: 0 },
+      ],
+      edges: [
+        { from: 'top', to: 'bot', label: '1' },
+        { from: 'top', to: 'top', label: '0' },
+        { from: 'bot', to: 'bot', label: '1' },
+      ],
+    }
+    const lay2 = layoutDiagram(twoRow, 500)
+    const topBox = lay2.nodes.find((n) => n.id === 'top')!
+    const botBox = lay2.nodes.find((n) => n.id === 'bot')!
+    expect(curveAt(lay2.edges.find(({ edge }) => edge.from === 'top' && edge.to === 'top')!, 0.5).y).toBeLessThan(topBox.y)
+    expect(curveAt(lay2.edges.find(({ edge }) => edge.from === 'bot' && edge.to === 'bot')!, 0.5).y).toBeGreaterThan(botBox.y + botBox.h)
+  })
   it('反方向发送走同一条线', () => {
     const layout = layoutDiagram(bus, 500)
     const go = findRoute(layout, 'cpu', 'ram')!
