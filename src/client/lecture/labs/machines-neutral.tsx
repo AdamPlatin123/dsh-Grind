@@ -31,7 +31,7 @@ export function Neutral(v:SceneProps){
   return <g data-engineering="neutralwire">
     <Label x={x1} y={24} width={compact?378:292} text={member+'   ·   '+(t>=3?nword:fmt(Math.hypot(...s.points[3]))+' A')} size={18} id="fundamental-sum" strong/>
     <Label x={x1} y={compact?49:52} width={compact?366:295}
-      text={legs.map((key,i)=>key+' '+fmt([p.ia!,p.ib!,p.ic!][i]!)+' A').join('   ·   ')} tone={muted} size={16}/>
+      text={noThird?'A   0°   ·   B   −120°   ·   C   120°':legs.map((key,i)=>key+' '+fmt([p.ia!,p.ib!,p.ic!][i]!)+' A').join('   ·   ')} tone={muted} size={16}/>
     {seq(3).map(i=>{
       const [x,y]=map(s.points[i]!),[u,z]=map(s.points[i+1]!),color=colors[i]!
       const [a,b]=map(full.points[i]!),[c,d]=map(full.points[i+1]!)
@@ -60,7 +60,7 @@ export function Neutral(v:SceneProps){
         </g>
       })}
       <Label x={x2} y={compact?314:183} width={compact?344:293} size={16} tone={muted}
-        text={zh?'只有基波，三次谐波为 0。':'Fundamental only. No third harmonic.'}/>
+        text={zh?'电表读大小，看不出相角。':'RMS meters do not show phase.'}/>
     </g>:<>
     <Label x={x2} y={compact?244:64} width={compact?378:290} text={(zh?'每相 ':'Each ')+fmt(p.third!)+' A'} size={16} tone={muted}/>
     <Guide x={start} y={ty} u={start+side} v={ty} color={faint} dash={false} width={3}/>

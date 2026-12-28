@@ -24,4 +24,15 @@ export const examples:Record<string,Example>={
       ['换回 12 毫米厚，甲只切 8 毫米。看斜线部分，8 加 4 正好是整块板的厚度。','Now cut only 8 mm into a 12 mm plate. The cut and the hatched 4 mm floor add up to the full thickness.','end','cut',{thickness:12,depth:8}],
     ],
   },
+  sketchlock:{
+    setup:['矩形草图宽 80 mm、高 40 mm，四边始终水平或竖直。尺寸已锁，左下角此刻在原点。','The 80 × 40 mm rectangle stays axis-aligned. Its size is fixed. Its lower-left corner starts at the origin.'],
+    ask:['还没有添加位置约束。整个框能沿几个独立方向平移？','With no position constraint, how many independent translations remain?'],
+    lecture:[
+      ['标好了长和宽。先向右拖，再向上拖。盯着左下角，看看边长有没有跟着变。','The width and height are set. Drag right, then up. Watch the lower-left corner and both dimensions.',undefined,'dof'],
+      ['单独试一次横移。左下角从原点出发，横坐标变了，宽仍是 80 毫米。起初在原点就等于锁在原点吗？','Try the horizontal part alone. The x coordinate changes but the width stays 80 mm. Did starting at the origin pin the corner there?','across','x'],
+      ['让左下角留在 x 轴，再做同一个动作。向右能走 20 毫米，向上那段被拦住了。轴只锁住纵坐标。','Put the corner on the x-axis. Repeat the same drag. It goes 20 mm right but cannot rise. Only y is fixed.','end','y',{lock:1}],
+      ['让角点与原点重合。横向和竖向都受阻，虚线框只是手想拖到的位置。','Pin the corner to the origin. Neither translation gets through. The dashed outline shows the requested position.','end','blocked',{lock:2}],
+      ['取消位置约束，长宽仍然不改。现在两段都能走。试着换一个拖动方向，再切换三种条件。','Remove the position constraint without changing the dimensions. Both moves work again. Try a different drag and switch among the three constraints.','end','dof',{lock:0}],
+    ],
+  },
 }

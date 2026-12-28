@@ -26,7 +26,8 @@ export const branches = {
     structures: 'simplebeam',
     signals: 'aliaspair tonefilter',
     electrical: 'threephase neutralwire rotatingfield',
-    cad: 'holeoffset boredepth',
+    cad: 'sketchlock holeoffset boredepth',
+    power: 'gridbalance powerangle inertiaresponse',
     embedded: 'gpio pwm',
   },
   mathematics: {

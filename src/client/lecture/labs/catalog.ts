@@ -56,6 +56,7 @@ import { views as particles } from './particles.js'
 import { views as phases } from './phases.js'
 import { views as photonics } from './photonics.js'
 import { views as policy } from './policy.js'
+import { views as powersystem } from './powersystem.js'
 import { views as processor } from './processor.js'
 import { views as program } from './program.js'
 import { views as quantized } from './quantized.js'
@@ -74,4 +75,4 @@ import { views as topology } from './topology.js'
 import { views as transactions } from './transactions.js'
 import { views as varieties } from './varieties.js'
 import { views as waveflow } from './waveflow.js'
-export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...machines, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }
+export const scenes: Record<string,ComponentType<SceneProps>> = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...machines, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...powersystem, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }

@@ -1,5 +1,8 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  gridbalance: /无穷大母线|频率|惯性常数|机组组合优化|潮流计算|grid frequency|infinite bus|load flow/i,
+  powerangle: /高斯面|点电荷|凸极机|双反应|salient.pole|point charge|gaussian surface/i,
+  inertiaresponse: /单摆|电路|弹簧|RLC|傅里叶|音叉|振荡器|功角曲线|Fourier|oscillator|pendulum/i,
   threephase: /绕组|旋转磁场|三相.{0,15}电机|中性线|rotating magnetic|winding|neutral current/i,
   neutralwire: /绕组正轴|旋转磁场|基波磁场|电角.{0,12}机械角|rotating magnetic|三角形接法|三角形连接|星形三线|delta.connected|three.wire system/i,
   rotatingfield: /单相电机|直流电机|single.phase motor|DC motor/i,

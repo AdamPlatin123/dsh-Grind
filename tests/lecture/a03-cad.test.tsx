@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { models } from '../../src/model/lecture/labs/cad.js'
 import { offsetAt } from '../../src/model/lecture/labs/cad-offset.js'
 import { depthAt } from '../../src/model/lecture/labs/cad-depth.js'
+import { sketchAt } from '../../src/model/lecture/labs/cad-sketch.js'
 import { views } from '../../src/client/lecture/labs/cad.js'
 import { Position } from '../../src/client/lecture/labs/paper.js'
 import type { Params } from '../../src/model/lecture/labs/lab-kit.js'
@@ -70,5 +71,30 @@ describe('CAD-3 · 孔轴上的材料',()=>{
 it('CAD 短标题与日常用语分开',()=>{
   for(const title of ['尺寸驱动孔位','板宽与孔位','孔位随尺寸变化'])expect(models.holeoffset!.cue.test(title)).toBe(true)
   for(const text of ['这个主题贯穿全部课程','Follow through all the steps'])expect(models.boredepth!.cue.test(text)).toBe(false)
-  expect(models.boredepth!.cue.test('从顶面沿法向将圆孔设成贯穿全部')).toBe(true)
+  for(const title of ['从顶面沿法向将圆孔设成贯穿全部','盲孔和通孔','孔深与板厚'])expect(models.boredepth!.cue.test(title)).toBe(true)
+  expect(models.sketchlock!.cue.test('草图约束')).toBe(true)
+})
+
+describe('CAD-1 · 位置约束只投影拖动请求',()=>{
+  const p={width:80,height:40,dx:20,dy:15,lock:0}
+  it('同一手势下，两个尺寸都固定，左下角有 2、1 或 0 个平移自由度',()=>{
+    expect(sketchAt(p,2)).toMatchObject({dx:20,dy:0,x:20,y:0,dof:2})
+    expect(sketchAt(p,3)).toMatchObject({dx:20,dy:7.5,x:20,y:7.5,dof:2})
+    for(const [lock,out] of [[0,[2,20,15,20,15,'无']],[1,[1,20,0,20,15,'y']],[2,[0,0,0,20,15,'x, y']]] as const){
+      const result=models.sketchlock!.spec.sample({...p,lock},4,true).metrics.map(m=>m.value)
+      expect(result).toEqual(out)
+    }
+  })
+  it('在轴上可以向左，不尝试竖移也不会释放受限的方向',()=>{
+    expect(sketchAt({...p,lock:1,dx:-10,dy:0},4)).toMatchObject({x:-10,y:0,dof:1,stopY:false})
+    expect(sketchAt({...p,dx:0,dy:0},4)).toMatchObject({dof:2,stopX:false,stopY:false})
+    expect(sketchAt({...p,width:90,lock:2,dx:0,dy:-5},4)).toMatchObject({dof:0,x:0,y:0,stopX:false,stopY:true})
+  })
+  it('预测时不给解和实际落点，揭晓保留目标、角点和尺寸',()=>{
+    const q={...p,lock:1}
+    expect(picture('sketchlock',q,'place')).not.toMatch(/data-answer|实到|只能左右移/)
+    const after=picture('sketchlock',q,'done')
+    expect(after).toContain('data-answer')
+    for(const value of ['80 mm','40 mm','目标 (20, 15) mm','实到 (20, 0) mm'])expect(after).toContain(value)
+  })
 })
