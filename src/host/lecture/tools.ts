@@ -12,6 +12,7 @@ import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
 
+import { struck } from '../../model/text.js'
 import { lessonKey, splitKey } from '../../model/course/types.js'
 import { wrongWork } from '../../model/lecture/worked.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
@@ -51,7 +52,13 @@ export function checkTex(tex: string): string | null {
   }
 }
 
-function tidy(raw: unknown): unknown {
+/** 导师照抄教材时带进来的、拆成两截的「≠」，每一处文字都拼回去。 */
+const whole = (value: unknown): unknown => (typeof value === 'string' ? struck(value)
+  : Array.isArray(value) ? value.map(whole)
+    : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, whole(one)])) : value)
+
+function tidy(sent: unknown): unknown {
+  const raw = whole(sent)
   if (typeof raw !== 'object' || raw === null) return raw
   const steps = unwrap((raw as { steps?: unknown }).steps)
   if (!Array.isArray(steps)) return raw

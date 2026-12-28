@@ -99,6 +99,11 @@ class Reader {
     if (/^\d/.test(token)) return { kind: 'num', say: token }
     if (token === '−') return { kind: 'sign', say: '-' }
     if (token in SIGNS) return { kind: 'sign', say: token }
+    // `\not=`、`\not\subset`：少念一个「不」，意思就反了
+    if (token === '\\not' && (this.peek() ?? '') in RELATIONS) {
+      const [zh, en] = RELATIONS[this.tokens[this.#at++]!]!
+      return { kind: 'rel', say: this.zh ? `不${zh}` : en === 'equals' ? 'is not equal to' : en.startsWith('is ') ? en.replace('is ', 'is not ') : `not ${en}` }
+    }
     if (token in RELATIONS) return { kind: 'rel', say: this.say(RELATIONS[token]!) }
     if (token in OPERATORS) return { kind: 'op', say: this.say(OPERATORS[token]!) }
     if (token in NAMES) return { kind: 'var', say: this.say(NAMES[token]!) }

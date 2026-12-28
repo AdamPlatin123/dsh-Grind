@@ -3,6 +3,7 @@
  * 导师写 `$u = (1, 0)$`，字幕照这样排，配音念「u 等于 1，0」。以前的课里式子是用汉字说的，字幕换成记号，配音照念原话。
  * 标点只停顿，不念出来。斜线念成话，表情不念。
  */
+import { struck } from '../text.js'
 import { readTex, UNITS } from './aloud.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
@@ -68,7 +69,8 @@ export function aloudOf(say: string, zh = isChinese(say)): string {
 export const shownOf = (say: string, zh = isChinese(say)): string => (zh && !CODE.test(say) ? withSymbols(say) : say)
 
 /** 按句切开，每句两个样子。公式里的小数点、逗号不断句。 */
-export function linesOf(say: string): Sentence[] {
+export function linesOf(written: string): Sentence[] {
+  const say = struck(written)
   const zh = isChinese(say)
   const kept: string[] = []
   // 公式先换成一个私用区的字，切完再换回来

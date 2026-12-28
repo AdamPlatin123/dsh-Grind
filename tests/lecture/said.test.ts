@@ -2,6 +2,7 @@
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
 
+import { struck } from '../../src/model/text.js'
 import { bothNames, tex } from '../../src/client/ui/tex.js'
 import { cueOf } from '../../src/client/lecture/playing.js'
 import { readTex } from '../../src/model/lecture/aloud.js'
@@ -141,6 +142,24 @@ describe('斜线和表情不交给语音去猜', () => {
     expect(linesOf('太棒了！👍🏻')).toEqual([{ text: '太棒了！👍🏻', aloud: '太棒了！' }])
     expect(linesOf('是不是有点绕？（⊙﹏⊙）')).toEqual([{ text: '是不是有点绕？（⊙﹏⊙）', aloud: '是不是有点绕？' }])
     expect(linesOf('🤔')).toEqual([])
+  })
+})
+
+describe('拆成两截的不等号', () => {
+  it('斜杠在「=」前面还是后面，都拼成一个字，不盖到负一次方上', () => {
+    for (const broken of ['都有 gNg⁻¹\u0338=N，即', '都有 gNg⁻¹\u0338 =N，即', '都有 gNg⁻¹=\u0338N，即']) {
+      expect(linesOf(broken).map(({ text }) => text).join('')).toBe('都有 gNg⁻¹≠N，即')
+      expect(linesOf(broken).map(({ aloud }) => aloud).join('')).not.toContain('\u0338')
+    }
+    expect(struck('x \u0338∈ A，B ⊂\u0338 C')).toBe('x ∉ A，B ⊄ C')
+  })
+  it('本来就是等号的，一个字都不动', () => {
+    for (const fine of ['都有 gNg⁻¹=N，即', '都有 $gNg^{-1}=N$，即', 'a ≠ b', 'x̄ = 2']) expect(struck(fine)).toBe(fine)
+    expect(linesOf('都有 $gNg^{-1}=N$，即')[0]).toEqual({ text: '都有 $gNg^{-1}=N$，即', aloud: '都有 g N g 的负 1 次方等于 N，即' })
+  })
+  it.each([['a \\not= b', 'a 不等于 b', 'a is not equal to b'], ['x \\not\\in A', 'x 不属于 A', 'x not in A'], ['H \\not\\subset G', 'H 不包含于 G', 'H not inside G'], ['a \\not< b', 'a 不小于 b', 'a is not less than b']])('%s 不能少念「不」', (formula, zh, en) => {
+    expect(readTex(formula, true)).toBe(zh)
+    expect(readTex(formula, false)).toBe(en)
   })
 })
 
