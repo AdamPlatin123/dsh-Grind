@@ -7,7 +7,7 @@ import {irq,interrupt} from '../../src/model/lecture/labs/embedded-irq.js'
 import {checkModel,settings,stopTime,tuned} from '../../src/model/lecture/physics/registry.js'
 import {comparePosition} from '../../src/model/lecture/physics/prediction.js'
 import {checkSteps} from '../../src/model/lecture/check.js'
-import {lesson} from '../../tools/lessons/labs/cases.js'
+import {engineering} from '../../tools/lessons/labs/engineering/index.js'
 import type {PhysicsAction} from '../../src/model/lecture/types.js'
 import {setup} from './lab-examples.js'
 
@@ -58,13 +58,20 @@ it('逐拍检查到达与屏蔽各组合。关键帧按时序排列，同时发�
 })
 
 it('中英讲稿从题设到先猜，三次切换都用同一模型，讲解焦点当拍可读',()=>{
-  for(const zh of [true,false]){
-    const {steps}=lesson('irq',zh)
+  const course=engineering()
+  for(const zh of [true,false])for(const [id,expected] of [
+    // 总讲解在第 4 拍末同时指出右边的处理格。逐题讲解再停进格内，区分边界和占用时间。
+    ['irq',[5,2,4,7,7.5,4,8,9]],
+    ['EMB-3-A',[2,4,4.5]],
+    ['EMB-3-B',[2,4,4.5,7,7.5]],
+    ['EMB-3-C',[2,4,8,8.5]],
+  ] as const){
+    const {steps}=course.lesson(id,zh)
     expect(checkSteps({steps,kind:'lesson',checkTex:()=>null,onBoard:new Map()})).toEqual([])
     const [given,...labs]=steps
     expect(given!.do?.type).toBe('write')
     let current=labs[0]!.do as PhysicsAction
-    for(const guess of [2,4,5])expect(comparePosition(current,[guess],zh?'zh':'en').close).toBe(guess===5)
+    if(id==='irq')for(const guess of [2,4,5])expect(comparePosition(current,[guess],zh?'zh':'en').close).toBe(guess===5)
     const frames=labs.map(({do:act})=>{
       if(act?.type==='tune')current=tuned(current,act)
       expect(checkModel(current)).toEqual([])
@@ -72,7 +79,7 @@ it('中英讲稿从题设到先猜，三次切换都用同一模型，讲解焦�
       expect(spec.sample(p,t,zh).metrics[spec.focuses!.indexOf(current.focus!)]!.value).not.toBe('—')
       return t
     })
-    expect(frames).toEqual([5,2,4,4.5,7,7.5,4,8,9])
+    expect(frames,id).toEqual(expected)
   }
 })
 

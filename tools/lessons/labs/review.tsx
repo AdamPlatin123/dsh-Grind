@@ -103,7 +103,8 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
   // 减少动态时画面直接停在本步终点，随图保留整步讲解。等预测时只显示问题。
   const spoken = reduce && !waiting ? segment.steps[view.active]?.say : view.caption
-  const caption = compared ? local('虚线是你的预测。点「自己试试」可以换一组条件。','The dashed mark is yours. Choose Try it to change the conditions.') : spoken || segment.title
+  const caption = compared ? segment.steps[view.active]?.say || segment.title : spoken || segment.title
+  const supply=course?.questions.get(name)?.missing && view.active===1
   return <>
     <div className="dt2-wb-stage"><Board plain player={player} view={view} onReply={async()=>{}} /></div>
     <div className="dt2-samples-bottom" data-review-phase={view.phase} data-index={view.active}>
@@ -113,7 +114,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
         <p className="dt2-lab-trying">{local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
         <p><Line text={caption}/></p>
         <button type="button" className="dt2-btn dt2-btn-quiet dt2-bound" data-next="" onClick={next}>
-          {finished ? local('再看一遍','Replay') : playing ? local('下一步','Next') : local('继续','Continue')}<Icon name={finished?'refresh':'forward'} size={17}/>
+          {finished ? local('再看一遍','Replay') : supply ? local('补上条件','Add data') : playing ? local('下一步','Next') : local('继续','Continue')}<Icon name={finished?'refresh':'forward'} size={17}/>
         </button>
       </>}
     </div>

@@ -385,7 +385,6 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-toolcard .dt2-art { flex: none; width: 56px; height: 36px; border-radius: 10px; }
 .dt2-wb-toolcard > span:not(.dt2-art, .dt2-face) { flex: 999 1 min(130px, 100% - 68px); min-width: 0; overflow-wrap: anywhere; }
 .dt2-wb-toolcard > .dt2-btn { flex: 1 0 auto; justify-content: center; }
-
 @container dt2-wb (max-width: 560px) {
   .dt2-wb-sheet { padding: 24px 18px 52vh; }
   .dt2-wb-table[data-style="table"]:has(th:nth-child(5)) :is(th, td) { padding-inline: clamp(3px, 1.1cqi, 6px); }

@@ -1,5 +1,6 @@
 /** 一道原题就是一段课堂。只使用播放器已有的板书动作，可用同一套校验器复核。 */
 import type { Segment, Step } from '../../../../src/model/lecture/types.js'
+import { working } from './working.js'
 import { lesson, type Example, type Pair } from '../cases.js'
 
 export interface Problem extends Example {
@@ -23,6 +24,8 @@ export function explain(q:Problem,zh:boolean):Segment {
   const write=(id:string,line:Pair):Step=>({say:line[i],do:{type:'write',id,text:line[i]}})
   if(!q.ask)part.steps.unshift(write('given',q.setup))
   if(q.missing)part.steps.splice(1,0,write('missing',q.missing))
+  const written=working(q,zh)
+  if(written)part.steps.push(written)
   if(q.finish)part.steps.push(...q.finish(zh))
   return {...part,id:q.id,title:q.title[i]}
 }

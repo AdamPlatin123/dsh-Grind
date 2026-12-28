@@ -59,11 +59,11 @@ const aliaspair=lab({
     pick('wave','波形 A / B','Waves A / B',[['余弦 / 余弦','cos / cos'],['正弦 / 余弦','sin / cos'],['正弦 / 正弦','sin / sin']]),
     amplitude('peak','共同峰值','Common peak',1)],
   fields:[['b','B 样值','B sample','V',6],['a','A 样值','A sample','V',6],['index','采样序号','Sample n','',0],
-    ['time','采样时刻','Sample time','ms',6],['match','所有样点','Entire sequences']],
+    ['time','采样时刻','Sample time','ms',6],['match','两列样值','Entire sequences']],
   inline:['a','b','index','time'],
   data:(p,t,zh)=>{
     const n=samplePoint(t),[a,b]=aliasAt(p,n)
-    return [b,a,n,sampleMs(p,t),aliasMatch(p)?(zh?'完全相同':'identical'):(zh?'有差异':'different')]
+    return [b,a,n,sampleMs(p,t),aliasMatch(p)?(zh?'完全相同':'identical'):(zh?'不完全相同':'not identical')]
   },
   duration:8, marks:()=>[stop('zero','第 0 点','n = 0',0),stop('one','第 1 点','n = 1',1),
     stop('two','第 2 点','n = 2',2),stop('four','第 4 点','n = 4',4),stop('end','第 8 点','n = 8',8)],

@@ -127,8 +127,8 @@ export function power():Problem[]{
       lecture:[
         [(missing?'补上 1000 MVA 基准，H 为 2.5 s，前 0.1 s 不调节。':'')+'转速不能瞬间改变，所以突变这一刻仍是 50 Hz。',
           (missing?'Now take 1000 MVA, H of 2.5 s and no control for 0.1 s. ':'')+'Rotor speed cannot jump. Frequency at the step is still 50 Hz.','step','hz'],
-        [`机械输入比负荷${less?'多':'少'} 20 MW。用 50 乘这笔带符号的功率差，再除以 2、${inertia} 和 1000 的乘积，起始斜率为 ${slope} Hz/s。`,
-          `Scale the ${less?'+':'−'}20 MW imbalance by 50 divided by twice ${inertia} times 1000. The initial slope is ${slope} Hz/s.`,'half','slope'],
+        [`机械输入比负荷${less?'多':'少'} 20 MW。把这笔功率差代入摆动方程，起始斜率是 ${slope} Hz/s。`,
+          `Use the ${less?'+':'−'}20 MW imbalance in the swing equation. The initial slope is ${slope} Hz/s.`,'half','slope'],
         [`沿起始切线推到 0.1 s，约为 ${value} Hz。这里没有给出之后的调节过程，不能把端点当成稳态。`,
           `Follow the initial tangent to 0.1 s for about ${value} Hz. This endpoint cannot establish a steady value or an extremum.`,'end','hz'],
       ],

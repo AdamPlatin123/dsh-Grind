@@ -5,6 +5,7 @@ import { demosFor } from '../../src/host/lecture/demos.js'
 import { measurements, modelLine } from '../../src/host/lecture/physics.js'
 import { trialFacts } from '../../src/host/lecture/trial.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
+import { checkNumbers } from '../../src/model/lecture/check-numbers.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { checkModel, experimentFacts, modelOf, settings, stopTime, tuned } from '../../src/model/lecture/physics/registry.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
@@ -39,6 +40,7 @@ it('原题与讲解使用真实讲课动作、时间和学生实验回报，两�
     const segment=course.lesson(id,zh)
     const {steps}=TeachArgsSchema.parse({kind:'lesson',title:segment.title,steps:segment.steps})
     expect(checkSteps({kind:'lesson',steps,onBoard:new Map(),checkTex}),id).toEqual([])
+    expect(checkNumbers([],steps),id).toEqual([])
     if(!zh||!course.questions.has(id))continue
     const view=blank(wording[id]!)
     view.segments.push(segment)
