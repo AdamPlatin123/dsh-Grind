@@ -101,7 +101,7 @@ The interface is available in English and Chinese.
 You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
 
 1. In DSH, open the plugins page from the left sidebar and choose to add a plugin.
-2. Enter `dsh-grind` and install. All lowercase, with no `@` or username in front, and not the address of this GitHub repository. This step needs a connection.
+2. Enter `dsh-grind` and install. All lowercase, with no `@` or username in front. `https://github.com/SenmuuuuW/dsh-Grind` works too. This step needs a connection.
 3. Enable it. A learning entry shows up in the sidebar after a few seconds.
 
 <details>
@@ -117,7 +117,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 
 The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
-If the plugin is installed but never runs and no learning entry shows up, look at its source on the plugins page. If it starts with `github:`, it was installed from the repository address, which only has source code. Uninstall it and install `dsh-grind` by name.
+If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
 If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.2, because the numbering restarted at 0.1.0; uninstall that first too.
 
