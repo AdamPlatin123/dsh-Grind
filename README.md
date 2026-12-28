@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="需要 DeepSeek Harness 0.3.0-rc.2 或更新">
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.3.1-e8862a" alt="现在是 0.3.1">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.3.2-e8862a" alt="现在是 0.3.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-14203f" alt="代码按 MIT 授权"></a>
 </p>
 
@@ -108,7 +108,7 @@ PDF、Word、PPT 和照片都能放。勾上要学的章节，导师照着书的
 
 DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0.3.0-rc.5` 或更新，旧一点的可以先把 Word 和 PPT 存成 PDF。DSH 升到 0.4 的，DSH-Grind 要用 0.2.4 或更新，不然新开的课会跑进左边的会话列表。Mac 上可以在左上角菜单「DeepSeek Harness」›「关于 DeepSeek Harness」里看版本。
 
-1. 到 [Releases](../../releases) 下载 `dsh-grind-0.3.1.tgz`，不要解压。
+1. 到 [Releases](../../releases) 下载 `dsh-grind-0.3.2.tgz`，不要解压。
 2. 复制这个文件的路径。
    - Mac：在访达里选中它，按 `Option + Command + C`。
    - Windows：按住 `Shift` 再用右键点它，选「复制文件地址」（有的电脑上写「复制为路径」）。粘贴以后，把两头的引号删掉。
@@ -123,7 +123,7 @@ DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0
 
 - 下载下来的文件变成了 `.tar`：浏览器自动解压了，换个浏览器重新下。
 - 装过 `dsh-diagnostic-tutor`（DSH-Grind 以前的名字）或 `dsh-whiteboard-lecture`：先在「插件」页卸掉，不能一起装。
-- 装的是 `2.0.0-beta` 开头的：数字看着大，其实比 0.3.1 旧。先卸掉，再装 0.3.1。
+- 装的是 `2.0.0-beta` 开头的：数字看着大，其实比 0.3.2 旧。先卸掉，再装 0.3.2。
 
 ### 更新和卸载
 
@@ -170,7 +170,7 @@ DSH 要 `0.3.0-rc.2` 或更新；要放 Word、PPT、扫描件和照片，得 `0
 
 **Windows 和 Linux 能用吗？**
 
-Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请装最新的 0.3.1。Linux 照理能用，还没听说有人试过。
+Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请装最新的 0.3.2。Linux 照理能用，还没听说有人试过。
 
 ## 已知问题
 

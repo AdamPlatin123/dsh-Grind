@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.3.1-e8862a" alt="Version 0.3.1">
+  <img src="https://img.shields.io/badge/version-0.3.2-e8862a" alt="Version 0.3.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -100,7 +100,7 @@ The interface is available in English and Chinese.
 
 You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
 
-1. Download `dsh-grind-0.3.1.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.3.2.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -109,7 +109,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 
 The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.1, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.2, because the numbering restarted at 0.1.0; uninstall that first too.
 
 To update, uninstall the old version (0.2.4 and earlier are listed as "Grind"), install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
 
@@ -148,7 +148,7 @@ Yes. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.1. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.2. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Known issues
 
