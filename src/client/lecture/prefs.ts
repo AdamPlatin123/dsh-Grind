@@ -86,6 +86,9 @@ export const useBoardPrefs = (): BoardPrefs =>
   useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, get, () => DEFAULTS)
 
 const face = (url: string, style: string, weight: string): string => `@font-face { font-family: dt2-cmu; src: url(${url}) format("woff2"); font-style: ${style}; font-weight: ${weight}; font-display: block; }`
-/** 自带的字体里没有 H₂O、x⁶ 这样的小数字；让宋体来补，每个会占满一个汉字宽，中间空一截。 */
-const SMALL = '@font-face { font-family: dt2-small; src: local("STIX Two Text Regular"), local("STIXTwoText"), local("Cambria"), local("Palatino"), local("Liberation Serif"), local("DejaVu Serif"); unicode-range: U+2070-209C; }'
+/**
+ * 自带的字体里没有 H₂O、x⁶ 这样的小数字；让宋体来补，每个会占满一个汉字宽，中间空一截。
+ * ¹²³ 在另一段（U+B2、B3、B9），也要写上：有的 Windows 上，华文宋体的 ¹ 带着「½」里的那道斜杠，g⁻¹=N 会画成 g⁻¹⁄=N。
+ */
+export const SMALL = '@font-face { font-family: dt2-small; src: local("STIX Two Text Regular"), local("STIXTwoText"), local("Cambria"), local("Palatino"), local("Liberation Serif"), local("DejaVu Serif"); unicode-range: U+B2-B3, U+B9, U+2070-209C; }'
 export const FONT_FACES = [face(regular, 'normal', '100 500'), face(bold, 'normal', '600 900'), face(italic, 'italic', '100 900'), SMALL].join('\n')

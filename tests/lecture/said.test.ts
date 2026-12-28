@@ -146,7 +146,7 @@ describe('斜线和表情不交给语音去猜', () => {
 })
 
 describe('拆成两截的不等号', () => {
-  it('斜杠在「=」前面还是后面，都拼成一个字，不盖到负一次方上', () => {
+  it('斜杠在「=」前面还是后面，都拼成一个字，不盖到前一个字上', () => {
     for (const broken of ['都有 gNg⁻¹\u0338=N，即', '都有 gNg⁻¹\u0338 =N，即', '都有 gNg⁻¹=\u0338N，即']) {
       expect(linesOf(broken).map(({ text }) => text).join('')).toBe('都有 gNg⁻¹≠N，即')
       expect(linesOf(broken).map(({ aloud }) => aloud).join('')).not.toContain('\u0338')
