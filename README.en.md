@@ -138,7 +138,7 @@ To quit completely:
 
 **Does it cost anything?**
 
-The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. The default voice is the one built into your computer, which is free.
+The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. To keep courses on a different one, choose it under “Model” at the top right of the home page; new courses will use it. The default voice is the one built into your computer, which is free.
 
 You choose whether to use each paid option.
 

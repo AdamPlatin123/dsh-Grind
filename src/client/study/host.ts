@@ -7,7 +7,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 
 import type { HostSessionSummary, HostUiSessionService } from '../host-types.js'
-import { post } from '../request.js'
+import { ApiError, post } from '../request.js'
 import { NoWorkspaceError } from './state.js'
 import type { StudyHost } from './state.js'
 
@@ -91,8 +91,11 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       const current = hostSession()
       const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
       if (!workspace) throw new NoWorkspaceError('open a workspace first')
-      // 课有自己的对话，左栏里不出现。这一版宿主给不了，才退回到新建一个普通对话
-      const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study').catch(() => undefined)
+      // 课有自己的对话，左栏里不出现。这一版宿主给不了，才退回到新建一个普通对话。选的模型用不了时不退，那样会悄悄换成 DSH 的
+      const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study').catch((error: unknown) => {
+        if (error instanceof ApiError && error.code === 'model-gone') throw error
+        return undefined
+      })
       if (own?.sessionId) { await listed(own.sessionId); return own.sessionId }
       // 宿主自己的「新对话」（`openWorkspace`）会先找现成的空白对话来用，所以直接建
       const service = sessions()

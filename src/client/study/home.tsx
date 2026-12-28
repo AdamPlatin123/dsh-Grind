@@ -89,7 +89,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : copy.startFailed}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : copy.startFailed}</p>}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>

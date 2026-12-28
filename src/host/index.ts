@@ -35,6 +35,7 @@ import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore, type LectureStore } from './lecture/store.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { openRecall, RECALL_DOMAIN, type Recall } from './recall.js'
+import { OwnModels } from './own-model.js'
 import { openRoom } from './room.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore, type DtutorStore } from './store.js'
 import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME, type Study } from './study.js'
@@ -74,7 +75,7 @@ export async function apply(ctx: Context): Promise<void> {
     }
   }
   const running = (sessionId: string): boolean => isTutorRunning(ctx, sessionId)
-  const pictures = await new Pictures().open()
+  const [pictures, models] = await Promise.all([new Pictures().open(), new OwnModels(ctx).open()])
 
   const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
   if (!store) return
@@ -93,7 +94,7 @@ export async function apply(ctx: Context): Promise<void> {
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
   const desk = new Desk()
   const side: CourseSide | undefined = course && {
-    store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course),
+    store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),
     wake: (sessionId, text, waits) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, desk })),
     onAnswer: (count) => activity?.add('answers', count), settled: (...at) => recall?.settled(...at) ?? false,
   }
@@ -103,7 +104,7 @@ export async function apply(ctx: Context): Promise<void> {
   moving.start()
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
-    target.effect(() => registerStudyHttp(server, study, recall, (workspaceId) => openRoom(ctx, workspaceId), () => moving.settled(), hostUpdates(ctx)))
+    target.effect(() => registerStudyHttp(server, study, recall, async (workspaceId) => openRoom(ctx, workspaceId, await models.forCourse()), () => moving.settled(), hostUpdates(ctx), models))
     target.effect(() => registerSoundHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,

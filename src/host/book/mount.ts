@@ -30,10 +30,10 @@ export interface BookSide {
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
 }
-export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
+export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), own?: Parameters<typeof hostSeer>[1], eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
   uploadBytes: () => hostUploadBytes(ctx as unknown as { get(name: string): unknown }),
-  scans: new Scans(books, hostSeer(ctx), eyes, office.draws),
+  scans: new Scans(books, hostSeer(ctx, own), eyes, office.draws),
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
   used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []), ...(course?.textbooks?.draft ?? [])].some((one) => one.id === id) }),

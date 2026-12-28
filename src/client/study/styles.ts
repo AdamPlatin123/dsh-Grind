@@ -189,6 +189,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-about h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; } .dt2-about p { margin: 0; font-size: 14px; line-height: 1.6; }
 .dt2-about-group { display: grid; justify-items: center; gap: 8px; text-align: center; } .dt2-about-group img { display: block; padding: 8px; border-radius: 12px; background: #fff; } .dt2-about-group small { color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
 .dt2-about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .dt2-about a.dt2-btn { text-decoration: none; }
+.dt2-model { gap: 18px; } .dt2-model > p:empty { display: none; } .dt2-model-open { min-width: 0; max-width: 260px; } .dt2-model-open > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt2-about .dt2-about-credit { color: var(--dt2-muted); font-size: 12px; }
 .dt2-home-credit { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; text-align: center; }
 
