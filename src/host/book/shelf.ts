@@ -180,22 +180,27 @@ export class Books {
       v: 1, id, name, kind, pages: total, ...known, ...(index ? { index } : {}), tall: pages.length ? tallOf(pages) : 1.414, addedAt: new Date().toISOString(),
       ...(all.length > 0 ? { scan: { all, todo: all.filter((no) => !had.has(no)), ...(had.size > 0 ? { by: before!.book.scan!.by } : {}) } } : {}),
     })
-    // 先写在旁边，写完再换过去，中途断了不会留下半本
-    const draft = join(this.dir, `.${id}-${process.pid}-${Date.now()}`)
-    try {
-      await mkdir(draft, { recursive: true })
+    await this.#store(book, pages, async (draft) => {
       const written = await Promise.allSettled([typeof pdf === 'string' ? move(pdf, join(draft, 'file.pdf')) : writeFile(join(draft, 'file.pdf'), pdf), writeFile(join(draft, 'text.json'), JSON.stringify(pages)), writeFile(join(draft, 'book.json'), JSON.stringify(book)), ...(book.scan || index ? [writeFile(join(draft, 'marks.json'), JSON.stringify({ marks, labels } satisfies Extra))] : [])])
       for (const one of written) if (one.status === 'rejected') throw one.reason
       await Promise.all([...had].map((no) => copyFile(join(this.dir, before!.book.id, `p${no}.png`), join(draft, `p${no}.png`)).catch(() => undefined)))
-      await move(draft, join(this.dir, id))
-    } catch (error) {
-      await rm(draft, { recursive: true, force: true }).catch(() => undefined)
-      throw diskError(error)
-    }
-    this.#open.set(id, Promise.resolve({ book, pages }))
-    this.#trim()
+    })
     this.#paged.schedule(book)
     return book
+  }
+  /** 先写在旁边，写完再换过去，中途断了不会留下半本。 */
+  async #store(book: Book, pages: BookPage[], write: (draft: string) => Promise<void>): Promise<void> {
+    const draft = join(this.dir, `.${book.id}-${process.pid}-${Date.now()}`)
+    try { await mkdir(draft, { recursive: true }); await write(draft); await move(draft, join(this.dir, book.id)) } catch (error) { await rm(draft, { recursive: true, force: true }).catch(() => undefined); throw diskError(error) }
+    this.#open.set(book.id, Promise.resolve({ book, pages }))
+    this.#trim()
+  }
+  /** 网页读成的一份：没有原文件，只存字。 */
+  adopt({ book, pages }: { readonly book: Book; readonly pages: BookPage[] }): Promise<Book> {
+    return this.#once(book.id, async () => {
+      if (!await this.get(book.id)) await this.#store(book, pages, async (draft) => { await Promise.all([['text', pages], ['book', book]].map(([name, data]) => writeFile(join(draft, `${name as string}.json`), JSON.stringify(data)))) })
+      return book
+    })
   }
 
   /** 改一份存着的。删掉了就不再写回去。 */
@@ -338,7 +343,7 @@ export class Books {
   /** 先画好这几页，用到时不用等。已经画好的、正在画的不重复画。 */
   async draw(id: string, wanted: readonly number[]): Promise<void> {
     const own = await this.#pages(id)
-    if (!own) return
+    if (!own || own.book.kind === 'web') return
     const folder = join(this.dir, id)
     const missing: number[] = []
     const waits: Promise<void>[] = []

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Circled, Lecture, Segment, ToldLine } from './types.js';
 export declare const SAFE_KEY: RegExp;
+export declare const LAB_INPUTS = 12;
 export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"write">;
     id: z.ZodString;
@@ -520,6 +521,9 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     question: z.ZodString;
     options: z.ZodOptional<z.ZodArray<z.ZodString>>;
     replies: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    answer: z.ZodOptional<z.ZodString>;
+    point: z.ZodOptional<z.ZodNumber>;
+    of: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>], "type">;
 export declare const StepSchema: z.ZodObject<{
     say: z.ZodString;
@@ -1042,6 +1046,9 @@ export declare const StepSchema: z.ZodObject<{
         question: z.ZodString;
         options: z.ZodOptional<z.ZodArray<z.ZodString>>;
         replies: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        answer: z.ZodOptional<z.ZodString>;
+        point: z.ZodOptional<z.ZodNumber>;
+        of: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>], "type">>;
 }, z.core.$strict>;
 export declare const MAX_STEPS: {
@@ -1067,6 +1074,12 @@ export declare const CardSchema: z.ZodObject<{
         plain: z.ZodString;
         def: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    see: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        what: z.ZodString;
+        with: z.ZodString;
+        id: z.ZodOptional<z.ZodString>;
+        at: z.ZodOptional<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>;
+    }, z.core.$strict>>>;
     try: z.ZodString;
     next: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
@@ -1105,6 +1118,12 @@ export declare const TeachArgsSchema: z.ZodObject<{
             plain: z.ZodString;
             def: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        see: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            what: z.ZodString;
+            with: z.ZodString;
+            id: z.ZodOptional<z.ZodString>;
+            at: z.ZodOptional<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>;
+        }, z.core.$strict>>>;
         try: z.ZodString;
         next: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
@@ -1629,10 +1648,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
             question: z.ZodString;
             options: z.ZodOptional<z.ZodArray<z.ZodString>>;
             replies: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            answer: z.ZodOptional<z.ZodString>;
+            point: z.ZodOptional<z.ZodNumber>;
+            of: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>], "type">>;
     }, z.core.$strict>>;
     wonder: z.ZodOptional<z.ZodArray<z.ZodString>>;
     last: z.ZodOptional<z.ZodBoolean>;
+    more: z.ZodOptional<z.ZodBoolean>;
+    replyTo: z.ZodOptional<z.ZodArray<z.ZodString>>;
     notes: z.ZodOptional<z.ZodObject<{
         words: z.ZodArray<z.ZodObject<{
             word: z.ZodString;
@@ -1646,6 +1670,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
     replan: z.ZodOptional<z.ZodBoolean>;
     correction: z.ZodOptional<z.ZodBoolean>;
     covers: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+    missed: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
     lesson: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type TeachArgs = z.infer<typeof TeachArgsSchema>;

@@ -57,7 +57,12 @@ beforeEach(() => {
     return reply({ view: courseView({ course, quizzes: [DONE], lectureOf: (id) => (id === 'l1' ? tellings.at(-1) : undefined), pastOf: (id) => (id === 'l1' ? tellings.slice(0, -1) : []) }), tutorRunning: running, ...(stale ? { stale } : {}), ...(init?.method === 'POST' ? { prompted } : {}) })
   })
 })
-afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.unstubAllGlobals() })
+// 同一用例换另一份课表前，先让上一块白板退订，免得两块板同时收到课程更新。
+async function resetBoard(): Promise<void> {
+  await act(async () => { while (cleanup.length) cleanup.pop()!() })
+  resetCourseForTests()
+}
+afterEach(async () => { await resetBoard(); vi.unstubAllGlobals() })
 
 async function board(): Promise<HTMLElement> {
   const container = document.body.appendChild(document.createElement('div'))
@@ -127,7 +132,8 @@ describe('重讲这一节', () => {
     expect($(it, '[data-dt2-again-in="l1"]').textContent).toContain('导师正在忙')
 
     running = false; prompted = false
-    resetCourseForTests()
+    await resetBoard()
+    expect(it.isConnected).toBe(false)
     const other = await board()
     await panel(other)
     await press($(other, '[data-dt2-again-way=""]'))
@@ -167,7 +173,7 @@ describe('路线是照旧办法排的', () => {
     course = { ...course, plan: { ...course.plan!, rules: ROUTE_RULES } }
     expect((await board()).querySelector('[data-dt2-old-route]')).toBeNull()
     course = { ...course, plan: { ...course.plan!, rules: undefined, lessons: [lesson('l1', '极限')] } }
-    resetCourseForTests()
+    await resetBoard()
     expect((await board()).querySelector('[data-dt2-old-route]')).toBeNull()
   })
 })
@@ -195,7 +201,7 @@ describe('上到一半，讲课的办法改进了', () => {
     await panel(it)
     expect($(it, '[data-dt2-again-rest]').textContent).toBe('只换后面没听的，前 1 段留着')
 
-    all = HALF(false); resetCourseForTests()
+    all = HALF(false); await resetBoard()
     const other = await board()
     await press($(other, '[data-dt2-action="renew-all"]'))
     expect(sent('course/lesson/again')).toEqual([{ lessonId: 'l1' }])
@@ -207,7 +213,7 @@ describe('上到一半，讲课的办法改进了', () => {
     expect(($(it, '[data-dt2-action="renew-all"]') as HTMLButtonElement).disabled).toBe(true)
     expect($(it, '[data-dt2-half]').textContent).toContain('导师正在忙')
 
-    all = HALF(false); running = false; prompted = false; resetCourseForTests()
+    all = HALF(false); running = false; prompted = false; await resetBoard()
     const other = await board()
     await press($(other, '[data-dt2-action="renew-rest"]'))
     expect($(other, '[data-dt2-half] [role="status"]').textContent).toContain('没能叫到导师，什么都没变')
@@ -236,14 +242,14 @@ describe('上到一半，讲课的办法改进了', () => {
     expect(it.querySelector('[data-dt2-half-bar]')).toBeNull()
     expect(getCourse().lesson).toBe('l1')
 
-    all = HALF(true); resetCourseForTests()
+    all = HALF(true); await resetBoard()
     const other = await board()
     await press($(other, '[data-dt2-lesson="l1"]')); await press($(other, '[data-dt2-open="l1:board"]'))
     expect(other.querySelector('[data-dt2-half-bar]')).toBeNull()
   })
   it('现在的讲法讲的、听完了的，都不问', async () => {
     expect((await board()).querySelector('[data-dt2-half]')).toBeNull()
-    all = HALF(false); all = { ...all, lecture: { ...all.lecture, rules: LESSON_RULES } }; resetCourseForTests()
+    all = HALF(false); all = { ...all, lecture: { ...all.lecture, rules: LESSON_RULES } }; await resetBoard()
     expect((await board()).querySelector('[data-dt2-half]')).toBeNull()
   })
 })

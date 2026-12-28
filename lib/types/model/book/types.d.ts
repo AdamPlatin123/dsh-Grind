@@ -8,11 +8,17 @@
 import type { Locale } from '../lecture/types.js';
 import type { ArticlePart, FoundArticle } from './article.js';
 import type { FoundExam } from './exam.js';
-/** `photos`：几张照片拼成的一份。 */
-export type BookKind = 'pdf' | 'word' | 'slides' | 'photos';
+/** `photos`：几张照片拼成的一份。`web`：网上的一门课，只有字，没有原文件，也画不出一页的样子。 */
+export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web';
+/** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
+export interface Source {
+    url: string;
+    by: 'direct' | 'deepseek'; /** 一共读了几个网页。 */
+    from: number;
+}
 export declare const BOOK_ID: RegExp;
-/** 一门课最多带几份，课本和卷子加起来算。 */
-export declare const MAX_BOOKS = 8;
+/** 一门课最多带几份，课本和卷子加起来算。有的教材一章一个文件，所以给得宽一些。 */
+export declare const MAX_BOOKS = 24;
 export declare const MAX_PAGES: number;
 /** 目录里的一条。`to` 是讲到第几张为止。 */
 export interface Chapter {
@@ -54,11 +60,14 @@ export interface Book {
         picks?: Span[] | undefined;
         through?: number | undefined;
     } | undefined;
+    /** 网页才有。 */
+    source?: Source | undefined;
     addedAt: string;
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
 export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' | 'shift' | 'chapters'> {
     picks: Span[];
+    source?: Source | undefined;
     /** 这一份是论文，照论文的讲法讲。没有这一项的就是教材。 */
     article?: {
         title?: string | undefined;

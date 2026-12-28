@@ -56,6 +56,22 @@ describe('划掉', () => {
     expect(summary).toContain('g (plot, crossed out as wrong)')
     expect(summary).toContain('s2 [answer] "是 100 度", 3 steps, correction')
   })
+  it('备好的勘误不抢先露出，讲到后保留划线和新结论，退回原步还原', () => {
+    const view = (segmentId: string, step: number) => lecture([lesson, fix], { segmentId, step })
+    const facts = (s: string, i: number) => stateSummary(view(s, i)).split('On the board: ')[1]!.split('\n')[0]
+    expect(facts('s1', 0)).toBe('rule (write)')
+    expect(facts('s2', 0)).toBe('rule (write, crossed out as wrong)')
+    expect(facts('s2', 1)).not.toContain('right (write)')
+    expect(facts('s2', 2)).toContain('right (write)')
+    expect(facts('s1', 1)).toContain('right (write)')
+    const player = new LecturePlayer()
+    player.load([lesson, fix], { segmentId: 's1', step: 1 })
+    const picture = () => foldBoard(player.getView().beats).flatMap(g => g.items).find(i => i.kind === 'plot')
+    expect(picture()?.crossed).toBeDefined()
+    player.back()
+    expect(picture()).toBeUndefined()
+    expect(facts('s1', 0)).toBe('rule (write)')
+  })
   it('小抄不收划掉的，收更正里写的', () => {
     const course = { lessons: [{ id: 'l1', title: '烧水', taught: true, pauses: [] }] } as unknown as CourseView
     expect(notesOf(course, () => lecture([lesson, fix]))[0]!.slips.map(({ text }) => text)).toEqual(['在海平面，水 100 度烧开'])
@@ -103,6 +119,26 @@ describe('画面没画出来的那一步', () => {
   })
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = '' })
   const settle = async (ms = 0): Promise<void> => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) }) }
+
+  it.each(['hand', 'text', 'promise'])('末步重进仍有未结事项 %s，能手动接续且不提前结课', async kind => {
+    const last = segment(1, { last: true, steps: [{ say: '第一步。' }], ...(kind === 'text' ? { reply: '这样算', owed: true } : {}) })
+    const start = lecture([last], { segmentId: 's1', step: 0 })
+    if (kind === 'hand') start.lecture.raised = true
+    if (kind === 'promise') {
+      start.segments.push(segment(2, { kind: 'answer', steps: [{ say: '先说一点。' }], more: true, anchor: 's1:0' }))
+      start.lecture.cursor = { segmentId: 's2', step: 0 }
+    }
+    const state = async () => ({ view: start, tutorRunning: false })
+    const api = { state, more: vi.fn(state), cursor: state, anchor: state }
+    const finished = vi.fn()
+    await act(async () => { root.render(<Stage api={api as unknown as LectureApi} onFinished={finished} />) })
+    await settle(10)
+    expect(finished).not.toHaveBeenCalled()
+    const more = document.querySelector<HTMLElement>('[data-dt2-wb-act="more"]')
+    expect(more?.textContent).toBe('请接着回答')
+    await act(async () => { more!.click() })
+    expect(api.more).toHaveBeenCalledOnce()
+  })
 
   it('照实说没画出来，点一下就请导师重画；补过了就不再提；存成的文件里没有导师，不给按钮', async () => {
     const asked = vi.fn()
@@ -158,7 +194,7 @@ describe('举手面板', () => {
     await press('[data-dt2-wb-way="doubt"]')
     expect(asked).toHaveBeenCalledExactlyOnceWith('刚才这里好像讲错了。请从头核对一遍，再告诉我对不对。')
     expect(document.querySelector('[data-dt2-wb-question]')).toBeNull()
-    expect(document.querySelector('.dt2-wb-caption')!.textContent).toContain('正在想')
+    expect(document.querySelector('.dt2-wb-caption')!.textContent).toContain('正在回答你')
     expect(document.querySelector('[data-crossed]')).toBeNull()
     await update(lecture([lesson, { ...fix, anchor: 's1:1' }]))
     expect(document.querySelector('[data-fix] .dt2-wb-tag')!.textContent).toBe('导师的更正')

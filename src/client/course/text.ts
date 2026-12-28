@@ -71,6 +71,7 @@ const zh = {
   resort: '跟导师说：比如「把传热和变凉合成一摞」', counted: '次数是数出来的：这几张卷子里出现过几道。下次考什么，没人知道。',
   planPiles: (count: number) => `照这 ${count} 摞排课`, replanPiles: '照新挑的改路线', pickOne: '至少挑一摞', chosenPiles: (piles: number, count: number) => `挑了 ${piles} 摞，${count} 道题`,
   askedBefore: (count: number, papers: number) => (papers === 1 ? `这张卷子里考过 ${count} 次` : `这 ${papers} 张卷子里考过 ${count} 次`), likeThis: (name: string) => `照着${name}出的`, seeOriginal: '看原题', hideOriginal: '收起原题',
+  skipIntake: '跳过剩余摸底题',
   planning: '导师正在给你排课…', planningHint: { short: { hint: '一般要一到两分钟。可以先去做别的，回来还在。', over: 150 }, long: { hint: '一门课要排得全，一般要三到六分钟，内容多的久一点。可以先去做别的，回来还在。', over: 400 }, review: { hint: '要对着考点排，一般要两到四分钟。可以先去做别的，回来还在。', over: 260 }, paper: { hint: '要想清楚哪些讲、哪些不讲，一般要两到四分钟。可以先去做别的，回来还在。', over: 300 } } satisfies Record<CourseKind, Usual>, longer: '这次比平时久，还在做，不用重来。', waited: (seconds: number) => `已经等了 ${seconds} 秒`,
   told: '你刚才说的', leftToTutor: '交给导师决定',
   stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
@@ -107,7 +108,10 @@ const zh = {
   },
   facts: (lessons: number, minutes: string) => `${lessons} 节，一共约 ${minutes}`, minutes: (count: number) => `${count} 分钟`, hours: (count: number) => `${count} 小时`,
   views: { map: '地图', list: '目录' }, viewLabel: '怎么看路线', unit: (n: number) => `第 ${n} 单元`, unitSize: (lessons: number, points: number) => `${lessons} 节 · ${points} 个知识点`, unitDone: (done: number, lessons: number) => `上完 ${done}/${lessons} 节`,
-  legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过', unfound: '没找到对应讲解' }, makeUp: '补讲', makeUpAsk: (no: number, point: string) => `这一节的第 ${no} 个知识点「${point}」，我没找到是在哪一段讲的。请给我补讲一下。`, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
+  legend: '小点是知识点', pointStates: { none: '还没讲', heard: '讲过了', right: '答对了', missed: '答错过', unfound: '没找到对应讲解' },
+  slipTimes: (count: number, mended: boolean) => `一共错过 ${count} 次${mended ? '，补讲过' : ''}`, often: (count: number) => `同一个知识点错过 ${count} 次了：`, mend: '专门补一补', slipJoin: '；',
+  slipText: (no: number, on: 'board' | 'quiz' | 'words', question: string, chose: string) => `第 ${no} 节${on === 'quiz' ? '小测' : '课上'}「${question}」，我${on === 'words' ? '写的' : '选的'}是「${chose}」`,
+  mendAsk: (point: string, slips: string) => `「${point}」这一处我错过好几次：${slips}。请专门帮我把这一处补一补：先找出我到底是哪里想岔了，再换一个新的例子讲。`, makeUp: '补讲', makeUpAsk: (no: number, point: string) => `这一节的第 ${no} 个知识点「${point}」，我没找到是在哪一段讲的。请给我补讲一下。`, pointScore: (right: number, asked: number) => `答对 ${right}/${asked}`, toPart: '回到这里', goOn: (action: string, title: string) => `${action}：${title}`,
   fieldUnit: '这个单元叫什么', addUnit: '加一个单元',
   day: (n: number) => `第 ${n} 天`, today: '今天', tomorrow: '明天', late: '原定',
   test: '测试', testPoints: '不讲课，直接做题',
@@ -126,7 +130,11 @@ const zh = {
   quizWriting: '导师正在出题…', quizWritingHint: { hint: '按这一节讲过的内容出，不会考没讲的。一般一分钟以内。', over: 80 }, quizEarlyWritingHint: { hint: '按整节课的内容出，你还没听到的也可能考到。一般一分钟以内。', over: 80 }, testWritingHint: { hint: '按你学过的和要考的来出。一般一两分钟。', over: 140 },
   quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
   right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
-  resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '答错的在下面，看一眼为什么。',
+  astray: '解析里的 A、B、C 是出题时的选项顺序，和现在看到的可能不一样。',
+  resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '挑一道没答对的，看看自己从哪一步开始和解析不同。', resultUnsure: '拿不准的题已标出，可以先试着说出第一步。',
+  oneStep: (topic: string) => `可以先练「${topic}」。请导师带你走第一步，再换一道题自己试。也可以直接继续。`,
+  oneStepAsk: (question: string, picked: string | undefined) => `「${question}」${picked === undefined ? '我还拿不准' : '我选了「' + picked + '」'}。请先用一个例子帮我检查第一步，再换个情境出一道同知识点的新题，等我自己答。`,
+  tryOne: '在对话里练一道', askedOne: '已在对话里请导师带练',
   explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
@@ -161,6 +169,7 @@ const en: CourseCopy = {
   resort: 'Tell the tutor, such as “put heat transfer and cooling together”', counted: 'These numbers are counted: how many questions appear in these papers. Nobody knows what the next exam will ask.',
   planPiles: (count) => `Plan with ${count === 1 ? 'this stack' : `these ${count} stacks`}`, replanPiles: 'Change the route to match', pickOne: 'Choose at least one', chosenPiles: (piles, count) => `${piles} ${piles === 1 ? 'stack' : 'stacks'} chosen, ${count} questions`,
   askedBefore: (count, papers) => `asked ${count === 1 ? 'once' : `${count} times`} in ${papers === 1 ? 'this paper' : `these ${papers} papers`}`, likeThis: (name) => `Modelled on ${name}`, seeOriginal: 'See the original', hideOriginal: 'Hide the original',
+  skipIntake: 'Skip remaining questions',
   planning: 'Your tutor is planning the lessons…', planningHint: { short: { hint: 'Usually one to two minutes. You can do something else and come back.', over: 150 }, long: { hint: 'A full course usually takes three to six minutes, a big one a little longer. You can do something else and come back.', over: 400 }, review: { hint: 'Planning around the exam usually takes two to four minutes. You can do something else and come back.', over: 260 }, paper: { hint: 'Deciding what to teach and what to leave out usually takes two to four minutes. You can do something else and come back.', over: 300 } }, longer: 'Longer than usual this time. It is still working; no need to start over.', waited: (seconds) => `${seconds} s so far`,
   told: 'What you said', leftToTutor: 'Left to the tutor',
   stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
@@ -197,7 +206,10 @@ const en: CourseCopy = {
   },
   facts: (lessons, minutes) => `${plural(lessons, 'lesson')}, about ${minutes}`, minutes: (count) => `${count} min`, hours: (count) => `${count} h`,
   views: { map: 'Map', list: 'Outline' }, viewLabel: 'How to view the route', unit: (n) => `Unit ${n}`, unitSize: (lessons, points) => `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'} · ${points} ${points === 1 ? 'point' : 'points'}`, unitDone: (done, lessons) => `${done}/${lessons} lessons done`,
-  legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed', unfound: 'no matching part found' }, makeUp: 'Teach me this', makeUpAsk: (no, point) => `I could not find the part that teaches point ${no} of this lesson, “${point}”. Please teach it to me now.`, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,
+  legend: 'Dots are points to learn', pointStates: { none: 'not yet', heard: 'explained', right: 'answered right', missed: 'missed', unfound: 'no matching part found' },
+  slipTimes: (count, mended) => `missed ${count} times${mended ? ', gone over since' : ''}`, often: (count) => `Missed ${count} times on the same point: `, mend: 'Work on this one', slipJoin: '; ',
+  slipText: (no, on, question, chose) => `lesson ${no}${on === 'quiz' ? ' quiz' : ''}, “${question}”: I ${on === 'words' ? 'wrote' : 'chose'} “${chose}”`,
+  mendAsk: (point, slips) => `I keep getting “${point}” wrong: ${slips}. Please help me with this one point: first find out where my thinking goes off, then explain it with a new example.`, makeUp: 'Teach me this', makeUpAsk: (no, point) => `I could not find the part that teaches point ${no} of this lesson, “${point}”. Please teach it to me now.`, pointScore: (right, asked) => `${right}/${asked} right`, toPart: 'Back to this', goOn: (action, title) => `${action}: ${title}`,
   fieldUnit: 'What is this unit about', addUnit: 'Add a unit',
   day: (n) => `Day ${n}`, today: 'today', tomorrow: 'tomorrow', late: 'planned for',
   test: 'Test', testPoints: 'No lecture, just questions',
@@ -216,7 +228,11 @@ const en: CourseCopy = {
   quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: { hint: 'Only about what this lesson covered. Usually under a minute.', over: 80 }, quizEarlyWritingHint: { hint: 'It covers the whole lesson, including parts you have not heard yet. Usually under a minute.', over: 80 }, testWritingHint: { hint: 'Based on what you have learned and what the exam asks. Usually a minute or two.', over: 140 },
   quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
   right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
-  resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'The ones you missed are below, with the reason.',
+  astray: 'A, B, C in the explanation follow the order the question was written in. That can differ from what you see here.',
+  resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'Pick one you missed and compare your steps with the explanation.', resultUnsure: 'The questions you were unsure about are marked. Try naming the first step.',
+  oneStep: topic => `Try “${topic}”. Work through the first step with the tutor, then try a new question yourself. You can also continue now.`,
+  oneStepAsk: (question, picked) => `For “${question}” ${picked === undefined ? 'I was unsure' : 'I chose “' + picked + '”'}. Help me check the first step with an example, then give me a fresh question on this point in a different setting. Wait for my answer.`,
+  tryOne: 'Try one in chat', askedOne: 'Asked the tutor in chat',
   explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
@@ -235,5 +251,9 @@ export const getCourseText = (): CourseCopy => courseText(getLocale())
 /** 开头几道标准题，用这门课自己的语言。 */
 export const basicsOf = (kind: CourseKind, locale: Locale): readonly BasicQuestion[] => (locale === 'zh' ? zhBasics : enBasics)[kind]
 
-/** 一小时以内写分钟，再长写小时，半小时为一档。 */
-export const lengthText = (copy: CourseCopy, minutes: number): string => (minutes < 60 ? copy.minutes(minutes) : copy.hours(Math.round(minutes / 30) / 2))
+/** 每节填的都是分钟。总量保留余下的分钟，和周表逐节相加一致。 */
+export function lengthText(copy: CourseCopy, minutes: number): string {
+  if (minutes < 60) return copy.minutes(minutes)
+  const rest = minutes % 60
+  return copy.hours(Math.floor(minutes / 60)) + (rest ? ' ' + copy.minutes(rest) : '')
+}

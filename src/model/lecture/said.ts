@@ -1,6 +1,7 @@
 /**
  * 导师说的一句话有两个样子：字幕上看的，和耳朵听的。
- * 导师写 `$u = (1, 0)$`，字幕照这样排，配音念「u 等于 1 逗号 0」。以前的课里式子是用汉字说的，字幕换成记号，配音照念原话。
+ * 导师写 `$u = (1, 0)$`，字幕照这样排，配音念「u 等于 1，0」。以前的课里式子是用汉字说的，字幕换成记号，配音照念原话。
+ * 标点只停顿，不念出来。
  */
 import { readTex } from './aloud.js'
 import { withSymbols } from './symbols.js'
@@ -16,11 +17,27 @@ const CODE = /`|==|[-+*!]=|=>|->|::|\(\)/
 /** 没写 $、直接打出来的式子：`x = 2`。 */
 const TYPED = /[a-zA-Z\d)]\s*[=≠≈≤≥×÷]|\^|[²³]/
 
+const NUMBER = '零〇一二两三四五六七八九十百千万点半\\da-zA-Z'
+/** 以前的课里坐标写成「一逗号零」：两头都是数才算，真在说标点的不动。 */
+const SPELLED = new RegExp(`(?<=[${NUMBER}])\\s*逗号\\s*(?=[正负${NUMBER}])`, 'g')
+
+/** 标点不交给语音去猜：引号去掉，括号、破折号、省略号换成停一下。代码里的括号留着。 */
+function quiet(text: string, zh: boolean, code: boolean): string {
+  const rest = zh ? '，' : ', '
+  let out = text.replace(/[“”「」『』《》〈〉"`]/g, '').replace(/\s*[—―]+\s*|\s*(?:…+|\.{3,})\s*/g, rest).replace(/\s*[（）【】]\s*/g, rest)
+  if (!code) out = out.replace(/(^|[\s\u3400-\u9fff，。！？；：、])\(([^()]*)\)/g, (_, before: string, inside: string) => `${before.trim()}${rest}${inside}${rest}`)
+  out = out.replace(/([，、。！？；：,.!?;:])(?:\s*[，,])+(?=\s|[^\d\s]|$)/g, '$1').replace(/\s*[，,]\s*(?=[，、。！？；：,.!?;:])/g, '').replace(/^[\s，,]+/, '')
+  if (!/[，,]\s*$/.test(text)) out = out.replace(/[，,]\s*$/, '')
+  // 整句只有标点的，留着原样，免得交出去一句空话
+  return /[\p{L}\p{N}]/u.test(out) ? out.replace(/ {2,}/g, ' ').trim() : text
+}
+
 /** 念出来是什么。 */
 export function aloudOf(say: string, zh = isChinese(say)): string {
   const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
-  return written.replace(MATH, (_, tex: string) => ` ${readTex(tex, zh)} `)
-    .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').trim()
+  const spoken = written.replace(MATH, (_, tex: string) => ` ${readTex(tex, zh)} `)
+    .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
+  return quiet(spoken, zh, CODE.test(say))
 }
 
 /** 字幕上怎么写。里面有代码的不动。 */

@@ -60,6 +60,7 @@ export declare function tokenSpan(layout: DiagramLayout, route: Pick<EdgeCurve, 
 export interface PlotLayout {
     readonly width: number;
     readonly height: number;
+    readonly xSpan: number;
     readonly points: readonly (Pt | null)[];
     readonly xTicks: readonly number[];
     readonly yTicks: readonly number[];
@@ -82,8 +83,12 @@ export interface PlotLayout {
 }
 /** 不小于 `raw` 的、最近的一个好读的步子：1、2、5、10…… */
 export declare function tidyStep(raw: number): number;
+/** 数值很大而变化很小时增补有效位，刻度、点和校验提示保持一致。 */
+export declare function plotNumber(value: number, span?: number): string;
+/** abs、relu 内的仿射式在零处换边。折线、纵轴和手写的节点值用同一组位置。 */
+export declare function plotKnots({ xMin, xMax, fn }: PlotAction): number[];
 /** 去掉算不出来的点；再去掉两头 2% 的极端值，像 1/x 这样冲到天上的曲线也能看清主体。 */
-export declare function plotRange(action: PlotAction): {
+export declare function plotRange(action: PlotAction, marked?: readonly number[]): {
     min: number;
     max: number;
     valid: number;
@@ -93,7 +98,7 @@ export declare function plotRange(action: PlotAction): {
  * `room`：要让学习者先猜，起点上下都留出能画的地方，不然往哪边画一看就知道。
  * `heights` 是离开曲线的点各有多高，也一开始就留够。
  */
-export declare function layoutPlot(action: PlotAction, available: number, others?: readonly string[], room?: boolean, heights?: readonly number[]): PlotLayout;
+export declare function layoutPlot(action: PlotAction, available: number, others?: readonly string[], room?: boolean, heights?: readonly number[], marked?: readonly number[]): PlotLayout;
 /** 离开曲线的点最远能到哪。本来就不会是负的东西（人数、斤数），不让拖到零下面。 */
 export declare function freeRange({ xMin, xMax }: PlotAction, plot: PlotLayout): {
     readonly x: readonly [number, number];

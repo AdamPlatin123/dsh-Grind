@@ -1,0 +1,45 @@
+import { type Params } from './lab-kit.js';
+import type { Collection } from './definitions.js';
+export declare function cartEnergy(p: Params, t: number): {
+    h: number;
+    hill: number;
+    length: number;
+    m: number;
+    alpha: number;
+    t1: number;
+    t2: number;
+    end: number;
+    x: number;
+    max: number;
+    v: number;
+    energy: number;
+    H: number;
+    K: number;
+    U: number;
+    heat: number;
+    s: number;
+    flat: number;
+    phase: number;
+    stopHere: boolean;
+};
+export declare const drivePeak: (p: Params) => number;
+export declare function driven(p: Params, t: number, f?: number): {
+    m: number;
+    k: number;
+    b: number;
+    F: number;
+    w0: number;
+    A: number;
+    phase: number;
+    peak: number;
+    f: number;
+    theta: number;
+    x: number;
+    v: number;
+    a: number;
+    force: number;
+    power: number;
+};
+export declare const rigidMass: import("../physics/types.js").Control;
+export declare const models: Collection;
+//# sourceMappingURL=rigid.d.ts.map

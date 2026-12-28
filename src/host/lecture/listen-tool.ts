@@ -9,7 +9,7 @@ import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec, ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 
 import { heardBack, ListenArgsSchema } from '../../model/lecture/listen.js'
-import { gapsOf, openRetell } from '../../model/lecture/retell.js'
+import { countHeard, openRetell } from '../../model/lecture/retell.js'
 import type { LectureStore } from './store.js'
 import { toSpec, unwrap } from './tool-spec.js'
 
@@ -29,7 +29,7 @@ const tidy = (raw: unknown): unknown => {
 }
 
 export function createListenTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, boardOf: (sessionId: string) => string | undefined, next: (sessionId: string) => string): ToolDefinition {
-  const failures = new Map<string, number>()
+  const failures = new Map<string, { toldAt: string; tries: number }>()
   return {
     name: LISTEN_TOOL,
     description: DESCRIPTION,
@@ -42,19 +42,23 @@ export function createListenTool(store: LectureStore, isLinked: (agent: Agent | 
       const view = board === undefined ? undefined : store.view(board)
       const retell = view && openRetell(view.lecture)
       if (board === undefined || !view || !retell) throw new Error('the learner is not explaining anything right now; do not call whiteboard_listen')
-      const tries = failures.get(board) ?? 0
+      const failed = failures.get(board)
+      const tries = failed?.toldAt === retell.toldAt ? failed.tries : 0
       try {
         const parsed = ListenArgsSchema.safeParse(tidy(raw))
         const reject = (problems: readonly string[]): Error => new Error(`rejected, nothing was shown to the learner. Fix and send all marks again:\n${problems.slice(0, 8).map((problem) => `- ${problem}`).join('\n')}`)
         if (!parsed.success) throw reject(parsed.error.issues.map(({ path, message }) => `${path.join('.') || 'arguments'}: ${message}`))
         const { back, problems } = heardBack(parsed.data, view, retell)
+        const facts = countHeard({ ...retell, back })
+        for (const line of facts.unreviewed ?? []) {
+          if (back.marks.some(mark => mark.line === line)) problems.push(`line ${line}: part of this line has no mark. Check the whole claim, including the numbers. Omit quote to mark the whole line or mark each part separately.`)
+        }
         if (problems.length > 0 && (tries < STRICT_TRIES || back.marks.length === 0)) throw reject(problems)
         await store.heed(board, retell.no, back)
         failures.delete(board)
-        const left = gapsOf({ ...retell, back }).length
-        return { ok: true, round: retell.no, right: back.marks.filter(({ heard }) => heard === 'right').length, left, next: next(sessionId) }
+        return { ok: true, round: retell.no, ...facts, next: next(sessionId) }
       } catch (error) {
-        failures.set(board, tries + 1)
+        failures.set(board, { toldAt: retell.toldAt, tries: tries + 1 })
         throw error
       }
     },

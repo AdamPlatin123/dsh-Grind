@@ -18,12 +18,13 @@ import { checkPlan, checkReading } from '../../model/course/check-plan.js'
 import { readerOf } from '../../model/course/reading.js'
 import { AskArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
 import { within } from '../../model/book/types.js'
-import { isNewcomer } from '../../model/course/types.js'
+import { timingNote } from '../../model/course/schedule.js'
 import type { Course, CourseView } from '../../model/course/types.js'
 import { withMissed } from '../book/exam.js'
 import type { Books } from '../book/shelf.js'
 import { toSpec, unwrap } from '../lecture/tool-spec.js'
 import { ASK_DESCRIPTION, PLAN_DESCRIPTION, QUIZ_DESCRIPTION, TOPICS_DESCRIPTION } from './protocol.js'
+import { requireIntake } from './guards.js'
 import { COURSE_DOMAIN } from './store.js'
 import type { CourseStore } from './store.js'
 
@@ -64,20 +65,23 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
     },
   } as ToolDefinition)
   /** `before`：加课以前就有的，不用再报一遍。 */
-  const planned = ({ course, lessons }: CourseView, before: ReadonlySet<string> = new Set()): Record<string, unknown> => ({
+  const planned = ({ course, lessons, schedule }: CourseView, before: ReadonlySet<string> = new Set()): Record<string, unknown> => ({
+    ...(schedule ? { totalMinutes: schedule.totalMinutes, ...(timingNote(schedule) ? { timing: timingNote(schedule) } : {}) } : {}),
     rev: course.plan?.rev, lessonCount: lessons.length, [before.size > 0 ? 'added' : 'lessons']: lessons.filter(({ id }) => !before.has(id)).map(({ id, title, day }) => ({ id, title, day })),
   })
   return [
     tool('course_ask', 'Questions', ASK_DESCRIPTION, AskArgsSchema, async (sessionId, { questions }) => {
       // 一个人常常不止一个答案，默认能选好几个；导师说了只能选一个，或者就两个选项，才是单选
-      await store.ask(sessionId, questions.map((one) => ({ ...one, multi: one.multi ?? one.options.length > 2 })))
-      return { questionCount: questions.length }
+      const saved = await store.ask(sessionId, questions.map((one) => ({ ...one, multi: one.multi ?? one.options.length > 2 })))
+      return { questionCount: saved.asking!.questions.length }
     }),
     tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {
       // 写得像目录只退一次，再像也照收：学习者自己能改
-      const { course, lessons } = store.need(sessionId)
+      const current = store.need(sessionId)
+      requireIntake(current)
+      const { course, lessons } = current
       const adding = args.after !== undefined || args.instead_of !== undefined
-      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh', isNewcomer(course) && !lessons.some(({ started }) => started) && (!adding || args.instead_of?.includes(lessons[0]?.id ?? '') === true))
+      const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh')
       // 时间只管第一次排的；后来他自己要加，要多少加多少
       if (!nagged.has(sessionId) && course.kind === 'paper' && !adding) problems.push(...checkReading(args.lessons, course.confirmedAt === undefined && (course.plan === undefined || course.plan.by === 'tutor') ? readerOf(course).room : undefined))
       if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }

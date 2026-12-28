@@ -4,8 +4,10 @@
  * 画不画得出来归 `check.ts` 管，这里只管讲得好不好。能由程序看出来的才查，看不出来的写在讲课协议里，不在这里装懂。
  * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
  */
+import { affirmed, NO_RIGHT } from './ask.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
+import { wrongWork } from './worked.js'
 
 export interface TalkInput {
   readonly kind: SegmentKind
@@ -76,6 +78,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   for (const [pattern, why] of PHRASES) {
     shown.forEach((text, i) => { const found = pattern.exec(text); if (found) tell(i + 1, `"${found[0]}" ${why}`) })
   }
+  issues.push(...wrongWork(steps))
   if (kind === 'answer') return issues
 
   const lessons = before.filter((segment) => segment.kind === 'lesson' && !segment.dropped)
@@ -154,6 +157,13 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
 
   const ask = steps.at(-1)?.do
   if (ask?.type === 'ask' && ask.options && !ask.replies) tell(steps.length, 'an "ask" with options needs "replies": for each option, in the same order, what you say to somebody who chose it, plus one for a learner who skips. The program says it at once, so nobody has to wait')
+  // 没有这一栏，程序就不知道该打勾还是打叉，也记不下来他错在哪
+  if (ask?.type === 'ask' && ask.options) {
+    const said = affirmed(ask)
+    if (ask.answer === undefined && said === undefined) tell(steps.length, `an "ask" with options needs "answer": the right option, copied exactly, or "${NO_RIGHT}" when no option is right or wrong. The program marks what they choose with it`)
+    else if (ask.answer !== undefined && ask.answer !== NO_RIGHT && !ask.options.includes(ask.answer)) tell(steps.length, `"answer" is ${JSON.stringify(ask.answer)}, which is none of the options. Copy the right one exactly`)
+    else if (ask.answer !== undefined && said !== undefined && said !== ask.answer) tell(steps.length, `"answer" says ${JSON.stringify(ask.answer)} is right, but the reply to ${JSON.stringify(said)} says that one is. Work the question out again and make them agree`)
+  }
   // 哪种学法都有讲、有问、有练。哪里值得问，程序看不出来，写在协议里；这里只兜底，防一直光听。
   // 选了先自己试、自己讲一遍的，连着两段都没轮到，就不是他选的那种学法了
   const since = (was: (part: Part) => boolean): number => lessons.length - 1 - lessons.findLastIndex(was)

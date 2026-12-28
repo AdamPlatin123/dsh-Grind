@@ -154,6 +154,26 @@ describe('讲的时候', () => {
 })
 
 describe('导师听完', () => {
+  it.each(['zh', 'en'] as const)('漏评的原话在面板和结尾都不会被夸成全对 %s', async locale => {
+    setLocale(locale)
+    view = { ...view, lecture: { ...view.lecture, locale } }
+    await open()
+    await press('retell')
+    await tell('一字节有八个比特。', '三字节有十一个比特。')
+    const label = locale === 'zh' ? '未核对' : 'not reviewed'
+    await mark({ marks: [{ line: 1, heard: 'right' }, { line: 2, quote: '三字节', heard: 'right' }], missed: [], hard: [], say: '全部讲对。' })
+    expect($('.dt2-wb-tell .dt2-wb-caption').textContent).not.toContain('全部讲对')
+    const item = $('.dt2-wb-tell li:nth-child(2)')
+    expect(item.dataset.heard).toBe('none')
+    expect(item.textContent).toContain('三字节有十一个比特。')
+    expect(item.textContent?.toLowerCase()).toContain(label)
+    expect(has('[data-dt2-wb-gap]')).toBe(false)
+    await press('retell-close')
+    expect($('.dt2-wb-retell').textContent?.toLowerCase()).toContain(label)
+    expect($('.dt2-wb-retell').textContent).not.toMatch(/没有讲错|nothing wrong/)
+    await press('retell-again')
+    expect(all('.dt2-wb-told li')).toEqual(['一字节有八个比特。', '三字节有十一个比特。'])
+  })
   it('对的和不对的分开标在他自己的话上；说得出其实是怎样；漏的也在', async () => {
     await open()
     await press('retell')

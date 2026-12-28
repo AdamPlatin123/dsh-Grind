@@ -8,7 +8,7 @@ export type Fields = [string, string, string, string?, number?][];
 export declare const ctl: (key: string, label: string, en: string, min: number, max: number, initial: number, step: number, unit?: string, count?: boolean) => Control;
 export declare const stop: (key: string, zh: string, en: string, t: number) => Moment;
 export declare const clamp: (n: number, lo?: number, hi?: number) => number;
-/** 小浓度、小剂量不能四舍五入成 0。三角函数在整圈附近的浮点尾差仍记作 0。 */
+/** 非零小量用有效数字，避免显示成 0。 */
 export declare const fmt: (v: number, d?: number) => string;
 export declare const tex: (template: {
     raw: readonly string[] | ArrayLike<string>;
@@ -16,6 +16,7 @@ export declare const tex: (template: {
 export declare function trend(key: string, label: string, en: string, unit: string, tone: Trace['tone'], read: Trace['read'], steps?: boolean): Trace;
 export declare const pick: (key: string, label: string, en: string, choices: Text[], initial?: number) => Control;
 export type Definition = {
+    constraints?: (p: Params, zh: boolean) => string[];
     cue: RegExp;
     title: Text;
     why: Text;

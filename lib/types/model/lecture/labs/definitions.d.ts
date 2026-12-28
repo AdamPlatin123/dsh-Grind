@@ -2,6 +2,8 @@ import type { Params, PhysicsSpec, Study } from '../physics/types.js';
 import type { Moment } from '../physics/moments.js';
 /** 线上的动作名沿用 physics 和 tune。目录只收随版本发布的确定性模型，不接收脚本或动态模块。 */
 export interface LessonLab {
+    /** 已通过逐项范围检查后，核对条件之间是否相容。 */
+    constraints?: (p: Params) => string[];
     cue: RegExp;
     spec: PhysicsSpec;
     study: Study;

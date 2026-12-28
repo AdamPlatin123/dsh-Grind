@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { things } from '../../src/client/lecture/circle/spots.js'
 import { views } from '../../src/client/lecture/labs/ai.js'
+import { views as ensemble } from '../../src/client/lecture/labs/ensemble.js'
 import { Flight } from '../../src/client/lecture/physics/flight.js'
 
 it('两次抛球叠在一张图里，能分别圈住 A 的虚线、A 的球和 B 的球', () => {
@@ -45,4 +46,14 @@ it('梯度下降的起点放在谷底，图上直接写明不会动；放在别�
   expect(shown(0, false)).toContain('no movement')
   expect(shown(3, true)).not.toContain('不会动')
   expect(shown(3, true)).toMatch(/学习率/)
+})
+
+it('1 态和 100 万态共用一把尺时，小组不能扣出负宽度，每态的读数仍保留', () => {
+  const Scene = ensemble.partitionz!
+  for (const lower of [1, 1e6]) {
+    const p = { temperature: 300, gap: 0, lower, degeneracy: 1e6 / lower }
+    const view = renderToStaticMarkup(<svg><Scene name="partitionz" p={p} t={6} zh uid="test" compact /></svg>)
+    expect(view).not.toMatch(/width="-|NaN|Infinity/)
+    expect(view.match(/每个态/g)).toHaveLength(2)
+  }
 })

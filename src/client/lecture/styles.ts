@@ -1,5 +1,6 @@
 /** 白板讲课的排版，只作用在 `.dt2-wb-` 类名上。颜色、按钮和导师小球在 `../ui/styles.ts`，外框在 `../layout/styles.ts`。 */
 import { UI_STYLES } from '../ui/styles.js'
+import { ASK_STYLES } from './styles-ask.js'
 import { SCENE_STYLES } from './styles-scene.js'
 import { LAB_STYLES } from './physics/styles-lab.js'
 import { TERM_STYLES } from './styles-terms.js'
@@ -7,7 +8,7 @@ import { TERM_STYLES } from './styles-terms.js'
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
-export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + `
+export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES + `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
 .dt2-wb-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 :is(.dt2-wb-root, .dt2-wb-stage) > .dt2-hero { background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }
@@ -22,7 +23,8 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + `
 
 /* 等导师备课 */
 .dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; }
-.dt2-wb-waited { font-variant-numeric: tabular-nums; }
+.dt2-wb-waited { font-variant-numeric: tabular-nums; } .dt2-wb-caption .dt2-wb-waited { margin-left: 8px; color: var(--dt2-muted); font-size: 0.86em; }
+.dt2-wb-brief { width: min(520px, 100%); margin: 0 0 22px; text-align: left; font-size: 15px; line-height: 1.65; } .dt2-wb-brief small { display: block; color: var(--dt2-muted); font-size: 13px; } .dt2-wb-brief p, .dt2-wb-brief ul { margin: 0 0 12px; } .dt2-wb-brief ul { padding-left: 1.2em; } .dt2-wb-brief .dt2-wb-brief-ask { font-size: 17px; }
 .dt2-hero > .dt2-row { justify-content: center; }
 .dt2-hero > .dt2-error { margin-top: 14px; }
 

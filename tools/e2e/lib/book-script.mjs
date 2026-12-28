@@ -26,6 +26,13 @@ export function decideBook({ said, state, results, next, open, seq }) {
   const book = /^- (b[0-9a-f]{10}) /m.exec(state)?.[1]
   if (!book) return undefined
   const read = results.some((text) => text.includes('--- sheet'))
+  // 网上的一门课：先读大纲，再照它的顺序排
+  const web = state.includes('(a website, ')
+  if (web && /course_ask now|course_plan now/i.test(next) && !read) return tool('book_read', { book, from: 1, to: 3 })
+  if (web && /course_plan now/.test(next)) return tool('course_plan', { note: '照课程日程的顺序来，先补一点 C 语言的指针。每周的截止时间是给那边学生的，没有照搬。', lessons: [
+    lesson('进程和系统调用', 'Processes and system calls', { book, from: 1, to: 1 }, ['进程是什么', '一次系统调用经过哪里']),
+    lesson('页表', 'Page tables', { book, from: 2, to: 3 }, ['虚拟地址怎么变成物理地址', '一级一级地查']),
+  ] })
   if (said.startsWith('我打断一下') || said.startsWith('我在白板上圈')) return results.some((text) => text.includes('"ok":true')) ? { kind: 'text', text: '好了，回到白板上看吧。' } : tool('whiteboard_teach', { ...answer(seq), lesson: open })
   if (next.includes('call course_ask now') || next.includes('Call course_ask now')) return read ? tool('course_ask', { questions: [{ question: '书上「冷却」这一章，你看过吗？', options: ['没看过', '看过，没看懂那张图', '看懂了'] }] }) : tool('book_read', { book, from: 7 })
   if (/course_plan now/.test(next)) {

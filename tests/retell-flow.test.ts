@@ -98,7 +98,7 @@ describe('讲给导师听', () => {
     const tell = it.use(it.a, 'whiteboard_listen', bad).then(() => '', String)
     for (const problem of ['"最后变成零度" is not in line 1', 'line 1 has no mark', '"热力学" in "hard" is not in the learner\'s own lines']) expect(await tell).toContain(problem)
     await expect(it.use(it.a, 'whiteboard_listen', bad)).rejects.toThrow('nothing was shown')
-    expect(await it.use(it.a, 'whiteboard_listen', bad)).toMatchObject({ ok: true, right: 1, left: 0 })
+    expect(await it.use(it.a, 'whiteboard_listen', bad)).toMatchObject({ ok: true, right: 1, left: 1, unreviewed: [1] })
     const { view } = await board(it, '/cursor', { cursor: { segmentId: 's1', step: 2 } })
     expect(last(view).back).toMatchObject({ marks: [{ line: 2, heard: 'right' }], missed: [], hard: [] })
   })

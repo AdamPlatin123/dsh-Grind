@@ -101,7 +101,9 @@ describe('把旧图再摆一次', () => {
   })
   it('导师看得到坐标平面现在有哪几支箭头', () => {
     const lecture = { v: 1, sessionId: 'a', topic: '向量', locale: 'zh', createdAt: '' } as Lecture
-    expect(stateSummary({ lecture, segments: [seg('s1', [plane, add('w')])] })).toMatch(/v.*2.*1.*w.*1.*2/s)
+    const segments = [seg('s1', [plane, add('w')])]
+    expect(stateSummary({ lecture, segments })).toContain('On the board: nothing')
+    expect(stateSummary({ lecture: { ...lecture, cursor: { segmentId: 's1', step: 1 } }, segments })).toMatch(/v.*2.*1.*w.*1.*2/s)
   })
 })
 

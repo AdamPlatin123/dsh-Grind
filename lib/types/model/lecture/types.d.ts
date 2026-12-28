@@ -340,6 +340,11 @@ export interface AskAction {
     question: string;
     options?: string[] | undefined;
     replies?: string[] | undefined;
+    /** 对的那一项，和选项原文一样；`none` 是没有对错。以前的课没有这一栏。 */
+    answer?: string | undefined;
+    /** 问的是第几个知识点；`of` 是以前哪一节的，不写就是这一节。 */
+    point?: number | undefined;
+    of?: string | undefined;
 }
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
 export interface ShowAction {
@@ -396,6 +401,13 @@ export interface LessonCard {
         plain: string;
         def?: string | undefined;
     }[];
+    /** 学习者得亲眼看见才明白的，和用什么让他看见（板书动作的名字，或者现成实验的名字）。一句话就明白的课没有。 */
+    see?: {
+        what: string;
+        with: string;
+        id?: string | undefined;
+        at?: number | string | undefined;
+    }[] | undefined;
     /** 最后换一个没见过的情形，让学习者做什么。 */
     try: string;
     /** 留给下一节的尾巴。 */
@@ -411,6 +423,13 @@ export interface LessonSheet {
     }[];
     learned: string[];
     careful?: string[] | undefined;
+}
+export interface RaisedHand {
+    id: string;
+    question?: string | undefined;
+    asked?: Circled | undefined;
+    point?: number | undefined;
+    mends?: string | undefined;
 }
 export interface Segment {
     v: 1;
@@ -432,6 +451,14 @@ export interface Segment {
     dropped?: boolean | undefined;
     /** 这份 `answer` 是在更正之前讲错的地方。 */
     correction?: boolean | undefined;
+    /** 这份 `answer` 先给了准话，例子或者推导在下一份里。 */
+    more?: boolean | undefined;
+    /** 回答对应的举手 qN、自写或续答 sN。空数组是另作说明，缺失表示旧课。 */
+    replyTo?: string[] | undefined;
+    /** 合答时保留每个问题自己的原话、圈和知识点。 */
+    answeredHands?: RaisedHand[] | undefined;
+    /** 这一题在等专门补讲，和另一处举手无关。 */
+    repairFor?: string | undefined;
     /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
     anchor?: string | undefined;
     /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
@@ -450,6 +477,12 @@ export interface Segment {
     instant?: boolean | undefined;
     /** 学习者对这一段提问的回答，null 表示跳过。 */
     reply?: string | null | undefined;
+    /** 什么时候答的。以前的没有。 */
+    repliedAt?: string | undefined;
+    /** 学习者自己写的这份回答里，导师看出讲错了的几个知识点。 */
+    missed?: number[] | undefined;
+    /** 这份 `answer` 是专门补哪个反复错的知识点的（`l3:2`，第 3 节第 2 个）。 */
+    mends?: string | undefined;
     /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
     guesses?: Record<string, number[] | null> | undefined;
     /** 作答那一刻最新一段的序号。之后再有新的段落，就算导师回应过了。 */
@@ -508,16 +541,24 @@ export interface Lecture {
     rate?: number | undefined;
     /** 已经为第几段之后叫过导师备课，避免重复叫。 */
     wokenAfter?: number | undefined;
+    /** 重备从这一次请求计时，不挪动原来开课的日期。 */
+    requestedAt?: string | undefined;
     /** 第一次听完最后一步的时间。回头再看也不会清掉。 */
     finishedAt?: string | undefined;
     /** 完整听到过第几段（`seq`）。翻回去重听时不会变小。 */
     heardTo?: number | undefined;
+    /** 举着手：问了，导师还没在白板上回答。 */
+    raised?: boolean | undefined;
+    hands?: RaisedHand[] | undefined;
+    handCount?: number | undefined;
     /** 刚圈住、导师还没在白板上回答的那一处。 */
     asked?: Circled | undefined;
     /** 刚问的那句话，导师还没在白板上回答。 */
     question?: string | undefined;
     /** 刚请导师补讲第几个知识点，导师还没在白板上回答。 */
     point?: number | undefined;
+    /** 正请导师专门补一个反复错的知识点（`l3:2`），导师还没补。 */
+    mends?: string | undefined;
     /** 学习者还没打开这一节，先请导师把第一段备好。打开以后就去掉。 */
     early?: boolean | undefined;
     /** 学习者自己讲过的几遍，最新的在最后。 */

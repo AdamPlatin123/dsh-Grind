@@ -188,6 +188,12 @@ describe('剪一块上白板', () => {
     await expect(it.use(it.a, 'whiteboard_teach', teach(clip({ part: 'f1' }), { say: '看这几个字。', do: { type: 'mark', target: 'piece', snippet: '不在图注里', style: 'circle' } }))).rejects.toThrow('is not in that piece')
     await it.use(it.a, 'whiteboard_teach', teach(clip({ part: 'f1' }), { say: '看这几个字。', do: { type: 'mark', target: 'piece', snippet: 'looks at all the others', style: 'circle' } }))
     expect((await boardOf(it)).segments[0]!.steps[0]!.do).toMatchObject({ type: 'clip', part: 'f1', book: it.paper.id, label: '图 1 · PDF 第 2 页', cuts: [{ page: 2 }] })
+    // 备好不代表看到了。先验未播放，再让真实游标走到剪图这一步。
+    const ready = (await it.sees(it.a)).text
+    expect(ready).not.toContain('piece (clip: f1 cut from the paper')
+    expect(ready).toContain('Reserved IDs outside the current playback (do not reuse): piece')
+    const segmentId = (await boardOf(it)).segments[0]!.id
+    expect((await it.call(`${LECTURE_PREFIX}/cursor`, { sessionId: lessonKey('a', 'l1'), cursor: { segmentId, step: 0 } })).status).toBe(200)
     expect((await it.sees(it.a)).text).toContain('piece (clip: f1 cut from the paper')
   })
 

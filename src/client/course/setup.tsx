@@ -2,13 +2,14 @@
 import type { ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 
+import { toldIn } from '../../model/course/level.js'
 import { waysOf } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
 import { AnswerRow, Choice } from '../ui/answer.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys, Waiting } from './parts.js'
-import { answer, batchOf, givenFor, previousAnswer, useCourse } from './state.js'
+import { answer, batchOf, givenFor, previousAnswer, skipIntake, useCourse } from './state.js'
 import type { Batch } from './state.js'
 import { FindBooks } from './find-books.js'
 import { useCourseText } from './text.js'
@@ -17,18 +18,20 @@ import { Line } from '../ui/words.js'
 
 function Question({ batch, at }: { readonly batch: Batch; readonly at: number }): ReactNode {
   const copy = useCourseText()
-  const { busy, error } = useCourse()
+  const { busy, error, reply } = useCourse()
   const [picked, setPicked] = useState<readonly number[]>([])
   /** 自己写的那一格。选了几个又写了几个字，点「选好了」要一起交，不能丢。 */
   const [own, setOwn] = useState('')
-  const { question, note, options, multi = false, tag, hints, samples } = batch.questions[at]!
+  const { question, note, options, multi = false, none, tag, hints, samples } = batch.questions[at]!
   const pick = useCallback((index: number): void => {
-    if (multi) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
+    // 「这些都还没学过」和别的选项不能一起选：点了它就是答完了
+    const out = none === undefined ? -1 : options.indexOf(none)
+    if (multi && index !== out) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
     setPicked([index])
     // 停一下，让人看清楚自己选了哪个
     setTimeout(() => { void answer(batch, options[index] ?? null) }, 180)
-  }, [batch, multi, options])
-  const locked = busy || (!multi && picked.length > 0 && error === null)
+  }, [batch, multi, none, options])
+  const locked = busy || ((!multi || (none !== undefined && picked[0] === options.indexOf(none))) && picked.length > 0 && error === null)
   const together = (text: string): string => [...picked.map((i) => options[i] ?? ''), text].filter(Boolean).join(copy.separator)
   useChoiceKeys(options.length, !locked, pick)
   return (
@@ -47,6 +50,7 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
       <div className="dt2-grill-foot">
         {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={busy} onClick={() => previousAnswer(batch)}><Icon name="back" size={16} />{copy.previous}</button>}
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="you-decide" disabled={locked} onClick={() => { void answer(batch, null) }}>{copy.youDecide}</button>
+        {batch.own && !reply?.view?.course.exam && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={locked} onClick={() => { void skipIntake(batch) }}>{copy.skipIntake}</button>}
         {multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="picked" disabled={busy || (picked.length === 0 && own === '')} onClick={() => { void answer(batch, together(own)) }}>{copy.pickDone}</button>}
       </div>
       {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
@@ -59,7 +63,7 @@ function Told({ view }: { readonly view: CourseView }): ReactNode {
   const copy = useCourseText()
   const { basics, rounds, locale } = view.course
   const ways = waysOf(view.course)
-  const told = [...(basics ? [...basics, ...AXES.map((axis) => { const now = ways[axis]; return { question: waysCopy(locale)[axis].question, answer: now === undefined ? null : wayName(axis, now, locale) } })] : []), ...rounds.flatMap(({ questions, answers }) => (answers ? questions.map(({ question }, i) => ({ question, answer: answers[i] ?? null })) : []))]
+  const told = [...(basics ? [...basics, ...AXES.map((axis) => { const now = ways[axis]; return { question: waysCopy(locale)[axis].question, answer: now === undefined ? null : wayName(axis, now, locale) } })] : []), ...rounds.flatMap(toldIn)]
   return (
     <dl className="dt2-told" aria-label={copy.told}>
       {told.map(({ question, answer: said }, i) => <div key={i}><dt><Line text={question} /></dt><dd>{said === null ? copy.leftToTutor : <Line text={said} />}</dd></div>)}
@@ -76,7 +80,9 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
   if (view.phase === 'textbooks' && view.course.textbooks) return <FindBooks key={view.course.sessionId} course={view.course} selection={view.course.textbooks} />
   if (!batch || view.phase === 'planning') {
     const planning = view.phase === 'planning'
-    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : view.course.exam ? copy.sorting : reading ? copy.opened : copy.writing} {...(planning ? copy.planningHint[kind] : view.course.exam ? copy.sortingHint : reading ? copy.openedHint : copy.writingHint)} onChat={onChat}><Told view={view} /></Waiting>
+    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : view.course.exam ? copy.sorting : reading ? copy.opened : copy.writing} {...(planning ? copy.planningHint[kind] : view.course.exam ? copy.sortingHint : reading ? copy.openedHint : copy.writingHint)} onChat={onChat}>
+      <Told view={view} />
+    </Waiting>
   }
   const at = Math.min(givenFor(state, batch).length, batch.questions.length - 1)
   return (

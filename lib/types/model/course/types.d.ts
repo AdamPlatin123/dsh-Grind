@@ -9,6 +9,8 @@ import type { CourseExam } from '../book/exam.js';
 import type { CourseBook, LessonPages } from '../book/types.js';
 import type { Pause } from '../lecture/pauses.js';
 import type { Locale } from '../lecture/types.js';
+import type { Schedule } from './schedule.js';
+import type { Mend, Slip } from './slips.js';
 export type CourseKind = 'review' | 'long' | 'short' | 'paper';
 export declare const COURSE_KINDS: readonly CourseKind[];
 /** 一道已经答了的摸底题。`answer` 是选中的几项连起来，或者自己写的话；null 是「你看着办」。 */
@@ -26,8 +28,14 @@ export interface Round {
         options: string[];
         multi?: boolean | undefined;
         newcomer?: boolean | undefined;
+        /** 问的是学这门课要用到的底子，不是这门课自己的东西。 */
+        before?: boolean | undefined;
+        /** 哪一项是「这些都还没学过」。选了它，别的都不选。 */
+        none?: string | undefined;
     }[];
     answers?: (string | null)[] | undefined;
+    /** 学生主动略过的余题，从 0 数起。 */
+    skippedFrom?: number | undefined;
     answeredAt?: string | undefined;
 }
 /** `lesson` 在白板上讲，`test` 不讲课，直接做一套题（摸底、模拟考）。 */
@@ -66,10 +74,7 @@ export interface Plan {
 /** 开头标准题里「一点没学过」的那一项，界面上的字就是这几个。 */
 export declare const NEVER_LEARNED: Record<Locale, Record<CourseKind, string>>;
 /** 说了一点没学过。这样的人不拿这门课里的东西去考他：考什么都答不上来，也问不出东西。 */
-export declare const isNewcomer: ({ basics, kind, locale }: Pick<Course, "basics" | "kind" | "locale">) => boolean;
-export declare const forNewcomer: <T extends {
-    newcomer?: boolean | undefined;
-}>(questions: readonly T[]) => T[];
+export declare const isNewcomer: ({ basics, kind, locale, topic }: Pick<Course, "basics" | "kind" | "locale" | "topic">) => boolean;
 /** 讲法和学法。以前只有一道题，「先让我试」那时算讲法，现在是学法。 */
 export declare function waysOf({ way, learn }: Pick<Course, 'way' | 'learn'>): {
     way: string | undefined;
@@ -106,6 +111,8 @@ export interface Course {
     /** 学法：`LearnWay` 里的一种，或者学习者自己写的话。 */
     learn?: string | undefined;
     rounds: Round[];
+    /** 学生明确要求跳过尚未回答的摸底题。 */
+    intakeSkippedAt?: string | undefined;
     plan?: Plan | undefined;
     /** 学习者点头的时间。没点头就只是草稿。 */
     confirmedAt?: string | undefined;
@@ -120,6 +127,11 @@ export interface Course {
         lessonId: string;
         pauses: string[];
     } | undefined;
+    /** 学习者主动要的下一份普通小测。after 是上一次的卷号，防止误用到下一份。 */
+    quizRequest?: {
+        lessonId: string;
+        after: number;
+    } | undefined;
 }
 export interface QuizQuestion {
     question: string;
@@ -128,10 +140,17 @@ export interface QuizQuestion {
     why: string;
     /** 考的是这一节的第几个知识点，从 1 数起。 */
     point?: number | undefined;
+    /** 考的是以前哪一节的第几个知识点。带着它的不写 `point`。 */
+    older?: {
+        lesson: string;
+        point: number;
+    } | undefined;
     /** 考的是学习者停下来的哪一处（`Pause.id`）。带着它的那一份只围着这几处出，不算这一节的小测。 */
     pause?: string | undefined;
     /** 照着往年卷子上的哪一题出的。 */
     like?: string | undefined;
+    /** 题里拿字母或第几项说选项，所以没有打乱。 */
+    kept?: boolean | undefined;
 }
 /** 一节课可以测好几次，每次一份。 */
 export interface Quiz {
@@ -143,6 +162,8 @@ export interface Quiz {
     questions: QuizQuestion[];
     /** 一题一题答：选了第几项，null 是「说不准」。 */
     answers: (number | null)[];
+    /** 每一题是什么时候答的。以前的没有。 */
+    times?: string[] | undefined;
     answeredAt?: string | undefined;
 }
 /** 给界面的题：没答的题不带答案。 */
@@ -155,6 +176,12 @@ export interface QuizItem {
     point?: number | undefined;
     pause?: string | undefined;
     like?: string | undefined;
+    older?: {
+        lesson: string;
+        point: number;
+    } | undefined;
+    /** 以前出的题：解析里拿字母说选项，可是选项后来打乱过，对不上了。 */
+    astray?: boolean | undefined;
 }
 export interface QuizView {
     no: number;
@@ -183,8 +210,20 @@ export interface PointView {
     part?: string | undefined;
     asked: number;
     right: number;
-    /** 最近一次考它，没答对。 */
+    /** 最近一次问到它，没答对：小测、课上的选择题、自己写的回答都算。 */
     missed: boolean;
+    /** 实际答错与主动表示不确定分开保存，旧的在前。 */
+    slips?: readonly Slip[] | undefined;
+    uncertain?: readonly Slip[] | undefined;
+    /** 最近一轮实际答错几次。答对两道新题后清零，保留历史。 */
+    recent?: number | undefined;
+    /** 专门补讲是否播到最后一步，与后来独立答对的次数分开。 */
+    again?: {
+        readonly since: number;
+        readonly mended: boolean;
+        readonly count?: number;
+        readonly mend?: Mend | undefined;
+    } | undefined;
     /** 整节放完了，却没有哪一段标着讲过它：可能漏讲，也可能只是漏标。照实说找不到，不算听过。 */
     unfound?: boolean | undefined;
 }
@@ -208,6 +247,8 @@ export interface LessonView extends PlanLesson {
     /** 哪天听完的。 */
     on?: string | undefined;
     taught: boolean;
+    /** 当前这一遍还有末题或答疑未结束，接着上时先回白板。 */
+    waitingForAnswer?: boolean | undefined;
     quiz?: QuizView | undefined;
     /** 这节课停下来的地方，照上课的先后排。 */
     pauses: PauseView[];
@@ -244,6 +285,7 @@ export declare const midQuiz: ({ quiz }: Pick<LessonView, "quiz">) => boolean;
 export interface CourseView {
     course: Course;
     phase: CoursePhase;
+    schedule?: Schedule | undefined;
     /** 正等学习者回答的那批题。 */
     asking: Round | null;
     lessons: LessonView[];

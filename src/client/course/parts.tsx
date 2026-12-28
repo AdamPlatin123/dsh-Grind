@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Hero } from '../ui/hero.js'
-import { chooseBooks, nudge, useCourse } from './state.js'
+import { chooseBooks, nudge, skipIntake, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import type { Usual } from './text.js'
 
@@ -30,11 +30,14 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
   const [now, setNow] = useState(since)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
   const seconds = Math.floor((now - since) / 1000)
+  const skip = reply?.view?.phase === 'asking' && !reply.view.asking && !!reply.view.course.basics && !reply.view.course.exam &&
+    <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={busy} onClick={() => { void skipIntake() }}>{copy.skipIntake}</button>
   if (stalled) {
     return (
       <Hero topic={topic} say={reply?.prompted === false ? copy.noAgent : copy.stalled} data-dt2-course="stalled">
         <div className="dt2-row">
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="nudge" disabled={busy} onClick={() => { void nudge() }}>{copy.callAgain}</button>
+          {skip}
           {reply?.view?.phase === 'planning' && reply.view.course.textbooks?.step === 'use' &&
             <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="revise-books" disabled={busy} onClick={() => void chooseBooks('revise')}>{reply.view.course.locale === 'zh' ? '重新选章节或先不用书' : 'Change chapters or skip the book'}</button>}
           {onChat && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}
@@ -47,6 +50,8 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
     <Hero topic={topic} say={say} building mood="think" data-dt2-course="waiting">
       <p className="dt2-wb-wait">{seconds >= 5 && <span className="dt2-wb-waited">{copy.waited(seconds)}</span>}{seconds > over ? copy.longer : hint}</p>
       {children}
+      {skip}
+      {skip && error && <p className="dt2-error" role="alert">{copy.failed}</p>}
     </Hero>
   )
 }

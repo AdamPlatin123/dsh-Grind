@@ -98,8 +98,10 @@ describe('短标题、课程和本段提问',()=>{
       ['配平','配平 H₂ + O₂ → H₂O','配平 Mg + O₂ → MgO','balancing'],
     ] as const){
       expect(matches(allowed),allowed).toEqual([id])
-      expect(matches(other),other).toEqual([])
-      expect(selectModels([other,topic]),other).toEqual([])
+      // 带具体算法的递归课优先用该算法的实验，不能拿阶乘代替。
+      const wanted=other==='quicksort recursion'?['partition']:[]
+      expect(matches(other),other).toEqual(wanted)
+      expect(selectModels([other,topic]),other).toEqual(wanted)
     }
     expect(selectModels(['换成固体呢','液体压强'])).toEqual([])
     expect(selectModels(['换成双向的呢','链表'])).toEqual([])
@@ -111,7 +113,7 @@ describe('短标题、课程和本段提问',()=>{
 
   it('题目已超出模型假设时不硬套同名示范',()=>{
     for(const q of ['背单词 derivative','外汇杠杆交易','英语名词复数','重复数据','动滑轮','滑轮组','滚动摩擦力',
-      '理想气体压强的单位是什么','固体压强','求不定积分','偏导数','期货和金融衍生品 financial derivatives',
+      '理想气体压强的单位是什么','固体压强','求不定积分','三阶偏导数','期货和金融衍生品 financial derivatives',
       '反转链表','反转一个链表','删除一个链表节点','链表怎么删节点','delete a node from a linked list',
       '复数除法','复数相加','配平甲烷燃烧的化学方程式','压强和天气有什么关系','杠杆在银行业的应用',
       'attention mechanism in psychology','用户需求量的变动','derivatives trading','双向链表','递归查询','朴素贝叶斯分类','四季酒店','维瓦尔第的四季','药物半衰期','麦哲伦星云',

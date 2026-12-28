@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { SelectionState, Title } from '../../model/book/textbook.js'
 import type { Course } from '../../model/course/types.js'
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
+import { useWebText } from '../book/web-text.js'
 import { borrowTray, broughtNow, closeDraft, trayState, useTray } from '../book/tray.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
@@ -79,10 +80,14 @@ function Search({ selection, zh }: { selection: SelectionState; zh: boolean }): 
   </div>
 }
 
-function Desk({ course, selection }: { course: Course; selection: SelectionState }): ReactNode {
+/** 选项的号一直不变，摆出来的先后可以换：「不用书」总放最后。 */
+const ORDER = [0, 1, 3, 2] as const
+
+function Desk({ course, selection, web }: { course: Course; selection: SelectionState; /** 说了要照网上的课学。 */ web: boolean }): ReactNode {
   const { sessionId, locale } = course
   const { step, cards = [], topic } = selection
   const zh = locale === 'zh'
+  const online = useWebText()
   const { busy } = useCourse()
   useLayoutEffect(() => borrowTray(sessionId, selection.draft), [sessionId])
   const tray = useTray()
@@ -101,9 +106,9 @@ function Desk({ course, selection }: { course: Course; selection: SelectionState
     </div>}
     {step === 'find' && <Search selection={selection} zh={zh} />}
     <div className="dt2-grill-card dt2-book-drop">
-      <b>{step === 'find' && cards.length ? (zh ? '下载好以后，把文件拖到这里' : 'After downloading, drop the file here') : (zh ? '把教材拖到这里' : 'Drop your book here')}</b>
-      <p className="dt2-muted">{zh ? '文件留在本机。导师读到哪几页，才把那几页的文字发给模型。' : 'Files stay on this device. Text goes to the model as the tutor reads the selected pages.'}</p>
-      <PaperPicker textbook />
+      <b>{web ? online.pick : step === 'find' && cards.length ? (zh ? '下载好以后，把文件拖到这里' : 'After downloading, drop the file here') : (zh ? '把教材拖到这里' : 'Drop your book here')}</b>
+      <p className="dt2-muted">{web ? online.keep : zh ? '文件留在本机。导师读到哪几页，才把那几页的文字发给模型。' : 'Files stay on this device. Text goes to the model as the tutor reads the selected pages.'}</p>
+      <PaperPicker textbook topic={course.topic} web={web} />
       {ready === 'pick' && <p className="dt2-muted">{zh ? '勾选想学的章节。' : 'Choose the chapters to study.'}</p>}
       {ready !== 'none' && <button type="button" className="dt2-btn dt2-btn-accent" disabled={busy || ready !== 'ready'} data-dt2-action="use-books" onClick={() => void finish(true)}>{zh ? '照选好的内容排课' : 'Plan from my selection'}</button>}
     </div>
@@ -114,23 +119,29 @@ function Desk({ course, selection }: { course: Course; selection: SelectionState
 export function FindBooks({ course, selection }: { course: Course; selection: SelectionState }): ReactNode {
   const { busy, error } = useCourse()
   const copy = useCourseText()
+  const online = useWebText()
   const zh = course.locale === 'zh'
   const ask = selection.step === 'ask'
-  const pick = (index: number): void => { void chooseBooks(index === 0 ? 'own' : index === 1 ? 'find' : 'skip') }
-  useChoiceKeys(3, ask && !busy, pick)
+  const [web, setWeb] = useState(false)
+  const pick = (at: number): void => {
+    const choice = ORDER[at]
+    setWeb(choice === 3)
+    void chooseBooks(choice === 1 ? 'find' : choice === 2 ? 'skip' : 'own')
+  }
+  useChoiceKeys(ORDER.length, ask && !busy, pick)
   const title = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => { title.current?.focus({ preventScroll: true }) }, [selection.step])
   return <div className="dt2-grill dt2-find" data-dt2-course="textbooks">
     <TutorFigure />
     <div className="dt2-grill-main">
       <div className="dt2-grill-say"><TutorFace size={34} /><div>
-        <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书学？' : 'Would you like to follow a textbook?') : selection.step === 'own' ? (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
+        <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书或一门课学？' : 'Would you like to follow a textbook or a course?') : selection.step === 'own' ? web ? online.which : (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
         <p className="dt2-muted">{course.topic}</p>
       </div></div>
       {ask ? <div className="dt2-grill-card dt2-grill-options">
-        {(zh ? ['我有书，放进来', '帮我找一本', '不用书，直接讲'] : ['Add my book', 'Find me a book', 'Start without a book']).map((label, n) =>
-          <Choice key={label} index={n} disabled={busy} data-dt2-book-choice={n} onPick={() => pick(n)}>{label}</Choice>)}
-      </div> : <Desk course={course} selection={selection} />}
+        {ORDER.map((choice, at) =>
+          <Choice key={choice} index={at} disabled={busy} data-dt2-book-choice={choice} onPick={() => pick(at)}>{(zh ? ['我有书，放进来', '帮我找一本', '不用书，直接讲', '照网上的一门课学'] : ['Add my book', 'Find me a book', 'Start without a book', 'Follow an online course'])[choice]}</Choice>)}
+      </div> : <Desk course={course} selection={selection} web={web} />}
       {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
     </div>
   </div>

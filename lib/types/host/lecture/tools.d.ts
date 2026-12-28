@@ -9,7 +9,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolDefinition, ToolRegistry } from '@deepseek-ai/dsh-tools';
 import type { CheckInput, Element } from '../../model/lecture/check.js';
-import type { Step } from '../../model/lecture/types.js';
+import type { LectureView, Step } from '../../model/lecture/types.js';
 import type { Pictures } from './pictures.js';
 import type { LectureStore } from './store.js';
 export declare const TOOL_NAME = "whiteboard_teach";
@@ -18,7 +18,7 @@ export declare function checkTex(tex: string): string | null;
 export interface TeachRoute {
     has(sessionId: string): boolean;
     /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
-    keyOf(sessionId: string, lesson: string | undefined): string;
+    keyOf(sessionId: string, lesson: string | undefined, kind?: 'answer' | 'lesson'): string;
     hint(sessionId: string): string;
     /** 学习者选的讲法和学法。没说就是 undefined。 */
     ways?(sessionId: string): {
@@ -37,6 +37,8 @@ export interface TeachRoute {
     clips?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['clipOf']>;
     named?(sessionId: string, steps: readonly Step[]): Promise<Step[]>;
 }
+/** 自写题可以考以前的课。按被回应的原题取点号范围。合答时一份错点不能同时记给两题。 */
+export declare function missedIn(before: LectureView, replyTo: readonly string[] | undefined, missed: number[], course: TeachRoute): number[];
 export declare function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition;
 /** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
 export declare function createRegistry(ctx: Context, store: LectureStore, isActive?: (sessionId: string) => boolean, course?: TeachRoute, pictures?: Pictures): Pick<ToolRegistry, 'get' | 'getAll'>;

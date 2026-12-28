@@ -12,12 +12,17 @@ import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
 const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/, 'must start with a letter; letters, digits, - and _ only, up to 32')
+// 一行数据还要带上算法选项和目标键。讲稿与圈选回报共用上限，具体键仍由每个模型逐个核验。
+export const LAB_INPUTS = 12
 const Experiment = {
   focus: Id.optional(),
-  params: z.array(z.strictObject({ key: Id, value: z.number() })).min(1).max(6).optional(),
+  params: z.array(z.strictObject({ key: Id, value: z.number() })).min(1).max(LAB_INPUTS).optional(),
   at: z.union([z.number().nonnegative(), Id]).optional(),
 }
 const Label = z.string().trim().min(1).max(40)
+/** 一节课的第几个知识点，和它是哪一节。 */
+const PointNo = z.number().int().min(1).max(8)
+const LessonRef = z.string().regex(/^l\d+$/, 'must be a lesson id such as "l2"')
 const Value = z.string().trim().max(24)
 /** 轴的名字和单位。 */
 const AxisName = z.string().trim().min(1).max(30)
@@ -103,7 +108,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('scene'), id: Id, parts: z.array(PartSchema).min(1).max(MOST_PARTS), label: Label.optional() }),
   z.strictObject({ type: z.literal('grow'), target: Id, add: z.array(PartSchema).max(MOST_PARTS).optional(), change: z.array(ChangeSchema).max(MOST_PARTS).optional(), spread: z.number().int().min(1).max(4).optional(), clear: z.boolean().optional() }),
   z.strictObject({ type: z.literal('show'), target: Id }),
-  z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(), replies: z.array(z.string().trim().min(1).max(400)).min(2).max(5).optional() }),
+  z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(), replies: z.array(z.string().trim().min(1).max(400)).min(2).max(5).optional(),
+    answer: z.string().trim().min(1).max(160).optional(), point: PointNo.optional(), of: LessonRef.optional() }),
 ]) satisfies z.ZodType<Action>
 
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>
@@ -114,6 +120,7 @@ const Thought = z.string().trim().min(1).max(300)
 export const CardSchema = z.strictObject({
   kind: z.enum(LESSON_KINDS).optional(), want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
   words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
+  see: z.array(z.strictObject({ what: z.string().trim().min(1).max(200), with: z.string().trim().min(1).max(40), id: Id.optional(), at: z.union([z.number().nonnegative(), Id]).optional() })).max(4).optional(),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>
 
@@ -132,15 +139,20 @@ export const TeachArgsSchema = z.strictObject({
   /** 听到这里，没学过的人多半会想问的几句。 */
   wonder: z.array(z.string().trim().min(1).max(60)).max(3).optional(),
   last: z.boolean().optional(),
+  /** 回答先给了准话，例子或者推导马上另送一份。 */
+  more: z.boolean().optional(),
+  replyTo: z.array(z.string().regex(/^[qs][1-9]\d*$/).max(32)).min(1).max(16).optional(),
   /** 课后笔记，跟着最后一段。 */
   notes: SheetSchema.optional(),
   replan: z.boolean().optional(),
   /** 这份回应在更正之前讲错的地方。 */
   correction: z.boolean().optional(),
   /** 这一段讲到这节课的第几个知识点，从 1 数起。 */
-  covers: z.array(z.number().int().min(1).max(8)).max(8).optional(),
+  covers: z.array(PointNo).max(8).optional(),
+  /** 回应学习者自己写的回答时：他哪几个知识点讲错了，从 1 数起。 */
+  missed: z.array(PointNo).max(8).optional(),
   /** 在一门课里时，这一段属于哪一节。 */
-  lesson: z.string().regex(/^l\d+$/, 'must be a lesson id such as "l2"').optional(),
+  lesson: LessonRef.optional(),
 })
 export type TeachArgs = z.infer<typeof TeachArgsSchema>
 
@@ -166,18 +178,24 @@ const RetellSchema: z.ZodType<Retell> = z.object({
   }).optional(),
 })
 
+const HandSchema = z.object({
+  id: Key, question: z.string().max(QUESTION_MAX).optional(), asked: CircledSchema.optional(),
+  point: z.number().int().positive().optional(), mends: z.string().max(40).optional(),
+})
+
 const TellingSchema: z.ZodType<Telling> = z.object({
   from: z.number().int().positive(), to: z.number().int().nonnegative(), cursor: CursorSchema.optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(),
   retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), rules: z.number().int().optional(), want: z.string().max(WANT_MAX).optional(), createdAt: z.string(),
 })
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
-  locale: LocaleSchema, cursor: CursorSchema.optional(), rate: z.number().positive().optional(), wokenAfter: z.number().int().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(),
+  locale: LocaleSchema, cursor: CursorSchema.optional(), rate: z.number().positive().optional(), wokenAfter: z.number().int().optional(), requestedAt: z.string().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), raised: z.boolean().optional(), hands: z.array(HandSchema).optional(), handCount: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(), mends: z.string().max(40).optional(),
   early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
   rules: z.number().int().optional(), renewed: z.number().int().optional(), kept: z.number().int().optional(), from: z.number().int().positive().optional(), want: z.string().max(WANT_MAX).optional(), past: z.array(TellingSchema).optional(),
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(),
-  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
+  replyTo: z.array(Key).max(16).optional(), answeredHands: z.array(HandSchema).max(16).optional(), repairFor: z.string().max(40).optional(),
+  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAt: z.string().optional(), missed: z.array(z.number().int()).optional(), mends: z.string().max(40).optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

@@ -2,7 +2,7 @@
  * 今日回顾的状态：今天该问哪几题，这一轮答到哪了。
  *
  * - 答一题存一题，中途走开也不丢。答错的在这一轮最后再来一次，那一次只在这里算，不改下次的日子。
- * - 选项每天换一次顺序，免得记住的是位置。
+ * - 选项每天换一次顺序，免得记住的是位置。解析里点着「选 B」说话的那几题不换。
  */
 import { useSyncExternalStore } from 'react'
 
@@ -79,7 +79,7 @@ export async function loadRecall(): Promise<void> {
 export function startRecall(cards: readonly RecallCard[]): void {
   if (cards.length === 0) return
   const today = state.view?.today ?? ''
-  patch({ deck: cards.map((card) => ({ card, order: orderFor(today + card.id, card.options.length), again: false })), at: 0, failed: false })
+  patch({ deck: cards.map((card) => ({ card, order: card.fixed ? card.options.map((_, i) => i) : orderFor(today + card.id, card.options.length), again: false })), at: 0, failed: false })
   showRecall()
 }
 
@@ -93,7 +93,7 @@ export async function answerRecall(chosen: number | null): Promise<void> {
   patch({ busy: true, failed: false })
   try {
     const reply = await post<RecallReply>('/recall', { id: entry.card.id, choice: chosen === null ? null : entry.order[chosen] ?? null }, 'study')
-    settle({ ...entry, chosen, reply }, reply.correct ? [] : [{ card: entry.card, order: [...entry.order].reverse(), again: true, reply }])
+    settle({ ...entry, chosen, reply }, reply.correct ? [] : [{ card: entry.card, order: entry.card.fixed ? entry.order : [...entry.order].reverse(), again: true, reply }])
   } catch (error) {
     // 在别处答过了，或者过了零点：这一题今天不算，跳过去
     if (error instanceof ApiError && error.code === 'conflict') return patch({ deck: deck.filter((_, i) => i !== at), busy: false })

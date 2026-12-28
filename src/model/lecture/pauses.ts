@@ -2,14 +2,15 @@
  * 停下来的地方：学习者先猜时猜偏了的图，圈着问过、举手问过的话，自己讲的时候没讲清的几处。照白板的记录整理，不用学习者另外记。
  * 只摆事实：在哪、是什么、当时怎么说的。不打分，也不替他说懂没懂。
  */
+import { judged, rightOf } from './ask.js'
 import { inviteOf, nailed, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
 import { gapsOf, lastHeard } from './retell.js'
 import { stepKey } from './types.js'
-import type { LectureView } from './types.js'
+import type { LectureView, Locale } from './types.js'
 
-/** `told`：自己讲的时候没讲对、没讲清的几个字；`left`：自己讲的时候漏掉的一点。 */
-export type PauseKind = 'guess' | 'circle' | 'ask' | 'told' | 'left'
+/** `pick`：课上的选择题选错了；`told`：自己讲的时候没讲对、没讲清的几个字；`left`：自己讲的时候漏掉的一点。 */
+export type PauseKind = 'guess' | 'pick' | 'circle' | 'ask' | 'told' | 'left'
 export interface Pause {
   /** 小测里靠它对上是哪一处：猜偏的是那一步的位置，问过的是回答它的那一段。 */
   readonly id: string
@@ -18,13 +19,15 @@ export interface Pause {
   readonly at?: string | undefined
   /** 图的名字、圈住的东西、问的那句话，或者自己讲的那几个字。 */
   readonly what: string
-  /** 猜偏的：差在哪。圈着问的：问的那句话。自己讲的：导师说其实是怎样。 */
+  /** 猜偏的：差在哪。选错的：选了什么、正确的是什么。圈着问的：问的那句话。自己讲的：导师说其实是怎样。 */
   readonly said: string
   /** 停下来时正讲到的那一段的标题。「刚才这里」指的就是它。 */
   readonly during?: string | undefined
   /** 导师在哪一段回答的。 */
   readonly answer?: { readonly id: string; readonly title: string } | undefined
 }
+
+const pickedText = (chose: string, right: string, locale: Locale): string => (locale === 'zh' ? `选了 ${chose}，正确的是 ${right}` : `Chose ${chose}; the right one is ${right}`)
 
 export function pausesOf({ lecture, segments }: LectureView): Pause[] {
   const byId = new Map(segments.map((segment) => [segment.id, segment]))
@@ -36,7 +39,7 @@ export function pausesOf({ lecture, segments }: LectureView): Pause[] {
     return segment.kind === 'lesson' ? segment.seq * 1000 + Number(step) * 2 : placeOf(segment.anchor, hop + 1) + 1
   }
   const found = new Map<string, Pause & { readonly place: number }>()
-  for (const { id, title, steps, guesses = {}, kind, dropped, correction, circled, question, anchor } of segments) {
+  for (const { id, title, steps, guesses = {}, reply, kind, dropped, correction, circled, question, anchor } of segments) {
     if (dropped) continue
     steps.forEach(({ do: action }, step) => {
       const guess = inviteOf(action) === undefined ? undefined : guesses[(action as GuessAction).id]
@@ -44,6 +47,11 @@ export function pausesOf({ lecture, segments }: LectureView): Pause[] {
       const at = stepKey(id, step)
       found.set(at, { id: at, kind: 'guess', at, during: title, what: (action && 'label' in action && action.label) || title, said: verdictText(action as GuessAction, guess, lecture.locale), place: placeOf(at) })
     })
+    const ask = steps.at(-1)?.do
+    if (ask?.type === 'ask' && judged(ask, reply) === false) {
+      const at = stepKey(id, steps.length - 1)
+      found.set(at, { id: at, kind: 'pick', at, during: title, what: ask.question, said: pickedText(reply!, rightOf(ask)!, lecture.locale), place: placeOf(at) })
+    }
     // 是导师讲错了，不算学习者没懂
     if (kind !== 'answer' || correction || (!circled && !question)) continue
     const place = placeOf(anchor)

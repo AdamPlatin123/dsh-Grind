@@ -62,7 +62,8 @@ export declare class LectureStore {
     keepOld(sessionId: string): Promise<LectureView>;
     /** 没叫到导师：记录放回原来的样子。 */
     restore(lecture: Lecture, unheard?: readonly Segment[]): Promise<void>;
-    addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'covers' | 'lost' | 'correction' | 'wonder' | 'card' | 'sheet'> & {
+    addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & {
+        forLecture?: string;
         steps: Step[];
         last: boolean;
         replan: ReadonlySet<string> | undefined;
@@ -73,8 +74,8 @@ export declare class LectureStore {
     }>;
     setCursor(sessionId: string, cursor: Cursor, rate?: number): Promise<LectureView>;
     markWoken(sessionId: string, seq: number): Promise<LectureView>;
-    /** 学习者刚圈着哪一处、问了什么。没有就清掉，免得把上一个问题的算到这一个头上。 */
-    setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number): Promise<LectureView>;
+    /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */
+    setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string): Promise<LectureView>;
     /** 学习者自己讲了一遍。上一遍导师还没听完，就当是重讲，换成这一遍。 */
     tell(sessionId: string, lines: ToldLine[]): Promise<LectureView>;
     /** 导师听完了，把标注记到那一遍上。 */
@@ -83,11 +84,16 @@ export declare class LectureStore {
     setAnchor(sessionId: string, id: string, anchor: string): Promise<LectureView>;
     /** 先猜的那一笔，或者选了直接听。记过一次就不再改。 */
     setGuess(sessionId: string, id: string, target: string, guess: Guess): Promise<LectureView>;
-    /** 记下回答。导师备好了回应的，同时接上；`owed`：还得请导师现回。 */
-    setReply(sessionId: string, id: string, reply: string | null): Promise<{
+    /**
+     * 记下回答。导师备好了回应的，同时接上；`owed`：还得请导师现回。
+     * `mends`：在同一个知识点上又错了一次，备好的那句不够，这一回请导师专门补（`l3:2`）。
+     */
+    setReply(sessionId: string, id: string, reply: string | null, mends?: string): Promise<{
         view: LectureView;
         owed: boolean;
     }>;
+    /** 叫不到导师来专门补：还是说备好的那一句，不让学习者干等。没备的就没办法。 */
+    sayPrepared(sessionId: string, id: string): Promise<LectureView>;
 }
 export declare function openLectureStore(facility: DomainFacility): Promise<LectureStore>;
 export {};

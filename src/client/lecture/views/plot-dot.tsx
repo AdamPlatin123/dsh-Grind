@@ -2,7 +2,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
-import { dropAt, freeRange, slopeAt, tidyStep } from '../../../model/lecture/layout.js'
+import { dropAt, freeRange, plotNumber, slopeAt, tidyStep } from '../../../model/lecture/layout.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 import type { PlotAction, PointAction } from '../../../model/lecture/types.js'
 import { spot as named } from '../circle/spots.js'
@@ -28,31 +28,41 @@ export function tracksOf(points: readonly At<PointAction>[]): Track[] {
 export const isFree = ({ last }: Track): boolean => last.action.y !== undefined
 const placeOf = (plot: PlotLayout, { x, y }: PointAction): Pt => ({ x, y: y ?? plot.fn(x) })
 
-export const short = (value: number): string => String(Number(value.toFixed(Math.abs(value) < 10 ? 2 : 1)) + 0)
+export const short = plotNumber
 /** 高低留在框里。 */
 const inside = ({ frame, toY }: PlotLayout, y: number): number => Math.min(frame.bottom, Math.max(frame.top, toY(y)))
 const spotOf = (plot: PlotLayout, at: Pt): Pt => ({ x: plot.toX(at.x), y: inside(plot, at.y) })
 /** 这几个点停下来以后各占哪块地方，连同右上方写标签的位置。 */
 export const dotRooms = (plot: PlotLayout, points: readonly PointAction[]): Area[] => points.map((point) => { const own = dotArea(spotOf(plot, placeOf(plot, point))); return { ...own, right: own.right + 60, top: own.top - 14 } })
 /** 自己拖开以后，导师给那个位置起的名字就不对了，只写坐标。 */
-const captionOf = ({ last }: Track, at: Pt, held: boolean): string => `${last.action.label && !held ? `${plainMath(last.action.label)}  ` : ''}(${short(at.x)}, ${short(at.y)})`
+const readAt = (plot: PlotLayout, at: Pt) => [short(at.x, plot.xSpan), short(at.y, plot.yMax - plot.yMin)]
+const captionOf = (plot: PlotLayout, { last }: Track, at: Pt, held: boolean): string =>
+  `${last.action.label && !held ? `${plainMath(last.action.label)}  ` : ''}(${readAt(plot, at).join(', ')})`
 
 const SPOTS: readonly Spot[] = [
   { dx: 12, dy: -10, anchor: 'start' }, { dx: -12, dy: -10, anchor: 'end' }, { dx: 0, dy: -18, anchor: 'middle' },
   { dx: 0, dy: -44, anchor: 'middle' }, { dx: 12, dy: 22, anchor: 'start' }, { dx: -12, dy: 22, anchor: 'end' },
+  { dx: 0, dy: 25, anchor: 'middle' },
 ]
 const labelArea = (at: Pt, { dx, dy, anchor }: Spot, text: string): Area => areaOf(at.x + dx, at.y + dy, anchor, text)
 
 /** 每个点的标签放哪边：不挡曲线，也不压着别的点、它们的标签和曲线的名字（`names`）。按终点选，滑动时就不会跳来跳去。 */
 export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Readonly<Record<string, Held>>, names: readonly Area[] = []): Spot[] {
-  const rests = tracks.map((track) => { const at = held[track.name] ?? placeOf(plot, track.last.action); return { at: spotOf(plot, at), text: captionOf(track, at, track.name in held) } })
+  const rests = tracks.map((track) => { const at = held[track.name] ?? placeOf(plot, track.last.action); return { at: spotOf(plot, at), text: captionOf(plot, track, at, track.name in held) } })
   const taken: Area[] = [...names]
   return rests.map(({ at, text }, i) => {
     const others = [...taken, ...rests.flatMap((rest, k) => (k === i ? [] : [dotArea(rest.at)]))]
+    // 后画的引线会盖过前面的字。特别是三个点同高时，中间的数字可以紧靠自己下方。
+    const guides = rests.flatMap(({ at: { x, y } }, k) => {
+      if (k === i) return []
+      const lines = [{ left: x - 2, right: x + 2, top: y, bottom: plot.frame.bottom }]
+      if (isFree(tracks[k]!)) lines.push({ left: plot.frame.left, right: x, top: y - 2, bottom: y + 2 })
+      return lines
+    })
     const cost = (spot: Spot): number => {
       const box = labelArea(at, spot, text)
       const outside = box.left < plot.frame.left || box.right > plot.frame.right || box.top < plot.frame.top - 6 || box.bottom > plot.frame.bottom
-      return (outside ? 1000 : 0) + hits(box, others) * 200 + crossed(plot, box)
+      return (outside ? 1000 : 0) + hits(box, others) * 200 + hits(box, guides) * 40 + crossed(plot, box)
     }
     const best = SPOTS.reduce((found, spot) => (cost(spot) < cost(found) ? spot : found))
     taken.push(labelArea(at, best, text))
@@ -60,7 +70,8 @@ export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Re
   })
 }
 
-export function PlotDot({ track, spot, held, onHold, action, plot, player, svg, drawn }: {
+export function PlotDot({ track, stops, spot, held, onHold, action, plot, player, svg, drawn }: {
+  readonly stops: readonly number[]
   readonly track: Track; readonly spot: Spot; readonly held: Held | undefined; readonly onHold: (at: Pt) => void
   readonly action: PlotAction; readonly plot: PlotLayout; readonly player: LecturePlayer; readonly svg: RefObject<SVGSVGElement | null>; readonly drawn: number
 }): ReactNode {
@@ -73,34 +84,51 @@ export function PlotDot({ track, spot, held, onHold, action, plot, player, svg, 
   const [from, to] = [placeOf(plot, moves.at(-2)?.action ?? last.action), placeOf(plot, last.action)]
   // 两头都在线上就顺着线滑，不然直着走过去
   const along = !free && moves.at(-2)?.action.y === undefined
-  const x = from.x + (to.x - from.x) * sliding
+  const x = sliding === 1 ? to.x : from.x + (to.x - from.x) * sliding
   const at: Pt = held ?? { x, y: along ? plot.fn(x) : from.y + (to.y - from.y) * sliding }
   const dot = { x: plot.toX(at.x), y: inside(plot, at.y) }
   const slope = last.action.tangent && !free ? slopeAt(plot.fn, at.x, span) : undefined
-  const caption = captionOf(track, at, held !== undefined)
+  const caption = captionOf(plot, track, at, held !== undefined)
   const key = track.name ? `dot-${track.name}` : 'dot'
   const live = drawn === 1 && sliding === 1
 
-  const hold = (next: Pt): void => {
-    if (free) return onHold(next)
-    const size = span / 200
-    const onLine = Math.round(Math.min(action.xMax, Math.max(action.xMin, next.x)) / size) * size
-    if (Number.isFinite(plot.fn(onLine))) onHold({ x: onLine, y: plot.fn(onLine) })
+  const alongCurve = (value: number): void => {
+    const onLine = Math.min(action.xMax, Math.max(action.xMin, value))
+    const y = plot.fn(onLine)
+    if (Number.isFinite(y)) onHold({ x: onLine, y })
   }
-  const grab = (event: PointerEvent): void => follow(event, svg, (hand) => {
-    const px = { x: hand.x * plot.width, y: hand.y * plot.height }
-    hold(free ? dropAt(action, plot, px, to) : { x: action.xMin + ((px.x - frame.left) / (frame.right - frame.left)) * span, y: 0 })
-  })
+  const grab = (event: PointerEvent): void => {
+    const box = svg.current?.getBoundingClientRect()
+    if (!box?.width) return
+    // 抓的是圆内某处。记住它离圆心的距离，手回到原处，点也回到原处。
+    const offset = Math.max(-16, Math.min(16, (event.clientX - box.left) / box.width * plot.width - dot.x))
+    follow(event, svg, (hand) => {
+      const px = { x: hand.x * plot.width, y: hand.y * plot.height }
+      if (free) return onHold(dropAt(action, plot, px, to))
+      const value = action.xMin + ((px.x - offset - frame.left) / (frame.right - frame.left)) * span
+      const size = span / 200
+      const grid = to.x + Math.round((value - to.x) / size) * size
+      const nearest = stops.reduce((best, v) => Math.abs(v - value) < Math.abs(best - value) ? v : best, to.x)
+      alongCurve(Math.abs(nearest - value) <= size / 2 ? nearest : grid)
+    })
+  }
   const nudge = (event: KeyboardEvent): void => {
     const right = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
     const up = !free ? 0 : event.key === 'ArrowDown' ? -1 : event.key === 'ArrowUp' ? 1 : 0
     if (!right && !up) return
     event.preventDefault()
     event.stopPropagation()
-    if (!free) return hold({ x: at.x + (right * span) / 50, y: 0 })
+    if (!free) {
+      // 把零点、题给点和边界插入原键盘刻度，正反方向经过同一组位置。
+      const size = span / 50
+      const index = Math.floor(right * (at.x - to.x) / size + 1e-9) + 1
+      const next = to.x + right * index * size
+      const stop = stops.reduce((best, v) => right * (v - at.x) > 0 && right * (v - best) < 0 ? v : best, next)
+      return alongCurve(stop)
+    }
     const range = freeRange(action, plot)
     const step = (value: number, by: number, [low, high]: readonly [number, number], size: number): number => (by ? Number(Math.min(high, Math.max(low, value + by * tidyStep(size / 50))).toPrecision(12)) : value)
-    hold({ x: step(at.x, right, range.x, span), y: step(at.y, up, range.y, plot.yMax - plot.yMin) })
+    onHold({ x: step(at.x, right, range.x, span), y: step(at.y, up, range.y, plot.yMax - plot.yMin) })
   }
   /** 切线往两头伸出去一样长。 */
   const tangent = (): string => {
@@ -114,13 +142,13 @@ export function PlotDot({ track, spot, held, onHold, action, plot, player, svg, 
     <>
       {!held && moves.slice(0, -1).map(({ action: old, beat }) => <circle key={beat} className="dt2-wb-ghost" cx={plot.toX(old.x)} cy={inside(plot, placeOf(plot, old).y)} r={4.5} />)}
       {/* 几个点叠在一竖排时，别的点引下来的虚线会压在上面。只有拖的那一圈接鼠标，才不会被挡住 */}
-      <g opacity={moves.length > 1 ? 1 : sliding} pointerEvents="none" data-dot={track.name} data-at={`${short(at.x)},${short(at.y)}`}>
+      <g opacity={moves.length > 1 ? 1 : sliding} pointerEvents="none" data-dot={track.name} data-at={readAt(plot, at).join(',')}>
         {slope !== undefined && <path className="dt2-wb-tangent" {...named('tangent', copy.spots.tangent(short(slope)), 'line')} d={tangent()} />}
         {/* 离开线的点，横着也引一条到纵轴，才读得出多高 */}
         <path className="dt2-wb-drop" d={`M${dot.x} ${dot.y}V${frame.bottom}${free ? `M${dot.x} ${dot.y}H${frame.left}` : ''}`} fill="none" />
         <circle className="dt2-wb-dot" {...named(key, copy.spots.point(caption))} cx={dot.x} cy={dot.y} r={6.5} />
         <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}>{caption}</text>
-        {live && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
+        {live && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuemin={free ? freeRange(action, plot).y[0] : action.xMin} aria-valuemax={free ? plot.yMax : action.xMax} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
       </g>
     </>
   )

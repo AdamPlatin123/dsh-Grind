@@ -26,24 +26,22 @@ import type { CourseSide } from './course/mount.js'
 import { COURSE_DOMAIN, openCourseStore } from './course/store.js'
 import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp, type WebServerLike } from './http.js'
+import { Desk } from './lecture/desk.js'
 import { registerLectureHttp, registerSoundHttp } from './lecture/mount.js'
 import { forgetBackup, MoveIn } from './move-in.js'
 import { Pictures } from './lecture/pictures.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
-import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore } from './lecture/store.js'
-import type { LectureStore } from './lecture/store.js'
+import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore, type LectureStore } from './lecture/store.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
-import { openRecall, RECALL_DOMAIN } from './recall.js'
-import type { Recall } from './recall.js'
+import { openRecall, RECALL_DOMAIN, type Recall } from './recall.js'
 import { openRoom } from './room.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore, type DtutorStore } from './store.js'
-import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME } from './study.js'
-import type { Study } from './study.js'
-import { isTutorRunning, promptSession, registerTutorPrompt } from './tutor/prompt.js'
-import type { SystemPromptLike } from './tutor/prompt.js'
+import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME, type Study } from './study.js'
+import { isTutorRunning, promptSession, registerTutorPrompt, type SystemPromptLike } from './tutor/prompt.js'
 import { watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
+import { hostUpdates } from './update.js'
 
 export const name = 'diagnostic-tutor'
 export const inject = ['tools', 'storageDomain']
@@ -93,18 +91,19 @@ export async function apply(ctx: Context): Promise<void> {
   const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
   const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
+  const desk = new Desk()
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course),
-    wake: (sessionId, text) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, coursing(sessionId))),
+    wake: (sessionId, text, waits) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, desk })),
     onAnswer: (count) => activity?.add('answers', count), settled: (...at) => recall?.settled(...at) ?? false,
   }
 
-  ctx.effect(() => watchTurns(ctx, study))
+  ctx.effect(() => watchTurns(ctx, study, desk))
   const moving = new MoveIn(ctx, study, running)
   moving.start()
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
-    target.effect(() => registerStudyHttp(server, study, recall, (workspaceId) => openRoom(ctx, workspaceId), () => moving.settled()))
+    target.effect(() => registerStudyHttp(server, study, recall, (workspaceId) => openRoom(ctx, workspaceId), () => moving.settled(), hostUpdates(ctx)))
     target.effect(() => registerSoundHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,
@@ -114,7 +113,7 @@ export async function apply(ctx: Context): Promise<void> {
         return sessionId ? study.during(sessionId, 'review', go) : go()
       },
     }))
-    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, course: side, onStudied: (what) => activity?.add(what) }))
+    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, desk, course: side, onStudied: (what) => activity?.add(what) }))
     if (side) target.effect(() => registerCourseHttp(ctx, server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })

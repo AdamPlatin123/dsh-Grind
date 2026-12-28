@@ -111,7 +111,7 @@ describe('一节节上课', () => {
     expect((await it.call(`${STUDY_PREFIX}/topics`)).body.topics[0]!.course!.next).toMatchObject({ no: 1, quiz: { answered: 1, total: 2 } })
     const end = await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 1, choice: null })
     expect(end.view).toMatchObject({ next: 'l2', lessons: [{ done: true, quiz: { correct: 1, done: true } }, { done: false }, { done: false }] })
-    expect((await it.sees(it.a)).text).toMatch(/quiz: 1 of 2 answered correctly\n[^]*Still wrong in quizzes[^\n]*\n- l1 "2 \+ 2 = \?" \(chose "not sure"; right: "4"\)/)
+    expect((await it.sees(it.a)).text).toMatch(/quiz: 1 of 2 answered correctly\n[^]*Uncertain in quizzes[^\n]*\n- l1 "2 \+ 2 = \?" \(chose "not sure"; right: "4"\)/)
   })
 
   it('回看不再叫导师，也不会退回没上完；再测一次是新的一份', async () => {

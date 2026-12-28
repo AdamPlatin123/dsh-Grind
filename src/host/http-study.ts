@@ -9,6 +9,7 @@ import type { WebServerLike } from './http.js'
 import type { Recall } from './recall.js'
 import type { Study } from './study.js'
 import { guarded } from './trust-fence.js'
+import type { Updates } from './update.js'
 
 export const STUDY_PREFIX = '/diagnostic-tutor/study'
 const MAX_BODY = 4 * 1024
@@ -38,9 +39,9 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown } catch { return undefined }
 }
 
-type RoomSides = [room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>]
+type RoomSides = [room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>, updates?: Updates]
 
-export function createStudyHandler(study: Study, recall?: Recall, room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>): ReturnType<typeof guarded> {
+export function createStudyHandler(study: Study, recall?: Recall, room?: (workspaceId: string) => Promise<string>, moved?: () => Promise<void>, updates?: Updates): ReturnType<typeof guarded> {
   return guarded(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const route = `${req.method ?? 'GET'} ${url.pathname.replace(STUDY_PREFIX, '')}`
@@ -49,6 +50,8 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
       await study.sweep()
       return send(res, 200, { ok: true, topics: study.topics() })
     }
+    if (updates && route === 'GET /update') return send(res, 200, { ok: true, ...await updates.view() })
+    if (updates && route === 'POST /update') return send(res, 200, { ok: true, ...await updates.start() })
     if (route === 'GET /activity') return send(res, 200, { ok: true, ...study.activity() })
     if (route === 'GET /recall') return send(res, 200, { ok: true, ...(recall?.view() ?? { today: localDay(), cards: [], coming: [] }) })
     if (route === 'POST /recall') {

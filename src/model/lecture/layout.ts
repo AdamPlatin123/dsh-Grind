@@ -242,6 +242,7 @@ export function tokenSpan(layout: DiagramLayout, route: Pick<EdgeCurve, 'a' | 'b
 
 export interface PlotLayout {
   readonly width: number; readonly height: number
+  readonly xSpan: number
   readonly points: readonly (Pt | null)[]
   readonly xTicks: readonly number[]; readonly yTicks: readonly number[]
   readonly toX: (x: number) => number; readonly toY: (y: number) => number
@@ -258,17 +259,51 @@ export function tidyStep(raw: number): number {
   return ([1, 2, 5, 10].find((k) => k * base >= raw) ?? 10) * base
 }
 
-function ticks(min: number, max: number): number[] {
-  const step = tidyStep((max - min) / 5)
-  const out: number[] = []
-  for (let k = Math.ceil(min / step - 1e-9); k * step <= max + step * 1e-9; k += 1) out.push(Number((k * step).toPrecision(12)))
-  return out
+/** 数值很大而变化很小时增补有效位，刻度、点和校验提示保持一致。 */
+export function plotNumber(value: number, span = 0): string {
+  if (!Number.isFinite(value)) return String(value)
+  if (!value || (Number.isFinite(span) && Math.abs(value) < span * Number.EPSILON)) return '0'
+  const scale = span > 0 ? Math.ceil(Math.log10(Math.abs(value) / span)) : 0
+  return String(Number(value.toPrecision(Math.min(17, Math.max(6, scale + 5)))))
+}
+
+function ticks(min: number, max: number, parts = 5): number[] {
+  const step = tidyStep((max - min) / parts)
+  const start = Math.ceil(min / step - 1e-9)
+  // 大偏置下 start + 1 不一定大于 start。按段数迭代并去重。
+  const out = new Set<number>()
+  for (let i = 0; i <= parts; i++) {
+    const value = (start + i) * step
+    if (value <= max + step * 1e-9) out.add(Number(plotNumber(value, max - min)))
+  }
+  return [...out]
 }
 
 const SAMPLES = 180
 
+/** abs、relu 内的仿射式在零处换边。折线、纵轴和手写的节点值用同一组位置。 */
+export function plotKnots({ xMin, xMax, fn }: PlotAction): number[] {
+  const source = fn.replace(/\s+/g, ''), xs = new Set<number>()
+  for (const match of source.matchAll(/(?:abs|relu)\(/gi)) {
+    const start = match.index + match[0].length
+    let end = start
+    for (let depth = 1; depth > 0 && end < source.length; end++) depth += source[end] === '(' ? 1 : source[end] === ')' ? -1 : 0
+    const inner = compileExpr(source.slice(start, end - 1))
+    const a = inner(xMin), b = inner(xMax)
+    const x = xMin + (xMax - xMin) * (a / (a - b))
+    if (xMin < x && x < xMax && Math.abs(inner(x)) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b))) xs.add(x)
+  }
+  return [...xs]
+}
+function samples(action: PlotAction, marked: readonly number[]): number[] {
+  const { xMin, xMax } = action
+  const xs = new Set(Array.from({ length: SAMPLES + 1 }, (_, i) => i === SAMPLES ? xMax : xMin + ((xMax - xMin) * i) / SAMPLES))
+  for (const x of [0, ...marked, ...plotKnots(action)]) if (xMin < x && x < xMax) xs.add(x)
+  return [...xs].sort((a, b) => a - b)
+}
+
 /** 去掉算不出来的点；再去掉两头 2% 的极端值，像 1/x 这样冲到天上的曲线也能看清主体。 */
-export function plotRange(action: PlotAction): { min: number; max: number; valid: number } {
+export function plotRange(action: PlotAction, marked: readonly number[] = []): { min: number; max: number; valid: number } {
   const fn = compileExpr(action.fn)
   const ys: number[] = []
   for (let i = 0; i <= SAMPLES; i += 1) {
@@ -281,7 +316,15 @@ export function plotRange(action: PlotAction): { min: number; max: number; valid
   const low = ys[Math.floor(ys.length * 0.02)] ?? min
   const high = ys[Math.ceil(ys.length * 0.98) - 1] ?? max
   if (max - min > (high - low) * 4 && high > low) [min, max] = [low, high]
-  if (max - min < 1e-9) [min, max] = [min - 1, max + 1]
+  // 明确给出的点与精确折点不能被分位裁剪丢掉。有效率仍只按原始等距格计算。
+  const keep = [...plotKnots(action), ...marked].filter(x => x >= action.xMin && x <= action.xMax).map(fn).filter(Number.isFinite)
+  min = Math.min(min, ...keep)
+  max = Math.max(max, ...keep)
+  // 只有常数才需要人为扩展高度。微量信号也有自己的上下限。
+  if (min === max) {
+    const pad = Math.max(1, Math.abs(min) * Number.EPSILON * 8)
+    return { min: min - 1.2 * pad, max: max + 1.2 * pad, valid: ys.length / (SAMPLES + 1) }
+  }
   const pad = (max - min) * 0.1
   return { min: min - pad, max: max + pad, valid: ys.length / (SAMPLES + 1) }
 }
@@ -291,13 +334,12 @@ export function plotRange(action: PlotAction): { min: number; max: number; valid
  * `room`：要让学习者先猜，起点上下都留出能画的地方，不然往哪边画一看就知道。
  * `heights` 是离开曲线的点各有多高，也一开始就留够。
  */
-export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = [], room = false, heights: readonly number[] = []): PlotLayout {
+export function layoutPlot(action: PlotAction, available: number, others: readonly string[] = [], room = false, heights: readonly number[] = [], marked: readonly number[] = []): PlotLayout {
   const width = Math.min(620, Math.max(280, available))
   // 轴的名字另外占地方，画线的那一块不变小
   const [above, below] = [action.yLabel ? 22 : 0, action.xLabel ? 20 : 0]
   const height = Math.max(250, Math.round(width * 0.52)) + above + below
-  const frame = { left: 46, right: width - 18, top: 16 + above, bottom: height - 30 - below }
-  const ranges = [action.fn, ...others].map((fn) => plotRange({ ...action, fn }))
+  const ranges = [action.fn, ...others].map((fn, i) => plotRange({ ...action, fn }, i === 0 ? marked : []))
   const fn = compileExpr(action.fn)
   let min = Math.min(...ranges.map((range) => range.min))
   let max = Math.max(...ranges.map((range) => range.max))
@@ -313,15 +355,23 @@ export function layoutPlot(action: PlotAction, available: number, others: readon
     min = Math.min(min, ...heights.map((y) => (y >= 0 ? Math.max(Math.min(min, 0), y - spare) : y - spare)))
     max = Math.max(max, ...heights.map((y) => y + spare))
   }
+  const yTicks = ticks(min, max)
+  const span = action.xMax - action.xMin
+  const space = (ns: readonly number[], size: number) => Math.max(0, ...ns.map(t => textWidth(plotNumber(t, size), 13)))
+  const left = Math.max(46, Math.ceil(space(yTicks, max - min)) + 12)
+  const label = space(ticks(action.xMin, action.xMax), span)
+  const right = width - Math.max(18, Math.ceil(label / 2) + 4)
+  const frame = { left, right, top: 16 + above, bottom: height - 30 - below }
+  const parts = Math.max(2, Math.min(5, Math.floor((right - left) / (label + 10))))
+  const xTicks = ticks(action.xMin, action.xMax, parts)
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
-  const trace = (curve: (x: number) => number): (Pt | null)[] => Array.from({ length: SAMPLES + 1 }, (_, i): Pt | null => {
-    const x = action.xMin + ((action.xMax - action.xMin) * i) / SAMPLES
+  const trace = (curve: (x: number) => number, source: string): (Pt | null)[] => samples({ ...action, fn: source }, marked).map((x) => {
     const y = curve(x)
     return Number.isFinite(y) && y >= min && y <= max ? { x: toX(x), y: toY(y) } : null
   })
-  const extra = others.map((source) => { const curve = compileExpr(source); return { fn: curve, points: trace(curve) } })
-  return { width, height, points: trace(fn), extra, frame, toX, toY, fn, xTicks: ticks(action.xMin, action.xMax), yTicks: ticks(min, max), yMin: min, yMax: max }
+  const extra = others.map((source) => { const curve = compileExpr(source); return { fn: curve, points: trace(curve, source) } })
+  return { width, height, points: trace(fn, action.fn), extra, frame, toX, toY, fn, xSpan: span, xTicks, yTicks, yMin: min, yMax: max }
 }
 
 const clean = (value: number): number => Number(value.toPrecision(12)) + 0
@@ -338,7 +388,7 @@ export function dropAt(action: PlotAction, plot: PlotLayout, hand: Pt, home: Pt)
   const { frame } = plot
   const range = freeRange(action, plot)
   const within = (value: number, [low, high]: readonly [number, number]): number => Math.min(high, Math.max(low, value))
-  const round = (value: number, size: number, limits: readonly [number, number]): number => { const step = tidyStep(size / 100); return clean(within(Math.round(value / step) * step, limits)) }
+  const round = (value: number, size: number, limits: readonly [number, number]): number => { const step = tidyStep(size / 100); return within(clean(Math.round(value / step) * step), limits) }
   const x = Math.abs(plot.toX(home.x) - hand.x) < 10 ? home.x : round(action.xMin + ((hand.x - frame.left) / (frame.right - frame.left)) * (action.xMax - action.xMin), action.xMax - action.xMin, range.x)
   const line = plot.fn(x)
   if (Number.isFinite(line) && line >= range.y[0] && line <= range.y[1] && Math.abs(plot.toY(line) - hand.y) < 8) return { x, y: clean(line) }

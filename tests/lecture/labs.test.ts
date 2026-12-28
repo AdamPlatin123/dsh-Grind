@@ -25,6 +25,7 @@ describe('离线试讲、本地模型、导师回执', () => {
     expect(matches(spec.title)).toContain(name)
     expect(matches(spec.en)).toContain(name)
     expect(study.source).toBeTruthy()
+    expect(study.source).not.toContain('`')
     for (const formula of study.tex) expect(renderToString(formula, {throwOnError:true})).toContain('katex')
     for (const zh of [true,false]) {
       const {steps} = lesson(name,zh)
@@ -40,6 +41,11 @@ describe('离线试讲、本地模型、导师回执', () => {
         const facts = experimentFacts(action)
         expect(facts).not.toMatch(/NaN|Infinity|undefined/)
         const p=settings(spec,action), t=stopTime(action,p,spec)
+        // 焦点要在这一刻有数。接下来的步骤才得到的读数不能提前拿来当讲解重点。
+        if(action.focus&&action.focus!=='trace'){
+          const i=spec.focuses!.indexOf(action.focus)
+          expect(spec.sample(p,t,zh).metrics[i]!.value,step.say).not.toBe('—')
+        }
         if (action.guess && study.forecast) {
           const value=study.forecast.read(p,t)
           expect(predictionFits(action,[value])).toBe(true)

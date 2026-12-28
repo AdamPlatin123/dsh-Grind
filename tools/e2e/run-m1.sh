@@ -174,6 +174,11 @@ if [ -n "${DTUTOR_E2E_NO_EYES:-}" ]; then
   printf "%s\n" "import fs from 'node:fs'" "import { syncBuiltinESMExports } from 'node:module'" "const own = fs.existsSync" "fs.existsSync = (path) => path !== '/usr/bin/osascript' && own(path)" "syncBuiltinESMExports()" > "$root/no-eyes.mjs"
   eyes=(env "NODE_OPTIONS=--import=file://$root/no-eyes.mjs")
 fi
+# DTUTOR_E2E_PRELOAD：随宿主先加载的一个文件，比如 lib/fake-web.mjs，把外面的网站换成假的
+if [ -n "${DTUTOR_E2E_PRELOAD:-}" ]; then
+  [ -f "$DTUTOR_E2E_PRELOAD" ] || die "找不到 $DTUTOR_E2E_PRELOAD"
+  eyes=(env "NODE_OPTIONS=--import=file://$DTUTOR_E2E_PRELOAD")
+fi
 host=("$node" "$bin" --profile "$profile" --no-open --port "$port")
 if [ "$mode" = mock ]; then
   mock_args=(--port "$mock_port")

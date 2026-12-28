@@ -6,9 +6,10 @@
  * 拿不准的都放过：认不出是同一样东西、写的是约数、差得肉眼看不出来。错误信息写给模型看，也说清不是同一回事时该怎么写。
  */
 import { compileExpr } from './expr.js'
+import { opticalIssue } from './check-optics-table.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
-import { plotRange } from './layout.js'
+import { plotKnots, plotNumber, plotRange } from './layout.js'
 import type { Action, Step } from './types.js'
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>
@@ -17,8 +18,10 @@ interface Named { readonly name: string; readonly unit: string; readonly gap: bo
 interface Amount { readonly value: number; readonly decimals: number; readonly rest: string }
 /** `run`：第一列就是数（时间、年份），一行接一行是同一条线上的点，不是两个国家、两个人。 */
 interface Pair { readonly x: Amount; readonly y: Amount; readonly gap: boolean; readonly run: boolean; readonly row: number }
-interface Sheet { readonly id: string; readonly rows: string[][]; readonly step: number }
-interface Graph { readonly plot: Of<'plot'>; readonly fns: Fn[]; readonly points: { readonly x: number; readonly y: number }[]; readonly step: number; readonly x: Named; readonly y: readonly Named[]; readonly bare: boolean; readonly span: number }
+interface Sheet { readonly id: string; readonly label?: string | undefined; readonly rows: string[][]; readonly step: number }
+interface Curve { readonly fn: Fn; readonly knots: readonly number[] }
+const curveOf = (plot: Of<'plot'>): Curve => ({ fn: compileExpr(plot.fn), knots: plotKnots(plot) })
+interface Graph { readonly plot: Of<'plot'>; readonly curves: Curve[]; readonly points: { readonly x: number; readonly y: number }[]; readonly step: number; readonly x: Named; readonly y: readonly Named[]; readonly bare: boolean; readonly span: number }
 
 const flat = (text: string): string => bareTex(text).replace(/\\text\{([^}]*)\}/g, '$1').replace(/\\[,;: ]|[\s*{}$]/g, '').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/−/g, '-').toLowerCase()
 const singular = (text: string): string => text.replace(/(?<=[a-z]{2})s$/, '')
@@ -94,11 +97,30 @@ function pairsOf(rows: readonly (readonly string[])[], { x, y, bare }: Graph): P
 }
 
 const rounding = ({ decimals }: Amount): number => 0.5 * 10 ** -decimals
-/** 在线上，或者就是图上单独摆的那个点。差不到图高的 2% 看不出来，不算错。 */
-function onGraph({ x, y }: Pair, { fns, points, span }: Graph): boolean {
+/** 容许末位舍入，但不能抹掉整段变化、跨零或把相对起点的方向写反。 */
+function agrees(actual: number, given: Amount, span: number, limit: number, start = 0): boolean {
+  if (!Number.isFinite(actual) || !Number.isFinite(given.value)) return false
+  const noise = 8 * Number.EPSILON * Math.max(Math.abs(actual), Math.abs(given.value), Math.min(span, 1))
+  const error = Math.abs(actual - given.value)
+  if (error > limit) return false
+  if (error <= noise) return true
+  for (const base of [0, start]) {
+    if (Math.abs(actual - base) > noise && Math.abs(given.value - base) > noise && (actual - base) * (given.value - base) < 0) return false
+  }
+  return error <= Math.min(rounding(given), 0.05 * span) + noise
+}
+/** 折点是两段共同的节点。未注明约数时，不能把图上有小数的节点写成整数。 */
+function atCurve({ fn, knots }: Curve, plot: Of<'plot'>, x: number, given: Amount, span: number, limit: number, approx = false): boolean {
+  const actual = fn(x)
+  if (!agrees(actual, given, span, limit, fn(plot.xMin))) return false
+  if (approx || !Number.isInteger(given.value) || Number(plotNumber(actual, span)) === given.value) return true
+  return !knots.some(k => Math.abs(x - k) <= Number.EPSILON * 8 * Math.max(Math.abs(k), plot.xMax - plot.xMin))
+}
+/** 在线上，或者就是图上单独摆的那个点。 */
+function onGraph({ x, y }: Pair, { curves, points, span, plot }: Graph): boolean {
   const slack = Math.max(0.02 * span, Math.min(rounding(y), 0.05 * span)) + 1e-9
-  return fns.some((fn) => { const at = fn(x.value); return Number.isFinite(at) && Math.abs(at - y.value) <= slack })
-    || points.some((point) => Math.abs(point.x - x.value) <= Math.max(1e-9, Math.abs(point.x) * 0.02) && Math.abs(point.y - y.value) <= slack)
+  return curves.some(curve => atCurve(curve, plot, x.value, y, span, slack))
+    || points.some(point => agrees(point.x, x, plot.xMax - plot.xMin, Math.max(1e-9, Math.abs(point.x) * 0.02)) && agrees(point.y, y, span, slack))
 }
 /** 沿着线走 `dx`，高低最少差多少、最多差多少。`dx` 比整张图还宽时：直线照样能算，弯的说不准。 */
 function stepOf(fn: Fn, { xMin, xMax }: Of<'plot'>, dx: number): readonly [number, number] | undefined {
@@ -111,11 +133,11 @@ function stepOf(fn: Fn, { xMin, xMax }: Of<'plot'>, dx: number): readonly [numbe
   return [Math.min(...diffs) * (dx / reach), Math.max(...diffs) * (dx / reach)]
 }
 /** 一换一的账：少了这么多 x，正好多出这么多 y。 */
-function onStep({ x, y }: Pair, { fns, plot }: Graph): boolean {
+function onStep({ x, y }: Pair, { curves, plot }: Graph): boolean {
   const [dx, dy] = [Math.abs(x.value), Math.abs(y.value)]
   if (dx === 0 || dy === 0) return false
   const slack = Math.max(0.02 * dy, y.decimals > 0 ? rounding(y) : 0) + 1e-9
-  return fns.some((fn) => { const range = stepOf(fn, plot, dx); return range === undefined || (dy >= range[0] - slack && dy <= range[1] + slack) })
+  return curves.some(({ fn }) => { const range = stepOf(fn, plot, dx); return range === undefined || (dy >= range[0] - slack && dy <= range[1] + slack) })
 }
 
 /**
@@ -138,11 +160,11 @@ function wrongRows(pairs: readonly Pair[], graph: Graph, strict: boolean): Pair[
   return pairs.some((pair) => onStep(pair, graph)) ? [] : [...pairs]
 }
 
-const short = (value: number): string => String(Number(value.toPrecision(3)))
-function complain({ id, rows }: Sheet, pair: Pair, { plot, fns, x }: Graph): string {
+function complain({ id, rows }: Sheet, pair: Pair, { plot, curves, x, span }: Graph): string {
+  const short = (value: number) => plotNumber(value, span)
   const [name, other] = [plot.xLabel ?? 'x', plot.yLabel ?? 'y']
-  const at = fns[0]!(pair.x.value)
-  const range = stepOf(fns[0]!, plot, Math.abs(pair.x.value) || 1)
+  const at = curves[0]!.fn(pair.x.value)
+  const range = stepOf(curves[0]!.fn, plot, Math.abs(pair.x.value) || 1)
   const reads = Number.isFinite(at) && pair.x.value >= plot.xMin && pair.x.value <= plot.xMax ? `at ${pair.x.value} the graph reads ${short(at)}` : `the graph only runs from ${plot.xMin} to ${plot.xMax}`
   const costs = !range || pair.x.value === 0 || x.name === 'x' ? '' : `, and moving ${Math.abs(pair.x.value)} along it changes ${other} by ${range[1] - range[0] < 1e-6 * range[1] ? short(range[0]) : `${short(range[0])} to ${short(range[1])}`}`
   const where = pair.row > 0 ? `row ${pair.row} (${JSON.stringify(rows[pair.row]?.join(' | '))})` : 'one column'
@@ -175,7 +197,7 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
   const bars: { action: Of<'bars'>; step: number }[] = []
   const take = (action: Action, step: number): void => {
     switch (action.type) {
-      case 'table': if ((action.style ?? 'table') === 'table' && action.rows.length > 1) sheets.set(action.id, { id: action.id, rows: action.rows.map((row) => [...row]), step }); break
+      case 'table': if ((action.style ?? 'table') === 'table' && action.rows.length > 1) sheets.set(action.id, { id: action.id, label: action.label, rows: action.rows.map((row) => [...row]), step }); break
       case 'fill': {
         const sheet = sheets.get(action.target)
         const row = sheet?.rows[action.row]
@@ -190,11 +212,15 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
         const y = action.yLabel !== undefined ? [namedOf(action.yLabel)] : ['y', 'f(x)', `y=${action.fn}`, action.fn].map((text) => ({ name: flat(text), unit: '', gap: false }))
         try {
           const { min, max } = plotRange(action)
-          graphs.set(action.id, { plot: action, fns: [compileExpr(action.fn)], points: [], step, x: namedOf(action.xLabel ?? 'x'), y, bare, span: (max - min) / 1.2 })
+          graphs.set(action.id, { plot: action, curves: [curveOf(action)], points: [], step, x: namedOf(action.xLabel ?? 'x'), y, bare, span: (max - min) / 1.2 })
         } catch { /* 算式读不懂，画曲线那一步已经报过 */ }
         break
       }
-      case 'curve': try { graphs.get(action.target)?.fns.push(compileExpr(action.fn)) } catch { /* 同上 */ } break
+      case 'curve': {
+        const graph = graphs.get(action.target)
+        try { if (graph) graph.curves.push(curveOf({ ...graph.plot, fn: action.fn })) } catch { /* 同上 */ }
+        break
+      }
       case 'point': if (action.y !== undefined) graphs.get(action.target)?.points.push({ x: action.x, y: action.y }); break
       case 'bars': bars.push({ action, step }); break
       default:
@@ -205,10 +231,19 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
 
   steps.forEach(({ do: action }, i) => {
     if (action?.type !== 'point' || action.label === undefined) return
-    const [, a, b] = /\((-?\d+(?:\.\d+)?)[,，](-?\d+(?:\.\d+)?)\)/.exec(flat(action.label)) ?? []
-    const y = action.y ?? graphs.get(action.target)?.fns[0]!(action.x)
-    if (a === undefined || y === undefined || !Number.isFinite(y)) return
-    if (Math.abs(Number(a) - action.x) > 0.051 || Math.abs(Number(b) - y) > Math.max(0.051, Math.abs(y) * 0.02)) issues.push({ step: i + 1, message: `the label says (${a}, ${b}) but the point is at (${short(action.x)}, ${short(y)})` })
+    const [, a, b] = /\(([+-]?\d+(?:\.\d+)?)[,，]([+-]?\d+(?:\.\d+)?)\)/.exec(flat(action.label)) ?? []
+    const graph = graphs.get(action.target)
+    const y = action.y ?? graph?.curves[0]!.fn(action.x)
+    if (a === undefined || b === undefined || y === undefined || !Number.isFinite(y)) return
+    const width = graph ? graph.plot.xMax - graph.plot.xMin : Infinity
+    const span = graph?.span ?? Infinity
+    const given = amountOf(b)!, limit = Math.max(0.051, Math.abs(y) * 0.02)
+    const right = action.y === undefined && graph
+      ? atCurve(graph.curves[0]!, graph.plot, action.x, given, span, limit, /(?:约|≈|about|approximately|approx\.?)\(/.test(flat(action.label)))
+      : agrees(y, given, span, limit)
+    if (!agrees(action.x, amountOf(a)!, width, 0.051) || !right) {
+      issues.push({ step: i + 1, message: `the label says (${a}, ${b}) but the point is at (${plotNumber(action.x, width)}, ${plotNumber(y, span)})` })
+    }
   })
 
   const real = [...sheets.values()].find(({ rows }) => isReal(rows))
@@ -216,6 +251,8 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
     if (step > 0 && real && (plot.xLabel === undefined || plot.yLabel === undefined)) issues.push({ step, message: `the table "${real.id}" has real amounts, so this graph needs xLabel and yLabel with the same names and units as the table; the numbers on both must agree` })
   }
   for (const sheet of sheets.values()) {
+    const optical = sheet.step > 0 && opticalIssue(sheet.label, sheet.rows)
+    if (optical) issues.push({ step: sheet.step, message: `table "${sheet.id}", ${optical}` })
     const rivals = [...graphs.values()].flatMap((graph) => {
       // 没写轴名的 x、y 到处都用，只在同一段里比
       const pairs = graph.bare && (sheet.step === 0 || graph.step === 0) ? [] : pairsOf(sheet.rows, graph)

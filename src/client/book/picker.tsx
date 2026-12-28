@@ -14,9 +14,12 @@ import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { Clip } from './clip.js'
 import { ScanAsk, ScanBar } from './scan.js'
+import { chosenFolder, droppedFolders, walkFolders } from './folder.js'
 import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
-import { addFiles, articlesIn, bookProgress, chooseByPage, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import { WebPut, WebRetry } from './web.js'
+import { useWebText } from './web-text.js'
+import { addFiles, addFolder, articlesIn, bookProgress, chooseByPage, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper } from './tray.js'
 
 const PHOTOS = '.jpg,.jpeg,.png,.heic,.heif,.webp'
@@ -60,7 +63,7 @@ function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: 
   )
   return (
     <div className="dt2-toc" data-dt2-toc={book.id}>
-      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
+      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : book.kind === 'web' ? copy.whichWeb : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
       <ul>{branches.map(branch)}</ul>
     </div>
   )
@@ -71,7 +74,7 @@ function Pages({ paper: { key, range }, book: { pages, shift: printed, chapters 
   const copy = useBookText()
   const shift = printed && range[0] > printed ? printed : 0
   const input = (label: string, value: number, onSet: (value: number) => void): ReactNode => (
-    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={shift + '-' + value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
+    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={label + '-' + shift + '-' + value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
   )
   return <p className="dt2-toc-pages"><span>{printed && !shift ? copy.index.sheet : chapters.length ? copy.index.range : copy.noChapters}</span>{input(copy.from, range[0], (from) => setRange(key, from, range[1]))}<span>{copy.until}</span>{input(copy.to, range[1], (to) => setRange(key, range[0], to))}</p>
 }
@@ -79,7 +82,7 @@ function Pages({ paper: { key, range }, book: { pages, shift: printed, chapters 
 /** `busy`：正在照着图认字，有一道光扫过去。 */
 function Front({ book, busy }: { readonly book: Book; readonly busy: boolean }): ReactNode {
   const sheet = useSheet(book.id, 1)
-  return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined} data-photo={book.kind === 'photos' ? '' : undefined} data-busy={busy ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name="book" size={22} />}</span>
+  return <span className="dt2-paper-front" style={{ aspectRatio: `1 / ${book.tall}` }} data-wide={book.tall < 1 ? '' : undefined} data-photo={book.kind === 'photos' ? '' : undefined} data-busy={busy ? '' : undefined}>{sheet?.src ? <img src={sheet.src} alt="" draggable={false} /> : <Icon name={book.kind === 'web' ? 'globe' : 'book'} size={22} />}</span>
 }
 
 /** 剪出来的头几道题，叠着露个头。 */
@@ -114,6 +117,7 @@ function Pieces({ book, last }: { readonly book: Book; readonly last: boolean })
 /** `lead`：这是第一份等着认字的。`lax`：带了卷子或者论文，教材不勾章节也行。`last`：几份卷子、几篇论文里的最后一份，接下来会怎样只在这里说一遍。 */
 function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: boolean; readonly paper: Paper; readonly lax: Lax; readonly last: boolean; readonly lead: boolean }): ReactNode {
   const copy = useBookText()
+  const web = useWebText()
   const { key, name, book, trouble, role, now, photos } = paper
   const more = useRef<HTMLInputElement | null>(null)
   const indexing = book?.index?.state === 'reading'
@@ -136,7 +140,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
       {book ? <Front book={book} busy={busy} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{nameOfPaper(paper)}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'slides' || book.kind === 'photos')}</span>}</> : photos ? copy.developing : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? web.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'web' ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
         {book?.index && book.index.state !== 'ready' && <p data-dt2-progress={book.index.state}>
           <span role="status">{firstPick && indexing ? (book.index.through ?? 0) < firstPick ? copy.index.starting(firstPick) : copy.index.picking(book.index.through!) : copy.index[book.index.state](book.index.through ?? book.index.done, book.pages)}</span>{' '}
           <button type="button" className="dt2-btn-link" data-dt2-action="index-book" onClick={() => void bookProgress(key, indexing ? 'paused' : 'reading')}>{indexing ? copy.index.pause : copy.index.go}</button>{' '}
@@ -154,7 +158,9 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
             <button type="button" className="dt2-btn-link" data-dt2-action="more-photos" onClick={() => more.current?.click()}>{copy.more}</button>
           </p>
         )}
-        {book && !unread && !textbook && (
+        {(trouble === 'web-closed' || trouble === 'web-thin') && paper.link && <WebRetry id={key} link={paper.link} tried={!!paper.triedPaid} />}
+        {book?.source && <p data-dt2-source={book.source.by}>{web.pages(book.source.from)}{book.source.by === 'deepseek' && ` · ${web.paid}`} · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
+        {book && !unread && !textbook && book.kind !== 'web' && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-of={ROLES.length} data-at={ROLES.indexOf(role)}>
             {ROLES.map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
           </div>
@@ -170,10 +176,11 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
-export function PaperPicker({ want = false, textbook = false }: { readonly textbook?: boolean; readonly want?: boolean }): ReactNode {
+export function PaperPicker({ want = false, textbook = false, topic = '', web = false }: { readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
   const copy = useBookText()
-  const { papers, kept } = useTray()
+  const { papers, kept, folder } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
+  const whole = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLUListElement | null>(null)
   useEffect(() => { void loadKept() }, [])
   // 拖进来时这一块可能不在屏幕上，放好以后让他看得见
@@ -188,11 +195,16 @@ export function PaperPicker({ want = false, textbook = false }: { readonly textb
     <div className="dt2-papers">
       {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard textbook={textbook} key={paper.key} paper={paper} lax={lax} last={paper.key === exams.at(-1)?.key || paper.key === articles.at(-1)?.key} lead={paper.key === waiting} />)}</ul>}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
+      {web && <WebPut topic={topic} start />}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
         <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
+        <input ref={whole} type="file" hidden multiple {...{ webkitdirectory: '' }} data-dt2-folder="" onChange={(event) => { const found = chosenFolder([...event.target.files ?? []]); event.target.value = ''; if (found.length > 0) addFolder(found) }} />
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-folder" onClick={() => whole.current?.click()}><Icon name="folder" size={18} />{copy.putFolder}</button>
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
+      {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}</p>}
+      {!web && <WebPut topic={topic} />}
       {rest.length > 0 && (
         <div className="dt2-papers-kept" role="group" aria-label={copy.before}>
           <small>{copy.before}</small>
@@ -226,7 +238,12 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
       onDragEnter: mine(() => { depth.current += 1; setOver(true) }),
       onDragOver: mine((event) => { event.dataTransfer.dropEffect = 'copy' }),
       onDragLeave: mine(() => { depth.current -= 1; if (depth.current <= 0) reset() }),
-      onDrop: mine((event) => { reset(); addFiles([...event.dataTransfer.files], copy.photos) }),
+      onDrop: mine((event) => {
+        reset()
+        const folders = droppedFolders(event.dataTransfer.items)
+        if (folders) void walkFolders(folders).then(addFolder)
+        else addFiles([...event.dataTransfer.files], copy.photos)
+      }),
     },
   }
 }

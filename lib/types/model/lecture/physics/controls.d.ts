@@ -12,6 +12,8 @@ export declare const valueOf: (item: {
 export declare const domain: (c: Control, min: number, max: number, limit?: string) => Control;
 /** 一道题要能在原条件附近调，也要能跨过会改变现象的点，如液体密度或焦距。 */
 export declare function rulerFor(c: Control, given: number, conditions?: Params): Control;
+/** 不用统一保留五位小数，10⁻⁶ 和 1.01×10⁻⁶ 在轨迹实验里是不同的起点。 */
+export declare function controlText(n: number, step: number): string;
 /** 只改屏幕播放速度，不改采样时间、课件的终点或圈选回执。 */
 export declare function playbackRate(duration: number, preferred?: number): number;
 /** 正轴上限向上取整到便于分格的数。只用在画面，读数和回报始终按原值算。 */

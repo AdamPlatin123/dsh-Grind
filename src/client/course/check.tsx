@@ -10,8 +10,8 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line, Words } from '../ui/words.js'
 import { Waiting } from './parts.js'
-import { QuestionCard } from './question-card.js'
-import { answerQuiz, askAbout, openLesson, showRoute, showTab, startCheck, useCourse } from './state.js'
+import { Astray, QuestionCard } from './question-card.js'
+import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, startCheck, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 
 /** 这一处叫什么，前面带着当时是怎么停下来的。 */
@@ -33,7 +33,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
   const right = places.filter((place) => place.right).length
   const explain = async (item: QuizItem): Promise<void> => {
     const chose = item.chosen === null || item.chosen === undefined ? copy.unsure : item.options[item.chosen] ?? ''
-    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? '')) === 'chat') onChat?.()
+    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? ''), quizSource(lesson, check, item)) === 'chat') onChat?.()
   }
   const quizDone = lesson.quiz?.done === true
   return (
@@ -61,9 +61,10 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
               {items.map((item) => (
                 <div key={item.question} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
-                  {item.chosen !== item.right && <p className="dt2-muted"><s>{item.chosen === null || item.chosen === undefined ? copy.unsure : <Line text={item.options[item.chosen] ?? ''} />}</s></p>}
+                  {item.chosen !== item.right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
                   <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
+                  <Astray of={item} />
                   {item.chosen !== item.right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
                 </div>
               ))}

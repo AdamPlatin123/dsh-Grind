@@ -46,14 +46,55 @@ describe('系统语音', () => {
     spoken[0]!.onstart!(); spoken[0]!.onboundary!({ charIndex: 1 }); spoken[0]!.onend!()
     expect(events).toEqual(['start', 'at1', 'end'])
   })
-  it('没开口就报说完，或者一直没动静，都算失败', async () => {
+  it('一直没动静，先把这一句重念一次；还是没动静才算失败。没开口就报说完，直接算失败', async () => {
     vi.useFakeTimers()
     const spoken = install([local])
     const voice = (await systemVoice('zh'))!
     const a = log(); voice.speak('你好', a.options); spoken[0]!.onend!()
     expect(a.events).toEqual(['fail'])
     const b = log(); voice.speak('你好', b.options); vi.advanceTimersByTime(2600)
-    expect(b.events).toEqual(['fail'])
+    expect([b.events, spoken.length]).toEqual([[], 3])
+    vi.advanceTimersByTime(2600)
+    expect([b.events, spoken.length]).toEqual([['fail'], 3])
+    // 重念的这一次念出来了，就照常往下讲，整节课还有声音
+    const c = log(); const stop = voice.speak('你好', c.options); vi.advanceTimersByTime(2600)
+    spoken[3]!.onstart?.(); spoken[4]!.onstart!(); spoken[4]!.onend!()
+    expect(c.events).toEqual(['start', 'end'])
+    // 重念的时候停掉，也就停了
+    const d = log(); const quit = voice.speak('你好', d.options); vi.advanceTimersByTime(2600); quit(); vi.advanceTimersByTime(9000)
+    expect(d.events).toEqual([])
+    stop()
+  })
+  it('开始后不结束时只转静音一次，不重复朗读。迟到的回调不再打断下一句话', async () => {
+    vi.useFakeTimers()
+    const spoken = install([local])
+    const { events, options } = log()
+    const voice = (await systemVoice('zh'))!
+    voice.speak('先看这个数。', options)
+    spoken[0]!.onstart!()
+    vi.advanceTimersByTime(30_000)
+    spoken[0]!.onend!(); spoken[0]!.onerror!(); spoken[0]!.onstart!()
+    expect([events, spoken.length]).toEqual([['start', 'fail'], 1])
+  })
+  it('正常推进的慢读、停止和重复边界不会误报或让等待无限延长', async () => {
+    vi.useFakeTimers()
+    const spoken = install([local])
+    const voice = (await systemVoice('zh'))!
+    const a = log()
+    voice.speak('这个句子会慢一点。'.repeat(6), { ...a.options, rate: .5 })
+    spoken[0]!.onstart!()
+    for (let k = 1; k <= 5; k++) { vi.advanceTimersByTime(7000); spoken[0]!.onboundary!({ charIndex: k * 9 }) }
+    spoken[0]!.onend!()
+    expect(a.events.at(-1)).toBe('end')
+    const b = log()
+    const stop = voice.speak('停下。', b.options)
+    spoken[1]!.onstart!(); stop(); vi.advanceTimersByTime(100_000)
+    expect(b.events).toEqual(['start'])
+    const c = log()
+    voice.speak('重复。', c.options)
+    spoken[2]!.onstart!()
+    for (let k = 0; k < 30; k++) { vi.advanceTimersByTime(1000); spoken[2]!.onboundary!({ charIndex: 1 }) }
+    expect(c.events).toEqual(['start', 'at1', 'fail'])
   })
   it('停掉以后不再有回调', async () => {
     const spoken = install([local])

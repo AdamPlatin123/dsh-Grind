@@ -6,6 +6,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LectureApi } from '../../src/client/lecture/api.js'
+import { setBoardPrefs } from '../../src/client/lecture/prefs.js'
 import { Stage } from '../../src/client/lecture/views/stage.js'
 import type { Segment } from '../../src/model/lecture/types.js'
 
@@ -45,6 +46,15 @@ describe('两段中间', () => {
     expect($('[data-dt2-wb-act="hold"]')).not.toBeNull()
     await act(async () => { $('.dt2-wb-stage')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })) })
     expect($('[data-dt2-wb-act="hold"]')).toBeNull()
+  })
+  it('关了声音就记住：换一节、重新打开，都还是关着的', async () => {
+    const sound = (): string | null => $('.dt2-hero-sound')!.getAttribute('aria-pressed')
+    await open([part(1, { last: true })])
+    expect(sound()).toBe('true')
+    await act(async () => { $('.dt2-hero-sound')!.click() })
+    await open([part(7, { last: true })])
+    expect(sound()).toBe('false')
+    act(() => setBoardPrefs({ sound: true }))
   })
   it('没人动它，过两三秒自己讲下一段', async () => {
     await open([part(1), part(2, { steps: [{ say: '第二段讲得长一点，讲到一半的时候来看。' }], last: true })])

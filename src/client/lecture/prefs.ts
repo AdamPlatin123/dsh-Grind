@@ -55,9 +55,10 @@ export function familyOf(font: string): string {
 export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
 /** `voice`：空着是自动挑电脑自带的；`system:名字` 或 `deepseek:音色` 是自己选的。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying }
+/** `sound`：关了声音，下一节、下次打开都还是关着的。 */
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask' }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true }
 
 function stored(): BoardPrefs {
   try {
@@ -67,6 +68,7 @@ function stored(): BoardPrefs {
       size: SIZES.find((size) => size === saved.size) ?? DEFAULTS.size,
       voice: typeof saved.voice === 'string' && /^(system|deepseek):./.test(saved.voice) ? saved.voice.slice(0, 120) : DEFAULTS.voice,
       trying: TRYING.find((one) => one === saved.trying) ?? DEFAULTS.trying,
+      sound: saved.sound !== false,
     }
   } catch { return DEFAULTS }
 }

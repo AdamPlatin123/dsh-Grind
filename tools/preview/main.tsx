@@ -78,6 +78,7 @@ window.fetch = async (input, init) => {
   if (path === 'voice/speak') return new Response(null, { status: 502 })
   if (path === 'voice/state') reply = { ready: true }
   else if (path === 'study/topics') reply = { topics }
+  else if (path === 'study/update') reply = { current: '0.3.3', latest: query.has('new') ? '0.3.4' : null, phase: init?.method === 'POST' ? 'running' : query.get('new') || 'idle', able: !query.has('byhand') }
   else if (path === 'study/activity') reply = activity(kind)
   else if (path === 'study/recall') reply = body.id ? recallAnswer(String(body.id), body.choice as number | null) : recall(kind)
   else if (path === 'course/notes') reply = course ? notes(course.view(), lecture('facts')) : {}

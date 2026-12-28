@@ -94,6 +94,12 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
   const titled = new Set<string>()
   /** 每样东西课上最新的那一份。 */
   const latest = new Map<string, Item>()
+  // 已经讲到的勘误也适用于排在后面、还没第一次画出来的东西。
+  const corrected = new Map<string, At<CrossAction>[]>()
+  const strike = (one: Item, { action, beat }: At<CrossAction>): void => {
+    if (action.snippet === undefined) one.crossed = beat
+    else if (one.kind === 'write') one.marks.push({ action, beat })
+  }
   /** 回答里在坐标平面上添的箭头：后面的课要是拿它来拼，就把它也接过来。 */
   const extra = new Map<string, At<VectorAction | TransformAction>[]>()
   const inside = ({ items }: Group, id: string): Item | undefined => items.find((item) => idOf(item) === id)
@@ -157,10 +163,9 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'mark': if (target && 'marks' in target) target.marks.push({ action, beat }); break
       case 'cross':
         // 讲错了的，每一份都要划掉：上面那份不划，往回翻的人就会照着错的记
+        if (segment.correction && !latest.has(action.target)) corrected.set(action.target, [...(corrected.get(action.target) ?? []), { action, beat }])
         for (const one of groups.flatMap(({ items }) => items)) {
-          if (idOf(one) !== action.target) continue
-          if (action.snippet === undefined) one.crossed = beat
-          else if (one.kind === 'write') one.marks.push({ action, beat })
+          if (idOf(one) === action.target) strike(one, { action, beat })
         }
         break
       case 'send': if (target?.kind === 'diagram') target.sends.push({ action, beat }); break
@@ -178,7 +183,10 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     if (item) {
       const made: Item = { ...item, at: key }
       group.items.push(made)
-      if ('id' in action) latest.set(action.id, made)
+      if ('id' in action) {
+        for (const mark of corrected.get(action.id) ?? []) strike(made, mark)
+        latest.set(action.id, made)
+      }
     }
   })
   return groups

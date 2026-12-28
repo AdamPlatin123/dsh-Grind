@@ -22,7 +22,7 @@ export const bestOf = (tellings: readonly LectureView[]): LectureView | undefine
 export function startedAgain(lecture: Lecture, last: number, rules: number, want: string | undefined): Lecture {
   const { v, sessionId, topic, background, locale, rate, past = [], from = 1, cursor, finishedAt, heardTo, retells, createdAt } = lecture
   const heard: Telling | undefined = cursor && { from, to: last, cursor, finishedAt, heardTo, retells, createdAt, rules: lecture.rules, want: lecture.want }
-  return { v, sessionId, topic, background, locale, rate, past: heard ? [...past, heard] : past, from: last + 1, rules, want, createdAt: new Date().toISOString() }
+  return { v, sessionId, topic, background, locale, rate, handCount: lecture.handCount, past: heard ? [...past, heard] : past, from: last + 1, rules, want, createdAt: new Date().toISOString() }
 }
 
 export interface Halfway {

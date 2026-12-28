@@ -149,8 +149,8 @@ describe.each([['两个按钮', reach, ['向量', '线性组合']], ['机会成�
     const before: Segment[] = []
     lesson.parts.forEach(({ title, steps, wonder }, i) => {
       const own = { ...card, words: words.map((word) => ({ word, plain: '…' })) }
-      // 这两节课定稿时，还没有「备好的回应」和「课后笔记」
-      const written = steps(null, lesson.parts.map(() => null)).map((step) => (step.do?.type === 'ask' && step.do.options ? { ...step, do: { ...step.do, replies: [...step.do.options, '跳过'] } } : step))
+      // 这两节课定稿时，还没有「备好的回应」「哪一项对」和「课后笔记」
+      const written = steps(null, lesson.parts.map(() => null)).map((step) => (step.do?.type === 'ask' && step.do.options ? { ...step, do: { ...step.do, answer: 'none', replies: [...step.do.options, '跳过'] } } : step))
       expect(checkTalk({ kind: 'lesson', title, steps: written, wonder: [...(i === 0 ? ['学这个有什么用？'] : []), ...(wonder ?? []).map(({ q }) => q)], last: i === lesson.parts.length - 1, notes, card: i === 0 ? own : undefined, before }), title).toEqual([])
       before.push({ ...part(written), id: `s${i + 1}`, seq: i + 1, title, card: i === 0 ? own : undefined })
     })

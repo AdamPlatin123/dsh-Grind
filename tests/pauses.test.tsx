@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Notes } from '../src/client/course/notes.js'
 import { CourseBoard } from '../src/client/course/index.js'
-import { getCourse, resetCourseForTests } from '../src/client/course/state.js'
+import { getCourse, loadCourse, resetCourseForTests } from '../src/client/course/state.js'
 import { Stage } from '../src/client/lecture/views/stage.js'
 import { sampleApi } from '../src/client/study/sample.js'
 import { StudyBar } from '../src/client/study/bar.js'
@@ -164,6 +164,38 @@ describe('下课的清单', () => {
 })
 
 describe('只考这几处', () => {
+  it.each(['刷新先到', '交卷先到'])('提交第 2 题时恰好刷新，保留本题的判词，不用再交一次（%s）', async (order) => {
+    quizzes.push(quizOf(2, ['s2', 's1:1', 's3'], [0]))
+    resetCourseForTests({ sessionId: 'a', reply: { view: view(), tutorRunning: false }, lesson: 'l1', tab: 'check' })
+    const page = await render(<CourseBoard sessionId="a" onHome={() => {}} />)
+    const card = $(page, '[data-dt2-quiz-item="1"]')
+    const real = fetch
+    let submit!: () => void, refresh!: () => void
+    const write = new Promise<void>(done => { submit = done })
+    const read = new Promise<void>(done => { refresh = done })
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/quiz/answer')) await write
+      // 宿主先取出当时的进度，回到屏幕上可能还要等一会儿。
+      const snapshot = await real(url, init)
+      if (url.includes('/course/state?')) await read
+      return snapshot
+    })
+    await act(async () => {
+      $(card, '.dt2-choice').click()
+      const polling = loadCourse('a')
+      if (order === '刷新先到') refresh()
+      else submit()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      submit(); refresh()
+      await polling
+    })
+    expect(quizzes[1]!.answers).toEqual([0, 0])
+    expect(posts.filter(p => p === 'course/quiz/answer')).toHaveLength(1)
+    expect(page.querySelector('[data-dt2-quiz-item="1"] .dt2-verdict')?.textContent).toContain('看板书')
+    await press($(page, '[data-dt2-action="next-question"]'))
+    expect(page.querySelector('[data-dt2-quiz-item="2"] .dt2-choice:not(:disabled)')).not.toBeNull()
+  })
+
   it('点了就等题；一题一题答，每题说得出考的是哪一处；最后按处说，不影响小测', async () => {
     const it = await open()
     await press($(it, '[data-dt2-wb-act="check-pauses"]'))

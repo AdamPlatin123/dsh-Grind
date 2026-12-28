@@ -1,3 +1,4 @@
+import { sinRad, cosRad } from './angles.js'
 import { domain } from './controls.js'
 import type { Params, PhysicsSpec } from './types.js'
 
@@ -7,7 +8,7 @@ const AIR = 343 // 约 20 °C 的空气，m/s
 /** 横波中，x 是质点的平衡位置（m），y 是竖直位移（cm）。 */
 export function transverse(p: Params, t: number) {
   const wavelength = p.speed! / p.frequency!
-  const y = (x: number) => p.amplitude! * Math.sin(TURN * (t * p.frequency! - x / wavelength))
+  const y = (x: number) => p.amplitude! * sinRad(TURN * (t * p.frequency! - x / wavelength))
   return { wavelength, y }
 }
 
@@ -27,8 +28,8 @@ export function knotPhase(p: Params, t: number) {
 export function longitudinal(p: Params, t: number) {
   const wavelength = AIR / p.frequency!
   const phase = (x: number) => TURN * (t * p.frequency! - x / wavelength)
-  const shift = (x: number) => p.amplitude! * Math.sin(phase(x))
-  const compression = (x: number) => Math.cos(phase(x))
+  const shift = (x: number) => p.amplitude! * sinRad(phase(x))
+  const compression = (x: number) => cosRad(phase(x))
   return { wavelength, shift, compression }
 }
 
@@ -36,18 +37,29 @@ export function longitudinal(p: Params, t: number) {
 export function superpose(p: Params, t: number) {
   const angle = p.phase! * Math.PI / 180
   const phase = (x: number) => TURN * (0.5 * t - x / 4)
-  const first = (x: number) => p.a! * Math.sin(phase(x))
-  const second = (x: number) => p.b! * Math.sin(phase(x) + angle)
-  const amplitude = Math.hypot(p.a! + p.b! * Math.cos(angle), p.b! * Math.sin(angle))
+  const first = (x: number) => p.a! * sinRad(phase(x))
+  // 相差整半圈时用同一个相位，任意位置都能精确抵消。
+  const second = (x: number) => p.b! * (p.phase === 180 ? -sinRad(phase(x)) : sinRad(phase(x) + angle))
+  const amplitude = Math.hypot(p.a! + p.b! * cosRad(angle), p.b! * sinRad(angle))
   return { first, second, sum: (x: number) => first(x) + second(x), amplitude }
 }
 
-/** 薄透镜近轴模型。物在左侧，像距向右为正。焦点处出射光平行。 */
+/** 薄透镜的有符号交接。朝光前进方向量像距，入射侧实物的物距为正。
+ * 课堂的单镜画面只接收实物。表格还可算虚物以及中间像恰在下一片上的极限。 */
 export function imageOf(p: Params) {
   const u = p.distance!, f = p.focal!
   if (u === f) return null
-  const v = f * u / (u - f)
-  return { v, m: -v / u }
+  if (u === 0) return { v: 0, m: 1 }
+  return { v: f * u / (u - f), m: -f / (u - f) }
+}
+
+/** 分清有限物交接、孔径问题和只求平行入射等效焦距的实验。 */
+export function imagingTask(text: string) {
+  const optics = /透镜|镜片|焦距|物距|像距|像面|\blens(?:es)?\b|focal length|image plane/i.test(text)
+  const pair = optics && /透镜组|组合透镜|两片|第二片|片距|双透镜|中间像|two (?:\w+ )*lenses|second lens|lens (?:pair|combination)|intermediate image/i.test(text)
+  const imaging = optics && /物距|物点|实物|虚物|箭头|光屏|中间像|最终像|终像|像距|物体.{0,8}镜|object (?:distance|point)|(?:real|finite|virtual) object|image distance|final image|screen/i.test(text)
+  const aperture = optics && /孔径|光阑|圆孔|通光量|aperture|light throughput/i.test(text)
+  return { pair, imaging, aperture }
 }
 
 /** 点电荷在原点，试探电荷在 x 正半轴，电量单位 nC。 */
@@ -175,7 +187,7 @@ export const waves: Record<string, PhysicsSpec> = {
     illustrative: true,
     title: '凸透镜成像', en: 'Converging lens',
     controls: [
-      domain({ key: 'distance', crossing: p => p.focal!, label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' }, 0.1, 1000, 'a real object on the incident side of the lens'),
+      domain({ key: 'distance', crossing: p => p.focal!, label: '物距 u', en: 'Object distance u', min: 5, max: 50, step: 5, initial: 30, unit: 'cm' }, 0.1, 1000, 'a real object on the incident side of the lens. For a virtual object keep the negative sign and use a signed table instead. For two lenses u2 = spacing − v1'),
       domain({ key: 'focal', label: '焦距 f', en: 'Focal length f', min: 10, max: 20, step: 5, initial: 10, unit: 'cm' }, 0.1, 500, 'positive focal length for a thin converging lens'),
     ],
     duration: () => 3, loop: true,

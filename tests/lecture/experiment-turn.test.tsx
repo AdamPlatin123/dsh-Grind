@@ -6,6 +6,7 @@ import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { Board } from '../../src/client/lecture/views/board.js'
 import type { Segment } from '../../src/model/lecture/types.js'
 import { Experiment } from '../../src/client/lecture/physics/lab.js'
+import { scaleOf } from '../../src/model/lecture/physics/prediction.js'
 import { modelOf, settings } from '../../src/model/lecture/physics/registry.js'
 
 it('直接听后马上自己试，上一帧的清理不能挤掉新操作。恢复讲课时清掉的才是试验副本', () => {
@@ -100,6 +101,68 @@ it('单栏改双栏再改回单栏，保留学生刚调整的时间和实验条�
     act(() => root.unmount())
     player.dispose()
     Element.prototype.scrollTo = priorScroll
+    box.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('轨道周期被浏览器的时间条舍去末位时，拖到底仍到达精确终点', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  const box = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(box)
+  const spec = modelOf('equalarea')!
+  const initial = settings(spec, { type: 'physics', model: 'equalarea', id: 'satellite' })
+  const end = spec.duration(initial)
+  try {
+    act(() => root.render(<Experiment name="equalarea" zh spec={spec} initial={initial} clock={0} />))
+    const time = box.querySelector<HTMLInputElement>('.dt2-lab-time input')!
+    const drag = (n: number) => {
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(time, String(n))
+        time.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      return box.querySelector('.dt2-lab-play')!.getAttribute('aria-label')
+    }
+    expect(drag(end * .99999)).toBe('播放')
+    expect(drag(Number(end.toPrecision(15)))).toBe('重播')
+    expect(Number(time.value)).toBe(end)
+  } finally {
+    act(() => root.unmount())
+    box.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('预测揭晓前，读屏和圈问只给题面。树的播放总步数包含查找次数，不能先读出来', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  const box = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(box)
+  const spec = modelOf('bst')!
+  const initial = settings(spec, { type: 'physics', model: 'bst', id: 'tree' })
+  const axis = scaleOf('bst', initial)!
+  try {
+    for (const zh of [true, false]) {
+      for (const phase of ['choose', 'place', 'run', 'done'] as const) {
+        const marker = { phase, axis, timed: false, label: zh ? '比较次数' : 'Search checks', describe: String }
+        const clock = phase === 'done' ? spec.duration(initial) : 0
+        act(() => root.render(<Experiment name="bst" spec={spec} initial={initial} zh={zh} clock={clock}
+          onPause={() => {}} comparison={{ marker, panel: null }} />))
+        const svg = box.querySelector('.dt2-lab-stage > svg')!
+        const words = svg.getAttribute('aria-label')!
+        expect(svg.getAttribute('data-name')).toBe(words)
+        if (phase === 'done') {
+          expect(words).toContain(zh ? '从小到大' : 'Ascending')
+          expect(words).toContain(zh ? '目标键 7' : 'Target key 7')
+        } else {
+          const given = box.querySelector('.dt2-lab-givens')!.textContent
+          expect(words).toBe((zh ? spec.title : spec.en) + ' · ' + given)
+        }
+      }
+    }
+  } finally {
+    act(() => root.unmount())
     box.remove()
     vi.unstubAllGlobals()
   }

@@ -1,5 +1,6 @@
 /** 播放器的状态和对外的约定。规则在 `player.ts`。 */
 import type { GuessAction } from '../../model/lecture/guess.js'
+import { pendingParts } from '../../model/lecture/pending.js'
 import { linesOf } from '../../model/lecture/said.js'
 import type { Sentence } from '../../model/lecture/said.js'
 import { speechMs } from '../../model/lecture/timing.js'
@@ -41,6 +42,8 @@ export interface PlayerView {
 }
 
 export interface PlayerHooks {
+  /** 离线分享、回看旧课和试听没有导师，不等待新答疑。 */
+  readonly offline?: boolean
   /** 开始讲新的一步，用来告诉导师讲到哪了。 */
   /** `rate`：这会儿用几倍速在听。 */
   readonly onCursor?: (cursor: Cursor, rate: number) => void
@@ -86,12 +89,16 @@ export function spokenOf(lines: readonly Sentence[], at: number, heard: number, 
 }
 
 /** 停下来时该显示什么。 */
-export function restPhaseOf(order: readonly Beat[], active: number, shown: number, segments: readonly Segment[]): Phase {
+export function restPhaseOf(order: readonly Beat[], active: number, shown: number, segments: readonly Segment[], offline = false, raised = false): Phase {
   const beat = order[active]
   if (!beat) return order.length > 0 ? 'ready' : 'empty'
   if (beat.step.do?.type === 'ask' && beat.segment.reply === undefined) return 'asking'
   const next = order[shown]
   if (next) return next.part === beat.part ? 'paused' : 'part-end'
+  if (!offline) {
+    const { written, promises } = pendingParts(segments)
+    if (raised || written.length || promises.length) return 'part-end'
+  }
   return segments.some((s) => s.kind === 'lesson' && s.last && !s.dropped) ? 'done' : 'part-end'
 }
 

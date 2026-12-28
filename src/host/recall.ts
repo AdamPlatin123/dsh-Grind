@@ -3,6 +3,7 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { localDay } from '../model/course/types.js'
+import { keepsOrder, pointsByPlace } from '../model/options.js'
 import { CARDS_MAX, comingUp, dueToday, planRecall, recallId, RecallSchema, turnAfter } from '../model/recall.js'
 import type { Planned, RecallCard, RecallRecord, RecallReply, RecallView } from '../model/recall.js'
 import type { StudyTopic } from '../model/study.js'
@@ -43,9 +44,9 @@ export class Recall {
     const planned = this.#planned()
     const cards = dueToday(planned, today).slice(0, CARDS_MAX).map(({ id, quiz, index }): RecallCard => {
       const { sessionId, lessonId } = quiz
-      const { question, options } = quiz.questions[index]!
+      const { question, options, why } = quiz.questions[index]!
       const lesson = this.sides.course?.view(sessionId)?.lessons.find((entry) => entry.id === lessonId)?.title ?? ''
-      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options }
+      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options, ...(keepsOrder({ question, options, why }) ? { fixed: true } : {}) }
     })
     return { today, cards, coming: comingUp(planned, today) }
   }
@@ -74,7 +75,7 @@ export class Recall {
       const turn = turnAfter(card.step, correct, today)
       await this.domain.table('cards').put(id, { v: 1, id, sessionId: card.quiz.sessionId, ...turn })
       this.sides.onAnswer?.()
-      return { right: question.right, why: question.why, correct, due: turn.due }
+      return { right: question.right, why: question.why, correct, due: turn.due, ...(!question.kept && pointsByPlace(question.why, question.options.length) ? { astray: true } : {}) }
     })
     this.#queue = run.catch(() => undefined)
     return run

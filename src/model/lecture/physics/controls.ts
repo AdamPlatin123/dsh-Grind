@@ -58,10 +58,17 @@ export function rulerFor(c: Control, given: number, conditions?: Params): Contro
   const margin = Math.max(2 * r.step, .4 * Math.abs(point))
   const below = Math.floor((point - margin - r.initial) / r.step + 1e-8)
   const above = Math.ceil((point + margin - r.initial) / r.step - 1e-8)
-  return { ...r,
+  return { ...r, notch: point,
     min: Math.max(c.min, Math.min(r.min, round(r.initial + below * r.step))),
     max: Math.min(c.max, Math.max(r.max, round(r.initial + above * r.step))),
   }
+}
+
+/** 不用统一保留五位小数，10⁻⁶ 和 1.01×10⁻⁶ 在轨迹实验里是不同的起点。 */
+export function controlText(n: number, step: number): string {
+  const value = Number(n.toPrecision(12))
+  const rounded = Number(n.toFixed(5))
+  return String(value !== 0 && (rounded === 0 || Math.abs(value - rounded) >= step / 2) ? value : rounded)
 }
 
 /** 只改屏幕播放速度，不改采样时间、课件的终点或圈选回执。 */

@@ -311,7 +311,7 @@ try {
   await page.eval(() => document.querySelector('.dt2-wb-pauses').scrollIntoView({ block: 'center' })); await sleep(500)
   const paused = () => page.eval(() => [...document.querySelectorAll('[data-dt2-wb-pause]')].map((el) => ({ kind: el.dataset.kind, text: el.innerText.replace(/\s+/g, ' ') })))
   const stops = await paused()
-  check('停下来的地方：圈着问的和举手问的都在，更正和直接听的不算', stops.length === 2 && stops.some(({ kind, text }) => kind === 'circle' && text.includes('CPU')) && stops.some(({ kind, text }) => kind === 'ask' && text.includes('为什么要先发地址')), JSON.stringify(stops))
+  check('停下来的地方：圈着问的、举手问的和课上选错的都在，更正和直接听的不算', stops.map(({ kind }) => kind).sort().join() === 'ask,circle,pick' && stops.some(({ kind, text }) => kind === 'circle' && text.includes('CPU')) && stops.some(({ kind, text }) => kind === 'ask' && text.includes('为什么要先发地址')), JSON.stringify(stops))
   await click('[data-dt2-wb-pause][data-kind="circle"]')
   const flash = () => page.eval(() => { const box = document.querySelector('.dt2-wb-rings [data-flash]')?.getBoundingClientRect(); const pane = document.querySelector('[data-dt2-wb-board]').getBoundingClientRect(); return box ? { top: Math.round(box.top - pane.top), bottom: Math.round(pane.bottom - box.bottom) } : null })
   // 白板是慢慢滚过去的，等它停稳再量。电脑忙的时候，700 毫秒还没滚完
@@ -380,7 +380,7 @@ try {
   await click('[data-dt2-wb-act="gap-hear"]'); await sleep(400)
   check('换你来讲：回去听这里，说的是当时讲的话', (await $('.dt2-wb-tell .dt2-wb-caption')).includes('它先往下走，到最低点以后又往上翻'), await $('.dt2-wb-tell .dt2-wb-caption'))
   const gaps = (await state()).lessons[0].pauses.map(({ kind }) => kind)
-  check('换你来讲：没讲清的、漏掉的进了「停下来的地方」', gaps.includes('told') && gaps.includes('left') && gaps.length === 4, gaps.join())
+  check('换你来讲：没讲清的、漏掉的进了「停下来的地方」', [...gaps].sort().join() === 'ask,circle,left,pick,told', gaps.join())
   await click('[data-dt2-wb-act="retell-again"]'); await waitFor('[data-dt2-wb-tell="tell"]'); await sleep(400)
   await shot('11g-tell-again')
   const there = await page.eval(() => { const [curve, pane, dock] = ['.dt2-wb-curve[data-curve]:not(.dt2-wb-curve-more)', '[data-dt2-wb-board]', '.dt2-wb-tell'].map((one) => document.querySelector(one).getBoundingClientRect()); return curve.top >= pane.top && curve.bottom <= dock.top })
@@ -392,7 +392,7 @@ try {
   await click('[data-dt2-wb-act="tell-finish"]')
   await waitFor('.dt2-wb-less', '第二遍讲清了', 30_000); await sleep(600)
   await shot('11h-clear')
-  check('换你来讲：再讲一遍，提醒不用难词；讲清了，那两处从清单上去掉', todo.includes('不用「梯度下降」这个词') && !todo.includes('最低点') && there && (await $('.dt2-wb-less')).includes('这一遍都讲清了') && (await state()).lessons[0].pauses.length === 2, await $('.dt2-wb-less'))
+  check('换你来讲：再讲一遍，提醒不用难词；讲清了，那两处从清单上去掉', todo.includes('不用「梯度下降」这个词') && !todo.includes('最低点') && there && (await $('.dt2-wb-less')).includes('这一遍都讲清了') && (await state()).lessons[0].pauses.map(({ kind }) => kind).sort().join() === 'ask,circle,pick', await $('.dt2-wb-less'))
   if (process.env.DTUTOR_E2E_MIC) await aloud()
   await click('[data-dt2-wb-act="retell-close"]'); await waitFor('[data-dt2-wb-end]', '回到结尾卡'); await sleep(900)
   await click('[data-dt2-wb-act="check-pauses"]')
@@ -401,14 +401,18 @@ try {
   await click('[data-dt2-quiz-item] .dt2-choice')
   await waitFor('.dt2-verdict')
   await click('[data-dt2-action="next-question"]')
-  await page.eval(() => [...document.querySelectorAll('[data-dt2-quiz-item] .dt2-choice')].find((el) => el.innerText.includes('先说清'))?.click())
-  await waitFor('.dt2-verdict')
-  await click('[data-dt2-action="next-question"]')
+  // 三处各一题：圈着问的、举手问的、课上选错的
+  for (let i = 0; i < 2; i += 1) {
+    await waitFor(`[data-dt2-quiz-item="${i + 1}"]`)
+    await page.eval(() => [...document.querySelectorAll('[data-dt2-quiz-item] .dt2-choice')].find((el) => el.innerText.includes('先说清'))?.click())
+    await waitFor('.dt2-verdict')
+    await click('[data-dt2-action="next-question"]')
+  }
   await waitFor('[data-dt2-check-result]', '按处说的结果')
   await sleep(500)
   await shot('11d-check-result')
   const tested = (await state()).lessons[0]
-  check('只考这几处：一处一题，和这一节的小测分开，考完不算上完', tested.check?.done && tested.check.items.length === 2 && tested.pauses.every(({ result }) => result) && tested.quiz.answered === 0 && !tested.done, JSON.stringify({ check: tested.check?.correct, pauses: tested.pauses.map(({ result }) => result), quiz: tested.quiz?.answered }))
+  check('只考这几处：一处一题，和这一节的小测分开，考完不算上完', tested.check?.done && tested.check.items.length === 3 && tested.pauses.every(({ result }) => result) && tested.quiz.answered === 0 && !tested.done, JSON.stringify({ check: tested.check?.correct, pauses: tested.pauses.map(({ result }) => result), quiz: tested.quiz?.answered }))
   await click('[data-dt2-action="to-quiz"]')
   await waitFor('[data-dt2-quiz-item]')
   await click('[data-dt2-quiz-item] .dt2-choice')
@@ -431,7 +435,7 @@ try {
   await shot('14b-notes-covered')
   const hidden = await page.eval(() => document.querySelectorAll('.dt2-cloze[aria-expanded="false"]').length)
   check('小抄：能挡住重点', hidden > 0, `${hidden} 处`)
-  check('小抄：停下来的两处也在', (await page.eval(() => document.querySelectorAll('[data-dt2-slip-pause]').length)) === 2)
+  check('小抄：停下来的三处也在', (await page.eval(() => document.querySelectorAll('[data-dt2-slip-pause]').length)) === 3)
   await click('[data-dt2-action="cover-notes"]')
   // 新对话默认是「仅可查看」：不替学习者放开，说清楚去哪里改
   await click('[data-dt2-action="save-notes"]')

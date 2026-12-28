@@ -35,10 +35,16 @@ export function tuned(action: PhysicsAction, step: TuneAction): PhysicsAction {
   return { type: 'physics', id: action.id, model: action.model, params: [...new Map(all.map((item) => [keyOf(item.key), item])).values()], at, focus: step.focus }
 }
 
+/** 十进制秒数与按题面分段相加的终点可能相差几个浮点间距。只有越过末端的舍入尾差才对齐。 */
+export function atEndWithinRoundoff(t: number, end: number): number {
+  return t > end && t - end <= 8 * Number.EPSILON * end ? end : t
+}
+
 export function stopTime(action: PhysicsAction, p: Params, spec: PhysicsSpec): number {
   const end = spec.duration(p)
   const at = action.at ?? (action.guess ? spec.predictAt : undefined)
-  return typeof at === 'string' ? moments(action.model, p, end).find((m) => m.key === at)?.t ?? NaN : at ?? end
+  const t = typeof at === 'string' ? moments(action.model, p, end).find((m) => m.key === at)?.t ?? NaN : at ?? end
+  return atEndWithinRoundoff(t, end)
 }
 
 export function checkModel(action: PhysicsAction, change?: TuneAction): string[] {
@@ -74,6 +80,8 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
   if (change && spec.controls.some(c => !valid.has(c.key) && (!(p[c.key]! >= c.min && p[c.key]! <= c.max) || (c.count && !Number.isInteger(p[c.key])))))
     problems.push('The preceding experiment has an invalid starting condition')
   if (problems.length) return problems
+  const conflicts = subjects[action.model]?.constraints?.(p)
+  if (conflicts?.length) return conflicts
   if (spec.illustrative && next.at) return ['motion is illustrative here. Omit at or give 0 for the starting view']
   if (next.at !== undefined) {
     // 旧讲稿中 0–5 s 的任意时间仍可回看。没有指定时间时，浮沉按题设算到稳定。
@@ -88,13 +96,20 @@ export function checkModel(action: PhysicsAction, change?: TuneAction): string[]
   return problems
 }
 
-/** 消掉负零，极短的时间保留有效数字。 */
+/** 只合并正负零。极小的真实量也要报给导师，舍入误差在已知恒等关系的计算处处理。 */
 export function decimal(value: number, digits = 2): string {
-  if (Math.abs(value) < 1e-10) return '0'
+  if (value === 0) return '0'
+  if (Math.abs(value) < 1e-10) return Number(value.toPrecision(Math.min(5, Math.max(2, digits)))).toString()
   if (Math.abs(value) < 10 ** -digits) return Number(value.toPrecision(2)).toString()
   return String(Number(value.toFixed(digits)))
 }
 export const reading = ({ value, digits }: Metric): string => typeof value === 'number' ? decimal(value, digits) : value
+
+/** 部分模型返回保留有效数字的字符串。数值和数列带单位，“平行出射”等状态不带。 */
+export function measured(m: Metric, space = ' '): string {
+  const value = reading(m)
+  return m.unit && (typeof m.value === 'number' || /^[\s+−<>≈≥≤±-]*(?:\d|\.\d|∞)/.test(value)) ? value + space + m.unit : value
+}
 
 export function experimentFacts(action: PhysicsAction, sampledAt?: number): string {
   const spec = modelOf(action.model)
@@ -103,5 +118,5 @@ export function experimentFacts(action: PhysicsAction, sampledAt?: number): stri
   const t = sampledAt ?? stopTime(action, p, spec)
   const { metrics, formula } = spec.sample(p, t, false)
   const phase = studies[action.model]?.frame?.(p, t, false) ?? (spec.illustrative ? `schematic motion ${decimal(100 * t / spec.duration(p))}%` : `t=${decimal(t, 6)}s`)
-  return `${action.model} (${spec.controls.map(({ key, unit }) => key + '=' + p[key] + unit).join(', ')}), ${formula ? formula + ', ' : ''}${phase}, ${metrics.map((m) => m.en + '=' + reading(m) + (m.value === '—' ? '' : m.unit)).join(', ')}`
+  return `${action.model} (${spec.controls.map(({ key, unit }) => key + '=' + p[key] + unit).join(', ')}), ${formula ? formula + ', ' : ''}${phase}, ${metrics.map((m) => m.en + '=' + measured(m, '')).join(', ')}`
 }

@@ -91,23 +91,46 @@ export async function systemVoice(locale: Locale, name?: string): Promise<Voice 
   return {
     silent: false,
     speak(text, { rate, onStart, onProgress, onEnd, onFail }) {
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.voice = chosen
-      utterance.lang = chosen.lang
-      utterance.rate = rate
-      let live = true
-      let started = false
-      const settle = (run: () => void) => () => { if (live) { live = false; clearTimeout(stuck); run() } }
-      // 引擎偶尔既不开始也不报错，2.5 秒没动静就当失败，换成无声继续
-      const stuck = setTimeout(settle(onFail), 2500)
-      utterance.onstart = () => { started = true; clearTimeout(stuck); if (live) onStart() }
-      utterance.onboundary = (event) => { if (live) onProgress(event.charIndex) }
-      // 有的环境不让出声，却照样马上报「说完了」；没开过口就不算说完
-      utterance.onend = settle(() => { if (started) onEnd(); else onFail() })
-      utterance.onerror = settle(onFail)
-      synth.cancel()
-      synth.speak(utterance)
-      return () => { live = false; clearTimeout(stuck); synth.cancel() }
+      let stop = (): void => {}
+      const attempt = (again: boolean): void => {
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.voice = chosen
+        utterance.lang = chosen.lang
+        utterance.rate = rate
+        let live = true
+        let started = false
+        let heard = -1
+        let stuck: ReturnType<typeof setTimeout>
+        const settle = (run: () => void) => () => { if (live) { live = false; clearTimeout(stuck); run() } }
+        // 未开口只重试一次。已经开口的句子不重播，卡住就让播放器换到无声。
+        stuck = setTimeout(settle(() => { if (again) attempt(false); else onFail() }), 2500)
+        const watchEnd = (): void => {
+          clearTimeout(stuck)
+          const remaining = text.slice(Math.max(0, heard))
+          const limit = Math.max(8_000, 3000 + 3 * speechMs(remaining, rate))
+          stuck = setTimeout(settle(() => { synth.cancel(); onFail() }), limit)
+        }
+        utterance.onstart = () => {
+          if (!live || started) return
+          started = true
+          watchEnd()
+          onStart()
+        }
+        utterance.onboundary = ({ charIndex }) => {
+          if (!live || !started || !Number.isInteger(charIndex) || charIndex <= heard || charIndex > text.length) return
+          heard = charIndex
+          watchEnd()
+          onProgress(heard)
+        }
+        // 有的环境不让出声，却照样马上报「说完了」；没开过口就不算说完
+        utterance.onend = settle(() => { if (started) onEnd(); else onFail() })
+        utterance.onerror = settle(onFail)
+        stop = settle(() => synth.cancel())
+        synth.cancel()
+        synth.speak(utterance)
+      }
+      attempt(true)
+      return () => { stop() }
     },
   }
 }

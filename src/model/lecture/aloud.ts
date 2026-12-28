@@ -1,5 +1,5 @@
 /**
- * 把公式念成话：`x^2` → 「x 的平方」，`(1, 0)` → 「1 逗号 0」。
+ * 把公式念成话：`x^2` → 「x 的平方」，`(1, 0)` → 「1，0」。标点只停顿，不念名字：不说「逗号」「括号」。
  *
  * 字幕上写的是公式，配音要念的是话，这里从前一个得出后一个。不认得的记号跳过不念，不会报错，也不会把反斜杠念出来。
  * 纯函数，不依赖 KaTeX、React 和宿主。
@@ -117,7 +117,7 @@ class Reader {
     // 没有另一半，就当它不在，后面照常念
     if (this.peek() === undefined) { this.#at = from; return { kind: 'text', say: '' } }
     this.#at += 1
-    const inner = this.compose(items, this.zh ? ' 逗号 ' : ' comma ')
+    const inner = this.compose(items)
     if (open === '|' || open === '\\lvert') return { kind: 'text', say: this.zh ? `${inner} 的绝对值` : `the absolute value of ${inner}` }
     if (open === '\\|' || open === '\\lVert') return { kind: 'text', say: this.zh ? `${inner} 的长度` : `the length of ${inner}` }
     return { kind: open === '[' ? 'square' : 'group', say: inner, items }
@@ -178,7 +178,7 @@ class Reader {
     this.#at += 1
     this.environment()
     const filled = rows.filter((row) => row.length > 0)
-    if (/matrix|array/.test(name) && filled.every((row) => row.length === 1)) return { kind: 'text', say: filled.map(([cell]) => cell).join(this.zh ? ' 逗号 ' : ' comma ') }
+    if (/matrix|array/.test(name) && filled.every((row) => row.length === 1)) return { kind: 'text', say: filled.map(([cell]) => cell).join(this.zh ? '，' : ', ') }
     if (!/matrix|array/.test(name)) return { kind: 'text', say: filled.map((row) => row.join(' ')).join(this.zh ? '；' : '; ') }
     return { kind: 'text', say: filled.map((row, i) => (this.zh ? `第 ${i + 1} 行 ${row.join('、')}` : `row ${i + 1}: ${row.join(', ')}`)).join(this.zh ? '，' : '; ') }
   }
@@ -226,7 +226,7 @@ class Reader {
   }
 
   /** 一串连起来念。减号在最前面、或者跟在别的运算后面，念「负」。 */
-  compose(items: readonly Item[], comma?: string): string {
+  compose(items: readonly Item[]): string {
     let out = ''
     let operand = false
     /** 中文先说条件，后说「的极限」，所以要等到等号前面才补上。 */
@@ -235,14 +235,14 @@ class Reader {
     items.forEach((item, i) => {
       const { kind, items: inside = [] } = item
       const before = items[i - 1]
-      if (kind === 'comma') { settle(); out = out.trimEnd() + (comma ?? `${item.say} `); operand = false; return }
+      if (kind === 'comma') { settle(); out = out.trimEnd() + `${item.say} `; operand = false; return }
       if (kind === 'rel') settle()
       let { say } = item
       const pair = inside.filter((one) => one.kind === 'comma').length === 1
       if (kind === 'sign') say = this.say(SIGNS[say]![operand && i < items.length - 1 ? 'two' : 'one'])
-      else if (pair && before?.kind === 'rel' && /^(不?属于|(not )?in)$/.test(before.say)) say = this.zh ? `${say.replace(' 逗号 ', ' 到 ')} 的区间` : `the interval from ${say.replace(' comma ', ' to ')}`
-      else if (kind === 'square' && operand) say = this.zh ? `方括号 ${say}` : `bracket ${say}`
-      else if (kind === 'group' && mixed(inside)) say = this.zh ? `括号 ${say}${i < items.length - 1 ? '，' : ''}` : `${callable(before) ? 'of ' : 'the quantity '}${say}${i < items.length - 1 ? ',' : ''}`
+      else if (pair && before?.kind === 'rel' && /^(不?属于|(not )?in)$/.test(before.say)) say = this.zh ? `${say.replace('，', ' 到 ')} 的区间` : `the interval from ${say.replace(', ', ' to ')}`
+      else if (kind === 'square' && operand) say = this.zh ? `${mixed(inside) ? '，' : ''}${say}${mixed(inside) && i < items.length - 1 ? '，' : ''}` : `of ${say}`
+      else if (kind === 'group' && mixed(inside)) say = this.zh ? `${i > 0 ? '，' : ''}${times(before) ? '乘 ' : ''}${say}${i < items.length - 1 ? '，' : ''}` : `${callable(before) ? 'of ' : 'the quantity '}${say}${i < items.length - 1 ? ',' : ''}`
       else if (kind === 'group' && !this.zh && callable(before)) say = `of ${say}`
       else if (kind === 'num' && this.zh && items[i + 1]?.kind !== 'rel' && /^[a-zA-Z](?![a-zA-Z])/.test(items[i + 1]?.say ?? '') && (items[i + 1]!.kind === 'var' || items[i + 1]!.items)) say = inChinese(say)
       else if (kind === 'dots' && items[i + 1] === undefined) say = this.zh ? '等等' : 'and so on'
@@ -261,6 +261,9 @@ const mixed = (items: readonly Item[]): boolean => items.some(({ kind }, i) => k
 const simple = (items: readonly Item[]): boolean => (items[0]?.kind === 'sign' ? items.length === 2 : items.length <= 1) && !items.some((one) => mixed(one.items ?? []))
 /** `f(x)`、`f'(x)`：括号里的是自变量。 */
 const callable = (item: Item | undefined): boolean => item?.kind === 'var' || / prime$/.test(item?.say ?? '')
+
+/** `2(x + 1)`：中间省掉的是乘号。字母后面的说不准，可能是函数。 */
+const times = (item: Item | undefined): boolean => item?.kind === 'num' || item?.kind === 'group'
 
 /** 「2t」念「二 t」。写成 2 t，配音会当成两吨。 */
 function inChinese(value: string): string {

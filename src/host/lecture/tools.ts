@@ -12,17 +12,22 @@ import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
 
+import { lessonKey, splitKey } from '../../model/course/types.js'
+import { wrongWork } from '../../model/lecture/worked.js'
+import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
-import { listeningMs, nextHint } from '../../model/lecture/guide.js'
+import { listeningMs, nextHint, progressOf } from '../../model/lecture/guide.js'
+import { pending } from '../../model/lecture/pending.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
-import { CALM_MS, unseen } from '../../model/lecture/seen.js'
-import { checkTalk } from '../../model/lecture/talk.js'
+import { modelOf } from '../../model/lecture/physics/registry.js'
+import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
+import { cardOf, checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
-import type { Step } from '../../model/lecture/types.js'
+import type { LectureView, Step } from '../../model/lecture/types.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction } from './mend.js'
 import type { Pictures } from './pictures.js'
@@ -89,7 +94,7 @@ function readArgs(raw: unknown, forgive: boolean): TeachArgs {
 export interface TeachRoute {
   has(sessionId: string): boolean
   /** 没说是哪一节，就是正开着的那一节。那一节还没开始上就报错。 */
-  keyOf(sessionId: string, lesson: string | undefined): string
+  keyOf(sessionId: string, lesson: string | undefined, kind?: 'answer' | 'lesson'): string
   hint(sessionId: string): string
   /** 学习者选的讲法和学法。没说就是 undefined。 */
   ways?(sessionId: string): { way: string | undefined; learn: string | undefined }
@@ -104,6 +109,18 @@ export interface TeachRoute {
   /** 这几步要从论文上剪的几块，印着哪些字。 */
   clips?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['clipOf']>
   named?(sessionId: string, steps: readonly Step[]): Promise<Step[]>
+}
+
+/** 自写题可以考以前的课。按被回应的原题取点号范围。合答时一份错点不能同时记给两题。 */
+export function missedIn(before: LectureView, replyTo: readonly string[] | undefined, missed: number[], course: TeachRoute): number[] {
+  const written = replyTo ? before.segments.filter(s => !s.dropped && replyTo.includes(s.id) && typeof s.reply === 'string') : undefined
+  if (written && written.length > 1) throw new Error('rejected: attach missed points to one written answer using replyTo')
+  const target = written ? written[0] : progressOf(before).owed
+  const question = target?.steps.at(-1)?.do
+  const board = before.lecture.sessionId
+  const home = question?.type === 'ask' && question.of ? lessonKey(splitKey(board).sessionId, question.of) : board
+  const limit = course.points?.(home).length ?? 0
+  return missed.filter(point => point <= limit)
 }
 
 export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
@@ -125,10 +142,18 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const tries = failures.get(sessionId) ?? 0
       try {
         const args = readArgs(raw, tries >= STRICT_TRIES)
+        let { replyTo } = args
+        if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
         const inCourse = course?.has(sessionId) === true
-        const board = inCourse ? course.keyOf(sessionId, args.lesson) : sessionId
+        const board = inCourse ? course.keyOf(sessionId, args.lesson, args.kind) : sessionId
         const before = store.need(board)
+        // 查图、页码或术语期间可能有另一问进来。先锁定答谁，写入时再核一次。
+        const unbound = args.kind === 'answer' && replyTo === undefined
+        if (unbound) {
+          replyTo = pending(before).ids
+          if (replyTo.length > 1) throw new Error(`rejected: specify replyTo with the pending IDs this answer addresses. Pending: ${JSON.stringify(replyTo)}`)
+        }
         if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson"; to correct a part you prepared, send the parts again and set "replan": true on the first one.')
         // 图先拿到手再上板，不会讲到一半是个空框
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
@@ -149,6 +174,15 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           [before.lecture.topic, ...(inCourse ? course.subject?.(board) ?? [] : [])]) : undefined
         const bare = lab ? labHint(lab) : tries === 0 ? motionless(args.steps, onBoard) ?? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
+        // 备课时自己写下「得亲眼看见」的，到收尾还没摆出来过：也只提一次，它改了主意就照旧
+        const missingAtEnd = (steps: Step[]): string => {
+          if (args.kind !== 'lesson' || !args.last) return ''
+          const parts = [...standing.filter(part => !part.dropped), { ...args, steps }]
+          const owes = unshown(args.card ?? cardOf(standing), parts, name => modelOf(name) !== undefined)
+          return owes.length ? 'your card says the learner has to see this to get it: ' + owes.map(item => JSON.stringify(item.what) + ' (' + item.with + ')').join(', ') : ''
+        }
+        const owes = missingAtEnd(args.steps)
+        if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = args.steps
@@ -170,13 +204,24 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ;({ steps, dropped, lost } = salvage(input))
         }
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
+        // 校验最终会存下来的句子。保底去掉了动作也可能令原先的划线失效。
+        const facts = wrongWork(steps, args.notes)
+        if (facts.length) throw new Error('rejected, nothing was shown to the learner. Fix these calculations before sending again:\n' + issueLines(facts))
+        const conflicts = answerConflicts(steps)
+        if (conflicts.length) throw new Error('rejected, nothing was shown to the learner. ' + conflicts.join('\n'))
         // 只有改动正式板书才自动算更正。答疑里现写现划的学生错例不能因此随课分享。
         const crossed = new Set(steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : []))
         const correction = args.correction === true || (crossed.size > 0 && standing.some((part) =>
           !part.dropped && (part.kind === 'lesson' || part.correction) &&
           part.steps.some(({ do: a }) => a && 'id' in a && crossed.has(a.id))))
-        const { segment, view, discarded } = await store.addSegment(board, { correction, kind: args.kind, title: args.title, steps, lost, covers: args.covers, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        if (unbound && JSON.stringify(replyTo) !== JSON.stringify(pending(store.need(board)).ids)) {
+          throw new Error('rejected: pending requests changed while preparing this answer. Nothing was shown. Check the current board and specify replyTo for the request you are answering.')
+        }
+        const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
+        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         const readings = measurements(steps, onBoard)
+        const advice = !calm && [bare, steps === args.steps ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
+        const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
@@ -185,7 +230,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ...(segment.correction ? { correction: true } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),
-          ...(bare && !calm ? { look: `This part was accepted, but ${bare}. Do that in the next part.` } : {}),
+          ...(look ? { look } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>
       } catch (error) {

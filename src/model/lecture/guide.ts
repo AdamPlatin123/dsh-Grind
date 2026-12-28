@@ -1,17 +1,22 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
 import { modelFor } from './physics/choose.js'
-import { experimentFacts, tuned } from './physics/registry.js'
+import { experimentFacts, modelOf, tuned } from './physics/registry.js'
 import { inviteOf, verdictText } from './guess.js'
 import type { GuessAction } from './guess.js'
+import { judged, rightOf } from './ask.js'
 import { adjusted, factsOf, isLive } from './live.js'
 import type { LiveAction } from './live.js'
 import { num, startOf, step } from './plane.js'
 import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
+import { orderBeats } from './order.js'
+import { stepKey } from './types.js'
+import { pendingLine, pendingParts } from './pending.js'
+import { unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
 import { actionMs, speechMs } from './timing.js'
-import type { PhysicsAction, Circled, ClipAction, LectureView, Segment, Step } from './types.js'
+import type { AskAction, PhysicsAction, Circled, ClipAction, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
   /** 正在讲的那段课，还没开讲就没有。 */
@@ -34,10 +39,16 @@ export function progressOf({ lecture, segments }: LectureView): Progress {
   return {
     current,
     ahead: lessons.filter((segment) => segment.seq > (current?.seq ?? 0)),
-    // 下一段不等回答就在备，所以只有另写的一份回答才算回应；以前的课把回应写在下一段开头，那时后面有新的一段就算回过了
-    owed: segments.find((segment) => typeof segment.reply === 'string' && !segments.some(({ kind, seq }) => (kind === 'answer' || !segment.owed) && seq > (segment.repliedAfter ?? segment.seq))),
+    owed: pendingParts(segments).written[0],
     complete: lessons.some((segment) => segment.last),
   }
+}
+
+/** 最后一段末尾请他用自己的话答，他还没答，也没跳过。选选项的不算：对错程序当场就判了。 */
+export function lastWordOpen({ segments }: LectureView): boolean {
+  const last = segments.find(({ kind, dropped, last }) => kind === 'lesson' && !dropped && last)
+  const ask = last?.steps.at(-1)?.do
+  return ask?.type === 'ask' && !ask.options && last!.reply === undefined
 }
 
 export interface LectureSummary {
@@ -68,6 +79,21 @@ export function atEnd({ lecture: { cursor }, segments }: LectureView): boolean {
 export const listenHint = ({ lecture }: LectureView): string | undefined =>
   (openRetell(lecture) ? 'The learner has just explained this lesson to you in their own words. Call whiteboard_listen now, exactly once, with a mark for every line. Do not call whiteboard_teach and do not reply in chat. Then stop.' : undefined)
 
+/* 新问题有优先权，原先答应过的下一步仍然保留。 */
+export function promised(view: LectureView): Segment | undefined {
+  return view.lecture.raised ? undefined : pendingParts(view.segments).promises[0]
+}
+/** 学习者正等着的，排在备课和出题前面。没有就是 undefined。 */
+export function waitingHint(view: LectureView): string | undefined {
+  const listening = listenHint(view)
+  if (listening) return listening
+  const { lecture } = view
+  // 举没举着手由程序记，回答上了板才算完：手头备到一半停下来的，不会忘了先回答哪一件
+  if (lecture.raised) return `The learner raised a hand${lecture.question === undefined ? '' : ` and asked ${JSON.stringify(lecture.question)}`}, and nothing on the board answers it yet. They are waiting: call whiteboard_teach with kind "answer" now, before you prepare anything else.${pendingLine(view)} Then follow "next".`
+  const open = promised(view)
+  return open && `You said more was coming after ${open.id} ${JSON.stringify(open.title)}. The learner is waiting for it: send it now as one kind "answer" with 1 to 4 steps that goes on from there. Do not say again what ${open.id} said.${pendingLine(view)} Then follow "next".`
+}
+
 /**
  * 手里要有够听这么久的课，导师才停下来。只改这一个数就行。
  * 从 7 节真课的记录里算的：一段能听 33 到 109 秒，多数一分钟左右；接着写下一段要 7 到 73 秒。这里取最慢的两倍。
@@ -97,11 +123,12 @@ const enough = (view: LectureView): boolean => progressOf(view).ahead.length >= 
 
 /** 手头总留着够听一阵的课。按能听多久算，不按段数：两段各 10 秒和两段各 2 分钟，能给导师争取的工夫差很多。 */
 export function nextHint(view: LectureView): string {
-  const listening = listenHint(view)
-  if (listening) return listening
+  const waiting = waitingHint(view)
+  if (waiting) return waiting
   const { current, ahead, owed, complete } = progressOf(view)
   // 回应没回应过由程序记着，不让模型猜：猜的时候它会把同一个回答讲两遍
-  if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it. Then follow "next".`
+  if (owed && (owed.repairFor ?? view.lecture.mends) && markOf(owed)) return `The learner chose a wrong option in ${owed.id}, on a point they had got wrong before. Your prepared reply was not said; they see which option is right and are waiting for you. Send one kind "answer" with 2 to 5 steps now that deals with this point on purpose (section 3 of the course protocol says how).${pendingLine(view)} Then follow "next".`
+  if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it.${pendingLine(view)} Then follow "next".`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
   if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
   if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
@@ -160,23 +187,32 @@ const pendingGuess = ({ steps, guesses = {} }: Segment, index: number): string =
 }
 
 /** 备课卡：导师自己写的，讲到后面几段时好照着走。 */
-function cardLines({ segments }: LectureView): string[] {
+function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
   const card = cardOf(segments)
   if (!card) return []
-  const { want, stuck, because, breaks, words, next } = card
+  const { want, stuck, because, breaks, words, see = [], next } = card
   const left = unsaid(card, segments)
+  const missing = (parts: Segment[]) => new Set(unshown(card, parts, name => modelOf(name) !== undefined))
+  const lessons = (parts: Segment[]) => parts.filter(s => s.kind === 'lesson' && !s.dropped)
+  const unseen = missing(lessons(segments))
+  const here = missing(lessons(shown))
+  const all = missing(segments)
+  const prepared = see.flatMap((goal, i) => !unseen.has(goal) && here.has(goal) ? [i + 1] : [])
+  const privateOnly = see.flatMap((goal, i) => unseen.has(goal) && !all.has(goal) ? [i + 1] : [])
   return [
     'Your card for this lesson (the learner does not see it):',
     ...(card.kind ? [`- kind of lesson: ${card.kind}`] : []),
     `- to get done: ${want}`, `- gets stuck: ${stuck}`, `- why it works: ${because}`, ...(breaks ? [`- fails when: ${breaks}`] : []),
     `- new words: ${words.map(({ word, en, plain }) => `${JSON.stringify(en ? `${word} (${en})` : word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
+    ...(see.length > 0 ? [`- they have to see: ${see.map((one) => `${one.what} (${one.with}${one.id ? ` #${one.id}` : ''}${one.at !== undefined ? ` at ${one.at}` : ''}${unseen.has(one) ? ', not shown yet' : ''})`).join('; ')}`] : []),
+    ...(prepared.length ? [`- See items prepared, not shown yet: ${prepared.join(', ')}. Do not assume the learner has seen them.`] : []),
+    ...(privateOnly.length ? [`- See items in an answer only: ${privateOnly.join(', ')}. Not part of the shared lesson.`] : []),
     `- at the end they try: ${card.try}`, ...(next ? [`- leads on to: ${next}`] : []),
   ]
 }
 
 /** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
-function shownExperiments({ lecture, segments }: LectureView, current: Segment | undefined): Map<string, PhysicsAction> {
-  const shown = new Map<string, PhysicsAction>()
+function playedParts({ lecture, segments }: LectureView, current: Segment | undefined): Segment[] {
   const limits = new Map<string, number>()
   let at = lecture.cursor
   while (at && !limits.has(at.segmentId)) {
@@ -187,10 +223,33 @@ function shownExperiments({ lecture, segments }: LectureView, current: Segment |
     const [parent, index] = anchor.split(':')
     at = { segmentId: parent!, step: Number(index) }
   }
-  for (const s of segments) {
-    if (s.dropped) continue
+  // 回到正文仍要看得到前面纠正过的地方。插话可能嵌在另一段回答里，不能按备课序号猜。
+  const fixed = new Set<string>()
+  if (lecture.cursor && segments.some(s => s.correction && !s.dropped)) {
+    const key = stepKey(lecture.cursor.segmentId, lecture.cursor.step)
+    const beats = orderBeats(segments, new Map(), new Set())
+    const stop = beats.findIndex(beat => beat.key === key)
+    for (const { segment: s } of beats.slice(0, Math.max(0, stop))) {
+      if (s.correction && !limits.has(s.id)) fixed.add(s.id)
+    }
+  }
+  // 先取讲到的正文，再沿回答的锚点从外往里重放。答疑里借来的图，返回正文就自动复原。
+  return segments.flatMap(s => {
+    if (s.dropped) return []
+    if (fixed.has(s.id)) {
+      // 留下划掉的内容、更正里新写的东西和对它的操作，不留下试调正文里那张图的条件。
+      const own = new Set(s.steps.flatMap(({ do: a }) => a && 'id' in a ? [a.id] : []))
+      return [{ ...s, steps: s.steps.filter(({ do: a }) => a && (a.type === 'cross' || 'id' in a || ('target' in a && own.has(a.target)))) }]
+    }
     const last = limits.get(s.id) ?? (s.kind === 'lesson' && current && s.seq < current.seq ? s.steps.length - 1 : -1)
-    for (const { do: a } of s.steps.slice(0, last + 1)) {
+    return last < 0 ? [] : [{ ...s, steps: s.steps.slice(0, last + 1) }]
+  }).sort((a, b) => a.seq - b.seq)
+}
+
+function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {
+  const shown = new Map<string, PhysicsAction>()
+  for (const s of parts) {
+    for (const { do: a } of s.steps) {
       if (a?.type === 'physics') shown.set(a.id, a)
       if (a?.type === 'tune') {
         const lab = shown.get(a.target)
@@ -201,6 +260,13 @@ function shownExperiments({ lecture, segments }: LectureView, current: Segment |
   return shown
 }
 
+/** 选得对不对，程序照导师写的答案判。自己写的那种，要导师自己看。 */
+function markOf({ steps, reply }: Segment): string {
+  const ask = steps.at(-1)?.do
+  const right = ask?.type === 'ask' ? judged(ask, reply) : undefined
+  return right === undefined ? '' : right ? ' (right)' : ` (wrong; right: ${JSON.stringify(rightOf(ask as AskAction))})`
+}
+
 /** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
 export function stateSummary(view: LectureView, next = nextHint(view), shortHint = true): string {
   const { lecture, segments } = view
@@ -208,10 +274,13 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const hint = shortHint ? modelFor(lecture.topic) : undefined
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
-  const actions = segments.filter((segment) => !segment.dropped).flatMap((segment) => segment.steps.flatMap(({ do: action }) => action ?? []))
+  const reached = playedParts(view, current)
+  const actions = reached.flatMap(segment => segment.steps.flatMap(({ do: action }) => action ?? []))
+  const visible = new Set(actions.flatMap(a => 'id' in a ? [a.id] : []))
+  const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(({ do: a }) => a && 'id' in a && !visible.has(a.id) ? [a.id] : []))
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
-  const labs = shownExperiments(view, current)
+  const labs = shownExperiments(reached)
   const labStatus = (a: PhysicsAction): string => {
     const shown = labs.get(a.id)
     return shown ? experimentFacts(shown) : `${a.model}, reserved id, not in the current playback`
@@ -219,14 +288,11 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const live = new Map<string, LiveAction>()
   // 坐标平面上的箭头现在各在哪：接着往下画的时候要对得上
   const planes = new Map<string, PlaneState>()
-  for (const segment of segments) {
-    if (segment.dropped) continue
-    // 回答里对课上的图做的改动只留在那份回答里，后面的课接着的还是课上的样子
-    const lesson = segment.kind === 'answer' ? new Set([...live.keys(), ...planes.keys()]) : undefined
+  for (const segment of reached) {
     for (const { do: action } of segment.steps) {
       if (isLive(action)) live.set(action.id, action)
       if (action?.type === 'plane') planes.set(action.id, startOf(action))
-      if (!action || !('target' in action) || lesson?.has(action.target)) continue
+      if (!action || !('target' in action)) continue
       const [model, plane] = [live.get(action.target), planes.get(action.target)]
       if (action.type === 'adjust' && model) live.set(model.id, adjusted(model, action))
       if ((action.type === 'vector' || action.type === 'transform') && plane) planes.set(action.target, step(plane, action))
@@ -240,10 +306,10 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     ...(hint && !labs.size ? [`For this topic, use the working physics model "${hint}" only if it makes the crucial step easier to see. A standard board action may suffice.`] : []),
     `Learner background: ${lecture.background ?? 'not given'}`,
     `Speak and write in: ${lecture.locale === 'zh' ? 'Simplified Chinese' : 'English'}`,
-    ...cardLines(view),
+    ...cardLines(view, reached),
     ...segments.map((s) => {
       const status = s.dropped ? 'dropped' : s.instant ? 'your prepared reply, already said' : s === current ? 'in progress' : s.kind === 'answer' ? (s.correction ? 'correction' : 'answer') : s.seq < (current?.seq ?? 0) ? 'taught' : 'ready, not taught yet'
-      const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}`
+      const reply = s.reply === undefined ? '' : s.reply === null ? '; learner skipped the question' : `; learner answered: ${JSON.stringify(s.reply)}${markOf(s)}`
       return `- ${s.id} [${s.kind}] ${JSON.stringify(s.title)}, ${s.steps.length} steps, ${status}${s.circled ? ` about what the learner circled: ${JSON.stringify(s.circled.words)}` : ''}${reply}${guessesOf(s)}`
     }),
     ...(lecture.renewed === undefined ? [] : [`The parts up to s${lecture.renewed} were written by older rules, and the learner asked for the rest the new way. What those parts established still holds, and their pictures can still be used. Do not teach them again, and do not copy their tone, pace or layout: write every part from here on by the rules as they are now.`]),
@@ -251,10 +317,11 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
       ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}${pendingGuess(playing, at.step + 1)}`
       : 'Learner has not started yet.',
     `On the board: ${board.join(', ') || 'nothing'}`,
+    ...(reserved.length ? [`Reserved IDs outside the current playback (do not reuse): ${reserved.join(', ')}`] : []),
     ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),
     ...retellLines(view),
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
-    openRetell(lecture) ? `Next: ${next}` : `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
+    waitingHint(view) ? `Next: ${next}` : `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
   ]
   return lines.join('\n')
 }

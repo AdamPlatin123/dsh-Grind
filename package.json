@@ -1,6 +1,6 @@
 {
   "name": "dsh-grind",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A learning plugin for DeepSeek Harness: a tutor plans a route with you, teaches on a whiteboard you can interrupt, and quizzes you afterwards.",
   "repository": {
     "type": "git",
@@ -99,7 +99,7 @@
     "yaml": "2.9.1"
   },
   "scripts": {
-    "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown",
+    "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown && node tools/lessons/labs/share-index.mjs",
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm build",
     "test": "vitest run"

@@ -15,6 +15,8 @@ export interface Control {
     windowFor?: (p: Params) => number;
     /** 教学中需要跨过的临界值，只依赖同题的其他条件。 */
     crossing?: (p: Params) => number;
+    /** 量尺上额外可停的位置，物距等于焦距等。 */
+    notch?: number;
     limit?: string;
     /** 只有离散个数（如样本量）才限制整数。连续量不受滑块步长约束。 */
     count?: boolean;
@@ -44,11 +46,15 @@ export interface PhysicsSpec {
     speed?: number;
     sample: (p: Params, t: number, zh: boolean) => {
         metrics: Metric[];
+        /** 自己试时还能改变条件，但不显示已经超出假设的计算结果。 */
+        issue?: string;
         formula: string;
         note: string;
     };
 }
 export interface SceneProps {
+    /** 只有学习者主动操作时才开启临时试验。 */
+    trying?: boolean;
     name: string;
     p: Params;
     t: number;

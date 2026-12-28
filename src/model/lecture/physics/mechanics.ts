@@ -1,3 +1,4 @@
+import { sinRad, cosRad } from './angles.js'
 /** 所有位置、速度、力都按 SI 计算。每帧从初值和时间直接求解，拖回同一时刻不会漂移。 */
 import type { Control, Metric, Params, PhysicsSpec } from './types.js'
 import { domain, gravity } from './controls.js'
@@ -11,8 +12,8 @@ const mass = domain(control('mass', '质量', 'Mass', 0.05, 20, 0.25, 1, 'kg'), 
 
 export function projectileAt(p: Params, t: number) {
   const { speed = 18, angle = 40, height = 3, gravity: g = G } = p
-  const vx = angle === 90 ? 0 : speed * Math.cos(angle * DEG)
-  const vy0 = speed * Math.sin(angle * DEG)
+  const vx = angle === 90 ? 0 : speed * cosRad(angle * DEG)
+  const vy0 = speed * sinRad(angle * DEG)
   const flight = (vy0 + Math.sqrt(vy0 * vy0 + 2 * g * height)) / g
   const time = Math.min(t, flight)
   const y = time === flight ? 0 : height + vy0 * time - g * time * time / 2
@@ -42,8 +43,8 @@ export function inclineAt(p: Params, t: number) {
   const { angle = 30, friction: mu = 0.25, mass: m = 1 } = p
   const theta = angle * DEG
   const weight = m * (p.gravity ?? G)
-  const normal = weight * Math.cos(theta)
-  const drive = weight * Math.sin(theta)
+  const normal = weight * cosRad(theta)
+  const drive = weight * sinRad(theta)
   const still = drive <= mu * normal + 1e-12
   const friction = still ? drive : mu * normal
   const a = (drive - friction) / m
@@ -55,8 +56,8 @@ export function inclineAt(p: Params, t: number) {
 export function springAt(p: Params, t: number) {
   const { stiffness: k = 16, mass: m = 1, amplitude: A = 0.7 } = p
   const omega = Math.sqrt(k / m)
-  const x = A * Math.cos(omega * t)
-  const v = -A * omega * Math.sin(omega * t)
+  const x = A * cosRad(omega * t)
+  const v = -A * omega * sinRad(omega * t)
   return { x, v, force: -k * x, kinetic: m * v * v / 2, potential: k * x * x / 2, period: 2 * Math.PI / omega, A }
 }
 

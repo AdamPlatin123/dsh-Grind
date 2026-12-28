@@ -7,7 +7,7 @@ import { shownOf } from '../../../model/lecture/said.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Line } from '../../ui/words.js'
-import { useText } from '../text.js'
+import { useLocale, useText } from '../text.js'
 import type { RetellSide } from './retell-state.js'
 import { Tell } from './tell.js'
 import { Head, Said } from './told.js'
@@ -15,14 +15,19 @@ import { Head, Said } from './told.js'
 /** 结尾卡上的那一块。讲不讲由学习者定；讲过的，说得出最近那一遍的样子。 */
 export function RetellOffer({ side, main = false }: { readonly side: RetellSide; /** 这是学习者自己选的学法，按钮摆在最前面。 */ readonly main?: boolean }): ReactNode {
   const copy = useText()
+  const zh = useLocale() === 'zh'
   const { open, last, declined, rounds } = side
   const start = <button type="button" className={main ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-wb-act="retell" onClick={side.start}><Icon name="chat" size={16} />{copy.retellStart}</button>
   if (declined && !open && !last) return <p className="dt2-wb-muted dt2-wb-retell-no">{copy.retellNoted}<button type="button" className="dt2-btn-link" data-dt2-wb-act="retell" onClick={side.start}>{copy.retellStart}</button></p>
   const facts = last && countHeard(last)
+  const pending = facts?.unreviewed?.length ?? 0
+  const summary = !facts ? copy.retellWhy : !pending ? copy.retellDone(rounds, facts.right, facts.left)
+    : zh ? `最近一遍有 ${pending} 句未核对完整。打开标注查看，或再讲一遍。`
+      : `Some lines were not reviewed in full (${pending}). See the marks or explain it again.`
   return (
     <div className="dt2-wb-retell" data-dt2-wb-retell={open ? 'wait' : last ? 'heard' : 'offer'}>
       <h4>{copy.retell}<small>{copy.feynman}</small></h4>
-      <p>{open ? copy.retellListening : facts ? copy.retellDone(rounds, facts.right, facts.left) : copy.retellWhy}</p>
+      <p>{open ? copy.retellListening : summary}</p>
       <div className="dt2-row">
         {open ? <button type="button" className="dt2-btn" data-dt2-wb-act="retell-show" onClick={side.show}>{copy.retellBack}</button>
           : last ? <><button type="button" className="dt2-btn" data-dt2-wb-act="retell-show" onClick={side.show}><Icon name="eye" size={16} />{copy.retellSee}</button><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="retell-again" onClick={side.again}>{copy.retellAgain}</button></>
@@ -49,24 +54,26 @@ function HeardBack({ side, inCourse }: { readonly side: RetellSide; readonly inC
   const { last, before, gaps, hearing } = side
   if (!last) return null
   const { lines, back: { marks, hard, why, say } } = last
-  const clear = gaps.length === 0
+  const pending = countHeard(last).unreviewed ?? []
+  const clear = !pending.length && !gaps.length
   const was = before ? gapsOf(before).length : 0
   // 标注的编号和 gapsOf 里的一样：第几条标注，就是第几处
   const gapOf = (index: number): Gap | undefined => gaps.find(({ id }) => id === `r${last.no}-${index}`)
   return (
     <>
       <Head side={side} mood={hearing ? 'talk' : 'calm'}>{hearing ? <><small className="dt2-wb-hearing">{copy.heardHearing}</small><Line text={hearing.saying} /></> : <Line text={shownOf(say)} />}</Head>
-      <div className="dt2-wb-heard" data-dt2-wb-heard={gaps.length}>
-        {was > gaps.length && <p className="dt2-wb-less">{copy.heardLess(was, gaps.length)}</p>}
+      <div className="dt2-wb-heard" data-dt2-wb-heard={gaps.length + pending.length}>
+        {!pending.length && was > gaps.length && <p className="dt2-wb-less">{copy.heardLess(was, gaps.length)}</p>}
         <ol className="dt2-wb-told">
           {lines.map(({ text }, i) => {
             const mine = marks.flatMap((mark, index) => (mark.line === i + 1 ? [{ mark, index }] : []))
+            const incomplete = pending.includes(i + 1)
             const wrong = mine.flatMap(({ index }) => gapOf(index) ?? [])
             return (
-              <li key={i} data-heard={mine.length === 0 ? 'none' : wrong.length > 0 ? 'wrong' : 'right'}>
-                <Icon name={wrong.length > 0 ? 'edit' : mine.length > 0 ? 'check' : 'more'} size={16} />
+              <li key={i} data-heard={incomplete ? 'none' : wrong.length > 0 ? 'wrong' : 'right'}>
+                <Icon name={wrong.length > 0 ? 'edit' : incomplete ? 'more' : 'check'} size={16} />
                 <div>
-                  <p title={mine.length === 0 ? copy.heardUnmarked : undefined}><Said pieces={piecesOf(text, mine.map(({ mark }) => mark))} /></p>
+                  <p title={mine.length === 0 ? copy.heardUnmarked : undefined}><Said reviewed pieces={piecesOf(text, mine.map(({ mark }) => mark))} /></p>
                   {wrong.map((gap) => <GapNote key={gap.id} side={side} gap={gap} />)}
                 </div>
               </li>

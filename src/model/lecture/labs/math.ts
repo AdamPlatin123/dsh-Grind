@@ -1,3 +1,4 @@
+import { sinRad, cosRad } from '../physics/angles.js'
 import { domain, niceTop } from '../physics/controls.js'
 import { algebra } from './math-algebra.js'
 import { curves } from './math-curves.js'
@@ -32,7 +33,7 @@ export function sums(p:Params,t:number) {
 }
 export function sinePoint(p:Params,t:number) {
   const angle=p.angle!*clamp(t/6), theta=angle*Math.PI/180
-  return {angle,theta,x:Math.cos(theta),y:Math.sin(theta)}
+  return {angle,theta,x:cosRad(theta),y:sinRad(theta)}
 }
 export const models:Collection={
   secant:lab({

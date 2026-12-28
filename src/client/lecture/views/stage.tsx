@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
+import { pending } from '../../../model/lecture/pending.js'
 import { pausesOf } from '../../../model/lecture/pauses.js'
 import type { Circled, Locale } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
@@ -10,7 +11,7 @@ import { useClock } from '../clock.js'
 import { deskOf } from '../desk.js'
 import { foldBoard } from '../fold.js'
 import { LecturePlayer } from '../player.js'
-import { useBoardPrefs } from '../prefs.js'
+import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
 import { PASSING } from '../cloud-voice.js'
 import { chosenVoice, silentVoice, warmVoices } from '../voice.js'
@@ -26,6 +27,7 @@ import type { Picked } from './pen.js'
 import { RetellDock } from './retell.js'
 import { useRetell } from './retell-state.js'
 import { VoicePick } from './voices.js'
+import { Preparing } from './waiting.js'
 import { Hero, Opening } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
@@ -49,24 +51,6 @@ function StartForm({ prefill, starting, onStart }: { readonly prefill: Prefill |
         <label className="dt2-wb-field">{copy.background}<input className="dt2-input" name="background" value={background} maxLength={500} placeholder={copy.backgroundPlaceholder} onChange={(event) => setBackground(event.target.value)} /></label>
         <button type="submit" className="dt2-btn dt2-btn-accent dt2-btn-lg" disabled={busy || !topic.trim()}>{busy ? copy.starting : copy.start}</button>
       </form>
-    </Hero>
-  )
-}
-
-/** 第一段课要现备，得等一会儿。只说真知道的：等了多久、备好了会怎样；不编进度条。 */
-function Preparing({ topic, since, onSample }: { readonly topic: string; readonly since: number; readonly onSample: (() => void) | undefined }): ReactNode {
-  const copy = useText()
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
-  const seconds = Math.max(0, Math.floor((now - since) / 1000))
-  return (
-    <Hero topic={topic} say={copy.preparing} building mood="think" data-dt2-wb-phase="empty">
-      <p className="dt2-wb-wait">
-        {/* 隔了很久再回来看，这个数就没有意义了 */}
-        {seconds >= 5 && seconds < 1800 && <span className="dt2-wb-waited">{copy.waited(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`)}</span>}
-        {copy.waitHint}
-      </p>
-      {onSample && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="sample" onClick={onSample}><Icon name="play" />{copy.whileWaiting}</button>}
     </Hero>
   )
 }
@@ -108,6 +92,8 @@ export interface StageProps {
   readonly learn?: string | undefined
   /** 排课时说好这一节要学的几点，课后笔记里用。 */
   readonly points?: readonly string[] | undefined
+  /** 这一节要弄清的那个问题。等导师备课时先摆出来。 */
+  readonly puzzle?: string | undefined
   /** 这就是存下来的那个文件：没有导师在，不能举手，也不找图。 */
   readonly shared?: boolean
   /** 重讲以前的那一遍：只能回看。 */
@@ -117,7 +103,7 @@ export interface StageProps {
 /** 停在这几处，接下来是导师自己开口，不经过播放按钮。 */
 const SPEAKS_NEXT = /^(interrupted|asking|guessing|answered)$/
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, shared = false, past = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, puzzle, shared = false, past = false }: StageProps): ReactNode {
   const still = shared || past
   const copy = useText()
   const locale = useLocale()
@@ -130,7 +116,6 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     const timer = setTimeout(() => setNotice(null), 6000)
     return () => clearTimeout(timer)
   }, [notice, copy])
-  const [sound, setSound] = useState(true)
   const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
   /** 手里拿着笔，和刚圈住的那一处。`missed`：刚才那一笔什么都没圈到。 */
@@ -139,7 +124,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [missed, setMissed] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
-  const { voice: choice, trying } = useBoardPrefs()
+  const { voice: choice, trying, sound } = useBoardPrefs()
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
   const spoken = useRef(locale)
   const tickets = useRef({ next: 0, applied: 0 })
@@ -159,7 +144,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     try { return await run(task) } catch { setNotice(copy.failed); return false }
   }, [copy.failed, run])
 
+  const offline = still || sample !== undefined
   const player = useMemo(() => new LecturePlayer({
+    offline,
     // 进度没报上去不影响听课，下一步会再报
     onCursor: (cursor, rate) => { run(() => api.cursor(cursor, rate)).catch(() => undefined) },
     onAnchor: (id, anchor) => { run(() => api.anchor(id, anchor)).catch(() => undefined) },
@@ -167,7 +154,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     onGuess: (id, target, guess) => { run(() => api.guess(id, target, guess)).catch(() => undefined) },
     verdict: (action, guess) => verdictText(action, guess, spoken.current),
     onVoiceFail: () => { voice.current = voice.current && { ...voice.current, voice: undefined }; setNotice(copy.noVoice) },
-  }), [api, copy.noVoice, run])
+  }), [api, copy.noVoice, run, offline])
   useEffect(() => {
     player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
     return () => player.dispose()
@@ -190,9 +177,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [refresh, running, reply?.view === null])
 
   const lecture = reply?.view
+  const waitingAnswer = useMemo(() => !offline && !!lecture && pending(lecture).ids.length > 0, [lecture, offline])
   spoken.current = lecture?.lecture.locale ?? locale
   const pauses = useMemo(() => (lecture && !shared ? pausesOf(lecture) : []), [lecture, shared])
-  useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor) }, [player, lecture])
+  useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor, lecture.lecture.raised) }, [player, lecture])
   useClock(player, view.phase === 'playing' || view.onward)
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
@@ -287,7 +275,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   if (view.phase === 'empty') {
     // 课读到了，只是还没装进播放器：这一眼不能说「导师停下了」
     if (lecture.segments.length > 0) return opening
-    if (running) return <Preparing topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.createdAt)} onSample={onSample} />
+    if (running) return <Preparing topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.requestedAt ?? lecture.lecture.createdAt)} brief={points && { ask: puzzle, points }} onSample={onSample} />
     return (
       <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : copy.idle} data-dt2-wb-phase="empty">
         <div className="dt2-row">
@@ -304,7 +292,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const toggleSound = (): void => {
     // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
     if (!sound) voice.current = null
-    setSound(!sound)
+    setBoardPrefs({ sound: !sound })
     setNotice(null)
     void applyVoice(!sound)
   }
@@ -327,7 +315,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
-        player={player} view={view} tutorRunning={running} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
+        player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
         // 「讲深一点」是听懂了才问的，不算没懂的地方
         onAsk={(text) => send(text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}

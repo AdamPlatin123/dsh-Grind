@@ -12,6 +12,7 @@ LICENSES = {
     "licenses/CC-BY-NC-SA-4.0.txt": "licenses/CC-BY-NC-SA-4.0.txt",
     "lib/katex.LICENSE": "src/client/lecture/fonts/LICENSE",
     "lib/react.LICENSE": "node_modules/react/LICENSE",
+    "lib/csdiy.LICENSE": "src/host/web/guide-LICENSE",
     "lib/book-reader.LICENSE": "node_modules/pdfjs-dist/LICENSE",
     "lib/cmaps/LICENSE": "node_modules/pdfjs-dist/cmaps/LICENSE",
     **{f"lib/wasm/{name}": f"node_modules/pdfjs-dist/wasm/{name}"

@@ -26,16 +26,21 @@ export function checkReading(lessons: PlanArgs['lessons'], room: Room | undefine
   ]
 }
 
+/** 对最终排好顺序的首课也要检查，不能靠交换输入顺序或重试绕开。 */
+export function firstLoad(lessons: readonly Pick<PlanArgs['lessons'][number], 'kind' | 'points'>[]): string[] {
+  const first = lessons.findIndex(({ kind }) => kind === 'lesson')
+  const load = lessons[first]?.points.length ?? 0
+  return load > FIRST_POINTS ? [`lesson ${first + 1}: ${load} points are too many for the first lesson of somebody who has never learned any of this. Keep the ${FIRST_POINTS} or fewer that the first step really needs and move the others to later lessons, or leave them out and say so in "note"`] : []
+}
+
 /**
  * 中文的课每一节还要有英文名。整张单子缺一处也只说一次，免得一节一条。
  * `fresh`：没学过的人，还一节都没上过。这时第一节不能排满。
  */
 export function checkPlan(lessons: PlanArgs['lessons'], zh: boolean, fresh = false): string[] {
-  const first = lessons.findIndex(({ kind }) => kind === 'lesson')
-  const load = lessons[first]?.points.length ?? 0
   const nameless = zh ? lessons.flatMap(({ kind, title, en }, i) => (kind === 'lesson' && !en && CHINESE.test(title) ? [i + 1] : [])) : []
   return [
-    ...(fresh && load > FIRST_POINTS ? [`lesson ${first + 1}: ${load} points are too many for the first lesson of somebody who has never learned any of this. Keep the ${FIRST_POINTS} or fewer that the first step really needs and move the others to later lessons, or leave them out and say so in "note"`] : []),
+    ...(fresh ? firstLoad(lessons) : []),
     ...(nameless.length > 0 ? [`lesson ${nameless.join(', ')}: "en" is missing. Give the English name of what the lesson teaches, or use that English as the title when it is what people really say`] : []),
     ...lessons.flatMap(({ kind, title, goal }, i) => (kind === 'test' ? [] : [
       ...(QUESTION.test(title) ? [`lesson ${i + 1}: ${JSON.stringify(title)} is a question. The title is the professional name of what is taught, such as "Markov decision process"; put the question in "ask"`] : []),

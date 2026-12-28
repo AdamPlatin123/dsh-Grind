@@ -2,6 +2,8 @@
 import { decideBook } from './book-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, FIX, LAB, LESSON } from './lecture-script.mjs'
+import { decideHand } from './hand-script.mjs'
+import { decideOften } from './often-script.mjs'
 import { decidePaper } from './paper-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
@@ -20,7 +22,7 @@ const quiz = (id, round) => ({ lesson: id, questions: [
   { question: `（第 ${round} 份）哪种情况里，平均速度等于每一刻的速度？`, options: ['一直加速', '匀速', '先快后慢'], answer: '匀速', why: '每一刻都一样快，平均下来还是它。' },
 ] })
 /** 学习者只想考停下来的那几处：每处一题，写明考的是第几处。 */
-const checkQuiz = (id, state) => ({ lesson: id, questions: [...state.slice(state.lastIndexOf('Places to test, by number:')).matchAll(/^(\d+)\) (?:circled|asked|guessed) ("(?:[^"\\]|\\.)*")/gm)].map(([, no, what]) => (
+const checkQuiz = (id, state) => ({ lesson: id, questions: [...state.slice(state.lastIndexOf('Places to test, by number:')).matchAll(/^(\d+)\) (?:circled|asked|guessed|chose a wrong option on the board\.) ("(?:[^"\\]|\\.)*")/gm)].map(([, no, what]) => (
   { question: `（考第 ${no} 处）说到${JSON.parse(what)}，下面哪句对？`, options: ['先说清要找哪里，再去拿', '随便拿一个就行'], point: 1, place: Number(no), answer: '先说清要找哪里，再去拿', why: '没说清地址，就不知道该拿哪一个。' }
 )) })
 /**
@@ -88,6 +90,10 @@ export function decideCourse(messages, seq) {
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
   const parts = state.includes('学习率怎么选') ? LAB : LESSON
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  const byOften = decideOften({ said, state, results, next, open, seq })
+  if (byOften) return byOften
+  const byHand = decideHand({ state, results, next, open })
+  if (byHand) return byHand
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
   const byPaper = decidePaper({ said, state, results, next, open, seq })

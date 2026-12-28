@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.3.2-e8862a" alt="Version 0.3.2">
+  <img src="https://img.shields.io/badge/version-0.3.3-e8862a" alt="Version 0.3.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -58,7 +58,7 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.
 
-There are 81 of them in 13 subjects. Physics has the most, 24. The others are maths, chemistry, biology, statistics, computing, AI, economics, geography and astronomy, history, language, music and logic. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+There are 356 experiments in 13 subjects. This release adds 107 in computing, 82 in maths and 86 in physics. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
 
 ### Read a paper
 
@@ -107,7 +107,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 <details>
 <summary>If installing by name doesn't work, use the downloaded package</summary>
 
-1. Download `dsh-grind-0.3.2.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.3.3.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -119,9 +119,13 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.2, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.3, because the numbering restarted at 0.1.0; uninstall that first too.
 
-To update, uninstall the old version (0.2.4 and earlier are listed as "Grind"), install the new one, then quit DSH completely and open it again, or you'll still see the old one. Your courses are kept.
+Finish your lesson before updating. Open the notice at the top right of Learn, check the version and choose Update. Quit and reopen DSH if asked.
+
+If installation fails, DSH or the plugin will try to restore the previous version. Check the Plugins page. If DSH-Grind is missing, install `dsh-grind` again. Courses are stored separately on this device.
+
+Version 0.3.2 and earlier don't have this button, so you need to update by hand once: uninstall the old version (0.2.4 and earlier are listed as "Grind"), install the new one, then quit DSH completely and open it again, or you'll still see the old one.
 
 Courses you started earlier can use the new way of teaching too, so there's no need to delete them. Lessons you haven't heard switch by themselves; openings the tutor had already written are rewritten, which uses a little of your quota. If you're partway through a lesson, it asks whether to change the rest. A lesson you've finished can be taught again, for about the cost of one lesson, and the old version stays available. It also asks before it reorders lessons you haven't taken.
 
@@ -136,15 +140,19 @@ To quit completely:
 
 The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. The default voice is the one built into your computer, which is free.
 
-Three things cost extra. Each says so first and starts only when you press it:
+You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
+- DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
+- Pasting a public link or choosing from the guide incurs no search fee. Pages that require a login or scripts may fail to load. You can save an accessible page as a PDF and add the file.
 
 **Where do my books and records go?**
 
 They stay on your computer. I don't receive any of it.
+
+Opening the home page checks npm for the plugin version, falling back to npmmirror if needed. This check sends no topic, books or learning records. Reading a public link connects directly to the website. Paid searches and page requests send the query or URL shown next to the button to DeepSeek.
 
 What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
 
@@ -158,11 +166,11 @@ Yes. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.2. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.3. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Known issues
 
-- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 80 experiments have only been tried with material I made up and a fake tutor.
+- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 355 experiments have only been tried with material I made up and a fake tutor.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.

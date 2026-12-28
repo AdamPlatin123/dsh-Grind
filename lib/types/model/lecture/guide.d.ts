@@ -9,6 +9,8 @@ export interface Progress {
     readonly complete: boolean;
 }
 export declare function progressOf({ lecture, segments }: LectureView): Progress;
+/** 最后一段末尾请他用自己的话答，他还没答，也没跳过。选选项的不算：对错程序当场就判了。 */
+export declare function lastWordOpen({ segments }: LectureView): boolean;
 export interface LectureSummary {
     /** 讲到第几段、那一段的标题。还没开始听就没有。 */
     readonly at?: {
@@ -26,6 +28,9 @@ export declare function summarizeLecture(view: LectureView): LectureSummary;
 export declare function atEnd({ lecture: { cursor }, segments }: LectureView): boolean;
 /** 学习者讲完一遍，等着导师听。没有就是 undefined。 */
 export declare const listenHint: ({ lecture }: LectureView) => string | undefined;
+export declare function promised(view: LectureView): Segment | undefined;
+/** 学习者正等着的，排在备课和出题前面。没有就是 undefined。 */
+export declare function waitingHint(view: LectureView): string | undefined;
 /**
  * 手里要有够听这么久的课，导师才停下来。只改这一个数就行。
  * 从 7 节真课的记录里算的：一段能听 33 到 109 秒，多数一分钟左右；接着写下一段要 7 到 73 秒。这里取最慢的两倍。

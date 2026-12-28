@@ -8,9 +8,12 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
   readonly index: number; readonly chosen?: boolean; readonly disabled: boolean; readonly onPick: () => void; readonly children: ReactNode
   readonly [key: `data-${string}`]: unknown
 }): ReactNode {
+  // 没说对错的（摸底可以选好几个）选中就打勾；判过对错的，勾只给对的那一项。勾和叉占了字母的位置，字母挪到右边：解析里会提到它
+  const mark = data['data-mark']
+  const icon = mark === 'right' ? 'check' : mark === 'wrong' ? 'close' : chosen && mark === undefined ? 'check' : undefined
   return (
-    <button type="button" className="dt2-choice" aria-pressed={chosen} disabled={disabled} onClick={onPick} {...data}>
-      <span className="dt2-choice-key" aria-hidden="true">{chosen ? <Icon name={data['data-mark'] === 'wrong' ? 'close' : 'check'} size={16} /> : String.fromCharCode(65 + index)}</span>
+    <button type="button" className="dt2-choice" aria-pressed={chosen} disabled={disabled} onClick={onPick} {...data} data-letter={mark !== undefined && icon ? String.fromCharCode(65 + index) : undefined}>
+      <span className="dt2-choice-key" aria-hidden="true">{icon ? <Icon name={icon} size={16} /> : String.fromCharCode(65 + index)}</span>
       <span>{children}</span>
     </button>
   )

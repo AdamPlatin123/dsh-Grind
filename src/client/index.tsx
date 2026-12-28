@@ -22,6 +22,7 @@ import { PANEL_ID } from './layout/index.js'
 import { registerWorkspaceSlots } from './layout/slots.js'
 import { ListenToolCard, PictureToolCard, ToolCard as LectureToolCard } from './lecture/views/toolcard.js'
 import { createStudyHost, openableSessions } from './study/host.js'
+import { updatingFrom } from './study/update.js'
 import { bindStudyHost, getStudy, showBoard, shownMode } from './study/state.js'
 import { bindHostLocale } from './text.js'
 import { mountBlueprintRow } from './views/blueprint-row.js'
@@ -74,6 +75,18 @@ export function apply(ctx: Context): void {
     openable: openableSessions(ctx),
     window: studyHost.window,
     subscribeBoardFocus,
+  })
+
+  // 刚更新完、插件重新起来：带他回到「学习」看结果。面板登记好之前选不中，所以多试几次
+  ctx.effect(() => {
+    if (updatingFrom() === null) return () => {}
+    let left = 10
+    const timer = setInterval(() => {
+      if (left === 0 || updatingFrom() === null) return clearInterval(timer)
+      left -= 1
+      layout?.selectPanel(panelRef)
+    }, 300)
+    return () => clearInterval(timer)
   })
 
   // 对话流内的导师工具卡片（嵌入对话与宿主原对话共用）；大纲卡片的「在白板查看」打开方案 A 主面板

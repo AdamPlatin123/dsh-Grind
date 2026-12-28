@@ -10,6 +10,7 @@ import { unitsOf } from '../../model/course/units.js'
 import { englishOf } from '../../model/lecture/sheet.js'
 import type { Unit } from '../../model/course/units.js'
 import { useBookText } from '../book/text.js'
+import { useWebText } from '../book/web-text.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
@@ -19,6 +20,7 @@ import { Again } from './again.js'
 import { PausedAt } from './check.js'
 import { AskedBefore } from './from-exam.js'
 import { MoreButton, MoreHere } from './more.js'
+import { MendButton } from './often.js'
 import { makeUp, openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -54,6 +56,8 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
 const MARKS: Record<PointState, IconName | null> = { none: null, heard: 'sound', right: 'check', missed: 'refresh', unfound: 'search' }
 /** 讲过的才能跳回去。备好了还没听到的，从「接着上」进去；整节放完了还找不到在哪讲的，请导师补讲。 */
 function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft: boolean }): ReactNode {
+  const { reply } = useCourse()
+  const view = reply?.view
   const copy = useCourseText()
   const { busy } = useCourse()
   const row = (point: string, mark: PointView, no: number): ReactNode => {
@@ -64,9 +68,10 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
       <li key={point} data-point={state}>
         <span className="dt2-point-dot" aria-hidden="true">{icon && <Icon name={icon} size={13} />}</span>
         <span>{term && <b><Line text={term} /></b>}<Line text={text} /></span>
-        {!draft && lesson.kind === 'lesson' && <small>{[mark.unfound && copy.pointStates.unfound, mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : !mark.unfound && copy.pointStates[state]].filter(Boolean).join(' · ')}</small>}
+        {!draft && lesson.kind === 'lesson' && <small>{[mark.unfound && copy.pointStates.unfound, mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : !mark.unfound && copy.pointStates[state], (mark.slips?.length ?? 0) > 1 && copy.slipTimes(mark.slips!.length, mark.again?.mended === true)].filter(Boolean).join(' · ')}</small>}
         {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part, lesson.heardIn ?? null) }}>{copy.toPart}</button>}
         {!draft && mark.unfound && <button type="button" className="dt2-btn-link" data-dt2-make-up={no} disabled={busy} onClick={() => { void makeUp(lesson, no, copy.makeUpAsk(no, term || text)) }}>{copy.makeUp}</button>}
+        {!draft && view && !mark.unfound && <MendButton view={view} lesson={lesson} no={no} />}
       </li>
     )
   }
@@ -77,11 +82,12 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
 /** 照着学习者自己的哪本书、第几页讲。 */
 function FromBook({ lesson: { pages }, books }: { readonly lesson: LessonView; readonly books: readonly CourseBook[] }): ReactNode {
   const copy = useBookText()
+  const web = useWebText()
   const locale = useLocale()
   const book = pages && books.find(({ id }) => id === pages.book)
   if (!pages || !book) return null
   const name = shortName(nameOfBook(book), book.article ? 48 : undefined)
-  return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${name}》` : ` ${name}, `}{pageName(book, pages.from, pages.to, locale)}</p>
+  return <p className="dt2-lesson-book" data-dt2-pages={`${pages.from}-${pages.to}`}><Icon name="book" size={16} />{copy.fromBook}{locale === 'zh' ? `《${name}》` : ` ${name}, `}{pageName(book, pages.from, pages.to, locale)}{book.source && <> · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></>}</p>
 }
 
 /** 一节课的名字：专业名词，后面跟英文。 */

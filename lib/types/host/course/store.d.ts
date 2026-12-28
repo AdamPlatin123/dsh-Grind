@@ -18,10 +18,7 @@ declare const domainDef: {
         quizzes: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, Quiz>;
     };
 };
-export declare class CourseError extends Error {
-    readonly code: 'not-found' | 'conflict' | 'invalid-input';
-    constructor(code: 'not-found' | 'conflict' | 'invalid-input', message: string);
-}
+export { CourseError } from './guards.js';
 export declare class CourseStore {
     #private;
     private readonly domain;
@@ -72,6 +69,7 @@ export declare class CourseStore {
     moveQuestion(sessionId: string, id: string, from: string | undefined, to: string | undefined): Promise<CourseView>;
     /** 学习者挑好要复习哪几摞。排好课以后也能重新挑。 */
     pickTopics(sessionId: string, picked: readonly string[]): Promise<CourseView>;
+    skipIntake(sessionId: string, roundId?: string, answers?: (string | null)[]): Promise<CourseView>;
     answerRound(sessionId: string, roundId: string, answers: (string | null)[]): Promise<CourseView>;
     /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
     setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView>;
@@ -81,15 +79,14 @@ export declare class CourseStore {
     editPlan(sessionId: string, rev: number, edits: readonly LessonEdit[]): Promise<CourseView>;
     /** 只有学习者能点头，导师没有这个工具。 */
     confirm(sessionId: string, rev: number, startOn: string): Promise<CourseView>;
-    /** `again`：从头重讲，刚才说要考的那几处也先放下。 */
-    open(sessionId: string, lessonId: string, again?: boolean): Promise<CourseView>;
+    /** 重讲时放下之前的求卷请求。只有学习者点了小测才传 quiz。 */
+    open(sessionId: string, lessonId: string, intent?: 'again' | 'rest' | 'quiz'): Promise<CourseView>;
     /** 学习者点了「考我这几处」。题出好以后就清掉。 */
     setChecking(sessionId: string, lessonId: string, pauses: string[]): Promise<CourseView>;
     /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-    addQuiz(sessionId: string, { lesson: lessonId, questions }: QuizArgs): Promise<CourseView>;
+    addQuiz(sessionId: string, { lesson: lessonId, questions: sent }: QuizArgs): Promise<CourseView>;
     /** 一题一题答，按顺序来，答过的不能改。 */
     answerQuiz(sessionId: string, lessonId: string, no: number, index: number, choice: number | null): Promise<CourseView>;
 }
 export declare function openCourseStore(facility: DomainFacility, lectures: ConstructorParameters<typeof CourseStore>[1]): Promise<CourseStore>;
-export {};
 //# sourceMappingURL=store.d.ts.map

@@ -2,11 +2,23 @@
 import type { ReactNode } from 'react'
 
 import type { QuizItem } from '../../model/course/types.js'
+import { pointsByPlace } from '../../model/options.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Words } from '../ui/words.js'
+import { Line, Words } from '../ui/words.js'
 import { useChoiceKeys } from './parts.js'
 import { useCourseText } from './text.js'
+
+/**
+ * 解析里拿 A、B、C 指选项时，接在解析下面。以前出的题，字母对不上现在的顺序了：照实说一句，免得以为自己看错了。
+ * 对得上、可选项没摆在旁边的（小测结果、错题、小抄），把几个选项连字母一起列出来。
+ */
+export function Astray({ of }: { readonly of: Pick<QuizItem, 'astray' | 'why'> & { readonly options?: readonly string[] | undefined } }): ReactNode {
+  const copy = useCourseText()
+  if (of.astray) return <p className="dt2-muted dt2-astray" data-dt2-astray="">{copy.astray}</p>
+  if (!of.options || !pointsByPlace(of.why ?? '', of.options.length)) return null
+  return <p className="dt2-muted dt2-lettered" data-dt2-lettered="">{of.options.map((option, i) => <span key={option}><b>{String.fromCharCode(65 + i)}</b> <Line text={option} /></span>)}</p>
+}
 
 export interface QuestionCardProps {
   readonly item: QuizItem
@@ -47,6 +59,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
           <div>
             <p className="dt2-verdict-title">{right ? copy.right : item.chosen === null ? copy.unsureLine : copy.wrong}</p>
             <Words text={item.why ?? ''} />
+            <Astray of={{ astray: item.astray }} />
             {after}
           </div>
           <button type="button" className="dt2-btn dt2-btn-accent" autoFocus data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>

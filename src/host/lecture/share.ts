@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { lessonModels, lessonPlayer } from './player.js'
 import { illustrations } from './art.js'
 import { SAFE_KEY } from '../../model/lecture/schema.js'
 import type { LectureView, Picture, Segment, SharedLesson } from '../../model/lecture/types.js'
@@ -70,8 +71,7 @@ export async function sharedOf({ lecture, segments }: LectureView, pictures: Pic
   const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}
   for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture }
-  const art = await illustrations(parts.flatMap(({steps, fixes = []}) => [...steps, ...fixes.flatMap(f => f.steps)]
-    .flatMap(({ do: action }) => action?.type === 'physics' ? [action.model] : [])))
+  const art = await illustrations(lessonModels(parts))
   return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept, ...(Object.keys(art).length ? { art } : {}) }
 }
 
@@ -80,7 +80,7 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (ch) => `&
 const inert = (json: string): string => json.replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 
 export function pageOf(lesson: SharedLesson, player: string): string {
-  const code = player.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
+  const code = lessonPlayer(player, lessonModels(lesson.parts)).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
   const hash = createHash('sha256').update(code).digest('base64')
   const rules = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'`
   return `<!DOCTYPE html>

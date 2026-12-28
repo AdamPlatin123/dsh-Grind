@@ -12,11 +12,13 @@ import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
 import { addedIn, MoreAtEnd } from './more.js'
+import { ScheduleNotice } from './schedule.js'
 import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
 import { Ways } from './ways.js'
+import { Astray } from './question-card.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
 
 /** 答错的题收在一起，考前翻一遍正好。 */
@@ -35,6 +37,7 @@ function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): React
             <p className="dt2-missed-q"><Line text={item.question} /></p>
             <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
             <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
+            <Astray of={item} />
             <button type="button" className="dt2-btn-link" onClick={() => { void openLesson(lesson, 'quiz') }}>{copy.fromLesson(no)} · {lesson.title}</button>
           </li>
         ))}
@@ -59,7 +62,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
 export function Route({ view, onHome, foot }: { readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const locale = useLocale()
-  const { reply, busy, error, picked: open, listed: list, more } = useCourse()
+  const { reply, busy, error, picked: open, listed: list, more, rerouting } = useCourse()
   const { course, lessons, phase, next } = view
   const root = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
@@ -83,6 +86,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   // 导师在忙：要么在提前备下一节，要么在改路线。备课的时候照样能改、能开始上
   const early = reply?.tutorRunning ? lessons.findIndex(({ id }) => id === reply.ahead) : -1
   const changing = reply?.tutorRunning === true && early < 0
+  // 导师刚排完课、在收尾，或者在备小测，也算在忙；那不是在改路线，别说成是
+  const rewriting = changing && rerouting === plan.rev
   const shown = open ?? next ?? lessons[0]?.id ?? null
   // 一进课程页就看得到接着上哪一节，不用往下找
   const upNext = draft ? undefined : lessons.find(({ id }) => id === next)
@@ -112,7 +117,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <Halfway view={view} />
       <div className="dt2-route-body" data-draft={draft ? '' : undefined}>
       <aside className="dt2-route-side">
-      <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{changing && !lessons.some(({ started }) => started) ? copy.changing : <Line text={plan.note} />}</span></p>
+      <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{rewriting ? copy.changing : <Line text={plan.note} />}</span></p>
+      <ScheduleNotice key={plan.rev} view={view} disabled={busy || changing} edit={() => setEditing(true)} />
       <OldRoute view={view} />
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
@@ -139,7 +145,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         <AnswerRow key={plan.rev} placeholder={copy.askChange} send={copy.askChangeSend} maxLength={500} disabled={busy || changing} onSend={async (text) => { await askPlan(text) }} />
         <div className="dt2-row">
           <button type="button" className="dt2-btn" data-dt2-action="edit-plan" disabled={busy || changing} onClick={() => setEditing(true)}><Icon name="edit" size={16} />{copy.edit}</button>
-          {draft && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="confirm-plan" disabled={busy || changing} onClick={() => { void confirmPlan(plan.rev) }}>{changing ? copy.changing : copy.confirm}</button>}
+          {draft && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="confirm-plan" disabled={busy || changing} onClick={() => { void confirmPlan(plan.rev) }}>{rewriting ? copy.changing : copy.confirm}</button>}
           {phase === 'finished' && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={onHome}>{copy.another}</button>}
         </div>
       </footer>

@@ -31,7 +31,7 @@ const zh: Script = {
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
     { say: '哪里不明白，就点下面的「圈一下」，把它圈出来。也可以点「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**圈一下**，圈住哪里就问哪里\n- 想打字问：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
-    { say: '轮到你了。想记得更久，听完一课以后，先做哪件事最管用？', do: { type: 'ask', question: '想记得更久，听完一课以后，先做哪件事最管用？', options: ['马上再听一遍', '合上书，考考自己', '接着学下一课'] } },
+    { say: '轮到你了。想记得更久，听完一课以后，先做哪件事最管用？', do: { type: 'ask', question: '想记得更久，听完一课以后，先做哪件事最管用？', options: ['马上再听一遍', '合上书，考考自己', '接着学下一课'], answer: '合上书，考考自己' } },
   ],
   react: {
     picked: ['再听一遍会觉得更熟，可是眼熟不等于会。更管用的，是考考自己。', '对，就是考考自己。', '先别急着往下学。先考考自己，看看刚才的留下了多少。'],
@@ -68,7 +68,7 @@ const en: Script = {
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
     { say: 'If something is unclear, press Circle it below and draw around it. Or press Raise hand, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Circle it** and circle the part you mean\n- Rather type? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
-    { say: 'Your turn. To remember for longer, what helps most right after a lesson?', do: { type: 'ask', question: 'To remember for longer, what helps most right after a lesson?', options: ['Listen to it again', 'Close the book and quiz yourself', 'Move on to the next lesson'] } },
+    { say: 'Your turn. To remember for longer, what helps most right after a lesson?', do: { type: 'ask', question: 'To remember for longer, what helps most right after a lesson?', options: ['Listen to it again', 'Close the book and quiz yourself', 'Move on to the next lesson'], answer: 'Close the book and quiz yourself' } },
   ],
   react: {
     picked: ['Listening again makes it feel familiar, but familiar is not the same as knowing. Quizzing yourself helps more.', 'Yes, quiz yourself.', 'Not so fast. Quiz yourself first and see what stayed.'],

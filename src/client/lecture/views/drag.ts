@@ -5,19 +5,24 @@ import type { PointerEvent, RefObject } from 'react'
 export function follow(event: PointerEvent, frame: RefObject<Element | null>, onMove: (at: { x: number; y: number }) => void, now = false): void {
   event.preventDefault()
   const handle = event.currentTarget
-  handle.setPointerCapture(event.pointerId)
+  const pointer = event.pointerId
+  handle.setPointerCapture(pointer)
   const move = (next: Event): void => {
+    if ((next as globalThis.PointerEvent).pointerId !== pointer) return
     const box = frame.current?.getBoundingClientRect()
     const { clientX, clientY } = next as globalThis.PointerEvent
-    if (box) onMove({ x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height })
+    if (box?.width && box.height) onMove({ x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height })
   }
-  const stop = (): void => {
+  const stop = (next: Event): void => {
+    if ((next as globalThis.PointerEvent).pointerId !== pointer) return
     handle.removeEventListener('pointermove', move)
     handle.removeEventListener('pointerup', stop)
     handle.removeEventListener('pointercancel', stop)
+    handle.removeEventListener('lostpointercapture', stop)
   }
   handle.addEventListener('pointermove', move)
   handle.addEventListener('pointerup', stop)
   handle.addEventListener('pointercancel', stop)
+  handle.addEventListener('lostpointercapture', stop)
   if (now) move(event.nativeEvent)
 }

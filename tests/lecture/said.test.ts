@@ -38,7 +38,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
   it.each(pairs)('%s', (said, shown) => {
     expect(shownOf(said)).toBe(shown)
     for (const [, tex] of shown.matchAll(/\$([^$]+)\$/g)) expect(checkTex(tex!)).toBeNull()
-    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said)
+    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，'))
     // 换过的再换一遍，还是它
     expect(shownOf(shown)).toBe(shown)
   })
@@ -52,7 +52,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
     // 平方管到哪，听不出来：原样留着
     '根号下 x 加 1。',
     '变成 t 加 delta t 的平方。', '导数是 3x 的平方。', '用 `x = a[5]` 取出来。',
-  ])('不是式子、或者说不准的，一个字都不动：%s', (said) => { expect(shownOf(said)).toBe(said); expect(aloudOf(said)).toBe(said) })
+  ])('不是式子、或者说不准的，一个字都不动：%s', (said) => { expect(shownOf(said)).toBe(said); expect(aloudOf(said)).toBe(said.replaceAll('`', '')) })
 
   it('汉字数字', () => {
     expect(['零', '十', '十二', '二十', '二十五', '一百零四', '三千二百', '三点一四', '负一', '二三十', '点五'].map(numberOf)).toEqual(['0', '10', '12', '20', '25', '104', '3200', '3.14', undefined, undefined, undefined])
@@ -61,8 +61,8 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
 
 describe('现在的课：导师写公式，程序念成话', () => {
   it.each([
-    ['u = (1, 0)', 'u 等于 1 逗号 0', 'u equals 1 comma 0'],
-    ['2u - v = (5, -1)', '二 u 减 v 等于 5 逗号负 1', '2 u minus v equals 5 comma negative 1'],
+    ['u = (1, 0)', 'u 等于 1，0', 'u equals 1, 0'],
+    ['2u - v = (5, -1)', '二 u 减 v 等于 5，负 1', '2 u minus v equals 5, negative 1'],
     ['2 + (-1) = 1', '2 加负 1 等于 1', '2 plus negative 1 equals 1'],
     ['x^2 + x^{3} + x^n', 'x 的平方加 x 的立方加 x 的 n 次方', 'x squared plus x cubed plus x to the power of n'],
     ['(t + \\Delta t)^2 - t^2', 't 加 delta t，整体的平方，减 t 的平方', 't plus delta t, all squared, minus t squared'],
@@ -87,12 +87,27 @@ describe('现在的课：导师写公式，程序念成话', () => {
 
   it('整句：字幕原样，配音没有记号，公式里的点和逗号不断句', () => {
     expect(linesOf('如果 $u = (1.5, 0)$，那 $2u$ 是 $(3, 0)$。方向没变！')).toEqual([
-      { text: '如果 $u = (1.5, 0)$，那 $2u$ 是 $(3, 0)$。', aloud: '如果 u 等于 1.5 逗号 0，那二 u 是 3 逗号 0。' }, { text: '方向没变！', aloud: '方向没变！' },
+      { text: '如果 $u = (1.5, 0)$，那 $2u$ 是 $(3, 0)$。', aloud: '如果 u 等于 1.5，0，那二 u 是 3，0。' }, { text: '方向没变！', aloud: '方向没变！' },
     ])
     expect(linesOf('If $x^2 = 4$, then $x$ is 2 or $-2$. Check it.')[0]).toEqual({ text: 'If $x^2 = 4$, then $x$ is 2 or $-2$.', aloud: 'If x squared equals 4, then x is 2 or negative 2.' })
   })
   it('忘了写 $ 的也照样排好', () => { expect(linesOf('这时 x = 2，y ≥ 3。')).toEqual([{ text: '这时 $x = 2$，$y \\ge 3$。', aloud: '这时 x 等于 2，y 大于等于 3。' }]) })
   it('钱不是公式', () => { expect(linesOf('A coffee is $5 and a cake is $10.')).toEqual([{ text: 'A coffee is $5 and a cake is $10.', aloud: 'A coffee is $5 and a cake is $10.' }]) })
+})
+
+describe('标点只停顿，不念出来', () => {
+  it.each([
+    ['这叫“导数”（也叫变化率）——很常用。', '这叫导数，也叫变化率，很常用。'],
+    ['《几何原本》里写着「点没有大小」……你信吗？', '几何原本里写着点没有大小，你信吗？'],
+    ['先看 $2(x + 1)$。', '先看二，乘 x 加 1。'],
+    ['算 $(x + 1)(x - 1)$。', '算 x 加 1，乘 x 减 1。'],
+    ['取 $a[5]$。', '取 a 5。'],
+    ['向量 $\\begin{pmatrix} 1 \\\\ 0 \\end{pmatrix}$ 朝右。', '向量 1，0 朝右。'],
+    ['The "slope" (rise over run) — remember it.', 'The slope, rise over run, remember it.'],
+    ['It costs 1,000 dollars.', 'It costs 1,000 dollars.'],
+    ['伞，逗号，别忘了。', '伞，逗号，别忘了。'],
+    ['……', '……'],
+  ])('%s', (said, aloud) => { expect(aloudOf(said)).toBe(aloud) })
 })
 
 describe('检查和补救', () => {

@@ -57,7 +57,14 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   const copy = useCourseText()
   const { tab, part, telling, question, point, busy, error, declined } = useCourse()
   const { sessionId } = view.course
-  const api = useMemo(() => httpApi(lessonKey(sessionId, lesson.id)), [sessionId, lesson.id])
+  const api = useMemo(() => {
+    const live = httpApi(lessonKey(sessionId, lesson.id))
+    return { ...live, async question(...args: Parameters<typeof live.question>) {
+      const sent = await live.question(...args)
+      if (args[2] && sent.prompted !== false) questionSent(sessionId, lesson.id, args[0], args[3])
+      return sent
+    } }
+  }, [sessionId, lesson.id])
   // 题已经做过了，讲完就去看下一节。`signal` 里加的零头：后面没听的刚作废，白板马上重读一次，不会再放旧的
   const done = lesson.quiz?.done === true
   if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
@@ -74,8 +81,8 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
           results: Object.fromEntries(lesson.pauses.map(({ id, result }) => [id, result])), left: lesson.check && !lesson.check.done ? lesson.check.items.length - lesson.check.answered : 0,
           busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
         }}
-        look={part} ask={question} askPoint={point} onAsked={questionSent} shareKey={lessonKey(sessionId, lesson.id)}
-        tune={{ body: <Ways course={view.course} /> }} learn={waysOf(view.course).learn} points={lesson.points}
+        look={part} ask={question} askPoint={point} shareKey={lessonKey(sessionId, lesson.id)}
+        tune={{ body: <Ways course={view.course} /> }} learn={waysOf(view.course).learn} points={lesson.points} puzzle={lesson.ask}
       />
     </div>
   )

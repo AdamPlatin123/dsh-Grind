@@ -56,3 +56,54 @@ it('学生在图上看见的中心、阻力、速度和能量也须报给导师'
   expect(atCentre).toContain('Kinetic energy=3.92J')
   expect(atCentre).toContain('Spring energy=0J')
 })
+
+it('栈的预测对准输入编号，即使值都一样。滚动的预测对准赛道，提前看不到名次。',()=>{
+  const a:PhysicsAction={type:'physics',id:'a',model:'lifo',guess:'标出编号',params:[
+    {key:'after',value:2},{key:'v1',value:31},{key:'v2',value:31}]}
+  expect(experimentFacts(a)).toContain('First popped ID=2')
+  expect(experimentFacts(a)).toContain('Stack output=31')
+  const race:PhysicsAction={type:'physics',id:'r',model:'rollrace'}
+  expect(experimentFacts({...race,at:0})).toContain('First lane to finish=—')
+  expect(experimentFacts({...race,at:'finish2'})).toContain('First lane to finish=1')
+})
+
+it('100 次全正面的尾概率有多小就写多小，等幅反相的波和正交混合的转化率才是 0', () => {
+  const toss: PhysicsAction = {type:'physics',id:'a',model:'testtail',
+    params:[{key:'hits',value:100},{key:'misses',value:0},{key:'nullRate',value:.5}]}
+  const spec=modelOf('testtail')!
+  const item=spec.sample(settings(spec,toss),5,true).metrics[0]!
+  expect(Number(reading(item))*2**100).toBeCloseTo(1,4)
+  expect(experimentFacts(toss)).toContain('Upper-tail p='+reading(item))
+  expect(positionText('interference',studies.interference!.forecast!.read(settings(modelOf('interference')!,wave(180)),0),true)).toBe('0 cm')
+  expect(experimentFacts(wave(180),.12345)).toContain('Net shift=0cm')
+  const many:PhysicsAction={...toss,params:[{key:'hits',value:2000},{key:'alternate',value:.999}]}
+  expect(experimentFacts(many)).toContain('Type II risk=< 1e−300')
+  expect(experimentFacts({...many,params:[...many.params!.slice(0,1),{key:'alternate',value:1}]})).toContain('Type II risk=0')
+  const nu:PhysicsAction = {type:'physics',id:'b',model:'neutrino',params:[{key:'angle',value:90}]}
+  const osc=modelOf(nu.model)!
+  expect(osc.sample(settings(osc,nu),1.2,true).metrics[1]!.value).toBe(0)
+})
+
+it('条件单独有效、组合越界时，备课和自己试都说明原因。改回原值后恢复读数', () => {
+  const cases: [string, Record<string, number>][] = [
+    ['hashring',{slot:4}], ['kvreuse',{length:7,window:4}], ['huffman',{a:0,b:0,c:0,d:0}],
+    ['groupmeans',{binary:1,size:8}], ['newtonroot',{bisect:1,lo:1,hi:0}],
+    ['bernoulli',{outlet:.5}], ['carnot',{cold:700}], ['doublebob',{upper:.001,span:120}],
+    ['aberration',{kind:1,first:0,second:0}], ['zeeman',{kind:1,upper:2,lower:3}],
+    ['zeeman',{field:1e7,wavelength:1e8}], ['strain',{frequency:1000}],
+    ['plasma',{density:1e25,temperature:.001}], ['uncertainty',{width:1}],
+  ]
+  for (const [name,inputs] of cases) {
+    const {spec,constraints}=subjects[name]!
+    const init=Object.fromEntries(spec.controls.map(c=>[c.key,c.initial]))
+    const p={...init,...inputs}
+    const before=spec.sample(init,0,true)
+    const reading=spec.sample(p,spec.duration(p),true)
+    expect(reading.issue,name).toMatch(/[\u4e00-\u9fff]/)
+    expect(reading.metrics.every(item=>item.value==='—'),name).toBe(true)
+    expect(reading.formula).toBe('')
+    expect(spec.sample(p,0,false).issue,name).toBe(constraints!(p).join(' '))
+    expect(spec.sample(init,0,true)).toEqual(before)
+    expect(before.issue,name).toBeUndefined()
+  }
+})

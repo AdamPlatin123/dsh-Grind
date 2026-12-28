@@ -4,15 +4,15 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { addLessons } from '../../model/course/add.js'
-import { courseView } from '../../model/course/guide.js'
+import { courseView, requestedQuiz } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
-import { forNewcomer, isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
-import { pilesOf, questionOf } from '../../model/book/exam.js'
+import { forNewcomer, withWayOut } from '../../model/course/level.js'
+import { isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
+import { pilesOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
 import { draftOf } from '../../model/book/pick.js'
 import { moved } from '../../model/book/sort.js'
-import { mergeSpans, within } from '../../model/book/types.js'
 import type { DraftBook } from '../../model/book/textbook.js'
 import type { CourseBook } from '../../model/book/types.js'
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
@@ -20,6 +20,8 @@ import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 import { ROUTE_RULES } from '../../model/rules.js'
 
+import { checkPages, checkStart, checkTopics, CourseError, requireIntake, skipRemaining } from './guards.js'
+import { asked, placeProblems, quizProblems, readable, shuffled } from './asked.js'
 import { searchFor } from '../textbooks/search.js'
 import type { Outcome } from '../textbooks/search.js'
 import { topics } from '../textbooks/topics.js'
@@ -36,51 +38,9 @@ const domainDef = defineDomain({
   tables: { courses: domainTable<string, Course>(CourseSchema), quizzes: domainTable<string, Quiz>(QuizSchema) },
 })
 
-export class CourseError extends Error {
-  constructor(readonly code: 'not-found' | 'conflict' | 'invalid-input', message: string) { super(message) }
-}
+export { CourseError } from './guards.js'
 
-/** 选项打乱：模型爱把对的放在同一个位置。 */
-function shuffled(options: readonly string[]): string[] {
-  const out = [...options]
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[out[i], out[j]] = [out[j]!, out[i]!]
-  }
-  return out
-}
 const inOrder = (lessons: PlanLesson[]): PlanLesson[] => tidyUnits(lessons.map((lesson, i) => [lesson, i] as const).sort(([a, i], [b, j]) => a.day - b.day || i - j).map(([lesson]) => lesson))
-
-/** 每一题都要说清考的是哪一处，每一处都要考到。 */
-function checkPlaces(count: number, questions: QuizArgs['questions']): void {
-  const given = questions.map(({ place }) => place)
-  const problems = given.flatMap((place, i) => (place !== undefined && place <= count ? [] : [`question ${i + 1}: "place" must be the number of the place it is about, 1 to ${count}`]))
-  for (let place = 1; place <= count; place += 1) if (!given.includes(place)) problems.push(`no question about place ${place}`)
-  if (problems.length > 0) throw new CourseError('invalid-input', `the learner asked to be tested only on the places where they paused. ${problems.join('; ')}`)
-}
-
-/** 照着资料排的课：每节的页码要在学习者勾的范围里。 */
-function checkPages(books: readonly CourseBook[] | undefined, lessons: PlanArgs['lessons'], lookup: boolean): void {
-  const problems = lessons.flatMap(({ pages }, i) => {
-    if (!pages) return []
-    const book = books?.find(({ id }) => id === pages.book)
-    if (!book) return [`lesson ${i + 1}: the learner brought no material "${pages.book}"${books ? `; available: ${books.map(({ id }) => id).join(', ')}` : ', so leave out "pages"'}`]
-    return within(book.picks, pages.from, pages.to) ? [] : [`lesson ${i + 1}: sheets ${pages.from} to ${pages.to} are not all among the chosen ones: ${mergeSpans(book.picks).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ')}`]
-  })
-  // 带了往年卷子的、读论文的，资料是拿来查的，不要求每节都写
-  if (books && !lookup && !lessons.some(({ pages }) => pages)) problems.push('the learner brought their own material: say with "pages" which sheets each lesson covers')
-  if (problems.length > 0) throw new CourseError('invalid-input', problems.join('; '))
-}
-
-/** 照着往年卷子排的课：学习者挑的每个考点都要有一节讲到，没挑的不排。 */
-function checkTopics(exam: CourseExam | undefined, lessons: PlanArgs['lessons'], kept: readonly PlanLesson[]): void {
-  const used = lessons.flatMap(({ exam: own = [] }) => own)
-  if (!exam) { if (used.length > 0) throw new CourseError('invalid-input', 'the learner brought no past papers, so leave out "exam"'); return }
-  const problems = lessons.flatMap(({ exam: own = [] }, i) => own.filter((id) => !exam.picked?.includes(id)).map((id) => `lesson ${i + 1}: ${exam.topics?.some((topic) => topic.id === id) ? `the learner left topic ${id} out. If their latest message asks for it, tell them to tick it on the page of topics first` : `no topic "${id}"`}`))
-  const left = pilesOf(exam).flatMap(({ picked, topic: { id } }) => (picked && !used.includes(id) && !kept.some((lesson) => lesson.exam?.includes(id)) ? [id] : []))
-  if (left.length > 0) problems.push(`no lesson covers ${left.map((id) => `${id} (${exam.topics?.find((topic) => topic.id === id)?.name})`).join(', ')}; the learner chose every one of them. Say with "exam" which topics a lesson covers; one lesson may cover several`)
-  if (problems.length > 0) throw new CourseError('invalid-input', problems.join('; '))
-}
 
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
@@ -145,7 +105,7 @@ export class CourseStore {
     return this.#write(async () => {
       const view = this.need(sessionId)
       const next = { ...view.course, ...change(view) }
-      if (next.textbooks?.step === 'ask' && next.basics && (next.rounds.length || isNewcomer(next)) &&
+      if (next.textbooks?.step === 'ask' && next.basics && (next.rounds.length || next.intakeSkippedAt || isNewcomer(next)) &&
           next.rounds.every(({ answers }) => answers) && wantsBooks(next)) next.textbooks = recommend(next)
       await this.domain.table('courses').put(sessionId, next)
       return this.need(sessionId)
@@ -212,11 +172,14 @@ export class CourseStore {
 
   ask(sessionId: string, questions: Course['rounds'][number]['questions']): Promise<CourseView> {
     return this.#patch(sessionId, ({ course, phase, asking }) => {
+      if (phase === 'textbooks') throw new CourseError('conflict', 'the learner is choosing a textbook; stop and wait')
+      if (phase === 'picking') throw new CourseError('conflict', 'the learner is choosing from the topics; stop and wait')
       if (phase !== 'asking' && phase !== 'planning') throw new CourseError('conflict', 'the route already exists; do not ask intake questions now')
       if (asking) throw new CourseError('conflict', 'your earlier questions are still waiting for answers; stop and wait')
       if (course.exam && !course.exam.picked) throw new CourseError('conflict', course.exam.topics ? 'the learner is choosing from the topics; stop and wait' : 'sort the questions of the past papers with course_topics first; the learner answers by choosing from the topics')
+      if (course.intakeSkippedAt) throw new CourseError('conflict', 'the learner skipped the remaining questions; plan the route now')
       if (course.rounds.length >= MAX_ROUNDS) throw new CourseError('conflict', `you have already asked ${MAX_ROUNDS} times; plan the route with what you know`)
-      const fit = isNewcomer(course) ? forNewcomer(questions) : questions
+      const fit = (isNewcomer(course) ? forNewcomer(questions) : questions).map((question) => withWayOut(question, course.locale))
       if (fit.length === 0) throw new CourseError('conflict', 'nothing was shown: the learner says they have never learned this, so do not ask what they know. Plan the route now, from the very first step')
       return { rounds: [...course.rounds, { id: `r-${randomUUID().slice(0, 8)}`, askedAt: new Date().toISOString(), questions: fit }] }
     })
@@ -251,6 +214,10 @@ export class CourseStore {
     })
   }
 
+  skipIntake(sessionId: string, roundId?: string, answers: (string | null)[] = []): Promise<CourseView> {
+    return this.#patch(sessionId, view => skipRemaining(view, roundId, answers))
+  }
+
   answerRound(sessionId: string, roundId: string, answers: (string | null)[]): Promise<CourseView> {
     return this.#patch(sessionId, ({ course }) => {
       const round = course.rounds.find(({ id }) => id === roundId)
@@ -265,10 +232,9 @@ export class CourseStore {
 
   /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
   setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView> {
-    return this.#patch(sessionId, ({ course, asking, lessons: now, phase }) => {
-      if (phase === 'textbooks') throw new CourseError('conflict', 'the learner is choosing a textbook; stop and wait')
-      if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
-      if (course.exam && !course.exam.picked) throw new CourseError('conflict', 'the learner has not chosen what to review yet; stop and wait')
+    return this.#patch(sessionId, view => {
+      requireIntake(view)
+      const { course, lessons: now } = view
       const started = new Set(now.flatMap(({ id, started: begun }) => (begun ? [id] : [])))
       const adding = after !== undefined || insteadOf !== undefined
       if (adding && !course.plan) throw new CourseError('conflict', 'there is no route yet, so leave out "after" and "instead_of" and send all of it')
@@ -290,12 +256,15 @@ export class CourseStore {
       if (adding) {
         const route = addLessons(course.plan!.lessons, started, lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson })), { after, insteadOf }, course.kind === 'review')
         if (typeof route === 'string') throw new CourseError('invalid-input', route)
+        checkStart(view, route)
         return { plan: { rev, note, lessons: route, by: 'tutor', rules: course.plan!.rules }, lastLesson: last }
       }
       // 新课排在上过的课后面，日子也不会跑到前面去
       const floor = Math.max(1, ...kept.map(({ day }) => day))
       const added = inOrder(lessons.map((lesson) => ({ id: `l${(last += 1)}`, ...lesson, day: Math.max(floor, lesson.day) })))
-      return { plan: { rev, note, lessons: tidyUnits([...kept, ...added]), by: 'tutor', rules: ROUTE_RULES }, lastLesson: last }
+      const route = tidyUnits([...kept, ...added])
+      checkStart(view, route)
+      return { plan: { rev, note, lessons: route, by: 'tutor', rules: ROUTE_RULES }, lastLesson: last }
     })
   }
   /** 排课的规则改过了，学习者说没上的课不用重排：以后不再问。 */
@@ -332,46 +301,57 @@ export class CourseStore {
     })
   }
 
-  /** `again`：从头重讲，刚才说要考的那几处也先放下。 */
-  open(sessionId: string, lessonId: string, again = false): Promise<CourseView> {
-    this.needLesson(sessionId, lessonId)
-    return this.#patch(sessionId, ({ course }) => {
+  /** 重讲时放下之前的求卷请求。只有学习者点了小测才传 quiz。 */
+  open(sessionId: string, lessonId: string, intent?: 'again' | 'rest' | 'quiz'): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course, lessons }) => {
+      const lesson = lessons.find(one => one.id === lessonId)
+      if (!lesson) throw new CourseError('not-found', `no lesson "${lessonId}" on the route`)
       if (course.confirmedAt === undefined) throw new CourseError('conflict', 'confirm the route first')
-      // 去上别的课了，刚才说要考的那几处就先放下
-      return { open: lessonId, ...(course.checking && (again || course.checking.lessonId !== lessonId) ? { checking: undefined } : {}) }
+      const reset = course.open !== lessonId || intent === 'again' || intent === 'rest'
+      const wants = intent === 'quiz' && lesson.kind === 'lesson' && lesson.quiz?.done !== false
+      return {
+        open: lessonId, ...(reset && course.checking ? { checking: undefined } : {}),
+        ...(wants ? { quizRequest: { lessonId, after: lesson.quiz?.no ?? 0 } } : reset && course.quizRequest ? { quizRequest: undefined } : {}),
+      }
     })
   }
 
   /** 学习者点了「考我这几处」。题出好以后就清掉。 */
   setChecking(sessionId: string, lessonId: string, pauses: string[]): Promise<CourseView> {
-    return this.#patch(sessionId, () => ({ checking: { lessonId, pauses } }))
+    return this.#patch(sessionId, () => ({ checking: { lessonId, pauses }, quizRequest: undefined }))
   }
 
   /* --------------------------------------------------------- 小测 */
 
   /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-  addQuiz(sessionId: string, { lesson: lessonId, questions }: QuizArgs): Promise<CourseView> {
+  addQuiz(sessionId: string, { lesson: lessonId, questions: sent }: QuizArgs): Promise<CourseView> {
     return this.#write(async () => {
-      const lesson = this.needLesson(sessionId, lessonId)
-      const { course } = this.need(sessionId)
+      const questions = readable(sent)
+      // 在写队列内从最新讲稿重算，前一轮给过出卷提示也可能刚有学生举手。
+      const view = this.need(sessionId)
+      const { course, lessons } = view
+      const lesson = lessons.find(one => one.id === lessonId)
+      if (!lesson) throw new CourseError('not-found', `no lesson "${lessonId}" on the route`)
       const places = course.checking?.lessonId === lessonId ? course.checking.pauses : []
       const waiting = lesson.quiz !== undefined && !lesson.quiz.done
       const check = places.length > 0 && (waiting || questions.some(({ place }) => place !== undefined))
-      if (check) checkPlaces(places.length, questions)
-      else if (waiting) throw new CourseError('conflict', `lesson ${lessonId} already has a quiz the learner has not finished; stop and wait`)
-      const problems = questions.flatMap(({ options, answer }, i) => (options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
-      questions.forEach(({ point }, i) => { if (point !== undefined && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
-      questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
+      const requested = !check && requestedQuiz(course, lesson)
+      if (check) {
+        const invalid = placeProblems(places.length, questions)
+        if (invalid.length) throw new CourseError('invalid-input', `the learner asked to be tested only on the places where they paused. ${invalid.join('; ')}`)
+      } else if (waiting) throw new CourseError('conflict', `lesson ${lessonId} already has a quiz the learner has not finished; stop and wait`)
+      else if (lesson.kind !== 'test' && !requested) {
+        const pending = lessons.find(one => (one.id === lessonId || one.id === course.open) && one.waitingForAnswer)
+        if (pending) throw new CourseError('conflict', `lesson ${pending.id} has a pending question or answer. Follow the current lesson state and wait to make a quiz.`)
+      }
+      const problems = quizProblems(view, lesson, questions)
       if (problems.length) throw new CourseError('invalid-input', problems.join('; '))
       const no = Math.max(0, ...this.quizzes(sessionId).filter((quiz) => quiz.lessonId === lessonId).map((quiz) => quiz.no)) + 1
       await this.domain.table('quizzes').put(`${lessonKey(sessionId, lessonId)}--q${no}`, {
         v: 1, sessionId, lessonId, no, createdAt: new Date().toISOString(), answers: [],
-        questions: questions.map(({ question, options: given, answer, why, point, place, like }) => {
-          const options = shuffled(given)
-          return { question, options, right: options.indexOf(answer), why, ...(point === undefined || lesson.points.length === 0 ? {} : { point }), ...(check ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
-        }),
+        questions: asked(view, lesson, questions, shuffled, check ? places : undefined),
       })
-      if (check) await this.domain.table('courses').put(sessionId, { ...course, checking: undefined })
+      if (check || requested) await this.domain.table('courses').put(sessionId, { ...course, ...(check ? { checking: undefined } : { quizRequest: undefined }) })
       return this.need(sessionId)
     })
   }
@@ -386,7 +366,9 @@ export class CourseStore {
       if (index !== quiz.answers.length) throw new CourseError('conflict', 'this question is already answered')
       if (choice !== null && choice >= question.options.length) throw new CourseError('invalid-input', 'no such option')
       const answers = [...quiz.answers, choice]
-      await this.domain.table('quizzes').put(key, { ...quiz, answers, ...(answers.length === quiz.questions.length ? { answeredAt: new Date().toISOString() } : {}) })
+      // 以前答过几题的那一份没有时间，补不出来，就都不记
+      const times = (quiz.times?.length ?? 0) === index ? { times: [...(quiz.times ?? []), new Date().toISOString()] } : {}
+      await this.domain.table('quizzes').put(key, { ...quiz, answers, ...times, ...(answers.length === quiz.questions.length ? { answeredAt: new Date().toISOString() } : {}) })
       return this.need(sessionId)
     })
   }

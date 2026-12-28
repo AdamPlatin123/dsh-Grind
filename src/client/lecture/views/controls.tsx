@@ -15,12 +15,14 @@ import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { CircleCaption, CirclePanel } from './circle.js'
 import type { PenState } from './circle.js'
 import { VoicePick } from './voices.js'
+import { WaitedHere } from './waiting.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
 export interface ControlsProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
   readonly tutorRunning: boolean
+  readonly waitingAnswer?: boolean
   readonly sound: boolean
   /** 这堂课用哪种语言讲，决定列哪些声音。 */
   readonly locale: Locale
@@ -167,13 +169,19 @@ export function Controls(props: ControlsProps): ReactNode {
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
   /** 刚写的那句话导师还在看。下一段备好了就先往下听，不用干等。 */
   const reading = phase === 'part-end' && view.awaiting && tutorRunning
-  const mood = phase === 'playing' ? 'talk' : waitingNext || reading || (asking && question === 'sent') ? 'think' : 'calm'
+  /** 先给了准话，下半截还在写。 */
+  const more = phase === 'answered' && view.awaiting && tutorRunning
+  const retry = !still && !tutorRunning && props.waitingAnswer
+  const mood = phase === 'playing' ? 'talk' : waitingNext || reading || more || (asking && question === 'sent') ? 'think' : 'calm'
   /** 学习者问了一句：等回答时她在想，刚开口回答时她听懂了，讲到第二步就换回小头像。自己改口的那种不算。 */
   const reaction = asking && question === 'sent' ? 'think' : !asking && beat?.segment.kind === 'answer' && !beat.segment.correction && beat.index === 0 && phase === 'playing' ? 'aha' : undefined
 
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
-    if (phase === 'answered') return <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
+    if (phase === 'answered') return <>
+      {retry && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="more" onClick={onMore}>{copy.resumeAnswer}</button>}
+      <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
+    </>
     if (phase === 'asking' || phase === 'guessing' || phase === 'done' || waitingNext) return null
     if (phase === 'part-end') {
       return view.hasNext
@@ -183,7 +191,7 @@ export function Controls(props: ControlsProps): ReactNode {
               {view.onward && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="hold" onClick={() => player.pause()}>{copy.holdHere}</button>}
             </>
           )
-        : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{copy.askPrep}</button>
+        : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{retry ? copy.resumeAnswer : copy.askPrep}</button>
     }
     const playing = phase === 'playing'
     return (
@@ -197,7 +205,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '看橙色标记和物体的位置。' : 'Compare your orange mark with the object.'
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
+    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
 
   return (
     <footer className="dt2-wb-dock" data-dt2-wb-phase={phase}>
@@ -206,9 +214,9 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && (
         <div className="dt2-wb-say">
           {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
-          {!asking && <p className="dt2-lab-trying" role="status">{props.locale === 'zh' ? '正在用你调的条件。点「回到板书」就能恢复原题。' : 'Trying your settings. Restore the lesson to see the original setup.'}</p>}
+          {!asking && !reading && !waitingNext && beat?.segment.kind !== 'answer' && <p className="dt2-lab-trying" role="status">{props.locale === 'zh' ? '正在用你调的条件。点「回到板书」就能恢复原题。' : 'Trying your settings. Restore the lesson to see the original setup.'}</p>}
           <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} />
-            : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}</p>
+            : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}{asking && question === 'sent' && <> <WaitedHere /></>}</p>
         </div>
       )}
       {/* 照实说，不让人以为是自己漏看了 */}
@@ -237,7 +245,7 @@ export function Controls(props: ControlsProps): ReactNode {
           </AnswerRow>
         </div>
       )}
-      {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.cancel : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
+      {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
       {!asking && (
         <div className="dt2-wb-bar">
           <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>

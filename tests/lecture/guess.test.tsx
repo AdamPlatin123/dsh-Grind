@@ -349,7 +349,9 @@ describe('界面', () => {
     root = createRoot(document.body.appendChild(document.createElement('div')))
     await open()
     expect($('.dt2-wb-dock').dataset.dt2WbPhase).toBe('playing')
-    await press('[data-dt2-wb-act="tune"]')
+    // jsdom 没有画布。设置页按量不到本机字体的回退路径运行，不依赖系统字体。
+    const pen = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    try { await press('[data-dt2-wb-act="tune"]') } finally { pen.mockRestore() }
     await press('[data-dt2-trying="try"]')
     act(() => root.unmount())
     root = createRoot(document.body.appendChild(document.createElement('div')))

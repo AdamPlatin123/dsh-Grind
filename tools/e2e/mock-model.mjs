@@ -282,7 +282,18 @@ export function decideAction(messages, hasProtocol, hostQuestion = false, fallba
   return startDraft()
 }
 
-function sendSse(res, id, model, action, callSeq) {
+/** `slow` 是写完这一份要花的毫秒数：像真模型一样一点一点吐，对方断开了就停。 */
+async function trickle(res, slow, text, emit) {
+  const size = Math.max(1, Math.ceil(text.length / Math.max(1, Math.round(slow / 200))))
+  for (let at = 0; at < text.length; at += size) {
+    if (res.destroyed || res.writableEnded) return false
+    emit(text.slice(at, at + size))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  return !res.destroyed
+}
+
+async function sendSse(res, id, model, action, callSeq) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
@@ -311,21 +322,8 @@ function sendSse(res, id, model, action, callSeq) {
         },
       ],
     })
-    emit({
-      id,
-      object: 'chat.completion.chunk',
-      created,
-      model,
-      choices: [
-        {
-          index: 0,
-          delta: {
-            tool_calls: [{ index: 0, function: { arguments: argJson } }],
-          },
-          finish_reason: null,
-        },
-      ],
-    })
+    const piece = (part) => emit({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: part } }] }, finish_reason: null }] })
+    if (action.slow) { if (!(await trickle(res, action.slow, argJson, piece))) return } else piece(argJson)
     emit({
       id,
       object: 'chat.completion.chunk',
@@ -480,6 +478,7 @@ const server = createServer(async (req, res) => {
       hasStateSummary,
       stateSnapshotCount: stateSnapshots.length,
       latestStateSnapshot: stateSnapshots[stateSnapshots.length - 1]?.slice(0, 4000) ?? null,
+      courseState: latestContext.includes('[Course State]') ? latestContext.slice(latestContext.lastIndexOf('[Course State]')).slice(0, 9000) : null,
       // 这一次给导师的实验说明
       demos: latestContext.includes('Working demonstrations') ? latestContext.slice(latestContext.lastIndexOf('Working demonstrations')).slice(0, 4000) : null,
       circled: /The learner circled this on the board[^\n]*/.exec(latestContext)?.[0] ?? null,
@@ -505,7 +504,7 @@ const server = createServer(async (req, res) => {
     }
     const completionId = `chatcmpl-mock-${seq}`
     const model = typeof body.model === 'string' ? body.model : 'mock-tutor'
-    if (body.stream) sendSse(res, completionId, model, action, seq)
+    if (body.stream) void sendSse(res, completionId, model, action, seq)
     else sendJsonCompletion(res, completionId, model, action, seq)
     return
   }

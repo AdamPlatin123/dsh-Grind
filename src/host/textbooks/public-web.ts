@@ -20,6 +20,13 @@ export function isPublic(address: string): boolean {
   // 只接原生全球单播，不接 IPv4 映射、NAT64、回环、链路本地、组播等。
   return family === 6 && /^[23][a-f\d]{3}:/i.test(address) && !reserved.check(address, 'ipv6')
 }
+/**
+ * 开着代理软件（Clash、Surge 一类）时，域名都解析成 198.18.0.0/15 里的虚拟地址，真地址要到代理那边才知道，这里查不了。
+ * 所以只在 https 上放行：证书要对得上这个域名，内网的设备冒充不了。直接写这种地址的照样拦。
+ */
+const virtual = new BlockList()
+virtual.addSubnet('198.18.0.0', 15)
+const isVirtual = (address: string): boolean => isIP(address) === 4 && virtual.check(address)
 
 interface Reply { status: number; data: Buffer; location?: string | undefined; size?: number | undefined; type?: string | undefined }
 export type Load = (url: URL, address: string, pdf: boolean, signal: AbortSignal) => Promise<Reply>
@@ -30,7 +37,7 @@ const load: Load = (url, address, pdf, signal) => new Promise((resolve, reject) 
   const request = get(url, {
     agent: false, family: isIP(address), signal, maxHeaderSize: 32 * 1024,
     lookup: (_host, _opts, done) => done(null, address, isIP(address)),
-    headers: { 'Accept-Encoding': 'identity', ...(pdf ? { Range: `bytes=0-${PREFIX - 1}` } : {}) },
+    headers: { 'Accept-Encoding': 'identity', 'User-Agent': 'Mozilla/5.0 (compatible; DSH-Grind)', ...(pdf ? { Range: `bytes=0-${PREFIX - 1}` } : {}) },
   }, (response) => {
     const { headers, statusCode: status = 0 } = response
     const size = Number(headers['content-range']?.split('/')[1] ?? (status === 200 ? headers['content-length'] : undefined))
@@ -53,6 +60,12 @@ const load: Load = (url, address, pdf, signal) => new Promise((resolve, reject) 
   request.on('error', reject)
 })
 
+/** 国内学校的网站还有不少是 GBK 的，照它自己写的编码读。 */
+function textOf(data: Buffer, type = ''): string {
+  const named = /charset\s*=\s*["']?([\w-]+)/i.exec(type)?.[1] ?? /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(data.subarray(0, 4096).toString('latin1'))?.[1]
+  try { return new TextDecoder(named ?? 'utf-8').decode(data) } catch { return data.toString('utf8') }
+}
+
 interface Options {
   pdf?: boolean
   allow?: (url: URL) => boolean
@@ -71,7 +84,9 @@ export async function probe(link: string, options: Options = {}): Promise<{ url:
     if (!['https:', 'http:'].includes(url.protocol) || url.port || url.username || url.password || url.href.length > 4096 ||
         /(^|\.)(localhost|local|internal|home|lan|arpa|onion)\.?$/i.test(host) || options.allow?.(url) === false) throw new Error('blocked URL')
     const addresses = isIP(host) ? [host] : await raceAbort(resolve(host), signal)
-    if (!addresses.length || !addresses.every(isPublic)) throw new Error('blocked address')
+    const proxied = !isIP(host) && addresses.some(isVirtual)
+    if (!addresses.length || !addresses.every((one) => isPublic(one) || (proxied && isVirtual(one)))) throw new Error('blocked address')
+    if (proxied && url.protocol === 'http:') { url.protocol = 'https:'; continue }
     const address = addresses.find((one) => isIP(one) === 4) ?? addresses[0]!
     const { status, data, location, size, type } = await raceAbort(read(url, address, pdf, signal), signal)
     if ([301, 302, 303, 307, 308].includes(status) && location) {
@@ -84,8 +99,9 @@ export async function probe(link: string, options: Options = {}): Promise<{ url:
     if (!data.length || data.length > LIMIT) throw new Error('bad size')
     if (pdf) {
       if (/html|json/i.test(type ?? '') || !/^%PDF-\d\.\d/.test(data.subarray(0, 9).toString('latin1'))) throw new Error('not a PDF')
-    } else if (/^%PDF-/.test(data.subarray(0, 5).toString()) || /\/(login|signin|sign-in)(\/|$)/i.test(url.pathname)) throw new Error('not a book page')
-    return { url: url.href, text: pdf ? '' : data.toString('utf8'), bytes: size ?? null }
+    } else if (/^%PDF-/.test(data.subarray(0, 5).toString('latin1'))) throw new Error('a PDF')
+    else if (/\/(login|signin|sign-in)(\/|$)/i.test(url.pathname)) throw new Error('not a book page')
+    return { url: url.href, text: pdf ? '' : textOf(data, type), bytes: size ?? null }
   }
   throw new Error('too many redirects')
 }

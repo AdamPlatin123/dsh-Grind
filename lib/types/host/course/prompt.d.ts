@@ -9,6 +9,8 @@ export declare function openLecture(store: CourseStore, lectures: LectureStore |
 /** 正开着的那一节都备好了（或者还没开课），程序又请导师提前备的是哪一节。 */
 export declare function aheadOf(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): string | undefined;
 export declare function hintOf(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): string;
+/** 最后那道自己写的题跳过了：没有回应可等，也就没有别的事会让导师接着去出小测。返回该对它说的话。 */
+export declare function quizNext(store: CourseStore, lectures: LectureStore, key: string): string | undefined;
 export declare function registerCoursePrompt(systemPrompt: Pick<SystemPrompt, 'section' | 'context'>, store: CourseStore, lectures: LectureStore | undefined, isActive: (sessionId: string) => boolean, 
 /** 这道题后来在每天回顾里答对了没有。 */
 settled?: (sessionId: string, ...at: Parameters<Settled>) => boolean): () => void;

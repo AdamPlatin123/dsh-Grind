@@ -2,6 +2,8 @@
  * 导师写的小毛病由程序补好，不为这个退回：退一次，整段要重写，学习者就得多等一阵。
  * 只补意思一清二楚的；拿不准的照旧退回。
  */
+import { bareOptions, tidied } from '../../model/options.js'
+
 const GOOD = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/
 /** 装编号的几栏。`from`、`to`、`by` 有时是数，只管写成字的。 */
 const NAMES = new Set(['id', 'target', 'name', 'node', 'of', 'from', 'to', 'on', 'about', 'by'])
@@ -36,6 +38,11 @@ export function mendAction(raw: unknown): unknown {
   // 剪论文时 `from`、`to` 抄的是原文，不是编号
   if (raw['type'] === 'clip') return typeof raw['id'] === 'string' ? { ...raw, id: idFor(raw['id']) } : raw
   const action = renamed(raw) as Fields
+  // 选项自己带的 A、B、C 去掉，对的那一项换成选项原文
+  if (action['type'] === 'ask' && Array.isArray(action['options']) && action['options'].every((one) => typeof one === 'string')) {
+    const options = action['options'] as string[]
+    return { ...action, ...(typeof action['answer'] === 'string' ? tidied({ options, answer: action['answer'] }) : { options: bareOptions(options) }) }
+  }
   // 说了要圈哪几个字，没说怎么圈，就画圈
   if (action['type'] === 'mark' && !STYLES.has(action['style'] as string)) return { ...action, style: 'circle' }
   // 推导只有一行，就是写一个式子

@@ -15,6 +15,7 @@ import { Icon } from '../ui/icons.js'
 import { Cloze, InkText } from '../ui/ink-text.js'
 import { Line, Words } from '../ui/words.js'
 import { lookAt } from './check.js'
+import { Astray } from './question-card.js'
 import { openLesson, showRoute } from './state.js'
 import { useCourseText } from './text.js'
 import { LessonName } from './units.js'
@@ -112,16 +113,16 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
             {lesson.own && (
               <article className="dt2-slip" data-kind="own" data-dt2-slip-own="">
                 <header><b>{copy.ownWords}</b></header>
-                {lesson.own.map((pieces, at) => <p key={at}><Said pieces={pieces} /></p>)}
+                {lesson.own.map((pieces, at) => <p key={at}><Said reviewed pieces={pieces} /></p>)}
               </article>
             )}
             {lesson.pauses.map((pause) => <PauseCard key={`${pause.id}:${covered}`} pause={pause} cover={cover} onLook={() => { const target = lessonOf(lesson.id); if (target) lookAt(target, pause) }} />)}
-            {lesson.missed.map(({ question, answer, why }, at) => (
+            {lesson.missed.map(({ question, answer, why, astray, options }, at) => (
               <article key={`missed-${at}:${covered}`} className="dt2-slip" data-kind="missed">
                 <header><b>{copy.slips.missed}</b></header>
                 <p><Words text={question} /></p>
                 <p><strong>{cover === null ? <Line text={answer} /> : <Cloze label={cover}><Line text={answer} /></Cloze>}</strong></p>
-                {cover === null && <p className="dt2-muted"><Line text={why} /></p>}
+                {cover === null && <><p className="dt2-muted"><Line text={why} /></p><Astray of={{ astray, why, options }} /></>}
               </article>
             ))}
           </div>

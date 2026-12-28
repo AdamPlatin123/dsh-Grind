@@ -13,12 +13,17 @@ import type { DraftBook as Draft } from '../../model/book/textbook.js'
 import type { FoundArticle } from '../../model/book/article.js'
 import type { Book, PaperRole, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
 import { ApiError, post, request } from '../request.js'
+import { sortFolder } from './folder.js'
+import type { Found as Loose } from './folder.js'
 import { asJpeg } from './photo.js'
 import { refreshSheets } from './sheets.js'
 
 export interface Paper {
   readonly key: number
   readonly name: string
+  /** 从哪个网址读来的。 */
+  readonly link?: string | undefined
+  readonly triedPaid?: boolean | undefined
   readonly book?: Book | undefined
   readonly trouble?: string | undefined
   /** 正在照着图认字，或者认到一半停下了。 */
@@ -34,7 +39,9 @@ export interface Paper {
   readonly range: Readonly<Span>
 }
 export type KeptBook = Book & { readonly used: boolean }
-interface Tray { readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null; /** 能请谁照着图认字。null 是还没问到。 */ readonly ways: ReadWays | null }
+/** 上一次放文件夹的结果：放进来几份、因为满了没放的几份、不收的几个文件。 */
+export interface FolderNote { readonly added: number; readonly left: number; readonly skipped: number }
+interface Tray { readonly folder?: FolderNote | undefined; readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null; /** 能请谁照着图认字。null 是还没问到。 */ readonly ways: ReadWays | null }
 interface Found { readonly book: Book; readonly now?: Reading | undefined }
 
 const PATIENCE = 30 * 60_000
@@ -117,7 +124,7 @@ function fresh(book: Book): Partial<Paper> {
   while (start <= book.pages && todo.has(start)) start++
   while (end >= 1 && todo.has(end)) end--
   const from = Math.max(1 + (book.shift ?? 0), start <= book.pages ? start : 1)
-  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
+  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft): Promise<boolean> {
@@ -187,11 +194,22 @@ export function readScan(key: number, by: ReadBy, from: number, to: number): voi
 }
 /** 先停在这：认好的几页留着用。 */
 export function stopScan(key: number): void { halting.add(key); waking.get(key)?.() }
-async function read(name: string, ask: () => Promise<Found>, photos?: readonly File[]): Promise<boolean> {
+async function read(name: string, ask: () => Promise<Found>, photos?: readonly File[], link?: string): Promise<boolean> {
   if (tray.papers.filter(({ trouble }) => trouble === undefined).length >= MAX_BOOKS) { put({ papers: [...tray.papers, { key: (last += 1), name, trouble: 'full', role: 'book', chosen: [], range: [1, 1] }] }); return false }
   const key = (last += 1)
-  put({ papers: [...tray.papers, { key, name, photos, role: 'book', chosen: [], range: [1, 1] }] })
+  put({ papers: [...tray.papers, { key, name, photos, link, role: 'book', chosen: [], range: [1, 1] }] })
   return fetchInto(key, ask)
+}
+const askWeb = (body: object) => (): Promise<Found> => request('/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 75_000 }, 'web')
+/** 网上的一门课。`body` 说从哪来：网址、搜到的那条，或者指南里的那门。 */
+export function addWeb(name: string, link: string, body: object): void { put({ folder: undefined }); void read(name, askWeb(body), undefined, link) }
+/** 免费的读不出来，他点了写着价钱的那个，才请 DeepSeek 读。 */
+export function readPaid(key: number): void {
+  const paper = paperOf(key)
+  if (!paper?.link || paper.triedPaid || (paper.trouble !== 'web-thin' && paper.trouble !== 'web-closed')) return
+  const { link } = paper
+  change(key, { trouble: undefined, triedPaid: true })
+  void fetchInto(key, askWeb({ url: link, paid: true }))
 }
 /** 一份一份地读，几本厚书一起来也不会把电脑拖住。 */
 let queue: Promise<unknown> = Promise.resolve()
@@ -214,9 +232,21 @@ const sendPhotos = (photos: readonly File[], name: string) => async (): Promise<
 }
 /** 一起放进来的几张照片算一份：一张卷子常常要拍好几张。`photoName`：几张照片的一份叫什么。 */
 export function addFiles(files: readonly File[], photoName: (count: number) => string): void {
+  put({ folder: undefined })
   for (const file of files) if (!isPhoto(file)) void read(file.name, () => send(`/add?name=${encodeURIComponent(file.name)}`, file))
   const photos = inOrder(files.filter(isPhoto))
   if (photos.length > 0) void read(photoName(photos.length), sendPhotos(photos, photoName(photos.length)), photos)
+}
+/** 整个文件夹。放不下的不一份份报错，只说一声还有几份。 */
+export function addFolder(found: readonly Loose[]): void {
+  const { docs, photos, skipped } = sortFolder(found)
+  const all = [
+    ...docs.map(({ file, name }) => () => read(name, () => send(`/add?name=${encodeURIComponent(name)}`, file))),
+    ...photos.map(({ name, files }) => () => read(name, sendPhotos(inOrder(files), name), inOrder(files))),
+  ]
+  const room = Math.max(0, MAX_BOOKS - tray.papers.filter(({ trouble }) => trouble === undefined).length)
+  put({ folder: { added: Math.min(room, all.length), left: Math.max(0, all.length - room), skipped } })
+  for (const add of all.slice(0, room)) void add()
 }
 /** 还有几张没拍上，接在这一份后面。认过的几张宿主会接过来，只要再认新加的。 */
 export async function morePhotos(key: number, files: readonly File[], photoName: (count: number) => string): Promise<void> {
@@ -295,24 +325,27 @@ export function broughtNow(): { readonly books: { id: string; picks: Span[]; art
 /** 开课了，桌上收干净。这几份从现在起有课在用，不等下次去问宿主，免得回主页时删除按钮亮一下。 */
 export function clearTray(): void {
   const gone = new Set(tray.papers.flatMap(({ book }) => book?.id ?? []))
-  put({ papers: [], kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
+  put({ papers: [], folder: undefined, kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
 }
-export function resetTrayForTests(): void { tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
+export function resetTrayForTests(): void { lately.clear(); tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
 
 /** 补书时借用主页的目录和扫描。按课程分桌，本机只暂存书架编号和勾选，不存书页。 */
 let desk: string | undefined
 const draftKey = (session: string): string => 'diagnostic-tutor:textbooks:' + session
 let saving = Promise.resolve()
+/** 这一页里勾好的。存进课程以后，界面手里的课程还是旧的，回来时要从这里拿。 */
+const lately = new Map<string, readonly Draft[]>()
 export function closeDraft(session: string): void {
   if (desk === session) desk = undefined
+  lately.delete(session)
   try { localStorage.removeItem(draftKey(session)) } catch { /* 存储被禁用 */ }
 }
 export function borrowTray(session: string, savedRows: readonly Draft[] = []): () => void {
   const home = tray.papers
   const key = draftKey(session)
   desk = session
-  put({ papers: [] })
-  let drafts = savedRows
+  put({ papers: [], folder: undefined })
+  let drafts = lately.get(session) ?? savedRows
   // 浏览器里仅暂存还没落盘的勾选。宿主重启换端口也能从课程中恢复。
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft[] | null
@@ -326,6 +359,7 @@ export function borrowTray(session: string, savedRows: readonly Draft[] = []): (
     const value = JSON.stringify(rows)
     if (value === previous) return
     previous = value
+    lately.set(session, rows.map((row) => ({ ...row, chosen: [...row.chosen], range: [row.range[0], row.range[1]] })))
     try { localStorage.setItem(key, value) } catch { /* 仍然可以选书 */ }
     saving = saving.then(async () => {
       if (previous !== value) return
@@ -345,6 +379,6 @@ export function borrowTray(session: string, savedRows: readonly Draft[] = []): (
     listeners.delete(save)
     for (const paper of tray.papers) dropPaper(paper.key)
     desk = undefined
-    put({ papers: home })
+    put({ papers: home, folder: undefined })
   }
 }

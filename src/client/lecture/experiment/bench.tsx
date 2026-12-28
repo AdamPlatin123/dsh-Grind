@@ -4,16 +4,15 @@ import type { ComponentType, ReactNode } from 'react'
 import type { Control, Params, PhysicsSpec, SceneProps, Study, Metric } from '../../../model/lecture/physics/types.js'
 import type { Moment } from '../../../model/lecture/physics/moments.js'
 import { playbackRate, rulerFor } from '../../../model/lecture/physics/controls.js'
-import { decimal, reading } from '../../../model/lecture/physics/registry.js'
+import { decimal, measured } from '../../../model/lecture/physics/registry.js'
 import { tex } from '../../ui/tex.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { Icon } from '../../ui/icons.js'
 import { spot } from '../circle/spots.js'
 import { ForecastScale } from './scale.js'
-import { Position } from './position.js'
-import type { Comparison } from './position.js'
-import { Hand, onScale, snapToScale } from '../physics/drag.js'
-import type { Hands } from '../physics/drag.js'
+import { Position, type Comparison } from './position.js'
+import { Ruler, amountOf, rail, withLabel } from './ruler.js'
+import { Hand, snapToScale, type Hands } from '../physics/drag.js'
 import { useLabRoom } from '../physics/room.js'
 import { TracePlot } from './trace.js'
 
@@ -55,36 +54,6 @@ const clockText = (t: number, end: number): string => {
 type Drawer = 'time' | 'values' | 'lines'
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (n: number, max: number): number => Math.min(max, Math.max(0, n))
-const rail = (fraction: number) => ({ '--dt2-lab-progress': `${100 * fraction}%` }) as React.CSSProperties
-
-function Ruler({ c, n, zh, visible, onSlide }: { c: Control; n: number; zh: boolean; visible: boolean; onSlide: (n: number) => void }): ReactNode {
-  const label = zh ? c.label : c.en
-  const amount = amountOf(c, n, zh)
-  // 给最长读数留出位置。从 950 调到 1000 时，尺子不能在指尖下突然变短。
-  // 只按屏幕显示的小数位预留空间。像 2π 这样的原值可能有 15 位小数。
-  const places = Math.min(5, Math.max(...[c.step, c.min, c.max].map(v => decimal(v, 5).split('.')[1]?.length ?? 0)))
-  const width = Math.max(Math.abs(c.min), Math.abs(c.max)).toFixed(places)
-  const reserve = c.choices ? '' : `${c.min < 0 ? '-' : ''}${width} ${c.unit}`.trim()
-  return <div className="dt2-lab-ruler" hidden={!visible}>
-    {/* 原生 range 会偷偷把 1030 改成 1050。题面不在格上时保留原数，只有人动尺子才吸附。 */}
-    <input type="range" aria-label={label} min={c.min} max={c.max} step={onScale(c, n) ? c.step : 'any'} value={n} aria-valuetext={amount}
-      disabled={c.min === c.max} style={rail(c.max === c.min ? 0 : (n - c.min) / (c.max - c.min))} onChange={(e) => onSlide(snapToScale(c, +e.currentTarget.value))}
-      onKeyDown={(e) => {
-        const dx = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0
-        if (!dx) return
-        e.preventDefault()
-        e.stopPropagation()
-        onSlide(snapToScale(c, n + dx * c.step, dx))
-      }} />
-    <b data-reserve={reserve} {...spot(`lab-${c.key}`, `${label} ${amount}`)}>{amount}</b>
-  </div>
-}
-
-function amountOf(c: Control, n: number, zh: boolean): string {
-  if (c.choices?.[n]) return c.choices[n][zh ? 0 : 1]
-  if (c.unit === '¥') return zh ? decimal(n, 5) + ' 元' : '¥' + decimal(n, 5)
-  return `${decimal(n, 5)}${c.unit === '°' || !c.unit ? '' : ' '}${c.unit}`
-}
 
 // 细窄白板上别把数值和单位拆到两行。保留原文本给圈选和朗读。
 const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
@@ -116,12 +85,20 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   // 周期实验仍共用绝对时钟。某一组先走完一圈时，按自己的周期继续。
   const timeFor = (end: number) => pair && spec.sharedEnd ? t : spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
   const now = timeFor(localEnd)
-  const { metrics, formula, note } = spec.sample(p, now, zh)
+  const { metrics, formula, note, issue } = spec.sample(p, now, zh)
   const title = zh ? spec.title : spec.en
   const stops = stopsFor(name, p, localEnd)
-  const labelAt = (time: number) => study?.frame?.(p, time, zh) ?? (spec.illustrative ? `${Math.round(100 * time / duration)}%` : clockText(time, duration))
-  const tick = labelAt(t)
-  const caption = `${title} · ${tick} · ${spec.controls.map((c) => `${zh ? c.label : c.en} ${p[c.key]} ${c.unit}`).join(', ')}`
+  // 公共进度条不是 B 组的单组时钟。短组的读数、图面、回看、圈问都使用该组实际采样时刻。
+  const frameText = (setup: Params, time: number, end: number) => study?.frame?.(setup, time, zh)
+    ?? (spec.illustrative ? `${Math.round(100 * time / end)}%` : clockText(time, end))
+  const labelAt = (time: number) => frameText(p, time, localEnd)
+  const localTick = labelAt(now)
+  const savedTick = pair && frameText(pair, timeFor(spec.duration(pair)), spec.duration(pair))
+  const separate = savedTick !== undefined && savedTick !== localTick
+  const tick = separate ? `A · ${savedTick}　B · ${localTick}` : localTick
+  const describe = (c: Control) => withLabel(zh ? c.label : c.en, amountOf(c, p[c.key]!, zh, true))
+  const given = comparing ? conditions(name, initial, zh, legacyTime && comparing.marker.timed) : ''
+  const caption = comparing && locked ? `${title} · ${given}` : `${title} · ${localTick} · ${spec.controls.map(describe).join(zh ? '，' : ', ')}`
   const origin = trial?.origin ?? initial
   const rulers = spec.controls.map(c => {
     const r = rulerFor(c, origin[c.key]!, p)
@@ -163,17 +140,36 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     setOwn({ origin, ...next })
   }
   const stop = (time: number): void => change({ p, t: clamp(time, duration), running: false })
-  const hands: Hands = { zh, controls: rulers, p, t, duration, tick, change(key, n, at, gesture) {
+  const hands: Hands = { zh, controls: rulers, p, t, duration, tick, change(key, n, at, gesture, second) {
     if (!Number.isFinite(n)) return
     // 按住器材的过程中不展开工具栏，否则手指还没动，纸面就挪了位置。
     if (gesture === 'hold') { hold.current = trial; if (!exploring) defer(true); stop(t); return }
     if (gesture !== 'move') defer(false)
     if (gesture === 'cancel') { setOwn(hold.current); return }
-    if (gesture === 'drop') touch(true)
+    if (gesture === 'drop' || gesture === 'pick') touch(true)
     if (key === 'time') { stop(n); return }
     const c = rulers.find((c) => c.key === key)
     if (!c) return
+    // 点中节点时取其原值。节点可能在当前滑块的窗口之外，不能吸附到别的键。
+    if (gesture === 'pick') {
+      const picked:Params={}
+      for(const input of second?[{key,value:n},second]:[{key,value:n}]){
+        const c=spec.controls.find(v=>v.key===input.key)
+        const x=input.value
+        if (!c || !Number.isFinite(x) || x<c.min || x>c.max || (c.count && !Number.isInteger(x))) return
+        picked[input.key]=x
+      }
+      const next={...p,...picked}, end=extent(next)
+      choose(key)
+      change({p:next,origin:{...origin,...picked},t:at==='end'?end:at==='start'?0:Math.min(t,end),running:false})
+      return
+    }
     const next = { ...p, [key]: n === p[key] ? n : snapToScale(c, n) }
+    if(second){
+      const other=rulers.find(item=>item.key===second.key)
+      if(!other||!Number.isFinite(second.value))return
+      next[other.key]=second.value===p[other.key]?second.value:snapToScale(other,second.value)
+    }
     if (gesture === 'drop') choose(key)
     const end = extent(next)
     const release = (at === 'release' || at === 'opposite') && gesture === 'drop'
@@ -192,8 +188,8 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
   const playLabel = running || moving ? (zh ? '暂停' : 'Pause') : t >= duration ? (zh ? '重播' : 'Replay') : (zh ? '播放' : 'Play')
   const view = following ? null : drawer
-  const feedback = stepping ? (zh ? '看蓝箭头往右移。红绳结也往右走了吗？' : 'The blue arrow moves right. Does the knot follow it?')
-    : touched ? observation(name, p, t, metrics, running, zh) : prompt ?? (exploring ? handleHint(name, p, zh) : undefined)
+  const feedback = issue ?? (stepping ? (zh ? '看蓝箭头往右移。红绳结也往右走了吗？' : 'The blue arrow moves right. Does the knot follow it?')
+    : touched ? observation(name, p, t, metrics, running, zh) : prompt ?? (exploring ? handleHint(name, p, zh) : undefined))
   const seek = (time: number): void => { touch(true); stop(time) }
   const focus = stops.findIndex((m) => !running && Math.abs(m.t - t) < 1e-10)
   const cue = steppingWave ? stops[(focus + 1) % 3] : undefined
@@ -219,19 +215,22 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     </button>
   const compare = () => {
     if (pair) { preserve(undefined); stop(Math.min(t, localEnd)); return }
-    const next = !previous && study?.compare ? study.compare(p) : p
-    const a = previous ?? p
+    // 学习者可能刚好调回前一步。先找课堂上不同的那组，避免并排摆两张完全相同的图。
+    const other = [previous, initial].find(q => q && spec.controls.some(c => q[c.key] !== p[c.key]))
+    const a = other ?? p
+    const next = !other && study?.compare ? study.compare(p) : p
     preserve({ ...a })
     touch(false)
     choose(primary)
     open(null)
-    change({ p: next, origin: next, t: lessMotion() ? Math.max(spec.duration(a), spec.duration(next)) : 0, running: !lessMotion() })
+    // 手调的值可能正好不满足组合条件。不能拿它重定量程，截掉刚才可行的题面值。
+    change({ p: next, origin: next === p ? origin : next, t: lessMotion() ? Math.max(spec.duration(a), spec.duration(next)) : 0, running: !lessMotion() })
   }
   const changed = pair && spec.controls.filter(c => pair[c.key] !== p[c.key])
   const captionFor = (setup: Params) => (changed?.length ? changed : [main])
-    .map(c => `${zh ? c.label : c.en} ${amountOf(c, setup[c.key]!, zh)}`).join(zh ? '，' : ', ')
+    .map(c => withLabel(zh ? c.label : c.en, amountOf(c, setup[c.key]!, zh))).join(zh ? '，' : ', ')
   const lines = study?.traces
-  const graph = !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
+  const graph = !issue && !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
   const focusOn = exploring ? undefined : topic === 'trace' ? lines?.[0]?.key : topic
   const only = study?.oneReading && !study.inline?.includes(focusOn ?? spec.focuses?.[0] ?? '') && !exploring && !comparing && !graph
     ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
@@ -247,22 +246,28 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   }) : rulers
   const groupLabel = (setup: Params, group: 'A' | 'B') => {
     const at = timeFor(spec.duration(setup))
-    const values = spec.sample(setup,at,zh).metrics
+    const { metrics: values, issue } = spec.sample(setup,at,zh)
     const n = Math.max(0,spec.focuses?.indexOf(topic ?? '') ?? 0)
-    const value = values[n]!
-    const result = value.value==='—' ? '—' : `${reading(value)} ${value.unit}`.trim()
-    const focus = `${zh ? value.label : value.en} ${result}`
-    const title = `${group}　${captionFor(setup)}`
-    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,`[${group}] ${captionFor(setup)} · ${focus}`)}>{title}<b>{focus}</b></div>
+    // A different setup can use another mode with its own quantities and units.
+    const preferred = values[n]
+    const value = preferred && preferred.value !== '—' ? preferred : values.find(v => v.value !== '—') ?? preferred
+    if (!value) return <div className="dt2-lab-case">{group}　{captionFor(setup)}</div>
+    const result = measured(value)
+    const inline = study?.inline?.includes(spec.focuses?.[values.indexOf(value)] ?? '')
+    const focus = issue ?? `${zh ? value.label : value.en} ${result}`
+    const phase = separate ? ` · ${group === 'A' ? savedTick : localTick}` : ''
+    const title = `${group}　${captionFor(setup)}${phase}`
+    return <div className="dt2-lab-case" {...spot('lab-pair-'+group,`[${group}] ${captionFor(setup)}${phase} · ${focus}`)}>{title}{(issue || !inline) && <b>{focus}</b>}</div>
   }
   const picture = (setup: Params, reference: boolean) => {
     const stamp = reference ? timeFor(spec.duration(setup)) : now
-    return <svg viewBox={tight ? `0 0 400 ${pairHeight ?? 400}` : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={reference ? captionFor(setup) : caption}
+    const label = reference ? `A · ${captionFor(setup)} · ${savedTick}` : pair ? `B · ${caption}` : caption
+    return <svg viewBox={tight ? `0 0 400 ${pairHeight ?? 400}` : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={label}
       fill="var(--lab-ink)" strokeLinecap="round" strokeLinejoin="round" fontSize={18}
-      {...spot(reference ? 'lab-saved' : 'lab-view', reference ? captionFor(setup) : caption, 'weak')}>
+      {...spot(reference ? 'lab-saved' : 'lab-view', label, 'weak')}>
       <Position.Provider value={comparing?.marker ?? null}>
         <Hand.Provider value={frozen || locked || reference ? null : hands}>
-          <Scene name={name} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} pairHeight={pairHeight} still={!running && !moving}
+          <Scene name={name} trying={exploring && !reference} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} pairHeight={pairHeight} still={!running && !moving}
             rulers={chartRulers}
             focus={focusOn} counterpart={reference ? p : pair} reference={study?.overlay ? pair : undefined} elapsed={t} paired={!!pair} graph={!!graph} />
         </Hand.Provider>
@@ -280,24 +285,26 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
           setOwn(null); preserve(undefined); setSlow(false); open(null); touch(false); choose(primary)
         }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>}
     </header>
-    {comparing && <div className="dt2-lab-givens">{withUnits(conditions(name, initial, zh, legacyTime && comparison?.marker.timed === true))}</div>}
+    {comparing && <div className="dt2-lab-givens">{withUnits(given)}</div>}
     {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
-      <span {...spot('lab-ref', '[A] ' + captionFor(pair))}>A　{captionFor(pair)}</span>
-      <span {...spot('lab-variant', '[B] ' + captionFor(p))}>B　{captionFor(p)}</span>
+      {twin ? <>{groupLabel(pair,'A')}{groupLabel(p,'B')}</> : <>
+        <span {...spot('lab-ref', '[A] ' + captionFor(pair))}>A　{captionFor(pair)}</span>
+        <span {...spot('lab-variant', '[B] ' + captionFor(p))}>B　{captionFor(p)}</span>
+      </>}
     </div>}
     <div className="dt2-lab-stage" ref={frame} data-twin={twin || undefined} data-stack={stacked || undefined}>
       {pair && study?.overlay && <svg aria-hidden="true" className="dt2-lab-saved-data"
-        data-trial={JSON.stringify({ values: spec.controls.map(c => pair[c.key]), time: Math.min(spec.duration(pair), t) })} />}
+        data-trial={JSON.stringify({ values: spec.controls.map(c => pair[c.key]), time: timeFor(spec.duration(pair)) })} />}
       {stacked && groupLabel(pair,'A')}
       {twin && picture(pair, true)}
       {stacked && groupLabel(p,'B')}
       {picture(p, false)}
     </div>
     <div className="dt2-lab-below">
-    {only && <div className="dt2-lab-current" {...spot('lab-current', `${zh ? only.label : only.en} ${reading(only)} ${only.unit}`)}>
-      {zh ? only.label : only.en}　<b>{reading(only)} {only.value !== '—' && only.unit}</b>
+    {only && only.value !== '—' && <div className="dt2-lab-current" {...spot('lab-current', `${zh ? only.label : only.en} ${measured(only)}`)}>
+      {zh ? only.label : only.en}　<b>{measured(only)}</b>
     </div>}
-    {notice && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}
+    {notice && !issue && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}
     {!exploring && graph && <TracePlot p={p} t={now} end={localEnd} tick={tick} compact={compact} lines={lines} labelAt={labelAt} zh={zh} />}
     {comparing && study?.forecast && !study.directMark && <ForecastScale name={name} marker={comparing.marker} compact={compact} zh={zh}
       answer={comparing.marker.phase === 'done' ? study.forecast.read(p,now) : 0} />}
@@ -307,7 +314,11 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
       <div className="dt2-lab-time">
         <input type="range" aria-label={timeLabel}
           title={tick} aria-valuetext={tick} min={0} max={duration} step="any" value={t} style={rail(t / duration)}
-          onChange={(e) => seek(+e.currentTarget.value)} />
+          onChange={(e) => {
+            // 浏览器可能仅回传 15 位有效数字。只修复时间尺末端的舍入，保留按钮指定的真实时刻。
+            const value = +e.currentTarget.value
+            seek(value >= duration * (1 - 1e-14) ? duration : value)
+          }} />
       </div>
       {feedback && !pair && <div className="dt2-lab-observation" data-guide={prompt ? '' : undefined}>
         {prompt && <TutorFace size={40} />}
@@ -347,13 +358,13 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
           aria-pressed={!running && !moving && Math.abs(t - m.t) < 1e-10} onClick={() => seek(m.t)}>{zh ? m.zh : m.en}</button>)}
       </div>
       {exploring && view === 'values' && <div className="dt2-lab-drawer dt2-lab-notes" id={`${uid}-values`} hidden={view !== 'values'}>
-        <div className="dt2-lab-metrics">{metrics.map((m, i) => {
+        {!issue && <div className="dt2-lab-metrics">{metrics.map((m, i) => {
           const label = zh ? m.label : m.en
-          return <span key={i} {...spot(`lab-m${i}`, `${caption} · ${label} ${reading(m)} ${m.unit}`)}>
-            {label} <b>{reading(m)} {m.value !== '—' && m.unit}</b>
+          return <span key={i} {...spot(`lab-m${i}`, `${caption} · ${label} ${measured(m)}`)}>
+            {label} <b>{measured(m)}</b>
           </span>
-        })}</div>
-        {!!(study?.tex.length ?? formula) && <div className="dt2-lab-tex" {...spot('lab-formula', formula)}>
+        })}</div>}
+        {!issue && !!(study?.tex.length ?? formula) && <div className="dt2-lab-tex" {...spot('lab-formula', formula)}>
           {study?.tex.map(line => <span key={line} dangerouslySetInnerHTML={{ __html: tex(line) }} />) ?? formula}
         </div>}
         <div {...spot('lab-note', note)}>{withUnits(note)}</div>

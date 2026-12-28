@@ -36,6 +36,8 @@ export interface RecallCard {
     readonly lesson: string;
     readonly question: string;
     readonly options: readonly string[];
+    /** 解析里点着位置说选项，不能再换顺序。 */
+    readonly fixed?: boolean;
 }
 export interface RecallView {
     readonly today: string;
@@ -53,6 +55,7 @@ export interface RecallReply {
     readonly why: string;
     readonly correct: boolean;
     readonly due: string | null;
+    readonly astray?: boolean;
 }
 export interface Planned extends Turn {
     readonly id: string;

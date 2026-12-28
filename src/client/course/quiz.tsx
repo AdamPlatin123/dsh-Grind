@@ -2,16 +2,42 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { pointParts } from '../../model/course/types.js'
 import type { CourseView, LessonView, QuizItem, QuizView } from '../../model/course/types.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { LikeThis } from './from-exam.js'
+import { Often } from './often.js'
 import { Waiting } from './parts.js'
-import { QuestionCard } from './question-card.js'
-import { answerQuiz, askAbout, openLesson, requestQuiz, showRoute, showTab, useCourse } from './state.js'
+import { Astray, QuestionCard } from './question-card.js'
+import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
+
+/** 全部未答对时，可以挑一个有依据的起点。先选有具体作答的题。 */
+function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: CourseView; quiz: QuizView; onChat: (() => void) | undefined }): ReactNode {
+  const copy = useCourseText()
+  const { busy } = useCourse()
+  const [sent, setSent] = useState(false)
+  const item = quiz.items.find(entry => typeof entry.chosen === 'number') ?? quiz.items[0]
+  if (!item) return null
+  const home = view.lessons.find(entry => entry.id === item.older?.lesson) ?? lesson
+  const number = item.older?.point ?? item.point
+  const target = number && home.points[number - 1]
+  const { term, text } = pointParts(target || item.question)
+  const tryOne = async (): Promise<void> => {
+    const picked = typeof item.chosen === 'number' ? item.options[item.chosen] : undefined
+    if (!await askInChat(home, copy.oneStepAsk(item.question, picked), number ?? null, quizSource(lesson, quiz, item))) return
+    setSent(true)
+    onChat?.()
+  }
+  return <div data-dt2-first-step="">
+    <p className="dt2-muted"><Line text={copy.oneStep(term ?? text)} /></p>
+    {sent ? <span role="status">{copy.askedOne}</span> :
+      <button type="button" className="dt2-btn-link" data-dt2-action="try-one" disabled={busy} onClick={() => { void tryOne() }}><Icon name="quiz" size={16} />{copy.tryOne}</button>}
+  </div>
+}
 
 /** 答对几题画成一排格子，不算分数、不评级。 */
 function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly quiz: QuizView; readonly onChat: (() => void) | undefined }): ReactNode {
@@ -20,7 +46,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
   const next = view.lessons.find(({ id }) => id === view.next)
   const explain = async (item: QuizItem): Promise<void> => {
     const chose = item.chosen === null || item.chosen === undefined ? copy.unsure : item.options[item.chosen] ?? ''
-    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? '')) === 'chat') onChat?.()
+    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? ''), quizSource(lesson, quiz, item)) === 'chat') onChat?.()
   }
   const items = [...quiz.items].sort((a, b) => Number(a.chosen === a.right) - Number(b.chosen === b.right))
   return (
@@ -29,7 +55,8 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
         <TutorFace size={56} mood="talk" />
         <h2>{copy.resultTitle(quiz.correct, quiz.items.length)}</h2>
         <span className="dt2-cq-row" aria-hidden="true">{quiz.items.map((item, i) => <i key={i} data-right={item.chosen === item.right} />)}</span>
-        <p className="dt2-muted">{quiz.correct === quiz.items.length ? copy.resultAll : copy.resultMore}</p>
+        {quiz.correct === 0 ? <OneStep key={quiz.no} view={view} lesson={lesson} quiz={quiz} onChat={onChat} /> :
+          <p className="dt2-muted">{quiz.correct === quiz.items.length ? copy.resultAll : items.some(item => item.chosen === null) ? copy.resultUnsure : copy.resultMore}</p>}
         <div className="dt2-row">
           {/* 题先做完了，课还没听完：先回去听完 */}
           {lesson.kind === 'lesson' && !lesson.taught
@@ -46,14 +73,16 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
           const right = item.chosen === item.right
           return (
             <li key={item.question} data-right={right}>
-              <Icon name={right ? 'check' : 'close'} size={18} />
+              <Icon name={right ? 'check' : item.chosen === null ? 'quiz' : 'close'} size={18} />
               <div>
                 <p className="dt2-missed-q"><Words text={item.question} /></p>
-                {!right && <p className="dt2-muted"><s>{item.chosen === null || item.chosen === undefined ? copy.unsure : <Line text={item.options[item.chosen] ?? ''} />}</s></p>}
+                {!right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
                 <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
                 <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
+                <Astray of={item} />
                 <LikeThis like={item.like} exam={view.course.exam} />
                 {!right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
+                {!right && typeof item.chosen === 'number' && <Often view={view} lesson={lesson} item={item} onChat={onChat} />}
               </div>
             </li>
           )

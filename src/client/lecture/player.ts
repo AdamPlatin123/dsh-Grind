@@ -37,6 +37,7 @@ export class LecturePlayer {
   #hooks: PlayerHooks
   #breaks: Breakpoint[] = []
   /** 问题或者答案发出去时，板上已经有哪些段落。没有就是不在等回应。 */
+  #raised = false
   #sent: ReadonlySet<string> | undefined
   /** 让不让学习者先猜。主页小窗里没有人在猜，默认不停。 */
   #offer = false
@@ -101,7 +102,8 @@ export class LecturePlayer {
   }
 
   /** 服务端的段落有变化时调用。第一次带上 `cursor`，恢复到上次讲到的地方。 */
-  load(segments: readonly Segment[], cursor?: Cursor): void {
+  load(segments: readonly Segment[], cursor?: Cursor, raised = false): void {
+    this.#raised = raised
     const first = this.#segments.length === 0
     const before = new Set(this.#segments.map(({ id }) => id))
     this.#segments = segments
@@ -131,7 +133,7 @@ export class LecturePlayer {
     // 题目还没念完就选好了，也不用再念
     else if (/^(asking|playing|paused)$/.test(this.#phase) && was?.do?.type === 'ask' && old?.reply === undefined && this.#answered()) { this.#settle(this.#active); this.#sent = before; this.#phase = this.#restPhase() }
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
-    if ((this.#phase === 'interrupted' || this.#phase === 'paused') && this.#replied()) this.#begin(this.#shown)
+    if (/^(interrupted|paused|answered)$/.test(this.#phase) && this.#replied()) this.#begin(this.#shown)
     this.#emit()
   }
 
@@ -177,7 +179,7 @@ export class LecturePlayer {
     this.#sent = undefined
     this.#emit()
   }
-  /** 问题发出去了，等导师回答。没发成就 `asked(false)`。 */
+  /** 问题发出去了，等导师回答。没发成就 `asked(false)`。听完的那份说好还有下半截，也是等着，来了接着讲。 */
   asked(sent = true): void { this.#sent = sent ? new Set(this.#segments.map(({ id }) => id)) : undefined }
 
   /** 回到断点，从被打断的那一句开头接着讲。不想问了也走这里。 */
@@ -348,7 +350,7 @@ export class LecturePlayer {
     if (!beat) return
     const next = this.#order[this.#shown]
     if (beat.step.do?.type === 'ask' && !this.#answered()) this.#phase = 'asking'
-    else if (this.#breaks.length > 0 && next?.segment.id !== beat.segment.id && !this.#goesOn(next)) this.#phase = 'answered'
+    else if (this.#breaks.length > 0 && next?.segment.id !== beat.segment.id && !this.#goesOn(next)) { this.#phase = 'answered'; if (beat.segment.more) this.asked() }
     else if (next?.part !== beat.part) { this.#phase = this.#restPhase(); this.#breathe() }
     else if (this.#pace === 'step' && !forced) this.#phase = 'paused'
     else this.#next()
@@ -378,7 +380,7 @@ export class LecturePlayer {
   }
 
   #answered(): boolean { return this.#order[this.#active]?.segment.reply !== undefined }
-  #restPhase(): Phase { return restPhaseOf(this.#order, this.#active, this.#shown, this.#segments) }
+  #restPhase(): Phase { return restPhaseOf(this.#order, this.#active, this.#shown, this.#segments, this.#hooks.offline, this.#raised) }
 
   #snapshot(): PlayerView {
     const next = this.#order[this.#shown]

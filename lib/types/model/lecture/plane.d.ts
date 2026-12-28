@@ -15,8 +15,7 @@ export declare const apply: ([a, b, c, d]: Mat, { x, y }: Vec) => Vec;
 export declare const compose: (then: Mat, first: Mat) => Mat;
 export declare const det: ([a, b, c, d]: Mat) => number;
 export declare const toMat: (values: readonly number[]) => Mat;
-/** 从「不动」慢慢变到这个矩阵，网格线在半路上也一直是直的。 */
-export declare const partway: (matrix: Mat, t: number) => Mat;
+export declare function partway(matrix: Mat, t: number): Mat;
 export interface Arrow extends PlaneVector {
     readonly x: number;
     readonly y: number;
@@ -29,6 +28,7 @@ export type PlaneMove = VectorAction | TransformAction;
 /** 由别的箭头拼出来的，坐标现算。拼的时候只看排在它前面的，不会绕圈。 */
 export declare function resolve(vectors: readonly PlaneVector[]): Arrow[];
 export declare const startOf: (plane: Pick<PlaneAction, "vectors">) => PlaneState;
+export declare function turnOf(state: PlaneState, move: PlaneMove): number;
 /** 做完一步以后的样子。`t` 小于 1 就是半路上。 */
 export declare function step(state: PlaneState, move: PlaneMove, t?: number): PlaneState;
 /** 箭头从哪里出发：别的箭头的尖上，或者原点。 */
@@ -49,7 +49,7 @@ export interface PlaneLayout {
     readonly toY: (y: number) => number;
 }
 /** 把这张图从头到尾会出现的箭头都框进去，横竖一样的比例，原点一定在里面。 */
-export declare function layoutPlane(plane: PlaneAction, moves: readonly PlaneMove[], available: number): PlaneLayout;
+export declare function layoutPlane(plane: PlaneAction, moves: readonly PlaneMove[], available: number, live?: readonly Arrow[]): PlaneLayout;
 /** 网格线：第几条横线、竖线的两个端点。范围多留一些，变形以后也铺满。 */
 export declare function gridLines(layout: PlaneLayout, grid: Mat): {
     readonly a: Vec;

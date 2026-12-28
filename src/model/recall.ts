@@ -44,6 +44,8 @@ export interface RecallCard {
   readonly lesson: string
   readonly question: string
   readonly options: readonly string[]
+  /** 解析里点着位置说选项，不能再换顺序。 */
+  readonly fixed?: boolean
 }
 export interface RecallView {
   readonly today: string
@@ -52,7 +54,7 @@ export interface RecallView {
   /** 从明天起七天，哪门课哪天有几题。对话还在不在只有界面知道，所以分开列。 */
   readonly coming: readonly { readonly sessionId: string; readonly date: string; readonly count: number }[]
 }
-export interface RecallReply { readonly right: number; readonly why: string; readonly correct: boolean; readonly due: string | null }
+export interface RecallReply { readonly right: number; readonly why: string; readonly correct: boolean; readonly due: string | null; readonly astray?: boolean }
 
 export interface Planned extends Turn { readonly id: string; readonly quiz: Quiz; readonly index: number }
 export const recallId = ({ sessionId, lessonId, no }: Pick<Quiz, 'sessionId' | 'lessonId' | 'no'>, index: number): string => `${sessionId}--${lessonId}--${no}-${index}`

@@ -4,18 +4,18 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { courseHint, courseSummary } from '../../model/course/guide.js'
 import { leftBy } from '../../model/course/carry.js'
 import type { Settled } from '../../model/course/guide.js'
-import { lessonKey, localDay } from '../../model/course/types.js'
-import { progressOf } from '../../model/lecture/guide.js'
+import { isAgain, lessonKey, localDay, splitKey } from '../../model/course/types.js'
+import { lastWordOpen, progressOf, waitingHint } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL } from '../book/protocol.js'
-import { experimentsFor } from '../lecture/physics.js'
+import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
+import { demosFor } from '../lecture/demos.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
 import { COURSE_PROTOCOL } from './protocol.js'
 import type { CourseStore } from './store.js'
 
-/** 每一段都写好了，也没有欠着的回应。 */
-function readyFor(lecture: LectureView): boolean { const { complete, owed } = progressOf(lecture); return complete && !owed }
+/** 每一段都写好了，学习者也没在等：没有欠着的回应，没举着手。 */
+function readyFor(lecture: LectureView): boolean { const { complete, owed } = progressOf(lecture); return complete && !owed && waitingHint(lecture) === undefined }
 /** 正开着的那一节在白板上的进度。 */
 export function openLecture(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): LectureView | undefined {
   const open = store.view(sessionId)?.course.open
@@ -31,6 +31,15 @@ export function aheadOf(store: CourseStore, lectures: LectureStore | undefined, 
 }
 export function hintOf(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): string {
   return courseHint(store.need(sessionId), openLecture(store, lectures, sessionId), aheadOf(store, lectures, sessionId))
+}
+/** 最后那道自己写的题跳过了：没有回应可等，也就没有别的事会让导师接着去出小测。返回该对它说的话。 */
+export function quizNext(store: CourseStore, lectures: LectureStore, key: string): string | undefined {
+  const { sessionId, lessonId } = splitKey(key)
+  const [view, lecture] = [store.view(sessionId), lectures.view(key)]
+  const at = view?.lessons.findIndex(({ id }) => id === lessonId) ?? -1
+  const lesson = view?.lessons[at]
+  if (!view || !lecture || !lesson || lesson.quiz || view.course.open !== lessonId || !readyFor(lecture) || lastWordOpen(lecture)) return undefined
+  return view.course.locale === 'zh' ? `请出第 ${at + 1} 节「${lesson.title}」的小测。` : `Please make the quiz for lesson ${at + 1}, "${lesson.title}".`
 }
 
 export function registerCoursePrompt(
@@ -48,7 +57,7 @@ export function registerCoursePrompt(
       const id = idOf(assembly)
       if (id === undefined) return ''
       const { books = [], exam } = store.view(id)?.course ?? {}
-      return [COURSE_PROTOCOL, ...(books.some(({ article }) => !article) ? [BOOK_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      return [COURSE_PROTOCOL, ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({
@@ -60,11 +69,14 @@ export function registerCoursePrompt(
       const live = openLecture(store, lectures, id)
       const ahead = aheadOf(store, lectures, id)
       const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points))
-      if (view.phase !== 'learning' || view.course.checking) return text
+      if (view.course.checking) return text
       // 提前备课不能沿用上一节的插话、游标和单元。
       const target = view.lessons.find(l => l.id === (ahead ?? view.course.open))
       if (!target || target.kind !== 'lesson' || (!ahead && !live)) return text
-      return text + experimentsFor(ahead ? undefined : live, target, view.course.topic)
+      // 重讲不抹掉旧卷和进度，整门课仍可能显示已完成。只恢复正在重讲的这一节。
+      const replay = view.phase === 'finished' && !ahead && live && isAgain(target)
+      if (view.phase !== 'learning' && !replay) return text
+      return text + demosFor(ahead ? undefined : live, target, view.course.topic)
     },
   })
   return () => { disposeContext(); disposeSection() }

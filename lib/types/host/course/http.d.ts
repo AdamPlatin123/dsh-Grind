@@ -1,6 +1,6 @@
 import type { CourseBook, Span } from '../../model/book/types.js';
 import type { CourseExam } from '../../model/book/exam.js';
-import type { WakeResult } from '../lecture/prompt.js';
+import type { Waits, WakeResult } from '../lecture/prompt.js';
 import type { LectureStore } from '../lecture/store.js';
 import { guarded } from '../trust-fence.js';
 import type { Search } from '../textbooks/search.js';
@@ -10,7 +10,7 @@ export interface CourseHttpDeps {
     readonly search?: Search;
     readonly store: CourseStore;
     readonly lectures: LectureStore | undefined;
-    readonly wake: (sessionId: string, text: string) => WakeResult;
+    readonly wake: (sessionId: string, text: string, waits?: Waits) => WakeResult;
     readonly running: (sessionId: string) => boolean;
     /** 学习者答了一题，记进当天的活跃度。 */
     readonly onAnswer?: (count: number) => void;

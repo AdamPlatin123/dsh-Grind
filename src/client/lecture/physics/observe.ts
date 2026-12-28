@@ -1,5 +1,5 @@
 import type { Metric, Params } from '../../../model/lecture/physics/types.js'
-import { decimal, reading } from '../../../model/lecture/physics/registry.js'
+import { decimal, measured } from '../../../model/lecture/physics/registry.js'
 import { knotPhase } from '../../../model/lecture/physics/waves.js'
 import { buoyancyAt, heatAt, phaseAt } from '../../../model/lecture/physics/fluids.js'
 import { projectileAt, pulleyAt } from '../../../model/lecture/physics/mechanics.js'
@@ -10,7 +10,7 @@ export function observation(name: string, p: Params, t: number, metrics: Metric[
   const one = (cn: string, en: string) => zh ? cn : en
   const value = (i: number): string => {
     const m = metrics[i]!
-    return `${reading(m)} ${m.unit}`.trim()
+    return measured(m)
   }
   switch (name) {
     case 'wave': {

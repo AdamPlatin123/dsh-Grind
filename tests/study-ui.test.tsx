@@ -338,8 +338,8 @@ describe('starting a topic', () => {
     let made = (_: string): void => {}
     const it = host({ newSession: vi.fn(() => new Promise<string>((resolve) => { made = resolve })) })
     await render(<Home />)
-    editDraft({ topic: 'HTTP 缓存' })
-    const starting = startTopic()
+    let starting!: ReturnType<typeof startTopic>
+    act(() => { editDraft({ topic: 'HTTP 缓存' }); starting = startTopic() })
     await act(async () => { cleanup.pop()!() })
     made('fresh')
     await starting
@@ -351,8 +351,8 @@ describe('starting a topic', () => {
     let ready = (): void => {}
     const it = host({ ready: () => new Promise<void>((resolve) => { ready = resolve }) })
     await render(<Home />)
-    editDraft({ topic: 'HTTP 缓存' })
-    const starting = startTopic()
+    let starting!: ReturnType<typeof startTopic>
+    act(() => { editDraft({ topic: 'HTTP 缓存' }); starting = startTopic() })
     await act(async () => { cleanup.pop()!() })
     ready()
     await starting

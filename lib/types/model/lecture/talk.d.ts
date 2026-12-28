@@ -1,9 +1,3 @@
-/**
- * 讲法的检查：话是不是说给一个没学过的大人听的，新词是不是先用过才说出名字，学习者是不是一直光听着。
- *
- * 画不画得出来归 `check.ts` 管，这里只管讲得好不好。能由程序看出来的才查，看不出来的写在讲课协议里，不在这里装懂。
- * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
- */
 import type { Issue } from './check.js';
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js';
 export interface TalkInput {

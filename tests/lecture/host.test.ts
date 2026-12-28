@@ -14,7 +14,7 @@ import Tools, { type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ANSWER, LESSON, prepared } from './lesson.js'
+import { ANSWER, LESSON, PREPARED, prepared } from './lesson.js'
 import { API_PREFIX, createHandler } from '../../src/host/lecture/http.js'
 import { Pictures } from '../../src/host/lecture/pictures.js'
 import { openLectureStore } from '../../src/host/lecture/store.js'
@@ -190,6 +190,21 @@ describe('宿主端', () => {
     expect(again).toMatchObject({ ok: true })
     expect(again).not.toHaveProperty('look')
     expect(store.need('sess-1').segments).toHaveLength(2)
+  })
+  it('备课卡上说好要让他亲眼看见的，到收尾还没摆出来：手上有得听就提一次，改了主意原样再送就行；摆过了不提', async () => {
+    const card = { ...PREPARED.card, see: [{ what: '平均数越来越挤', with: 'sampling' }] }
+    const table = { type: 'table', id: 't', rows: [['次数', '平均'], ['1', '7.1'], ['2', '6.6']] }
+    const first = { kind: 'lesson', title: '第一段', card, steps: [{ say: '先看这张表。'.repeat(20), do: table }, ...Array.from({ length: 4 }, (_, i) => ({ say: '这一句慢慢讲清楚。'.repeat(20), do: { type: 'write', id: `a${i}`, text: `要点 ${i}` } }))] }
+    const last = { kind: 'lesson', title: '收尾', last: true, card: undefined, steps: [{ say: '说完了。', do: { type: 'write', id: 'z', text: '说完了' } }] }
+    const one = await host()
+    await one.call('/start', start)
+    await one.teach(first)
+    await expect(one.teach(last)).rejects.toThrow(/has to see this to get it: "平均数越来越挤" \(sampling\).*send the same part again unchanged/s)
+    expect(await one.teach(last)).toMatchObject({ ok: true })
+    const two = await host()
+    await two.call('/start', start)
+    await two.teach({ ...first, steps: [...first.steps, { say: '真的抽几次。', do: { type: 'physics', id: 'd', model: 'sampling' } }] })
+    expect(await two.teach(last)).toMatchObject({ ok: true })
   })
   it('学生答错时划掉刚写的个人错例，不把答疑变成可分享的老师更正', async () => {
     const { call, teach, store } = await host()

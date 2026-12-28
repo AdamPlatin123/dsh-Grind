@@ -24,9 +24,13 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-wb-col-draw[data-one]:has(.dt2-lab[data-lesson=try]) { position: static; }
 /* 讲义这时还没有推导，先让学生看整幅实验。旁边真的写了字再分栏。 */
 .dt2-wb-two:has(> .dt2-wb-col-draw .dt2-lab):has(> .dt2-wb-col:not(.dt2-wb-col-draw):empty) { display: block; }
+/* 对比时只有一条题设的双栏讲义，把整行让给两张图。长推导仍在原列。 */
+.dt2-wb-two:has(> .dt2-wb-col-draw[data-one] .dt2-lab[data-lesson=try] .dt2-lab-stage[data-twin]):has(> .dt2-wb-col:not(.dt2-wb-col-draw) > .dt2-wb-item:only-child .dt2-wb-note) {
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+}
 .dt2-lab-trying { display: none; flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try]) .dt2-wb-say .dt2-lab-trying { display: block; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try]) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled) .dt2-wb-say .dt2-lab-trying { display: block; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
 .dt2-lab[data-prediction] header { min-height: 36px; }
 .dt2-lab[data-prediction] header > div { max-width: calc(100% - 106px); }
 .dt2-lab [data-guess-axis] { outline: none; }
@@ -58,6 +62,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab-disclaimer { color:var(--lab-muted); font-size:13px; text-align:center; text-wrap:balance; }
 .dt2-lab-stage text { paint-order: stroke; stroke: var(--lab-paper); stroke-width: 4px; }
 .dt2-lab-stage text.dt2-lab-bare { stroke: none; }
+/* 自己试时，覆盖在热区上的标注、箭头和辅助线不截走按下事件。圈问仍按几何位置找图形。 */
+.dt2-lab-stage > svg[data-trial] :is(path, polyline, line, polygon, circle, text):not(.dt2-lab-drag) { pointer-events: none; }
 /* 普通圈问时整张纸冻结。复述时只把器材和控制交还给学生，其余地方仍能下笔。 */
 .dt2-wb-board[data-retell][data-pen] .dt2-lab :is(.dt2-lab-drag, button, input, select, option, label) { pointer-events: auto; }
 .dt2-lab-drag { cursor: grab; touch-action: none; transition: stroke 150ms, fill 150ms; }
@@ -169,6 +175,7 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab .dt2-lab-stage > .dt2-lab-saved-data { display:none; }
 .dt2-lab-pair-key, .dt2-lab-stage[data-twin] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; }
 .dt2-lab-pair-key { font: 550 14px/1.45 var(--dsw-font-family,system-ui); text-align:center; margin-top:8px; text-wrap:balance; overflow-wrap:anywhere; }
+.dt2-lab-pair-key:has(> .dt2-lab-case) { text-align:start; align-items:start; font-weight:400; gap:14px; }
 .dt2-lab-pair-key > span:first-child { color:var(--lab-muted); }
 .dt2-lab-pair-key > span:last-child { color:var(--lab-blue); }
 .dt2-lab-pair-key[data-overlay] > span::before { display:inline-block; content:""; width:24px; vertical-align:middle; margin-right:8px; border-top:2px solid; }
@@ -199,6 +206,9 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab .dt2-lab-switches .dt2-btn { padding-inline:6px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dt2-wb-group:has(.dt2-lab) .dt2-wb-title > span { animation: none; }
+  /* 白板全局的 1ms 过渡也会让器材保留上一帧坐标，窄屏切换时整帧错位。 */
+  .dt2-lab .dt2-lab-stage > svg, .dt2-lab .dt2-lab-stage > svg * { transition: none; }
   .dt2-lab input[type=range]::-webkit-slider-thumb { transition: none; }
   .dt2-lab .dt2-btn { transition: none; }
 }

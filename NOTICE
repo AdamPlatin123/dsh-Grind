@@ -69,3 +69,11 @@ lib/wasm/openjpeg.wasm: lib/wasm/LICENSE_OPENJPEG, lib/wasm/LICENSE_PDFJS_OPENJP
 The offline player bundles React, React DOM and Scheduler under MIT.
 https://github.com/facebook/react
 Copyright and full license / 版权和完整条款: lib/react.LICENSE
+
+六、公开课列表 / Open course list
+
+「照网上的课学」里的课程列表（课名、学校、先修、难度、学时、网站）取自 CS 自学指南，采用 MIT 许可。
+The list of open courses (names, schools, prerequisites, difficulty, hours and links) comes from the CS self-learning guide, under MIT.
+https://csdiy.wiki
+https://github.com/PKUFlyingPig/cs-self-learning
+Copyright and full license / 版权和完整条款: lib/csdiy.LICENSE

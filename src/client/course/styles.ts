@@ -69,6 +69,12 @@ export const COURSE_STYLES = `
 @container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }
 .dt2-route-note b { display: block; margin-bottom: 4px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-schedule { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--dt2-faint); border-radius: 18px; font-size: 14px; line-height: 1.6; }
+.dt2-schedule p { margin: 0; }
+.dt2-schedule summary { cursor: pointer; color: var(--dt2-accent-ink); }
+.dt2-schedule ul { list-style: none; max-height: 12rem; overflow-y: auto; margin: 6px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+.dt2-schedule li { display: flex; justify-content: space-between; column-gap: 12px; }
+.dt2-schedule .dt2-muted { font-size: 13px; }
 /* 路线是照旧办法排的，问一句要不要重排 */
 .dt2-old-route { padding: 14px 16px; border: 1.5px dashed var(--dt2-faint); border-radius: 18px; } .dt2-old-route > p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; }
 /* 上到一半，问一句后面的要不要换成新讲法 */
@@ -143,6 +149,8 @@ export const COURSE_STYLES = `
 .dt2-lesson header p { font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px; min-height: 30px; padding: 3px 0; line-height: 1.6; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
+.dt2-lettered { display: flex; flex-wrap: wrap; gap: 2px 16px; } .dt2-lettered b { margin-right: 2px; }
+.dt2-points .dt2-btn-link[data-dt2-mend] { grid-column: 2; justify-self: start; }
 .dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; } .dt2-points > [data-point="unfound"] .dt2-point-dot { box-shadow: inset 0 0 0 2px var(--dt2-coral); color: var(--dt2-coral-ink); }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
@@ -233,6 +241,7 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-cq-result li > svg { margin-top: 2px; color: var(--dt2-coral); }
 .dt2-cq-result li[data-right="true"] > svg { color: var(--dt2-green); }
 .dt2-cq-result li .dt2-btn-link { margin-top: 6px; margin-right: 14px; }
+.dt2-often { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--dt2-coral-tint); line-height: 1.6; font-size: 14px; } .dt2-cq-result li .dt2-often .dt2-btn-link { margin: 0; }
 .dt2-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 3px 10px; border: 0; border-radius: 99px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-place > svg { flex: none; } .dt2-place > span { overflow: hidden; text-overflow: ellipsis; } .dt2-place > span, .dt2-place .dt2-rich-text { white-space: nowrap; }
 .dt2-place-item { margin-top: 10px; } .dt2-place-item + .dt2-place-item { margin-top: 16px; } .dt2-grill-top > .dt2-place { margin-left: auto; }
 .dt2-paused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .dt2-paused > span:first-child { margin-right: 2px; color: var(--dt2-muted); font-size: 13px; } .dt2-paused > .dt2-place { max-width: min(280px, 100%); cursor: pointer; } .dt2-paused > .dt2-place:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }

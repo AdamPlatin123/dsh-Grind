@@ -9,10 +9,13 @@ export interface Slip {
     /** 出自白板的哪一段，点一下能回去听。 */
     readonly part: string;
 }
+/** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
 export interface MissedQuestion {
     readonly question: string;
     readonly answer: string;
     readonly why: string;
+    readonly astray?: boolean;
+    readonly options?: readonly string[];
 }
 export interface LessonNotes {
     readonly id: string;

@@ -8,7 +8,8 @@
  * - 导师更正时划掉的不收，收更正里写的那一份。
  */
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
-import { lastHeard, piecesOf } from '../lecture/retell.js'
+import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
+import { pointsByPlace } from '../options.js'
 import type { Piece } from '../lecture/retell.js'
 import type { LectureView, LessonSheet, NoteStyle, Segment } from '../lecture/types.js'
 import type { CourseView, LessonView, PauseView } from './types.js'
@@ -21,7 +22,8 @@ export interface Slip {
   /** 出自白板的哪一段，点一下能回去听。 */
   readonly part: string
 }
-export interface MissedQuestion { readonly question: string; readonly answer: string; readonly why: string }
+/** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
+export interface MissedQuestion { readonly question: string; readonly answer: string; readonly why: string; readonly astray?: boolean; readonly options?: readonly string[] }
 export interface LessonNotes {
   readonly id: string
   readonly no: number
@@ -63,8 +65,8 @@ function heardParts({ taught }: LessonView, { lecture, segments }: LectureView):
 }
 
 function missedOf({ quiz }: LessonView): MissedQuestion[] {
-  return (quiz?.items ?? []).flatMap(({ question, options, chosen, right, why }) =>
-    (right === undefined || chosen === right ? [] : [{ question, answer: options[right] ?? '', why: why ?? '' }]))
+  return (quiz?.items ?? []).flatMap(({ question, options, chosen, right, why, astray }) =>
+    (right === undefined || chosen === right ? [] : [{ question, answer: options[right] ?? '', why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
 }
 
 export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {
@@ -85,15 +87,15 @@ export function notesOf(view: CourseView, lectureOf: (lessonId: string) => Lectu
 
 const LABELS = {
   zh: {
-    key: '记住', example: '举例', careful: '容易错', plain: '', term: '术语', def: '定义', learned: '学了什么', slipsCareful: '容易弄错的地方', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', paused: '停下来的地方', own: '我自己是这么讲的',
+    key: '记住', example: '举例', careful: '容易错', plain: '', term: '术语', def: '定义', learned: '学了什么', slipsCareful: '容易弄错的地方', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', astray: '（解析里的 A、B、C 是出题时的选项顺序）', paused: '停下来的地方', own: '我自己是这么讲的', pending: '（未核对完整）',
     told: (what: string, said: string) => `自己讲的时候说「${what}」，没讲清${said && `：${said}`}`, left: (what: string, said: string) => `自己讲的时候漏了「${what}」${said && `：${said}`}`,
-    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
+    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
     lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
   },
   en: {
-    key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', term: 'Term', def: 'Definition', learned: 'What it covered', slipsCareful: 'Easy to get wrong', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', paused: 'Where you paused', own: 'How I explained it',
+    key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', term: 'Term', def: 'Definition', learned: 'What it covered', slipsCareful: 'Easy to get wrong', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', astray: ' (A, B, C in this explanation follow the order the question was written in)', paused: 'Where you paused', own: 'How I explained it', pending: ' (not reviewed in full)',
     told: (what: string, said: string) => `Said “${what}”, which was not clear${said && `: ${said}`}`, left: (what: string, said: string) => `Left out “${what}”${said && `: ${said}`}`,
-    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
+    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
     lesson: (no: number, title: string) => `Lesson ${no}: ${title}`, from: (date: string) => `Collected from the board and quizzes, ${date}`,
   },
 } as const
@@ -115,9 +117,9 @@ export function notesMarkdown(topic: string, notes: readonly LessonNotes[], loca
       const [head, ...body] = rows ?? []
       if (head) out.push([head, head.map(() => '---'), ...body].map((row) => `| ${row.map(cell).join(' | ')} |`).join('\n'))
     }
-    if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}`).join('\n'))
+    if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}${needsReview(pieces) ? copy.pending : ''}`).join('\n'))
     if (lesson.pauses.length > 0) out.push(`**${copy.paused}**`, ...lesson.pauses.map(({ kind, what, said, during = '', answer }) => `- ${copy[kind](what, kind === 'ask' ? during : said)}${answer ? `\n  - ${copy.taught(answer.title)}` : ''}`))
-    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why }) => `- ${question}\n  - ${copy.answer}${answer}\n  - ${why}`))
+    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why, astray, options }) => `- ${question}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
   }
   return `${out.join('\n\n')}\n`
 }

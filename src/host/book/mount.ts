@@ -49,10 +49,10 @@ export async function broughtBooks({ books }: BookSide, wanted: readonly { reado
     if (book.index?.state === 'reading' && !isArticle && JSON.stringify(book.index.picks) !== JSON.stringify(own)) {
       await books.progress(id, 'paused')
     }
-    const { name, kind, pages, shift, chapters } = book
+    const { name, kind, pages, shift, chapters, source } = book
     const read = isArticle ? await books.article(id) : undefined
     const article = read && { ...(read.found.title === undefined ? {} : { title: read.found.title }), parts: read.found.parts }
-    out.push({ id, name, kind, pages, ...(shift === undefined ? {} : { shift }), chapters: read?.chapters ?? chapters, picks: own, ...(article ? { article } : {}) })
+    out.push({ id, name, kind, pages, ...(shift === undefined ? {} : { shift }), chapters: read?.chapters ?? chapters, picks: own, ...(source ? { source } : {}), ...(article ? { article } : {}) })
   }
   return out
 }
@@ -71,6 +71,7 @@ export async function pagesFor({ books, onTable }: BookSide, sessionId: string, 
   return (id, no) => {
     const book = own.find((one) => one.id === id)
     if (!book) return `no material "${id}"; available: ${own.map((one) => one.id).join(', ')}`
+    if (book.kind === 'web') return `"${id}" is a website and has no page to show; write or draw what you need instead`
     if (!within(book.picks, no)) return `sheet ${no} of "${id}" is not among the pages the learner chose`
     return ready.get(`${id}:${no}`) ?? `sheet ${no} of "${id}" cannot be opened any more; draw instead`
   }
@@ -93,6 +94,7 @@ async function clipped(books: Books, own: readonly CourseBook[], { book: id, par
   const listed = own.map((one) => one.id).join(', ')
   const book = id === undefined ? (articles.length === 1 ? articles[0] : own.length === 1 ? own[0] : undefined) : own.find((one) => one.id === id)
   if (!book) return id === undefined ? `say which material with "book"; available: ${listed || 'none'}` : `no material "${id}"; available: ${listed || 'none'}`
+  if (book.kind === 'web') return `"${book.id}" is a website and nothing can be cut out of it; write or draw what you need instead`
   const zh = locale === 'zh'
   const whose = articles.length > 1 || !book.article ? (zh ? `《${shortName(book.article?.title ?? book.name)}》` : `${shortName(book.article?.title ?? book.name)}, `) : ''
   let cuts: Cut[]

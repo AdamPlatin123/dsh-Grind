@@ -5,9 +5,9 @@ export declare const LessonId: z.ZodString;
 export declare const DaySchema: z.ZodString;
 export declare const CourseKindSchema: z.ZodEnum<{
     paper: "paper";
-    review: "review";
-    long: "long";
     short: "short";
+    long: "long";
+    review: "review";
 }>;
 export declare const ANSWER_MAX = 300;
 /** 摸底题能选好几个，还能再写一句：全选（5 个，每个最多 120 字）加上自己写的也收得下。 */
@@ -50,6 +50,7 @@ export declare const AskArgsSchema: z.ZodObject<{
         options: z.ZodArray<z.ZodString>;
         multi: z.ZodOptional<z.ZodBoolean>;
         newcomer: z.ZodOptional<z.ZodBoolean>;
+        before: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export declare const PlanArgsSchema: z.ZodObject<{
@@ -86,6 +87,7 @@ export declare const QuizArgsSchema: z.ZodObject<{
         answer: z.ZodString;
         why: z.ZodString;
         point: z.ZodOptional<z.ZodNumber>;
+        of: z.ZodOptional<z.ZodString>;
         place: z.ZodOptional<z.ZodNumber>;
         like: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;

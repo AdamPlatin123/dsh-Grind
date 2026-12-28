@@ -6,6 +6,7 @@ import { localDay } from '../../model/course/types.js'
 import groupCode from '../ui/art/wechat-group.webp'
 import { Icon } from '../ui/icons.js'
 import { useStudyText } from './text.js'
+import { updatingFrom, useUpdate } from './update.js'
 
 /** 打包时由 `tsdown.config.ts` 写进来。测试和预览里没有。 */
 declare const __GRIND_VERSION__: string | undefined
@@ -20,13 +21,19 @@ const Out = ({ href, children }: { readonly href: string; readonly children: Rea
 export function About({ now }: { readonly now?: Date }): ReactNode {
   const copy = useStudyText()
   const { about } = copy
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => updatingFrom() !== null)
   const box = useRef<HTMLDialogElement | null>(null)
   useEffect(() => { if (open) box.current?.showModal() }, [open])
+  const { view, phase, start } = useUpdate()
+  const fresh = view?.latest ?? null
+  const title = phase === 'idle' ? about.fresh(fresh ?? '') : phase === 'done' ? about.updated(view?.current ?? '') : about.update[phase]
   const live = localDay(now ?? new Date()) < GROUP_CODE_ENDS
   return (
     <>
-      <button type="button" className="dt2-btn dt2-btn-quiet dt2-about-open" data-dt2-action="about" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="chat" size={16} />{about.open}</button>
+      <div className="dt2-about-open">
+        {(fresh || phase !== 'idle') && <button type="button" className="dt2-btn" data-dt2-action="new-version" aria-haspopup="dialog" onClick={() => setOpen(true)}>{title}</button>}
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="about" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="chat" size={16} />{about.open}</button>
+      </div>
       {open && (
         <dialog ref={box} className="dt2-about" aria-labelledby="dt2-about-title" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === box.current) box.current.close() }}>
           <div className="dt2-about-body">
@@ -34,6 +41,18 @@ export function About({ now }: { readonly now?: Date }): ReactNode {
               <h2 id="dt2-about-title">DSH-Grind{VERSION && <small>{VERSION}</small>}</h2>
               <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="close-about" aria-label={about.close} title={about.close} onClick={() => box.current?.close()}><Icon name="close" /></button>
             </header>
+            {(fresh || phase !== 'idle') && (
+              <section className="dt2-about-update" aria-live="polite">
+                <h3>{title}</h3>
+                <p>{phase === 'idle' ? (view?.able ? about.updateNote : about.updateByHand) : about.updateNotes[phase]}</p>
+                <div className="dt2-about-links">
+                  {view?.able && (phase === 'idle' || phase === 'failed') && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="update" onClick={() => { void start() }}>{phase === 'failed' ? about.updateAgain : about.updateNow}</button>}
+                  {phase === 'done' && VERSION !== view?.current && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="reload" onClick={() => location.reload()}>{about.reload}</button>}
+                  {(phase === 'gone' || phase === 'unknown' || ((phase === 'idle' || phase === 'failed') && !view?.able)) && <Out href={`${REPO}#更新和卸载`}>{about.howTo}</Out>}
+                  {(phase === 'idle' || phase === 'done') && <Out href={`${REPO}/blob/main/CHANGELOG.md`}>{about.changes}</Out>}
+                </div>
+              </section>
+            )}
             <section className="dt2-about-group">
               <h3>{about.group}</h3>
               {live

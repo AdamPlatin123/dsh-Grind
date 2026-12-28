@@ -28,6 +28,11 @@ export declare class Books {
     add(bytes: Uint8Array, name: string): Promise<Book>;
     /** 几张照片算一份，按给的顺序一张一页。 */
     addPhotos(photos: readonly Uint8Array[], name: string): Promise<Book>;
+    /** 网页读成的一份：没有原文件，只存字。 */
+    adopt({ book, pages }: {
+        readonly book: Book;
+        readonly pages: BookPage[];
+    }): Promise<Book>;
     /** 照着图认出来的几页，存回去。`by`：谁认的。 */
     learn(id: string, seen: ReadonlyMap<number, ReadPage>, by: string): Promise<void>;
     /** 认完了，或者先停下了：照现在有的字重新找目录、剪题。一个字都没认出来就说一声，整份认过的不留着。 */

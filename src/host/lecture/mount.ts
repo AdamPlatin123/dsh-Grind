@@ -2,11 +2,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 
 import { splitKey } from '../../model/course/types.js'
+import { mendsOf, wrongAgain } from '../course/again.js'
 import type { CourseSide } from '../course/mount.js'
+import { quizNext } from '../course/prompt.js'
 import type { WebServerLike } from '../http.js'
 import type { Study } from '../study.js'
 import { registerHearHttp } from './dictate.js'
 import { API_PREFIX, createHandler } from './http.js'
+import type { Desk } from './desk.js'
 import type { HttpDeps } from './http.js'
 import type { Pictures } from './pictures.js'
 import { registerPictureHttp } from './pictures-tool.js'
@@ -20,23 +23,39 @@ export function registerSoundHttp(ctx: Context, server: WebServerLike): () => vo
   return () => { for (const dispose of disposers) dispose() }
 }
 
-export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, course, pictures, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
+export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, desk, course, pictures, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
   readonly study: Study
+  readonly desk: Desk
   readonly course: CourseSide | undefined
   readonly pictures: Pictures
 }): () => void {
-  const disposers = [registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures), server.register({
-    kind: 'prefix', path: API_PREFIX, auth: 'required',
-    handler: createHandler({
-      ...deps,
-      running: (key) => deps.running(splitKey(key).sessionId),
-      teaching: (key) => study.mode(splitKey(key).sessionId) === (splitKey(key).lessonId ? 'course' : 'teach'),
-      wake: (key, text) => {
-        const { sessionId, lessonId } = splitKey(key)
-        if (lessonId !== undefined && course) return course.wake(sessionId, text)
-        return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, study.active(sessionId) === 'teach'))
-      },
+  const handler = createHandler({
+    ...deps,
+    running: (key) => deps.running(splitKey(key).sessionId),
+    teaching: (key) => {
+      const { sessionId, lessonId } = splitKey(key)
+      const mode = lessonId ? 'course' : 'teach'
+      return study.mode(sessionId) === mode && study.active(sessionId) === mode &&
+        (!lessonId || course?.store.view(sessionId)?.course.open === lessonId)
+    },
+    ...(course ? {
+      wrongAgain: (key: string, segmentId: string, choice: string) => wrongAgain(course.store, deps.store, key, segmentId, choice),
+      mendsOf: (key: string, point: number) => mendsOf(course.store, key, point),
+      quizNext: (key: string) => quizNext(course.store, deps.store, key),
+    } : {}),
+    wake: (key, text, waits) => {
+      const { sessionId, lessonId } = splitKey(key)
+      if (lessonId !== undefined && course) return course.wake(sessionId, text, waits)
+      return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, { midTurn: study.active(sessionId) === 'teach', waits, desk }))
+    },
+  })
+  const disposers = [
+    registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures),
+    server.register({ kind: 'prefix', path: API_PREFIX, auth: 'required', handler }),
+    ctx.on('session/event', (session, event) => {
+      if (event.type === 'turn/end' && event.data.reason?.kind === 'completed') handler.ended(String(session.id))
     }),
-  })]
+    ctx.on('session/disposed', session => handler.forget(String(session.id))),
+  ]
   return () => { for (const dispose of disposers) dispose() }
 }

@@ -6,7 +6,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
-import { det, gridLines, IDENTITY, apply, layoutPlane, num, passedOver, resolve, startOf, step, tailOf } from '../../../model/lecture/plane.js'
+import { det, gridLines, IDENTITY, apply, layoutPlane, num, passedOver, resolve, startOf, step, tailOf, tipOf, turnOf } from '../../../model/lecture/plane.js'
 import type { Arrow, Mat, PlaneLayout, PlaneState, Vec } from '../../../model/lecture/plane.js'
 import { tex } from '../../ui/tex.js'
 import { spot } from '../circle/spots.js'
@@ -14,6 +14,7 @@ import { domId } from '../fold.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
+import { areaOf, dotArea, hits } from './plot-names.js'
 import { follow } from './drag.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
@@ -31,7 +32,42 @@ function shaft(a: Vec, b: Vec): { line: string; head: string } {
   return { line: `M${a.x} ${a.y}L${bx + ux} ${by + uy}`, head: `M${b.x} ${b.y}L${bx - uy * wide} ${by + ux * wide}L${bx + uy * wide} ${by - ux * wide}Z` }
 }
 
-function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
+interface Caption { readonly label: string; readonly text: string; readonly hidden: boolean; readonly place?: Vec }
+
+/** 拖宽后各列会挤到一起。按原顺序找离点近的空位，避免盖住别的读数和点。 */
+function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
+  const { toX, toY, width, height } = layout
+  const points = arrows.map(arrow => {
+    const tip = tipOf(arrows, arrow)
+    return { x: toX(tip.x), y: toY(tip.y) }
+  })
+  const taken = points.map(dotArea)
+  return arrows.map((arrow, i) => {
+    const label = plainMath(arrow.label ?? arrow.name)
+    // 两个点停在同一处，名字合成一份。
+    const point = arrow.as === 'point'
+    const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
+    const hidden = same.at(-1) !== arrow
+    const others = hidden ? '' : same.slice(0, -1).map(one => `${plainMath(one.label ?? one.name)}：`).join('')
+    const text = others + (label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`)
+    if (!point || hidden) return { label, text, hidden }
+    const { x, y } = points[i]!
+    const half = areaOf(0, 0, 'start', text).right / 2
+    const options = [[half + 11, -6], [0, 25], [0, -16], [-half - 11, -6], [half + 11, 24], [-half - 11, 24], [0, 39], [0, -35]] as const
+    const choices = options.map(([dx, dy]) => {
+      const place = { x: Math.max(6 + half, Math.min(width - 6 - half, x + dx)), y: Math.max(16, Math.min(height - 8, y + dy)) }
+      const box = areaOf(place.x, place.y, 'middle', text)
+      const axis = box.top < toY(0) + 19 && box.bottom > toY(0)
+      return { place, box, cost: 10 * hits(box, taken) + Number(axis) }
+    })
+    const best = choices.reduce((a, b) => b.cost < a.cost ? b : a)
+    taken.push({ ...best.box, top: best.box.top - 3, bottom: best.box.bottom + 3 })
+    return { label, text, hidden, place: best.place }
+  })
+}
+
+function ArrowView({ arrow, arrows, layout, caption, tone, show, onGrab, onKey }: {
+  readonly caption: Caption
   readonly arrow: Arrow; readonly arrows: readonly Arrow[]; readonly layout: PlaneLayout; readonly tone: number; readonly show: number
   readonly onGrab: ((event: PointerEvent) => void) | undefined; readonly onKey: (event: KeyboardEvent) => void
 }): ReactNode {
@@ -42,12 +78,7 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   const point = arrow.as === 'point'
   const { line, head } = shaft(a, b)
   const length = Math.hypot(b.x - a.x, b.y - a.y)
-  const label = plainMath(arrow.label ?? arrow.name)
-  // 两个点停在同一处：字合成一份，写在后画的那个上，不叠在一起
-  const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
-  const others = same.at(-1) === arrow ? same.slice(0, -1).map((one) => plainMath(one.label ?? one.name)) : []
-  const text = `${others.map((one) => `${one}：`).join('')}${label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`}`
-  const start = point && arrow.x === 0 && arrow.y === 0
+  const { label, text, hidden, place } = caption
   const name = point ? spots.point(text) : spots.arrow(text)
   // 接在别人尖上的，字写在箭头中间旁边；从原点出发的，字写在尖的外面
   const middle = arrow.from !== undefined && !point
@@ -57,10 +88,8 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
   // 差不多平着的箭头，字抬到上面去，不压在轴线上
   const lift = !middle && !beside && !point && Math.abs(uy) < 0.2 ? -13 : 0
   const wide = Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 13.5 : 7.4), 0)
-  // 点靠着右边，旁边写不下：字挪到点的下面，不往回挤着盖住点
-  const under = point && !start && b.x + 10 + wide > layout.width - 6
-  const at = beside ? { x: b.x - uy * 13, y: b.y + ux * 15 } : middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : start ? { x: b.x, y: b.y + 32 } : under ? { x: b.x, y: b.y + 20 } : { x: b.x + (point ? 10 : ux * 12), y: b.y + lift + (point ? -10 : uy * 14) }
-  const side = middle || beside ? -uy : start || under ? 0 : point ? 1 : ux
+  const at = beside ? { x: b.x - uy * 13, y: b.y + ux * 15 } : middle ? { x: (a.x + b.x) / 2 - uy * 14, y: (a.y + b.y) / 2 + ux * 14 } : { x: b.x + ux * 12, y: b.y + lift + uy * 14 }
+  const side = middle || beside ? -uy : ux
   const anchor = side > 0.35 ? 'start' : side < -0.35 ? 'end' : 'middle'
   // 贴着边写不下时往里收
   const left = anchor === 'start' ? at.x : anchor === 'end' ? at.x - wide : at.x - wide / 2
@@ -69,7 +98,7 @@ function ArrowView({ arrow, arrows, layout, tone, show, onGrab, onKey }: {
     <g className={`dt2-tone-${tone}`} data-vector={arrow.name}>
       {length > 1 && !point && <><path className="dt2-wb-vec" {...spot(`v${arrow.name}`, name, 'line')} d={line} /><path className="dt2-wb-vec-head" d={head} /></>}
       {(point || length <= 1) && show > 0 && <circle className="dt2-wb-vec-head" {...spot(`v${arrow.name}`, name)} cx={b.x} cy={b.y} r={5.5 * show} />}
-      {show === 1 && same.at(-1) === arrow && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={x} y={Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={anchor}>{text}</text>}
+      {show === 1 && !hidden && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={place?.x ?? x} y={place?.y ?? Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={place ? 'middle' : anchor}>{text}</text>}
       {onGrab && <circle className="dt2-wb-grab" cx={b.x} cy={b.y} r={15} tabIndex={0} role="slider" aria-label={label} aria-valuenow={arrow.x} aria-valuetext={`${num(arrow.x)}, ${num(arrow.y)}`} onPointerDown={onGrab} onKeyDown={onKey} />}
     </g>
   )
@@ -91,11 +120,13 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
   const { action, moves, planned } = item
   const drawn = useProgress(player, item.beat)
   const last = moves.at(-1)
-  const moving = ease(useProgress(player, last?.beat ?? -1))
-  const all = useMemo(() => [...planned.filter((move) => !moves.some((done) => done.action === move)), ...moves.map((move) => move.action)], [planned, moves])
+  const progress = useProgress(player, last?.beat ?? -1)
   // 按先后走一遍，框住每一步会到的地方：先做过的，再是还没做的
-  const layout = useMemo(() => layoutPlane(action, [...moves.map((move) => move.action), ...planned.filter((move) => !moves.some((done) => done.action === move))], width), [action, moves.length, planned, width])
-  const before = useMemo(() => moves.slice(0, -1).reduce<PlaneState>((state, move) => step(state, move.action), startOf(action)), [action, moves.length])
+  const all = useMemo(() => [...moves.map(done => done.action), ...planned.filter(move => !moves.some(done => done.action === move))], [planned, moves])
+  const original = useMemo(() => layoutPlane(action, all, width), [action, all, width])
+  const before = useMemo(() => moves.slice(0, -1).reduce<PlaneState>((state, move) => step(state, move.action), startOf(action)), [action, moves])
+  // 匀速转角不加起止缓动，否则等时间的相位差会变小。
+  const moving = last && turnOf(before, last.action) ? progress : ease(progress)
   const state = last ? step(before, last.action, moving) : before
   const svg = useRef<SVGSVGElement | null>(null)
   const [play, setPlay] = useState<Play | null>(null)
@@ -104,21 +135,30 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
   const mixed = state.arrows.findLast(({ combo }) => combo !== undefined)
   const arrows = mine ? resolve(state.arrows.map((arrow) => ({ ...arrow, ...mine.at[arrow.name], ...(arrow === mixed && mine.by ? retuned(state.arrows, arrow, mine.by) : {}) }))) : state.arrows
 
-  const snap = (value: number): number => { const size = layout.every / 2; return Math.round(value / size) * size + 0 }
-  const move = (name: string, to: Vec): void => {
-    const room = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
-    setPlay({ key: moves.length, by: mine?.by, at: { ...mine?.at, [name]: { x: snap(room(to.x, layout.left, layout.right)), y: snap(room(to.y, layout.bottom, layout.top)) } } })
+  const layout = mine ? layoutPlane(action, all, width, arrows) : original
+  const labels = captions(arrows, layout)
+  // 只吸附这次移动的增量。视窗拉大时仍沿用原步长，另一轴和起初的小数坐标都不变。
+  const size = original.every / 2
+  const move = (arrow: Arrow, dx: number, dy: number): void => {
+    const shift = (at: number, delta: number, low: number, high: number) =>
+      Math.max(Math.min(-100, at, low), Math.min(Math.max(100, at, high), at + Math.round(delta / size) * size))
+    const x = shift(arrow.x, dx, original.left, original.right)
+    const y = shift(arrow.y, dy, original.bottom, original.top)
+    setPlay({ key: moves.length, by: mine?.by, at: { ...mine?.at, [arrow.name]: { x, y } } })
   }
   const grab = (arrow: Arrow) => (event: PointerEvent): void => {
-    const tail = tailOf(arrows, arrow)
-    follow(event, svg, (at) => move(arrow.name, { x: layout.left + at.x * (layout.right - layout.left) - tail.x, y: layout.top - at.y * (layout.top - layout.bottom) - tail.y }))
+    const box = svg.current?.getBoundingClientRect()
+    if (!box?.width || !box.height) return
+    // 以按下时的尺度和抓取点为准，拖出初始图框也能继续，缩放后不会反过来放大手势。
+    const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height
+    follow(event, svg, at => move(arrow, (at.x - x) * (layout.right - layout.left), (y - at.y) * (layout.top - layout.bottom)))
   }
   const nudge = (arrow: Arrow) => (event: KeyboardEvent): void => {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key]
     if (!by) return
     event.preventDefault()
     event.stopPropagation()
-    move(arrow.name, { x: arrow.x + (by[0] ?? 0) * (layout.every / 2), y: arrow.y + (by[1] ?? 0) * (layout.every / 2) })
+    move(arrow, (by[0] ?? 0) * size, (by[1] ?? 0) * size)
   }
 
   const slots = arrows.length + 1
@@ -155,7 +195,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
           {/* 短的画在长的上面：两支叠在一起，短的那支也看得见 */}
           {arrows.map((arrow, i) => ({ arrow, i })).sort((p, q) => Math.hypot(q.arrow.x, q.arrow.y) - Math.hypot(p.arrow.x, p.arrow.y)).map(({ arrow, i }) => {
             const show = clamp01(drawn * slots - 1 - i)
-            return show > 0 && <ArrowView key={arrow.name} arrow={arrow} arrows={arrows} layout={layout} tone={i % TONES} show={show} onKey={nudge(arrow)} onGrab={settled && !arrow.combo ? grab(arrow) : undefined} />
+            return show > 0 && <ArrowView key={arrow.name} arrow={arrow} arrows={arrows} layout={layout} caption={labels[i]!} tone={i % TONES} show={show} onKey={nudge(arrow)} onGrab={settled && !arrow.combo ? grab(arrow) : undefined} />
           })}
         </svg>
         {transform?.action.type === 'transform' && (
@@ -165,9 +205,9 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
           </div>
         )}
       </div>
-      {settled && all.length === moves.length && arrows.length > 0 && (
+      {settled && (mine || all.length === moves.length) && arrows.length > 0 && (
         <div className="dt2-wb-play">
-          {mixed?.combo && target && (
+          {all.length === moves.length && mixed?.combo && target && (
             <div className="dt2-wb-knobs">
               {mixed.combo.map(({ of, by }, i) => {
                 const value = mine?.by?.[i] ?? by

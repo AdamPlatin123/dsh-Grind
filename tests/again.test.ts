@@ -296,7 +296,12 @@ describe('上到一半，讲课的规则改了', () => {
     await old.use(old.a, 'whiteboard_teach', { ...TEACH, lesson: 'l1', last: false, title: '旧的开头' })
     const it = await upgraded(old)
     expect(await state(it)).toMatchObject({ stale: 'l1' })
+    const original = (await board(it, 'l1')).lecture.createdAt
+    const justNow = Date.now()
     await it.post('/freshen')
+    const refreshed = (await board(it, 'l1')).lecture
+    expect(refreshed.createdAt).toBe(original)
+    expect(Date.parse(refreshed.requestedAt!)).toBeGreaterThanOrEqual(justNow)
     expect(it.asked().at(-1)).toMatch(/第 1 节「极限」的第一段请重新备一份/)
     expect(await titles(it)).toEqual([])
     expect((await it.sees(it.a)).text).toMatch(/Open lesson: l1[^]*Otherwise: Call whiteboard_teach now with the first lesson part/)

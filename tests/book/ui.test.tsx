@@ -7,7 +7,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { leaveBooks, provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, addPath, bookProgress, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { circleZh } from '../../src/client/lecture/circle-text.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { regionOf } from '../../src/client/lecture/circle/shape.js'
@@ -88,12 +88,66 @@ describe('桌上的资料', () => {
     expect(trayState(traysNow())).toBe('none')
   })
 
+  it('选书时勾好了，存完再回主页、再回来，勾的还在', async () => {
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: BOOK } })
+    const leave = borrowTray('a')
+    takeKept(BOOK)
+    await settled()
+    tickAll(traysNow().papers[0]!.key, false)
+    tick(traysNow().papers[0]!.key, 0)
+    await settled(); await settled()
+    const chosen = traysNow().papers[0]!.chosen
+    expect(posts.filter(({ path }) => path === 'course/textbooks/draft').length).toBeGreaterThan(0)
+    expect(localStorage.length).toBe(0)
+    leave()
+    expect(traysNow().papers).toHaveLength(0)
+    // 界面手里的课程还是旧的，里面没有刚存的草稿
+    const again = borrowTray('a', undefined)
+    await settled()
+    expect(traysNow().papers.map((paper) => [paper.book?.id, paper.chosen])).toEqual([[BOOK.id, chosen]])
+    again()
+    borrowTray('b')()
+  })
+
+  it('放文件夹的那句话，进到课里就收起来', async () => {
+    const file = new File(['x'], '1.pdf')
+    addFolder([{ file, path: '教材/1.pdf' }])
+    expect(traysNow().folder).toEqual({ added: 1, left: 0, skipped: 0 })
+    const leave = borrowTray('c')
+    expect(traysNow().folder).toBeUndefined()
+    leave()
+    expect(traysNow().papers).toHaveLength(1)
+    await settled()
+  })
+
   it('没有目录的说第几页到第几页；反着填、填出界都掰回来', async () => {
     takeKept(BARE)
     await settled()
     const { key } = traysNow().papers[0]!
     setRange(key, 99, 5)
     expect(broughtNow()?.books[0]?.picks).toEqual([[5, 14]])
+  })
+
+  it('只选第 1 页再扩到第 3 页，起止输入框的身份和数值各自保留', async () => {
+    takeKept(BARE)
+    await settled()
+    const { key } = traysNow().papers[0]!
+    const home = await render(<Home />)
+    const inputs = () => [...home.querySelectorAll<HTMLInputElement>('.dt2-toc-pages input')]
+    expect(inputs().map(input => input.max)).toEqual(['12', '12']) // 初始按印刷页码
+    const log = vi.spyOn(console, 'error')
+    try {
+      act(() => setRange(key, 1, 1))
+      expect(log.mock.calls.some(([text]) => String(text).includes('same key'))).toBe(false)
+    } finally { log.mockRestore() }
+    expect(inputs().map(input => input.max)).toEqual(['14', '14']) // 封面起改用 PDF 页码
+    expect(inputs().map(input => input.value)).toEqual(['1', '1'])
+    const [first, last] = inputs() as [HTMLInputElement, HTMLInputElement]
+    expect(first).not.toBe(last)
+    await act(async () => { last.focus(); last.value = '3'; last.blur() })
+    expect(inputs()[0]).toBe(first)
+    expect(inputs().map(input => input.value)).toEqual(['1', '3'])
+    expect(broughtNow()?.books[0]?.picks).toEqual([[1, 3]])
   })
 
   it('手填页码后才读出目录，原范围不变，还能改用勾选和切回来', async () => {
@@ -165,7 +219,7 @@ describe('主页上', () => {
     const used = (): (boolean | undefined)[] => (traysNow().kept ?? []).map((one) => one.used)
     expect(used()).toEqual([true, false])
     await act(async () => { takeKept(THICK); await Promise.resolve() })
-    clearTray()
+    act(() => clearTray())
     expect(used()).toEqual([true, true])
   })
 })

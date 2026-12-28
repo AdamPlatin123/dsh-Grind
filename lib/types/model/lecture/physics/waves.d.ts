@@ -26,11 +26,18 @@ export declare function superpose(p: Params, t: number): {
     sum: (x: number) => number;
     amplitude: number;
 };
-/** 薄透镜近轴模型。物在左侧，像距向右为正。焦点处出射光平行。 */
+/** 薄透镜的有符号交接。朝光前进方向量像距，入射侧实物的物距为正。
+ * 课堂的单镜画面只接收实物。表格还可算虚物以及中间像恰在下一片上的极限。 */
 export declare function imageOf(p: Params): {
     v: number;
     m: number;
 } | null;
+/** 分清有限物交接、孔径问题和只求平行入射等效焦距的实验。 */
+export declare function imagingTask(text: string): {
+    pair: boolean;
+    imaging: boolean;
+    aperture: boolean;
+};
 /** 点电荷在原点，试探电荷在 x 正半轴，电量单位 nC。 */
 export declare function coulomb(p: Params): {
     field: number;

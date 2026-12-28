@@ -101,7 +101,7 @@ describe('卷子摆上桌', () => {
     await take(ONE, TWO, TEXT)
     const home = await render(<Home />)
     expect($<HTMLInputElement>(home, '.dt2-kind input:checked').value).toBe('review')
-    tickAll(traysNow().papers[2]!.key, false)
+    act(() => tickAll(traysNow().papers[2]!.key, false))
     expect(trayState(traysNow())).toBe('ready')
     expect(broughtNow()).toMatchObject({ exams: [ONE.id, TWO.id], papers: 2, books: [{ id: TEXT.id, picks: [[1, 60]] }] })
     await press($(home, '[data-dt2-action="start-topic"]'))

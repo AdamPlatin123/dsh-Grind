@@ -30,14 +30,10 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       // 并排时每列至少留 334px，400 格里的 15 号字能读到约 12.5px。
       setStack(width < 674)
       if (!board || !board.clientHeight) return
-      // 短窗里先保住器材和刻度。再小就滚动白板，不能继续把字缩成一条线。
-      const lab = el.parentElement
-      const marking = lab?.hasAttribute('data-prediction')
-      // 猜之前还有一行题设。把标题和题设都算进去，揭晓时也给下方的说明留足同一块地方。
-      const tags = lab?.querySelector('.dt2-lab-pair-key')?.clientHeight ?? 0
-      const above = tags + (lab?.querySelector('header')?.clientHeight ?? 0) + (lab?.querySelector('.dt2-lab-givens')?.clientHeight ?? 0)
-      const room = board.clientHeight - (marking ? 88 : 65) - above - (tools?.clientHeight ?? 0)
-      el.style.setProperty('--dt2-lab-fit', `${narrow ? Math.max(marking ? 260 : board.clientHeight < 580 ? 218 : 238, room - 14) : Math.max(470, room * 2)}px`)
+      // 短窗口可以滚动。保持窄版图的可读宽度，避免加宽 1 px 就从 222 跳到 500。
+      const above = el.parentElement?.querySelector('header')?.clientHeight ?? 0
+      const room = board.clientHeight - 65 - above - (tools?.clientHeight ?? 0)
+      el.style.setProperty('--dt2-lab-fit', narrow ? '100%' : `${Math.max(500, room * 2)}px`)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return

@@ -56,7 +56,8 @@ html, body, #root { height:100%; }
  .dt2-samples-bottom { min-height:58px; }
  .dt2-samples-bottom .dt2-btn { padding-inline:4px; }
 }
-.dt2-samples-bar select { background:var(--dt2-raised); border:0; font-family:inherit;font-weight:600;line-height:1.3; font-size:16px; color:var(--dt2-text); margin-inline:auto; padding:8px; max-width:min(57vw,460px); text-overflow:ellipsis }
+/* 允许实验名先收窄，给中英切换、明暗和重播留位置。 */
+.dt2-samples-bar select { min-width:0; background:var(--dt2-raised); border:0; font-family:inherit;font-weight:600;line-height:1.3; font-size:16px; color:var(--dt2-text); margin-inline:auto; padding:8px; max-width:min(57vw,460px); text-overflow:ellipsis }
 .dt2-samples-bar .dt2-shift { min-width:34px; padding-inline:5px; font:500 14px/1.2 system-ui; }
 .dt2-samples-bar span { font-size:15px; }
 .dt2-samples-bar strong { margin-right:0 }
@@ -69,25 +70,28 @@ html, body, #root { height:100%; }
 
 function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const segment = useMemo(() => lesson(name,zh),[name])
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const player = useMemo(() => new LecturePlayer({ verdict:(a,g)=>verdictText(a,g,zh?'zh':'en') }),[])
   const view = useSyncExternalStore(player.subscribe,player.getView)
   const { trying } = useBoardPrefs()
   useEffect(()=>{
-    player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
+    player.setInstant(reduce)
     player.setPace('step')
     const first=segment.steps[0]?.do
     player.load([segment],first?.type==='write'?{segmentId:segment.id,step:0}:undefined)
     player.setOffer(trying !== 'listen')
     player.play()
     return ()=>player.dispose()
-  },[player,segment])
+  },[player,segment,reduce])
   useEffect(()=> player.setOffer(trying!=='listen'),[player,trying])
   useClock(player,view.phase==='playing')
   const waiting = view.phase==='guessing', playing = view.phase==='playing'
   const finished = view.phase==='part-end' || view.phase==='done'
   const next = () => { if(finished) reset(); else if(playing) player.skip(); else player.play() }
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
-  const caption = compared ? local('虚线是你的预测。点「自己试试」可以换一组条件。','The dashed mark is yours. Choose Try it to change the conditions.') : view.caption || segment.title
+  // 减少动态时画面直接停在本步终点，随图保留整步讲解。等预测时只显示问题。
+  const spoken = reduce && !waiting ? segment.steps[view.active]?.say : view.caption
+  const caption = compared ? local('虚线是你的预测。点「自己试试」可以换一组条件。','The dashed mark is yours. Choose Try it to change the conditions.') : spoken || segment.title
   return <>
     <div className="dt2-wb-stage"><Board plain player={player} view={view} onReply={async()=>{}} /></div>
     <div className="dt2-samples-bottom" data-review-phase={view.phase} data-index={view.active}>
