@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis';
-import type { ModelChoices, OwnModel, ModelPick } from '../model/own-model.js';
+import type { Effort, ModelChoices, OwnModel, ModelPick } from '../model/own-model.js';
 export declare class ModelGoneError extends Error {
     constructor();
 }
@@ -8,7 +8,7 @@ export declare const soon: <T>(work: Promise<T>, instead: T) => Promise<T>;
 export declare class OwnModels {
     #private;
     private readonly ctx;
-    private readonly dir;
+    readonly dir: string;
     constructor(ctx: Context, dir?: string);
     open(): Promise<this>;
     get own(): OwnModel | null;
@@ -17,5 +17,10 @@ export declare class OwnModels {
     /** `null` 是改回跟着 DSH。 */
     pick(next: ModelPick | null): Promise<void>;
     choices(): Promise<ModelChoices>;
+    /** 这个模型有哪几档推理等级，没选时用哪一档。 */
+    effortsOf({ provider, model }: ModelPick): Promise<{
+        readonly efforts: readonly Effort[];
+        readonly usual?: string | undefined;
+    }>;
 }
 //# sourceMappingURL=own-model.d.ts.map
