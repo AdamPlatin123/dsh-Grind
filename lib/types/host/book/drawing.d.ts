@@ -1,0 +1,5 @@
+/** 画一个小批次。宿主收到的 PDF 只能含待画的那几页；抽不出来就退回已取出的底图或文字。 */
+import type { Office } from './office.js';
+import type { drawPdf } from './read.js';
+export declare function render(office: Office, pictures: typeof drawPdf, file: string, id: string, wanted: readonly number[], long: number, dpi: number): Promise<Map<number, Uint8Array>>;
+//# sourceMappingURL=drawing.d.ts.map

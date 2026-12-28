@@ -1,0 +1,102 @@
+/**
+ * 学习主题：一个对话就是一个主题。新主题都是一门课（`course/`）；更早的主题有一堂白板课（教学）或一份诊断（复习考试），照样能打开。
+ *
+ * - 主页列表、顶部的模式开关和宿主端的规则切换都认这里的 `StudyMode`。
+ * - 摘要只摆事实（讲到第几段、答了几题），不评价学得怎么样。
+ */
+import { z } from 'zod';
+import type { CourseKind, CoursePhase, CourseView } from './course/types.js';
+import type { GoalPhase, GoalView } from './derive.js';
+import type { LectureSummary } from './lecture/guide.js';
+import type { LectureView } from './lecture/types.js';
+import type { Locale } from './schema.js';
+export declare const StudyModeSchema: z.ZodEnum<{
+    review: "review";
+    teach: "teach";
+    course: "course";
+}>;
+export type StudyMode = z.infer<typeof StudyModeSchema>;
+/** 每个对话记一条：现在是哪种模式，上次什么时候学的。 */
+export declare const StudyRecordSchema: z.ZodObject<{
+    v: z.ZodLiteral<1>;
+    sessionId: z.ZodString;
+    mode: z.ZodEnum<{
+        review: "review";
+        teach: "teach";
+        course: "course";
+    }>;
+    openedAt: z.ZodString;
+    title: z.ZodOptional<z.ZodString>;
+    pinned: z.ZodOptional<z.ZodBoolean>;
+    away: z.ZodOptional<z.ZodBoolean>;
+    deletedAt: z.ZodOptional<z.ZodString>;
+    movedFrom: z.ZodOptional<z.ZodString>;
+    carried: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strip>;
+export type StudyRecord = z.infer<typeof StudyRecordSchema>;
+export type TeachSummary = LectureSummary;
+export interface ReviewSummary {
+    readonly phase: GoalPhase;
+    readonly answered: number;
+    /** 有一题在等学习者回答。 */
+    readonly pending: boolean;
+}
+/** 某一天做过的事：白板上听了几步，答了几题。 */
+export interface ActivityDay {
+    readonly date: string;
+    readonly steps: number;
+    readonly answers: number;
+}
+export interface CourseSummary {
+    readonly kind: CourseKind;
+    readonly phase: CoursePhase;
+    readonly total: number;
+    readonly done: number;
+    /** 接下来那一节：第几节、叫什么、开始过没有。`quiz` 是小测做到一半，做了几题。 */
+    readonly next?: {
+        readonly no: number;
+        readonly title: string;
+        readonly started: boolean;
+        readonly taught?: boolean;
+        readonly quiz?: {
+            readonly answered: number;
+            readonly total: number;
+        };
+    };
+}
+export interface StudyTopic {
+    readonly sessionId: string;
+    readonly title: string;
+    /** 改过名时，原来的那句。 */
+    readonly original?: string;
+    readonly pinned?: boolean;
+    /** 收起来了：不摆在主页外面，什么都没删。 */
+    readonly away?: boolean;
+    /** 删掉了：只在「最近删除」里看得到，导师也不再管它。 */
+    readonly deletedAt?: string;
+    readonly background?: string;
+    readonly locale: Locale;
+    readonly mode: StudyMode;
+    readonly lastAt: string;
+    readonly teach: TeachSummary | null;
+    readonly review: ReviewSummary | null;
+    readonly course: CourseSummary | null;
+}
+/** 学习者能自己改的几样。`title` 为 null 就是用回原来的名字。 */
+export declare const ArrangeSchema: z.ZodObject<{
+    title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    pinned: z.ZodOptional<z.ZodBoolean>;
+    away: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strip>;
+export type Arrange = z.infer<typeof ArrangeSchema>;
+/** 套上学习者自己的整理：名字、置顶、收起来、删掉。 */
+export declare function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'pinned' | 'away' | 'deletedAt'> | undefined): StudyTopic;
+export declare function summarizeTopic(input: {
+    readonly sessionId: string;
+    readonly mode: StudyMode;
+    readonly record: StudyRecord | undefined;
+    readonly lecture: LectureView | undefined;
+    readonly goal: GoalView | undefined;
+    readonly course?: CourseView | undefined;
+}): StudyTopic | undefined;
+//# sourceMappingURL=study.d.ts.map

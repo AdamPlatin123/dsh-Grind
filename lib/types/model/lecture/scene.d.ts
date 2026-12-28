@@ -1,0 +1,145 @@
+import type { Thing } from './things.js';
+export declare const FRAME: {
+    readonly w: 100;
+    readonly h: 70;
+};
+/** 一只手多长，和小零件的半径。 */
+export declare const REACH = 8;
+export declare const BLOCK_R = 3.7;
+export declare const MOST_PARTS = 24;
+/** `ghost`：虚线框，用来画空着等填的位置，和没拿到的东西。`gone`：拿掉。 */
+export declare const LOOKS: readonly ["plain", "bright", "faint", "ghost", "gone"];
+export type Look = (typeof LOOKS)[number];
+/** 学习者自己的（橙）、错的（红）、对的（绿）。不写就是普通的蓝。 */
+export declare const TONES: readonly ["mine", "wrong", "right"];
+export type Tone = (typeof TONES)[number];
+export declare const SIDES: readonly ["above", "below", "left", "right"];
+export type Side = (typeof SIDES)[number];
+export interface ScenePart {
+    id: string;
+    is: 'thing' | 'box' | 'block' | 'shape' | 'line' | 'text' | 'word';
+    /** 正中间在哪。`line` 是从哪里开始。 */
+    x?: number | undefined;
+    y?: number | undefined;
+    /** 牌子、说明和线上写的字；小画下面的名字。 */
+    text?: string | undefined;
+    /** 牌子上小一号的第二行。新词的大白话也写在这。 */
+    note?: string | undefined;
+    look?: Look | undefined;
+    tone?: Tone | undefined;
+    thing?: Thing | undefined;
+    /** 小零件有几只手（1 到 6），第一只手朝哪（度，0 是右边，顺时针）。 */
+    hands?: number | undefined;
+    turn?: number | undefined;
+    /** 拉住哪一块的第几只手，从 1 数起。被拉住的那块，自己的第 1 只手就用来拉它。 */
+    on?: string | undefined;
+    hand?: number | undefined;
+    /** 正多边形：半径和几条边，不写边数就是圆。连位置和半径都不写，就是正好包住所有小零件的那一圈，由程序算。 */
+    r?: number | undefined;
+    sides?: number | undefined;
+    /** 线：从哪样东西到哪样东西，或者从 x,y 到 x2,y2。 */
+    from?: string | undefined;
+    to?: string | undefined;
+    x2?: number | undefined;
+    y2?: number | undefined;
+    arrow?: boolean | undefined;
+    thick?: boolean | undefined;
+    /** 绕着 `about`（不写就绕画布正中间）转一圈，画出一样的几份。 */
+    around?: number | undefined;
+    about?: string | undefined;
+    /** 说明和新词贴着哪样东西、贴在哪一边。不写哪一边就由程序挑空着的。 */
+    by?: string | undefined;
+    side?: Side | undefined;
+}
+export interface SceneAction {
+    type: 'scene';
+    id: string;
+    parts: ScenePart[];
+    label?: string | undefined;
+}
+export interface SceneChange {
+    id: string;
+    x?: number | undefined;
+    y?: number | undefined;
+    text?: string | undefined;
+    note?: string | undefined;
+    look?: Look | undefined;
+    tone?: Tone | undefined;
+    r?: number | undefined;
+}
+/** 接着往主图上画。`spread`：每一只空着的手都拉上一块新的，来几遍。`clear`：没在 `change` 里提到的旧东西都收起来，换个远近看同一件事。 */
+export interface GrowAction {
+    type: 'grow';
+    target: string;
+    add?: ScenePart[] | undefined;
+    change?: SceneChange[] | undefined;
+    spread?: number | undefined;
+    clear?: boolean | undefined;
+}
+export interface Vec {
+    readonly x: number;
+    readonly y: number;
+}
+/** `hands`：每只手朝哪，按度数。 */
+export interface Placed extends Vec {
+    readonly hands: readonly number[];
+}
+export interface Rect {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+export declare const reach: ({ x, y }: Vec, deg: number, far: number) => Vec;
+export type Places = ReadonlyMap<string, Placed>;
+/** 每样东西摆在哪。拉着手的小零件，跟着它拉住的那块走。 */
+export declare function placesOf(parts: readonly ScenePart[]): Places;
+/** 还空着的手：伸出去的那一头没有别的零件。 */
+export declare function freeHands(parts: readonly ScenePart[], places?: Places): {
+    readonly id: string;
+    readonly hand: number;
+    readonly way: number;
+    readonly at: Vec;
+}[];
+/** 画过这一步以后，图上有哪些东西。拿掉的不留。 */
+export declare function grown(parts: readonly ScenePart[], { add, change, spread: rounds, clear }: Pick<GrowAction, 'add' | 'change' | 'spread' | 'clear'>): ScenePart[];
+export declare const FONT: {
+    readonly text: 15;
+    readonly note: 12.5;
+};
+/** 说明太长就折行。 */
+export declare function foldText(text: string, size: number, most?: number): string[];
+export interface Words {
+    readonly text: readonly string[];
+    readonly note: readonly string[];
+    readonly w: number;
+    readonly h: number;
+}
+/** 写着的字折成几行、占多少像素（不含牌子的边）。 */
+export declare function wordsOf({ is, text, note }: Pick<ScenePart, 'is' | 'text' | 'note'>): Words;
+export declare const THING_SCALE = 1.35;
+export declare const THING_PX: {
+    readonly w: 103;
+    readonly h: 70;
+};
+/** 每样东西占多少像素。 */
+export declare function sizeOf(part: ScenePart): {
+    readonly w: number;
+    readonly h: number;
+};
+/** `px`：画布的一格是几个像素。 */
+export declare function rectOf(part: ScenePart, at: Vec, px?: number): Rect;
+/** 贴着别的东西的说明和新词摆在哪。照先后一样一样挑，先摆好的不会因为后来多了东西又挪地方。 */
+export declare function tagsOf(parts: readonly ScenePart[], places?: Places, px?: number): ReadonlyMap<string, Vec>;
+/** 一条线的两头。连着东西的，停在它的边上。 */
+export declare function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Places, px?: number): readonly [Vec, Vec] | undefined;
+/** 线上的字写在哪：平时在正中间；那里有别的东西挡着就沿着线挪一挪，线太短、写上去会把线整条盖住，就写到旁边。 */
+export declare function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px?: number): Vec;
+export declare const turned: ({ x, y }: Vec, about: Vec, deg: number) => Vec;
+export declare const centreOf: (part: ScenePart, places: Places) => Vec;
+export declare const corners: ({ r, sides, turn }: ScenePart, at: Vec) => Vec[];
+/** 整张图占多大。平时就是整块画布；零件多得伸出去了，才跟着变大。 */
+export declare function boundsOf(parts: readonly ScenePart[], places?: Places): Rect;
+/** 这几样东西能不能加到图上。没问题就是空的。 */
+export declare function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction, 'add' | 'change' | 'spread' | 'clear'>): string[];
+//# sourceMappingURL=scene.d.ts.map
