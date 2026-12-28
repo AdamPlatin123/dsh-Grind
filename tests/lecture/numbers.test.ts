@@ -64,6 +64,82 @@ describe('表和图对不上', () => {
   })
 })
 
+describe('柱子和表格按同一个单位对账', () => {
+  const bars = (unit: string, b = 40): Action => ({ type: 'bars', id: 'b', unit, items: [{ label: '甲', value: 60 }, { label: '乙', value: b }] })
+  const rates = (b: string): Action => table([['组别', '发芽率（%）'], ['甲', '60%'], ['乙', b]])
+
+  it('表头和格子都带百分号，仍能看出错的是哪根柱子', () => {
+    expect(check([rates('40%'), bars('%')])).toEqual([])
+    expect(check([rates('45%'), bars('%')])).toEqual(['2: the bar "乙" is 40 but the table says 45; use one set of numbers in both'])
+    const tex = table([['组别', '发芽率（$\\%$）'], ['甲', '$60\\%$'], ['乙', '$45\\%$']])
+    expect(check([bars('%')], [tex])).toHaveLength(1)
+  })
+
+  it('表里写 3% 可以是 3.2% 舍入的结果，写 3.0% 就对不上了', () => {
+    const chart = bars('%', 3.2)
+    expect(check([rates('3%'), chart])).toEqual([])
+    expect(check([rates('3.0%'), chart])).toHaveLength(1)
+    expect(check([rates('0%'), chart])).toHaveLength(1)
+  })
+
+  it('表格最后一位恰好要进位，浮点尾差不算矛盾', () => {
+    expect(check([rates('0.4%'), bars('%', 0.35)])).toEqual([])
+    expect(check([rates('1.0%'), bars('%', 0.95)])).toEqual([])
+    expect(check([rates('0.4%'), bars('%', 0.349)])).toHaveLength(1)
+  })
+
+  it('发芽率与未发芽率不比，同名的仍查', () => {
+    const chart: Action = { type: 'bars', id: 'b', unit: '%', label: '未发芽率', items: [{ label: '甲', value: 40 }, { label: '乙', value: 20 }] }
+    expect(check([rates('80%'), chart])).toEqual([])
+    expect(check([rates('80%'), { ...chart, label: '发芽率' }])).toHaveLength(1)
+  })
+
+  it('单元格里的 TeX 乘法不能把两边数字拼在一起，直立体的单位也认', () => {
+    const lengths = (b: string): Action => table([['组别', '长度（m）'], ['甲', '60'], ['乙', b]])
+    expect(check([lengths('$4 * {10}\\,\\text{m}$'), bars('m')])).toEqual([])
+    expect(check([lengths('$45\\,\\mathrm{m}$'), bars('m')])).toHaveLength(1)
+  })
+
+  it('柱图的百分号写法不影响曲线与表格的核对', () => {
+    const yLabel = '发芽率（$\\%$）'
+    const rows = table([['时间（天）', yLabel], ['1', '$10\\%$'], ['2', '$20\\%$'], ['3', '$50\\%$']])
+    const plot: Action = { type: 'plot', id: 'p', fn: '10*x', xMin: 0, xMax: 6, xLabel: '时间（天）', yLabel }
+    expect(check([rows, plot]).join()).toMatch(/row 3 .*50.*30/)
+  })
+
+  it('纯数字仍能和含有列名的标题核对，小数差距不被整数舍入吞掉', () => {
+    const lengths = table([['组别', '长度（米）'], ['甲', '60'], ['乙', '1']])
+    const chart: Action = { type: 'bars', id: 'b', unit: '米', items: [{ label: '甲', value: 60 }, { label: '乙', value: 1.4 }] }
+    expect(check([lengths, chart])).toHaveLength(1)
+    expect(check([lengths, { ...chart, label: '两组长度对比' }])).toHaveLength(1)
+  })
+
+  it('标题里有列名，纯数字和标了米的读数仍能一起对账', () => {
+    const lengths = table([['组别', '长度（米）'], ['甲', '60 米'], ['乙', '45']])
+    const chart: Action = { type: 'bars', id: 'b', label: '两组长度对比', unit: '米', items: [{ label: '甲', value: 60 }, { label: '乙', value: 40 }] }
+    expect(check([lengths, chart]).join()).toContain('the bar "乙" is 40 but the table says 45')
+  })
+
+  it('有两个同名的组时，不猜哪一行对应柱子', () => {
+    const repeated = table([['组别', '发芽率（%）'], ['甲', '55%'], ['甲', '60%'], ['乙', '40%']])
+    expect(check([repeated, bars('%')])).toEqual([])
+  })
+
+  it('格子另写了单位，不把 400 毫米当成 400 厘米', () => {
+    const lengths = (b: string): Action => table([['组别', '长度（厘米）'], ['甲', '60'], ['乙', b]])
+    expect(check([lengths('400 毫米'), bars('厘米')])).toEqual([])
+    expect(check([lengths('45 厘米'), bars('厘米')])).toHaveLength(1)
+  })
+
+  it('米写成 m 也能对账，范围和约数不比', () => {
+    const lengths = (b: string): Action => table([['组别', '长度（m）'], ['甲', '60 m'], ['乙', b]])
+    expect(check([lengths('45 m'), bars('m')])).toHaveLength(1)
+    expect(check([lengths('45–50 m'), bars('m')])).toEqual([])
+    expect(check([lengths('45 m 左右'), bars('m')])).toEqual([])
+    expect(check([lengths('4 * 10 m'), bars('m')])).toEqual([])
+  })
+})
+
 describe('这些不算对不上', () => {
   it.each<[string, Action[], Action[]]>([
     ['两个国家放一张表，图先画了一个', [table([['', '小麦（斤）', '机器（台）'], ['甲国', '10', '12'], ['乙国', '20', '9']]), ppc(25, 20)], []],

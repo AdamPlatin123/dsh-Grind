@@ -42,10 +42,11 @@ function same(cell: Named, axis: Named): 'level' | 'gap' | undefined {
 }
 
 /** 一格里的数。约数、范围、算式都不当数。 */
-function amountOf(cell: string): Amount | undefined {
+function amountOf(cell: string, unit?: string): Amount | undefined {
   const text = flat(cell).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
   const [, digits, rest = ''] = /^([-+]?\d+(?:\.\d+)?)(.*)$/.exec(text) ?? []
-  if (digits === undefined || /^[-+~–—〜～到至/×÷·^=.:：,，]|^(?:万|亿|千|百|k\b|m\b|million|多|来|左右|以上|以下|%)/.test(rest)) return undefined
+  const known = unit !== undefined && singular(rest) === unit
+  if (digits === undefined || (!known && /^[-+~–—〜～到至/×÷·^=.:：,，]|^(?:万|亿|千|百|k\b|m\b|million|多|来|左右|以上|以下|%)/.test(rest))) return undefined
   return { value: Number(digits), decimals: digits.split('.')[1]?.length ?? 0, rest }
 }
 /** 这一格写的是不是这根轴上的一个数：「10 斤小麦」「小麦 10 斤」「2 台机器」。 */
@@ -181,12 +182,27 @@ function isReal(rows: readonly (readonly string[])[]): boolean {
 /** 柱子和表里同名的那几行，数要一样。单位能对上唯一一列才比。 */
 function wrongBar(bars: Of<'bars'>, rows: readonly (readonly string[])[]): string | undefined {
   if (!bars.unit) return undefined
-  const cols = rows[0]!.map(namedOf).flatMap((head, col) => (col > 0 && head.unit === singular(flat(bars.unit!)) ? [{ head, col }] : []))
+  // 只在柱图里展开单位的写法。先保留乘号，免得去掉格式符后把 4 * 10 拼成 410。
+  const plain = (text: string): string => text.replace(/\\%/g, '%').replace(/\\mathrm\{([^}]*)\}/g, '$1').replace(/(?<!\*)\*(?!\*)/g, '×')
+  const unit = singular(flat(plain(bars.unit)))
+  const cols = rows[0]!.map(cell => namedOf(plain(cell))).flatMap((head, col) => (col > 0 && head.unit === unit ? [{ head, col }] : []))
   const only = cols[0]
-  if (!only || cols.length > 1 || (bars.label !== undefined && !flat(bars.label).includes(only.head.name))) return undefined
-  const twins = bars.items.flatMap(({ label, value }) => { const row = rows.slice(1).find((cells) => flat(cells[0] ?? '') === flat(label)); const cell = amountOf(row?.[only.col] ?? ''); return cell ? [{ label, value, cell: cell.value }] : [] })
-  const odd = twins.length < 2 ? undefined : twins.find(({ value, cell }) => Math.abs(value - cell) > 0.02 * Math.max(Math.abs(value), Math.abs(cell)))
-  return odd && `the bar "${odd.label}" is ${odd.value} but the table says ${odd.cell}; use one set of numbers in both`
+  if (!only || cols.length > 1) return undefined
+  const sameName = bars.label === undefined || namedOf(plain(bars.label)).name === only.head.name
+  if (!sameName && !flat(bars.label!).includes(only.head.name)) return undefined
+  const twins = bars.items.flatMap(({ label, value }) => {
+    const matches = rows.slice(1).filter((cells) => flat(cells[0] ?? '') === flat(label))
+    if (matches.length !== 1) return []
+    // 标题只部分相符时不放宽读数的范围：「未发芽率」里也有「发芽率」。
+    const cell = amountOf(plain(matches[0]![only.col] ?? ''), sameName ? unit : undefined)
+    return cell && (!cell.rest || singular(cell.rest) === unit) ? [{ label, value, cell }] : []
+  })
+  // 纯数字的核对照旧。带单位的读数也允许按写出的最后一位舍入。
+  const odd = twins.length < 2 ? undefined : twins.find(({ value, cell }) => {
+    const scale = Math.max(Math.abs(value), Math.abs(cell.value))
+    return Math.abs(value - cell.value) > Math.max(cell.rest ? rounding(cell) : 0, 0.02 * scale) + 8 * Number.EPSILON * scale
+  })
+  return odd && `the bar "${odd.label}" is ${odd.value} but the table says ${odd.cell.value}; use one set of numbers in both`
 }
 
 /** `before` 是前几段做过的动作。只报这一段新带来的对不上。 */
