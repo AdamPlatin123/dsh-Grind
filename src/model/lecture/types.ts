@@ -91,10 +91,15 @@ export type Medium = 'air' | 'water' | 'ice' | 'glass' | 'diamond'
 /** 一束光从 `from` 射进 `to`，`angle` 是和法线的夹角。 */
 export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; angle: number; label?: string | undefined; guess?: string | undefined }
 /** 实验在说话时播到 at 指定的秒数或关键时刻，省略就演完整段。同一段里 tune 改条件或停在指定时刻。 */
-export interface TrialFrame {
+export interface LabFrame {
   at: string
   setups: { values: number[]; time: number }[]
 }
+export type TrialFrame = LabFrame | { at: string; own: OwnFigure }
+/** 学习者自己拨过的电路或光线。只有条件，读数由宿主重算。 */
+export type OwnFigure =
+  | { wiring: Wiring; volts: number; out: readonly number[]; closed: boolean }
+  | { from: Medium; to: Medium; angle: number }
 export interface PhysicsAction {
   type: 'physics'; id: string; model: string
   /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */

@@ -157,6 +157,27 @@ describe('宿主端', () => {
     expect(woken.at(-1)).not.toContain('Buoyancy=')
     expect((await call('/lab-art?key=../unknown')).status).toBe(404)
   })
+  it('插话时带上自己拨过的电路：宿主重算后告诉导师，讲稿不变；条件不对就只送问题', async () => {
+    const { call, teach, woken, store } = await host()
+    await call('/start', { ...start, topic: '串联电路' })
+    const steps = [{ say: '看这两个灯。', do: { type: 'circuit', id: 'two', wiring: 'series', volts: 6, ohms: [10, 10] } }]
+    await teach({ kind: 'lesson', title: '串联', steps })
+    const own = { wiring: 'series', volts: 6, out: [1], closed: true }
+    const question = (trial: unknown, more: object = {}) => call('/question', { sessionId: 'sess-1', text: '为什么会这样？', trial, ...more })
+    expect((await question({ at: 's1:0', own })).status).toBe(200)
+    expect(woken.at(-1)).toMatch(/为什么会这样？\n.*\ntwo \(circuit\): series, 6 V, bulb 1 0 A \(unscrewed\), bulb 2 0 A.*\n.*讲稿里的图没变/)
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    for (const trial of [{ at: 's1:0', own: { ...own, volts: 99 } }, { at: 's2:0', own }]) {
+      expect((await question(trial)).status).toBe(200)
+      expect(woken.at(-1)).toMatch(/为什么会这样？$/)
+    }
+    // 圈着这张图问就带上；圈的是别处，不拿它去顶。多写了读数也没用，只认条件
+    const circled = { spots: ['sb1'], words: '灯 2 · 0 A' }
+    await question({ at: 's1:0', own: { ...own, amps: 5 } }, { circled: { at: 's1:0', ...circled } })
+    expect(woken.at(-1)).toContain('bulb 1 0 A (unscrewed), bulb 2 0 A, battery 0 A')
+    await question({ at: 's1:0', own }, { circled: { at: 's1:1', ...circled } })
+    expect(woken.at(-1)).not.toContain('bulb 1')
+  })
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()
     expect(registry.getAll(agent as never)).toEqual([])
