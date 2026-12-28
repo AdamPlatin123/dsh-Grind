@@ -148,7 +148,7 @@ export const transport:Collection={
   tcpwindow:lab({
     cue:/滑动窗口(?:协议|流控)|TCP.{0,6}(?:丢包|重传|窗口|流量控制)|累计确认|快速重传|tcp.{0,10}(?:window|retransmi|flow control)|sliding window protocol/i,
     title:['TCP 滑动窗口与丢包重传','TCP sliding window and retransmission'],
-    why:['第 2 段丢了，收到了第 3、4 段，累计 ACK 能越过缺口吗？','Segment 2 is lost. Can the cumulative ACK skip ahead when 3 and 4 arrive?'],
+    why:['第 2 段丢了，收到了第 3、4 段，累计 ACK 能越过缺口吗？','Segment 2 is lost. Can ACK skip to segments 3 and 4?'],
     controls:[ctl('window','发送上限','Send cap',1,8,4,1,'MSS',true),ctl('loss','丢第几段，0 不丢','Lost segment, 0 for none',0,8,2,1,'',true),
       domain(ctl('bytes','每段字节','Segment size',1,1500,100,1,'B',true),1,65495)],
     compare:['window',1,4],duration:p=>windowTrace(p).length-1,inline:['ack','sent','dup','retry'],

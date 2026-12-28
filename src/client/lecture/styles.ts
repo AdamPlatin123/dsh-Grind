@@ -388,6 +388,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 
 @container dt2-wb (max-width: 560px) {
   .dt2-wb-sheet { padding: 24px 18px 52vh; }
+  .dt2-wb-table[data-style="table"]:has(th:nth-child(5)) :is(th, td) { padding-inline: clamp(3px, 1.1cqi, 6px); }
   .dt2-wb-end > .dt2-react { height: 128px; } .dt2-wb-burst { top: 76px; }
   .dt2-wb-dock { width: calc(100% - 16px); margin-bottom: 8px; padding: 12px; }
   .dt2-wb-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }

@@ -22,7 +22,7 @@ function reason(p:Params,t:number,zh:boolean){
 export const boredepth=lab({
   cue:/平底圆?孔|孔底.{0,15}(?:材料|底厚|板厚|在哪)|(?:圆孔|切除|钻孔|定深|板厚).{0,28}贯穿全部|贯穿全部.{0,12}(?:圆孔|板厚|切深|切除|剖面)|固定切深|(?:板厚|圆孔).{0,22}(?:剖面|剖开|切深|贯穿)|盲孔.{0,6}(?:通孔|贯穿孔)|孔深.{0,8}(?:板厚|底厚|剖面)|blind (?:hole|bore|cut)|through[- ]all (?:cuts?|holes?|bores?)|bore depth|flat[- ]bottom(?:ed)? hole/i,
   title:['固定切深与贯穿全部','Fixed bore depth and through-all cuts'],
-  why:['从上面看都是圆。加厚后，哪一个孔会长出底？','Both holes look circular from above. Which will gain a floor when the plates thicken?'],
+  why:['从上面看都是圆。加厚后，哪一个孔会长出底？','Which bore gains a floor as the plate thickens?'],
   controls:[
     {...ctl('thickness','改后板厚','Final thickness',4,24,16,.5,'mm'),crossing:p=>p.depth!},
     ctl('initial','原板厚','Original thickness',4,24,12,.5,'mm'),

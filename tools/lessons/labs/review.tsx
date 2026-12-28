@@ -3,7 +3,7 @@ declare const __LESSON_ART__: Record<string, string>
 if (typeof __LESSON_ART__ !== 'undefined') provideArt(__LESSON_ART__)
 
 /** 只挂真实的白板与播放器，讲稿来自 cases.ts。没有宿主、账号、网络请求或合成语音。 */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { setLocale } from '../../../src/client/text.js'
 import { SHARE_STYLES } from '../../../src/client/share/styles.js'
@@ -17,7 +17,12 @@ import { Line } from '../../../src/client/ui/words.js'
 import { TutorFace } from '../../../src/client/ui/tutor.js'
 import { verdictText } from '../../../src/model/lecture/guess.js'
 
-import { topics, lesson, subject } from './cases.js'
+import * as standard from './cases.js'
+import { engineering } from './engineering/index.js'
+
+declare const __ENGINEERING__: boolean
+const course=typeof __ENGINEERING__!=='undefined' && __ENGINEERING__?engineering():null
+const {topics,lesson,subject}=course??standard
 
 const options = new URLSearchParams(location.search)
 const zh = options.get('lang') !== 'en'
@@ -62,6 +67,13 @@ html, body, #root { height:100%; }
 .dt2-samples-bar span { font-size:15px; }
 .dt2-samples-bar strong { margin-right:0 }
 .dt2-samples:has(.dt2-lab[data-lesson=try]) .dt2-bound { display:none; }
+.dt2-samples-bar .dt2-problem { flex:none;white-space:nowrap;color:var(--dt2-accent-ink); }
+.dt2-samples-bar dialog { width:min(460px,calc(100vw - 36px));padding:22px 24px;border:1px solid var(--dt2-line);border-radius:16px;color:var(--dt2-text);background:var(--dt2-raised);font-weight:400;box-sizing:border-box; }
+.dt2-samples-bar dialog::backdrop { background:rgba(12,24,53,.32); }
+.dt2-samples-bar dialog p { margin:14px 0;line-height:1.8;font-size:16px }
+.dt2-samples-bar dialog form { display:flex;justify-content:flex-end; }
+.dt2-samples-bar dialog small { font-size:14px;color:var(--dt2-muted); }
+.dt2-samples-bar select { min-width:0; }
 @media(max-width:640px) {
   .dt2-samples-bar select { max-width:calc(100vw - 170px); padding-inline:0; font-size:15px }
   .dt2-samples-bar .dt2-btn {padding-inline:4px;min-width:28px;}
@@ -111,6 +123,9 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
 function App(){
   const [name,select] = useState(current)
   const [take,again] = useState(0)
+  const problem=course?.question(name,zh)
+  const dialog=useRef<HTMLDialogElement>(null)
+  const option=(k:string)=><option key={k} value={k}>{local(...topics[k]!)}</option>
   const reset=()=>{setBoardPrefs({trying:'ask'});again(x=>x+1)}
   useEffect(()=>{
     const choose = () => {select(current());reset()}
@@ -123,8 +138,17 @@ function App(){
     <header className="dt2-samples-bar">
       <strong><TutorFace size={34}/><span>{local(...subject)}</span></strong>
       <select aria-label={local('选择实验','Choose a demonstration')} value={name} onChange={e=>{location.hash=e.target.value}}>
-        {names.map(k=><option key={k} value={k}>{local(...topics[k]!)}</option>)}
+        {course?course.groups.map(g=><optgroup key={g.title[1]} label={local(...g.title)}>{g.keys.map(option)}</optgroup>):names.map(option)}
       </select>
+      {problem&&<>
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-problem" aria-haspopup="dialog"
+          onClick={()=>dialog.current?.showModal()}>{local('原题','Task')}</button>
+        <dialog ref={dialog} key={name} aria-label={local('原题','Problem')}>
+          <small>{local(...topics[name]!)}</small>
+          <p><Line text={problem}/></p>
+          <form method="dialog"><button className="dt2-btn dt2-btn-quiet">{local('回到课堂','Back to lesson')}</button></form>
+        </dialog>
+      </>}
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-shift" onClick={()=>change('lang',zh?'en':'zh')}>{zh?'EN':'中文'}</button>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-shift" aria-label={local('切换明暗','Theme')} onClick={()=>change('theme',document.body.hasAttribute('data-ds-dark-theme')?'light':'dark')}>◐</button>
       <button className="dt2-btn dt2-btn-quiet" type="button" aria-label={local('从头看','Restart')} onClick={reset}><Icon name="refresh" size={17}/></button>

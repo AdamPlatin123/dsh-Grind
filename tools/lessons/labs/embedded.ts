@@ -9,8 +9,7 @@ export const examples:Record<string,Example>={
     lecture:[
       ['橙线从第 2 拍的右边开始。请求先挂起，第 4 拍末才转入处理。第一拍处理指令用的是第 5 拍。','The orange line begins at the right edge of tick 2. The request waits until entry at the end of tick 4. The handler runs in tick 5.','end','first'],
       ['退回第 2 拍末。请求已经送到，主程序这条指令却还没完成。挂起让 CPU 记住这次请求。','Go back to the end of tick 2. The request has arrived while the main instruction is still running. The pending state remembers it.','request','pending'],
-      ['第 4 拍末指令结束。请求在等，又没有屏蔽，CPU 就在这条边线上转入处理程序。','At the end of tick 4 the instruction finishes. The request is pending and unmasked. The CPU enters the handler on this boundary.','accept','accept'],
-      ['往右走进第 5 拍，处理程序才开始占用 CPU。题目没给处理时长，还不能确定何时返回。','The handler runs in tick 5. We need its length to know when it returns.','first','first'],
+      ['第 4 拍末指令结束，CPU 响应。右边第 5 拍才执行处理程序。还要知道处理时长才能确定返回时间。','The CPU accepts at tick 4 end. Execution starts in tick 5. We still need the handler length to know when it returns.','accept','accept'],
       ['补上处理共占 3 拍。沿绿色一行数第 5、6、7 拍。第 7 拍末处理完毕，立即返回。','Set the handler length to three ticks. Count ticks 5, 6 and 7 in green. The handler finishes and returns at the end of tick 7.','return','return',{service:3}],
       ['蓝色一行从第 8 拍接着往前走。主程序执行的是原指令的下一条。','The blue row continues in tick 8. The main program executes the instruction following the one it finished.','resume','resume'],
       ['回到原题，改为屏蔽到第 8 拍末。第 4 拍末虽然是边界，屏蔽仍然有效，主程序继续，请求也还在等。','Return to the original case and mask the interrupt through tick 8. At the end of tick 4 the mask still holds. Main continues and the request remains pending.','boundary','mask',{service:0,unmask:8,next:8}],

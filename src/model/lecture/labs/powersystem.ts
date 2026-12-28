@@ -13,7 +13,7 @@ const mw=(key:string,zh:string,en:string,initial:number,upper=150)=>domain(ctl(k
 const gridbalance=lab({
   cue:/有功.{0,3}平衡|(?:机组|网损|联络线).{0,55}(?:出力|负荷|发电|应发|交换|机组)|负荷.{0,45}(?:机组|网损|应发|联络线)|active power balance|(?:power balance|generation).{0,32}(?:tie.line|grid losses|generators?)/i,
   title:['区域有功平衡','Active power balance'],
-  why:['联络线只给功率大小，能定出区内的发电功率吗？','Can a tie-line reading alone determine how much generation is needed?'],
+  why:['联络线只给功率大小，能定出区内的发电功率吗？','Does unsigned tie power fix the required generation?'],
   controls:[mw('first','1 号机','Unit 1',55),mw('demand','用电负荷','Demand',90),mw('loss','区内损耗','Area losses',3,15),
     mw('tie','联络线功率大小','Tie magnitude',8,30),pick('direction','联络线方向','Interchange',[['未说明','Unknown'],['外送','Export'],['受入','Import']]),
     mw('second','2 号机试调','Trial unit 2',38)],

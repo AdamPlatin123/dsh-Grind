@@ -56,7 +56,7 @@ export const models:Collection={
     inline:['value','first','freq'],
     title:['傅里叶变换与矩形脉冲','Fourier transform of a rectangular pulse'],
     cue:/傅里叶变换|矩形脉冲|时域[与和]频域|脉冲宽度与带宽|fourier transform|rectangular pulse|time and frequency domains/i,
-    why:['把一段恒定电压的持续时间减半，频谱中间那一瓣也会变窄吗？','If a voltage pulse lasts half as long, will its central spectral lobe become narrower?'],
+    why:['把一段恒定电压的持续时间减半，频谱中间那一瓣也会变窄吗？','Does a shorter pulse give a narrower main lobe?'],
     controls:[domain(ctl('width','脉冲宽度 T','Pulse width T',.2,4,1,.05,'s'),1e-6,1e5,'positive finite duration in seconds'),
       domain(ctl('height','脉冲电压','Amplitude',-3,3,1,.1,'V'),-1e6,1e6),
       pick('sides','频率范围','Frequency range',[['只看非负频率','Nonnegative'],['看左右两侧','Both signs']])],

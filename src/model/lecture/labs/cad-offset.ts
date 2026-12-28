@@ -18,7 +18,7 @@ function explain(p:Params,t:number,zh:boolean){
 export const holeoffset=lab({
   cue:/(?:尺寸驱动|板宽与|板宽控制|基准边与)孔位|孔位随(?:尺寸|板宽)(?:变化|改变)|孔心.{0,18}(?:基准|右边|左边|右距|左距|右侧|左侧|板宽)|(?:板宽|基准边|改宽).{0,32}孔心|孔位与基准|hole (?:offset|position)|hole cent(?:er|re).{0,32}(?:left|right|edge)/i,
   title:['孔位与基准边','Hole offset from a reference edge'],
-  why:['两个孔起初对齐。把板拉宽，它们还对得上吗？','Two holes line up. Will they still align when the plates widen?'],
+  why:['两个孔起初对齐。把板拉宽，它们还对得上吗？','Will aligned holes stay together as the plates widen?'],
   controls:[
     {...ctl('width','改后板宽','Final width',75,150,120,1,'mm'),crossing:alignment},
     ctl('initial','原板宽','Original width',75,150,80,1,'mm'),
