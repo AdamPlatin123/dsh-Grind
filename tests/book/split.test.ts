@@ -60,6 +60,21 @@ describe('认题', () => {
     expect(nos([P2023[0]!, rows('参考答案', '1．等五分钟再加更热。', '2．铁传热快。', '3．水往浓的那边走。')])[0]).toHaveLength(3)
   })
 
+  it('题卡给读屏软件的开头也停在答案前，跨页、只印了题号的也一样', () => {
+    const pages = [
+      rows('1. 求 2 + 3', '【答案】5', '解析：把两数相加。', '2. Find x.', 'x + 1 = 3'),
+      rows('Answer: 2', '3.', '【解析】见图。', '4. 求和', '第一项是 2', '第二项是 3', '第三项是 5'),
+    ]
+    const [paper] = splitExam(pages, '练习卷.pdf').papers
+    expect(paper!.questions.map(({ start }) => start)).toEqual(['1. 求 2 + 3', '2. Find x. x + 1 = 3', '3.', '4. 求和 第一项是 2 第二项是 3'])
+  })
+
+  it('分析题的提问和留给学生填的空格仍是题干，后面另印的答案不读', () => {
+    const pages = [rows('1.', '分析：哪个城市的用电量最高？', '请列出计算过程。', '2. 两数之和', '答案：______', '请写出单位。', '3. Find x.', 'Answer: ____', '【答案】5')]
+    const [paper] = splitExam(pages, '练习卷.pdf').papers
+    expect(paper!.questions.map(({ start }) => start)).toEqual(['1. 分析：哪个城市的用电量最高？ 请列出计算过程。', '2. 两数之和 答案：______ 请写出单位。', '3. Find x. Answer: ____'])
+  })
+
   it('课本不当成卷子；没认出题号就是一道都没有，不乱编', () => {
     expect(splitExam(PAGES, '热学小课本.pdf')!.likely).toBe(false)
     expect(splitExam(P2022, '热学 2022 期末.pdf')!.likely).toBe(true)

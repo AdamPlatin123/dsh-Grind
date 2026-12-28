@@ -294,6 +294,17 @@ function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (re
   return out.length > 0 ? out : [{ page: rows[at]!.page, x: 0, y: 0, w: 1, h: 1 }]
 }
 
+/** 读屏和整页回退用的题干。沿用剪图的答案标记，但保留题里的提问和留给学生填的空。 */
+function startOf(rows: readonly Row[], at: number, end: number): string {
+  const lines: string[] = []
+  for (const { text } of rows.slice(at, Math.min(end, at + 3))) {
+    const prompt = /^\s*分析\s*[:：].*[？?]\s*$/.test(text) || /^\s*(?:答案|answer)\s*[:：]\s*[_＿]+\s*$/i.test(text)
+    if (lines.length && INLINE.test(text) && !prompt) break
+    lines.push(text)
+  }
+  return lines.join(' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+}
+
 /** `extra`：导师指出来的、程序没认出来的几题从哪一行开始。`inkPages`：可选的每页非白墨迹框。 */
 export function splitExam(pages: readonly BookPage[], name: string, extra: readonly (readonly [page: number, line: number])[] = [], inkPages?: readonly (readonly InkBox[])[]): FoundExam {
   if (pages.length > MOST_PAGES) return { likely: false, papers: [] }
@@ -328,7 +339,7 @@ export function splitExam(pages: readonly BookPage[], name: string, extra: reado
         const end = ends.find((one) => one > at) ?? to
         return {
           no, at: [rows[at]!.page, rows[at]!.line], cuts: cutsOf(rows, at, end, inkPages), ...(marks === undefined ? {} : { marks }),
-          start: rows.slice(at, Math.min(end, at + 3)).map(({ text }) => text).join(' ').replace(/\s+/g, ' ').trim().slice(0, 60),
+          start: startOf(rows, at, end),
         }
       }),
     }
