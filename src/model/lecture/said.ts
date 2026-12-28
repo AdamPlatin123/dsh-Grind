@@ -4,7 +4,7 @@
  * 标点只停顿，不念出来。斜线念成话，表情不念。
  */
 import { struck } from '../text.js'
-import { readTex, UNITS } from './aloud.js'
+import { CAPPED, readTex, UNITS } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
@@ -60,7 +60,7 @@ function quiet(text: string, zh: boolean, code: boolean): string {
 /** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。 */
 function spokenOf(say: string, zh: boolean, formula = (read: string): string => read): string {
   const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
-  const spoken = written.replace(MATH, (_, tex: string) => ` ${formula(readTex(tex, zh))} `)
+  const spoken = written.replace(MATH, (_, tex: string) => ` ${formula(readTex(tex, zh))} `).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   const plain = spoken.replace(FACES, '')
   return quiet(zh ? slashless(plain) : plain, zh, CODE.test(say))

@@ -204,3 +204,21 @@ describe('圈字的时机', () => {
     expect(Math.abs(cueOf(mark('(1, 0)'), linesOf(said)) - said.indexOf('一逗号零'))).toBeLessThanOrEqual(5)
   })
 })
+
+describe('头上的记号', () => {
+  it.each([
+    ['样本均值 $\\bar X$ 是估计量。', '样本均值 X 拔是估计量。'],
+    ['$\\bar X^2$ 不是 $\\overline{X^2}$。', 'X 拔的平方不是 X 的平方，整体拔。'],
+    ['比例 $\\hat{p}$，参数 $\\hat\\theta_2$。', '比例 p 帽，参数 theta 帽 2。'],
+    ['记 $\\tilde\\theta$，再看 $\\dot x = 2$、$\\ddot x$。', '记 theta 波浪，再看 x 一点等于 2、x 两点。'],
+    // 导师直接打出来的
+    ['X̄ 是均值，ŷ 是预测值。', 'X 拔是均值，y 帽是预测值。'],
+    ['The mean $\\bar X$ and $\\hat p$.', 'The mean X bar and p hat.'],
+  ])('念出来：%s', (say, aloud) => { expect(aloudOf(say)).toBe(aloud) })
+
+  it.each([
+    ['线段 $\\overline{AB}$ 长 5。', '线段 A B 长 5。'],
+    ['向量 $\\vec a$。', '向量 a。'],
+    ['拼音 mā 和 ā。', '拼音 mā 和 ā。'],
+  ])('不用念的不多念：%s', (say, aloud) => { expect(aloudOf(say)).toBe(aloud) })
+})

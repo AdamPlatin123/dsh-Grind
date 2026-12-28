@@ -38,7 +38,15 @@ const BIG = new Set(['\\sum', '\\prod', '\\int', '\\iint', '\\oint', '\\lim'])
 export const UNITS: Readonly<Record<string, string>> = { 'm/s': '米每秒', 'm/s^2': '米每二次方秒', 'km/h': '千米每小时', kg: '千克', km: '千米', cm: '厘米', mm: '毫米', nm: '纳米', mol: '摩尔' }
 const DOTS = new Set(['\\cdots', '\\ldots', '\\dots', '\\vdots', '\\ddots', '…'])
 /** 只改样子、不改意思的包装，念里面的就行。 */
-const WRAPPERS = /^\\(vec|mathbf|boldsymbol|bm|hat|widehat|overline|underline|tilde|dot|ddot|overrightarrow|boxed|cancel|mathbb|mathcal|mathit|mathsf|mathtt|underbrace|overbrace|bar)$/
+const WRAPPERS = /^\\(vec|mathbf|boldsymbol|bm|underline|overrightarrow|boxed|cancel|mathbb|mathcal|mathit|mathsf|mathtt|underbrace|overbrace)$/
+/** 头上的记号。不念出来，样本均值 X̄ 就成了 X。 */
+const CAPS: Readonly<Record<string, Pair>> = {
+  '\\bar': ['拔', 'bar'], '\\overline': ['拔', 'bar'], '\\hat': ['帽', 'hat'], '\\widehat': ['帽', 'hat'], '\\tilde': ['波浪', 'tilde'], '\\widetilde': ['波浪', 'tilde'],
+  '\\dot': ['一点', 'dot'], '\\ddot': ['两点', 'double dot'],
+}
+/** 直接打出来的 X̄、ŷ。拼音的 ā 是另外的字，不算。 */
+const DRAWN: Readonly<Record<string, string>> = { '\u0302': '\\hat', '\u0303': '\\tilde', '\u0304': '\\bar', '\u0305': '\\bar', '\u0307': '\\dot', '\u0308': '\\ddot' }
+export const CAPPED = /(?<![a-zA-Z])(?:[a-zA-Zα-ωΑ-Ω][\u0302-\u0305\u0307\u0308]|[ŷŶȳȲẑẐẋẊẍẌẏẎ])/g
 const OPENERS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '\\{': '\\}', '|': '|', '\\|': '\\|', '\\lvert': '\\rvert', '\\lVert': '\\rVert', '\\langle': '\\rangle', '\\lfloor': '\\rfloor', '\\lceil': '\\rceil' }
 
 const TOKEN = /\\(?:text|textbf|textrm|mathrm|operatorname)\*?\s*\{[^{}]*\}|\\[a-zA-Z]+|\\[^a-zA-Z]|\d+(?:\.\d+)?|\S/gu
@@ -113,6 +121,7 @@ class Reader {
     if (BIG.has(token)) return this.big(token)
     if (GREEK.test(token)) return { kind: 'var', say: token.slice(1) }
     if (WRAPPERS.test(token)) return { kind: 'var', ...this.wrap(this.group()) }
+    if (token in CAPS) return this.capped(this.say(CAPS[token]!))
     if (/^\\[dtc]?frac$/.test(token)) return this.fraction()
     if (token === '\\sqrt') return this.root()
     if (token === '\\begin') return this.table()
@@ -124,6 +133,15 @@ class Reader {
   }
 
   wrap(items: readonly Item[]): { say: string; items: readonly Item[] } { return { say: this.compose(items), items } }
+
+  /** `\\bar X` →「X 拔」。盖着一整个式子的，说一声「整体」；盖着几个字母的多半是线段 AB、三位数 abc，不念。 */
+  capped(cap: string): Item {
+    const items = this.group()
+    const { say } = this.wrap(items)
+    const whole = mixed(items) || / 的/.test(say)
+    if (say === '' || (items.length > 1 && !whole)) return { kind: 'var', say, items }
+    return { kind: 'var', say: !whole ? `${say} ${cap}` : this.zh ? `${say}，整体${cap}，` : `${say}, all under a ${cap},` }
+  }
 
   enclosed(open: string): Item {
     const close = OPENERS[open]!
@@ -295,6 +313,7 @@ const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s*([�
 
 /** 一条公式念出来是什么。`tex` 不带 $。 */
 export function readTex(tex: string, zh: boolean): string {
-  const reader = new Reader(tex.match(TOKEN) ?? [], zh ? 0 : 1)
+  const written = tex.replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
+  const reader = new Reader(written.match(TOKEN) ?? [], zh ? 0 : 1)
   return reader.compose(reader.list(() => false)).replace(/[，,；;]$/, '')
 }
