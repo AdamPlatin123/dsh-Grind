@@ -34,7 +34,8 @@ const gapsOf = ({ h, runs }: PageLine, tall: number): number => {
 
 /* ------------------------------------------------------------- 图注 */
 
-const EN_CAPTION = /^\s*(extended data |supplementary |supp\. ?)?(fig(?:ure)?\.?|table|tab\.)\s*([A-Z])?[.\-–]?(\d{1,3}(?:[.\-–]\d{1,3})?|[IVX]{1,5}(?![a-z]))\s*(.*)$/i
+// 「TABLE II」整个是罗马数字，第一个 I 不当成附录的字母
+const EN_CAPTION = /^\s*(extended data |supplementary |supp\. ?)?(fig(?:ure)?\.?|table|tab\.)\s*((?![IVX]{2})[A-Z])?[.\-–]?(\d{1,3}(?:[.\-–]\d{1,3})?|[IVX]{1,5}(?![a-z]))\s*(.*)$/i
 const ZH_CAPTION = /^\s*(附)?([图表])\s*([A-Z])?[.\-–]?(\d{1,3}(?:[.\-–—]\d{1,3})?)\s*(.*)$/
 /** 正文里也会用「图 3 所示」开头。 */
 const SAYS = /^(?:所示|中[^国文]|给出|展示|显示|列出|可[以知见]|是|为[^什]|表示|说明|反映|描述|比较了|的|和|与|及|以及|、|，|,|。|）|\)|了|则|对应)/
