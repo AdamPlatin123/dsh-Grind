@@ -25,6 +25,8 @@ export const branches = {
   engineering: {
     structures: 'simplebeam',
     signals: 'aliaspair tonefilter',
+    cad: 'holeoffset boredepth',
+    embedded: 'gpio pwm',
   },
   mathematics: {
     algebra: 'dihedral cosets residues quintic characters spinors',

@@ -1,5 +1,7 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  pwm: /中心对齐|上下计数|双向计数|向下计数|低电平有效|小于等于|center.aligned|down.count|active.low|phase.correct PWM/i,
+  gpio: /开漏|开集|高阻态|open[- ]drain|tri[- ]state/i,
   aliaspair: /图像采样|降采样滤波|抗混叠滤波|调查抽样|统计抽样|采样保持电路|图形学|anti-alias(?:ing)? filter|image sampling/i,
   tonefilter: /非理想|高通|带通|RC\s*低通|巴特沃斯|切比雪夫|相位延迟|butterworth|non[- ]ideal|RC filter|phase delay/i,
   simplebeam: /悬臂|均布|分布荷载|分布载荷|三角形荷载|力偶|斜向载荷|(?:三|3)个?集中力|计入自重|考虑自重|cantilever|distributed (?:load|force)|applied (?:couple|moment)|three point loads/i,
