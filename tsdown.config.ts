@@ -57,6 +57,21 @@ const onlyFaces = {
   load: (id: string) => (/\/ui\/art\/(?!(?:tutor-(?:calm|talk|think)|(?:react|thing)-\w+)\.webp)[\w-]+\.webp$/.test(id) ? { code: "export default ''", moduleType: 'js' as const } : null),
 }
 
+/**
+ * pdf.js 一加载就去找 `@napi-rs/canvas`，那是一块编译好的画图程序。我们只取字和现成的图，用不着。
+ * 可是别的插件要是装了它（依赖 pdfjs-dist 4 的都会带上），就会被读书的线程加载进来；线程读完就关，
+ * 在 Windows 上会让整个 DSH 跟着崩掉。所以打包时去掉，不去找。
+ */
+const noCanvas = {
+  name: 'no-native-canvas',
+  transform(code: string, id: string): string | undefined {
+    if (!/pdfjs-dist[\\/]legacy[\\/]build[\\/]pdf\.mjs$/.test(id)) return undefined
+    const call = 'require("@napi-rs/canvas")'
+    if (!code.includes(call)) throw new Error('pdf.js 换了写法：看看它怎么加载 @napi-rs/canvas，再改这里')
+    return code.replaceAll(call, 'undefined')
+  },
+}
+
 export default defineConfig([
   {
     entry: { client: 'src/client/index.tsx' },
@@ -105,6 +120,7 @@ export default defineConfig([
   // 读 PDF 的线程，由 `host/book/read.ts` 打开。取文字，也拿扫描页上的图；`wasm` 里是解黑白扫描件和 JPEG 2000 用的。
   {
     entry: { 'book-reader': 'src/host/book/reader.ts' },
+    plugins: [noCanvas],
     outDir: 'lib',
     format: 'esm',
     platform: 'node',

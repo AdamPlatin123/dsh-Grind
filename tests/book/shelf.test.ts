@@ -1,5 +1,5 @@
 /** 书架：放进来、认格式、画页，和界面用的接口。Word、PPT 的转换和画图由假的 Office 顶着；真的那套在 `tools/e2e/book-walk.mjs` 里走。 */
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -198,6 +198,10 @@ describe.skipIf(!process.env.CI && !existsSync(fileURLToPath(READER)))('真的�
     expect(page!.lines[0]!.runs[0]![0]).toBeCloseTo(0.1, 2)
     await expect(books.add(Buffer.from('%PDF-1.7 不是真的'), 'bad.pdf')).rejects.toMatchObject({ code: 'broken' })
   }, 30_000)
+
+  it('不去加载别的插件带来的画图程序：线程一关，Windows 上整个 DSH 会跟着崩', () => {
+    expect(readFileSync(fileURLToPath(READER), 'utf8')).not.toMatch(/\(\s*["'`]@napi-rs\/canvas["'`]\s*\)/)
+  })
 
   it('我们自己没弄对的，不说是文件坏了', async () => {
     // 字表的路径少了结尾的 `/`，pdf.js 不肯收：以前 Windows 上每一份都卡在这里
