@@ -4,7 +4,7 @@
  * 字幕上写的是公式，配音要念的是话，这里从前一个得出后一个。不认得的记号跳过不念，不会报错，也不会把反斜杠念出来。
  * 纯函数，不依赖 KaTeX、React 和宿主。
  */
-type Kind = 'num' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
+type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
 interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[] }
 
 /** 每个记号 [中文, 英文]。 */
@@ -35,7 +35,7 @@ const GREEK = /^\\(alpha|beta|[gG]amma|delta|epsilon|zeta|eta|[tT]heta|iota|kapp
 const FUNCTIONS: Readonly<Record<string, string>> = { '\\sin': 'sine', '\\cos': 'cosine', '\\tan': 'tangent', '\\cot': 'cotangent', '\\sec': 'secant', '\\csc': 'cosecant', '\\arcsin': 'arc sine', '\\arccos': 'arc cosine', '\\arctan': 'arc tangent', '\\ln': 'ln', '\\lg': 'lg', '\\log': 'log', '\\exp': 'exp', '\\det': 'det', '\\max': 'max', '\\min': 'min', '\\dim': 'dim', '\\gcd': 'gcd' }
 const BIG = new Set(['\\sum', '\\prod', '\\int', '\\iint', '\\oint', '\\lim'])
 /** 中文配音会把 kg 念成「k g」，常见的写成话。 */
-const UNITS: Readonly<Record<string, string>> = { 'm/s': '米每秒', 'm/s^2': '米每二次方秒', 'km/h': '千米每小时', kg: '千克', km: '千米', cm: '厘米', mm: '毫米', nm: '纳米', mol: '摩尔' }
+export const UNITS: Readonly<Record<string, string>> = { 'm/s': '米每秒', 'm/s^2': '米每二次方秒', 'km/h': '千米每小时', kg: '千克', km: '千米', cm: '厘米', mm: '毫米', nm: '纳米', mol: '摩尔' }
 const DOTS = new Set(['\\cdots', '\\ldots', '\\dots', '\\vdots', '\\ddots', '…'])
 /** 只改样子、不改意思的包装，念里面的就行。 */
 const WRAPPERS = /^\\(vec|mathbf|boldsymbol|bm|hat|widehat|overline|underline|tilde|dot|ddot|overrightarrow|boxed|cancel|mathbb|mathcal|mathit|mathsf|mathtt|underbrace|overbrace|bar)$/
@@ -58,10 +58,20 @@ class Reader {
   list(stop: (token: string) => boolean): Item[] {
     const out: Item[] = []
     for (let token = this.peek(); token !== undefined && !stop(token); token = this.peek()) {
-      const base = this.atom()
+      const base = this.ratio() ?? this.atom()
       if (base) out.push(this.scripts(base))
     }
     return out
+  }
+
+  /** 写成一行的分数：`3/2` →「2 分之 3」。前后还连着别的（`x^3/2`、`1/2x`、`1/2/3`），说不准分母到哪，照旧念「除以」。 */
+  ratio(): Item | undefined {
+    const [before, top, slash, bottom, after] = [-1, 0, 1, 2, 3].map((i) => this.tokens[this.#at + i])
+    if (!this.zh || slash !== '/' || !/^\d+$/.test(top!) || !/^\d+$/.test(bottom ?? '') || /^(\/|÷|\\div)$/.test(before ?? '')) return undefined
+    const ends = after === undefined || /^([)\]},，;&=]|\\\\)$/.test(after) || after in SIGNS || after in RELATIONS || (after in OPERATORS && !/^(\/|÷|\\div)$/.test(after)) || (isSkipped(after) && after !== '{')
+    if (!ends) return undefined
+    this.#at += 3
+    return { kind: 'ratio', say: `${bottom} 分之 ${top}`, items: [{ kind: 'num', say: top! }, { kind: 'op', say: '除以' }, { kind: 'num', say: bottom! }] }
   }
 
   /** `{…}` 里的，或者单独一个记号。 */
@@ -256,7 +266,7 @@ class Reader {
 }
 
 /** 里面有加减、等号这些，单念会和外面混在一起。 */
-const mixed = (items: readonly Item[]): boolean => items.some(({ kind }, i) => kind === 'op' || kind === 'rel' || kind === 'big' || (kind === 'sign' && i > 0 && items[i - 1]!.kind !== 'comma'))
+const mixed = (items: readonly Item[]): boolean => items.some(({ kind }, i) => kind === 'op' || kind === 'ratio' || kind === 'rel' || kind === 'big' || (kind === 'sign' && i > 0 && items[i - 1]!.kind !== 'comma'))
 /** 单独一个数、一个字母（可以带负号）。 */
 const simple = (items: readonly Item[]): boolean => (items[0]?.kind === 'sign' ? items.length === 2 : items.length <= 1) && !items.some((one) => mixed(one.items ?? []))
 /** `f(x)`、`f'(x)`：括号里的是自变量。 */

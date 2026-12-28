@@ -1,9 +1,9 @@
 /**
  * 导师说的一句话有两个样子：字幕上看的，和耳朵听的。
  * 导师写 `$u = (1, 0)$`，字幕照这样排，配音念「u 等于 1，0」。以前的课里式子是用汉字说的，字幕换成记号，配音照念原话。
- * 标点只停顿，不念出来。
+ * 标点只停顿，不念出来。斜线念成话，表情不念。
  */
-import { readTex } from './aloud.js'
+import { readTex, UNITS } from './aloud.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
 
@@ -21,6 +21,29 @@ const NUMBER = '零〇一二两三四五六七八九十百千万点半\\da-zA-Z'
 /** 以前的课里坐标写成「一逗号零」：两头都是数才算，真在说标点的不动。 */
 const SPELLED = new RegExp(`(?<=[${NUMBER}])\\s*逗号\\s*(?=[正负${NUMBER}])`, 'g')
 
+/** 表情交给语音，会念成「表情符号，困惑」。算式里的 ➕➖➗ 和 ©、♀ 这些字留着。 */
+const FACES = /(?![➕➖➗])(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f|[☹☺])[\p{Emoji_Modifier}\ufe0f\u200d]*|[\p{Emoji_Modifier}\u200d\ufe0f\u20e3]/gu
+const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text)
+
+const LETTER = '[dΔ]?[a-zA-Zα-ωΑ-Ω]'
+const BETWEEN = new RegExp(`(?<=(?<![a-zA-Z])${LETTER}|\\d|\\))\\s*/\\s*(?=${LETTER}(?![a-zA-Z])|\\d|\\()`, 'g')
+/** 没包进 $…$ 的斜线。交给语音，有的念「斜杠」，有的念成「拾」：「3/2」成了「三拾二」。 */
+const slashless = (text: string): string => text.replace(/／/g, '/')
+  .replace(/(?<![\d/])(\d{4})\/(\d{1,2})\/(\d{1,2})(?![\d/])/g, '$1 年 $2 月 $3 日')
+  .replace(/(?<![a-zA-Z/])(km\/h|m\/s)(\^2|²)?(?![a-zA-Z/])/g, (all, unit: string, square?: string) => UNITS[square ? `${unit}^2` : unit] ?? all)
+  // 「第 3/5 题」不是分数
+  .replace(/(第\s*\d+)\s*\/\s*(?=\d)/g, '$1，')
+  .replace(/(?<![\w).]\s*)[-−](?=\d+\s*\/\s*\d)/g, '负 ')
+  .replace(/(?<![\d./]|\/\s)(\d+)\s*\/\s*(\d+)(?![\d/]|\.\d|\s*\/)/g, '$2 分之 $1')
+  // 「5 元/斤」「8.31 J/K」
+  .replace(/(?<=\d\s*(?:千米|公里|厘米|毫米|千克|公斤|毫升|[\u3400-\u9fff]))\/(?=(?!第)[\u3400-\u9fff])/g, '每')
+  .replace(/(?<=\d\s+[a-zA-Zμ]{1,4}|\d[a-zA-Zμ]{2,4})\/(?=[a-zA-Z]{1,3}(?![a-zA-Z]))/g, ' 每 ')
+  // 「a/b」「V/R」是除，这几个固定的写法不是
+  .replace(/(?<![a-zA-Z])(?:I\/O|N\/A|A\/B(?=\s*(?:测|实验|test)))(?![a-zA-Z])/g, (all) => all.replace('/', ' '))
+  .replace(BETWEEN, ' 除以 ')
+  .replace(/(?<=[a-zA-Z])\/+(?=[a-zA-Z])/g, ' ').replace(/\s*\/+\s*/g, '，')
+  .replace(/(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '')
+
 /** 标点不交给语音去猜：引号去掉，括号、破折号、省略号换成停一下。代码里的括号留着。 */
 function quiet(text: string, zh: boolean, code: boolean): string {
   const rest = zh ? '，' : ', '
@@ -29,7 +52,7 @@ function quiet(text: string, zh: boolean, code: boolean): string {
   out = out.replace(/([，、。！？；：,.!?;:])(?:\s*[，,])+(?=\s|[^\d\s]|$)/g, '$1').replace(/\s*[，,]\s*(?=[，、。！？；：,.!?;:])/g, '').replace(/^[\s，,]+/, '')
   if (!/[，,]\s*$/.test(text)) out = out.replace(/[，,]\s*$/, '')
   // 整句只有标点的，留着原样，免得交出去一句空话
-  return /[\p{L}\p{N}]/u.test(out) ? out.replace(/ {2,}/g, ' ').trim() : text
+  return hasWords(out) ? out.replace(/ {2,}/g, ' ').trim() : text
 }
 
 /** 念出来是什么。 */
@@ -37,7 +60,8 @@ export function aloudOf(say: string, zh = isChinese(say)): string {
   const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
   const spoken = written.replace(MATH, (_, tex: string) => ` ${readTex(tex, zh)} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
-  return quiet(spoken, zh, CODE.test(say))
+  const plain = spoken.replace(FACES, '')
+  return quiet(zh ? slashless(plain) : plain, zh, CODE.test(say))
 }
 
 /** 字幕上怎么写。里面有代码的不动。 */
@@ -51,6 +75,12 @@ export function linesOf(say: string): Sentence[] {
   const safe = say.replace(MATH, (all) => { kept.push(all); return String.fromCharCode(0xe000 + kept.length - 1) })
   return sentencesOf(safe).map((piece) => piece.replace(/[\ue000-\uf8ff]/g, (ch) => kept[ch.charCodeAt(0) - 0xe000] ?? ''))
     .map((piece) => ({ text: shownOf(piece, zh), aloud: aloudOf(piece, zh) }))
+    // 单独一个表情、一串标点不算一句：光念它有的声音不出声，会被当成坏了。字幕上跟着前一句
+    .reduce<Sentence[]>((lines, line) => {
+      const last = lines.at(-1)
+      if (hasWords(line.aloud)) return [...lines, line]
+      return last ? [...lines.slice(0, -1), { ...last, text: `${last.text}${line.text}` }] : lines
+    }, [])
 }
 
 /** 模型在 JSON 里少写一个反斜杠，`\\times` 就成了制表符加 imes。说的话里不会有这些字符，还原回去。 */
