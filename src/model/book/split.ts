@@ -262,17 +262,22 @@ function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (re
     const below = next && next.page === page && next.col === col ? next.y - 0.004 : undefined
     const low = below ?? 0.95
     const region = regionOf(rows, page, col)
-    const drawn = (ink[page - 1] ?? []).filter(([x0, y0, x1, y1]) => (x0 + x1) / 2 >= region.from && (x0 + x1) / 2 <= region.to && y0 >= top - 0.01 && y1 <= (below === undefined ? 0.93 : below + 0.004))
-    const left = Math.max(0, Math.min(box.from, ...drawn.map(([x0]) => x0)))
-    const right = Math.min(1, Math.max(box.to, ...drawn.map(([, , x1]) => x1)))
+    const pageInk = ink[page - 1] ?? []
+    const drawn = pageInk.filter(([x0, y0, x1, y1]) => (x0 + x1) / 2 >= region.from && (x0 + x1) / 2 <= region.to && y0 >= top - 0.01 && y0 < (below === undefined ? 0.915 : below - 0.005) && (below !== undefined || y1 <= 0.93))
+    // 有整页图时按本题文字自身边界起步，避免窄题被拉成整栏宽；未渲染的页仍沿用栏宽
+    const baseLeft = pageInk.length > 0 ? Math.min(...own.map(({ x }) => x)) - 0.015 : box.from
+    const baseRight = pageInk.length > 0 ? Math.max(...own.map(({ right }) => right)) + 0.015 : box.to
+    const left = Math.max(0, Math.min(baseLeft, ...drawn.map(([x0]) => x0)))
+    const right = Math.min(1, Math.max(baseRight, ...drawn.map(([, , x1]) => x1)))
     const foot = Math.max(words, ...drawn.map(([, , , y1]) => Math.min(y1, low)))
     out.push({ page, x: round(left), y: round(top), w: round(right - left), h: round(foot - top), ...(low - foot > 0.02 ? { low: round(low) } : {}) })
   }
-  // 题在页尾，配图印到了下一页最上面：下一页第一行字上面的图算这一题的
+  // 题在页尾，配图印到了下一页最上面：下一页第一行字上面的图算这一题的，若连通块粘到下一行字则截断到其上方
   const page = (rows[last - 1]?.page ?? 0) + 1
   const first = rows.find((row) => row.page === page)
   if (answer < 0 && (end >= rows.length || rows[end] === first)) {
-    const spilled = (ink[page - 1] ?? []).filter(([, y0, , y1]) => y0 < (first ? first.y - 0.013 : 0.915) && y1 <= (first?.y ?? 0.93))
+    const cap = first ? first.y - 0.008 : 0.915
+    const spilled = (ink[page - 1] ?? []).filter(([, y0]) => y0 < cap - 0.005).map(([x0, y0, x1, y1]): InkBox => [x0, y0, x1, Math.min(y1, cap)])
     if (spilled.length > 0) {
       const [x0, y0, x1, y1] = [Math.min(...spilled.map((one) => one[0])), Math.min(...spilled.map((one) => one[1])), Math.max(...spilled.map((one) => one[2])), Math.max(...spilled.map((one) => one[3]))]
       out.push({ page, x: round(x0), y: round(y0), w: round(x1 - x0), h: round(y1 - y0) })

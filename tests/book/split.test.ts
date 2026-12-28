@@ -200,6 +200,36 @@ describe('认题', () => {
       expect(await inkPagesOf(join(dir, 'none'), pages)).toBeUndefined()
     } finally { await rm(dir, { recursive: true, force: true }) }
   })
+
+  it('墨迹块与下一行字粘连时截断到其上方，不整块丢弃；窄题不拉成整栏宽', () => {
+    const p1 = sheet(
+      { y: 0.12, h: 0.02, runs: [[0.10, 0.25, '1. Short narrow question']] },
+      { y: 0.30, h: 0.02, runs: [[0.10, 0.70, '2. Wide question occupying the full column width']] },
+      { y: 0.55, h: 0.02, runs: [[0.10, 0.40, '3. Question whose diagram merges down']] },
+      { y: 0.80, h: 0.02, runs: [[0.10, 0.40, '4. Question spilling across pages']] },
+    )
+    const p2 = sheet(
+      { y: 0.60, h: 0.02, runs: [[0.10, 0.40, '5. Next question below spilled image']] },
+    )
+    const ink = [
+      [
+        [0.10, 0.12, 0.35, 0.14],
+        [0.10, 0.30, 0.80, 0.32],
+        [0.10, 0.58, 0.78, 0.83],
+      ],
+      [
+        [0.12, 0.04, 0.84, 0.63],
+      ],
+    ] as const
+    const [q1, , q3, q4] = splitExam([p1, p2], '2025 期末试卷.pdf', [], ink).papers[0]!.questions
+    // q1 窄题按自身宽度收紧，不跟 q2 拉到 0.80
+    expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeLessThan(0.45)
+    // q3 同页墨迹与 q4 标题粘连，截断到 q4 上方（0.80 - 0.004）
+    expect(q3!.cuts[0]!.y + q3!.cuts[0]!.h).toBeCloseTo(0.796, 3)
+    // q4 跨页墨迹与 p2 首行粘连，截断到 0.60 - 0.008 = 0.592，而非整块丢弃
+    expect(q4!.cuts).toHaveLength(2)
+    expect(q4!.cuts[1]).toMatchObject({ page: 2, x: 0.12, y: 0.04, w: 0.72, h: 0.552 })
+  })
 })
 
 describe('数次数', () => {
