@@ -108,10 +108,12 @@ export interface UnitsProps {
   readonly dayName: (day: number) => string
   /** 刚加上的那几节。 */
   readonly added: ReadonlySet<string>
+  /** 是在「学细一点」里加好的，问的那块可以收起来了。 */
+  readonly grown: boolean
   readonly onOpen: (id: string) => void
 }
 
-export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, onOpen }: UnitsProps): ReactNode {
+export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, grown, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
   const units = unitsOf(lessons)
@@ -170,7 +172,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
                   <div><p>{copy.unit(u + 1)}</p><h2>{name}</h2></div>
                   <div className="dt2-unit-side"><small>{facts(unit)}</small><MoreButton unit={name} /></div>
                 </header>
-                <MoreHere unit={name} added={added.size > 0} />
+                <MoreHere unit={name} added={grown} />
               </>
             )}
             {list ? <ul className="dt2-unit-list">{unit.lessons.map(line)}</ul> : (

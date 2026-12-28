@@ -86,6 +86,11 @@ const zh = {
     endAsk: (want: string) => `我想多学一点：${want}。请加在现在的路线后面，原来的都不动。`,
     send: '加课', busy: '导师正在写新加的课，原来的不动。一般一两分钟。', none: '导师停下了，这次没加上。原因一般写在对话里，也可以再说一次。', added: '新加的',
   },
+  changed: {
+    line: (parts: readonly string[]) => `和刚才比：${parts.join('，')}。`,
+    gone: (names: readonly string[], rest: number) => `少了${names.map((name) => `「${name}」`).join('')}${rest > 0 ? `等 ${names.length + rest} 节` : ''}`,
+    added: (count: number) => `多了 ${count} 节`, moved: (count: number) => `${count} 节换了日子`, all: '看全', fold: '收起',
+  },
   again: {
     button: '重讲这一节', anew: '再重讲一遍', title: '从头再讲一遍，想怎么听？', close: '收起', dated: '这一节是按以前的讲法讲的，现在的讲法改过了。', hint: '要用掉差不多一节课的额度。以前那一遍、小测和笔记都留着，随时能回看。',
     plain: '再讲一遍', plainNew: '用现在的讲法再讲一遍', ways: ['慢一点，多铺垫几步', '换个例子讲', '多让我自己动手试'], own: '或者自己说：比如「第 2 个知识点没听懂」', send: '重讲',
@@ -183,6 +188,11 @@ const en: CourseCopy = {
     endTitle: 'Want to learn more?', endHint: 'Add as much as you like, as often as you like. Only the new lessons are written; the rest stays.', endWays: ['Go further into the subject', 'How to use it for real', 'Cover what was left out'], endOwn: 'Or say it yourself: “add two more units”',
     endAsk: (want) => `I want to learn more: ${want}. Add it behind the route as it is now and leave everything else unchanged.`,
     send: 'Add lessons', busy: 'Your tutor is writing the new lessons; the rest stays. Usually a minute or two.', none: 'The tutor stopped and nothing was added. The chat usually says why. You can ask again.', added: 'New',
+  },
+  changed: {
+    line: (parts) => `Compared with before: ${parts.join(', ')}.`,
+    gone: (names, rest) => `${names.map((name) => `“${name}”`).join(', ')}${rest > 0 ? ` and ${rest} more` : ''} removed`,
+    added: (count) => `${count} added`, moved: (count) => `${count} moved to another day`, all: 'Show all', fold: 'Show less',
   },
   again: {
     button: 'Teach this again', anew: 'Teach it once more', title: 'Teach it again from the start. How would you like it?', close: 'Close', dated: 'This lesson was taught the old way; the teaching has changed since. ', hint: 'It uses about as much as one lesson. The earlier one, the quiz and your notes all stay, and you can look back at any time.',

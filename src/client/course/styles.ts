@@ -69,6 +69,7 @@ export const COURSE_STYLES = `
 @container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }
 .dt2-route-note b { display: block; margin-bottom: 4px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-course .dt2-route-changed { margin: 0; padding: 0 16px; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-route-changed > .dt2-btn-link { margin-left: 6px; font-size: 13px; }
 .dt2-schedule { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--dt2-faint); border-radius: 18px; font-size: 14px; line-height: 1.6; }
 .dt2-schedule p { margin: 0; }
 .dt2-schedule summary { cursor: pointer; color: var(--dt2-accent-ink); }
