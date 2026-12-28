@@ -100,12 +100,20 @@ The interface is available in English and Chinese.
 
 You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left.
 
+1. In DSH, open the plugins page from the left sidebar and choose to add a plugin.
+2. Enter `dsh-grind` and install. All lowercase, with no `@` or username in front. This step needs a connection.
+3. Enable it. A learning entry shows up in the sidebar after a few seconds.
+
+<details>
+<summary>If installing by name doesn't work, use the downloaded package</summary>
+
 1. Download `dsh-grind-0.3.2.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
-3. In DSH, open the plugins page from the left sidebar, choose to add a plugin, paste the path and install. This step needs a connection.
-4. Enable it. A learning entry shows up in the sidebar after a few seconds.
+3. Paste the path into the same box, install and enable it.
+
+</details>
 
 The home page has a one-minute sample lesson. It was written in advance and doesn't call a model, so it costs nothing to try.
 
