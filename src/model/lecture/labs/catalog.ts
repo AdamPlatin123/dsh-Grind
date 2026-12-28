@@ -43,6 +43,7 @@ import { models as learners } from './learners.js'
 import { models as learning } from './learning.js'
 import { models as limits } from './limits.js'
 import { models as logic } from './logic.js'
+import { models as machines } from './machines.js'
 import { models as math } from './math.js'
 import { models as mechanics } from './mechanics.js'
 import { models as memory } from './memory.js'
@@ -72,4 +73,4 @@ import { models as topology } from './topology.js'
 import { models as transactions } from './transactions.js'
 import { models as varieties } from './varieties.js'
 import { models as waveflow } from './waveflow.js'
-export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }
+export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...machines, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }

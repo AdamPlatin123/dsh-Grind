@@ -1,5 +1,8 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  threephase: /绕组|旋转磁场|三相.{0,15}电机|中性线|rotating magnetic|winding|neutral current/i,
+  neutralwire: /绕组正轴|旋转磁场|基波磁场|电角.{0,12}机械角|rotating magnetic|三角形接法|三角形连接|星形三线|delta.connected|three.wire system/i,
+  rotatingfield: /单相电机|直流电机|single.phase motor|DC motor/i,
   pwm: /中心对齐|上下计数|双向计数|向下计数|低电平有效|小于等于|center.aligned|down.count|active.low|phase.correct PWM/i,
   gpio: /开漏|开集|高阻态|open[- ]drain|tri[- ]state/i,
   aliaspair: /图像采样|降采样滤波|抗混叠滤波|调查抽样|统计抽样|采样保持电路|图形学|anti-alias(?:ing)? filter|image sampling/i,
