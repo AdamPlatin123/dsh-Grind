@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ANSWER, LESSON } from './lesson.js'
 import { createShareHandler, pageOf, SHARE_PREFIX, sharedOf } from '../../src/host/lecture/share.js'
-import type { LectureView, Picture, Segment, SharedLesson } from '../../src/model/lecture/types.js'
+import type { LectureView, Picture, Segment, SharedLesson, Step } from '../../src/model/lecture/types.js'
 import { providePictures, resetPicturesForTests } from '../../src/client/lecture/pictures.js'
 import { fileName, ShareButton } from '../../src/client/lecture/share.js'
 import { Stage } from '../../src/client/lecture/views/stage.js'
@@ -40,6 +40,25 @@ describe('宿主端拼文件', () => {
     expect(lesson.pictures).toEqual({ [PICK]: photo })
     const text = JSON.stringify(lesson)
     for (const own of ['我猜的', '潮汐', '初中生', 'sess-secret', '写坏的一段', 'seg-1', at]) expect(text).not.toContain(own)
+  })
+  it('只读取并打包正文和正文更正的图，跳过单独答疑、答疑的更正和作废段落的图', async () => {
+    const fullMoon = 'p1111111111-960x640'
+    const show = (id: string, pick: string): Step => ({ say: '看这张图。', do: { type: 'picture', id, pick } })
+    const segments = [
+      segment(1, { steps: [show('moon', PICK)] }),
+      segment(2, { kind: 'answer', anchor: 'seg-1:0', steps: [show('tide', 'p2222222222-960x640')] }),
+      segment(3, { kind: 'answer', correction: true, anchor: 'seg-2:0', steps: [
+        { say: '刚才答疑时用错了潮汐图。', do: { type: 'cross', target: 'tide' } }, show('highTide', 'p3333333333-960x640'),
+      ] }),
+      segment(4, { kind: 'answer', correction: true, anchor: 'seg-1:0', steps: [
+        { say: '讲满月时应该用这张图。', do: { type: 'cross', target: 'moon' } }, show('fullMoon', fullMoon),
+      ] }),
+      segment(5, { dropped: true, steps: [show('eclipse', 'p4444444444-960x640')] }),
+    ]
+    const read = vi.fn(async (pick: string) => ({ ...photo, title: pick }))
+    const lesson = await sharedOf({ ...view, segments }, { read })
+    expect(new Set(read.mock.calls.map(([pick]) => pick))).toEqual(new Set([PICK, fullMoon]))
+    expect(lesson.pictures).toEqual({ [PICK]: { ...photo, title: PICK }, [fullMoon]: { ...photo, title: fullMoon } })
   })
   it('课里写的字只当数据：不能提前结束标签，页面只准跑播放器这一份', async () => {
     const player = 'console.log("</script>", "<!--")'
