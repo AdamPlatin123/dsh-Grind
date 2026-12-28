@@ -365,11 +365,16 @@ export type SegmentKind = 'lesson' | 'answer';
  * 学习者在白板上圈住的一处。`at` 是那样板书是哪一步画的（`段 id:第几步`），`spots` 是圈住的几处的编号，用来再描出那个圈
  * （写法见 `client/lecture/circle/read.ts`）。`words` 是圈住了什么，学习者和导师看到的是同一句；`within` 是那几个字所在的一整行。
  */
+/** `more`：圈得大，一次圈住了好几样，这是另外那几样各自在哪；它们叫什么都写在 `words` 里。 */
 export interface Circled {
     at: string;
     spots: string[];
     words: string;
     within?: string | undefined;
+    more?: {
+        at: string;
+        spots: string[];
+    }[] | undefined;
 }
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
 /** 讲法，导师用什么话讲：直接上手（专业词）、简单上手（先用好懂的话）、按书上的来。不管快慢和铺垫多少。 */

@@ -1684,7 +1684,6 @@ export declare const CursorSchema: z.ZodObject<{
 }, z.core.$strip>;
 /** 问的话留这么长就够认出来了，原话在对话里。 */
 export declare const QUESTION_MAX = 300;
-/** 圈住的一处。编号只有这几种写法，见 `client/lecture/circle/read.ts`。 */
 export declare const CircledSchema: z.ZodType<Circled>;
 export declare const ToldLineSchema: z.ZodType<ToldLine>;
 export declare const LectureSchema: z.ZodType<Lecture>;
