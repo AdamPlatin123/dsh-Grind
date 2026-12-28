@@ -54,6 +54,8 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 <p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two of a philosophy textbook. The tutor puts the page on Hume on the board and highlights it. The student circles the billiard balls in the book and the tutor explains them."></p>
 
+Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become material directly, with formulas kept whole and images as placeholders. Books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running.
+
 ### Experiments
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.

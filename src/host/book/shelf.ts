@@ -15,7 +15,7 @@ import type { FoundArticle } from '../../model/book/article.js'
 import { dissect, MOST_PAGES as ARTICLE_LIMIT, sectionsOf } from '../../model/book/dissect.js'
 import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
 import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
-import { BOOK_ID, SCANNED } from '../../model/book/types.js'
+import { BOOK_ID, SCANNED, textOnly } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage, Chapter, PageLine, Span } from '../../model/book/types.js'
 import { noEyes } from './eyes.js'
@@ -344,7 +344,7 @@ export class Books {
   /** 先画好这几页，用到时不用等。已经画好的、正在画的不重复画。 */
   async draw(id: string, wanted: readonly number[]): Promise<void> {
     const own = await this.#pages(id)
-    if (!own || own.book.kind === 'web') return
+    if (!own || textOnly(own.book)) return
     const folder = join(this.dir, id)
     const missing: number[] = []
     const waits: Promise<void>[] = []

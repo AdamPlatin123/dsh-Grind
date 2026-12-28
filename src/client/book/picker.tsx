@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { branchesOf, tickedOf } from '../../model/book/pick.js'
 import type { Branch, Ticked } from '../../model/book/pick.js'
 import { countParts, showcase } from '../../model/book/article.js'
-import { pageName, shortName, within } from '../../model/book/types.js'
+import { pageName, shortName, textOnly, within } from '../../model/book/types.js'
 import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
@@ -19,6 +19,8 @@ import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
 import { WebPut, WebRetry } from './web.js'
 import { useWebText } from './web-text.js'
+import { ObsidianPut } from './obsidian.js'
+import { useObsidianText } from './obsidian-text.js'
 import { addFiles, addFolder, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper, PendingFolder } from './tray.js'
 
@@ -63,7 +65,7 @@ function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: 
   )
   return (
     <div className="dt2-toc" data-dt2-toc={book.id}>
-      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : book.kind === 'web' ? copy.whichWeb : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
+      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : textOnly(book) ? copy.whichWeb : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
       <ul>{branches.map(branch)}</ul>
     </div>
   )
@@ -118,6 +120,7 @@ function Pieces({ book, last }: { readonly book: Book; readonly last: boolean })
 function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: boolean; readonly paper: Paper; readonly lax: Lax; readonly last: boolean; readonly lead: boolean }): ReactNode {
   const copy = useBookText()
   const web = useWebText()
+  const obsidian = useObsidianText()
   const { key, name, book, trouble, role, now, photos } = paper
   const more = useRef<HTMLInputElement | null>(null)
   const indexing = book?.index?.state === 'reading'
@@ -140,7 +143,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
       {book ? <Front book={book} busy={busy} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{nameOfPaper(paper)}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? web.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, book.kind === 'web' ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? web.trouble[trouble] ?? obsidian.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, textOnly(book) ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
         {book?.index && book.index.state !== 'ready' && <p data-dt2-progress={book.index.state}>
           <span role="status">{firstPick && indexing ? (book.index.through ?? 0) < firstPick ? copy.index.starting(firstPick) : copy.index.picking(book.index.through!) : copy.index[book.index.state](book.index.through ?? book.index.done, book.pages)}</span>{' '}
           <button type="button" className="dt2-btn-link" data-dt2-action="index-book" onClick={() => void bookProgress(key, indexing ? 'paused' : 'reading')}>{indexing ? copy.index.pause : copy.index.go}</button>{' '}
@@ -160,7 +163,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
         )}
         {(trouble === 'web-closed' || trouble === 'web-thin') && paper.link && <WebRetry id={key} link={paper.link} tried={!!paper.triedPaid} />}
         {book?.source && <p data-dt2-source={book.source.by}>{web.pages(book.source.from)}{book.source.by === 'deepseek' && ` · ${web.paid}`} · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
-        {book && !unread && !textbook && book.kind !== 'web' && (
+        {book && !unread && !textbook && !textOnly(book) && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-of={ROLES.length} data-at={ROLES.indexOf(role)}>
             {ROLES.map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
           </div>
@@ -263,6 +266,8 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
       </div>
       {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}</p>}
       {!web && <WebPut topic={topic} />}
+      {/* 选教材那一页自己有入口，这里不再放一个 */}
+      {!textbook && <ObsidianPut />}
       {rest.length > 0 && (
         <div className="dt2-papers-kept" role="group" aria-label={copy.before}>
           <small>{copy.before}</small>

@@ -10,9 +10,13 @@ import type { ArticlePart, FoundArticle } from './article.js'
 import type { FoundExam } from './exam.js'
 
 /** `photos`：几张照片拼成的一份。`web`：网上的一门课，只有字，没有原文件，也画不出一页的样子。 */
-export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web'
+export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web' | 'notes'
 /** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
 export interface Source { url: string; by: 'direct' | 'deepseek'; /** 一共读了几个网页。 */ from: number }
+/** 笔记才有：从哪个 Obsidian 库的哪个文件或文件夹来。 */
+export interface Origin { readonly vault: string; readonly path: string; /** 一共几篇笔记。 */ readonly files: number }
+/** 只有字、没有可摆的页的：网页和笔记。 */
+export const textOnly = ({ kind }: { readonly kind: BookKind }): boolean => kind === 'web' || kind === 'notes'
 export const BOOK_ID = /^b[0-9a-f]{10}$/
 /** 一门课最多带几份，课本和卷子加起来算。有的教材一章一个文件，所以给得宽一些。 */
 export const MAX_BOOKS = 24
@@ -50,12 +54,15 @@ export interface Book {
   } | undefined
   /** 网页才有。 */
   source?: Source | undefined
+  /** Obsidian 笔记才有。 */
+  origin?: Origin | undefined
   addedAt: string
 }
 /** 一门课带着的一份资料，和学习者勾的范围。书后来删掉了，课里的页码也还说得清。 */
 export interface CourseBook extends Pick<Book, 'id' | 'name' | 'kind' | 'pages' | 'shift' | 'chapters'> {
   picks: Span[]
   source?: Source | undefined
+  origin?: Origin | undefined
   /** 这一份是论文，照论文的讲法讲。没有这一项的就是教材。 */
   article?: { title?: string | undefined; parts: ArticlePart[] } | undefined
 }
@@ -104,7 +111,7 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
   const printed = a !== undefined && b !== undefined
   const range = printed ? (a === b ? `${a}` : `${a}–${b}`) : from === to ? `${from}` : `${from}–${to}`
   const file = !printed && book.kind === 'pdf' ? 'PDF ' : ''
-  if (book.kind === 'web') return locale === 'zh' ? `第 ${range} 段` : `part ${range}`
+  if (textOnly(book)) return locale === 'zh' ? `第 ${range} 段` : `part ${range}`
   if (locale === 'zh') return `${file}第 ${range} ${(book.kind === 'slides' && !printed) || book.kind === 'photos' ? '张' : '页'}`
   return book.kind === 'photos' ? `photo ${range}` : book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
 }

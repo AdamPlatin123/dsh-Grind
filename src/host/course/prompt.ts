@@ -7,7 +7,7 @@ import type { Settled } from '../../model/course/guide.js'
 import { isAgain, lessonKey, localDay, splitKey } from '../../model/course/types.js'
 import { lastWordOpen, progressOf, waitingHint } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
+import { BOOK_PROTOCOL, EXAM_PROTOCOL, NOTES_PROTOCOL, PAPER_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
 import { demosFor } from '../lecture/demos.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
@@ -57,7 +57,7 @@ export function registerCoursePrompt(
       const id = idOf(assembly)
       if (id === undefined) return ''
       const { books = [], exam } = store.view(id)?.course ?? {}
-      return [COURSE_PROTOCOL, ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      return [COURSE_PROTOCOL, ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'notes') ? [NOTES_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

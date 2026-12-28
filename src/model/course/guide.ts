@@ -220,6 +220,8 @@ function bookLine(book: CourseBook): string {
   const { article, source } = book
   const web = `(a website, ${source?.url ?? ''}, ${source?.from ?? 1} ${source?.from === 1 ? 'page' : 'pages'} in ${book.pages} parts; a part counts as one sheet)`
   if (book.kind === 'web') return `- ${book.id} ${JSON.stringify(book.name)} ${web}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+  const notes = `(notes from the Obsidian vault ${JSON.stringify(book.origin?.vault ?? '')}, ${JSON.stringify(book.origin?.path ?? '')}, ${book.origin?.files ?? 1} ${book.origin?.files === 1 ? 'note' : 'notes'} in ${book.pages} parts; a part is a stretch of about 2,200 characters and counts as one sheet)`
+  if (book.kind === 'notes') return `- ${book.id} ${JSON.stringify(book.name)} ${notes}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
   return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${article ? 'a research paper' : book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
 }
 

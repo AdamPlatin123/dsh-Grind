@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
-import { countPages, MAX_BOOKS, SCANNED, shortName, unreadYet } from '../../model/book/types.js'
+import { countPages, MAX_BOOKS, SCANNED, shortName, textOnly, unreadYet } from '../../model/book/types.js'
 import type { DraftBook as Draft } from '../../model/book/textbook.js'
 import type { FoundArticle } from '../../model/book/article.js'
 import type { Book, PaperRole, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
@@ -134,7 +134,7 @@ function fresh(book: Book): Partial<Paper> {
   while (start <= book.pages && todo.has(start)) start++
   while (end >= 1 && todo.has(end)) end--
   const from = Math.max(1 + (book.shift ?? 0), start <= book.pages ? start : 1)
-  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
+  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || textOnly(book) ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft): Promise<boolean> {
@@ -213,6 +213,9 @@ async function read(name: string, ask: () => Promise<Found>, photos?: readonly F
 const askWeb = (body: object) => (): Promise<Found> => request('/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 75_000 }, 'web')
 /** 网上的一门课。`body` 说从哪来：网址、搜到的那条，或者指南里的那门。 */
 export function addWeb(name: string, link: string, body: object): void { put({ folder: undefined }); void read(name, askWeb(body), undefined, link) }
+const askObsidian = (body: object) => (): Promise<Found> => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 120_000 }, 'obsidian')
+/** 从 Obsidian 的库里读来的一份：一篇笔记，或者一个文件夹里的几篇。`body` 说从哪读：路径、去掉开头几行、勾的哪几篇。一本转出来的书要读好一会儿。 */
+export function addObsidian(name: string, body: object): void { put({ folder: undefined }); void read(name, askObsidian(body)) }
 /** 免费的读不出来，他点了写着价钱的那个，才请 DeepSeek 读。 */
 export function readPaid(key: number): void {
   const paper = paperOf(key)
