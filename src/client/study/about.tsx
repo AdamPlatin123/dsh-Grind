@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { localDay } from '../../model/course/types.js'
 import groupCode from '../ui/art/wechat-group.webp'
 import { Icon } from '../ui/icons.js'
+import { ModelButton } from './model.js'
 import { useStudyText } from './text.js'
 import { updatingFrom, useUpdate } from './update.js'
 
@@ -32,6 +33,7 @@ export function About({ now }: { readonly now?: Date }): ReactNode {
     <>
       <div className="dt2-about-open">
         {(fresh || phase !== 'idle') && <button type="button" className="dt2-btn" data-dt2-action="new-version" aria-haspopup="dialog" onClick={() => setOpen(true)}>{title}</button>}
+        <ModelButton />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="about" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="chat" size={16} />{about.open}</button>
       </div>
       {open && (
