@@ -60,6 +60,7 @@ import { models as rendering } from './rendering.js'
 import { models as rigid } from './rigid.js'
 import { models as spectrum } from './spectrum.js'
 import { models as starlight } from './starlight.js'
+import { models as statics } from './statics.js'
 import { models as statistics } from './statistics.js'
 import { models as structures } from './structures.js'
 import { models as systems } from './systems.js'
@@ -68,4 +69,4 @@ import { models as topology } from './topology.js'
 import { models as transactions } from './transactions.js'
 import { models as varieties } from './varieties.js'
 import { models as waveflow } from './waveflow.js'
-export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...spectrum, ...starlight, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }
+export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...engineering, ...ensemble, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, }

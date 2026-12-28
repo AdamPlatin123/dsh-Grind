@@ -1,6 +1,7 @@
 /** 给正在写讲稿的导师一次具体提醒。按本段的话、单元和课程挑选，保留学科边界。 */
 import { subjects } from '../labs/catalog.js'
 import { contextualTopic } from '../labs/topic-context.js'
+import { otherExample } from '../labs/topic-limits.js'
 import { route } from '../labs/topic-groups.js'
 import type { Step } from '../types.js'
 import { imagingTask } from './waves.js'
@@ -291,14 +292,6 @@ export function singleLink(text: string): boolean {
 }
 const notSquare = /立方|三次函数|反比例|绝对值函数|\bcos(?:ine)?(?:x\b|\b)|x\s*\^\s*\{?(?!2\b)[\da-z-]/i
 const otherCurve = /指数函数|对数函数|根号|\b(?:sin|tan|ln|log|exp|sqrt)(?:x\b|\b)|\be\s*\^|√/i
-const otherExample: Readonly<Record<string, RegExp>> = {
-  recursion: /斐波那契|斐波纳契|汉诺塔|快(?:速)?排序|快排|归并排序|二分查找|树的?遍历|fibonacci|towers? of hanoi|quick\s*sort|merge sort|binary search/i,
-  linked: /双向的|换成双向|换成循环链|改成双向|倒转|就地逆序|\bdoubly\b/i,
-  pressure: /(?:换成|改成|考虑|换作)(?:了)?(?:固体|气体)|(?:固体|气体)(?:呢|怎么办)|solid pressure/i,
-  attention: /多头|掩码|因果注意力|multi[- ]?head|(?:causal|masked) (?:self[- ])?attention/i,
-  titration: /醋酸|乙酸|碳酸|硫酸|磷酸|氨水|H2SO4|H3PO4|CH3COOH|acetic acid|sulf(?:uric|urous) acid/i,
-  balancing: /过氧化氢|双氧水|氧化镁|氧化铜|碳酸|氯化|硫酸|燃烧镁|铁生锈|H2O2|Fe2O3|MgO|NaOH|CuO|H2SO4/i,
-}
 // 「三角函数、导数」是两项课题。「三角函数的导数」两张演示都讲不了。
 function trigTask(text: string): boolean {
   return text.split(/[、;；]/).some(part => /三角函数|正弦|余弦|正切函数|trigonometr|sine/i.test(part)

@@ -22,6 +22,9 @@ export const branches = {
     intersections: 'robotarm alignment grover',
     interaction: 'fitts encoding',
   },
+  engineering: {
+    structures: 'simplebeam',
+  },
   mathematics: {
     algebra: 'dihedral cosets residues quintic characters spinors',
     analysis: 'uniform measure conformal contour hilbert spectrumshift',
