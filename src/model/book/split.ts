@@ -263,12 +263,16 @@ function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (re
     const low = below ?? 0.95
     const region = regionOf(rows, page, col)
     const pageInk = ink[page - 1] ?? []
-    const drawn = pageInk.filter(([x0, y0, x1, y1]) => (x0 + x1) / 2 >= region.from && (x0 + x1) / 2 <= region.to && y0 >= top - 0.01 && y0 < (below === undefined ? 0.915 : below - 0.005) && (below !== undefined || y1 <= 0.93))
+    const isMulti = region.from > 0 || region.to < 1
+    const pad = isMulti ? 0.012 : 0.015
+    // 跳过横跨双栏中缝的粘连墨迹块，避免单栏题被拉成整页宽
+    const insideCol = ([x0, , x1]: InkBox): boolean => !isMulti || ((region.from === 0 || x0 >= region.from - 0.02) && (region.to === 1 || x1 <= region.to + 0.02))
+    const drawn = pageInk.filter((b) => insideCol(b) && (b[0] + b[2]) / 2 >= region.from && (b[0] + b[2]) / 2 <= region.to && b[1] >= top - 0.01 && b[1] < (below === undefined ? 0.915 : below - 0.005) && (below !== undefined || b[3] <= 0.93))
     // 有整页图时按本题文字自身边界起步，避免窄题被拉成整栏宽；未渲染的页仍沿用栏宽
-    const baseLeft = pageInk.length > 0 ? Math.min(...own.map(({ x }) => x)) - 0.015 : box.from
-    const baseRight = pageInk.length > 0 ? Math.max(...own.map(({ right }) => right)) + 0.015 : box.to
-    const left = Math.max(0, Math.min(baseLeft, ...drawn.map(([x0]) => x0)))
-    const right = Math.min(1, Math.max(baseRight, ...drawn.map(([, , x1]) => x1)))
+    const baseLeft = pageInk.length > 0 ? Math.max(box.from, Math.min(...own.map(({ x }) => x)) - pad) : box.from
+    const baseRight = pageInk.length > 0 ? Math.min(box.to, Math.max(...own.map(({ right }) => right)) + pad) : box.to
+    const left = Math.max(region.from, Math.min(baseLeft, ...drawn.map(([x0]) => x0)))
+    const right = Math.min(region.to, Math.max(baseRight, ...drawn.map(([, , x1]) => x1)))
     const foot = Math.max(words, ...drawn.map(([, , , y1]) => Math.min(y1, low)))
     out.push({ page, x: round(left), y: round(top), w: round(right - left), h: round(foot - top), ...(low - foot > 0.02 ? { low: round(low) } : {}) })
   }

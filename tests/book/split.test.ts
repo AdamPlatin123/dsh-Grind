@@ -230,6 +230,26 @@ describe('认题', () => {
     expect(q4!.cuts).toHaveLength(2)
     expect(q4!.cuts[1]).toMatchObject({ page: 2, x: 0.12, y: 0.04, w: 0.72, h: 0.552 })
   })
+
+  it('双栏页忽略横跨中缝的粘连墨迹块，不拉宽侵占邻栏', () => {
+    const p1: BookPage = {
+      w: 842, h: 595,
+      lines: [
+        { y: 0.15, h: 0.02, runs: [[0.06, 0.35, '1. (5 分) Left column question one']] },
+        { y: 0.25, h: 0.02, runs: [[0.06, 0.35, 'Extra line in left column one']] },
+        { y: 0.35, h: 0.02, runs: [[0.06, 0.35, '2. (5 分) Left column question two']] },
+        { y: 0.45, h: 0.02, runs: [[0.06, 0.35, 'Extra line in left column two']] },
+        { y: 0.15, h: 0.02, runs: [[0.54, 0.35, '3. (5 分) Right column question three']] },
+        { y: 0.25, h: 0.02, runs: [[0.54, 0.35, 'Extra line in right column three']] },
+        { y: 0.35, h: 0.02, runs: [[0.54, 0.35, '4. (5 分) Right column question four']] },
+        { y: 0.45, h: 0.02, runs: [[0.54, 0.35, 'Extra line in right column four']] },
+      ],
+    }
+    const fused = [[0.05, 0.20, 0.94, 0.50]] as const
+    const [q1, , q3] = splitExam([p1], '2025 期末试卷.pdf', [], [fused]).papers[0]!.questions
+    expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeLessThan(0.5)
+    expect(q3!.cuts[0]!.x).toBeGreaterThan(0.5)
+  })
 })
 
 describe('数次数', () => {
