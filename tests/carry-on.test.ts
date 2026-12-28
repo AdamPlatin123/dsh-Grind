@@ -128,6 +128,76 @@ describe('跳着上课', () => {
     expect(summary()).toContain('It established: 反射; 折射')
   })
 
+  it.each([true, false])('后面一节考到旧知识，按实际出题的那一节查回顾（原卷标了知识点：%s）', (tagged) => {
+    const plan = course([part('l1', '折射'), part('l2', '透镜'), part('l3', '成像')])
+    const options = ['是', '否']
+    const first: Quiz = {
+      v: 1, sessionId: 'a', lessonId: 'l1', no: 1, createdAt: time(10), answeredAt: time(11), answers: [0, 0],
+      questions: [
+        { question: '光能穿过透明玻璃吗？', options, right: 0, why: '玻璃能透光。' },
+        { question: '光斜射入水会改变方向吗？', options, right: 0, why: '光在水和空气里速度不同。', point: tagged ? 1 : undefined },
+      ],
+    }
+    const later: Quiz = {
+      ...first, lessonId: 'l2', createdAt: time(12), answeredAt: time(13), answers: [0, 1],
+      questions: [
+        { question: '凸透镜中间厚吗？', options, right: 0, why: '中央比边缘厚。', point: 1 },
+        { question: '透镜靠折射成像吗？', options, right: 0, why: '光穿过透镜时发生折射。', older: { lesson: 'l1', point: 1 } },
+      ],
+    }
+    const view = courseView({ course: plan, quizzes: [first, later], lectureOf: () => undefined })
+    const summary = (recalled?: string, index = 1) => courseSummary(view, undefined, '2026-12-25', 'l3', (id, no, i) => id === recalled && no === 1 && i === index)
+    expect(summary()).toContain('weak points: "折射"')
+    expect(summary('l1')).toContain('weak points: "折射"')
+    expect(summary('l2', 0)).toContain('weak points: "折射"')
+    expect(summary('l2')).not.toContain('weak points:')
+    expect(summary('l2')).toContain('1 more right when asked again later')
+  })
+
+  it('两份卷子错在同一点，回顾只答对新卷那道时仍提示，原题不算独立答对的新题', () => {
+    const plan = course([part('l1', '乘法'), part('l2', '除法')])
+    const paper = (no: number, question: string): Quiz => ({
+      v: 1, sessionId: 'a', lessonId: 'l1', no, createdAt: time(10 + no), answeredAt: time(11 + no), answers: [0, 0],
+      questions: [
+        { question: '一组有几个？', options: ['3', '2'], right: 0, why: '每组三个。' },
+        { question, options: ['5', '6'], right: 1, why: '两组三个。', point: 1 },
+      ],
+    })
+    const view = courseView({ course: plan, quizzes: [paper(1, '2 × 3'), paper(2, '3 × 2')], lectureOf: () => undefined })
+    const summary = (both: boolean) => courseSummary(view, undefined, '2026-12-25', 'l2', (_id, no, i) => i === 1 && (both || no === 2))
+    expect(summary(false)).toContain('weak points: "乘法"')
+    expect(summary(true)).not.toContain('weak points:')
+    expect(summary(true)).toContain('0 fresh question(s) right since. 2 original question(s) right in recall')
+  })
+
+  it('回顾答对了试卷上的题，不能替白板上的错答销账', () => {
+    const plan = course([part('l1', '乘法'), part('l2', '除法')])
+    const first = { v: 1 as const, sessionId: 'a--l1', createdAt: time(10) }
+    const board: LectureView = {
+      lecture: { ...first, topic: '乘法', locale: 'zh', finishedAt: time(11) },
+      segments: [{ ...first, id: 's1', seq: 1, kind: 'lesson', title: '乘法', covers: [1], reply: '5',
+        steps: [{ say: '两组三个，一共几个？', do: { type: 'ask', question: '2 × 3', options: ['5', '6'], answer: '6', point: 1 } }] }],
+    }
+    const paper: Quiz = {
+      v: 1, sessionId: 'a', lessonId: 'l1', no: 1, createdAt: time(12), answeredAt: time(13), answers: [0, 0],
+      questions: [4, 5].map(n => ({ question: n + ' × 2', options: [String(n + 2), String(n * 2)], right: 1, why: '两组。', point: 1 })),
+    }
+    const view = courseView({ course: plan, quizzes: [paper], lectureOf: id => id === 'l1' ? board : undefined })
+    expect(courseSummary(view, undefined, '2026-12-25', 'l2', () => true)).toContain('weak points: "乘法"')
+  })
+
+  it('连续答对两道新题后再错，回顾只看新一轮的错题', () => {
+    const plan = course([part('l1', '乘法'), part('l2', '除法')])
+    const paper: Quiz = {
+      v: 1, sessionId: 'a', lessonId: 'l1', no: 1, createdAt: time(10), answeredAt: time(11), answers: [0, 1, 1, 0],
+      questions: [2, 3, 4, 5].map(n => ({ question: `${n} × 3`, options: [String(n + 3), String(n * 3)], right: 1, why: `${n} 组三个。`, point: 1 })),
+    }
+    const view = courseView({ course: plan, quizzes: [paper], lectureOf: () => undefined })
+    const summary = (index: number) => courseSummary(view, undefined, '2026-12-25', 'l2', (_id, _no, i) => i === index)
+    expect(summary(0)).toContain('weak points: "乘法"')
+    expect(summary(3)).not.toContain('weak points:')
+  })
+
   it('13 道未订正，备课只列最近 12 道一次；答疑时仍有原题', () => {
     const plan = course([part('l1', '甲', 'test'), part('l2', '乙', 'test'), part('l3', '丙')])
     const paper = (lessonId: string, made: number, answered: number): Quiz => ({
