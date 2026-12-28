@@ -24,6 +24,7 @@ export const branches = {
   },
   engineering: {
     structures: 'simplebeam',
+    signals: 'aliaspair tonefilter',
   },
   mathematics: {
     algebra: 'dihedral cosets residues quintic characters spinors',
