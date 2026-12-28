@@ -23,6 +23,8 @@ export interface HostSessions {
   /** 拿住一个对话并把它连上，不改宿主正开着的那个。用完 `release`。 */
   retain?(sessionId: string, options: { readonly source: string; readonly facets: { readonly conversation: true } }): SessionHold
   binding?(sessionId: string): unknown
+  /** 重新读一遍对话列表。 */
+  refresh?(): Promise<unknown>
 }
 
 // 这两个服务没有公开的浏览器端类型；`sessions` 在宿主端还有一个同名但不同的服务，所以不写进全局类型
@@ -119,4 +121,32 @@ export function openableSessions(ctx: Context): Snapshot<string> & { has(session
       return `${sessions?.phase ?? ''}|${Object.keys(sessions?.byId ?? {}).length}|${workspaceList(ctx)?.getSnapshot().archivedSessionIds.length ?? 0}`
     },
   }
+}
+
+const RELIST_TIMES = 3
+const RELIST_WAIT_MS = 1500
+
+/**
+ * 插件更新时，旧插件建的对话会被宿主从列表里撤掉（`api-session/removed`），对话和课其实都还在，主页却当它没了。
+ * 有课找不到对话，就请宿主把列表重读一遍。读过几次还没有的才算真没了，不再问。
+ */
+export function relistLost(ctx: Context, study: { ids(): readonly string[]; watch(listener: () => void): () => void }): () => void {
+  const gone = new Set<string>()
+  let tries = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const look = (): void => {
+    const list = sessionList(ctx)?.getSnapshot()
+    if (timer || list?.phase !== 'ready') return
+    const lost = study.ids().filter((id) => !list.byId[id] && !gone.has(id))
+    if (lost.length === 0) { tries = 0; return }
+    if (tries === RELIST_TIMES) { for (const id of lost) gone.add(id); tries = 0; return }
+    timer = setTimeout(() => {
+      tries += 1
+      const again = (): void => { if (timer) { timer = undefined; look() } }
+      Promise.resolve((ctx.get('sessions') as unknown as HostSessions | undefined)?.refresh?.()).then(again, again)
+    }, tries === 0 ? 0 : RELIST_WAIT_MS)
+  }
+  const stops = [study.watch(look), sessionList(ctx)?.subscribe(look)]
+  look()
+  return () => { for (const stop of stops) stop?.(); clearTimeout(timer); timer = undefined }
 }

@@ -17,6 +17,9 @@ interface Workspaces {
 interface DefaultModel { currentSelection(): { readonly provider: string; readonly model: string } }
 interface Presets { resolve(id?: string): Promise<{ readonly id: string }>; mount(ctx: Context, id?: string): Promise<unknown> }
 
+/** `Context.root`，这个插件只引用类型，所以照它的名字取。 */
+const ROOT: unique symbol = Symbol.for('cordis.root') as never
+
 export class NoRoomError extends Error {}
 
 export async function openRoom(ctx: Context, workspaceId: string): Promise<string> {
@@ -27,7 +30,8 @@ export async function openRoom(ctx: Context, workspaceId: string): Promise<strin
 
 export async function openRoomAt(ctx: Context, cwd: string | undefined): Promise<string> {
   const service = <T>(name: string): T | undefined => (ctx.get as (name: string) => unknown)(name) as T | undefined
-  const agents = ctx.get('agents')
+  // 谁建的对话，谁一停就跟着从列表里撤掉。用根上的来建，更新插件时课还在（rc.5 `agents.create` 归调用的那个上下文）
+  const agents = (ctx as { readonly [ROOT]?: Context })[ROOT]?.get('agents') ?? ctx.get('agents')
   const model = service<DefaultModel>('agentDefaultModel')?.currentSelection()
   if (!agents || cwd === undefined || !model) throw new NoRoomError('this host cannot give a course its own conversation')
   const presets = service<Presets>('agentPresets')

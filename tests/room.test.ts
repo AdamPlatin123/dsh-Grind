@@ -23,6 +23,13 @@ describe('a course has its own conversation', () => {
     expect(create.mock.calls[0]?.[0]).toMatchObject({ sessionId: id, meta: { cwd: '/work', origin: 'side', agentPreset: 'standard' }, agentOptions: { provider: 'p', model: 'm' } })
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty('meta.parentSession')
   })
+  it('belongs to the host, so stopping the plugin for an update does not take it away', async () => {
+    const own = services()
+    const root = services()
+    const id = await openRoom(Object.assign(own.ctx, { [Symbol.for('cordis.root')]: root.ctx }), 'w1')
+    expect(root.create.mock.calls[0]?.[0]).toMatchObject({ sessionId: id })
+    expect(own.create).not.toHaveBeenCalled()
+  })
   it('asks a 0.4 host for the main folder of the workspace environment', async () => {
     const mainDirectory = vi.fn((id: string) => `/env/${id}`)
     const { create, ctx } = services({ workspaceRegistry: { get: (id: string) => (id === 'w1' ? { defaultEnvironmentId: 'e1' } : undefined), environments: { mainDirectory } } })
