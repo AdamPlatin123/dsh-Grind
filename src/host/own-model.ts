@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 
 import { OwnModelSchema } from '../model/own-model.js'
-import type { ModelChoices, ModelGroup, OwnModel, ModelPick } from '../model/own-model.js'
+import type { Effort, ModelChoices, ModelGroup, OwnModel, ModelPick } from '../model/own-model.js'
 
 const PATIENCE_MS = 4000
 /** DSH 自己的选择框里，这两家不列「不思考」（0.4 `client-ui-model-selection`）。这里跟它一致。 */
@@ -24,6 +24,9 @@ interface Llm {
 }
 interface Defaults { currentSelection(): ModelPick }
 
+const listed = (provider: string, reasoning: Reasoning | undefined): Effort[] => (reasoning?.efforts ?? [])
+  .filter((one) => one.id !== 'off' || !NO_OFF.has(provider) || reasoning?.defaultEffort === 'off').map((one) => ({ id: one.id, name: one.name ?? one.id }))
+
 export class ModelGoneError extends Error {
   constructor() { super('the model chosen for DSH-Grind is not available') }
 }
@@ -34,7 +37,7 @@ export const soon = <T>(work: Promise<T>, instead: T): Promise<T> => Promise.rac
 export class OwnModels {
   #own: OwnModel | null = null
 
-  constructor(private readonly ctx: Context, private readonly dir = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'diagnostic-tutor')) {}
+  constructor(private readonly ctx: Context, readonly dir = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'diagnostic-tutor')) {}
 
   async open(): Promise<this> {
     try { this.#own = OwnModelSchema.parse(JSON.parse(await readFile(join(this.dir, 'model.json'), 'utf8'))) } catch { /* 还没选过 */ }
@@ -81,9 +84,15 @@ export class OwnModels {
     const models = await soon(llm.listModels(provider), [])
     return Promise.all(models.map(async ({ id, name }) => {
       const { reasoning } = await soon(llm.resolveModelInfo(provider, id), {})
-      const efforts = (reasoning?.efforts ?? []).filter((one) => one.id !== 'off' || !NO_OFF.has(provider) || reasoning?.defaultEffort === 'off')
-      return { id, name: name ?? id, efforts: efforts.map((one) => ({ id: one.id, name: one.name ?? one.id })) }
+      return { id, name: name ?? id, efforts: listed(provider, reasoning) }
     }))
+  }
+
+  /** 这个模型有哪几档推理等级，没选时用哪一档。 */
+  async effortsOf({ provider, model }: ModelPick): Promise<{ readonly efforts: readonly Effort[]; readonly usual?: string | undefined }> {
+    const llm = this.#service<Llm>('llm')
+    const reasoning = llm && (await soon(llm.resolveModelInfo(provider, model), {})).reasoning
+    return { efforts: listed(provider, reasoning), usual: reasoning?.defaultEffort }
   }
 
   /** 现在用得了就给出名字。清单一时问不到的不算用不了，真不行时模型那边会说。 */

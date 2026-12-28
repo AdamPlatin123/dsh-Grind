@@ -13,10 +13,14 @@ export type ModelPick = z.infer<typeof PickSchema>
 export const OwnModelSchema = PickSchema.extend({ name: z.string().min(1), effortName: z.string().min(1).optional() })
 export type OwnModel = z.infer<typeof OwnModelSchema>
 
+export interface Effort { readonly id: string; readonly name: string }
+/** 举手提问时能选的推理等级。`now`：这门课平常用的那一档叫什么。 */
+export interface AskEffortReply { readonly efforts: readonly Effort[]; readonly now?: string }
+
 export interface ModelGroup {
   readonly id: string
   readonly name: string
-  readonly models: readonly { readonly id: string; readonly name: string; readonly efforts: readonly { readonly id: string; readonly name: string }[] }[]
+  readonly models: readonly { readonly id: string; readonly name: string; readonly efforts: readonly Effort[] }[]
 }
 export interface ModelChoices {
   /** 没有就是跟着 DSH。 */

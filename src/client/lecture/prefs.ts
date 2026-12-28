@@ -56,9 +56,10 @@ export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
 /** `voice`：空着是自动挑电脑自带的；`system:名字` 或 `deepseek:音色` 是自己选的。 */
 /** `sound`：关了声音，下一节、下次打开都还是关着的。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean }
+/** `effort`：举手提问用哪一档推理等级。空着是和这门课一样。 */
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly effort: string }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, effort: '' }
 
 function stored(): BoardPrefs {
   try {
@@ -69,12 +70,14 @@ function stored(): BoardPrefs {
       voice: typeof saved.voice === 'string' && /^(system|deepseek):./.test(saved.voice) ? saved.voice.slice(0, 120) : DEFAULTS.voice,
       trying: TRYING.find((one) => one === saved.trying) ?? DEFAULTS.trying,
       sound: saved.sound !== false,
+      effort: typeof saved.effort === 'string' ? saved.effort.slice(0, 100) : DEFAULTS.effort,
     }
   } catch { return DEFAULTS }
 }
 let prefs: BoardPrefs | undefined
 const listeners = new Set<() => void>()
 const get = (): BoardPrefs => (prefs ??= stored())
+export const boardPrefs = get
 
 export function setBoardPrefs(next: Partial<BoardPrefs>): void {
   prefs = { ...get(), ...next }

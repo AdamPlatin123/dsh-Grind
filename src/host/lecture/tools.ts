@@ -29,6 +29,7 @@ import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
 import { cardOf, checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
+import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction } from './mend.js'
 import type { Pictures } from './pictures.js'
@@ -130,7 +131,7 @@ export function missedIn(before: LectureView, replyTo: readonly string[] | undef
   return missed.filter(point => point <= limit)
 }
 
-export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures): ToolDefinition {
+export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures, efforts?: Pick<AskEfforts, 'settle'>): ToolDefinition {
   const failures = new Map<string, number>()
   /** 这一段已经为讲法退过一次的会话。 */
   const nagged = new Set<string>()
@@ -226,6 +227,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
         const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        // 举手问的答完了：下一步起换回这门课原来的推理等级
+        efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
         const advice = !calm && [bare, steps === args.steps ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
         const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
@@ -250,7 +253,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
 
 /** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
 export function createRegistry(
-  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute, pictures?: Pictures,
+  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute, pictures?: Pictures, efforts?: Pick<AskEfforts, 'settle'>,
 ): Pick<ToolRegistry, 'get' | 'getAll'> {
   const lectures = new WeakMap<ScopeKey, string>()
   const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id) || course?.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
@@ -264,7 +267,7 @@ export function createRegistry(
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
 
   const linked = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
-  const teach = createTeachTool(store, linked, course, pictures)
+  const teach = createTeachTool(store, linked, course, pictures, efforts)
   const find = pictures && createPictureTool(pictures, linked)
   /** 这个会话正开着的那块白板。一门课里还没打开哪一节，就没有。 */
   const boardOf = (id: string): string | undefined => { if (course?.has(id) !== true) return id; try { return course.keyOf(id, undefined) } catch { return undefined } }
