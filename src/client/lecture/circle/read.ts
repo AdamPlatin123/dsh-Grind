@@ -9,28 +9,82 @@
  * - `p3:0-5`、`q…` 书页上第 3 行的第 0 到第 5 个字，和书页上的一块地方
  */
 import type { Circled } from '../../../model/lecture/types.js'
-import { glyphsOf } from './maths.js'
+import { glyphsOf, sourceOf } from './maths.js'
 import { findOnSheet, readPage } from './page.js'
-import { boundsOf, grid, inBox, middle, shareOf } from './shape.js'
+import { boundsOf, grid, inBox, middle, regionOfText, shareOf } from './shape.js'
 import type { Box, Region } from './shape.js'
-import { along, axisOf, CURVE_DOTS, curvesOf, readPlace, readThings, rectOf, things } from './spots.js'
+import { along, axisOf, cut, CURVE_DOTS, curvesOf, LONG, readPlace, readThings, rectOf, things } from './spots.js'
 import type { Caught, Names } from './spots.js'
 import { all, holdersOf, readLines, readText, WRITTEN } from './words.js'
 
 export const readItem = (root: Element, region: Region, names: Names): Caught | null =>
   (root.querySelector('.dt2-wb-page') ? readPage(root, region, names) : null) ?? readText(root, region, names) ?? readLines(root, region, names) ?? readThings(root, region, names) ?? readPlace(root, region, names)
 
-/** 圈里占得最多的那一样先认；它里面什么都没圈到，再看下一样。 */
+/** 大圈里除了主要的那一样，最多再带几样；连起来说最多说这么长。 */
+const ALSO = 7
+const ALL_LONG = 1100
+/**
+ * 圈里占得最多的那一样先认；它里面什么都没圈到，再看下一样。
+ * 圈得大、一次圈住好几样的，都算：别的那几样得圈住大半，或者占了圈里不小的一块，免得把蹭到边的也带上。
+ */
 export function readBoard(sheet: Element, region: Region, names: Names): Circled | null {
   const dots = region.kind === 'tap' ? [middle(region.box)] : grid(region.box, 8).filter(region.has)
-  const items = all(sheet, '[data-at]')
+  const holds = all(sheet, '.dt2-wb-item[data-at]')
+  const items = (holds.length > 0 ? holds : all(sheet, '[data-at]'))
     .map((el) => { const box = rectOf(el); return { el, share: shareOf(dots, (at) => inBox(box, at, 4)) } })
     .filter(({ share }) => share > 0).sort((a, b) => b.share - a.share)
-  for (const { el } of items) {
+  for (const [i, { el }] of items.entries()) {
     const caught = readItem(el, region, names)
-    if (caught) return { at: el.dataset.at!, ...caught }
+    if (!caught) continue
+    const main = { el, at: el.dataset.at!, caught }
+    if (region.kind === 'tap') return { at: main.at, ...caught }
+    const rest = items.slice(i + 1).flatMap(({ el: other, share }) => {
+      const at = other.dataset.at!
+      if (at === main.at || (share < 0.2 && shareOf(grid(rectOf(other)), region.has) < 0.5)) return []
+      const also = readItem(other, region, names)
+      return also ? [{ el: other, at, caught: also }] : []
+    }).filter(({ at }, n, list) => list.findIndex((one) => one.at === at) === n).slice(0, ALSO)
+    if (rest.length === 0) return { at: main.at, ...caught }
+    // 照板上的先后说，读起来才顺
+    const inOrder = [main, ...rest].sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    return { at: main.at, spots: caught.spots, words: joined(inOrder.map(({ caught: { words } }) => words), names.join), more: rest.map(({ at, caught: { spots } }) => ({ at, spots })) }
   }
   return null
+}
+/** 几样连成一句。太长了，每样都留个开头，不会只剩前面几样。 */
+function joined(words: readonly string[], join: string): string {
+  const most = words.join(join).length > ALL_LONG ? Math.floor(ALL_LONG / words.length) - join.length : LONG
+  return words.map((text) => cut(text, most)).join(join)
+}
+
+/**
+ * 直接选中的字。便签和推导照着字和式子认；别的板书上选中什么就引用什么，圈描在选中的地方。
+ * 不在板书上的（标题、导师正在说的话）没有编号，只有这几个字。
+ */
+export function readSelection(sheet: Element | null, range: Range, names: Names): { readonly circled?: Circled; readonly words: string } | null {
+  // 公式里藏着一份源码，照抄会说两遍：整条公式只留源码
+  const copied = range.cloneContents()
+  for (const math of copied.querySelectorAll<HTMLElement>('.dt2-math')) math.textContent = `$${sourceOf(math)}$`
+  const plain = (copied.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const boxes = [...range.getClientRects()].map(({ left, top, width, height }) => ({ x: left, y: top, w: width, h: height })).filter(({ w, h }) => w > 0.5 && h > 0.5)
+  if (!plain || boxes.length === 0) return null
+  const quoted = names.quote(cut(plain, LONG))
+  const region = regionOfText(boxes)
+  const parts = (sheet ? all(sheet, '.dt2-wb-item[data-at]') : []).filter((el) => range.intersectsNode(el)).flatMap((el) => {
+    const written = readText(el, region, names) ?? readLines(el, region, names)
+    if (written) return [{ at: el.dataset.at!, ...written }]
+    const own = rectOf(el)
+    const inside = boxes.filter((box) => inBox(own, middle(box)))
+    if (inside.length === 0 || own.w === 0 || own.h === 0) return []
+    const { x, y, w, h } = boundsOf(inside.flatMap((box) => [{ x: box.x, y: box.y }, { x: box.x + box.w, y: box.y + box.h }]))
+    const spot = 'r' + [(x - own.x) / own.w, (y - own.y) / own.h, w / own.w, h / own.h].map((value) => value.toFixed(3)).join(',')
+    return [{ at: el.dataset.at!, spots: [spot], words: quoted }]
+  })
+  const [first, ...rest] = parts
+  if (!first) return { words: quoted }
+  if (rest.length === 0) return { circled: first, words: first.words }
+  const words = joined([...new Set(parts.map((part) => part.words))], names.join)
+  return { circled: { at: first.at, spots: first.spots, words, more: rest.slice(0, ALSO).map(({ at, spots }) => ({ at, spots })) }, words }
 }
 
 /** 太扁的框放宽一点，圈才看得出是圈。 */

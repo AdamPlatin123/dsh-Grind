@@ -277,7 +277,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-answer-head .dt2-wb-caught { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 28px; font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; } .dt2-wb-answer-head .dt2-wb-caught:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
 .dt2-wb-answer-head .dt2-wb-caught > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-wb-answer-head .dt2-wb-caught > svg { flex: none; }
 .dt2-wb-ways .dt2-wb-circle { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); } .dt2-wb-ways .dt2-wb-circle:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); color: var(--dt2-amber-ink); }
-.dt2-wb-again { display: block; margin: 6px 6px 0; color: var(--dt2-muted); font-size: 12px; }
+.dt2-wb-quote { position: absolute; z-index: 4; translate: -50% -100%; gap: 6px; box-shadow: var(--dt2-lift-3); white-space: nowrap; } .dt2-wb-quote[data-below] { translate: -50% 0; } .dt2-wb-caption:has(> .dt2-wb-caught) { max-height: 7.2em; overflow: hidden auto; } .dt2-wb-again { display: block; margin: 6px 6px 0; color: var(--dt2-muted); font-size: 12px; }
 
 .dt2-wb-dock { position: relative; z-index: 2; flex: 0 0 auto; width: min(680px, calc(100% - 32px)); margin: -28px auto 14px; padding: 12px 14px 10px; border-radius: 26px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }
 .dt2-wb-steps { display: flex; gap: 4px; margin: 0 4px 12px; }

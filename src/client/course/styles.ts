@@ -223,8 +223,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-cq { margin: auto; width: 100%; max-width: 720px; padding: 32px; }
 .dt2-course .dt2-choice[data-mark="right"]:disabled { opacity: 1; background: var(--dt2-green-tint); box-shadow: 0 0 0 1.5px var(--dt2-green); }
 .dt2-course .dt2-choice[data-mark="right"] .dt2-choice-key { background: var(--dt2-green); color: var(--dt2-bg); box-shadow: none; }
-.dt2-course .dt2-choice[data-mark="wrong"]:disabled { opacity: 1; background: var(--dt2-coral-tint); box-shadow: 0 0 0 1.5px var(--dt2-coral); }
-.dt2-course .dt2-choice[data-mark="wrong"] .dt2-choice-key { background: var(--dt2-coral); color: var(--dt2-bg); }
+.dt2-course .dt2-choice[data-mark="wrong"]:disabled { opacity: 1; background: var(--dt2-red-tint); box-shadow: 0 0 0 1.5px var(--dt2-red); }
+.dt2-course .dt2-choice[data-mark="wrong"] .dt2-choice-key { background: var(--dt2-red); color: var(--dt2-bg); box-shadow: none; }
 .dt2-verdict { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 2px 0 8px; padding: 12px 14px; border-radius: 18px; background: var(--dt2-hover); animation: dt2-arrive 420ms var(--dt2-spring) both; }
 .dt2-verdict-title { font-weight: 600; color: var(--dt2-coral-ink); }
 .dt2-verdict[data-right="true"] .dt2-verdict-title { color: var(--dt2-green-ink); }

@@ -11,6 +11,8 @@ import type { CloudProblem } from './cloud-voice.js'
 
 export interface SpeakOptions {
   readonly rate: number
+  /** 从第几个字符接着读。暂停以后再播、讲到一半换语速，都不从句首重来。 */
+  readonly from?: number
   readonly onStart: () => void
   /** 读到这一句的第几个字符。不是每种语音都会报。 */
   readonly onProgress: (index: number) => void
@@ -27,9 +29,9 @@ export interface Voice {
 
 export const silentVoice: Voice = {
   silent: true,
-  speak(text, { rate, onStart, onEnd }) {
+  speak(text, { rate, from = 0, onStart, onEnd }) {
     const start = setTimeout(onStart, 0)
-    const end = setTimeout(onEnd, speechMs(text, rate))
+    const end = setTimeout(onEnd, speechMs(text.slice(from), rate))
     return () => { clearTimeout(start); clearTimeout(end) }
   },
 }
@@ -90,7 +92,8 @@ export async function systemVoice(locale: Locale, name?: string): Promise<Voice 
   if (!chosen) return undefined
   return {
     silent: false,
-    speak(text, { rate, onStart, onProgress, onEnd, onFail }) {
+    speak(whole, { rate, from = 0, onStart, onProgress, onEnd, onFail }) {
+      const text = whole.slice(from)
       let stop = (): void => {}
       const attempt = (again: boolean): void => {
         const utterance = new SpeechSynthesisUtterance(text)
@@ -120,7 +123,7 @@ export async function systemVoice(locale: Locale, name?: string): Promise<Voice 
           if (!live || !started || !Number.isInteger(charIndex) || charIndex <= heard || charIndex > text.length) return
           heard = charIndex
           watchEnd()
-          onProgress(heard)
+          onProgress(from + heard)
         }
         // 有的环境不让出声，却照样马上报「说完了」；没开过口就不算说完
         utterance.onend = settle(() => { if (started) onEnd(); else onFail() })

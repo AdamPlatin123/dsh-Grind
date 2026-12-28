@@ -75,7 +75,7 @@ export function readText(root: Element, region: Region, names: Names): Caught | 
   const around = full.map(({ maths, ch }) => (maths ? `$${sourceOf(maths.holder)}$` : ch)).join('').trim()
   return {
     spots: [...runs(whole).map(([a, b]) => `u${a}-${b}`), ...parts].slice(0, MOST),
-    words: names.quote(cut(pieces.join('').replace(/\s+/g, ' ').trim(), 240)),
+    words: names.quote(cut(pieces.join('').replace(/\s+/g, ' ').trim(), LONG)),
     ...(full.length > list.length || parts.length > 0 ? { within: cut(around, LONG) } : {}),
   }
 }

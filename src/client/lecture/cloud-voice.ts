@@ -78,11 +78,12 @@ export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble:
   }
 }
 
-function play(url: string, text: string, { rate, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {
+function play(url: string, text: string, { rate, from = 0, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {
   const audio = new Audio(url)
   let live = true
   let frame = 0
   audio.playbackRate = rate
+  if (from > 0) audio.onloadedmetadata = () => { if (Number.isFinite(audio.duration)) audio.currentTime = (from / text.length) * audio.duration }
   // 没有逐字的位置，就按放到几成来估
   const follow = (): void => {
     if (!live) return

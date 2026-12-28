@@ -18,11 +18,17 @@ import { useText } from '../text.js'
 import { ease } from './progress.js'
 
 /** 刚圈好、还没问出去的那一处。`raw` 是手画的那一笔，用来从它收紧成整齐的圈。 */
-export interface Picked { readonly circled: Circled; readonly raw: readonly Dot[] }
+export interface Picked { readonly circled: Circled; readonly raw: readonly Dot[]; /** 不是圈的，是直接选中的字。 */ readonly quoted?: boolean }
 /** 板上的一个圈。`answer`：回答它的是哪一段。换学习者来讲时：`tag` 是第几句，`tone` 是导师标的对错，`note` 写在圈旁边。 */
-export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined; readonly tone?: 'right' | 'wrong' | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; /** 学习者现在正指着它讲。 */ readonly now?: boolean | undefined }
+export interface Ring { readonly id: string; readonly circled: Circled; readonly raw?: readonly Dot[] | undefined; readonly thinking: boolean; readonly answer?: string | undefined; readonly tone?: 'right' | 'wrong' | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; /** 学习者现在正指着它讲。 */ readonly now?: boolean | undefined; /** 大圈里另外的那几样。 */ readonly extra?: boolean | undefined }
+/** 描在这一样板书上的圈。一个大圈圈住了好几样，每一样上各描一个；问号和小头像只跟着主要的那个。 */
+export const ringsOn = (rings: readonly Ring[], at: string | undefined): Ring[] => rings.flatMap((ring) => {
+  if (ring.circled.at === at) return [ring]
+  const part = ring.circled.more?.find((one) => one.at === at)
+  return part ? [{ ...ring, circled: { ...ring.circled, ...part }, raw: undefined, tag: undefined, note: undefined, extra: true }] : []
+})
 
-const idOf = ({ at, spots }: Circled): string => [at, ...spots].join('|')
+const idOf = ({ at, spots, more = [] }: Circled): string => [at, ...spots, ...more.flatMap((one) => [one.at, ...one.spots])].join('|')
 /**
  * 该画哪几个圈：刚圈的、问出去还在等的、已经在板上回答过的。同一处只画一个，从圈好到答完都是它。
  * `running`：导师还在忙。它停下来却没在板上回答，圈就不再装作有人在看。
@@ -180,9 +186,9 @@ export function Rings({ rings, flash, onAnswer }: { readonly rings: readonly Rin
           </Fragment>
         )
       })}
-      {rings.map(({ id, thinking, answer }) => {
+      {rings.map(({ id, thinking, answer, extra }) => {
         const box = shot?.rings.get(id)?.boxes[0]
-        if (!box || (!thinking && !answer)) return null
+        if (!box || extra || (!thinking && !answer)) return null
         // 右下角：公式的指数、旁边的标签多半在上面，不挡着
         const style = { left: share(box.x + box.w + 5, shot.w), top: share(box.y + box.h + 4, shot.h) }
         // 等回答时，导师凑过来看着那一处；答完留一个小问号，点它就翻到回答

@@ -26,7 +26,7 @@ import { EndCard } from './hero.js'
 import type { EndProps } from './hero.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
-import { Glass, Rings } from './pen.js'
+import { Glass, Rings, ringsOn } from './pen.js'
 import type { Picked, Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
@@ -305,7 +305,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     }
   }
 
-  const ringsAt = (at: string | undefined): ReactNode => { const own = rings.filter(({ circled }) => circled.at === at); return own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} /> }
+  const ringsAt = (at: string | undefined): ReactNode => { const own = ringsOn(rings, at); return own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} /> }
   /** 换学习者来讲时面前摆的：上面一排数据，下面几张图。一张图居中，两张以上并排，尽量一眼都看得见。 */
   const laid = ({ pictures, facts }: Desk): ReactNode => {
     const cols = pictures.length < 2 || width < 480 ? 1 : pictures.length === 3 && width >= 960 ? 3 : 2

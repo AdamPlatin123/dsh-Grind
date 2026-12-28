@@ -11,6 +11,8 @@ export interface PenState {
   readonly on: boolean
   /** 圈住了什么。还没圈好是 undefined。 */
   readonly words: string | undefined
+  /** 不是圈的，是直接选中的字。 */
+  readonly quoted?: boolean
   /** 刚才那一笔什么都没圈到。 */
   readonly missed: boolean
   readonly start: () => void
@@ -22,7 +24,7 @@ export interface PenState {
 export function CircleCaption({ pen }: { readonly pen: PenState }): ReactNode {
   const copy = useText()
   if (pen.words === undefined) return pen.missed ? copy.circleMissed : copy.circleHow
-  return <>{copy.circleGot} <span className="dt2-wb-caught" data-dt2-wb-caught=""><Line text={pen.words} /></span></>
+  return <>{pen.quoted ? copy.quoteGot : copy.circleGot} <span className="dt2-wb-caught" data-dt2-wb-caught=""><Line text={pen.words} /></span></>
 }
 
 export function CirclePanel({ pen, busy, onAsk, onCancel }: { readonly pen: PenState; readonly busy: boolean; readonly onAsk: (text: string) => Promise<void>; readonly onCancel: () => void }): ReactNode {
@@ -42,8 +44,8 @@ export function CirclePanel({ pen, busy, onAsk, onCancel }: { readonly pen: PenS
         {copy.circleWays.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void onAsk(text) }}>{label}</button>)}
         <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.circleDoubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void onAsk(copy.circleDoubt[1]) }}><Icon name="alert" size={15} />{copy.circleDoubt[0]}</button>
       </div>
-      <AnswerRow placeholder={copy.circlePlaceholder} send={copy.send} disabled={busy} onSend={onAsk}>{cancel}</AnswerRow>
-      <small className="dt2-wb-again">{pen.missed ? copy.circleMissed : copy.circleAgain}</small>
+      <AnswerRow autoFocus={pen.quoted === true} placeholder={copy.circlePlaceholder} send={copy.send} disabled={busy} onSend={onAsk}>{cancel}</AnswerRow>
+      <small className="dt2-wb-again">{pen.missed ? copy.circleMissed : pen.quoted ? copy.quoteAgain : copy.circleAgain}</small>
     </div>
   )
 }

@@ -1,8 +1,8 @@
 /** 圈的形状：一笔围住了哪块地方，和认出来以后重新描的那个圈。只算坐标，不碰页面。 */
 export interface Dot { readonly x: number; readonly y: number }
 export interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-/** `tap`：只点了一下；`line`：横着划了一道，算作圈住线上面那一行。 */
-export interface Region { readonly kind: 'loop' | 'line' | 'tap'; readonly box: Box; readonly has: (at: Dot) => boolean }
+/** `tap`：只点了一下；`line`：横着划了一道，算作圈住线上面那一行；`text`：直接选中的几行字。 */
+export interface Region { readonly kind: 'loop' | 'line' | 'tap' | 'text'; readonly box: Box; readonly has: (at: Dot) => boolean }
 
 export function boundsOf(dots: readonly Dot[]): Box {
   const [xs, ys] = [dots.map(({ x }) => x), dots.map(({ y }) => y)]
@@ -13,14 +13,14 @@ export const union = (boxes: readonly Box[]): Box => boundsOf(boxes.flatMap(({ x
 export const inBox = (box: Box, { x, y }: Dot, room = 0): boolean => x >= box.x - room && x <= box.x + box.w + room && y >= box.y - room && y <= box.y + box.h + room
 export const middle = ({ x, y, w, h }: Box): Dot => ({ x: x + w / 2, y: y + h / 2 })
 
-/** 手没画到头也算：首尾自己连上。 */
+/** 手没画到头也算：首尾自己连上。多绕了一点、绕了两圈，叠着的地方一样算在圈里。 */
 function inLoop(dots: readonly Dot[], { x, y }: Dot): boolean {
-  let inside = false
+  let turns = 0
   for (let i = 0, j = dots.length - 1; i < dots.length; j = i, i += 1) {
     const [a, b] = [dots[i]!, dots[j]!]
-    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) turns += a.y > y ? 1 : -1
   }
-  return inside
+  return turns !== 0
 }
 
 const TAP = 9
@@ -36,6 +36,9 @@ export function regionOf(dots: readonly Dot[]): Region {
   }
   return { kind: 'loop', box, has: (at) => inBox(box, at) && inLoop(dots, at) }
 }
+
+/** 选中的字占着的那几块地方。 */
+export const regionOfText = (boxes: readonly Box[]): Region => ({ kind: 'text', box: union(boxes), has: (at) => boxes.some((box) => inBox(box, at, 1)) })
 
 /** 一块方的地方里均匀撒几个点。 */
 export const grid = ({ x, y, w, h }: Box, n = 6): Dot[] => Array.from({ length: n * n }, (_, i) => ({ x: x + (w * ((i % n) + 0.5)) / n, y: y + (h * (Math.floor(i / n) + 0.5)) / n }))

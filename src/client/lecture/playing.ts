@@ -68,16 +68,18 @@ export function beatLines(beat: Beat, guess: Guess | undefined, verdict: PlayerH
 export interface Breakpoint {
   readonly key: string
   readonly sentence: number
+  /** 停在这一句的第几个字。没问成、直接回来的，从这里接着讲。 */
+  readonly from: number
   readonly finished: boolean
   readonly phase: Phase
   readonly experiment: { elapsed: number; duration: number } | undefined
 }
 
 /** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
-export function breakpoint(beat: Beat | undefined, sentence: number, finished: boolean, phase: Phase, elapsed: number, duration: number): Breakpoint {
+export function breakpoint(beat: Beat | undefined, sentence: number, from: number, finished: boolean, phase: Phase, elapsed: number, duration: number): Breakpoint {
   const action = beat?.step.do
   const experiment = action?.type === 'physics' || action?.type === 'tune' ? { elapsed, duration } : undefined
-  return { key: beat?.key ?? '', sentence, finished, phase, experiment }
+  return { key: beat?.key ?? '', sentence, from, finished, phase, experiment }
 }
 
 const aloudLength = (lines: readonly Sentence[]): number => lines.reduce((sum, { aloud }) => sum + aloud.length, 0)
@@ -87,6 +89,23 @@ export function spokenOf(lines: readonly Sentence[], at: number, heard: number, 
   const text = lines[at]?.aloud ?? ''
   return aloudLength(lines.slice(0, at)) + (heard > 0 ? heard : text.length * Math.min(1, ms / speechMs(text, rate)))
 }
+
+/**
+ * 这一句停在第几个字，再开口从那里接着说。引擎报的位置优先，没报就按说了多久估；往回让两个字，
+ * 英文单词和数字从头说起，免得接上时少半个音。
+ */
+export function stoppedAt(text: string, heard: number, ms: number, rate: number): number {
+  let at = heard > 0 ? heard : Math.max(0, Math.floor(text.length * Math.min(1, ms / speechMs(text, rate))) - 2)
+  while (at > 0 && /[A-Za-z0-9.]/.test(text[at] ?? '') && /[A-Za-z0-9.]/.test(text[at - 1]!)) at -= 1
+  return at
+}
+
+/** 等的那份回答来了。它总是排在正在讲的这一步后面；前面要是还有没讲的回答，从那一份讲起。 */
+export const repliedTo = (segments: readonly Segment[], sent: ReadonlySet<string> | undefined, next: Beat | undefined): boolean =>
+  segments.some(({ id, kind }) => kind === 'answer' && sent?.has(id) === false) && next?.segment.kind === 'answer'
+/** 一份回答讲完，后面还是回答：另一份从头讲起，或者没有断点停在里面，就不用停下。 */
+export const goesOn = (next: Beat | undefined, stopped: Breakpoint | undefined): boolean =>
+  next?.segment.kind === 'answer' && (next.index === 0 || !stopped?.key.startsWith(`${next.segment.id}:`))
 
 /** 停下来时该显示什么。 */
 export function restPhaseOf(order: readonly Beat[], active: number, shown: number, segments: readonly Segment[], offline = false, raised = false): Phase {

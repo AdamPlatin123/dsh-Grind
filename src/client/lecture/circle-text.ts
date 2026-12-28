@@ -1,6 +1,7 @@
 /** 「圈一下就问」用到的字，中英各一份，合进 `text.ts` 里用。圈到的东西叫什么，学习者和导师看到的是同一句。 */
 export const circleZh = {
-  circle: '圈一下', circleOut: '圈出来问', circleTip: '在白板上圈住没懂的地方，再问', circleHow: '圈住没懂的地方：几个字、一个式子、图上的一块，都行。', circleMissed: '这里没圈到东西，再圈一次。',
+  circle: '圈一下', circleOut: '圈出来问', circleTip: '在白板上圈住没懂的地方，再问', circleHow: '圈住没懂的地方：几个字、一个式子、一张图，圈一大片也行。', circleMissed: '这里没圈到东西，再圈一次。',
+  quoteThis: '问这段', quoteGot: '你选的是', quoteAgain: '选得不对，就在板上圈一下', quoteAsk: (words: string, text: string) => `关于${words}：${text}`,
   circleGot: '你圈的是', circleAgain: '圈得不对，就再圈一次', circleType: '改成打字问', circlePlaceholder: '想问它什么？', circleBack: '看看圈在哪', circleAnswer: '看导师怎么回答这一处',
   circleWays: [
     ['这是什么意思？', '这是什么意思？'], ['为什么是这样？', '为什么是这样？'], ['举个例子', '请拿它举一个具体的例子。'], ['讲简单点', '请把它讲得再简单一点。'],
@@ -25,7 +26,8 @@ export const circleZh = {
   },
 }
 export const circleEn: typeof circleZh = {
-  circle: 'Circle it', circleOut: 'Circle it on the board', circleTip: 'Circle the part you do not get, then ask', circleHow: 'Circle the part you do not get: some words, a formula, or a piece of a picture.', circleMissed: 'Nothing was inside that. Try circling again.',
+  circle: 'Circle it', circleOut: 'Circle it on the board', circleTip: 'Circle the part you do not get, then ask', circleHow: 'Circle what you do not get: some words, a formula, a picture, or a whole area.', circleMissed: 'Nothing was inside that. Try circling again.',
+  quoteThis: 'Ask about this', quoteGot: 'You selected', quoteAgain: 'Not right? Circle it on the board', quoteAsk: (words, text) => `About ${words}: ${text}`,
   circleGot: 'You circled', circleAgain: 'Not right? Just circle again', circleType: 'Type instead', circlePlaceholder: 'What do you want to know about it?', circleBack: 'Show me where', circleAnswer: 'See the answer about this',
   circleWays: [
     ['What does this mean?', 'What does this mean?'], ['Why is it like this?', 'Why is it like this?'], ['Give an example', 'Please give a concrete example with it.'], ['Make it simpler', 'Please explain it in a simpler way.'],

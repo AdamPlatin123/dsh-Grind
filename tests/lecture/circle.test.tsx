@@ -124,6 +124,23 @@ describe('认出圈住了什么', () => {
     expect(read(el, around({ x: 600, y: 300, w: 30, h: 30 }))).toBeNull()
   })
 
+  it('多绕了一圈，叠着的地方也算圈住了', () => {
+    const once = around({ x: 80, y: 0, w: 64, h: 20 }, 2)
+    expect(read(sheet(note), [...once, ...once])?.words).toBe('「数据后回」')
+  })
+
+  it('一个大圈圈住好几样，全都算，照板上的先后说；只蹭到边的不带上', () => {
+    const two = `<div data-at="s1:0" data-box="0 0 400 24">${letters('先看这句', 0)}</div><div data-at="s1:1" data-box="0 40 400 24">${letters('再看这句', 40)}</div>`
+    const el = sheet(two)
+    const all = read(el, around({ x: 0, y: 0, w: 70, h: 62 }, 14))!
+    expect(all.words).toBe('「先看这句」、「再看这句」')
+    expect([all.at, ...all.more!.map(({ at }) => at)].sort()).toEqual(['s1:0', 's1:1'])
+    expect(CircledSchema.safeParse(all).success).toBe(true)
+    const one = read(el, around({ x: 0, y: 0, w: 64, h: 20 }, 3))!
+    expect(one).toMatchObject({ at: 's1:0', words: '「先看这句」' })
+    expect(one.more).toBeUndefined()
+  })
+
   it('照编号找得回来，圈描在原来那几个字上', () => {
     const el = sheet(note)
     const { spots } = read(el, around({ x: 80, y: 0, w: 64, h: 20 }, 2))!
@@ -159,7 +176,7 @@ describe('认出圈住了什么', () => {
     for (const spots of [['u3-9'], ['m2:4-6'], ['sangle'], ['le1@0.20-0.60'], ['x0:1.000:3.500'], ['x0:-2.000:-1.250'], ['r0.100,0.200,0.300,0.400'], ['scpu>ram']]) {
       expect(CircledSchema.safeParse({ at: 's1:0', spots, words: '「70」' }).success, spots[0]).toBe(true)
     }
-    for (const bad of [{ at: '../x:0', spots: ['u1-2'], words: 'a' }, { at: 's1:0', spots: [], words: 'a' }, { at: 's1:0', spots: ['<img>'], words: 'a' }, { at: 's1:0', spots: ['u1-2'], words: '' }, { at: 's1:0', spots: ['u1-2'], words: 'a'.repeat(401) }]) {
+    for (const bad of [{ at: '../x:0', spots: ['u1-2'], words: 'a' }, { at: 's1:0', spots: [], words: 'a' }, { at: 's1:0', spots: ['<img>'], words: 'a' }, { at: 's1:0', spots: ['u1-2'], words: '' }, { at: 's1:0', spots: ['u1-2'], words: 'a'.repeat(1201) }]) {
       expect(CircledSchema.safeParse(bad).success).toBe(false)
     }
     expect(Object.keys(circleEn.spots)).toEqual(Object.keys(circleZh.spots))

@@ -24,6 +24,8 @@ import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
 import type { Picked } from './pen.js'
+import { QuoteButton } from './quote.js'
+import type { Quoted } from './quote.js'
 import { RetellDock } from './retell.js'
 import { useRetell } from './retell-state.js'
 import { VoicePick } from './voices.js'
@@ -122,6 +124,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [pen, setPen] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [missed, setMissed] = useState(false)
+  /** 选中的不在板书上（标题、导师正在说的话），描不了圈，只引用这几个字。 */
+  const [quoted, setQuoted] = useState<string | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
   const { voice: choice, trying, sound } = useBoardPrefs()
@@ -193,7 +197,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   /** 板上的按钮替学习者举手问一句，不用再打开输入框。问的都是记下来过的：猜偏的那张图、小测里答错的题。 */
   const askFor = (text: string, point?: number): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point) }
   /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
-  const takePen = (): void => { player.interrupt(); setPicked(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
+  const takePen = (): void => { player.interrupt(); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
+  /** 选中了几个字点「问这段」：和圈好了一样，等着写问题。 */
+  const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
   const canAsk = ask !== null && view.active >= 0
@@ -204,7 +210,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [canAsk])
 
   // 提问发出去以后，导师停下来却没在白板上回答，就提示去看对话
-  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null) } }, [view.phase])
+  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null); setQuoted(null) } }, [view.phase])
   useEffect(() => {
     if (question !== 'sent' || running) return undefined
     const timer = setTimeout(() => setQuestion('unanswered'), 2500)
@@ -313,17 +319,18 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay}>
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
-        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) setPicked(next) } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
+        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
         onSound={toggleSound}
         // 「讲深一点」是听懂了才问的，不算没懂的地方
-        onAsk={(text) => send(text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
+        onAsk={(text) => send(pen && quoted !== null ? copy.quoteAsk(quoted, text) : text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
-        pen={still ? undefined : { on: pen, words: picked?.circled.words, missed, start: takePen, stop: () => { setPen(false); setPicked(null) } }}
+        pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune}
       />}
+      {!still && !talking && !pen && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
     </div>
   )
 }

@@ -44,7 +44,7 @@ ${each()} {
   --dt2-teal: #0b8578; --dt2-teal-tint: #e2f6f3; --dt2-plum: #8a4bb0; --dt2-moss: #5b7a1c;
   --dt2-green: #1f8a45; --dt2-green-ink: #1a7339; --dt2-green-tint: #e6f7ea;
   --dt2-plum: #9444b5; --dt2-plum-tint: #f6ebfb;
-  --dt2-red: var(--dsw-alias-state-error-primary, #ec1313);
+  --dt2-red: var(--dsw-alias-state-error-primary, #ec1313); --dt2-red-tint: color-mix(in srgb, var(--dt2-red) 9%, transparent);
   --dt2-dot: rgba(40, 60, 110, 0.13);
   --dt2-lift-1: var(--dsw-elevation-panel, 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.03));
   --dt2-lift-2: 0 0 0 0.5px var(--dt2-line), 0 2px 6px rgba(31, 53, 110, 0.04), 0 12px 32px -8px rgba(31, 53, 110, 0.14);

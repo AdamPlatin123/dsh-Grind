@@ -51,6 +51,42 @@ describe('播放器', () => {
     run(1700)
     expect(player.elapsedOf(0)).toBeGreaterThan(0)
   })
+  describe('暂停以后接着讲', () => {
+    const start = () => { const it = setup([seg(1, [step('先说前半句，再说后半句。第二句。', write('a')), step('下一步。')])]); it.player.play(); it.voice.now!.onStart(); return it }
+    it('从停下的那个字接着说，换语速也一样，不从句首重来', () => {
+      const { player, voice } = start()
+      expect(voice.now!.from).toBe(0)
+      voice.now!.onProgress(6)
+      player.pause(); player.play()
+      expect(voice.now!.from).toBe(6)
+      // 还没开口又停一次，位置不丢
+      player.pause(); player.play()
+      expect(voice.now!.from).toBe(6)
+      voice.now!.onStart(); voice.now!.onProgress(8); player.setRate(1.5)
+      expect([voice.now!.from, voice.now!.rate]).toEqual([8, 1.5])
+      voice.now!.onEnd()
+      expect([voice.said.at(-1), voice.now!.from]).toEqual(['第二句。', 0])
+    })
+    it('声音不报位置时，按说了多久估', () => {
+      const { player, voice, run } = start()
+      run(1500); player.pause(); player.play()
+      expect(voice.now!.from).toBeGreaterThan(0)
+      expect(voice.now!.from).toBeLessThan(12)
+    })
+    it('只剩句号就算说完，不再念一遍', () => {
+      const { player, voice } = start()
+      voice.now!.onProgress(11); player.pause(); player.play()
+      expect([voice.said.at(-1), voice.now!.from]).toEqual(['第二句。', 0])
+    })
+    it('举手又不问了，从停下的字接着讲；问过了，从那一句开头讲', () => {
+      const { player, voice } = start()
+      voice.now!.onProgress(6)
+      player.interrupt(); player.resume()
+      expect(voice.now!.from).toBe(6)
+      voice.now!.onStart(); player.interrupt(); player.asked(); player.resume()
+      expect(voice.now!.from).toBe(0)
+    })
+  })
   it('圈字等说到那几个字', () => {
     const { player, voice, run } = setup([seg(1, [step('写好。', write('a')), step('先说一点别的事情，最后才说到板书。', { type: 'mark', target: 'a', snippet: '板书', style: 'circle' }), step('完。')])])
     player.play()

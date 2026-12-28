@@ -123,7 +123,7 @@ export function readThings(root: Element, region: Region, names: Names): Caught 
   const curves = readCurves(root, region, names)
   let found = [...solid, ...curves, ...readLong(root, region, solid.length + curves.length === 0)]
   if (found.length === 0) found = caughtIn(things(root, 'weak'), region).map(({ key, name }) => ({ key: `s${key}`, name }))
-  const said = [...new Set(found.map(({ name }) => name))].slice(0, 6)
+  const said = [...new Set(found.map(({ name }) => name))].slice(0, MOST)
   if (said.length === 0) return null
   return { spots: [...new Set(found.map(({ key }) => key))].slice(0, MOST), words: cut(said.join(names.join), LONG) }
 }
@@ -137,9 +137,10 @@ export function readPlace(root: Element, region: Region, names: Names): Caught |
   if (!frame) return null
   const box = rectOf(frame)
   const { x, y } = middle(region.box)
-  if (!inBox(box, { x, y })) return null
   const own = rectOf(root)
+  // 圈大了，圈的中心常常不在这张图上：整张都圈住了就算
   const big = coversAll(root, region)
+  if (!big && !inBox(box, { x, y })) return null
   if (!big && !/^(?:svg|div)$/.test(frame.localName)) return null
   const third = (value: number): number => Math.min(2, Math.max(0, Math.floor(value * 3)))
   const at = big ? box : region.kind === 'tap' ? { x: x - 24, y: y - 24, w: 48, h: 48 } : region.box

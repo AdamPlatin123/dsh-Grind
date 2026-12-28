@@ -46,6 +46,14 @@ describe('系统语音', () => {
     spoken[0]!.onstart!(); spoken[0]!.onboundary!({ charIndex: 1 }); spoken[0]!.onend!()
     expect(events).toEqual(['start', 'at1', 'end'])
   })
+  it('暂停后接着念：只念剩下的，报的位置还是整句里的', async () => {
+    const spoken = install([local])
+    const { events, options } = log()
+    ;(await systemVoice('zh'))!.speak('先说前半句，再说后半句。', { ...options, from: 6 })
+    expect(spoken[0]!.text).toBe('再说后半句。')
+    spoken[0]!.onstart!(); spoken[0]!.onboundary!({ charIndex: 2 }); spoken[0]!.onend!()
+    expect(events).toEqual(['start', 'at8', 'end'])
+  })
   it('一直没动静，先把这一句重念一次；还是没动静才算失败。没开口就报说完，直接算失败', async () => {
     vi.useFakeTimers()
     const spoken = install([local])
