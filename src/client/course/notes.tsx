@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 
+import type { FirstStep } from '../../model/course/gauge.js'
 import type { LessonNotes, Slip } from '../../model/course/notes.js'
 import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
 import { familyOf, useBoardPrefs } from '../lecture/prefs.js'
@@ -15,12 +16,35 @@ import { Icon } from '../ui/icons.js'
 import { Cloze, InkText } from '../ui/ink-text.js'
 import { Line, Words } from '../ui/words.js'
 import { lookAt } from './check.js'
+import { useGaugeText } from './gauge-text.js'
 import { Astray } from './question-card.js'
 import { openLesson, showRoute } from './state.js'
 import { useCourseText } from './text.js'
 import { LessonName } from './units.js'
 
-interface Reply { readonly notes: readonly LessonNotes[]; readonly markdown: string }
+interface Reply { readonly notes: readonly LessonNotes[]; readonly steps?: readonly FirstStep[]; readonly markdown: string }
+
+/** 考前那一页：每一块第一步做什么。挡住的时候先自己说，再点开。 */
+function ExamPage({ steps, cover }: { readonly steps: readonly FirstStep[]; readonly cover: string | null }): ReactNode {
+  const copy = useGaugeText()
+  return (
+    <section className="dt2-exam-page" data-dt2-exam-page="">
+      <h2>{copy.page}</h2>
+      <p className="dt2-muted">{copy.pageHint}</p>
+      <ol>
+        {steps.map(({ name, question, step, why, mixed }) => (
+          <li key={name}>
+            <b>{name}</b>
+            <div><Words text={question} /></div>
+            <p><strong>{cover === null ? <Line text={step} /> : <Cloze label={cover}><Line text={step} /></Cloze>}</strong></p>
+            {cover === null && <p className="dt2-muted"><Line text={why} /></p>}
+            {cover === null && mixed !== undefined && <p data-mixed="">{copy.mixed} <s><Line text={mixed} /></s></p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
 
 function Table({ rows, cover }: { readonly rows: readonly (readonly string[])[]; readonly cover: string | null }): ReactNode {
   const [head = [], ...body] = rows
@@ -77,7 +101,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
 
   if (failed) return <Hero topic={topic} say={copy.notesFailed}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void load() }}>{copy.retry}</button></Hero>
   if (!reply) return null
-  if (reply.notes.length === 0) return <Hero topic={topic} say={copy.notesEmpty}><button type="button" className="dt2-btn dt2-btn-accent" onClick={showRoute}>{copy.toRoute}</button></Hero>
+  if (reply.notes.length === 0 && !reply.steps?.length) return <Hero topic={topic} say={copy.notesEmpty}><button type="button" className="dt2-btn dt2-btn-accent" onClick={showRoute}>{copy.toRoute}</button></Hero>
   const copyAll = async (): Promise<void> => {
     try { await navigator.clipboard.writeText(reply.markdown); setTold(copy.copied) } catch { setTold(copy.copyFailed) }
   }
@@ -102,6 +126,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="copy-notes" onClick={() => { void copyAll() }}><Icon name="copy" size={16} />{copy.copyNotes}</button>
         <span role="status">{told}</span>
       </div>
+      {(reply.steps?.length ?? 0) > 0 && <ExamPage key={String(covered)} steps={reply.steps!} cover={cover} />}
       {reply.notes.map((lesson, i) => (
         <section key={lesson.id} data-dt2-notes-of={lesson.id}>
           {lesson.unit && lesson.unit !== reply.notes[i - 1]?.unit && <p className="dt2-notes-unit">{lesson.unit}</p>}

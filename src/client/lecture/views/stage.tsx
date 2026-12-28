@@ -91,6 +91,8 @@ export interface StageProps {
   readonly shareKey?: string | undefined
   /** 设置面板里多加的一块。 */
   readonly tune?: ControlsProps['tune']
+  /** 控制条上面多加的一排话。 */
+  readonly quick?: ControlsProps['quick']
   /** 一门课里选的学法。自己讲一遍的，讲完时先请人来讲。 */
   readonly learn?: string | undefined
   /** 排课时说好这一节要学的几点，课后笔记里用。 */
@@ -106,7 +108,7 @@ export interface StageProps {
 /** 停在这几处，接下来是导师自己开口，不经过播放按钮。 */
 const SPEAKS_NEXT = /^(interrupted|asking|guessing|answered)$/
 
-export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, learn, points, puzzle, shared = false, past = false }: StageProps): ReactNode {
+export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, quick, learn, points, puzzle, shared = false, past = false }: StageProps): ReactNode {
   const still = shared || past
   const copy = useText()
   const locale = useLocale()
@@ -329,7 +331,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
         pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune}
+        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} quick={quick}
       />}
       {!still && !talking && !pen && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
     </div>

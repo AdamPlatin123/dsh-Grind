@@ -34,6 +34,8 @@ export interface HttpDeps {
   readonly mendsOf?: (key: string, point: number) => string | undefined
   /** 最后那道自己写的题跳过了，没有回应可等：该请导师出小测了。返回要对它说的话。不在一门课里就没有。 */
   readonly quizNext?: (key: string) => string | undefined
+  /** 往下听了一步。带着过一遍的课，这一节都写好了就趁现在备下一节。 */
+  readonly onward?: (key: string) => Promise<void>
   /** 听了一步、答了一题，记进当天的活跃度。 */
   readonly onStudied?: (what: 'steps' | 'answers') => void
 }
@@ -75,7 +77,7 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 const say = (view: LectureView, zh: string, en: string): string => (view.lecture.locale === 'zh' ? zh : en)
 
 export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof followThrough>, 'ended' | 'forget'> {
-  const { store, wake, running, teaching = () => true, wrongAgain, mendsOf, quizNext, onStudied } = deps
+  const { store, wake, running, teaching = () => true, wrongAgain, mendsOf, quizNext, onward, onStudied } = deps
   const follow = followThrough(deps)
   const responseTo = (key: string, request: string): Waits => ({ tool: 'whiteboard_teach', lesson: splitKey(key).lessonId, request })
   const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
@@ -99,9 +101,10 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
     },
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
-      const view = await store.setCursor(sessionId, cursor, rate)
+      const view = await prepare(await store.setCursor(sessionId, cursor, rate))
       onStudied?.('steps')
-      answer(res, await prepare(view))
+      if (teaching(sessionId)) await onward?.(sessionId)
+      answer(res, view)
     },
     '/anchor': async (body, res) => {
       const { sessionId, segmentId, anchor } = Anchor.parse(body)

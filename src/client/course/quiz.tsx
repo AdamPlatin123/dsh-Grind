@@ -8,6 +8,7 @@ import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { LikeThis } from './from-exam.js'
+import { useGaugeText } from './gauge-text.js'
 import { Often } from './often.js'
 import { Waiting } from './parts.js'
 import { Astray, QuestionCard } from './question-card.js'
@@ -94,19 +95,21 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
 
 export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
+  const gauge = useGaugeText()
   const { reply, busy, error } = useCourse()
-  const { quiz, kind, taught } = lesson
+  const { quiz, kind, taught, depth } = lesson
   const running = reply?.tutorRunning === true
   const [asked, setAsked] = useState<number | null>(null)
   /** 停在哪一份的哪一题。刚答完的那题要停下来看原因，点了才往下走；新的一份从头来。 */
   const [seen, setSeen] = useState<{ readonly no: number; readonly at: number } | null>(null)
   const topic = lesson.title
   // 要了新的一份，还没出来
-  const renewing = asked !== null && asked === (quiz?.no ?? 0)
+  const request = view.course.quizRequest
+  const renewing = (asked !== null && asked === (quiz?.no ?? 0)) || (depth !== undefined && request?.lessonId === lesson.id && request.after === (quiz?.no ?? 0))
   if (!quiz || (quiz.done && renewing)) {
     if (kind === 'test' || taught || renewing || (running && lesson.started && !lesson.at)) {
       if (kind === 'lesson' && !running && !renewing) {
-        return <Hero topic={topic} say={copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
+        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
       }
       return <Waiting topic={topic} say={copy.quizWriting} {...(kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint)} onChat={onChat} />
     }

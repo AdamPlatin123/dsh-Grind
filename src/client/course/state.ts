@@ -10,6 +10,8 @@ import { skipped, unasked } from '../../model/course/level.js'
 import { isAgain, localDay, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView, QuizItem, QuizView, Told } from '../../model/course/types.js'
 import type { LessonEdit } from '../../model/course/schema.js'
+import { isWalk } from '../../model/course/gauge.js'
+import type { Heap } from '../../model/course/gauge.js'
 import { ApiError, post, request } from '../request.js'
 import { basicsOf } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
@@ -120,7 +122,7 @@ function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   return open?.started && (!open.done || answering || isAgain(open)) ? { lesson: open.id, tab: answering && !isAgain(open) ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
 }
 /** 「接着上」落在哪一边：小测做到一半就接着做，讲完了去小测，其余回白板。主页和课程页都问这里。 */
-export const tabOf = (lesson: LessonView): Tab => (isAgain(lesson) ? 'board' : lesson.kind === 'test' || midQuiz(lesson) || (lesson.taught && !lesson.waitingForAnswer) ? 'quiz' : 'board')
+export const tabOf = (lesson: LessonView): Tab => (isAgain(lesson) ? 'board' : lesson.kind === 'test' || midQuiz(lesson) || (lesson.taught && !lesson.waitingForAnswer && !isWalk(lesson)) ? 'quiz' : 'board')
 
 export async function loadCourse(sessionId: string): Promise<void> {
   const going = wanted?.sessionId === sessionId && wanted.to !== 'route'
@@ -214,6 +216,17 @@ export function previousAnswer(batch: Batch): void {
   const hidden = unasked(batch.questions, given)
   while (back > 0 && hidden.has(back)) back -= 1
   patch({ answers: { batch: batch.id, given: given.slice(0, Math.max(0, back)) } })
+}
+
+/** 复习之前看看忘了多少。null 是想不起来了。 */
+export const answerBlock = (block: string, choice: number | null): Promise<boolean> => act('/gauge/answer', { block, choice })
+export const moveBlock = (block: string, to: Heap): Promise<boolean> => act('/gauge/move', { block, to })
+export const skipGauge = (): Promise<boolean> => act('/gauge/skip')
+export const settleGauge = (more: string): Promise<boolean> => act('/gauge/settle', more ? { more } : {})
+/** 带着过一遍时说快点、慢点：只换这一节讲多细。`last`：已经在听最后一段，后面没有要重写的了。 */
+export async function setPace(lessonId: string, to: 'faster' | 'slower'): Promise<'sent' | 'last' | 'failed'> {
+  if (!(await act('/gauge/pace', { lessonId, to })) || state.reply?.prompted === false) return 'failed'
+  return state.reply?.prompted ? 'sent' : 'last'
 }
 
 /** 选择教材或带上勾选的页。 */

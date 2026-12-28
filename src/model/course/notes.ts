@@ -12,6 +12,7 @@ import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
 import { pointsByPlace } from '../options.js'
 import type { Piece } from '../lecture/retell.js'
 import type { LectureView, LessonSheet, NoteStyle, Segment } from '../lecture/types.js'
+import type { FirstStep } from './gauge.js'
 import type { CourseView, LessonView, PauseView } from './types.js'
 
 export interface Slip {
@@ -87,12 +88,14 @@ export function notesOf(view: CourseView, lectureOf: (lessonId: string) => Lectu
 
 const LABELS = {
   zh: {
+    page: '考前这一页', step: '第一步：', mixed: '当时选成了：',
     key: '记住', example: '举例', careful: '容易错', plain: '', term: '术语', def: '定义', learned: '学了什么', slipsCareful: '容易弄错的地方', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', astray: '（解析里的 A、B、C 是出题时的选项顺序）', paused: '停下来的地方', own: '我自己是这么讲的', pending: '（未核对完整）',
     told: (what: string, said: string) => `自己讲的时候说「${what}」，没讲清${said && `：${said}`}`, left: (what: string, said: string) => `自己讲的时候漏了「${what}」${said && `：${said}`}`,
     guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
     lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
   },
   en: {
+    page: 'The page before the exam', step: 'First step: ', mixed: 'You had chosen: ',
     key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', term: 'Term', def: 'Definition', learned: 'What it covered', slipsCareful: 'Easy to get wrong', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', astray: ' (A, B, C in this explanation follow the order the question was written in)', paused: 'Where you paused', own: 'How I explained it', pending: ' (not reviewed in full)',
     told: (what: string, said: string) => `Said “${what}”, which was not clear${said && `: ${said}`}`, left: (what: string, said: string) => `Left out “${what}”${said && `: ${said}`}`,
     guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
@@ -102,9 +105,10 @@ const LABELS = {
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
 
 /** 存成文件用的 Markdown。 */
-export function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string): string {
+export function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string, steps: readonly FirstStep[] = []): string {
   const copy = LABELS[locale]
   const out = [`# ${topic}`, copy.from(date)]
+  if (steps.length > 0) out.push(`## ${copy.page}`, steps.map(({ name, question, step, why, mixed }) => `- **${name}**\n  - ${question.replace(/\s*\n\s*/g, ' ')}\n  - ${copy.step}${step}\n  - ${why}${mixed === undefined ? '' : `\n  - ${copy.mixed}${mixed}`}`).join('\n'))
   let unit: string | undefined
   for (const lesson of notes) {
     if (lesson.unit && lesson.unit !== unit) out.push(`## ${lesson.unit}`)

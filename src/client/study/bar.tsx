@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 import type { StudyMode, StudyTopic } from '../../model/study.js'
 import { showRoute, showTab, useCourse } from '../course/state.js'
 import { useCourseText } from '../course/text.js'
+import { useGaugeText } from '../course/gauge-text.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
@@ -32,6 +33,7 @@ export function Trail({ levels, title, cover }: { readonly levels: readonly Leve
 export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; readonly mode: StudyMode; readonly narrow: boolean }): ReactNode {
   const copy = useStudyText()
   const course = useCourseText()
+  const gauge = useGaugeText()
   const study = useStudy()
   const { reply, lesson: open, tab, sessionId, notes, piles } = useCourse()
   const { side } = study
@@ -44,7 +46,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
   const levels: readonly Level[] = [{ at: 'home', label: copy.home, go: goHome }, ...(inside === undefined ? [] : [{ at: 'route' as const, label: topic.title, go: showRoute }])]
   // 一节课里是「听课」和「小测」；更早的主题是「教学」和「复习考试」；课程路线上没有可换的
   const options: readonly Option[] = topic.course
-    ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: course.tabs[key], on: key === 'board' ? tab === 'board' : tab !== 'board', go: () => showTab(key) })) : []
+    ? lesson?.kind === 'lesson' ? (['board', 'quiz'] as const).map((key) => ({ key, icon: key, label: key === 'quiz' && lesson.depth ? gauge.oneTab : course.tabs[key], on: key === 'board' ? tab === 'board' : tab !== 'board', go: () => showTab(key) })) : []
     : (['teach', 'review'] as const).map((key) => ({ key, icon: key === 'teach' ? 'board' : 'quiz', label: copy.modes[key], on: mode === key, go: () => switchMode(topic.sessionId, key) }))
   return (
     <header className="dt2-bar" data-window-drag="">

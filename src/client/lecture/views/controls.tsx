@@ -19,6 +19,8 @@ import { VoicePick } from './voices.js'
 import { WaitedHere } from './waiting.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
+/** 控制条上面那一排现成的话。写了 `ask` 的，点了就举手问；写了 `run` 的，点了做一件事。 */
+export interface Quick { readonly key: string; readonly label: string; readonly hint?: string; readonly ask?: string; readonly run?: () => Promise<void> | void }
 export interface ControlsProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
@@ -48,6 +50,8 @@ export interface ControlsProps {
   readonly still?: boolean
   /** 外面加进设置面板的一块，放在最前面。一门课里用它换讲法和学法。 */
   readonly tune?: { readonly body: ReactNode } | undefined
+  /** 复习时带着过一遍的课：快点、慢点、来一道。`note` 是刚点过以后说的一句。 */
+  readonly quick?: { readonly items: readonly Quick[]; readonly note?: string | undefined } | undefined
 }
 
 const RATES = [0.8, 1, 1.25, 1.5, 2]
@@ -146,10 +150,16 @@ const owing = ({ reply, steps }: Segment): boolean => reply === undefined && ste
 const PURPOSE = /有什么用|有啥用|good for/i
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false, still = shared } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false, still = shared, quick } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
+  /** 该先记下的先记下，导师听到这句话时就照新的来。 */
+  const say = async ({ ask: text, run }: Quick): Promise<void> => {
+    if (text !== undefined) player.interrupt()
+    setBusy(true)
+    try { await run?.(); if (text !== undefined) await onAsk(text) } finally { setBusy(false) }
+  }
   const { phase } = view
   const beat = view.beats[view.active]
   const parts = [...new Set(view.beats.map(({ part }) => part))]
@@ -249,6 +259,12 @@ export function Controls(props: ControlsProps): ReactNode {
         </div>
       )}
       {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
+      {quick && started && !asking && phase !== 'done' && (
+        <div className="dt2-wb-ways" data-dt2-wb-quick="">
+          {quick.items.map((item) => <button key={item.key} type="button" className="dt2-chip" title={item.hint} disabled={busy} data-dt2-wb-quick-act={item.key} onClick={() => { void say(item) }}>{item.label}</button>)}
+          {quick.note && <span className="dt2-wb-muted" role="status">{quick.note}</span>}
+        </div>
+      )}
       {!asking && (
         <div className="dt2-wb-bar">
           <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
