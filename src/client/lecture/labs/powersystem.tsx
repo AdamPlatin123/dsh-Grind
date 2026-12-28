@@ -113,7 +113,7 @@ function Angle({p,t,zh,compact,trying,rulers}:SceneProps){
     {(!answer||t<5)&&<circle cx={point} cy={height} r={7} fill={answer?paper:warm} stroke={answer?blue:paper} strokeWidth={2.4} {...spot('measured',value)}/>}
     {!answer&&<Drag control="angle" cx={point} cy={height} at="end" value={n=>lo+(180-lo)*(n-left)/(right-left)}/>}
     <Label x={w/2} y={h-72} text={answer&&t>=5?(zh?'求解范围  0°–180°':'Search interval  0°–180°'):value} width={w-16} size={18} tone={ink} id="point"/>
-    <Label x={w/2} y={h-41} width={w-16} text={answer&&t<5?(zh?'扫过整段，别漏掉右边。':'Sweep the full interval.'):rule} size={18} strong tone={answer?warm:muted} id="solutions"/>
+    <Label x={w/2} y={h-41} width={w-16} text={answer&&t<5?(zh?'已经扫到  ':'Found so far  ')+rootText(p,zh,a):rule} size={18} strong tone={answer?warm:muted} id="solutions"/>
     {trying&&(zh?['给定角度','反求角度']:['Set angle','Find all angles']).map((label,i)=>{
       const u=w*(i+.5)/2
       return <g key={i}>

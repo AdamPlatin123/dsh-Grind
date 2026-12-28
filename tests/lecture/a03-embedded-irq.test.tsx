@@ -90,4 +90,7 @@ it('先猜图不绘响应、返回或正确标记。不同运行阶段共用时�
   expect(shown.querySelector('[data-answer]')).toBeTruthy()
   expect(shown.querySelector('[data-spot="first"]')!.textContent).toContain('9')
   expect(frame('done',b,7.5).querySelector('[data-spot="resume"]')!.textContent).toBe('8')
+  const longest={...c,service:6}
+  expect(interrupt.study.forecast!.scale(longest).max).toBe(15)
+  expect(frame('done',longest,15).querySelector('[data-spot="first"]')!.textContent).toBe('9–14')
 })

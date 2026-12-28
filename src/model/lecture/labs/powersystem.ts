@@ -13,7 +13,7 @@ const mw=(key:string,zh:string,en:string,initial:number,upper=150)=>domain(ctl(k
 const gridbalance=lab({
   cue:/有功.{0,3}平衡|(?:机组|网损|联络线).{0,55}(?:出力|负荷|发电|应发|交换|机组)|负荷.{0,45}(?:机组|网损|应发|联络线)|active power balance|(?:power balance|generation).{0,32}(?:tie.line|grid losses|generators?)/i,
   title:['区域有功平衡','Active power balance'],
-  why:['联络线只写 8 MW，能算出区内还差多少发电量吗？','Can a tie-line reading alone determine how much generation is needed?'],
+  why:['联络线只给功率大小，能定出区内的发电功率吗？','Can a tie-line reading alone determine how much generation is needed?'],
   controls:[mw('first','1 号机','Unit 1',55),mw('demand','用电负荷','Demand',90),mw('loss','区内损耗','Area losses',3,15),
     mw('tie','联络线功率大小','Tie magnitude',8,30),pick('direction','联络线方向','Interchange',[['未说明','Unknown'],['外送','Export'],['受入','Import']]),
     mw('second','2 号机试调','Trial unit 2',38)],
@@ -54,9 +54,11 @@ export function powerRoots(p:Params) {
   return [a,180-a]
 }
 export const sweptAngle=(p:Params,t:number)=>(p.inverse?180:p.angle!)*clamp(t/5)
-export const rootText=(p:Params,zh:boolean)=>{
-  const roots=powerRoots(p)
-  return roots.length?roots.map(n=>fmt(n,4)+'°').join(' / '):zh?'区间无解':'no solution in interval'
+export const rootText=(p:Params,zh:boolean,through=180)=>{
+  const roots=powerRoots(p).filter(n=>n<=through+1e-9)
+  if(roots.length)return roots.map(n=>fmt(n,4)+'°').join(' / ')
+  if(through<180)return zh?'尚未相交':'no crossing yet'
+  return zh?'区间无解':'no solution in interval'
 }
 const base=domain(ctl('base','共同基准','Common base',10,2000,100,10,'MVA'),.001,1e7)
 const pu=(key:string,zh:string,en:string,initial:number)=>domain(ctl(key,zh,en,.05,2,initial,.05,'pu'),.0001,100)
@@ -69,18 +71,20 @@ const powerangle=lab({
     mw('target','给定送出功率','Specified export',100,250),pu('emf','内电势幅值','Internal voltage',1),
     pu('bus','母线电压幅值','Bus voltage',1),pu('reactance','串联电抗','Series reactance',.5),base],
   fields:[['power','曲线上有功','Curve power','MW',5],['pu','有功标幺值','Active power','pu',6],
-    ['angle','扫描角','Current angle','°'],['max','功率上限','Peak power','MW',5],['solutions','反求功角','Roots in 0–180°']],
+    ['angle','扫描角','Sweep angle','°'],['max','功率上限','Peak power','MW',5],['solutions','已找到的功角','Roots found']],
   data:(p,t,zh)=>{
     const x=sweptAngle(p,t),q=anglePower(p,x)
-    return [q.mw,q.pu,x,q.maxMW,p.inverse?rootText(p,zh):(zh?'已给角度':'angle given')]
+    return [q.mw,q.pu,x,q.maxMW,p.inverse?rootText(p,zh,x):(zh?'已给角度':'angle given')]
   },
   duration:5,marks:(p,end)=>[stop('start','零功角','Zero angle',0),
     stop('half',p.inverse?'最大送出':'扫到一半',p.inverse?'Peak export':'Halfway',end/2),stop('end','终点','End',end)],
-  frame:(p,t)=>'δ = '+fmt(sweptAngle(p,t),3)+'°',inline:['power','angle','solutions'],
+  frame:(p,t,zh)=>p.inverse&&t>=5?(zh?'0°–180° 扫描结束':'0°–180° sweep complete'):
+    (p.inverse?(zh?'扫到 ':'Sweep to '):'δ = ')+fmt(sweptAngle(p,t),3)+'°',inline:['power','angle','solutions'],
   primary:'angle',compare:p=>p.inverse?{...p,target:p.target?p.target/2:100}:{...p,angle:p.angle? -p.angle:30},
   hint:['拖曲线上的点改功角。切到反求后，上下拖水平线找全部交点。','Drag the point to set the angle. In inverse mode, move the horizontal line to find every crossing.'],
   note:(p,t,zh)=>{
     if(p.inverse){
+      if(t<5)return zh?'水平线是给定功率。沿曲线往右走，记下经过的每个交点。':'The horizontal line is the specified power. Record each crossing as the scan moves right.'
       const roots=powerRoots(p)
       return roots.length===2?(zh?'两个功角互补，正弦值相同。只取反正弦会漏掉另一个角。':'The supplementary angles have the same sine. Inverse sine alone misses the second one.')
         :roots.length?(zh?'水平线在峰顶相切，两根合成 90° 这一根。':'The two roots coalesce where the line touches the peak at 90°.')

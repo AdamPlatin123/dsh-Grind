@@ -23,6 +23,11 @@ it('PS-2 · 同一基准只乘一次。反求覆盖区间端点、极大值和�
   expect(roots[0]).toBeCloseTo(30,12)
   expect(roots[1]).toBeCloseTo(150,12)
   for(const deg of roots)expect(anglePower(a,deg).mw).toBeCloseTo(100,10)
+  const q={type:'physics' as const,id:'p',model:'powerangle',params:[{key:'inverse',value:1}]}
+  const halfway=experimentFacts({...q,at:'half'})
+  expect(halfway).toContain('Roots found=30°')
+  expect(halfway).not.toContain('150°')
+  expect(experimentFacts({...q,at:'end'})).toContain('Roots found=30° / 150°')
   expect(powerRoots({...a,target:0})).toEqual([0,180])
   expect(powerRoots({...a,target:200})).toEqual([90])
   expect(powerRoots({...a,target:201})).toEqual([])

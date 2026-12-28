@@ -38,7 +38,7 @@ function issue(p:Params,zh:boolean){
   const a=irq(p,0)
   if(a.accept!==null)return []
   return [zh?`还缺第 ${a.ready} 拍末或之后首个指令边界。请补充“后续边界”。`:
-    `Specify the first instruction boundary at or after the end of tick ${a.ready} using next.`]
+    `Set the next boundary at or after the end of tick ${a.ready}.`]
 }
 
 function explain(p:Params,t:number,zh:boolean){
@@ -82,16 +82,19 @@ function irqStops(p:Params){
 
 function edge(key:string,label:string,en:string,zero:[string,string],initial:number){
   const choices:[string,string][]=[zero]
-  for(let i=1;i<=8;i++)choices.push([`第 ${i} 拍末`,`End of tick ${i}`])
+  for(let i=1;i<=8;i++)choices.push(key==='unmask'?[`至第 ${i} 拍末`,`Until tick ${i} ends`]:[`第 ${i} 拍末`,`End of tick ${i}`])
   return pick(key,label,en,choices,initial)
 }
+
+// 可标范围只取决于题设上限。公开拍号都能用键盘或指针选择。
+export const irqScale=(p:Params)=>({min:1,max:Math.max(10,p.service!+9),step:1,start:1})
 
 export const interrupt=lab({
   cue:/中断(?:响应|时序|屏蔽|请求|处理程序)|(?:简化 CPU|指令结束|拍末|边界).{0,56}中断|中断.{0,64}(?:指令|拍末|拍起|挂起|嵌套)|\bIRQ\b|\binterrupt (?:timing|handler|latency|mask|request|response)|(?:CPU|instruction boundar|clock cycle).{0,64}interrupt/i,
   title:['中断请求与响应','Interrupt timing'],
   why:['收到请求就开始处理吗？','Does an interrupt run immediately?'],
   controls:[
-    edge('unmask','解除屏蔽','Unmask',['一直未屏蔽','Never masked'],0),
+    edge('unmask','屏蔽设置','Mask',['未屏蔽','Off'],0),
     ctl('request','请求到达的拍末','Request at end of tick',1,8,2,1,'',true),
     ctl('boundary','当前指令结束的拍末','Instruction ends after tick',1,8,4,1,'',true),
     edge('next','后续边界（若继续）','Next boundary if needed',['未给出','Unknown'],0),
@@ -111,7 +114,7 @@ export const interrupt=lab({
   inline:['pending','mask','accept','cpu','return','resume','first'],
   marks:irqStops,frame:(p,t,zh)=>irqFrame(irq(p,t),zh),
   forecast:{direct:true,at:'end',label:'处理首拍',en:'First ISR tick',unit:'',digits:0,
-    scale:()=>({min:1,max:10,step:1,start:1}),read:p=>irq(p,0).first!,
+    scale:irqScale,read:p=>irq(p,0).first!,
     explain:(p,_,zh)=>explain(p,irq(p,0).first!,zh)},
   given:(p,zh)=>{
     const {request,boundary,unmask,next,service,ready}=irq(p,0)

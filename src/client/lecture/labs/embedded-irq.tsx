@@ -1,4 +1,4 @@
-import {irq,irqFrame,irqStatus} from '../../../model/lecture/labs/embedded-irq.js'
+import {irq,irqFrame,irqScale,irqStatus} from '../../../model/lecture/labs/embedded-irq.js'
 import {Arrow,Drag,Guide,Pin,PlaceOnAxis,Tag,useMark,waitingForMark,seq,spot,ink,muted,blue,teal,warm,paper,faint,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
 import {space} from './plot-paper.js'
@@ -14,7 +14,8 @@ function eventLines(a:State,zh:boolean,hide:boolean){
     zh?`补出第 ${a.ready} 拍末或之后的首个边界`:`Set the first boundary at or after ${a.ready}`]
   if(!a.accepted)return [request+' · '+boundary,
     a.masked?zh?`屏蔽到第 ${a.unmask} 拍末，挂起请求会保留`:`Masked until the end of ${a.unmask}. Requests persist.`:
-      a.pending?zh?'请求已到，等待指令结束':'Request pending until the instruction ends':
+      a.pending&&a.time>=a.boundary?zh?`继续等到第 ${a.accept} 拍末的指令边界`:`Waiting for the boundary at the end of ${a.accept}`:
+      a.pending?zh?'请求已到，等待指令结束':'Wait for this instruction to finish':
         zh?'CPU 在指令边界检查请求':'The CPU samples requests at boundaries']
   const entry=zh?`${a.request} 拍末请求 · ${a.accept} 拍末响应`:`Request at end of ${a.request} · Accept at end of ${a.accept}`
   if(a.returned)return [zh?`处理占 ${a.service} 拍 · 第 ${a.back} 拍末返回`:`ISR for ${a.service} ${a.service===1?'tick':'ticks'} · Return at end of ${a.back}`,
@@ -62,10 +63,15 @@ function Cpu({axis,a,main,isr,zh,hide}:{axis:Scale;a:State;main:number;isr:numbe
   const label=zh?`当前指令到第 ${a.boundary} 拍末`:`Current instruction through tick ${a.boundary}`
   const bars=(start:number,until:number,y:number,c:string)=>{
     const x=X(start),width=X(Math.min(now,until))-x
+    const last=Math.ceil(Math.min(now,until)),count=last-start
+    const dense=dx<24&&last>=10&&count>1
     return width>0&&<g>
       <rect x={x} y={y-d} width={width} height={2*d} fill={c} opacity=".18"/>
       <path d={`M${x} ${y-d}h${width}M${x} ${y+d}h${width}`} stroke={c} strokeWidth={2.3}/>
-      {seq(Math.ceil(Math.min(now,until)-start)).map(i=><Tag key={i} x={X(start+i+.5)} y={y+5} color={c} size={16} strong>{start+i+1}</Tag>)}
+      {dense?<g>
+        {seq(count-1).map(i=><path key={i} d={`M${X(start+i+1)} ${y-d}v4m0 20v4`} stroke={c} strokeWidth={1.5}/>)}
+        <Tag x={X((start+last)/2)} y={y+5} color={c} size={count===2?14:16} strong>{start+1}–{last}</Tag>
+      </g>:seq(count).map(i=><Tag key={i} x={X(start+i+.5)} y={y+5} color={c} size={16} strong>{start+i+1}</Tag>)}
     </g>
   }
   return <g>
@@ -97,10 +103,10 @@ function Cpu({axis,a,main,isr,zh,hide}:{axis:Scale;a:State;main:number;isr:numbe
 export function Irq({p,t,zh,uid,compact,pairHeight,counterpart}:SceneProps){
   const a=irq(p,t),mark=useMark(),hide=waitingForMark(mark)
   const {w,h:base}=space(compact),h=pairHeight??base
-  const n=mark?Math.max(10,a.service+9):Math.max(10,a.end,counterpart?irq(counterpart,0).end:0)
+  const n=mark?irqScale(p).max:Math.max(10,a.end,counterpart?irq(counterpart,0).end:0)
   const l=zh?65:82,dx=(w-l-17)/n,X=(k:number)=>l+dx*k,axis={X,n,dx}
   const row=(h-118)/5,y=50,y1=y+row-.5*9,y2=y+2*row+3,main=y+3.22*row,isr=y+4.55*row,timeY=h-62
-  const tick=zh?'拍号':'Tick',service=a.service?zh?`处理 ${a.service} 拍`:`ISR · ${a.service} ${a.service===1?'tick':'ticks'}`:
+  const tick=zh?'拍号':'Tick',service=a.service?zh?`处理 ${a.service} 拍`:`ISR ${a.service} ${a.service===1?'tick':'ticks'}`:
     zh?'处理时长？':'ISR length?'
   const [line,why]=eventLines(a,zh,hide)
   const shade=uid+'masked',cursor=X(a.time)
@@ -138,7 +144,7 @@ export function Irq({p,t,zh,uid,compact,pairHeight,counterpart}:SceneProps){
       {mark.value!==undefined&&<circle cx={X(mark.value-.5)} cy={y} r={14} stroke={warm} strokeDasharray="4 4"
         strokeWidth={2.5} fill="none" data-mark="" {...spot('guess',mark.describe(mark.value))}/>}
       {!hide&&a.first!==null&&<path d={`M${X(a.first-.5)} ${y+14}l-7 8h14Z`} fill={teal} data-answer=""/>}
-      <PlaceOnAxis x={l} y={y-17} width={10*dx} height={44} zero={X(-.5)} unit={dx}/>
+      <PlaceOnAxis x={l} y={y-17} width={n*dx} height={44} zero={X(-.5)} unit={dx}/>
     </g>:<g>
       <Guide x={X(0)} y={timeY} u={X(a.end)} v={timeY} dash={false} color={faint} width={2}/>
       <Pin x={cursor} y={timeY} id="time" word={irqFrame(a,zh)} color={ink} r={6.3}/>
