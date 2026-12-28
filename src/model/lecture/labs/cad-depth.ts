@@ -1,5 +1,5 @@
 import { ctl, fmt, lab, stop, tex, type Params } from './lab-kit.js'
-import { resize } from './cad-resize.js'
+import { resize, subtraction } from './cad-resize.js'
 
 /** Distances measured into the stock from its stationary top face. */
 export function depthAt(p:Params,t:number){
@@ -15,8 +15,8 @@ function reason(p:Params,t:number,zh:boolean){
     if(p.depth===thickness)return zh?'切深恰好等于板厚，切到下表面就开口。':'Depth equals thickness. Reaching the underside opens the hole.'
     return zh?'设定切深超过板厚，材料已切穿，底厚按 0 计。':'The cut extends beyond the plate. No material remains under the opening.'
   }
-  return zh?`甲从顶面切入 ${fmt(cut)} mm，剩下 ${fmt(thickness)} − ${fmt(cut)} = ${fmt(floor)} mm。`
-    :`The left cut removes ${fmt(cut)} mm. The floor is ${fmt(thickness)} − ${fmt(cut)} = ${fmt(floor)} mm thick.`
+  return zh?`甲从顶面切入 ${fmt(cut)} mm，剩下 ${subtraction(thickness,cut,floor)} mm。`
+    :`The left cut removes ${fmt(cut)} mm. The floor is ${subtraction(thickness,cut,floor)} mm thick.`
 }
 
 export const boredepth=lab({
@@ -41,7 +41,7 @@ export const boredepth=lab({
     return [stop('start','原板厚','Original',0),crossing!==undefined?stop('flush','恰好切穿','Just through',crossing)
       :stop('half','厚度改到一半','Halfway',end/2),stop('end','改后板厚','Resized',end)]
   },
-  frame:(p,t,zh)=>(zh?'板厚 ':'Thickness ')+fmt(depthAt(p,t).thickness,2)+' mm',
+  frame:(p,t,zh)=>(zh?'板厚 ':'Thickness ')+fmt(depthAt(p,t).thickness)+' mm',
   forecast:{at:'end',direct:true,label:'甲的剩余底厚',en:'Left floor thickness',unit:'mm',
     scale:p=>({min:0,max:p.thickness!,step:.5,start:0}),read:(p,t)=>depthAt(p,t).floor,explain:reason},
   given:(p,zh)=>zh?`板厚 ${p.initial} → ${p.thickness} mm，顶面固定。两孔垂直切入，甲定深 ${p.depth} mm、平底，乙贯穿全部。`

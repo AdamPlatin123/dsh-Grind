@@ -2,6 +2,22 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['嵌入式系统','Embedded systems']
 export const examples:Record<string,Example>={
+  irq:{
+    p:{next:8},
+    setup:['第 2 拍末请求，第 4 拍末指令结束。先看未屏蔽的情形。请求保持挂起，只在指令结束时响应，忽略进出开销。','A request arrives at the end of tick 2 and persists. The instruction ends at tick 4. Start unmasked. Respond only at instruction boundaries, with zero overhead.'],
+    ask:['处理程序从第几拍开始执行？','In which tick does the interrupt handler start running?'],
+    lecture:[
+      ['橙线从第 2 拍的右边开始。请求先挂起，第 4 拍末才转入处理。第一拍处理指令用的是第 5 拍。','The orange line begins at the right edge of tick 2. The request waits until entry at the end of tick 4. The handler runs in tick 5.','end','first'],
+      ['退回第 2 拍末。请求已经送到，主程序这条指令却还没完成。挂起让 CPU 记住这次请求。','Go back to the end of tick 2. The request has arrived while the main instruction is still running. The pending state remembers it.','request','pending'],
+      ['第 4 拍末指令结束。请求在等，又没有屏蔽，CPU 就在这条边线上转入处理程序。','At the end of tick 4 the instruction finishes. The request is pending and unmasked. The CPU enters the handler on this boundary.','accept','accept'],
+      ['往右走进第 5 拍，处理程序才开始占用 CPU。题目没给处理时长，还不能确定何时返回。','The handler runs in tick 5. We need its length to know when it returns.','first','first'],
+      ['补上处理共占 3 拍。沿绿色一行数第 5、6、7 拍。第 7 拍末处理完毕，立即返回。','Set the handler length to three ticks. Count ticks 5, 6 and 7 in green. The handler finishes and returns at the end of tick 7.','return','return',{service:3}],
+      ['蓝色一行从第 8 拍接着往前走。主程序执行的是原指令的下一条。','The blue row continues in tick 8. The main program executes the instruction following the one it finished.','resume','resume'],
+      ['回到原题，改为屏蔽到第 8 拍末。第 4 拍末虽然是边界，屏蔽仍然有效，主程序继续，请求也还在等。','Return to the original case and mask the interrupt through tick 8. At the end of tick 4 the mask still holds. Main continues and the request remains pending.','boundary','mask',{service:0,unmask:8,next:8}],
+      ['第 8 拍末也是指令边界。解除屏蔽立即生效，CPU 在这个边界就能响应。','The end of tick 8 is also an instruction boundary. The mask clears immediately, so the CPU accepts the pending request right here.','accept','accept'],
+      ['向下看绿色一行。处理程序用的第一格是第 9 拍。','Follow the arrow down. Tick 9 is the first tick used by the handler.','end','first'],
+    ],
+  },
   gpio:{
     setup:['一盏 LED 接在 GPIO 上。现在只知道输出锁存位写了 1。','An LED is connected to a GPIO pin. All we know is that 1 was written to the output latch.'],
     ask:['只知道写了 1，亮和灭还有几种可能？','With just the latch bit set to 1, how many LED states are possible?'],

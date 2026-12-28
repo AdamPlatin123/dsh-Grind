@@ -32,7 +32,7 @@ export const sketchlock=lab({
   marks:()=>[stop('start','原位置','Start',0),stop('across','试横移','Try x',2),stop('end','再试竖移','Then try y',4)],
   frame:(p,t,zh)=>{
     const {dx,dy}=sketchAt(p,t)
-    return (zh?'目标 ':'Target ')+`(${fmt(dx,2)}, ${fmt(dy,2)}) mm`
+    return (zh?'目标 ':'Target ')+`(${fmt(dx)}, ${fmt(dy)}) mm`
   },
   forecast:{at:'end',direct:true,label:'平移自由度',en:'Translational DOF',unit:'',digits:0,
     scale:()=>({min:0,max:2,step:1,start:0}),read:(p,t)=>sketchAt(p,t).dof,explain},

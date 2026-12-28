@@ -277,6 +277,7 @@ export const powerTransfer = (s: string) => /功角|无穷大母线|内电(?:势
   && !/点电荷|高斯面|静电学|point charges?|gaussian surface|electrostatics/i.test(s)
 export const irqBoundary = /指令(?:的)?(?:边界|结束|执行完)|拍末|拍起|拍轴|第\s*\d+\s*拍|instruction boundar|end of (?:an? |the )?instruction|clock cycles?/i
 export const sendAllowance = (s: string) => /零窗|(?:rwnd|(?:滑动|接收|通告)窗口)\s*(?:=|为|是|of|is)?\s*(?:零|0\b)|zero[- ]window/i.test(s)
+  || /TCP.{0,20}(?:流量控制.{0,15}拥塞控制|拥塞控制.{0,15}流量控制|双窗口|flow and congestion control)/i.test(s)
   || /rwnd|接收(?:端|方)?(?:通告|窗口)|receiv(?:e|er) window|advertised window/i.test(s) && /cwnd|拥塞窗口|在途|未确认|congestion window|in[- ]flight|outstanding/i.test(s)
 const packetTiming = (s: string) => /包头|包尾|整包|(?:首|末|第一个|最后一?个?)比特|(?:first|last) bit/i.test(s)
   && /链路|发送端|接收端|分组|比特|packet|link|transmi/i.test(s) && /到|离开|发完|抵达|收齐|arriv|leav|reach|sent|deliver/i.test(s)
@@ -303,7 +304,8 @@ export function applicable(name: string, text: string, context: string, named = 
     case 'aberration': return !imagingTask(context).imaging && !imagingTask(context).aperture
     case 'lens': return !imagingTask(context).pair || imagingTask(context).imaging
     case 'field': case 'gaussball': case 'rlcprobe': return !powerTransfer(context)
-    case 'realtime': return !irqBoundary.test(context)
+    case 'realtime': return !irqBoundary.test(context) && !/中断响应时序|中断请求与响应|interrupt timing/i.test(context)
+    case 'irq': return irqBoundary.test(context) || !/实时调度|任务截止|响应时间分析|\b(?:ms|milliseconds?|scheduling)\b/i.test(context)
     case 'roundtrip': return !irqBoundary.test(context) && !sendAllowance(context) && singleLink(context)
     case 'tcpwindow': case 'congestion': return !sendAllowance(context)
     case 'container': return !/物流|盛放|仓储|餐具/.test(context) || /虚拟机|操作系统|Docker|Linux|容器隔离/i.test(text)

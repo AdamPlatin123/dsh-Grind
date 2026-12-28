@@ -7,7 +7,7 @@ import { space } from './plot-paper.js'
 import { Label, Options, Scale } from './step-paper.js'
 
 function Dimension({x,y,len,mm,gap,vertical=false}:{x:number;y:number;len:number;mm:number;gap:number;vertical?:boolean}){
-  const lock=len>72, label=fmt(mm,2)+(lock?' mm':'')
+  const lock=len>72, label=fmt(mm)+(lock?' mm':'')
   const width=Math.min(len-12,label.length*10+(lock?20:6))
   return <g transform={`translate(${x} ${y}) rotate(${vertical?-90:0})`} {...spot(vertical?'height':'width',fmt(mm)+' mm')}>
     <path d={`M0 ${-28-gap}V-3M${len} ${-28-gap}V-3`} stroke={navy} opacity=".58"/>
@@ -49,7 +49,7 @@ export function SketchLock({p,t,zh,compact,uid,trying}:SceneProps){
   const lock=p.lock!, conditions=zh?['仅定尺寸','角在 x 轴','角锁原点']:['Size only','On x-axis','At origin']
   const position=zh?['位置未锁','左下角在 x 轴上','左下角与原点重合']:['Size fixed, position unset','Lower-left corner on x-axis','Lower-left corner fixed at origin']
   const why=zh?['x 和 y 都能改变','y = 0  ·  只能左右移','x = y = 0  ·  不能平移']:['x and y can vary','y = 0  ·  x only','x = y = 0  ·  pinned']
-  const point=(a:number,b:number)=>`(${fmt(a,1)}, ${fmt(b,1)}) mm`
+  const point=(a:number,b:number)=>`(${fmt(a)}, ${fmt(b)}) mm`
   const target=(zh?'目标 ':'Aim ')+(wait?point(p.dx!,p.dy!):point(s.dx,s.dy))
   const actual=(zh?'实到 ':'At ')+point(s.x,s.y)
   const drag=zh?'拖整个矩形，左右调 x，上下调 y':'Drag rectangle. Left/right for x, up/down for y'
@@ -89,7 +89,7 @@ export function SketchLock({p,t,zh,compact,uid,trying}:SceneProps){
       {lock===2&&<rect x={ox-10} y={oy-10} width={20} height={20} rx={3} fill={paper} stroke={navy} strokeWidth={2.5}/>}
       <circle cx={x} cy={y} r={7} fill={blue} stroke={paper} strokeWidth={2}/>
     </g>
-    {trying&&<g transform={`translate(${cx} ${cy})`} stroke={blue} fill={paper}>
+    {(trying||focus)&&!wait&&<g transform={`translate(${cx} ${cy})`} stroke={blue} fill={paper}>
       <circle r={16} strokeWidth={focus?2.5:1.5}/>
       <path d="M-10 0H10M0 -10V10M-7 -3l-3 3 3 3M7 -3l3 3-3 3M-3 -7l3-3 3 3M-3 7l3 3 3-3" strokeWidth={1.8} fill="none"/>
       {focus&&<circle r={19} strokeWidth={1.5} strokeDasharray="3 4" fill="none"/>}

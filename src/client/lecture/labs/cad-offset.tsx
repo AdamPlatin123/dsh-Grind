@@ -1,5 +1,5 @@
 import { offsetAt } from '../../../model/lecture/labs/cad-offset.js'
-import { fmt } from '../../../model/lecture/labs/lab-kit.js'
+import { fmt as dist } from '../../../model/lecture/labs/lab-kit.js'
 import { Bore, EdgeControl, Face, Span, Stock, navy } from './cad-paper.js'
 import { Guide, PlaceOnAxis, Tag, blue, faint, muted, seq, spot, teal, useMark, waitingForMark, warm, type SceneProps } from './paper.js'
 import { space } from './plot-paper.js'
@@ -13,7 +13,7 @@ export function HoleOffset({p,t,zh,compact,uid,trying}:SceneProps){
   const showStart=wait&&p.initial!==p.width
   const half=compact?33:28, end=X(width), upper=X(rightX), lower=X(leftX)
   const start=X(p.initial!), old=X(p.initial!-p.right!), r=4*step
-  const dist=(v:number)=>fmt(v,2), R=zh?'甲':'Upper', L=zh?'乙':'Lower'
+  const R=zh?'甲':'Upper', L=zh?'乙':'Lower'
   const heading=(zh?'板宽 ':compact?'W ':'Width ')+dist(p.initial!)+' → '+dist(wait?p.width!:width)+' mm'
   const drag=zh?'拖右边同时改宽':'Drag right edge'
   const lock=(top:boolean)=>{
@@ -69,9 +69,9 @@ export function HoleOffset({p,t,zh,compact,uid,trying}:SceneProps){
           :<circle cx={upper} cy={mid} r={4} fill={navy}/>}
       </g>
       <path d={`M${end} ${a+half}V${b-half}`} stroke={blue} strokeWidth={1.5} fill="none"/>
-      <Label x={w*.26} y={h-18} width={w*.45} size={20} strong tone={blue} id="shift"
+      <Label x={w*.26} y={h-18} width={w*.42} size={20} strong tone={blue} id="shift"
         text={(zh?'甲移动 ':'Shift ')+(shift>0?'+':'')+dist(shift)+' mm'}/>
-      <Label x={w*.74} y={h-18} width={w*.45} size={20} strong id="gap"
+      <Label x={w*.74} y={h-18} width={w*.42} size={20} strong id="gap"
         text={gap?(zh?'两孔相差 ':'Gap ')+dist(gap)+' mm':(zh?'两孔对齐':'Aligned')}/>
       <EdgeControl x={end} y={mid} reach={mid-a+half+12} control="width" label={drag} read={v=>(v-x)/step} trying={!!trying}/>
     </>}

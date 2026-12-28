@@ -55,7 +55,7 @@ export function EdgeControl({x,y,reach,vertical=false,centered=false,trying,cont
   const offset=centered?0:19, hit=centered?0:9
   const tx=x+(vertical?0:offset),ty=y+(vertical?offset:0)
   return <g>
-    {trying&&<>
+    {(trying||focused)&&<>
       {!centered&&<path d={`M${x} ${y}L${tx} ${ty}`} stroke={blue} strokeWidth={1.5}/>}
       <Grip x={tx} y={ty} vertical={vertical}/>
       {focused&&<circle cx={tx} cy={ty} r={21} stroke={blue} strokeWidth={1.8} strokeDasharray="3 4" fill="none"/>}

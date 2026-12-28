@@ -32,6 +32,11 @@ describe('CAD-2 · 两孔随同一次改宽更新',()=>{
     expect(offsetAt(q,t+.01).rightX).toBeLessThan(70)
     expect(offsetAt(q,4).gap).toBe(11.5)
   })
+  it('按十进制标注对齐，不把末位误差当成间距',()=>{
+    const q={initial:80.1,width:80.1,right:10.4,left:69.7}
+    expect(offsetAt(q,4)).toMatchObject({rightX:69.7,gap:0})
+    expect(offsetAt({...q,width:80.10001},4).gap).toBeGreaterThan(0)
+  })
   it('猜题只给原图与目标边界，静态题也不预填孔位',()=>{
     const before=picture('holeoffset',p,'place')
     expect(before).toContain('data-guess-axis="x"')
@@ -56,6 +61,15 @@ describe('CAD-3 · 孔轴上的材料',()=>{
     expect(depthAt(q,t-1e-8).open).toBe(true)
     expect(depthAt(q,t+1e-8).floor).toBeGreaterThan(0)
     expect(depthAt({...p,initial:16,thickness:8},4)).toMatchObject({floor:0,open:true,cut:8,through:8})
+    const thin={...p,thickness:12.0004}
+    expect(depthAt(thin,4).open).toBe(false)
+    expect(models.boredepth!.feedback!(thin,4,true)).not.toContain('12 − 12 =')
+  })
+  it('十进制板厚的临界帧与手动回放重合',()=>{
+    const q={initial:4,thickness:4.4,depth:4.3}
+    expect(depthAt(q,3)).toMatchObject({crossing:3,open:true,floor:0})
+    expect(depthAt(q,3.00001).open).toBe(false)
+    expect(depthAt({...q,initial:4.4,thickness:4},1)).toMatchObject({crossing:1,open:true,floor:0})
   })
   it('沿剖面自下向上猜底厚，先猜不预填，揭晓区分实切深度',()=>{
     const before=picture('boredepth',p,'place')

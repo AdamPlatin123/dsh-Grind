@@ -1,5 +1,5 @@
 import { depthAt } from '../../../model/lecture/labs/cad-depth.js'
-import { fmt } from '../../../model/lecture/labs/lab-kit.js'
+import { fmt as num } from '../../../model/lecture/labs/lab-kit.js'
 import { Bore, EdgeControl, Face, Span, Stock, navy } from './cad-paper.js'
 import { Guide, PlaceOnAxis, Tag, blue, faint, muted, seq, spot, teal, useMark, waitingForMark, warm, type SceneProps } from './paper.js'
 import { space } from './plot-paper.js'
@@ -15,7 +15,6 @@ function section(l:number,r:number,a:number,b:number,top:number,bottom:number,fl
 export function BoreDepth({p,t,zh,compact,uid,trying}:SceneProps){
   const {w,h}=space(compact), mark=useMark(), wait=waitingForMark(mark)
   const s=depthAt(p,wait?4:t), unit=compact?4.3:4.65
-  const num=(v:number)=>fmt(v,2)
   const mid=compact?205:320, dx=compact?88:134, first=mid-dx, last=mid+dx
   const top=compact?202:148, Y=(n:number)=>top+unit*n, bottom=Y(s.thickness)
   const plan=compact?111:88, radius=unit*5, half=unit*17.5, hh=unit*7.6

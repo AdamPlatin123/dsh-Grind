@@ -1,7 +1,7 @@
-import { resize } from './cad-resize.js'
+import { alignedWidth, resize, subtraction } from './cad-resize.js'
 import { ctl, fmt, lab, stop, tex, type Params } from './lab-kit.js'
 
-const alignment=(p:Params)=>p.left!+p.right!
+const alignment=(p:Params)=>alignedWidth(p.left!,p.right!)
 /** 两块板共享宽度。孔心横坐标都从左边读，驱动尺寸则各从自己的基准量。 */
 export function offsetAt(p:Params,t:number){
   const start=p.initial!, aligned=alignment(p)
@@ -12,8 +12,8 @@ export function offsetAt(p:Params,t:number){
 
 function explain(p:Params,t:number,zh:boolean){
   const {width,rightX}=offsetAt(p,t)
-  return zh?`从左到右，甲的孔心坐标加上右距就是板宽。${fmt(width)} − ${fmt(p.right!)} = ${fmt(rightX)} mm。`
-    :`The upper centre and its right offset span the width. ${fmt(width)} − ${fmt(p.right!)} = ${fmt(rightX)} mm.`
+  return zh?`从左到右，甲的孔心坐标加上右距就是板宽。${subtraction(width,p.right!,rightX)} mm。`
+    :`The upper centre and its right offset span the width. ${subtraction(width,p.right!,rightX)} mm.`
 }
 export const holeoffset=lab({
   cue:/(?:尺寸驱动|板宽与|板宽控制|基准边与)孔位|孔位随(?:尺寸|板宽)(?:变化|改变)|孔心.{0,18}(?:基准|右边|左边|右距|左距|右侧|左侧|板宽)|(?:板宽|基准边|改宽).{0,32}孔心|孔位与基准|hole (?:offset|position)|hole cent(?:er|re).{0,32}(?:left|right|edge)/i,
@@ -34,7 +34,7 @@ export const holeoffset=lab({
     return [stop('start','原板宽','Original',0),crossing!==undefined?stop('align','两孔对齐','Aligned',crossing)
       :stop('half','改宽一半','Halfway',end/2),stop('end','改后板宽','Resized',end)]
   },
-  frame:(p,t,zh)=>(zh?'板宽 ':'Width ')+fmt(offsetAt(p,t).width,2)+' mm',
+  frame:(p,t,zh)=>(zh?'板宽 ':'Width ')+fmt(offsetAt(p,t).width)+' mm',
   forecast:{at:'end',direct:true,label:'甲孔心的横坐标',en:'Upper hole x',unit:'mm',
     scale:()=>({min:0,max:150,step:1,start:0}),read:(p,t)=>offsetAt(p,t).rightX,explain},
   given:(p,zh)=>zh?`左边固定在 x = 0，向右为正。板宽 ${p.initial} → ${p.width} mm。甲锁右距 ${p.right} mm，乙锁左距 ${p.left} mm。`

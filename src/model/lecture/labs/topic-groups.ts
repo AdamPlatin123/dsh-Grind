@@ -28,7 +28,8 @@ export const branches = {
     electrical: 'threephase neutralwire rotatingfield',
     cad: 'sketchlock holeoffset boredepth',
     power: 'gridbalance powerangle inertiaresponse',
-    embedded: 'gpio pwm',
+    embedded: 'gpio pwm irq',
+    transport: 'flightcap',
   },
   mathematics: {
     algebra: 'dihedral cosets residues quintic characters spinors',
