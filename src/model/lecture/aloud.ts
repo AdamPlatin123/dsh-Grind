@@ -111,7 +111,7 @@ class Reader {
     if (token === ',' || token === '，' || token === ';') return { kind: 'comma', say: this.zh ? '，' : ',' }
     if (DOTS.has(token)) return { kind: 'dots', say: this.zh ? '一直到' : 'and so on to' }
     if (BIG.has(token)) return this.big(token)
-    if (GREEK.test(token)) return { kind: 'var', say: token.slice(1).toLowerCase() }
+    if (GREEK.test(token)) return { kind: 'var', say: token.slice(1) }
     if (WRAPPERS.test(token)) return { kind: 'var', ...this.wrap(this.group()) }
     if (/^\\[dtc]?frac$/.test(token)) return this.fraction()
     if (token === '\\sqrt') return this.root()

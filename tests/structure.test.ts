@@ -43,6 +43,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
   'client/views/outline.tsx': 400,
   'client/views/outline-table.tsx': 250,
   'client/views/outline-ops.ts': 150,
+  'client/book/tray.ts': 450,
   'client/text.ts': 700,
   'client/styles.ts': 600,
 }
@@ -50,7 +51,7 @@ const FILE_LINE_CAPS: Record<string, number> = {
 const DEFAULT_CAP = 400
 
 /** 浏览器端可以直接用的纯函数文件。它们自己不带 zod，也不从别的文件间接带进来。 */
-const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/seen', 'rules', 'book/types', 'book/find', 'book/exam', 'book/pick', 'book/paper', 'book/article', 'text', 'done', 'kept', 'graph', 'lecture/types', 'lecture/timing', 'lecture/said', 'lecture/aloud', 'lecture/symbols', 'lecture/ink', 'lecture/layout', 'lecture/things', 'lecture/scene', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'lecture/pauses', 'lecture/retell', 'lecture/cut', 'lecture/live', 'lecture/molecule', 'lecture/circuit', 'lecture/ray', 'lecture/instant', 'lecture/talk', 'lecture/sheet', 'course/types', 'course/units', 'course/reading', 'lecture/physics/choose', 'lecture/physics/controls', 'lecture/physics/angles', 'lecture/physics/prediction', 'lecture/physics/moments', 'lecture/physics/registry', 'lecture/physics/study', 'lecture/physics/guide', 'lecture/physics/fluids', 'lecture/physics/mechanics', 'lecture/physics/waves', 'lecture/physics/extra', ...readdirSync(join(SRC, 'model/lecture/labs')).filter(f=>f.endsWith('.ts')).map(f=>'lecture/labs/'+f.slice(0,-3))]
+const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/seen', 'rules', 'book/types', 'book/find', 'book/exam', 'book/pick', 'book/paper', 'book/article', 'text', 'done', 'kept', 'graph', 'lecture/types', 'lecture/timing', 'lecture/said', 'lecture/aloud', 'lecture/cases', 'lecture/readings', 'lecture/symbols', 'lecture/ink', 'lecture/layout', 'lecture/things', 'lecture/scene', 'lecture/expr', 'lecture/plane', 'lecture/guess', 'lecture/pauses', 'lecture/retell', 'lecture/cut', 'lecture/live', 'lecture/molecule', 'lecture/circuit', 'lecture/ray', 'lecture/instant', 'lecture/talk', 'lecture/sheet', 'course/types', 'course/units', 'course/reading', 'lecture/physics/choose', 'lecture/physics/controls', 'lecture/physics/angles', 'lecture/physics/prediction', 'lecture/physics/moments', 'lecture/physics/registry', 'lecture/physics/study', 'lecture/physics/guide', 'lecture/physics/fluids', 'lecture/physics/mechanics', 'lecture/physics/waves', 'lecture/physics/extra', ...readdirSync(join(SRC, 'model/lecture/labs')).filter(f=>f.endsWith('.ts')).map(f=>'lecture/labs/'+f.slice(0,-3))]
 
 CLIENT_MODEL_FILES.push('lecture/order', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips')
 

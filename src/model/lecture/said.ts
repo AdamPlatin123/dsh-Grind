@@ -5,6 +5,7 @@
  */
 import { struck } from '../text.js'
 import { readTex, UNITS } from './aloud.js'
+import { casesOf, tellCases } from './cases.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
 
@@ -56,27 +57,35 @@ function quiet(text: string, zh: boolean, code: boolean): string {
   return hasWords(out) ? out.replace(/ {2,}/g, ' ').trim() : text
 }
 
-/** 念出来是什么。 */
-export function aloudOf(say: string, zh = isChinese(say)): string {
+/** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。 */
+function spokenOf(say: string, zh: boolean, formula = (read: string): string => read): string {
   const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
-  const spoken = written.replace(MATH, (_, tex: string) => ` ${readTex(tex, zh)} `)
+  const spoken = written.replace(MATH, (_, tex: string) => ` ${formula(readTex(tex, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   const plain = spoken.replace(FACES, '')
   return quiet(zh ? slashless(plain) : plain, zh, CODE.test(say))
 }
 
+/** 念出来是什么。`whole`：这句话所在的整步。`around`：这一段导师说的话，听得出 `pp` 是不是在说基因型。 */
+export function aloudOf(say: string, zh = isChinese(say), whole = say, around = whole): string {
+  if (CODE.test(whole)) return spokenOf(say, zh)
+  if (zh) return tellCases(spokenOf(say, zh), casesOf(spokenOf(whole, zh), around), zh)
+  const cases = casesOf([...whole.matchAll(MATH)].map(([, tex]) => readTex(tex!, zh)).join(' . '), around)
+  return tellCases(spokenOf(say, zh, (read) => tellCases(read, cases, zh)), cases, zh, false)
+}
+
 /** 字幕上怎么写。里面有代码的不动。 */
 export const shownOf = (say: string, zh = isChinese(say)): string => (zh && !CODE.test(say) ? withSymbols(say) : say)
 
-/** 按句切开，每句两个样子。公式里的小数点、逗号不断句。 */
-export function linesOf(written: string): Sentence[] {
+/** 按句切开，每句两个样子。公式里的小数点、逗号不断句。`around` 见 `aloudOf`。 */
+export function linesOf(written: string, around = written): Sentence[] {
   const say = struck(written)
   const zh = isChinese(say)
   const kept: string[] = []
   // 公式先换成一个私用区的字，切完再换回来
   const safe = say.replace(MATH, (all) => { kept.push(all); return String.fromCharCode(0xe000 + kept.length - 1) })
   return sentencesOf(safe).map((piece) => piece.replace(/[\ue000-\uf8ff]/g, (ch) => kept[ch.charCodeAt(0) - 0xe000] ?? ''))
-    .map((piece) => ({ text: shownOf(piece, zh), aloud: aloudOf(piece, zh) }))
+    .map((piece) => ({ text: shownOf(piece, zh), aloud: aloudOf(piece, zh, say, around) }))
     // 单独一个表情、一串标点不算一句：光念它有的声音不出声，会被当成坏了。字幕上跟着前一句
     .reduce<Sentence[]>((lines, line) => {
       const last = lines.at(-1)
