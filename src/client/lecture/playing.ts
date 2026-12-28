@@ -26,6 +26,8 @@ export interface PlayerView {
   /** 正在讲（或刚讲完）的那一步。 */
   readonly active: number
   readonly caption: string
+  /** 正课停在哪一步（`段 id:第几步`），答完要回那里。没有插话就没有。 */
+  readonly halted?: string | undefined
   /** 差距和原因已经写在实验下方，字幕条不重复抄写。 */
   readonly comparingMark?: boolean | undefined
   /** 下一段课已经备好。 */

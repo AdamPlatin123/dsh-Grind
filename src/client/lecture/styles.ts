@@ -49,7 +49,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 .dt2-wb-group-answer { gap: 14px; padding: 20px 24px 22px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
 .dt2-wb-group-answer .dt2-wb-title { font-size: 1.1em; }
 .dt2-wb-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--dt2-accent-ink); font-family: var(--dsw-font-family, system-ui); font-size: 13px; font-weight: 600; }
-.dt2-wb-item { position: relative; min-width: 0; }
+.dt2-wb-item { position: relative; min-width: 0; } /* 正讲到哪、停在哪：左边一条细线，不占地方，也接不住点击 */ .dt2-wb-item[data-line]::before { content: ''; position: absolute; left: -12px; top: 3px; bottom: 3px; width: 0; border-left: 3px solid var(--dt2-accent); pointer-events: none; } .dt2-wb-item[data-line="halted"]::before { border-left-style: dashed; opacity: 0.6; }
 /* 从前面接过来的一份：轻轻落下来，不重画一遍 */
 .dt2-wb-item[data-copy] { animation: dt2-wb-land 420ms var(--dt2-out) both; }
 @keyframes dt2-wb-land { from { opacity: 0; translate: 0 -14px; } }

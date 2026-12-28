@@ -386,7 +386,7 @@ export class LecturePlayer {
     const next = this.#order[this.#shown]
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
-      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
+      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, halted: this.#breaks[0]?.key, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
       hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, onward: this.#onward(), pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
     }
   }
