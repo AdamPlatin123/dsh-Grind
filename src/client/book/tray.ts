@@ -354,7 +354,9 @@ export const booksIn = inRole('book')
 /** 论文印在上面的名字：文件名常常是一串数字。 */
 export const nameOfPaper = ({ role, book, name }: Pick<Paper, 'role' | 'book' | 'name'>): string => (role === 'article' ? book?.article?.title : undefined) ?? name
 /** 能不能开课：`none` 是没带资料，`wait` 是还在读，`scan` 是有一份扫描的还没认字，`pick` 是有一份还没勾。带了卷子或者论文，教材不勾也行：用到哪，翻到哪。 */
-export function trayState({ papers }: Pick<Tray, 'papers'>): 'none' | 'wait' | 'scan' | 'pick' | 'ready' {
+/** `folder`：文件夹里放不下的还没挑完。这时开课，挑的那几份会悄悄丢掉，所以先等他点「放进」或者「取消」。 */
+export function trayState({ papers, pending }: Pick<Tray, 'papers' | 'pending'>): 'none' | 'folder' | 'wait' | 'scan' | 'pick' | 'ready' {
+  if (pending) return 'folder'
   const good = papers.filter(({ trouble }) => trouble === undefined)
   return good.length === 0 ? 'none' : good.some(({ book, now }) => !book || (now && now.trouble === undefined)) ? 'wait' : good.some(needsScan) ? 'scan' : good.some((paper) => paper.role === 'book' && pagesIn(paper) === 0) && examsIn({ papers }).length + articlesIn({ papers }).length === 0 ? 'pick' : 'ready'
 }

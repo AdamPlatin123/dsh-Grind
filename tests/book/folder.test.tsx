@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { droppedFolders, sortFolder, walkFolders } from '../../src/client/book/folder.js'
 import { PaperPicker } from '../../src/client/book/picker.js'
-import { addFiles, addFolder, borrowTray, confirmFolder, resetTrayForTests, traysNow } from '../../src/client/book/tray.js'
+import { addFiles, addFolder, borrowTray, broughtNow, confirmFolder, dismissFolder, resetTrayForTests, trayState, traysNow } from '../../src/client/book/tray.js'
 import { setLocale } from '../../src/client/text.js'
 import { MAX_BOOKS } from '../../src/model/book/types.js'
 
@@ -121,5 +121,12 @@ it('少选未放满时不误报上限；等待期间名额变少时按最新名�
   expect(traysNow().papers.filter(({ trouble }) => trouble === undefined)).toHaveLength(MAX_BOOKS)
   expect(traysNow().folder).toEqual({ added: MAX_BOOKS - 3, left: 3, skipped: 0 })
   await act(async () => root.unmount())
+})
+it('还没挑完就不算准备好：这时不能开课，免得挑的几份悄悄丢掉；取消了才照没放文件夹来算', () => {
+  addFolder(Array.from({ length: MAX_BOOKS + 1 }, (_, i) => at(`书/${i + 1}.pdf`)))
+  expect(trayState(traysNow())).toBe('folder')
+  expect(broughtNow()).toBeUndefined()
+  dismissFolder()
+  expect(trayState(traysNow())).toBe('none')
 })
 it('空文件夹说清楚', () => { addFolder([at('书/a.txt')]); expect(traysNow().folder).toEqual({ added: 0, left: 0, skipped: 1 }) })
