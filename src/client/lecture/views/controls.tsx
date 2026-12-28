@@ -179,7 +179,7 @@ export function Controls(props: ControlsProps): ReactNode {
   /** 先给了准话，下半截还在写。 */
   const more = phase === 'answered' && view.awaiting && tutorRunning
   const retry = !still && !tutorRunning && props.waitingAnswer
-  const mood = phase === 'playing' ? 'talk' : waitingNext || reading || more || (asking && question === 'sent') ? 'think' : 'calm'
+  const mood = view.speaking ? 'talk' : waitingNext || reading || more || (asking && question === 'sent') ? 'think' : 'calm'
   /** 学习者问了一句：等回答时她在想，刚开口回答时她听懂了，讲到第二步就换回小头像。自己改口的那种不算。 */
   const reaction = asking && question === 'sent' ? 'think' : !asking && beat?.segment.kind === 'answer' && !beat.segment.correction && beat.index === 0 && phase === 'playing' ? 'aha' : undefined
 

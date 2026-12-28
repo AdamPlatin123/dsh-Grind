@@ -26,6 +26,8 @@ export interface PlayerView {
   /** 正在讲（或刚讲完）的那一步。 */
   readonly active: number
   readonly caption: string
+  /** 真的开了口、还没说完。等声音、实验先演、画还没画完的时候都不算。 */
+  readonly speaking: boolean
   /** 差距和原因已经写在实验下方，字幕条不重复抄写。 */
   readonly comparingMark?: boolean | undefined
   /** 下一段课已经备好。 */
