@@ -186,14 +186,9 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     if (!from || !to) return []
-    if (from === to) {
-      const self = action.nodes.find((node) => node.id === edge.from)
-      const dir = self && action.nodes.some((other) => other.id !== self.id && other.col === self.col && other.row < self.row) ? 1 : -1
-      const cx = from.x + from.w / 2
-      const edgeY = dir < 0 ? from.y : from.y + from.h
-      const off = Math.min(20, from.w * 0.24)
-      return [{ edge, a: { x: cx - off, y: edgeY + dir * 3 }, c: { x: cx, y: edgeY + dir * 76 }, b: { x: cx + off, y: edgeY + dir * 9 }, note: notes[i]! }]
-    }
+    // 回到自己的箭头：上面有方框就从下边绕，没有就从上边绕
+    const turn = (side: number, dx: number, far: number): Pt => ({ x: center(from).x + side * dx, y: center(from).y + side * (from.h / 2 + far) })
+    if (from === to) { const [side, off] = [nodes.some((box) => Math.abs(center(box).x - center(from).x) < 1 && box.y < from.y) ? 1 : -1, Math.min(20, from.w * 0.24)]; return [{ edge, a: turn(side, off, 3), c: turn(side, 0, 76), b: turn(side, -off, 9), note: notes[i]! }] }
     const [p, q] = [center(from), center(to)]
     const length = Math.hypot(q.x - p.x, q.y - p.y) || 1
     const normal = { x: (q.y - p.y) / length, y: -(q.x - p.x) / length }

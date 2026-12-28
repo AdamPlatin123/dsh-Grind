@@ -14,8 +14,7 @@ import { join } from 'node:path'
 import type { FoundArticle } from '../../model/book/article.js'
 import { dissect, MOST_PAGES as ARTICLE_LIMIT, sectionsOf } from '../../model/book/dissect.js'
 import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
-import { headerBottomOf, MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
-import type { InkBox } from '../../model/book/split.js'
+import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
 import { BOOK_ID, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage, Chapter, PageLine, Span } from '../../model/book/types.js'
@@ -27,7 +26,7 @@ import { jpegSize, photosToPdf } from './photo-pdf.js'
 import { render } from './drawing.js'
 import { Paged } from './paged.js'
 import { photoType } from './scan.js'
-import { inkBoxesOfPng } from './ink-boxes.js'
+import { inkPagesOf } from './ink-boxes.js'
 import { turnedPng } from './png.js'
 import { drawPdf, readPdf, warmReader } from './read.js'
 import type { ReadReply } from './read.js'
@@ -307,22 +306,7 @@ export class Books {
   /** 这一份里的题。`extra`：导师指出来的、程序没认出来的几题从哪张哪行开始。 */
   async exam(id: string, extra: readonly (readonly [page: number, line: number])[] = []): Promise<FoundExam | undefined> {
     const own = await this.#forAnalysis(id, EXAM_LIMIT)
-    if (!own) return undefined
-    if (own.pages.length === 0) return { likely: false, papers: [] }
-    const inkPages = await this.#inkPages(id, own.pages)
-    return splitExam(own.pages, own.book.name, extra, inkPages)
-  }
-
-  async #inkPages(id: string, pages: readonly BookPage[]): Promise<InkBox[][] | undefined> {
-    const out: InkBox[][] = []
-    let any = false
-    for (let i = 0; i < pages.length; i += 1) {
-      const png = await readFile(join(this.dir, id, `p${i + 1}.png`)).catch(() => undefined)
-      if (!png) { out.push([]); continue }
-      any = true
-      out.push(inkBoxesOfPng(png, headerBottomOf(pages, i)))
-    }
-    return any ? out : undefined
+    return own && (own.pages.length ? splitExam(own.pages, own.book.name, extra, await inkPagesOf(join(this.dir, id), own.pages)) : { likely: false, papers: [] })
   }
 
   /** 学习者说了这一份是论文：看着像不像都照论文拆开，图、表、公式各在哪，有哪几节。 */

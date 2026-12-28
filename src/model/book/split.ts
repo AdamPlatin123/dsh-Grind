@@ -102,12 +102,11 @@ function runningOf(pages: readonly (readonly Plain[])[]): (row: Plain) => boolea
   return (row) => repeated(row) || explicit(row) || ((row.y < HEADER_TOP || row.low > HEADER_BOTTOM) && (bands[row.page - 1] ?? []).some((y) => Math.abs(row.y - y) < 0.015))
 }
 
-/** 供宿主侧提取墨迹框时跳过顶部页眉区域，无页眉时返回 0。 */
-export function headerBottomOf(pages: readonly BookPage[], pageIndex: number): number {
+/** 每一页的页眉到哪为止，没有就是 0。量墨迹时从它下面开始。 */
+export function headerBottoms(pages: readonly BookPage[]): number[] {
   const plain = pages.map(({ lines }, i) => plainOf(lines, i + 1))
   const running = runningOf(plain)
-  const tops = (plain[pageIndex] ?? []).filter((row) => row.y < HEADER_TOP && running(row))
-  return tops.length > 0 ? Math.max(...tops.map(({ low }) => low)) + 0.01 : 0
+  return plain.map((rows) => Math.max(0, ...rows.filter((row) => row.y < HEADER_TOP && running(row)).map(({ low }) => low + 0.01)))
 }
 
 const plainOf = (lines: readonly PageLine[], page: number, whole = adrift({ lines: [...lines] })): Plain[] => lines.flatMap((line, no): Plain[] => {
@@ -229,75 +228,20 @@ function startsOf(rows: readonly Row[], from: number, to: number): { starts: Sta
   return { starts: named, stops: [...heads.map(({ at }) => at), ...rows.flatMap(({ text }, at) => (at >= from && at < to && VOLUME.test(text) ? [at] : []))] }
 }
 
-/** 在单栏内合并文字行与墨迹块；跨页顶部的孤立截图归给上一页最后一题。 */
-function cutsWithInk(rows: readonly Row[], at: number, end: number, inkPages: readonly (readonly InkBox[])[], totalPages: number, isLastOnPage: boolean): Cut[] {
-  const answer = rows.findIndex(({ text }, i) => i > at && i < end && INLINE.test(text))
-  const last = answer > 0 ? answer : end
-  const round = (value: number): number => Math.round(value * 1e4) / 1e4
-  const colBounds = new Map<number, Column[]>()
-  for (const row of rows) {
-    const list = colBounds.get(row.page) ?? []
-    if (!list[row.col]) list[row.col] = row.box
-    colBounds.set(row.page, list)
-  }
-  const regionOf = (page: number, col: number): readonly [number, number] => {
-    const cols = colBounds.get(page) ?? []
-    if (cols.length <= 1) return [0, 1]
-    const from = col === 0 ? 0 : (cols[col - 1]!.to + cols[col]!.from) / 2
-    const to = col === cols.length - 1 ? 1 : (cols[col]!.to + cols[col + 1]!.from) / 2
-    return [from, to]
-  }
-  const out: Cut[] = []
-  for (let from = at; from < last;) {
-    const start = from
-    const { page, col } = rows[from]!
-    let to = from
-    while (to < last && rows[to]!.page === page && rows[to]!.col === col) to += 1
-    from = to
-    if (rows[to - 1]!.loose === 'page') { out.push({ page, x: 0, y: 0, w: 1, h: 1 }); continue }
-    const own = rows.slice(start, to).filter(({ loose }) => !loose)
-    if (own.length === 0) continue
-    const [colFrom, colTo] = regionOf(page, col)
-    const yTop = Math.max(0, Math.min(...own.map(({ y }) => y)) - 0.008)
-    const lastY = Math.max(...own.map(({ y }) => y))
-    const after = rows.find((row, idx) => idx >= end && row.page === page && row.col === col && row.y > lastY + 0.005)
-    const yBot = after ? after.y - 0.006 : 0.915
-    const boxes: InkBox[] = [[Math.min(...own.map(({ x }) => x)), Math.min(...own.map(({ y }) => y)), Math.max(...own.map(({ right }) => right)), Math.max(...own.map(({ low }) => low))]]
-    for (const b of inkPages[page - 1] ?? []) {
-      const cx = (b[0] + b[2]) / 2
-      const cy = (b[1] + b[3]) / 2
-      if (cx < colFrom || cx > colTo) continue
-      if (cy >= yTop && cy <= yBot && b[1] >= yTop - 0.01 && b[3] <= yBot + 0.015) boxes.push(b)
-      else if (b[1] >= yTop - 0.01 && b[1] < yBot && b[3] > yBot && !after) boxes.push(b)
-    }
-    const x0 = Math.max(0, Math.min(...boxes.map((b) => b[0])))
-    const y0 = Math.max(0, Math.min(...boxes.map((b) => b[1])))
-    const x1 = Math.min(1, Math.max(...boxes.map((b) => b[2])))
-    const y1 = Math.min(1, Math.max(...boxes.map((b) => b[3])))
-    out.push({ page, x: round(x0), y: round(y0), w: round(x1 - x0), h: round(y1 - y0) })
-  }
-  const lastPage = rows[Math.max(at, last - 1)]?.page
-  if (isLastOnPage && answer < 0 && lastPage !== undefined && lastPage + 1 <= totalPages) {
-    const nextPage = lastPage + 1
-    const firstNext = rows.find((row) => row.page === nextPage)
-    const nextTextY = firstNext ? firstNext.y - 0.008 : 0.915
-    const orphans = (inkPages[nextPage - 1] ?? [])
-      .filter((b) => b[1] < nextTextY - 0.005)
-      .map((b): InkBox => [b[0], b[1], b[2], Math.min(b[3], nextTextY)])
-    if (orphans.length > 0) {
-      const x0 = Math.max(0, Math.min(...orphans.map((b) => b[0])))
-      const y0 = Math.max(0, Math.min(...orphans.map((b) => b[1])))
-      const x1 = Math.min(1, Math.max(...orphans.map((b) => b[2])))
-      const y1 = Math.min(1, Math.max(...orphans.map((b) => b[3])))
-      out.push({ page: nextPage, x: round(x0), y: round(y0), w: round(x1 - x0), h: round(y1 - y0) })
-    }
-  }
-  return out.length > 0 ? out : [{ page: rows[at]!.page, x: 0, y: 0, w: 1, h: 1 }]
+/** 这一栏从哪到哪：两栏之间从中间分开。 */
+function regionOf(rows: readonly Row[], page: number, col: number): Column {
+  const cols: Column[] = []
+  for (const row of rows) if (row.page === page) cols[row.col] ??= row.box
+  const [before, own, after] = [cols[col - 1], cols[col], cols[col + 1]]
+  return { from: before && own ? (before.to + own.from) / 2 : 0, to: after && own ? (own.to + after.from) / 2 : 1 }
 }
 
-/** 从第 `at` 行到 `end` 之前，印在哪几块。 */
-function cutsOf(rows: readonly Row[], at: number, end: number, inkPages?: readonly (readonly InkBox[])[], totalPages = 0, isLastOnPage = false): Cut[] {
-  if (inkPages && inkPages.length > 0) return cutsWithInk(rows, at, end, inkPages, totalPages, isLastOnPage)
+/**
+ * 从第 `at` 行到 `end` 之前，印在哪几块。
+ *
+ * 先照字量，有整页的图（`ink`）再把题里的配图、表格、公式圈进来。只往外扩到下一行字为止：下面跟着答案的，扩到答案前面，不把答案剪给学生看。
+ */
+function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (readonly InkBox[])[] = []): Cut[] {
   const answer = rows.findIndex(({ text }, i) => i > at && i < end && INLINE.test(text))
   const last = answer > 0 ? answer : end
   const out: Cut[] = []
@@ -314,9 +258,25 @@ function cutsOf(rows: readonly Row[], at: number, end: number, inkPages?: readon
     if (own.length === 0) continue
     const next = rows[to]
     const top = Math.max(0, Math.min(...own.map(({ y }) => y)) - 0.004)
-    const foot = Math.min(1, Math.max(...own.map(({ low }) => low)) + 0.005)
-    const low = next && next.page === page && next.col === col ? next.y - 0.004 : 0.95
-    out.push({ page, x: round(box.from), y: round(top), w: round(box.to - box.from), h: round(foot - top), ...(low - foot > 0.02 ? { low: round(low) } : {}) })
+    const words = Math.min(1, Math.max(...own.map(({ low }) => low)) + 0.005)
+    const below = next && next.page === page && next.col === col ? next.y - 0.004 : undefined
+    const low = below ?? 0.95
+    const region = regionOf(rows, page, col)
+    const drawn = (ink[page - 1] ?? []).filter(([x0, y0, x1, y1]) => (x0 + x1) / 2 >= region.from && (x0 + x1) / 2 <= region.to && y0 >= top - 0.01 && y1 <= (below === undefined ? 0.93 : below + 0.004))
+    const left = Math.max(0, Math.min(box.from, ...drawn.map(([x0]) => x0)))
+    const right = Math.min(1, Math.max(box.to, ...drawn.map(([, , x1]) => x1)))
+    const foot = Math.max(words, ...drawn.map(([, , , y1]) => Math.min(y1, low)))
+    out.push({ page, x: round(left), y: round(top), w: round(right - left), h: round(foot - top), ...(low - foot > 0.02 ? { low: round(low) } : {}) })
+  }
+  // 题在页尾，配图印到了下一页最上面：下一页第一行字上面的图算这一题的
+  const page = (rows[last - 1]?.page ?? 0) + 1
+  const first = rows.find((row) => row.page === page)
+  if (answer < 0 && (end >= rows.length || rows[end] === first)) {
+    const spilled = (ink[page - 1] ?? []).filter(([, y0, , y1]) => y0 < (first ? first.y - 0.013 : 0.915) && y1 <= (first?.y ?? 0.93))
+    if (spilled.length > 0) {
+      const [x0, y0, x1, y1] = [Math.min(...spilled.map((one) => one[0])), Math.min(...spilled.map((one) => one[1])), Math.max(...spilled.map((one) => one[2])), Math.max(...spilled.map((one) => one[3]))]
+      out.push({ page, x: round(x0), y: round(y0), w: round(x1 - x0), h: round(y1 - y0) })
+    }
   }
   return out.length > 0 ? out : [{ page: rows[at]!.page, x: 0, y: 0, w: 1, h: 1 }]
 }
@@ -351,13 +311,10 @@ export function splitExam(pages: readonly BookPage[], name: string, extra: reado
     const ends = [...all.map(({ at }) => at), ...stops, to].sort((a, b) => a - b)
     return {
       ...(title === undefined ? {} : { name: title }), from: rows[from]?.page ?? 1, to: rows[Math.max(from, to - 1)]?.page ?? pages.length,
-      questions: all.map(({ at, no, marks }, qi): FoundQuestion => {
+      questions: all.map(({ at, no, marks }): FoundQuestion => {
         const end = ends.find((one) => one > at) ?? to
-        const nextQ = all[qi + 1]
-        const lastRowPage = rows[Math.max(at, end - 1)]?.page ?? rows[at]!.page
-        const isLastOnPage = !nextQ || rows[nextQ.at]!.page > lastRowPage
         return {
-          no, at: [rows[at]!.page, rows[at]!.line], cuts: cutsOf(rows, at, end, inkPages, pages.length, isLastOnPage), ...(marks === undefined ? {} : { marks }),
+          no, at: [rows[at]!.page, rows[at]!.line], cuts: cutsOf(rows, at, end, inkPages), ...(marks === undefined ? {} : { marks }),
           start: rows.slice(at, Math.min(end, at + 3)).map(({ text }) => text).join(' ').replace(/\s+/g, ' ').trim().slice(0, 60),
         }
       }),

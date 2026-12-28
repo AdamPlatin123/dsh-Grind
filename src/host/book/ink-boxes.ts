@@ -2,7 +2,12 @@
  * 从渲染好的页面 PNG 里提取非白墨迹块（归一化 [x0, y0, x1, y1]），供 splitExam 把配图、表格、
  * 独立公式和跨页顶部的孤立截图一并纳入裁剪框。复用 png.ts 的 grayOf，无外部依赖。
  */
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { headerBottoms } from '../../model/book/split.js'
 import type { InkBox } from '../../model/book/split.js'
+import type { BookPage } from '../../model/book/types.js'
 import { grayOf } from './png.js'
 
 const GRID = 200
@@ -99,4 +104,17 @@ export function inkBoxesOfPng(png: Uint8Array, skipYTop = 0): InkBox[] {
     }
   }
   return boxes
+}
+
+/** 已经画好的那几页各有哪些墨迹。一页都没画过就是 undefined。每页最上面都印着的校徽、横线不算哪一题的。 */
+export async function inkPagesOf(folder: string, pages: readonly BookPage[]): Promise<InkBox[][] | undefined> {
+  const tops = headerBottoms(pages)
+  const out: InkBox[][] = []
+  for (let i = 0; i < pages.length; i += 1) {
+    const png = await readFile(join(folder, `p${i + 1}.png`)).catch(() => undefined)
+    out.push(png ? inkBoxesOfPng(png, tops[i]) : [])
+  }
+  const same = (a: InkBox, b: InkBox): boolean => a.every((value, k) => Math.abs(value - b[k]!) < 0.012)
+  const own = out.map((boxes, i) => boxes.filter((box) => box[3] > 0.14 || !out.some((other, j) => j !== i && other.some((one) => same(one, box)))))
+  return own.some(({ length }) => length > 0) ? own : undefined
 }

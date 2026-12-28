@@ -1,12 +1,16 @@
 /** 往年卷子：照题号把题一道道认出来，按考点数次数。全是纯函数，不用起宿主。真的 PDF 在 `tools/e2e/exam-walk.mjs` 里。 */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { looseOf, paperName, pilesOf, questionName, questionNo } from '../../src/model/book/exam.js'
 import type { CourseExam, FoundPaper } from '../../src/model/book/exam.js'
 import { leftOver, moved, sorted, sortIssues } from '../../src/model/book/sort.js'
-import { inkBoxesOfPng } from '../../src/host/book/ink-boxes.js'
+import { inkBoxesOfPng, inkPagesOf } from '../../src/host/book/ink-boxes.js'
 import { pngFile } from '../../src/host/book/png.js'
-import { headerBottomOf, splitExam } from '../../src/model/book/split.js'
+import { headerBottoms, splitExam } from '../../src/model/book/split.js'
 import type { BookPage } from '../../src/model/book/types.js'
 import { P2022, P2023, TOPICS } from './papers.js'
 import { line, PAGES, sheet } from './shelf.js'
@@ -104,7 +108,7 @@ describe('认题', () => {
       ],
     }
     const pages = [p1, p2, p3]
-    expect(headerBottomOf(pages, 0)).toBeGreaterThan(0.11)
+    expect(headerBottoms(pages)[0]).toBeGreaterThan(0.11)
     const [paper] = splitExam(pages, '2026 期末试卷.pdf').papers
     expect(paper!.questions.map(({ no, at }) => [no, at[0]])).toEqual([['1', 1], ['2', 1], ['3', 2], ['4', 2], ['6', 3]])
     expect(paper!.questions[1]!.cuts[0]!.x).toBeGreaterThan(0.5)
@@ -156,11 +160,45 @@ describe('认题', () => {
       { y: 0.65, h: 0.025, runs: [[0.10, 0.40, '3. Next question after spilled image']] },
     )
     const [paper] = splitExam([p1, p2], '题目.pdf', [], [[[0.10, 0.15, 0.80, 0.50]], [[0.15, 0.05, 0.85, 0.55]]]).papers
-    expect(paper!.questions[0]!.cuts).toEqual([{ page: 1, x: 0.1, y: 0.1, w: 0.7, h: 0.4 }])
-    expect(paper!.questions[1]!.cuts).toEqual([
-      { page: 1, x: 0.1, y: 0.7, w: 0.4, h: 0.025 },
-      { page: 2, x: 0.15, y: 0.05, w: 0.7, h: 0.5 },
-    ])
+    // 配图圈了进来，右边和下边都让到图的边上
+    expect(paper!.questions[0]!.cuts).toHaveLength(1)
+    expect(paper!.questions[0]!.cuts[0]).toMatchObject({ page: 1, x: 0.085, y: 0.096, w: 0.715, h: 0.404 })
+    expect(paper!.questions[1]!.cuts.at(-1)).toEqual({ page: 2, x: 0.15, y: 0.05, w: 0.7, h: 0.5 })
+  })
+
+  it('答案印在题下面的，剪到答案前面；没有整页的图，剪的和以前一样', () => {
+    const texts: readonly (readonly [number, string])[] = [[0.12, '1. 求函数的导数'], [0.16, 'f(x) = x^2 + 3x'], [0.34, '【答案】2x+3'], [0.38, '由求导法则得到'], [0.5, '2. 求下面的积分'], [0.54, '从 0 到 1'], [0.6, '【答案】1/2']]
+    const page = sheet(...texts.map(([y, text]) => ({ y, h: 0.02, runs: [[0.1, 0.5, text]] as [number, number, string][] })))
+    // 每行字都有墨迹，第 1 题的题目和答案之间还有一张图
+    const ink = [[...texts.map(([y]) => [0.1, y, 0.6, y + 0.02] as const), [0.2, 0.2, 0.7, 0.32] as const]]
+    const [plain, drawn] = [undefined, ink].map((pages) => splitExam([page], '2024 期末试卷.pdf', [], pages).papers[0]!.questions.map(({ cuts }) => cuts))
+    expect(plain!.map(([cut]) => cut!.y + cut!.h)).toEqual([expect.closeTo(0.185), expect.closeTo(0.565)])
+    // 图进来了，答案没有
+    expect(drawn!.map(([cut]) => cut!.y + cut!.h)).toEqual([expect.closeTo(0.32), expect.closeTo(0.565)])
+    expect(drawn![0]).toHaveLength(1)
+    // 一页图都没画过，和不给一样
+    expect(splitExam([page], '2024 期末试卷.pdf', [], [[]]).papers).toEqual(splitExam([page], '2024 期末试卷.pdf').papers)
+  })
+
+  it('每页最上面都印着的校徽，不算上一题的', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ink-'))
+    try {
+      const drawn = (blocks: readonly (readonly [number, number, number, number])[]): Buffer => {
+        const data = new Uint8Array(200 * 200).fill(255)
+        for (const [x0, y0, x1, y1] of blocks) for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) data[y * 200 + x] = 0
+        return pngFile(200, 200, 1, data)
+      }
+      const badge = [20, 6, 40, 14] as const
+      await writeFile(join(dir, 'p1.png'), drawn([badge, [20, 40, 120, 60]]))
+      await writeFile(join(dir, 'p2.png'), drawn([badge, [30, 30, 90, 50]]))
+      const pages = [sheet({ y: 0.1, h: 0.02, runs: [[0.1, 0.4, '1. 第一题']] }), sheet({ y: 0.5, h: 0.02, runs: [[0.1, 0.4, '2. 第二题']] })]
+      const ink = await inkPagesOf(dir, pages)
+      expect(ink!.map(({ length }) => length)).toEqual([1, 1])
+      const [first] = splitExam(pages, '题目.pdf', [], ink).papers[0]!.questions
+      expect(first!.cuts.map(({ page }) => page)).toEqual([1, 2])
+      expect(first!.cuts[1]!.y).toBeGreaterThan(0.13)
+      expect(await inkPagesOf(join(dir, 'none'), pages)).toBeUndefined()
+    } finally { await rm(dir, { recursive: true, force: true }) }
   })
 })
 
