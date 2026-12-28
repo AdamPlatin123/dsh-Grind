@@ -188,9 +188,9 @@ Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请
 
 也可以来微信群「DSH-Grind」聊。群里消息容易被冲走，要修的毛病还是写在 issue 里。
 
-<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind」的二维码，2027 年 1 月 2 日前有效"></p>
+<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind」的二维码，2027 年 1 月 4 日前有效"></p>
 
-群二维码 7 天换一次，这张在 2027 年 1 月 2 日前有效。扫不进去就在 issue 里说一声，我换新的。
+群二维码 7 天换一次，这张在 2027 年 1 月 4 日前有效。扫不进去就在 issue 里说一声，我换新的。
 
 想改代码的看[参与开发](CONTRIBUTING.md)。仓库里的代码有时会比安装包新，差了什么看[更新记录](CHANGELOG.md)。
 

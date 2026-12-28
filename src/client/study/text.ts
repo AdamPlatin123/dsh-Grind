@@ -7,6 +7,10 @@ import type { Subject } from '../ui/cover.js'
 
 const zh = {
   home: '主页', trail: '现在在哪', backTo: (where: string) => `回到「${where}」`, sampleFrom: '刚才的主题', switchLabel: '怎么学', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
+  about: {
+    open: '关于和交流', close: '关闭', group: '微信群「DSH-Grind」', codeAlt: '微信群「DSH-Grind」的二维码', scan: '用微信扫一扫进群，问问题、说想法都行。', until: '微信群码 7 天一换，这张在 2027 年 1 月 4 日前有效。',
+    ended: '这一版带的群码过期了。最新的放在 GitHub 上。', newCode: '看最新的群码', trouble: '碰到毛病', troubleNote: '群里消息容易被冲走，要修的毛病写在 GitHub 上，能带张截图最好。', issue: '反馈问题', changes: '更新记录',
+  },
   artCredit: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
   anotherQuote: '换一句', daysUnit: '天', daysAgoUnit: '天前',
   models: 'DeepSeek 模型', olderModel: '更早的模型', newerModel: '更新的模型', releasedOn: (on: string) => `${on}发布`, releaseGap: (days: number) => `跟上一个隔了 ${days} 天`, releaseFirst: '官方更新日志里最早的一个',
@@ -57,6 +61,10 @@ const zh = {
 type StudyCopy = typeof zh
 const en: StudyCopy = {
   home: 'Home', trail: 'Where you are', backTo: (where) => `Back to ${where}`, sampleFrom: 'Your topic', switchLabel: 'How to learn', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
+  about: {
+    open: 'About and community', close: 'Close', group: 'WeChat group “DSH-Grind”', codeAlt: 'QR code of the WeChat group “DSH-Grind”', scan: 'Scan it in WeChat to join. The chat is mostly in Chinese.', until: 'WeChat replaces group codes every 7 days. This one works until January 4, 2027.',
+    ended: 'The group code in this version has expired. The latest one is on GitHub.', newCode: 'See the latest code', trouble: 'Something wrong?', troubleNote: 'Chat messages get buried, so please report problems on GitHub, with a screenshot if you can.', issue: 'Report a problem', changes: 'Change log',
+  },
   artCredit: 'Fan art · Original character “Mingyue” by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',
   anotherQuote: 'Another one', daysUnit: 'days', daysAgoUnit: 'days ago',
   models: 'DeepSeek models', olderModel: 'Older model', newerModel: 'Newer model', releasedOn: (on) => `Released ${on}`, releaseGap: (days) => `${days} days after the one before`, releaseFirst: 'The first one in the official change log',

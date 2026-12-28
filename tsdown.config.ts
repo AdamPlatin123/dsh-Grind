@@ -66,6 +66,7 @@ export default defineConfig([
     dts: false,
     sourcemap: true,
     clean: false,
+    define: { __GRIND_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
     loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
     // `deps.neverBundle` is the current spelling of the old `external` option.
     deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },

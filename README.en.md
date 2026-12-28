@@ -162,7 +162,7 @@ People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past p
 
 Please [open an issue](../../issues/new/choose) if something breaks, with a screenshot if you can. I'd also like to know if the tutor was too shallow, too deep or too wordy.
 
-There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 2, 2027.
+There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 4, 2027.
 
 To work on the code, start with [Contributing](CONTRIBUTING.en.md). The code here is sometimes newer than the released package; the [changelog](CHANGELOG.md) (in Chinese) says what changed.
 

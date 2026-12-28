@@ -173,6 +173,15 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-sample-title { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.4; text-wrap: balance; }
 .dt2-sample-body .dt2-btn { margin-top: 20px; }
 .dt2-home-sample { align-self: center; }
+.dt2-about-open { align-self: flex-end; margin-bottom: -36px; position: relative; z-index: 1; }
+.dt2-about { box-sizing: border-box; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 0.5px solid var(--dt2-line); border-radius: 20px; background: var(--dt2-bg); color: var(--dt2-text); }
+.dt2-about::backdrop { background: rgb(0 0 0 / 0.4); }
+.dt2-about-body { display: grid; gap: 24px; padding: 20px 24px 24px; } .dt2-about-body > header { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
+.dt2-about h2 { margin: 0; font-size: 20px; font-weight: 600; } .dt2-about h2 small { margin-left: 8px; color: var(--dt2-muted); font-size: 13px; font-weight: 500; }
+.dt2-about h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; } .dt2-about p { margin: 0; font-size: 14px; line-height: 1.6; }
+.dt2-about-group { display: grid; justify-items: center; gap: 8px; text-align: center; } .dt2-about-group img { display: block; padding: 8px; border-radius: 12px; background: #fff; } .dt2-about-group small { color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
+.dt2-about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .dt2-about a.dt2-btn { text-decoration: none; }
+.dt2-about .dt2-about-credit { color: var(--dt2-muted); font-size: 12px; }
 .dt2-home-credit { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; text-align: center; }
 
 .dt2-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
