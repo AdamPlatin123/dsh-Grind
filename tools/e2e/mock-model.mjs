@@ -485,6 +485,7 @@ const server = createServer(async (req, res) => {
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
       toolNames,
+      model: body.model, reasoningEffort: body.reasoning_effort,
       messageCount: messages.length,
       pictures: messages.reduce((sum, { content }) => sum + (Array.isArray(content) ? content.filter((one) => one?.type === 'image_url').length : 0), 0),
       action,

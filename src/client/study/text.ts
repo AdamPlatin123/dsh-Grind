@@ -16,7 +16,7 @@ const zh = {
     updateNotes: { unknown: '请到「插件」页检查版本。安装还在进行时不要重复点更新。', running: '先别关 DSH。', done: '不用重开 DSH，学过的课都在。', restart: '要完全退出再打开：Mac 按 Command + Q；Windows 在屏幕右下角右键点 DSH 的图标，选退出。', failed: '请到「插件」页检查版本。如果还是旧版，等网络稳定后再试。', gone: '学过的课都还在。到「插件」页填 dsh-grind，重新装一次就好。' },
   },
   model: {
-    follow: '模型：跟着 DSH', using: (name: string) => `模型：${name}`, title: '上课用哪个模型', which: '模型', effort: '推理档位', effortDefault: '用这个模型的默认档位',
+    follow: '模型：跟着 DSH', using: (name: string) => `模型：${name}`, title: '上课用哪个模型', which: '模型', effort: '推理等级', effortDefault: '用这个模型的默认等级',
     followNow: (name: string | undefined) => `跟着 DSH${name === undefined ? '' : `（现在是 ${name}）`}`, missing: (name: string) => `${name}（现在用不了）`,
     note: '以后新开的课都用它，认扫描的课本也用它。已经在上的课不变，想换就在那门课的对话里换。',
     says: { loading: '正在看有哪些模型…', unread: '没读到有哪些模型。', idle: '', saving: '正在保存…', saved: '已经换好了。', gone: '选的这个现在用不了，请换一个，或者改回跟着 DSH。', failed: '没存上，请再选一次。' },
