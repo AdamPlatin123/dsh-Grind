@@ -58,9 +58,7 @@ export async function apply(ctx: Context): Promise<void> {
   const tools = ctx.get('tools')
   const facility = ctx.get('storageDomain')
   if (!tools || !facility) {
-    ctx.logger.error(
-      `[diagnostic-tutor] missing required service(s):${tools ? '' : ' tools'}${facility ? '' : ' storageDomain'}`,
-    )
+    ctx.logger.error(`[diagnostic-tutor] missing required service(s):${tools ? '' : ' tools'}${facility ? '' : ' storageDomain'}`)
     return
   }
 
@@ -95,7 +93,6 @@ export async function apply(ctx: Context): Promise<void> {
   const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
   const desk = new Desk()
   const efforts: AskEfforts | undefined = lecture && await new AskEfforts(ctx, lecture, models, (id) => side?.store.view(id)?.course.open).load()
-  if (efforts) ctx.effect(() => () => efforts.close())
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),
     wake: (sessionId, text, waits) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, desk, efforts })),

@@ -36,13 +36,13 @@ export class AskEfforts {
   constructor(private readonly ctx: Context, private readonly store: Pick<LectureStore, 'view'>, private readonly models: Pick<OwnModels, 'dir' | 'effortsOf'>, private readonly open: (sessionId: string) => string | undefined = () => undefined) {}
 
   async load(): Promise<this> {
+    // 收起插件时，等正在写的写完
+    this.ctx.effect(() => () => this.#saving)
     try {
       for (const [id, one] of Object.entries(z.record(z.string(), TurnedSchema).parse(JSON.parse(await readFile(this.#file, 'utf8'))))) this.#turned.set(id, one)
     } catch { /* 没有正换着的 */ }
     return this
   }
-  /** 收起插件时，等正在写的写完。 */
-  close(): Promise<void> { return this.#saving }
   get #file(): string { return join(this.models.dir, 'ask-effort.json') }
 
   #switch(sessionId: string): Switch | undefined {
