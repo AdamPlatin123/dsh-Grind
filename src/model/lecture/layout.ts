@@ -186,6 +186,14 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     if (!from || !to) return []
+    if (from === to) {
+      const self = action.nodes.find((node) => node.id === edge.from)
+      const dir = self && action.nodes.some((other) => other.id !== self.id && other.col === self.col && other.row < self.row) ? 1 : -1
+      const cx = from.x + from.w / 2
+      const edgeY = dir < 0 ? from.y : from.y + from.h
+      const off = Math.min(20, from.w * 0.24)
+      return [{ edge, a: { x: cx - off, y: edgeY + dir * 3 }, c: { x: cx, y: edgeY + dir * 76 }, b: { x: cx + off, y: edgeY + dir * 9 }, note: notes[i]! }]
+    }
     const [p, q] = [center(from), center(to)]
     const length = Math.hypot(q.x - p.x, q.y - p.y) || 1
     const normal = { x: (q.y - p.y) / length, y: -(q.x - p.x) / length }
