@@ -269,8 +269,11 @@ function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (re
     const insideCol = ([x0, , x1]: InkBox): boolean => !isMulti || ((region.from === 0 || x0 >= region.from - 0.02) && (region.to === 1 || x1 <= region.to + 0.02))
     const drawn = pageInk.filter((b) => insideCol(b) && (b[0] + b[2]) / 2 >= region.from && (b[0] + b[2]) / 2 <= region.to && b[1] >= top - 0.01 && b[1] < (below === undefined ? 0.915 : below - 0.005) && (below !== undefined || b[3] <= 0.93))
     // 有整页图时按本题文字自身边界起步，避免窄题被拉成整栏宽；未渲染的页仍沿用栏宽
-    const baseLeft = pageInk.length > 0 ? Math.max(box.from, Math.min(...own.map(({ x }) => x)) - pad) : box.from
-    const baseRight = pageInk.length > 0 ? Math.min(box.to, Math.max(...own.map(({ right }) => right)) + pad) : box.to
+    // 旁边有一块墨迹没圈进来（和邻栏、页脚粘住了）时也沿用栏宽，不然字右边的图会被切掉
+    const missed = pageInk.some((b) => !drawn.includes(b) && b[1] < words && b[3] > top && b[0] < box.to && b[2] > box.from)
+    const tight = pageInk.length > 0 && !missed
+    const baseLeft = tight ? Math.max(box.from, Math.min(...own.map(({ x }) => x)) - pad) : box.from
+    const baseRight = tight ? Math.min(box.to, Math.max(...own.map(({ right }) => right)) + pad) : box.to
     const left = Math.max(region.from, Math.min(baseLeft, ...drawn.map(([x0]) => x0)))
     const right = Math.min(region.to, Math.max(baseRight, ...drawn.map(([, , x1]) => x1)))
     const foot = Math.max(words, ...drawn.map(([, , , y1]) => Math.min(y1, low)))
@@ -281,7 +284,8 @@ function cutsOf(rows: readonly Row[], at: number, end: number, ink: readonly (re
   const first = rows.find((row) => row.page === page)
   if (answer < 0 && (end >= rows.length || rows[end] === first)) {
     const cap = first ? first.y - 0.008 : 0.915
-    const spilled = (ink[page - 1] ?? []).filter(([, y0]) => y0 < cap - 0.005).map(([x0, y0, x1, y1]): InkBox => [x0, y0, x1, Math.min(y1, cap)])
+    // 粘到下一行字的，露在上面的要够高才算图：下一题外面的框也从字上面一点开始，那只是一条框边
+    const spilled = (ink[page - 1] ?? []).filter(([, y0, , y1]) => y0 < cap - (y1 > (first?.y ?? 0.93) ? 0.04 : 0.005)).map(([x0, y0, x1, y1]): InkBox => [x0, y0, x1, Math.min(y1, cap)])
     if (spilled.length > 0) {
       const [x0, y0, x1, y1] = [Math.min(...spilled.map((one) => one[0])), Math.min(...spilled.map((one) => one[1])), Math.max(...spilled.map((one) => one[2])), Math.max(...spilled.map((one) => one[3]))]
       out.push({ page, x: round(x0), y: round(y0), w: round(x1 - x0), h: round(y1 - y0) })

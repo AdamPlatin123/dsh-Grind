@@ -250,6 +250,39 @@ describe('认题', () => {
     expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeLessThan(0.5)
     expect(q3!.cuts[0]!.x).toBeGreaterThan(0.5)
   })
+
+  it('下一页第一题外面有框时，框边不算上一题的配图', () => {
+    const p1 = sheet(
+      { y: 0.12, h: 0.02, runs: [[0.10, 0.60, '1. Question one is here with text']] },
+      { y: 0.40, h: 0.02, runs: [[0.10, 0.60, '2. Question two is here with text']] },
+      { y: 0.80, h: 0.02, runs: [[0.10, 0.60, '3. Question three at the bottom']] },
+    )
+    const p2 = sheet(
+      { y: 0.12, h: 0.02, runs: [[0.10, 0.60, '4. Question four inside a frame']] },
+      { y: 0.50, h: 0.02, runs: [[0.10, 0.60, '5. Question five after the frame']] },
+    )
+    const ink = [[[0.10, 0.12, 0.70, 0.14]], [[0.08, 0.09, 0.92, 0.45]]] as const
+    expect(splitExam([p1, p2], '2025 期末试卷.pdf', [], ink).papers[0]!.questions[2]!.cuts).toHaveLength(1)
+  })
+
+  it('双栏里图和邻栏粘成一块时，左边的窄题留着整栏宽，不把字右边的图切掉', () => {
+    const p1: BookPage = {
+      w: 842, h: 595,
+      lines: [
+        { y: 0.15, h: 0.02, runs: [[0.06, 0.14, '1. (5 分) Left one']] },
+        { y: 0.25, h: 0.02, runs: [[0.06, 0.14, 'short extra line']] },
+        { y: 0.45, h: 0.02, runs: [[0.06, 0.35, '2. (5 分) Left column question two']] },
+        { y: 0.55, h: 0.02, runs: [[0.06, 0.35, 'Extra line in left column two']] },
+        { y: 0.15, h: 0.02, runs: [[0.54, 0.35, '3. (5 分) Right column question three']] },
+        { y: 0.25, h: 0.02, runs: [[0.54, 0.35, 'Extra line in right column three']] },
+        { y: 0.45, h: 0.02, runs: [[0.54, 0.35, '4. (5 分) Right column question four']] },
+        { y: 0.55, h: 0.02, runs: [[0.54, 0.35, 'Extra line in right column four']] },
+      ],
+    }
+    const [q1] = splitExam([p1], '2025 期末试卷.pdf', [], [[[0.25, 0.17, 0.94, 0.40]]]).papers[0]!.questions
+    expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeGreaterThan(0.4)
+    expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeLessThan(0.5)
+  })
 })
 
 describe('数次数', () => {
