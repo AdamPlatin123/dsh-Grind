@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {checkModel,modelOf,settings} from '../../src/model/lecture/physics/registry.js'
+import {checkModel,modelOf,settings,studies} from '../../src/model/lecture/physics/registry.js'
 import {waferAt,routeAt} from '../../src/model/lecture/labs/foundry-process.js'
 import {margins,wireAt} from '../../src/model/lecture/labs/foundry-time.js'
 const initial=(model:string)=>settings(modelOf(model)!,{type:'physics',model,id:'probe'})
@@ -23,6 +23,9 @@ it('光刻只改变胶。截线必须刻穿，才计算与下层金属的交集'
 it('3 只过孔的 8 种拓扑。支线开路不能读 0，接到两路时必须满足 KCL',()=>{
   for(const viaA of [0,1])for(const viaB of [0,1])for(const viaZ of [0,1]){
     const p={...initial('chipvia'),viaA,viaB,viaZ}
+    const forecast=studies.chipvia!.forecast!
+    expect(forecast.scale(p)).toEqual(forecast.scale(initial('chipvia')))
+    expect(forecast.read(p,1.7)).toBe(viaA&&viaB?10:0)
     const q=routeAt(p)
     expect(q.current).toBe(viaA*viaB*10)
     expect(q.y).toBe(viaA?viaB?.5:1:viaB?0:null)

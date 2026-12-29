@@ -20,11 +20,13 @@ export const examples:Record<string,Example>={
     ],
   },
   chipvia:{
+    setup:['A 经 50 Ω 接 1 V，B 经 50 Ω 接地。Z 是高阻输入。实心铜点是过孔。','A goes to 1 V and B to ground, each through 50 Ω. Z draws no DC. Solid dots are vias.'],
+    ask:['看这张俯视图，标出从 A 到 B 的电流，单位 mA。','Read the plan. Mark the current from A to B in mA.'],
     lecture:[
-      ['A 经 50 Ω 接 1 V，B 经 50 Ω 接地。俯视图有 3 处交叉，先沿 A 找到顶层 Z。',
-        'A connects to 1 V and B to ground through 50 Ω each. Start on A and trace the three crossings to Z.','top','z'],
-      ['拉开金属层。铜色的过孔把 A 接到 Y，再接到 Z。B 上方是空的。接收端不取电流，Z 就是 1 V。',
-        'Pull the layers apart. The copper vias join A to Y and Y to Z. B is open. With no DC load, Z is at 1 V.','layers','z'],
+      ['看 B 跟 Y 交叉的地方。中间没铜柱，电流从 A 走不到 B，所以是 0 mA。',
+        'Look at the crossing of B and Y. There is no copper post. No current reaches B from A, so the reading is 0 mA.','layers','ab'],
+      ['顺着两根铜柱走，A 接到 Y，再接到 Z。接收端不取电流，Z 就是 1 V。',
+        'Follow the two copper vias from A to Y and on to Z. With no DC load, Z is at 1 V.','layers','z'],
       ['再接上 B，两个驱动互相顶住。1 V 加在 100 Ω 上，电流是 10 mA。中点只剩 0.5 V，不能稳读成 0 或 1。',
         'Connect B as well. Now 1 V across 100 Ω gives 10 mA. The midpoint is 0.5 V, outside both guaranteed logic levels.','path','ab',{viaB:1}],
       ['拔掉通往 Z 的过孔。Z 悬空，下面两路仍连着，10 mA 没有消失。',

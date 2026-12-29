@@ -1,4 +1,4 @@
-import { domain } from '../physics/controls.js'
+import { domain,niceTop } from '../physics/controls.js'
 import { lab, ctl, pick, stop, clamp, fmt, tex, type Params } from './lab-kit.js'
 
 export type Interval = readonly [number, number]
@@ -87,6 +87,23 @@ export const chipvia=lab({
   fields:[['z','Z 点电位','Node Z'],['y','Y 点电位','Node Y'],['logic','接收端逻辑','Received logic'],
     ['ab','A 到 B 电流','A to B current','mA',5],['conflict','驱动冲突','Contention']],
   inline:['z','ab','y'],
+  given:(p,zh)=>zh?`A 经 ${p.ra} Ω 接 ${p.vdd} V，B 经 ${p.rb} Ω 接地。Z 是高阻输入。实心点是铜过孔。`:
+    `A goes to ${p.vdd} V via ${p.ra} Ω, B to ground via ${p.rb} Ω. Z draws no DC. Solid dots are vias.`,
+  forecast:{at:'layers',label:'从 A 到 B 的电流',en:'Current from A to B',unit:'mA',digits:5,
+    scale:p=>{
+      // 同样两路电源和电阻，无论哪个过孔开合，预测尺都一样长。
+      const max=niceTop(2000*p.vdd!/(p.ra!+p.rb!))
+      return {min:0,max,step:max/400,start:max/4}
+    },
+    read:p=>routeAt(p).current,
+    explain:(p,_,zh)=>{
+      const a=routeAt(p)
+      if(a.clash)return zh?'两路过孔都接到 Y。电流要串行通过两只电阻，Z 不分流。':
+        'Both vias reach Y. Current passes through both resistors in series. Z draws none.'
+      const missing=a.a?'B':a.b?'A':zh?'A、B':'A and B'
+      return zh?`${missing} 与 Y 之间没有过孔。俯视时相交，实际没有闭合回路。`:
+        `No via joins ${missing} to Y. The routes cross on the plan, but the loop is open.`
+    }},
   data:(p,_,zh)=>{const f=routeAt(p);return [potential(f.out,zh),potential(f.y,zh),f.logic,f.current,f.clash?(zh?'有':'Yes'):(zh?'无':'No')]},
   duration:3,marks:()=>[stop('top','俯视','Plan',0),stop('layers','分层','Separate',1.7),stop('path','看通路','Trace',3)],
   frame:(_,t,zh)=>t<.05?(zh?'俯视':'Plan'):t<1.7?(zh?'拉开各层':'Explode'):(zh?'层间通路':'Connections'),
