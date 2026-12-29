@@ -74,7 +74,7 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
           ))}
         </tbody>
       </table>
-      {label && <figcaption>{plainMath(label)}</figcaption>}
+      {label && <figcaption><Line text={label} /></figcaption>}
     </figure>
   )
 }

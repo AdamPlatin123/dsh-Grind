@@ -4,11 +4,14 @@
  *
  * 宁可漏掉，不可认错：`p-n 结`、`C++`、`A/B 测试`、`F-16`、日期都不动。
  */
+import { lowered } from './loose.js'
+
 const FUNCTION = 'arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|lim|log|ln|lg'
 const GREEK: Readonly<Record<string, string>> = {
   α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ϵ: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ϑ: 'theta', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', ϕ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega',
   Γ: 'Gamma', Δ: 'Delta', Θ: 'Theta', Λ: 'Lambda', Ξ: 'Xi', Π: 'Pi', Σ: 'Sigma', Φ: 'Phi', Ψ: 'Psi', Ω: 'Omega',
 }
+const SUBSCRIPT = /(?<=(?:^|[^a-zA-Z\d_])[dΔ]?[a-zA-Zα-ωΑ-Ω])_[a-zA-Z\d]{1,6}(?![a-zA-Z\d_])/g
 const SYMBOLS: Readonly<Record<string, string>> = {
   '∞': '\\infty', '±': '\\pm', '∓': '\\mp', '∈': '\\in', '∉': '\\notin', '∩': '\\cap', '∪': '\\cup', '∠': '\\angle', '△': '\\triangle', '⋅': '\\cdot', '∂': '\\partial', '∫': '\\int', '∑': '\\sum',
   '⊥': '\\perp', '∥': '\\parallel', '⊂': '\\subset', '⊆': '\\subseteq', '∴': '\\therefore', '∵': '\\because', '⇒': '\\Rightarrow', '⇔': '\\Leftrightarrow',
@@ -40,12 +43,13 @@ const CODES = /^(?:p-n|n-p|a-z|[A-Z]-[A-Z\d]+|[a-z]-\d{2,})$/
 
 /** 一段连着的字母、数、记号，是不是式子。 */
 function isMath(run: string): boolean {
-  const words = run.replace(NAMED, ' ').match(/[a-zA-Z]+/g) ?? []
+  if (run.replace(SUBSCRIPT, '').includes('_')) return false
+  const words = run.replace(SUBSCRIPT, '').replace(NAMED, ' ').match(/[a-zA-Z]+/g) ?? []
   // 有单词的不是：`x-ray`。几个字母连着的，只认 dx、几何里的 AB 和 ABC、`F=ma` 这样两个字母相乘的
   const product = /[=+₀-₉²³]/.test(run)
   if (words.some((word) => word.length > 1 && !/^d[a-z]$/.test(word) && !(/^[A-Z]{2,3}$/.test(word) && /[∠△⊥∥]/.test(run)) && !(product && word.length === 2 && !PLAIN.test(word)))) return false
   if (BROKEN.test(run) || CODES.test(run)) return false
-  if (CALLS.test(run) || SURE.test(run) || /^[-−](?:[a-z]|\d*[xy])$|^−\d+(?:\.\d+)?$|(?<![a-zA-Z])[a-zA-Z\d)]\s*·\s*[a-zA-Z\d(](?![a-zA-Z])/.test(run)) return true
+  if (CALLS.test(run) || SURE.test(run) || run.includes('_') || /^[-−](?:[a-z]|\d*[xy])$|^−\d+(?:\.\d+)?$|(?<![a-zA-Z])[a-zA-Z\d)]\s*·\s*[a-zA-Z\d(](?![a-zA-Z])/.test(run)) return true
   // 减号也是连字符。`x-1`、`1-p`、`a - b` 是减，两头都是数的可能是范围
   return /[a-z)]\s*[-−]\s*[a-z\d(]|\d\s*[-−]\s*[a-z(]|[a-zA-Z)] [-−] [a-zA-Z\d(]/.test(run)
 }
@@ -63,7 +67,7 @@ function trimmed(run: string): readonly [string, string, string] {
 export const typedMath = (text: string): string => text.replace(RUN, (run) => {
   const [head, body, tail] = trimmed(run)
   if (!isMath(body)) return run
-  const tex = asTex(body.replace(/lim\s*\(([^()]*→[^()]*)\)/g, 'lim_{$1}').replace(NAMED, '\\$1 '))
+  const tex = asTex(lowered(body).replace(/lim\s*\(([^()]*→[^()]*)\)/g, 'lim_{$1}').replace(NAMED, '\\$1 '))
   return `${head}$${tex.trim()}$${tail}`
 })
 

@@ -5,6 +5,7 @@
  * 所以检查通过的圈，界面一定找得到。不依赖 zod、React 和宿主。
  */
 import { struck } from '../text.js'
+import { dollared } from './loose.js'
 
 export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean }
 export interface MathUnit { readonly kind: 'math'; readonly tex: string; readonly display: boolean }
@@ -43,7 +44,7 @@ export function normalizeInk(text: string): string {
 
 export function parseInk(source: string): Block[] {
   const blocks: Block[] = []
-  const lines = normalizeInk(source).split('\n')
+  const lines = dollared(normalizeInk(source)).split('\n')
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? ''
     const trimmed = line.trim()
@@ -76,7 +77,7 @@ export function unitsOf(blocks: readonly Block[]): Unit[] {
 }
 
 /** 比较时忽略空白、大小写和 Markdown 记号，模型照抄板书时常在这些地方有出入。 */
-const plain = (text: string): string => struck(text).replace(/\*\*|[`$\s]/g, '').toLowerCase()
+const plain = (text: string): string => struck(text).replace(/\*\*|\\mathrm(?![a-zA-Z])|[`$\s{}]/g, '').toLowerCase()
 
 /** 找到一段原文对应的单位范围（两端都包含）。找不到返回 null。 */
 export function findSnippet(units: readonly Unit[], snippet: string): { from: number; to: number } | null {

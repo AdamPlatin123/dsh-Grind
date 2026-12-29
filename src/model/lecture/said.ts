@@ -6,6 +6,7 @@
 import { struck } from '../text.js'
 import { CAPPED, readTex } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
+import { dollared } from './loose.js'
 import { mathWords, plainWords, ratioWords } from './numbers.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
@@ -109,7 +110,8 @@ export function linesOf(written: string, around = written): Sentence[] {
 }
 
 /** 模型在 JSON 里少写一个反斜杠，`\\times` 就成了制表符加 imes。说的话里不会有这些字符，还原回去。 */
-export const mended = (say: string): string => say.replace(/[\t\f\b](?=[a-zA-Z])/g, (ch) => ({ '\t': '\\t', '\f': '\\f', '\b': '\\b' })[ch] ?? '')
+export const mended = (say: string): string => { const whole = restored(say); return whole.includes('\\') ? dollared(whole) : whole }
+const restored = (say: string): string => say.replace(/[\t\f\b](?=[a-zA-Z])/g, (ch) => ({ '\t': '\\t', '\f': '\\f', '\b': '\\b' })[ch] ?? '')
   .replace(/\$[^$]+\$/g, (tex) => tex.replace(/\n(?=(abla|eq?|u|ot|otin|i)(?![a-z]))/g, '\\n').replace(/\r(?=(ho|ight|m|angle)(?![a-z]))/g, '\\r'))
 
 /** 把普通的字也包进 $…$ 的，不是公式。 */

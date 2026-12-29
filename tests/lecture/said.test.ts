@@ -39,7 +39,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
   it.each(pairs)('%s', (said, shown) => {
     expect(shownOf(said)).toBe(shown)
     for (const [, tex] of shown.matchAll(/\$([^$]+)\$/g)) expect(checkTex(tex!)).toBeNull()
-    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，').replace(/ ?delta /g, '德尔塔 '))
+    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，').replace(/x_(\d)/g, 'x $1').replace(/ ?delta /g, '德尔塔 '))
     // 换过的再换一遍，还是它
     expect(shownOf(shown)).toBe(shown)
   })
