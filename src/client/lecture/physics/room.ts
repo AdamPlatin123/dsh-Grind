@@ -52,6 +52,8 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     if (!active || frozen || !board || !el) return
     // 只在工具刚展开或高度改变时让出位置。学生已经滚到别的段落时不能拉回。
     const reveal = (): void => {
+      // 跟讲时由白板让同一步的图和推导一起入镜。学生展开工具才单独给工具留位。
+      if (el.closest('[data-beat$=":v"]') && tools.querySelector('.dt2-lab-tools[hidden]')) return
       const pane = board.getBoundingClientRect(), box = tools.getBoundingClientRect()
       if (box.bottom < pane.top || box.top > pane.bottom + pane.height / 2) return
       const overlay = board.closest('.dt2-wb-stage')?.querySelector('.dt2-wb-dock') ? 43 : 10

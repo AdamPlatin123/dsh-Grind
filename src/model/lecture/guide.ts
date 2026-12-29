@@ -14,7 +14,7 @@ import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { orderBeats } from './order.js'
 import { stepActions, stepKey } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
-import { unshown } from './seen.js'
+import { needsRedraw, unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
 import { drawingMs, speechMs } from './timing.js'
@@ -284,6 +284,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const reached = playedParts(view, current)
+  const redraw = playing && at && needsRedraw(segments,playing,at.step) ? playing.redraw?.find(item=>item.index===at.step) : undefined
   const actions = reached.flatMap(segment => segment.steps.flatMap(stepActions))
   const visible = new Set(actions.flatMap(a => 'id' in a ? [a.id] : []))
   const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(stepActions).flatMap(a => 'id' in a && !visible.has(a.id) ? [a.id] : []))
@@ -331,6 +332,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     at && playing
       ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}${pendingGuess(playing, at.step + 1)}`
       : 'Learner has not started yet.',
+    ...(redraw ? ['This step still needs an accurate drawing. The original line depended on a missing or incompatible picture: '+JSON.stringify(redraw.line)+'. On a redraw request use the same conditions and show only what can be verified.'] : []),
     `On the board: ${board.join(', ') || 'nothing'}`,
     ...(reserved.length ? [`Reserved IDs outside the current playback (do not reuse): ${reserved.join(', ')}`] : []),
     ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),

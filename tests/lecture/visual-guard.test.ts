@@ -1,0 +1,151 @@
+import { expect, it } from 'vitest'
+import { checkSteps, salvage } from '../../src/model/lecture/check.js'
+import { needsRedraw } from '../../src/model/lecture/seen.js'
+import { elementsOf } from '../../src/model/lecture/elements.js'
+import { matches } from '../../src/model/lecture/physics/choose.js'
+import { experimentFacts } from '../../src/model/lecture/physics/registry.js'
+import { ensurePictures } from '../../src/model/lecture/visual/ensure.js'
+import type { PartContext } from '../../src/model/lecture/visual/demand.js'
+import type { LectureView, Step, Segment, PhysicsAction, Action } from '../../src/model/lecture/types.js'
+
+function part(id:string,steps:Step[]):Segment {
+  return {v:1,sessionId:'a',id,title:'读图',kind:'lesson',seq:1,steps,createdAt:'2026-12-25T00:00:00.000Z'}
+}
+function teach(steps:Step[],topic='模拟电子技术',overrides:Partial<PartContext>={},reserved:Segment[]=[]){
+  const view={lecture:{locale:'zh',topic},segments:[]} as unknown as LectureView
+  const context:PartContext={view,prior:[],subject:[topic],kind:'lesson',title:topic,points:[],...overrides}
+  const onBoard=elementsOf([...context.prior,...reserved])
+  const input={kind:context.kind,steps,onBoard,checkTex:()=>null}
+  return ensurePictures(context,input)
+}
+const pic=(s:Step)=>s.beside??s.do
+const action=(value:number,at='end'):PhysicsAction=>({type:'physics',model:'bjtguide',params:[{key:'mode',value}],at,id:'fig'})
+it('短课题能拿到候选。术语、比喻和预告不要触发强制配图',()=>{
+  for(const name of ['静态工作点','小信号等效电路','共集','差分','反相比例','负反馈','半波整流','二极管']){
+    const names=matches(name,'模拟电子技术')
+    expect(names.length,name).toBeGreaterThan(0)
+    expect(names.length,name).toBeLessThanOrEqual(3)
+  }
+  for(const say of ['这节课学习静态工作点。','先给出半波整流的定义。','用户给出了负反馈。','半波整流，英文怎么拼写？','稍后再画出共射电路图。','先不画图，只讲概念。']){
+    expect(teach([{say}]).steps,say).toEqual([{say}])
+  }
+})
+it('实际要看的东西比邻近标题、公式与表格优先',()=>{
+  const note:Action={type:'write',id:'label',text:'见图'}
+  for(const [say,mode,at] of [
+    ['看共射放大器正常工作时的输入输出波形，输出反相。',8,'drive'],
+    ['看共射的截止失真。输入信号在负谷，输出的高侧削平。',9,'reverse'],
+    ['对齐共射的输入输出波形，输入到正峰，输出下沿削平，达到饱和。',10,'drive'],
+    ['图里的共射小信号等效电路上，电源是交流地。',3,'end'],
+    ['把分压偏置的接线图画出来，发射极电阻接地。',6,'end'],
+    ['看差分对，左边基极的电位更高，就分得更多的电流。',5,'reverse'],
+  ] as const) {
+    const p=teach([{say,do:note}])
+    expect(p.gaps,say).toEqual([])
+    expect(p.steps[0],say).toMatchObject({say,do:note,beside:{...action(mode,at),id:'figure'}})
+  }
+  const p=teach([{say:'看这个点。',do:note}],'模拟电子技术',{title:'共射',covers:[1],points:['静态工作点']})
+  expect(pic(p.steps[0]!)).toMatchObject({...action(1,'middle'),id:'figure'})
+})
+it('不能用非反相分压器代替电压跟随器，也不能用实管的指数特性代替理想管',()=>{
+  for (const [say,mode] of [['画出电压跟随器，输出直接连回反相端。',6],['画出理想二极管的伏安特性。',7]] as const){
+    const seen=teach([{say,do:{type:'physics',id:'s',model:'signalguide',params:[{key:'mode',value:4}]}}])
+    expect(pic(seen.steps[0]!)).toMatchObject({type:'physics',model:'signalguide',id:'s',params:[{key:'mode',value:mode}]})
+  }
+  const wrong=teach([{say:'画出运放差分放大电路，反馈电阻与输入电阻相等。'}])
+  expect(wrong.gaps).toHaveLength(1)
+})
+it('同一条整流通路换半周只移游标，问到另一种接法才换图',()=>{
+  const s=teach(['半波整流在正半周导通，看电流方向。','看半波整流的负半周，二极管反偏。','画出桥式整流的接线图。'].map(say=>({say})))
+  expect(s.steps.map(pic)).toMatchObject([
+    {type:'physics',model:'signalguide',at:'positive',params:[{key:'mode',value:1}]},
+    {type:'tune',target:'figure',at:'negative'},
+    {type:'physics',model:'signalguide',params:[{key:'mode',value:5}]},
+  ])
+})
+it('跨段只借已经看过的相关图，私下答疑、未讲到的图片和划掉的图不顶替',()=>{
+  const prev=part('s1',[{say:'先画共射接线。',do:action(0)}])
+  const step={say:'在共射放大器的电路图上看 RB 接到哪里。'}
+  expect(pic(teach([step],undefined,{prior:[prev]}).steps[0]!)).toEqual({type:'show',target:'fig'})
+  const answer=teach([{...step,do:{type:'show',target:'fig'}}],undefined,{kind:'answer'},[prev])
+  expect(pic(answer.steps[0]!)).toMatchObject({type:'physics',id:'figure'})
+  const cross=part('s2',[{say:'划掉。',do:{type:'cross',target:'fig'}}])
+  expect(pic(teach([step],undefined,{prior:[prev,cross]}).steps[0]!)).toMatchObject({type:'physics',id:'figure'})
+  const future=teach([{say:'看这张图。',do:{type:'show',target:'fig'}}],'综合',{kind:'answer'},[prev])
+  expect(future.gaps).toHaveLength(1)
+})
+it('不把后面要猜的结果放在题设边上，别的对象仍配自己的图',()=>{
+  const question:Step={say:'先猜一下。',do:{type:'physics',id:'ball',model:'projectile',guess:'小球最终会落在哪儿？',at:'landing'}}
+  const given={say:'这节课要研究抛体的轨迹和落点。'}
+  const p=teach([given,question],'抛体')
+  expect(p.steps).toEqual([given,question])
+  const answer=teach([{say:'画出共射放大器接线图。'},question])
+  expect(pic(answer.steps[0]!)).toMatchObject({type:'physics',model:'bjtguide'})
+  expect(answer.steps[1]).toEqual(question)
+})
+it('需要学生原题的量和单位，不能从别的读数补回质量',()=>{
+  const shot=teach([{say:'从高 5 m 的平台以 10 m/s 水平抛出小球，g 取 10 m/s²，画出轨迹和落点。'}],'平抛运动')
+  const a=pic(shot.steps[0]!) as PhysicsAction
+  expect(a).toMatchObject({type:'physics',model:'projectile',at:'landing'})
+  expect(experimentFacts(a)).toContain('10m')
+  expect(experimentFacts(a)).not.toMatch(/ball mass|mass=|weight=/i)
+  const insufficient=teach([{say:'输入 200 mV，反馈电阻 10 kΩ，画出反相运放的传输曲线，标出输出电压。'}])
+  expect(insufficient.gaps).toHaveLength(1)
+  expect(pic(insufficient.steps[0]!)).not.toMatchObject({type:'physics'})
+})
+it('即使动作类型相同，也不能把折射光线方向、阻值和后继边接反',()=>{
+  const p=teach([{say:'画出光从空气射入水中的折射光线，入射角为 30°。',do:{type:'ray',id:'light',from:'water',to:'air',angle:30}}],'光的折射')
+  expect(pic(p.steps[0]!)).toMatchObject({type:'ray',id:'light',from:'air',to:'water',angle:30})
+  const line='画出 6 V 理想电源，3 Ω 和 6 Ω 两个电阻并联。'
+  const right=pic(teach([{say:line}],'并联电路').steps[0]!)
+  if (right?.type!=='schematic')throw Error('expected equivalent network')
+  const wrong=structuredClone(right)
+  wrong.circuit.parts[1]!.value=9
+  expect(pic(teach([{say:line,do:wrong}],'并联电路').steps[0]!)).toEqual(right)
+  const chain='沿着链表 A → B → C 移动指针，B 的后继是 C。'
+  const diagram=pic(teach([{say:chain}],'单链表').steps[0]!)
+  if (diagram?.type!=='diagram')throw Error('expected a directed list')
+  const reversed=structuredClone(diagram),edge=reversed.edges[0]!
+  ;[edge.from,edge.to]=[edge.to,edge.from]
+  expect(pic(teach([{say:chain,do:reversed}],'单链表').steps[0]!)).toEqual(diagram)
+})
+it('其他一步写错时，保留这一拍原有的图。重画只在补出了画面时结束',()=>{
+  const s:Step={say:'看图。',do:{type:'write',id:'line',text:'观察'},beside:action(0)}
+  const input={steps:[s,{say:'再写。',do:{type:'write' as const,id:'line',text:'重名'}}],kind:'lesson' as const,onBoard:new Map(),checkTex:()=>null}
+  expect(checkSteps(input).length).toBeGreaterThan(0)
+  expect(salvage(input).steps[0]).toEqual(s)
+  const prev={...part('s1',[s]),lost:[0],redraw:[{index:0,line:'原题'}]}
+  const response={...part('s2',[{say:'稍后再说。'}]),kind:'answer' as const,anchor:'s1:0'}
+  expect(needsRedraw([prev,response],prev,0)).toBe(true)
+  expect(needsRedraw([prev,{...response,steps:[s]}],prev,0)).toBe(false)
+})
+
+it('接着演也要看当句，不能用运放显示共射的削顶，接法不同不能只移游标',()=>{
+  const prior=[part('s1',[{say:'刚才的同相电路。',do:{type:'physics',model:'opamp',id:'op'}}])]
+  const next=teach([{say:'看图，共射进入截止时输出的上沿被削平。',do:{type:'tune',target:'op'}}],'模拟电子技术',{prior})
+  expect(pic(next.steps[0]!)).toMatchObject({type:'physics',model:'bjtguide',at:'reverse',params:[{key:'mode',value:9}]})
+  const signal=teach([{say:'看，输入往上，输出就往下。'}],'共射放大器')
+  expect(pic(signal.steps[0]!)).toMatchObject({type:'physics',model:'bjtguide',params:[{key:'mode',value:8}]})
+  expect(pic(teach([{say:'这里输出从发射极取，输入在基极。'}],'共集').steps[0]!)).toMatchObject({params:[{value:4}]})
+  const half=teach([{say:'半波整流电路的负半周，二极管不导通，输出电压为 0 V。'}])
+  expect(pic(half.steps[0]!)).toMatchObject({model:'signalguide',at:'negative',params:[{value:1}]})
+})
+
+it('保留 12 V 电源、4.7 kΩ 集电极电阻和口语里的输入支路，不能按滑块端点截断',()=>{
+  const dc=teach([{say:'VCC=12 V，RC=4.7 kΩ，β=100，IB=20 μA，直流负载线和输出曲线交点就是 Q 点。'}])
+  const q=pic(dc.steps[0]!)
+  if(q?.type!=='physics'||q.model!=='bjtload')throw Error('missing DC load line')
+  expect(experimentFacts(q)).toContain('2.6V')
+  const inv=teach([{say:'把反相比例放大电路的同相端接地，输入 0.2 V 经 2 kΩ 电阻送到负端，反馈电阻 10 kΩ。'}])
+  expect(pic(inv.steps[0]!)).toMatchObject({model:'invamp',params:expect.arrayContaining([{key:'vin',value:.2},{key:'rin',value:2},{key:'rf',value:10}])})
+})
+
+it('时序要画题里点名的输出，未知电平不画成必然翻转。刹车演到停车时刻为止',()=>{
+  const capture=pic(teach([{say:'画出时钟与输出的时序图，上升沿时 Q 采样 D 的值。'}],'D 触发器').steps[0]!)
+  if (capture?.type!=='scene')throw Error('missing timing')
+  expect(capture.parts.map(item=>item.text)).toEqual(expect.arrayContaining(['D','Q','CLK','旧值','采样值']))
+  expect(capture.parts.some(item=>item.id==='a'||item.id==='b')).toBe(false)
+  const stop=pic(teach([{say:'画出初速度 20 m/s，加速度 −5 m/s² 的速度时间图，刹车到停止。'}],'匀减速').steps[0]!)
+  if (stop?.type!=='physics'||stop.at!=='turn')throw Error('braking did not stop')
+  expect(experimentFacts(stop)).toContain('t=4s, Displacement=40m, Velocity=0m/s')
+})

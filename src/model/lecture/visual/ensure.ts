@@ -1,0 +1,267 @@
+/**
+ * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
+ * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
+ */
+import { ActionSchema } from '../schema.js'
+import { checkSteps, type CheckInput, type Issue } from '../check.js'
+import { elementsOf, actionsOf, noteElement, type Element } from '../elements.js'
+import { inviteOf } from '../guess.js'
+import { stepActions, type Action, type PhysicsAction, type Step } from '../types.js'
+import { checkModel, modelOf, tuned } from '../physics/registry.js'
+import { demandFor, type Demand, type PartContext } from './demand.js'
+import { bind, exactExperiment, paramsAgree, sameSettings } from './conditions.js'
+import { wrongReading } from './readings.js'
+import { fieldDrawing } from './bjtguide-field.js'
+import { electricalDrawing } from './signalguide-board.js'
+import { relations } from './relations.js'
+import { sketchVisual } from './sketch.js'
+import { held } from './sketch-common.js'
+import { fits } from './fit.js'
+import { continuation, setupText } from './author.js'
+import { reasonFor, recovery } from './recover.js'
+
+export interface VisualPlan {
+  steps: Step[]
+  issues: Issue[]
+  /** 从零起数。重画时仅回传导师自己那句原话，不带其他提问。 */
+  gaps: { index:number; line:string }[]
+  /** 只回报给导师，以便下一步接着画。同一拍的文字仍用原来的 id。 */
+  updates: string[]
+  required: boolean
+}
+
+function freshId(ids:Set<string>,prefix:string):string {
+  let id=prefix
+  for(let n=2;ids.has(id);n++)id=prefix+n
+  ids.add(id)
+  return id
+}
+
+function showing(action:Action|undefined,known:ReadonlyMap<string,Element>):Element|undefined {
+  if (!action || action.type==='cross' || action.type==='mark') return
+  if ('id' in action) return action
+  if (!('target' in action)) return
+  const next=new Map(known)
+  noteElement(next,action)
+  return next.get(action.target)
+}
+
+const figure = new Set(['physics','tune','molecule','plot','plane','ray','circuit','schematic','show','scene','diagram','timeline','bars'])
+const safeToKeep = new Set(['write','derive','table','term','light','fill','brace','versus','mark','send','set','picture','clip','page','exam'])
+const deferred=/下一(?:步|段|节)|明天|稍后|以后|下次|之后再|later|next time/i
+
+/** 乱填参数和用错题目是两回事。能核对题给量时也要检查“本来就画了”的实验。 */
+function differs(a:PhysicsAction,conditions:string):boolean {
+  const result=bind(a.model,conditions)
+  return result.status!=='none' && !paramsAgree(a,result)
+}
+function targeted(a:Action|undefined,previous:Map<string,Element>,wanted:Demand):boolean {
+  if(!a || safeToKeep.has(a.type))return false
+  const value=showing(a,previous)
+  return !!value && (figure.has(a.type)||value.type==='physics'||wanted.explicit)
+}
+
+function protective(d:Demand,step:Step):boolean {
+  const a=step.do
+  return a?.type==='ask' || inviteOf(a)!==undefined || held.test(d.line)
+}
+
+function supplied(d:Demand,id:string,check:CheckInput,known:Map<string,Element>):{action?:Action;reason?:string} {
+  if (d.generic)return {}
+  const generated=exactExperiment(d,id)
+  const raw=generated.action??(!d.analog ?
+    fieldDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
+    electricalDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
+    sketchVisual(d.kind,d.models,d.line,d.context,id,d.zh)??relations(d,id) : undefined)
+  if (!raw) return generated.reason ? {reason:generated.reason}:{}
+  const parsed=ActionSchema.safeParse(raw)
+  if(!parsed.success||!('id' in parsed.data)||inviteOf(raw)!==undefined) return {reason:'the proposed diagram cannot be drawn safely'}
+  // 走白板原有公式、几何、单位和模型边界校验。内部补的图没有越权入口。
+  const faults=checkSteps({...check,steps:[{say:'…',do:parsed.data}],onBoard:known})
+  return faults.length ? {reason:faults[0]!.message}:{action:parsed.data}
+}
+
+/** 迟到的原图可以前置，前提是本句本来就能独立确定它。保留导师的轴范围、编号与后续操作。 */
+function earlier(steps:Step[],i:number,d:Demand,action:Action):Action|undefined {
+  for (let j=i+1;j<steps.length;j++) {
+    const future=steps[j]!
+    const a=future.do
+    if (inviteOf(a)!==undefined || a?.type==='ask') return
+    if (!a||!('id' in a)) continue
+    const same=action.type==='plot' && a.type==='plot' && fits(a,d,action) && !a.label ||
+      action.type==='physics' && a.type==='physics' && sameSettings(action,a) && a.at===action.at && !a.focus
+    if (!same || steps.slice(i,j).some(step=>step.do&&'target' in step.do&&step.do.target===a.id)) continue
+    steps[j]={say:future.say,do:{type:'show',target:a.id}}
+    return a
+  }
+}
+
+/** 只沿用同一份已画过且没被划掉的图。跨段显式 show，窄屏也直接翻到它。 */
+function findExisting(d:Demand,known:Map<string,Element>,visible:Set<string>,safe?:Action):Element|undefined {
+  const before=[...known.values()].reverse()
+  for (const list of [before.filter(a=>visible.has(a.id)),before.filter(a=>!visible.has(a.id))]) {
+    for(const a of list) {
+      if(!figure.has(a.type)&&a.type!=='picture'&&a.type!=='page'&&a.type!=='clip'&&a.type!=='exam') continue
+      if (fits(a,d,safe)) return a
+    }
+  }
+}
+
+const describe=(i:number,a:Action) => {
+  const name=a.type==='physics'?a.model:a.type
+  const ref='id' in a?a.id:'target' in a?a.target:''
+  return 'step '+(i+1)+': '+name+' #'+ref
+}
+
+export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
+  const steps=check.steps.slice()
+  const plan:VisualPlan={steps,issues:[],gaps:[],updates:[],required:false}
+  const known=elementsOf(frame.prior)
+  const used=new Set([...check.onBoard.keys(),...steps.flatMap(s=>s.do&&'id' in s.do?[s.do.id]:[])])
+  for (const a of actionsOf(frame.prior)) if (a.type==='cross'&&!a.snippet) known.delete(a.target)
+  const visible=new Set<string>()
+  const broken=frame.damaged
+  let latest='', lastPicture=-1
+  let index = 0
+  const record=(step:Step) => {
+    const actions=stepActions(step)
+    const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics')
+    const current=drawn??(!actions.length?known.get(latest):undefined)
+    if (current?.type==='physics' && !held.test(step.say) && !plan.gaps.some(g=>g.index===index)) {
+      const conflict=wrongReading(current,step)
+      if (conflict) {
+        const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:[current.model],explicit:true,
+          line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'}
+        plan.updates=plan.updates.filter(message=>!message.startsWith('step '+(index+1)+':'))
+        plan.required=true
+        miss(index,d,conflict,true)
+        return
+      }
+    }
+    for (const a of actions) {
+      if(a.type==='cross'&&!a.snippet) { known.delete(a.target);visible.delete(a.target);continue }
+      noteElement(known,a)
+      if ('id' in a || 'target' in a) {
+        const id='id' in a ? a.id : a.target
+        const element=known.get(id)
+        if (element && figure.has(element.type)) { visible.add(id);latest=id;lastPicture=index }
+      }
+    }
+    if(step.beside && 'id' in step.beside) latest=step.beside.id
+  }
+  const miss=(i:number,d:Demand,why:string|undefined,remove:boolean) => {
+    const step=steps[i]!
+    plan.issues.push({step:i+1,message:reasonFor(d,why)})
+    plan.gaps.push({index:i,line:step.say})
+    steps[i]=recovery(d,step,freshId(used,'drawingNote'),remove)
+    record(steps[i]!)
+  }
+
+  for(let i=0;i<steps.length;i++) {
+    index=i
+    const step=steps[i]!
+    const a=step.do
+    // 数据不全的普通定义、预告、闲聊、概念辨析不因课名被迫出现实验。
+    const previous=steps.slice(0,i)
+    // 条件写在第一行，演示在下一行让人先猜。不能在题设旁先画出结果。
+    const d=demandFor(frame,step,previous)
+    const nextGuess=steps.slice(i+1).findIndex((s,k)=>inviteOf(s.do)!==undefined || broken?.get(i+1+k))
+    if(!broken?.has(i) && nextGuess>=0 && (!a||safeToKeep.has(a.type)) && steps.slice(i+1,i+1+nextGuess).every(s=>!s.do||safeToKeep.has(s.do.type))) {
+      const guess=steps[i+1+nextGuess]!.do
+      // 后面的预测只保护它自己的题设，不应挡住另一件事此刻必须要看的图。
+      if (!d || !d.explicit || !guess || d.generic || (a?.type==='write' && a.text===step.say &&
+          !/画出|绘制|如图|图上|图里|指向|draw |on the figure/i.test(step.say)) ||
+        guess.type==='physics' &&
+        (d.models.includes(guess.model)||d.analog?.guide===guess.model) ||
+        guess.type==='plot'&&d.kind==='function' || guess.type==='bars'&&d.kind==='distribution' ||
+        guess.type==='ray'&&d.kind==='geometry' || ['schematic','circuit'].includes(guess.type)&&d.kind==='wiring' ||
+        guess.type==='molecule'&&d.kind==='micro') {
+        record(step)
+        continue
+      }
+    }
+    const item=showing(a,known)
+    const inaccessible=a && 'target' in a && !known.has(a.target) && check.onBoard.has(a.target) &&
+      ['tune','show','adjust','rewire','curve','point','area','grow','vector','transform','set','send'].includes(a.type)
+    if(inaccessible && !d) {
+      plan.required=true
+      miss(i,{kind:'process',generic:true,models:[],explicit:true,line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'},
+        'that drawing is outside the current playback. Draw it at this step instead of referring to it',true)
+      continue
+    }
+    if (broken?.has(i) && (!d || broken.get(i) || protective(d,step))) {
+      plan.required=true
+      miss(i,d??{kind:'process',models:[],explicit:true,line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'},
+        'the drawing could not be read',true)
+      continue
+    }
+    if (!d) {
+      if (item?.type==='physics' && (a?.type==='physics'||a?.type==='tune') && !deferred.test(step.say)) {
+        const conditions=setupText(frame,previous,step)
+        if (differs(item,conditions)) {
+          const explicit:Demand={kind:'process',line:step.say,context:[frame.title],conditions,models:[item.model],
+            explicit:true,zh:frame.view.lecture.locale==='zh'}
+          const next=exactExperiment(explicit,item.id)
+          if(next.action && a.type==='physics' && !a.guess) {
+            const adjusted={ ...a,params:next.action.params }
+            if(!checkModel(adjusted).length) {
+              steps[i]={...step,do:adjusted}
+              plan.updates.push(describe(i,adjusted))
+              record(steps[i]!)
+              continue
+            }
+          }
+          miss(i,explicit,next.reason??'parameters differ from the stated setup',true)
+          continue
+        }
+      }
+      record(step)
+      continue
+    }
+    plan.required=true
+    const replace=inaccessible || targeted(a,known,d)
+    const own=a && 'id' in a && replace ? a.id:undefined
+    const preferred=d.goal?.id
+    const id=own??(preferred&&!used.has(preferred)?freshId(used,preferred):freshId(used,'figure'))
+    if (item?.type==='physics' && (a?.type==='tune'||a?.type==='physics') && continuation(item,step,d,frame,previous)) {
+      record(step)
+      continue
+    }
+    const suggestion=supplied(d,id,check,known)
+    if (item && fits(item,d,suggestion.action,true)) {record(step);continue}
+    if (protective(d,step)) {
+      // 先猜不看答案。不能用不带遮挡的另一幅图来替换预测，更不能把结果放在它旁边。
+      if (inviteOf(a)!==undefined && replace && (d.analog || d.models.length)) {
+        miss(i,d,'Keep the invitation on the correct experiment. Do not reveal its result.',true)
+      } else record(step)
+      continue
+    }
+    const match=findExisting(d,known,visible,suggestion.action)
+    if (!replace && match && latest===match.id && visible.has(match.id) && i-lastPicture===1) {record(step);continue}
+    let action:Action|undefined
+    if(match && !own) action={type:'show',target:match.id}
+    else if(suggestion.action) {
+      const offered=suggestion.action
+      // 同一接法只移动游标，例如整流的正、负半周。保留前一张图的时间轴和“回到板书”。
+      const prior = offered.type==='physics' && offered.at!==undefined && !a ?
+        [...known.values()].reverse().find(candidate=>candidate.type==='physics' &&
+          (!d.goal?.id || d.goal.id===candidate.id) && sameSettings(candidate,offered)):undefined
+      if (prior?.type==='physics' && offered.type==='physics' && !checkModel(prior).length) {
+        const change:Action={type:'tune',target:prior.id,at:offered.at}
+        if (!checkModel(tuned(prior,change)).length)action=change
+      } else if(a?.type==='tune' && item?.type==='physics' && offered.type==='physics' && item.model===offered.model) {
+        const change:Action={type:'tune',target:a.target,params:offered.params,at:offered.at}
+        const start=known.get(a.target)
+        if(start?.type==='physics' && !checkModel(tuned(start,change)).length)action=change
+      } else action=!a||!replace ? earlier(steps,i,d,offered)??offered : offered
+    }
+    if(action){
+      steps[i]=!a||replace ? {say:step.say,do:action} : {...step,beside:action}
+      plan.updates.push(describe(i,action))
+      record(steps[i]!)
+      continue
+    }
+    miss(i,d,suggestion.reason??(replace?'the supplied picture or its parameters do not represent this step':undefined),replace)
+  }
+  return plan
+}

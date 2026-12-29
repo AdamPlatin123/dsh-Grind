@@ -173,7 +173,7 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
       if (input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) {
@@ -196,6 +196,7 @@ export class LectureStore {
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
         ...(covers.length ? { covers } : {}), ...(input.lost?.length ? { lost: input.lost } : {}),
+        ...(input.redraw?.length ? { redraw:input.redraw } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}), ...(input.more && input.kind === 'answer' ? { more: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),

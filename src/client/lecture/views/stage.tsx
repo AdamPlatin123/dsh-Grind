@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
+import { needsRedraw } from '../../../model/lecture/seen.js'
 import { pending } from '../../../model/lecture/pending.js'
 import { pausesOf } from '../../../model/lecture/pauses.js'
 import type { Circled, Locale } from '../../../model/lecture/types.js'
@@ -296,7 +297,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   /** 正讲的这一步没画出来，导师也还没补画过。补画的那份回答不记问的是什么，别的提问都记。 */
   const here = view.beats[view.active]
-  const blank = here?.segment.lost?.includes(here.index) === true && !lecture.segments.some(({ kind, anchor, question: about, circled, correction }) => kind === 'answer' && anchor === here.key && !about && !circled && !correction)
+  const blank = !!here && needsRedraw(lecture.segments,here.segment,here.index)
   const toggleSound = (): void => {
     // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
     if (!sound) voice.current = null

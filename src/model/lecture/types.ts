@@ -217,6 +217,8 @@ export interface Segment {
   covers?: number[] | undefined
   /** 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画。 */
   lost?: number[] | undefined
+  /** 没有可靠图可用时给导师留的原句，便于学生在同一拍请它重画。不进分享文件。 */
+  redraw?: { index: number; line: string }[] | undefined
   /** 这份 `answer` 是补讲某个知识点的，已经听完了。 */
   heard?: boolean | undefined
   /** 整堂课到这一段结束。 */

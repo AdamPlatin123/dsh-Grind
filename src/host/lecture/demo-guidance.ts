@@ -1,16 +1,24 @@
 /** 优先用本段已提供参数的实验。超出假设才退回常规板书。只讲方法，不回显题干。 */
 import { irqBoundary, normalizeTopic, powerTransfer, sendAllowance, singleLink, supports } from '../../model/lecture/physics/choose.js'
 import { imagingTask } from '../../model/lecture/physics/waves.js'
+import { analogTopic } from '../../model/lecture/visual/analog.js'
 import { gridFrequency, type ShelfLesson } from '../../model/lecture/shelf.js'
 
-export function boardGuidance({ title, en, ask, now, points = [], selected, segment }: ShelfLesson, observations: readonly string[],
+export function boardGuidance({ title, en, ask, now, points = [], selected, segment, topic, unit }: ShelfLesson, observations: readonly string[],
   ready: ReadonlyMap<string, string>): string {
   const focus = selected && points[selected - 1]
   const text = normalizeTopic([now, focus, segment, title, en, ask, ...observations, ...(!focus ? points : [])].filter(Boolean).join('、'))
   const lines: string[] = []
+  const analog = [now, focus||undefined, segment, title, ask, ...observations, ...(!focus ? points : [])]
+    .flatMap(t=>t?[analogTopic(normalizeTopic(t),[text,topic,unit].join(' '))]:[]).find(a=>a && !a.blocked)
+  if (analog && ready.has(analog.guide)) {
+    lines.push(`Show ${analog.view} at first use. For a qualitative explanation: ${analog.guide} with mode=${analog.mode}. Use actual parameters for a numerical reading. Do not borrow defaults.`)
+  }
+  if (ready.has('invamp')) lines.push('invamp: + terminal grounded. limit=0 means no output clamp. Do not replace an asymmetric clamp with a symmetric one.')
+  if (ready.has('halfrect')) lines.push('halfrect: one diode, no filter. Set drop from the question (0 only for an ideal diode), rl=0 or hz=0 if unspecified.')
   // 只有接线问题才给出网格。电容暂态、交流相量和半导体不能拿定阻网络替代。
   const dc = /\bKCL\b/.test(text) || /电路图|直流电路|电桥|电流表|电压表|串并联|基尔霍夫|欧姆定律|并联分流|串联分压|(?:电源|电路|电阻|开关|支路|[RL]\d).{0,40}(?:开关|接线|闭合|断开|电流|电压|电阻|串联|并联|支路)|\b(?:dc circuits?|circuit diagrams?|voltmeter|ammeter|wheatstone|resistor networks?|kirchhoff|ohm.s law|series.parallel|parallel resistors?)\b/i.test(text)
-  if (dc && !/辐射|衍射|氯化钾|黑体|交流|电容|电感|换路|相量|二极管|运放|运算放大器|非线性|整流|\b(?:radiation|diffraction|potassium chloride|ac|rc|rlc|diode|op.amp|cmos|capacitor|inductor)\b/i.test(text)) lines.push(
+  if (dc && !analog && !/辐射|衍射|氯化钾|黑体|交流|电容|电感|换路|相量|二极管|运放|运算放大器|非线性|整流|\b(?:radiation|diffraction|potassium chloride|ac|rc|rlc|diode|op.amp|cmos|capacitor|inductor)\b/i.test(text)) lines.push(
     'For actual DC topology use schematic {id,circuit,trace?,guess?}. circuit={parts:[{id,kind,a,b,value?,closed?}],wires:["A1-C1"],nodes:[{at,name}],find?:{id,quantity}}. A..E left to right, 1..6 down. Each part and wire spans distinct pins on one row or column. A terminal on a wire joins it, interior wire crossings do not. One source in V, resistor or fixed lamp in ohms, switch with closed, ideal ammeter in series or voltmeter across two points. a is +. Use unique short labels like R1, S. For a prediction set find.quantity to current, voltage or power. Point with trace (use kcl-A to show the currents meeting at a labelled junction A), then rewire {target,change:{id,closed:false}} or change one value. Keep the same inputs for the quiz.')
   if (ready.has('inertiaresponse')) lines.push(
     'Use inertiaresponse only after nominal frequency f0, system MVA base S, initial balance and inertia H are known. A load increase is a positive step. At fixed input, df/dt=−f0*step/(2*H*S). Show continuity at step and the initial tangent only. Never infer the nadir or steady frequency from it.')

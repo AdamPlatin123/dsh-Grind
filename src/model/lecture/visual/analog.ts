@@ -14,24 +14,25 @@ export interface Analog {
 const course = /模电|模拟电子|模拟电路|电子线路|analog(?:ue)? (?:electronics|circuits)|电子技术基础/i
 const transistor = /三极管|双极(?:型|结)?晶体管|共(?:发)?射(?:极)?|基极|发射极|集电极|射极跟随|NPN|\bBJT\b|common[- ]emitter|collector|base current|transistor/i
 const otherDevice = /场效应|栅极|漏极|源极|共源|共漏|共栅|MOS|FET|真空管|电子管/i
-const q = /静态(?:工作)?点|静态偏置点|[Qq]\s*点|直流负载线|直流工作点|\bQ[- ]?point\b|quiescent (?:point|current)|(?:dc |bias )?operating point|dc load line/i
-const gain = /小信号|交流(?:通路|等效)|混合\s*(?:π|pi)|微变等效|r[_ ]?(?:π|pi|be)\b|跨导|small[- ]signal|hybrid[- ]?pi|AC equivalent/i
-const clipping = /波形|削(?:顶|底)|(?:饱和|截止|非线性)失真|示波器|上下摆幅|输出摆幅|waveforms?|clipp?ing|distortion|oscilloscope|output swing/i
+const q = /(?:[VU]_?CE.{0,18}I_?C|I_?C.{0,18}[VU]_?CE)|静态(?:工作)?点|静态偏置点|[Qq]\s*点|直流负载线|直流工作点|\bQ[- ]?point\b|quiescent (?:point|current)|(?:dc |bias )?operating point|dc load line/i
+const gain = /小信号|受控(?:电流)?源|交流地|交流图里接地|交流接地|交流(?:通路|等效)|混合\s*(?:π|pi)|微变等效|r[_ ]?(?:π|pi|be)\b|跨导|small[- ]signal|hybrid[- ]?pi|AC equivalent/i
+const clipping = /波形|削(?:顶|底)|截顶|削平|相位相反|相位差.{0,4}180|反相输出|反着走|输入.{0,9}输出.{0,5}反相|(?:饱和|截止|非线性)失真|示波器|上下摆幅|输出摆幅|waveforms?|clipp?ing|distortion|oscilloscope|output swing/i
 const collector = /共集(?:电极)?(?!中|合)|射(?:极)?跟随|射随器?|emitter[- ]follower|common[- ]collector/i
 const pair = /差动放大|长尾对|差分(?:放大|输入|对|电路|管|级|共模)|尾电流|差模(?:信号|输入|增益)|differential (?:amplifier|pair|stage)|tail current/i
 const inv = /(?<!非)反相(?:比例|放大|运算|运放|接法|输入放大|增益)|反向比例放大|(?<!non[- ])(?<!non)\binverting(?: op[- ]?amp| amplifier| gain| configuration)/i
 const positive = /同相(?:比例|放大|运算|运放|接法|增益)|非反相|电压跟随器|non[- ]?inverting(?: op[- ]?amp| amplifier| gain| configuration)?|voltage follower/i
+const follower = /电压跟随(?:器|电路)|电压缓冲器|输出(?:端)?.{0,4}(?:直(?:接|连)|短接).{0,5}(?:反相端|负端)|voltage follower|unity[- ]gain buffer/i
 const half = /半波(?:整流|电路|输出)|单管整流|half[- ]wave rectif/i
 const bridge = /(?:全波|桥式|整流桥).{0,5}(?:整流|电路|滤波|负载)?|full[- ]wave rectif|bridge rectif/i
 const diode = /二极管|\bdiode\b/i
-const special = /稳压(?:二极)?管|发光二极管|肖特基|光敏二极管|雪崩|齐纳|反向击穿|\b(?:LED|Zener|Schottky|avalanche|breakdown)\b/i
+const special = /续流|续留|续流保护|钳位二极管|激光二极管|续流回路|flyback|free.?wheeling|freewheel|稳压(?:二极)?管|发光二极管|肖特基|光敏二极管|雪崩|齐纳|反向击穿|\b(?:LED|Zener|Schottky|avalanche|breakdown)\b/i
 const feedback = /负反馈|negative feedback/i
 const social = /用户|顾客|客户|评价|满意度|绩效|团队|软件|心理|甲状腺|激素|生态|生物|内分泌|体温|意见|customer|user feedback|regulation of|homeostasis/i
 const circuit = /放大电路|放大器|基极|集电极|反馈电阻|运放|运算放大器|同相端|反相端|op[- ]?amp|amplifier|feedback resistor/i
 const wiring = /接线|电路图|原理图|如何接|怎么接|接到|接在|接电源|接地|接法|连线|连到|取输出|偏置电路|直流通路|schematic|wir(?:e|ing)|connect(?:ion|ed)?|grounded|circuit diagram/i
 const div = /分压(?:式)?偏置|分压电阻|分压网络|上下(?:两个|两只)电阻|voltage[- ]divider bias/i
 const draw = /(?:画|看|找|沿|标|读|指|对比|对照|观察|移|拖|跟着|注意).{0,24}(?:图|曲线|波形|输出|接线|电路|负载线|通路|电阻|点|电流|半周|信号|支路|位置|特性|运放|输出端|管)|(?:这|图中|左|右|上|下|两).{0,4}(?:图|曲线|波形|电路|端|管|支路|点)|图[上中里]|(?:draw|trace|plot|sketch|see|locate|follow|mark|look at|compare) .{0,30}(?:circuit|graph|signal|terminals?|input|current|outputs?|diagram|point|curve|transistor|wave|load line|branch|shape|path)/i
-const changes = /导通|截止|流经|流[入向出过]|分走|通路|偏置电路|交点|相交|截距|切换|削平|变平|倒相|反着走|同向|相反|一升一降|上移|下移|压低|抬高|升高|降低|增大|减小|正半周|负半周|正峰|负峰|取自|从.{0,8}(?:输出|取出)|current path|flows?|conducts?|intersect|reverse biased|positive half|negative half|saturates|cuts? off|clipp?ed|increas|decreas/i
+const changes = /输出(?:端)?(?:是|在|从|取)|输入(?:端)?(?:是|在|从)|往上|往下|导通|截止|流经|流[入向出过]|分走|通路|偏置电路|交点|相交|截距|切换|削平|变平|倒相|反着走|同向|相反|一升一降|上移|下移|压低|抬高|升高|降低|增大|减小|正半周|负半周|正峰|负峰|取自|从.{0,8}(?:输出|取出)|current path|flows?|conducts?|intersect|reverse biased|positive half|negative half|saturates|cuts? off|clipp?ed|increas|decreas/i
 const silent = /(?:不用|无需|不必|别|不要|先不|不再|暂不).{0,3}(?:配图|画|看图|看波形|看电路)|稍后|等下|下次|下一段|明天|待会|以后再|回头再|复习计划|without (?:a |the )?(?:diagram|graph)|next (?:time|part|lesson)|later we/i
 
 function bjt(mode: number, kind: Analog['kind'], view: string, ...models: string[]): Analog {
@@ -42,6 +43,17 @@ function signal(mode: number, kind: Analog['kind'], view: string, ...models: str
 }
 const unsupported = (a: Analog, blocked: string): Analog => ({ ...a, blocked })
 
+function waveform(text:string):Analog {
+  const s=text.replace(/无(?:明显)?失真|不失真|不削顶|无削顶|不饱和|不截止|without clipping/gi,'')
+  const top=/截止|(?:上沿|上侧|上半周|高端|顶部|正半周).{0,9}(?:平|削|截)|cut.?off|upper clipp/i.test(s)
+  const bottom=/饱和|(?:下沿|下侧|下半周|低端|底部|负半周).{0,9}(?:平|削|截)|saturat|lower clipp/i.test(s)
+  if (top&&!bottom) return bjt(9,'wave','common emitter, output clipped at VCC in cutoff','cescope')
+  if (bottom&&!top) return bjt(10,'wave','common emitter, output clipped at the saturation voltage','cescope')
+  if (/失真|削|截顶|clipp|distortion/i.test(s) || top && bottom)
+    return bjt(2,'wave','aligned common-emitter input and output, cut-off and saturation','cescope')
+  return bjt(8,'wave','common emitter, unclipped inverted output','cescope')
+}
+
 function subject(text: string, scope: string): Analog | undefined {
   if (!text || /翻译|怎么拼写|单词|词义|vocabulary/i.test(text)) return
   const electronics = course.test(scope) || circuit.test(scope)
@@ -50,39 +62,56 @@ function subject(text: string, scope: string): Analog | undefined {
     if (half.test(text)) return signal(1,'wave','one diode and the half-wave output','halfrect')
     return signal(5,'wave','bridge paths and the full-wave output','rectcap')
   }
-  if (inv.test(text) && !positive.test(text)) return signal(2,'wiring','inverting op-amp, + grounded','invamp')
-  if (positive.test(text) && !inv.test(text)) return signal(4,'wiring','non-inverting input and feedback divider','opamp')
+  if (follower.test(text) && !collector.test(text)) return signal(6,'wiring','direct output-to-minus wire, no divider')
+  if (/(?:反馈电阻|Rf).{0,20}(?:反相输入端|反相端|负端)|(?:输出端?|输出信号).{0,18}(?:经|通过).{0,10}(?:电阻|Rf).{0,10}(?:负端|反相端)/i.test(text) &&
+    !inv.test(scope) && !positive.test(scope) && !/同相端.{0,2}接地|正端.{0,2}接地/.test(text))
+    return unsupported(signal(3,'wiring','the actual feedback resistor path'),'which terminal does the signal drive? A block diagram alone does not show the wiring')
+  if ((inv.test(text) || /(?:正端|同相端).{0,3}接地|(?:输入电阻|输入信号).{0,8}接(?:到)?(?:负端|反相端)/.test(text) && electronics) && !positive.test(text)) return signal(2,'wiring','inverting op-amp, + grounded','invamp')
+  if ((positive.test(text) || /(?:输入|信号).{0,5}接(?:到)?(?:正端|同相端)/.test(text) && electronics) && !inv.test(text)) return signal(4,'wiring','non-inverting input and feedback divider','opamp')
   if (feedback.test(text) && (!social.test(text) && (electronics || /反馈(?:系数|网络)|环路增益|反馈支路|反馈信号|反馈通路/.test(text))))
     return signal(3,'process','subtraction at the feedback summing junction')
   if (diode.test(text) && !special.test(text) && !/整流|rectif|PN结|载流子|耗尽层|势垒|掺杂|发射光/i.test(text)) {
+    if (/理想二极管|ideal diode/i.test(text) && !/非理想|non[- ]ideal/i.test(text))
+      return signal(7,'function','ideal diode, zero forward voltage or zero reverse current')
     if (/负载线|工作点|load line|operating point/i.test(text)) return signal(0,'bias','diode I–V and its load line','diodeload')
     return signal(0,'function','diode bias and I–V curve','diodeload')
   }
   if (otherDevice.test(text) || (!transistor.test(text) && otherDevice.test(scope))) return
-  if (collector.test(text)) return bjt(4,'wiring','common collector, take output at E','emfollower')
+  if (collector.test(text) || (/射极.{0,6}输出|取自射极|输出探头.{0,4}射极|从射极取/.test(text) && transistor.test(scope))) return bjt(4,'wiring','common collector, take output at E','emfollower')
+  if (pair.test(text) && /运放|运算放大器|反馈电阻|差分运算|op[- ]?amp/i.test(scope) && !transistor.test(text))
+    return unsupported(signal(3,'wiring','differential op-amp connections'),'use the two input networks, not a BJT pair')
   if (pair.test(text) || /^差分(?:放大)?$/.test(text) && electronics)
     return bjt(5,'wiring','matched differential pair and tail-current split','diffpair')
+  if (clipping.test(text) && transistor.test(scope) && !q.test(text) && !/差分|共集|射随|运放|反馈放大|运算放大器/.test(text)) return waveform(text)
   if (div.test(text)) return bjt(6,'wiring','loaded voltage-divider bias with emitter resistor')
   if ((b || /共发射极|混合\s*π|hybrid[- ]?pi|共射/i.test(text)) && gain.test(text))
     return bjt(3,'equivalent','AC ground, rπ and gm·vπ','ceequiv')
   if ((b || /晶体管|静态工作点|Q点|Q[- ]?point/i.test(text)) && (q.test(text) || b && /^(?:工作点|负载线)$/.test(text)) && !diode.test(scope))
     return bjt(1,'bias','DC load line with Q on the transistor characteristics','bjtload')
-  if (clipping.test(text) && (b || /共射/.test(text)) && !/音频软件|信号处理|运放|运算放大器|op[- ]?amp|整流|rectif/.test(scope))
-    return bjt(2,'wave','aligned common-emitter input and output, cut-off and saturation','cescope')
-  if (/固定偏置|基极偏置|偏置接法|独立偏置|固定基极|V[_ ]?BB|基极经|common[- ]emitter|共(?:发)?射(?:极)?(?:放大)?(?:器|电路)?|base bias|base resistor/i.test(text) ||
+  if (clipping.test(text) && transistor.test(scope) && !/音频软件|信号处理|运放|运算放大器|op[- ]?amp|整流|rectif/.test(scope))
+    return waveform(text)
+  if (/从基极.{0,8}从集电极|发射极接地|基极.{0,8}(?:电阻|正电源)|基极电阻|固定偏置|基极偏置|偏置接法|独立偏置|固定基极|V[_ ]?BB|基极经|common[- ]emitter|共(?:发)?射(?:极)?(?:放大)?(?:器|电路)?|base bias|base resistor/i.test(text) ||
       b && /^(?:直流偏置|偏置电路|偏置)$/.test(text)) {
     if (/V[_ ]?BB|双电源|独立基极电源|separate base supply/i.test(scope)) return bjt(7,'wiring','independent base supply VBB')
     return bjt(0,'wiring','common-emitter wiring with a base resistor','cescope')
   }
 }
 
+export function hasFilter(text:string):boolean {
+  const present=text.replace(/(?:无|没有|不接|不用|不加|不带|未加|去掉|移除|不含)(?:任何)?(?:滤波|平滑)(?:电容|器)?|(?:unfiltered|(?:no|without|remove)(?: (?:a|the|any))? (?:filter(?:ing|ed)?|smoothing)(?: capacitor)?)/gi,'')
+  return /滤波|纹波|平滑电容|filter|smoothing capacitor|ripple/i.test(present)
+}
+
 function limits(a: Analog, text: string): Analog {
+  text=text.replace(/(?:忽略|不计|不考虑|省略|neglect(?:ing)?|ignore)[^。；.;,，]{0,34}(?:结电容|输出电阻|密勒效应|高频效应|junction capacitances?|output resistance)/gi,'')
   if (a.guide === 'signalguide') {
+    if ([2,4,6].includes(a.mode) && /限幅曲线|传输曲线|传输特性|输入输出关系曲线|transfer (?:curve|characteristic)|clipping curve/i.test(text))
+      a={...a,kind:'function',view:a.view+', transfer curve and stated output limits'}
     if (a.mode === 0 && special.test(text)) return unsupported(a,'this diode has a different I–V characteristic')
     if (a.mode === 0 && a.kind === 'bias') return { ...a, models:['diodeload'] }
     if ((a.mode === 1 || a.mode === 5) && /中心抽头|可控整流|晶闸管|三相|负半波整流|负向整流|负半周导通|负半周通过|negative half[- ]wave|center[- ]tapped|thyristor/i.test(text))
       return unsupported(a,'different rectifier topology or polarity')
-    if (a.mode === 1 && /滤波|平滑电容|filter|smoothing capacitor/i.test(text)) return unsupported(a,'a half-wave filter is not a resistive half-wave load')
+    if (a.mode === 1 && hasFilter(text)) return unsupported(a,'a half-wave filter is not a resistive half-wave load')
     if (a.mode === 2 || a.mode === 4) {
       if (/求和|加法器|积分器|微分器|移相|带宽|压摆率|参考电压|正端.{0,3}接(?:电源|偏置)|summing|integrator|slew rate|differentiator/i.test(text))
         return unsupported(a,'use the actual op-amp network and reference voltage')
@@ -91,7 +120,7 @@ function limits(a: Analog, text: string): Analog {
   }
   if (/PNP|共基极|共基放大|达林顿|多级放大|密勒|高频|结电容|输出电阻\s*r[ₒo0]|(?:考虑|计入|带有).{0,5}输出电阻|Miller|high[- ]frequency|common[- ]base|Darlington/i.test(text))
     return unsupported(a,'the simple NPN model omits this device or high-frequency branch')
-  if (a.mode <= 3 && /分压(?:式)?偏置|未旁路|不旁路|射极.{0,4}负反馈|发射极.{0,5}串(?:联)?(?:有)?电阻|emitter degeneration|unbypassed/i.test(text))
+  if ((a.mode <= 3 || a.mode >=8) && /分压(?:式)?偏置|未旁路|不旁路|射极.{0,4}负反馈|发射极.{0,5}串(?:联)?(?:有)?电阻|emitter degeneration|unbypassed/i.test(text))
     return unsupported(a,'show the divider or emitter resistor actually used in this circuit')
   return a
 }
@@ -103,12 +132,12 @@ export function analogTopic(text: string, scope: string): Analog | undefined {
 }
 
 export function analogNeed(line: string, context: readonly string[], pointed = false): Analog | undefined {
-  const spoken = line.normalize('NFKC')
+  const spoken = line.normalize('NFKC').split(/[,;。]\s*(?:然后|接着|再看|再画|然后再|下一步|then\b|next (?:we|draw)\b)/i)[0]!
   if (silent.test(spoken) || (social.test(spoken) && !circuit.test(spoken))) return
   const scope = [spoken,...context].join(' ')
   const direct = draw.test(spoken) || wiring.test(spoken)
   const change = changes.test(spoken) || clipping.test(spoken) && /饱和|截止|削顶|失真|saturat|clipp/i.test(spoken)
-  const simple = /(?:等效为|交流地|正端|负端|虚短|虚地|接成|通路|标出|失真|电流源|压降|电压增益|输入电阻|输出电阻|负载线|波形|反馈点|伏安特性|正偏|反偏|load line|virtual ground|equivalent circuit|wiring|waveform|small[- ]signal model)/i.test(spoken)
+  const simple = /(?:相交|交点|两条线|特性曲线|沿着这条曲线|尾电流|[VIU]_?CE|等效为|交流地|正端|负端|虚短|虚地|接成|通路|标出|失真|电流源|压降|电压增益|输入电阻|输出电阻|负载线|波形|反馈点|伏安特性|正偏|反偏|load line|virtual ground|equivalent circuit|wiring|waveform|small[- ]signal model)/i.test(spoken)
   if (!direct && !pointed && !change && !simple) return
   if (!direct && !pointed && !change && /是指|指的是|定义为|叫做|指.{0,8}状态|称为|means |is defined/i.test(spoken)) return
   // 例如“沿着二极管看”要看的是整流通路，不能只给一张孤立的伏安曲线。
@@ -118,9 +147,11 @@ export function analogNeed(line: string, context: readonly string[], pointed = f
   if (!a || a.mode === 0 && a.guide === 'signalguide' && prior?.guide === 'signalguide' && [1,5].includes(prior.mode) ||
     a.guide === 'bjtguide' && a.mode === 0 && prior?.guide === 'bjtguide' && [6,7].includes(prior.mode) ||
     a.guide === 'signalguide' && a.mode === 3 && prior?.guide === 'signalguide' && [2,4].includes(prior.mode) && wiring.test(spoken)) a = prior
-  if (!a || (!direct && !simple && !pointed && !circuit.test(spoken) && !/电流|电压|集电极|基极|管|增益|信号|正半周|负半周|截止|导通|饱和|input|output|current|voltage|diode|conducts?/i.test(spoken))) return
-  if (a.guide === 'bjtguide' && a.mode === 0 && /反相|正峰|下沿|上沿|摆幅|反着走|inverted|swing/i.test(spoken))
-    a = bjt(2,'wave','aligned input and output, including both limits','cescope')
+  if (!a || (!direct && !simple && !pointed && !circuit.test(spoken) && !/电流|电压|集电极|基极|管|增益|信号|尾电流|交点|相交|两条线|截顶|受控源|正半周|负半周|截止|导通|饱和|input|output|current|voltage|diode|conducts?/i.test(spoken))) return
+  // “输入往上，输出往下”是在比较两条波形，不是在认引脚。
+  const opposite = /输入(?:信号|电压)?(?:往上|向上|上升|增大|升高|变大|提高).{0,36}输出(?:端|信号|电压)?(?:就|却|会|则|反而|跟着)?(?:往下|向下|下降|降低|减小|变小)|输入(?:信号|电压)?(?:往下|下降|降低|减小).{0,36}输出(?:端|信号|电压)?(?:就|却|会|则|反而|跟着)?(?:往上|上升|增大|升高)|input (?:goes up|rises).{0,28}output (?:goes down|falls)/i
+  if (a.guide === 'bjtguide' && a.mode === 0 && (/反相|正峰|下沿|上沿|摆幅|截顶|削平|反着走|inverted|swing/i.test(spoken) || opposite.test(spoken)))
+    a = waveform(spoken)
   const assumptions = [spoken, ...context.slice(0,3).filter(t=>t.length<240 && !/[、；]/.test(t))].join(' ')
   return limits(a,assumptions)
 }
@@ -144,7 +175,7 @@ export function analogOffers(text: string, scope: string): string[] {
   const a = analogTopic(text, scope)
   if (!a || a.blocked) return []
   if (a.guide === 'signalguide' && a.mode === 0 && a.kind === 'bias') return a.models
-  if (a.guide === 'signalguide' && a.mode === 5 && /滤波|纹波|filter|ripple/i.test(text)) return a.models
+  if (a.guide === 'signalguide' && a.mode === 5 && hasFilter(text)) return a.models
   if (a.guide === 'bjtguide' && a.mode === 0 && wiring.test(text)) return [a.guide]
   return [...a.models,a.guide]
 }

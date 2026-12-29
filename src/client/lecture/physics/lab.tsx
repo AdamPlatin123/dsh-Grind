@@ -9,7 +9,7 @@ import { focusOf, givens, markPrompt } from './focus.js'
 import { positionText, scaleOf } from '../../../model/lecture/physics/prediction.js'
 import { handleHint, observation } from './observe.js'
 import { moments } from '../../../model/lecture/physics/moments.js'
-import { checkModel, studies, modelOf, settings, stopTime, tuned } from '../../../model/lecture/physics/registry.js'
+import { checkModel, studies, boardSpec, settings, stopTime, tuned } from '../../../model/lecture/physics/registry.js'
 import { fluids } from '../../../model/lecture/physics/fluids.js'
 import { mechanics } from '../../../model/lecture/physics/mechanics.js'
 import { waves } from '../../../model/lecture/physics/waves.js'
@@ -44,7 +44,7 @@ export function PhysicsCard({ item, player, playing, frozen, turn, follow }: { f
   const beat = last?.beat ?? item.beat
   const progress = useProgress(player, beat)
   const paused = frozen || !!player.parkedAt(beat)
-  const spec = modelOf(now.model)
+  const spec = boardSpec(now)
   if (!spec || checkModel(now).length) return <p className="dt2-wb-muted">{zh ? '题设超出可演示的范围。' : 'Settings outside the supported range.'} {checkModel(now).join(' ')}</p>
   const init = settings(spec, now)
   const end = stopTime(now, init, spec)

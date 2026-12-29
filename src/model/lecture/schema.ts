@@ -208,6 +208,7 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
   title: z.string(), steps: z.array(StoredStep).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
+  redraw: z.array(z.object({ index:z.number().int().nonnegative(), line:z.string().max(400) })).max(MAX_STEPS.lesson).optional(),
   replyTo: z.array(Key).max(16).optional(), answeredHands: z.array(HandSchema).max(16).optional(), repairFor: z.string().max(40).optional(),
   anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAt: z.string().optional(), missed: z.array(z.number().int()).optional(), mends: z.string().max(40).optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

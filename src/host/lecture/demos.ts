@@ -56,7 +56,7 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   const direct = boardGuidance(scope, card?.see?.map(item => item.what) ?? [], full)
   const guidance = !direct && words.length ? boardGuidance(scope, words, full) : direct
   const sources = [...full.keys()].map(name => `${name} from ${ready.get(name)}`)
-  const rest = [...ready, ...near].filter(([name]) => !full.has(name))
+  const rest = [...ready, ...near].filter(([name]) => !full.has(name)).slice(0, 3-full.size)
   const list = (compact: boolean): string => {
     const lines: string[] = []
     if (full.size) {

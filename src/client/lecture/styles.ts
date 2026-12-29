@@ -201,6 +201,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 .dt2-wb-table { margin: 0; overflow-x: auto; }
 .dt2-wb-table table { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
 .dt2-wb-table :is(th, td) { padding: 8px 16px; text-align: left; line-height: 1.5; }
+.dt2-wb-item[data-beat$=":v"] + .dt2-wb-item .dt2-wb-table :is(th, td) { padding: 3px 10px; }
 .dt2-wb-table th { border-bottom: 2px solid var(--dt2-accent); font-weight: 600; }
 .dt2-wb-table[data-style="table"] table { width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-wb-table[data-style="table"] tbody tr:not(:last-child) td { border-bottom: 0.5px solid var(--dt2-line); }

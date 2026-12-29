@@ -1,3 +1,4 @@
+import {domain} from '../physics/controls.js'
 import {clamp,ctl,fmt,lab,stop,tex,type Params} from './lab-kit.js'
 import {npn,npnName,vSat} from './silicon-bjtload.js'
 
@@ -40,8 +41,8 @@ export const cescope=lab({
   cue:/共(?:射|发射极).{0,13}(放大|削顶|动态|波形|反相)|(?:三极管|BJT).{0,13}(?:削顶|动态工作点|交流放大|示波器)|放大(?:器|电路).{0,10}(?:截止|饱和)失真|common[ -]emitter.{0,15}(?:amplif|scope|clipp)|(?:npn|bjt).{0,20}(?:clipp|signal swing|ac gain)/i,
   why:['输入电流到达峰顶时，输出为什么走向谷底？','Why does output fall as the input rises?'],
   controls:[ctl('bias','基极偏置','Base bias',0,64,24,1,'µA'),ctl('amp','正弦幅值','Sine amplitude',0,48,32,1,'µA'),
-    ctl('vcc','电源 VCC','Supply VCC',3,9,5,.5,'V'),ctl('rc','集电极 RC','Collector RC',.5,3,1,.1,'kΩ'),
-    ctl('beta','放大系数 β','Current gain β',60,200,100,5)],
+    domain(ctl('vcc','电源 VCC','Supply VCC',3,9,5,.5,'V'),3,24),domain(ctl('rc','集电极 RC','Collector RC',.5,3,1,.1,'kΩ'),.5,10),
+    domain(ctl('beta','放大系数 β','Current gain β',60,200,100,5),20,200)],
   primary:'amp',duration:6,compare:['amp',12,32],
   fields:[['vce','管压降 VCE','Collector voltage VCE','V',5],['ib','基极电流','Base current','µA',5],
     ['ic','集电极电流','Collector current','mA',5],['drop','电阻压降','Resistor drop','V',5],

@@ -16,6 +16,7 @@ import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
 import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
+import { followPair } from './pair.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
 import { SchematicCard } from '../../circuit/board.js'
@@ -188,7 +189,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     if (settled.current === width && target.closest('.dt2-wb-col-draw') && box.top >= pane.top && box.bottom <= pane.bottom - 20) return
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
-    // 图和正讲的东西一起露出来。装不下时先保住正讲的，图能露多少露多少；图自己会停住的、怎么也露不出多少的，正讲的就摆在中间
+    const mate = focus?.endsWith(':v') && placed(focus.slice(0, -2))
+    if (mate && !onCircle) return followPair(el, target, mate, jump, () => touched.current)
     const scene = (target.closest('.dt2-wb-two') ?? target.closest('.dt2-wb-group'))?.querySelector('[data-main]')
     const picture = scene ?? placed(pictureOf(groups, view.beats, view.active, FIGURES))
     const apart = (): number => {

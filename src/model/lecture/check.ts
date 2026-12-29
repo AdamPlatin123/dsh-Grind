@@ -363,7 +363,9 @@ export function salvage(input: CheckInput): Salvaged {
   let missing = false
   input.steps.forEach((step, index) => {
     const say = plainSay(step.say, input.checkTex)
-    let action = step.do
+    let action = step.do, beside = step.beside
+    if (beside && checkAction(beside, known, input, planes).length) { beside = undefined; dropped.push(index + 1) }
+    if (beside) { noteVector(planes, beside); noteElement(known, beside) }
     // 备好的回应写坏了就不用它，题照问，答完由导师现回
     if (action?.type === 'ask' && action.replies && checkAction(action, known, input, planes).length > 0) action = { ...action, replies: undefined }
     const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
@@ -373,7 +375,8 @@ export function salvage(input: CheckInput): Salvaged {
       gone = action.type !== 'ask'
       action = undefined
     }
-    if (gone) missing = true
+    if (beside) { missing = false; gone = false }
+    else if (gone) missing = true
     else if (action && action.type !== 'ask') missing = false
     if (missing && (say === '' || pointsAt(say) || (action?.type === 'ask' && pointsAt(action.question)))) {
       if (action) dropped.push(index + 1)
@@ -391,7 +394,7 @@ export function salvage(input: CheckInput): Salvaged {
     if (action) noteVector(planes, action)
     noteElement(known, action)
     if (gone) lost.push(kept.length)
-    if (say || action) kept.push({ say: say || '…', ...(action ? { do: action } : {}) })
+    if (say || action || beside) kept.push({ say: say || '…', ...(action ? { do: action } : {}), ...(beside ? { beside } : {}) })
   })
   return { steps: kept, dropped, lost }
 }

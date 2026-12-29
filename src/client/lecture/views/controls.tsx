@@ -227,7 +227,7 @@ export function Controls(props: ControlsProps): ReactNode {
         </div>
       )}
       {/* 照实说，不让人以为是自己漏看了 */}
-      {lost && !asking && phase !== 'done' && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
+      {lost && !asking && (phase !== 'done' || onRedraw) && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
       {asking && question === 'typing' && !circling && met.length > 0 && (
         <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}>{word}</button>)}</p>
       )}

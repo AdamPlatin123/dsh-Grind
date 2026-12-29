@@ -99,6 +99,6 @@ export function grounded(c: Conditions, scope: boolean) {
     }
   }
   return scope
-    ? c.finish({ bias: [0, 64], amp: [0, 48], vcc: [3, 9], rc: [.5, 3], beta: [60, 200] })
-    : c.finish({ ib: [0, 100], rc: [.5, 3], vcc: [3, 9], beta: [20, 200] })
+    ? c.finish({ bias: [0, 64], amp: [0, 48], vcc: [3, 24], rc: [.5, 10], beta: [20, 200] })
+    : c.finish({ ib: [0, 100], rc: [.5, 10], vcc: [3, 24], beta: [20, 200] })
 }

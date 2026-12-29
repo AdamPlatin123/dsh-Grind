@@ -42,7 +42,8 @@ it('converts attached quantities, not coincidental numbers or an output equation
 
 it('does not clamp out-of-range settings or borrow a different topology or VCE floor', () => {
   const setup = 'IB = 80 µA，RC = 1 千欧，β = 100，VCC = '
-  for (const part of ['12V', '5V，VCE(sat) = 0.3 V', '5 V，RE=100 Ω', '5V，改接 PNP', '3 到 5 V']) {
+  ready('bjtload', setup + '12V', { ib: 80, rc: 1, beta: 100, vcc: 12 })
+  for (const part of ['25V', '5V，VCE(sat) = 0.3 V', '5 V，RE=100 Ω', '5V，改接 PNP', '3 到 5 V']) {
     expect(bindVisual('bjtload', setup + part).status, part).toBe('conflict')
   }
   expect(bindVisual('bjtload', setup + '5').status).toBe('partial')

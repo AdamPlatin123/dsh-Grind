@@ -88,6 +88,10 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
     const { course } = store.need(sessionId)
     return [course.topic, course.plan?.lessons.find(l => l.id === lessonId)?.unit]
   },
+  lesson: (board) => {
+    const { sessionId, lessonId } = splitKey(board)
+    return store.need(sessionId).course.plan?.lessons.find(l => l.id === lessonId)
+  },
   points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),

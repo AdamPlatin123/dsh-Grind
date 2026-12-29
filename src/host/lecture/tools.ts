@@ -18,7 +18,8 @@ import { wrongWork } from '../../model/lecture/worked.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
-import { listeningMs, nextHint, progressOf } from '../../model/lecture/guide.js'
+import { ensurePictures } from '../../model/lecture/visual/ensure.js'
+import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
@@ -82,10 +83,23 @@ function tidy(sent: unknown): unknown {
 
 /** 备课卡、现成的问题和课后笔记写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
 const ASIDE: ReadonlySet<unknown> = new Set(['card', 'wonder', 'notes'])
-function readArgs(raw: unknown, forgive: boolean): TeachArgs {
+function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>): TeachArgs {
   const args = tidy(raw)
   let parsed = TeachArgsSchema.safeParse(args)
-  if (forgive && !parsed.success && parsed.error.issues.every(({ path }) => ASIDE.has(path[0]))) {
+  // 第一次报错指明原字段；修正后仍是坏图时，只拿掉无法解析的画图动作，绝不放宽导师可传的协议。
+  if (tries && !parsed.success && args && typeof args === 'object' && 'steps' in args && Array.isArray(args.steps)) {
+    for (const {path:[root,index,key]} of parsed.error.issues) {
+      if (root!=='steps' || typeof index!=='number' || key!=='do') continue
+      const a=args.steps[index]?.do
+      if (a && /^(physics|tune|ray|circuit|schematic|scene|molecule|plane|bars|timeline|diagram|plot|show)$/.test(a.type))
+        damaged.set(index, !!a.guess)
+    }
+    if (damaged.size) {
+      args.steps=args.steps.map((s,i)=>damaged.has(i)?{...s,do:undefined}:s)
+      parsed=TeachArgsSchema.safeParse(args)
+    }
+  }
+  if (tries >= STRICT_TRIES && !parsed.success && parsed.error.issues.every(({ path }) => ASIDE.has(path[0]))) {
     const spoilt = new Set(parsed.error.issues.map(({ path }) => path[0]))
     parsed = TeachArgsSchema.safeParse(Object.fromEntries(Object.entries(args as object).filter(([key]) => !spoilt.has(key))))
   }
@@ -110,6 +124,8 @@ export interface TeachRoute {
   points?(board: string): readonly string[]
   /** 学科和单元只用来消除歧义。 */
   subject?(board: string): (string | undefined)[]
+  /** 当前课节原题，供画图核对用，不把整门课其他题的数字混进来。 */
+  lesson?(board: string): Pick<import('../../model/course/types.js').PlanLesson, 'title' | 'ask' | 'en'> | undefined
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */
@@ -149,7 +165,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const sessionId = String(agent.id)
       const tries = failures.get(sessionId) ?? 0
       try {
-        const args = readArgs(raw, tries >= STRICT_TRIES)
+        const damaged = new Map<number,boolean>()
+        const args = readArgs(raw, tries, damaged)
         let { replyTo } = args
         if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
@@ -172,15 +189,23 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const source = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        // 必须配的图在第一次依赖它的那一句解决。首段、短课、举手、重写都走这里。
+        const points = inCourse ? course.points?.(board) ?? [] : []
+        const subject = inCourse ? course.subject?.(board) ?? [] : []
+        const prior = args.kind === 'answer' ? playedParts(before, progressOf(before).current)
+          : standing.filter(s => !s.dropped && s.kind === 'lesson')
+        const visual = ensurePictures({ view:before, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
+          points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)
+        const input = { ...source, steps:visual.steps }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
-        const lab = tries === 0 ? omittedModel(args.title, args.steps, opening ? before.lecture.topic : '',
-          [before.lecture.topic, ...(inCourse ? course.subject?.(board) ?? [] : [])]) : undefined
-        const bare = lab ? labHint(lab) : tries === 0 ? motionless(args.steps, onBoard) ?? unseen({ kind: args.kind, steps: args.steps, last: args.last, onBoard }) : undefined
+        const lab = !visual.required && tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',
+          [before.lecture.topic, ...subject]) : undefined
+        const bare = lab ? labHint(lab) : tries === 0 && !visual.gaps.length ? motionless(input.steps, onBoard) ?? unseen({ kind: args.kind, steps: input.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         // 备课时自己写下「得亲眼看见」的，到收尾还没摆出来过：也只提一次，它改了主意就照旧
         const missingAtEnd = (steps: Step[]): string => {
@@ -189,16 +214,17 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           const owes = unshown(args.card ?? cardOf(standing), parts, name => modelOf(name) !== undefined)
           return owes.length ? 'your card says the learner has to see this to get it: ' + owes.map(item => JSON.stringify(item.what) + ' (' + item.with + ')').join(', ') : ''
         }
-        const owes = missingAtEnd(args.steps)
+        const owes = missingAtEnd(input.steps)
+        if (!tries) talk.push(...visual.issues)
         if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)
-        let steps = args.steps
+        let steps = input.steps
         let dropped: number[] = []
         let lost: number[] = []
         if (issues.length + talk.length > 0) {
           const isLab = ({ step }: { step: number }) => {
-            const a = args.steps[step - 1]?.do
+            const a = input.steps[step - 1]?.do
             return a?.type === 'physics' || a?.type === 'tune'
           }
           // 参数不成立时，一次说全，再交还不成立就保住能用的板书。其余校验仍按原来的次数。
@@ -211,6 +237,15 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           ;({ steps, dropped, lost } = salvage(input))
         }
+        const redraw = visual.gaps.flatMap(({index,line}) => {
+          const at = steps === input.steps ? index : steps.findIndex(s=>s.say===input.steps[index]?.say)
+          if (at<0) return []
+          if (!lost.includes(at)) lost.push(at)
+          if (!dropped.includes(index+1)) dropped.push(index+1)
+          return [{index:at,line}]
+        })
+        // 课程术语标注会复制数组，但不会改变已经核验过的绘图动作。
+        const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 校验最终会存下来的句子。保底去掉了动作也可能令原先的划线失效。
         const facts = wrongWork(steps, args.notes)
@@ -221,22 +256,23 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const crossed = new Set(steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : []))
         const correction = args.correction === true || (crossed.size > 0 && standing.some((part) =>
           !part.dropped && (part.kind === 'lesson' || part.correction) &&
-          part.steps.some(({ do: a }) => a && 'id' in a && crossed.has(a.id))))
+          actionsOf([part]).some(a => 'id' in a && crossed.has(a.id))))
         if (unbound && JSON.stringify(replyTo) !== JSON.stringify(pending(store.need(board)).ids)) {
           throw new Error('rejected: pending requests changed while preparing this answer. Nothing was shown. Check the current board and specify replyTo for the request you are answering.')
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
-        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, redraw, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         // 举手问的答完了：下一步起换回这门课原来的推理等级
         efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
-        const advice = !calm && [bare, steps === args.steps ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
+        const advice = !calm && [bare, complete ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
         const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
           ...(readings.length ? { readings } : {}),
+          ...(visual.updates.length && complete ? { drawings: visual.updates } : {}),
           ...(segment.correction ? { correction: true } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),

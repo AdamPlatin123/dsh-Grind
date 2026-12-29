@@ -14,7 +14,8 @@ function source(q: Quantity) {
   return /^(?:ri|rin)$/.test(q.symbol) ||
     /(?:输入(?:侧)?电阻|\binput resist(?:or|ance))(?:\s*r\d+)?$/i.test(q.label) ||
     /^(?:的?输入电阻|input resistor\b)/i.test(q.right) ||
-    (/输入(?:电压)?(?:经|通过)$/.test(q.label) && /^(?:电阻)?(?:接|连|至|到)(?:到)?反相/.test(q.right)) ||
+    (/输入(?:电压|信号)?(?:\s*(?:为|是|=)?\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)\s*(?:[mμ]?V|[毫微]?伏))?\s*(?:经|通过)$/i.test(q.label) &&
+      /^(?:电阻)?(?:接|连|送|加|至|到)(?:到|入|至)?(?:反相|负端|负输入)/.test(q.right)) ||
     (/\bthrough$/i.test(q.label) && /^to (?:the )?(?:-|inverting) input/i.test(q.right))
 }
 

@@ -6,10 +6,19 @@
 import type { Element } from './check.js'
 import { moments } from './physics/moments.js'
 import { modelOf, settings, stopTime, tuned } from './physics/registry.js'
-import { stepActions } from './types.js'
+import { stepActions, stepKey } from './types.js'
 import type { LessonCard, PhysicsAction, Segment, SegmentKind, Step } from './types.js'
 
 export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
+/** 只有锚定到原来那一步、并且确实补了图的答复才能消掉重画入口。旧课仍沿用旧的方式。 */
+export function needsRedraw(parts:readonly Segment[],part:Segment,index:number):boolean {
+  if (!part.lost?.includes(index))return false
+  const at=stepKey(part.id,index)
+  const required=part.redraw?.some(g=>g.index===index)
+  return !parts.some(s=>s.kind==='answer' && s.anchor===at && !s.question && !s.circled && !s.correction && !s.dropped &&
+    (!required || s.steps.some((step,i)=>!s.lost?.includes(i) && stepActions(step).some(a=>
+      ['show','tune'].includes(a.type) || SIGHTS.has(a.type) && !['table','versus','brace'].includes(a.type)))))
+}
 /** 两三句话的一小段，不用问。 */
 const SHORT = 4
 /** 学习者手上还有这么久的课没听，这时请导师重写一遍，他不会多等。 */
