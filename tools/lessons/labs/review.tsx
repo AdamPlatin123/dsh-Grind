@@ -106,7 +106,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const next = () => { if(finished) reset(); else if(playing) player.skip(); else player.play() }
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
   // 减少动态时画面直接停在本步终点，随图保留整步讲解。等预测时只显示问题。
-  const spoken = reduce && !waiting ? segment.steps[view.active]?.say : view.caption
+  const spoken = (reduce || isCircuit && finished) && !waiting ? segment.steps[view.active]?.say : view.caption
   const caption = compared ? segment.steps[view.active]?.say || segment.title : spoken || segment.title
   const supply=course?.questions.get(name)?.missing && view.active===1
   return <>

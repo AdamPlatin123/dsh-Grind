@@ -214,7 +214,8 @@ body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --d
 .dt2-dc-hot:hover .dt2-dc-handle, .dt2-dc-pins g:hover > circle:first-child { fill: var(--dc-active); fill-opacity: .09; }
 @keyframes dt2-dc-march { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -18; } }
 @media (prefers-reduced-motion: no-preference) {
-  .dt2-dc-paper[data-running=true] .dt2-dc-pulse { animation-name: dt2-dc-march; animation-timing-function: linear; animation-iteration-count: infinite; }
+  .dt2-dc-pulse { animation-name: dt2-dc-march; animation-timing-function: linear; animation-iteration-count: infinite; animation-play-state: paused; }
+  .dt2-dc-paper[data-running=true] .dt2-dc-pulse { animation-play-state: running; }
 }
 .dt2-dc-row, .dt2-dc-knob, .dt2-dc-builder, .dt2-dc-changes, .dt2-dc-guess {
   display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; min-width: 0;

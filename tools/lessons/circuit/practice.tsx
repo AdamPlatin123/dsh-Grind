@@ -27,6 +27,9 @@ export const circuitStyle=COURSE_STYLES+`
 .dt2-circuit-item > p > s { color:var(--dt2-muted); margin-inline-end:8px; }
 .dt2-circuit-practice .dt2-grill-top > a { color:var(--dt2-accent-ink); text-decoration:none; margin-left:auto; }
 @media(max-width:640px) {
+ /* 独立电路课一次只有一张实验和一条题设。自己试时不在改后的数上方悬着半行旧题，回板书原位恢复。 */
+ .dt2-samples .dt2-wb-group:has(.dt2-lab[data-lesson=try]) .dt2-wb-group-head,
+ .dt2-samples .dt2-wb-group:has(.dt2-lab[data-lesson=try]) .dt2-wb-item:has(.dt2-wb-note) { display:none; }
  .dt2-circuit-practice .dt2-cq, .dt2-circuit-practice .dt2-circuit-list { padding:12px; }
  .dt2-circuit-practice .dt2-quiz-card { padding:18px 15px 14px; border-radius:19px; gap:9px; }
  .dt2-circuit-practice .dt2-grill-q { font-size:17px; }
