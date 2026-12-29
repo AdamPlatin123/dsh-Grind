@@ -1,5 +1,9 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  lithography: /光刻胶.{0,6}配方|光刻机.{0,12}(?:股价|价格|出口|禁运|股票|产业)|(?:EUV|极紫外).{0,8}(?:光源|镜头|反射镜)|石版画|lithographic press|stock price|export control/i,
+  chipvia: /印刷电路板|PCB|过孔阻抗|电迁移寿命|通孔应力|via impedance|electromigration/i,
+  wirelag: /传输线反射|电磁串扰|分布参数.{0,8}(?:求解|精确|推导)|crosstalk|reflections?/i,
+  clockslack: /跨时钟域|异步FIFO|锁存器借时|多周期路径|clock.domain crossing|multicycle path|time borrowing/i,
   opamp: /(?:^|[^非])反相(?:运算)?放大|积分器|微分器|开环增益|带宽|压摆率|^(?:inverting amplifier|inverting op.amp)|\b(?:differentiator|integrator|slew rate)\b/i,
   diodeload: /发光二极管|桥式整流|反向击穿|稳压管|肖特基|雪崩|理想二极管|\b(?:LED|zener|rectifier|schottky|ideal diode)\b/i,
   cmosgate: /与非门|或非门|施密特|环形振荡|传播延时|\b(?:NAND|NOR|Schmitt|propagation delay)\b/i,

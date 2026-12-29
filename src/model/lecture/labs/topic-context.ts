@@ -1,5 +1,9 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:套刻|刻蚀|显影|掩膜|掩模|曝光|lithography|etching|mask alignment)$/i,/光刻|晶圆|硅片|芯片工艺|集成电路|微纳加工|半导体工艺|photolithography|microfabrication|semiconductor fabrication/i,'lithography'],
+  [/^(?:过孔|通孔|金属层|层间连接|互连|vias?|interconnects?)$/i,/集成电路|芯片|片上|版图|金属层|CMOS|VLSI|chip design|integrated circuit/i,'chipvia'],
+  [/^(?:走线延迟|寄生电容|线长|延迟|为什么线越长越慢|wire delay)$/i,/芯片互连|片上互连|互连线|on.chip interconnect/i,'wirelag'],
+  [/^(?:.*降频.{0,12}(?:报错|有错|错误|时序|没用|不行|违例)|建立时间|保持时间|偏斜|时序约束|时序裕量|时钟慢下来呢|hold time|setup time|slack)$/i,/静态时序|数字电路|时序分析|时序逻辑|触发器|寄存器|FPGA|数字芯片|flip.flop|digital timing|VLSI/i,'clockslack'],
   [/^(?:限幅|饱和|虚短|削顶|clipping)$/i,/运放|同相放大|op[ -]?amp/i,'opamp'],
   [/^(?:工作点|负载线|operating point|load line)$/i,/二极管|diode/i,'diodeload'],
   [/^(?:非门|反相器|传输特性|inverter)$/i,/CMOS|互补\s*MOS/i,'cmosgate'],

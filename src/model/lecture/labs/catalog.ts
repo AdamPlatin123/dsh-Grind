@@ -36,6 +36,7 @@ import { models as engineering } from './engineering.js'
 import { models as ensemble } from './ensemble.js'
 import { models as flowcontrol } from './flowcontrol.js'
 import { models as foundations } from './foundations.js'
+import { models as foundry } from './foundry.js'
 import { models as geo } from './geo.js'
 import { models as gravity } from './gravity.js'
 import { models as history } from './history.js'
@@ -77,4 +78,4 @@ import { models as transactions } from './transactions.js'
 import { models as varieties } from './varieties.js'
 import { models as waveflow } from './waveflow.js'
 import { models as waves } from './waves.js'
-export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...devices, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...flowcontrol, ...foundations, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...machines, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...powersystem, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, ...waves, }
+export const subjects: Collection = { ...ai, ...algebra, ...algorithms, ...analytic, ...applied, ...approximations, ...assessments, ...automata, ...biology, ...bridges, ...cad, ...chance, ...chemistry, ...compiler, ...computability, ...computer, ...constructions, ...continuum, ...counting, ...crossover, ...database, ...decisions, ...detectors, ...devices, ...differential, ...digital, ...discrete, ...distributed, ...dynamics, ...economics, ...electric, ...embedded, ...engineering, ...ensemble, ...flowcontrol, ...foundations, ...foundry, ...geo, ...gravity, ...history, ...language, ...lattice, ...learners, ...learning, ...limits, ...logic, ...machines, ...math, ...mechanics, ...memory, ...messaging, ...music, ...numerical, ...optical, ...particles, ...phases, ...photonics, ...policy, ...powersystem, ...processor, ...program, ...quantized, ...quantum, ...rendering, ...rigid, ...signals, ...spectrum, ...starlight, ...statics, ...statistics, ...structures, ...systems, ...thermo, ...topology, ...transactions, ...varieties, ...waveflow, ...waves, }

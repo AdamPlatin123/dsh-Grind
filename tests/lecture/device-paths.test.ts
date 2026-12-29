@@ -1,0 +1,44 @@
+import { expect,it } from 'vitest'
+import { demosFor } from '../../src/host/lecture/demos.js'
+import { measurements,modelLine } from '../../src/host/lecture/physics.js'
+import { checkTex } from '../../src/host/lecture/tools.js'
+import { matches,selectModels } from '../../src/model/lecture/physics/choose.js'
+import { checkSteps } from '../../src/model/lecture/check.js'
+import { checkNumbers } from '../../src/model/lecture/check-numbers.js'
+import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
+import type { LectureView } from '../../src/model/lecture/types.js'
+import { lesson } from '../../tools/lessons/labs/cases.js'
+const blank=(topic:string):LectureView=>({lecture:{v:1,topic,locale:'zh',sessionId:'offline',createdAt:''},segments:[]})
+const cases:Record<string,string[]>={
+  lithography:['光刻','晶圆刻蚀','光刻对不准会怎样','正胶和负胶哪块被洗掉','wafer etching','photolithography'],
+  chipvia:['芯片上两根金属线相交就接通了吗','芯片互连','集成电路的过孔','on-chip vias'],
+  wirelag:['片上互连延迟','芯片里的走线加倍，信号会慢几倍','金属线的 RC 延迟','on-chip wire delay'],
+  clockslack:['寄存器的建立时间','时钟偏斜','为什么降频也修不好保持违例','setup and hold','clock skew'],
+}
+it('学生的问法能在实际导师提示里找到同一课，仍然最多给 3 个',()=>{
+  const missed=[]
+  for(const [key,topics] of Object.entries(cases))for(const topic of topics){
+    const hits=matches(topic),prompt=demosFor(blank(topic),undefined,undefined)
+    if(hits[0]!==key||hits.length>3||!prompt.includes(modelLine(key)))missed.push({topic,key,hits,ready:prompt.includes(modelLine(key))})
+  }
+  expect(missed).toEqual([])
+})
+it('课程语境可以帮助解读短问句，不能光靠课程名和近似词',()=>{
+  for(const [question,context,key] of [
+    ['为什么降频还报错？','数字电路的静态时序分析','clockslack'],['保持时间','D 触发器','clockslack'],
+    ['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
+  ] as const)expect(selectModels([question],[context])[0],question).toBe(key)
+  for(const topic of ['相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','说明书的步骤'])
+    expect(matches(topic).filter(x=>x in cases),topic).toEqual([])
+  expect(selectModels(['这两件事有什么区别'],['芯片工艺'])).toEqual([])
+})
+it('按中英正式出稿顺序检查每步参数和反馈',()=>{
+  for(const id of Object.keys(cases))for(const zh of [true,false]){
+    const s=lesson(id,zh),{steps}=TeachArgsSchema.parse({kind:s.kind,title:s.title,steps:s.steps})
+    expect(checkSteps({kind:'lesson',steps,onBoard:new Map(),checkTex}),id).toEqual([])
+    expect(checkNumbers([],steps),id).toEqual([])
+    const a=measurements(steps)
+    expect(a.length,id).toBeGreaterThan(1)
+    expect(a.join('\n')).not.toMatch(/NaN|undefined|Infinity/)
+  }
+})
