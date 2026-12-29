@@ -1,7 +1,7 @@
 /** 学科 → 分支 → 课题。统计和逻辑归数学，AI 归计算机；旧学科仍能回放和选用。 */
 export const branches = {
   computing: {
-    structures: 'linked bst heap probing lifo growing disjoint rotations ufundo',
+    structures: 'linked bst heap probing lifo growing disjoint rotations ufundo segsum trieword',
     theory: 'subsets nesting tape diagonal reduction randspace challenge',
     appliedAI: 'nms windowed recommender wordpairs adapt',
     cpu: 'fetchcycle pipeline cache reorder mesi speedup',
@@ -29,8 +29,8 @@ export const branches = {
     devices: 'doping pnfield mostube bjtload logiccmos',
     foundry: 'lithography chipvia wirelag clockslack',
     electrical: 'slipmotor threephase neutralwire rotatingfield',
-    electronics: 'opamp diodeload cmosgate rcswitch acphasor',
-    cad: 'sketchlock holeoffset boredepth',
+    electronics: 'opamp diodeload cmosgate rcswitch acphasor netfold nodewalk',
+    cad: 'sketchlock holeoffset boredepth firstangle',
     power: 'gridbalance powerangle inertiaresponse',
     embedded: 'gpio pwm irq',
     transport: 'flightcap',
@@ -63,11 +63,11 @@ export const branches = {
     atomic: 'oscillator hydrogen variation bloch bellpair zeeman',
     statmech: 'partitionz occupation ising',
     relativity: 'twins freefall blackhole',
-    photonics: 'maxwellgap dielectric aberration inversionlight hologram doubling lightcount',
+    photonics: 'maxwellgap dielectric aberration inversionlight hologram doubling lightcount lightnoise lightpairs',
     continuum: 'gyro beam poiseuille groupwave radiation',
     mechanics: 'force lever pulley incline motion projectile pendulum circular collision orbit spring',
     analytical: 'actionpath phasespace noether doublebob normalmodes',
-    dynamics: 'rollrace spinwork energytrack forceddrive equalarea turntable',
+    dynamics: 'rollrace spinwork energytrack forceddrive equalarea turntable recoilwedge spoolpull',
     fluids: 'buoyancy pressure bernoulli capillary',
     thermal: 'phase gas heat kineticbox carnot entropy contactheat planck',
     waves: 'wave sound interference lens standing doppler',

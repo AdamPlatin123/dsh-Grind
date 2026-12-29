@@ -5,6 +5,8 @@ import {views} from '../../src/client/lecture/labs/structureslab.js'
 import {examples} from '../../tools/lessons/labs/structureslab.js'
 import {Position} from '../../src/client/lecture/labs/paper.js'
 import {sameSet,undoSteps} from '../../src/model/lecture/labs/structureslab-undo.js'
+import {sumSteps,original,bounds} from '../../src/model/lecture/labs/structureslab-sums.js'
+import {deletions,dictionary,prefixes,trieSteps} from '../../src/model/lecture/labs/structureslab-trie.js'
 
 describe('算法白板',()=>{
   for(const name of Object.keys(models) as (keyof typeof models)[]){
@@ -28,6 +30,7 @@ describe('算法白板',()=>{
         expect(before).toBe(draw('place',0))
         expect(before).toContain('data-guess-axis')
         expect(before).not.toMatch(/data-answer|data-step=|data-instruction=/)
+        if(name==='trieword')expect(before+after).not.toMatch(/已剪掉 ε|Pruned root|已剪掉 |Pruned /)
         expect(after).toContain('data-answer')
         expect(after.match(/data-active=/g)).toHaveLength(1)
         expect(before+after).not.toMatch(/NaN|Infinity|undefined/)
@@ -57,5 +60,41 @@ describe('算法白板',()=>{
       expect(sameSet(last.parent)).toBe(Boolean(keep))
       expect(last).toMatchObject({parent:saved.parent,sizes:saved.sizes,stack:saved.stack})
     }
+  })
+
+  it('线段树按祖先次序写回，闭区间的覆盖不重不漏',()=>{
+    const p={index:5,value:7,a:2,b:6}
+    const trace=sumSteps(p)
+    expect(trace.filter(f=>f.op==='pull').map(f=>f.tree[f.node])).toEqual([8,13,21])
+    expect(trace.filter(f=>f.op==='take').map(f=>f.sum)).toEqual([1,6,14])
+    for(const [index,value] of [[5,7],[8,0],[1,9],[4,2]] as const){
+      const array=original.map((n,i)=>i+1===index?value:n)
+      for(let a=1;a<=8;a++)for(let b=1;b<=8;b++){
+        const last=sumSteps({a,b,index,value}).at(-1)!
+        const got=last.used.flatMap(n=>{const [l,r]=bounds(n);return array.slice(l-1,r)})
+        const want=array.slice(Math.min(a,b)-1,Math.max(a,b))
+        expect(got).toEqual(want)
+        expect(last.sum).toBe(want.reduce((u,v)=>u+v,0))
+        expect(last.tree[1]).toBe(array.reduce((u,v)=>u+v,0))
+      }
+    }
+  })
+
+  it('字典树删除只剪空枝，前缀枚举包含它自己且不漏共享分支',()=>{
+    for(const longer of [0,1])deletions.forEach((deleted,word)=>prefixes.forEach((q,prefix)=>{
+      const p={word,prefix,longer},trace=trieSteps(p),last=trace.at(-1)!
+      const remaining=dictionary(p).filter(s=>s!==deleted)
+      expect(last.words).toEqual(remaining)
+      expect(last.exact).toBe(remaining.includes(q))
+      expect([...last.found].sort()).toEqual(remaining.filter(s=>s.startsWith(q)).sort())
+      const expected=new Set([''])
+      for(const s of remaining)for(let i=1;i<=s.length;i++)expected.add(s.slice(0,i))
+      expect(new Set(last.nodes)).toEqual(expected)
+      for(const step of trace){
+        expect(step.nodes[0]).toBe('')
+        expect(step.removed).not.toBe('')
+        if(step.removed)expect(step.nodes).not.toContain(step.removed)
+      }
+    }))
   })
 })
