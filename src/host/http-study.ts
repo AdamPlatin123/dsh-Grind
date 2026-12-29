@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 import { localDay } from '../model/course/types.js'
-import { PickSchema } from '../model/own-model.js'
+import { ChoiceSchema } from '../model/own-model.js'
 import { SAFE_KEY } from '../model/schema.js'
 import { ArrangeSchema, StudyModeSchema } from '../model/study.js'
 import type { WebServerLike } from './http.js'
@@ -21,7 +21,7 @@ const Room = z.object({ workspaceId: z.string().min(1).max(200) })
 const Open = Session.extend({ mode: StudyModeSchema.optional() })
 const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: z.number().int().nonnegative().nullable() })
 /** 空的就是改回跟着 DSH。 */
-const Picked = z.object({ own: PickSchema.nullable() }).strict()
+const Picked = z.object({ own: ChoiceSchema.nullable() }).strict()
 const Arranged = Session.extend(ArrangeSchema.shape)
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -61,7 +61,7 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
     if (models && route === 'GET /model/choices') return send(res, 200, { ok: true, ...await models.choices() })
     if (models && route === 'POST /model') {
       const parsed = Picked.safeParse(await readBody(req))
-      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {own: {provider, model, reasoningEffort?} | null}')
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {own: {provider, model, reasoningEffort?, answerEffort?} | null}')
       try { await models.pick(parsed.data.own) } catch (error) {
         return error instanceof ModelGoneError ? fail(res, 409, 'model-gone', error.message) : fail(res, 500, 'internal', 'the choice could not be saved')
       }

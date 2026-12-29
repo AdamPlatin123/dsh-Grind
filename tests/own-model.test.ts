@@ -79,6 +79,17 @@ it('选过的用不了了：不开课，也不悄悄换成 DSH 的；清单一�
   expect((await room()).status).toBe(200)
 })
 
+it('排课备课和平时回答各选一档：一起存，新开的课只带排课备课那一档；没有的档位存不进去', async () => {
+  const it = await start()
+  const both = { ...PRO, answerEffort: 'high' }
+  expect((await it.model({ own: both })).body.own).toEqual({ ...both, name: 'Kimi K3', effortName: 'Max', answerName: 'High' })
+  await it.room()
+  expect(it.select).toHaveBeenLastCalledWith(PRO)
+  expect((await it.model({ own: { ...PRO, answerEffort: 'ultra' } })).status).toBe(409)
+  await it.stop()
+  expect((await (await start(it.root)).model()).body.own).toMatchObject(both)
+})
+
 it('没有的模型、没有的档位存不进去，原来选的还在；存坏了的当没选过', async () => {
   const { model, root, stop } = await start()
   await model({ own: PRO })

@@ -52,6 +52,12 @@ it('举手时能选推理等级，跟着问题一起送出去；选过的下次�
   expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toMatchObject({ effort: 'max' })
 })
 
+it('主页给平时回答选过一档：不另选时写明用的是那一档', async () => {
+  efforts = { ok: true, now: 'Low', answers: true, efforts: EFFORTS }
+  await open()
+  expect(pick()!.options[0]!.text).toBe('平时回答（Low）')
+})
+
 it('没选就不带；模型不分档就不摆出来，照样能问', async () => {
   efforts = { ok: true, efforts: [] }
   await open()

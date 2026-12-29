@@ -10,6 +10,7 @@ import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
 import { TELL_LINES } from '../../model/lecture/retell.js'
 import { LAB_INPUTS, CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
+import { RETELL } from './effort.js'
 import type { AskEfforts } from './effort.js'
 import type { Waits, WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
@@ -35,7 +36,7 @@ export interface HttpDeps {
   readonly mendsOf?: (key: string, point: number) => string | undefined
   /** 最后那道自己写的题跳过了，没有回应可等：该请导师出小测了。返回要对它说的话。不在一门课里就没有。 */
   readonly quizNext?: (key: string) => string | undefined
-  /** 举手问的这一句想多深。 */
+  /** 回答他时想多深。 */
   readonly efforts?: Pick<AskEfforts, 'list' | 'turn'> | undefined
   /** 听了一步、答了一题，记进当天的活跃度。 */
   readonly onStudied?: (what: 'steps' | 'answers') => void
@@ -122,6 +123,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       const { view, owed } = await store.setReply(sessionId, segmentId, text, again?.mends)
       if (text !== null) onStudied?.('answers')
       if (owed) follow.track(view)
+      if (owed) await deps.efforts?.turn(sessionId, undefined, segmentId)
       if (again) {
         const sent = wake(sessionId, again.text, responseTo(sessionId, segmentId))
         return answer(res, sent.prompted ? view : await store.sayPrepared(sessionId, segmentId), sent.prompted ? sent : {})
@@ -163,6 +165,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       onStudied?.('answers')
       const again = (view.lecture.retells?.length ?? 1) > 1
       const aloud = onBoard.some(({ spoken }) => spoken)
+      await deps.efforts?.turn(sessionId, undefined, RETELL)
       answer(res, view, wake(sessionId, [
         again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
           : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:'),

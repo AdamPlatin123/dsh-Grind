@@ -1,8 +1,8 @@
-/** 主页右上角的「模型」：DSH-Grind 上课用哪个。不选就跟着 DSH。选了马上生效，只管以后新开的课。 */
+/** 主页右上角的「模型」：DSH-Grind 上课用哪个，排课备课和平时回答各想多深。不选就跟着 DSH。模型和备课的等级只管以后新开的课，平时回答的等级马上生效。 */
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import type { ModelChoices, ModelPick, OwnModel } from '../../model/own-model.js'
+import type { Effort, ModelChoice, ModelChoices, ModelPick, OwnModel } from '../../model/own-model.js'
 import { ApiError, post, request } from '../request.js'
 import { Icon } from '../ui/icons.js'
 import { forgetSpare } from './state.js'
@@ -11,6 +11,23 @@ import { useStudyText } from './text.js'
 /** 每家都要问一遍有哪些模型，比平常的请求慢。 */
 const PATIENCE_MS = 15_000
 const keyOf = ({ provider, model }: ModelPick): string => JSON.stringify([provider, model])
+
+/** 选一档。`other` 是不选的那一项怎么写；`gone` 是选过、现在这个模型没有的那一档怎么写。 */
+function EffortField({ name, label, value, efforts, other, gone, disabled, onPick }: {
+  readonly name: string; readonly label: string; readonly value: string; readonly efforts: readonly Effort[]; readonly other: string; readonly gone: string
+  readonly disabled: boolean; readonly onPick: (effort: string | undefined) => void
+}): ReactNode {
+  return (
+    <label className="dt2-field">
+      <span className="dt2-label">{label}</span>
+      <select className="dt2-input" data-dt2-input={name} value={value} disabled={disabled} onChange={({ target }) => onPick(target.value || undefined)}>
+        <option value="">{other}</option>
+        {value !== '' && !efforts.some(({ id }) => id === value) && <option value={value} disabled>{gone}</option>}
+        {efforts.map(({ id, name: called }) => <option key={id} value={id}>{called}</option>)}
+      </select>
+    </label>
+  )
+}
 
 export function ModelButton(): ReactNode {
   const copy = useStudyText()
@@ -35,7 +52,7 @@ export function ModelButton(): ReactNode {
     } catch { setNow('unread') }
   }
   useEffect(() => { if (open) { box.current?.showModal(); void look() } }, [open])
-  const save = async (next: ModelPick | null): Promise<void> => {
+  const save = async (next: ModelChoice | null): Promise<void> => {
     setNow('saving')
     try {
       const saved = await post<{ own: OwnModel | null }>('/model', { own: next }, 'study')
@@ -48,7 +65,13 @@ export function ModelButton(): ReactNode {
   const at = own ? keyOf(own) : ''
   const picked = own && choices?.groups.find(({ id }) => id === own.provider)?.models.find(({ id }) => id === own.model)
   const efforts = picked?.efforts ?? []
-  const effort = own?.reasoningEffort ?? ''
+  const { reasoningEffort, answerEffort } = own ?? {}
+  const think = (next: Pick<ModelChoice, 'reasoningEffort' | 'answerEffort'>): void => {
+    if (!own) return
+    // 以前选的那一档，这个模型后来没有了的，不带着：带着就存不进去
+    const kept = Object.entries({ reasoningEffort, answerEffort, ...next }).filter(([, one]) => efforts.some(({ id }) => id === one))
+    void save({ provider: own.provider, model: own.model, ...Object.fromEntries(kept) })
+  }
   return (
     <>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-model-open" data-dt2-action="model" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="spark" size={16} /><span>{own ? model.using(own.name) : model.follow}</span></button>
@@ -77,22 +100,18 @@ export function ModelButton(): ReactNode {
                   </select>
                 </label>
                 {own && efforts.length > 0 && (
-                  <label className="dt2-field">
-                    <span className="dt2-label">{model.effort}</span>
-                    <select className="dt2-input" data-dt2-input="effort" value={effort} disabled={now === 'saving'} onChange={({ target: { value } }) => {
-                      void save({ provider: own.provider, model: own.model, ...(value === '' ? {} : { reasoningEffort: value }) })
-                    }}>
-                      <option value="">{model.effortDefault}</option>
-                      {effort !== '' && !efforts.some(({ id }) => id === effort) && <option value={effort} disabled>{model.missing(own.effortName ?? effort)}</option>}
-                      {efforts.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                    </select>
-                  </label>
+                  <>
+                    <EffortField name="effort" label={model.effort} value={reasoningEffort ?? ''} efforts={efforts} other={model.effortDefault} gone={model.missing(own.effortName ?? reasoningEffort ?? '')} disabled={now === 'saving'} onPick={(effort) => think({ reasoningEffort: effort })} />
+                    <EffortField name="answer-effort" label={model.answers} value={answerEffort ?? ''} efforts={efforts} other={model.answersSame} gone={model.missing(own.answerName ?? answerEffort ?? '')} disabled={now === 'saving'} onPick={(effort) => think({ answerEffort: effort })} />
+                    <p className="dt2-muted">{model.answersNote}</p>
+                  </>
                 )}
+                {!own && <p className="dt2-muted">{model.apart}</p>}
               </>
             )}
             <p className={now === 'gone' || now === 'failed' || now === 'unread' ? 'dt2-error' : 'dt2-muted'} role="status">{model.says[now]}</p>
             {now === 'unread' && <button type="button" className="dt2-btn" onClick={() => { void look() }}>{copy.retry}</button>}
-            <p className="dt2-muted">{model.note}</p>
+            <p className="dt2-muted">{own && efforts.length > 0 ? model.noteApart : model.note}</p>
           </div>
         </dialog>
       )}

@@ -1,4 +1,4 @@
-/** 举手问的这一句单独选推理等级：只管这次回答，答完换回这门课原来的。DSH 的模型服务是假的。 */
+/** 平时回答用的推理等级：举手时当场选的，或者主页里给平时回答选的。只管这次回答，答完换回这门课原来的。DSH 的模型服务是假的。 */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -28,7 +28,9 @@ async function teaching(usual: ModelPick = USUAL) {
   const state = async () => (await it.call(`${LECTURE}/state?sessionId=${KEY}`)).body.view as unknown as { segments: { id: string }[] }
   await it.call(`${LECTURE}/cursor`, { sessionId: KEY, cursor: { segmentId: (await state()).segments[0]!.id, step: 0 } })
   return {
-    ...it, select, now: () => current.reasoningEffort, change: (next: ModelPick) => { current = next },
+    ...it, select, board: state, now: () => current.reasoningEffort, change: (next: ModelPick) => { current = next },
+    /** 主页「模型」里给平时回答选一档。 */
+    answers: (answerEffort: string, model = 'k3') => it.call('/diagnostic-tutor/study/model', { own: { provider: 'kimi', model, reasoningEffort: 'high', answerEffort } }),
     ask: (effort?: string) => it.call(`${LECTURE}/question`, { sessionId: KEY, text: '为什么？', effort }),
     efforts: async () => (await it.call(`${LECTURE}/efforts?sessionId=${KEY}`)).body,
     kept: async () => JSON.parse(await readFile(join(it.root, 'diagnostic-tutor', 'ask-effort.json'), 'utf8')) as Record<string, unknown>,
@@ -100,10 +102,61 @@ it('没答完就关了 DSH：下次叫导师时，答完了的照样换得回来
   const it = await teaching()
   await it.ask('max')
   let raised = true
-  const again = await new AskEfforts(it.ctx, { view: () => ({ lecture: { raised }, segments: [] }) as never }, { dir: join(it.root, 'diagnostic-tutor'), effortsOf: async () => ({ efforts: [] }) }).load()
+  const again = await new AskEfforts(it.ctx, { view: () => ({ lecture: { raised }, segments: [] }) as never }, { dir: join(it.root, 'diagnostic-tutor'), effortsOf: async () => ({ efforts: [] }), answering: () => undefined }).load()
   again.settle('a')
   expect(it.now()).toBe('max')
   raised = false
   again.settle('a')
+  expect(it.now()).toBe('high')
+})
+
+it('主页给平时回答选了一档：举手不用再选，在上的课马上生效；当场另选的优先', async () => {
+  const it = await teaching()
+  await it.answers('low')
+  expect(await it.efforts()).toMatchObject({ now: 'Low', answers: true })
+  await it.ask()
+  expect(it.now()).toBe('low')
+  await it.use(it.a, 'whiteboard_teach', ANSWER)
+  expect(it.now()).toBe('high')
+  await it.ask('max')
+  expect(it.now()).toBe('max')
+  await it.use(it.a, 'whiteboard_teach', ANSWER)
+  expect(it.now()).toBe('high')
+})
+
+it('这门课用的是别的模型：主页选的那一档不管它', async () => {
+  const it = await teaching({ provider: 'kimi', model: 'k2', reasoningEffort: 'high' })
+  await it.answers('low')
+  expect((await it.efforts()).now).toBe('High')
+  await it.ask()
+  expect(it.select).not.toHaveBeenCalled()
+})
+
+it('他写的答案：回应时用平时回答那一档，回应完换回来；一直没回应，轮到备课也换回来', async () => {
+  const it = await teaching()
+  await it.answers('low')
+  const written = async (title: string): Promise<void> => {
+    await it.use(it.a, 'whiteboard_teach', { kind: 'lesson', title, steps: [{ say: '想一想', do: { type: 'ask', question: `${title}为什么？` } }], covers: [1] })
+    const id = (await it.board()).segments.at(-1)!.id
+    expect((await it.call(`${LECTURE}/reply`, { sessionId: KEY, segmentId: id, text: '因为越来越近' })).status).toBe(200)
+  }
+  it.a.steer.mockClear()
+  await written('第一问')
+  expect(it.now()).toBe('low')
+  expect(it.select.mock.invocationCallOrder[0]!).toBeLessThan(it.a.steer.mock.invocationCallOrder[0]!)
+  await it.use(it.a, 'whiteboard_teach', { ...ANSWER, title: '说得对' })
+  expect(it.now()).toBe('high')
+  await written('第二问')
+  expect(it.now()).toBe('low')
+  await it.call(`${LECTURE}/continue`, { sessionId: KEY })
+  expect(it.now()).toBe('high')
+})
+
+it('换他来讲：听的时候用平时回答那一档，听完换回来', async () => {
+  const it = await teaching()
+  await it.answers('low')
+  expect((await it.call(`${LECTURE}/retell`, { sessionId: KEY, lines: [{ text: '极限就是越来越近' }] })).status).toBe(200)
+  expect(it.now()).toBe('low')
+  await it.use(it.a, 'whiteboard_listen', { marks: [{ line: 1, heard: 'right' }], say: '讲得对。' })
   expect(it.now()).toBe('high')
 })

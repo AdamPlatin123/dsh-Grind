@@ -29,7 +29,7 @@ export function EffortPick({ choices, disabled }: { readonly choices: AskEffortR
     <label className="dt2-wb-effort" title={copy.effortTip}>
       <span>{copy.effort}</span>
       <select className="dt2-input" data-dt2-wb-effort="" value={value} disabled={disabled} onChange={({ target }) => setBoardPrefs({ effort: target.value })}>
-        <option value="">{copy.effortSame(choices.now)}</option>
+        <option value="">{copy.effortSame(choices.now, choices.answers)}</option>
         {choices.efforts.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select>
       <small>{copy.effortTip}</small>
