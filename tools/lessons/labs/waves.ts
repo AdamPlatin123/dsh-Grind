@@ -37,7 +37,7 @@ export const examples:Record<string,Example>={
       'A four-pole 50 Hz induction motor has 4% slip at rated torque. Start at half torque. Neglect losses and assume slip is proportional to torque near synchronous speed.'],
     ask:['半载时转子每分钟转多少圈？在图上标出来。','Mark the steady rotor speed at half load in revolutions per minute.'],
     lecture:[
-      ['蓝色跟着磁场走，橙色跟着轴走。先猜转子的稳态转速。','Blue follows the field. Orange follows the shaft. Predict the steady rotor speed.',undefined,'rpm'],
+      ['蓝标跟着磁场转完 1 圈，跟着轴走的橙标还差一点。半载时，转子每分钟比磁场少转 30 圈。','When the blue field marker completes a turn, the orange shaft marker is still short of it. At half load the rotor makes 30 fewer turns per minute.',undefined,'rpm'],
       ['四极就是两对极。20 毫秒走完一个电周期，蓝三角只绕了半圈。磁场每分钟转 1500 圈。','Four poles make two pairs. One electrical cycle takes 20 ms. The blue mark turns only half a revolution. The field makes 1500 turns per minute.','cycle','mechanical'],
       ['半载对应 2% 转差，转子每分钟少转 30 圈，转速为 1470。磁场刚转一圈时，转子落后 7.2 度。','Half torque gives 2% slip. The rotor makes 30 fewer turns per minute, or 1470 r/min. It falls 7.2° behind in one field turn.','turn','rpm'],
       ['换到满载稳态，从对齐处再走 40 毫秒。蓝三角回到原处，转子现在每分钟转 1440 圈，落后 14.4 度。','Compare full load from alignment over the same 40 ms. Blue returns to its starting point. The rotor now runs at 1440 r/min and trails by 14.4°.','turn','rpm',{load:100}],
