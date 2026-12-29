@@ -1,7 +1,7 @@
 /** 题图只传 circuit。答完或在课堂里才传结果。未答时连 title 和圈选文字里也不能出现读数。 */
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
-import { layout, meter, num, partName, pin } from '../../model/circuit/plan.js'
+import { between, layout, meter, num, partName, pin } from '../../model/circuit/plan.js'
 import type { Circuit, Part } from '../../model/circuit/plan.js'
 import type { Solved } from '../../model/circuit/solve.js'
 import { spot } from '../lecture/circle/spots.js'
@@ -77,11 +77,13 @@ function terminal(e:PointerEvent<SVGGElement>,fallback:string){
   const matrix=e.currentTarget.ownerSVGElement?.getScreenCTM()
   if(!matrix)return fallback
   const v=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse())
-  return gridPoint(v)
+  const end=gridPoint(v),p=point(end)
+  return Math.hypot(v.x-p.x,v.y-p.y)>60?undefined:end
 }
 
 export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,wire,connect,anchor}:DrawingProps):ReactNode{
   const zh=useLocale()==='zh'
+  const guide=useRef<SVGPathElement>(null)
   const tag=useId().replace(/[^a-zA-Z0-9-]/g,'')
   const g=useMemo(()=>s?.graph??layout(d),[s,d])
   const paper=useMemo(()=>g.ok?page(d,g,!!connect):null,[d,g,!!connect])
@@ -152,19 +154,33 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,w
     {g.points.map(q=>{
       const {x,y}=point(q),paint=color(q),node=names.get(q)
       const name=(zh?'节点 ':'Node ')+(d.nodes?.find(n=>n.at===q)?.name??q)+(s?' · '+num(s.volts[q]!)+' V':'')
-      if(!node&&!g.dots.includes(q)&&!paint)return null
+      if(!node&&!g.dots.includes(q))return null
       return <g key={q} data-junction={q} {...spot('node'+q,name)}>
         {paint&&<circle cx={x} cy={y} r="10" fill={paint} opacity=".2"/>}
         {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??ink}/>}
         {node&&<Caption note={node} paint={paint??ink} id={'node'+q}/>}
       </g>
     })}
-    {connect&&<g className="dt2-dc-pins">{Array.from({length:30},(_,i)=>{
+    {connect&&<g className="dt2-dc-pins">
+      <path ref={guide} fill="none" stroke={accent} strokeWidth="4" strokeDasharray="8 6" strokeLinecap="round" pointerEvents="none"/>
+      {Array.from({length:30},(_,i)=>{
       const at=pin(i%5,Math.floor(i/5)),{x,y}=point(at),selected=anchor===at
+      if(d.parts.some(p=>between(at,p.a,p.b)))return null
       return <g key={at} data-terminal={at} role="button" aria-label={(zh?'接线端 ':'Terminal ')+at} aria-pressed={selected} tabIndex={0}
-        onPointerDown={e=>{if(e.button===0)e.currentTarget.setPointerCapture(e.pointerId)}}
+        onPointerDown={e=>{if(e.button===0&&e.isPrimary)e.currentTarget.setPointerCapture(e.pointerId)}}
+        onPointerMove={e=>{
+          if(!guide.current||!e.currentTarget.hasPointerCapture(e.pointerId))return
+          const matrix=e.currentTarget.ownerSVGElement?.getScreenCTM()
+          if(!matrix)return
+          const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse())
+          guide.current.setAttribute('d',`M${x} ${y}L${q.x} ${q.y}`)
+        }}
+        onLostPointerCapture={()=>guide.current?.removeAttribute('d')}
+        onPointerCancel={()=>guide.current?.removeAttribute('d')}
         onPointerUp={e=>{if(e.button!==0||!e.currentTarget.hasPointerCapture(e.pointerId))return
-          const other=terminal(e,at);connect(at,other===at?undefined:other)}}
+          guide.current?.removeAttribute('d')
+          const other=terminal(e,at)
+          if(other)connect(at,other===at?undefined:other)}}
         onClick={e=>{if(e.detail===0)connect(at)}}
         onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();connect(at)}}}>
         <circle cx={x} cy={y} r={30} fill="transparent"/>

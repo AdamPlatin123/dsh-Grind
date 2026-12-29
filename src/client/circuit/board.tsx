@@ -62,7 +62,7 @@ export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlaye
     </TurnBar>:<>
       <div className="dt2-dc-row dt2-dc-foot">
         {(!turn.guess||!!item.moves.length)&&<strong className="dt2-dc-value" data-dc-trace={trace??'path'}>{caption}</strong>}
-        <button type="button" className="dt2-dc-btn" onClick={()=>begin()}>{zh?'自己试试':'Experiment'}</button>
+        <button type="button" className="dt2-dc-btn" style={{marginInlineStart:'auto'}} onClick={()=>begin()}>{zh?'自己试试':'Experiment'}</button>
       </div>
       {!!turn.guess&&!item.moves.length&&<TurnNote action={action} turn={turn} label={guessLabel}/>}
     </>}

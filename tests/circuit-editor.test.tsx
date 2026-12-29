@@ -7,7 +7,7 @@ import { branch, bridge, bulbs, crossed, meters } from '../tools/lessons/circuit
 import { setLocale } from '../src/client/text.js'
 import { QuestionCard } from '../src/client/course/question-card.js'
 import { QuestionFigure } from '../src/client/circuit/question.js'
-import { addMeter,amend,connect,detach } from '../src/client/circuit/connect.js'
+import { addMeter,amend,connect,detach,moveMeter } from '../src/client/circuit/connect.js'
 import type { Change } from '../src/client/circuit/connect.js'
 import { solveDC } from '../src/model/circuit/solve.js'
 import { reading } from '../src/model/circuit/steps.js'
@@ -79,4 +79,23 @@ it('串表、并表、反接、重新接线都按拓扑求解；不改变旧图�
   const off=branch(false),rows=reading(off,dc(off),true)
   expect(rows.at(-1)!.text).toMatch(/1\.5 降到 0\.75 A.*3 升到 4\.5 V/)
   expect(reading(bridge(),dc(bridge()),true).map(r=>r.title)).toContain('等电位，支路无电流')
+})
+
+it('直接换测点：不接通电桥两端。表号不变，表笔从支路移到干路，导线随之还原',()=>{
+  const d=branch(),r1=d.parts[1]!,r2=d.parts[3]!,r3=d.parts[4]!
+  for(const kind of ['ammeter','voltmeter'] as const){
+    const key=kind==='ammeter'?'amps':'volts'
+    const c=edited(addMeter(d,r3,kind)),meter=c.parts.at(-1)!
+    const main=edited(moveMeter(c,meter,r1))
+    expect(dc(main).part[meter.id]![key]).toBeCloseTo(kind==='ammeter'?1.5:3)
+    const leg=edited(moveMeter(main,main.parts.find(p=>p.id===meter.id)!,main.parts.find(p=>p.id===r2.id)!))
+    expect(dc(leg).part[meter.id]![key]).toBeCloseTo(kind==='ammeter'?1:3)
+    expect(dc(amend(leg,'R1',{value:4})).total).toBeCloseTo(1)
+  }
+  const pair=meters(),moved=edited(moveMeter(pair,pair.parts[4]!,pair.parts[1]!))
+  expect(dc(moved).part.V1!.volts).toBeCloseTo(2)
+  expect(moved.find).toEqual(pair.find)
+  const b=bridge(), v=edited(addMeter(b,b.parts[5]!,'voltmeter'))
+  const unbalanced=amend(v,'R4',{value:3})
+  expect(dc(unbalanced).part.V1!.volts).toBeCloseTo(30/47)
 })

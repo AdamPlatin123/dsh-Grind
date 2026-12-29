@@ -46,7 +46,7 @@ export function page(d:Circuit,g:Layout,grid=false){
   const minY=grid?T:Math.min(...positions.map(p=>p.y)),maxY=grid?T+5*Y:Math.max(...positions.map(p=>p.y))
   const l=minX-G,r=maxX+G,u=minY-T,b=maxY+T
   const W=r-l,H=b-u
-  const base=Math.max(17,Math.min(22,W/24))
+  const base=Math.max(18,Math.min(24,W/23))
   const items=d.parts.map(glyph)
   const avoid=g.dots.map(q=>rect(point(q).x,point(q).y,20,20))
   const taken:Box[]=[]
@@ -87,7 +87,7 @@ export function page(d:Circuit,g:Layout,grid=false){
     const direction=x<(maxX+minX)/2?-1:1
     if(flat){
       const vert=y===maxY?1:-1
-      const row=caption.join('  ')
+      const row=caption.join(' · ')
       return [p.id,put([row],base,Math.min(length-16,132),(_,h)=>[vert,-vert].flatMap(s=>
         [[x,y+s*(h/2+gap)],[x,y+s*(h/2+gap+11)]]))] as const
     }

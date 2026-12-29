@@ -6,7 +6,7 @@ import { measured, solveDC } from '../../model/circuit/solve.js'
 import type { Solved } from '../../model/circuit/solve.js'
 import { useLocale } from '../text.js'
 import { Drawing } from './drawing.js'
-import { addMeter, amend, connect, detach } from './connect.js'
+import { addMeter, amend, connect, detach, moveMeter } from './connect.js'
 import type { Change, Tool } from './connect.js'
 
 export const edgeValue=(p:Part,s:Solved,zh:boolean)=>{
@@ -16,7 +16,7 @@ export const edgeValue=(p:Part,s:Solved,zh:boolean)=>{
     case 'ammeter':return amps
     case 'voltmeter':return volts
     case 'source':return (zh?'供电 ':'Supplies ')+num(s.total)+' A'
-    case 'switch':return p.closed?amps:volts
+    case 'switch':return p.closed?(zh?'闭合 · ':'Closed · ')+amps:(zh?'断开 · ':'Open · ')+volts
     case 'lamp':return num(r.watts)+' W · '+num(Math.abs(r.amps))+' A'
     default:return num(Math.abs(r.amps))+' A · '+num(Math.abs(r.volts))+' V'
   }
@@ -51,17 +51,24 @@ function Knob({part,base,change}:{part:Part;base:number;change:(v:number)=>void}
   </>
 }
 
-function Delta({d,s,original}:{d:Circuit;s:Solved;original:Circuit}){
+function Delta({d,s,original,part}:{d:Circuit;s:Solved;original:Circuit;part:Part}){
   const zh=useLocale()==='zh',before=solveDC(original)
   if(!before.ok)return null
   const id=d.find?.id,v=measured(d,s),old=measured(original,before)
   const q=d.find?.quantity
   const total=zh?'总电流':'Supply'
-  const fell=s.total<before.total&&v!==undefined&&old!==undefined&&v>old&&q==='current'&&!!id&&
+  const changed=num(s.total)!==num(before.total)
+  const changeAtTarget=old!==undefined&&v!==undefined&&id===original.find?.id&&num(old)!==num(v)
+  if(meter(part)&&!changed&&!changeAtTarget){
+    const note=part.kind==='ammeter'?(zh?'理想电流表内阻为 0。':'The ideal ammeter has zero resistance. '):
+      (zh?'理想电压表不分走电流。':'The ideal voltmeter draws no current. ')
+    return <p className="dt2-dc-tip">{note}{zh?`总电流仍是 ${num(s.total)} A。`:`The total is still ${num(s.total)} A.`}</p>
+  }
+  const fell=changed&&s.total<before.total&&v!==undefined&&old!==undefined&&v>old&&q==='current'&&!!id&&
     s.part[id]&&before.part[id]&&Math.abs(s.part[id]!.volts)>Math.abs(before.part[id]!.volts)
   return <div className="dt2-dc-changes">
-    <span>{total}　{num(before.total)} → <b>{num(s.total)} A</b></span>
-    {q&&id&&v!==undefined&&old!==undefined&&id===original.find?.id&&
+    {changed&&<span>{total}　{num(before.total)} → <b>{num(s.total)} A</b></span>}
+    {q&&id&&changeAtTarget&&
       <span>{id}　{num(old)} → <b>{num(v)} {units[q]}</b></span>}
     {fell&&<span>{zh?`${id} 两端从 ${num(Math.abs(before.part[id]!.volts))} 升到 ${num(Math.abs(s.part[id]!.volts))} V。`:
       `The voltage across ${id} rose from ${num(Math.abs(before.part[id]!.volts))} to ${num(Math.abs(s.part[id]!.volts))} V.`}</span>}
@@ -79,6 +86,7 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
   })
   const [id,pick]=useState(first??focus??original.find?.id)
   const [running,run]=useState(true)
+  const [moving,move]=useState(false)
   const [tool,select]=useState<Tool>()
   const [anchor,pin]=useState<string>()
   const [message,tell]=useState('')
@@ -89,10 +97,10 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
     set(prev=>[...prev.slice(-39),c])
     tell('')
   }
-  const hand=(next?:Tool)=>{pin(undefined);select(next);tell('')}
+  const hand=(next?:Tool)=>{move(false);pin(undefined);select(next);tell('')}
   const swap=(edit:Change)=>{
     pin(undefined);rescale(undefined)
-    if(edit.ok){update(edit.circuit);if(edit.select)pick(edit.select)}
+    if(edit.ok){move(false);update(edit.circuit);if(edit.select)pick(edit.select)}
     else tell(edit.issue[zh?0:1])
   }
   function attach(q:string,r?:string){
@@ -105,33 +113,38 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
   function tap(key:string){
     const p=d.parts.find(p=>p.id===key)
     if(!p)return
+    if(moving&&part){swap(moveMeter(d,part,p));return}
     if(tool==='remove'){swap(detach(d,p.id));return}
     if(tool)return
     tell('');pick(key);rescale(undefined)
     if(p.kind==='switch')update(amend(d,key,{closed:!p.closed}))
   }
   const reset=()=>{
-    tell('');pin(undefined);rescale(undefined)
+    tell('');move(false);pin(undefined);rescale(undefined)
     set(prev=>prev.length>1?prev.slice(0,-1):prev)
   }
   const reference=part&&original.parts.find(q=>q.id===part.id)
   const toolNote=tool==='remove'?choose('点元件或线段拆下它。','Tap a part or a wire to remove it.'):
     anchor?choose(`已选 ${anchor}。再点同一行或列的另一端。`,`From ${anchor}, select a second pin in its row or column.`):
     choose('点两个接线端，或从一个拖到另一个。先点电源或电表的正端。','Tap two pins or drag between them. Start at + for sources and meters.')
-  return <section className="dt2-dc dt2-dc-pad" data-dc-mode="try" onKeyDown={e=>{if(e.key==='Escape'){if(tool)hand();else close()}}}>
+  return <section className="dt2-dc dt2-dc-pad" data-dc-mode="try" onKeyDown={e=>{if(e.key==='Escape'){if(tool||moving)hand();else close()}}}>
     <div className="dt2-dc-row">
       <button type="button" className={button} onClick={()=>hand(tool?undefined:'wire')} aria-pressed={!!tool}>{tool?choose('看读数','Read'):choose('改接线','Edit wiring')}</button>
       <button className={button} type="button" disabled={history.length===1&&!anchor} onClick={()=>{if(anchor)pin(undefined);else reset()}}>{choose('撤销','Undo')}</button>
       <button type="button" className={button} style={{marginInlineStart:'auto'}} onClick={close}>{back}</button>
     </div>
+    {moving&&<div className="dt2-dc-builder">
+      <span>{choose(`点要用 ${part!.id} 测量的电阻或灯泡。`,`Tap the lamp or resistor to measure with ${part!.id}.`)}</span>
+      <button type="button" className={button} onClick={()=>hand()}>{choose('取消','Cancel')}</button>
+    </div>}
     {!!tool&&<div className="dt2-dc-builder">
       <select aria-label={choose('接线工具','Wiring tool')} value={tool} onChange={e=>hand(e.currentTarget.value as Tool)}>
         {directory.map(([k,ch,en])=><option value={k} key={k}>{choose(ch,en)}</option>)}
       </select>
       <span>{toolNote}</span>
     </div>}
-    <Drawing circuit={d} result={s.ok?s:undefined} paths={!tool} running={!tool&&running}
-      emphasis={tool?[]:part?[part.id]:[]} {...(!tool||tool==='remove'?{select:tap}:{})}
+    <Drawing circuit={d} result={s.ok?s:undefined} paths={!tool} running={!tool&&!moving&&running}
+      emphasis={tool?[]:moving?d.parts.filter(resistive).map(p=>p.id):part?[part.id]:[]} {...(!tool||tool==='remove'?{select:tap}:{})}
       {...(tool==='remove'?{wire:(i:number)=>swap(detach(d,i))}:tool?{connect:attach,anchor}:{})}/>
     {(message||!s.ok)&&<p className="dt2-dc-error" role="alert">{message||(!s.ok&&s.issue[zh?0:1])}</p>}
     {tool&&<div className="dt2-dc-row">
@@ -141,13 +154,13 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
         update({parts:source?[{...source}]:[]});hand('wire')
       }}>{choose('只留电源重接','Keep supply only')}</button>
     </div>}
-    {!tool&&part&&<>
+    {!tool&&!moving&&part&&<>
       <div className="dt2-dc-row" aria-live="polite">
         <strong>{part.id} · {partName(part,zh)}</strong>
         {s.ok&&<b className="dt2-dc-value" data-dc-reading={part.id}>{edgeValue(part,s,zh)}</b>}
-        <button className={button} type="button" onClick={()=>run(!running)}>{running?choose('停住电流标记','Pause markers'):choose('播放标记','Show flow')}</button>
+        <button className={button} type="button" onClick={()=>run(!running)}>{running?choose('停住标记','Pause markers'):choose('播放标记','Show flow')}</button>
       </div>
-      {part.value!==undefined&&<Knob key={part.id} part={part} base={scale??reference?.value??part.value}
+      {part.value!==undefined&&<Knob key={part.id+part.kind} part={part} base={scale??reference?.value??part.value}
         change={v=>{if(!reference&&scale===undefined)rescale(part.value);if(v!==part.value)update(amend(d,part.id,{value:v}))}}/>}
       <div className="dt2-dc-row">
         {resistive(part)&&<>
@@ -155,9 +168,10 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
           <button type="button" className={button} onClick={()=>swap(addMeter(d,part,'voltmeter'))}>{choose('并接电压表','Add voltmeter')}</button>
         </>}
         {part.kind==='switch'&&<button type="button" className={button} onClick={()=>tap(part.id)}>{part.closed?choose('断开','Open'):choose('闭合','Close')} {part.id}</button>}
+        {meter(part)&&<button type="button" className={button} onClick={()=>{move(true);tell('')}}>{choose('换个测点','Move meter')}</button>}
         {(meter(part)||part.kind==='source')&&<button className={button} type="button" onClick={()=>update(amend(d,part.id,{a:part.b,b:part.a}))}>{choose('对调正负端','Reverse polarity')}</button>}
       </div>
-      {s.ok&&history.length>1?<Delta d={d} s={s} original={original}/>:<p className="dt2-dc-tip">{choose('点元件看数值，点开关改变通路。标记只表示电流方向。','Tap a component or switch. Travel marks show the direction of conventional current.')}</p>}
+      {s.ok&&history.length>1?<Delta d={d} s={s} original={original} part={part}/>:<p className="dt2-dc-tip">{choose('点元件看数值，点开关改变通路。标记只表示电流方向。','Tap a component or switch. Travel marks show the direction of conventional current.')}</p>}
     </>}
     {!part&&!tool&&<p className="dt2-dc-tip">{choose('点「改接线」放入元件。','Choose Edit wiring to place components.')}</p>}
   </section>

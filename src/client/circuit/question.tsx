@@ -19,9 +19,10 @@ function Explanation({d,compact}:{d:Circuit;compact:boolean}){
   if(!s.ok)return <div className="dt2-dc"><Drawing circuit={d}/><p role="alert">{s.issue[zh?0:1]}</p></div>
   const rows=reading(d,s,zh)
   const row=rows[at]!
+  const temp=open?row.lifted:undefined
   if(explore)return <Workpad original={d} close={()=>enter(false)} back={zh?'回到原题':'Back to question'}/>
   return <div className="dt2-dc" data-dc-mode="explain">
-    <Drawing circuit={d} result={open?s:undefined} emphasis={open?row.parts:[]} pins={open?row.pins:[]} paths={open} running={open}/>
+    <Drawing circuit={temp?.circuit??d} result={open?(temp?.result??s):undefined} emphasis={open?row.parts:[]} pins={open?row.pins:[]} paths={open} running={open}/>
     {open&&<div className="dt2-dc-why" aria-live="polite" data-dc-step={at+1}>
       <div className="dt2-dc-row">
         <strong>{row.title}</strong>

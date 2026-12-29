@@ -11,12 +11,14 @@ export interface Reason {
   parts:string[]
   /** 两组端点按导线连通性上色、加形状；不能把电位恰好相同的两个节点画成接通。 */
   pins?:string[]
+  lifted?:{circuit:Circuit;result:Solved}|undefined
 }
 const t=String.raw
 const abs=(n:number)=>num(Math.abs(n))
 const unit=(x:string)=>t`\,\mathrm{${x}}`
 const v=unit('V'),a=unit('A')
-const eq=(x:number)=>Number(num(x))===x?'=':'\\approx '
+// 只忽略浮点运算的尾差。真正截到 6 位有效数字时仍写约等号。
+const eq=(x:number)=>Math.abs(Number(num(x))-x)<=Math.abs(x)*64*Number.EPSILON?'=':'\\approx '
 export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
   const pick=(cn:string,en:string)=>zh?cn:en
   const rows:Reason[]=[]
@@ -42,6 +44,12 @@ export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
       arm(x,positive)&&arm(x,negative)&&arm(y,positive)&&arm(y,negative)&&load.length===(resistive(p)?5:4)
   })
   if(across){
+    const unloaded=copyCircuit(d)
+    unloaded.parts=unloaded.parts.filter(p=>p.id!==across.id)
+    delete unloaded.find
+    delete unloaded.hide
+    const result=solveDC(unloaded)
+    const lifted=result.ok?{circuit:unloaded,result}:undefined
     const legs=[across.a,across.b].map(q=>{
       const u=arm(g(q),positive)!,l=arm(g(q),negative)!
       const high=u.value!,low=l.value!,unloaded=source.value!*low/(high+low)
@@ -49,14 +57,14 @@ export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
         text:pick(`先假想取下 ${across.id}。从电源负端量，${describe(q)} 的电位等于 ${l.id} 上的电压。`,
           `Temporarily lift ${across.id}. Relative to the negative terminal, the node voltage equals the drop on ${l.id}.`),
         tex:t`U_{${describe(q)}0}=${num(source.value!)}\times\frac{${num(low)}}{${num(high)}+${num(low)}}${eq(unloaded)}${num(unloaded)}${v}`,
-        parts:[u.id,l.id],pins:[q]})
+        parts:[u.id,l.id],pins:[q],lifted})
       return {unloaded,resistance:high*low/(high+low)}
     })
     const [left,right]=legs as [typeof legs[number],typeof legs[number]]
     const balanced=same(left.unloaded,right.unloaded)
     if(!balanced&&resistive(across)){
       const rs=left.resistance+right.resistance
-      rows.push({title:pick('接回横支路','Reconnect the middle branch'),
+      rows.push({title:pick('两侧的等效内阻','Equivalent resistance'),lifted,
         text:pick('把电源看作短路来求等效内阻。两边各自上下臂并联，得到的两个电阻再串联。',
           'To get the equivalent resistance, short the ideal source in the calculation. Parallel the two arms on each side, then add.'),
         parts:load.filter(p=>p!==across).map(p=>p.id),tex:t`R_{\rm th}${eq(rs)}${num(rs)}\,\Omega`})
@@ -64,7 +72,9 @@ export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
     rows.push({title:balanced?pick('等电位，支路无电流','Equal potential, no cross current'):pick('中点电位不同','Unequal potentials'),
       text:balanced?pick(`${across.id} 两端等电位，左右两边仍有电流。`,`Both ends of ${across.id} have the same potential. Both dividers still draw current.`)
         :pick(`接回 ${across.id} 后再看两端的实际电位。`,`With ${across.id} connected, check the actual node potentials.`),
-      tex:t`U_{${across.id}}${eq(at(across).volts)}${num(at(across).volts)}${v}`,
+      tex:!balanced&&resistive(across)?
+        t`I_{${across.id}}=\frac{${num(left.unloaded)}-${num(right.unloaded)}}{${num(left.resistance+right.resistance)}+${num(across.value!)}}${eq(at(across).amps)}${num(at(across).amps)}${a}`:
+        t`U_{${across.id}}${eq(at(across).volts)}${num(at(across).volts)}${v}`,
       parts:[across.id],pins:[across.a,across.b]})
   }else{
     if(open){
@@ -105,7 +115,16 @@ export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
       const drop=Math.abs(at(pair).volts)
       rows.push({title:pick('分支两端的电压','Voltage across the branches'),parts:parallel.map(p=>p.id),pins:[pair.a,pair.b],
         text:pick('电源电压还有一部分落在串联电阻上。','Some supply voltage is dropped across the series resistance.'),
-        tex:t`U_\parallel=I R_\parallel${eq(drop)}${num(drop)}${v}`})
+        tex:t`U_\parallel=${num(s.total)}\times ${num(rp)}${eq(drop)}${num(drop)}${v}`})
+    }
+    if(open&&simple&&!pair&&track&&lit.includes(track)&&rest.length>1){
+      const other=rest.filter(p=>p!==track)
+      const ohms=other.reduce((z,p)=>z+p.value!,0)
+      const u=Math.abs(at(track).volts)
+      rows.push({title:pick(`留给 ${track.id} 的电压`,`Voltage left for ${track.id}`),parts:[track.id],pins:[track.a,track.b],
+        text:pick(`从电源电压里减去 ${other.map(q=>q.id).join('、')} 上的压降。`,
+          `Subtract the drop across ${other.map(q=>q.id).join(', ')} from the supply voltage.`),
+        tex:t`U_{${track.id}}=${num(source.value!)}-${num(s.total)}\times ${num(ohms)}${eq(u)}${num(u)}${v}`})
     }
     if(!s.total)rows.push({title:pick('没有闭合通路','No closed path'),parts:[source.id],
       text:pick('理想电压表也不通电流。电流为 0 时，两点间仍可能有电压。','An ideal voltmeter carries no current. A voltage can exist without a current.'),tex:t`I=0${a}`})
@@ -113,7 +132,8 @@ export function reading(d:Circuit,s:Solved,zh:boolean):Reason[]{
   if(target&&d.find){
     const value=measured(d,s)!,kind=d.find.quantity,r=at(target)
     const sym={current:'I',voltage:'U',power:'P'}[kind]
-    const law=resistive(target)?(kind==='current'?t`\frac{${abs(r.volts)}}{${num(target.value!)}}`:kind==='voltage'?t`${abs(r.amps)}\times ${num(target.value!)}`:t`${abs(r.volts)}\times ${abs(r.amps)}`):''
+    const law=target.kind==='voltmeter'&&kind==='voltage'?t`${num(s.volts[target.a]!)}-${num(s.volts[target.b]!)}`:
+      resistive(target)?(kind==='current'?t`\frac{${abs(r.volts)}}{${num(target.value!)}}`:kind==='voltage'?t`${abs(r.amps)}\times ${num(target.value!)}`:t`${abs(r.volts)}\times ${abs(r.amps)}`):''
     let text=meter(target)?target.kind==='ammeter'?pick('电流表串进这条线上，从标 + 的接线柱流入为正。','The ammeter is in series. Current entering + is positive.'):
       pick('用电压表正端的电位减去负端的电位。','Subtract the potential at − from that at +.'):
       pick('只用这个元件两端的电压和流过它的电流。','Use the voltage and current of this component alone.')

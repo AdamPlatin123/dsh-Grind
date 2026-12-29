@@ -40,6 +40,13 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
   const answered = item.right !== undefined
   const right = answered && item.chosen === item.right
   useChoiceKeys(item.options.length, !answered && !busy, onPick)
+  const options = (
+    <div className="dt2-grill-options">
+        {item.options.map((option, i) => (
+          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
+        ))}
+      </div>
+  )
   return (
     <div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
       <div className="dt2-grill-top">
@@ -49,11 +56,16 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
       <QuestionFigure key={at} circuit={item.circuit} answered={answered} />
-      <div className="dt2-grill-options">
-        {item.options.map((option, i) => (
-          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
-        ))}
-      </div>
+      {answered && item.circuit ? (
+        <details className="dt2-quiz-options">
+          <summary>
+            {!right && <span>{item.chosen == null ? copy.unsure : <>{copy.youPicked} <s><Line text={item.options[item.chosen]!} /></s></>}</span>}
+            <span>{copy.answerIs} <strong><Line text={item.options[item.right!]!} /></strong></span>
+            <span>{copy.seeOptions}</span>
+          </summary>
+          {options}
+        </details>
+      ) : options}
       {!answered && <div className="dt2-grill-foot"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="unsure" disabled={busy} onClick={() => onPick(null)}>{copy.unsure}</button></div>}
       {answered && (
         <div className="dt2-verdict" data-right={right} role="status">

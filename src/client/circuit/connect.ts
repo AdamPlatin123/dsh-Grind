@@ -1,5 +1,5 @@
 /** 所有编辑均生成新图，原题与讲稿不与编辑器共享可变对象。 */
-import { copyCircuit, fault, layout, pin, xOf, yOf } from '../../model/circuit/plan.js'
+import { between, copyCircuit, fault, layout, pin, xOf, yOf } from '../../model/circuit/plan.js'
 import type { Circuit, Fault, Kind, Part } from '../../model/circuit/plan.js'
 import { solveDC } from '../../model/circuit/solve.js'
 
@@ -73,30 +73,62 @@ export function amend(d:Circuit,id:string,edit:Partial<Pick<Part,'value'|'closed
   return c
 }
 
+/** 保持导线和节点的相对位置，给并联或串联的表腾出一个空格。 */
+function space(d:Circuit,axis:'x'|'y',after:number,delta=1):Circuit|undefined{
+  const g=layout(d)
+  if(!g.ok)return
+  const coord=axis==='x'?xOf:yOf,limit=axis==='x'?4:5
+  const change=(p:string)=>coord(p)+(coord(p)>after?delta:0)
+  if(g.points.some(p=>change(p)<0||change(p)>limit))return
+  const shift=(p:string)=>axis==='x'?pin(change(p),yOf(p)):pin(xOf(p),change(p))
+  const room=copyCircuit(d)
+  room.parts=room.parts.map(p=>({...p,a:shift(p.a),b:shift(p.b)}))
+  room.wires=room.wires?.map(w=>shift(w.slice(0,2))+'-'+shift(w.slice(3)))
+  room.nodes=room.nodes?.map(n=>({...n,at:shift(n.at)}))
+  return room
+}
+
 /** 在一个空着的相邻格中并接电压表。若某段已有导线，沿用它；不接到第三个节点。
  * 串表可用器件本身的长引线或只有两个邻居的一段支路。没有位置就明确让人重接。
  */
-export function addMeter(d:Circuit,target:Part,kind:'voltmeter'|'ammeter'):Change{
+export function addMeter(d:Circuit,target:Part,kind:'voltmeter'|'ammeter',makeRoom=true):Change{
   const before=solveDC(d)
   if(!before.ok)return before
   const {a,b}=target
   const flat=yOf(a)===yOf(b)
   const candidates:Circuit[]=[]
+  const dx=Math.sign(xOf(b)-xOf(a)),dy=Math.sign(yOf(b)-yOf(a))
+  const length=Math.abs(xOf(a)-xOf(b))+Math.abs(yOf(a)-yOf(b))
   const fresh=nextId(d,kind)
   const fits=(p:string)=>names.has(p[0]!)&&yOf(p)>=0&&yOf(p)<=5
   if(kind==='voltmeter'){
     for(const delta of [1,-1,2,-2]){
       const shift=(p:string)=>pin(xOf(p)+(flat?0:delta),yOf(p)+(flat?delta:0))
       const u=shift(a),v=shift(b)
-      if(!fits(u)||!fits(v)||before.graph.points.includes(u)||before.graph.points.includes(v))continue
+      if(!fits(u)||!fits(v))continue
       const c=copyCircuit(d)
+      const linked=(from:string,to:string)=>d.wires?.some(w=>{
+        const left=w.slice(0,2),right=w.slice(3)
+        const on=(p:string)=>p===left||p===right||between(p,left,right)
+        return on(from)&&on(to)
+      })
       c.parts.push({id:fresh,kind,a:u,b:v})
-      c.wires=[...(d.wires??[]),a+'-'+u,b+'-'+v]
+      c.wires=[...(d.wires??[]),...(linked(a,u)?[]:[a+'-'+u]),...(linked(b,v)?[]:[b+'-'+v])]
+      candidates.push(c)
+    }
+    // 电桥的中间电阻两头都是三通。电表的表笔从电阻自身的两段引线引出。
+    if(length>=3)for(const dir of [1,-1]){
+      const x=pin(xOf(a)+dx,yOf(a)+dy),y=pin(xOf(b)-dx,yOf(b)-dy)
+      const u=pin(xOf(x)+dir*Math.abs(dy),yOf(x)+dir*Math.abs(dx))
+      const v=pin(xOf(y)+dir*Math.abs(dy),yOf(y)+dir*Math.abs(dx))
+      if(!fits(u)||!fits(v))continue
+      const c=amend(d,target.id,{a:x,b:y})
+      c.parts.push({id:fresh,kind,a:u,b:v})
+      c.wires=[...(d.wires??[]),a+'-'+x,b+'-'+y,x+'-'+u,y+'-'+v]
       candidates.push(c)
     }
   }else{
-    const dx=Math.sign(xOf(b)-xOf(a)),dy=Math.sign(yOf(b)-yOf(a))
-    if(Math.abs(xOf(a)-xOf(b))+Math.abs(yOf(a)-yOf(b))>=2){
+    if(length>=2){
       const u=pin(xOf(a)+dx,yOf(a)+dy)
       const c=amend(d,target.id,{a:u})
       c.parts.push({id:fresh,kind,a,b:u})
@@ -114,11 +146,59 @@ export function addMeter(d:Circuit,target:Part,kind:'voltmeter'|'ammeter'):Chang
   for(const c of candidates){
     const after=solveDC(c)
     if(!after.ok)continue
+    // 也要防止恰好等电位的两个独立节点被误接。只核对这一刻的读数发现不了它。
+    if(before.graph.points.some(u=>before.graph.points.some(v=>(before.group[u]===before.group[v])!==(after.group[u]===after.group[v]))))continue
     const desired=before.part[target.id]![kind==='voltmeter'?'volts':'amps']
     const shown=after.part[fresh]![kind==='voltmeter'?'volts':'amps']
     if(Math.abs(desired-shown)>Math.max(Math.abs(desired)*1e-8,1e-12))continue
     if(d.parts.some(p=>Math.abs(before.part[p.id]!.amps-after.part[p.id]!.amps)>1e-8*Math.max(1e-12,Math.abs(before.total))))continue
     return done(c,fresh)
   }
+  if(makeRoom){
+    const along=flat?'x':'y',across=flat?'y':'x'
+    const pos=flat?yOf(a):xOf(a)
+    const insert=Math.min(flat?xOf(a):yOf(a),flat?xOf(b):yOf(b))
+    const width=kind==='ammeter'?2:3
+    const stretched=length<width?space(d,along,insert,width-length):d
+    const candidates=kind==='ammeter'?[stretched]:[
+      space(d,across,pos),space(d,across,pos-1),
+      stretched,...(stretched?[space(stretched,across,pos),space(stretched,across,pos-1)]:[]),
+    ]
+    for(const room of candidates){
+      if(!room||room===d)continue
+      const result=addMeter(room,room.parts.find(p=>p.id===target.id)!,kind,false)
+      if(result.ok)return result
+    }
+  }
   return fault('这里没有足够的空位。点「改接线」，给表留出一格。','There is no clear space here. Choose Edit wiring and leave a cell for the meter.')
+}
+
+/** 移表先复原旧测点。串联表换回导线，并联表只拆到最近的分叉处。 */
+export function moveMeter(d:Circuit,old:Part,target:Part):Change{
+  if(old.kind!=='ammeter'&&old.kind!=='voltmeter')return fault('请先选电表。','First select a meter.')
+  if(target.kind!=='resistor'&&target.kind!=='lamp')
+    return fault('请点要测的电阻或灯泡。','Select a resistor or lamp to measure.')
+  const g=layout(d)
+  if(!g.ok)return g
+  const c=copyCircuit(d)
+  c.parts=c.parts.filter(p=>p.id!==old.id)
+  if(c.find?.id===old.id)delete c.find
+  if(old.kind==='ammeter')c.wires=[...(c.wires??[]),old.a+'-'+old.b]
+  else{
+    const left=[...g.leads]
+    const used=new Set(c.parts.flatMap(p=>[p.a,p.b]))
+    for(;;){
+      const count=new Map<string,number>()
+      for(const {a,b} of left)for(const key of [a,b])count.set(key,(count.get(key)??0)+1)
+      const loose=[...count].find(([at,n])=>n===1&&!used.has(at))
+      if(!loose)break
+      left.splice(left.findIndex(l=>l.a===loose[0]||l.b===loose[0]),1)
+    }
+    c.wires=left.map(l=>l.a+'-'+l.b)
+  }
+  const placed=addMeter(c,target,old.kind)
+  if(!placed.ok)return placed
+  placed.circuit.parts.find(p=>p.id===placed.select)!.id=old.id
+  if(d.find)placed.circuit.find={...d.find}
+  return done(placed.circuit,old.id)
 }

@@ -72,7 +72,7 @@ export interface Layout {
   bridges:{at:string;wire:number}[]
 }
 
-function between(q:string,a:string,b:string){
+export function between(q:string,a:string,b:string){
   if(a===q||b===q)return false
   const same=(v:string,i:number)=>v[i]===a[i]&&v[i]===b[i]
   return (same(q,0)||same(q,1))&&((a<q&&q<b)||(b<q&&q<a))
