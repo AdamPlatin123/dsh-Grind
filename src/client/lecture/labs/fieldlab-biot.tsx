@@ -1,6 +1,6 @@
 import {useMemo} from 'react'
 import {element,loopAt,loopScale,tau} from '../../../model/lecture/labs/fieldlab-biot.js'
-import {blue,Drag,muted,seq,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
+import {blue,Drag,seq,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Pick,Txt} from './p18-ink.js'
 import {Tap} from './step-paper.js'
 import {Measure,sign,value} from './fieldlab-paper.js'
@@ -16,7 +16,7 @@ function envelope(p:SceneProps['p'],cap:number):Extent3[]{
 }
 
 function LoopWire({p,compact,zh,a,waiting,counterpart,max}:SceneProps&{a:Loop;waiting:boolean;max:number}){
-  const width=compact?230:351,height=compact?211:184,cap=compact?39:47,yaw=p.yaw!,tilt=p.tilt!
+  const width=compact?230:351,height=compact?211:184,cap=compact?56:61,yaw=p.yaw!,tilt=p.tilt!
   const limits=envelope(p,cap)
   const lens=fit3(yaw,tilt,width,height,counterpart?[...limits,...envelope(counterpart,cap)]:limits)
   const O:V3=[0,0,0],P:V3=[a.d,0,a.z],foot:V3=[a.d,0,0],unit=lens.unit
@@ -38,10 +38,11 @@ function LoopWire({p,compact,zh,a,waiting,counterpart,max}:SceneProps&{a:Loop;wa
       if(end>cut)g.tube(circle(R,Math.max(start,cut)),circle(R,end),'faint',3.4)
     }
     if(a.I){
-      const sign=Math.sign(a.I),rim=R-Math.min(10/unit,R*.27)
-      for(let j=0;j<4;j++){
-        const t=(j+.5)*Math.PI/2,h=Math.min(.4,11/(rim*unit))
-        g.arrow(circle(rim,t-sign*h),circle(rim,t+sign*h),'blue',2.4,14)
+      // 电流方向标在两处切向最清楚的弧上。留出与导线的间隙，转至侧视时仍使用三维遮挡。
+      const sign=Math.sign(a.I),rim=R-Math.min(13/(unit*Math.max(.1,Math.abs(lens.u))),R*.34)
+      for(let j=0;j<2;j++){
+        const t=yaw*Math.PI/180+(j+.5)*Math.PI,h=Math.min(.52,15/(rim*unit))
+        g.arrow(circle(rim,t-sign*h),circle(rim,t+sign*h),'blue',2,11)
       }
     }
     if(!waiting){
@@ -49,7 +50,7 @@ function LoopWire({p,compact,zh,a,waiting,counterpart,max}:SceneProps&{a:Loop;wa
         const from=circle(R,t),v=element(p,t)
         g.ball(from,'gold',5.3)
         g.dash(from,P,'gold',.93)
-        if(a.I)g.arrow(P,add(P,v,cap*.69/(unit*Math.hypot(...v))),'gold',1.38,8.5)
+        if(a.I)g.arrow(P,add(P,v,cap*.76/(unit*Math.hypot(...v))),'gold',1.38,8.5)
       }
       g.arrow(P,add(P,[a.x,a.y,a.bz],cap/(max*unit)),'green',2.7,12)
     }
@@ -63,7 +64,7 @@ function LoopWire({p,compact,zh,a,waiting,counterpart,max}:SceneProps&{a:Loop;wa
   return <g transform="translate(0 28)">
     <FieldSpace width={width} height={height} lens={lens} draw={draw} label={label}/>
     <Orbit width={width} height={height} yaw={yaw} tilt={tilt} zh={zh}/>
-    <Axes3 x={36} y={compact?251:height-24} lens={lens} zh={zh} yaw={32} tilt={27}/>
+    <Axes3 x={compact?36:598} y={compact?251:205} lens={lens} zh={zh} yaw={32} tilt={18}/>
     <Drag cx={x} cy={y} r={20} fixed control="rho" value={offset} vertical={{control:'height',value:up}}
       label={zh?'拖红点改变离轴距离和高度':'Drag the red probe to change offset and height'}/>
   </g>
@@ -98,7 +99,6 @@ export function BiotLoop(scene:SceneProps){
     <Tap x={compact?142:310} y={(compact?311:y)-6} w={126} h={31} label={move} control="rho" value={d?0:R} at="keep"/>
     <Txt x={compact?296:467} y={compact?311:y} w={138} text={reverse} c={blue} bold size={16}/>
     <Tap x={compact?296:467} y={(compact?311:y)-6} w={133} h={31} label={reverse} control="amps" value={I?-I:5} at="keep"/>
-    {!compact&&<Txt x={578} y={y} w={85} text={'φ '+value(a.sweep*360/tau,4)+'°'} c={muted} size={15}/>}
     <Measure compact={compact} range={ruler} reading={a.bz} title={zh?'累计 Bz':'Sum Bz'} unit="μT" color={teal}/>
   </g>
 }

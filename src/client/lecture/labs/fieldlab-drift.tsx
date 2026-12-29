@@ -9,16 +9,19 @@ type Ion=ReturnType<typeof driftAt>
 function envelope(p:SceneProps['p'],end:number):Extent3[]{
   const {rotate,u}=camera(p.yaw!,p.tilt!),a=driftAt(p,end),r=a.radius,h=Math.abs(r*u)
   const ends:V3[]=[[0,a.gy,0],[a.gx,a.gy,a.z]]
+  const offsets=[rotate([0,0,0]),rotate([0,28*Math.sign(a.E),0]),rotate([0,0,28*Math.sign(a.B)])]
   const bounds:Extent3[]=[[-1,-1,29],[1,1,29]]
   for(const v of ends){
     const [x,y]=rotate(v)
-    bounds.push([x-r,y-h,29],[x+r,y+h,29])
+    for(const [dx,dy] of offsets)bounds.push([x-r,y-h,8,dx,dy],[x+r,y+h,8,dx,dy])
   }
+  const [x,y]=rotate([a.gx,a.gy,0])
+  bounds.push([x-r,y-h,6],[x+r,y+h,6])
   return bounds
 }
 
 function Track({p,compact,zh,counterpart,a,waiting,time,end}:SceneProps&{a:Ion;waiting:boolean;time:number;end:number}){
-  const w=compact?233:357,h=compact?182:161,yaw=p.yaw!,tilt=p.tilt!
+  const w=compact?233:357,h=compact?166:147,yaw=p.yaw!,tilt=p.tilt!
   // 预判时摄像机只对准起点。演示时容纳对比双方的全部行程，不按当前帧缩放。
   const bounds:Extent3[]=waiting?[[-1,-1,15],[1,1,15]]:envelope(p,end)
   if(counterpart&&!waiting)bounds.push(...envelope(counterpart,end))
@@ -26,8 +29,8 @@ function Track({p,compact,zh,counterpart,a,waiting,time,end}:SceneProps&{a:Ion;w
   function paint(g:SpaceInk){
     const O:V3=[0,0,0],C:V3=[a.gx,a.gy,a.z],P:V3=[a.x,a.y,a.z]
     const field=(origin:V3)=>{
-      if(a.E)g.arrow(origin,add(origin,[0,Math.sign(a.E),0],24/lens.unit),'gold',1.45,8)
-      g.arrow(origin,add(origin,[0,0,Math.sign(a.B)],24/lens.unit),'blue',1.55,8)
+      if(a.E)g.arrow(origin,add(origin,[0,Math.sign(a.E),0],28/lens.unit),'gold',1.6,8.5)
+      g.arrow(origin,add(origin,[0,0,Math.sign(a.B)],28/lens.unit),'blue',1.65,8.5)
     }
     field(O)
     if(!waiting){
@@ -38,9 +41,16 @@ function Track({p,compact,zh,counterpart,a,waiting,time,end}:SceneProps&{a:Ion;w
         g.dash(C,P,'muted',.87)
       }
       g.dash([0,a.gy,0],C,'green',1.65,9)
+      const shadow=Math.abs(a.z*lens.v)*lens.unit>5
+      if(shadow){
+        const ground:V3=[a.x,a.y,0]
+        g.dash(ground,P,'muted',.88)
+        g.ball(ground,'muted',2.6)
+      }
       let last=O
       for(let i=1;i<=n;i++){
         const q=driftAt(p,time*i/n),next:V3=[q.x,q.y,q.z]
+        if(shadow&&i%4<2)g.tube([last[0],last[1],0],[q.x,q.y,0],'muted',.94)
         g.tube(last,next,'print',2.25);last=next
       }
       if(Math.hypot(...P)*lens.unit>44)field(P)
@@ -55,7 +65,8 @@ function Track({p,compact,zh,counterpart,a,waiting,time,end}:SceneProps&{a:Ion;w
       <FieldSpace width={w} height={h} lens={lens} draw={paint} label={zh?'粒子与导引中心的三维运动':'Particle and guiding center in three dimensions'}/>
       <Orbit width={w} height={h} yaw={yaw} tilt={tilt} zh={zh}/>
     </g>
-    <Axes3 x={36} y={compact?282:197} lens={lens} zh={zh} yaw={22} tilt={48}/>
+    <Axes3 x={36} y={compact?282:200} lens={lens} zh={zh} yaw={28} tilt={52}/>
+    <Txt x={compact?115:210} y={compact?205:185} w={compact?202:241} text={'z '+(waiting?'?':sign(a.z))+' cm'} c={muted} size={15} id="height"/>
     {!waiting&&<g {...spot('clock',zh?'同一时刻比较粒子与中心':'Compare the particle and the center at one instant')}>
       <path d={`M${left} ${y}H${right}`} stroke={muted} strokeWidth={1.6}/>
       {seq(Math.ceil(4*end/a.T-1e-8)+1).map(j=>{

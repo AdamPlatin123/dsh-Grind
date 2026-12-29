@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef} from 'react'
+import {useEffect,useLayoutEffect,useRef} from 'react'
 import {Arrow,blue,Drag,faint,ink,muted,paper,spot,teal,warm} from './paper.js'
 import {ochre,print,Txt} from './p18-ink.js'
 import {Tap} from './step-paper.js'
@@ -28,6 +28,7 @@ type Color=[number,number,number]
 type Palette=Record<Dye,Color>
 type Buffer3={image:ImageData;z:Float32Array}
 const detail=2
+const useCanvasLayout=typeof document==='undefined'?useEffect:useLayoutEffect
 
 /** 正交相机。屏幕坐标中保留第三维，连线是有半径的实体，箭头是锥面，逐像素判深度。 */
 export class SpaceInk{
@@ -122,7 +123,7 @@ export function FieldSpace({width,height,lens,draw,label}:{
   const pixels=useRef<Buffer3|null>(null),canvas=useRef<HTMLCanvasElement>(null)
   const swatches=useRef<SVGGElement>(null),palette=useRef<Palette|null>(null)
   const paint=useRef<(()=>void)|null>(null)
-  useLayoutEffect(()=>{
+  useCanvasLayout(()=>{
     const watch=new MutationObserver(()=>{
       palette.current=null
       paint.current?.()
@@ -130,7 +131,7 @@ export function FieldSpace({width,height,lens,draw,label}:{
     if(document.body)watch.observe(document.body,{attributes:true,attributeFilter:['data-ds-dark-theme','class','style']})
     return ()=>watch.disconnect()
   },[])
-  useLayoutEffect(()=>{
+  useCanvasLayout(()=>{
     const node=canvas.current,colors=swatches.current,ctx=node?.getContext('2d')
     if(!node||!ctx||!colors)return
     const w=node.width,h=node.height
@@ -166,16 +167,18 @@ export function Orbit({width,height,yaw,tilt,zh}:{
 }
 
 // 在给定的投影下，为器材、探针和带固定像素余量的矢量保留空间。视野与播放进度无关。
-export type Extent3=[number,number,number]
+// 后两项为屏幕上的有向偏移量。例如指向上方的箭头只在上侧占用空间。
+export type Extent3=[number,number,number,number?,number?]
 export function fit3(yaw:number,tilt:number,width:number,height:number,bounds:Extent3[]){
   let unit=Infinity
   for(const a of bounds)for(const b of bounds){
-    if(a[0]>b[0])unit=Math.min(unit,(width-a[2]-b[2])/(a[0]-b[0]))
-    if(a[1]>b[1])unit=Math.min(unit,(height-a[2]-b[2])/(a[1]-b[1]))
+    if(a[0]>b[0])unit=Math.min(unit,(width-a[2]-b[2]-(a[3]??0)+(b[3]??0))/(a[0]-b[0]))
+    if(a[1]>b[1])unit=Math.min(unit,(height-a[2]-b[2]-(a[4]??0)+(b[4]??0))/(a[1]-b[1]))
   }
   const mid=(axis:0|1,len:number)=>{
-    const min=Math.min(...bounds.map(b=>unit*b[axis]-b[2]))
-    const max=Math.max(...bounds.map(b=>unit*b[axis]+b[2]))
+    const position=(b:Extent3)=>unit*b[axis]+(b[axis===0?3:4]??0)
+    const min=Math.min(...bounds.map(b=>position(b)-b[2]))
+    const max=Math.max(...bounds.map(b=>position(b)+b[2]))
     return (len-min-max)/2
   }
   return frame3(yaw,tilt,unit,[mid(0,width),mid(1,height),0])
@@ -193,7 +196,7 @@ export function Axes3({lens,x,y,zh,yaw,tilt}:{
   return <g transform={`translate(${x} ${y})`} {...spot('frame',name)}>
     {axes.map(a=>{
       const u=a.x/a.length*27,v=a.y/a.length*27
-      if(shown.some(b=>Math.hypot(u-b[0],v-b[1])<14))return null
+      if(shown.some(b=>Math.hypot(u-b[0],v-b[1])<13))return null
       shown.push([u,v,0])
       const col=a.label==='z'?teal:print
       return <g key={a.label}>

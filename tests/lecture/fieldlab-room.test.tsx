@@ -7,6 +7,7 @@ import {renderToString} from 'katex'
 import {lesson} from '../../tools/lessons/labs/cases.js'
 import {checkSteps} from '../../src/model/lecture/check.js'
 import {StepSchema} from '../../src/model/lecture/schema.js'
+import {rulerFor} from '../../src/model/lecture/physics/controls.js'
 import {comparePosition,predictionFits} from '../../src/model/lecture/physics/prediction.js'
 import {settings,stopTime,checkModel,tuned} from '../../src/model/lecture/physics/registry.js'
 import type {PhysicsAction,TuneAction} from '../../src/model/lecture/types.js'
@@ -17,6 +18,14 @@ describe('field lab lessons',()=>{
   it('keeps the bilingual lesson, model and scene in sync',()=>{
     expect(Object.keys(views).sort()).toEqual([...names].sort())
     expect(Object.keys(examples).sort()).toEqual([...names].sort())
+  })
+  it('keeps the complete camera orbit reachable with the original local controls',()=>{
+    for(const name of ['biotloop','crossdrift'] as const){
+      for(const key of ['yaw','tilt']){
+        const control=models[name].spec.controls.find(c=>c.key===key)!
+        expect(rulerFor(control,control.initial)).toMatchObject({min:control.min,max:control.max})
+      }
+    }
   })
   for(const name of names){
     const {spec,study}=models[name],Scene=views[name],story=examples[name]!

@@ -17,7 +17,7 @@ function Swing({p,a,compact,uid,zh,counterpart}:SceneProps&{a:Rod}){
   const c=Math.cos(a.theta),s=Math.sin(a.theta),D=L*a.cm/a.L,h=L*a.hit/a.L
   const cx=X+D*s,cy=Y+D*c,kick=p.kick!,shade=uid+'-arm'
   const name=zh?'沿杆选击点':'Slide the strike along the rod'
-  const gap=a.after&&a.reaction!==0&&h<18?15:0
+  const gap=a.after&&a.reaction!==0&&h<18?15:0,base=gap?X:X+Math.sign(a.reaction)*9
   const power=Math.sign(kick),scale=Math.min(18,(X-14)/3,(size-X-14)/3),J=kick*scale
   return <g>
     <Grain id={shade}/>
@@ -46,7 +46,7 @@ function Swing({p,a,compact,uid,zh,counterpart}:SceneProps&{a:Rod}){
     <Dot x={X} y={Y} c={print} r={3.7}/>
     <Txt x={X+(a.reaction<0?1:-1)*17} y={Y-8} text="O" w={16} size={16}/>
     {!!gap&&<Guide x={X} y={Y-7} u={X} v={Y-gap} dash={false}/>}
-    {a.after&&<Arrow x1={X} y1={Y-gap} x2={X+scale*a.reaction} y2={Y-gap} color={ochre} width={3.8}/>}
+    {a.after&&<Arrow x1={base} y1={Y-gap} x2={base+scale*a.reaction} y2={Y-gap} color={ochre} width={3.8}/>}
     {kick!==0&&<Arrow dashed={!a.after} x1={X-power*12-J} y1={Y+h} x2={X-power*12} y2={Y+h} color={warm} width={3.7}/>}
     <circle cx={X} cy={Y+h} r={11} stroke={warm} strokeWidth={2.6} fill="none" {...spot('strike',name)}/>
     <Drag cx={X} cy={Y+h} control="hit" fixed value={(_,v)=>120*(v-Y)/L} label={name} r={21}/>
@@ -61,7 +61,7 @@ function ImpulsePlot({p,a,compact,zh,waiting}:SceneProps&{a:Rod;waiting:boolean}
     <Txt x={(x+r)/2} y={20} text={zh?'支点冲量  N·s':'Pivot impulse  N·s'} bold w={r-x+32}/>
     {[-max,0,max].map(v=><g key={v}>
       <Guide x={x} y={Y(v)} u={r} v={Y(v)} color={v?faint:muted} dash={!!v}/>
-      <Txt x={x-7} y={Y(v)+5} w={compact?29:52} text={value(v,3)} size={15} c={muted} align="end"/>
+      <Txt x={x-13} y={Y(v)+5} w={compact?29:52} text={value(v,3)} size={15} c={muted} align="end"/>
     </g>)}
     {[0,60,120].map(v=><g key={v}>
       <Guide x={X(v)} y={y-H} u={X(v)} v={y+H} color={faint} dash={false}/>
@@ -72,7 +72,7 @@ function ImpulsePlot({p,a,compact,zh,waiting}:SceneProps&{a:Rod;waiting:boolean}
         stroke={ochre} strokeWidth={3} strokeLinecap="round" {...spot('linear',zh?'击距与支点冲量':'Pivot impulse versus strike distance','line')}/>
       {a.J!==0&&<Dot x={z} y={y} c={teal} r={5.3} id="sweet" name={(zh?'打击中心 ':'Center of percussion ')+value(a.sweet)+' cm'}/>}
       <Guide x={active} y={y+H} u={active} v={Y(a.reaction)} color={warm}/>
-      <Dot x={active} y={Y(a.reaction)} r={8} c={warm} open/>
+      <circle cx={active} cy={Y(a.reaction)} r={8.6} fill="none" stroke={warm} strokeWidth={2.7}/>
       <Drag cx={active} cy={Y(a.reaction)} control="hit" fixed value={u=>120*(u-x)/(r-x)} r={18} label={id}/>
     </>}
   </g>
