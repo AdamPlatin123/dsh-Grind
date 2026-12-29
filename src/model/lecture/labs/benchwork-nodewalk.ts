@@ -44,7 +44,8 @@ export const nodewalk=lab({
   frame:(_,t,zh)=>phase(t,zh),
   forecast:{direct:true,at:'solve',label:'X 点电位',en:'Voltage at X',unit:'V',digits:4,
     scale:()=>({min:0,max:12,step:.05,start:0}),read:p=>nodeResult(p,3).vx,explain:note},
-  given:(p,zh)=>(zh?'两电源负端和 R₃ 下端接地。':'Ground both negative terminals and the foot of R₃. ')+
+  given:(p,zh)=>(zh?'两电源负端接地，正端分别经 R₁、R₂ 接到 X。R₃ 从 X 接地。求 X 对地电压。':
+    'Both negative terminals are grounded. The positive terminals feed X through R₁ and R₂ respectively. R₃ joins X to ground. Find VX. ')+
     `E₁ = ${p.e1} V, E₂ = ${p.e2} V. R₁–R₃ = ${p.r1}, ${p.r2}, ${p.r3} kΩ.`,
   hint:['点 X 列节点方程，点左、右回路沿线验算。上下拖电源，找 I₂ 反向的位置。','Tap X for its equation or either loop to check its voltages. Drag a source vertically until I₂ reverses.'],
   caption:['细箭头规定电流正方向，粗箭头显示实际流向。两条回路都从地出发，经电源正端走向 X。','Thin arrows set the positive directions. Thick arrows show actual flow. Follow either loop from ground through its source to X.'],

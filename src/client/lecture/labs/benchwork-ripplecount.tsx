@@ -12,7 +12,7 @@ function CounterRig({a,trying,zh,hide}:{a:State;trying:boolean;zh:boolean;hide:b
   const mode=a.sync?(zh?'同步':'Synchronous'):(zh?'异步':'Ripple'),clk=hide?navy:a.now>=1?blue:muted
   const x=(i:number)=>51+i*114
   return <g>
-    <Label x={27} y={25} width={50} text={zh?'初值':'Initial'} size={16} tone={navy}/>
+    <Label x={27} y={25} width={50} text={zh?'初值':'Start'} size={16} tone={navy}/>
     {[2,1,0].map((i,j)=>{
       const n=bit(a.seed,i),cx=71+34*j
       return <g key={i} {...spot('seed'+i,`${names[i]} (0 ns) = ${n}`)}>
@@ -57,7 +57,7 @@ function CounterRig({a,trying,zh,hide}:{a:State;trying:boolean;zh:boolean;hide:b
         </g>
         {i<2&&!a.sync?
           <Arrow x1={l+76} y1={109} x2={x(i+1)-10} y2={109} color={a.moving(i+1)&&!hide?warm:hide?navy:n?teal:muted} width={2.7}/>:
-          <g><Wire d={`M${l+76} 109h17`} tone={c}/><circle cx={l+93} cy={109} r={3.1} fill={c}/></g>}
+          <g><Wire d={`M${l+76} 91h14`} tone={c}/><circle cx={l+90} cy={91} r={3.1} fill={c}/></g>}
       </g>
     })}
     {trying&&<Tap x={27} y={105} w={45} h={65} control="time" value={a.now<1?1:a.changes.find(v=>v>a.now)??0}
@@ -77,7 +77,7 @@ export function RippleCount(props:SceneProps){
     <g transform={compact?'translate(5 1)':'translate(0 44) scale(.94)'}>
       <CounterRig a={a} trying={!!trying} zh={zh} hide={hide}/>
     </g>
-    <Timing rows={rows} l={compact?65:425} r={compact?377:617} u={compact?169:38} b={compact?285:202}
+    <Timing rows={rows} l={compact?77:425} r={compact?377:617} u={compact?169:38} b={compact?285:202}
       end={6} t={a.now} ticks={[0,1,2,3,4,5,6]} trying={!!trying} hide={hide}/>
     <Label x={compact?115:179} y={compact?333:245} width={compact?216:295} size={19} strong tone={hide||!a.transient?teal:warm} id="output" text={word}/>
     <Label x={compact?302:516} y={compact?333:254} width={compact?169:212} size={17} strong tone={navy} id="clock"

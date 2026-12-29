@@ -49,11 +49,13 @@ function LoadLine({a,q,compact,zh,hide}:{a:Point;q:Point;compact:boolean;zh:bool
     </g>}
   </g>
 }
-function Traces({box,a,hide,trying,p,zh}:{box:Layout;a:Point;hide:boolean;trying:boolean;p:Params;zh:boolean}){
+function Traces({box,a,hide,trying,p,zh,peer}:{box:Layout;a:Point;hide:boolean;trying:boolean;p:Params;zh:boolean;peer:Params|undefined}){
   const compact=box.w===400,l=compact?45:298,r=box.w-23,u=compact?213:58,b=compact?268:135
-  const cap=Math.max(16,Math.ceil((a.bias+a.amp)/8)*8)
+  // 对比时用相同的电流和电压刻度，避免把较小的输入峰值重新铺满图高。
+  const drive=Math.max(a.bias+a.amp,(peer?.bias??0)+(peer?.amp??0))
+  const cap=Math.max(16,Math.ceil(drive/8)*8),rail=Math.max(a.vcc,peer?.vcc??0)
   const top=axes({...box,left:l,right:r,top:u,bottom:b},0,6,0,cap)
-  const out=axes({...box,left:l,right:r,top:compact?310:196,bottom:compact?368:273},0,6,0,a.vcc)
+  const out=axes({...box,left:l,right:r,top:compact?310:196,bottom:compact?368:273},0,6,0,rail)
   const {X,Y}=top,x=X(a.ms*6),col=a.region==='active'?teal:warm
   const rows=tracePoints(192,6,scopeMoments(p).map(m=>m.t).concat(...[0,1].map(i=>{
     const v=i?a.knee:0
@@ -65,7 +67,7 @@ function Traces({box,a,hide,trying,p,zh}:{box:Layout;a:Point;hide:boolean;trying
   const zero=Y(a.bias),peak=Y(a.amp+a.bias)
   return <g>
     <ScopeGrid axis={top} high={cap} ticks={[0,1.5,3,4.5,6]}/>
-    <ScopeGrid axis={out} high={a.vcc} ticks={[0,1.5,3,4.5,6]} labels={['0','0.25','0.5','0.75','1']}/>
+    <ScopeGrid axis={out} high={rail} ticks={[0,1.5,3,4.5,6]} labels={['0','0.25','0.5','0.75','1']}/>
     <Label x={l+(r-l)*.24} y={u-20} width={(r-l)*.53} text={hide?'IB (µA)':input} size={18} strong tone={blue} id="in"/>
     <Label x={r-(r-l)*.22} y={u-20} width={(r-l)*.5} text={`t = ${num(a.ms,4)} ms`} size={17} tone={navy} id="time"/>
     <Guide x={l} u={r} y={zero} v={zero} color={blue} width={1.3}/>
@@ -103,6 +105,6 @@ export function CeScope(props:SceneProps){
       <Amplifier a={a} hide={hide} trying={!!trying}/>
     </g>
     <LoadLine a={a} q={q} compact={!!compact} hide={hide} zh={zh}/>
-    <Traces box={box} a={a} hide={hide} trying={!!trying} zh={zh} p={p}/>
+    <Traces box={box} peer={props.counterpart} a={a} hide={hide} trying={!!trying} zh={zh} p={p}/>
   </g>
 }

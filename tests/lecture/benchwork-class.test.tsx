@@ -61,6 +61,8 @@ for(const [name,m] of Object.entries(models)){
         const blind=screen('place'),answer=screen('done')
         expect(blind.querySelector('[data-answer],[data-spot=operating],[data-result]')).toBeNull()
         expect(blind.querySelector('[data-spot=output]')?.textContent).toContain('?')
+        expect(blind.querySelector('[data-spot=output]')?.getAttribute('data-name')).toContain('?')
+        expect(m.given!(p,zh)).not.toMatch(/undefined|NaN|Infinity/)
         expect(answer.querySelector('[data-answer]')).toBeTruthy()
         expect(answer.querySelector('[data-spot=operating]')).toBeTruthy()
         for(const k of ['cx','cy'])expect(blind.querySelector('[data-mark]')!.getAttribute(k)).toBe(answer.querySelector('[data-mark]')!.getAttribute(k))

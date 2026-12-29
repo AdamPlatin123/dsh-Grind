@@ -36,7 +36,8 @@ export const netfold=lab({
   frame:(_,t,zh)=>foldName(t,zh),
   forecast:{direct:true,at:'end',label:'A、B 间等效电阻',en:'Resistance across A and B',unit:'Ω',digits:4,
     scale:()=>({min:0,max:20,step:.05,start:0}),read:p=>fold(p,6).resistance,explain:note},
-  given:(p,zh)=>(zh?'求电源看到的电阻。':'Find the resistance seen by the source. ')+
+  given:(p,zh)=>(zh?'A 经 R₁ 到 X。X 一路经 R₂ 到 B，另一路沿 R₃、M、R₄ 到 B。求 A、B 间的等效电阻。':
+    'A feeds X through R₁. Paths from X to B are X–R₂–B and X–R₃–M–R₄–B. Find resistance across A and B. ')+
     `U = ${p.volts} V, R₁–R₄ = ${p.r1}, ${p.r2}, ${p.r3}, ${p.r4} Ω. S (M–B) ${p.link?(zh?'闭合':'closed'):(zh?'断开':'open')}.`,
   hint:['点简化图逐步折合。点 S 跨接 M 和 B，再横拖 R₄ 上的箭头。','Tap the smaller circuit to step through. Tap S to connect M to B, then drag the R₄ arrow sideways.'],
   caption:['简化图保留 A、B 两端。沿时间条依次折合，电源看到的电流始终相同。','The reduced drawing keeps terminals A and B. Step through the reductions and compare the current seen by the source.'],

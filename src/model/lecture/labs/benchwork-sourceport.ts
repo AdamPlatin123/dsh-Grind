@@ -14,7 +14,7 @@ export function port(p:Params,t:number){
   const u1=e1/r1/g,u2=e2/r2/g,full=add(u1,u2)
   const uth=add(e1*r2,e2*r1)/(r1+r2),equivalent=uth*rl/(rl+rth)
   const v=phase===5?0:open?uth:short2?u1:short1?u2:full
-  const i=open?0:v/rl,i1=((short1?0:e1)-v)/r1,i2=((short2?0:e2)-v)/r2
+  const i=open?0:v/rl,i1=add(short1?0:e1,-v)/r1,i2=add(short2?0:e2,-v)/r2
   return {e1,e2,r1,r2,rl,phase,short1,short2,open,v,i,i1,i2,power:i*i*rl,u1,u2,full,uth,rth,equivalent,naive:(u1*u1+u2*u2)/rl}
 }
 function note(p:Params,t:number,zh:boolean){
@@ -53,7 +53,8 @@ export const sourceport=lab({
   frame:(_,t,zh)=>labels[Math.floor(clamp(t,0,6))]![zh?0:1],
   forecast:{direct:true,at:'end',label:'带载 UAB',en:'Loaded UAB',unit:'V',digits:4,
     scale:()=>({min:-12,max:12,step:.05,start:0}),read:p=>port(p,6).full,explain:note},
-  given:(p,zh)=>(zh?'B 为参考地。两电源以右端为正，负载已接入。':'B is ground. Both sources use a positive reference on the right. Load connected. ')+
+  given:(p,zh)=>(zh?'两源左端共接地 B，右端电位分别为 E₁、E₂，分别经 R₁、R₂ 接 A。RL 接在 A、B 间。求 UAB。':
+    'Both sources start at ground B. Their right terminals at E₁ and E₂ feed A through R₁ and R₂ respectively. RL joins A to B. Find UAB. ')+
     `E₁ = ${p.e1} V, E₂ = ${p.e2} V. R₁, R₂, RL = ${p.r1}, ${p.r2}, ${p.rl} kΩ.`,
   hint:['点电源数值让它单独工作，点刀闸拆接负载。点 A 看等效内阻，上下拖 RL 改负载。','Tap a source label to isolate it. Tap the switch to remove or restore the load, A to find the resistance, or drag RL vertically.'],
   caption:['电源符号的正端在右。箭头表示支路实际电流。把独立电压源置零时，导线仍接通。','Source voltages are measured positive to the right. Arrows show actual current. A zeroed ideal voltage source leaves a wire.'],

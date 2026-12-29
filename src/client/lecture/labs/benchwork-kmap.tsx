@@ -1,10 +1,10 @@
 import {bits,gray,mapState,minterms,truth,type Implicant} from '../../../model/lecture/labs/benchwork-kmap.js'
-import {Guide,Tag,amber,blue,faint,ink,muted,paper,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
+import {Guide,Tag,blue,faint,ink,muted,paper,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
 import {Wire,navy,sky} from './devices-paper.js'
 import {Scale} from './benchwork-paper.js'
 
-const palette=[teal,warm,blue,amber]
+const palette=[teal,warm,blue,'var(--lab-ochre)']
 type State=ReturnType<typeof mapState>
 type Plan={l:number;r:number;u:number;b:number;cw:number;rh:number}
 const tone=(i:number)=>palette[i%4]!

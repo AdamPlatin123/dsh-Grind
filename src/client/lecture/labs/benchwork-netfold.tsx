@@ -1,5 +1,5 @@
 import {fold,foldName} from '../../../model/lecture/labs/benchwork-netfold.js'
-import {Arrow,Guide,Tag,muted,paper,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
+import {Arrow,Tag,muted,paper,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
 import {Junction,Wire,layout,navy} from './devices-paper.js'
 import {Fixed,Ohms,Scale,Supply,num} from './benchwork-paper.js'

@@ -59,4 +59,8 @@ it('sourceport 置零保留支路，开路时没有负载电流，叠加电压�
     }
   }
   expect(port({...p,r1:6,e2:-12},6)).toMatchObject({full:0,v:0,power:0})
+  const branch=(e2:number)=>port({r1:1,r2:1.25,rl:1.5,e1:10,e2},6).i2
+  expect(branch(6)).toBe(0)
+  expect(branch(6-1e-10)).toBeLessThan(0)
+  expect(branch(6+1e-10)).toBeGreaterThan(0)
 })

@@ -77,9 +77,9 @@ function Circuit({s,b,compact,trying,hide,zh}:Rig){
     {lit&&<Arrow x1={load} x2={load} y1={46} y2={77} color={teal} width={3.4}/>}
   </g>
 }
-function Waveform({b,s,box,compact,trying,zh,hide,t}:{box:Layout;t:number}&Rig){
+function Waveform({b,s,box,compact,trying,zh,hide,t,rail}:{box:Layout;t:number;rail:number}&Rig){
   const l=compact?46:389,r=box.w-22
-  const a=axes({...box,left:l,right:r,top:compact?269:100,bottom:compact?368:250},0,6,0,b.vp)
+  const a=axes({...box,left:l,right:r,top:compact?269:100,bottom:compact?368:250},0,6,0,rail)
   const {X,Y,u}=a,peak=3*b.on/Math.PI,off=3*b.off/Math.PI
   const ticks=[0,1.5,3,4.5,6],labels=ticks.map(v=>num(v*b.period/6,1)),x=X(t),y=Y(s.v)
   const knots=[peak,off,peak+3,off+3,...ticks]
@@ -89,7 +89,7 @@ function Waveform({b,s,box,compact,trying,zh,hide,t}:{box:Layout;t:number}&Rig){
   return <g>
     <Label x={l+(r-l)*.21} y={u-19} width={(r-l)*.58} size={18} tone={teal} strong id="output" text={hide?'U = ? V':word}/>
     <Label x={r-(r-l)*.18} y={u-19} width={(r-l)*.52} size={17} tone={navy} id="time" text={`t = ${num(s.ms,3)} ms`}/>
-    <ScopeGrid axis={a} ticks={ticks} labels={labels} high={b.vp}/>
+    <ScopeGrid axis={a} ticks={ticks} labels={labels} high={rail}/>
     {!hide&&<g>
       {[0,3].map(j=><g key={j}>
         <rect x={X(peak+j)} y={u} width={X(off)-X(peak)} height={a.b-u} fill={j?warm:blue} opacity={.1}/>
@@ -119,6 +119,6 @@ export function RectCap(props:SceneProps){
             width={side*.485} text={`${zh?'流入电容':'Into C'}  ${num(s.ic,3)} mA`}/>
         </g>}
     </g>
-    <Waveform {...rig} box={box} t={t}/>
+    <Waveform {...rig} box={box} t={t} rail={Math.max(b.vp,props.counterpart?.vp??0)}/>
   </g>
 }

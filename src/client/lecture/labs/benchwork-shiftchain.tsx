@@ -62,7 +62,7 @@ export function ShiftChain(props:SceneProps){
     {name:'In',initial:a.stream[0]!,edges:[2,4].filter((_,i)=>a.stream[i]!==a.stream[i+1]),color:blue},
     ...names.map((name,i)=>({name,initial:bit(a.seed,2-i),edges:a.flips[i]!,color:teal,hidden:hide})),
   ]
-  const l=compact?65:425,r=compact?377:617,u=compact?166:38,b=compact?285:202
+  const l=compact?77:425,r=compact?377:617,u=compact?166:38,b=compact?285:202
   return <g>
     <g transform={compact?'translate(4 1)':'translate(1 52) scale(.94)'}>
       <Register a={a} zh={zh} trying={!!trying} hide={hide}/>
