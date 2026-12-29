@@ -3,7 +3,6 @@ import { z } from 'zod'
 
 import { Selection } from '../book/textbook.js'
 import { MAX_PAPERS } from '../book/exam.js'
-import { PART_ID } from '../book/article.js'
 import type { CourseExam } from '../book/exam.js'
 import { BOOK_ID, MAX_BOOKS, MAX_PAGES } from '../book/types.js'
 import type { CourseBook } from '../book/types.js'
@@ -44,7 +43,8 @@ const CourseBookSchema: z.ZodType<CourseBook> = z.object({
   id: z.string().regex(BOOK_ID), name: z.string(), kind: BookKindSchema, pages: Sheet, shift: z.number().int().nonnegative().optional(),
   chapters: z.array(z.object({ title: z.string(), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })), picks: z.array(z.tuple([Sheet, Sheet])).min(1),
   source: z.object({ url: z.string().url(), by: z.enum(['direct', 'deepseek']), from: Sheet }).optional(),
-  article: z.object({ title: z.string().optional(), parts: z.array(z.object({ id: z.string().regex(PART_ID), kind: z.enum(['figure', 'table', 'formula']), no: z.string(), text: z.string(), cuts: Cuts })) }).optional(),
+  // 这里不挑编号的写法：读存着的课时有一处不合格，整门课都会被当成坏记录收走
+  article: z.object({ title: z.string().optional(), parts: z.array(z.object({ id: z.string(), kind: z.enum(['figure', 'table', 'formula']), no: z.string(), text: z.string(), cuts: Cuts })) }).optional(),
 })
 /** 开课时带来的往年卷子：哪几份文件。 */
 export const ExamsSchema = z.array(z.string().regex(BOOK_ID)).min(1).max(MAX_BOOKS)

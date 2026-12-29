@@ -174,7 +174,8 @@ const cut = (page: number, { from, to }: Span, top: number, end: number): Cut =>
 
 /* ------------------------------------------------------------- 公式 */
 
-const NUMBER = /[（(]\s*([A-Z]?\.?\d{1,3}(?:[.\-–]\d{1,3})?)[a-z]?\s*[)）]\s*$/
+// 点前面要有字母：「(A.1)」是编号，「(.012)」是回归表里的标准误
+const NUMBER = /[（(]\s*((?:[A-Z]\.?)?\d{1,3}(?:[.\-–]\d{1,3})?)[a-z]?\s*[)）]\s*$/
 /** 这一行最右边有没有公式的编号。编号自己占一行，或者和前面隔得很开。 */
 function numberOf(bit: Bit, line: PageLine): string | undefined {
   const no = NUMBER.exec(bit.text)?.[1]
