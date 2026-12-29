@@ -76,6 +76,8 @@ To ask something in the middle of a lesson, press "Raise hand" and type it, or p
 
 Pick one first: a quick understanding, long-term study, exam review, or reading a paper. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
 
+If the exam is only hours away, choose exam review and then Sprint, and say how many hours you have in all. The tutor lists which parts to go over first, roughly what each is worth and how long it takes, and sets aside what does not fit. You can swap parts. It also works if you never took the course.
+
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
 There are three teaching styles. All of them lead up to things first and teach the proper terms; they differ in the words they use. For opportunity cost, it would go roughly like this (a sketch; in a real lesson the tutor writes its own):

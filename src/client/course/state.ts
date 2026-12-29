@@ -14,7 +14,8 @@ import type { LessonEdit } from '../../model/course/schema.js'
 import { isWalk } from '../../model/course/gauge.js'
 import type { Heap } from '../../model/course/gauge.js'
 import { ApiError, post, request } from '../request.js'
-import { basicsOf } from './text.js'
+import { saysSprint } from '../../model/course/sprint.js'
+import { basicsOf, sprintBasics } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
@@ -193,11 +194,15 @@ export async function findBooks(ids: readonly string[]): Promise<readonly Unused
 
 /* ------------------------------------------------------------- 摸底 */
 
-export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly none?: string | undefined; readonly before?: boolean | undefined; readonly newcomer?: boolean | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
+export interface Batch { readonly id: string; readonly own: boolean; /** 最后两道问的是讲法和学法。 */ readonly ways?: true; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly none?: string | undefined; readonly before?: boolean | undefined; readonly newcomer?: boolean | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
 /** 现在该答的那一批题：先是标准题，再是导师出的。都答完了就没有。 */
 export function batchOf(view: CourseView): Batch | null {
   const { course, asking } = view
-  if (!course.basics) return { id: 'basics', own: false, questions: [...basicsOf(course.kind, course.locale), ...AXES.map((axis) => waysQuestion(axis, course.locale))] }
+  if (!course.basics) {
+    // 复习的，头一句选了速通，后面问的就不一样
+    if (course.kind === 'review' && state.answers.batch === 'basics' && saysSprint(state.answers.given[0], course.locale)) return { id: 'basics', own: false, questions: sprintBasics(course.locale) }
+    return { id: 'basics', own: false, ways: true, questions: [...basicsOf(course.kind, course.locale), ...AXES.map((axis) => waysQuestion(axis, course.locale))] }
+  }
   return asking && { id: asking.id, own: true, questions: asking.questions }
 }
 export const givenFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.given : [])
@@ -210,8 +215,8 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
   const draft = { batch: batch.id, given: all }
   patch({ answers: draft, error: null })
   if (all.length < batch.questions.length) return
-  // 标准题的最后两道问的是讲法和学法，单独记，以后好换
-  const [plain, locale] = [batch.questions.length - AXES.length, state.reply?.view?.course.locale ?? 'zh']
+  // 讲法和学法单独记，以后好换
+  const [plain, locale] = [batch.questions.length - (batch.ways ? AXES.length : 0), state.reply?.view?.course.locale ?? 'zh']
   const ways = Object.fromEntries(AXES.flatMap((axis, i) => { const said = all[plain + i]; return said == null ? [] : [[axis, wayFrom(axis, said, locale)]] }))
   const done = batch.own
     ? await act('/answers', { roundId: batch.id, answers: all })
@@ -234,7 +239,7 @@ export function previousAnswer(batch: Batch): void {
 
 /** 复习之前看看忘了多少。null 是想不起来了。 */
 export const answerBlock = (block: string, choice: number | null): Promise<boolean> => act('/gauge/answer', { block, choice })
-export const moveBlock = (block: string, to: Heap): Promise<boolean> => act('/gauge/move', { block, to })
+export const moveBlock = (block: string, to: Heap | 'in' | 'later'): Promise<boolean> => act('/gauge/move', { block, to })
 export const skipGauge = (): Promise<boolean> => act('/gauge/skip')
 export const settleGauge = (more: string): Promise<boolean> => act('/gauge/settle', more ? { more } : {})
 /** 带着过一遍时说快点、慢点：只换这一节讲多细。`last`：已经在听最后一段，后面没有要重写的了。 */

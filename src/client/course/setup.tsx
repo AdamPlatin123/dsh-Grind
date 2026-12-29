@@ -10,6 +10,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys, Waiting } from './parts.js'
 import { placed } from '../../model/course/gauge.js'
+import { isSprint } from '../../model/course/sprint.js'
 import type { Heap } from '../../model/course/gauge.js'
 import { useGaugeText } from './gauge-text.js'
 import { answer, batchOf, givenFor, previousAnswer, skipIntake, useCourse } from './state.js'
@@ -66,12 +67,17 @@ function Told({ view }: { readonly view: CourseView }): ReactNode {
   const copy = useCourseText()
   const gauge = useGaugeText()
   const { basics, rounds, locale } = view.course
-  const heaps = (['kept', 'rusty', 'lost'] as const satisfies readonly Heap[]).flatMap((heap) => {
-    const names = view.course.gauge?.settledAt ? placed(view.course).flatMap((one) => (one.heap === heap ? [one.block.name] : [])) : []
+  const sprint = isSprint(view.course)
+  const list = view.course.gauge?.settledAt ? placed(view.course) : []
+  const heaps = sprint ? [false, true].flatMap((later) => {
+    const names = list.flatMap((one) => (one.heap !== 'out' && one.later === later ? [one.block.name] : []))
+    return names.length ? [{ question: later ? gauge.later : gauge.now, answer: names.join(copy.separator) }] : []
+  }) : (['kept', 'rusty', 'lost'] as const satisfies readonly Heap[]).flatMap((heap) => {
+    const names = list.flatMap((one) => (one.heap === heap ? [one.block.name] : []))
     return names.length ? [{ question: gauge.heaps[heap], answer: names.join(copy.separator) }] : []
   })
   const ways = waysOf(view.course)
-  const told = [...(basics ? [...basics, ...AXES.map((axis) => { const now = ways[axis]; return { question: waysCopy(locale)[axis].question, answer: now === undefined ? null : wayName(axis, now, locale) } })] : []), ...rounds.flatMap(toldIn), ...heaps]
+  const told = [...(basics ? [...basics, ...(sprint ? [] : AXES).map((axis) => { const now = ways[axis]; return { question: waysCopy(locale)[axis].question, answer: now === undefined ? null : wayName(axis, now, locale) } })] : []), ...rounds.flatMap(toldIn), ...heaps]
   return (
     <dl className="dt2-told" aria-label={copy.told}>
       {told.map(({ question, answer: said }, i) => <div key={i}><dt><Line text={question} /></dt><dd>{said === null ? copy.leftToTutor : <Line text={said} />}</dd></div>)}

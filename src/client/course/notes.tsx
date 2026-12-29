@@ -32,9 +32,9 @@ function ExamPage({ steps, cover }: { readonly steps: readonly FirstStep[]; read
       <h2>{copy.page}</h2>
       <p className="dt2-muted">{copy.pageHint}</p>
       <ol>
-        {steps.map(({ name, question, step, why, mixed }) => (
-          <li key={name}>
-            <b>{name}</b>
+        {steps.map(({ name, question, step, why, mixed, later }) => (
+          <li key={name} data-later={later ? '' : undefined}>
+            <b>{name}{later && <small>{copy.notGone}</small>}</b>
             <div><Words text={question} /></div>
             <p><strong>{cover === null ? <Line text={step} /> : <Cloze label={cover}><Line text={step} /></Cloze>}</strong></p>
             {cover === null && <p className="dt2-muted"><Line text={why} /></p>}

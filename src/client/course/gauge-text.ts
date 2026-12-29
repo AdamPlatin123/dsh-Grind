@@ -16,6 +16,12 @@ const zh = {
   none: '没有',
   resultTitle: (count: number) => `${count} 块都看过了`, resultHint: '这不是成绩，只决定每块讲多细。放得不对就点开，挪到别的堆里。',
   yours: '你选的', right: '第一步', unsure: '想不起来了', notAsked: '没问：要靠前面想不起来的那块', notAnswered: '没答', moveTo: '挪到',
+  // 速通
+  listing: '导师正在列要考哪几块，每块大概几分…', listingHint: { hint: '一般一两分钟。列好了你先看一眼，再排课。', over: 150 } as Usual,
+  sprint: '速通复习', sprintTitle: (hours: string, count: number) => `${hours}，先过这 ${count} 块`, sprintAll: (hours: string, count: number) => `${hours}够用，${count} 块都能过一遍`, sprintNoHours: '从分多的过起，时间到了就停',
+  sprintHint: (printed: boolean) => `分多又补得快的排前面。${printed ? '分数照你放的卷子算' : '分数是导师估的'}，放得不对就点开改。`,
+  now: '这次过', later: '先放下', laterHint: '时间不够。考前那一页会写上它们的第一步。', marks: (count: number) => `值 ${count} 分`, takes: (minutes: string) => `讲 ${minutes}`,
+  spare: '剩下的留给你自己试几道', full: '没剩多少时间自己试', tight: (hours: string) => `超过你有的 ${hours}了`, leftOut: (count: number) => `还有 ${count} 块先放下了，有时间就点下面的「把这次没讲的补上」。`, notGone: '没过，只看第一步',
   more: '还考别的？写在这里', time: (minutes: string) => `带着过一遍，大约 ${minutes}`, settle: '就照这个排课',
 
   depth: { kept: '还记得', rusty: '有点忘', lost: '忘光了' } satisfies Record<Depth, string>,
@@ -39,6 +45,11 @@ const en: GaugeCopy = {
   none: 'None',
   resultTitle: (count) => `That is all ${count} parts`, resultHint: 'This is not a grade. It only decides how closely each part is gone over. Open one and move it if it is in the wrong place.',
   yours: 'You chose', right: 'First step', unsure: 'Could not recall', notAsked: 'Not asked: it needs a part you could not recall', notAnswered: 'Not answered', moveTo: 'Move to',
+  listing: 'The tutor is listing what the exam covers and what each part is worth…', listingHint: { hint: 'Usually a minute or two. You look it over before the lessons are planned.', over: 150 },
+  sprint: 'Sprint', sprintTitle: (hours, count) => `${hours}: these ${count} parts first`, sprintAll: (hours, count) => `${hours} is enough for all ${count} parts`, sprintNoHours: 'Most marks first, stop when time is up',
+  sprintHint: (printed) => `Parts that bring the most marks for the time come first. ${printed ? 'Marks are counted from your papers' : 'Marks are the tutor’s estimate'}. Open a part to move it.`,
+  now: 'This time', later: 'Set aside', laterHint: 'Not enough time. Their first steps go on the page before the exam.', marks: (count) => `${count} marks`, takes: (minutes) => minutes,
+  spare: 'the rest is for trying some alone', full: 'little time left to try any alone', tight: (hours) => `more than the ${hours} you have`, leftOut: (count) => `${count} ${count === 1 ? 'part is' : 'parts are'} still set aside. If there is time, choose “Cover what was left out” below.`, notGone: 'Not gone over, first step only',
   more: 'Anything else on the exam? Write it here', time: (minutes) => `Going over it takes about ${minutes}`, settle: 'Plan from this',
 
   depth: { kept: 'Still there', rusty: 'Rusty', lost: 'Gone' },

@@ -5,7 +5,7 @@ import type { CourseExam } from '../../model/book/exam.js'
 import { nameOfBook, pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
 import { isWalk } from '../../model/course/gauge.js'
-import { isAgain, lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
+import { isAgain, isNewcomer, lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import { englishOf } from '../../model/lecture/sheet.js'
@@ -102,10 +102,11 @@ export const LessonName = ({ lesson: { title, en: also } }: { readonly lesson: P
   return <span className="dt2-name"><b><Line text={title} /></b>{en && <i lang="en">{en}</i>}</span>
 }
 
-/** 复习的一节：这几块当时在哪一堆，决定讲多细。 */
+/** 复习的一节：这几块当时在哪一堆，决定讲多细。没学过、来速通的，谈不上忘没忘，不写。 */
 function DepthTag({ depth }: Pick<LessonView, 'depth'>): ReactNode {
   const copy = useGaugeText()
-  return depth ? <em className="dt2-depth" data-depth={depth}>{copy.depth[depth]}</em> : null
+  const { reply } = useCourse()
+  return depth && !(reply?.view && isNewcomer(reply.view.course)) ? <em className="dt2-depth" data-depth={depth}>{copy.depth[depth]}</em> : null
 }
 
 export interface UnitsProps {

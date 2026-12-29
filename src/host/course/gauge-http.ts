@@ -1,9 +1,10 @@
 /** 复习之前看看忘了多少：答题、挪动、定下来；上课时说快点慢点。学习者做的每件事都从这里进来。 */
 import { z } from 'zod'
 
-import { placed } from '../../model/course/gauge.js'
+import { minutesOf, placed } from '../../model/course/gauge.js'
 import type { Heap } from '../../model/course/gauge.js'
-import { BlockId, HeapSchema, LessonId } from '../../model/course/schema.js'
+import { BlockId, HeapSchema, LessonId, PutSchema } from '../../model/course/schema.js'
+import { isSprint, sprintMinutes } from '../../model/course/sprint.js'
 import { lessonKey } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
 import { halfwayOf } from '../../model/lecture/tellings.js'
@@ -14,7 +15,7 @@ import { answerBlock, moveBlock, setPace, settleGauge, skipGauge } from './gauge
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Answer = Session.extend({ block: BlockId, choice: z.number().int().nonnegative().nullable() })
-const Move = Session.extend({ block: BlockId, to: HeapSchema })
+const Move = Session.extend({ block: BlockId, to: z.union([HeapSchema, PutSchema]) })
 const Settle = Session.extend({ more: z.string().trim().min(1).max(300).optional() })
 const Pace = Session.extend({ lessonId: LessonId, to: z.enum(['faster', 'slower']) })
 
@@ -23,8 +24,19 @@ const HEAPS: Record<Heap, [string, string]> = { kept: ['还记得', 'Still there
 
 /** 学习者看完结果说的话：哪几块在哪一堆。 */
 function result(view: CourseView): string {
-  const { gauge, exam } = view.course
-  const list = placed({ gauge, exam })
+  const { course } = view
+  const { gauge } = course
+  const list = placed(course)
+  const named = (own: typeof list): string => own.map(({ block }) => say(view, `「${block.name}」`, `"${block.name}"`)).join(say(view, '', ', '))
+  if (isSprint(course) && list.length) {
+    const [now, later, out] = [list.filter((one) => one.heap !== 'out' && !one.later), list.filter((one) => one.later), list.filter((one) => one.heap === 'out')]
+    const hours = sprintMinutes(course)
+    return [
+      say(view, `我看完了，要速通。${hours ? `我一共大约有 ${hours} 分钟，` : ''}这次按先后过：${named(now)}，大约 ${minutesOf(list)} 分钟。`, `I went through it. This is a sprint. ${hours ? `I have about ${hours} minutes in all. ` : ''}Go over these in this order: ${named(now)}, about ${minutesOf(list)} minutes.`),
+      ...(later.length ? [say(view, `先放下：${named(later)}。`, `Set aside: ${named(later)}.`)] : []), ...(out.length ? [say(view, `不考：${named(out)}。`, `Not on the exam: ${named(out)}.`)] : []),
+      ...(gauge?.more ? [say(view, `还要加上：${gauge.more}。`, `Also add: ${gauge.more}.`)] : []), say(view, '请照这个排，带我过。', 'Please plan from this and go over it with me.'),
+    ].join(say(view, '', ' '))
+  }
   const heaps = (Object.keys(HEAPS) as Heap[]).flatMap((heap) => {
     const own = list.filter((one) => one.heap === heap).map(({ block }) => say(view, `「${block.name}」`, `"${block.name}"`))
     return own.length ? [say(view, `${HEAPS[heap][0]}：${own.join('')}。`, `${HEAPS[heap][1]}: ${own.join(', ')}.`)] : []

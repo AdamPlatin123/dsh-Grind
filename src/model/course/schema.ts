@@ -68,10 +68,12 @@ const ExamSchema: z.ZodType<CourseExam> = z.object({
 export const BlockId = z.string().regex(/^b\d{1,2}$/, 'must be the id of a block in [Course State], such as "b2"')
 const DepthSchema = z.enum(['kept', 'rusty', 'lost'])
 export const HeapSchema = z.enum(['kept', 'rusty', 'lost', 'out'])
+export const PutSchema = z.enum(['in', 'later'])
 const GaugeSchema: z.ZodType<Gauge> = z.object({
   blocks: z.array(z.object({
     id: BlockId, name: z.string(), question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(),
     needs: z.array(BlockId).optional(), topic: TopicId.optional(), said: z.number().int().nonnegative().nullable().optional(), moved: HeapSchema.optional(),
+    marks: z.number().optional(), put: PutSchema.optional(),
   })),
   more: z.string().optional(), skippedAt: z.string().optional(), settledAt: z.string().optional(),
 })
@@ -158,7 +160,7 @@ export type PlanArgs = z.infer<typeof PlanArgsSchema>
 export const GaugeArgsSchema = z.strictObject({ blocks: z.array(z.strictObject({
   name: z.string().trim().min(1).max(60), question: z.string().trim().min(1).max(400), options: z.array(z.string().trim().min(1).max(160)).min(2).max(6),
   answer: z.string().trim().min(1).max(160), why: z.string().trim().min(1).max(300),
-  needs: z.array(z.number().int().min(1).max(20)).max(8).optional(), topic: TopicId.optional(),
+  needs: z.array(z.number().int().min(1).max(20)).max(8).optional(), topic: TopicId.optional(), marks: z.number().min(0).max(300).optional(),
 })).min(1).max(20) })
 export type GaugeArgs = z.infer<typeof GaugeArgsSchema>
 export const QuizArgsSchema = z.strictObject({

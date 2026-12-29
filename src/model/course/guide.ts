@@ -20,7 +20,8 @@ import type { Heard, Left } from './carry.js'
 import { oftenLines } from './evidence.js'
 import type { Settled } from './evidence.js'
 import { gaugeDue, isWalk } from './gauge.js'
-import { gaugeHint, gaugeLines, reviewPlanHint, walkBrief, walkMark, walkReady } from './gauge-guide.js'
+import { gaugeHint, gaugeLines, reviewLines, reviewPlanHint, walkBrief, walkMark, walkReady } from './gauge-guide.js'
+import { isSprint } from './sprint.js'
 import { toldIn } from './level.js'
 import { readerLines } from './reading.js'
 import { examDay, scheduleOf, timingNote } from './schedule.js'
@@ -346,8 +347,9 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.intakeSkippedAt ? ['The learner skipped the remaining intake questions. Unanswered skills are unknown. Do not ask another round.'] : []),
     'What the learner told you (self-report, not proof):',
     ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
+    ...reviewLines(course),
     ...(course.kind === 'paper' ? readerLines(course) : phase === 'learning' || phase === 'finished' ? [] : gaugeLines(course)),
-    ...(phase === 'planning' && examDay(course) ? ['Exam on day ' + examDay(course) + ' if starting today. Finish in time.' + (isNewcomer(course) ? ' Start on day 1 with one prerequisite, a worked example and an independent question before any test.' : '')] : []),
+    ...(phase === 'planning' && examDay(course) ? ['Exam on day ' + examDay(course) + ' if starting today. Finish in time.' + (isNewcomer(course) && !isSprint(course) ? ' Start on day 1 with one prerequisite, a worked example and an independent question before any test.' : '')] : []),
     ...(phase === 'draft' && view.schedule && timingNote(view.schedule) ? [timingNote(view.schedule)] : []),
     ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, misses.get(lesson.id)!, u >= farFrom, namesOf(lesson.id), next !== undefined))])] : []),
   ]

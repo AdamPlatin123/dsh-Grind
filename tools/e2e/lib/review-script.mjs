@@ -11,6 +11,8 @@ const BLOCKS = [
   block('单调性和极值（Extrema）', '求 $f(x)=x^3-3x^2-9x+5$ 的极值，第一步做什么？', ['求导，找 $f\'(x)=0$ 的点', '令 $f(x)=0$，解出 $x$', '求二阶导，找它等于 0 的点'], '极值只可能出现在导数等于 0 或者导数不存在的地方。'),
   block('一阶线性微分方程（Linear equation）', '解 $y\'+\\frac{y}{x}=\\frac{\\sin x}{x}$，第一步做什么？', ['认出是一阶线性，乘上积分因子 $x$', '把 $x$ 和 $y$ 分到两边', '两边直接积分'], '$y\'$ 和 $y$ 都是一次，右边只有 $x$：乘上 $x$，左边正好是 $(xy)\'$。'),
 ]
+/** 每一块大概占几分。 */
+const MARKS = [15, 10, 15, 20, 15, 10, 15]
 /** 状态里写着的评估结果：编号、名字、哪一堆。 */
 const heapsIn = (state) => [...state.matchAll(/^- (b\d+) ("(?:[^"\\]|\\.)*")(?:, topic t\d+)?: (kept|rusty|lost)/gm)].map(([, id, name, heap]) => ({ id, name: JSON.parse(name), heap }))
 const bare = (name) => name.replace(/（.*$/, '')
@@ -22,8 +24,9 @@ export const walksOf = (heaps, short = false) => {
   return [...of('lost', 1), ...of('rusty', 2), ...of('kept', 4)]
 }
 const plan = (state, short) => ({
-  note: '忘光了的先从头讲，后面几块要靠它；还记得的放在最后，一起看一眼。',
-  lessons: walksOf(heapsIn(state), short).map(({ depth, blocks }, i, all) => ({
+  note: state.includes('Kind of review: sprint') ? '先过分多的几块。时间不够，剩下的先放下，考前那一页会写上它们的第一步。' : '忘光了的先从头讲，后面几块要靠它；还记得的放在最后，一起看一眼。',
+  // 速通照给的先后，一块一节
+  lessons: (state.includes('Kind of review: sprint') ? heapsIn(state).slice(0, short ? -1 : undefined).map((one) => ({ depth: one.heap, blocks: [one] })) : walksOf(heapsIn(state), short)).map(({ depth, blocks }, i, all) => ({
     kind: 'lesson', title: blocks.map(({ name }) => bare(name)).join('、').slice(0, 58), en: /（(.*)）/.exec(blocks[0].name)?.[1] ?? 'Review', day: 1, ...(all.length > 4 ? { unit: depth === 'kept' ? '看一眼（Quick look）' : '带着过（Walk through）' } : {}),
     goal: '看到这种题，知道第一步做什么', points: blocks.map(({ name }) => `${bare(name)}：怎么认出来、第一步做什么`), minutes: Math.max(5, blocks.length * { kept: 2, rusty: 6, lost: 12 }[depth]), depth, blocks: blocks.map(({ id }) => id),
   })),
@@ -54,7 +57,7 @@ const alone = (lesson) => ({ lesson, questions: [{ question: '$\\int x\\cos x\\,
 
 /** 复习的课，这一步该做什么；不是复习就没有。带了往年卷子的，考点和讲法在 `exam-script.mjs`。 */
 export function decideReview({ said, state, results, next, open, seq }) {
-  if (next.includes('Call course_gauge now')) return tool('course_gauge', { blocks: BLOCKS })
+  if (next.includes('Call course_gauge now')) return tool('course_gauge', { blocks: BLOCKS.map((one, i) => ({ ...one, marks: MARKS[i] })) })
   if (!/^- b\d+ .*: (?:kept|rusty|lost)/m.test(state) && !/; go over as (?:kept|rusty|lost)/.test(state)) return undefined
   const done = results.some((text) => text.includes('"ok":true'))
   if (/course_plan now/.test(next)) return tool('course_plan', plan(state, results.length === 0))

@@ -100,14 +100,14 @@ describe('下课以后', () => {
 describe('摸底', () => {
   it('一次只问一题；选、自己写、交给导师都行，答完才一起交', async () => {
     const it = await board()
-    expect($(it, '.dt2-grill-q').textContent).toBe('什么时候考？')
-    await press(options(it)[1]!)
+    expect($(it, '.dt2-grill-q').textContent).toBe('这次怎么复习？')
+    await press(options(it)[0]!)
     await settle()
     expect(posts).toEqual([])
     const total = Number(/共 (\d)/.exec(it.textContent!)![1])
     // 退回去，上一题还能改
     await press($(it, '[data-dt2-action="previous"]'))
-    expect($(it, '.dt2-grill-q').textContent).toBe('什么时候考？')
+    expect($(it, '.dt2-grill-q').textContent).toBe('这次怎么复习？')
     for (let i = 0; i < total; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
     expect(posts.map(({ path }) => path)).toEqual(['/basics'])
     expect((posts[0]!.body.answers as { answer: string | null }[]).every(({ answer }) => answer === null)).toBe(true)
@@ -119,7 +119,7 @@ describe('摸底', () => {
     for (const [answer, way, learn] of [['pick', 'story', 'try'], ['多举工作里的例子', '多举工作里的例子', undefined], [null, undefined, undefined]] as const) {
       course = BASE; posts = []; resetCourseForTests()
       const it = await board()
-      for (let i = 0; i < 3; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
+      for (let i = 0; i < 4; i += 1) await press($(it, '[data-dt2-action="you-decide"]'))
       expect($(it, '.dt2-grill-q').textContent).toBe('讲法你想让导师怎么讲？')
       // 先说几种的共同点；每一项都说清楚区别，讲法还带一句真话打样
       expect($(it, '.dt2-grill-card > .dt2-muted').textContent).toMatch(/讲清来龙去脉/)
@@ -135,7 +135,7 @@ describe('摸底', () => {
       if (learn) { await press(options(it)[1]!); await settle() } else await press($(it, '[data-dt2-action="you-decide"]'))
       expect(posts[0]!.body.way, String(answer)).toBe(way)
       expect(posts[0]!.body.learn, String(answer)).toBe(learn)
-      expect(posts[0]!.body.answers).toHaveLength(3)
+      expect(posts[0]!.body.answers).toHaveLength(4)
       await act(async () => { while (cleanup.length) cleanup.pop()!() })
     }
   })
@@ -187,7 +187,7 @@ describe('摸底', () => {
     expect(options(it).some((el) => el.getAttribute('aria-pressed') === 'true')).toBe(false)
     await act(async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true })) })
     await settle()
-    expect(getCourse().answers.given).toEqual(['明天'])
+    expect(getCourse().answers.given).toEqual(['速通复习'])
   })
 
   it('「这些都还没学过」点了就算答完，后面同一类的留作未知；退回去，退到自己点的那一题', async () => {

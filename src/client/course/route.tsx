@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { isWalk, placed } from '../../model/course/gauge.js'
+import { isSprint } from '../../model/course/sprint.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { useLocale } from '../text.js'
@@ -88,6 +89,10 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const draft = phase === 'draft'
   const gauge = useGaugeText()
   const walks = lessons.some(isWalk)
+  const over = new Set(lessons.flatMap(({ done, blocks: own = [] }) => (done ? own : [])))
+  const blocks = placed(course).filter(({ heap }) => heap !== 'out')
+  // 速通时先放下的；后来补着过了的不算
+  const later = blocks.filter((one) => one.later && !over.has(one.block.id)).length
   const ways = waysOf(course)
   // 导师在忙：要么在提前备下一节，要么在改路线。备课的时候照样能改、能开始上
   const early = reply?.tutorRunning ? lessons.findIndex(({ id }) => id === reply.ahead) : -1
@@ -106,10 +111,10 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <header className="dt2-route-head">
         <Cover title={course.topic} draw />
         <div>
-          <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{copy.routeName[course.kind]}</p>
+          <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{isSprint(course) ? gauge.sprint : copy.routeName[course.kind]}</p>
           <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : course.topic}</h1>
           <p className="dt2-muted">{phase === 'finished' && walks
-            ? gauge.finishedFacts(placed(course).filter(({ heap }) => heap !== 'out').length, lessons.length, tested.reduce((sum, { items }) => sum + items.length, 0), tested.reduce((sum, { correct }) => sum + correct, 0))
+            ? gauge.finishedFacts(blocks.length - later, lessons.length, tested.reduce((sum, { items }) => sum + items.length, 0), tested.reduce((sum, { correct }) => sum + correct, 0)) + (later > 0 ? ` ${gauge.leftOut(later)}` : '')
             : phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
             : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0))) + (draft || !heard ? '' : ` · ${copy.unitDone(lessons.filter(({ done }) => done).length, lessons.length)}`)}</p>

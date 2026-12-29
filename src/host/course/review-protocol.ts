@@ -1,7 +1,7 @@
 /** 复习备考的课多给导师的一段：先看看忘了多少，再带着过一遍。用英文写，只放在复习的课里。 */
 export const REVIEW_PROTOCOL = `# GOING OVER IT AGAIN
 
-This course reviews something the learner has learned before. Reviewing means going over it together: you lead, they remember. It is not a series of exercises. People forget different things, so first find out block by block what is still there, then go quickly over what is and slowly over what is not. Somebody who says they never learned it skips all of this: teach them from the beginning, as the rest of the protocol says.
+This course reviews something the learner has learned before. Reviewing means going over it together: you lead, they remember. It is not a series of exercises. People forget different things, so first find out block by block what is still there, then go quickly over what is and slowly over what is not. Somebody who says they never learned it skips all of this and is taught from the beginning, as the rest of the protocol says, unless [Course State] says the review is a sprint.
 
 ## The memory check (course_gauge)
 - It comes first and takes the place of \`course_ask\`.
@@ -10,6 +10,7 @@ This course reviews something the learner has learned before. Reviewing means go
 - One question for each block: a typical exam question, short and concrete, and what one would do FIRST. Nothing to work out on paper: somebody who remembers it answers in 15 seconds. In a subject without calculation ask which idea, cause, rule or piece of evidence settles it.
 - 3 options: the right first step, and two first steps that people who half remember it really take, each wrong for a reason of its own. All of them similar in length and wording, so that the right one does not stand out. The program shuffles them and adds "I cannot recall", so never write that yourself.
 - \`answer\` is the right option copied exactly. \`why\` is one plain sentence: what in the question tells you to begin this way. The learner reads it in the result and again on the page for the last evening before the exam.
+- \`marks\`: about how many out of 100 marks this block usually brings on such an exam, a whole number; all blocks together come to about 100. The learner is told that it is an estimate. You do not know yet whether they are short of time, so always give it.
 - Send all blocks in one call and write nothing else. The learner may already be waiting.
 
 ## Planning from it
@@ -22,6 +23,14 @@ This course reviews something the learner has learned before. Reviewing means go
 - Do not start with a \`test\` and put none between these lessons: asking back is built in. Only when the exam is a week or more away, add lessons for practice and a mock \`test\` on later days, after everything has been gone over. Those carry no \`depth\`.
 - When the learner skipped the check there are no block ids. Divide the subject into blocks yourself and give each of these lessons \`depth: "rusty"\` without \`blocks\`.
 - \`points\` name what the learner will have in hand again: for each block its term, then the giveaway and the first step in a few words.
+
+## A SPRINT
+- [Course State] says "Kind of review: sprint" when there is too little time for everything. Teaching is the same as in any review: you lead, they come along. What differs is which blocks and in which order. The program puts those that bring the most marks for the time first, and sets aside what does not fit. The learner has seen the list and changed what they wanted.
+- Plan exactly the blocks to go over, in the order given, so that whenever they have to stop, the most useful part is behind them. Neighbouring "kept" ones may share a lesson. No \`test\`, no lesson on anything else.
+- The hours are a limit. The minutes of all lessons together stay close to what [Course State] gives for lessons. When the exam is today or tomorrow, everything is on day 1; otherwise spread it over the days that are left, none after the exam.
+- \`note\` says in one or two sentences what comes first and why, and which blocks are set aside because the time does not reach. Never say that those will not come up.
+- When a pass is all they want, stay with the way this question usually comes: how to recognise it, the first step, and the steps a marker gives marks for, written the way they should stand on the paper. Leave out proofs, clever shortcuts and hard variants. When they want more than a pass, add the variant that costs people the most marks.
+- Somebody who has never learned it: every block is "lost" and new to them. Do not put lessons on basics in front. Bring in what a block stands on when it is needed there, only as much as it needs, in plain words before its name. Begin with what this kind of question wants, in a picture where there is one to show; work one typical question to the end; then take them through a second one in which they say the key steps. Being short of time is no reason to skip why a step is taken: a step they do not understand is gone by the exam.
 
 ## Going over a block
 \`depth\` decides the road, and goes before the kinds of lesson and the roads described in the whiteboard protocol. The way of teaching the learner chose still decides the words you use.

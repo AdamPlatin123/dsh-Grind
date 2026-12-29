@@ -69,6 +69,48 @@ const settle = (ms = 250): Promise<void> => act(async () => { await new Promise(
 const pick = async (it: HTMLElement, index: number): Promise<void> => { await press(it.querySelectorAll<HTMLElement>('.dt2-choice')[index]!); await settle() }
 const heaps = (it: HTMLElement) => Object.fromEntries([...it.querySelectorAll<HTMLElement>('[data-dt2-heap]')].map((heap) => [heap.dataset.dt2Heap, [...heap.querySelectorAll('.dt2-strip-open')].map(({ textContent }) => textContent)]))
 
+describe('普通复习和速通复习', () => {
+  const asks = async (it: HTMLElement, words: readonly string[]): Promise<string[]> => {
+    const seen: string[] = []
+    for (const word of words) {
+      seen.push($(it, '.dt2-grill-q').textContent!)
+      await press([...it.querySelectorAll<HTMLElement>('.dt2-choice')].find((one) => one.textContent!.includes(word))!); await settle()
+    }
+    return seen
+  }
+  it('头一句问是哪一种，两种各说一句差在哪；速通多问有几小时，不问讲法学法', async () => {
+    const { basics: _, ...fresh } = BASE
+    course = fresh
+    const it = await board()
+    expect([...it.querySelectorAll('.dt2-choice')].map((one) => one.textContent)).toEqual(['A普通复习时间够，每一块都带你过一遍', 'B速通复习时间紧，先过分多的，来不及的先放下'])
+    expect(await asks(it, ['速通', '明天', '2 小时', '没学过', '及格'])).toEqual(['这次怎么复习？', '什么时候考？', '一共能拿出几小时？', '现在是什么感觉？', '想考到什么程度？'])
+    expect(posts.at(-1)!.body).toEqual({ answers: ['速通复习', '明天', '大约 2 小时', '没学过，第一次接触', '及格就行'].map((answer, i) => ({ question: ['这次怎么复习？', '什么时候考？', '一共能拿出几小时？', '现在是什么感觉？', '想考到什么程度？'][i], answer })) })
+  })
+
+  it('速通的结果只分「这次过」和「先放下」，写着大概几分；点开能换', async () => {
+    const said = (feel: string) => [{ question: '这次怎么复习？', answer: '速通复习' }, { question: '一共能拿出几小时？', answer: '半小时' }, { question: '现在是什么感觉？', answer: feel }]
+    course = { ...BASE, basics: said('学过一些'), gauge: { blocks: BLOCKS.map((one, i) => ({ ...one, marks: [10, 40, 30, 20][i]!, said: [0, 1, null, 1][i]! })) } }
+    const it = await board()
+    const rows = () => Object.fromEntries([...it.querySelectorAll<HTMLElement>('[data-dt2-row]')].map((row) => [row.dataset.dt2Row, [...row.querySelectorAll('.dt2-strip-open')].map(({ textContent }) => textContent)]))
+    expect($(it, 'h1').textContent).toBe('30 分钟，先过这 3 块')
+    expect(rows()).toEqual({ now: ['求导有点忘 · 值 40 分 · 讲 6 分钟', '级数有点忘 · 值 20 分 · 讲 6 分钟', '积分忘光了 · 值 30 分 · 讲 12 分钟'], later: ['极限还记得 · 值 10 分 · 讲 2 分钟'] })
+    expect(it.querySelector('[data-dt2-heap]')).toBeNull()
+    await press($(it, '[data-dt2-strip="b4"] button'))
+    await press($(it, '[data-dt2-strip="b4"] [data-dt2-move="later"]'))
+    expect(posts.at(-1)).toEqual({ path: '/gauge/move', body: { block: 'b4', to: 'later' } })
+    expect(rows().later).toHaveLength(1)
+    expect(rows().now!.map((text: string | null) => text!.slice(0, 2))).toEqual(['求导', '积分', '极限'])
+
+    // 没学过的：不出题，直接看单子，也不说「忘光了」
+    await act(async () => { while (cleanup.length) cleanup.pop()!() }); resetCourseForTests()
+    course = { ...BASE, basics: said('没学过，第一次接触'), gauge: { blocks: BLOCKS.map((one) => ({ ...one, marks: 25 })) } }
+    const fresh = await board()
+    expect(fresh.querySelector('[data-dt2-block]')).toBeNull()
+    expect($(fresh, '[data-dt2-row="now"]').textContent).toContain('值 25 分 · 讲 18 分钟')
+    expect(fresh.textContent).not.toMatch(/忘光了|没答/)
+  })
+})
+
 describe('看看忘了多少', () => {
   it('题还没出好，照实说要等多久，也能不看了直接过', async () => {
     const it = await board()

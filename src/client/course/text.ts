@@ -1,5 +1,6 @@
 /** 课程界面的文字，中英各一份。摸底的几道标准题也在这里：题目和选项就是界面上的字，答案原样交给导师。 */
 import { READING } from '../../model/course/reading.js'
+import { REVIEW_WAY, SPRINT_HOURS } from '../../model/course/sprint.js'
 import { NEVER_LEARNED } from '../../model/course/types.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { Locale } from '../../model/schema.js'
@@ -9,12 +10,13 @@ import { getLocale, useLocale } from '../text.js'
 /** 一般要多久，和过了多少秒就算比平时久。照真的等过的时间往宽了说：说两分钟等了一分半，比说一分钟等了一分半好。 */
 export interface Usual { readonly hint: string; readonly over: number }
 /** `multi`：一个人常常不止一个答案，可以选好几个。 */
-export interface BasicQuestion { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean }
+export interface BasicQuestion { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean; readonly hints?: readonly string[] }
 
 /** 读论文的三道题：为什么读、熟不熟、有多少时间。答案宿主也要认，所以字放在 `reading.ts`。 */
 const reading = (locale: Locale): BasicQuestion[] => { const { purpose, footing, room } = READING[locale]; return [purpose, footing, room].map(({ question, options }) => ({ question, options: Object.values(options) })) }
 const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
+    REVIEW_WAY.zh,
     { question: '什么时候考？', options: ['今天', '明天', '这周内', '还有一两周', '还早，先复习起来'] },
     { question: '现在是什么感觉？', options: [NEVER_LEARNED.zh.review, '学过，大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
     { question: '想考到什么程度？', options: ['及格就行', '稳稳八十分', '尽量满分', '不考试，就是想捡起来'] },
@@ -33,6 +35,7 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 }
 const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
+    REVIEW_WAY.en,
     { question: 'When is the exam?', options: ['Today', 'Tomorrow', 'This week', 'In a week or two', 'Not soon, just getting started'] },
     { question: 'How does it feel right now?', options: [NEVER_LEARNED.en.review, 'I learned it but forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
     { question: 'What result do you want?', options: ['A pass is fine', 'A safe 80%', 'As close to full marks as possible', 'No exam, I just want it back'] },
@@ -53,7 +56,7 @@ const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 const zh = {
   kinds: { short: '短时间搞懂', long: '长期自学', review: '复习备考', paper: '读懂一篇论文' } satisfies Record<CourseKind, string>,
   opening: '正在打开…',
-  kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '要考试了，时间不多', paper: '放进来，照你的情况讲明白' } satisfies Record<CourseKind, string>,
+  kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '考前带你过一遍，也能期末速通', paper: '放进来，照你的情况讲明白' } satisfies Record<CourseKind, string>,
   routeName: { short: '学习路线', long: '课程路线', review: '复习指南', paper: '这篇怎么读' } satisfies Record<CourseKind, string>,
 
   setupTitle: { short: '先问你几句，免得讲偏', long: '先摸摸底，再给你排课', review: '先看看你差在哪，再排复习', paper: '先问你几句，再定这篇怎么讲' } satisfies Record<CourseKind, string>,
@@ -151,7 +154,7 @@ const plural = (count: number, one: string, many = `${one}s`): string => `${coun
 const en: CourseCopy = {
   kinds: { short: 'Get it quickly', long: 'Study it properly', review: 'Prepare for an exam', paper: 'Read a paper' },
   opening: 'Opening…',
-  kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'The exam is close', paper: 'Add one and have it explained your way' },
+  kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'Go over it before the exam, or sprint', paper: 'Add one and have it explained your way' },
   routeName: { short: 'Your route', long: 'Course route', review: 'Review guide', paper: 'How we read it' },
 
   setupTitle: { short: 'A few questions first', long: 'Let’s see where you are, then plan', review: 'Let’s find the gaps, then plan', paper: 'A few questions first, then a plan for this paper' },
@@ -250,6 +253,12 @@ export const useCourseText = (): CourseCopy => courseText(useLocale())
 export const getCourseText = (): CourseCopy => courseText(getLocale())
 /** 开头几道标准题，用这门课自己的语言。 */
 export const basicsOf = (kind: CourseKind, locale: Locale): readonly BasicQuestion[] => (locale === 'zh' ? zhBasics : enBasics)[kind]
+/** 速通的那几句：多问一句有几小时。「还早」「不考试」用不上，去掉。讲法和学法也不问，上课时随时能换。 */
+export function sprintBasics(locale: Locale): readonly BasicQuestion[] {
+  const [way, when, feel, goal] = basicsOf('review', locale) as [BasicQuestion, BasicQuestion, BasicQuestion, BasicQuestion]
+  const short = (asked: BasicQuestion): BasicQuestion => ({ ...asked, options: asked.options.slice(0, -1) })
+  return [way, short(when), SPRINT_HOURS[locale], feel, short(goal)]
+}
 
 /** 每节填的都是分钟。总量保留余下的分钟，和周表逐节相加一致。 */
 export function lengthText(copy: CourseCopy, minutes: number): string {
