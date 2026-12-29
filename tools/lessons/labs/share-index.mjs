@@ -40,8 +40,12 @@ for (const s of body.statements) {
 const guards = new Map(), models = new Set(), drawings = new Set()
 function register(node, key, value, replace) {
   guards.set(node, [key,replace])
-  if (ts.isIdentifier(value)) drawings.add(key)
-  if (value.getText(file).includes('cue:') || value.getText(file).includes('controls:')) models.add(key)
+  // 分文件的模型可能保留为顶层常量。沿绑定认出实际定义，不能把它误算成绘图函数。
+  // 切片仍以原注册项为入口，walk 会保留这个常量和它的依赖。
+  const definition = ts.isIdentifier(value) ? declarations.get(symbol(value))?.initializer : value
+  const text = definition?.getText(file) ?? ''
+  if (text.includes('cue:') || text.includes('controls:')) models.add(key)
+  else if (ts.isIdentifier(value)) drawings.add(key)
 }
 for (const d of globals) {
   const obj = d.initializer
