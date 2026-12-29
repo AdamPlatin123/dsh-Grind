@@ -88,6 +88,16 @@ describe('认论文', () => {
     expect(table!.cuts[0]!.y + table!.cuts[0]!.h).toBeGreaterThan(0.4236)
   })
 
+  it('IEEE 的表用罗马数字编号：「TABLE II」是表 2，不是附录 I 的表 1；附录的字母照认', () => {
+    const found = (caption: string) => {
+      const pages = ARTICLE.map((one, i) => (i !== 2 ? one : page(...one.lines.map((line) => (line.runs[0]![2].startsWith('Table 1') ? { ...line, runs: [[0.08, 0.36, caption]] as PageLine['runs'] } : line)))))
+      const part = dissect(pages).parts.find(({ kind }) => kind === 'table')
+      return part && `${part.id} ${part.no}`
+    }
+    expect(['I', 'II', 'III', 'IV', 'V', 'VI', 'IX', 'XI', 'XIV'].map((no) => found(`TABLE ${no}`))).toEqual(['t1 I', 't2 II', 't3 III', 't4 IV', 't5 V', 't6 VI', 't9 IX', 't11 XI', 't14 XIV'])
+    expect(['Table A1: Data', 'Table A.II: Data', 'Table S3: Data', 'Table 2: Data'].map(found)).toEqual(['tA1 A.1', 'tA2 A.II', 'tS3 S.3', 't2 2'])
+  })
+
   it('课本和往年卷子不当成论文；学习者说是，就照样拆', () => {
     expect([PAGES, P2022].map((pages) => dissect(pages).likely)).toEqual([false, false])
     expect(dissect(PAGES)).toEqual({ likely: false, parts: [] })
