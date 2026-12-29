@@ -72,4 +72,18 @@ export const examples:Record<string,Example>={
       ['移到第一个峰，脉冲约长 0.354 μs。把失谐改成负 1 MHz，观察基态箭头的虚部。只看激发概率能分辨失谐的正负吗？','Move to the first peak at about 0.354 μs. Change detuning to −1 MHz and watch the imaginary part of the ground amplitude. Can the excitation probability alone reveal the sign?','pulse','gi',{pulse:.5/Math.SQRT2,detune:-1}],
     ],
   },
+  lightheat:{
+    setup:['12 个独立、可区分的单元各有 0 和 Δ 两个能级。热浴的约化温度 θ = kBT/Δ = 0.5。激发数 K 的理论方差约 1.25992。每单元热容除以 kB 等于这个方差除以 12θ²。',
+      'Twelve independent, distinct sites have energies 0 and Δ. The bath has θ = kBT/Δ = 0.5. Excitation count K has variance about 1.25992. Heat capacity per site in units of kB equals this variance divided by 12θ².'],
+    ask:['在 θ = 0.5 的竖线上标出每个单元的热容 C/(N kB)。','At θ = 0.5, mark the heat capacity per site C/(N kB).'],
+    lecture:[
+      ['分母是 12 乘以 0.25，也就是 3。每个单元的热容约为 0.420 kB。看上方的单元，有多少个正处在高能级？','The denominator is twelve times 0.25, or three. Heat capacity is about 0.420 kB per site. Count the sites on the upper level in this sample.',undefined,'capacity'],
+      ['只抽一次，读到的激发数是整数。单份样本相对自身平均数的方差为零，不能据此说平衡体系没有涨落。','Take one sample. The excitation count is an integer. Its variance about its own sample mean is zero. That tells us little about equilibrium fluctuations.','first','spread'],
+      ['一共 12 个位置，挑两个升到高能级，有 66 种排法。蓝线把这 66 个微观态的概率加起来。','Choose two of the twelve sites for the upper level. There are 66 patterns. The blue mark at two adds all their probabilities.','many','ways'],
+      ['重复到 512 次。金柱是频率，和蓝线比较。实测方差用所有这些激发数一起算。','Collect 512 samples. Compare the gold frequencies with the blue probabilities. The sample variance uses all these counts.','end','spread'],
+      ['把温度升到 θ = 2，激发数方差升到约 2.82。每个单元的热容却降到约 0.059 kB。现在分母大了 16 倍。','Raise θ to two. Count variance rises to about 2.82, yet capacity falls to about 0.059 kB per site. The denominator is sixteen times as large.','end','variance',{temp:2}],
+      ['再看零温极限。各单元都在低能级，能隙让微小的升温很难改变平均能量，热容趋于零。','In the zero-temperature limit all sites occupy the lower level. The gap suppresses the response of mean energy to warming, and heat capacity tends to zero.','end','capacity',{temp:0}],
+      ['拖金点或点「定位热容峰」。峰在 θ 约为 0.417 的地方。把单元数减半，看看总热容和每单元热容各怎么变。','Drag gold or select Find peak. The maximum is near θ = 0.417. Halve the number of sites and compare total capacity with capacity per site.','end','total',{temp:.5}],
+    ],
+  },
 }

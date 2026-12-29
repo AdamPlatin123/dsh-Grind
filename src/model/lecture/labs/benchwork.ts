@@ -3,5 +3,6 @@ import {netfold} from './benchwork-netfold.js'
 import {nodewalk} from './benchwork-nodewalk.js'
 import {sourceport} from './benchwork-sourceport.js'
 import {cescope} from './benchwork-cescope.js'
+import {rectcap} from './benchwork-rectcap.js'
 
-export const models:Collection={netfold,nodewalk,sourceport,cescope}
+export const models:Collection={netfold,nodewalk,sourceport,cescope,rectcap}

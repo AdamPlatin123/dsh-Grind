@@ -31,6 +31,10 @@ const examples:Record<string,string[]>={
   kmptable:['KMP 前缀表怎么求','KMP 的 next 数组','KMP prefix function'],
   lighthom:['HOM 干涉','双光子干涉','Hong–Ou–Mandel interference'],
   lightrabi:['拉比振荡','Rabi oscillation','受驱两能级跃迁'],
+  rectcap:['桥式整流','全波整流滤波','桥式整流的纹波','bridge rectifier'],
+  biotloop:['圆电流的轴上磁场','圆形线圈的磁场','毕奥萨伐尔定律','Biot–Savart law'],
+  amperepath:['安培环路定律','偏心安培环路','Ampère’s law'],
+  lightheat:['能量涨落和热容','二能级系统的热容','Schottky anomaly'],
   firstangle:['工程制图','机械制图','三视图','从左看，底孔的虚线怎么画？','第一角法怎么放俯视图','first-angle projection'],
   recoilwedge:['可动斜面','斜面能自由滑动时滑块下滑','没有摩擦时可动斜面怎么动','楔块为什么会后退','recoiling wedge'],
   spoolpull:['拉线轴','线轴悖论','spool paradox'],
@@ -82,6 +86,7 @@ it('目录各入口都指向本课原题，下一步和返回仍用正式讲稿'
         if(Object.hasOwn(dcTopics,k))expect(first?.type,k).toBe('schematic')
         else expect(first,k).toMatchObject({type:'physics',model:k})
         if(!(k in examples))continue
+        expect(seg.title.length,k).toBeLessThanOrEqual(60)
         const {steps}=TeachArgsSchema.parse({kind:seg.kind,title:seg.title,steps:seg.steps})
         expect(checkSteps({kind:'lesson',steps,onBoard:new Map(),checkTex}),k).toEqual([])
         expect(checkNumbers([],steps),k).toEqual([])

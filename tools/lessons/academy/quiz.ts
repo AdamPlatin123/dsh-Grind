@@ -49,4 +49,9 @@ export const problemSet:Problem[]=[
     ['4 V','2.6 V','1 V'],2,
     ['正峰时基极电流为 24 + 16 = 40 μA，集电极电流为 4 mA。在 1 kΩ 上降了 4 V，管子两端剩 1 V。把幅值改成 32 μA 再试，注意哪一端先削平。',
      'At the crest the base carries 40 μA and the collector 4 mA. The resistor drops 4 V, leaving 1 V across the transistor. Try a 32 μA amplitude and watch for clipping.']),
+  item('rectcap',{vp:10,hz:50,drop:.7,rl:1,c:47},
+    ['交流输入到达 −10 V 的负峰。图中每只导通的二极管压降按 0.7 V 算，负载上端相对下端的电压是多少？','At the −10 V input peak, each conducting diode drops 0.7 V. What is the load voltage, top relative to bottom?'],
+    ['−8.6 V','8.6 V','9.3 V'],1,
+    ['负半周换另一对二极管导通，电流仍从上向下流过负载。两只管子各分走 0.7 V，10 − 2 × 0.7 = 8.6 V。把游标移回过零处，看看这时谁在供电。',
+     'The other pair conducts on the negative half-cycle, keeping load current downward. Subtract both drops to get 10 − 2 × 0.7 = 8.6 V. Move back to a zero crossing to see what supplies the load then.']),
 ]

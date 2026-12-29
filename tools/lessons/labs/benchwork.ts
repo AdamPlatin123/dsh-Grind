@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['电路、模电与数电','Circuit analysis, analog and digital electronics']
 export const examples:Record<string,Example>={
+  rectcap:{
+    setup:['理想正弦源峰值 10 V、频率 50 Hz。桥式整流，每管正向压降 0.7 V。1 kΩ 负载与 47 µF 电容并联，已达周期稳态。','A 50 Hz ideal sine source peaks at 10 V. Each bridge diode drops 0.7 V. A 1 kΩ resistor and 47 µF capacitor in parallel are in periodic steady state.'],
+    ask:['输入到负峰时，负载上端相对下端是多少伏？','At the negative input peak, what is the load voltage from the bottom to the top?'],
+    lecture:[
+      ['输入为负 10 伏。右边电位高，电流从第三只管进，穿过负载，从第四只管回去。两只管共降 1.4 伏，输出仍是正 8.6 伏。','At minus 10 volts the right side is higher. Current enters through D3, goes down the load and returns through D4. The two drops total 1.4 volts, leaving positive 8.6 volts.','negative','v'],
+      ['再看正峰。换成第一和第二只管导通，负载电流仍然向下。一个交流周期内，输出两次达到峰值。','At the positive peak D1 and D2 conduct instead. Load current still flows down. There are two output peaks per input cycle.','peak','route'],
+      ['峰顶刚过，流入电容的读数变成负值。电容开始往外送电流，桥也还有电流。现在两边各提供大约 4.3 毫安。','Just beyond the peak the current into the capacitor turns negative. The capacitor is supplying current while the bridge is still on. Each supplies about 4.3 milliamps.','share','ic'],
+      ['到约 5.185 毫秒，桥电流才降到零。这时电容电压约为 8.58 伏，接下来由电容单独带负载。','Only at about 5.185 milliseconds does bridge current reach zero. The capacitor then holds about 8.58 volts and takes over the entire load.','release','ib'],
+      ['输入过零，整流桥不供电，电阻上仍有约 7.75 伏。对照虚线，拔掉电容这里就会落到零。','At the zero crossing the bridge supplies nothing. The load still has about 7.75 volts. Follow the dashed curve to see where it would fall without the capacitor.','zero','v'],
+      ['找一个谷底。整流电压追上电容电压，两只管重新接通。最低约 7.22 伏，与峰顶相差约 1.38 伏。这就是峰峰纹波。','Find a trough. The rectified source catches up with the capacitor and two diodes turn on. About 7.22 volts at the minimum leaves a 1.38-volt gap to the peak. That gap is peak-to-peak ripple.','charge','ripple'],
+      ['把电容移除，再停在输入过零处。没有储能支路接力，负载电压降到零，整条实线和虚线重合。','Remove the capacitor and stop again at the input crossing. With no stored charge the load drops to zero. The solid and dashed traces coincide.','zero','v',{c:0}],
+      ['换成 100 微法。峰值保持不变，谷底却升到约 7.88 伏。纹波缩到约 0.72 伏，充电时的桥电流也增大了。','Use 100 microfarads. The peak stays fixed but the trough rises to about 7.88 volts. Ripple shrinks to about 0.72 volts, with a larger bridge current as charging resumes.','charge','ripple',{c:100}],
+    ],
+  },
   cescope:{
     setup:['NPN 发射极接地，电源 5 V，集电极电阻 1 kΩ，β 为 100，饱和时 VCE 取 0.2 V。基极在 24 µA 偏置上叠加 1 kHz、幅值 32 µA 的正弦，电流最低为零。','An NPN has a grounded emitter, 5 V supply, a 1 kΩ collector resistor, β of 100 and a 0.2 V saturation floor. Add a 1 kHz sine of amplitude 32 µA to a 24 µA base bias. Clip the drive at zero.'],
     ask:['看上轨的正峰。在同一时刻，下轨的集电极对地电压是多少？','At the crest of the upper trace, where is the collector voltage on the lower trace?'],
