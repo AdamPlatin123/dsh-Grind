@@ -41,6 +41,13 @@ const Ink = memo(function Ink({ blocks, asides, player }: { readonly blocks: rea
   })
 })
 
+/** 一个字在整块板书里的位置。`offsetTop` 是从最近一层定了位的算起的，那可能只是它自己那一行。 */
+function placeIn(root: HTMLElement, el: HTMLElement): { readonly x: number; readonly y: number } {
+  let [x, y] = [0, 0]
+  for (let at: Element | null = el; at instanceof HTMLElement && at !== root; at = at.offsetParent) [x, y] = [x + at.offsetLeft, y + at.offsetTop]
+  return { x, y }
+}
+
 export interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
 /** 被标记的字在卡片里的位置，换行时每行一个框。 */
@@ -136,7 +143,10 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
       if (tip) tip.style.clipPath = part < 1 ? `inset(-8px ${((1 - part) * 100).toFixed(1)}% -8px -4px)` : ''
       if (pen.current) {
         pen.current.style.display = tip ? 'block' : 'none'
-        if (tip) pen.current.style.transform = `translate(${tip.offsetLeft + tip.offsetWidth * part}px, ${tip.offsetTop + tip.offsetHeight - 20}px)`
+        if (tip) {
+          const { x, y } = placeIn(el, tip)
+          pen.current.style.transform = `translate(${x + tip.offsetWidth * part}px, ${y + tip.offsetHeight - 20}px)`
+        }
       }
     }
     draw()
