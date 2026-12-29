@@ -1,5 +1,7 @@
 import { Conditions, none, type Binding } from './bind-core.js'
 import { differential, smallSignal } from './bind-small.js'
+import { buoyancy } from './bind-buoyancy.js'
+import { motion, projectile, spring } from './bind-mechanics.js'
 import { grounded } from './bind-bjt.js'
 import { amplifier } from './bind-amplifier.js'
 import { diodeLoad, rectifier } from './bind-diode.js'
@@ -20,6 +22,10 @@ export function bindVisual(model: string, text: string): Binding {
     case 'diodeload': return diodeLoad(new Conditions(text))
     case 'rectcap':
     case 'halfrect': return rectifier(new Conditions(text), model === 'halfrect')
+    case 'motion': return motion(new Conditions(text))
+    case 'projectile': return projectile(new Conditions(text))
+    case 'spring': return spring(new Conditions(text))
+    case 'buoyancy': return buoyancy(new Conditions(text))
     default: return none()
   }
 }

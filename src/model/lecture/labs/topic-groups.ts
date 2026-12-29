@@ -29,7 +29,7 @@ export const branches = {
     devices: 'doping pnfield mostube bjtload logiccmos bjtguide',
     foundry: 'lithography chipvia wirelag clockslack',
     electrical: 'slipmotor threephase neutralwire rotatingfield',
-    electronics: 'opamp diodeload cmosgate rcswitch acphasor netfold nodewalk sourceport cescope rectcap halfrect invamp kmap gatehazard shiftchain ripplecount',
+    electronics: 'opamp diodeload cmosgate rcswitch acphasor netfold nodewalk sourceport cescope rectcap halfrect invamp signalguide kmap gatehazard shiftchain ripplecount',
     cad: 'sketchlock holeoffset boredepth firstangle sectioncut explodedfit',
     power: 'gridbalance powerangle inertiaresponse',
     embedded: 'gpio pwm irq',

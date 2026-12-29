@@ -2,6 +2,29 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['模拟电路','Analog circuits']
 export const examples:Record<string,Example>={
+  signalguide:{
+    p:{mode:0},
+    lecture:[
+      ['先找二极管符号的横杠，它在阴极 K 一侧。现在 A 电位更高，沿伏安曲线向右走，正向电流迅速增加。',
+        'Find the bar at cathode K. Anode A is higher. Moving right on the I–V curve sends the forward current up steeply.','positive','state'],
+      ['对调电源两端。现在 A 比 K 低。击穿前，只有很小的反向漏电流。图中放大了这段，方便观察。',
+        'Reverse the supply. A is now below K. Before breakdown only a tiny leakage flows. This branch is exaggerated so you can see it.','negative','route'],
+      ['换成正弦源和理想二极管。沿竖虚线一起读上下两条波形。正半周导通，负载电压跟随输入。',
+        'Use a sine source and an ideal diode. Read both traces at the dashed cursor. On the positive lobe the load tracks the input.','positive','state',{mode:1}],
+      ['到负半周，单管截止，输出停在零线。要让负半周也有电流向下流过电阻，应当怎么改接？',
+        'On the negative lobe the diode blocks. The output stays at zero. How could we keep current flowing down the load on this lobe?','negative','route'],
+      ['仍看负半周。桥的右端 B 电位较高，电流经 D₃ 进入负载，再经 D₄ 回到左端。现在输出向上。',
+        'Stay on the negative lobe. Terminal B on the right is higher. Current flows through D₃, the load and D₄ to A. The output is positive.','negative','route',{mode:5}],
+      ['回到正半周，导通的换成 D₁ 和 D₂，负载电流的方向没换。桥的两个半周都能供电。',
+        'On the positive lobe D₁ and D₂ conduct instead. Current still flows down through the load. Both halves deliver power.','positive','route'],
+      ['再看反相运放。信号经 Rin 送到负端，正端接地。正输入时，电流经过 Rf 流向负的输出。波形只比较相位。',
+        'On the inverting stage Rin feeds the − node and + is grounded. Positive input sends current through Rf toward a negative output. Compare phase only.','positive','rule',{mode:2}],
+      ['信号改接正端，分压支路接回负端。这次输入为正，输出也为正。两张接线图的反馈都回到负端。',
+        'Feed + directly and connect the divider to −. Now the output is positive too. Both circuits return feedback to the − input.','positive','rule',{mode:4}],
+      ['把反馈路径单独展开。固定输入，把输出向上推。返回的量增大，减去它后误差减小。试着再向下推一次。',
+        'Unfold the feedback path. Hold the input fixed and nudge the output up. More is subtracted, so the error falls. Now try a downward nudge.','positive','route',{mode:3}],
+    ],
+  },
   halfrect:{
     p:{vp:1.4,drop:.7,rl:1,hz:50},
     setup:['正弦源峰值 1.4 V，频率 50 Hz。一只二极管正向串接 1 kΩ 电阻，无滤波。导通时管压降固定为 0.7 V。',

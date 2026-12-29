@@ -65,7 +65,7 @@ export function invScale(p:Params){
 }
 export const invamp=lab({
   title:['反相比例放大器','Inverting amplifier'],
-  cue:/(?:^|[^非])反相(?:输入|比例|运算|比例运算)?(?:运放|放大|运算器)|(?:运放|运算放大器).{0,8}(?:反相接法|反相比例|反相增益)|(?:^|[^a-z-])inverting (?:amplifier|op[ -]?amp|gain stage)|op[ -]?amp.{0,12}inverting (?:stage|gain)/i,
+  cue:/(?:^|[^非])反相(?:(?:输入|比例|运算|比例运算)?(?:运放|放大|运算器)|比例(?:运算)?电路)|(?:运放|运算放大器).{0,8}(?:反相接法|反相比例|反相增益)|(?:^|[^a-z-])(?<!non )inverting (?:amplifier|op[ -]?amp|gain stage)|op[ -]?amp.{0,12}inverting (?:stage|gain)/i,
   why:['反相端接近零伏，电流流向哪里？','Where does the current go at virtual ground?'],
   controls:[
     {...domain(ctl('vin','输入终值','Final input',-5,5,1,.1,'V'),-100,100),

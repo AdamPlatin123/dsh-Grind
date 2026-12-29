@@ -6,7 +6,6 @@ import {Txt} from './p18-ink.js'
 
 export const val=(n:number)=>digits(n,5).replaceAll('-','−')
 export const volts=(n:number)=>val(n)+' V'
-export const signed=(n:number)=>n>0?'＋':n<0?'−':'0'
 type XY={x:number;y:number}
 
 /** A schematic diode points from anode to cathode. The bar stays on the
@@ -60,7 +59,7 @@ export function SeriesCircuit({on,zh,bias=0,dc=false,drop,rl,edit=false,hide=fal
   const load=rl?'R = '+val(rl)+' kΩ':'R'
   const threshold=drop===undefined?(dc?'D':zh?'理想 D':'Ideal D'):'Vγ = '+volts(drop)
   const ref=dc?bias:1
-  return <g data-wiring={dc?'diode':'half'} data-current={hide?'hidden':run?'forward':'none'}>
+  return <g data-wiring={dc?'diode':'half'} data-current={hide?'hidden':run?'forward':dc&&bias<0?'leakage':'none'}>
     <Wire d={`M${x} ${y-21}V${a}H${k}V${b}H${x}V${y+21}`} tone={c} width={run?3:2.35}/>
     <Txt x={d} y={16} w={147} text={threshold} c={drop!==undefined?warm:navy} size={17} bold id="threshold"/>
     <Diode x={d} y={a} r={15} id="diode" name={zh?'阳极 A 到阴极 K':'Anode A to cathode K'} c={c}/>
@@ -68,8 +67,8 @@ export function SeriesCircuit({on,zh,bias=0,dc=false,drop,rl,edit=false,hide=fal
     <Txt x={d+26} y={a+24} w={28} c={muted} text="K" size={16}/>
     {dc?<g {...spot('supply',zh?'可换向直流电源':'Reversible DC supply')}>
       <circle cx={x} cy={y} r={21} fill={sky} stroke={blue} strokeWidth={2.3}/>
-      <Txt x={x} y={y-2} w={22} text={signed(ref)} c={blue} size={17} bold/>
-      <Txt x={x} y={y+15} w={22} text={signed(-ref)} c={blue} size={17} bold/>
+      {ref?<Wire d={`M${x-5} ${y-9}h10M${x-5} ${y+9}h10M${x} ${y-9*ref-5}v10`} tone={blue} width={2.3}/>:
+        <Txt x={x} y={y+5} w={21} text="0" c={blue} size={16}/>}
     </g>:<>
       <ACSource x={x} y={y}/>
       <Txt x={x-23} y={y-24} w={21} text="+" c={blue} bold/>
@@ -92,9 +91,12 @@ export function SeriesCircuit({on,zh,bias=0,dc=false,drop,rl,edit=false,hide=fal
       <Current x={k} y={56} dx={0} dy={24} c={teal} sign={1}/>
       <Current x={153} y={b} dx={-38} c={teal} sign={1}/>
     </g>}
+    {dc&&bias<0&&<g {...spot('reverse-leakage',zh?'微小的反向漏电流':'Small reverse leakage')}>
+      <Arrow x1={142} y1={b} x2={172} y2={b} width={1.7} color={warm} dashed/>
+    </g>}
     {edit&&drop!==undefined&&<>
-      <Grip x={d+31} y={a} vertical c={warm}/>
-      <Drag cx={d} cy={a} r={29} control="drop" fixed value={(_,v)=>drop+(a-v)*span/92}
+      <Grip x={d+45} y={a} vertical c={warm}/>
+      <Drag cx={d+19} cy={a} r={30} control="drop" fixed value={(_,v)=>drop+(a-v)*span/92}
         label={zh?'上下拖动调整导通压降':'Drag vertically to set the forward drop'}/>
     </>}
   </g>
@@ -108,7 +110,7 @@ function Ohms({x,y,name,n,edit,zh}:XY&{name:'rf'|'rin'|'rg';n:number|undefined;e
     <R x={x} y={y} id={name} name={label} w={name==='rf'?64:49}>
       {edit&&<Grip x={0} y={0}/>}
     </R>
-    <Txt x={x} y={y+(name==='rf'?-19:32)} w={name==='rf'?175:137} text={label} c={navy} size={17} bold/>
+    <Txt x={x} y={y+(name==='rin'?32:-19)} w={name==='rf'?175:137} text={label} c={navy} size={17} bold/>
     {edit&&<Drag cx={x} cy={y} r={22} fixed control={name} at="keep" label={(zh?'左右调节 ':'Adjust ')+word}
       value={px=>value*Math.pow(2,(px-x)/44)}/>}
   </>

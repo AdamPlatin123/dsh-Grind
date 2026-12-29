@@ -1,6 +1,6 @@
+import {guideTime} from '../../../model/lecture/labs/signalguide-guide.js'
 import {sine,type halfCycle} from '../../../model/lecture/labs/signalguide-half.js'
-import {clamp} from '../../../model/lecture/labs/lab-kit.js'
-import {blue,Drag,faint,Guide,muted,paper,Pin,spot,teal,useMark,waitingForMark,warm} from './paper.js'
+import {blue,Drag,faint,Guide,muted,Pin,spot,teal,useMark,waitingForMark,warm} from './paper.js'
 import {Prediction,axes,navy,type Layout} from './devices-paper.js'
 import {tracePoints} from './benchwork-traces.js'
 import {Txt} from './p18-ink.js'
@@ -20,8 +20,8 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   const m=useMark(),hide=waitingForMark(m)
   const rectifier=kind==='half'||kind==='bridge'
   const left=compact?89:404,right=compact?378:617
-  const y1=compact?260:100,y2=compact?(rectifier?343:330):(rectifier?218:207)
-  const amp=compact?(rectifier?36:31):(rectifier?57:46)
+  const y1=compact?(rectifier?260:257):(rectifier?100:96),y2=compact?(rectifier?343:318):(rectifier?218:199)
+  const amp=compact?(rectifier?36:25):(rectifier?57:40)
   const axis=axes({...box,left,right,top:y2-amp,bottom:y2},0,6,0,rail)
   const {X,Y}=axis,Yi=(v:number)=>Y(v)+y1-y2
   const knots=[0,1.5,3,4.5,6,...(b?[b.on,b.off]:[])]
@@ -37,7 +37,7 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   const wt=compact?5:6
   const begin=b?.on??0,end=b?.off??(kind==='half'?3:6)
   const title=zh?'横拖游标，两条曲线同时读数':'Drag to read both signals together'
-  const moment=(v:number)=>b?v:clamp((v-.75)/.75,0,6)
+  const moment=(v:number)=>b?v:guideTime(v)
   const phase=(x:number)=>{
     const p=axis.value(x),stick=knots.find(k=>Math.abs(X(k)-x)<wt)
     return moment(stick??p)
@@ -96,7 +96,6 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
     </>}
     {b&&m&&<g>
       <Txt x={left-3} y={Y(rail)-5} text={volts(rail)} w={80} c={muted} size={14} align="start"/>
-      <Txt x={left-4} y={y2+17} text="0" w={18} c={muted} size={14} align="end"/>
       <Prediction axis={axis} x={X(1.5)} value={b.peak}/>
     </g>}
   </g>

@@ -14,7 +14,6 @@ export function normalise(text: string): string {
     .replace(/[{}]/g, '').replace(/([a-zA-Zρβθ])\s*_\s*/g, '$1')
     .replace(/\^?\\circ\b/g, '°').replace(/(?<=\d)\s*[×x*·]\s*10\s*\^\s*([+-]?\d+)/g, 'e$1')
     .replace(/(?<![\d.])10\s*\^\s*([+-]?\d+)/g, '1e$1')
-    .replace(/(?<![a-zA-Z])([kKMGmnpμu]) +(?=Ω|[AVF]\b|Hz\b)/g, '$1')
     .replace(/(?<=\d),(?=\d{3}(?:[.,]|\s*[a-zA-ZΩμ]))/g, '')
     .replace(/[^\S\n]+/g, ' ')
 }
@@ -33,9 +32,9 @@ const targets: Record<string, Scale> = {
 // Longer units have priority, e.g. m/s² over m/s over m. Don't consume a
 // prefix of a different unit or a word ("A" in "A gain of", "g" in "gain").
 const scales: [RegExp, Scale][] = [
-  [/^(?:kg\s*\/\s*m\^?3|kg\s*[·× ]\s*m\^?-3|千克每立方米|公斤每立方米)/, ['kg/m³', 0]],
-  [/^(?:g\s*\/\s*(?:cm\^?3|mL)|g\s*[·× ]\s*cm\^?-3|克每立方厘米)/, ['kg/m³', 3]],
-  [/^(?:m\s*\/\s*s\^?2|m\s*[·× ]\s*s\^?-2|m\s*\/\s*s\s*\/\s*s|N\s*\/\s*kg|米每(?:二次方秒|秒平方|秒每秒)|牛(?:顿)?每千克)/, ['m/s²', 0]],
+  [/^(?:kg\s*\/\s*m\^?3|kg\s*[·× ]\s*m\^?-3|千克(?:每|\/)立方米|公斤每立方米)/, ['kg/m³', 0]],
+  [/^(?:g\s*\/\s*(?:cm\^?3|mL)|g\s*[·× ]\s*cm\^?-3|克(?:每|\/)立方厘米)/, ['kg/m³', 3]],
+  [/^(?:m\s*\/\s*s\^?2|m\s*[·× ]\s*s\^?-2|m\s*\/\s*s\s*\/\s*s|N\s*\/\s*kg|米每(?:二次方秒|秒平方|秒每秒)|米\/秒\^?2|牛(?:顿)?每千克)/, ['m/s²', 0]],
   [/^(?:m\s*\/\s*s|m\s*[·× ]\s*s\^?-1|米每秒)/, ['m/s', 0]],
   [/^(?:km\s*\/\s*h|kph|千米每小时|公里每小时)/, ['m/s', 0, 1 / 3.6]],
   [/^(?:N\s*\/\s*m|N\s*[·× ]\s*m\^?-1|牛(?:顿)?每米)/, ['N/m', 0]],
@@ -47,16 +46,16 @@ const scales: [RegExp, Scale][] = [
   [/^(?:mm|毫米)/, ['m', -3]], [/^(?:cm|厘米)/, ['m', -2]], [/^(?:m|米|met(?:re|er)s?)/, ['m', 0]],
   [/^(?:°C|摄氏度)/, ['°C', 0]], [/^(?:°|deg(?:rees?)?|度)/i, ['°', 0]],
   [/^rad(?:ians?)?/, ['°', 0, 180 / Math.PI]],
-  [/^(?:[uμ]V|微伏)/, ['V', -6]], [/^(?:m[Vv]|毫伏)/, ['V', -3]],
+  [/^(?:[uμ] *V|微伏)/, ['V', -6]], [/^(?:m *[Vv]|毫伏)/, ['V', -3]],
   [/^(?:[Vv]|伏(?:特)?|volts?)/, ['V', 0]],
-  [/^(?:p[Aa]|皮安)/, ['A', -12]], [/^(?:n[Aa]|纳安)/, ['A', -9]],
-  [/^(?:[uμ][Aa]|微安)/, ['A', -6]], [/^(?:m[Aa]|毫安)/, ['A', -3]],
+  [/^(?:p *[Aa]|皮安)/, ['A', -12]], [/^(?:n *[Aa]|纳安)/, ['A', -9]],
+  [/^(?:[uμ] *[Aa]|微安)/, ['A', -6]], [/^(?:m *[Aa]|毫安)/, ['A', -3]],
   [/^(?:A|安(?:培)?|amps?|amperes?)/, ['A', 0]],
   [/^(?:M\s*(?:Ω|ohms?)|兆欧(?:姆)?)/, ['Ω', 6]],
   [/^(?:[kK]\s*(?:Ω|[Oo]hms?|欧(?:姆)?)|千欧(?:姆)?)/, ['Ω', 3]],
   [/^(?:Ω|[Oo]hms?|欧(?:姆)?)/, ['Ω', 0]],
-  [/^(?:mF|毫法)/, ['F', -3]], [/^(?:[uμ][Ff]|微法)/, ['F', -6]],
-  [/^(?:nF|纳法)/, ['F', -9]], [/^(?:pF|皮法)/, ['F', -12]], [/^(?:F|法拉)/, ['F', 0]],
+  [/^(?:mF|毫法)/, ['F', -3]], [/^(?:[uμ] *[Ff]|微法)/, ['F', -6]],
+  [/^(?:n *F|纳法)/, ['F', -9]], [/^(?:p *F|皮法)/, ['F', -12]], [/^(?:F|法拉)/, ['F', 0]],
   [/^(?:MHz|兆赫)/, ['Hz', 6]], [/^(?:khz|千赫(?:兹)?)/i, ['Hz', 3]],
   [/^(?:Hz|赫兹|赫)/i, ['Hz', 0]], [/^(?:K|开尔文)/, ['K', 0]],
   [/^(?:[k]|%|dB|s|ms|秒|N|J|W|Pa|mΩ|MA|MV|kV|°F)/, ['?', 0]],
@@ -109,12 +108,16 @@ export class Quantity {
 
 export function quantities(text: string): Quantity[] {
   const values: Quantity[] = []
+  let covered = 0
   for (const m of text.matchAll(/(?<![\d.])(?:[±+-] *)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/g)) {
-    const left = text.slice(Math.max(0, m.index - 72), m.index).trimEnd()
-    const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 72).trimStart()
+    if (m.index < covered) continue
+    const left = text.slice(Math.max(0, m.index - 72), m.index).split('\n').at(-1)!.trimEnd()
+    const end = m.index + m[0].length, raw = text.slice(end, end + 72).split('\n', 1)[0]!
+    const tail = raw.trimStart()
     // Skip subscripts, e.g. the 0 in v0=… and the 2 in m/s².
     if (/(?:[a-zA-Zρβθπ]|\^)$/.test(left) && /^(?:=|≈|\(|\/|∥|\^)/.test(tail)) continue
     const [unit, scale] = readUnit(tail)
+    covered = end + raw.length - tail.length + unit.length
     values.push(new Quantity(left, tail.slice(unit.length).trimStart(), m[0].replaceAll(' ', ''), unit, scale))
   }
   return values
