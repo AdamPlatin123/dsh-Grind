@@ -26,14 +26,14 @@ function explain(p:Params,t:number,zh:boolean){
   if(!p.load&&!p.idle)return zh?'这里空载且忽略损耗，无需转矩，转速达到同步值。实际空载要克服损耗，仍需少量转差。':
     'At zero load with no losses, no torque is needed. A real motor still needs some slip to cover losses.'
   return zh?`磁场转速由频率和极对数决定，保持 ${sync} r/min。转差率 ${slip}%，转子每分钟比磁场少转 ${delta} 圈。`:
-    `Frequency and pole pairs fix the field at ${sync} r/min. A slip of ${slip}% costs the rotor ${delta} turns per minute.`
+    `Frequency and pole pairs fix the field at ${sync} r/min. At ${slip}% slip, the rotor makes ${delta} fewer turns per minute.`
 }
 
 export const slipmotor=lab({
   title:['异步电机负载与转差','Induction motor load and slip'],
-  cue:/异步(?:电动)?机|感应电动机|异步电机|转差率|(?:电机|转子|负载).{0,15}(?:转差|同步转速)|(?:induction|asynchronous) motors?|motor slip|slip (?:speed|ratio)|synchronous (?:field )?speed/i,
+  cue:/异步(?:电动?)?机|感应电(?:动)?机|转差率|同步转速.{0,12}转差|(?:电机|转子|负载).{0,15}(?:转差|同步转速)|(?:induction|asynchronous) motors?|motor slip|slip (?:speed|ratio)|synchronous (?:field )?speed/i,
   why:['轴上加了负载，磁场也会跟着转子一起慢下来吗？','Does a heavier shaft load slow down the rotating field?'],
-  controls:[ctl('load','负载转矩占额定值','Load torque, % rated',0,100,50,1,'%'),
+  controls:[ctl('load','负载转矩占额定值','Load torque',0,100,50,1,'%'),
     ctl('hz','供电频率','Supply frequency',25,75,50,1,'Hz'),ctl('pairs','极对数 p','Pole pairs',1,4,2,1,'',true),
     ctl('rated','额定转差率','Rated slip',1,5,4,.1,'%'),ctl('idle','空载转差率','No-load slip',0,.8,0,.1,'%')],
   duration:motorEnd,speed:.02,compare:['load',50,100],
@@ -59,5 +59,5 @@ export const slipmotor=lab({
     tex`\theta_m=\frac{\theta_e}{p},\qquad \Delta\theta_m=s\,\theta_m`],
   forecast:{at:'turn',direct:true,label:'转子稳态转速',en:'Steady rotor speed',unit:'r/min',
     scale:speedScale,read:(p,t)=>motorAt(p,t).rpm,explain},
-  source:'University of Utah ECE 5670 Lab 8, Induction Motor Control (p. 2) · ECE 3600, Induction Motors (p. 3)',
+  source:'University of Utah ECE 5670/6670 Lab 8, Torque Curves of Induction Motors (p. 2) · ECE 3600, Induction Motors (p. 3)',
 })

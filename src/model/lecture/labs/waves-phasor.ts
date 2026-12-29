@@ -48,7 +48,7 @@ function compareNow(p:Params,t:number,zh:boolean){
 
 export const acphasor=lab({
   title:['交流串联相量与有效值','Series AC phasors and RMS voltage'],
-  cue:/交流(?:电路|电压)?(?:串联|电)?(?:相量|有效值)|(?:串联|RLC|正弦).{0,8}(?:相量|有效值|电压表读数)|相量(?:图|合成|叠加|与波形|与瞬时值)|(?:峰值|瞬时值).{0,6}有效值|(?:交流|正弦).{0,5}峰值|\bphasors?\b|(?:series|AC|sinusoidal).{0,12}RMS|RMS (?:value|voltage|current)|peak.{0,8}RMS/i,
+  cue:/交流(?:电路|电压)?(?:串联|电)?(?:相量|有效值)|(?:串联|RLC|正弦).{0,8}(?:相量|有效值|电压表读数)|相量(?:图|合成|叠加|与波形|与瞬时值)|(?:峰值|瞬时值).{0,6}有效值|有效值.{0,6}(?:峰值|瞬时值)|(?:交流|正弦).{0,5}峰值|\bphasors?\b|(?:series|AC|sinusoidal).{0,12}RMS|RMS (?:value|voltage|current)|peak.{0,8}RMS|RMS.{0,8}peak/i,
   why:['三个串联元件的电压表读数能直接相加吗？','Can we add the three AC voltmeter readings?'],
   controls:[{...ctl('xc','容抗 XC','Capacitive reactance',0,100,20,1,'Ω'),crossing:p=>p.xl!},
     {...ctl('xl','感抗 XL','Inductive reactance',0,100,60,1,'Ω'),crossing:p=>p.xc!},

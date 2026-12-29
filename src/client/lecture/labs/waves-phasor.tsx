@@ -81,7 +81,7 @@ function Table({scene:v,a,marked}:{scene:SceneProps;a:Frame;marked:boolean}){
         <Txt x={compact?272:x} y={compact?top:top+row} w={compact?74:103} text={value(rms[i]!)} c={c} bold={i===4}/>
         <Txt x={compact?355:x} y={compact?top:top+2*row} w={compact?82:103} text={value(values[i]!)} c={c} bold={selected||i===4}/>
         {i<4&&<Tap x={compact?296:x} y={compact?top-6:top+row-6} w={compact?201:103} h={compact?31:row*3-2}
-          control="probe" value={i} at="keep" label={(zh?'对照波形 · ':'Compare wave · ')+quantities[i]!}/>}
+          control="probe" value={i} at="keep" label={(zh?'对照波形 · ':'Compare wave · ')+quantities[i]!+(selected?(zh?' 已选':' selected'):'')}/>}
       </g>
     })}
   </g>

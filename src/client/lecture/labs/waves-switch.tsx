@@ -25,7 +25,7 @@ function Switch({p,t,zh,compact,trying}:SceneProps){
       <path d="M46 127H206V98M206 83V63H169" stroke={print}/>
       <circle cx={46} cy={127} r={3.4} fill={print}/>
       <g {...spot('switch',zh?'单刀双掷开关':'Two-way switch')}>
-        {trying&&<circle cx={151} cy={63} r={29} fill={ochre} fillOpacity={.08} stroke={ochre} strokeDasharray="3 6" strokeWidth={1.2}/>}
+        {trying&&!b&&<circle cx={151} cy={63} r={29} fill={ochre} fillOpacity={.08} stroke={ochre} strokeDasharray="3 6" strokeWidth={1.2}/>}
         <path d={b?'M169 63L133 94':'M169 63L133 32'} stroke={ochre} strokeWidth={4.4}/>
         {[[133,32],[133,94],[169,63]].map(([x,y],j)=><circle key={j} cx={x} cy={y} r={4.4}
           stroke={print} fill={j===Number(b)||j===2?ochre:paper}/>)}
@@ -46,7 +46,13 @@ function Switch({p,t,zh,compact,trying}:SceneProps){
     <Txt x={219} y={77} w={18} text="+" c={blue} bold/>
     <Txt x={222} y={119} w={18} text="−" c={blue} bold/>
     {current!==0&&<Arrow x1={current>0?176:205} x2={current>0?205:176} y1={52} y2={52} color={warm} width={2.7}/>}
-    <Tap x={151} y={63} w={66} h={76} control="cut" value={t} label={cut} at="keep"/>
+    {/* 已接 B 时不再用当前时间改写旧换路点。另开一轮才把电容复位，留足 4 s 手动拨闸。 */}
+    {trying&&b&&<>
+      <Txt x={82} y={58} w={75} text={zh?'再充电':'Recharge'} c={ochre} size={15} bold/>
+      <path d={zh?'M59 61H105':'M51 61H113'} stroke={ochre} strokeWidth={1.6}/>
+    </>}
+    {!hide&&(!b||trying)&&<Tap x={b?82:151} y={b?53:63} w={b?79:62} h={b?29:68} control="cut"
+      value={b?scopeEnd:t} label={b?(zh?'再充电，重新从零开始':'Recharge from zero in a new run'):cut} at={b?'start':'keep'}/>}
   </g>
 }
 
@@ -83,7 +89,7 @@ export function RCSwitch(props:SceneProps){
     <Txt x={info} y={readings[2]!} w={w} text={(zh?'电流 ':'Current ')+(hide?'? mA':unit(a.current,'mA'))} size={20} c={warm} bold id="i" word={iword}/>
     <Txt x={info} y={readings[3]!} w={w} text={hide?(zh?'初始未充电':'Initially empty'):transition} c={muted} size={16}/>
     <Txt x={info} y={readings[4]!} w={w} text={hide?(zh?'A 充电 → B 放电':'A charge → B discharge'):
-      (cut?digits(a.before)+' → ':'')+unit(a.right,'mA',3)} c={hide?ink:warm} bold id="right" word={transition}/>
+      (cut?digits(a.before,4)+' → ':'')+unit(a.right,'mA')} c={hide?ink:warm} bold id="right" word={transition}/>
     <Txt x={(x+right)/2} y={y-2} w={right-x} c={ochre} bold
       text={onSwitch+'  '+unit(cut,'s',5)} id="switch-time"/>
     {seq(5).map(i=><g key={i}>

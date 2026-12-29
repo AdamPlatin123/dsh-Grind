@@ -71,7 +71,7 @@ export const cmosgate=lab({
   fields:[['output','输出电压','Output','V',5],['vin','输入电压','Input','V',5],
     ['current','电源电流','Supply current','mA',6],['pmos','pMOS','pMOS'],['nmos','nMOS','nMOS'],
     ['vm','翻转点 VM','Trip point VM','V',5],['logic','阶跃近似','Step model']],
-  inline:['output','vin','current','pmos','nmos'],
+  inline:['output','vin','current','pmos','nmos','vm','logic'],
   data:(p,t,zh)=>{
     const a=inverter(p,t)
     return [a.output,a.vin,a.current,regionName(a.pmos,zh),regionName(a.nmos,zh),a.vm,a.logic==='trip'?(zh?'临界':'At VM'):a.logic]
