@@ -16,7 +16,7 @@ export const quiz = (id: string) => ({ lesson: id, questions: [
 ] })
 export const TEACH = { kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], covers: [1], last: true }
 
-export async function start(kind = 'review', dir?: string, topic = '极限和导数') {
+export async function start(kind = 'long', dir?: string, topic = '极限和导数') {
   const it = await boot(dir === undefined ? {} : { dir })
   const a = await it.agent('a')
   const post = async (path: string, body: Record<string, unknown> = {}) => {

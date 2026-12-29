@@ -1,10 +1,12 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
 import { decideBook } from './book-script.mjs'
+import { decideCircuit } from './circuit-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, CLASSROOM, FIX, LAB, LESSON } from './lecture-script.mjs'
 import { decideHand } from './hand-script.mjs'
 import { decideOften } from './often-script.mjs'
 import { decidePaper } from './paper-script.mjs'
+import { decideReview } from './review-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
 const ASK = { questions: [
@@ -91,12 +93,16 @@ export function decideCourse(messages, seq) {
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
   const parts = state.includes('简支梁怎么受力') ? CLASSROOM : state.includes('学习率怎么选') ? LAB : LESSON
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  const byCircuit = decideCircuit({ said, state, results, next, open })
+  if (byCircuit) return byCircuit
   const byOften = decideOften({ said, state, results, next, open, seq })
   if (byOften) return byOften
   const byHand = decideHand({ state, results, next, open })
   if (byHand) return byHand
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
+  const byReview = decideReview({ said, state, results, next, open, seq })
+  if (byReview) return byReview
   const byPaper = decidePaper({ said, state, results, next, open, seq })
   if (byPaper) return byPaper
   const byBook = decideBook({ said, state, results, next, open, seq })

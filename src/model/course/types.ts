@@ -4,13 +4,16 @@
  * - 四种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂、读懂一篇论文。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
+import type { Circuit } from '../circuit/plan.js'
 import type { SelectionState } from '../book/textbook.js'
 import type { CourseExam } from '../book/exam.js'
 import type { CourseBook, LessonPages } from '../book/types.js'
 import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
+import type { Depth, Gauge } from './gauge.js'
 import { asksBackground, saysNever } from './level.js'
 import type { Schedule } from './schedule.js'
+import type { FromOther } from './shared.js'
 import type { Mend, Slip } from './slips.js'
 
 export type CourseKind = 'review' | 'long' | 'short' | 'paper'
@@ -61,6 +64,12 @@ export interface PlanLesson {
   pages?: LessonPages | undefined
   /** 讲的是往年卷子上的哪几个考点（`ExamTopic.id`）。 */
   exam?: string[] | undefined
+  /** 复习时带着过的一节：带多深。有它的，听完就算过完，不用再做小测。 */
+  depth?: Depth | undefined
+  /** 上课时说了快点、慢点，现在讲多细。没说过就没有；课表上写的还是当时的 `depth`。 */
+  pace?: Depth | undefined
+  /** 带的是哪几块（`Block.id`）。 */
+  blocks?: string[] | undefined
 }
 /** `rules`：排这条路线时，排课规则是第几版（`model/rules.ts`）。 */
 export interface Plan { rev: number; note: string; lessons: PlanLesson[]; rules?: number | undefined; by: 'tutor' | 'learner' }
@@ -93,6 +102,8 @@ export interface Course {
   kind: CourseKind
   topic: string
   source?: CourseSource | undefined
+  /** 路线是别人排好、存成文件发过来的。 */
+  fromOther?: FromOther | undefined
   /** 学习者带来的教材和资料，和勾好的范围。 */
   books?: CourseBook[] | undefined
   textbooks?: SelectionState | undefined
@@ -107,6 +118,8 @@ export interface Course {
   /** 学法：`LearnWay` 里的一种，或者学习者自己写的话。 */
   learn?: string | undefined
   rounds: Round[]
+  /** 复习之前，看看哪几块还记得、哪几块忘了。 */
+  gauge?: Gauge | undefined
   /** 学生明确要求跳过尚未回答的摸底题。 */
   intakeSkippedAt?: string | undefined
   plan?: Plan | undefined
@@ -125,6 +138,7 @@ export interface Course {
 }
 
 export interface QuizQuestion {
+  circuit?: Circuit | undefined
   question: string; options: string[]; right: number; why: string
   /** 考的是这一节的第几个知识点，从 1 数起。 */
   point?: number | undefined
@@ -154,6 +168,7 @@ export interface Quiz {
 
 /** 给界面的题：没答的题不带答案。 */
 export interface QuizItem {
+  circuit?: Circuit | undefined
   question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined
   older?: { lesson: string; point: number } | undefined
   /** 以前出的题：解析里拿字母说选项，可是选项后来打乱过，对不上了。 */
@@ -167,6 +182,8 @@ export type CoursePhase =
   | 'textbooks'
   /** 往年卷子上的题按考点分好了，等学习者挑要复习哪几摞。 */
   | 'picking'
+  /** 复习之前，看看忘了多少：导师在出题、学习者在答、在看结果。 */
+  | 'gauging'
   /** 都答完了，等导师排课。 */
   | 'planning'
   /** 排好了，等学习者点头。 */

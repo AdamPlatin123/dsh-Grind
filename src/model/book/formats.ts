@@ -20,6 +20,9 @@ export const isPicture = (name: string): boolean => among(PICTURES, name)
 export const isPaged = (name: string): boolean => endingOf(name) === 'pdf' || officeOf(name) !== undefined
 const dotted = (list: readonly string[]): string => list.map((one) => `.${one}`).join()
 export const PHOTOS = dotted(PICTURES)
-export const ACCEPT = dotted(['pdf', ...Object.keys(OFFICE), ...TEXT, ...PICTURES])
+const PAPERS = ['pdf', ...Object.keys(OFFICE), ...TEXT]
+/** 一份一份的，不带照片：别人发来的课缺哪本，就放哪本。 */
+export const ACCEPT_BOOKS = dotted(PAPERS)
+export const ACCEPT = dotted([...PAPERS, ...PICTURES])
 /** 去掉认得的后缀。别的不去：「3.5 节」里的点不是后缀。 */
 export const bareName = (name: string): string => (isPaged(name) || isText(name) || isPicture(name) ? name.replace(/\.[a-z]+$/i, '') : name)

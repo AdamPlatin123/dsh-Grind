@@ -96,7 +96,7 @@ export async function apply(ctx: Context): Promise<void> {
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),
     wake: (sessionId, text, waits) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, desk, efforts })),
-    onAnswer: (count) => activity?.add('answers', count), settled: (...at) => recall?.settled(...at) ?? false,
+    onAnswer: (count) => activity?.add('answers', count), title: (id) => study.topic(id)?.title, settled: (...at) => recall?.settled(...at) ?? false,
   }
 
   for (const watch of [() => watchTurns(ctx, study, desk), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch)

@@ -12,8 +12,8 @@ import type { LectureView } from './lecture/types.js';
 import type { Locale } from './schema.js';
 export declare const StudyModeSchema: z.ZodEnum<{
     review: "review";
-    teach: "teach";
     course: "course";
+    teach: "teach";
 }>;
 export type StudyMode = z.infer<typeof StudyModeSchema>;
 /** 每个对话记一条：现在是哪种模式，上次什么时候学的。 */
@@ -22,8 +22,8 @@ export declare const StudyRecordSchema: z.ZodObject<{
     sessionId: z.ZodString;
     mode: z.ZodEnum<{
         review: "review";
-        teach: "teach";
         course: "course";
+        teach: "teach";
     }>;
     openedAt: z.ZodString;
     title: z.ZodOptional<z.ZodString>;

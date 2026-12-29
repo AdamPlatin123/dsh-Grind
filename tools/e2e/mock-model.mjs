@@ -483,6 +483,8 @@ const server = createServer(async (req, res) => {
       // 这一次给导师的实验说明
       demos: latestContext.includes('Working demonstrations') ? latestContext.slice(latestContext.lastIndexOf('Working demonstrations')).slice(0, 4000) : null,
       circled: /The learner circled this on the board[^\n]*/.exec(latestContext)?.[0] ?? null,
+      // 学习者自己改过的电路，举手时整张带来
+      rewired: /\[我自己改过的图\]\n[^\n]*\n[^\n]*/.exec(allTexts.join('\n'))?.[0] ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
       toolNames,

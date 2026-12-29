@@ -36,7 +36,7 @@ export function channel(p:Params,t:number){
 const voltage=(key:string,name:string,en:string,v:number,neg=false)=>domain(ctl(key,name,en,neg?-1:0,5,v,.05,'V'),neg?-1000:0,1000)
 export const carriers:Collection={
   bandflow:lab({
-    cue:/^(?:带隙|禁带)$|能带(?:理论|结构|与|和|模型|图|怎么回事|$)|满带|导带与价带|价带与导带|半导体(?:导电|能带|材料|物理|怎么回事|$)|semiconductors?(?: please|$)|金属与半导体|能隙|禁带宽度|band (?:gap|structure|theory|filling)|filled band|metals? and semiconductors?/i,
+    cue:/^(?:带隙|禁带)$|能带(?:理论|结构|与|和|模型|图|怎么回事|$)|满带|导带与价带|价带与导带|半导体(?:导电|能带|材料|物理|怎么回事|$)|semiconductors?(?: please|$)|金属与半导体|能隙|禁带宽度|band (?:gap|structure|theory|filling)|(?:filled|full) (?:valence )?band|valence band (?:is )?full|metals? and semiconductors?/i,
     title:['能带、金属与半导体','Band filling in metals and semiconductors'],
     why:['把价带里的位置坐满，再给所有电子同一个冲量，合起来的电流会比只填一部分大吗？','Fill all states and give every electron the same kick. Does a full band carry a larger current?'],
     controls:[pick('states','占据方式','Occupation',[['部分填充','Partial'],['价带全满','Full'],['激发一对','One pair']],1),
@@ -61,7 +61,7 @@ export const carriers:Collection={
     source:'University of Northern Iowa, Modern Materials ch. 5 · Illinois Phys 525 Semiconductors',
   }),
   junction:lab({
-    cue:/\bp[- ]?n\s*结|PN结|PN 结|半导体二极管|空穴(?:导电|运动|电流|迁移)|肖克利方程|场效应(?:管|晶体管)|MOS管|晶体管|p.n junction|pn junction|hole (?:motion|transport|current)|nmos|mosfet|field.effect transistor|\btransistors?\b/i,
+    cue:/\bp[- ]?n\s*结|PN结|PN 结|半导体二极管|二极管.{0,6}(?:正偏|反偏)|空穴(?:导电|运动|电流|迁移|与结电流|(?:向[左右])?移动)|肖克利方程|场效应(?:管|晶体管)|MOS管|晶体管|p.n junction|pn junction|hole (?:motion|transport|current)|nmos|mosfet|field.effect transistor|\btransistors?\b/i,
     title:['PN 结、空穴与场效应晶体管','PN junction, holes and MOSFET'],
     why:['空穴向右移动时，哪一个原子去了右边？给晶体管加大漏极电压，为什么电流会趋平？','When a hole moves right, which atom went right? Why does transistor current flatten at high drain bias?'],
     controls:[pick('device','器件','Device',[['PN 结','PN junction'],['nMOS','nMOS']]),

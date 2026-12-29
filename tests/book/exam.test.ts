@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { COURSE_PREFIX } from '../../src/host/course/http.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../../src/host/lecture/http.js'
 import { pilesOf } from '../../src/model/book/exam.js'
+import { blocksOf } from '../../src/model/course/gauge.js'
 import { lessonKey } from '../../src/model/course/types.js'
 import type { CourseView } from '../../src/model/course/types.js'
 import type { Segment } from '../../src/model/lecture/types.js'
@@ -30,10 +31,13 @@ async function picking(withBook = false) {
   await it.post('/basics', { answers: BASICS })
   return it
 }
-const plan = (...topics: string[][]) => ({ note: '先排考得多的', lessons: topics.map((exam, i) => ({ ...lesson(`第 ${i + 1} 课`), exam })) })
+const plan = (...topics: string[][]) => ({ note: '先排考得多的', lessons: topics.map((exam, i) => ({ ...lesson(`第 ${i + 1} 课`), depth: 'rusty', exam })) })
+const block = (name: string, topic: string) => ({ name, question: `${name}的题，第一步做什么？`, options: ['先看温差', '先看质量'], answer: '先看温差', why: '温差决定快慢。', topic })
+const GAUGE = { blocks: [block('变凉', 't1'), block('水烧开', 't2'), block('渗透', 't3')] }
 async function ready() {
   const it = await picking()
   await it.post('/exam/pick', { topics: ['t1', 't2'] })
+  await it.post('/gauge/skip')
   await it.use(it.a, 'course_plan', plan(['t1'], ['t2']))
   await it.post('/plan/confirm', { rev: 1, today: '2026-12-25' })
   await it.post('/lesson', { lessonId: 'l1' })
@@ -64,7 +68,7 @@ describe('开课', () => {
     expect((await open({ exams: ['b0000000000'] })).status).toBe(404)
     await open({})
     const seen = await it.sees(other)
-    expect(seen.names).toContain('course_ask')
+    expect(seen.names).toContain('course_gauge')
     expect(seen.names).not.toContain('course_topics')
     expect(seen.text).not.toContain('PAST EXAM PAPERS')
   })
@@ -114,15 +118,25 @@ describe('学习者挑', () => {
   it('摸底和分考点谁先好都行；挑好了才排课', async () => {
     const it = await start()
     await it.post('/basics', { answers: BASICS })
-    expect((await it.now()).phase).toBe('asking')
+    expect((await it.now()).phase).not.toBe('planning')
     await it.use(it.a, 'course_topics', { topics: TOPICS })
     expect((await it.now()).phase).toBe('picking')
     await expect(it.use(it.a, 'course_plan', plan(['t1']))).rejects.toThrow('has not chosen')
+    // 挑的时候导师接着出题：每个考点一道，看看还记得多少
+    expect((await it.sees(it.a)).text).toContain('Call course_gauge now with one question for each topic, while the learner is choosing')
+    await it.use(it.a, 'course_gauge', GAUGE)
+    expect((await it.now()).phase).toBe('picking')
     const { view } = await it.post('/exam/pick', { topics: ['t2', 't1'] })
-    expect(view.phase).toBe('planning')
-    expect(it.told()).toContain('先不管：「水往哪边走」')
-    expect(it.told()).toContain('「变凉有多快」（考过 3 次）')
+    expect(view.phase).toBe('gauging')
+    expect(blocksOf(view.course).map(({ topic }) => topic)).toEqual(['t1', 't2'])
     expect((await it.sees(it.a)).text).toContain('the learner left this one out')
+    await expect(it.use(it.a, 'course_plan', plan(['t1'], ['t2']))).rejects.toThrow('still going through the memory check')
+    // 挑了要复习的，不能再说不考
+    expect((await it.post('/gauge/move', { block: 'b1', to: 'out' })).status).toBe(400)
+    await it.post('/gauge/answer', { block: 'b1', choice: null })
+    await it.post('/gauge/answer', { block: 'b2', choice: view.course.gauge!.blocks[1]!.right })
+    expect((await it.post('/gauge/settle')).view.phase).toBe('planning')
+    expect(it.told()).toContain('还记得：「水烧开」。忘光了：「变凉」。')
   })
 
   it('一摞都没挑、挑了没有的，不收；放错的题自己换一摞，次数跟着变', async () => {
@@ -137,6 +151,7 @@ describe('学习者挑', () => {
   it('排课：挑了的每个都要讲到，没挑的不排；改了路线、换了名字，照着哪个考点还记得', async () => {
     const it = await picking()
     await it.post('/exam/pick', { topics: ['t1', 't2'] })
+    await it.post('/gauge/skip')
     await expect(it.use(it.a, 'course_plan', plan(['t1']))).rejects.toThrow('no lesson covers t2')
     await expect(it.use(it.a, 'course_plan', plan(['t1'], ['t2'], ['t3']))).rejects.toThrow('left topic t3 out')
     await it.use(it.a, 'course_plan', plan(['t1'], ['t2']))

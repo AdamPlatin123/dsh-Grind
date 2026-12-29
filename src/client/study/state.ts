@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 
 import type { Source } from '../../model/course/schema.js'
 import type { CourseKind } from '../../model/course/types.js'
+import { SHARED_FORMAT, SHARED_VERSION } from '../../model/course/shared.js'
 import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
 import { addPath, broughtNow, clearTray, trayState, traysNow } from '../book/tray.js'
 import { bookText } from '../book/text.js'
@@ -35,6 +36,8 @@ export interface StudyHost {
   showPanel(): void
 }
 export class NoWorkspaceError extends Error {}
+/** 别人发来的文件放不进来：不是课；新版存的；坏了。 */
+export type TakeTrouble = 'not-course' | 'newer' | 'broken'
 
 /** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来。 */
 /** `chosen`：学法是他自己挑的，不是先替他选的。 */
@@ -60,7 +63,7 @@ export interface StudyState {
   /** 窗口窄、一次只看一边时，现在看的是哪边。 */
   readonly side: 'board' | 'chat'
   readonly starting: boolean
-  readonly startError: 'failed' | 'no-workspace' | 'model-gone' | null
+  readonly startError: 'failed' | 'no-workspace' | 'model-gone' | TakeTrouble | null
 }
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
@@ -289,6 +292,7 @@ function titleOf({ names, chapter, papers, exams, books, articles }: NonNullable
   const copy = bookText(getLocale())
   return articles.length > 0 ? copy.article.title(articles) : exams.length > 0 ? copy.examTitle(names, papers, books.length > 0) : copy.title(names, chapter)
 }
+const troubleOf = (error: unknown): 'no-workspace' | 'model-gone' | 'failed' => (error instanceof NoWorkspaceError ? 'no-workspace' : error instanceof ApiError && error.code === 'model-gone' ? 'model-gone' : 'failed')
 export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
@@ -312,11 +316,37 @@ export async function startTopic(): Promise<void> {
       await topicStarted(sessionId)
       patch({ place: 'study', side: 'board' })
     } else {
-      patch({ startError: error instanceof NoWorkspaceError ? 'no-workspace' : error instanceof ApiError && error.code === 'model-gone' ? 'model-gone' : 'failed' })
+      patch({ startError: troubleOf(error) })
     }
   } finally {
     patch({ starting: false })
   }
+}
+
+/** 先在这里看一眼是不是课，不是就不用建对话。 */
+export function lookCourse(text: string): object | TakeTrouble {
+  try {
+    const file = JSON.parse(text) as { format?: unknown; v?: unknown; lessons?: unknown } | null
+    if (file?.format !== SHARED_FORMAT) return 'not-course'
+    return typeof file.v === 'number' && file.v > SHARED_VERSION ? 'newer' : Array.isArray(file.lessons) && file.lessons.length > 0 ? file : 'broken'
+  } catch { return text.includes(SHARED_FORMAT) ? 'broken' : 'not-course' }
+}
+/** 一份课程文件最多这么大，宿主那边也是这个数。 */
+const MOST_COURSE = 1000 * 1000
+/** 放进别人发来的课：变成自己的一门，停在课程页上，点头才开始。 */
+export async function takeCourse(file: File): Promise<void> {
+  if (!host || state.starting) return
+  const found = file.size > MOST_COURSE ? 'not-course' : lookCourse(await file.text())
+  if (typeof found === 'string') return patch({ startError: found })
+  patch({ starting: true, startError: null })
+  try {
+    const sessionId = await settleSession(host)
+    if (sessionId === undefined) return
+    await post('/import', { sessionId, file: found }, 'course')
+    spare = undefined
+    await topicStarted(sessionId)
+    patch({ place: 'study', side: 'board' })
+  } catch (error) { patch({ startError: error instanceof ApiError && error.code === 'invalid-input' ? 'broken' : troubleOf(error) }) } finally { patch({ starting: false }) }
 }
 
 /** 测试用：回到刚打开的样子。 */

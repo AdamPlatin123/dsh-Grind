@@ -41,6 +41,7 @@ export declare function sampled(p: Params, t: number): {
     q: string;
     edge: number | undefined;
     seen: number;
+    ones: number;
 };
 export declare const models: Collection;
 //# sourceMappingURL=digital.d.ts.map

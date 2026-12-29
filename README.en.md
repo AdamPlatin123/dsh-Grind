@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.3.8-e8862a" alt="Version 0.3.8">
+  <img src="https://img.shields.io/badge/version-0.4.0-e8862a" alt="Version 0.4.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -14,7 +14,7 @@
 
 DSH-Grind is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). Tell it what you want to learn and it asks a few questions to see where you are, plans a course, then teaches it lesson by lesson on a whiteboard, writing and drawing while it talks.
 
-When something doesn't make sense, press "Circle it", circle the spot on the board and ask. You can also select a line of text and ask about that. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
+When something doesn't make sense, press "Circle it", circle the spot on the board and ask. You can also select a line of text and ask about that. Take notes right on the board with a pen, a highlighter, an eraser or typed text, and save or print the board when the lesson ends. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
 
 <p align="center">
   <img src="docs/readme/hero-en.webp" width="880" alt="The tutor explains how a gradient travels back through a network: the layers, a curve, a formula. The student circles σ′ in the formula and the tutor answers about σ′.">
@@ -58,7 +58,13 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.
 
-There are 372 experiments. Version 0.3.3 added 107 in computing, 82 in maths and 86 in physics. Version 0.3.8 added 16 in engineering: beams, sampling and filtering, three-phase power and motors, the power grid, mechanical drawings, microcontrollers and networking. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+There are 393 experiments. Most are in computing, maths and physics, with a set for engineering: beams, sampling and filtering, the power grid, mechanical drawings, microcontrollers and networking. Version 0.4.0 added 21 on circuits, motors and chips, such as why an induction motor starts with no load but stalls with one, and how current still flows through a pinched-off MOSFET channel. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+
+### Circuit diagrams
+
+For DC circuits the tutor draws the diagram from the problem, including switches, ammeters, voltmeters and bridges. It can open a branch while it talks and the currents on the diagram change. Choose "Experiment" to rewire it or change a resistor yourself. If you raise your hand afterwards, the tutor sees your version.
+
+Quiz questions that need a diagram come with one. It shows no readings until you answer, then walks through the solution on the diagram. The diagram stays with the question in your missed questions and later reviews.
 
 ### Read a paper
 
@@ -76,6 +82,8 @@ To ask something in the middle of a lesson, press "Raise hand" and type it, or p
 
 Pick one first: a quick understanding, long-term study, exam review, or reading a paper. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
 
+If the exam is only hours away, choose exam review and then Sprint, and say how many hours you have in all. The tutor lists which parts to go over first, roughly what each is worth and how long it takes, and sets aside what does not fit. You can swap parts. It also works if you never took the course.
+
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
 There are three teaching styles. All of them lead up to things first and teach the proper terms; they differ in the words they use. For opportunity cost, it would go roughly like this (a sketch; in a real lesson the tutor writes its own):
@@ -91,6 +99,7 @@ You can write your own request instead, and switch partway through. The change a
 - Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
 - Keeps a page of notes for each lesson, and one cheat sheet per course with key points and missed questions. You can cover the key points to test yourself.
 - Saves a lesson as a single web page. Whoever you send it to can play it without DSH and without a connection. Book pages, papers and your questions are left out, but anything the tutor says about your answers stays in, so listen to it once before you send it.
+- Saves a planned course as a file. Whoever you send it to adds it to their own DSH-Grind and gets the same course from lesson 1. Your answers, progress and books are not in the file.
 - Checks itself when you press "Is this wrong?", and crosses out and rewrites anything that was.
 - Starts a course from a chat answer or an open file in DSH.
 
@@ -107,7 +116,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 <details>
 <summary>If installing by name doesn't work, use the downloaded package</summary>
 
-1. Download `dsh-grind-0.3.8.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.4.0.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -119,7 +128,7 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.3.8, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.4.0, because the numbering restarted at 0.1.0; uninstall that first too.
 
 Finish your lesson before updating. Open the notice at the top right of Learn, check the version and choose Update. Quit and reopen DSH if asked.
 
@@ -166,11 +175,11 @@ Yes. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.3.8. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.4.0. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Known issues
 
-- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 355 experiments have only been tried with material I made up and a fake tutor.
+- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 392 experiments have only been tried with material I made up and a fake tutor.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.

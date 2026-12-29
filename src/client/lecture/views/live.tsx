@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import type { OwnFigure } from '../../../model/lecture/types.js'
 import { clamp01 } from './progress.js'
 
 /** 弹到位：先冲过头一点，再稳住。0 是起点，1 是终点。 */
@@ -35,6 +36,12 @@ export function useOwn<T>(round: number): readonly [own: Partial<T>, change: (pa
   const [own, setOwn] = useState<{ readonly round: number; readonly part: Partial<T> } | null>(null)
   const part = own?.round === round ? own.part : {}
   return [part, (more) => setOwn({ round, part: { ...part, ...more } }), Object.keys(part).length > 0 ? () => setOwn(null) : undefined]
+}
+
+/** 自己改成了什么样，写在图上，举手提问时带给导师。没动过、又调回原样的不写。 */
+export function ownMark(state: OwnFigure, scripted: OwnFigure): { readonly 'data-own'?: string } {
+  const own = JSON.stringify(state)
+  return own === JSON.stringify(scripted) ? {} : { 'data-own': own }
 }
 
 export function LiveNote({ children }: { readonly children: ReactNode }): ReactNode {

@@ -2,6 +2,7 @@ import { crest, phaseFrame, phaseText } from '../../../model/lecture/labs/machin
 import { clamp, fmt } from '../../../model/lecture/labs/lab-kit.js'
 import { Arrow, Drag, Guide, PlaceOnAxis, Tag, blue, faint, ink, muted, paper, poly, seq, spot, teal, useMark, warm, waitingForMark, type SceneProps } from './paper.js'
 import { Label, Tap } from './step-paper.js'
+import { AngleMark,Iron,PoleCount } from './machines-stator.js'
 import { Neutral } from './machines-neutral.js'
 
 const tones=[blue,teal,warm]
@@ -76,22 +77,25 @@ const arc=(x:number,y:number,r:number,angle:number)=>{
 }
 function Field(v:SceneProps){
   const {p,t,zh,compact}=v,w=compact?400:640,h=compact?400:320
-  const a=phaseFrame(p,t),{theta,mechanical}=a,elec=theta*Math.PI/180,mech=mechanical*Math.PI/180
-  const X=w*(compact?.25:.245),U=w-X,Y=compact?164:147,r=compact?74:92,scale=r*.56
+  const mark=useMark(),wait=waitingForMark(mark),time=wait?0:t
+  const a=phaseFrame(p,time),{theta,mechanical}=a,elec=theta*Math.PI/180,mech=mechanical*Math.PI/180
+  const X=w*(compact?.25:.245),U=w-X,Y=compact?159:147,r=compact?82:85,scale=r*.57
   const pole=(ang:number,len=1)=>[U+r*len*Math.cos(ang),Y-r*len*Math.sin(ang)] as const
-  const [tipX,tipY]=pole(mech,.77)
+  const [tipX,tipY]=pole(mech,.69)
   const col=blue
   const dir=zh?(p.reverse?'顺时针':'逆时针'):(p.reverse?'Clockwise':'Counterclockwise')
   const fieldLabel=(zh?'合场幅值比 ':'Field ratio ')+fmt(a.magnitude)
   const pInfo=(zh?`${p.pairs} 对磁极`:`${p.pairs} pole pair${p.pairs===1?'':'s'}`)
   const speed=fmt(a.rpm)+' r/min'
-  const describe=(zh?'同一观察侧 · ':'Same view · ')+dir
+  const describe=wait?(zh?'从右侧 0° 出发，在右图半圆上标角度。':'Start at 0° on the right. Mark an angle on the right semicircle.'):
+    mark?.value!==undefined?(zh?`三角是你标的 ${fmt(mark.value)}°，圆点是磁极。`:`Triangle · your ${fmt(mark.value)}°. Dot · field pole.`):
+    (zh?'点朝外，叉朝里 · ':'Dot out, cross in · ')+dir
   const spin=(p.reverse?-1:1)
   return <g data-engineering="rotatingfield">
     <Order v={v} x={X} y={23}/>
     <Label x={U} y={23} width={w/2-16} size={18} text={'t = '+fmt(a.ms,4)+' ms'} strong id="phase-clock"/>
     <Label x={X} y={compact?54:49} width={w/2-10} text={zh?'绕组分量与合场':'Winding sum'} tone={muted} size={16}/>
-    <Label x={U} y={compact?54:49} width={w/2-10} text={pInfo} tone={muted} size={16}/>
+    <PoleCount v={v} x={U} y={compact?54:47} w={w/2-8}/>
     <circle cx={X} cy={Y} r={scale*1.5} fill="none" stroke={faint} strokeWidth={1.5} strokeDasharray="2 5"/>
     {a.axes.map(([x,y],i)=>{
       const q=a.values[i]!,word=letters[i]+' · '+fmt(q)
@@ -106,16 +110,12 @@ function Field(v:SceneProps){
       <Arrow x1={X} y1={Y} x2={X+a.x*scale} y2={Y-a.y*scale} color={ink} width={4}/>
       <circle cx={X} cy={Y} r={4.3} fill={paper} stroke={ink} strokeWidth={2}/>
     </g>
-    <g {...spot('pole-ring',pInfo+' · '+fmt(mechanical)+'° · '+dir)}>
-      <circle cx={U} cy={Y} r={r} fill={paper} stroke={ink} strokeWidth={2}/>
-      <circle cx={U} cy={Y} r={r*.91} fill="none" stroke={blue} strokeOpacity=".11" strokeWidth={r*.16}/>
-      {seq(36).map(i=>{const angle=i*tau/36,pt=pole(angle,.98),q=pole(angle,i%3?.94:.89)
-        return <Guide key={i} x={pt[0]} y={pt[1]} u={q[0]} v={q[1]} dash={false} width={1.5} color={i%3?faint:ink}/>
-      })}
+    <g {...spot('pole-ring',wait?pInfo:pInfo+' · '+fmt(mechanical)+'° · '+dir)}>
+      <Iron v={v} x={U} y={Y} r={r} time={time}/>
       {seq(2*p.pairs!).map(i=>{
         const angle=mech+i*Math.PI/p.pairs!,s=.42*Math.PI/p.pairs!
-        const path=poly(20,z=>pole(angle-s+2*z*s,.757).slice() as [number,number])
-        return <polyline points={path} key={i} fill="none" stroke={i%2?warm:blue} strokeWidth={r*.095}
+        const path=poly(20,z=>pole(angle-s+2*z*s,.724).slice() as [number,number])
+        return <polyline points={path} key={i} fill="none" stroke={i%2?warm:blue} strokeWidth={r*.09}
           strokeDasharray={i%2?'2 4':undefined} strokeLinecap="butt"/>
       })}
       <Guide x={U} y={Y} u={U+r*.94} v={Y} color={muted} width={1.5}/>
@@ -130,13 +130,14 @@ function Field(v:SceneProps){
           return clamp(near*p.pairs!/tau)/p.hz!
         }}/>
     </g>
+    <AngleMark v={v} x={U} y={Y} r={r}/>
     {[zh?'电角 ':'Electrical ',zh?'机械角 ':'Mechanical '].map((head,i)=>
       <Label key={head} x={i?U:X} y={compact?276:266} width={w/2-10} text={head+fmt(i?mechanical:theta,2)+'°'} id={'angle-'+i} size={compact?18:20} strong tone={i?col:ink}/>)}
     <Label x={X} y={compact?309:293} width={w/2-8} size={17} text={fieldLabel} tone={muted}/>
-    <Label x={U} y={compact?309:293} width={w/2-8} size={17} text={speed} tone={muted} id="sync-speed"/>
+    {!wait&&<Label x={U} y={compact?309:293} width={w/2-8} size={17} text={speed} tone={muted} id="sync-speed"/>}
     {compact&&<Label x={w/2} y={344} width={w-16} text={letters.map((l,i)=>l+' '+fmt(a.values[i]!)).join('   ·   ')}
       size={17} tone={ink} id="contributions"/>}
-    <Label x={w/2} y={h-6} width={w-16} size={compact?17:15} text={describe} tone={muted} id="direction"/>
+    <Label x={w/2} y={h-7} width={w-16} size={compact?17:15} text={describe} tone={muted} id="direction"/>
   </g>
 }
 export const views={threephase:Peaks,rotatingfield:Field,neutralwire:Neutral}

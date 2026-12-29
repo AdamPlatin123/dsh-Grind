@@ -68,6 +68,28 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
+  it('自己写在板上的：存、改、删都在，不叫导师；重开还在，搬家带走，删课一起删', async () => {
+    const first = await host()
+    await first.call('/start', start)
+    const calls = first.woken.length
+    const jot = (id: string, text: string) => ({ kind: 'text', id, at: 's1:0', color: 'blue', unit: 16, x: 4, y: 8, text })
+    const list = async (from: typeof first, id = 'sess-1') => ((await from.call(`/jots?sessionId=${id}`)).body as unknown as { jots: unknown[] }).jots
+    expect(await list(first)).toEqual([])
+    expect((await first.call('/jots', { sessionId: 'sess-1', put: [jot('a', '先发地址'), jot('b', '两趟')], drop: [] })).status).toBe(200)
+    await first.call('/jots', { sessionId: 'sess-1', put: [jot('a', '先发地址，再回数据')], drop: ['b'] })
+    expect(await list(first)).toEqual([jot('a', '先发地址，再回数据')])
+    expect((await first.call('/jots', { sessionId: 'sess-1', put: [{ ...jot('c', 'x'), at: '../x' }], drop: [] })).status).toBe(400)
+    expect(first.woken).toHaveLength(calls)
+    await first.ctx.fiber.dispose()
+    contexts.splice(contexts.indexOf(first.ctx), 1)
+    const again = await host(first.root)
+    expect(await list(again)).toEqual([jot('a', '先发地址，再回数据')])
+    await again.store.carry('sess-1', 'sess-2')
+    expect(await list(again, 'sess-2')).toEqual([jot('a', '先发地址，再回数据')])
+    await again.store.erase('sess-2')
+    expect(await again.store.jots('sess-2')).toEqual([])
+  })
+
   it('有实验能演却只画了框：手上没别的课听就先照讲、下一段再补，还有得听才退回一次', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })
@@ -156,6 +178,27 @@ describe('宿主端', () => {
     await question('s1:0', 120)
     expect(woken.at(-1)).not.toContain('Buoyancy=')
     expect((await call('/lab-art?key=../unknown')).status).toBe(404)
+  })
+  it('插话时带上自己拨过的电路：宿主重算后告诉导师，讲稿不变；条件不对就只送问题', async () => {
+    const { call, teach, woken, store } = await host()
+    await call('/start', { ...start, topic: '串联电路' })
+    const steps = [{ say: '看这两个灯。', do: { type: 'circuit', id: 'two', wiring: 'series', volts: 6, ohms: [10, 10] } }]
+    await teach({ kind: 'lesson', title: '串联', steps })
+    const own = { wiring: 'series', volts: 6, out: [1], closed: true }
+    const question = (trial: unknown, more: object = {}) => call('/question', { sessionId: 'sess-1', text: '为什么会这样？', trial, ...more })
+    expect((await question({ at: 's1:0', own })).status).toBe(200)
+    expect(woken.at(-1)).toMatch(/为什么会这样？\n.*\ntwo \(circuit\): series, 6 V, bulb 1 0 A \(unscrewed\), bulb 2 0 A.*\n.*讲稿里的图没变/)
+    expect(store.need('sess-1').segments[0]?.steps).toEqual(steps)
+    for (const trial of [{ at: 's1:0', own: { ...own, volts: 99 } }, { at: 's2:0', own }]) {
+      expect((await question(trial)).status).toBe(200)
+      expect(woken.at(-1)).toMatch(/为什么会这样？$/)
+    }
+    // 圈着这张图问就带上；圈的是别处，不拿它去顶。多写了读数也没用，只认条件
+    const circled = { spots: ['sb1'], words: '灯 2 · 0 A' }
+    await question({ at: 's1:0', own: { ...own, amps: 5 } }, { circled: { at: 's1:0', ...circled } })
+    expect(woken.at(-1)).toContain('bulb 1 0 A (unscrewed), bulb 2 0 A, battery 0 A')
+    await question({ at: 's1:0', own }, { circled: { at: 's1:1', ...circled } })
+    expect(woken.at(-1)).not.toContain('bulb 1')
   })
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()

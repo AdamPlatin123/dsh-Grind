@@ -1,6 +1,7 @@
 /** 用 DSH 自带的文档工具箱（`officeKit`）做两件事：把 Word、PPT 变成 PDF，把 PDF 的一页画成图。没有它就做不了，不找别的程序代替。 */
 import type { Context } from '@deepseek-ai/cordis';
-export type OfficeKind = 'doc' | 'docx' | 'ppt' | 'pptx';
+import type { OfficeKind } from '../../model/book/formats.js';
+export type { OfficeKind } from '../../model/book/formats.js';
 /** 书架要用的两样本事。 */
 export interface Office {
     readonly ready: () => boolean;

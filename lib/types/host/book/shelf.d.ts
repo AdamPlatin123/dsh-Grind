@@ -5,8 +5,7 @@ import type { Eyes } from './eyes.js';
 import type { Office } from './office.js';
 import { drawPdf } from './read.js';
 import type { ReadReply } from './read.js';
-export { BookError, MAX_BYTES, typeOf } from './upload.js';
-export type { AddTrouble } from './upload.js';
+export { type AddTrouble, BookError, MAX_BYTES, typeOf } from './upload.js';
 export declare const MOST_PHOTOS = 40;
 /** 认出来的一页。`turn`：图转了多少才正，`png` 是转正了的。 */
 export interface ReadPage {
@@ -28,8 +27,7 @@ export declare class Books {
     add(bytes: Uint8Array, name: string): Promise<Book>;
     /** 几张照片算一份，按给的顺序一张一页。 */
     addPhotos(photos: readonly Uint8Array[], name: string): Promise<Book>;
-    /** 网页读成的一份：没有原文件，只存字。 */
-    adopt({ book, pages }: {
+    adopt(own: {
         readonly book: Book;
         readonly pages: BookPage[];
     }): Promise<Book>;

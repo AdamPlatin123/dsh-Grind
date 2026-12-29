@@ -1,6 +1,7 @@
 import type { Element } from '../../model/lecture/elements.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
 import { moments } from '../../model/lecture/physics/moments.js'
+import { diagramFacts, rewired } from '../../model/circuit/lesson.js'
 import { experimentFacts, modelOf, studies, settings, stopTime, tuned } from '../../model/lecture/physics/registry.js'
 
 import { subjects } from '../../model/lecture/labs/catalog.js'
@@ -78,7 +79,17 @@ ${[...selected.values()].join('\n')}`
 export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string, Element> = new Map()): string[] {
   const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
   const out: string[] = []
+  const drawings=new Map([...onBoard.values()].flatMap(q=>q.type==='schematic'?[[q.id,q] as const]:[]))
   steps.forEach(({ do: action }, i) => {
+    if(action?.type==='schematic'||action?.type==='rewire'){
+      const original=action.type==='rewire'&&drawings.get(action.target)
+      const diagram=action.type==='schematic'?action:original&&rewired(original,action)
+      if(diagram){
+        drawings.set(diagram.id,diagram)
+        out.push(`step ${i+1}, ${diagram.id}: ${diagramFacts(diagram.circuit,diagram.trace)}`)
+      }
+      return
+    }
     if (action?.type !== 'physics' && action?.type !== 'tune') return
     const prev = action.type === 'tune' ? models.get(action.target) : undefined
     const experiment = action.type === 'physics' ? action : prev && tuned(prev, action)

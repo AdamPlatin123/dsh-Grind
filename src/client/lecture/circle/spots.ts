@@ -128,7 +128,7 @@ export function readThings(root: Element, region: Region, names: Names): Caught 
   return { spots: [...new Set(found.map(({ key }) => key))].slice(0, MOST), words: cut(said.join(names.join), LONG) }
 }
 
-const frameOf = (root: Element): Element | null => root.querySelector('.dt2-wb-photo-frame, .dt2-wb-figure svg, .dt2-wb-table table, .dt2-wb-bars ul, .dt2-wb-timeline, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus')
+export const frameOf = (root: Element): Element | null => root.querySelector('.dt2-wb-photo-frame, .dt2-wb-figure svg, .dt2-wb-table table, .dt2-wb-bars ul, .dt2-wb-timeline, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus')
 const coversAll = (root: Element, region: Region): boolean => { const frame = frameOf(root); return frame !== null && region.kind === 'loop' && shareOf(grid(rectOf(frame)), region.has) > 0.65 }
 
 /** 整张图，或者照片和图上空着的一块：只说得出是哪里。 */

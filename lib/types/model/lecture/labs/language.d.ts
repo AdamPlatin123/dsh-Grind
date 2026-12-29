@@ -14,7 +14,7 @@ export declare function reading(p: Params, t: number): {
     end: number;
     bell: number;
     now: number;
-    relation: "edge" | "before" | "after" | "inside";
+    relation: "after" | "before" | "edge" | "inside";
     seen: boolean;
     read: number;
 };

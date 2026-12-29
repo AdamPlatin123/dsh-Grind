@@ -418,7 +418,7 @@ describe('考前复习', () => {
     const [fresh, rusty] = [await seen('没学过，第一次接触'), await seen('学过，大部分忘光了')]
     expect(fresh).toContain('现在是什么感觉？ → 没学过，第一次接触')
     expect(rusty).toContain('现在是什么感觉？ → 学过，大部分忘光了')
-    for (const text of [fresh, rusty]) { expect(text).not.toContain('has seen this before'); expect(text).toContain('Never learned it: teach the first step like to anybody new') }
+    for (const text of [fresh, rusty]) { expect(text).not.toContain('has seen this before'); expect(text).toContain('teach the first step like to anybody new') }
   })
 })
 

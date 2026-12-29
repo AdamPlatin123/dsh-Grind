@@ -28,6 +28,8 @@ export interface PlayerView {
   readonly caption: string
   /** 真的开了口、还没说完。等声音、实验先演、画还没画完的时候都不算。 */
   readonly speaking: boolean
+  /** 正课停在哪一步（`段 id:第几步`），答完要回那里。没有插话就没有。 */
+  readonly halted?: string | undefined
   /** 差距和原因已经写在实验下方，字幕条不重复抄写。 */
   readonly comparingMark?: boolean | undefined
   /** 下一段课已经备好。 */

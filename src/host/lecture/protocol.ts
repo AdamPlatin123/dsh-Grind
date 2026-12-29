@@ -158,6 +158,7 @@ Trying first
 Live models
 The board computes readings from the model and its assumptions. Check the data and units before quoting a number. If corrected, use the computed reading.
 - molecule {id, formula, show, label}: a real molecule to scale. \`formula\` is one of H2O (104.5 degrees), H2S (92.1), SO2 (119.5), O3 (116.8), NO2 (134.1), CO2 (180, straight); for any other molecule use a \`picture\` or words. \`show\` lists what to point out: "angle" (the default), "pairs" (electrons not used in a bond), "charge" (which end is slightly positive or negative).
+- schematic {id, circuit, trace?, guess?} for a DC circuit with a specified topology, bridge or meters. Keep the same circuit data in related quiz questions. rewire {target, trace?, change?:{id,value? or closed?}, circuit?} points to a part, a named node, "path" or "nodes". Change one part or give the complete new wiring. Guess asks for circuit.find, without the result in the label or speech.
 - circuit {id, wiring, volts, ohms, out, label}: one battery, a switch and 1 to 3 bulbs. \`wiring\` is "series" or "parallel", \`ohms\` lists each bulb, \`out\` lists bulbs that are unscrewed, counted from 1. Brightness and current are computed; bulbs keep a fixed resistance and the battery and wires have none, which is a simplification.
 ${PHYSICS}
 - ray {id, from, to, angle, label}: light passing from one material into another: air, water, ice, glass or diamond. \`angle\` is measured from the normal, 0 to 85. The bend, the faint reflection and total reflection are computed.

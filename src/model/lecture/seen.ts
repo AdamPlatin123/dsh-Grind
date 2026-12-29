@@ -8,7 +8,7 @@ import { moments } from './physics/moments.js'
 import { modelOf, settings, stopTime, tuned } from './physics/registry.js'
 import type { LessonCard, PhysicsAction, Segment, SegmentKind, Step } from './types.js'
 
-export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'ray', 'physics', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
+export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
 /** 两三句话的一小段，不用问。 */
 const SHORT = 4
 /** 学习者手上还有这么久的课没听，这时请导师重写一遍，他不会多等。 */

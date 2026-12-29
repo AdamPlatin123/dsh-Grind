@@ -1,4 +1,5 @@
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain';
+import type { Jot, JotChange } from '../../model/lecture/jots.js';
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Segment, Step, ToldLine } from '../../model/lecture/types.js';
 export declare const DOMAIN_NAME = "wblecture";
 declare const domainDef: {
@@ -9,6 +10,46 @@ declare const domainDef: {
     tables: {
         lectures: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, Lecture>;
         segments: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, Segment>;
+        jots: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, {
+            sessionId: string;
+            jots: ({
+                dots: number[];
+                id: string;
+                at: string;
+                color: "ink" | "blue" | "red" | "green" | "amber";
+                unit: number;
+                kind: "pen";
+                on?: string | undefined;
+                side?: "left" | "right" | undefined;
+            } | {
+                dots: number[];
+                id: string;
+                at: string;
+                color: "ink" | "blue" | "red" | "green" | "amber";
+                unit: number;
+                kind: "mark";
+                on?: string | undefined;
+                side?: "left" | "right" | undefined;
+            } | {
+                kind: "lit";
+                id: string;
+                at: string;
+                color: "ink" | "blue" | "red" | "green" | "amber";
+                spots: string[];
+                words: string;
+            } | {
+                x: number;
+                y: number;
+                text: string;
+                id: string;
+                at: string;
+                color: "ink" | "blue" | "red" | "green" | "amber";
+                unit: number;
+                kind: "text";
+                on?: string | undefined;
+                side?: "left" | "right" | undefined;
+            })[];
+        }>;
     };
 };
 type LectureDomain = Domain<typeof domainDef>;
@@ -31,6 +72,9 @@ export declare class LectureStore {
     erase(sessionId: string): Promise<void>;
     /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
     carry(from: string, to: string): Promise<Carried>;
+    /** 学习者自己写在白板上的。只给界面看，不进导师读的那份课。 */
+    jots(sessionId: string): readonly Jot[];
+    jot(sessionId: string, change: JotChange): Promise<void>;
     /** 讲过的每一遍，最后一个是现在这一遍。 */
     tellings(sessionId: string): LectureView[];
     /** 现在这一遍；写了 `no` 就是第几遍。 */
@@ -52,8 +96,8 @@ export declare class LectureStore {
     again(sessionId: string, want?: string): Promise<Lecture>;
     /** 提前备的开头还没人听过，讲课的规则已经改了：旧的不用了，请导师重写。 */
     renew(sessionId: string): Promise<Lecture>;
-    /** 上到一半，讲课的规则改过了：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
-    renewRest(sessionId: string): Promise<{
+    /** 上到一半，讲课的规则改过了，或者学习者嫌慢（`dated` 是假的）：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
+    renewRest(sessionId: string, dated?: boolean): Promise<{
         lecture: Lecture;
         unheard: readonly Segment[];
         part: number;

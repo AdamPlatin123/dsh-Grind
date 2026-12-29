@@ -1,4 +1,5 @@
 /** 一道选择题：选一项，马上看对错和原因，点了才往下走。小测和今日回顾都用它。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 
 import type { QuizItem } from '../../model/course/types.js'
@@ -51,6 +52,13 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
   const answered = item.right !== undefined
   const right = answered && item.chosen === item.right
   useChoiceKeys(item.options.length, !answered && !busy, onPick)
+  const options = (
+    <div className="dt2-grill-options">
+        {item.options.map((option, i) => (
+          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
+        ))}
+      </div>
+  )
   return (
     <div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
       <div className="dt2-grill-top">
@@ -59,11 +67,17 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
         {from}
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
-      <div className="dt2-grill-options">
-        {item.options.map((option, i) => (
-          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
-        ))}
-      </div>
+      <QuestionFigure key={at} circuit={item.circuit} answered={answered} />
+      {answered && item.circuit ? (
+        <details className="dt2-quiz-options">
+          <summary>
+            {!right && (item.chosen == null ? <span>{copy.unsure}</span> : <span className="dt2-cq-answer" data-mark="wrong"><small>{copy.youChose}</small><Line text={item.options[item.chosen]!} /></span>)}
+            <span className="dt2-cq-answer" data-mark="right"><small>{copy.answerIs}</small><b><Line text={item.options[item.right!]!} /></b></span>
+            <span>{copy.seeOptions}</span>
+          </summary>
+          {options}
+        </details>
+      ) : options}
       {!answered && <div className="dt2-grill-foot"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="unsure" disabled={busy} onClick={() => onPick(null)}>{copy.unsure}</button></div>}
       {answered && (
         <div className="dt2-verdict" data-right={right} role="status">
@@ -74,7 +88,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
             <Astray of={{ astray: item.astray }} />
             {after}
           </div>
-          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
+          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus={!item.circuit} data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
         </div>
       )}
       {failed && <p className="dt2-error" role="alert">{copy.failed}</p>}

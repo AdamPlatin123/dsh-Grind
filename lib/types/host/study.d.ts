@@ -19,7 +19,7 @@ declare const studyDomain: {
         sessions: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, {
             v: 1;
             sessionId: string;
-            mode: "review" | "teach" | "course";
+            mode: "review" | "course" | "teach";
             openedAt: string;
             title?: string | undefined;
             pinned?: boolean | undefined;

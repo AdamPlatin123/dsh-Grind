@@ -49,7 +49,8 @@ export function clockTrace(p:Params) {
 export function sampled(p:Params,t:number) {
   const a=clockTrace(p)
   const seen=a.edges.filter(e=>e.x<=t)
-  return {d:a.level(t),q:seen.at(-1)?.value??'0',edge:seen.at(-1)?.x,seen:seen.length}
+  return {d:a.level(t),q:seen.at(-1)?.value??'0',edge:seen.at(-1)?.x,seen:seen.length,
+    ones:seen.filter(e=>e.value==='1').length}
 }
 export const models:Collection={
   complement:lab({
@@ -93,7 +94,7 @@ export const models:Collection={
   }),
   latchclock:lab({
     inline:['in','out'],
-    cue:/触发器|上升沿采样|时钟沿|建立时间与保持时间|D[ -]?flip[ -]?flop|^flip[- ]flop$|clock edge|edge.triggered flip/i,
+    cue:/^(?:数字时序|数字电路时序|digital timing)$|触发器|上升沿采样|时钟沿|建立时间与保持时间|D[ -]?flip[ -]?flop|^flip[- ]flop$|clock edge|edge.triggered flip/i,
     title:['D 触发器与时钟沿','D flip-flop timing'],
     why:['两次上升沿之间，输入变成 1 又回到 0，输出会跟着跳吗？','If D pulses between rising edges, will Q follow it?'],
     controls:[domain(ctl('period','时钟周期','Period',1,10,2,.1,'ns'),.001,100000),
@@ -103,8 +104,20 @@ export const models:Collection={
     compare:['rise',.5,1.5],duration:p=>p.period!*5,
     marks:p=>clockTrace(p).edges.map((e,i)=>stop('edge'+(i+1),`沿 ${i+1}`,`Edge ${i+1}`,e.x)),
     frame:(_,t)=>fmt(t,8)+' ns',
-    fields:[['out','输出 Q','Output Q'],['in','输入 D','Input D'],['sampled','上升沿数','Rising edges']],
-    data:(p,t)=>{const a=sampled(p,t);return [a.q,a.d,a.seen]},
+    fields:[['out','输出 Q','Output Q'],['in','输入 D','Input D'],['sampled','上升沿数','Rising edges'],['ones','稳读到 1 的次数','Certain high samples','',0]],
+    data:(p,t)=>{const a=sampled(p,t);return [a.q,a.d,a.seen,a.ones]},
+    given:(p,zh)=>zh?`周期 ${fmt(p.period!,8)} ns。D 在 ${fmt(p.rise!,8)} ns 变高，维持 ${fmt(p.pulse!,8)} ns。沿前后各避开 ${fmt(p.margin!,8)} ns。`:
+      `Period ${fmt(p.period!,8)} ns. D rises at ${fmt(p.rise!,8)} ns for ${fmt(p.pulse!,8)} ns. Avoid ${fmt(p.margin!,8)} ns on either side of an edge.`,
+    forecast:{at:'edge5',direct:true,label:'稳读到 1 的次数',en:'Certain high samples',unit:'',digits:0,
+      scale:()=>({min:0,max:5,step:1,start:2}),
+      read:(p,t)=>sampled(p,t).ones,
+      explain:(p,_,zh)=>{
+        const q=clockTrace(p),at=q.edges.filter(e=>e.value==='1').map(e=>fmt(e.x,8)),unsafe=q.edges.some(e=>e.value==='X')
+        if(!at.length)return zh?(unsafe?'沿边上变动的输入记作 X，不能算作稳读到 1。':'D 为 1 的这段时间里，没有上升沿。'):
+          (unsafe?'A transition in the protected interval is X. It is not a certain 1.':'No rising edge lands inside the high pulse.')
+        return zh?`只有 ${at.join('、')} ns 的上升沿落在稳定的高电平内。`:
+          `D is stably high at ${at.join(', ')} ns. Only those rising edges count.`
+      }},
     hint:['左右拖 D 的脉冲。让它跨过一条上升沿，或者挨着上升沿变。','Drag the pulse horizontally. Cover a rising edge or change very close to one.'],
     note:['沿附近输入变化时用 X 表示这次值不能保证。下个安全沿可以重新采样。','X marks an unsafe sample. A later safe edge can sample again.'],
     assume:['上升沿 D 触发器（D flip-flop），Q 初值 0，忽略传播延时。建立和保持窗口一样宽，边界也标 X。观察 5 个周期，窗口外的边沿不画。','Rising-edge D flip-flop. Initial Q is 0. Zero propagation delay. Equal setup and hold margins. Boundaries included in X. Show five periods only.'],

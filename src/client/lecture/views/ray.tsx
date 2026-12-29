@@ -15,7 +15,7 @@ import { useLocale, useText } from '../text.js'
 import { follow } from './drag.js'
 import { TurnBar, TurnNote, useTrying } from './guess.js'
 import type { Turn } from './guess.js'
-import { LiveNote, useOwn } from './live.js'
+import { LiveNote, ownMark, useOwn } from './live.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
 const STUFF = Object.keys(INDEX) as Medium[]
@@ -34,7 +34,8 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
   const svg = useRef<SVGSVGElement | null>(null)
   const before = moves.slice(0, -1).reduce<RayAction>((state, move) => adjusted(state, move.action), action)
   const after = last ? adjusted(before, last.action) : before
-  const state: RayState = { from: after.from, to: after.to, angle: before.angle + (after.angle - before.angle) * moving, ...own }
+  const now: RayState = { from: after.from, to: after.to, angle: before.angle + (after.angle - before.angle) * moving }
+  const state: RayState = { ...now, ...own }
   const settled = drawn === 1 && moving === 1 && !turn.waiting
 
   const W = Math.min(width, 520)
@@ -111,7 +112,7 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
   const label = guess === undefined ? undefined : aim(guess + ((guess > heading) === (Math.abs(guess - heading) < 26) ? 11 : -11), Math.min(edge(guess) - 30, reach))
 
   return (
-    <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined}>
+    <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined} {...ownMark(state, now)}>
       <svg ref={svg} className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title || live.rayName}>
         <defs><clipPath id={`dt2-wb-clip-${domId(item.at)}`}><rect width={W} height={H} rx={16} /></clipPath></defs>
         <g clipPath={`url(#dt2-wb-clip-${domId(item.at)})`}>

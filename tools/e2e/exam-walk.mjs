@@ -92,6 +92,17 @@ try {
   await size(560); await sleep(600); await drawn('.dt2-desk'); await shot('73-narrow'); check('窄屏：考点页不横着溢出', (await overflow()).length === 0, JSON.stringify(await overflow())); await size(1360); await sleep(400)
   await click('[data-dt2-action="pick-piles"]')
 
+  // 挑好了，每个考点问一道第一步，看看还记得多少；没挑的那一摞不问
+  await waitFor('[data-dt2-course="gauge"]', '看看忘了多少', 40_000)
+  check('只问挑了的考点', (await $('.dt2-grill-top')).includes(`共 ${after.length - 1} 块`), await $('.dt2-grill-top'))
+  await shot('73-gauge')
+  await page.eval(() => [...document.querySelectorAll('.dt2-choice')].at(-1).click())
+  await until(async () => (await $('[data-dt2-action="previous"]')) !== null, '下一个考点', signal, 8000); await sleep(300)
+  await click('[data-dt2-action="skip-gauge"]')
+  await waitFor('[data-dt2-course="gauge-result"]', '分好了堆')
+  check('想不起来的是忘光了，没答的按有点忘', await page.eval(() => [...document.querySelectorAll('[data-dt2-heap]')].map((el) => el.dataset.count).join()) === `0,${after.length - 2},1`)
+  await click('[data-dt2-action="settle-gauge"]')
+
   await waitFor('[data-dt2-action="confirm-plan"]', '课排好了', 40_000)
   const plans = (await records()).filter(({ action }) => action.name === 'course_plan').length
   const route = await course()
@@ -121,7 +132,7 @@ try {
     return Math.round(Math.abs(mark.top + mark.height / 2 - (box.top + (line.y + line.h / 2) * box.height)))
   })
   check('荧光笔划在那几个字上', off <= 4, `差 ${off} 像素`)
-  check('圈的字题里没有：退回去，照抄对了才上板', (await records()).filter(({ action }) => action.name === 'whiteboard_teach').length === 2)
+  check('圈的字题里没有：退回去，照抄对了才上板', (await records()).filter(({ action }) => action.name === 'whiteboard_teach' && action.args.lesson === 'l1').length === 2)
   await skipTo(() => page.eval(() => document.querySelectorAll('.dt2-wb-exam .dt2-wb-stroke').length > 0), '导师圈了第二问')
   await sleep(900)
   // 圈题里的图
@@ -142,7 +153,7 @@ try {
   check('圈题里的几个字：认得出，圈描在字上', caught.words.includes('变凉') && caught.off < 14, JSON.stringify(caught))
   await click('[data-dt2-wb-way="这是什么意思？"]')
   await waitFor('.dt2-wb-group-answer', '导师的回答', 30_000)
-  const state = (await records()).filter(({ action }) => action.name === 'whiteboard_teach').at(-1).circled ?? ''
+  const state = (await records()).findLast(({ action, circled }) => action.name === 'whiteboard_teach' && circled)?.circled ?? ''
   check('导师收到的是哪道题上的哪句话', /question a10 of the past papers/.test(state), state.slice(0, 260))
   await skipTo(() => page.eval(() => document.querySelectorAll('.dt2-wb-exam .dt2-wb-stroke').length > 1), '回答时又在题上划了线')
   await dark(true); await shot('78-dark'); await dark(false)
@@ -158,6 +169,8 @@ try {
   // 讲完做小测：答完才说照着哪一题出的
   await skipTo(() => $('[data-dt2-wb-act="review"], [data-dt2-wb-act="to-quiz"]').then(Boolean), '这一节讲完').catch(() => {})
   await click('[data-dt2-mode="quiz"]')
+  // 带着过的课不催着做题，点了才出
+  await click('[data-dt2-action="ask-quiz"]')
   await waitFor('.dt2-quiz-card .dt2-choice', '小测', 40_000)
   check('答之前不说照着哪一题出的', !(await $('[data-dt2-like]')))
   await click('.dt2-quiz-card .dt2-choice')

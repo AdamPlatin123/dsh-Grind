@@ -1,6 +1,7 @@
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain';
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js';
 import type { CourseExam } from '../../model/book/exam.js';
+import type { SharedCourse } from '../../model/course/shared.js';
 import type { DraftBook } from '../../model/book/textbook.js';
 import type { CourseBook } from '../../model/book/types.js';
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, Quiz, Told } from '../../model/course/types.js';
@@ -47,6 +48,10 @@ export declare class CourseStore {
         books?: CourseBook[] | undefined;
         exam?: CourseExam | undefined;
     }): Promise<CourseView>;
+    /** 收下别人发来的课，先是草稿。 */
+    receive(sessionId: string, file: SharedCourse): Promise<CourseView>;
+    /** 改什么由别处算：复习之前看看忘了多少在 `gauge.ts`，别人发来的课在 `received.ts`。 */
+    change(sessionId: string, make: (view: CourseView) => Partial<Course>): Promise<CourseView>;
     saveDraft(sessionId: string, draft: DraftBook[]): Promise<CourseView>;
     chooseBooks(sessionId: string, choice: 'own' | 'find' | 'use' | 'skip' | 'revise', books?: CourseBook[], topic?: string): Promise<CourseView>;
     /** 补书后的第一条路线必须先读过实页。记编号，不额外保存书中文字。 */
@@ -72,7 +77,7 @@ export declare class CourseStore {
     skipIntake(sessionId: string, roundId?: string, answers?: (string | null)[]): Promise<CourseView>;
     answerRound(sessionId: string, roundId: string, answers: (string | null)[]): Promise<CourseView>;
     /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
-    setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView>;
+    setPlan(sessionId: string, { note, lessons: sent, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView>;
     /** 排课的规则改过了，学习者说没上的课不用重排：以后不再问。 */
     keepPlan(sessionId: string): Promise<CourseView>;
     /** 学习者改路线：交上整张单子。开始过的课不能删，内容也不改，只能换日子和名字。 */

@@ -232,6 +232,8 @@ const send = (path: string, body: Blob): Promise<{ book: Book }> => {
   queue = turn.catch(() => undefined)
   return turn
 }
+/** 只收一份文件，不摆上桌：别人发来的课缺这本书。 */
+export const putBook = async (file: File): Promise<Book> => (await send(`/add?name=${encodeURIComponent(file.name)}`, file)).book
 const isPhoto = ({ name, type }: File): boolean => isPicture(name) || type.startsWith('image/')
 /** 照片按名字里的数排：手机拍的是接着编的。 */
 const inOrder = (photos: readonly File[]): File[] => [...photos].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))

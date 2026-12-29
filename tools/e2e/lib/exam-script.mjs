@@ -20,7 +20,7 @@ const pilesIn = (state) => [...state.matchAll(/^- (t\d+) ("(?:[^"\\]|\\.)*"): \d
 /** 超过 4 节要分单元，这里不分：第 4 摞往后并成一节。 */
 const plan = (piles) => ({
   note: '照你挑的排：考得最多的先讲，讲完马上拿真题练。',
-  lessons: (piles.length > 4 ? [...piles.slice(0, 3).map((one) => [one]), piles.slice(3)] : piles.map((one) => [one])).map((own) => ({ name: own.map((one) => one.name).join('和'), ids: own.map(({ id }) => id) })).map(({ ids, name }, i) => ({ kind: 'lesson', title: name.replace(/温度是什么/, '温度的定义'), en: 'Newton\'s law of cooling', goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: ids })),
+  lessons: (piles.length > 4 ? [...piles.slice(0, 3).map((one) => [one]), piles.slice(3)] : piles.map((one) => [one])).map((own) => ({ name: own.map((one) => one.name).join('和'), ids: own.map(({ id }) => id) })).map(({ ids, name }, i) => ({ kind: 'lesson', depth: 'rusty', blocks: ids.map((id) => id.replace('t', 'b')), title: name.replace(/温度是什么/, '温度的定义'), en: 'Newton\'s law of cooling', goal: `碰到考「${name}」的题，知道从哪下手`, points: ['题里哪几个字告诉你该用它', '一步步写出来'], minutes: 15, day: 1 + Math.floor(i / 2), exam: ids })),
 })
 /** 印着图的那道曲线题：2022 年的第 10 题。照片认出来的字，度数的写法不一定一样，再退一次就只圈后半句。 */
 const curve = (state) => `${/^- paper ([a-z]) "2022/m.exec(state)?.[1] ?? 'a'}10`
@@ -60,12 +60,14 @@ export function decideExam({ said, state, results, next, open, seq }) {
     const again = results.some((text) => text.includes('not sorted yet'))
     return tool('course_topics', { topics: again ? all : all.map((one, i) => (i === 0 ? { ...one, questions: one.questions.slice(0, -2) } : one)) })
   }
+  if (next.includes('Call course_gauge now')) return tool('course_gauge', { blocks: piles.map(({ id, name }) => ({ topic: id, name, question: `卷子上考「${name}」的题，第一步做什么？`, options: ['先看差了多少度', '先套公式', '先画表格'], answer: '先看差了多少度', why: '题里给的都是温度，差得多少决定快慢。' })) })
   if (/course_plan now/.test(next)) {
     const own = piles.filter(({ out }) => !out)
-    return tool('course_plan', plan(results.some((text) => text.includes('no lesson covers')) ? own : own.slice(0, -1)))
+    return tool('course_plan', plan(results.some((text) => /no lesson (?:covers|goes over)/.test(text)) ? own : own.slice(0, -1)))
   }
   const test = /call course_quiz now for lesson (l\d+)/.exec(next)?.[1]
   if (test) return tool('course_quiz', quiz(test, piles[0].ids))
+  if (said.includes('再出一道') && !results.some((text) => text.includes('"ok":true'))) return tool('course_quiz', quiz(open, piles[0].ids))
   // 学习者还没打开的那一节，第一段也照样先读、先写好
   const early = results.some((text) => text.includes('"ok":true') && text.includes('"part"')) ? undefined : /prepare lesson (l\d+) before/.exec(next)?.[1]
   if (early || /Call whiteboard_teach (again )?now/.test(next)) return tool('whiteboard_teach', { ...part(curve(state), ['变凉的快慢', '在 20 ℃ 的房间里变凉'][results.length] ?? '的房间里变凉'), lesson: early ?? open })

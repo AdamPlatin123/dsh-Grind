@@ -1,5 +1,6 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod'
+import { CircuitSchema } from '../circuit/schema.js'
 
 import { Selection } from '../book/textbook.js'
 import { MAX_PAPERS } from '../book/exam.js'
@@ -7,6 +8,9 @@ import type { CourseExam } from '../book/exam.js'
 import { BOOK_ID, MAX_BOOKS, MAX_PAGES } from '../book/types.js'
 import type { CourseBook } from '../book/types.js'
 import { LocaleSchema, SAFE_KEY } from '../schema.js'
+import type { Gauge } from './gauge.js'
+import { SHARED_FORMAT, SHARED_VERSION } from './shared.js'
+import type { FromOther, SharedCourse } from './shared.js'
 import type { Course, Quiz } from './types.js'
 
 const Key = z.string().regex(SAFE_KEY)
@@ -62,6 +66,18 @@ const ExamSchema: z.ZodType<CourseExam> = z.object({
   topics: z.array(z.object({ id: TopicId, name: z.string(), questions: z.array(QuestionId), pages: Pages.optional() })).optional(),
   aside: z.array(QuestionId).optional(), picked: z.array(TopicId).optional(),
 })
+export const BlockId = z.string().regex(/^b\d{1,2}$/, 'must be the id of a block in [Course State], such as "b2"')
+const DepthSchema = z.enum(['kept', 'rusty', 'lost'])
+export const HeapSchema = z.enum(['kept', 'rusty', 'lost', 'out'])
+export const PutSchema = z.enum(['in', 'later'])
+const GaugeSchema: z.ZodType<Gauge> = z.object({
+  blocks: z.array(z.object({
+    id: BlockId, name: z.string(), question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(),
+    needs: z.array(BlockId).optional(), topic: TopicId.optional(), said: z.number().int().nonnegative().nullable().optional(), moved: HeapSchema.optional(),
+    marks: z.number().optional(), put: PutSchema.optional(),
+  })),
+  more: z.string().optional(), skippedAt: z.string().optional(), settledAt: z.string().optional(),
+})
 /** 放宽一点：为了超出几个字退回重写，学习者要多等一轮。 */
 const POINT_MAX = 200
 const lessonFields = {
@@ -77,7 +93,29 @@ const lessonFields = {
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
 const loose = { ...lessonFields, goal: z.string().trim().max(300), points: z.array(z.string().trim().min(1).max(POINT_MAX)).max(8) }
-const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional(), exam: z.array(TopicId).optional() })
+const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional(), exam: z.array(TopicId).optional(), depth: DepthSchema.optional(), pace: DepthSchema.optional(), blocks: z.array(BlockId).optional() })
+
+/** 别人发来的文件：只收认得的几栏，多出来的丢掉。里面的字会给导师看，所以限长、去掉控制字符。 */
+const clean = <T extends z.ZodType>(schema: T) => z.preprocess((text) => (typeof text === 'string' ? text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ') : text), schema)
+const ForeignBook = z.object({
+  id: z.string().regex(BOOK_ID), name: clean(z.string().trim().min(1).max(200)), kind: BookKindSchema, pages: Sheet, shift: z.number().int().nonnegative().optional(),
+  chapters: z.array(z.object({ title: clean(z.string().trim().max(200)), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })).max(1000),
+  picks: z.array(Span).min(1).max(300), article: z.literal(true).optional(), url: z.string().url().regex(/^https?:\/\//).max(2000).optional(),
+})
+const ForeignLesson = z.object({
+  kind: lessonFields.kind, minutes: Minutes, day: Day,
+  title: clean(lessonFields.title), en: clean(lessonFields.en), ask: clean(lessonFields.ask), unit: clean(lessonFields.unit),
+  goal: clean(loose.goal), points: z.array(clean(z.string().trim().min(1).max(POINT_MAX))).max(8),
+  pages: z.object({ book: z.number().int().nonnegative(), from: Sheet, to: Sheet }).refine(({ from, to }) => from <= to).optional(),
+})
+export const SharedCourseSchema = z.object({
+  format: z.literal(SHARED_FORMAT), v: z.literal(SHARED_VERSION), topic: clean(z.string().trim().min(1).max(300)), kind: CourseKindSchema, locale: LocaleSchema,
+  lessons: z.array(ForeignLesson).min(1).max(MAX_LESSONS), books: z.array(ForeignBook).max(MAX_BOOKS).optional(),
+}).refine(({ lessons, books = [] }) => lessons.every(({ pages }) => !pages || pages.book < books.length), 'a lesson points at a material that is not in the file')
+  .refine(({ books = [] }) => new Set(books.map(({ id }) => id)).size === books.length, 'the same material is listed twice') as z.ZodType<SharedCourse>
+const FromOtherSchema: z.ZodType<FromOther> = z.object({
+  at: z.string(), lacks: z.array(ForeignBook.extend({ lessons: z.array(z.object({ id: LessonId, from: Sheet, to: Sheet })) })) as unknown as z.ZodType<FromOther['lacks']>,
+})
 
 const Name = z.string().trim().min(1).max(200)
 export const SOURCE_TEXT_MAX = 12_000
@@ -92,7 +130,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
-  textbooks: Selection.optional(),
+  textbooks: Selection.optional(), fromOther: FromOtherSchema.optional(), gauge: GaugeSchema.optional(),
   basics: BasicsSchema.optional(), intakeSkippedAt: z.string().optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional(), before: z.boolean().optional(), none: z.string().optional() })).min(1),
@@ -105,7 +143,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
 })
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
+  questions: z.array(z.object({ question: z.string(), circuit: CircuitSchema.optional(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), times: z.array(z.string()).optional(), answeredAt: z.string().optional(),
 })
 
@@ -114,15 +152,22 @@ export const QuizSchema: z.ZodType<Quiz> = z.object({
 export const AskArgsSchema = z.strictObject({ questions: z.array(Question).min(1).max(5) })
 export const PlanArgsSchema = z.strictObject({
   note: z.string().trim().min(1).max(300),
-  lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional(), exam: z.array(TopicId).min(1).max(8).optional() })).min(1).max(MAX_LESSONS),
+  lessons: z.array(z.strictObject({ ...lessonFields, pages: Pages.optional(), exam: z.array(TopicId).min(1).max(8).optional(), depth: DepthSchema.optional(), blocks: z.array(BlockId).max(8).optional() })).min(1).max(MAX_LESSONS),
   /** 只加几节时才写：跟在哪一节后面，换掉哪几节还没上的。别的课原样不动。 */
   after: LessonId.optional(), instead_of: z.array(LessonId).min(1).max(40).optional(),
 })
 export type PlanArgs = z.infer<typeof PlanArgsSchema>
+/** 复习之前看看忘了多少：一块一道题。`needs`：前面第几块想不起来，这块就做不了。 */
+export const GaugeArgsSchema = z.strictObject({ blocks: z.array(z.strictObject({
+  name: z.string().trim().min(1).max(60), question: z.string().trim().min(1).max(400), options: z.array(z.string().trim().min(1).max(160)).min(2).max(6),
+  answer: z.string().trim().min(1).max(160), why: z.string().trim().min(1).max(300),
+  needs: z.array(z.number().int().min(1).max(20)).max(8).optional(), topic: TopicId.optional(), marks: z.number().min(0).max(300).optional(),
+})).min(1).max(20) })
+export type GaugeArgs = z.infer<typeof GaugeArgsSchema>
 export const QuizArgsSchema = z.strictObject({
   lesson: LessonId,
   questions: z.array(z.strictObject({
-    question: z.string().trim().min(1).max(400), options: Options,
+    question: z.string().trim().min(1).max(400), options: Options, circuit: CircuitSchema.optional(),
     answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
     /** 考的是这一节的第几个知识点。 */
     point: z.number().int().min(1).max(8).optional(),
@@ -132,7 +177,7 @@ export const QuizArgsSchema = z.strictObject({
     place: z.number().int().min(1).max(5).optional(),
     /** 照着往年卷子上的哪一题出的。 */
     like: QuestionId.optional(),
-  })).min(2).max(12),
+  })).min(1).max(12),
 })
 export type QuizArgs = z.infer<typeof QuizArgsSchema>
 /** 把往年卷子上的题按考点分开。`missed`：程序没认出来的题，指给程序看写在哪。 */

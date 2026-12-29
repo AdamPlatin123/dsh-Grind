@@ -26,7 +26,7 @@ it('相差不到 0.001 cm，也按图示有效数字区分零和接近零', () =
 })
 
 it('在揭晓帧，预测、板上读数和导师看到的数字相同', () => {
-  const quantity: Record<string, number> = { pressure: 1, force: 2 }
+  const quantity: Record<string, number> = { pressure: 1, force: 2, latchclock: 3, chipvia: 3, clockslack: 2 }
   for (const model of ['heat', 'pressure', 'phase', 'motion', 'force', 'collision', 'interference', ...Object.keys(subjects)]) {
     const forecast = studies[model]?.forecast
     if (!forecast) continue

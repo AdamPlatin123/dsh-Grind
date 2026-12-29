@@ -21,7 +21,7 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
 .dt2-lab[data-lesson=watch] header button { color: var(--lab-blue); }
 .dt2-lab[data-lesson] .dt2-lab-tools { border-radius: 16px; box-shadow: var(--dt2-lift-1); }
 .dt2-lab[data-lesson] .dt2-lab-tools[hidden] { display: none; }
-.dt2-wb-col-draw[data-one]:has(.dt2-lab[data-lesson=try]) { position: static; }
+.dt2-wb-col-draw[data-one]:has(.dt2-lab[data-lesson=try], [data-dc-mode=try]) { position: static; }
 /* 讲义这时还没有推导，先让学生看整幅实验。旁边真的写了字再分栏。 */
 .dt2-wb-two:has(> .dt2-wb-col-draw .dt2-lab):has(> .dt2-wb-col:not(.dt2-wb-col-draw):empty) { display: block; }
 /* 对比时只有一条题设的双栏讲义，把整行让给两张图。长推导仍在原列。 */
@@ -29,8 +29,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   display: flex; flex-direction: column; align-items: stretch; gap: 12px;
 }
 .dt2-lab-trying { display: none; flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled) .dt2-wb-say .dt2-lab-trying { display: block; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying { display: block; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
 .dt2-lab[data-prediction] header { min-height: 36px; }
 .dt2-lab[data-prediction] header > div { max-width: calc(100% - 106px); }
 .dt2-lab [data-guess-axis] { outline: none; }

@@ -10,7 +10,7 @@ const questions = [1, 2, 3, 4, 5].map(n => ({ question: n + ' B 等于多少 bit
 afterEach(() => { resetCourseForTests(); vi.unstubAllGlobals() })
 
 async function setup(kind: 'test' | 'lesson', ready = false) {
-  const f = await start('review', undefined, '计算机网络')
+  const f = await start('long', undefined, '计算机网络')
   await f.use(f.a, 'course_ask', QUESTIONS)
   const first = await f.post('/basics', { answers: BASICS })
   await f.post('/answers', { roundId: first.view.asking!.id, answers: ['求导', null] })
