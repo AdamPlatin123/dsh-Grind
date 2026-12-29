@@ -4,7 +4,6 @@ import { ASK_STYLES } from './styles-ask.js'
 import { SCENE_STYLES } from './styles-scene.js'
 import { LAB_STYLES } from './physics/styles-lab.js'
 import { TERM_STYLES } from './styles-terms.js'
-
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
 
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */

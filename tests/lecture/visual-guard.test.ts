@@ -261,3 +261,14 @@ it('局部关系用已有的向量、节点和示意图，化学键和磁感线�
     expect(a.parts.map(p=>p.id)).toEqual(expect.arrayContaining([...ids]))
   }
 })
+
+it('模型是候选，没给量值时按第一句话画电路示意图，不调用默认数值的实验',()=>{
+  for (const [say,mode] of [
+    ['输入正峰时，集电极电压降到最低，输出下沿被削平。',10],
+    ['先看静态工作点，再看输出怎么削顶。',1],
+    ['先看输出波形，再看静态工作点。',8],
+  ]as const) {
+    const plan=teach([{say}],'模拟电子技术',{title:'共射'})
+    expect(pic(plan.steps[0]!),say).toMatchObject({type:'physics',model:'bjtguide',params:[{key:'mode',value:mode}]})
+  }
+})

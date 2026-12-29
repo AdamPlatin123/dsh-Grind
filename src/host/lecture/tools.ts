@@ -13,7 +13,7 @@ import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext 
 import katex from 'katex'
 
 import { struck } from '../../model/text.js'
-import { lessonKey, splitKey } from '../../model/course/types.js'
+import { lessonKey, splitKey, type PlanLesson } from '../../model/course/types.js'
 import { wrongWork } from '../../model/lecture/worked.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines, salvage } from '../../model/lecture/check.js'
@@ -125,7 +125,7 @@ export interface TeachRoute {
   /** 学科和单元只用来消除歧义。 */
   subject?(board: string): (string | undefined)[]
   /** 当前课节原题，供画图核对用，不把整门课其他题的数字混进来。 */
-  lesson?(board: string): Pick<import('../../model/course/types.js').PlanLesson, 'title' | 'ask' | 'en'> | undefined
+  lesson?(board: string): Pick<PlanLesson, 'title' | 'ask' | 'en'> | undefined
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
   pages?(sessionId: string, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): Promise<CheckInput['pageOf']>
   /** 学习者带了往年卷子：这几步要用到的题上印着哪些字。 */

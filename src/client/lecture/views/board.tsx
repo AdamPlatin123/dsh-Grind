@@ -1,11 +1,9 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
-import type { ReactNode } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { stepActions } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
-import { focusOf, foldBoard, isCopy, pictureOf } from '../fold.js'
-import type { Item } from '../fold.js'
+import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'

@@ -8,7 +8,7 @@ const lessons: [course:string, title:string, say:string, kind:VisualKind, explic
   ['力学', '弹簧振子', '看弹簧振子的位移和速度曲线，穿过平衡位置时速度最大。', 'force', true, 'spring'],
   ['电磁学', '电场强度', '画出正点电荷的电场线，箭头从电荷向外。', 'field', true, 'field'],
   ['电磁学', '电磁感应', '看磁铁 N 极靠近线圈时的磁场方向。', 'field', true],
-  ['模拟电子技术', '共射', '输入正峰时，集电极电压降到最低，输出下沿被削平。', 'wave', false],
+  ['模拟电子技术', '共射', '输入正峰时，集电极电压降到最低，输出下沿被削平。', 'wave', false, 'cescope'],
   ['模电', '共射放大器', '输出从集电极取，发射极接地，基极通过电阻接正电源。', 'wiring', false],
   ['数学', '导数的几何意义', '在 y=x² 上，标出点 (1,1)，让割线逼近这个点的切线。', 'function', true, 'secant'],
   ['高中数学', '直角三角形', '画直角三角形 ABC，∠B = 90°，AB = 3，BC = 4。', 'geometry', true],
@@ -31,7 +31,7 @@ const lessons: [course:string, title:string, say:string, kind:VisualKind, explic
   ['地理', '地轴', '看地轴倾斜方向，地球公转到另一边，地轴仍指向同一方向。', 'space', true, 'seasons'],
   ['经济学', '需求和供给', '画出需求曲线和供给曲线，把它们相交的地方标出来。', 'function', true, 'market'],
   ['力学', '匀减速', '画出初速度 20 m/s，加速度 −5 m/s² 的速度时间图，刹车到停止。', 'function', true, 'motion'],
-  ['模电', '共射', '先看静态工作点，再看输出怎么削顶。', 'bias', true],
+  ['模电', '共射', '先看静态工作点，再看输出怎么削顶。', 'bias', true, 'bjtload'],
 ]
 describe('依据正在讲的原题定位第一处可见关系',()=>{
   it.each(lessons)('%s · %s · %s',(course,title,say,kind,explicit,model)=>{
@@ -60,7 +60,7 @@ describe('相似提法换了教学对象或题设',()=>{
     ['画出 I saw a guide with binoculars 里介词短语的两种附着。','英语','process','attachment'],
     ['画出 I saw a man with a telescope 里介词短语的两种附着。','英语','process'],
     ['画出与门的两个输入和输出。','逻辑门','wiring'],
-    ['先看输出波形，再看静态工作点。','共射','wave'],
+    ['先看输出波形，再看静态工作点。','共射','wave','cescope'],
   ]
   it.each(cases)('%s',(line,topic,kind,model)=>{
     expect(visualNeed(line,[topic])).toEqual({kind,explicit:true,models:model?[model]:[]})

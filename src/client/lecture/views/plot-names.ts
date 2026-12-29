@@ -18,11 +18,23 @@ export const crossed = ({ points, extra }: PlotLayout, box: Area): number =>
   [points, ...extra.map((one) => one.points)].reduce((sum, line) => sum + line.filter((p) => p && p.x > box.left - 3 && p.x < box.right + 3 && p.y > box.top - 3 && p.y < box.bottom + 3).length, 0)
 
 /** 后来加的那几条，名字跟在线的右头，上下留在框里。 */
-export function endName({ frame }: PlotLayout, points: readonly (Pt | null)[], text: string): Name | undefined {
+export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: string): Name | undefined {
   const end = points.findLast((point) => point !== null)
   if (!end) return undefined
-  const [x, y] = [Math.min(end.x, frame.right) - 6, Math.min(frame.bottom - 8, Math.max(frame.top + 14, end.y - 10))]
-  return { x, y, anchor: 'end', area: areaOf(x, y, 'end', text) }
+  const { frame } = plot
+  const x = Math.min(end.x, frame.right) - 6
+  const at = (offset: number): Name => {
+    const y = Math.min(frame.bottom - 8, Math.max(frame.top + 14, end.y + offset))
+    return { x, y, anchor: 'end', area: areaOf(x, y, 'end', text) }
+  }
+  // 右端的字可能正好压住另一条曲线。优先原位，再试本条线下方，最后才离开线端。
+  let best = at(-10), cost = crossed(plot, best.area)
+  for (const offset of [19, -30, 39, -50, 59]) {
+    if (!cost) break
+    const candidate = at(offset), next = crossed(plot, candidate.area)
+    if (next < cost) { best = candidate; cost = next }
+  }
+  return best
 }
 /** 整张图的名字：先写左上角，那里有线、有点，就换到空的角上。`still`：正让人猜这条线怎么走，名字一挪就说漏了，不挪。 */
 export function titleName(plot: PlotLayout, text: string, others: readonly Area[], still = false): Name {
