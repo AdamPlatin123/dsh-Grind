@@ -66,6 +66,9 @@ it('换路后不能沿用旧读数；回看旧条件与显式单位换算仍能�
   const now={...old,circuit:branch(false),trace:'kcl-A'}
   expect(checkDCWords(now,'现在 R3 电流是 0.5 A。',old)).not.toBeNull()
   expect(checkDCWords(now,'原来 R3 电流是 0.5 A，现在 R3 电流是 750 mA。',old)).toBeNull()
+  // 交过来的是配音念的话，单位已经换成汉字
+  expect(checkDCWords(now,'现在 R3 电流是 750 毫安。',old)).toBeNull()
+  expect(checkDCWords(now,'现在 R3 电流是 50 毫安。',old)).not.toBeNull()
   expect(checkDCWords(now,'R3 电流是 500 mA。',old)).not.toBeNull()
   const facts=measurements([{say:'断开',do:now}])[0]
   expect(facts).toMatch(/At A .*left 0\.75.*right -0\.75/)

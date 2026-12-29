@@ -6,9 +6,10 @@
 import { struck } from '../text.js'
 import { CAPPED, readTex } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
-import { mathWords, plainWords, ratioWords, UNITS } from './numbers.js'
+import { mathWords, plainWords, ratioWords } from './numbers.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
+import { unitsInText } from './units.js'
 
 export interface Sentence { readonly text: string; readonly aloud: string }
 
@@ -18,7 +19,7 @@ const isChinese = (text: string): boolean => /[\u3400-\u9fff]/.test(text)
 /** 说的是代码：`x == 5`、`x += 1`。 */
 const CODE = /`|==|[-+*!]=|=>|->|::|\(\)/
 /** 没写 $、直接打出来的式子：`x = 2`。 */
-const TYPED = /[a-zA-Z\d)]\s*[=≠≈≤≥×÷]|\^|[²³]/
+const TYPED = /[a-zA-Z\d)]\s*[=≠≈≤≥×÷]|\^|[²³]|\d⁻?[⁰¹⁴-⁹]/
 
 const NUMBER = '零〇一二两三四五六七八九十百千万点半\\da-zA-Z'
 /** 以前的课里坐标写成「一逗号零」：两头都是数才算，真在说标点的不动。 */
@@ -33,7 +34,6 @@ const BETWEEN = new RegExp(`(?<=(?<![a-zA-Z])${LETTER}|\\d|\\))\\s*/\\s*(?=${LET
 /** 没包进 $…$ 的斜线。交给语音，有的念「斜杠」，有的念成「拾」：「3/2」成了「三拾二」。 */
 const slashless = (text: string): string => text.replace(/／/g, '/')
   .replace(/(?<![\d/])(\d{4})\/(\d{1,2})\/(\d{1,2})(?![\d/])/g, '$1 年 $2 月 $3 日')
-  .replace(/(?<![a-zA-Z/])(km\/h|m\/s|r\/min)(\^2|²)?(?![a-zA-Z/])/g, (all, unit: string, square?: string) => UNITS[square ? `${unit}^2` : unit] ?? all)
   // 「第 3/5 题」不是分数
   .replace(/(第\s*\d+)\s*\/\s*(?=\d)/g, '$1，')
   .replace(/(?<![\w).]\s*)[-−](?=\d+\s*\/\s*\d)/g, '负 ')
@@ -61,7 +61,8 @@ function quiet(text: string, zh: boolean, code: boolean): string {
 /** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。`whole`：这句话所在的整步。 */
 function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string): string => read): string {
   const binary = /二进制|补码|反码/.test(whole)
-  const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
+  const typed = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
+  const written = zh ? unitsInText(typed) : typed
   const spoken = written.replace(MATH, (all, tex: string, at: number) => { const read = formula(readTex(tex, zh)); return ` ${zh ? mathWords(read, written.slice(at + all.length), binary) : read} ` }).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   const plain = spoken.replace(FACES, '')

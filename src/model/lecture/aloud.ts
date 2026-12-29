@@ -4,7 +4,8 @@
  * 字幕上写的是公式，配音要念的是话，这里从前一个得出后一个。不认得的记号跳过不念，不会报错，也不会把反斜杠念出来。
  * 纯函数，不依赖 KaTeX、React 和宿主。
  */
-import { joinTex, unitWords, UNITS } from './numbers.js'
+import { joinTex } from './numbers.js'
+import { unitsInTex } from './units.js'
 type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
 interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[] }
 
@@ -96,7 +97,7 @@ class Reader {
     if (token === '{') return { kind: 'text', ...this.wrap(this.group()) }
     this.#at += 1
     const words = /^\\(?:text|textbf|textrm|mathrm|operatorname)\*?\s*\{([^{}]*)\}$/.exec(token)
-    if (words) return { kind: 'text', say: (this.zh && UNITS[words[1]!.trim()]) || words[1]!.replace(/[_^]/g, ' ').trim() }
+    if (words) return { kind: 'text', say: words[1]!.replace(/[_^]/g, ' ').trim() }
     // Δt 是一个东西，不是 Δ 乘 t
     if (token === '\\Delta' || token === '\\partial') {
       const of = /^[a-zA-Z]$/.test(this.peek() ?? '') ? this.tokens[this.#at] : undefined
@@ -251,7 +252,6 @@ class Reader {
     if (high === '*') return this.zh ? `${say} 星` : `${say} star`
     if (/^(\d+ )?(正|负|positive|negative)$/.test(high)) return `${say} ${high}`
     if (base.kind === 'func') return high === '负 1' || high === 'negative 1' ? `arc ${say}` : this.zh ? `${say} 的 ${high} 次方`.replace(' 的 2 次方', ' 平方') : `${say} ${high === '2' ? 'squared' : `to the power of ${high}`}`
-    if (say === '米每秒' && high === '2') return '米每二次方秒'
     const whole = base.kind === 'group' && !simple(base.items ?? [])
     if (this.zh) return `${say}${whole ? '，整体' : ' '}的${{ 2: '平方', 3: '立方' }[high] ?? ` ${high} 次方`}${whole ? '，' : ''}`
     return `${say}${whole ? ', all' : ''} ${{ 2: 'squared', 3: 'cubed' }[high] ?? `to the power of ${high}`}${whole ? ',' : ''}`
@@ -277,8 +277,6 @@ class Reader {
       else if (kind === 'group' && mixed(inside)) say = this.zh ? `${i > 0 ? '，' : ''}${times(before) ? '乘 ' : ''}${say}${i < items.length - 1 ? '，' : ''}` : `${callable(before) ? 'of ' : 'the quantity '}${say}${i < items.length - 1 ? ',' : ''}`
       else if (kind === 'group' && !this.zh && callable(before)) say = `of ${say}`
       else if (kind === 'num' && this.zh && items[i + 1]?.kind !== 'rel' && /^[a-zA-Z](?![a-zA-Z])/.test(items[i + 1]?.say ?? '') && (items[i + 1]!.kind === 'var' || items[i + 1]!.items)) say = inChinese(say)
-      // 三位以上的数会换成话，后面的单位得一起换，不然念成字母
-      else if (kind === 'text' && this.zh && before?.kind === 'num' && /^\d{3}/.test(before.say)) say = unitWords(say) ?? say
       else if (kind === 'dots' && items[i + 1] === undefined) say = this.zh ? '等等' : 'and so on'
       if (kind === 'big' && this.zh && /时，$/.test(say)) limit = true
       out += `${say} `
@@ -314,7 +312,8 @@ const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s*([�
 
 /** 一条公式念出来是什么。`tex` 不带 $。 */
 export function readTex(tex: string, zh: boolean): string {
-  const colons = joinTex(tex).replace(/\\(?:colon|ratio)(?![a-zA-Z])|[：∶]/g, ':')
+  const joined = joinTex(tex)
+  const colons = (zh ? unitsInTex(joined) : joined).replace(/\\(?:colon|ratio)(?![a-zA-Z])|[：∶]/g, ':')
     // `f: A \to B` 的冒号不是比，停一下
     .replace(/^(\s*[a-zA-Z]\w*\s*):(?=\s*(?:[A-Z]|\\math).*(?:\\(?:to|rightarrow|longrightarrow|hookrightarrow)(?![a-zA-Z])|→))/, '$1,')
   const written = colons.replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })

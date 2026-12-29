@@ -53,7 +53,7 @@ const WORDS_AFTER = /^(?:\s*\/|[-'’.]\s?[a-zA-Z]|\.\d|\s+[a-zA-Z]{2,}(?<!\s(?:
 const AFTER_DIGIT = /^(?:[abcnrtuvwxyz]|delta|alpha|beta|theta|lambda|mu|phi|sigma|omega|gamma)/i
 /** 「beta 版」「alpha 通道」说的不是那个字母。 */
 const NAMED = /^\s*(?:版|测试|通道|阶段|用户)/
-const POWER = new RegExp(`\\s*(的\\s*)?(?:(平方|立方)(?!根|差|和(?!\\s*[a-zA-Z0-9]))|((?:负\\s*)?(?:\\d+|[a-z]|[${CN}]+))\\s*次方(?!根))|\\^(-?\\d+|[a-z])|([²³])`, 'y')
+const POWER = new RegExp(`\\s*(的\\s*)?(?:(平方|立方)(?!根|差|和(?!\\s*[a-zA-Z0-9]))|((?:负\\s*)?(?:\\d+|[a-z]|[${CN}]+))\\s*次方(?!根))|\\^(-?\\d+|[a-z])|([²³]|(?<=\\d)⁻?[⁰¹²³⁴-⁹]+(?![⁺⁻]))(?![⁰¹²³⁴-⁹])`, 'y')
 const AREA = /^\s*(千|厘|分|毫|微)?米|^\s*(公里|英尺|英里|码)/
 const OPERATORS: readonly (readonly [RegExp, string, Op['kind']])[] = [
   [/不等于|≠/y, '\\neq', 'rel'], [/约等于|≈/y, '\\approx', 'rel'], [/大于(?:或)?等于|≥|>=/y, '\\ge', 'rel'], [/小于(?:或)?等于|≤|<=/y, '\\le', 'rel'],
@@ -94,7 +94,8 @@ const signAt = (text: string, at: number): { readonly sign: '' | '-' | '+'; read
 /** 从 `at` 开始的一项：数、字母、坐标、分数、根号，带不带系数和乘方。`unsure`：是一项，但写法不止一种。 */
 function termAt(text: string, at: number): Term | 'unsure' | undefined {
   const before = text.slice(0, at)
-  if (/[a-zA-Z\d]$/.test(before)) return undefined
+  // 「5 kg·m²」的 m 是单位，不是一个字母
+  if (/[a-zA-Z\d]$|(?:[a-zA-ZμΩ]{2}|\d\s+[a-zA-ZμΩ])[·⋅/]$/.test(before)) return undefined
   // (1, 0)
   const written = /^\(\s*-?\d+(?:\.\d+)?(?:\s*[,，]\s*-?\d+(?:\.\d+)?)+\s*\)/.exec(text.slice(at))
   if (written) return { tex: written[0].replace(/\s*[,，]\s*/g, ', '), end: at + written[0].length, bare: false, alone: true, minus: false, power: false }
@@ -183,7 +184,7 @@ function powerAt(text: string, at: number): { readonly tex: string; readonly end
   if (square && !of && AREA.test(text.slice(end))) return undefined
   const times = count?.replace(/^负\s*/, '')
   const plain = times && (/^[\da-z]+$/.test(times) ? times : numberOf(times))
-  const value = square ? { 平方: '2', 立方: '3' }[square] : count ? plain && (count === times ? plain : `-${plain}`) : caret ?? { '²': '2', '³': '3' }[small ?? '']
+  const value = square ? { 平方: '2', 立方: '3' }[square] : count ? plain && (count === times ? plain : `-${plain}`) : caret ?? (small && Array.from(small, (ch) => (ch === '⁻' ? '-' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(ch))).join(''))
   return value === undefined ? undefined : { tex: `^{${value}}`, end }
 }
 
