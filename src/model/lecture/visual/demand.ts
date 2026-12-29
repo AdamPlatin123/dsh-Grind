@@ -5,6 +5,7 @@ import type { LectureView, LessonCard, Segment, SegmentKind, Step } from '../typ
 import { aboutTerms } from '../physics/choose.js'
 import { modelOf } from '../physics/registry.js'
 import { analogNeed, analogTopic, type Analog } from './analog.js'
+import { deviceView, type DeviceView } from './device.js'
 import { visualNeed, type VisualKind } from './need.js'
 import { subjects } from './need-objects.js'
 
@@ -30,6 +31,7 @@ export interface Demand {
   models: string[]
   explicit: boolean
   analog?: Analog | undefined
+  device?: DeviceView | undefined
   goal?: Goal | undefined
   line: string
   context: string[]
@@ -94,8 +96,9 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
     ? [...hints.map(g=>g.what),point,title]:[title,point]
   const context = tidy([spokenNow,question,hand?.asked?.words,...about,...history.slice(0,2),...hints.map(g=>g.what),
     lesson?.title,view.lecture.topic,lesson?.ask,lesson?.en,...history.slice(2),...subject])
-  const analog = analogNeed(line,context,request || explicit && visualWord.test(line))
-  const need = analog ?? visualNeed(line,context)
+  const device = deviceView(line,context)
+  const analog = !device ? analogNeed(line,context,request || explicit && visualWord.test(line)) : undefined
+  const need = device ?? analog ?? visualNeed(line,context)
   // 只在当句已经要求看图时，才允许目标或被选中的课题解释“这里”“这条”。
   const focus = (explicit || request) && continuation.test(line) ?
     tidy([...hints.map(g=>g.what),...direct.filter(t=>visualWord.test(t))])[0] : undefined
@@ -122,5 +125,5 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const base = !fresh && lastChange < 0 ? [view.lecture.topic, lesson?.ask, lesson?.title,point] : []
   const conditions = tidy([...base,title,...priorData,question,spokenNow,spoken]).join('\n')
   return {kind:chosen.kind, models, explicit:explicit||request||('explicit' in chosen && chosen.explicit),
-    analog:target, goal:fitting, line,context,conditions,zh:view.lecture.locale==='zh'}
+    analog:target, device, goal:fitting, line,context,conditions,zh:view.lecture.locale==='zh'}
 }

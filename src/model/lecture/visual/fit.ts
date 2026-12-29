@@ -135,6 +135,20 @@ export function fits(a:Element, d:Demand, safe?:Action, current=false):boolean {
     const about=a.type==='physics' ? modelOf(a.model)?.title : 'label' in a ? a.label : undefined
     return !!about && mentions(d,about) || current && !about && ['scene','diagram','timeline','plane','ray','circuit','schematic','molecule','plot','bars'].includes(a.type)
   }
+  if (d.device) {
+    if (a.type==='physics') return d.models.includes(a.model) && namedModel(a,d,current)
+    if (a.type==='scene' && safe?.type==='scene' && JSON.stringify(a.parts)===JSON.stringify(safe.parts))return true
+    // 没有自动图时仍允许导师自己画，但须有该器件对应的引脚或横纵轴。
+    if (a.type!=='scene' || !a.parts.some(p=>p.is==='line')) return false
+    const s=[a.label,...a.parts.map(p=>p.text)].join(' ')
+    switch(d.device.name) {
+      case 'common-base':return /共基|common.base/i.test(s) && /输入|input/i.test(s) && /输出|output/i.test(s)
+      case 'discharge':return /电容|\bC\b|capacitor/i.test(s) && /负载|R_?L|load/i.test(s)
+      case 'inverter':return /pMOS/i.test(s) && /nMOS/i.test(s) && /输出|output|V_?out/i.test(s)
+      case 'channel':return /V_?DS|漏源电压/i.test(s) && /I_?D|漏极?电流/i.test(s)
+      default:return s.toLowerCase().includes(d.device.name) && /发射极|emitter|\bE\b/i.test(s)
+    }
+  }
   if(a.type==='physics')return namedModel(a,d,current)
   if(a.type==='scene') {
     if (safe?.type==='scene' && JSON.stringify(a.parts)===JSON.stringify(safe.parts))return true

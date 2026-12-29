@@ -1,3 +1,4 @@
+import { observesPart } from './need-parts.js'
 import { lessonIndex } from './need-titles.js'
 import { aboutTerms } from '../physics/choose.js'
 
@@ -16,21 +17,24 @@ export const clean = (s: string) => s.replace(/([xe])([⁰¹²³⁴⁵⁶⁷⁸�
   .replace(/\b(?:H\s*2\s*[OS](?:\s*2)?|[NSC]\s*O\s*2|C\s*H\s*4|N\s*H\s*3|O\s*3)\b/g, m=>m.replace(/\s/g,''))
 
 export const noPicture = either(
-  /(?:不[必用要需想再去]|无需|无须|别|免去|省[去略]|跳过|不需要|用不着|没必要|不依赖|没有必要|不是要你?)(?!公式|文字|列式|推导|算式)(?:再|继续|用|去|看|重复|在这里|给我|任何|新的?|这[个张幅]){0,4}(?:画|绘|作图|演示|示意|展示|可视化|动[画图]|[^\s,。]{0,8}图(?!书))/,
-  /(?:不[要必用]|无[需须]|别|不需要|没必要)(?:再|继续)?(?:在|把|将)?[^,。]{0,12}(?:标[在上到注明出记这那]|圈[出住]|涂[上成])|不(?:画|绘|作图|看图|演示|配图)|(?:画图|图|演示)(?:就|可以)?(?:算了|免了|不必了|不用了|省去|省略)|口头(?:说[明清]|解释|讲解)(?:就够|即可|就[行好])|只(?:要|需要|用)?(?:文字|口头|口算|结论|说结论|给答案|列式|算数|讲定义|背诵)/,
+  /(?:不[要用必再]?|(?<![分特])别|无需)(?:再|继续|急着)?(?:看|观察|对照|盯着)|\b(?:do not|don['’]t|no need to|skip|avoid) (?:look(?:ing)? at|watch(?:ing)?|observ(?:e|ing))\b/,
+  /(?:不[必用要需想再去]|无需|无须|(?<![分特])别|免去|省[去略]|跳过|不需要|用不着|没必要|不依赖|没有必要|不是要你?)(?!公式|文字|列式|推导|算式)(?:再|继续|用|去|看|重复|在这里|给我|任何|新的?|这[个张幅]){0,4}(?:画|绘|作图|演示|示意|展示|可视化|动[画图]|[^\s,。]{0,8}图(?!书))/,
+  /(?:不[要必用]|无[需须]|(?<![分特])别|不需要|没必要)(?:再|继续)?(?:在|把|将)?[^,。]{0,12}(?:标[在上到注明出记这那]|圈[出住]|涂[上成])|不(?:画|绘|作图|看图|演示|配图)|(?:画图|图|演示)(?:就|可以)?(?:算了|免了|不必了|不用了|省去|省略)|口头(?:说[明清]|解释|讲解)(?:就够|即可|就[行好])|只(?:要|需要|用)?(?:文字|口头|口算|结论|说结论|给答案|列式|算数|讲定义|背诵)/,
   /\b(?:do not|don['’]t|not|never|no need to|needn['’]t|skip|without|avoid|no) (?:\w+ ){0,3}(?:draw\w*|plot\w*|graph\w*|show\w*|illustrat\w*|sketch\w*|diagrams?|visuals?|pictures?|animation|charts?|maps?)\b/,
   /\b(?:text only|words only|in words only|just (?:the )?(?:answer|definition))\b/)
 
 // 下文有图也不能在报课题、列条件时就把它搬过来。
 const preview = either(
   /^(?:下[步节次段]|一会儿?|待会儿?|等[下会]|稍后|后面|接下来会|以后|回头|最后再|讲完.{0,6}再|我们[将会].{0,8}再)/,
-  /(?:稍后|等会|下节|下一步|下一[节段]|一会儿?|以后|到时|后面|稍晚).{0,8}(?:[演画看绘]|作图|展示|示意)|只(?:讲|介绍|讨论).{0,6}为什么要画|(?:看|画|展示)[^,。]{0,10}图(?:之)?前(?:$|[, ]?先)/,
-  /\b(?:later,? (?:we|you|i|in)|(?:draw|show|plot|sketch)\b.{0,50}\b(?:later|in a moment)|in (?:the )?next (?:lesson|step|section|part)|we(?: will|['’]ll) eventually)\b/)
+  /(?:稍后|等会|下节|下一步|下一[句节段]|一会儿?|以后|到时|后面|稍晚).{0,8}(?:[演画看绘]|观察|作图|展示|示意)|只(?:讲|介绍|讨论).{0,6}为什么要画|(?:看|画|展示)[^,。]{0,10}图(?:之)?前(?:$|[, ]?先)/,
+  /\b(?:later,? (?:we|you|i|in)|(?:draw|show|plot|sketch|observe|look at|watch)\b.{0,50}\b(?:later|in a moment)|in (?:the )?next (?:lesson|step|section|part)|we(?: will|['’]ll) eventually)\b/)
 const terminology = either(
   /怎么(?:念|拼)|(?:单词|术语|英文|英语|这个词|符号)怎么读|的读音|英文怎么说|怎样发音|词义|字面意思|背[诵记]|背单词|记住.{0,5}(?:名词|定义|术语)|图书馆|画蛇添足|(?:图|曲线)这个词/,
   /这几个字|这个(?:短语|单词|词组)|(?:用|翻成|译成)(?:英|中|法|德|日|西班牙)[语文](?:说|怎么说|翻译)|语中[“"'].*[”"']怎么说/,
   /\b(?:pronounce|pronunciation|translate|spell(?:ing)?|vocabulary|etymology|explain the term|what does .{1,50} mean|how do you say)\b/)
 const aside = either(
+  /^(?:现在|所以)?(?:你们?|大家|同学们)?看(?:懂|清楚|明白)[^,。]{0,15}(?:吗|没有|了吧)$|\b(?:do|did) you (?:already )?understand (?:this|the) (?:picture|figure|diagram)\b/,
+  /齿轮(?:形)?图标|设置(?:按钮|菜单).{0,8}齿轮|\b(?:gear icon|(?:camping|hiking|outdoor|fishing|camera|sports|rain) gear)\b/,
   /(?:已经|早就|都|我)能?看(?:得?懂|明白)|(?:刚才|以前|从前|昨天|之前|早就|已经).{0,6}画(?:过|好|完|了)|(?:图|图画)(?:画得|做得|真|很|挺|非常)(?:很|真|不错|好|漂亮|清楚|太)|谢谢.{0,5}图|这幅画|画布|绘画|美术作品/,
   /\b(?:looks? great|nice (?:picture|drawing)|already (?:saw|understand|drew|drawn|plotted|shown)|thanks? for the (?:graph|diagram|picture))\b/)
 const definition = either(
@@ -52,6 +56,8 @@ const pointing = either(
   /(?:看|观察|对照)(?:[^,。]|,(?=\s*[+−\d-])){0,24}(?:抛物线|割线|切线|电场线|磁场方向|电场方向|静态工作点|负载线|地轴|键角|分子构型|空间结构|电子云|半透膜|黎曼和|截面|投影线|受力方向|受力情况)/,
   /\b(?:look at|observe|notice) (?:the |an? )?(?:\w+ ){0,4}(?:molecular (?:geometry|structure|shape)|spatial structure|bond angle|magnetic field|electric field|axial tilt|bias point)\b/)
 export const showing = either(
+  /(?:看|观察|留意).{0,7}箭头|\b(?:look at|observe|notice|watch|follow) (?:the |this |these |those )?(?:two |both )?arrows?\b/,
+  /(?:看|观察|留意).{0,8}(?:高亮|标亮|标色).{0,7}(?:格|区域|部分|一段|节点|位置)|\b(?:look at|observe|notice|watch) (?:the |this )?(?:highlighted|shaded) (?:cell|part|region|segment|area|node)s?\b/,
   /如图|图(?:像|象)?怎么[读看]|(?:看|瞧|盯|读|对照)[^,。]{0,18}(?:图(?!书|像识别)|曲线|箭头|阴影|虚线|电场线|磁感线|红线|蓝线|坐标轴|波形|色块)/,
   /(?:(?<!视)图|图像|图象|坐标轴|曲线|数轴|地图|时间[轴线]|波形|白板)(?:[上中里]|的?[左右上下](?:[上下]角|方|侧|边))|[这那][根条张幅块些个].{0,4}(?:图|箭头|曲线|阴影|虚线)|[拖挪][动移着到一下]|沿.{0,4}箭头|[红蓝绿黄]色?箭头/,
   /\b(?:look at|on|in|from|along|see|using) (?:this|our|the|a) (?:\w+ ){0,2}(?:graph|chart|plot|map|diagram|figure|curve|arrow|axis|grid|waveform|timeline)\b/,
@@ -81,5 +87,5 @@ export function explicitUse(s:string):boolean|undefined {
   const explicit=request.test(s)||showing.test(s)||plainRequest.test(s)||!!namedLesson(s)
   if(definition.test(s)&&!explicit)return
   if(!explicit&&announce.test(s))return
-  return explicit||pointing.test(s)
+  return explicit||pointing.test(s)||observesPart(s)
 }

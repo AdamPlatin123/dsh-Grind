@@ -144,5 +144,8 @@ export function experimentFacts(action: PhysicsAction, sampledAt?: number): stri
     }
     return key + '=' + p[key] + unit
   })
+  if (action.model==='bjtload') givens.push('model assumes VCE(sat)=0.2V')
+  if (action.model==='cescope') givens.push('model assumes 1kHz sine and VCE(sat)=0.2V')
+  if (action.model==='vectorfoc') givens.push('model assumes 50Hz electrical, PM flux 100mWb, Ld=Lq=10mH')
   return `${action.model} (${givens.join(', ')}), ${formula ? formula + ', ' : ''}${phase}, ${metrics.map((m) => m.en + '=' + measured(m, '')).join(', ')}`
 }

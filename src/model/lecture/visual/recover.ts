@@ -28,7 +28,8 @@ export function recovery(d:Demand, original:Step, id:string, remove:boolean):Ste
   if(d.analog) {
     reason=d.zh?'现成的电路和这道题的条件对不上。':'The available circuit does not match the given conditions.'
     if (/高频|high.frequency/i.test(d.line)) reason=d.zh?'高频时不能省掉结电容。':'The high-frequency model must include junction capacitances.'
-    if (/限幅|clip/i.test(d.line)) reason=d.zh?'正、负两侧的限幅条件需要分别核对。':'The upper and lower clipping limits need to be checked separately.'
+    if (/限幅|clip/i.test(d.line)) reason=d.zh?'需要按实际的限幅条件重画曲线。':'The curve needs the specified clipping limits.'
+    if (/参考电压|V_?ref|reference voltage/i.test(d.conditions)) reason=d.zh?'画曲线时要算上参考电压。':'The curve needs to include the reference voltage.'
   } else if (d.kind==='map') reason=d.zh?'需要能核对位置和路线的地图。':'A reliable source for the locations and route is missing.'
   const say=purpose+reason
   const keep=!remove && original.do && original.do.type!=='ask'

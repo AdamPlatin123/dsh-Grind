@@ -149,3 +149,53 @@ it('时序要画题里点名的输出，未知电平不画成必然翻转。刹�
   if (stop?.type!=='physics'||stop.at!=='turn')throw Error('braking did not stop')
   expect(experimentFacts(stop)).toContain('t=4s, Displacement=40m, Velocity=0m/s')
 })
+
+it('讲到截止削顶先看输出波形，讲交流短路看小信号图，不能只按标题选',()=>{
+  for (const [i,line] of [
+    'Q 点过低会导致截止失真，输出的正半周会被削平。',
+    '把直流电源短路，耦合电容视为短路。然后用 rπ 和受控源代替三极管。',
+    '从电源到基极有 R1，基极到地有 R2。射极电阻 RE 使工作点更稳。',
+    '高频时，观察未旁路的 RE、负载 RL 和输出电阻 ro 都保留的共射高频等效电路。',
+  ].entries()){
+    const p=teach([{say:line}], '模拟电子技术',{title:'共射放大电路'})
+    expect(p.gaps,line).toEqual([])
+    expect(pic(p.steps[0]!)).toMatchObject({model:'bjtguide',params:[{key:'mode',value:[9,3,6,13][i]}]})
+  }
+  const follow=teach([{say:'看这条负反馈支路。'}],'反相比例放大器')
+  expect(pic(follow.steps[0]!)).toMatchObject({model:'signalguide',params:[{key:'mode',value:2}]})
+  expect(teach([{say:'正端接地，看看比较器输入和输出的接法。'}],'运放').gaps).toHaveLength(1)
+})
+
+it('两侧限幅按题面，供电不能冒充限幅，接了参考电压不能继续画虚地',()=>{
+  const phrase='输入 1 V，Rin = 1 kΩ，Rf = 5 kΩ，'
+  const picture=(conditions:string)=>teach([{say:phrase+conditions+'，画出反相比例放大器的限幅曲线。',do:{type:'physics',model:'opamp',id:'x'}}],'反相比例放大器')
+  const exact=pic(picture('输出上限 +3 V，下限 −2 V').steps[0]!)
+  if(exact?.type!=='physics') throw Error('missing transfer curve')
+  expect(exact.model).toEqual('invamp')
+  expect(experimentFacts(exact)).toContain('Output=-2V')
+  expect(picture('供电 +3 V 和 −2 V').gaps).toHaveLength(1)
+  expect(picture('同相端参考电压 0.25 V，输出限幅为 +3 V 和 −2 V').steps[0]!.say).toContain('参考电压')
+})
+
+it('符号图只讲由题设能确定的端子、曲线和通路。NPN 和 PNP 箭头相反，封装不能按电路符号猜',()=>{
+  const figure=(say:string)=>pic(teach([{say}]).steps[0]!)
+  const emitter=(type:string)=>{
+    const a=figure('看'+type+'三极管符号，发射极的箭头向哪？')
+    if (a?.type!=='scene')throw Error('missing emitter arrow')
+    const arrow=a.parts.find(p=>p.arrow)!
+    return Math.sign(arrow.x2!-arrow.x!)
+  }
+  expect(emitter('NPN')).toBe(1)
+  expect(emitter('PNP')).toBe(-1)
+  expect(figure('看 NPN 三极管封装，哪一只引脚是发射极？')?.type).not.toBe('scene')
+  for (const [line,feature]of [
+    ['看这个 CMOS 反相器，pMOS 在上面，nMOS 在下面。','drains'],
+    ['从 nMOS 管的输出特性曲线上看，漏源电压增加会把它带入饱和区。','plateau'],
+    ['整流管截止，滤波电容通过负载放电。','toLoad'],
+    ['共基极放大器的基极交流接地，输入从发射极进，输出从集电极取。','ground'],
+  ]as const){
+    const a=figure(line)
+    if(a?.type!=='scene')throw Error(line)
+    expect(a.parts.some(p=>p.id===feature),line).toBe(true)
+  }
+})

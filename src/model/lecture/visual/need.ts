@@ -1,6 +1,7 @@
 import { clean, contextLine, explicitUse, namedLesson, noPicture, plainRequest, showing } from './need-speech.js'
 import { subjects, type Topic } from './need-objects.js'
 import { candidates } from './need-models.js'
+import { detailOf, experimentOf } from './need-parts.js'
 
 export type VisualKind = 'wiring'|'bias'|'wave'|'equivalent'|'space'|'force'|'field'|'geometry'|
   'function'|'structure'|'timing'|'micro'|'map'|'timeline'|'distribution'|'process'
@@ -49,9 +50,14 @@ const follow: Partial<Record<VisualKind,RegExp>> = {
   function:/(?:最[高低]点|顶点).{0,8}(?:在|落到|移到|位于)|[这那]条线.{0,6}(?:向|往)[左右上下]|曲线.{0,8}(?:最低|最高|斜率|截距)|横坐标.{1,18}纵坐标/,
 }
 
+function contextOf(s:string):Topic|undefined {
+  const topic=objectOf(s)
+  return topic?.named?topic:experimentOf(s)??topic
+}
+
 function reference(s:string,explicit:boolean,prior:readonly string[]):Topic|undefined{
   for(const t of prior){
-    const r=objectOf(t)
+    const r=contextOf(t)
     if(!r)continue
     // 一旦找到了具体对象就停。不能跳过不相干的近题，把更远的实验硬接上来。
     if(misleading(r.kind,s))return
@@ -79,13 +85,13 @@ export function visualNeed(line:string,context:readonly string[]):Need|undefined
       if(contextLine(s))prior.unshift(s)
       continue
     }
-    const own=objectOf(s,!explicit)
+    const own=detailOf(s,explicit,prior,contextOf)??objectOf(s,!explicit)
     const topic=own??objectOf(s)
     // “画圆，不要画抛物线”只取消被点名的那张；“都不用画”则整步取消。
     if(i<veto&&(!vetoed||!own||own.kind===vetoed))continue
     const r=own??(!topic?reference(s,explicit,prior):undefined)
     if(r){
-      const near=prior.find(t=>objectOf(t)?.kind===r.kind ||
+      const near=prior.find(t=>contextOf(t)?.kind===r.kind ||
         r.kind==='process'&&/\b(?:saw|see|watch\w*) (?:a|an|the) [a-z]+ with\b/i.test(t)||
         r.kind==='function'&&/速度.{0,5}时间|velocity.time/i.test(s)&&/匀[加变减速]|constant acceleration/i.test(t))
       // “从台面抛出小球，画出小球的轨迹”仍是本步的明示要求。不能把下一张图的要求提前。

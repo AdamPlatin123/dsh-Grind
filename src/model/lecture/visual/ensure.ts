@@ -14,6 +14,7 @@ import { wrongReading } from './readings.js'
 import { fieldDrawing } from './bjtguide-field.js'
 import { electricalDrawing } from './signalguide-board.js'
 import { relations } from './relations.js'
+import { deviceSketch } from './device.js'
 import { sketchVisual } from './sketch.js'
 import { held } from './sketch-common.js'
 import { fits } from './fit.js'
@@ -69,7 +70,7 @@ function protective(d:Demand,step:Step):boolean {
 function supplied(d:Demand,id:string,check:CheckInput,known:Map<string,Element>):{action?:Action;reason?:string} {
   if (d.generic)return {}
   const generated=exactExperiment(d,id)
-  const raw=generated.action??(!d.analog ?
+  const raw=generated.action??(d.device?deviceSketch(d,id):!d.analog ?
     fieldDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
     electricalDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
     sketchVisual(d.kind,d.models,d.line,d.context,id,d.zh)??relations(d,id) : undefined)

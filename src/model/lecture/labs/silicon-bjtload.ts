@@ -66,7 +66,7 @@ export const bjtload=lab({
   given:(p,zh)=>(zh?'NPN 发射极接地，集电极经 RC 接电源。':'NPN with grounded emitter and collector fed through RC. ')+
     `VCC = ${p.vcc} V, RC = ${p.rc} kΩ, β = ${p.beta}, IB = ${p.ib} μA, VCE(sat) = 0.2 V.`,
   hint:['横拖基极电流点或电阻上的箭头，点 β 换放大倍数。','Drag the base marker or the resistor arrow sideways. Tap β to change gain.'],
-  caption:['橙线是放大区估算 βIB，青线是负载线。蓝点是实际工作点。剖面箭头只表示常规电流方向。','Orange shows the active estimate βIB. Teal is the load line. Blue marks the operating point. Section arrows indicate conventional current direction only.'],
+  caption:['橙线为 βIB，青线为负载线，蓝点为工作点。剖面箭头表示电流方向。模型取饱和压降 0.2 V。','Orange shows the active estimate βIB. Teal is the load line. Blue marks the operating point. Arrows show conventional current. Saturation floor assumed at 0.2 V.'],
   assume:['直流分段近似，发射极接地，理想基极电流驱动，放大区 β 恒定，饱和时 VCE 固定为 0.2 V。忽略漏电、厄利效应和开关延迟。剖面不按比例。','Piecewise DC model with grounded emitter, ideal base drive, constant active β and fixed 0.2 V saturated VCE. Ignore leakage, Early effect and switching delays. Section not to scale.'],
   math:[tex`V_{CE}=V_{CC}-I_C R_C`,tex`I_{\rm lim}=\frac{V_{CC}-V_{CE(\rm sat)}}{R_C}`,
     tex`I_C=\min(\beta I_B, I_{\rm lim}),\quad I_E=I_C+I_B`],

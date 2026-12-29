@@ -59,7 +59,7 @@ export const cescope=lab({
     (zh?`偏置 ${p.bias} µA，幅值 ${p.amp} µA。`:`Bias ${p.bias} µA, amplitude ${p.amp} µA. `)+
     `β = ${p.beta}, VCC = ${p.vcc} V, RC = ${p.rc} kΩ.`,
   hint:['拖蓝线波峰改幅值，拖左端改偏置。横拖下方游标，观察工作点在直线上移动。','Drag the blue crest for amplitude or the left end for bias. Slide the lower cursor and watch the dot move on the load line.'],
-  caption:['上轨显示基极电流，下轨显示集电极对地电压。空心圈是静态点 Q，实心点跟随同一时刻。','The upper trace shows base current and the lower one shows collector voltage. The open ring is the bias point Q. The solid dots follow the cursor.'],
+  caption:['上轨是基极电流，下轨是集电极电压。空心圈为 Q 点，实心点是当前值。模型取正弦频率 1 kHz、饱和压降 0.2 V。','Top trace shows base current, bottom shows collector voltage. Open ring = Q. Solid dots follow the cursor. Model assumes a 1 kHz sine and a 0.2 V saturation floor.'],
   assume:['理想基极电流驱动，负值截为零。NPN 发射极接地，β 恒定，饱和 VCE 取 0.2 V。忽略储存时间、结电容和示波器负载。','Ideal base current drive clipped at zero. Grounded NPN emitter, fixed β and 0.2 V saturation. Ignore storage, capacitance and scope loading.'],
   math:[tex`I_B=\max(0,I_{B0}+\hat I\sin(2\pi ft))`,
     tex`I_C=\min\left(\beta I_B,\frac{V_{CC}-0.2\,\mathrm V}{R_C}\right),\quad V_{CE}=V_{CC}-I_C R_C`],

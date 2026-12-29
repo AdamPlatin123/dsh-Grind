@@ -7,6 +7,7 @@ import { either } from './need-speech.js'
 export interface Topic {
   kind: VisualKind
   models: string
+  cue?: string
   named?: true
   action?: RegExp
 }
@@ -97,6 +98,9 @@ export const subjects: readonly Subject[] = [
     micro, 'lightpairs lighthom lightrabi bloch bellpair tunneling fieldmode photoelectric oscillator zeeman hydrogen spinpath kineticbox doping pnfield junction'),
   subject('structure', /链表|链[头尾]|指针|头结点|头节点|尾结点|尾节点|[节结]点\s*[a-z0-9]\b|前驱[结节]|后继[节结]|二叉[树堆]|二叉(?:搜索|查找|排序)树|根[节结]点|左[子孩]|右[子孩]|父[节结]点|子树|字典树|前缀树|线段树|并查集|栈顶|入栈|出栈|压栈|\bnext\s*(?:指向|从|由|改为|=)|\bhead\s*指向|(?<![客技满仓用堆])栈(?!道|桥)|队列|队[首尾]|[入出]队|[大小]根堆|最[大小]堆|哈希表|散列表|动态数组|\b(?:linked[ -]lists?|pointers?|head node|binary (?:search )?tree|bst|avl|tree nodes?|subtrees?|segment tree|trie|disjoint set|union.find|dsu|stacks?|queues?|(?:min|max|binary)[ -]heap|hash table|dynamic array)\b/i,
     operation, 'linked bst heap probing lifo growing disjoint rotations ufundo segsum trieword topoqueue'),
+  // 只给了节点和相对位置时可看出结构变化，还不足以认定它是链表。
+  subject('structure', /[节结]点.{0,20}(?:之间|中间)|\bnode (?:\w+ )?between\b/i,
+    /[接插放连移][在到进入]|\b(?:insert|splice|place|link|put|attach)\b/i),
   subject('structure', /拓扑排序|入度|出度|有向图|无向图|有向边|无权图|邻接[表矩]|最短路|广度优先|深度优先|[图树]的?遍历|前缀表|失配表|模式串|排序算法|冒泡排序|快速排序|二分查找|递归[树栈]|调用栈|动态规划|背包问题|状态转移表|数组[下中]|数组.{0,14}(?:元素|两格|第.{1,5}格)|哈夫曼|卡诺图|\b(?:KMP|Kahn|BFS|DFS|dijkstra|graph traversal|in[ -]?degree|topological (?:sort|order)|quicksort|bubble sort|binary search|prefix table|call stack|dynamic programming|knapsack|Huffman|Karnaugh map)\b/i,
     operation, 'topoqueue dijkstra spanning astar traversal bubble partition bisect recursion stairs kmptable kmp bagdp huffman kmap'),
   subject('map', /地图|等高线(?!上|与梯度)|地形[图剖]|经纬[度线网]|纬度|经度|海岸线|分水岭|河流|流域|长江|黄河|珠江|湄公河|亚马孙河|尼罗河|洋流|航线|航海路线|行军路线|迁[移徙]路线|迁徙|贸易路线|丝绸之路|麦哲伦|环球航行|地理分布|人口分布|空间分布|疆域|版图|地理位置|河西走廊|山脉|\b(?:map|coastline|latitude|longitude|river|watershed|trade routes?|migration routes?|silk road|magellan|circumnavigation|population distribution|geographic\w* distribution|territor\w*)\b/i,

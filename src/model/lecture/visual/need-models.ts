@@ -16,6 +16,9 @@ const names: readonly [RegExp,string][] = [
 
 // 同一视觉对象仍可能有多个不兼容的例子。没有被验证过的候选时留空。
 const incompatible: Readonly<Record<string,RegExp>> = {
+  // junction 能显示空穴移动和即时的 I、V 读数，未画伏安曲线。
+  junction: /伏安(?:曲线|特性)|\bi[ -]?v (?:curve|characteristic)/i,
+  firstangle: /齿轮|齿圈|\b(?:gears?|pinion)\b/i,
   traversal: /从\s*[A-G]\s*(?:到|至)\s*[A-F]\b|from [a-g] to [a-f]\b|有向图|有向边|weighted graph/i,
   linked: /合并|反向|环形|尾插法|逆序|\b(?:merge|reverse|cycle|circular|backwards?)\b/i,
   dijkstra: /无权|负权|负边|广度优先|\b(?:BFS|unweighted|negative weights?)\b/i,
@@ -75,6 +78,15 @@ function squareExample(name: string, text: string): boolean {
 // 原模型中的例子有具体前提。题面另给树种、递归关系或英语原句时，宁可留给原生板书。
 function fitsExample(name: string, text: string): boolean {
   switch(name){
+    case 'linked': {
+      // 原实验固定 A → B → C，只允许在两处间隙之一接入 X。
+      const gap=text.match(/([a-z0-9]+)\s*[、,与和]\s*([a-z0-9]+)\s*(?:之间|中间)|\bbetween\s+([a-z0-9]+)\s+and\s+([a-z0-9]+)\b/i)
+      const node=text.match(/(?:新[节结]点|插入[节结]点|\bnew node|\b(?:insert|splice|put|place|link) node)\s*([a-z]\d*|\d+)\b/i)
+        ??text.match(/(?:[把将](?:[节结]点)?|\b(?:insert|splice|put|place|link) )\s*([a-z]\d*|\d+)\s*(?:[接插放][在到进]|between)/i)
+      if(node&&node[1]!.toUpperCase()!=='X')return false
+      if(!gap)return true
+      return /^(?:ab|bc)$/i.test((gap[1]??gap[3]!)+(gap[2]??gap[4]!))
+    }
     case 'bst': return /二叉(?:查找|排序|搜索)树|\b(?:binary search tree|bst)\b/i.test(text)
     case 'recursion': return !/\w+\s*\(\s*\d+\s*\)/i.test(text)||/阶乘|\bfactorial\b/i.test(text)
     case 'attachment': return !/\b(?:saw|see|watch\w*|with)\s+(?:a |the |an )?[a-z]+\b/i.test(text) ||
@@ -84,6 +96,7 @@ function fitsExample(name: string, text: string): boolean {
 }
 
 export function candidates(r:Topic, s:string, prior:readonly string[], near:string|undefined, inherited:boolean):string[] {
+  if(!r.models)return []
   const allowed=r.models.split(' ')
   const local=near?s+' '+near:s
   const scope=[s,...prior].join(' ')
@@ -91,7 +104,7 @@ export function candidates(r:Topic, s:string, prior:readonly string[], near:stri
     fitsExample(name,local)&&applicable(name,local,scope,r.named)
   if(r.named)return accepts(r.models)?[r.models]:[]
   const from=(line:string,context:readonly string[])=>{
-    const alias=names.find(([re])=>re.test(line))?.[1]
+    const alias=r.cue??names.find(([re])=>re.test(line))?.[1]
     return selectModels([line,alias],context).filter(accepts)
   }
   const selected=from(s,prior)

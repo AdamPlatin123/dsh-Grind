@@ -53,7 +53,7 @@ function byLabel(model:string,text:string): Binding {
 
 const dedicated = new Set(['secant','bjtload','cescope','diodeload','rectcap','opamp','invamp','halfrect',
   'ceequiv','emfollower','diffpair','motion','buoyancy','projectile','spring',
-  'rotatingfield','slipmotor','vectorfoc','pwm'])
+  'rotatingfield','slipmotor','vectorfoc','pwm','riemann','sine'])
 export function bind(model:string, conditions:string):Binding {
   if (dedicated.has(model)) return bindVisual(model,conditions)
   if (model === 'bjtguide' || model === 'signalguide') return {status:'none',params:[]}
