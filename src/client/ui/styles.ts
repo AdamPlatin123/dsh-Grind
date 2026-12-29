@@ -196,6 +196,61 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 @media (prefers-reduced-motion: reduce) {
   :is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(*, *::before, *::after) { animation-duration: 1ms; animation-delay: 0ms; animation-iteration-count: 1; transition-duration: 1ms; }
 }
+
+/* 电路图。题面和白板共享一张纸。图内的点沿传统电流方向走，不表示电子速度。 */
+.dt2-dc {
+  --dc-paper: var(--dt2-raised); --dc-ink: #25386b; --dc-current: #142369;
+  --dc-active: var(--dt2-accent-ink); --dc-warm: var(--dt2-coral-ink); --dc-teal: var(--dt2-teal); --dc-light: #ffda72;
+  color: var(--dt2-text); font-variant-numeric: tabular-nums; text-align: start;
+  width: 100%; min-width: 0; max-width: 620px; margin: 8px auto; box-sizing: border-box;
+  font-size: 14px; line-height: 1.55; container-type: inline-size;
+}
+body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --dc-light: #b97f1f; }
+.dt2-dc-paper { display: block; width: 100%; height: auto; margin: 0 auto; color: var(--dc-ink); font-family: inherit; user-select: none; overflow: visible; }
+.dt2-dc-paper text { font-family: inherit; letter-spacing: normal; }
+.dt2-dc-hot, .dt2-dc-pins g { cursor: pointer; outline: none; }
+.dt2-dc-pins { touch-action: none; }
+.dt2-dc-hot:focus-visible, .dt2-dc-pins g:focus-visible { outline: 2px solid var(--dc-active); outline-offset: 1px; }
+.dt2-dc-hot:hover .dt2-dc-handle, .dt2-dc-pins g:hover > circle:first-child { fill: var(--dc-active); fill-opacity: .09; }
+@keyframes dt2-dc-march { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -18; } }
+@media (prefers-reduced-motion: no-preference) {
+  .dt2-dc-pulse { animation-name: dt2-dc-march; animation-timing-function: linear; animation-iteration-count: infinite; animation-play-state: paused; }
+  .dt2-dc-paper[data-running=true] .dt2-dc-pulse { animation-play-state: running; }
+}
+.dt2-dc-row, .dt2-dc-knob, .dt2-dc-builder, .dt2-dc-changes, .dt2-dc-guess {
+  display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; min-width: 0;
+}
+.dt2-dc-row + .dt2-dc-row, .dt2-dc-builder, .dt2-dc-knob, .dt2-dc-changes { margin-block-start: 6px; }
+.dt2-dc-row:empty { display: none; }
+.dt2-dc-knob input[type=range] { flex: 1 1 6em; min-width: 0; margin: 0; accent-color: var(--dc-active); height: 34px; }
+.dt2-dc .dt2-dc-btn, .dt2-dc select, .dt2-dc input[type=number] {
+  min-height: 34px; box-sizing: border-box; margin: 0; padding: 5px 9px; font: inherit;
+  font-size: 13px; line-height: 1.4; border: 1px solid var(--dt2-line); border-radius: 9px;
+  color: var(--dt2-text); background: var(--dt2-raised); box-shadow: none; cursor: pointer;
+}
+.dt2-dc input[type=number] { font: inherit; width: 7em; cursor: text; }
+.dt2-dc .dt2-dc-btn:disabled { opacity: .45; cursor: default; }
+.dt2-dc .dt2-dc-btn:not(:disabled):hover { background: var(--dt2-hover); }
+.dt2-dc .dt2-dc-btn[aria-pressed=true], .dt2-dc button.dt2-dc-next { color: var(--dc-active); background: var(--dt2-tint); border-color: transparent; font-weight: 600; }
+.dt2-dc .dt2-dc-btn:focus-visible, .dt2-dc input:focus-visible, .dt2-dc select:focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 2px; }
+.dt2-dc-builder > span { flex: 1 1 10em; }
+.dt2-dc .dt2-dc-tip, .dt2-dc-builder, .dt2-dc-changes, .dt2-dc-counter { font-size: 13px; color: var(--dt2-muted); }
+.dt2-dc .dt2-dc-tip, .dt2-dc .dt2-dc-error { margin: 6px 0 0; line-height: 1.5; }
+.dt2-dc-value, .dt2-dc-changes b, .dt2-dc .dt2-dc-error { color: var(--dc-warm); }
+.dt2-dc-why { border-inline-start: 2px solid var(--dt2-tint-line); padding-inline-start: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.dt2-dc-why .dt2-dc-row { justify-content: space-between; }
+.dt2-dc .dt2-dc-why p { color: var(--dt2-text); margin: 4px 0; line-height: 1.55; font-size: inherit; }
+.dt2-dc-eq { overflow-x: auto; padding-block: 3px; color: var(--dc-ink); font-size: 16px; }
+.dt2-dc-sum { display: flex; align-items: flex-start; gap: 10px; width: max-content; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.dt2-dc-term { display: grid; justify-items: center; min-width: 2em; }
+.dt2-dc-term small { font: 13px/1.5 var(--dsw-font-family,system-ui,sans-serif); color: var(--dt2-muted); }
+.dt2-dc details { margin-block-start: 6px; }
+.dt2-dc summary { cursor: pointer; color: var(--dc-active); }
+.dt2-dc .dt2-dc-foot { justify-content: space-between; }
+@container (max-width: 370px) {
+  .dt2-dc-row { gap: 5px 6px; }
+  .dt2-dc .dt2-dc-btn { padding: 6px 8px; min-height: 38px; }
+}
 `
 
 /** 放进宿主自己界面里的小按钮。每段回答下面都有一个，所以单独一小份，只用宿主的变量，和旁边的图标一个样子。 */

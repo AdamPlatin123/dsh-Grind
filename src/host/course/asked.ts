@@ -1,4 +1,6 @@
 /** 导师交来的一份小测，理成存得下的样子：答案对得上选项、选项打乱、每一题记到哪个知识点上。 */
+import { copyCircuit } from '../../model/circuit/plan.js'
+import { circuitProblems } from '../../model/circuit/quiz.js'
 import { questionOf } from '../../model/book/exam.js'
 import { isWalk } from '../../model/course/gauge.js'
 import type { QuizArgs } from '../../model/course/schema.js'
@@ -16,6 +18,7 @@ export function quizProblems({ course }: CourseView, lesson: LessonView, questio
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
   // 带着过一遍的课，学习者要的就是一道
   if (questions.length < 2 && !isWalk(lesson)) problems.push('give at least 2 questions')
+  questions.forEach((q,i) => problems.push(...circuitProblems(q).map(text => `question ${i+1}: ${text}`)))
   if (!problems.length) problems.push(...wrongQuiz(questions))
   return problems
 }
@@ -29,11 +32,11 @@ export function asked({ course }: CourseView, lesson: LessonView, questions: Sen
     const from = course.plan?.lessons.find(({ id }) => id === of)
     return from && point <= from.points.length ? { older: { lesson: of, point } } : {}
   }
-  return questions.map(({ question, options: given, answer, why, point, of, place, like }) => {
+  return questions.map(({ question, circuit, options: given, answer, why, point, of, place, like }) => {
     // 解析里说着「选 B」「第二项」的，一打乱就指错了，照导师给的顺序放
     const kept = keepsOrder({ question, options: given, why })
     const options = kept ? [...given] : shuffled(given)
-    return { question, options, right: options.indexOf(answer), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
+    return { question, ...(circuit && {circuit:copyCircuit(circuit)}), options, right: options.indexOf(answer), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
   })
 }
 

@@ -42,6 +42,8 @@ export const aboutTerms = (s: string) => aboutWords.test(s) || /(?:背|听写|�
 
 // 短标题是入口，不是承诺能演同名领域里的每道题。先排除同名词和明确不合模型的题型。
 const different: Readonly<Record<string,RegExp>> = {
+  rcflow: /换路|切换|中途|半途|voltage continuity|switching/i,
+  rotatingfield: /转差|负载.{0,12}转速|转子.{0,8}(?:快|慢|转速|追)|motor slip|rotor (?:speed|slower)/i,
   pendulum: /双摆|耦合摆|倒立摆|双重摆|double pendulum|coupled pendul|inverted pendulum/i,
   normalmodes: /安全模式|普通模式|display mode|normal mode of operation/i,
   phasespace: /量子|复分析|有界整函数|哈密顿量算符|量子比特|quantum|holomorphic|bounded entire/i,
@@ -126,7 +128,7 @@ const different: Readonly<Record<string,RegExp>> = {
   simultaneity: /事务|并发|同时性偏差|语言学|因果推断|数据库/,
   field: /[两二多2]个?(?:相同|异号|同号)?点电荷|电势(?!差)|高斯面|electric potential|two point charges/i,
   gaussball: /感应电势|电势能|电势差|电极电势|氧化还原|化学电势|引力|磁通量|磁场高斯|gauss.{0,9}magnet|electrode potential/i,
-  rlcprobe: /并联|parallel|瞬态|transient/i, currentprobe: /RLC|RC\s*电路|电感|电容|交流电路|capacitor/i,
+  rlcprobe: /并联|parallel|瞬态|transient|相量|有效值|phasors?|RMS/i, currentprobe: /电桥|电表|电压表|电流表|RLC|RC\s*电路|电感|电容|交流电路|capacitor/i,
   market: /(?:软件|用户|产品|业务|客户|系统|项目|功能|版本|变更管理|研发|产品经理).{0,8}需求量?(?:的)?(?:变动|变更)|需求变动管理|requirements? (?:change|management)/i,
   temperature: /情绪|情感|体温|气象|水温|水的温度|沸腾|热力学|温度传感器|测温|温度计|室温|天气|mood|weather/i,
   attention: /不集中|专注力|注意力缺陷|心理学|人脑|注意力训练|psychology|attention deficit/i,
@@ -379,7 +381,7 @@ export const matches = (...topics: Topic[]): string[] => selectModels(topics)
 export const modelFor = (text: string): string | undefined => matches(text)[0]
 
 export function omittedModel(title: string, steps: readonly Step[], opening: string, context: readonly Topic[] = []): string | undefined {
-  if (steps.some(({ do: a }) => a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
+  if (steps.some(({ do: a }) => a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
   const speech = steps.map(({ say }) => say).join(' ')
   if (/模型.{0,10}(?:不适用|不支持|范围外)|超出.{0,8}模型|outside (?:this|the) model/i.test(speech)) return
   // 一句澄清可以直接说。中途的流程图，只在说的内容确实涉及该现象时提醒。

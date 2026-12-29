@@ -8,6 +8,10 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
   const focus = selected && points[selected - 1]
   const text = normalizeTopic([now, focus, segment, title, en, ask, ...observations, ...(!focus ? points : [])].filter(Boolean).join('、'))
   const lines: string[] = []
+  // 只有接线问题才给出网格。电容暂态、交流相量和半导体不能拿定阻网络替代。
+  const dc = /\bKCL\b/.test(text) || /电路图|直流电路|电桥|电流表|电压表|串并联|基尔霍夫|欧姆定律|并联分流|串联分压|(?:电源|电路|电阻|开关|支路|[RL]\d).{0,40}(?:开关|接线|闭合|断开|电流|电压|电阻|串联|并联|支路)|\b(?:dc circuits?|circuit diagrams?|voltmeter|ammeter|wheatstone|resistor networks?|kirchhoff|ohm.s law|series.parallel|parallel resistors?)\b/i.test(text)
+  if (dc && !/辐射|衍射|氯化钾|黑体|交流|电容|电感|换路|相量|二极管|运放|运算放大器|非线性|整流|\b(?:radiation|diffraction|potassium chloride|ac|rc|rlc|diode|op.amp|cmos|capacitor|inductor)\b/i.test(text)) lines.push(
+    'For actual DC topology use schematic {id,circuit,trace?,guess?}. circuit={parts:[{id,kind,a,b,value?,closed?}],wires:["A1-C1"],nodes:[{at,name}],find?:{id,quantity}}. A..E left to right, 1..6 down. Each part and wire spans distinct pins on one row or column. A terminal on a wire joins it, interior wire crossings do not. One source in V, resistor or fixed lamp in ohms, switch with closed, ideal ammeter in series or voltmeter across two points. a is +. Use unique short labels like R1, S. For a prediction set find.quantity to current, voltage or power. Point with trace (use kcl-A to show the currents meeting at a labelled junction A), then rewire {target,change:{id,closed:false}} or change one value. Keep the same inputs for the quiz.')
   if (ready.has('inertiaresponse')) lines.push(
     'Use inertiaresponse only after nominal frequency f0, system MVA base S, initial balance and inertia H are known. A load increase is a positive step. At fixed input, df/dt=−f0*step/(2*H*S). Show continuity at step and the initial tangent only. Never infer the nadir or steady frequency from it.')
   else if (gridFrequency(text)) lines.push(
@@ -16,7 +20,9 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
     'For holeoffset, put the two left references at x=0 in separate rows. Change only the driving width. Read x=width−right against the fixed left offset. Compare at the extreme and return to initial by tuning width.')
   else if (/板宽|加宽|改宽|plate width|change.{0,12}width/i.test(text) && /孔心|边距|孔位|hole cent(?:er|re)|edge offset/i.test(text)) lines.push(
     'Fix the reference edge and label units per grid step. Use plane points in separate rows, varying only the driving width. Combine width minus the fixed offset for a hole tied to the moving edge. Keep a hole tied to the reference edge fixed. Plan both the extreme and the return with vector. Keep other points and coefficients unchanged. Use scene and grow for a fixed demonstration.')
-  if (ready.has('rotatingfield')) lines.push(
+  if (ready.has('slipmotor')) lines.push(
+    'For slipmotor use pole pairs, e.g. four poles means pairs=2. Compare two steady loads at the same time. The field keeps 60f/p rpm. The rotor falls behind by the slip fraction. Do not infer an acceleration transient from the load slider.')
+  else if (ready.has('rotatingfield')) lines.push(
     'Use rotatingfield to sum the signed phase components from a fixed side. Numeric at is physical time in seconds. Divide electrical angle by pole pairs for mechanical angle. Swapping B and C reverses direction. Speed magnitude is 60f/p rpm.')
   else if (/旋转磁场|三相.{0,40}(?:磁场|合场|绕组|电机)|(?:电机|绕组).{0,120}三相|rotating magnetic field|three.phase (?:motor|winding)/i.test(text)) lines.push(
     'For a balanced rotating field, keep one viewing side and draw the winding axes. At each stated time sum signed phase components with plane and combo. Check the magnitude. Turn the resultant alone in equal-length steps shorter than half a turn. Mark physical time separately from playback. For p pole pairs, electrical angle advances by ±2πfΔt, mechanical angle by that divided by p. Swapping two phases reverses direction. Speed magnitude is 60f/p rpm.')

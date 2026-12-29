@@ -17,6 +17,7 @@ import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
+import { SchematicCard } from '../../circuit/board.js'
 import { CircuitCard } from './circuit.js'
 import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
@@ -279,6 +280,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'versus': return <VersusCard item={item} player={player} />
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />

@@ -1,4 +1,5 @@
 /** 只考停下来的那几处：一次一题，做完按「处」来说，不混进这一节的小测。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -58,9 +59,10 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
             <Icon name={ok ? 'check' : 'close'} size={18} />
             <div>
               <Place pause={pause} />
-              {items.map((item) => (
-                <div key={item.question} className="dt2-place-item">
+              {items.map((item, index) => (
+                <div key={index} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
+                  <QuestionFigure circuit={item.circuit} compact />
                   <Answers of={item} />
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                   <Astray of={item} />

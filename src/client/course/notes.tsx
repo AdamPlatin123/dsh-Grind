@@ -1,4 +1,5 @@
 /** 小抄：听过的重点和答错过的题收成一页。能挡住重点考自己，能点回白板再听，也能存进工作区。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -144,10 +145,11 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
               </article>
             )}
             {lesson.pauses.map((pause) => <PauseCard key={`${pause.id}:${covered}`} pause={pause} cover={cover} onLook={() => { const target = lessonOf(lesson.id); if (target) lookAt(target, pause) }} />)}
-            {lesson.missed.map(({ question, answer, why, astray, options }, at) => (
+            {lesson.missed.map(({ circuit, question, answer, why, astray, options }, at) => (
               <article key={`missed-${at}:${covered}`} className="dt2-slip" data-kind="missed">
                 <header><b>{copy.slips.missed}</b></header>
                 <p><Words text={question} /></p>
+                <QuestionFigure circuit={circuit} answered={cover === null} compact />
                 <p><strong>{cover === null ? <Line text={answer} /> : <Cloze label={cover}><Line text={answer} /></Cloze>}</strong></p>
                 {cover === null && <><p className="dt2-muted"><Line text={why} /></p><Astray of={{ astray, why, options }} /></>}
               </article>

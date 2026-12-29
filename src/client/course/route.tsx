@@ -1,4 +1,5 @@
 /** 课程路线：几个单元，每个单元一条路，一站一节课。草稿时等学习者点头，上课以后每一站都能回看；随时能改。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -40,6 +41,7 @@ function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): React
         {missed.map(({ lesson, no, item, key }) => (
           <li key={key}>
             <p className="dt2-missed-q"><Line text={item.question} /></p>
+            <QuestionFigure circuit={item.circuit} compact />
             <Answers of={item} />
             <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
             <Astray of={item} />

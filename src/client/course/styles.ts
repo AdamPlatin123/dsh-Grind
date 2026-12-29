@@ -48,6 +48,13 @@ export const COURSE_STYLES = `
 .dt2-grill-dots > i { flex: 1; height: 5px; border-radius: 99px; background: var(--dt2-press); }
 .dt2-grill-dots > i[data-on] { background: var(--dt2-fill); }
 .dt2-grill-q { margin: 2px 0 4px; font-size: 20px; font-weight: 600; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.dt2-quiz-options { font: inherit; font-size: 14px; }
+.dt2-quiz-options > summary { display: flex; gap: 6px 16px; align-items: center; flex-wrap: wrap; list-style: none; padding: 8px 0; cursor: pointer; color: var(--dt2-muted); border-block-start: 1px solid var(--dt2-line); }
+.dt2-quiz-options > summary::-webkit-details-marker { display: none; }
+.dt2-quiz-options > summary > .dt2-cq-answer { margin: 0; }
+.dt2-quiz-options > summary > span:last-child { margin-inline-start: auto; color: var(--dt2-accent-ink); font-size: 13px; }
+.dt2-quiz-options > summary > span:last-child::after { content: '⌄'; display: inline-block; margin-inline-start: 5px; }
+.dt2-quiz-options[open] > summary > span:last-child::after { transform: rotate(180deg); }
 .dt2-grill-options { display: flex; flex-direction: column; gap: 8px; }
 .dt2-course .dt2-choice { min-height: 48px; padding: 8px 16px 8px 10px; font-size: 15px; }
 .dt2-course .dt2-choice .dt2-code-block { margin: 0; }
