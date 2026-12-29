@@ -4,6 +4,7 @@
  * 画不画得出来归 `check.ts` 管，这里只管讲得好不好。能由程序看出来的才查，看不出来的写在讲课协议里，不在这里装懂。
  * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
  */
+import { MISSES, missesQuestion } from '../options.js'
 import { affirmed, NO_RIGHT } from './ask.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
@@ -79,6 +80,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     shown.forEach((text, i) => { const found = pattern.exec(text); if (found) tell(i + 1, `"${found[0]}" ${why}`) })
   }
   issues.push(...wrongWork(steps))
+  steps.forEach(({ do: action }, i) => { if (action?.type === 'ask' && action.options && missesQuestion(action.question, action.options)) tell(i + 1, MISSES) })
   if (kind === 'answer') return issues
 
   const lessons = before.filter((segment) => segment.kind === 'lesson' && !segment.dropped)

@@ -1,7 +1,8 @@
 /** 小测的选项：打乱以后，解析说的还得是原来那一项；导师写的正确答案差一点点也要认得。各科都来几道。 */
 import { describe, expect, it } from 'vitest'
 
-import { bareOptions, keepsOrder, optionOf, pointsByPlace, tidied } from '../src/model/options.js'
+import { mendQuestion } from '../src/host/lecture/mend.js'
+import { bareOptions, keepsOrder, missesQuestion, optionOf, pointsByPlace, questionFor, tidied } from '../src/model/options.js'
 import { courseView } from '../src/model/course/guide.js'
 import type { Course, Quiz } from '../src/model/course/types.js'
 import { planned } from './course-flow.js'
@@ -75,5 +76,29 @@ describe('出小测', () => {
     expect(astray(old('选 B 错在不耗能。'))).toBe(true)
     expect(astray(old('选 B 错在不耗能。', true))).toBeUndefined()
     expect(astray(old('扩散不耗能。'))).toBeUndefined()
+  })
+})
+
+describe('选项得答得上题目', () => {
+  const CAN = ['不能，增长趋势相同，C 只是每次操作更快', '能，实测用时越短，时间复杂度就越低', '能，C 语言描述的程序，算法本身就更优', '不能，因为两者语言不同，完全无法比较']
+  const ASKED = '甲把同一个冒泡排序算法分别写成 C 程序和 Python 程序，在同一台电脑上运行，C 版本用时更短。关于这两个版本的时间复杂度，哪种说法正确？'
+
+  it.each([
+    [ASKED, CAN], ['下列说法正确的是', ['对，方向相反', '不对，方向相同']], ['这说明什么？', ['会，斜率变大', '不会，斜率不变']], ['Which statement is right?', ['Yes, it doubles', 'No, it stays the same']],
+  ])('对不上：%s', (question, options) => { expect(missesQuestion(question, options)).toBe(true) })
+
+  it.each([
+    ['能不能因此说 C 版本的时间复杂度更低？', CAN], ['这算做到「一字不改」了吗？', ['不算，字已经换了', '算，意思没变']], ['关于斜率，哪种说法正确？', ['不能被 3 整除的数更多', '能量守恒', '会随 $x$ 变大']],
+    ['他说导数为零的点一定是极值点。', ['对，导数为零就是', '不对，还要看两边']], ['五岁的小朋友说月亮被咬了，你会怎么跟他解释？', ['对呀，是影子', '不对，亮面斜过去了']], ['哪几步会改变答案？', ['第一步', '第二步']], ['Does it double?', ['Yes, it doubles', 'No, it stays the same']],
+    ['下面哪种情况最接近你？', ['没试过，不知道从哪开口', '能完整念下来，只是停顿拿不准']],
+  ])('对得上、或者说不准的不管：%s', (question, options) => { expect(missesQuestion(question, options)).toBe(false) })
+
+  it('嘴上刚问了「能不能」，板上就用嘴上那一句；接不上的不动', () => {
+    const said = '两个版本都跑完了。能不能因此说，C 版本的时间复杂度更低？'
+    const right = '甲把同一个冒泡排序算法分别写成 C 程序和 Python 程序，在同一台电脑上运行，C 版本用时更短。能不能因此说，C 版本的时间复杂度更低？'
+    expect(questionFor(said, ASKED, CAN)).toBe(right)
+    expect(mendQuestion({ say: said, do: { type: 'ask', question: ASKED, options: CAN } })).toEqual({ say: said, do: { type: 'ask', question: right, options: CAN } })
+    for (const other of ['先想一想。', '你怎么看？', '它是不是更快？']) expect(questionFor(other, ASKED, CAN)).toBe(ASKED)
+    expect(questionFor(said, '哪一步错了？', ['第一步', '第二步'])).toBe('哪一步错了？')
   })
 })

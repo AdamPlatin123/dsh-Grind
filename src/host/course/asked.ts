@@ -7,7 +7,7 @@ import { isWalk } from '../../model/course/gauge.js'
 import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
 import { wrongQuiz } from '../../model/lecture/worked.js'
-import { keepsOrder, tidied } from '../../model/options.js'
+import { keepsOrder, MISSES, missesQuestion, tidied } from '../../model/options.js'
 import { namedOnce } from '../../model/course/once.js'
 
 type Sent = QuizArgs['questions']
@@ -17,6 +17,7 @@ export const readable = (sent: Sent): Sent => sent.map((one) => namedOnce({ ...o
 export function quizProblems({ course }: CourseView, lesson: LessonView, questions: Sent): string[] {
   const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
   questions.forEach(({ point, of = lesson.id }, i) => { if (point !== undefined && of === lesson.id && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
+  questions.forEach(({ question, options }, i) => { if (missesQuestion(question, options)) problems.push(`question ${i + 1}: ${MISSES}`) })
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
   // 带着过一遍的课，学习者要的就是一道
   if (questions.length < 2 && !isWalk(lesson)) problems.push('give at least 2 questions')

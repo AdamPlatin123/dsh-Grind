@@ -4,7 +4,7 @@ import type { Block, Depth, Gauge, Heap } from '../../model/course/gauge.js'
 import type { GaugeArgs, PlanArgs } from '../../model/course/schema.js'
 import { isSprint, sprintMinutes, walkTime } from '../../model/course/sprint.js'
 import type { Course, CourseView, LessonView, PlanLesson } from '../../model/course/types.js'
-import { keepsOrder, tidied } from '../../model/options.js'
+import { keepsOrder, MISSES, missesQuestion, tidied } from '../../model/options.js'
 import { shuffled } from './asked.js'
 import { CourseError } from './guards.js'
 
@@ -19,6 +19,7 @@ export function readBlocks({ exam }: Course, { blocks }: GaugeArgs): Block[] {
     const { options, answer } = tidied({ options: bare, answer: given })
     if (options.length < 2 || new Set(options).size !== options.length) problems.push(`block ${i + 1}: give at least two different options besides "I cannot recall"`)
     else if (!options.includes(answer)) problems.push(`block ${i + 1}: "answer" must be copied exactly from one of its options`)
+    else if (missesQuestion(question, options)) problems.push(`block ${i + 1}: ${MISSES}`)
     const order = keepsOrder({ question, options, why }) ? options : shuffled(options)
     // 只能靠排在前面的
     const before = [...new Set(needs)].filter((no) => no <= i).map((no) => `b${no}`)

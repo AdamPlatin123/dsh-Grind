@@ -58,3 +58,26 @@ const TOGETHER = /^(?:以上|上述|上面)|(?:以上|上述|上面)(?:都|全|�
 /** 这几个选项只能照原来的顺序放：选项里说「以上都对」「A 和 C」，或者题干、解析里点着位置说话。 */
 export const keepsOrder = ({ question, options, why }: { readonly question: string; readonly options: readonly string[]; readonly why: string }): boolean =>
   options.some((option) => TOGETHER.test(half(wordsOf(option)).trim())) || pointsByPlace(question, options.length) || pointsByPlace(why, options.length)
+
+const END = String.raw`\s*(?:[，,、。.：:；;！!（(—-]|$)`
+const YES = new RegExp(`^\\s*(能|可以|会|是|对|有|要|算|应该|该|行|成立|yes)的?${END}`, 'i')
+const NO = new RegExp(`^\\s*(?:不(能|可以|会|是|对|要|算|应该|该|行|成立|用|一定)?|没(有)|no)${END}`, 'i')
+/** 问的是「是不是」。 */
+const WHETHER = /吗|(?<![什怎那这多])么\s*[？?]|是否|能否|可否|会否|有没有|([\u3400-\u9fff])不\1|(?:^|[.!?,:;]\s+)(?:is|are|was|were|do|does|did|can|could|will|would|should|has|have)\b[^.?]*\?/i
+const WHICH = /哪|什么|说法|(?:正确|错误|成立|对)的(?:是|有)|\b(?:which|what)\b/i
+const sentences = (text: string): string[] => text.split(/(?<=[。！!？?])/).filter((one) => one.trim() !== '')
+
+/** 问「哪种说法正确」，选项却在答「能」「不能」：哪一项都接不上这个问题。 */
+export const missesQuestion = (question: string, options: readonly string[]): boolean =>
+  options.every((one) => YES.test(one) || NO.test(one)) && options.some((one) => YES.test(one)) && options.some((one) => NO.test(one))
+  && !WHETHER.test(question) && WHICH.test(sentences(question).at(-1) ?? '')
+
+/** 嘴上刚问过「能不能……」，板上写成了「哪种说法正确」：用嘴上的那一句。接不上的照原样还回去。 */
+export function questionFor(say: string, question: string, options: readonly string[]): string {
+  const said = sentences(say).at(-1)?.trim() ?? ''
+  if (!missesQuestion(question, options) || !/[？?]$/.test(said) || !WHETHER.test(said)) return question
+  const verbs = options.flatMap((one) => (YES.exec(one) ?? NO.exec(one))!.slice(1)).filter((one) => one && !/^(?:yes|用|一定)$/i.test(one))
+  return verbs.every((verb) => said.includes(verb)) ? [...sentences(question).slice(0, -1), said].join('').trim() : question
+}
+
+export const MISSES = 'the options answer yes or no, but the question asks which one. Word the question so that every option is an answer to it, or drop the yes and no from the options'
