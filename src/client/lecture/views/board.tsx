@@ -102,6 +102,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const groups = useMemo(() => foldBoard(view.beats), [view.beats])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusOf(groups, view.beats, view.active)
+  /** 插话的时候，正课停在哪样东西上。 */
+  const halted = view.halted === undefined ? undefined : focusOf(groups, view.beats, view.beats.findIndex(({ key }) => key === view.halted))
+  /** 眼睛该看哪：正讲的是实线，停着等回来的是虚线。书页和真题自己会涂亮，不再加。 */
+  const lineOf = (at: string, kind: Item['kind']): string | undefined => (plain || talk || over || SHEETS.has(kind) ? undefined : at === halted ? 'halted' : at === now && /^(playing|paused)$/.test(view.phase) ? 'now' : undefined)
   const { font, size } = useBoardPrefs()
   const { text, figure } = SIZE_PX[size]
   const desk = talk?.desk ?? null
@@ -313,7 +317,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const { at } = item
     return (
-    <div key={at} data-beat={at} data-at={at} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}{jotsAt(item)}</div>
+    <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}{jotsAt(item)}</div>
     )
   })
 
