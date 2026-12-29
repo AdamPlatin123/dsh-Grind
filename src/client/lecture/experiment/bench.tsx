@@ -87,7 +87,9 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const timeFor = (end: number) => pair && spec.sharedEnd ? t : spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
   const now = timeFor(localEnd)
   const { metrics, formula, note, issue } = spec.sample(p, now, zh)
-  const title = zh ? spec.title : spec.en
+  // 题干已交代所求，课名可能直接点出「限幅」或「冒险」。盲答时只给原始条件。
+  const question = comparing?.marker.choice && locked
+  const title = question ? zh ? '题图' : 'Question diagram' : zh ? spec.title : spec.en
   const stops = stopsFor(name, p, localEnd)
   // 公共进度条不是 B 组的单组时钟。短组的读数、图面、回看、圈问都使用该组实际采样时刻。
   const frameText = (setup: Params, time: number, end: number) => study?.frame?.(setup, time, zh)
@@ -278,14 +280,14 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   return <section className="dt2-lab" data-model={name} aria-label={title} data-following={following || undefined}
     data-quiet={study?.oneReading && !exploring || undefined} data-prediction={comparing?.marker.phase} data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
     onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
-    <header>
+    {!question && <header>
       <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
       {!locked && <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
         onClick={() => {
           if (!exploring) { stop(t); return }
           setOwn(null); preserve(undefined); setSlow(false); open(null); touch(false); choose(primary)
         }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>}
-    </header>
+    </header>}
     {comparing && <div className="dt2-lab-givens">{withUnits(given)}</div>}
     {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
       {twin ? <>{groupLabel(pair,'A')}{groupLabel(p,'B')}</> : <>

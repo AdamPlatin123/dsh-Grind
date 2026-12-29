@@ -24,7 +24,7 @@ import { Practice, circuitStyle, quizRoute } from '../circuit/practice.js'
 import * as silicon from '../silicon/index.js'
 import { academy } from '../academy/index.js'
 import { academyStyles } from '../academy/styles.js'
-import { problemSet } from '../academy/quiz.js'
+import { exerciseFor, problemSet } from '../academy/quiz.js'
 import { challenges } from '../academy/tasks.js'
 import { tasks } from '../silicon/tasks.js'
 import { pathStyles } from '../silicon/styles.js'
@@ -120,6 +120,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const waiting = view.phase==='guessing', playing = view.phase==='playing'
   const finished = view.phase==='part-end' || view.phase==='done'
   const more=paths&&finished&&progress(name).next
+  const practice=combined&&finished&&exerciseFor(name)
   const start=segment.steps[0]?.do?.type==='write'?1:0
   const next = () => { if(finished) reset(); else if(playing) player.skip(); else player.play() }
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
@@ -139,6 +140,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
         <p className="dt2-lab-trying">{challenge||local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
         <p><Line text={caption}/></p>
         {paths&&<span className="dt2-bound dt2-lesson-count">{Math.max(1,view.active+1-start)} / {segment.steps.length-start}</span>}
+        {practice&&<a className="dt2-lesson-quiz dt2-bound" href={practice}>{local('练一题','Practice')}</a>}
         {more?<Continue name={name} zh={zh}/>:<button type="button" className="dt2-btn dt2-btn-quiet dt2-bound" data-next="" onClick={next}>
           {finished ? local('再看一遍','Replay') : supply ? local('补上条件','Add data') : playing ? local('下一步','Next') : local('继续','Continue')}<Icon name={finished?'refresh':'forward'} size={17}/>
         </button>}

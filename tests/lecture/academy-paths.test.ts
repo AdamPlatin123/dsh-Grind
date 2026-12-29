@@ -13,7 +13,7 @@ import {circuitProblems} from '../../src/model/circuit/quiz.js'
 import {readoutProblems} from '../../src/model/circuit/readout.js'
 import {wrongQuiz} from '../../src/model/lecture/worked.js'
 import {academy,courses} from '../../tools/lessons/academy/index.js'
-import {problemSet} from '../../tools/lessons/academy/quiz.js'
+import {exerciseFor,problemSet} from '../../tools/lessons/academy/quiz.js'
 import {challenges} from '../../tools/lessons/academy/tasks.js'
 import {tasks} from '../../tools/lessons/silicon/tasks.js'
 import {dcTopics} from '../../tools/lessons/circuit/lessons.js'
@@ -113,6 +113,13 @@ it('目录各入口都指向本课原题，下一步和返回仍用正式讲稿'
 })
 
 it('读图练习中英文答案都与实验核对，题图可以由正式工具保存',()=>{
+  for(const [key] of courses[0]!.units.flatMap(u=>u.rows)){
+    if(key==='quiz'||key==='review')continue
+    const at=Number(exerciseFor(key)?.slice(2))-1
+    const q=problemSet[at]!
+    expect(q?.show,key).toBe(key)
+    expect(q.lab?.model??(q.circuit&&key),key).toBe(key)
+  }
   for(const i of [0,1] as const)for(const q of problemSet){
     const question={question:q.ask[i],options:q.options.map(p=>p[i]),answer:q.options[q.right]![i],why:q.why[i],
       ...(q.circuit&&{circuit:q.circuit}),...(q.lab&&{lab:q.lab})}

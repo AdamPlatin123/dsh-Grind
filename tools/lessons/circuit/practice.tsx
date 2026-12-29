@@ -123,7 +123,7 @@ export function Practice({zh,review,bank}:{zh:boolean;review:boolean;bank?:Probl
       <nav className="dt2-circuit-links">
         {at>0?<a href={'#q'+at}>← {pick('上一题','Previous')}</a>:<span/>}
         {answers&&<button type="button" onClick={()=>retry(at)}>{pick('重做这题','Retry')}</button>}
-        <a href={'#'+q.show}>{pick('去课堂动手','Open workbench')} →</a>
+        <a href={'#'+q.show}>{bank?pick('看同类例题','Related lesson'):pick('去课堂动手','Open workbench')} →</a>
       </nav>
       {!saved&&<small>{pick('浏览器没有开启本地存储。关闭页面后这次答题会消失。','Local storage is unavailable. Choices will be lost when the page closes.')}</small>}
     </section>}

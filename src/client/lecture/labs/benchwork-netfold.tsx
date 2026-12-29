@@ -8,6 +8,8 @@ type Net=ReturnType<typeof fold>
 function Original({a,w,zh,trying,hide}:{a:Net;w:number;zh:boolean;trying:boolean;hide:boolean}){
   const source=32,x=.4*w,m=.677*w,b=w-23,top=45,leg=111,ret=186
   const hi=hide?-1:a.phase,same=hi===3,low=hi===1||hi===2||same
+  // 题面给出开关状态。等学生答完，再标哪两个节点等电位、哪只电阻被短接。
+  const bypass=a.short&&!hide
   const active=teal,upper=hi>=2?active:navy,lower=low?active:navy
   const s=a.short?(zh?'S 闭合':'S closed'):(zh?'S 断开':'S open')
   return <g>
@@ -15,13 +17,13 @@ function Original({a,w,zh,trying,hide}:{a:Net;w:number;zh:boolean;trying:boolean
     <Wire d={`M${source} ${top}H${x}`} tone={same?active:navy} width={same?3.5:2.4}/>
     <Wire d={`M${x} ${top}H${b}V${leg}`} width={hi>=2?3.5:2.4} tone={upper}/>
     <Wire d={`M${x} ${top}V${leg}H${m}`} width={low?3.5:2.4} tone={lower}/>
-    <Wire d={`M${m} ${leg}H${b}`} tone={a.short?muted:lower} width={low&&!a.short?3.5:2.4}/>
+    <Wire d={`M${m} ${leg}H${b}`} tone={bypass?muted:lower} width={low&&!a.short?3.5:2.4}/>
     <Supply id="volts" x={source} y={111} value={a.volts} min={1} max={18} trying={trying}/>
     <Label x={88} y={116} width={65} size={17} text={num(a.volts)+' V'} strong tone={navy}/>
     <Ohms id="r1" w={(x-source)*.58} x={(x+source)/2} y={top} word={`R₁ ${num(a.r1)} Ω`} n={a.r1} trying={trying} tone={same?active:navy}/>
     <Ohms id="r2" w={(b-x)*.43} x={(x+b)/2} y={top} word={`R₂ ${num(a.r2)} Ω`} n={a.r2} trying={trying} tone={upper}/>
     <Ohms id="r3" w={(m-x)*.64} x={(x+m)/2} y={leg} word={`R₃ ${num(a.r3)} Ω`} n={a.r3} trying={trying} tone={lower}/>
-    <Ohms id="r4" w={(b-m)*.64} x={(m+b)/2} y={leg} word={`R₄ ${num(a.r4)} Ω`} n={a.r4} trying={trying} tone={a.short?muted:lower}/>
+    <Ohms id="r4" w={(b-m)*.64} x={(m+b)/2} y={leg} word={`R₄ ${num(a.r4)} Ω`} n={a.r4} trying={trying} tone={bypass?muted:lower}/>
     <g {...spot('link',s)}>
       <Wire d={`M${m} ${leg}V135L${m+(a.short?0:20)} 166M${m} 166V${ret}`} tone={warm} width={3.2}/>
       {[135,166].map(y=><circle key={y} cx={m} cy={y} r={3.8} stroke={warm} strokeWidth={2} fill={paper}/>)}
@@ -30,12 +32,12 @@ function Original({a,w,zh,trying,hide}:{a:Net;w:number;zh:boolean;trying:boolean
     </g>
     {[[source,top,'A'],[x,top,'X'],[b,leg,'B'],[m,leg,'M']].map(([cx,cy,n])=>{
       const dot=Number(cx),h=Number(cy),node=String(n)
-      const tone=node==='M'&&a.short?warm:node==='B'&&a.short?warm:navy
+      const tone=bypass&&(node==='M'||node==='B')?warm:navy
       return <g key={node}><Junction x={dot} y={h} tone={tone}/>
-        <Tag x={dot} y={h-13} size={17} strong color={tone}>{node}</Tag></g>
+        <Tag x={node==='B'?dot+13:dot} y={h-13} size={17} strong color={tone}>{node}</Tag></g>
     })}
-    <Junction x={m} y={ret} tone={a.short?warm:navy}/>
-    {a.short&&<Wire d={`M${m} ${ret}H${b}V${leg+5}`} width={3.2} tone={warm}/>}
+    <Junction x={m} y={ret} tone={bypass?warm:navy}/>
+    {bypass&&<Wire d={`M${m} ${ret}H${b}V${leg+5}`} width={3.2} tone={warm}/>}
     {!hide&&<>
       <Arrow x1={132} x2={66} y1={ret} y2={ret} color={teal} width={3.2}/>
       <Label x={92} y={172} width={139} tone={teal} size={17} strong text={`I = ${num(a.total,4)} A`} id="current"/>

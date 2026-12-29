@@ -8,6 +8,14 @@ export const academyStyles=`
 .dt2-academy .dt2-path-index a { font-weight:480; }
 .dt2-academy .dt2-path-index a[aria-current] { font-weight:640; }
 .dt2-academy .dt2-circuit-practice { min-width:0;min-height:0; }
+.dt2-academy .dt2-grill-dots { gap:2px; }
+.dt2-academy .dt2-lesson-quiz { color:var(--dt2-accent-ink); text-decoration:none; white-space:nowrap; padding:9px 7px; font-weight:580; }
+.dt2-academy .dt2-lesson-quiz:hover { text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:640px){
+ .dt2-academy .dt2-samples-bottom:has(.dt2-lesson-quiz) { flex-wrap:wrap; justify-content:flex-end; }
+ .dt2-academy .dt2-samples-bottom:has(.dt2-lesson-quiz) p { flex-basis:calc(100% - 48px); }
+ .dt2-academy .dt2-lesson-quiz { margin-inline-end:auto; }
+}
 .dt2-academy .dt2-samples-bar select:focus-visible { outline:2px solid var(--dt2-accent-ink); outline-offset:1px; }
 .dt2-academy .dt2-lab-givens:empty, .dt2-academy .dt2-lab-compare:empty {display:none;}
 .dt2-academy .dt2-circuit-practice .dt2-lab { margin:0; }
