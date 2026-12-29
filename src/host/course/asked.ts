@@ -7,10 +7,11 @@ import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
 import { wrongQuiz } from '../../model/lecture/worked.js'
 import { keepsOrder, tidied } from '../../model/options.js'
+import { namedOnce } from '../../model/course/once.js'
 
 type Sent = QuizArgs['questions']
-/** 选项自己带着的 A、B、C 先去掉；答案和选项差个句号、写成「B」的，认得出就不退回。 */
-export const readable = (sent: Sent): Sent => sent.map((one) => ({ ...one, ...tidied(one) }))
+/** 选项自己带着的 A、B、C 先去掉；答案和选项差个句号、写成「B」的，认得出就不退回。同一个词的英文名，一道题里只留头一回。 */
+export const readable = (sent: Sent): Sent => sent.map((one) => namedOnce({ ...one, ...tidied(one) }))
 
 export function quizProblems({ course }: CourseView, lesson: LessonView, questions: Sent): string[] {
   const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
