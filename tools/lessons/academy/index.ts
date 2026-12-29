@@ -27,6 +27,7 @@ export const courses:Track[]=[
       ['opamp','运放与限幅','Op-amp clipping'],
     ]},
     {title:['先看逻辑，再看时间','Digital electronics'],rows:[
+      ['cmosgate','CMOS 反相器','CMOS inverter'],
       ['logiccmos','与非门和或非门','NAND and NOR'],
       ['kmap','卡诺图化简','Karnaugh maps'],
       ['gatehazard','门延迟与毛刺','Static hazards'],

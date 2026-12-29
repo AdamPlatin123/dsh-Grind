@@ -5,5 +5,6 @@ import {biotloop} from './fieldlab-biot.js'
 import {amperepath} from './fieldlab-ampere.js'
 import {crossdrift} from './fieldlab-drift.js'
 import {lenzbrake} from './fieldlab-brake.js'
+import {heatpaths} from './fieldlab-gas.js'
 
-export const models={recoilwedge,spoolpull,strikepivot,biotloop,amperepath,crossdrift,lenzbrake}
+export const models={recoilwedge,spoolpull,strikepivot,biotloop,amperepath,crossdrift,lenzbrake,heatpaths}

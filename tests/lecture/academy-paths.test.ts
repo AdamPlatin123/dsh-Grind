@@ -44,6 +44,7 @@ const examples:Record<string,string[]>={
   crossdrift:['交叉电磁场','正交电磁场','E×B 漂移','速度选择器','velocity selector'],
   lenzbrake:['电磁制动','导体棒在导轨上滑动','感应制动','动生电动势','Lenz’s law and magnetic braking','magnetic braking'],
   ripplecount:['异步计数器','同步计数器','三位二进制计数器','计数器为什么进位','ripple counter','synchronous counter'],
+  heatpaths:['理想气体做功','气体做功与路径','p-V 图下面的面积','功和热量为什么与路径有关','path dependence of work'],
   firstangle:['工程制图','机械制图','三视图','从左看，底孔的虚线怎么画？','第一角法怎么放俯视图','first-angle projection'],
   recoilwedge:['可动斜面','斜面能自由滑动时滑块下滑','没有摩擦时可动斜面怎么动','楔块为什么会后退','recoiling wedge'],
   spoolpull:['拉线轴','线轴悖论','spool paradox'],
@@ -82,8 +83,12 @@ it('宽泛的词只按当前学科消歧，专业标题本身不给没有内容�
 it('目录各入口都指向本课原题，下一步和返回仍用正式讲稿',()=>{
   expect(courses.map(c=>c.id)).toEqual(['A','B','C','D','E'])
   const ids=Object.keys(course.topics)
+  const keys=courses.flatMap(t=>t.units).flatMap(u=>u.rows).map(r=>r[0])
+  expect(ids).toEqual(keys)
+  expect(Object.keys(examples)).toHaveLength(33)
+  expect(Object.keys(examples).filter(id=>!ids.includes(id))).toEqual([])
   for(const t of courses){
-    const group=t.units.flatMap(u=>u.rows).map(r=>r[0]).filter(k=>ids.includes(k))
+    const group=t.units.flatMap(u=>u.rows).map(r=>r[0])
     expect(academy.destination(t.id)).toBe(group[0])
     for(const [i,k] of group.entries()){
       expect(academy.progress(k).next?.[0],k).toBe(group[i+1])

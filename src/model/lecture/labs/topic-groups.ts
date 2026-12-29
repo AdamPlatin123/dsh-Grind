@@ -69,7 +69,7 @@ export const branches = {
     analytical: 'actionpath phasespace noether doublebob normalmodes',
     dynamics: 'rollrace spinwork energytrack forceddrive equalarea turntable recoilwedge spoolpull strikepivot',
     fluids: 'buoyancy pressure bernoulli capillary',
-    thermal: 'phase gas heat kineticbox carnot entropy contactheat planck',
+    thermal: 'phase gas heat kineticbox carnot entropy contactheat planck heatpaths',
     waves: 'wave sound interference lens standing doppler',
     quantum: 'boxwell tunneling packet spinpath',
     optics: 'twoslit grating malus',

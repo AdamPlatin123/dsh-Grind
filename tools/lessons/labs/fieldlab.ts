@@ -105,4 +105,19 @@ export const examples:Record<string,Example>={
       ['回到原来的磁场，跟到第 2 秒。电流仍未消失。拖棒往回走，再加大电阻，同样 2 秒后棒会走得更远吗？','Restore the original field and follow the rod to 2 s. Current is still flowing. Drag back, increase resistance, and see whether the rod travels farther in 2 s.','end','position',{field:1000}],
     ],
   },
+  heatpaths:{
+    setup:['1 mol 单原子理想气体从 20 L、100 kPa 准静态地变到 30 L、200 kPa。先等压膨胀，再等容升压。只做体积功，气体对外做功为正。',
+      'One mole of ideal monatomic gas goes quasi-statically from 20 L and 100 kPa to 30 L and 200 kPa. First expand at fixed pressure, then raise pressure at fixed volume. Only boundary work occurs. Work by the gas is positive.'],
+    ask:['沿这条折线路径，气体对外一共做多少焦耳的功？','Mark the total work done by the gas along this two-stage path, in joules.'],
+    lecture:[
+      ['气体对外做功 1000 J。斜纹的宽度为 10 L，高度为 100 kPa。两者相乘就是功，因为 1 kPa 乘 1 L 恰好是 1 J。','The gas does 1000 J of work. The hatched area is 10 L wide and 100 kPa high. Multiply them since one kilopascal times one liter is one joule.',undefined,'work'],
+      ['回到第一段中途。活塞升高，压强没变。实点往右移动，积到的面积和做功同时增加。','Rewind to the middle of the first stage. The piston rises at fixed pressure. As the dot moves right, area and work grow together.','quarter','volume'],
+      ['到折角，活塞已经走完了 10 L 对应的行程。现在内能只增加 1500 J。下一段再加热，活塞还会往上走吗？','At the corner, the piston has swept the full 10 L. Internal energy has risen by 1500 J. Will more heating lift the piston farther in the next stage?','mid','internal'],
+      ['第二段竖直向上，体积不变。温度升高，斜纹面积没再增加。全程内能增加 6000 J，吸热 7000 J。','The second stage goes straight up at fixed volume. Temperature rises but the hatched area stays fixed. In total the energy gain is 6000 J and heat in is 7000 J.','finish','heat'],
+      ['交换两段顺序。在 200 kPa 下膨胀，功变成 2000 J。两条折线之间多出的 1000 J 也得由吸热补上，内能增量仍是 6000 J。','Swap the order. Expanding at 200 kPa gives 2000 J of work. The extra 1000 J between the paths must come from extra heat. Internal energy still rises by 6000 J.','finish','work',{path:1}],
+      ['连成直线，斜纹变成梯形。平均压强 150 kPa，做功 1500 J，吸热 7500 J。把终点拖到起点左边，看看功的符号。','Connect the states with a straight line. The trapezoid has a mean pressure of 150 kPa. Work is 1500 J and heat in is 7500 J. Drag the endpoint left of the start and check the sign.','finish','work',{path:2}],
+      ['改成 40 L、50 kPa 的终点。两端温度相同，选幂律得到等温曲线。内能变化是零，气体仍做约 1386 J 的功，并吸收等量的热。','Use a new endpoint of 40 L at 50 kPa. Both endpoints have the same temperature. The power-law path is now isothermal. The gas still does about 1386 J of work and absorbs as much heat.','finish','internal',{path:3,finalp:50,finalv:40}],
+      ['沿同一条曲线压缩回来。面积大小相同，箭头反向，气体做功和净吸热都变成负值。试着换一条回程，比较一来一回的净功。','Compress along the same curve. The area is unchanged in size but the direction reverses. Work by the gas and heat in are both negative. Try a different return path and compare the round-trip work.','finish','work',{initialv:40,initialp:50,finalp:100,finalv:20}],
+    ],
+  },
 }

@@ -7,6 +7,7 @@ import {renderToString} from 'katex'
 import {lesson} from '../../tools/lessons/labs/cases.js'
 import {checkSteps} from '../../src/model/lecture/check.js'
 import {StepSchema} from '../../src/model/lecture/schema.js'
+import {comparePosition,predictionFits} from '../../src/model/lecture/physics/prediction.js'
 import {settings,stopTime,checkModel,tuned} from '../../src/model/lecture/physics/registry.js'
 import type {PhysicsAction,TuneAction} from '../../src/model/lecture/types.js'
 import {examples} from '../../tools/lessons/labs/fieldlab.js'
@@ -46,6 +47,27 @@ describe('field lab lessons',()=>{
         expect(s.metrics.every(m=>typeof m.value==='string'||Number.isFinite(m.value))).toBe(true)
         expect(s.metrics).toHaveLength(spec.focuses!.length)
         expect(renderToStaticMarkup(<svg><Scene uid="check" name={name} p={p} t={t} zh compact={i%2===0} focus={focus}/></svg>)).not.toMatch(/NaN|Infinity|undefined/)
+      }
+    })
+    it(name+' · comparison and predicted marks at the control bounds',()=>{
+      for(const mode of ['min','initial','max'] as const){
+        const p=Object.fromEntries(spec.controls.map(c=>[c.key,c[mode]]))
+        const pair=study.compare!(p),end=spec.duration(p)
+        expect(spec.controls.filter(c=>p[c.key]!==pair[c.key])).toHaveLength(1)
+        const action:PhysicsAction={type:'physics',id:'a',model:name,guess:story.ask![0],
+          params:Object.entries(p).map(([key,value])=>({key,value}))}
+        expect(checkModel(action)).toEqual([])
+        expect(checkModel({...action,params:Object.entries(pair).map(([key,value])=>({key,value}))})).toEqual([])
+        const mark=study.forecast!,reading=mark.read(p,stopTime(action,p,spec))
+        expect(predictionFits(action,[reading])).toBe(true)
+        expect(comparePosition(action,[reading],'zh').close).toBe(true)
+        for(const m of models[name].moments(p,end)){
+          expect(m.t).toBeGreaterThanOrEqual(0)
+          expect(m.t).toBeLessThanOrEqual(end)
+          expect(spec.sample(p,m.t,false).metrics.every(b=>typeof b.value==='string'||Number.isFinite(b.value))).toBe(true)
+        }
+        const svg=renderToStaticMarkup(<svg><Scene uid="pair" name={name} p={p} t={end} zh={false} compact counterpart={pair}/></svg>)
+        expect(svg).not.toMatch(/NaN|Infinity|undefined/)
       }
     })
     it(name+' · separate interactive prediction from the reveal',()=>{

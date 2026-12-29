@@ -24,6 +24,8 @@ export const otherExample: Readonly<Record<string, RegExp>> = {
   rectcap: /半波整流|中心抽头|可控整流|晶闸管|三相.{0,6}整流|半控桥|有源整流|开机浪涌|启动瞬态|half.wave|center.tapped|three.phase|thyristor/i,
   amperepath: /位移电流|交变电场|电容器|麦克斯韦修正|带电圆柱|均匀载流|displacement current|capacitor|time.varying electric/i,
   biotloop: /无限长直导线|螺线管|螺旋线圈|矩形线圈|方形线圈|轴外|off.axis|solenoid|straight wire|square coil/i,
+  gas: /气体(?:对外)?做功|压强体积图.{0,5}面积|热力学路径|p\s*[-–]?\s*v.{0,6}(?:图|面积|路径|做功)|work (?:on|by) a gas/i,
+  heatpaths: /不可逆|绝热自由|焦耳膨胀|双原子|多原子|范德瓦耳斯|非理想气体|diatomic|free expansion|irreversible|van der waals/i,
   lightheat: /宏观涨落|三能级|光子气体|德拜|爱因斯坦固体|Debye|phonon|three.level/i,
   cescope: /多级放大|共基极|射极跟随器|PNP|频率响应|密勒效应|旁路电容|Miller effect/i,
   sourceport: /非线性|交流相量|受控源|电流源|诺顿等效|dependent source|controlled source/i,
