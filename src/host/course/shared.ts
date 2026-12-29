@@ -16,6 +16,7 @@ import type { Book, CourseBook, Span } from '../../model/book/types.js'
 import { SAFE_KEY } from '../../model/schema.js'
 import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
+import { withLevel, withPlaced } from './received.js'
 import type { Placed } from './received.js'
 
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
@@ -65,7 +66,7 @@ export function sharedRoutes({ store, reply, name, title, shelf, books }: Shared
   }
   const fill = async ({ course: { sessionId, fromOther } }: CourseView, ids?: readonly string[]): Promise<readonly Unused[]> => {
     const { placed, unused } = await find(fromOther?.lacks ?? [], ids)
-    if (placed.length > 0) await store.placeBooks(sessionId, placed)
+    if (placed.length > 0) await store.change(sessionId, ({ course }) => withPlaced(course, placed))
     return unused
   }
 
@@ -91,7 +92,7 @@ export function sharedRoutes({ store, reply, name, title, shelf, books }: Shared
     /** 收到的课不走摸底，只问一句底子。点头之前能改。 */
     '/import/level': async (body) => {
       const { sessionId, question, answer } = Level.parse(body)
-      await store.setLevel(sessionId, { question, answer })
+      await store.change(sessionId, (view) => withLevel(view, { question, answer }))
       return reply(sessionId)
     },
   }

@@ -1,7 +1,7 @@
 /** 别人发来的课落成一条课程记录；缺的资料找到了，把页码接回去。只算不存，由 `store.ts` 写。 */
 import { unpackCourse } from '../../model/course/shared.js'
 import type { SharedCourse } from '../../model/course/shared.js'
-import type { Course } from '../../model/course/types.js'
+import type { Course, CourseView, Told } from '../../model/course/types.js'
 import type { CourseBook } from '../../model/book/types.js'
 import { ROUTE_RULES } from '../../model/rules.js'
 
@@ -9,6 +9,12 @@ import { CourseError } from './guards.js'
 
 /** 缺的那份资料找到了：是学习者的哪一本，页数差几张。 */
 export interface Placed { readonly lack: string; readonly book: CourseBook; readonly apart: number }
+
+/** 开始之前只问一句底子。 */
+export function withLevel({ course, phase }: CourseView, told: Told): Partial<Course> {
+  if (!course.fromOther || phase !== 'draft') throw new CourseError('conflict', 'this is only asked before a received course begins')
+  return { basics: [told] }
+}
 
 /** 路线那句话写给收到的人看，不带原来那位学习者的情况。 */
 const NOTE = {

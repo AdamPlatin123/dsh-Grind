@@ -215,7 +215,7 @@ describe('摸底', () => {
   it('等学科摸底时可主动略过，标准题未完成前不显示', async () => {
     const it = await board()
     expect(it.querySelector('[data-dt2-action="skip-intake"]')).toBeNull()
-    course = { ...BASE, basics: [{ question: '基础？', answer: '学过一些' }] }
+    course = { ...BASE, kind: 'long', basics: [{ question: '基础？', answer: '学过一些' }] }
     await act(async () => { await loadCourse('a') })
     await press($(it, '[data-dt2-action="skip-intake"]'))
     expect(posts).toEqual([{ path: '/intake/skip', body: {} }])

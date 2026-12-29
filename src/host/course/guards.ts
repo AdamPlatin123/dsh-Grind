@@ -43,6 +43,7 @@ export function requireIntake({ course, asking, phase }: CourseView): void {
   if (course.fromOther && course.plan) return
   if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
   if (course.exam && !course.exam.picked) throw new CourseError('conflict', 'the learner has not chosen what to review yet; stop and wait')
+  if (phase === 'gauging') throw new CourseError('conflict', course.gauge ? 'the learner is still going through the memory check; stop and wait' : 'call course_gauge before planning, then wait. Only the learner can skip the memory check.')
   if (phase === 'asking') throw new CourseError('conflict', 'call course_ask for this topic before planning, then wait. Only the learner can skip the questions.')
 }
 

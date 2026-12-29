@@ -9,7 +9,7 @@ import { packCourse, sheetsApart } from '../src/model/course/shared.js'
 import type { SharedCourse } from '../src/model/course/shared.js'
 import type { CourseView } from '../src/model/course/types.js'
 import { boot } from './boot.js'
-import { BASICS, heard, lesson, PLAN, planned, QUESTIONS, quiz } from './course-flow.js'
+import { BASICS, heard, lesson, PLAN, planned, quiz } from './course-flow.js'
 import { seed } from './book/shelf.js'
 
 type Reply = Record<string, unknown> & { view: CourseView; file: SharedCourse }
@@ -27,17 +27,18 @@ async function friend(books = false) {
 const bare = ({ kind, title, en, ask, goal, points, minutes, day, unit }: CourseView['lessons'][number]) => ({ kind, title, en, ask, goal, points, minutes, day, unit })
 const fileOf = async (it: Pick<Awaited<ReturnType<typeof boot>>, 'call'>): Promise<SharedCourse> => (await poster(it)('/share')).reply.file
 
-/** 照着书排好的一门课。 */
+/** 照着书排好的一门复习课：先看过忘了多少，再排的。 */
 async function fromBook() {
   const it = await boot()
   const book = await seed(it.root)
   const a = await it.agent('a')
   const post = poster(it)
   await post('/start', { kind: 'review', topic: '冷却', locale: 'zh', books: [{ id: book.id, picks: [[7, 10]] }] })
-  await it.use(a, 'course_ask', QUESTIONS)
-  const { reply } = await post('/basics', { answers: BASICS })
-  await post('/answers', { roundId: reply.view.asking!.id, answers: ['求导', null] })
-  await it.use(a, 'course_plan', { note: '照着书来', lessons: [{ ...lesson('咖啡为什么先快后慢'), pages: { book: book.id, from: 7, to: 8 } }, lesson('试一试')] })
+  await it.use(a, 'course_gauge', { blocks: [{ name: '冷却', question: '杯子刚倒满，第一步看什么？', options: ['看温差', '看杯子'], answer: '看温差', why: '差得越多凉得越快。' }] })
+  await post('/basics', { answers: BASICS })
+  await post('/gauge/answer', { block: 'b1', choice: null })
+  await post('/gauge/settle', { more: '还考散热片' })
+  await it.use(a, 'course_plan', { note: '照着书来', lessons: [{ ...lesson('咖啡为什么先快后慢'), depth: 'lost', blocks: ['b1'], pages: { book: book.id, from: 7, to: 8 } }, lesson('试一试')] })
   return { book, file: await fileOf(it) }
 }
 
@@ -123,6 +124,14 @@ describe('放进来', () => {
 })
 
 describe('照着书排的课', () => {
+  it('复习前看过忘了多少的，忘了哪些不写进文件；收到的人不用先答，直接看路线', async () => {
+    const { file } = await fromBook()
+    for (const own of ['depth', 'blocks', 'gauge', 'lost', '看温差', '散热片']) expect(JSON.stringify(file)).not.toContain(own)
+    const { view } = (await (await friend()).post('/import', { file })).reply
+    expect(view.phase).toBe('draft')
+    expect(view.course.kind).toBe('review')
+  })
+
   it('文件里只有书名、目录和页码，没有正文', async () => {
     const { file, book } = await fromBook()
     expect(file.books).toMatchObject([{ id: book.id, name: '热学小课本.pdf', picks: [[7, 10]] }])

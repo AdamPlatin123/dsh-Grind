@@ -145,10 +145,11 @@ describe('U16 草稿按真实分钟和排课日估时', () => {
   })
   it('早已有基础可先测。明天考的晚课显示冲突，编辑移到今天后消失', async () => {
     const f = await begin('review')
-    await f.ask()
-    const { view } = await f.post('/basics', { answers: exam('明天', '学过，大部分忘光了') })
-    await f.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    await f.post('/basics', { answers: exam('明天', '学过，大部分忘光了') })
+    await f.post('/gauge/skip')
     const lessons = [lesson('消元测试', 1, 'test'), lesson('消元', 3)]
+    // 没写带多深，先退一次；再交一样的就收下
+    await expect(f.plan({ note: '摸底再讲解', lessons })).rejects.toThrow('how deep it goes')
     const result = await f.plan({ note: '摸底再讲解', lessons })
     expect(result.timing).toMatch(/Exam on day 2.*day 3/)
     expect((await f.read()).schedule?.exam).toMatchObject({ day: 2, late: 1, lastDay: 3, fresh: false })

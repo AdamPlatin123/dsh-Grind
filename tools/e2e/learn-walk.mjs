@@ -90,7 +90,7 @@ try {
   }
   let from = (await records()).length
   await fill('textarea[name="topic"]', '明天考高数：导数')
-  await page.eval(() => document.querySelector('input[name="kind"][value="review"]').click())
+  await page.eval(() => document.querySelector('input[name="kind"][value="long"]').click())
   await shot('02-home-topic')
   await click('[data-dt2-action="start-topic"]')
   await waitFor('[data-dt2-batch="basics"]', '摸底第一题')
@@ -683,7 +683,8 @@ try {
   check('拿去学：开的是新的课，记着材料是一段回答', (await told(course))?.kind === 'chat', JSON.stringify(await told(course)))
   await until(async () => (await records()).length > from, '导师收到第一句话', signal, 15_000)
   check('拿去学：导师用的是课程这一套', !(await seen(from)).includes('诊断'), await seen(from))
-  await click('[data-dt2-action="toggle-chat"]')
+  // 前面开着对话来的，就不用再点
+  if (!(await $('[data-dt2-chat-col]'))) await click('[data-dt2-action="toggle-chat"]')
   await sleep(600)
   // 我们替学习者发的那句话不显示，点开它看里面写了什么
   await page.eval(() => document.querySelector('[data-dt2-chat-col] [data-turn-trigger] button').click())

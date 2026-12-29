@@ -1,5 +1,6 @@
 /** 导师交来的一份小测，理成存得下的样子：答案对得上选项、选项打乱、每一题记到哪个知识点上。 */
 import { questionOf } from '../../model/book/exam.js'
+import { isWalk } from '../../model/course/gauge.js'
 import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
 import { wrongQuiz } from '../../model/lecture/worked.js'
@@ -13,6 +14,8 @@ export function quizProblems({ course }: CourseView, lesson: LessonView, questio
   const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
   questions.forEach(({ point, of = lesson.id }, i) => { if (point !== undefined && of === lesson.id && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
+  // 带着过一遍的课，学习者要的就是一道
+  if (questions.length < 2 && !isWalk(lesson)) problems.push('give at least 2 questions')
   if (!problems.length) problems.push(...wrongQuiz(questions))
   return problems
 }

@@ -7,6 +7,7 @@ import { addLessons } from '../../model/course/add.js'
 import { courseView, requestedQuiz } from '../../model/course/guide.js'
 import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
+import { wantsGauge } from '../../model/course/gauge.js'
 import { forNewcomer, withWayOut } from '../../model/course/level.js'
 import { isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
 import { pilesOf } from '../../model/book/exam.js'
@@ -21,14 +22,14 @@ import { tidyUnits, UNIT_FREE } from '../../model/course/units.js'
 import type { LectureView, Locale } from '../../model/lecture/types.js'
 import { ROUTE_RULES } from '../../model/rules.js'
 
+import { walked } from './gauge.js'
 import { checkPages, checkStart, checkTopics, CourseError, requireIntake, skipRemaining } from './guards.js'
 import { asked, placeProblems, quizProblems, readable, shuffled } from './asked.js'
 import { searchFor } from '../textbooks/search.js'
 import type { Outcome } from '../textbooks/search.js'
 import { topics } from '../textbooks/topics.js'
 import { recommend, wantsBooks } from '../textbooks/catalog.js'
-import { received, withPlaced } from './received.js'
-import type { Placed } from './received.js'
+import { received } from './received.js'
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
 
@@ -112,13 +113,6 @@ export class CourseStore {
       return this.need(sessionId)
     })
   }
-  placeBooks(sessionId: string, placed: readonly Placed[]): Promise<CourseView> { return this.#patch(sessionId, ({ course }) => withPlaced(course, placed)) }
-  setLevel(sessionId: string, told: Told): Promise<CourseView> {
-    return this.#patch(sessionId, ({ course, phase }) => {
-      if (!course.fromOther || phase !== 'draft') throw new CourseError('conflict', 'this is only asked before a received course begins')
-      return { basics: [told] }
-    })
-  }
 
   #patch(sessionId: string, change: (view: CourseView) => Partial<Course>): Promise<CourseView> {
     return this.#write(async () => {
@@ -130,6 +124,9 @@ export class CourseStore {
       return this.need(sessionId)
     })
   }
+
+  /** 改什么由别处算：复习之前看看忘了多少在 `gauge.ts`，别人发来的课在 `received.ts`。 */
+  change(sessionId: string, make: (view: CourseView) => Partial<Course>): Promise<CourseView> { return this.#patch(sessionId, make) }
 
   saveDraft(sessionId: string, draft: DraftBook[]): Promise<CourseView> {
     return this.#patch(sessionId, ({ course: { textbooks }, phase }) => {
@@ -193,6 +190,7 @@ export class CourseStore {
     return this.#patch(sessionId, ({ course, phase, asking }) => {
       if (phase === 'textbooks') throw new CourseError('conflict', 'the learner is choosing a textbook; stop and wait')
       if (phase === 'picking') throw new CourseError('conflict', 'the learner is choosing from the topics; stop and wait')
+      if (wantsGauge(course) && (!course.exam || course.exam.topics)) throw new CourseError('conflict', course.gauge ? 'the learner is going through the memory check; stop and wait' : 'this course reviews what was learned before: call course_gauge instead, one question for each block')
       if (phase !== 'asking' && phase !== 'planning') throw new CourseError('conflict', 'the route already exists; do not ask intake questions now')
       if (asking) throw new CourseError('conflict', 'your earlier questions are still waiting for answers; stop and wait')
       if (course.exam && !course.exam.picked) throw new CourseError('conflict', course.exam.topics ? 'the learner is choosing from the topics; stop and wait' : 'sort the questions of the past papers with course_topics first; the learner answers by choosing from the topics')
@@ -211,7 +209,8 @@ export class CourseStore {
     return this.#patch(sessionId, ({ course }) => {
       if (!course.exam) throw new CourseError('conflict', 'the learner brought no past papers')
       if (course.exam.picked) throw new CourseError('conflict', 'the learner has already chosen from the topics; they can move a question themselves')
-      return { exam }
+      // 考点的编号变了，照着旧考点出的题也不能用了
+      return { exam, gauge: undefined }
     })
   }
   /** 学习者说这题放错了。 */
@@ -250,10 +249,11 @@ export class CourseStore {
   /* --------------------------------------------------------- 路线 */
 
   /** 导师排课。已经开始过的课原样留着，只换还没开始的。写了加在哪，就只加这几节，别的都不动。 */
-  setPlan(sessionId: string, { note, lessons, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView> {
+  setPlan(sessionId: string, { note, lessons: sent, after, instead_of: insteadOf }: PlanArgs): Promise<CourseView> {
     return this.#patch(sessionId, view => {
       requireIntake(view)
       const { course, lessons: now } = view
+      const lessons = walked(course, sent)
       const started = new Set(now.flatMap(({ id, started: begun }) => (begun ? [id] : [])))
       const adding = after !== undefined || insteadOf !== undefined
       if (adding && !course.plan) throw new CourseError('conflict', 'there is no route yet, so leave out "after" and "instead_of" and send all of it')
@@ -305,7 +305,7 @@ export class CourseStore {
       let last = course.lastLesson
       const lessons = edits.map(({ id, ...edit }): PlanLesson => {
         const before = now.find((lesson) => lesson.id === id)
-        return { ...edit, id: id ?? `l${(last += 1)}`, kind: before?.kind ?? edit.kind, ...(before?.pages ? { pages: before.pages } : {}), ...(before?.exam ? { exam: before.exam } : {}) }
+        return { ...edit, id: id ?? `l${(last += 1)}`, kind: before?.kind ?? edit.kind, ...(before?.pages ? { pages: before.pages } : {}), ...(before?.exam ? { exam: before.exam } : {}), ...(before?.depth ? { depth: before.depth } : {}), ...(before?.pace ? { pace: before.pace } : {}), ...(before?.blocks ? { blocks: before.blocks } : {}) }
       })
       return { plan: { ...course.plan, rev: rev + 1, lessons: inOrder(lessons), by: 'learner' }, lastLesson: last }
     })
