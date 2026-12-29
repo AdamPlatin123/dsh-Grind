@@ -55,9 +55,12 @@ const sectioned = (pages: readonly BookPage[], had: Chapter[], shift: number | u
 /** 从字里认出来的：目录、印的页码、哪几页没有字、有哪些题；像论文的，还有图、表、公式。 */
 function knownOf(pages: readonly BookPage[], { marks, labels }: Extra, kind: BookKind, name: string): Pick<Book, 'chapters' | 'shift' | 'blank' | 'exam' | 'article'> {
   const shift = kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels)
+  const exam = splitExam(pages, name)
   const article: FoundArticle = kind === 'slides' ? { likely: false, parts: [] } : dissect(pages)
-  const chapters = chaptersOf(pages, marks, kind, shift)
-  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam: splitExam(pages, name), article }
+  // 无书签的横版 PDF（非试卷、非论文）按幻灯片提取每页标题
+  const slidePdf = kind === 'pdf' && marks.length === 0 && !exam.likely && !article.likely && pages[0] !== undefined && pages[0].w / pages[0].h >= 1.25
+  const chapters = chaptersOf(pages, marks, slidePdf ? 'slides' : kind, shift)
+  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam, article }
 }
 /** 照片没有名字，卷子、论文上印着的标题就是它的名字。 */
 const titled = (book: Book): Book => { const title = book.article?.likely ? book.article.title : book.exam?.papers[0]?.name; return book.kind === 'photos' && title !== undefined ? { ...book, name: title } : book }
