@@ -71,7 +71,8 @@ try {
   check('第二门课又是另一个对话', second !== first && second !== plain, second)
   await click('[data-dt2-action="home"]')
   check('从第二门课回来，也还是原来的对话', (await current()) === plain)
-  await page.eval((name) => [...document.querySelectorAll('[data-dt2-topic]')].find((el) => el.textContent.includes(name))?.click(), '光合作用')
+  // 主页的课要过一会儿才列出来，等到了再点
+  await until(() => page.eval((name) => { const card = [...document.querySelectorAll('[data-dt2-topic]')].find((el) => el.textContent.includes(name)); card?.click(); return Boolean(card) }, '光合作用'), '主页列出第一门课', signal, 8000).catch(() => {})
   const shown = () => page.eval(() => document.querySelector('[data-dt2-root="course"]')?.dataset.dt2Session)
   await until(async () => (await shown()) === first, '从主页点回第一门课', signal, 8000).catch(() => {})
   await sleep(800)

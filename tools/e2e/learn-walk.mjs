@@ -264,7 +264,8 @@ try {
   // 选一项：备好的话马上说出来，不叫导师
   for (let i = 0; i < 30 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(250); await spotMaths(); await step('just-listen', 'resume', 'skip', 'play') }
   const calls = (await records()).length
-  await page.eval(() => document.querySelectorAll('[data-dt2-wb-ask="open"] button')[0].click())
+  // 选项上板前会打乱，按字找，别按第几个
+  await page.eval(() => [...document.querySelectorAll('[data-dt2-wb-ask="open"] button')].find((el) => el.textContent.includes('CPU 算得太慢')).click())
   const quick = Date.now()
   await waitFor('.dt2-wb-instant', '备好的回应', 5000)
   const took = Date.now() - quick
