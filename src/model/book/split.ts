@@ -339,6 +339,8 @@ export function splitExam(pages: readonly BookPage[], name: string, extra: reado
 
 const NAMED = /真题|试卷|试题|期末|期中|月考|模拟[卷题]|历年|[A-Da-d]\s*卷|卷\s*[一二三四五\d]|past.?paper|exam|midterm|final|quiz/i
 const NOT_EXAM = /复习|重点|提纲|笔记|知识点|总结|讲义|课件|教材|大纲|作业|实验报告|课程设计|大作业|实习报告|实训报告|notes|outline|review|slides|lecture|homework|assignment|lab\s*\d+|problem\s*set/i
+/** 第一页开头写着这些，也不是卷子。「重点中学」「考试大纲」卷头上常有，所以比文件名管得松。 */
+const NOT_EXAM_HEAD = /作业|实验报告|课程设计|实习报告|实训报告|讲义|课件|知识点|复习(?:提纲|笔记|资料|重点)|homework|assignment|lab\s*\d+|problem\s*set|lecture|slides/i
 const SIGNS = [/考试时间|考试用时/, /满分\s*\d+|总分/, /考生|准考证|学号/, /本试卷|本大题|本卷/, /每\s*小?题\s*\d/, /试卷|试题|真题/, /答题卡|答题纸/, /time allowed|total marks|answer all/i]
 const EXAM_SECS = /^\s*[一二三四五六七八九十]\s*[、.．]\s*(?:选择|填空|判断|简答|计算|证明|论述|问答|分析|综合|名词|应用|编程|阅读)/
 const QUESTION_VERBS = /(写出|画出|求[解出]|证明|判断|下列|简述|试求|计算|转成|转换成|说明.*过程|答[:：]|答案[:：]|points?|marks?|分[)）])/
@@ -347,8 +349,11 @@ function looksLikeExam(pages: readonly BookPage[], rows: readonly Row[], papers:
   const count = papers.reduce((sum, { questions }) => sum + questions.length, 0)
   // 剥离括号里的来源备注（如「（出自作业2）」），避免把收录自作业的真题误判成作业
   const p1Head = (pages[0]?.lines ?? []).slice(0, 4).map((line) => lineText(line).replace(/[（(][^（）()]{0,30}[）)]/g, '')).join('\n')
-  if (NOT_EXAM.test(`${name}\n${p1Head}`) || pageCount > 40) return false
-  if (count < 3) return NAMED.test(name)
+  const named = NAMED.test(name)
+  if (NOT_EXAM.test(name) || (!named && NOT_EXAM_HEAD.test(p1Head))) return false
+  // 历年真题常常几十上百页合成一份，名字上写着，或者认出好几张卷子，就不管页数
+  if (pageCount > 40 && (count < 3 || (!named && papers.length < 2))) return false
+  if (count < 3) return named
   const rawLines = pages.flatMap(({ lines }) => lines.map(lineText))
   const rawHead = pages.slice(0, 2).flatMap(({ lines }) => lines.map(lineText)).slice(0, 60).join('\n')
   const signs = SIGNS.filter((sign) => sign.test(rawHead) || sign.test(rows.slice(0, 60).map(({ text }) => text).join('\n'))).length
@@ -357,9 +362,9 @@ function looksLikeExam(pages: readonly BookPage[], rows: readonly Row[], papers:
   const verbs = rawLines.filter((text) => QUESTION_VERBS.test(text)).length
   const density = count / Math.max(1, pageCount)
   // 横版无卷头且无选择题/大题节头的 PDF 多半是导出幻灯片，不是 A3 横版试卷
-  const slideLike = pages[0] !== undefined && pages[0].w / pages[0].h >= 1.25 && signs < 2 && opts < 4 && secs === 0
+  const slideLike = !named && pages[0] !== undefined && pages[0].w / pages[0].h >= 1.25 && signs < 2 && opts < 4 && secs === 0
   if (slideLike) return false
-  const score = (NAMED.test(name) ? 3 : 0)
+  const score = (named ? 3 : 0)
     + (signs >= 2 ? 3 : signs === 1 ? 1 : 0)
     + (papers.length > 1 ? 2 : 0)
     + (count >= 5 ? 1.5 : 1)

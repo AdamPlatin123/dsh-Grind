@@ -328,6 +328,14 @@ describe('认题', () => {
     }
     expect(splitExam([slide], 'ch1.pdf').likely).toBe(false)
   })
+
+  it('卷头写着「重点中学」的、几十页合成一份的历年真题、横版的期末卷，都还是卷子', () => {
+    const five = ['1. 已知集合，求交集', '2. 求函数的定义域', '3. 计算下列各式', '4. 证明不等式', '5. 求数列的通项']
+    expect(splitExam([rows('江苏省重点中学 2024 届高三期末考试', '数学', ...five)], '2024期末试卷.pdf').likely).toBe(true)
+    const years = Array.from({ length: 45 }, (_, i) => (i % 3 === 0 ? rows(`${2005 + i / 3} 年全国硕士研究生入学统一考试`, '数学试题', '考试时间 180 分钟 满分 150 分', ...five) : rows('6. 计算下列极限', '7. 求导数', '8. 求积分')))
+    expect(splitExam(years, '考研数学历年真题.pdf').likely).toBe(true)
+    expect(splitExam([{ ...rows(...five), w: 1190, h: 842 }], '高数期末试卷.pdf').likely).toBe(true)
+  })
 })
 
 describe('数次数', () => {

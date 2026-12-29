@@ -15,8 +15,9 @@ const TOC_LINE = /^(.*?\D)[\s.．…·•_—-]*?(\d{1,4})$/
 const SKIP = /^(目\s*录|封面|封底|版权页?|书名页|扉页|contents|table of contents|outline|cover|title page|copyright|copyright page)$/i
 const SLIDE_PLACEHOLDER = /^(?:slide|幻灯片(?:\s*编号)?)\s*\d+$/i
 const SLIDE_PREFIX = /^slide\s+\d+\s*[:：\-—]\s*/i
-const PART_WRAP = /^(?:part|第\s*[一二三四五六七八九十\d]+\s*部分)\b/i
-const CHAPTER_HEAD = /^(?:ch(?:apter)?\s*\d+|第\s*[一二三四五六七八九十\d]+\s*章)\b/i
+// `\b` 只认英文字母，中文后面不能用它
+const PART_WRAP = /^(?:part\b|第\s*[一二三四五六七八九十\d]+\s*部分)/i
+const CHAPTER_HEAD = /^(?:ch(?:apter)?\s*\d+\b|第\s*[一二三四五六七八九十\d]+\s*章)/i
 const ZH_SECTION = /^[一二三四五六七八九十]{1,3}\s*[、.．]\s*\S/
 
 /** 一页里正文的字有多高：字数最多的那个高度。 */
@@ -171,13 +172,19 @@ export function shiftOf(pages: readonly BookPage[], labels?: readonly string[] |
   if (voters < 3 && labels) { votes.clear(); voters = 0; labels.forEach((label, i) => vote(i + 1, [label])) }
   const [shift, count] = [...votes].sort((a, b) => b[1] - a[1])[0] ?? []
   if (shift === undefined || count! < 3 || count! < voters * 0.6) return undefined
-  // 乱序合并的 PDF 可能在前几页出现比后文更大的阿拉伯页码，此时不采信偏移量以免误删前文目录
+  // 顺序打乱过的 PDF，第 1 张上会印着「13」：印的页码比张数还大，这时不信。前言、目录自己从 1 编起的，印的页码不会比张数大，不算
   const earlierArabic = pages.slice(0, shift).filter(({ lines }, i) => lines.some(({ y, h, runs }) => {
     if (y >= EDGE && y + h <= 1 - EDGE) return false
     const texts = [squeeze(lineText({ y, h, runs })), ...runs.map(([, , text]) => squeeze(text))]
-    return texts.some((text) => { const no = /^[-–—·•\s]*(?:第\s*)?(\d{1,4})(?:\s*页)?[-–—·•\s]*$/.exec(text)?.[1]; return no !== undefined && Number(no) > 1 && i + 1 - Number(no) !== shift })
+    return texts.some((text) => { const no = /^[-–—·•\s]*(?:第\s*)?(\d{1,4})(?:\s*页)?[-–—·•\s]*$/.exec(text)?.[1]; return no !== undefined && Number(no) > i + 1 })
   })).length
   return shift > 0 && earlierArabic >= 2 ? undefined : shift
+}
+
+/** 没有书签的横版 PDF，多半是幻灯片导出来的，拿每张的题目当目录。两页拼一张扫的书也是横的，字要多得多，不算。 */
+export function isDeck(pages: readonly BookPage[]): boolean {
+  const words = pages.map(({ lines }) => lines.reduce((sum, line) => sum + lineText(line).replace(/\s/g, '').length, 0)).sort((a, b) => a - b)
+  return pages[0] !== undefined && pages[0].w / pages[0].h >= 1.25 && words[words.length >> 1]! <= 700
 }
 
 /** 没有几个能读的字的页。 */

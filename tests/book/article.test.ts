@@ -117,6 +117,9 @@ describe('认论文', () => {
     ]
     expect(dissect(preprint).likely).toBe(true)
     expect(dissect(courseReport).likely).toBe(false)
+    // 教材里也有这些节名，书末也有参考文献
+    const textbook = Array.from({ length: 200 }, (_, i) => page(line(0.1, ({ 3: 'Introduction', 40: 'Methods', 90: 'Discussion', 195: 'References' } as Record<number, string>)[i] ?? `Text ${i}`, 0.02)))
+    expect(dissect(textbook).likely).toBe(false)
   })
 
   it('按几个字剪一段；字不在这一页、跨了栏，说得清为什么', () => {

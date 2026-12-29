@@ -229,7 +229,7 @@ const PUBLISHED = /arxiv:\s*\d{4}\.\d{4,5}|\bdoi\b\s*[:：.]|doi\.org\/|\b(?:rec
 const THESIS = /学位论文|(?:本科|硕士|博士|毕业)(?:生)?(?:毕业|学位)?(?:论文|设计)|\b(?:thesis|dissertation)\b/i
 const REPORT = /(课程设计报告|实验报告|大作业报告|实习报告|实训报告|项目报告|course project report|lab report|experiment report)/i
 const BOOKISH = /^\s*(?:第\s*[一二三四五六七八九十\d]+\s*章|chapter\s+(?:\d+|[ivx]+)\b)/i
-const PAPER_SECTION = /^(?:\d+[.．]?\s*|[IVX]+\.\s*)?(introduction|related work|background|method(?:ology|s)?|experiments?|evaluation|results?|discussion|conclusions?|acknowledg(?:e)?ments?|引言|绪论|相关工作|研究方法|实验|结果|讨论|结论|致谢)\b/i
+const PAPER_SECTION = /^(?:\d+[.．]?\s*|[IVX]+\.\s*)?(introduction|related work|background|method(?:ology|s)?|experiments?|evaluation|results?|discussion|conclusions?|acknowledg(?:e)?ments?)\b/i
 
 const NOT_TITLE = /arxiv|doi|https?:|journal of|proceedings|conference|transactions|preprint|published|copyright|©|^\s*vol\b|学报|期刊|第\s*\d+\s*[卷期]|^\s*(?:research )?(?:article|letter|review|paper)s?\s*$|^[^A-Za-z\u3400-\u9fff]*$/i
 function titleOf(bits: readonly Bit[]): string | undefined {
@@ -307,7 +307,9 @@ export function dissect(pages: readonly BookPage[], sure = false): FoundArticle 
   const isThesis = early.some(({ text }) => THESIS.test(text))
   const bookish = pages.reduce((sum, { lines }) => sum + (lines.some((line) => BOOKISH.test(line.runs.map(([, , text]) => text).join(''))) ? 1 : 0), 0) >= 3
   const paperSections = new Set(pages.flatMap(({ lines }) => lines.flatMap((line) => { const m = PAPER_SECTION.exec(line.runs.map(([, , text]) => text).join('').trim()); return m ? [m[1]!.toLowerCase().slice(0, 5)] : [] }))).size
-  const likely = !isReport && (!bookish || isThesis) && ((listed && (abstract || published || paperSections >= 3)) || (abstract && published))
+  // 教材里也有「Introduction」「Methods」，书末也有参考文献：只凭节名时，太长的不算
+  const sections = paperSections >= 3 && (pages.length <= 60 || isThesis)
+  const likely = !isReport && (!bookish || isThesis) && ((listed && (abstract || published || sections)) || (abstract && published))
   if (!likely && !sure) return { likely, parts: [] }
   const bits = bitsOf(pages)
   const body = bodyOf(pages)

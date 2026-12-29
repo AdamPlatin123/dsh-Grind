@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { captionOf, charsOf, findChars, findOnPage, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
 import { linesOf } from '../../src/model/book/lines.js'
 import type { Piece } from '../../src/model/book/lines.js'
-import { blankOf, chaptersOf, shiftOf } from '../../src/model/book/outline.js'
+import { blankOf, chaptersOf, isDeck, shiftOf } from '../../src/model/book/outline.js'
 import { allLeaves, branchesOf, onlyChapter, picksOf, tickedOf, toggled } from '../../src/model/book/pick.js'
 import { BOOK_ID, countPages, mergeSpans, pageName, shortName, within } from '../../src/model/book/types.js'
 import { line, MARKS, PAGES, sheet } from './shelf.js'
@@ -108,6 +108,20 @@ describe('认目录和页码', () => {
       '2:1.1 Finite Automata',
       '1:Index',
     ])
+  })
+
+  it('前言、目录自己从 1 编页码的教材，正文的页码照样认得出；中文的「第一部分」也拆得开', () => {
+    const numbered = (count: number, words: string) => Array.from({ length: count }, (_, i) => sheet(line(0.2, words), line(0.95, String(i + 1))))
+    expect(shiftOf([...numbered(6, '前言里的字。'), ...numbered(40, '正文里的字。')])).toBe(6)
+    const marks = [{ title: '第一部分 基础', page: 1, level: 1 }, { title: '第1章 集合', page: 1, level: 2 }, { title: '1.1 概念', page: 2, level: 3 }, { title: '第2章 函数', page: 4, level: 2 }]
+    expect(chaptersOf([], marks, 'pdf', 0, 10).map(({ title, level }) => `${level}:${title}`)).toEqual(['1:第1章 集合', '2:1.1 概念', '1:第2章 函数'])
+  })
+
+  it('横版 PDF 一张上字不多才当幻灯片，两页拼一张扫的书不算', () => {
+    const wide = (words: number) => ({ w: 1190, h: 842, lines: [line(0.1, '第一章 力学', 0.05), line(0.3, '字'.repeat(words))] })
+    expect(isDeck([wide(80), wide(120), wide(60)])).toBe(true)
+    expect(isDeck([wide(60), wide(1800), wide(1700)])).toBe(false)
+    expect(isDeck([{ ...wide(80), w: 595 }])).toBe(false)
   })
 
   it('乱序页码不误判偏移量；无书签中文复习笔记识别一、二、三标题', () => {
