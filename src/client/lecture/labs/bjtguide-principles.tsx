@@ -2,6 +2,7 @@ import {guideNames,guideState,type GuideState} from '../../../model/lecture/labs
 import {Guide,Pin,blue,faint,muted,teal,warm,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
 import {Wire,navy} from './devices-paper.js'
+import {HybridStage} from './bjtguide-hybrid.js'
 import {Hybrid,PairCircuit,Sweep} from './bjtguide-paper.js'
 import {Bias,Follower,LoadLine,Waves,type Part} from './bjtguide-sheets.js'
 
@@ -37,7 +38,7 @@ function Name({a,trying,compact}:{a:GuideState;trying:boolean;compact:boolean}){
 }
 function Readout({a,compact}:{a:GuideState;compact:boolean}){
   const {m,zh,rule,effect,side}=a,w=compact?372:203,x=compact?200:521,y=compact?(m===5?333:311):97
-  const why=m>=8?(a.wave.limit==='cut'?'IC ≈ 0, vC ≈ VCC':a.wave.limit==='sat'?'vC ≈ VCE,sat':
+  const why=a.detail?a.detail.why[zh?0:1]:m>=8?(a.wave.limit==='cut'?'IC ≈ 0, vC ≈ VCC':a.wave.limit==='sat'?'vC ≈ VCE,sat':
     a.input>0?(zh?'IC 增大，RC 压降增大':'Higher IC, larger RC drop'):
     a.input<0?(zh?'IC 减小，RC 压降减小':'Lower IC, smaller RC drop'):(zh?'输入与输出都在静态值':'Both signals at bias')):[
     zh?'RB 和 RC 共用电源':'RB and RC share VCC',
@@ -64,7 +65,8 @@ export function BjtGuide(props:SceneProps){
   return <g>
     <Name a={a} trying={trying} compact={compact}/>
     <g transform={`translate(${compact?0:3} ${m===5?38:compact?47:55})`}>
-      {m===1?<LoadLine {...part}/>:m===2||m>=8?<Waves {...part}/>:m===3?<g>
+      {a.wiring?<HybridStage wiring={a.wiring} step={a.k} zh={zh} trying={trying}/>:
+        m===1?<LoadLine {...part}/>:a.layout===2?<Waves {...part}/>:m===3?<g>
         <Hybrid follower={false} zh={zh} step={Math.min(3,a.k)}/>
         {trying&&<>
           <Tap x={106} y={112} w={98} h={98} control="time" value={1.5} label="rπ"/>

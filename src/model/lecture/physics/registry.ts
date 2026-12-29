@@ -136,9 +136,12 @@ export function experimentFacts(action: PhysicsAction, sampledAt?: number): stri
   const t = sampledAt ?? stopTime(action, p, spec)
   const { metrics, formula } = spec.sample(p, t, false)
   const phase = studies[action.model]?.frame?.(p, t, false) ?? (spec.illustrative ? `schematic motion ${decimal(100 * t / spec.duration(p))}%` : `t=${decimal(t, 6)}s`)
-  const givens = spec.controls.map(({ key, unit }) => {
+  const givens = spec.controls.filter(c=>action.model!=='invamp'||c.key!=='neg').map(({ key, unit }) => {
     if (action.model === 'halfrect' && (key === 'rl' || key === 'hz') && p[key] === 0) return key+' not specified'
-    if (action.model === 'invamp' && key === 'limit' && p[key] === 0) return 'no output clamp'
+    if (action.model === 'invamp' && key === 'limit') {
+      if (!p.limit) return 'no output clamp'
+      if (p.neg) return `output limits=[-${p.neg}, +${p.limit}]V`
+    }
     return key + '=' + p[key] + unit
   })
   return `${action.model} (${givens.join(', ')}), ${formula ? formula + ', ' : ''}${phase}, ${metrics.map((m) => m.en + '=' + measured(m, '')).join(', ')}`

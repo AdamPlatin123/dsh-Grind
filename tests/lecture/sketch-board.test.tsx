@@ -17,6 +17,10 @@ const checkTex = (tex: string) => {
 
 type Sample = [kind: string, line: string, selector: string, count: number, models?: string[]]
 const samples: Sample[] = [
+  ['micro', '在 PN 结两边加正向电压，观察耗尽层变窄。', '[data-part="biasedBand"] path', 1],
+  ['geometry', '画向量 u=(2,1) 和 v=(1,3)，沿着 u 的末端平移 v。', '.dt2-wb-vec-head', 3],
+  ['distribution', '画出正态分布曲线，标出均值。', '[data-part^="pdf"] path', 16],
+  ['space', '画出日食、月食时太阳地球月亮的位置。', '.dt2-wb-scene-shape', 6],
   ['function', '画出 $y=x^2+2x$ 的图像。', '.dt2-wb-curve', 1],
   ['geometry', '在坐标系中标出点 A(-2,3) 和 B(1,0)。', '.dt2-wb-vec-head', 2],
   ['geometry', '画出圆 O 的切线和半径，切点为 P。', '[data-part="contact"]', 1],
@@ -59,6 +63,27 @@ it.each(samples)('真实 StepSchema、checkSteps 与 LecturePlayer 白板渲染 
     expect(box.innerHTML).not.toMatch(/NaN|Infinity|outside the supported range|题设超出可演示的范围/)
     if (step.do?.type === 'scene') {
       for (const part of step.do.parts) expect(box.querySelector('[data-part="' + part.id + '"]')).toBeTruthy()
+    }
+    if (step.do?.type === 'plane' && step.do.vectors.some(v => v.name === 'shift')) {
+      const arrow = (id: string, selector: string) => box.querySelector('[data-vector="' + id + '"] ' + selector)!
+      const suffix = (id: string) => arrow(id, 'text').textContent!.split('(').at(-1)!
+      const path = () => arrow('shift', '.dt2-wb-vec').getAttribute('d')
+      const nudge = (id: string) => {
+        act(() => { arrow(id, '[role="slider"]').dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' })) })
+      }
+      const initial = path(), components = suffix('v')
+      expect(box.querySelectorAll('.dt2-wb-grab')).toHaveLength(2)
+      expect(suffix('shift')).toBe(components)
+      nudge('u')
+      const next = path()
+      expect(next).not.toBe(initial)
+      expect(suffix('shift')).toBe(components)
+      nudge('v')
+      expect(path()).not.toBe(next)
+      expect(suffix('shift')).toBe(suffix('v'))
+      expect(suffix('shift')).not.toBe(components)
+      act(() => box.querySelector<HTMLButtonElement>('.dt2-wb-play button')!.click())
+      expect(path()).toBe(initial)
     }
     if (step.do?.type === 'molecule') {
       expect(box.querySelectorAll('[role="slider"]')).toHaveLength(2)

@@ -38,19 +38,41 @@ function outputLimit(q: Quantity) {
     /^(?:的?输出(?:限值|限幅|范围)|output limits?\b)/i.test(q.right)
 }
 
-/** A named output range may be written with two rails. Equal magnitudes
- * matter; the power supply alone says nothing about output headroom. */
-function rails(c: Conditions) {
-  const range = /(?:输出(?:电压)?(?:范围|限于|限制在|电压范围|摆幅|限幅)?|output (?:range|limited|limits?))(?:\s*(?:在|为|是|从|=|:|between|from|of|to))?\s*([+-]?\s*[\d.]+\s*(?:m?[vV]|毫?伏)?)\s*(?:到|至|~|—|–|and|to)\s*([+-]?\s*[\d.]+\s*(?:m?[vV]|毫?伏))/gi
-  for (const match of c.text.matchAll(range)) {
-    const [, a, b] = match
-    const unit = /m?[vV]|毫?伏/.exec(b!)![0]
-    const pair = new Conditions(`${a}${/\d$/.test(a!.trim()) ? unit : ''}, ${b}`)
-    const [lo, hi] = pair.facts.map(q => q.as('V'))
-    if (lo === undefined || hi === undefined || lo >= 0 || -lo !== hi) {
-      c.fail('需对称输出限幅', 'Output limits must be symmetric')
-    } else c.add('limit', hi)
+/** 只认明确给出的输出上下限。双电源电压没有说明运放离电源轨还差多少。 */
+function rails(c: Conditions, invert: boolean) {
+  const voltage = String.raw`[+-]?\s*(?:\d+(?:\.\d+)?|\.\d+)\s*`
+  const unit = String.raw`(?:m?V|毫?伏)`
+  const labelled = String.raw`(?:输出(?:电压)?(?:范围|限于|限制在|电压范围|摆幅|上下限|限幅)|(?:不|非)?对称限幅|output (?:range|limited|limits?|clamp|swing)|clipping limits?)`
+  const range = new RegExp(labelled + String.raw`(?:\s*(?:在|为|是|从|=|:|between|from|of|to|at))?\s*(${voltage}${unit}?)\s*(?:到|至|~|—|和|与|、|and\b|to\b)\s*(${voltage}${unit})(?![a-z/])`, 'gi')
+  const add = (pos:number, neg:number) => {
+    if (!(pos>0 && neg<0)) return c.fail('输出限幅应跨过 0 V','Output limits must straddle zero')
+    if (pos!==-neg && !invert) return c.fail('同相模型需对称限幅','The non-inverting model needs symmetric limits')
+    if (pos!==-neg && /(?<![不非])对称限幅|\bsymmetric (?:output|limits?)/i.test(c.text))
+      return c.fail('题设的两侧限幅并不对称','The stated limits are not symmetric')
+    c.add('limit',pos)
+    if (pos!==-neg) c.add('neg',-neg)
   }
+  for (const match of c.text.matchAll(range)) {
+    const left = match[1]!.trim(), right = match[2]!
+    const suffix = right.match(/m?V|毫?伏/i)![0]
+    const pair = new Conditions(`${left}${/\d$/.test(left) ? suffix : ''}, ${right}`)
+    const [x,y] = pair.facts.map(q=>q.as('V'))
+    if (x===undefined || y===undefined) c.incomplete('limit')
+    else add(Math.max(x,y), Math.min(x,y))
+  }
+  const ends = new Map<string,number>()
+  for (const q of c.facts) {
+    const end = /(?:正向|正侧|输出(?:电压)?)上限$|\bupper (?:output )?limit$/i.test(q.label) ? 'pos'
+      : /(?:负向|负侧|输出(?:电压)?)下限$|\blower (?:output )?limit$/i.test(q.label) ||
+        ends.has('pos') && /(?:,|和|与|、)\s*下限$/.test(q.label) ? 'neg' : undefined
+    if (!end)continue
+    const n=c.number('limit','V',q)
+    if (n===undefined)continue
+    if(ends.has(end)&&ends.get(end)!==n)c.fail('限幅前后不一致','Conflicting output limits')
+    ends.set(end,n)
+  }
+  if (ends.size===2) add(ends.get('pos')!,ends.get('neg')!)
+  else if (ends.size) c.incomplete('limit')
 }
 
 export function amplifier(c: Conditions, invert: boolean) {
@@ -59,10 +81,10 @@ export function amplifier(c: Conditions, invert: boolean) {
   c.reject(invert ? nonInverting : inverting, '运放接法与模型不符', 'Incompatible op-amp topology')
   if (!invert) c.reject(/(?:同相|非反相)(?:输入)?端接地|ground (?:the )?\+ input/i,
     '同相端接地不适用同相比例模型', 'The non-inverting input is grounded')
-  c.reject(/求和|加法器|积分器|微分器|比较器|正反馈|正弦|频率响应|非对称限幅|\b(?:summing|integrator|differentiator|comparator|positive feedback|sinusoid|frequency response|asymmetric)\b/i,
+  c.reject(/求和|加法器|积分器|微分器|比较器|正反馈|正弦|频率响应|\b(?:summing|integrator|differentiator|comparator|positive feedback|sinusoid|frequency response)\b/i,
     '只支持静态比例负反馈', 'Only static proportional negative feedback is supported')
 
-  rails(c)
+  rails(c, invert)
   for (const q of c.facts) {
     if (feedback(q)) c.take('rf', 'kΩ', q)
     else if (invert && source(q)) c.take('rin', 'kΩ', q)
@@ -90,8 +112,10 @@ export function amplifier(c: Conditions, invert: boolean) {
     if (constrained.test(c.text) && !/(?:不设限幅|忽略限幅|无限幅|理想线性|no output limit|ideal linear)/i.test(c.text) && c.value('limit') === undefined) {
       c.incomplete('limit')
     }
+    if (/非对称限幅|不对称限幅|asymmetric/i.test(c.text) && !c.value('neg')) c.incomplete('limit')
     c.convention('limit', 0)
-    return c.finish({ vin: [-100, 100], rin: [.001, 1000], rf: [.001, 1000], limit: [0, 100] })
+    return c.finish({ vin: [-100, 100], rin: [.001, 1000], rf: [.001, 1000], limit: [0, 100],
+      ...(c.value('neg') !== undefined ? {neg: [0,100] as const} : {}) })
   }
   return c.finish({ vin: [-4, 4], rf: [1, 40], rg: [5, 20], limit: [2, 12] })
 }

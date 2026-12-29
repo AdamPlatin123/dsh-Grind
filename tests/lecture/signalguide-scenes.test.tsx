@@ -101,3 +101,61 @@ describe('定量课堂的题设和预测',()=>{
     }
   })
 })
+
+describe('反相放大器的非对称传输线',()=>{
+  const Scene=views.invamp,forecast=models.invamp.study.forecast!
+  const p={vin:1,rin:1,rf:5,limit:3,neg:2}
+  function draw(q:Record<string,number>,compact:boolean,zh:boolean,phase?:'choose'|'place'|'done'){
+    const axis={...forecast.scale(q),unit:forecast.unit}
+    const value=phase?{phase,axis,label:forecast.en,timed:false,describe:String,set:()=>{}}:null
+    return renderToStaticMarkup(<svg><Position.Provider value={value}>
+      <Scene uid="amp" name="invamp" p={q} t={6} zh={zh} compact={compact}/>
+    </Position.Provider></svg>)
+  }
+  it('只在揭晓后显示剪平段、反相端电位和工作点，底图不靠颜色泄露状态',()=>{
+    for(const compact of [true,false])for(const zh of [true,false]){
+      for(const phase of ['choose','place'] as const){
+        const html=draw(p,compact,zh,phase)
+        expect(html).toContain('−2 V ≤ Vo ≤ +3 V')
+        expect(html).toContain('data-source="via-rin-to-minus"')
+        expect(html).toContain('Vo = ?')
+        expect(html).not.toMatch(/data-answer|data-current|data-knee|lab-warm|−0\.6|\+0\.4|−5 V|0\.5 mA/)
+      }
+      const html=draw(p,compact,zh,'done')
+      expect(html).toContain('Vo = −2 V')
+      expect(html).toContain('V− = 0.5 V')
+      expect(html).toContain(zh?'下限幅':'Lower clip')
+      for(const tick of ['−0.6','+0.4','+3','−2','+1'])expect(html).toContain('>'+tick+'</text>')
+      expect(html).not.toMatch(/NaN|Infinity|undefined/)
+      const invalid=draw({...p,limit:0},compact,zh)
+      expect(invalid).toContain('data-incomplete="upper"')
+      expect(invalid).not.toMatch(/data-answer|data-transfer|Unlimited|不限幅/)
+      for(const limit of [0,5]){
+        const old={vin:2,rin:1,rf:5,limit}
+        expect(draw(old,compact,zh)).toBe(draw({...old,neg:0},compact,zh))
+      }
+    }
+  })
+  it('两侧红线分处左上、右下，输入轴上的点与实际输出对齐，拐点与斜线相接',()=>{
+    for(const compact of [true,false])for(const vin of [-1,1]){
+      const html=draw({...p,vin},compact,true)
+      const flat=[...html.matchAll(/<path d="M([\d.]+) ([\d.]+)H([\d.]+)" fill="none" stroke="var\(--lab-warm\)"/g)]
+      expect(flat).toHaveLength(2)
+      const [x1,y1,l]=flat[0]!.slice(1).map(Number) as [number,number,number]
+      const [x2,y2,r]=flat[1]!.slice(1).map(Number) as [number,number,number]
+      const mid=(l+r)/2
+      expect(l<x1&&x1<mid&&mid<x2&&x2<r).toBe(true)
+      expect((mid-x1)/(x2-mid)).toBeCloseTo(.6/.4,10)
+      const straight=html.match(/data-spot="linear"[^>]*><path d="M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)"/)!
+      const ends=[x1,y1,x2,y2]
+      ends.forEach((v,j)=>expect(+straight[j+1]!).toBeCloseTo(v,10))
+      const pin=(id:string)=>html.split('data-spot="'+id+'"')[1]!.match(/<circle cx="([\d.]+)" cy="([\d.]+)"/)!.slice(1).map(Number) as [number,number]
+      const [input,zero]=pin('vin'),[x,y]=pin('op')
+      expect(y1<zero&&zero<y2).toBe(true)
+      expect((zero-y1)/(y2-zero)).toBeCloseTo(3/2,10)
+      expect(x).toBe(input)
+      expect((input-mid)/(x2-mid)).toBeCloseTo(vin/.4,10)
+      expect(y).toBe(vin>0?y2:y1)
+    }
+  })
+})

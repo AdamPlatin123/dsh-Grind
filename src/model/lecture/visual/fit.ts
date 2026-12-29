@@ -51,7 +51,7 @@ function namedModel(a:PhysicsAction,d:Demand,current:boolean):boolean {
   // 导师可以明确选一组示范条件，学生原题里的量优先，不能静默借用另一组数。
   if (d.analog && !a.guess && binding.status!=='ready') {
     const provided = new Set((a.params??[]).map(p=>p.key))
-    if (spec.controls.some(c=>!c.windowFor && !provided.has(c.key))) return false
+    if (spec.controls.some(c=>!c.windowFor && !(model==='invamp' && c.key==='neg') && !provided.has(c.key))) return false
   }
   if (!current && binding.status==='none' && /(?:改为|换成|重做|另一组|change .{0,12} to|instead)/i.test(d.line)) return false
   const key=when(model,d)

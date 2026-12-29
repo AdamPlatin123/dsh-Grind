@@ -1,7 +1,10 @@
 import type { Action } from '../types.js'
+import { eclipses } from './sketch-eclipse.js'
+import { junction } from './sketch-junction.js'
 import { cube } from './sketch-limits.js'
 import { marketScene } from './sketch-market.js'
 import { motion } from './sketch-motion.js'
+import { normalCurve } from './sketch-normal.js'
 import { particles, spatialMolecule } from './sketch-particles.js'
 import { held, type Sketch } from './sketch-common.js'
 import { mechanics } from './sketch-force.js'
@@ -31,13 +34,13 @@ export function sketchVisual(kind: string, models: readonly string[], line: stri
     case 'function': return marketScene(q) ?? graph(q)
     case 'geometry': return geometry(q)
     case 'force': return motion(q) ?? mechanics(q)
-    case 'space': return spatialMolecule(q) ?? cube(q)
-    case 'micro': return particles(q) ?? molecular(q)
+    case 'space': return eclipses(q) ?? spatialMolecule(q) ?? cube(q)
+    case 'micro': return junction(q) ?? particles(q) ?? molecular(q)
     case 'structure': return structure(q)
     case 'timing': return timing(q)
     case 'process': return processDiagram(q)
     case 'timeline': return timeline(q)
-    case 'distribution': return distribution(q)
+    case 'distribution': return normalCurve(q) ?? distribution(q)
     case 'map': return voyage(q)
     default: return undefined
   }

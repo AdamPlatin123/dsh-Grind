@@ -16,7 +16,7 @@ it('bjtguide 只用图种切换，每张可独立上板，示意不假造参数�
   const {spec,study}=bjtguide
   expect(spec.controls.map(c=>c.key)).toEqual(['mode'])
   expect(study.forecast).toBeUndefined()
-  expect(guideNames).toHaveLength(11)
+  expect(guideNames).toHaveLength(14)
   for(const [mode,title] of guideNames.entries()){
     const action:PhysicsAction={type:'physics',model:'bjtguide',id:'ex',params:[{key:'mode',value:mode}],at:'end'}
     expect(checkModel(action)).toEqual([])

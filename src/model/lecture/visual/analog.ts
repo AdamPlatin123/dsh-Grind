@@ -118,7 +118,24 @@ function limits(a: Analog, text: string): Analog {
     }
     return a
   }
-  if (/PNP|共基极|共基放大|达林顿|多级放大|密勒|高频|结电容|输出电阻\s*r[ₒo0]|(?:考虑|计入|带有).{0,5}输出电阻|Miller|high[- ]frequency|common[- ]base|Darlington/i.test(text))
+  if (/PNP|共基极|共基放大|达林顿|多级放大|密勒|米勒|Miller|common[- ]base|Darlington/i.test(text) || otherDevice.test(text))
+    return unsupported(a,'the NPN model does not show this device, topology or transformed circuit')
+  if (a.mode===3) {
+    // 不给未指定的外接负载、发射极电阻或晶体管输出电阻偷偷加一条支路。
+    const ac = text.replace(/(?:忽略|不接|无(?:外接)?|没有|去掉|不计|不考虑|omit|without|no)\s*(?:独立负载|负载(?:电阻)?|r_?[ₒo0]|R_?L|外接负载|load(?: resistor)?)/gi,'')
+    const high = /高频|结电容|C_?[πμ]|\bC_?(?:pi|mu|be|bc)\b|high[- ]frequency|junction capacitance/i.test(ac)
+    const emitter = /未旁路|不旁路|未被旁路|无旁路|射极负反馈|发射极.{0,6}(?:串(?:联)?|通过|经|接有)\s*(?:电阻|R_?E)|unbypassed|emitter degeneration/i.test(ac)
+    const load = /独立负载|外接负载|负载电阻|接入负载|\bR_?L\b|external load|load resistor/i.test(ac)
+    const ro = /输出电阻|晶体管内阻|\br_?[ₒo0](?![a-z])|output resistance/i.test(ac)
+    if (div.test(ac) || /偏置网络|信号源内阻|源电阻|source resistance|bias network/i.test(ac))
+      return unsupported(a,'include the specified bias and input network')
+    if (high && emitter && load && ro) return bjt(13,'equivalent','high-frequency hybrid π with RE, external RL and ro')
+    if (load || ro || high && emitter) return unsupported(a,'draw the specified RE, RL, ro and capacitances with their actual connections')
+    if (high) return bjt(12,'equivalent','emitter at AC ground, Cπ from B to E and Cμ from B to C')
+    if (emitter) return bjt(11,'equivalent','unbypassed emitter resistor RE, dependent source from C to E')
+    return a
+  }
+  if (/高频|结电容|输出电阻\s*r[ₒo0]|(?:考虑|计入|带有).{0,5}输出电阻|high[- ]frequency/i.test(text))
     return unsupported(a,'the simple NPN model omits this device or high-frequency branch')
   if ((a.mode <= 3 || a.mode >=8) && /分压(?:式)?偏置|未旁路|不旁路|射极.{0,4}负反馈|发射极.{0,5}串(?:联)?(?:有)?电阻|emitter degeneration|unbypassed/i.test(text))
     return unsupported(a,'show the divider or emitter resistor actually used in this circuit')
@@ -127,6 +144,7 @@ function limits(a: Analog, text: string): Analog {
 
 /** 课堂当句最优先。短标题不能只凭“模电”断定是共射；列多个课题的课程名也不决定本句。 */
 export function analogTopic(text: string, scope: string): Analog | undefined {
+  text=text.normalize('NFKC')
   const a = subject(text,scope)
   return a && limits(a,text)
 }
@@ -135,7 +153,9 @@ export function analogNeed(line: string, context: readonly string[], pointed = f
   const spoken = line.normalize('NFKC').split(/[,;。]\s*(?:然后|接着|再看|再画|然后再|下一步|then\b|next (?:we|draw)\b)/i)[0]!
   if (silent.test(spoken) || (social.test(spoken) && !circuit.test(spoken))) return
   const scope = [spoken,...context].join(' ')
-  const direct = draw.test(spoken) || wiring.test(spoken)
+  if (otherDevice.test(spoken))return
+  const direct = draw.test(spoken) || wiring.test(spoken) ||
+    gain.test(spoken) && /(?:draw|show|sketch|follow|画|看|找|沿|连接|标)/i.test(spoken)
   const change = changes.test(spoken) || clipping.test(spoken) && /饱和|截止|削顶|失真|saturat|clipp/i.test(spoken)
   const simple = /(?:相交|交点|两条线|特性曲线|沿着这条曲线|尾电流|[VIU]_?CE|等效为|交流地|正端|负端|虚短|虚地|接成|通路|标出|失真|电流源|压降|电压增益|输入电阻|输出电阻|负载线|波形|反馈点|伏安特性|正偏|反偏|load line|virtual ground|equivalent circuit|wiring|waveform|small[- ]signal model)/i.test(spoken)
   if (!direct && !pointed && !change && !simple) return

@@ -188,3 +188,13 @@ it('binds the differential classroom polarity and refuses finite-tail and MOS ca
     expect(bindVisual('diffpair', problem + extra).status, extra).toBe('conflict')
   }
 })
+
+it('分开实际输出限幅和供电，反相级的两侧可以不对称',()=>{
+  const given='输入 1 V，Rin = 1 kΩ，Rf = 5 kΩ，'
+  for(const ends of ['输出限幅为 +3 V 和 −2 V','输出范围 -2 V 至 +3 V','输出上限 +3000 mV，下限 −2 V','output limits +3 and -2 V']){
+    ready('invamp',given+ends,{vin:1,rin:1,rf:5,limit:3,neg:2})
+  }
+  for(const ends of ['供电 +3 V 和 −2 V','负向下限 −2 V','输出限幅 0 V 到 3 V','输出上限 3 V，下限 −2 V，正向上限 4 V','参考电压 0.25 V，输出限幅 +3 V 和 −2 V']){
+    expect(bindVisual('invamp',given+ends).status, ends).not.toBe('ready')
+  }
+})

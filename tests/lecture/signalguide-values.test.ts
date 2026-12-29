@@ -101,3 +101,51 @@ describe('反相负反馈、限幅与虚地',()=>{
     }
   })
 })
+
+describe('反相放大器的两侧硬限幅',()=>{
+  const p={vin:1,rin:1,rf:5,limit:3,neg:2}
+  it('正输入走负侧，反向走正侧，限幅以后的节点仍满足 KCL',()=>{
+    expect(inverter(p,6)).toMatchObject({gain:-5,linear:-5,output:-2,minus:.5,current:.5,clipped:true})
+    expect(inverter({...p,vin:-1},6)).toMatchObject({linear:5,output:3,minus:-1/3,current:-4/6,clipped:true})
+    for(const neg of [2,7])for(const vin of [-2,-1,-.1,0,.5,1,2])for(const t of [0,1.5,2.4,3.6,5,6]){
+      const a=inverter({...p,vin,neg},t)
+      expect(a.output).toBeCloseTo(Math.min(3,Math.max(-neg,-5*vin*t/6)),12)
+      expect((a.vin-a.minus)/a.rin).toBeCloseTo(a.current,12)
+      expect((a.minus-a.output)/a.rf).toBeCloseTo(a.current,12)
+    }
+    expect(invamp.study.forecast!.scale({...p,neg:7}).min).toBeLessThan(-7)
+    expect(invamp.study.forecast!.read(p,6)).toBe(-2)
+    expect(invamp.spec.sample(p,6,true).metrics.at(-1)?.value).toBe('下限幅')
+    expect(invamp.spec.sample({...p,vin:-1},6,false).metrics.at(-1)?.value).toBe('Upper clip')
+  })
+  it('两个拐点、各自关键帧与尺子的吸附点一致，仅严格越界离开虚地',()=>{
+    for(const [vin,knee,time,out,inside,outside] of [
+      [1,.4,2.4,-2,.39999999999999997,.4000000000000001],
+      [-1,-.6,3.6,3,-.5999999999999999,-.6000000000000001],
+    ] as const){
+      const q={...p,vin}
+      expect(invamp.spec.controls[0]!.crossing!(q)).toBe(knee)
+      expect(invamp.moments(q,6).find(m=>m.key==='knee')?.t).toBe(time)
+      expect(inverter(q,time)).toMatchObject({vin:knee,edge:true,output:out,clipped:false,minus:0})
+      expect(inverter({...p,vin:knee},6)).toMatchObject({edge:true,clipped:false,minus:0})
+      expect(inverter({...p,vin:inside},6)).toMatchObject({edge:false,clipped:false})
+      expect(inverter({...p,vin:outside},6)).toMatchObject({edge:false,clipped:true,output:out})
+    }
+  })
+  it('省略负侧与传零等价，旧无限幅与对称题不补零伏负限，单给负幅值报错',()=>{
+    expect(invamp.spec.controls.map(c=>[c.key,c.initial])).toEqual([['vin',1],['rin',10],['rf',30],['limit',0],['neg',0]])
+    for(const limit of [0,5])for(const vin of [2,-2]){
+      const before={vin,rin:1,rf:5,limit},now={...before,neg:0}
+      expect(inverter(now,6)).toEqual(inverter(before,6))
+      expect(inverter(now,6).output).toBe(-Math.sign(vin)*(limit||10))
+      expect(invamp.given!(now,true)).toBe(invamp.given!(before,true))
+      expect(invamp.given!(now,true)).toContain(limit?'±5 V':'理想线性运放')
+    }
+    expect(invamp.given!(p,true)).toContain('−2 V 至 +3 V')
+    expect(invamp.given!(p,false)).toContain('−2 V to +3 V')
+    expect(invamp.constraints!({...p,limit:0})).toHaveLength(1)
+    const invalid=invamp.spec.sample({...p,limit:0},6,true)
+    expect(invalid.issue).toContain('正')
+    expect(invalid.metrics.every(m=>m.value==='—')).toBe(true)
+  })
+})

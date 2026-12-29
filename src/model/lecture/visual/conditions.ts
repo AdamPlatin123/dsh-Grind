@@ -13,6 +13,8 @@ export function paramsAgree(a: PhysicsAction, b: Binding): boolean {
   const spec = modelOf(a.model)
   if (!spec || b.status === 'conflict') return false
   const actual = settings(spec,a)
+  if (a.model==='invamp' && b.params.some(p=>p.key==='limit') && !b.params.some(p=>p.key==='neg') &&
+    actual.neg && actual.neg!==actual.limit) return false
   return b.params.every(p=>exact(actual[keyOf(p.key)]!, valueOf(p)))
 }
 const clean = (s:string) => s.normalize('NFKC').replace(/[−–]/g,'-').replace(/µ/g,'μ')
@@ -50,7 +52,8 @@ function byLabel(model:string,text:string): Binding {
 }
 
 const dedicated = new Set(['secant','bjtload','cescope','diodeload','rectcap','opamp','invamp','halfrect',
-  'ceequiv','emfollower','diffpair','motion','buoyancy','projectile','spring'])
+  'ceequiv','emfollower','diffpair','motion','buoyancy','projectile','spring',
+  'rotatingfield','slipmotor','vectorfoc','pwm'])
 export function bind(model:string, conditions:string):Binding {
   if (dedicated.has(model)) return bindVisual(model,conditions)
   if (model === 'bjtguide' || model === 'signalguide') return {status:'none',params:[]}
@@ -67,7 +70,6 @@ export function qualitative(d:Demand):boolean {
   if (a.guide==='signalguide' && (a.mode===1||a.mode===5) &&
     (hasFilter(s) || /压降.{0,5}[1-9]|非理想|硅二极管|non[- ]ideal|voltage drop/i.test(s))) return false
   if (a.guide==='signalguide' && [2,4].includes(a.mode) && /限幅|饱和|削顶|clip|saturat/i.test(d.line)) return false
-  if (a.guide==='bjtguide' && a.mode===3 && /未旁路|密勒|输出电阻|高频|Miller|unbypassed/i.test(d.line)) return false
   if (a.guide==='bjtguide' && a.mode===1 && /截止区|饱和区|已饱和|进入饱和|saturation region|cut.?off/i.test(d.line)) return false
   // 理想半波图的负半周本来就是零，不需要把“输出为 0 V”反推成输入幅值。
   if (a.guide==='signalguide' && a.mode===1 && /负半周|negative half/i.test(d.line) &&
@@ -80,9 +82,19 @@ export function qualitative(d:Demand):boolean {
 export function when(model:string,d:Demand): number | string | undefined {
   const {line,goal}=d
   if (goal?.with === model && goal.at!==undefined) return goal.at
+  if ((model==='rotatingfield'||model==='vectorfoc') &&
+      /四分之一(?:个)?电?周期|1\s*\/\s*4\s*(?:个)?电?周期|quarter (?:of an? )?(?:electrical )?cycle/i.test(line)) return 'quarter'
+  if (model==='slipmotor' && /磁场.{0,8}(?:一|1)(?:机械)?圈|one mechanical turn/i.test(line)) return 'turn'
+  if (model==='pwm' && /下降沿|相等时|刚好等于|falling edge|at the match/i.test(line)) return 'edge'
   if (model==='signalguide') return /负半周|反偏|反向电压|负输入|负向扰动|negative (?:input|half)|reverse.bias/i.test(line) && !/正半周|positive half/i.test(line) ? 'negative':'positive'
   if (model==='bjtguide') {
     const mode=d.analog?.mode
+    if (mode===11 || mode===12 || mode===13) {
+      if (/C_?μ|C_?mu|反馈|未旁路|unbypassed/i.test(line))return 'reverse'
+      if (/C_?π|C_?pi|输入支路|B[-–]E|input branch/i.test(line))return 'drive'
+      if (/受控源|g_?m|dependent source/i.test(line))return 'middle'
+      return 'end'
+    }
     if (mode===1 && !/饱和|截止/.test(line)) return 'middle'
     if (mode===9) return /输入.{0,3}正峰|positive (?:input )?peak/i.test(line)?'drive':'reverse'
     if (mode===2||mode===8||mode===10) return /输入.{0,5}(?:负峰|负谷|降低)|负差|负峰|负谷|上沿|截止失真|negative peak|negative input|cut.?off clipping/i.test(line)?'reverse':'drive'
@@ -113,7 +125,7 @@ export function requestedStop(a:PhysicsAction,d:Demand):string|number|undefined 
   if(d.goal?.with===model && d.goal.at!==undefined)return d.goal.at
   if (model==='bjtguide') {
     if (analog?.mode===5 && /更[高低]|左(?:管|边)|右(?:管|边)|左右相等|两边相等|均分|stronger|balanced/i.test(line))return when(model,d)
-    if (analog && (analog.mode===2||analog.mode>=8) &&
+    if (analog && (analog.mode===2||analog.mode>=8&&analog.mode<=10) &&
       /正峰|负峰|负谷|削平|截止失真|饱和失真|positive peak|negative peak|clipping/i.test(line) &&
       !/正峰.{0,15}负峰|负峰.{0,15}正峰|两侧|上下沿|整个周期|whole cycle/i.test(line)) return when(model,d)
     return
@@ -160,6 +172,17 @@ export function exactExperiment(d:Demand,id:string):Supply {
     // 符号说明中只给拓扑，不代填任何一个数。
     if (d.analog?.mode===5 && d.analog.guide==='signalguide' && !hasFilter(d.conditions)) continue
     const action:PhysicsAction = {type:'physics',id,model,params:b.params,at:when(model,d)}
+    // 没指定暂停点时，选择能区分两个量的位置。恒高和恒低的 PWM 没有下降沿。
+    if (model==='pwm') {
+      const top=b.params.find(p=>p.key==='top')?.value, compare=b.params.find(p=>p.key==='compare')?.value
+      if (top!==undefined && compare!==undefined && compare>0 && compare<=top) action.at ??= 'edge'
+      action.focus=/占空比|duty/i.test(d.line)?'duty':'level'
+    }
+    if (model==='rotatingfield') {
+      action.focus=/机械角|mechanical/i.test(d.line)?'mechanical':/转速|speed/i.test(d.line)?'speed':'electrical'
+    }
+    if (model==='slipmotor') { action.at ??= 'turn'; action.focus=/转速|rpm|speed/i.test(d.line)?'rpm':'slip' }
+    if (model==='vectorfoc') { action.at ??= 'quarter'; action.focus=/转矩|torque/i.test(d.line)?'torque':'current' }
     const invalid=checkModel(action)
     if(!invalid.length)return {action}
     reason=invalid.join('. ')

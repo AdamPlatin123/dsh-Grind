@@ -25,7 +25,42 @@ function between(q: Sketch, text: string): PlaneAction | undefined {
     combo: [{ of: to.name, by: 1 }, { of: from.name, by: -1 }] }] }
 }
 
+const head = /(?:沿(?:着)?|从|在|到)\s*(?:向量|矢量)?\s*([A-Za-z]\d?)\s*的?\s*(?:末端|终点|箭头处|尖端|头部)\s*(?:处)?[,，]?\s*(?:平移|画出?|放置|接上)\s*(?:向量|矢量)?\s*([A-Za-z]\d?)\b/g
+const tail = /(?<!\w)(?:把|将|平移|移动|画出?)?\s*(?:向量|矢量)?\s*([A-Za-z]\d?)\s*(?:的?\s*(?:起点|尾部|尾端))?\s*(?:平移|移动|挪|移|接|放|连|画)?(?:到|至|在)\s*(?:向量|矢量)?\s*([A-Za-z]\d?)\s*的?\s*(?:末端|终点|箭头处|尖端|头部)/g
+const english = /\b(?:translate|move|place|shift|draw|attach)\s+(?:(?:the )?tail of )?(?:vector )?([a-z]\d?)\s+(?:at|to|from)\s+(?:the )?(?:tip|head|end|endpoint) of (?:vector )?([a-z]\d?)\b/gi
+
+/** 保留从原点画出的两个原向量。平移副本的分量跟随源向量，起点独立跟随另一向量的尖端。 */
+function translated(q: Sketch, text: string): PlaneAction | undefined {
+  if (!vector.test(text) || /单位向量|反向|点积|投影|旋转|缩放|矩阵|三维|平行四边形|只画|不要|不能|不平移|差向量|相减|向量差|倍|unit vector|subtract|reverse|rotate|matrix|scale by|projection/i.test(text)) return
+  const coords = [...text.matchAll(coord)]
+  if (coords.length !== 2) return
+  const given = coords.map(m => ({ name: m[1]!, x: Number(m[2]), y: Number(m[3]), as: 'arrow' as const }))
+  if (given.some(v => Math.max(Math.abs(v.x), Math.abs(v.y)) > 100 || !v.x && !v.y)) return
+  const plain = text.replace(coord, ' $1 ')
+  const lead = [...plain.matchAll(head)]
+  const moved = [...plain.matchAll(tail), ...plain.matchAll(english)]
+  if (lead.length + moved.length !== 1) return
+  const move = (lead[0] ?? moved[0])!
+  const base = given.find(v => v.name === move[lead.length ? 1 : 2])
+  const add = given.find(v => v.name === move[lead.length ? 2 : 1])
+  if (!base || !add || base === add || base.x * add.y === base.y * add.x) return
+  const rest = plain.replace(move[0], '')
+  const sum = /和向量|向量和|它们的和|\+|\bsum\b/i.test(rest)
+  if (rest.split('+').length > 2) return
+  if (rest.includes('+') && ![base.name + '+' + add.name, add.name + '+' + base.name].some(s => rest.replace(/\s/g, '').includes(s))) return
+  const words = rest.replace(/\b(?:vectors?|draw|and|then|with|of|also|the|sum|at|from|origin|given|let|show|plot|first|a pair of)\b/gi, '')
+  const names = words.match(/\b[A-Za-z]\d?\b/g) ?? []
+  if (names.some(n => n !== base.name && n !== add.name)) return
+  if (/[a-z\d()=<>*/-]|移|接|点|距离|角|方向|另外|分别再|长度|中垂|变换|变为|变成|求差|加上|乘|减|除|重合/i.test(words.replace(/\b[A-Za-z]\d?\b/g, '').replace(/原点/g, ''))) return
+  const vectors: PlaneVector[] = [base, add,
+    { name: 'shift', label: add.name + '′', from: base.name, combo: [{ of: add.name, by: 1 }] }]
+  if (sum) vectors.push({ name: 'sum', label: base.name + ' + ' + add.name, combo: [{ of: base.name, by: 1 }, { of: add.name, by: 1 }] })
+  const label = q.zh ? '将 ' + add.name + ' 平移到 ' + base.name + ' 的末端' : 'Translate ' + add.name + ' to the tip of ' + base.name
+  return { type: 'plane', id: q.id, vectors, label }
+}
+
 function plane(q: Sketch, text: string): PlaneAction | undefined {
+  if (/(?:平移|末端|终点|头部|尖端|箭头处|translate|(?:tip|head|end|endpoint) of)/i.test(text) && vector.test(text)) return translated(q, text)
   if (vector.test(text) && /点\s*[A-Za-z]|\bpoints?\b/i.test(text)) return between(q, text)
   if (/垂足|连(?:接|成|线)|中点|交点|矩阵|投影|三维|变换|从.+到|旋转|平移|反射|法向|夹角|点积|内积|外积|叉积|首尾|平行四边形|差向量|相减|单位化|\b(?:join|connect|midpoint|intersection|project\w*|matrix|transform\w*|rotation|translate|from|angle|dot product|cross product|tip.to.tail|subtract|difference)\b/i.test(text)) return
   const arrows = vector.test(text)
@@ -135,7 +170,7 @@ function bisector(q: Sketch, text: string): SceneAction | undefined {
 }
 
 export function geometry(q: Sketch): Action | undefined {
-  const source = subject(q, /三角形|[△Δ⊙]|垂直平分线|中垂线|perpendicular bisector|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|\bthese (?:points|vectors)\b/i)
+  const source = subject(q, /三角形|[△Δ⊙]|垂直平分线|中垂线|perpendicular bisector|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|末端|终点|箭头处|平移|translate|(?:tip|head|endpoint) of|\bthese (?:points|vectors)\b/i)
   if (!source) return
   const text = source.replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/，/g, ',').replace(/−/g, '-').replace(/[$`]/g, '')
     .replace(/∠\s*([A-Z])\s*等于\s*/g, '∠$1=')

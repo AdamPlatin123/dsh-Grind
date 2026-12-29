@@ -1,4 +1,5 @@
 import {clamp,lab,pick,stop,type Params,type Text} from './lab-kit.js'
+import {hybridPage,hybridPages} from './bjtguide-hybrid.js'
 
 // 示意图没有器件参数。时间轴只控制读图进度、示意波相位或偏置方向。
 export const guideNames:Text[]=[
@@ -8,6 +9,7 @@ export const guideNames:Text[]=[
   ['共射 · 分压偏置','CE · Divider bias'],['共射 · 独立基极电源','CE · Separate base supply'],
   ['共射 · 线性反相','CE · Linear inversion'],['共射 · 上侧截止','CE · Cutoff at the top'],
   ['共射 · 下侧饱和','CE · Bottom saturation'],
+  ...hybridPages.map(page=>page.title),
 ]
 export const guideMode=(p:Params)=>Math.trunc(clamp(p.mode??0,0,guideNames.length-1))
 const topics:Text[]=[
@@ -22,6 +24,7 @@ const topics:Text[]=[
   ['共射放大区，发射极交流接地。只加小信号，沿同一时刻比较输入和集电极电压。','The emitter is at AC ground. Compare the small input and collector voltage at the same instant in the active region.'],
   ['发射极接地，静态集电极电压靠近 VCC。看负向输入把集电极电压推到哪一端。','Grounded emitter, collector biased near VCC. Follow the collector voltage as the input swings negative.'],
   ['发射极接地，静态集电极电压靠近饱和端。看正向输入把集电极电压推到哪一端。','Grounded emitter, collector biased near saturation. Follow the collector voltage as the input swings positive.'],
+  ...hybridPages.map(page=>page.given),
 ]
 const rules=[
   'IB = (VCC − VBE) / RB','VCE = VCC − IC RC','ΔvC = −RC ΔiC','ic = gm vπ',
@@ -45,8 +48,11 @@ export function collectorWave(m:number,f:number){
   const output=limit==='sat'?-swingLimit:limit==='cut'?swingLimit:-input
   return {input,output,high,low,limit}
 }
-const wavePage=(m:number)=>m>=8?2:m
-const phases=(m:number)=>marks[wavePage(m)>5?0:wavePage(m)]!
+const wavePage=(m:number)=>m>=8&&m<=10?2:m
+function phases(m:number){
+  const page=hybridPage(m),layout=wavePage(m)
+  return page?page.steps.map(step=>step.name):marks[layout>5?0:layout]!
+}
 // 关键帧的名称只用于那个时刻。拖离平衡点、峰顶或过零点后按实际方向读。
 function phaseAt(m:number,f:number,k:number,zh:boolean){
   if(f*4===k||m===0||m===3||m>5)return phases(m)[k]![zh?0:1]
@@ -58,10 +64,11 @@ export const guideKeys=['start','drive','middle','reverse','end']
 export function guideState(p:Params,t:number,zh:boolean){
   const m=guideMode(p),raw=clamp(t/6),lang=zh?0:1
   const f=Math.abs(raw*4-Math.round(raw*4))<1e-7?Math.round(raw*4)/4:raw,k=Math.floor(f*4)
-  const title=guideNames[m]![lang],phase=phaseAt(wavePage(m),f,k,zh),rule=rules[wavePage(m)]!
+  const circuit=hybridPage(m),detail=circuit?.steps[k],layout=wavePage(m)
+  const title=guideNames[m]![lang],phase=phaseAt(layout,f,k,zh),rule=detail?.rule??rules[layout]!
   const wave=collectorWave(m,f),{input,limit}=wave
   const side=f<.5?-1:f===.5?0:1
-  const effect=[
+  const effect=detail?.effect[lang]??[
     zh?'E 接地，VB = VBE':'E grounded, VB = VBE',
     side<0?(zh?'ICQ 小，VCEQ 大':'ICQ low, VCEQ high'):side>0?(zh?'ICQ 大，VCEQ 小':'ICQ high, VCEQ low'):(zh?'两线相交处为 Q':'Q at the intersection'),
     limit==='sat'?(zh?'饱和，低侧削平':'Low side, saturation'):
@@ -71,12 +78,13 @@ export function guideState(p:Params,t:number,zh:boolean){
     side<0?'IC₁ < IC₂':side>0?'IC₁ > IC₂':'IC₁ = IC₂',
     zh?'基极会分走电流':'Base loads the divider',
     zh?'两路共用射极地':'Shared emitter ground',
-  ][wavePage(m)]!
-  return {m,f,k,input,wave,side,title,phase,effect,rule,zh,topic:topics[m]![lang]}
+  ][layout]!
+  return {m,f,k,input,wave,side,title,phase,effect,rule,zh,topic:topics[m]![lang],wiring:circuit?.wiring,detail,layout}
 }
 export type GuideState=ReturnType<typeof guideState>
 function note(p:Params,t:number,zh:boolean){
-  const {m,input,wave,side,k}=guideState(p,t,zh)
+  const {m,input,wave,side,k,detail}=guideState(p,t,zh)
+  if(detail)return detail.note[zh?0:1]
   if(m===1)return zh?'RC 和 VCC 固定时，负载线不动。改变 IB 会换一条输出特性曲线，交点 Q 随之移动。纵轴截距是理想外推。':
     'Fixed RC and VCC set the line. A change in IB selects another output characteristic and moves Q. The vertical intercept is an extrapolation.'
   if(wavePage(m)===2){
@@ -122,15 +130,15 @@ export const bjtguide=lab({
   cue:/三极管放大电路示意|共(?:射|发射极).{0,10}(?:接线|接法|偏置|等效图|示意图)|(?:三极管|BJT).{0,12}(?:原理图|接线|固定偏置|分压偏置|定性)|BJT amplifier diagrams?|(?:common.emitter|BJT).{0,12}(?:wiring|bias circuit|schematic)/i,
   why:['三极管的接法怎样影响输出？','How does BJT wiring affect the output?'],
   controls:[pick('mode','原理图','Diagram',guideNames)],
-  duration:6,primary:'mode',compare:p=>({...p,mode:[6,0,1,0,3,4,0,0,2,8,8][guideMode(p)]!}),
+  duration:6,primary:'mode',compare:p=>({...p,mode:[6,0,1,0,3,4,0,0,2,8,8,3,3,12][guideMode(p)]!}),
   fields:[['view','原理图','Diagram'],['stage','正在看','Inspect'],['rule','关系','Relation'],['effect','现象','Effect']],
   data:(p,t,zh)=>{const a=guideState(p,t,zh);return [a.title,a.phase,a.rule,a.effect]},
   inline:['view','rule','effect'],
   marks:p=>phases(guideMode(p)).map(([z,e],i)=>stop(guideKeys[i]!,z,e,i*1.5)),
   frame:(p,t,zh)=>guideState(p,t,zh).phase,
   given:(p,zh)=>guideState(p,0,zh).topic,
-  hint:['用标题旁的箭头换图。点电阻追踪回路，拖动 Q 点、波形游标或差分对下方的指针。','Use the title arrows to switch. Tap a resistor to trace a loop, or drag Q, a waveform cursor or the differential pointer.'],
+  hint:['用标题旁的箭头换图。点电阻追踪回路，点电容看两端。可以拖动 Q 点、波形游标或差分对下方的指针。','Use the title arrows to switch. Tap a resistor to trace a loop or a capacitor to check both terminals. Drag Q, a waveform cursor or the differential pointer.'],
   caption:['原理示意，按标注的方向和极性读图。','Qualitative diagram. Follow the indicated directions and polarities.'],
-  assume:['NPN 教学示意。滑动只改变观察位置或示意状态，图形不按数值比例。小信号图忽略结电容和 Early 效应。','Qualitative NPN diagrams. The cursor changes the view or illustrated state. Shapes are not to scale. Small-signal diagrams omit junction capacitances and Early effect.'],
-  note,feedback:note,source:'UCSD ECE 65 BJT bias · MIT 6.012 Recitations 19–20 and differential amplifiers · UH ECE 3355',
+  assume:['NPN 教学示意。滑动只改变观察位置或示意状态，图形不按数值比例。仅高频图保留 Cπ、Cμ，仅高频带负载图计入 ro。小信号等效图直接驱动 B 口，忽略基区扩展电阻，交流耦合电容视为短路。','Qualitative NPN diagrams. The cursor changes the view or illustrated state. Shapes are not to scale. Only the HF models include Cπ and Cμ. Only loaded HF includes ro. For small signals, drive B directly, neglect base spreading resistance and short the coupling capacitors.'],
+  note,feedback:note,source:'UCSD ECE 65 BJT bias · MIT 6.012 Recitations 19–20 and differential amplifiers · UH ECE 3355 · Purdue ECE 255 Lecture 25 Fig. 5 · MIT 6.101 Lecture 4',
 })

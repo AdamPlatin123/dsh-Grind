@@ -1,4 +1,7 @@
 import { Conditions, none, type Binding } from './bind-core.js'
+import { vectorFOC } from './bind-fields-foc.js'
+import { timerPWM } from './bind-fields-pwm.js'
+import { rotatingField, slipMotor } from './bind-fields.js'
 import { secant } from './bind-secant.js'
 import { differential, smallSignal } from './bind-small.js'
 import { buoyancy } from './bind-buoyancy.js'
@@ -13,6 +16,10 @@ import { diodeLoad, rectifier } from './bind-diode.js'
 export function bindVisual(model: string, text: string): Binding {
   if (!text.trim()) return none()
   switch (model) {
+    case 'vectorfoc': return vectorFOC(text)
+    case 'pwm': return timerPWM(text)
+    case 'rotatingfield': return rotatingField(text)
+    case 'slipmotor': return slipMotor(text)
     case 'secant': return secant(text)
     case 'bjtload':
     case 'cescope': return grounded(new Conditions(text), model === 'cescope')
