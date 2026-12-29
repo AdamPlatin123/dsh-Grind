@@ -1,12 +1,13 @@
 /** Read only literal physical quantities. Keep case for prefixes (mΩ ≠ MΩ).
  * Normalize notation, not algebra. A slash in VCC/RC must never disappear. */
 export function normalise(text: string): string {
-  return text.replace(/，/g, ', ')
+  return text.replace(/，/g, ', ').replace(/\*\*([^*\n]{1,120})\*\*/g, '$1')
     .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, '^$&').normalize('NFKC')
     .replace(/[−﹣]/g, '-').replace(/\+\s*\/\s*-/g, '±')
     .replace(/\\(?:mathrm|operatorname|text|mathit|textrm|rm|left|right|displaystyle)\b\s*/g, '')
     .replace(/\\(?:,|;|!|:|quad\b|qquad\b| )/g, ' ').replace(/\\[()[\]]|[$`]/g, '')
     .replace(/\\(?:mu|micro)(?![a-z])/g, 'μ').replace(/\\(?:Omega|ohm)\b/g, 'Ω')
+    .replace(/\\Delta(?![a-zA-Z])|∆/g, 'Δ')
     .replace(/\\beta(?![a-zA-Z])/g, 'β').replace(/\\rho(?![a-zA-Z])/g, 'ρ').replace(/\\theta(?![a-zA-Z])/g, 'θ')
     .replace(/\\pi(?![a-zA-Z])/g, 'π').replace(/\\sin\b/g, 'sin').replace(/\\pm(?![a-zA-Z])/g, '±')
     .replace(/\\(?:times|cdot)(?![a-zA-Z])/g, '×').replace(/\\(?:approx|simeq)(?![a-zA-Z])/g, '≈')
@@ -36,7 +37,7 @@ const scales: [RegExp, Scale][] = [
   [/^(?:kg\s*\/\s*m\^?3|kg\s*[·× ]\s*m\^?-3|千克(?:每|\/)立方米|公斤每立方米)/, ['kg/m³', 0]],
   [/^(?:g\s*\/\s*(?:cm\^?3|mL)|g\s*[·× ]\s*cm\^?-3|克(?:每|\/)立方厘米)/, ['kg/m³', 3]],
   [/^(?:m\s*\/\s*s\^?2|m\s*[·× ]\s*s\^?-2|m\s*\/\s*s\s*\/\s*s|N\s*\/\s*kg|米每(?:二次方秒|秒平方|秒每秒)|米\/秒\^?2|牛(?:顿)?每千克)/, ['m/s²', 0]],
-  [/^(?:m\s*\/\s*s|m\s*[·× ]\s*s\^?-1|米每秒)/, ['m/s', 0]],
+  [/^(?:m\s*\/\s*s|m\s*[·× ]\s*s\^?-1|米每秒|米\/秒)/, ['m/s', 0]],
   [/^(?:km\s*\/\s*h|kph|千米每小时|公里每小时)/, ['m/s', 0, 1 / 3.6]],
   [/^(?:N\s*\/\s*m|N\s*[·× ]\s*m\^?-1|牛(?:顿)?每米)/, ['N/m', 0]],
   [/^(?:N\s*\/\s*cm|牛(?:顿)?每厘米)/, ['N/m', 2]],
@@ -47,18 +48,18 @@ const scales: [RegExp, Scale][] = [
   [/^(?:mm|毫米)/, ['m', -3]], [/^(?:cm|厘米)/, ['m', -2]], [/^(?:met(?:re|er)s?|m|米)/, ['m', 0]],
   [/^(?:°C|摄氏度)/, ['°C', 0]], [/^(?:°|deg(?:rees?)?|度)/i, ['°', 0]],
   [/^rad(?:ians?)?/, ['°', 0, 180 / Math.PI]],
-  [/^(?:[uμ] *V|微伏)/, ['V', -6]], [/^(?:m *[Vv]|毫伏)/, ['V', -3]],
+  [/^(?:microvolts?|[uμ] *V|微伏)/, ['V', -6]], [/^(?:millivolts?|m *[Vv]|毫伏)/, ['V', -3]],
   [/^(?:volts?|[Vv]|伏(?:特)?)/, ['V', 0]],
-  [/^(?:p *[Aa]|皮安)/, ['A', -12]], [/^(?:n *[Aa]|纳安)/, ['A', -9]],
-  [/^(?:[uμ] *[Aa]|微安)/, ['A', -6]], [/^(?:m *[Aa]|毫安)/, ['A', -3]],
-  [/^(?:amps?|amperes?|A|安(?:培)?)/, ['A', 0]],
-  [/^(?:M\s*(?:Ω|ohms?)|兆欧(?:姆)?)/, ['Ω', 6]],
-  [/^(?:[kK]\s*(?:Ω|[Oo]hms?|欧(?:姆)?)|千欧(?:姆)?)/, ['Ω', 3]],
+  [/^(?:picoamp(?:ere)?s?|p *[Aa]|皮安)/, ['A', -12]], [/^(?:nanoamp(?:ere)?s?|n *[Aa]|纳安)/, ['A', -9]],
+  [/^(?:microamp(?:ere)?s?|[uμ] *[Aa]|微安)/, ['A', -6]], [/^(?:milliamp(?:ere)?s?|m *[Aa]|毫安)/, ['A', -3]],
+  [/^(?:amperes?|amps?|A|安(?:培)?)/, ['A', 0]],
+  [/^(?:megohms?|M\s*(?:Ω|ohms?)|兆欧(?:姆)?)/, ['Ω', 6]],
+  [/^(?:kilohms?|[kK]\s*(?:Ω|[Oo]hms?|欧(?:姆)?)|千欧(?:姆)?)/, ['Ω', 3]],
   [/^(?:Ω|[Oo]hms?|欧(?:姆)?)/, ['Ω', 0]],
-  [/^(?:mF|毫法)/, ['F', -3]], [/^(?:[uμ] *[Ff]|微法)/, ['F', -6]],
+  [/^(?:mF|毫法)/, ['F', -3]], [/^(?:microfarads?|[uμ] *[Ff]|微法)/, ['F', -6]],
   [/^(?:n *F|纳法)/, ['F', -9]], [/^(?:p *F|皮法)/, ['F', -12]], [/^(?:F|法拉)/, ['F', 0]],
-  [/^(?:MHz|兆赫)/, ['Hz', 6]], [/^(?:khz|千赫(?:兹)?)/i, ['Hz', 3]],
-  [/^(?:Hz|赫兹|赫)/i, ['Hz', 0]], [/^(?:K|开尔文)/, ['K', 0]],
+  [/^GHz/, ['Hz', 9]], [/^mHz/, ['Hz', -3]], [/^(?:MHz|兆赫)/, ['Hz', 6]], [/^(?:kilohertz|khz|千赫(?:兹)?)/i, ['Hz', 3]],
+  [/^(?:hertz|Hz|赫兹|赫)/i, ['Hz', 0]], [/^(?:K|开尔文)/, ['K', 0]],
   [/^(?:[k]|%|dB|s|ms|秒|N|J|W|Pa|mΩ|MA|MV|kV|°F)/, ['?', 0]],
 ]
 
@@ -71,7 +72,7 @@ function readUnit(tail: string): [string, Scale] {
 }
 
 const join = /(?:[:=≈]|取值为|固定为|设置为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
-const name = /[a-zA-ZβρηΔθπ][a-zA-ZβρηΔθπ0-9]*/g
+const name = /[a-zA-ZβρηΔθπμ][a-zA-ZβρηΔθπμ0-9]*/g
 
 export class Quantity {
   readonly label: string

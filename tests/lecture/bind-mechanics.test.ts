@@ -93,3 +93,21 @@ it('buoyancy · unsupported geometry, missing fluid or total volume and conflict
     expect(bindVisual('buoyancy', given + '放入水中，体积1 L。' + item).status, item).toBe('conflict')
   }
 })
+
+it('does not turn a horizontal component into total launch speed or the apex into the release height', () => {
+  const intro = '质量 0.4 kg，初始高度 2 m，水平初速度 3 m/s。'
+  expect(bindVisual('projectile', intro).status).toBe('partial')
+  ready('projectile', intro + '竖直初速度 4 m/s。', { speed: 5, angle: Math.atan2(4, 3) * 180 / Math.PI, height: 2, mass: .4, gravity: 9.8 })
+  expect(bindVisual('projectile', 'm=0.2 kg，初速20m/s，仰角30°，到达最高点时离地面 7 m。').status).toBe('partial')
+  expect(bindVisual('motion', '初速度 3m/s，加速度大小为 2m/s²。').status).toBe('partial')
+  ready('motion', '初速度 3 m/s，向左的加速度为2 m/s²。', { speed: 3, acceleration: -2 })
+})
+
+it('an initial displacement needs a turning point before it can become the amplitude', () => {
+  const p = 'k=20 N/m，m=500 g，x0=0.3 m。'
+  expect(bindVisual('spring', p).status).toBe('partial')
+  ready('spring', p + 'v0=0。', { stiffness: 20, mass: .5, amplitude: .3 })
+  ready('spring', p + '由静止释放。', { stiffness: 20, mass: .5, amplitude: .3 })
+  expect(bindVisual('spring', p + 'v0=0，μ=0.2。').status).toBe('conflict')
+  expect(bindVisual('spring', p + 'v0=0，A=0.4m。').status).toBe('conflict')
+})

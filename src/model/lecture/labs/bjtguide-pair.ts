@@ -39,7 +39,7 @@ export const diffpair=lab({
   controls:[domain(ctl('it','尾电流 IT','Tail current IT',.01,5,2,.05,'mA'),.01,20),
     ctl('vd','差分输入终值 vd','Final input vd',-200,200,25,5,'mV'),therm],
   duration:6,primary:'vd',compare:p=>({...p,vd:p.vd?-p.vd:25}),
-  fields:[['delta','电流差 IC₁−IC₂','Difference IC₁−IC₂','mA',6],
+  fields:[['delta','电流差 IC₁−IC₂','Difference IC₁−IC₂','mA',8],
     ['i1','左管 IC₁','Left IC₁','mA',8],['i2','右管 IC₂','Right IC₂','mA',8],
     ['input','当前差分输入 vd','Present input vd','mV',6],['polarity','集电极电位','Collector potentials'],
     ['slope','原点斜率','Slope at zero','mS',6],['ratio','电流比 IC₁ / IC₂','Ratio IC₁ / IC₂','',6]],
@@ -47,7 +47,7 @@ export const diffpair=lab({
   inline:['delta','i1','i2','input','polarity'],
   marks:()=>[stop('start','等电位','Equal bases',0),stop('half','输入到一半','Half input',3),stop('end','给定输入','Given input',6)],
   frame:(p,t,zh)=>t>=6?(zh?'给定输入':'Given input'):`vd = ${fmt(differential(p,t).vd,6)} mV`,
-  forecast:{at:'end',direct:true,label:'集电极电流差 IC₁−IC₂',en:'Collector difference IC₁−IC₂',unit:'mA',digits:6,
+  forecast:{at:'end',direct:true,label:'集电极电流差 IC₁−IC₂',en:'Collector difference IC₁−IC₂',unit:'mA',digits:8,
     scale:p=>({min:-p.it!,max:p.it!,step:10**Math.floor(Math.log10(p.it!))/1000,start:0}),
     read:(p,t)=>differential(p,t).delta,explain:note},
   given:(p,zh)=>(zh?'匹配 NPN 在放大区，忽略基流和 Early 效应，RC 相等。求 IC₁−IC₂。':

@@ -1,7 +1,7 @@
 import { Conditions } from './bind-core.js'
 import type { Quantity } from './bind-quantity.js'
 
-const ideal = /(?<!非)理想(?:的)?(?:二极管|管)|(?:二极管|管)(?:看作|视为|按|是|为)理想|(?<!non[- ])\bideal diode\b|忽略(?:二极管|管)(?:的)?(?:正向)?压降|neglect (?:the )?diode drop/i
+const ideal = /(?<!非)理想(?:的)?(?:二极管|管)|(?:二极管|管)(?:看作|视为|按|是|为)?理想(?!因子|系数)|(?<!non[- ])\bideal diode\b|忽略(?:二极管|管)(?:的)?(?:正向)?压降|neglect (?:the )?diode drop/i
 
 export function diodeLoad(c: Conditions) {
   c.reject(ideal, '本实验采用肖克利模型', 'This experiment uses the Shockley model')
@@ -16,7 +16,7 @@ export function diodeLoad(c: Conditions) {
       /^(?:的?(?:反向)?饱和电流|saturation current\b)/i.test(q.right)) c.take('isat', 'pA', q)
     else if (/^(?:n|η)$/.test(q.symbol) || /(?:理想因子|理想系数|ideality(?: factor)?)$/i.test(q.label)) c.fixed('n', '', q, 1)
     else if (q.dimension === '°C') c.fixed('T', '°C', q, 26.85)
-    else if (q.dimension === 'K' || /(?:温度|\btemperature)$/i.test(q.label)) c.fixed('T', 'K', q, 300)
+    else if (q.dimension === 'K' || /\bT\s*[=:≈]$/.test(q.left) || /(?:温度|\btemperature)$/i.test(q.label)) c.fixed('T', 'K', q, 300)
     else if (/^(?:vt|ut)$/.test(q.symbol) || /(?:热电压|thermal voltage)$/i.test(q.label)) {
       const mv = c.number('VT', 'mV', q)
       if (mv !== undefined && Math.abs(mv - 25.852) > .01) {
@@ -27,7 +27,7 @@ export function diodeLoad(c: Conditions) {
   return c.finish({ supply: [0, 8], r: [.2, 5], isat: [1, 100, true] })
 }
 
-const out = /(?:输出|纹波|负载|整流后|次级以外|脉动|\b(?:output|ripple|load|rectified)\b)[^,;。.!?\n]{0,16}$/i
+const out = /(?:输出|纹波|负载|整流后|反向|耐压|脉动|\b(?:output|ripple|load|rectified|reverse)\b)[^,;。.!?\n]{0,16}$/i
 const source = /(?:输入(?:电压)?|交流(?:源|电压)?|(?:电压|信号|正弦)源|正弦(?:波|电压)?|次级(?:电压)?|\b(?:input|source|sine|secondary))$/i
 const peak = /(?:峰值(?:电压)?|幅值|振幅|\b(?:peak(?:s| voltage)?|amplitude))$/i
 const rms = /(?:有效值|均方根值?|\brms(?: voltage)?)$/i
@@ -116,7 +116,12 @@ export function rectifier(c: Conditions, half: boolean) {
       else c.take('c', 'μF', q)
     } else {
       const factor = voltage(q)
-      if (factor !== undefined) c.take('vp', 'V', q, factor)
+      if (factor === undefined) continue
+      const rmsValue = /^\(?(?:rms\b|有效值)/i.test(q.right)
+      const peakToPeak = /^\(?(?:p-?p\b|峰峰值)/i.test(q.right)
+      if ((rmsValue && factor !== Math.SQRT2) || (peakToPeak && factor !== .5)) {
+        c.fail('正弦源的幅值标注冲突', 'Inconsistent source amplitude notation')
+      } else c.take('vp', 'V', q, factor)
     }
   }
   if (half) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { aloudOf } from '../../src/model/lecture/said.js'
 import { visualNeed, type VisualKind } from '../../src/model/lecture/visual/need.js'
 
 type Case = [line:string,kind:VisualKind,explicit:boolean,model?:string,context?:string[]]
@@ -161,7 +162,7 @@ describe('当句指向一个可见对象',()=>{
       ['最低点在原点。','function',false,'',['函数图像']],
       ['看这个三角形 ABC。','geometry',true,''],
       ['看这棵二叉树，左子树在左边。','structure',true],
-      ['看这棵树，先找根。','structure',true,undefined,['二叉树的中序遍历']],
+      ['看这棵树，先找根。','structure',true,'',['二叉树的中序遍历']],
       ['看这张剖视图，孔口在右边。','space',true],
       ['看图的左上角。','function',true,'',['二次函数的图像']],
       ['Look at this parabola. The vertex is at the origin.','function',true,''],
@@ -176,5 +177,74 @@ describe('当句指向一个可见对象',()=>{
   it('没有明确对象就不继承上一张图',()=>{
     silent(['看这个定义。','看这个例子。','看这张成绩单。','看这棵树。','看这个函数的定义。','看这条题干。',
       '看这张图之前，先念一下单词。','我看懂这张图了。','Look at this email.','Look at this definition.'],['二次函数图像'])
+  })
+})
+
+describe('只为原题挑能讲清这一步的候选',()=>{
+  it('公式、区间、物件和史料不能由相似例子代替',()=>{
+    check([
+      ['画出 y=2x² 在 x=1 处的切线斜率。','function',true,''],
+      ['画 y=x²+1 的导数。','function',true,''],
+      ['Draw the derivative of 2x².','function',true,''],
+      ['画出导数的几何意义。','function',true,'',['给定 f(x)=2x²。']],
+      ['画出 $f(x)=x^{2}$ 在原点的切线斜率。','function',true,'secant'],
+      ['看 y=x² 在 [0,2] 上的黎曼和。','function',true,'riemann'],
+      ['画出函数 y=x² 在 [1,2] 上的黎曼和。','function',true,''],
+      ['画出这个立体几何截面，圆锥被平面切开。','space',true,''],
+      ['看立方体截面和它的正视图。','space',true,'cubeplane'],
+      ['画 H₂O₂ 的分子形状。','micro',true,''],
+      ['画出麦哲伦船队的精确航迹和距离。','map',true,''],
+      ['画个时间轴表示过去完成时。','timeline',true,''],
+      ['看人口分布的直方图。','distribution',true,''],
+      ['画出山脉的分布图。','map',true,''],
+      ['画出数字 1001 的曼彻斯特码波形。','timing',true,''],
+    ])
+  })
+  it('物理运动和结构变更可从相邻条件辨认，不把各类受力图都当作运动轨迹',()=>{
+    check([
+      ['画出小球的下落轨迹。','force',true,'projectile',['小球质量 0.8 kg，从 5 m 高处由静止释放，不考虑空气阻力。']],
+      ['画出小球做平抛运动时的受力图。','force',true,''],
+      ['画出拉长再松手以后的运动。','force',true,'spring',['弹簧水平放置。']],
+      ['按进水里再松手，物块向上浮起。','force',false,'buoyancy',['木块的浮沉条件']],
+      ['节点 B 和 C 之间插入 X。','structure',false,'',['双向链表']],
+      ['p.next 指向 q。','structure',false],
+      ['把 A 的 next 从 B 改成 C。','structure',false],
+      ['用语法图分析“He gave her a book.”的主谓宾。','process',true],
+    ])
+  })
+  it('标题、回顾、理解反馈和全局撤销应当保留板面，局部否定只取消对应对象',()=>{
+    silent(['我昨天画过受力图。','这张三角形的图我已经看明白了。','我能看懂水分子的键角。',
+      '不是要画受力图，只要结论。','重力向下，口头解释即可。','链表插入','二叉树遍历','二分查找的左右边界',
+      '上升沿采样','时间顺序','重力的分解','函数的斜率','三角形的中点','Graph traversal','Spring oscillator',
+      'Projectile motion and free fall','We have already drawn the force diagram.'],['斜面受力','二次函数'])
+    check([
+      ['画出圆的半径，不要画抛物线。','geometry',true,''],
+      ['不用公式画出受力图。','force',true,''],
+      ['给我一张三角形 ABC 的图。','geometry',true,''],
+    ])
+  })
+})
+
+describe('字幕和宿主实际传入的朗读文本',()=>{
+  it('讲稿的记号被念出来，仍能指向同一项教学任务',()=>{
+    const cases: Case[] = [
+      ['画出函数 y = x^2 的图像，沿着曲线从左往右看，先下降再上升。','function',true,'',['函数图像','坐标轴']],
+      ['看这条抛物线 y=x^2，最低点在原点。','function',true,'',['二次函数','函数的图像']],
+      ['画出单链表 A → B → C，沿着 next 指针从 A 找到 C。','structure',true,'linked',['单链表']],
+      ['在时间轴上标出 1911 年辛亥革命和 1912 年中华民国成立。','timeline',true,'',['时间轴']],
+      ['画出 $y=2x^2+3x-4$ 在区间 [-3,5] 的图像。','function',true,''],
+      ['Plot $f(x)=x^2$ from -1 to 1.','function',true,''],
+      ['Draw the derivative of $y=2x^2$ at x=0.','function',true,''],
+      ['Draw the derivative of $y=x^2$ at x=0.','function',true,'secant'],
+      ['画出 $y=x^2+1$ 的切线斜率。','function',true,''],
+      ['看小车的速度—时间图像，斜率就是加速度。','function',true,'motion',['匀加速直线运动']],
+      ['画出 $\\mathrm{SO_2}$ 的键角。','micro',true,''],
+      ['画出 $\\mathrm{H_2O_2}$ 的键角。','micro',true,''],
+      ['从 P 沿着 next 指针找到 R。','structure',false,'linked',['单链表 P → Q → R']],
+    ]
+    check(cases)
+    check(cases.map(([line,...rest])=>[aloudOf(line),...rest]))
+    silent(['先计算 $y=x^2+1$ 在原点的值。','代入 $y=x^2$ 后得 9。','What is $y=x^2$ called?',
+      '这里只是说 $y$ 等于 3。','把 $y=x^2$ 翻译成中文。','下节我们画 $f(x)=x^2$ 的图像。'].map(line=>aloudOf(line)),['函数图像'])
   })
 })

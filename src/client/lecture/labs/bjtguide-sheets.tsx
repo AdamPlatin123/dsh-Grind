@@ -82,8 +82,8 @@ export function LoadLine({a,trying}:Part){
     <Tag x={40} y={u+4} size={15.5} color={navy}>VCC/RC</Tag>
     <Tag x={r} y={224} size={16} color={navy}>VCC</Tag>
     {[.18,.36,.54,.72,.9].map((n,j)=><Wire key={j} d={curve(n)} tone={faint} width={1.65}/>)}
-    <g {...spot('load',a.rule)}><Guide x={l} y={u} u={r} v={b} dash={false} width={3.1} color={teal}/></g>
-    <g {...spot('curve',zh?'当前基极偏置下的输出特性':'Output characteristic at this base bias')}>
+    <g {...spot('load',a.rule,'line')}><Guide x={l} y={u} u={r} v={b} dash={false} width={3.1} color={teal}/></g>
+    <g {...spot('curve',zh?'当前基极偏置下的输出特性':'Output characteristic at this base bias','line')}>
       <Wire d={curve(i)} tone={blue} width={2.6}/>
     </g>
     <Arrow x1={298} y1={59} x2={298} y2={14} width={2.5} color={blue}/>
@@ -112,9 +112,9 @@ export function Waves({a,trying}:Part){
     <Tag x={42} y={lower+47} size={15} color={muted}>VCE,sat</Tag>
     {[-1,1].map(n=><Guide key={n} x={l} u={r} y={lower+n*61*.68} v={lower+n*61*.68} color={faint} dash={false}/>)}
     {[.25,.5,.75].map(n=><Guide key={n} x={X(n)} u={X(n)} y={8} v={230} color={faint}/>)}
-    <polyline points={poly(140,q=>[X(q),top-42*S(q)])} stroke={blue} fill="none" strokeWidth={3.4} {...spot('in',zh?'输入增量':'Input increment')}/>
+    <polyline points={poly(140,q=>[X(q),top-42*S(q)])} stroke={blue} fill="none" strokeWidth={3.4} {...spot('in',zh?'输入增量':'Input increment','line')}/>
     <polyline points={poly(140,q=>[X(q),lower+61*S(q)])} stroke={muted} fill="none" strokeWidth={1.7} strokeDasharray="4 5"/>
-    <polyline points={poly(140,q=>[X(q),lower+61*clip(q)])} stroke={teal} fill="none" strokeWidth={3.4} {...spot('waveOut',zh?'集电极电压':'Collector voltage')}/>
+    <polyline points={poly(140,q=>[X(q),lower+61*clip(q)])} stroke={teal} fill="none" strokeWidth={3.4} {...spot('waveOut',zh?'集电极电压':'Collector voltage','line')}/>
     {[.25,.75].map(d=>{
       const dx=.25-Math.asin(.68)/(2*Math.PI),line=lower+61*clip(d)
       return <g key={d}>
@@ -155,7 +155,7 @@ export function Follower({a,trying}:Part){
     {[0,1].map(i=><g key={i}>
       <Guide x={219+81*i} u={241+81*i} y={32} v={32} color={i?teal:blue} width={3.3} dash={false}/>
       <polyline points={poly(110,q=>[220+159*q,mid-(i?39:61)*S(q)])} stroke={i?teal:blue} strokeWidth={3} fill="none"
-        {...spot('wave'+i,i?'ve':'vb')}/>
+        {...spot('wave'+i,i?'ve':'vb','line')}/>
     </g>)}
     <Guide x={x} u={x} y={56} v={199} color={navy} dash={false}/>
     <Pin x={x} y={mid-61*S(f)} id="vb" color={blue} word="vb" r={6.5}/>

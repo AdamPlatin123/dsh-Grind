@@ -72,3 +72,15 @@ it('flags unsupported shifts, oscillating inputs and fixed-drop approximations',
   expect(bindVisual('bjtload', 'VCC=5 V，β=100，RC=1 kΩ，IB=25μA，改为50μA。').status).toBe('conflict')
   expect(bindVisual('diodeload', 'Vs=1 V，R=1kΩ，Is=1pA，设二极管导通压降为0.7V。').status).toBe('conflict')
 })
+
+it('uses the correct electrode, waveform measure and explicitly fixed assumptions', () => {
+  const stage = 'VCC=5V，RC=1kΩ，β=100，基极偏置 20 μA。'
+  expect(bindVisual('cescope', stage + 'collector amplitude 16 microamps').status).toBe('partial')
+  expect(bindVisual('cescope', stage + '幅值 16 μA，f=500。').status).toBe('partial')
+  expect(bindVisual('bjtload', 'VCC=5 volts, RC=1 kilohm, β=120, IB=40 microamps.').status).toBe('ready')
+  expect(bindVisual('cescope', '**VCC**=5V，RC=1kΩ，β=100，基极电流为20μA+10μA sin(2000πt)').status).toBe('ready')
+  expect(bindVisual('diodeload', 'Vs=1V,R=1kΩ,Is=2pA,T=350').status).toBe('partial')
+  expect(bindVisual('invamp', 'Vin=2Vpp, Rin=10kΩ, Rf=20kΩ').status).toBe('conflict')
+  expect(bindVisual('halfrect', '二极管理想，最大反向峰值 10 V。').status).toBe('partial')
+  expect(bindVisual('halfrect', '理想管，输入峰值 12 Vrms').status).toBe('conflict')
+})

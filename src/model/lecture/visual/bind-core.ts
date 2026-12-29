@@ -93,7 +93,7 @@ export class Conditions {
       } else params.push({ key, value })
     }
     if (this.error) return { status: 'conflict', params: [], reason: this.error }
-    if (!params.length && !this.unclear.size) return none()
+    if (!this.values.size && !this.unclear.size) return none()
     if (!missing.size) return { status: 'ready', params }
     const keys = [...missing].join(', ')
     return { status: 'partial', params, reason: this.zh ? `还需确认 ${keys}` : `Missing or ambiguous: ${keys}` }

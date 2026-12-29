@@ -68,13 +68,15 @@ export function amplifier(c: Conditions, invert: boolean) {
     else if (q.symbol === 'vref' || /(?:参考电压|基准电压|reference voltage)$/i.test(q.label) ||
       (invert && /(?:(?:同相|非反相)(?:输入)?端(?:接|电压)?|\bnon[- ]?inverting (?:terminal|input))$/i.test(q.label))) {
       c.fixed('Vref', 'V', q, 0)
-    } else if (input(q)) c.take('vin', 'V', q)
-    else if (outputLimit(q)) {
+    } else if (input(q)) {
+      if (/^\(?(?:rms\b|p-?p\b|有效值|峰峰值)/i.test(q.right)) c.fail('需输入终值', 'The static model needs the final input voltage')
+      else c.take('vin', 'V', q)
+    } else if (outputLimit(q)) {
       if (q.symmetric) {
         const n = c.number('limit', 'V', q, true)
         if (n !== undefined && n > 0) c.add('limit', n)
         else c.fail('限幅幅值必须大于零', 'Output limit must be positive')
-      } else if (/幅值$|^(?:limit|[vu]om)$/i.test(q.label)) {
+      } else if (/幅值$|对称限幅$/i.test(q.label) || /^(?:limit|[vu]om)$/.test(q.symbol)) {
         c.take('limit', 'V', q)
       } else if (!/(?:输出|输出电压|output)$/i.test(q.label) && c.value('limit') === undefined) c.incomplete('limit')
     }

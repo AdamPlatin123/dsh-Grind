@@ -31,7 +31,7 @@ function equivalent(q: Quantity, follower: boolean) {
 }
 
 function effects(c: Conditions) {
-  c.reject(/\bpnp\b|\bmosfet\b|场效应管|阈值电压|高频等效|(?:处于|工作在|进入)(?:饱和|截止)(?:区|状态)|(?<!不|未)考虑(?:厄利|Early)|\b(?:threshold voltage|high.frequency model)\b/i,
+  c.reject(/\bpnp\b|\b(?:mos(?:fet)?|nmos|pmos)\b|场效应管|阈值电压|高频等效|(?:处于|工作在|进入)(?:饱和|截止)(?:区|状态)|(?<!不|未)考虑(?:厄利|Early)|\b(?:threshold voltage|high.frequency model)\b/i,
     '此模型采用低频 NPN 近似', 'Requires the low-frequency NPN model')
 }
 
@@ -79,6 +79,8 @@ function tail(q: Quantity) {
 
 export function differential(c: Conditions) {
   effects(c)
+  c.reject(/有限尾阻|尾电阻|尾源内阻|单端(?:绝对)?输出电压|集电极绝对电压|\b(?:tail resist(?:or|ance)|single.ended output voltage)\b/i,
+    '只比较理想尾源下的支路电流和电压高低', 'Requires an ideal tail source and does not give absolute voltages')
   c.reject(/不匹配|失配|非对称差分|射极(?:负反馈|退化)|\b(?:mismatch|unmatched|degeneration)\b/i,
     '只适用匹配差分对和理想尾电流', 'Needs a matched pair with ideal tail current')
   c.reject(/\b[uv](?:d|id|diff)\s*=\s*[uv](?:b|i)2\s*-\s*[uv](?:b|i)1/i,
@@ -92,6 +94,7 @@ export function differential(c: Conditions) {
       /(?:差(?:分|模)(?:输入)?(?:电压)?|\bdifferential (?:input(?: voltage)?|voltage))$/i.test(q.label)) c.take('vd', 'mV', q)
     else if (/^[vu](?:b|i|in)[12]$/.test(q.symbol)) c.take('b' + q.symbol.slice(-1), 'mV', q)
     else if (emitter(q) || /^re[12]$/.test(q.symbol)) c.fixed('RE', 'kΩ', q, 0)
+    else if (/^(?:rt|rtail|ree)$/.test(q.symbol)) c.fail('尾源内阻必须为无穷大', 'Needs an ideal tail source')
     else if (/^rc[12]$/.test(q.symbol)) c.take('matched RC', 'kΩ', q)
   }
   const a = c.value('b1'), b = c.value('b2')

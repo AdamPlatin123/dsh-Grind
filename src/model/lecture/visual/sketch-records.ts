@@ -10,7 +10,9 @@ function chronological(q: Sketch, text: string): TimelineAction | undefined {
   if (/\b(?:circa|approx|duration|span|between)\b|大约|约公元|约\d|持续|至今|距今|前后|区间|到\d|相隔|多久|间隔|排序题|猜|未知|世纪|同年|次年|按比例|倒序|逆序|降序|reverse order|duration/i.test(text)) return
   const events: { when: string; what: string; key: number }[] = []
   // 分隔符之间必须完整包含一个日期及其事件。没有事件名的年份不能变成空白的时间线。
-  const data = text.replace(/^.*?(?:时间线|时间轴|年表|时间顺序|timeline|chronology)\s*[:：]\s*/i, '')
+  const data = text.replace(/(?:以及|和|与|及|、|\band\b)\s*(?=(?:公元(?:前)?)?\s*\d{1,4}\s*(?:年|[:：]|[-/.]\d))/gi, '，')
+    .replace(/^(?:请|现在|我们)?(?:在|沿着?|用)?(?:这条|同一条|一条)?(?:时间轴|时间线|年表)(?:上|中)?\s*(?:标出|标注|标记|画出|列出|标上|排列|写下|写出)\s*(?=(?:公元(?:前)?)?\s*\d)/, '')
+    .replace(/^.*?(?:时间线|时间轴|年表|时间顺序|timeline|chronology)\s*[:：]\s*/i, '')
     .replace(/(?:把|将|请把|请将|先把|先将|画出|列出|标出|按时间排列|按先后排序|Plot|Place|Show)\s*(?=(?:公元(?:前)?)?\d)/gi, '')
     .replace(/(?:放|标|画|排|列|标注)(?:在|到|成|上|出)?(?:一条|同一条|这条)?(?:时间线|时间轴|年表)(?:上|里)?[。. ]*$/i, '')
     .replace(/(?<=年|日)[，,]\s*(?=[^\d，、,。；;：:\n])/g, '')
@@ -23,6 +25,7 @@ function chronological(q: Sketch, text: string): TimelineAction | undefined {
     const year = Number(m[3]), month = Number(m[5] ?? m[7] ?? 0), day = Number(m[6] ?? m[8] ?? 0)
     if (!m[4] && (!/^\d{3,4}\s*[:：–—]/.test(part) || m[2])) return
     if (/[-/.]$/.test(when) || year === 0 || m[2] && /[a-z]/i.test(when) || when.length > 20 || !what || what.length > 60) return
+    if (/^(?:和|与|及|以及|年|月|日)$/.test(what)) return
     if (/^[\d:：\s~\-–—]|[?？$]|(?:公元)?\d{1,4}\s*年|[~–—]\s*\d|[a-z]\.\s*$/i.test(what)) return
     const before = m[2] === '公元前' || /\bBCE?\b/i.test(when)
     const leap = !before && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
@@ -43,7 +46,9 @@ export function timeline(q: Sketch): Action | undefined {
   if (/时态|进行时|完成时|past (?:continuous|perfect|progressive)|tense/i.test(q.line)) return tense(q)
   const text = subject(q, dates, /这些事件|这几件事|上述事件|刚才的日期|\bthese (?:events|dates)\b/i)
   if (text) {
-    const explicit = chronological(q, text)
+    const record = dates.test(q.line) ? text : text.slice(0, -(q.line.length + 1))
+    const clauses = [...new Set(record.split(/[。！？\n]/).map(s => s.trim()).filter(Boolean))]
+    const explicit = chronological(q, clauses.join('。'))
     if (explicit) return explicit
   }
   // 现成档案按史料第一条或指定的日本广播记录开始，不从别的战争、地区或任意年份推断。

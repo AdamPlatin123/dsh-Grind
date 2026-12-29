@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {currentSplit,differential,diffpair} from '../../src/model/lecture/labs/bjtguide-pair.js'
-import {checkModel} from '../../src/model/lecture/physics/registry.js'
+import {checkModel,measured} from '../../src/model/lecture/physics/registry.js'
 
 it('差分输入从等电位扫到原题，半程与终点用各自的电压，反接只交换支路',()=>{
   const p={it:2,vd:25,vt:25}
@@ -32,6 +32,9 @@ it('有限范围内两管仍导通，电流守恒，电流差小于尾流，微�
     expect(diffpair.study.forecast!.read({it,vd,vt},6)).toBe(delta)
     expect(checkModel({type:'physics',model:'diffpair',id:'test',params:[{key:'it',value:it},{key:'vt',value:vt},{key:'vd',value:vd}]})).toEqual([])
   }
+  const extreme=diffpair.spec.sample({it:.01,vd:200,vt:15},6,false).metrics
+  expect(measured(extreme[0]!)).toBe('0.00999997 mA')
+  expect(measured(extreme[2]!)).not.toBe('0 mA')
   expect(currentSplit(2,1e-16,25).delta).toBeGreaterThan(0)
   expect(checkModel({type:'physics',model:'diffpair',id:'test',params:[{key:'vd',value:200.1}]})).not.toEqual([])
 })

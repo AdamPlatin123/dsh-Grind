@@ -20,7 +20,9 @@ for (const [model, spec] of Object.entries({ bjtload, cescope, rectcap, diodeloa
     const sample = (silicon[model] ?? bench[model] ?? devices[model])!
     const p = (field: 'initial' | 'min' | 'max') => Object.fromEntries(spec.spec.controls.map(c => [c.key, c[field]]))
     for (const i of [0, 1] as const) {
-      ready(model, sample.setup![i] + '\n' + sample.ask![i], p('initial'))
+      const problem = sample.setup![i] + '\n' + sample.ask![i]
+      ready(model, problem, p('initial'))
+      ready(model, problem + '\n' + sample.lecture[0]![i], p('initial'))
       for (const field of ['min', 'max'] as const) {
         ready(model, spec.given!(p(field), i === 0), p(field))
       }
@@ -173,4 +175,15 @@ it('respects the AC references of both bilingual BJT examples, including a preco
   expect(bindVisual('ceequiv', stage + 'RC=3 kΩ，发射极电阻未旁路。').status).toBe('conflict')
   expect(bindVisual('cescope', 'VCC=6V, RC=2kΩ, β=100, 幅值 20 µA。正峰时 IB=40μA').status).toBe('partial')
   expect(bindVisual('diffpair', 'IT=2 mA, VT=25 mV, vd=vB2−vB1=25 mV').status).toBe('conflict')
+})
+
+it('binds the differential classroom polarity and refuses finite-tail and MOS cases', () => {
+  const p = { it: 2, vt: 25, vd: 25 }
+  const problem = '匹配 NPN 差分对，均在放大区，两只 RC 相等。忽略基流和 Early 效应。IT = 2 mA，VT = 25 mV，vB₁ − vB₂ = 25 mV。'
+  ready('diffpair', problem + '左、右两管集电极电流相差多少？标出 IC₁ − IC₂，保留正负号。', p)
+  ready('diffpair', 'Matched active NPNs, equal RC. Neglect base currents and Early effect. IT = 2 mA, VT = 25 mV, vB₁ − vB₂ = 25 mV.', p)
+  ready('diffpair', 'Matched active NPNs, equal RC. Find IC₁−IC₂. IT = 2 mA, VT=25mV, vd = vB₁−vB₂ = −25 mV.', { ...p, vd: -25 })
+  for (const extra of ['尾电阻 R_T=10kΩ', '换作 MOS 差分对', 'RC₁=2kΩ，RC₂=5kΩ', '求单端绝对输出电压']) {
+    expect(bindVisual('diffpair', problem + extra).status, extra).toBe('conflict')
+  }
 })

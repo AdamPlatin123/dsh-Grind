@@ -19,8 +19,8 @@ function supply(q: Quantity) {
 }
 
 function saturation(q: Quantity) {
-  return /^[vu]cesat$/.test(q.symbol) ||
-    /(?:[vu]ce\s*\(\s*sat\s*\)|饱和(?:时)?\s*(?:压降|[vu]ce)|saturated [vu]ce|saturation (?:floor|voltage))$/i.test(q.label) ||
+  return /^[vu]ce(?:s|sat)$/.test(q.symbol) ||
+    /(?:[vu]ce\s*(?:\(\s*sat\s*\)|,\s*sat)|饱和(?:时)?\s*(?:压降|[vu]ce)|saturated [vu]ce|saturation (?:floor|voltage))$/i.test(q.label) ||
     /^(?:的?饱和压降|saturation (?:voltage|floor))/i.test(q.right)
 }
 
@@ -45,7 +45,7 @@ function amplitude(q: Quantity) {
 // Only a literal, zero-phase positive sine: either each term has its unit or
 // one unit applies to the parenthesis. An instant iB(t) is not the bias.
 function baseSine(c: Conditions) {
-  const formula = /\bib\s*(?:\(t\))?\s*=\s*\(?\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*\+\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*[·×*]?\s*sin\s*\(([^()\n]+)\)\s*\)?\s*([μum]?A|微安|毫安)?/gi
+  const formula = /(?:\bib|基极电流)\s*(?:\(t\))?\s*(?:=|为)\s*\(?\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*\+\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*[·×*]?\s*sin\s*\(([^()\n]+)\)\s*\)?\s*([μum]?A|微安|毫安)?/gi
   let found = false
   for (const m of c.text.matchAll(formula)) {
     found = true
@@ -76,6 +76,8 @@ export function grounded(c: Conditions, scope: boolean) {
   if (scope) c.reject(/峰峰值|有效值|\b(?:rms|peak.to.peak)\b/i,
     '需基极正弦的单边幅值', 'Needs peak base-current amplitude')
   for (const q of c.facts) {
+    const clause = q.label.split(/[,;。.!?]/).at(-1)!
+    const output = /(?:集电极|发射极|输出|\b(?:collector|emitter|output))[^,;。]{0,18}$/i.test(clause)
     if (saturation(q)) c.fixed('VCE(sat)', 'V', q, .2)
     else if (gain(q)) c.take('beta', '', q)
     else if (collector(q)) c.take('rc', 'kΩ', q)
@@ -83,9 +85,9 @@ export function grounded(c: Conditions, scope: boolean) {
     else if (q.symbol === 're' || /射极电阻|emitter resistor/i.test(q.label)) c.fixed('RE', 'kΩ', q, 0)
     else if (/^(?:rb|vbb|rl)$/.test(q.symbol) || /(?:基极电阻|基极电源|base resistor)$/i.test(q.label)) {
       c.fail('额外的偏置或负载支路未建模', 'Additional bias or load branches are not modelled')
-    } else if (scope && q.dimension === 'Hz' && !/(?:采样|sampling)/i.test(q.label)) c.fixed('f', 'Hz', q, 1000)
-    else if (scope && bias(q)) c.take('bias', 'μA', q)
-    else if (scope && amplitude(q) && !/(?:集电极|输出|collector|output)/i.test(q.label.slice(-12))) c.take('amp', 'μA', q)
+    } else if (scope && (q.dimension === 'Hz' || q.symbol === 'f' || /频率$|frequency$/i.test(clause)) && !/(?:采样|sampling)/i.test(clause)) c.fixed('f', 'Hz', q, 1000)
+    else if (scope && !output && bias(q)) c.take('bias', 'μA', q)
+    else if (scope && !output && amplitude(q)) c.take('amp', 'μA', q)
     else if (base(q) && !/(?:峰值|瞬时|peak|instantaneous)/i.test(q.label.slice(-12))) {
       if (sine && q.right.startsWith('+')) continue
       // An instantaneous or crest IB in an explanation is not the DC bias.

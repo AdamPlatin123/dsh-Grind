@@ -76,6 +76,7 @@ for(const [name,m] of Object.entries(models)){
         }
         expect(done.querySelector('[data-answer]')).toBeTruthy()
         expect(done.querySelector('[data-spot=operating]')).toBeTruthy()
+        expect(done.querySelector('[data-spot=response]')?.getAttribute('data-spot-kind')).toBe('line')
         for(const attr of ['cx','cy'])expect(place.querySelector('[data-mark]')!.getAttribute(attr)).toBe(done.querySelector('[data-mark]')!.getAttribute(attr))
       }
     }

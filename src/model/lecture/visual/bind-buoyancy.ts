@@ -17,7 +17,7 @@ function position(c: Conditions, q: Quantity) {
   const depth = below.test(q.label) || /^(?:深处|below (?:the )?surface)/i.test(q.right)
   if (!explicit && !depth && !above.test(q.label) && !/^above (?:the )?surface\b/i.test(q.right)) return
   if (q.dimension !== 'm' && q.rawUnit) return
-  const n = c.number('centre', !q.rawUnit && Number(q.digits) === 0 ? '' : 'cm', q)
+  const n = c.number('centre', 'cm', q)
   if (n === undefined) return
   if (depth && n < 0) c.fail('中心深度带负号，方向不明确', 'Negative depth is ambiguous')
   else c.add('centre', depth ? -n : n)

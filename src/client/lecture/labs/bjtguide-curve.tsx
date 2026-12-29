@@ -35,10 +35,10 @@ export function Response({scene,x0,x1,y0,y1,variable,input,output,relation,probe
     <Label x={(l+r)/2} y={b+27} width={r-l-54} size={17} strong text={input} id="input" tone={blue}/>
     <Guide x={x} u={x} y={u} v={b} color={blue}/>
     {!hide&&<g data-result="">
-      {tangent&&<g {...spot('tangent',tangent.word)}>
+      {tangent&&<g {...spot('tangent',tangent.word,'line')}>
         <Guide x={X(-tangent.x)} u={X(tangent.x)} y={Y(-tangent.y)} v={Y(tangent.y)} color={warm} width={2.4}/>
       </g>}
-      <polyline points={xs.map(n=>[X(n),Y(read(n))].join(',')).join(' ')} fill="none" strokeWidth={3.4} stroke={teal} {...spot('response',relation)}/>
+      <polyline points={xs.map(n=>[X(n),Y(read(n))].join(',')).join(' ')} fill="none" strokeWidth={3.4} stroke={teal} {...spot('response',relation,'line')}/>
       <Guide x={l} u={x} y={y} v={y} color={teal}/>
       <Pin x={x} y={y} r={6.9} word={input+' · '+output} id="operating" color={teal}/>
     </g>}

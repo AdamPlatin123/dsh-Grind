@@ -1,3 +1,4 @@
+import {fmt} from '../../../model/lecture/labs/lab-kit.js'
 import {acState,acStep,biasAxis,gainLimit} from '../../../model/lecture/labs/bjtguide-ac.js'
 import {Guide,blue,faint,muted,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Label} from './step-paper.js'
@@ -18,7 +19,8 @@ function SmallSignal({scene,follower}:{scene:SceneProps;follower:boolean}){
   const gm=`gm = ${num(a.gm)} mS`,pi=`rπ = ${num(a.rpi)} kΩ`
   const ratio=follower?'ve/vb':'vo/vb'
   const formula=follower?'(β + 1) RE / Rin':'−gm RC'
-  const input=`IC = ${num(a.ic)} mA`,output=`${ratio} = ${hide?'?':num(a.gain)} V/V`
+  const gain=fmt(a.gain,6),equals=hide||Number(gain)===a.gain?'=':'≈'
+  const input=`IC = ${num(a.ic)} mA`,output=`${ratio} ${equals} ${hide?'?':gain.replace('-','−')} V/V`
   const entries=hide?[`β = ${num(a.beta)}`,`VT = ${num(a.vt)} mV`,load]:[gm,pi,load]
   return <g>
     {!compact&&<Guide x={341} u={341} y={20} v={297} dash={false} color={faint}/>}
@@ -26,8 +28,8 @@ function SmallSignal({scene,follower}:{scene:SceneProps;follower:boolean}){
       <Hybrid follower={follower} zh={zh} step={step} hide={hide} loadWord={load} piWord={hide?'rπ':pi}
         {...(trying&&!hide?{onLoad:{key,value:a.load,span:rail?rail.max-rail.min:5}}:{})}/>
       {!hide&&<g>
-        <Label x={176} y={24} width={102} size={17} text={`β = ${num(a.beta)}`} id="beta" tone={muted}/>
-        <Label x={176} y={50} width={114} size={16} text={`VT = ${num(a.vt)} mV`} id="vt" tone={muted}/>
+        <Label x={177} y={24} width={125} size={17} text={`β=${num(a.beta)}`} id="beta" tone={muted}/>
+        <Label x={177} y={50} width={125} size={16} text={`VT=${num(a.vt)} mV`} id="vt" tone={muted}/>
         {!follower&&<Label x={318} y={235} width={138} size={17} strong text="Rin = rπ" tone={blue} id="rin"/>}
       </g>}
       {follower&&<g>

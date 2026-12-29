@@ -40,6 +40,10 @@ it('区分单电源、双电源及分压偏置，波形两端对应饱和及截�
   expect(divider.querySelector('[data-spot=lowerR]')).toBeTruthy()
   expect(divider.querySelector('[data-spot=emitterR]')).toBeTruthy()
   expect(divider.textContent).toContain('I₁ = I₂ + IB')
+  for(const [mode,ids] of [[1,['load','curve']],[2,['in','waveOut']],[4,['wave0','wave1']]] as const){
+    const root=diagram(mode,3)
+    for(const id of ids)expect(root.querySelector(`[data-spot=${id}]`)?.getAttribute('data-spot-kind')).toBe('line')
+  }
   expect(guideState({mode:2},1.5,true).effect).toContain('饱和')
   expect(guideState({mode:2},4.5,true).effect).toContain('截止')
   expect(diagram(3,6).querySelector('[data-spot=gm]')?.getAttribute('data-name')).toContain('C → E')

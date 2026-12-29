@@ -9,7 +9,8 @@ import {Response,num} from './bjtguide-curve.js'
 // 只在纸面近似写数，极弱支路保留有效数字，两边共用同一个尾源上限。
 function reading(name:string,v:number,it:number){
   const s=Math.abs(v)
-  const n=s<1e-4?num(v,4):Number(s.toFixed(6))>=it&&s<it?num(v,7):fmt(v,6).replace('-','−')
+  const d=Number(s.toFixed(6))>=it&&s<it?8:6
+  const n=s<1e-4?num(v,4):fmt(v,d).replace('-','−')
   return name+(Number(n.replace('−','-'))===v?' = ':' ≈ ')+n+' mA'
 }
 export function DiffPair(scene:SceneProps){
