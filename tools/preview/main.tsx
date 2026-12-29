@@ -29,12 +29,12 @@ root.dataset.theme = dark ? 'dark' : 'light'
 if (dark) document.body.dataset.dsDarkTheme = 'dark'
 document.head.insertAdjacentHTML('beforeend', `<style>${hostTheme}</style><style>body{background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family)}</style>`)
 if (query.has('still')) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }</style>')
-// `wall=图片名`：照 dsh-wallpaper 的做法铺一张壁纸（底色变量改成透明，画垫在最后面）。图片放 WALLS 那个文件夹；写颜色名就是纯色
+// `wall=图片名`：照 dsh-wallpaper 的做法铺一张壁纸（底色变量改成透明，画垫在最后面）。图片放 WALLS 那个文件夹；写颜色名就是纯色。`dim=0.4` 是壁纸插件自己再盖一层暗的
 const wall = query.get('wall')
 if (wall) {
   document.body.style.setProperty('--dsw-alias-bg-base', 'transparent')
   document.body.style.setProperty('--dsw-specific-sidebar-fill', 'transparent')
-  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:-1;background:${/\./.test(wall) ? `url(/walls/${encodeURIComponent(wall)}) center/cover` : wall}"></div>`)
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:-1;background:${/\./.test(wall) ? `url(/walls/${encodeURIComponent(wall)}) center/cover` : wall}"></div><div style="position:fixed;inset:0;z-index:-1;background:rgba(0,0,0,${Number(query.get('dim')) || 0})"></div>`)
 }
 if (query.has('glass')) localStorage.setItem('dsh-diagnostic-tutor:glass', query.get('glass') ? 'solid' : 'glass')
 else localStorage.removeItem('dsh-diagnostic-tutor:glass')
