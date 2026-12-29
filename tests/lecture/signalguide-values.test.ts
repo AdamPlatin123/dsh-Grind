@@ -4,10 +4,22 @@ import {invamp,inverter} from '../../src/model/lecture/labs/signalguide-inv.js'
 
 const h={vp:1.4,drop:.7,rl:1,hz:50},i={vin:1,rin:10,rf:30,limit:6}
 
+it('题名区分反相与非反相、单管正向与负向或滤波电路',()=>{
+  for(const s of ['反相比例运放','求反相放大器的输出','Inverting amplifier','op-amp inverting gain'])
+    expect(invamp.cue.test(s),s).toBe(true)
+  for(const s of ['同相放大器','运放的非反相增益','运放接成非反相比例','non-inverting amplifier','op-amp non inverting gain','non‑inverting op-amp'])
+    expect(invamp.cue.test(s),s).toBe(false)
+  for(const s of ['正半波整流','不带滤波的半波整流','不带电容滤波的半波整流','Unfiltered half-wave rectifier'])
+    expect(halfrect.cue.test(s),s).toBe(true)
+  for(const s of ['负半波整流','桥式全波整流','半波整流加电容滤波','带滤波的半波整流','negative half-wave rectifier','half-wave rectifier with a filter'])
+    expect(halfrect.cue.test(s),s).toBe(false)
+})
+
 describe('单管正向半波整流',()=>{
   it('同步两波形，导通门槛只接触，无电流。频率只改变实际时间',()=>{
     const b=halfCycle(h)
     expect(b.angle).toBeCloseTo(120,11)
+    expect(b.on).toBe(.5)
     expect(b.at(b.on)).toMatchObject({vin:.7,v:0,current:0,edge:true,live:false})
     expect(b.at(b.off)).toMatchObject({v:0,current:0,edge:true,live:false})
     expect(b.at(b.on+1e-9).v).toBeGreaterThan(0)
@@ -34,6 +46,7 @@ describe('单管正向半波整流',()=>{
     expect(ideal.avg).toBe(1.4/Math.PI)
     expect(ideal.rms).toBe(.7)
     expect(ideal.angle).toBe(180)
+    for(const zero of [0,3,6])expect(ideal.at(zero)).toMatchObject({vin:0,v:0,edge:true,live:false,current:0})
     expect(halfCycle({...h,drop:1.4}).at(1.5)).toMatchObject({edge:true,current:0})
     expect(halfCycle({...h,drop:1.4+1e-12}).angle).toBe(0)
     const narrow=halfCycle({...h,drop:1.4-1e-12})
@@ -65,6 +78,18 @@ describe('反相负反馈、限幅与虚地',()=>{
     const k=invamp.moments(sweep,6).find(m=>m.key==='knee')!
     expect(inverter(sweep,k.t)).toMatchObject({vin:2,edge:true,output:-6,minus:0})
     expect(inverter(sweep,6)).toMatchObject({vin:3,clipped:true,minus:.75,output:-6,current:.225})
+  })
+  it('输入刻度、相邻可表示数和限幅时刻一致，不把终点的过驱合并成临界点',()=>{
+    const p={vin:.3,rin:3,rf:1,limit:.1}
+    const scale=invamp.spec.controls.find(c=>c.key==='vin')!
+    expect(scale.crossing!(p)).toBe(.3)
+    expect(inverter(p,6)).toMatchObject({knee:.3,edge:true,clipped:false})
+    const justOver=inverter({...p,vin:.30000000000000004},6)
+    expect(justOver).toMatchObject({edge:false,clipped:true,output:-.1})
+    expect(justOver.minus).toBeGreaterThan(0)
+    expect(justOver.stopAt).toBeLessThan(6)
+    expect(inverter({...p,vin:.29999999999999993},6)).toMatchObject({edge:false,clipped:false})
+    expect(inverter({...p,vin:.1,limit:.3,rin:1,rf:3},6).knee).toBe(.1)
   })
   it('限幅后仍满足两个电阻的电流守恒',()=>{
     for(const vin of [-4,-2,.6,2,3.5])for(const t of [0,1,3,5.7,6]){

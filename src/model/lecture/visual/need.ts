@@ -31,7 +31,7 @@ function objectOf(s:string, active=false) {
 const placeholder = /(?:它[们的]?|这[个条两张]图|它[俩的]|其(?:方向|位置|形状|变化)|[这那][两三几]?[根条支个]箭头)|\b(?:it|its|them|their|this arrow|those arrows)\b/i
 const meaningful = /向[上下左右外内]|沿[着轴]|[左平右]移|平行|垂直|交于|相切|穿过|从.+到|先.+再|形状|轨迹|折线|斜率|拐点|变[宽窄陡缓]|回到原点|\b(?:upwards?|downwards?|left|right|moves? to|shifts?|trajectory|slope|intersects?)\b/i
 const follow: Partial<Record<VisualKind,RegExp>> = {
-  structure:/[A-Z]\s*(?:指向|→|->)\s*[A-Z]|路径压缩|左旋|右旋|回跳|(?:[0-9A-Z]|节点).{0,10}(?:合并|回滚|出队|入队|插入)|\b(?:push|pop|enqueue|dequeue|next pointer)\b/i,
+  structure:/[这那]棵树|\b(?:this|that) tree\b|[A-Z]\s*(?:指向|→|->)\s*[A-Z]|路径压缩|左旋|右旋|回跳|(?:[0-9A-Z]|节点).{0,10}(?:合并|回滚|出队|入队|插入)|\b(?:push|pop|enqueue|dequeue|next pointer)\b/i,
   space:/从.{0,5}看|投影.{0,8}虚线|被遮住|转过.{0,6}度|viewed from|hidden edges?/i,
   map:/向[东西南北].{0,6}(?:行|走|航|穿过|前进)|从.+出发|沿岸|sail(?:s|ed)? (?:north|south|east|west)/i,
   process:/先.+(?:送[到进]|传[给送]|输[入出]|流入)/,
@@ -39,7 +39,7 @@ const follow: Partial<Record<VisualKind,RegExp>> = {
   force:/往下多压|压入水中|飞到最高点|运动到最高点|落地前|拉长后松手|水平方向.{0,12}竖直方向|reaches the apex|after release/i,
   timing:/[第上下一].{0,3}拍.{0,14}(?:输出|翻转|[DQ]|移[位到])|\b(?:at|on) (?:the )?next (?:tick|clock|edge)/i,
   field:/指向纸[内外]|[出入]纸面|顺着场线|反转电流|into the page|out of the page/i,
-  function:/[这那]条线.{0,6}(?:向|往)[左右上下]|曲线.{0,8}(?:最低|最高|斜率|截距)|横坐标.{1,18}纵坐标/,
+  function:/(?:最[高低]点|顶点).{0,8}(?:在|落到|移到|位于)|[这那]条线.{0,6}(?:向|往)[左右上下]|曲线.{0,8}(?:最低|最高|斜率|截距)|横坐标.{1,18}纵坐标/,
 }
 
 function reference(s:string,explicit:boolean,prior:readonly string[]):Subject|undefined{

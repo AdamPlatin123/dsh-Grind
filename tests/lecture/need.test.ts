@@ -153,3 +153,28 @@ describe('视觉依赖和同名误配的边界',()=>{
     silent(['1789 年是个重要年份。','今年的总人数是 50。','今天要学习地理。','Past progressive'],['历史时间线'])
   })
 })
+
+describe('当句指向一个可见对象',()=>{
+  it('引用图上位置，或直接请看某个对象，不要求重复“图”字',()=>{
+    check([
+      ['看这条抛物线 y=x^2，最低点在原点。','function',true,'',['函数图像']],
+      ['最低点在原点。','function',false,'',['函数图像']],
+      ['看这个三角形 ABC。','geometry',true,''],
+      ['看这棵二叉树，左子树在左边。','structure',true],
+      ['看这棵树，先找根。','structure',true,undefined,['二叉树的中序遍历']],
+      ['看这张剖视图，孔口在右边。','space',true],
+      ['看图的左上角。','function',true,'',['二次函数的图像']],
+      ['Look at this parabola. The vertex is at the origin.','function',true,''],
+      ['Look at this binary tree.','structure',true],
+      ['请在地图上画出这座城市从火车站到学校的实际路线。','map',true,''],
+      ['看水分子的键角和孤对电子。','micro',true,'vsepr'],
+      ['Plot the square root function on [0, 9].','function',true,''],
+      ['Mark the rising and falling edges of a clock.','timing',true,''],
+      ['时间轴：公元前206年秦朝灭亡，公元前221年统一六国。','timeline',false,''],
+    ])
+  })
+  it('没有明确对象就不继承上一张图',()=>{
+    silent(['看这个定义。','看这个例子。','看这张成绩单。','看这棵树。','看这个函数的定义。','看这条题干。',
+      '看这张图之前，先念一下单词。','我看懂这张图了。','Look at this email.','Look at this definition.'],['二次函数图像'])
+  })
+})

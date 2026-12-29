@@ -77,7 +77,7 @@ function Characteristic({a,zh,small,edit}:{a:State;zh:boolean;small:boolean;edit
     <g {...spot('reverse',zh?'击穿前反向漏电':'Leakage before breakdown')}>
       <polyline points={branch(-1)} fill="none" stroke={warm} strokeWidth={z<0?3.5:2.4}/>
       <Txt x={x0-11} y={y0-13} w={neg+12} align="end" text={zh?'反向':'Reverse'} c={warm} bold={z<0} size={16}/>
-      <Txt x={small?166:443} y={y0+below+39} w={small?272:216} text={zh?'反向漏电已放大':'Leakage exaggerated'} size={15} c={muted}/>
+      <Txt x={small?194:485} y={y0+below+35} w={small?338:290} text={zh?'击穿前 · 反向漏电放大':'Leakage magnified before breakdown'} size={15} c={muted}/>
     </g>
     <Guide x={x} u={x} y={y} v={y0} color={c}/>
     <Guide x={x0} u={x} y={y} v={y} color={c}/>

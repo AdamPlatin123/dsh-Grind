@@ -16,7 +16,7 @@ export const noPicture = either(
 // 下文有图也不能在报课题、列条件时就把它搬过来。
 const preview = either(
   /^(?:下[步节次段]|一会儿?|待会儿?|等[下会]|稍后|后面|接下来会|以后|回头|最后再|讲完.{0,6}再|我们[将会].{0,8}再)/,
-  /(?:稍后|等会|下节课|下一步|下一[节段]|一会儿?|以后|到时|后面|稍晚).{0,8}(?:[演画看绘]|作图|展示|示意)|只(?:讲|介绍|讨论).{0,6}为什么要画/,
+  /(?:稍后|等会|下节|下一步|下一[节段]|一会儿?|以后|到时|后面|稍晚).{0,8}(?:[演画看绘]|作图|展示|示意)|只(?:讲|介绍|讨论).{0,6}为什么要画|(?:看|画|展示)[^,。]{0,10}图(?:之)?前(?:$|[, ]?先)/,
   /\b(?:later,? (?:we|you|i|in)|(?:draw|show|plot|sketch)\b.{0,50}\b(?:later|in a moment)|in (?:the )?next (?:lesson|step|section|part)|we(?: will|['’]ll) eventually)\b/)
 const terminology = either(
   /怎么(?:念|拼)|(?:单词|术语|英文|英语|这个词|符号)怎么读|的读音|英文怎么说|怎样发音|词义|字面意思|背[诵记]|背单词|记住.{0,5}(?:名词|定义|术语)|图书馆|画蛇添足|(?:图|曲线)这个词/,
@@ -38,9 +38,13 @@ const request = either(
   /[绘描]制|[绘描]图|(?<![动漫图计油名壁绘插中])画(?![面家质作笔展派廊册布风蛇像])|作图|作出|作(?:一条)?垂线|作[△∠]|示意一下|演示|可视化(?!编码)|标[出上注记]|圈[住出起来]|涂[上成]|用图|给.{0,3}看.{0,3}图|图解|[显展]示.{0,8}(?:图|曲线|位置|路径|波形)/,
   /\b(?:draw|redraw|sketch|visuali[sz]e|illustrate|animate|highlight|shade|mark|label|trace|map out|show me (?!that)|show (?:a|the) (?:diagram|graph|plot|curve|path|shape|map|cross.section|timing diagram))\b/,
   /(?:^|\bplease |\blet.s |\bcan you )(?:graph|plot|diagram|outline)\b/)
+// “看这棵二叉树”有具体对象时也是指图。“看这个例子”本身不能借上一步的图。
+const pointing = either(
+  /(?:看|瞧|观察|留意|注意|盯着)(?:一下|一眼|一看)?[这那][两三几]?[条个棵张幅段面块颗根组列排点支座只]|\b(?:look at|observe|notice|focus on) (?:this|that|these|those)\b/,
+  /(?:看|观察|对照)[^,。]{0,18}(?:抛物线|割线|切线|电场线|键角|电子云|半透膜|黎曼和|截面|投影线|受力方向|受力情况)/)
 export const showing = either(
   /如图|图(?:像|象)?怎么[读看]|(?:看|瞧|盯|读|对照)[^,。]{0,18}(?:图(?!书|像识别)|曲线|箭头|阴影|虚线|电场线|磁感线|红线|蓝线|坐标轴|波形|色块)/,
-  /(?:图|图像|图象|坐标轴|曲线|数轴|地图|时间轴|波形|白板)[上中里]|[这那][根条张幅块些个].{0,4}(?:图|箭头|曲线|阴影|虚线)|[拖挪][动移着到一下]|沿.{0,4}箭头|[红蓝绿黄]色?箭头/,
+  /(?:(?<!视)图|图像|图象|坐标轴|曲线|数轴|地图|时间轴|波形|白板)(?:[上中里]|的?[左右上下](?:[上下]角|方|侧|边))|[这那][根条张幅块些个].{0,4}(?:图|箭头|曲线|阴影|虚线)|[拖挪][动移着到一下]|沿.{0,4}箭头|[红蓝绿黄]色?箭头/,
   /\b(?:look at|on|in|from|along|see|using) (?:this|our|the|a) (?:\w+ ){0,2}(?:graph|chart|plot|map|diagram|figure|curve|arrow|axis|grid|waveform)\b/,
   /\b(?:(?:this|these|that|those|shaded|highlighted|red|blue) (?:curve|arrow|dot|line|region|diagram|graph|plot|figure)s?|drag|slide the point)\b/)
 
@@ -59,5 +63,5 @@ export function explicitUse(s:string):boolean|undefined {
   const explicit=request.test(s)||showing.test(s)||plainRequest.test(s)
   if(definition.test(s)&&!explicit)return
   if(!explicit&&(announce.test(s)||standalone.test(s)))return
-  return explicit
+  return explicit||pointing.test(s)
 }

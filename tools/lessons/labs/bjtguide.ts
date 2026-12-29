@@ -44,4 +44,19 @@ export const examples:Record<string,Example>={
       ['把有效负载改成一百欧。折算负载变小，输入端分去的比例增加，增益降到约零点八零二。','Reduce the effective load to one hundred ohms. The smaller reflected resistance leaves more of the input across the junction. Gain drops to about 0.802.','end','gain',{re:.1}],
     ],
   },
+  diffpair:{
+    p:{it:2,vd:25,vt:25},
+    setup:['匹配 NPN 差分对，均在放大区，两只 RC 相等。忽略基流和 Early 效应。IT = 2 mA，VT = 25 mV，vB₁ − vB₂ = 25 mV。','Matched active NPNs, equal RC. Neglect base currents and Early effect. IT = 2 mA, VT = 25 mV, vB₁ − vB₂ = 25 mV.'],
+    ask:['左、右两管集电极电流相差多少？标出 IC₁ − IC₂，保留正负号。','Mark the signed difference IC₁ − IC₂ between left and right collector currents.'],
+    lecture:[
+      ['左支路约一点四六二毫安，右支路约零点五三八毫安。两者相减是正的零点九二四毫安左右。先把输入差退回零，看看这些电流从哪里来。','About 1.462 milliamps on the left minus 0.538 on the right gives roughly positive 0.924 milliamps. Return to zero input difference to see where those currents come from.','end','delta'],
+      ['现在两只管的发射结电压相等。忽略基极电流，两管平分两毫安的尾流，各得一毫安。集电极电位也相同。','Both base-emitter voltages are equal. Neglecting base currents, the pair splits two milliamps evenly. Each gets one milliamp and the collector voltages match.','start','i1'],
+      ['把电压差推到一半。看原点附近那段橙色切线，斜率是四十毫西门子。用它估算会得到零点五毫安，实际曲线已稍低一些。','Go halfway. The orange tangent at zero has a slope of forty millisiemens. It predicts half a milliamp at this input. The actual curve already falls slightly below it.','half','slope'],
+      ['发射结电压相差一个热电压时，按指数关系，左管电流是右管的约二点七一八倍。把两毫安按这个比例分开，就能算出两边各是多少。','At the given input the junction voltages differ by one thermal voltage. The exponential law gives a left-to-right current ratio of about 2.718. Divide two milliamps in that ratio to find both currents.','end','ratio'],
+      ['左管多拿的电流就是右管让出的部分。左边电阻压降更大，所以左集电极电位更低。','The extra current on the left comes out of the right branch. The larger drop across the left resistor lowers the left collector voltage.','end','polarity'],
+      ['调换两个基极的高低。谁多谁少也随之调换。总电流不变，电流差只变了符号。','Reverse the input difference. The branches exchange roles. The total stays fixed and only the sign of the current difference changes.','end','delta',{vd:-25}],
+      ['把输入差改为正一百毫伏。沿切线外推会得到四毫安，超过了整股尾流。实际的差值只有约一点九二八毫安。','Set the difference to positive one hundred millivolts. The tangent predicts four milliamps, more than the entire tail current. The actual difference is only about 1.928 milliamps.','end','delta',{vd:100}],
+      ['只把尾流减半。两支路的比例由输入电压差和热电压决定，比例没有改变，电流差也跟着减半。','Halve only the tail current. The input difference and thermal voltage still set the same current ratio, so the current difference halves too.','end','delta',{it:1}],
+    ],
+  },
 }

@@ -19,13 +19,28 @@ function excess(v:number,rf:number,limit:number,rin:number){
   return Number(String(diff)+'e'+e)
 }
 
+// A decimal knee such as 0.1 × 3 belongs on the same tick as a typed 0.3.
+// Only accept a shorter decimal when both products agree exactly.
+function kneeOf(p:Params){
+  if(!p.limit)return 0
+  const raw=p.limit*p.rin!/p.rf!
+  for(const digits of [15,16]){
+    const v=Number(raw.toPrecision(digits))
+    if(excess(v,p.rf!,p.limit,p.rin!)===0)return v
+  }
+  return raw
+}
+
 /** Static sweep. No current enters either op-amp terminal. In overload KCL
  * still holds at the summing node, while V− = V+ no longer holds. */
 export function inverter(p:Params,t:number){
   const rin=p.rin!,rf=p.rf!,limit=p.limit??0,end=p.vin!
-  const gain=-rf/rin,knee=limit?limit*rin/rf:null
+  const gain=-rf/rin,knee=limit?kneeOf(p):null
   const target=limit?excess(Math.abs(end),rf,limit,rin):-1
-  const stopAt=target===0?sweep:target>0?sweep*(knee!/Math.abs(end)):null
+  // A strict overdrive can round the crossing up to the final sample.
+  // Separate those two instants by at least one representable playback step.
+  const beforeEnd=sweep-4*Number.EPSILON
+  const stopAt=target===0?sweep:target>0?Math.min(beforeEnd,sweep*(knee!/Math.abs(end))):null
   const u=clamp(t,0,sweep)
   const edge=stopAt!==null&&u===stopAt,clipped=stopAt!==null&&u>stopAt
   const vin=edge&&u!==sweep?Math.sign(end)*knee!:end*(u/sweep)||0
@@ -65,11 +80,11 @@ export function invScale(p:Params){
 }
 export const invamp=lab({
   title:['反相比例放大器','Inverting amplifier'],
-  cue:/(?:^|[^非])反相(?:(?:输入|比例|运算|比例运算)?(?:运放|放大|运算器)|比例(?:运算)?电路)|(?:运放|运算放大器).{0,8}(?:反相接法|反相比例|反相增益)|(?:^|[^a-z-])(?<!non )inverting (?:amplifier|op[ -]?amp|gain stage)|op[ -]?amp.{0,12}inverting (?:stage|gain)/i,
+  cue:/^(?![\s\S]*(?:非\s*反相|non[\s‑–-]*inverting))[\s\S]*(?:反相(?:(?:输入|比例|运算|比例运算)?(?:运放|放大|运算器)|比例(?:运算)?电路)|(?:运放|运算放大器).{0,8}(?:反相接法|反相比例|反相增益)|\binverting (?:amplifier|op[ -]?amp|gain stage)|op[ -]?amp.{0,12}\binverting (?:stage|gain))/i,
   why:['反相端接近零伏，电流流向哪里？','Where does the current go at virtual ground?'],
   controls:[
     {...domain(ctl('vin','输入终值','Final input',-5,5,1,.1,'V'),-100,100),
-      crossing:p=>p.limit?Math.sign(p.vin!||1)*p.limit*p.rin!/p.rf!:0},
+      crossing:p=>p.limit?Math.sign(p.vin!||1)*kneeOf(p):0},
     domain(ctl('rin','输入电阻 Rin','Input resistor Rin',.1,40,10,.5,'kΩ'),.001,1000),
     domain(ctl('rf','反馈电阻 Rf','Feedback resistor Rf',.1,100,30,.5,'kΩ'),.001,1000),
     domain(ctl('limit','对称限幅，0 不限','Output limit ±, 0 if none',0,15,0,.5,'V'),0,100),
@@ -95,7 +110,7 @@ export const invamp=lab({
     read:(p,t)=>inverter(p,t).output,explain:describe},
   given,note:describe,feedback:describe,
   hint:['横拖曲线上的点改变输入，或拖电阻改阻值。设一个输出限值，观察反相端从何时开始离开零伏。','Slide the point along the input axis or drag either resistor. Set a limit and watch where the − input leaves zero.'],
-  caption:['蓝点是输入，绿色表示线性，橙色表示限幅。曲线横轴是输入电压。','Blue marks the input. Green is linear, orange is clipped. The horizontal axis is input voltage.'],
+  caption:['横轴为输入电压。橙色标限幅。电流以从输入流向输出为正。','Horizontal axis is input voltage. Orange marks clipping. Positive current flows from input toward output.'],
   assume:['同相端接地，理想运放输入电流为零，开环增益无限大。可设对称输出硬限幅，填 0 表示理想无限幅。静态扫描，不计带宽、共模与驱动电流限制。','Grounded + input. Infinite open-loop gain, no input current. Optional symmetric hard limit, 0 for unlimited swing. Static sweep ignoring bandwidth, common-mode and drive limits.'],
   math:[tex`G=-\frac{R_f}{R_{in}},\quad u_o=G u_i\ (\text{linear})`,
     tex`\frac{u_i-u_-}{R_{in}}=\frac{u_- - u_o}{R_f}`],

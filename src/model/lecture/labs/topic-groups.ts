@@ -26,7 +26,7 @@ export const branches = {
     structures: 'simplebeam',
     signals: 'aliaspair tonefilter',
     drives: 'commutator inductionrun syncrotor stepdrive sixstep vectorfoc',
-    devices: 'doping pnfield mostube bjtload logiccmos bjtguide ceequiv emfollower',
+    devices: 'doping pnfield mostube bjtload logiccmos bjtguide ceequiv emfollower diffpair',
     foundry: 'lithography chipvia wirelag clockslack',
     electrical: 'slipmotor threephase neutralwire rotatingfield',
     electronics: 'opamp diodeload cmosgate rcswitch acphasor netfold nodewalk sourceport cescope rectcap halfrect invamp signalguide kmap gatehazard shiftchain ripplecount',

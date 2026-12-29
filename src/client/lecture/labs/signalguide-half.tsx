@@ -12,10 +12,11 @@ export function HalfRect(props:SceneProps){
   const rail=Math.max(b.vp,counterpart?.vp??0),edit=!m&&!(props.paired&&!props.trying)
   const stamp=a.ms!==null?'t = '+val(a.ms)+' ms':'θ = '+val(a.phase)+'°'
   const top=compact?23:50,cx=compact?200:159
-  const info=hide?(zh?'理想正弦源':'Sine source'):diodeState(a,zh)
+  const info=diodeState(a,zh)
   const color=hide?navy:a.live?teal:a.edge?warm:muted
   const width=compact?194:150
-  const detail=a.current===null?'uD = '+volts(a.vd):'i = '+val(a.current)+' mA'
+  const readD=props.focus==='vd'||(a.current===null&&props.focus!=='current')
+  const detail=readD?'uD = '+volts(a.vd):a.current===null?(zh?'未给负载 R':'R unknown'):'i = '+val(a.current)+' mA'
   const source='Vp = '+volts(b.vp)+(b.hz?' · '+val(b.hz)+' Hz':'')
   const compare=zh?'在正峰的竖线上标输出':'Mark Vo on the positive crest line'
   return <g>
@@ -27,7 +28,7 @@ export function HalfRect(props:SceneProps){
     {hide?<Txt x={cx} y={compact?209:247} w={width*2-6} text={zh?'取电阻上端电位减下端电位':'Measure top minus bottom across R'} c={navy} size={16}/>:
       <g data-answer="">
         <Txt x={cx-width/2} y={compact?209:245} w={width-8} text={info} c={color} bold size={17} id="state"/>
-        <Txt x={cx+width/2} y={compact?209:245} w={width-8} text={detail} size={17} c={navy} id={a.current===null?'vd':'current'}/>
+        <Txt x={cx+width/2} y={compact?209:245} w={width-8} text={detail} size={17} c={navy} id={readD?'vd':'current'}/>
       </g>}
     <Scope box={box} compact={!!compact} zh={zh} kind="half" fit={b} at={time} rail={rail} canDrag={edit}/>
     {hide?<Txt x={box.w/2} y={box.h-10} w={box.w-18} c={blue} bold text={m?.choice?'Vo = ?':compare} size={17}/>:

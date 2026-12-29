@@ -20,8 +20,8 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   const m=useMark(),hide=waitingForMark(m)
   const rectifier=kind==='half'||kind==='bridge'
   const left=compact?89:404,right=compact?378:617
-  const y1=compact?(rectifier?260:257):(rectifier?100:96),y2=compact?(rectifier?343:318):(rectifier?218:199)
-  const amp=compact?(rectifier?36:25):(rectifier?57:40)
+  const y1=compact?(rectifier?261:257):(rectifier?94:96),y2=compact?(rectifier?342:318):(rectifier?226:199)
+  const amp=compact?(rectifier?32:25):(rectifier?50:40)
   const axis=axes({...box,left,right,top:y2-amp,bottom:y2},0,6,0,rail)
   const {X,Y}=axis,Yi=(v:number)=>Y(v)+y1-y2
   const knots=[0,1.5,3,4.5,6,...(b?[b.on,b.off]:[])]
@@ -34,6 +34,7 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   const ix=compact?41:360,wide=compact?76:78
   const bar=rectifier?y2:y2+amp,low=bar+(compact?21:25)
   const floor=y1-amp-5,drop=b?.drop??0
+  const moveLabel=now.x>right-18&&Math.abs(now.a-Yi(drop))<16
   const wt=compact?5:6
   const begin=b?.on??0,end=b?.off??(kind==='half'?3:6)
   const title=zh?'横拖游标，两条曲线同时读数':'Drag to read both signals together'
@@ -62,7 +63,7 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
       <Guide x={left} u={right} y={Y(rail)} v={Y(rail)} color={faint} width={1}/>
       {!hide&&drop<=rail&&<g {...spot('drop',zh?'导通门槛':'Forward threshold')}>
         <path d={`M${left} ${Yi(drop)}H${right}`} stroke={warm} strokeWidth={1.8} strokeDasharray="6 4"/>
-        <Txt x={right+11} y={Yi(drop)+5} text="γ" c={warm} w={15} size={16}/>
+        <Txt x={right+(moveLabel?-26:11)} y={Yi(drop)+(moveLabel?-5:5)} text="γ" c={warm} w={15} size={16}/>
       </g>}
     </>}
     <polyline points={src} fill="none" stroke={blue} strokeWidth={3.1} strokeLinejoin="round"
@@ -95,7 +96,7 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
       </g>
     </>}
     {b&&m&&<g>
-      <Txt x={left-3} y={Y(rail)-5} text={volts(rail)} w={80} c={muted} size={14} align="start"/>
+      <Txt x={left-4} y={Y(rail)+4} text={volts(rail)} w={wide} c={muted} size={14} align="end"/>
       <Prediction axis={axis} x={X(1.5)} value={b.peak}/>
     </g>}
   </g>

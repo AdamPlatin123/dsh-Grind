@@ -42,6 +42,10 @@ export class Conditions {
   }
 
   number(key: string, unit: Unit, q: Quantity, symmetric = false): number | undefined {
+    if (/(?:默认(?:值|参数)?|随便取|任意填|选项\s*[A-D]|\b(?:default|preset|option [a-d])\b)[^,;。\n]{0,24}$/i.test(q.left)) {
+      this.fail(`不能用默认值或选项代替题设 ${key}`, `A default or answer option cannot establish ${key}`)
+      return
+    }
     if (q.ambiguous || q.symmetric !== symmetric) {
       this.fail(`${key} 没有唯一值`, `No unique value for ${key}`)
       return

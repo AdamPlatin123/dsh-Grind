@@ -31,7 +31,8 @@ export function Feedback({small,zh,a,edit}:{small:boolean;zh:boolean;a:State;edi
   const output='uₒ'+trend(dy),input=zh?'uᵢ 固定':'uᵢ fixed'
   const response=zh?'纠偏':'Correction',post=zh?'输出扰动':'Disturbance'
   const l=small?18:30,end=w-l
-  const dY=small?64:55
+  const dY=small?64:55,slider=clamp(guideTime(a.at),1,5),pitch=small?9:6
+  const handleY=dY+13+(slider-1)*pitch
   return <g data-wiring="subtractive-feedback">
     <g {...spot('input',zh?'固定输入':'Fixed input')}>
       <Txt x={(l+sum)/2-3} y={y-25} w={sum-12} text={input} c={blue} size={16} bold/>
@@ -58,11 +59,11 @@ export function Feedback({small,zh,a,edit}:{small:boolean;zh:boolean;a:State;edi
       <Wire d={`M${add-7} ${y}h14m-7 -7v14`} tone={warm}/>
       <Arrow x1={add} y1={dY+6} x2={add} y2={y-r} color={warm} width={2.7}/>
       <Txt x={add} y={dY-6} text={post+trend(dy)} c={warm} size={17} bold w={small?150:178}/>
-      <Pin x={add} y={dY+13} id="nudge" word={a.state} color={warm} r={6}/>
+      <Pin x={add} y={handleY} id="nudge" word={a.state} color={warm} r={6}/>
       {edit&&<>
-        <Grip x={add} y={dY+13} vertical c={warm}/>
-        <Drag cx={add} cy={dY+13} r={24} control="time" fixed label={zh?'上下拖动输出扰动':'Drag output disturbance up or down'}
-          value={(_,py)=>clamp(guideTime(a.at)+(py-dY-13)/11,1,5)}/>
+        <Grip x={add} y={handleY} vertical c={warm}/>
+        <Drag cx={add} cy={handleY} r={24} control="time" fixed label={zh?'上下拖动输出扰动':'Drag output disturbance up or down'}
+          value={(_,py)=>clamp(slider+(py-handleY)/pitch,1,5)}/>
       </>}
       <Arrow x1={add+r} y1={y} x2={end} y2={y} color={warm} width={2.7}/>
       <Txt x={split+11} y={y-18} text={output} w={small?70:90} c={warm} size={19} bold id="output"/>

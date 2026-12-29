@@ -5,7 +5,7 @@ const ideal = /(?<!非)理想(?:的)?(?:二极管|管)|(?:二极管|管)(?:看�
 
 export function diodeLoad(c: Conditions) {
   c.reject(ideal, '本实验采用肖克利模型', 'This experiment uses the Shockley model')
-  c.reject(/反向偏置|反接|稳压管|发光二极管|恒(?:定)?压降|固定压降|(?:正向)?压降(?:取|固定为)|\b(?:led|zener|reverse.biased|constant drop|fixed drop)\b/i,
+  c.reject(/反向偏置|反接|稳压管|发光二极管|恒(?:定)?压降|固定压降|(?:设|令|已知)(?:二极管)?(?:的)?(?:导通|正向)?压降(?:为|是)|(?:正向)?压降(?:取|固定为)|\b(?:led|zener|reverse.biased|constant drop|fixed drop)\b/i,
     '只支持正向串联电阻的肖克利模型', 'Requires a forward Shockley diode with a series resistor')
   for (const q of c.facts) {
     if (/^(?:[vu]s|vcc|vdd)$/.test(q.symbol) || /(?:电源(?:电压|终值)?|直流源|\bsupply(?: voltage)?)$/i.test(q.label) ||
@@ -78,7 +78,12 @@ function drop(q: Quantity, half: boolean) {
 
 function sine(c: Conditions) {
   const formula = /\b[uv](?:i|s|in)(?:\(t\))?\s*=\s*([.\d]+)\s*(m?[vV]|毫?伏)?\s*[×·*]?\s*sin\s*\(([^()\n]+)\)\s*(m?[vV]|毫?伏)?/gi
-  for (const [, n, unit1, phase, unit2] of c.text.matchAll(formula)) {
+  for (const match of c.text.matchAll(formula)) {
+    const [, n, unit1, phase, unit2] = match
+    if (/^\s*[+*/×·-]/.test(c.text.slice(match.index + match[0].length))) {
+      c.fail('只支持无直流偏移的正弦源', 'Requires a sinusoid without DC offset')
+      continue
+    }
     const first = new Conditions(n! + (unit1 ?? unit2 ?? '')).facts[0]
     if (first) c.take('vp', 'V', first)
     const arg = phase!.replace(/[\s×*·]/g, '')

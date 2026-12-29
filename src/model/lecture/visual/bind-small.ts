@@ -20,32 +20,37 @@ function emitter(q: Quantity) {
 }
 
 function equivalent(q: Quantity, follower: boolean) {
+  const symbol = follower ? /(?:\bre\s*(?:∥|\/\/)\s*rl|\brl\s*(?:∥|\/\/)\s*re|\bre(?:['′]|,?eff|,?ac))$/i
+    : /(?:\brc\s*(?:∥|\/\/)\s*rl|\brl\s*(?:∥|\/\/)\s*rc|\brc(?:['′]|,?eff|,?ac))$/i
+  if (symbol.test(q.label)) return true
+  const clause = q.label.split(/[,;。]/).at(-1)!
   const leg = follower ? /(?:\bre\b|射极|\bemitter)/i : /(?:\brc\b|集电极|\bcollector)/i
-  return follower ? /(?:re\s*(?:∥|\/\/)\s*rl|rl\s*(?:∥|\/\/)\s*re|re['′]|re,?eff|re,?ac)$/i.test(q.label) ||
-    (leg.test(q.label) && /(?:等效|有效|\beffective\b|\bparallel\b)/i.test(q.label.slice(-28)))
-    : /(?:rc\s*(?:∥|\/\/)\s*rl|rl\s*(?:∥|\/\/)\s*rc|rc['′]|rc,?eff|rc,?ac)$/i.test(q.label) ||
-      (leg.test(q.label) && /(?:等效|有效|\beffective\b|\bparallel\b)/i.test(q.label.slice(-28)))
+  if (!leg.test(clause) || !/(?:\br[ec]|电阻|负载|load|resistance)$/i.test(clause)) return false
+  return /(?:等效|有效|\beffective\b|\bparallel\b)/i.test(clause) ||
+    /^\((?:交流等效|effective AC load)\)/i.test(q.right)
 }
 
 function effects(c: Conditions) {
-  c.reject(/\bpnp\b|\bmosfet\b|场效应管|阈值电压|高频等效|考虑(?:厄利|Early)|\b(?:mosfet|threshold voltage|high.frequency model)\b/i,
+  c.reject(/\bpnp\b|\bmosfet\b|场效应管|阈值电压|高频等效|(?:处于|工作在|进入)(?:饱和|截止)(?:区|状态)|(?<!不|未)考虑(?:厄利|Early)|\b(?:threshold voltage|high.frequency model)\b/i,
     '此模型采用低频 NPN 近似', 'Requires the low-frequency NPN model')
 }
 
 export function smallSignal(c: Conditions, follower: boolean) {
   effects(c)
-  c.reject(follower ? /共射(?:级|极|放大|小信号)|common.emitter\b/i : /射极跟随|共集(?:级|极|放大|小信号)|emitter follower|common.collector\b/i,
+  c.reject(follower ? /共射|common.emitter\b/i : /射极跟随|共集|emitter follower|common.collector\b/i,
     '小信号接法不匹配', 'Different small-signal topology')
   const key = follower ? 're' : 'rc'
   const bypass = /(?:发)?射极(?:电阻)?(?:已|完全)?(?:旁路|交流接地)|\bre\s*(?:已|完全)?旁路|(?:bypassed emitter|emitter at ac ground)/i.test(c.text)
-  const parallel = /∥|\/\/|并联|in parallel|parallel (?:load|combination)/i.test(c.text)
+  const parallel = /r[ce]\s*(?:∥|\/\/)\s*rl|rl\s*(?:∥|\/\/)\s*r[ce]|(?<!不|未)并联(?!电容|电感)|in parallel|parallel (?:load|combination)/i.test(c.text)
+  if (!follower) c.reject(/(?:未|不)旁路|unbypassed|emitter degeneration/i,
+    '共射模型要求发射极交流接地', 'Requires an AC-grounded emitter')
   for (const q of c.facts) {
     if (thermal(q)) c.take('vt', 'mV', q)
     else if (gain(q)) c.take('beta', '', q)
     else if (collectorCurrent(q)) c.take('ic', 'mA', q)
     else if (equivalent(q, follower)) c.take(key, 'kΩ', q)
-    else if (q.symbol === 'rl' || /(?:外接负载(?:电阻)?|负载电阻|\bload resist(?:or|ance))$/i.test(q.label)) c.take('rl', 'kΩ', q)
     else if (follower ? emitter(q) : collector(q)) c.take('resistor', 'kΩ', q)
+    else if (q.symbol === 'rl' || /(?:外接负载(?:电阻)?|负载电阻|\bload resist(?:or|ance))$/i.test(q.label)) c.take('rl', 'kΩ', q)
     else if (!follower && emitter(q) && !bypass) c.fixed('RE', 'kΩ', q, 0)
     else if (/^(?:ro|r0|rs|rsource|va)$/.test(q.symbol)) {
       c.fail('信号源内阻或晶体管输出电阻未建模', 'Source resistance and finite transistor output resistance are not modelled')
@@ -58,8 +63,10 @@ export function smallSignal(c: Conditions, follower: boolean) {
     if (load === undefined) {
       if (/\brl\b/i.test(c.text) && c.value(key) === undefined) c.incomplete(key)
       else c.add(key, r)
-    } else if (parallel) c.add(key, (r * load) / (r + load))
-    else c.incomplete(key)
+    } else if (parallel) {
+      const eff = r * load / (r + load), given = c.value(key)
+      if (given === undefined || Math.abs(eff - given) > 8 * Number.EPSILON * given) c.add(key, eff)
+    } else c.incomplete(key)
   }
   return c.finish({ ic: [.01, 10], beta: [20, 500], vt: [15, 40], [key]: [.05, 100] })
 }
@@ -74,6 +81,8 @@ export function differential(c: Conditions) {
   effects(c)
   c.reject(/不匹配|失配|非对称差分|射极(?:负反馈|退化)|\b(?:mismatch|unmatched|degeneration)\b/i,
     '只适用匹配差分对和理想尾电流', 'Needs a matched pair with ideal tail current')
+  c.reject(/\b[uv](?:d|id|diff)\s*=\s*[uv](?:b|i)2\s*-\s*[uv](?:b|i)1/i,
+    '模型以第一端减第二端为差模电压', 'The differential input is defined as base 1 minus base 2')
   for (const q of c.facts) {
     if (thermal(q)) c.take('vt', 'mV', q)
     else if (tail(q)) c.take('it', 'mA', q)

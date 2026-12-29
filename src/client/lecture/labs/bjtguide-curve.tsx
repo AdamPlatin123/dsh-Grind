@@ -1,5 +1,5 @@
 import {digits} from '../../../model/lecture/physics/controls.js'
-import {Drag,Guide,Pin,Tag,blue,faint,muted,spot,teal,useMark,waitingForMark,type SceneProps} from './paper.js'
+import {Drag,Guide,Pin,Tag,blue,faint,muted,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Label} from './step-paper.js'
 import {Prediction,Wire,axes,layout,navy} from './devices-paper.js'
 
@@ -8,10 +8,11 @@ type CurveProps={
   scene:SceneProps; x0:number;x1:number;y0:number;y1:number
   variable:string;input:string;output:string;relation:string
   probe:number;target:number;value:number;read:(x:number)=>number
+  tangent?:{x:number;y:number;word:string}
 }
 
 // 同一坐标系安放预测、给定条件以及揭晓后的点。讲解时刻展开的瞬时点与目标位置分开。
-export function Response({scene,x0,x1,y0,y1,variable,input,output,relation,probe,target,value,read}:CurveProps){
+export function Response({scene,x0,x1,y0,y1,variable,input,output,relation,probe,target,value,read,tangent}:CurveProps){
   const mark=useMark(),hide=waitingForMark(mark),narrow=scene.compact
   const lo=mark?.axis.min??y0,hi=mark?.axis.max??y1
   const ticks=[lo,lo<0&&hi>0?0:(lo+hi)/2,hi]
@@ -34,6 +35,9 @@ export function Response({scene,x0,x1,y0,y1,variable,input,output,relation,probe
     <Label x={(l+r)/2} y={b+27} width={r-l-54} size={17} strong text={input} id="input" tone={blue}/>
     <Guide x={x} u={x} y={u} v={b} color={blue}/>
     {!hide&&<g data-result="">
+      {tangent&&<g {...spot('tangent',tangent.word)}>
+        <Guide x={X(-tangent.x)} u={X(tangent.x)} y={Y(-tangent.y)} v={Y(tangent.y)} color={warm} width={2.4}/>
+      </g>}
       <polyline points={xs.map(n=>[X(n),Y(read(n))].join(',')).join(' ')} fill="none" strokeWidth={3.4} stroke={teal} {...spot('response',relation)}/>
       <Guide x={l} u={x} y={y} v={y} color={teal}/>
       <Pin x={x} y={y} r={6.9} word={input+' · '+output} id="operating" color={teal}/>

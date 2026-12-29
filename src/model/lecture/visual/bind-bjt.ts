@@ -32,12 +32,12 @@ function base(q: Quantity) {
 
 function bias(q: Quantity) {
   return /^(?:ib0|ibq|ibdc|ibias|bias)$/.test(q.symbol) ||
-    /(?:偏置(?:电流)?|静态基极电流|\bbase bias(?: current)?)$/i.test(q.label) ||
+    /(?:偏置(?:电流)?|静态基极电流|(?:偏置|静态|直流|dc) *(?:ib|基极电流)|\bbase bias(?: current)?)$/i.test(q.label) ||
     /^(?:的?(?:基极)?偏置|base bias\b)/i.test(q.right)
 }
 
 function amplitude(q: Quantity) {
-  return /^(?:ibm|ibp|ibamp|amp)$/.test(q.symbol) ||
+  return /^(?:ibm|ibp|ibamp|amp)$/.test(q.symbol) || /\\hat *ib$/i.test(q.label) ||
     /(?:幅值|振幅|交流(?:峰值|分量)|\b(?:sine )?amplitude)$/i.test(q.label) ||
     /^(?:的?(?:正弦)?幅值|(?:sine )?amplitude\b)/i.test(q.right)
 }
@@ -88,7 +88,9 @@ export function grounded(c: Conditions, scope: boolean) {
     else if (scope && amplitude(q) && !/(?:集电极|输出|collector|output)/i.test(q.label.slice(-12))) c.take('amp', 'μA', q)
     else if (base(q) && !/(?:峰值|瞬时|peak|instantaneous)/i.test(q.label.slice(-12))) {
       if (sine && q.right.startsWith('+')) continue
-      if (!scope || !/\bib\s*\(t\)/i.test(q.label)) c.take(scope ? 'bias' : 'ib', 'μA', q)
+      // An instantaneous or crest IB in an explanation is not the DC bias.
+      if (!scope) c.take('ib', 'μA', q)
+      else if (/^,?\s*(?:叠加|上叠加|dc bias)/i.test(q.right)) c.take('bias', 'μA', q)
     }
   }
   return scope

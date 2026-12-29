@@ -48,7 +48,7 @@ export function Sweep({x,y,left,right,label,end=6}:{x:number;y:number;left:numbe
 }
 
 export type PairInk={left:string;right:string;arrow1:number;arrow2:number;hide?:boolean}
-export function PairCircuit({zh,ink}:{zh:boolean;ink:PairInk}){
+export function PairCircuit({zh,ink,tail}:{zh:boolean;ink:PairInk;tail?:string}){
   const {left,right,arrow1,arrow2,hide}=ink
   return <g>
     <Wire d="M120 26H280M200 26V20"/>
@@ -76,8 +76,8 @@ export function PairCircuit({zh,ink}:{zh:boolean;ink:PairInk}){
       </g>
     })}
     <Junction x={200} y={166}/><Wire d="M200 166V222m-12 0h24"/>
-    <Source x={200} y={194} word={zh?'恒定尾电流':'Fixed tail current'} id="tail" tone={navy} small/>
-    <Tag x={240} y={200} size={18} strong color={navy}>IT</Tag>
+    <Source x={200} y={194} word={tail??(zh?'恒定尾电流':'Fixed tail current')} id="tail" tone={navy} small/>
+    {tail?<Label x={314} y={200} size={18} width={164} strong tone={navy} text={tail} id="it"/>:<Tag x={240} y={200} size={18} strong color={navy}>IT</Tag>}
     <Tag x={200} y={242} size={16} color={navy}>−VEE</Tag>
   </g>
 }

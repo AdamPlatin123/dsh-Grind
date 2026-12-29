@@ -80,8 +80,8 @@ export function amplifier(c: Conditions, invert: boolean) {
     }
   }
   if (invert) {
-    const constrained = /限幅|输出(?:限于|范围|摆幅|限值)|饱和电压|\b(?:output (?:limits?|range)|limited to|saturation voltage|clips? at)\b/i
-    if (constrained.test(c.text) && !/(?:不设限幅|忽略限幅|无限幅|no output limit)/i.test(c.text) && c.value('limit') === undefined) {
+    const constrained = /(?:电源|供电|限幅)|\b(?:vcc|vdd|supplies|supply|power rails?)\b|输出(?:限于|范围|摆幅|限值)|饱和电压|\b(?:output (?:limits?|range)|limited to|saturation voltage|clips? at)\b/i
+    if (constrained.test(c.text) && !/(?:不设限幅|忽略限幅|无限幅|理想线性|no output limit|ideal linear)/i.test(c.text) && c.value('limit') === undefined) {
       c.incomplete('limit')
     }
     c.convention('limit', 0)

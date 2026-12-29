@@ -155,3 +155,22 @@ it('normalises SI prefixes without silently ignoring an incompatible unit', () =
     expect(bindVisual('bjtload', 'U_CC=7 V, I_B=25 µA, β=122, RC=' + suffix).status, suffix).toBe('conflict')
   }
 })
+
+it('respects the AC references of both bilingual BJT examples, including a precomputed load', () => {
+  const p = { ic: 1, beta: 100, vt: 25 }
+  for (const [model, lead, en, resistor] of [
+    ['ceequiv', '共射 NPN 在放大区，发射极交流接地。', 'Active NPN, emitter at AC ground.', 'RC'],
+    ['emfollower', '共集 NPN 在放大区，集电极交流接地。', 'Active NPN, collector at AC ground.', 'RE'],
+  ] as const) {
+    const expected = { ...p, [resistor.toLowerCase()]: 2 }
+    ready(model, lead + `IC = 1 mA，β = 100，VT = 25 mV，交流负载 ${resistor} = 2 kΩ。忽略 ro 和结电容。`, expected)
+    ready(model, en + ` IC = 1 mA, β = 100, VT = 25 mV, AC load ${resistor} = 2 kΩ. Ignore ro and junction capacitances.`, expected)
+    ready(model, en + ` IC = 1 mA, β = 100, VT = 25 mV, ${resistor} = 2 kΩ (effective AC load).`, expected)
+  }
+  const stage = 'ICQ=1mA, β=100, VT=25mV, '
+  ready('ceequiv', stage + 'RC=3 kΩ, RL=6 kΩ, RC∥RL=2 kΩ', { ...p, rc: 2 })
+  expect(bindVisual('ceequiv', stage + 'RC=3 kΩ, RL=6 kΩ, RC∥RL=3 kΩ').status).toBe('conflict')
+  expect(bindVisual('ceequiv', stage + 'RC=3 kΩ，发射极电阻未旁路。').status).toBe('conflict')
+  expect(bindVisual('cescope', 'VCC=6V, RC=2kΩ, β=100, 幅值 20 µA。正峰时 IB=40μA').status).toBe('partial')
+  expect(bindVisual('diffpair', 'IT=2 mA, VT=25 mV, vd=vB2−vB1=25 mV').status).toBe('conflict')
+})

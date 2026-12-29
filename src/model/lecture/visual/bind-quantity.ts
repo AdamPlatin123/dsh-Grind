@@ -15,7 +15,7 @@ export function normalise(text: string): string {
     .replace(/\^?\\circ\b/g, '°').replace(/(?<=\d)\s*[×x*·]\s*10\s*\^\s*([+-]?\d+)/g, 'e$1')
     .replace(/(?<![\d.])10\s*\^\s*([+-]?\d+)/g, '1e$1')
     .replace(/(\d *[mμu]?[Vv])(?=rms\b|pp\b|p-p\b)/gi, '$1 ')
-    .replace(/(?<=\d),(?=\d{3}(?:[.,]|\s*(?:Ω|[kK]Ω|[mnμup]?[AVF]|[kM]?Hz|kg|[cm]?m|g)\b))/g, '')
+    .replace(/(?<=\d),(?=\d{3}(?:[.,]\d| *(?:[kK]?Ω|[mnμup]?[AVF]|[kM]?Hz|kg|N\/m|[cm]?m|g)(?![a-zA-Z])))/g, '')
     .replace(/[^\S\n]+/g, ' ')
 }
 
@@ -82,10 +82,10 @@ export class Quantity {
   ) {
     this.label = left.replace(join, '').trimEnd()
     const id = this.label.match(name)?.at(-1)
-    const prefix = id ? this.label.slice(0, -id.length).trimEnd() : ''
+    const prefix = id ? this.label.slice(0, -id.length) : ''
     // The last symbol of a calculation isn't a new assignment (IC=β IB=…).
-    this.symbol = id && this.label.endsWith(id) &&
-      !/(?:[+*×÷/∥·=^Δ-]|β|\b(?:i[cb]|r[cf]|gm))$/i.test(prefix) ? id.toLowerCase() : ''
+    this.symbol = id && this.label.endsWith(id) && !/\d$/.test(prefix) &&
+      !/(?:[+*×÷/∥·=^Δ-]|β|\b(?:i[cb]|r[cf]|gm))$/i.test(prefix.trimEnd()) ? id.toLowerCase() : ''
   }
 
   get symmetric(): boolean { return this.digits.startsWith('±') }
@@ -98,6 +98,7 @@ export class Quantity {
       const [unit, [dim]] = readUnit(next[1]!)
       if (dim === this.dimension && /^(?:$|[\s.,;。?!、，)]|可选|任选|分别)/.test(next[1]!.slice(unit.length).trim())) return true
     }
+    if (/^,?\s*(?:改为|改用|换成|调到|改成|改到|changed? to|switch to)\s*[+-]?\d/i.test(this.right)) return true
     return /^(?:[*/^×÷∥·±~…]|[+–—-]\s*[\da-zA-Z(]|到|至|以上|以下|左右|以内|以外|(?:或|\bor\b|\bto\b)\s*[-+±]?\d)/i.test(this.right)
   }
 

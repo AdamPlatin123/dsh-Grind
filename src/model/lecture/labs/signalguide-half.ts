@@ -18,14 +18,16 @@ export function sine(t:number){
 export function halfCycle(p:Params){
   const vp=p.vp!,drop=p.drop!,rl=p.rl??0,hz=p.hz??0
   const peak=Math.max(0,vp-drop),run=Math.sqrt(peak*(vp+drop))
-  const h=Math.atan2(run,drop),on=3*Math.atan2(drop,run)/pi,off=3-on
+  const h=Math.atan2(run,drop)
+  // sin(π/6) = 1/2. Keep this common exact classroom frame at 0.5.
+  const on=vp===2*drop ? .5 : 3*Math.atan2(drop,run)/pi,off=3-on
   const q=h*h,c=Math.cos(h),s=Math.sin(h)
   const m=h<.1?h*q*(1/3+q*(-1/30+q*(1/840+q*(-1/45360+q/3991680)))):s-h*c
   const ms=h<.1?h*q*q*(4/15+q*(-16/315+q*(4/945-q*32/155925))):h*(1+2*c*c)-3*s*c
   const avg=drop===0?vp/pi:vp*m/pi,rms=drop===0?vp/2:vp*Math.sqrt(ms/(2*pi))
   function at(time:number){
     const t=clamp(time,0,cycle)
-    const edge=vp>=drop&&(t===on||t===off)
+    const edge=vp>=drop&&(t===on||t===off||(drop===0&&t===cycle))
     const live=peak>0&&t>on&&t<off
     const vin=edge?drop:vp*sine(t)
     // Difference of sines as a product keeps a positive opening just inside
@@ -60,7 +62,7 @@ function given(p:Params,zh:boolean){
 }
 export const halfrect=lab({
   title:['半波整流与导通角','Half-wave rectifier'],
-  cue:/半波整流|单管整流|半波.{0,8}(?:导通角|负载电压)|half[ -]?wave rectifi|single[ -]diode rectifi/i,
+  cue:/^(?![\s\S]*(?:(?:负向?|反向)半波整流|(?<!无|不带|未带|没有)电容滤波|(?<!不|未)(?:加|带|接)滤波|整流滤波|negative half[ -]?wave|\bfiltered\b|with (?:a |an )?(?:capacitor|filter)))[\s\S]*(?:半波整流|单管整流|半波.{0,8}(?:导通角|负载电压)|half[ -]?wave rectifi|single[ -]diode rectifi)/i,
   why:['半波整流时，整个正半周都有电流吗？','Does current flow for the whole positive half-cycle?'],
   controls:[
     {...domain(ctl('vp','正弦峰值','Sine peak',.1,20,6,.1,'V'),.001,400),crossing:p=>p.drop!},
@@ -79,7 +81,7 @@ export const halfrect=lab({
     return [a.v,a.vin,a.vd,diodeState(a,zh),a.current??(zh?'未给 R':'R unknown'),b.peak,b.avg,b.rms,b.angle,a.phase,
       a.ms??(zh?'未给频率':'f unknown')]
   },
-  inline:['v','vin','state','angle','avg','rms','time'],
+  inline:['v','vin','state','angle','avg','rms','current','vd'],
   marks:p=>{
     const b=halfCycle(p),changes=b.drop>0&&b.peak>0
     return [stop('start','正向过零','Rising zero',0),
@@ -89,7 +91,7 @@ export const halfrect=lab({
   },
   frame:(p,t)=>p.hz?`${fmt(1000*t/(6*p.hz),4)} ms`:`θ = ${fmt(60*t,2)}°`,
   forecast:{direct:true,at:'peak',label:'正峰处负载电压',en:'Load voltage at the positive peak',unit:'V',
-    scale:p=>({min:0,max:p.vp!,step:p.vp!/200,start:p.vp!/2}),read:(p,t)=>halfCycle(p).at(t).v,explain},
+    scale:p=>({min:0,max:p.vp!,step:p.vp!/200,start:0}),read:(p,t)=>halfCycle(p).at(t).v,explain},
   given,note:explain,feedback:explain,
   hint:['横拖两条波形共用的游标。上下拖二极管调门槛，试着让它恰好等于正峰。','Scrub both traces with one cursor. Drag the diode vertically until its threshold reaches the positive peak.'],
   caption:['两条波形共用相位和伏特刻度。橙色虚线标导通门槛，阴影标有电流的区间。','Common phase and voltage scales. The dashed line is the threshold. Shading marks nonzero current.'],
