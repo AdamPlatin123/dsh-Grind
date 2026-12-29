@@ -318,7 +318,7 @@ export class LecturePlayer {
     if (index === -1) { this.#live = this.#drawing = true; return }
     const text = this.#sentences[index]?.aloud
     if (text === undefined) { this.#speechDone = true; this.#live = true; return }
-    const next = (): void => { if (index + 1 < this.#sentences.length) { this.#say(index + 1); this.#emit() } else this.#speechDone = this.#live = true }
+    const next = (): void => { if (index + 1 < this.#sentences.length) { this.#say(index + 1) } else this.#speechDone = this.#live = true; this.#emit() }
     // 只剩个句号，就当这一句说完了：光念标点有的声音不出声，会被当成坏了
     if (from > 0 && !/[\p{L}\p{N}]/u.test(text.slice(from))) return next()
     /** 前面说过的算上，圈字的时机才对得上。 */
@@ -326,7 +326,7 @@ export class LecturePlayer {
     this.#from = from; this.#sentenceMs = before
     this.#voice.prepare?.(this.#coming(index))
     this.#stopVoice = this.#voice.speak(text, { rate: this.#rate, from,
-      onStart: () => { this.#live = true; this.#spoke = true; this.#sentenceMs = before },
+      onStart: () => { this.#live = true; this.#spoke = true; this.#sentenceMs = before; this.#emit() },
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
@@ -386,7 +386,7 @@ export class LecturePlayer {
     const next = this.#order[this.#shown]
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
-      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
+      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, speaking: (this.#phase === 'playing' || this.#phase === 'guessing') && this.#spoke && !this.#speechDone, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
       hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, onward: this.#onward(), pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
     }
   }

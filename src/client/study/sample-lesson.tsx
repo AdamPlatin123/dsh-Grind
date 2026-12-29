@@ -64,7 +64,7 @@ function Peek({ round, onEnd }: { readonly round: number; readonly onEnd: () => 
   return (
     <div className="dt2-peek" aria-hidden="true" onClick={openSample}>
       <div className="dt2-wb-root"><Board player={player} view={view} plain onReply={async () => {}} /></div>
-      <p className="dt2-peek-say"><TutorFace mood={over ? 'calm' : 'talk'} size={24} /><span><Line text={view.caption} /></span></p>
+      <p className="dt2-peek-say"><TutorFace mood={view.speaking ? 'talk' : 'calm'} size={24} /><span><Line text={view.caption} /></span></p>
     </div>
   )
 }
