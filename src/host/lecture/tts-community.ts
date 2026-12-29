@@ -229,38 +229,46 @@ export function buildCommunitySearchPrompt(input: {
   readonly character: string
   readonly locale: 'zh' | 'en'
   readonly version: GptSovitsVersion
+  readonly baseVersion?: GptSovitsVersion | undefined
   readonly configPath: string
   readonly communityDir: string
 }): string {
-  const { character, locale, version, configPath, communityDir } = input
+  const { character, locale, version, baseVersion, configPath, communityDir } = input
+  const fallbackBase = baseVersion && baseVersion !== 'auto' ? baseVersion : 'v2Pro'
   if (locale === 'en') {
+    const versionLine = version === 'auto'
+      ? `- Preferred GPT-SoVITS version: \`auto\` (pick the best balance of speed and quality for the current hardware and installed base \`${fallbackBase}\`; prefer \`v2Pro\`/\`v2\` on Apple Silicon or CPU, or \`v2Pro\`/\`v4\`/\`v5turbo\` on NVIDIA CUDA, and write the matched \`modelVersion\` into the voice entry)`
+      : `- Preferred GPT-SoVITS version: \`${version}\` (prioritize weights matching \`${version}\`; fall back to a compatible version such as \`v2Pro\`/\`v2\` or a clean 3–10s clip only if unavailable, and set \`modelVersion\` accordingly)`
     return [
       `Please help me find and import a GPT-SoVITS community voice for: "${character}".`,
       '',
       '## Target Setup',
-      `- Preferred GPT-SoVITS version: \`${version}\` (also accept compatible weights such as \`v2Pro\`/\`v2\` if \`${version}\` is unavailable, and clearly note the version found)`,
+      versionLine,
       `- Save downloaded voice files under: \`${communityDir}/<slug>/\``,
       `- Register the voice into plugin config: \`${configPath}\``,
       '',
       '## Steps',
       '1. Search **ModelScope (魔搭, prioritize first)**, **GitHub**, and **HuggingFace** (using `hf-mirror.com` if needed) for a public GPT-SoVITS voice pack for this character (weights `.ckpt` + `.pth` and/or clean 3–10s reference audio `.wav` + transcript).',
       '2. Download and extract into the community directory above. Verify the reference audio is valid and find its exact transcript (`promptText`) and language (`promptLang`).',
-      `3. Read \`${configPath}\` (preserving all existing \`gptsovits\` settings, existing \`voices\`, and \`openai\` endpoints) and append a new entry to \`gptsovits.voices\` with \`id\`, \`name\`, \`refAudio\` (absolute path), \`promptText\`, \`promptLang\`, \`textLang: "auto"\`, optional \`gptWeights\` / \`sovitsWeights\`, and \`source\`.`,
+      `3. Read \`${configPath}\` (preserving all existing \`gptsovits\` settings, existing \`voices\`, and \`openai\` endpoints) and append a new entry to \`gptsovits.voices\` with \`id\`, \`name\`, \`refAudio\` (absolute path), \`promptText\`, \`promptLang\`, \`textLang: "auto"\`, optional \`gptWeights\` / \`sovitsWeights\`, \`modelVersion\`, and \`source\`.`,
       '4. Report the source URL, model version, license/third-party notice, and local paths so I can click "Refresh" in DSH-Grind Voice Settings and sample it right away.',
     ].join('\n')
   }
+  const versionLine = version === 'auto'
+    ? `- 优先查找版本：\`自动\`（请结合当前设备与已配置底模 \`${fallbackBase}\` 挑选流畅且可用的角色权重：Apple Silicon / CPU 优先 \`v2Pro\` / \`v2\`，独立 NVIDIA CUDA 显卡可优先 \`v2Pro\` / \`v4\` / \`v5turbo\`，并务必在注册音色时写入对应的 \`modelVersion\` 字段）`
+    : `- 优先查找版本：\`${version}\`（优先搜索该版本的角色权重；若社区暂无对应版本再考虑兼容版本如 \`v2Pro\`/\`v2\` 或高质量 3–10 秒干音零样本克隆，并在注册音色时写入对应的 \`modelVersion\` 字段）`
   return [
     `请帮我在开源社区里搜寻并导入「${character}」的 GPT-SoVITS 音色到 DSH-Grind 插件。`,
     '',
     '## 目标参数',
-    `- 当前首选 GPT-SoVITS 版本：\`${version}\`（如果该版本暂无对应角色权重，也可用兼容版本如 \`v2Pro\`/\`v2\` 或高质量 3–10 秒干音做零样本克隆，并注明来源版本）`,
+    versionLine,
     `- 下载与解压保存目录：\`${communityDir}/<角色目录名>/\``,
     `- 完成后需合并写入的插件配置：\`${configPath}\``,
     '',
     '## 执行步骤',
     '1. 按 **魔搭 ModelScope（优先）→ GitHub → HuggingFace（必要时用 hf-mirror）** 的顺序搜索该角色的公开 GPT-SoVITS 音色权重（`.ckpt` + `.pth`）及清晰的 3–10 秒参考音频和对应参考台词。',
     '2. 下载并安全解压到上述目录，核对参考音频可读且时长合适，确认参考文本（`promptText`）与语种（`promptLang`）。',
-    `3. 读取 \`${configPath}\`（务必保留已有 \`gptsovits\` 配置、已有 \`voices\` 以及 \`openai\` 端点），在 \`gptsovits.voices\` 中追加一条音色记录（含 \`id\`、\`name\`、\`refAudio\` 绝对路径、\`promptText\`、\`promptLang\`、\`textLang: "auto"\`、可选 \`gptWeights\` / \`sovitsWeights\` 与 \`source\` 来源标注）。`,
+    `3. 读取 \`${configPath}\`（务必保留已有 \`gptsovits\` 配置、已有 \`voices\` 以及 \`openai\` 端点），在 \`gptsovits.voices\` 中追加一条音色记录（含 \`id\`、\`name\`、\`refAudio\` 绝对路径、\`promptText\`、\`promptLang\`、\`textLang: "auto"\`、可选 \`gptWeights\` / \`sovitsWeights\`、\`modelVersion\` 与 \`source\` 来源标注）。`,
     '4. 完成后汇报找到的第三方来源链接、模型版本和本地路径，方便我回到「语音设置」点刷新并直接试听。',
   ].join('\n')
 }

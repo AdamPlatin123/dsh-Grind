@@ -178,6 +178,14 @@ it('社区音色必须先确认三方数据提示才联网，确认后支持魔�
   expect(fetched.some((u) => u.includes('/community/browse'))).toBe(true)
   expect(box.querySelector('[data-dt2-tts="community-list"]')?.textContent).toContain('原神')
 
+  const verCombo = box.querySelector<HTMLButtonElement>('[data-dt2-tts="community-search-version"]')
+  expect(verCombo?.dataset.value).toBe('auto')
+  await act(async () => { verCombo!.click() })
+  const v2ProOpt = box.querySelector<HTMLButtonElement>('[role="option"][data-value="v2Pro"]')
+  expect(v2ProOpt?.textContent).toContain('~2.5–3.5 GB')
+  await act(async () => { v2ProOpt!.click() })
+  expect(verCombo?.dataset.value).toBe('v2Pro')
+
   const input = box.querySelector<HTMLInputElement>('[data-dt2-tts="community-search-input"]')!
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -186,7 +194,7 @@ it('社区音色必须先确认三方数据提示才联网，确认后支持魔�
   })
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="community-dsh-find"]')!.click() })
   expect(openPlainSession).toHaveBeenCalledTimes(1)
-  expect(searchCalls).toEqual([{ character: '雷电将军', sessionId: 'session-find-1', locale: 'zh' }])
+  expect(searchCalls).toEqual([{ character: '雷电将军', sessionId: 'session-find-1', locale: 'zh', version: 'v2Pro' }])
 })
 
 it('试听语音出错时直接显示详细报错，并提供「让 DSH 解决」按钮一键带入错因；冷启动时展示全屏阻塞遮罩', async () => {

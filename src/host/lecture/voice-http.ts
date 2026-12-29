@@ -87,7 +87,7 @@ const ControlBodySchema = z.object({ action: z.enum(['start', 'stop', 'test']) }
 const UninstallBodySchema = z.object({ deleteFiles: z.boolean().default(true), deleteVoices: z.boolean().default(false) })
 const SessionBodySchema = z.object({ sessionId: z.string().regex(SAFE_KEY).optional(), mode: z.enum(['install', 'repair']).default('install'), locale: z.enum(['zh', 'en']).default('zh'), error: z.string().trim().max(600).optional(), voice: z.string().trim().max(160).optional() })
 const CommunityImportSchema = z.object({ repo: z.string().trim().min(3).max(200), path: z.string().trim().min(1).max(400), name: z.string().trim().max(80).optional() })
-const CommunitySearchSchema = z.object({ character: z.string().trim().min(1).max(120), sessionId: z.string().regex(SAFE_KEY).optional(), locale: z.enum(['zh', 'en']).default('zh') })
+const CommunitySearchSchema = z.object({ character: z.string().trim().min(1).max(120), sessionId: z.string().regex(SAFE_KEY).optional(), locale: z.enum(['zh', 'en']).default('zh'), version: z.enum(GPTSOVITS_VERSIONS).default('auto') })
 const OpenAiTestSchema = z.object({ endpointId: z.string().trim().min(1).max(64), voiceId: z.string().trim().min(1).max(64).optional(), text: z.string().trim().min(1).max(200).optional() })
 
 async function readBinary(req: IncomingMessage, maxBytes: number): Promise<Buffer | undefined> {
@@ -348,7 +348,8 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       const prompt = buildCommunitySearchPrompt({
         character: parsed.data.character,
         locale: parsed.data.locale,
-        version: store.config.gptsovits.version,
+        version: parsed.data.version,
+        baseVersion: store.config.gptsovits.version,
         configPath: store.configPath,
         communityDir: store.communityDir,
       })

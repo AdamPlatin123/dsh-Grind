@@ -212,11 +212,12 @@ export const triggerCommunitySearchSession = (
   character: string,
   sessionId: string,
   locale: 'zh' | 'en',
+  version: GptSovitsVersion = 'auto',
 ): Promise<{ readonly prompted: boolean; readonly reason?: string; readonly prompt: string }> =>
   callJson('/community/search-session', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ character, ...(sessionId ? { sessionId } : {}), locale }),
+    body: JSON.stringify({ character, ...(sessionId ? { sessionId } : {}), locale, version }),
   })
 
 export interface OpenAiEndpointDraft {

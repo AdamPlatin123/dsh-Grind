@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { COMMUNITY_PRESETS } from '../../model/tts-types.js'
-import type { CommunityEntry, CommunityJobView } from '../../model/tts-types.js'
+import type { CommunityEntry, CommunityJobView, GptSovitsVersion } from '../../model/tts-types.js'
 import { setBoardPrefs } from '../lecture/prefs.js'
 import { openPlainSession } from '../study/state.js'
 import { useLocale } from '../text.js'
@@ -20,6 +20,7 @@ import {
 } from './api.js'
 import { acceptCommunityConsent, closeVoiceSettings, refreshTtsState, useTtsState } from './store.js'
 import { ttsErrorText, useTtsText } from './text.js'
+import { VersionSpeedGuide } from './version-guide.js'
 
 const fmtSize = (bytes: number): string =>
   bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(0)} MB` : bytes > 0 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : ''
@@ -31,6 +32,7 @@ export function CommunityTab(): ReactNode {
   const tts = useTtsState()
 
   const [character, setCharacter] = useState('')
+  const [preferredVersion, setPreferredVersion] = useState<GptSovitsVersion>('auto')
   const [searching, setSearching] = useState(false)
   const [searchNotice, setSearchNotice] = useState<string | null>(null)
   const [searchErr, setSearchErr] = useState<string | null>(null)
@@ -50,6 +52,15 @@ export function CommunityTab(): ReactNode {
     ...COMMUNITY_PRESETS.map((p) => ({ value: p.repo, label: p.label, hint: p.repo })),
     ...(!COMMUNITY_PRESETS.some((p) => p.repo === repo) ? [{ value: repo, label: repo }] : []),
   ], [repo])
+
+  const findVersionOpts = useMemo(() => [
+    { value: 'auto', label: cm.dshFindVersionAuto, hint: cm.dshFindVersionAutoHint },
+    ...copy.gptsovits.versionGuide.rows.map((row) => ({
+      value: row.version,
+      label: `${row.version} · ${row.speed}（${row.memory}）`,
+      hint: row.note,
+    })),
+  ], [cm.dshFindVersionAuto, cm.dshFindVersionAutoHint, copy.gptsovits.versionGuide.rows])
 
   const loadDir = async (targetRepo: string, targetRoot: string): Promise<void> => {
     setLoading(true); setBrowseErr(null)
@@ -104,15 +115,15 @@ export function CommunityTab(): ReactNode {
     try {
       const sessionId = await openPlainSession()
       if (sessionId) {
-        let res = await triggerCommunitySearchSession(query, sessionId, locale)
+        let res = await triggerCommunitySearchSession(query, sessionId, locale, preferredVersion)
         if (!res.prompted) {
           await new Promise((r) => setTimeout(r, 450))
-          res = await triggerCommunitySearchSession(query, sessionId, locale)
+          res = await triggerCommunitySearchSession(query, sessionId, locale, preferredVersion)
         }
         if (res.prompted) { setSearchNotice(cm.dshFindOpened); closeVoiceSettings(); return }
         setFallbackPrompt(res.prompt); setSearchErr(copy.gptsovits.sessionFailed); return
       }
-      const fallback = await triggerCommunitySearchSession(query, '', locale).catch(() => null)
+      const fallback = await triggerCommunitySearchSession(query, '', locale, preferredVersion).catch(() => null)
       if (fallback?.prompt) setFallbackPrompt(fallback.prompt)
       setSearchErr(copy.gptsovits.sessionFailed)
     } catch (error) {
@@ -148,6 +159,20 @@ export function CommunityTab(): ReactNode {
             <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-tts="community-dsh-find" disabled={searching || !character.trim()} onClick={() => { void handleDshFind() }}>
               <Icon name="spark" size={14} />{cm.dshFindBtn}
             </button>
+          </div>
+          <div className="dt2-tts-find-ver">
+            <span className="dt2-tts-badge-wrap">
+              <span className="dt2-set-note">{cm.dshFindVersion}</span>
+              <VersionSpeedGuide activeVersion={preferredVersion !== 'auto' ? preferredVersion : undefined} />
+            </span>
+            <SelectMenu
+              compact
+              value={preferredVersion}
+              options={findVersionOpts}
+              ariaLabel={cm.dshFindVersion}
+              dataAttr="community-search-version"
+              onChange={(v) => setPreferredVersion(v as GptSovitsVersion)}
+            />
           </div>
           <p className="dt2-set-note">{cm.dshFindHint}</p>
           {searchNotice && <p className="dt2-tts-notice" role="status">{searchNotice}</p>}

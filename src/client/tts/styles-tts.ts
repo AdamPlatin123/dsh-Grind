@@ -106,22 +106,26 @@ export const TTS_STYLES = `
 .dt2-tts-help { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; corner-shape: round; background: transparent; color: var(--dt2-muted); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .dt2-tts-help:hover { background: var(--dt2-hover); color: var(--dt2-text); }
 .dt2-tts-help[aria-expanded="true"] { background: var(--dt2-tint); color: var(--dt2-accent); }
-.dt2-tts-guide { box-sizing: border-box; padding: 12px 14px; border: 0.5px solid var(--dt2-line); border-radius: 14px; background: var(--dt2-raised); color: var(--dt2-text); box-shadow: var(--dt2-lift-3); animation: dt2-sel-in 130ms cubic-bezier(0.22, 1, 0.36, 1); }
-.dt2-tts-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.dt2-tts-guide-head b { font-size: 13px; font-weight: 600; line-height: 1.35; }
-.dt2-tts-guide-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.dt2-tts-guide-item { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border-radius: 9px; background: var(--dt2-hover); }
+.dt2-tts-guide { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; overflow: auto; border: 0.5px solid var(--dt2-line); border-radius: 16px; outline: none; background: var(--dt2-raised); color: var(--dt2-text); box-shadow: var(--dt2-lift-3); }
+.dt2-tts-guide::backdrop { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(4px); }
+.dt2-tts-guide-in { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; }
+.dt2-tts-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: -4px; }
+.dt2-tts-guide-head b { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.dt2-tts-guide-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dt2-tts-guide-item { display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; border-radius: 10px; background: var(--dt2-hover); }
 .dt2-tts-guide-item[data-active] { background: var(--dt2-tint); box-shadow: inset 0 0 0 0.5px var(--dt2-tint-line); }
 .dt2-tts-guide-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dt2-tts-guide-ver { display: inline-flex; align-items: center; gap: 5px; }
-.dt2-tts-guide-ver b { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
-.dt2-tts-guide-cur { padding: 0 5px; border-radius: 5px; background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-size: 10.5px; font-weight: 600; line-height: 1.5; }
+.dt2-tts-guide-ver { display: inline-flex; align-items: center; gap: 6px; }
+.dt2-tts-guide-ver b { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.dt2-tts-guide-cur { padding: 0 6px; border-radius: 5px; background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-size: 11px; font-weight: 600; line-height: 1.5; }
 .dt2-tts-guide-metrics { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-.dt2-tts-guide-pill { padding: 1px 6px; border-radius: 6px; background: var(--dt2-raised); color: var(--dt2-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt2-tts-guide-pill { padding: 1px 7px; border-radius: 6px; background: var(--dt2-raised); color: var(--dt2-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt2-tts-guide-pill[data-tier="fast"] { background: var(--dt2-green-tint); color: var(--dt2-green-ink); }
 .dt2-tts-guide-pill[data-tier="slow"] { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); }
-.dt2-tts-guide-item small { color: var(--dt2-muted); font-size: 11.5px; line-height: 1.45; }
-.dt2-tts-guide-foot { margin: 9px 0 0; color: var(--dt2-muted); font-size: 11.5px; line-height: 1.5; }
+.dt2-tts-guide-item small { color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
+.dt2-tts-guide-foot { margin: 2px 0 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
+.dt2-tts-find-ver { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+@media (max-width: 480px) { .dt2-tts-find-ver { grid-template-columns: 1fr; gap: 6px; } }
 
 .dt2-tts-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: var(--dt2-hover); }
 .dt2-tts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }

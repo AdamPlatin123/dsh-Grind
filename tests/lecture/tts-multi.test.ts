@@ -569,13 +569,26 @@ describe('脚本安装与社区音色模块', () => {
     const prompt = buildCommunitySearchPrompt({
       character: '雷电将军',
       locale: 'zh',
-      version: 'v5turbo',
+      version: 'v2Pro',
+      baseVersion: 'v5turbo',
       configPath: '/tmp/tts.json',
       communityDir: '/tmp/community',
     })
     expect(prompt).toContain('雷电将军')
+    expect(prompt).toContain('`v2Pro`')
     expect(prompt).toContain('ModelScope')
     expect(prompt).toContain('GitHub')
     expect(prompt).toContain('HuggingFace')
+
+    const autoPrompt = buildCommunitySearchPrompt({
+      character: '千早爱音',
+      locale: 'zh',
+      version: 'auto',
+      baseVersion: 'v2Pro',
+      configPath: '/tmp/tts.json',
+      communityDir: '/tmp/community',
+    })
+    expect(autoPrompt).toContain('`自动`')
+    expect(autoPrompt).toContain('modelVersion')
   })
 })
