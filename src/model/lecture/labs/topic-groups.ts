@@ -1,7 +1,7 @@
 /** 学科 → 分支 → 课题。统计和逻辑归数学，AI 归计算机；旧学科仍能回放和选用。 */
 export const branches = {
   computing: {
-    structures: 'linked bst heap probing lifo growing disjoint rotations',
+    structures: 'linked bst heap probing lifo growing disjoint rotations ufundo',
     theory: 'subsets nesting tape diagonal reduction randspace challenge',
     appliedAI: 'nms windowed recommender wordpairs adapt',
     cpu: 'fetchcycle pipeline cache reorder mesi speedup',
@@ -63,7 +63,7 @@ export const branches = {
     atomic: 'oscillator hydrogen variation bloch bellpair zeeman',
     statmech: 'partitionz occupation ising',
     relativity: 'twins freefall blackhole',
-    photonics: 'maxwellgap dielectric aberration inversionlight hologram doubling',
+    photonics: 'maxwellgap dielectric aberration inversionlight hologram doubling lightcount',
     continuum: 'gyro beam poiseuille groupwave radiation',
     mechanics: 'force lever pulley incline motion projectile pendulum circular collision orbit spring',
     analytical: 'actionpath phasespace noether doublebob normalmodes',
