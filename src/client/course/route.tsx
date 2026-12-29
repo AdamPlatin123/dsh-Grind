@@ -13,7 +13,7 @@ import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
 import { addedIn, MoreAtEnd } from './more.js'
 import { ScheduleNotice } from './schedule.js'
-import { GiveCourse, lacksPaper, Received } from './shared.js'
+import { lacksPaper, Received } from './shared.js'
 import { sharedText } from './shared-text.js'
 import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
@@ -107,12 +107,13 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
           <p className="dt2-muted">{phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
             : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0))) + (draft || !heard ? '' : ` · ${copy.unitDone(lessons.filter(({ done }) => done).length, lessons.length)}`)}</p>
-          <div className="dt2-row">
-            {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
-            {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
-            {course.exam?.topics && <button type="button" className="dt2-btn" data-dt2-action="piles" title={copy.pilesHint} onClick={() => showPiles()}><Icon name="cut" size={16} />{copy.piles}</button>}
-            <GiveCourse view={view} />
-          </div>
+          {(upNext || heard || course.exam?.topics) && (
+            <div className="dt2-row">
+              {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
+              {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
+              {course.exam?.topics && <button type="button" className="dt2-btn" data-dt2-action="piles" title={copy.pilesHint} onClick={() => showPiles()}><Icon name="cut" size={16} />{copy.piles}</button>}
+            </div>
+          )}
         </div>
       </header>
       <Halfway view={view} />

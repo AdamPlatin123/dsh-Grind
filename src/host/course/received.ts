@@ -12,8 +12,8 @@ export interface Placed { readonly lack: string; readonly book: CourseBook; read
 
 /** 路线那句话写给收到的人看，不带原来那位学习者的情况。 */
 const NOTE = {
-  zh: '这门课是别人排好发给你的，每一节都照原样。我会按你的底子来讲，哪里不合适可以改。',
-  en: 'Someone else planned this course and sent it to you. Every lesson is as they made it. I will teach it to fit you, and you can change it.',
+  zh: '我会按你的底子来讲。',
+  en: 'I will teach this to fit you.',
 } as const
 
 export function received(sessionId: string, file: SharedCourse): Course {

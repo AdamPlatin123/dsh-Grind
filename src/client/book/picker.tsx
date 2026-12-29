@@ -232,7 +232,7 @@ function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
-export function PaperPicker({ want = false, textbook = false, topic = '', web = false }: { readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
+export function PaperPicker({ want = false, textbook = false, topic = '', web = false, beside }: { /** 「照网上的课学」旁边再放一个来处。 */ readonly beside?: ReactNode;  readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
   const copy = useBookText()
   const { papers, kept, folder, pending } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
@@ -262,7 +262,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
       {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}</p>}
-      {!web && <WebPut topic={topic} />}
+      {!web && <WebPut topic={topic} beside={beside} />}
       {rest.length > 0 && (
         <div className="dt2-papers-kept" role="group" aria-label={copy.before}>
           <small>{copy.before}</small>

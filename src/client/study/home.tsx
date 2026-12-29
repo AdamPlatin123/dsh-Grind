@@ -27,7 +27,7 @@ import { Today } from './today.js'
 
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock', paper: 'file' } as const
 
-/** 「放进别人的课」：选一个课程文件，读进来就是自己的一门课。 */
+/** 「学别人发的课」：选一个课程文件，读进来就是自己的一门课。 */
 function TakeCourse(): ReactNode {
   const copy = sharedText(useLocale())
   const { starting } = useStudy()
@@ -35,7 +35,7 @@ function TakeCourse(): ReactNode {
   return (
     <>
       <input ref={input} type="file" hidden accept=".json,application/json" data-dt2-file="course" onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void takeCourse(file) }} />
-      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="take-course" title={copy.takeHint} disabled={starting} onClick={() => input.current?.click()}><Icon name="folder" size={16} />{copy.take}</button>
+      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="take-course" title={copy.takeHint} disabled={starting} onClick={() => input.current?.click()}><Icon name="file" size={18} />{copy.take}</button>
     </>
   )
 }
@@ -79,7 +79,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   }
   return (
     <section className="dt2-home-new">
-      <div className="dt2-home-newhead"><h2 className="dt2-home-h">{copy.newHeading}</h2><TakeCourse /></div>
+      <h2 className="dt2-home-h">{copy.newHeading}</h2>
       <form ref={form} className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
         {source && (
           <p className="dt2-material" data-dt2-material={source.kind}>
@@ -92,7 +92,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : articles ? paper.article.topic : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
-        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} />
+        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">

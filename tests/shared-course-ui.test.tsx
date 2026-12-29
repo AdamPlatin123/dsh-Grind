@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-/** 「发给别人」和「放进别人的课」：真实组件配假的接口。 */
+/** 「分享」和「学别人发的课」：真实组件配假的接口。 */
 import type { ReactElement } from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CourseBoard } from '../src/client/course/index.js'
+import { GiveCourse } from '../src/client/course/shared.js'
 import { resetCourseForTests } from '../src/client/course/state.js'
 import { Home } from '../src/client/study/home.js'
 import { bindStudyHost, getStudy, lookCourse, resetStudyForTests, takeCourse } from '../src/client/study/state.js'
@@ -64,15 +65,15 @@ const board = (): Promise<HTMLElement> => render(<CourseBoard sessionId="a" onHo
 const begin = (it: HTMLElement): HTMLButtonElement => it.querySelector<HTMLButtonElement>('[data-dt2-action="confirm-plan"]')!
 
 describe('发给别人', () => {
-  it('先说清文件里有什么、没有什么，点了才存；文件名里没有斜杠', async () => {
+  it('一句话说清带什么、不带什么，点了才存；文件名里没有斜杠', async () => {
     const saved: { name: string; type: string }[] = []
     let last: Blob | undefined
     URL.createObjectURL = (blob) => { last = blob as Blob; return 'blob:x' }
     URL.revokeObjectURL = () => {}
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push({ name: this.download, type: last!.type }) })
-    const it = await board()
+    const it = await render(<GiveCourse course={base} />)
     await press(it, '[data-dt2-action="give-course"]')
-    expect(it.querySelector('.dt2-give')!.textContent).toContain('文件里没有：你的回答和错题')
+    expect(it.querySelector('.dt2-menu')!.textContent).toBe('只带课的安排，不带你的回答和进度。存成文件')
     expect(posts.some(({ path }) => path === 'course/share')).toBe(false)
     await press(it, '[data-dt2-action="save-course"]')
     expect(saved).toEqual([{ name: '极限 导数（DSH-Grind 课程）.json', type: 'application/json' }])
@@ -146,9 +147,9 @@ describe('主页放进来', () => {
       await act(async () => { await takeCourse(file(text)) })
       return it.querySelector('.dt2-home-new [role="alert"]')!.textContent!
     }
-    expect(await says('你好')).toContain('不是 DSH-Grind 的课')
-    expect(await says('{"a":1}')).toContain('不是 DSH-Grind 的课')
-    expect(await says(JSON.stringify({ ...FILE, v: 2 }))).toContain('先更新插件')
+    expect(await says('你好')).toContain('不是 DSH-Grind 的课程文件')
+    expect(await says('{"a":1}')).toContain('不是 DSH-Grind 的课程文件')
+    expect(await says(JSON.stringify({ ...FILE, v: 2 }))).toContain('先更新 DSH-Grind')
     expect(await says(JSON.stringify(FILE).slice(0, 60))).toContain('重新存一份')
     expect(newSession).not.toHaveBeenCalled()
     expect(lookCourse('null')).toBe('not-course')
