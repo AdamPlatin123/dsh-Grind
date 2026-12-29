@@ -97,5 +97,5 @@ export const sectioncut=lab({
   math:[tex`w=2\sqrt{\max(0,r^2-d^2)}`,tex`A=24(72-w)+12(w_{22}-w_R)`],
   forecast:{at:'end',direct:true,label:'小孔在剖面内的开口宽',en:'Bore opening on A–A',unit:'mm',
     scale:()=>({min:0,max:24,step:.5,start:12}),read:(p,t)=>2*sectionAt(p,t).small,explain},
-  source:'Y. S. Suh, Engineering Graphics sections 9.1–9.3 · EngineeringTechnology.org, Section Views.',
+  source:'Y. S. Suh, Engineering Graphics secs. 9.1–9.3 · EngineeringTechnology.org, Section Views.',
 })

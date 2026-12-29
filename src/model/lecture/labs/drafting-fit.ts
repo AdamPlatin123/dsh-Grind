@@ -7,7 +7,7 @@ export const closeTime=4
 export function slack(shoulder:number,ring:number,wheel:number){
   const inputs=[shoulder,ring,wheel].map(n=>String(n))
   const places=Math.max(...inputs.map(v=>v.split('.')[1]?.length??0))
-  const units=(s:string)=>{const [a,b='']=s.split('.');return BigInt(a+b.padEnd(places,'0'))}
+  const units=(s:string)=>{const [a='',b='']=s.split('.');return BigInt(a+b.padEnd(places,'0'))}
   return Number(units(inputs[0]!)-units(inputs[1]!)-units(inputs[2]!))/10**places
 }
 
@@ -24,9 +24,9 @@ export function assemblyAt(p:Params,t:number){
   const reserve=slack(L,a,b)
   const play=Math.max(0,reserve),short=Math.max(0,-reserve)
   const open=1-clamp(t/closeTime),spacing=open*p.spread!,move=play*p.push!/100
-  const miss=short+open*(L+tail)+3*spacing,shoulder=-miss,root=shoulder-L
+  const miss=short+open*(L+tail)+3*spacing,shoulder=-miss||0,root=shoulder-L
   const left=spacing+move,right=spacing+play*(1-p.push!/100)
-  const wheelEnd=-right,wheelStart=wheelEnd-b,ringEnd=wheelStart-left,ringStart=ringEnd-a
+  const wheelEnd=-right||0,wheelStart=wheelEnd-b,ringEnd=wheelStart-left,ringStart=open?ringEnd-a:root
   const spindle=(x:number,y:number,r:number)=>cylinder(0,x,y,0,0,r,0,'steel')
   const pulley=(x:number,y:number,r:number)=>cylinder(0,x,y,0,0,r,2,'jade',{u:0,v:0,r:9,id:2})
   const pin=group([
@@ -91,5 +91,5 @@ export const explodedfit=lab({
   math:[tex`c=L-(a+b)`,tex`g=\max(0,c),\quad h=\max(0,-c)`],
   forecast:{at:'end',direct:true,label:'装回后槽轮总游隙',en:'Total axial play at the stop',unit:'mm',
     scale:()=>({min:0,max:14,step:.5,start:7}),read:(p,t)=>assemblyAt(p,t).play,explain:reason},
-  source:'Y. S. Suh, Engineering Graphics sections 9.3, 16.2–16.3 · Rigid axial stack, nominal dimensions.',
+  source:'Y. S. Suh, Engineering Graphics secs. 9.3, 16.2–16.3 · Rigid axial stack, nominal dimensions.',
 })

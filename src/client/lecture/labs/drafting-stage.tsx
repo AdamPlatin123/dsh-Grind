@@ -59,7 +59,7 @@ interface Props extends Box {
 }
 type Pose={c:Camera;zoom:number;dx:number;dy:number;time:number|undefined}
 type Finger={x:number;y:number}
-type Hold={pose:Pose;start:Finger;inverse:DOMMatrix;points:Map<number,Finger>;tap:boolean}
+type Hold={pose:Pose;initial:Pose|null;start:Finger;inverse:DOMMatrix;points:Map<number,Finger>;tap:boolean}
 const homePose=(c:Camera,time?:number):Pose=>({c,zoom:1,dx:0,dy:0,time})
 const zoomed=(p:Pose,k:number):Pose=>({...p,zoom:clamp(p.zoom*k,.65,3.2)})
 const gap=(a:Finger,b:Finger)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -122,7 +122,7 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     e.preventDefault();e.stopPropagation();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId)
     if(!held.current){
       const start=position(e,inv)
-      held.current={pose,start,inverse:inv,tap:true,points:new Map()}
+      held.current={pose,initial:manual,start,inverse:inv,tap:true,points:new Map()}
       hand?.change('time',hand.t,'keep','hold')
     }
     const a=held.current
@@ -152,16 +152,20 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     a.points.delete(e.pointerId)
     if(a.points.size)return
     held.current=null;move(false)
+    if(e.type!=='pointerup'){
+      set(a.initial);previousTap.current=null
+      hand?.change('time',hand.t,'keep','cancel')
+      return
+    }
     if(!hand){
       // Blocking pinch-to-scroll also stops some touch browsers from emitting dblclick.
       const prev=previousTap.current
-      const tap=e.type==='pointerup'&&a.tap&&e.pointerType!=='mouse'
+      const tap=a.tap&&e.pointerType!=='mouse'
       if(tap&&prev&&e.timeStamp-prev.at<380&&gap(a.start,prev.start)<10){
         previousTap.current=null;set(null)
       }else previousTap.current=tap?{at:e.timeStamp,start:a.start}:null
       return
     }
-    if(e.type!=='pointerup'){hand.change('time',hand.t,'keep','cancel');return}
     const part=a.tap?hitAt(solid,f,a.start.x,a.start.y):-1
     if(part>=0)hand.change(control,part,'keep','pick')
     else hand.change('time',hand.t,'keep','drop')

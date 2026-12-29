@@ -79,8 +79,12 @@ export function render(solid:Solid,f:Viewport,paint:Paint,pixels:Uint8ClampedArr
           const a=x+d*eye[0],c=z+d*eye[2]
           const gap=Math.min(a-cut.x0,cut.x1-a,c-cut.z0,cut.z1-c)
           if(gap>=-.48&&gap<3.5){
-            pixels[k]=32;pixels[k+1]=dark?220:144;pixels[k+2]=dark?210:149
-            pixels[k+3]=gap<=.48?255:42
+            // Blend the translucent frame over the hit, never punch out the rear wall.
+            const blend=h.id<0 ? 1 : gap<=.48 ? .82 : .13
+            pixels[k]=pixels[k]!*(1-blend)+32*blend
+            pixels[k+1]=pixels[k+1]!*(1-blend)+(dark?220:144)*blend
+            pixels[k+2]=pixels[k+2]!*(1-blend)+(dark?210:149)*blend
+            if(h.id<0)pixels[k+3]=gap<=.48?255:42
           }
         }
       }

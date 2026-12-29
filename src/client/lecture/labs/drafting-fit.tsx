@@ -45,17 +45,18 @@ function Push({a,zh,compact}:{a:Stack;zh:boolean;compact:boolean}){
   const mark=useMark(),g=mark?.value
   const x=compact?0:328,w=compact?400:307,y=compact?382:292
   const total=(zh?'游隙 ':'Play ')+fmt(a.play)+' mm'
+  const balance='L − (a + b) = '+fmt(a.reserve)+' mm'
   const now=(zh?'图上轮到座板 ':'Drawn wheel–plate gap ')+fmt(a.right,2)+' mm'
   const limit=a.short?(zh?'轴肩离座 ':'Shoulder held off ')+fmt(a.short)+' mm':(zh?'两处同时接触':'Both faces touch')
   const sides=`${fmt(a.left)} + ${fmt(a.right)} = ${fmt(a.play)}`
   const left=zh?'推向环':'To ring',right=zh?'推向座':'To plate'
   return <g data-answer="">
-    {!compact&&<Txt x={x+w/2} y={248} text={a.open?now:total} c={a.open?print:blue} size={18} w={w-6} bold id="draft-play"/>}
+    {!compact&&<Txt x={x+w/2} y={248} text={a.open?now:g!==undefined?balance:total} c={a.open?print:blue} size={18} w={w-6} bold id="draft-play"/>}
     {a.open?
       <Txt x={x+w/2} y={y} w={w-10} text={compact?now:zh?'沿点画线合拢四个零件':'Return along the centerline'} c={muted} size={16} id="draft-now"/>:
       g!==undefined?<g data-mark="" {...spot('guess',mark!.describe(g))}>
         <Txt x={x+w*.26} y={y} w={w*.48} text={(zh?'预测 ':'Guess ')+fmt(g)+' mm'} c={warm} size={16}/>
-        <Txt x={x+w*.75} y={y} w={w*.46} text={compact?total:(zh?'实测 ':'Actual ')+fmt(a.play)+' mm'} c={blue} bold/>
+        <Txt x={x+w*.75} y={y} w={w*.46} text={total} c={blue} bold/>
       </g>:!a.play?
         <Txt x={x+w/2} y={y} text={limit+(compact?'  ·  '+total:'')} c={a.short?warm:teal} w={w-12} size={17} bold id="draft-limit"/>:
         <g>
@@ -73,7 +74,7 @@ function Push({a,zh,compact}:{a:Stack;zh:boolean;compact:boolean}){
 
 function Lengths({p,zh,x,y,w}:{p:Params;zh:boolean;x:number;y:number;w:number}){
   const a=fmt(p.ring!),b=fmt(p.wheel!),L=fmt(p.shoulder!)
-  return <Txt x={x} y={y} w={w} text={zh?`肩长 ${L}  ·  环厚 ${a}  ·  轮宽 ${b}`:`L = ${L}    a = ${a}    b = ${b} mm`}
+  return <Txt x={x} y={y} w={w} text={zh?`肩长 ${L}  ·  环厚 ${a}  ·  轮宽 ${b}`:`L = ${L}  ·  a = ${a}  ·  b = ${b} mm`}
     size={16} c={muted} id="draft-sizes"/>
 }
 
@@ -81,7 +82,7 @@ export function ExplodedFit({p,t,zh,compact,trying,still,paired,counterpart,uid}
   const mark=useMark(),wait=waitingForMark(mark),u=wait?0:t
   const a=assemblyAt(p,u),peer=counterpart?assemblyAt(counterpart,u):undefined
   const status=a.open?(zh?'拉开 ':'Open ')+fmt(a.open*100,1)+'%':a.short?(zh?'未贴座':'Held off'):
-    (zh?'游隙 ':'Play ')+fmt(a.play)+' mm'
+    compact&&a.play>0&&mark?.value===undefined?(zh?'游隙 ':'Play ')+fmt(a.play)+' mm':(zh?'轴肩贴座':'Seated')
   return <>
     <Stage3D key={paired?'pair':'one'} x={compact?2:3} y={compact?0:23} w={compact?396:316} h={compact?142:186}
       solid={a.solid} selected={p.part!} label={zh?'肩轴、定距环、槽轮、座板':'Pin, spacer, wheel and plate'}

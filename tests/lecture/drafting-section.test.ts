@@ -1,6 +1,8 @@
 import {describe,expect,it} from 'vitest'
 import {sectionAt,sectioncut,travel} from '../../src/model/lecture/labs/drafting-section.js'
 import {emptyHit,tracer} from '../../src/client/lecture/labs/drafting-depth.js'
+import {fit,iso} from '../../src/client/lecture/labs/drafting-camera.js'
+import {raster,render} from '../../src/client/lecture/labs/drafting-render.js'
 import {sectionPath} from '../../src/client/lecture/labs/drafting-section.js'
 
 const p={offset:-6,dia:20,seat:32,mode:0,feature:0}
@@ -52,6 +54,18 @@ describe('剖切线、三维切面和图纸实料',()=>{
       if(d>=22)expect(h.id).toBe(-1)
       if(d< -22)expect(h.surface).toBe('outer')
     }
+  })
+  it('剖切框通过后方实体时仍保留不透明的零件表面',()=>{
+    const {solid}=slice(-6),f=fit(solid,iso,180,130)
+    const b=raster(f.w*f.h),data=new Uint8ClampedArray(4*f.w*f.h)
+    render(solid,f,{selected:0,accent:'opening',dark:true},data,b,f.w,f.h)
+    let hits=0,transparent=0
+    for(let i=0;i<b.depth.length;i++)if(Number.isFinite(b.depth[i])){
+      hits++
+      if(data[4*i+3]!==255)transparent++
+    }
+    expect(hits).toBeGreaterThan(1000)
+    expect(transparent).toBe(0)
   })
   it('前后两张断面相同，切面后方可见的凸台却不同',()=>{
     expect(sectionPath(slice(-25),1)).toBe(sectionPath(slice(25),1))

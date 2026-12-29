@@ -53,5 +53,5 @@ export const firstangle=lab({
   math:[tex`(x,y,z)\mapsto (x,z),\ (x,y),\ (D-y,z)`,tex`D=60\,\mathrm{mm}`],
   forecast:{at:'left',direct:true,label:'左视图中孔轴距图左边',en:'Axis from the left of the side view',unit:'mm',
     scale:()=>({min:0,max:60,step:1,start:30}),read:p=>bracket(p).side,explain},
-  source:'General Draughting section 3.6, Principles of visualisation · EngineeringTechnology.org, First-Angle Projection.',
+  source:'General Draughting sec. 3.6, Principles of visualisation · EngineeringTechnology.org, First-Angle Projection.',
 })
