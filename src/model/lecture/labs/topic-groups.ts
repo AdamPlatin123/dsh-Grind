@@ -25,7 +25,8 @@ export const branches = {
   engineering: {
     structures: 'simplebeam',
     signals: 'aliaspair tonefilter',
-    electrical: 'threephase neutralwire rotatingfield',
+    electrical: 'slipmotor threephase neutralwire rotatingfield',
+    electronics: 'opamp diodeload cmosgate rcswitch acphasor',
     cad: 'sketchlock holeoffset boredepth',
     power: 'gridbalance powerangle inertiaresponse',
     embedded: 'gpio pwm irq',

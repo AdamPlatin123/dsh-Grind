@@ -20,7 +20,9 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
     'For holeoffset, put the two left references at x=0 in separate rows. Change only the driving width. Read x=width−right against the fixed left offset. Compare at the extreme and return to initial by tuning width.')
   else if (/板宽|加宽|改宽|plate width|change.{0,12}width/i.test(text) && /孔心|边距|孔位|hole cent(?:er|re)|edge offset/i.test(text)) lines.push(
     'Fix the reference edge and label units per grid step. Use plane points in separate rows, varying only the driving width. Combine width minus the fixed offset for a hole tied to the moving edge. Keep a hole tied to the reference edge fixed. Plan both the extreme and the return with vector. Keep other points and coefficients unchanged. Use scene and grow for a fixed demonstration.')
-  if (ready.has('rotatingfield')) lines.push(
+  if (ready.has('slipmotor')) lines.push(
+    'For slipmotor use pole pairs, e.g. four poles means pairs=2. Compare two steady loads at the same time. The field keeps 60f/p rpm. The rotor falls behind by the slip fraction. Do not infer an acceleration transient from the load slider.')
+  else if (ready.has('rotatingfield')) lines.push(
     'Use rotatingfield to sum the signed phase components from a fixed side. Numeric at is physical time in seconds. Divide electrical angle by pole pairs for mechanical angle. Swapping B and C reverses direction. Speed magnitude is 60f/p rpm.')
   else if (/旋转磁场|三相.{0,40}(?:磁场|合场|绕组|电机)|(?:电机|绕组).{0,120}三相|rotating magnetic field|three.phase (?:motor|winding)/i.test(text)) lines.push(
     'For a balanced rotating field, keep one viewing side and draw the winding axes. At each stated time sum signed phase components with plane and combo. Check the magnitude. Turn the resultant alone in equal-length steps shorter than half a turn. Mark physical time separately from playback. For p pole pairs, electrical angle advances by ±2πfΔt, mechanical angle by that divided by p. Swapping two phases reverses direction. Speed magnitude is 60f/p rpm.')

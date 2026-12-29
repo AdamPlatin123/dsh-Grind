@@ -1,5 +1,11 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:限幅|饱和|虚短|削顶|clipping)$/i,/运放|同相放大|op[ -]?amp/i,'opamp'],
+  [/^(?:工作点|负载线|operating point|load line)$/i,/二极管|diode/i,'diodeload'],
+  [/^(?:非门|反相器|传输特性|inverter)$/i,/CMOS|互补\s*MOS/i,'cmosgate'],
+  [/^(?:有效值|相量|RMS|交流电路|AC circuits?)$/i,/串联|交流|正弦|电压|电流|AC circuits?|series RLC/i,'acphasor'],
+  [/^(?:换路|暂态|瞬态|切换|transients?)$/i,/电容|\bRC\b|capacitor/i,'rcswitch'],
+  [/^(?:转子|转差|负载|转速|slip)$/i,/异步(?:电动|电)?机|感应电动机|induction motor/i,'slipmotor'],
   [/^(?:lower bound|upper bound|上下界)$/i,/二分查找|二分搜索|binary search/i,'bisect'],
   [/^DP$/i,/算法|动态规划|重叠子问题|algorithm|dynamic programming/i,'stairs'],
   [/^(?:赋值|引用|assignment)$/i,/编程|程序设计|指针|变量|programming|variable|pointer/i,'binding'],

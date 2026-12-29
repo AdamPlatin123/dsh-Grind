@@ -1,5 +1,11 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  opamp: /(?:^|[^非])反相(?:运算)?放大|积分器|微分器|开环增益|带宽|压摆率|^(?:inverting amplifier|inverting op.amp)|\b(?:differentiator|integrator|slew rate)\b/i,
+  diodeload: /发光二极管|桥式整流|反向击穿|稳压管|肖特基|雪崩|理想二极管|\b(?:LED|zener|rectifier|schottky|ideal diode)\b/i,
+  cmosgate: /与非门|或非门|施密特|环形振荡|传播延时|\b(?:NAND|NOR|Schmitt|propagation delay)\b/i,
+  rcswitch: /二阶|非零初始|预充电|RLC|电感电流|摆动电路|pre.charged|non.?zero initial|second.order/i,
+  acphasor: /并联|三相|谐波|方波|锯齿波|暂态|瞬态|parallel|three.phase|square wave|transient/i,
+  slipmotor: /直流电机|单相电|同步发电机|堵转|起动转矩|启动转矩|反接制动|转矩转速曲线|DC motor|single.phase|stall torque|starting torque/i,
   gridbalance: /无穷大母线|频率|惯性常数|机组组合优化|潮流计算|grid frequency|infinite bus|load flow/i,
   powerangle: /高斯面|点电荷|凸极机|双反应|salient.pole|point charge|gaussian surface/i,
   inertiaresponse: /单摆|电路|弹簧|RLC|傅里叶|音叉|振荡器|功角曲线|Fourier|oscillator|pendulum/i,
