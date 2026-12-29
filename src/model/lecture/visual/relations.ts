@@ -80,11 +80,67 @@ function weighting(q:Sketch):Action|undefined {
   return {type:'diagram',id:q.id,nodes,edges}
 }
 
+/** 只用本句确定的方向和连接。没有相电流就不画电流投影，没有电流方向就不标环流方向。 */
+function directions(q:Sketch,scope:string):Action|undefined {
+  const s=q.line,{zh}=q
+  if (/FOC|磁场定向|PMSM|永磁同步|field.oriented/i.test(scope) &&
+      /(?:d\s*轴.{0,9}q\s*轴|d[、, ]+q\s*轴|\bdq axes|d.axis and q.axis)/i.test(s) &&
+      /方向|朝向|正交|垂直|direction|perpendicular/i.test(s) &&
+      !/误差|滞后|落后|投影|角度|实际|[°度]|逆时针转|旋转|lag|project|rotate|error|\d/i.test(s)) {
+    return {type:'plane',id:q.id,label:zh?'以 d 轴为参考，约定 q 轴超前 90°':'Take d as reference, q leading by 90°',
+      vectors:[{name:'d',x:1,y:0},{name:'q',x:0,y:1}]}
+  }
+  if (!/直导线|直导体|straight wire/i.test(scope)||!/磁感线|磁场线|磁力线|magnetic field lines?/i.test(s) ||
+      /线圈|两根|有限长|平行导线|磁感应强度|\b[mμ]?T\b|[0-9]|finite|two wires/i.test(scope))return
+  const out=/垂直.{0,4}纸面向外|电流.{0,7}(?:出纸面|指向纸外|朝外)|out of the (?:page|screen)/i.test(s)
+  const into=/垂直.{0,4}纸面向[里内]|电流.{0,7}(?:入纸面|指向纸[内里]|朝[里内])|into the (?:page|screen)/i.test(s)
+  if (out && into || !out&&!into&&/顺时针|方向|clockwise|direction/i.test(s))return
+  const parts:ScenePart[]=[tag('heading',50,5,zh?'沿直导线看横截面':'Looking along the wire'),
+    {id:'wire',is:'shape',x:50,y:34,r:4,look:'bright'},
+    {id:'near',is:'shape',x:50,y:34,r:12},{id:'far',is:'shape',x:50,y:34,r:21}]
+  if(out||into) {
+    parts.push(tag('sense',50,34,out?'•':'×'))
+    for(const r of [12,21]) parts.push(pointer('way'+r,50+r,out?37:31,50+r,out?31:37))
+  }
+  parts.push(tag('state',50,63,into?(zh?'电流向里 · 顺时针':'Into page · clockwise'):
+    out?(zh?'电流向外 · 逆时针':'Out of page · counterclockwise'):
+    (zh?'同心圆 · 转向取决于电流':'Sense depends on current')))
+  return scene(q,zh?'长直导线周围的磁感线':'Field lines around a long straight wire',parts)
+}
+
+/** 乙烯的键连示意。只表达共面与双键，不把排版角度当作键角。 */
+function ethene(q:Sketch,s:string):Action|undefined {
+  if(!/(?<!聚)乙烯|C2H4|\beth(?:ylene|ene)\b/i.test(s.normalize('NFKC')) ||
+    !/结构|连接|结构式|共面|双键|structure|double bond|planar/i.test(q.line) ||
+    /聚乙烯|乙烷|乙炔|丙烯|苯|氯|溴|角度|键角|键长|轨道|反应|加成|°|ethane|acetylene|polymer|orbital|chlor|brom|angle/i.test(s))return
+  const parts=[tag('left',36,34,'C'),tag('right',64,34,'C'),segment('b1',40,32.5,60,32.5),segment('b2',40,35.5,60,35.5)]
+  for(const h of [-1,1]) for(const v of [-1,1]){
+    const key=(h>0?'r':'l')+(v>0?'d':'u')
+    parts.push(segment('ch'+key,50+h*17,34+v*4,50+h*24,34+v*16),tag(key,50+h*27,34+v*20,'H'))
+  }
+  parts.push(tag('name',50,63,q.zh?'乙烯 · 6 个原子共面':'Ethene · all six atoms coplanar'))
+  return scene(q,q.zh?'乙烯 · 键连示意':'Ethene · bond diagram',parts)
+}
+
+function insertion(q:Sketch,s:string):Action|undefined {
+  if(!/链表|数据结构|linked.?list|data structure/i.test(s)||/双向|循环|移除|删除|树|doubly|delete|tree|circular/i.test(s))return
+  const line=q.line
+  const m=line.match(/(?:把|将)(?:这(?:个|个新)?|新)?(?:节点|结点)(?:\s*([A-Z]\d*))?\s*(?:接|插|放)(?:入到?|在|到)\s*([A-Z]\d*)\s*(?:和|与|→|、)\s*([A-Z]\d*)\s*之间/)
+    ??line.match(/\binsert (?:the |a )?(?:new )?node(?: ([A-Z]\d*))? between ([A-Z]\d*) and ([A-Z]\d*)\b/)
+  if(!m || new Set([m[1],m[2],m[3]]).size!==3)return
+  const n=m[1]??(q.zh?'新节点':'new')
+  return {type:'diagram',id:q.id,nodes:[m[2]!,n,m[3]!].map((label,i)=>({id:'n'+i,label,row:i,col:0})),
+    edges:[{from:'n0',to:'n1',label:'next'},{from:'n1',to:'n2',label:'next'}]}
+}
+
 export function relations(d:Demand,id:string):Action|undefined {
   if (held.test(d.line) || d.analog) return
   const q:Sketch={id,models:d.models,line:d.line,context:d.context,zh:d.zh}
   const near=[d.line,...d.context.slice(0,2)].join(' ')
   if (d.kind==='micro' && dividing.test(near))return sisters(q)
+  if (d.kind==='micro' || d.kind==='space' && /乙烯|ethene|ethylene/.test(near))return ethene(q,near)
+  if (d.kind==='structure')return insertion(q,near)
+  if (d.kind==='field')return directions(q,near)
   if (d.kind==='space'||d.kind==='map')return axis(q)??collision(q)
   if (/注意力|self[- ]attention|attention weights/i.test(near)) return weighting(q)
 }

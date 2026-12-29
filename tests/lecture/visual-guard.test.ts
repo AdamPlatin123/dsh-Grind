@@ -199,3 +199,65 @@ it('符号图只讲由题设能确定的端子、曲线和通路。NPN 和 PNP �
     expect(a.parts.some(p=>p.id===feature),line).toBe(true)
   }
 })
+
+it('高频等效图与差分对的后续几句只改正在看的支路，不换电路',()=>{
+  const high=teach([
+    {say:'高频下，先看带独立负载、未旁路的发射极电阻 RE 和晶体管输出电阻 ro 的共射高频等效电路。'},
+    {say:'看输入端，Cπ 和 rπ 都跨在基极 B 与发射极 E 之间。发射极还接着 RE，电位不固定。'},
+    {say:'受控电流源从 C 指向 E，大小由基极和发射极之间的电压决定。'},
+    {say:'再看 Cμ 的另一端，接的是集电极 C。输出电压一变，这条跨过来的电容支路就会影响输入电流。'},
+  ],'高频小信号怎样从输出回到输入',{title:'共射高频小信号等效电路'})
+  const diff=teach([
+    {say:'看这对匹配的 NPN 差分管，发射极接到同一个理想尾电流源。两个输入一样高时，两边均分尾电流。'},
+    {say:'把左边输入稍微抬高，看看差分对里哪条支路变粗。左边分走更多，右边就得少拿一些。'},
+    {say:'现在反过来，让右管输入电压更高，尾电流还是同一份。变的是分配比例。'},
+  ],'差分放大器怎么分电流',{title:'从同高到一高一低'})
+  for (const [p,mode,stops]of [[high,13,['end','drive','middle','reverse']],[diff,5,['middle','reverse','drive']]]as const) {
+    expect(p.gaps).toEqual([])
+    expect(p.steps.map(pic)).toMatchObject([
+      {type:'physics',model:'bjtguide',id:'figure',params:[{key:'mode',value:mode}],at:stops[0]},
+      ...stops.slice(1).map(at=>({type:'tune',target:'figure',at})),
+    ])
+  }
+})
+it('条件齐全的工程题和数学题用原值、原方向和指定时刻上板',()=>{
+  for(const [topic,say,model,params,at] of [
+    ['三相旋转磁场','三相对称绕组，电源频率为 60 Hz，电机有 6 极，采用 ACB 相序。画出旋转磁场，经过四分之一个电周期，磁极转过多少机械角？',
+      'rotatingfield',{reverse:1,pairs:3,hz:60},'quarter'],
+    ['PWM','定时器的计数时钟为 2000 kHz，从 0 向上数到 799 后回零。计数值小于 200 时输出高电平，否则输出低电平。画出 PWM 波形，算出周期和占空比。',
+      'pwm',{clock:2,top:799,compare:200},'edge'],
+    ['异步电机转差率','四极三相异步电机接 50 Hz 电源。空载转差率为 0.2%，额定转差率为 4.2%，按负载转矩线性插值。现在带半载，画出磁场和转子，求稳态转速。',
+      'slipmotor',{pairs:2,hz:50,load:50,rated:4.2,idle:0.2},'turn'],
+    ['FOC 磁场定向','表贴式永磁同步电机，极对数 p=2，电角频率 50 Hz。给定 d 轴电流 0 A，q 轴电流 4000 mA。估计电角比真实电角超前 90°。画出 FOC 电流投影，选择 B 相。',
+      'vectorfoc',{error:90,iqref:4,probe:1,pairs:2,idref:0},'quarter'],
+    ['定积分与黎曼和','请画出 y=x² 在 [0,2] 上的黎曼和，把区间等分成 4 份，每个小区间取右端点。',
+      'riemann',{endX:2,sample:1,parts:4},undefined],
+    ['单位圆与正弦','单位圆上从最右端开始，顺时针转 150°，画出正弦曲线和终点的高度。',
+      'sine',{angle:-150},undefined],
+  ]as const) {
+    const a=pic(teach([{say}],topic).steps[0]!)
+    if(a?.type!=='physics')throw Error(say)
+    expect([a.model,a.at],say).toEqual([model,at])
+    expect(Object.fromEntries((a.params??[]).map(p=>[p.key,p.value])),say).toEqual(params)
+  }
+})
+it('两式同图时，第一拍就有两条曲线和同一坐标系，不能吞掉第二式或另定题设区间',()=>{
+  const first=(say:string)=>teach([{say}],'微积分').steps[0]!
+  const step=first('把 y=x² 和 y=x 两条曲线画在一起，找出交点。')
+  expect(step.beside).toMatchObject({type:'plot',id:'figure',fn:'x^2',xMin:-.5,xMax:1.5})
+  expect(step.do).toMatchObject({type:'curve',target:'figure',fn:'x'})
+  expect(first('把 y=x² 和 y=x 两条曲线画在一起，区间仅取 [0,1]。').do?.type).not.toBe('curve')
+})
+it('局部关系用已有的向量、节点和示意图，化学键和磁感线确实在画面里',()=>{
+  const get=(topic:string,say:string)=>pic(teach([{say}],topic).steps[0]!)
+  expect(get('FOC','观察 d 轴和 q 轴的方向。')?.type).toBe('plane')
+  expect(get('数据结构','把这个节点接在 A 和 B 之间。')?.type).toBe('diagram')
+  for(const [topic,say,ids] of [
+    ['电磁学','这条闭合的磁感线围着通电直导线。',['wire','near','far']],
+    ['化学','请画出乙烯的分子结构。',['b1','b2','lu','ld','ru','rd']],
+  ]as const) {
+    const a=get(topic,say)
+    if (a?.type!=='scene')throw Error(say)
+    expect(a.parts.map(p=>p.id)).toEqual(expect.arrayContaining([...ids]))
+  }
+})

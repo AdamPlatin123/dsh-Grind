@@ -14,6 +14,7 @@ import { wrongReading } from './readings.js'
 import { fieldDrawing } from './bjtguide-field.js'
 import { electricalDrawing } from './signalguide-board.js'
 import { relations } from './relations.js'
+import { together } from './overlap.js'
 import { deviceSketch } from './device.js'
 import { sketchVisual } from './sketch.js'
 import { held } from './sketch-common.js'
@@ -114,6 +115,22 @@ const describe=(i:number,a:Action) => {
   return 'step '+(i+1)+': '+name+' #'+ref
 }
 
+/** 同一电路指到另一条支路时，图上的已知接法比泛称“高频小信号”更具体。 */
+function retainCircuit(d:Demand|undefined,known:Map<string,Element>,last:string):Demand|undefined {
+  const a=d?.analog
+  if(!d || !a || a.blocked || a.guide!=='bjtguide' || a.kind!=='equivalent')return d
+  const el=last?known.get(last):[...known.values()].reverse().find(e=>figure.has(e.type))
+  if(el?.type!=='physics'||el.model!=='bjtguide')return d
+  const mode=el.params?.find(p=>p.key==='mode')?.value
+  if(mode!==11&&mode!==12&&mode!==13||mode===a.mode)return d
+  const s=d.line
+  if(!/C_?[πμµ]|r_?π|\b[rc]_?(?:pi|mu)\b|受控(?:电流)?源|输入支路|输出支路|这(?:条|个)(?:线|支路|电容)|g_?m|dependent source/i.test(s))return d
+  if(/新(?:的)?例|改成|改为|换|去掉|不接|并上|旁路掉|简化|忽略|不考虑|省略|没有|只保留|基本型|另画|[E射]极?.{0,4}(?:直接)?(?:交流)?接地|change|instead|ignore|without|grounded emitter/i.test(s))return d
+  if (mode===13 && (a.mode===3||a.mode===12)||mode===12 && a.mode===3||mode===11&&a.mode===3&&!/高频|high.frequency/i.test(s))
+    return {...d,models:[],analog:{...a,mode,models:[]}}
+  return d
+}
+
 export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const steps=check.steps.slice()
   const plan:VisualPlan={steps,issues:[],gaps:[],updates:[],required:false}
@@ -165,7 +182,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     // 数据不全的普通定义、预告、闲聊、概念辨析不因课名被迫出现实验。
     const previous=steps.slice(0,i)
     // 条件写在第一行，演示在下一行让人先猜。不能在题设旁先画出结果。
-    const d=demandFor(frame,step,previous)
+    const d=retainCircuit(demandFor(frame,step,previous),known,latest)
     const nextGuess=steps.slice(i+1).findIndex((s,k)=>inviteOf(s.do)!==undefined || broken?.get(i+1+k))
     if(!broken?.has(i) && nextGuess>=0 && (!a||safeToKeep.has(a.type)) && steps.slice(i+1,i+1+nextGuess).every(s=>!s.do||safeToKeep.has(s.do.type))) {
       const guess=steps[i+1+nextGuess]!.do
@@ -227,6 +244,15 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     if (item?.type==='physics' && (a?.type==='tune'||a?.type==='physics') && continuation(item,step,d,frame,previous)) {
       record(step)
       continue
+    }
+    if(!protective(d,step)) {
+      const pair=together(d,id,step)
+      if (pair && !checkSteps({...check,steps:[pair],onBoard:known}).length) {
+        steps[i]=pair
+        plan.updates.push(describe(i,pair.beside!)+' + curve')
+        record(pair)
+        continue
+      }
     }
     const suggestion=supplied(d,id,check,known)
     if (item && fits(item,d,suggestion.action,true)) {record(step);continue}

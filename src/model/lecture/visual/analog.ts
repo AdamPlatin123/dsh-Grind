@@ -170,7 +170,7 @@ export function analogNeed(line: string, context: readonly string[], pointed = f
   const direct = draw.test(spoken) || wiring.test(spoken) ||
     gain.test(spoken) && /(?:draw|show|sketch|follow|画|看|找|沿|连接|标)/i.test(spoken)
   const change = changes.test(spoken) || clipping.test(spoken) && /饱和|截止|削顶|失真|saturat|clipp/i.test(spoken)
-  const simple = acShort.test(spoken) || /(?:受控源|r[_ ]?(?:π|pi\b)|电源.{0,6}基极|工作点(?:落|在[哪线])|相交|交点|两条线|特性曲线|沿着这条曲线|尾电流|[VIU]_?CE|等效为|交流地|正端|负端|虚短|虚地|接成|通路|标出|失真|电流源|压降|电压增益|输入电阻|输出电阻|负载线|波形|反馈点|伏安特性|正偏|反偏|load line|virtual ground|equivalent circuit|wiring|waveform|small[- ]signal model)/i.test(spoken)
+  const simple = acShort.test(spoken) || /(?:受控源|C_?[πμµ]|C_(?:pi|mu)\b|r[_ ]?(?:π|pi\b)|电源.{0,6}基极|工作点(?:落|在[哪线])|相交|交点|两条线|特性曲线|沿着这条曲线|尾电流|[VIU]_?CE|等效为|交流地|正端|负端|虚短|虚地|接成|通路|标出|失真|电流源|压降|电压增益|输入电阻|输出电阻|负载线|波形|反馈点|伏安特性|正偏|反偏|load line|virtual ground|equivalent circuit|wiring|waveform|small[- ]signal model)/i.test(spoken)
   if (!direct && !pointed && !change && !simple) return
   if (!direct && !pointed && !change && /是指|指的是|定义为|叫做|指.{0,8}状态|称为|means |is defined/i.test(spoken)) return
   // 例如“沿着二极管看”要看的是整流通路，不能只给一张孤立的伏安曲线。

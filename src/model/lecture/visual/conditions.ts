@@ -90,9 +90,11 @@ export function when(model:string,d:Demand): number | string | undefined {
   if (model==='bjtguide') {
     const mode=d.analog?.mode
     if (mode===11 || mode===12 || mode===13) {
-      if (/C_?μ|C_?mu|反馈|未旁路|unbypassed/i.test(line))return 'reverse'
-      if (/C_?π|C_?pi|输入支路|B[-–]E|input branch/i.test(line))return 'drive'
-      if (/受控源|g_?m|dependent source/i.test(line))return 'middle'
+      if (mode!==11 && /C_?[μµ]|C_?mu|集电结电容|反馈电容|collector.base capacitance/i.test(line))return 'reverse'
+      if (/C_?π|C_?pi|r_?π|输入支路|B[-–]E|input branch/i.test(line))return 'drive'
+      if (/受控(?:电流)?源|g_?m|dependent source/i.test(line))return 'middle'
+      if (mode===11 && /反馈|未旁路|unbypassed/i.test(line))return 'reverse'
+      if (/交流地|电源短路|ac ground/i.test(line))return 'start'
       return 'end'
     }
     if (mode===1 && !/饱和|截止/.test(line)) return 'middle'
@@ -124,6 +126,7 @@ export function requestedStop(a:PhysicsAction,d:Demand):string|number|undefined 
   const {model}=a,{line,analog}=d
   if(d.goal?.with===model && d.goal.at!==undefined)return d.goal.at
   if (model==='bjtguide') {
+    if (analog && analog.mode>=11 && /C_?[πμµ]|C_?(?:mu|pi)\b|r_?π|g_?m|受控(?:电流)?源|输入支路|集电结电容|输出支路|反馈电容|dependent source/i.test(line))return when(model,d)
     if (analog?.mode===5 && /更[高低]|左(?:管|边)|右(?:管|边)|左右相等|两边相等|均分|stronger|balanced/i.test(line))return when(model,d)
     if (analog && (analog.mode===2||analog.mode>=8&&analog.mode<=10) &&
       /正峰|负峰|负谷|削平|截止失真|饱和失真|positive peak|negative peak|clipping/i.test(line) &&
