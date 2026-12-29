@@ -63,6 +63,53 @@ describe('认目录和页码', () => {
   it('没有几个能读的字的页，记下来；认不出的符号不算字', () => {
     expect(blankOf([sheet(), sheet(line(0.2, '\ue000\ue001\ue002\ue003\ue004\ue005\ue006\ue007')), sheet(line(0.2, '这里有一整句能读的话。'))])).toEqual([1, 2])
   })
+
+  it('PPT 导出 PDF 的占位书签改按每页标题提取并跳过 Outline；Slide N: 前缀去掉', () => {
+    const deck = [
+      { w: 960, h: 540, lines: [line(0.1, '第1章 概述', 0.08), line(0.4, '内容', 0.03)] },
+      { w: 960, h: 540, lines: [line(0.1, 'Outline', 0.08), line(0.4, '目录', 0.03)] },
+      { w: 960, h: 540, lines: [line(0.1, '基本概念', 0.08), line(0.4, '说明', 0.03)] },
+    ]
+    const placeholder = deck.map((_, i) => ({ title: `幻灯片编号 ${i + 1}`, page: i + 1, level: 1 }))
+    expect(chaptersOf(deck, placeholder, 'pdf').map(({ title }) => title)).toEqual(['第1章 概述', '基本概念'])
+
+    const prefixed = [
+      { title: 'Slide 1: Lecture 3', page: 1, level: 1 },
+      { title: 'Slide 2: Outline', page: 2, level: 1 },
+      { title: 'Slide 3: Transformer', page: 3, level: 1 },
+    ]
+    expect(chaptersOf(deck, prefixed, 'pdf').map(({ title }) => title)).toEqual(['Lecture 3', 'Transformer'])
+  })
+
+  it('Part 包裹 Chapter 和三级小节时只在 Part 子树内降级，保留 Ch 0 与 0.1 层级', () => {
+    const marks = [
+      { title: 'Ch 0: Introduction', page: 1, level: 1 },
+      { title: '0.1 Basics', page: 1, level: 2 },
+      { title: 'Part 1: Foundations', page: 3, level: 1 },
+      { title: 'Ch 1: Regular Languages', page: 3, level: 2 },
+      { title: '1.1 Finite Automata', page: 4, level: 3 },
+      { title: 'Index', page: 8, level: 1 },
+    ]
+    expect(chaptersOf([], marks, 'pdf', 0, 10).map(({ title, level }) => `${level}:${title}`)).toEqual([
+      '1:Ch 0: Introduction',
+      '2:0.1 Basics',
+      '1:Ch 1: Regular Languages',
+      '2:1.1 Finite Automata',
+      '1:Index',
+    ])
+  })
+
+  it('乱序页码不误判偏移量；无书签中文复习笔记识别一、二、三标题', () => {
+    const shuffled = [
+      sheet(line(0.05, '第13页 共32页'), line(0.2, '三、异常控制流', 0.03)),
+      sheet(line(0.05, '第20页 共32页'), line(0.2, '五、虚拟内存', 0.03)),
+      sheet(line(0.05, '第1页 共32页'), line(0.2, '一、计算机网络', 0.03)),
+      sheet(line(0.05, '第2页 共32页'), line(0.2, '二、传输层', 0.03)),
+      sheet(line(0.05, '第3页 共32页'), line(0.2, '内容', 0.02)),
+    ]
+    expect(shiftOf(shuffled)).toBeUndefined()
+    expect(chaptersOf(shuffled, [], 'pdf').map(({ title }) => title)).toEqual(['三、异常控制流', '五、虚拟内存', '一、计算机网络', '二、传输层'])
+  })
 })
 
 describe('一句话写在哪', () => {
