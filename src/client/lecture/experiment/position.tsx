@@ -53,8 +53,10 @@ export function PositionTrial({ action, turn, axis, arrived, frozen, timed, labe
 type Press = { pointer: number; inverse: DOMMatrix; saved: number | undefined }
 
 /** 整段可点击，也可以拿着虚线拖。纵轴允许正向朝上，原点不必位于图的中心。 */
-export function PlaceOnAxis({ x, y, width, height, zero, unit, vertical = false }: {
+export function PlaceOnAxis({ x, y, width, height, zero, unit, vertical = false, project }: {
   x: number; y: number; width: number; height: number; zero: number; unit: number; vertical?: boolean
+  /** 弧形刻度直接从图上换算角度，沿用键盘步长、撤销和预测存档。 */
+  project?: (x:number, y:number)=>number
 }): ReactNode {
   const mark = useContext(Position)
   const held = useRef<Press | null>(null)
@@ -84,7 +86,7 @@ export function PlaceOnAxis({ x, y, width, height, zero, unit, vertical = false 
     const drag = held.current
     if (!drag || e.pointerId !== drag.pointer) return
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(drag.inverse)
-    set(snap(((vertical ? pt.y : pt.x) - zero) / unit))
+    set(snap(project ? project(pt.x,pt.y) : ((vertical ? pt.y : pt.x) - zero) / unit))
   }
   function start(e: PointerEvent<SVGRectElement>): void {
     if (held.current || !e.isPrimary || e.button !== 0) return

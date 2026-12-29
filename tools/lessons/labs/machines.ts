@@ -12,11 +12,15 @@ export const examples:Record<string,Example>={
     ],
   },
   rotatingfield:{
+    p:{pairs:2},
+    setup:['50 Hz，4 极，ABC 相序。A 在 0 ms 达正峰，合场起初向右。逆时针为正。','50 Hz, four poles, ABC sequence. A peaks at 0 ms. The field starts to the right. Positive is counterclockwise.'],
+    ask:['5 ms 后，蓝点会转到哪？在右图的半圆上标一下。','Where is the blue dot after 5 ms? Mark the right-hand semicircle.'],
     lecture:[
-      ['固定观察方向。左边每一相的箭头沿自己的轴，负电流让箭头反向。起点三个分量合起来向右。','Keep the viewing side fixed. Each arrow lies on its winding axis. Negative current reverses it. The three initially add to the right.','start','magnitude'],
-      ['50 Hz 的 1/4 周期是 5 ms。合场从右转到上，两极电机的电角和机械角都走了 90°。','A quarter cycle at 50 Hz is 5 ms. The sum turns upward. On a two-pole motor both angles have advanced 90°.','quarter','electrical'],
-      ['保留三根轴，只把 B、C 的电流对调。相同的 5 ms，合场转到下方。','Keep the axes fixed and exchange currents B and C. In the same 5 ms the field turns downward.','quarter','mechanical',{reverse:1}],
-      ['换成 2 对磁极。电角仍走 −90°，右边标出的磁极只转了 −45°。','Use two pole pairs. The electrical displacement is still −90°, but the marked pole turns only −45°.','quarter','mechanical',{pairs:2}],
+      ['5 ms 是 1/4 电周期。左图合场转过 90° 电角。右图有 2 对磁极，蓝点只转了 90° ÷ 2 = 45°。','In 5 ms the field turns through 90 electrical degrees. With two pole pairs the marked point moves only 90° ÷ 2 = 45°.','quarter','mechanical'],
+      ['回到 0 ms。A 达到正峰，B、C 是负半峰。两支负分量的上下部分抵消，向右的部分与 A 相加。','At 0 ms, A peaks while B and C are at negative half peak. Their vertical parts cancel and the rightward parts add to A.','start','magnitude'],
+      ['再走 5 ms，注意外圈。绕组没有转，变的是电流。点表示朝外，叉表示朝里。','Advance 5 ms. The winding slots stay still. The current changes. A dot points out of the page, a cross points in.','quarter','electrical'],
+      ['只交换 B 和 C。左图合场改为顺时针走，右图蓝点到了 −45°。','Swap B and C only. The field now turns clockwise. The blue point reaches −45°.','quarter','mechanical',{reverse:1}],
+      ['保持 50 Hz 和相序，换成 1 对磁极。相同的 5 ms，磁极走了 −90°，同步转速大小翻倍。','Keep 50 Hz and the new sequence, but use one pole pair. In 5 ms the point now moves −90°. Synchronous speed doubles.','quarter','speed',{pairs:1}],
     ],
   },
   neutralwire:{
