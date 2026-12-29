@@ -45,8 +45,9 @@ function translated(q: Sketch, text: string): PlaneAction | undefined {
   const add = given.find(v => v.name === move[lead.length ? 2 : 1])
   if (!base || !add || base === add || base.x * add.y === base.y * add.x) return
   const rest = plain.replace(move[0], '')
-  const sum = /和向量|向量和|它们的和|\+|\bsum\b/i.test(rest)
-  if (rest.split('+').length > 2) return
+  // “u 和向量 v”是并列列举。只有明确求和时才加画合向量。
+  const sum = /(?:画出?|标出?|作出?|显示|得到|求出?|给出|表示|再看|它们的|二者的)\s*(?:这个|一个|它们的)?和向量|向量和|它们的和|合向量|\+|\bsum\b/i.test(rest)
+  if (rest.split('+').length > 2 || /暂不|还不|先不|暂缓|不求|不要|不标|只需|只要|not yet|without/i.test(rest) && sum) return
   if (rest.includes('+') && ![base.name + '+' + add.name, add.name + '+' + base.name].some(s => rest.replace(/\s/g, '').includes(s))) return
   const words = rest.replace(/\b(?:vectors?|draw|and|then|with|of|also|the|sum|at|from|origin|given|let|show|plot|first|a pair of)\b/gi, '')
   const names = words.match(/\b[A-Za-z]\d?\b/g) ?? []
@@ -60,8 +61,9 @@ function translated(q: Sketch, text: string): PlaneAction | undefined {
 }
 
 function plane(q: Sketch, text: string): PlaneAction | undefined {
-  if (/(?:平移|末端|终点|头部|尖端|箭头处|translate|(?:tip|head|end|endpoint) of)/i.test(text) && vector.test(text)) return translated(q, text)
+  // “起点 A、终点 B”仍然是两个点确定一支箭头。不能仅见“终点”便当作两支向量首尾平移。
   if (vector.test(text) && /点\s*[A-Za-z]|\bpoints?\b/i.test(text)) return between(q, text)
+  if (/(?:平移|末端|终点|头部|尖端|箭头处|translate|(?:tip|head|end|endpoint) of)/i.test(text) && vector.test(text)) return translated(q, text)
   if (/垂足|连(?:接|成|线)|中点|交点|矩阵|投影|三维|变换|从.+到|旋转|平移|反射|法向|夹角|点积|内积|外积|叉积|首尾|平行四边形|差向量|相减|单位化|\b(?:join|connect|midpoint|intersection|project\w*|matrix|transform\w*|rotation|translate|from|angle|dot product|cross product|tip.to.tail|subtract|difference)\b/i.test(text)) return
   const arrows = vector.test(text)
   if (!arrows && !point.test(text)) return

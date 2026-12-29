@@ -32,7 +32,11 @@ export function normalCurve(q: Sketch): SceneAction | undefined {
   const source = subject(q, normal, /这条曲线|这个分布|该分布|它的均值|this (?:curve|distribution)/i)
   if (!source) return
   const prior = q.context[0]
-  const withData = prior && source === q.line && prior !== source && !held.test(prior) && !/上个例子|上一题|上一个|换一道|另一个|刚才那题|previous example/i.test(prior)
+  // 相邻数据需明确属于正态或为单独的参数声明，不能拿另一种分布的均值来标注。
+  const declaration = /^(?:已知|给定|这里|本题|设|given|let)?\s*[$]?\s*(?:均值|数学期望|平均值|方差|标准差|μ|σ|\\mu|\\sigma|mean|variance|standard deviation)/i
+  const withData = prior && source === q.line && prior !== source && !held.test(prior)
+    && (normal.test(prior) || declaration.test(prior))
+    && !/上个例子|上一题|上一个|换一道|另一[个道条]|刚才那题|另画|重新设定|previous example|another (?:normal|curve)|泊松|二项|均匀分布|指数分布|poisson|binomial|uniform distribution/i.test(prior + '。' + source)
     && /(?:均值|方差|标准差|μ|σ|mean|variance|standard deviation).{0,10}[\d负零一二三四五六七八九十]|标准正态|standard normal/i.test(prior)
   const params = labels(withData ? prior + '。' + source : source)
   if (!params) return

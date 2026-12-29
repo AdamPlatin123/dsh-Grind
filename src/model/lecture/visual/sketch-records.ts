@@ -64,7 +64,7 @@ function yearsOnly(q: Sketch, source: string): SceneAction | undefined {
 
 export function timeline(q: Sketch): Action | undefined {
   if (!/时间轴|时间线|年表|时间顺序|按先后|事件顺序|\b(?:timeline|chronology|chronological)\b/i.test(q.line)) return
-  if (/时态|进行时|完成时|past (?:continuous|perfect|progressive)|tense/i.test(q.line)) return tense(q)
+  if (/时态|进行时|完成时|现在完成体|past (?:continuous|perfect|progressive)|present perfect|tense/i.test(q.line)) return tense(q)
   const marks = yearsOnly(q, q.line)
   if (marks) return marks
   const text = subject(q, dates, /这些年份|这几个年份|这些事件|这几件事|上述事件|刚才的日期|\bthese (?:events|dates|years)\b/i)

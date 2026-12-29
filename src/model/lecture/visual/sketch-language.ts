@@ -1,11 +1,34 @@
 import type { Action, DiagramAction, SceneAction } from '../types.js'
-import { dot, pointer, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
+import { dot, held, pointer, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
 
 const past = /过去进行时|过去完成时|\bpast (?:continuous|progressive|perfect)\b/i
+const present = /现在完成(?:时态?|体)|\bpresent perfect(?: simple)?\b/i
+
+/** 时间参照到现在。上行是已完成事件与现在的联系，下行才是一段延续至今的状态。 */
+function presentPerfect(q: Sketch, text: string): SceneAction | undefined {
+  if (!present.test(text) || /[“”"‘’'「」\d]|现在完成进行|过去完成|过去时|一般现在|将来|虚拟|条件句|被动|否定|疑问|动词变化|语态|比较|对比|区别|先后|只有|一定|总是|只能|必须|所有|必然|必定|都(?:是|在|要|会|能|表示|结束|持续|已|延续)|无关|没(?:有)?关系|毫无联系|绝对|未必|不能|不会|不是|已经|不再|例句|这句|文中|句中|句子里|多长|多久|持续了|开始于|结束于|起止|日期|昨天|今天|去年|上周|[一两二三四五六七八九十]年|\b(?:continuous|progressive|past perfect|simple past|future|passive|negative|compare|difference|always|only|must|never|not|example|sentence|yesterday|since|already|has|have|had|i|we|they|you|she|he)\b/i.test(text)) return
+  const { zh } = q
+  const start = 23, now = 80
+  return scene(q, zh ? '现在完成时 · 过去与现在的联系' : 'Present perfect · past and now', [
+    tag('readings', 50, 5, zh ? '现在完成时 · 两种常见用法' : 'Two common readings'),
+    tag('past', 18, 15, zh ? '过去' : 'Past'), tag('now', now, 15, zh ? '现在' : 'Now'),
+    segment('pastLine', 9, 24, start, 24, { look: 'faint' }),
+    dot('event', start, 24), segment('relevance', start, 24, now, 24, { look: 'ghost' }), dot('eventNow', now, 24),
+    tag('occurred', start, 33, zh ? '动作已完成' : 'Action over'),
+    tag('link', now, 33, zh ? '与现在有关' : 'Relevant now'),
+    segment('earlier', 9, 49, start, 49, { look: 'faint' }),
+    dot('began', start, 49), segment('state', start, 49, now, 49, { thick: true, tone: 'mine' }), dot('stateNow', now, 49),
+    tag('onset', start, 59, zh ? '状态开始' : 'State starts'), tag('continues', now, 59, zh ? '延续至今' : 'Still true'),
+  ])
+}
+
 const packet = /\b(?:client|server)\b|客户端|服务器/i
 
 /** 不给时态配编造的钟点。进行时只画一个可见片段，不断言动作何时结束。 */
 export function tense(q: Sketch): SceneAction | undefined {
+  const ref = /这个时态|这种时态|该时态|this tense/i.test(q.line)
+  if (present.test(q.line)) return presentPerfect(q, q.line)
+  if (ref && q.context[0] && !held.test(q.context[0]) && present.test(q.context[0]) && !past.test(q.line)) return presentPerfect(q, q.context[0] + '。' + q.line)
   const text = subject(q, past, /这个时态|时态时间线|this tense/i)
   if (!text || /\d|现在完成|将来|过去完成进行|起止|持续了|结束于|否定|假设|虚拟|条件句|时间长度|present perfect|perfect (?:continuous|progressive)|future|hypothetical/i.test(text)) return
   const continuous = /过去进行时|\bpast (?:continuous|progressive)\b/i.test(text)
@@ -93,7 +116,7 @@ function request(q: Sketch, text: string): SceneAction | undefined {
 
 export function processDiagram(q: Sketch): Action | undefined {
   const text = q.line
-  if (past.test(text) && /时间轴|时间线|时间关系|timeline/i.test(text)) return tense(q)
+  if ((past.test(text) || present.test(text)) && /时间轴|时间线|时间关系|timeline/i.test(text)) return tense(q)
   if (packet.test(text)) return request(q, text)
   if (/介词短语|PP\s*附着|prepositional phrase|\bPP attachment\b|\bI saw a guide with binoculars\b/i.test(text)) {
     const given = subject(q, /\bwith\b|[“”"]|例句为/i, /这(?:句|一例)|这个例子|原句|上句|this (?:sentence|example)/i)

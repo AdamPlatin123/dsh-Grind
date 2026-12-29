@@ -22,14 +22,15 @@ export function junction(q: Sketch): SceneAction | undefined {
   if (!/宽|窄|厚|薄|变化|收缩|扩展|变大|变小|观察|看|示意|画|比较|width|shrink|narrow|widen|expand|show|draw|compare|observe/i.test(q.line)) return
   // 仅画题面没有另指定左右朝向、且引线极性与偏压一致的常规接法。
   if (/(?:[pn]\s*[区侧端型]?在[左右]|左\s*[np]|右\s*[np]|[np][ -]side on the (?:left|right))/i.test(text)) return
-  const contact = /\b([pn])\s*(?:型)?(?:端|区|侧)?\s*(?:连?接(?:到)?|接上|连到|接在|接入|接向|加)\s*(?:电源的?)?\s*([正负＋+−-])(?:极)?/gi
+  const contact = /\b([pn])\s*(?:型)?(?:端|区|侧)?\s*(?:连?接(?:到)?|接上|连到|接在|接入|接向|加|为|是)\s*(?:电源的?)?\s*([正负＋+−-])(?:极)?/gi
   const contacts = [...text.matchAll(contact)].map(m => ({ side: m[1]!.toUpperCase(), high: /[正＋+]/.test(m[2]!) }))
   // 不给偏压名称时，必须同时知道两根引线。不能从一个端子的极性猜另一端。
   if (!forwardBias && !reverseBias && new Set(contacts.map(c => c.side)).size !== 2) return
   const pos = forwardBias || !reverseBias && contacts.some(c => c.side === 'P' && c.high)
   if (contacts.some(c => c.high !== (pos === (c.side === 'P')))) return
   if (pos ? wider.test(text) : narrower.test(text)) return
-  if (/正极|负极|接[+＋−-]|[pn]\s*[端侧区].{0,3}(?:高|低|正|负)|[+-]\s*[pn]\b|\b(?:positive|negative) (?:pole|terminal)/i.test(text.replace(contact, '').replace(/\bp\s*[-–－]\s*n\b/gi, 'PN'))) return
+  const rest = text.replace(contact, '').replace(/\bp\s*[-–－]\s*n\s*(?:结|junction)/gi, '')
+  if (/正极|负极|接[+＋−-]|[pn]\s*[端侧区].{0,3}(?:高|低|正|负)|[+＋−-]\s*[pn]\b|\b[pn]\s*(?:型)?\s*(?:端|侧|区)?\s*(?:[正负+＋−-]|[高低]电)|\b(?:positive|negative)\b/i.test(rest)) return
   const { zh } = q
   const parts: ScenePart[] = [tag('title', 50, 5, zh ? '耗尽层总宽 · 示意' : 'Depletion width · sketch')]
   const left = pos ? 42 : 27, right = 100 - left

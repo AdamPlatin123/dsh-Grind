@@ -92,3 +92,17 @@ it('EE-3 variations · bilingual pole counts, swapped sequence and stated axis a
     expect(bindVisual(line.startsWith(slip) ? 'slipmotor' : 'rotatingfield', line).status, line).not.toBe('ready')
   }
 })
+
+it('motor conditions · ordinal poles and slip or switching frequencies are not a supply setup', () => {
+  const p = { pairs: 2, reverse: 0, hz: 50 }
+  for (const text of ['ABC 相序的 50 Hz 四极电机。画出三相旋转磁场。', '50 Hz、4 极、ABC。', '三相绕组\n50 Hz\nABC\n4 极',
+    '三相绕组，频率 50 Hz，磁极数 2p=4，正序。']) ready('rotatingfield', text, p)
+  for (const line of ['三相电源 50 Hz，ABC 相序，观察第 4 极。', '50 Hz 转差频率，4 极，ABC。',
+    '定子 4 极，ABC 相序，开关频率 50 Hz。', 'A twenty-four pole motor, 50 Hz, ABC.',
+    '三相绕组，4 极，ABC，角频率 50 Hz。', '相序 ABC，50Hz，2 极或 4 极。',
+    '默认用 ABC 相序。电源 50 Hz，定子 4 极。']) {
+    expect(bindVisual('rotatingfield', line).status, line).not.toBe('ready')
+  }
+  ready('slipmotor', '50 Hz 四极异步电机，空载时转差率 0.2%，额定负载时转差率 4.2%，负载为额定转矩的 50%，按线性关系插值。',
+    { pairs: 2, hz: 50, idle: .2, rated: 4.2, load: 50 })
+})

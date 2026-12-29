@@ -1,4 +1,5 @@
 import { Conditions, none, type Binding } from './bind-core.js'
+import { riemannSum, unitSine } from './bind-fields-math.js'
 import { vectorFOC } from './bind-fields-foc.js'
 import { timerPWM } from './bind-fields-pwm.js'
 import { rotatingField, slipMotor } from './bind-fields.js'
@@ -20,6 +21,8 @@ export function bindVisual(model: string, text: string): Binding {
     case 'pwm': return timerPWM(text)
     case 'rotatingfield': return rotatingField(text)
     case 'slipmotor': return slipMotor(text)
+    case 'riemann': return riemannSum(text)
+    case 'sine': return unitSine(text)
     case 'secant': return secant(text)
     case 'bjtload':
     case 'cescope': return grounded(new Conditions(text), model === 'cescope')

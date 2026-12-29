@@ -11,6 +11,8 @@ const cases = [
   ['geometry', '画向量 u=(2,1) 和 v=(1,3)，沿着 u 的末端平移 v。', ['向量平移', '线性代数'], 'plane'],
   ['distribution', '画出正态分布曲线，标出均值。', ['正态分布', '概率'], 'scene'],
   ['space', '画出日食、月食时太阳地球月亮的位置。', ['日食与月食', '天文'], 'scene'],
+  ['timeline', '请把现在完成时表示的时间范围画在时间线上。', ['现在完成时', '英语时态'], 'scene'],
+  ['micro', '画出光电效应中遏止电压与入射光频率的关系，标出阈频。', ['光电效应', '近代物理'], 'scene'],
 ] as const
 
 function checked<T extends Action['type']>(kind: string, say: string, type: T, context: readonly string[] = []) {
@@ -20,7 +22,11 @@ function checked<T extends Action['type']>(kind: string, say: string, type: T, c
   expect(checkSteps({ steps: [step], kind: 'lesson', onBoard: new Map(), checkTex: () => null })).toEqual([])
   return doAction as Extract<Action, { type: T }>
 }
-const part = (a: SceneAction, id: string) => a.parts.find(p => p.id === id)!
+function part(a: SceneAction, id: string) {
+  const p = a.parts.find(item => item.id === id)
+  if (p?.x === undefined || p.y === undefined) throw new Error('缺少定位坐标 ' + id)
+  return { ...p, x: p.x, y: p.y }
+}
 const texts = (a: SceneAction) => a.parts.map(p => p.text).filter(Boolean).join(' ')
 
 it.each(cases)('按完整原句和相邻标题核验 %s · %s', (kind, line, context, type) => {
@@ -60,6 +66,10 @@ it('正反偏必须交换外接电源极性；同一尺度下零偏宽度介于�
 it('平移向量保留原向量并跟随两支箭头。换名、换序或拖动均从指定末端出发', () => {
   const a = checked('geometry', cases[1][1], 'plane')
   expect(a.vectors.map(v => v.name)).toEqual(['u', 'v', 'shift'])
+  const pair = '画向量 u=(2,1) 和向量 v=(1,3)，沿着 u 的末端平移 v'
+  expect(checked('geometry', pair + '。', 'plane')).toEqual(a)
+  const sum = checked('geometry', pair + ' 并画出和向量。', 'plane')
+  expect(sum.vectors[3]).toMatchObject({ combo: [{ of: 'u', by: 1 }, { of: 'v', by: 1 }] })
   expect(a.vectors[2]).toMatchObject({ from: 'u', combo: [{ of: 'v', by: 1 }] })
   const first = resolve(a.vectors)
   expect(tailOf(first, first[2]!)).toEqual({ x: 2, y: 1 })
@@ -76,6 +86,14 @@ it('平移向量保留原向量并跟随两支箭头。换名、换序或拖动�
   const c = checked('geometry', 'Draw vectors a=(4,3) and b=(-3,4). Translate a to the tip of b.', 'plane')
   expect(c.vectors).toEqual(b.vectors)
   expect(checked('geometry', '把 v 平移到 u 的末端。', 'plane', ['给定向量 u=(2,1) 和 v=(1,3)。'])).toEqual(a)
+})
+
+it('原有起点与终点描述仍用一支向量连接两点', () => {
+  const a = checked('geometry', '画从起点 A(1,2) 到终点 B(3,4) 的向量 AB。', 'plane')
+  expect(a.vectors.map(v => v.name)).toEqual(['A', 'B', 'AB'])
+  const vectors = resolve(a.vectors)
+  expect(tailOf(vectors, vectors[2]!)).toEqual({ x: 1, y: 2 })
+  expect(tipOf(vectors, vectors[2]!)).toEqual({ x: 3, y: 4 })
 })
 
 it('正态图按 σ 同距标记，峰值在 μ，所有折线采样点都在密度曲线上，尾部高于轴', () => {
@@ -116,6 +134,10 @@ it('已有均值、方差或标准差时不替换数字，也不把方差误标�
   const c = checked('distribution', '画标准正态分布的曲线，标出均值。', 'scene')
   expect(part(c, 'mean').text).toBe('μ = 0')
   expect(part(c, 'density').text).toContain('σ = 1')
+  const symbolic = checked('distribution', cases[2][1], 'scene')
+  for (const stale of ['泊松分布均值为 3。', '前面考卷的均值为 78。', '上一题正态分布均值为 5。']) {
+    expect(checked('distribution', cases[2][1], 'scene', [stale])).toEqual(symbolic)
+  }
 })
 
 it('日食月在中间，月食地在中间。保持同一视角，按话中顺序对读', () => {
@@ -136,8 +158,12 @@ it('日食月在中间，月食地在中间。保持同一视角，按话中顺�
   expect(c.parts.some(p => p.id.includes('lunar'))).toBe(false)
   expect(part(c, 'solarmoon').x).toBeLessThan(part(c, 'solarearth').x!)
 })
+
 it.each([
   ['micro', '观察 PN 结正向电压减小时耗尽层的变化。'],
+  ['micro', 'PN 结加正向偏压 P 为负、N 为正，观察耗尽层宽度。'],
+  ['micro', 'PN 结加正向偏压 P- N+，观察耗尽层宽度。'],
+  ['micro', 'Sketch the depletion width of a reverse-biased P-N junction with P positive.'],
   ['micro', '给 PN 结外加反向偏压，耗尽层也随之收缩。'],
   ['micro', '给 PN 结外加反向偏压，观察耗尽层消失。'],
   ['micro', '给 PN 结加正向偏压，耗尽层是否变窄？'],
@@ -179,4 +205,61 @@ it.each([
   ['space', '画出地球月亮和太阳的位置。'],
 ])('缺失条件、错误前提或超出示意含义时留空 %s · %s', (kind, line) => {
   expect(sketchVisual(kind, ['pnfield', 'eclipse'], line, [], 'fig', true)).toBeUndefined()
+})
+
+it('现在完成时可指已结束的动作与当下的关联，也可指延续至今的状态', () => {
+  const a = checked('timeline', cases[4][1], 'scene')
+  expect(checked('timeline', '请把这个时态的时间范围画在时间线上。', 'scene', ['现在完成时'])).toEqual(a)
+  const now = part(a, 'now').x
+  expect(part(a, 'event').x).toBeLessThan(now)
+  expect(part(a, 'relevance')).toMatchObject({ x: part(a, 'event').x, x2: now, look: 'ghost' })
+  expect(part(a, 'state')).toMatchObject({ x: part(a, 'began').x, x2: now, thick: true })
+  expect(part(a, 'state').y).toBeGreaterThan(part(a, 'relevance').y)
+  expect(texts(a)).toMatch(/两种常见用法.*动作已完成.*与现在有关.*状态开始.*延续至今/)
+  expect(texts(a)).not.toMatch(/\d/)
+  const en = checked('timeline', 'Show the present perfect on a timeline.', 'scene')
+  expect(texts(en)).toMatch(/Action over.*Relevant now.*Still true/)
+})
+
+it('单光子模型的遏止电压大小从正阈频开始，左侧不画零值、负值或外推段', () => {
+  const a = checked('micro', cases[5][1], 'scene')
+  expect(checked('function', '画出遏止电压随入射光频率变化的直线。', 'scene', ['光电效应'])).toEqual(a)
+  const axis = part(a, 'frequency')
+  const cutoff = part(a, 'cutoff')
+  const ray = part(a, 'allowed')
+  expect(cutoff.x).toBeGreaterThan(axis.x)
+  expect(cutoff.y).toBe(axis.y)
+  expect(ray).toMatchObject({ x: cutoff.x, y: cutoff.y, arrow: true })
+  expect(ray.x2).toBeGreaterThan(cutoff.x)
+  expect(ray.y2).toBeLessThan(axis.y)
+  expect(part(a, 'below').x).toBeLessThan(cutoff.x)
+  expect(a.parts.filter(p => p.is === 'line')).toHaveLength(3)
+  expect(texts(a)).toMatch(/单光子模型.*定性图.*\|Uₛ\|.*阈频 ν₀.*斜率 h\/e.*无光电子/)
+  const en = checked('micro', 'In the photoelectric effect, plot stopping potential versus frequency.', 'scene')
+  expect(texts(en)).toMatch(/Threshold ν₀.*Slope h\/e.*No emission/)
+})
+
+it.each([
+  ['timeline', '画出现在完成进行时的时间线。'],
+  ['timeline', '用时间线比较过去完成时和现在完成时。'],
+  ['timeline', '用时间线说明现在完成时表示的动作必定都结束了。'],
+  ['timeline', '画这个现在完成时例句的时间线，从 2012 年开始。'],
+  ['timeline', '画出昨天发生的事在现在完成时的时间线上的位置。'],
+  ['timeline', 'Draw a timeline for the present perfect: I have lived here since May.'],
+  ['micro', '画出光电效应遏止电压与入射光频率的直线，过原点。'],
+  ['micro', '画光电效应中遏止电压对频率的直线，阈频以下也有光电子。'],
+  ['micro', '比较两种金属光电效应的遏止电压与频率的关系。'],
+  ['micro', '画出不同光强时光电效应中遏止电压对频率的曲线。'],
+  ['micro', '画出光电效应遏止电压与波长的关系。'],
+  ['micro', '画出光电效应遏止电压与截止频率的关系。'],
+  ['micro', '光电效应的遏止电压与频率，画带符号的电压。'],
+  ['micro', '画光电效应的频率和遏止电压关系，横轴是遏止电压。'],
+  ['function', '画光电效应的电流、遏止电压和频率关系。'],
+  ['function', 'Plot frequency versus stopping potential in the photoelectric effect.'],
+])('不替代具体例句、时态比较、反向坐标或带额外物理量的要求 %s · %s', (kind, line) => {
+  expect(sketchVisual(kind, [], line, [], 'fig', true)).toBeUndefined()
+})
+
+it('前一句给出的逸出功不可由通用符号直线代答', () => {
+  expect(sketchVisual('micro', [], cases[5][1], ['金属的逸出功 2 eV。'], 'fig', true)).toBeUndefined()
 })

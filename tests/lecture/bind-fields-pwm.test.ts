@@ -17,6 +17,8 @@ it('pwm · reads the count clock, inclusive top and strict compare separately, i
   for (const line of [question, aloudOf(question), '计数时钟 2 MHz，计数器从零递增到 799 再回 0，CNT < 200 时为高。',
     '定时器向上计数，分频后计数频率 2000000 Hz，ARR=799，CCR1=200，CNT<CCR1 时输出高电平。',
     'A 2 MHz timer counts from 0 through 799 then wraps. High only below 200.',
+    'PWM up-counter, count clock 2 MHz. TOP=799, C=200. High while CNT < C.',
+    '计数时钟 2 MHz，计数器从 0 开始，向上数到 799 回零，比较值为 200，CNT<C 时输出高电平。',
     'The counter clock is 2000 kHz. Count up from 0 to 799. The output is high while CNT < 200.']) {
     const p = setup(line, { clock: 2, top: 799, compare: 200 })
     expect(pwm(p, 99.5)).toMatchObject({ count: 199, level: 1 })
@@ -59,5 +61,12 @@ it('EMB-2 variations · ignores measured output rates and rejects a different ti
   }
   for (const change of ['CCR2=200，CNT<CCR1 时输出高。', 'CNT<CCR1 时输出高。', 'CCR1=200，CNT<=CCR1 时输出高。']) {
     expect(bindVisual('pwm', '计数时钟 2MHz，向上计数，ARR=799，' + change).status, change).not.toBe('ready')
+  }
+})
+
+it('pwm · a prescaler input is not the counting frequency and a reversed comparison must not be ignored', () => {
+  setup('定时器以 2 MHz 向上计数，计数范围为 0 到 799，比较值 C=200，CNT<C 时输出高电平。', { clock: 2, top: 799, compare: 200 })
+  for (const extra of ['改成 CNT>200 时输出高。', '改为 CNT≥200 时输出高。', '输出改成低有效。', '计数上限改为 1200。']) {
+    expect(bindVisual('pwm', question + extra).status, extra).not.toBe('ready')
   }
 })

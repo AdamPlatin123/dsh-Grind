@@ -17,6 +17,8 @@ const checkTex = (tex: string) => {
 
 type Sample = [kind: string, line: string, selector: string, count: number, models?: string[]]
 const samples: Sample[] = [
+  ['timeline', '请把现在完成时表示的时间范围画在时间线上。', '[data-part="relevance"][data-look="ghost"] path', 1],
+  ['micro', '画出光电效应中遏止电压与入射光频率的关系，标出阈频。', '[data-part="allowed"] [marker-end]', 1],
   ['micro', '在 PN 结两边加正向电压，观察耗尽层变窄。', '[data-part="biasedBand"] path', 1],
   ['geometry', '画向量 u=(2,1) 和 v=(1,3)，沿着 u 的末端平移 v。', '.dt2-wb-vec-head', 3],
   ['distribution', '画出正态分布曲线，标出均值。', '[data-part^="pdf"] path', 16],

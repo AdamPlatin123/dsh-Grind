@@ -12,6 +12,7 @@ import { graph } from './sketch-function.js'
 import { geometry } from './sketch-geometry.js'
 import { molecular } from './sketch-micro.js'
 import { structure } from './sketch-structure.js'
+import { threshold } from './sketch-threshold.js'
 import { timing } from './sketch-timing.js'
 import { processDiagram } from './sketch-language.js'
 import { distribution, timeline, voyage } from './sketch-records.js'
@@ -31,11 +32,11 @@ export function sketchVisual(kind: string, models: readonly string[], line: stri
   if (!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(id) || !line.trim() || line.length > 1400 || held.test(line)) return
   const q: Sketch = { id, line: line.trim(), context: context.slice(0, 6).filter(t => t && t.length <= 1400), models, zh }
   switch (kind) {
-    case 'function': return marketScene(q) ?? graph(q)
+    case 'function': return threshold(q) ?? marketScene(q) ?? graph(q)
     case 'geometry': return geometry(q)
     case 'force': return motion(q) ?? mechanics(q)
     case 'space': return eclipses(q) ?? spatialMolecule(q) ?? cube(q)
-    case 'micro': return junction(q) ?? particles(q) ?? molecular(q)
+    case 'micro': return junction(q) ?? threshold(q) ?? particles(q) ?? molecular(q)
     case 'structure': return structure(q)
     case 'timing': return timing(q)
     case 'process': return processDiagram(q)
