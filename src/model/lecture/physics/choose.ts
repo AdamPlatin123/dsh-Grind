@@ -300,8 +300,10 @@ function trigTask(text: string): boolean {
   return text.split(/[、;；]/).some(part => /三角函数|正弦|余弦|正切函数|trigonometr|sine/i.test(part)
     && /导数|积分|求导|泰勒|平移|伸缩|derivative|integral|taylor/i.test(part))
 }
+/** 一节课先讲磁场怎么转、再讲转差：单说磁场的那一点照样用得上旋转磁场，别因为后面那点讲转差就整节都不给。 */
+const fieldAlone = (text: string): boolean => text.split('、').some((one) => /旋转磁场|合成磁场|rotating (?:magnetic )?field/i.test(one) && !/转子|转差|负载|追|比.{0,6}(?:快|慢)|rotor|slip|load/i.test(one))
 export function applicable(name: string, text: string, context: string, named = false): boolean {
-  if (different[name]?.test(text) || otherExample[name]?.test(context)) return false
+  if ((different[name]?.test(text) && !(name === 'rotatingfield' && fieldAlone(text))) || otherExample[name]?.test(context)) return false
   switch (name) {
     case 'aberration': return !imagingTask(context).imaging && !imagingTask(context).aperture
     case 'lens': return !imagingTask(context).pair || imagingTask(context).imaging

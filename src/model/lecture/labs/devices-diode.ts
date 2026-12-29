@@ -47,7 +47,7 @@ export const diodeload=lab({
     ctl('r','串联电阻 R','Series R',.2,5,1,.05,'kΩ'),
     ctl('isat','反向饱和电流 Is','Saturation current Is',1,100,1,1,'pA',true)],
   duration:6,primary:'supply',compare:['r',2,1],
-  fields:[['vd','二极管电压','Diode voltage','V',5],['current','串联电流','Series current','mA',7],
+  fields:[['vd','二极管电压','Diode voltage','V',3],['current','串联电流','Series current','mA',7],
     ['vr','电阻电压','Resistor drop','V',5],['supply','电源电压','Supply voltage','V',5],
     ['short','纵截距 Vs/R','Intercept Vs/R','mA',5],['thermal','热电压','Thermal voltage','mV',4]],
   inline:['vd','current','vr','supply'],

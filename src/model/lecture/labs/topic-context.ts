@@ -1,4 +1,6 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
+const motor=/电(?:动)?机|马达|\bmotors?\b/i
+const mos=/\bn?MOS(?:FET)?\b|MOS\s*管|场效应(?:管|晶体管)/i
 const short:readonly [RegExp,RegExp,string][]=[
   [/^(?:(?:d|q|dq)\s*轴(?:电流)?|i_?d\s*(?:和|与|、)\s*i_?q|转子位置误差|电角误差|电流解耦|磁链和转矩|d.axis|q.axis|dq currents?|Clarke|Park)$/i,/矢量控制|磁场定向|永磁同步|\bFOC\b|PMSM|field.oriented|synchronous motor/i,'vectorfoc'],
   [/^(?:悬空相|反电势|过零|过零点|哪相悬空|怎么换相|换相滞后|六步法|floating phase|zero crossing|back EMF)$/i,/六步换相|无刷直流|无刷电机|BLDC|brushless DC/i,'sixstep'],
@@ -66,7 +68,17 @@ const short:readonly [RegExp,RegExp,string][]=[
   [/^(角动量|angular momentum)$/i,/转动惯量|花样滑冰|收臂|moment of inertia|figure skat/i,'spinwork'],
   [/^(驻点|动量|momentum)$/i,/非凸|优化方法|优化算法|数值优化|非线性优化|non.convex|numerical optimization/i,'stationary'],
 ]
+/** 学生举手时问的是整句话，不是课本里的词。对象由课名和课程定，说的是哪种现象由这句话定。前面的先认。 */
+const asked:readonly [RegExp,RegExp,string,RegExp?][]=[
+  [/(?:空载|不带载|没(?:有)?负载|不带负载).{0,10}[启起](?:动|得来).{0,12}(?:带.{0,3}(?:载|负载)|加.{0,3}负载|有负载)|(?:带.{0,3}(?:载|负载)|加.{0,3}负载|负载.{0,3}加).{0,12}(?:[启起]动?不(?:了|起来|来|动)|转不(?:动|起来)|不转|停转|堵转|失速)|堵转|(?:under|with) (?:a )?load.{0,20}(?:won.t|will not|cannot|can.t|fails? to) start|starts? .{0,14}(?:no load|unloaded)/i,
+    motor,'inductionrun',/步进|直流|同步(?:电(?:动)?)?机|单相|无刷|伺服|stepper|\bDC\b|synchronous|brushless|servo/i],
+  [/(?:换|调换|对调|交换|任意).{0,6}(?:两|2|二)\s*(?:根|相|条).{0,14}反(?:着)?转|(?:线圈|绕组).{0,8}(?:不动|没动|固定).{0,10}磁场.{0,8}转|swap.{0,14}(?:two )?(?:phases|leads|wires).{0,16}revers/i,
+    motor,'rotatingfield',/步进|直流|单相|无刷|stepper|\bDC\b|single.phase|brushless/i],
+  [/夹断|饱和.{0,8}(?:还有|还能有|仍有|为什么有|怎么有).{0,4}电流|饱和.{0,12}电流.{0,10}(?:不再|不变|不增|到头|还有)|栅(?:极|压).{0,20}(?:导通|开启|通了)|pinch(?:ed)?.off|saturat.{0,30}current/i,mos,'mostube'],
+  [/(?:线|走线|连线|导线).{0,4}(?:变|加|越|拉)?长.{0,12}(?:延迟|变慢|越慢|慢)|(?:延迟|变慢).{0,12}线.{0,3}长/,/集成电路|芯片|片上|互连|版图|VLSI/i,'wirelag'],
+]
 export function contextualTopic(text:string,scope:string){
   const options=short.filter(([name,context])=>name.test(text)&&context.test(scope))
-  return options.length===1?options[0]![2]:undefined
+  if(options.length)return options.length===1?options[0]![2]:undefined
+  return asked.find(([say,about,,not])=>say.test(text)&&about.test(scope)&&!not?.test(scope))?.[2]
 }

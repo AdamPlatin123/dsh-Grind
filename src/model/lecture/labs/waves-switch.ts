@@ -28,7 +28,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const rcswitch=lab({
   title:['RC 半途换路','RC switching during charge'],
-  cue:/RC\s*(?:电路)?(?:半途|中途|换路|切换|开关)|换路定律|电容(?:器)?(?:两端)?电压(?:的)?(?:是否|能否|能不能|不能|会不会|突然|不)?(?:连续|突变|跳变)|充(?:电)?(?:到一半|一半|到半|中途|途中|后).{0,14}(?:放电|开关|换路|切换|断开电源|切断电源)|\bRC\s+(?:circuit\s+)?switch|capacitor voltage (?:continuity|jump)|switch(?:ing)? (?:an? )?RC circuit|switch.{0,16}charg.{0,12}discharg/i,
+  cue:/RC\s*(?:电路)?(?:半途|中途|换路|切换|开关)|换路定[律则]|电容(?:器)?(?:两端)?(?:的)?电压(?:的)?(?:为什么|为何)?(?:是否|能否|能不能|不能|会不会|突然|不)?(?:连续|突变|跳变)|充(?:电)?(?:到一半|一半|到半|中途|途中|后).{0,14}(?:放电|开关|换路|切换|断开电源|切断电源)|\bRC\s+(?:circuit\s+)?switch|capacitor voltage (?:continuity|jump)|switch(?:ing)? (?:an? )?RC circuit|switch.{0,16}charg.{0,12}discharg/i,
   why:['拨到放电支路的一瞬间，电容电压和电流都会跳变吗？','Do capacitor voltage and current both jump at switch-over?'],
   controls:[{...ctl('cut','换路时刻','Switch time',0,scopeEnd,.7,.05,'s'),crossing:p=>Math.LN2*rcTime(p)},
     ctl('rd','放电电阻 R₂','Discharge R₂',100,5000,1000,50,'Ω'),

@@ -32,7 +32,7 @@ export const doping=lab({
   why:['施主和受主相互补偿，载流子就没了吗？','Does compensation remove every mobile carrier?'],
   controls:[ctl('donor','施主 ND','Donors ND',0,10,4,.1,'×10¹³ cm⁻³'),ctl('acceptor','受主终值 NA','Final acceptors NA',0,10,8,.1,'×10¹³ cm⁻³')],
   duration:6,primary:'acceptor',compare:p=>({...p,acceptor:p.acceptor!==p.donor?p.donor!:p.donor===0?4:0}),
-  fields:[['ef','EF − Ei','EF − Ei','eV',5],['n','电子浓度 n','Electrons n','cm⁻³',3],['holes','空穴浓度 p','Holes p','cm⁻³',3],
+  fields:[['ef','EF − Ei','EF − Ei','eV',3],['n','电子浓度 n','Electrons n','cm⁻³',3],['holes','空穴浓度 p','Holes p','cm⁻³',3],
     ['net','ND − NA','ND − NA','cm⁻³',3],['type','导电类型','Type'],['na','受主浓度','Acceptors','cm⁻³',4],
     ['nd','施主浓度','Donors','cm⁻³',4],['gap','禁带宽度','Band gap','eV',2]],
   inline:['ef','n','holes','net','type','na','nd'],

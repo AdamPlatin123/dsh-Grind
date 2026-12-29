@@ -41,6 +41,7 @@ beforeEach(() => {
     const path = new URL(url, 'http://localhost').pathname
     const { sessionId: _, ...body } = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
     if (init?.method === 'POST') posts.push({ path: path.replace(/^\/diagnostic-tutor\/(?:course)?/, ''), body })
+    if (path.endsWith('/efforts')) return { ok: true, status: 200, json: async () => ({ ok: true, efforts: [] }) }
     if (url.includes('/diagnostic-tutor/lecture')) return { ok: true, status: 200, json: async () => ({ ok: true, view: lecture ?? null, tutorRunning: running, prompted: true }) }
     const id = body.block as string
     if (path.endsWith('/gauge/answer')) course = { ...course, ...answerBlock(view(), id, body.choice as number | null) }
