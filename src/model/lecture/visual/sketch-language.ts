@@ -57,18 +57,23 @@ function syntax(q: Sketch, text: string): DiagramAction | undefined {
 
 function pp(q: Sketch, text: string): Action | undefined {
   if (!/附着|修饰|挂接|指向|attach|modify|modifies/i.test(text)) return
-  const sentence = /\bI saw a guide with binoculars\b/i.test(text)
+  // 提取原句中的观察动作、被看到的人和工具。固定实验只能用于它自己的例句。
+  const pattern = /\b(?:I|we|you|she|he|they)\s+((?:saw|see|sees|watched)\s+((?:a|the)\s+(?:man|woman|guide|boy|girl|birdwatcher|sailor|student|teacher)))\s+(with\s+(?:(?:a|the)\s+(?:telescope|spyglass)|(?:the\s+)?binoculars))\b/gi
+  const matches = [...text.matchAll(pattern)]
+  const given = matches[0]
+  if (matches.length > 1 || given && (/\b(?:with|saw)\b/i.test(text.replace(pattern, '')) || /^\s+(?:in|on|by|at|near|from|and|who|that|of|under|through)\b/i.test(text.slice(given.index! + given[0].length)))) return
+  const sentence = given?.[0].toLowerCase() === 'i saw a guide with binoculars'
   const action = /修饰(?:动词|动作)|挂(?:到|在)动词|接(?:到|在)动词|作工具|用望远镜看|attach\w* to (?:the )?(?:verb|VP)/i.test(text)
   const noun = /修饰名词|挂(?:到|在)名词|接(?:到|在)名词|向导拿|向导带|attach\w* to (?:the )?(?:noun|NP)/i.test(text)
   if (sentence && action !== noun && !/还是|或者|哪|比较|either|\bor\b/i.test(text)) {
     return { type: 'physics', id: q.id, model: 'attachment', params: [{ key: 'attach', value: action ? 0 : 1 }] }
   }
-  if (!/还是|两种|歧义|或者|\bor\b|ambigui/i.test(text)) return
-  if (!sentence && /[“”"']|\bwith\b|\b(?:in|on|by) the\b|例句|下句|这句话|如下/i.test(text)) return
+  if (!/还是|两种|两处|两条|歧义|或者|\bor\b|\bboth\b|\btwo\b|ambigui/i.test(text)) return
+  if (!given && /[“”"']|\bwith\b|\b(?:in|on|by) the\b|例句|下句|这句话|如下/i.test(text)) return
   return { type: 'diagram', id: q.id, nodes: [
-    { id: 'pp', row: 0, col: 1, label: sentence ? 'with binoculars' : (q.zh ? '介词短语 PP' : 'PP') },
-    { id: 'vp', row: 1, col: 0, label: q.zh ? '动词短语 VP' : 'Verb phrase', ...(sentence ? { value: 'saw …' } : {}) },
-    { id: 'np', row: 1, col: 1, label: q.zh ? '名词短语 NP' : 'Noun phrase', ...(sentence ? { value: 'a guide' } : {}) },
+    { id: 'pp', row: 0, col: 1, label: given ? given[3]! : (q.zh ? '介词短语 PP' : 'PP') },
+    { id: 'vp', row: 1, col: 0, label: q.zh ? '动词短语 VP' : 'Verb phrase', ...(given ? { value: given[1]! } : {}) },
+    { id: 'np', row: 1, col: 1, label: q.zh ? '名词短语 NP' : 'Noun phrase', ...(given ? { value: given[2]! } : {}) },
   ], edges: [{ from: 'pp', to: 'vp', label: q.zh ? '可能一' : 'Option A' }, { from: 'pp', to: 'np', label: q.zh ? '可能二' : 'Option B' }] }
 }
 
@@ -90,7 +95,10 @@ export function processDiagram(q: Sketch): Action | undefined {
   const text = q.line
   if (past.test(text) && /时间轴|时间线|时间关系|timeline/i.test(text)) return tense(q)
   if (packet.test(text)) return request(q, text)
-  if (/介词短语|PP\s*附着|prepositional phrase|\bPP attachment\b|\bI saw a guide with binoculars\b/i.test(text)) return pp(q, text)
+  if (/介词短语|PP\s*附着|prepositional phrase|\bPP attachment\b|\bI saw a guide with binoculars\b/i.test(text)) {
+    const given = subject(q, /\bwith\b|[“”"]|例句为/i, /这(?:句|一例)|这个例子|原句|上句|this (?:sentence|example)/i)
+    return pp(q, given ?? text)
+  }
   if (/主谓宾|主语.{0,12}谓语.{0,12}宾语|\bSVO\b|subject[ ,–/-]+verb[ ,–/-]+object/i.test(text)) return syntax(q, text)
   if (/\bunlockable\b/i.test(text)) {
     const undo = /先(?:接|加|构成|组成)\s*(?:un-?|unlock)\b|先解锁|un-? first|unlock first/i.test(text)

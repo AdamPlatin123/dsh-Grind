@@ -21,6 +21,20 @@ export function normalise(text: string): string {
     .replace(/[^\S\n]+/g, ' ')
 }
 
+// A readout may use the exact same symbols and units as an input. Stop at
+// the end of that statement, or earlier at an explicit change of setup.
+// Retain the delimiter so a nearby number cannot attach to a previous label.
+const result = /读到|读出|读数|图(?:上|中)(?:显示|可见)|由图可得|示波器显示|仪表显示|计算(?:结果|得到|可得|得出)|计算得|算(?:出|得)|推得|解得|求得|可得(?:到)?\s*[:=]|结果(?:为|是|:)|(?:此刻|此时)(?!\s*(?:设|取|给定|把|将|改|调|令|若|题设))|(?<![a-z])t *= *(?!0(?:\.0+)? *(?:s|秒))\d+(?:\.\d+)? *(?:s\b|秒)|\b(?:(?:meter|display|scope|chart|graph) (?:reads|shows|indicates)|readings?|(?:we |you )(?:obtain|get|calculate)|(?:computed|calculated) (?:result|value)|the result is)\b/i
+const nextStatement = /(?<=[;。!?\n])|(?<=\.)(?!\d)|(?<=,)(?= *(?:再|然后|接着|现在|then )? *(?:题设|条件|已知|给定|设|令|取|改|调|换|将|把|求|请|画|计算|given\b|set\b|switch\b|change\b|find\b|plot\b))/i
+
+export function conditionsOnly(text: string) {
+  if (!result.test(text)) return text
+  return text.split(nextStatement).map(part => {
+    const start = part.search(result)
+    return start < 0 ? part : part.slice(0, start) + '\n'
+  }).join('')
+}
+
 type Dimension = 'V' | 'A' | 'Ω' | 'Hz' | 'F' | 'K' | '°C' | 'kg' | 'm' |
   '°' | 'm/s' | 'm/s²' | 'N/m' | 'kg/m³' | 'L' | '' | '?'
 export type Unit = Dimension | 'mV' | 'mA' | 'μA' | 'pA' | 'kΩ' | 'μF' | 'cm'
@@ -72,7 +86,7 @@ function readUnit(tail: string): [string, Scale] {
   return ['', ['', 0]]
 }
 
-const join = /(?:[:=≈]|取值为|固定为|设置为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
+const join = /(?:[:=≈]|取值为|固定为|设置为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|换成|恢复到|调回|翻倍到|加倍到|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
 const name = /[a-zA-ZβρηΔθπμ][a-zA-ZβρηΔθπμ0-9]*/g
 
 export class Quantity {
@@ -82,7 +96,12 @@ export class Quantity {
     readonly left: string, readonly right: string, readonly digits: string,
     readonly rawUnit: string, private readonly scale: Scale,
   ) {
-    this.label = left.replace(join, '').trimEnd()
+    // “把偏置升到…” commands a new run. “输出升到…” only describes
+    // a movement of the trace. Require the imperative before treating it
+    // like an assignment.
+    const imperative = /(?:把|将)[^,;。.!?\n]{1,24}$/.test(left)
+    const label = imperative ? left.replace(/(?:升|降|加|增|减|提高|降低|推)(?:到|至|为)\s*$/, '') : left
+    this.label = label.replace(join, '').trimEnd()
     const id = this.label.match(name)?.at(-1)
     const prefix = id ? this.label.slice(0, -id.length) : ''
     // The last symbol of a calculation isn't a new assignment (IC=β IB=…).

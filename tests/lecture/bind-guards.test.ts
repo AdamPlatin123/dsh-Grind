@@ -84,3 +84,32 @@ it('uses the correct electrode, waveform measure and explicitly fixed assumption
   expect(bindVisual('halfrect', '二极管理想，最大反向峰值 10 V。').status).toBe('partial')
   expect(bindVisual('halfrect', '理想管，输入峰值 12 Vrms').status).toBe('conflict')
 })
+
+it('a chart reading is not a missing input, even when it spells the exact symbol and units', () => {
+  for (const [model, spec] of Object.entries(cases)) {
+    for (const [key, [value]] of Object.entries(spec)) {
+      const rest = Object.entries(spec).filter(([k]) => k !== key).map(([, v]) => v[0]).join('，')
+      for (const label of ['图上读到 ', '计算得到 ', 'The display reads ']) {
+        const text = rest + '。\n' + label + value + '。'
+        const b = bindVisual(model, text)
+        expect(b.status, model + '.' + key + ' ' + text).toBe('partial')
+        expect(b.params.some(p => p.key === key), text).toBe(false)
+      }
+    }
+  }
+})
+
+it('explicit results cannot replace conditions or hide a subsequent change of conditions', () => {
+  const given = 'VCC=5 V，RC=1 kΩ，β=100，IB=80 µA。'
+  const expected = bindVisual('bjtload', given)
+  for (const line of ['此时 IB=20 μA。', '读数：IB=20 μA，VCC=4 V。', '由图可得 IB=20 μA。', 'The meter shows IB=20 µA.',
+    't=0.25 s 时，IB=20 μA。']) {
+    expect(bindVisual('bjtload', given + line), line).toEqual(expected)
+  }
+  for (const line of ['改用 IB=20 μA。', '现在 IB=20 μA。', '读数：IC=2mA，再设 IB=20 μA。',
+    '图上读到 IB=20 μA。题设改为 IB=50 μA。', 'The display reads IC=2 mA. Set IB=20 μA.']) {
+    expect(bindVisual('bjtload', given + line).status, line).toBe('conflict')
+  }
+  expect(bindVisual('bjtload', '读数：' + given).status).not.toBe('ready')
+  expect(bindVisual('bjtload', '上图读数：IB=20 μA。\n已知 ' + given)).toEqual(expected)
+})

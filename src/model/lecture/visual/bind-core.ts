@@ -1,4 +1,4 @@
-import { normalise, quantities, type Quantity, type Unit } from './bind-quantity.js'
+import { conditionsOnly, normalise, quantities, type Quantity, type Unit } from './bind-quantity.js'
 
 export type Binding = {
   status: 'ready' | 'partial' | 'conflict' | 'none'
@@ -21,7 +21,7 @@ export class Conditions {
   private readonly zh: boolean
 
   constructor(input: string) {
-    this.text = normalise(input)
+    this.text = conditionsOnly(normalise(input))
     this.facts = quantities(this.text)
     this.zh = /[\u3400-\u9fff]/.test(input)
   }

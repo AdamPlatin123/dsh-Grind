@@ -44,6 +44,12 @@ it('迁移到其它表达式、链表和由“以及”分隔的日期，保留�
   })
 })
 
+it('只给年份且只要年标时，原句只画年份，不能补历史事件', () => {
+  const a = sketchVisual('timeline', ['surrender'], '在时间轴上标出 1911 年和 1912 年。', ['历史'], 'figure', true)
+  expect(a?.type).toBe('scene')
+  if (a?.type === 'scene') expect(a.parts.filter(p => p.text).map(p => p.text)).toEqual(['1911 年', '1912 年'])
+})
+
 it.each([
   ['function', '画出 y = x² 的图像。画出 y = x³ 的图像。'],
   ['function', '看 y=x^2+1 这条抛物线，最低点在原点。'],
@@ -52,7 +58,7 @@ it.each([
   ['structure', '单链表 P → Q → R，沿 next 指针从 R 找到 P。'],
   ['structure', '画出单链表 P → Q → R，沿 next 指针从 P 找到 Z。'],
   ['structure', '画出单链表 P → Q → R 和 P → X → R 的交点。'],
-  ['timeline', '在时间轴上标出 1911 年和 1912 年。'],
+  ['timeline', '在时间轴上标出 1911 年和 1912 年发生的事件。'],
   ['timeline', '在时间轴上标出 1911 年的两次改革。'],
 ])('不从冲突或已丢失关键信息的口读还原 %s · %s', (kind, line) => {
   expect(sketchVisual(kind, [], line, [], 'figure', true)).toBeUndefined()

@@ -1,5 +1,7 @@
 import type { Action, DiagramAction, DiagramEdge, DiagramNode } from '../types.js'
-import { pointer, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
+import { insertTree, searchTree } from './sketch-bst.js'
+import { calls, pushed } from './sketch-stack.js'
+import { held, pointer, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
 
 const list = /链表|链式(?:存储|结构)|\blinked[ -]list\b/i
 const tree = /二叉树|binary tree/i
@@ -33,10 +35,25 @@ function namedChain(q: Sketch, text: string, linked: boolean): DiagramAction | u
     if (from < 0 || to < from || from !== labels.lastIndexOf(m[1]!) || to !== labels.lastIndexOf(m[2]!)) return
   }
   rest = rest.replace(walk, '')
-  if (/\d|(?<!\w)[A-Z](?!\w)/.test(rest)) return
+  // 声明的后继/前驱必须就是相邻节点。“可到达”与“下一跳”是不同条件。
+  const adjacent = new RegExp(String.raw`(?<!\w)(${token})\s*(?:的|\.)?\s*(后继(?:[节结]点)?|前驱(?:[节结]点)?|next|prev)\s*(?:指向|是|为|等于|=|is|points to)\s*(${token})(?!\w)`, 'gi')
+  let focus: [number, number] | undefined
+  for (const m of rest.matchAll(adjacent)) {
+    const a = labels.indexOf(m[1]!), b = labels.indexOf(m[3]!), step = /前驱|prev/i.test(m[2]!) ? -1 : 1
+    if (a < 0 || b < 0 || b !== a + step || a !== labels.lastIndexOf(m[1]!) || b !== labels.lastIndexOf(m[3]!)) return
+    if (/^prev$/i.test(m[2]!)) return // 单链表没有 prev 域。
+    focus = step === 1 ? [a, b] : [b, a]
+  }
+  rest = rest.replace(adjacent, '')
+  if (/\d|(?<!\w)[A-Za-z](?!\w)|后继|前驱|不是|不指向/.test(rest.replace(/\b[Aa]\s+(?=(?:(?:singly|doubly) )?linked[ -]list\b)/g, ''))) return
   if (labels.slice(0, -1).some(s => /^(?:null|nil|∅)$/i.test(s))) return
   if (labels.some((v, i) => /^[a-z]/i.test(v) && labels.indexOf(v) !== i)) return
-  return chain(q, labels, linked ? 'next' : undefined)
+  const action = chain(q, labels, linked ? 'next' : undefined)
+  if (action && focus) {
+    action.nodes[focus[0]]!.value = q.zh ? '前驱' : 'Predecessor'
+    action.nodes[focus[1]]!.value = q.zh ? '后继' : 'Successor'
+  }
+  return action
 }
 
 function splice(q: Sketch, text: string, insert: boolean): DiagramAction | undefined {
@@ -147,7 +164,9 @@ function ends(q: Sketch, text: string, lifo: boolean): Action | undefined {
 }
 
 export function structure(q: Sketch): Action | undefined {
-  let text = subject(q, /链表|二叉树|栈|队列|linked.list|binary tree|\b(?:stack|queue|lifo|fifo)\b/i, /这个结构|这些节点|这个指针|next\s*指针|沿(?:着)?指针|this (?:structure|pointer)|follow (?:the )?next/i)
+  if (searchTree.test(q.line)) return insertTree(q, q.line)
+  if (/调用栈|栈帧|call stack|stack frames?/i.test(q.line)) return calls(q, q.line)
+  let text = subject(q, /链表|二叉树|栈|队列|linked.list|binary tree|\b(?:stack|queue|lifo|fifo)\b/i, /这个结构|这些节点|这个指针|后继|前驱|next\s*指针|沿(?:着)?指针|this (?:structure|pointer)|follow (?:the )?next/i)
   if (text && list.test(text)) {
     // TeX 的 A → B → C 经口读会成为「A 到 B 到 C」。单独的「从 A 到 C」不说明 A 直接连 C。
     text = text.replace(/\\(?:to|rightarrow|longrightarrow)\b/g, '→').replace(/[$]/g, '')
@@ -155,12 +174,13 @@ export function structure(q: Sketch): Action | undefined {
   }
   if (text && list.test(text) && !arrow.test(text) && /(?:从|from)\s*[a-z0-9].*(?:到|to|reach)/i.test(text)) {
     const previous = q.context.find(s => list.test(s))
-    if (previous && arrow.test(previous)) text = previous + '。' + q.line
+    if (previous && !held.test(previous) && arrow.test(previous)) text = previous + '。' + q.line
   }
   if (!text) return
   const options = [list, tree, stack, queue].map(test => test.test(text))
   if (options.filter(Boolean).length !== 1) return
   if (options[0]) return linked(q, text)
   if (options[1]) return binary(q, text)
+  if (options[2] && /[、,，]|以及|\band\b/i.test(text) && concrete.test(text)) return pushed(q, text)
   return ends(q, text, options[2]!)
 }

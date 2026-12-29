@@ -1,3 +1,4 @@
+import { measuredTriangle } from './sketch-triangle.js'
 import type { SceneAction, ScenePart } from '../scene.js'
 import type { Action, PlaneAction, PlaneVector } from '../types.js'
 import { dot, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
@@ -56,7 +57,7 @@ const triangle = /三角形|[△Δ]|\btriangle\b/i
 function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   // 没有边长的示意只编码题目指定的关系。已给坐标、角度或比值不能丢。
   const clean = text.replace(/90\s*(?:°|度|degrees?\b)/gi, '⊥')
-  if (/\d|[=:：]\s*(?!⊥)|高线|底边上的高|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
+  if (/\d|[=:：]\s*(?!⊥)|高线|(?:的|作|画|底边上的)高|外角|内角平分|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
   const labels = clean.match(/(?:三角形|[△Δ]|[Tt]riangle)\s*([A-Z])\s*([A-Z])\s*([A-Z])(?![a-zA-Z])/)
   const names = labels?.slice(1) ?? []
   if (new Set(names).size !== names.length || (clean.match(/三角形|[△Δ]|\btriangle\b/ig)?.length ?? 0) > 1) return
@@ -140,7 +141,7 @@ export function geometry(q: Sketch): Action | undefined {
     .replace(/∠\s*([A-Z])\s*等于\s*/g, '∠$1=')
     .replace(/\\vec\{([a-zA-Z])\}/g, '$1').replace(/\\angle\s*/g, '∠').replace(/\\triangle\s*/g, '△')
   if (/垂直平分线|中垂线|perpendicular bisector/i.test(text)) return bisector(q, text)
-  if (triangle.test(text)) return triangleScene(q, text)
+  if (triangle.test(text)) return measuredTriangle(q, text) ?? triangleScene(q, text)
   if (circle.test(text)) return circleScene(q, text)
   return plane(q, text)
 }

@@ -5,7 +5,7 @@ import type { Quantity } from './bind-quantity.js'
 const fluid = /(?:(?:液体|液|水|流体|油)(?:的)?密度(?:\s*ρ)?|ρ(?:液体?|水|油|流体)|\b(?:fluid|liquid|water|oil) density|\bdensity of (?:the )?(?:fluid|liquid|water|oil))$/i
 const solid = /(?:(?:物体|木块|物块|木头|小块|方块|金属块|固体)(?:的)?密度(?:\s*ρ)?|ρ(?:物体?|块|木块?|固体?)|\b(?:block|solid|object|wood) density|\bdensity of (?:the )?(?:block|solid|object|wood))$/i
 const volume = /(?:体积|\bvolume(?: of (?:the )?(?:block|object))?)$/i
-const displaced = /(?:排(?:开(?:的)?|出|入)?(?:液体?|水)?|浸(?:没|入)(?:部分)?|露出(?:部分)?|液体|水|容器|水槽)(?:的)?体积|(?:displaced|submerged|immersed|liquid|water|tank) volume|\bv(?:排|浸|液|水)/i
+const displaced = /(?:排开|浸入|浸没|浸在|露出|浮出|水下|[水液]面[上下])[^,;。\n]{0,10}(?:体积|v)$|(?:排(?:开(?:的)?|出|入)?(?:液体?|水)?|浸(?:没|入)(?:部分)?|露出(?:部分)?|液体|水|容器|水槽)(?:的)?体积|(?:displaced|submerged|immersed|liquid|water|tank) volume|\bv(?:排|浸|液|水)/i
 const centre = /(?:中心|中点|质心|\bcent(?:re|er))[^,;。\n]{0,12}$/i
 const below = /(?:液面下(?:方)?|水面下(?:方)?|水下|液面以?下|深度|深|\bdepth)$/i
 const above = /(?:水面上(?:方)?|液面上(?:方)?|液面以?上|高度|\bheight)$/i

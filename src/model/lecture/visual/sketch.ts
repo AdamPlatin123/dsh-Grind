@@ -1,5 +1,6 @@
 import type { Action } from '../types.js'
 import { cube } from './sketch-limits.js'
+import { marketScene } from './sketch-market.js'
 import { motion } from './sketch-motion.js'
 import { particles, spatialMolecule } from './sketch-particles.js'
 import { held, type Sketch } from './sketch-common.js'
@@ -27,7 +28,7 @@ export function sketchVisual(kind: string, models: readonly string[], line: stri
   if (!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(id) || !line.trim() || line.length > 1400 || held.test(line)) return
   const q: Sketch = { id, line: line.trim(), context: context.slice(0, 6).filter(t => t && t.length <= 1400), models, zh }
   switch (kind) {
-    case 'function': return graph(q)
+    case 'function': return marketScene(q) ?? graph(q)
     case 'geometry': return geometry(q)
     case 'force': return motion(q) ?? mechanics(q)
     case 'space': return spatialMolecule(q) ?? cube(q)

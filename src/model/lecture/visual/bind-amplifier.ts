@@ -10,6 +10,7 @@ function feedback(q: Quantity) {
 }
 
 function source(q: Quantity) {
+  if (/(?:等效输入电阻|输入等效电阻|equivalent input resistance|effective input resistance)(?: *rin)?$/i.test(q.label)) return false
   return /^(?:ri|rin)$/.test(q.symbol) ||
     /(?:输入(?:侧)?电阻|\binput resist(?:or|ance))(?:\s*r\d+)?$/i.test(q.label) ||
     /^(?:的?输入电阻|input resistor\b)/i.test(q.right) ||
@@ -68,6 +69,8 @@ export function amplifier(c: Conditions, invert: boolean) {
     else if (q.symbol === 'vref' || /(?:参考电压|基准电压|reference voltage)$/i.test(q.label) ||
       (invert && /(?:(?:同相|非反相)(?:输入)?端(?:接|电压)?|\bnon[- ]?inverting (?:terminal|input))$/i.test(q.label))) {
       c.fixed('Vref', 'V', q, 0)
+    } else if (q.dimension === 'V' && /^in(?:[.,;!?]|$| (?:gives|produces|yields)\b)/i.test(q.right)) {
+      if (/\bgo back$/i.test(q.label) || c.value('vin') !== undefined) c.take('vin', 'V', q)
     } else if (input(q)) {
       if (/^\(?(?:rms\b|p-?p\b|有效值|峰峰值)/i.test(q.right)) c.fail('需输入终值', 'The static model needs the final input voltage')
       else c.take('vin', 'V', q)

@@ -2,8 +2,9 @@ import type { Conditions } from './bind-core.js'
 import { quantities, type Quantity } from './bind-quantity.js'
 
 export function gain(q: Quantity) {
+  if (/(?:强迫|强制|饱和时|\bforced\b)[^,;。\n]{0,14}$/i.test(q.label)) return false
   return /^(?:β|beta|hfe)$/.test(q.symbol) ||
-    /(?:直流电流放大系数|电流放大倍数|电流增益|\bcurrent gain)$/i.test(q.label)
+    /(?:直流电流放大系数|电流放大倍数|电流增益|\bcurrent gain|\bchange (?:only )?(?:the )?active gain)$/i.test(q.label)
 }
 
 export function collector(q: Quantity) {
@@ -26,7 +27,7 @@ function saturation(q: Quantity) {
 
 function base(q: Quantity) {
   return /^(?:ib|ibq|ib0)$/.test(q.symbol) ||
-    /(?:基极(?:直流)?电流(?:终值)?|\bbase current)$/i.test(q.label) ||
+    /(?:基极(?:直流)?电流(?:终值)?|给基极|\bbase current|\bdrive (?:the )?base with)$/i.test(q.label) ||
     /^(?:的?基极电流|base current\b)/i.test(q.right)
 }
 
@@ -70,6 +71,7 @@ export function grounded(c: Conditions, scope: boolean) {
     '需发射极接地的 NPN 电流驱动', 'Needs a grounded-emitter NPN with current drive')
   c.reject(/(?:方波|三角波|锯齿波|square wave|triangular wave|sawtooth)/i,
     '不支持这种基极波形', 'Unsupported base waveform')
+  if (!scope && /断开基极(?:电流|驱动)|\bremove (?:the )?base drive\b/i.test(c.text)) c.add('ib', 0)
   const sine = scope && baseSine(c)
   if (!scope) c.reject(/(?:\bib\s*\(t\)|(?:基极|偏置)[^,。\n]{0,16}(?:叠加|正弦)|\bsine\b|\bsinusoidal\b)/i,
     '直流工作点不能代替交流波形', 'This DC model cannot reproduce AC drive')
@@ -81,6 +83,7 @@ export function grounded(c: Conditions, scope: boolean) {
     if (saturation(q)) c.fixed('VCE(sat)', 'V', q, .2)
     else if (gain(q)) c.take('beta', '', q)
     else if (collector(q)) c.take('rc', 'kΩ', q)
+    else if (c.value('rc') !== undefined && /(?:把电阻|将电阻|\bdouble (?:the )?resistor)$/i.test(q.label)) c.take('rc', 'kΩ', q)
     else if (supply(q)) c.take('vcc', 'V', q)
     else if (q.symbol === 're' || /射极电阻|emitter resistor/i.test(q.label)) c.fixed('RE', 'kΩ', q, 0)
     else if (/^(?:rb|vbb|rl)$/.test(q.symbol) || /(?:基极电阻|基极电源|base resistor)$/i.test(q.label)) {
@@ -88,7 +91,7 @@ export function grounded(c: Conditions, scope: boolean) {
     } else if (scope && (q.dimension === 'Hz' || q.symbol === 'f' || /频率$|frequency$/i.test(clause)) && !/(?:采样|sampling)/i.test(clause)) c.fixed('f', 'Hz', q, 1000)
     else if (scope && !output && bias(q)) c.take('bias', 'μA', q)
     else if (scope && !output && amplitude(q)) c.take('amp', 'μA', q)
-    else if (base(q) && !/(?:峰值|瞬时|peak|instantaneous)/i.test(q.label.slice(-12))) {
+    else if (base(q) && !/(?:峰值|正峰|负峰|波峰|波谷|瞬时|peak|instantaneous)[^,;。\n]{0,12}$/i.test(q.label)) {
       if (sine && q.right.startsWith('+')) continue
       // An instantaneous or crest IB in an explanation is not the DC bias.
       if (!scope) c.take('ib', 'μA', q)

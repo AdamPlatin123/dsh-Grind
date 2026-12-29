@@ -8,6 +8,7 @@ function thermal(q: Quantity) {
 }
 
 function collectorCurrent(q: Quantity) {
+  if (/(?:瞬时|峰值|正峰|负峰|波峰|波谷|\b(?:peak|instantaneous)\b)[^,;。\n]{0,16}$/i.test(q.label)) return false
   if (/(?:交流|增量|信号峰值|peak|increment|signal)\s*(?:集电极电流|ic|collector current)$/i.test(q.label)) return false
   return /^(?:ic|icq|ic0)$/.test(q.symbol) ||
     /(?:集电极(?:静态|直流|偏置)?电流|\bcollector (?:bias )?current)$/i.test(q.label) ||
@@ -90,6 +91,7 @@ export function differential(c: Conditions) {
     else if (tail(q)) c.take('it', 'mA', q)
     else if (/(?:[vu](?:b|i)1\s*-\s*[vu](?:b|i)2)$/i.test(q.label)) c.take('vd', 'mV', q)
     else if (/(?:[vu](?:b|i)2\s*-\s*[vu](?:b|i)1)$/i.test(q.label)) c.take('vd', 'mV', q, -1)
+    else if (/(?:输出|集电极|\b(?:output|collector)\b)[^,;。.!?\n]{0,12}(?:差分|差模|[vu](?:d|id|diff)|differential)[^,;。.!?\n]*$/i.test(q.label)) continue
     else if (/^[vu](?:d|id|diff)$/.test(q.symbol) ||
       /(?:差(?:分|模)(?:输入)?(?:电压)?|\bdifferential (?:input(?: voltage)?|voltage))$/i.test(q.label)) c.take('vd', 'mV', q)
     else if (/^[vu](?:b|i|in)[12]$/.test(q.symbol)) c.take('b' + q.symbol.slice(-1), 'mV', q)

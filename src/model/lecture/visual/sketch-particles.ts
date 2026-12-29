@@ -45,6 +45,13 @@ export function spatialMolecule(q: Sketch): PhysicsAction | undefined {
   if (selected.filter(Boolean).length !== 1 || /\d/.test(text.replace(/\b(?:CH4|H2O|CO2|3D)\b/ig, ''))) return
   const species = selected.indexOf(true)
   if (species !== 2 && /正四面体|tetrahedron/i.test(text) || species === 2 && /平面|直线|planar|linear/i.test(text)) return
+  if ((species === 0 && /折角|折线|弯曲|V[形型]|bent/i.test(text)) || (species === 1 && /直线|线性|linear/i.test(text))) return
+  const bonds = text.match(/([一二两三四五六])(?:根|条|个)\s*([A-Z])\s*[-–—]\s*([A-Z])\s*键/)
+  if (bonds) {
+    const pair = bonds.slice(2).sort().join('')
+    const count = '零一二三四五六'.indexOf(bonds[1]!.replace('两', '二'))
+    if (pair !== ['CO', 'HO', 'CH'][species] || count !== (species === 2 ? 4 : 2)) return
+  }
   // 起始视角只设相机，几何由分子种类唯一确定。
   return { type: 'physics', id: q.id, model: 'vsepr', params: [{ key: 'species', value: species }, { key: 'azimuth', value: 0 }] }
 }
@@ -53,5 +60,5 @@ export function particles(q: Sketch): Action | undefined {
   const text = subject(q, /有丝分裂|减数分裂|半透膜|选择透过性膜|\b(?:mitosis|mitotic|meiosis|membrane)\b/i,
     /姐妹染色单体|穿过膜|通过膜|水分子.*跨膜|sister chromatids|cross the membrane/i)
   if (text) return anaphase(q, text) ?? membrane(q, text)
-  if (/甲烷|\bC\s*H\s*[_₄4{]|methane|三维|空间构型|旋转|3D\b|rotate/i.test(q.line)) return spatialMolecule(q)
+  if (/甲烷|\bC\s*H\s*[_₄4{]|methane|三维|空间(?:构型|结构)|旋转|3D\b|rotate/i.test(q.line)) return spatialMolecule(q)
 }

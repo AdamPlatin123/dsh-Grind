@@ -21,9 +21,10 @@ const start = /(?:初速(?:度|率)?(?:大小)?|初始(?:速度|速率)|出发�
 const rest = /(?:从|由|开始时|起初|初始|初态|起始)(?:完全)?静止|静止(?:出发|开始|释放|松手)|初速(?:度)?(?:为|是|=)零|\b(?:starts?|released?|launched|dropped) (?:from |at )?rest\b/i
 const direction = /(?:朝|向)(?:左|右)(?:的)?$|\b(?:to the (?:left|right)|(?:left|right)wards?)$/i
 
-const later = /(?:此时|此刻|当前|最后|最终|末态|末速度|刚落地|落地时|停车时|读数|读到|读出|图上显示|到达最高点|(?:秒|\bs|s)\s*(?:后|末)|\b(?:finally|current|later|at impact|at the apex|final))[^,;。\n]{0,16}$/i
+const later = /(?:此时|此刻|当前|最后|最终|末态|末速度|刚落地|落地时|停车时|读数|读到|读出|图上显示|到达最高点|(?:秒|s)\s*(?:后|末|时)|\b(?:finally|current|later|at impact|at the apex|final))[^,;。\n]{0,16}$/i
 
 function initial(q: Quantity) {
+  if (/^(?:的速度)?(?:落地|着地|撞击|到达|通过终点|抵达|hits? (?:the )?ground)/i.test(q.right)) return false
   return q.symbol === 'v0' || start.test(q.label.replace(direction, '').replace(/(?:为|是|=)\s*$/, '').trim()) ||
     /^(?:的?初速(?:度)?|initial (?:velocity|speed)\b)/i.test(q.right) ||
     (q.dimension === 'm/s' && /(?:以|初始以|出发时|刹车前|\b(?:starts?|launched|thrown|fired|travelling|moving)(?: at| with)?)$/i.test(q.label))
@@ -162,7 +163,7 @@ export function spring(c: Conditions) {
     else if (q.symbol === 'k' || /(?:劲度(?:系数)?|弹簧(?:刚度|常数)|刚度|\bspring constant|\bstiffness)$/i.test(q.label) ||
       /^(?:的?弹簧|spring\b)/i.test(q.right) && q.dimension === 'N/m') c.take('stiffness', 'N/m', q)
     else if (mass(q)) c.take('mass', 'kg', q)
-    else if ((q.symbol === 'a' && /[=:≈]$/.test(q.left)) || /(?:振幅|\bamplitude)$/i.test(q.label)) c.take('amplitude', 'm', q)
+    else if ((q.symbol === 'a' && q.dimension !== 'm/s²' && /[=:≈]$/.test(q.left)) || /(?:振幅|\bamplitude)$/i.test(q.label)) c.take('amplitude', 'm', q)
     else if (q.symbol === 'x0' || /(?:初始位移|向右拉(?:开|伸)?|拉长|拉开|从右边|平衡位置右(?:边|侧)|\binitial displacement|\bstretched by)$/i.test(q.label)) {
       c.take('x0', 'm', q)
     } else if (/^(?:μ|mu|μk)$/.test(q.symbol) || /(?:摩擦[因系]数|coefficient of friction)$/i.test(q.label)) {

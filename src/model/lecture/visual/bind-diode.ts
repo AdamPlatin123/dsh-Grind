@@ -10,7 +10,8 @@ export function diodeLoad(c: Conditions) {
   for (const q of c.facts) {
     if (/^(?:[vu]s|vcc|vdd)$/.test(q.symbol) || /(?:电源(?:电压|终值)?|直流源|\bsupply(?: voltage)?)$/i.test(q.label) ||
       /^(?:的?电源|supply\b)/i.test(q.right)) c.take('supply', 'V', q)
-    else if (q.symbol === 'r' || /(?:串联(?:电阻)?|串接|电阻|\bseries resist(?:or|ance))$/i.test(q.label) ||
+    else if (/(?:动态|微分|等效|结|小信号|二极管)(?:的)?电阻(?: *r)?$/i.test(q.label)) continue
+    else if (q.symbol === 'r' || /(?:串联(?:电阻)?|串接|电阻|\bdouble (?:the )?resistance|\bseries resist(?:or|ance))$/i.test(q.label) ||
       /^(?:的?(?:串联)?电阻|resistor\b|in series\b)/i.test(q.right)) c.take('r', 'kΩ', q)
     else if (/^(?:is|isat)$/.test(q.symbol) || /(?:饱和电流|\bsaturation current)$/i.test(q.label) ||
       /^(?:的?(?:反向)?饱和电流|saturation current\b)/i.test(q.right)) c.take('isat', 'pA', q)
@@ -27,7 +28,7 @@ export function diodeLoad(c: Conditions) {
   return c.finish({ supply: [0, 8], r: [.2, 5], isat: [1, 100, true] })
 }
 
-const out = /(?:输出|纹波|负载|整流后|反向|耐压|脉动|\b(?:output|ripple|load|rectified|reverse)\b)[^,;。.!?\n]{0,16}$/i
+const out = /(?:输出|纹波|负载|整流后|反向|耐压|脉动|电容(?:器)?(?:两端|电压|端电压)|\b(?:output|ripple|load|rectified|reverse|capacitor voltage)\b)[^,;。.!?\n]{0,16}$/i
 const source = /(?:输入(?:电压)?|交流(?:源|电压)?|(?:电压|信号|正弦)源|正弦(?:波|电压)?|次级(?:电压)?|\b(?:input|source|sine|secondary))$/i
 const peak = /(?:峰值(?:电压)?|幅值|振幅|\b(?:peak(?:s| voltage)?|amplitude))$/i
 const rms = /(?:有效值|均方根值?|\brms(?: voltage)?)$/i
@@ -68,6 +69,7 @@ function capacitor(q: Quantity) {
 }
 
 function drop(q: Quantity, half: boolean) {
+  if (/(?:电阻|负载|电源|内阻|输出)(?:上|两端|的)?(?:电压降|压降)$/i.test(q.label)) return false
   if (/(?:两只|两个|总压降|合计|total|both)/i.test(q.label.slice(-18))) return false
   return /^(?:[vu](?:d|f|on|don)|drop)$/.test(q.symbol) || diode.test(q.label) ||
     /[uv]d(?:,?on|\(on\))$/i.test(q.label) ||
@@ -100,7 +102,7 @@ export function rectifier(c: Conditions, half: boolean) {
     '需要正弦输入、正向整流与周期稳态', 'Needs positive rectification of a sinusoid in periodic operation')
   c.reject(half ? /桥式|全波|整流桥|桥堆|\b(?:bridge|full.wave)\b/i : /(?:单管)?半波整流|\bhalf.wave\b/i,
     '整流电路与模型不符', 'Incompatible rectifier topology')
-  const removed = /(?:无|不接|去掉|移除|不加|没有)(?:并联|滤波)?(?:电容|滤波)|\b(?:no|without) (?:a )?(?:filter|capacitor)|\bunfiltered\b/i
+  const removed = /(?:无|不接|去掉|移除|不加|没有)(?:并联|滤波)?(?:电容|滤波)|(?:把|将)(?:并联|滤波)?电容(?:移除|拆掉|去掉|断开)|\bremove (?:the )?(?:filter )?capacitor\b|\b(?:no|without) (?:a )?(?:filter|capacitor)|\bunfiltered\b/i
   if (half && !removed.test(c.text)) c.reject(/滤波|并联电容|有电容|filter(?:ed|ing)?\b|capacitor/i,
     '半波模型没有滤波电容', 'The half-wave model has no filter capacitor')
   if (!half && removed.test(c.text)) c.add('c', 0)
@@ -111,7 +113,7 @@ export function rectifier(c: Conditions, half: boolean) {
     else if (drop(q, half)) c.take('drop', 'V', q)
     else if (frequency(q)) c.take('hz', 'Hz', q)
     else if (load(q)) c.take('rl', 'kΩ', q)
-    else if (capacitor(q)) {
+    else if (capacitor(q) || (q.dimension === 'F' && /(?:换成|\buse)$/i.test(q.left) && c.value('c') !== undefined)) {
       if (half) c.fixed('C', 'μF', q, 0)
       else c.take('c', 'μF', q)
     } else {

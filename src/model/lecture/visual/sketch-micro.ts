@@ -21,7 +21,7 @@ export function molecular(q: Sketch): MoleculeAction | undefined {
     .replace(/\b([HSNC])\s+([O2])\s+([2SO])\b/g, '$1$2$3').replace(/\bO\s+3\b/g, 'O3')
   const raw = subject({ ...q, line: compact(q.line), context: q.context.map(compact) }, atomName, /这个分子|该分子|它的(?:键角|构型)|\b(?:its bond angle|this molecule)\b/i)
   if (!raw || unrelated.test(raw)) return
-  if (/三维|旋转|3D\b|rotate|与.{0,12}对比|氢氧化|甲醇|甲酸|硫酸|碳酸|硝酸|过氧|水溶液|水蒸气分子间|结晶水/i.test(raw)) return
+  if (/三维|空间(?:结构|构型)|旋转|3D\b|rotate|与.{0,12}对比|氢氧化|甲醇|甲酸|硫酸|碳酸|硝酸|过氧|水溶液|水蒸气分子间|结晶水/i.test(raw)) return
   const text = raw.replace(/水的(?=键角|分子结构)/g, '水分子的').replace(/[_{}$]/g, '').replace(/₂/g, '2').replace(/₃/g, '3')
   const found = catalog.filter(([, pattern]) => pattern.test(text))
   if (found.length !== 1 || /(?:[A-Z][a-z]?\d*){2,}/.test(text.replace(new RegExp(found[0]![1], 'ig'), '').replaceAll('VSEPR', ''))) return
