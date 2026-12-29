@@ -25,6 +25,7 @@ import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
 import type { Picked } from './pen.js'
+import { useJots } from '../jot/state.js'
 import { useKeys } from './keys.js'
 import { QuoteButton } from './quote.js'
 import type { Quoted } from './quote.js'
@@ -129,6 +130,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   /** 选中的不在板书上（标题、导师正在说的话），描不了圈，只引用这几个字。 */
   const [quoted, setQuoted] = useState<string | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const jots = useJots(api.jots, !still)
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
   const { voice: choice, trying, sound } = useBoardPrefs()
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
@@ -252,6 +254,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   const retell = useRetell({ api, act, lecture, running, speak })
   const talking = retell?.on === true && view.phase === 'done' ? retell : undefined
+  // 圈东西问、换自己来讲的时候，写写画画先收起来
+  useEffect(() => { if (pen || talking) jots.close() }, [pen, talking !== undefined])
   // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
@@ -322,6 +326,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
       <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
+        // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
+        jots={shared || talking?.covered ? undefined : jots}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
@@ -331,9 +337,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
         pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune}
+        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} jots={jots}
       />}
-      {!still && !talking && !pen && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
+      {!still && !talking && !pen && !(jots.on && jots.tool !== 'hand') && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
     </div>
   )
 }

@@ -9,13 +9,17 @@ import { useSyncExternalStore } from 'react'
 import { skipped, unasked } from '../../model/course/level.js'
 import { isAgain, localDay, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView, QuizItem, QuizView, Told } from '../../model/course/types.js'
+import type { SharedCourse } from '../../model/course/shared.js'
 import type { LessonEdit } from '../../model/course/schema.js'
 import { ApiError, post, request } from '../request.js'
 import { basicsOf } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
+/** 刚放的书没用上，是为什么。 */
+export interface Unused { readonly name: string; readonly why: 'other' | 'unread' | 'reading' }
 export interface CourseReply {
+  readonly unused?: readonly Unused[]
   readonly query?: string
   readonly choices?: [string, string][]
   readonly searching?: boolean
@@ -173,6 +177,16 @@ async function act(path: string, body: Record<string, unknown> = {}): Promise<bo
   } finally {
     if (page === visit) patch({ busy: false })
   }
+}
+
+/* ------------------------------------------------------------- 发给别人，收别人的 */
+
+export const packed = async (sessionId: string): Promise<SharedCourse> => (await post<{ file: SharedCourse }>('/share', { sessionId }, 'course')).file
+export const setLevel = (question: string, answer: string): Promise<boolean> => act('/import/level', { question, answer })
+/** 缺的书在不在这台电脑上。`ids` 是刚放的几份，返回其中没用上的。 */
+export async function findBooks(ids: readonly string[]): Promise<readonly Unused[]> {
+  if (!(await act('/import/books', { ids }))) throw new Error('the books could not be placed')
+  return state.reply?.unused ?? []
 }
 
 /* ------------------------------------------------------------- 摸底 */

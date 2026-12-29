@@ -2,6 +2,7 @@
  * 带着自己的课本来上课，从头走到尾：拖进主页、勾一章、照着书排课、书页摆上白板、导师圈书、学习者圈书来问、存成网页时不带书。
  * 先用 `DTUTOR_MOCK_SEES=1 run-m1.sh --mock` 起好宿主，再运行 `DTUTOR_E2E_ROOT=/tmp/<目录> node tools/e2e/book-walk.mjs`。书是现做的，见 `lib/heat-book.mjs`。
  */
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -133,6 +134,11 @@ try {
     return { status: reply.status, picture: /image\/png;base64/.test(JSON.stringify(data)), text: JSON.stringify(data).includes('这一段是说明用的文字') || JSON.stringify(data).includes('室温 20 ℃'), page: JSON.stringify(data).includes('《热学小课本》第 5 页') }
   })
   check('存成网页：写着是哪本书第几页，书页的图和原文都不带', shared.status === 200 && !shared.picture && !shared.text && shared.page, JSON.stringify(shared))
+  // 存给自己的那一份：书是自己的，页要带上
+  const saved = await page.eval(async () => (await fetch('/diagnostic-tutor/share/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession, look: { width: Math.round(document.querySelector('.dt2-wb-sheet').getBoundingClientRect().width), font: 'dt2-cmu', size: 'medium' } }) })).text())
+  await writeFile(join(root, 'shots', 'book-notes.html'), saved)
+  const sheets = Object.values(JSON.parse(/id="lesson">(.*?)<\/script>/s.exec(saved)?.[1] ?? '{}').sheets ?? {})
+  check('存给自己的笔记：书页的图带上了', sheets.length > 0 && sheets.every(({ src }) => src?.startsWith('data:image/png')), `${sheets.length} 页，${Math.round(saved.length / 1024)} KB`)
 
   await click('[data-dt2-action="route"]')
   await click('[data-dt2-action="home"]')

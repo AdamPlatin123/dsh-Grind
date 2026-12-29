@@ -26,6 +26,8 @@ import { SaveError } from './save-notes.js'
 import type { Search } from '../textbooks/search.js'
 import { CourseError } from './store.js'
 import type { CourseStore } from './store.js'
+import { sharedRoutes } from './shared.js'
+import type { SharedDeps } from './shared.js'
 import { textbookRoutes } from './textbook-http.js'
 
 export const COURSE_PREFIX = '/diagnostic-tutor/course'
@@ -34,6 +36,9 @@ const MAX_BODY = 1024 * 1024
 
 export interface CourseHttpDeps {
   readonly search?: Search
+  /** 学习者给这门课改的名字；他放过的资料。存课、收课时用。 */
+  readonly title?: SharedDeps['title']
+  readonly shelf?: SharedDeps['shelf']
   readonly store: CourseStore
   readonly lectures: LectureStore | undefined
   readonly wake: (sessionId: string, text: string, waits?: Waits) => WakeResult
@@ -115,7 +120,7 @@ const placeText = (view: CourseView, { kind, what, said, during }: PauseView): s
   : kind === 'circle' ? say(view, `我圈住了${what}，问：${said}`, `I circled ${what} and asked: ${said}`) : say(view, `${during ? `讲到「${during}」时，` : ''}我问过：${what}`, `${during ? `During “${during}” ` : ''}I asked: ${what}`))
 const KIND_NAMES = { short: ['短时间搞懂它', 'understand it quickly'], long: ['长期自学', 'study it long-term'], review: ['复习，准备考试', 'review it for an exam'], paper: ['读懂这篇论文', 'understand this paper'] } as const
 
-export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam, search }: CourseHttpDeps): ReturnType<typeof guarded> {
+export function createCourseHandler({ store, lectures, wake, running, onAnswer, save, name, books, exam, search, title, shelf }: CourseHttpDeps): ReturnType<typeof guarded> {
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> => {
     const view = store.view(sessionId)
@@ -189,6 +194,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       return reply(input.sessionId, open(input.sessionId, (first ?? say(view, `我想学「${input.topic}」，打算${zh}。${papers ? '' : '先出几道选择题，问清楚我的情况吧。'}`, `I want to learn "${input.topic}" and ${en}.${papers ? '' : ' Please start with a few multiple-choice questions about where I am.'}`)) + brought(view) + broughtPapers(view) + material(view, source)))
     },
     ...textbooks.routes,
+    ...sharedRoutes({ store, name, title, shelf, books, reply: (sessionId, extra) => ({ ...reply(sessionId), ...extra }) }),
     '/basics': async (body) => {
       const { sessionId, answers, way, learn } = Basics.parse(body)
       return reply(sessionId, planIfReady(await store.setBasics(sessionId, answers, { way, learn })))

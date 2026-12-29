@@ -16,6 +16,7 @@ import { useLocale, useText } from '../text.js'
 import { setPicturesOn, usePicturesOn } from '../pictures.js'
 import { CircleCaption, CirclePanel } from './circle.js'
 import type { PenState } from './circle.js'
+import type { Jots } from '../jot/state.js'
 import type { AskEffortReply } from '../../../model/own-model.js'
 import { EffortPick } from './effort.js'
 import { VoicePick } from './voices.js'
@@ -23,6 +24,8 @@ import { WaitedHere } from './waiting.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
 export interface ControlsProps {
+  /** 学习者自己写写画画。没有就不给这个按钮。 */
+  readonly jots?: Jots | undefined
   readonly player: LecturePlayer
   readonly view: PlayerView
   readonly tutorRunning: boolean
@@ -258,7 +261,10 @@ export function Controls(props: ControlsProps): ReactNode {
       {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
       {!asking && (
         <div className="dt2-wb-bar">
-          <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
+          <div className="dt2-wb-where">
+            <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
+            {started && props.jots?.can && <button type="button" className="dt2-btn dt2-btn-quiet dt2-wb-note-open" aria-pressed={props.jots.on} data-dt2-wb-act="jot" title={copy.jotTip} aria-label={copy.jot} onMouseDown={(event) => event.preventDefault()} onClick={props.jots.on ? props.jots.close : props.jots.open}><Icon name="edit" /><span className="dt2-wb-hand-label">{copy.jot}</span></button>}
+          </div>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
             {started && pen && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="circle" title={copy.circleTip} aria-label={copy.circle} onClick={pen.start}><Icon name="circle" /><span className="dt2-wb-hand-label">{copy.circle}</span></button>}

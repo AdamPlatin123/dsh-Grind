@@ -8,6 +8,8 @@ import type { CourseExam } from '../book/exam.js'
 import { BOOK_ID, MAX_BOOKS, MAX_PAGES } from '../book/types.js'
 import type { CourseBook } from '../book/types.js'
 import { LocaleSchema, SAFE_KEY } from '../schema.js'
+import { SHARED_FORMAT, SHARED_VERSION } from './shared.js'
+import type { FromOther, SharedCourse } from './shared.js'
 import type { Course, Quiz } from './types.js'
 
 const Key = z.string().regex(SAFE_KEY)
@@ -79,6 +81,28 @@ const lessonFields = {
 const loose = { ...lessonFields, goal: z.string().trim().max(300), points: z.array(z.string().trim().min(1).max(POINT_MAX)).max(8) }
 const Lesson = z.object({ id: LessonId, ...loose, pages: Pages.optional(), exam: z.array(TopicId).optional() })
 
+/** 别人发来的文件：只收认得的几栏，多出来的丢掉。里面的字会给导师看，所以限长、去掉控制字符。 */
+const clean = <T extends z.ZodType>(schema: T) => z.preprocess((text) => (typeof text === 'string' ? text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ') : text), schema)
+const ForeignBook = z.object({
+  id: z.string().regex(BOOK_ID), name: clean(z.string().trim().min(1).max(200)), kind: BookKindSchema, pages: Sheet, shift: z.number().int().nonnegative().optional(),
+  chapters: z.array(z.object({ title: clean(z.string().trim().max(200)), level: z.union([z.literal(1), z.literal(2)]), from: Sheet, to: Sheet })).max(1000),
+  picks: z.array(Span).min(1).max(300), article: z.literal(true).optional(), url: z.string().url().regex(/^https?:\/\//).max(2000).optional(),
+})
+const ForeignLesson = z.object({
+  kind: lessonFields.kind, minutes: Minutes, day: Day,
+  title: clean(lessonFields.title), en: clean(lessonFields.en), ask: clean(lessonFields.ask), unit: clean(lessonFields.unit),
+  goal: clean(loose.goal), points: z.array(clean(z.string().trim().min(1).max(POINT_MAX))).max(8),
+  pages: z.object({ book: z.number().int().nonnegative(), from: Sheet, to: Sheet }).refine(({ from, to }) => from <= to).optional(),
+})
+export const SharedCourseSchema = z.object({
+  format: z.literal(SHARED_FORMAT), v: z.literal(SHARED_VERSION), topic: clean(z.string().trim().min(1).max(300)), kind: CourseKindSchema, locale: LocaleSchema,
+  lessons: z.array(ForeignLesson).min(1).max(MAX_LESSONS), books: z.array(ForeignBook).max(MAX_BOOKS).optional(),
+}).refine(({ lessons, books = [] }) => lessons.every(({ pages }) => !pages || pages.book < books.length), 'a lesson points at a material that is not in the file')
+  .refine(({ books = [] }) => new Set(books.map(({ id }) => id)).size === books.length, 'the same material is listed twice') as z.ZodType<SharedCourse>
+const FromOtherSchema: z.ZodType<FromOther> = z.object({
+  at: z.string(), lacks: z.array(ForeignBook.extend({ lessons: z.array(z.object({ id: LessonId, from: Sheet, to: Sheet })) })) as unknown as z.ZodType<FromOther['lacks']>,
+})
+
 const Name = z.string().trim().min(1).max(200)
 export const SOURCE_TEXT_MAX = 12_000
 /** 照着学的材料。那段回答的原文只随第一句话发给导师，不存进课程记录。 */
@@ -92,7 +116,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
-  textbooks: Selection.optional(),
+  textbooks: Selection.optional(), fromOther: FromOtherSchema.optional(),
   basics: BasicsSchema.optional(), intakeSkippedAt: z.string().optional(), way: WaySchema.optional(), learn: WaySchema.optional(),
   rounds: z.array(z.object({
     id: Key, askedAt: z.string(), questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), multi: z.boolean().optional(), newcomer: z.boolean().optional(), before: z.boolean().optional(), none: z.string().optional() })).min(1),

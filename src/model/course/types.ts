@@ -11,6 +11,7 @@ import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
 import { asksBackground, saysNever } from './level.js'
 import type { Schedule } from './schedule.js'
+import type { FromOther } from './shared.js'
 import type { Mend, Slip } from './slips.js'
 
 export type CourseKind = 'review' | 'long' | 'short' | 'paper'
@@ -93,6 +94,8 @@ export interface Course {
   kind: CourseKind
   topic: string
   source?: CourseSource | undefined
+  /** 路线是别人排好、存成文件发过来的。 */
+  fromOther?: FromOther | undefined
   /** 学习者带来的教材和资料，和勾好的范围。 */
   books?: CourseBook[] | undefined
   textbooks?: SelectionState | undefined
