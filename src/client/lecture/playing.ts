@@ -43,6 +43,10 @@ export interface PlayerView {
   readonly pace: Pace
   readonly rate: number
   readonly silent: boolean
+  /** 不听，自己读：讲的话和板书一段一段整个摆出来。 */
+  readonly reading: boolean
+  /** 最近这一次是从哪一步摆起的。读的人从那里往下看。 */
+  readonly since: string | undefined
 }
 
 export interface PlayerHooks {
@@ -79,6 +83,20 @@ export interface Breakpoint {
   readonly finished: boolean
   readonly phase: Phase
   readonly experiment: { elapsed: number; duration: number } | undefined
+  /** 自己读的时候，正看着的那一段从哪一步开始。 */
+  readonly since?: string | undefined
+}
+
+/** 插话的回答接在正在讲的那一步（`at`）后面；还没开讲就先等等。 */
+export const anchorsFor = (segments: readonly Segment[], known: ReadonlyMap<string, string>, at: string | undefined): (readonly [string, string])[] =>
+  at === undefined ? [] : segments.flatMap(({ id, kind, anchor }) => (kind === 'answer' && anchor === undefined && !known.has(id) ? [[id, at] as const] : []))
+
+/** 紧跟着要说的两句。停在提问或者一段末尾不接着讲的，后面那句不一定会说，就不备。`waiting`：正等人猜的那一步，猜完说的是它自己的话。 */
+export function comingUp(rest: readonly Sentence[], { waiting, beat, next, flows, invite }: { readonly waiting: Beat | undefined; readonly beat: Beat | undefined; readonly next: Beat | undefined; readonly flows: boolean; readonly invite: string | undefined }): string[] {
+  if (waiting?.step.do?.type === 'physics') return rest.slice(0, 2).map(({ aloud }) => aloud)
+  const then = waiting ?? next
+  const goes = then !== undefined && (then.part === beat?.part || flows)
+  return [...rest, ...(goes ? linesOf((waiting ? undefined : invite) ?? then.step.say, saidIn(then)) : [])].slice(0, 2).map(({ aloud }) => aloud)
 }
 
 /** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
