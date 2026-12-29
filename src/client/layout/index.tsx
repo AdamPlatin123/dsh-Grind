@@ -23,6 +23,7 @@ import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
+import { Backdrop } from '../ui/glass.js'
 import { Steady } from '../ui/steady.js'
 import { TutorFace } from '../ui/tutor.js'
 
@@ -83,7 +84,7 @@ function Panel(props: MainPanelProps): ReactNode {
   if (study.place === 'sample') return <SampleLesson />
   if (study.place === 'recall') return <RecallPage openable={openable?.has ?? (() => true)} />
   if (study.place === 'study' && currentId && topic === undefined && !study.failed) {
-    return <div className="dt2-home" data-dt2-root="loading"><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
+    return <div className="dt2-home" data-dt2-root="loading"><Backdrop /><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
   }
   if (study.place === 'home' || !currentId || !topic || topic.deletedAt) return <Home {...(openable ? { openable: openable.has } : {})} />
   return <Workspace {...props} key={currentId} topic={topic} mode={shownMode(study, currentId) ?? topic.mode} />
@@ -112,7 +113,7 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
       data-dt2-chat={chatShown ? 'shown' : 'hidden'}
       data-dt2-session={topic.sessionId}
     >
-      <style>{STYLES + STUDY_STYLES}</style>
+      <Backdrop /><style>{STYLES + STUDY_STYLES}</style>
       <StudyBar topic={topic} mode={mode} narrow={narrow} />
       {/* 白板和对话都认这门课自己的对话，不认宿主主区里的那个 */}
       <SessionProvider session={window.hold() as never} empty={() => <p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p>}>
@@ -138,7 +139,7 @@ export function MirrorTab(props: MirrorTabProps): ReactNode {
   useEffect(() => { if (rev !== undefined) void loadTopic(props.sessionId) }, [props.sessionId, rev])
   return (
     <div className="dt2-mirror" data-dt2-root="mirror" data-dt2-board-rev={rev} data-dt2-session={props.sessionId}>
-      <style>{STYLES}</style>
+      <Backdrop /><style>{STYLES}</style>
       <StudyBoard
         sessionId={props.sessionId}
         variant="mirror"

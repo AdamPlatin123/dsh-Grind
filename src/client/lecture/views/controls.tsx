@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AnswerRow } from '../../ui/answer.js'
 import { Icon } from '../../ui/icons.js'
+import { GlassSwitch } from '../../ui/glass.js'
 import { PlainSwitch } from '../../ui/plain.js'
 import { TutorFace, TutorReaction } from '../../ui/tutor.js'
 import type { Locale, Segment } from '../../../model/lecture/types.js'
@@ -138,6 +139,7 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
           </div>
           <Type />
           <div className="dt2-wb-pop-row"><PlainSwitch locale={look} /></div>
+          {!shared && <div className="dt2-wb-pop-row"><GlassSwitch locale={look} /></div>}
           {!shared && <Photos />}
         </div>
       )}

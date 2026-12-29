@@ -13,6 +13,7 @@ import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
+import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
 import { About } from './about.js'
 import { RecallTeaser } from './recall.js'
@@ -152,7 +153,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   }, [planning])
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
-      <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
+      <Backdrop /><style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div className="dt2-home-body" data-first={known.length === 0}>
         <About />
         <Today />
