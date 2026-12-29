@@ -47,6 +47,8 @@ export interface Jots {
   /** 手刚动过，或者正在打字。 */
   readonly busy: () => boolean
   readonly touch: () => void
+  /** 还没存的马上存。 */
+  readonly flush: () => Promise<void>
 }
 const NONE: readonly Jot[] = []
 export const newId = (): string => `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -154,5 +156,6 @@ export function useJots(api: LectureApi['jots'], can: boolean): Jots {
     dye: (color) => { last.colors = { ...last.colors, [tool]: color }; setColors(last.colors) },
     busy: () => on && (typing.current || Date.now() - touched.current < REST_MS),
     touch: () => { touched.current = Date.now() },
+    flush: saver.flush,
   }
 }

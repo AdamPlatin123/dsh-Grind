@@ -52,7 +52,7 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
     },
   })
   const disposers = [
-    registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures),
+    registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures, course?.shelf.books),
     server.register({ kind: 'prefix', path: API_PREFIX, auth: 'required', handler }),
     ctx.on('session/event', (session, event) => {
       if (event.type === 'turn/end' && event.data.reason?.kind === 'completed') handler.ended(String(session.id))

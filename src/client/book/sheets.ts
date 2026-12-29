@@ -10,6 +10,7 @@ export interface Sheet { readonly page: BookPage; readonly src: string | null }
 const known = new Map<string, Sheet | null>()
 const asking = new Set<string>()
 let away = false
+let spread = false
 const listeners = new Set<() => void>()
 const tell = (): void => { for (const listener of [...listeners]) listener() }
 const subscribe = (listener: () => void): (() => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
@@ -20,6 +21,9 @@ const shown = new Map<string, number>()
 /** 存成文件的课：书没有跟着来，不去要。 */
 export const leaveBooks = (): void => { away = true }
 export const booksAway = (): boolean => away
+/** 存下来的笔记：书页整页摊开，不开小窗。打印出来的窗口没法滑。 */
+export const spreadBooks = (): void => { spread = true }
+export const booksSpread = (): boolean => spread
 export function provideSheet(book: string, no: number, sheet: Sheet): void { known.set(`${book}:${no}`, sheet); tell() }
 
 async function load(key: string, book: string, no: number, again = false): Promise<void> {
@@ -45,4 +49,4 @@ export function useSheet(book: string, no: number): Sheet | null | undefined {
   }, [book, no])
   return useSyncExternalStore(subscribe, () => (away ? null : sheetOf(book, no)), () => undefined)
 }
-export function resetSheetsForTests(): void { known.clear(); asking.clear(); away = false }
+export function resetSheetsForTests(): void { known.clear(); asking.clear(); away = false; spread = false }

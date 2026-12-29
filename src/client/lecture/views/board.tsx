@@ -365,7 +365,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             </section>
             )
           })}
-          {over && <div data-beat="end"><EndCard groups={groups} segments={view.beats.map(({ segment }) => segment)} onLook={lookAt} {...end} /></div>}
+          {over && <div data-beat="end"><EndCard groups={groups} segments={view.beats.map(({ segment }) => segment)} onLook={lookAt} jots={jots} {...end} /></div>}
         </div></Paper>
       </div>
       {onCircle && <Glass scroller={scroller} onStroke={stroke} />}

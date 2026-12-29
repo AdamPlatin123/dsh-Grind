@@ -14,7 +14,7 @@
 
 DSH-Grind is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). Tell it what you want to learn and it asks a few questions to see where you are, plans a course, then teaches it lesson by lesson on a whiteboard, writing and drawing while it talks.
 
-When something doesn't make sense, press "Circle it", circle the spot on the board and ask. You can also select a line of text and ask about that. Take notes right on the board with a pen, a highlighter, an eraser or typed text. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
+When something doesn't make sense, press "Circle it", circle the spot on the board and ask. You can also select a line of text and ask about that. Take notes right on the board with a pen, a highlighter, an eraser or typed text, and save or print the board when the lesson ends. After a lesson you can swap places: you explain it, and the tutor points out what you got wrong.
 
 <p align="center">
   <img src="docs/readme/hero-en.webp" width="880" alt="The tutor explains how a gradient travels back through a network: the layers, a curve, a formula. The student circles σ′ in the formula and the tutor answers about σ′.">

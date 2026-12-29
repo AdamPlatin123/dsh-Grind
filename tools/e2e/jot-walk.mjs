@@ -169,6 +169,53 @@ async function again() {
   const [text, pane] = [await box('.dt2-jot-text'), await box('.dt2-wb-board')]
   check('点一下就挪过去，写的字露出来，小标收起来', text.x + text.w < pane.x + pane.w && !(await $('[data-dt2-jot-edge="right"]')), JSON.stringify({ text, pane }))
   await shot('j10-aside')
+  await keep()
+}
+
+/** 听到讲完，再写一句，存下来，真的打开那个文件看看，再印成 PDF。 */
+async function keep() {
+  for (let i = 0; i < 160 && !(await $('[data-dt2-wb-end]')); i += 1) if (!(await step('just-listen', 'skip-ask', 'skip', 'next-part', 'play'))) await sleep(300)
+  await waitFor('[data-dt2-wb-end]', '讲完了', 20_000)
+  await sleep(800)
+  await click('[data-dt2-wb-act="jot"]'); await waitFor('[data-dt2-jotbar]', '讲完以后还能写')
+  await tool('text')
+  const spare = await page.eval(() => { const el = [...document.querySelectorAll('.dt2-wb-item')].at(-1); el.scrollIntoView({ block: 'center' }); const { left, bottom } = el.getBoundingClientRect(); return [left + 30, bottom + 8] })
+  await sleep(300); await drag([spare]); await waitFor('[data-jot-edit]', '讲完以后打字')
+  await page.send('Input.insertText', { text: '讲完再补一句' })
+  // 不等它自己存，马上点
+  await page.eval(() => document.querySelector('[data-jot-edit]').blur())
+  await page.eval(() => document.querySelector('[data-dt2-wb-act="keep-notes"]').scrollIntoView({ block: 'center' })); await sleep(300)
+  await shot('k1-end')
+  await page.eval(() => { const real = window.fetch; window.fetch = (to, init) => { if (String(to).endsWith('/share/notes')) window.asked = init.body; return real(to, init) } })
+  await click('[data-dt2-wb-act="keep-notes"]')
+  await waitFor('[data-dt2-share="made"]', '存好了', 30_000)
+  await shot('k2-kept')
+  // 照按钮刚才送出去的再要一份，免得去翻下载文件夹。图会停在眼前，所以从它挨着的那样板书量
+  const placed = () => page.eval(() => [...document.querySelectorAll('.dt2-jots [data-jot]')].map((el) => { const [a, b] = [el, el.closest('.dt2-wb-item')].map((one) => one.getBoundingClientRect()); return { id: el.dataset.jot, x: Math.round(a.left - b.left), y: Math.round(a.top - b.top) } }))
+  const live = await placed()
+  const file = await page.eval(async () => (await fetch('/diagnostic-tutor/share/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: window.asked })).text())
+  const saved = join(root, 'shots', 'notes.html')
+  await writeFile(saved, file)
+  await page.send('Page.navigate', { url: `file://${saved}` })
+  await waitFor('.dt2-mynotes .dt2-jot-text', '打开存下来的文件'); await sleep(900)
+  const look = await page.eval(() => {
+    const whole = document.querySelector('.dt2-mynotes').getBoundingClientRect()
+    const jots = [...document.querySelectorAll('.dt2-jots [data-jot]')].map((el) => { const { left, right } = el.getBoundingClientRect(); return { inside: left >= whole.left && right <= whole.right } })
+    return { jots, wide: document.documentElement.scrollWidth, room: innerWidth, text: document.body.innerText, buttons: [...document.querySelectorAll('button')].filter((el) => el.getClientRects().length).map((el) => el.innerText.trim() || el.title) }
+  })
+  check('打开就是整块白板，写过的一样不少，都露在纸里', look.jots.length === live.length && look.jots.every(({ inside }) => inside) && look.text.includes('讲完再补一句') && look.text.includes('先发地址'), JSON.stringify({ jots: look.jots.length, wide: look.wide, room: look.room, buttons: look.buttons }))
+  const now = await placed()
+  const off = live.map((was) => { const { x, y } = now.find((one) => one.id === was.id) ?? { x: 999, y: 999 }; return [x - was.x, y - was.y] })
+  check('写的都还在原来的地方', off.every(([x, y]) => Math.abs(x) <= 3 && Math.abs(y) <= 3), JSON.stringify(off))
+  const foot = await page.eval(() => document.querySelector('.dt2-shared-foot').getBoundingClientRect().top - document.querySelector('.dt2-wb-sheetcard').getBoundingClientRect().bottom)
+  check('页脚在最底下，不压着板书', foot >= 0, String(Math.round(foot)))
+  await shot('k3-file')
+  await media('dark'); await sleep(300); await shot('k4-file-dark')
+  // 深色里也按浅色印
+  const { data } = await page.send('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })
+  await writeFile(join(root, 'shots', 'notes.pdf'), Buffer.from(data, 'base64'))
+  check('打印以后，屏幕上还是深色', await page.eval(() => document.body.hasAttribute('data-ds-dark-theme')))
+  await media('light')
 }
 
 let broken

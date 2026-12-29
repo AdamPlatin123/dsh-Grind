@@ -14,10 +14,12 @@ import { z } from 'zod'
 import { lessonModels, lessonPlayer } from './player.js'
 import { illustrations } from './art.js'
 import { SAFE_KEY } from '../../model/lecture/schema.js'
-import type { LectureView, Picture, Segment, SharedLesson } from '../../model/lecture/types.js'
+import type { LectureView, Picture, SavedNotes, Segment, SharedLesson } from '../../model/lecture/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
 import type { Pictures } from './pictures.js'
+import { notesOf } from './share-notes.js'
+import type { Pages } from './share-notes.js'
 import type { LectureStore } from './store.js'
 
 export const SHARE_PREFIX = '/diagnostic-tutor/share'
@@ -25,8 +27,10 @@ export const SHARE_PREFIX = '/diagnostic-tutor/share'
 const PLAYER = new URL('../../share.js', import.meta.url)
 const MAX_BODY = 512 * 1024
 const Body = z.strictObject({ key: z.string().regex(SAFE_KEY), cover: z.string().max(400_000).regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/).optional() })
+/** 存笔记：白板当时多宽、什么字、多大，和排课时说好要学的几点。 */
+const Keep = z.strictObject({ key: z.string().regex(SAFE_KEY), look: z.strictObject({ width: z.number().int().min(200).max(2000), font: z.string().max(80), size: z.enum(['small', 'medium', 'large']) }), points: z.array(z.string().max(500)).max(40).optional() })
 
-async function bodyOf(req: IncomingMessage): Promise<z.infer<typeof Body> | undefined> {
+async function bodyOf<T>(req: IncomingMessage, shape: z.ZodType<T>): Promise<T | undefined> {
   const chunks: Buffer[] = []
   let total = 0
   for await (const chunk of req) {
@@ -34,7 +38,7 @@ async function bodyOf(req: IncomingMessage): Promise<z.infer<typeof Body> | unde
     if (total > MAX_BODY) return undefined
     chunks.push(chunk as Buffer)
   }
-  try { return Body.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8'))).data } catch { return undefined }
+  try { return shape.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8'))).data } catch { return undefined }
 }
 
 /** 每份更正放在哪段课的第几步后面。更正的是课里的东西才算；只是更正某次单独的回答，别人没看过那次回答，就不带。 */
@@ -79,17 +83,18 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (ch) => `&
 /** 放进 `<script>` 里不会提前结束标签。 */
 const inert = (json: string): string => json.replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 
-export function pageOf(lesson: SharedLesson, player: string): string {
-  const code = lessonPlayer(player, lessonModels(lesson.parts)).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
+export function pageOf(lesson: SharedLesson | SavedNotes, player: string): string {
+  const [{ topic, locale }, parts] = 'parts' in lesson ? [lesson, lesson.parts] : [lesson.view.lecture, lesson.view.segments]
+  const code = lessonPlayer(player, lessonModels(parts)).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
   const hash = createHash('sha256').update(code).digest('base64')
   const rules = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'`
   return `<!DOCTYPE html>
-<html lang="${lesson.locale === 'zh' ? 'zh-CN' : 'en'}">
+<html lang="${locale === 'zh' ? 'zh-CN' : 'en'}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${rules}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(lesson.topic)}</title>
+<title>${escapeHtml(topic)}</title>
 <style>html, body { height: 100%; margin: 0; } body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; } #app { height: 100%; height: 100dvh; }</style>
 </head>
 <body>
@@ -101,16 +106,25 @@ export function pageOf(lesson: SharedLesson, player: string): string {
 `
 }
 
-export function createShareHandler(store: Pick<LectureStore, 'view'>, pictures: Pick<Pictures, 'read'>, player: () => Promise<string> = () => readFile(PLAYER, 'utf8')): ReturnType<typeof guarded> {
+export function createShareHandler(store: Pick<LectureStore, 'view' | 'jots'>, pictures: Pick<Pictures, 'read'>, player: () => Promise<string> = () => readFile(PLAYER, 'utf8'), pages?: Pages): ReturnType<typeof guarded> {
   const fail = (res: ServerResponse, status: number, code: string): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.end(JSON.stringify({ ok: false, error: { code } })) }
   return guarded(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-    if (req.method !== 'POST' || url.pathname !== `${SHARE_PREFIX}/lesson`) return fail(res, 404, 'not-found')
-    const body = await bodyOf(req)
-    if (!body) return fail(res, 400, 'invalid-input')
-    const view = store.view(body.key)
-    const lesson = view && { ...await sharedOf(view, pictures), cover: body.cover }
-    if (!lesson || lesson.parts.length === 0) return fail(res, 404, 'not-found')
+    const what = req.method === 'POST' ? url.pathname.slice(SHARE_PREFIX.length) : ''
+    let lesson: SharedLesson | SavedNotes | undefined
+    if (what === '/lesson') {
+      const body = await bodyOf(req, Body)
+      if (!body) return fail(res, 400, 'invalid-input')
+      const view = store.view(body.key)
+      lesson = view && { ...await sharedOf(view, pictures), cover: body.cover }
+      if (lesson?.parts.length === 0) lesson = undefined
+    } else if (what === '/notes') {
+      const body = await bodyOf(req, Keep)
+      if (!body) return fail(res, 400, 'invalid-input')
+      const view = store.view(body.key)
+      lesson = view && await notesOf(view, { ...body, jots: store.jots(body.key), pictures, pages })
+    }
+    if (!lesson) return fail(res, 404, 'not-found')
     try {
       const page = pageOf(lesson, await player())
       res.statusCode = 200
@@ -123,5 +137,5 @@ export function createShareHandler(store: Pick<LectureStore, 'view'>, pictures: 
     } catch { fail(res, 500, 'failed') }
   })
 }
-export const registerShareHttp = (server: WebServerLike, store: LectureStore, pictures: Pictures): (() => void) =>
-  server.register({ kind: 'prefix', path: SHARE_PREFIX, auth: 'required', handler: createShareHandler({ view: (key) => store.best(key) }, pictures) })
+export const registerShareHttp = (server: WebServerLike, store: LectureStore, pictures: Pictures, pages?: Pages): (() => void) =>
+  server.register({ kind: 'prefix', path: SHARE_PREFIX, auth: 'required', handler: createShareHandler({ view: (key) => store.best(key), jots: (key) => store.jots(key) }, pictures, undefined, pages) })
