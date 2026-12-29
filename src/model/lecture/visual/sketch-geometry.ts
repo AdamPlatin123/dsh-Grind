@@ -5,7 +5,27 @@ import { dot, scene, segment, subject, tag, type Sketch } from './sketch-common.
 const coord = /(?<![\w.])([A-Za-z]\d?)\s*(?:=|为|是|:|：)?\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*\)/g
 const vector = /向量|矢量|\bvectors?\b/i
 const point = /点|坐标|\b(?:points?|coordinates?)\b/i
+/** 方向从 A 到 B 时，分量为 B − A。学生拖动任一点，原生 combo 仍保持两端相接。 */
+function between(q: Sketch, text: string): PlaneAction | undefined {
+  const positions = [...text.matchAll(coord)]
+  if (positions.length !== 2 || !vector.test(text) || !point.test(text) || /点积|垂直|夹角|求和|单位向量|法向|和向量|平移|投影|距离|unit vector|normal|orthogonal|sum|angle/i.test(text)) return
+  const remaining = text.replace(coord, '')
+  if (/[()=\d]/.test(remaining)) return
+  const [a, b] = positions.map(m => ({ name: m[1]!, x: Number(m[2]), y: Number(m[3]), as: 'point' as const }))
+  if (!a || !b || a.name === b.name || (a.x === b.x && a.y === b.y) || Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y)) > 100) return
+  const named = remaining.match(/(?:向量|vector)\s*([A-Za-z]{2})\b/)?.[1]
+  const fromTo = remaining.match(/(?:从|from)\s*([A-Za-z])\s*(?:到|指向|to)\s*([A-Za-z])\b/i)
+  const direction = fromTo ? fromTo[1]! + fromTo[2]! : named
+  if (named && named !== direction || !direction && !/按顺序|连成(?:有向线段|向量)|连接成向量|in that order/i.test(text)) return
+  const first = a.name + b.name, reverse = b.name + a.name
+  if (direction && direction !== first && direction !== reverse) return
+  const [from, to] = direction === reverse ? [b, a] : [a, b]
+  return { type: 'plane', id: q.id, vectors: [a, b, { name: from.name + to.name, from: from.name,
+    combo: [{ of: to.name, by: 1 }, { of: from.name, by: -1 }] }] }
+}
+
 function plane(q: Sketch, text: string): PlaneAction | undefined {
+  if (vector.test(text) && /点\s*[A-Za-z]|\bpoints?\b/i.test(text)) return between(q, text)
   if (/垂足|连(?:接|成|线)|中点|交点|矩阵|投影|三维|变换|从.+到|旋转|平移|反射|法向|夹角|点积|内积|外积|叉积|首尾|平行四边形|差向量|相减|单位化|\b(?:join|connect|midpoint|intersection|project\w*|matrix|transform\w*|rotation|translate|from|angle|dot product|cross product|tip.to.tail|subtract|difference)\b/i.test(text)) return
   const arrows = vector.test(text)
   if (!arrows && !point.test(text)) return
@@ -14,7 +34,6 @@ function plane(q: Sketch, text: string): PlaneAction | undefined {
   // 不能扔掉另一个没读懂的坐标，也不能把「向量 AB」画成从原点出发的 A、B 两支箭。
   const rest = text.replace(coord, '')
   if (/[()=∈]|\b[A-Z]{2,3}\b/.test(rest) || /(?:点|向量|points?\b|vectors?\b)\s*[a-z]\d?\b(?!\s*\+)/i.test(rest)) return
-  if (arrows && /点\s*[A-Za-z]|\bpoints?\b/i.test(text)) return
   const vectors: PlaneVector[] = []
   for (const m of matches) {
     const name = m[1]!, x = Number(m[2]), y = Number(m[3])
@@ -37,7 +56,7 @@ const triangle = /三角形|[△Δ]|\btriangle\b/i
 function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   // 没有边长的示意只编码题目指定的关系。已给坐标、角度或比值不能丢。
   const clean = text.replace(/90\s*(?:°|度|degrees?\b)/gi, '⊥')
-  if (/\d|[=:：]\s*(?!⊥)|高线|底边上的高|中线|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|median|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
+  if (/\d|[=:：]\s*(?!⊥)|高线|底边上的高|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|median|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
   const labels = clean.match(/(?:三角形|[△Δ]|[Tt]riangle)\s*([A-Z])\s*([A-Z])\s*([A-Z])(?![a-zA-Z])/)
   const names = labels?.slice(1) ?? []
   if (new Set(names).size !== names.length || (clean.match(/三角形|[△Δ]|\btriangle\b/ig)?.length ?? 0) > 1) return
@@ -49,6 +68,8 @@ function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   const corner = at?.[1] ?? at?.[2]
   if (right && names.length && (!corner || !names.includes(corner))) return
   if (/([A-Z])([A-Z])(?:[A-Z])?/.test(clean.replace(labels?.[0] ?? '', ''))) return
+  const median = /中线|顶点和对边的?中点|对边中点|vertex to (?:the )?midpoint/i.test(clean)
+  if (median && (right || names.length || /三条|两条|重心/.test(clean))) return
   const vertex = equal || iso ? 50 : right ? 23 : 41
   const left = right ? 23 : 24
   const end = (right && iso) ? 66 : 76
@@ -60,6 +81,12 @@ function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   if (right) {
     parts.push(segment('turn', left + 5, 56, left + 5, 51), segment('square', left + 5, 51, left, 51))
     parts.push(tag('hyp', (vertex + end) / 2 + 10, (top + 56) / 2 - 5, q.zh ? '斜边' : 'Hypotenuse'))
+  }
+  if (median) {
+    const mid = (left + end) / 2
+    parts.push(segment('median', vertex, top, mid, 56, { look: 'bright', tone: 'mine' }),
+      dot('mid', mid, 56), tag('midpoint', mid, 63, q.zh ? '中点' : 'Midpoint'))
+    for (const at of [left, end]) parts.push(segment('equal' + at, (mid + at) / 2 - 1, 54, (mid + at) / 2 + 1, 58))
   }
   if (names.length) {
     if (right) names.unshift(...names.splice((names.indexOf(corner!) + 2) % 3))
@@ -94,11 +121,24 @@ function circleScene(q: Sketch, text: string): SceneAction | undefined {
     : (q.zh ? '圆 · 示意' : 'Circle · schematic'), parts)
 }
 
+function bisector(q: Sketch, text: string): SceneAction | undefined {
+  if (/\d|坐标|三角|交点|圆|斜率|方程|作图步骤|圆规|triangle|coordinate|compass|equation/i.test(text)) return
+  const ends = text.match(/(?:线段|segment)\s*([A-Z])([A-Z])\b/)
+  if (ends && ends[1] === ends[2]) return
+  const parts: ScenePart[] = [segment('base', 14, 35, 86, 35), segment('axis', 50, 7, 50, 63, { look: 'bright' }),
+    dot('middle', 50, 35), segment('turn', 55, 35, 55, 30), segment('square', 55, 30, 50, 30),
+    segment('l', 31, 33, 33, 37), segment('r', 67, 33, 69, 37),
+    tag('equal', 36, 45, q.zh ? '中点' : 'Midpoint'), tag('cut', 70, 12, q.zh ? '垂直平分线' : 'Bisector')]
+  if (ends) parts.push(tag('a', 14, 43, ends[1]!), tag('b', 86, 43, ends[2]!))
+  return scene(q, q.zh ? '线段的垂直平分线' : 'Perpendicular bisector', parts)
+}
+
 export function geometry(q: Sketch): Action | undefined {
-  const source = subject(q, /三角形|[△Δ⊙]|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|\bthese (?:points|vectors)\b/i)
+  const source = subject(q, /三角形|[△Δ⊙]|垂直平分线|中垂线|perpendicular bisector|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|\bthese (?:points|vectors)\b/i)
   if (!source) return
   const text = source.replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/，/g, ',').replace(/−/g, '-').replace(/[$`]/g, '')
     .replace(/\\vec\{([a-zA-Z])\}/g, '$1').replace(/\\angle\s*/g, '∠').replace(/\\triangle\s*/g, '△')
+  if (/垂直平分线|中垂线|perpendicular bisector/i.test(text)) return bisector(q, text)
   if (triangle.test(text)) return triangleScene(q, text)
   if (circle.test(text)) return circleScene(q, text)
   return plane(q, text)

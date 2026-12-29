@@ -7,14 +7,15 @@ export function normalise(text: string): string {
     .replace(/\\(?:mathrm|operatorname|text|mathit|textrm|rm|left|right|displaystyle)\b\s*/g, '')
     .replace(/\\(?:,|;|!|:|quad\b|qquad\b| )/g, ' ').replace(/\\[()[\]]|[$`]/g, '')
     .replace(/\\(?:mu|micro)(?![a-z])/g, 'μ').replace(/\\(?:Omega|ohm)\b/g, 'Ω')
-    .replace(/\\beta\b/g, 'β').replace(/\\rho\b/g, 'ρ').replace(/\\theta\b/g, 'θ')
-    .replace(/\\pi\b/g, 'π').replace(/\\sin\b/g, 'sin').replace(/\\pm\b/g, '±')
-    .replace(/\\(?:times|cdot)\b/g, '×').replace(/\\(?:approx|simeq)\b/g, '≈')
+    .replace(/\\beta(?![a-zA-Z])/g, 'β').replace(/\\rho(?![a-zA-Z])/g, 'ρ').replace(/\\theta(?![a-zA-Z])/g, 'θ')
+    .replace(/\\pi(?![a-zA-Z])/g, 'π').replace(/\\sin\b/g, 'sin').replace(/\\pm(?![a-zA-Z])/g, '±')
+    .replace(/\\(?:times|cdot)(?![a-zA-Z])/g, '×').replace(/\\(?:approx|simeq)(?![a-zA-Z])/g, '≈')
     .replace(/\\(?:parallel|Vert)\b|\|\|/g, '∥')
     .replace(/[{}]/g, '').replace(/([a-zA-Zρβθ])\s*_\s*/g, '$1')
     .replace(/\^?\\circ\b/g, '°').replace(/(?<=\d)\s*[×x*·]\s*10\s*\^\s*([+-]?\d+)/g, 'e$1')
     .replace(/(?<![\d.])10\s*\^\s*([+-]?\d+)/g, '1e$1')
-    .replace(/(?<=\d),(?=\d{3}(?:[.,]|\s*[a-zA-ZΩμ]))/g, '')
+    .replace(/(\d *[mμu]?[Vv])(?=rms\b|pp\b|p-p\b)/gi, '$1 ')
+    .replace(/(?<=\d),(?=\d{3}(?:[.,]|\s*(?:Ω|[kK]Ω|[mnμup]?[AVF]|[kM]?Hz|kg|[cm]?m|g)\b))/g, '')
     .replace(/[^\S\n]+/g, ' ')
 }
 
@@ -40,17 +41,17 @@ const scales: [RegExp, Scale][] = [
   [/^(?:N\s*\/\s*m|N\s*[·× ]\s*m\^?-1|牛(?:顿)?每米)/, ['N/m', 0]],
   [/^(?:N\s*\/\s*cm|牛(?:顿)?每厘米)/, ['N/m', 2]],
   [/^kN\s*\/\s*m/, ['N/m', 3]],
-  [/^(?:m\^?3|立方米)/, ['L', 3]], [/^(?:L|l|升|lit(?:re|er)s?)/, ['L', 0]],
+  [/^(?:m\^?3|立方米)/, ['L', 3]], [/^(?:lit(?:re|er)s?|L|l|升)/, ['L', 0]],
   [/^(?:m[lL]|cm\^?3|毫升|立方厘米)/, ['L', -3]],
-  [/^(?:kg|千克|公斤|kilograms?)/, ['kg', 0]], [/^(?:g|克|grams?)/, ['kg', -3]],
-  [/^(?:mm|毫米)/, ['m', -3]], [/^(?:cm|厘米)/, ['m', -2]], [/^(?:m|米|met(?:re|er)s?)/, ['m', 0]],
+  [/^(?:kg|千克|公斤|kilograms?)/, ['kg', 0]], [/^(?:grams?|g|克)/, ['kg', -3]],
+  [/^(?:mm|毫米)/, ['m', -3]], [/^(?:cm|厘米)/, ['m', -2]], [/^(?:met(?:re|er)s?|m|米)/, ['m', 0]],
   [/^(?:°C|摄氏度)/, ['°C', 0]], [/^(?:°|deg(?:rees?)?|度)/i, ['°', 0]],
   [/^rad(?:ians?)?/, ['°', 0, 180 / Math.PI]],
   [/^(?:[uμ] *V|微伏)/, ['V', -6]], [/^(?:m *[Vv]|毫伏)/, ['V', -3]],
-  [/^(?:[Vv]|伏(?:特)?|volts?)/, ['V', 0]],
+  [/^(?:volts?|[Vv]|伏(?:特)?)/, ['V', 0]],
   [/^(?:p *[Aa]|皮安)/, ['A', -12]], [/^(?:n *[Aa]|纳安)/, ['A', -9]],
   [/^(?:[uμ] *[Aa]|微安)/, ['A', -6]], [/^(?:m *[Aa]|毫安)/, ['A', -3]],
-  [/^(?:A|安(?:培)?|amps?|amperes?)/, ['A', 0]],
+  [/^(?:amps?|amperes?|A|安(?:培)?)/, ['A', 0]],
   [/^(?:M\s*(?:Ω|ohms?)|兆欧(?:姆)?)/, ['Ω', 6]],
   [/^(?:[kK]\s*(?:Ω|[Oo]hms?|欧(?:姆)?)|千欧(?:姆)?)/, ['Ω', 3]],
   [/^(?:Ω|[Oo]hms?|欧(?:姆)?)/, ['Ω', 0]],
@@ -69,7 +70,7 @@ function readUnit(tail: string): [string, Scale] {
   return ['', ['', 0]]
 }
 
-const join = /(?:[:=≈]|取值为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
+const join = /(?:[:=≈]|取值为|固定为|设置为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
 const name = /[a-zA-ZβρηΔθπ][a-zA-ZβρηΔθπ0-9]*/g
 
 export class Quantity {
@@ -90,7 +91,14 @@ export class Quantity {
   get symmetric(): boolean { return this.digits.startsWith('±') }
   get dimension(): Dimension { return this.scale[0] }
   get ambiguous(): boolean {
-    return /^(?:[*/^×÷∥·±~…]|[+–—-]\s*[\da-zA-Z(]|到|至|以上|以下|左右|以内|以外|(?:或|和|、|\bor\b|\bto\b)\s*[-+±]?\d)/i.test(this.right)
+    // Several candidate values for one input. "10 V, 50 Hz" is a pair of
+    // dimensions, but "10 V, 12 V" does not single out an experiment.
+    const next = /^(?:,|、|和|\band\b)\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*(.*)/i.exec(this.right)
+    if (next) {
+      const [unit, [dim]] = readUnit(next[1]!)
+      if (dim === this.dimension && /^(?:$|[\s.,;。?!、，)]|可选|任选|分别)/.test(next[1]!.slice(unit.length).trim())) return true
+    }
+    return /^(?:[*/^×÷∥·±~…]|[+–—-]\s*[\da-zA-Z(]|到|至|以上|以下|左右|以内|以外|(?:或|\bor\b|\bto\b)\s*[-+±]?\d)/i.test(this.right)
   }
 
   as(unit: Unit): number | undefined {

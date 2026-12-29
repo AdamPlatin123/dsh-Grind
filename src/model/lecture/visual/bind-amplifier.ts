@@ -4,13 +4,17 @@ import type { Quantity } from './bind-quantity.js'
 function feedback(q: Quantity) {
   return /^(?:rf|rfb)$/.test(q.symbol) ||
     /(?:反馈电阻|\bfeedback resist(?:or|ance))(?:\s*r\d+)?$/i.test(q.label) ||
-    /^(?:的?反馈电阻|feedback resistor\b)/i.test(q.right)
+    /^(?:的?反馈电阻|feedback resistor\b)/i.test(q.right) ||
+    (/输出(?:端)?(?:经|通过)$/.test(q.label) && /^(?:电阻)?反馈(?:至|到|回)/.test(q.right)) ||
+    /^from (?:the )?output (?:back )?to (?:-|(?:the )?inverting input)/i.test(q.right)
 }
 
 function source(q: Quantity) {
   return /^(?:ri|rin)$/.test(q.symbol) ||
     /(?:输入(?:侧)?电阻|\binput resist(?:or|ance))(?:\s*r\d+)?$/i.test(q.label) ||
-    /^(?:的?输入电阻|input resistor\b)/i.test(q.right)
+    /^(?:的?输入电阻|input resistor\b)/i.test(q.right) ||
+    (/输入(?:电压)?(?:经|通过)$/.test(q.label) && /^(?:电阻)?(?:接|连|至|到)(?:到)?反相/.test(q.right)) ||
+    (/\bthrough$/i.test(q.label) && /^to (?:the )?(?:-|inverting) input/i.test(q.right))
 }
 
 function ground(q: Quantity) {
@@ -22,12 +26,13 @@ function ground(q: Quantity) {
 function input(q: Quantity) {
   return /^(?:[vu]i|[vu]in)$/.test(q.symbol) ||
     /(?<!反相端|反相|同相端|负端|正端)(?:输入(?:电压|终值|信号)?|\binput(?: voltage)?)$/i.test(q.label) ||
-    /^(?:的?输入电压|input voltage\b)/i.test(q.right)
+    /^(?:的?输入(?:电压|经|通过)|input voltage\b)/i.test(q.right) ||
+    (/\bfeed$/i.test(q.label) && /^through .{1,22} to (?:the )?(?:-|inverting) input/i.test(q.right))
 }
 
 function outputLimit(q: Quantity) {
   return /^(?:limit|[vu]sat|[vu]om|[vu]lim)$/.test(q.symbol) ||
-    /(?:输出(?:电压)?(?:限于|限制在|限值|限幅|范围|摆幅|饱和|边界|极限)?|限幅(?:在|至|电压)?|饱和(?:输出)?电压|输出上下限|\b(?:output (?:limits?|limited|swings?|range|saturation)|saturation (?:voltage|limits?)|clipping limits?|limited))$/i.test(q.label) ||
+    /(?:输出(?:电压)?(?:限于|限制在|限值|限幅|范围|摆幅|饱和|边界|极限)?|限幅(?:在|至|电压)?|饱和(?:输出)?电压|输出上下限|\b(?:output (?:limits?|limited|swings?|range|saturation)|saturation (?:voltage|limits?)|clipping limits?|clips?|limited))$/i.test(q.label) ||
     /^(?:的?输出(?:限值|限幅|范围)|output limits?\b)/i.test(q.right)
 }
 
@@ -47,9 +52,11 @@ function rails(c: Conditions) {
 }
 
 export function amplifier(c: Conditions, invert: boolean) {
-  const nonInverting = /(?:同相|非反相)(?:比例|运放|放大|电路|接法)|\bnon[- ]?inverting\b/i
+  const nonInverting = /(?:同相|非反相)(?:比例|运放|放大|电路|接法)|\bnon[- ]?inverting\b(?! (?:input|terminal|pin))/i
   const inverting = /(?<!非)反相(?:比例|运放|放大|电路|接法)|(?<!non[- ])\binverting (?:op[- ]?amp|amplifier|stage|circuit)/i
   c.reject(invert ? nonInverting : inverting, '运放接法与模型不符', 'Incompatible op-amp topology')
+  if (!invert) c.reject(/(?:同相|非反相)(?:输入)?端接地|ground (?:the )?\+ input/i,
+    '同相端接地不适用同相比例模型', 'The non-inverting input is grounded')
   c.reject(/求和|加法器|积分器|微分器|比较器|正反馈|正弦|频率响应|非对称限幅|\b(?:summing|integrator|differentiator|comparator|positive feedback|sinusoid|frequency response|asymmetric)\b/i,
     '只支持静态比例负反馈', 'Only static proportional negative feedback is supported')
 

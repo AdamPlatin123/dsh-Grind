@@ -1,0 +1,99 @@
+import type { Action, DiagramAction, SceneAction } from '../types.js'
+import { dot, pointer, scene, segment, subject, tag, type Sketch } from './sketch-common.js'
+
+const past = /过去进行时|过去完成时|\bpast (?:continuous|progressive|perfect)\b/i
+const packet = /\b(?:client|server)\b|客户端|服务器/i
+
+/** 不给时态配编造的钟点。进行时只画一个可见片段，不断言动作何时结束。 */
+export function tense(q: Sketch): SceneAction | undefined {
+  const text = subject(q, past, /这个时态|时态时间线|this tense/i)
+  if (!text || /\d|现在完成|将来|过去完成进行|起止|持续了|结束于|否定|假设|虚拟|条件句|时间长度|present perfect|perfect (?:continuous|progressive)|future|hypothetical/i.test(text)) return
+  const continuous = /过去进行时|\bpast (?:continuous|progressive)\b/i.test(text)
+  if (continuous && /过去完成时|past perfect/i.test(text)) return
+  if (/(?<!\w)(?:was|were|had)\b|[“”"'‘’]/i.test(text)) return
+  const a = 44, now = 82
+  const parts = [
+    pointer('axis', 8, 42, 94, 42, { thick: false, look: 'plain' }),
+    dot('now', now, 42), tag('today', now, 51, q.zh ? '现在' : 'Now'),
+    dot('then', a, 42), tag('past', a, 51, q.zh ? '过去某时' : 'Past reference'),
+    segment('ref', a, 24, a, 42, { look: 'ghost' }),
+  ]
+  if (continuous) {
+    parts.push(segment('left', 14, 24, 24, 24, { look: 'ghost' }), segment('ongoing', 24, 24, 64, 24, { thick: true, look: 'bright' }),
+      segment('right', 64, 24, 74, 24, { look: 'ghost' }), tag('form', 44, 12, 'was / were + V-ing'),
+      tag('detail', 50, 63, q.zh ? '当时正在进行' : 'Ongoing then'))
+  } else {
+    parts.push(dot('early', 17, 42), segment('lead', 17, 24, 17, 42, { look: 'ghost' }),
+      pointer('before', 17, 24, 44, 24, { thick: false, look: 'plain' }),
+      tag('form', 32, 12, q.zh ? 'had + 过去分词' : 'had + past participle'), tag('detail', 50, 63, q.zh ? '过去某时之前' : 'Earlier in the past'))
+  }
+  return scene(q, continuous ? (q.zh ? '过去进行时' : 'Past continuous') : (q.zh ? '过去完成时' : 'Past perfect'), parts)
+}
+
+function syntax(q: Sketch, text: string): DiagramAction | undefined {
+  if (/从句|宾补|间接宾语|双宾|倒装|语态|被动|系表|否定|疑问|状语|定语|并列|clause|passive|adverb|indirect|complement/i.test(text)) return
+  const example = [...text.matchAll(/(?:“|‘|"|'|「)([^"'“”‘’「」\n]+)(?:”|’|"|'|」)/g)]
+  const plain = text.replace(/\bSVO\b/ig, '').replace(/\b(?:subject|verb|object)(?: phrase)?\b/ig, '')
+  if (example.length > 1) return
+  // 只切结构确定的短句，不把一条动词规则当通用句法分析器。
+  let words: string[] | undefined
+  if (example.length || /[a-z]/i.test(text.replace(/\b(?:SVO|SV)\b/ig, ''))) {
+    const sentence = example[0]?.[1] ?? text.match(/(?:^|[：:，,\s])((?:I|we|they|he|she|you|the \w+|[A-Z][a-z]+)\s+\w+\s+(?:(?:the|an?|my|your|his|her|some)\s+)?\w+)[.!]?(?:$|[，。]|\s*的)/)?.[1]
+    if (sentence) {
+      const parsed = /^(I|we|they|he|she|you|(?:the|an?) [a-z]+|[A-Z][a-z]+) (love[sd]?|like[sd]?|reads?|see[s]?|saw|eat[s]?|ate|bought|buy[s]?|play[s]?|chase[sd]?|opened|found|made|wrote|drink[s]?|drank|watch(?:es|ed)?) ((?:(?:the|an?|my|your|his|her|some) )?[a-z]+)[.!]?$/i.exec(sentence.trim())
+      if (!parsed || /^(?:here|there|well|fast|away|home|often|today|yesterday|tomorrow|again|outside|slowly|quickly|daily|too|together|now|[a-z]+ly)$/i.test(parsed[3]!)) return
+      words = parsed.slice(1)
+    } else if (!/\bSVO\b/i.test(text) || /[：:，,]|例句|这句|句子中|this sentence|example/i.test(plain)) return
+  } else if (/例句|这个句子|这句|[：:]|是.+[谓宾]语/.test(plain)) return
+  const [s, v, o] = words ?? []
+  const titles = q.zh ? ['句子', '主语', '动词短语', '动词', '宾语'] : ['Sentence', 'Subject', 'Verb phrase', 'Verb', 'Object']
+  return { type: 'diagram', id: q.id, nodes: [
+    { id: 'root', label: titles[0]!, row: 0, col: 1 }, { id: 's', label: titles[1]!, row: 1, col: 0, value: s },
+    { id: 'vp', label: titles[2]!, row: 1, col: 2 }, { id: 'v', label: titles[3]!, row: 2, col: 1, value: v },
+    { id: 'o', label: titles[4]!, row: 2, col: 3, value: o },
+  ], edges: [{ from: 'root', to: 's' }, { from: 'root', to: 'vp' }, { from: 'vp', to: 'v' }, { from: 'vp', to: 'o' }] }
+}
+
+function pp(q: Sketch, text: string): Action | undefined {
+  if (!/附着|修饰|挂接|指向|attach|modify|modifies/i.test(text)) return
+  const sentence = /\bI saw a guide with binoculars\b/i.test(text)
+  const action = /修饰(?:动词|动作)|挂(?:到|在)动词|接(?:到|在)动词|作工具|用望远镜看|attach\w* to (?:the )?(?:verb|VP)/i.test(text)
+  const noun = /修饰名词|挂(?:到|在)名词|接(?:到|在)名词|向导拿|向导带|attach\w* to (?:the )?(?:noun|NP)/i.test(text)
+  if (sentence && action !== noun && !/还是|或者|哪|比较|either|\bor\b/i.test(text)) {
+    return { type: 'physics', id: q.id, model: 'attachment', params: [{ key: 'attach', value: action ? 0 : 1 }] }
+  }
+  if (!/还是|两种|歧义|或者|\bor\b|ambigui/i.test(text)) return
+  if (!sentence && /[“”"']|\bwith\b|\b(?:in|on|by) the\b|例句|下句|这句话|如下/i.test(text)) return
+  return { type: 'diagram', id: q.id, nodes: [
+    { id: 'pp', row: 0, col: 1, label: sentence ? 'with binoculars' : (q.zh ? '介词短语 PP' : 'PP') },
+    { id: 'vp', row: 1, col: 0, label: q.zh ? '动词短语 VP' : 'Verb phrase', ...(sentence ? { value: 'saw …' } : {}) },
+    { id: 'np', row: 1, col: 2, label: q.zh ? '名词短语 NP' : 'Noun phrase', ...(sentence ? { value: 'a guide' } : {}) },
+  ], edges: [{ from: 'pp', to: 'vp', label: q.zh ? '可能一' : 'Option A' }, { from: 'pp', to: 'np', label: q.zh ? '可能二' : 'Option B' }] }
+}
+
+/** 请求与响应共用一条时间轴，明确发送方与接收方。没有时长，也不假设底层传输协议。 */
+function request(q: Sketch, text: string): SceneAction | undefined {
+  if (!/(?:客户端|client).{0,12}(?:发起|发送|发出|向|sends?|issues?).{0,12}(?:请求|request)/i.test(text)
+    || !/(?:服务[器端]|server).{0,12}(?:返回|响应|回复|发回|responds?|returns?|replies|sends?)/i.test(text)) return
+  if (/缓存|代理|握手|重试|转发|三次|两次|广播|并发|异步|漏包|超时|路由|DNS|TCP|TLS|\d|\b(?:cache|proxy|retry|forward\w*|multiple|handshake|parallel|timeout)\b/i.test(text)) return
+  return scene(q, q.zh ? '客户端和服务器的请求与响应' : 'Client request and server reply', [
+    tag('client', 22, 7, q.zh ? '客户端' : 'Client'), tag('server', 78, 7, q.zh ? '服务器' : 'Server'),
+    segment('c', 22, 13, 22, 61, { look: 'ghost' }), segment('s', 78, 13, 78, 61, { look: 'ghost' }),
+    pointer('request', 22, 24, 78, 30, { look: 'plain', thick: false }), tag('req', 50, 20, q.zh ? '请求' : 'Request'),
+    pointer('response', 78, 45, 22, 51, { tone: 'mine', look: 'plain', thick: false }), tag('res', 50, 41, q.zh ? '响应' : 'Response'),
+    pointer('time', 9, 15, 9, 58, { look: 'plain', thick: false }), tag('t', 9, 63, 't'),
+  ])
+}
+
+export function processDiagram(q: Sketch): Action | undefined {
+  const text = q.line
+  if (past.test(text) && /时间轴|时间线|时间关系|timeline/i.test(text)) return tense(q)
+  if (packet.test(text)) return request(q, text)
+  if (/介词短语|PP\s*附着|prepositional phrase|\bPP attachment\b|\bI saw a guide with binoculars\b/i.test(text)) return pp(q, text)
+  if (/主谓宾|主语.{0,12}谓语.{0,12}宾语|\bSVO\b|subject[ ,–/-]+verb[ ,–/-]+object/i.test(text)) return syntax(q, text)
+  if (/\bunlockable\b/i.test(text)) {
+    const undo = /先(?:接|加|构成|组成)\s*(?:un-?|unlock)\b|先解锁|un-? first|unlock first/i.test(text)
+    const able = /先(?:接|加|构成|组成)\s*(?:-?able|lockable)\b|-?able first|lockable first/i.test(text)
+    if (undo !== able) return { type: 'physics', id: q.id, model: 'unlockable', params: [{ key: 'first', value: undo ? 0 : 1 }] }
+  }
+}

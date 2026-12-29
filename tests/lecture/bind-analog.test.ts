@@ -119,3 +119,39 @@ it('binds only a signed differential input, not common mode or a branch reading'
   expect(bindVisual('diffpair', stage + '共模电压 25 mV，I_C1=1 mA').status).toBe('partial')
   expect(bindVisual('diffpair', stage + 'vd=+10mV，VB1=0.7V，VB2=0.71V').status).toBe('conflict')
 })
+
+// New lab packages need not be present for the binder to work. Exercise the
+// classroom wording, including input/output routing without a named Rf or Rin.
+it('binds both language versions of the half-wave and inverting classroom examples', () => {
+  const half = { vp: 1.4, drop: .7, rl: 1, hz: 50 }, inv = { vin: 1, rin: 10, rf: 30, limit: 6 }
+  ready('halfrect', '正弦源峰值 1.4 V，频率 50 Hz。一只二极管正向串接 1 kΩ 电阻，无滤波。导通时管压降固定为 0.7 V。', half)
+  ready('halfrect', 'A 50 Hz sine source peaks at 1.4 V. A forward diode with a fixed 0.7 V drop feeds a 1 kΩ load. There is no filter.', half)
+  ready('invamp', '理想运放的同相端接地。1 V 输入经 10 kΩ 接反相端，输出经 30 kΩ 反馈到反相端。输出限幅 ±6 V。', inv)
+  ready('invamp', 'Ground the + input. Feed 1 V through 10 kΩ to the − input. Connect 30 kΩ from the output back to −. The ideal op-amp clips at ±6 V.', inv)
+  ready('invamp', 'Inverting stage, + input grounded. Vin = 1 V, Rin = 10 kΩ, Rf = 30 kΩ. Output limited to ±6 V.', inv)
+  ready('halfrect', 'A positive half-wave rectifier has a 1.4 V peak sine source, a resistive load and no filter. Fixed forward drop 0.7 V. R = 1 kΩ. f = 50 Hz.', half)
+})
+
+it('keeps voltage notation distinct from unrelated peaks, alternatives and power rails', () => {
+  const half = { vp: 8, drop: 0, rl: 0, hz: 0 }
+  ready('halfrect', '理想二极管，正弦源 Vin = 16 Vpp。', half)
+  ready('halfrect', '理想二极管，V_{pp}=16 V。', half)
+  ready('halfrect', '理想二极管，正弦源 Vin=8 Vrms。', { ...half, vp: 8 * Math.SQRT2 })
+  expect(bindVisual('halfrect', '理想二极管，V_p=8 V，Rs=200 Ω').status).toBe('conflict')
+  expect(bindVisual('halfrect', '理想二极管，V_p=8 V，f=0').status).toBe('conflict')
+  expect(bindVisual('halfrect', '输入峰值 8V。')).toMatchObject({ status: 'partial', params: [{ key: 'vp', value: 8 }] })
+  expect(bindVisual('invamp', 'Vin=1 V、2 V、3 V。Rin=10kΩ，Rf=30kΩ。').status).toBe('conflict')
+  expect(bindVisual('invamp', '理想反相放大器。Rin=10kΩ，Rf=30kΩ。输出为3V。')).toMatchObject({
+    status: 'partial', params: [{ key: 'rin', value: 10 }, { key: 'rf', value: 30 }],
+  })
+  ready('opamp', String.raw`Vin=0, R_f=20 k\Omega, R_g=10 k\Omega, 输出限幅 \pm6\,V`,
+    { vin: 0, rf: 20, rg: 10, limit: 6 })
+})
+
+it('normalises SI prefixes without silently ignoring an incompatible unit', () => {
+  ready('bjtload', String.raw`U_{CC}=7V, I_B=2.5\times10^{-5} A, \beta=122, R_C=1.3\,\mathrm{k}\Omega`,
+    { ib: 25, rc: 1.3, vcc: 7, beta: 122 })
+  for (const suffix of ['1.3 MΩ', '1.3 mΩ', '1.3 kΩ ±5%', '1.3 kΩ / 2']) {
+    expect(bindVisual('bjtload', 'U_CC=7 V, I_B=25 µA, β=122, RC=' + suffix).status, suffix).toBe('conflict')
+  }
+})

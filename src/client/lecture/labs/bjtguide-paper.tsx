@@ -1,9 +1,7 @@
 import {Arrow,Drag,Tag,blue,muted,paper,spot,teal,warm} from './paper.js'
 import {Label} from './step-paper.js'
 import {Ground,Junction,Wire,navy,sky} from './devices-paper.js'
-import {fmt} from '../../../model/lecture/labs/lab-kit.js'
 
-export const number=(v:number,d=4)=>fmt(v,d).replace('-','−')
 export function Port({x,y,word,id,color=blue}:{x:number;y:number;word:string;id:string;color?:string}){
   return <g {...spot(id,word)}>
     <circle cx={x} cy={y} r={5} fill={paper} stroke={color} strokeWidth={2.4}/>

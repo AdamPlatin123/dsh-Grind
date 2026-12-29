@@ -32,16 +32,17 @@ const source = /(?:输入(?:电压)?|交流(?:源|电压)?|(?:电压|信号|正�
 const peak = /(?:峰值(?:电压)?|幅值|振幅|\b(?:peak(?:s| voltage)?|amplitude))$/i
 const rms = /(?:有效值|均方根值?|\brms(?: voltage)?)$/i
 const pp = /(?:峰峰值|峰-峰值|\bpeak.to.peak(?: voltage)?|\bvpp)$/i
-const diode = /(?:(?:每(?:只|个)?(?:桥臂)?(?:二极)?管|单(?:只|个)?(?:二极)?管|二极管)(?:的)?(?:正向|导通)?(?:压降|电压降)|(?:each (?:bridge )?diode drops?|diode (?:voltage )?drop|drop per diode))$/i
+const diode = /(?:(?:每只|每(?:只|个)?(?:桥臂)?(?:二极)?管|单(?:只|个)?(?:二极)?管|二极管)(?:的)?(?:正向|导通)?(?:压降|电压降)|(?:each (?:bridge )?diode drops?|diode (?:voltage )?drop|drop per diode))$/i
 
 /** Convert only named input peaks, not the peak of the load, the ripple or
  * the measured voltage on a diode. The source of both models is sinusoidal. */
 function voltage(q: Quantity) {
   if (out.test(q.label) || /^(?:[vu]o|[vu]out)/.test(q.symbol) || /^(?:ripple|output|纹波|输出)/i.test(q.right)) return
+  const input = source.test(q.label) || /^[uv](?:i|in|s)$/.test(q.symbol)
   if (pp.test(q.label) || /^(?:[uv](?:i|in|s)?pp)$/.test(q.symbol) ||
-    (source.test(q.label) && /^\(?(?:峰峰值|pp\b)/i.test(q.right))) return .5
+    (input && /^\(?(?:峰峰值|p-?p\b)/i.test(q.right))) return .5
   if (rms.test(q.label) || /^[uv](?:i|in|s)?rms$/.test(q.symbol) ||
-    (source.test(q.label) && /^\(?(?:有效值|rms\b)/i.test(q.right))) return Math.SQRT2
+    (input && /^\(?(?:有效值|rms\b)/i.test(q.right))) return Math.SQRT2
   if (/^[uv](?:s|in|i)?(?:p|pk|m|max)$/.test(q.symbol) || peak.test(q.label) ||
     /^(?:的?输入峰值|(?:sine |input )?peak\b)/i.test(q.right)) return 1
   return undefined
@@ -69,6 +70,8 @@ function capacitor(q: Quantity) {
 function drop(q: Quantity, half: boolean) {
   if (/(?:两只|两个|总压降|合计|total|both)/i.test(q.label.slice(-18))) return false
   return /^(?:[vu](?:d|f|on|don)|drop)$/.test(q.symbol) || diode.test(q.label) ||
+    /[uv]d(?:,?on|\(on\))$/i.test(q.label) ||
+    (half && /\bdiode with (?:a )?fixed$/i.test(q.label) && /^drop\b/i.test(q.right)) ||
     /^(?:的?管压降|per diode\b|(?:forward |diode )drop\b)/i.test(q.right) ||
     (half && /(?:正向压降|导通压降|管压降|压降|forward drop)$/i.test(q.label))
 }
@@ -99,7 +102,8 @@ export function rectifier(c: Conditions, half: boolean) {
   if (ideal.test(c.text)) c.add('drop', 0)
   sine(c)
   for (const q of c.facts) {
-    if (drop(q, half)) c.take('drop', 'V', q)
+    if (/^(?:rs|rsource)$/.test(q.symbol) || /(?:电源内阻|信号源内阻|\bsource resistance)$/i.test(q.label)) c.fixed('Rs', 'kΩ', q, 0)
+    else if (drop(q, half)) c.take('drop', 'V', q)
     else if (frequency(q)) c.take('hz', 'Hz', q)
     else if (load(q)) c.take('rl', 'kΩ', q)
     else if (capacitor(q)) {

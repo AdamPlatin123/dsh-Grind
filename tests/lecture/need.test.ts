@@ -35,7 +35,7 @@ describe('当步要看的东西',()=>{
       ['平抛的小球在空中划过怎样的轨迹？','force',false,'projectile'],
       ['物体浸入水中时，浮力竖直向上。','force',false,'buoyancy'],
       ['Draw the free-body diagram for a block on an incline.','force',true,'incline'],
-      ['看正点电荷周围的电场线，它们向外辐射。','field',false,'field'],
+      ['看正点电荷周围的电场线，它们向外辐射。','field',true,'field'],
       ['画出两个同号点电荷叠加的电场。','field',true,'gaussball'],
       ['Trace the magnetic field lines around a straight wire.','field',true,''],
       ['移动剖切面，观察通孔的剖面线在哪里断开。','space',false,'sectioncut'],
@@ -95,5 +95,61 @@ describe('当步要看的东西',()=>{
       ['不画链表，而是画三角形 ABC。','geometry',true,''],
       ['先记下斜面的倾角。把重力分解到这两个方向。','force',false,'incline',['二次函数']],
     ])
+  })
+})
+
+describe('视觉依赖和同名误配的边界',()=>{
+  it('学生在评价图、背诵、预告或取消时不因为上文有实验而补一张',()=>{
+    silent([
+      '我已经能看懂这张图了。','不要再重复刚才画的那张图。','不用列图，口算就好。','这一步只介绍为什么要画受力图。',
+      '只需要口头解释链表插入，不用图。','这里先只列条件，下一步画出受力图。','我们下一步才画三视图。',
+      '把“画电路图”用英文说一遍。','我要背诵“重力竖直向下”。','这叫链表插入。','入栈','栈顶','入队','锁存器','概率密度',
+      '半透膜两边的渗透作用','置信区间的覆盖率','技术栈和服务器预算都不变。','请问这幅画是谁创作的？',
+      'Later, we will draw a free-body diagram.','I will draw the map in the next part.','We can solve this without a drawing.',
+      'What does “double” mean in that graph?','Explain the term “cross section”.','The spring festival starts in February.',
+    ],['斜面受力','二次函数图像','单链表插入'])
+  })
+  it('同一步只有名称没有图的动作时，留到真正要看的地方',()=>{
+    const topic=['平抛运动','受力分析']
+    const steps=['小球质量 1 kg，初速度 5 m/s。','水平抛出以后，小球的轨迹向下弯曲。','先保留两位小数。']
+    expect(steps.map(s=>visualNeed(s,topic)?.kind)).toEqual([undefined,'force',undefined])
+    check([
+      ['用箭头标出自由体图上每个力的方向。','force',true,'incline',['斜面上的物块']],
+      ['看小车的速度—时间图像，斜率就是加速度。','function',true,'motion',['匀加速直线运动']],
+      ['小球落地之前的轨迹是什么形状？','force',false,'projectile',['平抛运动']],
+      ['把弹簧拉长再释放，小球在平衡位置两侧振动。','force',false,'spring'],
+      ['Draw the trajectory of the projectile with air resistance.','force',true,''],
+      ['把偏心安培环路转到导线附近。','field',false,'amperepath'],
+      ['电场中的载流子向结区两侧扩散。','micro',false],
+      ['看从上面投影下来后被遮住的两条虚线。','space',true,'firstangle',['三视图']],
+    ])
+  })
+  it('具体表示方法优先，不能从相邻课题挪取不同的函数、结构或分子',()=>{
+    check([
+      ['画圆的半径和过圆上一点的切线。','geometry',true,'',['用导数求切线']],
+      ['画出 y = 2x² - 3x + 1 在 [-1,4] 的图像。','function',true,'',['二氧化碳']],
+      ['画出点 A(-2,1.5) 和 B(3,0)。','geometry',true,'',['圆周角']],
+      ['画出 SO₂ 的键角。','micro',true,'',['水分子的形状']],
+      ['画甲烷的正四面体构型。','micro',true],
+      ['画出这条双向链表插入后的指针。','structure',true,'',['线段树']],
+      ['画出无权图里从 A 到 D 的最短路。','structure',true,'',['广度优先搜索']],
+      ['这张时序图怎么读？','timing',true,'latchclock',['D 触发器']],
+      ['把这一拍的 D 输入移到时钟沿前面。','timing',false,'latchclock',['D 触发器']],
+      ['沿着有向边走，C、D、E 构成了一个环。','structure',false,'topoqueue',['拓扑排序']],
+      ['We push B onto the stack and pop the top element.','structure',false,'lifo'],
+    ])
+  })
+  it('文史、地理、音乐和分组比较也要有本句依据',()=>{
+    check([
+      ['1789 年攻占巴士底狱，1792 年废除君主制。','timeline',false,''],
+      ['1945 年 8 月 15 日先广播，9 月 2 日才签字。','timeline',false,'surrender',['日本投降时间线']],
+      ['When the phone rang, I was already reading.','timeline',false,'pastContinuous',['Past continuous']],
+      ['两种节拍同时响起，在哪一拍重合？','timing',false],
+      ['甲组 30 人，乙组 50 人。','distribution',false,''],
+      ['从长安出发，向西穿过河西走廊。','map',false,'',['丝绸之路']],
+      ['Compare the migration routes across the Atlantic.','map',false,''],
+      ['画出光合作用从输入到输出的过程。','process',true,''],
+    ])
+    silent(['1789 年是个重要年份。','今年的总人数是 50。','今天要学习地理。','Past progressive'],['历史时间线'])
   })
 })

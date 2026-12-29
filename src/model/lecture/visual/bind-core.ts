@@ -46,7 +46,10 @@ export class Conditions {
       this.fail(`${key} 没有唯一值`, `No unique value for ${key}`)
       return
     }
-    const n = q.as(unit)
+    // Explicit zero is scale independent. A present but incompatible unit
+    // still fails, and an unlabelled nonzero number is never an SI guess.
+    const zero = !q.rawUnit && /^[+-]?(?:0+\.?0*|\.0+)$/.test(q.digits) && !/^[a-zA-ZμΩ]/.test(q.right)
+    const n = zero ? 0 : q.as(unit)
     if (n === undefined) {
       if (!q.rawUnit) this.incomplete(key)
       else this.fail(`${key} 的单位与模型不符`, `Incompatible unit for ${key}`)

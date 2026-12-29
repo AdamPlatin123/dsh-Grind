@@ -7,7 +7,7 @@ const falling = /自由落体|抛体|平抛|斜抛|\b(?:free fall|projectile)\b/
 const weight = /重力|重量|\b(?:gravity|weight|mg)\b/i
 const split = /分解|分量|分力|投影|\b(?:components?|resolve|decompose|projection)\b/i
 const force = /受力|力图|重力|支持力|法向力|摩擦力|分(?:量|力)|\b(?:free.body|gravity|weight|forces?|components?|friction)\b/i
-const extra = /浮力|拉力|绳|索|弹簧|推力|推着|推[动向上下一]|外力|斜拉|电[磁场荷]|磁力|受压|曲面|升降|加速(?:的)?(?:车|斜面|平台)|转动|滚动|滚下|传送带|滑轮|多个|两个|叠放|相互作用|惯性力|压强|力矩|\b(?:buoyan\w*|rope|tension|pull\w*|push\w*|spring|applied|external|electric|magnetic|accelerating (?:plane|ramp|frame)|roll\w*|pulley|two|torque)\b/i
+const extra = /浮力|拉力|绳|索|弹簧|推力|推着|推[动向上下一]|外力|斜拉|电[磁场荷]|磁力|受压|曲面|升降|加速(?:的)?(?:车|斜面|平台)|转动|滚动|滚下|传送带|滑轮|(?:多|两)(?:个|只|辆|块|件)(?!分量|分力|方向)|叠放|相互作用|惯性力|压强|力矩|\b(?:buoyan\w*|rope|tension|pull\w*|push\w*|spring|applied|external|electric|magnetic|accelerating (?:plane|ramp|frame)|roll\w*|pulley|two|torque)\b/i
 
 interface Slope {
   /** s > 0。d = 1 表示向右升高，-1 表示向左升高。 */

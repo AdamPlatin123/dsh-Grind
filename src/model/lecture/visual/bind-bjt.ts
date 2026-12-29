@@ -13,13 +13,13 @@ export function collector(q: Quantity) {
 }
 
 function supply(q: Quantity) {
-  return q.symbol === 'vcc' ||
-    /(?<!基极|偏置)(?:电源(?:电压)?|供电(?:电压)?|\b(?:supply(?: voltage)?|collector))$/i.test(q.label) ||
+  return /^(?:vcc|ucc)$/.test(q.symbol) ||
+    /(?<!基极|偏置)(?:电源(?:电压)?|供电(?:电压)?|\b(?:supply(?: voltage)?|resistor connects the collector))$/i.test(q.label) ||
     /^(?:的?电源|供电|supply\b)/i.test(q.right)
 }
 
 function saturation(q: Quantity) {
-  return /(?:^[vu]cesat$)/.test(q.symbol) ||
+  return /^[vu]cesat$/.test(q.symbol) ||
     /(?:[vu]ce\s*\(\s*sat\s*\)|饱和(?:时)?\s*(?:压降|[vu]ce)|saturated [vu]ce|saturation (?:floor|voltage))$/i.test(q.label) ||
     /^(?:的?饱和压降|saturation (?:voltage|floor))/i.test(q.right)
 }
@@ -45,13 +45,13 @@ function amplitude(q: Quantity) {
 // Only a literal, zero-phase positive sine: either each term has its unit or
 // one unit applies to the parenthesis. An instant iB(t) is not the bias.
 function baseSine(c: Conditions) {
-  const formula = /\bib\s*(?:\(t\))?\s*=\s*\(?\s*([.\d]+)\s*([μuｍm]?A|微安|毫安)?\s*\+\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*[·×*]?\s*sin\s*\(([^()\n]+)\)\s*\)?\s*([μum]?A|微安|毫安)?/gi
+  const formula = /\bib\s*(?:\(t\))?\s*=\s*\(?\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*\+\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*[·×*]?\s*sin\s*\(([^()\n]+)\)\s*\)?\s*([μum]?A|微安|毫安)?/gi
   let found = false
   for (const m of c.text.matchAll(formula)) {
     found = true
     const [, dc, u1, amp, u2, phase, both] = m
-    const [a, b] = quantities(`${dc}${u1 ?? both ?? ''}, ${amp}${u2 ?? both ?? ''}`)
-    if (!a || !b || !u1 !== !u2 || (!!both && !!u1)) {
+    const [a, b] = quantities(`${dc}${u1 ?? both ?? ''}\n${amp}${u2 ?? both ?? ''}`)
+    if (!a || !b || Boolean(u1) !== Boolean(u2) || (!!both && !!u1)) {
       c.fail('基极电流单位不明确', 'Ambiguous base current units')
       continue
     }

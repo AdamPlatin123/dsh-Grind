@@ -1,4 +1,5 @@
 import type {Collection} from './definitions.js'
 import {bjtguide} from './bjtguide-principles.js'
+import {ceequiv,emfollower} from './bjtguide-ac.js'
 
-export const models:Collection={bjtguide}
+export const models:Collection={bjtguide,ceequiv,emfollower}
