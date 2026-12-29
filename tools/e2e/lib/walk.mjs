@@ -44,7 +44,8 @@ export const sidebar = () => page.eval(() => [...document.querySelectorAll('butt
   && [el.getAttribute('aria-label'), el.title, el.textContent].some((v) => /^(Learn|学习)$/.test((v || '').trim())))?.click())
 export const media = (scheme) => page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
 export const size = (width, height = 860) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-export const overflow = () => page.eval(() => [...document.querySelectorAll('.dt2-home, .dt2-bar, .dt2-cols, .dt2-board-col, .dt2-wb-board, .dt2-course')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className))
+/** 哪些地方横着装不下。白板本来就比窗口宽（两边留着写备注），看的是中间放板书的那张纸。 */
+export const overflow = () => page.eval(() => [...document.querySelectorAll('.dt2-home, .dt2-bar, .dt2-cols, .dt2-board-col, .dt2-wb-sheet, .dt2-course')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className))
 
 export const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
 /** 在白板上用鼠标围着一样东西画一圈，画得有点歪。返回程序说圈住了什么，和描好的圈离那样东西有多远。 */

@@ -68,6 +68,28 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
+  it('自己写在板上的：存、改、删都在，不叫导师；重开还在，搬家带走，删课一起删', async () => {
+    const first = await host()
+    await first.call('/start', start)
+    const calls = first.woken.length
+    const jot = (id: string, text: string) => ({ kind: 'text', id, at: 's1:0', color: 'blue', unit: 16, x: 4, y: 8, text })
+    const list = async (from: typeof first, id = 'sess-1') => ((await from.call(`/jots?sessionId=${id}`)).body as unknown as { jots: unknown[] }).jots
+    expect(await list(first)).toEqual([])
+    expect((await first.call('/jots', { sessionId: 'sess-1', put: [jot('a', '先发地址'), jot('b', '两趟')], drop: [] })).status).toBe(200)
+    await first.call('/jots', { sessionId: 'sess-1', put: [jot('a', '先发地址，再回数据')], drop: ['b'] })
+    expect(await list(first)).toEqual([jot('a', '先发地址，再回数据')])
+    expect((await first.call('/jots', { sessionId: 'sess-1', put: [{ ...jot('c', 'x'), at: '../x' }], drop: [] })).status).toBe(400)
+    expect(first.woken).toHaveLength(calls)
+    await first.ctx.fiber.dispose()
+    contexts.splice(contexts.indexOf(first.ctx), 1)
+    const again = await host(first.root)
+    expect(await list(again)).toEqual([jot('a', '先发地址，再回数据')])
+    await again.store.carry('sess-1', 'sess-2')
+    expect(await list(again, 'sess-2')).toEqual([jot('a', '先发地址，再回数据')])
+    await again.store.erase('sess-2')
+    expect(await again.store.jots('sess-2')).toEqual([])
+  })
+
   it('有实验能演却只画了框：手上没别的课听就先照讲、下一段再补，还有得听才退回一次', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })

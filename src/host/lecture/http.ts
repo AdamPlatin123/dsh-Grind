@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
 import { continueText, followThrough } from './resume.js'
 import { trialFacts } from './trial.js'
@@ -54,6 +55,7 @@ const Frame = z.object({ at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/),
   values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative(),
 })).min(1).max(2) })
 const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
+const Jotted = Session.extend(JotChange.shape)
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -170,6 +172,12 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
         ...onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`),
       ].join('\n'), { tool: 'whiteboard_listen', lesson: splitKey(sessionId).lessonId }))
     },
+    // 学习者自己的笔记：只存着，不告诉导师，也不算动了课
+    '/jots': async (body, res) => {
+      const { sessionId, ...change } = Jotted.parse(body)
+      await store.jot(sessionId, change)
+      send(res, 200, { ok: true })
+    },
     '/continue': async (body, res) => {
       const view = store.need(Session.parse(body).sessionId)
       const key = view.lecture.sessionId
@@ -192,6 +200,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
         const { sessionId } = Session.parse({ sessionId: url.searchParams.get('sessionId') })
         return send(res, 200, { ok: true, ...(await deps.efforts?.list(sessionId) ?? { efforts: [] }) })
       }
+      if (path === '/jots' && req.method === 'GET') return send(res, 200, { ok: true, jots: store.jots(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId) })
       if (path === '/state' && req.method === 'GET') {
         const { sessionId, telling } = Look.parse({ sessionId: url.searchParams.get('sessionId'), telling: url.searchParams.get('telling') ?? undefined })
         return answer(res, store.view(sessionId, telling), telling === undefined ? follow.poll(sessionId) : undefined)
