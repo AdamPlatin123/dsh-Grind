@@ -9,13 +9,20 @@ import { useSyncExternalStore } from 'react'
 import { skipped, unasked } from '../../model/course/level.js'
 import { isAgain, localDay, midQuiz } from '../../model/course/types.js'
 import type { CourseView, LessonView, QuizItem, QuizView, Told } from '../../model/course/types.js'
+import type { SharedCourse } from '../../model/course/shared.js'
 import type { LessonEdit } from '../../model/course/schema.js'
+import { isWalk } from '../../model/course/gauge.js'
+import type { Heap } from '../../model/course/gauge.js'
 import { ApiError, post, request } from '../request.js'
-import { basicsOf } from './text.js'
+import { saysSprint } from '../../model/course/sprint.js'
+import { basicsOf, sprintBasics } from './text.js'
 import { AXES, wayFrom, waysQuestion } from './ways-text.js'
 import type { Axis } from './ways-text.js'
 
+/** 刚放的书没用上，是为什么。 */
+export interface Unused { readonly name: string; readonly why: 'other' | 'unread' | 'reading' }
 export interface CourseReply {
+  readonly unused?: readonly Unused[]
   readonly query?: string
   readonly choices?: [string, string][]
   readonly searching?: boolean
@@ -120,7 +127,7 @@ function resting(view: CourseView | null): Pick<CourseState, 'lesson' | 'tab'> {
   return open?.started && (!open.done || answering || isAgain(open)) ? { lesson: open.id, tab: answering && !isAgain(open) ? 'quiz' : 'board' } : { lesson: null, tab: 'board' }
 }
 /** 「接着上」落在哪一边：小测做到一半就接着做，讲完了去小测，其余回白板。主页和课程页都问这里。 */
-export const tabOf = (lesson: LessonView): Tab => (isAgain(lesson) ? 'board' : lesson.kind === 'test' || midQuiz(lesson) || (lesson.taught && !lesson.waitingForAnswer) ? 'quiz' : 'board')
+export const tabOf = (lesson: LessonView): Tab => (isAgain(lesson) ? 'board' : lesson.kind === 'test' || midQuiz(lesson) || (lesson.taught && !lesson.waitingForAnswer && !isWalk(lesson)) ? 'quiz' : 'board')
 
 export async function loadCourse(sessionId: string): Promise<void> {
   const going = wanted?.sessionId === sessionId && wanted.to !== 'route'
@@ -175,13 +182,27 @@ async function act(path: string, body: Record<string, unknown> = {}): Promise<bo
   }
 }
 
+/* ------------------------------------------------------------- 发给别人，收别人的 */
+
+export const packed = async (sessionId: string): Promise<SharedCourse> => (await post<{ file: SharedCourse }>('/share', { sessionId }, 'course')).file
+export const setLevel = (question: string, answer: string): Promise<boolean> => act('/import/level', { question, answer })
+/** 缺的书在不在这台电脑上。`ids` 是刚放的几份，返回其中没用上的。 */
+export async function findBooks(ids: readonly string[]): Promise<readonly Unused[]> {
+  if (!(await act('/import/books', { ids }))) throw new Error('the books could not be placed')
+  return state.reply?.unused ?? []
+}
+
 /* ------------------------------------------------------------- 摸底 */
 
-export interface Batch { readonly id: string; readonly own: boolean; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly none?: string | undefined; readonly before?: boolean | undefined; readonly newcomer?: boolean | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
+export interface Batch { readonly id: string; readonly own: boolean; /** 最后两道问的是讲法和学法。 */ readonly ways?: true; readonly questions: readonly { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean | undefined; readonly none?: string | undefined; readonly before?: boolean | undefined; readonly newcomer?: boolean | undefined; readonly tag?: string | undefined; readonly note?: string | undefined; readonly hints?: readonly string[] | undefined; readonly samples?: readonly string[] | undefined }[] }
 /** 现在该答的那一批题：先是标准题，再是导师出的。都答完了就没有。 */
 export function batchOf(view: CourseView): Batch | null {
   const { course, asking } = view
-  if (!course.basics) return { id: 'basics', own: false, questions: [...basicsOf(course.kind, course.locale), ...AXES.map((axis) => waysQuestion(axis, course.locale))] }
+  if (!course.basics) {
+    // 复习的，头一句选了速通，后面问的就不一样
+    if (course.kind === 'review' && state.answers.batch === 'basics' && saysSprint(state.answers.given[0], course.locale)) return { id: 'basics', own: false, questions: sprintBasics(course.locale) }
+    return { id: 'basics', own: false, ways: true, questions: [...basicsOf(course.kind, course.locale), ...AXES.map((axis) => waysQuestion(axis, course.locale))] }
+  }
   return asking && { id: asking.id, own: true, questions: asking.questions }
 }
 export const givenFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.given : [])
@@ -194,8 +215,8 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
   const draft = { batch: batch.id, given: all }
   patch({ answers: draft, error: null })
   if (all.length < batch.questions.length) return
-  // 标准题的最后两道问的是讲法和学法，单独记，以后好换
-  const [plain, locale] = [batch.questions.length - AXES.length, state.reply?.view?.course.locale ?? 'zh']
+  // 讲法和学法单独记，以后好换
+  const [plain, locale] = [batch.questions.length - (batch.ways ? AXES.length : 0), state.reply?.view?.course.locale ?? 'zh']
   const ways = Object.fromEntries(AXES.flatMap((axis, i) => { const said = all[plain + i]; return said == null ? [] : [[axis, wayFrom(axis, said, locale)]] }))
   const done = batch.own
     ? await act('/answers', { roundId: batch.id, answers: all })
@@ -214,6 +235,17 @@ export function previousAnswer(batch: Batch): void {
   const hidden = unasked(batch.questions, given)
   while (back > 0 && hidden.has(back)) back -= 1
   patch({ answers: { batch: batch.id, given: given.slice(0, Math.max(0, back)) } })
+}
+
+/** 复习之前看看忘了多少。null 是想不起来了。 */
+export const answerBlock = (block: string, choice: number | null): Promise<boolean> => act('/gauge/answer', { block, choice })
+export const moveBlock = (block: string, to: Heap | 'in' | 'later'): Promise<boolean> => act('/gauge/move', { block, to })
+export const skipGauge = (): Promise<boolean> => act('/gauge/skip')
+export const settleGauge = (more: string): Promise<boolean> => act('/gauge/settle', more ? { more } : {})
+/** 带着过一遍时说快点、慢点：只换这一节讲多细。`last`：已经在听最后一段，后面没有要重写的了。 */
+export async function setPace(lessonId: string, to: 'faster' | 'slower'): Promise<'sent' | 'last' | 'failed'> {
+  if (!(await act('/gauge/pace', { lessonId, to })) || state.reply?.prompted === false) return 'failed'
+  return state.reply?.prompted ? 'sent' : 'last'
 }
 
 /** 选择教材或带上勾选的页。 */

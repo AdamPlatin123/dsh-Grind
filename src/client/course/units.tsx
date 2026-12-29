@@ -4,13 +4,15 @@ import type { ReactNode } from 'react'
 import type { CourseExam } from '../../model/book/exam.js'
 import { nameOfBook, pageName, shortName } from '../../model/book/types.js'
 import type { CourseBook } from '../../model/book/types.js'
-import { isAgain, lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
+import { isWalk } from '../../model/course/gauge.js'
+import { isAgain, isNewcomer, lessonKey, midQuiz, pointParts } from '../../model/course/types.js'
 import type { LessonView, PointView } from '../../model/course/types.js'
 import { unitsOf } from '../../model/course/units.js'
 import { englishOf } from '../../model/lecture/sheet.js'
 import type { Unit } from '../../model/course/units.js'
 import { useBookText } from '../book/text.js'
 import { useWebText } from '../book/web-text.js'
+import type { Locale } from '../../model/schema.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
@@ -19,6 +21,7 @@ import { ShareButton } from '../lecture/share.js'
 import { Again } from './again.js'
 import { PausedAt } from './check.js'
 import { AskedBefore } from './from-exam.js'
+import { gaugeText, useGaugeText } from './gauge-text.js'
 import { MoreButton, MoreHere } from './more.js'
 import { MendButton } from './often.js'
 import { makeUp, openLesson, useCourse } from './state.js'
@@ -28,11 +31,12 @@ import { Pips, pointState, Track } from './track.js'
 import type { PointState, StopState } from './track.js'
 
 /** 上到哪了。只说事实。 */
-export function lessonState(copy: CourseCopy, lesson: LessonView): string {
+export function lessonState(copy: CourseCopy, lesson: LessonView, locale: Locale): string {
   const { quiz, taught, at } = lesson
   if (isAgain(lesson)) return copy.again.state(at?.part, at?.title)
-  if (quiz && quiz.done) return copy.quizResult(quiz.correct, quiz.items.length)
-  if (quiz && quiz.answered > 0) return copy.quizOpen(quiz.answered, quiz.items.length)
+  if (quiz && quiz.done && !isWalk(lesson)) return copy.quizResult(quiz.correct, quiz.items.length)
+  if (quiz && !quiz.done && quiz.answered > 0) return copy.quizOpen(quiz.answered, quiz.items.length)
+  if (taught && isWalk(lesson)) return gaugeText(locale).walked(quiz?.done ? quiz.items.length : 0, quiz?.correct ?? 0)
   if (taught) return copy.taught
   return at ? copy.at(at.part, at.title) : copy.notStarted
 }
@@ -40,6 +44,7 @@ export function lessonState(copy: CourseCopy, lesson: LessonView): string {
 /** 这一节现在该做什么。`only` 时只给最要紧的那一个，带上课的名字，放在页面最上面。 */
 export function Actions({ lesson, main, only }: { readonly lesson: LessonView; readonly main: boolean; readonly only?: string }): ReactNode {
   const copy = useCourseText()
+  const gauge = useGaugeText()
   const { busy } = useCourse()
   const { kind, started, taught, done, quiz } = lesson
   const button = (label: string, tab: 'board' | 'quiz', first: boolean): ReactNode => (
@@ -50,6 +55,7 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
   if (isAgain(lesson)) return <>{button(lesson.at ? copy.again.goOn : copy.again.go, 'board', true)}{only === undefined && quiz && (quiz.done || midQuiz(lesson)) && button(quiz.done ? copy.seeQuiz : copy.goOnQuiz, 'quiz', false)}</>
   if (midQuiz(lesson)) return <>{button(copy.goOnQuiz, 'quiz', true)}{only === undefined && button(taught ? copy.look : copy.backToBoard, 'board', false)}</>
   if (!taught) return button(copy.go, 'board', true)
+  if (isWalk(lesson)) return <>{button(copy.look, 'board', true)}{only === undefined && button(quiz?.done ? copy.seeQuiz : gauge.one, 'quiz', false)}</>
   return <>{button(quiz?.done ? copy.seeQuiz : copy.goQuiz, 'quiz', true)}{only === undefined && button(copy.look, 'board', false)}</>
 }
 
@@ -96,6 +102,13 @@ export const LessonName = ({ lesson: { title, en: also } }: { readonly lesson: P
   return <span className="dt2-name"><b><Line text={title} /></b>{en && <i lang="en">{en}</i>}</span>
 }
 
+/** 复习的一节：这几块当时在哪一堆，决定讲多细。没学过、来速通的，谈不上忘没忘，不写。 */
+function DepthTag({ depth }: Pick<LessonView, 'depth'>): ReactNode {
+  const copy = useGaugeText()
+  const { reply } = useCourse()
+  return depth && !(reply?.view && isNewcomer(reply.view.course)) ? <em className="dt2-depth" data-depth={depth}>{copy.depth[depth]}</em> : null
+}
+
 export interface UnitsProps {
   readonly exam?: CourseExam | undefined
   readonly books?: readonly CourseBook[] | undefined
@@ -114,6 +127,7 @@ export interface UnitsProps {
 export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
+  const locale = useLocale()
   const units = unitsOf(lessons)
   const stateOf = (lesson: LessonView): StopState => (lesson.done ? 'done' : lesson.id === next && !draft ? 'now' : 'todo')
   const lessonNo = (lesson: LessonView): number => lessons.indexOf(lesson) + 1
@@ -121,8 +135,8 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
   const detail = (lesson: LessonView, named = false): ReactNode => (
     <article key={lesson.id} className="dt2-lesson" data-dt2-detail={lesson.id} data-state={stateOf(lesson)}>
       <header>
-        {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /></h3>}
-        <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson)}</>}</p>
+        {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /><DepthTag depth={lesson.depth} /></h3>}
+        <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson, locale)}</>}</p>
         {!named && lesson.ask && <p className="dt2-lesson-ask"><Line text={lesson.ask} /></p>}
       </header>
       <FromBook lesson={lesson} books={books} />
@@ -141,7 +155,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       <li key={lesson.id} className="dt2-line" data-state={state} data-open={on ? '' : undefined}>
         <button type="button" className="dt2-line-open" data-dt2-lesson={lesson.id} data-kind={lesson.kind} aria-expanded={on} onClick={() => onOpen(on ? '' : lesson.id)}>
           <span className="dt2-line-no">{state === 'done' ? <Icon name="check" size={15} /> : lesson.kind === 'test' ? <Icon name="quiz" size={15} /> : lessonNo(lesson)}</span>
-          <span className="dt2-line-name"><LessonName lesson={lesson} />{added.has(lesson.id) && <em className="dt2-new">{copy.more.added}</em>}{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
+          <span className="dt2-line-name"><span><LessonName lesson={lesson} /><DepthTag depth={lesson.depth} /></span>{added.has(lesson.id) && <em className="dt2-new">{copy.more.added}</em>}{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
           {!draft && lesson.kind === 'lesson' && <Pips marks={lesson.marks} />}
           <span className="dt2-line-when">{isToday ? <em>{copy.today}</em> : copy.day(lesson.day)}</span>
           <span className="dt2-line-long">{lengthText(copy, lesson.minutes)}</span>

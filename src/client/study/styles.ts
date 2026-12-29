@@ -10,6 +10,8 @@ export const STUDY_STYLES = `
 @container dt2-shell (max-width: 1240px) { .dt2-bar-left[data-depth="2"] > .dt2-art { display: none; } }
 .dt2-bar-title { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt2-bar-right { display: flex; justify-content: flex-end; gap: 8px; }
+.dt2-give { position: relative; } .dt2-give > .dt2-menu { right: 0; top: calc(100% + 6px); gap: 12px; width: 236px; padding: 14px 16px; white-space: normal; } .dt2-give > .dt2-menu > p { margin: 0; font-size: 13px; line-height: 1.6; } .dt2-give > .dt2-menu > .dt2-btn { justify-content: center; font-weight: 500; }
+@container dt2-shell (max-width: 700px) { .dt2-give > .dt2-btn > span { display: none; } }
 /* 地方不宽：中间那排不用正好居中，先把路径写全 */
 @container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container dt2-shell (max-width: 640px) {
@@ -118,7 +120,7 @@ export const STUDY_STYLES = `
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
 .dt2-papers { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; } .dt2-papers > ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; } .dt2-papers-put > .dt2-btn-quiet { color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
-.dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } .dt2-web > .dt2-btn { justify-self: start; border-radius: 14px; color: var(--dt2-accent-ink); }
+.dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } 
 .dt2-web-panel { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: inset 0 0 0 1px var(--dt2-line); text-align: left; } .dt2-web-panel small { color: var(--dt2-muted); font-size: 12px; line-height: 1.6; } .dt2-web-panel a { color: var(--dt2-accent-ink); }
 .dt2-web-ask { display: flex; gap: 8px; } .dt2-web-ask > .dt2-btn { flex: none; } .dt2-web-panel h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 4px; font-size: 13px; font-weight: 600; } .dt2-web-panel h4 > a { font-size: 12px; font-weight: 400; }
 .dt2-web-panel ul { display: grid; margin: 0; padding: 0; list-style: none; } .dt2-web-item { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--dt2-line); } .dt2-web-item > div { display: grid; gap: 2px; min-width: 0; } .dt2-web-item b { font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-web-item p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-web-item > span { display: flex; flex: none; align-items: center; gap: 12px; font-size: 12px; }

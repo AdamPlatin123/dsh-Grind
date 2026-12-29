@@ -6,6 +6,9 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
+import { withJots } from '../../model/lecture/jots-limits.js'
+import { JotBookSchema, MOST_JOTS } from '../../model/lecture/jots.js'
+import type { Jot, JotBook, JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
@@ -25,6 +28,7 @@ const domainDef = defineDomain({
   tables: {
     lectures: domainTable<string, Lecture>(LectureSchema),
     segments: domainTable<string, Segment>(SegmentSchema),
+    jots: domainTable<string, JotBook>(JotBookSchema),
   },
 })
 type LectureDomain = Domain<typeof domainDef>
@@ -87,7 +91,8 @@ export class LectureStore {
   erase(sessionId: string): Promise<void> {
     const own = (key: string): boolean => splitKey(key).sessionId === sessionId
     return this.#write(async () => {
-      const { segments, lectures } = { segments: this.domain.table('segments'), lectures: this.domain.table('lectures') }
+      const { segments, lectures, jots } = { segments: this.domain.table('segments'), lectures: this.domain.table('lectures'), jots: this.domain.table('jots') }
+      await jots.deleteMany([...jots.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
       await segments.deleteMany([...segments.entries()].flatMap(([key, segment]) => (own(segment.sessionId) ? [key] : [])))
       await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
     })
@@ -95,7 +100,18 @@ export class LectureStore {
 
   /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
   carry(from: string, to: string): Promise<Carried> {
-    return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.domain.table('segments'), from, to) }))
+    return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.domain.table('segments'), from, to), jots: await carryRows(this.domain.table('jots'), from, to) }))
+  }
+
+  /** 学习者自己写在白板上的。只给界面看，不进导师读的那份课。 */
+  jots(sessionId: string): readonly Jot[] { return this.domain.table('jots').get(sessionId)?.jots ?? [] }
+  jot(sessionId: string, change: JotChange): Promise<void> {
+    return this.#write(async () => {
+      this.need(sessionId)
+      const jots = withJots(this.jots(sessionId), change)
+      if (jots.length > MOST_JOTS) throw new LectureError('invalid-input', 'too many notes on this board')
+      await this.domain.table('jots').put(sessionId, { sessionId, jots })
+    })
   }
 
   #all(sessionId: string): LectureView | undefined {
@@ -152,14 +168,14 @@ export class LectureStore {
       return lecture
     })
   }
-  /** 上到一半，讲课的规则改过了：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
-  renewRest(sessionId: string): Promise<{ lecture: Lecture; unheard: readonly Segment[]; part: number }> {
+  /** 上到一半，讲课的规则改过了，或者学习者嫌慢（`dated` 是假的）：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
+  renewRest(sessionId: string, dated = true): Promise<{ lecture: Lecture; unheard: readonly Segment[]; part: number }> {
     return this.#write(async () => {
       const view = this.need(sessionId)
       const half = halfwayOf(view)
       if (!half || half.upto.last) throw new LectureError('conflict', 'there is nothing left of this lesson to write again')
       for (const old of half.ahead) await this.domain.table('segments').put(segmentKey(sessionId, old.id), { ...old, dropped: true })
-      await this.domain.table('lectures').put(sessionId, { ...view.lecture, rules: LESSON_RULES, renewed: half.upto.seq, wokenAfter: half.upto.seq, kept: undefined })
+      await this.domain.table('lectures').put(sessionId, { ...view.lecture, wokenAfter: half.upto.seq, ...(dated ? { rules: LESSON_RULES, renewed: half.upto.seq, kept: undefined } : {}) })
       return { lecture: view.lecture, unheard: half.ahead, part: half.part }
     })
   }

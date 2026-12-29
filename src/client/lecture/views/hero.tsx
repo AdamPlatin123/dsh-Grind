@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { Icon } from '../../ui/icons.js'
 import { TutorReaction } from '../../ui/tutor.js'
 import type { Group } from '../fold.js'
-import { ShareButton } from '../share.js'
+import type { Jots } from '../jot/state.js'
+import { NotesButton, ShareButton } from '../share.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
 import { sheetOf } from '../../../model/lecture/sheet.js'
 import type { Segment } from '../../../model/lecture/types.js'
@@ -43,6 +44,8 @@ export interface EndProps {
   readonly share?: { readonly lessonKey: string; readonly title: string } | undefined
   /** 存下来的文件里：只说讲完了，再听一遍。 */
   readonly shared?: boolean
+  /** 学习者存下来的笔记里：只留课后笔记。 */
+  readonly saved?: boolean
   /** 这节课停下来的地方，还有要不要再考。 */
   readonly pauses?: readonly Pause[] | undefined
   readonly check?: CheckSide | undefined
@@ -53,7 +56,7 @@ export interface EndProps {
   /** 排课时说好这一节要学的几点。 */
   readonly points?: readonly string[] | undefined
 }
-export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false, pauses = [], check, retell, tell = false, points, segments, onLook }: EndProps & { readonly groups: readonly Group[]; readonly segments: readonly Segment[]; readonly onLook: (pause: Pause) => void }): ReactNode {
+export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share, shared = false, saved = false, pauses = [], check, retell, tell = false, points, segments, onLook, jots }: EndProps & { /** 学习者在板上写过的。 */ readonly jots?: Jots | undefined; readonly groups: readonly Group[]; readonly segments: readonly Segment[]; readonly onLook: (pause: Pause) => void }): ReactNode {
   const copy = useText()
   const paused = pauses.length > 0 && <Pauses pauses={pauses} check={check} sample={sample !== undefined} onLook={onLook} />
   if (sample) {
@@ -70,6 +73,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
   }
   const parts = new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId)).size
   const sheet = sheetOf([...new Set(segments)], points)
+  if (saved) return sheet ? <LessonNote sheet={sheet} inCourse={false} /> : null
   const answers = groups.flatMap(({ items }) => items).filter((item) => item.kind === 'ask' && typeof item.reply === 'string').length
   return (
     <section className="dt2-wb-end" data-dt2-wb-end="">
@@ -86,7 +90,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
       {sheet && <LessonNote sheet={sheet} inCourse={end !== undefined && end.kept !== false} />}
       {!tell && retell && <RetellOffer side={retell} />}
       {paused}
-      {share && <ShareButton {...share} />}
+      {share && <div className="dt2-row">{jots && jots.list.length > 0 && <NotesButton {...share} points={points} ready={jots.flush} />}<ShareButton {...share} /></div>}
     </section>
   )
 }

@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 
 import { splitKey } from '../../model/course/types.js'
 import { mendsOf, wrongAgain } from '../course/again.js'
+import { prepareAfter } from '../course/ahead.js'
 import type { CourseSide } from '../course/mount.js'
 import { quizNext } from '../course/prompt.js'
 import type { WebServerLike } from '../http.js'
@@ -44,6 +45,7 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
       wrongAgain: (key: string, segmentId: string, choice: string) => wrongAgain(course.store, deps.store, key, segmentId, choice),
       mendsOf: (key: string, point: number) => mendsOf(course.store, key, point),
       quizNext: (key: string) => quizNext(course.store, deps.store, key),
+      onward: (key: string) => prepareAfter(course, key),
     } : {}),
     wake: (key, text, waits) => {
       const { sessionId, lessonId } = splitKey(key)
@@ -52,7 +54,7 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
     },
   })
   const disposers = [
-    registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures),
+    registerPictureHttp(server, pictures), registerShareHttp(server, deps.store, pictures, course?.shelf.books),
     server.register({ kind: 'prefix', path: API_PREFIX, auth: 'required', handler }),
     ctx.on('session/event', (session, event) => {
       if (event.type === 'turn/end' && event.data.reason?.kind === 'completed') handler.ended(String(session.id))

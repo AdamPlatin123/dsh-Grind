@@ -39,8 +39,11 @@ export function checkTopics(exam: CourseExam | undefined, lessons: PlanArgs['les
 /** 普通新课须有一轮真实摸底。新手、学生明确跳过、选过考点或已存在的路线仍可按原入口排课。 */
 export function requireIntake({ course, asking, phase }: CourseView): void {
   if (phase === 'textbooks') throw new CourseError('conflict', 'the learner is choosing a textbook; stop and wait')
+  // 别人排好的课没有摸底，学习者看着路线让改就改
+  if (course.fromOther && course.plan) return
   if (!course.basics || asking) throw new CourseError('conflict', 'the learner has not finished answering; stop and wait')
   if (course.exam && !course.exam.picked) throw new CourseError('conflict', 'the learner has not chosen what to review yet; stop and wait')
+  if (phase === 'gauging') throw new CourseError('conflict', course.gauge ? 'the learner is still going through the memory check; stop and wait' : 'call course_gauge before planning, then wait. Only the learner can skip the memory check.')
   if (phase === 'asking') throw new CourseError('conflict', 'call course_ask for this topic before planning, then wait. Only the learner can skip the questions.')
 }
 

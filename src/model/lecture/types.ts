@@ -1,6 +1,8 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
 import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
+import type { BookPage } from '../book/types.js'
+import type { Jot } from './jots.js'
 import type { GrowAction, SceneAction } from './scene.js'
 
 export type { GrowAction, SceneAction } from './scene.js'
@@ -335,4 +337,14 @@ export interface SharedLesson {
   readonly cover?: string | undefined
   readonly art?: Readonly<Record<string, string>>
   readonly pictures: Readonly<Record<string, Picture>>
+}
+/** 存的时候白板多宽、用什么字、多大。照这个排，写在边上的才对得上。 */
+export interface BoardLook { readonly width: number; readonly font: string; readonly size: 'small' | 'medium' | 'large' }
+/** 学习者存给自己看的整块白板：导师讲的、自己问的答的、写写画画的，还有用到的书页。`sheets` 照「书:第几页」找。 */
+export interface SavedNotes extends Pick<SharedLesson, 'v' | 'art' | 'pictures'> {
+  readonly view: LectureView
+  readonly jots: readonly Jot[]
+  readonly look: BoardLook
+  readonly points?: readonly string[] | undefined
+  readonly sheets: Readonly<Record<string, { readonly page: BookPage; readonly src: string | null }>>
 }

@@ -21,7 +21,7 @@ async function start(picks: readonly (readonly [number, number])[] | null = [[7,
   if (scanned.length > 0) await writeFile(join(it.root, 'diagnostic-tutor', 'books', book.id, 'book.json'), JSON.stringify({ ...book, scan: { all: scanned, todo: [] } }))
   const a = await it.agent('a')
   const post = async (path: string, body: Record<string, unknown> = {}) => { const { status, body: reply } = await it.call(`${COURSE_PREFIX}${path}`, { sessionId: 'a', ...body }); return { status, view: reply.view as CourseView } }
-  const opened = await post('/start', { kind: 'review', topic: '冷却', locale: 'zh', ...(picks ? { books: [{ id: book.id, picks }] } : {}) })
+  const opened = await post('/start', { kind: 'long', topic: '冷却', locale: 'zh', ...(picks ? { books: [{ id: book.id, picks }] } : {}) })
   const told = (): string => JSON.stringify([...a.followup.mock.calls, ...a.steer.mock.calls])
   const read = async (args: Record<string, unknown>): Promise<string> => String((await it.use(a, 'book_read', { book: book.id, ...args })).text)
   return { ...it, a, book, post, opened, told, read }

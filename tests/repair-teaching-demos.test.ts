@@ -14,7 +14,7 @@ const part = { ...TEACH, lesson: 'l1', title: net.title, card, steps: [
 ] }
 const demo = /\nroundtrip \(/
 async function open(count: 1 | 2, test = false) {
-  const f = await start('review', undefined, '计算机网络')
+  const f = await start('long', undefined, '计算机网络')
   await f.use(f.a, 'course_ask', QUESTIONS)
   const { view } = await f.post('/basics', { answers: BASICS })
   await f.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })

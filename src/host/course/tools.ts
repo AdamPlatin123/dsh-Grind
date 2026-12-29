@@ -1,6 +1,6 @@
 /**
  * 一门课里导师的三个工具：出摸底选择题 `course_ask`、排课 `course_plan`、出小测 `course_quiz`。讲课用白板那边的 `whiteboard_teach`。
- * 带了往年卷子的课多一个：把题按考点分开 `course_topics`。
+ * 带了往年卷子的课多一个：把题按考点分开 `course_topics`。复习的课也多一个：看看忘了多少 `course_gauge`。
  *
  * - 只给正在上课程的会话。没有「替学习者确认路线」的工具。
  * - 每次返回都带上 `next`，导师照着做就行。
@@ -16,7 +16,7 @@ import { pilesOf } from '../../model/book/exam.js'
 import { leftOver, sorted, sortIssues } from '../../model/book/sort.js'
 import { checkPlan, checkReading } from '../../model/course/check-plan.js'
 import { readerOf } from '../../model/course/reading.js'
-import { AskArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
+import { AskArgsSchema, GaugeArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
 import { within } from '../../model/book/types.js'
 import { timingNote } from '../../model/course/schedule.js'
 import type { Course, CourseView } from '../../model/course/types.js'
@@ -24,7 +24,9 @@ import { withMissed } from '../book/exam.js'
 import type { Books } from '../book/shelf.js'
 import { toSpec, unwrap } from '../lecture/tool-spec.js'
 import { ASK_DESCRIPTION, PLAN_DESCRIPTION, QUIZ_DESCRIPTION, TOPICS_DESCRIPTION } from './protocol.js'
+import { askBlocks, leftBlocks } from './gauge.js'
 import { requireIntake } from './guards.js'
+import { GAUGE_DESCRIPTION } from './review-protocol.js'
 import { COURSE_DOMAIN } from './store.js'
 import type { CourseStore } from './store.js'
 
@@ -35,7 +37,7 @@ function read<T>(schema: z.ZodType<T>, raw: unknown): T {
   if (parsed.success) return parsed.data
   const problems = parsed.error.issues.slice(0, 8).map((issue) => {
     const [root, index, ...rest] = issue.path
-    const where = typeof index === 'number' ? `${root === 'lessons' ? 'lesson' : root === 'topics' ? 'topic' : root === 'missed' ? 'missed' : 'question'} ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'
+    const where = typeof index === 'number' ? `${root === 'lessons' ? 'lesson' : root === 'topics' ? 'topic' : root === 'missed' ? 'missed' : root === 'blocks' ? 'block' : 'question'} ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'
     return `- ${where}: ${issue.message}`
   })
   throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.join('\n')}`)
@@ -75,6 +77,10 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       const saved = await store.ask(sessionId, questions.map((one) => ({ ...one, multi: one.multi ?? one.options.length > 2 })))
       return { questionCount: saved.asking!.questions.length }
     }),
+    tool('course_gauge', 'Memory check', GAUGE_DESCRIPTION, GaugeArgsSchema, async (sessionId, args) => {
+      const { course } = await store.change(sessionId, (view) => askBlocks(view, args))
+      return { blocks: course.gauge!.blocks.map(({ id, name }) => ({ id, name })) }
+    }),
     tool('course_plan', 'Course route', PLAN_DESCRIPTION, PlanArgsSchema, async (sessionId, args) => {
       // 写得像目录只退一次，再像也照收：学习者自己能改
       const current = store.need(sessionId)
@@ -84,6 +90,7 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       const problems = nagged.has(sessionId) ? [] : checkPlan(args.lessons, course.locale === 'zh')
       // 时间只管第一次排的；后来他自己要加，要多少加多少
       if (!nagged.has(sessionId) && course.kind === 'paper' && !adding) problems.push(...checkReading(args.lessons, course.confirmedAt === undefined && (course.plan === undefined || course.plan.by === 'tutor') ? readerOf(course).room : undefined))
+      if (!nagged.has(sessionId) && !adding) problems.push(...leftBlocks(current, args.lessons))
       if (problems.length > 0) { nagged.add(sessionId); throw new Error(`rejected, nothing was shown to the learner. Fix and send it all again:\n${problems.map((text) => `- ${text}`).join('\n')}`) }
       const view = await store.setPlan(sessionId, args)
       nagged.delete(sessionId)
@@ -135,6 +142,7 @@ export function createCourseRegistry(
   /** 学习者带了资料，才给读资料的工具。排课前也能补书，每轮都查。 */
   const courseOf = (scope: ScopeKey): Course | undefined => store.view(String((scope as Agent).id))?.course
   const brought = (scope: ScopeKey): boolean => { const course = courseOf(scope); return course?.exam !== undefined || (course?.books?.length ?? 0) > 0 }
-  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [...tools.filter(({ name }) => name !== 'course_topics' || scope === undefined || courseOf(scope)?.exam !== undefined), ...(book && (scope === undefined || brought(scope)) ? [book] : [])] : [])
+  const fits = (name: string, course: Course | undefined): boolean => (name === 'course_topics' ? course?.exam !== undefined : name !== 'course_gauge' || course?.kind === 'review')
+  const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [...tools.filter(({ name }) => scope === undefined || fits(name, courseOf(scope))), ...(book && (scope === undefined || brought(scope)) ? [book] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }
