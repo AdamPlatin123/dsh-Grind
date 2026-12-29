@@ -46,18 +46,24 @@ afterEach(async () => { await act(async () => root.current.unmount()); document.
 const $ = <T extends HTMLElement>(selector: string): T => { const el = document.querySelector<T>(selector); if (!el) throw new Error(`no ${selector}`); return el }
 const show = () => act(async () => root.current.render(<ModelButton />))
 const open = () => act(async () => $('[data-dt2-action="model"]').click())
-const choose = (name: string, value: string) => act(async () => {
-  const select = $<HTMLSelectElement>(`[data-dt2-input="${name}"]`)
-  select.value = value
-  select.dispatchEvent(new Event('change', { bubbles: true }))
-})
+const choose = async (name: string, value: string): Promise<void> => {
+  await act(async () => { $(`[data-dt2-input="${name}"]`).click() })
+  await act(async () => {
+    const opt = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((el) => el.dataset.value === value)
+    if (!opt) throw new Error(`no option ${value}`)
+    opt.click()
+  })
+}
+const labelOf = (name: string): string => $(`[data-dt2-input="${name}"] .dt2-sel-val`).textContent ?? ''
+const valueOf = (name: string): string => $(`[data-dt2-input="${name}"]`).dataset.value ?? ''
 const at = (provider: string, model: string): string => JSON.stringify([provider, model])
 
-it('选一个就存上，再选档位；换模型时档位回到默认；能改回跟着 DSH', async () => {
+it('选一个就存上，再选档位；换模型时档位回到默认；能改回跟着 DSH（且无原生 select）', async () => {
   await show()
   expect($('[data-dt2-action="model"]').textContent).toBe('模型：跟着 DSH')
   await open()
-  expect($<HTMLSelectElement>('[data-dt2-input="model"]').selectedOptions[0]!.textContent).toBe('跟着 DSH（现在是 Flash）')
+  expect(document.querySelector('select')).toBeNull()
+  expect(labelOf('model')).toBe('跟着 DSH（现在是 Flash）')
   expect(document.querySelector('[data-dt2-input="effort"]')).toBeNull()
 
   await choose('model', at('kimi', 'k3'))
@@ -75,7 +81,7 @@ it('排课备课和平时回答分开选，改一项不动另一项；跟着 DSH
   await open()
   expect($('.dt2-model').textContent).toContain('先在上面单独选一个模型')
   await choose('model', at('kimi', 'k3'))
-  expect($<HTMLSelectElement>('[data-dt2-input="answer-effort"]').selectedOptions[0]!.textContent).toBe('和排课、备课一样')
+  expect(labelOf('answer-effort')).toBe('和排课、备课一样')
   await choose('effort', 'max')
   await choose('answer-effort', 'high')
   expect(posted.at(-1)).toEqual({ provider: 'kimi', model: 'k3', reasoningEffort: 'max', answerEffort: 'high' })
@@ -90,7 +96,7 @@ it('选过的用不了了，写明是哪一个，让他换', async () => {
   choices = { ...CHOICES, gone: true }
   await show()
   await open()
-  expect($<HTMLSelectElement>('[data-dt2-input="model"]').selectedOptions[0]!.textContent).toBe('Kimi K3（现在用不了）')
+  expect(labelOf('model')).toBe('Kimi K3（现在用不了）')
   expect($('[role="status"]').textContent).toContain('请换一个')
   await choose('model', at('ds', 'flash'))
   expect($('[role="status"]').textContent).toBe('已经换好了。')
@@ -106,5 +112,5 @@ it('没读到、没存上都说出来，能再试', async () => {
   refuse = 'internal'
   await choose('model', at('kimi', 'k3'))
   expect($('[role="status"]').textContent).toBe('没存上，请再选一次。')
-  expect($<HTMLSelectElement>('[data-dt2-input="model"]').value).toBe('')
+  expect(valueOf('model')).toBe('')
 })

@@ -18,7 +18,7 @@ export const SHEETS = '.dt2-bar, .dt2-board-col, .dt2-chat-col, .dt2-today, .dt2
 /** 玻璃上的卡片。 */
 const CARDS = inGlass('.dt2-today-log, .dt2-composer, .dt2-sample, .dt2-binder, .dt2-web-panel, .dt2-week, .dt2-grill-card, .dt2-quiz-card, .dt2-quiz, .dt2-card, .dt2-map-frame, .dt2-ol-frame, .dt2-unit, .dt2-route-ways, .dt2-again, .dt2-route-note, .dt2-route-foot > .dt2-answer-row, .dt2-more > .dt2-answer-row, .dt2-told > div, .dt2-biblio, .dt2-spread, .dt2-edit-row, .dt2-cq-result li, .dt2-notes-sheet, .dt2-wb-ask, .dt2-wb-retell, .dt2-wb-pauses, .dt2-wb-term, .dt2-wb-versus, .dt2-wb-sheetcard')
 /** 浮在别的东西上面的。 */
-const FLOATS = inGlass('.dt2-wb-pop, .dt2-wb-notice, .dt2-wb-follow, .dt2-wb-badge, .dt2-menu, .dt2-removed, .dt2-notes-tools, .dt2-route-foot-draft, .dt2-ol-bar, .dt2-ol-panel, .dt2-map-panel, .dt2-about') + ', [data-dt2-back="glass"] .dt2-wb-dock::before'
+const FLOATS = inGlass('.dt2-wb-pop, .dt2-wb-notice, .dt2-wb-follow, .dt2-wb-badge, .dt2-menu, .dt2-removed, .dt2-notes-tools, .dt2-route-foot-draft, .dt2-ol-bar, .dt2-ol-panel, .dt2-map-panel, .dt2-about, .dt2-set-dialog') + ', [data-dt2-back="glass"] .dt2-wb-dock::before'
 
 export const GLASS_STYLES = `
 ${page('solid')} { --dt2-bg: #ffffff; --dt2-raised: #ffffff; --dsw-alias-bg-base: #ffffff; }

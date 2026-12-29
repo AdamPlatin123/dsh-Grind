@@ -1,0 +1,397 @@
+/**
+ * GPT-SoVITS 本地进程托管与推理客户端（对接 `api_v2.py`）。
+ *
+ * - 本地模式按需自动拉起 `api_v2.py`，空闲满指定分钟数后自动停掉释放显存/内存，插件卸载时一并清理。
+ * - 串行优先队列：本地推理一次只跑一句，正在播放的句子排在后台预取前面，不把显卡或内存打爆。
+ * - 支持按音色按需切换 `.ckpt` / `.pth` 自定义权重，避免重复重载。
+ */
+import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { access } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { inferVoiceVersion } from '../../model/tts.js'
+import type { GptSovitsConfig, GptSovitsStatus, GptSovitsVoice } from '../../model/tts.js'
+import { resolveGptSovitsDevice, syncInferYaml } from './gptsovits-device.js'
+
+const PROBE_TIMEOUT_MS = 3_000
+const START_POLL_MS = 800
+const START_TIMEOUT_MS = 90_000
+const SYNTH_TIMEOUT_MS = 60_000
+const WEIGHT_TIMEOUT_MS = 45_000
+const MAX_LOGS = 80
+
+export type GptSovitsProblem = 'not-configured' | 'offline' | 'busy' | 'failed'
+export class GptSovitsError extends Error {
+  constructor(readonly code: GptSovitsProblem, message?: string) {
+    super(message ?? code)
+  }
+}
+
+export type QueuePriority = 'play' | 'prefetch'
+
+interface QueueItem<T> {
+  readonly priority: QueuePriority
+  readonly run: () => Promise<T>
+  readonly resolve: (value: T) => void
+  readonly reject: (reason: unknown) => void
+}
+
+const exists = async (path: string): Promise<boolean> => access(path).then(() => true, () => false)
+
+const VENV_PYTHONS = [
+  ['.venv', 'bin', 'python'],
+  ['venv', 'bin', 'python'],
+  ['.venv', 'Scripts', 'python.exe'],
+  ['venv', 'Scripts', 'python.exe'],
+  ['runtime', 'python.exe'],
+  ['runtime', 'python'],
+] as const
+
+async function findVenvPython(installDir: string): Promise<string | null> {
+  for (const parts of VENV_PYTHONS) {
+    const candidate = join(installDir, ...parts)
+    if (await exists(candidate)) return candidate
+  }
+  return null
+}
+
+/** 从安装目录探测常见虚拟环境里的 Python 路径。 */
+export async function detectLaunchCommand(installDir: string, baseUrl: string): Promise<string | null> {
+  const apiScript = join(installDir, 'api_v2.py')
+  if (!(await exists(apiScript))) return null
+  const python = await findVenvPython(installDir)
+  if (!python) return null
+  const url = (() => { try { return new URL(baseUrl) } catch { return new URL('http://127.0.0.1:9880') } })()
+  const host = url.hostname || '127.0.0.1'
+  const port = url.port || '9880'
+  return `"${python}" api_v2.py -a ${host} -p ${port}`
+}
+
+export interface GptSovitsRuntimeOptions {
+  readonly send?: typeof fetch
+  readonly spawnProcess?: typeof spawn
+  readonly startTimeoutMs?: number
+  readonly pollMs?: number
+  readonly synthTimeoutMs?: number
+}
+
+export class GptSovitsRuntime {
+  readonly #send: typeof fetch
+  readonly #spawn: typeof spawn
+  readonly #startTimeoutMs: number
+  readonly #pollMs: number
+  readonly #synthTimeoutMs: number
+
+  #child: ChildProcess | null = null
+  #ready = false
+  #activeDevice: 'cuda' | 'mps' | 'cpu' | undefined
+  #starting: Promise<void> | null = null
+  #idleTimer: ReturnType<typeof setTimeout> | null = null
+  #logs: string[] = []
+  #lastError: string | undefined
+  #loadedGpt: string | undefined
+  #loadedSovits: string | undefined
+  #loadedUrl: string | undefined
+
+  #queue: QueueItem<unknown>[] = []
+  #runningTask = false
+
+  constructor(options: GptSovitsRuntimeOptions = {}) {
+    this.#send = options.send ?? fetch
+    this.#spawn = options.spawnProcess ?? spawn
+    this.#startTimeoutMs = options.startTimeoutMs ?? START_TIMEOUT_MS
+    this.#pollMs = options.pollMs ?? START_POLL_MS
+    this.#synthTimeoutMs = options.synthTimeoutMs ?? SYNTH_TIMEOUT_MS
+  }
+
+  get logs(): readonly string[] { return this.#logs }
+  get managed(): boolean { return this.#child !== null && this.#child.exitCode === null && !this.#child.killed }
+
+  #appendLog(chunk: Buffer | string): void {
+    const lines = String(chunk).replace(/\r/g, '\n').split('\n').map((line) => line.trimEnd()).filter(Boolean)
+    if (lines.length === 0) return
+    this.#logs.push(...lines)
+    if (this.#logs.length > MAX_LOGS) this.#logs = this.#logs.slice(-MAX_LOGS)
+  }
+
+  async isInstalled(config: GptSovitsConfig, installDir: string): Promise<boolean> {
+    if (config.mode === 'remote') return config.enabled && config.baseUrl.trim().length > 0
+    if (config.command.trim().length > 0 && (await exists(installDir))) return true
+    return (await exists(join(installDir, 'api_v2.py'))) && (await findVenvPython(installDir)) !== null
+  }
+
+  /** 快速探测 `api_v2.py` 是否已在监听。只要收到 HTTP 响应即认为服务已起来。 */
+  async probe(baseUrl: string): Promise<boolean> {
+    const root = baseUrl.replace(/\/+$/, '')
+    for (const path of ['/openapi.json', '/']) {
+      try {
+        const reply = await this.#send(`${root}${path}`, {
+          method: 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+        })
+        if (reply.status > 0) return true
+      } catch {
+        // 尝试下一个路径
+      }
+    }
+    return false
+  }
+
+  async status(config: GptSovitsConfig, installDir: string): Promise<GptSovitsStatus> {
+    const installed = await this.isInstalled(config, installDir)
+    const managed = this.managed
+    if (this.#starting) return { phase: 'starting', reachable: false, managed, lastError: this.#lastError, logs: [...this.#logs] }
+    if (managed && this.#ready && (this.#runningTask || this.#queue.length > 0)) {
+      return { phase: 'running', reachable: true, managed: true, activeDevice: this.#activeDevice, logs: [...this.#logs] }
+    }
+    const reachable = config.baseUrl ? await this.probe(config.baseUrl) : false
+    if (reachable) {
+      if (managed) this.#ready = true
+      return { phase: 'running', reachable: true, managed, activeDevice: this.#activeDevice, logs: [...this.#logs] }
+    }
+    if (!installed) return { phase: 'uninstalled', reachable: false, managed: false, lastError: this.#lastError, logs: [...this.#logs] }
+    if (this.#lastError) return { phase: 'error', reachable: false, managed: false, lastError: this.#lastError, logs: [...this.#logs] }
+    return { phase: 'stopped', reachable: false, managed: false, logs: [...this.#logs] }
+  }
+
+  /** 刷新空闲自动关闭计时器（默认连续 20 分钟无使用后停止；合成/排队中绝不误杀）。 */
+  touch(idleMinutes: number): void {
+    if (this.#idleTimer) { clearTimeout(this.#idleTimer); this.#idleTimer = null }
+    if (!this.managed || idleMinutes <= 0) return
+    this.#idleTimer = setTimeout(() => {
+      if (this.#runningTask || this.#queue.length > 0 || this.#starting) { this.touch(idleMinutes); return }
+      this.#appendLog(`[dsh-grind] idle for ${idleMinutes}m, stopping GPT-SoVITS to free memory`)
+      void this.stop()
+    }, idleMinutes * 60_000)
+    this.#idleTimer.unref?.()
+  }
+
+  #weightsMatch(config: GptSovitsConfig, voice?: GptSovitsVoice): boolean {
+    if (!voice || (!voice.gptWeights && !voice.sovitsWeights)) return true
+    const root = config.baseUrl.replace(/\/+$/, '')
+    if (this.#loadedUrl !== root) return false
+    if (voice.gptWeights && voice.gptWeights !== this.#loadedGpt) return false
+    if (voice.sovitsWeights && voice.sovitsWeights !== this.#loadedSovits) return false
+    return true
+  }
+
+  async isReadyFor(config: GptSovitsConfig, voice?: GptSovitsVoice): Promise<boolean> {
+    if (this.#starting) return false
+    const up = (this.managed && this.#ready) || (config.baseUrl ? await this.probe(config.baseUrl) : false)
+    if (!up) return false
+    if (this.managed) this.#ready = true
+    return this.#weightsMatch(config, voice)
+  }
+
+  async prepare(config: GptSovitsConfig, installDir: string, voice?: GptSovitsVoice): Promise<void> {
+    await this.ensureRunning(config, installDir)
+    if (voice && !this.#weightsMatch(config, voice)) {
+      await this.enqueue('play', () => this.#syncWeights(config, voice))
+    }
+    this.touch(config.idleMinutes)
+  }
+
+  /** 按需确保服务在线。本地模式会拉起子进程并阻塞等待直到就绪或失败。 */
+  async ensureRunning(config: GptSovitsConfig, installDir: string): Promise<void> {
+    if (this.managed && this.#ready) { this.touch(config.idleMinutes); return }
+    if (await this.probe(config.baseUrl)) {
+      this.#lastError = undefined
+      if (this.managed) this.#ready = true
+      this.touch(config.idleMinutes)
+      return
+    }
+    if (config.mode === 'remote') {
+      this.#lastError = `cannot reach remote GPT-SoVITS at ${config.baseUrl}`
+      throw new GptSovitsError('offline', this.#lastError)
+    }
+    if (this.#starting) { await this.#starting; this.touch(config.idleMinutes); return }
+    this.#starting = this.#launch(config, installDir).finally(() => { this.#starting = null })
+    await this.#starting
+    this.touch(config.idleMinutes)
+  }
+
+  async #launch(config: GptSovitsConfig, installDir: string): Promise<void> {
+    this.#lastError = undefined
+    const command = config.command.trim() || (await detectLaunchCommand(installDir, config.baseUrl))
+    if (!command) { this.#lastError = `GPT-SoVITS is not installed in ${installDir}`; throw new GptSovitsError('not-configured', this.#lastError) }
+    if (!(await exists(installDir))) { this.#lastError = `install directory not found: ${installDir}`; throw new GptSovitsError('not-configured', this.#lastError) }
+
+    this.#logs = []; this.#ready = false; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#loadedUrl = config.baseUrl
+    const device = await resolveGptSovitsDevice(config.device, installDir, command)
+    this.#activeDevice = device
+    await syncInferYaml(installDir, device, config.version).catch(() => undefined)
+    this.#appendLog(`[dsh-grind] starting on device=${device} (is_half=${device === 'cuda'}): ${command}`)
+    const spawnCmd = process.platform !== 'win32' && !command.startsWith('exec ') && !/[;&|]/.test(command) ? `exec ${command}` : command
+    const env: NodeJS.ProcessEnv = { ...process.env, PYTHONUNBUFFERED: '1', ...(device === 'mps' ? { PYTORCH_ENABLE_MPS_FALLBACK: '1' } : {}) }
+    const child = this.#spawn(spawnCmd, { cwd: installDir, shell: true, stdio: ['ignore', 'pipe', 'pipe'], env })
+    this.#child = child
+    let exited: string | null = null
+    child.stdout?.on('data', (chunk: Buffer) => this.#appendLog(chunk))
+    child.stderr?.on('data', (chunk: Buffer) => this.#appendLog(chunk))
+    child.once('error', (error) => { exited = error.message; this.#appendLog(`[dsh-grind] spawn error: ${error.message}`) })
+    child.once('exit', (code, signal) => {
+      if (this.#child === child) { this.#child = null; this.#ready = false }
+      exited = signal ? `exited by signal ${signal}` : `exited with code ${code ?? 'unknown'}`
+      this.#appendLog(`[dsh-grind] process ${exited}`)
+    })
+
+    const deadline = Date.now() + this.#startTimeoutMs
+    while (Date.now() < deadline) {
+      if (exited !== null) {
+        const tail = this.#logs.filter((line) => !line.startsWith('[dsh-grind]')).at(-1)
+        this.#lastError = tail ? `${exited}: ${tail}` : exited
+        throw new GptSovitsError('failed', this.#lastError)
+      }
+      if (await this.probe(config.baseUrl)) { this.#lastError = undefined; this.#ready = true; return }
+      await new Promise((resolve) => setTimeout(resolve, this.#pollMs))
+    }
+
+    await this.stop()
+    this.#lastError = `GPT-SoVITS did not become ready within ${Math.round(this.#startTimeoutMs / 1000)}s`
+    throw new GptSovitsError('busy', this.#lastError)
+  }
+
+  async stop(): Promise<void> {
+    if (this.#idleTimer) { clearTimeout(this.#idleTimer); this.#idleTimer = null }
+    const child = this.#child
+    this.#child = null; this.#ready = false; this.#activeDevice = undefined; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#lastError = undefined
+    if (!child || child.exitCode !== null || child.killed) return
+    await new Promise<void>((resolve) => {
+      const killTimer = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* ignore */ } resolve() }, 3000)
+      killTimer.unref?.()
+      child.once('exit', () => { clearTimeout(killTimer); resolve() })
+      try { child.kill('SIGTERM') } catch { clearTimeout(killTimer); resolve() }
+    })
+  }
+
+  dispose(): void {
+    void this.stop()
+  }
+
+  /** 串行队列：正在讲的句子（`play`）永远插到预取（`prefetch`）前面。 */
+  enqueue<T>(priority: QueuePriority, run: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const item: QueueItem<unknown> = { priority, run, resolve: resolve as (v: unknown) => void, reject }
+      if (priority === 'play') {
+        const firstPrefetch = this.#queue.findIndex((queued) => queued.priority === 'prefetch')
+        if (firstPrefetch >= 0) this.#queue.splice(firstPrefetch, 0, item)
+        else this.#queue.push(item)
+      } else {
+        this.#queue.push(item)
+      }
+      this.#drain()
+    })
+  }
+
+  #drain(): void {
+    if (this.#runningTask) return
+    const next = this.#queue.shift()
+    if (!next) return
+    this.#runningTask = true
+    void next.run().then(
+      (value) => next.resolve(value),
+      (error) => next.reject(error),
+    ).finally(() => {
+      this.#runningTask = false
+      this.#drain()
+    })
+  }
+
+  #headers(config: GptSovitsConfig, extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      ...extra,
+      ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
+    }
+  }
+
+  async #syncWeights(config: GptSovitsConfig, voice: GptSovitsVoice): Promise<void> {
+    const root = config.baseUrl.replace(/\/+$/, '')
+    if (this.#loadedUrl !== root) {
+      this.#loadedUrl = root
+      this.#loadedGpt = undefined
+      this.#loadedSovits = undefined
+    }
+    if (voice.gptWeights && voice.gptWeights !== this.#loadedGpt) {
+      const res = await this.#send(`${root}/set_gpt_weights?weights_path=${encodeURIComponent(voice.gptWeights)}`, {
+        method: 'GET',
+        redirect: 'error',
+        headers: this.#headers(config),
+        signal: AbortSignal.timeout(WEIGHT_TIMEOUT_MS),
+      })
+      if (!res.ok) throw new GptSovitsError('failed', `set_gpt_weights failed (${res.status})`)
+      this.#loadedGpt = voice.gptWeights
+    }
+    if (voice.sovitsWeights && voice.sovitsWeights !== this.#loadedSovits) {
+      const res = await this.#send(`${root}/set_sovits_weights?weights_path=${encodeURIComponent(voice.sovitsWeights)}`, {
+        method: 'GET',
+        redirect: 'error',
+        headers: this.#headers(config),
+        signal: AbortSignal.timeout(WEIGHT_TIMEOUT_MS),
+      })
+      if (!res.ok) throw new GptSovitsError('failed', `set_sovits_weights failed (${res.status})`)
+      this.#loadedSovits = voice.sovitsWeights
+    }
+  }
+
+  async synthesize(
+    config: GptSovitsConfig,
+    installDir: string,
+    voice: GptSovitsVoice,
+    refAudioPath: string,
+    text: string,
+    locale: 'zh' | 'en',
+    priority: QueuePriority = 'play',
+  ): Promise<Buffer> {
+    await this.ensureRunning(config, installDir)
+    return this.enqueue(priority, async () => {
+      this.touch(config.idleMinutes)
+      await this.#syncWeights(config, voice)
+      const root = config.baseUrl.replace(/\/+$/, '')
+      const textLang = voice.textLang === 'auto' ? locale : voice.textLang
+      const isV4 = inferVoiceVersion(voice, config.version) === 'v4'
+      try {
+        const reply = await this.#send(`${root}/tts`, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(this.#synthTimeoutMs),
+          headers: this.#headers(config, { 'content-type': 'application/json' }),
+          body: JSON.stringify({
+            text,
+            text_lang: textLang,
+            ref_audio_path: refAudioPath,
+            prompt_text: voice.promptText,
+            prompt_lang: voice.promptLang,
+            media_type: 'wav',
+            streaming_mode: false,
+            ...(isV4 ? { sample_steps: 8 } : {}),
+          }),
+        })
+        if (!reply.ok) {
+          const rawText = (await reply.text().catch(() => '')).trim()
+          let detail = rawText.slice(0, 240)
+          try {
+            const parsed = JSON.parse(rawText) as { Exception?: unknown; detail?: unknown; message?: unknown }
+            const picked = [parsed.Exception, parsed.detail, parsed.message].find((v) => typeof v === 'string' && v.trim())
+            if (typeof picked === 'string') detail = picked.trim().slice(0, 240)
+          } catch { /* 非 JSON 响应，保留原文片段 */ }
+          this.#lastError = `GPT-SoVITS HTTP ${reply.status}${detail ? `: ${detail}` : ''}`
+          throw new GptSovitsError(reply.status === 503 || reply.status === 429 ? 'busy' : 'failed', this.#lastError)
+        }
+        const wav = Buffer.from(await reply.arrayBuffer())
+        if (wav.length < 44) throw new GptSovitsError('failed', 'empty audio response')
+        this.touch(config.idleMinutes)
+        return wav
+      } catch (error) {
+        if (error instanceof GptSovitsError) throw error
+        if (error instanceof Error && error.name === 'TimeoutError') {
+          this.#lastError = 'GPT-SoVITS synthesis timed out'
+          throw new GptSovitsError('busy', this.#lastError)
+        }
+        this.#lastError = 'could not reach GPT-SoVITS'
+        throw new GptSovitsError('offline', this.#lastError)
+      }
+    })
+  }
+}

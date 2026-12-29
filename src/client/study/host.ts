@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 
-import type { HostSessionSummary, HostUiSessionService } from '../host-types.js'
+import type { HostSessionSummary, HostUiSessionService, HostUiWorkspaceService } from '../host-types.js'
 import { ApiError, post } from '../request.js'
 import { NoWorkspaceError } from './state.js'
 import type { StudyHost } from './state.js'
@@ -101,6 +101,17 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       const service = sessions()
       if (!service?.create) throw new Error('this host cannot create a conversation')
       return service.create({ workspaceId: workspace.workspaceId })
+    },
+    openPlainSession: async () => {
+      const items = workspaceList(ctx)?.getSnapshot().items ?? []
+      const current = hostSession()
+      const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
+      if (!workspace) return undefined
+      const service = sessions()
+      if (!service?.create) return undefined
+      const sessionId = await service.create({ workspaceId: workspace.workspaceId })
+      ;(ctx.get('uiWorkspace') as HostUiWorkspaceService | undefined)?.openSession?.(sessionId)
+      return sessionId
     },
   }
 }

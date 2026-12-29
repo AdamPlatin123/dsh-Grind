@@ -53,7 +53,7 @@ export interface BoardProps extends EndProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
   /** 出了小状况时的一句话，浮在底栏上方，不挡板书。 */
-  readonly notice?: string | null
+  readonly notice?: ReactNode
   /** 主页小窗里只放板书，不放结尾卡。 */
   readonly plain?: boolean
   /** 打开时先翻到这一段。 */

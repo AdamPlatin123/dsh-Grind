@@ -143,63 +143,60 @@ describe('界面这边', () => {
     expect(made[0]!.playbackRate).toBe(1.5)
     expect(events).toEqual(['start', 'end'])
   })
-  it('余额不够：说一次，换电脑自带的声音接着讲，后面不再去要', async () => {
+  it('余额不够或合成失败：直接报错并触发 onFail，绝不回退到电脑自带声音', async () => {
     status = 402
     const said: string[] = []
     const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => {} } }
     const trouble = vi.fn()
     const voice = cloudVoice('stella', backup, trouble)
+    expect(voice.strict).toBe(true)
     const { events, options } = log()
     voice.speak('第一句', options)
     await settle()
-    voice.speak('第二句', options)
-    await settle()
-    expect(said).toEqual(['第一句', '第二句'])
-    expect(events).toEqual(['end', 'end'])
+    expect(said).toEqual([])
+    expect(events).toEqual(['fail'])
     expect(calls).toEqual(['第一句'])
     expect(trouble).toHaveBeenCalledTimes(1)
-    expect(trouble).toHaveBeenCalledWith('no-balance')
+    expect(trouble).toHaveBeenCalledWith('no-balance', undefined)
   })
-  it('断了一句：只有那句换成电脑的声音，下一句还是 DeepSeek；连着断才歇一会儿，提示只说一次', async () => {
-    vi.useFakeTimers()
-    try {
-      const said: string[] = []
-      const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => {} } }
-      const trouble = vi.fn()
-      const voice = cloudVoice('stella', backup, trouble)
-      const { options } = log()
-      const say = async (text: string): Promise<void> => { voice.speak(text, options); await settle() }
-      status = 502; code = 'offline'
-      await say('一')
-      status = 200
-      await say('二')
-      expect(said).toEqual(['一'])
-      expect(made).toHaveLength(1)
-      made[0]!.onended!()
-      status = 502
-      for (const text of ['三', '四', '五']) await say(text)
-      // 第五句没有再去要：连着断了两句，先歇着
-      expect(calls).toEqual(['一', '二', '三', '四'])
-      expect(said).toEqual(['一', '三', '四', '五'])
-      expect(trouble.mock.calls).toEqual([['offline'], ['offline']])
-      status = 200
-      vi.advanceTimersByTime(15_001)
-      await say('六')
-      expect(made).toHaveLength(2)
-    } finally { vi.useRealTimers() }
+  it('服务出错后每次重试都会正常发起请求，且绝不静默回退系统语音', async () => {
+    const said: string[] = []
+    const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => {} } }
+    const trouble = vi.fn()
+    const voice = cloudVoice('stella', backup, trouble)
+    const first = log()
+    status = 502; code = 'offline'
+    voice.speak('一', first.options)
+    await settle()
+    expect(first.events).toEqual(['fail'])
+    expect(said).toEqual([])
+    expect(trouble).toHaveBeenCalledWith('offline', undefined)
+
+    const second = log()
+    status = 200
+    voice.speak('二', second.options)
+    await settle()
+    expect(made).toHaveLength(1)
+    made[0]!.onended!()
+    expect(second.events).toEqual(['start', 'end'])
+    expect(said).toEqual([])
   })
-  it('等太久先换了电脑的声音，DeepSeek 的来晚了也不叠上去', async () => {
+  it('等太久直接报 busy 并失败，迟到的音频不会冒出来，也不回退系统语音', async () => {
     vi.useFakeTimers()
     try {
       let arrive = (): void => {}
       vi.stubGlobal('fetch', () => new Promise((resolve) => { arrive = () => { resolve({ ok: true, blob: async () => ({}) }) } }))
       const said: string[] = []
       const backup: Voice = { silent: false, speak: (text) => { said.push(text); return () => {} } }
-      cloudVoice('stella', backup, () => {}).speak('一句', log().options)
-      vi.advanceTimersByTime(12_001)
+      const trouble = vi.fn()
+      const { events, options } = log()
+      cloudVoice('stella', backup, trouble).speak('一句', options)
+      vi.advanceTimersByTime(15_001)
       arrive()
       await settle()
-      expect(said).toEqual(['一句'])
+      expect(said).toEqual([])
+      expect(events).toEqual(['fail'])
+      expect(trouble).toHaveBeenCalledWith('busy', undefined)
       expect(made).toHaveLength(0)
     } finally { vi.useRealTimers() }
   })

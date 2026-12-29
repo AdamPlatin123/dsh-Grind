@@ -1,0 +1,394 @@
+/**
+ * 多来源 TTS 的宿主 HTTP 路由处理（`/diagnostic-tutor/voice/*`）。
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
+
+import { CLOUD_VOICES } from '../../model/lecture/timing.js'
+import {
+  GPTSOVITS_DEVICES,
+  GPTSOVITS_LANGS,
+  GPTSOVITS_MIRRORS,
+  GPTSOVITS_PIP_MIRRORS,
+  GPTSOVITS_VERSIONS,
+  OPENAI_FORMATS,
+  TtsUrlSchema,
+  parseVoiceChoice,
+} from '../../model/tts.js'
+import type { TtsStateView } from '../../model/tts.js'
+import { guarded } from '../trust-fence.js'
+import { GptSovitsError } from './gptsovits.js'
+import type { GptSovitsRuntime } from './gptsovits.js'
+import { GptSovitsInstaller } from './gptsovits-install.js'
+import { SpeechError, VOICE_PREFIX } from './speech.js'
+import type { Speech } from './speech.js'
+import { TtsCommunity, buildCommunitySearchPrompt } from './tts-community.js'
+import { MAX_REF_AUDIO_BYTES, buildGptSovitsPrompt } from './tts-config.js'
+import type { TtsStore } from './tts-config.js'
+
+const MAX_JSON_BYTES = 64 * 1024
+const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/
+
+const SpeakLegacy = z.object({ text: z.string().trim().min(1).max(1000), voice: z.enum(CLOUD_VOICES) })
+const SpeakAny = z.object({
+  text: z.string().trim().min(1).max(1000),
+  voice: z.string().trim().min(1).max(160),
+  locale: z.enum(['zh', 'en']).optional(),
+  priority: z.enum(['play', 'prefetch']).optional(),
+})
+
+const GptSovitsPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  mode: z.enum(['local', 'remote']).optional(),
+  baseUrl: TtsUrlSchema.optional(),
+  installDir: z.string().trim().max(600).optional(),
+  command: z.string().trim().max(800).optional(),
+  version: z.enum(GPTSOVITS_VERSIONS).optional(),
+  device: z.enum(GPTSOVITS_DEVICES).optional(),
+  mirror: z.enum(GPTSOVITS_MIRRORS).optional(),
+  pipMirror: z.enum(GPTSOVITS_PIP_MIRRORS).optional(),
+  repoUrl: z.string().trim().max(400).optional(),
+  repoBranch: z.string().trim().max(120).optional(),
+  idleMinutes: z.number().int().min(0).max(240).optional(),
+  apiKey: z.string().trim().max(400).optional(),
+})
+
+const GptSovitsVoiceBodySchema = z.object({
+  id: z.string().trim().max(64).optional(),
+  name: z.string().trim().min(1).max(80),
+  refAudio: z.string().trim().min(1).max(600),
+  refFileName: z.string().trim().max(160).optional(),
+  promptText: z.string().trim().max(400).default(''),
+  promptLang: z.enum(GPTSOVITS_LANGS).default('zh'),
+  textLang: z.enum(GPTSOVITS_LANGS).default('auto'),
+  gptWeights: z.string().trim().max(600).optional(),
+  sovitsWeights: z.string().trim().max(600).optional(),
+  modelVersion: z.enum(GPTSOVITS_VERSIONS).optional(),
+  source: z.string().trim().max(240).optional(),
+})
+
+const OpenAiEndpointBodySchema = z.object({
+  id: z.string().trim().max(64).optional(),
+  name: z.string().trim().min(1).max(80),
+  baseUrl: TtsUrlSchema,
+  apiKey: z.string().trim().max(400).optional(),
+  model: z.string().trim().min(1).max(160).default('tts-1'),
+  responseFormat: z.enum(OPENAI_FORMATS).default('wav'),
+  voices: z.array(z.object({
+    id: z.string().trim().max(64).optional(),
+    name: z.string().trim().min(1).max(80),
+    voice: z.string().trim().min(1).max(160),
+    model: z.string().trim().max(160).optional(),
+  })).max(64).default([]),
+})
+
+const IdBodySchema = z.object({ id: z.string().trim().min(1).max(64) })
+const ControlBodySchema = z.object({ action: z.enum(['start', 'stop', 'test']) })
+const UninstallBodySchema = z.object({ deleteFiles: z.boolean().default(true), deleteVoices: z.boolean().default(false) })
+const SessionBodySchema = z.object({ sessionId: z.string().regex(SAFE_KEY).optional(), mode: z.enum(['install', 'repair']).default('install'), locale: z.enum(['zh', 'en']).default('zh'), error: z.string().trim().max(600).optional(), voice: z.string().trim().max(160).optional() })
+const CommunityImportSchema = z.object({ repo: z.string().trim().min(3).max(200), path: z.string().trim().min(1).max(400), name: z.string().trim().max(80).optional() })
+const CommunitySearchSchema = z.object({ character: z.string().trim().min(1).max(120), sessionId: z.string().regex(SAFE_KEY).optional(), locale: z.enum(['zh', 'en']).default('zh') })
+const OpenAiTestSchema = z.object({ endpointId: z.string().trim().min(1).max(64), voiceId: z.string().trim().min(1).max(64).optional(), text: z.string().trim().min(1).max(200).optional() })
+
+async function readBinary(req: IncomingMessage, maxBytes: number): Promise<Buffer | undefined> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length
+    if (size > maxBytes) return undefined
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const raw = await readBinary(req, MAX_JSON_BYTES)
+  if (!raw) return undefined
+  try { return JSON.parse(raw.toString('utf8')) as unknown } catch { return undefined }
+}
+
+export interface VoiceHandlerExtras {
+  readonly store?: TtsStore | undefined
+  readonly runtime?: GptSovitsRuntime | undefined
+  readonly installer?: GptSovitsInstaller | undefined
+  readonly community?: TtsCommunity | undefined
+  readonly prompt?: ((sessionId: string, text: string) => { readonly prompted: boolean; readonly reason?: string }) | undefined
+}
+
+function sendAudio(res: ServerResponse, bytes: Buffer, contentType: string): void {
+  res.statusCode = 200
+  res.setHeader('content-type', contentType)
+  res.setHeader('content-length', String(bytes.length))
+  res.setHeader('cache-control', 'no-store')
+  res.end(bytes)
+}
+
+export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = {}): ReturnType<typeof guarded> {
+  const store = extras.store ?? speech.providers.store
+  const runtime = extras.runtime ?? speech.providers.runtime
+  const installer = extras.installer ?? new GptSovitsInstaller()
+  const community = extras.community ?? new TtsCommunity()
+  const json = (res: ServerResponse, status: number, body: unknown): void => {
+    res.statusCode = status
+    res.setHeader('content-type', 'application/json; charset=utf-8')
+    res.setHeader('cache-control', 'no-store')
+    res.end(JSON.stringify(body))
+  }
+
+  const stateView = async (): Promise<TtsStateView | { readonly ready: boolean }> => {
+    const deepseekReady = await speech.keys.ready().catch(() => false)
+    if (!store || !runtime) return { ready: deepseekReady }
+    await store.reload()
+    const cfg = store.config.gptsovits
+    const [gsStatus, hasManagedFiles] = await Promise.all([
+      runtime.status(cfg, store.effectiveInstallDir(cfg)),
+      store.hasManagedInstallDir(),
+    ])
+    return {
+      ready: deepseekReady,
+      deepseek: { ready: deepseekReady },
+      gptsovits: store.toGptSovitsView(gsStatus, installer.view(), hasManagedFiles),
+      openai: store.toOpenAiViews(),
+    }
+  }
+
+  return guarded(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const route = `${req.method ?? 'GET'} ${url.pathname.replace(VOICE_PREFIX, '')}`
+
+    if (route === 'GET /state') return json(res, 200, { ok: true, ...(await stateView()) })
+
+    if (route === 'POST /speak') {
+      const body = await readJson(req)
+      if (!store) {
+        const parsed = SpeakLegacy.safeParse(body)
+        if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+        try { return sendAudio(res, await speech.speak(parsed.data.text, parsed.data.voice), 'audio/wav') } catch (error) {
+          return json(res, 502, { ok: false, error: { code: error instanceof SpeechError ? error.code : 'failed' } })
+        }
+      }
+      const parsed = SpeakAny.safeParse(body)
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      const choice = parsed.data.voice
+      if (!(CLOUD_VOICES as readonly string[]).includes(choice) && parseVoiceChoice(choice).provider === 'system') {
+        return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      }
+      try {
+        const clip = await speech.speakChoice(parsed.data.text, choice, {
+          ...(parsed.data.locale ? { locale: parsed.data.locale } : {}),
+          ...(parsed.data.priority ? { priority: parsed.data.priority } : {}),
+        })
+        return sendAudio(res, clip.audio, clip.contentType)
+      } catch (error) {
+        const code = error instanceof SpeechError ? error.code : 'failed'
+        const message = error instanceof SpeechError ? error.detail : undefined
+        return json(res, 502, { ok: false, error: { code, ...(message ? { message } : {}) } })
+      }
+    }
+
+    if (!store || !runtime) return json(res, 404, { ok: false, error: { code: 'not-found' } })
+
+    if (route === 'POST /config/gptsovits') {
+      const parsed = GptSovitsPatchSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
+      const prevDevice = store.config.gptsovits.device
+      const updated = await store.updateGptSovits(parsed.data)
+      if (parsed.data.device && parsed.data.device !== prevDevice && runtime.managed) await runtime.stop()
+      else runtime.touch(updated.idleMinutes)
+      return json(res, 200, { ok: true, ...(await stateView()) })
+    }
+
+    if (route === 'GET /gptsovits/ready') {
+      await store.reload()
+      const cfg = store.config.gptsovits
+      const voiceId = url.searchParams.get('voiceId') ?? ''
+      const voice = voiceId ? cfg.voices.find((v) => v.id === voiceId) : undefined
+      return json(res, 200, { ok: true, ready: await runtime.isReadyFor(cfg, voice) })
+    }
+
+    if (route === 'POST /gptsovits/prepare') {
+      const raw = (await readJson(req)) as { voiceId?: unknown } | undefined
+      const voiceId = typeof raw?.voiceId === 'string' ? raw.voiceId : ''
+      await store.reload()
+      const cfg = store.config.gptsovits
+      const voice = voiceId ? cfg.voices.find((v) => v.id === voiceId) : undefined
+      try {
+        await runtime.prepare(cfg, store.effectiveInstallDir(cfg), voice)
+        return json(res, 200, { ok: true, ...(await stateView()) })
+      } catch (error) {
+        const code = error instanceof GptSovitsError ? error.code : 'failed'
+        return json(res, 502, { ok: false, error: { code, message: error instanceof Error ? error.message : code }, ...(await stateView()) })
+      }
+    }
+
+    if (route === 'POST /gptsovits/install') {
+      const body = await readJson(req)
+      if (body && typeof body === 'object') {
+        const patch = GptSovitsPatchSchema.safeParse(body)
+        if (patch.success) await store.updateGptSovits(patch.data)
+      }
+      const install = installer.start(store)
+      return json(res, 200, { ok: true, install, ...(await stateView()) })
+    }
+
+    if (route === 'POST /gptsovits/install/cancel') {
+      const install = installer.cancel()
+      return json(res, 200, { ok: true, install, ...(await stateView()) })
+    }
+
+    if (route === 'POST /gptsovits/uninstall') {
+      const raw = await readJson(req)
+      const parsed = UninstallBodySchema.safeParse(raw && typeof raw === 'object' ? raw : {})
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      installer.reset()
+      await runtime.stop()
+      const { deletedFiles } = await store.resetGptSovits(parsed.data)
+      return json(res, 200, { ok: true, deletedFiles, ...(await stateView()) })
+    }
+
+    if (route === 'POST /gptsovits/voice') {
+      const parsed = GptSovitsVoiceBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
+      if (!store.resolveRefAudio(parsed.data.refAudio)) {
+        return json(res, 400, { ok: false, error: { code: 'invalid-input', message: 'reference audio must be uploaded or an absolute path' } })
+      }
+      const voice = await store.upsertGptSovitsVoice(parsed.data)
+      return json(res, 200, { ok: true, voice, ...(await stateView()) })
+    }
+
+    if (route === 'POST /gptsovits/voice/delete') {
+      const parsed = IdBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.deleteGptSovitsVoice(parsed.data.id)
+      return json(res, 200, { ok: true, ...(await stateView()) })
+    }
+
+    if (route === 'POST /gptsovits/audio') {
+      const bytes = await readBinary(req, MAX_REF_AUDIO_BYTES)
+      if (!bytes) return json(res, 400, { ok: false, error: { code: 'invalid-audio' } })
+      try { return json(res, 200, { ok: true, ...(await store.saveRefAudio(bytes)) }) } catch (error) {
+        return json(res, 400, { ok: false, error: { code: error instanceof Error ? error.message : 'invalid-audio' } })
+      }
+    }
+
+    if (route === 'GET /gptsovits/audio') {
+      const audio = await store.readManagedAudio(url.searchParams.get('ref') ?? '')
+      if (!audio) return json(res, 404, { ok: false, error: { code: 'not-found' } })
+      return sendAudio(res, audio.bytes, audio.mime)
+    }
+
+    if (route === 'POST /gptsovits/control') {
+      const parsed = ControlBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.reload()
+      const cfg = store.config.gptsovits
+      try {
+        if (parsed.data.action === 'start') await runtime.ensureRunning(cfg, store.effectiveInstallDir(cfg))
+        else if (parsed.data.action === 'stop') await runtime.stop()
+        else if (!(await runtime.probe(cfg.baseUrl))) return json(res, 502, { ok: false, error: { code: 'offline' }, ...(await stateView()) })
+        return json(res, 200, { ok: true, ...(await stateView()) })
+      } catch (error) {
+        const code = error instanceof GptSovitsError ? error.code : 'failed'
+        return json(res, 502, { ok: false, error: { code, message: error instanceof Error ? error.message : code }, ...(await stateView()) })
+      }
+    }
+
+    if (route === 'POST /gptsovits/session') {
+      const parsed = SessionBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.reload()
+      const cfg = store.config.gptsovits
+      const installDir = store.effectiveInstallDir(cfg)
+      const status = await runtime.status(cfg, installDir)
+      const installJob = installer.view()
+      const combinedLogs = installJob.logs.length > 0 ? [...installJob.logs, ...status.logs] : status.logs
+      const reportedErr = [parsed.data.voice ? `voice=${parsed.data.voice}` : '', parsed.data.error ?? ''].filter(Boolean).join(' · ')
+      const prompt = buildGptSovitsPrompt({
+        mode: parsed.data.mode, locale: parsed.data.locale, configPath: store.configPath,
+        installDir, baseUrl: cfg.baseUrl, version: cfg.version, device: cfg.device, mirror: cfg.mirror, pipMirror: cfg.pipMirror,
+        repoUrl: cfg.repoUrl, repoBranch: cfg.repoBranch, command: cfg.command,
+        lastError: reportedErr || installJob.error || status.lastError, logs: combinedLogs,
+      })
+      const result = parsed.data.sessionId
+        ? (extras.prompt?.(parsed.data.sessionId, prompt) ?? { prompted: false, reason: 'unavailable' })
+        : { prompted: false, reason: 'no-session' }
+      return json(res, 200, { ok: true, ...result, prompt })
+    }
+
+    if (route === 'GET /community/browse') {
+      const repo = url.searchParams.get('repo') ?? ''
+      const root = url.searchParams.get('root') ?? ''
+      try {
+        const entries = await community.browse(repo, root)
+        return json(res, 200, { ok: true, repo, root, entries })
+      } catch (error) {
+        return json(res, 502, { ok: false, error: { code: 'failed', message: error instanceof Error ? error.message : 'browse failed' } })
+      }
+    }
+
+    if (route === 'GET /community/job') {
+      return json(res, 200, { ok: true, job: community.job() })
+    }
+
+    if (route === 'POST /community/import') {
+      const parsed = CommunityImportSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      try {
+        const job = community.startImport(store, parsed.data.repo, parsed.data.path, parsed.data.name)
+        return json(res, 200, { ok: true, job })
+      } catch (error) {
+        return json(res, 400, { ok: false, error: { code: 'invalid-input', message: error instanceof Error ? error.message : 'invalid' } })
+      }
+    }
+
+    if (route === 'POST /community/search-session') {
+      const parsed = CommunitySearchSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.reload()
+      const prompt = buildCommunitySearchPrompt({
+        character: parsed.data.character,
+        locale: parsed.data.locale,
+        version: store.config.gptsovits.version,
+        configPath: store.configPath,
+        communityDir: store.communityDir,
+      })
+      const result = parsed.data.sessionId
+        ? (extras.prompt?.(parsed.data.sessionId, prompt) ?? { prompted: false, reason: 'unavailable' })
+        : { prompted: false, reason: 'no-session' }
+      return json(res, 200, { ok: true, ...result, prompt })
+    }
+
+    if (route === 'POST /openai/endpoint') {
+      const parsed = OpenAiEndpointBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
+      const { apiKey: secret, ...safe } = await store.upsertOpenAiEndpoint(parsed.data)
+      return json(res, 200, { ok: true, endpoint: { ...safe, hasKey: Boolean(secret) }, ...(await stateView()) })
+    }
+
+    if (route === 'POST /openai/endpoint/delete') {
+      const parsed = IdBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.deleteOpenAiEndpoint(parsed.data.id)
+      return json(res, 200, { ok: true, ...(await stateView()) })
+    }
+
+    if (route === 'POST /openai/test') {
+      const parsed = OpenAiTestSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      await store.reload()
+      const endpoint = store.config.openai.find((one) => one.id === parsed.data.endpointId)
+      const voice = parsed.data.voiceId ? endpoint?.voices.find((one) => one.id === parsed.data.voiceId) : endpoint?.voices[0]
+      if (!endpoint || !voice) return json(res, 404, { ok: false, error: { code: 'not-found' } })
+      try {
+        const clip = await speech.speakChoice(parsed.data.text ?? '你好，试听一下。', `openai:${endpoint.id}:${voice.id}`, { priority: 'play' })
+        return sendAudio(res, clip.audio, clip.contentType)
+      } catch (error) {
+        const code = error instanceof SpeechError ? error.code : 'failed'
+        const message = error instanceof SpeechError ? error.detail : undefined
+        return json(res, 502, { ok: false, error: { code, ...(message ? { message } : {}) } })
+      }
+    }
+
+    return json(res, 404, { ok: false, error: { code: 'not-found' } })
+  })
+}
