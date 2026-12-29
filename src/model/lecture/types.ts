@@ -104,6 +104,8 @@ export type TrialFrame = LabFrame | { at: string; own: OwnFigure }
 export type OwnFigure =
   | { wiring: Wiring; volts: number; out: readonly number[]; closed: boolean }
   | { from: Medium; to: Medium; angle: number }
+  /** 自己接的线、改的数。接错了、算不出来的也交，那正是他要问的。合不合写法由宿主查。 */
+  | { circuit: unknown }
 export interface PhysicsAction {
   type: 'physics'; id: string; model: string
   /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */

@@ -76,12 +76,17 @@ function Delta({d,s,original,part}:{d:Circuit;s:Solved;original:Circuit;part:Par
   </div>
 }
 
+/** 动手用的那一份：题目要藏的，动手时不藏。 */
+function bare(original:Circuit):Circuit{
+  const base=copyCircuit(original)
+  delete base.hide
+  return base
+}
 export function Workpad({original,close,back,focus,first,junction}:{original:Circuit;close:()=>void;back:string;focus?:string|undefined;first?:string|undefined;junction?:string|undefined}):ReactNode{
   const zh=useLocale()==='zh'
   const choose=(cn:string,en:string)=>zh?cn:en
   const [history,set]=useState<Circuit[]>(()=>{
-    const base=copyCircuit(original)
-    delete base.hide
+    const base=bare(original)
     const pressed=base.parts.find(p=>p.id===first)
     return pressed?.kind==='switch'?[base,amend(base,pressed.id,{closed:!pressed.closed})]:[base]
   })
@@ -126,11 +131,13 @@ export function Workpad({original,close,back,focus,first,junction}:{original:Cir
     tell('');move(false);pin(undefined);rescale(undefined)
     set(prev=>prev.length>1?prev.slice(0,-1):prev)
   }
+  // 自己改成了什么样，写在图上，举手提问时带给导师。没动过、又撤回原样的不写
+  const mine=JSON.stringify({circuit:d}),changed=mine!==JSON.stringify({circuit:bare(original)})
   const reference=part&&original.parts.find(q=>q.id===part.id)
   const toolNote=tool==='remove'?choose('点元件或线段拆下它。','Tap a part or a wire to remove it.'):
     anchor?choose(`已选 ${anchor}。再点同一行或列的另一端。`,`From ${anchor}, select a second pin in its row or column.`):
     choose('点两个接线端，或从一个拖到另一个。先点电源或电表的正端。','Tap two pins or drag between them. Start at + for sources and meters.')
-  return <section className="dt2-dc dt2-dc-pad" data-dc-mode="try" onKeyDown={e=>{if(e.key==='Escape'){if(tool||moving)hand();else close()}}}>
+  return <section className="dt2-dc dt2-dc-pad" data-dc-mode="try" {...(changed?{'data-own':mine}:{})} onKeyDown={e=>{if(e.key==='Escape'){if(tool||moving)hand();else close()}}}>
     <div className="dt2-dc-row">
       <button type="button" className={button} onClick={()=>hand(tool?undefined:'wire')} aria-pressed={!!tool}>{tool?choose('看读数','Read'):choose('改接线','Edit wiring')}</button>
       <button className={button} type="button" disabled={history.length===1&&!anchor} onClick={()=>{if(anchor)pin(undefined);else reset()}}>{choose('撤销','Undo')}</button>

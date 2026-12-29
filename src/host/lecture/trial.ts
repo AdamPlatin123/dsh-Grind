@@ -1,3 +1,7 @@
+import { diagramFacts } from '../../model/circuit/lesson.js'
+import { netlist } from '../../model/circuit/plan.js'
+import { OwnCircuitSchema } from '../../model/circuit/schema.js'
+import { solveDC } from '../../model/circuit/solve.js'
 import { stepAt } from '../../model/lecture/guide.js'
 import { elementsOf } from '../../model/lecture/elements.js'
 import { checkLive, factsOf, isLive } from '../../model/lecture/live.js'
@@ -5,8 +9,22 @@ import { ActionSchema } from '../../model/lecture/schema.js'
 import type { Action, LectureView, OwnFigure, TrialFrame } from '../../model/lecture/types.js'
 import { atEndWithinRoundoff, checkModel, experimentFacts, modelOf, settings } from '../../model/lecture/physics/registry.js'
 
+/** 自己接的线、改的数。整张图都给，导师要指着讲就照抄，不用从文字里拼；接错了算不出来的，说清是哪里不对。 */
+function wiredFacts(act: Action | undefined, circuit: unknown, zh: boolean): string {
+  if (act?.type !== 'schematic') return ''
+  const { data } = OwnCircuitSchema.safeParse(circuit)
+  if (!data) return ''
+  const { find: _, hide: __, ...own } = data
+  const works = solveDC(own).ok
+  const note = zh
+    ? `这张图是我自己改出来的，讲稿里的图没变。${works ? `要指着图讲，请先用 rewire 换成我这张：${JSON.stringify({ target: act.id, circuit: own })}` : '这样接算不出读数，rewire 也换不成它，请用话说清问题出在哪、怎么接回来。'}`
+    : `I changed this figure myself; the one in your script is unchanged. ${works ? `To point at it, first use rewire to put mine up: ${JSON.stringify({ target: act.id, circuit: own })}` : 'It has no reading when wired like this and rewire cannot show it, so say in words what is wrong and how to fix it.'}`
+  return `\n[${zh ? '我自己改过的图' : 'The figure as I changed it'}]\n${act.id} (schematic): ${works ? '' : `${netlist(own)}. No reading: `}${diagramFacts(own)}\n${note}`
+}
+
 /** 自己拨过的电路和光线。条件要是导师画图时也能用的，读数照它重算。 */
 function ownFacts(act: Action | undefined, own: OwnFigure, zh: boolean): string {
+  if ('circuit' in own) return wiredFacts(act, own.circuit, zh)
   if (act?.type !== ('wiring' in own ? 'circuit' : 'ray')) return ''
   const { closed, ...given } = 'wiring' in own ? own : { ...own, closed: true }
   const { data } = ActionSchema.safeParse({ ...act, ...given })

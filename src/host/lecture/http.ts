@@ -62,6 +62,7 @@ const Frame = z.union([
   z.object({ at: Place, own: z.union([
     z.object({ wiring: z.enum(['series', 'parallel']), volts: z.number(), out: z.array(z.number()).max(3), closed: z.boolean() }),
     z.object({ from: Stuff, to: Stuff, angle: z.number() }),
+    z.object({ circuit: z.unknown() }),
   ]) }),
 ])
 const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })

@@ -6,7 +6,7 @@ export function visibleTrial(root: Element | null, circledAt?: string): TrialFra
   if (!root) return
   const pane = root.querySelector('.dt2-wb-board')?.getBoundingClientRect()
   if (!pane) return
-  const visible = [...root.querySelectorAll<HTMLElement>('.dt2-lab[data-lesson=try], .dt2-wb-live[data-own]')].filter(el => {
+  const visible = [...root.querySelectorAll<HTMLElement>('.dt2-lab[data-lesson=try], .dt2-wb-live[data-own], .dt2-dc-pad[data-own]')].filter(el => {
     const box = el.getBoundingClientRect()
     const key = el.closest<HTMLElement>('[data-at]')?.dataset.at
     return key && (!circledAt || key === circledAt) && box.width && box.bottom > pane.top && box.top < pane.bottom

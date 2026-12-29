@@ -11,7 +11,7 @@ export const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'pl
 export const isMain = ({ kind }: Pick<Item, 'kind'>): boolean => kind === 'scene' || kind === 'physics'
 const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
 /** 从学习者自己的资料上来的：书页、卷子上的题、论文上剪的一块。 */
-const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
+export const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
 /** 每一段的板上会有哪几种东西。用到前面几段的，会接一份过来，也算这一段的。 */
 export function kindsIn(beats: PlayerView['beats']): ReadonlyMap<string, ReadonlySet<string>> {
   const segments = new Set(beats.map(({ segment }) => segment))
