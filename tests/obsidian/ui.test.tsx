@@ -12,7 +12,7 @@ import { FindBooks } from '../../src/client/course/find-books.js'
 import { setLocale } from '../../src/client/text.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-const NOTES = { v: 1, id: 'b0123456789', name: '数值计算', kind: 'notes', pages: 12, chapters: [{ title: '数值计算', level: 1, from: 1, to: 12 }, { title: '雅可比迭代', level: 2, from: 3, to: 9 }], blank: [], tall: 1, exam: { likely: false, papers: [] }, article: { likely: false, parts: [] }, origin: { vault: 'Vault', path: '数学教材/md', files: 2 }, addedAt: '2026-12-29T00:00:00.000Z' }
+const NOTES = { v: 1, id: 'b0123456789', name: '数值计算', kind: 'text', pages: 12, chapters: [{ title: '数值计算', level: 1, from: 1, to: 12 }, { title: '雅可比迭代', level: 2, from: 3, to: 9 }], blank: [], tall: 1, exam: { likely: false, papers: [] }, article: { likely: false, parts: [] }, addedAt: '2026-12-29T00:00:00.000Z' }
 const VAULTS = [{ id: 'a', name: 'Vault', path: '/users/me/Vault', open: true }, { id: 'b', name: 'Notes', path: '/users/me/Notes', open: false }]
 const ENTRIES = [
   { name: '数学教材', path: '/users/me/Vault/数学教材', kind: 'folder' },
@@ -138,7 +138,7 @@ describe('从 Obsidian 选', () => {
     expect(document.querySelector('[data-dt2-input="obsidian-path"]')).not.toBeNull()
     expect(sent('obsidian/list')).toHaveLength(0)
   })
-  it('导入整个文件夹：交给桌上去读，框就收起；读完那一份在桌上，是 notes，全勾上', async () => {
+  it('导入整个文件夹：交给桌上去读，框就收起；读完那一份在桌上，是 text，全勾上', async () => {
     const onDone = vi.fn()
     await render(<ObsidianPicker onDone={onDone} />)
     await settle()
@@ -148,7 +148,7 @@ describe('从 Obsidian 选', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
     await settle()
     const [paper] = traysNow().papers
-    expect([paper?.name, paper?.book?.id, paper?.book?.kind, paper?.chosen]).toEqual(['数值计算', NOTES.id, 'notes', [1]])
+    expect([paper?.name, paper?.book?.id, paper?.book?.kind, paper?.chosen]).toEqual(['数值计算', NOTES.id, 'text', [1]])
     expect(sent('obsidian/import')).toHaveLength(1)
   })
   it('勾了两篇放进选中的：picks 是相对当前文件夹的名字；去掉开头几行也一起带上', async () => {

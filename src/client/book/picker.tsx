@@ -66,7 +66,7 @@ function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: 
   )
   return (
     <div className="dt2-toc" data-dt2-toc={book.id}>
-      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : textOnly(book) ? copy.whichWeb : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
+      <p className="dt2-toc-ask"><span>{lax === 'exam' ? copy.exam.which : lax === 'article' ? copy.article.lookup : book.kind === 'web' ? copy.whichWeb : copy.which}</span><button type="button" className="dt2-btn-link" data-dt2-action="tick-all" onClick={() => tickAll(paper.key, paper.chosen.length === 0)}>{paper.chosen.length === 0 ? copy.all : copy.none}</button></p>
       <ul>{branches.map(branch)}</ul>
     </div>
   )

@@ -18,6 +18,8 @@ describe('Obsidian 属性块', () => {
     expect(got.body.trim()).toBe('# 第一章')
     const inline = frontmatterOf('---\ntags: [a, b]\n...\n正文\n')
     expect(inline.meta.tags).toEqual(['a', 'b'])
+    expect(frontmatterOf('---\ntags: [数学, 物理]\n---\n正文').meta.tags).toEqual(['数学', '物理'])
+    expect(frontmatterOf('---\ntags: [math, 物理]\n---\n正文').meta.tags).toEqual(['math', '物理'])
     expect(inline.body).toBe('正文\n')
     expect(frontmatterOf('没有属性块').meta).toEqual({ tags: [] })
   })

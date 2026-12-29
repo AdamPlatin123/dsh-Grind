@@ -25,9 +25,10 @@ export const OBSIDIAN_PREFIX = '/diagnostic-tutor/obsidian'
 export const MOST_NOTES = 200
 /** 最多去掉开头这么多行。 */
 export const MOST_DROP = 5000
-const MOST_BODY = 8192
+/** 请求体上限：200 个长文件名加路径也就几十 KB，留到 256 KB 绰绰有余。 */
+const MOST_BODY = 256 * 1024
 
-export type ObsidianTrouble = 'not-found' | 'not-notes' | 'empty' | 'too-many' | 'invalid-input'
+export type ObsidianTrouble = 'not-found' | 'not-notes' | 'empty' | 'too-many' | 'invalid-input' | 'body-too-big'
 
 export interface Entry { readonly name: string; readonly path: string; readonly kind: 'folder' | 'note'; readonly bytes: number | undefined }
 
@@ -92,10 +93,11 @@ async function load(files: readonly string[], drop: number): Promise<PreparedNot
 const List = z.object({ path: z.string().min(1).max(4096) })
 const Import = z.object({ path: z.string().min(1).max(4096), drop: z.number().int().min(0).max(MOST_DROP).optional(), picks: z.array(z.string().min(1).max(1024)).max(MOST_NOTES).optional() })
 
-async function bodyOf(req: IncomingMessage): Promise<unknown> {
+const TOO_BIG = Symbol('too-big')
+async function bodyOf(req: IncomingMessage): Promise<unknown | typeof TOO_BIG> {
   const chunks: Buffer[] = []
   let size = 0
-  for await (const chunk of req as AsyncIterable<Buffer>) { chunks.push(chunk); if ((size += chunk.length) > MOST_BODY) return undefined }
+  for await (const chunk of req as AsyncIterable<Buffer>) { chunks.push(chunk); if ((size += chunk.length) > MOST_BODY) return TOO_BIG }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return undefined }
 }
 
@@ -111,7 +113,9 @@ export function createObsidianHandler({ books, now = () => new Date() }: Obsidia
       switch (`${req.method ?? 'GET'} ${path}`) {
         case 'GET /vaults': return json(res, 200, { ok: true, vaults: await listVaults() })
         case 'POST /list': {
-          const wanted = List.safeParse(await bodyOf(req))
+          const body = await bodyOf(req)
+          if (body === TOO_BIG) return fail(res, 413, 'body-too-big')
+          const wanted = List.safeParse(body)
           if (!wanted.success || !isAbsolute(wanted.data.path)) return fail(res, 400, 'invalid-input')
           const info = await stat(wanted.data.path).catch(() => undefined)
           if (!info?.isDirectory()) return fail(res, 422, 'not-found')
@@ -119,7 +123,9 @@ export function createObsidianHandler({ books, now = () => new Date() }: Obsidia
           return json(res, 200, { ok: true, ...(await vaultOf(wanted.data.path)), path: wanted.data.path, parent: parent === wanted.data.path ? undefined : parent, entries: await listFolder(wanted.data.path) })
         }
         case 'POST /import': {
-          const wanted = Import.safeParse(await bodyOf(req))
+          const body = await bodyOf(req)
+          if (body === TOO_BIG) return fail(res, 413, 'body-too-big')
+          const wanted = Import.safeParse(body)
           if (!wanted.success || !isAbsolute(wanted.data.path)) return fail(res, 400, 'invalid-input')
           const { path: at, drop = 0, picks } = wanted.data
           const info = await stat(at).catch(() => undefined)

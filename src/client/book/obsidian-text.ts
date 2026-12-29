@@ -7,7 +7,7 @@ export const MOST_NOTES = 200
 export const MOST_DROP = 5000
 
 /** 宿主的 /import、/list 会说的错（ObsidianTrouble）。读岔了的话写在桌上那一份的下面（picker.tsx），这里只放字。 */
-export type ObsidianTrouble = 'not-found' | 'not-notes' | 'empty' | 'too-many' | 'invalid-input'
+export type ObsidianTrouble = 'not-found' | 'not-notes' | 'empty' | 'too-many' | 'invalid-input' | 'body-too-big'
 
 const zh = {
   open: '从 Obsidian 选', title: '从库里选笔记',
@@ -22,8 +22,8 @@ const zh = {
   listFailed: '没能列出这个文件夹。再试一次，或者换一个路径。',
   trouble: {
     'not-found': '找不到这个路径。看看是不是写错了，或者文件夹挪走了。', 'not-notes': '这里面没有 .md 笔记。只读 Markdown 文件。', 'empty': '文件读到了，可是里面一个字都没有。',
-    'too-many': `一次最多读 ${MOST_NOTES} 篇。少选几篇，或者分几次导。`, 'invalid-input': '要写从根目录起的完整路径，比如 /Users/me/Notes。',
-    // satisfies 管着五个错一个不少、一个不多；再放宽成随便哪个 code 都能查，桌上那一边按 code 找字
+    'too-many': `一次最多读 ${MOST_NOTES} 篇。少选几篇，或者分几次导。`, 'invalid-input': '要写从根目录起的完整路径，比如 /Users/me/Notes。', 'body-too-big': '一次选的内容太多了，少勾几篇分两次导。',
+    // satisfies 管着这几个错一个不少、一个不多；再放宽成随便哪个 code 都能查，桌上那一边按 code 找字
   } satisfies Record<ObsidianTrouble, string> as Readonly<Record<string, string>>,
 }
 type ObsidianCopy = typeof zh
@@ -39,7 +39,7 @@ const en: ObsidianCopy = {
   listFailed: 'This folder could not be listed. Try again, or try another path.',
   trouble: {
     'not-found': 'That path could not be found. Check for a typo, or whether the folder moved.', 'not-notes': 'There are no .md notes here. Only Markdown files can be read.', 'empty': 'The files were read but contain no words.',
-    'too-many': `At most ${MOST_NOTES} notes at a time. Pick fewer, or import them in several goes.`, 'invalid-input': 'Write the full path from the root, such as /Users/me/Notes.',
+    'too-many': `At most ${MOST_NOTES} notes at a time. Pick fewer, or import them in several goes.`, 'invalid-input': 'Write the full path from the root, such as /Users/me/Notes.', 'body-too-big': 'Too much in one go. Pick fewer notes and import them in two batches.',
   },
 }
 const COPY: Record<Locale, ObsidianCopy> = { zh, en }

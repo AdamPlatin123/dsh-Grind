@@ -23,10 +23,14 @@ export function frontmatterOf(md: string): { readonly meta: NoteMeta; readonly b
     if (item) {
       inTags = item[1] === 'tags'
       if (item[1] === 'title' && title === undefined && item[2]) title = plain(item[2])
-      if (inTags) for (const one of item[2]?.match(/#[\w\-/一-鿿]+|(?<!#)\b[\w\-/一-鿿]+(?=[,\]\s]|$)/g) ?? []) tags.push(one.replace(/^#/, ''))
+      if (inTags && item[2]) {
+        const raw = item[2].trim()
+        const inner = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw
+        for (const part of inner.split(/[,\s]+/)) { const tag = plain(part).replace(/^#/, ''); if (tag) tags.push(tag) }
+      }
       continue
     }
-    if (inTags) { const one = /^\s*-\s+(.+)$/.exec(line); if (one) tags.push(plain(one[1]!).replace(/^#/, '')) }
+    if (inTags) { const one = /^\s*-\s+(.+)$/.exec(line); if (one) { const tag = plain(one[1]!).replace(/^#/, ''); if (tag) tags.push(tag) } }
   }
   return { meta: { ...(title ? { title } : {}), tags }, body: lines.slice(end + 1).join('\n') }
 }
