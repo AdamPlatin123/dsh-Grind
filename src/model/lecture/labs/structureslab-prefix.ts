@@ -8,7 +8,7 @@ export const prefixCode={
   test:[' compare P[i], P[j]','比两个字符','Compare'],
   grow:['  = : j ← j + 1','成功延长','Extend'],
   zero:['  ≠, j=0: keep 0','没有匹配','No match'],
-  fall:['  ≠ : j ← π[j−1] ↺','回跳再试','Fall back'],
+  fall:['  ≠,j>0: j←π[j−1] ↺','回跳再试','Fall back'],
   save:[' π[i] ← j','写入这一格','Write cell'],
   finish:['return π','末格长度','Last length'],
 } as const satisfies Program

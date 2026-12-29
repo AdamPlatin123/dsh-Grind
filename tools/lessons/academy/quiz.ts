@@ -54,4 +54,9 @@ export const problemSet:Problem[]=[
     ['−8.6 V','8.6 V','9.3 V'],1,
     ['负半周换另一对二极管导通，电流仍从上向下流过负载。两只管子各分走 0.7 V，10 − 2 × 0.7 = 8.6 V。把游标移回过零处，看看这时谁在供电。',
      'The other pair conducts on the negative half-cycle, keeping load current downward. Subtract both drops to get 10 − 2 × 0.7 = 8.6 V. Move back to a zero crossing to see what supplies the load then.']),
+  item('kmap',{m0:1,m1:0,m2:1,m3:0,m4:1,m5:1,m6:1,m7:0},
+    ['图里有 5 个 1。只用与、或、非写成与或式，最少需要几个积项？','The map has five ones. How many product terms are needed in a minimum sum of products?'],
+    ['1','3','2'],2,
+    ['把左右边接起来看。四角的 1 恰好都是 C = 0，用 C̅ 就能覆盖。剩下的 101 跟 100 共用 A = 1、B = 0，得到 AB̅。一组不能只圈 5 格，所以最少 2 项。',
+     'Join the edges. The four corners are exactly C = 0, giving NOT C. Pair 101 with 100 to get A AND NOT B. Five cells cannot form one group, so two terms are necessary.']),
 ]

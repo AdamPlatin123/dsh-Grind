@@ -86,4 +86,18 @@ export const examples:Record<string,Example>={
       ['拖金点或点「定位热容峰」。峰在 θ 约为 0.417 的地方。把单元数减半，看看总热容和每单元热容各怎么变。','Drag gold or select Find peak. The maximum is near θ = 0.417. Halve the number of sites and compare total capacity with capacity per site.','end','total',{temp:.5}],
     ],
   },
+  lightsolid:{
+    setup:['孤立的两块固体 A、B 分别有 2、4 个振子，共享 6 份能量。区分振子，不区分能量量子。把 q 份放入 N 根杆，共有从 q+N−1 个位置中选 q 个的排法。整个体系有 462 种等可能排法。',
+      'Solids A and B have two and four distinct oscillators sharing six identical energy quanta. Distributing q quanta over N posts gives “q+N−1 choose q” patterns. The isolated pair has 462 equally likely patterns.'],
+    ask:['在 qA = 2 这一列标出 A 恰好得到两份能量的概率。','Mark the chance of exactly two quanta in A on the qA = 2 column.'],
+    lecture:[
+      ['A 用两根杆装两份，有 3 种排法。B 用四根杆装四份，有 35 种。两边独立排列，得到 105 种，概率约为 22.73%。上面是一次抽样。','A can arrange two quanta on two posts in three ways. B can arrange four on four posts in 35 ways. The product is 105, giving about 22.73%. Above is one draw.',undefined,'prob'],
+      ['回到指定分配的示例。中间的箭头可以在两块之间移动一份能量。数一数，两边加起来一直有六粒珠。','Return to an example of the selected split. The middle arrows move one quantum between solids. There are always six beads altogether.','start','ways'],
+      ['从 A 移一份给 B。A 有 2 种排法，B 有 56 种，乘出来是 112。它比刚才的 105 大。','Move one quantum from A to B. A has two patterns, B has 56. Their product, 112, exceeds the earlier 105.','start','ways',{bin:1}],
+      ['所以最常见的是 A 得一份。平均数却是两份，因为六个振子地位相同，而 A 占其中两个。','One quantum in A is the most likely split. The mean is two because all six oscillators are equivalent and A contains two of them.','start','mean'],
+      ['改成反复抽取整体系。蓝框仍标一份。上面的珠子是这一次抽到的排法。金柱相邻两列谁更高，会不会随种子而变？','Draw from the whole system repeatedly. The outline still selects one. The beads show the latest draw. Can a change of seed reverse the order of neighboring gold bars?','end','rate'],
+      ['只让 A、B 各保留一个振子。每种分配都只有一种排法，七列的理论概率这才一样。','Reduce each solid to one oscillator. Every split now has exactly one pattern. All seven theoretical probabilities become equal.','many','mode',{na:1,nb:1}],
+      ['恢复原来的振子数。点最右列，六份都归 A。找出它与六份都归 B 的排法数之比，再试着互换振子数。','Restore the original sizes and select the rightmost column. Compare its pattern count, all six in A, with all six in B. Then swap the sizes.','start','ways',{na:2,nb:4,bin:6}],
+    ],
+  },
 }

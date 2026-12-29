@@ -18,6 +18,9 @@ it('有源器件小测用白板的读数核算，单位等价、饱和和重复�
   expect(readoutProblems(bjt)).toEqual([])
   expect(readoutProblems({...bjt,answer:'8 mA'}).join()).toContain('4.8 mA')
   expect(readoutProblems({...bjt,answer:'4800 μA',options:['8 mA','4800 μA']})).toEqual([])
+  for (const answer of ['4800 微安', '$4800\\,\\mu \\mathrm{A}$','4.8 毫安']) {
+    expect(readoutProblems({...bjt,answer,options:[answer,'8 mA']})).toEqual([])
+  }
   expect(readoutProblems({...bjt,options:['4.8 mA','4800 µA']})).toHaveLength(1)
   expect(readoutProblems({...bjt,options:['4.8 mA','8 mV']})).toHaveLength(1)
   expect(readoutProblems({...bjt,circuit:branch()})).toHaveLength(1)

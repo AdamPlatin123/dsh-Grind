@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['电路、模电与数电','Circuit analysis, analog and digital electronics']
 export const examples:Record<string,Example>={
+  kmap:{
+    setup:['按 A、B、C 从高位到低位编号。函数只在编号 0、2、4、6 时为 1。用三变量卡诺图写成最简与或式。','Number the rows by ABC, with A the high bit. The function is 1 only for rows 0, 2, 4 and 6. Use a three-variable Karnaugh map to find a minimum sum of products.'],
+    ask:['最少需要几个积项才能覆盖所有的 1？在下方标出项数。','How many product terms are needed at minimum to cover every 1?'],
+    lecture:[
+      ['一个积项就够。看左右两半的圈，它们其实是同一组。要看清为什么，先把圈拿掉。','One term is enough. The outlines at the two edges belong to the same group. Remove them for a moment to see why.','end','terms'],
+      ['左表第一行是 000，放到 A 为 0、BC 为 00 的格子。第三行的 010 放在同一行最右边。','Start with 000 on the left. Put it at row A equal to zero, column BC equal to 00. For 010, use the far right of the same row.','start','ones'],
+      ['沿列读 00、01、11、10。最后一列 10 和第一列 00 只差 B，把纸卷起来就接上了。','Read the columns as 00, 01, 11, 10. The last label, 10, differs from 00 only in B. Rolling up the paper joins those edges.','gray','ones'],
+      ['合起两端的四格。上下看，A 在变。左右看，B 在变。只有 C 始终为 0，所以这一项写作 C 非。','Join the four edge cells. A changes between rows and B changes across the seam. C alone stays zero, so the term is NOT C.','g1','group'],
+      ['把 000 的输出改成零。刚才那一大组就会圈进一个零。现在要用两对，010、110 一对，100、110 另一对。','Change the output for 000 to zero. The old group would now include a zero. Two pairs are needed, 010 with 110, and 100 with 110.','end','terms',{m0:0}],
+      ['点亮第一对。只消去 A，留下 B 和 C 非。110 还可以被下一对使用，覆盖同一个 1 两次没有关系。','Isolate the first pair. Only A changes, leaving B AND NOT C. The next pair may use 110 again. Covering a 1 twice is allowed.','g1','group'],
+      ['现在看另一对。100 和 110 的差别在 B，消掉它，剩下 A 和 C 非。两项相或就覆盖了这三个 1。','In the other pair, 100 and 110 differ in B. Drop B, leaving A AND NOT C. The OR of both terms covers all three ones.','g2','group'],
+      ['再换成 001、011、110 和 111。最简式仍有两项，011 和 111 却落在不同的圈里。下一课让 A 翻转，看这两条支路怎样交接。','Try rows 001, 011, 110 and 111. Two terms still suffice, but 011 and 111 lie in different groups. Change A in the next experiment to see how those paths hand off.','end','expr',{m1:1,m2:0,m3:1,m4:0,m7:1}],
+    ],
+  },
   rectcap:{
     setup:['理想正弦源峰值 10 V、频率 50 Hz。桥式整流，每管正向压降 0.7 V。1 kΩ 负载与 47 µF 电容并联，已达周期稳态。','A 50 Hz ideal sine source peaks at 10 V. Each bridge diode drops 0.7 V. A 1 kΩ resistor and 47 µF capacitor in parallel are in periodic steady state.'],
     ask:['输入到负峰时，负载上端相对下端是多少伏？','At the negative input peak, what is the load voltage from the bottom to the top?'],

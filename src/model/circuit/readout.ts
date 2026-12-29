@@ -21,8 +21,9 @@ const quantity = /^([pnμmkM]?)(A|V|s|Ω|W|Hz)$/
 /** 单位随实验而定。各选项可以用不同前缀，电流不能当电压，次数不带物理单位。 */
 function numberIn(raw: string, expected: string): number | undefined {
   const clean = raw.replace(/\\(?:mathrm|text)|[{}$]|\\[,;!]/g, '').trim()
-    .replace(/[−–]/g, '-').replace(/\\mu|µ|u(?=[AVsΩW])/g, 'μ').replace(/\\Omega|Ω|欧姆?|ohms?/gi, 'Ω')
-    .replace(/毫安(?:培)?/g,'mA').replace(/伏特?/g,'V').replace(/安培?/g,'A').replace(/纳秒/g,'ns')
+    .replace(/[−–]/g, '-').replace(/\\mu\s*|µ|u(?=[AVsΩW])/g, 'μ').replace(/\\Omega|Ω|欧姆?|ohms?/gi, 'Ω')
+    .replace(/毫安(?:培)?/g,'mA').replace(/微安(?:培)?/g,'μA').replace(/安培?/g,'A')
+    .replace(/毫伏(?:特)?/g,'mV').replace(/伏特?/g,'V').replace(/纳秒/g,'ns').replace(/千Ω/g,'kΩ')
   const m = clean.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(\S*)$/i)
   if (!m || !Number.isFinite(+m[1]!)) return
   const x = Number(m[1])

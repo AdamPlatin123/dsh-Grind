@@ -106,12 +106,12 @@ export const topoqueue=lab({
     return [a.out.length,a.out.join(' ')||empty,a.queue.join(' ')||empty,a.indegree.C,
       a.op==='finish'?a.cycle.join(' ')||none:'…',a.op==='finish'?a.blocked.join(' ')||none:'…']
   },
-  given:(p,zh)=>zh?`图有六个点，箭头指向后续任务。角标为入度。只让零入度的点进队，首个是 ${p.first?'B':'A'}。`:
-    `Six tasks. Arrows point to dependent tasks. Badges show in-degrees. Enqueue only at zero, starting with ${p.first?'B':'A'}.`,
+  given:(p,zh)=>zh?`图有六个点，箭头指向后续任务。框内右侧是入度。只让零入度的点进队，首个是 ${p.first?'B':'A'}。`:
+    `Six tasks. Arrows point to dependent tasks. The right number is the in-degree. Enqueue only at zero, starting with ${p.first?'B':'A'}.`,
   hint:['点 E → C 接上或移除回边。点 A、B 选谁先出队，再比较能排出的点。','Toggle E → C. Tap A or B to choose the first task, then compare how many tasks can come out.'],
   assume:['Kahn 算法用先进先出的队列。起始的两个零入度点可换序，出边按终点字母顺序处理。停下后另查剩余图中能沿有向边回到自身的点来标环。','Kahn’s algorithm with a FIFO queue. The first two ready vertices can swap order. Process neighbors alphabetically. After stopping, mark cycle members by testing directed return paths in the remaining graph.'],
   math:[tex`d(v)=\#\{u:(u,v)\in E_{\rm remaining}\}`],
   forecast:{at:'end',direct:true,label:'最终能输出的点数',en:'Total vertices emitted',unit:'',
     scale:()=>({min:0,max:6,step:1,start:0}),read:(p,t)=>topoFilm.at(p,t).now.out.length,explain:topoFilm.clock.note},
-  source:'Sedgewick and Wayne · Algorithms `4.2 · TopologicalX, queue-based ordering',
+  source:'Sedgewick and Wayne · Algorithms, 4th ed. §4.2 · TopologicalX, queue-based ordering',
 })

@@ -124,7 +124,7 @@ export function netlist(d:Circuit):string{
 }
 
 /** 模电与数电题只保存白板模型和题设。作答后再按同一预测时刻重放，绝不存输出帧、提示或代码。 */
-export const quizModels = ['netfold', 'nodewalk', 'sourceport', 'cescope', 'rectcap', 'bjtload', 'diodeload', 'cmosgate', 'logiccmos', 'latchclock', 'clockslack'] as const
+export const quizModels = ['netfold', 'nodewalk', 'sourceport', 'cescope', 'rectcap', 'kmap', 'bjtload', 'diodeload', 'cmosgate', 'logiccmos', 'latchclock', 'clockslack'] as const
 export interface LabFigure {
   model: (typeof quizModels)[number]
   params?: {key: string; value: number}[] | undefined

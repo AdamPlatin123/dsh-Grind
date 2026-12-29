@@ -64,7 +64,7 @@ export const examples:Record<string,Example>={
   topoqueue:{
     setup:['六个任务按箭头排先后。保留 C → D 和 E → C，只有剩余入度为 0 才进队。A 和 B 先让 A 进队。',
       'Six tasks follow the arrows. Keep C → D and E → C. Enqueue only at zero in-degree. Of A and B, enqueue A first.'],
-    ask:['队列第一次耗尽时，一共输出了几个任务？','How many tasks have been emitted when the queue first runs empty?'],
+    ask:['循环结束时，一共输出了几个任务？','How many tasks have been emitted when the loop stops?'],
     lecture:[
       ['只输出 A、B。双框的 C、D、E 互相等待。F 也没输出，但它只是在等 E，自己没有指回环里的路。',
         'Only A and B came out. Double borders show the cycle through C, D and E. F waits for E but has no path back to the cycle.','end','done'],
@@ -101,6 +101,27 @@ export const examples:Record<string,Example>={
         'Change only the final A to B. Both ends are now ABAB. The candidate extends on the first try, giving 4.','end','last',{c5:1}],
       ['再换成 C。回到 0 后，A 和 C 仍然不同，这一次才真的写 0。',
         'Try C instead. At length zero, A still differs from C. This time the final entry really is zero.','end','last',{c5:2}],
+    ],
+  },
+  bagdp:{
+    setup:['背包容量为 6，允许不装满。A、B、C 分别重 2、3、4，价值 3、4、5。每种最多拿一件。',
+      'Capacity is 6. A, B, C weigh 2, 3, 4 and are worth 3, 4, 5. Take at most one of each. Space may be left empty.'],
+    ask:['标出最多能装进背包的总价值。','Mark the maximum value that fits in the bag.'],
+    lecture:[
+      ['最优方案是 A 和 C。两件重 2 加 4，价值 3 加 5，合计 8 分。为什么不能装三个 A 拿 9 分？',
+        'Choose A and C. Their weights add to 6 and their values to 8. Why not take three copies of A for 9?','end','best'],
+      ['退到处理 A 时。容量从大往小走，到 4 时，右边两格已经写过，左边的 2 号格还是旧值 0。',
+        'Rewind to A. Work down from large capacities. At 4 the two cells to the right have been written, but cell 2 on the left still holds zero.','readA','from'],
+      ['所以试装 A 得到 0 加 3。处理完 A，容量 6 虽然能塞下三件，这张表也只给它记 3 分。',
+        'Taking A adds 3 to zero. After the A pass, capacity 6 still holds only 3 points, even though three copies would fit.','afterA','best'],
+      ['处理 C 时，容量 6 去读旧的 2 号格，里面已经有 A 的 3 分。加 C 的 5 分得 8，比不装 C 的 7 分高。',
+        'For C at capacity 6, the old cell 2 holds A, worth 3. Add 5 for C to get 8. Skipping C would keep 7.','readC','trial'],
+      ['现在允许重复取，改成从小到大。再看 A 的容量 4，来源格 2 已在本轮写入 3 分，加一次 A 就成了 6 分。',
+        'Allow unlimited copies and go upward. For A at capacity 4, cell 2 already holds 3 from this pass. Add A again for 6.','readA','trial',{repeat:1}],
+      ['到容量 6，还能接着读容量 4 的 6 分，于是装了三个 A，得到 9 分。改变更新顺序就改变了能否重复取用。',
+        'At capacity 6 we can use the 6 points at capacity 4. Three copies of A give 9. The loop direction decides whether reuse is possible.','end','picked'],
+      ['点容量 1。最轻的 A 也放不下，这时留下空背包就是最优方案。',
+        'Set capacity to 1. Even A is too heavy, so the empty bag is optimal.','end','best',{capacity:1}],
     ],
   },
 }

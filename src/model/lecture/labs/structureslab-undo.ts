@@ -104,5 +104,5 @@ export const ufundo=lab({
   assume:['按大小合并，同大时右根接左根。只读查找，不做路径压缩。每次成功合并记录子根、父根和父根旧大小。回滚按后进先出恢复这两处。','Union by size, right root under left on ties. Read-only find without path compression. A successful union records the child root, parent root and old parent size. Undo restores parent and size in reverse order.'],
   forecast:{at:'second',direct:true,label:'第二次尝试后的栈高',en:'Stack height after attempt 2',unit:'',
     scale:()=>({min:0,max:3,start:0,step:1}),read:(p,t)=>undoFilm.at(p,t).now.stack.length,explain:undoFilm.clock.note},
-  source:'VisuAlgo · Union-Find Disjoint Sets, ``2–3 · USACO Guide, Offline Deletion, DSU With Rollback',
+  source:'VisuAlgo · Union-Find Disjoint Sets · USACO Guide, Offline Deletion, DSU With Rollback',
 })

@@ -82,8 +82,13 @@ export function trieSteps(p:Params){
     }
     for(const next of children(v))count(next)
   }
-  if(nodes.has(prefix))count(prefix)
-  if(nodes.has(prefix))path=prefix
+  if(nodes.has(prefix)){
+    count(prefix)
+    path=prefix
+  }else{
+    take('count',literal('n = 0'),[`没有到达 ${prefix} 的路径，能数到的词尾为 0 个。`,
+      `No path reaches ${prefix}, so there are zero word ends to count.`])
+  }
   const listed=found.join('、'),enList=found.join(', ')
   take('finish',[`${exact?'有':'无'} / ${found.length} 个`,`${exact?'Yes':'No'} / ${found.length}`],
     [`${prefix} ${exact?'有':'没有'}词尾。${found.length?`以它开头的 ${found.length} 个词是 ${listed}。`:'也没有以它开头的单词。'}`,
@@ -110,5 +115,5 @@ export const trieword=lab({
   assume:['字典树只存互异大写单词。删除时仅剪掉既无孩子、又非词尾的节点，根始终保留。查不到节点时完整词为否，计数为 0。计数包含前缀本身。','A set of distinct uppercase words. Prune only childless nodes without an end marker. Keep the root. A missing node gives false and zero. A prefix that is itself a word also counts.'],
   forecast:{at:'end',direct:true,label:'仍有这个前缀的词数',en:'Words with this prefix',unit:'',
     scale:()=>({min:0,max:5,start:0,step:1}),read:(p,t)=>trieFilm.at(p,t).now.found.length,explain:trieFilm.clock.note},
-  source:'Sedgewick and Wayne · Algorithms, 4th ed. `5.2 · TrieST, delete and keysWithPrefix',
+  source:'Sedgewick and Wayne · Algorithms, 4th ed. §5.2 · TrieST, delete and keysWithPrefix',
 })
