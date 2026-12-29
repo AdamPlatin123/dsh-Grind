@@ -20,6 +20,13 @@ it('几层里的都找到，第 2 章在第 10 章前面；临时文件和系统
   expect(docs.map(({ name }) => name)).toEqual(['第2章.pdf', '第10章.pdf', '答案.docx'])
   expect([photos, skipped]).toEqual([[], 2])
 })
+it('一章一个 Markdown 的都收；和 PDF 放在一起的 txt 是说明，不收；全是 txt 的才收', () => {
+  const names = (paths: string[]) => { const { docs, skipped } = sortFolder(paths.map(at)); return [docs.map(({ name }) => name), skipped] }
+  expect(names(['Vue/02-组件.md', 'Vue/01-核心.md', 'Vue/图/a.png', 'Vue/node_modules/x/README.md'])).toEqual([['01-核心.md', '02-组件.md'], 0])
+  expect(names(['书/1.pdf', '书/说明.txt'])).toEqual([['1.pdf'], 1])
+  expect(names(['讲义/第1课.txt', '讲义/第2课.txt', '讲义/a.ppsx'])).toEqual([['a.ppsx'], 2])
+  expect(names(['讲义/第2课.txt', '讲义/第1课.txt'])).toEqual([['第1课.txt', '第2课.txt'], 0])
+})
 it('重名的写上文件夹；全是照片的文件夹拼成一份', () => {
   const { docs, photos } = sortFolder(['书/上/1.pdf', '书/下/1.pdf', '书/卷子/2.jpg', '书/卷子/1.jpg'].map(at))
   expect(docs.map(({ name }) => name)).toEqual(['上 1.pdf', '下 1.pdf'])
@@ -129,4 +136,4 @@ it('还没挑完就不算准备好：这时不能开课，免得挑的几份悄�
   dismissFolder()
   expect(trayState(traysNow())).toBe('none')
 })
-it('空文件夹说清楚', () => { addFolder([at('书/a.txt')]); expect(traysNow().folder).toEqual({ added: 0, left: 0, skipped: 1 }) })
+it('空文件夹说清楚', () => { addFolder([at('书/a.xyz')]); expect(traysNow().folder).toEqual({ added: 0, left: 0, skipped: 1 }) })

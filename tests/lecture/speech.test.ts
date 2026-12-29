@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cloudVoice } from '../../src/client/lecture/cloud-voice.js'
 import type { Voice } from '../../src/client/lecture/voice.js'
-import { createVoiceHandler, fixLength, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
+import { apiKey, createVoiceHandler, fixLength, hostKeys, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
 
 /** 长度写着占位数字的 WAV，和一边合成一边返回时一样。 */
 function wav(samples = 200): Buffer {
@@ -20,6 +20,30 @@ async function speech(send: typeof fetch, key: string | null = SECRET) {
   const dir = await mkdtemp(join(tmpdir(), 'dt2-voice-'))
   return { dir, it: new Speech({ ready: async () => key !== null, key: async () => key ?? undefined }, send, dir, 0) }
 }
+
+describe('用谁的账号', () => {
+  /** 宿主：填没填 API Key，登没登录账号。 */
+  const host = (key: string | undefined, token: string | undefined) => ({
+    get: (name: string) => name === 'credentials' ? { describe: async () => ({ configured: key !== undefined }), resolve: async () => (key === undefined ? undefined : { value: key }) }
+      : name === 'deepseekAccount' ? { resolveToken: async () => token } : undefined,
+  }) as unknown as Parameters<typeof apiKey>[0]
+  it('配音只认 API Key，只登录了账号的不算能用，也不拿令牌去试', async () => {
+    const signedIn = apiKey(host(undefined, 'account-token'))
+    expect([await signedIn.ready(), await signedIn.key()]).toEqual([false, undefined])
+    const send = vi.fn<typeof fetch>(async () => reply(200))
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-voice-'))
+    await expect(new Speech(signedIn, send, dir, 0).speak('你好', 'stella')).rejects.toMatchObject({ code: 'no-account' })
+    expect(send).not.toHaveBeenCalled()
+    const filled = apiKey(host(SECRET, 'account-token'))
+    expect([await filled.ready(), await filled.key()]).toEqual([true, SECRET])
+  })
+  it('语音识别照旧：没填 API Key 的，用登录的账号', async () => {
+    const signedIn = hostKeys(host(undefined, 'account-token'))
+    expect([await signedIn.ready(), await signedIn.key()]).toEqual([true, 'account-token'])
+    expect(await hostKeys(host(SECRET, 'account-token')).key()).toBe(SECRET)
+    expect(await hostKeys(host(undefined, undefined)).ready()).toBe(false)
+  })
+})
 
 describe('宿主端合成', () => {
   it('发给 DeepSeek，长度改成真的；同一句不合成第二遍', async () => {

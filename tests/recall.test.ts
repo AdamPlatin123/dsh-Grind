@@ -78,6 +78,29 @@ describe('从小测到回顾', () => {
     expect(text).toContain('Last lesson heard: l1 "极限", 4 days ago')
   })
 
+  it('重讲旧课时，跨节错题的薄弱提示跟着最近一次回顾变化', async () => {
+    goTo(DAY)
+    const it = await planned()
+    await heard(it, 'l1')
+    await heard(it, 'l2')
+    const paper = quiz('l2')
+    await it.use(it.a, 'course_quiz', { ...paper, questions: paper.questions.map((q, i) => i === 1 ? { ...q, of: 'l1', point: 1 } : q) })
+    const { view } = await it.post('/lesson', { lessonId: 'l2' })
+    const items = view.lessons[1]!.quiz!.items
+    for (const [index, answer] of ['2', '5'].entries()) {
+      await it.post('/quiz/answer', { lessonId: 'l2', no: 1, index, choice: items[index]!.options.indexOf(answer) })
+    }
+    expect((await it.post('/lesson/again', { lessonId: 'l1' })).view.lessons[0]!.again?.no).toBe(2)
+    const weak = async () => /^- l1 .*weak points: "要点"/m.test((await it.sees(it.a)).text)
+    expect(await weak()).toBe(true)
+    for (const [day, answer, correct] of [['2026-12-25', '4', true], ['2026-12-28', '5', false], ['2026-12-29', '4', true]] as const) {
+      goTo(day)
+      const card = (await look(it)).cards.find(one => one.question === items[1]!.question)!
+      expect(await reply(it, card.id, card.options.indexOf(answer))).toMatchObject({ status: 200, correct })
+      expect(await weak()).toBe(!correct)
+    }
+  })
+
   it('答完当场给对错和原因，同一题当天不能再答；记录重启以后还在', async () => {
     const it = await tested()
     goTo('2026-12-27')

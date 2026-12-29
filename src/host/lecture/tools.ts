@@ -227,7 +227,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
         const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
-        // 举手问的答完了：下一步起换回这门课原来的推理等级
+        // 答完了：下一步起换回这门课原来的推理等级
         efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
         const advice = !calm && [bare, steps === args.steps ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
@@ -271,7 +271,11 @@ export function createRegistry(
   const find = pictures && createPictureTool(pictures, linked)
   /** 这个会话正开着的那块白板。一门课里还没打开哪一节，就没有。 */
   const boardOf = (id: string): string | undefined => { if (course?.has(id) !== true) return id; try { return course.keyOf(id, undefined) } catch { return undefined } }
-  const listen = createListenTool(store, linked, boardOf, (id) => (course?.has(id) === true ? course.hint(id) : nextHint(store.need(id))))
+  const listen = createListenTool(store, linked, boardOf, (id) => {
+    // 听完了：下一步起换回这门课原来的推理等级
+    efforts?.settle(id)
+    return course?.has(id) === true ? course.hint(id) : nextHint(store.need(id))
+  })
   /** 学习者刚讲完、等着导师听的时候，才给听讲的工具。 */
   const telling = (scope: ScopeKey): boolean => { const board = boardOf(lectures.get(scope) ?? ''); const view = board === undefined ? undefined : store.view(board); return view !== undefined && openRetell(view.lecture) !== undefined }
   // 学习者把网上找图关掉了，导师就看不到找图的工具

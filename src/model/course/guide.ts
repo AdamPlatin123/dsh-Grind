@@ -231,7 +231,8 @@ function bookLine(book: CourseBook): string {
   const { article, source } = book
   const web = `(a website, ${source?.url ?? ''}, ${source?.from ?? 1} ${source?.from === 1 ? 'page' : 'pages'} in ${book.pages} parts; a part counts as one sheet)`
   if (book.kind === 'web') return `- ${book.id} ${JSON.stringify(book.name)} ${web}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
-  return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${article ? 'a research paper' : book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+  const size = book.kind === 'text' ? `${article ? 'a research paper as a text file' : 'a text file'}, ${book.pages} parts; a part counts as one sheet` : `${article ? 'a research paper' : book.kind}, ${book.pages} sheets`
+  return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${size}). ${book.kind === 'text' ? 'Say the part number' : book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
 }
 
 /** 论文上程序找好了的图、表、公式，编号能直接拿来剪。公式读出来是散的，只说在哪一张。`brief`：上课时每讲一段都要读一遍，图注写短些。 */
@@ -268,8 +269,15 @@ const wrongIn = ({ id, quiz }: LessonView, settled: Settled): QuizItem[] =>
 const wrongLine = ({ question, options, chosen, right }: QuizItem): string =>
   `${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])}; right: ${JSON.stringify(options[right ?? 0])})`
 
+/** 本轮错题可能出在别的课、别的卷子上。按出题时的节、卷、题号查回顾，白板上的错另算。 */
+function stillWeak(mark: PointView | undefined, settled: Settled): boolean {
+  if (!mark?.missed) return false
+  const { slips = [], recent = slips.length } = mark
+  return !slips.length || slips.slice(slips.length - recent).some(({ in: lesson, quiz }) => !quiz || !settled(lesson, quiz.no, quiz.index))
+}
+
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
-function lessonLine(lesson: LessonView, startOn: string | undefined, open: readonly QuizItem[], far = false, names = '', apart = false): string {
+function lessonLine(lesson: LessonView, startOn: string | undefined, open: readonly QuizItem[], settled: Settled, far = false, names = '', apart = false): string {
   const { id, kind, title, en, ask, goal, points, minutes, day, quiz, pauses } = lesson
   const from = `${lesson.pages ? `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}` : ''}${lesson.exam?.length ? `; topics ${lesson.exam.join(', ')}` : ''}${walkMark(lesson)}`
   const state = (lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started') + (isAgain(lesson) ? ', being taught again now' : '')
@@ -277,7 +285,7 @@ function lessonLine(lesson: LessonView, startOn: string | undefined, open: reado
   // 正在备课时，错题另外收在一处，这里就不再写一遍
   const missed = apart ? [] : open.filter(item => item.chosen !== null).map(wrongLine)
   const result = quiz && quiz.answered > 0 ? `; quiz: ${quiz.correct} of ${quiz.answered} answered correctly${since > 0 ? `, ${since} more right when asked again later` : ''}${missed.length ? `, missed ${missed.join('; ')}` : ''}` : ''
-  const weak = lesson.points.filter((_, i) => lesson.marks[i]?.missed && !(quiz?.items.some(({ point }) => point === i + 1) && !open.some(({ point }) => point === i + 1)))
+  const weak = lesson.points.filter((_, i) => stillWeak(lesson.marks[i], settled))
   const lost = lesson.points.filter((_, i) => lesson.marks[i]?.unfound)
   const content = lesson.started ? `${names ? `; taught: ${names}` : ''}${weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : ''}${lost.length ? `; no part covers: ${lost.map((point) => JSON.stringify(point)).join(', ')}` : ''}` : far ? (points.length ? `; points: ${points.map((point) => JSON.stringify(pointParts(point).term ?? point)).join(', ')}` : '')
     : `${ask ? `; question: ${JSON.stringify(ask)}` : ''}${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
@@ -351,7 +359,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.kind === 'paper' ? readerLines(course) : phase === 'learning' || phase === 'finished' ? [] : gaugeLines(course)),
     ...(phase === 'planning' && examDay(course) ? ['Exam on day ' + examDay(course) + ' if starting today. Finish in time.' + (isNewcomer(course) && !isSprint(course) ? ' Start on day 1 with one prerequisite, a worked example and an independent question before any test.' : '')] : []),
     ...(phase === 'draft' && view.schedule && timingNote(view.schedule) ? [timingNote(view.schedule)] : []),
-    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, misses.get(lesson.id)!, u >= farFrom, namesOf(lesson.id), next !== undefined))])] : []),
+    ...(course.plan ? [`Route (rev ${course.plan.rev}, last changed by ${course.plan.by}): ${course.plan.note}`, ...units.flatMap(({ name, lessons: list }, u) => [...(name ? [`Unit ${JSON.stringify(name)}${u === farFrom ? ' (from here on, only names)' : ''}:`] : []), ...list.map((lesson) => lessonLine(lesson, course.startOn, misses.get(lesson.id)!, settled, u >= farFrom, namesOf(lesson.id), next !== undefined))])] : []),
   ]
   // 听完就有上课日期，不用等交了小测才接得上。
   const last = studied.findLast(({ on }) => on !== undefined)

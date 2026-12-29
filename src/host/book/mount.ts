@@ -10,7 +10,7 @@ import type { Element } from '../../model/lecture/check.js'
 import type { Step } from '../../model/lecture/types.js'
 import { questionName, questionOf } from '../../model/book/exam.js'
 import type { CourseExam, Cut } from '../../model/book/exam.js'
-import { mergeSpans, pageName, shortName, within } from '../../model/book/types.js'
+import { mergeSpans, onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
 import type { CourseStore } from '../course/store.js'
 import { linesOn } from './exam.js'
@@ -72,7 +72,7 @@ export async function pagesFor({ books, onTable }: BookSide, sessionId: string, 
   return (id, no, area) => {
     const book = own.find((one) => one.id === id)
     if (!book) return `no material "${id}"; available: ${own.map((one) => one.id).join(', ')}`
-    if (book.kind === 'web') return `"${id}" is a website and has no page to show; write or draw what you need instead`
+    if (onlyWords(book.kind)) return `"${id}" is ${book.kind === 'web' ? 'a website' : 'a text file'} and has no page to show; write or draw what you need instead`
     if (!within(book.picks, no)) return `sheet ${no} of "${id}" is not among the pages the learner chose`
     if (area && !hasLooked(sessionId, id, no)) return `"area" only works on a sheet whose picture you have seen. Call book_read with "look": true for sheet ${no} first; if you cannot see pictures, leave "area" out and copy words from the sheet instead`
     return ready.get(`${id}:${no}`) ?? `sheet ${no} of "${id}" cannot be opened any more; draw instead`
@@ -96,7 +96,7 @@ async function clipped(books: Books, own: readonly CourseBook[], { book: id, par
   const listed = own.map((one) => one.id).join(', ')
   const book = id === undefined ? (articles.length === 1 ? articles[0] : own.length === 1 ? own[0] : undefined) : own.find((one) => one.id === id)
   if (!book) return id === undefined ? `say which material with "book"; available: ${listed || 'none'}` : `no material "${id}"; available: ${listed || 'none'}`
-  if (book.kind === 'web') return `"${book.id}" is a website and nothing can be cut out of it; write or draw what you need instead`
+  if (onlyWords(book.kind)) return `"${book.id}" is ${book.kind === 'web' ? 'a website' : 'a text file'} and nothing can be cut out of it; write or draw what you need instead`
   const zh = locale === 'zh'
   const whose = articles.length > 1 || !book.article ? (zh ? `《${shortName(book.article?.title ?? book.name)}》` : `${shortName(book.article?.title ?? book.name)}, `) : ''
   let cuts: Cut[]

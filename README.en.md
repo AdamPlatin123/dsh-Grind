@@ -48,7 +48,7 @@ It counts what has been asked before. It doesn't predict the next exam.
 
 ### Your own textbook
 
-PDF, Word, PowerPoint and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too.
+PDF, Word, PowerPoint, Markdown, plain text and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too. Markdown and text files have no pages to show, so the tutor writes the line or formula it needs on the board.
 
 If you don't have a book, choose "Find me a book" when a course starts. It picks a few from a list of 155 (60 of them in Chinese) to suit your level and time, and says which chapter to start with, what you should know first and where to get it. You download the file yourself and drop it in.
 
@@ -141,7 +141,7 @@ To quit completely:
 
 **Does it cost anything?**
 
-The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. To keep courses on a different one, choose it under “Model” at the top right of the home page; new courses will use it. The default voice is the one built into your computer, which is free.
+The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. To keep courses on a different one, choose it under “Model” at the top right of the home page; new courses will use it. You can then set two reasoning efforts: one for planning and preparing lessons, one for replies. The default voice is the one built into your computer, which is free.
 
 You choose whether to use each paid option.
 

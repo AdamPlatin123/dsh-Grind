@@ -208,7 +208,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const takePen = (): void => { player.interrupt(); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   /** 选中了几个字点「问这段」：和圈好了一样，等着写问题。 */
   const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
-  const efforts = useEfforts(api, view.phase === 'interrupted' && question === 'typing')
+  const efforts = useEfforts(api, view.active >= 0 && !still && !sample, (view.phase === 'interrupted' && question === 'typing') || (view.phase === 'part-end' && !still && !sample))
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
   const canAsk = ask !== null && view.active >= 0

@@ -3,6 +3,9 @@
  *
  * 做法是给每片玻璃按它自己的大小画一张「往哪偏、偏多少」的图，交给浏览器的滤镜。只有 Chromium（DSH 桌面版就是）认这种滤镜，
  * 别的浏览器照样是磨砂的，只是边上不折。大小没变不重画；一样大的共用一张。
+ *
+ * 同一处还放两条「压亮暗」的曲线：深色下只压亮的地方，暗的原样透过来；浅色反过来。壁纸是亮是暗，字都看得清，
+ * 就不用盖一层很实的底了。认这种滤镜的页面标上 `data-dt2-clear`，`glass-styles.ts` 照它换成更透的一套。
  */
 const NS = 'http://www.w3.org/2000/svg'
 /** 折弯的那一圈有多宽、最多偏多少（像素）。 */
@@ -10,6 +13,12 @@ const EDGE = 36
 const BEND = 110
 /** 图缩小着画，放大以后看不出来，算得快。 */
 const COARSE = 2
+
+/** 从最暗到最亮，每隔一成各变成多亮。深色：再亮的画也不超过 0.36；浅色：再暗的画也不低于 0.67。 */
+export const TONES = {
+  dark: [0.05, 0.15, 0.215, 0.253, 0.275, 0.293, 0.308, 0.322, 0.335, 0.348, 0.36],
+  light: [0.67, 0.69, 0.712, 0.735, 0.76, 0.788, 0.818, 0.852, 0.892, 0.942, 1],
+} as const
 
 const able = (): boolean => /Chrome\//.test(navigator.userAgent) && typeof ResizeObserver === 'function' && CSS.supports('backdrop-filter', 'url(#a) blur(1px)')
 
@@ -46,7 +55,10 @@ export function bendEdges(page: HTMLElement, sheets: string): () => void {
   const store = document.createElementNS(NS, 'svg')
   store.setAttribute('aria-hidden', 'true')
   Object.assign(store.style, { position: 'absolute', width: '0', height: '0' })
+  const tones = Object.entries(TONES).map(([name, table]) => `<filter id="dt2-tone-${name}" color-interpolation-filters="sRGB"><feComponentTransfer>${['R', 'G', 'B'].map((one) => `<feFunc${one} type="table" tableValues="${table.join(' ')}"/>`).join('')}</feComponentTransfer></filter>`).join('')
+  store.innerHTML = tones
   page.append(store)
+  page.toggleAttribute('data-dt2-clear', true)
   const made = new Map<string, string>()
   const seen = new Set<Element>()
   const fit = (sheet: HTMLElement): void => {
@@ -58,7 +70,7 @@ export function bendEdges(page: HTMLElement, sheets: string): () => void {
       const map = drawMap(w, h, r)
       if (!map) return
       // 拖窗口会留下一串用过的大小
-      if (made.size > 40) { made.clear(); store.replaceChildren() }
+      if (made.size > 40) { made.clear(); store.innerHTML = tones }
       const id = `dt2-lens-${key}`
       store.insertAdjacentHTML('beforeend', `<filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${map}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${BEND}" xChannelSelector="R" yChannelSelector="G"/></filter>`)
       made.set(key, `url(#${id})`)
@@ -82,6 +94,7 @@ export function bendEdges(page: HTMLElement, sheets: string): () => void {
   return () => {
     added.disconnect(); sizes.disconnect(); clearTimeout(timer)
     for (const sheet of seen) (sheet as HTMLElement).style.removeProperty('--dt2-lens')
+    page.removeAttribute('data-dt2-clear')
     store.remove()
   }
 }

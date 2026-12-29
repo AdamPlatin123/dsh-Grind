@@ -3,24 +3,26 @@
  *
  * - 有的教材一章一个文件，散在几层文件夹里，所以里面的文件夹也看。按名字里的数排，第 2 章在第 10 章前面。
  * - 全是照片的文件夹，照片拼成一份，用文件夹的名字。旁边放着 PDF、Word 的，照片多半是封面和插图，不收。
+ * - 旁边放着 PDF、Word 的 txt 多半是说明，也不收；全是 txt 的才收。Markdown 都收。
  */
+import { isMarkdown, isPaged, isPicture, isText } from '../../model/book/formats.js'
+
 export interface Found { readonly file: File; /** 在文件夹里的位置，像 `教材/第一章/1.pdf`。 */ readonly path: string }
 export interface Sorted { readonly docs: readonly { readonly file: File; readonly name: string }[]; readonly photos: readonly { readonly name: string; readonly files: readonly File[] }[]; /** 认不得的、没收的有几个。 */ readonly skipped: number }
 
 /** 选错了、把整块硬盘拖进来，也不会一直找下去。 */
 const MOST = 3000
 const DEEP = 8
-const isDoc = (path: string): boolean => /\.(pdf|docx?|pptx?)$/i.test(path)
-const isPicture = (path: string): boolean => /\.(jpe?g|png|heic|heif|webp)$/i.test(path)
-/** 系统自己放的、Word 打开时留下的临时文件，不算学习者的。 */
-const isJunk = (path: string): boolean => path.split('/').some((part) => /^(\.|~\$|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i.test(part))
+const isDoc = (path: string): boolean => isPaged(path) || isMarkdown(path)
+/** 系统自己放的、Word 打开时留下的临时文件，还有写代码的项目里装的别人的东西，不算学习者的。 */
+const isJunk = (path: string): boolean => path.split('/').some((part) => /^(\.|~\$|__MACOSX$|node_modules$|Thumbs\.db$|desktop\.ini$)/i.test(part))
 const partsOf = (path: string): string[] => path.split('/')
 
 export function sortFolder(found: readonly Found[]): Sorted {
   const own = found.filter(({ path }) => !isJunk(path)).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
-  const docs = own.filter(({ path }) => isDoc(path))
   const placeOf = (path: string): string => partsOf(path).slice(0, -1).join('/')
-  const withDocs = new Set(docs.map(({ path }) => placeOf(path)))
+  const withDocs = new Set(own.filter(({ path }) => isDoc(path)).map(({ path }) => placeOf(path)))
+  const docs = own.filter(({ path }) => isDoc(path) || (isText(path) && !withDocs.has(placeOf(path))))
   const albums = new Map<string, File[]>()
   for (const { file, path } of own) if (isPicture(path) && !withDocs.has(placeOf(path))) albums.set(placeOf(path), [...albums.get(placeOf(path)) ?? [], file])
   const photos = [...albums].map(([place, files]) => ({ name: partsOf(place).at(-1) ?? '', files }))

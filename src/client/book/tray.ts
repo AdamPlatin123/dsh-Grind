@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import { isPaged, isPicture } from '../../model/book/formats.js'
 import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
 import { countPages, MAX_BOOKS, SCANNED, shortName, unreadYet } from '../../model/book/types.js'
 import type { DraftBook as Draft } from '../../model/book/textbook.js'
@@ -233,8 +234,7 @@ const send = (path: string, body: Blob): Promise<{ book: Book }> => {
 }
 /** 只收一份文件，不摆上桌：别人发来的课缺这本书。 */
 export const putBook = async (file: File): Promise<Book> => (await send(`/add?name=${encodeURIComponent(file.name)}`, file)).book
-export const ACCEPT_BOOKS = '.pdf,.doc,.docx,.ppt,.pptx'
-const isPhoto = ({ name, type }: File): boolean => /\.(jpe?g|png|heic|heif|webp)$/i.test(name) || type.startsWith('image/')
+const isPhoto = ({ name, type }: File): boolean => isPicture(name) || type.startsWith('image/')
 /** 照片按名字里的数排：手机拍的是接着编的。 */
 const inOrder = (photos: readonly File[]): File[] => [...photos].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 const sendPhotos = (photos: readonly File[], name: string) => async (): Promise<Found> => {
@@ -310,7 +310,7 @@ export async function morePhotos(key: number, files: readonly File[], photoName:
 /** 学习者在 DSH 里正看着这个文件。 */
 export const addPath = (path: string, name: string): Promise<boolean> =>
   read(name, () => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }), patience: PATIENCE }, 'book'))
-export const readable = (name: string): boolean => /\.(pdf|docx?|pptx?)$/i.test(name)
+export const readable = isPaged
 /** 以前放过的。还有页没认的，可能正认着，去问一声。 */
 export const takeKept = (book: Book): void => { void read(book.name, () => (book.index || book.scan?.todo.length ? request<Found>(`/one?id=${book.id}`, undefined, 'book') : Promise.resolve({ book }))) }
 

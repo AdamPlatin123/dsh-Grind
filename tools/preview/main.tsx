@@ -29,12 +29,12 @@ root.dataset.theme = dark ? 'dark' : 'light'
 if (dark) document.body.dataset.dsDarkTheme = 'dark'
 document.head.insertAdjacentHTML('beforeend', `<style>${hostTheme}</style><style>body{background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family)}</style>`)
 if (query.has('still')) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }</style>')
-// `wall=图片名`：照 dsh-wallpaper 的做法铺一张壁纸（底色变量改成透明，画垫在最后面）。图片放 WALLS 那个文件夹；写颜色名就是纯色
+// `wall=图片名`：照 dsh-wallpaper 的做法铺一张壁纸（底色变量改成透明，画垫在最后面）。图片放 WALLS 那个文件夹；写颜色名就是纯色。`dim=0.4` 是壁纸插件自己再盖一层暗的
 const wall = query.get('wall')
 if (wall) {
   document.body.style.setProperty('--dsw-alias-bg-base', 'transparent')
   document.body.style.setProperty('--dsw-specific-sidebar-fill', 'transparent')
-  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:-1;background:${/\./.test(wall) ? `url(/walls/${encodeURIComponent(wall)}) center/cover` : wall}"></div>`)
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:-1;background:${/\./.test(wall) ? `url(/walls/${encodeURIComponent(wall)}) center/cover` : wall}"></div><div style="position:fixed;inset:0;z-index:-1;background:rgba(0,0,0,${Number(query.get('dim')) || 0})"></div>`)
 }
 if (query.has('glass')) localStorage.setItem('dsh-diagnostic-tutor:glass', query.get('glass') ? 'solid' : 'glass')
 else localStorage.removeItem('dsh-diagnostic-tutor:glass')
@@ -95,6 +95,7 @@ window.fetch = async (input, init) => {
   else if (path.startsWith('course/')) { course?.call(path.slice(6), body); reply = { view: course?.view() ?? null, tutorRunning: course?.busy() === true || ['planning', 'draft-busy'].includes(kind) || ['course/answers', 'course/quiz'].includes(path) } }
   else if (path === 'study/arrange') { const at = topics.findIndex(({ sessionId }) => sessionId === body.sessionId); topics[at] = { ...topics[at]!, ...body, ...(body.title === null ? { title: topics[at]!.original ?? topics[at]!.title } : {}) } as typeof topics[number]; reply = { topic: topics[at] } }
   else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics.find(({ sessionId }) => sessionId === (body.sessionId ?? url.searchParams.get('sessionId'))) ?? null }
+  else if (path === 'lecture/efforts') reply = { now: 'High', efforts: ['Low', 'High', 'Max'].map((name) => ({ id: name.toLowerCase(), name })) }
   else if (path.startsWith('lecture/') && course) reply = { view: lecture(kind === 'lesson' || kind === 'half' ? 'mid' : 'default'), tutorRunning: false }
   else if (path.startsWith('lecture/')) {
     if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }

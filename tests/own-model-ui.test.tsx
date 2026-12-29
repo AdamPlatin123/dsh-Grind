@@ -70,6 +70,21 @@ it('选一个就存上，再选档位；换模型时档位回到默认；能改�
   expect($('[data-dt2-action="model"]').textContent).toBe('模型：跟着 DSH')
 })
 
+it('排课备课和平时回答分开选，改一项不动另一项；跟着 DSH 时说清要先选模型', async () => {
+  await show()
+  await open()
+  expect($('.dt2-model').textContent).toContain('先在上面单独选一个模型')
+  await choose('model', at('kimi', 'k3'))
+  expect($<HTMLSelectElement>('[data-dt2-input="answer-effort"]').selectedOptions[0]!.textContent).toBe('和排课、备课一样')
+  await choose('effort', 'max')
+  await choose('answer-effort', 'high')
+  expect(posted.at(-1)).toEqual({ provider: 'kimi', model: 'k3', reasoningEffort: 'max', answerEffort: 'high' })
+  await choose('effort', '')
+  expect(posted.at(-1)).toEqual({ provider: 'kimi', model: 'k3', answerEffort: 'high' })
+  await choose('answer-effort', '')
+  expect(posted.at(-1)).toEqual({ provider: 'kimi', model: 'k3' })
+})
+
 it('选过的用不了了，写明是哪一个，让他换', async () => {
   own = { ...K3, provider: 'left' }
   choices = { ...CHOICES, gone: true }

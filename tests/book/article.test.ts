@@ -1,8 +1,11 @@
 /** 读一篇论文：认得出是论文、找得到图表公式；同一篇，不同的人问法一样、教法不一样；剪一块上白板。走真的接口和真的工具。 */
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { COURSE_PREFIX } from '../../src/host/course/http.js'
 import { API_PREFIX as LECTURE_PREFIX } from '../../src/host/lecture/http.js'
+import { PART_ID } from '../../src/model/book/article.js'
 import { between, dissect, sectionsOf } from '../../src/model/book/dissect.js'
 import { READING, readerLines, readerOf } from '../../src/model/course/reading.js'
 import type { Footing, Purpose, Room } from '../../src/model/course/reading.js'
@@ -41,7 +44,20 @@ async function teaching(answers = told('grasp', 'basics', 'days')) {
 const clip = (more: object) => ({ say: '看论文里的这一块。', do: { type: 'clip', id: 'piece', ...more } })
 const teach = (...steps: object[]) => ({ kind: 'lesson', title: '比较这一步', covers: [1], steps, last: true })
 
+/** 第 3 张的表换成一张回归表：系数下面一行是标准误，小数点前没有写 0。 */
+const REGRESSION = ARTICLE.map((one, i) => (i !== 2 ? one : page(
+  ...one.lines.filter(({ y, runs }) => runs[0]![0] > 0.5 || y < 0.455 || y > 0.52),
+  ...[['Income', '.31', '.27'], ['', '(.014)', '(.012)'], ['Age', '.08', '.05']].map((cells, r): PageLine => ({ y: 0.46 + r * 0.02, h: 0.013, runs: cells.flatMap((text, c) => (text ? [[[0.1, 0.3, 0.44][c]!, 0.04, text]] : [])) as PageLine['runs'] })),
+)))
+
 describe('认论文', () => {
+  it('回归表里的标准误「(.012)」不当成公式编号；附录的「(A.1)」照认', () => {
+    const ids = dissect(REGRESSION).parts.map(({ id }) => id)
+    expect(ids.sort()).toEqual(['e1', 'f1', 't1'])
+    const appendix = ARTICLE.map((one, i) => (i !== 1 ? one : page(...one.lines.map((line) => (line.runs[1]?.[2] === '(1)' ? { ...line, runs: [line.runs[0]!, [0.44, 0.04, '(A.1)']] as PageLine['runs'] } : line)))))
+    expect(dissect(appendix).parts.map(({ id }) => id)).toContain('eA1')
+  })
+
   it('题目、章节、图、表、公式都找得到，编号和论文上印的一样', () => {
     const found = dissect(ARTICLE)
     expect(found).toMatchObject({ likely: true, title: TITLE })
@@ -70,6 +86,16 @@ describe('认论文', () => {
     const table = dissect(ARTICLE.map((one, i) => (i === 2 ? tight : one))).parts.find(({ id }) => id === 't1')
     expect(table?.text).toBe('Table 1: Questions answered correctly, in percent. Mean of three runs.')
     expect(table!.cuts[0]!.y + table!.cuts[0]!.h).toBeGreaterThan(0.4236)
+  })
+
+  it('IEEE 的表用罗马数字编号：「TABLE II」是表 2，不是附录 I 的表 1；附录的字母照认', () => {
+    const found = (caption: string) => {
+      const pages = ARTICLE.map((one, i) => (i !== 2 ? one : page(...one.lines.map((line) => (line.runs[0]![2].startsWith('Table 1') ? { ...line, runs: [[0.08, 0.36, caption]] as PageLine['runs'] } : line)))))
+      const part = dissect(pages).parts.find(({ kind }) => kind === 'table')
+      return part && `${part.id} ${part.no}`
+    }
+    expect(['I', 'II', 'III', 'IV', 'V', 'VI', 'IX', 'XI', 'XIV'].map((no) => found(`TABLE ${no}`))).toEqual(['t1 I', 't2 II', 't3 III', 't4 IV', 't5 V', 't6 VI', 't9 IX', 't11 XI', 't14 XIV'])
+    expect(['Table A1: Data', 'Table A.II: Data', 'Table S3: Data', 'Table 2: Data'].map(found)).toEqual(['tA1 A.1', 'tA2 A.II', 'tS3 S.3', 't2 2'])
   })
 
   it('课本和往年卷子不当成论文；学习者说是，就照样拆', () => {
@@ -111,6 +137,36 @@ describe('开课', () => {
     const { text } = await it.sees(c)
     expect(text).toContain('# READING A PAPER')
     expect(text).toContain('# THE LEARNER\'S OWN MATERIAL')
+  })
+})
+
+describe('重启以后', () => {
+  const reopened = async (root: string) => {
+    const it = await boot({ dir: root })
+    await it.agent('a')
+    return (await it.call(`${COURSE_PREFIX}/state?sessionId=a`)).body.view as CourseView | null
+  }
+  const open = async (it: Awaited<ReturnType<typeof boot>>, id: string) => {
+    await it.agent('a')
+    return (await it.call(`${COURSE_PREFIX}/start`, { sessionId: 'a', kind: 'paper', topic: `《${TITLE}》`, locale: 'zh', books: [{ id, picks: [[1, 4]], article: true }] })).status
+  }
+  it('照带回归表的论文开的课还在', async () => {
+    const it = await boot()
+    expect(await open(it, (await seedArticle(it.root, REGRESSION)).id)).toBe(200)
+    await it.stop()
+    expect((await reopened(it.root))?.course.books![0]!.article!.parts.every(({ id }) => PART_ID.test(id))).toBe(true)
+  })
+
+  it('书架上的论文是旧版拆的，已经记了「e.012」：开的课也还在', async () => {
+    const it = await boot()
+    const { id } = await seedArticle(it.root)
+    const file = join(it.root, 'diagnostic-tutor', 'books', id, 'book.json')
+    const book = JSON.parse(await readFile(file, 'utf8')) as { article: { parts: object[] } }
+    book.article.parts.push({ id: 'e.012', kind: 'formula', no: '.012', text: '', cuts: [{ page: 3, x: 0.1, y: 0.4, w: 0.4, h: 0.1 }] })
+    await writeFile(file, JSON.stringify(book))
+    expect(await open(it, id)).toBe(200)
+    await it.stop()
+    expect((await reopened(it.root))?.course.topic).toBe(`《${TITLE}》`)
   })
 })
 
