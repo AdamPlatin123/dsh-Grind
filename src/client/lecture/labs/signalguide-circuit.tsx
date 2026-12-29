@@ -51,15 +51,15 @@ export function Grip({x,y,vertical,c=blue}:XY&{vertical?:boolean;c?:string}){
 
 /** The two signs on the source and load are measurement references. Only
  * the arrows in the external current path change with the actual state. */
-export function SeriesCircuit({on,zh,bias=0,dc=false,drop,rl,edit=false,hide=false,span=1}:{
-  on:boolean;zh:boolean;bias?:number;dc?:boolean;drop?:number;rl?:number;edit?:boolean;hide?:boolean;span?:number
+export function SeriesCircuit({on,zh,bias=0,dc=false,ideal=false,drop,rl,edit=false,hide=false,span=1}:{
+  on:boolean;zh:boolean;bias?:number;dc?:boolean;ideal?:boolean;drop?:number;rl?:number;edit?:boolean;hide?:boolean;span?:number
 }){
   const x=57,k=249,y=100,a=38,b=162,d=151
   const c=on&&!hide?teal:navy,run=on&&!hide
   const load=rl?'R = '+val(rl)+' kΩ':'R'
-  const threshold=drop===undefined?(dc?'D':zh?'理想 D':'Ideal D'):'Vγ = '+volts(drop)
-  const ref=dc?bias:1
-  return <g data-wiring={dc?'diode':'half'} data-current={hide?'hidden':run?'forward':dc&&bias<0?'leakage':'none'}>
+  const threshold=drop===undefined?(dc&&!ideal?'D':zh?'理想 D':'Ideal D'):'Vγ = '+volts(drop)
+  const ref=dc?bias:1,leak=dc&&!ideal&&bias<0
+  return <g data-wiring={dc?'diode':'half'} data-ideal={ideal||undefined} data-current={hide?'hidden':run?'forward':leak?'leakage':'none'}>
     <Wire d={`M${x} ${y-21}V${a}H${k}V${b}H${x}V${y+21}`} tone={c} width={run?3:2.35}/>
     <Txt x={d} y={16} w={147} text={threshold} c={drop!==undefined?warm:navy} size={17} bold id="threshold"/>
     <Diode x={d} y={a} r={15} id="diode" name={zh?'阳极 A 到阴极 K':'Anode A to cathode K'} c={c}/>
@@ -91,7 +91,7 @@ export function SeriesCircuit({on,zh,bias=0,dc=false,drop,rl,edit=false,hide=fal
       <Current x={k} y={56} dx={0} dy={24} c={teal} sign={1}/>
       <Current x={153} y={b} dx={-38} c={teal} sign={1}/>
     </g>}
-    {dc&&bias<0&&<g {...spot('reverse-leakage',zh?'微小的反向漏电流':'Small reverse leakage')}>
+    {leak&&<g {...spot('reverse-leakage',zh?'微小的反向漏电流':'Small reverse leakage')}>
       <Arrow x1={142} y1={b} x2={172} y2={b} width={1.7} color={warm} dashed/>
     </g>}
     {edit&&drop!==undefined&&<>
@@ -119,26 +119,32 @@ function Ohms({x,y,name,n,edit,zh}:XY&{name:'rf'|'rin'|'rg';n:number|undefined;e
 /** Use one actual drawing for the guide and the numeric sweep. The feedback
  * wire always lands at −. Switching to non-inverting moves Vin to + and
  * grounds the OTHER end of the divider. Arrows represent resistor currents. */
-export function AmpCircuit({invert,sign,zh,nums,hidden=false,clipped=false}:{
-  invert:boolean;sign:number;zh:boolean;nums?:AmpLabel;hidden?:boolean;clipped?:boolean
+export function AmpCircuit({invert,sign,zh,nums,hidden=false,clipped=false,follower=false}:{
+  invert:boolean;sign:number;zh:boolean;nums?:AmpLabel;hidden?:boolean;clipped?:boolean;follower?:boolean
 }){
   const input=20,n=129,base=161,tip=239,out=262,end=314
   const y=97,plus=142,mid=(y+plus)/2,loop=38
-  const tone=clipped?warm:teal,dir=hidden?0:invert?sign:-sign
+  const tone=clipped?warm:teal,dir=hidden||follower?0:invert?sign:-sign
   const key=invert?'rin':'rg',source=nums?'Vin = '+volts(nums.vin):'uᵢ'
   const result=hidden?'Vo = ?':nums?'Vo = '+volts(nums.out):'uₒ'
   const edit=!!nums?.edit
-  return <g data-wiring={invert?'inverting':'non-inverting'} data-source={invert?'via-rin-to-minus':'direct-to-plus'}>
+  return <g data-wiring={follower?'follower':invert?'inverting':'non-inverting'} data-source={invert?'via-rin-to-minus':'direct-to-plus'}>
     <path d={`M${base} 74L${tip} ${mid}L${base} 165Z`} fill={sky} stroke={navy} strokeWidth={2.5} strokeLinejoin="round"/>
     <Wire d={`M${base+9} ${y}h14M${base+9} ${plus}h14m-7 -7v14`} width={2.5}/>
-    <g {...spot('feedback',zh?'输出经 Rf 返回反相端':'Output fed back through Rf to −')} data-feedback="minus">
+    <g {...spot('feedback',follower?(zh?'输出直连反相端':'Direct wire to −'):(zh?'输出经 Rf 返回反相端':'Output through Rf to −'))}
+      data-feedback="minus" data-return={follower?'wire':'rf'}>
       <Wire d={`M${n} ${y}V${loop}H${out}V${mid}`} tone={hidden?navy:teal}/>
-      <Ohms x={(n+out)/2} y={loop} name="rf" n={nums?.rf} edit={edit} zh={zh}/>
+      {follower?<Txt x={(n+out)/2} y={loop-15} text={zh?'直接反馈':'Direct feedback'} c={teal} w={175} size={17} bold/>:
+        <Ohms x={(n+out)/2} y={loop} name="rf" n={nums?.rf} edit={edit} zh={zh}/>}
     </g>
-    <Wire d={`M${input} ${y}H${n}`} tone={invert?blue:navy}/>
-    <Wire d={`M${n} ${y}H${base}M${tip} ${mid}H${end}`}/>
-    <Junction x={n} y={y}/><Junction x={out} y={mid}/>
-    <Ohms x={77} y={y} name={key} n={nums?.rin} edit={edit} zh={zh}/>
+    <Wire d={`M${n} ${y}H${base}`} tone={follower?teal:navy}/>
+    <Wire d={`M${tip} ${mid}H${end}`}/>
+    <Junction x={out} y={mid}/>
+    {!follower&&<>
+      <Wire d={`M${input} ${y}H${n}`} tone={invert?blue:navy}/>
+      <Junction x={n} y={y}/>
+      <Ohms x={77} y={y} name={key} n={nums?.rin} edit={edit} zh={zh}/>
+    </>}
     {invert?<g data-plus="ground">
       <Wire d={`M${base} ${plus}H${n}v8`}/><Ground x={n} y={plus+8}/>
       <Pin x={input} y={y} word={source} id="input" r={6} outline/>
@@ -148,10 +154,10 @@ export function AmpCircuit({invert,sign,zh,nums,hidden=false,clipped=false}:{
         <Drag cx={input} cy={y} control="vin" fixed r={22} at="end" value={(_,v)=>nums.vin+(y-v)*nums.range/72}/>
       </>}
     </g>:<g data-plus="source">
-      <Ground x={input} y={y}/>
-      <Wire d={`M${base} ${plus}H93`} tone={blue}/>
-      <Pin x={93} y={plus} word={source} id="input" r={6} outline/>
-      <Txt x={62} y={plus+5} w={40} c={blue} text={source} size={21} bold/>
+      {!follower&&<Ground x={input} y={y}/>}
+      <Wire d={`M${base} ${plus}H${follower?42:93}`} tone={blue}/>
+      <Pin x={follower?42:93} y={plus} word={source} id="input" r={6} outline/>
+      <Txt x={follower?42:62} y={follower?plus-18:plus+5} w={40} c={blue} text={source} size={21} bold/>
     </g>}
     <Pin x={end} y={mid} word={result} id="output" r={6} outline color={hidden?navy:tone}/>
     <Txt x={invert&&nums?264:296} y={nums?150:mid-20} w={nums?119:51} c={hidden?navy:tone} text={result} size={nums?17:21} bold/>
@@ -161,7 +167,7 @@ export function AmpCircuit({invert,sign,zh,nums,hidden=false,clipped=false}:{
       <Current x={out} y={76} dx={0} dy={40} sign={dir} c={teal}/>
     </g>}
     <Txt x={nums?58:invert?62:201} y={nums?165:invert?162:65} w={nums?112:invert?115:105}
-      text={hidden?'V− = ?':nums?'V− = '+volts(nums.minus):invert?(zh?'虚地':'Virtual ground'):'u− = uᵢ'}
+      text={hidden?'V− = ?':nums?'V− = '+volts(nums.minus):invert?(zh?'虚地':'Virtual ground'):follower?'u− = uₒ':'u− = uᵢ'}
       c={clipped?warm:muted} size={16} id="minus"/>
     {!nums&&<path d={invert?'M100 148L116 139V112L126 101':'M151 61L139 65L132 94'}
       stroke={muted} strokeDasharray="4 4" fill="none" strokeWidth={1.3}/>}

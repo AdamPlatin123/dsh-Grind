@@ -44,7 +44,7 @@ export function pushed(q: Sketch, raw: string): SceneAction | undefined {
   const pop = /出栈|弹出|\bpop/i.test(text)
   const rest = text.replace(series, '')
   if (/\d|(?<!\w)[A-Za-z](?!\w)|[甲乙丙丁戊己]|[一两二三四五六七八九十]个|只(?:弹|取|出)|出栈.*入栈|弹出.*压入/.test(rest)) return
-  if (pop && (!/反过来|相反|逆序|顺序|次序|依次出栈|全部(?:弹出|出栈)|pop (?:them |it )?all|pop order|reversed?/i.test(text) || /相同|一样|不变|顺着|正序|same order/i.test(rest))) return
+  if (pop && (!/反过来|相反|逆序|(?:出栈|弹出)(?:的)?(?:顺序|次序)|依次(?:出栈|弹出)|全部(?:弹出|出栈)|pop (?:them |it )?all|pop order|reversed?/i.test(text) || /谁|哪|什么|几个|几次|[一两二三四五六]次|相同|一样|不变|顺着|正序|same order|which|how many/i.test(rest))) return
   return stack(q, values, false, pop)
 }
 
@@ -60,7 +60,7 @@ export function calls(q: Sketch, raw: string): SceneAction | undefined {
     const link = text.slice(prev.index! + prev[0].length, next.index)
     if (!/^\s*[，,、]?\s*(?:然后|接着|再)?\s*(?:到|调用|进入|压入|→|->|calls|to|then)\s*$/i.test(link)) return
     // 一个没有中间调用的范围不能当作完整栈。明确的调用、箭头则可跳步。
-    if (given.length === 2 && /到|\bto\b/.test(link) && Math.abs(Number(prev[2]) - Number(next[2])) !== 1) return
+    if (/到|\bto\b/.test(link) && Math.abs(Number(prev[2]) - Number(next[2])) !== 1) return
   }
   const frames = given.map(m => m[1] + '(' + m[2] + ')')
   if (frames.some(s => s.length > 11) || new Set(frames).size !== frames.length) return

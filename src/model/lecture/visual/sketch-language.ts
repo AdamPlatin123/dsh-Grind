@@ -56,7 +56,7 @@ function syntax(q: Sketch, text: string): DiagramAction | undefined {
 }
 
 function pp(q: Sketch, text: string): Action | undefined {
-  if (!/附着|修饰|挂接|指向|attach|modify|modifies/i.test(text)) return
+  if (!/附着|修饰|挂接|指向|attach|modify|modifies/i.test(text) || /只有一种|只有一个|只能|不可能|并非|唯一正确|only one|cannot modify/i.test(text)) return
   // 提取原句中的观察动作、被看到的人和工具。固定实验只能用于它自己的例句。
   const pattern = /\b(?:I|we|you|she|he|they)\s+((?:saw|see|sees|watched)\s+((?:a|the)\s+(?:man|woman|guide|boy|girl|birdwatcher|sailor|student|teacher)))\s+(with\s+(?:(?:a|the)\s+(?:telescope|spyglass)|(?:the\s+)?binoculars))\b/gi
   const matches = [...text.matchAll(pattern)]

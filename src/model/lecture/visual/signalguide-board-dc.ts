@@ -7,9 +7,11 @@ const quantities=/(?<![\d.a-zA-Z])(\d+(?:\.\d+)?|\.\d+)\s*[-‑]?\s*(kV|mV|[Vv]|
 const source='(?:电压源|电源|电池|battery|(?:voltage |power )?supply|(?:voltage )?source)'
 const before=new RegExp(source+String.raw`\s*(?:的?\s*(?:电压|电动势|输出|voltage))?\s*(?:等于|[=:为是取有]|is|of|at|provides)?\s*$`,'i')
 const after=new RegExp(String.raw`^\s*(?:的\s*)?(?:(?:理想|直流|恒压|ideal|dc)\s*)*`+source,'i')
-const series=/串联|串接|串起来|串在一起|\bseries\b/i
-const parallel=/并联|并接|并起来|并在一起|\bparallel\b/i
-const complex=/混联|串并|并串|短路|断路|开路|电流源|交流|内阻|变阻|(?:电[容感]|二极管|三极管|运放|开关|电表|电[流压]表|灯[泡丝]?|电机|桥式|电桥|接地)|\b(?:mixed|AC|internal resistance|current source|shorted|switch|open circuit|lamp|bulb|LED|capacitor|inductor|[av]meter|ammeter|voltmeter|diode|bridge)\b/i
+const series=/串(?:联|接|入|上|起来|在一起)|[先再后又]串|\bseries\b/i
+const parallel=/并(?:联|接|入|上|起来|在一起)|[先再后又]并(?!且)|\bparallel\b/i
+const complex=/混联|串并|并串|短路|断路|开路|电流源|交流|内阻|变阻|(?:电[容感]|二极管|三极管|运放|开关|电表|电[流压][表计]|检流计|线圈|电位器|灯[泡丝]?|电机|桥式|电桥|接地)|\b(?:mixed|AC|internal resistance|current source|shorted|switch|open circuit|lamp|bulb|LED|capacitor|inductor|[av]meter|ammeter|voltmeter|diode|bridge)\b/i
+// Do not draw a complete-looking circuit by dropping an unspecified branch.
+const partial=/未知|省略|待定|另[有接加]|另外|其余|其他支路|[第另][一二三四五六七八九十]条?支路|[两二三四五六七八九十](?:节|个|只)(?:相同的?)?(?:电池|电源)|\b(?:unspecified|missing|unknown|additional|another|batteries|sources)\b/i
 const resistance=/(?:Ω|欧姆?|ohms?\b)/i
 const voltage=/(?:\d\s*[-‑]?\s*(?:[km]?v(?:olts?)?\b|[千毫]?伏))/i
 const resistorId=/(?<![a-zA-Z])([rR]\d{1,2})(?![\da-zA-Z])/g
@@ -18,8 +20,8 @@ const countOf=(s:string)=>({二:2,两:2,三:3,two:2,three:3} as Record<string,nu
 
 function read(text:string){
   const parallelPath=parallel.test(text)
-  if(parallelPath===series.test(text)||complex.test(text))return
-  if(/[−负±~～×÷⁄/]|[-+]\s*\.?\d|\d\s*[–—]\s*\d|(?:不是|不要|不应|而非|改成|改为|或是|或者|instead of|rather than|either|\bor\b)/i.test(text))return
+  if(parallelPath===series.test(text)||complex.test(text)||partial.test(text))return
+  if(/[−±~～×÷⁄/]|[负+-]\s*\.?\d|\d\s*[–—]\s*\d|(?:不是|不要|不应|而非|改成|改为|或是|或者|instead of|rather than|either|\bor\b)/i.test(text))return
   const loads:{name?:string|undefined;value:number}[]=[]
   let volts:number|undefined
   for(const m of text.matchAll(quantities)){

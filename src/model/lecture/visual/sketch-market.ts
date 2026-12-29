@@ -2,7 +2,7 @@ import type { SceneAction } from '../scene.js'
 import { dot, pointer, scene, segment, tag, type Sketch } from './sketch-common.js'
 
 const market = /供需|供给|供求|需求|供应|\b(?:supply|demand)\b/i
-const other = /[=<>≥≤%％\d]|[+-]\s*[PQ]|增加|减少|增大|减小|[上下左右内外平]移|向[左右]|移动|变[化动]|改变|新旧|新[的均]|先后|冲击|调整|原来|比较|对比|两条(?:供|需)|多个|斜率|弹性|公式|函数|方程|价格为|截距|数值|计算|求出|[求算]均衡|过剩|短缺|剩余|最高限价|控制|管制|税|补贴|垂直|水平|非线性|曲折|特殊|反常|吉芬|炫耀|劳动|劳动力|货币|总需|总供|长期|原油|股票|需求.{0,5}向上|供给.{0,5}向下|通货|政策|限价|配给|交易量|限量|收入|成本|福利|无交点|不相交|反向|双曲线|边际|短期|长期|固定不变|\b(?:shift\w*|move\w*|changes?|slope|elastic\w*|tax\w*|surplus|shortage|subsid\w*|vertical|horizontal|increase\w*|decrease\w*|labor|labour|money|price (?:ceiling|floor)|giffen|equation|calculate|aggregate|costs?|prior|before|after|new|shocks?|marginal|fixed)\b/i
+const other = /[=<>≥≤%％\d]|[+-]\s*[PQ]|增加|减少|增大|减小|[上下左右内外平]移|向[左右]|移动|变[化动]|改变|新旧|新[的均]|先后|冲击|调整|原来|比较|对比|两条(?:供|需)|多个|斜率|弹性|公式|函数|方程|价格为|截距|数值|计算|求出|[求算]均衡|过剩|短缺|剩余|最高限价|控制|管制|税|补贴|垂直|水平|非线性|曲折|特殊|例外|反常|非常规|非典型|罕见|例题|两种情况|倒挂|曲线重合|下降的供给|上升的需求|吉芬|炫耀|劳动|劳动力|货币|总需|总供|原油|股票|需求.{0,5}向上|供给.{0,5}向下|通货|政策|限价|配给|交易量|限量|收入|成本|福利|无交点|不相交|反向|双曲线|边际|短期|长期|固定不变|\b(?:shift\w*|move\w*|changes?|slope|elastic\w*|tax\w*|surplus|shortage|subsid\w*|vertical|horizontal|increase\w*|decrease\w*|labor|labour|money|price (?:ceiling|floor)|giffen|equation|calculate|aggregate|costs?|prior|before|after|new|shocks?|marginal|fixed)\b/i
 
 /** 标准局部市场的定性方向。两条线只表达斜率符号，坐标轴只标数量、价格及相交处的符号。 */
 export function marketScene(q: Sketch): SceneAction | undefined {

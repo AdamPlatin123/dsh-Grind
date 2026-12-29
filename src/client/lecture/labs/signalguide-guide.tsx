@@ -1,4 +1,4 @@
-import {guideTime,principles,qualitative,related} from '../../../model/lecture/labs/signalguide-guide.js'
+import {principles,qualitative,related} from '../../../model/lecture/labs/signalguide-guide.js'
 import {sine} from '../../../model/lecture/labs/signalguide-half.js'
 import {clamp} from '../../../model/lecture/labs/lab-kit.js'
 import {Arrow,blue,Drag,Guide,muted,paper,Pin,poly,spot,teal,warm,type SceneProps} from './paper.js'
@@ -7,6 +7,7 @@ import {Txt} from './p18-ink.js'
 import {Tap} from './step-paper.js'
 import {ACSource,AmpCircuit,Diode,Grip,R,SeriesCircuit} from './signalguide-circuit.js'
 import {Feedback,Polarity} from './signalguide-loop.js'
+import {driveTime,IdealCharacteristic,Transfer} from './signalguide-curves.js'
 import {Scope} from './signalguide-scope.js'
 
 type State=ReturnType<typeof qualitative>
@@ -86,7 +87,7 @@ function Characteristic({a,zh,small,edit}:{a:State;zh:boolean;small:boolean;edit
       <Grip x={x} y={y} c={navy}/>
       <Drag cx={x} cy={y} fixed control="time" value={px=>{
         const value=clamp((px-x0)/(px<x0?neg:span),-1,1)
-        return guideTime(3-3*Math.asin(value)/Math.PI)
+        return driveTime(value)
       }} label={zh?'拖过原点改变偏置':'Drag across the origin to change bias'}/>
     </>}
     <Polarity y={small?389:290} x={small?200:486} zh={zh} kind="bias" sign={a.sign}/>
@@ -96,7 +97,7 @@ function Characteristic({a,zh,small,edit}:{a:State;zh:boolean;small:boolean;edit
 function Heading({a,zh,small}:{a:State;zh:boolean;small:boolean}){
   const k=related[a.mode]!,other=principles[k]![zh?0:1]
   const w=small?400:640
-  const brief=['Diode I–V','Half-wave','Inverting','Negative feedback','Non-inverting','Bridge']
+  const brief=['Diode I–V','Half-wave','Inverting','Negative feedback','Non-inverting','Bridge','Voltage follower','Ideal diode I–V']
   const name=(zh?'定性示意 · ':'Schematic · ')+(small&&!zh?brief[a.mode]:a.name)
   const link=small&&!zh?brief[k]:other
   return <g>
@@ -108,25 +109,29 @@ function Heading({a,zh,small}:{a:State;zh:boolean;small:boolean}){
 }
 export function SignalGuide(props:SceneProps){
   const {zh,t,p}=props,small=!!props.compact
-  const a=qualitative(p.mode!,t,zh),box=layout(props),amp=a.mode===2||a.mode===4
+  const a=qualitative(p.mode!,t,zh),box=layout(props)
+  const follower=a.mode===6,amp=a.mode===2||a.mode===4||follower,bias=a.mode===0||a.mode===7
   const edit=!(props.paired&&!props.trying)
   const kind=amp?(a.mode===2?'inverting':'non-inverting'):a.mode===1?'half':'bridge'
   const rule=a.mode===0?'uD = VA − VK':a.result
-  const info=a.mode===0?a.state:a.mode===1?(a.on?(zh?'导通 · A → K':'On · A → K'):(zh?'截止 · 无电流':'Off · No current')):a.route
-  const caption=amp?(zh?'波形分别归一化 · 看相位':'Normalized · Compare phase'):
+  const info=bias?a.state:a.mode===1?(a.on?(zh?'导通 · A → K':'On · A → K'):(zh?'截止 · 无电流':'Off · No current')):a.route
+  const caption=follower?(zh?'同一刻度 · 同相等幅':'Same scale · Same phase and amplitude'):
+    amp?(zh?'归一化 · 比较相位和斜率方向':'Normalized · Compare phase and slope sign'):
     a.mode===5?(zh?'uᵢ = VA − VB · 理想管':'uᵢ = VA − VB · Ideal diodes'):
     (zh?'纯电阻 · 无滤波':'Resistive load · No filter')
   return <g data-schematic={a.mode}>
     <Heading a={a} zh={zh} small={small}/>
     {a.mode===3?<Feedback small={small} zh={zh} a={a} edit={edit}/>:<>
-      <g transform={`translate(${small?34:2} ${small?28:54})`}>
-        {a.mode===5?<Bridge a={a} zh={zh}/>:amp?<AmpCircuit invert={a.mode===2} sign={a.sign} zh={zh}/>:
-          <SeriesCircuit zh={zh} dc={a.mode===0} bias={a.sign} on={a.on}/>}
+      <g transform={`translate(${small?34:2} ${small?28:amp?38:54})`}>
+        {a.mode===5?<Bridge a={a} zh={zh}/>:amp?<AmpCircuit invert={a.mode===2} follower={follower} sign={a.sign} zh={zh}/>:
+          <SeriesCircuit zh={zh} dc={bias} ideal={a.mode===7} bias={a.sign} on={a.on}/>}
       </g>
-      <Txt x={small?97:168} y={small?216:255} w={small?184:308} text={info} c={a.on||amp?teal:muted} size={18} bold id="route"/>
-      <Txt x={small?296:168} y={small?216:292} w={small?196:310} text={rule} c={navy} size={18} bold id="rule"/>
-      {a.mode===0?<Characteristic a={a} small={small} zh={zh} edit={edit}/>:<>
+      <Txt x={small?97:amp?231:168} y={small?216:amp?239:255} w={small?184:amp?188:308} text={info} c={a.on||amp?teal:muted} size={18} bold id="route"/>
+      <Txt x={small?296:amp?231:168} y={small?216:amp?271:292} w={small?196:amp?194:310} text={rule} c={navy} size={18} bold id="rule"/>
+      {a.mode===7?<IdealCharacteristic a={a} small={small} zh={zh} edit={edit}/>:
+        a.mode===0?<Characteristic a={a} small={small} zh={zh} edit={edit}/>:<>
         <Scope box={box} zh={zh} compact={small} kind={kind} at={a.at} canDrag={edit}/>
+        {amp&&<Transfer a={a} small={small} zh={zh} edit={edit}/>}
         <Txt x={small?200:496} y={small?394:293} text={caption} w={small?363:281} c={muted} size={16}/>
       </>}
     </>}

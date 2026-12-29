@@ -9,13 +9,14 @@ const names:Record<string,Medium>={
   冰:'ice',ice:'ice',冕玻璃:'glass',冕牌玻璃:'glass','crown glass':'glass',钻石:'diamond',金刚石:'diamond',diamond:'diamond',
 }
 const ambiguous=/海水|盐水|糖水|水银|水晶|水蒸气|水雾|水滴|冰水|汽水|污水|水溶液|[冷热温开沸]水|真空|油|树脂|棱镜|透镜|曲面|薄膜|镜面|多层|平行板|穿过|波长|临界角|折射率\s*(?:[=为是取]|约)|偏振|色散|\b(?:salt|sea|hot|cold|sugar|oil|prism|mirror|lens|vacuum|wavelength|polarized|critical angle|instead|either|or)\b/i
+const anotherPath=/(?<!冕|冕牌)玻璃|(?<!crown )\bglass\b|[二两三一]层|再次|依次|只画反射|仅画反射|(?:以|与|相对|从|沿|按)(?:分?界面|液面|表面|水平线)|(?:with|from|relative to) (?:the )?(?:surface|interface)|only (?:the )?reflected/i
 const direction=/^(?:中|里)?[\s,，]*(?:以\s*(?:的)?\s*)?(?:(?:斜|直)?(?:进入|射入|射向|入射到?|射到|传入|传播到|到|至|进)|→|->|(?:at\s+)?(?:into|to))\s*$/i
 const incident=/(?:入射角(?:度)?|入射光(?:线|束)?\s*(?:和|与|跟|对)法线(?:之间)?(?:的)?(?:夹角|成角|成)|(?:an?\s+)?(?:incident|incidence) angle|(?:an?\s+)?angle of incidence)\s*(?:θi?|i)?\s*(?:等于|[=:为是取成]|is|of|equals)?\s*$/i
 const degrees=/(\d+(?:\.\d+)?|\.\d+)\s*(?:°|度|[-‑]?degrees?\b)/gi
 const target=/入射|折射|法线|光路|光线|光束|\b(?:rays?|refraction|refract\w*|incidence|normal)\b/i
 
 function parse(text:string){
-  if(ambiguous.test(text)||/[±~～−负]|[-+]\s*\.?\d|改为|变为|反过来|或者|不是|不要|从下方|从右侧/.test(text))return
+  if(ambiguous.test(text)||anotherPath.test(text)||/[±~～−负]|[-+]\s*\.?\d|改为|变为|反过来|或者|不是|不要|从下方|从右侧/.test(text))return
   const units=[...text.matchAll(degrees)]
   if(units.length!==1)return
   const q=units[0]!,left=text.slice(0,q.index),right=text.slice(q.index+q[0].length)
@@ -33,6 +34,8 @@ function parse(text:string){
   if(found.length!==2)return
   const a=found[0]!,b=found[1]!
   if(!direction.test(path.slice(a.index+a[0].length,b.index)))return
+  // Do not treat a compound such as 氨水 or 干冰 as the pure material.
+  if(/^(水|冰)$/.test(a[0])&&/[^从由为是自向\s,。:，]$/.test(path.slice(0,a.index)))return
   const from=names[a[0].toLowerCase()],to=names[b[0].toLowerCase()]
   if(!from||!to||from===to)return
   return {from,to,angle}

@@ -7,8 +7,8 @@ import {Tap} from './step-paper.js'
 import {Grip} from './signalguide-circuit.js'
 
 type State=ReturnType<typeof qualitative>
-export function Polarity({x,y,zh,kind,sign}:{x:number;y:number;zh:boolean;kind:'bias'|'nudge';sign:number}){
-  const bias=kind==='bias',words=bias?(zh?['正偏','反偏']:['Forward','Reverse']):
+export function Polarity({x,y,zh,kind,sign}:{x:number;y:number;zh:boolean;kind:'bias'|'nudge'|'drive';sign:number}){
+  const bias=kind!=='nudge',words=kind==='drive'?(zh?['正向','反向']:['Forward','Reverse']):bias?(zh?['正偏','反偏']:['Forward','Reverse']):
     (zh?['向上扰动','向下扰动']:['Nudge up','Nudge down'])
   return <g>{words.map((text,j)=>{
     const cx=x+(j?1:-1)*(bias?62:79),on=(j?-1:1)===sign

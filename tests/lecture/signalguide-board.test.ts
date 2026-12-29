@@ -142,3 +142,19 @@ describe('迁移 19 · 与门接非门',()=>{
       expect(picture(line),line).toBeUndefined()
   })
 })
+
+it('省略说法不得悄悄删掉支路、取反、界面约束，旧题不能替换当前问题',()=>{
+  for(const line of [
+    '6 V 电源，3 Ω 和 6 Ω 并联后再串 2 Ω，画图。','画出 6 V 电池，先串 3 Ω、6 Ω，再并 2 Ω。',
+    '画出 6 V 电源，3 Ω 和 6 Ω 并联，第三条支路阻值未知。','6 V 电源，3 Ω 和 6 Ω 串联另接一个电流计。',
+    '把 A 和 B 接到与门，输出再接一个或非门。','把 A 和 B 分别接到两个与门。','画出 A 和 B 先取反再接与门。',
+    '把 a、b、c 接入一个与门。','把 A 和 B 接到与门，输出推动 LED。',
+  ])expect.soft(picture(line),line).toBeUndefined()
+  for(const line of [
+    '入射角 30° 是相对界面量的，光从空气进入水中。','光从氨水进入空气，入射角 30°。',
+    '入射角 30°，光从空气进入水中，后面还有一层玻璃。','入射角 30°，光从空气进入水中，图上只画反射光。',
+  ])expect.soft(picture(line,'geometry'),line).toBeUndefined()
+  expect.soft(picture('折射这个概念的定义是什么？','geometry',[r])).toBeUndefined()
+  expect.soft(picture('这里的电阻两个字怎么写？','wiring',[c])).toBeUndefined()
+  expect.soft(picture('这句话里逻辑电路是什么意思？','wiring',[g])).toBeUndefined()
+})

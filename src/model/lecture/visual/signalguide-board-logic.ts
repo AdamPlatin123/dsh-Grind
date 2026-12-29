@@ -2,7 +2,7 @@ import type {SceneAction,ScenePart} from '../scene.js'
 
 const pair=/(?<![a-zA-Z0-9_])([a-zA-Z])\s*(?:和|与|、|,|&|\band\b)\s*([a-zA-Z])(?![a-zA-Z0-9_])/gi
 const gates=/与非门|与门|非门|\b(?:NAND|AND|NOT)\s+gates?\b|\binverter\b/gi
-const other=/或门|异或|或非|同或|反相输入|触发器|真值表|时序|晶体管|电平|延时|延迟|波形|化简|[=¬!~0-9]|[三四五六七八九]个?输入|(?:不|别)接|互换|改为|\b(?:X?OR|X?NOR|flip.flop|transistor|delay|waveforms?|truth table|instead|don't)\b/i
+const other=/或门|异或|或非|同或|反相输入|反相器|取反|发光|驱动|触发器|[两二三四五六七八九]个(?:与|非)|与非?门.{0,4}(?:接到|接入).{0,5}(?:电阻|灯泡)|真值表|时序|晶体管|电平|延时|延迟|波形|化简|[=¬!~0-9]|[三四五六七八九]个?输入|(?:不|别)接|互换|改为|\b(?:X?OR|X?NOR|flip.flop|transistor|delay|LED|buffer|negate|inverted|waveforms?|truth table|instead|don't)\b/i
 
 // IEC rectangular symbols. The circle touches the actual output terminal.
 // A NAND package has a single symbol, whereas AND followed by NOT has a
@@ -46,7 +46,8 @@ export function gateDrawing(line:string,near:string,id:string,zh:boolean):SceneA
   const inputs=[...text.matchAll(pair)]
   if(inputs.length!==1)return
   const m=inputs[0]!,a=m[1]!,b=m[2]!
-  if(a===b||/(?<![A-Za-z])[A-Z](?![A-Za-z])/.test(text.replace(m[0],'')))return
+  const rest=text.replace(m[0],'').replace(/\ba\s+(?=NOT|NAND|logic|gate)/gi,'')
+  if(a===b||/(?<![A-Za-z])[A-Za-z](?![A-Za-z])/.test(rest))return
   const seq=[...text.matchAll(gates)].map(s=>s[0].toLowerCase().split(/\s/)[0])
   const first=seq[0]
   const and=first==='与门'||first==='and'

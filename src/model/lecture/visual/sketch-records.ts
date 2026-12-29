@@ -67,11 +67,12 @@ export function timeline(q: Sketch): Action | undefined {
   if (/时态|进行时|完成时|past (?:continuous|perfect|progressive)|tense/i.test(q.line)) return tense(q)
   const marks = yearsOnly(q, q.line)
   if (marks) return marks
-  const text = subject(q, dates, /这些年份|这几个年份|这些事件|这几件事|上述事件|刚才的日期|\bthese (?:events|dates)\b/i)
+  const text = subject(q, dates, /这些年份|这几个年份|这些事件|这几件事|上述事件|刚才的日期|\bthese (?:events|dates|years)\b/i)
   if (text) {
     const record = dates.test(q.line) ? text : text.slice(0, -(q.line.length + 1))
     const clauses = [...new Set(record.split(/[。！？\n]/).map(s => s.trim()).filter(Boolean))]
-    const explicit = yearsOnly(q, record) ?? chronological(q, clauses.join('。'))
+    const years = /这些年份|这几个年份|these years/i.test(q.line) && !/事件|发生|event/i.test(q.line)
+    const explicit = years ? yearsOnly(q, record) : chronological(q, clauses.join('。'))
     if (explicit) return explicit
   }
   // 现成档案按史料第一条或指定的日本广播记录开始，不从别的战争、地区或任意年份推断。
@@ -106,11 +107,13 @@ export function distribution(q: Sketch): BarsAction | undefined {
     const part = /^([\p{L}][\p{L}\d ·-]{0,11}?)(?:\s*(?:[:：=]|占|为|有)\s*|\s+)(\d{1,6}(?:\.\d{1,4})?)\s*(%|％|人|票|件|份|次|本|个|人次|kg|km|m|元)?$/u.exec(piece.trim())
     if (!part) return
     const label = part[1]!.trim(), value = Number(part[2])
-    if (items.some(item => item.label === label) || /画|图|分别|比较|例子|至少|约|接近|大于|小于|不足|超过|合计|总共|共计|平均|总计|(?:^|\s)(?:total|at least|about|around)\b/i.test(label)) return
+    if (items.some(item => item.label === label) || /[·-]$|画|图|分别|比较|例子|至少|约|接近|大于|小于|不足|超过|合计|总共|共计|平均|总计|(?:^|\s)(?:total|at least|about|around)\b/i.test(label)) return
     units.add((part[3] ?? '').replace('％', '%'))
     items.push({ label, value })
   }
   if (units.size !== 1 || items.length < 2 || items.length > 8 || items.every(item => !item.value)) return
+  const count = q.line.match(/(?:比较|对比|展示|表示)(?:这|以下)?([两二三四五六七八])(?:个|次|类|项|种|组|班)(?:的)?(?:结果|频数|次数|数据|数量|人数|类别|得票数|销量)?\s*[：:，,]/)?.[1]
+  if (count && '零一二三四五六七八'.indexOf(count.replace('两', '二')) !== items.length) return
   const unit = [...units][0]!
   if (unit === '%' && (items.some(item => item.value > 100) || /构成|占比|(?:占).+占/.test(q.line) && Math.abs(items.reduce((a, b) => a + b.value, 0) - 100) > 1e-8)) return
   if (/^(?:人|票|件|份|次|本|个|人次)$/.test(unit) && items.some(item => !Number.isInteger(item.value))) return

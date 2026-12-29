@@ -19,7 +19,7 @@ const halfName=(zh:boolean,positive:boolean)=>zh?positive?'正半周':'负半周
 export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   const m=useMark(),hide=waitingForMark(m)
   const rectifier=kind==='half'||kind==='bridge'
-  const left=compact?89:404,right=compact?378:617
+  const left=compact?(rectifier?89:168):404,right=compact?378:617
   const y1=compact?(rectifier?261:257):(rectifier?94:96),y2=compact?(rectifier?342:318):(rectifier?226:199)
   const amp=compact?(rectifier?32:25):(rectifier?50:40)
   const axis=axes({...box,left,right,top:y2-amp,bottom:y2},0,6,0,rail)
@@ -31,7 +31,7 @@ export function Scope({box,zh,compact,kind,at,fit:b,rail=1,canDrag}:ScopeProps){
   }
   const line=tracePoints(156,6,knots).map(point),now=point(at)
   const src=line.map(k=>k.x+','+k.a).join(' '),dst=line.map(k=>k.x+','+k.b).join(' ')
-  const ix=compact?41:360,wide=compact?76:78
+  const ix=compact?(rectifier?41:141):360,wide=compact?(rectifier?76:42):78
   const bar=rectifier?y2:y2+amp,low=bar+(compact?21:25)
   const floor=y1-amp-5,drop=b?.drop??0
   const moveLabel=now.x>right-18&&Math.abs(now.a-Yi(drop))<16

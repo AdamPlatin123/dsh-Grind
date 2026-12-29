@@ -213,3 +213,29 @@ it.each([
 ])('不将未确定的条件和矛盾信息当作支持 %s · %s', (kind, line) => {
   expect(sketchVisual(kind, [], line, ['示意图'], 'fig', true)).toBeUndefined()
 })
+it('清楚回指纯年标或英文水分子时仍能画，不迫使使用固定档案或近义分子', () => {
+  const year = checked('timeline', '把这些年份放在时间轴上。', 'scene', ['1765 年、1785 年和 1825 年'])
+  expect(texts(year)).toEqual(['1765 年', '1785 年', '1825 年'])
+  const model = checked('micro', 'Look at the spatial structure of water.', 'physics', ['Molecules'], ['vsepr'])
+  expect(model.params).toEqual(original(11, 'physics').params)
+})
+
+it.each([
+  ['force', '在不是光滑的斜面上放一个物块，看它的受力。', []],
+  ['force', '光滑斜面上的物块受到水平向右的力，画受力图。', []],
+  ['force', '斜面上物块受力的方向，支持力垂直于斜面。', ['上题是光滑斜面，这题使用有摩擦的斜面。']],
+  ['micro', '看水分子 H₂O 与 NH₃ 空间结构。', []],
+  ['micro', '看水分子 H₂O 的空间结构，两个 O-H 键成直角。', []],
+  ['micro', '画出水分子 H₂O 的空间结构，三根O−H键。', []],
+  ['micro', '看水分子 H₂O 的空间结构，C-H 键构成折角。', []],
+  ['structure', '元素 A、B、C 按顺序入栈，出栈的是谁？', []],
+  ['structure', '画出有初始值的二叉搜索树，依次插入 4、2、6。', []],
+  ['structure', '沿着链表 A → B → C 移动指针，B 的后继是 C，对吗？', []],
+  ['structure', '递归调用栈，从 f(8) 到 f(4)，再到 f(1)。', []],
+  ['process', '在 I saw a man with a telescope 里，画出介词短语的两种修饰关系，只有一种正确。', []],
+  ['distribution', '用条形图比较三组数据，甲 12 次，乙 4 次。', []],
+  ['timeline', '把这几件事用时间线列出。', ['1765 年、1785 年和 1825 年']],
+  ['function', '需求曲线和供给曲线的例外，画出来。', []],
+] as [string, string, string[]][])('不丢弃同题的否定、前提或判断问题 %s · %s', (kind, line, context) => {
+  expect(sketchVisual(kind, [], line, context, 'fig', true)).toBeUndefined()
+})

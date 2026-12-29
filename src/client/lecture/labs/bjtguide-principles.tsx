@@ -37,7 +37,9 @@ function Name({a,trying,compact}:{a:GuideState;trying:boolean;compact:boolean}){
 }
 function Readout({a,compact}:{a:GuideState;compact:boolean}){
   const {m,zh,rule,effect,side}=a,w=compact?372:203,x=compact?200:521,y=compact?(m===5?333:311):97
-  const why=[
+  const why=m>=8?(a.wave.limit==='cut'?'IC ≈ 0, vC ≈ VCC':a.wave.limit==='sat'?'vC ≈ VCE,sat':
+    a.input>0?(zh?'IC 增大，RC 压降增大':'Higher IC, larger RC drop'):
+    a.input<0?(zh?'IC 减小，RC 压降减小':'Lower IC, smaller RC drop'):(zh?'输入与输出都在静态值':'Both signals at bias')):[
     zh?'RB 和 RC 共用电源':'RB and RC share VCC',
     zh?'负载线的斜率 −1/RC':'Load slope −1/RC',
     a.input<0?(zh?'输入负谷对准输出高峰':'Input low, output high'):(zh?'输入正峰对准输出低谷':'Input high, output low'),
@@ -52,7 +54,7 @@ function Readout({a,compact}:{a:GuideState;compact:boolean}){
     {!compact&&<Guide x={402} u={402} y={62} v={272} dash={false} color={faint}/>}
     <Label x={x} y={y} width={w} size={19} text={why} tone={navy} strong id="why"/>
     <Label x={x} y={y+step} width={w} size={20} strong tone={blue} text={rule} id="rule"/>
-    <Label x={x} y={y+2*step} width={w} size={18} strong tone={m===2?warm:teal} text={effect} id="effect"/>
+    <Label x={x} y={y+2*step} width={w} size={18} strong tone={m===2||a.wave.limit?warm:teal} text={effect} id="effect"/>
     {!compact&&<Label x={x} y={260} width={w} size={17} tone={muted} text={a.phase} id="stage"/>}
   </g>
 }
@@ -62,7 +64,7 @@ export function BjtGuide(props:SceneProps){
   return <g>
     <Name a={a} trying={trying} compact={compact}/>
     <g transform={`translate(${compact?0:3} ${m===5?38:compact?47:55})`}>
-      {m===1?<LoadLine {...part}/>:m===2?<Waves {...part}/>:m===3?<g>
+      {m===1?<LoadLine {...part}/>:m===2||m>=8?<Waves {...part}/>:m===3?<g>
         <Hybrid follower={false} zh={zh} step={Math.min(3,a.k)}/>
         {trying&&<>
           <Tap x={106} y={112} w={98} h={98} control="time" value={1.5} label="rπ"/>

@@ -11,13 +11,13 @@ function guide(mode:number,t:number,zh=true,compact=false){
   const Scene=views.signalguide
   return renderToStaticMarkup(<svg><Scene uid="s" name={name} p={{mode}} t={t} zh={zh} compact={compact}/></svg>)
 }
-describe('六种定性图只给接法与机理',()=>{
+describe('八种定性图只给接法与机理',()=>{
   it('只接受模式，单独首屏有图，不填元件参数或预测数值',()=>{
     const g=models.signalguide
     expect(g.spec.controls.map(c=>c.key)).toEqual(['mode'])
-    expect(g.spec.controls[0]!.choices).toHaveLength(6)
+    expect(g.spec.controls[0]!.choices).toHaveLength(8)
     expect(g.study.forecast).toBeUndefined()
-    for(let mode=0;mode<=5;mode++)for(const zh of [true,false])for(const compact of [true,false]){
+    for(let mode=0;mode<=7;mode++)for(const zh of [true,false])for(const compact of [true,false]){
       for(const t of [1,3,5]){
         const frame=guide(mode,t,zh,compact)
         expect(frame).toContain(zh?'示意':'Schematic')
@@ -38,6 +38,37 @@ describe('六种定性图只给接法与机理',()=>{
     expect(guide(3,1)).toContain('data-sum="minus"')
     expect(qualitative(3,1,true).route).toContain('e ↓')
     expect(qualitative(3,5,false).route).toContain('e ↑')
+  })
+  it('跟随器直连负端，单位增益。两种比例放大的定性传输线方向相反',()=>{
+    for(const t of [1,3,5])for(const compact of [false,true]){
+      const wire=guide(6,t,true,compact)
+      expect(wire).toContain('data-wiring="follower"')
+      expect(wire).toContain('data-plus="source"')
+      expect(wire).toContain('data-feedback="minus" data-return="wire"')
+      expect(wire).not.toMatch(/data-current=|Rin|Rf|Rg|虚地|data-plus="ground"/)
+      expect(wire).toContain('uₒ = uᵢ')
+      expect(wire).toContain('data-unity="true"')
+      for(const mode of [2,4,6]){
+        const html=guide(mode,t,true,compact)
+        const line=html.match(/data-linear="" d="M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)"/)!
+        expect(Number(line[3])).toBeGreaterThan(Number(line[1]))
+        // The SVG coordinate system points down.
+        expect(Math.sign(Number(line[4])-Number(line[2]))).toBe(mode===2?1:-1)
+        expect(html.includes('data-return="rf"')).toBe(mode!==6)
+      }
+    }
+  })
+  it('理想二极管正向只沿纵轴，反向只沿横轴，原点无电流，两段均无漏电',()=>{
+    for(const t of [1,3,5])for(const compact of [false,true]){
+      const html=guide(7,t,true,compact)
+      expect(html).toContain('data-curve="ideal-diode"')
+      expect(html).not.toMatch(/leakage|漏电|击穿|0\.7 V/)
+      expect(html).toMatch(/data-branch="blocking" d="M[\d.]+ [\d.]+H[\d.]+"/)
+      expect(html).toMatch(/data-branch="conducting" d="M[\d.]+ [\d.]+V[\d.]+"/)
+      expect(html.includes('data-current="forward"')).toBe(t===1)
+      expect(html.includes('data-current="none"')).toBe(t!==1)
+      expect(qualitative(7,t,true).result).toBe(t===1?'uD = 0, iD > 0':t===3?'uD = 0, iD = 0':'uD < 0, iD = 0')
+    }
   })
   it('反向漏电、理想半波截止、桥式换对和负载方向分开',()=>{
     expect(guide(0,5)).toContain('data-current="leakage"')

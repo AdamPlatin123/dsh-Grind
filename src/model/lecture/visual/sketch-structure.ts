@@ -21,6 +21,7 @@ export function chain(q: Sketch, labels: string[], link?: string): DiagramAction
 }
 
 function namedChain(q: Sketch, text: string, linked: boolean): DiagramAction | undefined {
+  if (/对吗|对不对|是否正确|判断正误|is (?:it|this) (?:right|correct)/i.test(text)) return
   const expr = new RegExp(String.raw`(?<![\w.+-])${token}(?:\s*(?:→|->|⟶|⟹)\s*${token}){1,5}(?!\w)`, 'g')
   const values = [...text.matchAll(expr)]
   let rest = text.replace(expr, '')

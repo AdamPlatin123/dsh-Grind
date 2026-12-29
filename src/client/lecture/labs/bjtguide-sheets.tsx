@@ -1,5 +1,4 @@
-import type {GuideState} from '../../../model/lecture/labs/bjtguide-principles.js'
-import {clamp} from '../../../model/lecture/labs/lab-kit.js'
+import {collectorWave,swingLimit,type GuideState} from '../../../model/lecture/labs/bjtguide-principles.js'
 import {Arrow,Guide,Pin,Tag,blue,faint,muted,poly,spot,teal,warm} from './paper.js'
 import {Ground,Junction,Wire,navy} from './devices-paper.js'
 import {Label,Tap} from './step-paper.js'
@@ -97,36 +96,47 @@ export function LoadLine({a,trying}:Part){
   </g>
 }
 const S=(f:number)=>Math.sin(2*Math.PI*f)
-const clip=(f:number)=>clamp(S(f),-.68,.68)
 export function Waves({a,trying}:Part){
-  const {zh,f}=a,l=81,r=377,top=57,lower=179,X=(q:number)=>l+(r-l)*q
-  const x=X(f),y=lower+clip(f)*61
-  const cursor:[number,number][]=Math.abs(x-X(.25))<61?[[8,193],[214,230]]:Math.abs(x-X(.75))<50?[[8,111],[132,230]]:[[8,230]]
+  const {zh,f,m,wave}=a,l=81,r=377,top=57,X=(q:number)=>l+(r-l)*q
+  // 共同电源轨。单侧受限时把静态线移近相应一端，保留另一端的完整圆峰。
+  const high=179-61*swingLimit,low=179+61*swingLimit
+  const gain=m===2?61:m===8?46:42
+  const lower=m===9?high+gain*swingLimit:m===10?low-gain*swingLimit:179
+  const x=X(f),y=lower-gain*wave.output
+  const cursor:[number,number][]=wave.low&&Math.abs(x-X(.25))<61?[[8,193],[214,230]]:
+    wave.high&&Math.abs(x-X(.75))<50?(m===9?[[8,143],[163,230]]:[[8,111],[132,230]]):[[8,230]]
   return <g>
-    {([[top,'vi',blue],[lower,'vCE',teal]] as const).map(([v,label,color])=>
+    {([[top,'vi',blue],[lower,m===2?'vCE':'vC',teal]] as const).map(([v,label,color])=>
       <g key={label}>
         <Tag x={35} y={v+6} size={18} color={color} strong>{label}</Tag>
         <Guide x={l} y={v} u={r} v={v} color={muted}/>
       </g>)}
-    <Tag x={42} y={lower-37} size={16} color={muted}>VCC</Tag>
-    <Tag x={42} y={lower+47} size={15} color={muted}>VCE,sat</Tag>
-    {[-1,1].map(n=><Guide key={n} x={l} u={r} y={lower+n*61*.68} v={lower+n*61*.68} color={faint} dash={false}/>)}
+    {wave.high&&<>
+      <Tag x={42} y={142} size={16} color={muted}>VCC</Tag>
+      <Guide x={l} u={r} y={high} v={high} color={faint} dash={false}/>
+    </>}
+    {wave.low&&<>
+      <Tag x={42} y={226} size={15} color={muted}>VCE,sat</Tag>
+      <Guide x={l} u={r} y={low} v={low} color={faint} dash={false}/>
+    </>}
     {[.25,.5,.75].map(n=><Guide key={n} x={X(n)} u={X(n)} y={8} v={230} color={faint}/>)}
     <polyline points={poly(140,q=>[X(q),top-42*S(q)])} stroke={blue} fill="none" strokeWidth={3.4} {...spot('in',zh?'输入增量':'Input increment','line')}/>
-    <polyline points={poly(140,q=>[X(q),lower+61*S(q)])} stroke={muted} fill="none" strokeWidth={1.7} strokeDasharray="4 5"/>
-    <polyline points={poly(140,q=>[X(q),lower+61*clip(q)])} stroke={teal} fill="none" strokeWidth={3.4} {...spot('waveOut',zh?'集电极电压':'Collector voltage','line')}/>
+    {(wave.high||wave.low)&&<polyline points={poly(140,q=>[X(q),lower+gain*S(q)])} stroke={muted} fill="none" strokeWidth={1.7} strokeDasharray="4 5"/>}
+    <polyline points={poly(140,q=>[X(q),lower-gain*collectorWave(m,q).output])} stroke={teal} fill="none" strokeWidth={3.4} {...spot('waveOut',zh?'集电极电压':'Collector voltage','line')}/>
     {[.25,.75].map(d=>{
-      const dx=.25-Math.asin(.68)/(2*Math.PI),line=lower+61*clip(d)
+      const dx=.25-Math.asin(swingLimit)/(2*Math.PI),sat=d===.25,line=sat?low:high
       return <g key={d}>
-        <Guide x={X(d-dx)} u={X(d+dx)} y={line} v={line} color={warm} width={4} dash={false}/>
-        <Label x={X(d)} y={line-10} width={117} size={16} strong tone={warm} text={d===.25?(zh?'饱和':'Saturation'):(zh?'截止':'Cutoff')} id={d===.25?'sat':'cut'}/>
+        {(sat?wave.low:wave.high)&&<>
+          <Guide x={X(d-dx)} u={X(d+dx)} y={line} v={line} color={warm} width={4} dash={false}/>
+          <Label x={X(d)} y={line+(m===9?20:-10)} width={117} size={16} strong tone={warm} text={sat?(zh?'饱和':'Saturation'):(zh?'截止':'Cutoff')} id={sat?'sat':'cut'}/>
+        </>}
         {trying&&<Tap x={X(d)} y={top-42*S(d)} control="time" value={d*6} w={68} h={44}
-          label={d===.25?(zh?'输入正峰':'Input crest'):(zh?'输入负谷':'Input trough')}/>}
+          label={sat?(zh?'输入正峰':'Input crest'):(zh?'输入负谷':'Input trough')}/>}
       </g>
     })}
     {cursor.map(([y,v])=>
       <Guide key={y} x={x} y={y} u={x} v={v} dash={false} color={navy}/>)}
-    <Pin id="waveIn" x={x} y={top-42*S(f)} color={blue} word="vi" r={6.5}/>
+    <Pin id="waveIn" x={x} y={top-42*wave.input} color={blue} word="vi" r={6.5}/>
     <Pin id="waveProbe" x={x} y={y} color={teal} word={a.effect} r={6.5}/>
     {trying&&<Sweep x={x} y={y} left={l} right={r} label={zh?'对齐同一时刻':'Read one instant'}/>}
   </g>

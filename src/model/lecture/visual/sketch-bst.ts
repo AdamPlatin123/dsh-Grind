@@ -15,7 +15,7 @@ interface Node {
 /** 按插入顺序走到第一个空孩子。不给重复键选边，也不擅自做平衡旋转。 */
 export function insertTree(q: Sketch, raw: string): SceneAction | undefined {
   if (!searchTree.test(raw) || !/插入|建树|构建|建立|\binsert\w*|\bbuild/i.test(raw)) return
-  if (/删除|查找路径|旋转|已有|原有|现有|平衡|红黑|完全|相同|中序|后序|前序|层序|高度|深度|遍历|调整|再插|之后再|比较次数|路径长度|替换|已有|倒序|降序|逆序|先排序|随机|AVL|delete|balanced|rotate|existing|remove|traversal|reverse|random/i.test(raw)) return
+  if (/删除|查找路径|旋转|已有|原有|现有|初始值|非空|给定的|当前的|平衡|红黑|完全|相同|中序|后序|前序|层序|高度|深度|遍历|调整|再插|之后再|比较次数|路径长度|替换|倒序|降序|逆序|先排序|随机|AVL|delete|balanced|rotate|existing|remove|traversal|reverse|random/i.test(raw)) return
   const source = raw.replace(/[−]/g, '-').replace(/[$]/g, '')
   const list = /(?<![\w.+-])-?(?:0|[1-9]\d{0,2})(?:\s*(?:[，、,]|以及|和|\band\b|→|->)\s*-?(?:0|[1-9]\d{0,2})){1,6}(?!\w|\.\d)/i
   const found = source.match(list)

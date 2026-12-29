@@ -7,6 +7,7 @@ const falling = /自由落体|抛体|平抛|斜抛|\b(?:free fall|projectile)\b/
 const weight = /重力|重量|\b(?:gravity|weight|mg)\b/i
 const split = /分解|分量|分力|投影|\b(?:components?|resolve|decompose|projection)\b/i
 const force = /受力|力图|重力|支持力|法向力|摩擦力|分(?:量|力)|\b(?:free.body|gravity|weight|forces?|components?|friction)\b/i
+const applied = /(?:受到?|施加|施以|有|加上|加一|向[上下左右])[一两]?(?:个|道|组)?(?:水平|竖直|向[上下左右]|斜向|恒定|额外|大小为|沿着?斜面).{0,12}(?:的力|恒力|推力|拉力)|另(?:一)?(?:个)?力|冲力|牵引力|压力|升力|水平力|施力|horizontal force|extra force/i
 const extra = /浮力|拉力|绳|索|弹簧|推力|推着|推[动向上下一]|外力|斜拉|电[磁场荷]|磁力|受压|曲面|升降|加速(?:的)?(?:车|斜面|平台)|转动|滚动|滚下|传送带|滑轮|(?:多|两)(?:个|只|辆|块|件)(?!分量|分力|方向)|叠放|相互作用|惯性力|压强|力矩|\b(?:buoyan\w*|rope|tension|pull\w*|push\w*|spring|applied|external|electric|magnetic|accelerating (?:plane|ramp|frame)|roll\w*|pulley|two|torque)\b/i
 
 interface Slope {
@@ -69,6 +70,8 @@ const slidingUp = /上滑|滑上|沿(?:着)?斜面(?:向上|往上)滑|(?:滑块
 
 function onRamp(q: Sketch, text: string, slope: Slope): SceneAction | undefined {
   const { s, c, d, caption } = slope
+  const bare = text.replace(/忽略(?:空气)?阻力|不计(?:空气)?阻力|无空气阻力|without (?:air resistance|drag)/gi, '')
+  if (/(?:不|非|并非|未必)(?:是|够|一定)?(?:光滑|粗糙|无摩擦|静止|平衡)|不(?:能)?忽略|不能不计|不能认为|不稳定|有摩擦.{0,6}光滑|光滑.{0,24}有摩擦|阻力|拖力|(?:not|non[- ]?|isn.t)\s*(?:smooth|frictionless|rough|at rest)|air resistance|drag/i.test(bare)) return
   const smooth = noFriction.test(text)
   const friction = hasFriction.test(text.replace(noFriction, ''))
   const down = slidingDown.test(text), up = slidingUp.test(text)
@@ -116,11 +119,11 @@ export function mechanics(q: Sketch): SceneAction | undefined {
   let text = subject(q, /斜面|斜坡|坡面|水平面|桌面|水平地面|自由落体|抛体|平抛|斜抛|incline|horizontal surface|tabletop|free fall|projectile|slope|ramp/i, force)
   // 上一句给斜面条件，本句只说“支持力垂直斜面”时也须承接同题倾角。
   const prior = q.context[0]
-  if (text === q.line && prior && incline.test(prior) && !held.test(prior) && incline.test(q.line)
+  if (text === q.line && prior && incline.test(prior) && !held.test(prior) && !/上题|这题|换成|改成|另一个|分情况|另一道/.test(prior) && incline.test(q.line)
     && !/换|另|改为|现在|变成|改成|不同|对比|other|another|change|different/i.test(q.line)
     && !/光滑|粗糙|无摩擦|倾角|静止|下滑|上滑|\d|smooth|rough|frictionless/i.test(q.line)
     && /支持力|法向力|重力方向|normal force/i.test(q.line)) text = prior + '。' + q.line
-  if (!text || extra.test(text) || /合力|加速度|作用点|受力大小|力的大小|计算|求出|数值|大小关系|运动轨迹|\b(?:resultant|net force|acceleration|calculate|magnitude)\b/i.test(q.line)) return
+  if (!text || applied.test(text) || extra.test(text) || /合力|加速度|作用点|受力大小|力的大小|计算|求出|数值|大小关系|运动轨迹|\b(?:resultant|net force|acceleration|calculate|magnitude)\b/i.test(q.line)) return
   if (incline.test(text)) {
     const slope = slopeOf(q, text)
     if (!slope) return

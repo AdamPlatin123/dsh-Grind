@@ -36,22 +36,24 @@ function membrane(q: Sketch, text: string): SceneAction | undefined {
 }
 
 export function spatialMolecule(q: Sketch): PhysicsAction | undefined {
-  const raw = subject(q, /甲烷|水分子|二氧化碳|\b(?:C\s*H|H|C\s*O)\s*[_₂₄24{]|methane|water molecule|carbon dioxide/i, /这个分子|该分子|this molecule/i)
-  if (!raw || !/分子|构型|正四面体|空间结构|键角|三维|旋转|molecul\w*|tetrahed\w*|geometry|shape|bond angle|rotate/i.test(q.line)) return
-  const text = raw.replace(/[_{}$]/g, '').replace(/\bC\s*H\s+4\b/g, 'CH4').replace(/\bH\s+2\s+O\b/g, 'H2O').replace(/\bC\s+O\s+2\b/g, 'CO2').replace(/₂/g, '2').replace(/₄/g, '4')
-  if (/孤对|极性|偶极|电荷|氢键|轨道|杂化|反应|键长|共振|离子|晶格|路易斯|结构式|电子式|球棍比例|端视|投影|方向角|方位角|比较|对比|另一个|氨|乙烷|甲醇|甲醛|[⁺⁻→⇌°]|度|lone pair|polarity|hybrid|reaction|projection|charge|hydrogen bond|compare|degrees?|lewis|ammonia|methanol/i.test(text)) return
+  const raw = subject(q, /甲烷|水分子|二氧化碳|\b(?:C\s*H|H|C\s*O)\s*[_₂₄24{]|methane|water molecule|carbon dioxide|(?:spatial structure|molecular geometry) of water\b/i, /这个分子|该分子|this molecule/i)
+  if (!raw || !/分子|构型|正四面体|空间结构|键角|三维|旋转|molecul\w*|tetrahed\w*|geometry|shape|bond angle|spatial structure|rotate/i.test(q.line)) return
+  const text = raw.replace(/(?:spatial structure|molecular geometry) of water\b/i, 'water molecule')
+    .replace(/[_{}$]/g, '').replace(/[₀₁₂₃₄₅₆₇₈₉]/g, c => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c))).replace(/\bC\s*H\s+4\b/g, 'CH4').replace(/\bH\s+2\s+O\b/g, 'H2O').replace(/\bC\s+O\s+2\b/g, 'CO2')
+  if (/过氧|溶液|分子间|硫化氢|二氧化硫|臭氧|直角|平角|锐角|互相垂直|孤对|极性|偶极|电荷|氢键|轨道|杂化|反应|键长|共振|离子|晶格|路易斯|结构式|电子式|球棍比例|端视|投影|方向角|方位角|比较|对比|另一个|氨|乙烷|甲醇|甲醛|[⁺⁻→⇌°]|度|lone pair|polarity|hybrid|reaction|projection|charge|hydrogen bond|compare|degrees?|lewis|ammonia|methanol/i.test(text)) return
   const groups = [/二氧化碳|\bCO2\b|carbon dioxide/i, /水分子|\bH2O\b|water molecule/i, /(?<![氯溴碘氟])甲烷|\bCH4\b|\bmethane\b/i]
   const selected = groups.map(r => r.test(text))
-  if (selected.filter(Boolean).length !== 1 || /\d/.test(text.replace(/\b(?:CH4|H2O|CO2|3D)\b/ig, ''))) return
+  const remaining = text.replace(/\b(?:CH4|H2O|CO2|3D|VSEPR)\b/ig, '')
+  if (selected.filter(Boolean).length !== 1 || /\d|(?:[A-Z][a-z]?){2,}|(?:Cl|Br|Na)\b/.test(remaining)) return
   const species = selected.indexOf(true)
   if (species !== 2 && /正四面体|tetrahedron/i.test(text) || species === 2 && /平面|直线|planar|linear/i.test(text)) return
   if ((species === 0 && /折角|折线|弯曲|V[形型]|bent/i.test(text)) || (species === 1 && /直线|线性|linear/i.test(text))) return
-  const bonds = text.match(/([一二两三四五六])(?:根|条|个)\s*([A-Z])\s*[-–—]\s*([A-Z])\s*键/)
-  if (bonds) {
-    const pair = bonds.slice(2).sort().join('')
-    const count = '零一二三四五六'.indexOf(bonds[1]!.replace('两', '二'))
-    if (pair !== ['CO', 'HO', 'CH'][species] || count !== (species === 2 ? 4 : 2)) return
+  const bonds = /(?:([一二两三四五六])(?:根|条|个)\s*)?([A-Z])\s*[-–—−]\s*([A-Z])(?:\s*键)?/g
+  for (const bond of text.matchAll(bonds)) {
+    if (bond.slice(2).sort().join('') !== ['CO', 'HO', 'CH'][species]) return
+    if (bond[1] && '零一二三四五六'.indexOf(bond[1].replace('两', '二')) !== (species === 2 ? 4 : 2)) return
   }
+  if (/[一二两三四五六](?:根|条|个).{0,5}键/.test(text.replace(bonds, ''))) return
   // 起始视角只设相机，几何由分子种类唯一确定。
   return { type: 'physics', id: q.id, model: 'vsepr', params: [{ key: 'species', value: species }, { key: 'azimuth', value: 0 }] }
 }
@@ -60,5 +62,5 @@ export function particles(q: Sketch): Action | undefined {
   const text = subject(q, /有丝分裂|减数分裂|半透膜|选择透过性膜|\b(?:mitosis|mitotic|meiosis|membrane)\b/i,
     /姐妹染色单体|穿过膜|通过膜|水分子.*跨膜|sister chromatids|cross the membrane/i)
   if (text) return anaphase(q, text) ?? membrane(q, text)
-  if (/甲烷|\bC\s*H\s*[_₄4{]|methane|三维|空间(?:构型|结构)|旋转|3D\b|rotate/i.test(q.line)) return spatialMolecule(q)
+  if (/甲烷|\bC\s*H\s*[_₄4{]|methane|三维|空间(?:构型|结构)|spatial structure|molecular geometry of water|旋转|3D\b|rotate/i.test(q.line)) return spatialMolecule(q)
 }
