@@ -1,5 +1,7 @@
 import type {Collection} from './definitions.js'
 import {netfold} from './benchwork-netfold.js'
 import {nodewalk} from './benchwork-nodewalk.js'
+import {sourceport} from './benchwork-sourceport.js'
+import {cescope} from './benchwork-cescope.js'
 
-export const models:Collection={netfold,nodewalk}
+export const models:Collection={netfold,nodewalk,sourceport,cescope}

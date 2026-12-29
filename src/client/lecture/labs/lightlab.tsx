@@ -1,5 +1,7 @@
 import {PhotonCount} from './lightlab-count.js'
 import {LightNoise} from './lightlab-noise.js'
 import {LightPairs} from './lightlab-pairs.js'
+import {LightHOM} from './lightlab-hom.js'
+import {LightRabi} from './lightlab-rabi.js'
 
-export const views={lightcount:PhotonCount,lightnoise:LightNoise,lightpairs:LightPairs}
+export const views={lightcount:PhotonCount,lightnoise:LightNoise,lightpairs:LightPairs,lighthom:LightHOM,lightrabi:LightRabi}

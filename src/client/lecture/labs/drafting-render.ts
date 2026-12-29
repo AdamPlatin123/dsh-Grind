@@ -44,7 +44,7 @@ export function render(solid:Solid,f:Viewport,paint:Paint,pixels:Uint8ClampedArr
         const lit=Math.max(0,.5*face+.44*high-.42*side)
         const wall=surface==='wall',slice=surface==='cut'
         const highlight=id===selected&&(accent==='part'||wall||rim>0)
-        let pigment=slice?paper:highlight?copper:pigments[finish]
+        let pigment=slice?(selected===id?brass:paper):highlight?copper:pigments[finish]
         if(!slice&&accent==='part'&&selected===id&&finish==='brass')pigment=brass
         let v=.24+.53*lit+.32*Math.max(0,l)+.05*nz+.105*(.55-col/width)+.115*(.36-row/height)
         if(wall)v=.72*v-.08

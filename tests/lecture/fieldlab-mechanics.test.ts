@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import {recoilwedge,wedgeAt} from '../../src/model/lecture/labs/fieldlab-wedge.js'
 import {spoolAt,spoolpull,throughFoot} from '../../src/model/lecture/labs/fieldlab-spool.js'
+import {strikeAt,strikeClock,percussion,strikepivot} from '../../src/model/lecture/labs/fieldlab-percussion.js'
 
 describe('free wedge and latched wedge',()=>{
   const p=Object.fromEntries(recoilwedge.spec.controls.map(c=>[c.key,c.initial]))
@@ -62,6 +63,41 @@ describe('underhand pull',()=>{
       expect(a.heat).toBeGreaterThanOrEqual(0)
       if(a.rolls)expect(a.slip).toBe(0)
       else expect(a.slip).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('a signed transverse impulse on a pivoted rod',()=>{
+  const p=Object.fromEntries(strikepivot.spec.controls.map(c=>[c.key,c.initial]))
+  it('separates the impact from the later radial force',()=>{
+    const before=strikeAt(p,0),a=strikeAt(p,strikeClock)
+    expect(before.J).toBe(0)
+    expect(before.bearing).toBe(0)
+    expect(a.I).toBeCloseTo(1.44,12)
+    expect(a.px).toBeCloseTo(1.5,12)
+    expect(a.reaction).toBeCloseTo(-.5,12)
+    expect(a.rate).toBeCloseTo(5/6,12)
+    const b=strikeAt({...p,hit:80},.46)
+    expect(b.reaction).toBe(0)
+    expect(b.bearing).toBeCloseTo(20/9,12)
+    expect(b.theta).toBeCloseTo(4/9,12)
+    expect(b.sweet).toBeCloseTo(80,12)
+    expect(strikeAt({...p,hit:120},.46).reaction).toBeCloseTo(1,12)
+    expect(strikeAt({...p,hit:80,tip:1.5},.46).reaction).toBeCloseTo(-.4,12)
+    expect(strikeAt({...p,hit:100,tip:1.5},.46).reaction).toBe(0)
+  })
+  it('satisfies angular and linear impulse balances including a reversal and a strike on the pivot',()=>{
+    for(const mass of [1,1.3,6])for(const tip of [0,.7,3])for(const kick of [-3,0,1.1]){
+      const q={...p,mass,tip,kick},point=percussion(q).sweet
+      for(const hit of [0,point-1e-8,point,point+1e-8,120]){
+        const a=strikeAt({...q,hit},.86)
+        expect(a.rate*a.I).toBeCloseTo(kick*hit/100,13)
+        expect(a.reaction+kick).toBeCloseTo((mass+tip)*a.rate*a.cm,12)
+        expect([a.x,a.y].every(Number.isFinite)).toBe(true)
+        expect(Math.hypot(a.x,a.y)).toBeCloseTo(a.cm,12)
+        if(hit===point||kick===0)expect(a.reaction).toBe(0)
+        else expect(Math.sign(a.reaction)).toBe(Math.sign(kick*(hit-point)))
+      }
     }
   })
 })

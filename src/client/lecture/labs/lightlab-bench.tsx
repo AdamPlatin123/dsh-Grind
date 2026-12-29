@@ -58,7 +58,7 @@ export function Pulse({length,progress,c=teal}:{length:number;progress:number;c?
   </>
 }
 // 只把时钟移到下一条记录，不在 React 里维护第二组测量结果。
-export function NextShot({x,y,w=110,k,zh}:{x:number;y:number;w?:number;k:number;zh:boolean}){
+export function NextShot({x,y,w=110,k,zh,after=0}:{x:number;y:number;w?:number;k:number;zh:boolean;after?:number}){
   const hand=useContext(Hand)
   const label=k===batch?(zh?'回到起点':'Rewind'):(zh?'再测一次':'One more')
   if(!hand)return <Txt x={x} y={y+5} w={w} text={zh?`已测 ${k} 次`:`${k} shot${k===1?'':'s'}`} size={16} c={muted}/>
@@ -67,7 +67,7 @@ export function NextShot({x,y,w=110,k,zh}:{x:number;y:number;w?:number;k:number;
     <path transform={`translate(${x-w/2+19} ${y})`} d={k===batch?'M5-6L-3 0L5 6ZM-6-6v12':'M-5 0H5M0 -5V5'}
       stroke={blue} strokeWidth={1.8} fill="none" strokeLinecap="round"/>
     <Txt x={x+8} y={y+5.6} w={w-36} text={label} size={16} bold c={blue}/>
-    <Tap x={x} y={y} w={w} h={38} label={label} control="time" value={exposure(k===batch?0:k+1)} at="keep"/>
+    <Tap x={x} y={y} w={w} h={38} label={label} control="time" value={k===batch?0:after+exposure(k+1)} at="keep"/>
   </g>
 }
 

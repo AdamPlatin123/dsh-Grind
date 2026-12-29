@@ -44,4 +44,32 @@ export const examples:Record<string,Example>={
       ['现在换成相干光。把下方的蓝三角左右拖动，再拉金色把手。窗平均一直是 1，模拟的计数比也一定等于 1 吗？','Switch to coherent light. Slide the lower triangle, then pull the gold gate handle. The mean remains one. Must the simulated count ratio equal one as well?','end','average',{mode:1}],
     ],
   },
+  lighthom:{
+    setup:['分束器两边各入射一个单光子。两个高斯波包同频、同时、同偏振，强度标准差 1 ps。分束器无损，反射和透射各占一半。C、D 各测到一个才记为符合。',
+      'Send one photon into each input of a lossless 50:50 splitter. The two Gaussian packets have the same carrier, polarization and arrival time, with RMS intensity width 1 ps. A coincidence means one photon at C and one at D.'],
+    ask:['在零延时的竖线上，标出两个端口各有一个光子的概率。','At zero delay, mark the probability of one photon in each output.'],
+    lecture:[
+      ['两个光子完全不可区分。都反射和都透射这两种途径给出的符合振幅大小相同、符号相反，符合概率降到零。','The photons are indistinguishable. Both reflections and both transmissions contribute equal but opposite amplitudes for a coincidence. They cancel.',undefined,'split'],
+      ['只看一对。两光子同去 C 或同去 D，各占一半的概率。输出的光子总数依然是两个。','Look at just one pair. Both go to C or both to D, each with probability one half. There are still two photons at the output.','first','last'],
+      ['让金色波包晚到 2 ps。时间强度的标准差为 1 ps，模重叠度降到 exp(−1)，符合概率约为 31.61%。','Delay gold by 2 ps. With 1 ps RMS intensity width the mode overlap falls to exp(−1). The coincidence probability is about 31.61%.','many','split',{delay:2}],
+      ['把两个波包重新对齐，但偏振互相垂直。两个输入又能区分了，整条蓝线停在 50%。','Align the pulses again but make the polarizations orthogonal. The inputs are distinguishable and the blue curve sits at 50%.','many','split',{delay:0,angle:90}],
+      ['改成 45°。偏振重叠度是余弦的平方，等于一半。零延时的符合概率恢复到 25%。','Now choose 45°. The squared polarization overlap is one half. The zero-delay coincidence probability is 25%.','many','split',{angle:45}],
+      ['回到相同偏振，改成 70% 反射。两种振幅不再等大。零延时留下 16% 的符合概率，可区分时的基线则是 58%。','Restore identical polarizations and set reflectivity to 70%. The amplitudes no longer match. At zero delay 16% remains, and the distinguishable baseline is 58%.','end','baseline',{angle:0,reflect:70}],
+      ['试着把分光比调回对半，拖动金色波包。若把两束光都拉宽一倍，要多大延时才能回到原先的重叠度？','Restore a balanced splitter and drag gold. If both packets are twice as wide, what delay gives the previous overlap?','end','overlap',{reflect:50,delay:2,sigma:2}],
+    ],
+  },
+  lightrabi:{
+    setup:['从基态出发，以共振驱动 f = 1 MHz 加一个 0.5 μs 的方脉冲。不考虑衰减。圆盘上的箭头是复振幅，右为实轴正向，上为虚轴正向。脉冲结束才测能量。',
+      'Start in the ground state. Apply a resonant 0.5 μs square pulse at f = 1 MHz, with no decay. The arrows show complex amplitudes, real to the right and imaginary up. Measure only after the pulse.'],
+    ask:['脉冲结束时，测到激发态的概率是多少？标在终点竖线上。','Mark the probability of excitation on the vertical line at pulse end.'],
+    lecture:[
+      ['脉冲面积是 2π 乘以 1 再乘以 0.5，正好为 π。激发态箭头指向负虚轴，长为 1，激发概率为 100%。','The pulse area is two pi times one times 0.5, exactly π. The excited amplitude points down the imaginary axis with length one. Excitation is certain.',undefined,'excited'],
+      ['回到脉冲中途。两支箭头都长约 0.707，长度平方各为一半。这时还没有读出能量。','Halfway through the pulse both arrows are about 0.707 long. Each squared length is one half. No energy readout has taken place.','half','ground'],
+      ['把脉冲缩到 0.25 μs，只做一次测量。纸带只会印出 e 或 g 中的一个。','Shorten the pulse to 0.25 μs and measure once. The tape prints either e or g.','first','last',{pulse:.25}],
+      ['每次从基态重新开始，用同样的短脉冲。比较这 512 次的激发频率和蓝线上的 50%。','Start from the ground state each time and apply the same short pulse. Compare the excited fraction from 512 shots with the blue 50% prediction.','end','rate'],
+      ['把脉冲拉到 1 μs。基态箭头指向左边，模长回到了 1。整体多了一个负号，测量布居却和起点相同。','Stretch the pulse to 1 μs. The ground arrow points left and again has unit length. A global minus sign leaves populations unchanged.','pulse','ground',{pulse:1}],
+      ['设失谐为 1 MHz。频率升到约 1.414 MHz，峰值却只剩一半。把脉冲停在 0.5 μs，已经错过第一个峰。','Add 1 MHz detuning. The oscillation frequency rises to about 1.414 MHz but its ceiling falls to one half. A 0.5 μs pulse has passed the first peak.','pulse','ceiling',{pulse:.5,detune:1}],
+      ['移到第一个峰，脉冲约长 0.354 μs。把失谐改成负 1 MHz，观察基态箭头的虚部。只看激发概率能分辨失谐的正负吗？','Move to the first peak at about 0.354 μs. Change detuning to −1 MHz and watch the imaginary part of the ground amplitude. Can the excitation probability alone reveal the sign?','pulse','gi',{pulse:.5/Math.SQRT2,detune:-1}],
+    ],
+  },
 }

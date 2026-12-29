@@ -30,4 +30,19 @@ export const examples:Record<string,Example>={
       ['恢复原来的地面。加速度回到向左。自己改变轴芯大小，点临界角，看看需要把绳抬多高。','Restore the original floor. Acceleration is leftward again. Change the hub radius and tap Critical. How steep must the string be?','end','ax',{mu:.5}],
     ],
   },
+  strikepivot:{
+    setup:['水平光滑桌面上，长 120 cm、质量 3 kg 的匀杆绕一端 O 自由转动。杆原来静止，在距 O 60 cm 处垂直敲击，给杆向右 2 N·s 的冲量。',
+      'A uniform 120 cm, 3 kg rod at rest on a smooth horizontal table pivots at O. A transverse hit 60 cm from O gives it a rightward impulse of 2 N·s.'],
+    ask:['敲在质心，支点还给杆多少冲量？在尺上标出带正负号的数，向右为正。','The hit is at the center of mass. Mark the impulse from the pivot. Right is positive.'],
+    lecture:[
+      ['支点给杆向左 0.5 N·s 的冲量。把它和向右的敲击冲量相加，杆的总动量才增加到向右 1.5 kg·m/s。','The pivot gives the rod 0.5 N·s to the left. Add it to the rightward hit to get just 1.5 kg·m/s of total momentum to the right.',undefined,'pivot'],
+      ['从正上方看。刚才打在红圈，黑白点是质心。绕 O 算角冲量时，支点自己的力臂为零。','Look down on the table. The red ring marks the strike and the split dot marks the center of mass. At O the pivot has no moment arm.','start','inertia'],
+      ['角冲量是 2 乘 0.6，除以转动惯量 1.44，得角速度约 0.833 rad/s。质心速度等于角速度乘 0.6，刚好是 0.5 m/s。','Angular impulse is 2 times 0.6. Divide by the inertia of 1.44 to get about 0.833 rad/s. Multiply by 0.6 to get the center-of-mass speed of 0.5 m/s.','impact','rate'],
+      ['把击点移远 20 cm。支点冲量恰好消失，杆的总动量全由这次敲击提供。图中绿点就是打击中心对应的零点。','Move the hit 20 cm farther out. The pivot impulse vanishes and the strike alone supplies the momentum. The green zero marks the center of percussion.','impact','point',{hit:80}],
+      ['再走 0.4 秒。看质心的蓝色切向速度和绿色向心方向。敲击时支点冲量为零，转动中支点仍要给约 2.22 N 的力。','Advance 0.4 s. Blue shows tangential velocity and green points inward. Even with zero pivot impulse, the pivot must supply about 2.22 N during rotation.','turn','bearing'],
+      ['直接敲在末端，支点反而帮忙向右推，冲量为正 1 N·s。拖动图里的红圈，观察支点冲量在哪儿换方向。','Hit the tip. The pivot now helps with an impulse of +1 N·s. Drag the red ring to see where the pivot impulse changes sign.','later','pivot',{hit:120}],
+      ['回到 80 cm，在末端加 1.5 kg。现在 80 cm 恰好是新质心，但支点冲量又变成负 0.4 N·s。','Return to 80 cm and add 1.5 kg at the tip. The hit is at the new center of mass, yet the pivot impulse is −0.4 N·s.','impact','center',{hit:80,tip:1.5}],
+      ['把击点移到 100 cm，支点冲量又归零。试试把敲击方向反过来。图线的斜率会变，零点呢？','Move the hit to 100 cm. The pivot impulse vanishes again. Reverse the strike. The slope of the line changes, but what happens to its zero?','later','pivot',{hit:100}],
+    ],
+  },
 }

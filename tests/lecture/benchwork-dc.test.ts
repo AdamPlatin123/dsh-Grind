@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
 import {solveDC} from '../../src/model/circuit/solve.js'
+import {port} from '../../src/model/lecture/labs/benchwork-sourceport.js'
 import {nodeResult} from '../../src/model/lecture/labs/benchwork-nodewalk.js'
 import {fold} from '../../src/model/lecture/labs/benchwork-netfold.js'
 
@@ -39,4 +40,23 @@ it('nodewalk 列式保留电流参考方向，两条回路的代数压降都闭�
   expect(at(7.5-1e-8).i2).toBeLessThan(0)
   expect(at(7.5+1e-8).i2).toBeGreaterThan(0)
   expect(at(9).vx).toBeCloseTo(8,12)
+})
+it('sourceport 置零保留支路，开路时没有负载电流，叠加电压再求功率',()=>{
+  const p={e1:12,e2:-6,r1:3,r2:6,rl:6}
+  const rows=Array.from({length:7},(_,j)=>port(p,j))
+  expect(rows.map(a=>a.v)).toEqual([4.5,6,-1.5,4.5,6,0,4.5])
+  expect(rows[1]!.i2).toBe(-1)
+  expect(rows[3]).toMatchObject({power:3.375,naive:6.375})
+  expect(rows[4]).toMatchObject({i:0,i1:2,i2:-2})
+  expect(rows[5]).toMatchObject({rth:2,i:0,i1:0,i2:0})
+  expect(port({...p,rl:2},6).v).toBe(3)
+  for(const e2 of [-12,-6,0,12])for(const rl of [1,2,6,10])for(const r1 of [1,3,6,10]){
+    for(const t of [0,1,2,3,4,5,6]){
+      const a=port({...p,e2,rl,r1},t)
+      expect(a.i1+a.i2).toBeCloseTo(a.i,11)
+      expect(a.equivalent).toBeCloseTo(a.full,11)
+      expect(a.power).toBeCloseTo(a.v*a.i,11)
+    }
+  }
+  expect(port({...p,r1:6,e2:-12},6)).toMatchObject({full:0,v:0,power:0})
 })

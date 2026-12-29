@@ -7,6 +7,8 @@ import {Position} from '../../src/client/lecture/labs/paper.js'
 import {sameSet,undoSteps} from '../../src/model/lecture/labs/structureslab-undo.js'
 import {sumSteps,original,bounds} from '../../src/model/lecture/labs/structureslab-sums.js'
 import {deletions,dictionary,prefixes,trieSteps} from '../../src/model/lecture/labs/structureslab-trie.js'
+import {topoSteps,vertices,arcs} from '../../src/model/lecture/labs/structureslab-topo.js'
+import {patternOf,prefixSteps} from '../../src/model/lecture/labs/structureslab-prefix.js'
 
 describe('算法白板',()=>{
   for(const name of Object.keys(models) as (keyof typeof models)[]){
@@ -96,5 +98,46 @@ describe('算法白板',()=>{
         if(step.removed)expect(step.nodes).not.toContain(step.removed)
       }
     }))
+  })
+
+  it('拓扑排序逐边核对剩余入度，区分环本身与被阻塞的 F',()=>{
+    for(const first of [0,1])for(const bridge of [0,1])for(const back of [0,1]){
+      const p={first,bridge,back},trace=topoSteps(p),edges=arcs(p),end=trace.at(-1)!
+      expect(end.out[0]).toBe(first?'B':'A')
+      for(const a of trace){
+        const left=edges.filter(e=>!a.removed.some(r=>r[0]===e[0]&&r[1]===e[1]))
+        const counts=vertices.map(v=>left.filter(e=>e[1]===v).length)
+        expect(vertices.map(v=>a.indegree[v])).toEqual(counts)
+        expect(a.queue.every(v=>!a.indegree[v]&&!a.out.includes(v))).toBe(true)
+      }
+      if(back&&bridge){
+        expect(end.out).toHaveLength(2)
+        expect(end.cycle).toEqual(['C','D','E'])
+        expect(end.blocked).toEqual(['F'])
+      }else{
+        expect(new Set(end.out).size).toBe(6)
+        expect(edges.every(([u,v])=>end.out.indexOf(u)<end.out.indexOf(v))).toBe(true)
+      }
+    }
+  })
+
+  it('KMP 所有六字母输入的逐格结果与真前缀定义一致，回跳不读未来格',()=>{
+    for(let n=0;n<3**6;n++){
+      const p=Object.fromEntries(Array.from({length:6},(_,k)=>['c'+k,Math.floor(n/3**k)%3]))
+      const pattern=patternOf(p),trace=prefixSteps(p)
+      const direct=[...pattern].map((_,i)=>{
+        const s=pattern.slice(0,i+1)
+        let k=i
+        while(!s.endsWith(s.slice(0,k)))k--
+        return k
+      })
+      expect(trace.at(-1)!.table).toEqual(direct)
+      for(const a of trace)if(a.op==='fall'){
+        expect(a.read!<a.i&&a.j===a.table[a.read!]&&a.j<a.chain.at(-2)!).toBe(true)
+      }
+    }
+    const trace=prefixSteps({c0:0,c1:1,c2:0,c3:1,c4:0,c5:0})
+    expect(trace.filter(a=>a.op==='test'&&a.i===5).map(a=>a.j)).toEqual([3,1,0])
+    expect(trace.at(-1)!.table).toEqual([0,0,1,2,3,1])
   })
 })
