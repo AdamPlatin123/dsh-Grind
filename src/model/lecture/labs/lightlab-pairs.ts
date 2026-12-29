@@ -74,7 +74,7 @@ export const lightpairs=lab({
   marks:(_,end)=>[stop('start','准备','Ready',0),stop('first','首块','Block 1',exposure(1)),
     stop('eight','8 块','8 blocks',exposure(8)),stop('many','128 块','128 blocks',exposure(128)),stop('end','512 块','512 blocks',end)],
   frame:(_,t,zh)=>zh?`采集 ${shots(t)} 块`:`Blocks · ${shots(t)}`,
-  fields:[['average','窗平均 g²','Gate mean g²','',6],['point','中心点值','Value at center','',6],
+  fields:[['average','窗平均 g²','Gate mean g²','',4],['point','中心点值','Value at center','',6],
     ['zero','混合后 g²(0)','Mixed g²(0)','',6],['ideal','纯光源 g²(0)','Source g²(0)','',6],
     ['counts','模拟符合对数','Simulated pairs','',0],['baseline','偶然符合基线','Accidental baseline','',5],
     ['expected','预期符合对数','Expected pairs','',6],['observed','模拟计数比','Observed ratio','',5],

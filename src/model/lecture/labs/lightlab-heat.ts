@@ -71,7 +71,7 @@ export const lightheat=lab({
     ctl('sites','可区分单元数 N','Distinct sites N',1,maxSites,12,1,'',true),
     ctl('bin','选中激发数 K','Selected excitation count K',0,maxSites,2,1,'',true),replay()],
   ...series,compare:['temp',.5,2],
-  fields:[['capacity','每单元热容 C/(N kB)','Capacity C/(N kB)','',6],['variance','能量方差 / Δ²','Energy variance / Δ²','',6],
+  fields:[['capacity','每单元热容 C/(N kB)','Capacity C/(N kB)','',5],['variance','能量方差 / Δ²','Energy variance / Δ²','',6],
     ['energy','平均能量 / Δ','Mean energy / Δ','',6],['total','总热容 C/kB','Total C/kB','',6],
     ['single','一个单元的激发概率','One-site excitation','%',5],['z','体系配分函数','System partition function','',6],
     ['ways','该 K 的排法数','Patterns for selected K','',0],['one','一种排法的概率','One configuration','%',6],

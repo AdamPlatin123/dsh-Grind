@@ -57,7 +57,7 @@ export const lighthom=lab({
     ctl('angle','线偏振夹角','Polarization angle',0,90,0,1,'°'),ctl('reflect','功率反射率 R','Power reflectivity R',0,100,50,1,'%'),
     ctl('sigma','强度脉冲标准差 σ','RMS intensity width σ',.5,2,1,.05,'ps'),replay()],
   ...series,compare:['angle',0,90],
-  fields:[['split','理论符合概率 P(1,1)','Coincidence P(1,1)','%',5],['left','理论 P(2,0)','Theory P(2,0)','%',5],
+  fields:[['split','理论符合概率 P(1,1)','Coincidence P(1,1)','%',3],['left','理论 P(2,0)','Theory P(2,0)','%',5],
     ['right','理论 P(0,2)','Theory P(0,2)','%',5],['overlap','模重叠度 M','Mode overlap M','',6],['baseline','可区分基线','Distinguishable baseline','%',5],
     ['visibility','理论谷可见度','Dip visibility','%',5],['last','本次端口 (C, D)','Last ports (C, D)'],
     ['coinc','符合次数','Coincidences','',0],['shots','入射光子对数','Input pairs','',0],['rate','符合频率','Observed coincidences','%',4]],

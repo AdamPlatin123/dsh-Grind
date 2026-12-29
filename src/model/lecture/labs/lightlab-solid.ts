@@ -93,7 +93,7 @@ export const lightsolid=lab({
   ...series,compare:['nb',4,2],
   marks:(_,end)=>[stop('start','选定示例','Selected split',0),...series.marks().slice(1,-1),stop('end','512 次','512 draws',end)],
   frame:(_,t,zh)=>!shots(t)?zh?'选定示例':'Selected split':zh?`第 ${shots(t)} 次抽样`:`Draw ${shots(t)}`,
-  fields:[['prob','选定分配的概率','Selected probability','%',6],['wa','所选 ΩA','Selected ΩA','',0],
+  fields:[['prob','选定分配的概率','Selected probability','%',3],['wa','所选 ΩA','Selected ΩA','',0],
     ['wb','所选 ΩB','Selected ΩB','',0],['ways','所选排法乘积','Selected multiplicity','',0],
     ['total','总微观态数','All microstates','',0],['entropy','所选熵 S/kB','Selected S/kB','',6],
     ['mean','qA 理论均值','Mean qA','',6],['mode','最可能的 qA','Most likely qA'],

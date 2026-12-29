@@ -86,7 +86,7 @@ export const lightcount=lab({
     ctl('bin','选中光子数 n（10 表示 ≥10）','Selected n (10 means ≥10)',0,tail,2,1,'',true),replay()],
   ...series,compare:p=>({...p,state:p.state===0?(Number.isInteger(p.mean)?1:2):0}),
   constraints:(p,zh)=>fractionalFock(p)?[fockIssue(zh)]:[],
-  fields:[['chance','所选理论概率','Selected probability','%',5],['rate','所选实测频率','Observed frequency','%',4],
+  fields:[['chance','所选理论概率','Selected probability','%',2],['rate','所选实测频率','Observed frequency','%',4],
     ['last','本次光子数','Last photon count','',0],['shots','已测次数','Shots','',0],['hits','命中次数','Bin count','',0],
     ['average','样本均值','Sample mean','',5],['mean','理论均值','Theory mean'],['variance','理论方差','Theory variance'],
     ['fano','法诺因子','Fano factor'],['gzero','二阶关联 g²(0)','Correlation g²(0)','',5]],

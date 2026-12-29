@@ -59,7 +59,7 @@ export const lightrabi=lab({
     ctl('drive','共振驱动 f = Ω/2π','Resonant drive f = Ω/2π',0,2,1,.05,'MHz'),
     ctl('detune','失谐 δ = ν₀ − ν','Detuning δ = ν₀ − ν',-2,2,0,.05,'MHz'),replay()],
   duration:pulseFrame+exposure(batch),compare:['detune',0,1],speed:1.1,
-  fields:[['excited','激发态概率','Excited probability','%',6],['ground','基态概率','Ground probability','%',6],
+  fields:[['excited','激发态概率','Excited probability','%',3],['ground','基态概率','Ground probability','%',6],
     ['ceiling','可达概率上限','Excitation ceiling','%',6],['frequency','布居振荡频率 F','Population frequency F','MHz',6],
     ['elapsed','驱动时间','Drive time','μs',6],['last','本次读出','Last result'],['shots','测量次数','Shots','',0],
     ['hits','测到激发态','Excited counts','',0],['rate','测得激发态占比','Excited fraction','%',5],

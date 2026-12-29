@@ -33,7 +33,7 @@ export const nodewalk=lab({
   controls:[ctl('e1','左电源 E₁','Left source E₁',0,12,10,.25,'V'),ctl('e2','右电源 E₂','Right source E₂',0,12,3,.25,'V'),
     ...[2,3,6].map((v,i)=>ctl('r'+(i+1),'电阻 R'+(i+1),'Resistor R'+(i+1),1,12,v,.5,'kΩ'))],
   primary:'e2',compare:['e2',9,3],duration:6,
-  fields:[['vx','X 点电位','Voltage at X','V',5],['i1','左端向 X 的 I₁','I₁ left to X','mA',5],
+  fields:[['vx','X 点电位','Voltage at X','V',4],['i1','左端向 X 的 I₁','I₁ left to X','mA',5],
     ['i2','右端向 X 的 I₂','I₂ right to X','mA',5],['i3','从 X 向地的 I₃','I₃ from X to ground','mA',5],
     ['drop1','左端到 X 的压降','Drop from left to X','V',5],['drop2','右端到 X 的压降','Drop from right to X','V',5],
     ['g','总电导','Total conductance','mS',6],['drive','两个源项之和','Sum of source terms','mA',5]],

@@ -45,7 +45,7 @@ export const gatehazard=lab({
     ctl('load','或门延迟','OR delay',.5,2,1,.25,'ns'),pick('rise','A 的跳变','Transition on A',[['1 → 0','1 → 0'],['0 → 1','0 → 1']]),
     pick('guard','连接 BC','Connect BC',[['断开','Open'],['接通','Connected']])],
   primary:'dn',duration:8,compare:['guard',1,0],
-  fields:[['width','F 低脉冲宽度','Low pulse width at F','ns',5],['out','输出 F','Output F','',0],
+  fields:[['width','F 低脉冲宽度','Low pulse width at F','ns',4],['out','输出 F','Output F','',0],
     ['in','输入 A','Input A','',0],['ab','P = AB','P = AB','',0],['nc','N = A′C','N = A′C','',0],
     ['any','或门输入至少一路为高','Any OR input high','',0],['interval','输出低电平区间','Low interval at F'],
     ['now','实际时间','Physical time','ns',5]],

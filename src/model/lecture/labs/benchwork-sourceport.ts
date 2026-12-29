@@ -41,7 +41,7 @@ export const sourceport=lab({
     ctl('r1','电阻 R₁','Resistor R₁',1,10,3,.25,'kΩ'),ctl('r2','电阻 R₂','Resistor R₂',1,10,6,.25,'kΩ'),
     ctl('rl','负载 RL','Load RL',1,10,6,.25,'kΩ')],
   primary:'rl',duration:6,compare:['rl',2,6],
-  fields:[['v','端口电压 UAB','Port voltage UAB','V',5],['i','负载电流','Load current','mA',5],
+  fields:[['v','端口电压 UAB','Port voltage UAB','V',4],['i','负载电流','Load current','mA',5],
     ['power','负载功率','Load power','mW',6],['u1','E₁ 单独带载','E₁ alone with load','V',5],
     ['u2','E₂ 单独带载','E₂ alone with load','V',5],['naive','分项功率之和','Sum of separate powers','mW',6],
     ['uth','原电路开路电压','Original open voltage','V',5],['rth','等效内阻','Equivalent resistance','kΩ',5],

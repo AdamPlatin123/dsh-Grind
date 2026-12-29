@@ -24,7 +24,7 @@ export const netfold=lab({
   controls:[rs(1,2),rs(2,6),rs(3,3),rs(4,3),pick('link','跨接开关 S','Bypass S',[['断开','Open'],['闭合','Closed']],0),
     ctl('volts','电源 U','Source U',1,18,10,.5,'V')],
   primary:'link',compare:['link',1,0],duration:6,
-  fields:[['req','端口电阻','Equivalent resistance','Ω',5],['total','电源电流','Source current','A',5],
+  fields:[['req','端口电阻','Equivalent resistance','Ω',4],['total','电源电流','Source current','A',5],
     ['leg','下支路电阻','Lower path','Ω',4],['parallel','X 到 B 的电阻','X to B','Ω',5],
     ['vx','X 点电位','Voltage at X','V',5],['vm','M 点电位','Voltage at M','V',5],
     ['i2','上支路 I₂','Upper path I₂','A',5],['i3','下支路 I₃','Lower path I₃','A',5],

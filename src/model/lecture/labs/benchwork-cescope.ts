@@ -43,7 +43,7 @@ export const cescope=lab({
     ctl('vcc','电源 VCC','Supply VCC',3,9,5,.5,'V'),ctl('rc','集电极 RC','Collector RC',.5,3,1,.1,'kΩ'),
     ctl('beta','放大系数 β','Current gain β',60,200,100,5)],
   primary:'amp',duration:6,compare:['amp',12,32],
-  fields:[['vce','管压降 VCE','Collector voltage VCE','V',5],['ib','基极电流','Base current','µA',5],
+  fields:[['vce','管压降 VCE','Collector voltage VCE','V',4],['ib','基极电流','Base current','µA',5],
     ['ic','集电极电流','Collector current','mA',5],['drop','电阻压降','Resistor drop','V',5],
     ['phase','工作区','Region'],['vq','静态 VCE','DC value of VCE','V',5],
     ['knee','饱和边界 IB','Saturation boundary IB','µA',5],['cap','负载电流上限','Collector current limit','mA',5],

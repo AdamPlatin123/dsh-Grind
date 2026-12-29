@@ -68,7 +68,7 @@ export const rectcap=lab({
     ctl('drop','每管压降','Drop per diode',.2,1,.7,.05,'V'),ctl('rl','负载电阻','Load resistance',.5,4,1,.1,'kΩ'),
     ctl('c','并联电容','Filter capacitor',0,100,47,1,'µF')],
   primary:'c',duration:6,compare:['c',0,47],
-  fields:[['v','负载电压','Load voltage','V',5],['vin','交流输入','AC input','V',5],
+  fields:[['v','负载电压','Load voltage','V',4],['vin','交流输入','AC input','V',5],
     ['ripple','纹波峰峰值','Peak-to-peak ripple','V',5],['ib','桥电流','Bridge current','mA',5],
     ['ic','流入电容','Into capacitor','mA',5],['il','负载电流','Load current','mA',5],
     ['route','导通支路','Conducting pair'],['lo','最低电压','Minimum voltage','V',5],
