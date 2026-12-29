@@ -24,6 +24,14 @@ export const pathStyles=`
 .dt2-paths .dt2-path-forward:hover { text-decoration:underline;text-underline-offset:4px; }
 .dt2-paths .dt2-samples-bottom .dt2-lesson-count { font-size:13px;color:var(--dt2-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dt2-paths .dt2-wb-board,.dt2-paths .dt2-lab { font-family:var(--dsw-font-family,system-ui,sans-serif); }
+/* 每节只有一个原题和一台实验。用足同一页的宽度，直接听也能并排看剖面与曲线。 */
+.dt2-paths .dt2-wb-sheet { padding-bottom:26px; }
+.dt2-paths .dt2-wb-group-lesson { max-width:760px; margin:0 auto; gap:12px; }
+.dt2-paths .dt2-wb-group-no { display:none; }
+.dt2-paths .dt2-wb-two:has(.dt2-lab) { display:flex; flex-direction:column; align-items:stretch; gap:12px; }
+.dt2-paths .dt2-wb-note { font:460 16px/1.65 var(--dsw-font-family,system-ui,sans-serif); color:var(--dt2-muted); }
+/* 自己试时，旧题的条件可能已经失效。回板书后再和原题对照。 */
+.dt2-paths .dt2-wb-group-lesson:has(.dt2-lab[data-lesson=try]) :is(.dt2-wb-group-head,.dt2-wb-col:not(.dt2-wb-col-draw),.dt2-wb-item:has(> .dt2-wb-note)) { display:none; }
 .dt2-paths .dt2-lab-stage text { font-variant-numeric:tabular-nums; }
 .dt2-paths .dt2-samples-bottom .dt2-lab-trying { color:var(--dt2-muted); }
 @media(min-width:1050px){
