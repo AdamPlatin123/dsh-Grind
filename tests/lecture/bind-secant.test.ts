@@ -48,3 +48,23 @@ it('keeps the original anchor and gap when describing moving points or the resul
   ready('At x=1 on y=x², h=1. The tangent line is y=2x-1.', 1, 1)
   ready('f(x)=x²，求 x=负 2 处的切线，令 h→0⁻。', -2, -1)
 })
+
+it('uses explicit starting positions and one-sided limits, including a negative initial h', () => {
+  ready('y=x²，x=1，令 h 从 −0.5 逐渐趋于 0。', 1, -.5)
+  ready('y=x²，点 P(1,1)，让 Q 从 x=-2 靠近 P。', 1, -3)
+  ready('y=x²，点 P(1,1)，Q 位于 P 的左侧。', 1, -1)
+  ready('y=x²，点 P(1,1)，指定 h<0。', 1, -1)
+  ready(String.raw`y=x^2，x=1，\Delta x \to 0^{-}。`, 1, -1)
+  ready('y=x², P(1,1). Q starts at x=3.', 1, 2)
+})
+
+it('does not infer a missing function, point or sign from unrelated speech', () => {
+  for (const line of [
+    'y 等于 x 的平方加 1，标出点 1，1。', 'y 等于 x 的平方，标出点 负2，负4。',
+    'y 等于 x 的平方，标出点 1，1，2。', 'y 等于 x 的平方，读到斜率 1，1。',
+    'y=x^2.5，求 x=1 处的切线。', 'y=x²，P(1,1)，改用 x³。', '在 x² 和 x³ 上求 x=1 处的导数。',
+    '不是平方函数，过点 (1,1) 作切线。', 'y=x²，P(1,1)，h=+1 但 h<0。',
+    'y=x²，P(1,1)，从左或从右都演示。', 'y=x²，P(1,1)，改成 P(-2,4)。',
+    'y=x²，P(1,1)，Q=(±2,4)。', 'y=x²，P(1,1)，指定 Δx≈−2。',
+  ]) expect(bindVisual('secant', line).status, line).not.toBe('ready')
+})

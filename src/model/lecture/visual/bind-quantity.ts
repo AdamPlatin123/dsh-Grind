@@ -4,6 +4,8 @@ export function normalise(text: string): string {
   return text.replace(/，/g, ', ').replace(/\*\*([^*\n]{1,120})\*\*/g, '$1')
     .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, '^$&').normalize('NFKC')
     .replace(/正负(?= *\d)/g, '±').replace(/(?:负|\bnegative )(?= *\d)/gi, '-')
+    .replace(/(?:正|\bpositive )(?= *\d)/gi, '+')
+    .replace(/(?<![a-z\d])([vxhy]) +(?:下标 *)?(0)(?= *(?:[=:]|等于|equals\b))/gi, '$1$2')
     .replace(/[−﹣]/g, '-').replace(/\+\s*\/\s*-/g, '±')
     .replace(/\\(?:mathrm|operatorname|text|mathit|textrm|rm|left|right|displaystyle)\b\s*/g, '')
     .replace(/\\(?:,|;|!|:|quad\b|qquad\b| )/g, ' ').replace(/\\[()[\]]|[$`]/g, '')
@@ -27,11 +29,19 @@ export function normalise(text: string): string {
 const result = /读到|读出|读数|图(?:上|中)(?:显示|可见)|由图可得|示波器显示|仪表显示|计算(?:结果|得到|可得|得出)|计算得|算(?:出|得)|推得|解得|求得|可得(?:到)?\s*[:=]|结果(?:为|是|:)|(?:此刻|此时)(?!\s*(?:设|取|给定|把|将|改|调|令|若|题设))|(?<![a-z])t *= *(?!0(?:\.0+)? *(?:s|秒))\d+(?:\.\d+)? *(?:s\b|秒)|\b(?:(?:meter|display|scope|chart|graph) (?:reads|shows|indicates)|readings?|(?:we |you )(?:obtain|get|calculate)|(?:computed|calculated) (?:result|value)|the result is)\b/i
 const nextStatement = /(?<=[;。!?\n])|(?<=\.)(?!\d)|(?<=,)(?= *(?:再|然后|接着|现在|then )? *(?:题设|条件|已知|给定|设|令|取|改|调|换|将|把|求|请|画|计算|given\b|set\b|switch\b|change\b|find\b|plot\b))/i
 
+const trailingLabel = /(?:, *)?(?:\(|(?:仅|只|均)?(?:是|为|来自|表示)|\b(?:is|was) ) *(?:(?:当时|此刻|当前|刚才|仪表|图上|图中|示波器|瞬时|实时|显示|实验|的|the |a |meter |displayed |calculated |instantaneous |measured |actual ) *){0,3}$/i
+
 export function conditionsOnly(text: string) {
   if (!result.test(text)) return text
   return text.split(nextStatement).map(part => {
     const start = part.search(result)
-    return start < 0 ? part : part.slice(0, start) + '\n'
+    if (start < 0) return part
+    const before = part.slice(0, start)
+    // “IB = 20 µA is the meter reading” labels the preceding value.
+    const suffix = trailingLabel.exec(before)
+    if (!suffix) return before + '\n'
+    const clause = before.slice(0, suffix.index)
+    return clause.slice(0, clause.lastIndexOf(',') + 1) + '\n'
   }).join('')
 }
 
@@ -147,8 +157,12 @@ export function quantities(text: string): Quantity[] {
     // Skip subscripts, e.g. the 0 in v0=… and the 2 in m/s².
     if (/(?:[a-zA-Zρβθπ]|\^)$/.test(left) && /^(?:=|≈|\(|\/|∥|\^)/.test(tail)) continue
     const [unit, scale] = readUnit(tail)
+    // A=0.1 m = 10 cm restates A. The m is a unit, not an assignment
+    // to mass. Reuse the original role so incompatible conversions fail.
+    const previous = values.at(-1)
+    const converted = previous?.rawUnit && unit && /^ *= *$/.test(text.slice(covered, m.index))
     covered = end + raw.length - tail.length + unit.length
-    values.push(new Quantity(left, tail.slice(unit.length).trimStart(), m[0].replaceAll(' ', ''), unit, scale))
+    values.push(new Quantity(converted ? previous.left : left, tail.slice(unit.length).trimStart(), m[0].replaceAll(' ', ''), unit, scale))
   }
   return values
 }

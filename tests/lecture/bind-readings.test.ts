@@ -34,3 +34,26 @@ it('an observed input curve or a displayed range is not a source or clipping spe
     ['opamp', 'Vin=3V，Rf=20kΩ，Rg=10kΩ。图中读到输出范围 -6 V 至 +6 V。'],
   ] as const) expect(bindVisual(model, text).status, model).not.toBe('ready')
 })
+
+it('handles a readout label after the value without dropping earlier givens', () => {
+  const given = 'VCC=5V，RC=1kΩ，β=100，'
+  for (const reading of ['IB=20 μA 只是仪表读数。', 'IB=20 μA 是计算结果。', 'IB=20 μA（图上读数）。',
+    'IB=20 μA，只是图中读到的。', 'IB=20 μA is the meter reading.']) {
+    const b = bindVisual('bjtload', given + reading)
+    expect(b.status, reading).toBe('partial')
+    expect(b.params.map(p => p.key).sort(), reading).toEqual(['beta', 'rc', 'vcc'])
+    expect(bindVisual('bjtload', given + 'IB=80 μA，' + reading)).toEqual(bindVisual('bjtload', given + 'IB=80 μA。'))
+  }
+})
+
+it('never promotes a unit on the left of an equivalent conversion to a new quantity symbol', () => {
+  for (const [model, original, conversion] of [
+    ['spring', 'k=20 N/m，m=500 g，A=0.1 m', '10 cm'],
+    ['projectile', '平抛，初速度 10 m/s，起点高 5 m，g = 10 m/s²，质量 200 g', '0.2 kg'],
+  ] as const) {
+    const baseline = bindVisual(model, original)
+    expect(baseline.status, original).toBe('ready')
+    expect(bindVisual(model, original + ' = ' + conversion)).toEqual(baseline)
+    expect(bindVisual(model, original + ' = 2 kg').status).toBe('conflict')
+  }
+})

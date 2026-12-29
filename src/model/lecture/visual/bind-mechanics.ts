@@ -54,13 +54,14 @@ export function motion(c: Conditions) {
   for (const q of c.facts) {
     if (later.test(q.label)) continue
     const label = q.label.replace(direction, '').replace(/(?:为|是|=)\s*$/, '').trim()
-    if (initial(q) || (braking && /(?:车速|行驶速度|driving at)$/i.test(label))) {
+    if (initial(q) || (braking && /(?:车速|行驶速度|(?:车速|速度|速率)(?:由|从)|driving at)$/i.test(label))) {
       const n = signed(c, 'speed', 'm/s', q)
       if (n !== undefined) c.add('speed', n)
     } else if (/(?:减速度(?:大小)?|\bdeceleration)$/i.test(label) || /^(?:的?减速度|deceleration\b)/i.test(q.right) ||
-      (braking && (/加速度大小$/.test(label) || /^的?加速度大小/.test(q.right)))) {
+      (braking && (/加速度大小$/.test(label) || /^的?加速度大小/.test(q.right) ||
+        q.dimension === 'm/s²' && /(?:以|按)$/.test(label) && /^的?(?:匀减速|减速|制动)/.test(q.right)))) {
       c.take('deceleration', 'm/s²', q)
-    } else if ((q.symbol === 'a' && /[=:≈]$/.test(q.left)) || /(?<!重力)(?:加速度(?:大小)?|\bacceleration)$/i.test(label) ||
+    } else if ((q.symbol === 'a' && /(?:[=:≈]|等于|equals?)$/i.test(q.left)) || /(?<!重力)(?:加速度(?:大小)?|\bacceleration)$/i.test(label) ||
       /^(?:的?加速度|acceleration\b)/i.test(q.right)) {
       const n = signed(c, 'acceleration', 'm/s²', q)
       if (n !== undefined) c.add('acceleration', n)
@@ -81,10 +82,10 @@ export function motion(c: Conditions) {
   return c.finish({ speed: [-200, 200], acceleration: [-100, 100] })
 }
 
-const horizontal = /平抛|水平(?:方向|地)?(?:抛|扔|掷|飞出|射出|发射)|水平(?:方向)?以[^,。\n]{1,18}(?:抛|射|发射)|\bhorizontal(?:ly)? (?:launch|throw|shot|fired)|\b(?:launched|fired|thrown) horizontally/i
+const horizontal = /平抛|(?:初速度|发射|抛出)(?:的)?方向(?:为|是|沿)?水平|初速度沿水平方向|水平(?:方向|地)?(?:抛|扔|掷|飞出|射出|发射)|水平(?:方向)?以[^,。\n]{1,18}(?:抛|射|发射)|\bhorizontal(?:ly)? (?:launch|throw|shot|fired)|\b(?:launched|fired|thrown) horizontally/i
 const vertical = /竖直(?:向)?上(?:抛|扔|掷|射|发射)|\b(?:thrown|launched|fired) (?:straight|vertically) up/i
 const ground = /(?:从|自|在)地面(?:上)?(?:以|沿|向|水|抛|斜|竖|发射|起跳)|地面(?:抛出|发射)|\bfrom (?:the )?(?:level )?ground\b/i
-const angle = /(?:仰角|抛射角|发射角|初速度与水平(?:方向|面)?(?:的)?夹角|(?:与|和|跟)水平(?:方向|面)?(?:夹角|成)|\b(?:launch angle|angle of elevation|angle))$/i
+const angle = /(?:仰角|抛射角|抛出角(?:度)?|发射角(?:度)?|初速度与水平(?:方向|面)?(?:的)?夹角|(?:与|和|跟)水平(?:方向|面)?(?:夹角|成)|\b(?:launch angle|angle of elevation|angle))$/i
 const height = /(?:初(?:始)?高度|平台高(?:度)?|起点高(?:度)?|出发点高(?:度)?|抛出(?:点|时)?高度|发射(?:点|时)?高度|距地(?:面)?(?:高)?|离地(?:面)?(?:高)?|从高(?:度)?|\b(?:launch height|initial height|from a height|height above ground))$/i
 
 function launchVector(c: Conditions) {
