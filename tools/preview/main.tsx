@@ -95,6 +95,7 @@ window.fetch = async (input, init) => {
   else if (path.startsWith('course/')) { course?.call(path.slice(6), body); reply = { view: course?.view() ?? null, tutorRunning: course?.busy() === true || ['planning', 'draft-busy'].includes(kind) || ['course/answers', 'course/quiz'].includes(path) } }
   else if (path === 'study/arrange') { const at = topics.findIndex(({ sessionId }) => sessionId === body.sessionId); topics[at] = { ...topics[at]!, ...body, ...(body.title === null ? { title: topics[at]!.original ?? topics[at]!.title } : {}) } as typeof topics[number]; reply = { topic: topics[at] } }
   else if (path === 'study/topic' || path === 'study/open') reply = { topic: topics.find(({ sessionId }) => sessionId === (body.sessionId ?? url.searchParams.get('sessionId'))) ?? null }
+  else if (path === 'lecture/efforts') reply = { now: 'High', efforts: ['Low', 'High', 'Max'].map((name) => ({ id: name.toLowerCase(), name })) }
   else if (path.startsWith('lecture/') && course) reply = { view: lecture(kind === 'lesson' || kind === 'half' ? 'mid' : 'default'), tutorRunning: false }
   else if (path.startsWith('lecture/')) {
     if (path === 'lecture/reply' && teachView) teachView = { ...teachView, segments: teachView.segments.map((s) => (s.id === body.segmentId ? { ...s, reply: body.text as string | null, repliedAfter: 1 } : s)) }

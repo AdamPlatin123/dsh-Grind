@@ -241,6 +241,8 @@ export function Controls(props: ControlsProps): ReactNode {
       {!still && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'part-end') && (
         <div className="dt2-wb-wonder" data-dt2-wb-wonder=""><span>{copy.wonder}</span>{wonders.map((text) => <button key={text} type="button" className="dt2-chip" disabled={busy} onClick={() => { if (!asking) player.interrupt(); void ask(text) }}><Line text={text} /></button>)}</div>
       )}
+      {/* 现成的问话一点就发出去，得在点之前就能选。举着手的时候，下面输入框旁边已经有了 */}
+      {!still && wonders.length > 0 && phase === 'part-end' && <EffortPick choices={props.efforts} disabled={busy} onFocus={() => player.pause()} />}
       {asking && question === 'typing' && !circling && (
         <div className="dt2-wb-raise" data-dt2-wb-question="">
           {/* 说不清哪里没懂时，点一下就行 */}

@@ -11,9 +11,10 @@ import { setLocale } from '../src/client/text.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const EFFORTS = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }, { id: 'max', name: 'Max' }]
+const WONDER = '为什么越来越近却到不了？'
 const VIEW = {
   lecture: { sessionId: 's', topic: '极限', locale: 'zh', createdAt: '2026-12-28T00:00:00.000Z' },
-  segments: [{ id: 's1', seq: 1, kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }] }],
+  segments: [{ id: 's1', seq: 1, kind: 'lesson', title: '极限', steps: [{ say: '看这里', do: { type: 'write', id: 'n', text: '越来越近' } }, { say: '就这样' }], wonder: [WONDER] }, { id: 's2', seq: 2, kind: 'lesson', title: '第二段', steps: [{ say: '接着看' }] }],
 }
 let root: Root
 let sent: Record<string, unknown>[]
@@ -71,4 +72,17 @@ it('以前选的那一档，现在这个模型没有：显示「和上课一样�
   setBoardPrefs({ effort: 'ultra' })
   await open()
   expect(pick()!.value).toBe('')
+})
+
+it('一段讲完，「也可以先问」那几句点了就发：点之前就能选推理等级，手一碰就不自己往下讲', async () => {
+  await open()
+  await press('[data-dt2-wb-question] .dt2-btn-quiet')
+  for (let i = 0; i < 4 && !find('[data-dt2-wb-act="next-part"]'); i++) await press('[data-dt2-wb-act="skip"]')
+  expect(find('[data-dt2-wb-question]')).toBeNull()
+  expect(document.querySelectorAll('[data-dt2-wb-effort]')).toHaveLength(1)
+  await act(async () => { pick()!.focus() })
+  expect(find('[data-dt2-wb-act="next-part"]')!.dataset.onward).toBeUndefined()
+  await act(async () => { pick()!.value = 'low'; pick()!.dispatchEvent(new Event('change', { bubbles: true })) })
+  await press('[data-dt2-wb-wonder] button')
+  expect(sent.at(-1)).toMatchObject({ text: WONDER, effort: 'low' })
 })
