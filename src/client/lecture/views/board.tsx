@@ -17,6 +17,7 @@ import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
+import { SchematicCard } from '../../circuit/board.js'
 import { CircuitCard } from './circuit.js'
 import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
@@ -81,7 +82,7 @@ const DOCK_LAP = 56
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'ray', 'physics', 'scene'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
@@ -297,6 +298,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'versus': return <VersusCard item={item} player={player} />
       case 'picture': return <PictureCard item={item} player={player} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />

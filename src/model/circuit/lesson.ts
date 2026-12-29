@@ -1,0 +1,95 @@
+import { copyCircuit, meter, netlist, num, resistive, units } from './plan.js'
+import type { Circuit, Schematic } from './plan.js'
+import { measured, solveDC } from './solve.js'
+import type { Solved } from './solve.js'
+
+export interface Rewire {
+  type:'rewire'
+  target:string
+  /** 变更一个已有数或开关状态。重新连线时传整张图。 */
+  change?:{id:string;value?:number|undefined;closed?:boolean|undefined}|undefined
+  circuit?:Circuit|undefined
+  trace?:string|undefined
+}
+export function rewired(old:Schematic,move:Rewire):Schematic{
+  const circuit=copyCircuit(move.circuit??old.circuit)
+  const edit=move.change
+  if(edit){
+    const p=circuit.parts.find(r=>r.id===edit.id)
+    if(p&&edit.value!==undefined)p.value=edit.value
+    if(p&&edit.closed!==undefined)p.closed=edit.closed
+  }
+  return {...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
+}
+export function checkDrawing(old:Schematic,move?:Rewire):string[]{
+  if(move){
+    if(move.circuit&&move.change)return ['For new wiring send circuit. To change one part send only change.']
+    if(!move.circuit&&!move.change&&!move.trace)return ['rewire needs a change, circuit or trace']
+    if(move.change){
+      const {id,value,closed}=move.change
+      const p=old.circuit.parts.find(p=>p.id===id)
+      if(!p)return [`No ${id} in this drawing`]
+      if(p.kind==='switch'?closed===undefined||value!==undefined:meter(p)||value===undefined||closed!==undefined)
+        return ['Change only closed on a switch or value on a resistance or source. Meter readings are calculated.']
+    }
+  }
+  const {trace,circuit}=move?rewired(old,move):old
+  const errors:string[]=[]
+  const s=solveDC(circuit)
+  if(!s.ok)errors.push(s.issue[1])
+  if(circuit.hide)errors.push('hide is only for a quiz. Give the known inputs on the board.')
+  if(trace&&trace!=='path'&&trace!=='nodes'&&!circuit.parts.some(p=>p.id===trace)&&!circuit.nodes?.some(n=>n.name===trace))
+    errors.push('trace must name a visible part, node, path or nodes')
+  return errors
+}
+export function diagramFacts(d:Circuit){
+  const s=solveDC(d)
+  if(!s.ok)return s.issue[1]
+  const read=d.parts.filter(p=>p!==s.source).map(p=>{
+    const r=s.part[p.id]!
+    return `${p.id} ${num(r.amps)} A, ${num(r.volts)} V${p.kind==='lamp'?', '+num(r.watts)+' W':''}`
+  })
+  return `${netlist(d)}. Source delivers ${num(s.total)} A. a→b: ${read.join('; ')}. ${(d.nodes??[]).map(n=>n.name+' '+num(s.volts[n.at]!)+' V').join(', ')}`.trim()
+}
+
+export function checkDCGuess(action:Schematic):string|null{
+  if(!action.circuit.find)return 'Set circuit.find to the component and quantity for the prediction'
+  if(action.label&&/[=＝]|[0-9]\s*(?:A|V|W|安|伏|瓦)/.test(action.label))return 'Keep the result out of the visible label'
+  return null
+}
+export function predictDC(action:Schematic,guess:readonly number[],locale:'zh'|'en'){
+  const d=action.circuit,s=solveDC(d),zh=locale==='zh'
+  if(!s.ok||!d.find)return {close:false,text:zh?'请先检查接线。':'Check the wiring first.'}
+  const correct=measured(d,s)!,val=guess[0]!,unit=units[d.find.quantity]
+  const close=Math.abs(correct-val)<=Math.max(1e-10,Math.abs(correct)*.01)
+  const label=d.find.id+' · '+num(correct)+' '+unit
+  const gap=val-correct
+  const p=d.parts.find(p=>p.id===d.find!.id)!
+  const diff=close?'':zh?`你标的数${gap>0?'高':'低'}了 ${num(Math.abs(gap))} ${unit}。`:`Your mark is ${num(Math.abs(gap))} ${unit} ${gap>0?'above':'below'} the reading. `
+  const why=resistive(p)&&d.find.quantity==='current'?
+    (zh?`这里要用 ${p.id} 两端的 ${num(Math.abs(s.part[p.id]!.volts))} V 除以 ${num(p.value!)} Ω。`:
+    `Divide the ${num(Math.abs(s.part[p.id]!.volts))} V across ${p.id} by ${num(p.value!)} Ω.`):
+    meter(p)?p.kind==='voltmeter'?(zh?'正端电位减去负端电位。':'Subtract the negative terminal potential from the positive one.'):(zh?'流入正端的方向为正。':'Current entering + is positive.'):''
+  return {close,text:label+(zh?'。':'. ')+diff+why}
+}
+function mentioned(s:Solved,d:Circuit,q:string,unit:string,amount:number){
+  const reading=s.part[q]
+  if(!reading)return true
+  const target=unit==='A'||unit==='安'?reading.amps:unit==='V'||unit==='伏'?reading.volts:reading.watts
+  const signed=d.parts.some(p=>p.id===q&&meter(p))
+  return (signed?Math.abs(target-amount):Math.abs(Math.abs(target)-Math.abs(amount)))<=Math.max(.000001,Math.abs(target)*.005)
+}
+/** 只拦明指某一元件的确定读数。比较换路前后的语句允许沿用上一拍。 */
+export function checkDCWords(now:Schematic,say:string,prior?:Schematic):string|null{
+  if(/[?？]|猜|如果|假设|suppose|predict|\bif\b/i.test(say))return null
+  const valid=[now,prior].flatMap(s=>{
+    if(!s)return []
+    const result=solveDC(s.circuit)
+    return result.ok?[[result,s.circuit] as const]:[]
+  })
+  if(!valid.length)return null
+  for(const match of say.matchAll(/(?:^|[^A-Za-z])([A-Z]\d{0,2})(?:\s*(?:的|两端|支路|上|电流|电压|功率|读数|示数|现在|等于|为|是|=|reads?|is|has|current|voltage|power)){1,5}\s*([−\-+]?\d+(?:\.\d+)?)\s*(A\b|V\b|W\b|安|伏|瓦)/g)){
+    if(!valid.some(([s,d])=>mentioned(s,d,match[1]!,match[3]!,Number(match[2]!.replace('−','-')))))return `${match[1]} does not read ${match[2]} ${match[3]} here. ${diagramFacts(now.circuit)}`
+  }
+  return null
+}

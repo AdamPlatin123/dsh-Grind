@@ -1,7 +1,7 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
   Action, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
-  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
+  MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepKey } from '../../model/lecture/types.js'
@@ -34,6 +34,7 @@ type Made =
   | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
   | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'schematic'; readonly beat: number; readonly action: Schematic; readonly moves: At<Rewire>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[] }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
@@ -75,6 +76,7 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
     case 'plot': return { ...from, ...base, points: [...from.points], curves: [...from.curves], areas: [...from.areas], planned: later(segment, id, 'curve', 'point') }
     case 'plane': return { ...from, ...base, moves: [...from.moves, ...borrowed], planned: later(segment, id, 'vector', 'transform') }
     case 'table': return { ...from, ...base, changes: from.changes.filter(({ action }) => action.type === 'fill') }
+    case 'schematic': return { ...from, ...base, moves: [...from.moves] }
     case 'molecule': case 'circuit': case 'ray': return { ...from, ...base, moves: [...from.moves] }
     case 'physics': return { ...from, ...base, moves: [...from.moves] }
     case 'scene': return { ...from, ...base, grows: [...from.grows] }
@@ -150,6 +152,8 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(segment, action.id, 'vector', 'transform') }; break
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'molecule': item = { kind: 'molecule', beat, action, moves: [] }; break
+      case 'schematic': item = { kind: 'schematic', beat, action, moves: [] }; break
+      case 'rewire': if (target?.kind === 'schematic') target.moves.push({action,beat}); break
       case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
       case 'physics': item = { kind: 'physics', beat, action, moves: [] }; break
       case 'tune': if (target?.kind === 'physics') target.moves.push({ action, beat }); break

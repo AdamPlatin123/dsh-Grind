@@ -2,6 +2,8 @@
  * 先猜再讲：学习者先画一笔、拖几根柱子、动一动活模型，再和真的比。
  * 差在哪由程序算，说法也由程序写，所以马上就能说，不用等导师，也不会说错。不打分，只说事实。
  */
+import { checkDCGuess, predictDC } from '../circuit/lesson.js'
+import type { Schematic } from '../circuit/plan.js'
 import { compileExpr } from './expr.js'
 import { plainMath } from './ink.js'
 import { checkLiveGuess, isLive, liveFits, sayLive } from './live.js'
@@ -13,10 +15,10 @@ import type { Action, BarsAction, Guess, Locale, PhysicsAction, PlotAction } fro
 /** 一条曲线记成横轴上等距的这么多个高度。 */
 export const GUESS_POINTS = 41
 type Drawn = PlotAction | BarsAction
-export type GuessAction = Drawn | LiveAction | PhysicsAction
+export type GuessAction = Drawn | LiveAction | PhysicsAction | Schematic
 
 /** 这一步画之前可以先猜，就给出导师的那句邀请。 */
-export const inviteOf = (action: Action | undefined): string | undefined => (action?.type === 'plot' || action?.type === 'bars' || action?.type === 'physics' || isLive(action) ? action.guess : undefined)
+export const inviteOf = (action: Action | undefined): string | undefined => (action?.type === 'plot' || action?.type === 'bars' || action?.type === 'physics' || action?.type === 'schematic' || isLive(action) ? action.guess : undefined)
 
 export const guessXs = ({ xMin, xMax }: Pick<PlotAction, 'xMin' | 'xMax'>): number[] => Array.from({ length: GUESS_POINTS }, (_, i) => xMin + ((xMax - xMin) * i) / (GUESS_POINTS - 1))
 
@@ -37,7 +39,7 @@ export function barsStep(action: Pick<BarsAction, 'items'>): number {
 
 /** 收到的这份猜测对不对得上这张图。 */
 export const guessFits = (action: Action | undefined, guess: readonly number[]): boolean =>
-  inviteOf(action) !== undefined && guess.every(Number.isFinite) && (action?.type === 'physics' ? predictionFits(action, guess) : isLive(action) ? liveFits(action, guess) : guess.length === (action!.type === 'bars' ? (action as BarsAction).items.length : GUESS_POINTS))
+  inviteOf(action) !== undefined && guess.every(Number.isFinite) && (action?.type === 'schematic' ? guess.length === 1 && !!action.circuit.find : action?.type === 'physics' ? predictionFits(action, guess) : isLive(action) ? liveFits(action, guess) : guess.length === (action!.type === 'bars' ? (action as BarsAction).items.length : GUESS_POINTS))
 
 export type Verdict =
   | { readonly kind: 'close' }
@@ -96,13 +98,14 @@ function judgeBars({ items }: BarsAction, guess: readonly number[]): Verdict {
 export const judge = (action: Drawn, guess: readonly number[]): Verdict => (action.type === 'plot' ? judgeCurve(action, guess) : judgeBars(action, guess))
 
 /** 猜中了，或者差得不多。 */
-export const nailed = (action: GuessAction, guess: readonly number[]): boolean => (action.type === 'physics' ? comparePosition(action, guess, 'en').close : isLive(action) ? sayLive(action, guess, 'en').close : judge(action, guess).kind === 'close')
+export const nailed = (action: GuessAction, guess: readonly number[]): boolean => (action.type === 'schematic' ? predictDC(action,guess,'en').close : action.type === 'physics' ? comparePosition(action, guess, 'en').close : isLive(action) ? sayLive(action, guess, 'en').close : judge(action, guess).kind === 'close')
 
 const short = (value: number): string => String(Number(value.toFixed(Math.abs(value) < 10 ? 2 : Math.abs(value) < 100 ? 1 : 0)) + 0)
 
 /** 说给学习者听的一两句话：念出来，也写在图下面。英文那份还会给导师看。 */
 export function verdictText(action: GuessAction, guess: Guess, locale: Locale): string {
   if (guess === null) return ''
+  if (action.type === 'schematic') return predictDC(action,guess,locale).text
   if (action.type === 'physics') return comparePosition(action, guess, locale).text
   if (isLive(action)) return sayLive(action, guess, locale).text
   const zh = locale === 'zh'
@@ -146,6 +149,7 @@ export function checkGuess(action: GuessAction, at: { readonly lesson: boolean; 
   if (at.used) return 'only one guess per part; keep the one where a wrong first idea is most likely'
   const unclear = sayProblem(guess, at.checkTex, 'guess')
   if (unclear !== null) return unclear
+  if (action.type === 'schematic') return checkDCGuess(action)
   if (action.type === 'physics') return checkPrediction(action)
   if (isLive(action)) return checkLiveGuess(action)
   if (action.type === 'plot') {

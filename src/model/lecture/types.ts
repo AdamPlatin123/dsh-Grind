@@ -1,4 +1,6 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
+import type { Schematic } from '../circuit/plan.js'
+import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
 import type { GrowAction, SceneAction } from './scene.js'
@@ -125,7 +127,10 @@ export interface AskAction {
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
 export interface ShowAction { type: 'show'; target: string }
 
+export type { Schematic, Rewire }
+
 export type Action =
+  | Schematic | Rewire
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
