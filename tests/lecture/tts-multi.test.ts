@@ -430,10 +430,45 @@ describe('前端 GPT-SoVITS 阻塞冷启动与预取策略', () => {
     expect(made).toHaveLength(1)
     expect(events).toEqual(['start'])
 
-    // 热起来后 prepare 会在后台串行逐句预取后续多句，不并发挤爆本地显存
+    // 热起来后 prepare 会在防抖后于后台串行逐句预取后续多句，且新队列会替换旧段落
+    expect(voice.prefetchCount).toBe(12)
     voice.prepare!(['下一句', '下下句'])
+    vi.advanceTimersByTime(300)
     await settle()
     expect(requests.map((r) => [r.text, r.priority])).toEqual([['第一句', 'play'], ['下一句', 'prefetch'], ['下下句', 'prefetch']])
+  })
+
+  it('当前句正在合成时暂不抢发预取，且跳段时新预取列表直接替换旧队列', async () => {
+    vi.useFakeTimers()
+    const requests: Array<{ text: string; priority?: string }> = []
+    const pending = new Map<string, () => void>()
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { text: string; priority?: string }
+      requests.push(body)
+      return new Promise((resolve) => {
+        pending.set(body.text, () => resolve({ ok: true, blob: async () => ({}) }))
+      })
+    })
+
+    const voice = remoteVoice('gptsovits:gs-1', { locale: 'zh', warmed: true, onTrouble: () => {} })
+    voice.speak('当前句', { rate: 1, onStart: () => {}, onProgress: () => {}, onEnd: () => {}, onFail: () => {} })
+    // 当前句还在合成中，旧段落预取不应立刻发出
+    voice.prepare!(['旧段落1', '旧段落2'])
+    vi.advanceTimersByTime(500)
+    await settle()
+    expect(requests.map((r) => [r.text, r.priority])).toEqual([['当前句', 'play']])
+
+    // 跳到新段落，新预取列表直接替换掉旧段落
+    voice.prepare!(['新段落1', '新段落2'])
+    pending.get('当前句')!()
+    await settle()
+    vi.advanceTimersByTime(300)
+    await settle()
+    expect(requests.map((r) => [r.text, r.priority])).toEqual([['当前句', 'play'], ['新段落1', 'prefetch']])
+
+    pending.get('新段落1')!()
+    await settle()
+    expect(requests.map((r) => [r.text, r.priority])).toEqual([['当前句', 'play'], ['新段落1', 'prefetch'], ['新段落2', 'prefetch']])
   })
 })
 

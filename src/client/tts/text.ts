@@ -118,6 +118,19 @@ const zh = {
     devices: { auto: '自动检测', cuda: 'NVIDIA CUDA', mps: 'Apple MPS', cpu: '仅 CPU' } satisfies Record<GptSovitsDevice, string>,
     mirrors: { 'modelscope-first': '魔搭优先（缺失回退 hf-mirror）', 'modelscope-only': '仅魔搭 ModelScope', 'hf-mirror': 'hf-mirror 镜像' } satisfies Record<GptSovitsMirror, string>,
     pipMirrors: { aliyun: '阿里云镜像（推荐）', tuna: '清华镜像', ustc: '中科大镜像', sjtu: '上海交大镜像', pypi: '官方 PyPI' } satisfies Record<GptSovitsPipMirror, string>,
+    versionGuide: {
+      triggerLabel: '查看不同版本的速度与资源差异',
+      title: 'GPT-SoVITS 版本速度与资源对比',
+      currentTag: '当前',
+      footnote: '提示：NVIDIA CUDA 支持 FP16 半精度加速；Apple Silicon（MPS）仅支持 FP32，选 v2 / v2Pro 体感最流畅。',
+      rows: [
+        { version: 'v2' as const, tier: 'fast' as const, speed: '最快', memory: '~2–3 GB', note: '32 kHz 经典架构，无扩散开销，老显卡、Mac MPS 与 CPU 都很流畅。' },
+        { version: 'v2Pro' as const, tier: 'fast' as const, speed: '很快', memory: '~2.5–3.5 GB', note: '32 kHz 轻量升级，音色更稳、速度快于实时，Mac 与中低端显卡首选。' },
+        { version: 'v2ProPlus' as const, tier: 'mid' as const, speed: '较快', memory: '~3.5–4.5 GB', note: '32 kHz 高质量版，参数略高于 v2Pro，音质更细腻。' },
+        { version: 'v4' as const, tier: 'slow' as const, speed: '较慢', memory: '~5–7 GB', note: '48 kHz + 扩散流匹配采样，CUDA 较快，Mac MPS 合成耗时明显更长。' },
+        { version: 'v5turbo' as const, tier: 'slow' as const, speed: '较慢', memory: '~5–8 GB', note: '48 kHz 高清底模，表现力最佳；推荐配备独立 NVIDIA CUDA 显卡。' },
+      ],
+    },
   },
   community: {
     gateTitle: '第三方社区音色提示',
@@ -277,6 +290,19 @@ const en: TtsCopy = {
     devices: { auto: 'Auto-detect', cuda: 'NVIDIA CUDA', mps: 'Apple MPS', cpu: 'CPU only' },
     mirrors: { 'modelscope-first': 'ModelScope first (hf-mirror fallback)', 'modelscope-only': 'ModelScope only', 'hf-mirror': 'hf-mirror' },
     pipMirrors: { aliyun: 'Aliyun Mirror (default)', tuna: 'Tsinghua TUNA', ustc: 'USTC Mirror', sjtu: 'SJTU Mirror', pypi: 'Official PyPI' },
+    versionGuide: {
+      triggerLabel: 'Compare speed and resource usage across versions',
+      title: 'GPT-SoVITS Version Speed & Resource Guide',
+      currentTag: 'Active',
+      footnote: 'Tip: NVIDIA CUDA runs FP16 for top speed; Apple Silicon (MPS) requires FP32, where v2 / v2Pro feels snappiest.',
+      rows: [
+        { version: 'v2' as const, tier: 'fast' as const, speed: 'Fastest', memory: '~2–3 GB', note: '32 kHz classic model with zero diffusion overhead; smooth on older GPUs, Mac MPS & CPU.' },
+        { version: 'v2Pro' as const, tier: 'fast' as const, speed: 'Very fast', memory: '~2.5–3.5 GB', note: '32 kHz lightweight upgrade with steadier timbre and faster-than-realtime MPS speed.' },
+        { version: 'v2ProPlus' as const, tier: 'mid' as const, speed: 'Fast', memory: '~3.5–4.5 GB', note: '32 kHz higher-fidelity variant; slightly heavier than v2Pro for richer detail.' },
+        { version: 'v4' as const, tier: 'slow' as const, speed: 'Slower', memory: '~5–7 GB', note: '48 kHz flow-matching diffusion; fast on CUDA, noticeably slower on Apple MPS.' },
+        { version: 'v5turbo' as const, tier: 'slow' as const, speed: 'Slower', memory: '~5–8 GB', note: '48 kHz high-definition base for top expressiveness; best paired with NVIDIA CUDA.' },
+      ],
+    },
   },
   community: {
     gateTitle: 'Third-party community voices',

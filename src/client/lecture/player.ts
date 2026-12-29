@@ -342,7 +342,7 @@ export class LecturePlayer {
   #coming(index: number): string[] {
     const beat = this.#order[this.#active]
     const flows = this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered())
-    return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, next: this.#order[this.#shown], ahead: this.#order.slice(this.#shown, this.#shown + 5), limit: this.#voice.prefetchCount ?? 2, flows, invite: this.#inviteAt(this.#shown) })
+    return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, next: this.#order[this.#shown], ahead: this.#order.slice(this.#shown, this.#shown + Math.max(5, this.#voice.prefetchCount ?? 2)), limit: this.#voice.prefetchCount ?? 2, flows, invite: this.#inviteAt(this.#shown) })
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }

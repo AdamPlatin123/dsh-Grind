@@ -31,6 +31,7 @@ import {
 } from './store.js'
 import type { TtsTab } from './store.js'
 import { useTtsText } from './text.js'
+import { VersionSpeedGuide } from './version-guide.js'
 
 const TABS: readonly TtsTab[] = ['gptsovits', 'community', 'openai']
 
@@ -290,7 +291,10 @@ export function VoiceSettingsDialog(): ReactNode {
             <div className="dt2-tray-in">
               <div className="dt2-tray-row">
                 <span className="dt2-set-note">{copy.currentLabel}</span>
-                <span className="dt2-tts-badge">{sourceTag}</span>
+                <span className="dt2-tts-badge-wrap">
+                  <span className="dt2-tts-badge">{sourceTag}</span>
+                  {parsed.provider === 'gptsovits' && <VersionSpeedGuide activeVersion={activeGsVer} />}
+                </span>
               </div>
               <div className="dt2-set-pick">
                 <SelectMenu

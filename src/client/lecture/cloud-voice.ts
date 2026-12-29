@@ -18,7 +18,11 @@ const GPTSOVITS_COLD_MS = 95_000
 const GPTSOVITS_WARM_MS = 60_000
 /** 超过这么久没回就提示正在启动 GPT-SoVITS。 */
 const GPTSOVITS_HINT_MS = 1_500
-const KEEP = 24
+/** 本地 GPT-SoVITS 提前缓存的句数与内存保留上限（本地算力免费，多备几句换取连续无缝播放）。 */
+const GPTSOVITS_PREFETCH = 12
+/** 开播或切句后的短暂防抖：连点下一句时避免触发无用预取占住单线程推理锁。 */
+const PREFETCH_DEBOUNCE_MS = 280
+const KEEP = 64
 /** 放着放着不动了，过这么久就当播放出错。 */
 const STALL_MS = 4_000
 /** `lost`：哪种声音都连着几句没念出来。 */
@@ -76,6 +80,12 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
   let warmed = initiallyWarm ?? !isGptSovits
   const prefetchQueue: string[] = []
   let prefetching = false
+  let pendingPlays = 0
+  let prefetchTimer: ReturnType<typeof setTimeout> | undefined
+
+  const cancelPrefetchTimer = (): void => {
+    if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined }
+  }
 
   const load = (text: string, priority: 'play' | 'prefetch'): Promise<string> => {
     const known = clips.get(text)
@@ -92,9 +102,9 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
     return next
   }
 
-  /** 串行预取队列：一次只在后台合成 1 句，合成完自动接下一句，绝不把浏览器连接或本地 GPU 堵死。 */
+  /** 串行预取队列：仅在无当前播放合成任务时后台逐句缓存，避免跟用户当前句抢单线程推理锁。 */
   const drainPrefetch = (): void => {
-    if (prefetching || (isGptSovits && !warmed)) return
+    if (prefetching || pendingPlays > 0 || (isGptSovits && !warmed)) return
     while (prefetchQueue.length > 0) {
       const next = prefetchQueue.shift()!
       if (clips.has(next)) continue
@@ -107,26 +117,33 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
     }
   }
 
+  const schedulePrefetch = (): void => {
+    if (!isGptSovits || prefetching || pendingPlays > 0 || !warmed || prefetchQueue.length === 0) return
+    cancelPrefetchTimer()
+    prefetchTimer = setTimeout(() => { prefetchTimer = undefined; drainPrefetch() }, PREFETCH_DEBOUNCE_MS)
+  }
+
   return {
     silent: false,
     strict: true,
-    prefetchCount: isGptSovits ? 5 : 4,
-    markWarmed: () => { warmed = true; drainPrefetch() },
+    prefetchCount: isGptSovits ? GPTSOVITS_PREFETCH : 4,
+    markWarmed: () => { warmed = true; schedulePrefetch() },
     prepare: (texts) => {
-      // GPT-SoVITS 冷启动期间先不发预取，热起来后在后台串行提前缓存下几段
-      if (isGptSovits && !warmed) return
-      const limit = isGptSovits ? 5 : 4
+      const limit = isGptSovits ? GPTSOVITS_PREFETCH : 4
       const batch = texts.slice(0, limit)
       if (!isGptSovits) {
         for (const text of batch) load(text, 'prefetch').catch(() => undefined)
         return
       }
+      // 每次按最新位置替换待预取列表，避免跳段后旧段落继续占着本地算力
+      prefetchQueue.length = 0
       for (const text of batch) {
         if (!clips.has(text) && !prefetchQueue.includes(text)) prefetchQueue.push(text)
       }
-      drainPrefetch()
+      if (warmed) schedulePrefetch()
     },
     speak(text, asked) {
+      cancelPrefetchTimer()
       let begun = false
       const options: SpeakOptions = {
         ...asked,
@@ -154,8 +171,16 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
       }
       const timeoutMs = isGptSovits ? (warmed ? GPTSOVITS_WARM_MS : GPTSOVITS_COLD_MS) : WAIT_MS
       const late = setTimeout(() => failNow('busy'), timeoutMs)
+      const needsFetch = isGptSovits && !clips.has(text)
+      if (needsFetch) pendingPlays += 1
+      const finishPlay = (): void => {
+        if (!needsFetch) return
+        pendingPlays = Math.max(0, pendingPlays - 1)
+        if (pendingPlays === 0 && warmed) schedulePrefetch()
+      }
       load(text, 'play').then(
         (url) => {
+          finishPlay()
           if (live && !settled) {
             if (hintTimer) clearTimeout(hintTimer)
             clearStatus()
@@ -163,17 +188,18 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
               url,
               text,
               options,
-              () => { clearTimeout(late); warmed = true },
+              () => { clearTimeout(late); warmed = true; schedulePrefetch() },
               () => failNow('failed', 'audio playback failed'),
             )
           }
         },
         (error: unknown) => {
+          finishPlay()
           if (error instanceof RemoteVoiceError) failNow(error.code, error.detail)
           else failNow(error instanceof Error ? error.message : 'failed')
         },
       )
-      return () => { live = false; clearTimeout(late); if (hintTimer) clearTimeout(hintTimer); clearStatus(); stop() }
+      return () => { live = false; cancelPrefetchTimer(); clearTimeout(late); if (hintTimer) clearTimeout(hintTimer); clearStatus(); stop() }
     },
   }
 }

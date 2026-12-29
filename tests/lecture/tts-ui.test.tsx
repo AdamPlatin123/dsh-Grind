@@ -81,6 +81,19 @@ it('顶栏显示当前音色，进弹窗顶部统一选声且全程零原生 sel
   const activeCombo = box.querySelector<HTMLButtonElement>('[data-dt2-tts="active-voice"]')
   expect(activeCombo?.dataset.value).toBe('gptsovits:gs-1')
   expect(activeCombo?.textContent).toContain('小鲸音色')
+
+  // 当前讲课声音版本徽标旁的问号点击后展示各版本速度与资源耗费差异，Esc 仅关闭该浮层
+  const guideBtn = box.querySelector<HTMLButtonElement>('[data-dt2-tts="version-guide-btn"]')
+  expect(guideBtn).not.toBeNull()
+  await act(async () => { guideBtn!.click() })
+  const popover = box.querySelector('[data-dt2-tts="version-guide-popover"]')
+  expect(popover).not.toBeNull()
+  expect(popover?.textContent).toContain('v2Pro')
+  expect(popover?.textContent).toContain('v5turbo')
+  expect(popover?.querySelector('[data-active]')?.textContent).toContain('v5turbo')
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  expect(box.querySelector('[data-dt2-tts="version-guide-popover"]')).toBeNull()
+  expect(box.querySelector('[data-dt2-tts="dialog"]')).not.toBeNull()
 })
 
 it('未检测到 GPT-SoVITS 时显示安装/连接二选一引导，脚本失败后突出 DSH 会话修复', async () => {
