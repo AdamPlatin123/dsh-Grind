@@ -214,11 +214,11 @@ Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请
 
 碰到问题请[提个 issue](../../issues/new/choose)，能带张截图最好。截图前看一眼左栏，别把不想给人看的对话名字截进去。导师讲得太浅、太深、太啰嗦，也请告诉我。
 
-也可以来微信群「DSH-Grind」聊。群里消息容易被冲走，要修的毛病还是写在 issue 里。
+也可以来微信群「DSH-Grind（2 群）」聊。群里消息容易被冲走，要修的毛病还是写在 issue 里。
 
-<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind」的二维码，2027 年 1 月 4 日前有效"></p>
+<p align="center"><img src="images/wechat-group.png" width="260" alt="微信交流群「DSH-Grind（2 群）」的二维码，2027 年 1 月 5 日前有效"></p>
 
-群二维码 7 天换一次，这张在 2027 年 1 月 4 日前有效。扫不进去就在 issue 里说一声，我换新的。
+群二维码 7 天换一次，这张在 2027 年 1 月 5 日前有效。扫不进去就在 issue 里说一声，我换新的。
 
 想改代码的看[参与开发](CONTRIBUTING.md)。仓库里的代码有时会比安装包新，差了什么看[更新记录](CHANGELOG.md)。
 
