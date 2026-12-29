@@ -173,6 +173,8 @@ describe('检查和补救', () => {
     expect(plainSay('先看 $x^2$，再看 **$\\frac{1$**。', checkTex)).toBe('先看 $x^2$，再看 frac{1。')
   })
   it('少写一个反斜杠的，还原回去', () => {
+    // 式子都写在 $ 里的，外面的 v_id/2 留给配音整条念，不拆开
+    expect(aloudOf(mended('电流 $I=2\\,\\mathrm{mA}$，v_id/2 是半边输入。'))).toContain('v id 除以 2')
     expect(mended('面积是 $2 \times 3$，斜率是 $\frac{1}{2}$，$\beta \neq 0$。')).toBe('面积是 $2 \\times 3$，斜率是 $\\frac{1}{2}$，$\\beta \\neq 0$。')
   })
 })

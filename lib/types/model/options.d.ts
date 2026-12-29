@@ -18,4 +18,9 @@ export declare const keepsOrder: ({ question, options, why }: {
     readonly options: readonly string[];
     readonly why: string;
 }) => boolean;
+/** 问「哪种说法正确」，选项却在答「能」「不能」：哪一项都接不上这个问题。 */
+export declare const missesQuestion: (question: string, options: readonly string[]) => boolean;
+/** 嘴上刚问过「能不能……」，板上写成了「哪种说法正确」：用嘴上的那一句。接不上的照原样还回去。 */
+export declare function questionFor(say: string, question: string, options: readonly string[]): string;
+export declare const MISSES = "the options answer yes or no, but the question asks which one. Word the question so that every option is an answer to it, or drop the yes and no from the options";
 //# sourceMappingURL=options.d.ts.map
