@@ -1,13 +1,14 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod';
+import type { SharedCourse } from './shared.js';
 import type { Course, Quiz } from './types.js';
 export declare const LessonId: z.ZodString;
 export declare const DaySchema: z.ZodString;
 export declare const CourseKindSchema: z.ZodEnum<{
     paper: "paper";
     short: "short";
-    long: "long";
     review: "review";
+    long: "long";
 }>;
 export declare const ANSWER_MAX = 300;
 /** 摸底题能选好几个，还能再写一句：全选（5 个，每个最多 120 字）加上自己写的也收得下。 */
@@ -30,6 +31,18 @@ export declare const PicksSchema: z.ZodArray<z.ZodObject<{
 export declare const ExamsSchema: z.ZodArray<z.ZodString>;
 export declare const QuestionId: z.ZodString;
 export declare const TopicId: z.ZodString;
+export declare const BlockId: z.ZodString;
+export declare const HeapSchema: z.ZodEnum<{
+    out: "out";
+    kept: "kept";
+    lost: "lost";
+    rusty: "rusty";
+}>;
+export declare const PutSchema: z.ZodEnum<{
+    in: "in";
+    later: "later";
+}>;
+export declare const SharedCourseSchema: z.ZodType<SharedCourse>;
 export declare const SOURCE_TEXT_MAX = 12000;
 /** 照着学的材料。那段回答的原文只随第一句话发给导师，不存进课程记录。 */
 export declare const SourceSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -62,9 +75,15 @@ export declare const PlanArgsSchema: z.ZodObject<{
             to: z.ZodNumber;
         }, z.core.$strict>>;
         exam: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        depth: z.ZodOptional<z.ZodEnum<{
+            kept: "kept";
+            lost: "lost";
+            rusty: "rusty";
+        }>>;
+        blocks: z.ZodOptional<z.ZodArray<z.ZodString>>;
         kind: z.ZodEnum<{
-            lesson: "lesson";
             test: "test";
+            lesson: "lesson";
         }>;
         title: z.ZodString;
         en: z.ZodOptional<z.ZodString>;
@@ -79,11 +98,56 @@ export declare const PlanArgsSchema: z.ZodObject<{
     instead_of: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
 export type PlanArgs = z.infer<typeof PlanArgsSchema>;
+/** 复习之前看看忘了多少：一块一道题。`needs`：前面第几块想不起来，这块就做不了。 */
+export declare const GaugeArgsSchema: z.ZodObject<{
+    blocks: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        question: z.ZodString;
+        options: z.ZodArray<z.ZodString>;
+        answer: z.ZodString;
+        why: z.ZodString;
+        needs: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+        topic: z.ZodOptional<z.ZodString>;
+        marks: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type GaugeArgs = z.infer<typeof GaugeArgsSchema>;
 export declare const QuizArgsSchema: z.ZodObject<{
     lesson: z.ZodString;
     questions: z.ZodArray<z.ZodObject<{
         question: z.ZodString;
         options: z.ZodArray<z.ZodString>;
+        circuit: z.ZodOptional<z.ZodObject<{
+            parts: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                kind: z.ZodEnum<{
+                    source: "source";
+                    resistor: "resistor";
+                    lamp: "lamp";
+                    switch: "switch";
+                    ammeter: "ammeter";
+                    voltmeter: "voltmeter";
+                }>;
+                a: z.ZodString;
+                b: z.ZodString;
+                value: z.ZodOptional<z.ZodNumber>;
+                closed: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                at: z.ZodString;
+                name: z.ZodString;
+            }, z.core.$strict>>>;
+            find: z.ZodOptional<z.ZodObject<{
+                id: z.ZodString;
+                quantity: z.ZodEnum<{
+                    current: "current";
+                    voltage: "voltage";
+                    power: "power";
+                }>;
+            }, z.core.$strict>>;
+            hide: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
         answer: z.ZodString;
         why: z.ZodString;
         point: z.ZodOptional<z.ZodNumber>;
@@ -118,8 +182,8 @@ export declare const EditSchema: z.ZodArray<z.ZodObject<{
     goal: z.ZodString;
     points: z.ZodArray<z.ZodString>;
     kind: z.ZodEnum<{
-        lesson: "lesson";
         test: "test";
+        lesson: "lesson";
     }>;
     title: z.ZodString;
     en: z.ZodOptional<z.ZodString>;

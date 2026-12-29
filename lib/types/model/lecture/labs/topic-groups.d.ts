@@ -25,7 +25,11 @@ export declare const branches: {
     engineering: {
         structures: string;
         signals: string;
+        drives: string;
+        devices: string;
+        foundry: string;
         electrical: string;
+        electronics: string;
         cad: string;
         power: string;
         embedded: string;

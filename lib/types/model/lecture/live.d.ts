@@ -14,8 +14,8 @@ export declare function checkLive(action: LiveAction): string[];
 export declare function checkAdjust(target: LiveAction, action: AdjustAction): string[];
 /** 改动以后的样子。没提到的照旧。 */
 export declare function adjusted<T extends LiveAction>(action: T, { show, wiring, volts, out, angle, from, to }: AdjustAction): T;
-/** 图上算出来的数，写给导师看：说话、答问都照它，不用自己算。 */
-export declare function factsOf(action: LiveAction): string;
+/** 图上算出来的数，写给导师看：说话、答问都照它，不用自己算。`closed`：开关合着没有，讲稿里的都合着。 */
+export declare function factsOf(action: LiveAction, closed?: boolean): string;
 /** 说出口的度数、电流得和图上的一致。`states`：这一步动之前和动之后的样子。只认写成数字的，拿不准的不管。 */
 export declare function checkSaid(states: readonly LiveAction[], say: string): string | null;
 //# sourceMappingURL=live.d.ts.map

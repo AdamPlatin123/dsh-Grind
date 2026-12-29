@@ -4,6 +4,8 @@ import type { Settled } from '../../model/course/guide.js';
 import type { LectureView } from '../../model/lecture/types.js';
 import type { LectureStore } from '../lecture/store.js';
 import type { CourseStore } from './store.js';
+/** 每一段都写好了，学习者也没在等：没有欠着的回应，没举着手。 */
+export declare function readyFor(lecture: LectureView): boolean;
 /** 正开着的那一节在白板上的进度。 */
 export declare function openLecture(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): LectureView | undefined;
 /** 正开着的那一节都备好了（或者还没开课），程序又请导师提前备的是哪一节。 */

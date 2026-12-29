@@ -13,6 +13,13 @@ export declare function phaseFrame(p: Params, t: number): {
     rpm: number;
     ms: number;
 };
+/** 每相每极对取一组整距线圈边，示意槽中的轴向电流。只取三相基波来算气隙磁场。
+ * 电角为 p 倍机械角。A 轴在右，正电流从它上方的边流出纸面。换相序不挪槽。 */
+export declare function windingSides(p: Params, t: number): {
+    phase: number;
+    degrees: number;
+    current: number;
+}[];
 export declare const phaseText: (p: Params) => string;
 /** 相电流以流入负载为正。中性线以回源为正。谐波与基波按各自频率相加。 */
 export declare function neutralState(p: Params): {

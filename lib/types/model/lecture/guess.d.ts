@@ -1,9 +1,10 @@
+import type { Schematic } from '../circuit/plan.js';
 import type { LiveAction } from './live.js';
 import type { Action, BarsAction, Guess, Locale, PhysicsAction, PlotAction } from './types.js';
 /** 一条曲线记成横轴上等距的这么多个高度。 */
 export declare const GUESS_POINTS = 41;
 type Drawn = PlotAction | BarsAction;
-export type GuessAction = Drawn | LiveAction | PhysicsAction;
+export type GuessAction = Drawn | LiveAction | PhysicsAction | Schematic;
 /** 这一步画之前可以先猜，就给出导师的那句邀请。 */
 export declare const inviteOf: (action: Action | undefined) => string | undefined;
 export declare const guessXs: ({ xMin, xMax }: Pick<PlotAction, "xMin" | "xMax">) => number[];

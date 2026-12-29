@@ -8,8 +8,9 @@
 import type { Locale } from '../lecture/types.js';
 import type { ArticlePart, FoundArticle } from './article.js';
 import type { FoundExam } from './exam.js';
-/** `photos`：几张照片拼成的一份。`web`：网上的一门课，只有字，没有原文件，也画不出一页的样子。 */
-export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web';
+/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：Markdown、txt。后两种只有字，画不出一页的样子。 */
+export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web' | 'text';
+export declare const onlyWords: (kind: BookKind) => boolean;
 /** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
 export interface Source {
     url: string;
