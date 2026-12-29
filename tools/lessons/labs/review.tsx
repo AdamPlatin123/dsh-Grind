@@ -22,6 +22,7 @@ import { engineering } from './engineering/index.js'
 import { circuits } from '../circuit/index.js'
 import { Practice, circuitStyle, quizRoute } from '../circuit/practice.js'
 import { pathways,Continue,Tracks,Index,progress,destination } from '../silicon/index.js'
+import { tasks } from '../silicon/tasks.js'
 import { pathStyles } from '../silicon/styles.js'
 declare const __SILICON__:boolean
 const paths=typeof __SILICON__!=='undefined' && __SILICON__
@@ -113,6 +114,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
   // 减少动态时画面直接停在本步终点，随图保留整步讲解。等预测时只显示问题。
   const spoken = (reduce || (paths||isCircuit) && finished) && !waiting ? segment.steps[view.active]?.say : view.caption
+  const challenge=paths&&tasks[name]?.[zh?0:1]
   const caption = compared ? segment.steps[view.active]?.say || segment.title : spoken || segment.title
   const supply=course?.questions.get(name)?.missing && view.active===1
   return <>
@@ -123,7 +125,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
           onClick={()=>player.pause()}><Icon name="pause"/></button>}
         {paths&&view.active>start&&<button type="button" className="dt2-btn dt2-btn-quiet dt2-bound dt2-path-back"
           aria-label={local('上一步','Previous step')} title={local('上一步','Previous step')} onClick={()=>{player.pause();player.back()}}><Icon name="prev" size={16}/></button>}
-        <p className="dt2-lab-trying">{local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
+        <p className="dt2-lab-trying">{challenge||local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
         <p><Line text={caption}/></p>
         {paths&&<span className="dt2-bound dt2-lesson-count">{Math.max(1,view.active+1-start)} / {segment.steps.length-start}</span>}
         {more?<Continue name={name} zh={zh}/>:<button type="button" className="dt2-btn dt2-btn-quiet dt2-bound" data-next="" onClick={next}>
@@ -143,7 +145,12 @@ function App(){
   const option=(k:string)=><option key={k} value={k}>{local(...topics[k]!)}</option>
   const reset=()=>{setBoardPrefs({trying:'ask'});again(x=>x+1)}
   useEffect(()=>{
-    const choose = () => {select(current());reset()}
+    const choose = () => {
+      select(current())
+      // 换课保留学习者选的「以后都这样」。主动从头看仍可重选。
+      if(paths)again(x=>x+1)
+      else reset()
+    }
     window.addEventListener('hashchange',choose)
     return ()=>window.removeEventListener('hashchange',choose)
   },[])
