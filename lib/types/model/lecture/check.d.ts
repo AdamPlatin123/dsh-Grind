@@ -1,7 +1,3 @@
-/**
- * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
- * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
- */
 import type { Clipping } from '../book/article.js';
 import type { BookPage } from '../book/types.js';
 import type { Element } from './elements.js';

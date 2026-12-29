@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
 import { continueText, followThrough } from './resume.js'
 import { trialFacts } from './trial.js'
@@ -10,6 +11,7 @@ import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
 import { TELL_LINES } from '../../model/lecture/retell.js'
 import { LAB_INPUTS, CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
+import { RETELL } from './effort.js'
 import type { AskEfforts } from './effort.js'
 import type { Waits, WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
@@ -35,8 +37,10 @@ export interface HttpDeps {
   readonly mendsOf?: (key: string, point: number) => string | undefined
   /** 最后那道自己写的题跳过了，没有回应可等：该请导师出小测了。返回要对它说的话。不在一门课里就没有。 */
   readonly quizNext?: (key: string) => string | undefined
-  /** 举手问的这一句想多深。 */
+  /** 回答他时想多深。 */
   readonly efforts?: Pick<AskEfforts, 'list' | 'turn'> | undefined
+  /** 往下听了一步。带着过一遍的课，这一节都写好了就趁现在备下一节。 */
+  readonly onward?: (key: string) => Promise<void>
   /** 听了一步、答了一题，记进当天的活跃度。 */
   readonly onStudied?: (what: 'steps' | 'answers') => void
 }
@@ -50,10 +54,19 @@ const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
-const Frame = z.object({ at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), setups: z.array(z.object({
-  values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative(),
-})).min(1).max(2) })
+const Place = z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/)
+const Stuff = z.enum(['air', 'water', 'ice', 'glass', 'diamond'])
+/** 这里只看写法。条件合不合这张图在 `trial.ts` 里查：不合就不带，问题照样送到。 */
+const Frame = z.union([
+  z.object({ at: Place, setups: z.array(z.object({ values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative() })).min(1).max(2) }),
+  z.object({ at: Place, own: z.union([
+    z.object({ wiring: z.enum(['series', 'parallel']), volts: z.number(), out: z.array(z.number()).max(3), closed: z.boolean() }),
+    z.object({ from: Stuff, to: Stuff, angle: z.number() }),
+    z.object({ circuit: z.unknown() }),
+  ]) }),
+])
 const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
+const Jotted = Session.extend(JotChange.shape)
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -78,7 +91,7 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 const say = (view: LectureView, zh: string, en: string): string => (view.lecture.locale === 'zh' ? zh : en)
 
 export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof followThrough>, 'ended' | 'forget'> {
-  const { store, wake, running, teaching = () => true, wrongAgain, mendsOf, quizNext, onStudied } = deps
+  const { store, wake, running, teaching = () => true, wrongAgain, mendsOf, quizNext, onward, onStudied } = deps
   const follow = followThrough(deps)
   const responseTo = (key: string, request: string): Waits => ({ tool: 'whiteboard_teach', lesson: splitKey(key).lessonId, request })
   const answer = (res: ServerResponse, view: LectureView | undefined, extra: Partial<WakeResult> = {}): void =>
@@ -102,9 +115,10 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
     },
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
-      const view = await store.setCursor(sessionId, cursor, rate)
+      const view = await prepare(await store.setCursor(sessionId, cursor, rate))
       onStudied?.('steps')
-      answer(res, await prepare(view))
+      if (teaching(sessionId)) await onward?.(sessionId)
+      answer(res, view)
     },
     '/anchor': async (body, res) => {
       const { sessionId, segmentId, anchor } = Anchor.parse(body)
@@ -122,6 +136,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       const { view, owed } = await store.setReply(sessionId, segmentId, text, again?.mends)
       if (text !== null) onStudied?.('answers')
       if (owed) follow.track(view)
+      if (owed) await deps.efforts?.turn(sessionId, undefined, segmentId)
       if (again) {
         const sent = wake(sessionId, again.text, responseTo(sessionId, segmentId))
         return answer(res, sent.prompted ? view : await store.sayPrepared(sessionId, segmentId), sent.prompted ? sent : {})
@@ -163,12 +178,19 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       onStudied?.('answers')
       const again = (view.lecture.retells?.length ?? 1) > 1
       const aloud = onBoard.some(({ spoken }) => spoken)
+      await deps.efforts?.turn(sessionId, undefined, RETELL)
       answer(res, view, wake(sessionId, [
         again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
           : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:'),
         ...(aloud ? [say(view, '（我是开口说的，字是自动转出来的，有的字可能听错了。）', '(I said this out loud. The words were typed automatically, so a few may be misheard.)')] : []),
         ...onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`),
       ].join('\n'), { tool: 'whiteboard_listen', lesson: splitKey(sessionId).lessonId }))
+    },
+    // 学习者自己的笔记：只存着，不告诉导师，也不算动了课
+    '/jots': async (body, res) => {
+      const { sessionId, ...change } = Jotted.parse(body)
+      await store.jot(sessionId, change)
+      send(res, 200, { ok: true })
     },
     '/continue': async (body, res) => {
       const view = store.need(Session.parse(body).sessionId)
@@ -192,6 +214,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
         const { sessionId } = Session.parse({ sessionId: url.searchParams.get('sessionId') })
         return send(res, 200, { ok: true, ...(await deps.efforts?.list(sessionId) ?? { efforts: [] }) })
       }
+      if (path === '/jots' && req.method === 'GET') return send(res, 200, { ok: true, jots: store.jots(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId) })
       if (path === '/state' && req.method === 'GET') {
         const { sessionId, telling } = Look.parse({ sessionId: url.searchParams.get('sessionId'), telling: url.searchParams.get('telling') ?? undefined })
         return answer(res, store.view(sessionId, telling), telling === undefined ? follow.poll(sessionId) : undefined)

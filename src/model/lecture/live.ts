@@ -51,12 +51,12 @@ export function adjusted<T extends LiveAction>(action: T, { show, wiring, volts,
 }
 
 const one = (value: number): number => Number(value.toFixed(1))
-/** 图上算出来的数，写给导师看：说话、答问都照它，不用自己算。 */
-export function factsOf(action: LiveAction): string {
+/** 图上算出来的数，写给导师看：说话、答问都照它，不用自己算。`closed`：开关合着没有，讲稿里的都合着。 */
+export function factsOf(action: LiveAction, closed = true): string {
   if (action.type === 'molecule') return `${action.formula}, angle ${MOLECULES[action.formula].angle} degrees, each bond ${MOLECULES[action.formula].length} pm`
   if (action.type === 'circuit') {
-    const { lamps, total } = solve(action.ohms, circuitStart(action))
-    return `${action.wiring}, ${action.volts} V, ${lamps.map(({ amps }, i) => `bulb ${i + 1} ${Number(amps.toFixed(3))} A${action.out?.includes(i + 1) ? ' (unscrewed)' : ''}`).join(', ')}, battery ${Number(total.toFixed(3))} A`
+    const { lamps, total } = solve(action.ohms, { ...circuitStart(action), closed })
+    return `${action.wiring}, ${action.volts} V, ${closed ? '' : 'switch open, '}${lamps.map(({ amps }, i) => `bulb ${i + 1} ${Number(amps.toFixed(3))} A${action.out?.includes(i + 1) ? ' (unscrewed)' : ''}`).join(', ')}, battery ${Number(total.toFixed(3))} A`
   }
   const { out, critical } = bend(action)
   return `${action.from} to ${action.to}, in at ${one(action.angle)} degrees, ${out === null ? 'all of it reflects back' : `out at ${one(out)} degrees`}${critical === null ? '' : `, total reflection above ${one(critical)} degrees`}`

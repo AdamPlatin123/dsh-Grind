@@ -53,7 +53,8 @@ export function WebRetry({ id, link, tried }: { readonly id: number; readonly li
 }
 
 /** `topic`：他已经写了想学什么，先替他填上。`start`：一上来就摊开。 */
-export function WebPut({ topic, start = false }: { readonly topic: string; readonly start?: boolean }): ReactNode {
+/** `beside`：和这个按钮排在一行的别的来处。 */
+export function WebPut({ topic, start = false, beside }: { readonly topic: string; readonly start?: boolean; readonly beside?: ReactNode }): ReactNode {
   const copy = useWebText()
   const locale = useLocale()
   const { papers } = useTray()
@@ -91,7 +92,10 @@ export function WebPut({ topic, start = false }: { readonly topic: string; reado
   const hits = found && found.query === offer.query ? found.hits : undefined
   return (
     <div className="dt2-web" data-open={open || undefined}>
-      <button type="button" className="dt2-btn dt2-btn-quiet" aria-expanded={open} data-dt2-action="web-open" onClick={() => { setResult(undefined); setOpen(!open); if (!open) setTimeout(() => box.current?.focus(), 0) }}><Icon name="globe" size={16} />{copy.open}</button>
+      <div className="dt2-papers-put">
+        <button type="button" className="dt2-btn dt2-btn-quiet" aria-expanded={open} data-dt2-action="web-open" onClick={() => { setResult(undefined); setOpen(!open); if (!open) setTimeout(() => box.current?.focus(), 0) }}><Icon name="globe" size={18} />{copy.open}</button>
+        {beside}
+      </div>
       {open && (
         <div className="dt2-web-panel" data-dt2-web="">
           <div className="dt2-web-ask">

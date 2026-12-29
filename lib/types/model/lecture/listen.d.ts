@@ -12,8 +12,8 @@ export declare const ListenArgsSchema: z.ZodObject<{
         line: z.ZodNumber;
         quote: z.ZodOptional<z.ZodString>;
         heard: z.ZodEnum<{
-            wrong: "wrong";
             right: "right";
+            wrong: "wrong";
             unclear: "unclear";
         }>;
         note: z.ZodOptional<z.ZodString>;

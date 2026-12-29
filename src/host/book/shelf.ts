@@ -1,7 +1,7 @@
 /**
  * 学习者放进来的教材和资料，都存在本机：DSH 数据目录下的 `diagnostic-tutor/books`，一份一个文件夹。
  *
- * - 里面有原文的 PDF、认出来的字和目录、画好的页。Word、PPT 和照片先变成 PDF，后面都一样。
+ * - 里面有原文的 PDF、认出来的字和目录、画好的页。Word、PPT 和照片先变成 PDF，后面都一样。Markdown、txt 和网页只有字。
  * - 扫描的页没有字，先收下，记着是哪几页。认字要学习者点了头才开始，在 `scans.ts`；认出来的交回这里存。
  * - 编号由内容算，同一个文件放两次还是同一份。
  * - 这里不联网。发给模型的，只有讲到的那几页的字，和学习者点了头请它认的那几页的图。
@@ -13,16 +13,18 @@ import { join } from 'node:path'
 
 import type { FoundArticle } from '../../model/book/article.js'
 import { dissect, MOST_PAGES as ARTICLE_LIMIT, sectionsOf } from '../../model/book/dissect.js'
-import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
+import { blankOf, chaptersOf, isDeck, shiftOf } from '../../model/book/outline.js'
 import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
-import { BOOK_ID, SCANNED, textOnly } from '../../model/book/types.js'
+import { BOOK_ID, onlyWords, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage, Chapter, PageLine, Span } from '../../model/book/types.js'
 import { noEyes } from './eyes.js'
 import { move } from './move.js'
 import type { Eyes } from './eyes.js'
 import type { Office, OfficeKind } from './office.js'
+import { textBook } from './notes.js'
 import { jpegSize, photosToPdf } from './photo-pdf.js'
+import { plainOffice } from './plain-office.js'
 import { render } from './drawing.js'
 import { Paged } from './paged.js'
 import { photoType } from './scan.js'
@@ -32,8 +34,7 @@ import { drawPdf, readPdf, warmReader } from './read.js'
 import type { ReadReply } from './read.js'
 import { BookError, diskError, keepConverted, MAX_BYTES, preflight, stage, typeOf } from './upload.js'
 
-export { BookError, MAX_BYTES, typeOf } from './upload.js'
-export type { AddTrouble } from './upload.js'
+export { type AddTrouble, BookError, MAX_BYTES, typeOf } from './upload.js'
 
 export const MOST_PHOTOS = 40
 /** 一页长的那边画多少个点：A4 够放大看清小字。横着的卷子、横着存的照片也一样清楚，不然缩小了发给模型，小字就认不出来。 */
@@ -42,7 +43,8 @@ const LONG = 1754
 const SHARP = 2400
 const KEEP_OPEN = 4
 
-const KINDS: Readonly<Record<'pdf' | OfficeKind, BookKind>> = { pdf: 'pdf', doc: 'word', docx: 'word', ppt: 'slides', pptx: 'slides' }
+const KINDS: Readonly<Record<'pdf' | OfficeKind, BookKind>> = { pdf: 'pdf', doc: 'word', docx: 'word', odt: 'word', ppt: 'slides', pptx: 'slides', odp: 'slides' }
+const cleaned = (name: string): string => name.replace(/[\p{Cc}]/gu, '').trim().slice(0, 200)
 const idOf = (bytes: readonly Uint8Array[]): string => { const hash = createHash('sha256'); for (const one of bytes) hash.update(one); return `b${hash.digest('hex').slice(0, 10)}` }
 /** 少放最后几张时，这一份的编号会是什么。张数多的在前。 */
 function idsBefore(photos: readonly Uint8Array[]): string[] { const hash = createHash('sha256'); return photos.slice(0, -1).map((one) => `b${hash.update(one).copy().digest('hex').slice(0, 10)}`).reverse() }
@@ -52,10 +54,10 @@ type Extra = Pick<Extract<ReadReply, { pages: unknown }>, 'marks' | 'labels'>
 const sectioned = (pages: readonly BookPage[], had: Chapter[], shift: number | undefined): Chapter[] => { const own = had.length < 3 ? chaptersOf(pages, sectionsOf(pages), 'pdf', shift) : had; return own.length > had.length ? own : had }
 /** 从字里认出来的：目录、印的页码、哪几页没有字、有哪些题；像论文的，还有图、表、公式。 */
 function knownOf(pages: readonly BookPage[], { marks, labels }: Extra, kind: BookKind, name: string): Pick<Book, 'chapters' | 'shift' | 'blank' | 'exam' | 'article'> {
-  const shift = kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels)
+  const [shift, exam] = [kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels), splitExam(pages, name)]
   const article: FoundArticle = kind === 'slides' ? { likely: false, parts: [] } : dissect(pages)
-  const chapters = chaptersOf(pages, marks, kind, shift)
-  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam: splitExam(pages, name), article }
+  const chapters = chaptersOf(pages, marks, kind === 'pdf' && marks.length === 0 && !exam.likely && !article.likely && isDeck(pages) ? 'slides' : kind, shift)
+  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam, article }
 }
 /** 照片没有名字，卷子、论文上印着的标题就是它的名字。 */
 const titled = (book: Book): Book => { const title = book.article?.likely ? book.article.title : book.exam?.papers[0]?.name; return book.kind === 'photos' && title !== undefined ? { ...book, name: title } : book }
@@ -149,11 +151,12 @@ export class Books {
     if (had) return had
     const type = typeOf(bytes, name)
     if (type === null) throw new BookError('type')
+    if (type === 'text') return this.#shelve(textBook(bytes, id, cleaned(name) || id))
     if (bytes.length > (type === 'pdf' ? MAX_BYTES.pdf : MAX_BYTES.office)) throw new BookError('too-big')
     let pdf = bytes
     if (type !== 'pdf') {
       if (!this.office.ready()) throw new BookError('no-office')
-      try { pdf = await this.office.toPdf(bytes, id, type) } catch { throw new BookError('not-converted') }
+      try { pdf = await this.office.toPdf(plainOffice(bytes), id, type) } catch { throw new BookError('not-converted') }
     }
     return this.#keep(id, pdf, name, KINDS[type])
   }
@@ -165,7 +168,7 @@ export class Books {
     const { marks, labels } = got
     const had = new Set(before ? before.pages.map((_, i) => i + 1).filter((no) => !before.book.scan!.todo.includes(no)) : [])
     const pages = got.pages.map((page, i) => (had.has(i + 1) ? before!.pages[i]! : page))
-    const name = given.replace(/[\p{Cc}]/gu, '').trim().slice(0, 200) || id
+    const name = cleaned(given) || id
     const total = got.total ?? pages.length
     if (!total) throw new BookError('broken')
     const index: Book['index'] = total > pages.length ? { done: pages.length, preview: pages.length, state: got.stopped ? 'stopped' : 'reading' } : undefined
@@ -196,13 +199,12 @@ export class Books {
     this.#open.set(book.id, Promise.resolve({ book, pages }))
     this.#trim()
   }
-  /** 网页读成的一份：没有原文件，只存字。 */
-  adopt({ book, pages }: { readonly book: Book; readonly pages: BookPage[] }): Promise<Book> {
-    return this.#once(book.id, async () => {
-      if (!await this.get(book.id)) await this.#store(book, pages, async (draft) => { await Promise.all([['text', pages], ['book', book]].map(([name, data]) => writeFile(join(draft, `${name as string}.json`), JSON.stringify(data)))) })
-      return book
-    })
+  /** 只有字的一份：Markdown、txt，还有网页（`adopt`）。 */
+  async #shelve({ book, pages }: { readonly book: Book; readonly pages: BookPage[] }): Promise<Book> {
+    if (!await this.get(book.id)) await this.#store(book, pages, async (draft) => { await Promise.all([['text', pages], ['book', book]].map(([name, data]) => writeFile(join(draft, `${name as string}.json`), JSON.stringify(data)))) })
+    return book
   }
+  adopt(own: { readonly book: Book; readonly pages: BookPage[] }): Promise<Book> { return this.#once(own.book.id, () => this.#shelve(own)) }
 
   /** 改一份存着的。删掉了就不再写回去。 */
   #change(id: string, next: (own: Own) => Promise<Own | undefined> | Own | undefined): Promise<Own | undefined> {
@@ -313,7 +315,9 @@ export class Books {
   async article(id: string): Promise<{ readonly found: FoundArticle; readonly chapters: Chapter[] } | undefined> {
     const own = await this.#forAnalysis(id, ARTICLE_LIMIT)
     if (!own) return undefined
-    const { pages, book: { article, chapters, shift, index } } = own
+    const { pages, book: { article, chapters, shift, index, kind } } = own
+    // 只有字的剪不出图
+    if (onlyWords(kind)) return { found: { likely: false, parts: [] }, chapters }
     return { found: !index && article?.likely ? article : dissect(pages, true), chapters: pages.length ? sectioned(pages, chapters, shift) : chapters }
   }
 
@@ -344,7 +348,7 @@ export class Books {
   /** 先画好这几页，用到时不用等。已经画好的、正在画的不重复画。 */
   async draw(id: string, wanted: readonly number[]): Promise<void> {
     const own = await this.#pages(id)
-    if (!own || textOnly(own.book)) return
+    if (!own || onlyWords(own.book.kind)) return
     const folder = join(this.dir, id)
     const missing: number[] = []
     const waits: Promise<void>[] = []

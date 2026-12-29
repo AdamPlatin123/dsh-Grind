@@ -20,11 +20,11 @@ export declare const Textbook: z.ZodObject<{
         stats: "stats";
     }>;
     level: z.ZodEnum<{
-        high: "high";
         middle: "middle";
+        high: "high";
+        unspecified: "unspecified";
         college: "college";
         advanced: "advanced";
-        unspecified: "unspecified";
     }>;
     audience: z.ZodTuple<[z.ZodString, z.ZodString], null>;
     needs: z.ZodTuple<[z.ZodString, z.ZodString], null>;
@@ -39,8 +39,8 @@ export declare const Textbook: z.ZodObject<{
     pdf: z.ZodNullable<z.ZodString>;
     access: z.ZodEnum<{
         unknown: "unknown";
-        download: "download";
         online: "online";
+        download: "download";
         buy: "buy";
     }>;
     license: z.ZodNullable<z.ZodString>;
@@ -65,10 +65,10 @@ export declare const Selection: z.ZodObject<{
     }, z.core.$strip>>>;
     step: z.ZodEnum<{
         find: "find";
-        own: "own";
-        ask: "ask";
         skip: "skip";
         use: "use";
+        own: "own";
+        ask: "ask";
     }>;
     cards: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -91,11 +91,11 @@ export declare const Selection: z.ZodObject<{
             stats: "stats";
         }>;
         level: z.ZodEnum<{
-            high: "high";
             middle: "middle";
+            high: "high";
+            unspecified: "unspecified";
             college: "college";
             advanced: "advanced";
-            unspecified: "unspecified";
         }>;
         audience: z.ZodTuple<[z.ZodString, z.ZodString], null>;
         needs: z.ZodTuple<[z.ZodString, z.ZodString], null>;
@@ -110,8 +110,8 @@ export declare const Selection: z.ZodObject<{
         pdf: z.ZodNullable<z.ZodString>;
         access: z.ZodEnum<{
             unknown: "unknown";
-            download: "download";
             online: "online";
+            download: "download";
             buy: "buy";
         }>;
         license: z.ZodNullable<z.ZodString>;
@@ -122,18 +122,18 @@ export declare const Selection: z.ZodObject<{
     topic: z.ZodOptional<z.ZodString>;
     read: z.ZodOptional<z.ZodArray<z.ZodString>>;
     search: z.ZodOptional<z.ZodEnum<{
-        failed: "failed";
-        pending: "pending";
-        unavailable: "unavailable";
-        empty: "empty";
         done: "done";
+        empty: "empty";
+        pending: "pending";
+        failed: "failed";
+        unavailable: "unavailable";
     }>>;
     pace: z.ZodOptional<z.ZodEnum<{
         exam: "exam";
+        depth: "depth";
         start: "start";
         quick: "quick";
         practice: "practice";
-        depth: "depth";
     }>>;
 }, z.core.$strip>;
 export type SelectionState = z.infer<typeof Selection>;

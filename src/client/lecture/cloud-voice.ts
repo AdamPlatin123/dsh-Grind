@@ -1,9 +1,10 @@
 /**
  * DeepSeek 的声音：宿主端合成，这里只管播放。学习者自己选了才会用。
  * 下一句提前要好，中间不停顿；哪一句没拿到，就换电脑自带的声音接着讲，不让课停下来。
- * 只换那一句，后面的接着试。没有账号、余额不够的，再试也没用，才一直换下去。
+ * 念到一半断了，也从断的地方接着念，不从头再来。只换那一句，后面的接着试。没有账号、余额不够的，再试也没用，才一直换下去。
  */
 import type { CloudVoice } from '../../model/lecture/timing.js'
+import { stoppedAt } from './playing.js'
 import type { SpeakOptions, Voice } from './voice.js'
 
 const BASE = '/diagnostic-tutor/voice'
@@ -14,9 +15,12 @@ const WAIT_AGAIN_MS = 4_000
 /** 连着断了两句、三句……，先歇这么久再试，免得每一句前面都停一下。 */
 const RESTS_MS = [15_000, 60_000]
 const KEEP = 24
-export type CloudProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed'
+/** 放着放着不动了，过这么久就当它断了。 */
+const STALL_MS = 4_000
+/** `lost`：哪种声音都连着几句没念出来。 */
+export type CloudProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'lost'
 /** 这几种过一会儿可能就好了，说一声就够。 */
-export const PASSING = ['busy', 'offline', 'failed'] as const satisfies readonly CloudProblem[]
+export const PASSING = ['busy', 'offline', 'failed', 'lost'] as const satisfies readonly CloudProblem[]
 
 export async function cloudReady(): Promise<boolean> {
   try { return ((await (await fetch(`${BASE}/state`)).json()) as { ready?: boolean }).ready === true } catch { return false }
@@ -51,8 +55,12 @@ export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble:
   return {
     silent: false,
     prepare: (texts) => { if (!off()) for (const text of texts) load(text).catch(() => undefined) },
-    speak(text, options) {
-      const instead = (): (() => void) => { if (backup) return backup.speak(text, options); options.onFail(); return () => {} }
+    speak(text, asked) {
+      /** 念到第几个字了。换别的声音时从这里接着念。 */
+      let at = asked.from ?? 0
+      let begun = false
+      const options: SpeakOptions = { ...asked, onStart: () => { if (!begun) { begun = true; asked.onStart() } }, onProgress: (index) => { at = Math.max(at, index); asked.onProgress(index) } }
+      const instead = (): (() => void) => { if (backup) return backup.speak(text, { ...options, from: at > 0 ? stoppedAt(text, at, 0, options.rate) : 0 }); options.onFail(); return () => {} }
       if (off()) return instead()
       let stop = (): void => {}
       let live = true
@@ -90,10 +98,19 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
     if (audio.duration > 0 && Number.isFinite(audio.duration)) onProgress(Math.floor((audio.currentTime / audio.duration) * text.length))
     frame = requestAnimationFrame(follow)
   }
-  const over = (then: () => void) => () => { if (live) { live = false; cancelAnimationFrame(frame); then() } }
+  // 耳机断开、别的软件抢走声音，会把它停在半路，也不报错：先请它接着放，放不动就换别的声音
+  let [seen, still] = [-1, 0]
+  const watch = setInterval(() => {
+    if (audio.ended) return
+    still = audio.currentTime === seen ? still + 1_000 : 0
+    seen = audio.currentTime
+    if (still >= STALL_MS) over(fail)()
+    else if (still > 0 && audio.paused) audio.play().catch(() => undefined)
+  }, 1_000)
+  const over = (then: () => void) => () => { if (live) { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause(); then() } }
   audio.onplaying = () => { if (live) { heard(); onStart(); follow() } }
   audio.onended = over(onEnd)
   audio.onerror = over(fail)
   audio.play().catch(over(fail))
-  return () => { live = false; cancelAnimationFrame(frame); audio.pause() }
+  return () => { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause() }
 }

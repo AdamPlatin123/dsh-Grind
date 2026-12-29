@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react'
 import { branchesOf, tickedOf } from '../../model/book/pick.js'
 import type { Branch, Ticked } from '../../model/book/pick.js'
 import { countParts, showcase } from '../../model/book/article.js'
-import { pageName, shortName, textOnly, within } from '../../model/book/types.js'
+import { ACCEPT, PHOTOS } from '../../model/book/formats.js'
+import { onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
@@ -24,14 +25,14 @@ import { useObsidianText } from './obsidian-text.js'
 import { addFiles, addFolder, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
 import type { Paper, PendingFolder } from './tray.js'
 
-const PHOTOS = '.jpg,.jpeg,.png,.heic,.heif,.webp'
-const ACCEPT = `.pdf,.doc,.docx,.ppt,.pptx,${PHOTOS}`
 /** 目录不长就全摊开，长的先只看每一章。 */
 const SHORT = 14
 
 /** 不勾章节也行：带了卷子或者论文，教材只是拿来翻的。 */
 type Lax = 'exam' | 'article' | undefined
 const ROLES: readonly PaperRole[] = ['book', 'exam', 'article']
+/** 往年卷子要把题剪成图，只有字的剪不了。 */
+const rolesOf = ({ kind }: Book): readonly PaperRole[] => (kind === 'text' ? ['book', 'article'] : ROLES)
 
 function Tick({ state, onTick, label, children }: { readonly state: Ticked; readonly onTick: () => void; readonly label: string; readonly children: ReactNode }): ReactNode {
   const box = useRef<HTMLInputElement | null>(null)
@@ -143,7 +144,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
       {book ? <Front book={book} busy={busy} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{nameOfPaper(paper)}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? copy.trouble[trouble] ?? web.trouble[trouble] ?? obsidian.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, textOnly(book) ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? obsidian.trouble[trouble] ?? copy.trouble[trouble] ?? web.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, onlyWords(book.kind) ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
         {book?.index && book.index.state !== 'ready' && <p data-dt2-progress={book.index.state}>
           <span role="status">{firstPick && indexing ? (book.index.through ?? 0) < firstPick ? copy.index.starting(firstPick) : copy.index.picking(book.index.through!) : copy.index[book.index.state](book.index.through ?? book.index.done, book.pages)}</span>{' '}
           <button type="button" className="dt2-btn-link" data-dt2-action="index-book" onClick={() => void bookProgress(key, indexing ? 'paused' : 'reading')}>{indexing ? copy.index.pause : copy.index.go}</button>{' '}
@@ -163,9 +164,9 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
         )}
         {(trouble === 'web-closed' || trouble === 'web-thin') && paper.link && <WebRetry id={key} link={paper.link} tried={!!paper.triedPaid} />}
         {book?.source && <p data-dt2-source={book.source.by}>{web.pages(book.source.from)}{book.source.by === 'deepseek' && ` · ${web.paid}`} · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
-        {book && !unread && !textbook && !textOnly(book) && (
-          <div className="dt2-seg" role="group" aria-label={copy.role} data-of={ROLES.length} data-at={ROLES.indexOf(role)}>
-            {ROLES.map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
+        {book && !unread && !textbook && book.kind !== 'web' && (
+          <div className="dt2-seg" role="group" aria-label={copy.role} data-of={rolesOf(book).length} data-at={rolesOf(book).indexOf(role)}>
+            {rolesOf(book).map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
           </div>
         )}
       </div>
@@ -235,7 +236,7 @@ function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
-export function PaperPicker({ want = false, textbook = false, topic = '', web = false }: { readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
+export function PaperPicker({ want = false, textbook = false, topic = '', web = false, beside }: { /** 「照网上的课学」旁边再放一个来处。 */ readonly beside?: ReactNode;  readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
   const copy = useBookText()
   const { papers, kept, folder, pending } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
@@ -265,7 +266,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
       {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}</p>}
-      {!web && <WebPut topic={topic} />}
+      {!web && <WebPut topic={topic} beside={beside} />}
       {/* 选教材那一页自己有入口，这里不再放一个 */}
       {!textbook && <ObsidianPut />}
       {rest.length > 0 && (
@@ -284,7 +285,8 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
 }
 
 /** 整个主页都接得住拖进来的文件。自己接了，就不再传给 DSH 的输入框，免得两边都收一份。 */
-export function useDropping(): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
+/** `onCourse`：拖进来的是别人发来的课，不是资料。 */
+export function useDropping(onCourse?: (file: File) => void): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
   const copy = useBookText()
   const depth = useRef(0)
   const [over, setOver] = useState(false)
@@ -305,7 +307,12 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
         reset()
         const folders = droppedFolders(event.dataTransfer.items)
         if (folders) void walkFolders(folders).then(addFolder)
-        else addFiles([...event.dataTransfer.files], copy.photos)
+        else {
+          const files = [...event.dataTransfer.files]
+          const course = onCourse && files.find(({ name }) => /\.json$/i.test(name))
+          if (course) onCourse(course)
+          else addFiles(files, copy.photos)
+        }
       }),
     },
   }

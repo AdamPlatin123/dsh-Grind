@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { adrift, findOnPage, overFigure } from '../../../model/book/find.js'
 import type { Spot } from '../../../model/book/find.js'
 import { Face } from '../../book/clip.js'
-import { booksAway, useSheet } from '../../book/sheets.js'
+import { booksAway, booksSpread, useSheet } from '../../book/sheets.js'
 import { useBookText } from '../../book/text.js'
 import { Icon } from '../../ui/icons.js'
 import { spotsOn } from '../circle/page.js'
@@ -73,7 +73,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
   const { book, page: no, focus, label = '' } = item.action
   const sheet = useSheet(book, no)
   const part = ease(useProgress(player, item.beat))
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(booksSpread)
   const page = sheet?.page
   const tall = page ? page.h / page.w : 1.414
   const wide = Math.max(200, Math.min(width, tall < 1 ? WIDEST_SLIDE : WIDEST))

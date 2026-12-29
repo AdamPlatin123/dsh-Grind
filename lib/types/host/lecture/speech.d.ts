@@ -12,6 +12,9 @@ export interface Keys {
     ready(): Promise<boolean>;
     key(): Promise<string | undefined>;
 }
+/** 只认填好的 API Key。配音用这个：它不收账号登录的令牌，带过去只会回 401。 */
+export declare function apiKey(ctx: Context): Keys;
+/** 没填 API Key 的，用在 DSH 里登录的账号。语音识别用这个。 */
 export declare function hostKeys(ctx: Context): Keys;
 /** 一边合成一边返回的 WAV，文件头里的长度是占位的。按实际收到的写回去，播放器才知道有多长。 */
 export declare function fixLength(wav: Buffer): Buffer;

@@ -1,5 +1,7 @@
+import type { Circuit, LabFigure } from '../circuit/plan.js';
 import type { Piece } from '../lecture/retell.js';
 import type { LectureView, LessonSheet, NoteStyle } from '../lecture/types.js';
+import type { FirstStep } from './gauge.js';
 import type { CourseView, PauseView } from './types.js';
 export interface Slip {
     readonly kind: NoteStyle | 'plain' | 'derive' | 'table';
@@ -11,6 +13,8 @@ export interface Slip {
 }
 /** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
 export interface MissedQuestion {
+    readonly lab?: LabFigure;
+    readonly circuit?: Circuit;
     readonly question: string;
     readonly answer: string;
     readonly why: string;
@@ -34,5 +38,5 @@ export interface LessonNotes {
 }
 export declare function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[];
 /** 存成文件用的 Markdown。 */
-export declare function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string): string;
+export declare function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string, steps?: readonly FirstStep[]): string;
 //# sourceMappingURL=notes.d.ts.map

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { localDay } from '../../model/course/types.js'
 import groupCode from '../ui/art/wechat-group.webp'
+import { GlassSwitch } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
 import { PlainSwitch } from '../ui/plain.js'
 import { useLocale } from '../text.js'
@@ -70,6 +71,7 @@ export function About({ now }: { readonly now?: Date }): ReactNode {
               <div className="dt2-about-links"><Out href={`${REPO}/issues/new/choose`}>{about.issue}</Out><Out href={`${REPO}/blob/main/CHANGELOG.md`}>{about.changes}</Out><Out href={REPO}>GitHub</Out></div>
             </section>
             <section className="dt2-about-look"><PlainSwitch locale={locale} /></section>
+            <section className="dt2-about-look"><GlassSwitch locale={locale} /></section>
             <p className="dt2-about-credit">{copy.artCredit}</p>
           </div>
         </dialog>

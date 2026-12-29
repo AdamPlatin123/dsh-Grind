@@ -1,4 +1,5 @@
 /** 小测：一次一题，答完马上看对错和原因；最后只报答对几题，答错的可以让导师再讲。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -8,9 +9,10 @@ import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { LikeThis } from './from-exam.js'
+import { useGaugeText } from './gauge-text.js'
 import { Often } from './often.js'
 import { Waiting } from './parts.js'
-import { Astray, QuestionCard } from './question-card.js'
+import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
@@ -39,15 +41,24 @@ function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: Cou
   </div>
 }
 
+/** 请导师在白板上把这一题讲一遍，边画边出声。答对的也能听；这一节还没有白板可回的，写在对话里。 */
+function Hear({ lesson, quiz, item, onChat }: { readonly lesson: LessonView; readonly quiz: QuizView; readonly item: QuizItem; readonly onChat: (() => void) | undefined }): ReactNode {
+  const copy = useCourseText()
+  const { busy } = useCourse()
+  const right = item.options[item.right ?? 0] ?? ''
+  const explain = async (): Promise<void> => {
+    const chose = typeof item.chosen === 'number' ? item.options[item.chosen] ?? '' : copy.unsure
+    const text = item.chosen === item.right ? copy.hearAsk(item.question, right) : copy.explainAsk(item.question, chose, right)
+    if (await askAbout(lesson, text, quizSource(lesson, quiz, item)) === 'chat') onChat?.()
+  }
+  return <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain() }}><Icon name="hand" size={16} />{copy.explain}</button>
+}
+
 /** 答对几题画成一排格子，不算分数、不评级。 */
 function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly quiz: QuizView; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const next = view.lessons.find(({ id }) => id === view.next)
-  const explain = async (item: QuizItem): Promise<void> => {
-    const chose = item.chosen === null || item.chosen === undefined ? copy.unsure : item.options[item.chosen] ?? ''
-    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? ''), quizSource(lesson, quiz, item)) === 'chat') onChat?.()
-  }
   const items = [...quiz.items].sort((a, b) => Number(a.chosen === a.right) - Number(b.chosen === b.right))
   return (
     <div className="dt2-cq-result" data-dt2-quiz-result={`${quiz.correct}/${quiz.items.length}`}>
@@ -69,19 +80,19 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
       <ul>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const right = item.chosen === item.right
           return (
-            <li key={item.question} data-right={right}>
+            <li key={index} data-right={right}>
               <Icon name={right ? 'check' : item.chosen === null ? 'quiz' : 'close'} size={18} />
               <div>
                 <p className="dt2-missed-q"><Words text={item.question} /></p>
-                {!right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
-                <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
+                <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+                <Answers of={item} />
                 <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                 <Astray of={item} />
                 <LikeThis like={item.like} exam={view.course.exam} />
-                {!right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
+                <Hear lesson={lesson} quiz={quiz} item={item} onChat={onChat} />
                 {!right && typeof item.chosen === 'number' && <Often view={view} lesson={lesson} item={item} onChat={onChat} />}
               </div>
             </li>
@@ -94,19 +105,21 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
 
 export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
+  const gauge = useGaugeText()
   const { reply, busy, error } = useCourse()
-  const { quiz, kind, taught } = lesson
+  const { quiz, kind, taught, depth } = lesson
   const running = reply?.tutorRunning === true
   const [asked, setAsked] = useState<number | null>(null)
   /** 停在哪一份的哪一题。刚答完的那题要停下来看原因，点了才往下走；新的一份从头来。 */
   const [seen, setSeen] = useState<{ readonly no: number; readonly at: number } | null>(null)
   const topic = lesson.title
   // 要了新的一份，还没出来
-  const renewing = asked !== null && asked === (quiz?.no ?? 0)
+  const request = view.course.quizRequest
+  const renewing = (asked !== null && asked === (quiz?.no ?? 0)) || (depth !== undefined && request?.lessonId === lesson.id && request.after === (quiz?.no ?? 0))
   if (!quiz || (quiz.done && renewing)) {
     if (kind === 'test' || taught || renewing || (running && lesson.started && !lesson.at)) {
       if (kind === 'lesson' && !running && !renewing) {
-        return <Hero topic={topic} say={copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
+        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
       }
       return <Waiting topic={topic} say={copy.quizWriting} {...(kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint)} onChat={onChat} />
     }
@@ -127,7 +140,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const item = quiz.items[at]!
   return (
     <div className="dt2-cq" data-dt2-course="quiz">
-      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} after={<LikeThis like={item.like} exam={view.course.exam} />} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
+      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} after={<><LikeThis like={item.like} exam={view.course.exam} /><Hear lesson={lesson} quiz={quiz} item={item} onChat={onChat} /></>} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
     </div>
   )
 }

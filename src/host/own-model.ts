@@ -2,6 +2,7 @@
  * DSH-Grind 自己用哪个模型。没选就跟着 DSH 的默认模型。
  *
  * - 管新开的课和看图认字。正在上的课用哪个，记在它自己的对话里，这里不去改。
+ * - 平时回答可以另选一档，马上生效：回答时由 `lecture/effort.ts` 换上，答完换回去。
  * - 选过的后来用不了，就说用不了，不悄悄换成别的：单独选一个的人，多半就是不想中途换。
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -10,7 +11,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 
 import { OwnModelSchema } from '../model/own-model.js'
-import type { Effort, ModelChoices, ModelGroup, OwnModel, ModelPick } from '../model/own-model.js'
+import type { Effort, ModelChoice, ModelChoices, ModelGroup, OwnModel, ModelPick } from '../model/own-model.js'
 
 const PATIENCE_MS = 4000
 /** DSH 自己的选择框里，这两家不列「不思考」（0.4 `client-ui-model-selection`）。这里跟它一致。 */
@@ -56,11 +57,17 @@ export class OwnModels {
     return { provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) }
   }
 
+  /** 这门课用的就是单独选的那个模型：平时回答用哪一档。没另选、用的是别的模型，就没有。 */
+  answering({ provider, model }: ModelPick): string | undefined {
+    return this.#own?.provider === provider && this.#own.model === model ? this.#own.answerEffort : undefined
+  }
+
   /** `null` 是改回跟着 DSH。 */
-  async pick(next: ModelPick | null): Promise<void> {
+  async pick(next: ModelChoice | null): Promise<void> {
     const found = next && await this.#look(next)
-    if (next && !found) throw new ModelGoneError()
-    const own = next && found ? { ...next, ...found } : null
+    const answers = next?.answerEffort === undefined ? undefined : await this.#look({ ...next, reasoningEffort: next.answerEffort })
+    if (next && (!found || (next.answerEffort !== undefined && !answers))) throw new ModelGoneError()
+    const own = next && found ? { ...next, ...found, ...(answers?.effortName === undefined ? {} : { answerName: answers.effortName }) } : null
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
     const file = join(this.dir, 'model.json')
     await writeFile(`${file}.part`, JSON.stringify(own), { mode: 0o600 })

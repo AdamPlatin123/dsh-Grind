@@ -6,7 +6,7 @@
  * - 方案 B（退路）：右侧栏 tab 渲染同一块白板，对话留在宿主中栏。
  */
 import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { StudyMode, StudyTopic } from '../../model/study.js'
@@ -23,8 +23,10 @@ import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
+import { Backdrop } from '../ui/glass.js'
 import { Steady } from '../ui/steady.js'
 import { TutorFace } from '../ui/tutor.js'
+import { Divider, useChatWidth } from './divider.js'
 
 export { EmbeddedConversation } from './embedded-chat.js'
 export const PANEL_ID = 'diagnostic-tutor-board'
@@ -83,7 +85,7 @@ function Panel(props: MainPanelProps): ReactNode {
   if (study.place === 'sample') return <SampleLesson />
   if (study.place === 'recall') return <RecallPage openable={openable?.has ?? (() => true)} />
   if (study.place === 'study' && currentId && topic === undefined && !study.failed) {
-    return <div className="dt2-home" data-dt2-root="loading"><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
+    return <div className="dt2-home" data-dt2-root="loading"><Backdrop /><style>{STYLES + STUDY_STYLES}</style><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
   }
   if (study.place === 'home' || !currentId || !topic || topic.deletedAt) return <Home {...(openable ? { openable: openable.has } : {})} />
   return <Workspace {...props} key={currentId} topic={topic} mode={shownMode(study, currentId) ?? topic.mode} />
@@ -94,6 +96,7 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
   const copy = useText()
   const study = useStudy()
   const { side } = study
+  const [chatWidth, setChatWidth] = useChatWidth()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useContainerWidth(rootRef)
   const narrow = width > 0 && width < NARROW_WIDTH_PX[mode]
@@ -112,13 +115,14 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
       data-dt2-chat={chatShown ? 'shown' : 'hidden'}
       data-dt2-session={topic.sessionId}
     >
-      <style>{STYLES + STUDY_STYLES}</style>
+      <Backdrop /><style>{STYLES + STUDY_STYLES}</style>
       <StudyBar topic={topic} mode={mode} narrow={narrow} />
       {/* 白板和对话都认这门课自己的对话，不认宿主主区里的那个 */}
       <SessionProvider session={window.hold() as never} empty={() => <p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p>}>
         <div className="dt2-cols">
           <section className={column('board')} data-dt2-board-col="">{renderSlot(BOARD_SLOT, { variant: 'embedded' })}</section>
-          <aside className={column('chat')} data-dt2-chat-col="">
+          {chatShown && !narrow && <Divider whole={width} onWidth={setChatWidth} />}
+          <aside className={column('chat')} data-dt2-chat-col="" style={chatWidth === null ? undefined : { '--dt2-chat': `${chatWidth}px` } as CSSProperties}>
             <div className="dt2-chat-head">{copy.chatHeading}</div>
             {renderSlot(CHAT_SLOT, {})}
           </aside>
@@ -138,7 +142,7 @@ export function MirrorTab(props: MirrorTabProps): ReactNode {
   useEffect(() => { if (rev !== undefined) void loadTopic(props.sessionId) }, [props.sessionId, rev])
   return (
     <div className="dt2-mirror" data-dt2-root="mirror" data-dt2-board-rev={rev} data-dt2-session={props.sessionId}>
-      <style>{STYLES}</style>
+      <Backdrop /><style>{STYLES}</style>
       <StudyBoard
         sessionId={props.sessionId}
         variant="mirror"

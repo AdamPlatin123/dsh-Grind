@@ -1,5 +1,6 @@
 /** 课程界面的文字，中英各一份。摸底的几道标准题也在这里：题目和选项就是界面上的字，答案原样交给导师。 */
 import { READING } from '../../model/course/reading.js'
+import { REVIEW_WAY, SPRINT_HOURS } from '../../model/course/sprint.js'
 import { NEVER_LEARNED } from '../../model/course/types.js'
 import type { CourseKind } from '../../model/course/types.js'
 import type { Locale } from '../../model/schema.js'
@@ -9,12 +10,13 @@ import { getLocale, useLocale } from '../text.js'
 /** 一般要多久，和过了多少秒就算比平时久。照真的等过的时间往宽了说：说两分钟等了一分半，比说一分钟等了一分半好。 */
 export interface Usual { readonly hint: string; readonly over: number }
 /** `multi`：一个人常常不止一个答案，可以选好几个。 */
-export interface BasicQuestion { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean }
+export interface BasicQuestion { readonly question: string; readonly options: readonly string[]; readonly multi?: boolean; readonly hints?: readonly string[] }
 
 /** 读论文的三道题：为什么读、熟不熟、有多少时间。答案宿主也要认，所以字放在 `reading.ts`。 */
 const reading = (locale: Locale): BasicQuestion[] => { const { purpose, footing, room } = READING[locale]; return [purpose, footing, room].map(({ question, options }) => ({ question, options: Object.values(options) })) }
 const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
+    REVIEW_WAY.zh,
     { question: '什么时候考？', options: ['今天', '明天', '这周内', '还有一两周', '还早，先复习起来'] },
     { question: '现在是什么感觉？', options: [NEVER_LEARNED.zh.review, '学过，大部分忘光了', '听过课，但一做题就错', '基本会，想查漏补缺', '挺稳的，想冲高分'] },
     { question: '想考到什么程度？', options: ['及格就行', '稳稳八十分', '尽量满分', '不考试，就是想捡起来'] },
@@ -33,6 +35,7 @@ const zhBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 }
 const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
   review: [
+    REVIEW_WAY.en,
     { question: 'When is the exam?', options: ['Today', 'Tomorrow', 'This week', 'In a week or two', 'Not soon, just getting started'] },
     { question: 'How does it feel right now?', options: [NEVER_LEARNED.en.review, 'I learned it but forgot most of it', 'I followed the class but get exercises wrong', 'Mostly fine, looking for gaps', 'Solid, aiming high'] },
     { question: 'What result do you want?', options: ['A pass is fine', 'A safe 80%', 'As close to full marks as possible', 'No exam, I just want it back'] },
@@ -53,7 +56,7 @@ const enBasics: Record<CourseKind, readonly BasicQuestion[]> = {
 const zh = {
   kinds: { short: '短时间搞懂', long: '长期自学', review: '复习备考', paper: '读懂一篇论文' } satisfies Record<CourseKind, string>,
   opening: '正在打开…',
-  kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '要考试了，时间不多', paper: '放进来，照你的情况讲明白' } satisfies Record<CourseKind, string>,
+  kindHints: { short: '今天就想弄明白一件事', long: '从头到尾，扎扎实实学下来', review: '考前带你过一遍，也能期末速通', paper: '放进来，照你的情况讲明白' } satisfies Record<CourseKind, string>,
   routeName: { short: '学习路线', long: '课程路线', review: '复习指南', paper: '这篇怎么读' } satisfies Record<CourseKind, string>,
 
   setupTitle: { short: '先问你几句，免得讲偏', long: '先摸摸底，再给你排课', review: '先看看你差在哪，再排复习', paper: '先问你几句，再定这篇怎么讲' } satisfies Record<CourseKind, string>,
@@ -76,7 +79,7 @@ const zh = {
   told: '你刚才说的', leftToTutor: '交给导师决定',
   stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
 
-  draftTitle: '导师给你排好了，看看行不行', draftHint: '哪里不合适直接改，也可以说一句让导师改。你点头了才开始。',
+  draftTitle: '导师给你排好了，看看行不行', draftHint: '看不出合不合适也没关系，照这个上就行，上着上着随时能改。想现在改，直接动手，或者跟导师说一句。',
   confirm: '就按这个上', edit: '自己改', editDone: '改好了', editCancel: '不改了', addLesson: '加一节', addTest: '加一次测试',
   askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
   more: {
@@ -85,6 +88,11 @@ const zh = {
     endTitle: '还想多学？', endHint: '不够就接着加，加几次都行。只写新加的课，原来的不动。', endWays: ['接着往深里学', '学怎么用到实际里', '把这次没讲的补上'], endOwn: '或者自己说：比如「再加两个单元」',
     endAsk: (want: string) => `我想多学一点：${want}。请加在现在的路线后面，原来的都不动。`,
     send: '加课', busy: '导师正在写新加的课，原来的不动。一般一两分钟。', none: '导师停下了，这次没加上。原因一般写在对话里，也可以再说一次。', added: '新加的',
+  },
+  changed: {
+    line: (parts: readonly string[]) => `和刚才比：${parts.join('，')}。`,
+    gone: (names: readonly string[], rest: number) => `少了${names.map((name) => `「${name}」`).join('')}${rest > 0 ? `等 ${names.length + rest} 节` : ''}`,
+    added: (count: number) => `多了 ${count} 节`, moved: (count: number) => `${count} 节换了日子`, all: '看全', fold: '收起',
   },
   again: {
     button: '重讲这一节', anew: '再重讲一遍', title: '从头再讲一遍，想怎么听？', close: '收起', dated: '这一节是按以前的讲法讲的，现在的讲法改过了。', hint: '要用掉差不多一节课的额度。以前那一遍、小测和笔记都留着，随时能回看。',
@@ -129,13 +137,13 @@ const zh = {
 
   quizWriting: '导师正在出题…', quizWritingHint: { hint: '按这一节讲过的内容出，不会考没讲的。一般一分钟以内。', over: 80 }, quizEarlyWritingHint: { hint: '按整节课的内容出，你还没听到的也可能考到。一般一分钟以内。', over: 80 }, testWritingHint: { hint: '按你学过的和要考的来出。一般一两分钟。', over: 140 },
   quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
-  right: '对了', wrong: '不对', answerIs: '正确答案', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
+  right: '对了', wrong: '不对', answerIs: '正确答案', youChose: '你选的', seeOptions: '看选项', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
   astray: '解析里的 A、B、C 是出题时的选项顺序，和现在看到的可能不一样。',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '挑一道没答对的，看看自己从哪一步开始和解析不同。', resultUnsure: '拿不准的题已标出，可以先试着说出第一步。',
   oneStep: (topic: string) => `可以先练「${topic}」。请导师带你走第一步，再换一道题自己试。也可以直接继续。`,
   oneStepAsk: (question: string, picked: string | undefined) => `「${question}」${picked === undefined ? '我还拿不准' : '我选了「' + picked + '」'}。请先用一个例子帮我检查第一步，再换个情境出一道同知识点的新题，等我自己答。`,
   tryOne: '在对话里练一道', askedOne: '已在对话里请导师带练',
-  explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
+  explain: '听导师讲这道题', hearAsk: (question: string, right: string) => `小测里这题我答对了，想听你把它讲一遍：「${question}」答案是「${right}」。请从题目开始，一步一步讲怎么想到的。`, explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
   cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
@@ -151,7 +159,7 @@ const plural = (count: number, one: string, many = `${one}s`): string => `${coun
 const en: CourseCopy = {
   kinds: { short: 'Get it quickly', long: 'Study it properly', review: 'Prepare for an exam', paper: 'Read a paper' },
   opening: 'Opening…',
-  kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'The exam is close', paper: 'Add one and have it explained your way' },
+  kindHints: { short: 'Understand one thing today', long: 'Start to finish, step by step', review: 'Go over it before the exam, or sprint', paper: 'Add one and have it explained your way' },
   routeName: { short: 'Your route', long: 'Course route', review: 'Review guide', paper: 'How we read it' },
 
   setupTitle: { short: 'A few questions first', long: 'Let’s see where you are, then plan', review: 'Let’s find the gaps, then plan', paper: 'A few questions first, then a plan for this paper' },
@@ -174,7 +182,7 @@ const en: CourseCopy = {
   told: 'What you said', leftToTutor: 'Left to the tutor',
   stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
 
-  draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Change anything yourself, or tell the tutor what to change. Nothing starts until you agree.',
+  draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Not sure it fits? Just start with it; you can change it any time along the way. To change it now, edit it yourself or tell the tutor.',
   confirm: 'Looks good, start', edit: 'Edit', editDone: 'Save', editCancel: 'Cancel', addLesson: 'Add a lesson', addTest: 'Add a test',
   askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
   more: {
@@ -183,6 +191,11 @@ const en: CourseCopy = {
     endTitle: 'Want to learn more?', endHint: 'Add as much as you like, as often as you like. Only the new lessons are written; the rest stays.', endWays: ['Go further into the subject', 'How to use it for real', 'Cover what was left out'], endOwn: 'Or say it yourself: “add two more units”',
     endAsk: (want) => `I want to learn more: ${want}. Add it behind the route as it is now and leave everything else unchanged.`,
     send: 'Add lessons', busy: 'Your tutor is writing the new lessons; the rest stays. Usually a minute or two.', none: 'The tutor stopped and nothing was added. The chat usually says why. You can ask again.', added: 'New',
+  },
+  changed: {
+    line: (parts) => `Compared with before: ${parts.join(', ')}.`,
+    gone: (names, rest) => `${names.map((name) => `“${name}”`).join(', ')}${rest > 0 ? ` and ${rest} more` : ''} removed`,
+    added: (count) => `${count} added`, moved: (count) => `${count} moved to another day`, all: 'Show all', fold: 'Show less',
   },
   again: {
     button: 'Teach this again', anew: 'Teach it once more', title: 'Teach it again from the start. How would you like it?', close: 'Close', dated: 'This lesson was taught the old way; the teaching has changed since. ', hint: 'It uses about as much as one lesson. The earlier one, the quiz and your notes all stay, and you can look back at any time.',
@@ -227,13 +240,13 @@ const en: CourseCopy = {
 
   quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: { hint: 'Only about what this lesson covered. Usually under a minute.', over: 80 }, quizEarlyWritingHint: { hint: 'It covers the whole lesson, including parts you have not heard yet. Usually under a minute.', over: 80 }, testWritingHint: { hint: 'Based on what you have learned and what the exam asks. Usually a minute or two.', over: 140 },
   quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
-  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
+  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', youChose: 'You chose', seeOptions: 'Options', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
   astray: 'A, B, C in the explanation follow the order the question was written in. That can differ from what you see here.',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'Pick one you missed and compare your steps with the explanation.', resultUnsure: 'The questions you were unsure about are marked. Try naming the first step.',
   oneStep: topic => `Try “${topic}”. Work through the first step with the tutor, then try a new question yourself. You can also continue now.`,
   oneStepAsk: (question, picked) => `For “${question}” ${picked === undefined ? 'I was unsure' : 'I chose “' + picked + '”'}. Help me check the first step with an example, then give me a fresh question on this point in a different setting. Wait for my answer.`,
   tryOne: 'Try one in chat', askedOne: 'Asked the tutor in chat',
-  explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
+  explain: 'Hear the tutor explain this one', hearAsk: (question, right) => `I got this quiz question right and would like to hear it worked through: “${question}” The answer is “${right}”. Start from the question and show how one gets there, step by step.`, explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
   cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,
@@ -250,6 +263,12 @@ export const useCourseText = (): CourseCopy => courseText(useLocale())
 export const getCourseText = (): CourseCopy => courseText(getLocale())
 /** 开头几道标准题，用这门课自己的语言。 */
 export const basicsOf = (kind: CourseKind, locale: Locale): readonly BasicQuestion[] => (locale === 'zh' ? zhBasics : enBasics)[kind]
+/** 速通的那几句：多问一句有几小时。「还早」「不考试」用不上，去掉。讲法和学法也不问，上课时随时能换。 */
+export function sprintBasics(locale: Locale): readonly BasicQuestion[] {
+  const [way, when, feel, goal] = basicsOf('review', locale) as [BasicQuestion, BasicQuestion, BasicQuestion, BasicQuestion]
+  const short = (asked: BasicQuestion): BasicQuestion => ({ ...asked, options: asked.options.slice(0, -1) })
+  return [way, short(when), SPRINT_HOURS[locale], feel, short(goal)]
+}
 
 /** 每节填的都是分钟。总量保留余下的分钟，和周表逐节相加一致。 */
 export function lengthText(copy: CourseCopy, minutes: number): string {

@@ -1,8 +1,9 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
   Action, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
-  MoleculeAction, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
+  MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
+import { FIGURES, SHEETS } from './views/piles.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -34,11 +35,14 @@ type Made =
   | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
   | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'schematic'; readonly beat: number; readonly action: Schematic; readonly moves: At<Rewire>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[] }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
   /** 主图：一节课从头长到尾的那一张。 */
   | { readonly kind: 'scene'; readonly beat: number; readonly action: SceneAction; readonly grows: At<GrowAction>[] }
+  /** 导师说的那几句话。自己读的时候才摆到板上。 */
+  | { readonly kind: 'said'; readonly beat: number; readonly action: { readonly type: 'said'; readonly text: string } }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
@@ -75,6 +79,7 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
     case 'plot': return { ...from, ...base, points: [...from.points], curves: [...from.curves], areas: [...from.areas], planned: later(segment, id, 'curve', 'point') }
     case 'plane': return { ...from, ...base, moves: [...from.moves, ...borrowed], planned: later(segment, id, 'vector', 'transform') }
     case 'table': return { ...from, ...base, changes: from.changes.filter(({ action }) => action.type === 'fill') }
+    case 'schematic': return { ...from, ...base, moves: [...from.moves] }
     case 'molecule': case 'circuit': case 'ray': return { ...from, ...base, moves: [...from.moves] }
     case 'physics': return { ...from, ...base, moves: [...from.moves] }
     case 'scene': return { ...from, ...base, grows: [...from.grows] }
@@ -88,8 +93,10 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
  * 学的人眼睛在正在讲的这一段，所以这一段要用到前面画过的东西时，就接一份过来，摆在这一段里，不用往回翻。
  * 这一段先要看的那张图，一开头就摆好；别的讲到了才接，挨着正在讲的话。
  * 插话的回答里多画的几笔只留在那份回答里，接回课里的还是课上的样子。
+ *
+ * `spoken`：把导师说的话也摆上去，自己读的人用。先说后写的，话在板书上面；说的是一张图，话在图下面，跟着图走。
  */
-export function foldBoard(beats: readonly Beat[]): Group[] {
+export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
   const groups: Group[] = []
   const titled = new Set<string>()
   /** 每样东西课上最新的那一份。 */
@@ -129,6 +136,9 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       if (first && 'target' in first) bring(group, segment, first.target, seen)
     }
     const action = step.do
+    const say = (): void => { if (spoken && !segment.instant && step.say.trim()) group.items.push({ kind: 'said', beat, at: `${key}/said`, action: { type: 'said', text: step.say } }) }
+    const under = action !== undefined && ('target' in action || FIGURES.has(action.type) || SHEETS.has(action.type))
+    if (!under) say()
     if (!action) return
     const target = 'target' in action ? bring(group, segment, action.target, index) : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })
@@ -150,6 +160,8 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(segment, action.id, 'vector', 'transform') }; break
       case 'table': item = { kind: 'table', beat, action, changes: [] }; break
       case 'molecule': item = { kind: 'molecule', beat, action, moves: [] }; break
+      case 'schematic': item = { kind: 'schematic', beat, action, moves: [] }; break
+      case 'rewire': if (target?.kind === 'schematic') target.moves.push({action,beat}); break
       case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
       case 'physics': item = { kind: 'physics', beat, action, moves: [] }; break
       case 'tune': if (target?.kind === 'physics') target.moves.push({ action, beat }); break
@@ -188,6 +200,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
         latest.set(action.id, made)
       }
     }
+    if (under) say()
   })
   return groups
 }

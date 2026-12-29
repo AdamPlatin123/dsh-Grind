@@ -8,28 +8,44 @@ import { articlesIn, booksIn, examsIn, readAs, trayState, useTray } from '../boo
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
+import { sharedText } from '../course/shared-text.js'
 import { useCourseText } from '../course/text.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
+import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
 import { About } from './about.js'
 import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
 import { nameOf, Shelf } from './shelf.js'
-import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
+import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
 
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock', paper: 'file' } as const
 
+/** 「导入课程」：选一个课程文件，读进来就是自己的一门课。 */
+function TakeCourse(): ReactNode {
+  const copy = sharedText(useLocale())
+  const { starting } = useStudy()
+  const input = useRef<HTMLInputElement | null>(null)
+  return (
+    <>
+      <input ref={input} type="file" hidden accept=".json,application/json" data-dt2-file="course" onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void takeCourse(file) }} />
+      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="take-course" title={copy.takeHint} disabled={starting} onClick={() => input.current?.click()}><Icon name="file" size={18} />{copy.take}</button>
+    </>
+  )
+}
+
 /** 说一个主题，挑一种学法就能开始。基础、目标、有多少时间，都在后面用选择题问。 */
 function Composer({ first, over }: { readonly first: boolean; readonly over: boolean }): ReactNode {
   const copy = useStudyText()
   const course = useCourseText()
+  const locale = useLocale()
   const { draft, starting, startError } = useStudy()
   const paper = useBookText()
   const tray = useTray()
@@ -77,7 +93,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : articles ? paper.article.topic : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
-        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} />
+        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">
@@ -89,7 +105,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : copy.startFailed}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : startError === 'failed' ? copy.startFailed : sharedText(locale).trouble[startError]}</p>}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>
@@ -129,7 +145,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const copy = useStudyText()
   const { topics, order, failed, draft } = useStudy()
   const root = useRef<HTMLDivElement | null>(null)
-  const { over, catches } = useDropping()
+  const { over, catches } = useDropping((file) => { void takeCourse(file) })
   const busy = trayState(useTray()) !== 'none'
   useEffect(() => { void loadTopics(); return homeShown() }, [])
   useLayoutEffect(() => {
@@ -152,7 +168,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   }, [planning])
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
-      <style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
+      <Backdrop /><style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div className="dt2-home-body" data-first={known.length === 0}>
         <About />
         <Today />

@@ -3,7 +3,7 @@
  *
  * - 只读库里的文件，从不写回去。点开头的文件和文件夹（.obsidian、.trash）不碰。
  * - 读完的字进书架，和课本同一条路。编号按内容算，笔记改了再导一次就是新的一份。
- * - 公式、HTML、图片链接怎么变成行，在 model/book/markdown.ts。
+ * - 双链、属性、callout 在 ./markdown.ts 预处理，公式和代码里的字不动；读成资料走现有的 book/notes.ts。
  */
 import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
@@ -11,12 +11,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 
-import { frontmatterOf, rowsOf } from '../../model/book/markdown.js'
-import { notesBook } from '../../model/book/notes.js'
-import type { TextPart } from '../../model/book/text-book.js'
 import type { Books } from '../book/shelf.js'
+import { textBook } from '../book/notes.js'
+import { BookError } from '../book/upload.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
+import { prepareNote } from './markdown.js'
+import type { PreparedNote } from './markdown.js'
 import { listVaults } from './vaults.js'
 
 export const OBSIDIAN_PREFIX = '/diagnostic-tutor/obsidian'
@@ -30,9 +31,9 @@ export type ObsidianTrouble = 'not-found' | 'not-notes' | 'empty' | 'too-many' |
 
 export interface Entry { readonly name: string; readonly path: string; readonly kind: 'folder' | 'note'; readonly bytes: number | undefined }
 
-/** 按内容算的编号。 */
-export const notesId = (vault: string, path: string, parts: readonly TextPart[]): string =>
-  `b${createHash('sha256').update(vault).update('\0').update(path).update('\0').update(JSON.stringify(parts.map(({ rows }) => rows))).digest('hex').slice(0, 10)}`
+/** 按读出来的字算编号，和书架放 .md 的算法一样：笔记改了再导一次就是新的一份。 */
+export const notesId = (text: string): string =>
+  `b${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 10)}`
 
 const hidden = (name: string): boolean => name.startsWith('.')
 const byName = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
@@ -78,18 +79,14 @@ async function notesIn(dir: string, only: readonly string[] | undefined): Promis
   return wanted.sort((a, b) => byName(a, b))
 }
 
-/** 读成几章：一篇一章，没有字的不要。题目用属性里的，再不行用第一个一级标题，再不行用文件名。 */
-async function load(files: readonly string[], drop: number): Promise<TextPart[]> {
-  const parts: TextPart[] = []
+/** 逐篇预处理：没有字的跳过。 */
+async function load(files: readonly string[], drop: number): Promise<PreparedNote[]> {
+  const notes: PreparedNote[] = []
   for (const file of files) {
-    const md = (await readFile(file, 'utf8')).replace(/^\uFEFF/, '')
-    const rows = rowsOf(md, { drop })
-    if (rows.length === 0) continue
-    const fallback = basename(file).replace(/\.md$/i, '') || file
-    const title = frontmatterOf(md).meta.title ?? rows.find(({ level }) => level === 1)?.text ?? fallback
-    parts.push({ title, rows })
+    const note = prepareNote(await readFile(file, 'utf8'), { drop, fallback: basename(file).replace(/\.md$/i, '') || file })
+    if (note) notes.push(note)
   }
-  return parts
+  return notes
 }
 
 const List = z.object({ path: z.string().min(1).max(4096) })
@@ -132,19 +129,21 @@ export function createObsidianHandler({ books, now = () => new Date() }: Obsidia
           const files = one ? [at] : await notesIn(at, picks)
           if (files.length === 0) return fail(res, 422, 'not-notes')
           if (files.length > MOST_NOTES) return fail(res, 422, 'too-many')
-          const parts = await load(files, drop)
-          if (parts.length === 0) return fail(res, 422, 'empty')
-          const where = await vaultOf(at)
-          const name = one ? basename(at).replace(/\.md$/i, '') : basename(at) || 'notes'
-          const { book, pages } = notesBook({ id: notesId(where.vault, where.path, parts), title: name, vault: where.vault, path: where.path, parts, now: now() })
-          const kept = await books.adopt({ book, pages })
-          void books.draw(kept.id, [1])
+          const notes = await load(files, drop)
+          if (notes.length === 0) return fail(res, 422, 'empty')
+          const name = one ? notes[0]!.title : (basename(at).replace(/[\p{Cc}]/gu, '').trim().slice(0, 120) || 'notes')
+          const text = `${notes.map((note) => note.body).join('\n\n')}\n`
+          const bytes = new TextEncoder().encode(text)
+          // 交给现成的 textBook 读行、分页、排章；名字不带后缀只给卡片看
+          const { book, pages } = textBook(bytes, notesId(text), `${name}.md`, now())
+          const kept = await books.adopt({ book: { ...book, name }, pages })
           return json(res, 200, { ok: true, book: kept })
         }
         default: return fail(res, 404, 'not-found')
       }
     } catch (error) {
       if (res.writableEnded) return
+      if (error instanceof BookError) return fail(res, 422, error.code)
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return fail(res, 422, 'not-found')
       fail(res, 500, 'failed')
     }

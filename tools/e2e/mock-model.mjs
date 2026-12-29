@@ -293,6 +293,7 @@ async function trickle(res, slow, text, emit) {
   return !res.destroyed
 }
 
+let stalls = Number(process.env.DTUTOR_MOCK_STALL) || 0
 async function sendSse(res, id, model, action, callSeq) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -482,6 +483,8 @@ const server = createServer(async (req, res) => {
       // 这一次给导师的实验说明
       demos: latestContext.includes('Working demonstrations') ? latestContext.slice(latestContext.lastIndexOf('Working demonstrations')).slice(0, 4000) : null,
       circled: /The learner circled this on the board[^\n]*/.exec(latestContext)?.[0] ?? null,
+      // 学习者自己改过的电路，举手时整张带来
+      rewired: /\[我自己改过的图\]\n[^\n]*\n[^\n]*/.exec(allTexts.join('\n'))?.[0] ?? null,
       systemPromptLength: systemPrompt.length,
       systemPromptPreview: systemPrompt.slice(0, 600),
       toolNames,
@@ -505,6 +508,14 @@ const server = createServer(async (req, res) => {
     }
     const completionId = `chatcmpl-mock-${seq}`
     const model = typeof body.model === 'string' ? body.model : 'mock-tutor'
+    // 装作连接断了却没人说：写了一个字就再没动静。只有前几次这样（DTUTOR_MOCK_STALL）
+    if (body.stream && teaching && stalls > 0) {
+      stalls -= 1
+      entry.stalled = true
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' })
+      res.write(`data: ${JSON.stringify({ id: completionId, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta: { role: 'assistant', content: '好' }, finish_reason: null }] })}\n\n`)
+      return
+    }
     if (body.stream) void sendSse(res, completionId, model, action, seq)
     else sendJsonCompletion(res, completionId, model, action, seq)
     return

@@ -1,6 +1,10 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
+import type { Schematic } from '../circuit/plan.js'
+import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
+import type { BookPage } from '../book/types.js'
+import type { Jot } from './jots.js'
 import type { GrowAction, SceneAction } from './scene.js'
 
 export type { GrowAction, SceneAction } from './scene.js'
@@ -91,10 +95,17 @@ export type Medium = 'air' | 'water' | 'ice' | 'glass' | 'diamond'
 /** 一束光从 `from` 射进 `to`，`angle` 是和法线的夹角。 */
 export interface RayAction { type: 'ray'; id: string; from: Medium; to: Medium; angle: number; label?: string | undefined; guess?: string | undefined }
 /** 实验在说话时播到 at 指定的秒数或关键时刻，省略就演完整段。同一段里 tune 改条件或停在指定时刻。 */
-export interface TrialFrame {
+export interface LabFrame {
   at: string
   setups: { values: number[]; time: number }[]
 }
+export type TrialFrame = LabFrame | { at: string; own: OwnFigure }
+/** 学习者自己拨过的电路或光线。只有条件，读数由宿主重算。 */
+export type OwnFigure =
+  | { wiring: Wiring; volts: number; out: readonly number[]; closed: boolean }
+  | { from: Medium; to: Medium; angle: number }
+  /** 自己接的线、改的数。接错了、算不出来的也交，那正是他要问的。合不合写法由宿主查。 */
+  | { circuit: unknown }
 export interface PhysicsAction {
   type: 'physics'; id: string; model: string
   /** 先在图中标位置再播放。focus 只管当前一步的读数，不改条件。 */
@@ -125,7 +136,10 @@ export interface AskAction {
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
 export interface ShowAction { type: 'show'; target: string }
 
+export type { Schematic, Rewire }
+
 export type Action =
+  | Schematic | Rewire
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
@@ -335,4 +349,14 @@ export interface SharedLesson {
   readonly cover?: string | undefined
   readonly art?: Readonly<Record<string, string>>
   readonly pictures: Readonly<Record<string, Picture>>
+}
+/** 存的时候白板多宽、用什么字、多大。照这个排，写在边上的才对得上。 */
+export interface BoardLook { readonly width: number; readonly font: string; readonly size: 'small' | 'medium' | 'large' }
+/** 学习者存给自己看的整块白板：导师讲的、自己问的答的、写写画画的，还有用到的书页。`sheets` 照「书:第几页」找。 */
+export interface SavedNotes extends Pick<SharedLesson, 'v' | 'art' | 'pictures'> {
+  readonly view: LectureView
+  readonly jots: readonly Jot[]
+  readonly look: BoardLook
+  readonly points?: readonly string[] | undefined
+  readonly sheets: Readonly<Record<string, { readonly page: BookPage; readonly src: string | null }>>
 }

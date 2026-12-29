@@ -19,6 +19,8 @@ export interface CourseSide {
     readonly settled?: (sessionId: string, lessonId: string, quizNo: number, index: number) => boolean;
     /** 学习者带来的教材和资料。 */
     readonly shelf: BookSide;
+    /** 学习者给这门课改的名字。 */
+    readonly title?: (sessionId: string) => string | undefined;
 }
 export declare function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void;
 export declare const mountCoursePrompt: (systemPrompt: unknown, { store, lectures, active, settled }: CourseSide) => (() => void);

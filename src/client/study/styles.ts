@@ -3,12 +3,15 @@ export const STUDY_STYLES = `
 /* 收起 DSH 的侧栏后，窗口按钮和 DSH 自己的两个图标会浮在左上角；要让开多宽，DSH 写在 --dsh-frame-leading-clearance 里 */
 .dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px 0 max(16px, var(--dsh-frame-leading-clearance, 0px)); border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
 .dt2-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.dt2-bar-left .dt2-art { flex: none; width: 44px; height: 30px; border-radius: 8px; }
+/* 小封面按画原来的 8 : 5 放。裁掉一点边，浏览器就缩得很粗，像马赛克 */
+.dt2-bar-left .dt2-art { flex: none; width: 48px; height: 30px; border-radius: 8px; }
 .dt2-crumb { flex: 0 50 auto; min-width: 0; max-width: 150px; margin: 0 -2px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .dt2-crumb:hover { background: var(--dt2-hover); color: var(--dt2-text); } .dt2-crumb[data-dt2-crumb="home"] { flex: none; }
 .dt2-crumb-gap { flex: none; width: 5px; height: 5px; margin: 0 2px 0 -5px; border: solid var(--dt2-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 @container dt2-shell (max-width: 1240px) { .dt2-bar-left[data-depth="2"] > .dt2-art { display: none; } }
 .dt2-bar-title { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt2-bar-right { display: flex; justify-content: flex-end; gap: 8px; }
+.dt2-give { position: relative; } .dt2-give > .dt2-menu { right: 0; top: calc(100% + 6px); gap: 12px; width: 236px; padding: 14px 16px; white-space: normal; } .dt2-give > .dt2-menu > p { margin: 0; font-size: 13px; line-height: 1.6; } .dt2-give > .dt2-menu > .dt2-btn { justify-content: center; font-weight: 500; }
+@container dt2-shell (max-width: 700px) { .dt2-give > .dt2-btn > span { display: none; } }
 /* 地方不宽：中间那排不用正好居中，先把路径写全 */
 @container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
 @container dt2-shell (max-width: 640px) {
@@ -81,7 +84,7 @@ export const STUDY_STYLES = `
 /* 接着上次：细细一行 */
 .dt2-resume { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: -24px; padding: 4px 14px 4px 4px; border-radius: 20px; background: var(--dt2-hover); }
 .dt2-resume-open { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 0 16px; padding: 6px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-resume-open:hover { background: var(--dt2-press); } .dt2-resume-open > .dt2-art { grid-row: 1 / 3; }
-.dt2-resume .dt2-art { height: 48px; border-radius: 12px; }
+.dt2-resume .dt2-art { height: 47.5px; border-radius: 12px; }
 .dt2-resume-name { align-self: end; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt2-resume-at { align-self: start; color: var(--dt2-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -117,7 +120,7 @@ export const STUDY_STYLES = `
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
 .dt2-papers { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; } .dt2-papers > ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; } .dt2-papers-put > .dt2-btn-quiet { color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
-.dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } .dt2-web > .dt2-btn { justify-self: start; border-radius: 14px; color: var(--dt2-accent-ink); }
+.dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } 
 .dt2-web-panel { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: inset 0 0 0 1px var(--dt2-line); text-align: left; } .dt2-web-panel small { color: var(--dt2-muted); font-size: 12px; line-height: 1.6; } .dt2-web-panel a { color: var(--dt2-accent-ink); }
 .dt2-web-ask { display: flex; gap: 8px; } .dt2-web-ask > .dt2-btn { flex: none; } .dt2-web-panel h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 4px; font-size: 13px; font-weight: 600; } .dt2-web-panel h4 > a { font-size: 12px; font-weight: 400; }
 .dt2-web-panel ul { display: grid; margin: 0; padding: 0; list-style: none; } .dt2-web-item { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--dt2-line); } .dt2-web-item > div { display: grid; gap: 2px; min-width: 0; } .dt2-web-item b { font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-web-item p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-web-item > span { display: flex; flex: none; align-items: center; gap: 12px; font-size: 12px; }

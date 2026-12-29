@@ -1,4 +1,5 @@
 /** 只考停下来的那几处：一次一题，做完按「处」来说，不混进这一节的小测。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -10,7 +11,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line, Words } from '../ui/words.js'
 import { Waiting } from './parts.js'
-import { Astray, QuestionCard } from './question-card.js'
+import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, startCheck, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 
@@ -58,11 +59,11 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
             <Icon name={ok ? 'check' : 'close'} size={18} />
             <div>
               <Place pause={pause} />
-              {items.map((item) => (
-                <div key={item.question} className="dt2-place-item">
+              {items.map((item, index) => (
+                <div key={index} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
-                  {item.chosen !== item.right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
-                  <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
+                  <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+                  <Answers of={item} />
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                   <Astray of={item} />
                   {item.chosen !== item.right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}

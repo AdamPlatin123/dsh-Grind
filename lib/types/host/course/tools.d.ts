@@ -1,6 +1,6 @@
 /**
  * 一门课里导师的三个工具：出摸底选择题 `course_ask`、排课 `course_plan`、出小测 `course_quiz`。讲课用白板那边的 `whiteboard_teach`。
- * 带了往年卷子的课多一个：把题按考点分开 `course_topics`。
+ * 带了往年卷子的课多一个：把题按考点分开 `course_topics`。复习的课也多一个：看看忘了多少 `course_gauge`。
  *
  * - 只给正在上课程的会话。没有「替学习者确认路线」的工具。
  * - 每次返回都带上 `next`，导师照着做就行。

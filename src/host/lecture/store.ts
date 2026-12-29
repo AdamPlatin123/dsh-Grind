@@ -6,6 +6,9 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
+import { withJots } from '../../model/lecture/jots-limits.js'
+import { JotBookSchema, MOST_JOTS } from '../../model/lecture/jots.js'
+import type { Jot, JotBook, JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
@@ -25,6 +28,7 @@ const domainDef = defineDomain({
   tables: {
     lectures: domainTable<string, Lecture>(LectureSchema),
     segments: domainTable<string, Segment>(SegmentSchema),
+    jots: domainTable<string, JotBook>(JotBookSchema),
   },
 })
 type LectureDomain = Domain<typeof domainDef>
@@ -68,6 +72,8 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
 
 export class LectureStore {
   #queue: Promise<unknown> = Promise.resolve()
+  /** 每堂课自己的段，按段号排好。主页一次要看几百堂课，不能每堂都把所有课的段翻一遍。段有改动就作废，下次读时重理。 */
+  #sorted: Map<string, Segment[]> | undefined
   constructor(private readonly domain: LectureDomain) {}
 
   close(): Promise<void> { return this.domain.close() }
@@ -87,7 +93,8 @@ export class LectureStore {
   erase(sessionId: string): Promise<void> {
     const own = (key: string): boolean => splitKey(key).sessionId === sessionId
     return this.#write(async () => {
-      const { segments, lectures } = { segments: this.domain.table('segments'), lectures: this.domain.table('lectures') }
+      const { segments, lectures, jots } = { segments: this.#segments, lectures: this.domain.table('lectures'), jots: this.domain.table('jots') }
+      await jots.deleteMany([...jots.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
       await segments.deleteMany([...segments.entries()].flatMap(([key, segment]) => (own(segment.sessionId) ? [key] : [])))
       await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
     })
@@ -95,16 +102,41 @@ export class LectureStore {
 
   /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
   carry(from: string, to: string): Promise<Carried> {
-    return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.domain.table('segments'), from, to) }))
+    return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.#segments, from, to), jots: await carryRows(this.domain.table('jots'), from, to) }))
+  }
+
+  /** 学习者自己写在白板上的。只给界面看，不进导师读的那份课。 */
+  jots(sessionId: string): readonly Jot[] { return this.domain.table('jots').get(sessionId)?.jots ?? [] }
+  jot(sessionId: string, change: JotChange): Promise<void> {
+    return this.#write(async () => {
+      this.need(sessionId)
+      const jots = withJots(this.jots(sessionId), change)
+      if (jots.length > MOST_JOTS) throw new LectureError('invalid-input', 'too many notes on this board')
+      await this.domain.table('jots').put(sessionId, { sessionId, jots })
+    })
   }
 
   #all(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
     if (!lecture) return undefined
-    const segments: Segment[] = []
-    for (const [, segment] of this.domain.table('segments').entries()) if (segment.sessionId === sessionId) segments.push(segment)
-    return { lecture, segments: segments.sort((a, b) => a.seq - b.seq) }
+    if (!this.#sorted) {
+      this.#sorted = new Map()
+      for (const [, segment] of this.domain.table('segments').entries()) {
+        const own = this.#sorted.get(segment.sessionId)
+        if (own) own.push(segment)
+        else this.#sorted.set(segment.sessionId, [segment])
+      }
+      for (const own of this.#sorted.values()) own.sort((a, b) => a.seq - b.seq)
+    }
+    return { lecture, segments: this.#sorted.get(sessionId) ?? [] }
   }
+  /** 改段都从这里走，好让上面理好的那份跟着作废。 */
+  readonly #segments = {
+    entries: () => this.domain.table('segments').entries(),
+    put: (key: string, segment: Segment) => this.#changed(this.domain.table('segments').put(key, segment)),
+    deleteMany: (keys: readonly string[]) => this.#changed(this.domain.table('segments').deleteMany(keys)),
+  }
+  async #changed<T>(work: Promise<T>): Promise<T> { try { return await work } finally { this.#sorted = undefined } }
   /** 已经用到的最后一个段号。以前几遍的、换掉不用的都算，新的一段不会盖住旧的。 */
   #last(sessionId: string): number { return this.#all(sessionId)?.segments.at(-1)?.seq ?? 0 }
 
@@ -152,14 +184,14 @@ export class LectureStore {
       return lecture
     })
   }
-  /** 上到一半，讲课的规则改过了：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
-  renewRest(sessionId: string): Promise<{ lecture: Lecture; unheard: readonly Segment[]; part: number }> {
+  /** 上到一半，讲课的规则改过了，或者学习者嫌慢（`dated` 是假的）：听过的留着，后面备好还没听的不用了。返回改之前的记录和不用的那几段，没叫到导师时放得回去。 */
+  renewRest(sessionId: string, dated = true): Promise<{ lecture: Lecture; unheard: readonly Segment[]; part: number }> {
     return this.#write(async () => {
       const view = this.need(sessionId)
       const half = halfwayOf(view)
       if (!half || half.upto.last) throw new LectureError('conflict', 'there is nothing left of this lesson to write again')
-      for (const old of half.ahead) await this.domain.table('segments').put(segmentKey(sessionId, old.id), { ...old, dropped: true })
-      await this.domain.table('lectures').put(sessionId, { ...view.lecture, rules: LESSON_RULES, renewed: half.upto.seq, wokenAfter: half.upto.seq, kept: undefined })
+      for (const old of half.ahead) await this.#segments.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
+      await this.domain.table('lectures').put(sessionId, { ...view.lecture, wokenAfter: half.upto.seq, ...(dated ? { rules: LESSON_RULES, renewed: half.upto.seq, kept: undefined } : {}) })
       return { lecture: view.lecture, unheard: half.ahead, part: half.part }
     })
   }
@@ -168,7 +200,7 @@ export class LectureStore {
   /** 没叫到导师：记录放回原来的样子。 */
   restore(lecture: Lecture, unheard: readonly Segment[] = []): Promise<void> {
     return this.#write(async () => {
-      for (const old of unheard) await this.domain.table('segments').put(segmentKey(lecture.sessionId, old.id), old)
+      for (const old of unheard) await this.#segments.put(segmentKey(lecture.sessionId, old.id), old)
       await this.domain.table('lectures').put(lecture.sessionId, lecture)
     })
   }
@@ -179,7 +211,7 @@ export class LectureStore {
       if (input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) {
         throw new LectureError('conflict', 'rejected: the lecture changed before the segment was saved. Check the active lecture and pending requests.')
       }
-      const table = this.domain.table('segments')
+      const table = this.#segments
       // 工具按当时待作废的段落检查了板书编号。等图时可能已开讲，写入前在队列内复核。
       const expected = input.replan
       const discarded = expected ? discardable(before) : []
@@ -223,7 +255,7 @@ export class LectureStore {
     return this.#write(async () => {
       const segment = this.need(sessionId).segments.find((s) => s.id === id)
       if (!segment) throw new LectureError('not-found', `no part "${id}"`)
-      await this.domain.table('segments').put(segmentKey(sessionId, id), { ...segment, ...patch(segment) })
+      await this.#segments.put(segmentKey(sessionId, id), { ...segment, ...patch(segment) })
       return this.need(sessionId)
     })
   }
@@ -238,7 +270,7 @@ export class LectureStore {
       const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : end ? segment.seq : segment.seq - 1)
       // 续答可以只带前一段的编号。每段各记自己的播放末步，不能靠当前游标推测以前听到哪儿。
       if (segment.kind === 'answer' && !segment.instant && !segment.heard && end) {
-        await this.domain.table('segments').put(segmentKey(sessionId, segment.id), { ...segment, heard: true })
+        await this.#segments.put(segmentKey(sessionId, segment.id), { ...segment, heard: true })
       }
       const next = { ...lecture, cursor, heardTo, rate: rate === 1 ? undefined : rate }
       if (next.finishedAt === undefined && atEnd({ lecture: next, segments })) next.finishedAt = new Date().toISOString()
@@ -321,7 +353,7 @@ export class LectureStore {
       const repliedAfter = Math.max(...segments.map(({ seq }) => seq))
       const instant = mends === undefined ? instantAnswer(segment, reply, repliedAfter + 1, lecture.locale) : undefined
       const owed = reply !== null && !instant
-      const table = this.domain.table('segments')
+      const table = this.#segments
       await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAt: new Date().toISOString(), repliedAfter, ...(owed ? { owed, repairFor: mends } : {}) })
       if (instant) await table.put(segmentKey(sessionId, instant.id), instant)
       if (mends !== undefined && !lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends })
@@ -336,8 +368,8 @@ export class LectureStore {
       const segment = segments.find((one) => one.id === id)
       const instant = segment?.reply === undefined ? undefined : instantAnswer(segment, segment.reply, this.#last(sessionId) + 1, lecture.locale)
       if (!segment || !instant) return this.need(sessionId)
-      await this.domain.table('segments').put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined })
-      await this.domain.table('segments').put(segmentKey(sessionId, instant.id), instant)
+      await this.#segments.put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined })
+      await this.#segments.put(segmentKey(sessionId, instant.id), instant)
       if (!lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends: pending(this.need(sessionId)).written.find(s => s.repairFor)?.repairFor })
       return this.need(sessionId)
     })

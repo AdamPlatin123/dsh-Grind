@@ -3,19 +3,22 @@ import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 import { courseHint, courseSummary } from '../../model/course/guide.js'
 import { leftBy } from '../../model/course/carry.js'
+import { isWalk } from '../../model/course/gauge.js'
 import type { Settled } from '../../model/course/guide.js'
 import { isAgain, lessonKey, localDay, splitKey } from '../../model/course/types.js'
 import { lastWordOpen, progressOf, waitingHint } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { BOOK_PROTOCOL, EXAM_PROTOCOL, NOTES_PROTOCOL, PAPER_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
+import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, TEXT_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
 import { demosFor } from '../lecture/demos.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
+import { voiceFor } from '../lecture/voice.js'
 import { COURSE_PROTOCOL } from './protocol.js'
+import { REVIEW_PROTOCOL } from './review-protocol.js'
 import type { CourseStore } from './store.js'
 
 /** 每一段都写好了，学习者也没在等：没有欠着的回应，没举着手。 */
-function readyFor(lecture: LectureView): boolean { const { complete, owed } = progressOf(lecture); return complete && !owed && waitingHint(lecture) === undefined }
+export function readyFor(lecture: LectureView): boolean { const { complete, owed } = progressOf(lecture); return complete && !owed && waitingHint(lecture) === undefined }
 /** 正开着的那一节在白板上的进度。 */
 export function openLecture(store: CourseStore, lectures: LectureStore | undefined, sessionId: string): LectureView | undefined {
   const open = store.view(sessionId)?.course.open
@@ -38,7 +41,7 @@ export function quizNext(store: CourseStore, lectures: LectureStore, key: string
   const [view, lecture] = [store.view(sessionId), lectures.view(key)]
   const at = view?.lessons.findIndex(({ id }) => id === lessonId) ?? -1
   const lesson = view?.lessons[at]
-  if (!view || !lecture || !lesson || lesson.quiz || view.course.open !== lessonId || !readyFor(lecture) || lastWordOpen(lecture)) return undefined
+  if (!view || !lecture || !lesson || lesson.quiz || isWalk(lesson) || view.course.open !== lessonId || !readyFor(lecture) || lastWordOpen(lecture)) return undefined
   return view.course.locale === 'zh' ? `请出第 ${at + 1} 节「${lesson.title}」的小测。` : `Please make the quiz for lesson ${at + 1}, "${lesson.title}".`
 }
 
@@ -56,8 +59,8 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       if (id === undefined) return ''
-      const { books = [], exam } = store.view(id)?.course ?? {}
-      return [COURSE_PROTOCOL, ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'notes') ? [NOTES_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      const { books = [], exam, kind: goal, locale } = store.view(id)?.course ?? {}
+      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, voiceFor(locale)].filter(Boolean).join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

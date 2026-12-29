@@ -11,6 +11,7 @@ import type { Desk, Waits } from './desk.js'
 import type { AskEfforts } from './effort.js'
 import { LECTURE_PROTOCOL } from './protocol.js'
 import type { LectureStore } from './store.js'
+import { voiceFor } from './voice.js'
 
 declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap { 'whiteboard-lecture': { readonly kind: 'whiteboard-lecture' } }
@@ -25,7 +26,7 @@ export function registerPrompt(
   }
   const disposeSection = systemPrompt.section({
     name: 'whiteboard-lecture:protocol', order: 660, interpolate: false,
-    text: (assembly) => (viewOf(assembly) ? LECTURE_PROTOCOL : ''),
+    text: (assembly) => { const view = viewOf(assembly); return view ? [LECTURE_PROTOCOL, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : '' },
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
@@ -49,7 +50,7 @@ export function wake(ctx: Context, sessionId: string, text: string, { midTurn = 
   const agent = ctx.get('agents')?.get(sessionId as never)
   if (!agent) return { prompted: false, reason: 'no-live-agent' }
   // 上一问已经答完了、等级还没换回来的（比如中途关过 DSH），先换回来
-  efforts?.settle(sessionId)
+  efforts?.settle(sessionId, waits === undefined || waits === 'waits')
   const message = createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'whiteboard-lecture' } })
   const yields = waits !== undefined && desk?.wait(sessionId, waits) === true
   if (midTurn && yields && agent.status === 'running') {

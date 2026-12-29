@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Hero } from '../ui/hero.js'
-import { chooseBooks, nudge, skipIntake, useCourse } from './state.js'
+import { useGaugeText } from './gauge-text.js'
+import { chooseBooks, nudge, skipGauge, skipIntake, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import type { Usual } from './text.js'
 
@@ -30,7 +31,9 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
   const [now, setNow] = useState(since)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
   const seconds = Math.floor((now - since) / 1000)
-  const skip = reply?.view?.phase === 'asking' && !reply.view.asking && !!reply.view.course.basics && !reply.view.course.exam &&
+  const gauge = useGaugeText()
+  const skip = reply?.view?.phase === 'gauging' ? <button type="button" className="dt2-btn dt2-btn-quiet" title={gauge.skipHint} data-dt2-action="skip-gauge" disabled={busy} onClick={() => { void skipGauge() }}>{gauge.skipAll}</button>
+    : reply?.view?.phase === 'asking' && !reply.view.asking && !!reply.view.course.basics && !reply.view.course.exam &&
     <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={busy} onClick={() => { void skipIntake() }}>{copy.skipIntake}</button>
   if (stalled) {
     return (

@@ -82,7 +82,7 @@ export declare const dtutorDomain: {
             seq: number;
             sessionId: string;
             conceptIds: string[];
-            kind: "explain" | "apply" | "predict" | "compare" | "choice" | "self-rate";
+            kind: "compare" | "apply" | "predict" | "explain" | "choice" | "self-rate";
             question: string;
             intent: string;
             askedAt: string;
@@ -96,7 +96,7 @@ export declare const dtutorDomain: {
                 option?: number | undefined;
             } | undefined;
             judgment?: {
-                verdict: "partial" | "gap" | "misconception" | "claimed" | "solid" | "skipped";
+                verdict: "gap" | "skipped" | "solid" | "partial" | "misconception" | "claimed";
                 reason: string;
                 at: string;
                 misconception?: string | undefined;

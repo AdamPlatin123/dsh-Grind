@@ -39,13 +39,19 @@ export class SpeechError extends Error {
 interface Credentials { resolve(ref: string): Promise<{ value: string } | undefined>; describe(ref: string): Promise<{ configured: boolean }> }
 interface Account { resolveToken(url: string): Promise<string | undefined> }
 export interface Keys { ready(): Promise<boolean>; key(): Promise<string | undefined> }
-export function hostKeys(ctx: Context): Keys {
-  const service = <T>(name: string): T | undefined => (ctx.get as (name: string) => unknown)(name) as T | undefined
-  const token = async (): Promise<string | undefined> => service<Account>('deepseekAccount')?.resolveToken(ENDPOINT)
+const serviceOf = <T>(ctx: Context, name: string): T | undefined => (ctx.get as (name: string) => unknown)(name) as T | undefined
+/** 只认填好的 API Key。配音用这个：它不收账号登录的令牌，带过去只会回 401。 */
+export function apiKey(ctx: Context): Keys {
   return {
-    ready: async () => (await service<Credentials>('credentials')?.describe(KEY_NAME))?.configured === true || (await token()) !== undefined,
-    key: async () => (await service<Credentials>('credentials')?.resolve(KEY_NAME))?.value ?? token(),
+    ready: async () => (await serviceOf<Credentials>(ctx, 'credentials')?.describe(KEY_NAME))?.configured === true,
+    key: async () => (await serviceOf<Credentials>(ctx, 'credentials')?.resolve(KEY_NAME))?.value,
   }
+}
+/** 没填 API Key 的，用在 DSH 里登录的账号。语音识别用这个。 */
+export function hostKeys(ctx: Context): Keys {
+  const own = apiKey(ctx)
+  const token = async (): Promise<string | undefined> => serviceOf<Account>(ctx, 'deepseekAccount')?.resolveToken(ENDPOINT)
+  return { ready: async () => (await own.ready()) || (await token()) !== undefined, key: async () => (await own.key()) ?? token() }
 }
 
 /** 一边合成一边返回的 WAV，文件头里的长度是占位的。按实际收到的写回去，播放器才知道有多长。 */
@@ -163,4 +169,4 @@ export function createVoiceHandler(speech: Speech): ReturnType<typeof guarded> {
   })
 }
 export const registerVoiceHttp = (ctx: Context, server: WebServerLike): (() => void) =>
-  server.register({ kind: 'prefix', path: VOICE_PREFIX, auth: 'required', handler: createVoiceHandler(new Speech(hostKeys(ctx))) })
+  server.register({ kind: 'prefix', path: VOICE_PREFIX, auth: 'required', handler: createVoiceHandler(new Speech(apiKey(ctx))) })

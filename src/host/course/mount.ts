@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
+import { isWalk } from '../../model/course/gauge.js'
 import { lessonKey, splitKey, waysOf } from '../../model/course/types.js'
 import { pending } from '../../model/lecture/pending.js'
 import { registerBookHttp } from '../book/http.js'
@@ -37,6 +38,8 @@ export interface CourseSide {
   readonly settled?: (sessionId: string, lessonId: string, quizNo: number, index: number) => boolean
   /** 学习者带来的教材和资料。 */
   readonly shelf: BookSide
+  /** 学习者给这门课改的名字。 */
+  readonly title?: (sessionId: string) => string | undefined
 }
 
 export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
@@ -49,7 +52,7 @@ export function registerCourseHttp(ctx: Context, server: WebServerLike, side: Co
   })
   const disposers = [registerBookHttp(server, side.shelf), registerWebHttp(server, { books: side.shelf.books, deepseek: hostDeepSeek(ctx) }), registerObsidianHttp(server, { books: side.shelf.books }), server.register({
     kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
-    handler: createCourseHandler({ ...side, search: hostSearch(ctx), save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
+    handler: createCourseHandler({ ...side, shelf: () => side.shelf.books.list(), search: hostSearch(ctx), save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
   })]
   return () => { stop?.(); for (const dispose of disposers) dispose() }
 }
@@ -90,6 +93,7 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
     return [course.topic, course.plan?.lessons.find(l => l.id === lessonId)?.unit]
   },
   points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
+  planned: (board) => { const { sessionId, lessonId } = splitKey(board); const lesson = store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId); return lesson && !isWalk(lesson) ? lesson : undefined },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   clips: (sessionId, steps, onBoard) => clipsFor(shelf, sessionId, steps, onBoard),

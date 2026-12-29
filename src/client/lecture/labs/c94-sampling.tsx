@@ -1,7 +1,7 @@
 import {clockTrace,sampled} from '../../../model/lecture/labs/digital.js'
 import {binarySum,exactRatio} from '../../../model/lecture/labs/digital-float.js'
 import {fmt} from '../../../model/lecture/labs/lab-kit.js'
-import {Tag,Guide,Drag,Arrow,MathLine,spot,blue,teal,warm,muted,faint,paper,amber,ink,seq,type SceneProps} from './paper.js'
+import {Tag,Guide,Drag,Arrow,PlaceOnAxis,useMark,waitingForMark,MathLine,spot,blue,teal,warm,muted,faint,paper,amber,ink,seq,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
 import {space} from './plot-paper.js'
 
@@ -103,7 +103,28 @@ function ClockRange({end,limit,span,zh}:{end:number;limit:number;span:number;zh:
   </g>
 }
 
+/** 预测的是采到 1 的次数，标记只落在 0 到 5 的整数上。X 不作 0 或 1 处理。 */
+function SampleCount({w,zh,count}:{w:number;zh:boolean;count:number}){
+  const mark=useMark()
+  if(!mark)return null
+  if(mark.choice)return <Label x={w/2} y={24} width={w-16} text={zh?'只在 CLK 上升沿采样':'Sample on each rising edge of CLK'} tone={ink} size={16} strong/>
+  const left=w<500?144:211,right=w-23,unit=(right-left)/5,pos=(v:number)=>left+v*unit
+  const answer=mark.phase==='done'
+  return <g data-sample-count="">
+    <Label x={(left-16)/2} y={24} width={left-19} text={zh?'稳读到 1 的次数':'Certain 1s'} tone={ink} size={16} strong/>
+    <path d={`M${left} 18H${right}`} stroke={faint} strokeWidth={1.8}/>
+    {seq(6).map(n=><g key={n}>
+      <circle cx={pos(n)} cy={18} r={13} stroke={answer&&n===count?teal:faint}
+        strokeWidth={answer&&n===count?2.3:1.2} fill={paper}/>
+      <Tag x={pos(n)} y={24} size={16} color={answer&&n===count?teal:ink} strong={answer&&n===count}>{n}</Tag>
+    </g>)}
+    {answer&&<path data-answer="" d={`M${pos(count)} 31l6 7h-12Z`} fill={teal} {...spot('ones',zh?`采到 1 共 ${count} 次`:`Certain high samples: ${count}`)}/>}
+    {mark.value!==undefined&&<circle data-mark="" cx={pos(mark.value)} cy={18} r={16.5} stroke={warm} fill="none" strokeWidth={2} strokeDasharray="5 3"/>}
+    <PlaceOnAxis x={left-19} y={0} width={right-left+38} height={40} zero={left} unit={unit}/>
+  </g>
+}
 export function Flip({p,t,compact,zh,counterpart}:SceneProps){
+  const mark=useMark(),wait=waitingForMark(mark)
   const {w,h}=space(compact),q=clockTrace(p),a=sampled(p,t)
   const other=counterpart?clockTrace(counterpart).end:q.end
   const limit=Math.max(q.end,other),span=w-82
@@ -123,16 +144,16 @@ export function Flip({p,t,compact,zh,counterpart}:SceneProps){
   const pulse=[{x:q.up,value:'1'},{x:q.down,value:'0'}]
   const head=(zh?'上升沿采样':'Sample on rise')+'　D = '+a.d+'　Q = '+a.q
   return <g>
-    <Label x={w/2} y={24} width={w-16} size={18} text={head} strong id="out"/>
+    {mark?<SampleCount w={w} zh={zh} count={a.ones}/>:<Label x={w/2} y={24} width={w-16} size={18} text={head} strong id="out"/>}
     {expand&&<ClockRange end={q.end} limit={limit} span={span} zh={zh}/>}
     <g opacity={.1}>
       {q.edges.map(({x,value},i)=>{
         const lo=X(Math.max(0,x-p.margin!)),hi=X(Math.min(q.end,x+p.margin!))
-        return <rect key={i} x={lo} y={top} width={hi-lo} height={expand?h-58-top:h*.728} fill={x<=t&&value==='X'?warm:muted}/>
+        return <rect key={i} x={lo} y={top} width={hi-lo} height={expand?h-58-top:h*.728} fill={!wait&&x<=t&&value==='X'?warm:muted}/>
       })}
     </g>
     {q.edges.map(({x,value},i)=>{
-      const xx=X(x),on=x<=t,bad=value==='X',end=X(Math.min(t,x+p.period!)),tone=bad?warm:teal
+      const xx=X(x),on=!wait&&x<=t,bad=value==='X',end=X(Math.min(t,x+p.period!)),tone=bad?warm:teal
       const yy=Y(2,value),base=Y(1,q.level(x)),prior=Y(2,i?q.edges[i-1]!.value:'0')
       return <g key={i} {...spot('sample'+i,fmt(x,8)+' ns'+(on?' · Q = '+value:''))}>
         <Guide x={xx} y={top} u={xx} v={h-45} color={faint}/>
@@ -147,7 +168,7 @@ export function Flip({p,t,compact,zh,counterpart}:SceneProps){
         </g>}
       </g>
     })}
-    <Guide x={X(0)} y={Y(2,0)} u={X(Math.min(t,q.edges[0]!.x))} v={Y(2,0)} color={teal} width={3} dash={false}/>
+    {!wait&&<Guide x={X(0)} y={Y(2,0)} u={X(Math.min(t,q.edges[0]!.x))} v={Y(2,0)} color={teal} width={3} dash={false}/>}
     {['CLK','D','Q'].map((k,i)=><g key={k}>
       <Tag x={24} y={bands[i]!+6} size={17} color={[muted,blue,teal][i]!}>{k}</Tag>
       {i<2&&<path d={trace(i,i?pulse:clk)} fill="none" stroke={i?blue:muted} strokeWidth={2.6}/>}
@@ -157,7 +178,7 @@ export function Flip({p,t,compact,zh,counterpart}:SceneProps){
     {q.up>q.end&&<Label x={56+span/2} y={bands[1]!-3} width={span} size={16} tone={muted}
       text={zh?'脉冲在图外':'Pulse beyond view'}/>}
     <circle cx={X(t)} cy={Y(1,a.d)} r={4.6} stroke={paper} strokeWidth={1.4} fill={blue}/>
-    <circle cx={X(t)} cy={Y(2,a.q)} r={7} fill={a.q==='X'?warm:teal} stroke={paper} strokeWidth={2}/>
+    {wait?<Tag x={w/2} y={bands[2]!+6} size={20} color={muted}>?</Tag>:<circle cx={X(t)} cy={Y(2,a.q)} r={7} fill={a.q==='X'?warm:teal} stroke={paper} strokeWidth={2}/>}
     <Drag cx={X(t)} cy={Y(2,a.q)} control="time" value={from}/>
     {q.up<=q.end&&<g>
       <rect x={X(q.up)-7} y={Y(1,1)-7} width={14} height={14} rx={2} fill={blue} stroke={paper} strokeWidth={1.5}/>

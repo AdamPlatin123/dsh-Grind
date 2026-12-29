@@ -2,6 +2,7 @@
  * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
  * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
  */
+import { checkDrawing, checkDCWords, rewired } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
 import type { BookPage } from '../book/types.js'
@@ -249,6 +250,12 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       if (lab) issues.push(...checkModel(lab, action))
       break
     }
+    case 'schematic': issues.push(...checkDrawing(action)); break
+    case 'rewire': {
+      const diagram = find(action.target,'schematic')
+      if (diagram) issues.push(...checkDrawing(diagram,action))
+      break
+    }
     case 'molecule': case 'circuit': case 'ray': issues.push(...checkLive(action)); break
     case 'adjust': {
       const target = known.get(action.target)
@@ -310,6 +317,11 @@ export function checkSteps(input: CheckInput): Issue[] {
     }
     const found = checkAction(action, known, input, planes)
     if (found.length === 0) {
+      const dc = action.type==='rewire' ? known.get(action.target) : action
+      if(dc?.type==='schematic'){
+        const issue=action.type==='rewire'?checkDCWords(rewired(dc,action),aloudOf(say),dc):checkDCWords(dc,aloudOf(say))
+        if(issue)found.push(issue)
+      }
       const model = action.type === 'adjust' ? known.get(action.target) : action
       const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
       if (problem !== null) found.push(problem)

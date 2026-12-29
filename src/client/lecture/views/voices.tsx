@@ -44,7 +44,7 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
             <option value="">{copy.autoVoice}</option>
             {own.map(({ name, good }) => <option key={name} value={`system:${name}`}>{name}{good ? ` · ${copy.goodVoice}` : ''}</option>)}
           </optgroup>
-          {!ownOnly && <optgroup label={copy.cloudVoices}>
+          {!ownOnly && <optgroup label={ready === false ? copy.cloudLocked : copy.cloudVoices}>
             {CLOUD_VOICES.map((id) => <option key={id} value={`deepseek:${id}`} disabled={ready === false}>{copy.cloudNames[id]}</option>)}
           </optgroup>}
         </select>

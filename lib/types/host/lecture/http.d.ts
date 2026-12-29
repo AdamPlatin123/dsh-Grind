@@ -30,8 +30,10 @@ export interface HttpDeps {
     readonly mendsOf?: (key: string, point: number) => string | undefined;
     /** 最后那道自己写的题跳过了，没有回应可等：该请导师出小测了。返回要对它说的话。不在一门课里就没有。 */
     readonly quizNext?: (key: string) => string | undefined;
-    /** 举手问的这一句想多深。 */
+    /** 回答他时想多深。 */
     readonly efforts?: Pick<AskEfforts, 'list' | 'turn'> | undefined;
+    /** 往下听了一步。带着过一遍的课，这一节都写好了就趁现在备下一节。 */
+    readonly onward?: (key: string) => Promise<void>;
     /** 听了一步、答了一题，记进当天的活跃度。 */
     readonly onStudied?: (what: 'steps' | 'answers') => void;
 }

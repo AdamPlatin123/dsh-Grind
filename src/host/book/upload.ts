@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, open, rm, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BookTrouble } from './read.js'
-import type { OfficeKind } from './office.js'
+import { isText, officeOf } from '../../model/book/formats.js'
+import type { OfficeKind } from '../../model/book/formats.js'
 
-export type AddTrouble = BookTrouble | 'type' | 'too-big' | 'office-size' | 'bad-photo' | 'no-office' | 'not-converted' | 'no-room' | 'incomplete'
+export type AddTrouble = BookTrouble | 'type' | 'too-big' | 'office-size' | 'bad-photo' | 'no-office' | 'not-converted' | 'no-room' | 'incomplete' | 'empty'
 export class BookError extends Error { constructor(readonly code: AddTrouble) { super(code) } }
-export const MAX_BYTES = { pdf: 5 * 1024 ** 3, office: 50 * 1024 ** 2, photos: 120 * 1024 ** 2 } as const
+export const MAX_BYTES = { pdf: 5 * 1024 ** 3, office: 50 * 1024 ** 2, text: 20 * 1024 ** 2, photos: 120 * 1024 ** 2 } as const
 
 /** 0.4 的聊天导入服务有公开的 limits()。旧宿主或服务不可用时用同一默认值。 */
 export function hostUploadBytes(ctx: { get: (name: string) => unknown }): number {
@@ -19,11 +20,15 @@ export function hostUploadBytes(ctx: { get: (name: string) => unknown }): number
   return MAX_BYTES.pdf
 }
 
-export function typeOf(bytes: Uint8Array, name: string): 'pdf' | OfficeKind | null {
-  const ending = /\.(docx?|pptx?)$/i.exec(name)?.[1]?.toLowerCase() as OfficeKind | undefined
+export type FileType = 'pdf' | 'text' | OfficeKind
+export function typeOf(bytes: Uint8Array, name: string): FileType | null {
+  const office = officeOf(name)
   const head = Buffer.from(bytes.subarray(0, 4)).toString('hex')
-  if (head === '504b0304' || head === 'd0cf11e0') return ending && head === (ending.endsWith('x') ? '504b0304' : 'd0cf11e0') ? ending : null
-  return Buffer.from(bytes.subarray(0, 1024)).includes('%PDF-') ? 'pdf' : null
+  if (head === '504b0304' || head === 'd0cf11e0') return office && head === (office === 'doc' || office === 'ppt' ? 'd0cf11e0' : '504b0304') ? office : null
+  const start = Buffer.from(bytes.subarray(0, 1024))
+  // 讲 PDF 格式的笔记里也会写着「%PDF-」，写在最前面的才是 PDF
+  if (isText(name) && !start.subarray(0, 5).equals(Buffer.from('%PDF-'))) return /^(fffe|feff)/.test(head) || !start.includes(0) ? 'text' : null
+  return start.includes('%PDF-') ? 'pdf' : null
 }
 
 export function diskError(error: unknown): unknown {
@@ -39,7 +44,8 @@ export async function checkRoom(dir: string, size: number, space: Space = statfs
 export async function preflight(dir: string, expected: number | undefined, cap: number, name: string): Promise<void> {
   if (expected !== undefined) {
     if (!Number.isSafeInteger(expected) || expected < 0) throw new BookError('incomplete')
-    if (expected > MAX_BYTES.office && /\.(docx?|pptx?)$/i.test(name)) throw new BookError('office-size')
+    if (expected > MAX_BYTES.office && officeOf(name)) throw new BookError('office-size')
+    if (expected > MAX_BYTES.text && isText(name)) throw new BookError('heavy')
     if (expected > cap) throw new BookError('too-big')
   }
   await checkRoom(dir, expected ?? 1)
@@ -59,7 +65,7 @@ export async function keepConverted<T>(dir: string, data: Uint8Array, keep: (fil
   }
 }
 
-export interface Staged { file: string; id: string; type: 'pdf' | OfficeKind }
+export interface Staged { file: string; id: string; type: FileType }
 export async function stage<T>(dir: string, input: AsyncIterable<Uint8Array>, name: string, expected: number | undefined, cap: number, keep: (file: Staged) => Promise<T>): Promise<T> {
   let folder: string | undefined
   try {
@@ -78,6 +84,7 @@ export async function stage<T>(dir: string, input: AsyncIterable<Uint8Array>, na
         // 浏览器和本机文件都有总长度。分块传输未给长度时，每次写前再查这一块。
         if (expected === undefined) await checkRoom(dir, chunk.length)
         else if (size > expected) throw new BookError('incomplete')
+        if (size > MAX_BYTES.text && typeOf(head, name) === 'text') throw new BookError('heavy')
         if (size > MAX_BYTES.office && typeOf(head, name) !== 'pdf') throw new BookError('office-size')
         if (size >= head.length && size - chunk.length < head.length && !typeOf(head, name)) throw new BookError('type')
         hash.update(chunk)
