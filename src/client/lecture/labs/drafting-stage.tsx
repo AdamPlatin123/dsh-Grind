@@ -2,7 +2,7 @@ import {useContext,useEffect,useLayoutEffect,useRef,useState,type PointerEvent,t
 import {clamp} from '../../../model/lecture/labs/lab-kit.js'
 import type {Solid} from '../../../model/lecture/labs/drafting-solid.js'
 import {Hand} from '../physics/drag.js'
-import {blue,faint,ink,muted,spot} from './paper.js'
+import {blue,faint,ink,muted,spot,useMark,waitingForMark} from './paper.js'
 import {Txt} from './p18-ink.js'
 import {fit,hitAt,iso,presets,rotate,tour,type Camera,type Viewport} from './drafting-camera.js'
 import {raster,render,type Paint,type Raster} from './drafting-render.js'
@@ -69,7 +69,11 @@ function position(e:PointerEvent,inv:DOMMatrix){
 }
 
 export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,trying,still,accent='opening',control='feature',overlay}:Props){
-  const hand=useContext(Hand)
+  const hand=useContext(Hand),mark=useMark()
+  // 先从各面看清实体再落笔。预测时只有相机能动，零件、剖面、时钟和答案保持原样。
+  const preview=waitingForMark(mark)&&!mark?.choice
+  const canTurn=!!hand||preview
+  const previousTap=useRef<{at:number;start:Finger}|null>(null)
   const press=useRef<{id:number;x:number;y:number}|null>(null)
   const held=useRef<Hold|null>(null),target=useRef<SVGRectElement>(null)
   const [manual,set]=useState<Pose|null>(null),[moving,move]=useState(false)
@@ -81,15 +85,20 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     return {...p,dx:clamp(p.dx+dx,-w*.45,w*.45),dy:clamp(p.dy+dy,-h*.45,h*.45)}
   }
   // Let the student's orientation survive dimension edits, but not a return to the lecture.
-  usePaint(()=>{if(!trying&&!held.current)set(null)},[trying])
+  usePaint(()=>{
+    if(!trying){held.current=null;previousTap.current=null;move(false);set(null)}
+  },[trying,preview])
   usePaint(()=>{if(manual&&time!==manual.time&&!held.current)set(null)},[time])
   function change(p:Pose){
-    if(!hand)return
-    hand.change('time',hand.t,'keep','pick')
+    if(!canTurn)return
+    hand?.change('time',hand.t,'keep','pick')
     set(p)
   }
   function preset(i:number){
-    if(!hand)return
+    if(!hand){
+      if(preview)set(i?homePose(presets[i]!,time):null)
+      return
+    }
     if(time!==undefined){
       hand.change('time',i,'keep','pick')
       set(null)
@@ -97,7 +106,7 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
   }
   usePaint(()=>{
     const el=target.current
-    if(!el||!hand)return
+    if(!el||!canTurn)return
     function wheel(e:WheelEvent){
       if(document.activeElement!==el&&!e.ctrlKey)return
       e.preventDefault();e.stopPropagation()
@@ -107,14 +116,14 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     return ()=>el.removeEventListener('wheel',wheel)
   })
   function down(e:PointerEvent<SVGRectElement>){
-    if(!hand||e.button!==0)return
+    if(!canTurn||e.button!==0)return
     const el=e.currentTarget,inv=el.getScreenCTM()?.inverse()
     if(!inv)return
     e.preventDefault();e.stopPropagation();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId)
     if(!held.current){
       const start=position(e,inv)
       held.current={pose,start,inverse:inv,tap:true,points:new Map()}
-      hand.change('time',hand.t,'keep','hold')
+      hand?.change('time',hand.t,'keep','hold')
     }
     const a=held.current
     a.points.set(e.pointerId,position(e,a.inverse))
@@ -143,7 +152,15 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     a.points.delete(e.pointerId)
     if(a.points.size)return
     held.current=null;move(false)
-    if(!hand)return
+    if(!hand){
+      // Blocking pinch-to-scroll also stops some touch browsers from emitting dblclick.
+      const prev=previousTap.current
+      const tap=e.type==='pointerup'&&a.tap&&e.pointerType!=='mouse'
+      if(tap&&prev&&e.timeStamp-prev.at<380&&gap(a.start,prev.start)<10){
+        previousTap.current=null;set(null)
+      }else previousTap.current=tap?{at:e.timeStamp,start:a.start}:null
+      return
+    }
     if(e.type!=='pointerup'){hand.change('time',hand.t,'keep','cancel');return}
     const part=a.tap?hitAt(solid,f,a.start.x,a.start.y):-1
     if(part>=0)hand.change(control,part,'keep','pick')
@@ -160,8 +177,8 @@ export function Stage3D({x,y,w,h,solid,selected,label,zh,tools,home=iso,time,try
     <g transform={`translate(${x} ${y})`} {...spot('draft-solid',label,'weak')}>
       <Film3D solid={solid} f={f} selected={selected} accent={accent} fast={moving||still===false}/>
       {overlay?.(f)}
-      {hand&&<rect ref={target} width={w} height={h} rx={9} role="group" tabIndex={0}
-        data-orbit="" aria-label={info} className="dt2-lab-drag" fill="transparent" stroke="transparent" style={{fill:'transparent',outline:'none'}}
+      {canTurn&&<rect ref={target} width={w} height={h} rx={9} role="group" tabIndex={0}
+        data-orbit="" aria-label={info} className="dt2-lab-drag" fill="transparent" stroke="transparent" style={{fill:'transparent',outline:'none',touchAction:'none',cursor:moving?'grabbing':'grab'}}
         onPointerDown={down} onPointerMove={turn} onPointerUp={release} onLostPointerCapture={release} onPointerCancel={release}
         onDoubleClick={()=>preset(0)} onKeyDown={e=>{
           const k=e.key,dx=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,dy=k==='ArrowDown'?1:k==='ArrowUp'?-1:0

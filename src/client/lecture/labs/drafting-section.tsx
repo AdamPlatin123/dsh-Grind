@@ -131,7 +131,7 @@ export function SectionCut({p,t,zh,uid,compact,trying,still,paired}:SceneProps){
       trying={trying} still={still} tools={compact?{x:234,y:20,w:162,rows:true}:{x:4,y:231,w:304}}/>
     <Txt x={compact?a:225} y={compact?144:18} w={152} text={depth} c={teal} size={17} bold id="draft-offset"/>
     <Txt x={compact?113:66} y={compact?153:18} w={compact?210:129}
-      text={wait?(zh?'完整零件':'Uncut part'):paired&&!trying?'3D':zh?'3D · 拖转':'3D · Orbit'} c={muted} size={16}/>
+      text={wait?(zh?'拖转看孔':'Orbit part'):paired&&!trying?'3D':zh?'3D · 拖转':'3D · Orbit'} c={muted} size={16}/>
     <Elevation {...common} y={y} only={only} uid={uid}/>
     <Plan {...common} y={v}/>
     <Txt x={compact?31:365} y={compact?189:22} w={58} text="A–A" c={teal} bold size={17}/>

@@ -87,11 +87,12 @@ export function ExplodedFit({p,t,zh,compact,trying,still,paired,counterpart,uid}
       solid={a.solid} selected={p.part!} label={zh?'肩轴、定距环、槽轮、座板':'Pin, spacer, wheel and plate'}
       control="part" zh={zh} home={home} trying={trying} still={still} accent="part"
       tools={compact?{x:4,y:161,w:272}:{x:5,y:228,w:315}} overlay={f=><ExplodeAxis a={a} f={f}/>}/>
-    {!compact&&<Txt x={78} y={17} w={144} size={16} text={wait?(zh?'爆炸图':'Exploded view'):paired&&!trying?'3D':zh?'3D · 拖转':'3D · Orbit'} c={muted}/>}
+    {!compact&&<Txt x={78} y={17} w={144} size={16} text={wait?(zh?'拖动旋转':'Drag to orbit'):paired&&!trying?'3D':zh?'3D · 拖转':'3D · Orbit'} c={muted}/>}
     {!wait&&<Txt x={compact?338:244} y={compact?166:17} w={compact?115:150} text={status}
       c={a.short&&!a.open?warm:a.open?muted:blue} size={16} bold id="draft-status"/>}
     <Axial a={a} peer={peer} p={p} zh={zh} uid={uid} compact={!!compact} wait={wait}/>
-    {(!compact||wait)&&<Lengths x={compact?200:161} y={compact?154:wait?254:263} w={compact?375:306} p={p} zh={zh}/>}
+    {compact&&wait&&<Txt x={200} y={154} w={375} text={zh?'拖动旋转 · 双击复位':'Drag to orbit · Double-click to reset'} size={16} c={muted}/>}
+    {!compact&&<Lengths x={161} y={wait?254:263} w={306} p={p} zh={zh}/>}
     {compact&&!wait&&!a.open&&<>
       {[p.shoulder!,p.ring!,p.wheel!].map((n,i)=><Txt key={i} x={a.short?36:45} y={253+28*i} w={a.short?63:83}
         text={['L','a','b'][i]+' = '+fmt(n)} c={muted} size={15}/>)}

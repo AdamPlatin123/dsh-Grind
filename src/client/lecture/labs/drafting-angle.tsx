@@ -131,7 +131,7 @@ export function FirstAngle({p,t,zh,compact,still,trying,paired}:SceneProps){
       tools={compact?{x:234,y:20,w:162,rows:true}:{x:4,y:252,w:292}}/>
     {!wait&&[0,1,2].map(k=><Pick key={k} x={(compact?234:8)+(k+.5)*(compact?54:94)} y={compact?98:299}
       w={compact?54:94} text={mode(k,zh)} control="feature" active={k===selected} value={k} c={warm}/>)}
-    <Txt x={compact?113:150} y={compact?153:18} text={wait||paired&&!trying?dim:(zh?'拖转 · ':'Orbit · ')+dim}
+    <Txt x={compact?113:150} y={compact?153:18} text={wait?(zh?'拖动旋转 · 双击复位':'Drag to orbit. 2× resets.'):paired&&!trying?dim:(zh?'拖转 · ':'Orbit · ')+dim}
       w={compact?217:282} c={muted} size={16} id="draft-xy"/>
     <Txt x={compact?314:539} y={compact?137:306} text={text} w={compact?160:171} c={eye?warm:blue} bold size={18} id="draft-u"/>
     <Sheet x={x} r={r} y={y} v={v} draw={{body,s,selected,zh,wait}}/>
