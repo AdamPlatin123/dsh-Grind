@@ -19,9 +19,13 @@ import { verdictText } from '../../../src/model/lecture/guess.js'
 
 import * as standard from './cases.js'
 import { engineering } from './engineering/index.js'
+import { circuits } from '../circuit/index.js'
+import { Practice, circuitStyle, quizRoute } from '../circuit/practice.js'
+declare const __CIRCUITS__: boolean
+const isCircuit=typeof __CIRCUITS__!=='undefined'&&__CIRCUITS__
 
 declare const __ENGINEERING__: boolean
-const course=typeof __ENGINEERING__!=='undefined' && __ENGINEERING__?engineering():null
+const course=isCircuit?circuits():typeof __ENGINEERING__!=='undefined' && __ENGINEERING__?engineering():null
 const {topics,lesson,subject}=course??standard
 
 const options = new URLSearchParams(location.search)
@@ -31,7 +35,7 @@ document.documentElement.lang = zh ? 'zh-Hans' : 'en'
 const theme = options.get('theme')
 document.body.toggleAttribute('data-ds-dark-theme', theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
 const names = Object.keys(topics)
-const current = () => names.find(k=>k===location.hash.slice(1)) ?? names[0]!
+const current = () => isCircuit&&quizRoute(location.hash.slice(1))?'quiz':names.find(k=>k===location.hash.slice(1)) ?? names[0]!
 const local = (chinese: string, english: string) => zh ? chinese : english
 
 const style = `
@@ -49,8 +53,8 @@ html, body, #root { height:100%; }
 .dt2-samples .dt2-wb-sheet { padding-bottom:32px; }
 .dt2-samples .dt2-wb-group { margin-bottom:0; }
 .dt2-samples-tag { color:var(--dt2-muted); font-size:13px; text-wrap:pretty; }
-.dt2-samples:has(.dt2-lab[data-lesson=try]) .dt2-lab-trying {display:block}
-.dt2-samples:has(.dt2-lab[data-lesson=try]) .dt2-lab-trying + p {display:none}
+.dt2-samples:has(.dt2-lab[data-lesson=try], [data-dc-mode=try]) .dt2-lab-trying {display:block}
+.dt2-samples:has(.dt2-lab[data-lesson=try], [data-dc-mode=try]) .dt2-lab-trying + p {display:none}
 @media(max-width:640px){
  .dt2-samples-bar,.dt2-samples-bottom { gap:7px; padding:8px 12px; font-size:14px; }
  .dt2-samples-bar strong span,.dt2-samples-bar .dt2-btn span {display:none}
@@ -66,7 +70,7 @@ html, body, #root { height:100%; }
 .dt2-samples-bar .dt2-shift { min-width:34px; padding-inline:5px; font:500 14px/1.2 system-ui; }
 .dt2-samples-bar span { font-size:15px; }
 .dt2-samples-bar strong { margin-right:0 }
-.dt2-samples:has(.dt2-lab[data-lesson=try]) .dt2-bound { display:none; }
+.dt2-samples:has(.dt2-lab[data-lesson=try], [data-dc-mode=try]) .dt2-bound { display:none; }
 .dt2-samples-bar .dt2-problem { flex:none;white-space:nowrap;color:var(--dt2-accent-ink); }
 .dt2-samples-bar dialog { width:min(460px,calc(100vw - 36px));padding:22px 24px;border:1px solid var(--dt2-line);border-radius:16px;color:var(--dt2-text);background:var(--dt2-raised);font-weight:400;box-sizing:border-box; }
 .dt2-samples-bar dialog::backdrop { background:rgba(12,24,53,.32); }
@@ -108,7 +112,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   return <>
     <div className="dt2-wb-stage"><Board plain player={player} view={view} onReply={async()=>{}} /></div>
     <div className="dt2-samples-bottom" data-review-phase={view.phase} data-index={view.active}>
-      {waiting ? <span className="dt2-samples-tag">{local('先标一下，也可以直接听。拖动和方向键都能用。','Mark a prediction by dragging or using the arrow keys, or listen directly.')}</span> : <>
+      {waiting ? <span className="dt2-samples-tag">{segment.steps[view.active]?.do?.type==='schematic'?local('先读图。可以填一个数，也可以直接听。','Read the diagram. Predict a value or listen.'):local('先标一下，也可以直接听。拖动和方向键都能用。','Mark a prediction by dragging or using the arrow keys, or listen directly.')}</span> : <>
         {playing && <button className="dt2-btn dt2-btn-quiet dt2-bound" type="button" aria-label={local('暂停','Pause')} data-play=""
           onClick={()=>player.pause()}><Icon name="pause"/></button>}
         <p className="dt2-lab-trying">{local('改的是这次实验。点「回到板书」恢复原题。','Your changes stay here. Restore the lesson to return to the original example.')}</p>
@@ -125,6 +129,7 @@ function App(){
   const [name,select] = useState(current)
   const [take,again] = useState(0)
   const problem=course?.question(name,zh)
+  const practice=isCircuit&&(name==='quiz'||name==='review')
   const dialog=useRef<HTMLDialogElement>(null)
   const option=(k:string)=><option key={k} value={k}>{local(...topics[k]!)}</option>
   const reset=()=>{setBoardPrefs({trying:'ask'});again(x=>x+1)}
@@ -135,7 +140,7 @@ function App(){
   },[])
   const change=(key:string,value:string)=>{const url=new URL(location.href);url.searchParams.set(key,value);location.href=url.href}
   return <main className="dt2-wb-root dt2-samples">
-    <style>{SHARE_STYLES+STYLES+style}</style>
+    <style>{SHARE_STYLES+STYLES+style+(isCircuit?circuitStyle:'')}</style>
     <header className="dt2-samples-bar">
       <strong><TutorFace size={34}/><span>{local(...subject)}</span></strong>
       <select aria-label={local('选择实验','Choose a demonstration')} value={name} onChange={e=>{location.hash=e.target.value}}>
@@ -152,9 +157,9 @@ function App(){
       </>}
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-shift" onClick={()=>change('lang',zh?'en':'zh')}>{zh?'EN':'中文'}</button>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-shift" aria-label={local('切换明暗','Theme')} onClick={()=>change('theme',document.body.hasAttribute('data-ds-dark-theme')?'light':'dark')}>◐</button>
-      <button className="dt2-btn dt2-btn-quiet" type="button" aria-label={local('从头看','Restart')} onClick={reset}><Icon name="refresh" size={17}/></button>
+      {!practice&&<button className="dt2-btn dt2-btn-quiet" type="button" aria-label={local('从头看','Restart')} onClick={reset}><Icon name="refresh" size={17}/></button>}
     </header>
-    <Lesson key={name+take} name={name} reset={reset}/>
+    {practice?<Practice key={name+take} zh={zh} review={name==='review'}/>:<Lesson key={name+take} name={name} reset={reset}/>}
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App />)

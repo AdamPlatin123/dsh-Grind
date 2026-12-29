@@ -1,5 +1,7 @@
 import { afterEach,expect,it,vi } from 'vitest'
 import { branch, bridge, meters } from '../tools/lessons/circuit/plans.js'
+import { quiz as exercises } from '../tools/lessons/circuit/quiz.js'
+import { wrongQuiz } from '../src/model/lecture/worked.js'
 import { STUDY_PREFIX } from '../src/host/http-study.js'
 import { QuizArgsSchema, QuizSchema } from '../src/model/course/schema.js'
 import { quizView } from '../src/model/course/guide.js'
@@ -29,6 +31,14 @@ it('新读图题要带图并能定位，定义题与老题不用图',()=>{
   expect(QuizArgsSchema.safeParse({...args,questions:[q1,{...q2,circuit:{...branch(),hint:'0.75 A'}}]}).success).toBe(false)
   const legacy=QuizSchema.parse({v:1,sessionId:'a',lessonId:'l1',no:1,createdAt:'',questions:[{question:'如图，旧题',options:['x','y'],right:0,why:'x'}],answers:[]})
   expect(quizView(legacy).items[0]).toEqual({question:'如图，旧题',options:['x','y']})
+})
+it('离线课堂的每个中英文选项与同一份题图和课堂核算一致',()=>{
+  for(const lang of [0,1] as const)for(const p of exercises()){
+    const q={question:p.ask[lang],options:p.options.map(pair=>pair[lang]),answer:p.options[p.right]![lang],
+      why:p.why[lang],...(p.circuit?{circuit:p.circuit}:{})}
+    expect(circuitProblems(q),q.question).toEqual([])
+    expect(wrongQuiz([q]),q.question).toEqual([])
+  }
 })
 it('反求数值和开关状态时，未答视图不携带被遮住的量',()=>{
   for(const id of ['R4','E','S']){
