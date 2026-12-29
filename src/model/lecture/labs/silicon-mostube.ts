@@ -39,7 +39,7 @@ function note(p:Params,t:number,zh:boolean){
 }
 export const mostube=lab({
   title:['nMOS 沟道与夹断','nMOS channel and pinch-off'],
-  cue:/沟道夹断|夹断(?:电压|点|区|现象)|反型(?:层|电荷|沟道)|(?:MOS(?:FET)?|场效应管).{0,26}(?:沟道|夹断|反型|栅压|漏压|输出特性|pinch|channel|gate voltage|output characteristic)|(?:long.channel|pinch.off).{0,12}MOS|inversion (?:charge|layer|channel)/i,
+  cue:/(?:长沟道|栅压|反型层).{0,12}(?:沟道|漏电流|栅压)|沟道(?:与|和)?夹断|夹断(?:电压|点|区|现象)|反型(?:层|电荷|沟道)|(?:MOS(?:FET)?|场效应管).{0,26}(?:沟道|夹断|反型|栅压|漏压|输出特性|饱和|pinch|saturation|channel|gate voltage|output characteristic)|(?:long.channel|pinch.off).{0,12}MOS|inversion (?:charge|layer|channel)/i,
   why:['漏端夹断了，整条沟道都没了吗？','Does pinch-off erase the whole channel?'],
   controls:[ctl('gate','栅压终值 VGS','Final VGS',0,4,3,.05,'V'),ctl('drain','漏压终值 VDS','Final VDS',0,4,3,.05,'V'),
     ctl('probe','探针 x/L','Probe x/L',0,100,75,1,'%'),ctl('threshold','阈值 VT','Threshold VT',.5,2,1,.05,'V'),

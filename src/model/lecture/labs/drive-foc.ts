@@ -38,7 +38,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const vectorfoc=lab({
   title:['FOC 磁场定向与电流投影','Field-oriented control and current projection'],
-  cue:/\bFOC\b|磁场定向(?:控制)?|矢量控制|派克变换|克拉克变换|[dq]轴电流|dq.{0,14}(?:电流|解耦|磁链|转矩|abc|αβ)|(?:永磁同步|PMSM).{0,10}(?:电角误差|电流投影|投影解耦)|field[- ]oriented control|(?:Clarke|Park)\s*(?:transform|变换)|abc\s*(?:转|到|→|to)\s*dq|dq.{0,12}(?:currents?|projection|torque)/i,
+  cue:/^(?:d\s*轴(?:和|与|、|\s+)\s*q\s*轴(?:电流|的区别)?|[dq].axis current|FOC\s*(?:控制|原理|电机控制))$|\bFOC\b|磁场定向(?:控制)?|场定向控制|矢量控制|派克变换|克拉克变换|[dq]\s*轴电流|dq.{0,14}(?:变换|电流|解耦|磁链|转矩|abc|αβ)|(?:永磁同步|PMSM).{0,10}(?:电角误差|电流投影|投影解耦)|field[- ]oriented control|(?:Clarke|Park)\s*(?:transform|变换)|abc\s*(?:转|到|→|to)\s*dq|dq.{0,12}(?:currents?|projection|torque)/i,
   why:['给定 q 轴电流，转矩为什么还可能消失？','Can a q-axis command produce zero torque?'],
   controls:[ctl('error','估计电角减真实电角','Estimated minus true electrical angle',-180,180,0,5,'°'),
     ctl('idref','d 轴电流给定','d-axis current command',-5,5,0,.1,'A'),

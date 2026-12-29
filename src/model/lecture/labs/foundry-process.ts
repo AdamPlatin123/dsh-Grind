@@ -37,7 +37,7 @@ function printResult(p:Params,t:number,zh:boolean) {
 }
 export const lithography=lab({
   title:['光刻对准与刻蚀','Lithography and overlay'],
-  cue:/光刻|光罩|光敏胶|正性?胶.{0,10}(显影|曝光|负性?胶)|(?:晶圆|芯片|硅片|微加工).{0,16}(?:刻蚀|蚀刻|对准|套刻|制造工艺|工艺流程)|(?:掩模|掩膜).{0,12}(?:曝光|对准|刻蚀)|photoresist|photolithography|lithography(?= and overlay| process| mask| resist| on (?:a )?wafer)|\bwafer (?:etch|fabrication|alignment)|\bmask (?:alignment|overlay)/i,
+  cue:/光刻|光罩|光敏胶|正性?胶.{0,10}(显影|曝光|负性?胶)|(?:晶圆|芯片|硅片|微加工).{0,16}(?:刻蚀|蚀刻|对准|套刻|制造工艺|工艺流程|曝光和显影)|(?:掩模|掩膜).{0,12}(?:曝光|对准|刻蚀)|photoresist|photolithography|lithography(?= and overlay| process| mask| resist| on (?:a )?wafer)|\bwafer (?:etch|fabrication|alignment)|\bmask (?:alignment|overlay)/i,
   why:['窗口刻穿了，底下的铜就会全部露出来吗？','Does etching through the film expose all the copper?'],
   controls:[domain(ctl('shift','向右偏移','Rightward shift',-180,180,40,5,'nm'),-1e4,1e4),
     pick('negative','光刻胶','Resist',[['正胶','Positive'],['负胶','Negative']]),
@@ -79,7 +79,7 @@ export const potential=(v:number|null,zh:boolean)=>v===null?(zh?'悬空':'floati
 const plug=(k:string,initial:number)=>pick('via'+k,'过孔 '+k,'Via '+k,[['移除','Open'],['接上','Join']],initial)
 export const chipvia=lab({
   title:['芯片的金属层与过孔','Metal layers and vias'],
-  cue:/^芯片互连$|层间互连|金属互连(?!延[迟时]|线?的?\s*RC)|(?:芯片|集成电路|片上).{0,12}(?:(?:金属)?互连(?!延[迟时])|金属层|过孔|通孔|布线|层间结构)|(?:金属层|片上|芯片|集成电路|版图|晶圆).{0,10}(?:相交|过孔|通孔|短接|走线.{0,6}(?:交叉|连通|短路))|\b(?:IC|chip|on.chip|metal)\b.{0,12}(?:vias?|layers? and vias?|routing)|interlayer via/i,
+  cue:/^芯片互连$|层间(?:互连|过孔)|(?:芯片|片上|集成电路).{0,10}(?:走线|线|导线).{0,4}(?:交叉|相交)|金属互连(?!延[迟时]|线?的?\s*RC)|(?:芯片|集成电路|片上).{0,12}(?:(?:金属)?互连(?!延[迟时])|金属层|过孔|通孔|布线|层间结构)|(?:金属层|片上|芯片|集成电路|版图|晶圆).{0,10}(?:相交|过孔|通孔|短接|走线.{0,6}(?:交叉|连通|短路))|\b(?:IC|chip|on.chip|metal)\b.{0,12}(?:vias?|layers? and vias?|routing)|interlayer via/i,
   why:['从上面看在交叉的地方，信号就能过去吗？','Do crossing wires on different layers always connect?'],
   controls:[plug('A',1),plug('B',0),plug('Z',1),domain(ctl('vdd','电源','Supply',.6,3.3,1,.1,'V'),.01,20),
     domain(ctl('ra','A 串联电阻','Series A',10,300,50,5,'Ω'),.1,1e6),

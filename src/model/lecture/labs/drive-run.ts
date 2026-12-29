@@ -111,7 +111,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const inductionrun=lab({
   title:['异步电机启动、带载与失速','Induction motor startup and stall'],
-  cue:/(?:感应电(?:动)?机|异步(?:电(?:动)?)?机).{0,14}(?:启动|起动|带载|加载|起转|堵转|临界转矩|失速|最大转矩)|(?:启动|起动|堵转|失速|带载).{0,10}(?:异步|感应)电|(?:induction|asynchronous) motor.{0,24}(?:start|stall|breakdown|pull.out|accel|load step)|(?:start|stall|breakdown torque).{0,15}(?:induction|asynchronous) motor/i,
+  cue:/^异步[启起]动[和与]负载$|(?:感应电(?:动)?机|异步(?:电(?:动)?)?机).{0,14}(?:启动|起动|带载|加载|起转|堵转|临界转矩|失速|最大转矩|负载突变|(?:突然|突|刚)加负载|带负载.{0,6}(?:不动|起不来|起动|启动)|转矩[、\s-]*转速曲线)|(?:启动|起动|堵转|失速|带载).{0,10}(?:异步|感应)电|(?:induction|asynchronous) motor.{0,24}(?:start|stall|breakdown|pull.out|accel|load step)|(?:start|stall|breakdown torque).{0,15}(?:induction|asynchronous) motor/i,
   why:['转起来能带动的负载，从静止也一定能带起来吗？','Can the motor start against its running load?'],
   controls:[{...ctl('load','负载要求','Brake demand',0,30,12,.5,'N·m'),crossing:p=>!p.after?inductionTorque(maxTorque(p),0):maxTorque(p)},
     {...ctl('after','加载时刻','Brake applied at',0,1.2,.6,.02,'s'),crossing:p=>{const l=runLimit(p);return 'delay' in l?l.delay??0:0}},

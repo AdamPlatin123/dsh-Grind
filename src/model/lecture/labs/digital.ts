@@ -94,7 +94,7 @@ export const models:Collection={
   }),
   latchclock:lab({
     inline:['in','out'],
-    cue:/触发器|上升沿采样|时钟沿|建立时间与保持时间|D[ -]?flip[ -]?flop|^flip[- ]flop$|clock edge|edge.triggered flip/i,
+    cue:/^(?:数字时序|数字电路时序|digital timing)$|触发器|上升沿采样|时钟沿|建立时间与保持时间|D[ -]?flip[ -]?flop|^flip[- ]flop$|clock edge|edge.triggered flip/i,
     title:['D 触发器与时钟沿','D flip-flop timing'],
     why:['两次上升沿之间，输入变成 1 又回到 0，输出会跟着跳吗？','If D pulses between rising edges, will Q follow it?'],
     controls:[domain(ctl('period','时钟周期','Period',1,10,2,.1,'ns'),.001,100000),

@@ -25,7 +25,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const commutator=lab({
   title:['直流电机的电刷换向','DC motor brush commutation'],
-  cue:/电刷换向|直流(?:电动机|电机|马达).{0,16}(?:电刷|换向|转矩)|(?:电刷|换向器|换向片|分裂环).{0,15}(?:线圈|直流|转矩|电机)|(?:DC motor|brush(?:ed)?|split[- ]ring).{0,16}commutat|commutator.{0,16}(?:motor|brush|torque)|brushed DC motor/i,
+  cue:/^(?:有刷)?直流(?:电动机|电机|马达)(?:原理|怎么转|为什么会转|工作原理)?$|电刷换向|直流(?:电动机|电机|机|马达).{0,16}(?:电刷|换向|转矩|一直转|连续(?:转|旋转)|怎么(?:旋转|工作)|转动原理)|(?:电刷|换向器|换向片|分裂环).{0,15}(?:线圈|直流|转矩|电机)|(?:DC motor|brush(?:ed)?|split[- ]ring).{0,16}commutat|commutator.{0,16}(?:motor|brush|torque)|brushed DC motor|\bDC motor.{0,12}(?:working principle|keeps? (?:turning|spinning))|commutator work/i,
   why:['同一根导线转到轴的另一边，线圈会不会反过来拧？','Does the torque reverse after half a turn?'],
   controls:[pick('mode','接线','Connection',[['电刷换向','Split ring'],['滑环直连','Slip rings']]),
     ctl('amps','电流大小','Current magnitude',0,4,2,.1,'A'),ctl('field','磁感应强度 B','Flux density B',0,1000,500,50,'mT'),

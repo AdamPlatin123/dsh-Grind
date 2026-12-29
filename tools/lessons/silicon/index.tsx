@@ -1,6 +1,7 @@
 /** 两条路径只编排已登记的真实课堂。下文是换题时的提示，不改导师的课程和实验数据。 */
 import {useLayoutEffect,useRef} from 'react'
 import {lesson,topics as registered,type Pair} from '../labs/cases.js'
+import {carriers} from './carriers.js'
 
 type Unit={title:Pair;rows:[key:string,zh:string,en:string][]}
 type Track={id:'motors'|'chips';name:Pair;units:Unit[]}
@@ -66,7 +67,9 @@ export function pathways(){
   return {groups,topics,subject:['Grind','Grind'] as Pair,questions:new Map<string,{missing?:boolean}>(),
     question(_id:string,_zh:boolean):string|undefined{return undefined},
     lesson:(id:string,zh:boolean)=>{
-      const segment=lesson(id,zh)
+      const intro=Object.hasOwn(carriers,id)?carriers[id]:undefined
+      const segment=lesson(id,zh,intro?carriers:undefined)
+      if(intro)segment.title=intro.title[zh?0:1]
       const a=segment.steps[0]?.do
       if(a?.type==='write')a.text=(zh?'原题 · ':'Original · ')+a.text
       return segment
@@ -102,7 +105,7 @@ export function Index({name,zh}:{name:string;zh:boolean}){
   </nav>
 }
 
-/** 当前课有下一节时，用一句可验证的问题接过去。答完也能回看前面任一步。 */
+/** 讲完最后一句再显示下一课。学生仍可以回看前面任一步。 */
 export function Continue({name,zh}:{name:string;zh:boolean}){
   const {next}=progress(name)
   if(!next)return null

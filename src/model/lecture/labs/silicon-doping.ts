@@ -28,7 +28,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const doping=lab({
   title:['硅掺杂与费米能级','Silicon doping and the Fermi level'],
-  cue:/硅.{0,10}掺杂|半导体.{0,12}(?:掺杂|费米能级|多数载流子)|(?:施主|受主).{0,18}(?:施主|受主|补偿|能级|掺杂)|补偿掺杂|费米能级.{0,12}(?:硅|掺杂|半导体)|(?:silicon|semiconductor).{0,18}(?:doping|fermi level)|(?:doped|compensated|intrinsic) (?:silicon|semiconductor)|donor.{0,20}acceptor/i,
+  cue:/(?:[np]\s*型.{0,9})?(?:[np]\s*型)\s*(?:半导体|硅)|[np][- ]type (?:doping|silicon|semiconductors?)|掺杂.{0,10}(?:费米能级|多数载流子)|硅.{0,10}掺杂|半导体.{0,12}(?:掺杂|费米能级|多数载流子)|(?:施主|受主).{0,18}(?:施主|受主|补偿|能级|掺杂)|补偿掺杂|费米能级.{0,12}(?:硅|掺杂|半导体)|(?:silicon|semiconductor).{0,18}(?:doping|fermi level)|(?:doped|compensated|intrinsic) (?:silicon|semiconductor)|donor.{0,20}acceptor/i,
   why:['施主和受主相互补偿，载流子就没了吗？','Does compensation remove every mobile carrier?'],
   controls:[ctl('donor','施主 ND','Donors ND',0,10,4,.1,'×10¹³ cm⁻³'),ctl('acceptor','受主终值 NA','Final acceptors NA',0,10,8,.1,'×10¹³ cm⁻³')],
   duration:6,primary:'acceptor',compare:p=>({...p,acceptor:p.acceptor!==p.donor?p.donor!:p.donor===0?4:0}),

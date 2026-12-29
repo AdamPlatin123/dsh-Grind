@@ -31,7 +31,7 @@ function note(p:Params,t:number,zh:boolean){
 
 export const pnfield=lab({
   title:['PN 结的耗尽区与电场','PN junction depletion field'],
-  cue:/耗尽(?:层|区|宽度)|空间电荷区|(?:PN|p[- ]n|硅结|二极管).{0,18}(?:势垒|内建|漂移|扩散|电场|结宽)|(?:扩散|漂移).{0,14}(?:漂移|扩散|PN结)|(?:pn|p[- ]n|junction|diode).{0,24}(?:depletion|built.in|electric field|barrier|drift|diffusion)|depletion (?:width|region|layer)|drift.{0,12}diffusion/i,
+  cue:/耗尽(?:层|区|宽度)|空间电荷区|(?:PN|p[- ]n|硅结|二极管).{0,18}(?:势垒|内建|漂移|扩散|电场|结宽|载流子)|(?:扩散|漂移).{0,14}(?:漂移|扩散|PN结)|(?:pn|p[- ]n|junction|diode).{0,24}(?:depletion|built.in|electric field|barrier|drift|diffusion)|depletion (?:width|region|layer)|drift.{0,12}diffusion/i,
   why:['两侧电荷一样多，耗尽区就一样宽吗？','Does equal charge on each side mean equal depletion widths?'],
   controls:[ctl('bias','末端偏压 Vp − Vn','Final bias Vp − Vn',-.8,.4,.4,.02,'V'),
     ctl('na','p 侧 NA','p side NA',.1,10,4,.1,'×10¹⁶ cm⁻³'),

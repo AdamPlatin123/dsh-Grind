@@ -31,7 +31,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const slipmotor=lab({
   title:['异步电机负载与转差','Induction motor load and slip'],
-  cue:/异步(?:电动?)?机|感应电(?:动)?机|转差率|同步转速.{0,12}转差|(?:电机|转子|负载).{0,15}(?:转差|同步转速)|(?:induction|asynchronous) motors?|motor slip|slip (?:speed|ratio)|synchronous (?:field )?speed/i,
+  cue:/^(?:转差和负载|转差与转速|转差与负载)$|异步(?:电动?)?机|感应电(?:动)?机|转差率|同步转速.{0,12}转差|(?:电机|转子|负载).{0,15}(?:转差|同步转速)|(?:induction|asynchronous) motors?|motor slip|slip (?:speed|ratio)|synchronous (?:field )?speed/i,
   why:['轴上加了负载，磁场也会跟着转子一起慢下来吗？','Does a heavier shaft load slow down the rotating field?'],
   controls:[ctl('load','负载转矩占额定值','Load torque',0,100,50,1,'%'),
     ctl('hz','供电频率','Supply frequency',25,75,50,1,'Hz'),ctl('pairs','极对数 p','Pole pairs',1,4,2,1,'',true),

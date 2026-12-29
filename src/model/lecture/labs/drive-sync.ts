@@ -26,7 +26,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const syncrotor=lab({
   title:['同步电机的励磁与负载角','Synchronous motor excitation and load angle'],
-  cue:/同步(?:电(?:动)?)?机.{0,16}(?:功角|励磁|负载角|转矩角|失步|带载|极对|同步速)|永磁同步(?:电动机|电机|机).{0,15}(?:稳态|负载|转速)|(?:功角|负载角|失步).{0,10}同步(?:电(?:动)?)?机|(?:synchronous motor|PMSM).{0,24}(?:load angle|excitation|pull.out|torque angle|steady state|loss of synchronism)|(?:power|load|torque) angle.{0,14}synchronous motor/i,
+  cue:/^(?:(?:三相)?(?:永磁)?同步(?:电(?:动)?)?机(?:原理|怎么转|为什么同步|工作原理)?|(?:permanent.magnet )?synchronous motors?|永磁同步|PMSM(?:\s*工作原理)?)$|同步(?:电(?:动)?)?机.{0,16}(?:功角|励磁|负载|为什么不会变慢|转矩角|失步|带载|极对|同步速|为什么叫同步)|永磁同步(?:电动机|电机|机).{0,15}(?:稳态|负载|转速|转矩)|(?:功角|负载角|失步).{0,10}同步(?:电(?:动)?)?机|(?:synchronous motor|PMSM).{0,24}(?:load angle|under load|excitation|pull.out|torque angle|steady state|loss of synchronism)|(?:power|load|torque) angle.{0,14}synchronous motor/i,
   why:['同步机加了负载，转子落后就会越转越慢吗？','Does a lagging synchronous rotor keep slowing down?'],
   controls:[{...ctl('load','轴上负载','Shaft load',0,32,10,.5,'N·m'),crossing:syncPeak},
     {...ctl('excite','励磁磁链百分比','Rotor flux level',40,150,100,2,'%'),crossing:p=>10*p.load!/p.pairs!},

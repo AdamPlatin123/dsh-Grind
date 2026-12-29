@@ -22,7 +22,7 @@ const wireStory=(p:Params,_:number,zh:boolean)=>{
 }
 export const wirelag=lab({
   title:['片上互连与 RC 延迟','On-chip RC wire delay'],
-  cue:/(?:芯片|片上|金属线|集成电路|互连线|布线|片内).{0,10}(?:线长|互连|走线).{0,12}(?:快|慢|多久|等|翻倍|加倍)|互连.{0,12}(?:延迟|时延|寄生|RC)|(?:片上|芯片|金属线|走线).{0,14}(?:RC|线长|线宽|布线延[时迟]|互连延[时迟]|信号延[时迟])|(?:RC|寄生).{0,10}互连|(?:on.chip|interconnect|wire|metal line).{0,14}(?:RC|delay|latency|parasitic)|rc (?:wire|interconnect)/i,
+  cue:/互连线?(?:延迟|延时|时延)|线长.{0,12}(?:芯片|片上|互连).{0,8}(?:延迟|延时)|(?:芯片|片上|金属线|集成电路|互连线|布线|片内).{0,10}(?:线长|互连|走线).{0,12}(?:快|慢|多久|等|翻倍|加倍)|互连.{0,12}(?:延迟|时延|寄生|RC)|(?:片上|芯片|金属线|走线).{0,14}(?:RC|线长|线宽|布线延[时迟]|互连延[时迟]|信号延[时迟])|(?:RC|寄生).{0,10}互连|(?:on.chip|interconnect|wire|metal line).{0,14}(?:RC|delay|latency|parasitic)|rc (?:wire|interconnect)/i,
   why:['把线拉到 2 倍长，收到半高信号要等 2 倍久吗？','If a wire doubles in length, does its half-rise time double?'],
   controls:[domain(ctl('length','线长','Wire length',100,2000,1000,50,'µm'),1,50000),
     domain(ctl('width','线宽','Width',.05,2,.5,.05,'µm'),.01,100),
@@ -77,7 +77,7 @@ const timingNote=(p:Params,_:number,zh:boolean)=>{
 }
 export const clockslack=lab({
   title:['建立与保持裕量','Setup and hold slack'],
-  cue:/建立(?:时间)?(?:与|和|\/|、)?保持|(?:建立|保持)(?:时间)?(?:裕量|违例|违规|约束|检查)|降频.{0,10}(?:保持|违例)|静态时序|时钟偏斜|时钟偏移|(?:触发器|寄存器|数字电路|数字逻辑|芯片).{0,14}(?:建立时间|保持时间|时序分析|时序违例|时序约束|降频)|\bsetup (?:and |\/)?hold|(?:setup|hold) (?:slack|violation|constraint|margin)|clock skew|static timing analysis/i,
+  cue:/建立(?:时间)?(?:与|和|\/|、)?保持|(?:建立|保持)(?:时间)?(?:裕量|违例|违规|约束|检查)|降频.{0,10}(?:保持|违例)|(?:静态|数字)时序分析|静态时序|时钟偏斜|时钟偏移|(?:触发器|寄存器|数字电路|数字逻辑|芯片).{0,14}(?:建立时间|保持时间|时序分析|时序违例|时序约束|降频)|\bsetup (?:time )?(?:and |\/)?hold|(?:setup|hold) (?:slack|violation|constraint|margin)|clock skew|static timing analysis/i,
   why:['时钟慢下来，建立和保持两种错误都能消失吗？','Does a slower clock fix both setup and hold failures?'],
   controls:[domain(ctl('period','周期 T','Period T',.5,2.5,1,.02,'ns'),.001,1e5),
     domain(ctl('skew','接收沿晚到','Capture skew',-.2,.2,.06,.01,'ns'),-1e4,1e4),

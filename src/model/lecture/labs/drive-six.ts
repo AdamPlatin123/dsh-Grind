@@ -41,7 +41,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const sixstep=lab({
   title:['无刷直流电机的六步换相','Six-step commutation in a BLDC motor'],
-  cue:/无刷直流(?:电动机|电机|马达)|六步(?:换相|驱动|换向|方波)|(?:无刷|BLDC|反电势).{0,14}(?:换相|悬空相|过零|六步|三相桥)|悬空相.{0,8}反电势|\bBLDC\b|six[ -]?step.{0,15}(?:commutat|drive|inverter)|brushless DC motor|floating phase.{0,14}(?:EMF|commutat)/i,
+  cue:/^(?:无刷直流|无刷(?:电机|电动机|马达)(?:怎么转|工作原理)?|六步换相法|brushless motors?)$|无刷直流(?:电动机|电机|马达)|六步(?:换相|驱动|换向|方波)|(?:无刷|BLDC|反电势).{0,14}(?:换相|悬空相|过零|六步|三相桥)|悬空相.{0,8}反电势|\bBLDC\b|six[ -]?step.{0,15}(?:commutat|drive|inverter)|brushless DC motor|floating phase.{0,14}(?:EMF|commutat)/i,
   why:['悬空相电流为零，它的反电势也一定为零吗？','Does zero phase current mean zero back EMF?'],
   controls:[ctl('lag','换相滞后电角','Commutation lag',-30,30,0,1,'°'),
     pick('probe','观察相','Observe phase',[['A 相','Phase A'],['B 相','Phase B'],['C 相','Phase C']],2),

@@ -67,7 +67,7 @@ const threephase=lab({
   },
 })
 const rotatingfield=lab({
-  cue:/旋转磁场|绕组.{0,24}(?:正轴|合成磁场|合场|相序)|(?:三相|两极|四极|磁极).{0,16}电机|电机.{0,14}(?:合场|相序|电角)|rotating (?:magnetic )?field|(?:three|3)[- ]phase.{0,10}(?:winding|motor)/i,
+  cue:/旋转磁场|(?:定子|三相)绕组.{0,14}(?:为什么会转|磁场.{0,6}(?:旋转|会转|转动))|绕组.{0,24}(?:正轴|合成磁场|合场|相序)|(?:三相|两极|四极|磁极).{0,16}电机|电机.{0,14}(?:合场|相序|电角)|rotating (?:magnetic )?field|(?:three|3)[- ]phase.{0,10}(?:winding|motor)/i,
   title:['相序与旋转磁场','Rotating magnetic field'],
   why:['只交换两相，合成磁场会怎样转？','How does the field rotate if we swap two phases?'],
   assume:['固定观察侧。绕组正轴按逆时针 0°、120°、240° 电角排列。对称正弦基波，A 在起点达正峰。用单相峰值归一化。慢放 1 个电周期。',
