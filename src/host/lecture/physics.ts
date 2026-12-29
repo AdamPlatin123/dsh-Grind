@@ -1,5 +1,5 @@
 import type { Element } from '../../model/lecture/elements.js'
-import type { LectureView, Step } from '../../model/lecture/types.js'
+import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { moments } from '../../model/lecture/physics/moments.js'
 import { quizModels } from '../../model/circuit/plan.js'
 import { diagramFacts, rewired } from '../../model/circuit/lesson.js'
@@ -82,7 +82,7 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
   const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
   const out: string[] = []
   const drawings=new Map([...onBoard.values()].flatMap(q=>q.type==='schematic'?[[q.id,q] as const]:[]))
-  steps.forEach(({ do: action }, i) => {
+  steps.forEach((step, i) => stepActions(step).forEach(action => {
     if(action?.type==='schematic'||action?.type==='rewire'){
       const original=action.type==='rewire'&&drawings.get(action.target)
       const diagram=action.type==='schematic'?action:original&&rewired(original,action)
@@ -107,7 +107,7 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
       if (elapsed?.unit === 'ms' && typeof elapsed.value === 'number') event = `, ${experiment.at}=${Number(elapsed.value.toPrecision(15))}ms`
     }
     out.push(`step ${i + 1}, ${experiment.id}: ${facts}${event}`)
-  })
+  }))
   return out
 }
 
@@ -120,7 +120,7 @@ export function motionless(steps: readonly Step[], onBoard: ReadonlyMap<string, 
   const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
   const stuck = new Map<string, string>()
   const moved = new Set<string>()
-  for (const { do: action } of steps) {
+  for (const action of steps.flatMap(stepActions)) {
     if (action?.type !== 'physics' && action?.type !== 'tune') continue
     const prev = action.type === 'tune' ? models.get(action.target) : undefined
     const experiment = action.type === 'physics' ? action : prev && tuned(prev, action)

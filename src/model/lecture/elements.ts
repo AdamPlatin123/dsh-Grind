@@ -3,7 +3,7 @@ import { rewired } from '../circuit/lesson.js'
 import { adjusted, isLive } from './live.js'
 import { tuned } from './physics/registry.js'
 import { grown } from './scene.js'
-import type { Action, Segment } from './types.js'
+import { stepActions, type Action, type Segment } from './types.js'
 
 export type Element = Extract<Action, { id: string }>
 
@@ -29,10 +29,10 @@ export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'
   const out = new Map<string, Element>()
   for (const { kind, steps } of segments.filter(({ dropped }) => !dropped)) {
     const lesson = kind === 'answer' ? new Set(out.keys()) : undefined
-    for (const { do: action } of steps) if (!(action && 'target' in action && lesson?.has(action.target))) noteElement(out, action)
+    for (const action of steps.flatMap(stepActions)) if (!(action && 'target' in action && lesson?.has(action.target))) noteElement(out, action)
   }
   return out
 }
 
 export const actionsOf = (segments: readonly Pick<Segment, 'steps' | 'dropped'>[]): Action[] =>
-  segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => action ?? [])))
+  segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(stepActions)))

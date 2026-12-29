@@ -1,6 +1,6 @@
 /** 说话和动作的时长估算。语音引擎给了真实进度就用真实的，没给才用这里的估算。 */
 import { parseInk, unitsOf, weightOf } from './ink.js'
-import type { Action } from './types.js'
+import type { Action, Step } from './types.js'
 
 /** 每秒约 4.8 个汉字或 15 个字母，句读再停一下。 */
 export function speechMs(text: string, rate = 1): number {
@@ -29,6 +29,9 @@ export function sentencesOf(text: string): string[] {
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
 /** 一个动作演多久。写字尽量和这句话一起写完，字多也不会拖。 */
+export function drawingMs(step: Step, spokenMs: number): number {
+  return Math.max(actionMs(step.do, spokenMs), step.beside ? actionMs(step.beside, spokenMs) : 0)
+}
 export function actionMs(action: Action | undefined, spokenMs: number): number {
   switch (action?.type) {
     case undefined: return 0

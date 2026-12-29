@@ -10,7 +10,7 @@ import { opticalIssue } from './check-optics-table.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
 import { plotKnots, plotNumber, plotRange } from './layout.js'
-import type { Action, Step } from './types.js'
+import { stepActions, type Action, type Step } from './types.js'
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>
 /** 一根轴，或者表里的一列。`gap`：写的是多了多少、少了多少，不是一共多少。 */
@@ -227,7 +227,7 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
     }
   }
   for (const action of before) take(action, 0)
-  steps.forEach(({ do: action }, i) => { if (action) take(action, i + 1) })
+  steps.forEach((step, i) => stepActions(step).forEach(action => take(action, i + 1)))
 
   steps.forEach(({ do: action }, i) => {
     if (action?.type !== 'point' || action.label === undefined) return

@@ -137,7 +137,12 @@ export type Action =
   | MoleculeAction | CircuitAction | RayAction | PhysicsAction | TuneAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
-export interface Step { say: string; do?: Action | undefined }
+/** beside 由上板前的校验补入。与原动作同拍，原先的步号、讲稿、举手位置和猜题都不改。 */
+export interface Step { say: string; do?: Action | undefined; beside?: Action | undefined }
+export function stepActions(step: Step): Action[] {
+  return step.beside ? (step.do ? [step.beside, step.do] : [step.beside]) : step.do ? [step.do] : []
+}
+export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
 
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */

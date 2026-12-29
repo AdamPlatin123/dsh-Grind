@@ -6,6 +6,7 @@
 import type { Element } from './check.js'
 import { moments } from './physics/moments.js'
 import { modelOf, settings, stopTime, tuned } from './physics/registry.js'
+import { stepActions } from './types.js'
 import type { LessonCard, PhysicsAction, Segment, SegmentKind, Step } from './types.js'
 
 export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
@@ -25,7 +26,7 @@ function evidence(parts: readonly Part[]): Evidence[] {
   for (const part of parts) {
     if (part.dropped) continue
     const current = part.kind === 'answer' ? new Map(live) : live
-    for (const { do: a } of part.steps) {
+    for (const a of part.steps.flatMap(stepActions)) {
       if (!a) continue
       let item: Evidence | undefined
       if (a.type === 'tune') {
@@ -99,7 +100,7 @@ export interface PartLook { readonly kind: SegmentKind; readonly steps: readonly
 /** 有东西看就是 undefined；没有，就告诉导师板上现成的有哪几样。 */
 export function unseen({ kind, steps, last = false, onBoard }: PartLook): string | undefined {
   if (kind !== 'lesson' || last || steps.length < SHORT) return undefined
-  const sees = steps.some(({ do: action }) => action !== undefined && SIGHTS.has('target' in action ? onBoard.get(action.target)?.type ?? '' : action.type))
+  const sees = steps.flatMap(stepActions).some(action => SIGHTS.has('target' in action ? onBoard.get(action.target)?.type ?? '' : action.type))
   if (sees) return undefined
   const ready = [...onBoard.values()].filter(({ type }) => SIGHTS.has(type)).map(({ id, type }) => `${id} (${type})`)
   return `the learner has only words and formulas in front of them in this whole part. Go through it as they would: where something moves, grows, is compared, or cannot be imagined yet, let them see it at that line${ready.length > 0 ? `, by going on with something from an earlier part (${ready.join(', ')}) or by drawing something new` : ''}`

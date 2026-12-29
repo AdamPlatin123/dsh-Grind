@@ -1,7 +1,4 @@
-/**
- * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
- * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
- */
+/** 板书的语义检查。报错给导师，写清出错的那一步和改法。 */
 import { checkDrawing, checkDCWords, rewired } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
@@ -22,7 +19,7 @@ import type { PlaneNames } from './check-plane.js'
 import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
 import { checkGrow } from './scene.js'
-import type { Action, Locale, SegmentKind, Step } from './types.js'
+import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
 
 export { actionsOf, elementsOf } from './elements.js'
 export type { Element } from './elements.js'
@@ -301,39 +298,41 @@ export function checkSteps(input: CheckInput): Issue[] {
   let guessed = false
   /** 对着一块空板子说了几步。 */
   let bare = 0
-  steps.forEach(({ say, do: action }, index) => {
+  steps.forEach((line, index) => {
     const step = index + 1
-    if (known.size === 0 && !action) bare += 1
+    if (known.size === 0 && !line.do && !line.beside) bare += 1
+    const { say } = line
     const unclear = sayProblem(say, input.checkTex)
     if (unclear !== null) issues.push({ step, message: unclear })
-    if (!action) return
-    if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
-      issues.push({ step, message: 'ask must be the final step of a lesson part' })
-    }
-    if (inviteOf(action) !== undefined) {
-      const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed, checkTex: input.checkTex })
-      if (problem !== null) issues.push({ step, message: problem })
-      guessed = true
-    }
-    const found = checkAction(action, known, input, planes)
-    if (found.length === 0) {
-      const dc = action.type==='rewire' ? known.get(action.target) : action
-      if(dc?.type==='schematic'){
-        const issue=action.type==='rewire'?checkDCWords(rewired(dc,action),aloudOf(say),dc):checkDCWords(dc,aloudOf(say))
-        if(issue)found.push(issue)
+    for (const action of stepActions(line)) {
+      if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
+        issues.push({ step, message: 'ask must be the final step of a lesson part' })
       }
-      const model = action.type === 'adjust' ? known.get(action.target) : action
-      const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
-      if (problem !== null) found.push(problem)
+      if (inviteOf(action) !== undefined) {
+        const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed, checkTex: input.checkTex })
+        if (problem !== null) issues.push({ step, message: problem })
+        guessed = true
+      }
+      const found = checkAction(action, known, input, planes)
+      if (found.length === 0) {
+        const dc = action.type==='rewire' ? known.get(action.target) : action
+        if(dc?.type==='schematic'){
+          const issue=action.type==='rewire'?checkDCWords(rewired(dc,action),aloudOf(say),dc):checkDCWords(dc,aloudOf(say))
+          if(issue)found.push(issue)
+        }
+        const model = action.type === 'adjust' ? known.get(action.target) : action
+        const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
+        if (problem !== null) found.push(problem)
+      }
+      noteVector(planes, action)
+      issues.push(...found.map((message) => ({ step, message })))
+      // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
+      if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
     }
-    noteVector(planes, action)
-    issues.push(...found.map((message) => ({ step, message })))
-    // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
-    if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
   })
   issues.push(...checkNumbers(drawn ?? [...onBoard.values()], steps))
   // 点在动、在涂色、在圈字，都算画面在变，一张图讲透就行，不逼着再添东西。只拦学习者真的对着空板子听的
-  const still = steps.every((step) => !step.do)
+  const still = steps.every((step) => !step.do && !step.beside)
   if (kind === 'lesson' && steps.length >= 5 && (bare > 2 || still)) {
     issues.push({ step: steps.length, message: still && bare === 0 ? 'nothing on the board changes in this whole part; point at, move or add what the lines are about'
       : `the board stays empty for ${bare} steps; show what the lines are about. One picture is enough: moving a point, colouring or circling on it counts` })

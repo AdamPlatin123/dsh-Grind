@@ -4,7 +4,7 @@ import type {
   MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
-import { stepKey } from '../../model/lecture/types.js'
+import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
 export interface At<T> { readonly action: T; readonly beat: number }
@@ -105,7 +105,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
   /** 回答里在坐标平面上添的箭头：后面的课要是拿它来拼，就把它也接过来。 */
   const extra = new Map<string, At<VectorAction | TransformAction>[]>()
   const inside = ({ items }: Group, id: string): Item | undefined => items.find((item) => idOf(item) === id)
-  const bring = (group: Group, segment: Segment, id: string, index: number): Item | undefined => {
+  const bring = (group: Group, segment: Segment, id: string, key: string): Item | undefined => {
     const here = inside(group, id)
     const from = here ?? latest.get(id)
     if (here || !from) return here
@@ -115,24 +115,26 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       const known = new Set([...from.action.vectors, ...from.moves.flatMap(({ action }) => (action.type === 'vector' ? [action] : [])), ...later(segment, id, 'vector')].map(({ name }) => name))
       borrowed = extra.get(id)!.filter(({ action }) => action.type === 'vector' && wanted.has(action.name) && !known.has(action.name))
     }
-    const copy = copied(from, stepKey(segment.id, index), segment, borrowed)
+    const copy = copied(from, key, segment, borrowed)
     group.items.push(copy)
     if (group.kind === 'lesson') latest.set(id, copy)
     return copy
   }
-  beats.forEach(({ segment, step, key, index }, beat) => {
+  const draw = ({ segment, key: base, index }: Beat, beat: number, action: Action | undefined, side: boolean) => {
+    const key = side ? base + ':v' : base
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
-      group = { key, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
+      group = { key: base, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
       titled.add(segment.id)
       groups.push(group)
-      const seen = segment.steps.findIndex(({ do: next }, i) => i >= index && next && SIGHTS.has('target' in next ? latest.get(next.target)?.kind ?? '' : next.type))
-      const first = segment.steps[seen]?.do
-      if (first && 'target' in first) bring(group, segment, first.target, seen)
+      const sight = (a: Action) => SIGHTS.has('target' in a ? latest.get(a.target)?.kind ?? '' : a.type)
+      const seen = segment.steps.findIndex((s, i) => i >= index && stepActions(s).some(sight))
+      const ahead = segment.steps[seen]
+      const first = ahead && stepActions(ahead).find(sight)
+      if (first && 'target' in first) bring(group, segment, first.target, stepKey(segment.id, seen) + (first === ahead?.beside ? ':v' : ''))
     }
-    const action = step.do
     if (!action) return
-    const target = 'target' in action ? bring(group, segment, action.target, index) : undefined
+    const target = 'target' in action ? bring(group, segment, action.target, key) : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })
     let item: Made | undefined
     switch (action.type) {
@@ -192,6 +194,10 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
         latest.set(action.id, made)
       }
     }
+  }
+  beats.forEach((b, i) => {
+    if (b.step.beside) draw(b, i, b.step.beside, true)
+    draw(b, i, b.step.do, false)
   })
   return groups
 }
@@ -202,7 +208,9 @@ export function focusOf(groups: readonly Group[], beats: readonly Beat[], active
     const group = groups.findLast(({ beat }) => beat <= i)
     if (!group) return undefined
     if (group.instant !== undefined) return group.key
-    const { step: { do: made }, key } = beats[i]!
+    const { step, key } = beats[i]!
+    const made = step.beside ?? step.do
+    if (step.beside && 'id' in step.beside) return key + ':v'
     if (made && ('id' in made || made.type === 'ask')) return key
     const moved = made && 'target' in made ? group.items.find((item) => idOf(item) === made.target) : undefined
     if (moved) return moved.at
@@ -218,7 +226,7 @@ export function pictureOf(groups: readonly Group[], beats: readonly Beat[], acti
   const group = groups.findLast(({ beat }) => beat <= active)
   const pictures = group?.items.filter(({ kind }) => drawn.has(kind)) ?? []
   for (let i = active; group && i >= group.beat; i -= 1) {
-    const made = beats[i]!.step.do
+    const made = beats[i]!.step.beside ?? beats[i]!.step.do
     const id = made && ('target' in made ? made.target : 'id' in made ? made.id : undefined)
     const item = id === undefined ? undefined : pictures.find((one) => idOf(one) === id)
     if (item) return item.at

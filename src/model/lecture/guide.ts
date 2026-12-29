@@ -12,12 +12,12 @@ import { num, startOf, step } from './plane.js'
 import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { orderBeats } from './order.js'
-import { stepKey } from './types.js'
+import { stepActions, stepKey } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
 import { unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
-import { actionMs, speechMs } from './timing.js'
+import { drawingMs, speechMs } from './timing.js'
 import type { AskAction, PhysicsAction, Circled, ClipAction, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
@@ -107,7 +107,7 @@ export const MOST_AHEAD = 4
 /** 备好的课还能听多久：正在听的这一段剩下的，加上后面备好的。停下来答题、提问的工夫没算，实际只会更久。 */
 export function listeningMs(view: LectureView): number {
   const { lecture: { cursor, rate = 1 }, segments } = view
-  const from = ({ steps }: Segment, step: number): number => steps.slice(step).reduce((sum, { say, do: action }) => { const spoken = speechMs(aloudOf(say), rate); return sum + Math.max(spoken, actionMs(action, spoken)) }, 0)
+  const from = ({ steps }: Segment, step: number): number => steps.slice(step).reduce((sum, line) => { const spoken = speechMs(aloudOf(line.say), rate); return sum + Math.max(spoken, drawingMs(line, spoken)) }, 0)
   let left = progressOf(view).ahead.reduce((sum, segment) => sum + from(segment, 0), 0)
   let at = cursor
   // 正在听插话的回答：听完还要回到原来那段课，把剩下的听完
@@ -152,8 +152,10 @@ const guessesOf = ({ steps, guesses = {} }: Segment): string => steps.flatMap(({
 
 /** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。 */
 export function stepAt({ segments }: LectureView, key: string): Step | undefined {
-  const [id, step] = key.split(':')
-  return segments.find((segment) => segment.id === id && !segment.dropped)?.steps[Number(step)]
+  const [id, step, side] = key.split(':')
+  const item = segments.find(segment => segment.id === id && !segment.dropped)?.steps[Number(step)]
+  if (side === 'v') return item?.beside ? { say: item.say, do: item.beside } : undefined
+  return item
 }
 /** 学习者圈着哪一处在问。它看不见白板，所以要说清是哪样板书里的什么。 */
 const circledLine = (view: LectureView, circled: Circled): string => `The learner circled this on the board and is asking about it: ${pointed(view, circled)}. "This", "it" and "here" in the question mean exactly that.`
@@ -219,7 +221,7 @@ function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
 }
 
 /** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
-function playedParts({ lecture, segments }: LectureView, current: Segment | undefined): Segment[] {
+export function playedParts({ lecture, segments }: LectureView, current: Segment | undefined): Segment[] {
   const limits = new Map<string, number>()
   let at = lecture.cursor
   while (at && !limits.has(at.segmentId)) {
@@ -245,7 +247,7 @@ function playedParts({ lecture, segments }: LectureView, current: Segment | unde
     if (s.dropped) return []
     if (fixed.has(s.id)) {
       // 留下划掉的内容、更正里新写的东西和对它的操作，不留下试调正文里那张图的条件。
-      const own = new Set(s.steps.flatMap(({ do: a }) => a && 'id' in a ? [a.id] : []))
+      const own = new Set(s.steps.flatMap(stepActions).flatMap(a => 'id' in a ? [a.id] : []))
       return [{ ...s, steps: s.steps.filter(({ do: a }) => a && (a.type === 'cross' || 'id' in a || ('target' in a && own.has(a.target)))) }]
     }
     const last = limits.get(s.id) ?? (s.kind === 'lesson' && current && s.seq < current.seq ? s.steps.length - 1 : -1)
@@ -256,7 +258,7 @@ function playedParts({ lecture, segments }: LectureView, current: Segment | unde
 function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {
   const shown = new Map<string, PhysicsAction>()
   for (const s of parts) {
-    for (const { do: a } of s.steps) {
+    for (const a of s.steps.flatMap(stepActions)) {
       if (a?.type === 'physics') shown.set(a.id, a)
       if (a?.type === 'tune') {
         const lab = shown.get(a.target)
@@ -282,9 +284,9 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const reached = playedParts(view, current)
-  const actions = reached.flatMap(segment => segment.steps.flatMap(({ do: action }) => action ?? []))
+  const actions = reached.flatMap(segment => segment.steps.flatMap(stepActions))
   const visible = new Set(actions.flatMap(a => 'id' in a ? [a.id] : []))
-  const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(({ do: a }) => a && 'id' in a && !visible.has(a.id) ? [a.id] : []))
+  const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(stepActions).flatMap(a => 'id' in a && !visible.has(a.id) ? [a.id] : []))
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
   const labs = shownExperiments(reached)
@@ -297,7 +299,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   // 坐标平面上的箭头现在各在哪：接着往下画的时候要对得上
   const planes = new Map<string, PlaneState>()
   for (const segment of reached) {
-    for (const { do: action } of segment.steps) {
+    for (const action of segment.steps.flatMap(stepActions)) {
       if (action?.type==='schematic') circuits.set(action.id,action)
       if (action?.type==='rewire'){
         const before=circuits.get(action.target)

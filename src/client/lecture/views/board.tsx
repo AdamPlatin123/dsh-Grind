@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { stepActions } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf } from '../fold.js'
 import type { Item } from '../fold.js'
@@ -94,12 +95,12 @@ const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip
 /** 每一段的板上会有哪几种东西。用到前面几段的，会接一份过来，也算这一段的。 */
 function kindsIn(beats: PlayerView['beats']): ReadonlyMap<string, ReadonlySet<string>> {
   const segments = new Set(beats.map(({ segment }) => segment))
-  const made = new Map([...segments].flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action && 'id' in action ? [[action.id, action.type] as const] : []))))
-  return new Map([...segments].map(({ id, steps }) => [id, new Set<string>(steps.flatMap(({ do: action }) => (action && 'target' in action ? made.get(action.target) ?? [] : action?.type ?? [])))]))
+  const made = new Map([...segments].flatMap(({ steps }) => steps.flatMap(stepActions).flatMap(action => 'id' in action ? [[action.id, action.type] as const] : [])))
+  return new Map([...segments].map(({ id, steps }) => [id, new Set<string>(steps.flatMap(stepActions).flatMap(action => 'target' in action ? made.get(action.target) ?? [] : action.type))]))
 }
 const some = (kinds: ReadonlySet<string> | undefined, of: ReadonlySet<string>): boolean => [...kinds ?? []].some((kind) => of.has(kind))
 function splitting(kinds: ReadonlyMap<string, ReadonlySet<string>>): ReadonlySet<string> {
-  const ids = [...kinds].flatMap(([id, own]) => ((some(own, FIGURES) && (some(own, TEXTS) || own.has('ask') || some(own, SHEETS))) || (some(own, SHEETS) && some(own, TEXTS)) ? [id] : []))
+  const ids = [...kinds].flatMap(([id, own]) => ((some(own, FIGURES) && (some(own, TEXTS) || (own.has('table') && (own.has('physics') || own.has('scene'))) || own.has('ask') || some(own, SHEETS))) || (some(own, SHEETS) && some(own, TEXTS)) ? [id] : []))
   return new Set(ids)
 }
 /**
