@@ -8,5 +8,6 @@ import {RectCap} from './benchwork-rectcap.js'
 import {Kmap} from './benchwork-kmap.js'
 import {GateHazard} from './benchwork-gatehazard.js'
 import {ShiftChain} from './benchwork-shiftchain.js'
+import {RippleCount} from './benchwork-ripplecount.js'
 
-export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap,gatehazard:GateHazard,shiftchain:ShiftChain}
+export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap,gatehazard:GateHazard,shiftchain:ShiftChain,ripplecount:RippleCount}

@@ -69,4 +69,9 @@ export const problemSet:Problem[]=[
     ['6','3','0'],1,
     ['每一级都先读上升沿到来前的值，0.5 ns 后才一起写回。写回结果是 100 → 110 → 011。最后两个 1 分别代表 2 和 1，合计 3。',
      'Each stage samples the old values on the edge and writes back 0.5 ns later. The three results are 100 → 110 → 011. The two ones contribute 2 and 1.']),
+  item('ripplecount',{seed:3,delay:1,sync:0},
+    ['异步计数器从 011 开始，1 ns 到来一个上升沿，每级延迟 1 ns。在 2.5 ns 读 Q₂Q₁Q₀，按十进制读到几？','Start the ripple counter at 011. The clock rises at 1 ns. With 1 ns per stage, what integer does Q₂Q₁Q₀ show at 2.5 ns?'],
+    ['4','2','0'],1,
+    ['2 ns 只有最低位翻转，011 变成 010，所以此刻读到 2。到 3 ns 才变成 000，4 ns 才稳定在 100。切成同步接线再读一次。',
+     'Only the low bit has toggled at 2 ns, giving 010, or 2. The code reaches 000 at 3 ns, then settles at 100 at 4 ns. Try the synchronous wiring at the same instant.']),
 ]

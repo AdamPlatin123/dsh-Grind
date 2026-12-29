@@ -2,6 +2,7 @@
 export const otherExample: Readonly<Record<string, RegExp>> = {
   firstangle: /第三角|第3角|右视图|仰视图|后视图|人设|动漫|人物|角色|摄影|CSS|third.angle|character design|right side view/i,
   explodedfit: /人物|游戏|图像生成|穿搭|服装配图|轴承公差|尺寸公差|形位公差|容差分析|概率公差|tolerance stack/i,
+  ripplecount: /(?:[二两四五六七八九十2456789]|1\d)\s*位.{0,12}计数器|十进制|模(?:[2-79]|1\d)|环形计数器|约翰逊计数器|减法计数器|可逆计数器|倒计时|BCD|decade counter|down counter|ring counter/i,
   shiftchain: /(?<!第)(?:[二两四五六七八九十]|[2456789]|1\d)\s*(?:位|级|[ -]?bit)(?:的|串行|串入|D|\s){0,4}(?:寄存器|移位|触发器|shift)|线性反馈|循环移位|环形移位|双向移位|LFSR|ring shift|bidirectional shift/i,
   crossdrift: /非均匀|非匀强|场梯度|梯度漂移|曲率漂移|相对论|non.uniform|relativistic|gradient drift|curvature drift/i,
   induction: /动生电动势|感应制动|磁制动|导体棒|金属棒|磁阻尼|magnetic braking|motional emf|sliding (?:conducting )?(?:bar|rod)/i,

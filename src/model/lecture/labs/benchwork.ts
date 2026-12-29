@@ -7,5 +7,6 @@ import {rectcap} from './benchwork-rectcap.js'
 import {kmap} from './benchwork-kmap.js'
 import {gatehazard} from './benchwork-gatehazard.js'
 import {shiftchain} from './benchwork-shiftchain.js'
+import {ripplecount} from './benchwork-ripplecount.js'
 
-export const models:Collection={netfold,nodewalk,sourceport,cescope,rectcap,kmap,gatehazard,shiftchain}
+export const models:Collection={netfold,nodewalk,sourceport,cescope,rectcap,kmap,gatehazard,shiftchain,ripplecount}

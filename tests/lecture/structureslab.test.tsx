@@ -83,7 +83,7 @@ describe('算法白板',()=>{
     expect(trace.filter(f=>f.op==='pull').map(f=>f.tree[f.node])).toEqual([8,13,21])
     expect(trace.filter(f=>f.op==='take').map(f=>f.sum)).toEqual([1,6,14])
     for(const [index,value] of [[5,7],[8,0],[1,9],[4,2]] as const){
-      const array=original.map((n,i)=>i+1===index?value:n)
+      const array:number[]=original.map((n,i)=>i+1===index?value:n)
       for(let a=1;a<=8;a++)for(let b=1;b<=8;b++){
         const last=sumSteps({a,b,index,value}).at(-1)!
         const got=last.used.flatMap(n=>{const [l,r]=bounds(n);return array.slice(l-1,r)})

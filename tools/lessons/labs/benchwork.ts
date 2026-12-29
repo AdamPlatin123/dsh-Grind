@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['电路、模电与数电','Circuit analysis, analog and digital electronics']
 export const examples:Record<string,Example>={
+  ripplecount:{
+    setup:['三位异步加一计数器初值 Q₂Q₁Q₀ 为 011。1 ns 送入一次上升沿，触发 Q₀。后级由前一级 Q 的下降沿触发。每级延迟 1 ns。','A three-bit ripple up counter starts at Q₂Q₁Q₀ = 011. One rising edge at 1 ns clocks Q₀. Each higher stage clocks on the preceding Q falling. Each stage takes 1 ns.'],
+    ask:['停在 2.5 ns，按 Q₂ 为最高位，三位合起来的十进制读数是多少？','At 2.5 ns, what decimal value do the three outputs show, with Q₂ the high bit?'],
+    lecture:[
+      ['此时只能读到 2。最低位 Q₀ 已经下降，另外两位尚未变化。按高位在前读，是 010。','The reading is 2. Only Q₀ has fallen. The upper bits have not changed yet, so the word is 010 with the high bit first.','sample','code'],
+      ['回到 1 纳秒的输入沿。看图里的时钟接线，只有最左边的最低位接到外部时钟。','Return to the rising edge at 1 nanosecond. Trace the clock wire. Only the leftmost, low-order stage gets the external clock.','trigger','word'],
+      ['等一级延迟，Q₀ 从 1 变 0。接线末端的小圆圈表示下降沿有效，高一级的计时现在才开始。','One delay later Q₀ falls. The bubble at the next clock pin indicates falling-edge operation. The second stage starts its delay now.','q0','done'],
+      ['3 纳秒，Q₁ 也降到零，又触发 Q₂。短暂出现的 000 是进位途中经过的中间码。','At 3 nanoseconds Q₁ falls and triggers Q₂. The temporary 000 appears while the carry propagates.','q1','word'],
+      ['4 纳秒，Q₂ 翻到 1，结果稳定在 100。从输入沿算起，等了三级延迟。','At 4 nanoseconds Q₂ goes high and the word settles at 100. That took three stage delays after the input edge.','ready','wait'],
+      ['只换成同步接法。各级共用一个时钟沿。沿前的两个低位都为 1，所以这次全部翻转。2.5 纳秒已经能读到 4。','Switch to a shared clock. Both low bits were high before the rising edge, so all stages toggle. At 2.5 nanoseconds the word already reads 4.','sample','code',{sync:1}],
+      ['再回到异步接法，初值改为 010。Q₀ 从 0 升为 1，没有下降沿传给下一级。只等一级延迟就得到 011。','Return to ripple wiring and start at 010. Q₀ rises, so there is no falling edge to trigger the next stage. Just one delay gives 011.','ready','wait',{sync:0,seed:2}],
+      ['最后从 111 开始。三个下降沿依次传过去。三位只能表示到 7，再加一就回到 000。','Finally start at 111. The three falling edges propagate in turn. Three bits can represent up to 7, so the next count wraps to 000.','ready','code',{seed:7}],
+    ],
+  },
   shiftchain:{
     setup:['三级 D 触发器串接，共用时钟。初值 000。第一级依次输入 1、1、0。上升沿在 1、3、5 ns，各级从采样到输出的延迟都是 0.5 ns。','Three D stages share a clock and start at 000. Stage 1 receives 1, 1, 0 in that order. Rising edges occur at 1, 3 and 5 ns. Each stage has a 0.5 ns clock-to-Q delay.'],
     ask:['第三次写回刚完成，Q₁Q₂Q₃ 按 Q₁ 为最高位读，十进制是多少？','Read Q₁Q₂Q₃ just after update 3. What is its decimal value with Q₁ as the high bit?'],

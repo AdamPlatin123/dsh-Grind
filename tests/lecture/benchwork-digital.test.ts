@@ -1,3 +1,4 @@
+import {counter,counterMoments} from '../../src/model/lecture/labs/benchwork-ripplecount.js'
 import {shifts} from '../../src/model/lecture/labs/benchwork-shiftchain.js'
 import {hazard,hazardMoments} from '../../src/model/lecture/labs/benchwork-gatehazard.js'
 import {expect,it} from 'vitest'
@@ -70,5 +71,26 @@ it('shiftchain 同沿读旧值，在各级传播延迟到达时一起写入',()=
     expect(shifts(q,3.5).code).toBe(4*s2+2*s1+Math.floor(seed/4))
     expect(shifts(q,5.5).code).toBe(4*s3+2*s2+s1)
     expect(shifts(q,6).code).toBe(4*s3+2*s2+s1)
+  }
+})
+
+it('ripplecount 下降沿逐级进位，稳定前按实际中间码读，边界采新值',()=>{
+  const p={seed:3,delay:1,sync:0}
+  const at=(t:number)=>counter(p,t)
+  expect([0,1,2-1e-9,2,2.5,3,4,6].map(t=>at(t).code)).toEqual([3,3,3,2,2,0,4,4])
+  expect(counter({...p,sync:1},2.5)).toMatchObject({code:4,stable:true,settled:2})
+  expect(counter({...p,delay:.5},2.5)).toMatchObject({code:4,settled:2.5})
+  expect(counter({...p,delay:.5+1e-9},2.5)).toMatchObject({code:0,stable:false})
+  expect(counter({...p,seed:2},2)).toMatchObject({code:3,settled:2})
+  expect([1,2,3,4].map(t=>counter({...p,seed:7},t).word)).toEqual(['111','110','100','000'])
+  for(let seed=0;seed<8;seed++)for(const sync of [0,1])for(const delay of [.25,.5,.75,1,1.5]){
+    const q={seed,sync,delay},moments=counterMoments(q)
+    expect(moments.filter(m=>m.key==='sample')).toHaveLength(1)
+    expect(moments.every(({t},i)=>i===0||moments[i-1]!.t<t)).toBe(true)
+    const a=counter(q,6)
+    expect(a.code).toBe((seed+1)%8)
+    expect(a.settled).toBe(1+delay*(sync||!(seed&1)?1:(seed&2)?3:2))
+    expect(counter(q,a.settled-1e-8).code).not.toBe(a.code)
+    expect(counter(q,a.settled).code).toBe(a.code)
   }
 })
