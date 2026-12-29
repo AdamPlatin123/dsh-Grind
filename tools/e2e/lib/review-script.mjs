@@ -57,7 +57,7 @@ const alone = (lesson) => ({ lesson, questions: [{ question: '$\\int x\\cos x\\,
 
 /** 复习的课，这一步该做什么；不是复习就没有。带了往年卷子的，考点和讲法在 `exam-script.mjs`。 */
 export function decideReview({ said, state, results, next, open, seq }) {
-  if (next.includes('Call course_gauge now')) return tool('course_gauge', { blocks: BLOCKS.map((one, i) => ({ ...one, marks: MARKS[i] })) })
+  if (next.includes('Call course_gauge now')) return tool('course_gauge', { blocks: next.includes('"marks"') ? BLOCKS.map((one, i) => ({ ...one, marks: MARKS[i] })) : BLOCKS })
   if (!/^- b\d+ .*: (?:kept|rusty|lost)/m.test(state) && !/; go over as (?:kept|rusty|lost)/.test(state)) return undefined
   const done = results.some((text) => text.includes('"ok":true'))
   if (/course_plan now/.test(next)) return tool('course_plan', plan(state, results.length === 0))
