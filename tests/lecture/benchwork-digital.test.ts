@@ -1,3 +1,4 @@
+import {shifts} from '../../src/model/lecture/labs/benchwork-shiftchain.js'
 import {hazard,hazardMoments} from '../../src/model/lecture/labs/benchwork-gatehazard.js'
 import {expect,it} from 'vitest'
 import {minimalSop} from '../../src/model/lecture/labs/benchwork-kmap.js'
@@ -51,5 +52,23 @@ it('gatehazard 两路同时交接、方向翻转和共识项均不会产生伪�
       const h=hazard(q,t)
       expect(h.out).toBe(hazard(q,t-p.load).any)
     }
+  }
+})
+
+it('shiftchain 同沿读旧值，在各级传播延迟到达时一起写入',()=>{
+  const p={s1:1,s2:1,s3:0,seed:0,delay:.5}
+  expect(shifts(p,1)).toMatchObject({held:'100',word:'000',busy:true})
+  expect(shifts(p,1.5)).toMatchObject({word:'100',d:6,busy:false})
+  expect(shifts(p,3)).toMatchObject({held:'110',word:'100'})
+  expect(shifts(p,5)).toMatchObject({held:'011',word:'110',code:6})
+  expect(shifts(p,5.5)).toMatchObject({word:'011',code:3})
+  expect(shifts({...p,delay:.8},5.8-1e-9).code).toBe(6)
+  expect(shifts({...p,delay:.8},5.8).code).toBe(3)
+  for(let seed=0;seed<8;seed++)for(const s1 of [0,1])for(const s2 of [0,1])for(const s3 of [0,1]){
+    const q={...p,s1,s2,s3,seed}
+    expect(shifts(q,1.5).code).toBe(4*s1+Math.floor(seed/2))
+    expect(shifts(q,3.5).code).toBe(4*s2+2*s1+Math.floor(seed/4))
+    expect(shifts(q,5.5).code).toBe(4*s3+2*s2+s1)
+    expect(shifts(q,6).code).toBe(4*s3+2*s2+s1)
   }
 })

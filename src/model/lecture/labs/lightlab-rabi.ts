@@ -21,7 +21,7 @@ export function stateAt(p:Params,u:number){
   const {c,s}=phasor(frequency*u)
   const a=frequency?f/frequency:0,b=frequency?d/frequency:0
   const e=-a*s,gr=c,gi=b*s
-  return {u,frequency,ceiling:a*a,e,gr,gi,excited:e*e,ground:gr*gr+gi*gi}
+  return {u,frequency,ceiling:a*a,e,gr,gi,excited:e*e,ground:e===0?1:Math.min(1,gr*gr+gi*gi)}
 }
 export function rabi(p:Params,t:number){
   const state=stateAt(p,drivenTime(p,t)),k=shots(t-pulseFrame)
@@ -53,7 +53,7 @@ function note(p:Params,t:number,zh:boolean){
 
 export const lightrabi=lab({
   title:['受驱两能级跃迁','Rabi oscillations'],
-  cue:/受驱(?:动)?(?:的)?(?:两|二)能级(?:系统|跃迁)?|(?:拉比|拉贝|Rabi)(?:振荡|振动|频率|脉冲|跃迁)|(?:两|二)能级.{0,12}(?:π脉冲|共振驱动|失谐跃迁|布居反转)|\brabi (?:oscillations?|flops?|flopping|pulses?|frequency)|driven two.level|(?:π|pi)[ -]?pulse.{0,14}(?:qubit|resonan|atom)/i,
+  cue:/受驱(?:动)?(?:的)?(?:两|二)能级(?:系统|跃迁)?|(?:拉比|拉贝|Rabi)(?:振荡|振动|频率|脉冲|跃迁)|(?:两|二)能级.{0,12}(?:π脉冲|共振驱动|失谐跃迁|布居反转)|^Rabi$|\brabi (?:oscillations?|flops?|flopping|pulses?|frequency)|driven two.level|(?:π|pi)[ -]?pulse.{0,14}(?:qubit|resonan|atom)/i,
   why:['把 π 脉冲拉长一倍，激发概率还会增大吗？','Does doubling a π pulse excite the atom more?'],
   controls:[ctl('pulse','方脉冲长度 L','Pulse length L',0,2,.5,.025,'μs'),
     ctl('drive','共振驱动 f = Ω/2π','Resonant drive f = Ω/2π',0,2,1,.05,'MHz'),

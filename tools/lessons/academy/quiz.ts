@@ -64,4 +64,9 @@ export const problemSet:Problem[]=[
     ['2 ns','0 ns','3 ns'],0,
     ['A 在 1 ns 下降，P 到 2 ns 才降，N 到 4 ns 才升。两路同时为 0 的时间有 2 ns。或门把两端各推迟 1 ns，低脉冲出现在 3 到 5 ns，宽度不变。',
      'A falls at 1 ns. P falls at 2 ns and N rises at 4 ns. Both are low for 2 ns. The OR gate delays both edges by 1 ns, so F is low from 3 to 5 ns with the same width.']),
+  item('shiftchain',{s1:1,s2:1,s3:0,seed:0,delay:.5},
+    ['寄存器从 000 开始，依次送入 1、1、0。第 3 次写回后，以 Q₁ 为最高位，Q₁Q₂Q₃ 的十进制值是多少？','Start at 000 and shift in 1, 1, 0 in that order. After update 3, read Q₁Q₂Q₃ as an integer with Q₁ first.'],
+    ['6','3','0'],1,
+    ['每一级都先读上升沿到来前的值，0.5 ns 后才一起写回。写回结果是 100 → 110 → 011。最后两个 1 分别代表 2 和 1，合计 3。',
+     'Each stage samples the old values on the edge and writes back 0.5 ns later. The three results are 100 → 110 → 011. The two ones contribute 2 and 1.']),
 ]

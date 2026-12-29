@@ -40,6 +40,9 @@ const examples:Record<string,string[]>={
   lightsolid:['爱因斯坦固体','两块固体分配能量','微正则系综中的振子','Einstein solids'],
   gatehazard:['组合逻辑毛刺','门电路的静态1冒险','竞争冒险','Static-1 hazard'],
   explodedfit:['装配图','机械爆炸图','机械装配关系','轴向游隙','装配尺寸链','exploded view'],
+  shiftchain:['移位寄存器','移位寄存器的第二级怎么变','串入并出','三级触发器串联','shift register'],
+  crossdrift:['交叉电磁场','正交电磁场','E×B 漂移','速度选择器','velocity selector'],
+  lenzbrake:['电磁制动','导体棒在导轨上滑动','感应制动','动生电动势','Lenz’s law and magnetic braking','magnetic braking'],
   firstangle:['工程制图','机械制图','三视图','从左看，底孔的虚线怎么画？','第一角法怎么放俯视图','first-angle projection'],
   recoilwedge:['可动斜面','斜面能自由滑动时滑块下滑','没有摩擦时可动斜面怎么动','楔块为什么会后退','recoiling wedge'],
   spoolpull:['拉线轴','线轴悖论','spool paradox'],
@@ -69,7 +72,7 @@ it('宽泛的词只按当前学科消歧，专业标题本身不给没有内容�
     ['从左边看','工程制图','firstangle'],['回滚','并查集','ufundo'],
     ['过零延时','光子关联','lightpairs'],['负电流','节点电压法','nodewalk'],
   ] as const)expect(selectModels([phrase],[courseName])[0],phrase).toBe(id)
-  const other=['第三角法三视图','三视图画动漫人物','主视图的 CSS 布局','国际象棋开局陷阱','数据压缩算法','git 回滚','软件工程的节点分析','反向滚动页面','自由落体','讲讲工作压力','四变量卡诺图','服装配图','动态冒险','游戏人物爆炸图','分数背包问题','多重背包问题','全波整流用中心抽头','三相桥式整流','三极管共基极放大','术语翻译，Karnaugh map 翻译成中文']
+  const other=['第三角法三视图','三视图画动漫人物','主视图的 CSS 布局','国际象棋开局陷阱','数据压缩算法','git 回滚','软件工程的节点分析','反向滚动页面','自由落体','讲讲工作压力','四变量卡诺图','服装配图','动态冒险','游戏人物爆炸图','LFSR 线性反馈移位寄存器','四位移位寄存器','带电粒子在非匀强正交电磁场中','分数背包问题','多重背包问题','全波整流用中心抽头','三相桥式整流','三极管共基极放大','术语翻译，Karnaugh map 翻译成中文']
   const collisions=other.flatMap(q=>matches(q).filter(k=>k in examples).map(k=>[q,k]))
   expect(collisions).toEqual([])
   expect(selectModels(['为什么会这样'],['工程制图'])).toEqual([])

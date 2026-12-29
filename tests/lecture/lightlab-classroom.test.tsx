@@ -86,3 +86,30 @@ for(const [name,m] of Object.entries(models)){
     }
   })
 }
+
+it('数态遇到小数均值保留原题，隐藏无效直方图，提供改均值或改光场两条退路',()=>{
+  const p={state:1,mean:.1,bin:1,seed:17},spec=models.lightcount.spec
+  expect(checkModel({type:'physics',id:'q',model:'lightcount',params:[{key:'state',value:1},{key:'mean',value:.1}]})).toHaveLength(1)
+  const host=document.createElement('div')
+  const Scene=views.lightcount
+  const hand={zh:true,p,t:1,duration:spec.duration(p),tick:'',controls:spec.controls,change:()=>{}}
+  host.innerHTML=renderToStaticMarkup(<Hand.Provider value={hand}><svg>
+    <Scene p={p} zh t={1} uid="check" compact name="lightcount"/>
+  </svg></Hand.Provider>)
+  expect(host.querySelector('[data-constraint]')?.textContent).toContain('μ = 0.1')
+  expect(host.querySelector('[data-spot="bin-0"]')).toBeNull()
+  expect(host.querySelectorAll('[data-choose="mean"]')).toHaveLength(2)
+  expect(host.querySelectorAll('[data-choose="state"]')).toHaveLength(4)
+})
+
+it('本组光学提问可匹配，避开邻近的矩阵压缩、肖特基结和双光子质量',()=>{
+  expect(models.lightcount.cue.test('弱相干脉冲平均只有 0.1 个光子，为什么会空？')).toBe(true)
+  expect(models.lightcount.cue.test('Fock state')).toBe(true)
+  expect(models.lightnoise.cue.test('平衡零拍检测压缩光')).toBe(true)
+  expect(models.lightnoise.cue.test('可以用正交矩阵压缩数据吗')).toBe(false)
+  expect(models.lightpairs.cue.test('单光子源的 g²(0) 为什么不等于零')).toBe(true)
+  expect(models.lightpairs.cue.test('How can I measure g^(2)(τ)?')).toBe(true)
+  expect(models.lighthom.cue.test('双光子干涉为什么没有符合事件')).toBe(true)
+  expect(models.lighthom.cue.test('希格斯衰变的双光子不变质量')).toBe(false)
+  expect(models.lightheat.cue.test('肖特基结的伏安特性')).toBe(false)
+})

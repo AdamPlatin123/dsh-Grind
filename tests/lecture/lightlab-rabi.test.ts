@@ -9,6 +9,7 @@ it('共振 π/2、π、2π 与相邻非零概率，测前演化守恒',()=>{
   expect(stateAt(p,1)).toMatchObject({excited:0,ground:1,gr:-1})
   expect(stateAt(p,1-1e-12).excited).toBeGreaterThan(0)
   expect(stateAt(p,1+1e-12).excited).toBeGreaterThan(0)
+  expect(stateAt({...p,drive:0,detune:.53},.3).ground).toBe(1)
   expect(stateAt({...p,drive:0},2)).toMatchObject({ground:1,excited:0,frequency:0})
   for(const drive of [0,.1,1,2])for(const detune of [-2,-.255,0,1.3,2])for(const u of [0,.1,.5,1,1.81,2]){
     const q=stateAt({...p,drive,detune},u)

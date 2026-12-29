@@ -6,5 +6,6 @@ import {cescope} from './benchwork-cescope.js'
 import {rectcap} from './benchwork-rectcap.js'
 import {kmap} from './benchwork-kmap.js'
 import {gatehazard} from './benchwork-gatehazard.js'
+import {shiftchain} from './benchwork-shiftchain.js'
 
-export const models:Collection={netfold,nodewalk,sourceport,cescope,rectcap,kmap,gatehazard}
+export const models:Collection={netfold,nodewalk,sourceport,cescope,rectcap,kmap,gatehazard,shiftchain}

@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['电路、模电与数电','Circuit analysis, analog and digital electronics']
 export const examples:Record<string,Example>={
+  shiftchain:{
+    setup:['三级 D 触发器串接，共用时钟。初值 000。第一级依次输入 1、1、0。上升沿在 1、3、5 ns，各级从采样到输出的延迟都是 0.5 ns。','Three D stages share a clock and start at 000. Stage 1 receives 1, 1, 0 in that order. Rising edges occur at 1, 3 and 5 ns. Each stage has a 0.5 ns clock-to-Q delay.'],
+    ask:['第三次写回刚完成，Q₁Q₂Q₃ 按 Q₁ 为最高位读，十进制是多少？','Read Q₁Q₂Q₃ just after update 3. What is its decimal value with Q₁ as the high bit?'],
+    lecture:[
+      ['第三次写回后是 011，也就是十进制的 3。输入先后顺序是 110，为什么从左往右看到的结果反过来了？','After update three we see 011, which is 3 in decimal. The input arrived as 110. Let us trace why the stage order is reversed.','write3','code'],
+      ['回到第一个上升沿。第一级读到 1，后两级分别读到前面一级原来的 0。三个 Q 此时仍然是 000。','Return to the first rising edge. Stage 1 samples a one. Each later stage samples the previous zero in its neighbor. The three Q pins still read 000.','edge1','held'],
+      ['0.5 纳秒后一起写回，Q 变成 100。虽然第二级的 D 已经看到新来的 1，但这一沿的采样早已完成。','Half a nanosecond later all three update together to 100. D on stage 2 now sees the new one, after sampling for this edge has finished.','write1','word'],
+      ['第二个上升沿，前一级的旧值终于被第二级取走。第三级读到的仍是第二级原来的 0。','At the second edge, stage 2 finally captures the one from stage 1. Stage 3 still samples the old zero in stage 2.','edge2','held'],
+      ['到 3.5 纳秒，前两级都变成 1，最右边还是 0。看三条输出线上错开的第一个上升沿。','At 3.5 nanoseconds both left stages read one and the right stage still reads zero. Compare where each Q trace first rises.','write2','word'],
+      ['第三个上升沿读入 0、1、1。沿下方的游标看，Q 暂时还是 110。刚采到的三个值还在等写回。','The third edge captures 0, 1, 1. Look down the cursor. Q still reads 110 as the new samples wait for the outputs to update.','edge3','held'],
+      ['这次只把延迟改为 0.8 纳秒。三个输出到 5.8 纳秒才一起写回。第一位终于走到最右边。','Change only the delay to 0.8 nanoseconds. The outputs now update at 5.8 nanoseconds. The first input has reached the far right.','write3','word',{delay:.8}],
+      ['把最早输入的那一位改为 0。第三次写回的结果由 011 变成 010，说明最早送来的位在最右边。','Change just the first input to zero. The result at the third update changes from 011 to 010. The earliest bit is on the right.','write3','code',{s1:0}],
+    ],
+  },
   gatehazard:{
     setup:['B 和 C 固定为 1。A 在 1 ns 从 1 降到 0。P=AB 总延迟 1 ns，N=A′C 总延迟 3 ns，已含反相器。F=P+N，或门采用 1 ns 纯传输延迟。','Hold B and C at 1. A falls at 1 ns. P = AB has a 1 ns path delay. N = A′C takes 3 ns including the inverter. F = P + N through an OR with 1 ns transport delay.'],
     ask:['输入变化前后，F 的真值都是 1。中间有多宽的低脉冲？没有就标 0。','F settles at 1 on both sides. How wide is its low pulse in ns? Mark 0 if none.'],

@@ -42,7 +42,7 @@ function note(p:Params,t:number,zh:boolean){
 }
 export const lightnoise=lab({
   title:['正交分量压缩','Quadrature squeezing'],
-  cue:/正交(?:分量|场|振幅)?.{0,5}压缩|压缩(?:光|态|真空).{0,12}(?:噪声|本振|正交|损耗|相位|零拍)|(?:光学|平衡|同相|本振).{0,6}零拍(?:探测|检测)|噪声椭圆|^压缩态$|quadrature squeez|squeez(?:ed|ing).{0,14}(?:quadrature|homodyne|noise|variance|loss)|homodyne.{0,10}(?:squeez|noise|quadrature)|optical squeezing/i,
+  cue:/正交(?:分量|场|振幅)(?:的|噪声)?压缩|(?:光场|真空)正交压缩|^正交压缩$|压缩(?:光|态|真空).{0,12}(?:噪声|本振|正交|损耗|相位|零拍)|(?:光学|平衡|同相|本振).{0,6}零拍(?:探测|检测)|噪声椭圆|^压缩态$|^squeezed states?$|quadrature squeez|squeez(?:ed|ing).{0,14}(?:quadrature|homodyne|noise|variance|loss)|homodyne.{0,10}(?:squeez|noise|quadrature)|optical squeezing/i,
   why:['把本振转九十度，噪声还能一样小吗？','Does squeezing survive a quarter-turn of the LO?'],
   controls:[ctl('angle','本振相位 θ','Local oscillator θ',0,180,0,3,'°'),
     ctl('gain','压缩因子 G = exp(2r)','Squeeze factor G = exp(2r)',1,9,4,.1),

@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {numberLaw,photonCount,tail} from '../../src/model/lecture/labs/lightlab-count.js'
+import {lightcount,numberLaw,photonCount,tail} from '../../src/model/lecture/labs/lightlab-count.js'
 import {batch,exposure,shots} from '../../src/model/lecture/labs/lightlab-series.js'
 
 it('相同光子数均值下的四种分布，含压缩真空奇偶性、归一和完备矩',()=>{
@@ -44,4 +44,18 @@ it('任意时刻重播同一串完整计数，尾部不压成 10，空脉冲参�
     expect(shots(exposure(k)-1e-12)).toBe(k-1)
     expect(shots(exposure(k))).toBe(k)
   }
+})
+
+it('弱脉冲均值可以不是整数，数态拒绝半个光子，尾概率不靠 1 减累计量',()=>{
+  const p={state:0,mean:.1,bin:1,seed:17},a=photonCount(p,exposure(512))
+  expect(a.chance).toBeCloseTo(.1*Math.exp(-.1),14)
+  // Poisson(0.1) 的尾质量小于 Number.EPSILON。
+  expect(a.probs[tail]).toBeCloseTo(2.51634780677032e-17,29)
+  expect(numberLaw(2,.1).probs[tail]).toBeCloseTo((1/11)**10,22)
+  expect(numberLaw(3,.1).g2).toBe(13)
+  const fock={...p,state:1}
+  expect(lightcount.constraints!(fock)).toHaveLength(1)
+  expect(lightcount.spec.sample(fock,0,true).issue).toContain('整数')
+  expect(lightcount.study.compare!(p)).toEqual({...p,state:2})
+  expect(lightcount.constraints!(lightcount.study.compare!(p))).toEqual([])
 })

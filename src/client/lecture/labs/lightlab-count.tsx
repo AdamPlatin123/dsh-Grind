@@ -1,4 +1,4 @@
-import {binName,photonCount,tail} from '../../../model/lecture/labs/lightlab-count.js'
+import {binName,fractionalFock,photonCount,tail} from '../../../model/lecture/labs/lightlab-count.js'
 import {exposure,percent} from '../../../model/lecture/labs/lightlab-series.js'
 import {blue,faint,Guide,ink,muted,seq,spot,useMark,waitingForMark,type SceneProps} from './paper.js'
 import {Hatch,Pick,Txt,ochre,print} from './p18-ink.js'
@@ -7,20 +7,29 @@ import {VerticalGuess} from './drive-paper.js'
 import {Detector,NextShot,Pulse,RecordTape,Source} from './lightlab-bench.js'
 
 export function PhotonCount({p,t,uid,zh,compact}:SceneProps){
-  const mark=useMark(),waiting=waitingForMark(mark),a=photonCount(p,waiting?0:t)
+  const mark=useMark(),waiting=waitingForMark(mark)
   const W=compact?400:640,left=compact?55:65,dx=(W-left-12)/(tail+1),X=(n:number)=>left+(n+.5)*dx
   const bottom=compact?361:281,height=compact?165:136,Y=(v:number)=>bottom-height*v
   const y=compact?168:119,setting=compact?[54,130,207,323]:[92,233,367,539]
-  const colors=uid+'-tally',bin=binName(a.bin)
+  const selector=(zh?['相干态','数态','热光','压缩真空']:['Coherent','Fock','Thermal','Squeezed vac.']).map((s,i)=>
+      <Pick key={i} x={setting[i]!} y={22} w={compact?[85,58,86,129][i]!:134} text={s} control="state" value={i}
+        active={p.state===i} size={compact?15.5:17}/>)
+  if(fractionalFock(p))return <g data-constraint="">
+    {selector}
+    <Txt x={W/2} y={96} w={W-35} text={'μ = '+p.mean} c={ochre} size={21} bold/>
+    <Txt x={W/2} y={140} w={W-35} text={zh?'数态每次给出同一整数。':'A Fock state always gives one fixed integer.'} c={print} size={18}/>
+    <Txt x={W/2} y={175} w={W-32} text={zh?'切换光场保留均值，或点一个整数。':'Change the field or select an integer below.'} size={17}/>
+    {[Math.floor(p.mean!),Math.ceil(p.mean!)].map((n,i)=>
+      <Pick key={i} x={W/2+(i-.5)*146} y={237} w={132} active={false} control="mean" value={n} text={'μ = '+n} size={21}/>)}
+  </g>
+  const a=photonCount(p,waiting?0:t),colors=uid+'-tally',bin=binName(a.bin)
   const sourceX=compact?62:74,sourceY=compact?72:62,length=compact?103:114
   const gap=exposure(a.k+1)-exposure(a.k),progress=gap?(t-exposure(a.k))/gap:0
   const tape=compact?233:262,tapeWidth=compact?157:153
   const recent=waiting?[]:a.record.slice(-5).map(String)
   return <>
     <Hatch id={colors} c={ochre} tilt={27} step={5}/>
-    {(zh?['相干态','数态','热光','压缩真空']:['Coherent','Fock','Thermal','Squeezed vac.']).map((s,i)=>
-      <Pick key={i} x={setting[i]!} y={22} w={compact?[85,58,86,129][i]!:134} text={s} control="state" value={i}
-        active={p.state===i} size={compact?15.5:17}/>)}
+    {selector}
     <g transform={`translate(${sourceX} ${sourceY})`}>
       {p.mean!==0&&<Pulse length={length} progress={waiting?0:progress}/>}
       <Source id={uid+'-source'} label={zh?'独立制备单模光场':'Fresh single mode'}/>

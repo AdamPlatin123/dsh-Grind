@@ -7,5 +7,6 @@ import {CeScope} from './benchwork-cescope.js'
 import {RectCap} from './benchwork-rectcap.js'
 import {Kmap} from './benchwork-kmap.js'
 import {GateHazard} from './benchwork-gatehazard.js'
+import {ShiftChain} from './benchwork-shiftchain.js'
 
-export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap,gatehazard:GateHazard}
+export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap,gatehazard:GateHazard,shiftchain:ShiftChain}

@@ -65,7 +65,7 @@ function note(p:Params,t:number,zh:boolean){
 
 export const lightpairs=lab({
   title:['光子聚束与反聚束','Photon correlations'],
-  cue:/光子.{0,6}(?:聚束|反聚束|反集束|反群聚|关联|符合)|(?:二阶|二级)(?:强度|光子|光场)?(?:相干(?:度|函数|性)|关联函数)|(?:热光|单光子|反聚束).{0,8}(?:关联|符合|聚束|零延时|g[²2(])|^反聚束$|\bHBT\b|hanbury[ -]brown[ –-](?:and[ -])?twiss|photon (?:anti[- ]?)?(?:bunching|correlations?|coincidences?)|second.order (?:intensity )?(?:coherence|optical correlation)/i,
+  cue:/光子.{0,6}(?:聚束|反聚束|反集束|反群聚|关联|符合)|(?:二阶|二级)(?:强度|光子|光场)?(?:相干(?:度|函数|性)|关联函数)|(?:热光|单光子|反聚束).{0,8}(?:关联|符合|聚束|零延时|g[²2(])|^反聚束$|(?:光子|光源|二阶|聚束|热光|相干光).{0,12}g(?:²|₂|2|\^?\(?2\)?)|g(?:²|₂|\^?\(2\))\s*[(（](?:τ|t|0)[)）]|\bHBT\b|hanbury[ -]brown[ –-](?:and[ -])?twiss|photon (?:anti[- ]?)?(?:bunching|correlations?|coincidences?)|(?:thermal light|photons?|optical).{0,12}(?:g\^?\(?2|bunching)|second.order (?:intensity )?(?:coherence|optical correlation)|intensity correlations? of light/i,
   why:['零延时反聚束，为什么还能数到符合？','Why can an antibunched source still give coincidences?'],
   controls:[pick('mode','光源','Source',pairNames),ctl('delay','窗中心 τ','Gate center τ',-4,4,0,.1,'ns'),
     ctl('gate','时间窗宽度 Δ','Gate width Δ',0,4,2,.05,'ns'),ctl('tau','关联衰减时间','Correlation decay time',.25,4,1,.05,'ns'),
