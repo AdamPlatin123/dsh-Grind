@@ -29,6 +29,8 @@ export interface CourseReply {
   readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
 /** `at` 是单元的名字，空的是加在路线最后。 */
 export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
+/** 导师改路线之前是哪几节课。`going`：还在同一口气里改，再交一版也跟最早的那份比。 */
+export interface Changed { readonly from: readonly LessonView[]; readonly going: boolean }
 /** `check`：只考停下来的那几处。 */
 export type Tab = 'board' | 'quiz' | 'check'
 export interface CourseState {
@@ -52,6 +54,8 @@ export interface CourseState {
   readonly point: number | null
   /** 学习者请导师改的是第几版路线。导师交了新的一版，就算改完。 */
   readonly rerouting: number | null
+  /** 导师刚改过路线，留着改之前的课，好写明改了什么。学习者自己又改了，就不留。 */
+  readonly changed: Changed | null
   /** 在看小抄。 */
   readonly notes: boolean
   /** 在看考点那一页；摊开的是哪一摞；还没交上去的，挑了哪几摞。 */
@@ -72,7 +76,7 @@ export interface CourseState {
 }
 
 const NO_ANSWERS: CourseState['answers'] = { batch: '', given: [] }
-const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, rerouting: null, part: null, telling: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [], renewing: null }
+const INITIAL: CourseState = { sessionId: null, reply: null, loadFailed: false, lesson: null, tab: 'board', busy: false, error: null, answers: NO_ANSWERS, rerouting: null, changed: null, part: null, telling: null, question: null, point: null, notes: false, piles: false, pile: null, chosen: null, picked: null, listed: true, heading: false, more: null, declined: [], renewing: null }
 let state = INITIAL
 let tickets = 0
 let applied = 0
@@ -93,6 +97,13 @@ export const useCourse = (): CourseState =>
 
 /* ------------------------------------------------------------- 读写 */
 
+function changedBy(reply: CourseReply): Changed | null {
+  const { changed, reply: old } = state
+  const [was, now] = [old?.view?.course.plan, reply.view?.course.plan]
+  if (was && now && now.rev > was.rev) return now.by === 'tutor' ? { from: changed?.going ? changed.from : old!.view!.lessons, going: reply.tutorRunning } : null
+  return changed?.going && !reply.tutorRunning ? { ...changed, going: false } : changed
+}
+
 /** 刚交第 2 题时，轮询可能先读到只答了 1 题的旧进度。它虽然后发，却不能盖掉判词。
  *  同一门课等写入完成才去取快照。换课不必等，回来再读，旧页面也不能把错误带过来。 */
 async function run(sessionId: string, method: 'read' | 'write', task: () => Promise<CourseReply>): Promise<boolean> {
@@ -109,7 +120,7 @@ async function run(sessionId: string, method: 'read' | 'write', task: () => Prom
     if (page !== visit || ticket < applied) return false
     applied = ticket
     const first = state.reply === null
-    patch({ reply, loadFailed: false, ...(first && wanted?.sessionId !== sessionId ? resting(reply.view) : {}) })
+    patch({ reply, changed: changedBy(reply), loadFailed: false, ...(first && wanted?.sessionId !== sessionId ? resting(reply.view) : {}) })
     return true
   } catch (error) {
     if (page !== visit || ticket < applied) return false
@@ -271,7 +282,7 @@ export const askSort = (request: string): Promise<boolean> => act('/ask', { requ
 
 export const confirmPlan = (rev: number): Promise<boolean> => act('/plan/confirm', { rev, today: localDay() })
 export const savePlan = (rev: number, lessons: readonly LessonEdit[]): Promise<boolean> => act('/plan/edit', { rev, lessons })
-export const askPlan = (text: string): Promise<boolean> => { patch({ more: null, rerouting: state.reply?.view?.course.plan?.rev ?? null }); return act('/plan/ask', { request: text }) }
+export const askPlan = (text: string): Promise<boolean> => { patch({ more: null, changed: null, rerouting: state.reply?.view?.course.plan?.rev ?? null }); return act('/plan/ask', { request: text }) }
 /** 排课的规则改过了，没上的课还是照旧。 */
 export const keepPlan = (): Promise<boolean> => act('/plan/keep')
 /** 提前备好的开头是升级以前写的：请导师重写。学习者没点什么，按钮不用跟着变灰，没成也不用说。 */
@@ -285,7 +296,7 @@ export async function askMore(at: string, text: string): Promise<void> {
   const view = state.reply?.view
   if (!view?.course.plan) return
   const more = { at, asked: { rev: view.course.plan.rev, ids: view.lessons.map(({ id }) => id) } }
-  patch({ more })
+  patch({ more, changed: null })
   if (!(await act('/plan/ask', { request: text })) && state.more === more) patch({ more: { at } })
 }
 export const nudge = (): Promise<boolean> => act('/nudge')

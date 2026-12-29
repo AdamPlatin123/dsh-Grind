@@ -15,6 +15,7 @@ import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
 import { useGaugeText } from './gauge-text.js'
+import { ChangeLine, changeIn } from './changed.js'
 import { addedIn, MoreAtEnd } from './more.js'
 import { ScheduleNotice } from './schedule.js'
 import { lacksPaper, Received } from './shared.js'
@@ -69,7 +70,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
 export function Route({ view, onHome, foot }: { readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const locale = useLocale()
-  const { reply, busy, error, picked: open, listed: list, more, rerouting } = useCourse()
+  const { reply, busy, error, picked: open, listed: list, more, rerouting, changed } = useCourse()
   const { course, lessons, phase, next } = view
   const root = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
@@ -80,6 +81,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   }, [])
   const added = addedIn(view, more)
   const [firstNew] = added
+  const change = changeIn(view, changed)
   // 加好了，带学习者去看新的在哪
   useEffect(() => { if (firstNew) root.current?.querySelector(`[data-dt2-lesson="${firstNew}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }) }, [firstNew])
   // 提前备好的开头是升级以前写的，趁还没点开换成新的。路线也旧的话，先等学习者说要不要重排，免得备了又不用
@@ -134,6 +136,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <aside className="dt2-route-side">
       <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{rewriting ? copy.changing : <Line text={plan.note} />}</span></p>
       <Received view={view} />
+      <ChangeLine key={`changed-${plan.rev}`} change={change} />
       <ScheduleNotice key={plan.rev} view={view} disabled={busy || changing} edit={() => setEditing(true)} />
       <OldRoute view={view} />
       {phase !== 'finished' && (
@@ -150,7 +153,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} added={added} onOpen={pickStop} />
+      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} added={new Set([...added, ...change.added])} grown={added.size > 0} onOpen={pickStop} />
       <MoreAtEnd />
       <Missed lessons={lessons} />
       {foot}
