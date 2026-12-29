@@ -220,7 +220,8 @@ function bookLine(book: CourseBook): string {
   const { article, source } = book
   const web = `(a website, ${source?.url ?? ''}, ${source?.from ?? 1} ${source?.from === 1 ? 'page' : 'pages'} in ${book.pages} parts; a part counts as one sheet)`
   if (book.kind === 'web') return `- ${book.id} ${JSON.stringify(book.name)} ${web}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
-  return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${article ? 'a research paper' : book.kind}, ${book.pages} sheets). ${book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
+  const size = book.kind === 'text' ? `${article ? 'a research paper as a text file' : 'a text file'}, ${book.pages} parts; a part counts as one sheet` : `${article ? 'a research paper' : book.kind}, ${book.pages} sheets`
+  return `- ${book.id} ${JSON.stringify(article?.title ?? book.name)} (${size}). ${book.kind === 'text' ? 'Say the part number' : book.shift === undefined ? 'Sheets carry no printed number; say the sheet number' : book.shift === 0 ? 'Printed page = sheet' : `Printed page = sheet - ${book.shift}`}. The learner chose ${mergeSpans(book.picks).map(([a, b]) => sheets(a, b)).join(', ')}.${listed.length ? ` Contents: ${listed.join('; ')}${own.length > listed.length ? '; and more' : ''}` : ''}`
 }
 
 /** 论文上程序找好了的图、表、公式，编号能直接拿来剪。公式读出来是散的，只说在哪一张。`brief`：上课时每讲一段都要读一遍，图注写短些。 */

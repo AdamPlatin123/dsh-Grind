@@ -8,9 +8,11 @@
 import type { Locale } from '../lecture/types.js'
 import type { ArticlePart, FoundArticle } from './article.js'
 import type { FoundExam } from './exam.js'
+import { bareName } from './formats.js'
 
-/** `photos`：几张照片拼成的一份。`web`：网上的一门课，只有字，没有原文件，也画不出一页的样子。 */
-export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web'
+/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：Markdown、txt。后两种只有字，画不出一页的样子。 */
+export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web' | 'text'
+export const onlyWords = (kind: BookKind): boolean => kind === 'web' || kind === 'text'
 /** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
 export interface Source { url: string; by: 'direct' | 'deepseek'; /** 一共读了几个网页。 */ from: number }
 export const BOOK_ID = /^b[0-9a-f]{10}$/
@@ -104,7 +106,7 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
   const printed = a !== undefined && b !== undefined
   const range = printed ? (a === b ? `${a}` : `${a}–${b}`) : from === to ? `${from}` : `${from}–${to}`
   const file = !printed && book.kind === 'pdf' ? 'PDF ' : ''
-  if (book.kind === 'web') return locale === 'zh' ? `第 ${range} 段` : `part ${range}`
+  if (onlyWords(book.kind)) return locale === 'zh' ? `第 ${range} 段` : `part ${range}`
   if (locale === 'zh') return `${file}第 ${range} ${(book.kind === 'slides' && !printed) || book.kind === 'photos' ? '张' : '页'}`
   return book.kind === 'photos' ? `photo ${range}` : book.kind === 'slides' && !printed ? `slide ${range}` : `${file}p. ${range}`
 }
@@ -112,7 +114,7 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
 export const nameOfBook = ({ name, article }: { readonly name: string; readonly article?: { readonly title?: string | undefined } | undefined }): string => article?.title ?? name
 /** 书名去掉后缀，太长就截短。 */
 export function shortName(name: string, most = 24): string {
-  const plain = name.replace(/\.(pdf|docx?|pptx?|jpe?g|png|heic|heif|webp)$/i, '').trim() || name
+  const plain = bareName(name).trim() || name
   return plain.length > most ? `${plain.slice(0, most - 1)}…` : plain
 }
 

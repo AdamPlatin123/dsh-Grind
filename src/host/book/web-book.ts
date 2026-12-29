@@ -21,7 +21,8 @@ function namesOf(names: readonly string[]): string {
 const lineAt = ({ text }: Row, i: number, of: number): BookPage['lines'][number] => ({ y: Math.round((i / of) * 1000) / 1000, h: Math.round(900 / of) / 1000, runs: [[0.05, 0.9, text]], loose: true })
 const pageFrom = (rows: readonly Row[]): BookPage => ({ w: 595, h: 842, lines: rows.map((row, i) => lineAt(row, i, rows.length)) })
 
-export function webBook({ title, url, by, parts }: Site, now = new Date()): { readonly book: Book; readonly pages: BookPage[] } {
+/** 一章一章的字排成一段一段，附上目录。网页和 Markdown 都用它。 */
+export function layOut(parts: readonly { readonly title: string; readonly rows: readonly Row[] }[]): { readonly pages: BookPage[]; readonly chapters: Chapter[] } {
   const pages: BookPage[] = []
   const chapters: Chapter[] = []
   for (const part of parts) {
@@ -44,6 +45,11 @@ export function webBook({ title, url, by, parts }: Site, now = new Date()): { re
     const own = subs.filter((sub, i) => sub.from <= to && subs[i - 1]?.from !== sub.from).map(({ from: at }) => ({ from: at, title: namesOf(subs.filter((sub) => sub.from === at).map(({ title: name }) => name)) }))
     if (own.length > 1 && own.length <= MOST_SUBS) for (const [i, sub] of own.entries()) chapters.push({ title: sub.title, level: 2, from: i === 0 ? from : sub.from, to: Math.max(sub.from, (own[i + 1]?.from ?? to + 1) - 1) })
   }
+  return { pages, chapters }
+}
+
+export function webBook({ title, url, by, parts }: Site, now = new Date()): { readonly book: Book; readonly pages: BookPage[] } {
+  const { pages, chapters } = layOut(parts)
   const id = `b${createHash('sha256').update(url).update(JSON.stringify(parts.map(({ rows }) => rows))).digest('hex').slice(0, 10)}`
   return {
     pages,

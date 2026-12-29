@@ -157,7 +157,7 @@ describe('接口', () => {
     const { body: { book } } = await call('/add?name=a.pdf', PDF)
     expect((await call('/forget', { id: book.id })).body.kept).toBe(true)
     expect((await call('/list')).body.books).toMatchObject([{ used: true }])
-    expect(await call('/add?name=a.txt', Buffer.from('hello'))).toMatchObject({ status: 422, body: { error: { code: 'type' } } })
+    expect(await call('/add?name=a.xyz', Buffer.from('hello'))).toMatchObject({ status: 422, body: { error: { code: 'type' } } })
     const file = join(own, '讲义.pdf')
     await writeFile(file, PDF)
     expect((await call('/import', { path: file })).body.book.id).toBe(book.id)

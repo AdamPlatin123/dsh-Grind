@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, isAbsolute } from 'node:path'
 import { z } from 'zod'
 
+import { isPaged } from '../../model/book/formats.js'
 import { BOOK_ID } from '../../model/book/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
@@ -75,7 +76,7 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
           if (path === undefined || !isAbsolute(path)) return fail(res, 400, 'invalid-input')
           const info = await stat(path).catch(() => undefined)
           if (!info?.isFile()) return fail(res, 404, 'not-found')
-          if (!/\.(pdf|docx?|pptx?)$/i.test(path)) throw new BookError('type')
+          if (!isPaged(path)) throw new BookError('type')
           const stream = createReadStream(path, { highWaterMark: 256 * 1024 })
           try { return await added(res, books.receive(stream, basename(path), info.size, uploadBytes())) } finally { stream.destroy() }
         }

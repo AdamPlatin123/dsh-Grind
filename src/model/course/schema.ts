@@ -37,7 +37,7 @@ const Pages = z.strictObject({ book: z.string().regex(BOOK_ID, 'must be the id o
 const Span = z.tuple([Sheet, Sheet]).refine(([from, to]) => from <= to)
 /** 开课时带来的：哪几份，勾了哪几张，是不是论文。 */
 export const PicksSchema = z.array(z.object({ id: z.string().regex(BOOK_ID), picks: z.array(Span).min(1).max(300), article: z.literal(true).optional() })).min(1).max(MAX_BOOKS)
-const BookKindSchema = z.enum(['pdf', 'word', 'slides', 'photos', 'web'])
+const BookKindSchema = z.enum(['pdf', 'word', 'slides', 'photos', 'web', 'text'])
 const Cuts = z.array(z.object({ page: Sheet, x: z.number(), y: z.number(), w: z.number(), h: z.number(), low: z.number().optional() })).min(1)
 const CourseBookSchema: z.ZodType<CourseBook> = z.object({
   id: z.string().regex(BOOK_ID), name: z.string(), kind: BookKindSchema, pages: Sheet, shift: z.number().int().nonnegative().optional(),
