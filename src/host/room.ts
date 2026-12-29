@@ -17,7 +17,21 @@ interface Workspaces {
   readonly environments?: { mainDirectory(id: string): string }
 }
 interface DefaultModel { currentSelection(): ModelPick }
-interface Presets { resolve(id?: string): Promise<{ readonly id: string }>; mount(ctx: Context, id?: string): Promise<unknown> }
+interface Presets { resolve(id?: string): Promise<{ readonly id: string; readonly broken?: unknown }>; mount(ctx: Context, id?: string): Promise<unknown> }
+
+/**
+ * 课用哪种会话模式。讲课要导师自己一次次调工具，课上到哪了也是照这些调用记的。
+ * - 智能体模式（`ptc`，0.4.1 起是默认）只让它写一段程序去调，公式里的反斜杠还容易写坏；聊天模式（`chat`）只留联网工具。
+ *   学习者的默认是这两种时，课改用传统模式。它从 0.4.1 起不在选择框里，但照样能按名字用。
+ * - 默认是别的、或者他自己配的，就照他的。
+ */
+const NOT_FOR_LESSONS = new Set(['ptc', 'chat'])
+async function presetFor(presets: Presets | undefined): Promise<string | undefined> {
+  const usual = (await presets?.resolve())?.id
+  if (usual === undefined || !NOT_FOR_LESSONS.has(usual)) return usual
+  const plain = await presets?.resolve('standard').catch(() => undefined)
+  return plain && plain.broken === undefined ? plain.id : usual
+}
 
 /** `Context.root`，这个插件只引用类型，所以照它的名字取。 */
 const ROOT: unique symbol = Symbol.for('cordis.root') as never
@@ -38,7 +52,7 @@ export async function openRoomAt(ctx: Context, cwd: string | undefined, own?: Mo
   const model = (own ?? service<DefaultModel>('agentDefaultModel')?.currentSelection()) as ModelSelection | undefined
   if (!agents || cwd === undefined || !model) throw new NoRoomError('this host cannot give a course its own conversation')
   const presets = service<Presets>('agentPresets')
-  const preset = (await presets?.resolve())?.id
+  const preset = await presetFor(presets)
   const { agent } = await agents.create({
     sessionId: `session-${randomUUID()}` as NonNullable<CreateAgentOptions['sessionId']>,
     meta: { cwd, origin: 'side', ...(preset === undefined ? {} : { agentPreset: preset }) },

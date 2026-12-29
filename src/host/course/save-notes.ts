@@ -12,16 +12,29 @@ export class SaveError extends Error {
 }
 const FOLDER = { zh: '学习笔记', en: 'Study notes' } as const
 const TRIES = 50
+/** 只新建，已经有了就别写。 */
+const ONLY_NEW = { kind: 'createIfAbsent' } as const
 
 /** 宿主文件服务里，这里用得到的那一小块。 */
 interface Files {
   resolve(path: string, opts: { cwd: string }): Promise<object>
   stat(target: object): Promise<object | undefined>
-  writeText(target: object, content: string, expected: { kind: 'createIfAbsent' }, signal: undefined, policy: Policy | undefined): Promise<unknown>
+  writeText(target: object, content: string, how: object, signal: undefined, policy: Policy | undefined): Promise<unknown>
 }
 /** 宿主按对话算出来的权限：能不能写、只能写在哪个文件夹里。 */
 interface Policy { readonly mode: string; readonly workspaceRoot: string }
 interface Policies { resolve(request: { session: object }): Policy }
+
+const codeOf = (error: unknown): unknown => (error as { code?: unknown } | undefined)?.code
+/**
+ * 0.4.1 起要连新文件的权限一起交，照以前那样写，它没动文件就先报 `FS_INVALID_ARGUMENT`，这时换新写法。
+ * 不能反过来先试新写法：以前的 DSH 看不懂，会当成「随便写」，把同名的盖掉。
+ */
+const writeNew = (files: Files, target: object, text: string, policy: Policy | undefined): Promise<unknown> =>
+  files.writeText(target, text, ONLY_NEW, undefined, policy).catch((error: unknown) => {
+    if (codeOf(error) !== 'FS_INVALID_ARGUMENT') throw error
+    return files.writeText(target, text, { createMode: 0o644, expected: ONLY_NEW }, undefined, policy)
+  })
 
 /** 主题是学习者随便写的，去掉文件名里不能用的字。 */
 export function fileName(topic: string): string {
@@ -42,11 +55,11 @@ export async function saveNotes(ctx: Context, sessionId: string, topic: string, 
       const path = `${FOLDER[locale]}/${fileName(topic)}${no === 1 ? '' : ` ${no}`}.md`
       const target = await files.resolve(path, { cwd })
       if (await files.stat(target)) continue
-      await files.writeText(target, text, { kind: 'createIfAbsent' }, undefined, policy)
+      await writeNew(files, target, text, policy)
       return path
     }
   } catch (error) {
-    if ((error as { code?: unknown }).code === 'FS_SANDBOX_DENIED') throw new SaveError('read-only')
+    if (codeOf(error) === 'FS_SANDBOX_DENIED') throw new SaveError('read-only')
     ctx.logger.warn(`[diagnostic-tutor] could not save the notes: ${String(error)}`)
   }
   throw new SaveError('failed')

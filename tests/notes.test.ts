@@ -89,6 +89,19 @@ describe('存进工作区', () => {
     expect(files).toEqual({ '/w/学习笔记/极限.md': '我自己写的', '/w/学习笔记/极限 2.md': '新的' })
   })
 
+  it('DSH 0.4.1 要连权限一起交：照新写法再写一次，还是只新建', async () => {
+    const { ctx, files, services } = workspace()
+    const { writeText } = services.fs as { writeText: ReturnType<typeof vi.fn> }
+    writeText.mockImplementation(async ({ path }: { path: string }, text: string, how: { createMode?: number; expected?: { kind: string } }) => {
+      if (!Number.isInteger(how.createMode)) throw Object.assign(new Error('bad options'), { code: 'FS_INVALID_ARGUMENT' })
+      expect(Object.keys(how).sort()).toEqual(['createMode', 'expected'])
+      if (how.expected?.kind !== 'createIfAbsent') throw new Error('must not overwrite')
+      files[path] = text
+    })
+    expect(await saveNotes(ctx, 'a', '极限', 'zh', '新的')).toBe('学习笔记/极限.md')
+    expect(files).toEqual({ '/w/学习笔记/极限.md': '新的' })
+  })
+
   it('题目里的斜杠和点不会写到别的地方去', () => {
     expect(fileName('../../etc/passwd')).toBe('etc passwd')
     expect(fileName('a/b\\c: "d"?')).toBe('a b c d')

@@ -51,6 +51,22 @@ describe('a course has its own conversation', () => {
     await expect(openRoom(ctx, 'gone')).rejects.toThrow(NoRoomError)
     expect(mainDirectory).toHaveBeenCalledOnce()
   })
+  it('teaches in a mode where the tutor can call its tools, whatever DSH defaults to', async () => {
+    const used = async (usual: string, has: readonly string[] = ['standard']) => {
+      const mount = vi.fn()
+      const resolve = async (id = usual) => { if (id !== usual && !has.includes(id)) throw new Error('agent-preset/not-found'); return { id } }
+      const { create, ctx } = services({ agentPresets: { resolve, mount } })
+      await openRoom(ctx, 'w1')
+      const { meta, setup } = create.mock.calls[0]![0] as unknown as { meta: { agentPreset: string }; setup: (ctx: unknown) => Promise<void> }
+      return { preset: meta.agentPreset, setup, mount }
+    }
+    // 0.4.1 的默认是智能体模式，只让导师写程序去调工具；聊天模式只留联网工具
+    expect((await used('ptc')).preset).toBe('standard')
+    expect((await used('chat')).preset).toBe('standard')
+    // 学习者自己配的照他的；以后没有传统模式了，也还开得了课
+    expect((await used('my-own')).preset).toBe('my-own')
+    expect((await used('ptc', [])).preset).toBe('ptc')
+  })
   it('works without presets, and says so when the host cannot do it', async () => {
     const { create, ctx } = services({ agentPresets: undefined })
     await openRoom(ctx, 'w1')

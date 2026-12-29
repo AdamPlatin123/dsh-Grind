@@ -554,7 +554,10 @@ describe('host services', () => {
     const create = vi.fn(async () => 'fresh')
     const sessions = { list: list({ phase: 'ready', byId: { now: { blank: true } } }), create }
     expect(await createStudyHost(context({ uiSession, workspaces, sessions }), () => {}).newSession()).toBe('fresh')
-    expect(create.mock.calls).toEqual([[{ workspaceId: 'w2' }]])
+    expect(create.mock.calls).toEqual([[{ workspaceId: 'w2', agentPreset: 'standard' }]])
+    // 没有传统模式的宿主，照它默认的建
+    const picky = vi.fn(async (options: { agentPreset?: string }) => { if (options.agentPreset) throw new Error('agent-preset/not-found'); return 'plain' })
+    expect(await createStudyHost(context({ uiSession, workspaces, sessions: { ...sessions, create: picky } }), () => {}).newSession()).toBe('plain')
     await expect(createStudyHost(context({ uiSession, workspaces }), () => {}).newSession()).rejects.toThrow('cannot create')
     await expect(createStudyHost(context({}), () => {}).newSession()).rejects.toThrow(NoWorkspaceError)
   })

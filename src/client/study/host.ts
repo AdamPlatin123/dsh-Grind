@@ -19,7 +19,7 @@ export interface SessionHold { readonly sessionId: string; readonly binding: unk
 export interface HostSessions {
   readonly list: Snapshot<{ readonly phase?: string; readonly byId: Readonly<Record<string, HostSessionSummary | undefined>> }>
   /** 不指明现成的空白对话，宿主就一定新建一个（rc.5 `ISessions.create`）。 */
-  create?(options: { readonly workspaceId: string }): Promise<string>
+  create?(options: { readonly workspaceId: string; readonly agentPreset?: string }): Promise<string>
   /** 拿住一个对话并把它连上，不改宿主正开着的那个。用完 `release`。 */
   retain?(sessionId: string, options: { readonly source: string; readonly facets: { readonly conversation: true } }): SessionHold
   binding?(sessionId: string): unknown
@@ -100,7 +100,9 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       // 宿主自己的「新对话」（`openWorkspace`）会先找现成的空白对话来用，所以直接建
       const service = sessions()
       if (!service?.create) throw new Error('this host cannot create a conversation')
-      return service.create({ workspaceId: workspace.workspaceId })
+      // 传统模式里导师才能直接调工具（见 `host/room.ts`）。没有这个模式的，就照宿主默认的来
+      const { workspaceId } = workspace
+      return service.create({ workspaceId, agentPreset: 'standard' }).catch(() => service.create!({ workspaceId }))
     },
   }
 }

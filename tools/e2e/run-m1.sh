@@ -79,9 +79,15 @@ if [ "$mode" = real ]; then
   [[ -n "$DEEPSEEK_API_KEY" && "$DEEPSEEK_API_KEY" != *$'\n'* && "$DEEPSEEK_API_KEY" != *$'\r'* ]] || die 'key 必须为非空单行'
 fi
 
-extract="$root/dsh-rc5"
-"$node" "$e2e/asar-extract.mjs" "$app/Contents/Resources/app.asar" "$extract"
-bin="$extract/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+# DTUTOR_E2E_SOURCE：编译好的 DSH 源码目录。新版只有源码、还没有安装包时用它
+if [ -n "${DTUTOR_E2E_SOURCE:-}" ]; then
+  bin="$DTUTOR_E2E_SOURCE/apps/cli/lib/bin.js"
+  [ -f "$bin" ] || die "还没编译：$bin"
+else
+  extract="$root/dsh-rc5"
+  "$node" "$e2e/asar-extract.mjs" "$app/Contents/Resources/app.asar" "$extract"
+  bin="$extract/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+fi
 ln -s "$node" "$root/bin/node"
 cat > "$root/bin/pnpm" <<WRAPPER
 #!/bin/sh
