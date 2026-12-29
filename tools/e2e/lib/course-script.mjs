@@ -1,5 +1,6 @@
 // 课程的剧本：假模型扮演导师。照着插件给的 `Next:` 做，正好也验证这些提示够不够一个只会照做的模型走完全程。
 import { decideBook } from './book-script.mjs'
+import { decideCircuit } from './circuit-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, CLASSROOM, FIX, LAB, LESSON } from './lecture-script.mjs'
 import { decideHand } from './hand-script.mjs'
@@ -92,6 +93,8 @@ export function decideCourse(messages, seq) {
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
   const parts = state.includes('简支梁怎么受力') ? CLASSROOM : state.includes('学习率怎么选') ? LAB : LESSON
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
+  const byCircuit = decideCircuit({ said, state, results, next, open })
+  if (byCircuit) return byCircuit
   const byOften = decideOften({ said, state, results, next, open, seq })
   if (byOften) return byOften
   const byHand = decideHand({ state, results, next, open })

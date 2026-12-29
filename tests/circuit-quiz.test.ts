@@ -7,7 +7,7 @@ import { QuizArgsSchema, QuizSchema } from '../src/model/course/schema.js'
 import { quizView } from '../src/model/course/guide.js'
 import { circuitProblems,needsDiagram } from '../src/model/circuit/quiz.js'
 import { copyCircuit } from '../src/model/circuit/plan.js'
-import { notesOf } from '../src/model/course/notes.js'
+import { notesMarkdown, notesOf } from '../src/model/course/notes.js'
 import { heard,planned,start } from './course-flow.js'
 
 const q1={question:'如图，开关 S 合上时，流过 R3 的电流多大？',circuit:branch(),options:['0.5 A','1.5 A','0.75 A'],answer:'0.5 A',why:'R3 和 R2 两端的电压相同。R3 的电流是 0.5 A。',point:1}
@@ -31,6 +31,14 @@ it('新读图题要带图并能定位，定义题与老题不用图',()=>{
   expect(QuizArgsSchema.safeParse({...args,questions:[q1,{...q2,circuit:{...branch(),hint:'0.75 A'}}]}).success).toBe(false)
   const legacy=QuizSchema.parse({v:1,sessionId:'a',lessonId:'l1',no:1,createdAt:'',questions:[{question:'如图，旧题',options:['x','y'],right:0,why:'x'}],answers:[]})
   expect(quizView(legacy).items[0]).toEqual({question:'如图，旧题',options:['x','y']})
+})
+it('说得清的道理、条件写全的计算、画不出来的元件，都不逼着附图：逼了导师就一直交不上去',()=>{
+  for(const q of ['并联的两条支路，哪个量一定相同？','并联电路的总电阻比任何一个支路都小，为什么？','断开一条支路，另一条支路的电流怎么变？','两个 6 Ω 的电阻并联，总电阻是多少？',
+    '电桥平衡的条件是什么？','家里的灯是串联还是并联？','为什么电流表要串联？','闭合开关的瞬间，电容两端的电压是多少？','同相放大器里 R1 = 1 kΩ，R2 = 10 kΩ，输出电压是多少？',
+    'R1 = 2 Ω 和 R2 = 3 Ω 串联后接 6 V 电源，R1 两端的电压是多少？','$R_1=2\\,\\Omega$、$R_2=3\\,\\Omega$ 并联，总电阻是多少？','Two resistors in parallel share which quantity?'])
+    expect(circuitProblems({question:q,options:['a','b'],answer:'a'}),q).toEqual([])
+  for(const q of ['R1 和 R2 并联，流过 R1 的电流多大？','开关 S 闭合后，两只灯泡的亮度怎么变？','如图，两只灯泡哪个亮？'])
+    expect(circuitProblems({question:q,options:['a','b'],answer:'a'}),q).toHaveLength(1)
 })
 it('离线课堂的每个中英文选项与同一份题图和课堂核算一致',()=>{
   for(const lang of [0,1] as const)for(const p of exercises()){
@@ -70,6 +78,11 @@ it('真实课程工具写入，关掉再开，原题、错题、小抄和次日�
   expect(restored.lessons[0]!.quiz!.items.map(i=>i.circuit)).toEqual([branch(),branch(false),undefined])
   expect(restored.lessons[0]!.marks[0]!.slips?.[0]?.circuit).toEqual(branch())
   expect(notesOf(restored,()=>undefined)[0]?.missed[0]?.circuit).toEqual(branch())
+  // 存成文件画不了图：用话写清题图里有什么，别把给导师看的接线清单倒给学生
+  const saved=notesMarkdown('电路',notesOf(restored,()=>undefined),'zh','2026-12-30')
+  expect(saved).toContain('题图里有：直流电源 E 6 V')
+  expect(saved).toContain('开关 S 闭合')
+  expect(saved).not.toMatch(/source [A-Z]\d|wires /)
   const recall=STUDY_PREFIX+'/recall'
   const due=(await next.call(recall)).body.cards as {circuit:unknown;id:string;options:string[]}[]
   expect(due).toHaveLength(1)

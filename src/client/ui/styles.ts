@@ -240,7 +240,7 @@ body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --d
 .dt2-dc-why { border-inline-start: 2px solid var(--dt2-tint-line); padding-inline-start: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
 .dt2-dc-why .dt2-dc-row { justify-content: space-between; }
 .dt2-dc .dt2-dc-why p { color: var(--dt2-text); margin: 4px 0; line-height: 1.55; font-size: inherit; }
-.dt2-dc-eq { overflow-x: auto; padding-block: 3px; color: var(--dc-ink); font-size: 16px; }
+.dt2-dc-eq { overflow-x: auto; overflow-y: hidden; padding-block: 3px; color: var(--dc-ink); font-size: 16px; }
 .dt2-dc-sum { display: flex; align-items: flex-start; gap: 10px; width: max-content; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .dt2-dc-term { display: grid; justify-items: center; min-width: 2em; }
 .dt2-dc-term small { font: 13px/1.5 var(--dsw-font-family,system-ui,sans-serif); color: var(--dt2-muted); }

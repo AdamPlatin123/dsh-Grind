@@ -7,7 +7,7 @@
  * - 学习者自己讲过一遍的，他的原话也收着：考前先看自己是怎么说明白的。
  * - 导师更正时划掉的不收，收更正里写的那一份。
  */
-import { netlist } from '../circuit/plan.js'
+import { inWords } from '../circuit/plan.js'
 import type { Circuit } from '../circuit/plan.js'
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
 import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
@@ -125,7 +125,7 @@ export function notesMarkdown(topic: string, notes: readonly LessonNotes[], loca
     }
     if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}${needsReview(pieces) ? copy.pending : ''}`).join('\n'))
     if (lesson.pauses.length > 0) out.push(`**${copy.paused}**`, ...lesson.pauses.map(({ kind, what, said, during = '', answer }) => `- ${copy[kind](what, kind === 'ask' ? during : said)}${answer ? `\n  - ${copy.taught(answer.title)}` : ''}`))
-    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, circuit, answer, why, astray, options }) => `- ${question}${circuit?'\n  - '+netlist(circuit):''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
+    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, circuit, answer, why, astray, options }) => `- ${question}${circuit?'\n  - '+inWords(circuit,locale==='zh'):''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
   }
   return `${out.join('\n\n')}\n`
 }

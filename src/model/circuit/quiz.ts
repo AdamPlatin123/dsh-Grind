@@ -3,18 +3,28 @@ import { num, resistive, units } from './plan.js'
 import type { Circuit, Part } from './plan.js'
 import { givenErrors, measured, solveDC } from './solve.js'
 
-// “地图中的城市”和 “current branch” 也会出现在别的课里。只把明确指图或接线的问法退回。
+// “地图中的城市”和 “current branch” 也会出现在别的课里。只把离了图就答不了的问法退回。
 const refers=/(?:^|[，。？！\s])图中|如(?:下|右|左|上|附|电路|接线)?图|(?:看|读|观察|根据|由|按|在|所示|上|下|右|左|电路|接线|附)图(?:中|可|所|示|判断|[，。？：\s]|$)|图(?:中|示)(?:电路|元件|开关|电阻|灯泡)|\b(?:circuit (?:shown|below|above|in the figure)|as shown(?:[.,?]|$| (?:above|below|in the (?:figure|diagram)))|in (?:this|the) (?:circuit diagram|figure|diagram|schematic)|see (?:fig\.?|the diagram))\b/i
-const connections=/接线(?:图|关系|正确|错误|方式)|(?:电路|回路|电源|电阻|支路|串联|并联|灯泡|电流表|电压表|开关\s*[SK])[\s\S]{0,85}(?:支路|电路图|灯泡|干路|分流|接在|接入|接法|短接|短路|串联|并联|开关|闭合|合上|断开|示数|亮度|[ΩΩ])|(?:闭合|合上|断开|打开|拨动|短接)\s*(?:开关|[SK]\d?\b)|(?:流过|通过)\s*(?:电阻|支路|灯泡|[RL]\d)|(?:支路|电流表|电压表|电桥).{0,18}(?:电流|电压|位置|读数|接到|如何连接|平衡)|(?:电阻|灯泡|[RL]\d).{0,30}(?:串联|并联|支路)|开关\s*[SK]?\d?\s*(?:的状态|是断开|是闭合|是否闭合)/
-const english=/\b(?:ammeter|voltmeter|bulbs?|resistors?|wheatstone|circuit)\b.{0,60}\b(?:connect\w*|reads?|reading|series|parallel|closed?|opens?|current|voltage|branch|balance\w*)\b|\b(?:open(?:ing)?|clos(?:e|ing)) (?:the )?switch\b|\b(?:switch [sk]\d? (?:is )?(?:closed?|opens?)|branch current|current (?:in|through) (?:the |a )?branch)\b/i
 const named=/(?<![a-zA-Z])[RLSKAVE]\d{1,2}(?![a-zA-Z0-9])/
 const asked=/电流|电压|功率|阻值|电阻|开关|读数|示数|支路|亮度|通路|两端|闭合|断开|[ΩΩ]|\b(?:current|voltage|power|resistance|read(?:s|ing)?|closed?|open|branch)\b/i
 const definition=/什么是|的(?:国际|基本|常用|法定)?单位|定义|单位是|指的是|哪种物理量|英文全称|\b(?:unit of|is defined as|definition of|what is an? (?:ammeter|voltmeter))\b/i
 const plainText=(q:string)=>q.replace(/[_{}$]/g,'')
+/** 这些元件题图画不出来，条件只能写在题干里。逼着附图，导师就永远交不上去。 */
+const beyond=/电容|电感|线圈|绕组|二极管|三极管|晶体管|MOS|场效应|运放|放大器|变压器|电(?:动)?机|交流|相量|逻辑门|触发器|capacitor|inductor|coil|diode|transistor|op[ -]?amp|amplifier|transformer|motor|\bAC\b/i
+const lettered=/(?:开关|灯泡|电流表|电压表|[Ss]witch|[Bb]ulb|[Aa]mmeter|[Vv]oltmeter)\s*[A-Z](?![a-zA-Z])|(?<![a-zA-Z])[SK]\s*(?:已|闭合|合上|断开|打开)/
+/** 题干自己把每个电阻多大、串还是并都说全了，不看图也能算。 */
+function saidInFull(q:string):boolean{
+  const text=plainText(q).replace(/\\Omega|欧姆?|ohms?/gi,'Ω').replace(/\\[,;! ]|\\(?:mathrm|text)/g,'')
+  if(!/串联|并联|\b(?:series|parallel)\b/i.test(text)||lettered.test(text)||/(?<![a-zA-Z])[LSKAV]\d/.test(text))return false
+  const names=[...new Set([...text.matchAll(/(?<![a-zA-Z])R\d{1,2}(?!\d)/g)].map(([r])=>r))]
+  return names.length>0&&names.every(r=>new RegExp(r+'(?!\\d)\\s*(?:=|是|为|[（(:：])?\\s*[\\d.]+\\s*[kKM]?Ω|[\\d.]+\\s*[kKM]?Ω\\s*(?:的\\s*)?(?:电阻\\s*)?'+r+'(?!\\d)').test(text))
+}
+/** 离了图就答不了的才算：说了「如图」，或者点名问某个标了号的元件。说得清的道理、条件写全的计算，附不附图由导师定。 */
 export function needsDiagram(q:string){
   if(refers.test(q))return true
-  if(definition.test(q))return false
-  return connections.test(q)||english.test(q)||(named.test(plainText(q))&&asked.test(q))
+  if(definition.test(q)||beyond.test(q))return false
+  const text=plainText(q)
+  return (named.test(text)||lettered.test(text))&&asked.test(q)&&!saidInFull(q)
 }
 
 function numeric(s:string){
@@ -62,7 +72,7 @@ function requested(d:Circuit,question:string,answer:string):Part|undefined{
 
 export function circuitProblems(q:{question:string;options:string[];answer:string;circuit?:Circuit|undefined}):string[]{
   const d=q.circuit
-  if(!d)return needsDiagram(q.question)?['Include the actual circuit on this question (circuit.parts, wires, nodes). Do not rely on a previous picture. For a non-circuit question without a diagram, supply the missing conditions in words.']:[]
+  if(!d)return needsDiagram(q.question)?['This question cannot be answered without seeing a figure. Attach its own circuit (circuit.parts, wires, nodes), not a previous picture, or reword it so that every condition is in the words and nothing points at a figure.']:[]
   const errors=givenErrors(d).map(r=>r[1])
   const visible=new Set([...d.parts.map(p=>p.id),...(d.nodes??[]).map(n=>n.name)])
   for(const k of referenced(q.question))if(!visible.has(k))errors.push(`${k} in the question is missing from circuit.parts / nodes`)
