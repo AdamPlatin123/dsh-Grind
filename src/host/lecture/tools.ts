@@ -32,6 +32,7 @@ import type { LectureView, Step } from '../../model/lecture/types.js'
 import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction } from './mend.js'
+import { mixedAsk } from './mix.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { measurements, motionless } from './physics.js'
@@ -226,7 +227,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           throw new Error('rejected: pending requests changed while preparing this answer. Nothing was shown. Check the current board and specify replyTo for the request you are answering.')
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
-        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps: mixedAsk(steps), lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         // 答完了：下一步起换回这门课原来的推理等级
         efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
