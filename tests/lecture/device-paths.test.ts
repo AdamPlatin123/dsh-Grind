@@ -10,6 +10,10 @@ import type { LectureView } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
 const blank=(topic:string):LectureView=>({lecture:{v:1,topic,locale:'zh',sessionId:'offline',createdAt:''},segments:[]})
 const cases:Record<string,string[]>={
+  inductionrun:['异步电机启动','异步电动机带载起动','三相异步电机为什么会失速','异步电机堵转','induction motor startup'],
+  commutator:['直流电机','有刷直流电机','直流电动机为什么要换向','换向器','brushed DC motor','DC motor brush commutation'],
+  pnfield:['PN 结耗尽区','PN结的内建电场','耗尽区哪一侧更宽','PN junction depletion field'],
+  doping:['硅掺杂','半导体的费米能级','施主和受主一样多会怎样','silicon doping','compensated silicon'],
   lithography:['光刻','晶圆刻蚀','光刻对不准会怎样','正胶和负胶哪块被洗掉','wafer etching','photolithography'],
   chipvia:['芯片上两根金属线相交就接通了吗','芯片互连','集成电路的过孔','on-chip vias'],
   wirelag:['片上互连延迟','芯片里的走线加倍，信号会慢几倍','金属线的 RC 延迟','on-chip wire delay'],
@@ -26,9 +30,9 @@ it('学生的问法能在实际导师提示里找到同一课，仍然最多给 
 it('课程语境可以帮助解读短问句，不能光靠课程名和近似词',()=>{
   for(const [question,context,key] of [
     ['为什么降频还报错？','数字电路的静态时序分析','clockslack'],['保持时间','D 触发器','clockslack'],
-    ['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
+    ['掺杂','半导体物理','doping'],['为什么转不起来','异步电机','inductionrun'],['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
   ] as const)expect(selectModels([question],[context])[0],question).toBe(key)
-  for(const topic of ['相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','说明书的步骤'])
+  for(const topic of ['相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
     expect(matches(topic).filter(x=>x in cases),topic).toEqual([])
   expect(selectModels(['这两件事有什么区别'],['芯片工艺'])).toEqual([])
 })

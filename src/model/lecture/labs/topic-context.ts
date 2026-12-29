@@ -1,5 +1,10 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:启动|起动|起动转矩|启动转矩|带载|失速|堵转|启动不了|转不起来|为什么转不起来|starting torque|stall|start.up|load step)$/i,/异步(?:电动|电)?机|感应电动机|induction motor/i,'inductionrun'],
+  [/^(?:有刷)?直流(?:电动机|电机|马达)(?:原理|怎么转|为什么会转|工作原理)?$/i,/直流/,'commutator'],
+  [/^(?:DC motor|commutator|电刷|换向器)$/i,/DC motor|commutator|直流电|换向器|有刷/i,'commutator'],
+  [/^(?:正向偏置|反向偏置|正偏|反偏|电场|内建电势|内建电场|载流子|耗尽宽度|为什么有内建电场|漂移和扩散)$/i,/PN\s*结|P-N 结|硅二极管|p[- ]?n junction/i,'pnfield'],
+  [/^(?:掺杂|多数载流子|少数载流子|费米能级|掺杂补偿|施主和受主|doping|fermi level|n 型和 p 型)$/i,/硅|集成电路|半导体|能带|电子器件|silicon|semiconductor/i,'doping'],
   [/^(?:套刻|刻蚀|显影|掩膜|掩模|曝光|lithography|etching|mask alignment)$/i,/光刻|晶圆|硅片|芯片工艺|集成电路|微纳加工|半导体工艺|photolithography|microfabrication|semiconductor fabrication/i,'lithography'],
   [/^(?:过孔|通孔|金属层|层间连接|互连|vias?|interconnects?)$/i,/集成电路|芯片|片上|版图|金属层|CMOS|VLSI|chip design|integrated circuit/i,'chipvia'],
   [/^(?:走线延迟|寄生电容|线长|延迟|为什么线越长越慢|wire delay)$/i,/芯片互连|片上互连|互连线|on.chip interconnect/i,'wirelag'],
