@@ -276,7 +276,7 @@ try {
   const lines = await page.eval(() => ({ shown: [...window.shownLines], heard: window.heardLines, voices: speechSynthesis.getVoices().length, waits: window.voiceWaits }))
   check('字幕：式子写成记号，没有露出 $ 和反斜杠', lines.shown.some((line) => line.startsWith('[式子]') && line.includes('先站在')) && !lines.shown.some((line) => /[$\\]|的平方|逗号/.test(line)), lines.shown.find((line) => line.startsWith('[式子]')))
   check('公式：上标比底下的字小', superscript.size < 0.8, superscript.size.toFixed(2))
-  check('配音：式子念成话', lines.heard.some((line) => line === '曲线是 y 等于 x 的平方减二 x 加 2，先站在 x 等于 3.5 这里。') && !lines.heard.some((line) => /[$\\^]/.test(line)), lines.heard.find((line) => line.includes('曲线是')) ?? `念了 ${lines.heard.length} 句，浏览器里有 ${lines.voices} 个声音，每句等了 ${lines.waits.join('、')} 毫秒`)
+  check('配音：式子念成话', lines.heard.some((line) => line === '曲线是 y 等于 x 的平方减二 x 加 二，先站在 x 等于 3.5 这里。') && !lines.heard.some((line) => /[$\\^]/.test(line)), lines.heard.find((line) => line.includes('曲线是')) ?? `念了 ${lines.heard.length} 句，浏览器里有 ${lines.voices} 个声音，每句等了 ${lines.waits.join('、')} 毫秒`)
   check('字幕：以前那样用汉字说的数，也换成数字', lines.shown.some((line) => line.includes('手里就有 42 了')) && lines.heard.some((line) => line.includes('四十二了')))
   await until(async () => (await state()).lessons[0].quiz, '小测已经出好', signal, 30_000)
   const guesses = await page.eval(async () => Object.assign({}, ...(await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(document.querySelector('[data-dt2-wb-session]').dataset.dt2WbSession)}`)).json()).view.segments.map((s) => s.guesses ?? {})))
