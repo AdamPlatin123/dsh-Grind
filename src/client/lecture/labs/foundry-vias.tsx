@@ -109,10 +109,11 @@ function Equivalent(v:SceneProps){
       <Guide x={z} u={z+36} y={y} v={on?y:y-16} width={3} color={on?rail:muted} dash={false}/>
       {[z,z+36].map(pt=><circle key={pt} cx={pt} cy={y} r={3.4} fill={paper} stroke={on?rail:muted} strokeWidth={2}/>)}
       <Tap control={top?'viaA':'viaB'} value={Number(!on)} at="keep" x={z+18} y={y-5} w={45} h={33} label={word('切换通路 ','Switch ')+s}/>
-      {on&&a.clash&&<path d={`M${z+9} ${y}l${top?8:-8} 0m${top?-6:6}-4l${top?6:-6} 4 ${top?-6:6} 4`} fill="none" stroke={warm} strokeWidth={2}/>}
+      {on&&a.clash&&<path d={`M${z+(top?15:21)} ${y-4}l${top?6:-6} 4 ${top?-6:6} 4`} fill="none" stroke={warm} strokeWidth={2}/>}
     </g>
   }
   const output=a.z?rail:muted
+  const level=a.logic==='Z'?'':a.logic==='X'?word('电平不确定','Logic unknown'):word('逻辑 ','Logic ')+a.logic
   return <g transform={c?'translate(12,246)':'translate(397,21)'}>
     {branch('A',a.a,true)}{branch('B',a.b,false)}
     <Tag x={x} y={Y-16} size={16} strong color={rail}>Y</Tag>
@@ -122,7 +123,8 @@ function Equivalent(v:SceneProps){
     <Guide x={x+55} u={w-18} y={Y} v={Y} color={output} dash={false} width={2}/>
     <Tag x={w-7} y={Y+6} color={output} size={17} strong>Z</Tag>
     <Label x={x/2-10} y={Y+5} width={x-10} text={'A '+fmt(p.vdd!)+' V · B 0 V'} size={16} tone={muted}/>
-    <Label x={c?w-67:w/2} y={c?Y+47:239} width={c?134:w-10} text={'Z · '+potential(a.out,zh)}
+    {level&&<Label x={c?w-67:w/2} y={c?Y+63:249} width={c?136:w-8} text={level} size={c?15:16} tone={output} id="logic"/>}
+    <Label x={c?w-67:w/2} y={c?Y+40:227} width={c?134:w-10} text={'Z · '+potential(a.out,zh)}
       size={c?19:22} tone={output} id="receiver" strong/>
     <Label x={c?w-67:w/2} y={c?Y-36:273} width={c?134:w-8} text={a.clash?'I = '+fmt(a.current,4)+' mA':word('无直流通路','No DC path')}
       size={c?17:18} tone={a.clash?warm:muted} id="contention" strong={a.clash}/>

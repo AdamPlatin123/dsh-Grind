@@ -6,6 +6,26 @@ import { Label, extent } from './step-paper.js'
 import { print,sheet } from './foundry-paper.js'
 
 const ns=(v:number)=>fmt(v,5)+' ns'
+
+// 同一题只改周期时，不要连数据沿也跟着平移。手动操作按滑块的固定窗口取坐标，
+// 讲解时保持时间一排放大，下面一排用相同数量级的整段刻度，容纳大多数相邻改动。
+function timeSpan(v:SceneProps,first:boolean){
+  const {p,rulers,trying,counterpart}=v
+  const lo=(key:string)=>rulers?.find(c=>c.key===key)?.min??p[key]!
+  const hi=(key:string)=>rulers?.find(c=>c.key===key)?.max??p[key]!
+  const lower=(q:typeof p)=>first?q.skew!:margins(q).deadline
+  const min=Math.min(0,lower(p),lower(counterpart??p),trying&&first?lo('skew'):0)
+  if(trying&&rulers?.length){
+    const limit=first?Math.max(hi('early'),hi('skew')+hi('hold')):
+      Math.max(hi('late'),hi('period')+hi('skew'),hi('period'))
+    return {min,max:niceTop(+limit.toPrecision(12))}
+  }
+  const end=Math.max(timingEnd(p),timingEnd(counterpart??p))
+  const scale=10**Math.floor(Math.log10(end))
+  const max=first?Math.max(earlyWindow(p),earlyWindow(counterpart??p)):
+    Math.max(2*scale,niceTop(end))
+  return {min,max}
+}
 function Path(v:SceneProps){
   const {w,word}=sheet(v),{p,t,compact:c}=v,wait=waitingForMark(useMark())
   const x=c?39:57,r=w-x,y=c?41:31
@@ -35,15 +55,13 @@ function Path(v:SceneProps){
 }
 
 function Window({v,first}:{v:SceneProps;first:boolean}){
-  const {w,word}=sheet(v),{zh,p,t,compact:c,counterpart}=v
+  const {w,word}=sheet(v),{p,t,compact:c}=v
   const a=margins(p),marker=useMark(),wait=waitingForMark(marker),guess=marker?.value
   const t0=first?a.first:a.next,bound=first?a.protect:a.deadline,dt=first?p.early!:p.late!
   const slack=first?a.hold:a.setup,key=first?'skew':'period'
   const start=c?(first?94:243):(first?75:197),l=c?63:94,r=w-(c?28:43)
   const ymin=start+13,ymax=start+(c?88:74),tickY=ymax+22
-  const region=(q:typeof p)=>first?earlyWindow(q):niceTop(1.4*timingEnd(q))
-  const from=(q:typeof p)=>Math.min(0,first?q.skew!:margins(q).deadline)
-  const min=Math.min(from(p),from(counterpart??p)),max=Math.max(region(p),region(counterpart??p))
+  const {min,max}=timeSpan(v,first)
   const scale=(r-l)/(max-min)
   const x=(u:number)=>l+scale*(u-min),read=(u:number)=>min+(u-l)/scale
   const req=first?p.hold!:p.setup!,color=first?blue:teal
@@ -89,7 +107,7 @@ function Window({v,first}:{v:SceneProps;first:boolean}){
         <Label x={x(value)} y={tickY} width={c?53:95} text={fmt(value,4)} size={15} tone={muted}/>
       </g>
     })}
-    <Tag x={l-25} y={tickY} size={15} color={muted}>ns</Tag>
+    <Tag x={l*.32} y={tickY} size={15} color={muted}>ns</Tag>
     {first&&guess!==undefined&&<g {...spot('guess',word('你标的位置 ','Your mark ')+ns(guess))}>
       <Guide x={x(guess)} u={x(guess)} y={ymin} v={ymax} color={warm} width={2.6}/>
       <path d={`M${x(guess)} ${ymax+2}l-7-10h14Z`} fill={warm}/>
@@ -99,7 +117,7 @@ function Window({v,first}:{v:SceneProps;first:boolean}){
 }
 
 export function ClockCheck(v:SceneProps){
-  const {w,h,word}=sheet(v),{p}=v
+  const {w,h,word}=sheet(v),{p}=v,wait=waitingForMark(useMark())
   if(p.early!>p.late!)return <g data-constraint="">
     <Label x={w/2} y={h/2-16} width={w-13} text={word('最早变化晚于最晚稳定','First change is later than final settling')} strong/>
     <Label x={w/2} y={h/2+19} width={w-12} text={word('先减小最早变化时间，或增大最晚稳定时间。','Move the first change earlier or settling later.')}/>
@@ -108,6 +126,6 @@ export function ClockCheck(v:SceneProps){
     <Path {...v}/>
     <Window v={v} first/>
     <Window v={v} first={false}/>
-    {v.compact&&<Label x={w/2} y={h-8} width={w-7} text={word('两行刻度不同，0 都是发射沿。','Different scales. Both start from launch at 0.')} size={16} tone={muted}/>}
+    {v.compact&&!wait&&<Label x={w/2} y={h-8} width={w-7} text={word('阴影是时钟要求，虚线是界限。','Shading marks the requirement. Dashes mark the limit.')} size={16} tone={muted}/>}
   </g>
 }

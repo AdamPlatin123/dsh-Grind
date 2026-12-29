@@ -52,10 +52,10 @@ export function WireLag(v:SceneProps){
   const mid=(F+Y)/2,guess=mark?.value
   const cross=t>=a.half*(1-1e-10)
   const curve=(end:number,factor:number)=>poly(128,z=>[x(end*z),y(wireAt(p,end*z,factor).value)])
-  const shortText=word('原长 ','Half ')+fmt(b.length)+' µm'
+  const shortText=word('半长线 ','Half ')+fmt(b.length)+' µm'
   const result=word('本线 ','Full ')+fmt(a.half,2)+' ps'
-  const detail=wait?word('虚线是原来那条线','Dashed curve · original wire'):
-    cross?(zh?'升到一半，用时是原来的 '+fmt(a.tau/b.tau,3)+' 倍':'Half-rise time · '+fmt(a.tau/b.tau,3)+'×'):
+  const detail=wait?word('虚线对应一半线长','Dashed curve · half the length'):
+    cross?(zh?'升到一半，用时是半长线的 '+fmt(a.tau/b.tau,3)+' 倍':'Half-rise time · '+fmt(a.tau/b.tau,3)+'×'):
       word('收端电压还没到一半','The far end is still below half')
   return <g data-foundry="wirelag">
     <Engrave uid={uid}/>

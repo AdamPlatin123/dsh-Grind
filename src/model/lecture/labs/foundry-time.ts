@@ -108,7 +108,7 @@ export const clockslack=lab({
   note:timingNote,
   assume:['同源上升沿寄存器。偏斜 s = 接收时刻 − 发射时刻，早晚数据都含 clk→Q。忽略抖动。负裕量表示不保证采对，0 为理想边界。',
     'Rising-edge registers, common clock. Skew s = capture minus launch. Both path delays include clk→Q. No jitter. Negative slack removes the guarantee. Zero meets the ideal limit.'],
-  caption:['同沿查保持，下一沿查建立。时间从发射沿起算。','Hold uses the same edge. Setup uses the next. Time from launch.'],
+  caption:['两排刻度不同，0 都是发射沿。负裕量表示无法保证。','Scales differ. Launch is at 0. Negative slack means no guarantee.'],
   math:[tex`S_h=t_{\rm early}-s-t_h`,tex`S_s=T+s-t_s-t_{\rm late}`],
   source:'MIT 6.004 · Computation Structures · Dynamic discipline and register timing · https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/pages/c5/c5s1/',
 })
