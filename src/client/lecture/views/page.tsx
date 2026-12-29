@@ -19,6 +19,7 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { ease, useProgress } from './progress.js'
 import { Lit, Mark } from './write.js'
+import { Line } from '../../ui/words.js'
 
 /** 再宽，字就比板书还大了。 */
 const WIDEST = 640
@@ -64,7 +65,7 @@ const areaOn = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }):
 /** 图里标的那一块，旁边写几个字。上面放不下就写在下面。 */
 function Beside({ mark, text, box, wide, player }: { readonly mark: { readonly beat: number }; readonly text: string; readonly box: Spot; readonly wide: number; readonly player: LecturePlayer }): ReactNode {
   if (useProgress(player, mark.beat) === 0) return null
-  return <span className="dt2-wb-page-note" style={{ left: Math.min(box.x, wide * 0.6), top: box.y > 30 ? box.y - 30 : box.y + box.h + 7, maxWidth: wide - Math.min(box.x, wide * 0.6) - 8 }}>{text}</span>
+  return <span className="dt2-wb-page-note" style={{ left: Math.min(box.x, wide * 0.6), top: box.y > 30 ? box.y - 30 : box.y + box.h + 7, maxWidth: wide - Math.min(box.x, wide * 0.6) - 8 }}><Line text={text} /></span>
 }
 
 /** `look`：学习者点了某个圈，要翻回那一处看看。 */

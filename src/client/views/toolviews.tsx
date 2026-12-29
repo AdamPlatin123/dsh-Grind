@@ -23,7 +23,7 @@ import { BlueprintCardBody, blueprintCountsText } from './blueprint-card.js'
 import { useBlueprintRowActive } from './blueprint-row.js'
 import { VERDICT_STATUS } from './concept-card.js'
 import { QuestionCardBody, useQuestionRowActive } from './question-row.js'
-import { RichText } from './rich-text.js'
+import { Words } from '../ui/words.js'
 import {
   extractJudgeConceptIds,
   isProbeKind,
@@ -146,7 +146,7 @@ export function TutorJudgeToolView(props: PropsRuntime<'tool.call.toolview'>): R
       {conceptLabels && conceptLabels.length > 0 && (
         <div className="dt2-muted">{conceptLabels.join(' · ')}</div>
       )}
-      {reason && <div className="dt2-muted"><RichText text={reason} /></div>}
+      {reason && <div className="dt2-muted"><Words text={reason} /></div>}
       {judgedProbe?.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
       {verdict === 'claimed' && <p className="dt2-muted">{copy.judgeDowngraded}</p>}
       {choiceDowngraded && <p className="dt2-muted">{copy.choiceDowngraded}</p>}

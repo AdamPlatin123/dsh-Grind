@@ -6,6 +6,7 @@ import { Cover } from '../../ui/cover.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { STYLES } from '../styles.js'
 import { useText } from '../text.js'
+import { Line } from '../../ui/words.js'
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined
@@ -33,7 +34,7 @@ export function ToolCard(props: PropsRuntime<'tool.call.toolview'> & { readonly 
     <div className="dt2-wb-toolcard" data-dt2-wb-toolcard={result?.ok === true ? 'ok' : phase === 'result' ? 'rejected' : 'busy'}>
       <style>{STYLES}</style>
       {result?.ok === true ? <Cover title={String(result.title ?? '')} /> : <TutorFace mood={phase === 'result' ? 'calm' : 'think'} size={24} />}
-      <span>{label}</span>
+      <span><Line text={label} /></span>
       {result?.ok === true && <button type="button" className="dt2-btn" onClick={props.onOpen}>{copy.openBoard}</button>}
     </div>
   )

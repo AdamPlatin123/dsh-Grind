@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons.js'
 import { EvidenceItem } from './concept-card.js'
 import { Fact, LessonWhy } from './lesson-why.js'
 import type { MapLink } from './map-link.js'
-import { InlineRichText } from './rich-text.js'
+import { Line } from '../ui/words.js'
 import type { RouteLesson } from './route-why.js'
 import { activeEdges } from './route-why.js'
 
@@ -111,14 +111,14 @@ function ConceptFacts({ concept, concepts, edges, lessons, link, close, keepFocu
       onClick={() => { keepFocus(); link.select({ kind: 'concept', id: c.id }) }}
     >
       <StatusGlyph status={c.status} />
-      <span>{c.label}</span>
+      <span><Line text={c.label} /></span>
     </button>
   ))
 
   return (
     <>
       <div className="dt2-panel-head">
-        <strong className="dt2-panel-name">{concept.label}</strong>
+        <strong className="dt2-panel-name"><Line text={concept.label} /></strong>
         <span className={`dt2-badge dt2-status-${concept.status}`}>{statusLabel(copy, concept.status)}</span>
         {close}
       </div>
@@ -143,7 +143,7 @@ function ConceptFacts({ concept, concepts, edges, lessons, link, close, keepFocu
                       data-dt2-panel-lesson={lesson.id}
                       onClick={() => { link.select({ kind: 'lesson', id: lesson.id }); link.jumpTo('lesson') }}
                     >
-                      <span><span className="dt2-mono">{lesson.code}</span> <InlineRichText text={lesson.title} /></span>
+                      <span><span className="dt2-mono">{lesson.code}</span> <Line text={lesson.title} /></span>
                     </button>
                   ))}
                 </div>
@@ -193,7 +193,7 @@ function LessonFacts({ lesson, concepts, edges, lessons, link, close, keepFocus 
       </div>
       <div className="dt2-panel-body">
         <p className="dt2-panel-title" aria-live="polite" aria-atomic="true">
-          <span className="dt2-mono">{lesson.code}</span> <InlineRichText text={lesson.title} />
+          <span className="dt2-mono">{lesson.code}</span> <Line text={lesson.title} />
         </p>
         <LessonWhy lesson={lesson} lessons={route} concepts={concepts} edges={edges} />
       </div>

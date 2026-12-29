@@ -13,7 +13,7 @@ import type { Edge, Evidence, Verdict } from '../../model/schema.js'
 import type { Copy } from '../text.js'
 import { blockedNoteLabel, fieldLabel, kindLabel, statusLabel, useText, verdictLabel } from '../text.js'
 import { StatusGlyph } from '../board/graph-view.js'
-import { RichText } from './rich-text.js'
+import { Line, Words } from '../ui/words.js'
 
 export interface ConceptCardProps {
   readonly concept: ConceptView
@@ -37,7 +37,7 @@ export function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly cop
       </div>
       <div className="dt2-line" data-dt2-evidence-question="">
         <span className="dt2-key">{fieldLabel(copy, copy.questionLabel)}</span>
-        <RichText text={ev.question} />
+        <Words text={ev.question} />
       </div>
       <p className="dt2-line dt2-key">{fieldLabel(copy, copy.yourAnswerLabel)}</p>
       <p className="dt2-quote dt2-answer" data-dt2-evidence-answer="">{ev.answer.text}</p>
@@ -49,13 +49,13 @@ export function EvidenceItem({ ev, copy }: { readonly ev: Evidence; readonly cop
       {ev.reason ? (
         <div className="dt2-line">
           <span className="dt2-key">{fieldLabel(copy, copy.reasonLabel)}</span>
-          <RichText text={ev.reason} />
+          <Words text={ev.reason} />
         </div>
       ) : null}
       {ev.misconception ? (
         <div className="dt2-line" data-dt2-misconception="">
           <span className="dt2-key">{fieldLabel(copy, copy.misconceptionLabel)}</span>
-          <RichText text={ev.misconception} />
+          <Words text={ev.misconception} />
         </div>
       ) : null}
       {ev.selfReport && (
@@ -79,7 +79,7 @@ export function ConceptCard({ concept, edges, labelById }: ConceptCardProps): Re
     <>
       <span className="dt2-card-head">
         <StatusGlyph status={concept.status} />
-        <strong className="dt2-concept-name" title={statusLabel(copy, concept.status)}>{concept.label}</strong>
+        <strong className="dt2-concept-name" title={statusLabel(copy, concept.status)}><Line text={concept.label} /></strong>
       </span>
       {concept.summary ? <span className="dt2-line dt2-muted">{concept.summary}</span> : null}
       {blockedBy.length > 0 && (

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { layoutPlot, slopeAt } from '../../../model/lecture/layout.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 import type { AreaAction } from '../../../model/lecture/types.js'
@@ -35,7 +36,7 @@ function Curve({ points, tone, label, beat, player, plot }: { readonly points: r
   return (
     <g className={`dt2-tone-${tone}`}>
       <path className="dt2-wb-curve dt2-wb-curve-more" data-curve={plainMath(label)} d={pathOf(points, p)} />
-      {name && p === 1 && <text className="dt2-wb-vec-label" {...named(`c${beat}`, spots.quote(plainMath(label)))} x={name.x} y={name.y} textAnchor={name.anchor}>{plainMath(label)}</text>}
+      {name && p === 1 && <text className="dt2-wb-vec-label" {...named(`c${beat}`, spots.quote(plainMath(label)))} x={name.x} y={name.y} textAnchor={name.anchor}><Label text={plainMath(label)} /></text>}
     </g>
   )
 }
@@ -61,7 +62,7 @@ function Area({ area, player, plot }: { readonly area: At<AreaAction>; readonly 
   return (
     <g>
       <path className="dt2-wb-area" {...name} data-spot-kind="weak" d={`M${plot.toX(from)} ${floor}L${tops.join('L')}L${plot.toX(edge)} ${floor}Z`} />
-      {label && p === 1 && <text className="dt2-wb-area-label" {...name} x={plot.toX(middle)} y={labelY}>{plainMath(label)}</text>}
+      {label && p === 1 && <text className="dt2-wb-area-label" {...name} x={plot.toX(middle)} y={labelY}><Label text={plainMath(label)} /></text>}
     </g>
   )
 }
@@ -111,14 +112,14 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
         {plot.xTicks.map((tick) => (
           <g key={`x${tick}`}><path className={tick === 0 ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${plot.toX(tick)} ${frame.top}V${frame.bottom}`} /><text className="dt2-wb-tick" {...named(`t${tick}`, copy.spots.tick(true, String(tick)), 'weak')} x={plot.toX(tick)} y={frame.bottom + 18} textAnchor="middle">{tick}</text></g>
         ))}
-        {action.yLabel && <text className="dt2-wb-axis-name" {...named('yname', copy.spots.quote(plainMath(action.yLabel)), 'weak')} x={6} y={16}>{plainMath(action.yLabel)}</text>}
-        {action.xLabel && <text className="dt2-wb-axis-name" {...named('xname', copy.spots.quote(plainMath(action.xLabel)), 'weak')} x={frame.right} y={plot.height - 8} textAnchor="end">{plainMath(action.xLabel)}</text>}
+        {action.yLabel && <text className="dt2-wb-axis-name" {...named('yname', copy.spots.quote(plainMath(action.yLabel)), 'weak')} x={6} y={16}><Label text={plainMath(action.yLabel)} /></text>}
+        {action.xLabel && <text className="dt2-wb-axis-name" {...named('xname', copy.spots.quote(plainMath(action.xLabel)), 'weak')} x={frame.right} y={plot.height - 8} textAnchor="end"><Label text={plainMath(action.xLabel)} /></text>}
         {areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} />)}
         {curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={curve.label ?? curve.fn} beat={beat} player={player} plot={plot} /> })}
         {turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
         <path className="dt2-wb-curve" data-curve={curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />
         {turn.waiting && <DrawLayer plot={plot} action={action} svg={svg} draft={draft} live={turn.live && trying} onChange={setDraft} />}
-        {action.label && title && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}>{plainMath(action.label)}</text>}
+        {action.label && title && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}><Label text={plainMath(action.label)} /></text>}
         {tracks.map((track, i) => <PlotDot key={track.name} track={track} stops={stops} spot={spots[i]!} held={held[track.name]} onHold={(at) => setMine((now) => ({ ...now, [track.name]: { ...at, key: track.moves.length } }))} action={action} plot={plot} player={player} svg={svg} drawn={drawn} />)}
       </svg>
       <TurnBar invite={action.guess} turn={turn} trying={trying} ready={draft.every((y) => y !== null)} touched={draft.some((y, i) => i > 0 && y !== null)} onStart={start} onReset={() => setDraft(blank)} onReveal={() => turn.decide(draft.map((y) => y ?? 0))} />

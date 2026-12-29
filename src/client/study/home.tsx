@@ -25,6 +25,7 @@ import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, star
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
+import { Line } from '../ui/words.js'
 
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock', paper: 'file' } as const
 
@@ -129,7 +130,7 @@ function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: 
     <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
       <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
         <Cover title={nameOf(topic)} />
-        <span className="dt2-resume-name">{topic.title}</span>
+        <span className="dt2-resume-name"><Line text={topic.title} /></span>
         <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
       </button>
       <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>

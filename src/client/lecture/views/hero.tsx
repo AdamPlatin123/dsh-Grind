@@ -15,6 +15,7 @@ import type { CheckSide } from './pauses.js'
 import { RetellOffer } from './retell.js'
 import type { RetellSide } from './retell-state.js'
 import { LessonNote } from './sheet.js'
+import { Line } from '../../ui/words.js'
 
 const INKS = ['accent', 'coral', 'amber', 'teal']
 /** 一圈马克笔短线，讲完时划一次。 */
@@ -83,7 +84,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
       <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
       {tell && retell && <RetellOffer side={retell} main={retell.last === undefined} />}
       <div className="dt2-row">
-        {onReview && <button type="button" className={tell && retell && !retell.last ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} data-dt2-wb-act="review" onClick={onReview}>{end?.main ?? copy.toReview}</button>}
+        {onReview && <button type="button" className={tell && retell && !retell.last ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} data-dt2-wb-act="review" onClick={onReview}><Line text={end?.main ?? copy.toReview} /></button>}
         {onReplay && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="replay" onClick={onReplay}><Icon name="refresh" size={16} />{copy.replay}</button>}
         {onHome && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-lg" onClick={onHome}>{end?.home ?? copy.toHome}</button>}
       </div>

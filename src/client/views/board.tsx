@@ -25,6 +25,7 @@ import { MapSection } from './map-section.js'
 import type { Modules } from './outline-ops.js'
 import { OutlineSection } from './outline.js'
 import { Steps } from './steps.js'
+import { Line } from '../ui/words.js'
 
 export interface BoardViewProps {
   readonly sessionId?: string | undefined
@@ -100,7 +101,7 @@ export function BoardView(props: BoardViewProps): ReactNode {
   return (
     <div className="dt2-board" data-dt2-board={variant} data-dt2-session={sessionId}>
       <div className="dt2-page">
-        {variant === 'mirror' && view && <h1 className="dt2-title">{view.goal.text}</h1>}
+        {variant === 'mirror' && view && <h1 className="dt2-title"><Line text={view.goal.text} /></h1>}
         {view && (
           <div className="dt2-top">
             <Steps phase={view.phase} />

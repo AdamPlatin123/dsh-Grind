@@ -156,8 +156,8 @@ export declare const JUDGE_VERDICTS: readonly ["solid", "partial", "gap", "misco
 export declare const VerdictSchema: z.ZodEnum<{
     gap: "gap";
     skipped: "skipped";
-    solid: "solid";
     partial: "partial";
+    solid: "solid";
     misconception: "misconception";
     claimed: "claimed";
 }>;
@@ -179,8 +179,8 @@ export declare const JudgmentSchema: z.ZodObject<{
     verdict: z.ZodEnum<{
         gap: "gap";
         skipped: "skipped";
-        solid: "solid";
         partial: "partial";
+        solid: "solid";
         misconception: "misconception";
         claimed: "claimed";
     }>;
@@ -226,8 +226,8 @@ export declare const ProbeSchema: z.ZodObject<{
         verdict: z.ZodEnum<{
             gap: "gap";
             skipped: "skipped";
-            solid: "solid";
             partial: "partial";
+            solid: "solid";
             misconception: "misconception";
             claimed: "claimed";
         }>;

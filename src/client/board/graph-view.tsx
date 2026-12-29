@@ -11,6 +11,7 @@ import { useId } from 'react'
 import type { ConceptStatus } from '../../model/derive.js'
 import { fill, useText } from '../text.js'
 import type { GraphNodeInput, LayoutResult, PlacedNode } from './layout.js'
+import { Line } from '../ui/words.js'
 
 /** 选中后的角色：目标、它的前置链、其余变淡。没有选中时没有角色。 */
 export type NodeRole = 'target' | 'prereq' | 'dim'
@@ -88,7 +89,7 @@ export function GraphView({ result, nodes, onPick }: {
         onClick={() => onPick(id)}
       >
         <StatusGlyph status={node.status} />
-        <span className="dt2-node-label">{node.label}</span>
+        <span className="dt2-node-label"><Line text={node.label} /></span>
       </button>
     )
   }

@@ -1,4 +1,5 @@
 /** 函数图上曲线的名字写在哪：不压着线，也不压着点。点的标签再躲开它们。 */
+import { piecesOf, SMALL } from '../../../model/lecture/labels.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 
 export interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
@@ -7,7 +8,7 @@ export interface Name { readonly x: number; readonly y: number; readonly anchor:
 
 /** 一行字占多大地方。只是估的，宽一点没关系。 */
 export function areaOf(x: number, y: number, anchor: Anchor, text: string): Area {
-  const width = Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 14 : 7.6), 0)
+  const width = piecesOf(text).reduce((all, piece) => all + Array.from(piece.text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 14 : 7.6), 0) * (piece.shift === 0 ? 1 : SMALL), 0)
   const left = x - (anchor === 'end' ? width : anchor === 'middle' ? width / 2 : 0)
   return { left, right: left + width, top: y - 13, bottom: y + 5 }
 }

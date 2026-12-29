@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { BLOCK_R, boundsOf, centreOf, corners, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
@@ -63,8 +64,8 @@ function Written({ part, at, className }: { readonly part: ScenePart; readonly a
   const top = at.y - h / 2
   return (
     <>
-      {text.map((line, i) => <text key={`t${i}`} className={className} x={at.x} y={top + 15 + i * 20}>{line}</text>)}
-      {note.map((line, i) => <text key={`n${i}`} className="dt2-wb-scene-note" x={at.x} y={top + text.length * 20 + 13 + i * 17}>{line}</text>)}
+      {text.map((line, i) => <text key={`t${i}`} className={className} x={at.x} y={top + 15 + i * 20}><Label text={line} /></text>)}
+      {note.map((line, i) => <text key={`n${i}`} className="dt2-wb-scene-note" x={at.x} y={top + text.length * 20 + 13 + i * 17}><Label text={line} /></text>)}
     </>
   )
 }
@@ -132,7 +133,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
             const [from, to] = [a, b].map((end) => toPx(turned(end, about, (360 / (part.around ?? 1)) * i))) as [Vec, Vec]
             return <path key={i} {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)})` : undefined} />
           })}
-          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}>{said.text}</text></g>}
+          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}><Label text={said.text} /></text></g>}
         </g>
       )
     }
@@ -143,7 +144,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
       const way = (leaving ? before : now).places.get(part.id)?.hands[0] ?? -45
       const beside = reach(c, way, part.of ? 13 : 16)
       // 立体自己的顶点不点出来，两条棱碰头就看得见；后来取的点才要一个点
-      return <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-dot" {...spot(`p${part.id}`, quote ?? '')}>{!part.of && <circle cx={c.x} cy={c.y} r={3.6} />}{said.text && <text className="dt2-wb-scene-aside" x={beside.x} y={beside.y + 5}>{said.text}</text>}</g>
+      return <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-dot" {...spot(`p${part.id}`, quote ?? '')}>{!part.of && <circle cx={c.x} cy={c.y} r={3.6} />}{said.text && <text className="dt2-wb-scene-aside" x={beside.x} y={beside.y + 5}><Label text={said.text} /></text>}</g>
     }
     if (part.is === 'shape') {
       const r = mix(was?.r ?? part.r ?? 10, part.r ?? 10, p)

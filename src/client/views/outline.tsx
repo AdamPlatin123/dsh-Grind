@@ -30,7 +30,7 @@ import type { Modules } from './outline-ops.js'
 import { issueText, opRowId, warningTexts } from './outline-ops.js'
 import { ConfirmPanel, ReplanPanel, VersionHistory } from './outline-panels.js'
 import { OutlineTable } from './outline-table.js'
-import { InlineRichText } from './rich-text.js'
+import { Line } from '../ui/words.js'
 
 /** 大纲区的界面状态。测试和预览可以用 `initialUi` 直接给出初始状态（例如编辑中、带着试算结果）。 */
 export interface OutlineUi {
@@ -248,7 +248,7 @@ export function OutlineSection({ sessionId, view, link, renderMap, tutorRunning 
       {notes.length > 0 && (
         <div className="dt2-ol-warnings" data-dt2-warnings={notes.length}>
           <p className="dt2-line"><strong>{copy.warningsTitle}</strong> <span className="dt2-muted">{copy.warningsHint}</span></p>
-          <ul>{notes.map((text, i) => <li key={i}><InlineRichText text={text} /></li>)}</ul>
+          <ul>{notes.map((text, i) => <li key={i}><Line text={text} /></li>)}</ul>
         </div>
       )}
       <div className="dt2-ol-frame">

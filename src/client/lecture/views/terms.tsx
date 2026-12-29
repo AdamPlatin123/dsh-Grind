@@ -29,7 +29,7 @@ export function TermCard({ item, player }: CardProps<'term'>): ReactNode {
     <figure ref={root} className="dt2-wb-term" aria-label={word}>
       {rings}
       <figcaption>
-        <b data-m="word" {...spot('tw', spots.quote(word))} style={wipe(at(0, 0.25))}>{word}</b>
+        <b data-m="word" {...spot('tw', spots.quote(word))} style={wipe(at(0, 0.25))}><Line text={word} /></b>
         {en && <i lang="en" data-m="en" {...spot('te', spots.quote(en))} style={wipe(at(0.2, 0.42))}>{en}</i>}
         {beside('word', 'en')}
       </figcaption>

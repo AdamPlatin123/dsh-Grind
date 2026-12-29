@@ -73,7 +73,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
           {lesson.kind === 'lesson' && !lesson.taught
             ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="hear-rest" onClick={() => showTab('board')}>{copy.hearRest}</button>
             : next && next.id !== lesson.id
-            ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}>{copy.nextLesson(next.title)}<Icon name="forward" /></button>
+            ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
             : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={showRoute}>{copy.toRoute}</button>}
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={() => { void requestQuiz(lesson.id) }}>{copy.retake}</button>
         </div>

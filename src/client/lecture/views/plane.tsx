@@ -6,6 +6,9 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
+import { piecesOf } from '../../../model/lecture/labels.js'
+import { Label } from '../../ui/label.js'
+import { Line } from '../../ui/words.js'
 import { det, gridLines, IDENTITY, apply, layoutPlane, num, passedOver, resolve, startOf, step, tailOf, tipOf, turnOf } from '../../../model/lecture/plane.js'
 import type { Arrow, Mat, PlaneLayout, PlaneState, Vec } from '../../../model/lecture/plane.js'
 import { tex } from '../../ui/tex.js'
@@ -49,7 +52,7 @@ function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
     const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
     const hidden = same.at(-1) !== arrow
     const others = hidden ? '' : same.slice(0, -1).map(one => `${plainMath(one.label ?? one.name)}：`).join('')
-    const text = others + (label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`)
+    const text = others + (piecesOf(label).some((piece) => piece.shift === 0 && piece.text.includes('(')) ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`)
     if (!point || hidden) return { label, text, hidden }
     const { x, y } = points[i]!
     const half = areaOf(0, 0, 'start', text).right / 2
@@ -98,13 +101,13 @@ function ArrowView({ arrow, arrows, layout, caption, tone, show, onGrab, onKey }
     <g className={`dt2-tone-${tone}`} data-vector={arrow.name}>
       {length > 1 && !point && <><path className="dt2-wb-vec" {...spot(`v${arrow.name}`, name, 'line')} d={line} /><path className="dt2-wb-vec-head" d={head} /></>}
       {(point || length <= 1) && show > 0 && <circle className="dt2-wb-vec-head" {...spot(`v${arrow.name}`, name)} cx={b.x} cy={b.y} r={5.5 * show} />}
-      {show === 1 && !hidden && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={place?.x ?? x} y={place?.y ?? Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={place ? 'middle' : anchor}>{text}</text>}
+      {show === 1 && !hidden && <text className="dt2-wb-vec-label" {...spot(`v${arrow.name}`, name)} x={place?.x ?? x} y={place?.y ?? Math.min(layout.height - 8, Math.max(14, at.y + 5))} textAnchor={place ? 'middle' : anchor}><Label text={text} /></text>}
       {onGrab && <circle className="dt2-wb-grab" cx={b.x} cy={b.y} r={15} tabIndex={0} role="slider" aria-label={label} aria-valuenow={arrow.x} aria-valuetext={`${num(arrow.x)}, ${num(arrow.y)}`} onPointerDown={onGrab} onKeyDown={onKey} />}
     </g>
   )
 }
 
-const nameOf = (arrows: readonly Arrow[], name: string): string => plainMath(arrows.find((arrow) => arrow.name === name)?.label ?? name).replace(/\s*\(.*$/, '')
+const nameOf = (arrows: readonly Arrow[], name: string): string => plainMath(arrows.find((arrow) => arrow.name === name)?.label ?? name).replace(/\s*(?<![_^])\(.*$/, '')
 /** 系数被自己调过以后：坐标重新算，名字也得跟着写成新的倍数。 */
 function retuned(arrows: readonly Arrow[], arrow: Arrow, by: readonly number[]): Pick<Arrow, 'combo' | 'label'> {
   const combo = arrow.combo!.map((term, i) => ({ ...term, by: by[i] ?? term.by }))
@@ -200,7 +203,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
         </svg>
         {transform?.action.type === 'transform' && (
           <div className="dt2-wb-badge" {...spot('matrix', copy.spots.quote(`$${matrixTex(transform.action.matrix as unknown as Mat)}$`))}>
-            {transform.action.label && <span>{plainMath(transform.action.label)}</span>}
+            {transform.action.label && <span><Line text={transform.action.label} /></span>}
             <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(matrixTex(transform.action.matrix as unknown as Mat)) }} />
           </div>
         )}

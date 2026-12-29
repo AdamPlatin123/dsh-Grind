@@ -19,6 +19,7 @@ import type { Entry, Round } from './recall-state.js'
 import { goHome, openTopic } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { useStudyText } from './text.js'
+import { Line } from '../ui/words.js'
 
 type Openable = (sessionId: string) => boolean
 /** 今天到那一天还有几天。 */
@@ -115,7 +116,7 @@ export function RecallPage({ openable }: { readonly openable: Openable }): React
               <QuestionCard
                 item={itemOf(entry)} at={at} total={deck.length} busy={busy} failed={failed}
                 onPick={(choice) => { void answerRecall(choice) }} onNext={nextRecall}
-                from={<span className="dt2-recall-from"><Cover title={card.topic} /><span>{entry.again ? copy.recallAgain : `${card.topic} · ${card.lesson}`}</span></span>}
+                from={<span className="dt2-recall-from"><Cover title={card.topic} /><span><Line text={entry.again ? copy.recallAgain : `${card.topic} · ${card.lesson}`} /></span></span>}
                 after={(
                   <p className="dt2-recall-due">
                     {!entry.again && due !== undefined && <span>{due === null ? copy.recallOver : copy.recallDue(daysTo(view?.today ?? due, due))}</span>}

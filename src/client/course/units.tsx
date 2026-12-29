@@ -48,7 +48,7 @@ export function Actions({ lesson, main, only }: { readonly lesson: LessonView; r
   const { busy } = useCourse()
   const { kind, started, taught, done, quiz } = lesson
   const button = (label: string, tab: 'board' | 'quiz', first: boolean): ReactNode => (
-    <button type="button" className={first && main ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-open={`${lesson.id}:${tab}`} disabled={busy} onClick={() => { void openLesson(lesson, tab) }}>{only && first ? copy.goOn(label, only) : label}</button>
+    <button type="button" className={first && main ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-open={`${lesson.id}:${tab}`} disabled={busy} onClick={() => { void openLesson(lesson, tab) }}>{only && first ? <Line text={copy.goOn(label, only)} /> : label}</button>
   )
   if (kind === 'test') return button(done ? copy.seeQuiz : started ? copy.go : copy.startTest, 'quiz', true)
   if (!started) return button(copy.start, 'board', true)
@@ -138,7 +138,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
     <article key={lesson.id} className="dt2-lesson" data-dt2-detail={lesson.id} data-state={stateOf(lesson)}>
       <header>
         {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /><DepthTag depth={lesson.depth} /></h3>}
-        <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · {lessonState(copy, lesson, locale)}</>}</p>
+        <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · <Line text={lessonState(copy, lesson, locale)} /></>}</p>
         {!named && lesson.ask && <p className="dt2-lesson-ask"><Line text={lesson.ask} /></p>}
       </header>
       <FromBook lesson={lesson} books={books} />
@@ -183,7 +183,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
               <>
                 <header className="dt2-unit-head">
                   <b aria-hidden="true">{u + 1}</b>
-                  <div><p>{copy.unit(u + 1)}</p><h2>{name}</h2></div>
+                  <div><p>{copy.unit(u + 1)}</p><h2><Line text={name} /></h2></div>
                   <div className="dt2-unit-side"><small>{facts(unit)}</small><MoreButton unit={name} /></div>
                 </header>
                 <MoreHere unit={name} added={grown} />

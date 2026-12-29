@@ -2,10 +2,11 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { LINE_H, NOTE_H, THING_H, curveAt, findRoute, layoutDiagram, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { LINE_H, NOTE_H, THING_H, curveAt, findRoute, layoutDiagram, textWidth, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
 import { lightAngle } from '../../../model/lecture/things.js'
 import type { Thing } from '../../../model/lecture/things.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import type { DiagramLayout, NodeBox } from '../../../model/lecture/layout.js'
 import type { SendAction, SetAction } from '../../../model/lecture/types.js'
 import { ThingArt } from '../../ui/things.js'
@@ -24,13 +25,13 @@ function Token({ send, layout, player }: { readonly send: At<SendAction>; readon
   const p = useProgress(player, send.beat)
   const route = findRoute(layout, send.action.from, send.action.to)
   if (!route || p === 0) return null
-  const width = Array.from(send.action.label).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 13 : 7.6), 18)
+  const width = textWidth(send.action.label, 12.8) + 18
   const [start, end] = tokenSpan(layout, route, send.action.from, send.action.to, width)
   const at = curveAt(route, start + (end - start) * ease(clamp01(p * 1.1)))
   return (
     <g className="dt2-wb-token" transform={`translate(${at.x} ${at.y})`}>
       <rect x={-width / 2} y={-13} width={width} height={26} rx={13} />
-      <text y={4.5}>{send.action.label}</text>
+      <text y={4.5}><Label text={send.action.label} /></text>
     </g>
   )
 }
@@ -57,8 +58,8 @@ function NodeView({ thing, light, node, index, show, sets, arriving, player }: {
       <path className="dt2-wb-node" d={outline} />
       {glow > 0 && <path className="dt2-wb-node-glow" d={outline} opacity={glow} />}
       {thing && <ThingArt thing={thing} x={node.w / 2} y={11} light={light} />}
-      {node.labelLines.map((line, i) => <text key={i} className="dt2-wb-node-label" x={node.w / 2} y={labelTop + i * LINE_H}>{line}</text>)}
-      {lines.map((line, i) => <text key={i} className="dt2-wb-node-value" x={node.w / 2} y={valueTop + i * LINE_H} opacity={fade}>{line}</text>)}
+      {node.labelLines.map((line, i) => <text key={i} className="dt2-wb-node-label" x={node.w / 2} y={labelTop + i * LINE_H}><Label text={line} /></text>)}
+      {lines.map((line, i) => <text key={i} className="dt2-wb-node-value" x={node.w / 2} y={valueTop + i * LINE_H} opacity={fade}><Label text={line} /></text>)}
     </g>
   )
 }
@@ -103,7 +104,7 @@ export function DiagramCard({ item: raw, player, width, active }: {
           return (
             <g key={`${edge.from}>${edge.to}`}>
               <path className="dt2-wb-edge" {...spot(`e${i}`, name, 'line')} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${domId(item.at)})` : undefined} />
-              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}>{line}</text>)}
+              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}><Label text={line} /></text>)}
             </g>
           )
         })}

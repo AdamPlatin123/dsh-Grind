@@ -2,6 +2,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { dropAt, freeRange, plotNumber, slopeAt, tidyStep } from '../../../model/lecture/layout.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 import type { PlotAction, PointAction } from '../../../model/lecture/types.js'
@@ -147,7 +148,7 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
         {/* 离开线的点，横着也引一条到纵轴，才读得出多高 */}
         <path className="dt2-wb-drop" d={`M${dot.x} ${dot.y}V${frame.bottom}${free ? `M${dot.x} ${dot.y}H${frame.left}` : ''}`} fill="none" />
         <circle className="dt2-wb-dot" {...named(key, copy.spots.point(caption))} cx={dot.x} cy={dot.y} r={6.5} />
-        <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}>{caption}</text>
+        <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}><Label text={caption} /></text>
         {live && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuemin={free ? freeRange(action, plot).y[0] : action.xMin} aria-valuemax={free ? plot.yMax : action.xMax} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
       </g>
     </>

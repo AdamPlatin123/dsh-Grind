@@ -105,7 +105,7 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
       <div className="dt2-grill-main">
         <div className="dt2-grill-say">
           <TutorFace size={34} />
-          <div><p>{batch.own ? copy.tutorAsks : copy.setupTitle[kind]}</p><p className="dt2-muted">{copy.setupTopic(topic)}</p></div>
+          <div><p>{batch.own ? copy.tutorAsks : copy.setupTitle[kind]}</p><p className="dt2-muted"><Line text={copy.setupTopic(topic)} /></p></div>
         </div>
         <Question key={`${batch.id}:${at}:${givenFor(state, batch).length}`} batch={batch} at={at} />
       </div>

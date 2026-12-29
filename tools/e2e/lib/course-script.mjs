@@ -4,6 +4,7 @@ import { decideCircuit } from './circuit-script.mjs'
 import { decideExam } from './exam-script.mjs'
 import { ANSWER, CLASSROOM, FIX, LAB, LESSON } from './lecture-script.mjs'
 import { decideHand } from './hand-script.mjs'
+import { decideMath } from './math-script.mjs'
 import { decideOften } from './often-script.mjs'
 import { decidePaper } from './paper-script.mjs'
 import { decideReview } from './review-script.mjs'
@@ -95,6 +96,8 @@ export function decideCourse(messages, seq) {
   if (results.length > 8) return { kind: 'text', text: '（假模型）停在这里。' }
   const byCircuit = decideCircuit({ said, state, results, next, open })
   if (byCircuit) return byCircuit
+  const byMath = decideMath({ state, results, next, open })
+  if (byMath) return byMath
   const byOften = decideOften({ said, state, results, next, open, seq })
   if (byOften) return byOften
   const byHand = decideHand({ state, results, next, open })

@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { adjusted } from '../../../model/lecture/live.js'
 import { bend, headingOf, INDEX, MAX_ANGLE, MEDIA } from '../../../model/lecture/ray.js'
 import type { RayState } from '../../../model/lecture/ray.js'
@@ -129,7 +130,7 @@ export function RayCard({ item, player, width, turn }: { readonly item: Extract<
           {going === 1 && state.angle >= 12 && arc(-180, incoming, 40, state.angle)}
           {leaving === 1 && (out === null ? arc(180, 180 - state.angle, 40, state.angle) : out >= 6 && arc(0, out, 46, out))}
         </g>
-        <text className="dt2-wb-live-title" x={18} y={27}>{title}</text>
+        <text className="dt2-wb-live-title" x={18} y={27}><Label text={title} /></text>
         {name(top)}
         {name(bottom)}
         <text className="dt2-wb-normal-name" {...spot('normal', copy.spots.normal)} x={cx - 7} y={up ? 26 : H - 18} textAnchor="end">{live.normal}</text>

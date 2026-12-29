@@ -24,7 +24,7 @@ import { CellInput, RowActions, RowError } from './outline-cells.js'
 import { LessonRows } from './outline-lesson.js'
 import type { Modules } from './outline-ops.js'
 import { moduleCode, moduleMinutes, moduleMoveOp } from './outline-ops.js'
-import { InlineRichText } from './rich-text.js'
+import { Line } from '../ui/words.js'
 import { routeLessons } from './route-why.js'
 
 export function OutlineTable({ modules, concepts, edges, edit, link }: {
@@ -92,7 +92,7 @@ export function OutlineTable({ modules, concepts, edges, edit, link }: {
                       }}
                     />
                   </div>
-                ) : <InlineRichText text={mod.title} />}
+                ) : <Line text={mod.title} />}
               </td>
               <td className="dt2-ol-min">{durationLabel(copy, moduleMinutes(mod))}</td>
             </tr>

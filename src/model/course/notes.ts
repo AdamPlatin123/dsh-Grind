@@ -9,6 +9,7 @@
  */
 import { inWords, labLine } from '../circuit/plan.js'
 import type { Circuit, LabFigure } from '../circuit/plan.js'
+import { dollared } from '../lecture/loose.js'
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
 import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
 import { pointsByPlace } from '../options.js'
@@ -106,10 +107,17 @@ const LABELS = {
 } as const
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
 
+const AS_IS = new Set(['id', 'part', 'kind', 'tex', 'circuit', 'lab'])
+/** 没写 $ 的式子补上，别的软件打开时才排得出来。图的数据和本来就是公式的不动。 */
+const typeset = <T>(value: T): T => (typeof value === 'string' ? dollared(value)
+  : Array.isArray(value) ? value.map(typeset)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, AS_IS.has(key) ? one : typeset(one)])) : value) as T
+
 /** 存成文件用的 Markdown。 */
-export function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string, steps: readonly FirstStep[] = []): string {
+export function notesMarkdown(topic: string, written: readonly LessonNotes[], locale: 'zh' | 'en', date: string, first: readonly FirstStep[] = []): string {
   const copy = LABELS[locale]
-  const out = [`# ${topic}`, copy.from(date)]
+  const [notes, steps] = [typeset(written), typeset(first)]
+  const out = [`# ${dollared(topic)}`, copy.from(date)]
   if (steps.length > 0) out.push(`## ${copy.page}`, steps.map(({ name, question, step, why, mixed, later }) => `- **${name}**${later ? copy.notGone : ''}\n  - ${question.replace(/\s*\n\s*/g, ' ')}\n  - ${copy.step}${step}\n  - ${why}${mixed === undefined ? '' : `\n  - ${copy.mixed}${mixed}`}`).join('\n'))
   let unit: string | undefined
   for (const lesson of notes) {

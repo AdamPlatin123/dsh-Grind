@@ -12,6 +12,7 @@ import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys } from './parts.js'
 import { chooseBooks, searchBooks, selectTopic, useCourse } from './state.js'
 import { useCourseText } from './text.js'
+import { Line } from '../ui/words.js'
 
 const labels = {
   unspecified: ['难度没查到', 'Level unknown'], middle: ['初中', 'Middle school'], high: ['高中', 'High school'], college: ['大学基础', 'Introductory college'], advanced: ['大学进阶', 'Advanced college'],
@@ -139,7 +140,7 @@ export function FindBooks({ course, selection }: { course: Course; selection: Se
     <div className="dt2-grill-main">
       <div className="dt2-grill-say"><TutorFace size={34} /><div>
         <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书或一门课学？' : 'Would you like to follow a textbook or a course?') : selection.step === 'own' ? web ? online.which : (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
-        <p className="dt2-muted">{course.topic}</p>
+        <p className="dt2-muted"><Line text={course.topic} /></p>
       </div></div>
       {ask ? <div className="dt2-grill-card dt2-grill-options">
         {ORDER.map((choice, at) =>

@@ -10,6 +10,7 @@ import { loadRecall } from './recall-state.js'
 import { eraseTopic, forgetRemoved, goHome, removeTopic, restoreTopic, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { useStudyText } from './text.js'
+import { Line } from '../ui/words.js'
 
 /** 删掉的不再问，放回来的接着问：回顾要重读一次。 */
 const settled = async (done: Promise<boolean>): Promise<boolean> => { const ok = await done; void loadRecall(); return ok }
@@ -75,7 +76,7 @@ export function GoneRow({ topic }: { readonly topic: StudyTopic }): ReactNode {
   const root = useDismiss(asking, () => setAsking(false))
   return (
     <li className="dt2-topic dt2-topic-gone" data-dt2-gone={topic.sessionId}>
-      <span className="dt2-topic-title">{topic.title}</span>
+      <span className="dt2-topic-title"><Line text={topic.title} /></span>
       <small>{copy.left(Math.max(1, daysKept(topic.deletedAt ?? '')))}</small>
       <button type="button" className="dt2-btn" data-dt2-action="restore" onClick={() => putBack(topic.sessionId)}><Icon name="refresh" size={16} />{copy.back}</button>
       <div ref={root} className="dt2-row-ask">
@@ -101,7 +102,7 @@ export function JustRemoved(): ReactNode {
   return (
     <div className="dt2-removed" role="status">
       <Icon name="trash" size={16} />
-      <span>{copy.done(topic.title)}</span>
+      <span><Line text={copy.done(topic.title)} /></span>
       <button type="button" className="dt2-btn-link" data-dt2-action="undo-remove" onClick={() => putBack(topic.sessionId)}>{copy.undo}</button>
     </div>
   )
@@ -113,7 +114,7 @@ export function GoneBoard({ topic }: { readonly topic: StudyTopic }): ReactNode 
   return (
     <div className="dt2-gone-board" data-dt2-root="gone">
       <style>{STYLES + STUDY_STYLES}</style>
-      <p>{copy.goneBoard(topic.title, Math.max(1, daysKept(topic.deletedAt ?? '')))}</p>
+      <p><Line text={copy.goneBoard(topic.title, Math.max(1, daysKept(topic.deletedAt ?? '')))} /></p>
       <button type="button" className="dt2-btn" data-dt2-action="restore" onClick={() => putBack(topic.sessionId)}><Icon name="refresh" size={16} />{copy.back}</button>
     </div>
   )

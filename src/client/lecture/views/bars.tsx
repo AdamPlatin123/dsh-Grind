@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { barsStep, barsTop } from '../../../model/lecture/guess.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Line } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
@@ -37,7 +38,7 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
 
   return (
     <figure className="dt2-wb-bars">
-      {label && <figcaption>{plainMath(label)}</figcaption>}
+      {label && <figcaption><Line text={label} /></figcaption>}
       {turn.live && trying && <p className="dt2-wb-bars-hint">{copy.dragBars}</p>}
       <ul>
         {items.map((one, i) => {
@@ -49,7 +50,7 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
           const name = spot(`b${i}`, copy.spots.bar(plainMath(one.label), shown))
           return (
             <li key={i}>
-              <span {...name}>{plainMath(one.label)}</span>
+              <span {...name}><Line text={one.label} /></span>
               <span className="dt2-wb-bar-track">
                 <i {...name} data-most={!asked && one.value === most ? '' : undefined} data-mine={own ? '' : undefined} style={{ width: `${((value ?? 0) / top) * 100}%` }} />
                 <b {...name} style={{ opacity: own ? 1 : part }}>{shown}</b>

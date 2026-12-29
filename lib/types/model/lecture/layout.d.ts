@@ -1,4 +1,4 @@
-import type { Thing } from './things.js';
+import { type Thing } from './things.js';
 import type { DiagramAction, DiagramEdge, PlotAction } from './types.js';
 export interface Pt {
     readonly x: number;

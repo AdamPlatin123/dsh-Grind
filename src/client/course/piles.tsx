@@ -18,6 +18,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { askSort, choosePiles, moveQuestion, openPile, sendPiles, showRoute, useCourse } from './state.js'
 import { useCourseText } from './text.js'
+import { Line } from '../ui/words.js'
 
 /** 纸条一张张往上叠，每张露出这么高的边。题太多就压紧一点。 */
 const EDGE = 11
@@ -97,7 +98,7 @@ export function Piles({ view }: { readonly view: CourseView }): ReactNode {
     return (
       <li key={topic.id} className="dt2-pile" data-dt2-pile={topic.id} data-times={pile.times} data-on={on} data-open={open === topic.id ? '' : undefined}>
         <button type="button" className="dt2-pile-open" aria-expanded={open === topic.id} aria-label={copy.openPile(topic.name)} onClick={() => openPile(open === topic.id ? null : topic.id)}><Stack exam={exam} pile={pile} most={most} /></button>
-        <b className="dt2-pile-name"><span>{topic.name}</span></b>
+        <b className="dt2-pile-name"><span><Line text={topic.name} /></span></b>
         <small>{copy.inPapers(papers.length, exam.papers.length) !== '' && <span>{copy.inPapers(papers.length, exam.papers.length)}</span>}{marks !== undefined && <span>{copy.marks(marks)}</span>}</small>
         <label className="dt2-pile-take"><input type="checkbox" checked={on} disabled={busy} onChange={() => choosePiles(on ? [...mine].filter((id) => id !== topic.id) : [...mine, topic.id])} /><i aria-hidden="true">{on && <Icon name="check" size={13} />}</i>{on ? copy.take : copy.skip}</label>
       </li>
@@ -108,7 +109,7 @@ export function Piles({ view }: { readonly view: CourseView }): ReactNode {
     return (
       <Spread key={`${topic.id}-open`} exam={exam} ids={topic.questions} from={topic.id}>
         <div>
-          <h2>{topic.name}</h2>
+          <h2><Line text={topic.name} /></h2>
           <p className="dt2-in-papers">{exam.papers.map((paper) => { const own = topic.questions.filter((id) => paper.questions.some((one) => one.id === id)).length; return <span key={paper.key} data-on={own > 0}>{paperName(exam, paper, locale)}{own > 1 && ` ×${own}`}</span> })}</p>
           {book && topic.pages && <p className="dt2-lesson-book"><Icon name="book" size={16} />{copy.inBook}{locale === 'zh' ? `《${shortName(book.name)}》` : ` ${shortName(book.name)}, `}{pageName(book, topic.pages.from, topic.pages.to, locale)}</p>}
         </div>

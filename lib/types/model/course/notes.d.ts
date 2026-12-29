@@ -38,5 +38,5 @@ export interface LessonNotes {
 }
 export declare function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[];
 /** 存成文件用的 Markdown。 */
-export declare function notesMarkdown(topic: string, notes: readonly LessonNotes[], locale: 'zh' | 'en', date: string, steps?: readonly FirstStep[]): string;
+export declare function notesMarkdown(topic: string, written: readonly LessonNotes[], locale: 'zh' | 'en', date: string, first?: readonly FirstStep[]): string;
 //# sourceMappingURL=notes.d.ts.map

@@ -43,7 +43,7 @@ function Question({ block, at, total, passed, onBack, onDone }: { readonly block
         <span>{copy.counter(at + 1, total)}</span>
       </div>
       {passed.length > 0 && <p className="dt2-muted" role="status" data-dt2-passed="">{copy.passed(passed)}</p>}
-      <h2 className="dt2-grill-q"><em>{block.name}</em><Words text={block.question} /></h2>
+      <h2 className="dt2-grill-q"><em><Line text={block.name} /></em><Words text={block.question} /></h2>
       <div className="dt2-grill-options" data-dt2-cannot={count}>
         {[...block.options, copy.cannot].map((option, i) => <Choice key={i} index={i} chosen={(picked ?? before) === i} disabled={locked} onPick={() => pick(i)}><Line text={option} /></Choice>)}
       </div>
@@ -71,7 +71,7 @@ function Slip({ one, at, open, onOpen, sprint = false, fresh = false }: { readon
   const facts = !sprint || heap === 'out' ? [] : [...(fresh ? [] : [copy.heaps[heap]]), ...(marks === undefined ? [] : [copy.marks(marks)]), copy.takes(course.minutes(minutes))]
   return (
     <li className="dt2-strip" data-dt2-strip={block.id} data-open={open ? '' : undefined} data-heap={!sprint ? undefined : fresh ? 'fresh' : heap} style={open ? undefined : lean(at)}>
-      <button type="button" className="dt2-strip-open" aria-expanded={open} onClick={onOpen}><b>{block.name}</b>{facts.length > 0 && <small>{facts.join(' · ')}</small>}<Icon name="forward" size={16} /></button>
+      <button type="button" className="dt2-strip-open" aria-expanded={open} onClick={onOpen}><b><Line text={block.name} /></b>{facts.length > 0 && <small>{facts.join(' · ')}</small>}<Icon name="forward" size={16} /></button>
       {open && (
         <div className="dt2-strip-body">
           <div className="dt2-strip-q"><Words text={question} /></div>
@@ -163,7 +163,7 @@ export function Gauge({ view, onChat }: { readonly view: CourseView; readonly on
       <div className="dt2-grill-main">
         <div className="dt2-grill-say">
           <TutorFace size={34} />
-          <div><p>{copy.title}</p><p className="dt2-muted">{at === 0 ? copy.hint : course.setupTopic(view.course.topic)}</p></div>
+          <div><p>{copy.title}</p><p className="dt2-muted"><Line text={at === 0 ? copy.hint : course.setupTopic(view.course.topic)} /></p></div>
         </div>
         <Question key={now.id} block={now} at={at} total={blocks.length} passed={passed} onBack={last && (() => setBack(last.id))} onDone={() => setBack(null)} />
       </div>

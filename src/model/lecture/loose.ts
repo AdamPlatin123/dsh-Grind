@@ -1,6 +1,8 @@
 /** 没写 $ 的上标、下标：认出来，按公式排。 */
+import { formulaRun, upright } from './stretch.js'
+
 const SYMBOL = '[a-zA-Zα-ωΑ-Ω]'
-const DOWN = '_(?:\\{[^{}$]*\\}|[a-zA-Z\\d]{1,6}(?![a-zA-Z\\d]))'
+const DOWN = '_(?:\\{[^{}$]*\\}|(?:\\d{1,3}|[a-zA-Z][a-zA-Z\\d]{0,5})(?![a-zA-Z\\d]))'
 const UP = '\\^(?:\\{[^{}$]*\\}|[-−]?\\d+|[a-zA-Z*](?![a-zA-Z\\d]))'
 const SCRIPT = `(?:${DOWN}(?:${UP})?|${UP}(?:${DOWN})?)`
 const COMMAND = '\\\\(?:frac\\{[^{}$]*\\}\\{[^{}$]*\\}|sqrt\\{[^{}$]*\\}|(?:alpha|beta|gamma|[dD]elta|varepsilon|epsilon|eta|theta|lambda|mu|pi|rho|[sS]igma|tau|varphi|phi|psi|[oO]mega|times|cdot|approx|leq?|geq?|neq?|infty|to|pm)(?![a-zA-Z]))'
@@ -50,6 +52,11 @@ const latex = (text: string): string => eachPlain(text, (part) => part.replace(E
  */
 export function dollared(text: string): string {
   if (!/[_^\\]/.test(text)) return text
-  const known = text.includes('\\') ? latex(eachPlain(text, delimited)) : text
-  return eachPlain(known, (piece) => piece.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`))
+  const known = eachPlain(text.includes('\\') ? latex(eachPlain(text, delimited)) : text, upright)
+  return eachPlain(known, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run)))
 }
+const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
+/** 逐个认完还露着记号的，是带括号、连着乘的一整条。「(n−1)x^n」不露，但只排后半截，前后字体不一样，也算。 */
+const wholeRun = (run: string): string | undefined => (run.includes('√') || /\)[a-zα-ω][_^]/i.test(run) || /[_^]/.test(oneByOne(run).replace(/\$[^$]*\$/g, '')) ? formulaRun(run) : undefined)
+/** 只包一整条的，单个的 `x^2` 留着。字幕要先做这一步，不然「(1+1/x)^x 等于 e」会从中间拆开。 */
+export const wholeRuns = (text: string): string => (/[_^]/.test(text) ? eachPlain(text, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? run)) : text)

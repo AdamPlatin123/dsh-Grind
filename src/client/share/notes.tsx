@@ -16,6 +16,7 @@ import { Board } from '../lecture/views/board.js'
 import { ringsOf } from '../lecture/views/pen.js'
 import { Icon } from '../ui/icons.js'
 import { NOTES_STYLES, SHARE_STYLES } from './styles.js'
+import { Line } from '../ui/words.js'
 
 /** 边上的字离纸边多远。 */
 const GAP = 24
@@ -79,7 +80,7 @@ export function NotesPage({ notes }: { readonly notes: SavedNotes }): ReactNode 
     <main ref={page} className="dt2-mynotes" style={{ '--wide': `${wide}px`, '--left': `${sides.left}px`, '--right': `${sides.right}px`, '--fit': Math.min(1, (across ? WIDE : TALL) / wide).toFixed(4) } as CSSProperties}>
       <style>{`${STYLES}${SHARE_STYLES}${NOTES_STYLES}@page { size: ${across ? 'landscape' : 'portrait'}; margin: 10mm; }`}</style>
       <header className="dt2-mynotes-head">
-        <h1>{lecture.topic}</h1>
+        <h1><Line text={lecture.topic} /></h1>
         <time dateTime={day.toISOString()}>{day.toLocaleDateString(lecture.locale === 'zh' ? 'zh-CN' : 'en', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
         <button type="button" className="dt2-btn" data-dt2-notes="print" onClick={() => print()}><Icon name="file" size={16} />{copy.jotPrint}</button>
       </header>

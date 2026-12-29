@@ -15,6 +15,7 @@ import { loadRecall } from './recall-state.js'
 import { GoneRow, RemoveAsk, useDismiss } from './remove.js'
 import { arrangeTopic, openTopic } from './state.js'
 import { progressText, useStudyText, whenText } from './text.js'
+import { Line } from '../ui/words.js'
 
 const MODE_ICONS = { teach: 'board', review: 'quiz', course: 'route' } as const
 /** 一张卡先摆这么多行。 */
@@ -85,7 +86,7 @@ function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
     <li className="dt2-topic" data-done={isDone(topic) ? '' : undefined}>
       <button type="button" className="dt2-topic-open" data-dt2-topic={topic.sessionId} onClick={() => openTopic(topic.sessionId)}>
         <Icon name={isDone(topic) ? 'check' : MODE_ICONS[topic.mode]} size={16} />
-        <span className="dt2-topic-title">{topic.title}</span>
+        <span className="dt2-topic-title"><Line text={topic.title} /></span>
         {course && course.phase === 'learning' && course.total <= 40 && <span className="dt2-topic-steps" aria-hidden="true">{Array.from({ length: course.total }, (_, i) => <i key={i} data-on={i < course.done ? '' : undefined} />)}</span>}
         <span className="dt2-topic-at">{progressText(copy, topic)}</span>
         <time dateTime={topic.lastAt}>{whenText(copy, locale, topic.lastAt)}</time>

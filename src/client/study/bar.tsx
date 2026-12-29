@@ -12,6 +12,8 @@ import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
 import { chatOpenIn, goHome, setChatOpen, showSide, switchMode, useStudy } from './state.js'
 import { useStudyText } from './text.js'
+import { Line } from '../ui/words.js'
+import { plainMath } from '../../model/lecture/ink.js'
 
 interface Option { readonly key: string; readonly icon: IconName; readonly label: string; readonly on: boolean; readonly go: () => void }
 
@@ -24,8 +26,8 @@ export function Trail({ levels, title, cover }: { readonly levels: readonly Leve
     <nav className="dt2-bar-left" aria-label={copy.trail} data-depth={levels.length}>
       {back && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={back.at} aria-label={copy.backTo(back.label)} title={copy.backTo(back.label)} onClick={back.go}><Icon name="back" /></button>}
       {cover !== undefined && <Cover title={cover} />}
-      {levels.map(({ at, label, go }) => <Fragment key={at}><button type="button" className="dt2-crumb" data-dt2-crumb={at} title={label} onClick={go}>{label}</button><i className="dt2-crumb-gap" aria-hidden="true" /></Fragment>)}
-      <h1 className="dt2-bar-title" title={title}>{title}</h1>
+      {levels.map(({ at, label, go }) => <Fragment key={at}><button type="button" className="dt2-crumb" data-dt2-crumb={at} title={plainMath(label)} onClick={go}><Line text={label} /></button><i className="dt2-crumb-gap" aria-hidden="true" /></Fragment>)}
+      <h1 className="dt2-bar-title" title={plainMath(title)}><Line text={title} /></h1>
     </nav>
   )
 }

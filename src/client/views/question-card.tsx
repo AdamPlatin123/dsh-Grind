@@ -14,7 +14,7 @@ import { STYLES } from '../styles.js'
 import { fieldLabel, kindLabel, useText } from '../text.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace } from '../ui/tutor.js'
-import { RichText } from './rich-text.js'
+import { Words } from '../ui/words.js'
 import { matchStoredProbe, resolveConceptLabels } from './toolview-helpers.js'
 
 export interface QuestionCardBodyProps {
@@ -105,7 +105,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
       )}
 
       {question ? (
-        <div data-dt2-question=""><RichText text={question} /></div>
+        <div data-dt2-question=""><Words text={question} /></div>
       ) : (
         <div className="dt2-muted">{copy.askPreparing}</div>
       )}
@@ -121,7 +121,7 @@ export function QuestionCardBody(props: QuestionCardBodyProps): ReactNode {
               data-dt2-option={idx}
               onPick={() => { void handleOptionClick(idx, opt) }}
             >
-              <RichText text={opt} />
+              <Words text={opt} />
             </Choice>
           ))}
         </div>

@@ -154,7 +154,11 @@ function termAt(text: string, at: number): Term | 'unsure' | undefined {
   if (letter && !worded && number?.cn && number.value === '1' && gap !== '倍' && !/倍/.test(gap)) return undefined
   if (letter && !unit && !worded) {
     end += gap.length + letter[0].length
-    const [, delta, greek, plain, index, call, place] = letter
+    const [, delta, greek, letterOnly, index, call, place] = letter
+    // 「x̄」头上的那一横跟着字母走，不能留在公式外面
+    const hat = letterOnly && !index && !call && !place ? /^[\u0302-\u0308]/.exec(text.slice(end))?.[0] ?? '' : ''
+    end += hat.length
+    const plain = letterOnly && letterOnly + hat
     if (greek && !number && !sign && NAMED.test(text.slice(end))) return undefined
     const base = delta ? `\\Delta ${delta}` : greek ? `\\${greek}` : `${plain}${index ? `_${index}` : ''}${call ? `(${call})` : ''}${place ? `[${place}]` : ''}`
     const times = number && number.value !== '1' ? number.value : ''

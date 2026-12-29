@@ -6,6 +6,7 @@
  *   几块能拼成一圈，是算出来的，不是画成那样的。
  * - 新词（`word`）只能贴在图上已经有的一样东西旁边，还要带一句大白话。
  */
+import { UNBROKEN } from './labels.js'
 import { textWidth } from './layout.js'
 import { opened, solidNeeds } from './solid.js'
 import type { Solid } from './solid.js'
@@ -187,7 +188,7 @@ export function foldText(text: string, size: number, most = WORDS_WIDE): string[
   const out: string[] = []
   for (const raw of text.split('\n')) {
     let line = ''
-    for (const ch of Array.from(raw)) {
+    for (const ch of raw.match(UNBROKEN) ?? []) {
       if (line && textWidth(line + ch, size) > most && !/[，。、；：！？）」%]/.test(ch)) { out.push(line); line = '' }
       line += ch
     }

@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { circuitStart, levelOf, solve } from '../../../model/lecture/circuit.js'
 import type { CircuitState } from '../../../model/lecture/circuit.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { adjusted } from '../../../model/lecture/live.js'
 import type { CircuitAction, Wiring } from '../../../model/lecture/types.js'
 import { spot } from '../circle/spots.js'
@@ -88,7 +89,7 @@ export function CircuitCard({ item, player, width, turn }: { readonly item: Extr
     <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined} {...ownMark(state, now)}>
       <svg className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title}>
         <defs><radialGradient id={halo}><stop offset="0.25" stopColor="#ffd23f" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd23f" stopOpacity="0" /></radialGradient></defs>
-        <text className="dt2-wb-live-title" x={18} y={27}>{title}</text>
+        <text className="dt2-wb-live-title" x={18} y={27}><Label text={title} /></text>
         <g opacity={turn.waiting ? 1 : clamp01(drawn * 5)}>
           <Wire full={full} flow={total} d={`M${bat - 48} ${floor}H${L}V${low}`} />
           <Wire full={full} flow={total} d={`M${R} ${low}V${floor}H${gate + 22}`} />

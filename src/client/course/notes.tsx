@@ -74,12 +74,12 @@ function SlipCard({ slip, cover, onListen }: { readonly slip: Slip; readonly cov
 function PauseCard({ pause, cover, onLook }: { readonly pause: PauseView; readonly cover: string | null; readonly onLook: () => void }): ReactNode {
   const copy = useCourseText()
   const { kind, said, during, answer, result } = pause
-  const told = saysWhy(pause) ? <Line text={said} /> : answer?.title ?? ''
+  const told = saysWhy(pause) ? <Line text={said} /> : <Line text={answer?.title ?? ''} />
   return (
     <article className="dt2-slip" data-kind="pause" data-dt2-slip-pause={kind}>
       <header><b>{[copy.pauseKinds[kind], ...(result ? [copy.pauseStates[result]] : [])].join(' · ')}</b><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="look-at" aria-label={copy.pauseLook} title={copy.pauseLook} onClick={onLook}><Icon name="board" size={15} /></button></header>
       <p><strong>{pauseName(pause)}</strong></p>
-      {kind === 'circle' && said !== '' && <p>{copy.pauseAsked(said)}</p>}
+      {kind === 'circle' && said !== '' && <p><Line text={copy.pauseAsked(said)} /></p>}
       {kind === 'ask' && during && <p className="dt2-muted">{copy.pauseDuring(during)}</p>}
       <p>{!saysWhy(pause) && copy.pauseTaught('')}{cover === null ? told : <Cloze label={cover}>{told}</Cloze>}</p>
     </article>
@@ -117,7 +117,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
         <Cover title={topic} draw />
         <div>
           <p className="dt2-route-kind">{copy.notes}</p>
-          <h1>{topic}</h1>
+          <h1><Line text={topic} /></h1>
           <p className="dt2-muted">{covered ? copy.coveredHint : copy.notesHint}</p>
         </div>
       </header>
@@ -132,7 +132,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
       {(reply.steps?.length ?? 0) > 0 && <ExamPage key={String(covered)} steps={reply.steps!} cover={cover} />}
       {reply.notes.map((lesson, i) => (
         <section key={lesson.id} data-dt2-notes-of={lesson.id}>
-          {lesson.unit && lesson.unit !== reply.notes[i - 1]?.unit && <p className="dt2-notes-unit">{lesson.unit}</p>}
+          {lesson.unit && lesson.unit !== reply.notes[i - 1]?.unit && <p className="dt2-notes-unit"><Line text={lesson.unit} /></p>}
           <h2><span>{copy.fromLesson(lesson.no)}</span><LessonName lesson={lesson} /></h2>
           {lesson.sheet && <article className="dt2-notes-sheet" key={String(covered)} style={{ fontFamily: familyOf(font) }}><SheetView sheet={lesson.sheet} cover={cover} /></article>}
           <div className="dt2-slips" style={{ fontFamily: familyOf(font) }}>

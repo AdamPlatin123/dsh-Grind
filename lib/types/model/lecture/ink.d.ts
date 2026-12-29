@@ -30,8 +30,7 @@ export declare function findSnippet(units: readonly Unit[], snippet: string): {
 export declare function formulasIn(source: string): string[];
 /** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉。 */
 export declare const bareTex: (tex: string) => string;
-/** 图上的标签只能是普通的字：把简单的公式写成 λ₁、x² 这样，不露出 $ 和反斜杠。 */
-export declare function plainMath(text: string): string;
+export { plainMath } from './labels.js';
 /** 写这一样要花几份工夫：一个字一份，公式按长短算，免得长公式一下子蹦出来。 */
 export declare const weightOf: (unit: Unit) => number;
 //# sourceMappingURL=ink.d.ts.map

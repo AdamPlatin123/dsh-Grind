@@ -6,6 +6,7 @@ import { resultOf } from '../lecture/views/toolcard.js'
 import { STYLES } from '../lecture/styles.js'
 import { TutorFace } from '../ui/tutor.js'
 import { useCourseText } from './text.js'
+import { Line } from '../ui/words.js'
 
 export const COURSE_TOOLS = ['course_ask', 'course_plan', 'course_quiz'] as const
 
@@ -20,7 +21,7 @@ export function CourseToolCard({ tool, onOpen, ...props }: PropsRuntime<'tool.ca
     <div className="dt2-wb-toolcard" data-dt2-coursecard={ok ? 'ok' : over ? 'rejected' : 'busy'}>
       <style>{STYLES}</style>
       <TutorFace mood={over ? 'calm' : 'think'} size={24} />
-      <span>{label}</span>
+      <span><Line text={label ?? ''} /></span>
       {ok && <button type="button" className="dt2-btn" onClick={onOpen}>{copy.cardOpen}</button>}
     </div>
   )

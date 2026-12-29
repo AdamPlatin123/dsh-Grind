@@ -17,7 +17,7 @@ import type { OutlineEditProps } from './outline-cells.js'
 import { CellInput, RowActions, RowError } from './outline-cells.js'
 import type { Modules } from './outline-ops.js'
 import { lessonMoveOp } from './outline-ops.js'
-import { InlineRichText } from './rich-text.js'
+import { Line } from '../ui/words.js'
 import type { RouteLesson } from './route-why.js'
 
 export function LessonRows({ lesson, last, route, lessons, modules, concepts, edges, edit, link }: {
@@ -54,7 +54,7 @@ export function LessonRows({ lesson, last, route, lessons, modules, concepts, ed
 
   const tags = lesson.conceptIds.map((id) => {
     const label = conceptById.get(id)?.label ?? id
-    if (edit !== undefined || !onMap(id)) return <span key={id} className="dt2-ol-tag" data-dt2-concept-tag={id}>{label}</span>
+    if (edit !== undefined || !onMap(id)) return <span key={id} className="dt2-ol-tag" data-dt2-concept-tag={id}><Line text={label} /></span>
     return (
       <button
         key={id}
@@ -64,7 +64,7 @@ export function LessonRows({ lesson, last, route, lessons, modules, concepts, ed
         aria-pressed={pickedConcept === id}
         onClick={() => link.toggle({ kind: 'concept', id })}
       >
-        {label}
+        <Line text={label} />
       </button>
     )
   })
@@ -90,7 +90,7 @@ export function LessonRows({ lesson, last, route, lessons, modules, concepts, ed
               aria-pressed={picked}
               onClick={() => link.toggle({ kind: 'lesson', id: lesson.id })}
             >
-              <span className="dt2-ol-lesson-title"><InlineRichText text={lesson.title} /></span>
+              <span className="dt2-ol-lesson-title"><Line text={lesson.title} /></span>
             </button>
           )}
         </td>
@@ -111,7 +111,7 @@ export function LessonRows({ lesson, last, route, lessons, modules, concepts, ed
       {hasSecond && (
         <tr className={rowClass('dt2-ol-lesson-goal', showWhy)} data-dt2-lesson-goal={lesson.id}>
           <td colSpan={edit ? 2 : 3}>
-            {hasGoal && <p className="dt2-ol-goal"><InlineRichText text={lesson.goal} /></p>}
+            {hasGoal && <p className="dt2-ol-goal"><Line text={lesson.goal} /></p>}
             {edit && (
               <div className="dt2-ol-foot">
                 {lesson.conceptIds.length > 0 && (

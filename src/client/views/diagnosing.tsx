@@ -16,7 +16,7 @@ import { ApiError } from '../request.js'
 import { fill, kindLabel, progressLabel, useText } from '../text.js'
 import { AnswerRow, Choice } from '../ui/answer.js'
 import { TutorFace } from '../ui/tutor.js'
-import { RichText } from './rich-text.js'
+import { Words } from '../ui/words.js'
 
 /** 结束答题后，为什么路线可能迟迟不来：没叫到导师，或者之前已经在别处结束。 */
 export type DraftIssue = 'not-prompted' | 'already-ended'
@@ -57,12 +57,12 @@ function Question({ sessionId, probe, onNotice }: {
         <span className="dt2-quiz-no">{fill(copy.questionNo, { n: probe.seq })}</span>
         <span className="dt2-badge">{kindLabel(copy, probe.kind)}</span>
       </header>
-      <div className="dt2-quiz-q"><RichText text={probe.question} /></div>
+      <div className="dt2-quiz-q"><Words text={probe.question} /></div>
       {options.length > 0 ? (
         <div className="dt2-options">
           {options.map((option, i) => (
             <Choice key={`${probe.id}-${i}`} index={i} chosen={sending === i} disabled={sending !== null} data-dt2-board-option={i} onPick={() => { void answer(option, i) }}>
-              <RichText text={option} />
+              <Words text={option} />
             </Choice>
           ))}
         </div>
@@ -134,7 +134,7 @@ export function Diagnosing({ sessionId, view, tutorRunning = true, map, onDraftI
         {pendingProbe !== null ? <Question key={pendingProbe.id} sessionId={sessionId} probe={pendingProbe} onNotice={setNotice} /> : unjudgedProbe !== null ? (
           <section className="dt2-quiz dt2-quiz-wait" data-dt2-unjudged={unjudgedProbe.id}>
             <header className="dt2-quiz-head"><TutorFace mood={tutorRunning ? 'think' : 'calm'} size={32} /><p className="dt2-quiz-say" role="status">{tutorRunning ? copy.unjudgedBanner : copy.tutorStopped}</p></header>
-            <div className="dt2-quiz-q"><RichText text={unjudgedProbe.question} /></div>
+            <div className="dt2-quiz-q"><Words text={unjudgedProbe.question} /></div>
             <p className="dt2-quote dt2-quiz-mine">{unjudgedProbe.answer?.text}</p>
             {unjudgedProbe.answer?.truncated && <p className="dt2-muted">{copy.answerTruncated}</p>}
             {again}

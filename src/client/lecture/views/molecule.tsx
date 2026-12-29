@@ -7,6 +7,7 @@ import { ELEMENTS, middleOf, MOLECULES, placed, RADII, spread } from '../../../m
 import type { Atom, Molecule } from '../../../model/lecture/molecule.js'
 import type { MoleculeAction, MoleculeShow } from '../../../model/lecture/types.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { Label } from '../../ui/label.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
@@ -132,7 +133,7 @@ export function MoleculeCard({ item, player, width, turn }: { readonly item: Ext
   return (
     <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined}>
       <svg ref={svg} className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title}>
-        <text className="dt2-wb-live-title" x={18} y={27}>{title}</text>
+        <text className="dt2-wb-live-title" x={18} y={27}><Label text={title} /></text>
         {turn.waiting && <circle className="dt2-wb-orbit" cx={center.x} cy={center.y} r={arm} opacity={trying ? 1 : 0} />}
         <g opacity={seen}>
           {was?.map((angle, i) => { const at = aim(angle, arm); return <g key={i} className="dt2-wb-was"><path d={`M${center.x} ${center.y}L${at.x} ${at.y}`} /><circle cx={at.x} cy={at.y} r={outer} /></g> })}

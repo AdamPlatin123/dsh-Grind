@@ -1,7 +1,7 @@
 /** 流程图和函数图像的排版：全部由程序算坐标，模型只给格位和算式。 */
 import { compileExpr } from './expr.js'
-import { thingsOf } from './things.js'
-import type { Thing } from './things.js'
+import { piecesOf, SMALL, UNBROKEN } from './labels.js'
+import { thingsOf, type Thing } from './things.js'
 import type { DiagramAction, DiagramEdge, PlotAction } from './types.js'
 
 export interface Pt { readonly x: number; readonly y: number }
@@ -39,7 +39,7 @@ const NOTE_W = NOTE * 6.5
 const NOTE_GAP = 12
 
 export const textWidth = (text: string, size: number): number =>
-  Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? size : size * 0.6), 0)
+  piecesOf(text).reduce((all, piece) => all + Array.from(piece.text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? size : /[\u0300-\u036f]/.test(ch) ? 0 : size * 0.6), 0) * (piece.shift === 0 ? 1 : SMALL), 0)
 
 /** 按宽度折行：先在空格和标点后面断，一个词自己就放不下时才从中间断。 */
 export function wrapText(text: string, width: number, size: number): string[] {
@@ -49,7 +49,7 @@ export function wrapText(text: string, width: number, size: number): string[] {
     if (textWidth((line + word).trimEnd(), size) <= width) { line += word; continue }
     if (line.trim()) lines.push(line.trim())
     line = ''
-    for (const ch of word) {
+    for (const ch of word.match(UNBROKEN) ?? []) {
       if (line && textWidth((line + ch).trimEnd(), size) > width) { lines.push(line); line = '' }
       line += ch
     }

@@ -96,7 +96,7 @@ export declare const dtutorDomain: {
                 option?: number | undefined;
             } | undefined;
             judgment?: {
-                verdict: "gap" | "skipped" | "solid" | "partial" | "misconception" | "claimed";
+                verdict: "gap" | "skipped" | "partial" | "solid" | "misconception" | "claimed";
                 reason: string;
                 at: string;
                 misconception?: string | undefined;

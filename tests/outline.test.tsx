@@ -221,7 +221,7 @@ for (const locale of ['zh', 'en'] as const) {
     it('shows the drafting line when no answer is awaiting judgment', () => {
       const html = outline(goalView([]), locale)
       expect(html).toContain('data-dt2-outline="ready-for-blueprint"')
-      expect(html).toContain(`>${esc(copy.outlineTitle)}</h2>`)
+      expect(html).toContain(`>${rich(copy.outlineTitle)}</h2>`)
       expect(html).toContain(`data-dt2-drafting="">${esc(copy.outlineDrafting)}</span>`)
       expect(html).toContain('role="status"')
       expect(html).toContain('dt2-building')
@@ -295,7 +295,7 @@ for (const locale of ['zh', 'en'] as const) {
       expect(index.first).toMatch(/<td class="dt2-ol-code" rowspan="2"><span class="dt2-ol-no">1\.1<\/span><\/td>/i)
       expect(index.first).toContain(
         lessonTitle('下标从 0 开始')
-        + '<td><button type="button" class="dt2-ol-tag" data-dt2-concept-tag="list-index" aria-pressed="false">列表下标</button></td>'
+        + `<td><button type="button" class="dt2-ol-tag" data-dt2-concept-tag="list-index" aria-pressed="false">${rich('列表下标')}</button></td>`
         + `<td class="dt2-ol-min">${minutes(40)}</td></tr>`,
       )
       expect(index.second).toMatch(/<td colspan="3">/i)

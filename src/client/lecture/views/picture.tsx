@@ -1,7 +1,7 @@
 /** 贴在白板上的一张照片：白边、一条胶带，下面写清楚是谁拍的、在哪找到的。 */
 import type { ReactNode } from 'react'
 
-import { plainMath } from '../../../model/lecture/ink.js'
+import { Line } from '../../ui/words.js'
 import { PICK } from '../../../model/lecture/types.js'
 import type { Item } from '../fold.js'
 import { usePicture } from '../pictures.js'
@@ -27,7 +27,7 @@ export function PictureCard({ item, player }: { readonly item: Extract<Item, { k
         <div className="dt2-wb-photo-frame" style={{ aspectRatio: `${wide} / ${high}` }}>
           {picture ? <img src={picture.src} alt={label ?? picture.title} draggable={false} /> : picture === null && <span className="dt2-wb-muted">{copy.photoLost}</span>}
         </div>
-        {label && <figcaption>{plainMath(label)}</figcaption>}
+        {label && <figcaption><Line text={label} /></figcaption>}
         {picture && <small>{[picture.by, picture.license].filter(Boolean).join(' · ')}{' · '}<a href={picture.page} target="_blank" rel="noreferrer noopener" title={picture.title}>{copy.photoSource}</a></small>}
       </div>
     </figure>

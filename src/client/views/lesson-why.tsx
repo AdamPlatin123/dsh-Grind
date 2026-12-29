@@ -7,7 +7,7 @@ import type { ConceptView } from '../../model/derive.js'
 import type { Edge } from '../../model/schema.js'
 import type { Copy } from '../text.js'
 import { fill, statusLabel, useText } from '../text.js'
-import { InlineRichText } from './rich-text.js'
+import { Line } from '../ui/words.js'
 import type { PrerequisitePlace, RouteLesson } from './route-why.js'
 import { explainLesson } from './route-why.js'
 
@@ -72,7 +72,7 @@ export function LessonWhy({ lesson, lessons, concepts, edges }: {
             <Fact label={copy.whyLeadsTo}>
               <ul className="dt2-fact-items">
                 {leadsTo.slice(0, MAX_LEADS_TO).map((next) => (
-                  <li key={next.id}><span className="dt2-mono">{next.code}</span> <InlineRichText text={next.title} /></li>
+                  <li key={next.id}><span className="dt2-mono">{next.code}</span> <Line text={next.title} /></li>
                 ))}
                 {leadsTo.length > MAX_LEADS_TO && (
                   <li className="dt2-fact-note">{fill(copy.whyMoreLessons, { n: leadsTo.length })}</li>
