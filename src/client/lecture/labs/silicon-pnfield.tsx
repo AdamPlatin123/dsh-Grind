@@ -1,4 +1,4 @@
-import {abrupt} from '../../../model/lecture/labs/silicon-pnfield.js'
+import {abrupt,halfSpan} from '../../../model/lecture/labs/silicon-pnfield.js'
 import {fmt} from '../../../model/lecture/labs/lab-kit.js'
 import {Arrow,Drag,Guide,Pin,PlaceOnAxis,Tag,blue,faint,muted,paper,seq,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Label,Tap} from './step-paper.js'
@@ -7,7 +7,6 @@ import {DotCharge,Grain,Wafer} from './silicon-paper.js'
 
 type Depletion=ReturnType<typeof abrupt>
 const span=374,center=197
-const X=(x:number)=>center+x*span
 const number=(v:number,d=3)=>fmt(v,d).replace('-','−')
 const biasText=(v:number)=>(v>0?'+':'')+number(v)+' V'
 
@@ -17,7 +16,7 @@ function Bias({a,trying,zh}:{a:Depletion;trying:boolean;zh:boolean}){
     {[true,false].map(p=>{
       const key=p?'na':'nd',v=p?a.na:a.nd,tone=p?warm:blue,cx=center+(p?-136:136)
       return <g key={key}>
-        <Label x={cx} y={19} text={(p?'p · NA ':'n · ND ')+v} width={113} size={17} tone={tone} strong id={key}/>
+        <Label x={cx} y={19} text={(p?'p · NA ':'n · ND ')+fmt(v)} width={113} size={17} tone={tone} strong id={key}/>
         <Tag x={cx} y={40} size={15} color={muted}>×10¹⁶ cm⁻³</Tag>
         {trying&&<>
           <Guide x={cx-22} y={24} u={cx+22} v={24} dash={false} color={tone} width={1.8}/>
@@ -34,20 +33,33 @@ function Bias({a,trying,zh}:{a:Depletion;trying:boolean;zh:boolean}){
 }
 
 // 离子位置只取决于固定的掺杂，偏压改变时由两条边界依次露出。两面用同一份面密度。
-function FixedIons({a,left}:{a:Depletion;left:boolean}){
+function FixedIons({a,left,scale}:{a:Depletion;left:boolean;scale:number}){
   const sign=left?-1:1,d=left?a.na:a.nd,tone=left?warm:blue
+  const perPixel=Math.max(a.na,a.nd)/scale,pad=5.5*perPixel
+  // 窄侧放不下正负号时，用引线标出这对等量电荷，保留两侧实际宽度。
+  const first=Math.min(.097,.097*Math.sqrt(Math.min(a.na,a.nd)))
+  if(a.fixed<first+pad||first<pad){
+    const width=scale*a.fixed/d,x=center+sign*width/2
+    const label=width<100?center+sign*(width+36):x+sign*31
+    return <g>
+      <Wire d={`M${x} 69l${sign*11} -7H${label-sign*16}`} width={1.6} tone={tone}/>
+      <circle cx={x} cy={69} r={1.9} fill={tone}/>
+      <Tag x={label} y={68} size={16} color={tone} strong>{left?'−Q':'+Q'}</Tag>
+    </g>
+  }
   return <g>
-    {seq(4).map(i=>{
-      const index=.097+.19*i,x=X(sign*index/d),pad=5.5*Math.max(a.na,a.nd)/span
+    {seq(5).map(i=>{
+      const index=first+Math.max(.19,10*perPixel)*i,x=center+scale*sign*index/d
       return index+pad>a.fixed?null:<g key={i}>
         {[67,99].map(y=><Wire key={y} d={`M${x-3.4} ${y}h6.8`+(left?'':`M${x} ${y-3.4}v6.8`)} tone={tone} width={2.15}/>)}
       </g>
     })}
   </g>
 }
-function Junction({a,uid,zh,trying,peakBound}:{a:Depletion;uid:string;zh:boolean;trying:boolean;peakBound:number}){
-  const m=useMark(),hide=waitingForMark(m),x1=X(-a.xp),x2=X(a.xn),l=X(-.5),r=X(.5)
-  const base=172,tip=base-55*a.peak/peakBound,edge=uid+'-edge'
+function Junction({a,uid,zh,trying,peakBound,half}:{a:Depletion;uid:string;zh:boolean;trying:boolean;peakBound:number;half:number}){
+  const scale=span/(2*half),X=(x:number)=>center+x*scale
+  const m=useMark(),hide=waitingForMark(m),x1=X(-a.xp),x2=X(a.xn),l=X(-half),r=X(half)
+  const base=172,tip=base-55*a.peak/peakBound,edge=uid+'-silicon'
   const text=zh?'耗尽区':'Depletion region'
   return <g>
     <Wafer x={l} y={51} w={span} h={64} uid={uid} depth={6}>
@@ -57,14 +69,14 @@ function Junction({a,uid,zh,trying,peakBound}:{a:Depletion;uid:string;zh:boolean
       <rect x={l+1} y={52} width={span-2} height={62} fill={`url(#${edge})`}/>
       {!hide&&<g {...spot('depletion',`${text}  ${number(a.width,4)} μm`)}>
         <rect x={x1} y={52} width={x2-x1} height={62} fill={paper}/>
-        <FixedIons a={a} left/><FixedIons a={a} left={false}/>
+        <FixedIons a={a} left scale={scale}/><FixedIons a={a} left={false} scale={scale}/>
         <Wire d={`M${x1} 52V115M${x2} 52V115`} tone={teal}/>
       </g>}
       <Guide x={center} y={51} u={center} v={115} width={1.6} color={navy}/>
     </Wafer>
     {hide?<g>
       <Guide x={center} y={144} u={r} v={144} color={navy} dash={false}/>
-      {[0,.25,.5].map(x=><g key={x}>
+      {[0,half/2,half].map(x=><g key={x}>
         <Guide x={X(x)} u={X(x)} y={138} v={149} color={navy} dash={false}/>
         <Tag x={X(x)} y={169} size={16}>{x}</Tag>
       </g>)}
@@ -85,21 +97,21 @@ function Junction({a,uid,zh,trying,peakBound}:{a:Depletion;uid:string;zh:boolean
       <path d={`M${l} ${base}H${x1}L${center} ${tip} ${x2} ${base}H${r}`} stroke={teal} fill="none" strokeWidth={2.7}
         {...spot('curve',zh?'电场的空间分布':'Electric field profile')}/>
       <Tag x={l+2} y={base+19} size={15} color={muted} anchor="start">0</Tag>
-      <Tag x={r-1} y={base+19} size={15} color={muted} anchor="end">x (μm)</Tag>
       <Pin x={center} y={tip} r={5.1} word={'E(0) = '+number(a.peak,2)+' kV/cm'} id="peak" color={teal}/>
       <Pin x={x2} y={83} r={trying?7.2:4.9} word={`xn = ${number(a.xn,4)} μm`} id="operating" color={teal}/>
       {trying&&<Drag cx={x2} cy={83} r={23} control="bias" at="end" fixed label={zh?'拖动 n 侧边界':'Drag the n edge'}
-        value={px=>a.biasAtN((px-center)/span)}/>}
+        value={px=>a.biasAtN((px-center)/scale)}/>}
       <Label x={93} y={231} width={177} size={16} text={'E(0) '+number(a.peak,2)+' kV/cm'} tone={teal} id="field"/>
       <Label x={300} y={231} width={175} size={17} text={(zh?'势垒 ':'Barrier ')+number(a.barrier)+' V'} tone={navy} id="barrier"/>
-      <Label x={center} y={258} width={364} size={18} strong text={'W = xp + xn = '+number(a.width,4)+' μm'} id="width"/>
+      <Label x={132} y={258} width={251} size={18} strong text={'W = xp + xn = '+number(a.width,4)+' μm'} id="width"/>
+      <Label x={328} y={258} width={129} size={16} tone={muted} text={`x (±${half} μm)`} id="scale"/>
     </>}
     {m?.value!==undefined&&<g {...spot('guess',m.describe(m.value))}>
       <Guide x={X(m.value)} y={46} u={X(m.value)} v={135} color={warm} width={2.2}/>
       <circle data-mark="" cx={X(m.value)} cy={83} r={10} fill="none" stroke={warm} strokeWidth={2.5} strokeDasharray="4 4"/>
     </g>}
     {m?.phase==='done'&&<circle cx={x2} cy={83} r={5} fill={teal} data-answer=""/>}
-    <PlaceOnAxis x={center-5} y={48} width={span/2+10} height={124} zero={center} unit={span}/>
+    <PlaceOnAxis x={center-5} y={48} width={span/2+10} height={124} zero={center} unit={scale}/>
   </g>
 }
 function Directions({a,zh,tight}:{a:Depletion;zh:boolean;tight:boolean}){
@@ -133,10 +145,11 @@ function Directions({a,zh,tight}:{a:Depletion;zh:boolean;tight:boolean}){
 export function PnField({p,t,compact,zh,trying,uid,counterpart}:SceneProps){
   const hide=waitingForMark(useMark()),a=abrupt(p,hide?6:t)
   const peakBound=Math.max(-abrupt(p,0).peak,counterpart?-abrupt(counterpart,0).peak:0)
+  const half=Math.max(halfSpan(p),counterpart?halfSpan(counterpart):0)
   return <g>
     <g transform={compact?'translate(0 0)':'translate(1 25)'}>
       <Bias a={a} zh={zh} trying={!!trying}/>
-      <Junction a={a} zh={zh} uid={uid} trying={!!trying} peakBound={peakBound}/>
+      <Junction a={a} zh={zh} uid={uid} trying={!!trying} peakBound={peakBound} half={half}/>
     </g>
     {hide?<g transform={compact?'translate(200 286)':'translate(518 109)'}>
       <Tag x={0} y={0} size={18} strong color={navy}>Si · 300 K</Tag>

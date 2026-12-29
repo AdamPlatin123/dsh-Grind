@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest'
+import {checkModel,settings} from '../../src/model/lecture/physics/registry.js'
 import {abrupt,pnfield} from '../../src/model/lecture/labs/silicon-pnfield.js'
 
 const p={na:4,nd:1,bias:.4}
@@ -39,4 +40,26 @@ it('左右换掺杂后电场仍朝左，等量固定电荷及三角形面积不�
       expect(a.biasAtN(a.xn)).toBeCloseTo(a.bias,11)
     }
   }
+})
+it('两侧浓度是连续量，给定小数不取整，常用的 10¹⁵–10¹⁷ cm⁻³ 能进入课堂',()=>{
+  const input=(na:number,nd:number)=>({type:'physics' as const,id:'pn',model:'pnfield',params:[{key:'na',value:na},{key:'nd',value:nd}]})
+  const {spec}=pnfield
+  expect(checkModel(input(1.5,2.25))).toEqual([])
+  const values=settings(spec,input(1.5,2.25))
+  expect(values).toEqual({na:1.5,nd:2.25,bias:.4})
+  expect(abrupt(values,6).xn).toBeCloseTo(.0891569793,9)
+  expect(settings(spec,{type:'physics',id:'pn',model:'pnfield'})).toEqual(p)
+  for(const na of [.1,1,1.5,4,10])for(const nd of [.1,.25,2.25,10]){
+    const a=input(na,nd),b=settings(spec,a)
+    expect(checkModel(a)).toEqual([])
+    const {max}=pnfield.study.forecast!.scale(b)
+    for(const t of [0,4,6]){
+      const s=abrupt(b,t)
+      expect(s.xp*na).toBeCloseTo(s.xn*nd,12)
+      expect(s.biasAtN(s.xn)).toBeCloseTo(s.bias,11)
+      expect(Math.max(s.xp,s.xn)).toBeLessThan(max)
+      expect(s.barrier).toBeGreaterThan(.19)
+    }
+  }
+  expect(checkModel(input(0,10))).not.toHaveLength(0)
 })

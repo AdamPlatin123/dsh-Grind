@@ -15,6 +15,11 @@ export function abrupt(p:Params,t:number){
   return {na,nd,bias,builtIn,barrier,width,xp,xn,peak,field,biasAtN,
     fixed:na*xp,ratio:Math.exp(bias/thermal),flow:Math.sign(bias)}
 }
+// 按最宽的反偏帧给两侧留边，播放时不换尺。先猜与边界拖动也用同一物理长度。
+export function halfSpan(p:Params){
+  const {xp,xn}=abrupt(p,0),reach=Math.max(xp,xn)
+  return [.5,.75,1,1.5].find(half=>reach<=.93*half)??2
+}
 function note(p:Params,t:number,zh:boolean){
   const a=abrupt(p,t)
   if(!a.flow)return zh?'零偏时仍有内建电场。对每种载流子，扩散和漂移相互抵消，净电流为零。':
@@ -29,8 +34,8 @@ export const pnfield=lab({
   cue:/耗尽(?:层|区|宽度)|空间电荷区|(?:PN|p[- ]n|硅结|二极管).{0,18}(?:势垒|内建|漂移|扩散|电场|结宽)|(?:扩散|漂移).{0,14}(?:漂移|扩散|PN结)|(?:pn|p[- ]n|junction|diode).{0,24}(?:depletion|built.in|electric field|barrier|drift|diffusion)|depletion (?:width|region|layer)|drift.{0,12}diffusion/i,
   why:['两侧电荷一样多，耗尽区就一样宽吗？','Does equal charge on each side mean equal depletion widths?'],
   controls:[ctl('bias','末端偏压 Vp − Vn','Final bias Vp − Vn',-.8,.4,.4,.02,'V'),
-    ctl('na','p 侧 NA','p side NA',1,6,4,1,'×10¹⁶ cm⁻³',true),
-    ctl('nd','n 侧 ND','n side ND',1,6,1,1,'×10¹⁶ cm⁻³',true)],
+    ctl('na','p 侧 NA','p side NA',.1,10,4,.1,'×10¹⁶ cm⁻³'),
+    ctl('nd','n 侧 ND','n side ND',.1,10,1,.1,'×10¹⁶ cm⁻³')],
   duration:6,primary:'bias',compare:['nd',4,1],
   fields:[['xn','n 侧宽度 xn','n width xn','μm',5],['xp','p 侧宽度 xp','p width xp','μm',5],
     ['width','总宽 W','Total W','μm',5],['barrier','势垒电压','Barrier','V',5],
@@ -52,7 +57,7 @@ export const pnfield=lab({
   },
   frame:(p,t)=>`Vp − Vn = ${fmt(abrupt(p,t).bias)} V`,
   forecast:{direct:true,at:'end',label:'n 侧宽度 xn',en:'n width xn',unit:'μm',digits:4,
-    scale:()=>({min:0,max:.5,step:.005,start:.25}),read:(p,t)=>abrupt(p,t).xn,explain:note},
+    scale:p=>({min:0,max:halfSpan(p),step:.005,start:halfSpan(p)/2}),read:(p,t)=>abrupt(p,t).xn,explain:note},
   given:(p,zh)=>(zh?'硅突变结，左 p 右 n。':'Abrupt junction, p left and n right. ')+
     `NA = ${p.na} ×10¹⁶, ND = ${p.nd} ×10¹⁶ cm⁻³. Vp − Vn = ${p.bias} V.`,
   hint:['横拖 n 侧边界或偏压标记。点 NA、ND 改掺杂，比较两侧宽度。','Drag the n edge or bias marker sideways. Tap NA or ND to change doping and compare widths.'],
