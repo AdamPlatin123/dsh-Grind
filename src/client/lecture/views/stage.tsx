@@ -14,7 +14,7 @@ import { LecturePlayer } from '../player.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
 import { PASSING } from '../cloud-voice.js'
-import { chosenVoice, silentVoice, warmVoices } from '../voice.js'
+import { chosenVoice, silentVoice, wakeVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
 import { visibleTrial } from '../experiment/frame.js'
@@ -176,6 +176,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useEffect(() => player.setOffer(offer), [player, offer])
   // 语音列表来晚了：把「没有语音」的结论作废，下次点播放时重新找
   useEffect(() => warmVoices(() => { if (voice.current && !voice.current.voice) voice.current = null }), [])
+  useEffect(() => {
+    if (!sound) return undefined
+    const wake = (): void => { void wakeVoice(spoken.current, choice) }
+    wake()
+    return warmVoices(wake)
+  }, [sound])
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
 
   const refresh = useCallback(() => { run(() => api.state()).catch(() => setLoadFailed(true)) }, [api, run])

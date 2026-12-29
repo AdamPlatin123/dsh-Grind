@@ -209,12 +209,16 @@ export function Controls(props: ControlsProps): ReactNode {
       return view.hasNext
         ? (
             <>
-              <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-onward={view.onward ? '' : undefined} style={{ '--breath': `${BREATH_MS}ms` } as CSSProperties} data-dt2-wb-act="next-part" onClick={onPlay}>{copy.nextPart}<Icon name="forward" /></button>
+              <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-onward={view.onward ? '' : undefined} style={{ '--breath': `${BREATH_MS}ms` } as CSSProperties} data-dt2-wb-act="next-part" onClick={onPlay}>{view.yours ? copy.didIt : copy.nextPart}<Icon name="forward" /></button>
               {view.onward && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="hold" onClick={() => player.pause()}>{copy.holdHere}</button>}
             </>
           )
         : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{retry ? copy.resumeAnswer : copy.askPrep}</button>
     }
+    if (view.yours) return <>
+      <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
+      <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" title={copy.keys.play} onClick={onPlay}>{copy.didIt}<Icon name="forward" /></button>
+    </>
     const playing = phase === 'playing'
     return (
       <>

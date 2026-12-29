@@ -2,6 +2,7 @@
 import type { GuessAction } from '../../model/lecture/guess.js'
 import { pendingParts } from '../../model/lecture/pending.js'
 import { linesOf } from '../../model/lecture/said.js'
+import { leavesToYou } from '../../model/lecture/task.js'
 import type { Sentence } from '../../model/lecture/said.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Action, Cursor, Guess, Segment } from '../../model/lecture/types.js'
@@ -40,6 +41,8 @@ export interface PlayerView {
   readonly awaiting: boolean
   /** 一段讲完了，没有题要答，停一小会儿就自己接着讲下一段。 */
   readonly onward: boolean
+  /** 刚布置了要他自己做的事，停着等他做完。 */
+  readonly yours: boolean
   readonly pace: Pace
   readonly rate: number
   readonly silent: boolean
@@ -112,6 +115,9 @@ export const repliedTo = (segments: readonly Segment[], sent: ReadonlySet<string
 /** 一份回答讲完，后面还是回答：另一份从头讲起，或者没有断点停在里面，就不用停下。 */
 export const goesOn = (next: Beat | undefined, stopped: Breakpoint | undefined): boolean =>
   next?.segment.kind === 'answer' && (next.index === 0 || !stopped?.key.startsWith(`${next.segment.id}:`))
+
+/** 这一步是布置他自己做的。 */
+export const isYours = (beat: Beat | undefined): boolean => beat !== undefined && leavesToYou(beat.segment, beat.index)
 
 /** 停下来时该显示什么。 */
 export function restPhaseOf(order: readonly Beat[], active: number, shown: number, segments: readonly Segment[], offline = false, raised = false): Phase {
