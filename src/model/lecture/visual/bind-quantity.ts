@@ -3,6 +3,7 @@
 export function normalise(text: string): string {
   return text.replace(/，/g, ', ').replace(/\*\*([^*\n]{1,120})\*\*/g, '$1')
     .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, '^$&').normalize('NFKC')
+    .replace(/正负(?= *\d)/g, '±').replace(/(?:负|\bnegative )(?= *\d)/gi, '-')
     .replace(/[−﹣]/g, '-').replace(/\+\s*\/\s*-/g, '±')
     .replace(/\\(?:mathrm|operatorname|text|mathit|textrm|rm|left|right|displaystyle)\b\s*/g, '')
     .replace(/\\(?:,|;|!|:|quad\b|qquad\b| )/g, ' ').replace(/\\[()[\]]|[$`]/g, '')

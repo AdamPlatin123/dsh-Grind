@@ -1,4 +1,7 @@
 import type { Action } from '../types.js'
+import { cube } from './sketch-limits.js'
+import { motion } from './sketch-motion.js'
+import { particles, spatialMolecule } from './sketch-particles.js'
 import { held, type Sketch } from './sketch-common.js'
 import { mechanics } from './sketch-force.js'
 import { graph } from './sketch-function.js'
@@ -26,8 +29,9 @@ export function sketchVisual(kind: string, models: readonly string[], line: stri
   switch (kind) {
     case 'function': return graph(q)
     case 'geometry': return geometry(q)
-    case 'force': return mechanics(q)
-    case 'micro': return molecular(q)
+    case 'force': return motion(q) ?? mechanics(q)
+    case 'space': return spatialMolecule(q) ?? cube(q)
+    case 'micro': return particles(q) ?? molecular(q)
     case 'structure': return structure(q)
     case 'timing': return timing(q)
     case 'process': return processDiagram(q)

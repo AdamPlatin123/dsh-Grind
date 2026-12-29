@@ -31,6 +31,10 @@ const samples: Sample[] = [
   ['timeline', 'Draw a timeline of the surrender dates in 1945.', '.dt2-lab', 1, ['surrender']],
   ['map', '在地图上标出麦哲伦船队的航线。', '.dt2-lab', 1, ['voyage']],
   ['distribution', '画柱状图：甲班有24人，乙班有26人。', '.dt2-wb-bar-track', 2],
+  ['timing', '时钟上升沿采样 D，Q 随后翻转。', '[data-part="new"]', 1],
+  ['micro', '有丝分裂时，姐妹染色单体向两极分离。', '.dt2-wb-scene-line [marker-end]', 2],
+  ['micro', '画出 CH₄ 的空间构型。', '.dt2-lab', 1, ['vsepr']],
+  ['space', '画出单位正方体过中心、法向量为 (1,1,1) 的截面。', '.dt2-lab', 1, ['cubeplane']],
 ]
 
 it.each(samples)('真实 StepSchema、checkSteps 与 LecturePlayer 白板渲染 %s · %s', (kind, say, selector, count, models = []) => {

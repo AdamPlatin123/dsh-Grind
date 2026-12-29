@@ -32,6 +32,7 @@ export function tense(q: Sketch): SceneAction | undefined {
 
 function syntax(q: Sketch, text: string): DiagramAction | undefined {
   if (/从句|宾补|间接宾语|双宾|倒装|语态|被动|系表|否定|疑问|状语|定语|并列|clause|passive|adverb|indirect|complement/i.test(text)) return
+  if (/既.+又|其他成分|和.+两句|多句|其他例句/i.test(text)) return
   const example = [...text.matchAll(/(?:“|‘|"|'|「)([^"'“”‘’「」\n]+)(?:”|’|"|'|」)/g)]
   const plain = text.replace(/\bSVO\b/ig, '').replace(/\b(?:subject|verb|object)(?: phrase)?\b/ig, '')
   if (example.length > 1) return
@@ -48,9 +49,9 @@ function syntax(q: Sketch, text: string): DiagramAction | undefined {
   const [s, v, o] = words ?? []
   const titles = q.zh ? ['句子', '主语', '动词短语', '动词', '宾语'] : ['Sentence', 'Subject', 'Verb phrase', 'Verb', 'Object']
   return { type: 'diagram', id: q.id, nodes: [
-    { id: 'root', label: titles[0]!, row: 0, col: 1 }, { id: 's', label: titles[1]!, row: 1, col: 0, value: s },
-    { id: 'vp', label: titles[2]!, row: 1, col: 2 }, { id: 'v', label: titles[3]!, row: 2, col: 1, value: v },
-    { id: 'o', label: titles[4]!, row: 2, col: 3, value: o },
+    { id: 'root', label: titles[0]!, row: 0, col: 0 }, { id: 's', label: titles[1]!, row: 1, col: 0, value: s },
+    { id: 'vp', label: titles[2]!, row: 1, col: 1 }, { id: 'v', label: titles[3]!, row: 2, col: 0, value: v },
+    { id: 'o', label: titles[4]!, row: 2, col: 1, value: o },
   ], edges: [{ from: 'root', to: 's' }, { from: 'root', to: 'vp' }, { from: 'vp', to: 'v' }, { from: 'vp', to: 'o' }] }
 }
 
@@ -67,7 +68,7 @@ function pp(q: Sketch, text: string): Action | undefined {
   return { type: 'diagram', id: q.id, nodes: [
     { id: 'pp', row: 0, col: 1, label: sentence ? 'with binoculars' : (q.zh ? '介词短语 PP' : 'PP') },
     { id: 'vp', row: 1, col: 0, label: q.zh ? '动词短语 VP' : 'Verb phrase', ...(sentence ? { value: 'saw …' } : {}) },
-    { id: 'np', row: 1, col: 2, label: q.zh ? '名词短语 NP' : 'Noun phrase', ...(sentence ? { value: 'a guide' } : {}) },
+    { id: 'np', row: 1, col: 1, label: q.zh ? '名词短语 NP' : 'Noun phrase', ...(sentence ? { value: 'a guide' } : {}) },
   ], edges: [{ from: 'pp', to: 'vp', label: q.zh ? '可能一' : 'Option A' }, { from: 'pp', to: 'np', label: q.zh ? '可能二' : 'Option B' }] }
 }
 

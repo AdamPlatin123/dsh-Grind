@@ -40,7 +40,7 @@ function plane(q: Sketch, text: string): PlaneAction | undefined {
     if (vectors.some(v => v.name === name) || Math.max(Math.abs(x), Math.abs(y)) > 100 || (arrows && x === 0 && y === 0)) return
     vectors.push({ name, x, y, as: arrows ? 'arrow' : 'point' })
   }
-  const sum = /向量和|和向量|相加|加法|\+|\b(?:sum|add|addition)\b/i.test(rest)
+  const sum = /向量和|的和(?:向量)?(?:[。，]|$)|和向量|相加|加法|\+|\b(?:sum|add|addition)\b/i.test(rest)
   if (sum) {
     if (!arrows || vectors.length !== 2) return
     const a = vectors[0]!, b = vectors[1]!
@@ -56,7 +56,7 @@ const triangle = /三角形|[△Δ]|\btriangle\b/i
 function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   // 没有边长的示意只编码题目指定的关系。已给坐标、角度或比值不能丢。
   const clean = text.replace(/90\s*(?:°|度|degrees?\b)/gi, '⊥')
-  if (/\d|[=:：]\s*(?!⊥)|高线|底边上的高|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|median|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
+  if (/\d|[=:：]\s*(?!⊥)|高线|底边上的高|角平分|外接|内切|相似|全等|斜率|钝角|两(?:个|只)|面积|周长|勾股|内角和|正弦|余弦|垂直平分|圆|\b(?:altitude|bisector|circle|area|perimeter|pythagor\w*|obtuse|similar|congruent)\b/i.test(clean)) return
   const labels = clean.match(/(?:三角形|[△Δ]|[Tt]riangle)\s*([A-Z])\s*([A-Z])\s*([A-Z])(?![a-zA-Z])/)
   const names = labels?.slice(1) ?? []
   if (new Set(names).size !== names.length || (clean.match(/三角形|[△Δ]|\btriangle\b/ig)?.length ?? 0) > 1) return
@@ -68,7 +68,7 @@ function triangleScene(q: Sketch, text: string): SceneAction | undefined {
   const corner = at?.[1] ?? at?.[2]
   if (right && names.length && (!corner || !names.includes(corner))) return
   if (/([A-Z])([A-Z])(?:[A-Z])?/.test(clean.replace(labels?.[0] ?? '', ''))) return
-  const median = /中线|顶点和对边的?中点|对边中点|vertex to (?:the )?midpoint/i.test(clean)
+  const median = /中线|顶点和对边的?中点|对边中点|median|vertex to (?:the )?midpoint/i.test(clean)
   if (median && (right || names.length || /三条|两条|重心/.test(clean))) return
   const vertex = equal || iso ? 50 : right ? 23 : 41
   const left = right ? 23 : 24
@@ -137,6 +137,7 @@ export function geometry(q: Sketch): Action | undefined {
   const source = subject(q, /三角形|[△Δ⊙]|垂直平分线|中垂线|perpendicular bisector|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|\bthese (?:points|vectors)\b/i)
   if (!source) return
   const text = source.replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/，/g, ',').replace(/−/g, '-').replace(/[$`]/g, '')
+    .replace(/∠\s*([A-Z])\s*等于\s*/g, '∠$1=')
     .replace(/\\vec\{([a-zA-Z])\}/g, '$1').replace(/\\angle\s*/g, '∠').replace(/\\triangle\s*/g, '△')
   if (/垂直平分线|中垂线|perpendicular bisector/i.test(text)) return bisector(q, text)
   if (triangle.test(text)) return triangleScene(q, text)

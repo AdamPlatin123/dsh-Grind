@@ -49,6 +49,23 @@ function sampling(q: Sketch, up: boolean, down: boolean, showOutput: boolean): S
   return scene(q, q.zh ? '沿前建立，沿后保持' : 'Setup and hold around the sampling edge', parts)
 }
 
+/** 仅在题目明确 Q 在此沿后改变时标出过渡。两段总线表示旧值和本沿采样值，绝不猜 0 或 1。 */
+function capture(q: Sketch, up: boolean): SceneAction | undefined {
+  return scene(q, q.zh ? 'D 触发器沿后更新输出，间距示意' : 'D flip-flop, timing not to scale', [
+    tag('clock', 9, 12, 'CLK'), tag('input', 9, 31, 'D'), tag('output', 9, 51, 'Q'),
+    segment('mark', 47, 5, 47, 59, { look: 'ghost' }),
+    segment('before', 18, up ? 18 : 6, 47, up ? 18 : 6), segment('edge', 47, up ? 18 : 6, 47, up ? 6 : 18, { look: 'bright' }),
+    segment('after', 47, up ? 6 : 18, 92, up ? 6 : 18),
+    segment('upper', 28, 25, 66, 25), segment('lower', 28, 37, 66, 37),
+    tag('sample', 47, 31, q.zh ? '采样值' : 'Sample'),
+    segment('oldHi', 18, 45, 55, 45), segment('oldLo', 18, 57, 55, 57),
+    tag('past', 32, 51, q.zh ? '旧值' : 'Prior'),
+    segment('a', 55, 45, 62, 57, { tone: 'mine' }), segment('b', 55, 57, 62, 45, { tone: 'mine' }),
+    segment('newHi', 62, 45, 92, 45, { look: 'bright' }), segment('newLo', 62, 57, 92, 57, { look: 'bright' }),
+    tag('new', 77, 51, q.zh ? '采样值' : 'Sample'), ...axis(65),
+  ])
+}
+
 /** 只取题目给出的等时位序列。每个单元正好一位，边界才允许跳变。 */
 function bits(q: Sketch, text: string): SceneAction | undefined {
   if (!/等(?:时|长)|每(?:一)?(?:拍|个时钟|位时间)|不归零|NRZ(?:-L)?\b|equal (?:bits?|slots?|intervals?)|per (?:clock|cycle)/i.test(text)) return
@@ -77,6 +94,8 @@ export function timing(q: Sketch): SceneAction | undefined {
   const up = rising.test(text) || /上升和下降沿|rising and falling edges/i.test(text)
   const down = falling.test(text) || /下降和上升沿|falling and rising edges/i.test(text)
   if (window.test(text) || strobe.test(text) && dataFlip.test(text)) {
+    if (up !== down && !window.test(text) && !/高电平|低电平|总是|一定|每次|必然|always|every/i.test(text)
+      && /\bQ\s*(?:随后|接着|之后|然后|才)(?:发生)?(?:翻转|改变|变化)|\bQ (?:then |subsequently )(?:changes|switches|toggles)\b/i.test(text)) return capture(q, up)
     if (/高电平|低电平|翻转|Q\s*(?:变化|波形|输出)|输出\s*Q|toggle|switches?|changes?|Q waveform/i.test(text)) return
     return sampling(q, up, down, !window.test(text) && dataFlip.test(text))
   }

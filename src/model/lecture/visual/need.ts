@@ -1,5 +1,5 @@
-import { clean, contextLine, explicitUse, noPicture, plainRequest, showing } from './need-speech.js'
-import { subjects, type Subject } from './need-objects.js'
+import { clean, contextLine, explicitUse, namedLesson, noPicture, plainRequest, showing } from './need-speech.js'
+import { subjects, type Topic } from './need-objects.js'
 import { candidates } from './need-models.js'
 
 export type VisualKind = 'wiring'|'bias'|'wave'|'equivalent'|'space'|'force'|'field'|'geometry'|
@@ -25,7 +25,12 @@ function misleading(kind:VisualKind, s:string):boolean {
   }
 }
 
-function objectOf(s:string, active=false) {
+function objectOf(s:string, active=false):Topic|undefined {
+  const named=!active&&namedLesson(s)
+  if(named){
+    const cue=subjects.find(r=>r.kind===named.kind&&r.object.test(s))
+    return cue?{...named,action:cue.action}:named
+  }
   return subjects.find(r=>r.object.test(s) && !misleading(r.kind,s) && (!active||r.action.test(s)))
 }
 
@@ -44,14 +49,14 @@ const follow: Partial<Record<VisualKind,RegExp>> = {
   function:/(?:最[高低]点|顶点).{0,8}(?:在|落到|移到|位于)|[这那]条线.{0,6}(?:向|往)[左右上下]|曲线.{0,8}(?:最低|最高|斜率|截距)|横坐标.{1,18}纵坐标/,
 }
 
-function reference(s:string,explicit:boolean,prior:readonly string[]):Subject|undefined{
+function reference(s:string,explicit:boolean,prior:readonly string[]):Topic|undefined{
   for(const t of prior){
     const r=objectOf(t)
     if(!r)continue
     // 一旦找到了具体对象就停。不能跳过不相干的近题，把更远的实验硬接上来。
     if(misleading(r.kind,s))return
     if(explicit&&(plainRequest.test(s)||showing.test(s)||placeholder.test(s)))return r
-    if(follow[r.kind]?.test(s)||(placeholder.test(s)&&meaningful.test(s)&&r.action.test(s)))return r
+    if(follow[r.kind]?.test(s)||(placeholder.test(s)&&meaningful.test(s)&&r.action?.test(s)))return r
     return
   }
 }
@@ -81,9 +86,13 @@ export function visualNeed(line:string,context:readonly string[]):Need|undefined
     const r=own??(!topic?reference(s,explicit,prior):undefined)
     if(r){
       const near=prior.find(t=>objectOf(t)?.kind===r.kind ||
+        r.kind==='process'&&/\b(?:saw|see|watch\w*) (?:a|an|the) [a-z]+ with\b/i.test(t)||
         r.kind==='function'&&/速度.{0,5}时间|velocity.time/i.test(s)&&/匀[加变减速]|constant acceleration/i.test(t))
-      return {kind:r.kind,models:candidates(r,s,prior,near,!own),explicit}
+      // “从台面抛出小球，画出小球的轨迹”仍是本步的明示要求。不能把下一张图的要求提前。
+      const next=clauses[i+1]?.trim()
+      const requested=!!next&&explicitUse(next)===true&&(plainRequest.test(next)||objectOf(next)?.kind===r.kind)
+      return {kind:r.kind,models:candidates(r,s,prior,near,!own),explicit:explicit||requested}
     }
-    if(topic)prior.unshift(s)
+    if(contextLine(s))prior.unshift(s)
   }
 }

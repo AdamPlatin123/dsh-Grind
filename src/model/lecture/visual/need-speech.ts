@@ -1,4 +1,4 @@
-import { subjects as lessons } from '../labs/catalog.js'
+import { lessonIndex } from './need-titles.js'
 import { aboutTerms } from '../physics/choose.js'
 
 // 只拼源文件里的固定表达式。每一组分别处理中文和英文，不把讲稿当正则或代码。
@@ -16,8 +16,8 @@ export const clean = (s: string) => s.replace(/([xe])([⁰¹²³⁴⁵⁶⁷⁸�
   .replace(/\b(?:H\s*2\s*[OS](?:\s*2)?|[NSC]\s*O\s*2|C\s*H\s*4|N\s*H\s*3|O\s*3)\b/g, m=>m.replace(/\s/g,''))
 
 export const noPicture = either(
-  /(?:不[必用要需想再去]|无需|无须|别|免去|省[去略]|跳过|不需要|用不着|没必要|不依赖|没有必要|不是要你?)(?!公式|文字|列式|推导|算式)(?:再|用|去|看|重复|在这里|给我|任何|新的?|这[个张幅]){0,4}(?:画|绘|作图|演示|示意|展示|可视化|动[画图]|[^\s,。]{0,8}图(?!书))/,
-  /不(?:画|绘|作图|看图|演示|配图)|(?:画图|图|演示)(?:就|可以)?(?:算了|免了|不必了|不用了|省去|省略)|口头(?:说[明清]|解释|讲解)(?:就够|即可|就[行好])|只(?:要|需要|用)?(?:文字|口头|口算|结论|说结论|给答案|列式|算数|讲定义|背诵)/,
+  /(?:不[必用要需想再去]|无需|无须|别|免去|省[去略]|跳过|不需要|用不着|没必要|不依赖|没有必要|不是要你?)(?!公式|文字|列式|推导|算式)(?:再|继续|用|去|看|重复|在这里|给我|任何|新的?|这[个张幅]){0,4}(?:画|绘|作图|演示|示意|展示|可视化|动[画图]|[^\s,。]{0,8}图(?!书))/,
+  /(?:不[要必用]|无[需须]|别|不需要|没必要)(?:再|继续)?(?:在|把|将)?[^,。]{0,12}(?:标[在上到注明出记这那]|圈[出住]|涂[上成])|不(?:画|绘|作图|看图|演示|配图)|(?:画图|图|演示)(?:就|可以)?(?:算了|免了|不必了|不用了|省去|省略)|口头(?:说[明清]|解释|讲解)(?:就够|即可|就[行好])|只(?:要|需要|用)?(?:文字|口头|口算|结论|说结论|给答案|列式|算数|讲定义|背诵)/,
   /\b(?:do not|don['’]t|not|never|no need to|needn['’]t|skip|without|avoid|no) (?:\w+ ){0,3}(?:draw\w*|plot\w*|graph\w*|show\w*|illustrat\w*|sketch\w*|diagrams?|visuals?|pictures?|animation|charts?|maps?)\b/,
   /\b(?:text only|words only|in words only|just (?:the )?(?:answer|definition))\b/)
 
@@ -43,17 +43,18 @@ const announce = either(
 
 // 只提到某种“图”跟请人看它是两件事。
 const request = either(
-  /[绘描]制|[绘描]图|(?<![动漫图计油名壁绘插中])画(?![面家质作笔展派廊册布风蛇像])|作图|作出|作(?:一条)?垂线|作[△∠]|示意一下|演示|可视化(?!编码)|标[出上注记]|圈[住出起来]|涂[上成]|用(?:结构|语法|示意|柱状|条形|折线|几何|函数|电路|时序|流程|受力)?图|(?:给|来|要)(?:我|你)?一?[张幅个][^,。]{0,18}图(?!书)|给.{0,3}看.{0,3}图|图解|[显展]示.{0,8}(?:图|曲线|位置|路径|波形)/,
+  /[绘描]制|[绘描]图|(?<![动漫图计油名壁绘插中])画(?![面家质作笔展派廊册布风蛇像])|作图|作出|作(?:一条)?垂线|作[△∠]|示意一下|演示|可视化(?!编码)|(?<![目指坐路地光])标[出上注记在到]|圈[住出起来]|涂[上成]|用(?:结构|语法|示意|柱状|条形|折线|几何|函数|电路|时序|流程|受力)?图|(?:给|来|要)(?:我|你)?一?[张幅个][^,。]{0,18}图(?!书)|给.{0,3}看.{0,3}图|图解|[显展]示.{0,8}(?:图|曲线|位置|路径|波形)/,
   /\b(?:draw|redraw|sketch|visuali[sz]e|illustrate|animate|highlight|shade|mark|label|trace|map out|show me (?!that)|show (?:a|the) (?:diagram|graph|plot|curve|path|shape|map|cross.section|timing diagram))\b/,
   /(?:^|\bplease |\blet.s |\bcan you )(?:graph|plot|diagram|outline)\b/)
 // “看这棵二叉树”有具体对象时也是指图。“看这个例子”本身不能借上一步的图。
 const pointing = either(
-  /(?:看|瞧|观察|留意|注意|盯着)(?:一下|一眼|一看)?[这那][两三几]?[条个棵张幅段面块颗根组列排点支座只]|\b(?:look at|observe|notice|focus on) (?:this|that|these|those)\b/,
-  /(?:看|观察|对照)(?:[^,。]|,(?=\s*[+−\d-])){0,24}(?:抛物线|割线|切线|电场线|键角|电子云|半透膜|黎曼和|截面|投影线|受力方向|受力情况)/)
+  /看这里[, ]|(?:看|瞧|观察|留意|注意|盯着)(?:一下|一眼|一看)?[这那][两三几]?[条个棵张幅段面块颗根组列排点支座只]|\b(?:look at|observe|notice|focus on) (?:this|that|these|those)\b/,
+  /(?:看|观察|对照)(?:[^,。]|,(?=\s*[+−\d-])){0,24}(?:抛物线|割线|切线|电场线|磁场方向|电场方向|静态工作点|负载线|地轴|键角|分子构型|空间结构|电子云|半透膜|黎曼和|截面|投影线|受力方向|受力情况)/,
+  /\b(?:look at|observe|notice) (?:the |an? )?(?:\w+ ){0,4}(?:molecular (?:geometry|structure|shape)|spatial structure|bond angle|magnetic field|electric field|axial tilt|bias point)\b/)
 export const showing = either(
   /如图|图(?:像|象)?怎么[读看]|(?:看|瞧|盯|读|对照)[^,。]{0,18}(?:图(?!书|像识别)|曲线|箭头|阴影|虚线|电场线|磁感线|红线|蓝线|坐标轴|波形|色块)/,
-  /(?:(?<!视)图|图像|图象|坐标轴|曲线|数轴|地图|时间轴|波形|白板)(?:[上中里]|的?[左右上下](?:[上下]角|方|侧|边))|[这那][根条张幅块些个].{0,4}(?:图|箭头|曲线|阴影|虚线)|[拖挪][动移着到一下]|沿.{0,4}箭头|[红蓝绿黄]色?箭头/,
-  /\b(?:look at|on|in|from|along|see|using) (?:this|our|the|a) (?:\w+ ){0,2}(?:graph|chart|plot|map|diagram|figure|curve|arrow|axis|grid|waveform)\b/,
+  /(?:(?<!视)图|图像|图象|坐标轴|曲线|数轴|地图|时间[轴线]|波形|白板)(?:[上中里]|的?[左右上下](?:[上下]角|方|侧|边))|[这那][根条张幅块些个].{0,4}(?:图|箭头|曲线|阴影|虚线)|[拖挪][动移着到一下]|沿.{0,4}箭头|[红蓝绿黄]色?箭头/,
+  /\b(?:look at|on|in|from|along|see|using) (?:this|our|the|a) (?:\w+ ){0,2}(?:graph|chart|plot|map|diagram|figure|curve|arrow|axis|grid|waveform|timeline)\b/,
   /\b(?:(?:this|these|that|those|shaded|highlighted|red|blue) (?:curve|arrow|dot|line|region|diagram|graph|plot|figure)s?|drag|slide the point)\b/)
 
 export const plainRequest = either(
@@ -62,7 +63,10 @@ export const plainRequest = either(
   /^(?:(?:please|can|could|would|you|let['’]s|now) )*(?:draw|show|sketch|illustrate|plot|graph|visuali[sz]e)(?: (?:me|it|this|that|a|the|picture|diagram|graph|again|please))*$/)
 
 // 短标题里的“查找”“分解”等是名词。精确标题仍可给下一句“画出来”提供对象。
-const titles = new Set(Object.values(lessons).flatMap(({spec})=>[spec.title,spec.en].map(t=>clean(t).toLowerCase())))
+const titles = lessonIndex(clean)
+const titleRequest = /^(?:(?:请|请你|能否|先|再|给我|帮我|把){0,4}(?:画出|画一下|画|演示|展示|示意|可视化|图解|看一下|看看|看)(?:一下|这节课|实验)?|(?:(?:please|can you|could you) )?(?:draw|show me|show|sketch|illustrate|visuali[sz]e|look at) )\s*/i
+export const namedLesson = (s:string) => titles.get(s.toLowerCase()) ??
+  titles.get(s.replace(titleRequest,'').toLowerCase())
 const standalone = either(
   /^(?:入栈|出栈|压栈|栈顶|入队|出队|队首|队尾|队列|图的遍历|二分查找|可回滚并查集|发射极|波的叠加(?:与干涉)?|[横纵声]波的传播|[凸凹]透镜成像|双光子干涉|概率密度|电场方向|时间顺序|介词短语的修饰对象)$/,
   /^(?:[单双]向?链表|链表|哈希表|二叉(?:搜索|查找)?树|数组|并查集|二分查找)的?(?:查找|搜索|插入|删除|遍历|扩容|合并|左右边界)$/,
@@ -73,9 +77,9 @@ export const contextLine = (s:string) => !!s && !noPicture.test(s) && !preview.t
 
 /** undefined 为本步没有提出视觉任务，false 为还须核对实际的动作。 */
 export function explicitUse(s:string):boolean|undefined {
-  if(!contextLine(s)||aboutTerms(s)||standalone.test(s))return
-  const explicit=request.test(s)||showing.test(s)||plainRequest.test(s)
+  if(!contextLine(s)||aboutTerms(s)||standalone.test(s)||titles.has(s.toLowerCase()))return
+  const explicit=request.test(s)||showing.test(s)||plainRequest.test(s)||!!namedLesson(s)
   if(definition.test(s)&&!explicit)return
-  if(!explicit&&(announce.test(s)||titles.has(s.toLowerCase())))return
+  if(!explicit&&announce.test(s))return
   return explicit||pointing.test(s)
 }

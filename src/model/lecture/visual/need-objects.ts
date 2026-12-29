@@ -4,11 +4,15 @@ import { either } from './need-speech.js'
 /** 对象和对它做的事必须同时在场。只说对象名称可以用来消歧，但不会触发上板。
  * models 是该对象允许的实验范围。只从正式选课器的结果中取交集，不按分支取默认实验。
  */
-export interface Subject {
+export interface Topic {
   kind: VisualKind
+  models: string
+  named?: true
+  action?: RegExp
+}
+export interface Subject extends Topic {
   object: RegExp
   action: RegExp
-  models: string
 }
 const subject = (kind: VisualKind, object: RegExp, action: RegExp, models = ''): Subject =>
   ({ kind, object, action, models })
@@ -34,7 +38,7 @@ const pulse = either(sequence,
   /跳变|翻转|锁存(?!器)|才变|采[样集]|保持.{0,5}[01高低]|变[为成]|拉[高低]|移到|先[到来]|错开|第.{1,3}[拍级]|进位|输出[01高低]|延迟了|触发时|响应[时点]|到达|读入|传到|生效|对齐|持续|抖动/,
   /\b(?:toggl\w*|switch\w*|sample[sd]?|latche[sd]|delay\w*|arriv\w*|high to low|low to high|goes (?:high|low)|on (?:a |the )?(?:rising|falling|clock) edge|at (?:tick|cycle)|shift\w* (?:in|out))\b/)
 const micro = either(direction,move,
-  /分开|键角.{0,7}[0-9]|(?:比较|对比).{0,30}(?:形状|结构|构型|键角)|分离|解离|配对|分裂[时成]|排[成列在]|排列|结合|断[裂开]|连接|成键|摆成|弯[曲折]|线形|直线型|四面体|折线形|围[绕成]|转[录运]|复制|渗[入出]|渗透[到向过]|扩散(?!系数|方程)|通过|流[向入出]|跃迁|隧穿|发射|吸收|散射|干涉|振荡|自旋.{1,5}翻转/,
+  /分开|(?:两根|两条).{0,12}键.{0,10}(?:构成|形成|弯成|夹角)|键角.{0,7}[0-9]|(?:比较|对比).{0,30}(?:形状|结构|构型|键角)|分离|解离|配对|分裂[时成]|排[成列在]|排列|结合|断[裂开]|连接|成键|摆成|弯[曲折]|线形|直线型|四面体|折线形|围[绕成]|转[录运]|复制|渗[入出]|渗透[到向过]|扩散(?!系数|方程)|通过|流[向入出]|跃迁|隧穿|发射|吸收|散射|干涉|振荡|自旋.{1,5}翻转/,
   /\b(?:compare .{0,30}(?:shapes?|structures?|angles?)|separat\w*|split\w*|pair up|align\w*|arrang\w*|replicat\w*|traver\w+|migrat\w*|binds? to|bonded|bent|tetrahedral|diffus\w*|flow\w*|tunnels?|absorbs?|emits?|transitions? (?:to|from)|oscillat\w*)\b/)
 
 // 交叉处优先认所看的图。例如计数器波形是数字时序，场线不是函数曲线，航线不是算法路径。
@@ -54,13 +58,18 @@ export const subjects: readonly Subject[] = [
   subject('field', /电场|磁场|电磁感应|磁[通感]线?|电[势位]线|等势[线面]|场线|场强|磁感应强度|高斯面|安培环路|洛伦兹力|感应电流|点电荷|带电粒子|库仑力|磁[极铁针]|引力场|矢量场|\b(?:(?:electric|magnetic|gravitational|vector) fields?|field lines?|magnetic flux|lorentz force|point charges?|charged particles?|induced currents?|gaussian surface|equipotential\w*)\b/i,
     either(direction,move,change,/分布|疏密|出发|终止|环绕|穿[入出]|进[入出]|出纸面|入纸面|纸面[内外]|偏[向折]|吸引|排斥|切割|弯曲|闭合|radiat|curv|deflect|repel|attract|into the page|out of the page/),
     'field magnetic gaussball induction amperepath crossdrift biotloop lenzbrake rotatingfield pnfield dielectric maxwellgap'),
-  subject('wiring', /接线图|接法|接线|电路图|原理图|回路|支路|导线|电路|电源|电阻|开关|灯泡|电容|电感|电流表|电压表|二极管|运放|三极管|基极|集电极|发射极|\b(?:circuits?|schematic|wiring|resistors?|battery|bulbs?|capacitors?|diodes?|transistor|op[ -]?amp)\b/i,
+  subject('wiring', /接线图|接法|接线|电路图|原理图|回路|支路|导线|电路|电源|电阻|开关|灯泡|电容|电感|电流表|电压表|二极管|运放|三极管|基极|集电极|发射极|[与或]非?门|非门|异或门|\b(?:(?:and|or|nor|nand|not|xor) gates?|circuits?|schematic|wiring|resistors?|battery|bulbs?|capacitors?|diodes?|transistor|op[ -]?amp)\b/i,
     topology, 'netfold nodewalk sourceport currentprobe rcflow rcswitch logiccmos gpio'),
-  subject('wave', /波形|正负半周|负半周|正半周|削顶|纹波|信号[源波]|频谱|采样[点率]|混叠|相位差|横波|纵波|声波|波峰|波谷|波节|驻波|波的[传叠]|波长|相[消长]干涉|双缝[衍干]|电磁波|\b(?:waveforms?|waves?|wave crests?|troughs?|sound waves?|standing waves?|electromagnetic waves?|phase shift|interference fringes?|aliasing|clipping|ripple voltage)\b/i,
-    either(direction,move,change,/传播|叠加|相[消长]|[同反]相|错开|削[平掉]|被[削截]|峰值|通过|滤掉|重合|[正负]半周[时内]|propagat|superpos|out of phase|in phase|invert|align|peak at/),
+  subject('wave', /波形|正负半周|负半周|正半周|削顶|(?:信号|波[峰谷形]|输出).{0,12}被?[削截]平|纹波|信号[源波]|频谱|采样[点率]|混叠|相位差|横波|纵波|声波|波峰|波谷|波节|驻波|波的[传叠]|波长|相[消长]干涉|双缝[衍干]|电磁波|\b(?:waveforms?|waves?|wave crests?|troughs?|sound waves?|standing waves?|electromagnetic waves?|phase shift|interference fringes?|aliasing|clipping|(?:output|signal) (?:is |gets )?clipped|ripple voltage)\b/i,
+    either(direction,move,change,/传播|叠加|相[消长]|[同反]相|错开|削[平掉]|被[削截]|峰值|通过|滤掉|重合|[正负]半周[时内]|propagat|superpos|out of phase|in phase|invert|align|peak at|clipped/),
     'aliaspair tonefilter rlcprobe cescope rectcap rcflow rcswitch wave sound standing interference doppler twoslit grating radiation groupwave'),
   subject('function', /供[求给需]曲线|供需[图线]|供求关系图|供给[线量]|需求曲线|均衡[点价]|价格上限|生产可能性|种群增长|滴定曲线|加热曲线|(?:p\s*-?\s*v|[vasx]\s*-?\s*t)\s*图|速度(?:随|与|和|-)?时间(?:图|的?变)|速[度率]时间[图线]|位移[与和-]?时间图|\b(?:(?:supply|demand) curve|price ceiling|(?:velocity|position)[ -]time graph|heating curve|titration curve|logistic growth)\b/i,
     graph, 'market ceiling elasticity frontier population titration phase heatpaths motion'),
+  // 同样说“碰撞”，板块边界看地图，明确俯冲剖面时才看空间关系。
+  subject('space', /板块.{0,22}(?:剖面|断面|截面)|(?:剖面|断面|截面).{0,22}板块|(?:cross.section|profile).{0,32}(?:subduction|tectonic plates?)/i,
+    either(move,direction,/俯冲|下沉|挤压|抬升|subduct/)),
+  subject('map', /(?:地质|构造|大陆|海洋|太平洋|南极洲|印度|欧亚|亚欧|非洲|北美|南美|美洲|印度洋|澳大利亚)板块|板块.{0,8}(?:边界|构造|碰撞|俯冲|挤压|交界|相向)|\b(?:(?:tectonic|oceanic|continental|eurasian|indian) plates?|plate (?:boundaries|tectonics))\b/i,
+    either(move,direction,/碰撞|俯冲|挤压|相向|相背|分离|collid|collis|subduct|converg|diverg/)),
   subject('force', /受力|力的方向|力的分解|合外?力|分力|重力|正压力|支持力|法向力|摩擦力|拉力|推力|张力|弹力|力矩|力臂|牛顿第二定律|斜面|斜坡|滑轮|杠杆|[几两三四1-4][个支道]力|力的作用点|简支梁|支反力|支座反力|弯矩图|剪力图|浮力|浮沉|排开.{0,4}水|浸[入没]|漂浮|上浮|浮起|弹簧|单摆|双摆|摆球|向心力|线轴|定滑轮|\b(?:free.body|forces?|friction|tension|normal reaction|gravity|weight vector|pulley|incline[d]? plane|incline|torque|lever|support reaction|beam|buoyan\w+|spring(?:[ -](?:mass|oscillator))?|pendulum)\b/i,
     force, 'force incline recoilwedge spring pulley lever pendulum doublebob spoolpull buoyancy simplebeam strikepivot rollrace spinwork circular'),
   subject('force', /斜抛|平抛|上抛|抛体|抛出|自由落体|小球|小车|木块|物块|滑块|匀(?:速|加速|减速|变速)(?:直线)?运动|刹车|运动轨迹|碰撞|圆周运动|卫星轨道|机械能|\b(?:projectile|free fall|launch angle|ball|block on|wood(?:en)? block|cart|constant acceleration|circular motion|collision|satellite orbit)\b/i,
@@ -82,7 +91,7 @@ export const subjects: readonly Subject[] = [
     /%|人|票|件|分/),
   subject('micro', /细胞|染色[体单]|姐妹染色|半透膜|渗透作用|双螺旋|碱基[对配]|核糖体|线粒体|叶绿体|遗传方格|杂交|豌豆花色|\b(?:dna|rna|osmosis|mitosis|meiosis|chromosomes?|chromatids?|cell (?:membrane|division|nucleus)|semipermeable membrane|punnett square)\b/i,
     micro, 'osmosis division mendel'),
-  subject('micro', /分子(?![母式])|双氧水|过氧化氢|二氧化[碳硫氮]|甲烷|硫化氢|臭氧|原子|化学键|共价键|键角|孤对电子|晶格|离子|电子对|电子式|氢键|\b(?:H2O2?|H2S|CO2|SO2|NO2|O3|CH4|NH3|VSEPR|carbon dioxide|sulfur dioxide|nitrogen dioxide|ozone|hydrogen sulfide|molecules?|molecular (?:shape|geometry|structure)|atoms?|chemical bonds?|bond angles?|crystal lattice|ions?)\b/i,
+  subject('micro', /分子(?![母式])|双氧水|过氧化氢|二氧化[碳硫氮]|甲烷|硫化氢|臭氧|原子|化学键|共价键|键角|孤对电子|晶格|离子|电子对|电子式|氢键|\b(?:H2O2?|H2S|CO2|SO2|NO2|O3|CH4|NH3|VSEPR|carbon dioxide|sulfur dioxide|nitrogen dioxide|ozone|hydrogen sulfide|molecules?|molecular (?:shape|geometry|structure)|spatial structure of (?:water|methane|carbon dioxide)|atoms?|chemical bonds?|bond angles?|crystal lattice|ions?)\b/i,
     micro, 'vsepr balancing bragg bandflow'),
   subject('micro', /量子[态比纠]|能级|原子核|电子云|光子|光电效应|隧穿|电子[在从跃运]|粒子[在从碰]|载流子|耗尽[区层]|能带|p\s*-?\s*n\s*结|\b(?:qubits?|photons?|energy levels?|electrons?|quantum (?:state|tunneling)|spin states?|charge carriers?|p[ -]?n junction)\b/i,
     micro, 'lightpairs lighthom lightrabi bloch bellpair tunneling fieldmode photoelectric oscillator zeeman hydrogen spinpath kineticbox doping pnfield junction'),
@@ -92,12 +101,14 @@ export const subjects: readonly Subject[] = [
     operation, 'topoqueue dijkstra spanning astar traversal bubble partition bisect recursion stairs kmptable kmp bagdp huffman kmap'),
   subject('map', /地图|等高线(?!上|与梯度)|地形[图剖]|经纬[度线网]|纬度|经度|海岸线|分水岭|河流|流域|长江|黄河|珠江|湄公河|亚马孙河|尼罗河|洋流|航线|航海路线|行军路线|迁[移徙]路线|迁徙|贸易路线|丝绸之路|麦哲伦|环球航行|地理分布|人口分布|空间分布|疆域|版图|地理位置|河西走廊|山脉|\b(?:map|coastline|latitude|longitude|river|watershed|trade routes?|migration routes?|silk road|magellan|circumnavigation|population distribution|geographic\w* distribution|territor\w*)\b/i,
     either(direction,move,/出发|抵达|到达|沿海|沿着|途经|流[入经向到]|分布在|集中在|入海|绕[过行]|穿越|横跨|位于|相邻|交界|疏密|flows?|borders?|runs? (?:from|to)|sailed|travels?|along|located|across|compare/),
-    'voyage contours longitude dustBowl'),
+    'voyage contours longitude'),
   subject('timeline', /(?:1\d{3}|20\d\d)\s*年[^,]{1,32},\s*(?:1\d{3}|20\d\d)\s*年.+|(?:1\d{3}|20\d\d)\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日.{1,24}\d{1,2}\s*月\s*\d{1,2}\s*日/,
     /\d(?:\s*年|\s*日).{0,12}(?:发生|建立|成立|开始|结束|废除|签|广播|投降|宣布|攻[占克]|颁[布发]|独立|爆发)/, 'surrender'),
   subject('timeline', /时间[轴线]|年表|时间顺序|按年代|朝代[更顺]|公元前?\s*\d+\s*年.{1,24}公元前?\s*\d+\s*年|历史事件|大事[记年]|[12]\d{3}\s*年.{0,35}[12]\d{3}\s*年|投降[书日时签广]|先后顺序|过去(?:进行|完成)时|\b(?:timeline|chronolog\w*|sequence of events|surrender dates?|past continuous|past progressive|past perfect|(?:1\d{3}|20\d\d).{1,45}(?:1\d{3}|20\d\d))\b/i,
     either(sequence,/(?:时间[轴线]|年表)\s*:\s*(?:公元前?)?\d+年|排[列出]|标在|持续到|分[别布]在|相隔|先.{1,16}后|开始.{1,18}结束|arrange|put in order|lasted until/),
-    'surrender pastContinuous'),
+    'surrender dustBowl pastContinuous'),
+  subject('process', /自注意力|注意力(?:机制|分数|权重|计算)|缩放点积|查询(?:向量)?.{0,16}键.{0,16}(?:分数|相乘|权重|点积)|\b(?:(?:dot.product|self|transformer)[ -]attention|attention (?:weights|scores|mechanism)|query.{0,24}keys?.{0,40}(?:scores?|weights?|dot products?))\b/i,
+    either(change,sequence,/点积|加权求和|归一化|计算权重|分配权重|dot product|weighted sum|normali[sz]/), 'attention'),
   subject('geometry', /圆[的上心O内外周和切]|圆\s*[A-Z]\b|半径|直径|弦长|\b(?:circle|radius|diameter)\b/i,
     geometry, 'inscribed conic sine'),
   subject('function', /最[高低]点.{0,6}(?:原点|坐标轴|横轴|纵轴)|函数图[像象形]|函数曲线|函数[的图值]|三角函数|函数[式与和]|二次曲线|[一二三]次函数|指数函数|对数函数|正弦[函曲]|余弦函数|[xy]\s*轴|横坐标|纵坐标|[fg]\s*\(\s*x\s*\)|\by\s*=|[xy]\s*\^|sin\s*\(?x|cos\s*\(?x|导数|切线(?!段)|割线|曲线下|定积分|黎曼和|泰勒[级展多]|抛物线|函数的?极限|渐近线|\b(?:(?:square root|absolute value|logarithmic|exponential|cubic) function|function graph|graph of|graph y|parabola|quadratic|linear function|sine curve|derivative|tangent line|secant line|riemann sum|definite integral|taylor series|asymptote)\b/i,

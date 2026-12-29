@@ -48,7 +48,7 @@ it('堆栈同端进出、队列异端进出。没有节点值就只画子树角�
   const u = draw('structure', '画出队列的先进先出规则。', 'scene')
   expect(u.parts.find(x => x.id === 'in')!.x).toBeGreaterThan(u.parts.find(x => x.id === 'out')!.x2!)
   const tree = draw('structure', '画出二叉树中序遍历的访问顺序。', 'diagram')
-  expect(tree.nodes.map(x => x.label)).toEqual(['2 · 根', '1 · 左子树', '3 · 右子树'])
+  expect(tree.nodes.map(x => [x.label, x.value])).toEqual([['根', '2'], ['左子树', '1'], ['右子树', '3']])
 })
 
 it('时序的边沿与稳定区共享时轴，不用默认纳秒数', () => {

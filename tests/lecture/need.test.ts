@@ -248,3 +248,31 @@ describe('字幕和宿主实际传入的朗读文本',()=>{
       '这里只是说 $y$ 等于 3。','把 $y=x^2$ 翻译成中文。','下节我们画 $f(x)=x^2$ 的图像。'].map(line=>aloudOf(line)),['函数图像'])
   })
 })
+
+describe('准确点名课内实验',()=>{
+  it('明确提到工科或人文课名也要等讲到用图时',()=>{
+    check([
+      ['画出指令流水线与数据冒险。','timing',true,'pipeline'],
+      ['画一下。','timing',true,'pipeline',['指令流水线与数据冒险','时间轴']],
+      ['请演示最小生成树 · Prim 与 Kruskal。','structure',true,'spanning'],
+      ['请画出孔位与基准边。','space',true,'holeoffset'],
+      ['请展示有丝分裂和减数分裂。','micro',true,'division'],
+      ['看看美国黑风暴与干旱。','timeline',true,'dustBowl'],
+      ['Draw Dust Bowl and drought.','timeline',true,'dustBowl'],
+      ['Show me Morphological ambiguity.','process',true,'unlockable'],
+      ['画一下。','distribution',true,'encoding',['可视化编码与误导的坐标轴']],
+      ['请演示两支音叉的拍频。','wave',true,'beats'],
+      ['请画出牛顿求根与二分法。','function',true,'newtonroot'],
+      ['画出横波的传播。','wave',true,'wave'],
+    ])
+    silent(['指令流水线与数据冒险','可视化编码与误导的坐标轴','横波的传播','Dust Bowl and drought',
+      '不要画孔位与基准边。','下次再看有丝分裂和减数分裂。','Just the definition of graph traversal.'],['二次函数图像'])
+  })
+  it('一旦另给模型不支持的条件，保留要求并清空候选',()=>{
+    check([
+      ['请画出第一角法三视图。','space',true,'',['题目采用第三角法。']],
+      ['请画出单链表插入。','structure',true,'',['原题使用循环链表。']],
+      ['Draw it.','geometry',true,'',['三角形 ABC','最小生成树 · Prim 与 Kruskal']],
+    ])
+  })
+})

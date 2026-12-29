@@ -12,7 +12,7 @@ const token = String.raw`(?:[A-Za-z]\d{0,2}|\d{1,5}|NULL|null|nil|∅)`
 /** 结点名只作标签。用自己的格子 id，避免把 0、空指针或重名数据当成结点 id。 */
 export function chain(q: Sketch, labels: string[], link?: string): DiagramAction | undefined {
   if (labels.length < 2 || labels.length > 6 || labels.some(s => !s || s.length > 20)) return
-  const vertical = labels.length > 3 || labels.some(s => s.length > 9)
+  const vertical = labels.length > 2 || labels.some(s => s.length > 9)
   const nodes = labels.map((label, i) => ({ id: 'n' + i, label, row: vertical ? i : 0, col: vertical ? 0 : i }))
   const edges = nodes.slice(1).map(({ id }, i) => ({ from: nodes[i]!.id, to: id, ...(link ? { label: link } : {}) }))
   return { type: 'diagram', id: q.id, nodes, edges }
@@ -57,7 +57,7 @@ function splice(q: Sketch, text: string, insert: boolean): DiagramAction | undef
   const nodes: DiagramNode[] = [], edges: DiagramEdge[] = []
   if (both) {
     nodes.push({ id: 'p', row: 0, col: 0, label: prev, value: q.zh ? '若存在' : 'If present' },
-      { id: 'x', row: 0, col: 1, label: node }, { id: 'n', row: 0, col: 2, label: next, value: q.zh ? '若存在' : 'If present' })
+      { id: 'x', row: 1, col: 0, label: node }, { id: 'n', row: 2, col: 0, label: next, value: q.zh ? '若存在' : 'If present' })
     return { type: 'diagram', id: q.id, nodes, edges: [
       { from: 'x', to: 'p', label: 'prev' }, { from: 'x', to: 'n', label: 'next' },
       { from: 'p', to: 'x', label: 'next' }, { from: 'n', to: 'x', label: 'prev' },
@@ -65,13 +65,13 @@ function splice(q: Sketch, text: string, insert: boolean): DiagramAction | undef
   }
   for (const row of [0, 1]) {
     const a = 'p' + row, b = 'n' + row, x = 'x' + row
-    nodes.push({ id: a, label: prev, row, col: 0, value: row ? (q.zh ? '之后' : 'After') : (q.zh ? '之前' : 'Before') })
+    nodes.push({ id: a, label: prev, row: 0, col: row, value: row ? (q.zh ? '之后' : 'After') : (q.zh ? '之前' : 'Before') })
     if ((row === 1) === insert) {
-      nodes.push({ id: x, label: node, row, col: 1 })
+      nodes.push({ id: x, label: node, row: 1, col: row })
       if (insert) edges.push({ from: x, to: b, label: '① next' }, { from: a, to: x, label: '② next' })
       else edges.push({ from: a, to: x, label: 'next' }, { from: x, to: b, label: 'next' })
     } else edges.push({ from: a, to: b, label: 'next' })
-    nodes.push({ id: b, label: next, row, col: 2 })
+    nodes.push({ id: b, label: next, row: 2, col: row })
   }
   return { type: 'diagram', id: q.id, nodes, edges }
 }
@@ -86,7 +86,7 @@ function reversal(q: Sketch, text: string): DiagramAction | undefined {
   for (const row of [0, 1]) {
     names.forEach((label, col) => {
       const id = 'r' + row + col
-      nodes.push({ id, label, row, col, value: row ? (q.zh ? '反转后' : 'After') : (q.zh ? '反转前' : 'Before') })
+      nodes.push({ id, label, ...(names.length > 2 ? { row: col, col: row } : { row, col }), value: row ? (q.zh ? '反转后' : 'After') : (q.zh ? '反转前' : 'Before') })
       if (col) {
         const prior = 'r' + row + (col - 1)
         edges.push({ from: row ? id : prior, to: row ? prior : id, label: 'next' })
@@ -123,7 +123,7 @@ function binary(q: Sketch, text: string): DiagramAction | undefined {
   const order = n < 0 ? undefined : [[1, 2, 3], [2, 1, 3], [3, 1, 2]][n]
   const roles = q.zh ? ['根', '左子树', '右子树'] : ['Root', 'Left subtree', 'Right subtree']
   const nodes = roles.map((label, i) => ({
-    id: 'n' + i, row: i ? 1 : 0, col: [1, 0, 2][i]!, label: (order ? order[i] + ' · ' : '') + (triple?.[i + 1] ?? label),
+    id: 'n' + i, row: i ? 1 : 0, col: [1, 0, 2][i]!, label: triple?.[i + 1] ?? label, ...(order ? { value: String(order[i]) } : {}),
   }))
   return { type: 'diagram', id: q.id, nodes, edges: [{ from: 'n0', to: 'n1', label: q.zh ? '左' : 'L' }, { from: 'n0', to: 'n2', label: q.zh ? '右' : 'R' }] }
 }

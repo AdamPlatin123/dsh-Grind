@@ -39,10 +39,10 @@ function components(q: Sketch, { c, s, d, caption }: Slope): SceneAction | undef
   return scene(q, q.zh ? '斜面上的重力分解' : 'Weight components on an incline', [
     tag('title', 50, 5, q.zh ? '重力分解' : 'Resolve mg'),
     segment('slope', start - a * c * d, top + a * s, start + b * c * d, top - b * s, { look: 'faint' }),
-    dot('body', x, y), pointer('weight', x, y, x, y + length), tag('mg', x, y + length + 5, 'mg'),
-    pointer('along', x, y, x - u, y + v, { tone: 'mine' }),
+    dot('body', x, y), pointer('weight', x, y, x, y + length, { thick: false, look: 'plain' }), tag('mg', x, y + length + 5, 'mg'),
+    pointer('along', x, y, x - u, y + v, { tone: 'mine', thick: false, look: 'plain' }),
     tag('parallel', x - 32 * d, y + v - 6, 'mg sin θ'),
-    pointer('into', x, y, x + u, y + w, { tone: 'mine' }),
+    pointer('into', x, y, x + u, y + w, { tone: 'mine', thick: false, look: 'plain' }),
     tag('perpendicular', x + 32 * d, y + w + 2, 'mg cos θ'),
     segment('joinAlong', x - u, y + v, x, y + length, { look: 'ghost' }),
     segment('joinInto', x + u, y + w, x, y + length, { look: 'ghost' }),

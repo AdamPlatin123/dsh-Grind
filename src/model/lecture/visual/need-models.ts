@@ -1,5 +1,5 @@
 import { applicable, selectModels } from '../physics/choose.js'
-import type { Subject } from './need-objects.js'
+import type { Topic } from './need-objects.js'
 
 // 正式选课器中若干短课题要求精确命中。只在动作已经判明后，把等义的说法交回原入口。
 // 这里不加任何原题没有的参数，遇到不同条件仍须通过原入口的 applicable。
@@ -8,6 +8,7 @@ const names: readonly [RegExp,string][] = [
   [/\bcross.section of (?:the |a )?cube\b|\bplane (?:slices?|cuts?) (?:the |a )?cube\b/i,'立方体截面'],
   [/\b(?:push\w*|pop\w*)\b.{0,30}\bstack\b|\bstack\b.{0,30}\b(?:push\w*|pop\w*)\b/i,'入栈'],
   [/(?:小球|物块|石块).{0,15}(?:米|\bm\b)\s*高(?:处)?.{0,8}(?:由静止|从静止)释放|水平抛出|(?:小球|物块).{0,8}自由下落|\b(?:ball|projectile) (?:is |was )?(?:launched|thrown) horizontally\b/i,'抛体运动'],
+  [/(?:水分子|二氧化碳|甲烷|\b(?:H2O|CO2|CH4)\b).{0,12}(?:空间结构|立体构型|分子构型|折角)|(?:spatial structure|molecular shape) of (?:water|methane|carbon dioxide|H2O|CO2|CH4)\b/i,'分子形状'],
   [/D\s*型?触发器|\bd[ -]?flip[ -]?flop\b/i,'D 触发器'],
   [/速度(?:与|和|-)?时间图|\bv\s*-\s*t\s*图|velocity.time graph/i,'速度时间图'],
   [/(?:沿|从|正).{0,5}(?:左|上|前)(?:边|面|方)?看.{0,8}(?:底孔|投影|虚线)/,'三视图'],
@@ -20,7 +21,8 @@ const incompatible: Readonly<Record<string,RegExp>> = {
   dijkstra: /无权|负权|负边|广度优先|\b(?:BFS|unweighted|negative weights?)\b/i,
   lifo: /循环队列|单调[队栈]|双端队列|调度队列|消息队列|阻塞队列|优先队列|\b(?:deque|circular queue|priority queue|call stack)\b/i,
   probing: /删除|链地址|拉链法|二次探测|双重散列|delet|quadratic probing|separate chaining/i,
-  bst: /堆[化排]|二叉树|红黑树|遍历|binary tree|traversal|\b(?:AVL|red.black tree)\b/i,
+  bst: /堆[化排]|平衡二叉|红黑树|遍历|traversal|\b(?:AVL|red.black tree)\b/i,
+  attention: /(?:[2-9]|\d\d+|[两二三四五六七八九])\s*维|(?:四|五|六|[4-9])\s*个键|\b(?:two|three|[2-9]|\d\d+)[ -]dimensional\b/i,
   cubeplane: /圆[柱锥球]|棱[柱锥]|长方体|四面体|球[体面]|非立方体|\b(?:sphere|cylinder|cone|tetrahedron|cuboid|prism)\b/i,
   voyage: /精确|实际|真实距离|全[部程]距离|逐[日段]|每一站|\b(?:exact|precise|actual|distance|daily)\b/i,
   pastContinuous: /过去完成时|past perfect/i,
@@ -37,6 +39,7 @@ const incompatible: Readonly<Record<string,RegExp>> = {
 
 // 仅把省略的特定动作接回相符的上文。提到“这条边”不能从上节的同类课题借图。
 const follow: Readonly<Record<string,RegExp>> = {
+  attention:/查询|权重|点积|\b(?:query|weights?|dot product)\b/i,
   linked:/沿.{0,8}指针|next pointer|follow.{0,20}next/i,
   incline:/受力|自由体|重力|支持力|斜坡|力的分解|力的方向|free.body|force diagram|normal force/i,
   force:/受力|推力|摩擦力|free.body|friction/i,
@@ -69,12 +72,24 @@ function squareExample(name: string, text: string): boolean {
   return true
 }
 
-export function candidates(r:Subject, s:string, prior:readonly string[], near:string|undefined, inherited:boolean):string[] {
+// 原模型中的例子有具体前提。题面另给树种、递归关系或英语原句时，宁可留给原生板书。
+function fitsExample(name: string, text: string): boolean {
+  switch(name){
+    case 'bst': return /二叉(?:查找|排序|搜索)树|\b(?:binary search tree|bst)\b/i.test(text)
+    case 'recursion': return !/\w+\s*\(\s*\d+\s*\)/i.test(text)||/阶乘|\bfactorial\b/i.test(text)
+    case 'attachment': return !/\b(?:saw|see|watch\w*|with)\s+(?:a |the |an )?[a-z]+\b/i.test(text) ||
+      /\bi saw a guide with binoculars\b/i.test(text)
+    default: return squareExample(name,text)
+  }
+}
+
+export function candidates(r:Topic, s:string, prior:readonly string[], near:string|undefined, inherited:boolean):string[] {
   const allowed=r.models.split(' ')
   const local=near?s+' '+near:s
   const scope=[s,...prior].join(' ')
   const accepts=(name:string)=>allowed.includes(name)&&!incompatible[name]?.test(local)&&
-    squareExample(name,local)&&applicable(name,local,scope)
+    fitsExample(name,local)&&applicable(name,local,scope,r.named)
+  if(r.named)return accepts(r.models)?[r.models]:[]
   const from=(line:string,context:readonly string[])=>{
     const alias=names.find(([re])=>re.test(line))?.[1]
     return selectModels([line,alias],context).filter(accepts)
