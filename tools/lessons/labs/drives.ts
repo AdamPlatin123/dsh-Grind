@@ -47,4 +47,19 @@ export const examples:Record<string,Example>={
       ['改看 150% 励磁下的同步解。自己拖金点和橙点，看看同样的输出转矩还可以用多大的夹角得到。','Compare the locked solution at 150% excitation. Drag gold and orange. How small can the gap be for the same output torque?','cycle','delta',{excite:150}],
     ],
   },
+  stepdrive:{
+    setup:['两相永磁步进电机有两对极。先让 A 相通正电流保持在起点。每个脉冲让它按表切换一列，假设转子都能跟上，逆时针为正。',
+      'A two-phase PM stepper has two pole pairs. Positive A holds the starting position. Each pulse advances one column. Assume ideal settling. Counterclockwise is positive.'],
+    ask:['正向单相整步。两个脉冲后，机械位移是多少？标在脉冲 2 下方。','After two forward one-phase steps, mark mechanical travel below pulse 2.'],
+    lecture:[
+      ['脉冲 2 时，A 相已经反号了。这代表转子折回来了吗？','Phase A has changed sign by pulse 2. Did the rotor go back?',undefined,'travel'],
+      ['第一个脉冲从正 A 换到正 B。电流箭头转过 90°，金弧只走了 45°，因为有两对极。','The first pulse changes positive A to positive B. The current arrow turns 90°. The gold arc spans only 45° because there are two pole pairs.','first','step'],
+      ['第二个脉冲换成负 A。相对于正 B，箭头仍沿同一方向转。橙点累计走了正 90°。','The second pulse selects negative A. From positive B the arrow keeps turning the same way. The orange dot has advanced 90° in total.','second','travel'],
+      ['第四个脉冲又是正 A。电流重复了，橙点却在对面。轴再走四步才回到原来那一侧。','Pulse 4 returns to positive A. The current pattern repeats, but the orange dot is opposite its start. It takes four more pulses to return.','fourth','travel'],
+      ['现在把第 3 步设为折返点。第 4 步回到第 2 步的接线。阶梯下降，轴退了 45°。','Reverse after pulse 3. Pulse 4 now repeats the wiring of pulse 2. The staircase drops by 45°.','fourth','step',{turn:3}],
+      ['三步去，三步回。六个脉冲已经发完，累计位移却是零。','Three steps out and three back. Six pulses have arrived, yet the net travel is zero.','sixth','travel'],
+      ['双相整步让两个绕组同时通电。起点移到两轴之间，每个脉冲仍走 45° 机械角。','Two-phase full stepping powers both coils. The initial position shifts between the axes. Each pulse still advances 45 mechanical degrees.','first','size',{turn:8,mode:1}],
+      ['改成半步，在单相和双相之间交替。第一步只有 22.5°。自己点选各列，看合成箭头的长度也在变化。','Half stepping alternates one and two active phases. The first step is only 22.5°. Tap through the columns and watch the vector length change too.','first','step',{mode:2}],
+    ],
+  },
 }

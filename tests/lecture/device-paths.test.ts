@@ -10,6 +10,7 @@ import type { LectureView } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
 const blank=(topic:string):LectureView=>({lecture:{v:1,topic,locale:'zh',sessionId:'offline',createdAt:''},segments:[]})
 const cases:Record<string,string[]>={
+  stepdrive:['步进电机','步进马达怎么反转','步距角','两相的半步','two-phase stepper motor'],
   syncrotor:['同步电机','同步电动机','永磁同步电机','同步机的功角','PMSM','synchronous motor','PMSM load angle'],
   mostube:['nMOS 的沟道是怎么形成的','MOSFET 夹断还有电流吗','场效应管的输出特性','MOSFET channel pinch-off'],
   inductionrun:['异步电机启动','异步电动机带载起动','三相异步电机为什么会失速','异步电机堵转','induction motor startup'],
@@ -32,10 +33,10 @@ it('学生的问法能在实际导师提示里找到同一课，仍然最多给 
 it('课程语境可以帮助解读短问句，不能光靠课程名和近似词',()=>{
   for(const [question,context,key] of [
     ['为什么降频还报错？','数字电路的静态时序分析','clockslack'],['保持时间','D 触发器','clockslack'],
-    ['负载角','永磁同步电动机','syncrotor'],['夹断了为什么还有电流','MOSFET','mostube'],
+    ['怎么换方向','两相步进电动机','stepdrive'],['负载角','永磁同步电动机','syncrotor'],['夹断了为什么还有电流','MOSFET','mostube'],
     ['掺杂','半导体物理','doping'],['为什么转不起来','异步电机','inductionrun'],['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
   ] as const)expect(selectModels([question],[context])[0],question).toBe(key)
-  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
+  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','三相步进电机','步进电机为什么会丢步','stepper motor microstepping','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
     expect(matches(topic).filter(x=>x in cases),topic).toEqual([])
   expect(selectModels(['这两件事有什么区别'],['芯片工艺'])).toEqual([])
 })

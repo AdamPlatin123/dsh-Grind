@@ -2,6 +2,7 @@
 export const otherExample: Readonly<Record<string, RegExp>> = {
   commutator: /无刷|六步|BLDC|brushless|DC generator|直流发电机|电枢反应|反电动势.{0,6}转速|矩阵对易/i,
   inductionrun: /单相|直流电机|绕线转子|发电制动|反接制动|非对称|单相电动机|变频起动|single.phase|plugging brake/i,
+  stepdrive: /微步|细分驱动|三相步进|五相步进|丢步|失步|转矩曲线|步距角误差|驱动器选型|microstepping|lost steps?|missed steps?|torque.speed|(?:three|five).phase stepper/i,
   syncrotor: /凸极机|磁阻转矩|内置式|IPMSM|弱磁|失步后.{0,8}(?:瞬态|速度|运动)|同步发电机|无穷大母线|asynchronous motor|induction motor|synchronous generator|salient.pole|infinite bus/i,
   mostube: /(?:^|[^a-z])(?:PMOS|CMOS|JFET|FinFET)|短沟道|沟道长度调制|体效应|亚阈值|结型场效应|p.沟道|水渠|河道|反型层云|云层|short.channel|body effect|channel.length modulation|subthreshold|p.channel/i,
   junction: /短沟道|沟道长度调制|体效应|亚阈值|结型场效应|PMOS|JFET|short.channel|subthreshold|channel.length modulation|(?:MOS(?:FET)?|场效应(?:管|晶体管)).{0,26}(?:沟道|反型|栅压|漏压|输出特性|channel|gate voltage|output characteristic)|反型层|漏端|沟道夹断|夹断|pinch.off|耗尽(?:区|层|宽度)|空间电荷区|内建电场|扩散和漂移|depletion (?:region|layer|width|field)|built.in (?:field|potential)/i,

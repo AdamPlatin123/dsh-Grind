@@ -25,7 +25,7 @@ export const branches = {
   engineering: {
     structures: 'simplebeam',
     signals: 'aliaspair tonefilter',
-    drives: 'commutator inductionrun syncrotor',
+    drives: 'commutator inductionrun syncrotor stepdrive',
     devices: 'doping pnfield mostube',
     foundry: 'lithography chipvia wirelag clockslack',
     electrical: 'slipmotor threephase neutralwire rotatingfield',
