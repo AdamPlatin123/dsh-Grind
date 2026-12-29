@@ -210,7 +210,7 @@ export function Controls(props: ControlsProps): ReactNode {
     )
   }
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
-  const guide = props.locale === 'zh' ? '看橙色标记和物体的位置。' : 'Compare your orange mark with the object.'
+  const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
     : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
 

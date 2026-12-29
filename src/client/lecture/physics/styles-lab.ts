@@ -172,6 +172,13 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab .dt2-lab-step { font-size: 12px; padding: 0 2px; }
 }
 /* 对比时两边共用时钟。把要比较的条件放在对应画面上方。 */
+@container dt2-lab (max-width: 499px) {
+  .dt2-lab[data-lesson] .dt2-lab-compare { min-height: 114px; }
+  .dt2-lab[data-lesson] header div { line-height: 1.2; }
+  .dt2-lab[data-lesson=try] .dt2-lab-observation:not([data-guide]) { font-size: 14.5px; margin-bottom: 4px; line-height: 1.42; }
+  .dt2-lab[data-lesson=try] .dt2-lab-tools { padding-bottom: 6px; }
+  .dt2-lab[data-lesson=try] .dt2-lab-stage { margin-block: 3px; }
+}
 .dt2-lab .dt2-lab-stage > .dt2-lab-saved-data { display:none; }
 .dt2-lab-pair-key, .dt2-lab-stage[data-twin] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; }
 .dt2-lab-pair-key { font: 550 14px/1.45 var(--dsw-font-family,system-ui); text-align:center; margin-top:8px; text-wrap:balance; overflow-wrap:anywhere; }
