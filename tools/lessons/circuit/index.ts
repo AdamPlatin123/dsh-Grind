@@ -14,6 +14,13 @@ export function circuits(){
   return {
     topics,groups,questions:new Map<string,{missing?:boolean}>(),subject:['电路课堂','Circuits'] as Pair,
     question(_id:string,_zh:boolean):string|undefined{return undefined},
-    lesson(id:string,zh:boolean){return id in dcTopics?circuitLesson(id,zh):lesson(id,zh)},
+    lesson(id:string,zh:boolean){
+      if(id in dcTopics)return circuitLesson(id,zh)
+      const draft=lesson(id,zh)
+      // 自己试时右侧条件会变。给留在旁边的讲稿标明它记录的是哪一组数。
+      const start=draft.steps[0]?.do
+      if(start?.type==='write')start.text=(zh?'原题 · ':'Original · ')+start.text
+      return draft
+    },
   }
 }

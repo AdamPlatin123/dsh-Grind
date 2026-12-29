@@ -14,17 +14,17 @@ import type { LectureView, Schematic } from '../src/model/lecture/types.js'
 import { checkDCWords,checkDrawing } from '../src/model/circuit/lesson.js'
 
 const blank=(topic:string):LectureView=>({lecture:{v:1,topic,locale:'zh',sessionId:'offline',createdAt:''},segments:[]})
-it('5 张板书与题面共用数据，中英讲稿均可播。直流接线说明只给有关的课',()=>{
+it('6 张板书与题面共用数据，中英讲稿均可播。直流接线说明只给有关的课',()=>{
   for(const zh of [true,false])for(const id of Object.keys(dcTopics)){
     const s=circuitLesson(id,zh)
     const {steps}=TeachArgsSchema.parse({kind:s.kind,title:s.title,steps:s.steps})
     expect(checkSteps({kind:'lesson',steps,onBoard:new Map(),checkTex}),id+' '+zh).toEqual([])
     expect(measurements(steps)).toHaveLength(steps.length-1)
   }
-  for(const name of ['电桥','电流表接法','直流电路','Wheatstone bridge']){
+  for(const name of ['电桥','电流表接法','直流电路','基尔霍夫电流定律','KCL','Wheatstone bridge']){
     expect(demosFor(blank(name),undefined,undefined),name).toContain('schematic')
   }
-  for(const name of ['电容器充电','交流电路相位','交通枢纽','古诗词赏析']){
+  for(const name of ['电容器充电','交流电路相位','交通枢纽','古诗词赏析','基尔霍夫辐射定律','KCl','Kirchhoff radiation law']){
     expect(demosFor(blank(name),undefined,undefined)).not.toContain('schematic')
   }
 })
@@ -55,6 +55,8 @@ it('复核口播的表头符号，拒绝越界改线，保护旧灯泡电路',()
   expect(checkDCWords(d,'V1 示数是 4 V。')).not.toBeNull()
   expect(checkDrawing(d,{type:'rewire',target:'dc',change:{id:'V1',value:4}})).not.toEqual([])
   expect(checkDrawing(d,{type:'rewire',target:'dc',trace:'X'})).not.toEqual([])
+  expect(checkDrawing({...d,circuit:branch(),trace:'kcl-A'})).toEqual([])
+  expect(checkDrawing({...d,circuit:branch(),trace:'kcl-X'})).not.toEqual([])
   const old={type:'circuit',id:'a',ohms:[2,3],volts:6,wiring:'series'}
   expect(TeachArgsSchema.safeParse({title:'串联',kind:'lesson',steps:[{say:'把 2 个灯泡串联起来。',do:old}]}).success).toBe(true)
 })

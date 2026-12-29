@@ -21,6 +21,9 @@ export function rewired(old:Schematic,move:Rewire):Schematic{
   }
   return {...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
 }
+export function nodeOf(d:Circuit,trace?:string){
+  return trace?.startsWith('kcl-')?d.nodes?.find(n=>n.name===trace.slice(4))?.at:undefined
+}
 export function checkDrawing(old:Schematic,move?:Rewire):string[]{
   if(move){
     if(move.circuit&&move.change)return ['For new wiring send circuit. To change one part send only change.']
@@ -38,7 +41,10 @@ export function checkDrawing(old:Schematic,move?:Rewire):string[]{
   const s=solveDC(circuit)
   if(!s.ok)errors.push(s.issue[1])
   if(circuit.hide)errors.push('hide is only for a quiz. Give the known inputs on the board.')
-  if(trace&&trace!=='path'&&trace!=='nodes'&&!circuit.parts.some(p=>p.id===trace)&&!circuit.nodes?.some(n=>n.name===trace))
+  if(trace?.startsWith('kcl-')){
+    const at=nodeOf(circuit,trace)
+    if(!at||(s.ok&&!s.graph.dots.includes(at)))errors.push('Use kcl-A only for a labelled junction A with at least three attached paths')
+  }else if(trace&&trace!=='path'&&trace!=='nodes'&&!circuit.parts.some(p=>p.id===trace)&&!circuit.nodes?.some(n=>n.name===trace))
     errors.push('trace must name a visible part, node, path or nodes')
   return errors
 }

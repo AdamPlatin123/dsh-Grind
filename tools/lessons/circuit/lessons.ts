@@ -24,6 +24,21 @@ const drafts:Record<string,()=>Setup>={
       ['R3','这就给 R3 留了 4.5 V。总电流小了，R3 的电流却从 0.5 A 升到了 0.75 A。','That leaves 4.5 V across R3. Its current rises from 0.5 A to 0.75 A even as the total falls.'],
     ],
   }),
+  kirchhoff:()=>({
+    title:['基尔霍夫电流定律 · KCL','Kirchhoff’s current law'],
+    goal:['先找 A、B 两个接点。从 A 到 B，电流能走哪几条路？','Find junctions A and B. Which paths can carry current from A to B?'],
+    guess:['S 闭合。A 点左侧流入 1.5 A，向右流出 0.5 A。向下流过 R2 的有多少安？','S closed. At A, 1.5 A enters from the left and 0.5 A goes right. How much flows down R2?'],
+    paper:{...branch(),find:{id:'R2',quantity:'current'}},
+    beats:[
+      ['kcl-A','在 A 点，流入的 1.5 A 减去向右的 0.5 A，向下还剩 1 A。','At A, take the 0.5 A going right from the 1.5 A entering. That leaves 1 A going down.'],
+      ['R2','两条支路都是 3 V。R2 的阻值只有 R3 的一半，分到的电流就是它的两倍。','Both paths have 3 V across them. R2 has half the resistance of R3, so it carries twice the current.'],
+      ['kcl-B','顺着箭头到 B 点。上方来的 1 A 和右边来的 0.5 A 汇合，仍有 1.5 A 流向左边。','At B, 1 A from above joins 0.5 A from the right. All 1.5 A returns to the left.'],
+      ['kcl-A','稳态下，接点不积累电荷。流入的总电流等于流出的总电流，这叫基尔霍夫电流定律（KCL）。','At steady state charge does not build up at a junction. Total current in equals total current out. This is Kirchhoff’s current law (KCL).'],
+      ['S','断开 S。下方的通路断了，原来的 1 A 会全挤到右边去吗？','Open S. Will the whole missing ampere now go right?',{change:{id:'S',closed:false}}],
+      ['kcl-A','看左边，流入的电流也变了。现在只有 0.75 A 进来，全部从右边流出。','The incoming current changed too. Just 0.75 A comes in now, and all of it goes right.'],
+      ['kcl-B','在 B 点，只有右边来的 0.75 A。把 S 合上再改 R2，看看这条等式还能不能对上。','Only 0.75 A reaches B from the right. Close S, change R2, and check the balance again.'],
+    ],
+  }),
   bridge:()=>({
     title:['惠斯通电桥 · 中点电位','Wheatstone bridge'],
     goal:['横着的 R5 接通了。它有电流吗？','R5 joins the two branches. Does it carry current?'],

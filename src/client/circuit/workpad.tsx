@@ -5,6 +5,7 @@ import type { Circuit, Part } from '../../model/circuit/plan.js'
 import { measured, solveDC } from '../../model/circuit/solve.js'
 import type { Solved } from '../../model/circuit/solve.js'
 import { useLocale } from '../text.js'
+import { Junction } from './junction.js'
 import { Drawing } from './drawing.js'
 import { addMeter, amend, connect, detach, moveMeter } from './connect.js'
 import type { Change, Tool } from './connect.js'
@@ -75,7 +76,7 @@ function Delta({d,s,original,part}:{d:Circuit;s:Solved;original:Circuit;part:Par
   </div>
 }
 
-export function Workpad({original,close,back,focus,first}:{original:Circuit;close:()=>void;back:string;focus?:string|undefined;first?:string|undefined}):ReactNode{
+export function Workpad({original,close,back,focus,first,junction}:{original:Circuit;close:()=>void;back:string;focus?:string|undefined;first?:string|undefined;junction?:string|undefined}):ReactNode{
   const zh=useLocale()==='zh'
   const choose=(cn:string,en:string)=>zh?cn:en
   const [history,set]=useState<Circuit[]>(()=>{
@@ -85,22 +86,24 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
     return pressed?.kind==='switch'?[base,amend(base,pressed.id,{closed:!pressed.closed})]:[base]
   })
   const [id,pick]=useState(first??focus??original.find?.id)
+  const [watched,watch]=useState(junction)
   const [running,run]=useState(true)
   const [moving,move]=useState(false)
   const [tool,select]=useState<Tool>()
   const [anchor,pin]=useState<string>()
   const [message,tell]=useState('')
   const d=history.at(-1)!,s=solveDC(d)
+  const inspect=s.ok&&!tool&&!moving&&watched&&s.graph.dots.includes(watched)?watched:undefined
   const part=d.parts.find(p=>p.id===id)??d.parts.find(resistive)??d.parts[0]
   const [scale,rescale]=useState<number>()
   function update(c:Circuit){
     set(prev=>[...prev.slice(-39),c])
     tell('')
   }
-  const hand=(next?:Tool)=>{move(false);pin(undefined);select(next);tell('')}
+  const hand=(next?:Tool)=>{watch(undefined);move(false);pin(undefined);select(next);tell('')}
   const swap=(edit:Change)=>{
     pin(undefined);rescale(undefined)
-    if(edit.ok){move(false);update(edit.circuit);if(edit.select)pick(edit.select)}
+    if(edit.ok){watch(undefined);move(false);update(edit.circuit);if(edit.select)pick(edit.select)}
     else tell(edit.issue[zh?0:1])
   }
   function attach(q:string,r?:string){
@@ -144,8 +147,10 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
       <span>{toolNote}</span>
     </div>}
     <Drawing circuit={d} result={s.ok?s:undefined} paths={!tool} running={!tool&&!moving&&running}
-      emphasis={tool?[]:moving?d.parts.filter(resistive).map(p=>p.id):part?[part.id]:[]} {...(!tool||tool==='remove'?{select:tap}:{})}
+      watch={inspect} {...(s.ok&&!tool&&!moving?{inspect:(at:string)=>watch(at===watched?undefined:at)}:{})}
+      emphasis={tool||inspect?[]:moving?d.parts.filter(resistive).map(p=>p.id):part?[part.id]:[]} {...(!tool||tool==='remove'?{select:tap}:{})}
       {...(tool==='remove'?{wire:(i:number)=>swap(detach(d,i))}:tool?{connect:attach,anchor}:{})}/>
+    {s.ok&&inspect&&<Junction d={d} s={s} at={inspect} close={()=>watch(undefined)}/>}
     {(message||!s.ok)&&<p className="dt2-dc-error" role="alert">{message||(!s.ok&&s.issue[zh?0:1])}</p>}
     {tool&&<div className="dt2-dc-row">
       <button type="button" className={button} aria-pressed={tool==='remove'} onClick={()=>hand(tool==='remove'?'wire':'remove')}>{tool==='remove'?choose('接导线','Wire'):choose('拆除','Remove')}</button>
@@ -171,7 +176,8 @@ export function Workpad({original,close,back,focus,first}:{original:Circuit;clos
         {meter(part)&&<button type="button" className={button} onClick={()=>{move(true);tell('')}}>{choose('换个测点','Move meter')}</button>}
         {(meter(part)||part.kind==='source')&&<button className={button} type="button" onClick={()=>update(amend(d,part.id,{a:part.b,b:part.a}))}>{choose('对调正负端','Reverse polarity')}</button>}
       </div>
-      {s.ok&&history.length>1?<Delta d={d} s={s} original={original} part={part}/>:<p className="dt2-dc-tip">{choose('点元件看数值，点开关改变通路。标记只表示电流方向。','Tap a component or switch. Travel marks show the direction of conventional current.')}</p>}
+      {!inspect&&(s.ok&&history.length>1?<Delta d={d} s={s} original={original} part={part}/>:<p className="dt2-dc-tip">{choose('点元件读数，点开关切换。箭头表示电流方向。','Tap a part to measure or a switch to toggle. Arrows show conventional current.')}
+        {s.ok&&!!s.graph.dots.length&&choose('点圆圈里的接点，看电流往哪儿分。',' Tap a circled junction to follow the split.')}</p>)}
     </>}
     {!part&&!tool&&<p className="dt2-dc-tip">{choose('点「改接线」放入元件。','Choose Edit wiring to place components.')}</p>}
   </section>

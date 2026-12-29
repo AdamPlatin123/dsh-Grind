@@ -17,6 +17,8 @@ export interface DrawingProps{
   paths?:boolean|undefined
   running?:boolean|undefined
   select?:(id:string)=>void
+  inspect?:(at:string)=>void
+  watch?:string|undefined
   wire?:(index:number)=>void
   connect?:(p:string,q?:string)=>void
   anchor?:string|undefined
@@ -81,7 +83,7 @@ function terminal(e:PointerEvent<SVGGElement>,fallback:string){
   return Math.hypot(v.x-p.x,v.y-p.y)>60?undefined:end
 }
 
-export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,wire,connect,anchor}:DrawingProps):ReactNode{
+export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,inspect,watch,wire,connect,anchor}:DrawingProps):ReactNode{
   const zh=useLocale()==='zh'
   const guide=useRef<SVGPathElement>(null)
   const tag=useId().replace(/[^a-zA-Z0-9-]/g,'')
@@ -98,7 +100,7 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,w
     return <path d={path} className="dt2-dc-pulse" strokeWidth="3.3" strokeDasharray="2 16" stroke="var(--dc-current)"
       style={{animationDuration:seconds+'s',animationDirection:current<0?'reverse':'normal'}}/>
   }
-  const interactive=!!(select||wire||connect)
+  const interactive=!!(select||inspect||wire||connect)
   const title=zh?'直流电路图':'DC circuit diagram'
   const desc=[...d.parts.map(p=>details(p,zh,s)),...(d.wires??[]).map(w=>(zh?'导线 ':'wire ')+w),
     ...(d.nodes??[]).map(n=>n.name+' = '+n.at)].join(zh?'。':'. ')
@@ -152,10 +154,15 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,w
       })}
     </g>
     {g.points.map(q=>{
-      const {x,y}=point(q),paint=color(q),node=names.get(q)
+      const {x,y}=point(q),paint=q===watch?warm:color(q),node=names.get(q)
+      const explore=!!inspect&&g.dots.includes(q)
       const name=(zh?'节点 ':'Node ')+(d.nodes?.find(n=>n.at===q)?.name??q)+(s?' · '+num(s.volts[q]!)+' V':'')
       if(!node&&!g.dots.includes(q))return null
-      return <g key={q} data-junction={q} {...spot('node'+q,name)}>
+      return <g key={q} data-junction={q} {...spot('node'+q,name)}
+        {...press(name+(zh?'，查看电流从哪里来、到哪里去':', inspect incoming and outgoing current'),explore?()=>inspect(q):undefined)}>
+        {explore&&<circle className="dt2-dc-handle" cx={x} cy={y} r="27" fill="transparent"/>}
+        {(explore||q===watch)&&<circle cx={x} cy={y} r={q===watch?13:10} fill="none" stroke={q===watch?warm:accent}
+          strokeWidth={q===watch?2.8:1.7} opacity={q===watch?1:.65}/>}
         {paint&&<circle cx={x} cy={y} r="10" fill={paint} opacity=".2"/>}
         {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??ink}/>}
         {node&&<Caption note={node} paint={paint??ink} id={'node'+q}/>}

@@ -3,7 +3,7 @@ import { branch, bridge, bulbs, crossed, meters } from '../tools/lessons/circuit
 import { copyCircuit, layout } from '../src/model/circuit/plan.js'
 import type { Circuit } from '../src/model/circuit/plan.js'
 import { CircuitSchema } from '../src/model/circuit/schema.js'
-import { measured, solveDC } from '../src/model/circuit/solve.js'
+import { junction, measured, solveDC } from '../src/model/circuit/solve.js'
 
 function read(d:Circuit) {
   const s=solveDC(CircuitSchema.parse(d))
@@ -68,4 +68,20 @@ it('拒绝脱线、短路、导线环、浮置电位、穿过器件和预填表�
   const fake=meters();fake.parts[4]!.value=4
   expect(solveDC(fake)).toMatchObject({ok:false})
   expect(CircuitSchema.safeParse({...meters(),answer:'4 V'}).success).toBe(false)
+})
+
+it('点接线处看每条线上的电流，方向随开关和电源翻转；跨线不算节点',()=>{
+  const at=(d:Circuit,q:string)=>Object.fromEntries(junction(d,read(d),q).map(a=>[a.side,Number(a.incoming.toFixed(12))]))
+  const d=branch()
+  expect(at(d,'C1')).toEqual({left:1.5,right:-.5,down:-1})
+  expect(at(d,'C3')).toEqual({left:-1.5,right:.5,up:1})
+  expect(at(branch(false),'C1')).toEqual({left:.75,right:-.75,down:0})
+  const e=d.parts[0]!
+  ;[e.a,e.b]=[e.b,e.a]
+  expect(at(d,'C1')).toEqual({left:-1.5,right:.5,down:1})
+  expect(at(crossed(),'D2')).toEqual({})
+  for(const d of [crossed(),bridge(),bridge(5.5),meters(),bulbs()]){
+    const s=read(d)
+    for(const q of s.graph.dots)expect(junction(d,s,q).reduce((n,a)=>n+a.incoming,0)).toBeCloseTo(0,10)
+  }
 })

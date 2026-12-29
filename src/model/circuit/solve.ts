@@ -165,3 +165,23 @@ export function measured(d:Circuit,s:Solved){
   const value=quantity==='current'?r.amps:quantity==='power'?r.watts:r.volts
   return meter(p)?value:Math.abs(value)
 }
+
+/** 在图上的一个实心接点对账。电位相同的两个接点未必分走同样的电流，不能用整条母线代替。 */
+export interface Arm {
+  side:'left'|'right'|'up'|'down'
+  /** 沿这条线流入接点为正，流出为负。 */
+  incoming:number
+}
+export function junction(d:Circuit,s:Solved,at:string):Arm[]{
+  if(!s.graph.dots.includes(at))return []
+  const arms:Arm[]=[]
+  const add=(a:string,b:string,amps:number)=>{
+    if(a!==at&&b!==at)return
+    const other=a===at?b:a
+    const side=other[0]===at[0]?other<at?'up':'down':other<at?'left':'right'
+    arms.push({side,incoming:amps===0?0:a===at?-amps:amps})
+  }
+  for(const p of d.parts)add(p.a,p.b,s.part[p.id]!.amps)
+  s.graph.leads.forEach(({a,b},i)=>add(a,b,s.wire[i]!))
+  return arms
+}
