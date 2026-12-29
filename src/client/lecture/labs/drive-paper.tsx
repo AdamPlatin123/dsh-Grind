@@ -34,3 +34,17 @@ export function VerticalGuess({x,y,h,zero,unit,value,reach=26}:{x:number;y:numbe
     <PlaceOnAxis x={x-reach} y={y-9} width={2*reach} height={h+18} zero={zero} unit={unit} vertical/>
   </>
 }
+
+export function HorizontalGuess({x,y,w,zero,unit,value}:{x:number;y:number;w:number;zero:number;unit:number;value:number}){
+  const mark=useMark()
+  if(!mark)return null
+  const at=(v:number)=>zero+unit*v
+  return <>
+    {mark.value!==undefined&&<g data-mark="" transform={`translate(${at(mark.value)} ${y})`}>
+      <path d="M0 -12V12" stroke={warm} strokeWidth={2.2}/>
+      <Dot x={0} y={0} r={8} c={warm} open/>
+    </g>}
+    {mark.phase==='done'&&<g data-answer=""><Dot x={at(value)} y={y} r={5.5} c={teal}/></g>}
+    <PlaceOnAxis x={x-10} y={y-22} width={w+20} height={44} zero={zero} unit={unit}/>
+  </>
+}

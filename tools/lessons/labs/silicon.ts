@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['半导体器件','Semiconductor devices']
 export const examples:Record<string,Example>={
+  mostube:{
+    setup:['长沟道 nMOS 的栅压和漏压都为 3 V，阈值 1 V。栅氧电容每平方厘米 0.2 微法，探针放在离源端四分之三处。','A long-channel nMOS has gate and drain at 3 V, threshold at 1 V and oxide capacitance of 0.2 µF per square centimeter. Probe three quarters of the way from the source.'],
+    ask:['在探针处标出反型电荷面密度的大小。','Mark the magnitude of inversion charge per area at the probe.'],
+    lecture:[
+      ['探针读到每平方厘米 0.2 微库。虽然漏端已经夹断，这里仍有反型电荷。沿着青色层往回看，它在源端更厚。','The probe reads 0.2 microcoulombs per square centimeter. The drain end has pinched off, yet inversion charge remains here. The teal layer thickens toward the source.','end','local'],
+      ['先让漏压为零。栅压刚好升到阈值 1 V。在这个理想模型中，栅压还得再高一点，强反型层才开始形成。','Hold the drain at zero. The gate has just reached the 1 V threshold. In this ideal model, strong inversion begins above that threshold.','threshold','state'],
+      ['栅压升到 3 V。整条沟道一样厚，每平方厘米有 0.4 微库的电荷量。源漏等电位，漏电流仍为零。','Raise the gate to 3 V. Charge is uniform at 0.4 microcoulombs per square centimeter. Source and drain are at equal potential, so drain current is still zero.','gate','current'],
+      ['漏压升到 1 V，电子从源端向漏端运动。漏端的栅压余量只剩 1 V，青色层减到源端的一半，电流为 1.5 毫安。','Raise the drain to 1 V. Electrons travel from source to drain. Only 1 V of gate overdrive remains at the drain end. Its layer is half as thick, and current reaches 1.5 mA.','linear','right'],
+      ['漏压升到 2 V，正好等于栅压减阈值。漏端的反型电荷趋于零，曲线在 2 毫安处开始变平。','At 2 V the drain voltage equals gate voltage minus threshold. Inversion charge vanishes at the drain end. The curve starts leveling off at 2 mA.','pinch','current'],
+      ['把探针移到末端，漏压再加 1 V。多出的电压落在夹断区，电场把电子扫进漏极。反型层末端读零，电流仍为 2 毫安。','Move the probe to the end and add 1 V at the drain. That extra volt drops beyond pinch-off. The field sweeps electrons into the drain, carrying 2 mA even as the probe reads zero.','end','extra',{probe:100}],
+      ['只把探针移到源端。现在读到每平方厘米 0.4 微库，同一条沟道里的电流没有变。','Move only the probe to the source. It reads 0.4 microcoulombs per square centimeter. The same current passes through the channel.','end','local',{probe:0}],
+      ['保持长度和偏压，只把宽度减半。每单位面积的电荷量没变，漏电流却从 2 毫安减到 1 毫安。','Hold length and voltages fixed and halve the width. Charge per unit area stays the same. Drain current falls from 2 mA to 1 mA.','end','current',{ratio:5}],
+    ],
+  },
   pnfield:{
     setup:['硅突变结左 p 右 n，温度 300 K。p 侧受主浓度为 4×10¹⁶，n 侧施主浓度为 10¹⁶，单位都是每立方厘米。加 0.4 V 正向偏压。','An abrupt silicon junction at 300 K has p on the left and n on the right. NA is 4×10¹⁶ and ND is 10¹⁶ per cubic centimeter. Apply 0.4 V forward bias.'],
     ask:['从中央结面向右量，n 侧耗尽区有多宽？','From the central junction, how far does depletion extend to the right?'],

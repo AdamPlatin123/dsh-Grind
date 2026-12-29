@@ -32,4 +32,19 @@ export const examples:Record<string,Example>={
       ['轴停住了。自己试时把负载拉回 12 N·m，左右拖金色三角，找出能起转的加载时机。','The shaft has stopped. Return the load to 12 N·m and slide the gold triangle. How long must you wait before braking?','end','rpm'],
     ],
   },
+  syncrotor:{
+    setup:['一台两对极的同步电动机接 50 Hz 电源，已经带着 10 N·m 负载同步运行。蓝三角跟随合成磁链，橙点跟着一个转子北极。',
+      'A synchronous motor with two pole pairs is locked to a 50 Hz supply under 10 N·m load. Blue tracks the resultant flux axis and orange tracks one rotor north pole.'],
+    ask:['经过一个电周期 20 ms，蓝轴转过多少机械角？在下方蓝尺上标出。','How far does blue turn mechanically in 20 ms, one electrical cycle? Mark the blue scale.'],
+    lecture:[
+      ['从蓝三角朝右的时刻开始，别跟丢这根轴。','Start with the blue triangle pointing right. Track that same axis.',undefined,'travel'],
+      ['回到起点。电角曲线上，负载与上升支交在 30°。剖面有两对极，金色夹角只有 15°。','Return to the start. The load meets the rising curve at 30 electrical degrees. With two pole pairs, the gold gap is just 15 mechanical degrees.','start','gap'],
+      ['过了 10 毫秒，蓝轴走了 90°。橙点也走了 90°。它始终落后 15°，没有越落越远。','In 10 ms the blue axis moves 90°. So does the orange dot. The rotor stays 15° behind without falling further back.','half','travel'],
+      ['一个电周期，电角走满 360°，轴只转半圈。再看转速，两者都是每分钟 1500 转。','One electrical cycle gives 360 electrical degrees but only half a shaft turn. Both axes rotate at 1500 r/min.','cycle','rpm'],
+      ['换到 15 N·m 的稳态。金弧拉长到约 24.3°，两轴仍在同一转速。','Compare steady operation at 15 N·m. The gold arc widens to about 24.3° while both speeds stay the same.','cycle','gap',{load:15}],
+      ['保持负载，把励磁降到 75%。峰顶刚好落在负载线上，电角到 90°，再多一点负载就撑不住了。','Keep the load. At 75% excitation the peak just touches the load line at 90 electrical degrees. There is no torque reserve.','cycle','status',{excite:75}],
+      ['降到 60%，曲线够不到橙线。同步解消失。此时蓝轴还在转，稳态公式不能告诉我们转子在哪。','At 60% the curve cannot reach the orange line. The blue axis still turns, but the steady equation can no longer locate the rotor.','cycle','status',{excite:60}],
+      ['改看 150% 励磁下的同步解。自己拖金点和橙点，看看同样的输出转矩还可以用多大的夹角得到。','Compare the locked solution at 150% excitation. Drag gold and orange. How small can the gap be for the same output torque?','cycle','delta',{excite:150}],
+    ],
+  },
 }

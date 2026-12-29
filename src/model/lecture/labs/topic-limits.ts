@@ -2,7 +2,9 @@
 export const otherExample: Readonly<Record<string, RegExp>> = {
   commutator: /无刷|六步|BLDC|brushless|DC generator|直流发电机|电枢反应|反电动势.{0,6}转速|矩阵对易/i,
   inductionrun: /单相|直流电机|绕线转子|发电制动|反接制动|非对称|单相电动机|变频起动|single.phase|plugging brake/i,
-  junction: /耗尽(?:区|层|宽度)|空间电荷区|内建电场|扩散和漂移|depletion (?:region|layer|width|field)|built.in (?:field|potential)/i,
+  syncrotor: /凸极机|磁阻转矩|内置式|IPMSM|弱磁|失步后.{0,8}(?:瞬态|速度|运动)|同步发电机|无穷大母线|asynchronous motor|induction motor|synchronous generator|salient.pole|infinite bus/i,
+  mostube: /(?:^|[^a-z])(?:PMOS|CMOS|JFET|FinFET)|短沟道|沟道长度调制|体效应|亚阈值|结型场效应|p.沟道|水渠|河道|反型层云|云层|short.channel|body effect|channel.length modulation|subthreshold|p.channel/i,
+  junction: /短沟道|沟道长度调制|体效应|亚阈值|结型场效应|PMOS|JFET|short.channel|subthreshold|channel.length modulation|(?:MOS(?:FET)?|场效应(?:管|晶体管)).{0,26}(?:沟道|反型|栅压|漏压|输出特性|channel|gate voltage|output characteristic)|反型层|漏端|沟道夹断|夹断|pinch.off|耗尽(?:区|层|宽度)|空间电荷区|内建电场|扩散和漂移|depletion (?:region|layer|width|field)|built.in (?:field|potential)/i,
   pnfield: /稳压管|雪崩|隧穿|反向击穿|雪崩击穿|施密特|肖特基|异质结|线性缓变结|电池耗尽|资源耗尽|锂电池|MOSFET|击穿电压|流体|布朗运动|气体扩散|drift.diffusion (?:of|in) (?:a gas|air|water)|Schottky|heterojunction|Zener|tunneling|breakdown voltage/i,
   doping: /简并掺杂|重掺杂|深能级|砷化镓|锗半导体|低温冻结|兴奋剂|运动员|heavily doped|degenerate doping|anti.doping/i,
   lithography: /光刻胶.{0,6}配方|光刻机.{0,12}(?:股价|价格|出口|禁运|股票|产业)|(?:EUV|极紫外).{0,8}(?:光源|镜头|反射镜)|石版画|lithographic press|stock price|export control/i,

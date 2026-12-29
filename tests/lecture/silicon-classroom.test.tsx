@@ -54,7 +54,7 @@ for(const [name,m] of Object.entries(models)){
         const frame=(phase:'place'|'done')=>{
           const root=document.createElement('div')
           root.innerHTML=renderToStaticMarkup(<Position.Provider value={{phase,axis,timed:false,label:f.label,describe:String,value:axis.start}}>
-            <svg><Scene name={name} p={p} t={end} compact={zh} zh={zh} uid={name}/></svg>
+            <svg><Scene name={name} p={p} t={phase==='place'?0:end} compact={zh} zh={zh} uid={name}/></svg>
           </Position.Provider>)
           expect(root.innerHTML).not.toMatch(/NaN|Infinity|undefined/)
           return root
@@ -62,6 +62,10 @@ for(const [name,m] of Object.entries(models)){
         const before=frame('place'),after=frame('done')
         expect(before.querySelector('[data-answer],[data-spot="operating"],[data-spot="curve"],[data-spot="current"]')).toBeNull()
         expect(before.querySelector('[data-spot="output"]')!.textContent).toContain('?')
+        if(name==='mostube'){
+          expect(before.querySelector('[data-spot="gate"]')!.textContent).toBe('G · VGS '+p.gate+' V')
+          expect(before.querySelector('[data-spot="drain"]')!.textContent).toBe('D · '+p.drain+' V')
+        }
         expect(after.querySelector('[data-answer]')).toBeTruthy()
         expect(after.querySelector('[data-spot="operating"]')).toBeTruthy()
         for(const k of ['cx','cy','x','y']){
