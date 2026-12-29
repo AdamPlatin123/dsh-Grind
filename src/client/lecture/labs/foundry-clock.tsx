@@ -19,7 +19,7 @@ function Path(v:SceneProps){
   }
   const rail=(first:boolean)=>{
     const dt=first?p.early!:p.late!,s=first?-1:1,h=y+s*14
-    const a=x+26,b=r-26
+    const a=x+26,b=w-x-26
     const color=first?blue:teal,label=word(first?'最早变化 ':'最晚稳定 ',first?'First change ':'Settled by ')+ns(dt)
     const f=dt===0?1:clamp(t/dt)
     const gap=Math.min(w/2-a-12,extent(label)*8.3+9),l=w/2-gap,r=w/2+gap
