@@ -13,7 +13,7 @@ import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { TurnBar, TurnNote, useTrying } from './guess.js'
 import type { Turn } from './guess.js'
-import { LiveNote, useOwn } from './live.js'
+import { LiveNote, ownMark, useOwn } from './live.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
 const FIRST = 112
@@ -85,7 +85,7 @@ export function CircuitCard({ item, player, width, turn }: { readonly item: Extr
   const title = plainMath(action.label ?? live.circuitName)
 
   return (
-    <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined}>
+    <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined} {...ownMark(state, now)}>
       <svg className="dt2-wb-paper" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={title}>
         <defs><radialGradient id={halo}><stop offset="0.25" stopColor="#ffd23f" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd23f" stopOpacity="0" /></radialGradient></defs>
         <text className="dt2-wb-live-title" x={18} y={27}>{title}</text>

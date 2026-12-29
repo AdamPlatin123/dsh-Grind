@@ -54,9 +54,16 @@ const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
-const Frame = z.object({ at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), setups: z.array(z.object({
-  values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative(),
-})).min(1).max(2) })
+const Place = z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/)
+const Stuff = z.enum(['air', 'water', 'ice', 'glass', 'diamond'])
+/** 这里只看写法。条件合不合这张图在 `trial.ts` 里查：不合就不带，问题照样送到。 */
+const Frame = z.union([
+  z.object({ at: Place, setups: z.array(z.object({ values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative() })).min(1).max(2) }),
+  z.object({ at: Place, own: z.union([
+    z.object({ wiring: z.enum(['series', 'parallel']), volts: z.number(), out: z.array(z.number()).max(3), closed: z.boolean() }),
+    z.object({ from: Stuff, to: Stuff, angle: z.number() }),
+  ]) }),
+])
 const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
 const Jotted = Session.extend(JotChange.shape)
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
