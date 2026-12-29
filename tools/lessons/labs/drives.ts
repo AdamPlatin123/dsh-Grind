@@ -7,7 +7,7 @@ export const examples:Record<string,Example>={
       'An external drive turns a 10-turn coil counterclockwise. Each side is 100 mm long, radius 50 mm. The field is 0.5 T right, current 2 A. P starts at right. A dot means out, a cross means in.'],
     ask:['用电刷换向。转过半圈，合转矩是多少？在 180° 线上标出，逆时针为正。','With a split ring, mark net torque at 180°. Counterclockwise is positive.'],
     lecture:[
-      ['盯住橙色的 P。它转到左边时，线圈会朝哪边拧？','Track orange P. Which way will the loop twist when P reaches the left?',undefined,'torque'],
+      ['转过半圈，左边的 P 受力向下，右边的 Q 受力向上。两边仍在一起往逆时针拧，合转矩是 +100 mN·m。','After half a turn, P on the left is pushed down and Q on the right is pushed up. Both still twist the shaft counterclockwise, giving +100 mN·m in total.',undefined,'torque'],
       ['先回到起点。P 边电流朝外，受力向上。Q 边受力向下。两边各贡献 50 mN·m。','At the start, current comes out at P and its force points up. Q is pushed down. Each contributes 50 mN·m.','start','force'],
       ['P 升到顶端，电刷正对绝缘缝。此刻线圈断流，橙色水平力臂也缩到了零。','P reaches the top. Both brushes face the gaps. Current stops for an instant, and the orange horizontal arm shrinks to zero.','neutral','current'],
       ['越过缝，P 对应的铜片换到正刷。叉表示电流转向纸里，力也翻到向下。','Past the gap, the copper segment for P meets the positive brush. The cross means current into the page. The force now points down.','after','force'],
@@ -22,7 +22,7 @@ export const examples:Record<string,Example>={
       'A four-pole induction motor runs on rated 50 Hz supply. Peak torque is 20 N·m. From rest the brake demands 12 N·m immediately and prevents reverse motion.'],
     ask:['负载比峰值小。2.4 秒后转速有多高？标在蓝色纵线上。','The load is below peak torque. Mark the speed after 2.4 s on the blue line.'],
     lecture:[
-      ['起步时，电机能用上绿色曲线的哪一点？','Which point on the green curve can the motor use at launch?',undefined,'rpm'],
+      ['2.4 秒过去了，轴还没动。蓝点一直留在最左端，离绿色曲线的峰顶还很远。','After 2.4 s the shaft is still at rest. The blue dot stays at the left edge, far from the peak of the green curve.',undefined,'rpm'],
       ['从左端读。起动转矩只有约 9.41 N·m。制动器足以压住轴，蓝线贴着零速。','Read the left edge. Starting torque is only 9.41 N·m. The brake holds the shaft and the blue line stays at zero.','start','start'],
       ['只把加载推迟到 0.6 秒。空载起转，转速上升。经过峰值后，电磁转矩逐渐变小。','Delay the same brake to 0.6 s. The unloaded motor accelerates. After the peak, motor torque falls as speed rises.',.28,'torque',{after:.6}],
       ['制动器刚夹住，转速还来不及突变。电磁转矩小于负载要求，蓝线开始向下弯。','The brake grips. Speed cannot jump. Motor torque is below demand, so the speed trace turns downward.','brake','load'],
@@ -37,7 +37,7 @@ export const examples:Record<string,Example>={
       'A synchronous motor with two pole pairs is locked to a 50 Hz supply under 10 N·m load. Blue tracks the resultant flux axis and orange tracks one rotor north pole.'],
     ask:['经过一个电周期 20 ms，蓝轴转过多少机械角？在下方蓝尺上标出。','How far does blue turn mechanically in 20 ms, one electrical cycle? Mark the blue scale.'],
     lecture:[
-      ['从蓝三角朝右的时刻开始，别跟丢这根轴。','Start with the blue triangle pointing right. Track that same axis.',undefined,'travel'],
+      ['蓝三角从右边转到了左边。这里有 2 对极，所以电角走完 1 圈，轴只转过了 180°。','The blue triangle went from right to left. With 2 pole pairs, one full electrical cycle turns the shaft just 180°.',undefined,'travel'],
       ['回到起点。电角曲线上，负载与上升支交在 30°。剖面有两对极，金色夹角只有 15°。','Return to the start. The load meets the rising curve at 30 electrical degrees. With two pole pairs, the gold gap is just 15 mechanical degrees.','start','gap'],
       ['过了 10 毫秒，蓝轴走了 90°。橙点也走了 90°。它始终落后 15°，没有越落越远。','In 10 ms the blue axis moves 90°. So does the orange dot. The rotor stays 15° behind without falling further back.','half','travel'],
       ['一个电周期，电角走满 360°，轴只转半圈。再看转速，两者都是每分钟 1500 转。','One electrical cycle gives 360 electrical degrees but only half a shaft turn. Both axes rotate at 1500 r/min.','cycle','rpm'],
@@ -52,7 +52,7 @@ export const examples:Record<string,Example>={
       'A two-phase PM stepper has two pole pairs. Positive A holds the starting position. Each pulse advances one column. Assume ideal settling. Counterclockwise is positive.'],
     ask:['正向单相整步。两个脉冲后，机械位移是多少？标在脉冲 2 下方。','After two forward one-phase steps, mark mechanical travel below pulse 2.'],
     lecture:[
-      ['脉冲 2 时，A 相已经反号了。这代表转子折回来了吗？','Phase A has changed sign by pulse 2. Did the rotor go back?',undefined,'travel'],
+      ['从正 A 到正 B，再到负 A。虽然 A 相反了号，两步都往前走，轴一共转了 90°。','Follow positive A to positive B to negative A. Phase A changed sign, yet both steps went forward and the shaft travelled 90°.',undefined,'travel'],
       ['第一个脉冲从正 A 换到正 B。电流箭头转过 90°，金弧只走了 45°，因为有两对极。','The first pulse changes positive A to positive B. The current arrow turns 90°. The gold arc spans only 45° because there are two pole pairs.','first','step'],
       ['第二个脉冲换成负 A。相对于正 B，箭头仍沿同一方向转。橙点累计走了正 90°。','The second pulse selects negative A. From positive B the arrow keeps turning the same way. The orange dot has advanced 90° in total.','second','travel'],
       ['第四个脉冲又是正 A。电流重复了，橙点却在对面。轴再走四步才回到原来那一侧。','Pulse 4 returns to positive A. The current pattern repeats, but the orange dot is opposite its start. It takes four more pulses to return.','fourth','travel'],
@@ -67,7 +67,7 @@ export const examples:Record<string,Example>={
       'In step 1 of a star-connected BLDC, A supplies 2 A and B returns it. Both C switches are off. At constant speed, C back EMF to neutral falls linearly from +6 to −6 V over 60 electrical degrees.'],
     ask:['第一步已走过 15° 电角。C 相没有电流，反电势是多少？','At 15 electrical degrees into step 1, C carries no current. Mark its back EMF.'],
     lecture:[
-      ['先沿导线找电流的去路，再想想电压表的两端接在哪里。','Trace the current path, then locate the two ends of the voltage measurement.',undefined,'volts'],
+      ['顺着箭头看，电流从 A 进，从 B 出。C 相没接进这条回路，端点却比星点高 3 V。','Current enters A and returns through B. C is outside that loop, yet its terminal sits 3 V above the star point.',undefined,'volts'],
       ['C 相两管都开路，电流为零。转子磁链还在变。只走了这段斜边的四分之一，所以仍有正 3 V。','Both C switches are open, so its current is zero. Flux still changes. A quarter of the way down the ramp, C still has +3 V.','probe','amps'],
       ['到本步中点，C 相反电势才过零。此刻金色转子轴和绿色合成电流正好相差 90° 电角。','Halfway through this step, C back EMF crosses zero. The gold rotor axis and the green current vector are now 90 electrical degrees apart.','middle','lead'],
       ['走到 60°，B 下管断开，C 下管接通。回流换到 C，悬空的是 B。绿色箭头跳了 60°。','At 60°, the low side of B opens and that of C closes. C now returns the current. B floats. The green vector jumps 60°.','next','path'],
@@ -82,7 +82,7 @@ export const examples:Record<string,Example>={
       'A surface PM motor has two pole pairs. Axis d follows magnet flux and q leads it by 90 electrical degrees. Command 0 A on d and +4 A on q with exact angle feedback. Initially d lies along positive A.'],
     ask:['d 轴逆时针转过 90° 电角。此刻 A 相电流是多少？','After d turns 90 electrical degrees counterclockwise, what is the phase A current?'],
     lecture:[
-      ['左边的给定没有动。右边绿色箭头转到哪里，才决定 A 相读数。','The command at left stays fixed. Where the green arrow turns at right determines phase A current.',undefined,'current'],
+      ['左边的 q 轴给定仍是 +4 A。右边绿色箭头正对着 A 轴的负方向，投影就是 −4 A。','The q command on the left is still +4 A. On the right, the green arrow points along negative A, so its projection is −4 A.',undefined,'current'],
       ['先回起点。d 轴朝右，正 q 朝上。绿色箭头在水平 A 轴上的投影为零。','Return to the start. Axis d points right and positive q points up. The green arrow projects to zero on the horizontal A axis.','start','ia'],
       ['四分之一周期后，正 q 朝左。A 相是负 4 A，另外两相各正 2 A。转子坐标中的 q 分量仍是正 4 A。','After a quarter cycle, positive q points left. A carries −4 A. B and C carry +2 A each. In rotor coordinates q is still +4 A.','quarter','q'],
       ['只把 d 轴指令拉到负 3 A。蓝条从 100 缩到 70 mWb。两轴电感相同，q 不变，转矩仍是正 1.2 N·m。','Change only the d command to −3 A. The blue bar shrinks from 100 to 70 mWb. With equal axis inductances and unchanged q, torque stays at +1.2 N·m.','quarter','psiD',{idref:-3}],
