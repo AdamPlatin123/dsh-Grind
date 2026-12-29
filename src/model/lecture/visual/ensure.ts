@@ -144,7 +144,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const record=(step:Step) => {
     const actions=stepActions(step)
     const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics')
-    const current=drawn??(!actions.length?known.get(latest):undefined)
+    const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
     if (current?.type==='physics' && !held.test(step.say) && !plan.gaps.some(g=>g.index===index)) {
       const conflict=wrongReading(current,step)
       if (conflict) {
@@ -170,7 +170,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const miss=(i:number,d:Demand,why:string|undefined,remove:boolean) => {
     const step=steps[i]!
     plan.issues.push({step:i+1,message:reasonFor(d,why)})
-    plan.gaps.push({index:i,line:step.say})
+    plan.gaps.push({index:i,line:d.mismatch?.setup??step.say})
     steps[i]=recovery(d,step,freshId(used,'drawingNote'),remove)
     record(steps[i]!)
   }
@@ -183,6 +183,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     const previous=steps.slice(0,i)
     // 条件写在第一行，演示在下一行让人先猜。不能在题设旁先画出结果。
     const d=retainCircuit(demandFor(frame,step,previous),known,latest)
+    if(d?.mismatch) {
+      plan.required=true
+      miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
+      continue
+    }
     const nextGuess=steps.slice(i+1).findIndex((s,k)=>inviteOf(s.do)!==undefined || broken?.get(i+1+k))
     if(!broken?.has(i) && nextGuess>=0 && (!a||safeToKeep.has(a.type)) && steps.slice(i+1,i+1+nextGuess).every(s=>!s.do||safeToKeep.has(s.do.type))) {
       const guess=steps[i+1+nextGuess]!.do

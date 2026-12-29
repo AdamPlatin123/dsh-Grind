@@ -5,12 +5,18 @@ import type { Demand } from './demand.js'
 import type { Step } from '../types.js'
 import { compileExpr } from '../expr.js'
 
+export const trigPair=/(?:正(?:弦(?:函数|曲线)?[和与、及])?余弦|余弦(?:函数|曲线)?[和与、及]正弦)(?:函数|曲线|图像)|\b(?:sine(?: curve)? and cosine|cosine(?: curve)? and sine)\b/i
 export function together(d:Demand,id:string,step:Step):Step|undefined {
   if (d.kind!=='function' || d.analog || d.device || held.test(d.line) ||
     step.do && (step.do.type!=='plot'||step.do.guess))return
-  const s=d.line.replace(/＝/g,'=').replace(/\s*([²³])\s*/g,'$1').trim()
-  if (!/同一|画在一起|叠在一起|交点|两条|同图|同轴|same axes|plot together|intersect|overlay/i.test(s) ||
-      /区间|定义域|面积|分段|切线|标(?:出|记)|涂|阴影|仅|[<≤>≥\[\]]|domain|only|mark|tangent|shade/i.test(s))return
+  let s=d.line.replace(/＝/g,'=').replace(/\s*([²³])\s*/g,'$1').trim()
+  // 标准函数名可以补全；有相移、缩放、入射波或题目区间时不能替题目选式子。
+  if (trigPair.test(s)&&!/[\d=]|伸缩|变换|相移|频率|幅度|振幅|相位|信号|交流|平移|滞后|提前|移动|错开|角度制|乘|偏移|求导|周期为|角频|shift|scal|amplitude|degrees|waveform/i.test(d.conditions)) {
+    s=/(?:余弦(?:函数|曲线)?[和与、及]正弦|\bcosine(?: curve)? and sine)/i.test(s)?
+      '同图画 y=cos(x) 和 y=sin(x)。':'同图画 y=sin(x) 和 y=cos(x)。'
+  }
+  if (!/同一|画出|同时画|比较|画在一起|叠在一起|交点|两条|同图|同轴|same axes|plot together|draw |plot |intersect|overlay/i.test(s) ||
+      /分开|分两|各画|分别|区间|定义域|面积|分段|切线|标(?:出|记)|涂|阴影|仅|[<≤>≥\[\]]|domain|only|mark|tangent|shade/i.test(s))return
   if (/定义域|区间|自变量.{0,4}范围|[<≤>≥\[\]]|domain|interval/i.test(d.conditions))return
   const parts=s.split(/(?:和|与|以及|、|及|\s+and\s+)\s*(?=(?:y|f\s*\(\s*x\s*\))\s*=)/i)
   if(parts.length!==2||s.match(/=/g)?.length!==2)return

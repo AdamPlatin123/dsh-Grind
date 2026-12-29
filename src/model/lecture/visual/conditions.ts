@@ -15,7 +15,8 @@ export function paramsAgree(a: PhysicsAction, b: Binding): boolean {
   const actual = settings(spec,a)
   if (a.model==='invamp' && b.params.some(p=>p.key==='limit') && !b.params.some(p=>p.key==='neg') &&
     actual.neg && actual.neg!==actual.limit) return false
-  return b.params.every(p=>exact(actual[keyOf(p.key)]!, valueOf(p)))
+  // 没有第二股力时，第二个拖动点的位置既不参与计算，也不是题目条件。
+  return b.params.every(p=>a.model==='simplebeam' && p.key==='b' && actual.second===0 || exact(actual[keyOf(p.key)]!, valueOf(p)))
 }
 const clean = (s:string) => s.normalize('NFKC').replace(/[−–]/g,'-').replace(/µ/g,'μ')
 const esc = (s:string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -51,7 +52,7 @@ function byLabel(model:string,text:string): Binding {
   return {status,params}
 }
 
-const dedicated = new Set(['secant','bjtload','cescope','diodeload','rectcap','opamp','invamp','halfrect',
+const dedicated = new Set(['simplebeam','acphasor','secant','bjtload','cescope','diodeload','rectcap','opamp','invamp','halfrect',
   'ceequiv','emfollower','diffpair','motion','buoyancy','projectile','spring',
   'rotatingfield','slipmotor','vectorfoc','pwm','riemann','sine'])
 export function bind(model:string, conditions:string):Binding {
@@ -101,6 +102,7 @@ export function when(model:string,d:Demand): number | string | undefined {
     if (mode===9) return /输入.{0,3}正峰|positive (?:input )?peak/i.test(line)?'drive':'reverse'
     if (mode===2||mode===8||mode===10) return /输入.{0,5}(?:负峰|负谷|降低)|负差|负峰|负谷|上沿|截止失真|negative peak|negative input|cut.?off clipping/i.test(line)?'reverse':'drive'
     if (mode===5) {
+      if (/(?:左右|两[边管支端]|输入).{0,8}(?:一样高|一样大|相等|等高|同高|相同|平分|均分)|equal inputs|split equally/i.test(line) && !/原来|本来|不再|变成|改成|现在.*更|不相等/.test(line))return 'middle'
       if (/左(?:边|管|支路)?.{0,7}(?:多|强|升|增|高)|右(?:管|支路)?.{0,7}(?:少|降|减)|left.{0,7}(?:more|strong)/i.test(line)) return 'reverse'
       if (/右(?:边|管|支路)?.{0,7}(?:多|强|升|增|高)|左(?:管|支路)?.{0,7}(?:少|降|减)|right.{0,7}(?:more|strong)/i.test(line)) return 'drive'
       return 'middle'
@@ -180,6 +182,14 @@ export function exactExperiment(d:Demand,id:string):Supply {
       const top=b.params.find(p=>p.key==='top')?.value, compare=b.params.find(p=>p.key==='compare')?.value
       if (top!==undefined && compare!==undefined && compare>0 && compare<=top) action.at ??= 'edge'
       action.focus=/占空比|duty/i.test(d.line)?'duty':'level'
+    }
+    if (model==='simplebeam') {
+      action.at ??= /跨中|midspan/i.test(d.line)?'middle':'load'
+      action.focus=/弯矩|moment/i.test(d.line)?'moment':/剪力|shear/i.test(d.line)?'before':/右端|B 支|right support/i.test(d.line)?'right':'left'
+    }
+    if (model==='acphasor') {
+      action.at ??= /电压正峰|voltage crest/i.test(d.line)?'peak': /四分之一|quarter/i.test(d.line)?'quarter':'start'
+      action.focus=/相位|超前|滞后|phase|leads|lags/i.test(d.line)?'phase':'rms'
     }
     if (model==='rotatingfield') {
       action.focus=/机械角|mechanical/i.test(d.line)?'mechanical':/转速|speed/i.test(d.line)?'speed':'electrical'

@@ -36,8 +36,8 @@ function formula(text: string): string | undefined {
   const matches = [...text.matchAll(new RegExp(equation, 'ig'))]
   if (!matches.length) {
     // 只有名称本身唯一确定的标准函数才可单独用。不能把「二次函数」擅自画成 y = x²。
-    if (/\d|[()+*/^]|变换|幅值|周期为|相位|倍角/.test(text)) return
-    const names = [...text.matchAll(/正弦函数|余弦函数|绝对值函数|平方根函数|\b(?:sine|cosine|absolute value|square root) function\b/ig)]
+    if (/\d|[()+*/^]|变换|幅值|振幅|倍频|偏移|同一|叠加|周期为|相位|倍角|正余弦|正弦[和与、及]余弦|余弦[和与、及]正弦/.test(text)) return
+    const names = [...text.matchAll(/正弦(?:函数|曲线)|余弦(?:函数|曲线)|绝对值函数|平方根函数|\b(?:sine|cosine|absolute value|square root) function\b/ig)]
     if (names.length !== 1) return
     const name = names[0]![0]
     return /正弦|^sine/i.test(name) ? 'sin(x)' : /余弦|^cosine/i.test(name) ? 'cos(x)' : /绝对值|absolute/i.test(name) ? 'abs(x)' : 'sqrt(x)'
@@ -64,7 +64,7 @@ function formula(text: string): string | undefined {
 }
 
 export function graph(q: Sketch): PlotAction | undefined {
-  const local = /(?:(?:[yf]\s*(?:\(\s*x\s*\))?|f\s+(?:of\s+)?x)\s*(?:[=＝]|等于|equals\b)|正弦函数|余弦函数|绝对值函数|平方根函数|\b(?:sine|cosine|absolute value|square root) function\b)/i
+  const local = /(?:(?:[yf]\s*(?:\(\s*x\s*\))?|f\s+(?:of\s+)?x)\s*(?:[=＝]|等于|equals\b)|正弦(?:函数|曲线)|余弦(?:函数|曲线)|绝对值函数|平方根函数|\b(?:sine|cosine|absolute value|square root) function\b)/i
   const source = subject(q, local, /这个函数|这(?:个|条)(?:曲线|抛物线|图像)|它的图像|该函数|上(?:面|述)的?函数|\b(?:this|the given|that) (?:function|curve|graph|parabola)\b/i)
   if (!source || moreThanGraph.test(source) || !(curve.test(q.line) || /画|绘|描|sketch|draw/i.test(q.line))) return
   const normalized = normalize(source)

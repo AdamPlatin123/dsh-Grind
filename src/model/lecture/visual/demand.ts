@@ -4,9 +4,10 @@ import { cardOf } from '../talk.js'
 import type { LectureView, LessonCard, Segment, SegmentKind, Step } from '../types.js'
 import { aboutTerms } from '../physics/choose.js'
 import { modelOf } from '../physics/registry.js'
-import { analogNeed, analogTopic, type Analog } from './analog.js'
+import { analogNeed, analogTopic, changedCircuit, type Analog } from './analog.js'
 import { deviceView, type DeviceView } from './device.js'
 import { visualNeed, type VisualKind } from './need.js'
+import { trigPair } from './overlap.js'
 import { subjects } from './need-objects.js'
 
 type Goal = NonNullable<LessonCard['see']>[number]
@@ -28,6 +29,7 @@ export interface PartContext {
 export interface Demand {
   kind: VisualKind
   generic?: boolean | undefined
+  mismatch?: { requested:string; setup:string }
   models: string[]
   explicit: boolean
   analog?: Analog | undefined
@@ -45,6 +47,7 @@ const text = (s: Step) => {
   return a?.type === 'write' ? s.say+'。'+a.text : s.say
 }
 const turn = /另[举换]|新(?:的)?(?:例[子题]|条件|问题)|换(?:个|成|一组|一个|成另一)|另一(?:组|道|只|个)|different (?:example|problem)|new (?:case|example)|instead (?:take|use)/i
+const askDrawing = /(?:应该|应当|到底|要)?(?:怎么|如何)(?:来|去|才能)?画|(?:为什么|怎么|还)?没(?:有|看到|给我)(?:这张)?(?:电路图|波形图|示意图|图)[呢啊吗?？。！!]*$|(?:把|将).{1,28}画(?:在|到|成|出来)|请画出?|画一下|画一画|画个|^画出|^画张|^(?:please )?(?:draw|plot|sketch)\b|how (?:can|do|would) (?:we|i|you) (?:draw|plot|sketch)\b/i
 const marked = /(?:请|给我|能不能|能否|能|想看|需要|show me|could you|please).{0,12}(?:画|图|接法|示意|波形|演示|draw|show|illustrate|graph|diagram|plot)|(?:画|绘|看|沿着|顺着|观察|对着|标在|标出).{0,18}(?:图|坐标|箭头|曲线|波形|电路|点|接线|影子|图形|位置|回路)|(?:这张|图里|图上|如图|下图|图中|图示|上图)|\b(?:draw|plot|sketch|trace|graph|show|look at)\b.{0,22}\b(?:diagram|circuit|figure|graph|wire|curve|wave|plot|map|picture|shape|field|tree)\b/i
 const wait = /(?:不要|不必|不想|不用|无需|无须|暂不|先不|不需要|别|不靠).{0,5}(?:配图|画|看图|图示|图片|波形|看电路|演示|作图)|(?:后面|接下来|下一步|下次|明天|以后|稍后|待会).{0,6}(?:再|才|会|讲|画|用|看)|暂时不讲|没有合适|模型.{0,6}(?:不适用|不支持)|without (?:a |the )?(?:plot|graph|diagram)|don['’]t (?:draw|show)|next (?:we|time|lesson)|later (?:we|on)|this model cannot/i
 const verbal = /^(?:(?:请问|为什么|什么是|你知道|能否|能不能).{0,5})?(?:我们|你|大家)?(?:今天|现在|这节课|这里先|下面|先来|先)?(?:要|将|会)?(?:学习|了解|复习|回顾|介绍|想想|讨论|认识|分析|讲解).{0,25}[。？！]?$|是指|指的是|定义为|的定义|(?:说|指)的是同一|是同一个(?:概念|意思)|别名|的英文是|一(?:下|个)定义|名词解释|先给出定义|称(?:之)?为|翻译成|先确认|已知条件有哪些|明天|再回顾|还记得|today we|is defined as|what is meant by|remind me/i
@@ -66,7 +69,6 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const { kind, title, view, prior, points, lesson, subject } = frame
   // 口读会抹掉指数、分数和括号。选图和计算都用讲稿原文。
   const spoken = step.say
-  if (aboutTerms(spoken) || wait.test(spoken) && !/(?:但|现在先|而是|改为|instead|but).{0,8}(?:画|看|演示|show|draw)/i.test(spoken)) return
   const answer = kind === 'answer'
   const hands = answer ? handsOf(view.lecture).filter(hand => frame.replyTo?.includes(hand.id)) : []
   // 多个问题没有逐题对应关系时，不合并它们的数值。
@@ -81,10 +83,15 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const opening = !already.length && !prior.some(s => s.kind === 'lesson')
   const see = frame.card?.see ?? cardOf(prior)?.see ?? []
   const asked = !already.length && (question ?? (opening ? view.lecture.want ?? view.lecture.topic : undefined)) || ''
-  const request = (!!redraw && !already.length || marked.test(asked)) && !wait.test(asked) && !aboutTerms(asked)
-  const explicit = marked.test(spoken)
+  const request = (!!redraw && !already.length || marked.test(asked) || askDrawing.test(asked)) &&
+    !wait.test(asked) && !otherMeaning.test(asked) && !aboutTerms(asked)
+  if (!request && (aboutTerms(spoken) || wait.test(spoken) && !/(?:但|现在先|而是|改为|instead|but).{0,8}(?:画|看|演示|show|draw)/i.test(spoken))) return
+  const explicit = marked.test(spoken) || askDrawing.test(spoken) && !otherMeaning.test(spoken)
   if (!explicit && !request && verbal.test(spoken)) return
-  const line = request ? spoken+'。'+asked : spoken
+  const wrong=request && changedCircuit(asked,spoken)
+  if(wrong) return {kind:'wiring',models:[],explicit:true,mismatch:{requested:wrong,setup:asked},
+    line:asked,context:[],conditions:asked,zh:view.lecture.locale==='zh'}
+  const line = request ? asked+'。'+spoken : spoken
   const earlier = [...prior.filter(p=>p.kind==='lesson'||answer).slice(-2).flatMap(p=>p.steps), ...already].slice(-7).map(text)
   const fresh = turn.test(spoken)
   const lastChange = earlier.findLastIndex(t=>turn.test(t))
@@ -98,14 +105,16 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
     lesson?.title,view.lecture.topic,lesson?.ask,lesson?.en,...history.slice(2),...subject])
   const device = deviceView(line,context)
   const analog = !device ? analogNeed(line,context,request || explicit && visualWord.test(line)) : undefined
-  const need = device ?? analog ?? visualNeed(line,context)
+  const pair=trigPair.test(line) && /画|看|图上|draw|plot|graph|same axes/i.test(line) ?
+    {kind:'function' as const,models:[],explicit:true}:undefined
+  const need = device ?? analog ?? pair ?? visualNeed(line,context)
   // 只在当句已经要求看图时，才允许目标或被选中的课题解释“这里”“这条”。
   const focus = (explicit || request) && continuation.test(line) ?
     tidy([...hints.map(g=>g.what),...direct.filter(t=>visualWord.test(t))])[0] : undefined
   const via = !need && focus && (analogTopic(focus,context.join(' ')) ?? visualNeed('画出'+focus+'的示意图',context)) || undefined
   const chosen = need ?? via
   if (!chosen) {
-    if (!needsSpecificPicture.test(line) || otherMeaning.test(line) || aboutTerms(line)) return
+    if (!request && !needsSpecificPicture.test(line) || otherMeaning.test(line) || aboutTerms(line)) return
     return {kind:'process',generic:true,models:[],explicit:true,line,context,
       conditions:tidy([...history.slice(0,2),question,spoken]).join('\n'),zh:view.lecture.locale==='zh'}
   }

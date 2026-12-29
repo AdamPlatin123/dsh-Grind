@@ -83,3 +83,34 @@ it('题中 ± 号与程序计算的输出不一致时，要求修正讲解后再
   expect(await f.teach(part('−1000 mV'))).toMatchObject({ok:true})
   expect((await f.read()).segments[0]?.steps[0]?.do).toMatchObject({type:'physics',model:'invamp'})
 })
+
+it('举手说“半波整流的波形怎么画”时，不能跟着回答改成全波。改口后仍能接回学生的问题',async()=>{
+  const f=await classroom()
+  await f.teach({steps:[q]})
+  const v=await f.read()
+  const first=v.segments[0]!
+  expect((await f.post('cursor',{cursor:{segmentId:first.id,step:0}})).status).toBe(200)
+  expect((await f.post('question',{text:'半波整流的波形怎么画？'})).status).toBe(200)
+  await expect(f.answer({steps:[{say:'这是全波整流的波形。'}]})).rejects.toThrow(/half-wave rectification/)
+  expect((await f.read()).segments).toHaveLength(1)
+  await f.answer({steps:[{say:'看负半周，二极管截止。'}]})
+  const s=(await f.read()).segments.at(-1)!
+  expect(s.steps[0]!.do).toMatchObject({type:'physics',model:'signalguide',params:[{key:'mode',value:1}],at:'negative'})
+  expect(s.lost??[]).toEqual([])
+})
+it('举手时导师重复讲了相反的接法，保留学生原题供重画，不留错误答案或对话到分享文件',async()=>{
+  const f=await classroom()
+  await f.teach({steps:[q]})
+  const first=(await f.read()).segments[0]!
+  await f.post('cursor',{cursor:{segmentId:first.id,step:0}})
+  const question='请画一个反相放大器的接线图。'
+  await f.post('question',{text:question})
+  const answer={steps:[{say:'同相放大器从同相端输入。'}]}
+  await expect(f.answer(answer)).rejects.toThrow(/inverting amplifier/)
+  await f.answer(answer)
+  const v=await f.read()
+  const last=v.segments.at(-1)!
+  expect(last.redraw).toEqual([{index:0,line:question}])
+  expect(last.steps[0]!.say).not.toContain('同相放大器')
+  expect(JSON.stringify(await sharedOf(v,{read:async()=>undefined}))).not.toMatch(/反相放大器|同相放大器|redraw/)
+})

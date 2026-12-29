@@ -1,4 +1,5 @@
 import { Conditions, none, type Binding } from './bind-core.js'
+import { loadBeam, seriesAC } from './bind-series.js'
 import { riemannSum, unitSine } from './bind-fields-math.js'
 import { vectorFOC } from './bind-fields-foc.js'
 import { timerPWM } from './bind-fields-pwm.js'
@@ -17,6 +18,8 @@ import { diodeLoad, rectifier } from './bind-diode.js'
 export function bindVisual(model: string, text: string): Binding {
   if (!text.trim()) return none()
   switch (model) {
+    case 'acphasor':return seriesAC(new Conditions(text))
+    case 'simplebeam':return loadBeam(new Conditions(text))
     case 'vectorfoc': return vectorFOC(text)
     case 'pwm': return timerPWM(text)
     case 'rotatingfield': return rotatingField(text)

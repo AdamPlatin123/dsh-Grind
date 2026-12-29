@@ -8,12 +8,16 @@ const gain:Result=['电压增益', /(?:电压增益|A_?v|voltage gain)$/i]
 const byModel:Record<string,Result[]>={
   invamp:[voltage,['线性电压增益',/(?:线性电压增益|闭环电压增益|电压增益|A_?v|linear gain)$/i]],
   opamp:[voltage],
+  acphasor:[['电源有效值',/(?:电源电压(?:的)?有效值|电源有效值|总电压(?:的)?有效值|source rms(?: voltage)?)$/i],
+    ['电源峰值',/(?:电源(?:电压)?(?:的)?峰值|source peak(?: voltage)?)$/i]],
+  simplebeam:[['A 支反力',/(?:A (?:support )?reaction|R_?A|(?:左(?:端)?|A\s*点?)支(?:座)?(?:的)?反力)$/i],
+    ['B 支反力',/(?:B (?:support )?reaction|R_?B|(?:右(?:端)?|B\s*点?)支(?:座)?(?:的)?反力)$/i]],
   ceequiv:[gain],emfollower:[gain],
   halfrect:[['输出峰值',/(?:输出(?:电压)?(?:的)?峰值|负载(?:电压)?(?:的)?峰值|peak output(?: voltage)?)$/i]],
   bjtload:[['管压降 VCE',/(?:管压降|[VU]_?CE)$/i],['集电极电流 IC',/(?:集电极电流|I_?C)$/i]],
 }
-const factor:Record<string,number>={'':1,'V/V':1,V:1,mV:1e-3,'μV':1e-6,A:1,mA:1e-3,'μA':1e-6}
-const verdict=/(?:=|为|是|读到|读出|等于|\bis\b)\s*([+\-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(V\/V|[mμ]?[VA]|倍)?(?=[，。！；,;!]|$|\.(?!\d)|\s*(?:所以|说明|这里|也就是|处于|正好|时为))/gi
+const factor:Record<string,number>={'':1,'V/V':1,N:1,kN:1e3,V:1,mV:1e-3,'μV':1e-6,A:1,mA:1e-3,'μA':1e-6}
+const verdict=/(?:=|为|是|读到|读出|等于|\bis\b)\s*([+\-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(V\/V|[mμ]?[VA]|k?N|倍)?(?=[，。！；,;!]|$|\.(?!\d)|\s*(?:所以|说明|这里|也就是|处于|正好|时为))/gi
 
 export function wrongReading(a:PhysicsAction,step:Step):string|undefined {
   const rules=byModel[a.model]
@@ -21,7 +25,7 @@ export function wrongReading(a:PhysicsAction,step:Step):string|undefined {
   if(!Array.isArray(rules)||!spec||a.guess||checkModel(a).length)return
   const p=settings(spec,a)
   const t=stopTime(a,p,spec)
-  if(a.model!=='halfrect' && Math.abs(t-spec.duration(p))>1e-8)return
+  if(!['halfrect','acphasor','simplebeam'].includes(a.model) && Math.abs(t-spec.duration(p))>1e-8)return
   const clean=step.say.normalize('NFKC').replace(/−/g,'-').replace(/µ/g,'μ').replace(/\\(?:mathrm|text)|[{}$]/g,'')
   for(const hit of clean.matchAll(verdict)) {
     const prev=clean.slice(0,hit.index).split(/[。；?!，,;]/).at(-1)!.trim()

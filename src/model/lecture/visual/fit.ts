@@ -136,12 +136,18 @@ export function fits(a:Element, d:Demand, safe?:Action, current=false):boolean {
     return !!about && mentions(d,about) || current && !about && ['scene','diagram','timeline','plane','ray','circuit','schematic','molecule','plot','bars'].includes(a.type)
   }
   if (d.device) {
-    if (a.type==='physics') return d.models.includes(a.model) && namedModel(a,d,current)
+    if (a.type==='physics') return d.models.includes(a.model) && namedModel(a,d,current) &&
+      (d.device.name!=='phase' && d.device.name!=='supports' || bind(a.model,d.conditions).status==='ready')
     if (a.type==='scene' && safe?.type==='scene' && JSON.stringify(a.parts)===JSON.stringify(safe.parts))return true
     // 没有自动图时仍允许导师自己画，但须有该器件对应的引脚或横纵轴。
     if (a.type!=='scene' || !a.parts.some(p=>p.is==='line')) return false
     const s=[a.label,...a.parts.map(p=>p.text)].join(' ')
     switch(d.device.name) {
+      case 'supports':return /支座|support|roller/i.test(s) && a.parts.some(p=>p.arrow) && /反力|分量|法向|normal|reaction/i.test(s)
+      case 'phase':return /相量|相位|phasor|phase/i.test(s) && /电流|\bI\b|current/i.test(s) && /电压|\bU\b|voltage/i.test(s)
+      case 'feedback-leg':return /R_?f|反馈电阻|feedback resistor/i.test(s) && /反相输入|−\s*端|−\s*input|inverting input/i.test(s) && /输出|output/i.test(s)
+      case 'terminals':return /NPN/i.test(s) && /PNP/i.test(s) && /发射极|emitter/i.test(s)
+      case 'npn-flow':case 'pnp-flow':return s.toLowerCase().includes(d.device.name.slice(0,3)) && !/(?:反向|reversed)/i.test(s) && a.parts.filter(p=>p.arrow).length>=3
       case 'common-base':return /共基|common.base/i.test(s) && /输入|input/i.test(s) && /输出|output/i.test(s)
       case 'discharge':return /电容|\bC\b|capacitor/i.test(s) && /负载|R_?L|load/i.test(s)
       case 'inverter':return /pMOS/i.test(s) && /nMOS/i.test(s) && /输出|output|V_?out/i.test(s)

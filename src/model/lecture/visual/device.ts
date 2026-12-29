@@ -4,10 +4,11 @@
  */
 import type { Demand } from './demand.js'
 import type { SceneAction, ScenePart } from '../scene.js'
+import { phasors, supports } from './sketch-directions.js'
 import { dot, held, pointer, scene, segment, tag, type Sketch } from './sketch-common.js'
 
-type ObjectName = 'npn'|'pnp'|'common-base'|'inverter'|'channel'|'discharge'
-export type DeviceView = { name:ObjectName;kind:'wiring'|'function'|'process';models:string[] }
+type ObjectName = 'supports'|'phase'|'npn'|'pnp'|'npn-flow'|'pnp-flow'|'terminals'|'feedback-leg'|'common-base'|'inverter'|'channel'|'discharge'
+export type DeviceView = { name:ObjectName;kind:'wiring'|'function'|'process'|'force'|'wave';models:string[] }
 const identify=/画|看|沿|标|哪|观察|对照|箭头|接法|结构|连在|接(?:在|到|地)|terminal|draw|identify|connect|look at|sketch|show|diagram/i
 const supply=/分压|负载线|静态工作点|偏置|波形|电流增益|微变|等效电路|模型|频率|极限|反馈|load.line|bias|operating point|dynamic|equivalent|gain/i
 
@@ -15,6 +16,21 @@ export function deviceView(line:string,context:readonly string[]):DeviceView|und
   if (held.test(line)||/稍后|定义为|接下来要|下节|翻译|vocabulary|later we|next lesson/i.test(line))return
   const scope=[line,...context.slice(0,3)].join(' ')
   const show=identify.test(line)
+  if (/简支梁|铰支座|铰支承|滚动支座|滚动支承|滚支座|simply supported|pin and roller|roller support/i.test(scope) &&
+      /支反力|支座反力|反力|受力图|支座.{0,10}(?:未知|分量)|reactions?|free.body/i.test(line) &&
+      !/仅定义|如何读|怎么读|名称|怎么翻译|definition|meaning/i.test(line))
+    return {name:'supports',kind:'force',models:['simplebeam']}
+  if (/相量|相位(?:差|关系)?|电流.{0,5}(?:滞后|超前|同相)|电压.{0,5}(?:滞后|超前|同相)|phasors?|phase (?:lead|lag|difference)/i.test(line) &&
+      /交流|正弦稳态|电压|电流|纯电[阻感容]|串联RLC|voltage|current|AC circuit|\bRLC\b/i.test(scope) &&
+      (show||/超前|滞后|同相|领先|电压相量|相量图|leads?|lags?|in phase/i.test(line)) &&
+      !/运放|放大器|共射|三极管|光学|滤波器|频率响应|移相器|相位裕度|相位噪声|反馈|信号源的内阻|三相|电机|并联|amplifier|phase margin|feedback|three.phase|parallel/i.test(scope))
+    return {name:'phase',kind:'wave',models:['acphasor']}
+  // 只问回授支路时两个输入端的外接方式仍然未知。不要替信号源接地，也别把路径箭头当成电流。
+  if (/输出端?|output/i.test(line) && /反馈电阻|R_?f\b|feedback resistor/i.test(line) &&
+      /反相(?:输入)?端|负输入端|负端|inverting input|minus input/i.test(line) &&
+      /回到|接到|连到|返回|接在|连接|回送|fed back|connect|through|back to/i.test(line) &&
+      !/同相端|正端|正输入|输入(?:端|电阻|信号)|信号源|接地|电源|差分|比较器|电容|正反馈|(?:反相|同相)(?:比例|放大|运算)|完整|全图|增益|求|算|ground|non.inverting|inverting (?:amplifier|gain)|input signal|gain|comparator/i.test(scope.replace(/反相输入端|负输入端/g,'')))
+    return {name:'feedback-leg',kind:'wiring',models:[]}
   if (/(?:CMOS|互补\s*MOS).{0,10}(?:反相器|非门|inverter|NOT gate)/i.test(scope) &&
       /pMOS|nMOS|上拉|下拉|栅极|漏极|p.channel|n.channel/i.test(line) &&
       !/与非|或非|三态|施密特|传输门|双稳|延时|传输特性|波形|NAND|NOR\b|tri.state|transfer curve/i.test(line))
@@ -31,10 +47,16 @@ export function deviceView(line:string,context:readonly string[]):DeviceView|und
   if (/共基极|共基放大|common[- ]base/i.test(scope) && /发射极|基极|集电极|emitter|base|collector/i.test(line) &&
       /交流接地|输入|输出|公共端|input|output|AC ground/i.test(line) && !/电路图|电阻|电源|schematic|resistor/i.test(line))
     return {name:'common-base',kind:'wiring',models:[]}
-  if (!(show||/三个端|三只脚|三个极|三端|三极管符号|three terminals/i.test(line)) ||
-      !/极管符号|端子|发射极.{0,8}箭头|箭头.{0,8}发射极|三个极|三端|符号上|terminals?|emitter arrow|symbol/i.test(line) ||
-      /实物|封装|朝向自己|管脚|引脚|脚序|pinout|package|flat side/i.test(scope))return
+  if (/实物|封装|朝向自己|管脚|引脚|脚序|pinout|package|flat side/i.test(scope))return
   const npn=/NPN/i.test(scope),pnp=/PNP/i.test(scope)
+  if (/三(?:个)?(?:极|端子|电极).{0,6}(?:怎么接|各是|哪个|哪一个|怎么认)|三极管的?[三3]个(?:极|端子)|(?:NPN.+PNP|PNP.+NPN).{0,16}(?:符号|箭头|symbol|arrow)/i.test(line)
+      && npn===pnp && !/电阻|接地|电源|放大电路|偏置|电流方向/.test(line))
+    return {name:'terminals',kind:'wiring',models:[]}
+  if (npn!==pnp && /电流(?:的)?(?:方向|流向|从|往|如何|怎么)|常规电流|current (?:directions?|flows?)/i.test(line)
+      && !/截止|饱和|反向|电子流|开关管|反接|倒置|共(?:射|集|基)|电阻|电源|cut.?off|saturat|rever[st]|electron flow/i.test(scope))
+    return {name:npn?'npn-flow':'pnp-flow',kind:'wiring',models:[]}
+  if (!(show||/三个端|三只脚|三个极|三端|三极管符号|three terminals/i.test(line)) ||
+      !/极管符号|端子|发射极.{0,8}箭头|箭头.{0,8}发射极|三个极|三端|符号上|terminals?|emitter arrow|symbol/i.test(line))return
   if(npn!==pnp)return {name:npn?'npn':'pnp',kind:'wiring',models:[]}
 }
 
@@ -51,14 +73,21 @@ function leads(q:Sketch,mode:ObjectName) {
     segment('g1',43,50,57,50),segment('g2',45,52,55,52),segment('g3',47,54,53,54),
     tag('ground',50,62,zh?'B 为交流公共端':'B at AC ground'),
   ])
-  const pnp=mode==='pnp'
-  return scene(q,zh?'晶体管符号 · 不代表封装引脚顺序':'Transistor symbol · not the package pinout',[
+  const pnp=mode.startsWith('pnp')
+  const flow=mode.endsWith('-flow')
+  const arrows=flow?[
+    pnp?pointer('ib',40,32,22,32):pointer('ib',22,32,40,32),
+    pnp?pointer('ic',62,15,62,4):pointer('ic',62,4,62,15),
+    pnp?pointer('ie',62,61,62,49):pointer('ie',62,49,62,61),
+  ]:[]
+  return scene(q,flow?(zh?'正向放大 · 常规电流方向':'Forward active · conventional current'):zh?'晶体管符号 · 不代表封装引脚顺序':'Transistor symbol · not the package pinout',[
     tag('type',25,12,pnp?'PNP':'NPN'),
     segment('base',44,18,44,46,{thick:true}),segment('toBase',20,32,44,32),
     segment('collector',44,26,62,15,{thick:true}),segment('c',62,15,62,8),
     pnp?pointer('arrow',62,49,44,38):pointer('arrow',44,38,62,49),segment('e',62,49,62,56),
-    tag('lb',20,25,zh?'B 基极':'B Base'),tag('lc',79,8,zh?'C 集电极':'C Collector'),tag('le',79,56,zh?'E 发射极':'E Emitter'),
-    tag('tip',32,62,pnp?(zh?'E 箭头向内':'E points inward'):(zh?'E 箭头向外':'E points outward')),
+    tag('lb',20,25,zh?'B 基极':'B Base'),tag('lc',79,9,zh?'C 集电极':'C Collector'),tag('le',79,55,zh?'E 发射极':'E Emitter'),
+    ...arrows,
+    tag('tip',flow?27:32,60,flow?(zh?'正向放大 · 常规电流':'Conventional current'):pnp?(zh?'E 箭头向内':'E points inward'):(zh?'E 箭头向外':'E points outward')),
   ])
 }
 
@@ -111,10 +140,43 @@ function discharge(q:Sketch) {
   ])
 }
 
+function terminals(q:Sketch) {
+  const symbol=(x:number,n:boolean):ScenePart[]=>{
+    const pre=n?'n':'p'
+    return [
+      tag(pre+'Type',x,7,n?'NPN':'PNP'),segment(pre+'Base',x-3,16,x-3,44,{thick:true}),
+      segment(pre+'B',x-18,30,x-3,30),segment(pre+'C',x-3,24,x+11,15),
+      n?pointer('out',x-3,36,x+11,45):pointer('in',x+11,45,x-3,36),
+      tag(pre+'bName',x-17,24,'B'),tag(pre+'cName',x+16,15,'C'),tag(pre+'eName',x+16,45,'E'),
+    ]
+  }
+  return scene(q,q.zh?'电路符号 · 接法要看电路，不按图认实物脚序':'Symbols only · actual pinouts vary',[
+    ...symbol(26,true),...symbol(74,false),
+    tag('keys',50,60,q.zh?'B 基极　 C 集电极　 E 发射极':'B Base    C Collector    E Emitter'),
+  ])
+}
+
+function feedbackLeg(q:Sketch) {
+  const {zh}=q
+  return scene(q,zh?'只画反馈支路 · 两个输入端的其余接法未给出':'Feedback branch · other input wiring unspecified',[
+    segment('edge',36,20,36,54),segment('top',36,20,65,37),segment('bottom',36,54,65,37),
+    tag('minus',41,29,'−'),tag('plus',41,45,'+'),segment('minusWire',13,29,36,29),segment('plusWire',13,45,36,45),
+    segment('vo',65,37,89,37),tag('out',89,44,zh?'输出':'Out'),dot('tap',76,37),dot('sum',24,29),
+    segment('up',76,37,76,12),segment('down',24,12,24,29),segment('right',76,12,58,12),segment('left',42,12,24,12),
+    segment('a',42,9,58,9),segment('b',58,9,58,15),segment('c',58,15,42,15),segment('d',42,15,42,9),
+    tag('rf',50,22,'Rf'),tag('from',50,62,zh?'输出经 Rf 接回 − 端':'Output via Rf to − input'),
+  ])
+}
+
 export function deviceSketch(d:Demand,id:string):SceneAction|undefined {
-  if (!d.device||held.test(d.line)||/[\d.]\s*[kμuµnmM]?(?:V|A|F|Hz|Ω|伏|安|欧|法)|计算|读数|求出|数值|是多少|how much|calculate/i.test(d.conditions))return
+  if (!d.device||held.test(d.line))return
   const q={id,line:d.line,models:d.models,context:d.context,zh:d.zh}
+  if(d.device.name==='phase')return phasors(q,d.conditions)
+  if(d.device.name==='supports')return supports(q,d.conditions)
+  if (/[\d.]\s*[kμuµnmM]?(?:V|A|F|Hz|Ω|伏|安|欧|法)|计算|读数|求出|数值|是多少|how much|calculate/i.test(d.conditions))return
   switch(d.device.name){
+    case 'feedback-leg':return feedbackLeg(q)
+    case 'terminals':return terminals(q)
     case 'channel':return channel(q)
     case 'inverter':return inverter(q)
     case 'discharge':return discharge(q)

@@ -46,14 +46,14 @@ export function conditionsOnly(text: string) {
 }
 
 type Dimension = 'V' | 'A' | 'Ω' | 'Hz' | 'F' | 'K' | '°C' | 'kg' | 'm' |
-  '°' | 'm/s' | 'm/s²' | 'N/m' | 'kg/m³' | 'L' | '' | '?'
-export type Unit = Dimension | 'mV' | 'mA' | 'μA' | 'pA' | 'kΩ' | 'μF' | 'cm'
+  '°' | 'm/s' | 'm/s²' | 'N/m' | 'N' | 'kg/m³' | 'L' | '' | '?'
+export type Unit = Dimension | 'kN' | 'mV' | 'mA' | 'μA' | 'pA' | 'kΩ' | 'μF' | 'cm'
 
 /** Format is [dimension, decimal exponent, optional scale for non-metric units]. */
 type Scale = readonly [Dimension, number, number?]
 const targets: Record<string, Scale> = {
   mV: ['V', -3], mA: ['A', -3], μA: ['A', -6], pA: ['A', -12],
-  kΩ: ['Ω', 3], μF: ['F', -6], cm: ['m', -2],
+  kN: ['N', 3], kΩ: ['Ω', 3], μF: ['F', -6], cm: ['m', -2],
 }
 
 // Longer units have priority, e.g. m/s² over m/s over m. Don't consume a
@@ -67,6 +67,8 @@ const scales: [RegExp, Scale][] = [
   [/^(?:N\s*\/\s*m|N\s*[·× ]\s*m\^?-1|牛(?:顿)?每米)/, ['N/m', 0]],
   [/^(?:N\s*\/\s*cm|牛(?:顿)?每厘米)/, ['N/m', 2]],
   [/^kN\s*\/\s*m/, ['N/m', 3]],
+  [/^(?:kN|千牛(?:顿)?|kilonewtons?)/, ['N', 3]],
+  [/^(?:N|牛(?:顿)?|newtons?)/, ['N', 0]],
   [/^(?:m\^?3|立方米)/, ['L', 3]], [/^(?:lit(?:re|er)s?|L|l|升)/, ['L', 0]],
   [/^(?:m[lL]|cm\^?3|毫升|立方厘米)/, ['L', -3]],
   [/^(?:kg|千克|公斤|kilograms?)/, ['kg', 0]], [/^(?:grams?|g|克)/, ['kg', -3]],

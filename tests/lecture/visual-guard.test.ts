@@ -4,6 +4,7 @@ import { needsRedraw } from '../../src/model/lecture/seen.js'
 import { elementsOf } from '../../src/model/lecture/elements.js'
 import { matches } from '../../src/model/lecture/physics/choose.js'
 import { experimentFacts } from '../../src/model/lecture/physics/registry.js'
+import { bind } from '../../src/model/lecture/visual/conditions.js'
 import { ensurePictures } from '../../src/model/lecture/visual/ensure.js'
 import type { PartContext } from '../../src/model/lecture/visual/demand.js'
 import type { LectureView, Step, Segment, PhysicsAction, Action } from '../../src/model/lecture/types.js'
@@ -270,5 +271,76 @@ it('模型是候选，没给量值时按第一句话画电路示意图，不调�
   ]as const) {
     const plan=teach([{say}],'模拟电子技术',{title:'共射'})
     expect(pic(plan.steps[0]!),say).toMatchObject({type:'physics',model:'bjtguide',params:[{key:'mode',value:mode}]})
+  }
+})
+
+it('从实际接法与动作选图。分压式不是固定偏置，失真需要波形，差分对等压时左右均分',()=>{
+  const first=(say:string,title:string)=>pic(teach([{say}],'模拟电子技术',{title}).steps[0]!)
+  for(const [say,title,mode,at]of [
+    ['来画个共射放大电路，直流偏置用分压式。','共射',6,'end'],
+    ['输入信号增大到一定程度，输出就失真了。','共射放大器',2,'drive'],
+    ['如果两个输入电压一样高，左右两边的集电极电流相等。','差分放大电路',5,'middle'],
+  ]as const)expect(first(say,title)).toMatchObject({model:'bjtguide',at,params:[{key:'mode',value:mode}]})
+  const leg=first('从输出端取样，沿着反馈电阻回到反相输入端。','负反馈')
+  if(leg?.type!=='scene')throw Error('应只画反馈路径')
+  expect(leg.parts.map(p=>p.id)).toContain('rf')
+  expect(JSON.stringify(leg.parts)).not.toMatch(/接地|ground|Rin|Vin/i)
+  for (const type of ['NPN','PNP']){
+    const s=first('请画出 '+type+' 管在正向放大时的常规电流方向。','双极型晶体管')
+    if(s?.type!=='scene') throw Error(type)
+    const c=s.parts.find(p=>p.id==='ic')!,e=s.parts.find(p=>p.id==='ie')!
+    expect(c.y2!>c.y!).toBe(type==='NPN')
+    expect(e.y2!>e.y!).toBe(type==='NPN')
+    expect(c.x).toBe(s.parts.find(p=>p.id==='c')!.x)
+  }
+})
+it('只比相位时电容电流超前而电感电流滞后。没有条件不猜夹角',()=>{
+  const plan=(say:string)=>teach([{say}],'正弦稳态交流')
+  for(const [say,up] of [
+    ['对于纯电感，电流比电压滞后 90°，画出两个相量。',false],
+    ['纯电容中电流超前电压 90°，看相量图。',true],
+  ]as const){
+    const a=pic(plan(say).steps[0]!)
+    if(a?.type!=='scene')throw Error(say)
+    const i=a.parts.find(p=>p.id==='current')!
+    expect(i.y2!<i.y!).toBe(up)
+    expect(i.x).toBeCloseTo(i.x2!)
+  }
+  expect(plan('把电压和电流的相位画到同一张图上。').gaps).toHaveLength(1)
+  expect(plan('纯电容中电流滞后电压 90°，看相量图。').gaps).toHaveLength(1)
+})
+it('相量和受力图按题面换单位，区分峰值、有效值和支座方向，并复核跟着算式说出的读数',()=>{
+  const ac='在 50 Hz 串联 RLC 电路中，R=30 Ω，感抗为 60 Ω，容抗为 20 Ω，电流有效值 1 A。画出电压相量，看看电源电压有效值。'
+  const beam='水平简支梁，左铰右滚，跨度 6 m，距左端 2 m 处有一个竖直向下的集中力 12 kN，忽略自重。画出支座反力。'
+  const b=(s:string)=>bind('simplebeam',s)
+  const electrical=(s:string)=>bind('acphasor',s)
+  expect(electrical(ac.replace('1 A','1000 mA'))).toEqual(electrical(ac))
+  expect(electrical(ac.replace('电流有效值','电流峰值')).params.find(p=>p.key==='amps')?.value).toBeCloseTo(Math.SQRT1_2)
+  for (const s of [ac.replace('串联','并联'),ac.replace('60 Ω','60 H'),ac.replace('有效值 1',' 1')])
+    expect(electrical(s).status,s).not.toBe('ready')
+  expect(b(beam.replace('6 m','600 cm').replace('12 kN','12000 N'))).toEqual(b(beam))
+  for(const s of [beam.replace('左铰右滚','左滚右铰'),beam.replace('向下','向上'),beam.replace('2 m 处','8 m 处'),beam.replace('kN','kN/m')])
+    expect(b(s).status,s).not.toBe('ready')
+  for (const [setup,model,result,wrong]of [
+    [beam,'simplebeam','右支座反力是 4000 N。','左支座反力是 8 N。'],
+    [ac,'acphasor','总电压有效值为 50 V。','电源电压有效值是 110 V。'],
+  ]as const) {
+    const check=(say:string)=>teach([{say:setup},{say,do:{type:'derive',id:'sum',lines:[{tex:model==='acphasor'?'30^2+40^2=50^2':'12-4=8'}]}}],'工程基础')
+    expect(pic(check(result).steps[0]!)).toMatchObject({type:'physics',model})
+    expect(check(result).gaps).toEqual([])
+    expect(check(wrong).gaps).toEqual([{index:1,line:wrong}])
+  }
+})
+
+it('自然提到两条标准曲线时同屏，平移、限定区间或只给函数类别时不能套图',()=>{
+  for(const say of ['把正弦和余弦曲线画在一起。','同时画出 y=sin(x) 和 y=cos(x)。','Draw sine and cosine on the same axes.']){
+    const beat=teach([{say}],'三角函数').steps[0]!
+    expect(beat.beside,say).toMatchObject({type:'plot',fn:'sin(x)'})
+    expect(beat.do,say).toMatchObject({type:'curve',fn:'cos(x)'})
+  }
+  for(const say of ['同时画出正弦和余弦曲线，画之前向左平移 30°。','把一条二次函数的曲线画出来。']){
+    const beat=teach([{say}],'数学').steps[0]!
+    expect(beat.do?.type,say).not.toBe('curve')
+    expect(pic(beat)?.type,say).not.toBe('plot')
   }
 })
