@@ -8,6 +8,15 @@ import {look} from './drafting-camera.js'
 import {Stage3D} from './drafting-stage.js'
 
 const home=look(-20,22)
+
+// 指针落到端点附近就完成拆装，避免屏幕坐标换算让槽轮看似装好却推不动。
+// 只吸附拆装手柄。图纸尺寸、接触条件和按时间回放仍按原值计算。
+export function separationTime(x:number,left:number,right:number){
+  if(x<=left+3)return 0
+  if(x>=right-3)return closeTime
+  return closeTime*(x-left)/(right-left)
+}
+
 function Separation({y,w,t,zh}:{y:number;w:number;t:number;zh:boolean}){
   const l=87,r=w-87,now=l+(r-l)*t/closeTime
   return <g {...spot('draft-spread',zh?'拆开与装回':'Explode and return')}>
@@ -22,7 +31,7 @@ function Separation({y,w,t,zh}:{y:number;w:number;t:number;zh:boolean}){
     })}
     <circle cx={now} cy={y} r={10} fill={paper} stroke={blue} strokeWidth={2.2}/>
     <path d={`M${now-2} ${y-3}v6m4 -6v6`} stroke={blue} strokeWidth={1.7}/>
-    <Drag cx={now} cy={y} r={17} control="time" value={n=>closeTime*(n-l)/(r-l)} label={zh?'沿轴拆装':'Separate along the axis'}/>
+    <Drag cx={now} cy={y} r={17} control="time" value={n=>separationTime(n,l,r)} label={zh?'沿轴拆装':'Separate along the axis'}/>
   </g>
 }
 

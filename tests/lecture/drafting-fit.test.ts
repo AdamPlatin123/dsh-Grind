@@ -1,11 +1,23 @@
 import {describe,expect,it} from 'vitest'
 import {assemblyAt,closeTime,slack} from '../../src/model/lecture/labs/drafting-fit.js'
+import {separationTime} from '../../src/client/lecture/labs/drafting-fit.js'
 import {emptyHit,tracer} from '../../src/client/lecture/labs/drafting-depth.js'
 
 const p={shoulder:36,ring:3,wheel:30,spread:18,push:0,part:2}
 const seated=(change:Partial<typeof p>={})=>assemblyAt({...p,...change},closeTime)
 
 describe('同轴拆装与首次接触',()=>{
+  it('拖到拆装手柄端点时能落座，放在中途仍保留未贴合的间隙',()=>{
+    for(const right of [238,313]){
+      const drag=(x:number)=>assemblyAt(p,separationTime(x,87,right))
+      expect(drag(87.000005).open).toBe(1)
+      expect(drag((87+right)/2).open).toBe(.5)
+      expect(drag(right-4).open).toBeGreaterThan(0)
+      expect(drag(right-1)).toMatchObject({open:0,play:3,right:3,miss:0})
+      expect(drag(right-1e-7).open).toBe(0)
+    }
+    expect(assemblyAt(p,closeTime-1e-7).open).toBeGreaterThan(0)
+  })
   it('爆炸图改变空白，复位后轮的两侧间隙之和不变',()=>{
     const out=assemblyAt(p,0),wider=assemblyAt({...p,spread:24},0)
     expect(out.spacer.from-out.pin.to).toBe(18)
