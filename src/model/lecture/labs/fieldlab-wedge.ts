@@ -32,7 +32,7 @@ function explain(p:Params,t:number,zh:boolean){
 }
 export const recoilwedge=lab({
   title:['可动斜面与反冲','Recoiling wedge'],
-  cue:/可动(?:的)?斜面|可动(?:的)?(?:楔块|斜劈)|(?:楔块|斜劈|斜面体).{0,10}(?:反冲|后退|滑块|光滑|移动|水平动量)|滑块.{0,10}(?:楔块|斜劈)|(?:moving|movable|mobile|free|sliding|recoiling) (?:incline|wedge)|wedge.{0,15}(?:recoil|movable|frictionless)|block.{0,10}wedge/i,
+  cue:/斜面(?:体)?.{0,6}(?:自由滑动|自由移动|发生反冲|可水平运动)|可动(?:的)?斜面|可动(?:的)?(?:楔块|斜劈)|(?:楔块|斜劈|斜面体).{0,10}(?:反冲|后退|滑块|光滑|移动|水平动量)|滑块.{0,10}(?:楔块|斜劈)|(?:moving|movable|mobile|free|sliding|recoiling) (?:incline|wedge)|wedge.{0,15}(?:recoil|movable|frictionless)|block.{0,10}wedge/i,
   why:['滑块下坡，楔块会退多远？','How far does the wedge recoil as the block slides down?'],
   controls:[pick('lock','底座','Base',[['自由','Free'],['锁住','Latched']]),
     ctl('angle','倾角 θ','Slope angle',15,75,60,1,'°'),ctl('length','坡长 L','Slope length',1,6,4,.1,'m'),

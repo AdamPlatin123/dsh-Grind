@@ -9,7 +9,7 @@ export const branches = {
     digital: 'complement floating ripple latchclock',
     graph: 'dijkstra spanning astar minimax topoqueue',
     programming: 'growthrate binding closure higher dispatch capture variance',
-    algorithms: 'bubble recursion traversal bisect partition stairs greedy queens kmp amortized kmptable',
+    algorithms: 'bubble recursion traversal bisect partition stairs greedy queens kmptable kmp amortized',
     compiler: 'parsing optimize garbage',
     database: 'rowjoin bplus snapshot normalform joincost writelog',
     memory: 'addressmap eviction',

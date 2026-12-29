@@ -21,11 +21,18 @@ import * as standard from './cases.js'
 import { engineering } from './engineering/index.js'
 import { circuits } from '../circuit/index.js'
 import { Practice, circuitStyle, quizRoute } from '../circuit/practice.js'
-import { pathways,Continue,Tracks,Index,progress,destination } from '../silicon/index.js'
+import * as silicon from '../silicon/index.js'
+import { academy } from '../academy/index.js'
+import { academyStyles } from '../academy/styles.js'
+import { problemSet } from '../academy/quiz.js'
+import { challenges } from '../academy/tasks.js'
 import { tasks } from '../silicon/tasks.js'
 import { pathStyles } from '../silicon/styles.js'
 declare const __SILICON__:boolean
-const paths=typeof __SILICON__!=='undefined' && __SILICON__
+declare const __ABCDE__:boolean
+const combined=typeof __ABCDE__!=='undefined' && __ABCDE__
+const {pathways,Continue,Tracks,Index,progress,destination}=combined?academy:silicon
+const paths=combined||typeof __SILICON__!=='undefined' && __SILICON__
 declare const __CIRCUITS__: boolean
 const isCircuit=typeof __CIRCUITS__!=='undefined'&&__CIRCUITS__
 
@@ -40,7 +47,11 @@ document.documentElement.lang = zh ? 'zh-Hans' : 'en'
 const theme = options.get('theme')
 document.body.toggleAttribute('data-ds-dark-theme', theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
 const names = Object.keys(topics)
-const current = () => paths&&destination(location.hash.slice(1))|| (isCircuit&&quizRoute(location.hash.slice(1))?'quiz':names.find(k=>k===location.hash.slice(1)) ?? names[0]!)
+const current = () => {
+  const key=location.hash.slice(1)
+  if((combined||isCircuit)&&quizRoute(key,combined?problemSet.length:undefined))return 'quiz'
+  return paths&&destination(key)||names.find(k=>k===key)||(combined&&destination('B'))||names[0]!
+}
 const local = (chinese: string, english: string) => zh ? chinese : english
 
 const style = `
@@ -114,7 +125,7 @@ function Lesson({name,reset}: {name:string; reset:()=>void}) {
   const compared = player.guessAt(view.active) && player.elapsedOf(view.active)>=player.durationOf(view.active)
   // 减少动态时画面直接停在本步终点，随图保留整步讲解。等预测时只显示问题。
   const spoken = (reduce || (paths||isCircuit) && finished) && !waiting ? segment.steps[view.active]?.say : view.caption
-  const challenge=paths&&tasks[name]?.[zh?0:1]
+  const challenge=paths&&((combined&&challenges[name])||tasks[name])?.[zh?0:1]
   const caption = compared ? segment.steps[view.active]?.say || segment.title : spoken || segment.title
   const supply=course?.questions.get(name)?.missing && view.active===1
   return <>
@@ -140,7 +151,7 @@ function App(){
   const [name,select] = useState(current)
   const [take,again] = useState(0)
   const problem=course?.question(name,zh)
-  const practice=isCircuit&&(name==='quiz'||name==='review')
+  const practice=(isCircuit||combined)&&(name==='quiz'||name==='review')
   const dialog=useRef<HTMLDialogElement>(null)
   const option=(k:string)=><option key={k} value={k}>{local(...topics[k]!)}</option>
   const reset=()=>{setBoardPrefs({trying:'ask'});again(x=>x+1)}
@@ -164,8 +175,8 @@ function App(){
     url.searchParams.set(key,value)
     location.href=url.href
   }
-  return <main className={paths?"dt2-wb-root dt2-samples dt2-paths":"dt2-wb-root dt2-samples"}>
-    <style>{SHARE_STYLES+STYLES+style+(paths?pathStyles:isCircuit?circuitStyle:'')}</style>
+  return <main className={combined?"dt2-wb-root dt2-samples dt2-paths dt2-academy":paths?"dt2-wb-root dt2-samples dt2-paths":"dt2-wb-root dt2-samples"}>
+    <style>{SHARE_STYLES+STYLES+style+(combined?circuitStyle+pathStyles+academyStyles:paths?pathStyles:isCircuit?circuitStyle:'')}</style>
     <header className="dt2-samples-bar">
       <strong><TutorFace size={34}/><span>{local(...subject)}</span></strong>
       {paths&&<Tracks name={name} zh={zh}/>}
@@ -186,7 +197,7 @@ function App(){
       {!practice&&<button className="dt2-btn dt2-btn-quiet" type="button" aria-label={local('从头看','Restart')} onClick={reset}><Icon name="refresh" size={17}/></button>}
     </header>
     {paths&&<Index name={name} zh={zh}/>}
-    {practice?<Practice key={name+take} zh={zh} review={name==='review'}/>:<Lesson key={name+take} name={name} reset={reset}/>}
+    {practice?<Practice bank={combined?problemSet:undefined} key={name+take} zh={zh} review={name==='review'}/>:<Lesson key={name+take} name={name} reset={reset}/>}
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App />)

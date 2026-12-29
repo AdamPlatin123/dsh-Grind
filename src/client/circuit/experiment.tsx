@@ -21,6 +21,6 @@ export function ExperimentQuestion({lab, answered}: {lab: LabFigure; answered: b
   return <Experiment key={JSON.stringify([lab, answered])} name={model} spec={spec} initial={p} zh={zh}
     clock={clock} onPause={()=>{}} restoreLabel={zh ? '回到原题' : 'Restore question'}
     frozen={!answered} comparison={answered ? undefined : {
-      marker: {label, axis, phase: 'choose', timed: false, describe: String}, panel: null,
+      marker: {label, axis, choice: true, phase: 'choose', timed: false, describe: String}, panel: null,
     }}/>
 }

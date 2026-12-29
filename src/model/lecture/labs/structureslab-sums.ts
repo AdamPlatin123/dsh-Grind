@@ -78,7 +78,7 @@ export const sumFilm=film(sumSteps)
 export const segsum=lab({
   title:['线段树区间和','Segment tree sums'],
   cue:/线段树|单点(?:修改|更新).{0,8}区间(?:求和|查询)|segment[ -]tree|range sum.{0,9}point update/i,
-  why:['改一个叶子，哪些和必须重算？查一段时为什么能跳过几层？','Which sums change with one leaf, and when can a query skip whole levels?'],
+  why:['改一个叶子，哪些和必须重算？查一段时为什么能跳过几层？','Which sums change when one leaf changes?'],
   controls:[ctl('index','改第几格','Update index',1,8,5,1,'',true),ctl('value','写入的值','New value',0,9,7,1,'',true),
     ctl('a','区间端点 A','Endpoint A',1,8,2,1,'',true),ctl('b','区间端点 B','Endpoint B',1,8,6,1,'',true)],
   compare:['index',5,7],...sumFilm.clock,

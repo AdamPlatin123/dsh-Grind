@@ -93,7 +93,7 @@ export const topoFilm=film(topoSteps)
 export const topoqueue=lab({
   title:['拓扑排序','Topological order'],
   cue:/拓扑(?:排序|序列|序)|零入度|Kahn(?:'s)?\s*(?:算法|algorithm)|topological (?:order|sort)|toposort/i,
-  why:['队列空了就排完了吗？没排出的点都在环上吗？','Does an empty queue mean success? Are all the remaining vertices on a cycle?'],
+  why:['队列空了就排完了吗？没排出的点都在环上吗？','If the queue empties, is every leftover vertex on a cycle?'],
   controls:[pick('back','边 E → C','Edge E → C',[['移除','Absent'],['接上','Present']],1),
     pick('first','先入队','First in queue',[['A','A'],['B','B']]),
     pick('bridge','边 C → D','Edge C → D',[['移除','Absent'],['接上','Present']],1)],

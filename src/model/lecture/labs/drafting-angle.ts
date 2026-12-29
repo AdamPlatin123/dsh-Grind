@@ -28,7 +28,7 @@ function note(p:Params,t:number,zh:boolean){
 }
 
 export const firstangle=lab({
-  cue:/^(?:工程制图|机械制图|engineering drawing|mechanical drawing)$|第一角(?:法|投影)|三视图|主俯左|(?:主视图|左视图|俯视图).{0,18}(?:孔|投影|虚线|台阶|对正|视图)|长对正|宽相等.{0,8}高平齐|(?:机械|工程)制图.{0,12}(?:视图|投影|虚线|读图|入门)|first[- ]angle|(?:orthographic|multiview) (?:projection|views?|drawing)|three[- ]view drawing|(?:hidden lines?|left[- ]side view).{0,16}(?:drawing|view|hole)/i,
+  cue:/从(?:左|上)[侧面边方]?看.{0,15}(?:底孔|虚线|耳孔|主视图|左视图|俯视图)|^(?:工程制图|机械制图|engineering drawing|mechanical drawing)$|第一角(?:法|投影)|三视图|主俯左|(?:主视图|左视图|俯视图).{0,18}(?:孔|投影|虚线|台阶|对正|视图)|长对正|宽相等.{0,8}高平齐|(?:机械|工程)制图.{0,12}(?:视图|投影|虚线|读图|入门)|first[- ]angle|(?:orthographic|multiview) (?:projection|views?|drawing)|three[- ]view drawing|(?:hidden lines?|left[- ]side view).{0,16}(?:drawing|view|hole)/i,
   title:['第一角法三视图','First-angle views'],
   why:['底孔靠前，从左看，孔轴落在哪一边？','Which side is the front edge on in a left view?'],
   controls:[ctl('front','底孔轴距前缘','Axis from front',12,48,18,1,'mm'),

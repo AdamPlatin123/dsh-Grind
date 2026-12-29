@@ -19,7 +19,7 @@ function note(p:Params,t:number,zh:boolean){
 }
 export const netfold=lab({
   title:['混联电路的等效电阻','Equivalent resistance in a mixed network'],
-  cue:/混联电路|等效电阻|电阻(?:网络|等效|化简)|(?:串并联|电路).{0,10}化简|电阻.{0,8}(?:被短接|被短路)|equivalent resistance|resistor network|series.parallel reduction|bypass(?:ed)? resistor/i,
+  cue:/电阻.{0,5}(?:被|让)?导线短(?:路|接)|混联电路|等效电阻|电阻(?:网络|等效|化简)|(?:串并联|电路).{0,10}化简|电阻.{0,8}(?:被短接|被短路)|equivalent resistance|resistor network|series.parallel reduction|bypass(?:ed)? resistor/i,
   why:['画在一起的两只电阻，一定能直接相加吗？','Which resistors can we combine first?'],
   controls:[rs(1,2),rs(2,6),rs(3,3),rs(4,3),pick('link','跨接开关 S','Bypass S',[['断开','Open'],['闭合','Closed']],0),
     ctl('volts','电源 U','Source U',1,18,10,.5,'V')],
