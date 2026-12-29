@@ -36,6 +36,8 @@ export interface CourseSide {
   readonly settled?: (sessionId: string, lessonId: string, quizNo: number, index: number) => boolean
   /** 学习者带来的教材和资料。 */
   readonly shelf: BookSide
+  /** 学习者给这门课改的名字。 */
+  readonly title?: (sessionId: string) => string | undefined
 }
 
 export function registerCourseHttp(ctx: Context, server: WebServerLike, side: CourseSide): () => void {
@@ -48,7 +50,7 @@ export function registerCourseHttp(ctx: Context, server: WebServerLike, side: Co
   })
   const disposers = [registerBookHttp(server, side.shelf), registerWebHttp(server, { books: side.shelf.books, deepseek: hostDeepSeek(ctx) }), server.register({
     kind: 'prefix', path: COURSE_PREFIX, auth: 'required',
-    handler: createCourseHandler({ ...side, search: hostSearch(ctx), save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
+    handler: createCourseHandler({ ...side, shelf: () => side.shelf.books.list(), search: hostSearch(ctx), save: (...args) => saveNotes(ctx, ...args), name: (...args) => nameChat(ctx, ...args), books: (wanted) => broughtBooks(side.shelf, wanted), exam: (ids) => broughtExam(side.shelf.books, ids) }),
   })]
   return () => { stop?.(); for (const dispose of disposers) dispose() }
 }

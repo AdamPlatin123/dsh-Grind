@@ -8,6 +8,7 @@ import { articlesIn, booksIn, examsIn, readAs, trayState, useTray } from '../boo
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
+import { sharedText } from '../course/shared-text.js'
 import { useCourseText } from '../course/text.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
@@ -19,17 +20,31 @@ import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
 import { nameOf, Shelf } from './shelf.js'
-import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, useStudy } from './state.js'
+import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
 
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock', paper: 'file' } as const
 
+/** 「放进别人的课」：选一个课程文件，读进来就是自己的一门课。 */
+function TakeCourse(): ReactNode {
+  const copy = sharedText(useLocale())
+  const { starting } = useStudy()
+  const input = useRef<HTMLInputElement | null>(null)
+  return (
+    <>
+      <input ref={input} type="file" hidden accept=".json,application/json" data-dt2-file="course" onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void takeCourse(file) }} />
+      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="take-course" title={copy.takeHint} disabled={starting} onClick={() => input.current?.click()}><Icon name="folder" size={16} />{copy.take}</button>
+    </>
+  )
+}
+
 /** 说一个主题，挑一种学法就能开始。基础、目标、有多少时间，都在后面用选择题问。 */
 function Composer({ first, over }: { readonly first: boolean; readonly over: boolean }): ReactNode {
   const copy = useStudyText()
   const course = useCourseText()
+  const locale = useLocale()
   const { draft, starting, startError } = useStudy()
   const paper = useBookText()
   const tray = useTray()
@@ -64,7 +79,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   }
   return (
     <section className="dt2-home-new">
-      <h2 className="dt2-home-h">{copy.newHeading}</h2>
+      <div className="dt2-home-newhead"><h2 className="dt2-home-h">{copy.newHeading}</h2><TakeCourse /></div>
       <form ref={form} className="dt2-composer" data-dt2-form="new-topic" data-ready={ready} onSubmit={submit}>
         {source && (
           <p className="dt2-material" data-dt2-material={source.kind}>
@@ -89,7 +104,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : copy.startFailed}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : startError === 'failed' ? copy.startFailed : sharedText(locale).trouble[startError]}</p>}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>
@@ -129,7 +144,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const copy = useStudyText()
   const { topics, order, failed, draft } = useStudy()
   const root = useRef<HTMLDivElement | null>(null)
-  const { over, catches } = useDropping()
+  const { over, catches } = useDropping((file) => { void takeCourse(file) })
   const busy = trayState(useTray()) !== 'none'
   useEffect(() => { void loadTopics(); return homeShown() }, [])
   useLayoutEffect(() => {

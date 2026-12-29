@@ -91,6 +91,7 @@ You can write your own request instead, and switch partway through. The change a
 - Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
 - Keeps a page of notes for each lesson, and one cheat sheet per course with key points and missed questions. You can cover the key points to test yourself.
 - Saves a lesson as a single web page. Whoever you send it to can play it without DSH and without a connection. Book pages, papers and your questions are left out, but anything the tutor says about your answers stays in, so listen to it once before you send it.
+- Saves a planned course as a file. Whoever you send it to adds it to their own DSH-Grind and gets the same course from lesson 1. Your answers, progress and books are not in the file.
 - Checks itself when you press "Is this wrong?", and crosses out and rewrites anything that was.
 - Starts a course from a chat answer or an open file in DSH.
 

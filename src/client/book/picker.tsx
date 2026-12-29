@@ -279,7 +279,8 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
 }
 
 /** 整个主页都接得住拖进来的文件。自己接了，就不再传给 DSH 的输入框，免得两边都收一份。 */
-export function useDropping(): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
+/** `onCourse`：拖进来的是别人发来的课，不是资料。 */
+export function useDropping(onCourse?: (file: File) => void): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
   const copy = useBookText()
   const depth = useRef(0)
   const [over, setOver] = useState(false)
@@ -300,7 +301,12 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
         reset()
         const folders = droppedFolders(event.dataTransfer.items)
         if (folders) void walkFolders(folders).then(addFolder)
-        else addFiles([...event.dataTransfer.files], copy.photos)
+        else {
+          const files = [...event.dataTransfer.files]
+          const course = onCourse && files.find(({ name }) => /\.json$/i.test(name))
+          if (course) onCourse(course)
+          else addFiles(files, copy.photos)
+        }
       }),
     },
   }

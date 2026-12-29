@@ -13,6 +13,8 @@ import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
 import { addedIn, MoreAtEnd } from './more.js'
 import { ScheduleNotice } from './schedule.js'
+import { GiveCourse, lacksPaper, Received } from './shared.js'
+import { sharedText } from './shared-text.js'
 import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
@@ -100,24 +102,24 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <header className="dt2-route-head">
         <Cover title={course.topic} draw />
         <div>
-          <p className="dt2-route-kind">{copy.routeName[course.kind]}</p>
-          <h1>{phase === 'finished' ? copy.finishedTitle : draft ? copy.draftTitle : course.topic}</h1>
+          <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{copy.routeName[course.kind]}</p>
+          <h1>{phase === 'finished' ? copy.finishedTitle : draft && !course.fromOther ? copy.draftTitle : course.topic}</h1>
           <p className="dt2-muted">{phase === 'finished'
             ? copy.finishedFacts(lessons.length, tested.reduce((sum, { correct }) => sum + correct, 0), tested.reduce((sum, { items }) => sum + items.length, 0))
             : copy.facts(lessons.length, lengthText(copy, lessons.reduce((sum, { minutes }) => sum + minutes, 0))) + (draft || !heard ? '' : ` · ${copy.unitDone(lessons.filter(({ done }) => done).length, lessons.length)}`)}</p>
-          {(upNext || heard || course.exam?.topics) && (
-            <div className="dt2-row">
-              {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
-              {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
-              {course.exam?.topics && <button type="button" className="dt2-btn" data-dt2-action="piles" title={copy.pilesHint} onClick={() => showPiles()}><Icon name="cut" size={16} />{copy.piles}</button>}
-            </div>
-          )}
+          <div className="dt2-row">
+            {upNext && <Actions lesson={upNext} main only={copy.lessonName(lessons.indexOf(upNext) + 1, upNext.title)} />}
+            {heard && <button type="button" className="dt2-btn" data-dt2-action="notes" title={copy.notesHint} onClick={showNotes}><Icon name="note" size={16} />{copy.notes}</button>}
+            {course.exam?.topics && <button type="button" className="dt2-btn" data-dt2-action="piles" title={copy.pilesHint} onClick={() => showPiles()}><Icon name="cut" size={16} />{copy.piles}</button>}
+            <GiveCourse view={view} />
+          </div>
         </div>
       </header>
       <Halfway view={view} />
       <div className="dt2-route-body" data-draft={draft ? '' : undefined}>
       <aside className="dt2-route-side">
       <p className="dt2-route-note"><TutorFace size={34} mood={reply?.tutorRunning ? 'think' : 'calm'} /><span>{early >= 0 && <b role="status">{copy.preparing(early + 1)}</b>}{rewriting ? copy.changing : <Line text={plan.note} />}</span></p>
+      <Received view={view} />
       <ScheduleNotice key={plan.rev} view={view} disabled={busy || changing} edit={() => setEditing(true)} />
       <OldRoute view={view} />
       {phase !== 'finished' && (
@@ -145,7 +147,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         <AnswerRow key={plan.rev} placeholder={copy.askChange} send={copy.askChangeSend} maxLength={500} disabled={busy || changing} onSend={async (text) => { await askPlan(text) }} />
         <div className="dt2-row">
           <button type="button" className="dt2-btn" data-dt2-action="edit-plan" disabled={busy || changing} onClick={() => setEditing(true)}><Icon name="edit" size={16} />{copy.edit}</button>
-          {draft && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="confirm-plan" disabled={busy || changing} onClick={() => { void confirmPlan(plan.rev) }}>{rewriting ? copy.changing : copy.confirm}</button>}
+          {draft && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="confirm-plan" disabled={busy || changing || lacksPaper(view)} onClick={() => { void confirmPlan(plan.rev) }}>{rewriting ? copy.changing : copy.confirm}</button>}
           {phase === 'finished' && <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={onHome}>{copy.another}</button>}
         </div>
       </footer>

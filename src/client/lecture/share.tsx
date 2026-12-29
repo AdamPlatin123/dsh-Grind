@@ -9,7 +9,14 @@ import { useText } from './text.js'
 /** 图片多的课要多等一会儿。 */
 const WAIT_MS = 30_000
 /** 文件名里不能有的字符换成空格，太长就截短。 */
-export const fileName = (title: string): string => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60) || 'lesson'}.html`
+export const safeName = (title: string): string => title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60) || 'lesson'
+export const fileName = (title: string): string => `${safeName(title)}.html`
+export function saveAs(blob: Blob, name: string): void {
+  const href = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href, download: name }).click()
+  // 浏览器取走之前不能收回
+  setTimeout(() => URL.revokeObjectURL(href), 60_000)
+}
 
 async function pageOf(key: string, topic: string): Promise<Blob> {
   const reply = await fetch('/diagnostic-tutor/share/lesson', {
@@ -27,10 +34,7 @@ export function ShareButton({ lessonKey, title }: { readonly lessonKey: string; 
   const save = async (): Promise<void> => {
     setState('busy')
     try {
-      const href = URL.createObjectURL(await pageOf(lessonKey, title))
-      Object.assign(document.createElement('a'), { href, download: fileName(title) }).click()
-      // 浏览器取走之前不能收回
-      setTimeout(() => URL.revokeObjectURL(href), 60_000)
+      saveAs(await pageOf(lessonKey, title), fileName(title))
       setState('made')
     } catch { setState('failed') }
   }

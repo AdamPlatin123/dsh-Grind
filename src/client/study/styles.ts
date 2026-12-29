@@ -19,6 +19,7 @@ export const STUDY_STYLES = `
 
 .dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: var(--dt2-bg); container: dt2-home / inline-size; }
 .dt2-home-body { max-width: 976px; margin: 0 auto; padding: calc(32px + min(24px, var(--dsh-frame-leading-clearance, 0px))) 32px 80px; display: flex; flex-direction: column; gap: 44px; }
+.dt2-home-newhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 14px; } .dt2-home-newhead > .dt2-home-h { margin: 0; }
 .dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
 .dt2-home-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--dt2-coral-tint); }
 

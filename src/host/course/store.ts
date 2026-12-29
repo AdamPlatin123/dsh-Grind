@@ -13,6 +13,7 @@ import { pilesOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
 import { draftOf } from '../../model/book/pick.js'
 import { moved } from '../../model/book/sort.js'
+import type { SharedCourse } from '../../model/course/shared.js'
 import type { DraftBook } from '../../model/book/textbook.js'
 import type { CourseBook } from '../../model/book/types.js'
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, PlanLesson, Quiz, Told } from '../../model/course/types.js'
@@ -26,6 +27,8 @@ import { searchFor } from '../textbooks/search.js'
 import type { Outcome } from '../textbooks/search.js'
 import { topics } from '../textbooks/topics.js'
 import { recommend, wantsBooks } from '../textbooks/catalog.js'
+import { received, withPlaced } from './received.js'
+import type { Placed } from './received.js'
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
 
@@ -98,6 +101,22 @@ export class CourseStore {
       const offer = textbooks && !input.books?.length && !input.exam && input.kind !== 'paper' && !input.source
       await this.domain.table('courses').put(input.sessionId, { v: 1, ...rest, ...(offer ? { textbooks: { step: 'ask' as const } } : {}), createdAt: new Date().toISOString(), rounds: [], lastLesson: 0 })
       return this.need(input.sessionId)
+    })
+  }
+
+  /** 收下别人发来的课，先是草稿。 */
+  receive(sessionId: string, file: SharedCourse): Promise<CourseView> {
+    return this.#write(async () => {
+      if (this.has(sessionId)) throw new CourseError('conflict', 'this conversation already has a course')
+      await this.domain.table('courses').put(sessionId, received(sessionId, file))
+      return this.need(sessionId)
+    })
+  }
+  placeBooks(sessionId: string, placed: readonly Placed[]): Promise<CourseView> { return this.#patch(sessionId, ({ course }) => withPlaced(course, placed)) }
+  setLevel(sessionId: string, told: Told): Promise<CourseView> {
+    return this.#patch(sessionId, ({ course, phase }) => {
+      if (!course.fromOther || phase !== 'draft') throw new CourseError('conflict', 'this is only asked before a received course begins')
+      return { basics: [told] }
     })
   }
 
@@ -297,6 +316,7 @@ export class CourseStore {
     return this.#patch(sessionId, ({ course, phase }) => {
       if (phase !== 'draft') throw new CourseError('conflict', 'there is no draft to confirm')
       if (course.plan?.rev !== rev) throw new CourseError('conflict', 'the route has changed; read it again')
+      if (course.kind === 'paper' && !course.books?.some(({ article }) => article)) throw new CourseError('conflict', 'put the paper in first')
       return { confirmedAt: new Date().toISOString(), startOn }
     })
   }
