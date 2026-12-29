@@ -1,14 +1,14 @@
-/** 「分享」和「学别人发的课」两处的字。只写当下用得上的一句，细的在说明页。 */
+/** 「分享」和「导入课程」两处的字。只写当下用得上的一句，细的在说明页。 */
 import type { Locale } from '../../model/lecture/types.js'
 
 const zh = {
   give: '分享', giveHint: '把这门课存成文件，发给别人学',
   inside: (books: boolean) => `只带课的安排${books ? '和书名' : ''}，不带你的回答和进度。`,
-  save: '存成文件', saving: '正在存…', saved: '存好了。对方在主页点「学别人发的课」放进去。', giveFailed: '没有存成，再点一次。',
+  save: '存成文件', saving: '正在存…', saved: '存好了。对方在主页点「导入课程」就能学。', giveFailed: '没有存成，再点一次。',
   fileName: (title: string) => `${title}（DSH-Grind 课程）.json`,
-  take: '学别人发的课', takeHint: '选别人分享的课程文件，也可以拖进来',
+  take: '导入课程', takeHint: '选别人分享的课程文件，也可以拖进来',
   trouble: { 'not-course': '这不是 DSH-Grind 的课程文件。', newer: '这门课是新版存的，先更新 DSH-Grind。', broken: '文件不完整，让对方重新存一份。' },
-  from: '别人发给你的',
+  from: '导入的课程',
   level: '你的底子',
   named: (name: string) => `《${name}》`,
   bookHint: '没有也能学', paperHint: '放进来才能开始',
@@ -22,11 +22,11 @@ const zh = {
 const en: typeof zh = {
   give: 'Share', giveHint: 'Save this course as a file for someone else to study',
   inside: (books) => `Only the plan${books ? ' and book titles' : ''}. Your answers and progress stay here.`,
-  save: 'Save the file', saving: 'Saving…', saved: 'Saved. They add it with “Study a shared course” on the home page.', giveFailed: 'Not saved. Please try again.',
+  save: 'Save the file', saving: 'Saving…', saved: 'Saved. They can add it with “Import a course” on the home page.', giveFailed: 'Not saved. Please try again.',
   fileName: (title) => `${title} (DSH-Grind course).json`,
-  take: 'Study a shared course', takeHint: 'Choose a course file someone shared, or drop it here',
+  take: 'Import a course', takeHint: 'Choose a course file someone shared, or drop it here',
   trouble: { 'not-course': 'This is not a DSH-Grind course file.', newer: 'Saved by a newer version. Update DSH-Grind first.', broken: 'The file is incomplete. Ask them to save it again.' },
-  from: 'Shared with you',
+  from: 'Imported',
   level: 'What you know',
   named: (name) => name,
   bookHint: 'Optional', paperHint: 'Needed to start',

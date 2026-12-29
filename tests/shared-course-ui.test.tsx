@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 「分享」和「学别人发的课」：真实组件配假的接口。 */
+/** 「分享」和「导入课程」：真实组件配假的接口。 */
 import type { ReactElement } from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -90,7 +90,7 @@ describe('收到的课', () => {
     course = { ...base, fromOther: { at, lacks: [] } }
     const it = await board()
     expect(it.querySelector('h1')!.textContent).toBe('极限')
-    expect(it.querySelector('.dt2-route-kind')!.textContent).toContain('别人发给你的')
+    expect(it.querySelector('.dt2-route-kind')!.textContent).toContain('导入的课程')
     await press(it, '[data-dt2-level="听说过一点"]')
     expect(posts.at(-1)).toMatchObject({ path: 'course/import/level', body: { answer: '听说过一点' } })
     expect(it.querySelector('[data-dt2-level="听说过一点"]')!.getAttribute('aria-pressed')).toBe('true')

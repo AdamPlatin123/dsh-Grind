@@ -27,7 +27,7 @@ import { Today } from './today.js'
 
 const KIND_ICONS = { short: 'spark', long: 'route', review: 'clock', paper: 'file' } as const
 
-/** 「学别人发的课」：选一个课程文件，读进来就是自己的一门课。 */
+/** 「导入课程」：选一个课程文件，读进来就是自己的一门课。 */
 function TakeCourse(): ReactNode {
   const copy = sharedText(useLocale())
   const { starting } = useStudy()
