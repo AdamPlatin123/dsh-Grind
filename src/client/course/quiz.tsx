@@ -1,4 +1,5 @@
 /** 小测：一次一题，答完马上看对错和原因；最后只报答对几题，答错的可以让导师再讲。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -69,13 +70,14 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
       <ul>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const right = item.chosen === item.right
           return (
-            <li key={item.question} data-right={right}>
+            <li key={index} data-right={right}>
               <Icon name={right ? 'check' : item.chosen === null ? 'quiz' : 'close'} size={18} />
               <div>
                 <p className="dt2-missed-q"><Words text={item.question} /></p>
+                <QuestionFigure circuit={item.circuit} compact />
                 {!right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
                 <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
                 <p className="dt2-muted"><Line text={item.why ?? ''} /></p>

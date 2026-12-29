@@ -1,5 +1,6 @@
 /** 课程记录和导师指令的 zod 定义。只给宿主端用，客户端只能 import type。 */
 import { z } from 'zod'
+import { CircuitSchema } from '../circuit/schema.js'
 
 import { Selection } from '../book/textbook.js'
 import { MAX_PAPERS } from '../book/exam.js'
@@ -105,7 +106,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
 })
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
+  questions: z.array(z.object({ question: z.string(), circuit: CircuitSchema.optional(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), times: z.array(z.string()).optional(), answeredAt: z.string().optional(),
 })
 
@@ -122,7 +123,7 @@ export type PlanArgs = z.infer<typeof PlanArgsSchema>
 export const QuizArgsSchema = z.strictObject({
   lesson: LessonId,
   questions: z.array(z.strictObject({
-    question: z.string().trim().min(1).max(400), options: Options,
+    question: z.string().trim().min(1).max(400), options: Options, circuit: CircuitSchema.optional(),
     answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
     /** 考的是这一节的第几个知识点。 */
     point: z.number().int().min(1).max(8).optional(),

@@ -1,4 +1,5 @@
 /** 一道选择题：选一项，马上看对错和原因，点了才往下走。小测和今日回顾都用它。 */
+import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 
 import type { QuizItem } from '../../model/course/types.js'
@@ -47,6 +48,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
         {from}
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
+      <QuestionFigure key={at} circuit={item.circuit} answered={answered} />
       <div className="dt2-grill-options">
         {item.options.map((option, i) => (
           <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
@@ -62,7 +64,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
             <Astray of={{ astray: item.astray }} />
             {after}
           </div>
-          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
+          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus={!item.circuit} data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
         </div>
       )}
       {failed && <p className="dt2-error" role="alert">{copy.failed}</p>}

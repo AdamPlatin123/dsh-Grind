@@ -1,4 +1,6 @@
 /** 导师交来的一份小测，理成存得下的样子：答案对得上选项、选项打乱、每一题记到哪个知识点上。 */
+import { copyCircuit } from '../../model/circuit/plan.js'
+import { circuitProblems } from '../../model/circuit/quiz.js'
 import { questionOf } from '../../model/book/exam.js'
 import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
@@ -13,6 +15,7 @@ export function quizProblems({ course }: CourseView, lesson: LessonView, questio
   const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
   questions.forEach(({ point, of = lesson.id }, i) => { if (point !== undefined && of === lesson.id && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
+  questions.forEach((q,i) => problems.push(...circuitProblems(q).map(text => `question ${i+1}: ${text}`)))
   if (!problems.length) problems.push(...wrongQuiz(questions))
   return problems
 }
@@ -26,11 +29,11 @@ export function asked({ course }: CourseView, lesson: LessonView, questions: Sen
     const from = course.plan?.lessons.find(({ id }) => id === of)
     return from && point <= from.points.length ? { older: { lesson: of, point } } : {}
   }
-  return questions.map(({ question, options: given, answer, why, point, of, place, like }) => {
+  return questions.map(({ question, circuit, options: given, answer, why, point, of, place, like }) => {
     // 解析里说着「选 B」「第二项」的，一打乱就指错了，照导师给的顺序放
     const kept = keepsOrder({ question, options: given, why })
     const options = kept ? [...given] : shuffled(given)
-    return { question, options, right: options.indexOf(answer), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
+    return { question, ...(circuit && {circuit:copyCircuit(circuit)}), options, right: options.indexOf(answer), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
   })
 }
 
