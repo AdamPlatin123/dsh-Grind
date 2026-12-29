@@ -333,7 +333,7 @@ it('相量和受力图按题面换单位，区分峰值、有效值和支座方�
 })
 
 it('自然提到两条标准曲线时同屏，平移、限定区间或只给函数类别时不能套图',()=>{
-  for(const say of ['把正弦和余弦曲线画在一起。','同时画出 y=sin(x) 和 y=cos(x)。','Draw sine and cosine on the same axes.']){
+  for(const say of ['把正弦和余弦曲线画在一起。先沿 x 轴找到 0，看看两条曲线各在多高的位置。','把正弦和余弦曲线画在一起。','同时画出 y=sin(x) 和 y=cos(x)。','Draw sine and cosine on the same axes.']){
     const beat=teach([{say}],'三角函数').steps[0]!
     expect(beat.beside,say).toMatchObject({type:'plot',fn:'sin(x)'})
     expect(beat.do,say).toMatchObject({type:'curve',fn:'cos(x)'})

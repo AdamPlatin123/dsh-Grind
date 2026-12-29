@@ -11,7 +11,9 @@ export function together(d:Demand,id:string,step:Step):Step|undefined {
     step.do && (step.do.type!=='plot'||step.do.guess))return
   let s=d.line.replace(/＝/g,'=').replace(/\s*([²³])\s*/g,'$1').trim()
   // 标准函数名可以补全；有相移、缩放、入射波或题目区间时不能替题目选式子。
-  if (trigPair.test(s)&&!/[\d=]|伸缩|变换|相移|频率|幅度|振幅|相位|信号|交流|平移|滞后|提前|移动|错开|角度制|乘|偏移|求导|周期为|角频|shift|scal|amplitude|degrees|waveform/i.test(d.conditions)) {
+  // 让人找原点是读图位置，不是振幅、角频率或相位。
+  const settings=d.conditions.replace(/(?:沿\s*)?x\s*(?:轴(?:上)?(?:找到|找|看|的)?|[=＝]|equals?)\s*0(?![\d.°])|第\s*\d+\s*[章节课]/gi,'')
+  if (trigPair.test(s)&&!/分别|分开|各画|标出|标记|切线|涂|画点|面积|阴影|[\d=]|伸缩|变换|相移|频率|幅度|振幅|相位|信号|交流|平移|滞后|提前|移动|错开|角度制|乘|偏移|求导|周期为|角频|shift|scal|amplitude|degrees|waveform/i.test(settings)) {
     s=/(?:余弦(?:函数|曲线)?[和与、及]正弦|\bcosine(?: curve)? and sine)/i.test(s)?
       '同图画 y=cos(x) 和 y=sin(x)。':'同图画 y=sin(x) 和 y=cos(x)。'
   }
