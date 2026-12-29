@@ -60,3 +60,13 @@ it('复核口播的表头符号，拒绝越界改线，保护旧灯泡电路',()
   const old={type:'circuit',id:'a',ohms:[2,3],volts:6,wiring:'series'}
   expect(TeachArgsSchema.safeParse({title:'串联',kind:'lesson',steps:[{say:'把 2 个灯泡串联起来。',do:old}]}).success).toBe(true)
 })
+
+it('换路后不能沿用旧读数；回看旧条件与显式单位换算仍能讲',()=>{
+  const old:Schematic={type:'schematic',id:'dc',circuit:branch()}
+  const now={...old,circuit:branch(false),trace:'kcl-A'}
+  expect(checkDCWords(now,'现在 R3 电流是 0.5 A。',old)).not.toBeNull()
+  expect(checkDCWords(now,'原来 R3 电流是 0.5 A，现在 R3 电流是 750 mA。',old)).toBeNull()
+  expect(checkDCWords(now,'R3 电流是 500 mA。',old)).not.toBeNull()
+  const facts=measurements([{say:'断开',do:now}])[0]
+  expect(facts).toMatch(/At A .*left 0\.75.*right -0\.75/)
+})

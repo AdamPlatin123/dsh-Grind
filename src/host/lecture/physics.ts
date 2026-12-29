@@ -86,7 +86,7 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
       const diagram=action.type==='schematic'?action:original&&rewired(original,action)
       if(diagram){
         drawings.set(diagram.id,diagram)
-        out.push(`step ${i+1}, ${diagram.id}: ${diagramFacts(diagram.circuit)}`)
+        out.push(`step ${i+1}, ${diagram.id}: ${diagramFacts(diagram.circuit,diagram.trace)}`)
       }
       return
     }

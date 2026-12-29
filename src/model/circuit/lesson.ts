@@ -1,6 +1,6 @@
 import { copyCircuit, meter, netlist, num, resistive, units } from './plan.js'
 import type { Circuit, Schematic } from './plan.js'
-import { measured, solveDC } from './solve.js'
+import { junction, measured, solveDC } from './solve.js'
 import type { Solved } from './solve.js'
 
 export interface Rewire {
@@ -48,14 +48,16 @@ export function checkDrawing(old:Schematic,move?:Rewire):string[]{
     errors.push('trace must name a visible part, node, path or nodes')
   return errors
 }
-export function diagramFacts(d:Circuit){
+export function diagramFacts(d:Circuit,trace?:string){
   const s=solveDC(d)
   if(!s.ok)return s.issue[1]
   const read=d.parts.filter(p=>p!==s.source).map(p=>{
     const r=s.part[p.id]!
     return `${p.id} ${num(r.amps)} A, ${num(r.volts)} V${p.kind==='lamp'?', '+num(r.watts)+' W':''}`
   })
-  return `${netlist(d)}. Source delivers ${num(s.total)} A. a→b: ${read.join('; ')}. ${(d.nodes??[]).map(n=>n.name+' '+num(s.volts[n.at]!)+' V').join(', ')}`.trim()
+  const q=nodeOf(d,trace)
+  const flow=q?` At ${trace!.slice(4)} (A into junction positive): ${junction(d,s,q).map(r=>r.side+' '+num(r.incoming)).join(', ')}.`:''
+  return `${netlist(d)}. Source delivers ${num(s.total)} A. a→b: ${read.join('; ')}. ${(d.nodes??[]).map(n=>n.name+' '+num(s.volts[n.at]!)+' V').join(', ')}${flow}`.trim()
 }
 
 export function checkDCGuess(action:Schematic):string|null{
@@ -80,22 +82,29 @@ export function predictDC(action:Schematic,guess:readonly number[],locale:'zh'|'
 }
 function mentioned(s:Solved,d:Circuit,q:string,unit:string,amount:number){
   const reading=s.part[q]
-  if(!reading)return true
+  if(!reading)return false
   const target=unit==='A'||unit==='安'?reading.amps:unit==='V'||unit==='伏'?reading.volts:reading.watts
   const signed=d.parts.some(p=>p.id===q&&meter(p))
-  return (signed?Math.abs(target-amount):Math.abs(Math.abs(target)-Math.abs(amount)))<=Math.max(.000001,Math.abs(target)*.005)
+  return (signed?Math.abs(target-amount):Math.abs(Math.abs(target)-Math.abs(amount)))<=Math.max(1e-12,Math.abs(target)*.005)
 }
 /** 只拦明指某一元件的确定读数。比较换路前后的语句允许沿用上一拍。 */
 export function checkDCWords(now:Schematic,say:string,prior?:Schematic):string|null{
   if(/[?？]|猜|如果|假设|suppose|predict|\bif\b/i.test(say))return null
-  const valid=[now,prior].flatMap(s=>{
-    if(!s)return []
-    const result=solveDC(s.circuit)
-    return result.ok?[[result,s.circuit] as const]:[]
-  })
-  if(!valid.length)return null
-  for(const match of say.matchAll(/(?:^|[^A-Za-z])([A-Z]\d{0,2})(?:\s*(?:的|两端|支路|上|电流|电压|功率|读数|示数|现在|等于|为|是|=|reads?|is|has|current|voltage|power)){1,5}\s*([−\-+]?\d+(?:\.\d+)?)\s*(A\b|V\b|W\b|安|伏|瓦)/g)){
-    if(!valid.some(([s,d])=>mentioned(s,d,match[1]!,match[3]!,Number(match[2]!.replace('−','-')))))return `${match[1]} does not read ${match[2]} ${match[3]} here. ${diagramFacts(now.circuit)}`
+  const current=solveDC(now.circuit)
+  if(!current.ok)return null
+  for(const match of say.matchAll(/(?:^|[^A-Za-z])([A-Z]\d{0,2})(?:\s*(?:的|两端|支路|上|电流|电压|功率|读数|示数|现在|等于|为|是|=|reads?|is|has|current|voltage|power)){1,5}\s*([−\-+]?\d+(?:\.\d+)?)\s*([mμµuk]?)(A\b|V\b|W\b|安|伏|瓦)/g)){
+    const [spoken,id='',raw='',prefix='',unit='']=match
+    if(!current.part[id])continue
+    const scale=prefix==='m'?1e-3:prefix==='k'?1e3:prefix?1e-6:1
+    const amount=Number(raw.replace('−','-'))*scale
+    const before=say.slice(Math.max(0,match.index-20),match.index+1).split(/[。！？,，；]/).pop()!
+    // 不能因为上一拍碰巧有同一个读数，就让“现在还是这个数”通过。
+    const history=prior&&/原来|起初|刚才|先前|之前|原先|换路前|断开前|闭合前|before|previously|earlier/i.test(before)
+    if(history){
+      const old=solveDC(prior.circuit)
+      if(old.ok&&mentioned(old,prior.circuit,id,unit,amount))continue
+    }
+    if(!mentioned(current,now.circuit,id,unit,amount))return `${spoken.trim()} does not match this step. ${diagramFacts(now.circuit,now.trace)}`
   }
   return null
 }

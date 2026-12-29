@@ -79,3 +79,31 @@ it('真实课程工具写入，关掉再开，原题、错题、小抄和次日�
   const {body}=await next.call(recall,{id:due[0]!.id,choice:due[0]!.options.indexOf('0.5 A')})
   expect(body).toMatchObject({correct:true,circuit:branch(),why:q1.why})
 })
+
+it('简短题干也识图；地图、Git 分支和网络交换机不触发接线要求',()=>{
+  for(const q of ['图中 A 点电位多少？','V1 示数多少？','电阻 R2 的阻值？','R_3 的电流是多少？',
+    'S 已断开。现在 R3 电流是多少？','How much current goes through R2?','What does V1 read?','Switch S is open. What happens?'])
+    expect(needsDiagram(q),q).toBe(true)
+  for(const q of ['地图中的山脉在哪里？','流程图中的循环怎么表示？','Git branch lists the current branch. Why?',
+    'How does a network switch connect computers?','电阻的基本单位是什么？','什么是电流表的示数？'])
+    expect(needsDiagram(q),q).toBe(false)
+})
+it('反求输入必须遮住对应量。对题面明示的初态也做交叉核算',()=>{
+  const d=branch()
+  delete d.find
+  const inverse={question:'R2 是 3 Ω，R3 的阻值是多少？',answer:'6 Ω',options:['3 Ω','6 Ω'],circuit:d}
+  expect(circuitProblems(inverse).join()).toContain('hide to R3')
+  const correct={...inverse,circuit:{...d,hide:'R3'}}
+  expect(circuitProblems(correct)).toEqual([])
+  expect(circuitProblems({...correct,answer:'3 Ω'}).join()).toContain('6 Ω')
+  expect(circuitProblems({...inverse,question:'R2 和 R3 并联的等效电阻是多少？',options:['2 Ω','9 Ω'],answer:'2 Ω'})).toEqual([])
+  const supply={...inverse,question:'电源电压是多少？',answer:'6 V',options:['3 V','6 V']}
+  expect(circuitProblems(supply).join()).toContain('hide to E')
+  expect(circuitProblems({...supply,circuit:{...d,hide:'E'}})).toEqual([])
+  const state={...inverse,question:'开关 S 是断开还是闭合？',answer:'闭合',options:['闭合','断开']}
+  expect(circuitProblems(state).join()).toContain('hide to S')
+  expect(circuitProblems({...state,circuit:{...d,hide:'S'}})).toEqual([])
+  expect(circuitProblems({...state,circuit:{...d,hide:'S'},answer:'断开'}).join()).toContain('differ')
+  expect(circuitProblems({...q1,question:'如图，S 已断开。流过 R3 的电流是多少？'}).join()).toContain('position of S')
+  expect(circuitProblems({...q1,question:'What is the voltage between A and C?'}).join()).toContain('C in the question')
+})
