@@ -214,6 +214,9 @@ async function read(name: string, ask: () => Promise<Found>, photos?: readonly F
 const askWeb = (body: object) => (): Promise<Found> => request('/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 75_000 }, 'web')
 /** 网上的一门课。`body` 说从哪来：网址、搜到的那条，或者指南里的那门。 */
 export function addWeb(name: string, link: string, body: object): void { put({ folder: undefined }); void read(name, askWeb(body), undefined, link) }
+const askObsidian = (body: object) => (): Promise<Found> => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 120_000 }, 'obsidian')
+/** 从 Obsidian 的库里读几篇笔记合成的一份：路径、去掉开头几行、勾的哪几篇都在 `body` 里。 */
+export function addObsidian(name: string, body: object): void { put({ folder: undefined }); void read(name, askObsidian(body)) }
 /** 免费的读不出来，他点了写着价钱的那个，才请 DeepSeek 读。 */
 export function readPaid(key: number): void {
   const paper = paperOf(key)
