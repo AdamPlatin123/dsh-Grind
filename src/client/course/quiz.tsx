@@ -87,7 +87,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
               <Icon name={right ? 'check' : item.chosen === null ? 'quiz' : 'close'} size={18} />
               <div>
                 <p className="dt2-missed-q"><Words text={item.question} /></p>
-                <QuestionFigure circuit={item.circuit} compact />
+                <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
                 <Answers of={item} />
                 <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                 <Astray of={item} />
