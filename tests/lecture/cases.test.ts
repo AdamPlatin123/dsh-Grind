@@ -26,7 +26,7 @@ it('后面单说一个 pp，看这一段前面讲过什么', () => {
 
 it.each([
   ['概率是 $P(X = x)$。', '概率是 P，大 X 等于小 x。'],
-  ['$\\sigma$ 和 $\\Sigma$。', '小 sigma 和大 sigma。'],
+  ['$\\sigma$ 和 $\\Sigma$。', '小西格玛和大西格玛。'],
   ['We need $P(X = x)$.', 'We need P of capital X equals lowercase x.'],
 ])('同一步里大写小写都有：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
 
