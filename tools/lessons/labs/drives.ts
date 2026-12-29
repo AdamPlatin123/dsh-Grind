@@ -77,4 +77,19 @@ export const examples:Record<string,Example>={
       ['到 50°，B 相还在回流，反电势却只剩负 4 V。转换功率降到 20 W。自己把滞后拖回零，核对功率怎样恢复。','At 50°, B still returns current but its EMF is only −4 V. Converted power falls to 20 W. Drag the lag back to zero and check how power recovers.',50/18000,'power',{probe:1}],
     ],
   },
+  vectorfoc:{
+    setup:['两对极的表贴永磁机，d 轴随转子磁链，q 轴超前它 90° 电角。给定 d 轴 0 A，q 轴正 4 A，角度估计准确。起点 d 轴沿 A 相正方向。',
+      'A surface PM motor has two pole pairs. Axis d follows magnet flux and q leads it by 90 electrical degrees. Command 0 A on d and +4 A on q with exact angle feedback. Initially d lies along positive A.'],
+    ask:['d 轴逆时针转过 90° 电角。此刻 A 相电流是多少？','After d turns 90 electrical degrees counterclockwise, what is the phase A current?'],
+    lecture:[
+      ['左边的给定没有动。右边绿色箭头转到哪里，才决定 A 相读数。','The command at left stays fixed. Where the green arrow turns at right determines phase A current.',undefined,'current'],
+      ['先回起点。d 轴朝右，正 q 朝上。绿色箭头在水平 A 轴上的投影为零。','Return to the start. Axis d points right and positive q points up. The green arrow projects to zero on the horizontal A axis.','start','ia'],
+      ['四分之一周期后，正 q 朝左。A 相是负 4 A，另外两相各正 2 A。转子坐标中的 q 分量仍是正 4 A。','After a quarter cycle, positive q points left. A carries −4 A. B and C carry +2 A each. In rotor coordinates q is still +4 A.','quarter','q'],
+      ['只把 d 轴指令拉到负 3 A。蓝条从 100 缩到 70 mWb。两轴电感相同，q 不变，转矩仍是正 1.2 N·m。','Change only the d command to −3 A. The blue bar shrinks from 100 to 70 mWb. With equal axis inductances and unchanged q, torque stays at +1.2 N·m.','quarter','psiD',{idref:-3}],
+      ['恢复原给定，让控制器把转子角多估 60°。空心点仍在正 q，实际电流在 q 上只剩 2 A。转矩减半。','Restore the original command but overestimate rotor angle by 60°. The hollow dot stays on positive q. Only 2 A of the actual current lies on q, so torque halves.','quarter','torque',{idref:0,error:60}],
+      ['多估 90°，实际电流全在负 d。磁链还在，电流也在，转矩却是零。','With 90° error, all the current lies on negative d. Flux and current remain, yet torque is zero.','quarter','torque',{error:90}],
+      ['多估 180°，实际 q 分量变成负 4 A，转矩方向反了。','At 180° error the actual q current is −4 A. Torque reverses.','quarter','q',{error:180}],
+      ['自己试时拖动空心点，再沿三相曲线拖时间。换到 B 相，看看电流的峰顶比 A 相错开了多少电角。','Drag the hollow command point. Scrub time on the phase traces and select B. How far is its crest from A in electrical degrees?','cycle','current',{error:0,probe:1}],
+    ],
+  },
 }

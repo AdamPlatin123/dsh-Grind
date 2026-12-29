@@ -10,6 +10,7 @@ import type { LectureView } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
 const blank=(topic:string):LectureView=>({lecture:{v:1,topic,locale:'zh',sessionId:'offline',createdAt:''},segments:[]})
 const cases:Record<string,string[]>={
+  vectorfoc:['FOC','FOC 控制','PMSM 磁场定向控制','矢量控制','派克变换','克拉克变换','Park transform','Clarke transform','q 轴电流','d轴和q轴的区别','field-oriented control'],
   sixstep:['无刷直流电机','BLDC','无刷电机','无刷电机怎样换相','三相桥的六步换相','无刷直流电机的悬空相','brushless DC motor','six-step commutation'],
   stepdrive:['步进电机','步进马达怎么反转','步距角','两相的半步','two-phase stepper motor'],
   syncrotor:['同步电机','同步电动机','永磁同步电机','同步机的功角','PMSM','synchronous motor','PMSM load angle'],
@@ -38,9 +39,10 @@ it('课程语境可以帮助解读短问句，不能光靠课程名和近似词'
     ['为什么降频还报错？','数字电路的静态时序分析','clockslack'],['保持时间','D 触发器','clockslack'],
     ['过零点','BLDC 电机','sixstep'],['怎么换方向','两相步进电动机','stepdrive'],['负载角','永磁同步电动机','syncrotor'],['夹断了为什么还有电流','MOSFET','mostube'],
     ['负载线','NPN 三极管','bjtload'],['饱和区','长沟道 nMOS','mostube'],['上拉网络','CMOS','logiccmos'],
+    ['电角误差','永磁同步电机','vectorfoc'],['Park','PMSM motor control','vectorfoc'],
     ['掺杂','半导体物理','doping'],['为什么转不起来','异步电机','inductionrun'],['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
   ] as const)expect(selectModels([question],[context])[0],question).toBe(key)
-  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','三相步进电机','步进电机为什么会丢步','stepper motor microstepping','BLDC 的续流二极管','六步换相死区补偿','PNP 三极管的负载线','BJT 小信号放大','NAND Flash','与非门的传播延迟','三输入或非门','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
+  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','三相步进电机','步进电机为什么会丢步','stepper motor microstepping','BLDC 的续流二极管','六步换相死区补偿','PNP 三极管的负载线','BJT 小信号放大','NAND Flash','与非门的传播延迟','三输入或非门','经济学最优化 FOC 一阶条件','IPMSM 磁阻转矩与 FOC','异步电机的矢量控制','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
     expect(matches(topic).filter(x=>x in cases),topic).toEqual([])
   expect(selectModels(['这两件事有什么区别'],['芯片工艺'])).toEqual([])
 })

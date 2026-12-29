@@ -1,5 +1,7 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:(?:d|q|dq)\s*轴(?:电流)?|[idq]+ 和 [idq]+|转子位置误差|电角误差|电流解耦|磁链和转矩|d.axis|q.axis|dq currents?|Clarke|Park)$/i,/矢量控制|磁场定向|永磁同步|\bFOC\b|PMSM|field.oriented|synchronous motor/i,'vectorfoc'],
+  [/^(?:d\s*轴(?:和|与|、|\s+)\s*q\s*轴(?:电流|的区别)?|[qd]\s*轴电流|[dq].axis current|FOC\s*(?:控制|原理|电机控制))$/i,/轴|axis|FOC/i,'vectorfoc'],
   [/^(?:悬空相|反电势|过零|过零点|哪相悬空|怎么换相|换相滞后|六步法|floating phase|zero crossing|back EMF)$/i,/六步换相|无刷直流|无刷电机|BLDC|brushless DC/i,'sixstep'],
   [/^(?:无刷(?:电机|电动机|马达)(?:怎么转|工作原理)?|六步换相法|brushless motors?)$/i,/无刷|换相|brushless/i,'sixstep'],
   [/^(?:整步|半步|折返|反转|每步走多远|怎么换方向|走几个脉冲|half step|full step)$/i,/步进电机|步进马达|步进电动机|stepper/i,'stepdrive'],

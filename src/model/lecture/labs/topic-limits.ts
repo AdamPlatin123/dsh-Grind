@@ -2,6 +2,7 @@
 export const otherExample: Readonly<Record<string, RegExp>> = {
   commutator: /无刷|六步|BLDC|brushless|DC generator|直流发电机|电枢反应|反电动势.{0,6}转速|矩阵对易/i,
   inductionrun: /单相|直流电机|绕线转子|发电制动|反接制动|非对称|单相电动机|变频起动|single.phase|plugging brake/i,
+  vectorfoc: /磁阻转矩|内置式|IPMSM|MTPA|异步(?:电动|电)?机|感应电机|弱磁(?:区|调速|扩速)|(?:速度|电流)环.{0,4}(?:响应|整定|带宽)|SVPWM|空间矢量调制|一阶条件|最优化|效用最大|消费者理论|控制理论.{0,8}向量场|free of charge|first.order conditions?|induction motor|reluctance torque|current loop tuning/i,
   sixstep: /无刷励磁|正弦波驱动|续流过程|续流二极管|死区补偿|换相重叠|电感暂态|矢量控制|磁场定向|\bFOC\b|overlap angle|dead.time|commutation overlap|sinusoidal (?:control|drive)|field.oriented/i,
   stepdrive: /微步|细分驱动|三相步进|五相步进|丢步|失步|转矩曲线|步距角误差|驱动器选型|microstepping|lost steps?|missed steps?|torque.speed|(?:three|five).phase stepper/i,
   syncrotor: /凸极机|磁阻转矩|内置式|IPMSM|弱磁|失步后.{0,8}(?:瞬态|速度|运动)|同步发电机|无穷大母线|asynchronous motor|induction motor|synchronous generator|salient.pole|infinite bus/i,
