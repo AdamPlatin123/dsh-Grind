@@ -66,6 +66,17 @@ for(const [name,m] of Object.entries(models)){
           expect(before.querySelector('[data-spot="gate"]')!.textContent).toBe('G · VGS '+p.gate+' V')
           expect(before.querySelector('[data-spot="drain"]')!.textContent).toBe('D · '+p.drain+' V')
         }
+        if(name==='bjtload'){
+          expect(before.querySelector('[data-spot="ib"]')!.textContent).toBe('IB '+p.ib+' μA')
+          expect(before.querySelector('[data-spot="demand"],[data-spot="vce"]')).toBeNull()
+        }
+        if(name==='logiccmos'){
+          expect(before.querySelector('[data-spot="pAInput"]')!.textContent).toBe('A='+p.a)
+          expect(before.querySelector('[data-spot="nBInput"]')!.textContent).toBe('B='+p.b)
+          expect(before.querySelector('[data-on],[data-path]')).toBeNull()
+          expect(before.querySelectorAll('[data-spot^="row"] text:last-of-type')).toHaveLength(4)
+          for(const y of before.querySelectorAll('[data-spot^="row"] text:last-of-type'))expect(y.textContent).toBe('?')
+        }
         expect(after.querySelector('[data-answer]')).toBeTruthy()
         expect(after.querySelector('[data-spot="operating"]')).toBeTruthy()
         for(const k of ['cx','cy','x','y']){

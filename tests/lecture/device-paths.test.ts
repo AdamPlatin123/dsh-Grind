@@ -13,6 +13,8 @@ const cases:Record<string,string[]>={
   sixstep:['无刷直流电机','BLDC','无刷电机','无刷电机怎样换相','三相桥的六步换相','无刷直流电机的悬空相','brushless DC motor','six-step commutation'],
   stepdrive:['步进电机','步进马达怎么反转','步距角','两相的半步','two-phase stepper motor'],
   syncrotor:['同步电机','同步电动机','永磁同步电机','同步机的功角','PMSM','synchronous motor','PMSM load angle'],
+  bjtload:['三极管','BJT','NPN','NPN 三极管','BJT 工作区','三极管为什么会饱和','基极电流翻倍','NPN transistor','BJT saturation'],
+  logiccmos:['与非门','或非门','CMOS 逻辑门','CMOS 与非门的上下拉网络','NAND','NOR','CMOS NAND gate','NOR gate'],
   mostube:['nMOS 的沟道是怎么形成的','MOSFET 夹断还有电流吗','场效应管的输出特性','MOSFET channel pinch-off'],
   inductionrun:['异步电机启动','异步电动机带载起动','三相异步电机为什么会失速','异步电机堵转','induction motor startup'],
   commutator:['直流电机','有刷直流电机','直流电动机为什么要换向','换向器','brushed DC motor','DC motor brush commutation'],
@@ -35,9 +37,10 @@ it('课程语境可以帮助解读短问句，不能光靠课程名和近似词'
   for(const [question,context,key] of [
     ['为什么降频还报错？','数字电路的静态时序分析','clockslack'],['保持时间','D 触发器','clockslack'],
     ['过零点','BLDC 电机','sixstep'],['怎么换方向','两相步进电动机','stepdrive'],['负载角','永磁同步电动机','syncrotor'],['夹断了为什么还有电流','MOSFET','mostube'],
+    ['负载线','NPN 三极管','bjtload'],['饱和区','长沟道 nMOS','mostube'],['上拉网络','CMOS','logiccmos'],
     ['掺杂','半导体物理','doping'],['为什么转不起来','异步电机','inductionrun'],['曝光','晶圆制造','lithography'],['过孔','集成电路','chipvia'],['线长','片上互连','wirelag'],
   ] as const)expect(selectModels([question],[context])[0],question).toBe(key)
-  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','三相步进电机','步进电机为什么会丢步','stepper motor microstepping','BLDC 的续流二极管','六步换相死区补偿','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
+  for(const topic of ['同步发电机的功角','asynchronous motor torque angle','PMOS 沟道夹断','MOSFET 短沟道效应','JFET 夹断电压','三相步进电机','步进电机为什么会丢步','stepper motor microstepping','BLDC 的续流二极管','六步换相死区补偿','PNP 三极管的负载线','BJT 小信号放大','NAND Flash','与非门的传播延迟','三输入或非门','相机曝光','保持时间管理','芯片光刻机的股价','PCB 过孔阻抗','网络为什么延迟','clock skew in a multicycle path','lithography as art','sports doping','运动员兴奋剂检测','光刻机出口价格','说明书的步骤'])
     expect(matches(topic).filter(x=>x in cases),topic).toEqual([])
   expect(selectModels(['这两件事有什么区别'],['芯片工艺'])).toEqual([])
 })

@@ -2,6 +2,34 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['半导体器件','Semiconductor devices']
 export const examples:Record<string,Example>={
+  logiccmos:{
+    setup:['看一个双输入 CMOS 与非门。电源是 3.3 V，输入 A 为 1，B 为 0。把每只管子看成理想开关。','Take a two-input CMOS NAND with a 3.3 V supply. Set A to 1 and B to 0. Treat the transistors as ideal switches.'],
+    ask:['在 Y 旁边标出稳态输出，选 0 或 1。','Mark the steady output beside Y. Choose 0 or 1.'],
+    lecture:[
+      ['输出是 1。沿粗线看，电源经过 pB 接到了 Y。虽然 nA 导通，和它串联的 nB 中间还有一道空隙，走不到地。','The output is 1. Follow the thick line through pB from the supply to Y. Even though nA is on, the gap in nB breaks the route to ground.','end','path'],
+      ['从两个 0 开始。带圆圈的 pMOS 在输入 0 时导通，上面两条并联支路都能接到电源。下面两只 nMOS 都关断。','Start with two zeros. A gate bubble marks a pMOS, which turns on at 0. Both parallel paths reach the supply. Both nMOS switches below are off.','start','pa'],
+      ['只把 B 改成 1。看两个 B，pB 关断，nB 导通。上面还有 pA 这条路，下面的 nA 仍关断，所以 Y 保持为 1。','Change only B to 1. Watch both B labels. pB turns off as nB turns on. The upper pA path remains, while nA stays off. Y holds at 1.','second','nb'],
+      ['再把 A 改成 1。两只 nMOS 首次一起导通，Y 经过 nA 和 nB 接地。此时两个通往电源的支路都断开。','Now set A to 1. Both nMOS switches conduct together. Y reaches ground through nA and nB. Both routes to the supply have opened.','third','y'],
+      ['把 B 切回 0，回到最初那行。两只串联的 nMOS 只要断一只，就拉不低输出。留意表里唯一的 0 在哪一行。','Switch B back to 0 to recover the original inputs. Opening either series nMOS breaks the pull-down. Find the only zero in the output column.','end','inputs'],
+      ['固定 A 为 1，B 为 0，改接成或非门。现在两只 nMOS 并联，nA 单独就能让 Y 接地。原来导通的 pB 则被 pA 挡住了。','Hold A at 1 and B at 0 and rewire as NOR. The nMOS switches are now parallel. nA alone reaches ground, while pA blocks the conducting pB branch.','end','path',{gate:1}],
+      ['只把 A 变成 0。上面的两只 pMOS 串联导通，Y 升到 3.3 V。理想空载稳态下，电源与地之间没有持续电流。','Change only A to 0. Both series pMOS switches turn on, bringing Y to 3.3 V. In this ideal unloaded steady state, no current flows between the supply rails.','end','voltage',{a:0}],
+      ['保持这两个 0，把电源调成 5 V。输出电压跟到 5 V，真值表里这一格仍然写 1。','Keep both inputs at 0 and raise the supply to 5 V. The output follows to 5 V. The truth table still records a logical 1.','end','voltage',{vdd:5}],
+    ],
+  },
+  bjtload:{
+    setup:['NPN 发射极接地，集电极经 1 千欧电阻接 5 V 电源。放大区 β 是 100，取饱和压降 0.2 V。基极电流给到 80 微安。','The NPN emitter is grounded. A 1 kΩ resistor connects the collector to 5 V. Take active gain β as 100, saturated VCE as 0.2 V and base current as 80 µA.'],
+    ask:['在图上标出集电极电流。','Mark the collector current on the graph.'],
+    lecture:[
+      ['橙线算出 8 毫安，蓝点却在 4.8 毫安。要让 1 千欧流过 8 毫安，光电阻就要分走 8 V，电源只有 5 V。','Orange predicts 8 mA. The blue point sits at 4.8 mA. Passing 8 mA through 1 kΩ would require 8 V across that resistor alone, with only 5 V available.','end','ic'],
+      ['先断开基极驱动。集电极没有电流，电阻上也没有压降。蓝点落在最右端，管压降等于电源的 5 V。','Remove the base drive. No collector current means no drop across the resistor. The point sits at the far right with all 5 V across the transistor.','start','vce'],
+      ['给基极 24 微安。橙线和青色负载线相交，集电极流过 2.4 毫安，电阻分走 2.4 V，管子还剩 2.6 V。','Drive the base with 24 µA. Orange meets the teal load line at 2.4 mA. The resistor takes 2.4 V, leaving 2.6 V across the transistor.','active','drop'],
+      ['基极电流翻倍到 48 微安，集电极电流也翻倍到 4.8 毫安。管压降刚到设定的 0.2 V，蓝点碰到负载线左端。','Double base current to 48 µA. Collector current doubles to 4.8 mA. The point reaches the left end of the load line at the assumed 0.2 V floor.','edge','knee'],
+      ['基极继续加到 80 微安。橙线还在升，蓝点已经停住。实际电流比降到 60，放大区的 100 已经不适用。','Raise base current to 80 µA. Orange rises while the blue point stays put. The actual current ratio falls to 60. The active gain of 100 no longer applies.','end','forced'],
+      ['把电阻加到 2 千欧。它仍能分到 4.8 V，允许通过的电流却减半到 2.4 毫安。看青线左端落到了哪里。','Double the resistor to 2 kΩ. It still has 4.8 V across it, but the current limit halves to 2.4 mA. Follow the left end of the teal line down.','end','cap',{rc:2}],
+      ['只把放大区的 β 减为 50。现在估算得 4 毫安，仍超过 2.4 毫安的上限，蓝点继续留在饱和区。','Change only the active gain to 50. The 4 mA estimate still exceeds the 2.4 mA limit, so the transistor remains saturated.','end','demand',{beta:50}],
+      ['把基极电流降到 24 微安。两条线重新相交，集电极电流为 1.2 毫安。沿剖面向下看，发射极还要多流过那 24 微安。','Reduce base current to 24 µA. The lines meet again at 1.2 mA. Follow the section downward. The emitter carries that current plus the 24 µA from the base.','end','ie',{ib:24}],
+    ],
+  },
   mostube:{
     setup:['长沟道 nMOS 的栅压和漏压都为 3 V，阈值 1 V。栅氧电容每平方厘米 0.2 微法，探针放在离源端四分之三处。','A long-channel nMOS has gate and drain at 3 V, threshold at 1 V and oxide capacitance of 0.2 µF per square centimeter. Probe three quarters of the way from the source.'],
     ask:['在探针处标出反型电荷面密度的大小。','Mark the magnitude of inversion charge per area at the probe.'],
