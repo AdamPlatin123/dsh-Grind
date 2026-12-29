@@ -1,4 +1,5 @@
 /** 给正在写讲稿的导师一次具体提醒。按本段的话、单元和课程挑选，保留学科边界。 */
+import { analogOffers, compatibleAnalog } from '../visual/analog.js'
 import { subjects } from '../labs/catalog.js'
 import { contextualTopic } from '../labs/topic-context.js'
 import { otherExample } from '../labs/topic-limits.js'
@@ -301,7 +302,7 @@ function trigTask(text: string): boolean {
     && /导数|积分|求导|泰勒|平移|伸缩|derivative|integral|taylor/i.test(part))
 }
 export function applicable(name: string, text: string, context: string, named = false): boolean {
-  if (different[name]?.test(text) || otherExample[name]?.test(context)) return false
+  if (!compatibleAnalog(name, text, context) || different[name]?.test(text) || otherExample[name]?.test(context)) return false
   switch (name) {
     case 'aberration': return !imagingTask(context).imaging && !imagingTask(context).aperture
     case 'lens': return !imagingTask(context).pair || imagingTask(context).imaging
@@ -356,6 +357,7 @@ export function selectModels(inputs: readonly Topic[], context: readonly Topic[]
       else excluded.add(name)
     }
     // 上下文只替一个意思明确的短标题消歧，不能再把另一个学科的同名实验带回来。
+    for (const name of analogOffers(text, scope)) if (subjects[name]) add(name, 0)
     const preferred = contextualTopic(text, scope)
     if (preferred) add(preferred, 0)
     else for (const [name, pattern] of candidates(text)) add(name, text.search(pattern))
@@ -381,7 +383,7 @@ export const matches = (...topics: Topic[]): string[] => selectModels(topics)
 export const modelFor = (text: string): string | undefined => matches(text)[0]
 
 export function omittedModel(title: string, steps: readonly Step[], opening: string, context: readonly Topic[] = []): string | undefined {
-  if (steps.some(({ do: a }) => a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
+  if (steps.some(({ beside, do: a }) => beside || a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
   const speech = steps.map(({ say }) => say).join(' ')
   if (/模型.{0,10}(?:不适用|不支持|范围外)|超出.{0,8}模型|outside (?:this|the) model/i.test(speech)) return
   // 一句澄清可以直接说。中途的流程图，只在说的内容确实涉及该现象时提醒。

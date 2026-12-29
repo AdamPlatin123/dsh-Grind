@@ -1,0 +1,97 @@
+import type { Conditions } from './bind-core.js'
+import { quantities, type Quantity } from './bind-quantity.js'
+
+export function gain(q: Quantity) {
+  return /^(?:β|beta|hfe)$/.test(q.symbol) ||
+    /(?:直流电流放大系数|电流放大倍数|电流增益|\bcurrent gain)$/i.test(q.label)
+}
+
+export function collector(q: Quantity) {
+  return q.symbol === 'rc' ||
+    /(?:集电极(?:的)?(?:电阻|负载电阻|经|通过|串联)|\bcollector resist(?:or|ance))$/i.test(q.label) ||
+    /^(?:的?集电极电阻|collector resistor\b|resistor connects the collector\b)/i.test(q.right)
+}
+
+function supply(q: Quantity) {
+  return q.symbol === 'vcc' ||
+    /(?<!基极|偏置)(?:电源(?:电压)?|供电(?:电压)?|\b(?:supply(?: voltage)?|collector))$/i.test(q.label) ||
+    /^(?:的?电源|供电|supply\b)/i.test(q.right)
+}
+
+function saturation(q: Quantity) {
+  return /(?:^[vu]cesat$)/.test(q.symbol) ||
+    /(?:[vu]ce\s*\(\s*sat\s*\)|饱和(?:时)?\s*(?:压降|[vu]ce)|saturated [vu]ce|saturation (?:floor|voltage))$/i.test(q.label) ||
+    /^(?:的?饱和压降|saturation (?:voltage|floor))/i.test(q.right)
+}
+
+function base(q: Quantity) {
+  return /^(?:ib|ibq|ib0)$/.test(q.symbol) ||
+    /(?:基极(?:直流)?电流(?:终值)?|\bbase current)$/i.test(q.label) ||
+    /^(?:的?基极电流|base current\b)/i.test(q.right)
+}
+
+function bias(q: Quantity) {
+  return /^(?:ib0|ibq|ibdc|ibias|bias)$/.test(q.symbol) ||
+    /(?:偏置(?:电流)?|静态基极电流|\bbase bias(?: current)?)$/i.test(q.label) ||
+    /^(?:的?(?:基极)?偏置|base bias\b)/i.test(q.right)
+}
+
+function amplitude(q: Quantity) {
+  return /^(?:ibm|ibp|ibamp|amp)$/.test(q.symbol) ||
+    /(?:幅值|振幅|交流(?:峰值|分量)|\b(?:sine )?amplitude)$/i.test(q.label) ||
+    /^(?:的?(?:正弦)?幅值|(?:sine )?amplitude\b)/i.test(q.right)
+}
+
+// Only a literal, zero-phase positive sine: either each term has its unit or
+// one unit applies to the parenthesis. An instant iB(t) is not the bias.
+function baseSine(c: Conditions) {
+  const formula = /\bib\s*(?:\(t\))?\s*=\s*\(?\s*([.\d]+)\s*([μuｍm]?A|微安|毫安)?\s*\+\s*([.\d]+)\s*([μum]?A|微安|毫安)?\s*[·×*]?\s*sin\s*\(([^()\n]+)\)\s*\)?\s*([μum]?A|微安|毫安)?/gi
+  let found = false
+  for (const m of c.text.matchAll(formula)) {
+    found = true
+    const [, dc, u1, amp, u2, phase, both] = m
+    const [a, b] = quantities(`${dc}${u1 ?? both ?? ''}, ${amp}${u2 ?? both ?? ''}`)
+    if (!a || !b || !u1 !== !u2 || (!!both && !!u1)) {
+      c.fail('基极电流单位不明确', 'Ambiguous base current units')
+      continue
+    }
+    c.take('bias', 'μA', a)
+    c.take('amp', 'μA', b)
+    const omega = phase!.replace(/[\s×*·]/g, '')
+    if (!/^(?:2π1000|2000π|2πf|ω)t$/.test(omega)) {
+      c.fail('只能演示 1 kHz 零初相正弦', 'Needs a zero-phase 1 kHz sine')
+    }
+  }
+  return found
+}
+
+export function grounded(c: Conditions, scope: boolean) {
+  c.reject(/\bpnp\b|分压(?:式)?偏置|射极跟随|共集(?:电极)?放大|共基极|基极分压|emitter follower|voltage.divider bias/i,
+    '需发射极接地的 NPN 电流驱动', 'Needs a grounded-emitter NPN with current drive')
+  c.reject(/(?:方波|三角波|锯齿波|square wave|triangular wave|sawtooth)/i,
+    '不支持这种基极波形', 'Unsupported base waveform')
+  const sine = scope && baseSine(c)
+  if (!scope) c.reject(/(?:\bib\s*\(t\)|(?:基极|偏置)[^,。\n]{0,16}(?:叠加|正弦)|\bsine\b|\bsinusoidal\b)/i,
+    '直流工作点不能代替交流波形', 'This DC model cannot reproduce AC drive')
+  if (scope) c.reject(/峰峰值|有效值|\b(?:rms|peak.to.peak)\b/i,
+    '需基极正弦的单边幅值', 'Needs peak base-current amplitude')
+  for (const q of c.facts) {
+    if (saturation(q)) c.fixed('VCE(sat)', 'V', q, .2)
+    else if (gain(q)) c.take('beta', '', q)
+    else if (collector(q)) c.take('rc', 'kΩ', q)
+    else if (supply(q)) c.take('vcc', 'V', q)
+    else if (q.symbol === 're' || /射极电阻|emitter resistor/i.test(q.label)) c.fixed('RE', 'kΩ', q, 0)
+    else if (/^(?:rb|vbb|rl)$/.test(q.symbol) || /(?:基极电阻|基极电源|base resistor)$/i.test(q.label)) {
+      c.fail('额外的偏置或负载支路未建模', 'Additional bias or load branches are not modelled')
+    } else if (scope && q.dimension === 'Hz' && !/(?:采样|sampling)/i.test(q.label)) c.fixed('f', 'Hz', q, 1000)
+    else if (scope && bias(q)) c.take('bias', 'μA', q)
+    else if (scope && amplitude(q) && !/(?:集电极|输出|collector|output)/i.test(q.label.slice(-12))) c.take('amp', 'μA', q)
+    else if (base(q) && !/(?:峰值|瞬时|peak|instantaneous)/i.test(q.label.slice(-12))) {
+      if (sine && q.right.startsWith('+')) continue
+      if (!scope || !/\bib\s*\(t\)/i.test(q.label)) c.take(scope ? 'bias' : 'ib', 'μA', q)
+    }
+  }
+  return scope
+    ? c.finish({ bias: [0, 64], amp: [0, 48], vcc: [3, 9], rc: [.5, 3], beta: [60, 200] })
+    : c.finish({ ib: [0, 100], rc: [.5, 3], vcc: [3, 9], beta: [20, 200] })
+}

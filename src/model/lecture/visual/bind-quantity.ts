@@ -1,0 +1,121 @@
+/** Read only literal physical quantities. Keep case for prefixes (mΩ ≠ MΩ).
+ * Normalize notation, not algebra. A slash in VCC/RC must never disappear. */
+export function normalise(text: string): string {
+  return text.replace(/，/g, ', ')
+    .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, '^$&').normalize('NFKC')
+    .replace(/[−﹣]/g, '-').replace(/\+\s*\/\s*-/g, '±')
+    .replace(/\\(?:mathrm|operatorname|text|mathit|textrm|rm|left|right|displaystyle)\b\s*/g, '')
+    .replace(/\\(?:,|;|!|:|quad\b|qquad\b| )/g, ' ').replace(/\\[()[\]]|[$`]/g, '')
+    .replace(/\\(?:mu|micro)(?![a-z])/g, 'μ').replace(/\\(?:Omega|ohm)\b/g, 'Ω')
+    .replace(/\\beta\b/g, 'β').replace(/\\rho\b/g, 'ρ').replace(/\\theta\b/g, 'θ')
+    .replace(/\\pi\b/g, 'π').replace(/\\sin\b/g, 'sin').replace(/\\pm\b/g, '±')
+    .replace(/\\(?:times|cdot)\b/g, '×').replace(/\\(?:approx|simeq)\b/g, '≈')
+    .replace(/\\(?:parallel|Vert)\b|\|\|/g, '∥')
+    .replace(/[{}]/g, '').replace(/([a-zA-Zρβθ])\s*_\s*/g, '$1')
+    .replace(/\^?\\circ\b/g, '°').replace(/(?<=\d)\s*[×x*·]\s*10\s*\^\s*([+-]?\d+)/g, 'e$1')
+    .replace(/(?<![\d.])10\s*\^\s*([+-]?\d+)/g, '1e$1')
+    .replace(/(?<![a-zA-Z])([kKMGmnpμu]) +(?=Ω|[AVF]\b|Hz\b)/g, '$1')
+    .replace(/(?<=\d),(?=\d{3}(?:[.,]|\s*[a-zA-ZΩμ]))/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+}
+
+type Dimension = 'V' | 'A' | 'Ω' | 'Hz' | 'F' | 'K' | '°C' | 'kg' | 'm' |
+  '°' | 'm/s' | 'm/s²' | 'N/m' | 'kg/m³' | 'L' | '' | '?'
+export type Unit = Dimension | 'mV' | 'mA' | 'μA' | 'pA' | 'kΩ' | 'μF' | 'cm'
+
+/** Format is [dimension, decimal exponent, optional scale for non-metric units]. */
+type Scale = readonly [Dimension, number, number?]
+const targets: Record<string, Scale> = {
+  mV: ['V', -3], mA: ['A', -3], μA: ['A', -6], pA: ['A', -12],
+  kΩ: ['Ω', 3], μF: ['F', -6], cm: ['m', -2],
+}
+
+// Longer units have priority, e.g. m/s² over m/s over m. Don't consume a
+// prefix of a different unit or a word ("A" in "A gain of", "g" in "gain").
+const scales: [RegExp, Scale][] = [
+  [/^(?:kg\s*\/\s*m\^?3|kg\s*[·× ]\s*m\^?-3|千克每立方米|公斤每立方米)/, ['kg/m³', 0]],
+  [/^(?:g\s*\/\s*(?:cm\^?3|mL)|g\s*[·× ]\s*cm\^?-3|克每立方厘米)/, ['kg/m³', 3]],
+  [/^(?:m\s*\/\s*s\^?2|m\s*[·× ]\s*s\^?-2|m\s*\/\s*s\s*\/\s*s|N\s*\/\s*kg|米每(?:二次方秒|秒平方|秒每秒)|牛(?:顿)?每千克)/, ['m/s²', 0]],
+  [/^(?:m\s*\/\s*s|m\s*[·× ]\s*s\^?-1|米每秒)/, ['m/s', 0]],
+  [/^(?:km\s*\/\s*h|kph|千米每小时|公里每小时)/, ['m/s', 0, 1 / 3.6]],
+  [/^(?:N\s*\/\s*m|N\s*[·× ]\s*m\^?-1|牛(?:顿)?每米)/, ['N/m', 0]],
+  [/^(?:N\s*\/\s*cm|牛(?:顿)?每厘米)/, ['N/m', 2]],
+  [/^kN\s*\/\s*m/, ['N/m', 3]],
+  [/^(?:m\^?3|立方米)/, ['L', 3]], [/^(?:L|l|升|lit(?:re|er)s?)/, ['L', 0]],
+  [/^(?:m[lL]|cm\^?3|毫升|立方厘米)/, ['L', -3]],
+  [/^(?:kg|千克|公斤|kilograms?)/, ['kg', 0]], [/^(?:g|克|grams?)/, ['kg', -3]],
+  [/^(?:mm|毫米)/, ['m', -3]], [/^(?:cm|厘米)/, ['m', -2]], [/^(?:m|米|met(?:re|er)s?)/, ['m', 0]],
+  [/^(?:°C|摄氏度)/, ['°C', 0]], [/^(?:°|deg(?:rees?)?|度)/i, ['°', 0]],
+  [/^rad(?:ians?)?/, ['°', 0, 180 / Math.PI]],
+  [/^(?:[uμ]V|微伏)/, ['V', -6]], [/^(?:m[Vv]|毫伏)/, ['V', -3]],
+  [/^(?:[Vv]|伏(?:特)?|volts?)/, ['V', 0]],
+  [/^(?:p[Aa]|皮安)/, ['A', -12]], [/^(?:n[Aa]|纳安)/, ['A', -9]],
+  [/^(?:[uμ][Aa]|微安)/, ['A', -6]], [/^(?:m[Aa]|毫安)/, ['A', -3]],
+  [/^(?:A|安(?:培)?|amps?|amperes?)/, ['A', 0]],
+  [/^(?:M\s*(?:Ω|ohms?)|兆欧(?:姆)?)/, ['Ω', 6]],
+  [/^(?:[kK]\s*(?:Ω|[Oo]hms?|欧(?:姆)?)|千欧(?:姆)?)/, ['Ω', 3]],
+  [/^(?:Ω|[Oo]hms?|欧(?:姆)?)/, ['Ω', 0]],
+  [/^(?:mF|毫法)/, ['F', -3]], [/^(?:[uμ][Ff]|微法)/, ['F', -6]],
+  [/^(?:nF|纳法)/, ['F', -9]], [/^(?:pF|皮法)/, ['F', -12]], [/^(?:F|法拉)/, ['F', 0]],
+  [/^(?:MHz|兆赫)/, ['Hz', 6]], [/^(?:khz|千赫(?:兹)?)/i, ['Hz', 3]],
+  [/^(?:Hz|赫兹|赫)/i, ['Hz', 0]], [/^(?:K|开尔文)/, ['K', 0]],
+  [/^(?:[k]|%|dB|s|ms|秒|N|J|W|Pa|mΩ|MA|MV|kV|°F)/, ['?', 0]],
+]
+
+function readUnit(tail: string): [string, Scale] {
+  for (const [re, scale] of scales) {
+    const unit = re.exec(tail)?.[0]
+    if (unit && !/^[a-zA-ZμΩ0-9^]/.test(tail.slice(unit.length))) return [unit, scale]
+  }
+  return ['', ['', 0]]
+}
+
+const join = /(?:[:=≈]|取值为|等于|设为|调到|设定为|给到|取为|给定为|约为|改为|改成|给定|为|是|取|达|约|\b(?:of|is|equals?|as|at|to|are))\s*$/i
+const name = /[a-zA-ZβρηΔθπ][a-zA-ZβρηΔθπ0-9]*/g
+
+export class Quantity {
+  readonly label: string
+  readonly symbol: string
+  constructor(
+    readonly left: string, readonly right: string, readonly digits: string,
+    readonly rawUnit: string, private readonly scale: Scale,
+  ) {
+    this.label = left.replace(join, '').trimEnd()
+    const id = this.label.match(name)?.at(-1)
+    const prefix = id ? this.label.slice(0, -id.length).trimEnd() : ''
+    // The last symbol of a calculation isn't a new assignment (IC=β IB=…).
+    this.symbol = id && this.label.endsWith(id) &&
+      !/(?:[+*×÷/∥·=^Δ-]|β|\b(?:i[cb]|r[cf]|gm))$/i.test(prefix) ? id.toLowerCase() : ''
+  }
+
+  get symmetric(): boolean { return this.digits.startsWith('±') }
+  get dimension(): Dimension { return this.scale[0] }
+  get ambiguous(): boolean {
+    return /^(?:[*/^×÷∥·±~…]|[+–—-]\s*[\da-zA-Z(]|到|至|以上|以下|左右|以内|以外|(?:或|和|、|\bor\b|\bto\b)\s*[-+±]?\d)/i.test(this.right)
+  }
+
+  as(unit: Unit): number | undefined {
+    const [dim, exponent] = targets[unit] ?? [unit, 0]
+    if (this.dimension !== dim) {
+      // Plain 10k on a resistor only. Bare K elsewhere still means kelvins.
+      if (!(unit === 'kΩ' && /^[kK]$/.test(this.rawUnit))) return undefined
+      return Number(this.digits.replace('±', ''))
+    }
+    const [mantissa, e] = this.digits.replace('±', '').toLowerCase().split('e')
+    const shift = Number(e ?? 0) + this.scale[1] - exponent
+    return Number(`${mantissa}e${shift}`) * (this.scale[2] ?? 1)
+  }
+}
+
+export function quantities(text: string): Quantity[] {
+  const values: Quantity[] = []
+  for (const m of text.matchAll(/(?<![\d.])(?:[±+-] *)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/g)) {
+    const left = text.slice(Math.max(0, m.index - 72), m.index).trimEnd()
+    const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 72).trimStart()
+    // Skip subscripts, e.g. the 0 in v0=… and the 2 in m/s².
+    if (/(?:[a-zA-Zρβθπ]|\^)$/.test(left) && /^(?:=|≈|\(|\/|∥|\^)/.test(tail)) continue
+    const [unit, scale] = readUnit(tail)
+    values.push(new Quantity(left, tail.slice(unit.length).trimStart(), m[0].replaceAll(' ', ''), unit, scale))
+  }
+  return values
+}
