@@ -55,8 +55,8 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
         {from}
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
-      <QuestionFigure key={at} circuit={item.circuit} answered={answered} />
-      {answered && item.circuit ? (
+      <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} answered={answered} />
+      {answered && (item.circuit || item.lab) ? (
         <details className="dt2-quiz-options">
           <summary>
             {!right && <span>{item.chosen == null ? copy.unsure : <>{copy.youPicked} <s><Line text={item.options[item.chosen]!} /></s></>}</span>}
@@ -76,7 +76,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
             <Astray of={{ astray: item.astray }} />
             {after}
           </div>
-          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus={!item.circuit} data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
+          <button type="button" className="dt2-btn dt2-btn-accent" autoFocus={!item.circuit && !item.lab} data-dt2-action="next-question" onClick={onNext}>{at + 1 < total ? copy.nextQuestion : copy.seeResult}</button>
         </div>
       )}
       {failed && <p className="dt2-error" role="alert">{copy.failed}</p>}

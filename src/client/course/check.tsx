@@ -62,7 +62,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
               {items.map((item, index) => (
                 <div key={index} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
-                  <QuestionFigure circuit={item.circuit} compact />
+                  <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
                   {item.chosen !== item.right && <p className="dt2-muted">{item.chosen === null || item.chosen === undefined ? copy.unsure : <s><Line text={item.options[item.chosen] ?? ''} /></s>}</p>}
                   <p><b><Line text={item.options[item.right ?? 0] ?? ''} /></b></p>
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>

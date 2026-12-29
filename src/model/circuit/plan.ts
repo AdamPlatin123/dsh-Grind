@@ -122,3 +122,17 @@ export function netlist(d:Circuit):string{
     ...(d.wires?.length?['wires '+d.wires.join(',')]:[]),...(d.nodes??[]).map(n=>n.name+'='+n.at),
   ].join(' / ')
 }
+
+/** 模电与数电题只保存白板模型和题设。作答后再按同一预测时刻重放，绝不存输出帧、提示或代码。 */
+export const quizModels = ['bjtload', 'diodeload', 'cmosgate', 'logiccmos', 'latchclock', 'clockslack'] as const
+export interface LabFigure {
+  model: (typeof quizModels)[number]
+  params?: {key: string; value: number}[] | undefined
+}
+
+export const copyLab = ({model, params}: LabFigure): LabFigure => ({
+  model, ...(params && {params: params.map(({key, value}) => ({key, value}))}),
+})
+
+export const labLine = (lab: LabFigure): string =>
+  [lab.model, ...(lab.params ?? []).map(({key, value}) => `${key}=${value}`).sort()].join(' ')

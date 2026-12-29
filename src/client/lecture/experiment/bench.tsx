@@ -40,6 +40,7 @@ export interface ExperimentProps {
   moving?: boolean
   frozen?: boolean
   onPause?: () => void
+  restoreLabel?: string
   autoplay?: boolean
   prompt?: string
   focus?: string | undefined
@@ -59,7 +60,7 @@ const clamp = (n: number, max: number): number => Math.min(max, Math.max(0, n))
 const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
   .map((text, i) => i % 2 ? <span className="dt2-lab-number" key={i}>{text}</span> : text)
 
-export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
+export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, restoreLabel, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [saved, preserve] = useState<Params>()
   const hold = useRef<Trial | null>(null)
@@ -185,7 +186,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     const end = extent(next)
     change({ p: next, t: t === duration ? end : Math.min(t, end), running })
   }} />
-  const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
+  const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? restoreLabel ?? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
   const playLabel = running || moving ? (zh ? '暂停' : 'Pause') : t >= duration ? (zh ? '重播' : 'Replay') : (zh ? '播放' : 'Play')
   const view = following ? null : drawer
   const feedback = issue ?? (stepping ? (zh ? '看蓝箭头往右移。红绳结也往右走了吗？' : 'The blue arrow moves right. Does the knot follow it?')
