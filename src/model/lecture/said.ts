@@ -4,8 +4,9 @@
  * 标点只停顿，不念出来。斜线念成话，表情不念。
  */
 import { struck } from '../text.js'
-import { CAPPED, readTex, UNITS } from './aloud.js'
+import { CAPPED, readTex } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
+import { mathWords, plainWords, UNITS } from './numbers.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
 
@@ -32,7 +33,7 @@ const BETWEEN = new RegExp(`(?<=(?<![a-zA-Z])${LETTER}|\\d|\\))\\s*/\\s*(?=${LET
 /** 没包进 $…$ 的斜线。交给语音，有的念「斜杠」，有的念成「拾」：「3/2」成了「三拾二」。 */
 const slashless = (text: string): string => text.replace(/／/g, '/')
   .replace(/(?<![\d/])(\d{4})\/(\d{1,2})\/(\d{1,2})(?![\d/])/g, '$1 年 $2 月 $3 日')
-  .replace(/(?<![a-zA-Z/])(km\/h|m\/s)(\^2|²)?(?![a-zA-Z/])/g, (all, unit: string, square?: string) => UNITS[square ? `${unit}^2` : unit] ?? all)
+  .replace(/(?<![a-zA-Z/])(km\/h|m\/s|r\/min)(\^2|²)?(?![a-zA-Z/])/g, (all, unit: string, square?: string) => UNITS[square ? `${unit}^2` : unit] ?? all)
   // 「第 3/5 题」不是分数
   .replace(/(第\s*\d+)\s*\/\s*(?=\d)/g, '$1，')
   .replace(/(?<![\w).]\s*)[-−](?=\d+\s*\/\s*\d)/g, '负 ')
@@ -57,21 +58,22 @@ function quiet(text: string, zh: boolean, code: boolean): string {
   return hasWords(out) ? out.replace(/ {2,}/g, ' ').trim() : text
 }
 
-/** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。 */
-function spokenOf(say: string, zh: boolean, formula = (read: string): string => read): string {
+/** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。`whole`：这句话所在的整步。 */
+function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string): string => read): string {
+  const binary = /二进制|补码|反码/.test(whole)
   const written = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
-  const spoken = written.replace(MATH, (_, tex: string) => ` ${formula(readTex(tex, zh))} `).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
+  const spoken = written.replace(MATH, (all, tex: string, at: number) => { const read = formula(readTex(tex, zh)); return ` ${zh ? mathWords(read, written.slice(at + all.length), binary) : read} ` }).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   const plain = spoken.replace(FACES, '')
-  return quiet(zh ? slashless(plain) : plain, zh, CODE.test(say))
+  return quiet(zh ? plainWords(slashless(plain), binary) : plain, zh, CODE.test(say))
 }
 
 /** 念出来是什么。`whole`：这句话所在的整步。`around`：这一段导师说的话，听得出 `pp` 是不是在说基因型。 */
 export function aloudOf(say: string, zh = isChinese(say), whole = say, around = whole): string {
-  if (CODE.test(whole)) return spokenOf(say, zh)
-  if (zh) return tellCases(spokenOf(say, zh), casesOf(spokenOf(whole, zh), around), zh)
+  if (CODE.test(whole)) return spokenOf(say, zh, whole)
+  if (zh) return tellCases(spokenOf(say, zh, whole), casesOf(spokenOf(whole, zh), around), zh)
   const cases = casesOf([...whole.matchAll(MATH)].map(([, tex]) => readTex(tex!, zh)).join(' . '), around)
-  return tellCases(spokenOf(say, zh, (read) => tellCases(read, cases, zh)), cases, zh, false)
+  return tellCases(spokenOf(say, zh, whole, (read) => tellCases(read, cases, zh)), cases, zh, false)
 }
 
 /** 字幕上怎么写。里面有代码的不动。 */

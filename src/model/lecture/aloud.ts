@@ -4,6 +4,7 @@
  * 字幕上写的是公式，配音要念的是话，这里从前一个得出后一个。不认得的记号跳过不念，不会报错，也不会把反斜杠念出来。
  * 纯函数，不依赖 KaTeX、React 和宿主。
  */
+import { joinTex, unitWords, UNITS } from './numbers.js'
 type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
 interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[] }
 
@@ -34,8 +35,6 @@ const NAMES: Readonly<Record<string, Pair>> = {
 const GREEK = /^\\(alpha|beta|[gG]amma|delta|epsilon|zeta|eta|[tT]heta|iota|kappa|[lL]ambda|mu|nu|xi|Xi|Pi|rho|[sS]igma|tau|upsilon|[pP]hi|chi|[pP]si|[oO]mega)$/
 const FUNCTIONS: Readonly<Record<string, string>> = { '\\sin': 'sine', '\\cos': 'cosine', '\\tan': 'tangent', '\\cot': 'cotangent', '\\sec': 'secant', '\\csc': 'cosecant', '\\arcsin': 'arc sine', '\\arccos': 'arc cosine', '\\arctan': 'arc tangent', '\\ln': 'ln', '\\lg': 'lg', '\\log': 'log', '\\exp': 'exp', '\\det': 'det', '\\max': 'max', '\\min': 'min', '\\dim': 'dim', '\\gcd': 'gcd' }
 const BIG = new Set(['\\sum', '\\prod', '\\int', '\\iint', '\\oint', '\\lim'])
-/** 中文配音会把 kg 念成「k g」，常见的写成话。 */
-export const UNITS: Readonly<Record<string, string>> = { 'm/s': '米每秒', 'm/s^2': '米每二次方秒', 'km/h': '千米每小时', kg: '千克', km: '千米', cm: '厘米', mm: '毫米', nm: '纳米', mol: '摩尔' }
 const DOTS = new Set(['\\cdots', '\\ldots', '\\dots', '\\vdots', '\\ddots', '…'])
 /** 只改样子、不改意思的包装，念里面的就行。 */
 const WRAPPERS = /^\\(vec|mathbf|boldsymbol|bm|underline|overrightarrow|boxed|cancel|mathbb|mathcal|mathit|mathsf|mathtt|underbrace|overbrace)$/
@@ -278,6 +277,8 @@ class Reader {
       else if (kind === 'group' && mixed(inside)) say = this.zh ? `${i > 0 ? '，' : ''}${times(before) ? '乘 ' : ''}${say}${i < items.length - 1 ? '，' : ''}` : `${callable(before) ? 'of ' : 'the quantity '}${say}${i < items.length - 1 ? ',' : ''}`
       else if (kind === 'group' && !this.zh && callable(before)) say = `of ${say}`
       else if (kind === 'num' && this.zh && items[i + 1]?.kind !== 'rel' && /^[a-zA-Z](?![a-zA-Z])/.test(items[i + 1]?.say ?? '') && (items[i + 1]!.kind === 'var' || items[i + 1]!.items)) say = inChinese(say)
+      // 三位以上的数会换成话，后面的单位得一起换，不然念成字母
+      else if (kind === 'text' && this.zh && before?.kind === 'num' && /^\d{3}/.test(before.say)) say = unitWords(say) ?? say
       else if (kind === 'dots' && items[i + 1] === undefined) say = this.zh ? '等等' : 'and so on'
       if (kind === 'big' && this.zh && /时，$/.test(say)) limit = true
       out += `${say} `
@@ -313,7 +314,7 @@ const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s*([�
 
 /** 一条公式念出来是什么。`tex` 不带 $。 */
 export function readTex(tex: string, zh: boolean): string {
-  const written = tex.replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
+  const written = joinTex(tex).replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
   const reader = new Reader(written.match(TOKEN) ?? [], zh ? 0 : 1)
   return reader.compose(reader.list(() => false)).replace(/[，,；;]$/, '')
 }
