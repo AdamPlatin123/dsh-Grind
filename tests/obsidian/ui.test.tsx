@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ObsidianPicker, lastOf, sizeOf } from '../../src/client/book/obsidian.js'
 import { PaperPicker } from '../../src/client/book/picker.js'
-import { resetTrayForTests, traysNow } from '../../src/client/book/tray.js'
+import { addObsidian, addWeb, resetTrayForTests, traysNow } from '../../src/client/book/tray.js'
 import { FindBooks } from '../../src/client/course/find-books.js'
 import { setLocale } from '../../src/client/text.js'
 
@@ -176,6 +176,14 @@ describe('从 Obsidian 选', () => {
     await write($('[data-dt2-obsidian] input[type="number"]'), '99999')
     await press('[data-dt2-action="obsidian-import-folder"]')
     expect(sent('obsidian/import')[1]?.body).toEqual({ path: '/users/me/Vault/数学教材', drop: 5000 })
+  })
+  it('读岔了：Obsidian 的那份照 Obsidian 的话说，网上的课还说原来那句，不串', async () => {
+    fail = 'invalid-input'
+    await render(<PaperPicker want topic="" />)
+    await act(async () => { addObsidian('Vault', { path: 'Notes' }); addWeb('某门课', 'https://example.com', { url: 'https://example.com' }) })
+    await settle()
+    const said = [...document.querySelectorAll('.dt2-paper-head [role="alert"]')].map((el) => el.textContent)
+    expect(said).toEqual(['要写从根目录起的完整路径，比如 /Users/me/Notes。', '没读成，再放一次试试。'])
   })
   it('英文界面也齐全', async () => {
     setLocale('en')
