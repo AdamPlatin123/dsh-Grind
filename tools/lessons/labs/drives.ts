@@ -62,4 +62,19 @@ export const examples:Record<string,Example>={
       ['改成半步，在单相和双相之间交替。第一步只有 22.5°。自己点选各列，看合成箭头的长度也在变化。','Half stepping alternates one and two active phases. The first step is only 22.5°. Tap through the columns and watch the vector length change too.','first','step',{mode:2}],
     ],
   },
+  sixstep:{
+    setup:['三相星形无刷直流电机，第一步 A 相送入 2 A，B 相回流，C 相两管都关。转子匀速转动。C 相对星点的反电势在这 60° 电角内从正 6 V 线性降到负 6 V。',
+      'In step 1 of a star-connected BLDC, A supplies 2 A and B returns it. Both C switches are off. At constant speed, C back EMF to neutral falls linearly from +6 to −6 V over 60 electrical degrees.'],
+    ask:['第一步已走过 15° 电角。C 相没有电流，反电势是多少？','At 15 electrical degrees into step 1, C carries no current. Mark its back EMF.'],
+    lecture:[
+      ['先沿导线找电流的去路，再想想电压表的两端接在哪里。','Trace the current path, then locate the two ends of the voltage measurement.',undefined,'volts'],
+      ['C 相两管都开路，电流为零。转子磁链还在变。只走了这段斜边的四分之一，所以仍有正 3 V。','Both C switches are open, so its current is zero. Flux still changes. A quarter of the way down the ramp, C still has +3 V.','probe','amps'],
+      ['到本步中点，C 相反电势才过零。此刻金色转子轴和绿色合成电流正好相差 90° 电角。','Halfway through this step, C back EMF crosses zero. The gold rotor axis and the green current vector are now 90 electrical degrees apart.','middle','lead'],
+      ['走到 60°，B 下管断开，C 下管接通。回流换到 C，悬空的是 B。绿色箭头跳了 60°。','At 60°, the low side of B opens and that of C closes. C now returns the current. B floats. The green vector jumps 60°.','next','path'],
+      ['再看第三步，B 送入，C 回流。点到 A 相，能在这段橙色阴影里看到另一次过零。','In step 3, B supplies current and C returns it. Probe A to see another zero crossing in the shaded interval.','third','open',{probe:0}],
+      ['完整六步后，导通组合回到 A 进 B 出。两对极只走了半个机械圈。','After six steps we return to A sourcing and B returning. With two pole pairs the shaft has made only half a mechanical turn.','end','travel'],
+      ['回到第一步中点，换相推迟 20° 电角。转子已经多走 20°，过零点移到本步的 10°。','Return to the first midpoint. Delay commutation by 20 electrical degrees. The rotor is 20° farther along, so the crossing shifts to 10° inside the shaded interval.','middle','volts',{probe:2,lag:20}],
+      ['到 50°，B 相还在回流，反电势却只剩负 4 V。转换功率降到 20 W。自己把滞后拖回零，核对功率怎样恢复。','At 50°, B still returns current but its EMF is only −4 V. Converted power falls to 20 W. Drag the lag back to zero and check how power recovers.',50/18000,'power',{probe:1}],
+    ],
+  },
 }

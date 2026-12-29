@@ -1,5 +1,7 @@
 /** 只在短标题本身太宽时补语境。课程名单独出现永远不触发实验。 */
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:悬空相|反电势|过零|过零点|哪相悬空|怎么换相|换相滞后|六步法|floating phase|zero crossing|back EMF)$/i,/六步换相|无刷直流|无刷电机|BLDC|brushless DC/i,'sixstep'],
+  [/^(?:无刷(?:电机|电动机|马达)(?:怎么转|工作原理)?|六步换相法|brushless motors?)$/i,/无刷|换相|brushless/i,'sixstep'],
   [/^(?:整步|半步|折返|反转|每步走多远|怎么换方向|走几个脉冲|half step|full step)$/i,/步进电机|步进马达|步进电动机|stepper/i,'stepdrive'],
   [/^(?:(?:三相)?(?:永磁)?同步(?:电(?:动)?)?机(?:原理|怎么转|为什么同步|工作原理|加负载会怎样|为什么不会变慢)?|(?:permanent.magnet )?synchronous motors?|PMSM)$/i,/同步|synchronous motor|PMSM/i,'syncrotor'],
   [/^(?:功角|负载角|励磁|失步|怎么会失步|为什么不减速|负载变大了呢|pull.out|load angle)$/i,/同步(?:电(?:动)?)?机|\bsynchronous motor|PMSM/i,'syncrotor'],
