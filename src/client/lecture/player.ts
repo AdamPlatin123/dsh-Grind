@@ -17,7 +17,7 @@ import { actionMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { beatLines, breakpoint, BREATH_MS, cueOf, GAP_MS, GATE_MS, goesOn, repliedTo, restPhaseOf, saidIn, spokenOf, stoppedAt } from './playing.js'
+import { beatLines, breakpoint, BREATH_MS, cueOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, saidIn, spokenOf, stoppedAt } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerLine, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -352,7 +352,7 @@ export class LecturePlayer {
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
 
   #finish(forced: boolean): void {
-    const beat = this.#order[this.#active]
+    const beat = this.#order[this.#active], first = !this.#finished
     this.#elapsed = Infinity
     this.#finished = true
     this.#speechDone = true
@@ -361,11 +361,11 @@ export class LecturePlayer {
     if (beat.step.do?.type === 'ask' && !this.#answered()) this.#phase = 'asking'
     else if (this.#breaks.length > 0 && next?.segment.id !== beat.segment.id && !goesOn(next, this.#breaks.at(-1))) { this.#phase = 'answered'; if (beat.segment.more) this.asked() }
     else if (next?.part !== beat.part) { this.#phase = this.#restPhase(); this.#breathe() }
-    else if (this.#pace === 'step' && !forced) this.#phase = 'paused'
+    else if ((this.#pace === 'step' && !forced) || (first && isYours(beat))) this.#phase = 'paused'
     else this.#next()
   }
 
-  #breathe(): void { this.#flowing = this.#only === undefined; this.#rest = 0 }
+  #breathe(): void { this.#flowing = this.#only === undefined && !isYours(this.#order[this.#active]); this.#rest = 0 }
   /** 正停在两段中间，等一小会儿就往下讲。下一段来晚了，从它来的时候算起。 */
   #onward(): boolean {
     return this.#flowing && this.#phase === 'part-end' && this.#pace === 'flow' && this.#sent === undefined && this.#order[this.#shown] !== undefined
@@ -386,7 +386,7 @@ export class LecturePlayer {
     const next = this.#order[this.#shown]
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
-      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, halted: this.#breaks[0]?.key, speaking: (this.#phase === 'playing' || this.#phase === 'guessing') && this.#spoke && !this.#speechDone, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
+      phase: this.#phase, yours: this.#finished && /^(?:paused|part-end)$/.test(this.#phase) && isYours(this.#order[this.#active]), beats: this.#order.slice(0, this.#shown), active: this.#active, caption, halted: this.#breaks[0]?.key, speaking: (this.#phase === 'playing' || this.#phase === 'guessing') && this.#spoke && !this.#speechDone, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
       hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, onward: this.#onward(), pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
     }
   }
