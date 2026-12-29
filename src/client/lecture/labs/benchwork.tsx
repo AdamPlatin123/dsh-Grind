@@ -6,5 +6,6 @@ import {SourcePort} from './benchwork-sourceport.js'
 import {CeScope} from './benchwork-cescope.js'
 import {RectCap} from './benchwork-rectcap.js'
 import {Kmap} from './benchwork-kmap.js'
+import {GateHazard} from './benchwork-gatehazard.js'
 
-export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap}
+export const views:Record<string,ComponentType<SceneProps>>={netfold:NetFold,nodewalk:NodeWalk,sourceport:SourcePort,cescope:CeScope,rectcap:RectCap,kmap:Kmap,gatehazard:GateHazard}

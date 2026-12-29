@@ -1,3 +1,4 @@
+import {hazard,hazardMoments} from '../../src/model/lecture/labs/benchwork-gatehazard.js'
 import {expect,it} from 'vitest'
 import {minimalSop} from '../../src/model/lecture/labs/benchwork-kmap.js'
 
@@ -27,4 +28,28 @@ it('kmap 的 256 张真值表都按积项数、变量出现次数依次取最小
   expect(minimalSop(202).expr).toBe('A′C + AB')
   expect(minimalSop(0)).toMatchObject({expr:'0',terms:0})
   expect(minimalSop(255)).toMatchObject({expr:'1',terms:1,literals:0})
+})
+
+it('gatehazard 两路同时交接、方向翻转和共识项均不会产生伪毛刺',()=>{
+  const p={dp:1,dn:3,load:1,guard:0,rise:0}
+  const sample=(t:number)=>hazard(p,t)
+  expect(sample(0)).toMatchObject({width:2,a:1,ab:1,nc:0,out:1,lo:3,hi:5})
+  expect(sample(2)).toMatchObject({a:0,ab:0,nc:0,out:1})
+  expect(sample(3-1e-8).out).toBe(1)
+  expect(sample(3).out).toBe(0)
+  expect(sample(4)).toMatchObject({nc:1,out:0})
+  expect(sample(5-1e-8).out).toBe(0)
+  expect(sample(5).out).toBe(1)
+  expect(hazard({...p,rise:1},3)).toMatchObject({ab:1,nc:1,width:0,out:1})
+  expect(hazard({...p,guard:1},3)).toMatchObject({ab:0,nc:0,width:0,out:1})
+  expect(hazard({...p,dn:1},2)).toMatchObject({ab:0,nc:1,width:0,out:1})
+  expect(hazard({...p,dn:1.25,load:2},4)).toMatchObject({width:.25,out:0})
+  for(const dp of [.5,1,4])for(const dn of [.5,2,4])for(const rise of [0,1])for(const guard of [0,1]){
+    const q={...p,dp,dn,rise,guard},m=hazardMoments(q)
+    expect(m.every(({t},j)=>j===0||m[j-1]!.t<t)).toBe(true)
+    for(const {t} of m){
+      const h=hazard(q,t)
+      expect(h.out).toBe(hazard(q,t-p.load).any)
+    }
+  }
 })

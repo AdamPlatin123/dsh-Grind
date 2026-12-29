@@ -1,6 +1,8 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
   firstangle: /第三角|第3角|右视图|仰视图|后视图|人设|动漫|人物|角色|摄影|CSS|third.angle|character design|right side view/i,
+  explodedfit: /人物|游戏|图像生成|穿搭|服装配图|轴承公差|尺寸公差|形位公差|容差分析|概率公差|tolerance stack/i,
+  gatehazard: /动态冒险|静态\s*[0零]\s*冒险|惯性延迟|惯性滤波|inertial delay|dynamic hazard|static[ -]?0[ -]?hazard/i,
   sectioncut: /建筑剖面|人体|地质|地形|建筑制图|剖面地图|组织切片|半剖视图|阶梯剖|旋转剖|断面测量|geological|architectural|half section/i,
   incline: /可动(?:的)?斜面|斜面(?:体)?.{0,6}(?:反冲|后退|自由滑动|自由移动|水平运动)|自由楔块|(?:recoiling|movable|moving|sliding) (?:incline|wedge)/i,
   recoilwedge: /(?<!没)有摩擦|摩擦因数|动摩擦|(?<!不)粗糙|(?<!没)有阻力|rough surface|kinetic friction/i,

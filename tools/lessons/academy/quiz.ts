@@ -59,4 +59,9 @@ export const problemSet:Problem[]=[
     ['1','3','2'],2,
     ['把左右边接起来看。四角的 1 恰好都是 C = 0，用 C̅ 就能覆盖。剩下的 101 跟 100 共用 A = 1、B = 0，得到 AB̅。一组不能只圈 5 格，所以最少 2 项。',
      'Join the edges. The four corners are exactly C = 0, giving NOT C. Pair 101 with 100 to get A AND NOT B. Five cells cannot form one group, so two terms are necessary.']),
+  item('gatehazard',{dp:1,dn:3,load:1,rise:0,guard:0},
+    ['A 从 1 变成 0，B、C 都保持 1。按图中的纯传输延迟算，输出的低脉冲持续多久？','A falls while B and C stay high. Using the transport delays shown, how long is the low pulse at F?'],
+    ['2 ns','0 ns','3 ns'],0,
+    ['A 在 1 ns 下降，P 到 2 ns 才降，N 到 4 ns 才升。两路同时为 0 的时间有 2 ns。或门把两端各推迟 1 ns，低脉冲出现在 3 到 5 ns，宽度不变。',
+     'A falls at 1 ns. P falls at 2 ns and N rises at 4 ns. Both are low for 2 ns. The OR gate delays both edges by 1 ns, so F is low from 3 to 5 ns with the same width.']),
 ]

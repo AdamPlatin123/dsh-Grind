@@ -2,6 +2,20 @@ import type {Example,Pair} from './cases.js'
 
 export const subject:Pair=['电路、模电与数电','Circuit analysis, analog and digital electronics']
 export const examples:Record<string,Example>={
+  gatehazard:{
+    setup:['B 和 C 固定为 1。A 在 1 ns 从 1 降到 0。P=AB 总延迟 1 ns，N=A′C 总延迟 3 ns，已含反相器。F=P+N，或门采用 1 ns 纯传输延迟。','Hold B and C at 1. A falls at 1 ns. P = AB has a 1 ns path delay. N = A′C takes 3 ns including the inverter. F = P + N through an OR with 1 ns transport delay.'],
+    ask:['输入变化前后，F 的真值都是 1。中间有多宽的低脉冲？没有就标 0。','F settles at 1 on both sides. How wide is its low pulse in ns? Mark 0 if none.'],
+    lecture:[
+      ['输出低了 2 纳秒。看最下面一行，下降沿在 3 纳秒，上升沿在 5 纳秒。我们往前找这两个沿来自哪里。','F is low for 2 nanoseconds. The bottom trace falls at 3 and rises at 5. Trace both edges back to their origins.','end','width'],
+      ['A 在 1 纳秒下降。此时上路 P 还是 1，下路 N 还是 0。两条线各自需要传播时间。','A falls at 1 nanosecond. P is still high and N is still low. Each path needs time to respond.','toggle','ab'],
+      ['上路先到，P 在 2 纳秒降到零。N 还没升起来。此刻两个输入都是零，或门输出却暂时保持为 1。','The upper path arrives first. P falls at 2 while N is still low. Neither OR input is high, but the output still holds its old value of 1.','first','any'],
+      ['或门再用 1 纳秒，到 3 纳秒输出才下降。这是 1 纳秒前两个输入都低的结果。','The OR needs one more nanosecond. Its output falls at 3, in response to the two low inputs a nanosecond earlier.','fall','out'],
+      ['4 纳秒时，N 已经升高，F 还没升。到 5 纳秒才恢复。或门把两条边一起往后移，脉宽仍是两路的延迟差。','At 4, N has risen while F is still low. F returns high at 5. The OR shifts both edges equally, preserving the gap between the paths.','last','nc'],
+      ['只把 N 路也改成 1 纳秒。两路同一时刻交接，或门没有看到空档。','Set the N path to 1 nanosecond too. Both paths switch together and the OR sees no gap.','first','width',{dn:1}],
+      ['恢复 3 纳秒，反过来让 A 上升。这次 P 先升，N 后降。有一段两路同时为高，输出没有毛刺。','Restore 3 nanoseconds and let A rise instead. P now rises before N falls. They overlap at 1, so the output stays high.','first','width',{dn:3,rise:1}],
+      ['让 A 再次下降，并接上 BC。两条原路径仍有空档，BC 始终为 1，替它们托住或门的输出。','Make A fall again and connect BC. The original gap is still visible. BC stays at 1 throughout it and keeps the OR output high.','last','out',{rise:0,guard:1}],
+    ],
+  },
   kmap:{
     setup:['按 A、B、C 从高位到低位编号。函数只在编号 0、2、4、6 时为 1。用三变量卡诺图写成最简与或式。','Number the rows by ABC, with A the high bit. The function is 1 only for rows 0, 2, 4 and 6. Use a three-variable Karnaugh map to find a minimum sum of products.'],
     ask:['最少需要几个积项才能覆盖所有的 1？在下方标出项数。','How many product terms are needed at minimum to cover every 1?'],

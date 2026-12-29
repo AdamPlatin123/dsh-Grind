@@ -1,5 +1,6 @@
 import {renderToStaticMarkup} from 'react-dom/server'
 import {describe,expect,it} from 'vitest'
+import {examples} from '../../tools/lessons/labs/drafting.js'
 import {models} from '../../src/model/lecture/labs/drafting.js'
 import {bracket} from '../../src/model/lecture/labs/drafting-angle.js'
 import type {Point} from '../../src/model/lecture/labs/drafting-solid.js'
@@ -54,6 +55,19 @@ describe('真实课堂的猜题与揭晓',()=>{
     const lab=models[name],Scene=views[name],q=lab.study.forecast!
     const p=Object.fromEntries(lab.spec.controls.map(c=>[c.key,c.initial]))
     const axis={...q.scale(p),unit:q.unit}
+    const sample=examples[name]!
+    expect(lab.study.whyEn.length).toBeLessThanOrEqual(60)
+    expect(sample.lecture.length+1).toBeLessThanOrEqual(9)
+    for(const ask of sample.ask!)expect(ask.length).toBeLessThanOrEqual(90)
+    const inputs={...p,...sample.p}
+    for(const [,,at,focus,change] of sample.lecture){
+      Object.assign(inputs,change)
+      const duration=lab.spec.duration(inputs),marks=lab.moments(inputs,duration)
+      const key=at??lab.spec.predictAt
+      const time=typeof key==='number'?key:marks.find(m=>m.key===key)!.t
+      const i=lab.spec.focuses!.indexOf(focus!)
+      for(const language of [true,false])expect(lab.spec.sample(inputs,time,language).metrics[i]?.value).toBeDefined()
+    }
     const at=lab.moments(p,lab.spec.duration(p)).find(m=>m.key===lab.spec.predictAt)!.t
     expect(q.read(p,at)).toBeGreaterThanOrEqual(axis.min)
     expect(q.read(p,at)).toBeLessThanOrEqual(axis.max)
