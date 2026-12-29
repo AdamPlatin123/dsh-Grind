@@ -9,6 +9,7 @@ import { casesOf, tellCases } from './cases.js'
 import { mathWords, plainWords, ratioWords } from './numbers.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
+import { inChinese, typedMath } from './typed.js'
 import { unitsInText } from './units.js'
 
 export interface Sentence { readonly text: string; readonly aloud: string }
@@ -58,10 +59,20 @@ function quiet(text: string, zh: boolean, code: boolean): string {
   return hasWords(out) ? out.replace(/ {2,}/g, ' ').trim() : text
 }
 
+/** 直接打出来的式子包成公式。单位先换成话，「v=5 m/s」的 m/s 不是除法。没有式子的一个字不动。 */
+function wrapped(say: string): string {
+  const units = unitsInText(say)
+  let [out, at] = ['', 0]
+  for (const found of units.matchAll(MATH)) { out += typedMath(units.slice(at, found.index)) + found[0]; at = found.index + found[0].length }
+  out += typedMath(units.slice(at))
+  return out === units ? say : out
+}
+
 /** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。`whole`：这句话所在的整步。 */
 function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string): string => read): string {
   const binary = /二进制|补码|反码/.test(whole)
-  const typed = zh && !CODE.test(say) && TYPED.test(say.replace(MATH, '')) ? withSymbols(say) : say
+  const known = zh && !CODE.test(whole) ? wrapped(say) : say
+  const typed = zh && !CODE.test(say) && TYPED.test(known.replace(MATH, '')) ? withSymbols(known) : known
   const written = zh ? unitsInText(typed) : typed
   const spoken = written.replace(MATH, (all, tex: string, at: number) => { const read = formula(readTex(tex, zh)); return ` ${zh ? mathWords(read, written.slice(at + all.length), binary) : read} ` }).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
@@ -72,7 +83,7 @@ function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string
 /** 念出来是什么。`whole`：这句话所在的整步。`around`：这一段导师说的话，听得出 `pp` 是不是在说基因型。 */
 export function aloudOf(say: string, zh = isChinese(say), whole = say, around = whole): string {
   if (CODE.test(whole)) return spokenOf(say, zh, whole)
-  if (zh) return tellCases(spokenOf(say, zh, whole), casesOf(spokenOf(whole, zh), around), zh)
+  if (zh) return inChinese(tellCases(spokenOf(say, zh, whole), casesOf(spokenOf(whole, zh), around), zh))
   const cases = casesOf([...whole.matchAll(MATH)].map(([, tex]) => readTex(tex!, zh)).join(' . '), around)
   return tellCases(spokenOf(say, zh, whole, (read) => tellCases(read, cases, zh)), cases, zh, false)
 }

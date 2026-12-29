@@ -5,6 +5,7 @@
  * 纯函数，不依赖 KaTeX、React 和宿主。
  */
 import { joinTex } from './numbers.js'
+import { asTex } from './typed.js'
 import { unitsInTex } from './units.js'
 type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
 interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[] }
@@ -184,7 +185,7 @@ class Reader {
     }
     const [low, high] = [this.compose(from), this.compose(to)]
     if (token === '\\lim') {
-      const near = low.replace(this.zh ? / 到 / : / to /, this.zh ? ' 趋近于 ' : ' approaches ')
+      const near = low.replace(this.zh ? / (?:到|趋近于) / : / to /, this.zh ? ' 趋近于 ' : ' approaches ')
       return { kind: 'big', say: this.zh ? near ? `当 ${near} 时，` : '' : `the limit${near ? ` as ${near}` : ''} of` }
     }
     if (token === '\\sum' || token === '\\prod') {
@@ -271,6 +272,8 @@ class Reader {
       if (kind === 'rel') settle()
       let { say } = item
       const pair = inside.filter((one) => one.kind === 'comma').length === 1
+      // `x \to 0`：变量走向一个数，是「趋近于」；`A \to B` 还是「到」
+      if (this.zh && kind === 'rel' && say === '到' && before && before.kind !== 'num' && /[a-z]|的/.test(before.say) && (items[i + 1]?.kind === 'sign' || /^(\d|无穷大)/.test(items[i + 1]?.say ?? ''))) say = '趋近于'
       if (kind === 'sign') say = this.say(SIGNS[say]![operand && i < items.length - 1 ? 'two' : 'one'])
       else if (pair && before?.kind === 'rel' && /^(不?属于|(not )?in)$/.test(before.say)) say = this.zh ? `${say.replace('，', ' 到 ')} 的区间` : `the interval from ${say.replace(', ', ' to ')}`
       else if (kind === 'square' && operand) say = this.zh ? `${mixed(inside) ? '，' : ''}${say}${mixed(inside) && i < items.length - 1 ? '，' : ''}` : `of ${say}`
@@ -312,7 +315,8 @@ const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s*([�
 
 /** 一条公式念出来是什么。`tex` 不带 $。 */
 export function readTex(tex: string, zh: boolean): string {
-  const joined = joinTex(tex)
+  // `\frac12` 是二分之一，不是 12
+  const joined = joinTex(asTex(tex).replace(/(\\[dtc]?frac)\s*(\d)/g, '$1{$2}').replace(/(\\[dtc]?frac\{\d\})\s*(\d)/g, '$1{$2}'))
   const colons = (zh ? unitsInTex(joined) : joined).replace(/\\(?:colon|ratio)(?![a-zA-Z])|[：∶]/g, ':')
     // `f: A \to B` 的冒号不是比，停一下
     .replace(/^(\s*[a-zA-Z]\w*\s*):(?=\s*(?:[A-Z]|\\math).*(?:\\(?:to|rightarrow|longrightarrow|hookrightarrow)(?![a-zA-Z])|→))/, '$1,')

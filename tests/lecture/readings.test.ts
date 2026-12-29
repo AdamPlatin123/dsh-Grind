@@ -29,3 +29,8 @@ describe('多音字念对', () => {
     expect(asRead(text)).toHaveLength(text.length)
   })
 })
+
+describe('算式里的 2 念「二」，不念「两」', () => {
+  it.each([['2 分之 1', '二 分之 1'], ['x 等于 2，', 'x 等于 二，'], ['2 加 2 等于 4', '二 加 二 等于 4'], ['2x 的平方', '二x 的平方']])('%s', (text, read) => { expect(asRead(text)).toBe(read) })
+  it.each(['2 个', '2 米', '第 2 步', '12 加 3', '2.5 加 1', '2:30', '2 倍'])('%s 不动', (text) => { expect(asRead(text)).toBe(text) })
+})

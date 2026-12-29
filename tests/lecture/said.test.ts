@@ -39,7 +39,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
   it.each(pairs)('%s', (said, shown) => {
     expect(shownOf(said)).toBe(shown)
     for (const [, tex] of shown.matchAll(/\$([^$]+)\$/g)) expect(checkTex(tex!)).toBeNull()
-    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，'))
+    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，').replace(/ ?delta /g, '德尔塔 '))
     // 换过的再换一遍，还是它
     expect(shownOf(shown)).toBe(shown)
   })
@@ -53,7 +53,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
     // 平方管到哪，听不出来：原样留着
     '根号下 x 加 1。',
     '变成 t 加 delta t 的平方。', '导数是 3x 的平方。', '用 `x = a[5]` 取出来。',
-  ])('不是式子、或者说不准的，一个字都不动：%s', (said) => { expect(shownOf(said)).toBe(said); expect(aloudOf(said)).toBe(said.replaceAll('`', '')) })
+  ])('不是式子、或者说不准的，一个字都不动：%s', (said) => { expect(shownOf(said)).toBe(said); expect(aloudOf(said)).toBe(said.replaceAll('`', '').replace(' delta ', '德尔塔 ')) })
 
   it('汉字数字', () => {
     expect(['零', '十', '十二', '二十', '二十五', '一百零四', '三千二百', '三点一四', '负一', '二三十', '点五'].map(numberOf)).toEqual(['0', '10', '12', '20', '25', '104', '3200', '3.14', undefined, undefined, undefined])
@@ -118,13 +118,13 @@ describe('斜线和表情不交给语音去猜', () => {
     ['所以 k = 3/2，再代进去。', '所以 $k = 3/2$，再代进去。', '所以 k 等于 2 分之 3，再代进去。'],
     ['所以 k = -3/2。', '所以 $k = -3/2$。', '所以 k 等于负 2 分之 3。'],
     ['答案是 -3/2。', '答案是 -3/2。', '答案是负 2 分之 3。'],
-    ['1/2 + 1/3 等于多少？', '$1/2 + 1/3$ 等于多少？', '2 分之 1 + 3 分之 1 等于多少？'],
+    ['1/2 + 1/3 等于多少？', '$1/2 + 1/3$ 等于多少？', '2 分之 1 加 3 分之 1 等于多少？'],
     ['先算 $3/2 + 1$。', '先算 $3/2 + 1$。', '先算 2 分之 3 加 1。'],
     ['先算 $2(3/2)$，再算 $(3/2)^2$。', '先算 $2(3/2)$，再算 $(3/2)^2$。', '先算 2，乘 2 分之 3，再算 2 分之 3，整体的平方。'],
     ['这是 $x^{3/2}$，不是 $x^3/2$。', '这是 $x^{3/2}$，不是 $x^3/2$。', '这是 x 的 2 分之 3 次方，不是 x 的立方除以 2。'],
     ['斜率是 3/2 x 前面的数。', '斜率是 3/2 x 前面的数。', '斜率是 2 分之 3 x 前面的数。'],
     ['a/b 是多少？电流是 V/R。', 'a/b 是多少？电流是 V/R。', 'a 除以 b 是多少？电流是 V 除以 R。'],
-    ['斜率是 Δy/Δx。', '斜率是 Δy/Δx。', '斜率是 Δy 除以 Δx。'],
+    ['斜率是 Δy/Δx。', '斜率是 Δy/Δx。', '斜率是德尔塔 y 除以德尔塔 x。'],
     ['车速是 60 km/h，也就是 16.7 m/s。', '车速是 60 km/h，也就是 16.7 m/s。', '车速是 60 千米每小时，也就是 16.7 米每秒。'],
     ['苹果 5 元/斤，常数是 8.31 J/K。', '苹果 5 元/斤，常数是 8.31 J/K。', '苹果 5 元每斤，常数是 8.31 焦每开尔文。'],
     ['和/或都行，看第 3/5 题。', '和/或都行，看第 3/5 题。', '和，或都行，看第 3，5 题。'],
@@ -209,8 +209,8 @@ describe('头上的记号', () => {
   it.each([
     ['样本均值 $\\bar X$ 是估计量。', '样本均值 X 拔是估计量。'],
     ['$\\bar X^2$ 不是 $\\overline{X^2}$。', 'X 拔的平方不是 X 的平方，整体拔。'],
-    ['比例 $\\hat{p}$，参数 $\\hat\\theta_2$。', '比例 p 帽，参数 theta 帽 2。'],
-    ['记 $\\tilde\\theta$，再看 $\\dot x = 2$、$\\ddot x$。', '记 theta 波浪，再看 x 一点等于 2、x 两点。'],
+    ['比例 $\\hat{p}$，参数 $\\hat\\theta_2$。', '比例 p 帽，参数西塔帽 2。'],
+    ['记 $\\tilde\\theta$，再看 $\\dot x = 2$、$\\ddot x$。', '记西塔波浪，再看 x 一点等于 2、x 两点。'],
     // 导师直接打出来的
     ['X̄ 是均值，ŷ 是预测值。', 'X 拔是均值，y 帽是预测值。'],
     ['The mean $\\bar X$ and $\\hat p$.', 'The mean X bar and p hat.'],
@@ -248,4 +248,18 @@ describe('三位以上的数换成话再念：「3000」有的声音念成「三
     expect(aloudOf('There are 3000 people.', false)).toBe('There are 3000 people.')
     expect(shownOf('一共有 3000 个人。')).toBe('一共有 3000 个人。')
   })
+})
+
+describe('算式里的记号都要念出来', () => {
+  const heard = (say: string): string => linesOf(`所以 ${say}。`)[0]!.aloud.replace(/^所以\s?|。$/g, '')
+  it.each([
+    ['a+b', 'a 加 b'], ['a-b', 'a 减 b'], ['a*b', 'a 乘 b'], ['a/b', 'a 除以 b'], ['x+1', 'x 加 1'], ['−3', '负 3'], ['-x', '负 x'], ['a<b', 'a 小于 b'], ['F=ma', 'F 等于 m a'], ['y=kx+b', 'y 等于 k x 加 b'],
+    ['tan x', '正切 x'], ['cosθ', '余弦西塔'], ['sinx/x', '正弦 x 除以 x'], ['log₂8', 'log 以 2 为底 8'], ['α 和 β', '阿尔法和贝塔'], ['√2', '根号 2'], ['v=5 m/s', 'v 等于 5 米每秒'],
+    ['x→0', 'x 趋近于 0'], ['n→∞', 'n 趋近于无穷大'], ['A→B', 'A 到 B'], ['lim(x→0) sinx/x = 1', '当 x 趋近于 0 时，正弦 x 除以 x 的极限等于 1'],
+  ])('直接打出来的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
+  it.each([
+    [String.raw`$x \to 0$`, 'x 趋近于 0'], [String.raw`$\tan x$`, '正切 x'], [String.raw`$\cos^{-1} x$`, '反余弦 x'], [String.raw`$\frac12$`, '2 分之 1'], [String.raw`$-\frac16$`, '负 6 分之 1'], [String.raw`$\frac1{20}$`, '20 分之 1'], [String.raw`$θ+π$`, '西塔加派'],
+  ])('公式里的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
+  it.each(['C++', 'p-n 结', 'F-16', 'x-ray', 'beta 版', '3-5 题', 'Na⁺'])('不是算式的不动：%s', (say) => { expect(heard(say)).toBe(say) })
+  it('字幕不变', () => { expect(linesOf('当 x→0 时，看 tan x。').map(({ text }) => text).join('')).toBe('当 $x$→0 时，看 tan x。') })
 })
