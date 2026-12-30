@@ -45,7 +45,7 @@ export const COURSE_STYLES = `
 .dt2-grill-card, .dt2-quiz-card { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px 16px; border-radius: 26px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); animation: dt2-arrive 420ms var(--dt2-spring) both; }
 .dt2-grill-top { display: flex; align-items: center; gap: 12px; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt2-grill-dots { display: flex; gap: 4px; flex: 1 0 40px; max-width: 160px; } .dt2-grill-dots + span { flex: none; }
-.dt2-quiz-steps { display: flex; flex: none; gap: 2px; margin-left: auto; } .dt2-place + .dt2-quiz-steps { margin-left: 0; } .dt2-quiz-steps > .dt2-btn { min-height: 32px; padding: 0 8px; font-size: 13px; }
+.dt2-quiz-steps { display: flex; flex: none; gap: 2px; margin-left: auto; } .dt2-grill-top:has(> .dt2-quiz-steps) { flex-wrap: wrap; row-gap: 4px; } .dt2-place + .dt2-quiz-steps { margin-left: 0; } .dt2-quiz-steps > .dt2-btn { min-height: 32px; padding: 0 8px; font-size: 13px; }
 .dt2-grill-dots > i { flex: 1; height: 5px; border-radius: 99px; background: var(--dt2-press); }
 .dt2-grill-dots > i[data-on] { background: var(--dt2-fill); }
 .dt2-grill-q { margin: 2px 0 4px; font-size: 20px; font-weight: 600; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
