@@ -10,6 +10,7 @@ import { collectorScope } from './collector-scope.js'
 import { pointerDiagram } from './pointers.js'
 import { graphLight,rowReference } from './row-reference.js'
 import { storedOrder } from './stored-order.js'
+import { pointedBoard,anotherBoard } from './pointed-board.js'
 import { givenPlot,revisit } from './revisit.js'
 import { alteration,graphNames,given,suggest,ordinary,fitsSource,declaredSetup } from './declared.js'
 import { gridRecall,editedGrid } from './grid-recall.js'
@@ -119,16 +120,18 @@ export function buildFor(scope:Scope):Paint|undefined {
   const answered=frame.kind==='answer'
   const shown=known.get(scope.latest)
   const requested=a&&'target' in a?known.get(a.target):undefined
-  const [section,beat,secondary]=hand?.asked?.at.split(':')??[]
-  const picked=section&&beat!==undefined?frame.prior.find(p=>p.id===section)?.steps[Number(beat)]:undefined
-  const targetAction=secondary==='v'?picked?.beside:picked?.do
-  const atCircle=first&&targetAction?known.get('target' in targetAction?targetAction.target:'id' in targetAction?targetAction.id:''):undefined
+  const circle=pointedBoard(frame.prior,hand?.asked)
+  const atCircle=circle?known.get(circle):undefined
+  if(atCircle&&a&&'target' in a&&a.target!==circle&&!anotherBoard(hand?.question??'')&&
+     (a.type==='revise'&&atCircle.type==='chalk'||a.type==='tune'&&atCircle.type==='physics'||a.type==='rewire'&&atCircle.type==='schematic')&&
+     !steps.slice(0,index).some(s=>s.do&&'id' in s.do&&s.do.id===a.target))
+    return {missing:{d:d??shape(undefined,step,zh),why:'Use the circled object '+circle+', not '+a.target+'. Check its part IDs.',remove:true}}
   if(a?.type==='light'&&requested?.type==='chalk'&&requested.domain==='graph'&&!step.beside){
     const focus=graphLight(requested,a,step.say,zh)
     if(typeof focus==='string')return {missing:{d:shape('graph',step,zh),why:focus,remove:true}}
     if(focus&&revise(requested,focus,zh).ok)return {step:{...step,do:focus},status:'matrix'}
   }
-  const prior=requested?.type==='chalk'?requested:shown?.type==='chalk'?shown:atCircle?.type==='chalk'?atCircle:
+  const prior=requested?.type==='chalk'?requested:first&&atCircle?.type==='chalk'?atCircle:shown?.type==='chalk'?shown:atCircle?.type==='chalk'?atCircle:
     [...known.values()].reverse().find((e):e is Chalk=>e.type==='chalk')
   const active=prior&&(!scope.latest||shown?.id===prior.id||requested?.id===prior.id)
   const previous=active?prior:undefined

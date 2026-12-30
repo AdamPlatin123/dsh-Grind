@@ -3,6 +3,7 @@ import type {
   Action, Chalk, Revise, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
   MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
+import { boardThrough } from '../../model/lecture/board-through.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -93,7 +94,38 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
  * 这一段先要看的那张图，一开头就摆好；别的讲到了才接，挨着正在讲的话。
  * 插话的回答里多画的几笔只留在那份回答里，接回课里的还是课上的样子。
  */
-export function foldBoard(beats: readonly Beat[]): Group[] {
+export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[]): Group[] {
+  let source = segments
+  const { draw, groups } = board(segment => {
+    // 只在答到这一问时回看它用到的对象。退回前一段后，举手那一帧可能已不在当前播放列表里。
+    source ??= [...new Set(beats.map(b => b.segment))]
+    const wanted = new Set(segment.steps.flatMap(stepActions).flatMap(a => 'target' in a ? [a.target] : []))
+    const saved = board()
+    if (!wanted.size) return saved.latest
+    const parts = boardThrough(source, segment.frame, segment.seq)
+    for (const part of parts) {
+      // 只在这张临时白板上合起举手帧的祖先链。借来的笔画早已画完，不套用插入位置的时钟。
+      const layer = { ...part, kind: 'lesson' as const }
+      part.steps.forEach((step, index) => {
+        for (const action of stepActions(step)) {
+          const id = 'id' in action ? action.id : 'target' in action ? action.target : undefined
+          if (!id || !wanted.has(id)) continue
+          if ('guess' in action && action.guess && !Object.hasOwn(part.guesses ?? {}, id)) continue
+          saved.draw({ segment: layer, index, key: stepKey(part.id, index) }, -1, action, step.beside === action)
+        }
+      })
+    }
+    return saved.latest
+  })
+  beats.forEach((b, i) => {
+    if (b.step.beside) draw(b, i, b.step.beside, true)
+    draw(b, i, b.step.do, false)
+    if (b.step.accent) draw(b,i,b.step.accent,false)
+  })
+  return groups
+}
+
+function board(restore?: (segment: Segment) => Map<string, Item>) {
   const groups: Group[] = []
   const titled = new Set<string>()
   /** 每样东西课上最新的那一份。 */
@@ -112,35 +144,37 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     if (segment.kind==='lesson') return
     if (!branches.has(segment.id)) {
       const parent=segment.anchor?.split(':')[0]
-      branches.set(segment.id,new Map(parent?branches.get(parent):undefined))
+      branches.set(segment.id, segment.frame && restore ? restore(segment) : new Map(parent ? branches.get(parent) : undefined))
     }
     return branches.get(segment.id)
   }
   const bring = (group: Group, segment: Segment, id: string, key: string): Item | undefined => {
     const here = inside(group, id)
     const path=branch(segment)
-    const from = here ?? path?.get(id) ?? latest.get(id)
+    const from = here ?? path?.get(id) ?? (segment.frame && path ? undefined : latest.get(id))
     if (here || !from) return here
     let borrowed: At<VectorAction | TransformAction>[] = []
-    if (from.kind === 'plane' && extra.has(id)) {
+    if (from.kind === 'plane' && !segment.frame && extra.has(id)) {
       const wanted = new Set(later(segment, id, 'vector').flatMap(({ from: tail, combo = [] }) => [...(tail === undefined ? [] : [tail]), ...combo.map(({ of }) => of)]))
       const known = new Set([...from.action.vectors, ...from.moves.flatMap(({ action }) => (action.type === 'vector' ? [action] : [])), ...later(segment, id, 'vector')].map(({ name }) => name))
       borrowed = extra.get(id)!.filter(({ action }) => action.type === 'vector' && wanted.has(action.name) && !known.has(action.name))
     }
     const copy = copied(from, key, segment, borrowed)
     group.items.push(copy)
-    if (group.kind === 'lesson') latest.set(id, copy)
-    else if(copy.kind==='chalk'||copy.kind==='schematic')path?.set(id,copy)
+    // 勘误里新写的图属于正文，试调的旧图仍留在这份回答。
+    if (group.kind === 'lesson' || (segment.correction && segment.steps.some(s => stepActions(s).some(a => 'id' in a && a.id === id)))) latest.set(id, copy)
+    if (segment.frame || copy.kind === 'chalk' || copy.kind === 'schematic') path?.set(id, copy)
     return copy
   }
-  const draw = ({ segment, key: base, index }: Beat, beat: number, action: Action | undefined, side: boolean) => {
+  const draw = ({ segment, key: base, index }: Pick<Beat, 'segment' | 'key' | 'index'>, beat: number, action: Action | undefined, side: boolean) => {
     const key = side ? base + ':v' : base
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
       group = { key: base, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
       titled.add(segment.id)
       groups.push(group)
-      const sight = (a: Action) => SIGHTS.has('target' in a ? latest.get(a.target)?.kind ?? '' : a.type)
+      const visible = segment.frame ? branch(segment) ?? latest : latest
+      const sight = (a: Action) => SIGHTS.has('target' in a ? visible.get(a.target)?.kind ?? '' : a.type)
       const seen = segment.steps.findIndex((s, i) => i >= index && stepActions(s).some(sight))
       const ahead = segment.steps[seen]
       const first = ahead && stepActions(ahead).find(sight)
@@ -206,17 +240,13 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       group.items.push(made)
       if ('id' in action) {
         for (const mark of corrected.get(action.id) ?? []) strike(made, mark)
-        if((made.kind==='chalk'||made.kind==='schematic')&&segment.kind==='answer')branch(segment)?.set(action.id,made)
-        else latest.set(action.id, made)
+        const local = segment.kind === 'answer' && (segment.frame || made.kind === 'chalk' || made.kind === 'schematic')
+        if (local) branch(segment)?.set(action.id, made)
+        if (!local || segment.correction) latest.set(action.id, made)
       }
     }
   }
-  beats.forEach((b, i) => {
-    if (b.step.beside) draw(b, i, b.step.beside, true)
-    draw(b, i, b.step.do, false)
-    if (b.step.accent) draw(b,i,b.step.accent,false)
-  })
-  return groups
+  return { draw, groups, latest }
 }
 
 /** 正在讲的这一步动的是板上哪一份（它的 `at`），画面要滚到它那里。`instant` 的那句话用它那一组的 `key`。 */

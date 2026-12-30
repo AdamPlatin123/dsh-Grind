@@ -205,6 +205,8 @@ export interface LessonSheet {
 
 export interface RaisedHand {
   id: string
+  /** 举手当时讲到的那一步。旧课没有这一项，沿用原来的播放位置。 */
+  cursor?: Cursor | undefined
   /** Only for this interruption. Never mutate the lecture's original construction. */
   edit?: Revise | undefined
   question?: string | undefined
@@ -244,6 +246,8 @@ export interface Segment {
   /** 这一题在等专门补讲，和另一处举手无关。 */
   repairFor?: string | undefined
   /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
+  /** Original question's board, even if the answer is heard later. */
+  frame?: Cursor | undefined
   anchor?: string | undefined
   /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
   circled?: Circled | undefined

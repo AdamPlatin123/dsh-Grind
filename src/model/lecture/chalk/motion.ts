@@ -142,7 +142,14 @@ export function study(s:Chalk,zh:boolean):Study {
       choices:zh?['穿过界面','沿界面','全反射']:['Transmit','Along boundary','Total reflection']}}
 }
 
+/** Same unit contract in the short domain guide and in the full manual. */
+export const motionKit={
+  body:'For velocity over time use track:true and clock.read = "speed" (magnitude), "vx", "vy", or "along" (surface). Use force.start/end in seconds to switch forces. body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. at = round(t/duration * steps), default steps 120. Use slope:0 for speed on a horizontal track.',
+  light:'ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. Include the outside medium as the last layer. at counts interfaces crossed.',
+  field:'charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?,k?,stage?}. Use metres and the given full SI k (e.g. 9e9), omit k for vacuum default. Point sources only: stage 0 positions, 1 focused source fields, 3 all directions without magnitudes, 2 sum. Stages show E in N/C. A positive stationary probe may mark direction. Omit stage for force on q. For several sources, use one charge per source and one probe. Show positions, then directions. Keep the sum hidden until the learner answers.',
+}
+
 export const engine:Engine={
   domain:'motion',check,study,score,plan,conflict,
-  guide:'For velocity over time use track:true and clock.read = "speed" (magnitude), "vx", "vy", or "along" (surface). Use force.start/end in seconds to switch forces. Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?,k?,stage?}. Use metres and the given full SI k (e.g. 9e9), omit k for vacuum default. Point sources only: stage 0 positions, 1 focused source fields, 3 all directions without magnitudes, 2 sum. Stages show E in N/C. A positive stationary probe may mark direction. Omit stage for force on q. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Clock at=round(t/duration*steps), steps default 120. speed needs slope:0 on a horizontal track. In a parallel slab add the outside medium as the last layer. For rays at counts interfaces crossed. Guess net force (clock: speed), field or first interface.'
+  guide:'Use one assembly. '+Object.values(motionKit).join(' ')+' Guess net force (clock: speed), field or first interface.'
 }

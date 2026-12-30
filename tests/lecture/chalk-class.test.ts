@@ -390,3 +390,24 @@ it('先按求解目标判断，挂在梁中点的负载不切换成几何中点�
     expect(first?.type==='chalk'&&first.domain,text).toBe('rig')
   }
 })
+
+it('圈住图甲却改了末尾图乙时，不能悄悄把改动套到另一图',()=>{
+  const left={...base,id:'previous'}
+  const right={...base,id:'recent'}
+  const prior=[lesson(1,[{say:'甲',do:left},{say:'乙',do:right}])]
+  const asked={at:'s1:0',spots:['n'],words:'公园这条边'}
+  const view={lecture:{locale:'zh',topic:'有向图',raised:true,cursor:{segmentId:'s1',step:1},
+    hands:[{id:'q1',asked,question:'把这条边删掉，会走到哪？'}]},segments:prior} as unknown as LectureView
+  const run=(target:string)=>ensurePictures({view,kind:'answer',title:'删路',subject:[],points:[],replyTo:['q1'],prior},
+    {kind:'answer',steps:[{say:'先删掉这条边。',do:{type:'revise',target,drop:['n']}}],onBoard:elementsOf(prior,true),checkTex:()=>null})
+  const guide=constructionGuide(view,{title:'有向图'})
+  expect(guide).toContain('"target":"previous"')
+  expect(run('recent').issues[0]?.message).toContain('circled object previous')
+  expect(run('previous').gaps).toHaveLength(0)
+})
+
+it('在课名前看空泛的备课提问时，回到这一节的第一项教学目标',()=>{
+  const guide=constructionGuide(undefined,{title:'导论',ask:'最重要的区别是什么？',points:['有向图的入度和出度','定积分']})
+  expect(guide).toContain('domain:"graph"')
+  expect(guide).not.toContain('kind:"curve"')
+})

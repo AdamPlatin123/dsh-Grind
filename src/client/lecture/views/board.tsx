@@ -1,6 +1,6 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { stepActions, type Revise } from '../../../model/lecture/types.js'
+import { stepActions, type Revise, type Segment } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
@@ -42,6 +42,7 @@ import { SceneCard } from './scene.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
 import { UnitView, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
+  readonly segments?: readonly Segment[] | undefined
   readonly questionTopic?:string|undefined
   readonly player: LecturePlayer
   readonly view: PlayerView
@@ -118,7 +119,7 @@ function pile(items: readonly Item[], drawn: boolean, main: boolean): Row[] {
   return rows
 }
 
-export function Board({ questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], talk, ...end }: BoardProps): ReactNode {
+export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -126,7 +127,7 @@ export function Board({ questionTopic, player, view, notice, plain, look = null,
   const settled = useRef(0)
   const [width, setWidth] = useState(560)
   const [follow, setFollow] = useState(look === null)
-  const groups = useMemo(() => foldBoard(view.beats), [view.beats])
+  const groups = useMemo(() => foldBoard(view.beats, segments), [view.beats, segments])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusOf(groups, view.beats, view.active)
   const { font, size } = useBoardPrefs()

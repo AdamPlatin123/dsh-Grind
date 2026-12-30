@@ -24,7 +24,7 @@ export interface CheckInput {
   readonly steps: readonly Step[]
   /** 之前已经上板的东西，可以被这一段继续圈、继续动。 */
   readonly onBoard: ReadonlyMap<string, Element>
-  /** 之前几段做过的动作，用来认出坐标平面上后来补的箭头。 */
+  readonly reserved?: ReadonlySet<string> | undefined
   readonly drawn?: readonly Action[] | undefined
   /** 试排一个公式，返回错误原因，排得出返回 null。 */
   readonly checkTex: (tex: string) => string | null
@@ -43,7 +43,7 @@ export interface CheckInput {
 export interface Issue { readonly step: number; readonly message: string }
 export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf, reserved }: Pick<CheckInput, 'reserved' | 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -80,7 +80,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     const words = pieces.map(pageText).join('\n').trim()
     issues.push(words === '' ? 'there are no words to mark in that piece; point at it with what you say, or draw it yourself next to it' : `"${snippet}" is not in that piece; copy a few words exactly from: ${JSON.stringify(words.slice(0, 900))}`)
   }
-  if ('id' in action && known.has(action.id)) issues.push(`id "${action.id}" is already used; pick a new id`)
+  if ('id' in action && (known.has(action.id)||reserved?.has(action.id))) issues.push(`id "${action.id}" is already used; pick a new id`)
   switch (action.type) {
     case 'write': {
       if (unitsOf(parseInk(action.text)).length === 0) issues.push('text has nothing to write')

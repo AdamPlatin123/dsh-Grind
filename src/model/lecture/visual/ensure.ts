@@ -154,10 +154,10 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const steps=check.steps.slice()
   const plan:VisualPlan={steps,issues:[],gaps:[],updates:[],required:false}
   const known=elementsOf(frame.prior,frame.kind==='answer')
-  const used=new Set([...check.onBoard.keys(),...steps.flatMap(s=>s.do&&'id' in s.do?[s.do.id]:[])])
+  if(frame.kind==='answer'&&check.reserved)for(const id of known.keys())if(!check.onBoard.has(id))known.delete(id)
+  const used=new Set([...(check.reserved??[]),...check.onBoard.keys(),...steps.flatMap(s=>s.do&&'id' in s.do?[s.do.id]:[])])
   for (const a of actionsOf(frame.prior)) if (a.type==='cross'&&!a.snippet) known.delete(a.target)
-  const visible=new Set<string>()
-  const broken=frame.damaged
+  const visible=new Set<string>(),broken=frame.damaged
   const pending=new Map<string,readonly Draft[]>()
   let latest='', lastPicture=-1
   let index = 0
@@ -247,7 +247,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     const d=retainCircuit(demandFor(frame,step,previous),known,latest)
     wanted=d
     // Reserved IDs include prepared but unplayed lessons. A question must never reveal those drawings.
-    if(frame.kind==='answer'&&a&&'target' in a&&!known.has(a.target)&&check.onBoard.get(a.target)?.type==='chalk'){
+    if(frame.kind==='answer'&&a&&'target' in a&&!known.has(a.target)&&(check.reserved?.has(a.target)||check.onBoard.get(a.target)?.type==='chalk')){
       plan.required=true
       miss(i,{kind:'structure',line:step.say,models:[],context:[],conditions:'',zh:frame.view.lecture.locale==='zh',explicit:true},
         'Only use drawings visible at the current cursor. That board id is reserved for another part.',true)

@@ -4,6 +4,7 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
+import { handFrame } from '../../model/lecture/hand-frame.js'
 import { stateSummary } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { demosFor } from './demos.js'
@@ -29,7 +30,9 @@ export function registerPrompt(
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view, undefined, false) + demosFor(view, undefined, undefined) : '' },
+    text: (assembly) => { const source = viewOf(assembly); if(!source)return ''
+      const view=handFrame(source)
+      return stateSummary(view, undefined, false) + demosFor(view, undefined, undefined) },
   })
   return () => { disposeContext(); disposeSection() }
 }

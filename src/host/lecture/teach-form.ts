@@ -1,0 +1,79 @@
+/** Give the model the shape of a step before it has to choose among all the actions. */
+import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
+import type { JsonSchemaNode, ParameterSchemaSpec, ToolDefinition } from '@deepseek-ai/dsh-tools'
+import { MAX_STEPS, StepSchema, TeachArgsSchema } from '../../model/lecture/schema.js'
+import { toSpec } from './tool-spec.js'
+
+// DSH accepts only boolean additionalProperties. Keep the open part shape so misplaced
+// actions can reach unpackDraft. The actual field constraints still live in chalk-schema.
+const flat = 'Direct fields only: number, boolean, string (<=256 chars), number[] or string[] (<=128 entries, <=96 chars each). No objects or nested arrays.'
+
+function describe(node: JsonSchemaNode, notes: Record<string, string>) {
+  const fields = node.properties
+  if (!fields) return
+  for (const [name, description] of Object.entries(notes)) {
+    const field = fields[name]
+    if (field) fields[name] = { description, ...field }
+  }
+}
+
+export function teachParameters(): ToolDefinition['parameters'] {
+  const spec = toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }
+  const form = parameterSchemaSpecToJsonSchema(spec.properties)
+  form.properties.repair = { type:'string', description:'Only after rejection. Copy the returned ticket and step numbers to replace just those steps.' }
+  describe(form, {
+    kind: `lesson = next part (up to ${MAX_STEPS.lesson} steps). answer = reply to a pending hand or response (up to ${MAX_STEPS.answer}, no ask).`,
+    title: 'Short part title, up to 60 characters.',
+    steps: 'One part. Show the object when first used, in the same step. Syntax example only: use the current topic and exact givens.',
+    replyTo: 'For answer, copy pending IDs from state.',
+    covers: '1-based lesson point numbers taught here (1-8).',
+    missed: '1-based point numbers actually missed in a written response.',
+    lesson: 'Course lesson ID from state, e.g. l2.',
+  })
+  const steps = form.properties.steps!
+  steps.examples = [[
+    { say: 'Take two stops A and B as an example.', do: { type: 'chalk', id: 'g', domain: 'graph', example: true,
+      parts: [{ id: 'A', kind: 'vertex' }, { id: 'B', kind: 'vertex' }] } },
+    { say: 'Connect them both ways.', do: { type: 'revise', target: 'g', add: [{ id: 'e', kind: 'edge', from: 'A', to: 'B' }] } },
+    { say: 'Make that road one-way from A to B.', do: { type: 'revise', target: 'g', set: [{ id: 'e', directed: true }] } },
+    { say: 'What changed?', do: { type: 'ask', question: 'Can you still go from B to A?' } },
+  ]]
+  const step = steps.items!
+  describe(step, {
+    say: `1-3 short spoken sentences, up to ${StepSchema.shape.say.maxLength} characters. Inline math in $…$.`,
+    do: 'One optional action object. Each plane, table, term, write or ask belongs in its own step as do.type, never inside another action. Use a fresh board id (ASCII letter first, up to 32 letters/digits/_/-). target reuses a board id.',
+  })
+  for (const action of step.properties!.do!.oneOf!) {
+    switch (action.properties?.type?.const) {
+      case 'chalk':
+        describe(action, {
+          domain: 'Use the part kinds and units of this domain.',
+          parts: '1-80 objects, each with a unique local id and domain kind. ' + flat,
+          focus: 'Part IDs in this drawing.',
+          at: '0-based frame. Omit for the last frame.',
+          example: 'True only for your own stated example.',
+        })
+        break
+      case 'revise':
+        describe(action, {
+          target: 'Existing chalk board id, not a part id.',
+          add: 'New parts in the same domain, each with id and kind. ' + flat,
+          set: 'Existing part id plus changed fields only. Omit kind. ' + flat,
+          drop: 'Part IDs to remove, including any incident links.',
+          at: '0-based frame. Omit to keep the cursor.',
+        })
+        break
+      case 'light':
+      case 'fill':
+        describe(action, { row: '1-based row.', col: '1-based column.' })
+        break
+      case 'ask':
+        describe(action, {
+          question: 'Only the final step of a lesson part.',
+          point: '1-based lesson point number.',
+          replies: 'With options, one reply per option in order, then one for skipping.',
+        })
+    }
+  }
+  return { ...form }
+}

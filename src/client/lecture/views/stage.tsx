@@ -257,7 +257,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
-  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, wanted])
+  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats, lecture?.segments), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, lecture?.segments, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
@@ -342,7 +342,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text, edit) => askFor(text, undefined, edit)}
+      <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text, edit) => askFor(text, undefined, edit)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls

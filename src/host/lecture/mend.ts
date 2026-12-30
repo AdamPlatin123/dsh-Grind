@@ -40,8 +40,10 @@ export function mendAction(raw: unknown, say?: unknown): unknown {
   // 图内端点、变量、标签是题目内容。只规范这张白板自己的编号。
   if(raw.type==='chalk'||raw.type==='revise'){
     const k=raw.type==='chalk'?'id':'target'
-    const id=raw[k]
+    const alias=raw.type==='revise'&&raw.target===undefined&&typeof raw.id==='string'
+    const id=alias?raw.id:raw[k]
     const fixed:Fields={...raw}
+    if(alias)delete fixed.id
     if(typeof id==='string')fixed[k]=idFor(id)
     // Only the outer containers are structural. A label like "[1,2]" or
     // a node called "007" belongs to the question. Never coerce that data.
@@ -51,6 +53,22 @@ export function mendAction(raw: unknown, say?: unknown): unknown {
       if(key==='focus'||key==='drop'){
         fixed[key]=typeof slot==='string'?[slot]:slot
       }else fixed[key]=Array.isArray(slot)?slot.map(unwrap):isFields(slot)?[slot]:slot
+    }
+    // A part's discriminator is kind. Never lift a nested action or
+    // flatten arbitrary properties into the drawing.
+    for(const key of ['parts','add']){
+      const parts=fixed[key]
+      if(Array.isArray(parts))fixed[key]=parts.map(p=>{
+        if(!isFields(p)||p.kind!==undefined||typeof p.type!=='string')return p
+        const {type,...fields}=p
+        return {...fields,kind:type}
+      })
+    }
+    const edits=fixed.set
+    if(Array.isArray(edits)&&edits.length===1&&isFields(edits[0])&&!('id' in edits[0])){
+      const entries=Object.entries(edits[0])
+      if(entries.length&&entries.every(([,p])=>isFields(p)&&!('id' in p)&&!('kind' in p)))
+        fixed.set=entries.map(([id,p])=>({id,...p as Fields}))
     }
     return fixed
   }

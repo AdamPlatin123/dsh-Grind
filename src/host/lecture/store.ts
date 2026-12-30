@@ -14,6 +14,7 @@ import { atEnd, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
+import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
 import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
@@ -41,8 +42,15 @@ export class LectureError extends Error {
 const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
 
 /** 回头重听不会使听完的段落变回待备课。旧课可能只记了结课时间。 */
-export const discardable = (view: LectureView): readonly Segment[] =>
-  view.lecture.finishedAt !== undefined ? [] : progressOf(view).ahead.filter(({ seq }) => seq > (view.lecture.heardTo ?? 0))
+export function discardable(view: LectureView): readonly Segment[] {
+  if (view.lecture.finishedAt !== undefined) return []
+  let through = view.lecture.heardTo ?? 0
+  // A rewind must not let replanning discard a pending question's parent.
+  for (const { cursor } of view.lecture.hands ?? []) {
+    if (cursor) through = Math.max(through, progressOf({ ...view, lecture: { ...view.lecture, cursor } }).current?.seq ?? 0)
+  }
+  return progressOf(view).ahead.filter(({ seq }) => seq > through)
+}
 
 function projectHands(hands: RaisedHand[], repair?: string): Partial<Lecture> {
   const last = hands.at(-1)
@@ -57,6 +65,8 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
   if (!replyTo || (answer && ids.length && !replyTo.length) || replyTo.some(id => !ids.includes(id)) || new Set(replyTo).size !== replyTo.length) {
     throw new LectureError('conflict', `rejected: set replyTo to the pending IDs this answer actually addresses. Pending: ${JSON.stringify(ids)}. Nothing was cleared.`)
   }
+  const conflict = handFrameIssue(before, replyTo)
+  if (conflict) throw new LectureError('conflict', conflict)
   const targets = new Set(replyTo)
   const answered = hands.filter(h => targets.has(h.id))
   const replies = written.filter(s => targets.has(s.id))
@@ -194,6 +204,8 @@ export class LectureStore {
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = this.#last(sessionId) + 1
       const { asked, question } = answered[0] ?? {}
+      const continuation=replyTo.length===1?before.segments.find(s=>s.id===replyTo[0]&&s.more&&!s.dropped):undefined
+      const frame=answered[0]?.cursor??(continuation?.id===before.lecture.cursor?.segmentId&&continuation?before.lecture.cursor:continuation?.frame)
       if (owed && input.missed?.length) await table.put(segmentKey(sessionId, owed.id), { ...owed, missed: [...new Set(input.missed)] })
       const covers = [...new Set([...(input.covers ?? []), ...answered.flatMap(h => h.point ? [h.point] : [])])]
       const segment: Segment = {
@@ -204,6 +216,7 @@ export class LectureStore {
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
         ...(input.last && input.kind === 'lesson' && input.sheet ? { sheet: input.sheet } : {}),
+        ...(frame ? { frame } : {}),
         ...(input.kind === 'answer' ? { replyTo } : {}), ...(answered.length > 1 ? { answeredHands: answered } : {}),
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}), ...(mends ? { mends } : {}),
       }
@@ -268,7 +281,8 @@ export class LectureStore {
       }
       const hands = handsOf(lecture)
       const handCount = (lecture.handCount ?? hands.length) + 1
-      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends, ...(edit ? { edit } : {}) }]
+      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends,
+        ...(lecture.cursor ? { cursor: { ...lecture.cursor } } : {}), ...(edit ? { edit } : {}) }]
       await this.domain.table('lectures').put(sessionId, { ...lecture, handCount, ...projectHands(next) })
       return this.need(sessionId)
     })

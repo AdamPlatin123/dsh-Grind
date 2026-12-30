@@ -5,6 +5,7 @@ import { courseHint, courseSummary } from '../../model/course/guide.js'
 import { leftBy } from '../../model/course/carry.js'
 import type { Settled } from '../../model/course/guide.js'
 import { isAgain, lessonKey, localDay, splitKey } from '../../model/course/types.js'
+import { handFrame } from '../../model/lecture/hand-frame.js'
 import { lastWordOpen, progressOf, waitingHint } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
@@ -66,7 +67,8 @@ export function registerCoursePrompt(
       const id = idOf(assembly)
       const view = id === undefined ? undefined : store.view(id)
       if (id === undefined || !view) return ''
-      const live = openLecture(store, lectures, id)
+      const original = openLecture(store, lectures, id)
+      const live = original && handFrame(original)
       const ahead = aheadOf(store, lectures, id)
       const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points))
       if (view.course.checking) return text

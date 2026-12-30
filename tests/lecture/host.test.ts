@@ -340,7 +340,7 @@ describe('宿主端', () => {
   it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)
-    expect(woken).toEqual(['我想学「总线」。请开始在白板上讲。'])
+    expect(woken).toEqual(['我想学「总线」。请开始讲。'])
     await expect(teach(ANSWER)).rejects.toThrow(/has not started/)
     const [one, two] = LESSON
     const intro = await teach({ kind: 'lesson', title: '开场', steps: [{ say: '先看个大概。' }, { say: '马上开始。' }] })
@@ -474,5 +474,45 @@ describe('宿主端', () => {
     const { view } = (await b.call('/state?sessionId=sess-1')).body
     expect(view.lecture.cursor).toEqual({ segmentId: part, step: 3 })
     expect(view.segments[0]!.steps).toHaveLength(7)
+  })
+})
+
+describe('同一课堂的局部修订',()=>{
+  const whole={kind:'lesson',title:'两次核对',steps:[
+    {say:'这批先放进来 6 个。',do:{type:'write',id:'given',text:'先有 6 个'}},
+    {say:'圈出刚才的 6 个。',do:{type:'mark',target:'missing',snippet:'6 个',style:'circle'}},
+    {say:'还有 3 个，合起来是 9 个。',do:{type:'write',id:'sum',text:'$6 + 3 = 9$'}},
+  ]}
+  const replace={say:'先看原有的 6 个。',do:{type:'mark',target:'given',snippet:'6 个',style:'circle'}}
+  async function rejected(teach:(args:unknown)=>Promise<unknown>) {
+    const receipt=await teach(whole).then(()=>'',e=>String(e))
+    const repair=/repair:"(d\d+:2)"/.exec(receipt)?.[1]
+    expect(repair,receipt).toBeTruthy()
+    return {kind:whole.kind,title:whole.title,repair,steps:[replace]}
+  }
+  it('让老师只重交有问题的一步，原题和后文保持不动，成功后票据失效',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+    expect(await f.teach(fix)).toMatchObject({ok:true,steps:3,repaired:expect.any(String)})
+    expect(f.store.need(start.sessionId).segments[0]?.steps).toEqual([whole.steps[0],replace,whole.steps[2]])
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+  })
+  it('错误结果不能借修订跳过重算，也不能替换到新课里',async()=>{
+    const a=await host(),b=await host()
+    await a.call('/start',start);await b.call('/start',start)
+    const fix=await rejected(a.teach)
+    await expect(b.teach(fix)).rejects.toThrow(/Rejected edit/)
+    await expect(a.teach({...fix,steps:[{say:'这样可以吗？',do:{type:'write',id:'r',text:'$6 + 3 = 7$'}}]})).rejects.toThrow()
+    expect(a.store.need(start.sessionId).segments).toHaveLength(0)
+  })
+  it('收到新问题以后不能把原回答的修订放到新问题上',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    await f.store.setAsked(start.sessionId,undefined,'第一行是什么意思？')
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+    expect(f.store.need(start.sessionId).lecture.raised).toBe(true)
   })
 })

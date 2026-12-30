@@ -56,7 +56,7 @@ const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/seen', 'rules', 'book/types
 CLIENT_MODEL_FILES.push('circuit/plan', 'circuit/solve', 'circuit/lesson', 'circuit/steps')
 CLIENT_MODEL_FILES.push('lecture/visual/analog', 'lecture/visual/bind-quantity')
 CLIENT_MODEL_FILES.push(...readdirSync(join(SRC,'model/lecture/chalk')).filter(f=>f.endsWith('.ts')).map(f=>'lecture/chalk/'+f.slice(0,-3)))
-CLIENT_MODEL_FILES.push('lecture/order', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips')
+CLIENT_MODEL_FILES.push('lecture/order', 'lecture/board-through', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips')
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []

@@ -87,9 +87,11 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   // A long list of alternatives should not drown the tool that fits this step.
   const hand=view?.lecture.raised
   const short=hand
-    ? 'Answer this interruption first. Reuse the visible ids. If the learner changed something, apply just that edit once before describing its effect. Do not recreate the earlier example.'
-    : 'Use one short lesson part. If the problem depends on an object, put that exact object on the board on its first use. Show the actual change with the next action. Stop there if more computation needs the returned readings.'
-  const advice='\n'+short+' Keep new terms out of title and wonder. Withhold predictions. No unrelated examples.'
+    ? 'kind:"answer", replyTo:[pending id], 1–5 steps, no ask or card. Use visible ids. Make the requested edit once. For an attached learner edit just explain the changed copy.'
+    : 'kind:"lesson". '+(!view?.segments.some(s=>!s.dropped&&s.kind==='lesson')?
+      'Include card (word, en, plain for each term) and wonder. Title and wonder in familiar words. No reveal. ':'')+
+    'Start with the exact setup or your own explicit example. In 3–5 steps make one move and show what changed. Use the returned readings before doing more.'
+  const advice='\n'+short+' If this step needs a diagram, put it in this very step.do. A guess keeps the outcome hidden. Never copy syntax-example data.'
   const room=3599-construction.length-advice.length
   if(text.length<=room)return text+construction+advice
   const compact=list(true)

@@ -8,8 +8,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
-import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
-import type { ParameterSchemaSpec, ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { handFrame, handFrameIssue } from '../../model/lecture/hand-frame.js'
+import { resolveEdits } from './board-references.js'
+import { LocalDrafts } from './rejected.js'
+import { teachParameters } from './teach-form.js'
+import type { ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
 
 import { struck } from '../../model/text.js'
@@ -42,7 +45,7 @@ import { measurements, motionless } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import { discardable } from './store.js'
 import type { LectureStore } from './store.js'
-import { toSpec, unwrap } from './tool-spec.js'
+import { unwrap } from './tool-spec.js'
 
 export const TOOL_NAME = 'whiteboard_teach'
 /** 前两次退回重写，第三次开始尽量救。 */
@@ -161,13 +164,14 @@ export function missedIn(before: LectureView, replyTo: readonly string[] | undef
 }
 
 export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | undefined) => boolean, course?: TeachRoute, pictures?: Pictures, efforts?: Pick<AskEfforts, 'settle'>): ToolDefinition {
+  const drafts = new LocalDrafts()
   const failures = new Map<string, number>()
   /** 这一段已经为讲法退过一次的会话。 */
   const nagged = new Set<string>()
   return {
     name: TOOL_NAME,
     description: TOOL_DESCRIPTION,
-    parameters: { ...parameterSchemaSpecToJsonSchema((toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }).properties) },
+    parameters: teachParameters(),
     output: {
       schema: { type: 'object', additionalProperties: true },
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],
@@ -176,10 +180,16 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
     execute: async (raw: unknown, { agent }: ToolRunContext) => {
       if (!agent || !isLinked(agent)) throw new Error('this conversation is not in teaching mode; do not call whiteboard_teach here')
       const sessionId = String(agent.id)
-      const tries = failures.get(sessionId) ?? 0
+      const inCourse = course?.has(sessionId) === true
+      const current = (packet:Record<string,unknown>) => store.need(inCourse
+        ? course.keyOf(sessionId, typeof packet.lesson==='string'?packet.lesson:undefined, packet.kind==='answer'?'answer':'lesson')
+        : sessionId)
+      const sent=raw
+      raw=drafts.read(agent,raw,current)
+      const edited=sent!==raw
+      const tries = edited ? 0 : failures.get(sessionId) ?? 0
       try {
         const damaged = new Map<number,boolean>()
-        const inCourse = course?.has(sessionId) === true
         const session = inCourse ? undefined : store.need(sessionId)
         const topic = session && !session.segments.length && !session.lecture.raised ? session.lecture.topic : undefined
         let args = namedCard(readArgs(raw, tries, damaged, topic))
@@ -206,27 +216,34 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         // 推倒重排时，作废的那几段上的东西不算在板上，编号也能再用
         const gone = args.replan ? new Set(discardable(before).map(({ id }) => id)) : undefined
         const standing = gone ? before.segments.filter(({ id }) => !gone.has(id)) : before.segments
-        const onBoard = elementsOf(standing)
+        const issue = handFrameIssue(before, replyTo)
+        if(issue)throw new Error(issue)
+        const answering = args.kind === 'answer'
+        const frame = answering ? handFrame(before,replyTo) : before
+        const prior = answering ? playedParts(frame, progressOf(frame).current)
+          : standing.filter(s => !s.dropped && s.kind === 'lesson')
+        // Unplayed IDs remain reserved. Their contents cannot supply a target, caption or reading.
+        const reserved = new Set(elementsOf(standing).keys())
+        const onBoard = answering ? elementsOf(prior,true) : elementsOf(standing)
+        const drawn = actionsOf(answering ? prior : standing)
+        if(answering)for(const part of prior)for(const a of actionsOf([part])){
+          if(a.type==='cross'&&!a.snippet)onBoard.delete(a.target)
+          if('guess' in a&&a.guess&&'id' in a&&!Object.hasOwn(part.guesses??{},a.id))onBoard.delete(a.id)
+        }
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const source = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const resolved=resolveEdits(args.steps,onBoard,reserved)
+        const source = { kind: args.kind, steps: resolved.steps, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         // 必须配的图在第一次依赖它的那一句解决。首段、短课、举手、重写都走这里。
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []
-        const prior = args.kind === 'answer' ? playedParts(before, progressOf(before).current)
-          : standing.filter(s => !s.dropped && s.kind === 'lesson')
-        // Validate a live edit against the exact frame being discussed. Prepared revisions later in the
-        // lesson and alternative answers must not change the graph, parameters, or reachability here.
-        if (args.kind === 'answer') for (const [id,item] of elementsOf(prior,true)) {
-          if (item.type==='chalk'||item.type==='schematic') onBoard.set(id,item)
-        }
-        const visual = ensurePictures({ view:before, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
+        const visual = ensurePictures({ view:frame, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
           points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)
         const input = { ...source, steps:visual.steps }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ spelling:!!expansion, deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
+        const talk = !edited && nagged.has(sessionId) ? [] : checkTalk({ spelling:!!expansion, deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = !visual.required && tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',
@@ -293,10 +310,13 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const readings = measurements(steps, onBoard)
         const advice = !calm && [bare, complete ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
         const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
+        drafts.clear(agent)
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
+          ...(resolved.details.length&&complete?{ references:resolved.details }:{}),
+          ...(edited ? { repaired: 'Applied the changed steps to the same draft. Rechecked the entire part.' } : {}),
           ...(direct ? { opening: 'This was the question that opened the lesson. Saved it as lesson, not a reply. Keep its drawing and ids. Include your card in the next lesson part if missing.' } : {}),
           ...(expansion?{spelling:'The learner asked for an expansion only. Gave all the words from your card immediately on a single note. No quiz was asked. Close briefly without adding exercises.'}:{}),
           ...(readings.length ? { readings } : {}),
@@ -309,7 +329,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         })) as Record<string, unknown>
       } catch (error) {
         failures.set(sessionId, tries + 1)
-        throw error
+        throw edited ? error : drafts.remember(agent,raw,current,error)
       }
     },
   } as ToolDefinition

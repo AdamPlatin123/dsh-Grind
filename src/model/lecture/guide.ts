@@ -15,8 +15,8 @@ import type { LiveAction } from './live.js'
 import { num, startOf, step } from './plane.js'
 import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
-import { orderBeats } from './order.js'
-import { stepActions, stepKey } from './types.js'
+import { boardThrough } from './board-through.js'
+import { stepActions } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
 import { needsRedraw, unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
@@ -226,38 +226,8 @@ function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
 }
 
 /** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
-export function playedParts({ lecture, segments }: LectureView, current: Segment | undefined): Segment[] {
-  const limits = new Map<string, number>()
-  let at = lecture.cursor
-  while (at && !limits.has(at.segmentId)) {
-    const { segmentId, step } = at
-    limits.set(segmentId, step)
-    const anchor = segments.find((s) => s.id === segmentId)?.anchor
-    if (!anchor) break
-    const [parent, index] = anchor.split(':')
-    at = { segmentId: parent!, step: Number(index) }
-  }
-  // 回到正文仍要看得到前面纠正过的地方。插话可能嵌在另一段回答里，不能按备课序号猜。
-  const fixed = new Set<string>()
-  if (lecture.cursor && segments.some(s => s.correction && !s.dropped)) {
-    const key = stepKey(lecture.cursor.segmentId, lecture.cursor.step)
-    const beats = orderBeats(segments, new Map(), new Set())
-    const stop = beats.findIndex(beat => beat.key === key)
-    for (const { segment: s } of beats.slice(0, Math.max(0, stop))) {
-      if (s.correction && !limits.has(s.id)) fixed.add(s.id)
-    }
-  }
-  // 先取讲到的正文，再沿回答的锚点从外往里重放。答疑里借来的图，返回正文就自动复原。
-  return segments.flatMap(s => {
-    if (s.dropped) return []
-    if (fixed.has(s.id)) {
-      // 留下划掉的内容、更正里新写的东西和对它的操作，不留下试调正文里那张图的条件。
-      const own = new Set(s.steps.flatMap(stepActions).flatMap(a => 'id' in a ? [a.id] : []))
-      return [{ ...s, steps: s.steps.filter(({ do: a }) => a && (a.type === 'cross' || 'id' in a || ('target' in a && own.has(a.target)))) }]
-    }
-    const last = limits.get(s.id) ?? (s.kind === 'lesson' && current && s.seq < current.seq ? s.steps.length - 1 : -1)
-    return last < 0 ? [] : [{ ...s, steps: s.steps.slice(0, last + 1) }]
-  }).sort((a, b) => a.seq - b.seq)
+export function playedParts({ lecture, segments }: LectureView, _current: Segment | undefined): Segment[] {
+  return boardThrough(segments, lecture.cursor)
 }
 
 function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {

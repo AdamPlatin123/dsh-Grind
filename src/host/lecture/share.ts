@@ -49,7 +49,10 @@ function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map
     // 旧版本把每个 cross 都当作更正。只划掉个人答疑里的东西，不属于可分享的正文。
     const crossed = fix.steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : [])
     if (crossed.length && !crossed.some((target) => taught.has(target))) continue
-    let [host = '', step = '0'] = fix.anchor.split(':')
+    // Attach a correction to the original material, even when the learner
+    // moved the live playhead while waiting for it. Never export a hand.
+    const source=fix.frame&&told.has(fix.frame.segmentId)?fix.frame.segmentId+':'+fix.frame.step:fix.anchor
+    let [host = '', step = '0'] = source.split(':')
     if (!told.has(host) && !fix.steps.flatMap(stepActions).some(action => 'target' in action && taught.has(action.target))) continue
     // 在听另一份回应时提出来的，顺着找回原来那段课
     for (let hop = 0; byId.get(host)?.kind === 'answer' && hop <= segments.length; hop += 1) [host = '', step = '0'] = (byId.get(host)?.anchor ?? '').split(':')
