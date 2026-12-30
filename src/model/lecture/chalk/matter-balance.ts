@@ -130,6 +130,9 @@ export function equationStudy(b:Balance,zh:boolean):Study {
   const facts=[b.expression,...(sel?[sel]:b.at===0?[]:b.rows).map(r=>rowText(r,zh)),caption]
   const f=b.prompt
   const name=f&&(f.side==='left'?(zh?'左边的 ':'Left '):(zh?'右边的 ':'Right '))+f.formula.text
-  const prediction=f&&Array.isArray(b.ratio)?{label:zh?'最简整数比里，'+name+' 前面写几？':'In the smallest integer ratio, what coefficient goes before '+name+'?',value:b.ratio[b.missingIndex]!}:undefined
+  const prediction=f&&Array.isArray(b.ratio)?{
+    label:zh?name+' 的系数':'Coefficient of '+name,
+    reason:zh?'按反应式里的顺序，最小正整数比是 '+b.ratio.join('∶')+'。':'In equation order, the smallest whole-number ratio is '+b.ratio.join('∶')+'.',
+    prompt:zh?'最简整数比里，'+name+' 前面写几？':'In the smallest integer ratio, what coefficient goes before '+name+'?',value:b.ratio[b.missingIndex]!}:undefined
   return {end:b.end,caption,facts,prediction}
 }

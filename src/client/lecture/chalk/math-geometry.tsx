@@ -100,12 +100,12 @@ function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],ite
   return null
 }
 const precise=(point:XY)=>'('+n(point[0],4)+', '+n(point[1],4)+')'
-export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}){
+export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undefined;p:ChalkViewProps;w:number}){
   const {zh,hidden,edit}=p
   const [selected,setSelected]=useState<string>()
   const items=hidden?state.geo.filter(item=>free(item.part)||item.part.kind==='polygon'||item.part.kind==='segment'):state.geo
   if(!items.length)return null
-  const g=frame(items,w)
+  const g=frame(items.concat(peer?.geo??[]),w)
   const step=sliderStep(Math.max(g.right-g.left,g.top-g.bottom))
   const matrix=items.find(item=>item.part.kind==='matrix')
   const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[]

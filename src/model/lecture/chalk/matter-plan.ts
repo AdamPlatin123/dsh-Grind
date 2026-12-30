@@ -85,7 +85,7 @@ function equationPlan(q:Inquiry):Proposal {
   const b=balance(p)
   const check=verifyOnly.test(q.text)
   const purpose=zh?'先原样写下两边，没写系数按 1 算。改前面的系数才会把整份物质一起放大。':'Start with the given formulas. An omitted coefficient is 1, and a coefficient multiplies the whole formula.'
-  if(!check&&b.prompt)p.guess=equationStudy(b,zh).prediction?.label
+  if(!check&&b.prompt)p.guess=equationStudy(b,zh).prediction?.prompt
   const steps:Draft[]=[{do:p,say:intro(q,p)+purpose}]
   if(!check&&!b.balanced) {
     const teaching=countSteps(p,b,zh)
@@ -109,7 +109,7 @@ function structurePlan(q:Inquiry):Proposal {
   const focus=m.atoms.find(a=>a.symbol==='O')??m.atoms.toSorted((a,b)=>b.bonded-a.bonded)[0]!
   const start=r.isomers?(zh?'这两组原子都是 C₂H₆O。先沿着两边的线看看氧原子分别和谁相连。':'Both groups have formula C₂H₆O. Trace the bonds around each oxygen.')
     :(zh?'先看哪两个原子连在一起。1 条线代表 1 对共用电子，图上角度只为了排得清楚。':'Follow each connection. One line is one shared pair, not a measured bond angle.')
-  if(!r.isomers&&m.bonds.length)p.guess=moleculeStudy(m,zh).prediction?.label
+  if(!r.isomers&&m.bonds.length)p.guess=moleculeStudy(m,zh).prediction?.prompt
   const steps:Draft[]=[{do:p,say:intro(q,p)+start}]
   if(r.isomers) {
     const os=m.atoms.filter(a=>a.symbol==='O')
@@ -131,7 +131,7 @@ function energyPlan(q:Inquiry):Proposal {
   const setup=b.tracked?(zh?'只记 ATP 这一笔，消耗记负，产生记正。这里只列核算项。':'Track ATP only. Spending is negative and production is positive. This is a partial ledger.')
     :b.basis==='biochemical'&&b.rows.some(row=>row.to.includes('G6P'))?(zh?'这里用生化标准态的 ΔG°′。Pᵢ 是无机磷酸，G6P 是葡萄糖-6-磷酸。':'Use biochemical standard changes. Pᵢ is inorganic phosphate and G6P is glucose 6-phosphate.')
     :(zh?'用同一基准，把第一步起点记为 0。一段的终点接下一段，表示变化量相加。':'Use a common basis. Stack each change on the previous one, starting at zero.')
-  if(b.rows.length>1)p.guess=budgetStudy(b,zh).prediction?.label
+  if(b.rows.length>1)p.guess=budgetStudy(b,zh).prediction?.prompt
   const steps:Draft[]=[{do:p,say:intro(q,p)+setup}]
   for(const [i,row] of b.rows.slice(0,3).entries()) {
     const say=zh?'第 '+(i+1)+' 步变化 '+signed(row.delta)+u+'，从 '+signed(row.before)+' 走到 '+signed(row.after)+'。'

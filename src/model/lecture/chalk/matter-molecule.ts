@@ -99,7 +99,10 @@ export function moleculeStudy(m:Molecule,zh:boolean):Study {
     :all|| (zh?'显式原子的价电子共 '+m.total+' 个，成键用 '+m.shared+' 个，非键电子剩 '+(m.total-m.shared)+' 个。':'Of '+m.total+' valence electrons, '+m.shared+' are shared and '+(m.total-m.shared)+' are nonbonding.')
   const caption=m.at===0?(zh?'一条线代表 1 对共用电子。这里只画连接关系，不表示实际键角。':'Each line stands for one shared electron pair. This drawing shows connectivity, not bond angles.')
     :m.selected?atomFacts(m.selected,zh):m.missing.length?(zh?'这张图里还有原子不满足 2/8 电子规则。只核对画出的原子，不会自动补氢。':'Some atoms do not meet the duet/octet rule. Only explicit atoms count.'):msg
-  const prediction=m.bonds.length?{label:zh?'这些键一共用了几个电子？':'How many electrons are shared in these bonds?',value:m.shared}:undefined
+  const prediction=m.bonds.length?{
+    label:zh?'共用电子数':'Shared electrons',
+    reason:zh?m.shared/2+' 对共用电子，每对有 2 个。':m.shared/2+' shared pair(s), 2 electrons per pair.',
+    prompt:zh?'这些键一共用了几个电子？':'How many electrons are shared in these bonds?',value:m.shared}:undefined
   return {end:m.end,facts:[formula,...m.at===0?[]:[msg,...(comparison?[all]:[])],...facts,caption],caption,prediction}
 }
 

@@ -1,3 +1,6 @@
+import { View as flow } from './flow.js'
+import { View as linkage } from './linkage.js'
+import { View as quantum } from './quantum.js'
 import { View as matter } from './matter.js'
 import { View as signal } from './signal.js'
 import { View as solid } from './solid.js'
@@ -10,6 +13,9 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  flow,
+  linkage,
+  quantum,
   matter,
   signal,
   solid,

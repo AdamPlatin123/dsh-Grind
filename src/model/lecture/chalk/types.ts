@@ -15,7 +15,7 @@ export interface Revise {
   vars?:Knob[]|undefined; focus?:string[]|undefined; at?:number|undefined
   title?:string|undefined; compare?:boolean|undefined
 }
-export interface Reading {label:string; value:number; unit?:string|undefined; choices?:string[]|undefined}
+export interface Reading {label:string; prompt?:string|undefined; reason?:string|undefined; value:number; unit?:string|undefined; choices?:string[]|undefined}
 export interface Study {
   /** Visible for the assistant and circle questions. Derived solely from the current state. */
   facts:string[]
@@ -51,6 +51,8 @@ export interface Engine {
 }
 export interface ChalkViewProps {
   scene:Chalk
+  /** Same-time partner for matching scales. Absent during a prediction. */
+  peer?:Chalk|undefined
   zh:boolean
   narrow:boolean
   /** Editable only after '自己试试'. */

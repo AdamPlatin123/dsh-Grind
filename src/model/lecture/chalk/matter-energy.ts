@@ -102,8 +102,9 @@ export function budgetStudy(b:Energy,zh:boolean):Study {
     :row?(zh?'这步 '+signed(row.delta)+'，累计 '+signed(b.current)+suffix+'。':'This step '+signed(row.delta)+', running total '+signed(b.current)+suffix+'.')
       :b.tracked?(zh?'抵消两边相同的项，'+b.symbol+' 净变化为 '+signed(b.total)+'。':'Cancel matching terms. Net '+b.symbol+' change is '+signed(b.total)+'.')
       :(zh?'总 '+b.symbol+' 为 '+signed(b.total)+' kJ/mol。相加不证明真实偶联，也不说明反应快慢。':'Total '+b.symbol+' is '+signed(b.total)+' kJ/mol. A sum does not establish coupling or rate.')
-  const label=b.tracked?(zh?b.symbol+' 的净变化是多少？':'Net change in '+b.symbol+'?'):(zh?'同一基准下，总 '+b.symbol+' 是多少？':'What is the total '+b.symbol+' on this basis?')
+  const label=b.tracked?(zh?b.symbol+' 的净变化':'Net '+b.symbol):(zh?'总 '+b.symbol:'Total '+b.symbol)
+  const prompt=b.tracked?(zh?b.symbol+' 的净变化是多少？':'Net change in '+b.symbol+'?'):(zh?'同一基准下，总 '+b.symbol+' 是多少？':'What is the total '+b.symbol+' on this basis?')
   const facts=b.visible.map(r=>sumText(r.left)+' → '+sumText(r.right)+' · '+(b.tracked?'':b.symbol+' ')+signed(r.delta)+suffix)
   if(b.at===b.end)facts.push(b.net.text)
-  return {end:b.end,caption,facts:[...facts,caption],prediction:{label,unit:b.unit,value:b.total}}
+  return {end:b.end,caption,facts:[...facts,caption],prediction:{label,prompt,unit:b.unit,value:b.total}}
 }

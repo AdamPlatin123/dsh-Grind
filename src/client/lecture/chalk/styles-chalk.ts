@@ -50,7 +50,12 @@ body[data-ds-dark-theme] .dt2-chalk{--chalk-hot:#ff9c66;--chalk-green:#52d5b6}
 .dt2-chalk-inline input{flex:1;min-width:7em;border:1px solid var(--dt2-line);background:var(--dt2-raised);border-radius:8px;padding:8px 10px}
 .dt2-chalk-inline .dt2-chalk-op{color:var(--chalk-blue)}
 .dt2-chalk-inline small{width:100%;font-size:12px;color:var(--chalk-sub)}
+.dt2-chalk-toggle{display:none}
 @container chalk (max-width: 610px){
+ .dt2-chalk-toggle{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+ .dt2-chalk-toggle span{margin-left:auto;color:var(--chalk-ink);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+ .dt2-chalk-trace[data-selected] .dt2-chalk-compare,
+ .dt2-chalk-trace[data-selected=before]>div+div,.dt2-chalk-trace[data-selected=now]>div:first-child{display:none}
  .dt2-chalk-trace{grid-template-columns:1fr;gap:9px}
  .dt2-chalk .dt2-chalk-op{min-height:39px}
  .dt2-chalk-heading>strong{font-size:14px}

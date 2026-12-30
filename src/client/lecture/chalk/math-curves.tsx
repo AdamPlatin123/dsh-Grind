@@ -21,8 +21,9 @@ function path(f:Curve,g:Grid){
   }
   return s
 }
-function frame(state:MathState,w:number,hidden:boolean){
-  const {plots,marks}=state
+function frame(state:MathState,w:number,hidden:boolean,peer?:MathState){
+  const plots=state.plots.concat(peer?.plots??[])
+  const marks=state.marks.concat(peer?.marks??[])
   let left=Math.min(...plots.map(f=>f.lo)),right=Math.max(...plots.map(f=>f.hi))
   let ys:number[]=[]
   for(const f of plots){
@@ -93,10 +94,10 @@ function label(m:Operation,zh:boolean){
   return m.x===undefined?m.note:<MathInk body={name+'('+texNum(m.x)+')\\approx '+texNum(m.y!)}/>
 }
 
-export function Curves({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}){
+export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefined;p:ChalkViewProps;w:number}){
   const {zh,edit,hidden}=p,plots=state.plots,marks=state.marks
   const prefix='dt2-math'+useId().replace(/[^a-z0-9]/ig,'')
-  const g=frame(state,w,hidden),{X,Y}=g
+  const g=frame(state,w,hidden,peer),{X,Y}=g
   const tags:Tag[]=[],points:ReactNode[]=[],body:ReactNode[]=[]
   const hideCurves=hidden&&marks.some(m=>m.part.kind==='cross')
   const hideMeasure=hidden&&marks.some(m=>m.part.kind==='probe')

@@ -14,10 +14,16 @@ function update(d:Series,p:ChalkViewProps,i:number,x:number,y?:number){
   if(xs)xs[i]=x
   p.edit?.({set:[{id:d.part.id,values,...(xs?{x:xs}:{})}]})
 }
+function scales(p:ChalkViewProps,d:Series,key:'values'|'x',padding:number){
+  const other=p.hidden?undefined:p.peer?.parts.find(o=>o.id===d.part.id&&o.kind===d.part.kind&&o.unit===d.part.unit)
+  const xs=other?.[key]
+  const both=[...(d[key]??[]),...(Array.isArray(xs)?xs.filter((x):x is number=>typeof x==='number'):[])]
+  return span(Math.min(...both),Math.max(...both),padding)
+}
 function DotPlot({data:d,p,w,index,select}:Props){
   const {values,stats,part}=d
   const {zh,hidden,guess,edit,predict}=p
-  const [min,max]=span(Math.min(...values),Math.max(...values),.16)
+  const [min,max]=scales(p,d,'values',.16)
   const padding=24,l=padding,r=w-padding,scale=(r-l)/(max-min)
   const X=(v:number)=>l+(v-min)*scale,value=(x:number)=>min+(x-l)/scale
   const step=sliderStep(max-min)
@@ -88,8 +94,8 @@ function DotPlot({data:d,p,w,index,select}:Props){
 function Scatter({data:d,p,w,index,select}:Props){
   const {x:xs,values}=d
   if(!xs)return null
-  const [left,right]=span(Math.min(...xs),Math.max(...xs),.15)
-  const [bottom,top]=span(Math.min(...values),Math.max(...values),.15)
+  const [left,right]=scales(p,d,'x',.15)
+  const [bottom,top]=scales(p,d,'values',.15)
   const g=grid(w,w<400?265:308,{left,right,bottom,top})
   const{X,Y}=g
   const {zh,hidden,edit}=p

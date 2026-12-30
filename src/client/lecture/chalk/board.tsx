@@ -14,6 +14,15 @@ import { renderers } from './registry.js'
 
 type Drawing = Extract<Item,{kind:'chalk'}>
 type Good = Extract<Snapshot,{ok:true}>
+function difference(left:Good,right:Good) {
+  const a=left.study.prediction,b=right.study.prediction
+  if(!a||!b||a.label!==b.label||a.unit!==b.unit||a.value===b.value||a.choices||b.choices||
+    a.label.length>22||/[?？]$/.test(a.label))return
+  for(const digits of [5,8,12]){
+    const values=[a.value,b.value].map(v=>String(Number(v.toPrecision(digits))))
+    if(values[0]!==values[1])return [a.label,values[0],'→',values[1],a.unit].filter(Boolean).join(' ')
+  }
+}
 interface Props {
   item:Drawing; width:number; player:LecturePlayer; frozen:boolean; turn:Turn
 }
@@ -87,6 +96,24 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const editing=!!trial&&!hidden&&phase!=='playing'
   const [rewriting,open]=useState(false)
   const scrubbing=useRef(false)
+  const paper=useRef<HTMLDivElement>(null)
+  const [past,showPast]=useState(false)
+  const [jump,recenter]=useState(0)
+  const returnToPicture=()=>{showPast(false);recenter(n=>n+1)}
+  // The phone keyboard and an expanded comparison both change the scroll anchor.
+  // Reframe only on deliberate actions. A slider drag must never move the page.
+  useLayoutEffect(()=>{
+    if(!jump)return
+    const card=paper.current,board=card?.closest<HTMLElement>('[data-dt2-wb-board]')
+    if(!card||!board)return
+    const move=()=>{
+      const y=card.getBoundingClientRect().top-board.getBoundingClientRect().top
+      if(y<0||y>72)board.scrollTop+=y-10
+    }
+    move()
+    const handle=requestAnimationFrame(move)
+    return ()=>cancelAnimationFrame(handle)
+  },[jump])
   useLayoutEffect(()=>{
     if(trial&&phase==='playing'){
       save([]);report('');open(false);side(item.moves.at(-1)?.action.compare===true)
@@ -113,7 +140,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     const result=whatIf(scene,text,zh)
     if(!result.ok){report(result.why);return}
     scrubbing.current=false
-    report('');save(items=>[...items.slice(-64),result.state]);open(false)
+    report('');save(items=>[...items.slice(-64),result.state]);open(false);returnToPicture()
   }
   const activeEnd=study.end??0
   const at=scene.at??activeEnd
@@ -124,19 +151,21 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const selected=scene.focus??[]
   const pick=(id:string)=>change({focus:selected.length===1&&selected[0]===id?[]:[id]})
   const proposed=hidden?mark:editing||item.moves.length?undefined:turn.guess?.[0]
-  const reset=()=>{save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
+  const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
   const ask=turn.onAsk&&editable?changes(base,scene,zh):''
   const caption=hidden?undefined:study.caption
-  const panel=<Picture scene={resolved} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
-    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>
   const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
+  const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
+  const second=zh?'现在':'Now'
+  const panel=<Picture scene={resolved} peer={other?.resolved} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
+    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>
   const title=hidden?undefined:scene.title
-  return <div className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
+  return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={hidden?'guess':editing?'explore':'lesson'}>
     {(title||!frozen&&!hidden||scene.example)&&<div className="dt2-chalk-heading">
       <strong>{scene.example&&<span className="dt2-chalk-example">{zh?'例':'Example'}</span>}{title}</strong>
       {!frozen&&!hidden&&<button type="button" className="dt2-chalk-op dt2-chalk-mode" data-chalk-explore
-        onClick={()=>{if(editing)reset();else {player.pause();save([visible]);side(false)}}}>
+        onClick={()=>{if(editing)reset();else {player.pause();save([visible]);side(false);returnToPicture()}}}>
         {editing?(zh?'↶ 回到板书':'↶ Restore'):(zh?'自己试试':'Try it')}</button>}
     </div>}
     {hidden&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
@@ -145,11 +174,16 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
     </TurnBar>}
     {editable&&activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
-    {other?<div className="dt2-chalk-trace"><div>
-      <div className="dt2-chalk-compare">{editing?(zh?'原题':'Original'):(zh?'刚才':'Before')}</div>
-      <Picture scene={other.resolved} zh={zh} narrow={narrow} hidden={false}/>
+    {other&&editable&&<div className="dt2-chalk-toggle">
+      <button type="button" aria-pressed={past} className="dt2-chalk-op" onClick={()=>showPast(true)}>{first}</button>
+      <button type="button" aria-pressed={!past} className="dt2-chalk-op" onClick={()=>showPast(false)}>{second}</button>
+      <span>{difference(other,model)}</span>
+    </div>}
+    {other?<div className="dt2-chalk-trace" data-selected={editable?past?'before':'now':undefined}><div>
+      <div className="dt2-chalk-compare">{first}</div>
+      <Picture scene={other.resolved} peer={resolved} zh={zh} narrow={narrow} hidden={false}/>
       {other.study.caption&&<p className="dt2-chalk-caption">{other.study.caption}</p>}
-    </div><div><div className="dt2-chalk-compare">{zh?'现在':'Now'}</div>
+    </div><div><div className="dt2-chalk-compare">{second}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
     {!hidden&&!editing&&item.beat>=0&&!item.moves.length&&turn.guess&&frame===to&&
@@ -161,8 +195,8 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       {issue&&<p role="status" className="dt2-chalk-issue">{issue}</p>}
       <div className="dt2-chalk-tools">
         <button type="button" className="dt2-chalk-op dt2-chalk-reset" onClick={reset}>{zh?'回到板书':'Restore'}</button>
-        <button type="button" className="dt2-chalk-op" disabled={edits.length<2} onClick={()=>{scrubbing.current=false;save(edits.slice(0,-1));report('')}}>{zh?'撤回':'Undo'}</button>
-        <button type="button" className="dt2-chalk-op" aria-pressed={paired} onClick={()=>side(!compare)}>{zh?'对比':'Compare'}</button>
+        <button type="button" className="dt2-chalk-op" disabled={edits.length<2} onClick={()=>{scrubbing.current=false;save(edits.slice(0,-1));report('');returnToPicture()}}>{zh?'撤回':'Undo'}</button>
+        <button type="button" className="dt2-chalk-op" aria-pressed={paired} onClick={()=>{side(!compare);returnToPicture()}}>{zh?'对比':'Compare'}</button>
         <button type="button" className="dt2-chalk-op" aria-expanded={rewriting} data-chalk-rewrite
           onClick={()=>{open(!rewriting);report('')}}>{zh?'用一句话改':'Edit in words'}</button>
         {ask&&<button type="button" className="dt2-chalk-op" onClick={()=>turn.onAsk?.(ask)}>{zh?'按改后条件问':'Ask about my change'}</button>}

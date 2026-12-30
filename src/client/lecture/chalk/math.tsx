@@ -24,13 +24,16 @@ export function View(props:ChalkViewProps){
   },[])
   const w=Math.max(215,Math.min(720,width??(props.narrow?310:570)))
   const p=props.hidden?{...props,edit:undefined}:props
-  let state
-  try{state=mathState(p.scene,p.zh)}catch{
+  let state,peer
+  try{
+    state=mathState(p.scene,p.zh)
+    if(!p.hidden&&p.peer?.domain==='math')peer=mathState(p.peer,p.zh)
+  }catch{
     return <p style={{color:sub}}>{p.zh?'这组条件下有对象无法确定，换一个值或回到板书。':'An object is undefined. Change a value or return to the lesson.'}</p>
   }
   return <div ref={ref} style={{maxWidth:720,width:'100%',minWidth:0,marginInline:'auto',color:ink,fontSize:14,lineHeight:1.45,fontVariantNumeric:'tabular-nums'}}>
-    {!!state.plots.length&&<Curves p={p} state={state} w={w}/>}
-    {!!state.geo.length&&<Geometry p={p} state={state} w={w}/>}
+    {!!state.plots.length&&<Curves p={p} state={state} peer={peer} w={w}/>}
+    {!!state.geo.length&&<Geometry p={p} state={state} peer={peer} w={w}/>}
     {state.data.map(series=><Data key={series.part.id} p={p} data={series} w={w}/>)}
   </div>
 }
