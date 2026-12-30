@@ -1,4 +1,4 @@
-/** Windows SAPI 5 声音（含 NaturalVoiceSAPIAdapter）：枚举解析、宿主路由、缓存与真机合成。 */
+/** Windows SAPI 5 声音（任意 SAPI 引擎）：枚举解析、宿主路由、缓存与真机合成。 */
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,15 +16,16 @@ function wav(samples = 160): Buffer {
   return buf
 }
 
-const adapterVoice = { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', culture: 'zh-CN', gender: 'Female', age: 'Adult', source: 'adapter' as const }
+const sapiVoice = { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', culture: 'zh-CN', gender: 'Female', age: 'Adult' }
+const otherVoice = { name: 'Microsoft Huihui Desktop', culture: 'zh-CN', gender: 'Female', age: 'Adult' }
 
 describe('SAPI 声音列表解析', () => {
-  it('接受数组或单个对象，保留 adapter 标记，去重并跳过坏行', () => {
+  it('接受数组或单个对象，保留任意 SAPI 引擎的声音，去重并跳过坏行', () => {
     expect(parseSapiVoiceList('')).toEqual([])
     expect(parseSapiVoiceList('not json')).toEqual([])
-    expect(parseSapiVoiceList(JSON.stringify(adapterVoice))).toEqual([adapterVoice])
-    const rows = [adapterVoice, { ...adapterVoice, name: '  ' }, { name: 'Missing culture' }, { ...adapterVoice, name: 'Microsoft Huihui Desktop', source: 'system' }, adapterVoice]
-    expect(parseSapiVoiceList(JSON.stringify(rows))).toEqual([adapterVoice, { ...adapterVoice, name: 'Microsoft Huihui Desktop', source: 'system' }])
+    expect(parseSapiVoiceList(JSON.stringify(sapiVoice))).toEqual([sapiVoice])
+    const rows = [sapiVoice, { ...sapiVoice, name: '  ' }, { name: 'Missing culture' }, otherVoice, sapiVoice]
+    expect(parseSapiVoiceList(JSON.stringify(rows))).toEqual([sapiVoice, otherVoice])
   })
 })
 
@@ -43,13 +44,13 @@ describe('SAPI HTTP 路由与合成', () => {
     return res
   }
 
-  it('列出宿主发现的声音；没有商店或读取失败时不报错，返回空列表', async () => {
+  it('列出宿主发现的所有 SAPI 声音；读取失败时不报错，返回空列表', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dt2-sapi-list-'))
     const speech = new Speech({ ready: async () => false, key: async () => undefined }, async () => { throw new Error('unused') }, dir, 0)
-    const handler = createVoiceHandler(speech, { sapiVoices: async () => [adapterVoice] })
+    const handler = createVoiceHandler(speech, { sapiVoices: async () => [sapiVoice, otherVoice] })
     const listed = await invoke(handler, 'GET', '/sapi/voices')
     expect(listed.statusCode).toBe(200)
-    expect(JSON.parse(String(listed.body))).toEqual({ ok: true, voices: [adapterVoice] })
+    expect(JSON.parse(String(listed.body))).toEqual({ ok: true, voices: [sapiVoice, otherVoice] })
     const empty = createVoiceHandler(speech, { sapiVoices: async () => { throw new Error('no powershell') } })
     const failed = await invoke(empty, 'GET', '/sapi/voices')
     expect(failed.statusCode).toBe(200)
@@ -61,7 +62,7 @@ describe('SAPI HTTP 路由与合成', () => {
     const speak = vi.fn(async () => wav())
     const speech = new Speech({ ready: async () => false, key: async () => undefined }, async () => { throw new Error('unused') }, dir, 0, { sapi: { speak } })
     const handler = createVoiceHandler(speech)
-    const voice = `sapi:${adapterVoice.name}`
+    const voice = `sapi:${sapiVoice.name}`
 
     const invalid = await invoke(handler, 'POST', '/speak', { text: '你好', voice: 'sapi:   ' })
     expect(invalid.statusCode).toBe(400)
@@ -72,7 +73,7 @@ describe('SAPI HTTP 路由与合成', () => {
     expect(second.statusCode).toBe(200)
     expect(first.headers['content-type']).toBe('audio/wav')
     expect(speak).toHaveBeenCalledTimes(1)
-    expect(speak).toHaveBeenCalledWith('你好', adapterVoice.name)
+    expect(speak).toHaveBeenCalledWith('你好', sapiVoice.name)
     expect((first.body as Buffer).readUInt32LE(4)).toBe((first.body as Buffer).length - 8)
 
     const brokenDir = await mkdtemp(join(tmpdir(), 'dt2-sapi-broken-'))
@@ -84,17 +85,22 @@ describe('SAPI HTTP 路由与合成', () => {
 })
 
 describe('Windows SAPI 真机', () => {
-  it('System.Speech 能枚举声音并合成可播放的 WAV（无适配器时用系统声音验证链路）', async () => {
+  it('System.Speech 能枚举所有 SAPI 声音，并合成可播放的 WAV', async () => {
     if (process.platform !== 'win32') return
     const voices = await listSapiVoices()
     if (voices.length === 0) return
-    const voice = voices.find((v) => v.source === 'adapter' && /^zh/i.test(v.culture)) ?? voices.find((v) => v.source === 'adapter') ?? voices[0]!
+    const voice = voices.find((v) => /^zh/i.test(v.culture)) ?? voices[0]!
     expect(voice.name.length).toBeGreaterThan(0)
     const audio = await sapiSpeak('你好，这是一次语音测试。', voice.name)
     expect(audio.toString('latin1', 0, 4)).toBe('RIFF')
     expect(audio.toString('latin1', 8, 12)).toBe('WAVE')
     expect(audio.length).toBeGreaterThan(2000)
     expect(audio.readUInt32LE(24)).toBeGreaterThan(0)
+    const other = voices.find((v) => v.name !== voice.name && (/Desktop/i.test(v.name) || !/Online/i.test(v.name))) ?? voices.find((v) => v.name !== voice.name)
+    if (other) {
+      const second = await sapiSpeak('Hello from another SAPI voice.', other.name)
+      expect(second.toString('latin1', 0, 4)).toBe('RIFF')
+    }
     const dir = await mkdtemp(join(tmpdir(), 'dt2-sapi-live-'))
     const speech = new Speech({ ready: async () => false, key: async () => undefined }, async () => { throw new Error('unused') }, dir, 0)
     const clip = await speech.speakChoice('你好，这是一次语音测试。', `sapi:${voice.name}`)

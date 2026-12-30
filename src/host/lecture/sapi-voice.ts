@@ -1,6 +1,7 @@
 /**
- * Windows SAPI 5 声音（含 NaturalVoiceSAPIAdapter）：枚举和合成都走 System.Speech。
- * 浏览器 speechSynthesis 看不到只在 SAPI TokenEnums 注册的适配器声音，所以由宿主补齐。
+ * Windows SAPI 5 声音：枚举和合成都走 System.Speech，支持任何 SAPI 5 语音引擎
+ * （如 NaturalVoiceSAPIAdapter、第三方 SAPI 引擎和系统自带 SAPI 声音）。
+ * 浏览器 speechSynthesis 看不到只注册在 SAPI 里的声音，所以由宿主补齐。
  */
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -12,8 +13,6 @@ export interface SapiVoice {
   readonly culture: string
   readonly gender: string
   readonly age: string
-  /** `system` 是普通 SAPI 自带语音（浏览器也能看到）；`adapter` 是只在 SAPI 枚举器里出现的语音（如 NaturalVoiceSAPIAdapter）。 */
-  readonly source: 'system' | 'adapter'
 }
 
 export type SapiProblem = 'failed' | 'not-configured'
@@ -25,7 +24,7 @@ export class SapiVoiceError extends Error {
   }
 }
 
-const LIST_SCRIPT = "$ErrorActionPreference = 'Stop'\n[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)\nAdd-Type -AssemblyName System.Speech\n$known = @{}\nforeach ($root in @('HKLM:\\SOFTWARE\\Microsoft\\Speech\\Voices\\Tokens','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Speech\\Voices\\Tokens')) {\n  Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {\n    $name = (Get-ItemProperty (Join-Path $_.PSPath 'Attributes') -Name Name -ErrorAction SilentlyContinue).Name\n    if ($name) { $known[$name] = $true }\n  }\n}\n$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $items = @($synth.GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object {\n    $v = $_.VoiceInfo\n    $source = if ($known.ContainsKey($v.Name)) { 'system' } else { 'adapter' }\n    [ordered]@{ name = $v.Name; culture = $v.Culture.Name; gender = [string]$v.Gender; age = [string]$v.Age; source = $source }\n  })\n  if ($items.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $items -Compress -Depth 4 }\n} finally { $synth.Dispose() }"
+const LIST_SCRIPT = "$ErrorActionPreference = 'Stop'\n[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)\nAdd-Type -AssemblyName System.Speech\n$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $items = @($synth.GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object {\n    $v = $_.VoiceInfo\n    [ordered]@{ name = $v.Name; culture = $v.Culture.Name; gender = [string]$v.Gender; age = [string]$v.Age }\n  })\n  if ($items.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $items -Compress -Depth 4 }\n} finally { $synth.Dispose() }"
 
 const SPEAK_SCRIPT = "$ErrorActionPreference = 'Stop'\nAdd-Type -AssemblyName System.Speech\n$enc = [System.Text.Encoding]::UTF8\n$text = $enc.GetString([Convert]::FromBase64String($env:DTUTOR_SAPI_TEXT))\n$voice = $enc.GetString([Convert]::FromBase64String($env:DTUTOR_SAPI_VOICE))\n$out = $env:DTUTOR_SAPI_OUT\n$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $synth.SelectVoice($voice)\n  $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(24000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)\n  $synth.SetOutputToWaveFile($out, $fmt)\n  $synth.Speak($text)\n} finally { $synth.Dispose() }"
 
@@ -71,7 +70,6 @@ export function parseSapiVoiceList(stdout: string): SapiVoice[] {
       name, culture,
       gender: typeof item.gender === 'string' ? item.gender : '',
       age: typeof item.age === 'string' ? item.age : '',
-      source: item.source === 'system' ? 'system' : 'adapter',
     })
   }
   return out

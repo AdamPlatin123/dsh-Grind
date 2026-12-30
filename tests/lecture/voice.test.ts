@@ -14,15 +14,19 @@ const log = () => { const events: string[] = []; return { events, options: { rat
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('系统语音', () => {
-  it('SAPI 适配器声音：只取 adapter 的、按语言筛并去重', async () => {
+  it('SAPI 声音：任意 SAPI 引擎都接收、按语言筛并去重', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, voices: [
       { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
       { name: 'Microsoft Huihui Desktop', culture: 'zh-CN', source: 'system' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
       { name: 'Microsoft Zira Online', culture: 'en-US', source: 'adapter' },
       { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
-      { name: 'Missing source', culture: 'zh-CN' },
     ] }))))
-    expect(await listSapiVoices('zh')).toEqual([{ name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN' }])
+    expect(await listSapiVoices('zh')).toEqual([
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN' },
+      { name: 'Microsoft Huihui Desktop', culture: 'zh-CN' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
+    ])
     expect(await listSapiVoices('en')).toEqual([{ name: 'Microsoft Zira Online', culture: 'en-US' }])
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 500 })))
     expect(await listSapiVoices('zh')).toEqual([])
