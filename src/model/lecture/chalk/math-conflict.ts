@@ -1,5 +1,6 @@
 import type { Chalk, Inquiry } from './types.js'
 import { curvesFor } from './math-curves.js'
+import { geometryFor, type XY } from './math-geometry.js'
 import { formula } from './math-expression.js'
 import type { Formula } from './math-expression.js'
 import { gapOf } from './math-regions.js'
@@ -19,6 +20,33 @@ function incompatible(f:Formula,g:Formula,lo:number,hi:number){
     if(Number.isFinite(a)&&Number.isFinite(b)&&!same(a,b))disagreements++
   }
   return disagreements>=2
+}
+/** A distance problem can give an unnamed point. Match the actual coordinates
+ * and supporting line, not the tutor's arbitrary anchor names or labels. */
+function distanceConflict(s:string,p:{x:number;y:number},actual:Chalk,zh:boolean){
+  if(!/垂足|垂距|距离|distance|perpendicular/i.test(s)||!/(?:直线|\bline\b).{0,24}\by\s*=/i.test(s))return
+  if(!actual.parts.some(o=>o.kind==='line'||o.kind==='foot')||actual.parts.some(o=>o.kind==='sweep'||o.kind==='curve'))return
+  const given=equations(s)
+  if(given.length!==1)return
+  const poly=formula(given[0]!.fn).poly
+  if(!poly||poly[2]!==0)return
+  const onLine=([x,y]:XY)=>Math.abs(poly[1]*x+poly[0]-y)<=1e-11*Math.max(1,Math.abs(y),Math.abs(poly[0]),Math.abs(poly[1]*x))
+  const atPoint=([x,y]:XY)=>same(x,p.x)&&same(y,p.y)
+  const geo=geometryFor(actual,zh)
+  const feet=geo.filter(o=>o.part.kind==='foot'),lines=geo.filter(o=>o.part.kind==='line')
+  const wrongPoint=zh?'作垂线的点与题目给的坐标不同。':'Use the given point for the perpendicular.'
+  const wrongLine=zh?'直线上的两个点都要满足题给的方程。':'Both anchors must lie on the given line.'
+  if(feet.length===1){
+    const [a,b,source]=feet[0]!.via!
+    if(!atPoint(source!))return wrongPoint
+    if(!onLine(a!)||!onLine(b!))return wrongLine
+  }
+  if(lines.length!==1)return
+  const base=lines[0]!
+  const extra=geo.filter(o=>o.part.kind==='point'&&o.part.id!==base.part.from&&o.part.id!==base.part.to)
+  if(extra.length!==1)return
+  if(!base.ps.every(onLine))return wrongLine
+  if(!feet.length&&!atPoint(extra[0]!.ps[0]!))return wrongPoint
 }
 /** A subset is fine while the tutor draws. Only dispute positive, named evidence. */
 export function conflict(q:Inquiry,actual:Chalk):string|undefined{
@@ -68,6 +96,10 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
     for(const point of pts.filter(p=>p.named)){
       const visible=parts.find(p=>p.id===point.id&&(p.kind==='point'||p.kind==='vector'&&p.to===undefined))
       if(visible&&(!same(visible.x,point.x)||!same(visible.y,point.y)))return msg(point.id+' 的坐标与题目不同。','Different coordinates for '+point.id+'.')
+    }
+    if(pts.length===1){
+      const error=distanceConflict(s,pts[0]!,actual,zh)
+      if(error)return error
     }
     const lengths=threeSides(s)
     if(lengths&&/AB\s*=/.test(s)){

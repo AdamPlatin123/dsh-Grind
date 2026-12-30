@@ -2,7 +2,7 @@ import type {Chalk,Engine,Inquiry,Proposal,Revise} from './types.js'
 import {change} from './algebra-change.js'
 import {move,preview} from './algebra-edit.js'
 import {calculation,pair,r,opText} from './algebra-format.js'
-import {follow,hasInput,original,question,score} from './algebra-input.js'
+import {follow,hasInput,original,powerConflict,question,score} from './algebra-input.js'
 import {eq,zero,type Q} from './algebra-q.js'
 import {read,resolve,type Problem} from './algebra-read.js'
 import {lesson,type Lesson} from './algebra-solve.js'
@@ -119,6 +119,8 @@ function mismatch(p:Problem,b:Problem,zh:boolean){
 }
 export function conflict(q:Inquiry,actual:Chalk):string|undefined{
   if(actual.domain!=='algebra'||!score(q))return
+  const power=powerConflict(q.text)
+  if(power)return power
   try{
     const a=follow(q)?change(q):undefined
     if(!a&&!hasInput(question(q)))return

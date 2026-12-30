@@ -16,10 +16,19 @@ const symbolic=/\bA\s*[xX]\s*=\s*[bB0]\b/g
 const equals=(s:string)=>(s.match(/[=＝]/g)??[]).length
 const fresh=(s:string)=>equals(s)>1&&!/[Rr][₁-₆1-6]\s*[←=]/.test(s)||/\[\s*\[|\[\s*[-+\d].{0,35};/s.test(s)
 export const follow=(q:Inquiry)=>q.previous?.domain==='algebra'&&(!fresh(q.text)||wantsTrial.test(q.text)&&!/[+*]/.test(q.text))&&(action.test(q.text)||wantsTrial.test(q.text))
+// The letters in \sqrt, \div and \times are not unknowns. When all equalities
+// are typeset, words or point names outside them don't form a system either.
+// Keep the original input intact for the linearity and completeness checks.
+const operators=/\\(?:[dt]?frac|sqrt|times|cdot|div|approx|pm|mp|left|right|quad|qquad)(?![a-z])/gi
+function hasSymbol(s:string){
+  const formulas=s.match(/\$[^$]+\$/g)?.filter(f=>equals(f)>0).join(' ')
+  const math=formulas&&equals(formulas)===equals(s)?formulas:s
+  return /[a-zＡ-Ｚａ-ｚ]/i.test(math.replace(operators,' '))
+}
 function direct(s:string){
   if(equationUse(s)==='curve')return false
   return elimination.test(s)||rankCue.test(s)||systemCue.test(s)||
-    equals(s)>=2&&/[a-zＡ-Ｚａ-ｚ]/i.test(s)&&/(?:[+\-−＋－]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|(?:sin|cos|tan|exp|log)\s*[\[(]|行波|横波|驻波|波函数|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
+    equals(s)>=2&&hasSymbol(s)&&/(?:[+\-−＋－]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|(?:sin|cos|tan|exp|log)\s*[\[(]|行波|横波|驻波|波函数|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
 }
 export function score(q:Inquiry){
   const s=q.text,c=q.context
@@ -42,8 +51,15 @@ const symbolicOnly=(s:string)=>s.replace(symbolic,'').replace(/主元(?:位置)?
 export function hasInput(s:string){
   return /[=＝\d⁰¹²³⁴⁵⁶⁷⁸⁹\[［]|\\begin/.test(symbolicOnly(s))
 }
+const nonlinear='请保留非线性项，改用普通板书 / do not drop nonlinear terms'
+// A power of an unknown in an equation is a definite conflict with a
+// submitted linear board. Do not treat it as an incomplete student prompt.
+export function powerConflict(raw:string){
+  const variablePower=/(?<![a-z\\])(?:[a-z](?:_?\{?[\d₀-₉]{1,2}\}?)?|\([^()=]*[a-z][^()=]*\))\s*(?:[²³⁴⁵⁶⁷⁸⁹]|[＾^]\s*\{?\s*(?:[2-9]|1\d|-\d))/i
+  if(raw.replace(operators,' ').split(/[,，;；。!？?\n]/).some(s=>equals(s)&&variablePower.test(s)))return nonlinear
+}
 function cleaned(raw:string){
-  if(/[⁰¹²³⁴⁵⁶⁷⁸⁹^]/.test(raw))throw Error('请保留非线性项，改用普通板书 / do not drop nonlinear terms')
+  if(/[⁰¹²³⁴⁵⁶⁷⁸⁹^]/.test(raw))throw Error(nonlinear)
   return tidy(raw.replace(/\\\\/g,';')).replace(/\\(?:left|right)\b|\$|\\[{}]/g,'')
     .replace(/\\begin\{(?:[bpBvV]?matrix|array)\}(?:\{[crl| ]+\})?/g,'[')
     .replace(/\\end\{(?:[bpBvV]?matrix|array)\}/g,']')
