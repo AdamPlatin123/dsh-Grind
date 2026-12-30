@@ -7,24 +7,29 @@ import { z } from 'zod'
 import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import {
   GPTSOVITS_DEVICES,
+  GPTSOVITS_INSTALLABLE,
   GPTSOVITS_LANGS,
   GPTSOVITS_MIRRORS,
   GPTSOVITS_PIP_MIRRORS,
   GPTSOVITS_VERSIONS,
   OPENAI_FORMATS,
   TtsUrlSchema,
+  inferVoiceVersion,
   parseVoiceChoice,
 } from '../../model/tts.js'
 import type { TtsStateView } from '../../model/tts.js'
 import { guarded } from '../trust-fence.js'
 import { GptSovitsError } from './gptsovits.js'
 import type { GptSovitsRuntime } from './gptsovits.js'
+import { checkComputer } from './gptsovits-check.js'
 import { GptSovitsInstaller } from './gptsovits-install.js'
+import { modelsIn } from './gptsovits-models.js'
 import { SpeechError, VOICE_PREFIX } from './speech.js'
 import type { Speech } from './speech.js'
-import { TtsCommunity, buildCommunitySearchPrompt } from './tts-community.js'
+import { TtsCommunity } from './tts-community.js'
 import { MAX_REF_AUDIO_BYTES, buildGptSovitsPrompt } from './tts-config.js'
 import type { TtsStore } from './tts-config.js'
+import { PackError, checkWeights } from './voice-pack.js'
 
 const MAX_JSON_BYTES = 64 * 1024
 const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/
@@ -82,12 +87,13 @@ const OpenAiEndpointBodySchema = z.object({
   })).max(64).default([]),
 })
 
+const CheckBodySchema = z.object({ version: z.enum(GPTSOVITS_VERSIONS), device: z.enum(GPTSOVITS_DEVICES), installDir: z.string().trim().max(600).default('') })
+const ModelsBodySchema = z.object({ version: z.enum(GPTSOVITS_INSTALLABLE) })
 const IdBodySchema = z.object({ id: z.string().trim().min(1).max(64) })
 const ControlBodySchema = z.object({ action: z.enum(['start', 'stop', 'test']) })
 const UninstallBodySchema = z.object({ deleteFiles: z.boolean().default(true), deleteVoices: z.boolean().default(false) })
 const SessionBodySchema = z.object({ sessionId: z.string().regex(SAFE_KEY).optional(), mode: z.enum(['install', 'repair']).default('install'), locale: z.enum(['zh', 'en']).default('zh'), error: z.string().trim().max(600).optional(), voice: z.string().trim().max(160).optional() })
-const CommunityImportSchema = z.object({ repo: z.string().trim().min(3).max(200), path: z.string().trim().min(1).max(400), name: z.string().trim().max(80).optional() })
-const CommunitySearchSchema = z.object({ character: z.string().trim().min(1).max(120), sessionId: z.string().regex(SAFE_KEY).optional(), locale: z.enum(['zh', 'en']).default('zh'), version: z.enum(GPTSOVITS_VERSIONS).default('auto') })
+const CommunityImportSchema = z.object({ repo: z.string().trim().min(3).max(200), path: z.string().trim().min(1).max(400) })
 const OpenAiTestSchema = z.object({ endpointId: z.string().trim().min(1).max(64), voiceId: z.string().trim().min(1).max(64).optional(), text: z.string().trim().min(1).max(200).optional() })
 
 async function readBinary(req: IncomingMessage, maxBytes: number): Promise<Buffer | undefined> {
@@ -140,14 +146,16 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
     if (!store || !runtime) return { ready: deepseekReady }
     await store.reload()
     const cfg = store.config.gptsovits
-    const [gsStatus, hasManagedFiles] = await Promise.all([
-      runtime.status(cfg, store.effectiveInstallDir(cfg)),
+    const installDir = store.effectiveInstallDir(cfg)
+    const [gsStatus, hasManagedFiles, models] = await Promise.all([
+      runtime.status(cfg, installDir),
       store.hasManagedInstallDir(),
+      cfg.mode === 'local' ? modelsIn(installDir) : undefined,
     ])
     return {
       ready: deepseekReady,
       deepseek: { ready: deepseekReady },
-      gptsovits: store.toGptSovitsView(gsStatus, installer.view(), hasManagedFiles),
+      gptsovits: store.toGptSovitsView(gsStatus, installer.view(), hasManagedFiles, models),
       openai: store.toOpenAiViews(),
     }
   }
@@ -191,9 +199,9 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
     if (route === 'POST /config/gptsovits') {
       const parsed = GptSovitsPatchSchema.safeParse(await readJson(req))
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
-      const prevDevice = store.config.gptsovits.device
+      const { device, version } = store.config.gptsovits
       const updated = await store.updateGptSovits(parsed.data)
-      if (parsed.data.device && parsed.data.device !== prevDevice && runtime.managed) await runtime.stop()
+      if ((updated.device !== device || updated.version !== version) && runtime.managed) await runtime.stop()
       else runtime.touch(updated.idleMinutes)
       return json(res, 200, { ok: true, ...(await stateView()) })
     }
@@ -231,6 +239,20 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       return json(res, 200, { ok: true, install, ...(await stateView()) })
     }
 
+    if (route === 'POST /gptsovits/check') {
+      const parsed = CheckBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      const { version, device, installDir } = parsed.data
+      return json(res, 200, { ok: true, check: await checkComputer({ version, device, installDir: installDir || store.defaultGptSovitsDir }) })
+    }
+
+    if (route === 'POST /gptsovits/models') {
+      const parsed = ModelsBodySchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+      const install = installer.addModels(store, parsed.data.version)
+      return json(res, 200, { ok: true, install, ...(await stateView()) })
+    }
+
     if (route === 'POST /gptsovits/install/cancel') {
       const install = installer.cancel()
       return json(res, 200, { ok: true, install, ...(await stateView()) })
@@ -240,7 +262,7 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       const raw = await readJson(req)
       const parsed = UninstallBodySchema.safeParse(raw && typeof raw === 'object' ? raw : {})
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
-      installer.reset()
+      await installer.reset()
       await runtime.stop()
       const { deletedFiles } = await store.resetGptSovits(parsed.data)
       return json(res, 200, { ok: true, deletedFiles, ...(await stateView()) })
@@ -252,6 +274,15 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       if (!store.resolveRefAudio(parsed.data.refAudio)) {
         return json(res, 400, { ok: false, error: { code: 'invalid-input', message: 'reference audio must be uploaded or an absolute path' } })
       }
+      // 这两个版本要靠录音里的原话对上声音，没写就念不了
+      const version = inferVoiceVersion(parsed.data, store.config.gptsovits.version)
+      if (!parsed.data.promptText && (version === 'v4' || version === 'v5turbo')) return json(res, 400, { ok: false, error: { code: 'no-line' } })
+      // 自己填的权重也先看一眼：GPT-SoVITS 一读，夹带在里面的程序就会运行。装在别的机器上的看不到，只能由那边负责
+      if (store.config.gptsovits.mode === 'local') {
+        try { for (const path of [parsed.data.gptWeights, parsed.data.sovitsWeights]) if (path) await checkWeights(path) } catch (error) {
+          return json(res, 400, { ok: false, error: { code: error instanceof PackError ? error.code : 'no-weights' } })
+        }
+      }
       const voice = await store.upsertGptSovitsVoice(parsed.data)
       return json(res, 200, { ok: true, voice, ...(await stateView()) })
     }
@@ -260,6 +291,7 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       const parsed = IdBodySchema.safeParse(await readJson(req))
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
       await store.deleteGptSovitsVoice(parsed.data.id)
+      if (community.job().state !== 'running') await TtsCommunity.tidy(store).catch(() => undefined)
       return json(res, 200, { ok: true, ...(await stateView()) })
     }
 
@@ -322,7 +354,8 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
         const entries = await community.browse(repo, root)
         return json(res, 200, { ok: true, repo, root, entries })
       } catch (error) {
-        return json(res, 502, { ok: false, error: { code: 'failed', message: error instanceof Error ? error.message : 'browse failed' } })
+        const why = error instanceof Error ? error.message : 'browse failed'
+        return json(res, 502, { ok: false, error: { code: why === 'not-reviewed' ? why : 'download-failed', message: why } })
       }
     }
 
@@ -334,29 +367,11 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       const parsed = CommunityImportSchema.safeParse(await readJson(req))
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
       try {
-        const job = community.startImport(store, parsed.data.repo, parsed.data.path, parsed.data.name)
+        const job = community.startImport(store, parsed.data.repo, parsed.data.path)
         return json(res, 200, { ok: true, job })
       } catch (error) {
-        return json(res, 400, { ok: false, error: { code: 'invalid-input', message: error instanceof Error ? error.message : 'invalid' } })
+        return json(res, 400, { ok: false, error: { code: error instanceof Error ? error.message : 'invalid-input' } })
       }
-    }
-
-    if (route === 'POST /community/search-session') {
-      const parsed = CommunitySearchSchema.safeParse(await readJson(req))
-      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
-      await store.reload()
-      const prompt = buildCommunitySearchPrompt({
-        character: parsed.data.character,
-        locale: parsed.data.locale,
-        version: parsed.data.version,
-        baseVersion: store.config.gptsovits.version,
-        configPath: store.configPath,
-        communityDir: store.communityDir,
-      })
-      const result = parsed.data.sessionId
-        ? (extras.prompt?.(parsed.data.sessionId, prompt) ?? { prompted: false, reason: 'unavailable' })
-        : { prompted: false, reason: 'no-session' }
-      return json(res, 200, { ok: true, ...result, prompt })
     }
 
     if (route === 'POST /openai/endpoint') {

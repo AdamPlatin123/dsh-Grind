@@ -31,6 +31,8 @@ import type {
   OpenAiTtsEndpointView,
   TtsConfig,
 } from '../../model/tts.js'
+import { lackedBy } from './gptsovits-models.js'
+import type { ModelsView } from './gptsovits-models.js'
 
 export const MAX_REF_AUDIO_BYTES = 20 * 1024 * 1024
 const MANAGED_REF_RE = /^ref-[0-9a-f]{16}\.(wav|mp3|ogg|flac|m4a|webm)$/
@@ -259,6 +261,7 @@ export class TtsStore {
     status: GptSovitsStatus,
     install: GptSovitsInstallJobView = { state: 'idle', step: '', progress: 0, logs: [] },
     hasManagedFiles = false,
+    models?: readonly ModelsView[],
   ): GptSovitsView {
     const gs = this.#config.gptsovits
     return {
@@ -279,7 +282,11 @@ export class TtsStore {
       hasManagedFiles,
       status,
       install,
-      voices: gs.voices.map((voice) => ({ ...voice, managedAudio: isManagedRefAudio(voice.refAudio) })),
+      ...(models ? { models } : {}),
+      voices: gs.voices.map((voice) => {
+        const lacks = lackedBy(voice, gs.version, models)
+        return { ...voice, managedAudio: isManagedRefAudio(voice.refAudio), ...(lacks ? { lacks } : {}) }
+      }),
     }
   }
 
@@ -334,7 +341,7 @@ export function buildGptSovitsPrompt(input: GptSovitsPromptInput): string {
       '## Target Parameters',
       `- Install directory: \`${installDir}\``,
       `- Target API address: \`${baseUrl}\` (host \`${host}\`, port \`${port}\`)`,
-      `- Preferred pretrained model version: \`${version}\` (prefer \`v5turbo\`; fall back to \`v2Pro\` if hardware/VRAM is constrained)`,
+      `- Preferred pretrained model version: \`${version}\` (use \`v2Pro\` if this machine is too weak for it)`,
       `- Accelerator / download mirror: device=\`${device}\`, mirror=\`${mirror}\`, pipMirror=\`${pipMirror}\`${pipUrl ? ` (\`${pipUrl}\`)` : ''}`,
       ...(repoUrl ? [`- Code repo: \`${repoUrl}\`${repoBranch ? ` (branch \`${repoBranch}\`)` : ''}`] : []),
       `- Plugin config file to update on completion: \`${configPath}\``,
@@ -343,6 +350,7 @@ export function buildGptSovitsPrompt(input: GptSovitsPromptInput): string {
       ...(recentLogs ? ['', '## Recent Process / Script Logs', '```', recentLogs, '```'] : []),
       '',
       '## Steps',
+      '0. First tell me whether this machine can run it, what you will download, how big it is and where it goes. Wait for my yes before downloading anything.',
       '1. Inspect OS, GPU/MPS, `git`, `ffmpeg`, and `python`/`uv`/`conda`; reuse or clone `RVC-Boss/GPT-SoVITS` in the install directory, fix any Python/PyTorch dependency conflicts, and set `device` (`cuda` with `is_half: true`, `mps` with `is_half: false` and `PYTORCH_ENABLE_MPS_FALLBACK=1`, or `cpu` with `is_half: false`) in `GPT_SoVITS/configs/tts_infer.yaml`.',
       '2. Download pretrained models strictly prioritizing **ModelScope (魔搭)** (`modelscope` CLI/SDK), only falling back to `HF_ENDPOINT=https://hf-mirror.com` / HuggingFace if `mirror !== "modelscope-only"` and a file is missing.',
       `3. Verify \`api_v2.py\` starts cleanly on \`${host}:${port}\` and responds on \`GET ${baseUrl}/openapi.json\`.`,
@@ -359,7 +367,7 @@ export function buildGptSovitsPrompt(input: GptSovitsPromptInput): string {
     '## 目标参数',
     `- 安装目录：\`${installDir}\``,
     `- 目标 API 地址：\`${baseUrl}\`（监听 \`${host}\`，端口 \`${port}\`）`,
-    `- 首选底模版本：\`${version}\`（默认优先 \`v5turbo\`，显存受限可降级 \`v2Pro\`，并兼容社区 \`.ckpt\`/\`.pth\` 权重）`,
+    `- 首选底模版本：\`${version}\`（带不动就改用 \`v2Pro\`；要兼容社区 \`.ckpt\`/\`.pth\` 权重）`,
     `- 加速设备 / 下载源：device=\`${device}\`，模型源=\`${mirror}\`，pip 镜像=\`${pipMirror}\`${pipUrl ? `（\`${pipUrl}\`）` : ''}`,
     ...(repoUrl ? [`- 代码仓库：\`${repoUrl}\`${repoBranch ? `（分支 \`${repoBranch}\`）` : ''}`] : []),
     `- 完成后需回写的插件配置文件：\`${configPath}\``,
@@ -368,6 +376,7 @@ export function buildGptSovitsPrompt(input: GptSovitsPromptInput): string {
     ...(recentLogs ? ['', '## 最近脚本 / 进程日志', '```', recentLogs, '```'] : []),
     '',
     '## 执行要求',
+    '0. 先告诉我这台电脑带不带得动、要下载什么、有多大、放在哪，等我说可以再下载。',
     '1. 检查系统与加速设备（macOS MPS / CUDA / CPU）、`git`、`ffmpeg` 与 `python`/`uv`/`conda`；复用或克隆目标目录里的 `GPT-SoVITS`，解决独立虚拟环境与 PyTorch/依赖冲突，并把 `GPT_SoVITS/configs/tts_infer.yaml` 的 `device` 与 `is_half` 配置正确（CUDA 用 `device: cuda` + `is_half: true`，macOS MPS 用 `device: mps` + `is_half: false` 并启用 `PYTORCH_ENABLE_MPS_FALLBACK=1`，仅 CPU 用 `device: cpu` + `is_half: false`）。',
     '2. **严格优先魔搭 ModelScope** 拉取对应版本的底模和基础模型（Chinese-HuBERT、Chinese-RoBERTa、声码器等）；仅当 `mirror` 允许回退且魔搭缺少必需文件时再用 `HF_ENDPOINT=https://hf-mirror.com` 补齐。',
     `3. 验证 \`api_v2.py -a ${host} -p ${port}\` 能正常启动并响应 \`GET ${baseUrl}/openapi.json\`。`,

@@ -13,6 +13,8 @@ import { join } from 'node:path'
 import { inferVoiceVersion } from '../../model/tts.js'
 import type { GptSovitsConfig, GptSovitsStatus, GptSovitsVoice } from '../../model/tts.js'
 import { resolveGptSovitsDevice, syncInferYaml } from './gptsovits-device.js'
+import { baseWeights, installable } from './gptsovits-models.js'
+import { stopTree } from './process-tree.js'
 
 const PROBE_TIMEOUT_MS = 3_000
 const START_POLL_MS = 800
@@ -66,6 +68,17 @@ export async function detectLaunchCommand(installDir: string, baseUrl: string): 
   const host = url.hostname || '127.0.0.1'
   const port = url.port || '9880'
   return `"${python}" api_v2.py -a ${host} -p ${port}`
+}
+
+/** 它报错时说了什么，接在后面。 */
+function detailOf(raw: string): string {
+  let detail = raw.trim()
+  try {
+    const parsed = JSON.parse(detail) as { Exception?: unknown; detail?: unknown; message?: unknown }
+    const said = [parsed.Exception, parsed.detail, parsed.message].find((one) => typeof one === 'string' && one.trim())
+    if (typeof said === 'string') detail = said.trim()
+  } catch { /* 不是 JSON，就用原文 */ }
+  return detail ? `: ${detail.slice(0, 240)}` : ''
 }
 
 export interface GptSovitsRuntimeOptions {
@@ -168,13 +181,21 @@ export class GptSovitsRuntime {
     this.#idleTimer.unref?.()
   }
 
-  #weightsMatch(config: GptSovitsConfig, voice?: GptSovitsVoice): boolean {
-    if (!voice || (!voice.gptWeights && !voice.sovitsWeights)) return true
-    const root = config.baseUrl.replace(/\/+$/, '')
-    if (this.#loadedUrl !== root) return false
-    if (voice.gptWeights && voice.gptWeights !== this.#loadedGpt) return false
-    if (voice.sovitsWeights && voice.sovitsWeights !== this.#loadedSovits) return false
-    return true
+  /**
+   * 念这个声音要换上哪几份权重；不用换，回空的。
+   * 没带权重的声音要用基础模型：前面念过别的声音的话，得换回去，不然会带着上一个声音的腔调。
+   */
+  #weightsFor(config: GptSovitsConfig, voice?: GptSovitsVoice): readonly (readonly ['gpt' | 'sovits', string])[] {
+    if (!voice) return []
+    const same = this.#loadedUrl === config.baseUrl.replace(/\/+$/, '')
+    const [gpt, sovits] = same ? [this.#loadedGpt, this.#loadedSovits] : []
+    // 装在别的机器上的，不知道它的基础模型放哪，只能不动
+    const base = config.mode === 'local' && config.version !== 'auto' && config.version !== 'v2' ? baseWeights(installable(config.version)) : undefined
+    const next = { gpt: voice.gptWeights ?? (gpt ? base?.gpt : undefined), sovits: voice.sovitsWeights ?? (sovits ? base?.sovits : undefined) }
+    return [
+      ...(next.gpt && next.gpt !== gpt ? [['gpt', next.gpt] as const] : []),
+      ...(next.sovits && next.sovits !== sovits ? [['sovits', next.sovits] as const] : []),
+    ]
   }
 
   async isReadyFor(config: GptSovitsConfig, voice?: GptSovitsVoice): Promise<boolean> {
@@ -182,12 +203,12 @@ export class GptSovitsRuntime {
     const up = (this.managed && this.#ready) || (config.baseUrl ? await this.probe(config.baseUrl) : false)
     if (!up) return false
     if (this.managed) this.#ready = true
-    return this.#weightsMatch(config, voice)
+    return this.#weightsFor(config, voice).length === 0
   }
 
   async prepare(config: GptSovitsConfig, installDir: string, voice?: GptSovitsVoice): Promise<void> {
     await this.ensureRunning(config, installDir)
-    if (voice && !this.#weightsMatch(config, voice)) {
+    if (voice && this.#weightsFor(config, voice).length > 0) {
       await this.enqueue('play', () => this.#syncWeights(config, voice))
     }
     this.touch(config.idleMinutes)
@@ -221,7 +242,7 @@ export class GptSovitsRuntime {
     this.#logs = []; this.#ready = false; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#loadedUrl = config.baseUrl
     const device = await resolveGptSovitsDevice(config.device, installDir, command)
     this.#activeDevice = device
-    await syncInferYaml(installDir, device, config.version).catch(() => undefined)
+    await syncInferYaml(installDir, device, config.version).catch((error: unknown) => this.#appendLog(`[dsh-grind] could not update tts_infer.yaml: ${String(error)}`))
     this.#appendLog(`[dsh-grind] starting on device=${device} (is_half=${device === 'cuda'}): ${command}`)
     const spawnCmd = process.platform !== 'win32' && !command.startsWith('exec ') && !/[;&|]/.test(command) ? `exec ${command}` : command
     const env: NodeJS.ProcessEnv = { ...process.env, PYTHONUNBUFFERED: '1', ...(device === 'mps' ? { PYTORCH_ENABLE_MPS_FALLBACK: '1' } : {}) }
@@ -259,10 +280,10 @@ export class GptSovitsRuntime {
     this.#child = null; this.#ready = false; this.#activeDevice = undefined; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#lastError = undefined
     if (!child || child.exitCode !== null || child.killed) return
     await new Promise<void>((resolve) => {
-      const killTimer = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* ignore */ } resolve() }, 3000)
+      const killTimer = setTimeout(() => { stopTree(child, true); resolve() }, 3000)
       killTimer.unref?.()
       child.once('exit', () => { clearTimeout(killTimer); resolve() })
-      try { child.kill('SIGTERM') } catch { clearTimeout(killTimer); resolve() }
+      stopTree(child)
     })
   }
 
@@ -313,25 +334,16 @@ export class GptSovitsRuntime {
       this.#loadedGpt = undefined
       this.#loadedSovits = undefined
     }
-    if (voice.gptWeights && voice.gptWeights !== this.#loadedGpt) {
-      const res = await this.#send(`${root}/set_gpt_weights?weights_path=${encodeURIComponent(voice.gptWeights)}`, {
+    for (const [kind, path] of this.#weightsFor(config, voice)) {
+      const res = await this.#send(`${root}/set_${kind}_weights?weights_path=${encodeURIComponent(path)}`, {
         method: 'GET',
         redirect: 'error',
         headers: this.#headers(config),
         signal: AbortSignal.timeout(WEIGHT_TIMEOUT_MS),
       })
-      if (!res.ok) throw new GptSovitsError('failed', `set_gpt_weights failed (${res.status})`)
-      this.#loadedGpt = voice.gptWeights
-    }
-    if (voice.sovitsWeights && voice.sovitsWeights !== this.#loadedSovits) {
-      const res = await this.#send(`${root}/set_sovits_weights?weights_path=${encodeURIComponent(voice.sovitsWeights)}`, {
-        method: 'GET',
-        redirect: 'error',
-        headers: this.#headers(config),
-        signal: AbortSignal.timeout(WEIGHT_TIMEOUT_MS),
-      })
-      if (!res.ok) throw new GptSovitsError('failed', `set_sovits_weights failed (${res.status})`)
-      this.#loadedSovits = voice.sovitsWeights
+      if (!res.ok) throw new GptSovitsError('failed', `set_${kind}_weights failed (${res.status})${detailOf(await res.text().catch(() => ''))}`)
+      if (kind === 'gpt') this.#loadedGpt = path
+      else this.#loadedSovits = path
     }
   }
 
@@ -369,14 +381,7 @@ export class GptSovitsRuntime {
           }),
         })
         if (!reply.ok) {
-          const rawText = (await reply.text().catch(() => '')).trim()
-          let detail = rawText.slice(0, 240)
-          try {
-            const parsed = JSON.parse(rawText) as { Exception?: unknown; detail?: unknown; message?: unknown }
-            const picked = [parsed.Exception, parsed.detail, parsed.message].find((v) => typeof v === 'string' && v.trim())
-            if (typeof picked === 'string') detail = picked.trim().slice(0, 240)
-          } catch { /* 非 JSON 响应，保留原文片段 */ }
-          this.#lastError = `GPT-SoVITS HTTP ${reply.status}${detail ? `: ${detail}` : ''}`
+          this.#lastError = `GPT-SoVITS HTTP ${reply.status}${detailOf(await reply.text().catch(() => ''))}`
           throw new GptSovitsError(reply.status === 503 || reply.status === 429 ? 'busy' : 'failed', this.#lastError)
         }
         const wav = Buffer.from(await reply.arrayBuffer())

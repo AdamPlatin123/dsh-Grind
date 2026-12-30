@@ -12,6 +12,9 @@ export type GptSovitsLang = (typeof GPTSOVITS_LANGS)[number]
 export const GPTSOVITS_VERSIONS = ['v5turbo', 'v4', 'v2Pro', 'v2ProPlus', 'v2', 'auto'] as const
 export type GptSovitsVersion = (typeof GPTSOVITS_VERSIONS)[number]
 
+/** 插件能帮着装的版本。别的只能连已经装好的。 */
+export const GPTSOVITS_INSTALLABLE = ['v2Pro', 'v2ProPlus', 'v4', 'v5turbo'] as const
+
 export const GPTSOVITS_DEVICES = ['auto', 'cuda', 'mps', 'cpu'] as const
 export type GptSovitsDevice = (typeof GPTSOVITS_DEVICES)[number]
 
@@ -33,7 +36,6 @@ export const OPENAI_FORMATS = ['wav', 'mp3', 'opus', 'aac', 'flac'] as const
 export type OpenAiAudioFormat = (typeof OPENAI_FORMATS)[number]
 
 export const SAFE_TTS_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-export const SAFE_MS_REPO = /^[A-Za-z0-9_.-]{1,80}\/[A-Za-z0-9_.-]{1,120}$/
 
 /** 判断是否为本机或局域网主机（允许明文 HTTP 连本机或家里另一台显卡机）。 */
 export function isLocalOrLanHost(hostname: string): boolean {
@@ -157,6 +159,8 @@ export interface GptSovitsInstallJobView {
 
 export interface GptSovitsVoiceView extends GptSovitsVoice {
   readonly managedAudio: boolean
+  /** 还差哪个版本的基础模型，补下了才能念。 */
+  readonly lacks?: GptSovitsVersion | undefined
 }
 
 export interface GptSovitsView {
@@ -178,6 +182,23 @@ export interface GptSovitsView {
   readonly status: GptSovitsStatus
   readonly install: GptSovitsInstallJobView
   readonly voices: readonly GptSovitsVoiceView[]
+  /** 每个版本的基础模型还差多少字节没下。看不出来的（装在别处的）没有这一项。 */
+  readonly models?: readonly { readonly version: GptSovitsVersion; readonly missing: number }[] | undefined
+}
+
+/** 装之前看这台电脑带不带得动。 */
+export interface SetupCheckView {
+  readonly system: 'mac' | 'windows' | 'linux'
+  readonly chip: string
+  readonly memoryGb: number
+  readonly freeGb?: number | undefined
+  readonly gpu?: string | undefined
+  readonly gpuMemoryGb?: number | undefined
+  readonly device: 'cuda' | 'mps' | 'cpu'
+  readonly downloadGb: number
+  readonly diskGb: number
+  readonly missing: readonly ('git' | 'python' | 'compiler')[]
+  readonly blocked?: 'disk' | 'intel-mac' | undefined
 }
 
 export interface OpenAiTtsEndpointView {
@@ -198,17 +219,6 @@ export interface TtsStateView {
   readonly openai: readonly OpenAiTtsEndpointView[]
 }
 
-export interface CommunityPreset {
-  readonly repo: string
-  readonly label: string
-  readonly note: string
-}
-
-export const COMMUNITY_PRESETS: readonly CommunityPreset[] = [
-  { repo: 'aihobbyist/GPT-SoVITS_Model_Collection', label: 'AI-Hobbyist 角色大合集', note: '按作品与语种整理的 .zip 角色音色包' },
-  { repo: 'aihobbyist/GPT-SoVits-V2-models', label: 'AI-Hobbyist V2 角色库', note: 'V2 架构角色微调权重集合' },
-]
-
 export interface CommunityEntry {
   readonly name: string
   readonly path: string
@@ -222,6 +232,7 @@ export interface CommunityJobView {
   readonly item?: string | undefined
   readonly step: string
   readonly progress: number
+  readonly code?: string | undefined
   readonly error?: string | undefined
   readonly voiceId?: string | undefined
 }

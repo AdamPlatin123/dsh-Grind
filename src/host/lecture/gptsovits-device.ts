@@ -9,6 +9,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { GptSovitsDevice, GptSovitsVersion } from '../../model/tts-types.js'
+import { installable } from './gptsovits-models.js'
 
 export type ResolvedGptSovitsDevice = 'cuda' | 'mps' | 'cpu'
 
@@ -85,39 +86,24 @@ export function patchInferYamlText(raw: string, device: ResolvedGptSovitsDevice)
     .replace(/^(\s*is_half:\s*).*$/gm, `$1${isHalf}`)
 }
 
-async function pickDefaultVersion(installDir: string, requested: GptSovitsVersion): Promise<string> {
-  if (requested !== 'auto') return requested
-  const root = join(installDir, 'GPT_SoVITS', 'pretrained_models')
-  if (await exists(join(root, 'gsv-v5-pretrained', 's2Gv5turbo.pth'))) return 'v5turbo'
-  if (await exists(join(root, 'v2Pro', 's2Gv2Pro.pth'))) return 'v2Pro'
-  if (await exists(join(root, 'gsv-v4-pretrained', 's2Gv4.pth'))) return 'v4'
-  return 'v2'
+/** 插件自己装的，文件夹里会放一个这个。别人原来就有的整合包没有，里面的设置不去动。 */
+export const OWN_MARK = '.dsh-grind'
+
+/** `custom` 那一节只留设备和版本。GPT-SoVITS 会把上一次用的声音写在里面，不清掉的话，下次一开就是上一个声音。 */
+export function resetCustom(raw: string, device: ResolvedGptSovitsDevice, version: string): string {
+  const custom = `custom:\n  device: ${device}\n  is_half: ${device === 'cuda'}\n  version: ${version}\n`
+  return custom + raw.replace(/^custom:.*\n(?:[ \t]+.*\n?)*/m, '')
 }
 
-/**
- * 同步 `GPT_SoVITS/configs/tts_infer.yaml` 的推理设备：
- * - 文件已存在：保留全部权重路径，只更新各配置节的 `device` 和 `is_half`。
- * - 文件尚不存在（首次启动）：若 `GPT_SoVITS/` 目录存在，则写入最小 `custom` 节让 `api_v2.py` 首次启动即用上加速设备。
- */
-export async function syncInferYaml(
-  installDir: string,
-  device: ResolvedGptSovitsDevice,
-  preferredVersion: GptSovitsVersion = 'v5turbo',
-): Promise<boolean> {
-  const gsvDir = join(installDir, 'GPT_SoVITS')
-  if (!(await exists(gsvDir))) return false
-  const cfgDir = join(gsvDir, 'configs')
-  const yamlPath = join(cfgDir, 'tts_infer.yaml')
-  if (await exists(yamlPath)) {
-    const before = await readFile(yamlPath, 'utf8')
-    const after = patchInferYamlText(before, device)
-    if (after !== before) await writeFile(yamlPath, after, 'utf8')
-    return true
-  }
-  await mkdir(cfgDir, { recursive: true })
-  const version = await pickDefaultVersion(installDir, preferredVersion)
-  const isHalf = device === 'cuda' ? 'true' : 'false'
-  const initial = `custom:\n  device: ${device}\n  is_half: ${isHalf}\n  version: ${version}\n`
-  await writeFile(yamlPath, initial, 'utf8')
-  return true
+/** 启动前把推理设备写进 `GPT_SoVITS/configs/tts_infer.yaml`。插件自己装的，顺便把版本和默认声音摆正。 */
+export async function syncInferYaml(installDir: string, device: ResolvedGptSovitsDevice, version: GptSovitsVersion): Promise<void> {
+  const home = join(installDir, 'GPT_SoVITS')
+  if (!(await exists(home))) return
+  const file = join(home, 'configs', 'tts_infer.yaml')
+  const before = await readFile(file, 'utf8').catch(() => '')
+  const patched = patchInferYamlText(before, device)
+  const after = !before || (await exists(join(installDir, OWN_MARK))) ? resetCustom(patched, device, installable(version)) : patched
+  if (after === before) return
+  await mkdir(join(home, 'configs'), { recursive: true })
+  await writeFile(file, after, 'utf8')
 }

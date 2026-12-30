@@ -1,139 +1,68 @@
 /**
- * GPT-SoVITS 内置脚本安装器：优先由插件直接完成克隆、建虚拟环境、装依赖、魔搭拉底模并写回配置；
- * 任一步骤失败时保留完整日志与错误，交给 DSH 会话一键接手排查。
+ * GPT-SoVITS 内置安装：学习者看过要求、点了「下载并安装」才开始。拉代码、建独立环境、装依赖、下模型、写回配置。
+ * 哪一步没成，日志和报错都留着，可以交给 DSH 会话接着弄。
  */
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { access, mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, mkdir, rm, writeFile } from 'node:fs/promises'
+import { delimiter, dirname, join } from 'node:path'
 
 import { PIP_MIRROR_URLS } from '../../model/tts-types.js'
-import type {
-  GptSovitsConfig,
-  GptSovitsDevice,
-  GptSovitsInstallJobView,
-  GptSovitsMirror,
-  GptSovitsPipMirror,
-  GptSovitsVersion,
-} from '../../model/tts-types.js'
-import { syncInferYaml } from './gptsovits-device.js'
+import type { GptSovitsInstallJobView, GptSovitsPipMirror } from '../../model/tts-types.js'
+import { findPython, graphics, thisMachine } from './gptsovits-check.js'
+import type { Ask, Machine } from './gptsovits-check.js'
+import { OWN_MARK, syncInferYaml } from './gptsovits-device.js'
+import { ARCHIVES, downloadModels, installable, missingFiles } from './gptsovits-models.js'
+import type { InstallableVersion } from './gptsovits-models.js'
+import { stopTree } from './process-tree.js'
 import type { TtsStore } from './tts-config.js'
 
 const MAX_LOGS = 120
 const exists = (p: string): Promise<boolean> => access(p).then(() => true, () => false)
+const firstLine = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** 生成 pip / uv pip 的镜像参数（默认使用清华源，官方源返回空数组）。 */
+/** 生成 pip / uv pip 的镜像参数（官方源返回空数组）。 */
 export function pipMirrorArgs(pipMirror: GptSovitsPipMirror): string[] {
   const url = PIP_MIRROR_URLS[pipMirror]
   return url ? ['--index-url', url] : []
 }
 
-/** 生成 PyTorch 安装参数：CUDA 下国内镜像优先走镜像 wheel 源并附带常规 pip 镜像作 extra-index，失败时回退官方源。 */
-export function torchIndexAttempts(device: 'cuda' | 'mps' | 'cpu', pipMirror: GptSovitsPipMirror): string[][] {
-  const base = pipMirrorArgs(pipMirror)
-  if (device !== 'cuda') return [base]
-  const extra = PIP_MIRROR_URLS[pipMirror] ? ['--extra-index-url', PIP_MIRROR_URLS[pipMirror]] : []
-  const official = ['--index-url', 'https://download.pytorch.org/whl/cu124', ...extra]
-  if (pipMirror === 'pypi') return [official]
-  const cuMirror = pipMirror === 'aliyun'
-    ? 'https://mirrors.aliyun.com/pytorch-wheels/cu124'
-    : 'https://mirror.sjtu.edu.cn/pytorch-wheels/cu124'
-  return [['--index-url', cuMirror, ...extra], official]
-}
-
-/** 构建下载底模的短 Python 脚本：严格优先 ModelScope，按 `mirror` 决定是否回退 hf-mirror。 */
-export function buildModelDownloadScript(version: GptSovitsVersion, mirror: GptSovitsMirror): string {
-  const allowHf = mirror !== 'modelscope-only' ? 'True' : 'False'
-  const preferMs = mirror !== 'hf-mirror' ? 'True' : 'False'
-  return [
-    'import os, shutil, sys',
-    `VERSION = ${JSON.stringify(version)}`,
-    `PREFER_MS = ${preferMs}`,
-    `ALLOW_HF = ${allowHf}`,
-    'TARGET = os.path.join(os.getcwd(), "GPT_SoVITS", "pretrained_models")',
-    'os.makedirs(TARGET, exist_ok=True)',
-    'os.makedirs(os.path.join(TARGET, "fast_langdetect"), exist_ok=True)',
-    'def copy_tree(src, dst):',
-    '  for root, _, files in os.walk(src):',
-    '    rel = os.path.relpath(root, src)',
-    '    if rel.startswith(".git"): continue',
-    '    out_dir = dst if rel == "." else os.path.join(dst, rel)',
-    '    os.makedirs(out_dir, exist_ok=True)',
-    '    for f in files:',
-    '      if f.startswith("."): continue',
-    '      sp, dp = os.path.join(root, f), os.path.join(out_dir, f)',
-    '      if not os.path.exists(dp): shutil.copy2(sp, dp)',
-    'def try_ms():',
-    '  from modelscope import snapshot_download',
-    '  repos = ["AI-ModelScope/GPT-SoVITS", "aihobbyist/GPT-SoVITS-Inference"]',
-    '  if VERSION in ("v2Pro", "v2ProPlus"):',
-    '    repos.insert(0, "LeeAPeng/GPT-SoVITS-v2pro-20250604")',
-    '  ok = False',
-    '  for repo in repos:',
-    '    try:',
-    '      print(f"[modelscope] downloading {repo} ...", flush=True)',
-    '      p = snapshot_download(repo)',
-    '      copy_tree(p, TARGET)',
-    '      ok = True',
-    '      break',
-    '    except Exception as e:',
-    '      print(f"[modelscope] {repo} skipped: {e}", flush=True)',
-    '  return ok',
-    'def try_hf():',
-    '  os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")',
-    '  from huggingface_hub import snapshot_download',
-    '  print("[hf-mirror] downloading lj1995/GPT-SoVITS ...", flush=True)',
-    '  p = snapshot_download("lj1995/GPT-SoVITS")',
-    '  copy_tree(p, TARGET)',
-    '  return True',
-    'done = False',
-    'if PREFER_MS:',
-    '  done = try_ms()',
-    'if not done and ALLOW_HF:',
-    '  done = try_hf()',
-    'if not done:',
-    '  sys.exit("failed to download pretrained weights from configured mirror")',
-    'def ensure_nltk():',
-    '  import zipfile',
-    '  base = os.path.join(os.path.expanduser("~"), "nltk_data")',
-    '  pkgs = [("corpora", "cmudict"), ("taggers", "averaged_perceptron_tagger"), ("taggers", "averaged_perceptron_tagger_eng")]',
-    '  for sub, name in pkgs:',
-    '    dst = os.path.join(base, sub)',
-    '    if os.path.exists(os.path.join(dst, name)): continue',
-    '    os.makedirs(dst, exist_ok=True)',
-    '    try:',
-    '      import requests',
-    '      r = requests.get(f"https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/{sub}/{name}.zip", timeout=60)',
-    '      if r.ok:',
-    '        zp = os.path.join(dst, f"{name}.zip")',
-    '        with open(zp, "wb") as f: f.write(r.content)',
-    '        with zipfile.ZipFile(zp) as zf: zf.extractall(dst)',
-    '    except Exception as e:',
-    '      print(f"[nltk] {name} skipped: {e}", flush=True)',
-    'ensure_nltk()',
-    'print(f"[done] pretrained models ready in {TARGET} (version={VERSION})", flush=True)',
-  ].join('\n')
+/**
+ * 装 PyTorch 的几种办法，前一种不成换后一种。
+ *
+ * 版本要写死到 `+cu124` 这一截：只写 torch 的话，镜像站会给最新版，在 Windows 上那是不带显卡加速的。
+ * 阿里云那一份只是一页文件列表，要用 `--find-links`。2.9 起读录音要另装 FFmpeg，所以都停在它前面。
+ */
+export function torchAttempts(device: 'cuda' | 'mps' | 'cpu', pipMirror: GptSovitsPipMirror, platform: NodeJS.Platform, gpu = ''): string[][] {
+  if (device === 'mps' || (device === 'cpu' && platform !== 'linux')) return [['torch>=2.6,<2.9', 'torchaudio>=2.6,<2.9', ...pipMirrorArgs(pipMirror)]]
+  // 50 系显卡要 CUDA 12.8 的
+  const [tag, version] = device === 'cpu' ? ['cpu', '2.6.0'] : /\b50[5-9]0\b|blackwell/i.test(gpu) ? ['cu128', '2.7.1'] : ['cu124', '2.6.0']
+  const names = [`torch==${version}+${tag}`, `torchaudio==${version}+${tag}`]
+  const official = [...names, '--index-url', `https://download.pytorch.org/whl/${tag}`]
+  return pipMirror === 'pypi' ? [official] : [[...names, ...pipMirrorArgs(pipMirror), '--find-links', `https://mirrors.aliyun.com/pytorch-wheels/${tag}/`], official]
 }
 
 export interface InstallerDeps {
   readonly spawnProcess?: typeof spawn
-  readonly platform?: NodeJS.Platform
-  readonly arch?: string
+  readonly machine?: Machine
+  readonly run?: Ask
+  readonly send?: typeof fetch
 }
 
+/** 这一次安装。取消以后马上又点安装，两次不会混在一起。 */
+interface Turn { readonly stop: AbortController; child?: ChildProcess | undefined }
+
 export class GptSovitsInstaller {
-  readonly #spawn: typeof spawn
-  readonly #platform: NodeJS.Platform
-  readonly #arch: string
+  readonly #deps: InstallerDeps
+  readonly #machine: Machine
   #job: GptSovitsInstallJobView = { state: 'idle', step: '', progress: 0, logs: [] }
   #logs: string[] = []
-  #child: ChildProcess | null = null
-  #cancelled = false
+  #turn: Turn | undefined
+  #last: Promise<void> = Promise.resolve()
 
   constructor(deps: InstallerDeps = {}) {
-    this.#spawn = deps.spawnProcess ?? spawn
-    this.#platform = deps.platform ?? process.platform
-    this.#arch = deps.arch ?? process.arch
+    this.#deps = deps
+    this.#machine = deps.machine ?? thisMachine()
   }
 
   view(): GptSovitsInstallJobView {
@@ -142,160 +71,176 @@ export class GptSovitsInstaller {
 
   #log(text: string): void {
     const lines = text.replace(/\r/g, '\n').split('\n').map((l) => l.trimEnd()).filter(Boolean)
-    if (lines.length === 0) return
-    this.#logs.push(...lines)
-    if (this.#logs.length > MAX_LOGS) this.#logs = this.#logs.slice(-MAX_LOGS)
+    this.#logs = [...this.#logs, ...lines].slice(-MAX_LOGS)
   }
 
-  #set(step: string, progress: number): void {
-    this.#job = { ...this.#job, step, progress, logs: [...this.#logs] }
+  #set(turn: Turn, step: string, progress: number): void {
+    if (turn.stop.signal.aborted) throw new Error('cancelled')
+    this.#job = { ...this.#job, step, progress }
   }
 
-  #run(cmd: string, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<void> {
-    if (this.#cancelled) return Promise.reject(new Error('cancelled'))
+  #run(turn: Turn, cmd: string, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<void> {
+    if (turn.stop.signal.aborted) return Promise.reject(new Error('cancelled'))
     return new Promise((resolve, reject) => {
       this.#log(`$ ${cmd} ${args.join(' ')}`)
-      const child = this.#spawn(cmd, args, {
+      const child = (this.#deps.spawnProcess ?? spawn)(cmd, args, {
         cwd,
         env: { ...process.env, PYTHONUNBUFFERED: '1', ...env },
         stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
       })
-      this.#child = child
+      turn.child = child
       child.stdout?.on('data', (chunk: Buffer) => this.#log(chunk.toString('utf8')))
       child.stderr?.on('data', (chunk: Buffer) => this.#log(chunk.toString('utf8')))
-      child.once('error', (err) => {
-        if (this.#child === child) this.#child = null
-        reject(err)
-      })
+      child.once('error', reject)
       child.once('exit', (code, signal) => {
-        if (this.#child === child) this.#child = null
-        if (this.#cancelled) reject(new Error('cancelled'))
+        turn.child = undefined
+        if (turn.stop.signal.aborted) reject(new Error('cancelled'))
         else if (code === 0) resolve()
         else reject(new Error(`${cmd} exited with ${signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`}`))
       })
     })
   }
 
-  async #hasBin(name: string, cwd: string): Promise<boolean> {
-    try { await this.#run(name, ['--version'], cwd); return true } catch { return false }
-  }
-
-  async #detectDevice(requested: GptSovitsDevice, cwd: string): Promise<'cuda' | 'mps' | 'cpu'> {
-    if (requested !== 'auto') return requested
-    if (this.#platform === 'darwin' && this.#arch === 'arm64') return 'mps'
-    if (await this.#hasBin('nvidia-smi', cwd)) return 'cuda'
-    return 'cpu'
-  }
-
+  /** 从头装。已经装过一半的，接着装。 */
   start(store: TtsStore): GptSovitsInstallJobView {
+    return this.#begin((turn) => this.#install(turn, store))
+  }
+
+  /** 已经装好了，只补下某个版本的模型。 */
+  addModels(store: TtsStore, version: InstallableVersion): GptSovitsInstallJobView {
+    return this.#begin(async (turn) => {
+      await store.reload()
+      await this.#models(turn, store.effectiveInstallDir(), version, store, [4, 98])
+    })
+  }
+
+  #begin(work: (turn: Turn) => Promise<void>): GptSovitsInstallJobView {
     if (this.#job.state === 'running') return this.view()
-    this.#cancelled = false
+    const turn: Turn = { stop: new AbortController() }
+    this.#turn = turn
     this.#logs = []
-    this.#job = { state: 'running', step: 'env', progress: 5, logs: [] }
-    void this.#execute(store)
+    this.#job = { state: 'running', step: 'env', progress: 2, logs: [] }
+    this.#last = this.#last.then(async () => {
+      try {
+        await work(turn)
+        if (this.#turn === turn) this.#job = { state: 'done', step: 'done', progress: 100, logs: [] }
+      } catch (error) {
+        if (turn.stop.signal.aborted || this.#turn !== turn) return
+        this.#log(`[error] ${firstLine(error)}`)
+        this.#job = { ...this.#job, state: 'failed', error: firstLine(error) }
+      }
+    })
     return this.view()
   }
 
   cancel(): GptSovitsInstallJobView {
     if (this.#job.state !== 'running') return this.view()
-    this.#cancelled = true
-    this.#log('[dsh-grind] cancelling installation…')
-    try { this.#child?.kill('SIGTERM') } catch { /* ignore */ }
-    this.#job = { state: 'cancelled', step: this.#job.step, progress: this.#job.progress, logs: [...this.#logs] }
+    this.#log('[dsh-grind] cancelled')
+    this.#turn?.stop.abort()
+    if (this.#turn?.child) stopTree(this.#turn.child)
+    this.#job = { ...this.#job, state: 'cancelled' }
     return this.view()
   }
 
-  reset(): void {
+  /** 停下来，等手上的程序真停了再回，好放心删文件。 */
+  async reset(): Promise<void> {
     this.cancel()
+    await this.#last
     this.#logs = []
     this.#job = { state: 'idle', step: '', progress: 0, logs: [] }
   }
 
-  async #execute(store: TtsStore): Promise<void> {
-    try {
-      await store.reload()
-      const cfg: GptSovitsConfig = store.config.gptsovits
-      const installDir = store.effectiveInstallDir(cfg)
-      const parentDir = join(installDir, '..')
-      await mkdir(parentDir, { recursive: true, mode: 0o700 })
+  async #models(turn: Turn, installDir: string, version: InstallableVersion, store: TtsStore, [from, to]: readonly [number, number]): Promise<void> {
+    this.#set(turn, 'models', from)
+    const { mirror } = store.config.gptsovits
+    let named = ''
+    await downloadModels(installDir, await missingFiles(installDir, version), mirror, {
+      signal: turn.stop.signal,
+      ...(this.#deps.send ? { send: this.#deps.send } : {}),
+      onProgress: (part, { path, size }) => {
+        if (turn.stop.signal.aborted) return
+        if (named !== path) { named = path; this.#log(`[dsh-grind] ${path} (${Math.max(1, Math.round(size / 1e6))} MB)`) }
+        this.#job = { ...this.#job, progress: Math.round(from + (to - from) * part) }
+      },
+    })
+  }
 
-      // 1. 环境检查
-      this.#set('env', 10)
-      if (!(await this.#hasBin('git', parentDir))) throw new Error('git is not installed on PATH')
-      const hasUv = await this.#hasBin('uv', parentDir)
-      const pyBin = this.#platform === 'win32' ? 'python' : 'python3'
-      if (!hasUv && !(await this.#hasBin(pyBin, parentDir))) throw new Error(`${pyBin} / uv is not installed on PATH`)
-      const device = await this.#detectDevice(cfg.device, parentDir)
-      this.#log(`[dsh-grind] platform=${this.#platform}/${this.#arch} device=${device} version=${cfg.version} mirror=${cfg.mirror} pipMirror=${cfg.pipMirror}`)
+  async #install(turn: Turn, store: TtsStore): Promise<void> {
+    await store.reload()
+    const cfg = store.config.gptsovits
+    const installDir = store.effectiveInstallDir(cfg)
+    const parentDir = dirname(installDir)
+    const run = (cmd: string, args: readonly string[], cwd = installDir, env?: NodeJS.ProcessEnv): Promise<void> => this.#run(turn, cmd, args, cwd, env)
+    await mkdir(parentDir, { recursive: true, mode: 0o700 })
 
-      // 2. 克隆或更新仓库
-      this.#set('repo', 24)
-      const repoUrl = cfg.repoUrl.trim() || 'https://github.com/RVC-Boss/GPT-SoVITS.git'
-      if (await exists(join(installDir, '.git'))) {
-        await this.#run('git', ['pull', '--ff-only'], installDir).catch(() => this.#log('[dsh-grind] git pull skipped (local changes or detached HEAD)'))
-      } else if (!(await exists(join(installDir, 'api_v2.py')))) {
-        const cloneArgs = ['clone', '--depth', '1']
-        if (cfg.repoBranch.trim()) cloneArgs.push('--branch', cfg.repoBranch.trim())
-        cloneArgs.push(repoUrl, installDir)
-        await this.#run('git', cloneArgs, parentDir)
-      }
+    // 1. 看看工具齐不齐
+    this.#set(turn, 'env', 3)
+    const windows = this.#machine.platform === 'win32'
+    await run('git', ['--version'], parentDir).catch(() => { throw new Error('git is not installed') })
+    const hasUv = await run('uv', ['--version'], parentDir).then(() => true, () => false)
+    const python = hasUv ? undefined : await findPython(this.#machine, this.#deps.run)
+    if (!hasUv && !python) throw new Error('Python 3.10, 3.11 or 3.12 is not installed')
+    const gpu = await graphics(this.#deps.run)
+    const device = cfg.device !== 'auto' ? cfg.device : this.#machine.platform === 'darwin' ? 'mps' : gpu ? 'cuda' : 'cpu'
+    const version = installable(cfg.version)
+    this.#log(`[dsh-grind] ${this.#machine.platform}/${this.#machine.arch} device=${device} version=${version} mirror=${cfg.mirror} pip=${cfg.pipMirror}`)
 
-      // 3. 创建隔离虚拟环境
-      this.#set('venv', 40)
-      const venvDir = join(installDir, '.venv')
-      const venvPy = this.#platform === 'win32'
-        ? join(venvDir, 'Scripts', 'python.exe')
-        : join(venvDir, 'bin', 'python')
-      if (!(await exists(venvPy))) {
-        if (hasUv) await this.#run('uv', ['venv', '.venv', '--python', '3.10'], installDir).catch(() => this.#run('uv', ['venv', '.venv'], installDir))
-        else await this.#run(pyBin, ['-m', 'venv', '.venv'], installDir)
-      }
-
-      // 4. 安装 PyTorch、项目依赖与 modelscope（按所选 pip 镜像站加速）
-      this.#set('deps', 58)
-      const pipBase = pipMirrorArgs(cfg.pipMirror)
-      const pipEnv: NodeJS.ProcessEnv = PIP_MIRROR_URLS[cfg.pipMirror]
-        ? { PIP_INDEX_URL: PIP_MIRROR_URLS[cfg.pipMirror], UV_DEFAULT_INDEX: PIP_MIRROR_URLS[cfg.pipMirror] }
-        : {}
-      const pipInstall = (pkgs: readonly string[], extra: readonly string[] = pipBase): Promise<void> =>
-        hasUv
-          ? this.#run('uv', ['pip', 'install', '--python', venvPy, ...extra, ...pkgs], installDir, pipEnv)
-          : this.#run(venvPy, ['-m', 'pip', 'install', ...extra, ...pkgs], installDir, pipEnv)
-      const attempts = torchIndexAttempts(device, cfg.pipMirror)
-      let torchOk = false
-      let lastTorchErr: unknown
-      for (const extra of attempts) {
-        try { await pipInstall(['torch', 'torchaudio'], extra); torchOk = true; break } catch (e) { lastTorchErr = e }
-      }
-      if (!torchOk) throw lastTorchErr
-      const extraReq = join(installDir, 'extra-req.txt')
-      if (await exists(extraReq)) await pipInstall(['-r', 'extra-req.txt'], [...pipBase, '--no-deps']).catch(() => undefined)
-      if (await exists(join(installDir, 'requirements.txt'))) await pipInstall(['-r', 'requirements.txt'])
-      await pipInstall(['modelscope', 'huggingface_hub', 'resampy', 'torchcodec'])
-
-      // 5. 下载预训练底模（魔搭优先）
-      this.#set('models', 78)
-      const env: NodeJS.ProcessEnv = cfg.mirror === 'hf-mirror' ? { HF_ENDPOINT: 'https://hf-mirror.com' } : {}
-      await this.#run(venvPy, ['-c', buildModelDownloadScript(cfg.version, cfg.mirror)], installDir, env)
-
-      // 6. 同步推理设备配置并写回插件配置
-      this.#set('config', 92)
-      await syncInferYaml(installDir, device, cfg.version).catch(() => undefined)
-      const parsed = (() => { try { return new URL(cfg.baseUrl) } catch { return new URL('http://127.0.0.1:9880') } })()
-      const host = parsed.hostname || '127.0.0.1'
-      const port = parsed.port || '9880'
-      const command = `"${venvPy}" api_v2.py -a ${host} -p ${port}`
-      await store.updateGptSovits({ enabled: true, mode: 'local', installDir, command })
-
-      this.#job = { state: 'done', step: 'done', progress: 100, logs: [...this.#logs] }
-    } catch (error) {
-      if (this.#cancelled) {
-        this.#job = { state: 'cancelled', step: this.#job.step, progress: this.#job.progress, logs: [...this.#logs] }
-        return
-      }
-      const message = error instanceof Error ? error.message : String(error)
-      this.#log(`[error] ${message}`)
-      this.#job = { state: 'failed', step: this.#job.step, progress: this.#job.progress, error: message, logs: [...this.#logs] }
+    // 2. 拉代码
+    this.#set(turn, 'repo', 6)
+    if (await exists(join(installDir, '.git'))) {
+      await run('git', ['pull', '--ff-only']).catch(() => this.#log('[dsh-grind] git pull skipped'))
+    } else if (!(await exists(join(installDir, 'api_v2.py')))) {
+      const branch = cfg.repoBranch.trim()
+      await run('git', ['clone', '--depth', '1', ...(branch ? ['--branch', branch] : []), '--', cfg.repoUrl.trim() || 'https://github.com/RVC-Boss/GPT-SoVITS.git', installDir], parentDir)
     }
+    await writeFile(join(installDir, OWN_MARK), '')
+
+    // 3. 独立的 Python 环境，不动电脑上原来的
+    this.#set(turn, 'venv', 12)
+    const venv = join(installDir, '.venv')
+    const bin = join(venv, windows ? 'Scripts' : 'bin')
+    const venvPy = join(bin, windows ? 'python.exe' : 'python')
+    if (!(await exists(venvPy))) {
+      if (python) await run(python[0], [...python.slice(1), '-m', 'venv', '.venv'])
+      else await run('uv', ['venv', '.venv', '--python', '>=3.10,<3.13'])
+    }
+
+    // 4. 依赖。有几个只有源码，要现编译，cmake 装在这个环境里就行
+    this.#set(turn, 'deps', 16)
+    const pipUrl = PIP_MIRROR_URLS[cfg.pipMirror]
+    const env: NodeJS.ProcessEnv = { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, ...(pipUrl ? { PIP_INDEX_URL: pipUrl, UV_DEFAULT_INDEX: pipUrl } : {}) }
+    const install = (args: readonly string[]): Promise<void> => (hasUv ? run('uv', ['pip', 'install', '--python', venvPy, ...args], installDir, env) : run(venvPy, ['-m', 'pip', 'install', ...args], installDir, env))
+    const ways = torchAttempts(device, cfg.pipMirror, this.#machine.platform, gpu?.name)
+    for (const [at, way] of ways.entries()) {
+      try { await install(way); break } catch (error) { if (turn.stop.signal.aborted || at === ways.length - 1) throw error }
+    }
+    this.#set(turn, 'deps', 34)
+    await install(['cmake', ...pipMirrorArgs(cfg.pipMirror)])
+    if (await exists(join(installDir, 'extra-req.txt'))) await install(['-r', 'extra-req.txt', '--no-deps', ...pipMirrorArgs(cfg.pipMirror)])
+    if (await exists(join(installDir, 'requirements.txt'))) await install(['-r', 'requirements.txt', ...pipMirrorArgs(cfg.pipMirror)])
+    await install(['resampy', ...pipMirrorArgs(cfg.pipMirror)])
+
+    // 5. 模型
+    await this.#models(turn, installDir, version, store, [50, 84])
+    for (const { file, unpack } of ARCHIVES) {
+      const done = join(installDir, `.venv/${file.path.split('/').at(-1)}.done`)
+      if (await exists(done)) continue
+      this.#log(`[dsh-grind] ${file.path.split('/').at(-1)} (${Math.round(file.size / 1e6)} MB)`)
+      await downloadModels(installDir, [file], cfg.mirror, {
+        signal: turn.stop.signal, ...(this.#deps.send ? { send: this.#deps.send } : {}),
+        onProgress: (part) => { if (!turn.stop.signal.aborted && file === ARCHIVES[0]!.file) this.#job = { ...this.#job, progress: Math.round(84 + 11 * part) } },
+      })
+      await run(venvPy, ['-c', unpack, join(installDir, file.path)])
+      await writeFile(done, '')
+      await rm(join(installDir, file.path), { force: true })
+    }
+
+    // 6. 写回配置
+    this.#set(turn, 'config', 98)
+    await syncInferYaml(installDir, device, version)
+    const at = (() => { try { return new URL(cfg.baseUrl) } catch { return new URL('http://127.0.0.1:9880') } })()
+    const command = `"${venvPy}" api_v2.py -a ${at.hostname || '127.0.0.1'} -p ${at.port || '9880'}`
+    await store.updateGptSovits({ enabled: true, mode: 'local', installDir, command, version })
   }
 }

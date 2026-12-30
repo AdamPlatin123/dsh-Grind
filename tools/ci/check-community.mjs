@@ -5,7 +5,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { parse } from 'yaml'
 
 const read = path => readFileSync(path, 'utf8')
-const forms = ['bug', 'suggestion']
+const forms = ['bug', 'suggestion', 'voice']
 const pages = [
   'README.md', 'README.en.md', 'CONTRIBUTING.md', 'CONTRIBUTING.en.md',
   'SECURITY.md', 'CODE_OF_CONDUCT.md', 'docs/guide.md', 'docs/development.md',

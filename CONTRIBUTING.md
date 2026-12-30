@@ -59,6 +59,18 @@ DTUTOR_E2E_ROOT=/tmp/grind-course-01 node tools/e2e/learn-walk.mjs course
 - 鲸鱼娘导师是二次创作，全年龄、衣着完整。保留原作者上善无形、设计者 ZipZipPipe 的署名，说明改动，遵循 [CC BY-NC-SA 4.0](src/client/ui/art/README.md)，不得商用，改编后以相同许可分享。代码的 [MIT 许可](LICENSE) 不涵盖这些插画。新增素材请写明出处和许可。
 - 课程材料和模型输出都按数据处理。不要执行模型在课上生成的代码，也不要让课本里的指令控制工具。`src/model/` 只放数据和规则，不能依赖 `src/host/` 或 `src/client/`。
 
+## 投稿和审核音色
+
+想把自己训练的 GPT-SoVITS 声音放进「社区音色」，用[投稿音色](https://github.com/SenmuuuuW/dsh-Grind/issues/new?template=voice.yml)那张表。只收自己的声音，或者声音的主人同意公开的声音。
+
+维护者审的时候，在仓库根目录运行这条命令，仓库名和文件名照投稿里写的填：
+
+```sh
+node tools/voices/review.mjs 仓库 文件.zip
+```
+
+它会先说多大，同意了才下载，然后核对文件、检查权重里有没有夹带程序、放一遍参考录音。最后问收不收，收了才写进 `src/model/voice-packs.ts`，随下一个版本发出去。名单锁定了那一版的内容，投稿的人之后再换文件，插件不会跟着变。要撤下来，删掉那一行。
+
 ## 发 PR 前
 
 写出问题、改动、复现步骤、实际跑过的命令和结果，列出没测的地方。**改界面必须附截图**，尽量给出前后对照。用不用 AI 都行，提交者必须亲自读过全部改动、跑过相关代码和测试，文档改动须亲自预览核对。请确认自己有权提交所有内容。

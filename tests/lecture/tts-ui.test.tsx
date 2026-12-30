@@ -96,12 +96,69 @@ it('顶栏显示当前音色，进弹窗顶部统一选声且全程零原生 sel
   expect(box.querySelector('[data-dt2-tts="dialog"]')).not.toBeNull()
 })
 
+const looked = (more: Record<string, unknown> = {}) => new Response(JSON.stringify({ ok: true, check: { system: 'mac', chip: 'Apple M3', memoryGb: 8, freeGb: 48, device: 'mps', downloadGb: 4, diskGb: 7, missing: [], ...more } }))
+/** 等安装前的检查回来。 */
+const checked = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
+
+it('没装 GPT-SoVITS 时先摆出电脑情况和要下多少；放不下或缺工具就没有安装按钮；可以选不装', async () => {
+  let more: Record<string, unknown> = {}
+  vi.stubGlobal('fetch', async (url: string) => (url.endsWith('/gptsovits/check') ? looked(more) : new Response(JSON.stringify(makeState()))))
+  await act(async () => { root.render(<><VoiceButton /><VoiceSettingsDialog /></>) })
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-action="voice"]')!.click() })
+  await checked()
+  const text = () => box.querySelector('[data-dt2-tts="gptsovits-check"]')!.textContent!
+  expect(text()).toContain('Apple M3 · 内存 8 GB · 还能放 48 GB')
+  expect(text()).toContain('约 4 GB，装好占约 7 GB')
+  expect(text()).toContain('内存只有 8 GB')
+  const install = () => box.querySelector('[data-dt2-tts="gptsovits-script-install"]')
+  expect(install()?.textContent).toContain('下载并安装（约 4 GB）')
+
+  more = { missing: ['compiler'] }
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="setup-connect-mode"]')!.click() })
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="setup-install-mode"]')!.click() })
+  await checked()
+  expect(text()).toContain('xcode-select --install')
+  expect(install()).toBeNull()
+  more = { blocked: 'disk', freeGb: 3 }
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="gptsovits-check-again"]')!.click() })
+  await checked()
+  expect(text()).toContain('这块盘只剩 3 GB')
+  expect(install()).toBeNull()
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="gptsovits-later"]')!.click() })
+  expect(box.querySelector('[data-dt2-tts="dialog"]')).toBeNull()
+})
+
+it('缺基础模型的声音说得出缺哪个，点了才补下；自己传录音要先确认能用', async () => {
+  const calls: Array<[string, unknown]> = []
+  const voice = { id: 'gs-4', name: '甲', refAudio: '/a.wav', promptText: '你好', promptLang: 'zh', textLang: 'auto', managedAudio: false, modelVersion: 'v4', lacks: 'v4' }
+  const state = makeState({ enabled: true, version: 'v2Pro', status: { phase: 'stopped', reachable: false, managed: false, logs: [] }, voices: [voice], models: [{ version: 'v2Pro', missing: 0 }, { version: 'v4', missing: 826_806_654 }] })
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => { calls.push([url, init?.body ? JSON.parse(String(init.body)) : undefined]); return new Response(JSON.stringify(state)) })
+  await act(async () => { root.render(<><VoiceButton /><VoiceSettingsDialog /></>) })
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-action="voice"]')!.click() })
+  const add = box.querySelector<HTMLButtonElement>('[data-dt2-tts="add-models"]')!
+  expect(add.parentElement!.textContent).toBe('念「甲」，还要 v4 的基础模型。补下模型（0.8 GB）')
+  await act(async () => { add.click() })
+  expect(calls.at(-1)).toEqual(['/diagnostic-tutor/voice/gptsovits/models', { version: 'v4' }])
+
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="add-gptsovits-voice"]')!.click() })
+  const save = () => box.querySelector<HTMLButtonElement>('[data-dt2-tts="save-gptsovits-voice"]')!
+  const path = Array.from(box.querySelectorAll<HTMLInputElement>('input')).find(({ placeholder }) => placeholder.includes('完整路径'))!
+  const fill = (value: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(path, value); path.dispatchEvent(new Event('input', { bubbles: true })) })
+  await fill('/b.wav')
+  expect(save().disabled).toBe(true)
+  await act(async () => { box.querySelector<HTMLInputElement>('[data-dt2-tts="voice-allowed"]')!.click() })
+  expect(save().disabled).toBe(false)
+  await fill('/c.wav')
+  expect(save().disabled).toBe(true)
+})
+
 it('未检测到 GPT-SoVITS 时显示安装/连接二选一引导，脚本失败后突出 DSH 会话修复', async () => {
   const calls: Array<[string, unknown]> = []
   let current = makeState()
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     calls.push([url, body])
+    if (url.endsWith('/gptsovits/check')) return looked()
     if (url.endsWith('/gptsovits/install')) {
       current = makeState({ install: { state: 'failed', step: 'deps', progress: 58, error: 'torch wheel missing', logs: ['pip failed'] } })
       return new Response(JSON.stringify(current))
@@ -137,7 +194,8 @@ it('未检测到 GPT-SoVITS 时显示安装/连接二选一引导，脚本失败
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="gptsovits-uninstall-ok"]')!.click() })
   expect(calls.some(([url]) => url.endsWith('/gptsovits/uninstall'))).toBe(true)
 
-  // 脚本安装失败后突出「用 DSH 会话接手修复」
+  // 安装失败后突出「让 DSH 帮我修」
+  await checked()
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="gptsovits-script-install"]')!.click() })
   const repairBtn = box.querySelector<HTMLButtonElement>('[data-dt2-tts="gptsovits-dsh-repair"]')
   expect(repairBtn?.className).toContain('dt2-btn-accent')
@@ -147,54 +205,32 @@ it('未检测到 GPT-SoVITS 时显示安装/连接二选一引导，脚本失败
   expect(calls.some(([url, body]) => url.endsWith('/gptsovits/session') && (body as { mode?: string }).mode === 'repair')).toBe(true)
 })
 
-it('社区音色必须先确认三方数据提示才联网，确认后支持魔搭浏览与让 DSH 帮找角色音色', async () => {
+it('社区音色先说清从哪来，同意了才联网；只有审过的，能投稿，不能填别的仓库', async () => {
   const fetched: string[] = []
-  const searchCalls: unknown[] = []
+  const imported: unknown[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     fetched.push(url)
-    if (url.includes('/community/browse')) {
-      return new Response(JSON.stringify({ ok: true, repo: 'aihobbyist/GPT-SoVITS_Model_Collection', root: '', entries: [{ name: '原神', path: '原神', type: 'tree', size: 0 }] }))
-    }
-    if (url.endsWith('/community/search-session')) {
-      searchCalls.push(JSON.parse(String(init?.body)))
-      return new Response(JSON.stringify({ ok: true, prompted: true, prompt: 'find prompt' }))
-    }
+    if (url.includes('/community/browse')) return new Response(JSON.stringify({ ok: true, root: '', entries: [{ name: '原神', path: '原神', type: 'tree', size: 0 }, { name: '甲_ZH.zip', path: '甲_ZH.zip', type: 'blob', size: 213e6 }] }))
+    if (url.endsWith('/community/import')) { imported.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ ok: true, job: { state: 'failed', step: 'extracting', progress: 84, code: 'unsafe-weights' } })) }
     return new Response(JSON.stringify(makeState()))
   })
-  const openPlainSession = vi.fn(async () => 'session-find-1')
-  unbind = bindStudyHost({
-    currentSession: () => undefined, isBlank: () => false, canOpen: () => true,
-    openSession: () => {}, ready: async () => {}, newSession: async () => 's', openPlainSession, showPanel: () => {},
-  })
-
   await act(async () => { root.render(<><VoiceButton /><VoiceSettingsDialog /></>) })
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-action="voice"]')!.click() })
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts-tab="community"]')!.click() })
-
-  expect(box.querySelector('[data-dt2-tts="community-gate"]')).not.toBeNull()
-  expect(fetched.some((u) => u.includes('/community/browse'))).toBe(false)
+  expect(box.querySelector('[data-dt2-tts="community-gate"]')?.textContent).toContain('不能商用')
+  expect(fetched.some((url) => url.includes('/community/'))).toBe(false)
 
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="community-consent"]')!.click() })
-  expect(fetched.some((u) => u.includes('/community/browse'))).toBe(true)
-  expect(box.querySelector('[data-dt2-tts="community-list"]')?.textContent).toContain('原神')
+  const list = box.querySelector('[data-dt2-tts="community-list"]')!
+  expect(list.textContent).toContain('原神')
+  expect(list.textContent).toContain('213 MB')
+  expect(box.textContent).toContain('CC BY-NC')
+  expect(box.querySelector<HTMLAnchorElement>('a[href*="template=voice.yml"]')?.textContent).toContain('投稿音色')
+  expect(box.querySelectorAll('[data-dt2-tts="dialog"] input')).toHaveLength(0)
 
-  const verCombo = box.querySelector<HTMLButtonElement>('[data-dt2-tts="community-search-version"]')
-  expect(verCombo?.dataset.value).toBe('auto')
-  await act(async () => { verCombo!.click() })
-  const v2ProOpt = box.querySelector<HTMLButtonElement>('[role="option"][data-value="v2Pro"]')
-  expect(v2ProOpt?.textContent).toContain('~2.5–3.5 GB')
-  await act(async () => { v2ProOpt!.click() })
-  expect(verCombo?.dataset.value).toBe('v2Pro')
-
-  const input = box.querySelector<HTMLInputElement>('[data-dt2-tts="community-search-input"]')!
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    setter.call(input, '雷电将军')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-tts="community-dsh-find"]')!.click() })
-  expect(openPlainSession).toHaveBeenCalledTimes(1)
-  expect(searchCalls).toEqual([{ character: '雷电将军', sessionId: 'session-find-1', locale: 'zh', version: 'v2Pro' }])
+  await act(async () => { Array.from(list.querySelectorAll('button')).find(({ textContent }) => textContent === '下载')!.click() })
+  expect(imported).toEqual([{ repo: 'aihobbyist/GPT-SoVITS_Model_Collection', path: '甲_ZH.zip' }])
+  expect(box.textContent).toContain('可能夹带了程序，没有使用')
 })
 
 it('试听语音出错时直接显示详细报错，并提供「让 DSH 解决」按钮一键带入错因；冷启动时展示全屏阻塞遮罩', async () => {

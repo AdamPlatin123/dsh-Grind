@@ -40,7 +40,7 @@ export const GptSovitsConfigSchema = z.object({
   baseUrl: TtsUrlSchema.default('http://127.0.0.1:9880'),
   installDir: z.string().trim().max(600).default(''),
   command: z.string().trim().max(800).default(''),
-  version: z.enum(GPTSOVITS_VERSIONS).default('v5turbo'),
+  version: z.enum(GPTSOVITS_VERSIONS).default('v2Pro'),
   device: z.enum(GPTSOVITS_DEVICES).default('auto'),
   mirror: z.enum(GPTSOVITS_MIRRORS).default('modelscope-first'),
   pipMirror: z.enum(GPTSOVITS_PIP_MIRRORS).default('aliyun'),

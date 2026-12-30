@@ -1,0 +1,75 @@
+name: 投稿音色 / Submit a voice
+description: 把你训练好的 GPT-SoVITS 声音放进「社区音色」。Share a GPT-SoVITS voice you made.
+title: "[Voice] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        每个投稿都由维护者下载、检查、试听，合适的随下一个版本放进「社区音色」。只收你自己的声音，或者声音的主人同意公开的声音。游戏和动画角色、明星、别人的录音，没有授权都不收。
+        A maintainer downloads, checks and listens to every submission. Accepted voices ship with the next release. Submit only your own voice, or one whose owner agreed to publish it.
+
+        先把音色打成一个 zip，公开传到 [魔搭](https://www.modelscope.cn/) 的模型仓库里。zip 里要有一份 `.pth`（有 `.ckpt` 也放上）和一段 3～10 秒的参考录音，录音的文件名就写里面说的那句话。
+  - type: input
+    id: voice-name
+    attributes:
+      label: 音色叫什么 / Voice name
+      placeholder: 温柔女声
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: 怎么署你的名 / Credit
+      description: 会显示在音色旁边。Shown next to the voice.
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: 魔搭仓库 / ModelScope repository
+      placeholder: 你的用户名/仓库名
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: 仓库里的哪个 zip / Path of the zip file
+      placeholder: 温柔女声.zip
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: 参考录音说的是什么话 / Language of the reference recording
+      options:
+        - 中文 / Chinese
+        - 英文 / English
+        - 日文 / Japanese
+        - 韩文 / Korean
+        - 粤语 / Cantonese
+    validations:
+      required: true
+  - type: textarea
+    id: rights
+    attributes:
+      label: 声音是谁的，你为什么能公开它 / Whose voice is it, and why may you publish it?
+      description: 是自己的就写「我自己录的」。是别人的，写清对方同意了什么，贴上能公开的凭据。别贴身份证、电话这些。Do not post private documents.
+    validations:
+      required: true
+  - type: dropdown
+    id: license
+    attributes:
+      label: 别人可以怎么用 / License
+      options:
+        - CC BY 4.0（署名就能用）
+        - CC BY-NC 4.0（署名，不能商用）
+        - CC0 1.0（随便用）
+    validations:
+      required: true
+  - type: checkboxes
+    id: promise
+    attributes:
+      label: 确认 / Confirm
+      options:
+        - label: 上面写的都是真的。声音的主人要撤回时，我会来说一声。/ This is true, and I will report it if the owner withdraws consent.
+          required: true

@@ -43,6 +43,8 @@ export function GptSovitsVoicesSection({
   const [gptWeights, setGptWeights] = useState('')
   const [sovitsWeights, setSovitsWeights] = useState('')
   const [modelVersion, setModelVersion] = useState<GptSovitsVersion>('auto')
+  // 换了录音就要再问一次：这段声音能不能用
+  const [allowed, setAllowed] = useState('')
   const refPreviewAudio = useRef<HTMLAudioElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -55,14 +57,14 @@ export function GptSovitsVoicesSection({
 
   const startNew = (): void => {
     setVoiceId(undefined); setVoiceName(''); setRefAudio(''); setRefFileName(''); setPromptText('')
-    setPromptLang(locale === 'en' ? 'en' : 'zh'); setTextLang('auto'); setGptWeights(''); setSovitsWeights(''); setModelVersion('auto')
+    setPromptLang(locale === 'en' ? 'en' : 'zh'); setTextLang('auto'); setGptWeights(''); setSovitsWeights(''); setModelVersion('auto'); setAllowed('')
     setEditing(true); onError(null)
   }
 
   const startEdit = (voice: GptSovitsVoiceView): void => {
     setVoiceId(voice.id); setVoiceName(voice.name); setRefAudio(voice.refAudio); setRefFileName(voice.refFileName ?? '')
     setPromptText(voice.promptText); setPromptLang(voice.promptLang); setTextLang(voice.textLang)
-    setGptWeights(voice.gptWeights ?? ''); setSovitsWeights(voice.sovitsWeights ?? ''); setModelVersion(voice.modelVersion ?? 'auto')
+    setGptWeights(voice.gptWeights ?? ''); setSovitsWeights(voice.sovitsWeights ?? ''); setModelVersion(voice.modelVersion ?? 'auto'); setAllowed(voice.refAudio)
     setEditing(true); onError(null)
   }
 
@@ -156,6 +158,12 @@ export function GptSovitsVoicesSection({
             </div>
             <input className="dt2-input" value={refAudio} placeholder={gsCopy.refPathPlaceholder} onChange={(e) => { setRefAudio(e.target.value); setRefFileName('') }} />
           </div>
+          {refAudio.trim() && (
+            <label className="dt2-tts-check">
+              <input type="checkbox" data-dt2-tts="voice-allowed" checked={allowed === refAudio} onChange={(e) => setAllowed(e.target.checked ? refAudio : '')} />
+              <span>{gsCopy.voiceAllowed}</span>
+            </label>
+          )}
           <label className="dt2-tts-field"><span>{gsCopy.promptText}</span><input className="dt2-input" value={promptText} maxLength={400} placeholder={gsCopy.promptTextPlaceholder} onChange={(e) => setPromptText(e.target.value)} /></label>
           <div className="dt2-tts-grid">
             <div className="dt2-tts-field"><span>{gsCopy.promptLang}</span><SelectMenu compact value={promptLang} options={langOpts} ariaLabel={gsCopy.promptLang} onChange={(v) => setPromptLang(v as GptSovitsLang)} /></div>
@@ -172,7 +180,7 @@ export function GptSovitsVoicesSection({
             </div>
           </Collapsible>
           <div className="dt2-tts-actions">
-            <button type="button" className="dt2-btn dt2-btn-accent" disabled={busy} onClick={() => { void handleSave() }}>{copy.save}</button>
+            <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-tts="save-gptsovits-voice" disabled={busy || !refAudio.trim() || allowed !== refAudio} onClick={() => { void handleSave() }}>{copy.save}</button>
             <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => setEditing(false)}>{copy.cancel}</button>
           </div>
         </div>

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { GPTSOVITS_DEVICES, GPTSOVITS_MIRRORS, GPTSOVITS_PIP_MIRRORS, GPTSOVITS_VERSIONS } from '../../model/tts-types.js'
+import { GPTSOVITS_DEVICES, GPTSOVITS_MIRRORS, GPTSOVITS_INSTALLABLE, GPTSOVITS_PIP_MIRRORS, GPTSOVITS_VERSIONS } from '../../model/tts-types.js'
 import type { GptSovitsDevice, GptSovitsMirror, GptSovitsPipMirror, GptSovitsVersion } from '../../model/tts-types.js'
 import { setBoardPrefs, useBoardPrefs } from '../lecture/prefs.js'
 import { useText as useLectureText } from '../lecture/text.js'
@@ -16,6 +16,7 @@ import { Icon } from '../ui/icons.js'
 import { Collapsible, SelectMenu } from '../ui/select-menu.js'
 import {
   TtsApiError,
+  addGptSovitsModels,
   cancelGptSovitsInstall,
   controlGptSovits,
   saveGptSovitsConfig,
@@ -23,6 +24,7 @@ import {
   triggerGptSovitsSession,
   uninstallGptSovits,
 } from './api.js'
+import { SetupCheck } from './gptsovits-setup.js'
 import { GptSovitsVoicesSection } from './gptsovits-voices.js'
 import { applyRawTtsState, closeVoiceSettings, refreshTtsState, setVoiceBlocking, useTtsState } from './store.js'
 import { ttsErrorText, useTtsText } from './text.js'
@@ -55,7 +57,7 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
   const [baseUrl, setBaseUrl] = useState(gs?.baseUrl ?? 'http://127.0.0.1:9880')
   const [installDir, setInstallDir] = useState(gs?.installDir ?? '')
   const [command, setCommand] = useState(gs?.command ?? '')
-  const [version, setVersion] = useState<GptSovitsVersion>(gs?.version ?? 'v5turbo')
+  const [version, setVersion] = useState<GptSovitsVersion>(gs?.version ?? 'v2Pro')
   const [device, setDevice] = useState<GptSovitsDevice>(gs?.device ?? 'auto')
   const [mirror, setMirror] = useState<GptSovitsMirror>(gs?.mirror ?? 'modelscope-first')
   const [pipMirror, setPipMirror] = useState<GptSovitsPipMirror>(gs?.pipMirror ?? 'aliyun')
@@ -79,6 +81,7 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
   }, [installing])
 
   const versionOpts = useMemo(() => GPTSOVITS_VERSIONS.map((v) => ({ value: v, label: gsCopy.versions[v] })), [gsCopy.versions])
+  const installOpts = useMemo(() => GPTSOVITS_INSTALLABLE.map((v) => ({ value: v, label: gsCopy.versions[v] })), [gsCopy.versions])
   const deviceOpts = useMemo(() => GPTSOVITS_DEVICES.map((d) => ({ value: d, label: gsCopy.devices[d] })), [gsCopy.devices])
   const mirrorOpts = useMemo(() => GPTSOVITS_MIRRORS.map((m) => ({ value: m, label: gsCopy.mirrors[m] })), [gsCopy.mirrors])
   const pipMirrorOpts = useMemo(() => GPTSOVITS_PIP_MIRRORS.map((m) => ({ value: m, label: gsCopy.pipMirrors[m] })), [gsCopy.pipMirrors])
@@ -128,6 +131,11 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
     try { applyRawTtsState(await startGptSovitsInstall(currentConfigPatch({ mode: 'local' }))) } catch (error) {
       setErr(ttsErrorText(copy, error instanceof TtsApiError ? error.code : 'failed', error instanceof Error ? error.message : undefined))
     } finally { setBusy(false) }
+  }
+
+  const handleAddModels = async (wanted: GptSovitsVersion): Promise<void> => {
+    setBusy(true); setErr(null); setNotice(null)
+    try { applyRawTtsState(await addGptSovitsModels(wanted)) } catch (error) { setErr(ttsErrorText(copy, error instanceof TtsApiError ? error.code : 'failed')) } finally { setBusy(false) }
   }
 
   const handleControl = async (action: 'start' | 'stop' | 'test'): Promise<void> => {
@@ -191,6 +199,9 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
   const usesManagedDir = !gs?.installDir.trim() || gs.installDir.trim() === gs.defaultInstallDir
   const willDeleteFiles = Boolean(gs?.hasManagedFiles && usesManagedDir)
 
+  // 选了哪个版本、列表里的声音是哪个版本的，就要有哪个版本的基础模型
+  const lacking = installing ? [] : (gs?.models ?? []).filter(({ version: one, missing }) => missing > 0 && (one === gs?.version || voices.some(({ lacks }) => lacks === one)))
+
   const uninstallBox = confirmUninstall ? (
     <div className="dt2-tts-form" data-dt2-tts="gptsovits-uninstall-confirm">
       <p className="dt2-set-note">{willDeleteFiles ? gsCopy.uninstallConfirmLocal(gs?.defaultInstallDir ?? '~/.dsh/diagnostic-tutor/tts/gpt-sovits') : gsCopy.uninstallConfirmRemote}</p>
@@ -228,7 +239,7 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
             {setupMode === 'install' ? (
               <>
                 <div className="dt2-set-group">
-                  <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.version}</span></div><SelectMenu compact value={version} options={versionOpts} ariaLabel={gsCopy.version} dataAttr="gs-version" onChange={(v) => setVersion(v as GptSovitsVersion)} /></div>
+                  <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.version}</span></div><SelectMenu compact value={version} options={installOpts} ariaLabel={gsCopy.version} dataAttr="gs-version" onChange={(v) => setVersion(v as GptSovitsVersion)} /></div>
                   <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.device}</span></div><SelectMenu compact value={device} options={deviceOpts} ariaLabel={gsCopy.device} dataAttr="gs-device" onChange={(v) => setDevice(v as GptSovitsDevice)} /></div>
                   <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.mirror}</span></div><SelectMenu compact value={mirror} options={mirrorOpts} ariaLabel={gsCopy.mirror} dataAttr="gs-mirror" onChange={(v) => setMirror(v as GptSovitsMirror)} /></div>
                   <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.pipMirror}</span></div><SelectMenu compact value={pipMirror} options={pipMirrorOpts} ariaLabel={gsCopy.pipMirror} dataAttr="gs-pip-mirror" onChange={(v) => setPipMirror(v as GptSovitsPipMirror)} /></div>
@@ -242,11 +253,8 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
                     </div>
                   </div>
                 </Collapsible>
-                <div className="dt2-tts-actions">
-                  <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-tts="gptsovits-script-install" disabled={busy} onClick={() => { void handleScriptInstall() }}><Icon name="down" size={14} />{gsCopy.scriptInstallBtn}</button>
-                  <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-tts="gptsovits-dsh-install" disabled={busy} onClick={() => { void handleOpenDshSession('install') }}>{gsCopy.dshInstallLink}</button>
-                  {gs?.hasManagedFiles && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-tts="gptsovits-uninstall" disabled={busy} onClick={() => setConfirmUninstall((v) => !v)}>{gsCopy.cleanResidualBtn}</button>}
-                </div>
+                <SetupCheck version={version} device={device} installDir={installDir.trim()} busy={busy} onInstall={() => { void handleScriptInstall() }} onAskDsh={() => { void handleOpenDshSession('install') }} />
+                {gs?.hasManagedFiles && <div className="dt2-tts-actions"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-tts="gptsovits-uninstall" disabled={busy} onClick={() => setConfirmUninstall((v) => !v)}>{gsCopy.cleanResidualBtn}</button></div>}
               </>
             ) : (
               <>
@@ -326,12 +334,19 @@ export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }
         </div>
       )}
 
+      {lacking.map(({ version: one, missing }) => (
+        <div key={one} className="dt2-tts-warn dt2-tts-lack" role="note">
+          <span>{gsCopy.lackModel(one, voices.filter(({ lacks }) => lacks === one).map(({ name }) => name))}</span>
+          <button type="button" className="dt2-btn" data-dt2-tts="add-models" disabled={busy} onClick={() => { void handleAddModels(one) }}>{gsCopy.addModel((missing / 1e9).toFixed(1))}</button>
+        </div>
+      ))}
+
       <GptSovitsVoicesSection voices={voices} baseVersion={version} player={player} onNotice={setNotice} onError={setErr} />
 
       <section className="dt2-set-sec">
         <Collapsible title={gsCopy.settingsTitle}>
           <div className="dt2-set-group">
-            <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.version}</span></div><SelectMenu compact value={version} options={versionOpts} ariaLabel={gsCopy.version} dataAttr="gs-version" onChange={(v) => { setVersion(v as GptSovitsVersion); void quickPatch({ version: v }) }} /></div>
+            <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.version}</span></div><SelectMenu compact value={version} options={gs?.models ? installOpts : versionOpts} ariaLabel={gsCopy.version} dataAttr="gs-version" onChange={(v) => { setVersion(v as GptSovitsVersion); void quickPatch({ version: v }) }} /></div>
             <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.device}</span></div><SelectMenu compact value={device} options={deviceOpts} ariaLabel={gsCopy.device} dataAttr="gs-device" onChange={(v) => { setDevice(v as GptSovitsDevice); void quickPatch({ device: v }) }} /></div>
             <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.mirror}</span></div><SelectMenu compact value={mirror} options={mirrorOpts} ariaLabel={gsCopy.mirror} dataAttr="gs-mirror" onChange={(v) => { setMirror(v as GptSovitsMirror); void quickPatch({ mirror: v }) }} /></div>
             <div className="dt2-set-row"><div className="dt2-set-row-label"><span>{gsCopy.pipMirror}</span></div><SelectMenu compact value={pipMirror} options={pipMirrorOpts} ariaLabel={gsCopy.pipMirror} dataAttr="gs-pip-mirror" onChange={(v) => { setPipMirror(v as GptSovitsPipMirror); void quickPatch({ pipMirror: v }) }} /></div>

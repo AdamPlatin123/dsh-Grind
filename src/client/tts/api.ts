@@ -8,6 +8,7 @@ import type {
   GptSovitsPipMirror,
   GptSovitsVersion,
   OpenAiAudioFormat,
+  SetupCheckView,
   TtsStateView,
 } from '../../model/tts-types.js'
 
@@ -74,6 +75,11 @@ export const saveGptSovitsConfig = (patch: GptSovitsConfigPatch): Promise<RawVoi
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(patch),
   })
+
+const post = <T,>(path: string, body: unknown): Promise<T> => callJson<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+export const checkGptSovits = (wanted: { readonly version: GptSovitsVersion; readonly device: GptSovitsDevice; readonly installDir: string }): Promise<{ readonly check: SetupCheckView }> => post('/gptsovits/check', wanted)
+export const addGptSovitsModels = (version: GptSovitsVersion): Promise<RawVoiceState> => post('/gptsovits/models', { version })
 
 export const startGptSovitsInstall = (patch?: GptSovitsConfigPatch): Promise<RawVoiceState> =>
   callJson<RawVoiceState>('/gptsovits/install', {
@@ -194,31 +200,15 @@ export const browseCommunityRepo = (
 ): Promise<{ readonly repo: string; readonly root: string; readonly entries: readonly CommunityEntry[] }> =>
   callJson(`/community/browse?repo=${encodeURIComponent(repo)}&root=${encodeURIComponent(root)}`)
 
-export const importCommunityItem = (
-  repo: string,
-  path: string,
-  name?: string,
-): Promise<{ readonly job: CommunityJobView }> =>
+export const importCommunityItem = (repo: string, path: string): Promise<{ readonly job: CommunityJobView }> =>
   callJson('/community/import', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ repo, path, ...(name ? { name } : {}) }),
+    body: JSON.stringify({ repo, path }),
   })
 
 export const fetchCommunityJob = (): Promise<{ readonly job: CommunityJobView }> =>
   callJson('/community/job')
-
-export const triggerCommunitySearchSession = (
-  character: string,
-  sessionId: string,
-  locale: 'zh' | 'en',
-  version: GptSovitsVersion = 'auto',
-): Promise<{ readonly prompted: boolean; readonly reason?: string; readonly prompt: string }> =>
-  callJson('/community/search-session', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ character, ...(sessionId ? { sessionId } : {}), locale, version }),
-  })
 
 export interface OpenAiEndpointDraft {
   readonly id?: string | undefined

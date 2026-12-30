@@ -141,6 +141,10 @@ export const TTS_STYLES = `
 
 .dt2-tts-logs { max-height: 156px; margin: 0; padding: 10px 12px; overflow: auto; border-radius: 10px; background: var(--dt2-raised); border: 0.5px solid var(--dt2-line); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--dt2-muted); }
 .dt2-tts-notice { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--dt2-tint); color: var(--dt2-accent-ink); font-size: 12.5px; line-height: 1.5; }
+.dt2-tts-lack { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.dt2-tts-specs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 1.6; }
+.dt2-tts-specs dt { color: var(--dt2-muted); }
+.dt2-tts-specs dd { margin: 0; }
 .dt2-tts-warn { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 13px; line-height: 1.6; }
 .dt2-tts-err { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); font-size: 12.5px; line-height: 1.5; }
 .dt2-tts-err-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

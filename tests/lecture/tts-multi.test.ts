@@ -1,20 +1,25 @@
 /** 多来源 TTS：URL 安全校验、本机配置与参考音频、GPT-SoVITS 托管与优先队列、OpenAI 兼容合成及冷启动阻塞。 */
+import type { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { remoteVoice } from '../../src/client/lecture/cloud-voice.js'
 import type { Voice } from '../../src/client/lecture/voice.js'
 import { GptSovitsRuntime } from '../../src/host/lecture/gptsovits.js'
-import { patchInferYamlText, resolveGptSovitsDevice, syncInferYaml } from '../../src/host/lecture/gptsovits-device.js'
-import { buildModelDownloadScript, pipMirrorArgs, torchIndexAttempts } from '../../src/host/lecture/gptsovits-install.js'
+import { checkComputer } from '../../src/host/lecture/gptsovits-check.js'
+import { OWN_MARK, patchInferYamlText, resolveGptSovitsDevice, syncInferYaml } from '../../src/host/lecture/gptsovits-device.js'
+import { GptSovitsInstaller, pipMirrorArgs, torchAttempts } from '../../src/host/lecture/gptsovits-install.js'
+import { downloadModels, lackedBy } from '../../src/host/lecture/gptsovits-models.js'
 import { createVoiceHandler, openAiSpeechUrl, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
-import { buildCommunitySearchPrompt, inferLangFromPath, isSafeRepoPath, scanVoiceDirectory, TtsCommunity } from '../../src/host/lecture/tts-community.js'
+import { inferLangFromPath, isSafeRepoPath, TtsCommunity } from '../../src/host/lecture/tts-community.js'
 import { buildGptSovitsPrompt, detectAudioFormat, TtsStore } from '../../src/host/lecture/tts-config.js'
-import { inferVoiceVersion, isAllowedTtsUrl, parseVoiceChoice, VOICE_PREF_RE } from '../../src/model/tts.js'
+import { GptSovitsConfigSchema, inferVoiceVersion, isAllowedTtsUrl, parseVoiceChoice, VOICE_PREF_RE } from '../../src/model/tts.js'
+import { VOICE_COLLECTIONS } from '../../src/model/voice-packs.js'
 
 function wav(samples = 160): Buffer {
   const buf = Buffer.alloc(44 + samples)
@@ -489,26 +494,109 @@ describe('前端 GPT-SoVITS 阻塞冷启动与预取策略', () => {
   })
 })
 
-describe('脚本安装与社区音色模块', () => {
-  it('模型下载脚本遵循魔搭优先与 modelscope-only 开关，pip 默认走清华镜像站', () => {
-    const msFirst = buildModelDownloadScript('v5turbo', 'modelscope-first')
-    expect(msFirst).toContain('PREFER_MS = True')
-    expect(msFirst).toContain('ALLOW_HF = True')
-    expect(msFirst).toContain('snapshot_download')
-    expect(msFirst).toContain('fast_langdetect')
+const sha = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
 
-    const msOnly = buildModelDownloadScript('v2Pro', 'modelscope-only')
-    expect(msOnly).toContain('PREFER_MS = True')
-    expect(msOnly).toContain('ALLOW_HF = False')
-    expect(msOnly).toContain('GPT-SoVITS-v2pro')
+/** 最简单的压缩包：不压缩，也不写校验码。 */
+function zipOf(files: Record<string, Buffer>): Buffer {
+  const parts: Buffer[] = []
+  const list: Buffer[] = []
+  let at = 0
+  for (const [name, body] of Object.entries(files)) {
+    const title = Buffer.from(name)
+    const head = Buffer.alloc(30)
+    head.write('PK\x03\x04', 'latin1')
+    head.writeUInt32LE(body.length, 18); head.writeUInt32LE(body.length, 22); head.writeUInt16LE(title.length, 26)
+    const row = Buffer.alloc(46)
+    row.write('PK\x01\x02', 'latin1')
+    row.writeUInt16LE(0x800, 8); row.writeUInt32LE(body.length, 20); row.writeUInt32LE(body.length, 24); row.writeUInt16LE(title.length, 28); row.writeUInt32LE(at, 42)
+    parts.push(head, title, body)
+    list.push(row, title)
+    at += 30 + title.length + body.length
+  }
+  const end = Buffer.alloc(22)
+  end.write('PK\x05\x06', 'latin1')
+  end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(Buffer.concat(list).length, 12); end.writeUInt32LE(at, 16)
+  return Buffer.concat([...parts, ...list, end])
+}
 
+/** 像真权重一样的文件：开头两个字节是版本，里面写着要用 Python 的哪样东西。 */
+function weights(mark: string, module = 'collections', name = 'OrderedDict'): Buffer {
+  const file = zipOf({ 'archive/data.pkl': Buffer.from(`\x80\x02c${module}\n${name}\n)R.`, 'latin1'), 'archive/version': Buffer.from('3') })
+  file.write(mark, 0, 'latin1')
+  return file
+}
+
+describe('安装与社区音色', () => {
+  it('PyTorch 装的是带显卡加速的那一份，50 系用新的；没有显卡的不装显卡版', () => {
+    const win = torchAttempts('cuda', 'aliyun', 'win32', 'NVIDIA GeForce RTX 4060 Ti')
+    // 阿里云只有一页文件列表，当成索引去找会落空，再从 PyPI 装成不带加速的
+    expect(win[0]).toEqual(['torch==2.6.0+cu124', 'torchaudio==2.6.0+cu124', '--index-url', 'https://mirrors.aliyun.com/pypi/simple', '--find-links', 'https://mirrors.aliyun.com/pytorch-wheels/cu124/'])
+    expect(win[1]).toEqual(['torch==2.6.0+cu124', 'torchaudio==2.6.0+cu124', '--index-url', 'https://download.pytorch.org/whl/cu124'])
+    expect(torchAttempts('cuda', 'pypi', 'win32', 'NVIDIA GeForce RTX 5070')).toEqual([['torch==2.7.1+cu128', 'torchaudio==2.7.1+cu128', '--index-url', 'https://download.pytorch.org/whl/cu128']])
+    expect(torchAttempts('cpu', 'tuna', 'linux')[0]![0]).toBe('torch==2.6.0+cpu')
+    expect(torchAttempts('mps', 'pypi', 'darwin')).toEqual([['torch>=2.6,<2.9', 'torchaudio>=2.6,<2.9']])
     expect(pipMirrorArgs('tuna')).toEqual(['--index-url', 'https://pypi.tuna.tsinghua.edu.cn/simple'])
-    expect(pipMirrorArgs('pypi')).toEqual([])
-    const cudaTuna = torchIndexAttempts('cuda', 'tuna')
-    expect(cudaTuna).toHaveLength(2)
-    expect(cudaTuna[0]).toContain('https://mirror.sjtu.edu.cn/pytorch-wheels/cu124')
-    expect(cudaTuna[0]).toContain('--extra-index-url')
-    expect(cudaTuna[1]).toContain('https://download.pytorch.org/whl/cu124')
+  })
+
+  it('装之前先看电脑：缺什么列什么，Intel 的 Mac 和放不下的不让开始', async () => {
+    const wanted = { version: 'v2Pro' as const, device: 'auto' as const, installDir: tmpdir() }
+    const has = (all: Record<string, string>) => async (cmd: string, args: readonly string[]) => all[[cmd, ...args].join(' ')] ?? all[cmd]
+    const mac = await checkComputer(wanted, { machine: { platform: 'darwin', arch: 'arm64' }, run: has({ git: 'git version 2', 'xcode-select': '/x', python3: '3.14' }) })
+    expect([mac.device, mac.missing, mac.downloadGb, mac.diskGb]).toEqual(['mps', ['python'], 4, 7])
+    const win = await checkComputer({ ...wanted, version: 'v4' }, { machine: { platform: 'win32', arch: 'x64' }, run: has({ py: '3.10', 'nvidia-smi': 'NVIDIA GeForce RTX 3050, 8192\n' }) })
+    expect([win.device, win.gpu, win.gpuMemoryGb, win.missing]).toEqual(['cuda', 'NVIDIA GeForce RTX 3050', 8, ['git', 'compiler']])
+    expect((await checkComputer(wanted, { machine: { platform: 'darwin', arch: 'x64' }, run: async () => undefined })).blocked).toBe('intel-mac')
+  })
+
+  it('下到的内容不对就删掉，换一个地方再下；下好的不再下', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-known-'))
+    const right = Buffer.from('right content')
+    const file = { path: 'GPT_SoVITS/pretrained_models/a/b.bin', size: right.length, sha256: sha(right), modelscope: 'a/b.bin', huggingface: 'r/resolve/x/a/b.bin' }
+    const asked: string[] = []
+    const send = (async (url: string) => { asked.push(new URL(url).host); return new Response(asked.length === 1 ? 'wrong content' : right) }) as unknown as typeof fetch
+    await downloadModels(dir, [file], 'modelscope-first', { send })
+    await downloadModels(dir, [file], 'modelscope-first', { send })
+    expect(asked).toEqual(['www.modelscope.cn', 'hf-mirror.com'])
+    expect(await readFile(join(dir, file.path))).toEqual(right)
+    expect(await readdir(join(dir, 'GPT_SoVITS/pretrained_models/a'))).toEqual(['b.bin'])
+    await expect(downloadModels(dir, [{ ...file, path: 'x.bin', sha256: '0'.repeat(64) }], 'modelscope-only', { send })).rejects.toThrow('mismatch')
+    expect(asked).toHaveLength(3)
+  })
+
+  it('v4 的声音缺基础模型时说得出缺哪个；自带权重的 v2Pro 声音不用等 v2ProPlus 的', () => {
+    const models = [{ version: 'v2Pro' as const, missing: 0 }, { version: 'v2ProPlus' as const, missing: 9 }, { version: 'v4' as const, missing: 9 }]
+    const voice = (modelVersion?: 'v4' | 'v2ProPlus', sovitsWeights?: string) => ({ id: 'a', name: 'a', refAudio: 'a', promptText: '', promptLang: 'zh' as const, textLang: 'auto' as const, modelVersion, sovitsWeights })
+    expect([lackedBy(voice('v4', '/a.pth'), 'v2Pro', models), lackedBy(voice('v2ProPlus', '/a.pth'), 'v2Pro', models), lackedBy(voice('v2ProPlus'), 'v2Pro', models), lackedBy(voice(), 'v2Pro', models), lackedBy(voice('v4'), 'v2Pro', undefined)])
+      .toEqual(['v4', undefined, 'v2ProPlus', undefined, undefined])
+  })
+
+  it('念过下载来的声音以后，再念没带权重的声音，要换回基础模型', async () => {
+    const asked: string[] = []
+    const runtime = new GptSovitsRuntime({ send: (async (url: string) => { asked.push(url.replace('http://127.0.0.1:9880', '')); return url.endsWith('/tts') ? new Response(new Uint8Array(wav())) : new Response('{}') }) as unknown as typeof fetch })
+    const config = GptSovitsConfigSchema.parse({ enabled: true })
+    const plain = { id: 'p', name: 'p', refAudio: '/r.wav', promptText: '好', promptLang: 'zh' as const, textLang: 'auto' as const }
+    for (const voice of [plain, { ...plain, gptWeights: '/m/a.ckpt', sovitsWeights: '/m/a.pth' }, plain, plain]) await runtime.synthesize(config, '/x', voice, '/r.wav', '好', 'zh')
+    expect(asked.filter((path) => path.startsWith('/set_')).map(decodeURIComponent)).toEqual([
+      '/set_gpt_weights?weights_path=/m/a.ckpt', '/set_sovits_weights?weights_path=/m/a.pth',
+      '/set_gpt_weights?weights_path=GPT_SoVITS/pretrained_models/s1v3.ckpt', '/set_sovits_weights?weights_path=GPT_SoVITS/pretrained_models/v2Pro/s2Gv2Pro.pth',
+    ])
+  })
+
+  it('取消以后马上又装：前一次停稳了才开始，两次不混在一起', async () => {
+    const store = await new TtsStore(await mkdtemp(join(tmpdir(), 'dt2-tts-again-'))).open()
+    const children: EventEmitter[] = []
+    const spawnProcess = (() => { const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => true }); children.push(child); return child }) as unknown as typeof spawn
+    const installer = new GptSovitsInstaller({ spawnProcess, machine: { platform: 'linux', arch: 'x64' }, run: async () => undefined })
+    installer.start(store)
+    await vi.waitFor(() => expect(children).toHaveLength(1))
+    expect(installer.cancel().state).toBe('cancelled')
+    expect(installer.start(store).state).toBe('running')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(children).toHaveLength(1)
+    children[0]!.emit('exit', null, 'SIGTERM')
+    await vi.waitFor(() => expect(children).toHaveLength(2))
+    children[1]!.emit('error', new Error('ENOENT'))
+    await vi.waitFor(() => expect(installer.view()).toMatchObject({ state: 'failed', error: 'git is not installed' }))
   })
 
   it('卸载接口只删除插件托管目录并重置配置，绝不误删外部目录', async () => {
@@ -547,65 +635,60 @@ describe('脚本安装与社区音色模块', () => {
     expect(cudaPatched).toContain('is_half: true')
 
     const dir = await mkdtemp(join(tmpdir(), 'dt2-gs-yaml-'))
-    const { mkdir, readFile } = await import('node:fs/promises')
+    const { mkdir } = await import('node:fs/promises')
     await mkdir(join(dir, 'GPT_SoVITS', 'configs'), { recursive: true })
     await writeFile(join(dir, 'GPT_SoVITS', 'configs', 'tts_infer.yaml'), sample)
-    await syncInferYaml(dir, 'mps', 'v5turbo')
+    await syncInferYaml(dir, 'mps', 'v2Pro')
     const updated = await readFile(join(dir, 'GPT_SoVITS', 'configs', 'tts_infer.yaml'), 'utf8')
     expect(updated).not.toContain('device: cpu')
     expect(updated).toContain('device: mps')
     expect(updated).toContain('is_half: false')
+    expect(updated).toContain('t2s_weights_path: /m/a.ckpt')
+
+    // 插件自己装的：上一个声音的权重不留到下一次
+    await writeFile(join(dir, OWN_MARK), '')
+    await syncInferYaml(dir, 'cuda', 'v4')
+    expect(await readFile(join(dir, 'GPT_SoVITS', 'configs', 'tts_infer.yaml'), 'utf8')).toBe('custom:\n  device: cuda\n  is_half: true\n  version: v4\nv2Pro:\n  device: cuda\n  is_half: true\n')
 
     expect(await resolveGptSovitsDevice('auto', dir, '', 'darwin', 'arm64')).toBe('mps')
     expect(await resolveGptSovitsDevice('cuda', dir, '', 'darwin', 'arm64')).toBe('cuda')
   })
 
-  it('校验社区仓库路径、推断语种、扫描解压目录并构建 DSH 搜寻提示词', async () => {
-    expect(isSafeRepoPath('原神/中文/角色.zip')).toBe(true)
-    expect(isSafeRepoPath('../etc/passwd')).toBe(false)
-    expect(inferLangFromPath('Genshin/JA/raiden_JA.zip')).toBe('ja')
-    expect(inferLangFromPath('原神/中文/钟离_ZH.zip')).toBe('zh')
+  it('社区音色：只认名单里的，内容对不上、夹带程序的不收，好的才进列表', async () => {
+    expect([isSafeRepoPath('原神/中文/角色.zip'), isSafeRepoPath('../etc/passwd')]).toEqual([true, false])
+    expect([inferLangFromPath('Genshin/JA/raiden_JA.zip'), inferLangFromPath('原神/中文/钟离_ZH.zip')]).toEqual(['ja', 'zh'])
 
-    const dir = await mkdtemp(join(tmpdir(), 'dt2-community-scan-'))
-    await writeFile(join(dir, 'char_e15.ckpt'), 'ckpt')
-    await writeFile(join(dir, 'char_e15.pth'), 'pth')
-    await writeFile(join(dir, '你好世界，欢迎来到课堂.wav'), wav())
-    const scanned = await scanVoiceDirectory(dir)
-    expect(scanned.gptWeights).toMatch(/char_e15\.ckpt$/)
-    expect(scanned.sovitsWeights).toMatch(/char_e15\.pth$/)
-    expect(scanned.refAudio).toMatch(/\.wav$/)
-    expect(scanned.promptText).toBe('你好世界，欢迎来到课堂')
+    const good = zipOf({ 'v4/甲/reference_audios/中文/【默认】今天天气真好。.wav': wav(), 'v4/甲/甲-e10.ckpt': weights('PK'), 'v4/甲/甲_e10_l32.pth': weights('04') })
+    const bad = zipOf({ '【默认】今天天气真好。.wav': wav(), 'x.pth': weights('PK', 'os', 'system') })
+    const files = { '甲_ZH.zip': good, '乙_ZH.zip': bad }
+    const asked: string[] = []
+    const send = (async (url: string) => {
+      asked.push(url)
+      const path = new URL(url).searchParams.get('FilePath')
+      if (path) return new Response(new Uint8Array(path === '丙_ZH.zip' ? bad : files[path as keyof typeof files]))
+      const listed = [...Object.entries(files), ['丙_ZH.zip', good] as const].map(([name, bytes]) => ({ Name: name, Path: name, Type: 'blob', Size: bytes.length, Sha256: sha(bytes) }))
+      return new Response(JSON.stringify({ Data: { Files: [{ Name: '原神', Path: '原神', Type: 'tree' }, { Name: '.gitattributes', Path: '.gitattributes', Type: 'blob', Size: 1 }, ...listed] } }))
+    }) as unknown as typeof fetch
+    const [from] = VOICE_COLLECTIONS
+    const community = new TtsCommunity(send)
+    expect((await community.browse(from!.repo)).map(({ name }) => name)).toEqual(['原神', '丙_ZH.zip', '甲_ZH.zip', '乙_ZH.zip'].sort((a, b) => Number(b === '原神') - Number(a === '原神') || a.localeCompare(b, 'zh-CN')))
+    expect(asked[0]).toContain(`Revision=${from!.revision}`)
+    await expect(community.browse('someone/else')).rejects.toThrow('not-reviewed')
 
-    const community = new TtsCommunity(async () => new Response(JSON.stringify({
-      Code: 200,
-      Data: { Files: [{ Name: '原神', Path: '原神', Type: 'tree', Size: 0 }, { Name: '角色_ZH.zip', Path: '角色_ZH.zip', Type: 'blob', Size: 1024 }, { Name: '.gitattributes', Path: '.gitattributes', Type: 'blob', Size: 10 }] },
-    })))
-    const list = await community.browse('aihobbyist/GPT-SoVITS_Model_Collection')
-    expect(list.map((e) => e.name)).toEqual(['原神', '角色_ZH.zip'])
+    const store = await new TtsStore(await mkdtemp(join(tmpdir(), 'dt2-community-'))).open()
+    expect(() => community.startImport(store, 'someone/else', '甲_ZH.zip')).toThrow('not-reviewed')
+    const get = async (path: string) => { community.startImport(store, from!.repo, path); await vi.waitFor(() => expect(community.job().state).not.toBe('running')); return community.job() }
+    expect(await get('乙_ZH.zip')).toMatchObject({ state: 'failed', code: 'unsafe-weights' })
+    expect(await get('丙_ZH.zip')).toMatchObject({ state: 'failed', code: 'mismatch' })
+    expect(await readdir(store.communityDir)).toEqual([])
+    expect(await get('甲_ZH.zip')).toMatchObject({ state: 'done', item: '甲' })
+    const [voice] = store.config.gptsovits.voices
+    expect(voice).toMatchObject({ name: '甲', promptText: '今天天气真好。', promptLang: 'zh', modelVersion: 'v4' })
+    expect((await readdir(dirname(voice!.refAudio))).sort()).toEqual(['gpt.ckpt', 'reference.wav', 'sovits.pth'])
 
-    const prompt = buildCommunitySearchPrompt({
-      character: '雷电将军',
-      locale: 'zh',
-      version: 'v2Pro',
-      baseVersion: 'v5turbo',
-      configPath: '/tmp/tts.json',
-      communityDir: '/tmp/community',
-    })
-    expect(prompt).toContain('雷电将军')
-    expect(prompt).toContain('`v2Pro`')
-    expect(prompt).toContain('ModelScope')
-    expect(prompt).toContain('GitHub')
-    expect(prompt).toContain('HuggingFace')
-
-    const autoPrompt = buildCommunitySearchPrompt({
-      character: '千早爱音',
-      locale: 'zh',
-      version: 'auto',
-      baseVersion: 'v2Pro',
-      configPath: '/tmp/tts.json',
-      communityDir: '/tmp/community',
-    })
-    expect(autoPrompt).toContain('`自动`')
-    expect(autoPrompt).toContain('modelVersion')
+    // 从列表里删掉，下载来的文件也不留
+    await store.deleteGptSovitsVoice(voice!.id)
+    await TtsCommunity.tidy(store)
+    expect(await readdir(store.communityDir)).toEqual([])
   })
 })

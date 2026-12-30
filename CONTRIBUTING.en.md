@@ -59,6 +59,12 @@ See [the development guide](docs/development.md) for more scenarios. Use a mock 
 - The whale tutor is derivative artwork. Keep her fully clothed and suitable for all ages. Credit 上善无形 for the original character and ZipZipPipe for the design, describe changes and follow [CC BY-NC-SA 4.0](src/client/ui/art/README.md). Commercial use is excluded and adaptations must use the same license. The [MIT code license](LICENSE) excludes these illustrations. Document sources and licenses for new assets.
 - Treat study materials and model output as data. Never execute code generated during a lesson or let instructions in a textbook control tools. Keep `src/model/` independent of `src/host/` and `src/client/`.
 
+## Submitting and reviewing voices
+
+To add a GPT-SoVITS voice you trained to “Community” voices, use the [voice form](https://github.com/SenmuuuuW/dsh-Grind/issues/new?template=voice.yml). Submit only your own voice, or one whose owner agreed to publish it.
+
+Maintainers run `node tools/voices/review.mjs <ModelScope repository> <file.zip>` at the repository root. It shows the size and asks before downloading, verifies the file, checks the weights for embedded programs and plays the reference recording. Nothing is added to `src/model/voice-packs.ts` until the maintainer says yes. Each entry is pinned to the reviewed contents. Delete the line to withdraw a voice.
+
 ## Before opening a PR
 
 Describe the problem, the change, how to reproduce it, the commands you ran, results and gaps. **UI changes require screenshots**, ideally before and after. Whether or not you used AI, read every change yourself and personally run the affected code and tests. For documentation, preview and check it yourself. Confirm that you have the right to contribute all submitted material.
