@@ -1,5 +1,6 @@
 /** 要求学生在脑中拼出什么，和最后让哪种教具来画是两件事。
  * 近处的标题只能消歧。没有在说形状、连接、位置或变化时，不从标题制造要求。 */
+import { links } from './sight-links.js'
 import type { VisualKind } from './need.js'
 import { clean, contextLine, noPicture } from './need-speech.js'
 
@@ -36,6 +37,13 @@ export function reliance(line:string, near:readonly string[]):Sight|undefined {
     (circuit.test(s)||!network.test(s.replace(nodes,''))&&circuit.test(scope)))return 'junction'
   if ((pointed||/阻值|接在|流过/.test(s)) && /(?:[这那该只个]电阻(?!率|器的定义)|\bR_?\d{1,2}\b|电阻(?:器)?\s*R\b|\bresistor\b)/i.test(s) &&
     !/串联|并联|电桥|小信号|电阻率|等效电阻|电阻定律|series|parallel|bridge|resistivity/i.test(s))return 'resistor'
+  // 即使课名没说“图论”，也能从明确给出的汇合、分叉、next 关系认出来。
+  if (!circuit.test(s) && /指向|\.next|连到|→|->|points? to|sends? to/i.test(s) &&
+    !/反应式|化学方程|转化为|蕴[涵含]|假言|趋[于近]|极限|映射|reaction|limit as|implication/i.test(s)){
+    const f=links(s)
+    if(f.pairs.length&&(f.list||network.test(scope)||f.pairs.length>=2&&
+      /指向|流转|数据|信息|转发|传递|合并|汇合|分支|points? to|sends? to/i.test(s)))return 'node'
+  }
   if (!circuit.test(s) && (oriented.test(s)&&network.test(scope)||
     network.test(scope)&&/(?:从|经)\s*[A-Z]\d*\s*(?:发往|到|发送?到|传[到给]|经过|转发至|指向)\s*[A-Z]\d*/.test(s) ||
     pointed&&nodes.test(s)&&!/(?:接|插|放)[在到入]|路径压缩|父[节结]点|前驱|后继|入队|出队|顶点坐标/i.test(s)))return 'node'
@@ -55,7 +63,7 @@ export function reliance(line:string, near:readonly string[]):Sight|undefined {
   if (/(?:沿着?|顺着|朝着?|指着|看)[这那该](?:一?[支根条个])?(?:方向|箭头)|[这那][支根条]箭头.{0,7}(?:指|朝|向)|\b(?:along|follow|in|look at) (?:this|that) (?:direction|arrow)\b/i.test(s))return 'direction'
   if (/(?:分子|原子|键角|共价键|[共双叁三]键|[OHNC]\s*-\s*[OHNC]|molecul|bond angle)/i.test(s) &&
       /构型|结构|键角|中心原子|夹角|共面|折[形线]|直线形|立体|geometry|angle|central atom/i.test(s) && !/分母|分式/.test(s))return 'molecule'
-  if (/质子|H\+|电子传递|呼吸链|ATP 合酶|糖酵解|三碳|葡萄糖|氧合血红蛋白|底物浓度|抑制剂|protons?|electron transport|glycolysis|inhibitor/i.test(s) &&
+  if (/质子|氢离子|H\+|电子传递|呼吸链|ATP 合酶|糖酵解|三碳|葡萄糖|氧合血红蛋白|底物浓度|抑制剂|protons?|electron transport|glycolysis|inhibitor/i.test(s) &&
     /跨膜|流回|泵出|泵[向到入]|回到.{0,4}基质|穿[过越]|梯度|分成|拆成|转移|合成|[曲折]线|分[布流]|峰值|[左右]移|pump|transfer|flux|curve|split/i.test(s))return 'mechanism'
   if (pointed && /[这那该](?:一?[种个处])?(?:结构|构型|形状|剖开处)|\b(?:this|that) (?:structure|shape)\b/i.test(s))return organism.test(scope)?'molecule':'shape'
   if (/航线|山脊|等高线|经线|板块|河谷|地形图|海峡|(?:迁徙|远征|贸易)路线|contour lines|shipping route/i.test(s)&&

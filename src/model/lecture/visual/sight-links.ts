@@ -13,7 +13,7 @@ export interface Links {
 const label=String.raw`(?<![A-Za-z0-9_])([A-Za-z]\d{0,2})(?![A-Za-z0-9_])`
 const verb=String.raw`(?:指向|指到|传给|转给|发往|传到|到达|送往|发给|发到|转发至|传递给|连到|流向|→|->|points? to|sends? to)`
 const node=String.raw`(?:[节结]点|顶点|node|vertex)`
-const pair=new RegExp(label+String.raw`\s*(?:(?:的)?(?:next|指针|箭头)?\s*(?:再|又|也|都|还)?\s*)?`+verb+String.raw`\s*`+node+'?'+String.raw`\s*(?=`+label+')','gi')
+const pair=new RegExp(label+String.raw`\s*(?:(?:的\s*|\.\s*)?(?:next|指针|箭头)?\s*(?:再|又|也|都|还)?\s*)?`+verb+String.raw`\s*`+node+'?'+String.raw`\s*(?=`+label+')','gi')
 const from=new RegExp(String.raw`(?:从|由|from\s+)`+String.raw`\s*`+label+String.raw`\s*(?:到|至|to)\s*`+label,'gi')
 const and=String.raw`\s*(?:[和与、及]|and)\s*`
 const merge=new RegExp(label+and+label+String.raw`\s*(?:的箭头)?(?:都|同时|一起)?\s*`+verb+String.raw`\s*`+node+String.raw`?\s*(?:`+label+'|(它|该点|it))','gi')
@@ -24,7 +24,7 @@ const numberOf=(s:string|undefined)=>s && '零一二三四五六'.includes(s)?'�
 export function links(line:string):Links {
   const s=line.normalize('NFKC')
   const name=s.match(new RegExp(node+String.raw`\s*`+label,'i'))?.[1]
-  const list=/链表|\.next|next\s*指针|linked list/i.test(s)
+  const list=/链表|\.next|next\s*(?:指针|指向)|linked list/i.test(s)
   const incoming=numberOf(s.match(/([一二两三四五六\d])(?:条|个)?(?:入边|箭头(?:都)?指向(?:它|该点))/)?.[1]??s.match(/入度(?:是|为|=)?\s*([一二两三四五六\d])/i)?.[1])
   const outgoing=numberOf(s.match(/([一二两三四五六\d])(?:条|个)?出边/)?.[1]??s.match(/出度(?:是|为|=)?\s*([一二两三四五六\d])/i)?.[1])
   const pairs:Pair[]=[]
@@ -43,6 +43,8 @@ export function links(line:string):Links {
   }
   for (const m of s.matchAll(fork)) {add(m[1],m[2]);add(m[1],m[3])}
   pairs.sort(([a],[b])=>s.indexOf(a)-s.indexOf(b))
+  // 关系改变、否定、加权时，不能拿剩下的一半关系当成完整拓扑。
+  if(/不再指向|没有指向|改(?:为|成)?指向|改(?:为|接)到|而不|换成|反过来|不指向|(?:边权|权重).{0,6}\d|no longer|does not point|instead|rewir/i.test(s))facts.unresolved=true
   if(list&&pairs.some(([a])=>pairs.filter(([x])=>a===x).length>1))facts.unresolved=true
   return facts
 }

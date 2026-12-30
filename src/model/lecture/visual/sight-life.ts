@@ -10,7 +10,7 @@ const returnFlow=/(?:通过|经由?|穿过|沿着?)\s*ATP\s*合(?:成)?酶.{0,12
 
 export function membrane(q:Sketch): SceneAction|undefined {
   const s=q.line.normalize('NFKC').replaceAll('⁺','+')
-  if(!/质子|H\+|protons?/i.test(s)||!/呼吸链|线粒体|内膜|respiratory chain|mitochondri/i.test(s))return
+  if(!/质子|氢离子|H\+|protons?/i.test(s)||!/呼吸链|线粒体|内膜|respiratory chain|mitochondri/i.test(s))return
   // 不把叶绿体、反向工作、特定复合体、电子供体或计量问题画成无条件的线粒体概图。
   if(/\d|叶绿体|类囊体|复合体|逆向|反过来|并非|不是|是否|不泵|漏回|电子供体|NAD|FAD|解偶联|[?？]|complex|reverse|uncoupl|chloroplast|\bnot\b/i.test(s))return
   const out=pumping.test(s)&&/泵|pump/i.test(s)

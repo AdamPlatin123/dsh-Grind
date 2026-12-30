@@ -137,3 +137,14 @@ it('按可见对象、数和单位核图。15 Ω 不能冒充 5 Ω，参考方�
   for(const text of ['F 15 N','G 5 N','F 5 N/kg','F 5 cm'])
     expect(draw('力学',[named(text,true)]).pic).toMatchObject({type:'plane',vectors:[{x:5,y:0,name:'F'}]})
 })
+
+it('不用学生先说图论，结构关系本身就能决定图和边的方向',()=>{
+  const a=draw('综合','A 指向 B，B 再指向 C。').pic
+  expect(edges(a)).toEqual(['A→B','B→C'])
+  const b=draw('综合','A、B 都指向 C，再由 C 指向 D。').pic
+  expect(edges(b)).toEqual(['A→C','B→C','C→D'])
+  const chain=draw('链表','看这条链表，A.next 指向 B，B.next 指向 C。').pic
+  expect(edges(chain)).toEqual(['A→B','B→C'])
+  if(chain?.type==='diagram')expect(chain.edges.map(e=>e.label)).toEqual(['next','next'])
+  expect(draw('逻辑','逻辑蕴含 A → B → C。').pic?.type).not.toBe('diagram')
+})

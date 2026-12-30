@@ -108,6 +108,7 @@ const observations:Record<string,RegExp>={
   pidclamp:/(?:限幅|执行器|饱和).{0,18}PID|执行器.{0,12}(?:限幅|最大输出|上限).{0,18}积分|actuator.{0,20}windup/i,
   foldsum:/线性卷积.{0,24}(?:序列|y\[)|(?:序列|\bx\[n\]).{0,30}线性卷积|(?:序列|离散卷积).{0,16}反折.{0,10}移位/i,
   bypassmux:/数据冒险.{0,18}(?:旁路|前递|转发)|\b(?:EX\s*\/\s*MEM|MEM\s*\/\s*WB)\b/i,
+  jointslice:/三角形.{0,12}(?:联合密度|均匀分布|均匀取点|条件密度)|(?:条件密度|联合密度|均匀密度).{0,18}三角形|三角形区域.{0,14}固定\s*x.{0,10}竖[带条]/i,
   hessiancut:/鞍点.{0,18}(?:沿坐标轴|对角线|截面|切开)|saddle point.{0,26}(?:cut|diagonal)/i,
   aminocharge:/^(?:甘氨酸|赖氨酸|天冬氨酸|glycine|lysine|aspartic acid)$/i,
   glycolysis:/葡萄糖.{0,26}(?:拆成|裂解|分成|变成|分裂成).{0,10}(?:三|3)\s*碳|glucose.{0,30}split.{0,20}(?:three|3)[- ]carbon/i,
