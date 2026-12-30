@@ -138,7 +138,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab .dt2-lab-switch { width: 38px; height: 40px; padding: 0; }
 }
 @container dt2-lab (max-width: 499px) {
-  .dt2-lab header div { display: grid; }
+  .dt2-lab header div { display: grid; min-width: 0; text-wrap: balance; overflow-wrap: anywhere; }
+  .dt2-lab header strong { margin-right: 0; }
   .dt2-lab-notes { margin-top: 6px; padding-top: 6px; gap: 6px; }
   .dt2-lab-notes .dt2-lab-metrics { gap: 3px 1em; }
   .dt2-lab-notes .dt2-lab-tex { row-gap: 4px; }
