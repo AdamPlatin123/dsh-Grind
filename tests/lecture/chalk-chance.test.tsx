@@ -113,6 +113,7 @@ describe('chalk · finite probability',()=>{
   })
   it('draws ordered labelled pairs from real stocks, with and without replacement',()=>{
     const s=initial(draws),t=next(s,'换成有放回呢？')
+    expect(result(initial('袋里有 4 个红球和 3 个蓝球，不放回抽两次。已知第 1 次是红球，第 2 次是蓝球的概率是多少？'))).toBe('1/2')
     expect(evaluate(s).atoms.map(t=>exact(t.mass))).toEqual(['12','12','12','6'])
     expect(exact(evaluate(s).total)).toBe('42')
     expect(result(s)).toBe('1/2')

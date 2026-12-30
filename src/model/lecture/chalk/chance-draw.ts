@@ -59,6 +59,8 @@ function countData(s:string,tail:number){
 }
 
 export function orderedDraw(raw:string,zh:boolean):Material|undefined{
+  // Spaces around ordinals count as typography, never as additional inventory.
+  raw=raw.replace(/第\s*([12])\s*(?=次|颗|个|枚|只|粒)/g,'第$1').replace(/([12])\s+(?=次)/g,'$1')
   if(!taken.test(raw)||!twice.test(raw)||!/球|balls?\b/i.test(raw))return
   if(!/放回|replacement|and replace/i.test(raw))return
   const replacement=detect(raw)

@@ -1,3 +1,4 @@
+import { View as chance } from './chance.js'
 import { View as rig } from './rig.js'
 import { View as phasor } from './phasor.js'
 import { View as linked } from './linked.js'
@@ -18,6 +19,7 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  chance,
   rig,
   phasor,
   linked,

@@ -2,6 +2,7 @@
  * 导师写的小毛病由程序补好，不为这个退回：退一次，整段要重写，学习者就得多等一阵。
  * 只补意思一清二楚的；拿不准的照旧退回。
  */
+import { unwrap } from './tool-spec.js'
 import { bareOptions, tidied } from '../../model/options.js'
 
 const GOOD = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/
@@ -39,7 +40,18 @@ export function mendAction(raw: unknown): unknown {
   if(raw.type==='chalk'||raw.type==='revise'){
     const k=raw.type==='chalk'?'id':'target'
     const id=raw[k]
-    return typeof id==='string'?{...raw,[k]:idFor(id)}:raw
+    const fixed:Fields={...raw}
+    if(typeof id==='string')fixed[k]=idFor(id)
+    // Only the outer containers are structural. A label like "[1,2]" or
+    // a node called "007" belongs to the question. Never coerce that data.
+    for(const key of ['parts','vars','add','set','focus','drop']){
+      if(!Object.hasOwn(raw,key))continue
+      const slot=unwrap(raw[key])
+      if(key==='focus'||key==='drop'){
+        fixed[key]=typeof slot==='string'?[slot]:slot
+      }else fixed[key]=Array.isArray(slot)?slot.map(unwrap):isFields(slot)?[slot]:slot
+    }
+    return fixed
   }
   // 剪论文时 `from`、`to` 抄的是原文，不是编号
   if (raw['type'] === 'clip') return typeof raw['id'] === 'string' ? { ...raw, id: idFor(raw['id']) } : raw

@@ -7,6 +7,8 @@ import type { Chalk, Draft, Engine, Inquiry, Proposal } from './types.js'
 import { rangeOf,trackRange,separateRange } from './track.js'
 import { engineOf } from './registry.js'
 
+export const originalOnly=/(?:不(?:必|要|用)?|别|无需|请勿)\s*(?:(?:另|再|另外)\s*)?(?:举(?:个|新|个新)?例|举出例子|给例子|换(?:个|个新)?例子)|\b(?:no|without) (?:other |new )?examples?\b/i
+
 export function suggest(match:Match,q:Inquiry,allowed?:(step:Draft['do'])=>boolean):Proposal|undefined {
   try {
     const same=q.previous?.domain===match.engine.domain?q.previous:undefined
@@ -14,6 +16,8 @@ export function suggest(match:Match,q:Inquiry,allowed?:(step:Draft['do'])=>boole
     const prompt=sweep?{...q,text:sweep.prompt}:q
     const plan=(same&&trackRange(q,same))??match.engine.plan(prompt)
     if(!plan?.steps.length)return plan
+    if(originalOnly.test(q.text)&&plan.steps.some(step=>step.do.type==='chalk'&&step.do.example))
+      return {steps:[],why:q.zh?'只用原题。请说明要用的对象和条件。':'Please give the original objects and conditions.'}
     let scene=q.previous
     if(plan.steps.length>9)return
     for(const step of plan.steps) {

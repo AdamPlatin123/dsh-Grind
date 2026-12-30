@@ -1,7 +1,8 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
 import { declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
 import { beside,followCue } from './cue.js'
-import { suggest as propose } from '../chalk/prepare.js'
+import { graphStart } from './graph-start.js'
+import { originalOnly, suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
 import { trackRange,separateRange } from '../chalk/track.js'
 import { panes } from '../chalk/linked-panels.js'
@@ -24,7 +25,7 @@ const tag:Record<ChalkDomain,Demand['kind']>={
   algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',linked:'function',
 }
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
-const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|不举例|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|no examples?|how to pronounce|translate|etymology/i
+const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
 const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
 const numerical=/[0-9]+(?:[.,]\d+)?\s*(?:[mknuμµMG]?((V|A|Hz|F|H|Ω|N|W|C|T|s|g|m)\b)|[°度米秒伏安欧牛克])|[=＝→↔]|\(\s*[-+]?\d|\d\s*[,，、]\s*[-+]?\d|\b[A-Za-z]\d*\s*[-—>→·↔]\s*[A-Za-z]\d*\b/i
@@ -202,7 +203,10 @@ export function buildFor(scope:Scope):Paint|undefined {
   const spoken:Inquiry={...sourceQ,text:line}
   const target=choose(sourceQ)
   const now=choose(spoken)
-  const actual=direct?sceneWith(a,known):undefined
+  const onlyOriginal=originalOnly.test(source)||originalOnly.test(hand?.question??frame.view.lecture.want??'')
+  if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
+  const exact=direct?graphStart(a,prior,first&&!answered?source:'',step.say):undefined
+  const actual=exact?sceneWith(exact,known):undefined
   if(direct) {
     const kind=a.type==='chalk'?a.domain:prior?.domain??target?.engine.domain
     if(!kind&&a.type==='revise')return {missing:{d:d??shape(undefined,step,zh),why:'Use a visible board id. Future or discarded drawings cannot be edited.',remove:true}}
@@ -218,6 +222,7 @@ export function buildFor(scope:Scope):Paint|undefined {
       strict?incompatible({...sourceQ,previous:undefined},actual.resolved):fresh?incompatible(sourceQ,actual.resolved):undefined
     if(why)return {missing:{d:shape(kind,step,zh),why,remove:true}}
     if(a.type==='revise')scope.pending.delete(a.target)
+    if(exact&&exact!==a)return {step:{...step,do:exact},status:'aligned'}
     return {step}
   }
   if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
@@ -232,7 +237,7 @@ export function buildFor(scope:Scope):Paint|undefined {
       return {step:beside(step,edges),status:'connected'}
     }
   }
-  if(!previous&&simple&&(target??now)?.engine.domain==='graph'&&!numerical.test(source)&&!given.test(source)){
+  if(!onlyOriginal&&!previous&&simple&&(target??now)?.engine.domain==='graph'&&!numerical.test(source)&&!given.test(source)){
     const seed=declareVertices({...sourceQ,id:'seed'},line)
     if(seed&&!incompatible(sourceQ,seed)&&inspect(seed,zh).ok)
       return {step:beside(step,{...seed,id:scope.id()}),status:'named'}
@@ -323,6 +328,7 @@ export function buildFor(scope:Scope):Paint|undefined {
   const snapshot=sceneWith(added,known)
   if(!snapshot?.ok)return
   if(added.type==='chalk'){
+    if(onlyOriginal&&added.example)return {step}
     if(added.example&&same)return scope.latest===previous.id?{step}:undefined
     if(bare&&spokenData&&/(?:例如|比如|例子|举例|譬如|for example|take as an example)/i.test(line))added={...added,example:true}
     if(added.guess) { added={...added};delete added.guess }

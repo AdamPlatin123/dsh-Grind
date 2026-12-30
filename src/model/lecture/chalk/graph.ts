@@ -88,7 +88,7 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
       return !used.has(k)&&(l.directed===undefined||e.directed===l.directed)&&
         (a===l.a&&b===l.b||!l.directed&&a===l.b&&b===l.a)
     }
-    const k=links.findIndex((l,i)=>pair(i)&&(l.weight===undefined||!e.weighted||l.weight===e.weight))
+    const k=links.findIndex((l,i)=>pair(i)&&(l.weight===undefined||e.weighted&&l.weight===e.weight))
     const name=a+(e.directed?' → ':' — ')+b
     if(k<0){
       const weight=links.find((l,i)=>pair(i)&&l.weight!==undefined)?.weight
@@ -101,5 +101,5 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
 
 export const engine:Engine={
   domain:'graph',score,plan,check,study,
-  guide:'domain:"graph". Add each {id,kind:"vertex",label?}, then {id,kind:"edge",from:vertexId,to:vertexId,weight?}. Include one {id,kind:"walk",directed,view,algorithm,start?:vertexId}. Default undirected, per-edge directed overrides. view graph|list|matrix|both, algorithm none|bfs|dfs|dijkstra (nonnegative), order input|asc|desc, optional destination to and unit. With algorithm none, optional property components|strong|dag|degree|bipartite|tree updates the proof when edges change. Announce tie order. For procedural topics change at to advance, or revise set:[{id:walkId,start:vertexId,algorithm:"dfs"}]. Use guess only for the second visited/settled vertex. Concept only: construct a labeled example in stages and explicitly call it an example.',
+  guide:'domain:"graph". Add each {id,kind:"vertex",label?}, then {id,kind:"edge",from:vertexId,to:vertexId,weight?}. Include one {id,kind:"walk",directed,view,algorithm,start?:vertexId}. Every given edge cost needs weight, including 0 and 1. For bfs, dfs or dijkstra set start to an existing vertex id. Default undirected, per-edge directed overrides. view graph|list|matrix|both, algorithm none|bfs|dfs|dijkstra (nonnegative), order input|asc|desc, optional destination to and unit. With algorithm none, optional property components|strong|dag|degree|bipartite|tree updates the proof when edges change. Announce tie order. Start traversals at:0. Advance with at. When changing topology or starting a new traversal use {type:"revise",target:boardId,at:0,set:[{id:walkId,start:vertexId,algorithm:"dfs"}]}. Use guess only for the second visited/settled vertex. Concept only: construct a labeled example in stages and explicitly call it an example.',
 }

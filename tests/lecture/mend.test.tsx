@@ -83,3 +83,14 @@ describe('画出来', () => {
     expect(document.querySelector('.dt2-wb-marks')).toBeNull()
   })
 })
+
+it('现场图的单项与字符串数组也能接入，题中数字名、括号文字和结构校验不变',()=>{
+  const v={kind:'vertex',id:'007',label:'[1,2]'}
+  const a=mendAction({type:'chalk',id:'站点',domain:'graph',parts:JSON.stringify([v]),focus:'007'})
+  expect(ActionSchema.parse(a)).toMatchObject({id:idFor('站点'),parts:[v],focus:['007']})
+  const move={id:'007',label:'[3]'}
+  const b=mendAction({type:'revise',target:'站点',add:'[{"kind":"vertex","id":"2"}]',set:move})
+  expect(ActionSchema.parse(b)).toMatchObject({target:idFor('站点'),add:[{kind:'vertex',id:'2'}],set:[move]})
+  const bad=JSON.stringify([{kind:'vertex',id:'v',click:{run:'not a field'}}])
+  expect(ActionSchema.safeParse(mendAction({type:'chalk',domain:'graph',id:'v',parts:bad})).success).toBe(false)
+})

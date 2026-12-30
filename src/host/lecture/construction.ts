@@ -4,6 +4,7 @@ import { stepActions } from '../../model/lecture/types.js'
 import { elementsOf } from '../../model/lecture/elements.js'
 import type { ChalkDomain } from '../../model/lecture/chalk/types.js'
 import { engineOf } from '../../model/lecture/chalk/registry.js'
+import { originalOnly } from '../../model/lecture/chalk/prepare.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
 import { aboutTerms } from '../../model/lecture/physics/choose.js'
@@ -14,7 +15,7 @@ import { handsOf } from '../../model/lecture/pending.js'
 const language = 'Live board actions for whiteboard_teach. Each step has say and one do. '+
   'Start with {type:"chalk",id,domain,parts:[{id,kind,...}],title?,example?,focus?:[partId],at?,guess?}. '+
   'Use {type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?} to continue. '+
-  'Connect by named references. Use the actual property name for field. Remove incident links together. at is a zero-based step. '+
+  'Connect by named references. Use the actual property name for field. Remove incident links together. at is zero-based. Omission shows the final frame on creation or keeps the previous cursor on revision. Begin moving examples at:0 and advance with revise. '+
   'For shared numbers add vars:[{name,value,min,max,step,unit?}] and use "$name" as the whole numeric property. A numeric set updates all fields sharing that variable. To detach one, include vars explicitly. To plot the computed numerical result against a parameter set track to its name, no "$"; track:true plots the reading against its playback steps instead. Use only if it changes with at. track:false removes it. No scripts. '+
   'If no instance is given set example:true, name it aloud and choose your own data. Keep a prediction in guess only if that view computes it. '+
   'Use the same ids on follow-ups. The tool returns exact facts for subsequent steps.'
@@ -64,5 +65,6 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
     selected.set('circuit',engineOf('circuit')!.guide)
     selected.set('rate','For steady resistor heating or transferred charge set find:"power" or "current" on just the target resistor. Feed its W or A using law:"heat" or "charge". Right parts: curve Q fn:"p*x" xMin:0 xMax:T, probe point f:"Q" x:0, sweep time on:"point" field:"x" from:0 to:T steps:40. T is the given duration in seconds. Use at:0, then 20,40 as you explain.')
   }else if(linked||together&&selected.size)selected.set('linked',paired)
-  return selected.size?'\n'+language+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
+  const guide=originalOnly.test(question??'')?language.replace('If no instance is given set example:true, name it aloud and choose your own data.', 'Respect the request for no extra example. Use only the supplied setup.'):language
+  return selected.size?'\n'+guide+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
 }
