@@ -11,7 +11,7 @@ export const ASK_STYLES = `
    already appears on the playback dock. Keep 44px touch targets. */
 @container dt2-wb (max-width: 560px) {
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] {
-    margin-top: -8px; padding: 12px; gap: 6px;
+    margin-top: -11px; padding: 10px 12px; gap: 5px;
   }
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-choice { min-height: 44px; padding: 5px 9px; gap: 9px; }

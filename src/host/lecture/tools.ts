@@ -27,6 +27,7 @@ import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
+import {currentUnits} from './current-units.js'
 import {graphRepresentation} from './graph-representation.js'
 import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
 import { unpackDraft } from './unpack.js'
@@ -264,7 +265,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const subject = inCourse ? course.subject?.(board) ?? [] : []
         const visual = ensurePictures({ view:frame, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
           points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)
-        const input = { ...source, steps:visual.steps }
+        const verified=topic&&args.kind==='lesson'?currentUnits(visual.steps,topic):visual.steps
+        if(verified!==visual.steps)resolved.details.push('Included the missing ×1000 for conversion from A to mA, checked against the circuit. Keep units on every step.')
+        const input = { ...source, steps:verified }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
         const talk = !edited && nagged.has(sessionId) ? [] : checkTalk({ spelling:!!expansion, deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })

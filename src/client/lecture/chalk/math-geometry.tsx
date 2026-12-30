@@ -13,7 +13,10 @@ function frame(items:Item[],w:number){
   const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1])
   const [left,right]=span(Math.min(0,...xs),Math.max(0,...xs),.12)
   const [bottom,top]=span(Math.min(0,...ys),Math.max(0,...ys),.12)
-  return grid(w,w<380?286:Math.min(365,w*.67+22),{left,right,bottom,top},true)
+  // A wide image on a phone often sits above a question. Remove unused
+  // vertical grid space while keeping the very same pixel scale on both axes.
+  const height=w<380?clamp(Math.ceil((w-56)*(top-bottom)/(right-left))+51,174,286):Math.min(365,w*.67+22)
+  return grid(w,height,{left,right,bottom,top},true)
 }
 const path=(ps:XY[])=>'M'+ps.map(v=>v.join(' ')).join('L')
 const outline=(ps:XY[])=>path(ps)+'Z'

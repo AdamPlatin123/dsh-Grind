@@ -4,6 +4,10 @@
  * 看得出「没有」，看不出「该不该有」，所以只问导师一句，不替它决定：它觉得一句话就明白，原样再送一次就行。
  */
 import type { Element } from './check.js'
+import { endpoints, wantsBfs, wantsDfs } from './chalk/graph-ask.js'
+import { frameOf } from './chalk/graph-run.js'
+import { inspect, revise, type Snapshot } from './chalk/state.js'
+import type { Chalk } from './chalk/types.js'
 import { moments } from './physics/moments.js'
 import { modelOf, settings, stopTime, tuned } from './physics/registry.js'
 import { stepActions, stepKey } from './types.js'
@@ -26,10 +30,50 @@ export const CALM_MS = 90_000
 
 type Goal = NonNullable<LessonCard['see']>[number]
 type Part = Pick<Segment, 'steps'> & Partial<Pick<Segment, 'dropped' | 'title' | 'kind'>>
-interface Evidence { kind: string; id: string; content: string[]; model?: PhysicsAction }
+interface Evidence { kind: string; id: string; content: string[]; model?: PhysicsAction; graph?: Snapshot }
+
+const traversal = /^(visit|settle):([1-9]\d?)$/
+export function walkGoal(goal: Pick<Goal, 'at' | 'with'>): goal is Pick<Goal, 'with'> & { at: string } {
+  return typeof goal.at === 'string' && traversal.test(goal.at) &&
+    /^(?:(?:chalk[ ./_-]+)?graph(?:[ ./_-]+walk)?|chalk|revise|walk)$/i.test(goal.with)
+}
+
+/** 动作与备课卡用同一条轨迹。回溯和检查已经访问过的边不计次，暂定距离也不算确定。 */
+export function traversalFrame({g, trace}: ReturnType<typeof frameOf>, name: string, ordinal?: number) {
+  if (g.algorithm === 'none') return
+  const event = g.algorithm === 'dijkstra' ? 'settle' : 'visit'
+  const match = traversal.exec(name)
+  const n = match ? match[1] === event ? Number(match[2]) : undefined : event === 'visit' ? ordinal : undefined
+  if (!n) return
+  const at = trace.findIndex(f => f.order.length === n)
+  if (at >= 0) return at
+}
+
+function walked(goal: Goal & {at:string}, drawings: Chalk[]): boolean {
+  // walk 的编号只在图内唯一。两张图里都有同名 walk 时，必须给出父图的编号。
+  const eligible = drawings.filter(d => d.parts.some(p => p.kind === 'walk' && (!goal.id || goal.id === d.id || goal.id === p.id)))
+  if (new Set(eligible.map(d => d.id)).size !== 1) return false
+  const bfs = wantsBfs.test(goal.what), dfs = wantsDfs.test(goal.what)
+  return eligible.some(d => {
+    if (d.guess || d.at === undefined) return false
+    const run = frameOf(d, true), {g} = run
+    const at = traversalFrame(run, goal.at)
+    if (at === undefined) return false
+    // A completed traversal still highlights the whole visit order, not
+    // the exact state of the queue or the stack at discovery.
+    if (d.at !== at && !(goal.at.startsWith('visit:') && run.now.event === 'done' &&
+        run.now.order.length === run.trace[at]!.order.length &&
+        /到不了|走不通|可达|够不着|没被碰到|走到.{0,12}(?:停|结束)|访问停在|reachable|cannot reach/i.test(goal.what) &&
+        !/队列|出队|入队|入栈|出栈|刚访问|第一次|首次|依次|顺序|stack|queue|just visited|order/i.test(goal.what))) return false
+    if (bfs !== dfs && g.algorithm !== (bfs ? 'bfs' : 'dfs')) return false
+    const start = endpoints(goal.what.replace(/\$/g, ''), g.vertices.map(v => v.name)).start
+    const first = g.vertices[g.start]
+    return !start || first?.name === start || first?.id === start
+  })
+}
 
 /** 同一张图可以来回演。每次 tune 都用那时的条件求时刻，不把后一组条件倒填回去。 */
-function evidence(parts: readonly Part[]): Evidence[] {
+function evidence(parts: readonly Part[], checkWalks: boolean): Evidence[] {
   const items: Evidence[] = []
   const live = new Map<string, Evidence>()
   for (const part of parts) {
@@ -40,7 +84,12 @@ function evidence(parts: readonly Part[]): Evidence[] {
       let item: Evidence | undefined
       if (a.type==='revise') {
         const old=current.get(a.target)
-        if(old?.kind==='chalk')item={...old,content:old.content.concat(a.focus??[],a.add?.map(p=>p.id)??[])}
+        if (old?.kind === 'chalk') {
+          item = {...old,content:old.content.concat(a.focus??[],a.add?.map(p=>p.id)??[])}
+          if (old.graph?.ok) item.graph = revise(old.graph.scene, a)
+        }
+      } else if (a.type === 'cross' && !a.snippet && current.get(a.target)?.graph) {
+        current.delete(a.target)
       } else if (a.type === 'tune') {
         const prior = current.get(a.target)?.model
         if (prior) item = { kind: 'physics', id: a.target, content: [], model: tuned(prior, a) }
@@ -53,6 +102,7 @@ function evidence(parts: readonly Part[]): Evidence[] {
         if (a.type === 'table') content.push(...a.rows.flat(), ...a.rows.map(row => row.join('')))
         if (part.title) content.push(part.title)
         item = { kind: a.type, id: a.id, content, ...(a.type === 'physics' ? { model: a } : {}) }
+        if (checkWalks && a.type === 'chalk' && a.domain === 'graph') item.graph = inspect(a)
       }
       if (item) { items.push(item); current.set(item.id, item) }
     }
@@ -95,8 +145,10 @@ function related(item: Evidence, what: string): boolean {
 export function unshown(card: LessonCard | undefined, parts: readonly Part[], isModel: (name: string) => boolean): Goal[] {
   const goals = card?.see ?? []
   if (!goals.length) return []
-  const items = evidence(parts)
+  const items = evidence(parts, goals.some(walkGoal))
+  const drawings = items.flatMap(item => item.graph?.ok ? [item.graph.resolved] : [])
   return goals.filter(goal => {
+    if (walkGoal(goal)) return !walked(goal, drawings)
     if (!SIGHTS.has(goal.with) && !isModel(goal.with)) return false
     const same = items.filter(item => (item.kind === goal.with || item.model?.model === goal.with) && (!goal.id || goal.id === item.id))
     if (!same.length) return true

@@ -1,3 +1,4 @@
+import { switchAtAnswer } from './chalk/circuit-answer-switch.js'
 import { orderBeats } from './order.js'
 import { stepActions, stepKey, type Cursor, type Segment, type Step } from './types.js'
 
@@ -36,7 +37,7 @@ export function boardThrough(segments: readonly Segment[], cursor: Cursor | unde
     }
   }
   // 先取讲到的正文，再沿回答的锚点从外往里重放。答疑里借来的图，返回正文就自动复原。
-  return segments.flatMap(s => {
+  const played = segments.flatMap(s => {
     if (s.dropped) return []
     if (fixed.has(s.id)) {
       // 留下划掉的内容、更正里新写的东西和对它的操作，不留下试调正文里那张图的条件。
@@ -50,4 +51,11 @@ export function boardThrough(segments: readonly Segment[], cursor: Cursor | unde
     const last = limits.get(s.id) ?? (s.kind === 'lesson' && s.seq < root ? s.steps.length - 1 : -1)
     return last < 0 ? [] : [{ ...s, steps: s.steps.slice(0, last + 1) }]
   }).sort((a, b) => a.seq - b.seq)
+  for (const answer of played) {
+    if (!answer.instant) continue
+    const move = switchAtAnswer(played,answer)
+    // The slices above own their step arrays. Keep the saved segment and its question untouched.
+    if (move) answer.steps[0] = { ...answer.steps[0]!, do: move }
+  }
+  return played
 }

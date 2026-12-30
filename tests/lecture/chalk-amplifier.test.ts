@@ -142,3 +142,28 @@ it('does not silently treat an output, relative increment or limit as a new inpu
   expect(amplifierPlan(q('把输入改成 2.25 V',bound))?.steps[0]?.do).toMatchObject({vars:[{name:'volts',value:2.25}]})
   expect(amplifierPlan(q('把输入改成 5 V',bound))?.steps).toEqual([])
 })
+
+it('can trace a source from the minus pin, restoring only missing rails and checking the entire voltage drop',()=>{
+  const topic='理想运放同相端接地，输出又经过 12 千欧电阻反馈到反相端，反相端经 3 千欧电阻连接到 0.6 伏，供电正负 9 伏。'
+  const scene=drawing(topic)
+  const active=inverseOf(scene)!
+  expect([active.input.value,active.rin.value,active.rf.value]).toEqual([.6,3000,12000])
+  const original:Chalk={...scene,parts:scene.parts.map(p=>{
+    if(p.kind!=='opamp')return p
+    const {low:_,high:__,...rest}=p
+    return rest
+  })}
+  const s={say:'输出经反馈电阻接回反相端。',do:original}
+  const fixed=stage(s,q(topic))
+  if(!fixed||typeof fixed==='string'||fixed.do?.type!=='chalk')throw Error(String(fixed))
+  expect(inverseOf(fixed.do)!.amp).toMatchObject({low:-9,high:9})
+  expect(original.parts.find(p=>p.kind==='opamp')).not.toHaveProperty('low')
+  const line=(tex:string)=>stage({say:'算一下输出。',do:{type:'derive',id:'result',lines:[{tex}]}},q(topic))
+  const drop='V_{out}=0\\,\\mathrm{V}-0.2\\,\\mathrm{mA}\\times12\\,\\mathrm{k}\\Omega'
+  expect(typeof line(drop)).toBe('object')
+  expect(typeof line(drop.replace('0.2','0.3'))).toBe('string')
+  expect(typeof line(drop.replace('-0.2','+0.2'))).toBe('string')
+  expect(typeof line('V_{out}=0\\,\\mathrm{V}')).toBe('string')
+  expect(typeof stage(s,q(topic.replace('3 千欧','6 千欧')))).toBe('string')
+  expect(typeof stage({say:s.say,do:drawing(topic.replace('9 伏','6 伏'))},q(topic))).toBe('string')
+})

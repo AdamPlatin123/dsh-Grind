@@ -47,8 +47,8 @@ export function alongside(items:readonly Item[],active:number,beat?:Beat) {
   const ask=note.kind==='ask'&&note.reply===undefined
   const together=beat?.step.beside
   const sameStep=(note.kind==='derive'||note.kind==='term')&&(
-    picture.kind==='chalk'?picture.moves.some(m=>m.beat===active):
-      together?.type==='show'&&together.target===picture.action.id)
+    picture.kind==='chalk'&&picture.moves.some(m=>m.beat===active)||
+    together?.type==='show'&&together.target===picture.action.id)
   if(!ask&&!sameStep)return items
   return [...items.slice(0,-1).filter(i=>i!==picture),picture,note]
 }

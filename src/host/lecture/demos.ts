@@ -91,7 +91,7 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   const ongoing=view&&(view.lecture.raised||view.segments.some(s=>!s.dropped))
   const short=ongoing
     ? 'Follow Next. Keep the same example and visible ids. Edit only what changes. An attached learner edit is already applied.'
-    : 'Include card (word, en, plain for each term) and wonder. Use familiar words in the title and wonder. Start with the exact setup or your own explicit example. Work one case. Use plain words first, including in definitions of related terms.'
+    : 'Include card (word, en, plain) and wonder. Start with the exact setup or your own explicit example. Work one case. No spoilers. When teaching a beginner, put new jargon after its concrete use. Keep title, wonder and first moves in familiar words.'
   const advice='\n'+short+' Show the actual objects and directions in the first step that needs them, even before a calculation. For a prediction show only givens. Use revise for chalk, transform only for plane. Never copy syntax-example data.'
   const room=3599-construction.length-advice.length
   if(text.length<=room)return text+construction+advice

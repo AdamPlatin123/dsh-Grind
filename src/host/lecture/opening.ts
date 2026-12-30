@@ -25,6 +25,7 @@ export function openingAnswer(view:LectureView,args:TeachArgs):boolean {
 const physicalNames=new Map([
   ['入射角','angle of incidence'],['折射角','angle of refraction'],['反射角','angle of reflection'],
   ['全反射','total internal reflection'],['折射率','refractive index'],['光的折射','refraction of light'],
+  ['匀速圆周运动','uniform circular motion'],['圆周运动','circular motion'],['向心力','centripetal force'],['向心加速度','centripetal acceleration'],['切线','tangent line'],
   ['加速度','acceleration'],['合力','net force'],['电势差','potential difference'],
   ['邻接矩阵','adjacency matrix'],['邻接表','adjacency list'],['有向图','directed graph'],['无向图','undirected graph'],
 ])

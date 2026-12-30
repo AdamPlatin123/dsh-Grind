@@ -22,11 +22,18 @@ export function inverseTopic(raw:string){
 }
 export function wrongPins(s:string){return other.test(s)||opposite.test(s.replace(/\s+/g,''))||/\bpositive feedback|\bto the non[- ]?inverting input/i.test(s)}
 
+// Reverse description of the input path ("− pin via R to 0.5 V").
+// The voltage has to terminate this very resistor, not the next clause.
+function sourceAtEnd(text:string,r:Given,v:Given){
+  return r.end<=v.start&&/(?:反相(?:输入)?端|负输入端)\s*(?:通过|经过?|串(?:联)?)\s*(?:(?:电阻|R(?:in|\d+)?)\s*=?\s*)?$/i.test(r.left)&&
+    /^\s*(?:的)?(?:电阻)?\s*(?:连接|接|连)(?:在|至|到|着)?\s*(?:一个|直流|输入|电压|为|是|\s)*$/.test(text.slice(r.end,v.start))&&
+    !/^(?:的)?(?:输出|反馈|电源轨)/.test(v.right)
+}
 export function role(x:Given){
   const left=x.left.split(/[,;。、\n]/).at(-1)!.slice(-42)
   const right=x.right.split(/[,;。、\n]/)[0]!.slice(0,36)
   const f=/^rf$/i.test(x.id??'')||/(?:反馈(?:端|支路|电阻|阻值)?|feedback(?: resistor| resistance)?|[Rr]f)\s*(?:的|R\d*|取|是|为|等于|=|:|is|of|\s)*$/i.test(left)||
-    /输出(?:端|再|电压|通|经|过|串|由|的|从|用|接|电阻|R\d*|=|\s)*$/i.test(left)||
+    /输出(?:端|再|又|电压|通|经|过|串|由|的|从|用|接|电阻|R\d*|=|\s)*$/i.test(left)||
     /^(?:的|作为|从|把|接到|连到|经|是|由|is |the )?(?:负?反馈电阻|输出(?:端)?(?:接回|到|回|反馈)|feedback resistor|from (?:the )?output)/i.test(right)||
     /(?:from |the )?output (?:is )?(?:connected )?(?:back )?(?:via|through)\s*$/i.test(left)
   const r=/^r(?:in|i)$/i.test(x.id??'')||/(?:输入(?:端|电阻|阻值|电压)?|input(?: voltage| resistor| resistance)?|[Rr]in)\s*(?:[-+.\d]+[mμu]?[Vv]|R\d*|的|取|是|为|等于|=|:|通|经|过|接|串|电阻|is|of|through|via|\s)*$/i.test(left)||
@@ -67,10 +74,15 @@ export function bindAmp(raw:string,zh:boolean){
     }else return limits()
   }
   const vin=inputs[0]
+  const reversed=vin&&rs.find(r=>sourceAtEnd(text,r,vin))
   if(inputs.length!==1||!vin||/输出(?:电压)?\s*(?:是|为|=)?$|(?:output|Vout)\s*[:=]?$/i.test(vin.left)||
-    !inputName.test(vin.left.slice(-32)+vin.right.slice(0,16))&&!/^(?:经|通过|via |through )/i.test(vin.right))
+    !reversed&&!inputName.test(vin.left.slice(-32)+vin.right.slice(0,16))&&!/^(?:经|通过|via |through )/i.test(vin.right))
     return fail(zh,'请注明接入输入电阻的直流电压与单位。','Give the DC voltage applied through the input resistor, with units.')
-  let [a,b]=rs.map(role)
+  let [a,b]=rs.map(r=>{
+    const kind=role(r)
+    if(r!==reversed)return kind
+    return kind&&kind!=='input'?'conflict':'input'
+  })
   if(!a&&!b&&/(?:输入(?:电阻)?(?:和|与)|输入电阻.{0,5})反馈电阻.{0,6}(?:分别|依次)|input and feedback resistors.*respectively/i.test(text)){
     a='input';b='feedback'
   }

@@ -9,7 +9,7 @@ export function activeRow(groups:readonly Group[],active:number,placed:(at:strin
       if((item.kind==='derive'||item.kind==='term')&&item.beat===active){
         const together=beat?.step.beside
         const drawing=g.items.find(i=>i.kind==='chalk'&&i.moves.some(m=>m.beat===active)||
-          i.kind==='scene'&&together?.type==='show'&&together.target===i.action.id)
+          (i.kind==='scene'||i.kind==='chalk')&&together?.type==='show'&&together.target===i.action.id)
         const note=placed(item.at),figure=drawing&&placed(drawing.at)
         // Only follow the adjacent copy in a single column. A wide drawing
         // lives in a separate column and follows its existing policy.

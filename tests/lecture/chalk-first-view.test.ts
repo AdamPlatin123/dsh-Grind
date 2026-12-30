@@ -134,3 +134,23 @@ it('a scene can follow a later line of algebra only when it is explicitly shown 
   expect(alongside(items,2,beats[2]).map(i=>i.kind)).toEqual(['write','scene','derive'])
   expect(alongside(items,2)).toBe(items)
 })
+
+it('a voltmeter can illustrate parallel terminals only when the named resistor has those same two pins',()=>{
+  const draw:Chalk={type:'chalk',id:'divider',domain:'circuit',parts:[
+    v(10),r(2000,'R1','P','M'),r(3000,'R2','M','0'),{id:'VM',kind:'voltmeter',a:'0',b:'M'}]}
+  const describe=(a:Chalk,say:string)=>usedBefore([{say,do:a},{say:'这种接法叫并联。'}],'并联',2)
+  const said='电压表跨接在 3 千欧电阻的两端。'
+  expect(describe(draw,said)).toBe(true)
+  expect(describe(draw,said.replace('3','2'))).toBe(false)
+  expect(describe(draw,'这儿有一只电压表。')).toBe(false)
+  expect(describe({...draw,guess:'表针怎样？'},said)).toBe(false)
+})
+
+it('meter prediction keeps the setup but not the reading or current arrows, until a reply',()=>{
+  const model:Chalk={...bank,parts:[...bank.parts,{id:'meter',kind:'voltmeter',a:'P',b:'0'}]}
+  const question='要算出表上的示数，先算哪一股电流？'
+  const tip=part(question,'先看接法。').beat
+  expect(withholdResult(tip,model,undefined)).toBe(true)
+  expect(withholdResult(part(question,'先看接法。',null).beat,model,undefined)).toBe(false)
+  expect(withholdResult(part('直接读出表上的示数。','接好线了。').beat,model,undefined)).toBe(false)
+})

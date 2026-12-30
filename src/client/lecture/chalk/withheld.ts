@@ -20,6 +20,9 @@ export function withholdResult(beat:Beat|undefined,scene:Chalk,out:Reading|undef
   const predict=/先?猜|预[测判]|估计|算一?算|求出|predict|guess|calculate/i.test(q)
   if(!predict&&(reading||scene.domain!=='circuit'&&/看(?:着|上面|这里|刚才|一下)*(?:这张)?图|根据(?:左|右|上|下|这张)?图|读图|看读数|as shown|read (?:it |the .+ )?from the (?:plot|figure|graph)/i.test(q)))return false
   const kind=(k:string)=>scene.parts.some(p=>p.kind===k)
+  if(scene.domain==='circuit'&&(kind('voltmeter')||kind('ammeter'))&&
+     /读数|示数|表针|哪(?:支|股|条|个).*电流|meter.*(?:shows?|reads?|current|voltage)|(?:current|voltage).*meter/i.test(q)&&
+     !/如果改|若改|换成|改成|instead|replace/i.test(q))return true
   if(scene.domain==='circuit'&&kind('resistor')&&questionSplit(context))return true
   if(scene.domain==='circuit'&&kind('capacitor')&&/更像哪|变化最快|开头.{0,6}最快|先快后慢|越来越慢|先慢后快|哪条曲线|which curve|fastest|more slowly/i.test(context))return true
   if(scene.domain==='solid'&&kind('slice')&&/切面|剖面|截面|切到|切下|截到|切出|过孔|碰到|穿过|相交|面积|边形|slice|cut |section|intersect|hole|bore/i.test(q))return true

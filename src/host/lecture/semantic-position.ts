@@ -1,6 +1,7 @@
 /** The public tool accepts a cue. Saved lessons and the player only see an exact
  * frame, resolved against the drawing *after* the edits in that same step. */
 import { frameOf } from '../../model/lecture/chalk/graph-run.js'
+import { traversalFrame } from '../../model/lecture/seen.js'
 import { inspect,revise } from '../../model/lecture/chalk/state.js'
 import type { Element } from '../../model/lecture/elements.js'
 import type { Chalk,Revise } from '../../model/lecture/chalk/types.js'
@@ -37,16 +38,13 @@ function position({name}:Cue,say:string,drawing:Chalk,last:number) {
   if(name==='start')return 0
   if(name==='end'&&last>0)return last
   if(drawing.domain!=='graph')return
-  const {g,trace}=frameOf(drawing,true)
-  if(g.algorithm==='none')return
-  const event=g.algorithm==='dijkstra'?'settle':'visit'
-  const match=/^(visit|settle):([1-9]\d?)$/.exec(name)
-  const n=match?match[1]===event?Number(match[2]):undefined:event==='visit'?ordinal(name,say):undefined
-  if(!n)return
-  // Skip already-seen neighbors and backtracking. Frame n generally does
-  // not represent visit n. Unreachable vertices are never substituted.
-  const at=trace.findIndex(f=>f.order.length===n)
-  if(at>=0)return at
+  const run=frameOf(drawing,true),at=traversalFrame(run,name,ordinal(name,say))
+  // The last discovery can still leave work in the queue. A stated end
+  // of traversal needs the drained queue, not the enqueue animation.
+  if(at!==undefined&&name.startsWith('visit:')&&/走完了|走不动了|遍历完|没有新点|再也没有新|搜索结束|search (?:ends|is over)|traversal (?:ends|is complete)/i.test(say)&&
+     !/还没|尚未|未必|没走完|队列|入队|入栈|刚访问|[?？]|queue|stack|not (?:yet|finished)/i.test(say)&&
+     run.trace[at]!.order.length===run.trace.at(-1)!.order.length)return run.trace.length-1
+  return at
 }
 
 export function bindCue(a:Chalk|Revise,known:ReadonlyMap<string,Element>,cue:Cue,say:string) {

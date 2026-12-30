@@ -2,6 +2,7 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
+import { circularViews } from './circular-frame.js'
 import { launchViews } from './launch.js'
 import { keepCaptions } from './caption-position.js'
 import { queueNeighbour } from './stored-order.js'
@@ -33,7 +34,6 @@ import { held } from './sketch-common.js'
 import { fits } from './fit.js'
 import { continuation, setupText } from './author.js'
 import { reasonFor, recovery } from './recover.js'
-
 export interface VisualPlan {
   steps: Step[]
   issues: Issue[]
@@ -43,7 +43,6 @@ export interface VisualPlan {
   updates: string[]
   required: boolean
 }
-
 function freshId(ids:Set<string>,prefix:string):string {
   let id=prefix
   for(let n=2;ids.has(id);n++)id=prefix+n
@@ -219,18 +218,19 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     steps[i]=recovery(d,step,freshId(used,'drawingNote'),remove)
     record(steps[i]!)
   }
-
   const opening=frame.kind==='lesson'&&!frame.prior.length&&!frame.damaged?.size
   const launch=opening&&steps.slice(0,2).some(s=>s.do?.type==='physics'&&s.do.model==='projectile')?
     launchViews(topicOf(frame).source,steps):undefined
+  const orbit=opening&&!launch&&frame.view.lecture.locale==='zh'?circularViews(topicOf(frame).source,steps,()=>freshId(used,'live')):undefined
   for(let i=0;i<steps.length;i++) {
     index=i
-    const view=launch?.get(i)
+    const view=launch?.get(i)??orbit?.get(i)
     if(view){
       steps[i]=view
       wanted=undefined
       plan.required=true
-      plan.updates.push('step '+(i+1)+': show the same launch and its partial path before discussing the landing.')
+      plan.updates.push('step '+(i+1)+(orbit?': kept the position, radius and direction in the same top view.':
+        ': show the same launch and its partial path before discussing the landing.'))
       record(view)
       continue
     }

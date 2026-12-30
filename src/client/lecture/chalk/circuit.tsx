@@ -47,7 +47,8 @@ function Nodes({d}:{d:DiagramProps}){
 
 export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const {scene,zh,narrow,edit,pick,guess}=props
-  const hidden=props.hidden||!!props.detail
+  const detail=props.detail==='reading'?undefined:props.detail
+  const hidden=props.hidden||!!detail
   const s=solve(scene)
   const active=selected(s,scene)
   const total=!hidden&&ohmic(active)&&scene.focus?.length===2?singleSupply(s):undefined
@@ -60,16 +61,16 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const fork=(props.preview==='total'||!hidden&&(scene.focus?.length??0)>2)?splitLoad(s):undefined
   const reveal=fork&&!hidden&&fork.src===active&&fork.branches.every(id=>scene.focus?.includes(id))
   const d:DiagramProps={s,active,zh,narrow,hidden,branches:reveal?fork?.branches:undefined,
-    compact:!!props.afterReading||!!fork||props.preview==='split',select:!hidden&&(edit||pick)?select:undefined}
-  const loop=s.net.amp?amplifier(d,props.detail):undefined
+    compact:!!props.afterReading||!!fork||props.preview==='split'||narrow&&hidden&&s.net.edges.some(e=>e.kind==='voltmeter'||e.kind==='ammeter'),select:!hidden&&(edit||pick)?select:undefined}
+  const loop=s.net.amp?amplifier(d,detail):undefined
   const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
-  const linked=(s.net.cap||s.net.amp)&&!hidden
+  const linked=(s.net.cap||s.net.amp)&&!hidden&&props.detail!=='reading'
   const wide=linked&&!narrow
   const under=!!s.net.cap&&linked&&narrow
   return <div style={{color:ink,fontSize:14,lineHeight:1.53,fontVariantNumeric:'tabular-nums',minWidth:0}}>
     <div style={{display:'grid',gridTemplateColumns:wide?'repeat(auto-fit, minmax(min(100%,320px), 1fr))':'minmax(0,1fr)',
       gap:wide?14:0,alignItems:'center'}}>
-      {picture}
+      {loop&&narrow&&detail==='wiring'?<div style={{width:'min(100%,310px)',margin:'0 auto'}}>{picture}</div>:picture}
       {linked&&!under&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
     </div>
     {!props.detail&&(!hidden||!!scene.guess)&&<Prediction d={d} props={props}/>}

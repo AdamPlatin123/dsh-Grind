@@ -67,7 +67,7 @@ export interface ChalkViewProps {
    * still masks computed captions, controls, comparisons and tracks. */
   preview?:'split'|'total'|'pairs'|'elapsed'|'firstFace'|undefined
   /** In a verbal wiring explanation do not display the final transfer plot yet. */
-  detail?:'wiring'|'pins'|undefined
+  detail?:'wiring'|'pins'|'reading'|undefined
   /** When a guess can be placed directly on the picture. */
   predict?:((v:number)=>void)|undefined
   guess?:number|undefined

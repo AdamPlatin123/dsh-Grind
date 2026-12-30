@@ -26,10 +26,12 @@ export function amplifier(d:DiagramProps,detail?:'wiring'|'pins'):ReactNode {
   const minus=126,plus=179,center=(minus+plus)/2
   const nearX=114,outX=278,axisX=inverse?22:100
   const inputY=inverse?minus+63:plus+49
-  return <Paper width={322} height={inverse?(pins?266:238):296} title={zh?'运放输入和反馈路径':'Op-amp input and feedback paths'}>
-    <path d="M114 126H157M114 126V43H176M216 43H278V152.5H250M278 152.5H306"/>
+  const lift=inverse&&d.narrow&&detail==='wiring'?32:0
+  return <Paper width={322} height={inverse?(pins?266:238-lift):296} title={zh?'运放输入和反馈路径':'Op-amp input and feedback paths'}>
+    <path d={`M114 ${126-lift}H157M114 ${126-lift}V43H176M216 43H278V${152.5-lift}H250M278 ${152.5-lift}H306`}/>
     {direct?<path d="M176 43H216"/>:
       <Component d={d} x={196} y={43} p={feedback!} flip={feedback!.a===amp.a}/>}
+    <g transform={lift?'translate(0 -'+lift+')':undefined}>
     {inverse?<><path d="M22 169V126H48M88 126H114M157 179H134V190"/><Ground x={134} y={190}/></>:
       <><path d="M100 208V179H157"/>
         {!direct&&<><path d="M22 126V130M22 126H48M88 126H114"/><Ground x={22} y={130}/></>}</>}
@@ -53,5 +55,6 @@ export function amplifier(d:DiagramProps,detail?:'wiring'|'pins'):ReactNode {
     {pins&&<g><path stroke={line} d="M170 237H306"/>
       <Label x={230} y={251} color={clipped?hot:blue} size={13.5} text={clipped?
         (zh?'限幅，V+ ≠ V−':'Clipped · V+ ≠ V−'):(zh?'线性区，V+ = V−':'Linear · V+ = V−')}/></g>}
+    </g>
   </Paper>
 }

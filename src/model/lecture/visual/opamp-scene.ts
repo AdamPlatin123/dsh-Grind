@@ -25,6 +25,23 @@ function lines(step:Step){
     a?.type==='derive'?a.lines.map(l=>l.tex).join('\n'):a?.type==='term'?a.word:''].join('\n')
 }
 
+/** In Vout = V− − I Rf the first number is the node voltage. Check the
+ * operands and their signed result instead of calling it the output. */
+function viaFeedback(loop:Loop,base:number,suffix:string){
+  if(!/^[+-]/.test(suffix))return
+  const [x,y]=givens(suffix)
+  if(!x||!y||x.start||x.symmetric||y.symmetric||!/^([*×·]|\\cdot)$/.test(suffix.slice(x.end,y.start).trim()))return
+  const [i,r]=x.unit==='A'?[x,y]:[y,x]
+  if(i.unit!=='A'||r.unit!=='Ω'||!/^(?:$|[=,。;]|[.!?]$)/.test(y.right))return
+  const {s,rf,amp}=loop
+  const actual=s.branch.get(amp.id)!.v
+  if(!same(base,s.potential.get(amp.minus)!)||!same(Math.abs(r.value),rf.value)||
+    !same(Math.abs(i.value),Math.abs(s.branch.get(rf.id)!.i))||!same(base+i.value*r.value,actual))return false
+  if(!y.right.startsWith('='))return true
+  const last=givens(y.right)[0]
+  return !!last&&!last.symmetric&&last.unit==='V'&&last.left==='='&&same(last.value,actual)
+}
+
 /** Check the stated terminal, not whether a number happens to appear
  * somewhere else in this circuit. A trial linear solution is not a reading. */
 function explains(loop:Loop,raw:string,zh:boolean):string|undefined{
@@ -49,6 +66,11 @@ function explains(loop:Loop,raw:string,zh:boolean):string|undefined{
       }
       const left=x.left.replace(/\s/g,'').replace(/(?:电压|电位|压降|现在|还是|是|为|取|等于|=|改为|改成|升至|变成|到|is|at|:)+$/i,'')
       const trial=/理论|若|如果|按线性|假设|试算|本应|需要|would|ideal linear/i.test(x.left)
+      if(/(?:输出|[VU]o(?:ut)?|output)$/i.test(left)){
+        const verified=viaFeedback(loop,x.value,x.right)
+        if(verified===false)return mismatch(zh)
+        if(verified)continue
+      }
       const want=/(?:同相端|[VU]\+)$/.test(left)?s.potential.get(amp.plus):
         /(?:反相端|[VU]-)$/.test(left)?s.potential.get(amp.minus):
         /(?:输入|[VU]in|input)$/i.test(left)||/^(?:的)?(?:输入|input\b)/i.test(x.right)?input.value:
@@ -138,6 +160,17 @@ export function opampStage(q:Inquiry,steps:readonly Step[],index:number,id:()=>s
     }
     // Keep official circuit actions on the normal validation path.
     if(a?.type==='chalk'&&a.domain==='circuit'&&a.parts.some(p=>p.kind==='opamp')&&index===0){
+      const {low,high}=target.amp
+      const op=a.parts.find(p=>p.kind==='opamp')!
+      // A stated power supply also constrains a later input change. Restore
+      // absent limits only on this exact verified loop. Never replace a limit.
+      if(!q.previous&&!a.example&&op.low===undefined&&op.high===undefined&&finite(low)&&finite(high)){
+        const restored={...a,parts:a.parts.map(p=>p===op?{...p,low,high}:p)}
+        const live=inspect(restored,q.zh)
+        if(live.ok&&inverseOf(live.resolved)){
+          return discrepancy(q,expected,live.resolved)??explains(target,line,q.zh)??{...step,do:restored}
+        }
+      }
       const live=inspect(a,q.zh)
       if(live.ok)return discrepancy(q,expected,live.resolved)??explains(target,line,q.zh)
     }

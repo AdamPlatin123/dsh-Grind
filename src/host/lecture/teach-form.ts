@@ -24,11 +24,19 @@ export function teachParameters(): ToolDefinition['parameters'] {
   describe(form, {
     kind: `lesson = next part (up to ${MAX_STEPS.lesson} steps). answer = reply to a pending hand or response (up to ${MAX_STEPS.answer}, no ask).`,
     title: 'Short part title, up to 60 characters.',
-    steps: 'One part. Show the object when first used, in the same step. Syntax example only: use the current topic and exact givens.',
+    steps: 'One part. Show each object at first use. Sample is syntax only. Use exact givens. Write conversions explicitly.',
     replyTo: 'For answer, copy pending IDs from state.',
     covers: '1-based lesson point numbers taught here (1-8).',
     missed: '1-based point numbers actually missed in a written response.',
     lesson: 'Course lesson ID from state, e.g. l2.',
+  })
+  const card=form.properties.card?.properties
+  const terms=card?.words?.items
+  if(terms)describe(terms,{en:'Required for Chinese terms.',plain:'Use these words before naming the term.'})
+  const goals=card?.see?.items
+  if(goals)describe(goals,{
+    with:'Action type or exact experiment name.',
+    id:'Board id, not part id.',
   })
   const steps = form.properties.steps!
   steps.examples = [[

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { PART_ID } from '../book/article.js'
 import { BOOK_ID, MAX_PAGES } from '../book/types.js'
 import { PICK } from './types.js'
+import { walkGoal } from './seen.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
@@ -141,11 +142,17 @@ const StoredStep = StepSchema.extend({
 export const MAX_STEPS = { lesson: 9, answer: 5 } as const
 
 const Thought = z.string().trim().min(1).max(300)
+const Observation = z.strictObject({
+  what: z.string().trim().min(1).max(200), with: z.string().trim().min(1).max(40), id: Id.optional(),
+  at: z.union([z.number().nonnegative(), z.string().max(32)]).optional(),
+}).refine(goal => typeof goal.at !== 'string' || Id.safeParse(goal.at).success || walkGoal(goal), {
+  path: ['at'], message: 'Use a moment key, or visit:n (BFS/DFS) or settle:n (Dijkstra) for a graph walk.',
+})
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export const CardSchema = z.strictObject({
   kind: z.enum(LESSON_KINDS).optional(), want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
   words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
-  see: z.array(z.strictObject({ what: z.string().trim().min(1).max(200), with: z.string().trim().min(1).max(40), id: Id.optional(), at: z.union([z.number().nonnegative(), Id]).optional() })).max(4).optional(),
+  see: z.array(Observation).max(4).optional(),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>
 

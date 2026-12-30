@@ -205,7 +205,14 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const speaking=playback.beats[playback.active]
   const referencing=speaking?.step.beside??speaking?.step.do
   const explained=referencing?.type==='show'&&referencing.target===scene.id?speaking:playback.beats[beat]
-  const detail=!hidden&&!editing&&!paired&&!item.action.guess?amplifierDetail(explained,scene):undefined
+  // On phones keep the feedback loop next to the calculation. The transfer
+  // plot stays available in exploration and whenever it is the actual subject.
+  const beside=narrow&&speaking&&speaking.segment===explained?.segment&&!scene.track&&
+    scene.domain==='circuit'&&scene.parts.some(p=>p.kind==='opamp')&&speaking.segment.kind==='lesson'&&
+    !/曲线|特性|限幅|饱和|斜率|波形|curve|trace|saturat|slope|clip/i.test(speaking.step.say)
+  const detail=!hidden&&!editing&&!paired&&!item.action.guess?(
+    beside&&speaking.step.do?.type==='ask'&&/改|换|如果|改变|instead|replace|change/i.test(speaking.step.do.question)?'wiring':
+    beside&&speaking.step.do?.type==='derive'?'reading':amplifierDetail(explained,scene)):undefined
   const caption=hidden||repeated||detail?undefined:study.caption
   let other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   if(other&&scene.domain==='circuit'&&scene.focus?.length&&scene.focus.every(id=>other!.scene.parts.some(p=>p.id===id))){

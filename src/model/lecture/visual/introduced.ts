@@ -1,4 +1,5 @@
 import {inspect,revise} from '../chalk/state.js'
+import {net,ohmic} from '../chalk/circuit-net.js'
 import {isVertex,nameOf} from '../chalk/graph-data.js'
 import {clean,givens} from '../chalk/circuit-values.js'
 import type {Chalk} from '../chalk/types.js'
@@ -57,7 +58,8 @@ export function referred(step:Step,name:string) {
 function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:string) {
   const network=source.domain==='graph'&&/^(?:顶点|结点|节点|边|vertex|vertices|nodes?|edges?)$/i.test(name)
   const supply=source.domain==='circuit'&&/^(?:理想)?(?:电压源|恒压源)$|^(?:ideal )?(?:constant )?voltage source$/i.test(name)
-  if(!network&&!supply)return false
+  const parallel=source.domain==='circuit'&&/^(?:并联|并联支路|parallel(?: branches)?)$/i.test(name)
+  if(!network&&!supply&&!parallel)return false
   let visible=inspect(source)
   let start=-1
   for(const [i,step] of prior.entries()){
@@ -82,6 +84,26 @@ function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:st
     }).map(p=>p.id))
     return /连接|相连|连着|相邻|直达|连线|画成线|连到|邻居|从.{1,12}到|connect|neighbor|neighbour|from .{1,16} to /i.test(words)&&
       parts.some(p=>p.kind==='edge'&&p.from!==p.to&&named.has(String(p.from))&&named.has(String(p.to)))
+  }
+  if(parallel){
+    // An ideal voltmeter carries no current, yet its two terminals can
+    // demonstrably be across the resistor just named in the explanation.
+    const edges=net(visible.resolved).edges
+    const meters=edges.filter(p=>p.kind==='voltmeter')
+    const meter=meters[0]
+    if(meters.length!==1||!meter)return false
+    return lines.concat(said).some(line=>line.split(/[。？?；;\n]/).some(clause=>{
+      const text=clean(clause)
+      if(!/电压表|伏特表|voltmeter/i.test(text)||
+          !/(?:搭|跨|接|连).{0,26}(?:两端|两头|两侧)|across (?:the )?/i.test(text)||
+          /不要|不该|没[有]?接|不能|如果|假如|错|not\b|wrong|unless/i.test(text))return false
+      const values=givens(text).filter(x=>x.unit==='Ω')
+      const measured=values.at(-1)
+      if(!measured)return false
+      const load=edges.filter(p=>ohmic(p)&&p.value===measured.value&&(!measured.id||p.id.toLowerCase()===measured.id.toLowerCase()))
+      const r=load[0]
+      return load.length===1&&!!r&&(meter.a===r.a&&meter.b===r.b||meter.a===r.b&&meter.b===r.a)
+    }))
   }
   const sources=parts.filter(p=>p.kind==='source')
   const volts=sources[0]?.value
@@ -111,6 +133,13 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
         const calc=compact(row.tex)
         return calc.startsWith(rule+'=')&&/\d/.test(calc.slice(rule.length+1))
       })))return true
+  }
+  if(name==='切线'&&current.do?.type==='plane'&&current.beside?.type==='scene'&&
+     /速度.{0,4}半径垂直/.test(said)&&prior.some(s=>s.beside?.type==='scene'&&
+       s.beside.parts.some(p=>p.is==='shape'&&p.r!==undefined)&&/圆周|绕圈|绕圆|转圈/.test(s.say))){
+    const [r,v]=current.do.vectors
+    if(r&&v&&!r.from&&v.from===r.name&&r.x!==undefined&&r.y!==undefined&&v.x!==undefined&&v.y!==undefined&&
+       Math.hypot(r.x,r.y)>0&&Math.hypot(v.x,v.y)>0&&r.x*v.x+r.y*v.y===0)return true
   }
   const drawings=prior.flatMap(s=>stepActions(s)).filter(a=>a.type==='chalk')
   const seen=drawings.at(-1)
