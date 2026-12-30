@@ -54,7 +54,8 @@ function byLabel(model:string,text:string): Binding {
 
 const dedicated = new Set(['simplebeam','acphasor','secant','bjtload','cescope','diodeload','rectcap','opamp','invamp','halfrect',
   'ceequiv','emfollower','diffpair','motion','buoyancy','projectile','spring',
-  'rotatingfield','slipmotor','vectorfoc','pwm','riemann','sine'])
+  'rotatingfield','slipmotor','vectorfoc','pwm','riemann','sine',
+  'aminocharge','bufferpair','oxybind','enzrate','packettrain','iicwrite','atpcoupling','citriccycle','respchain','atprotor','glycolysis','polarcell','foldsum','jointtruss'])
 export function bind(model:string, conditions:string):Binding {
   if (dedicated.has(model)) return bindVisual(model,conditions)
   if (model === 'bjtguide' || model === 'signalguide') return {status:'none',params:[]}
@@ -177,6 +178,17 @@ export function exactExperiment(d:Demand,id:string):Supply {
     // 符号说明中只给拓扑，不代填任何一个数。
     if (d.analog?.mode===5 && d.analog.guide==='signalguide' && !hasFilter(d.conditions)) continue
     const action:PhysicsAction = {type:'physics',id,model,params:b.params,at:when(model,d)}
+    if (model==='atpcoupling') action.at ??= /磷酸基转移|phosphoryl transfer/i.test(d.line)&&!/净|总|net|overall/i.test(d.line)?'align':'net'
+    if (model==='atprotor') action.at ??= 'finish'
+    if (model==='respchain') action.at ??= b.params.some(p=>p.key==='back' && p.value>0)?'return':'water'
+    if (model==='citriccycle') action.at ??= /进入循环前|入环前|before entry/i.test(d.line)&&!/也算|合计|一共|总共|结束|including|in total|after one turn/i.test(d.line)?'entry':'return'
+    if (model==='jointtruss') action.at ??= /顶点|节点\s*C|joint C/i.test(d.line)&&!/底杆|底边|水平杆|bottom|base member/i.test(d.line)?'c':'a'
+    if (model==='glycolysis' && action.at===undefined) {
+      // 只叙述碳架分叉时，不能把后半程的 ATP 结算也提前亮出来。
+      action.at=/净[赚得产]|收支|丙酮酸|最后|net (?:gain|ATP)|pyruvate|final/i.test(d.line)?'finish':
+        /分[叉成]|拆[成开]|裂解|三碳|两条支路|split|three.carbon/i.test(d.line)?'split':
+        /投入|先用|前期|invest/i.test(d.line)?'invest':'finish'
+    }
     // 没指定暂停点时，选择能区分两个量的位置。恒高和恒低的 PWM 没有下降沿。
     if (model==='pwm') {
       const top=b.params.find(p=>p.key==='top')?.value, compare=b.params.find(p=>p.key==='compare')?.value

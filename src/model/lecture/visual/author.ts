@@ -5,9 +5,10 @@ import type { PhysicsAction, Step } from '../types.js'
 import { analogModel, analogTopic } from './analog.js'
 import { atRequestedStop, bind, paramsAgree, qualitative } from './conditions.js'
 import type { Demand, PartContext } from './demand.js'
+import { courseViews } from './need-course.js'
 import { handsOf } from '../pending.js'
 
-const numbers=/[\d０-９]|(?:零|[一二三四五六七八九十百千万])(?:[毫微千]?[伏安欧克米]|度)/
+const numbers=/[\d０-９]|[cC][₈₁]|[一二两三四五]\s*(?:分子|个(?:分子)?)?\s*(?:游离的?)?(?:葡萄糖|丙酮酸|乙酰辅酶)|(?:零|[一二三四五六七八九十百千万])(?:[毫微千]?[伏安欧克米]|度)/
 const switched=/(?:换用|换成|改为|改成|调[到成]|增[加大]到|降[为到]|加到|翻倍|减半|移除|加倍|去掉|升到|翻一番|提高到|恢复|改到|reduce|increase|double|halve|change|replace|remove|switch|set .+ to)/i
 const possibleReading=/(?:此刻|此时|眼下|现在|刚才|读数|光标|游标|扫到|停在|最高点|最低点|峰值处|对应|瞬间|这一刻|at this point|cursor|instant|here |now )/i
 const hard=/(?:反相(?:放大|比例|运放|运算)|同相(?:放大|比例|运放|运算)|半波整流|桥式整流|全波整流|共集(?:放大|电路)|共射.{0,7}小信号|(?:微变|小信号)等效|直流负载线|分压偏置|反相端接地|(?:正端|同相端).{0,2}接地|(?:half|full)[- ]wave|common[- ](?:collector|emitter)|inverting (?:amplifier|op.amp)|small[- ]signal|voltage divider bias)/i
@@ -20,6 +21,7 @@ function directlyNamed(frame:PartContext, a:PhysicsAction):boolean {
 }
 
 function topicConflict(a:PhysicsAction,step:Step,d:Demand):boolean {
+  if(d.models.length && !d.models.includes(a.model) && courseViews.some(v=>v.models===d.models[0] && v.object.test(d.line)))return true
   if(!d.analog)return false
   const direct=analogTopic(step.say,d.conditions)
   if(!direct || !hard.test(step.say)) return false

@@ -9,6 +9,16 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
   const focus = selected && points[selected - 1]
   const text = normalizeTopic([now, focus, segment, title, en, ask, ...observations, ...(!focus ? points : [])].filter(Boolean).join('、'))
   const lines: string[] = []
+  // 只随当前题实际能用的教具给出一句易混处，不向每节课发送整个专业的清单。
+  if (ready.has('atpcoupling')) lines.push('Compare complete reactions under the same conditions. Breaking a bond costs energy. Show the shared transfer that couples them before adding ΔG. Negative ΔG alone says nothing about speed.')
+  if (ready.has('glycolysis')) lines.push('Follow one 6-carbon skeleton into two 3-carbon paths. Keep ATP spent, produced and net separate. Count per free glucose and do not convert NADH to ATP here.')
+  if (ready.has('citriccycle')) lines.push('State the start. Mark the incoming acetyl carbons through the first turn. Separate the CO₂ released before entry from the two released inside the cycle.')
+  if (ready.has('respchain')) lines.push('Keep electrons along the chain distinct from protons moved across the membrane. State the electron donor. Complex II contributes no pumped protons. Count the extra H⁺ used in water separately.')
+  if (ready.has('atprotor')) lines.push('Name the c-ring size and the three catalytic sites. Follow a complete turn. The ratio counts protons through this rotor only, excluding transport costs.')
+  if (ready.has('aminocharge')) lines.push('Show a population of integer charge states. At pI the mean net charge vanishes. The charged groups need not disappear.')
+  if (ready.has('bufferpair')) lines.push('Hold the starting ratio and the disturbance fixed while comparing total concentrations. The same initial pH does not determine buffer capacity.')
+  if (ready.has('oxybind')) lines.push('Read fractional saturation at the same oxygen pressure first. Distinguish occupied sites per molecule, number of sites and Hill slope.')
+  if (ready.has('enzrate')) lines.push('Use the same substrate axis. Compare the two plateaus and find half of each curve’s own plateau. Check units and both inhibition factors.')
   const analog = [now, focus||undefined, segment, title, ask, ...observations, ...(!focus ? points : [])]
     .flatMap(t=>t?[analogTopic(normalizeTopic(t),[text,topic,unit].join(' '))]:[]).find(a=>a && !a.blocked)
   if (analog && ready.has(analog.guide)) {

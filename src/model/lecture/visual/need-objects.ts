@@ -1,3 +1,4 @@
+import { courseViews } from './need-course.js'
 import type { VisualKind } from './need.js'
 import { either } from './need-speech.js'
 
@@ -44,6 +45,7 @@ const micro = either(direction,move,
 
 // 交叉处优先认所看的图。例如计数器波形是数字时序，场线不是函数曲线，航线不是算法路径。
 export const subjects: readonly Subject[] = [
+  ...courseViews,
   subject('timing', /复节奏|交叉节奏|节拍|节奏型|\b(?:polyrhythm|cross[ -]rhythm|beats? of music)\b/i,
     either(sequence,/重合|对齐|落在|错开|响起|coincide|align/), 'polyrhythm'),
   subject('timing', /(?:数字)?时序图?|时钟[沿脉信周边偏]|上升沿|下降沿|触发器|锁存器|移位寄存器|同步计数|异步计数|数字波形|逻辑电平|毛刺|门延迟|占空比|建立时间|保持时间|中断[请响]|流水线[冒时]|指令边界|时间片|曼彻斯特[编代]?码|\b(?:nrz(?:-[il])?|manchester (?:cod\w+|encod\w+)|clk|flip[ -]?flops?|clock (?:edge|cycle|signal|skew|pulse)|(?:rising(?: and falling)?|falling) edges?|latch|shift register|(?:binary|ripple|synchronous) counter|timing diagram|setup time|hold time|pwm|interrupt (?:request|latency))\b/i,

@@ -8,6 +8,13 @@ import { secant } from './bind-secant.js'
 import { differential, smallSignal } from './bind-small.js'
 import { buoyancy } from './bind-buoyancy.js'
 import { motion, projectile, spring } from './bind-mechanics.js'
+import { coupled, cycleStart, electronPair, rotor } from './bind-metabolism.js'
+import { bind as proteinInput } from './bind-biomol.js'
+import { bind as systemsInput } from './bind-sysarch.js'
+import { bind as energyInput } from './bind-bioenergetics.js'
+import { bind as mathInput } from './bind-mathlens.js'
+import { bind as signalsInput } from './bind-dynamicsys.js'
+import { bind as structuresInput } from './bind-mechanisms.js'
 import { grounded } from './bind-bjt.js'
 import { amplifier } from './bind-amplifier.js'
 import { diodeLoad, rectifier } from './bind-diode.js'
@@ -18,6 +25,16 @@ import { diodeLoad, rectifier } from './bind-diode.js'
 export function bindVisual(model: string, text: string): Binding {
   if (!text.trim()) return none()
   switch (model) {
+    case 'aminocharge': case 'bufferpair': case 'oxybind': case 'enzrate': return proteinInput(model,text)
+    case 'iicwrite': case 'packettrain': return systemsInput(model,text)
+    case 'atpcoupling': return coupled(text)
+    case 'citriccycle': return cycleStart(text)
+    case 'respchain': return electronPair(text)
+    case 'atprotor': return rotor(text)
+    case 'glycolysis': return energyInput(model,text)
+    case 'foldsum': return signalsInput(model,text)
+    case 'jointtruss': return structuresInput(model,text)
+    case 'polarcell': return mathInput(model,text)
     case 'acphasor':return seriesAC(new Conditions(text))
     case 'simplebeam':return loadBeam(new Conditions(text))
     case 'vectorfoc': return vectorFOC(text)

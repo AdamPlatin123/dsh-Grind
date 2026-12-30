@@ -1,5 +1,6 @@
 import { branches } from '../labs/topic-groups.js'
 import { modelOf } from '../physics/registry.js'
+import { courseViews } from './need-course.js'
 import type { VisualKind } from './need.js'
 
 const {computing:c,engineering:e,mathematics:m,physics:p}=branches
@@ -50,7 +51,8 @@ export type NamedLesson = {kind: VisualKind; models: string; named: true}
 export function lessonIndex(clean:(s:string)=>string) {
   const titles = new Map<string,NamedLesson|undefined>()
   for(const kind of Object.keys(lessons) as VisualKind[]){
-    for(const name of lessons[kind].join(' ').split(' ')){
+    const names=new Set([...lessons[kind].join(' ').split(' '), ...courseViews.filter(r=>r.kind===kind).map(r=>r.models)])
+    for(const name of names){
       const spec=modelOf(name)
       if(!spec)continue
       for(const title of [spec.title,spec.en]){

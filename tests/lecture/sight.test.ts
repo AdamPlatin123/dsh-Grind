@@ -118,3 +118,22 @@ it('预告、空泛比喻、定义与明确不画时都不追加图',()=>{
     expect(result.required,say).toBe(false)
   }
 })
+
+it('按可见对象、数和单位核图。15 Ω 不能冒充 5 Ω，参考方向和量纲也要相符',()=>{
+  const named=(text:string,force=false):Step=>{
+    const lines=[{id:'wire',is:'line' as const,x:12,y:50,x2:80,y2:50,arrow:force}]
+    if(!force)lines.push({id:'tail',is:'line',x:80,y:50,x2:92,y2:50,arrow:false})
+    return {say:force?'沿这个方向，力 F 水平向右，大小为 5 N。':'看这个电阻 R1，阻值为 5 Ω。',
+      do:{type:'scene',id:'s',parts:[...lines,{id:'key',is:'text',x:50,y:38,text}]}}
+  }
+  for(const text of ['R1 5 Ω','R1 0.005 kΩ'])expect(draw('电路',[named(text)]).pic).toEqual(named(text).do)
+  for(const text of ['R1 15 Ω','R1 5 mΩ','R2 5 Ω']){
+    const scene=draw('电路',[named(text)]).pic
+    if(scene?.type!=='scene')throw Error(text)
+    expect(scene.parts.map(p=>p.text)).toEqual(expect.arrayContaining(['R1','5 Ω']))
+  }
+  const good=named('F = 5.0 N',true)
+  expect(draw('力学',[good]).pic).toEqual(good.do)
+  for(const text of ['F 15 N','G 5 N','F 5 N/kg','F 5 cm'])
+    expect(draw('力学',[named(text,true)]).pic).toMatchObject({type:'plane',vectors:[{x:5,y:0,name:'F'}]})
+})

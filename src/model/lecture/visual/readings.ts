@@ -1,4 +1,5 @@
 /** 只核对明确说出口的结果。条件、估算、待求量和别的时刻不能当成当前读数。 */
+import { bioReading } from './sight-life.js'
 import type { PhysicsAction, Step } from '../types.js'
 import { checkModel, modelOf, settings, stopTime } from '../physics/registry.js'
 
@@ -20,6 +21,8 @@ const factor:Record<string,number>={'':1,'V/V':1,N:1,kN:1e3,V:1,mV:1e-3,'μV':1e
 const verdict=/(?:=|为|是|读到|读出|等于|\bis\b)\s*([+\-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(V\/V|[mμ]?[VA]|k?N|倍)?(?=[，。！；,;!]|$|\.(?!\d)|\s*(?:所以|说明|这里|也就是|处于|正好|时为))/gi
 
 export function wrongReading(a:PhysicsAction,step:Step):string|undefined {
+  const warning=bioReading(a,step.say)
+  if(warning)return warning
   const rules=byModel[a.model]
   const spec=modelOf(a.model)
   if(!Array.isArray(rules)||!spec||a.guess||checkModel(a).length)return

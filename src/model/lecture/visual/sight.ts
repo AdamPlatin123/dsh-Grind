@@ -56,7 +56,7 @@ export function reliance(line:string, near:readonly string[]):Sight|undefined {
   if (/(?:分子|原子|键角|共价键|[共双叁三]键|[OHNC]\s*-\s*[OHNC]|molecul|bond angle)/i.test(s) &&
       /构型|结构|键角|中心原子|夹角|共面|折[形线]|直线形|立体|geometry|angle|central atom/i.test(s) && !/分母|分式/.test(s))return 'molecule'
   if (/质子|H\+|电子传递|呼吸链|ATP 合酶|糖酵解|三碳|葡萄糖|氧合血红蛋白|底物浓度|抑制剂|protons?|electron transport|glycolysis|inhibitor/i.test(s) &&
-    /跨膜|流回|泵出|泵[向到入]|穿[过越]|梯度|分成|拆成|转移|合成|[曲折]线|分[布流]|峰值|[左右]移|pump|transfer|flux|curve|split/i.test(s))return 'mechanism'
+    /跨膜|流回|泵出|泵[向到入]|回到.{0,4}基质|穿[过越]|梯度|分成|拆成|转移|合成|[曲折]线|分[布流]|峰值|[左右]移|pump|transfer|flux|curve|split/i.test(s))return 'mechanism'
   if (pointed && /[这那该](?:一?[种个处])?(?:结构|构型|形状|剖开处)|\b(?:this|that) (?:structure|shape)\b/i.test(s))return organism.test(scope)?'molecule':'shape'
   if (/航线|山脊|等高线|经线|板块|河谷|地形图|海峡|(?:迁徙|远征|贸易)路线|contour lines|shipping route/i.test(s)&&
       (pointed||/(?:穿过|越过|交汇|汇入|指向|绕过|向[东南西北]|弯曲|密集|稀疏|converge|steeper|cross)/i.test(s)))return 'map'

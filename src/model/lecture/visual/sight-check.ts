@@ -8,6 +8,7 @@ import { annulus, direction, pulse, singleForce } from './sight-shapes.js'
 import { isolatedResistor, junctionView, resistor, traceJunction, traceResistor } from './sight-dc.js'
 import { spotOnCurve, sameFn } from './sight-plot.js'
 import { resolve } from '../plane.js'
+import { membrane } from './sight-life.js'
 import { normalCurve } from './sketch-normal.js'
 
 const sketch=(d:Demand,id:string):Sketch=>({line:d.line,zh:d.zh,context:d.context,id,models:d.models})
@@ -16,6 +17,7 @@ export function detailDrawing(d:Demand,id:string):Element|undefined {
   if(!d.sight||held.test(d.line))return
   const q=sketch(d,id)
   switch (d.sight) {
+    case 'mechanism':return membrane(q)
     case 'node':return directed(id,links(d.line))
     case 'resistor':return isolatedResistor(q)
     case 'junction':return junctionView(q)
@@ -67,9 +69,11 @@ export function inSight(a:Element,d:Demand,safe?:Action):boolean|undefined{
       if(a.type==='scene'){
         if(d.sight==='junction')return !/\d/.test(d.line)&&pointer(a).length>=3&&/节点|结点|junction/i.test(words(a))?undefined:false
         const r=resistor(d.line)
-        const text=words(a)
-        return !r.invalid&&!!r.name&&text.normalize('NFKC').split(/\s+/).includes(r.name)&&
-          (!r.value||text.includes(r.value.label))&&shown(a).filter(p=>p.is==='line').length>=2
+        const ink=shown(a)
+        // 15 Ω 的末尾也有 “5 Ω”。按元件编号与量纲比较，只核对图上可见的字。
+        const face=resistor(ink.map(p=>p.text).join(' '))
+        return !r.invalid&&!face.invalid&&!!r.name&&face.name===r.name&&
+          (!r.value||face.value?.ohms===r.value.ohms)&&ink.filter(p=>p.is==='line').length>=2
       }
       if(a.type==='circuit'&&d.sight==='resistor'){
         const r=resistor(d.line)
@@ -82,7 +86,12 @@ export function inSight(a:Element,d:Demand,safe?:Action):boolean|undefined{
         const want=safe.vectors[0]!
         if(a.type==='plane') return resolve(a.vectors).some(v=>v.x===want.x&&v.y===want.y&&v.as!=='point'&&v.name===want.name&&
           /\bN\b|牛顿?/i.test((v.label??'')+' '+(a.label??'')))
-        if(a.type!=='scene'||!words(a).includes(String(Math.abs(want.x!||want.y!))))return false
+        if(a.type!=='scene')return false
+        const face=shown(a).map(p=>p.text).join(' ').normalize('NFKC')
+        const labels=face.match(/(?<!\w)[FG]\d?(?!\w)/g)??[]
+        const sizes=[...face.matchAll(/(?<![\d.+−\-/])(\d+(?:\.\d+)?)\s*(?:N|牛顿?|newtons?)(?![a-zA-Z/·²])/gi)]
+        if(!labels.length||labels.some(t=>t!==want.name)||sizes.length!==1||
+          Number(sizes[0]![1])!==Math.abs(want.x!||want.y!))return false
       }
       const way=direction(d.line)
       if(a.type==='plane'&&(d.sight==='direction'||d.sight==='force'&&safe?.type==='scene')){
@@ -96,12 +105,17 @@ export function inSight(a:Element,d:Demand,safe?:Action):boolean|undefined{
           Math.sign(p.x2-p.x)===way.x&&Math.sign(p.y-p.y2)===way.y):arrows
         if(way&&!good.length)return false
         if(d.sight==='direction'&&!d.models.length)return good.length===1
+        if(d.sight==='force'&&safe?.type==='plane')return good.length===1&&arrows.length===1
         if(d.sight==='force'&&safe?.type==='scene')
           return good.length===1&&arrows.length===1&&shown(safe).filter(p=>p.text).every(p=>words(a).includes(p.text!))
       }
       if(d.sight==='direction'&&!d.models.length)return false
       return
     }
+    case 'mechanism':
+      if(safe?.type==='scene'&&safe.parts.some(p=>p.id==='membrane'))return false
+      if(safe?.type==='physics' && !['physics','page','clip','exam'].includes(a.type))return false
+      return
     case 'section':
       if(safe?.type==='scene'&&safe.parts.some(p=>p.id==='bore'))return false
       if(a.type==='scene'&&/孔|中空|内径|内半径|hole|hollow/i.test(d.line))

@@ -1,14 +1,14 @@
 /** 给正在写讲稿的导师一次具体提醒。按本段的话、单元和课程挑选，保留学科边界。 */
 import { analogOffers, compatibleAnalog } from '../visual/analog.js'
 import { subjects } from '../labs/catalog.js'
-import { contextualTopic } from '../labs/topic-context.js'
+import { classroomCue, contextualTopic } from '../labs/topic-context.js'
 import { otherExample } from '../labs/topic-limits.js'
 import { route } from '../labs/topic-groups.js'
 import type { Step } from '../types.js'
 import { imagingTask } from './waves.js'
 
 const cues: readonly [string, RegExp][] = [
-  ...Object.entries(subjects).map(([name, lab]): [string, RegExp] => [name,lab.cue]),
+  ...Object.entries(subjects).map(([name, lab]): [string, RegExp] => [name,classroomCue(name,lab.cue)]),
   ['buoyancy', /浮力|浮沉|沉浮条件|阿基米德原理|浮在水|漂在水|排开.{0,3}水|\bbuoyan(?:t|cy)\b|archimedes['’]s? principle/i],
   ['pressure', /压强|静水压|hydrostatic pressure|fluid pressure|water pressure/i],
   ['phase', /熔化(?:热|曲线|过程)|沸腾(?:时|曲线|过程)|冰.{0,6}(?:熔化|融化|加热)|水(?:的)?沸腾|熔点(?:和|与)沸点|加热.{0,6}冰|汽化热|物态变化|heating curve|latent heat|melting ice|melting and boiling/i],

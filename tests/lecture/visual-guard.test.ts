@@ -80,6 +80,10 @@ it('不把后面要猜的结果放在题设边上，别的对象仍配自己的�
   const given={say:'这节课要研究抛体的轨迹和落点。'}
   const p=teach([given,question],'抛体')
   expect(p.steps).toEqual([given,question])
+  const say='看这个电阻 R1，阻值为 5 Ω。'
+  const first=teach([{say,do:{type:'write',id:'r',text:say}},question],'电路')
+  expect(first.steps[0]?.beside).toMatchObject({type:'scene'})
+  expect(first.steps[1]).toEqual(question)
   const answer=teach([{say:'画出共射放大器接线图。'},question])
   expect(pic(answer.steps[0]!)).toMatchObject({type:'physics',model:'bjtguide'})
   expect(answer.steps[1]).toEqual(question)

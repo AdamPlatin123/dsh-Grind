@@ -1,3 +1,4 @@
+import { courseViews } from './need-course.js'
 import type { Topic } from './need-objects.js'
 
 // “看这两根轴”里没有实验名。部件、动作和实验依据分开，只有同句或最近主题能补上依据。
@@ -11,6 +12,7 @@ interface Part extends Topic {
   other?: RegExp
 }
 const parts: readonly Part[] = [
+  ...courseViews,
   {
     kind:'field',models:'slipmotor',cue:'异步电机转差率',
     anchor:/转差(?:率)?|(?:三相)?(?:异步|感应)电?(?:动)?机|induction motor|motor slip/i,

@@ -9,6 +9,8 @@ import { elementsOf, actionsOf, noteElement, type Element } from '../elements.js
 import { inviteOf } from '../guess.js'
 import { stepActions, type Action, type PhysicsAction, type Step } from '../types.js'
 import { checkModel, modelOf, tuned } from '../physics/registry.js'
+import { courseViews } from './need-course.js'
+import { selectModels } from '../physics/choose.js'
 import { demandFor, type Demand, type PartContext } from './demand.js'
 import { bind, exactExperiment, paramsAgree, sameSettings } from './conditions.js'
 import { wrongReading } from './readings.js'
@@ -202,10 +204,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     if(!broken?.has(i) && nextGuess>=0 && (!a||safeToKeep.has(a.type)) && steps.slice(i+1,i+1+nextGuess).every(s=>!s.do||safeToKeep.has(s.do.type))) {
       const guess=steps[i+1+nextGuess]!.do
       // 后面的预测只保护它自己的题设，不应挡住另一件事此刻必须要看的图。
-      if (!d || !d.explicit || !guess || d.generic || (a?.type==='write' && a.text===step.say &&
-          !/画出|绘制|如图|图上|图里|指向|draw |on the figure/i.test(step.say)) ||
-        guess.type==='physics' &&
-        (d.models.includes(guess.model)||d.analog?.guide===guess.model) ||
+      const setup=a?.type==='write' && a.text===step.say && !/画出|绘制|如图|图上|图里|指向|draw |on the figure/i.test(step.say)
+      if (!d || !d.explicit || !guess || d.generic || (setup && !d.sight && !d.models.length && !d.analog) ||
+        guess.type==='physics' && (d.models.includes(guess.model)||d.analog?.guide===guess.model||
+          setup && (selectModels([step.say],[frame.title]).includes(guess.model) ||
+            courseViews.some(v=>v.models===guess.model && v.part.test(step.say)))) ||
         guess.type==='plot'&&['function','distribution','wave'].includes(d.kind) || guess.type==='bars'&&d.kind==='distribution' ||
         guess.type==='ray'&&d.kind==='geometry' || ['schematic','circuit'].includes(guess.type)&&d.kind==='wiring' ||
         guess.type==='molecule'&&d.kind==='micro') {
