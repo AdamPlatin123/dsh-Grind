@@ -1,3 +1,5 @@
+import { View as phasor } from './phasor.js'
+import { View as linked } from './linked.js'
 import { View as algebra } from './algebra.js'
 import { View as exchange } from './exchange.js'
 import { View as flow } from './flow.js'
@@ -15,6 +17,8 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  phasor,
+  linked,
   algebra,
   exchange,
   flow,

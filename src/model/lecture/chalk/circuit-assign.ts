@@ -126,6 +126,12 @@ export function markQuestion(text:string,parts:Part[]){
     const named=parts.find(p=>p.id.toLowerCase()===id?.toLowerCase())
     if(byValue&&!named&&pins.length!==1)throw Error('给出这条支路的元件编号。 / Identify this branch by its component label.')
     const p=named??(pins.length===1?pins[0]:undefined)
+    if(!p&&!id&&quantity==='power'&&parts.filter(x=>x.kind==='source').length===1&&parts.every(x=>['source','resistor','wire','switch'].includes(x.kind))){
+      const loads=parts.filter(x=>x.kind==='resistor')
+      if(loads.length===1){loads[0]!.find=quantity;return}
+      if(loads.length>1)throw Error('有多个负载，请明确要算哪个电阻的功率。 / Specify the resistor whose power is required.')
+    }
+    if(id&&!named)throw Error('电路里找不到 '+id+'。 / No such part: '+id)
     if(p&&!/总电流|总功率|total/i.test(q)){p.find=quantity;return}
     if(quantity==='current'&&parts.some(p=>p.kind==='capacitor')){
       const cap=parts.find(p=>p.kind==='capacitor')!,r=parts.find(p=>p.kind==='resistor')

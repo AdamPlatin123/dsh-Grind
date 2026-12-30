@@ -45,5 +45,9 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
     selected.set(top.engine.domain,top.engine.guide)
     if(selected.size===2||top.score>=3)break
   }
+  if(selected.has('linked')){
+    selected.set('circuit',engineOf('circuit')!.guide)
+    selected.set('rate','For steady resistor heating or transferred charge set find:"power" or "current" on just the target resistor. Feed its W or A using law:"heat" or "charge". Right parts: curve Q fn:"p*x" xMin:0 xMax:T, probe point f:"Q" x:0, sweep time on:"point" field:"x" from:0 to:T steps:40. T is the given duration in seconds. Use at:0, then 20,40 as you explain.')
+  }
   return selected.size?'\n'+language+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
 }

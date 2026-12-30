@@ -51,6 +51,25 @@ export function ChalkCard(props:Props):ReactNode {
 function Picture({scene,...props}:ChalkViewProps) {
   const box=useRef<HTMLDivElement>(null)
   const View=renderers[scene.domain]
+  // On touch screens some browsers ignore touch-action on an inner SVG shape.
+  // Only claim a drag that starts on a handle. Taps, pinch gestures and the
+  // surrounding paper must still be available to the student.
+  useLayoutEffect(()=>{
+    const root=box.current
+    if(!root||!(props.edit||props.predict))return
+    const drag=(event:TouchEvent)=>{
+      if(!event.cancelable||event.touches.length!==1)return
+      for(const node of event.composedPath()){
+        if(node===root||node instanceof SVGSVGElement)return
+        if(node instanceof SVGElement&&node.style.touchAction==='none'){
+          event.preventDefault()
+          return
+        }
+      }
+    }
+    root.addEventListener('touchmove',drag,{passive:false})
+    return ()=>root.removeEventListener('touchmove',drag)
+  },[!!props.edit,!!props.predict])
   // Use board-local numeric spot keys. Part ids can be non-ASCII and must never become selectors.
   useLayoutEffect(()=>{
     const root=box.current
@@ -110,7 +129,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     if(!card||!board)return
     const move=()=>{
       const y=card.getBoundingClientRect().top-board.getBoundingClientRect().top
-      if(y<0||y>72)board.scrollTop+=y-10
+      if(y<0||y>(board.clientWidth<=490?16:72))board.scrollTop+=y-10
     }
     move()
     const handle=requestAnimationFrame(move)

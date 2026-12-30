@@ -24,9 +24,9 @@ function join(first:Group,second:Group,kind:'serial'|'split'):Group {
   const h=kind==='serial'?Math.max(...height):sum(height)
   return {kind,a:first.a,b:second.b,w,h,children:list}
 }
-function reduce(parts:Edge[],from:string,to:string,zh:boolean):Group|undefined{
+function reduce(parts:Edge[],from:string,to:string,zh:boolean,compact=false):Group|undefined{
   const pool:Group[]=parts.map(p=>({kind:'one',p,a:p.a,b:p.b,
-    w:Math.max(92,spanOf(nominal(p,zh))+30,spanOf(p.id)+34),h:85,children:[]}))
+    w:Math.max(92,spanOf(nominal(p,zh))+30,spanOf(p.id)+34),h:compact?75:85,children:[]}))
   while(pool.length>1){
     let pair:Group[]|undefined
     for(const m of pool){
@@ -94,12 +94,17 @@ export function standard(d:DiagramProps):ReactNode{
   if(!src||spanOf(src.id)>68)return
   const from=src.b===ground?src.a:src.a===ground?src.b:src.a
   const to=src.a===from?src.b:src.a
-  const shape=reduce(edges.filter(e=>e!==src),from,to,zh)
+  const shape=reduce(edges.filter(e=>e!==src),from,to,zh,d.compact)
   if(!shape)return
   const x=36,w=Math.max(narrow?249:301,shape.w)
   if(narrow&&w>334||w>575)return
   const width=w+x+22
-  const y=shape.h/2+3,cy=shape.h+30,bottom=cy+41
+  const y=shape.h/2+3
+  // Keep room for source labels if a parallel branch runs down the left edge.
+  const row=shape.kind==='serial'?shape.children[0]!:shape
+  const leftClear=row.kind==='one'&&Math.max(spanOf(src.id),spanOf(nominal(src,zh)))<66
+  const cy=d.compact?Math.max(y+59,leftClear?0:shape.h+16):shape.h+30
+  const bottom=d.compact?Math.max(shape.h+6,cy+26):cy+41
   const marks:ReactNode[]=[],wires:ReactNode[]=[],elements:ReactNode[]=[]
   branch(d,shape,x,y,w,marks,wires,elements)
   return <Paper width={width} height={bottom+24} title={zh?'电路接线与支路方向':'Connections and branch directions'}>

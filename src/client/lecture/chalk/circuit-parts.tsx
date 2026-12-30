@@ -7,7 +7,7 @@ import { about } from '../../../model/lecture/chalk/circuit-report.js'
 export const ink='var(--chalk-ink)',sub='var(--chalk-sub)',blue='var(--chalk-blue)'
 export const hot='var(--chalk-hot)',sea='var(--chalk-green)',paper='var(--chalk-paper)',line='var(--chalk-line)'
 export interface DiagramProps {
-  s:Result; active:Edge; zh:boolean; hidden:boolean; narrow:boolean
+  s:Result; active:Edge; compact?:boolean|undefined; zh:boolean; hidden:boolean; narrow:boolean
   select?:((id:string)=>void)|undefined
 }
 export function Paper({width,height,title,children}:{width:number;height:number;title:string;children:ReactNode}){

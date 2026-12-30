@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { metric, ohmic, supply } from '../../../model/lecture/chalk/circuit-net.js'
 import { solve } from '../../../model/lecture/chalk/circuit-solve.js'
@@ -43,7 +44,7 @@ function Nodes({d}:{d:DiagramProps}){
   </details>
 }
 
-export function View(props:ChalkViewProps){
+export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const {scene,zh,narrow,edit,pick,hidden,guess}=props
   const s=solve(scene)
   const active=selected(s,scene)
@@ -53,7 +54,7 @@ export function View(props:ChalkViewProps){
     else if(p.kind==='switch')edit({focus:[id],set:[{id,closed:!p.closed}]})
     else edit({focus:[id]})
   }
-  const d:DiagramProps={s,active,zh,narrow,hidden,select:!hidden&&(edit||pick)?select:undefined}
+  const d:DiagramProps={s,active,zh,narrow,hidden,compact:!!props.afterReading,select:!hidden&&(edit||pick)?select:undefined}
   const picture=s.net.amp?amplifier(d)??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
   const linked=(s.net.cap||s.net.amp)&&!hidden
   const wide=linked&&!narrow
@@ -69,6 +70,7 @@ export function View(props:ChalkViewProps){
       <strong style={{color:blue}}>{active.id}</strong>
       <span>{reading(d)}</span>
     </div>}
+    {props.afterReading}
     {!hidden&&edit&&<>
       <Edit key={active.id} d={d} props={props}/>
       <Nodes d={d}/>

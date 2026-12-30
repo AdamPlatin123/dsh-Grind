@@ -36,6 +36,18 @@ function timed(s:Chalk,line:string):number|undefined {
   const end=inspect(s)
   if(!end.ok||!end.study.end)return
   const length=end.study.end,at=s.at??length
+  if(s.domain==='linked'&&s.parts.some(p=>p.kind==='feed'&&p.law)){
+    const sweep=s.parts.find(p=>p.kind==='sweep')
+    const elapsed=[...line.matchAll(/(?:^|[^\d.\-−])(\d+(?:\.\d+)?)\s*(毫秒|秒钟?|分钟|小时|ms\b|s\b|min\b|h\b)/ig)]
+    if(elapsed.length===1&&typeof sweep?.to==='number'){
+      const [,n,u]=elapsed[0]!
+      const seconds=Number(n)*(/ms|毫秒/i.test(u!)?.001:/min|分钟/i.test(u!)?60:/h|小时/i.test(u!)?3600:1)
+      const t=length*seconds/sweep.to
+      if(t<=length&&Math.abs(t-Math.round(t))<1e-8)return Math.round(t)
+    }
+    if(!elapsed.length&&length%2===0&&/(?:时间|通电|经过).{0,4}一半|halfway|half the (?:time|interval)/i.test(line))return length/2
+  }
+  if(s.domain==='algebra'&&/下一步消|接着消|再消去|然后交换|接着交换|next elimination/i.test(line))return Math.min(length,at+1)
   if(s.domain==='motion'){
     const clock=s.parts.find(p=>p.kind==='clock')
     const time=line.match(/(?:在|第|经过|到|过了|从静止开始|t\s*[=＝]|after|at)\s*(\d+(?:\.\d+)?)\s*(?:秒|s\b)/i)

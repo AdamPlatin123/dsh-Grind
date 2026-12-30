@@ -1,3 +1,5 @@
+import { engine as phasor, conflict as phasorConflict } from './phasor.js'
+import { engine as linked } from './linked.js'
 import { engine as algebra, conflict as algebraConflict } from './algebra.js'
 import { engine as exchange, conflict as exchangeConflict } from './exchange.js'
 import { engine as flow, conflict as flowConflict } from './flow.js'
@@ -14,6 +16,8 @@ import type { ChalkDomain, Engine } from './types.js'
 
 export const engines:readonly Engine[] = [
   motion,
+  {...phasor,conflict:phasorConflict},
+  linked,
   {...algebra,conflict:algebraConflict},
   {...exchange,conflict:exchangeConflict},
   {...flow,conflict:flowConflict},
