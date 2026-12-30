@@ -119,9 +119,23 @@ export function buildFor(scope:Scope):Paint|undefined {
   const {frame,steps,index,d,known}=scope
   const step=steps[index]!
   const a=step.do
-  if(a?.type==='ask'||a?.type==='cross')return
   const {source,context,hand,multiple}=topicOf(frame)
   const zh=frame.view.lecture.locale==='zh'
+  // Only the named interruption borrows this edit. Never apply it to another hand or the lecture.
+  const edit=index===0?hand?.edit:undefined
+  if(edit){
+    const base=known.get(edit.target)
+    const changed=base?.type==='chalk'?revise(base,edit,zh):undefined
+    if(!changed?.ok)return {missing:{d:shape(undefined,step,zh),why:'This edit no longer refers to a visible drawing.',remove:true}}
+    const focus=a?.type==='revise'&&a.target===edit.target&&a.focus?.every(id=>changed.scene.parts.some(p=>p.id===id))?a.focus:undefined
+    const action=focus?{...edit,focus}:edit
+    if(!a||ordinary.has(a.type))return {step:beside(step,action),status:'tried'}
+    if(a.type==='show'&&a.target===edit.target||a.type==='revise'&&a.target===edit.target&&!a.add&&!a.set&&!a.drop&&!a.vars)
+      return {step:{say:step.say,do:action},status:'tried'}
+    if(JSON.stringify(a)===JSON.stringify(edit))return {step}
+    return {missing:{d:shape(changed.scene.domain,step,zh),why:'This step already uses the changed copy. Explain its result without a second edit here.',remove:true}}
+  }
+  if(a?.type==='ask'||a?.type==='cross')return
   const direct=a?.type==='chalk'||a?.type==='revise'
   if(wordsOnly(source)||wordsOnly(hand?.question??frame.view.lecture.want??frame.view.lecture.topic)||plain.test(source)||aboutTerms(source)){
     return direct?{step:{say:step.say}}:undefined

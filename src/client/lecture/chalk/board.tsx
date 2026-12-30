@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { trialEdit } from '../../../model/lecture/chalk/trial.js'
 import { inspect, manual, revise, validPrediction } from '../../../model/lecture/chalk/state.js'
 import type { Revision, Snapshot } from '../../../model/lecture/chalk/state.js'
 import type { Chalk, ChalkViewProps } from '../../../model/lecture/chalk/types.js'
@@ -153,7 +154,8 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const pick=(id:string)=>change({focus:selected.length===1&&selected[0]===id?[]:[id]})
   const proposed=hidden?mark:editing||item.moves.length?undefined:turn.guess?.[0]
   const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
-  const ask=turn.onAsk&&editable?changes(base,scene,zh):''
+  const edit=turn.onAsk&&editable?trialEdit(base,scene):undefined
+  const ask=edit?changes(base,scene,zh):''
   const caption=hidden?undefined:study.caption
   const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
@@ -208,7 +210,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
         <button type="button" className="dt2-chalk-op" aria-pressed={paired} onClick={()=>{side(!compare);returnToPicture()}}>{zh?'对比':'Compare'}</button>
         <button type="button" className="dt2-chalk-op" aria-expanded={rewriting} data-chalk-rewrite
           onClick={()=>{open(!rewriting);report('')}}>{zh?'用一句话改':'Edit in words'}</button>
-        {ask&&<button type="button" className="dt2-chalk-op" onClick={()=>turn.onAsk?.(ask)}>{zh?'按改后条件问':'Ask about my change'}</button>}
+        {ask&&<button type="button" className="dt2-chalk-op" onClick={()=>turn.onAsk?.(ask,edit)}>{zh?'按改后条件问':'Ask about my change'}</button>}
       </div>
     </>}
   </div>

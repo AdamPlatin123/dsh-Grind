@@ -7,7 +7,9 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
-import { atEnd, progressOf } from '../../model/lecture/guide.js'
+import { revise } from '../../model/lecture/chalk/state.js'
+import { elementsOf } from '../../model/lecture/elements.js'
+import { atEnd, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
@@ -251,12 +253,21 @@ export class LectureStore {
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
 
   /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */
-  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string): Promise<LectureView> {
+  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string, edit?: RaisedHand['edit']): Promise<LectureView> {
     return this.#write(async () => {
-      const { lecture } = this.need(sessionId)
+      const before = this.need(sessionId)
+      const { lecture } = before
+      if (edit) {
+        const played = playedParts(before, progressOf(before).current)
+        const original = elementsOf(played, true).get(edit.target)
+        const locked = original?.type === 'chalk' && original.guess && !played.some(s => Object.hasOwn(s.guesses ?? {}, edit.target))
+        if (!lecture.cursor || !question || original?.type !== 'chalk' || locked ||
+            JSON.stringify(edit).length > 12000 || !revise(original, edit).ok)
+          throw new LectureError('conflict', 'The edited diagram no longer matches the visible board.')
+      }
       const hands = handsOf(lecture)
       const handCount = (lecture.handCount ?? hands.length) + 1
-      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends }]
+      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends, ...(edit ? { edit } : {}) }]
       await this.domain.table('lectures').put(sessionId, { ...lecture, handCount, ...projectHands(next) })
       return this.need(sessionId)
     })

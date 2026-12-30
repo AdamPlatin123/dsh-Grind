@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest'
 import { inspect, manual, revise, validPrediction } from '../../src/model/lecture/chalk/state.js'
+import { trialEdit } from '../../src/model/lecture/chalk/trial.js'
 import { planQuestion, whatIf } from '../../src/model/lecture/chalk/prepare.js'
 import type { Chalk } from '../../src/model/lecture/chalk/types.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
@@ -282,4 +283,16 @@ it('只对唯一的切线核对当下的斜率，算式和指向另一时刻的�
   expect(lesson('切线斜率是 -5.6。').gaps).toEqual([])
   expect(lesson('如果把切点换到 3，切线斜率是 6。').gaps).toEqual([])
   expect(lesson('切线斜率等于 5.6。').issues[0]?.message).toContain('computed reading')
+})
+
+it('把改后的条件交回导师只带可复算的字段，保留同名节点、改边次序和共用参数',()=>{
+  const after=manual(base,{set:[{id:'n',weight:2.07}],drop:['m'],add:[{id:'return',kind:'edge',from:'学校',to:'火车站',weight:10}]})
+  if(!after.ok)throw Error('missing copy')
+  const edit=trialEdit(base,after.scene)
+  if(!edit)throw Error('missing edit')
+  expect(trialEdit(base,base)).toBeUndefined()
+  expect(edit).toMatchObject({drop:['m'],add:[{id:'return'}],compare:true,vars:[{name:'t',value:2.07}]})
+  const replay=revise(base,edit)
+  expect(replay.ok&&replay.resolved.parts).toEqual(after.resolved.parts)
+  expect(JSON.stringify(edit)).not.toContain('facts')
 })

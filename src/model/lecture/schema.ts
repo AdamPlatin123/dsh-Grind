@@ -204,6 +204,7 @@ const RetellSchema: z.ZodType<Retell> = z.object({
 })
 
 const HandSchema = z.object({
+  edit: ReviseSchema.optional(),
   id: Key, question: z.string().max(QUESTION_MAX).optional(), asked: CircledSchema.optional(),
   point: z.number().int().positive().optional(), mends: z.string().max(40).optional(),
 })

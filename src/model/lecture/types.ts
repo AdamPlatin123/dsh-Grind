@@ -205,6 +205,8 @@ export interface LessonSheet {
 
 export interface RaisedHand {
   id: string
+  /** Only for this interruption. Never mutate the lecture's original construction. */
+  edit?: Revise | undefined
   question?: string | undefined
   asked?: Circled | undefined
   point?: number | undefined

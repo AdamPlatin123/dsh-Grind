@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GUESS_POINTS, guessXs, nailed, verdictText } from '../../../model/lecture/guess.js'
 import type { GuessAction } from '../../../model/lecture/guess.js'
 import type { PlotLayout } from '../../../model/lecture/layout.js'
-import type { Guess, PlotAction } from '../../../model/lecture/types.js'
+import type { Guess, PlotAction, Revise } from '../../../model/lecture/types.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorReaction } from '../../ui/tutor.js'
 import { spot } from '../circle/spots.js'
@@ -30,7 +30,7 @@ export interface Turn {
   readonly onNote?: () => void
   readonly decide: (guess: Guess) => void
   /** 请导师讲讲自己哪里想错了。没有导师在的地方不给。 */
-  readonly onAsk?: ((text: string) => void) | undefined
+  readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
 }
 
 /** 正在动手猜。偏好是「先试试」时，不用再点一次。 */

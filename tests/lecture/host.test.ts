@@ -123,6 +123,30 @@ describe('宿主端', () => {
     expect(store.need('sess-1').segments.flatMap(s=>s.steps).filter(s=>s.do).map(s=>s.do?.type)).toEqual(['write'])
   })
 
+  it('举手把亲手改的接线带进答疑。按当前游标重算，原稿和未播内容不受影响', async () => {
+    const { call, teach, store, woken } = await host()
+    const sessionId='sess-1'
+    await call('/start', { ...start, topic: '电路原理' })
+    const original={type:'chalk',id:'board',domain:'circuit',parts:[
+      {id:'U',kind:'source',a:'P',b:'0',value:6},{id:'R1',kind:'resistor',a:'P',b:'J',value:2},
+      {id:'R2',kind:'resistor',a:'J',b:'0',value:3},{id:'R3',kind:'resistor',a:'J',b:'0',value:6,find:'current'},
+    ]}
+    const later={type:'revise',target:'board',set:[{id:'U',value:12}]}
+    await teach({kind:'lesson',title:'支路',steps:[{say:'看两条支路。',do:original},{say:'现在把电源换成 12 V。',do:later}]})
+    await call('/cursor',{sessionId,cursor:{segmentId:'s1',step:0}})
+    const edit={type:'revise',target:'board',compare:true,drop:['R2']}
+    const ask=(change:object)=>call('/question',{sessionId,text:'我拆下了 R2，为什么剩下的支路电流反而变大了？',edit:change})
+    expect((await ask({...edit,drop:['absent']})).status).toBe(409)
+    expect((await ask(edit)).status).toBe(200)
+    expect(woken.at(-1)).toMatch(/Changed copy of #board.*(?:750 mA|0\.75 A)/)
+    expect(store.need(sessionId).lecture.hands?.[0]?.edit).toMatchObject(edit)
+    await teach({kind:'answer',title:'分压',steps:[{say:'R3 的电流是 0.75 A。',do:{type:'write',id:'hint',text:'R1 分到的电压减小'}}]})
+    const view=store.need(sessionId)
+    expect(view.segments[1]?.steps[0]?.beside).toMatchObject(edit)
+    expect(view.segments[0]?.steps.map(step=>step.do)).toEqual([original,later])
+    expect(view.lecture.hands).toBeUndefined()
+  })
+
   it('同一个工具能讲物理和回答插话。用指定条件保存实验', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })

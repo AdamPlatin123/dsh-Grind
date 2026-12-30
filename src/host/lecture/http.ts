@@ -4,6 +4,8 @@ import { z } from 'zod'
 
 import { splitKey } from '../../model/course/types.js'
 import { continueText, followThrough } from './resume.js'
+import { ReviseSchema } from '../../model/lecture/chalk-schema.js'
+import { editSummary } from '../../model/lecture/guide.js'
 import { trialFacts } from './trial.js'
 import { artUrl } from './art.js'
 import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
@@ -53,7 +55,7 @@ const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target
 const Frame = z.object({ at: z.string().regex(boardKey), setups: z.array(z.object({
   values: z.array(z.number()).max(LAB_INPUTS), time: z.number().nonnegative(),
 })).min(1).max(2) })
-const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
+const Question = Session.extend({ edit: ReviseSchema.optional(), trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -139,15 +141,15 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       answer(res, view, wake(sessionId, say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`), responseTo(sessionId, segmentId)))
     },
     '/question': async (body, res) => {
-      const { sessionId, text, circled, known, point, trial, effort } = Question.parse(body)
+      const { sessionId, text, circled, known, point, trial, edit, effort } = Question.parse(body)
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const onBoard = (at: string): boolean => stepAt(store.need(sessionId), at) !== undefined
       const spot = circled && onBoard(circled.at) ? { ...circled, ...(circled.more ? { more: circled.more.filter(({ at }) => onBoard(at)) } : {}) } : undefined
-      const view = await store.setAsked(sessionId, spot, known ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point))
+      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
       follow.track(view)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
-      const reading = trial && (!circled || trial.at === spot?.at) ? trialFacts(view, trial) : ''
+      const reading = edit ? editSummary(view, edit) : trial && (!circled || trial.at === spot?.at) ? trialFacts(view, trial) : ''
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
       const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
       await deps.efforts?.turn(sessionId, effort)

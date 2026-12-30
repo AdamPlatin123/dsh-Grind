@@ -1,6 +1,6 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { stepActions } from '../../../model/lecture/types.js'
+import { stepActions, type Revise } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
@@ -53,7 +53,7 @@ export interface BoardProps extends EndProps {
   readonly onHear?: (segmentId: string) => void
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
   /** 替学习者举手问一句。没有导师在的地方不给。 */
-  readonly onAsk?: ((text: string) => void) | undefined
+  readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
   /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
   readonly onCircle?: ((picked: Picked | null) => void) | undefined
   /** 板上的圈：刚圈的、等着回答的、回答过的。 */

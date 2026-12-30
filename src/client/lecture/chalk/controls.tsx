@@ -84,7 +84,7 @@ export function changes(before:Chalk,after:Chalk,zh:boolean):string {
   if(after.at!==undefined&&after.at!==before.at)lines.push((zh?'停在第 '+after.at+' 步':'step '+after.at))
   if(!lines.length)return ''
   const message=(zh?'我在图 '+before.id+' 里改了这些条件，':'I changed these conditions in '+before.id+', ')+lines.join(zh?'，':', ')+(zh?'。为什么会这样变化？':'. Why does that change the result?')
-  return message.length<=300?message:''
+  return message.length<=300?message:zh?'这几处一起改了，为什么结果会变？':'Why did these changes affect the result?'
 }
 
 export function Rewrite({zh,apply}:{zh:boolean;apply:(request:string)=>void}) {

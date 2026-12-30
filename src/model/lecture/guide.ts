@@ -1,7 +1,8 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
 import { summary as chalkSummary } from './chalk/describe.js'
 import { revise } from './chalk/state.js'
-import type { Chalk } from './chalk/types.js'
+import { elementsOf } from './elements.js'
+import type { Chalk, Revise } from './chalk/types.js'
 import { diagramFacts, rewired } from '../circuit/lesson.js'
 import type { Schematic } from '../circuit/plan.js'
 import { modelFor } from './physics/choose.js'
@@ -272,6 +273,16 @@ function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {
   return shown
 }
 
+/** Recompute the learner's copy from the actual playhead, never from a prepared future section. */
+export function editSummary(view:LectureView,edit:Revise):string {
+  const board=elementsOf(playedParts(view,progressOf(view).current),true)
+  const original=board.get(edit.target)
+  if(original?.type!=='chalk')return ''
+  const result=revise(original,edit)
+  if(!result.ok)return ''
+  return '\nChanged copy of #'+edit.target+' (already shown with first answer step; explain these conditions, do not repeat the edit): '+chalkSummary(result.scene)
+}
+
 /** 选得对不对，程序照导师写的答案判。自己写的那种，要导师自己看。 */
 function markOf({ steps, reply }: Segment): string {
   const ask = steps.at(-1)?.do
@@ -346,6 +357,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     ...(redraw ? ['This step still needs an accurate drawing. The original line depended on a missing or incompatible picture: '+JSON.stringify(redraw.line)+'. On a redraw request use the same conditions and show only what can be verified.'] : []),
     `On the board: ${board.join(', ') || 'nothing'}`,
     ...(reserved.length ? [`Reserved IDs outside the current playback (do not reuse): ${reserved.join(', ')}`] : []),
+    ...(lecture.hands??[]).flatMap(h=>h.edit?[h.id+editSummary(view,h.edit)]:[]),
     ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),
     ...retellLines(view),
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
