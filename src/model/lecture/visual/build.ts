@@ -28,7 +28,7 @@ import { held } from './sketch-common.js'
 
 const tag:Record<ChalkDomain,Demand['kind']>={
   graph:'structure',math:'function',motion:'force',signal:'timing',circuit:'wiring',matter:'micro',solid:'space',flow:'process',quantum:'micro',linkage:'space',
-  algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',catalyst:'micro',incline:'force',linked:'function',
+  algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',sightline:'geometry',catalyst:'micro',incline:'force',linked:'function',
 }
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
 const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i

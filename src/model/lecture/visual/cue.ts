@@ -38,6 +38,11 @@ function timed(s:Chalk,line:string):number|undefined {
   const end=inspect(s)
   if(!end.ok||!end.study.end)return
   const length=end.study.end,at=s.at??length
+  if(s.domain==='sightline'){
+    if(/反向延长|延长线|入眼方向|回推|往回|倒推|虚像|更浅|看起来的深度|视深|back[- ]?project|backtrack|appears? (?:shallower|higher)|apparent depth/i.test(line))return 2
+    if(/偏离|偏向|折射光|折射到|进入空气|穿过水面|光.{0,12}眼睛|toward the eye|bends?|refracted ray/i.test(line))return Math.max(at,1)
+    return
+  }
   if(s.domain==='linked'&&s.parts.some(p=>p.kind==='feed'&&p.law)){
     const sweep=s.parts.find(p=>p.kind==='sweep')
     const elapsed=[...line.matchAll(/(?:^|[^\d.\-−])(\d+(?:\.\d+)?)\s*(毫秒|秒钟?|分钟|小时|ms\b|s\b|min\b|h\b)/ig)]
