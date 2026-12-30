@@ -63,6 +63,9 @@ export function bindPulse(input:string):Binding{
     }
     rest=rest.replace(re,' ')
   }
+  for(const m of rest.matchAll(/\b([xh])\s*\(\s*t\s*\)\s*(?:=|is\b|为|是)/g)){
+    if(seen.has(m[1]!))c.fail('信号另有未确认的定义','There is another definition for the same signal')
+  }
   for(const m of rest.matchAll(probe))c.add('probe',Number(m[1]))
   rest=rest.replace(probe,' ')
   if(!rest.match(outside))c.incomplete('x, h → 0')

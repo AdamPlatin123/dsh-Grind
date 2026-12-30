@@ -27,15 +27,18 @@ function checkCarrier(c:Conditions){
     const period=/(?:符号(?:周期|时长|长度|持续)?|\bTs|\bsymbol (?:period|duration)|\bcycles in|\bfor)$/i.test(q.label)||
       /^(?:内\s*(?:两|二|2)\s*(?:周|个周期)|(?:per )?symbol\b|的?符号)/i.test(q.right)
     const sample=/(?:采样时刻|判决时刻|\bsampleTime|\bat)$/i.test(q.label)||/\bat$/i.test(q.left)
-    if((period||sample)&&['s','ms','秒'].includes(q.rawUnit)){
+    const time=['s','ms','秒'].includes(q.rawUnit)
+    if(!time&&/(?:符号(?:周期|时长|长度)|\bTs|\bsampleTime|\bsymbol (?:period|duration))$/i.test(q.label))
+      c.incomplete('T')
+    if((period||sample)&&time){
       if(q.ambiguous||Number(q.digits)!==(q.rawUnit==='ms'?1:.001))
         c.fail('要求完整符号，在 1 ms 判决','Decide at the end of one 1 ms symbol')
       if(period)duration=true
     }
-    if(q.dimension==='Hz'){
+    const carrier=/(?:载波(?:频率)?|\bfc|\bcarrier(?: frequency)?)$/i.test(q.label)
+    if(carrier||q.dimension==='Hz'){
       c.fixed('fc','Hz',q,2000)
-      if(/(?:载波(?:频率)?|\bfc|\bcarrier(?: frequency)?)$/i.test(q.label)||
-        /^(?:的?载波|carrier\b)/i.test(q.right)||/ms at$/i.test(q.left))frequency=true
+      if(carrier||/^(?:的?载波|carrier\b)/i.test(q.right)||/ms at$/i.test(q.left))frequency=true
     }
   }
   if(!duration)c.incomplete('T')
@@ -54,8 +57,14 @@ function checkAxes(c:Conditions){
       continue
     }
     const label=q.label.match(/(?:Δ\s*([IQ])|(?<![a-z])([IQ])\s*(?:路)?(?:偏移(?:量)?|offset))$/i)
-    if(label)c.take((label[1]??label[2])!.toUpperCase()==='I'?'di':'dq','V',q)
-    else if(q.dimension==='V')c.incomplete('ΔI, ΔQ')
+    if(!label){
+      if(q.dimension==='V')c.incomplete('ΔI, ΔQ')
+      continue
+    }
+    // I + ΔI = ... 是接收坐标，−ΔI 和 2ΔI 也都不是 ΔI 本身。
+    const key=(label[1]??label[2])!.toUpperCase()==='I'?'di':'dq'
+    if(/[\d+\-*/×÷^=]$/.test(q.label.slice(0,label.index).trimEnd()))c.incomplete(key)
+    else c.take(key,'V',q)
   }
   if(mapped.size!==2)c.incomplete('0/1 → V')
 }
@@ -76,11 +85,13 @@ function checkTie(c:Conditions){
 export function bindIQ(input:string):Binding{
   if(!/\bQPSK\b|四相移相键控|正交相移键控/i.test(input))return none()
   const c=new Conditions(labelled(input)),s=c.text
-  c.reject(/非相干|差分|非同步|相位偏差|频偏|误码率|正弦为正|\+\s*Q?\s*sin\b|(?:non[- ]?|not )coherent|differential|frequency offset|phase (?:error|offset)|bit error rate|\b(?:BER|[OD]QPSK|BPSK|QAM)\b/i,
+  c.reject(/非相干|差分|非同步|相位偏差|频偏|误码率|正弦为正|\+\s*Q?\s*sin\b|(?:non[- ]?|not )coherent|differential|offset QPSK|frequency offset|phase (?:error|offset)|bit error rate|\b(?:BER|[OD]QPSK|BPSK|QAM)\b/i,
     '这里只判一个同频同相的 QPSK 符号，正交基为 cos 和 −sin','One coherent QPSK symbol using cosine and negative sine is required')
-  c.reject(/(?:改|换|调|变)(?:为|成|到|至|用)|默认|任选|或者|选项|\b(?:default|option|change[ds]?|switch|instead|or)\b/i,
+  c.reject(/(?:改|换|调|变)(?:为|成|到|至|用)|时变|随时间|加倍|减半|默认|任选|或者|选项|\b(?:default|option|change[ds]?|switch|instead|or|time[- ]varying|vary with time)\b/i,
     '请确定一组发送比特和固定偏移','Specify one transmitted symbol and fixed offsets')
   c.reject(/先\s*Q\s*后\s*I|\bQ (?:bit )?first\b/i,'第一位必须是 I 位','The I bit must come first')
+  c.reject(/最远点|不(?:按|取|选|用)最近|半个符号(?:时|就)?判决|farthest|decide halfway|not (?:the )?nearest/i,
+    '只在完整符号末判到最近点','Decide by nearest point at the end of the symbol')
   if(!/相干|\bcoherent\b/i.test(s))c.incomplete('coherent QPSK')
   if(!/先\s*I\s*后\s*Q|\bI (?:bit )?first\b/i.test(s))c.incomplete('I/Q')
   if(!/最近(?:的)?(?:点|星座点)|最小距离|nearest|minimum distance/i.test(s))c.incomplete('nearest')

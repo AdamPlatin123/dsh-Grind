@@ -8,7 +8,10 @@ const read=(s:string)=>bind('pulseconv',s)
 function ready(s:string){
   const r=read(s)
   expect(r.status,s+' '+r.reason).toBe('ready')
-  return Object.fromEntries(r.params.map(({key,value})=>[key,value]))
+  const p=Object.fromEntries(r.params.map(({key,value})=>[key,value]))
+  const at=pulseconv.moments(p,pulseconv.spec.duration(p)).find(m=>m.key===pulseconv.spec.predictAt)
+  expect(at).toMatchObject({key:'probe',t:p.probe})
+  return p
 }
 describe('pulseconv · 原题中的分段矩形',()=>{
   it('按秒、伏和每秒读取两段，输出保留正负面积',()=>{
@@ -58,7 +61,8 @@ describe('pulseconv · 原题中的分段矩形',()=>{
       en.replace('2.7 s','2.7 ms'),en.replace('1 V','1 mV'),en.replace('1 V','1 V/s'),
       en.replace('2.7 s','2.7 s and 3 s'),zh.replace('3.5 s','3.5 s + 1 s'),
       en.replace('2.7 s','2.7 S'),en.replace('Find the convolution','Find 2 times the convolution'),
-      zh+'改求 x(−t) 与 h(t) 的卷积。',en.replace('x(t) is','−x(t) is'),zh+'把输入幅度加倍。'
+      zh+'改求 x(−t) 与 h(t) 的卷积。',en.replace('x(t) is','−x(t) is'),zh+'把输入幅度加倍。',
+      en+' Also let h(t) = g(t).'
     ])expect(read(s).status,s).not.toBe('ready')
   })
 })

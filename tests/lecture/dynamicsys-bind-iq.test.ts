@@ -9,7 +9,10 @@ const read=(s:string)=>bind('iqdecision',s)
 function ready(s:string){
   const r=read(s)
   expect(r.status,s+' '+r.reason).toBe('ready')
-  return Object.fromEntries(r.params.map(({key,value})=>[key,value]))
+  const p=Object.fromEntries(r.params.map(({key,value})=>[key,value]))
+  const at=iqdecision.moments(p,iqdecision.spec.duration(p)).find(m=>m.key===iqdecision.spec.predictAt)
+  expect(at).toMatchObject({key:'sample',t:symbolTime})
+  return p
 }
 
 describe('iqdecision · 题设中的相干判决',()=>{
@@ -60,6 +63,14 @@ describe('iqdecision · 题设中的相干判决',()=>{
     expect(ready(zh.replace('符号周期 1 ms，载波 2 kHz','T = 0.001 s, f_c = 2000 Hz'))).toEqual(ready(zh))
     expect(ready(zh.replace('符号末','在 t = 1 ms '))).toEqual(ready(zh))
     expect(read(zh.replace('符号周期 1 ms','t = 1 ms')).status).toBe('partial')
+    for(const extra of ['载波频率为 3。','T = 0.5。','判决时刻 t = 200 μs。','不按最近点判决。'])
+      expect(read(zh+extra).status,extra).not.toBe('ready')
+  })
+  it('等式左边出现的 ΔI 未必是所给电压，时变偏移也不是本模型的固定值',()=>{
+    for(const s of [zh.replace('ΔI = −1.4','I + ΔI = −0.4'),zh.replace('ΔI = −1.4','−ΔI = 1.4'),
+      zh.replace('ΔQ = −0.2','2ΔQ = −0.4'),zh+'两个偏移都随时间变化。',en+' These offsets vary with time.',
+      zh+'下一步将 I 路偏移加倍。',en.replace('Coherent QPSK','Coherent offset QPSK')
+    ])expect(read(s).status,s).not.toBe('ready')
   })
   it('位序、映射、载波、单位、区间、换题和第二组条件冲突时不补图',()=>{
     for(const s of [zh.replace('相干','非相干'),en.replace('Coherent','Differential'),
