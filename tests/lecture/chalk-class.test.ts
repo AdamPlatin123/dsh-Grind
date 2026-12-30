@@ -351,3 +351,19 @@ it('不把后面的练习、换题或结果当作开场条件，不在给定电�
   const mismatch=paint('数据结构的图结构',[{say:'从顶点出发，沿着边走。'},{say:'从 Z 做广度优先遍历。'}])
   expect(mismatch.issues[0]?.message).toContain('start vertex')
 })
+
+it('矩阵里能绕到也不算直达，读数按当下时刻核对。猜过了可以解释答案',()=>{
+  const graph='有向图 M→N，N→P，邻接矩阵'
+  const seen=(say:string)=>paint(graph,[{say:'先看每一行代表的起点。'},{say}])
+  expect(seen('M 行 P 列是 0。').gaps).toHaveLength(0)
+  expect(seen('M 行 P 列是 1。').issues[0]?.message).toContain('adjacency matrix')
+  expect(seen('M 行 P 列是 1 吗？').gaps).toHaveLength(0)
+  const heat=(say:string)=>paint('9 V 电源，9 Ω 电阻，求 6 秒内产生的热量。',[{say:'先看这段电路。'},{say}])
+  expect(heat('经过 3 秒，放出的热量是 27 焦耳。').gaps).toHaveLength(0)
+  expect(heat('经过 3 秒，放出的热量是 54 J。').issues[0]?.message).toContain('computed reading')
+  const item:Chalk={type:'chalk',id:'m',domain:'math',guess:'在这个点有多陡？',parts:[
+    {id:'f',kind:'curve',fn:'x^2',xMin:-2,xMax:7},{id:'P',kind:'tangent',f:'f',x:2},
+  ]}
+  expect(paint('切线斜率',[{say:'先估一下。',do:item},{say:'切线斜率是 4。'}]).gaps).toHaveLength(0)
+  expect(paint('切线斜率',[{say:'切线斜率是 4。',do:item}]).issues[0]?.message).toContain('prediction')
+})

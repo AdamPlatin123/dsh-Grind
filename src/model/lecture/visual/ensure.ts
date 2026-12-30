@@ -161,7 +161,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics'||item?.type==='chalk')
     const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
     if ((current?.type==='physics' && !held.test(step.say) || current?.type==='chalk') && !plan.gaps.some(g=>g.index===index)) {
-      const conflict=current.type==='chalk'?wrongChalkReading(current,step.say):wrongReading(current,step)
+      const conflict=current.type==='chalk'?wrongChalkReading(current,step.say,actions.some(a=>a.type==='chalk'&&!!a.guess)):wrongReading(current,step)
       if (conflict) {
         const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:current.type==='physics'?[current.model]:[],explicit:true,
           line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'}
