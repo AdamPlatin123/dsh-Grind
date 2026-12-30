@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { renderToString } from 'katex'
+import { checkTex } from '../../src/host/lecture/tools.js'
+import { checkSteps } from '../../src/model/lecture/check.js'
+import { checkNumbers } from '../../src/model/lecture/check-numbers.js'
+import { wrongWork } from '../../src/model/lecture/worked.js'
+import { checkModel, experimentFacts, modelOf, settings, stopTime, tuned } from '../../src/model/lecture/physics/registry.js'
+import { comparePosition, predictionFits } from '../../src/model/lecture/physics/prediction.js'
+import { rulerFor } from '../../src/model/lecture/physics/controls.js'
+import { models } from '../../src/model/lecture/labs/bioenergetics.js'
+import { coupling, glycolysisAt, signed } from '../../src/model/lecture/labs/bioenergetics-transfer.js'
+import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
+import type { PhysicsAction } from '../../src/model/lecture/types.js'
+import { lesson } from '../../tools/lessons/labs/cases.js'
+import { examples } from '../../tools/lessons/labs/bioenergetics.js'
+
+const action = (model:string, values:Record<string,number>):PhysicsAction=>({
+  type:'physics', id:'main', model, params:Object.entries(values).map(([key,value])=>({key,value})),
+})
+
+describe('生物化学 · 每道原题穿过讲稿校验、预测、读数和单条件对照',()=>{
+  it.each(Object.keys(models))('%s 中英文题图与改条件后的实际时刻',name=>{
+    const { spec, study, cue, moments } = models[name]!
+    expect(modelOf(name)).toBe(spec)
+    expect(cue.test(spec.title)).toBe(true)
+    expect(cue.test(spec.en)).toBe(true)
+    expect(study.source).toBeTruthy()
+    for (const formula of study.tex) expect(renderToString(formula,{throwOnError:true})).toContain('katex')
+    for (const zh of [true,false]){
+      const seg=lesson(name,zh,examples)
+      const { steps } = TeachArgsSchema.parse({kind:'lesson',title:seg.title,steps:seg.steps})
+      expect(checkSteps({kind:'lesson',steps,onBoard:new Map(),checkTex})).toEqual([])
+      expect(checkNumbers([],steps)).toEqual([])
+      expect(wrongWork(steps)).toEqual([])
+      let a:PhysicsAction|undefined
+      let asked=0,changed=0
+      for (const {do:d,say} of steps){
+        if(d?.type==='physics') a=d
+        else if(d?.type==='tune'){ if (d.params?.length) changed++; a=tuned(a!,d) }
+        else continue
+        expect(checkModel(a),say).toEqual([])
+        const p=settings(spec,a), t=stopTime(a,p,spec)
+        expect(experimentFacts(a)).not.toMatch(/NaN|Infinity|undefined/)
+        expect(spec.sample(p,t,zh).metrics[spec.focuses!.indexOf(a.focus!)]?.value,say).not.toBe('—')
+        if(a.guess){
+          asked++
+          const v=study.forecast!.read(p,t)
+          expect(predictionFits(a,[v])).toBe(true)
+          expect(comparePosition(a,[v],zh?'zh':'en').close).toBe(true)
+          const {min,max}=study.forecast!.scale(p)
+          const miss= v<(min+max)/2?max:min
+          expect(comparePosition(a,[miss],zh?'zh':'en').text).toContain(study.forecast!.explain(p,t,zh))
+        }
+      }
+      expect(asked).toBe(1)
+      expect(changed).toBeGreaterThan(0)
+    }
+    for (const mode of ['min','max','initial'] as const){
+      const p=Object.fromEntries(spec.controls.map(c=>[c.key,c[mode]])),end=spec.duration(p)
+      const other=study.compare!(p)
+      expect(spec.controls.filter(c=>other[c.key]!==p[c.key])).toHaveLength(1)
+      expect(checkModel(action(name,other))).toEqual([])
+      const qs=study.forecast!,axis=qs.scale(p), checkpoints=moments(p,end)
+      const when=checkpoints.find(m=>m.key===spec.predictAt)!.t
+      expect(qs.read(p,when)).toBeGreaterThanOrEqual(axis.min)
+      expect(qs.read(p,when)).toBeLessThanOrEqual(axis.max)
+      for(const t of [0,end/2,...checkpoints.map(m=>m.t),end]){
+        expect(t).toBeGreaterThanOrEqual(0)
+        expect(t).toBeLessThanOrEqual(end)
+        const s=spec.sample(p,t,true)
+        expect(s.metrics).toHaveLength(spec.focuses!.length)
+        expect(s.metrics.every(m=>typeof m.value==='string'?!!m.value.trim():Number.isFinite(m.value))).toBe(true)
+        expect(s).toEqual(spec.sample(p,t,true))
+      }
+    }
+  })
+})
+describe('ATP 偶联',()=>{
+  const p={cost:13.8,hydrolysis:-30.5,linked:1}
+  it('同一葡萄糖例，分开不替目标反应扣掉水解，人为改值后不冒充葡萄糖的标准态',()=>{
+    expect(coupling(p,6)).toMatchObject({net:-16.7,slope:-1,glucose:true})
+    expect(coupling({...p,linked:0},6)).toMatchObject({net:13.8,slope:1})
+    expect(coupling({...p,cost:30.5},6)).toMatchObject({net:0,slope:0,glucose:false})
+    expect(coupling({...p,cost:30.501},6).slope).toBe(1)
+    expect(signed(coupling({...p,cost:30.499999},6).net)).not.toBe('0')
+    expect(models.atpcoupling!.spec.sample(p,4,true).metrics[0]!.value).toBe('—')
+  })
+  it('非整格保留原数，收支相抵处能停，水解符号错误不改成相反数',()=>{
+    const a=action('atpcoupling',{...p,cost:13.8291})
+    const spec=modelOf(a.model)!
+    expect(settings(spec,a).cost).toBe(13.8291)
+    expect(rulerFor(spec.controls[0]!,13.8291,p).notch).toBe(30.5)
+    expect(checkModel(action('atpcoupling',{...p,hydrolysis:30.5}))).not.toEqual([])
+  })
+})
+describe('糖酵解',()=>{
+  it.each([1,2,3])('%i 个葡萄糖，六个碳、两个早期磷酸与两个新加入的磷酸都能复核',glucose=>{
+    const one=[[0,0,0,0,0,0],[1,0,-1,0,0,1],[2,0,-2,0,0,2],[2,0,-2,0,0,2],
+      [2,0,-2,2,0,4],[2,2,0,2,0,2],[2,4,2,2,2,0]]
+    for(const [t,expected] of one.entries()){
+      const a=glycolysisAt({glucose},t)
+      expect([a.used,a.made,a.net,a.nadh,a.pyruvate,a.phosphate]).toEqual(expected.map(n=>n*glucose))
+      expect(a.branches*(t<3?6:3)).toBe(6*glucose)
+      expect(a.carbons).toBe(6*glucose)
+      if(t>0)expect(glycolysisAt({glucose},t-1e-7).stage).toBe(t-1)
+    }
+  })
+  it.each([0,.5,1.3,4])('不能把 %s 个分子取整或截到支持范围内',glucose=>{
+    expect(checkModel(action('glycolysis',{glucose}))).not.toEqual([])
+  })
+})

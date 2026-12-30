@@ -1,0 +1,56 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { Position } from '../../src/client/lecture/labs/paper.js'
+import { views } from '../../src/client/lecture/labs/bioenergetics.js'
+import { models } from '../../src/model/lecture/labs/bioenergetics.js'
+import { glycolysisAt } from '../../src/model/lecture/labs/bioenergetics-transfer.js'
+
+type Params = Record<string,number>
+function draw(name:string,p:Params,t:number,waiting=false,zh=true,compact=true,paired=false){
+  const Scene=views[name]!,lab=models[name]!,forecast=lab.study.forecast!
+  const marker={axis:{...forecast.scale(p),unit:forecast.unit},phase:'choose' as const,timed:false,label:forecast.en,describe:String}
+  const h=lab.study.pairHeight
+  return renderToStaticMarkup(<svg><Position.Provider value={waiting?marker:null}>
+    <Scene {...{name,p,t,zh,uid:'print',compact,paired}} {...(paired&&h?{pairHeight:h}:{})}/>
+  </Position.Provider></svg>)
+}
+describe('课堂原图',()=>{
+  it.each(Object.keys(models))('%s 中英文、双栏不出现无效坐标，预测等候时拒绝末帧透题',name=>{
+    const spec=models[name]!.spec
+    for(const preset of ['initial','max','min'] as const){
+      const p=Object.fromEntries(spec.controls.map(c=>[c.key,c[preset]]))
+      const end=spec.duration(p)
+      expect(draw(name,p,end,true)).toBe(draw(name,p,0,true))
+      expect(draw(name,p,end,true)).not.toMatch(/data-result=|data-answer=/)
+      expect(draw(name,p,end,true)).not.toBe(draw(name,p,end))
+      for(const compact of [true,false]){
+        for(const t of [0,.5,end/2,end-.125,end]){
+          const html=draw(name,p,t,false,!compact,compact,compact)
+          expect(html).not.toMatch(/NaN|Infinity|undefined|object Object/)
+          expect(html).toContain('data-energy=')
+        }
+      }
+    }
+  })
+  it('正反向与平衡由整组自由能决定。分开时只判断目标反应',()=>{
+    const p={cost:13.8,hydrolysis:-30.5,linked:1}
+    expect(draw('atpcoupling',p,4)).not.toContain('data-result=')
+    expect(draw('atpcoupling',p,6)).toContain('data-result="−16.7"')
+    expect(draw('atpcoupling',p,6)).toContain('G6P')
+    expect(draw('atpcoupling',{...p,cost:30.5},6)).toContain('⇌')
+    expect(draw('atpcoupling',{...p,cost:31},6)).toContain('逆向有利')
+    expect(draw('atpcoupling',{...p,linked:0},6)).toContain('data-result="+13.8"')
+  })
+  it.each([1,2,3])('%i 个葡萄糖每个停点可数碳和磷酸基，产生与投入分列',glucose=>{
+    for(let t=0;t<=6;t++){
+      const html=draw('glycolysis',{glucose},t)
+      const a=glycolysisAt({glucose},t)
+      expect(html.match(/data-carbon=/g)).toHaveLength(6*glucose)
+      expect((html.match(/data-phosphate=/g)??[])).toHaveLength(a.phosphate)
+      expect(html.match(/data-counter="ATP" data-count="\d+"/g)).toEqual([
+        `data-counter="ATP" data-count="${a.used}"`,`data-counter="ATP" data-count="${a.made}"`,
+      ])
+      expect(html).toContain(`data-counter="NADH" data-count="${a.nadh}"`)
+    }
+  })
+})
