@@ -95,7 +95,7 @@ export class CourseStore {
     return lesson
   }
 
-  start(input: { textbooks?: boolean | undefined; sessionId: string; kind: CourseKind; topic: string; locale: Locale; source?: CourseSource | undefined; books?: CourseBook[] | undefined; exam?: CourseExam | undefined }): Promise<CourseView> {
+  start(input: { textbooks?: boolean | undefined; sessionId: string; kind: CourseKind; topic: string; brief?: string | undefined; locale: Locale; source?: CourseSource | undefined; books?: CourseBook[] | undefined; exam?: CourseExam | undefined }): Promise<CourseView> {
     return this.#write(async () => {
       if (this.has(input.sessionId)) throw new CourseError('conflict', 'this conversation already has a course')
       const { textbooks, ...rest } = input
