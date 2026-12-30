@@ -16,6 +16,7 @@ import { pointsByPlace } from '../options.js'
 import type { Piece } from '../lecture/retell.js'
 import type { LectureView, LessonSheet, NoteStyle, Segment } from '../lecture/types.js'
 import type { FirstStep } from './gauge.js'
+import { isRight, textOf } from './picks.js'
 import type { CourseView, LessonView, PauseView } from './types.js'
 
 export interface Slip {
@@ -70,7 +71,7 @@ function heardParts({ taught }: LessonView, { lecture, segments }: LectureView):
 
 function missedOf({ quiz }: LessonView): MissedQuestion[] {
   return (quiz?.items ?? []).flatMap(({ question, circuit, lab, options, chosen, right, why, astray }) =>
-    (right === undefined || chosen === right ? [] : [{ question, ...(lab && {lab}), ...(circuit&&{circuit}), answer: options[right] ?? '', why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
+    (right === undefined || isRight(chosen, right) ? [] : [{ question, ...(lab && {lab}), ...(circuit&&{circuit}), answer: textOf(options, right), why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
 }
 
 export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {

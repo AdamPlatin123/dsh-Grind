@@ -142,6 +142,9 @@ export const CourseSchema: z.ZodType<Course> = z.object({
   checking: z.object({ lessonId: LessonId, pauses: z.array(PauseId).min(1) }).optional(),
   quizRequest: z.object({ lessonId: LessonId, after: z.number().int().nonnegative() }).optional(),
 })
+const Index = z.number().int().nonnegative()
+/** 单选题一个，多选题一组。 */
+export const PickedSchema = z.union([Index, z.array(Index).min(1).max(5)])
 const LabFigureSchema = z.strictObject({
   model: z.enum(quizModels),
   params: z.array(z.strictObject({ key: z.string().trim().min(1).max(40), value: z.number().finite() })).max(16).optional(),
@@ -149,8 +152,8 @@ const LabFigureSchema = z.strictObject({
 
 export const QuizSchema: z.ZodType<Quiz> = z.object({
   v: z.literal(1), sessionId: Key, lessonId: LessonId, no: z.number().int().positive(), createdAt: z.string(),
-  questions: z.array(z.object({ question: z.string(), circuit: CircuitSchema.optional(), lab: LabFigureSchema.optional(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
-  answers: z.array(z.number().int().nonnegative().nullable()), times: z.array(z.string()).optional(), answeredAt: z.string().optional(),
+  questions: z.array(z.object({ question: z.string(), circuit: CircuitSchema.optional(), lab: LabFigureSchema.optional(), options: z.array(z.string()), right: PickedSchema, why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
+  answers: z.array(PickedSchema.nullable()), times: z.array(z.string()).optional(), answeredAt: z.string().optional(),
 })
 
 /* ------------------------------------------------------- 导师的三个工具 */
@@ -170,11 +173,13 @@ export const GaugeArgsSchema = z.strictObject({ blocks: z.array(z.strictObject({
   needs: z.array(z.number().int().min(1).max(20)).max(8).optional(), topic: TopicId.optional(), marks: z.number().min(0).max(300).optional(),
 })).min(1).max(20) })
 export type GaugeArgs = z.infer<typeof GaugeArgsSchema>
+const Answer = z.string().trim().min(1).max(120)
 export const QuizArgsSchema = z.strictObject({
   lesson: LessonId,
   questions: z.array(z.strictObject({
     question: z.string().trim().min(1).max(400), options: Options, circuit: CircuitSchema.optional(), lab: LabFigureSchema.optional(),
-    answer: z.string().trim().min(1).max(120), why: z.string().trim().min(1).max(400),
+    /** 有好几项都对的，写成一组。 */
+    answer: z.union([Answer, z.array(Answer).min(1).max(5)], '"answer" is the right option, copied exactly, or the list of all right options when several are right'), why: z.string().trim().min(1).max(400),
     /** 考的是这一节的第几个知识点。 */
     point: z.number().int().min(1).max(8).optional(),
     /** 考的是以前哪一节的知识点时写那一节的编号。 */

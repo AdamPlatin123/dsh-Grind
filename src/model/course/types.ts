@@ -12,6 +12,7 @@ import type { Pause } from '../lecture/pauses.js'
 import type { Locale } from '../lecture/types.js'
 import type { Depth, Gauge } from './gauge.js'
 import { asksBackground, saysNever } from './level.js'
+import type { Picked } from './picks.js'
 import type { Schedule } from './schedule.js'
 import type { FromOther } from './shared.js'
 import type { Mend, Slip } from './slips.js'
@@ -140,7 +141,9 @@ export interface Course {
 export interface QuizQuestion {
   circuit?: Circuit | undefined
   lab?: LabFigure | undefined
-  question: string; options: string[]; right: number; why: string
+  question: string; options: string[]; why: string
+  /** 对的是第几项。多选题是一组。 */
+  right: Picked
   /** 考的是这一节的第几个知识点，从 1 数起。 */
   point?: number | undefined
   /** 考的是以前哪一节的第几个知识点。带着它的不写 `point`。 */
@@ -160,18 +163,18 @@ export interface Quiz {
   no: number
   createdAt: string
   questions: QuizQuestion[]
-  /** 一题一题答：选了第几项，null 是「说不准」。 */
-  answers: (number | null)[]
+  /** 一题一题答：选了第几项（多选题是一组），null 是「说不准」。 */
+  answers: (Picked | null)[]
   /** 每一题是什么时候答的。以前的没有。 */
   times?: string[] | undefined
   answeredAt?: string | undefined
 }
 
-/** 给界面的题：没答的题不带答案。 */
+/** 给界面的题：没答的题不带答案。`multi`：能选好几个，有几个对的不说。 */
 export interface QuizItem {
   circuit?: Circuit | undefined
   lab?: LabFigure | undefined
-  question: string; options: string[]; chosen?: number | null | undefined; right?: number | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined
+  question: string; options: string[]; multi?: boolean | undefined; chosen?: Picked | null | undefined; right?: Picked | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined
   older?: { lesson: string; point: number } | undefined
   /** 以前出的题：解析里拿字母说选项，可是选项后来打乱过，对不上了。 */
   astray?: boolean | undefined

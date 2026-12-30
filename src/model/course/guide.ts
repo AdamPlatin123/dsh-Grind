@@ -22,6 +22,8 @@ import { isSprint } from './sprint.js'
 import { toldIn } from './level.js'
 import { readerLines } from './reading.js'
 import { examDay, scheduleOf, timingNote } from './schedule.js'
+import { isMulti, isRight } from './picks.js'
+import type { Picked } from './picks.js'
 import { MAX_ROUNDS } from './schema.js'
 import { keepsGoingWrong, pointKey, pointTries, slipLine } from './slips.js'
 import type { PointTries } from './slips.js'
@@ -31,12 +33,12 @@ import { unitsOf } from './units.js'
 
 export function quizView(quiz: Quiz): QuizView {
   const items = quiz.questions.map(({ question, circuit, lab, options, right, why, point, older, pause, like, kept }, i): QuizItem => ({
-    question, options, ...(lab && {lab: copyLab(lab)}), ...(circuit && { circuit: copyCircuit(circuit,i >= quiz.answers.length) }), ...(pause === undefined ? {} : { pause }),
+    question, options, ...(isMulti(right) ? { multi: true } : {}), ...(lab && {lab: copyLab(lab)}), ...(circuit && { circuit: copyCircuit(circuit,i >= quiz.answers.length) }), ...(pause === undefined ? {} : { pause }),
     ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }), ...(older === undefined ? {} : { older }), ...(like === undefined ? {} : { like }), ...(!kept && pointsByPlace(why, options.length) ? { astray: true } : {}) } : {}),
   }))
   return {
     no: quiz.no, createdAt: quiz.createdAt, ...(quiz.answeredAt ? { answeredAt: quiz.answeredAt } : {}), items, answered: quiz.answers.length, done: quiz.answers.length >= quiz.questions.length,
-    correct: items.filter(({ chosen, right }) => right !== undefined && chosen === right).length,
+    correct: items.filter(({ chosen, right }) => isRight(chosen, right)).length,
   }
 }
 
@@ -82,7 +84,7 @@ export const isCheck = ({ questions }: Quiz): boolean => questions.some(({ pause
 
 /** 停下来的地方，加上后来考过没有。 */
 function pausesFor(lecture: LectureView | undefined, checks: readonly Quiz[]): PauseView[] {
-  const asked = checks.flatMap(({ no, questions, answers }) => answers.map((choice, i) => ({ no, pause: questions[i]?.pause, right: choice === questions[i]?.right })))
+  const asked = checks.flatMap(({ no, questions, answers }) => answers.map((choice, i) => ({ no, pause: questions[i]?.pause, right: isRight(choice, questions[i]?.right) })))
   return (lecture ? pausesOf(lecture) : []).map((pause): PauseView => {
     const mine = asked.filter((one) => one.pause === pause.id)
     const latest = mine.filter(({ no }) => no === mine.at(-1)?.no)
@@ -223,9 +225,11 @@ export type { Settled } from './evidence.js'
 
 /** 一次小测里做错了、后来也没答对的题。 */
 const wrongIn = ({ id, quiz }: LessonView, settled: Settled): QuizItem[] =>
-  quiz?.items.flatMap((item, i) => (item.right === undefined || item.chosen === item.right || settled(id, quiz.no, i) ? [] : [item])) ?? []
-const wrongLine = ({ question, options, chosen, right }: QuizItem): string =>
-  `${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : JSON.stringify(options[chosen])}; right: ${JSON.stringify(options[right ?? 0])})`
+  quiz?.items.flatMap((item, i) => (item.right === undefined || isRight(item.chosen, item.right) || settled(id, quiz.no, i) ? [] : [item])) ?? []
+const wrongLine = ({ question, options, chosen, right = 0 }: QuizItem): string => {
+  const named = (picked: Picked): string => JSON.stringify(Array.isArray(picked) ? picked.map((i) => options[i]) : options[picked])
+  return `${JSON.stringify(question)} (chose ${chosen === null || chosen === undefined ? '"not sure"' : named(chosen)}; right: ${named(right)}${isMulti(right) ? ', all of them needed' : ''})`
+}
 
 /** 本轮错题可能出在别的课、别的卷子上。按出题时的节、卷、题号查回顾，白板上的错另算。 */
 function stillWeak(mark: PointView | undefined, settled: Settled): boolean {

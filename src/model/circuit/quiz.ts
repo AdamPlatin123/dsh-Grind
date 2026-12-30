@@ -89,7 +89,8 @@ function requested(d:Circuit,question:string,answer:string):Part|undefined{
   return possible.find(p=>new RegExp('(?:求|计算|resistance of|value of)\\s*'+p.id+'(?![0-9])|'+p.id+'\\s*的?\\s*(?:电阻|阻值)\\s*(?:是|为)?\\s*(?:多少|多大|[?？])','i').test(plain))
 }
 
-export function circuitProblems(q:{question:string;options:string[];answer:string;circuit?:Circuit|undefined}):string[]{
+export function circuitProblems(q:{question:string;options:string[];answer:string|string[];circuit?:Circuit|undefined}):string[]{
+  const {answer}=q
   const d=q.circuit
   if(!d)return needsDiagram(q.question)?['This question cannot be answered without seeing a figure. Attach its own circuit (circuit.parts, wires, nodes), not a previous picture, or reword it so that every condition is in the words and nothing points at a figure.']:[]
   const errors=givenErrors(d).map(r=>r[1])
@@ -103,11 +104,13 @@ export function circuitProblems(q:{question:string;options:string[];answer:strin
     const state=stated?.[1]??stated?.[2]
     if(state!==undefined&&onOff(state)?.closed!==p.closed)errors.push(`The stated position of ${p.id} disagrees with the starting circuit.`)
   }
-  const hidden=requested(d,q.question,q.answer)
+  // 好几项都对的问的是「哪些说法对」，没有一个能对着图核对的读数
+  if(typeof answer!=='string')return errors
+  const hidden=requested(d,q.question,answer)
   if(hidden&&d.hide!==hidden.id)
     errors.push(`Set circuit.hide to ${hidden.id} so the requested value or switch position is not printed on the diagram.`)
   if(hidden?.kind==='switch'){
-    const key=onOff(q.answer)
+    const key=onOff(answer)
     if(key?.closed!==hidden.closed||(hidden.id.length===3&&key?.id&&key.id!==hidden.id))
       errors.push(`The key and the actual state of ${hidden.id} differ.`)
   }
@@ -117,13 +120,13 @@ export function circuitProblems(q:{question:string;options:string[];answer:strin
   const correct=d.find?measured(d,s)!:hidden!.value!
   const unit=d.find?units[d.find.quantity]:hidden!.kind==='source'?'V':'Ω'
   const target=d.find?d.find.id+' '+d.find.quantity:hidden!.id
-  const ans=numeric(q.answer)
+  const ans=numeric(answer)
   if(ans){
     const close=(y:number)=>Math.abs(correct-y)<=Math.max(1e-11,Math.abs(correct)*.005)
     if((ans.unit&&ans.unit!==unit)||!close(ans.x))
       errors.push(`${target} is ${num(correct)} ${unit} on the given circuit. Check the key, units and wiring together.`)
     else if(q.options.some(o=>{
-      if(o===q.answer)return false
+      if(o===answer)return false
       const p=numeric(o)
       return p&&(!p.unit||p.unit===unit)&&Math.abs(ans.x-p.x)<Math.max(1e-12,Math.abs(ans.x)*1e-9)
     }))errors.push('Two choices give the same physical value after converting units.')

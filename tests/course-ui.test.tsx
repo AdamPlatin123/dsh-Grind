@@ -22,7 +22,7 @@ const lesson = (id: string, title: string, day = 1, kind: PlanLesson['kind'] = '
 const BASE: Course = { v: 1, sessionId: 'a', kind: 'review', topic: '极限和导数', locale: 'zh', createdAt: at, rounds: [], lastLesson: 0 }
 const ROUND = { id: 'r-1', askedAt: at, questions: [{ question: '哪一步你能自己做完？', options: ['求极限', '求导', '都不行'], multi: true }] }
 const PLAN = { rev: 1, note: '先补极限', by: 'tutor' as const, lessons: [lesson('l1', '极限'), lesson('l2', '导数', 2), lesson('l3', '模拟考', 3, 'test')] }
-const quiz = (answers: (number | null)[]): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l3', no: 1, createdAt: at, answers, questions: [
+const quiz = (answers: Quiz['answers']): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l3', no: 1, createdAt: at, answers, questions: [
   { question: '1 + 1 = ?', options: ['1', '2'], right: 1, why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], right: 0, why: '再数一数' },
 ] })
 
