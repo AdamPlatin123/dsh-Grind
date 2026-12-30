@@ -11,7 +11,7 @@ export function sweep(target:number,t:number,points:Crossing[]=[]){
 }
 export function stations(target:number,points:Crossing[]=[],initial=['起点','Start']){
   const list:Moment[]=[stop('start',initial[0]!,initial[1]!,0)]
-  const sorted=points.map(([key,zh,en,v])=>stop(key,zh,en,span*(v/target))).sort((a,b)=>a.t-b.t)
+  const sorted=(target===0?[]:points).map(([key,zh,en,v])=>stop(key,zh,en,span*(v/target))).sort((a,b)=>a.t-b.t)
   for(const mark of sorted){
     if(mark.t>list[list.length-1]!.t&&mark.t<span)list.push(mark)
   }

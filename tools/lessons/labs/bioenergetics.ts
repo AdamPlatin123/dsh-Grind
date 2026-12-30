@@ -28,4 +28,19 @@ export const examples: Record<string,Example> = {
       ['现在换成两个葡萄糖。先数出四条三碳支路，再核对投入四个、生成八个，净得四个 ATP。', 'With two glucose molecules, count four three-carbon branches. Eight ATP made minus four spent leaves four ATP net.', 'finish','net',{glucose:2}],
     ],
   },
+  citriccycle: {
+    p:{entry:1},
+    setup:['接着糖酵解，取刚生成的一个丙酮酸。从这里算到三羧酸循环第一圈结束。菱形标出将进入循环的两个碳。','Take one pyruvate from glycolysis. Follow it through the first turn of the citric acid cycle. Diamonds mark the two carbons that will enter the cycle.'],
+    ask:['从丙酮酸算起，到第一次再生草酰乙酸，共放出几个 CO₂？','Starting from pyruvate, how many CO₂ are released through the first turn?'],
+    lecture:[
+      ['右边分了上下两组。入环前放出一个，循环中放出两个，共三个 CO₂。两个菱形怎么都还在？','Read the two groups on the right. One CO₂ before entry and two within the cycle make three. Why are both diamonds still here?', 'return','co2'],
+      ['回到入口。丙酮酸丢掉一个碳，剩余的两个碳随乙酰辅酶 A 进入循环。此时已经有一个 NADH。','Rewind to entry. Pyruvate loses a carbon. Its other two enter as the acetyl group of acetyl-CoA. We already have one NADH.', 'entry','fromLink'],
+      ['乙酰基的两个碳和草酰乙酸的四个碳合起来。数一下，柠檬酸有六个碳。','The two acetyl carbons join the four from oxaloacetate. Count six carbons in citrate.', 'join','skeleton'],
+      ['环内第一次脱羧后，α-酮戊二酸还剩五个碳。右边新出现的 CO₂ 没有菱形。','The first decarboxylation leaves five carbons in alpha-ketoglutarate, or α-KG. The new CO₂ has no diamond.', 'five','fromCycle'],
+      ['再放一个，剩下四个。第一圈释放的这两个碳都来自原来的草酰乙酸。','One more CO₂ leaves four carbons. Both carbons lost in this first turn came from the original oxaloacetate.', 'four','fromCycle'],
+      ['生成琥珀酸时得到一个 GTP。随后琥珀酸把电子交给酶上的 FAD，记作一个 FADH₂ 当量。','Making succinate gives one GTP. Succinate then passes electrons to enzyme-bound FAD, counted as one FADH₂ equivalent.', 'fad','fad'],
+      ['再生的草酰乙酸还是四个碳，里面换进了两个带菱形的碳。连同入环前的一步，一共得到四个 NADH。','Oxaloacetate has four carbons again, now including the two diamonds. Including the step before the cycle brings us to four NADH.', 'return','nadh'],
+      ['改从乙酰辅酶 A 开始，少算了入环前的一步。现在只放出两个 CO₂，生成三个 NADH。','Start at acetyl-CoA instead. Leaving out the earlier step gives two CO₂ and three NADH.', 'return','co2',{entry:0}],
+    ],
+  },
 }

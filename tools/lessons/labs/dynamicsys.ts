@@ -32,4 +32,19 @@ export const examples:Record<string,Example>={
       ['留在下标三，把 h 中间的负一改成正一。这列贡献从负三变正三，所以和从负一跳到五。','Stay at index three. Change the middle sample of h from minus one to plus one. Its contribution changes from minus three to plus three, so the sum jumps from minus one to five.','end','y',{h1:1}],
     ],
   },
+  pulseconv:{
+    p:{width:3,span:1.5,beta:1,probe:3.5},
+    setup:['从 0 秒起，输入 x 在 3 秒内为 1 V。冲激响应 h 先为正一，再为负一，单位是每秒，每段持续 1.5 秒。两者在其余时刻都为零。','From time zero, x is one volt for three seconds. The impulse response h is first +1 per second, then −1 per second, each for 1.5 seconds. Both vanish elsewhere.'],
+    ask:['在 3.5 秒，标出卷积输出的电压。正负两块，哪一块占得多？','Mark the output voltage at 3.5 seconds. Which signed area is larger in magnitude?'],
+    lecture:[
+      ['输出是负零点五伏。先顺着两种斜线看，蓝色窗口里究竟留下了两瓣中的哪些部分。','The output is minus half a volt. Follow the two directions of hatching to see which parts of the lobes lie inside the blue window.','probe','y'],
+      ['把时间拨回零。原来的响应先正后负，换成 h 的自变量是负的 τ，左右次序就反过来了。现在只碰到窗口的一端。','Rewind to zero. The original response is positive first and negative second. Evaluating it at minus tau reverses that order. The two signals now touch at just one endpoint.','start','plus'],
+      ['向右移一点五秒。正瓣全进了蓝色窗口，负瓣还在外面，只有正一点五伏的贡献。','Shift 1.5 seconds to the right. The entire positive lobe lies inside the blue window and the negative lobe is outside. That gives plus 1.5 volts.','join','plus'],
+      ['再移到三秒。两瓣都完整地落在窗口里，面积一正一负，大小相同。输出回到零。','Move to three seconds. Both lobes now lie completely inside the window. Their equal areas have opposite signs and the output returns to zero.','right','y'],
+      ['回到三点五秒。右边的正瓣已经出去半秒，只剩一秒。负瓣还有一点五秒，合在一起就得到负零点五伏。','Back at 3.5 seconds, half a second of the positive lobe has slipped past the right edge. One second remains against 1.5 seconds of negative overlap. Their sum is minus half a volt.','probe','minus'],
+      ['移到四点五秒，正瓣刚好离开。只剩完整的负瓣，所以曲线到达负一点五伏。','At 4.5 seconds the positive lobe has just left. Only the complete negative lobe remains, so the curve reaches minus 1.5 volts.','leave','y'],
+      ['保持原条件走到六秒，两瓣都离开，输出再次为零。这次和三秒时的原因不同。','Keep the same conditions until six seconds. Both lobes have left. The output is zero again, this time for a different reason.','clear','y'],
+      ['只把负瓣系数调成零，再看三点五秒。正瓣的一秒交长没有变，少了负贡献，输出就成了正一伏。','Set only the negative lobe factor to zero. At 3.5 seconds the positive overlap still lasts one second. With no negative contribution the output is now plus one volt.','probe','y',{beta:0}],
+    ],
+  },
 }

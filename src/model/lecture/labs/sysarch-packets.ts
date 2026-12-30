@@ -76,7 +76,7 @@ const rate=(key:string,zh:string,en:string,initial:number,other:string)=>({
 export const train=lab({
   cue:/存储(?:并|和|再|式|与|及|[- ])?转发|(?:两跳|两条链路|路由器).{0,24}(?:分组|排队|末比特)|分组.{0,18}(?:两跳|两条链路|排队时延)|store[ -]and[ -]forward|two[- ](?:hop|link).{0,20}packet|packet.{0,18}queueing delay/i,
   title:['两跳存储转发与分组排队','Two-hop store-and-forward packet timing'],
-  why:['路由器收齐最后一包时，为什么还要等才能发？','The last packet is complete at the router. Why might it still have to wait?'],
+  why:['路由器收齐最后一包时，为什么还要等才能发？','Why can a complete packet still wait inside a router?'],
   controls:[
     rate('rateOut','出口速率','Output rate',4,'rateIn'),rate('rateIn','入口速率','Input rate',8,'rateOut'),
     ctl('count','分组数','Packets',1,6,3,1,'',true),domain(ctl('size','每包字节数','Bytes per packet',100,2000,1000,50,'B',true),1,1000000),

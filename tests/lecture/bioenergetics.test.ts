@@ -9,6 +9,7 @@ import { comparePosition, predictionFits } from '../../src/model/lecture/physics
 import { rulerFor } from '../../src/model/lecture/physics/controls.js'
 import { models } from '../../src/model/lecture/labs/bioenergetics.js'
 import { coupling, glycolysisAt, signed } from '../../src/model/lecture/labs/bioenergetics-transfer.js'
+import { cycleAt } from '../../src/model/lecture/labs/bioenergetics-cycle.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import type { PhysicsAction } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
@@ -107,5 +108,31 @@ describe('糖酵解',()=>{
   })
   it.each([0,.5,1.3,4])('不能把 %s 个分子取整或截到支持范围内',glucose=>{
     expect(checkModel(action('glycolysis',{glucose}))).not.toEqual([])
+  })
+})
+
+describe('三羧酸循环只追第一圈',()=>{
+  it.each([0,1])('起点 %i，入口与环内分记，不把乙酰基当成入环前的碳',entry=>{
+    const p={entry}
+    const states=[[6,0,0,0,0],[6,0,0,0,0],[6,0,0,0,0],[5,1,1,0,0],
+      [4,2,2,0,0],[4,2,2,1,0],[4,2,2,1,1],[4,2,3,1,1]]
+    for(const [t,[carbons,co2,nadh,gtp,fad]] of states.entries()){
+      const a=cycleAt(p,t)
+      const link=entry&&t>0?1:0
+      expect(a.inPath+a.co2).toBe(6+entry)
+      expect(a.fromLink).toBe(link)
+      expect(a.fromCycle).toBe(co2)
+      expect([a.inPath,a.co2,a.nadh,a.gtp,a.fad]).toEqual([carbons!+entry-link,co2!+link,nadh!+link,gtp,fad])
+      if(t)expect(cycleAt(p,t-1e-6).stage).toBe(t-1)
+    }
+  })
+  it('糖酵解的两个丙酮酸各走一次，各自带一个连接步骤',()=>{
+    const pair=glycolysisAt({glucose:1},6)
+    const turn=cycleAt({entry:1},7)
+    expect(turn.co2*pair.pyruvate).toBe(pair.carbons)
+    expect(turn.nadh*pair.pyruvate).toBe(8)
+    expect(turn.fad*pair.pyruvate).toBe(2)
+    expect(turn.gtp*pair.pyruvate).toBe(2)
+    expect(checkModel(action('citriccycle',{entry:.5}))).not.toEqual([])
   })
 })

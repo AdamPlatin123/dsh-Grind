@@ -53,7 +53,7 @@ const explanation=(p:Params,t:number,zh:boolean)=>{
 export const priority=lab({
   cue:/优先级(?:反转|逆转|倒置|继承)|优先权(?:反转|继承)|priority (?:inversion|inheritance)|\bPI mutex\b/i,
   title:['优先级反转与优先级继承','Priority inversion and inheritance'],
-  why:['M 不用这把锁，怎么会让优先级更高的 H 多等？','M never asks for the lock. How can it delay a higher-priority H?'],
+  why:['M 不用这把锁，怎么会让优先级更高的 H 多等？','How can M delay H without asking for the lock?'],
   controls:[
     pick('inherit','优先级继承','Priority inheritance',[['关闭','Off'],['开启','On']]),
     ctl('critical','L 临界区耗时','L critical section',1,10,5,1,'ms',true),

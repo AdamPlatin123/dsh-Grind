@@ -63,7 +63,7 @@ function explain(p:Params,t:number,zh:boolean){
 
 export const bufferpair=lab({
   title:['缓冲溶液的 pH 与缓冲容量','Buffer pH and buffer capacity'],
-  cue:/缓冲(?:溶液|体系|对|液|区间).{0,14}(?:pH|容量|酸碱|共轭|浓度|作用|范围)|(?:pH|浓度|酸碱|化学).{0,14}缓冲(?:容量|液|体系|对|溶液)|缓冲容量(?!.{0,14}(?:字节|字长|缓存|存储|数据包|网络|队列|内存|[KMG]B))|酸碱缓冲|亨德森.{0,6}哈塞尔|Henderson[-– ]Hasselbalch|\b(?:pH buffer|buffer pH|buffer solution|buffer capacity(?! in bytes)|acid.base buffer|buffering capacity)\b/i,
+  cue:/缓冲(?:溶液|体系|对|液|区间).{0,14}(?:pH|容量|酸碱|共轭|浓度|作用|范围)|(?:pH|浓度|酸碱|化学).{0,14}缓冲(?:容量|液|体系|对|溶液)|^(?!.*(?:字节|字长|缓存|存储|数据包|网络|队列|内存|缓冲区|[KMGT]i?B\b|\b(?:TCP|UDP|FIFO|bytes?|packets?|queues?|memory|socket|router|network|cache)\b)).*(?:缓冲容量|\bbuffer(?:ing)? capacity\b)|酸碱缓冲|亨德森.{0,6}哈塞尔|Henderson[-– ]Hasselbalch|\b(?:pH buffer|buffer pH|buffer solution|acid.base buffer)\b/i,
   why:['两组缓冲液的 pH 一样，承受同样的酸碱扰动后还一样吗？','Does the same pH mean the same buffer capacity?'],
   controls:[
     ctl('total','共轭对总浓度 C','Total pair concentration C',1,200,20,2,'mmol/L'),

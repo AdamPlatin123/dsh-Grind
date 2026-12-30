@@ -54,3 +54,23 @@ describe('课堂原图',()=>{
     }
   })
 })
+
+it.each([1,0])('循环入口 %i，整段只画两枚菱形，第一圈 CO₂ 的碳不带菱形',entry=>{
+  for(let t=0;t<=7;t+=.25) {
+    const html=draw('citriccycle',{entry},t)
+    const ring=Number(t>=3)+Number(t>=4)
+    expect(html.match(/data-carbon=/g)).toHaveLength(6+entry)
+    expect(html.match(/data-carbon="marked"/g)).toHaveLength(2)
+    expect(html).not.toContain('data-origin="acetyl" data-released')
+    expect(html.match(/data-origin="oxaloacetate" data-released="true"/g)??[]).toHaveLength(ring)
+    expect(html.match(/data-origin="pyruvate" data-released="true"/g)??[]).toHaveLength(entry&&t>=1?1:0)
+    const coords=[...html.matchAll(/transform="translate\(([^)]+)\) scale\([^)]+\)" data-carbon=/g)].map(m=>m[1])
+    expect(new Set(coords).size).toBe(6+entry)
+    const points=coords.map(row=>row!.split(' ').map(Number))
+    for(const [i,pt] of points.entries()){
+      for(const other of points.slice(i+1)){
+        expect(Math.hypot(pt[0]!-other[0]!,pt[1]!-other[1]!),`t=${t}${pt}/${other}`).toBeGreaterThan(20)
+      }
+    }
+  }
+})
