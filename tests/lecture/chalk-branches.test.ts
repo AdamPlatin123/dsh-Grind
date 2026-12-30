@@ -15,7 +15,7 @@ it('分支前的电阻属于干路，题末再提一次阻值不增支路，改�
     const parallel=a*b/(a+b)
     expect(state.net.target.id).toBe('R3')
     expect(state.branch.get('R3')?.i).toBeCloseTo(v/(r+parallel)*parallel/b)
-    const next=whatIf(scene,'只把 '+a+' Ω 换成 '+b+' Ω，原来那条 '+b+' Ω 支路的电流变大还是变小，是多少？')
+    const next=whatIf(scene,'只把 '+a+' Ω 换成 '+b+' Ω，原来那条 '+b+' Ω 支路的电流变大还是变小，是多少？',true)
     if(!next.ok)throw Error(next.why)
     const measured=solve(next.state.resolved)
     expect(measured.net.target.id).toBe('R3')

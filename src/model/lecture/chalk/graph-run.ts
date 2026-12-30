@@ -12,6 +12,8 @@ export interface Frame {
   front:number[]
   parent:(Arc|undefined)[]
   distance:string[]
+  /** Previous finite label of the vertex relaxed in this frame. */
+  previousCost?:string
   caption:string
 }
 
@@ -66,7 +68,9 @@ export function frames(g:Network,zh:boolean):Frame[]{
   const dist:string[]=v.map(()=>'∞')
   const all:Frame[]=[]
   const emit=(event:Frame['event'],active:number,cn:string,en:string,arc?:Arc)=>{
-    all.push({active,event,arc,order:[...order],front:[...front],parent:[...parent],distance:[...dist],caption:zh?cn:en})
+    const previous=event==='relax'&&arc?all.at(-1)?.distance[arc.to]:undefined
+    const changed=previous!==undefined&&previous!=='∞'?{previousCost:previous}:{}
+    all.push({...changed,active,event,arc,order:[...order],front:[...front],parent:[...parent],distance:[...dist],caption:zh?cn:en})
   }
   if(algo==='none'||s<0){
     emit('ready',s,'','')

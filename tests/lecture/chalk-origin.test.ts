@@ -144,3 +144,23 @@ it('把导师接好的直流电路留给学生改，保留专用接线跟踪和�
   expect(accent.steps[0]!.do).toEqual(first.do)
   expect(prepare(topic.replace('9 V','13 V'),[first]).issues.length).toBeGreaterThan(0)
 })
+
+it('两条边界都在横轴上方也可能相减为负。单条曲线、差函数和提问沿用原话',()=>{
+  const topic='y=x^2+1 和 y=5 围起来的面积。'
+  const scene:Chalk={type:'chalk',id:'regions',domain:'math',parts:[
+    {id:'c',kind:'curve',fn:'x^2+1',xMin:-3,xMax:3},
+    {id:'k',kind:'curve',fn:'5',xMin:-3,xMax:3},
+    {id:'meet',kind:'cross',f:'c',g:'k'}]}
+  const say='先看这两条曲线。横轴上方的面积算正，下方的算负。'
+  const fixed=prepare(topic,[{say,do:scene}])
+  expect(fixed.issues).toEqual([])
+  expect(fixed.steps[0]?.say).toContain('差')
+  expect(fixed.steps[0]?.say).not.toContain('上方的面积算正')
+  expect(fixed.steps[0]?.do).toEqual(scene)
+  expect(fixed.updates.join(' ')).toContain('signed height')
+  for(const text of ['如果画的是差函数。'+say,'有人说。'+say,say+'对吗？','两个函数的差在上方为正。']){
+    expect(prepare(topic,[{say:text,do:scene}]).steps[0]?.say).toBe(text)
+  }
+  const one:Chalk={...scene,parts:scene.parts.map(p=>p.id==='k'?{...p,fn:'0'}:p)}
+  expect(prepare('y=x^2+1 和 y=0 是否有交点？',[{say,do:one}]).steps[0]?.say).toBe(say)
+})

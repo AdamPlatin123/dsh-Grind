@@ -15,6 +15,7 @@ import { courseViews } from './need-course.js'
 import { selectModels } from '../physics/choose.js'
 import { demandFor, type Demand, type PartContext } from './demand.js'
 import { bind, exactExperiment, paramsAgree, sameSettings } from './conditions.js'
+import { signReference } from './area-reference.js'
 import { wrongChalkReading } from './chalk-readings.js'
 import { wrongReading } from './readings.js'
 import { fieldDrawing } from './bjtguide-field.js'
@@ -161,6 +162,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics'||item?.type==='chalk')
     const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
     if ((current?.type==='physics' && !held.test(step.say) || current?.type==='chalk') && !plan.gaps.some(g=>g.index===index)) {
+      const corrected=current?.type==='chalk'&&signReference(current,step.say)
+      if(corrected){
+        step=steps[index]={...step,say:corrected}
+        plan.updates.push('step '+(index+1)+': corrected the signed height. Use which curve is above the other, not the x-axis. The area uses the absolute difference.')
+      }
       const conflict=current.type==='chalk'?wrongChalkReading(current,step.say,actions.some(a=>a.type==='chalk'&&!!a.guess)):wrongReading(current,step)
       if (conflict) {
         const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:current.type==='physics'?[current.model]:[],explicit:true,

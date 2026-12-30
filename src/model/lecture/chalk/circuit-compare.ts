@@ -28,7 +28,7 @@ function parallelPairs(n:Net) {
 }
 function sameParallels(a:Net,b:Net) {
   const left=parallelPairs(a),right=parallelPairs(b)
-  return left.length===right.length&&left.every((pair,i)=>pair.every((r,j)=>same(r,right[i]![j])))
+  return left.length===right.length&&left.every((pair,i)=>pair.every((r,j)=>same(r,right[i]![j]!)))
 }
 
 export function discrepancy(question:Inquiry,expected:Chalk,actual:Chalk){

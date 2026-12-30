@@ -43,7 +43,9 @@ export function RecordStrip(props:Props){
         const v=g.vertices[n]!
         const next=tail&&i===(stack?order.length-1:0)
         return <button type="button" key={v.id} data-chalk-id={v.id} data-lit={next||(!tail&&f.active===n)}
-          onClick={()=>select(v.id)}>{v.name}{cost&&tail&&<small>{f.distance[n]}</small>}</button>
+          onClick={()=>select(v.id)}>{v.name}{cost&&tail&&<small>{f.previousCost&&f.arc?.to===n&&
+            <span aria-label={(zh?'原先暂记 ':'Previous estimate ')+f.previousCost+(zh?'，改成 ':' now ')}>
+              <s>{f.previousCost}</s> → </span>}{f.distance[n]}</small>}</button>
       })}
       {tail&&order.length>0&&<small>{stack?(zh?'右端是栈顶':'Top at right'):cost?(zh?'左端距离最小':'Smallest at left'):(zh?'左端出队':'Dequeue at left')}</small>}
     </span>
