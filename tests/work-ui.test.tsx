@@ -31,13 +31,14 @@ const HEARD: LectureView = {
 
 let work: Work
 let running: boolean
+let stale: string | undefined
 let posts: { path: string; body: unknown }[]
 let hand: { lines: string[] } | { code: string }
 const cleanup: (() => void)[] = []
 
 beforeEach(() => {
   work = { v: 1, sessionId: 'a', lessonId: 'l1', createdAt: at, question: '求两个根。', turns: [] }
-  running = false; posts = []; hand = { lines: ['x² = 4', 'x = 2'] }
+  running = false; stale = undefined; posts = []; hand = { lines: ['x² = 4', 'x = 2'] }
   setLocale('zh'); resetCourseForTests(); localStorage.clear()
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('Path2D', class {})
@@ -56,7 +57,7 @@ beforeEach(() => {
       if (path === '/course/work/skip') work = { ...work, skippedAt: at }
       if (path === '/course/work/bridge') work = { ...work, bridge: body.yes ? 'yes' : 'no' }
     }
-    return json({ ok: true, view: path.startsWith('/course') ? courseView({ course, quizzes: [quiz], works: [work], lectureOf: (id) => (id === 'l1' ? HEARD : undefined) }) : null, tutorRunning: running })
+    return json({ ok: true, view: path.startsWith('/course') ? courseView({ course, quizzes: [quiz], works: [work], lectureOf: (id) => (id === 'l1' ? HEARD : undefined) }) : null, tutorRunning: running, ...(stale ? { stale } : {}) })
   })
 })
 afterEach(async () => { await act(async () => { while (cleanup.length) cleanup.pop()!() }); vi.unstubAllGlobals() })
@@ -139,6 +140,21 @@ describe('写一道课后题', () => {
     await press($(it, '[data-dt2-action="bridge-no"]'))
     expect(posts.at(-1)).toMatchObject({ path: '/course/work/bridge', body: { yes: false } })
     $(it, '[data-dt2-action="next-lesson"]')
+  })
+
+  it('第 2 节早就备好了：导师每看完一次，就请他重写一次开头；同一次不重复请', async () => {
+    const at2 = '2026-12-30T01:05:00.000Z'
+    work = { ...work, turns: [{ at, lines: ['x = 2'], review: { at, verdict: 'wrong', line: 1, say: '还有一个。' } }] }
+    stale = 'l2'
+    await page()
+    const asked = (): number => posts.filter(({ path }) => path === '/course/freshen').length
+    const reload = (): Promise<void> => act(async () => { await loadCourse('a') })
+    expect(asked()).toBe(1)
+    running = true; await reload(); running = false; await reload()
+    expect(asked()).toBe(1)
+    work = { ...work, turns: [...work.turns, { at: at2, lines: ['x = ±2'], review: { at: at2, verdict: 'right', say: '对了。' } }] }
+    await reload()
+    expect(asked()).toBe(2)
   })
 
   it('小测成绩下面有一张卡；不做就回到小测，还能上下一节', async () => {

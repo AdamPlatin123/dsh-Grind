@@ -96,7 +96,8 @@ export function WorkPage({ view, lesson, work, onChat }: { readonly view: Course
   const handed = isHandedIn(work)
   const [editing, setEditing] = useState(() => turn === undefined || (!handed && hasDraft(work)))
   // 停住的那一步要放进下一节的开头：早就备好的，趁还没点开重写
-  const stale = reply?.tutorRunning === true ? undefined : reply?.stale
+  // 导师每看完一次试一次：改对了再交，开头还得换回来；没叫到也不一直叫
+  const stale = reply?.tutorRunning === true || !reply?.stale ? undefined : `${reply.stale} ${review?.at}`
   const tried = useRef<string>()
   useEffect(() => { if (stale !== undefined && tried.current !== stale) { tried.current = stale; void freshen() } }, [stale])
   const next = view.lessons.find(({ id }) => id === view.next && id !== lesson.id)

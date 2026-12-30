@@ -8,6 +8,7 @@ import { decideMath } from './math-script.mjs'
 import { decideOften } from './often-script.mjs'
 import { decidePaper } from './paper-script.mjs'
 import { decideReview } from './review-script.mjs'
+import { decideWork } from './work-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
 const ASK = { questions: [
@@ -102,6 +103,8 @@ export function decideCourse(messages, seq) {
   if (byOften) return byOften
   const byHand = decideHand({ state, results, next, open })
   if (byHand) return byHand
+  const byWork = decideWork({ state, results, next, open })
+  if (byWork) return byWork
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
   const byReview = decideReview({ said, state, results, next, open, seq })
