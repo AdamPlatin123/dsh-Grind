@@ -39,7 +39,7 @@ describe('以前的课：字幕把汉字式子换成记号，配音照念原话'
   it.each(pairs)('%s', (said, shown) => {
     expect(shownOf(said)).toBe(shown)
     for (const [, tex] of shown.matchAll(/\$([^$]+)\$/g)) expect(checkTex(tex!)).toBeNull()
-    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，').replace(/x_(\d)/g, 'x $1').replace(/ ?delta /g, '德尔塔 '))
+    expect(linesOf(said).map(({ aloud }) => aloud).join('')).toBe(said.replaceAll('逗号', '，').replace(/x_(\d)/g, 'x $1').replace(/ ?delta /g, '德尔塔 ').replace(/(?<=大于等于 \d) 时/, ' 的时候'))
     // 换过的再换一遍，还是它
     expect(shownOf(shown)).toBe(shown)
   })
@@ -258,7 +258,7 @@ describe('算式里的记号都要念出来', () => {
   it.each([
     ['a+b', 'a 加 b'], ['a-b', 'a 减 b'], ['a*b', 'a 乘 b'], ['a/b', 'a 除以 b'], ['x+1', 'x 加 1'], ['−3', '负 3'], ['-x', '负 x'], ['a<b', 'a 小于 b'], ['F=ma', 'F 等于 m a'], ['y=kx+b', 'y 等于 k x 加 b'],
     ['3-5 题', '3 到 5 题'], ['tan x', '正切 x'], ['cosθ', '余弦西塔'], ['sinx/x', '正弦 x 除以 x'], ['log₂8', 'log 以 2 为底 8'], ['α 和 β', '阿尔法和贝塔'], ['√2', '根号 2'], ['v=5 m/s', 'v 等于 5 米每秒'],
-    ['x→0', 'x 趋近于 0'], ['n→∞', 'n 趋近于无穷大'], ['A→B', 'A 到 B'], ['lim(x→0) sinx/x = 1', '当 x 趋近于 0 时，正弦 x 除以 x 的极限等于 1'],
+    ['x→0', 'x 趋近于 0'], ['n→∞', 'n 趋近于无穷大'], ['A→B', 'A 到 B'], ['lim(x→0) sinx/x = 1', '当 x 趋近于 0 的时候，正弦 x 除以 x 的极限等于 1'],
   ])('直接打出来的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
   it.each([
     [String.raw`$x \to 0$`, 'x 趋近于 0'], [String.raw`$\tan x$`, '正切 x'], [String.raw`$\cos^{-1} x$`, '反余弦 x'], [String.raw`$\frac12$`, '2 分之 1'], [String.raw`$-\frac16$`, '负 6 分之 1'], [String.raw`$\frac1{20}$`, '20 分之 1'], [String.raw`$θ+π$`, '西塔加派'],

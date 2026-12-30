@@ -3,8 +3,8 @@ import { isLogic, isMatrix } from './reword.js'
 import { INTEGRALS, LIMITS, RELATIONS, SUMS, type Pair } from './signs.js'
 
 export type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
-/** `tail`：要等后面的念完才说的，像「的极限」。`open`、`shut`：两边是什么括号。`fence`：`‖x‖` 这类，里面的。 */
-export interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[]; readonly tail?: string; readonly open?: string; readonly shut?: string; readonly fence?: string }
+/** `tail`：要等后面的念完才说的，像「的极限」。`open`、`shut`：两边是什么括号。`fence`：`‖x‖` 这类，里面的。`within`：带次方的括号，里面原来有什么。 */
+export interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[]; readonly tail?: string; readonly open?: string; readonly shut?: string; readonly fence?: string; readonly within?: readonly Item[] }
 
 export const isCapital = (say: string): boolean => /^[A-Z]$/.test(say)
 
@@ -26,8 +26,19 @@ export const multiplied = (before: Item | undefined, inside: readonly Item[]): b
   if (!letter || !inside.some(({ kind }, i) => kind === 'sign' && i > 0) || inside.some(({ kind }) => kind === 'rel' || kind === 'comma')) return false
   return /^(?:[abckmnpqr]|pi|派|lambda|alpha|beta|mu|rho|omega)$/.test(letter) || inside.some(({ say }) => say === letter)
 }
-/** `2(x + 1)`：中间省掉的是乘号。字母后面的说不准，可能是函数。 */
-export const times = (item: Item | undefined): boolean => item?.kind === 'num' || item?.kind === 'group'
+/** `2(x + 1)`、`\frac13(-3)`：中间省掉的是乘号。字母后面的说不准，可能是函数。 */
+export const times = (item: Item | undefined): boolean => item?.kind === 'num' || item?.kind === 'ratio' || item?.kind === 'group' || (item?.kind === 'text' && (item.open === 'root' || /^(?:\S+ 分之 \S+|[^，,]+ (?:除以|over) [^，,]+)$/.test(item.say)))
+/** 括号前面省掉的「乘」要说出来：`4.5(x-2)^2`、`a(x-h)^2`、`\frac13(-3)`。向量 `(3,2)+(-1,4)` 两头停一下，不然听成 2 加负 1。 */
+export function joined({ kind, open, items: inside = [], within = [] }: Item, before: Item | undefined, next: Item | undefined, say: string, zh: boolean): string {
+  if (open !== '(' || given(inside) || /乘|times|quantity|mod|模/.test(say.slice(0, 14))) return say
+  const listed = inside.some((one) => one.kind === 'comma')
+  if (kind === 'group' && listed && (!before || /^(?:rel|sign|op)$/.test(before.kind))) {
+    const beside = (one: Item | undefined): string => (one?.kind === 'sign' || one?.kind === 'op' ? (zh ? '，' : ',') : '')
+    return `${beside(before)}${zh || !beside(before) ? '' : ' '}${say}${beside(next)}`
+  }
+  if (kind === 'group' ? !times(before) || (listed && before!.kind === 'group') : !(kind === 'text' && /整体|, all /.test(say) && (times(before) || multiplied(before, within)))) return say
+  return zh ? `${kind === 'text' ? '，' : ''}乘 ${say}` : `times ${say}`
+}
 
 /** 「2t」念「二 t」。写成 2 t，配音会当成两吨。 */
 export function inChinese(value: string): string {
@@ -51,7 +62,9 @@ export function powerOf(base: Item, say: string, high: string, { zh, about, next
   const all = base.kind === 'group' && (base.items?.length ?? 0) > 1 ? '，整体' : ' '
   if (high === '\\circ' || high === '\\degree') return high === '\\circ' && /^(?:[A-Z]|delta [A-Z])$/.test(base.say) ? as(' 标准', 'standard') : as(' 度', 'degrees')
   if (/^(?:\\ominus|⊖)$/.test(high)) return as(' 标准', 'standard')
-  if (/^(?:\\top|\\intercal)$/.test(high) || (high === 'T' && base.kind !== 'num' && base.say !== 'e')) return as(`${all}的转置`, 'transpose')
+  // 统计里 `p^T(1-p)^{n-T}` 的 T 是统计量，真是 T 次方
+  const count = !matrix && /统计量|样本|似然|概率|分布|statistic|likelihood/i.test(about) && !/矩阵|向量|转置|matri|vector/i.test(about)
+  if (/^(?:\\top|\\intercal)$/.test(high) || (high === 'T' && !count && base.kind !== 'num' && base.say !== 'e')) return as(`${all}的转置`, 'transpose')
   if (/^(?:\*|\\ast|\\star)$/.test(high)) return as(' 星', 'star')
   if (/^\\dag/.test(high) || (high === 'H' && matrix)) return as(`${all}的共轭转置`, 'conjugate transpose')
   if (high === '\\complement' || (/^[cC]$/.test(high) && isCapital(base.say))) return as(' 的补集', 'complement')

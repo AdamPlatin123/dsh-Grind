@@ -8,7 +8,7 @@
 import { COMMANDS, healed, nearest } from './heal.js'
 import { joinTex } from './numbers.js'
 import { reworded } from './reword.js'
-import { arrowOf, bigOf, callable, coverOf, given, heavy, inChinese, intervalOf, isCapital, measureOf, mixed, multiplied, placesOf, powerOf, rowsOf, similarOf, simple, sizeOf, tidy, times, type Item } from './phrase.js'
+import { arrowOf, bigOf, callable, coverOf, given, heavy, inChinese, intervalOf, isCapital, joined, measureOf, mixed, multiplied, placesOf, powerOf, rowsOf, similarOf, simple, sizeOf, tidy, times, type Item } from './phrase.js'
 import { ARROWS, CAPS, DOTS, EXTREMES, FUNCTIONS, GREEK, INTEGRALS, LIMITS, MEASURES, NAMES, OPENERS, OPERATORS, RELATIONS, SIGNS, SUMS, UNSEEN, WRAPPERS, type Pair } from './signs.js'
 import { isSkipped, tokensOf, WORDS } from './tokens.js'
 import { asTex } from './typed.js'
@@ -335,7 +335,7 @@ class Reader {
     else if (low) say = base.kind === 'func' ? (zh ? `${say} 以 ${low} 为底` : `${say} base ${low}`) : long ? (zh ? `${say} 下标 ${low}，` : `${say} sub ${low},`) : `${say}${zh || /^\d/.test(low) ? ' ' : ' sub '}${placesOf(low, zh, this.about)}`
     if (primes > 0) say += `${base.kind === 'group' && (base.items?.length ?? 0) > 1 ? (zh ? '，整体' : ', all') : ''}${Array(primes).fill(zh ? ' 撇' : ' prime').join('')}`
     if (high !== undefined) say = powerOf(base, say, high, { zh, about: this.about, next: this.peek(), read: (tex) => this.reading(tex) })
-    return { ...base, kind: base.kind === 'func' ? 'func' : 'text', say, items: [{ kind: 'text', say }] }
+    return { ...base, kind: base.kind === 'func' ? 'func' : 'text', say, items: [{ kind: 'text', say }], ...(base.open === '(' && base.items ? { within: base.items } : {}) }
   }
   reading(tex: string): string { const inner = new Reader(tokensOf(tex), this.lang, this.about); return inner.compose(inner.list(() => false)) }
 
@@ -373,8 +373,7 @@ class Reader {
         out = `${out.replace(/(?:加|减|乘|plus|minus|times) $/, '').trimEnd()}${this.zh ? '，' : ', '}`
         i += 1
       } else if (/^(的(双)?阶乘|(double )?factorial)$/.test(say) && before?.kind === 'group' && mixed(before.items ?? []) && this.zh) say = `整体${say}`
-      // `p^k(1-p)^{n-k}` 也是相乘
-      if (this.zh && kind === 'text' && item.open === '(' && /整体/.test(say) && before?.kind === 'text' && /(?:次方|平方|立方)$/.test(before.say)) say = `，乘 ${say}`
+      say = joined(item, before, next, say, this.zh)
       // `(n-1)d`：括号后面直接跟着的是相乘
       if (this.zh && before?.kind === 'group' && mixed(before.items ?? []) && (kind === 'var' || kind === 'num' || (kind === 'text' && inside.length > 0)) && !/^(?:d |偏)/.test(say) && !(say === 'd' && next?.kind === 'var') && before.open !== '\\{') say = `乘 ${say}`
       if (item.tail) tail = item.tail
@@ -390,8 +389,8 @@ class Reader {
 export function readTex(source: string, zh: boolean, about = ''): string {
   // `\frac12` 是二分之一，不是 12
   const tex = asTex(healed(source)).replace(/(\\[dtc]?frac)\s*(\d)/g, '$1{$2}').replace(/(\\[dtc]?frac\{\d\})\s*(\d)/g, '$1{$2}')
-  const joined = joinTex(tex)
-  const written = reworded(zh ? unitsInTex(joined) : joined, zh, about).replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
+  const whole = joinTex(tex)
+  const written = reworded(zh ? unitsInTex(whole) : whole, zh, about).replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
   const reader = new Reader(tokensOf(written), zh ? 0 : 1, about)
   return reader.compose(reader.list(() => false)).replace(/[，,；;]$/, '')
 }

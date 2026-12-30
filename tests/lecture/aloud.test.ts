@@ -47,7 +47,7 @@ describe('代数和线代', () => {
   it.each([
     [r`1 + 2 + \cdots + n`, '1 加 2，一直加到 n'], [r`x_{n+1} = 2x_n`, 'x 下标 n 加 1，等于二 x n'], [r`\binom{n}{k}`, 'n 选 k 的组合数'], [r`C_5^2`, '5 选 2 的组合数'], [r`2\frac{1}{3}`, '2 又 3 分之 1'], [r`(n-1)!`, 'n 减 1，整体的阶乘'],
     [r`0.\dot{3}`, '零点三，三循环'], [r`\lfloor x \rfloor`, 'x 向下取整'], [r`(0, 1]`, '0 到 1 的左开右闭区间'], [r`(0, +\infty)`, '0 到正无穷大的开区间'], [r`n(n-1)`, 'n，乘 n 减 1'], [r`f(x+1)`, 'f，x 加 1'], [r`p^2(1-p)`, 'p 的平方，乘 1 减 p'],
-    [r`f(x) = \begin{cases} x, & x \ge 0 \\ 0, & \text{其他} \end{cases}`, 'f x 等于 x，当 x 大于等于 0 时；0，其他'],
+    [r`f(x) = \begin{cases} x, & x \ge 0 \\ 0, & \text{其他} \end{cases}`, 'f x 等于 x，当 x 大于等于 0 的时候；0，其他'],
     [r`A^{-1}`, 'A 的逆'], [r`A^\dagger`, 'A 的共轭转置'], [r`A^{\mathsf{T}}`, 'A 的转置'], [r`\det(A - \lambda I)`, 'A 减兰姆达 I，整体的行列式'], [r`\operatorname{rank}(A)`, 'A 的秩'], [r`\ker T`, 'T 的核'], [r`\langle u, v \rangle`, 'u 和 v 的内积'], [r`\|x\|_2`, 'x 的 2 范数'],
     [r`V^\perp`, 'V 的正交补'], [r`\mathbb{R}^n`, 'R n'], [r`A \succ 0`, 'A 正定'], [r`\begin{vmatrix} a & b \\ c & d \end{vmatrix}`, '行列式，第 1 行 a、b，第 2 行 c、d'],
   ])('%s', (tex, said) => { expect(read(tex)).toBe(said) })
@@ -74,7 +74,7 @@ describe('同一个记号，看在讲什么', () => {
   it.each([
     ['这个门电路', r`Y = \overline{AB}`, 'Y 等于 A B，整体取非'], ['看线段', r`\overline{AB} = 5`, 'A B 等于 5'], ['这个子空间', r`U \oplus W`, 'U 直和 W'],
     ['矩阵里', r`a_{12}`, 'a 一二'], ['数列里', r`a_{12}`, 'a 12'], ['矩阵 A 可逆', r`|A| \ne 0`, 'A 的行列式不等于 0'], ['这个复数', r`|z|`, 'z 的模'], ['这个集合', r`|A|`, 'A 的元素个数'], ['算一下', r`|x|`, 'x 的绝对值'],
-    ['随机变量的方差', r`D(X) = 4`, 'X 的方差等于 4'], ['位运算', r`1 \ll 3`, '1 左移 3'], ['卷积', r`f * g`, 'f 卷积 g'], ['增广矩阵', r`A \mid b`, 'A，b'],
+    ['随机变量的方差', r`D(X) = 4`, 'X 的方差等于 4'], ['位运算', r`1 \ll 3`, '1 左移 3'], ['卷积', r`f * g`, 'f 卷积 g'], ['增广矩阵', r`A \mid b`, 'A，b'], ['联合概率', r`p^T(1-p)^{n-T}`, 'p 的 T 次方，乘 1 减 p，整体的 n 减 T 次方'], ['权重向量', r`w^T x`, 'w 的转置 x'],
   ])('%s：%s', (about, tex, said) => { expect(read(tex, about)).toBe(said) })
 })
 
@@ -97,7 +97,21 @@ it('公式前面刚说过的词，不像说重了', () => {
   expect(heard(r`铀 $^{235}_{92}\text{U}$ 会裂变。`)).toBe('铀二三五会裂变。')
   expect(heard(r`集合 $\{x \mid x > 0\}$ 不空。`)).toBe('集合 x 满足 x 大于 0 不空。')
   expect(heard(r`一共 $C_5^2$ 种选法。`)).toBe('一共 5 选 2 种选法。')
-  expect(heard(r`当 $x \to 0$ 时，$\lim_{x \to 0} f(x) = 1$。`)).toBe('当 x 趋近于 0 时，f x 的极限等于 1。')
+  expect(heard(r`当 $x \to 0$ 时，$\lim_{x \to 0} f(x) = 1$。`)).toBe('当 x 趋近于 0 的时候，f x 的极限等于 1。')
+})
+
+it('括号前面省掉的「乘」要说出来', () => {
+  expect(read(r`4.5(1.8-2)^2+1`)).toBe('4.5，乘 1.8 减 2，整体的平方，加 1')
+  expect(read(r`0-\frac{1}{3}(-3) = 1`)).toBe('0 减 3 分之 1 乘负 3 等于 1')
+  expect(read(r`y = a(x-h)^2+k`)).toBe('y 等于 a，乘 x 减 h，整体的平方，加 k')
+  expect(read(r`\frac{1}{2}(a+b)h`)).toBe('2 分之 1，乘 a 加 b，乘 h')
+  expect(read(r`f(x-1)^2`)).toBe('f x 减 1，整体的平方')
+  expect(read(r`(3,2)+(-1,4)`)).toBe('3，2，加，负 1，4')
+})
+
+it('「等于 2 时」听着像「等于 20」，说「的时候」；真是钟点的不动', () => {
+  expect(heard('$w = 2$ 时等于 1，$w = 4$ 时 $4.5$ 倍。')).toBe('w 等于 2 的时候等于 1，w 等于 4 的时候 4.5 倍。')
+  for (const say of ['下午 3 时出发，到 5 时 20 分到。', '时间是 3 时整。', '电能是 3 千瓦时。', '取 2 时间单位。']) expect(heard(say)).toBe(say)
 })
 
 it('英文也不漏', () => {

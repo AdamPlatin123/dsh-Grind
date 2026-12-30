@@ -94,6 +94,12 @@ function besideWords(before: string, read: string, after: string): string {
   return word && read.includes(word) ? `，${read}` : read
 }
 
+/**
+ * 「w 等于 2 时」：「时」和「十」一个音，听着是「等于 20」，还有的念成钟点「两时」。说「的时候」。
+ * 「下午 3 时」「3 时 20 分」真是钟点，不动。
+ */
+const WHEN = /((?:等于|大于|小于|趋近于|趋于|取|变成|达到|[为是到])(?:(?!上午|下午|中午|早上|晚上|凌晨|[，。；！？]).){0,24}?[\d零一二三四五六七八九十百千万亿])\s*时(?![间刻钟段区速分代期常长差效候序域滞空整许]|\s*(?:\d{1,2}\s*分(?!之)|到\s*\d))/g
+
 /** 念出来是什么，还没管大小写。`formula`：公式念成的话再改一改。`whole`：这句话所在的整步。`about`：在讲什么，同一个记号在不同的课里念法不一样。 */
 function spokenOf(say: string, zh: boolean, whole = say, about = whole, formula = (read: string): string => read): string {
   const binary = /二进制|补码|反码/.test(whole)
@@ -107,7 +113,7 @@ function spokenOf(say: string, zh: boolean, whole = say, about = whole, formula 
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   // 「对 ∀x」：不说两遍「对」
   const faced = rangeWords(spoken.replace(FACES, '').replace(DRAWN_FACES, '').replace(/对\s*对所有/g, '对所有').replace(/(当[^，。；]{1,24}?时)，\s*\1，/g, '$1，'), zh)
-  const plain = code ? faced : leftover(zh ? between(faced) : faced, zh)
+  const plain = code ? faced : leftover(zh ? between(faced).replace(WHEN, '$1 的时候') : faced, zh)
   return quiet(zh ? plainWords(slashless(plain), binary) : ratioWords(plain, zh), zh, CODE.test(say))
 }
 
