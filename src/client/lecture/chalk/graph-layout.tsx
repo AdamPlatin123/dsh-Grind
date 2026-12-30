@@ -19,10 +19,17 @@ export function arrange(g:Network,available:number,drag?:Pin){
   const padY=loop?72+Math.min(5,multi-1)*18:42+Math.min(4,multi-1)*13
   const gap=g.weighted?Math.max(96,max*2+48):max*2+31
   const rowHeight=g.weighted?97:87
-  const width=Math.ceil(Math.max(available,Math.max(0,group.length-1)*gap+2*padX))
-  const height=Math.ceil(2*padY+Math.max(tall===1?44:Math.min(162,Math.max(104,width*.335)),(tall-1)*rowHeight))
-  const seats:Seat[]=seatsOf(g,group).map((v,i)=>{
-    const {x,y}=drag?.index===i?drag:v
+  // A long station name is not a reason to shrink its type or hide the goal
+  // off the right edge. Rotate the *automatic grid* when it fits a narrow
+  // board better. Pin coordinates stay in screen axes, including after a drag.
+  const across=(group.length-1)*gap+2*padX
+  const vertical=(max>26||!!g.unit)&&across>available&&group.length>tall&&group.length>=3&&tall<=3
+  const width=Math.ceil(Math.max(available,vertical?(tall-1)*gap+2*padX:across))
+  const depth=vertical?group.length:tall
+  const height=Math.ceil(2*padY+Math.max(depth===1?44:Math.min(162,Math.max(104,width*.335)),(depth-1)*rowHeight))
+  const layout=vertical?{...g,vertices:g.vertices.map(v=>({...v,x:v.y,y:v.x}))}:g
+  const seats:Seat[]=seatsOf(layout,group).map((v,i)=>{
+    const {x,y}=drag?.index===i?drag:vertical?{x:v.y,y:v.x}:v
     return {x:padX+x/100*(width-padX*2),y:padY+y/100*(height-padY*2),rx:size[i]!,ry:19}
   })
   return {seats,width,height,padX,padY}

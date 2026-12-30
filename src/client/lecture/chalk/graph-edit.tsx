@@ -121,6 +121,10 @@ export function Edit({scene,g,zh,edit,select,selected}:Props){
       {(chosen||picked)&&<button type="button" onClick={()=>activate(mode==='details'?undefined:'details')} aria-pressed={mode==='details'}>
         {msg('改 ','Edit ')}{chosen?chosen.name:lineName(g,picked!)}
       </button>}
+      {picked?.directed&&picked.u!==picked.v&&!mode&&<button type="button"
+        onClick={()=>{if(submit({set:[{id:picked.id,from:g.vertices[picked.v]!.id,to:g.vertices[picked.u]!.id}]}))select('')}}>
+        {msg('反转方向','Reverse edge')}
+      </button>}
       {!mode&&!selected&&<span>{msg('拖动点，点边可改。','Drag a vertex or select an edge.')}</span>}
     </div>
     {mode==='point'&&<div className="dt2-gph-line">

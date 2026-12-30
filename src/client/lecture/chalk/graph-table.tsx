@@ -1,5 +1,5 @@
 import { cell, lineName, type Network } from '../../../model/lecture/chalk/graph-data.js'
-import { pathText, type Frame } from '../../../model/lecture/chalk/graph-run.js'
+import { pathText, visibleRoute, type Frame } from '../../../model/lecture/chalk/graph-run.js'
 
 interface Props {
   g:Network
@@ -8,12 +8,33 @@ interface Props {
   focus:string[]
   select:(id:string)=>void
 }
-export function RecordStrip({g,zh,frame:f,select}:Props){
+function RouteStrip({g,zh,frame:f,focus,select}:Props){
+  const value=visibleRoute(g,f)
+  if(!value)return null
+  const label=value.final?(zh?'最短路线':'Shortest route'):(zh?'暂定路线':'Tentative route')
+  const suffix=value.total+(g.unit?' '+g.unit:'')
+  return <div className="dt2-gph-itinerary" data-final={value.final}>
+    <span>{label}</span>
+    <strong>{g.vertices[g.start]!.name}</strong>
+    {value.arcs.map(({edge,from,to})=>{
+      const name=g.vertices[to]!.name
+      const text=g.vertices[from]!.name+' → '+name+' · '+edge.weight+g.unit
+      return <button key={edge.id} type="button" aria-label={text} title={text} data-chalk-id={edge.id}
+        data-lit={focus.includes(edge.id)} onClick={()=>select(edge.id)}>
+        <span>{edge.weight}</span>{name}
+      </button>
+    })}
+    <b>{suffix}</b>
+  </div>
+}
+
+export function RecordStrip(props:Props){
+  const {g,zh,frame:f,select}=props
   if(g.algorithm==='none')return null
   const cost=g.algorithm==='dijkstra',stack=g.algorithm==='dfs'
   const path=pathText(g,f,zh)
   const queue=stack?(zh?'调用栈':'Call stack'):cost?(zh?'候选':'Pending'):(zh?'队列':'Queue')
-  const label=cost?(zh?'已定点':'Settled'):(zh?'访问顺序':'First visits')
+  const label=cost?(zh?'已确定':'Settled'):(zh?'访问顺序':'First visits')
   const row=(title:string,order:number[],tail:boolean)=><div className="dt2-gph-track">
     <span>{title}</span>
     <span className="dt2-gph-values">
@@ -30,26 +51,33 @@ export function RecordStrip({g,zh,frame:f,select}:Props){
   return <div className="dt2-gph-history">
     {row(label,f.order,false)}
     {f.event!=='done'&&row(queue,f.front,true)}
-    {path&&<div className="dt2-gph-path">{path}</div>}
+    {cost?<RouteStrip {...props}/>:path&&<div className="dt2-gph-path">{path}</div>}
+    {f.event==='done'&&g.target>=0&&!f.order.includes(g.target)&&<div className="dt2-gph-path">
+      {zh?'从 '+g.vertices[g.start]!.name+' 到不了 '+g.vertices[g.target]!.name+'。':g.vertices[g.target]!.name+' is unreachable from '+g.vertices[g.start]!.name+'.'}
+    </div>}
     {cost&&f.event!=='done'&&<div className="dt2-gph-key">{zh?'数字是起点到各点的距离，绿色为定值。':'Distances from the start. Settled values are green.'}</div>}
   </div>
 }
 
-function matrixCell({g,zh,frame:f,focus,select}:Props,i:number,j:number){
+function matrixCell({g,zh,frame:f,focus,select}:Props,i:number,j:number,path:ReturnType<typeof visibleRoute>){
   const {arcs,text}=cell(g,i,j)
-  const id=arcs[0]?.edge.id
+  const leg=path?.arcs.find(a=>a.from===i&&a.to===j)
+  const id=leg?.edge.id??arcs[0]?.edge.id
   const pairFocus=focus.length===2&&focus[0]===g.vertices[i]!.id&&focus[1]===g.vertices[j]!.id
   const guide=focus.length===2&&(focus[0]===g.vertices[i]!.id||focus[1]===g.vertices[j]!.id)
   const active=pairFocus||arcs.some(a=>focus.includes(a.edge.id)||f.arc?.edge.id===a.edge.id&&f.arc.from===i)
   const row=focus.length===1&&focus[0]===g.vertices[i]!.id
   const pair=g.vertices[i]!.name+(zh?' 行，':' row, ')+g.vertices[j]!.name+(zh?' 列，':' column, ')
   const title=pair+(id?text:zh?'无边':'no edge')
-  return <td key={j} data-guide={guide} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
-    {id?<button title={title} aria-label={title} type="button" data-chalk-id={id} onClick={()=>select(id)}>{text}</button>:text}
+  return <td key={j} data-route={leg&&arcs.length===1?path?.final?'settled':'tentative':undefined} data-guide={guide} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
+    {g.weighted&&arcs.length>1?arcs.map((a,k)=><button key={a.edge.id} type="button"
+      data-route={leg?.edge.id===a.edge.id?path?.final?'settled':'tentative':undefined}
+      data-chalk-id={a.edge.id} aria-label={pair+a.edge.weight} onClick={()=>select(a.edge.id)}>{k>0?' / ':''}{a.edge.weight}</button>):id?<button title={title} aria-label={title} type="button" data-chalk-id={id} onClick={()=>select(id)}>{text}</button>:text}
   </td>
 }
 export function Matrix(p:Props){
   const {g,zh,focus,select}=p
+  const path=visibleRoute(g,p.frame)
   const label=zh?'邻接矩阵':'Adjacency matrix'
   const multi=g.rows.some(row=>new Set(row.map(a=>a.to)).size<row.length)
   const pair=focus.length===2&&focus.every(id=>g.vertices.some(v=>v.id===id))
@@ -65,7 +93,7 @@ export function Matrix(p:Props){
           {g.vertices.map((v,i)=><th key={v.id} scope="col">{header(i,1)}</th>)}</tr></thead>
         <tbody>{g.vertices.map((v,i)=><tr key={v.id}>
           <th scope="row">{header(i,0)}</th>
-          {g.vertices.map((_,j)=>matrixCell(p,i,j))}
+          {g.vertices.map((_,j)=>matrixCell(p,i,j,path))}
         </tr>)}</tbody>
       </table>
     </div>
@@ -76,6 +104,7 @@ export function Matrix(p:Props){
 }
 
 export function List({g,zh,frame:f,focus,select}:Props){
+  const path=visibleRoute(g,f)
   return <div className="dt2-gph-view">
     <div className="dt2-gph-key"><b>{zh?'邻接表':'Adjacency list'}</b>{zh?'左边是起点，右边列出相邻点。':'Each row lists immediate neighbors.'}</div>
     <div className="dt2-gph-scroll">
@@ -88,6 +117,7 @@ export function List({g,zh,frame:f,focus,select}:Props){
               const e=a.edge,label=g.vertices[a.to]!.name
               const title=lineName(g,e)+(g.weighted?' · '+e.weight+g.unit:'')
               return <button key={e.id} type="button" data-chalk-id={e.id} title={title} aria-label={title}
+                data-route={path?.arcs.some(step=>step.from===i&&step.edge.id===e.id)?path.final?'settled':'tentative':undefined}
                 data-lit={focus.includes(v.id)||focus.includes(e.id)||f.arc?.edge.id===e.id&&f.arc.from===i} onClick={()=>select(e.id)}>
                 {label}{g.weighted&&<small>{e.weight}</small>}
               </button>

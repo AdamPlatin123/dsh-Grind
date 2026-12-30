@@ -2,6 +2,7 @@
 import type { Chalk, Engine, Inquiry, Proposal } from './types.js'
 import { checkGraph, isVertex, nameOf, network } from './graph-data.js'
 import { editing, followUp, parseQuestion, score, endpoints, direction, counts } from './graph-ask.js'
+import { modifying } from './graph-journey.js'
 import { changePlan, edited, substitute } from './graph-edit.js'
 import { fail, fresh, unitNames } from './graph-lesson.js'
 import { frames, study } from './graph-run.js'
@@ -10,7 +11,13 @@ const freshProblem=/(?:另(?:举|一个|一张)|重画一张|新(?:题|图|例�
 const changeOf=(q:Inquiry)=>{
   if(!q.previous||q.previous.domain!=='graph'||freshProblem.test(q.text))return false
   const parsed=parseQuestion(q.text)
-  if(parsed.links.length>=2&&!editing.test(q.text)&&!followUp.test(q.text))return false
+  if(parsed.query!==undefined&&parsed.links.length&&!editing.test(q.text)&&!modifying(q.text)){
+    const old=network(substitute(q.previous))
+    const known=new Set(old.vertices.map(v=>v.name))
+    if(parsed.links.length===1&&parsed.names.every(n=>known.has(n))&&!parsed.query)return true
+    if(!parsed.error)return false
+  }
+  if(parsed.links.length>=2&&!modifying(q.text)&&!editing.test(q.text)&&!followUp.test(q.text))return false
   return true
 }
 function plan(q:Inquiry):Proposal|undefined{
@@ -41,25 +48,27 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
   const q=question
   const say=(cn:string,en:string)=>q.zh?cn:en
   const raw=parseQuestion(q.text)
+  const continuing=changeOf(q)
   const numeric=counts(q.text)
-  if(!raw.links.length&&!raw.names.length&&!changeOf(q)&&!numeric.n&&!numeric.m){
+  if(!raw.links.length&&!raw.names.length&&!continuing&&!numeric.n&&!numeric.m){
     if(direction(q.text)===undefined)return
   }
   const graph=network(actual)
-  const allowed=direction(q.text)
-  if(allowed!==undefined&&graph.edges.some(e=>e.directed!==allowed)&&!changeOf(q))return say('边的方向与题设不一致。','Edge orientation differs from the question.')
-  if(!changeOf(q)&&((numeric.n!==undefined&&graph.vertices.length>numeric.n)||(numeric.m!==undefined&&graph.edges.length>numeric.m)))
+  const allowed=raw.query===undefined?direction(q.text):raw.directed
+  if(allowed!==undefined&&graph.edges.some(e=>e.directed!==allowed)&&!continuing)return say('边的方向与题设不一致。','Edge orientation differs from the question.')
+  if(!continuing&&((numeric.n!==undefined&&graph.vertices.length>numeric.n)||(numeric.m!==undefined&&graph.edges.length>numeric.m)))
     return say('图上的顶点或边多于题设。','The graph contains more vertices or edges than specified.')
   let spec=raw,query=q.text
   if(!spec.links.length&&!spec.names.length&&q.context){
     spec=parseQuestion(q.context)
     if(spec.links.length||spec.names.length)query=q.context
   }
-  if(spec.error)return
+  if(spec.error&&!continuing)return
   let allowedNames=new Set(spec.names),links=spec.links
-  let expectedStart=endpoints(query,spec.names).start,expectedUnit=[...unitNames(query)][0]
+  const ends=endpoints(spec.query??query,spec.names)
+  let expectedStart=ends.start,expectedGoal=ends.to,expectedUnit=[...unitNames(query)][0]
   let expectedWeights=false
-  if(changeOf(q)){
+  if(continuing){
     const edit=edited(q,q.previous!)
     if(!edit||typeof edit==='string')return
     const scene=substitute(edit.next)
@@ -67,18 +76,22 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
     allowedNames=new Set(g.vertices.map(v=>v.name))
     links=g.edges.map(e=>({a:g.vertices[e.u]!.name,b:g.vertices[e.v]!.name,weight:e.weighted?e.weight:undefined,directed:e.directed,at:0}))
     expectedStart=g.start>=0?g.vertices[g.start]!.name:undefined
+    expectedGoal=g.target>=0?g.vertices[g.target]!.name:undefined
     expectedUnit=g.unit;expectedWeights=true
   }
   if(!allowedNames.size)return
-  const complete=changeOf(q)||links.length>0||/[Vv]\s*=|顶点集|结点集|节点集|vertices|nodes/i.test(query)
+  const complete=continuing||links.length>0||/[Vv]\s*=|顶点集|结点集|节点集|vertices|nodes/i.test(query)
   const visible=new Map(actual.parts.filter(isVertex).map(p=>[p.id,allowedNames.has(nameOf(p))?nameOf(p):allowedNames.has(p.id)?p.id:nameOf(p)]))
   const label=(i:number)=>visible.get(graph.vertices[i]!.id)!
   if(complete){
     const extra=Array.from(visible.values()).find(n=>!allowedNames.has(n))
     if(extra&&!numeric.n)return say('题中没有顶点 '+extra+'。','Vertex '+extra+' is absent from the question.')
   }
-  if(expectedUnit&&graph.unit&&graph.unit!==expectedUnit)return say('边权单位与题设不同。','Edge units differ from the question.')
+  if(expectedUnit&&(graph.unit||spec.query!==undefined&&graph.edges.length===links.length&&graph.weighted)&&graph.unit!==expectedUnit)return say('边权单位与题设不同。','Edge units differ from the question.')
+  if(!continuing&&spec.query!==undefined&&links.length&&links.every(l=>l.weight===undefined)&&graph.edges.some(e=>e.weighted&&(e.weight!==1||!!graph.unit)))
+    return say('题里只给了直达关系，不能添上没有给出的边权。','The question lists connections, not travel costs.')
   if(expectedStart&&graph.start>=0&&label(graph.start)!==expectedStart)return say('应从 '+expectedStart+' 开始。','The specified start is '+expectedStart+'.')
+  if(expectedGoal&&graph.target>=0&&label(graph.target)!==expectedGoal)return say('终点应为 '+expectedGoal+'。','The specified goal is '+expectedGoal+'.')
   if(!links.length&&!expectedWeights)return
   const used=new Set<number>()
   for(const e of graph.edges){
@@ -101,5 +114,5 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
 
 export const engine:Engine={
   domain:'graph',score,plan,check,study,
-  guide:'domain:"graph". Add each {id,kind:"vertex",label?}, then {id,kind:"edge",from:vertexId,to:vertexId,weight?}. Include one {id,kind:"walk",directed,view,algorithm,start?:vertexId}. Every given edge cost needs weight, including 0 and 1. For bfs, dfs or dijkstra set start to an existing vertex id. Default undirected, per-edge directed overrides. view graph|list|matrix|both, algorithm none|bfs|dfs|dijkstra (nonnegative), order input|asc|desc, optional destination to and unit. With algorithm none, optional property components|strong|dag|degree|bipartite|tree updates the proof when edges change. Announce tie order. Start traversals at:0. Advance with at. When changing topology or starting a new traversal use {type:"revise",target:boardId,at:0,set:[{id:walkId,start:vertexId,algorithm:"dfs"}]}. Use guess only for the second visited/settled vertex. Concept only: construct a labeled example in stages and explicitly call it an example.',
+  guide:'domain:"graph". Add each {id,kind:"vertex",label?}, then {id,kind:"edge",from:vertexId,to:vertexId,weight?}. Include one {id,kind:"walk",directed,view,algorithm,start?:vertexId}. Every given edge cost needs weight, including 0 and 1. For bfs, dfs or dijkstra set start to an existing vertex id. Default undirected. Use directed:true for one-way routes, override each mixed edge. A path query sets start and to, never an extra edge. view graph|list|matrix|both, algorithm none|bfs|dfs|dijkstra (nonnegative), order input|asc|desc, optional destination to and unit. With algorithm none, optional property components|strong|dag|degree|bipartite|tree updates the proof when edges change. Announce tie order. Start traversals at:0. Advance with at. When changing topology or starting a new traversal use {type:"revise",target:boardId,at:0,set:[{id:walkId,start:vertexId,algorithm:"dfs"}]}. Use guess only for the second visited/settled vertex. Concept only: construct a labeled example in stages and explicitly call it an example.',
 }

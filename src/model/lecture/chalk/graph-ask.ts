@@ -1,4 +1,6 @@
 /** Context-sensitive parsing for spoken graph questions. Preserve the original labels and order. */
+import { modifying } from './graph-journey.js'
+import { readRoutes, routeTopic, timedGoal } from './graph-routes.js'
 import type { Inquiry } from './types.js'
 import type { Algorithm, Display, Network, Order } from './graph-data.js'
 import { cleanText, declarations, readLinks, type Direction, type Link } from './graph-read.js'
@@ -6,11 +8,11 @@ import { cleanText, declarations, readLinks, type Direction, type Link } from '.
 export const wantsBfs=/\bBFS\b|广度优先|宽度优先|广搜|层序遍历|breadth[ -]first/i
 export const wantsDfs=/\bDFS\b|深度优先|深搜|depth[ -]first/i
 const dijkstra=/Dijkstra|迪杰?克?斯特拉|狄克斯特拉|迪杰斯特拉/i
-const shortest=/最短路|最短距离|路径最短|哪条路更短|最便宜的路径|最少(?:经过|走)?几条边|最少边数|最少跳数|最少[^,，。]{0,8}几条边|最小路径|shortest (?:route|path|distance)|fewest hops/i
+const shortest=/最短(?:路|$|[?？。,.])|最少(?:走|经过)?几段|最少坐几站|最少几站|最少站数|最少经过几站|最少走几站|最小(?:代价|费用|耗时)|最短距离|路径最短|哪条路更短|最便宜的路径|最少(?:经过|走)?几条边|最少边数|最少跳数|最少[^,，。]{0,8}几条边|最小路径|shortest (?:route|path|distance)|fewest hops/i
 const directed=/有向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)有向|单向边|\bdigraph\b|\bdirected\b/i
 const undirected=/无向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)无向|双向边|\bundirected\b/i
 const graphConcept=/(?:两个?顶点|两点|两个结点).{0,8}?(?:直接相邻|有边相连)|二分图|自环|无边图|孤立顶点|多重图|握手定理|(?:顶点|结点)的?度|有向无环图|连通分[量支]|[强弱]连通图|图的拓扑排序|\b(?:DAG|edgeless graph|multigraph|self.loop|bipartite|topological sort|connected components?)\b|图论|图(?:这种|这个|的)?(?:数据)?结构|图的(?:定义|概念|邻接|存储|表示|遍历|边|顶点|结点|节点|连通性|路径|度|组成|构成)|边集|顶点集|有权图|带权(?:无向|有向)?图|(?:连通|完全|二部|简单)图|出度|入度|孤立点|邻接(?:点|矩阵|表)|数据结构.{0,12}(?:的图|[“「《「‘‘' ]图|图(?:$|[和与，。、!?？]))|(?:图|graph).{0,10}(?:数据结构|data structure)|\b(?:vertices|adjacency (?:matrix|list)|graph theory|graph traversal|weighted graph|isolated vertex|vertex degree|data structures?.{0,12}graphs?)\b/i
-const conflict=/函数|曲线|横轴|纵轴|正弦|余弦|位移|光学|质量|受力|波形|电流|电势|电压|二极管|电阻|电路|电容|电场|电感|运放|半导体|化学|原子|反应|核酸|胰岛|物质|代谢|递质|光子|电子|流程图|统计图|柱状图|散点图|直方图|折线图|二叉树|图像|插图|几何|向量|平面|等比|积分|信号|有向线段|有向量|multimeter|voltage|circuit|current|waveform|probability|sine|function|plot |binary tree|\by\s*=/i
+const conflict=/自由落体|匀加速|加速度|斜面|落地时间|抛体|摆动|滑轮|路程随时间|函数|曲线|横轴|纵轴|正弦|余弦|位移|光学|质量|受力|波形|电流|电势|电压|二极管|电阻|电路|电容|电场|电感|运放|半导体|化学|原子|反应|核酸|胰岛|物质|代谢|递质|光子|电子|流程图|统计图|柱状图|散点图|直方图|折线图|二叉树|图像|插图|几何|向量|平面|等比|积分|信号|有向线段|有向量|multimeter|voltage|circuit|current|waveform|probability|sine|function|plot |binary tree|\by\s*=/i
 const concrete=/[→↔←]|[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]\s*[-–—]\s*[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]|(?:有|加|删|改|权|无向|有向)?边(?:是|为|集|\s*[:=]|\s*[A-Z]|[(<])|[VE]\s*=\s*\{|(?:nodes|vertices|edges)\b.{0,10}[=:({]/iu
 const details=/(?:图|点|边|遍历|邻接|起点|入队|出队|回溯|连|访问|到达|走法|路径|节点|[Vv]=|[Ee]=|edge|vertex|graph|start|queue|stack|visit|reachable|weight)/i
 export const followUp=/^(?:再|然后|现在|沿用|如果|那么|那|换|把|将|改|删|去|移|补|加|添|倒|反|只看|用|从|以|同一|接着|继续|这|now |then |instead |keep |change |replace |remove |delete |add |what if |switch |start |use )/i
@@ -18,13 +20,15 @@ export const editing=/删除|删掉|移除|去掉|减去|拿掉|断开|加(?:入
 const strongly=(s:string)=>graphConcept.test(s)||directed.test(s)||undirected.test(s)||wantsBfs.test(s)||wantsDfs.test(s)||dijkstra.test(s)
 export function score(q:Inquiry):number {
   const s=cleanText(q.text).trim(),known=q.previous?.domain==='graph'
+  if(/数据包|报文|分组交换|链路时延|流水线|排队时间|传输速率|带宽|吞吐量|packet|throughput|latency/i.test(s)&&!/(?:最短路|Dijkstra|图论|邻接表|邻接矩阵|广搜|深搜|BFS|DFS|shortest path)/i.test(s))return 0
   if(/链表|指针|栈帧|代谢|因果链|工艺流程|电子传递|消息传递|反应式|化学方程|linked list|pipeline|metabolic|chemical reaction/i.test(s) &&
     !/图论|邻接[表矩]|无向图|有向图|图结构|图的遍历|graph theory/i.test(s))return 0
   if(!s||conflict.test(s)&&!/(?:有向图|无向图|图论|邻接表|邻接矩阵|BFS|DFS|Dijkstra|图结构|graph theory)/i.test(s))return 0
   if(strongly(s)||/^(?:图结构|图论|graphs?|digraphs?)[。?？!]?$/i.test(s)&&!conflict.test(q.context))return 5
-  if(known&&(followUp.test(s)||/connect\b|between .+ and|连起来/i.test(q.text)||details.test(s)||editing.test(s)||concrete.test(s)||/\b(?:to|from)\s+\w/i.test(s)))return 5
+  if(routeTopic(q.text))return 5
+  if(known&&(/(?:到|至|直达).{1,16}(?:时间|费用|权重|分钟|公里|里程|直达|多少|最快|几分|要多久|几站)/u.test(s)||modifying(q.text)||followUp.test(s)||/connect\b|between .+ and|连起来/i.test(q.text)||details.test(s)||editing.test(s)||concrete.test(s)||/\b(?:to|from)\s+\w/i.test(s)))return 5
   if(strongly(q.context)&&!conflict.test(q.context)&&(concrete.test(s)||details.test(s)||/双向通行|互相直达|双向相连|直达线路|双向直达/.test(q.text)))return 4
-  if(shortest.test(s)&&(!conflict.test(q.context)||concrete.test(s)))return 3
+  if((shortest.test(s)||timedGoal.test(s)&&/到|至|from .+ to /i.test(s)&&!/(?:转换|换算|光速|匀速|每秒|速度|转速|走路|步行|降落|升温|冷却|广告|加载|航程|延迟|时延|传输|速率|信道|延时|耗电|流量)/.test(s))&&(!conflict.test(q.context)||concrete.test(s)))return 3
   if(conflict.test(q.context))return 0
   if(/(?:图|边|点|graph|edges?|nodes?)\s*[:=]?\s*.{0,12}(?:[A-Za-z0-9]\s*[-→↔←]|[VE]\s*=\s*\{|[<(][^)]{1,15},)/i.test(s)&&concrete.test(s))return 3
   if(/^(?:数据结构[：:的\s]*)?图[。?？!]?$/i.test(s)&&/(?:算法|计算机|数据结构|图论|graph)/i.test(q.context))return 4
@@ -59,7 +63,8 @@ function algorithm(s:string,weighted:boolean):Algorithm|undefined{
   if(dijkstra.test(s))return 'dijkstra'
   if(wantsBfs.test(s))return 'bfs'
   if(wantsDfs.test(s))return 'dfs'
-  if(shortest.test(s))return weighted&&!/最少(?:经过|走)?几条边|最少边数|最少跳数|fewest hops/i.test(s)?'dijkstra':'bfs'
+  if(/能不能到|能走吗|能否到达|能否到|能走到|能到达|是否可达|可达吗|可以到达|能从.+到/.test(s)&&!shortest.test(s)&&!timedGoal.test(s))return 'bfs'
+  if(shortest.test(s)||timedGoal.test(s))return weighted&&!/最少(?:几站|站数|经过几站|走几站|坐几站|走几段|经过几段|几段)|最少(?:经过|走)?几条边|最少边数|最少跳数|fewest hops/i.test(s)?'dijkstra':'bfs'
   if(/图的遍历|遍历(?:这个|一下|全图|图)|graph traversal/i.test(s))return 'bfs'
   return undefined
 }
@@ -74,16 +79,17 @@ const rx=(s:string)=>new RegExp(s,'iu')
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
 const unquote=(s:string|undefined)=>s?.replace(/^"|"$/g,'')
 export function endpoints(text:string,names:string[]){
-  const han=names.filter(x=>/^[\p{Script=Han}]+$/u.test(x)).sort((a,b)=>b.length-a.length)
+  const han=names.filter(x=>/[\p{Script=Han}]|\s/u.test(x)).sort((a,b)=>b.length-a.length)
   const vertex=han.length?'('+han.map(escape).join('|')+'|'+simple.slice(1):simple
   const from=String.raw`(?:起点|起始点|源点|出发点|起始顶点|开始点|初始结点)\s*(?:设(?:置)?|调|换|改|变|选)?\s*(?:为|成|到|是|用|在|取|选|从|改为|设为|选择|[:=])?\s*`
   const a=text.match(rx(from+vertex))??text.match(rx(String.raw`(?:从|以|起于|由|从顶点|从节点|从结点|\bfrom\s+|\bstart(?:ing)?(?!\s+(?:BFS|DFS|Dijkstra)\b)(?:\s+(?:at|from|with|vertex|node))?\s*[:=]?\s*|\bsource\s*[=:]?\s*|\b(?:bfs|dfs)\s*\(\s*)`+'\\s*'+vertex+'(?![-→↔])'))
-    ??text.match(rx(vertex+String.raw`\s*(?:作为起点|为起点|为源点|作起点|开始遍历|出发|起步)`))
+    ??text.match(rx(vertex+String.raw`\s*(?:改成起点|改为起点|作为起点|为起点|为源点|作起点|开始遍历|出发|起步)`))
   const target=text.match(rx(String.raw`(?:终点|目标点|目标顶点|目的地|目的点|终止点|目标结点|target|destination)\s*(?:设|换|改|变|选)?\s*(?:为|成|到|是|选|[:=])?\s*`+vertex))
+    ??text.match(rx(vertex+String.raw`\s*(?:作为终点|改成终点|改为终点|为终点|作终点|作目的地|为目标点)`))
   const routeText=cleanText(text).replace(/(?:[顶结节]点|编号)\s*[\w]+\s*(?:到|至)\s*[\w]+/g,'')
     .replace(/(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])\s*到\s*(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])(?=\s*(?:的)?(?:边|权|花费|代价|成本|长度))/g,'')
-  const path=dijkstra.test(text)||wantsBfs.test(text)||wantsDfs.test(text)||shortest.test(text)||/可达|能否到|能走到|到达|\bpath\b|\breach(?:able)?\b/i.test(text)
-    ?routeText.match(rx(vertex+String.raw`\s*(?:到达|到|能否到|能走到|至|\bto\b)\s*`+vertex)):undefined
+  const path=dijkstra.test(text)||wantsBfs.test(text)||wantsDfs.test(text)||shortest.test(text)||timedGoal.test(text)||/能不能到|能走吗|可达|能否到|能走到|到达|\bpath\b|\breach(?:able)?\b/i.test(text)
+    ?routeText.match(rx(vertex+String.raw`\s*(?:到达|到|能否到达|能否到|能不能到|能走到|能到达|能到|可以到|至|\bto\b)\s*`+vertex)):undefined
   return {start:unquote(a?.[1]??path?.[1]),to:unquote(target?.[1]??path?.[2])}
 }
 
@@ -101,6 +107,8 @@ export interface ParsedGraph {
   names:string[]
   declared:string[]
   directed:Direction
+  /** Route questions are read separately from the declared stops and times. */
+  query?:string|undefined
   error?:string|undefined
 }
 
@@ -161,6 +169,8 @@ export function parseQuestion(raw:string,previous?:Network):ParsedGraph{
   if(matrix)return matrix
   const list=adjacencyRows(text,declared,dir)
   if(list)return list
+  const spoken=previous?undefined:readRoutes(raw)
+  if(spoken)return spoken
   const links=readLinks(text,{known:previous?.vertices.map(v=>v.name)??declared,directed:dir,edit:!!previous})
   const all=links.flatMap(l=>[l.a,l.b])
   const names=[...new Set(/(?:[Vv]\s*=|顶点|节点|结点|vertices|nodes)\s*(?:集|顺序|集合)?\s*(?:为|是|有|包括|[:={]|\s+[a-zA-Z](?=[,、]))/i.test(text)

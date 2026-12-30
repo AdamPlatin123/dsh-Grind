@@ -4,6 +4,8 @@ import { cleanText, type Link } from './graph-read.js'
 import { direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from './graph-ask.js'
 import { explainTrace, fail, unitNames, vertex } from './graph-lesson.js'
 
+import { journey, protectedSpeech } from './graph-journey.js'
+import { badRouteEnds, routeCostIssue, routeQuery } from './graph-routes.js'
 import { propertyOf } from './graph-property.js'
 type Op='add'|'drop'|'reverse'|'weight'|'change'|'look'
 const add=/增加|添加|补上|加(?:一条|一条新|入|上|一个|个|边|顶点|节点|连)?|补一条|新增|多一条|再连|添|新建|add\b|insert\b|create\b|include\b/i
@@ -90,11 +92,15 @@ function namedRoute(line:string,graph:Network) {
   }).join('')
 }
 
-export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];label:string}|string|undefined{
+export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];label:string;inspect?:boolean}|string|undefined{
   const zh=q.zh
   // Keep edit verbs attached to their operands. A relationship "between X and Y"
   // is an instruction to edit a pair here, not a declaration of two new vertices.
-  const before=network(previous)
+  const before=network(substitute(previous))
+  if(protectedSpeech(q.text))return
+  const direct=journey(q.text,before,previous.focus??[],zh)
+  if(typeof direct==='string')return direct
+  if(direct&&!direct.actions.length&&!direct.query)return
   const natural=namedRoute(q.text,before)
     .replace(/([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:和|与|跟|同)\s*([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:之间)?\s*(?:的|那条|这条|的一条|的那条)?\s*(?:边|连线|连接|连边|相连|连起来|连上|加一条边)/gu,
       (s,a,b,i,raw)=>(/(?:连起来|连上|加一条边|连接|相连)/.test(s)&&!drop.test(raw.slice(0,i))?'加边 ':'')+a+'-'+b)
@@ -117,10 +123,17 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   const focus:string[]=[]
   const changes:string[]=[]
   const why=(cn:string,en:string)=>zh?cn:en
+  const setWeight=(part:Part,value:number)=>{
+    if(typeof part.weight==='string'&&part.weight.startsWith('$')){
+      const key=part.weight.slice(1),binding=next.vars?.find(v=>v.name===key)
+      if(!binding||value<binding.min||value>binding.max)return why('新数值超过原来的共享变量范围。','The new weight is outside the bound variable range.')
+      if(value!==binding.value)next.vars=next.vars!.map(v=>v===binding?{...v,value}:v)
+    }else part.weight=value
+  }
   const prices=unitNames(text)
   if(prices.size>1||prices.size&&before.unit&&![...prices].includes(before.unit))return why('新旧边权单位不同，请先换成原单位。','Convert the new weight to the original unit first.')
-  const dir=direction(text)
-  const links=parsed.links
+  const dir=direct?undefined:direction(text)
+  const links=direct?direct.actions.map(a=>a.link):parsed.links
   if(parsed.error)return parsed.error
   const opAt=(j:number)=>{
     const l=links[j]!
@@ -133,22 +146,25 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   let last:Op='look'
   for(let j=0;j<links.length;j++){
     const link=links[j]!
-    let mode=opAt(j)
+    const command=direct?.actions[j]
+    let mode:Op=command?(command.kind==='direction'||command.kind==='replace'?'change':command.kind):opAt(j)
     if(mode==='look'&&j>0&&/^(?:add|drop)$/.test(last)&&!change.test(text.slice(links[j-1]!.at,link.at)))mode=last
     last=mode
-    const g=network(next)
+    const g=network(substitute(next))
     let matches=matching(g,link)
     if(mode==='drop'&&link.weight!==undefined)matches=matches.filter(e=>e.weight===link.weight)
-    const pair=link.a+(link.directed||before.directed?' → ':' — ')+link.b
+    const pair=link.a+((matches[0]?.directed??link.directed??before.directed)?' → ':' — ')+link.b
     if(mode==='add'){
       if(matches.length&&!/平行|再加一条|重边|parallel|another/i.test(text))return why('已有 '+pair+'，新增平行边需要明确说明。',pair+' already exists. Specify a parallel edge explicitly.')
-      if(before.weighted&&link.weight===undefined)return why('请给出 '+pair+' 的权重。','Give the weight of '+pair+'.')
+      const fromEdge=command?.copy?previous.parts.find(p=>p.id===command.copy):undefined
+      const weight=fromEdge?.weight??link.weight
+      if(before.weighted&&weight===undefined)return why('请给出 '+pair+' 的权重。','Give the weight of '+pair+'.')
       const id=uniqueId(ids,'e')
       const p:Part={kind:'edge',id,from:present(link.a),to:present(link.b)}
-      if(link.weight!==undefined)p.weight=link.weight
+      if(weight!==undefined)p.weight=weight
       if(link.directed!==undefined&&link.directed!==before.directed)p.directed=link.directed
       parts.push(p);focus.push(id)
-      changes.push(why('接上 ','Add ')+pair+(link.weight!==undefined?' ('+link.weight+(before.unit||[...prices][0]||'')+')':''))
+      changes.push(why('接上 ','Add ')+pair+(weight!==undefined?' ('+(before.edges.find(v=>v.id===command?.copy)?.weight??weight)+(before.unit||[...prices][0]||'')+')':''))
       continue
     }
     if(matches.length!==1)return matches.length?why(pair+' 有多条边，请指出是哪一条。','Identify which parallel edge '+pair+' to change.'):
@@ -161,13 +177,23 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
       continue
     }
     focus.push(e.id)
-    if(replacement&&j===0){
-      const dest=links[1]!
+    if(command?.dest||!direct&&replacement&&j===0){
+      const dest=command?.dest??links[1]!
       p.from=present(dest.a);p.to=present(dest.b)
       if(dest.directed!==undefined)p.directed=dest.directed
-      if(dest.weight!==undefined)p.weight=dest.weight
+      if(dest.weight!==undefined){
+        const problem=setWeight(p,dest.weight)
+        if(problem)return problem
+      }
       changes.push(why('把 ','Rewire ')+pair+why(' 改接为 ',' to ')+dest.a+(p.directed??before.directed?' → ':' — ')+dest.b)
       break
+    }
+    if(command?.kind==='direction'){
+      p.from=look(link.a)!.id;p.to=look(link.b)!.id
+      p.directed=link.directed
+      changes.push(pair+(link.directed?why(' 改为单向',' becomes one-way'):why(' 改为双向',' works both ways')))
+      if(link.weight===undefined)continue
+      mode='weight'
     }
     if(mode==='reverse'){
       if(!e.directed)return why('无向边本来就能双向通过。','An undirected edge already works both ways.')
@@ -177,20 +203,19 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
       const after=text.slice(link.at,links[j+1]?.at)
       const lastNumber=after.match(price)?.at(-1)
       const explicit=/改(?:成|为)|调到|换成|变成|\bto\b/i.test(after)
-      const value=explicit&&lastNumber!==undefined?Number(lastNumber):link.weight
+      const value=!direct&&explicit&&lastNumber!==undefined?Number(lastNumber):link.weight
       if(value===undefined||!Number.isFinite(value))return why('需要新的边权数值。','Give the new numeric weight.')
-      if(typeof p.weight==='string'&&p.weight.startsWith('$')){
-        const key=p.weight.slice(1),binding=next.vars?.find(v=>v.name===key)
-        if(!binding||value<binding.min||value>binding.max)return why('新数值超过原来的共享变量范围。','The new weight is outside the bound variable range.')
-        next.vars=next.vars!.map(v=>v===binding?{...v,value}:v)
-      }else p.weight=value
+      const problem=setWeight(p,value)
+      if(problem)return problem
       changes.push(why('把 ','Set ')+pair+why(' 的权重改成 ',' to ')+value+(before.unit||[...prices][0]||''))
     }else if(mode==='change'&&dir!==undefined){
       p.directed=dir
       changes.push(pair+(dir?why(' 改为单向',' becomes directed'):why(' 改为双向',' becomes undirected')))
     }else if(link.weight!==undefined&&e.weight!==link.weight)return why('这条边原来的权重不同，请确认是否要修改。','This differs from the current weight. Confirm a weight change.')
+    else if(mode==='look'&&direct)changes.push(pair+(e.weighted?' · '+e.weight+before.unit:''))
     else if(mode==='change')return why('请说明要改哪一个端点或权重。','Specify the new endpoint or weight.')
   }
+  if(direct?.actions.length&&direct.actions.every(a=>a.kind==='look'))return {next:previous,focus,label:changes.join(zh?'，':', '),inspect:true}
   const node=text.match(explicitNode)
   if(!links.length&&node){
     const n=(node[1]??node[2])!
@@ -207,7 +232,7 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
       focus.push(present(n));changes.push(why('加入顶点 ','Add vertex ')+n)
     }else if(old)focus.push(old.id)
   }
-  if(!links.length&&!node&&(add.test(text)||drop.test(text)||reverse.test(text))&&(/(?:增加?|加|去掉|删[掉除去]?|移除|断开|添加|补)(?:一条)?(?:有向|无向)?边/.test(text)||!/遍历|算法|起点|矩阵|邻接表/.test(text)))
+  if(!direct&&!links.length&&!node&&(add.test(text)||drop.test(text)||reverse.test(text))&&(/(?:增加?|加|去掉|删[掉除去]?|移除|断开|添加|补)(?:一条)?(?:有向|无向)?边/.test(text)||!/遍历|算法|起点|矩阵|邻接表/.test(text)))
     return why('请指出要改的点或边的两个端点。','Give a vertex or both endpoints for the edit.')
   let walk=parts.find(p=>p.kind==='walk')
   if(!walk){
@@ -215,8 +240,12 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
     parts.push(walk)
   }
   const names=parts.filter(isVertex).map(nameOf)
-  const routeText=links.length?text.replace(/(?:从|\bfrom\s+)\s*[\p{L}\d_]{1,32}\s*(?:到|[→↔-]|\bto\b)\s*[\p{L}\d_]{1,32}(?!\s*的?最短)/giu,''):text
-  const taskInfo=task(routeText,names,before.weighted,before)
+  const routeText=direct?.query??(links.length?text.replace(/(?:从|\bfrom\s+)\s*[\p{L}\d_]{1,32}\s*(?:到|[→↔-]|\bto\b)\s*[\p{L}\d_]{1,32}(?!\s*的?最短)/giu,''):routeQuery(text))
+  if(badRouteEnds(routeText,names,true))return why('请沿用图上的完整站名。','Use the exact stop names shown on this network.')
+  const weighted=parts.some(p=>p.kind==='edge'&&p.weight!==undefined)
+  const metric=routeCostIssue(routeText,weighted,before.unit||[...prices][0],zh)
+  if(metric)return metric
+  const taskInfo=task(routeText,names,weighted,before)
   const {view,order,start,to}=taskInfo
   const property=propertyOf(text)
   const algorithm=property&&!/BFS|DFS|Dijkstra|遍历/i.test(text)?'none':taskInfo.algorithm
@@ -235,6 +264,7 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   }
   walk.algorithm=algorithm;walk.order=order;walk.view=view
   const requested=endpoints(routeText,names)
+  if(requested.to&&requested.to!==before.vertices[before.target]?.name)changes.push(why('终点换到 '+requested.to,'End at '+requested.to))
   if(requested.start)changes.push(why('从 '+requested.start+' 出发','Start at '+requested.start))
   if(algorithm!==before.algorithm&&algorithm!=='none')changes.push(why('改用 ','Use ')+algorithm.toUpperCase())
   if(!changes.length&&!focus.length&&order===before.order&&view===before.view&&!/BFS|DFS|dijkstra|遍历|访问|[广宽深]搜|邻接|矩阵|先后|顺序|出度|入度|起点|边数|路径|最短|reachable|neighbor|adjacency|path/i.test(text))return
@@ -251,8 +281,9 @@ export function changePlan(q:Inquiry,previous:Chalk):Proposal|undefined{
   if(!result)return
   const {next,focus,label}=result
   const action=updates(previous,next,focus,/比较|对比|区别|compare/i.test(q.text))
+  if(result.inspect)action.at=previous.at
   const draft:Draft={say:label+(q.zh?'。':'.'),do:action}
   const steps=[draft]
-  explainTrace(substitute(next),q.zh,steps,wantsBfs.test(q.text)&&wantsDfs.test(q.text))
+  if(!result.inspect)explainTrace(substitute(next),q.zh,steps,wantsBfs.test(q.text)&&wantsDfs.test(q.text))
   return {steps}
 }

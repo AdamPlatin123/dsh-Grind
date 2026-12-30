@@ -21,6 +21,17 @@ export const traversalPath=(frame:Frame,to:number):Arc[]=>{
   return path
 }
 
+/** Highlight a route only when it has actually been discovered. A relaxed
+ * estimate may still shrink before the goal comes out of the priority queue. */
+export function visibleRoute(g:Network,f:Frame){
+  const to=g.target
+  if(to<0||g.algorithm==='none')return
+  const final=f.order.includes(to)
+  if(!final&&!(g.algorithm==='dijkstra'&&f.parent[to]))return
+  const arcs=traversalPath(f,to)
+  return {arcs,final,total:f.distance[to]!}
+}
+
 export function pathText(g:Network,f:Frame,zh:boolean):string {
   if(g.target<0||!f.order.includes(g.target))return ''
   const text=names(g,[g.start,...traversalPath(f,g.target).map(a=>a.to)])
@@ -151,6 +162,8 @@ export function study(scene:Chalk,zh:boolean):Study {
   if(now.order.length)facts.push(g.algorithm.toUpperCase()+(zh?' 顺序 ':' order ')+names(g,now.order,zh?'、':', '))
   if(now.front.length)facts.push((g.algorithm==='dfs'?(zh?'栈 ':'Stack '):g.algorithm==='bfs'?(zh?'队列 ':'Queue '):(zh?'候选 ':'Candidates '))+names(g,now.front,', '))
   if(targetPath)facts.push(targetPath)
+  const path=visibleRoute(g,now)
+  if(path&&!path.final)facts.push((zh?'暂定路线 ':'Tentative route ')+names(g,[g.start,...path.arcs.map(a=>a.to)])+' · '+path.total+(g.unit?' '+g.unit:''))
   if(g.algorithm==='dijkstra'||g.algorithm==='bfs'){
     const prefix=g.algorithm==='bfs'?(zh?'最少边数 ':'Hops '):(zh?'已确定的距离 ':'Settled distances ')
     if(now.order.length)facts.push(prefix+now.order.map(v=>g.vertices[v]!.name+' '+now.distance[v]).join(', '))

@@ -45,6 +45,8 @@ const css=`
 .dt2-gph .dt2-gph-matrix td[data-linked=true]{color:var(--chalk-ink);font-weight:550}
 .dt2-gph .dt2-gph-matrix td[data-lit=true]{color:var(--chalk-blue);border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--chalk-blue)}
 .dt2-gph .dt2-gph-matrix td[data-row=true]{color:var(--chalk-blue);background:color-mix(in srgb,var(--chalk-blue) 10%,transparent)}
+.dt2-gph table [data-route=settled]{color:var(--chalk-green);background:color-mix(in srgb,var(--chalk-green) 12%,transparent);font-weight:680;border-radius:5px;box-shadow:inset 0 -2px var(--chalk-green)}
+.dt2-gph table [data-route=tentative]{color:var(--chalk-blue);border-bottom:2px dashed var(--chalk-blue)}
 .dt2-gph .dt2-gph-list th{width:19%;padding:0 5px 0 0;border-right:1px solid var(--chalk-line)}
 .dt2-gph .dt2-gph-list td{text-align:left;white-space:normal;padding:2px 0 2px 5px}
 .dt2-gph .dt2-gph-list td button{display:inline-flex;min-width:36px;align-items:baseline;gap:5px;justify-content:center}
@@ -56,6 +58,15 @@ const css=`
 .dt2-gph-values button{min-width:25px;min-height:26px;padding:3px 6px;background:color-mix(in srgb,var(--chalk-line) 38%,transparent);overflow-wrap:anywhere}
 .dt2-gph-values small{margin-left:5px}
 .dt2-gph-empty{padding:0 8px;color:var(--chalk-sub)}
+.dt2-gph-itinerary{display:flex;align-items:center;flex-wrap:wrap;gap:3px;color:var(--chalk-blue);line-height:1.4;overflow-wrap:anywhere}
+.dt2-gph-itinerary[data-final=true]{color:var(--chalk-green)}
+.dt2-gph-itinerary>span{font-size:13px;color:var(--chalk-sub);margin-right:5px}
+.dt2-gph-itinerary strong,.dt2-gph-itinerary b{font-weight:600}
+.dt2-gph-itinerary b{margin-left:6px}
+.dt2-gph-itinerary button{display:flex;align-items:center;gap:5px;padding:1px 2px;max-width:100%;font-weight:600;overflow-wrap:anywhere;min-height:34px}
+.dt2-gph-itinerary button>span{min-width:24px;position:relative;font-size:12px;align-self:center;padding:0 6px 1px 3px;margin-top:-7px;border-bottom:1.5px dashed currentColor;line-height:1.2;flex:none}
+.dt2-gph-itinerary[data-final=true] button>span{border-bottom-style:solid}
+.dt2-gph-itinerary button>span::after{content:'';position:absolute;right:0;bottom:-3px;height:4px;width:4px;transform:rotate(45deg);border-top:1.5px solid;border-right:1.5px solid}
 .dt2-gph-path{overflow-wrap:anywhere;color:var(--chalk-green);font-weight:560}
 .dt2-gph-edit{border-top:1px solid var(--chalk-line);margin-top:10px;padding-top:9px;display:grid;gap:7px;font-size:13px}
 .dt2-gph-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -106,6 +117,7 @@ export function View(props:ChalkViewProps) {
     <div className="dt2-gph-key">
       <b>{graphLabel(g,zh)}</b>
       {g.algorithm!=='none'&&<><strong>{methodName(g.algorithm)}</strong><span>{tie}</span></>}
+      {g.edges.some(e=>e.directed)&&g.edges.some(e=>!e.directed)&&<span>{zh?'箭头单向，无箭头可往返。':'Arrows are one-way. Plain lines work both ways.'}</span>}
       {g.weighted&&g.unit&&<span>{zh?'边权单位':'Edge units'} · {g.unit}</span>}
       {g.weighted&&g.edges.some(e=>!e.weighted)&&<span>{zh?'未标权重的边按 1 计。':'Unmarked edges count as 1.'}</span>}
     </div>

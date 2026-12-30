@@ -5,6 +5,8 @@ import { counts, direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs, 
 import { propertyOf } from './graph-property.js'
 import { demonstrate } from './graph-demonstrate.js'
 import { seatsOf } from './graph-place.js'
+import { asksOnly, badRouteEnds, routeCostIssue } from './graph-routes.js'
+import { routeUnit } from './graph-stops.js'
 import { cleanText } from './graph-read.js'
 
 export const fail=(why:string):Proposal=>({steps:[],why})
@@ -14,7 +16,7 @@ export function vertex(name:string,ids:Set<string>):Part {
   return id===name?{id,kind:'vertex'}:{id,kind:'vertex',label:name}
 }
 
-export const unitNames=(s:string)=>new Set(Array.from(s.matchAll(/\d\s*(公里|千米|米|分钟|小时|毫秒|秒|元|km\b|ms\b|min\b|s\b|m\b)/gi),m=>m[1]!))
+export const unitNames=(s:string)=>new Set(Array.from(s.matchAll(new RegExp('(?:\\d|单位(?:是|为|[:=])?|用时[（(]|时间[（(])\\s*('+routeUnit+')','gi')),m=>m[1]!))
 const weightedTopic=/权重|边权|带权|有权图|代价|weighted|weight|cost|Dijkstra|迪杰斯特拉/i
 const hardSubject=/最小生成树|欧拉(?:回路|路径)|哈密顿|邻接多重表|关键路径|spanning tree|Hamiltonian|eulerian/i
 const exampleRequest=/举.{0,4}例|给我一(?:个|张)|自拟|自己编|任举|自己构造|例子|example|make up|illustrate/i
@@ -109,13 +111,30 @@ export function explainTrace(scene:Chalk,zh:boolean,steps:Draft[],dual=false):vo
   if(first>=0&&steps.length<4){
     const f=trace[first]!,id=g.vertices[f.active]!.id
     const why=g.algorithm==='dfs'?(zh?'先向深处走。':'Go deeper first.'):g.algorithm==='bfs'?(zh?'先把同一层的点排进队列。':'Queue this layer first.'):(zh?'取暂定距离最小的点。':'Take the smallest tentative distance.')
-    steps.push({say:f.caption+' '+why,do:{type:'revise',target,at:first,focus:[id]}})
+    const runner=f.front[0],here=g.vertices[f.active]!.name
+    const firstChoice=g.algorithm==='dijkstra'&&runner!==undefined?
+      zh?(here+' 暂记 '+f.distance[f.active]+g.unit+'，'+g.vertices[runner]!.name+' 暂记 '+f.distance[runner]+g.unit+'。'+
+        (f.distance[runner]===f.distance[f.active]?'一样近，按发现顺序先确定 ':'先确定较近的 ')+here+'。'):
+        ('Compare '+here+' ('+f.distance[f.active]+') with '+g.vertices[runner]!.name+' ('+f.distance[runner]+'). '+
+        (f.distance[runner]===f.distance[f.active]?'Break the tie by discovery order. ':'')+'Settle '+here+' first.'):
+      g.algorithm==='dijkstra'?f.caption:f.caption+' '+why
+    steps.push({say:firstChoice,do:{type:'revise',target,at:first,focus:[id]}})
+  }
+  if(g.algorithm==='dijkstra'&&g.target>=0&&steps.length<4){
+    const k=trace.findLastIndex(f=>f.event==='relax'&&f.arc?.to===g.target)
+    if(k>first&&k>0){
+      const f=trace[k]!,a=f.arc!,old=trace[k-1]!.distance[g.target]!
+      const via=g.vertices[a.from]!.name
+      const prior=old==='∞'?'':zh?'原来暂记 '+old+g.unit+'。':'Previously '+old+' '+g.unit+'. '
+      const say=prior+(zh?'现在经 '+via+' 走，':'Via '+via+', ')+f.caption
+      steps.push({say,do:{type:'revise',target,at:k,focus:[a.edge.id]}})
+    }
   }
   const path=pathText(g,last,zh)
   const seq=names(g,last.order.slice(0,12),zh?'、':', ')+(last.order.length>12?' …':'')
   const whole=zh?title+' 从 '+origin+' 开始，'+(g.algorithm==='dijkstra'?'定点':'访问')+'顺序为 '+seq+'。':
     title+' from '+origin+(g.algorithm==='dijkstra'?' settles ':' visits ')+seq+'.'
-  const note=g.algorithm==='bfs'&&g.weighted?(zh?'BFS 看边数，没把权重相加。':'BFS counts hops, not the sum of weights.'):last.caption
+  const note=g.algorithm==='dijkstra'&&path?(zh?'各段代价非负，终点的距离从队首取出时就定下来了。':'With nonnegative costs the goal distance is final when popped from the queue.'):g.algorithm==='bfs'&&g.weighted?(zh?'BFS 看边数，没把权重相加。':'BFS counts hops, not the sum of weights.'):last.caption
   steps.push({say:path?path+(zh?'。':'. ')+(g.algorithm==='dfs'?(zh?'这是沿 DFS 树找到的路径，未必最短。':'This DFS tree path need not be shortest.'):note):whole+' '+note,
     do:{type:'revise',target,at:trace.length-1,focus:[]}})
   if(dual&&steps.length<5&&g.walk){
@@ -152,7 +171,7 @@ function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
     const canGuess=(scene.example&&g.algorithm==='dijkstra'||/先猜|先试|predict|guess/i.test(text))&&new Set(g.rows[n]!.map(a=>a.to).filter(j=>j!==n)).size>1
     const guess=g.algorithm==='dijkstra'?(zh?'起点之后，哪个点的距离先确定？':'Which vertex is settled after the start?'):
       (zh?'起点之后，第 2 个访问哪个点？':'Which vertex is visited second?')
-    steps.push({say:title+methodName(g.algorithm)+' · '+note,
+    steps.push({say:title+methodName(g.algorithm)+(zh?' ':' · ')+note,
       do:{...scene,at:0,focus:[here.id],...(canGuess?{guess}:{})}})
     explainTrace(scene,zh,steps,wantsBfs.test(text)&&wantsDfs.test(text))
     return {steps}
@@ -214,11 +233,12 @@ export function fresh(q:Inquiry):Proposal|undefined{
   const {zh}=q
   const say=(cn:string,en:string)=>fail(zh?cn:en)
   let text=cleanText(q.text)
-  let input=parseQuestion(text)
-  if(!input.links.length&&!input.error&&!input.names.length&&q.context&&q.text!==q.context){
+  let input=parseQuestion(q.text)
+  if(!input.links.length&&(!input.error||input.query!==undefined&&asksOnly(q.text))&&!input.names.length&&q.context&&q.text!==q.context){
     const context=parseQuestion(q.context)
-    if(context.links.length||context.names.length||context.error){
-      input=context;text=cleanText(q.context)+'。'+text
+    if(context.links.length||context.names.length||context.error&&!input.error){
+      input=context.query===undefined?context:{...context,query:context.query+'。'+text}
+      text=cleanText(q.context)+'。'+text
     }
   }
   if(input.error)return fail(input.error)
@@ -254,10 +274,14 @@ export function fresh(q:Inquiry):Proposal|undefined{
   const weighted=links.some(l=>l.weight!==undefined)
   if(weighted&&links.some(l=>l.weight===undefined)||links.length&&!weighted&&/(?:带权|权重|权值|边权|花费|weighted graph|has weight)/i.test(text))
     return say('有些边的权重没有给全，不能把空缺当成 1。','Missing weights cannot silently become 1.')
-  const opt=makeWalk(uniqueId(ids,'walk'),text,names,byName,weighted,dir,[...unit][0])
+  const query=input.query??text
+  if(input.query!==undefined&&badRouteEnds(query,names))return say('请用线路上标出的站名说明起点和终点。','Use the exact stop names for the start and goal.')
+  const metric=routeCostIssue(query,weighted,[...unit][0],zh)
+  if(metric)return fail(metric)
+  const opt=makeWalk(uniqueId(ids,'walk'),query,names,byName,weighted,dir,[...unit][0])
   if(!opt)return say('给出的起点或终点不在顶点清单里。','The start or destination is absent from this graph.')
   const scene:Chalk={type:'chalk',domain:'graph',id:q.id,parts:[...vertices,...edges,opt],...(!supplied?{example:true}:{})}
   const errors=checkGraph(scene)
   if(errors.length)return fail(errors.join(' '))
-  return introduce(scene,text,zh)
+  return introduce(scene,query,zh)
 }
