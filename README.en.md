@@ -188,7 +188,7 @@ People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past p
 
 - Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
-- Reading handwriting hasn't been tried with real handwriting. Formulas and small print are the likeliest to go wrong, so check the text before you send it. Homework hasn't been read by the real DeepSeek either.
+- Reading handwriting has been tried on 22 public samples of real handwriting, with DeepSeek-V4.1-Flash following the plugin's rules. Most steps were copied correctly. Fractions, subscripts, crossed-out numbers and crowded side work go wrong, and once it corrected a subscript the writer had got wrong, so compare the text with your writing before you send it. The whole path inside the plugin, and writing that is mostly Chinese, haven't been tried. Homework hasn't been read by the real DeepSeek either.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
 - Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.

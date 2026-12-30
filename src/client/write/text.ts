@@ -9,7 +9,7 @@ const zh = {
   read: '认成文字', by: (name: string) => `请 ${name} 看图认，用的是你自己的额度。认好先放进框里，你看过再发。`,
   others: (name: string | undefined) => (name === undefined ? '现在没有能用的模型，先到 DSH 里登录或者选一个。' : `你平时用的 ${name} 看不了图。这一次可以请别的来认：`),
   ask: (name: string) => `请 ${name} 认`, mac: '用这台 Mac 自带的认', macHint: '不花额度，公式更容易认错。', checking: '看看能请哪个模型认…', again: '再看看',
-  reading: '正在认…', stop: '不认了', done: '放进框里了。对着看一遍，认错的直接改；公式和小字最容易错。', more: '认过的变淡了，接着写，只认新写的。',
+  reading: '正在认…', stop: '不认了', done: '放进框里了。对着自己写的看一遍，不一样的直接改。分数、下标和划掉的数最容易认错，你写错的地方也可能被它悄悄改对。', more: '认过的变淡了，接着写，只认新写的。',
   trouble: {
     'no-key': '这个模型还不能用：没登录，或者钥匙不对。', 'no-balance': '这个模型的额度用完了。', busy: '模型那边正忙，过一会儿再点一次。', 'cannot-see': '这个模型看不了图，换一个能看图的再试。',
     faint: '没认出字来。字写大一点，或者照片拍清楚一点。', 'no-picture': '没能把写的变成图，重新写一次试试。', heic: '这台电脑打不开 HEIC 照片。在手机上存成 JPG，或者截个图再放。', 'bad-photo': '这张图打不开，换一张。', 'too-big': '这张照片太大了，换小一点的。',
@@ -23,7 +23,7 @@ const en: typeof zh = {
   read: 'Turn into text', by: (name) => `${name} reads the picture and uses your own quota. The text goes into the box first, so you can check it.`,
   others: (name) => (name === undefined ? 'There is no model to use yet. Sign in or choose one in DSH.' : `${name}, the model you use, cannot see pictures. Another one can read this time:`),
   ask: (name) => `Ask ${name}`, mac: 'Use what is built into this Mac', macHint: 'No quota needed, but more mistakes in formulas.', checking: 'Looking for a model that can read it…', again: 'Check again',
-  reading: 'Reading…', stop: 'Stop', done: 'The text is in the box. Compare it and fix what was misread; formulas and small print go wrong most often.', more: 'What was read is faded. Keep writing: only new strokes are read next time.',
+  reading: 'Reading…', stop: 'Stop', done: 'The text is in the box. Compare it with what you wrote and fix any difference. Fractions, subscripts and crossed-out numbers go wrong most often, and a mistake of yours may have been quietly corrected.', more: 'What was read is faded. Keep writing: only new strokes are read next time.',
   trouble: {
     'no-key': 'This model cannot be used yet: not signed in, or the key is wrong.', 'no-balance': 'The quota of this model is used up.', busy: 'The model is busy. Try again in a while.', 'cannot-see': 'This model cannot see pictures. Try one that can.',
     faint: 'No writing was found. Write larger, or take a sharper photo.', 'no-picture': 'The writing could not be turned into a picture. Please write it again.', heic: 'This computer cannot open HEIC photos. Save it as JPG on the phone, or use a screenshot.', 'bad-photo': 'This picture cannot be opened. Try another one.', 'too-big': 'This photo is too large. Try a smaller one.',
