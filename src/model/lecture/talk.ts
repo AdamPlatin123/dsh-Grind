@@ -5,6 +5,7 @@
  * 错误信息写给模型看，每段最多为它重写一次：再写还不行就照讲，不能为了讲究把学习者晾着。
  */
 import { affirmed, NO_RIGHT } from './ask.js'
+import { binding } from './chalk/state.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
 import { referred, usedBefore } from './visual/introduced.js'
@@ -42,7 +43,15 @@ export interface TalkInput {
 const NOT_WORDS = new Set(['type', 'id', 'model', 'key', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
 const wordsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(wordsIn)
   : typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inner]) => (NOT_WORDS.has(key) ? [] : wordsIn(inner))) : [])
-const textOf = ({ say, do: action }: Step): string => [say, ...wordsIn(action)].join('\n').replace(/\*\*/g, '')
+function boardWords(a: Step['do']): string[] {
+  if (a?.type !== 'chalk' && a?.type !== 'revise') return wordsIn(a)
+  // 现场图里还存着种类、对象引用和算法选项。只取写给学生看的字，改图也一样。
+  const parts = a.type === 'chalk' ? a.parts : [...(a.add ?? []), ...(a.set ?? [])]
+  const labels = parts.flatMap(p => [p.title, p.label, p.xLabel, p.yLabel, p.text, p.unit, p.measure, p.symbol, p.value,
+    p.kind === 'sweep' ? undefined : p.name]).filter(v => typeof v === 'string' && !binding(v))
+  return wordsIn([a.title, a.type === 'chalk' ? a.guess : undefined, a.vars, labels])
+}
+const textOf = ({ say, do: action }: Step): string => [say, ...boardWords(action)].join('\n').replace(/\*\*/g, '')
 
 /** 这段字里有没有说到这个词。英文按整个词认；单个汉字太容易撞上别的词，不认。 */
 export function mentions(text: string, word: string): boolean {
