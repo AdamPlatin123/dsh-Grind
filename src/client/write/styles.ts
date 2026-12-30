@@ -14,6 +14,9 @@ export const WRITE_STYLES = `
 .dt2-pad path[data-read] { opacity: 0.32; }
 .dt2-hand-photo { display: grid; place-items: center; min-height: 140px; max-height: min(50vh, 460px); overflow: auto; border-radius: 13px; background: var(--dt2-hover); color: var(--dt2-muted); }
 .dt2-hand-photo > img { display: block; max-width: 100%; }
+/* 手写板开着时收起现成的问话，照片也矮一点：写的和认出来的字要能一起看见，好对着改 */
+.dt2-wb-dock:has(.dt2-hand) :is(.dt2-wb-met, .dt2-wb-wonder, .dt2-wb-ways) { display: none; }
+.dt2-wb-dock :is(.dt2-hand-photo, .dt2-pad) { max-height: clamp(140px, calc(100vh - 520px), 460px); }
 .dt2-hand-foot { display: flex; flex-direction: column; gap: 6px; padding: 2px 6px 4px; font-size: 13px; line-height: 1.55; }
 .dt2-hand-foot p { margin: 0; }
 .dt2-hand-foot small { color: var(--dt2-muted); font-size: 12.5px; }

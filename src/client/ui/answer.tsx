@@ -48,7 +48,7 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
     const [from, to] = [input.current?.selectionStart ?? draft.length, input.current?.selectionEnd ?? draft.length]
     const added = lines.join('\n')
     change(`${draft.slice(0, from)}${added}${draft.slice(to)}`.slice(0, maxLength))
-    requestAnimationFrame(() => { input.current?.focus({ preventScroll: true }); input.current?.setSelectionRange(from + added.length, from + added.length) })
+    requestAnimationFrame(() => { input.current?.focus({ preventScroll: true }); input.current?.setSelectionRange(from + added.length, from + added.length); input.current?.scrollIntoView?.({ block: 'nearest' }) })
   }
   const onPaste = (event: ClipboardEvent): void => { const file = hand === false ? undefined : imageIn(event.clipboardData); if (file) { event.preventDefault(); setGiven(file); setDesk(true) } }
   const [left, setLeft] = useState(false)
