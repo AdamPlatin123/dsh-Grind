@@ -1,5 +1,6 @@
 /** A classroom graph is an ordered set of vertices and edges, not a list of paths.
  * Preserve edge identity for parallel edges, reversing an edge, and circling a cell. */
+import { properties } from './graph-property.js'
 import type { Chalk, Part } from './types.js'
 
 export type Algorithm = 'none' | 'bfs' | 'dfs' | 'dijkstra'
@@ -36,7 +37,7 @@ export function uniqueId(taken:Set<string>,stem:string) {
 const kinds:Record<string,readonly string[]>={
   vertex:['label','x','y'],
   edge:['from','to','weight','directed'],
-  walk:['start','to','algorithm','view','order','directed','unit'],
+  walk:['start','to','algorithm','view','order','directed','unit','property'],
 }
 
 /** Keep the display bounds explicit. Neither arithmetic nor the picture drops extra edges. */
@@ -73,7 +74,7 @@ export function checkGraph(scene:Chalk):string[] {
     if(kind==='walk'){
       if(p.unit!==undefined&&(typeof p.unit!=='string'||[...p.unit].length>12))errors.push(tag+'Use a short unit for every edge weight.')
       for(const [key,valid] of [
-        ['algorithm',['none','bfs','dfs','dijkstra']],['view',['graph','list','matrix','both']],['order',['input','asc','desc']],
+        ['property',properties],['algorithm',['none','bfs','dfs','dijkstra']],['view',['graph','list','matrix','both']],['order',['input','asc','desc']],
       ] as const){
         const v=p[key]
         if(v!==undefined&&!(valid as readonly unknown[]).includes(v))errors.push(tag+key+' must be one of '+valid.join(', '))

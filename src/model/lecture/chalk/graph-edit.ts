@@ -4,6 +4,7 @@ import { cleanText, type Link } from './graph-read.js'
 import { direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from './graph-ask.js'
 import { explainTrace, fail, unitNames, vertex } from './graph-lesson.js'
 
+import { propertyOf } from './graph-property.js'
 type Op='add'|'drop'|'reverse'|'weight'|'change'|'look'
 const add=/增加|添加|补上|加(?:一条|一条新|入|上|一个|个|边|顶点|节点|连)?|补一条|新增|多一条|再连|添|新建|add\b|insert\b|create\b|include\b/i
 const drop=/移除|删(?:去|除|掉)?|去掉|移走|断开|拿掉|取消|去除|remove\b|delete\b|drop\b|disconnect\b/i
@@ -215,7 +216,11 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   }
   const names=parts.filter(isVertex).map(nameOf)
   const routeText=links.length?text.replace(/(?:从|\bfrom\s+)\s*[\p{L}\d_]{1,32}\s*(?:到|[→↔-]|\bto\b)\s*[\p{L}\d_]{1,32}(?!\s*的?最短)/giu,''):text
-  const {algorithm,view,order,start,to}=task(routeText,names,before.weighted,before)
+  const taskInfo=task(routeText,names,before.weighted,before)
+  const {view,order,start,to}=taskInfo
+  const property=propertyOf(text)
+  const algorithm=property&&!/BFS|DFS|Dijkstra|遍历/i.test(text)?'none':taskInfo.algorithm
+  if(property){walk.property=property;changes.push(why('沿用这张图重新核对','Recheck the same graph'))}
   if(prices.size&&!before.unit)walk.unit=[...prices][0]!
   if(dir!==undefined&&!links.length){
     walk.directed=dir

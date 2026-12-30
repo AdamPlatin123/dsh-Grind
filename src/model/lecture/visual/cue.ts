@@ -70,7 +70,7 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
   const present=new Set(s.parts.map(p=>p.id))
   const additions=proposed.flatMap(p=>p.do.type==='revise'&&p.do.target===s.id?p.do.add??[]:[])
     .filter(p=>!present.has(p.id))
-  const more=graph&&s.example&&(view||graphGrows.test(line))
+  const more=graph&&s.example&&!walk?.property&&(view||graphGrows.test(line))
   if(more&&additions.some(p=>p.kind==='edge'))edit.add=additions.filter(p=>p.kind==='edge')
   if(walk&&view&&walk.view!==view)edit.set=[{id:walk.id,view}]
   const desired=requestedKinds.filter(([re])=>re.test(line)).flatMap(([,kinds])=>kinds)

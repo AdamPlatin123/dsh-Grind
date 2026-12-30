@@ -1,5 +1,6 @@
 /** Single-source traces. Every state records the actual edge just tested and the frontier.
  * References: MIT 6.006 Fall 2011 lectures 13, 14 and recitation 15. */
+import { finding } from './graph-property.js'
 import type { Chalk, Study } from './types.js'
 import { graphLabel, lineName, names, network, type Arc, type Network } from './graph-data.js'
 
@@ -141,7 +142,11 @@ export function study(scene:Chalk,zh:boolean):Study {
   const facts=[label,...g.edges.map(e=>lineName(g,e)+(g.weighted?' ('+e.weight+(g.unit?' '+g.unit:'')+')':''))]
   const lonely=g.vertices.filter((_,i)=>!g.edges.some(e=>e.u===i||e.v===i)).map(v=>v.name)
   if(lonely.length)facts.push((zh?'孤立点 ':'Isolated ')+lonely.join(', '))
-  if(g.algorithm==='none')return {facts,end:0}
+  if(g.algorithm==='none'){
+    const info=finding(g,zh)
+    if(info){facts.push(info.caption);if(info.badge)facts.push(info.badge.map((v,i)=>g.vertices[i]!.name+' · '+v).join(', '))}
+    return {facts,end:0,caption:info?.caption}
+  }
   const targetPath=pathText(g,now,zh)
   if(now.order.length)facts.push(g.algorithm.toUpperCase()+(zh?' 顺序 ':' order ')+names(g,now.order,zh?'、':', '))
   if(now.front.length)facts.push((g.algorithm==='dfs'?(zh?'栈 ':'Stack '):g.algorithm==='bfs'?(zh?'队列 ':'Queue '):(zh?'候选 ':'Candidates '))+names(g,now.front,', '))

@@ -3,6 +3,7 @@ import {describe,expect,it} from 'vitest'
 import {View} from '../../src/client/lecture/chalk/graph.js'
 import {cell, network, names} from '../../src/model/lecture/chalk/graph-data.js'
 import {frames, pathText} from '../../src/model/lecture/chalk/graph-run.js'
+import {finding} from '../../src/model/lecture/chalk/graph-property.js'
 import {engine, conflict} from '../../src/model/lecture/chalk/graph.js'
 import type {Chalk, Inquiry, Revise} from '../../src/model/lecture/chalk/types.js'
 
@@ -174,5 +175,43 @@ describe('现场构图与接续',()=>{
     expect(picture).not.toMatch(/序号|访问顺序|入队|出队|已定点/)
     expect(draw(false,info.end!)).toContain('访问顺序')
     expect(draw(false,2)).toBe(draw(false,2))
+  })
+})
+
+describe('改边即重算图的性质，不靠对象名或定稿布局',()=>{
+  it('4 个顶点的全部 64 张无向简单图，二分性与直接枚举分组一致。反例必须沿真实边走完奇环',()=>{
+    const q=last('无边图')
+    const vertices=q.parts.filter(p=>p.kind==='vertex')
+    expect(vertices.length).toBe(4)
+    const pairs=vertices.flatMap((a,i)=>vertices.slice(i+1).map(b=>({id:a.id+b.id,kind:'edge',from:a.id,to:b.id})))
+    for(let mask=0;mask<64;mask++){
+      const g=network({...q,parts:[...vertices,...pairs.filter((_,i)=>mask>>i&1),{id:'test',kind:'walk',property:'bipartite'}]})
+      const result=finding(g,true)!
+      const expected=Array.from({length:16},(_,c)=>c).some(c=>g.edges.every(({u,v})=>((c>>u)^(c>>v))&1))
+      expect(!result.cycle).toBe(expected)
+      if(result.cycle){
+        expect(result.cycle.at(-1)).toBe(result.cycle[0])
+        expect(result.cycle.length%2).toBe(0)
+        result.cycle.slice(1).forEach((v,i)=>expect(g.rows[result.cycle![i]!]!.some(e=>e.to===v)).toBe(true))
+      }
+    }
+  })
+  it('自环的度数、双向可达与拓扑顺序都由当前连边决定',()=>{
+    const report=(s:string)=>generate(s).map(scene=>finding(network(scene),true)!)
+    const [split,conflict]=report('二分图')
+    expect(conflict!.badge).toEqual(split!.badge)
+    expect(conflict!.cycle).toEqual([0,1,2,0])
+    const [loop,cleared]=report('自环')
+    expect(loop!.badge![0]!-cleared!.badge![0]!).toBe(2)
+    const [before,after]=report('强连通分量')
+    expect(new Set(before!.badge)).toHaveLength(2)
+    expect(new Set(after!.badge)).toHaveLength(1)
+    const [ordered,cycle]=generate('有向无环图').map(network)
+    const pos=finding(ordered!,true)!.badge!
+    expect(ordered!.edges.every(e=>pos[e.u]!<pos[e.v]!)).toBe(true)
+    expect(finding(cycle!,true)!.cycle).toBeDefined()
+    const [tree,other]=report('树和图结构有什么关系')
+    expect(tree!.caption).toContain('是树')
+    expect(other!.caption).toContain('环')
   })
 })

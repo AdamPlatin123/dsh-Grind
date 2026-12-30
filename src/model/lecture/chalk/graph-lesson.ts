@@ -2,6 +2,8 @@ import type { Chalk, Draft, Inquiry, Part, Proposal, Revise } from './types.js'
 import { checkGraph, graphLabel, lineName, methodName, names, network, uniqueId, type Network } from './graph-data.js'
 import { frames, pathText } from './graph-run.js'
 import { counts, direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs, type ParsedGraph } from './graph-ask.js'
+import { propertyOf } from './graph-property.js'
+import { demonstrate } from './graph-demonstrate.js'
 import { seatsOf } from './graph-place.js'
 import { cleanText } from './graph-read.js'
 
@@ -14,7 +16,7 @@ export function vertex(name:string,ids:Set<string>):Part {
 
 export const unitNames=(s:string)=>new Set(Array.from(s.matchAll(/\d\s*(公里|千米|米|分钟|小时|毫秒|秒|元|km\b|ms\b|min\b|s\b|m\b)/gi),m=>m[1]!))
 const weightedTopic=/权重|边权|带权|有权图|代价|weighted|weight|cost|Dijkstra|迪杰斯特拉/i
-const hardSubject=/最小生成树|拓扑排序|欧拉(?:回路|路径)|哈密顿|二分图|二部图|连通分量|邻接多重表|关键路径|有向无环|拓扑序|spanning tree|topological sort|bipartite|Hamiltonian|eulerian/i
+const hardSubject=/最小生成树|欧拉(?:回路|路径)|哈密顿|邻接多重表|关键路径|spanning tree|Hamiltonian|eulerian/i
 const exampleRequest=/举.{0,4}例|给我一(?:个|张)|自拟|自己编|任举|自己构造|例子|example|make up|illustrate/i
 const enoughInfo=/(?:[A-Za-z0-9]\s*[→←↔−-]\s*[A-Za-z0-9]|(?:权|边|起点|终点)\s*(?:为|是)?\s*[A-Z\d(]|[VE]\s*[=:]|→|权重\s*\d|\d+\s*(?:公里|分钟|km)|\b(?:from|at)\s+[A-Za-z0-9]\b)/i
 const noEdges=/孤立|无边图|没有边|边集为空|边\s*=\s*\{\s*\}|[Ee]\s*=\s*\{\s*\}|no edges|edgeless|isolated/i
@@ -22,12 +24,13 @@ const noEdges=/孤立|无边图|没有边|边集为空|边\s*=\s*\{\s*\}|[Ee]\s*
 /** Build a witness for the concept. For BFS/DFS the two branches must reconverge;
  * for costs provide a longer path that beats a direct edge. This runs only for examples. */
 function example(s:string,probe:ParsedGraph,n?:number,m?:number):ParsedGraph|undefined{
-  const directed=direction(s)??/出度|入度|指向|单向|in-degree|out-degree/i.test(s)
+  const property=propertyOf(s)
+  const directed=direction(s)??(property==='strong'||property==='dag'||/出度|入度|指向|单向|in-degree|out-degree/i.test(s))
   const showCosts=weightedTopic.test(s)
   const split=wantsBfs.test(s)||wantsDfs.test(s)||/遍历|路径|travers|path/i.test(s)
   const isolated=noEdges.test(s)||/不(?:一定|必|要求)?连通|disconnected/i.test(s)
   const names=[...probe.names]
-  const size=n??(names.length|| (split?5:4))
+  const size=n??(names.length|| (split||property==='bipartite'||property==='strong'?5:4))
   if(size<1||size>32||names.length>size||hardSubject.test(s))return
   for(let i=0;names.length<size;i++){
     const x=i<26?String.fromCharCode(65+i):'V'+(i+1)
@@ -42,15 +45,33 @@ function example(s:string,probe:ParsedGraph,n?:number,m?:number):ParsedGraph|und
     const weight=showCosts?(i===0&&j===2?8:1+(i+j)%3):undefined
     links.push({a,b,weight,directed,at:0})
   }
-  if(/完全图|complete graph/i.test(s)){
+  if(/无边图|没有边|边集为空|no edges|edgeless/i.test(s)){
+    if(m||showCosts)return
+  }else if(/完全图|complete graph/i.test(s)){
+    if(isolated)return
     for(let a=0;a<end;a++)for(let b=0;b<end;b++)add(a,b)
+  }else if(property==='tree'){
+    for(let i=1;i<end;i++)add(Math.floor((i-1)/2),i)
+  }else if(property==='components'||property==='strong'){
+    const splitAt=isolated?end:Math.ceil(end/2)
+    for(let i=1;i<end;i++){
+      if(i!==splitAt||property==='strong')add(i-1,i)
+      if(property==='strong'&&i!==splitAt)add(i,i-1)
+    }
+  }else if(property==='bipartite'){
+    for(let i=0;i<end-1;i++)add(i,i+1)
+    if(/不是二分图|非二分图|奇环|odd cycle/i.test(s))add(0,2)
+    if(m!==undefined)for(let a=0;a<end;a++)for(let b=a+1;b<end;b+=2)add(a,b)
   }else{
     add(0,1);add(0,2)
     if(showCosts)add(1,2)
     for(let i=3;i<end;i++)add(i-2,i)
     if(!showCosts&&end>=4)add(2,3)
-    if(directed&&/出度|入度|in-degree|out-degree/i.test(s))add(end-1,0)
-    if(m!==undefined)for(let a=0;a<end;a++)for(let b=0;b<end;b++)add(a,b)
+    if(/自环|self.loop/i.test(s)&&!/无自环|没有自环|不含自环|no self.loop/i.test(s)&&end>0)
+      links.push({a:names[0]!,b:names[0]!,weight:showCosts?3:undefined,directed,at:0})
+    if(/多重图|multigraph/i.test(s)&&links.length)links.push({...links[0]!})
+    if(directed&&property!=='dag'&&/出度|入度|in-degree|out-degree/i.test(s))add(end-1,0)
+    if(m!==undefined)for(let a=0;a<end;a++)for(let b=property==='dag'?a+1:0;b<end;b++)add(a,b)
   }
   if(m!==undefined&&links.length!==m)return
   return {links,names,declared:[],directed}
@@ -60,7 +81,8 @@ export function makeWalk(id:string,s:string,names:string[],ids:Map<string,string
   const run=task(s,names,weighted)
   const {algorithm,view,order,start,to}=run
   if(start!==undefined&&!ids.has(start)||to!==undefined&&!ids.has(to))return
-  return {id,kind:'walk',algorithm,order,directed:dir,view,
+  const property=propertyOf(s)
+  return {id,kind:'walk',algorithm,order,directed:dir,view,...(property?{property}:{}),
     ...(start?{start:ids.get(start)!}:{}),...(to?{to:ids.get(to)!}:{}),...(unit?{unit}:{})}
 }
 const focusOrder=(g:Network,zh:boolean)=>{
@@ -135,6 +157,8 @@ function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
     explainTrace(scene,zh,steps,wantsBfs.test(text)&&wantsDfs.test(text))
     return {steps}
   }
+  const proof=demonstrate(scene,g,text,zh)
+  if(proof)return proof
   const branch=g.rows[n]!
   const route=transfer(g,n)
   const transit=!!(scene.example&&route&&!g.weighted&&!/入度|出度|degree|孤立|树结构|完全图/i.test(text))

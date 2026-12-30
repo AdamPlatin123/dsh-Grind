@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import { finding } from '../../../model/lecture/chalk/graph-property.js'
 import { lineName, type Network } from '../../../model/lecture/chalk/graph-data.js'
 import { traversalPath, type Frame } from '../../../model/lecture/chalk/graph-run.js'
 import { arrange, badgeAt, coordinate, routes, type Pin } from './graph-layout.js'
@@ -31,6 +32,7 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
   const box=useMemo(()=>arrange(g,width,pin),[g,width,pin])
   const {seats,height}=box
   const edges=useMemo(()=>routes(g,box),[g,box])
+  const info=hidden?undefined:finding(g,zh)
   const active=hidden?-1:f.active
   const path=new Set(!hidden&&f.event==='done'&&g.target>=0?traversalPath(f,g.target).map(a=>a.edge.id):[])
   const selected=new Set(hidden?[]:focus)
@@ -104,11 +106,13 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
         const match=pair?marked.has(e.u)&&marked.has(e.v)&&e.u!==e.v&&(!e.directed||g.vertices[e.u]!.id===focus[0]):
           selected.has(e.id)||marked.has(e.u)||(!e.directed&&marked.has(e.v))
         const cursor=!hidden&&f.arc?.edge.id===e.id
-        const chosen=path.has(e.id)||match
+        const cycle=info?.cycle
+        const blocked=cycle?.some((v,j)=>j>0&&(cycle[j-1]===e.u&&v===e.v || g.walk?.property==='bipartite'&&cycle[j-1]===e.v&&v===e.u))
+        const chosen=!!blocked||path.has(e.id)||match
         const tree=!hidden&&f.parent.some(a=>a?.edge.id===e.id)
-        const color=cursor?(f.event==='skip'?hot:blue):chosen?blue:tree?green:muted
+        const color=blocked?hot:cursor?(f.event==='skip'?hot:blue):chosen?blue:tree?green:muted
         const label=lineName(g,e)+(g.weighted?(zh?'，权重 ':', weight ')+e.weight+g.unit:'')
-        const faded=!cursor&&!chosen&&(selected.size>0||path.size>0)
+        const faded=!cursor&&!chosen&&(selected.size>0||path.size>0||!!cycle)
         return <g key={e.id} data-chalk-id={e.id} role={hidden?'img':'button'} tabIndex={hidden?undefined:0} aria-label={label}
           className="dt2-gph-edge" style={{cursor:hidden?'default':'pointer'}} onClick={()=>!hidden&&select(e.id)}
           onKeyDown={event=>{if(!hidden&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();select(e.id)}}}>
@@ -134,8 +138,11 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
         const mine=i===guess,origin=start===i
         const dist='d='+f.distance[i]
         const badge=badgeAt(box,edges,i,g.algorithm==='dijkstra',origin,dist.length)
-        const title=v.name+(origin?(zh?'，起点':', start'):'')+(order?(zh?'，序号 ':', order ')+order:'')
-        const outline=current||lit||origin?blue:done?green:ink
+        const number=info?.badge?.[i]
+        const mark=number===undefined?'':(g.walk?.property==='degree'?(zh?'，度 ':', degree '):g.walk?.property==='dag'?(zh?'，次序 ':', index '):(zh?'，组 ':', group '))+number
+        const accent=info?.two&&number===2?green:blue
+        const title=v.name+mark+(origin?(zh?'，起点':', start'):'')+(order?(zh?'，序号 ':', order ')+order:'')
+        const outline=number!==undefined?accent:current||lit||origin?blue:done?green:ink
         const on=canPoint?()=>{if(ignore.current){ignore.current=false;return}choose(i)}:undefined
         return <g key={v.id} data-chalk-id={v.id} aria-label={title} className="dt2-gph-node"
           style={{cursor:edit&&!hidden?'grab':canPoint?'pointer':'default',touchAction:edit&&!hidden?'none':'manipulation'}}
@@ -147,6 +154,11 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
           {mine&&<ellipse rx={p.rx+6} ry={p.ry+6} fill="none" stroke={hot} strokeWidth={2.3} strokeDasharray="4 3"/>}
           <ellipse rx={p.rx} ry={p.ry} fill={current?blue:lit||done||pendingVisit?focusColor:paper}
             stroke={outline} strokeWidth={current?2.7:lit?2.4:1.7} strokeDasharray={pendingVisit&&!done?'4 3':undefined}/>
+          {number!==undefined&&<g transform={'translate('+badge.x+' '+badge.y+')'} pointerEvents="none">
+            {info?.two&&number===2?<rect x={-10} y={-10} width={20} height={20} rx={3} fill={accent}/>:
+              <circle r={10.6} fill={accent}/>}
+            <text y={4} fill={paper} textAnchor="middle" fontSize={number>99?10:12} fontWeight={680}>{number}</text>
+          </g>}
           {origin&&<ellipse rx={p.rx-4} ry={p.ry-4} fill="none" stroke={current?paper:blue} strokeWidth={1.05}/>}
           <text x={0} y={5.3} textAnchor="middle" fontSize={15} fontWeight={650} fill={current?paper:ink}>{v.name}</text>
           {origin&&<text x={0} y={-27} fill={blue} fontSize={12} fontWeight={600} textAnchor="middle"
