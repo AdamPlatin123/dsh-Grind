@@ -395,5 +395,11 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
   .dt2-wb-ask { padding: 18px 16px; }
   .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
+/* 小考先闭卷：不透明地盖住板书、字幕与笔记，只留下当前题卡。它防的是顺手回看，不是监考。 */
+.dt2-wb-closed { position: absolute; inset: 0; z-index: 30; display: flex; overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 4vw, 40px); background: var(--dt2-bg); }
+.dt2-wb-closed:focus { outline: none; }
+.dt2-wb-closed-card { width: min(680px, 100%); margin: auto; display: flex; flex-direction: column; gap: 12px; }
+.dt2-wb-closed-note { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.dt2-wb-closed .dt2-wb-ask { animation: dt2-arrive 420ms var(--dt2-spring) both; }
 `
 export const STYLES = UI_STYLES + BOARD_STYLES

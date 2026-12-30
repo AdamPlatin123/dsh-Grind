@@ -11,7 +11,7 @@ import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
-import { useText } from '../text.js'
+import { useLocale, useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
 import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
@@ -109,13 +109,37 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const halted = view.halted === undefined ? undefined : focusOf(groups, view.beats, view.beats.findIndex(({ key }) => key === view.halted))
   /** 眼睛该看哪：正讲的是实线，停着等回来的是虚线。书页和真题自己会涂亮，不再加。 */
   const lineOf = (at: string, kind: Item['kind']): string | undefined => (plain || talk || over || SHEETS.has(kind) ? undefined : at === halted ? 'halted' : at === now && /^(playing|paused)$/.test(view.phase) ? 'now' : undefined)
-  const { font, size } = useBoardPrefs()
+  const { font, size, closedBook } = useBoardPrefs()
+  const locale = useLocale()
   const { text, figure } = SIZE_PX[size]
   const desk = talk?.desk ?? null
   const kinds = useMemo(() => kindsIn(view.beats, reading), [view.beats, reading])
   const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(kinds) : new Set<string>()), [kinds, width])
   const over = view.phase === 'done' && !plain && !talk
   const focus = over ? 'end' : now
+  /** 开着闭卷、正等学习者答这一题：整张板收起来，只摆题目。提交或跳过以后原题卡和解释照旧回到板上。 */
+  const closedAsk = useMemo<Extract<Item, { kind: 'ask' }> | undefined>(() => {
+    if (plain || talk || !closedBook || view.phase !== 'asking') return undefined
+    const open = groups.flatMap(({ items }) => items).find((item) => item.kind === 'ask' && item.beat === view.active && item.reply === undefined)
+    return open?.kind === 'ask' ? open : undefined
+  }, [plain, talk, closedBook, view.phase, view.active, groups])
+  const held = closedAsk !== undefined
+  const gate = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return undefined
+    if (held) {
+      el.setAttribute('inert', '')
+      el.setAttribute('aria-hidden', 'true')
+      gate.current?.focus({ preventScroll: true })
+      // 题目里的第一个可操作控件接过焦点，键盘不用先绕过被隐去的白板。
+      gate.current?.querySelector<HTMLElement>('button:not(:disabled), input, textarea, select')?.focus({ preventScroll: true })
+    } else {
+      el.removeAttribute('inert')
+      el.removeAttribute('aria-hidden')
+    }
+    return () => { el.removeAttribute('inert'); el.removeAttribute('aria-hidden') }
+  }, [held])
 
   useEffect(() => {
     // 量内容区而不是外面的滚动区：滚动条出现时会吃掉几像素，只有内容区知道
@@ -380,6 +404,12 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
           {over && <div data-beat="end"><EndCard groups={groups} segments={view.beats.map(({ segment }) => segment)} onLook={lookAt} jots={jots} {...end} /></div>}
         </div></Paper>
       </div>
+      {closedAsk && <div ref={gate} className="dt2-wb-closed" role="dialog" aria-modal="true" aria-label={locale === 'zh' ? '闭卷小考' : 'Closed-book check'} tabIndex={-1} data-dt2-wb-closed="">
+        <div className="dt2-wb-closed-card">
+          <p className="dt2-wb-closed-note">{locale === 'zh' ? '凭记忆作答 · 白板暂时遮住，提交后恢复' : 'Answer from memory · the board returns after you answer'}</p>
+          <AskCard item={closedAsk} onReply={onReply} />
+        </div>
+      </div>}
       {onCircle && <Glass scroller={scroller} onStroke={stroke} />}
       {jots?.on && jots.tool !== 'hand' && !onCircle && <JotGlass scroller={scroller} sheet={sheet} jots={jots} names={copy.spots} pass={view.phase === 'guessing' ? `[data-beat="${now}"]` : undefined} />}
       {jots && <JotEdges scroller={scroller} jots={jots} onGo={onTouch} />}
