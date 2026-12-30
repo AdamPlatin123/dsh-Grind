@@ -113,3 +113,31 @@ it('换侧链时保留首个 CH₂ 的连接位置，接近等值的混合抑制
     }
   }
 })
+
+it('缓冲图讲课用近似值，圈选、自己试和对比保留细读数，微量不被抹零',()=>{
+  const Buffer=views.bufferpair,p={total:20,pka:7,ratio:1,load:5}
+  const draw=(values=p,trying=false,paired=false)=>{
+    const root=document.createElement('div')
+    root.innerHTML=renderToStaticMarkup(<svg><Buffer name="bufferpair" p={values} t={6} zh compact
+      trying={trying} paired={paired} uid="buffer"/></svg>)
+    return (key:string)=>root.querySelector('[data-spot="'+key+'"]')!
+  }
+  const course=draw(),trial=draw(p,true),pair=draw(p,false,true)
+  for(const [key,brief] of Object.entries({ha:'HA ≈ 5.00 mM',base:'A⁻ ≈ 15.00 mM',
+    output:'pH ≈ 7.48',change:'ΔpH ≈ +0.48',beta:'β ≈ 8.64 mM/pH'})){
+    expect(course(key).textContent).toBe(brief)
+    expect(course(key).getAttribute('data-name')).toBe(trial(key).textContent)
+    expect(pair(key).textContent).toBe(trial(key).textContent)
+  }
+  expect(trial('output').textContent).toBe('pH = 7.47709')
+  expect(course('point').getAttribute('data-name')).toBe('pH = 7.47709')
+  expect(trial('ha').textContent).toContain('5.00027')
+  expect(draw({...p,load:0})('output').textContent).toBe('pH = 7')
+  expect(draw({...p,load:-5})('change').textContent).toBe('ΔpH ≈ −0.48')
+  for(const load of [1e-15,-1e-15]){
+    expect(draw({...p,load})('change').textContent).toContain(load<0?'−8.69e-17':'+8.69e-17')
+  }
+  const tail=draw({...p,total:1,pka:3,load:40})
+  expect(tail('ha').textContent).toContain('2.6e-10')
+  expect(tail('beta').textContent).toContain('5.98e-10')
+})

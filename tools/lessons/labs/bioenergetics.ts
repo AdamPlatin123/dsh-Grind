@@ -48,7 +48,7 @@ export const examples: Record<string,Example> = {
     setup:['这是线粒体内膜。蓝色负号是一对电子，来自基质中的一个 NADH。先追到氧，暂不让质子回流。','Meet the inner mitochondrial membrane. Follow the two blue electrons from one matrix NADH to oxygen, before any protons return.'],
     ask:['每对电子从 NADH 到氧，向膜间隙净转移几个 H⁺？','How many H⁺ move out per electron pair from NADH to oxygen, before any return?'],
     lecture:[
-      ['看膜上方。四个、四个、两个，一共十个 H⁺ 到达膜间隙。下方水里的氢另算。','Above the membrane, four plus four plus two gives ten H⁺ in the intermembrane space. The hydrogens in the water below are separate.', 'water','out'],
+      ['沿着向上的箭头数一数膜间隙里新添的质子。回流前，四个加四个再加两个，一共十个 H⁺。下方成水的质子另算。','Follow the upward arrows and count the new protons above the membrane. Before any return, four plus four plus two makes ten H⁺. The hydrogens in water are counted separately.', 'water','out'],
       ['倒回入口。复合体 I 接到两个电子，把四个 H⁺ 从基质往外送。','Back at entry, complex I accepts the two electrons and moves four H⁺ out of the matrix.', 'entry','first'],
       ['辅酶 Q 在膜内把这对电子送往 III。图中 III 旁的四个 H⁺ 是整个 Q 循环的净贡献。','Coenzyme Q ferries this pair inside the membrane to III. The four H⁺ at III count the net effect of the Q cycle.', 'third','third'],
       ['接下来换成细胞色素 c 接力。看 Cyt c 一次只带一个蓝点，要送两次。','Now cytochrome c takes over. Watch Cyt c carry just one blue dot at a time. It takes two transfers.', 'cytc','third'],

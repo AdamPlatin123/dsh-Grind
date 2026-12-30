@@ -9,6 +9,21 @@ import {axes,coral,Cursor,Dots,Grid,Proton,violet} from './biomol-paper.js'
 
 type State=ReturnType<typeof bufferFrame>
 const colorA=teal
+type Reading=(name:string,n:number,unit?:string,kind?:'ph'|'shift'|'beta')=>{text:string;word:string}
+
+/** 讲课时只缩短标签。圈选、自己试和对比沿用原读数，接近等量或极小扰动时保留细节。 */
+function labels(waiting:boolean,brief:boolean):Reading{
+  return (name,n,unit='',kind)=>{
+    const exact=kind==='shift'?signed(n,5):fmt(n,kind==='beta'?3:5)
+    const word=name+(kind==='ph'?' = ':'  ')+(waiting?'?':exact)+unit
+    const size=Math.abs(n)
+    if(waiting||!brief||size<.01)return {text:word,word}
+    const number=size.toFixed(size<.1?3:2)
+    if(Number(number)===size)return {text:word,word}
+    const sign=n<0?'−':kind==='shift'?'+':''
+    return {text:name+' ≈ '+sign+number+unit,word}
+  }
+}
 
 /** A 代表共轭基团。两种标记的主体相同，只在结合质子和电荷上有别。 */
 function PairGlyph({x,y,acid,uid}:{x:number;y:number;acid:boolean;uid:string}){
@@ -27,12 +42,11 @@ function PairGlyph({x,y,acid,uid}:{x:number;y:number;acid:boolean;uid:string}){
   </g>
 }
 
-function Split({a,total,w,y,zh,uid,waiting}:{
-  a:State;total:number;w:number;y:number;zh:boolean;uid:string;waiting:boolean
+function Split({a,total,w,y,zh,uid,waiting,read}:{
+  a:State;total:number;w:number;y:number;zh:boolean;uid:string;waiting:boolean;read:Reading
 }){
   const x=60,width=w-2*x
   const start=x+width*a.before.ha/total,current=x+width*a.ha/total
-  const label=(v:number)=>waiting?'?':fmt(v,5)
   return <g transform={`translate(0 ${y})`}>
     <PairGlyph x={32} y={4} uid={uid} acid/>
     <PairGlyph x={w-34} y={4} uid={uid} acid={false}/>
@@ -50,8 +64,8 @@ function Split({a,total,w,y,zh,uid,waiting}:{
       <path d={`M${current} 2v21`} stroke={paper} strokeWidth={2.3}/>
       <path d={`M${current-4} 27l4-5 4 5Z`} fill={print}/>
     </g>}
-    <Txt x={w*.25} y={47} w={w*.48} size={16} c={violet} text={'HA  '+label(a.ha)+' mM'} bold id="ha"/>
-    <Txt x={w*.75} y={47} w={w*.48} size={16} c={colorA} text={'A⁻  '+label(a.base)+' mM'} bold id="base"/>
+    <Txt x={w*.25} y={47} w={w*.48} size={16} c={violet} {...read('HA',a.ha,' mM')} bold id="ha"/>
+    <Txt x={w*.75} y={47} w={w*.48} size={16} c={colorA} {...read('A⁻',a.base,' mM')} bold id="base"/>
   </g>
 }
 
@@ -71,13 +85,15 @@ function Load({q,y,w,zh}:{q:number;y:number;w:number;zh:boolean}){
   </g>
 }
 
-export function BufferPair({p,t,zh,compact,uid,counterpart}:SceneProps){
+export function BufferPair({p,t,zh,compact,uid,counterpart,trying,paired}:SceneProps){
   const mark=useMark(),waiting=waitingForMark(mark),target=bufferAt(p,p.load!)
   const a=bufferFrame(p,waiting?0:t),q=waiting?target.q:a.q
   const c=p.total!,top=niceTop(Math.LN10*Math.max(c,counterpart?.total??c)/4)
   const g=compact?axes(49,176,306,98,14,top):axes(358,93,241,148,14,top)
   const {X,Y}=g,w=compact?400:303,chartLeft=compact?5:314
-  const val=(n:number,d=3)=>waiting?'?':fmt(n,d)
+  const fine=(v:number)=>v!==0&&Math.abs(v)<.01
+  const read=labels(waiting,!trying&&!paired&&!counterpart&&!fine(a.change)&&!fine(a.ph-p.pka!)&&!fine(a.ha-a.base))
+  const ph=read('pH',a.ph,'','ph')
   const x0=X(a.start),y0=Y(a.before.beta)
   const curve=poly(224,f=>[X(f*14),Y(pairAt(c,p.pka!,f*14).beta)])
   return <>
@@ -85,10 +101,10 @@ export function BufferPair({p,t,zh,compact,uid,counterpart}:SceneProps){
     <Dots id={uid+'-dots'} color={paper} size={4}/>
     <Txt x={w*.25} y={24} text={'pH₀  '+fmt(a.start,4)} size={17} bold w={w*.46} c={print} id="start"/>
     <Txt x={w*.75} y={24} text={`C = ${fmt(c,4)} mM`} size={17} w={w*.48} c={ink} bold id="total"/>
-    <Split a={a} total={c} w={w} y={compact?66:90} zh={zh} uid={uid} waiting={waiting}/>
+    <Split a={a} total={c} w={w} y={compact?66:90} zh={zh} uid={uid} waiting={waiting} read={read}/>
     <Txt x={chartLeft+(compact?103:150)} y={compact?148:28} w={compact?199:286} size={16.5} c={blue} bold
-      text={(zh?'β':'β pair')+'  '+val(a.beta)+' mM/pH'} id="beta"/>
-    <Txt x={chartLeft+(compact?297:150)} y={compact?148:62} w={compact?174:220} text={'pH = '+val(a.ph,5)}
+      {...read(zh?'β':'β pair',a.beta,' mM/pH','beta')} id="beta"/>
+    <Txt x={chartLeft+(compact?297:150)} y={compact?148:62} w={compact?174:220} {...ph}
       size={18} c={print} bold id="output"/>
     <Grid g={g} xt={[0,2,4,6,8,10,12,14]} yt={[0,top/2,top]} yf={n=>fmt(n,2)} xWidth={26}/>
     <Txt x={g.right+24} y={g.bottom+21} text="pH" c={muted} w={27} size={15}/>
@@ -96,13 +112,13 @@ export function BufferPair({p,t,zh,compact,uid,counterpart}:SceneProps){
     <Trace points={curve} id="capacity" name={zh?'缓冲对局部容量随 pH 变化':'Pair capacity versus pH'} c={blue} width={2.9}/>
     <Dot x={x0} y={y0} c={muted} r={4.8} open id="origin" name={'pH₀ = '+fmt(a.start,5)}/>
     {!waiting&&<>
-      <Cursor g={g} input={a.ph} value={a.beta} label={'pH = '+val(a.ph,5)}/>
+      <Cursor g={g} input={a.ph} value={a.beta} label={ph.word}/>
       <Drag cx={X(a.ph)} cy={Y(a.beta)} control="load" at="end" r={18} value={x=>equivalent(p,g.unX(x))}
         label={zh?'沿曲线改变净碱当量':'Move along the curve to change base equivalents'}/>
     </>}
     <HorizontalGuess x={g.x} y={g.bottom} w={g.w} zero={g.x} unit={g.w/14} value={target.ph}/>
     <Txt x={compact?96:152} y={compact?328:183} w={compact?181:261} c={print} bold size={17}
-      text={'ΔpH  '+(waiting?'?':signed(a.change,5))} id="change"/>
+      {...read('ΔpH',a.change,'','shift')} id="change"/>
     <Txt x={compact?291:152} y={compact?328:218} w={compact?205:267} c={ochre} bold size={16.5}
       text={'q = '+signed(q,4)+' mmol/L'} id="amount"/>
     {!waiting?<Load q={q} y={compact?359:258} w={w} zh={zh}/>:

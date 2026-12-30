@@ -136,13 +136,16 @@ export function Chain({p,t,uid,zh,compact,pairHeight,focus}:SceneProps){
   const w=compact?400:640,h=pairHeight??(compact?400:320)
   const g=position(w,h),{I,III,IV,V,y,s}=g
   const donor=a.viaII?(a.t<1.5?zh?'琥珀酸':'Succinate':zh?'延胡索酸':'Fumarate'):(a.t<1.5?'NADH':'NAD⁺')
-  const ledger=[['out',zh?'向外 H⁺':'Out H⁺',a.out,warm],['back',zh?'回流 H⁺':'Back H⁺',a.back,teal],
+  const ledger=[['out',zh?'向外 H⁺':'Out H⁺',a.out,warm],['back',zh?'已回流 H⁺':'Returned H⁺',a.back,teal],
     ['angle',zh?'c₈ 转角':'c₈ angle',fmt(a.angle,1)+'°',shaft]] as const
   return <g data-energy="chain">
     <Print id={uid}/>
     <Rail x={I} y={compact?33:30} span={III-I} control="donor" values={zh?['NADH','琥珀酸']:['NADH','Succinate']} n={p.donor!} label={zh?'电子来源':'Donor'}/>
-    <Tag x={w*.548} y={26} size={15} strong>{zh?'回流':'Back'}</Tag>
-    <Rail x={w*.635} y={compact?33:30} span={w*.3} control="back" values={seq(7).map(String)} n={p.back!} label={zh?'经合酶回流':'Through synthase'}/>
+    {compact&&!zh?<g>
+      <Tag x={w*.55} y={17} size={14} strong>Planned</Tag>
+      <Tag x={w*.55} y={34} size={14} strong>return</Tag>
+    </g>:<Tag x={w*.54} y={26} size={15} strong>{zh?'计划回流':'Planned return'}</Tag>}
+    <Rail x={w*(compact?.66:.635)} y={compact?33:30} span={w*(compact?.28:.3)} control="back" values={seq(7).map(String)} n={p.back!} label={zh?'计划回流':'Planned return'}/>
     <rect x={5} y={h*.185} width={w-10} height={h*.091} rx={16} fill="#ff8a7d" opacity={.022+a.outside*.017}/>
     <Tag x={12} y={h*.171} anchor="start" strong size={compact?15:16}>{zh?'膜间隙 · [H⁺] 高':'Intermembrane space · high [H⁺]'}</Tag>
     <Tag x={w-12} y={h*.171} anchor="end" size={compact?15:16} strong color={warm}>{zh?'本批留在外侧 ':'Outside '} {wait?'?':a.outside} H⁺</Tag>
