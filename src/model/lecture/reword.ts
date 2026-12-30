@@ -66,6 +66,8 @@ function placed(tex: string, zh: boolean, about: string): string {
     .replace(/(^|[=,(，\s]|\\[a-zA-Z]+\s)\s*\\odot(?=\s*\{?[A-Z](?![a-zA-Z]))/g, (all, before: string, at: number) => (/[a-zA-Z\d)}]\s*$/.test(tex.slice(0, at + before.length).replace(/\\[a-zA-Z]+\s*$/, '')) ? all : `${before}\\circleof `))
     .replace(/(?<=[}a-zA-Z\d)]\s*)(?:\\parallel(?![a-zA-Z])|\\\|)(?=\s*[{\\]?[a-zA-Z(])/g, (all, at: number) => {
       const before = tex.slice(0, at)
+      // `g_m(r_o \\parallel R_D)` 是并联，`D(P \\| Q)` 是相对于
+      if (/[RZr](?:_\{?[^{}]*\}?)?\s*$/.test(before) && /^\s*(?:\\parallel|\\\|)\s*[RZr](?![a-zA-Z])/.test(tex.slice(at)) && !figure) return '\\shunt '
       if (count(before, /\(/g) > count(before, /\)/g)) return '\\against '
       return /(?:[RZrCLX](?:_\{?[^{}]*\}?)?|\))\s*$/.test(before) && /^\s*(?:\\parallel|\\\|)\s*(?:\(|\\?[RZrCLX])/.test(tex.slice(at)) && !figure ? '\\shunt ' : all
     })

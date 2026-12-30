@@ -106,6 +106,10 @@ it('括号前面省掉的「乘」要说出来', () => {
   expect(read(r`y = a(x-h)^2+k`)).toBe('y 等于 a，乘 x 减 h，整体的平方，加 k')
   expect(read(r`\frac{1}{2}(a+b)h`)).toBe('2 分之 1，乘 a 加 b，乘 h')
   expect(read(r`f(x-1)^2`)).toBe('f x 减 1，整体的平方')
+  expect(read(r`P(B|A)P(A)`)).toBe('P B，给定 A，乘 P A')
+  expect(read(r`\sqrt{n}\|x\|_2`)).toBe('根号 n，乘 x 的 2 范数')
+  expect(read(r`g_m(r_o \parallel R_D)`)).toBe('g m，小 r o 并联大 R D')
+  expect(read(r`D(P \| Q)`)).toBe('D，P 相对于 Q')
   expect(read(r`(3,2)+(-1,4)`)).toBe('3，2，加，负 1，4')
 })
 

@@ -30,6 +30,8 @@ export const multiplied = (before: Item | undefined, inside: readonly Item[]): b
 export const times = (item: Item | undefined): boolean => item?.kind === 'num' || item?.kind === 'ratio' || item?.kind === 'group' || (item?.kind === 'text' && (item.open === 'root' || /^(?:\S+ 分之 \S+|[^，,]+ (?:除以|over) [^，,]+)$/.test(item.say)))
 /** 括号前面省掉的「乘」要说出来：`4.5(x-2)^2`、`a(x-h)^2`、`\frac13(-3)`。向量 `(3,2)+(-1,4)` 两头停一下，不然听成 2 加负 1。 */
 export function joined({ kind, open, items: inside = [], within = [] }: Item, before: Item | undefined, next: Item | undefined, say: string, zh: boolean): string {
+  // `P(B|A)P(A)`、`\sqrt n\|x\|`
+  if (zh && ((before?.kind === 'group' && given(before.items ?? []) && kind === 'var') || (/ 的(?:长度| ?\S* ?范数)$/.test(say) && times(before)))) return `，乘 ${say}`
   if (open !== '(' || given(inside) || /乘|times|quantity|mod|模/.test(say.slice(0, 14))) return say
   const listed = inside.some((one) => one.kind === 'comma')
   if (kind === 'group' && listed && (!before || /^(?:rel|sign|op)$/.test(before.kind))) {
