@@ -34,3 +34,41 @@ export function currentChange(before:Chalk,after:Chalk,zh:boolean) {
   }
   return parts.join(' · ')
 }
+
+export const questionSplit=(s:string)=>/分流|支路.{0,24}(?:电流|多少|哪条)|(?:电流|安|分成).{0,28}(?:分到|各分|怎么分|一半|哪条|各是)|current split|branch currents?|split (?:the )?current/i.test(s)
+
+/** A single bank of resistors in a series chain. Never infer that a local
+ * parallel pair carries the full supply current solely from its endpoints. */
+export function splitLoad(s:Result) {
+  const src=singleSupply(s)
+  const edges=s.net.edges.filter(p=>p!==src)
+  if(!src||!edges.every(e=>e.kind==='resistor'))return
+  const groups=new Map<string,typeof edges>()
+  for(const p of edges){
+    const key=JSON.stringify([p.a,p.b].sort())
+    groups.set(key,[...(groups.get(key)??[]),p])
+  }
+  const forks=[...groups.values()].filter(v=>v.length>=2)
+  const pair=forks[0]
+  if(!pair||forks.length!==1)return
+  const value=(id:string)=>Math.abs(s.branch.get(id)!.i)
+  const total=value(src.id)
+  const equal=(n:number)=>Math.abs(n-total)<=1e-8*total
+  if(!(total>0)||!equal(pair.reduce((v,p)=>v+value(p.id),0))||
+     edges.some(e=>!pair.includes(e)&&!equal(value(e.id))))return
+  return {src,branches:pair.map(p=>p.id),total}
+}
+
+export function totalMentioned(scene:Chalk,spoken:string) {
+  if(scene.domain!=='circuit'||scene.guess)return false
+  const fork=splitLoad(solve(scene))
+  if(!fork)return false
+  return spoken.split(/(?<=[。！？!?;\n])/u).some(line=>{
+    const t=line.replace(/[$\\,\s]/g,'')
+    if(/(?:[？?]|吗|是否|如果|假如|是不是|猜|suppose|whatif|mightbe|couldbe)/i.test(t))return false
+    const current='(\\d+(?:\\.\\d+)?)(毫安|安培?|mA|A)'
+    const m=t.match(new RegExp('(?:总电流|干路(?:上)?(?:的)?电流|totalcurrent)(?:为|是|=|is|有)?'+current,'i'))??
+      t.match(new RegExp('(?<![.\\d+−-])'+current+'(?:的)?(?:电流)?(?:全部)?(?:从电源|到[了达]?(?:岔|分|节|结)|流到岔)'))
+    return !!m&&Math.abs(Number(m[1])*(/^(?:mA|毫安)$/i.test(m[2]!)?.001:1)-fork.total)<1e-8*fork.total
+  })
+}

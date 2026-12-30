@@ -44,7 +44,10 @@ export function teachParameters(): ToolDefinition['parameters'] {
     do: 'One optional action object. Each plane, table, term, write or ask belongs in its own step as do.type, never inside another action. Use a fresh board id (ASCII letter first, up to 32 letters/digits/_/-). target reuses a board id.',
   })
   for (const action of step.properties!.do!.oneOf!) {
-    switch (action.properties?.type?.const) {
+    const type=action.properties?.type?.const
+    if((type==='chalk'||type==='revise')&&action.properties?.at)
+      action.properties.at={oneOf:[action.properties.at,{type:'string'}]}
+    switch (type) {
       case 'chalk':
         describe(action, {
           domain: 'Use the part kinds and units of this domain.',
@@ -60,7 +63,7 @@ export function teachParameters(): ToolDefinition['parameters'] {
           add: 'New parts in the same domain, each with id and kind. ' + flat,
           set: 'Existing part id plus changed fields only. Omit kind. ' + flat,
           drop: 'Part IDs to remove, including any incident links.',
-          at: '0-based frame. Omit to keep the cursor.',
+          at: '0-based frame, start, end, or graph visit:n (BFS/DFS) or settle:n (Dijkstra), n starts at 1. Omit to keep the cursor.',
         })
         break
       case 'light':

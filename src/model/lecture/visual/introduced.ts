@@ -1,3 +1,4 @@
+import {curvesFor} from '../chalk/math-curves.js'
 import {inverseOf} from '../chalk/circuit-amplifier.js'
 import {stepActions,type Step} from '../types.js'
 
@@ -8,6 +9,25 @@ export function referred(step:Step,name:string) {
   const t=step.say
   for(const a of stepActions(step)) {
     if(a.type!=='chalk'||a.guess)continue
+    // A label follows a feature already used on the board. The wording
+    // alone cannot turn two parallel lines into an intersection.
+    if(a.domain==='math'&&/^(?:交点|intersection(?: point)?s?)$/i.test(name)&&
+       /(?:交|相遇|碰|相碰)(?:于|[一两三\d]次|在|到|了|于|叉|出)|meet|cross|intersect/i.test(t)){
+      const curves=a.parts.filter(p=>p.kind==='curve')
+      if(curves.length===2)try{
+        const parts=[...curves,{id:'mark',kind:'cross',f:curves[0]!.id,g:curves[1]!.id}]
+        if(curvesFor({...a,parts},true).marks[0]?.roots?.length)return true
+      }catch{ /* a failed calculation cannot justify early naming */ }
+    }
+    if(a.domain==='circuit'&&/^(?:支路|并联支路|并联|branch(?:es)?|parallel(?: branches)?)$/i.test(name)&&
+       /分(?:成|开|两|出)|两条路|两头.{0,6}相同|岔口|split|branch off|same two/i.test(t)){
+      const ends=new Set<string>()
+      for(const p of a.parts)if(p.kind==='resistor'&&typeof p.a==='string'&&typeof p.b==='string'&&p.a!==p.b){
+        const pair=JSON.stringify([p.a,p.b].sort())
+        if(ends.has(pair))return true
+        ends.add(pair)
+      }
+    }
     const edges=a.parts.filter(p=>p.kind==='edge')
     if(a.domain==='graph'&&edges.length){
       const walk=a.parts.find(p=>p.kind==='walk')
@@ -36,6 +56,17 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const point=current.say.toLowerCase().indexOf(name.toLowerCase())
   const said=point<0?current.say:current.say.slice(0,point)
   const prior=steps.slice(0,at-1)
+  if(current.do?.type==='term'&&current.do.word===name&&current.do.tex){
+    // A name attached to a formula already worked through on the board
+    // does not require a second example. Both sides of the identity matter.
+    const compact=(s:string)=>s.replace(/\\[,;! ]|\s+/g,'')
+    const rule=compact(current.do.tex)
+    if(rule.split('=').length===2&&rule.length>=5&&prior.some(step=>
+      step.do?.type==='derive'&&step.do.lines.some(row=>{
+        const calc=compact(row.tex)
+        return calc.startsWith(rule+'=')&&/\d/.test(calc.slice(rule.length+1))
+      })))return true
+  }
   const drawings=prior.flatMap(s=>stepActions(s)).filter(a=>a.type==='chalk')
   const seen=drawings.at(-1)
   if(!seen||seen.guess&&seen.domain!=='rig')return false

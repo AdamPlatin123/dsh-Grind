@@ -9,7 +9,7 @@ import { commonNode, standard, wheatstone } from './circuit-series.js'
 import { amplifier } from './circuit-amplifier.js'
 import { rails } from './circuit-rails.js'
 import { Edit } from './circuit-edit.js'
-import { singleSupply } from './current-change.js'
+import { singleSupply,splitLoad } from './current-change.js'
 import { Prediction } from './circuit-predict.js'
 import { Trace } from './circuit-scope.js'
 
@@ -57,7 +57,10 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
     else if(p.kind==='switch')edit({focus:[id],set:[{id,closed:!p.closed}]})
     else edit({focus:[id]})
   }
-  const d:DiagramProps={s,active,zh,narrow,hidden,compact:!!props.afterReading,select:!hidden&&(edit||pick)?select:undefined}
+  const fork=(props.preview==='total'||!hidden&&(scene.focus?.length??0)>2)?splitLoad(s):undefined
+  const reveal=fork&&!hidden&&fork.src===active&&fork.branches.every(id=>scene.focus?.includes(id))
+  const d:DiagramProps={s,active,zh,narrow,hidden,branches:reveal?fork?.branches:undefined,
+    compact:!!props.afterReading||!!fork||props.preview==='split',select:!hidden&&(edit||pick)?select:undefined}
   const loop=s.net.amp?amplifier(d,props.detail):undefined
   const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
   const linked=(s.net.cap||s.net.amp)&&!hidden
@@ -70,7 +73,17 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
       {linked&&!under&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
     </div>
     {!props.detail&&(!hidden||!!scene.guess)&&<Prediction d={d} props={props}/>}
-    {!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
+    {fork&&props.preview==='total'&&hidden&&<div style={{textAlign:'center',color:ink}} data-given-total="">{zh?'到岔口前 ':'Before the split '}{metric(fork.total,'A')}</div>}
+    {reveal&&fork&&<div style={{textAlign:'center',paddingTop:5}} data-split-readings="">
+      <b style={{color:blue}}>{metric(fork.total,'A')}</b>{' = '}
+      {fork.branches.map((id,i)=>{
+        const value=metric(Math.abs(s.branch.get(id)!.i),'A')
+        return <span data-chalk-id={id} key={id} style={{display:'inline-block',whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>
+          {i>0?' + ':''}{id.length+value.length>10?id+' ':''}{value}
+        </span>
+      })}
+    </div>}
+    {!reveal&&!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
       <strong style={{color:blue}}>{active.id}</strong>
       <span>{reading(d)}</span>

@@ -14,7 +14,7 @@ import { wordsOnly } from '../../model/lecture/visual/sight.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { handsOf } from '../../model/lecture/pending.js'
 
-const language = 'Live board for whiteboard_teach. Start with do={type:"chalk",id,domain,parts:[{kind,id,...}],at?,example?,guess?}. Only FLAT parts. Ordinary actions (write, table, plane, ask...) each get a new step.do. '+
+const language = 'Live board for whiteboard_teach. Start with do={type:"chalk",id,domain,parts:[{kind,id,...}],at?,example?,guess?}. Only FLAT parts with the listed kinds for that domain. For a static sketch outside those laws, use scene/grow (is:"box" for a crate, is:"block" only for joining pieces), never stuff line, text or box parts into motion. Ordinary actions (write, table, plane, ask...) each get a new step.do. '+
   'Then do={type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?}. Use real ids. Remove incident links too. '+
   'Start a process at:0. Advance at to the frame you explain. Omitted at means final on creation, unchanged on revision. '+
   'If no instance is given set example:true, name it aloud and choose your own data. Never guess missing facts about a specific problem.'

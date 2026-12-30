@@ -9,7 +9,7 @@ const scale=(u:string)=>/^(?:cm|厘米|公分|centim)/i.test(u)?.01:/^(?:mm|毫�
 const digits='⁰¹²³⁴⁵⁶⁷⁸⁹'
 export function electricText(raw:string){
   return raw.replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,v=>'^'+[...v].map(c=>c==='⁻'?'-':c==='⁺'?'+':digits.indexOf(c)).join(''))
-    .normalize('NFKC').replace(/[–−]/g,'-').replace(/\\(?:times|cdot)\b/g,'×')
+    .normalize('NFKC').replace(/[–−]/g,'-').replace(/\\(?:times|cdot)(?![a-zA-Z])/g,'×')
     .replace(/\\(?:text|mathrm)\{([^{}]+)\}/g,'$1').replace(/\$|\\[,;! ]/g,'')
     .replace(/(\d)\s*[×x*·]\s*10\s*\^\s*\{?\s*([+-]?\d+)\s*\}?/g,'$1e$2')
     .replace(/(\d)\s*(?:纳库(?:仑)?|纳C)/g,'$1 nC').replace(/(\d)\s*微库(?:仑)?/g,'$1 μC')
@@ -34,7 +34,7 @@ function constant(s:string):number|null|undefined{
   const vals=ks.map(m=>{
     const raw=s.slice(m.index!+m[0].length)
     const value=rx('^NUM','i').exec(raw)?.[0]
-    if(!value||/^\s*(?:[×*^]|[eE][+-]?\d|[×x*]10)/.test(raw.slice(value.length)))return NaN
+    if(!value||/^\s*(?:[×*^·]|\\(?:times|cdot|ast|multiply|x)|[eE](?![a-zA-Z])|x\s*10)/.test(raw.slice(value.length)))return NaN
     return Number(value)
   })
   return vals.every(v=>v===vals[0]&&v>0&&v<=1e12)?vals[0]:null

@@ -1,7 +1,7 @@
 /** Only a request to edit is a mutation. A teacher adding two travel times,
  * asking if a return trip exists, or naming a goal does not add an edge. */
 import type { Network } from './graph-data.js'
-import type { Link } from './graph-read.js'
+import { withoutVisitOrder, type Link } from './graph-read.js'
 import { costTail, orientation, routeText, routeUnit, segment, stopName } from './graph-stops.js'
 import { goTo, reachQuestion, routeQuery, timedGoal } from './graph-routes.js'
 
@@ -26,6 +26,7 @@ const symbol=(s:string)=>s.includes('↔')?false:/[→←]/.test(s)?true:undefin
 const operator=/(?:能否|是否|可以|能|可|都能|可直接|直接)?(?:直达|连接到|连到|通往|开往|到达|到|去往|去|至|接到|连向|指向|和|与|跟|往|→|↔|←|-|\bto\b|\band\b)/iu
 
 export const modifying=(s:string)=>add.test(s)||drop.test(s)||change.test(s)||flip.test(s)||correction.test(s)
+const deniedEdit=new RegExp(String.raw`(?:不(?:需要|要|用|必|能|会|应|应该)?|别|未|没(?:有)?)\s*再?(?:[把将]([^,;。!?！？\n]{1,42}?))?(?:${drop.source}|${flip.source}|${add.source})`,'iu')
 // Protect “不要改这条线路”, but “把线路换成…，不要改变耗时”
 // explicitly asks us to change the endpoints, preserving the cost.
 const keepTime=/(?:不要|不用|别|不)(?:再)?(?:改动?|改变|变动|调整|更改)(?:原先|原来|之前|原有|原)?的?(?:耗时|用时|时长|边权|权重|时间)(?=$|[，,。;；!?！？\s)）])/gu
@@ -96,9 +97,17 @@ function requestedWeight(s:string){
 }
 
 export function journey(raw:string,g:Network,focus:readonly string[],zh:boolean):Intent{
-  const s=routeText(raw).replace(keepTime,'照旧').replace(/[。?!！？]+$/u,'').trim()
+  const s=routeText(withoutVisitOrder(raw)).replace(keepTime,'照旧').replace(/[。?!！？]+$/u,'').trim()
     .replace(/、(?=[^,;。]{1,30}(?:两地|两站|之间))/gu,'和')
     .replace(/之后(?=还|仍|能否|是否)|后(?=还|仍|能否|是否)/gu,',')
+  // “A→C 不删” points at the existing edge. A mixed or unclear
+  // instruction must not accidentally execute the negated verb.
+  if(deniedEdit.test(s)){
+    const rest=s.replace(deniedEdit,' $1 ')
+    const pairs=findPairs(g,rest)
+    if(pairs.length===1&&!modifying(rest))return {actions:[{kind:'look',link:pairs[0]!}],query:''}
+    return {actions:[],query:''}
+  }
   if(!relation.test(s))return
   if(!modifying(s)){
     if(reachQuestion(s))return {actions:[],query:routeQuery(s.split(/[,;。]/u).filter(reachQuestion).join(','))}

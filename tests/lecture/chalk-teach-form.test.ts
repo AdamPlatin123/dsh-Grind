@@ -24,6 +24,11 @@ describe('whiteboard_teach as projected by DSH', () => {
     const previous=JSON.parse(bare)
     const {repair}=previous.properties
     delete previous.properties.repair
+    for(const action of previous.properties.steps.items.properties.do.oneOf){
+      if(!['chalk','revise'].includes(action.properties.type.const))continue
+      expect(action.properties.at.oneOf[1]).toEqual({type:'string'})
+      action.properties.at=action.properties.at.oneOf[0]
+    }
     expect(previous).toEqual(baseline)
     expect(repair).toEqual({type:'string'})
     expect(form.required).not.toContain('repair')

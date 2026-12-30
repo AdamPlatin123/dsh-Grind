@@ -1,7 +1,7 @@
 import type {Chalk,Inquiry} from '../chalk/types.js'
 import {formula,mathText} from '../chalk/math-expression.js'
 import {equations} from '../chalk/math-function-read.js'
-import {curvesFor} from '../chalk/math-curves.js'
+import {ordinate,curvesFor} from '../chalk/math-curves.js'
 import {inspect,revise} from '../chalk/state.js'
 import {solve} from '../chalk/rig-solve.js'
 import {clean,scan} from '../chalk/rig-words.js'
@@ -79,10 +79,38 @@ function reaction(old:Chalk,step:Step,q:Inquiry):Step|undefined{
   if(revise(old,patch,q.zh).ok)return beside(step,patch)
 }
 
+/** Mark the actual two heights, without solving or shading the whole area.
+ * A single x in the spoken line belongs to this strip only. Other variables,
+ * unequal domains, hypothetical moves and a third curve stay with the author. */
+function measuredStrip(scene:Chalk,step:Step,q:Inquiry):Step|undefined{
+  if(scene.guess||step.do?.type!=='derive'&&step.do?.type!=='write'||!/(?:竖(?:直)?条|上减下|竖直.{0,5}(?:间距|高度)|upper minus lower|vertical (?:gap|strip))/i.test(step.say))return
+  if(/[？?]|假如|如果|改成|改为|换成|另(?:一|取)|次再|suppose|change |instead|next time/i.test(step.say))return
+  const line=step.say.normalize('NFKC').replace(/[−–]/g,'-').replace(/\$/g,'')
+  const positions=[...line.matchAll(/(?<![\w\-=+])x\s*(?:=|取|为)\s*([+-]?\s*(?:\d+(?:\.\d+)?|\.\d+))(?![\w./])(?!(?:\s*[-+*/^]))/gi)]
+  if(positions.length!==1||scene.parts.some(p=>!['curve','point','cross','probe'].includes(p.kind)))return
+  const x=Number(positions[0]![1]!.replace(/\s/g,''))
+  const {plots,marks}=curvesFor(scene,q.zh)
+  const first=plots[0],second=plots[1]
+  if(!first||!second||plots.length!==2)return
+  const hi=ordinate(first,x),lo=ordinate(second,x)
+  const probes=marks.filter(m=>m.part.kind==='probe')
+  if(!Number.isFinite(hi-lo))return
+  const lift=probes.length===2&&probes[0]!.x===probes[1]!.x&&probes[0]!.f!==probes[1]!.f&&
+    probes.every(p=>scene.focus?.includes(p.part.id))
+  if(probes.length&&!lift)return
+  const ids=new Set(scene.parts.map(p=>p.id))
+  let n=0
+  const fresh=()=>{while(ids.has('strip'+n))n++;return 'strip'+n++}
+  const marksAtX=plots.map(f=>({id:fresh(),kind:'probe',f:f.part.id,x}))
+  const patch={type:'revise' as const,target:scene.id,...(lift?
+    {set:probes.map(p=>({id:p.part.id,x}))}:{add:marksAtX,focus:marksAtX.map(p=>p.id)})}
+  if(revise(scene,patch,q.zh).ok)return beside(step,patch)
+}
+
 export function revisit(scene:Chalk|undefined,step:Step,q:Inquiry,index:number):Step|undefined{
   if(!scene||!index||step.beside||step.accent||scene.vars?.length)return
   try{
-    if(scene.domain==='math')return curveRecap(scene,step,q)
+    if(scene.domain==='math')return measuredStrip(scene,step,q)??curveRecap(scene,step,q)
     if(scene.domain==='rig')return reaction(scene,step,q)
   }catch{/* Ordinary validation owns unsupported formulae and partial diagrams. */}
 }

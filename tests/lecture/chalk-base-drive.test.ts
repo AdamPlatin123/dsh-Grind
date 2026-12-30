@@ -59,4 +59,11 @@ it('reveals the resultant at the same probe with the stated constant, never in a
   for(const q of ['换位置以后，'+ask,'x=5 cm 的总电场朝哪边？','零点在哪里？'])
     expect(revealedField(scene,q,known)).toBeUndefined()
   expect(revealedField(scene,ask,known+'，k=8.9e9')).toBeUndefined()
+  for(const formula of ['9\\times10^9','9\\cdot10^{9}','9 × 10⁹','9e9']){
+    const actual=revealedField(scene,ask,'其中 $k = '+formula+'$。')!
+    expect(probeAt(actual,actual.parts[2]!).E.x).toBeCloseTo(-900)
+  }
+  for(const malformed of ['9\\times10^','9 \\cdot10^{x}','9·10','9e+']){
+    expect(revealedField(scene,ask,'k='+malformed)).toBeUndefined()
+  }
 })

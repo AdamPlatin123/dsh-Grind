@@ -33,7 +33,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
-import { answeredPicture } from '../chalk/answered.js'
+import { answeredPicture,alongside } from '../chalk/answered.js'
 import { ChalkCard } from '../chalk/board.js'
 import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
@@ -381,8 +381,8 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
               )}
               {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics'||kind === 'chalk')
                 // 量到宽度前、窄屏和先猜时沿用双栏里放图的那个节点。改排版不卸载实验，也不打乱单栏原有顺序。
-                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : group.items, room)}</div></div>]
-                : items(group.items, room)}
+                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : alongside(group.items,view.active), room)}</div></div>]
+                : items(alongside(group.items,view.active), room)}
             </section>
             )
           })}

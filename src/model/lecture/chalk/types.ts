@@ -65,7 +65,7 @@ export interface ChalkViewProps {
   hidden:boolean
   /** Only for an ordinary question after a worked example. The outer shell
    * still masks computed captions, controls, comparisons and tracks. */
-  preview?:'pairs'|'elapsed'|'firstFace'|undefined
+  preview?:'split'|'total'|'pairs'|'elapsed'|'firstFace'|undefined
   /** In a verbal wiring explanation do not display the final transfer plot yet. */
   detail?:'wiring'|'pins'|undefined
   /** When a guess can be placed directly on the picture. */

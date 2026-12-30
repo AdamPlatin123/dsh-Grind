@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Edge } from '../../../model/lecture/chalk/circuit-net.js'
 import type { Result } from '../../../model/lecture/chalk/circuit-solve.js'
-import { nominal, ohmic, supply } from '../../../model/lecture/chalk/circuit-net.js'
+import { metric, nominal, ohmic, supply } from '../../../model/lecture/chalk/circuit-net.js'
 import { about } from '../../../model/lecture/chalk/circuit-report.js'
 
 export const ink='var(--chalk-ink)',sub='var(--chalk-sub)',blue='var(--chalk-blue)'
@@ -9,6 +9,7 @@ export const hot='var(--chalk-hot)',sea='var(--chalk-green)',paper='var(--chalk-
 export interface DiagramProps {
   s:Result; active:Edge; compact?:boolean|undefined; zh:boolean; hidden:boolean; narrow:boolean
   select?:((id:string)=>void)|undefined
+  branches?:string[]|undefined
 }
 export function Paper({width,height,title,children}:{width:number;height:number;title:string;children:ReactNode}){
   return <div style={{overflowX:'auto',maxWidth:'100%',overscrollBehaviorInline:'contain'}}>
@@ -87,6 +88,8 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
   const col=lit?blue:ink,angle=(vertical?90:0)+(flip?180:0)
   const current=s.branch.get(p.id)!.i
   const val=nominal(p,zh)
+  const branch=!hidden&&d.branches?.includes(p.id)?metric(Math.abs(current),'A'):undefined
+  const title=branch&&p.id.length+branch.length<=10?p.id+' · '+branch:p.id
   const side=vertical||place==='right'||place==='left'
   const textX=side?(place==='left'?-24:24):0
   const align=side?(place==='left'?'end':'start'):'middle'
@@ -101,7 +104,7 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
       {arrow&&!hidden&&current!==0&&p.kind!=='current'&&p.kind!=='wire'&&
         <path d="M25 -4L33 0 25 4Z" transform={current>0?'':'rotate(180)'} fill={lit?blue:sea} stroke="none" data-current={p.id}/>}
     </g>
-    <Label text={p.id} x={textX} y={h} align={align} color={col} bold/>
+    <Label text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
     {val&&<Label text={val} x={textX} y={otherY} size={13.5} align={align} color={lit?blue:sub}/>}
   </g>
 }

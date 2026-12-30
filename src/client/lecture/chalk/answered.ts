@@ -9,6 +9,8 @@ import {statedCoulomb} from '../../../model/lecture/chalk/electric-input.js'
 import {pureElectric} from '../../../model/lecture/chalk/electric-study.js'
 import {probeAt} from '../../../model/lecture/chalk/motion-calc.js'
 import type {Chalk} from '../../../model/lecture/chalk/types.js'
+import {questionSplit,splitLoad} from './current-change.js'
+import {solve} from '../../../model/lecture/chalk/circuit-solve.js'
 import {finishAt,withholdResult} from './withheld.js'
 
 /** Show the total at the existing probe only. A different position or a
@@ -28,6 +30,25 @@ export function revealedField(scene:Chalk,q:string,spoken:string) {
   return mark.ok?mark.scene:undefined
 }
 type Drawing=Extract<Item,{kind:'chalk'}>
+function singleDiagram(items:readonly Item[]) {
+  const drawings=items.filter(i=>i.crossed===undefined&&
+    (i.kind==='chalk'||i.kind==='scene'||i.kind==='physics'||i.kind==='diagram'))
+  const item=drawings[0]
+  return drawings.length===1&&(item?.kind==='scene'||item?.kind==='chalk'&&!item.action.guess)?item:undefined
+}
+
+/** Keep the live drawing next to the question or the equation being
+ * explained. Move its keyed DOM node only, never the saved lesson. */
+export function alongside(items:readonly Item[],active:number) {
+  const note=items.at(-1)
+  if(!note||note.beat!==active)return items
+  const picture=singleDiagram(items)
+  if(!picture||note===picture||items.at(-2)===picture)return items
+  const ask=note.kind==='ask'&&note.reply===undefined
+  const sameStep=note.kind==='derive'&&picture.kind==='chalk'&&picture.moves.some(m=>m.beat===active)
+  if(!ask&&!sameStep)return items
+  return [...items.slice(0,-1).filter(i=>i!==picture),picture,note]
+}
 export function answeredPicture(groups:readonly Group[],index:number,beats:readonly Beat[],topic=''):Drawing|undefined {
   const group=groups[index]
   const at=group&&beats[group.beat]?.segment.anchor
@@ -36,8 +57,8 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
   if(!question||question.step.do?.type!=='ask'||question.segment.reply===undefined)return
   const before=groups.slice(0,index).findLast(g=>g.segmentId===question.segment.id)
   if(!before||!before.items.some(i=>i.kind==='ask'&&beats[i.beat]?.key===at))return
-  const item=before.items.findLast((i):i is Drawing=>i.kind==='chalk'&&i.crossed===undefined)
-  if(!item||item.action.guess)return
+  const item=singleDiagram(before.items)
+  if(item?.kind!=='chalk')return
   let snap=inspect(item.action)
   for(const move of item.moves){
     if(!snap.ok||move.beat>=group.beat)return
@@ -51,6 +72,14 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
   }
   if(!withholdResult({...question,segment:{...question.segment,reply:undefined}},snap.resolved,snap.study.prediction))return
   if(question.segment.kind==='lesson'&&snap.scene.domain==='circuit'){
+    const ask=question.step.do
+    const divides=questionSplit(ask.question+' '+(ask.options??[]).join(' '))
+    if(divides&&/如果|换[成为掉]|假设|改[成为]|断开|闭合|拿掉|加上|再接|翻倍|变[为成]|假如|若把|what if|replace|suppose|disconnect|instead|remove|changed? to|double|switch (?:off|on)/i.test(ask.question))return
+    const split=divides&&splitLoad(solve(snap.resolved))
+    if(split){
+      const answer=revise(snap.scene,{focus:[split.src.id,...split.branches]})
+      if(answer.ok)return {...item,action:answer.scene,at:group.key,beat:group.beat,moves:[]}
+    }
     const move=requestedOnTrace(snap.resolved,topic)
     const mark=move&&revise(snap.scene,move)
     if(mark?.ok)return {...item,action:mark.scene,at:group.key,beat:group.beat,moves:[]}

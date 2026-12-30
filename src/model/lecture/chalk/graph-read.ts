@@ -33,8 +33,11 @@ export function stripName(raw:string):string {
 
 /** An explicitly reported visit order can contain arrows between
  * non-neighbours. Remove only that list, not a separately stated edge. */
+const visitHeading=/(?:访问|遍历|出队|入队|标记|[BD]FS|[广宽深]度优先(?:遍历)?|[广深]搜)\s*的?\s*(?:先后)?(?:次序|顺序|序列|结果)|先后访问|依次访问|依次出队|访问记录|[BD]FS\s*(?:先访问|依次是|算出来|的?输出)|(?:visit|traversal|[BD]FS) order/i
+const visitChain=new RegExp('('+visitHeading.source+')'+
+  String.raw`(?:分别)?\s*(?:(?:是|为|is\b)\s*)?(?:[:：=]\s*)?[\p{L}\d_·]{1,40}(?:\s*(?:→|->|—|⟶|⇒|-->)\s*[\p{L}\d_·]{1,40})+`,'giu')
 export function withoutVisitOrder(s:string){
-  return s.replace(/((?:访问|遍历|出队|入队)(?:先后)?(?:次序|顺序|序列)|先后访问|依次访问|依次出队|访问记录|visit order|traversal order)(?:分别)?\s*(?:是|为|[:：=]|is)?\s*[\p{L}\d_·]{1,40}(?:\s*(?:→|->|—|⟶)\s*[\p{L}\d_·]{1,40})+/giu,'$1')
+  return s.replace(visitChain,(chain,heading)=>/邻接|边集|边表|有向边|无向边|adjacency|edges?\b/i.test(chain)?chain:heading)
 }
 
 export const cleanText=(src:string)=>narrativeBreaks(withoutVisitOrder(src)).normalize('NFC')

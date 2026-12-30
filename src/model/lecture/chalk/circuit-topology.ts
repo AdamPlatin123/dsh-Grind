@@ -32,6 +32,19 @@ export const series=/串联|串接|串在|串上|串(?=\s*[(\dR])|串入|串个|
 const both=/并联|并接|并在|并上|并(?=\s*[(\dR])|并一个|并一只|并成|∥|\/\/|parallel\b|串联|串接|串在|串上|串(?=\s*[(\dR])|串入|串个|串一个|串只|串成|series\b/gi
 const group=(s:boolean,members:(Part|Bundle)[])=>({series:s,members})
 
+const branchCount=/(?<![A-Za-z0-9.])(两|二|三|四|五|六|七|八|\d+)\s*(?:条|个)?(?:并联(?:的)?)?(?:分支|支路|路|branches)/i
+function counted(text:string,n:number){
+  const count=text.match(branchCount)?.[1]
+  return !count||(Number(count)||' 一二三四五六七八'.indexOf(count.replace('两','二')))===n
+}
+
+// Locate a series boundary *between* loads. “先接 R，再接并联的…”
+// describes a group downstream of R, not three resistors across the supply.
+// A bare list or “再把它们全都并联” does not specify such a boundary.
+const stage=/(?:再|然后|接着|随后|之后|后面|后边|后)\s*(?:再\s*)?(?:接(?:入|上|着)?|连(?:接|上|着)?|经过|通过|是|有)|(?:后面|后边)(?=\s*[两二三四五六七八\d]\s*条)/
+const bank=/(?:并联|并接|∥|\/\/|一(?:条|路).{0,24}另(?:一)?(?:条|路))/
+const lead=/(?:先|正极|(?:电源|电池)(?:的)?(?:接|连)|经过|流过|串|接着|feeds?|through|first|in series)/i
+
 /** Parentheses and explicit R identifiers remove ambiguity in a mixed network.
  * No electrical precedence is silently assigned to a plain juxtaposition. */
 function expression(text:string,rs:Part[]){
@@ -89,12 +102,40 @@ function infer(text:string,rs:Part[],g:Given[]):Bundle|undefined{
     if(before.length&&after.length){
       const initial=t.slice(0,split),branches=t.slice(split)
       if(before.length!==1||after.length<2||parallel.test(initial)||
-        !/(?:先|先后|先经过|正极|先接入|电源接|经过|流过|串|接着|feeds?|through|first|in series)/i.test(initial)||
+        !lead.test(initial)||
         !/(?:并联|各自|分支|支路|分两路|分(?:成|为)\s*(?:两|二|三|四|\d+)\s*(?:条|个)?路|parallel|branches)/i.test(branches)||
         series.test(branches)||fork.test(branches.replace(fork,'')))return
-      const count=branches.match(/(两|二|三|四|\d+)\s*(?:条|个)?(?:并联)?(?:分支|支路|路|branches)/i)?.[1]
-      if(count&&(({两:2,二:2,三:3,四:4} as Record<string,number>)[count]??Number(count))!==after.length)return
+      if(!counted(branches,after.length))return
       return group(true,[rs[0]!,group(false,rs.slice(1))])
+    }
+  }
+  let order=rs
+  const positions=loads.map(x=>x.start)
+  const refs=[...t.matchAll(/(?<![a-zA-Z0-9])[rR](?:\d+|in|out|f|g|L|s|a|b)(?![a-zA-Z0-9])/g)]
+    .filter(x=>x.index>=(loads.at(-1)?.end??0))
+  const hits=refs.map(m=>rs.find(x=>x.id.toLowerCase()===m[0].toLowerCase()))
+  if(hits.length===rs.length&&hits.every(Boolean)&&new Set(hits).size===hits.length){
+    order=hits as Part[]
+    refs.forEach((v,i)=>{positions[i]=v.index})
+  }
+  if(order.length>=3&&positions.length===order.length){
+    // Restrict the group to the given components. A question about sharing
+    // current or quoting one branch later does not define the circuit.
+    for(const i of [1,order.length-1]){
+      const start=positions[i-1]!,end=positions[i]!
+      const between=t.slice(start,end)
+      const match=between.match(stage)??(i===1?between.match(branchCount):null)
+      if(match?.index===undefined)continue
+      const at=start+match.index
+      const left=t.slice(0,at),right=t.slice(at)
+      if(!lead.test(left)||/都|全部|一起|这几[个只]|它们/.test(t.slice(at,end))||/(?:全部|全都|都|一起)\s*(?:接成)?并联/.test(right))continue
+      const first=i===1
+      const groupText=first?right:left, common=first?left:right
+      if(!bank.test(groupText)&&!branchCount.test(groupText))continue
+      if(series.test(groupText)||bank.test(common)||!counted(groupText,order.length-1))return
+      const members=first?[order[0]!,group(false,order.slice(1))]:
+        [group(false,order.slice(0,-1)),order.at(-1)!]
+      return group(true,members)
     }
   }
   const p=parallel.test(t),s=series.test(t)
@@ -102,15 +143,6 @@ function infer(text:string,rs:Part[],g:Given[]):Bundle|undefined{
   if(!p||rs.length<3)return
   // An unambiguous pair of operations, such as "R1 and R2 in parallel,
   // then in series with R3" or "R1 串联 (R2 与 R3 并联)".
-  let order=rs
-  const positions=g.filter(x=>x.unit==='Ω').map(x=>x.start)
-  const refs=[...t.matchAll(/(?<![a-zA-Z0-9])[rR](?:\d+|in|out|f|g|L|s|a|b)(?![a-zA-Z0-9])/g)]
-    .filter(x=>x.index>=(g.filter(x=>x.unit==='Ω').at(-1)?.end??0))
-  const hits=refs.map(m=>rs.find(x=>x.id.toLowerCase()===m[0].toLowerCase()))
-  if(hits.length===rs.length&&hits.every(Boolean)&&new Set(hits).size===hits.length){
-    order=hits as Part[]
-    refs.forEach((v,i)=>{positions[i]=v.index})
-  }
   const ops=[...t.matchAll(both)].map(m=>({series:m[0]==='串'||series.test(m[0]),before:positions.filter(v=>v<m.index).length,pos:m.index}))
   if(ops.length!==2||ops[0]!.series===ops[1]!.series)return
   const [u,v]=ops as [typeof ops[number],typeof ops[number]]

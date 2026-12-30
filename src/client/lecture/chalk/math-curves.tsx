@@ -8,6 +8,7 @@ import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { acc, blue, Board, clamp, color, dash, green, grid, Handle, hot, ink, InkLine, MathInk, mix, NumberInput, paper, Place, round, sliderStep, span, sub, Tags } from './math-grid.js'
 import { insertSamples, regionPaint, RegionReadout } from './math-regions.js'
 import { BandPatterns, bandInk, compareKeys, pointName, PointList } from './math-region-key.js'
+import { plotPoints, usePlotMarks } from './math-plot-mark.js'
 import { RegionEditor } from './math-region-editor.js'
 import type { Grid, Tag } from './math-grid.js'
 
@@ -42,6 +43,10 @@ function frame(state:MathState,w:number,hidden:boolean,peer?:MathState){
     if(m.y!==undefined)ys.push(m.y)
     if(m.second!==undefined)ys.push(m.f.fn(m.second))
     if(m.roots)ys.push(...m.roots.map(x=>m.f.fn(x)))
+  }
+  if(!hidden)for(const point of [...plotPoints(state),...plotPoints(peer)]){
+    const [x,y]=point.ps[0]!
+    left=Math.min(left,x);right=Math.max(right,x);ys.push(y)
   }
   const hasArea=marks.some(m=>m.part.kind==='integral'&&!m.g)
   let bottom=Math.min(...ys),top=Math.max(...ys)
@@ -108,6 +113,17 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
   const tags:Tag[]=[],points:ReactNode[]=[],body:ReactNode[]=[]
   const keys=compareKeys(hidden?[]:marks)
   const layers:{area:number;nodes:ReactNode[]}[]=[]
+  const probes=marks.filter(m=>m.part.kind==='probe')
+  const [a,b]=probes
+  const strip=!hidden&&probes.length===2&&a&&b&&a.f!==b.f&&a.x===b.x&&
+    probes.every(m=>state.scene.focus?.includes(m.part.id))
+  if(strip){
+    const x=X(a.x!),from=Y(a.y!),to=Y(b.y!)
+    body.push(<g key="gap" pointerEvents="none" data-strip="">
+      <path d={'M'+x+' '+from+'V'+to} stroke={green} strokeWidth={12} opacity={.18}/>
+      <path d={'M'+x+' '+from+'V'+to} stroke={green} strokeWidth={3.5}/>
+    </g>)
+  }
   const hideCurves=hidden&&marks.some(m=>m.part.kind==='cross')
   const hideMeasure=hidden&&marks.some(m=>m.part.kind==='probe')
   const keyStep=sliderStep(g.right-g.left)
@@ -188,8 +204,10 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
         if(m.second!==undefined)points.push(<circle key={id+'B'} cx={X(stop)} cy={rise} r={4.7} stroke={paper} strokeWidth={1.8} fill={c}/>)
       }
     }
-    body.push(<path key={id+'axis'} d={`M${X(x)} ${clamp(Y(0),g.t,g.b)}V${Y(y)}H${clamp(X(0),g.l,g.r)}`} stroke={sub} strokeWidth={1.2} strokeDasharray="4 4" fill="none"/>)
-    if(m.part.kind!=='vertex')tags.push({x:X(x),y:Y(y),text:at,c:ink,id})
+    if(!strip||!probes.includes(m))body.push(<path key={id+'axis'} d={`M${X(x)} ${clamp(Y(0),g.t,g.b)}V${Y(y)}H${clamp(X(0),g.l,g.r)}`} stroke={sub} strokeWidth={1.2} strokeDasharray="4 4" fill="none"/>)
+    if(strip&&probes.includes(m)){
+      if(m===a)tags.push({x:X(x),y:Y(Math.max(a.y!,b.y!)),text:'x = '+n(x,5),c:green,id,up:true})
+    }else if(m.part.kind!=='vertex')tags.push({x:X(x),y:Y(y),text:at,c:ink,id})
     points.push(<Handle id={id} key={id} x={X(x)} y={Y(y)} name={id+' '+at} value={x} c={c} pick={p.pick}
       move={edit&&m.part.kind!=='vertex'?(u,v,k)=>{
         const target=clamp(round(k?x+(u||v)*keyStep:g.valX(u),keyStep/10),m.f.lo,m.f.hi)
@@ -201,15 +219,17 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     {labelTex(f.part.id)?null:f.part.id+' · '}<MathInk body={(labelTex(f.part.id)?labelTex(f.part.id)+'(x)':'y')+'='+f.tex}/>
   </InkLine>)
   const axis=plots[0]!
+  const overlay=usePlotMarks(state,p,g,tags,keys)
   return <div>
     <div style={{display:'flex',gap:'2px 20px',flexWrap:'wrap',alignItems:'center'}}>{legend}</div>
     <Board g={g} name={zh?'函数曲线与坐标':'Functions and coordinates'} xLabel={axisName(axis,'x')} yLabel={axisName(axis,'y')}
-      over={<>{points}<Tags tags={tags} w={g.w} h={g.h}/></>}>
+      over={<>{points}{overlay.marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
       <defs>{[blue,hot,green].map((c,i)=><pattern key={c} id={prefix+'abc'[i]} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={i===1?'rotate(-30)':'rotate(30)'}>
         <rect width="6" height="6" fill={mix(c,12)}/><path d="M1 0V6" stroke={mix(c,40)} strokeWidth={1.3}/>
       </pattern>)}<BandPatterns keys={keys} prefix={prefix}/></defs>
       {layers.sort((a,b)=>b.area-a.area).map(v=>v.nodes)}{body}
     </Board>
+    {overlay.extra}
     {!hidden&&marks.map(m=>{
       const use=keys.get(m)
       if(m.region)return <RegionReadout key={m.part.id} m={m} p={p} g={g} use={use}/>
@@ -219,6 +239,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     </InkLine>})}
     {edit&&marks.filter(m=>m.region).map(m=><RegionEditor key={m.part.id} m={m} p={p} use={keys.get(m)}/>)}
     {edit&&<div style={{display:'flex',gap:'6px 12px',flexWrap:'wrap'}}>
+      {overlay.editor}
       {plots.flatMap(f=>f.part.kind==='shift'?['dx','dy','sx','sy'].map(k=><NumberInput key={f.part.id+k} value={Number(f.part[k]??(k.startsWith('s')?1:0))}
         label={k} onChange={value=>edit({set:[{id:f.part.id,[k]:value}]})}/>):[])}
       {marks.filter(m=>!m.region).flatMap(m=>{

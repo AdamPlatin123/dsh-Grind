@@ -1,6 +1,7 @@
 /** A teacher may end with an ordinary question rather than an inline guess.
  * Keep the givens visible, but hold the calculated result until that question
  * is answered or skipped. Only look inside the drawing's own segment. */
+import {questionSplit,totalMentioned} from './current-change.js'
 import type { Beat } from '../../../model/lecture/order.js'
 import type { Chalk,Reading } from '../../../model/lecture/chalk/types.js'
 
@@ -13,10 +14,15 @@ export function withholdResult(beat:Beat|undefined,scene:Chalk,out:Reading|undef
   if(ask?.type!=='ask')return false
   const q=ask.question
   const context=q+' '+(ask.options??[]).join(' ')
-  if(/看(?:着|上面|这里|刚才|一下)*(?:这张)?图|根据(?:左|右|上|下|这张)?图|读图|看读数|as shown|read (?:it |the .+ )?from the (?:plot|figure|graph)/i.test(q))return false
+  // Seeing the circuit is necessary even when the result is still a question.
+  const reading=/(?:直接|照着|从图上)(?:读出|读|看读数)|已(?:经)?标(?:出|明)的|read (?:off |out )?(?:the )?(?:marked|displayed)/i.test(q)
+  const predict=/先?猜|预[测判]|估计|算一?算|求出|predict|guess|calculate/i.test(q)
+  if(!predict&&(reading||scene.domain!=='circuit'&&/看(?:着|上面|这里|刚才|一下)*(?:这张)?图|根据(?:左|右|上|下|这张)?图|读图|看读数|as shown|read (?:it |the .+ )?from the (?:plot|figure|graph)/i.test(q)))return false
   const kind=(k:string)=>scene.parts.some(p=>p.kind===k)
+  if(scene.domain==='circuit'&&kind('resistor')&&questionSplit(context))return true
   if(scene.domain==='circuit'&&kind('capacitor')&&/更像哪|变化最快|开头.{0,6}最快|先快后慢|越来越慢|先慢后快|哪条曲线|which curve|fastest|more slowly/i.test(context))return true
   if(scene.domain==='solid'&&kind('slice')&&/切面|剖面|截面|切到|切下|截到|切出|过孔|碰到|穿过|相交|面积|边形|slice|cut |section|intersect|hole|bore/i.test(q))return true
+  if(scene.domain==='math'&&scene.parts.filter(p=>p.kind==='probe').length>1&&/间距|相差|竖条.{0,6}高|高多少|gap|vertical distance/i.test(q))return true
   if(scene.domain==='math'&&kind('integral')&&/面积|积分值|面积和|area|integral/i.test(q))return true
   if(scene.domain==='quantum'&&/概率|几率|百分之几|probability|chance|likelihood/i.test(q))return true
   if(scene.domain==='signal'&&kind('conv')&&/卷积|[yY]\s*[\[(]|输出|[乘加]起来|乘积|总和|convolution|sample|sum|output/i.test(q))return true
@@ -38,6 +44,10 @@ export function previewOf(beat:Beat|undefined,s:Chalk){
   if(!beat||s.guess||beat.segment.reply!==undefined)return
   const a=beat.segment.steps.at(-1)?.do
   if(a?.type!=='ask')return
+  if(s.domain==='circuit'&&questionSplit(a.question+' '+(a.options??[]).join(' '))){
+    const given=beat.segment.steps.slice(0,beat.index+1).map(step=>step.say).join(' ')
+    return totalMentioned(s,given+(beat.step.do?.type==='ask'?' '+a.question:''))?'total':'split'
+  }
   if(s.domain==='signal'&&s.parts.some(p=>p.kind==='conv')&&
       /各自相乘|相乘再|乘积.{0,6}(和|加)|同一列|每列|逐列|multiply.{1,18}(?:add|sum)/i.test(a.question))return 'pairs'
   if(s.domain!=='motion'||s.at===undefined)return

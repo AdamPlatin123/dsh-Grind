@@ -9,6 +9,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import { handFrame, handFrameIssue } from '../../model/lecture/hand-frame.js'
+import {recoverSketch} from './velocity-sketch.js'
+import {takeCues,type Cues} from './semantic-position.js'
 import { resolveEdits } from './board-references.js'
 import { LocalDrafts } from './rejected.js'
 import { teachParameters } from './teach-form.js'
@@ -99,8 +101,8 @@ function closingPointer(args:TeachArgs){
 
 /** 备课卡、现成的问题和课后笔记写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
 const ASIDE: ReadonlySet<unknown> = new Set(['card', 'wonder', 'notes'])
-function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>, topic?:string): TeachArgs {
-  const args = unpackDraft(tidy(raw), topic)
+function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>, cues:Cues, topic?:string): TeachArgs {
+  const args = takeCues(unpackDraft(tidy(raw), topic),cues)
   let parsed = TeachArgsSchema.safeParse(args)
   // 第一次报错指明原字段；修正后仍是坏图时，只拿掉无法解析的画图动作，绝不放宽导师可传的协议。
   if (tries && !parsed.success && args && typeof args === 'object' && 'steps' in args && Array.isArray(args.steps)) {
@@ -192,7 +194,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const damaged = new Map<number,boolean>()
         const session = inCourse ? undefined : store.need(sessionId)
         const topic = session && !session.segments.length && !session.lecture.raised ? session.lecture.topic : undefined
-        let args = namedCard(readArgs(raw, tries, damaged, topic))
+        const cues:Cues=new Map()
+        let args = namedCard(readArgs(raw, tries, damaged, cues, topic))
         let { replyTo } = args
         if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer && !closingPointer(args)) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
@@ -233,8 +236,10 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const resolved=resolveEdits(args.steps,onBoard,reserved)
-        const source = { kind: args.kind, steps: resolved.steps, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const resolved=resolveEdits(args.steps,onBoard,reserved,cues)
+        const drawnSteps=topic&&!cues.size?recoverSketch(resolved.steps,topic):resolved.steps
+        if(drawnSteps!==resolved.steps)resolved.details.push('Restored the static scene and its annotations. Use grow for these parts. No simulation was inferred.')
+        const source = { kind: args.kind, steps: drawnSteps, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         // 必须配的图在第一次依赖它的那一句解决。首段、短课、举手、重写都走这里。
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []

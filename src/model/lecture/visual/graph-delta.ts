@@ -13,7 +13,7 @@ function shape(g:Network){
   return JSON.stringify([g.vertices.map(v=>[v.id,v.name]),g.edges.map(e=>[e.id,e.u,e.v,e.directed,e.weighted,e.weight])])
 }
 
-function previousChange(id:string,current:Network,history:readonly Step[]):Removed|undefined{
+export function removedEdge(id:string,current:Network,history:readonly Step[]):Removed|undefined{
   let first=history.length
   while(first>0){
     --first
@@ -118,7 +118,7 @@ export function graphDelta(scene:Chalk,line:string,history:readonly Step[]):Revi
   if(checkGraph(resolved).length)return
   const g=network(resolved)
   if(g.algorithm!=='none'||g.weighted||g.walk?.property)return
-  const last=previousChange(scene.id,g,history)
+  const last=removedEdge(scene.id,g,history)
   if(!last||!agrees(text,g,last))return
   const {u,v}=last.edge
   return rowFocus(scene,g,[g.vertices[u]!.id,g.vertices[v]!.id],text)

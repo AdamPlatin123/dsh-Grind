@@ -5,6 +5,9 @@ import { substitute } from '../chalk/graph-edit.js'
 import { modifying } from '../chalk/graph-journey.js'
 import { frames,traversalPath } from '../chalk/graph-run.js'
 import { routeText,routeUnit } from '../chalk/graph-stops.js'
+import { directedDegrees } from '../chalk/graph-property.js'
+import { removedEdge } from './graph-delta.js'
+import type { Step } from '../types.js'
 import type { Chalk,Revise } from '../chalk/types.js'
 
 const num=String.raw`\d+(?:\.\d+)?`
@@ -152,4 +155,81 @@ export function graphRecap(scene:Chalk,line:string):Revise|undefined{
   }
   if(!confirmed&&!fits(legValues,costs))return
   return {type:'revise',target:scene.id,focus:main.arcs.map(a=>a.edge.id)}
+}
+
+// A heading such as “remove X → Y” can introduce a before/after ledger.
+// Only the spoken past plus the actual deletion makes this a recap. Keep
+// new instructions on the regular editing path, even in a second clause.
+const deletion='(?:删(?:掉|除|去)?|封(?:掉|闭)?|去掉|移除|断开|切断)'
+const subject='(?:[一1这那]条)?(?:有向)?(?:边|弧|路)?§(?:这条边|的边)?'
+const completed=deletion+'(?:'+subject+'|它|这条边)?(?:之?后|以后|了|过)'
+function lookingBack(body:string){
+  if(/[?？]|如果|假如|假设|要是|是否|怎么|还没|没有|并未|尚未|猜|请|试试|再|另|接着|接下来|下一步|现在把|重新|恢复|还原|加回|补回|多一条|无向|准备|还要|打算/.test(body))return false
+  const spoken=body.split('\n')[0]!
+  if(!/原先|原来|原本|之前|刚刚|刚才|已经|记过|少了|过后|之后|以后/.test(spoken)&&!new RegExp(completed,'u').test(spoken))return false
+  const rest=body
+    .replace(new RegExp('\n'+deletion+subject+':','u'),'')
+    .replace(new RegExp(completed,'gu'),'')
+    .replace(new RegExp('(?:它|这条边|§)一'+deletion,'gu'),'')
+    .replace(new RegExp(deletion+'(?:它|这条边)(?=也?(?:两边|两列|两栏|两端)各?少)','gu'),'')
+  return !modifying(rest)&&!/封|改|添|补|换|连上|重连|多了|加(?!起来|在一起|和|法)/.test(rest)
+}
+
+/** false means the stated edge or a count contradicts this board. An
+ * ambiguous instruction is left to the normal graph editor instead. */
+export function degreeRecap(original:Chalk,scene:Chalk,history:readonly Step[],say:string,note:string):Revise|false|undefined{
+  if(original.id!==scene.id||scene.guess||original.guess||say.length+note.length>2500)return
+  if(history.some(s=>s.do?.type==='chalk'||s.beside?.type==='chalk'))return
+  const g=network(scene)
+  const last=removedEdge(scene.id,g,[{say:'',do:original},...history])
+  if(!last||!last.edge.directed||last.before.edges.length!==network(original).edges.length)return
+  const {u,v}=last.edge
+  if(u===v||g.edges.some(e=>e.u===u&&e.v===v))return
+  const before=directedDegrees(last.before),after=directedDegrees(g)
+  if(!before||!after)return
+  const from=g.vertices[u]!,to=g.vertices[v]!
+  const endpoint=(axis:string)=>axis==='出度'?from:to
+  const choice=g.vertices.map(x=>x.name).sort((a,b)=>b.length-a.length).map(escaped).join('|')
+  const pair=new RegExp('(?<![A-Za-z0-9_])('+choice+')\\s*(→|←|指向|连到)\\s*('+choice+')(?![A-Za-z0-9_])','gu')
+  const words=(say+'\n'+note).replace(/[*$`]/gu,'').replace(/：/gu,':')
+    .replace(/->|\\(?:to|rightarrow)\b/gu,'→').replace(/<-|\\leftarrow\b/gu,'←')
+  if(words.includes('§')||!words.includes('入度')||!words.includes('出度'))return
+  let conflict=false,confirmed=false
+  // Numeric vertex names can coincide with both numbers of a degree
+  // transition. Keep an arrow attached to a count out of the edge parser.
+  const claims=words.replace(/[^\S\n]/gu,'')
+    .replace(/((?:总和|之和|合计|边数|入度和?|出度和?)(?:都|均)?(?:[:=从由]|是|为|等于)?\d+)→(?=\d)/gu,'$1变成')
+  const line=claims.replace(pair,(_,a:string,arrow:string,b:string)=>{
+    const [x,y]=arrow==='←'?[b,a]:[a,b]
+    if(x!==from.name||y!==to.name)conflict=true
+    return '§'
+  })
+  if(!line.includes('§')||!lookingBack(line.replace(/\d+(?:变成|变为)\d+/gu,'')))return
+
+  // A numeric transition is not a second directed edge. Check both
+  // endpoints of the transition before consuming it, including the name
+  // in a marginal note like “少在 X 身上”.
+  const total=/(?:(入度|出度)(?:总和|之和|和|合计)|(?:两个|两列|两栏)?总和|边数|(?:只|还)?剩(?:下)?)(?:各自|都|均)?(?:是|为|等于|=|:|有|从|由)?(?:(\d+)(?:→|变成|变为|降到|减到|到))?(\d+)(?:[（(]少在([^()（）\n]+?)身上[)）])?/gu
+  const role=new RegExp('(?<![A-Za-z0-9_])('+choice+')(?:的)?(出度|入度)(?:(?:从|由)?(\\d+)(?:→|变成|变为|降到|减到|到)(\\d+))?','gu')
+  const rest=line.replace(total,(_,axis:string,old:string,value:string,where:string)=>{
+    if(Number(value)!==g.edges.length||old&&Number(old)!==last.before.edges.length)conflict=true
+    if(where&&(!axis||where!==endpoint(axis).name))conflict=true
+    confirmed=true
+    return ''
+  }).replace(role,(_,name:string,axis:string,old:string,value:string)=>{
+    if(name!==endpoint(axis).name)conflict=true
+    if(old){
+      const [i,key]=axis==='出度'?[u,'out'] as const:[v,'into'] as const
+      if(Number(old)!==before[i]![key]||Number(value)!==after[i]![key])conflict=true
+      confirmed=true
+    }
+    return ''
+  }).replace(/(少|减少|记|贡献)(?:过|了)?(\d+|[一二两三四五六七八九十])(?:次)?/gu,(_,verb:string,n:string)=>{
+    if(n!=='1'&&n!=='一')conflict=true
+    if(verb.endsWith('少'))confirmed=true
+    return ''
+  }).replace(/→(?=删它|删这条边)/gu,'')
+  if(conflict||/[→←↔]|指向|连到/.test(rest))return false
+  if(!confirmed||/\d|少在|[A-Za-z]/.test(rest))return
+  return {type:'revise',target:scene.id,focus:[from.id,to.id]}
 }

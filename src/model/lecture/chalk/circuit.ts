@@ -1,3 +1,4 @@
+import { equivalentReading } from './circuit-arithmetic.js'
 import { changeOf, reconnected } from './circuit-change.js'
 import { discrepancy } from './circuit-compare.js'
 import { amplifierPlan, amplifierScore } from './circuit-amplifier.js'
@@ -173,8 +174,10 @@ function plan(q:Inquiry):Proposal|undefined{
   if(score(q)<2)return
   try{
     let text=clean(q.text),g=givens(text)
-    if(q.previous?.domain==='circuit'&&continuing(q)){
-      return followCircuit(q.previous,text,q.zh)
+    if(q.previous?.domain==='circuit'){
+      const reading=equivalentReading(q.previous,q.text,q.zh)
+      if(reading)return reading
+      if(continuing(q))return followCircuit(q.previous,text,q.zh)
     }
     const background=clean(q.context)
     if(!g.length&&background&&!text.includes(background)&&scoreTopic(background)>0){

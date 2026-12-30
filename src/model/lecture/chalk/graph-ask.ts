@@ -56,6 +56,12 @@ export function counts(s:string) {
   // Remove the reference, leaving any actual totals in the same sentence.
   s=s.replace(/(?:同|每|任意|任取|任选|这|那|某|另外|另|从|选|以|对|固定|随便找)\s*(?:同|任意)?\s*[1一]\s*(?:个?(?:顶点|结点|节点|点)|条(?:有向|无向)?边|条弧)/gu,' ')
     .replace(/(?<![\d零一二三四五六七八九十])[1一]\s*个?(?:顶点|结点|节点|点)(?=出发|开始访问|作为起点)/gu,' ')
+    // Pairs in a traversal or a statement about arbitrary vertices do
+    // not set the order of the whole graph. Keep actual totals elsewhere.
+    .replace(/(?:任意|任取|任选|这|那|某|相邻的?|连续的?|挨着的?|挨在一起的?|前后紧?接的?|依次访问的?|先后访问的?|刚访问的?)\s*(?:[两二三四五六七八九十]|\d+)\s*个?(?:顶点|结点|节点|个点)/gu,' ')
+    .replace(/(?:[两二2]\s*个?(?:顶点|结点|节点|个点))(?=之间|间有没有|前后相邻|访问顺序相邻)/gu,' ')
+    .replace(/\b(?:any|these|those|consecutive|adjacent|successive)\s+\d+\s+(?:vertices|nodes)\b/giu,' ')
+    .replace(/(?:一定|可能|必须|总|就|不一定)(?:都)?(?:有|存在|要有)\s*[一1]\s*条(?:有向|无向)?边/gu,' ')
   const n=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:个)?(?:顶点|结点|节点|个点)|(\d+)\s+(?:vertices|nodes)/i)
   const m=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:条(?:有向|无向)?边|条弧)|(\d+)\s+edges/i)
   return {n:n?count(n[1]??n[2]!):undefined,m:m?count(m[1]??m[2]!):undefined}

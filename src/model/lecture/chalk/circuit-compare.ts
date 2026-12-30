@@ -17,18 +17,37 @@ function group(n:Net){
   }
   return (x:string)=>ids.get(x)!
 }
-function parallelPairs(n:Net) {
+// For a complete single-supply resistive circuit, also compare each load
+// across the input pins. R1 ∥ (R2 + R3) has no parallel resistor pair.
+function input(n:Net) {
+  const sources=n.edges.filter(p=>supply(p)||p.kind==='current')
+  if(sources.length===1&&!n.amp&&!n.cap&&!n.diode)return sources[0]
+}
+function parallelPairs(n:Net,names:Set<string>,pins?:Edge) {
   const roots=group(n),rs=n.edges.filter(ohmic)
-  const pairs:number[][]=[]
+  if(pins)rs.push(pins)
+  const tag=(e:Edge)=>e===pins?'@input':names.has(e.id.toLowerCase())?e.id.toLowerCase():''
+  const pairs:{key:string;lo:number;hi:number}[]=[]
   for(const [i,p] of rs.entries())for(const q of rs.slice(i+1)){
     const a=roots(p.a),b=roots(p.b),x=roots(q.a),y=roots(q.b)
-    if(a===x&&b===y||a===y&&b===x)pairs.push([p.value!,q.value!].sort((u,v)=>u-v))
+    if(!(a===x&&b===y||a===y&&b===x))continue
+    // The supply's voltage is checked separately; compare resistances only.
+    const other=q===pins?p.value:q.value
+    pairs.push({key:[tag(p),tag(q)].sort().join('/'),lo:Math.min(p.value,other),hi:Math.max(p.value,other)})
   }
-  return pairs.sort((p,q)=>p[0]!-q[0]!||p[1]!-q[1]!)
+  return pairs.sort((p,q)=>p.key.localeCompare(q.key)||p.lo-q.lo||p.hi-q.hi)
 }
-function sameParallels(a:Net,b:Net) {
-  const left=parallelPairs(a),right=parallelPairs(b)
-  return left.length===right.length&&left.every((pair,i)=>pair.every((r,j)=>same(r,right[i]![j]!)))
+function sameParallels(a:Net,b:Net,explicit:Set<string>,revision:boolean) {
+  // Arbitrary drawing labels carry no identity. A resistor explicitly
+  // named by the learner keeps its role even if another has the same value.
+  const known=new Set(a.edges.filter(ohmic).map(p=>p.id.toLowerCase()))
+  const names=new Set(b.edges.filter(ohmic).map(p=>p.id.toLowerCase()).filter(k=>known.has(k)&&(revision||explicit.has(k))))
+  const pinA=input(a),pinB=input(b)
+  const left=parallelPairs(a,names,pinB&&pinA),right=parallelPairs(b,names,pinA&&pinB)
+  return left.length===right.length&&left.every((pair,i)=>{
+    const other=right[i]!
+    return pair.key===other.key&&same(pair.lo,other.lo)&&same(pair.hi,other.hi)
+  })
 }
 
 export function discrepancy(question:Inquiry,expected:Chalk,actual:Chalk){
@@ -76,7 +95,7 @@ export function discrepancy(question:Inquiry,expected:Chalk,actual:Chalk){
   }
   if(a.cap&&b.cap&&!same(a.cap.initial,b.cap.initial))return zh?'请沿用题给的电容初始电压。':'Preserve the initial capacitor voltage.'
   const ra=a.edges.filter(ohmic),rb=b.edges.filter(ohmic)
-  if(ra.length===rb.length&&ra.length>=2&&!sameParallels(a,b)&&
+  if(ra.length===rb.length&&ra.length>=2&&!sameParallels(a,b,explicit,revision)&&
     !b.edges.some(p=>p.kind==='switch'&&!p.closed))
     return zh?'这些电阻的串并联关系与题目不同。':'The series and parallel groups do not match the question.'
   return undefined

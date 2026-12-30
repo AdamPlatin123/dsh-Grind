@@ -1,5 +1,6 @@
 import { checkGraph, network } from '../chalk/graph-data.js'
 import { directedDegrees } from '../chalk/graph-property.js'
+import { degreeRecap } from './graph-recap.js'
 import type { Chalk } from '../chalk/types.js'
 import type { Step, TableAction } from '../types.js'
 
@@ -69,7 +70,12 @@ export function graphDegree(previous:Chalk,steps:readonly Step[],index:number,zh
   const edited=steps.slice(0,index).some(s=>s.do?.type==='revise'&&s.do.target===previous.id&&(s.do.add?.length||s.do.drop?.length||s.do.set?.some(e=>e.from||e.to)))
   if(action.type==='write'){
     const line=clean(step.say+'。'+action.text)
-    if(!edited||!old||!/(入度|出度)/.test(line)||/[?？]|如果|假如|请|再(?:把|加|反|改|删|添)|现在把|新增|移除|删掉|改成|改为|接下来|下一步/.test(line))return
+    if(!old||!original||!/(入度|出度)/.test(line))return
+    if(/删|封|去掉|移除|断开|切断/.test(line)){
+      const cue=degreeRecap(original,previous,steps.slice(0,index),step.say,action.text)
+      return cue===false?problem:cue?{...step,beside:cue}:undefined
+    }
+    if(!edited||/[?？]|如果|假如|请|再(?:把|加|反|改|删|添)|现在把|新增|改成|改为|接下来|下一步/.test(line))return
     const checked=summary(line,now,old)
     return checked===undefined?undefined:checked?step:problem
   }

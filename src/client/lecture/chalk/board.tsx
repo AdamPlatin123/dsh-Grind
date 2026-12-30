@@ -253,7 +253,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     </div><div><div className="dt2-chalk-compare">{second}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
-    {held&&!(base.domain==='rig'&&base.at===0)&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
+    {held&&preview!=='total'&&preview!=='split'&&!(base.domain==='rig'&&base.at===0)&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
     {!hidden&&!editing&&item.beat>=0&&(!item.moves.length||stillSame)&&turn.guess&&frame===to&&
       (base.domain!=='sightline'||frame===activeEnd)&&
       <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}
