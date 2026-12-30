@@ -1,3 +1,4 @@
+import {digits} from '../../../model/lecture/physics/controls.js'
 import {PlaceOnAxis,blue,ink,muted,seq,spot,useMark,waitingForMark,warm,paper} from './paper.js'
 import {Txt} from './p18-ink.js'
 import {navy} from './c01-ink.js'
@@ -9,7 +10,7 @@ export function useSheet(compact:boolean|undefined,t:number){
 }
 
 // 预测在图上完成。数轴边界只依赖题设，整数刻度才画小格。作答后保留原标记。
-export function GuessRail({w,h,answer,left=32,right=32}:{w:number;h:number;answer:number;left?:number;right?:number}){
+export function GuessRail({w,h,answer,left=32,right=32,keepLabel=false}:{w:number;h:number;answer:number;left?:number;right?:number;keepLabel?:boolean}){
   const mark=useMark()
   if(!mark||mark.choice)return null
   const {min,max,step,unit}=mark.axis,width=w-left-right,dx=width/(max-min),X=(n:number)=>left+dx*(n-min),y=h-32
@@ -17,14 +18,14 @@ export function GuessRail({w,h,answer,left=32,right=32}:{w:number;h:number;answe
   const major=whole?[1,2,3,4,5,10].find(k=>k*8>=count)??10:1,divisions=whole?count:4
   const full=waitingForMark(mark)
   return <g>
-    {full&&<Txt x={w/2} y={y-25} w={w-20} text={mark.label+(unit?' / '+unit:'')} c={navy} size={18} bold/>}
+    {(full||keepLabel)&&<Txt x={w/2} y={y-25} w={w-20} text={mark.label+(unit?' / '+unit:'')} c={navy} size={18} bold/>}
     <path d={`M${left} ${y}h${width}`} stroke={navy} strokeWidth={2}/>
     {seq(divisions+1).map(i=>{
       const n=min+i*(max-min)/divisions,on=i===0||i===divisions||i%major===0&&divisions-i>=major*.66
       const px=X(n)
       return <g key={i}>
         <path d={`M${px} ${y}v${on?7:3}`} stroke={on?ink:muted} strokeWidth={1.45}/>
-        {on&&<Txt x={px} y={y+25} w={Math.min(60,width*major/divisions-2)} text={String(+n.toPrecision(6))} c={muted} size={16}/>}
+        {on&&<Txt x={px} y={y+25} w={Math.min(60,width*major/divisions-2)} text={digits(n,6)} c={muted} size={16}/>}
       </g>
     })}
     {mark.value!==undefined&&<g data-mark="" {...spot('guess',mark.describe(mark.value))}>

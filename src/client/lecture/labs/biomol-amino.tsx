@@ -11,9 +11,12 @@ type State=ReturnType<typeof aminoAt>
 function Structure({a,x,y,zh,waiting}:{a:State;x:number;y:number;zh:boolean;waiting:boolean}){
   const label=waiting?(zh?'酸端代表式':'Acidic limit'):
     (a.tie?(zh?'主型之一':'One of two'):(zh?'主要形态':'Main form'))+'  z = '+signed(a.charge)
+  const gly=a.side==='H'
   return <g transform={`translate(${x} ${y})`} {...spot('formula',label)}>
     <g stroke={ink} fill="none" strokeWidth={2.45} strokeLinecap="round">
-      <path d="M-41 0H-16 M0-15V-29 M0 16V31 M15 0H37"/>
+      <path d="M-41 0H-16 M0-15V-29 M15 0H37"/>
+      {/* Asp、Lys 的键对着侧链首个 CH₂，不能落在缩写中央的羧基或下标上。 */}
+      <path d={gly?'M0 16V31':'M-10 12L-36 31'}/>
       <path d="M57-11l11-19 M62-8l11-19 M61 6l9 8"/>
     </g>
     <Txt x={0} y={7} text="C" w={21} size={21} bold c={ink}/>
@@ -25,7 +28,8 @@ function Structure({a,x,y,zh,waiting}:{a:State;x:number;y:number;zh:boolean;wait
     {a.amino&&<Proton x={-47} y={-15}/>}
     <Txt x={78} y={28} text="O" w={19} size={19} bold c={print}/>
     {a.carboxyl?<Txt x={95} y={28} text="H" w={20} size={18} bold c={coral}/>:<Proton x={90} y={3} sign={-1}/>}
-    <Txt x={0} y={52} w={139} text={a.side} size={18} c={a.side==='H'?ink:print} bold/>
+    <Txt x={gly?0:a.side.startsWith('(')?-48:-42} y={52} w={129} align={gly?'middle':'start'}
+      text={a.side} size={18} c={gly?ink:print} bold id="side"/>
     <Txt x={0} y={78} text={label} size={15.5} bold w={191} c={waiting?muted:ionColor(a.charge)}/>
   </g>
 }
@@ -63,7 +67,7 @@ export function AminoCharge({p,t,zh,uid,compact,counterpart}:SceneProps){
   const shown=waiting?'?':signed(a.net,4)
   return <>
     <Txt x={compact?64:144} y={25} text={acid.name[zh?0:1]} size={18} w={compact?123:240} c={print} bold id="acid"/>
-    <Txt x={compact?186:374} y={25} text={`pH ${fmt(ph,4)}`} size={18} w={compact?114:154} c={ochre} bold id="ph"/>
+    <Txt x={compact?186:374} y={25} text={`pH ${fmt(ph,6)}`} size={18} w={compact?114:154} c={ochre} bold id="ph"/>
     <Txt x={compact?321:540} y={25} text={`z̄ = ${shown}`} size={18} w={compact?148:180} c={print} bold id="output"/>
     <Structure a={a} x={compact?103:145} y={compact?91:88} zh={zh} waiting={waiting}/>
     <Mixture a={a} x={compact?210:16} y={compact?78:207} w={compact?182:260}
@@ -74,7 +78,7 @@ export function AminoCharge({p,t,zh,uid,compact,counterpart}:SceneProps){
     {!waiting&&<>
       <Trace points={curve} id="curve" name={zh?'平均电荷随 pH 变化':'Mean charge versus pH'} c={blue} width={2.95}/>
       <Dot x={X(acid.pi)} y={Y(0)} c={teal} r={5.3} open id="pi" name={'pI ≈ '+fmt(acid.pi,4)}/>
-      <Cursor g={g} input={a.ph} value={a.net} label={`pH ${fmt(ph,5)} · z̄ = ${shown}`}/>
+      <Cursor g={g} input={a.ph} value={a.net} label={`pH ${fmt(ph,6)} · z̄ = ${shown}`}/>
       <Drag cx={X(a.ph)} cy={Y(a.net)} control="ph" at="end" value={g.unX} r={21} label={zh?'沿曲线改变 pH':'Change pH on the curve'}/>
     </>}
     <VerticalGuess x={X(target.ph)} y={g.y} h={g.h} zero={g.zero} unit={g.unit} value={target.net}/>

@@ -123,7 +123,7 @@ export function Lock({p,t,zh,uid,compact,counterpart}:SceneProps){
   return <g>
     <Circuit {...{a,w,zh,hide}} inherit={!!p.inherit} locked={!!mark}/>
     <Schedule {...{w,a,n,zh,hide}} locked={!!mark} shade={uid+'wait'}/>
-    {mark?<GuessRail w={w} h={h} answer={a.waited}/>:<>
+    {mark?<GuessRail w={w} h={h} answer={a.waited} keepLabel/>:<>
       <Txt x={w*.395} y={h-15} align="end" w={w*.39} text={wait} c={navy} bold size={19} id="wait"/>
       <Txt x={w*.426} y={h-15} w={w*.055} text="=" size={19} c={muted}/>
       <Txt x={w*.46} y={h-15} align="start" w={w*.525} size={18} c={a.extra?warm:ink} id="during"

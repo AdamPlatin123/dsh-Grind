@@ -64,7 +64,7 @@ function Mux({w,a,zh,hide,imm,second}:{w:number;a:Pipe;zh:boolean;hide:boolean;i
     {key:'ID/EX',v:a.latch,rd:1},
   ]
   const operands=small?107:140,counts=small?145:185
-  const title=a.selected?(zh?`第 ${a.ex} 拍 · 第三条执行`:`Cycle ${a.ex} · Third EX`):
+  const title=a.cycle>a.ex?(zh?`第 ${a.ex} 拍 EX 快照`:`EX snapshot · cycle ${a.ex}`):a.selected?(zh?`第 ${a.ex} 拍 · 第三条执行`:`Cycle ${a.ex} · Third EX`):
     hide?zh?'第三条的输入？':'Third input?':a.bubble?zh?'执行级气泡':'EX bubble':
     a.hold?zh?'暂停译码':'Hold ID':zh?'第三条等执行':'Await third EX'
   const bus=a.load?`M[0] = ${second}`:zh?'立即数':'Immediate'

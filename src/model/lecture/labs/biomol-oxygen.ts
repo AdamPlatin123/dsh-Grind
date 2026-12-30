@@ -39,7 +39,7 @@ function feedback(p:Params,t:number,zh:boolean){
 }
 export const oxybind=lab({
   title:['血红蛋白和肌红蛋白的氧结合','Hemoglobin and myoglobin oxygen binding'],
-  cue:/(?:血红蛋白|肌红蛋白|\b[HM]b\b).{0,25}(?:协同|结合氧|氧结合|氧解离|氧分压|氧饱和|半饱和|占有率|亲和力|别构|变构|亚基|血红素|肌红蛋白|血红蛋白|P[_ ]?(?:50|₅₀)|希尔|Hill)|(?:氧分压|氧结合|氧解离|氧饱和|协同|亲和力|半饱和|血红素|希尔).{0,18}(?:血红蛋白|肌红蛋白|\b[HM]b\b)|\b(?:ha?emoglobin|myoglobin|Hb)\b.{0,32}(?:oxygen|saturat|binding|affinity|cooperativ|Hill|alloster|P50|subunits?|myoglobin)|\bMb\b.{0,28}(?:oxygen|heme|haem|half.saturat|P50|P₅₀)|(?:oxy(?:gen)? binding|cooperativity|Hill (?:plot|coefficient)|saturation).{0,28}\b(?:ha?emoglobin|myoglobin|Hb|Mb)\b/i,
+  cue:/(?:血红蛋白|肌红蛋白|\b[HM]b\b).{0,25}(?:协同|结合氧|氧结合|氧解离|氧分压|氧饱和|饱和度|携氧|半饱和|占有率|亲和力|别构|变构|亚基|血红素|肌红蛋白|血红蛋白|P[_ ]?(?:50|₅₀)|希尔|Hill)|(?:氧分压|氧结合|氧解离|氧饱和|协同|亲和力|半饱和|血红素|希尔).{0,18}(?:血红蛋白|肌红蛋白|\b[HM]b\b)|\b(?:ha?emoglobin|myoglobin|Hb)\b.{0,32}(?:oxygen|saturat|binding|affinity|cooperativ|Hill|alloster|P50|subunits?|myoglobin)|\bMb\b.{0,28}(?:oxygen|heme|haem|half.saturat|P50|P₅₀)|(?:oxy(?:gen)? binding|cooperativity|Hill (?:plot|coefficient)|saturation).{0,28}\b(?:ha?emoglobin|myoglobin|Hb|Mb)\b/i,
   why:['血红蛋白半饱和时，每个分子都正好带两个氧分子吗？','At 50% saturation, does each Hb carry two O₂?'],
   controls:[
     {...ctl('pressure','氧分压 pO₂','Oxygen pressure pO₂',0,100,26,1,'Torr'),crossing:p=>p.p50!},
@@ -60,7 +60,7 @@ export const oxybind=lab({
   hint:['拖金点同时读两条线。点 Hb 或 Mb 的 P₅₀，比较达到半饱和要多大的分压。','Drag the gold point through both curves. Select either P₅₀ to compare the pressures needed for half-saturation.'],
   note:feedback,feedback,
   still:p=>p.pressure===0?'At zero oxygen pressure no site is occupied.':undefined,
-  caption:['菱形代表血红素。外环和曲线表示群体的位点占有率。Hb 用 Hill 近似，Mb 用单位点模型。','Diamonds mark hemes. Rings and curves show site occupancy across a population. Hill approximation for Hb, one site for Mb.'],
+  caption:['组装示意不按比例。菱形标血红素。外环和曲线表示群体的位点占有率。Hb 用 Hill 近似，Mb 用单位点模型。','Schematics are not to scale. Diamonds mark hemes. Rings and curves give site occupancy across a population. Hill approximation for Hb, one site for Mb.'],
   math:[tex`Y=\frac{(p/P_{50})^{n}}{1+(p/P_{50})^{n}},\quad Y(P_{50})=\frac12`,
     tex`\langle N_{\mathrm{O}_2}\rangle_{\mathrm{Hb}}=4Y_{\mathrm{Hb}},\quad \langle N_{\mathrm{O}_2}\rangle_{\mathrm{Mb}}=Y_{\mathrm{Mb}}`,
     tex`\left.\frac{dY}{dp}\right|_{P_{50}}=\frac{n}{4P_{50}}`],

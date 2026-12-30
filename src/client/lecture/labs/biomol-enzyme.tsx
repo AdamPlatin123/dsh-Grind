@@ -14,12 +14,14 @@ export function EnzymeRate({p,t,zh,compact,uid,counterpart,rulers}:SceneProps){
   const reach=rulers?.find(c=>c.key==='s')?.max??20
   const maxS=niceTop(Math.max(reach,p.s!,p.km!,a.km,counterpart?.s??0,counterpart?.km??0,
     counterpart?apparent(counterpart).km:0))
-  const g=compact?axes(57,211,312,91,maxS,top):axes(392,48,219,161,maxS,top)
+  const g=compact?axes(68,211,301,91,maxS,top):axes(392,48,219,161,maxS,top)
   const {X,Y}=g
   const value=(n:number)=>waiting?'?':fmt(n,5)
   const slot=zh?[.19,.18,.19,.245,.195]:[.15,.165,.215,.295,.175]
   const conditions=zh?0:1
-  const vclass=inhibition[a.mode]!.name[conditions]
+  const near=a.mode===4&&fmt(p.alpha!,4)===fmt(p.prime!,4)
+  const mode=near&&compact&&!zh?'Mixed':inhibition[a.mode]!.name[conditions]
+  const vclass=mode+(near?(p.alpha!>p.prime!?' · α > α′':' · α < α′'):'')
   const sub=waiting?p.s!:a.s
   const curve=(base:boolean)=>poly(180,f=>{
     const s=f*f*maxS,r=rateAt(p,s)
@@ -32,7 +34,7 @@ export function EnzymeRate({p,t,zh,compact,uid,counterpart,rulers}:SceneProps){
     <Txt x={compact?95:83} y={compact?183:249} w={compact?180:154} text={'Kₘ′ = '+value(a.km)+' mM'} c={blue} size={16.5} bold id="half"/>
     <Txt x={compact?294:255} y={compact?183:249} w={compact?206:183} text={'Vmax′ = '+value(a.vmax)+' μM/s'} c={blue} size={16.5} bold id="limit"/>
     <Grid g={g} xt={[0,.25,.5,.75,1].map(f=>f*maxS)} xf={v=>fmt(v,5)} yt={[0,top/2,top]}
-      yf={v=>fmt(v,5)} yWidth={compact?46:55} xWidth={compact?50:45}/>
+      yf={v=>fmt(v,5)} yWidth={compact?58:55} xWidth={compact?50:45}/>
     {!waiting&&<>
       <Guide x={g.x} y={Y(a.vmax)} u={g.right} v={Y(a.vmax)} color={blue} width={1.65}/>
       {!!a.mode&&<Trace points={curve(true)} c={muted} id="control" name={zh?'无抑制参照':'Uninhibited'} dash="6 5" width={2.15}/>}

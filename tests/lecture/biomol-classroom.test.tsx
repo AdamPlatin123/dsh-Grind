@@ -93,3 +93,23 @@ for(const [name,m] of Object.entries(models)){
     }
   })
 }
+
+it('换侧链时保留首个 CH₂ 的连接位置，接近等值的混合抑制仍能看出方向',()=>{
+  const AA=views.aminocharge,Rate=views.enzrate
+  for(const zh of [true,false]){
+    const root=document.createElement('div')
+    for(const amino of [1,2])for(const ph of [0,2.765014,14]){
+      root.innerHTML=renderToStaticMarkup(<svg><AA name="aminocharge" p={{amino,ph}} t={6} compact={zh} zh={zh} uid="aa"/></svg>)
+      const group=root.querySelector('[data-spot="side"]')
+      expect(group?.getAttribute('text-anchor')).toBe('start')
+      expect(group?.textContent).toMatch(amino===1?/^CH₂–COO/:/^\(CH₂\)₄–NH/)
+      expect(root.querySelector('[data-spot="ph"]')?.textContent).toBe('pH '+ph)
+    }
+    for(const alpha of [1.9999999,2.0000001]){
+      root.innerHTML=renderToStaticMarkup(<svg><Rate name="enzrate" p={{s:2,km:2,vmax:120,alpha,prime:2}}
+        t={6} compact={zh} zh={zh} uid="en"/></svg>)
+      expect(root.querySelector('[data-spot="mode"]')?.textContent).toContain(alpha>2?'α > α′':'α < α′')
+      expect(root.querySelector('[data-spot="alpha"]')?.textContent).toContain(String(alpha))
+    }
+  }
+})

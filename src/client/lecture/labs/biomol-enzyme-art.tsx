@@ -61,9 +61,13 @@ export function EnzymeMap({a,compact,zh,alpha,prime,waiting,uid}:{
     <Txt x={(start+end)/2} y={y-13} w={42} size={15} bold c={print} text="+ S"/>
     {([[x,alpha,'α'],[other,prime,'α′']] as const).map(([left,factor,sym])=>{
       const open=factor>1
-      return <g key={sym} {...spot(sym==='α'?'alpha':'prime',sym+' = '+fmt(factor,5))}>
+      const close=alpha!==prime&&fmt(alpha,4)===fmt(prime,4)
+      const actual=fmt(factor,close?7:4)
+      const condition=sym+(Number(actual)===factor?' = ':' ≈ ')+actual
+      return <g key={sym} {...spot(sym==='α'?'alpha':'prime',sym+' = '+factor)}>
         <Exchange x={left} y={y+26} len={below-y-56} open={open} vertical/>
-        <Txt x={left+63} y={(y+below)/2+4} w={108} text={`${open?'+ I · ':''}${sym} = ${fmt(factor,4)}`}
+        <Txt x={left+(compact?80:70)} y={(y+below)/2+4} w={compact?144:128}
+          text={(open?'+ I · ':'')+(actual.length>6?condition.replaceAll(' ',''):condition)}
           c={open?violet:muted} size={15} bold={open}/>
       </g>
     })}

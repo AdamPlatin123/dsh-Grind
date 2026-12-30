@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {bus,writePlan,linesAt,writeAt} from '../../src/model/lecture/labs/sysarch-iic.js'
+import {bus,writePlan,linesAt,writeAt,wireState} from '../../src/model/lecture/labs/sysarch-iic.js'
 const p={address:80,target:80,data:165,accept:1,fast:0}
 
 describe('iicwrite · open-drain single-byte write',()=>{
@@ -10,6 +10,9 @@ describe('iicwrite · open-drain single-byte write',()=>{
     expect(writeAt(p,6)).toMatchObject({sda:0,scl:1,samples:0})
     expect(writeAt(p,90)).toMatchObject({wire:'0xA0',samples:8,master:true,device:false,sda:0,scl:1})
     expect(writeAt(p,94)).toMatchObject({samples:8,master:false,device:true,sda:0,scl:0})
+    expect(wireState(writeAt(p,94),true)).toBe('地址应答位')
+    expect(writeAt(p,99.999)).toMatchObject({addrAck:'—',samples:8,device:true,sda:0,scl:1})
+    expect(wireState(writeAt(p,100),true)).toBe('地址 ACK')
     expect(writeAt(p,100)).toMatchObject({addrAck:'ACK',samples:9,master:false,device:true,sda:0,scl:1})
     expect(writeAt(p,180)).toMatchObject({payload:'0xA5',samples:17,sda:1,scl:1})
     expect(writeAt(p,190)).toMatchObject({dataAck:'ACK',samples:18,accepted:1,master:false,device:true,sda:0})

@@ -102,7 +102,7 @@ export function PageClock({p,t,zh,compact}:SceneProps){
       <Txt x={r} y={y+1} w={125} text={(zh?'写回 ':'Saved · ')+saved} c={a.written?teal:muted} size={16} id="saved"/>
     </>}
     <Txt x={mid} y={small?247:111} w={width-2} text={clockLine(a,zh)} size={18} c={ink} bold id="event"/>
-    {hide?<Txt x={mid} y={historyY+7} w={width} text={zh?'R 是访问位，D 是脏位':'R · Reference       D · Dirty'} c={muted}/>:seq(5).map(i=>{
+    {hide?<Txt x={mid} y={historyY+7} w={width} text={zh?'R 是访问位，D 是脏位':'R = Reference · D = Dirty'} c={muted}/>:seq(5).map(i=>{
       const cx=left+(i+.5)*delta+2,page=a.seen[i]
       const selected=!!page&&i===a.seen.length-1&&!!a.victim
       return <g key={i}>

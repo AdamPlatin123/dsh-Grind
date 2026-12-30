@@ -50,7 +50,7 @@ function explain(p:Params,t:number,zh:boolean){
 }
 export const enzrate=lab({
   title:['酶促动力学与可逆抑制','Enzyme kinetics and reversible inhibition'],
-  cue:/酶(?:促反应|促|反应|催化)?动力学|酶促(?:反应)?(?:初速|速率|速度)|酶的?可逆抑制|(?:米氏|米曼|米氏?[－–—-]曼氏?)(?:方程|常数|动力学|曲线|模型)|米哈[伊依]利斯.{0,12}(?:方程|常数|动力学)|竞争性?抑制(?:剂|作用|曲线|动力学)?|(?:反竞争|非竞争|混合型?).{0,4}酶抑制|底物浓度.{0,20}(?:初速|酶促|反应速率|Km)|enzyme (?:kinetics|inhibition|initial rate)|michaelis[\s–—-]*menten|(?:non[- ]?|un)?competitive inhibition|substrate concentration.{0,25}(?:rate|velocity|Km)/i,
+  cue:/酶(?:促反应|促|反应|催化)?动力学|酶(?:促(?:反应)?)?的?(?:初速|速率|速度)|酶的?可逆抑制|(?:米氏|米曼|米氏?[－–—-]曼氏?)(?:方程|常数|动力学|曲线|模型)|米哈[伊依]利斯.{0,12}(?:方程|常数|动力学)|竞争性?抑制(?:剂|作用|曲线|动力学)?|(?:反竞争|非竞争|混合型?).{0,4}酶抑制|底物浓度.{0,20}(?:初速|酶促|反应速率|Km)|enzyme (?:kinetics|inhibition|initial rate)|michaelis[\s–—-]*menten|(?:non[- ]?|un)?competitive inhibition|substrate concentration.{0,25}(?:rate|velocity|Km)/i,
   why:['初速降低时，半速浓度和速率上限一定都变了吗？','Must a slower enzyme have a lower limiting rate?'],
   controls:[
     {...domain(ctl('s','底物浓度 [S]','Substrate [S]',0,10,2,.1,'mM'),0,20),crossing:p=>apparent(p).km},

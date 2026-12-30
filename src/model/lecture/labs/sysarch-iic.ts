@@ -48,6 +48,7 @@ export function wireState(a:BusFrame,zh:boolean){
   const b=a.slot!
   if(b.ack){
     const what=b.i===8?zh?'地址':'Address':zh?'数据':'Data'
+    if(a.q<b.sample)return what+(zh?'应答位':' ACK slot')
     return what+' '+(b.i===8?a.addrAck:a.dataAck)
   }
   if(b.i===7)return zh?'写位 W = 0':'Write W = 0'

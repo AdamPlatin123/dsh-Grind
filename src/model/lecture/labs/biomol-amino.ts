@@ -92,7 +92,7 @@ export const aminocharge=lab({
     return (zh?'游离的'+a.name[0]+'，逐级 pKa 为 ':'Free '+a.name[1]+', successive pKa values ')+a.pk.map(k=>k.toFixed(2)).join(' / ')+(zh?'，目标 pH = ':'. Target pH = ')+p.ph
   },
   marks:p=>stations(p.ph!,ionStops(p),['强酸端','pH 0']),
-  frame:(p,t)=>'pH '+fmt(aminoFrame(p,t).ph,5),
+  frame:(p,t)=>'pH '+fmt(aminoFrame(p,t).ph,6),
   hint:['拖曲线上的金点改变 pH。点下方的 pK 或 pI，核对各电荷态的比例。','Drag the gold point to change pH. Select a pK or pI below and compare the charge states.'],
   note:explain,feedback:explain,
   still:p=>p.ph===0?'The target pH is already zero. Show the initial mixture.':undefined,

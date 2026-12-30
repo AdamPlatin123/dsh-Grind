@@ -37,6 +37,34 @@ function Band({packet:b,from,to,y,z,X,time,hop,uid,zh}:{
   </g>
 }
 
+// 高速入口有时在整段时间轴上占不到一个像素。主图保留线性刻度，只在
+// 第一跳已经结束的空白区另画一把注明范围的尺子，不移动路由器的收齐时刻。
+function Burst({a,y,left,right,X,zh,locked}:{
+  a:Train;y:number;left:number;right:number;X:X;zh:boolean;locked:boolean
+}){
+  const x=Math.max(X(a.last.full)+24,left+(right-left)*.28),span=right-x
+  if(X(a.inMs)-left>=4||span<185)return null
+  const width=(span-15)/a.packets.length
+  const title=zh?'源端连续发送 · 放大':'Source burst · zoom'
+  return <g {...spot('burst',title+' · 0–'+milliseconds(a.last.sent))}>
+    <rect x={x} y={y+3} width={span} height={55} rx={5} fill={paper} stroke={line} strokeWidth={1.5}/>
+    <Txt x={x+span/2} y={y+18} w={span-10} c={navy} size={15} bold text={title}/>
+    {a.packets.map((b,i)=>{
+      const l=x+7+i*width,c=paint[i]!
+      const fraction=Math.max(0,Math.min(1,(a.time-b.start)/(b.sent-b.start)))
+      return <g key={i}>
+        <rect x={l} y={y+22} width={width} height={18} fill="none" stroke={c} strokeWidth={1.5}/>
+        <rect x={l} y={y+22} width={width*fraction} height={18} fill={tint(c,26)}/>
+        <Txt x={l+width/2} y={y+36} w={width-3} c={fraction?c:muted} text={String(b.id)} size={15} bold/>
+        {!locked&&<Tap x={l+width/2} y={y+31} w={width} h={25} control="time" value={b.sent}
+          label={zh?`源端发完第 ${b.id} 包`:`Source finishes packet ${b.id}`}/>}
+      </g>
+    })}
+    <Txt x={x+7} y={y+55} align="start" w={26} text="0" size={14} c={muted}/>
+    <Txt x={right-7} y={y+55} align="end" w={span-44} text={milliseconds(a.last.sent)} size={14} c={muted}/>
+  </g>
+}
+
 function Queue({a,y,z,X,zh}:{a:Train;y:number;z:number;X:X;zh:boolean}){
   return <g>{a.packets.map((b,i)=>{
     if(a.time<b.full)return null
@@ -148,6 +176,7 @@ export function Packets({p,t,zh,uid,compact,counterpart}:SceneProps){
         <Band packet={b} from={[b.send,b.out]} to={[b.front,b.done]} y={rout} z={dst} X={X} time={a.time} hop={2} uid={uid} zh={zh}/>
       </g>)}
     </g>
+    <Burst {...{a,y:src,left,right,X,zh}} locked={!!mark}/>
     <Queue a={a} y={rin} z={rout} X={X} zh={zh}/>
     {a.packets.map(b=>a.time>=b.done&&<circle key={b.id} cx={X(b.done)} cy={dst} r={4} fill={paint[b.id-1]} stroke={paper} strokeWidth={1.4}/>)}
     <circle cx={cursor} cy={axis} r={6.5} fill={navy} stroke={paper} strokeWidth={1.5}/>
