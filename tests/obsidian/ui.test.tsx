@@ -127,7 +127,7 @@ describe('从 Obsidian 选', () => {
     await act(async () => { $('[data-dt2-input="obsidian-path"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
     await settle()
     expect(sent('obsidian/list').at(-1)?.body).toEqual({ path: 'Documents/Notes' })
-    expect(text('[role="alert"]')).toBe('要写从根目录起的完整路径，比如 /Users/me/Notes。')
+    expect(text('[role="alert"]')).toBe('要写完整路径，从 / 或盘符（比如 D:）写起。')
   })
   it('没装 Obsidian：一个库都没有，就直接写路径，说一声', async () => {
     vaults = []
@@ -183,7 +183,7 @@ describe('从 Obsidian 选', () => {
     await act(async () => { addObsidian('Vault', { path: 'Notes' }); addWeb('某门课', 'https://example.com', { url: 'https://example.com' }) })
     await settle()
     const said = [...document.querySelectorAll('.dt2-paper-head [role="alert"]')].map((el) => el.textContent)
-    expect(said).toEqual(['要写从根目录起的完整路径，比如 /Users/me/Notes。', '没读成，再放一次试试。'])
+    expect(said).toEqual(['要写完整路径，从 / 或盘符（比如 D:）写起。', '没读成，再放一次试试。'])
   })
   it('英文界面也齐全', async () => {
     setLocale('en')

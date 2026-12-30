@@ -13,7 +13,7 @@ const zh = {
   open: '从 Obsidian 选', title: '从库里选笔记',
   keep: '只读库里的文件，不改也不写。读完的字留在本机，导师读到哪几段，才把那几段发给模型。',
   vault: '库', other: '其他文件夹…', noVaults: '没找到 Obsidian 的库。也可以直接写一个文件夹的路径。',
-  ask: '文件夹的完整路径，比如 /Users/me/Documents/Notes', go: '打开', up: '上一级',
+  ask: '文件夹的完整路径，从 / 或盘符写起', go: '打开', up: '上一级',
   loading: '正在列…', empty: '这个文件夹里没有笔记。往里点一层，或者换一个文件夹。',
   importFolder: '导入整个文件夹', importPicked: (count: number) => `放进选中的 ${count} 篇`,
   drop: '去掉开头 N 行', dropFrom: '去掉开头', dropLines: '行',
@@ -22,7 +22,7 @@ const zh = {
   listFailed: '没能列出这个文件夹。再试一次，或者换一个路径。',
   trouble: {
     'not-found': '找不到这个路径。看看是不是写错了，或者文件夹挪走了。', 'not-notes': '这里面没有 .md 笔记。只读 Markdown 文件。', 'empty': '文件读到了，可是里面一个字都没有。',
-    'too-many': `一次最多读 ${MOST_NOTES} 篇。少选几篇，或者分几次导。`, 'invalid-input': '要写从根目录起的完整路径，比如 /Users/me/Notes。', 'body-too-big': '一次选的内容太多了，少勾几篇分两次导。',
+    'too-many': `一次最多读 ${MOST_NOTES} 篇。少选几篇，或者分几次导。`, 'invalid-input': '要写完整路径，从 / 或盘符（比如 D:）写起。', 'body-too-big': '一次选的内容太多了，少勾几篇分两次导。',
     // satisfies 管着这几个错一个不少、一个不多；再放宽成随便哪个 code 都能查，桌上那一边按 code 找字
   } satisfies Record<ObsidianTrouble, string> as Readonly<Record<string, string>>,
 }
@@ -31,7 +31,7 @@ const en: ObsidianCopy = {
   open: 'Import from Obsidian', title: 'Pick notes from a vault',
   keep: 'Files are only read, never changed. The text stays on this device; it goes to the model only as the tutor reads each part.',
   vault: 'Vault', other: 'Another folder…', noVaults: 'No Obsidian vault was found. You can also type the path of a folder.',
-  ask: 'The full path of a folder, such as /Users/me/Documents/Notes', go: 'Open', up: 'Up',
+  ask: 'The full path of a folder, starting with / or a drive letter', go: 'Open', up: 'Up',
   loading: 'Listing…', empty: 'No notes in this folder. Go one level down, or try another folder.',
   importFolder: 'Import this folder', importPicked: (count) => `Import ${count} selected`,
   drop: 'Skip the first N lines', dropFrom: 'Skip the first', dropLines: 'lines',
@@ -39,7 +39,7 @@ const en: ObsidianCopy = {
   listFailed: 'This folder could not be listed. Try again, or try another path.',
   trouble: {
     'not-found': 'That path could not be found. Check for a typo, or whether the folder moved.', 'not-notes': 'There are no .md notes here. Only Markdown files can be read.', 'empty': 'The files were read but contain no words.',
-    'too-many': `At most ${MOST_NOTES} notes at a time. Pick fewer, or import them in several goes.`, 'invalid-input': 'Write the full path from the root, such as /Users/me/Notes.', 'body-too-big': 'Too much in one go. Pick fewer notes and import them in two batches.',
+    'too-many': `At most ${MOST_NOTES} notes at a time. Pick fewer, or import them in several goes.`, 'invalid-input': 'Write the full path, starting with / or a drive letter such as D:.', 'body-too-big': 'Too much in one go. Pick fewer notes and import them in two batches.',
   },
 }
 const COPY: Record<Locale, ObsidianCopy> = { zh, en }
