@@ -86,9 +86,9 @@ ${each('body[data-ds-dark-theme] ')} {
 :is(.dt2-home, .dt2-board-col, .dt2-mirror, .dt2-hero, .dt2-wb-board, .dt2-map-panel) { scrollbar-width: thin; scrollbar-color: var(--dsw-alias-scrollbar-bg-l1, rgba(127, 127, 127, 0.35)) transparent; }
 .dt2-home ::selection, .dt2-board ::selection, .dt2-wb-root ::selection { background: var(--dt2-tint-line); }
 
-/* 皮肤会在学习页上方叠一层全屏模糊装饰（女仆工坊最高 z-index: 22），学习页要浮到它之上才看得清。
-   isolation 把层叠上下文收回自身；50 只压装饰层，宿主弹窗从 1000 起，不会被盖住。 */
-:is(.dt2-home, .dt2-shell) { position: relative; z-index: 50; isolation: isolate; }
+/* 有的皮肤会在中间一栏铺一层模糊（女仆工坊是 z-index: 1），学习页要在它上面。
+   只能比它高一点点：DSH 左上角的按钮是 15，右侧栏是 10，再高就把它们压住了。 */
+:is(.dt2-home, .dt2-shell) { position: relative; z-index: 2; isolation: isolate; }
 
 /* 按钮：默认是安静的浅底，每一屏只有一个蓝色的主按钮 */
 .dt2-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--dt2-out), background-color 160ms, color 160ms, box-shadow 200ms; }
