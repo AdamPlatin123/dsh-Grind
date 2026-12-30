@@ -2,9 +2,9 @@
  * endpoint question it asserts a connection. Never interpret a free fragment
  * of prose as either the stop's name or the number on an edge. */
 import type { Direction, Link } from './graph-read.js'
-import { routeWords, timeWords } from './graph-route-speech.js'
+import { narrativeBreaks, routeWords, timeWords } from './graph-route-speech.js'
 
-export const routeText=(s:string)=>timeWords(s).normalize('NFC').replace(/[“”「」『』]/g,'"')
+export const routeText=(s:string)=>timeWords(narrativeBreaks(s)).normalize('NFC').replace(/[“”「」『』]/g,'"')
   .replace(/[（）：，；−]/g,c=>({'（':'(','）':')','：':':','，':',','；':';','−':'-'}[c]!))
   .replace(/<->|[⟷⇄⇆⇋]/g,'↔').replace(/->|[➝⟶⟹➜⇒]/g,'→').replace(/<-/g,'←')
   .replace(/[—–─－‑]/g,'-').replace(/[ \t]+/g,' ').trim()

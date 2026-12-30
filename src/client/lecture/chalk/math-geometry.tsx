@@ -36,6 +36,13 @@ const pointKind=(o:Item)=>['point','peak','mid','foot','meet','center','orbit'].
 const vectorKind=(o:Item)=>o.part.kind==='vector'||o.part.kind==='combine'&&o.part.op!=='dot'
 const free=(p:Part)=>p.kind==='point'||p.kind==='vector'&&p.to===undefined
 const matrixBody=(p:Part)=>'\\begin{pmatrix}'+texNum(Number(p.a))+'&'+texNum(Number(p.b))+'\\\\'+texNum(Number(p.c))+'&'+texNum(Number(p.d))+'\\end{pmatrix}'
+function mapRow(a:number,b:number){
+  const term=(x:number,s:string)=>!x?'':(x<0?'-':'')+(Math.abs(x)===1?'':texNum(Math.abs(x)))+s
+  return (term(a,'x')+(a&&b>0?'+':'')+term(b,'y'))||'0'
+}
+function mapRule(p:Part){
+  return '(x,y)\\mapsto('+mapRow(Number(p.a),Number(p.b))+','+mapRow(Number(p.c),Number(p.d))+')'
+}
 const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
 const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
 function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[]){
@@ -90,9 +97,11 @@ function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],ite
     return <>{hull&&<path d={outline(ps)} fill={mix(c,15)} stroke={c} strokeWidth={2.2} strokeLinejoin="round"/>}
       {ps.map((P,i)=>{
         const name=o.images![i]!,input=items.find(k=>k.part.id===name)
-        tag(P,name+'′')
+        if(!input||vectorKind(input)||length(minus(P,via[i]!))>=3)tag(P,name+'′')
         return <g key={i}>
-          {input&&vectorKind(input)?<Arrow a={O} b={P} c={c}/>:<>{line(via[i]!,P,sub,true,true)}<circle cx={P[0]} cy={P[1]} fill={c} r={4} stroke={paper} strokeWidth={1.2}/></>}
+          {input&&vectorKind(input)?<Arrow a={O} b={P} c={c}/>:<>{length(minus(P,via[i]!))>18?
+            <Arrow a={via[i]!} b={plus(P,direction(P,via[i]!,5))} c={hot} dashed thin/>:
+            line(via[i]!,P,sub,true,true)}<circle cx={P[0]} cy={P[1]} fill={c} r={4} stroke={paper} strokeWidth={1.2}/></>}
         </g>
       })}
     </>
@@ -110,6 +119,10 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
   const matrix=items.find(item=>item.part.kind==='matrix')
   const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[]
   const focus=state.scene.focus??[]
+  // A point-focused mapping is a construction step, not the determinant reveal.
+  const locating=focus.length>0&&focus.every(id=>items.some(o=>o.part.id===id&&o.part.kind==='point'))
+  const coordinates=matrix&&locating&&!hidden
+  const mapped=coordinates?matrix.images!.map((id,i)=>id+' '+xy(matrix.via![i]!)+' → '+id+'′ '+xy(matrix.ps[i]!)):[]
   const vectors=items.filter(o=>o.part.kind==='vector'),freeItems=items.filter(o=>free(o.part))
   const compact=items.filter(item=>pointKind(item)||vectorKind(item)).length>4||!!matrix
   for(const o of items){
@@ -120,11 +133,16 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const name=String(o.part.label??id)
     const active=!muted(p,id)
     const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items)
-    if(fill)shapes.push(<g key={id} {...acc(id,hidden?name:o.note,p)} opacity={active||kind==='polygon'||kind==='matrix'?1:.8}>{fill}</g>)
+    const label=hidden?name:coordinates&&kind==='matrix'?mapped.join(' · '):
+      locating&&kind==='polygon'?(zh?'原图 ':'Original ')+(o.part.points as string[]).join(' · '):o.note
+    if(fill)shapes.push(<g key={id} {...acc(id,label,p)} opacity={active||kind==='polygon'||kind==='matrix'?1:.8}>{fill}</g>)
     if(!pointKind(o)&&!vectorKind(o))continue
     const A=o.ps[0]!,P=vectorKind(o)?o.ps[1]!:A,[x,y]=toScreen(g,P)
     const place=kind==='vector'?minus(P,A):P
-    tags.push({x,y,text:name+(compact&&selected!==id||vectorKind(o)&&o.part.from!==undefined?'':' '+precise(place)),c:free(o.part)?ink:c,id})
+    const index=matrix?.images?.indexOf(id)??-1
+    const close=index>=0&&length(minus(toScreen(g,matrix!.ps[index]!),[x,y]))<3
+    const fixed=close&&matrix!.ps[index]!.every((v,j)=>v===matrix!.via![index]![j])
+    tags.push({x,y,text:name+(close?(fixed?' = ':' / ')+name+'′':'')+(compact&&selected!==id||vectorKind(o)&&o.part.from!==undefined?'':' '+precise(place)),c:free(o.part)?ink:c,id})
     marks.push(<Handle key={id} id={id} x={x} y={y} c={c} value={place[0]} name={o.note}
       pick={tag=>{if(edit)setSelected(tag);p.pick?.(tag)}} visible={!vectorKind(o)||!!editable}
       move={editable?(px,py,key)=>{
@@ -148,13 +166,22 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
   const part=main.part
   const showMatrix=matrix&&!hidden
   return <div>
-    {showMatrix&&<InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)+(matrix.ps.length===1?
+    {coordinates&&<div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:'3px 14px'}}>
+      <InkLine id={matrix.part.id} p={p}><MathInk body={mapRule(matrix.part)}/></InkLine>
+      <InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)}/></InkLine>
+    </div>}
+    {showMatrix&&!coordinates&&<InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)+(matrix.ps.length===1?
       asVector(matrix.via![0]!)+'='+asVector(matrix.ps[0]!):'\\qquad\\det = '+texNum(matrix.value!))}/></InkLine>}
     <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
       {shapes}
     </Board>
     {!hidden&&part.kind==='combine'&&part.op==='difference'&&part.a!==undefined&&<InkLine id={part.id} p={p}>{part.a} · {part.u} − {part.b} · {part.v}</InkLine>}
-    {!hidden&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
+    {coordinates&&<div style={{display:'flex',gap:'4px 16px',flexWrap:'wrap',fontSize:13}}>
+      {mapped.map((value,i)=><span key={i} {...acc(matrix.images![i]!,value,p)} style={{overflowWrap:'anywhere'}}>
+        <span style={{color:sub}}>{matrix.images![i]} {xy(matrix.via![i]!)}</span> → <b style={{fontWeight:560,color:green}}>{matrix.images![i]}′ {xy(matrix.ps[i]!)}</b>
+      </span>)}
+    </div>}
+    {!hidden&&!coordinates&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
     {edit&&movable&&<div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
       {freeItems.length>1?<select value={movable.part.id} onChange={e=>setSelected(e.currentTarget.value)}
         style={{background:paper,color:ink,padding:6,border:'1px solid '+mix(sub,35),borderRadius:6,minHeight:34,maxWidth:90}} aria-label={zh?'选择对象':'Select object'}>

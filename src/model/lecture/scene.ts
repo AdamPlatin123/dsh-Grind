@@ -156,7 +156,9 @@ export function foldText(text: string, size: number, most = WORDS_WIDE): string[
   const out: string[] = []
   for (const raw of text.split('\n')) {
     let line = ''
-    for (const ch of Array.from(raw)) {
+    // Keep a value and its short unit on the same line, even at a caption's edge.
+    const chunks=raw.match(/[+−-]?(?:\d*\.)?\d+\s?(?:[mkμµnGMc]?m(?:[²³])?|[mkμµn]?s|kg|[mk]?N|[mkμµ]?A|[mkμµ]?V|k?Ω|[kMG]?Hz)(?![a-zA-Z])|./gu)??[]
+    for (const ch of chunks) {
       if (line && textWidth(line + ch, size) > most && !/[，。、；：！？）」%]/.test(ch)) { out.push(line); line = '' }
       line += ch
     }

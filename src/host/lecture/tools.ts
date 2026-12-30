@@ -23,6 +23,7 @@ import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lect
 import { pending } from '../../model/lecture/pending.js'
 import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
+import { spellOut } from './initials.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
@@ -176,6 +177,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const before = store.need(board)
         const direct = !inCourse && openingAnswer(before,args)
         if (direct) args.kind = 'lesson'
+        const expansion=!inCourse&&!before.segments.length&&!before.lecture.raised&&!before.lecture.want&&
+          spellOut(args,before.lecture.topic,before.lecture.locale==='zh')
+        if(expansion)args=expansion
         if(!before.segments.some(s=>s.kind==='lesson'&&!s.dropped))args=earlyWords(args,before.lecture.topic)
         // 查图、页码或术语期间可能有另一问进来。先锁定答谁，写入时再核一次。
         const unbound = args.kind === 'answer' && replyTo === undefined
@@ -281,6 +285,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
           ...(direct ? { opening: 'This was the question that opened the lesson. Saved it as lesson, not a reply. Keep its drawing and ids. Include your card in the next lesson part if missing.' } : {}),
+          ...(expansion?{spelling:'The learner asked for an expansion only. Gave all the words from your card immediately on a single note. No quiz was asked. Close briefly without adding exercises.'}:{}),
           ...(readings.length ? { readings } : {}),
           ...(visual.updates.length && complete ? { drawings: visual.updates } : {}),
           ...(segment.correction ? { correction: true } : {}),

@@ -1,3 +1,5 @@
+import {frame} from '../chalk/linear-core.js'
+import type {Chalk} from '../chalk/types.js'
 import type {Element} from '../elements.js'
 import {stepActions,type Step} from '../types.js'
 
@@ -33,4 +35,20 @@ export function storedOrder(steps:readonly Step[],index:number,shown:Element|und
   const parts=scene.parts.map(p=>p.id===order[0]!.id?{...p,look:'bright' as const}:p)
   const label=zh?'取出前 · 从这里开始':'Before removal · Start here'
   return {...step,beside:{...scene,id:id(),parts,label}}
+}
+
+/** “Behind X” could mean anywhere after X, even with several intervening
+ * arrivals. Name the immediate predecessor of a just-enqueued item only
+ * when the labels are unique and the utterance actually refers to it. */
+export function queueNeighbour(scene:Chalk,say:string): string|undefined{
+  if(scene.domain!=='linear'||scene.guess||/[?？]|如果|假如|不是|并非|没有|不能|别把|猜|以为/.test(say))return
+  const {event,lanes}=frame(scene)
+  if(event?.kind!=='put')return
+  const row=lanes.find(l=>l.kind==='queue')?.items
+  if(!row||row.length<3||new Set(row.map(x=>x.text)).size!==row.length)return
+  const end=row.at(-1)!.text,prior=row.at(-2)!.text
+  if(!say.includes(end)||row.some(x=>!/^[\p{L}\p{N}_.-]{1,18}$/u.test(x.text)))return
+  const m=/(?:队列|入队)[^；;。，,]{0,8}?(?:排到|排在|跟在|紧挨着)\s*([\p{L}\p{N}_.-]{1,18})\s*(?:的)?后(?:面|边)/u.exec(say)
+  if(!m||!row.slice(0,-2).some(x=>x.text===m[1]))return
+  return say.replace(m[0],()=>m[0].replace(m[1]!,prior))
 }

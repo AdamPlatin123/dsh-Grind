@@ -4,7 +4,7 @@ import { contacts } from './graph-people.js'
 import { processFlow, readRoutes, reachQuestion, routeTopic, timedGoal } from './graph-routes.js'
 import type { Inquiry } from './types.js'
 import type { Algorithm, Display, Network, Order } from './graph-data.js'
-import { cleanText, declarations, readLinks, type Direction, type Link } from './graph-read.js'
+import { cleanText, declarations, readLinks, withoutVisitOrder, type Direction, type Link } from './graph-read.js'
 
 export const wantsBfs=/\bBFS\b|广度优先|宽度优先|广搜|层序遍历|breadth[ -]first/i
 export const wantsDfs=/\bDFS\b|深度优先|深搜|depth[ -]first/i
@@ -52,6 +52,10 @@ const count=(s:string)=>{
   return b===undefined?digit(s):(a?digit(a):1)*10+(b?digit(b):0)
 }
 export function counts(s:string) {
+  // “从同一个点出发” constrains the starts, never the size of the graph.
+  // Remove the reference, leaving any actual totals in the same sentence.
+  s=s.replace(/(?:同|每|任意|任取|任选|这|那|某|另外|另|从|选|以|对|固定|随便找)\s*(?:同|任意)?\s*[1一]\s*(?:个?(?:顶点|结点|节点|点)|条(?:有向|无向)?边|条弧)/gu,' ')
+    .replace(/(?<![\d零一二三四五六七八九十])[1一]\s*个?(?:顶点|结点|节点|点)(?=出发|开始访问|作为起点)/gu,' ')
   const n=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:个)?(?:顶点|结点|节点|个点)|(\d+)\s+(?:vertices|nodes)/i)
   const m=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:条(?:有向|无向)?边|条弧)|(\d+)\s+edges/i)
   return {n:n?count(n[1]??n[2]!):undefined,m:m?count(m[1]??m[2]!):undefined}
@@ -188,7 +192,7 @@ export function parseQuestion(raw:string,previous?:Network):ParsedGraph{
   const people=contacts(raw,previous?.vertices.map(v=>v.name)??declared)
   if(people)return {links:people.links,names:people.names,declared:people.names,directed:false,social:true,
     query:people.query,error:people.error}
-  const spoken=previous?undefined:readRoutes(raw)
+  const spoken=previous?undefined:readRoutes(withoutVisitOrder(raw))
   if(spoken)return spoken
   const links=readLinks(text,{known:previous?.vertices.map(v=>v.name)??declared,directed:dir,edit:!!previous})
   const all=links.flatMap(l=>[l.a,l.b])

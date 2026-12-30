@@ -58,3 +58,37 @@ export function loadSketch(q:Inquiry,step:Step,next:Step|undefined,id:()=>string
     return {...step,beside:plan}
   }catch{return}
 }
+
+/** A lecturer may look at the *same* angled load two ways. The force,
+ * its perpendicular arm, and its two projections are not three new loads.
+ * Only the simple horizontal single-load case can use these x/y guides. */
+export function loadView(scene:Chalk,line:string): Revise|undefined{
+  if(scene.domain!=='rig'||/(?:另[外加一]|再加|加上|替换|换成|改成|改为|改到|移动|换一|换个力|增加|减小|增大|反过来|假如|如果|假设|多一|change|add |move |what if|suppose|replace|instead)/i.test(line))return
+  const projections=/(?:拆|分解|分成).{0,12}(?:分力|两|分量)|分力|分量|components?|resolv(?:e|ing)/i.test(line)&&
+    /垂直|竖直|沿杆|水平|vertical|perpendicular|parallel|horizontal/i.test(line)
+  const arm=/力臂|垂距|垂直距离|moment arm|perpendicular distance/i.test(line)
+  if(!projections&&!arm)return
+  try{
+    const r=solve(scene),a=r.selected,b=r.beams[0]
+    if(!b||!a||r.ask!=='reaction'||r.loads.length!==1||r.beams.length!==1||
+       !r.components||!a.foot||!a.line||!close(b.axis.y,0)||a.p.kind!=='force')return
+    return {type:'revise',target:scene.id,at:projections?2:1,focus:[a.id]}
+  }catch{return}
+}
+
+/** The solver signs moments CCW-positive. In the balance written next
+ * to it, F times the unsigned lever arm is the magnitude. Mark that fact
+ * only when the product and its units independently match this load. */
+export function unsignedProduct(scene:Chalk,step:Step):Step{
+  const a=step.do
+  if(a?.type!=='derive'||scene.domain!=='rig'||/为正|为负|positive|negative/i.test(step.say))return step
+  const r=solve(scene),f=r.selected
+  if(!f||f.m>=0||r.loads.length!==1||r.ask!=='reaction'||r.l!=='m'||r.u!=='N')return step
+  const lines=a.lines.map(line=>{
+    const m=/^\s*(M_\{?([A-Za-z0-9]+)\}?)\s*=\s*(\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|×)\s*(\d+(?:\.\d+)?)\s*=\s*(\d+(?:\.\d+)?)(?:\\?\s)*(?:\\(?:text|mathrm)\{N(?:·|\\cdot\s*|\,| )m\}|N·m)\s*$/.exec(line.tex)
+    if(!m||m[2]!==r.origin.id||!close(+m[5]!,-f.m)||!close(+m[3]!*+m[4]!,-f.m)||
+       !(close(+m[3]!,f.magnitude)||close(+m[4]!,f.magnitude)))return line
+    return {...line,tex:line.tex.replace(m[1]!,'|'+m[1]+'|'),why:line.why?.replace(/力矩\s*=/,'力矩大小 =')}
+  })
+  return lines.some((x,i)=>x!==a.lines[i])?{...step,do:{...a,lines}}:step
+}

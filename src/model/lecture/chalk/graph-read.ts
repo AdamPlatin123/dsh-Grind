@@ -1,5 +1,7 @@
 /** Read relations, never infer a segment of the question from a vertex's position.
  * Recognition is deliberately narrow; the authoring language also supports arbitrary labels. */
+import { narrativeBreaks } from './graph-route-speech.js'
+
 export interface Link {
   a:string; b:string
   directed?:boolean|undefined
@@ -29,7 +31,13 @@ export function stripName(raw:string):string {
   return n
 }
 
-export const cleanText=(src:string)=>src.normalize('NFC')
+/** An explicitly reported visit order can contain arrows between
+ * non-neighbours. Remove only that list, not a separately stated edge. */
+export function withoutVisitOrder(s:string){
+  return s.replace(/((?:访问|遍历|出队|入队)(?:先后)?(?:次序|顺序|序列)|先后访问|依次访问|依次出队|访问记录|visit order|traversal order)(?:分别)?\s*(?:是|为|[:：=]|is)?\s*[\p{L}\d_·]{1,40}(?:\s*(?:→|->|—|⟶)\s*[\p{L}\d_·]{1,40})+/giu,'$1')
+}
+
+export const cleanText=(src:string)=>narrativeBreaks(withoutVisitOrder(src)).normalize('NFC')
   .replace(/\\(?:long)?(?:right)?arrow|\\to\b|[➝⟶⟹➜⇒]|(?:--?|=)>/g,'→')
   .replace(/[⟷⇄⇆⇋]|<→|←>/g,'↔').replace(/<--?/g,'←').replace(/[—–─－‑]/g,'-')
   .replace(/[“”「」『』]/g,'"').replace(/[（）【】：，；−]/g,c=>({'（':'(','）':')','【':'[','】':']','：':':','，':',','；':';','−':'-'}[c]!))

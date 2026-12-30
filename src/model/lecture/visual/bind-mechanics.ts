@@ -144,7 +144,7 @@ export function projectile(c: Conditions) {
   // Flight, the classroom prompt and the landing predictor share exactly
   // these four inputs. Mass only affects the optional weight reading.
   const path = { speed: [0, 150], angle: [0, 90], height: [0, 500], gravity: [1.6, 25] } as const
-  const kinematics = /轨迹|路径|落点|射程|水平位移|落地(?:时间|位置)|飞行时间|滞空时间|\b(?:trajectory|flight path|range|landing (?:point|position)|time of flight)\b/i
+  const kinematics = /轨迹|路径|落点|射程|水平位移|落地(?:时间|位置|点|时离.{1,8}多远)|多远.{0,6}落地|飞行时间|滞空时间|\b(?:trajectory|flight path|range|landing (?:point|position)|time of flight)\b/i
   const needsMass = /质量|重力(?!加速度|场强度)|重量|动能|势能|机械能|动量|冲量|受力|做功|\b(?:mass|weight|force|energy|momentum|impulse)\b/i
   if (kinematics.test(c.text)) {
     if (c.value('height') === 0 && (c.value('angle') === 0 || c.value('speed') === 0)) {

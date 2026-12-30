@@ -80,7 +80,9 @@ export function bindAmp(raw:string,zh:boolean){
 }
 
 export function inputChange(raw:string):Given|undefined{
-  const text=ampText(raw)
+  // In “change the input to …, does V− remain at …?” only the first
+  // value is an assignment. An extra condition is never discarded.
+  const text=ampText(raw).replace(/[,;。]\s*(?:(?:反相端|输出(?:端)?|[VU][-−])(?:的?电[压位])?(?:还|仍)(?:会|能|是|保持|为|在|停留|维持|继续|等于|\s)+|(?:will|does|is)\s+(?:the )?(?:output|inverting input|[VU]-)\s+(?:still |stay |remain |at )+)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:[mμu]?V|伏)\s*(?:吗|么|呢)?[?]\s*$/i,'')
   if(unsupported.test(raw)||/改接|换成同相|接到|接回|改(?:成|为)同相|换接|电源|上限|下限|放大器|接地|rewire|rail|supply|gain|ground|Rf\b|Rin\b/i.test(text))return
   const values=givens(text)
   const v=values[0]

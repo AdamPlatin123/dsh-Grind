@@ -60,3 +60,15 @@ export function routeWords(s:string){
     .replace(/(?:依次|各自)(?=\s*(?:要|为|是|需|耗时|用时|花|用|\d))/gu,'分别')
     .replace(/(?:还要|只要|得|用去|需要用|需用|还需|要花|需要花|一共要|花了)(?=\s*\d)/gu,'需')
 }
+
+/** A Chinese parenthetical dash after a completed clause is punctuation.
+ * Keep actual dash-separated vertices (including A——B) intact. */
+export function narrativeBreaks(s:string){
+  return s.replace(/(?:(?:走法|方法|路线|路径|选择|方案|办法|可能|情况|结果|原因|结论|区别|答案|换乘|直达|方向|接下来|也就是说|换句话说|分别是|一共是|分别为)|(?:\d+|[一二两三四五六七八九十]+)(?:条|种|个|趟|段|种走法|种方法|条路|条路径|条路线|分钟|小时|秒|元|公里))\s*[—–]{1,2}(?=[^—–])/gu,
+    part=>part.replace(/[—–]+$/u,'，'))
+}
+
+/** Only no-cost transfers can be omitted by a plain shortest path. */
+export const freeTransfer=/^(?:换乘|换车|转车|中转)(?:时)?(?:不(?:用|需|要|花|耗费|计|算|另计|额外给|额外花)(?:要|再|额外|任何|等候|等待|花|计算)?时间|不耗时|无需等待|不用等|时间(?:为|是|算)?\s*0\s*(?:分钟|秒)?)$/u
+export const sameDirection=/^(?:(?:这些|所有|每一|每|各|上述)?(?:班车|趟车|车|线路|路段|道路|班次))?(?:都|全|一律|均)?只(?:能)?(?:按|沿|照)(?:照)?(?:上述|以上|上面|前面|所述|说|给定|给出|列出|标出|箭头|所写|写|所说|标明)的?方向(?:开|走|行驶|通行|运行|发车)$/u
+export const serviceCount=/^(?:一共|总共|仅有|只有|只有这|就这|就|有|这|共)([一二三四五六七八九两]|\d+)(?:趟|班)(?:公交车?|车|班车|巴士|列车)$/u

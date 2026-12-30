@@ -2,11 +2,13 @@ import type { Inquiry, Part, Proposal } from './types.js'
 import { build, contextOf, decimal, exampleOk, incomplete, numbers, pickId, plain, revise } from './math-lesson.js'
 import type { Next } from './math-lesson.js'
 import { formula, numberStr as n } from './math-expression.js'
-import { geoKinds } from './math-geometry.js'
+import { geoKinds, geometryFor } from './math-geometry.js'
 import { equations, numberAfter } from './math-function-read.js'
+import { blockedShape, coordinateRule, mappingCue, mapPart, shapeMapTopic, shapeText, shapeWords, type Transform, type Vertex } from './math-shape-rule.js'
 
 export const geoCue=/线性组合|linear combination|三角形|平行四边形|相似三角|中垂线|垂直平分线|直角边|等腰|垂足|高线|重心|外心|垂心|任意三点|线段|中点|数乘|向量|矢量和|点积|内积|正交投影|线性变换|矩阵变换|变换矩阵|行列式|单位圆|圆心|半径为|圆周角|垂直于|两点间距离|投影到|(?:求|看)夹角|[A-Z]\s*\(\s*[+-]?\d*\.?\d+\s*[,、]\s*[+-]?\d*\.?\d+\s*\)|\b(?:triangle|perpendicular|bisector|midpoint|centroid|circumcenter|orthocenter|vector|scalar product|dot product|projection onto|linear transformation|determinant|unit circle|radius of (?:a|the) circle|matrix transformation)\b/
-export const matrixCue=/线性变换|矩阵|行列式|剪切变换|错切|绕原点|旋转矩阵|matrix|linear map|linear transformation|determinant|shear|\[\s*\[/i
+const oldMatrix=/线性变换|矩阵|行列式|剪切变换|错切|绕原点|旋转矩阵|matrix|linear map|linear transformation|determinant|shear|\[\s*\[/i
+export const matrixCue=new RegExp(oldMatrix.source+'|'+mappingCue.source,'i')
 const labelSet='ABCDEFGHJKLMNPQRSTUVWXZY'
 const pair=()=>new RegExp(String.raw`(?:\b([a-zA-Z]\d?)\s*(?:=|为|是|:)?\s*|([A-Z]\d?)\s*(?:=|为|是|:)?\s*)?[(\[]\s*(${decimal})\s*[,、]\s*(${decimal})\s*[)\]]`,'g')
 interface Coord { id:string;x:number;y:number; named:boolean }
@@ -21,9 +23,18 @@ export function coords(s:string):Coord[]{
   return out
 }
 const matrixPattern=new RegExp(String.raw`(?:\[\s*\[|\(\s*\(|\[\s*(?=${decimal}\s+)|\[\s*(?=${decimal}\s*[,;]))\s*(${decimal})[,、\s]+(${decimal})(?:\s*[\])]\s*[,;]?\s*[(\[]\s*|\s*[;,]\s*|\s*\n\s*)(${decimal})[,、\s]+(${decimal})\s*(?:\]\s*\]|\)\s*\)|\])`)
-export function readMatrix(s:string){
+export function readMatrix(raw:string):{matrix:Transform|undefined;rest:string;bad?:boolean}{
+  const s=shapeText(raw)
   const mat=matrixPattern.exec(s)
-  if(mat)return {matrix:mat.slice(1).map(Number),rest:s.replace(mat[0],' ')}
+  const pair=coordinateRule(s)
+  if(pair.bad)return {matrix:undefined,rest:s,bad:true}
+  if(mat){
+    const matrix=mat.slice(1).map(Number) as Transform,rest=s.replace(mat[0],' ')
+    if(pair.matrix?.some((x,i)=>x!==matrix[i])||matrixPattern.test(rest))return {matrix:undefined,rest,bad:true}
+    return {matrix,rest}
+  }
+  if(pair.matrix)return {matrix:pair.matrix,rest:s}
+  if(/绕(?!\s*(?:原点|[（(]\s*0\s*,\s*0\s*[)）]))[^，,。]{1,14}(?:旋转|转过)|(?:rotate|rotation)[^,]{0,25}(?:around|about) (?!the origin|origin)/i.test(s))return {matrix:undefined,rest:s,bad:true}
   const rotate=new RegExp(String.raw`(?:旋转|转过|逆时针|顺时针|rotate(?: by)?)\s*(${decimal})\s*(?:度|°|deg)`,'i').exec(s)
   if(rotate){
     const t=Number(rotate[1])*Math.PI/180*(/(?<!逆)顺时针|\bclockwise/i.test(s)?-1:1)
@@ -33,6 +44,34 @@ export function readMatrix(s:string){
   }
   return {matrix:undefined,rest:s}
 }
+export interface MappedShape {vertices:Vertex[];polygon:boolean;matrix:Transform|undefined;bad:boolean}
+export function shapeGiven(raw:string):MappedShape|undefined{
+  const line=shapeText(raw)
+  const labelled=/(?:^|[^A-Za-z0-9_])[A-Z]\d?\s*(?:=\s*)?\(/.test(line)
+  if(blockedShape.test(line)||!shapeWords.test(line)&&!labelled||/(?:向量|\bvectors?\b)/i.test(line))return
+  const {matrix,rest,bad}=readMatrix(raw)
+  if(!matrix&&!bad&&!shapeMapTopic.test(line)&&!mappingCue.test(line))return
+  const points=coords(rest)
+  if(!points.length)return
+  const count=/三角形|\btriangle\b/i.test(line)?3:/四边形|正方形|矩形|平行四边形|\b(?:quadrilateral|square|rectangle)\b/i.test(line)?4:
+    /五边形|\bpentagon\b/i.test(line)?5:/六边形|\bhexagon\b/i.test(line)?6:0
+  const polygon=!!count||/多边形|顶点|\b(?:polygon|vertices)\b/i.test(line)&&points.length>=3
+  const names=/(?:三角形|[四五六多]边形|正方形|矩形|平行四边形|triangle|polygon|quadrilateral)\s*([A-Z]{3,12})(?![A-Za-z])/.exec(line)?.[1]
+  if(names&&names.length===points.length&&!points.some(p=>p.named)){
+    for(const [i,p] of points.entries()){p.id=names[i]!;p.named=true}
+  }
+  const invalid=!!bad||!matrix||points.length>24||!!count&&points.length!==count||
+    new Set(points.map(p=>p.id)).size!==points.length||!!names&&(names.length!==points.length||points.some(p=>!names.includes(p.id)))
+  // Polygon names give the boundary order even if the coordinates are listed out of order.
+  if(names&&!invalid)points.sort((a,b)=>names.indexOf(a.id)-names.indexOf(b.id))
+  return {vertices:points,polygon,matrix,bad:invalid}
+}
+export function sourceParts(s:MappedShape):Part[]{
+  const parts:Part[]=s.vertices.map(p=>({kind:'point',id:p.id,x:p.x,y:p.y}))
+  if(s.polygon)parts.push({kind:'polygon',id:pickId(parts,'shape'),points:s.vertices.map(p=>p.id)})
+  return parts
+}
+
 export const threeSides=(s:string):number[]|undefined=>{
   const sides=[/AB|BA/,/BC|CB/,/AC|CA/].map(r=>numberAfter(s,r))
   if(sides.every(v=>v!==undefined&&Number.isFinite(v)))return sides as number[]
@@ -62,9 +101,12 @@ export function followGeo(q:Inquiry):Proposal|undefined{
   const prev=q.previous
   if(!prev||!prev.parts.some(p=>geoKinds.includes(p.kind)))return
   const s=plain(q),zh=q.zh
-  const {matrix,rest}=readMatrix(s),pairs=coords(rest)
+  const {matrix,rest,bad}=readMatrix(q.text),pairs=coords(rest)
+  if(bad||(!matrix&&mappingCue.test(s)))return notEnough(q)
   const changes=/改|调|换|移|拖|平移|挪|动到|变成|变为|move|change|replace|instead|now/i.test(s)
   if(matrix){
+    const given=shapeGiven(q.text)
+    if(given)return planGeo({...q,previous:undefined})
     const old=prev.parts.find(p=>p.kind==='matrix')
     if(old)return revise(q,{set:[{id:old.id,a:matrix[0],b:matrix[1],c:matrix[2],d:matrix[3]}],focus:[old.id],compare:true},zh?'输入不动，只换矩阵。':'Keep the inputs and change the matrix.',true)
     const on=prev.parts.filter(p=>p.kind==='point'||p.kind==='vector').map(p=>p.id)
@@ -125,7 +167,28 @@ function shapeTarget(s:string,points:Part[],parts:Part[]):Part|undefined{
 export function planGeo(q:Inquiry):Proposal|undefined{
   const zh=q.zh,s=plain(q)
   const context=contextOf(q)
-  let {matrix,rest}=readMatrix(s)
+  const mapped=shapeGiven(q.text)
+  if(mapped){
+    if(mapped.bad||!mapped.matrix)return notEnough(q)
+    const parts=sourceParts(mapped),on=mapped.vertices.map(p=>p.id)
+    const M=mapPart(mapped.matrix,on,pickId(parts,'T'))
+    const geo=geometryFor({type:'chalk',domain:'math',id:q.id,parts:parts.concat(M)},zh)
+    const moved=geo.at(-1)!
+    const first=moved.ps[0]!
+    const show=on[0]+'′('+n(first[0])+', '+n(first[1])+')'
+    const next:Next[]=[{say:zh?'把原坐标代入两行，得到 '+show+'。其余各点用同一条规则。':'Apply both rows to the original coordinates to get '+show+'. Use the same rule for each point.',
+      patch:{add:[M],focus:on}}]
+    const original=geo.find(item=>item.part.kind==='polygon')
+    if(original&&/面积|\barea\b/i.test(s)){
+      const factor=Math.abs(moved.value!),after=original.value!*factor
+      const result=n(original.value!)+' × '+n(factor)+(Number.isSafeInteger(after)&&Number.isSafeInteger(factor)&&Number.isSafeInteger(original.value!)?' = ':' ≈ ')+n(after)
+      next.push({say:zh?'面积乘的是行列式的绝对值。这里为 '+result+'。':'Area scales by the absolute determinant. Here '+result+'.',patch:{focus:[M.id]}})
+    }
+    return build(q,{title:zh?'平面上的线性变换':'Linear map in the plane',parts,focus:on,next,
+      say:zh?'先标出原来的点 '+mapped.vertices.map(reading).join('、')+'。':'Locate the original points '+mapped.vertices.map(reading).join(', ')+'.'})
+  }
+  let {matrix,rest,bad}=readMatrix(q.text)
+  if(bad)return notEnough(q)
   let pts=coords(rest),sides=threeSides(s)
   if(!matrix&&!pts.length&&!sides&&!q.previous&&geoCue.test(context)){
     const ref=readMatrix(context)
@@ -135,7 +198,7 @@ export function planGeo(q:Inquiry):Proposal|undefined{
   const radius=numberAfter(s,/半径|radius(?: of)?/i)
   const circle=/圆心|圆的半径|圆周角|单位圆|半径为|a circle|unit circle/i.test(s)&&!/外接圆|内切圆/i.test(s)
   const combination=/(?:^|[^a-z0-9])([+-]?(?:\d+(?:\.\d+)?)?)([a-z])\s*([+-])\s*((?:\d+(?:\.\d+)?)?)([a-z])(?=$|[^a-z0-9])/i.exec(s)
-  const vector=/线性组合|线性代数|linear combination|linear algebra|向量|点积|内积|点乘|数量积|投影|vector|projection|dot product/i.test(s)||!!combination
+  const vector=/线性组合|线性代数|linear combination|linear algebra|向量|点积|内积|点乘|数量积|投影|vector|projection|dot product/i.test(s)||!!combination&&!shapeWords.test(s)
   const transform=matrix!==undefined||matrixCue.test(s)
   if(!pts.length&&sides)pts=pointsFromLengths(sides)
   const noSetup=!pts.length&&!matrix&&!sides&&!(radius!==undefined&&Number.isFinite(radius))&&!(/单位圆|unit circle/i.test(s)&&/\d+\s*(?:度|°|deg)/i.test(s))

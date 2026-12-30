@@ -130,7 +130,7 @@ const StoredStep = StepSchema.extend({
     z.strictObject({type:z.literal('rewire'),target:Id,trace:Id}),
   ]).optional(),
   beside: ActionSchema.refine(a => !('guess' in a && a.guess) &&
-    ['show', 'physics', 'chalk', 'revise', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
+    ['show', 'physics', 'tune', 'chalk', 'revise', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
 }).refine(s=>{
   if(!s.accent)return true
   const a=s.beside??s.do

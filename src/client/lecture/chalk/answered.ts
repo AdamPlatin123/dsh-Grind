@@ -4,10 +4,11 @@
 import type { Group,Item } from '../fold.js'
 import type { Beat } from '../order.js'
 import {inspect,revise} from '../../../model/lecture/chalk/state.js'
+import {requestedOnTrace} from '../../../model/lecture/visual/rc-speech.js'
 import {finishAt,withholdResult} from './withheld.js'
 
 type Drawing=Extract<Item,{kind:'chalk'}>
-export function answeredPicture(groups:readonly Group[],index:number,beats:readonly Beat[]):Drawing|undefined {
+export function answeredPicture(groups:readonly Group[],index:number,beats:readonly Beat[],topic=''):Drawing|undefined {
   const group=groups[index]
   const at=group&&beats[group.beat]?.segment.anchor
   if(!group||group.instant===undefined||!at)return
@@ -23,6 +24,11 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
     snap=revise(snap.scene,move.action)
   }
   if(!snap.ok||!withholdResult({...question,segment:{...question.segment,reply:undefined}},snap.resolved,snap.study.prediction))return
+  if(question.segment.kind==='lesson'&&snap.scene.domain==='circuit'){
+    const move=requestedOnTrace(snap.resolved,topic)
+    const mark=move&&revise(snap.scene,move)
+    if(mark?.ok)return {...item,action:mark.scene,at:group.key,beat:group.beat,moves:[]}
+  }
   const to=finishAt(question,snap.resolved,snap.study.end??0)
   const action=to===undefined?snap.scene:{...snap.scene,at:to}
   return {...item,action,at:group.key,beat:group.beat,moves:[]}

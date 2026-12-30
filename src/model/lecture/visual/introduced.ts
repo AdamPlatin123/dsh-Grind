@@ -40,6 +40,11 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const seen=drawings.at(-1)
   if(!seen||seen.guess&&seen.domain!=='rig')return false
   const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
+  if(seen.domain==='circuit'&&/^(直流稳态|稳态|DC steady state|steady state)$/i.test(name)&&
+     seen.parts.some(p=>p.kind==='capacitor')&&seen.parts.some(p=>p.kind==='resistor')&&
+     prior.some(s=>stepActions(s).some(a=>a.type==='revise'&&a.target===seen.id&&typeof a.at==='number'&&a.at>(seen.at??0)))&&
+     /几乎.{0,12}电流|电流.{0,8}(?:接近|几乎|趋于|慢慢消失)|current.{0,16}(?:toward|near|approach|almost)/i.test(words)&&
+     /停下来|不再变|稳定下来|stay constant|stop changing/i.test(said))return true
   if(seen.domain==='circuit'&&/^(反相放大器|反相比例放大器|负反馈|inverting amplifier|negative feedback)$/i.test(name)&&inverseOf(seen)&&
     /输入.{0,22}反相端|input.{0,30}inverting/i.test(words)&&/输出.{0,25}(?:反馈|接回|送回|反相端)|output.{0,30}(?:feedback|back to|inverting)/i.test(words))return true
   if(seen.domain==='motion'&&seen.parts.some(p=>p.kind==='body')&&seen.parts.some(p=>p.kind==='clock')){

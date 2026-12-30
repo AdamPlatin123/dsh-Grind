@@ -41,7 +41,7 @@ function findPairs(g:Network,s:string) {
   for(const m of s.matchAll(regex)){
     const head=s.slice(0,m.index).trim(),tail=s.slice(m.index+m[0].length)
     if(head&&!/(?:[^\p{L}\d_]|从|由|去掉|撤销|断开|移除|取消|停运|停掉|删|删掉|删除|删去|增加|添加|加入|加上|新增|再加|连上|连|开通|新开|接上|一条|条|边|路|线|把|将|为|到|改接|改成|换成|反向|方向|反转|反过来|颠倒|翻转|单向|有向|双向|无向|连线|直达|连接|线路|公交|通道|通路|原来|原先|原本|原来的|原先的|原本的|沿用|保留|照着|和|与|看|刚才|之前|说|讲|画|写|应该|实际|方向是|是|顶点|节点|站点|车站|看一下|这条|关注|留意|在|走|求|比较|如果|假如|这次|再|[a-zA-Z]+\s)$/u.test(s.slice(0,m.index)))continue
-    if(!/^(?:[^\p{L}\d_]|$|这|那|的|之间|两地|两站|两个地方|间|双向|单向|走反|说反|接反|画反|连|相|先|也|开通|新开|改|换|替|通道|通路|变|调|重|反|再|方向|倒|颠|翻|权|耗|花|要|需|依|仍|取|用|保|边|线路|直达|时间|路|删|移除|撤|断|去掉|取消|停|保持|不变|加|一[条样]|与|还是|只|能|和|[0-9.]+\s*(?:分钟|公里|元|秒|小时))/u.test(tail))continue
+    if(!/^(?:[^\p{L}\d_]|$|这|那|的|之间|两地|两站|两个地方|间|双向|单向|走反|说反|接反|画反|连|相|先|也|开通|新开|改|换|替|从(?=\s*[\d.])|由(?=\s*[\d.])|通道|通路|变|调|重|反|再|方向|倒|颠|翻|权|耗|花|要|需|依|仍|取|用|保|边|线路|直达|时间|路|删|移除|撤|断|去掉|取消|停|保持|不变|加|一[条样]|与|还是|只|能|和|[0-9.]+\s*(?:分钟|公里|元|秒|小时))/u.test(tail))continue
     const a=m[1]!.replaceAll('"',''),b=m[3]!.replaceAll('"',''),op=m[2]!
     const unordered=/和|与|跟|\band\b/i.test(op)
     const existing=unordered?g.edges.filter(e=>{
@@ -157,7 +157,7 @@ export function journey(raw:string,g:Network,focus:readonly string[],zh:boolean)
   }
   if(rev&&old.a!==old.b&&/(?:和|与|两地|之间|两站)/u.test(command)&&
     matching(old).length+matching({...old,a:old.b,b:old.a}).length>1&&matching(old).some(e=>e.directed))return more
-  const keepPrice=keep.test(command.replace(/(?:其[他余]|其他的|别的|方向|拓扑|起点|终点)(?:边|线路)?(?:的)?(?:时间|权重|耗时)?(?:不变|不动|照旧|沿用原值)|不改(?:变)?其[他余][^,]*/gu,''))
+  const keepPrice=keep.test(command.replace(/(?:其[他余]|其他的|别的|方向|拓扑|起点|终点)(?:的|几|[一二两三四五六七八九十\d]+)?(?:段路|条路|趟车?|班车?|边|道路|路段|路线|线路)?(?:的)?(?:时间|权重|耗时)?(?:都|全|仍|保持)?(?:不变|不动|照旧|沿用原值)|不改(?:变)?其[他余][^,]*/gu,''))
   const rerouted=rebind&&!plus&&!minus&&!rev?reroute(command,pairs,g):undefined
   if(rerouted===false)return missing
   const mismatch=fail('给的数值与要保留的原权重不同。','The stated value differs from the original weight.')
@@ -165,7 +165,12 @@ export function journey(raw:string,g:Network,focus:readonly string[],zh:boolean)
     const prior=rerouted.left.match(new RegExp(String.raw`(\d+(?:\.\d+)?)\s*${routeUnit}`,'iu'))
     if(prior&&!matching(old).some(e=>e.weighted&&e.weight===Number(prior[1])))return mismatch
   }
-  const w=rerouted?rerouted.weight:requestedWeight(command)
+  // In “从 x 变成 y，其余几趟不变” x is testable evidence about
+  // the selected edge, not its new cost or an instruction to freeze y.
+  const range=rebind&&!rerouted&&!minus&&!plus&&!rev&&command.match(new RegExp(
+    '(?:从|由)\\s*([+\\-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))\\s*(?:'+routeUnit+')?\\s*(?:改成|改为|调到|变成|变为|换成|升到|降到)\\s*([+\\-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))(?![\\d.])','iu'))
+  if(range&&!matching(old).some(e=>e.weighted&&e.weight===Number(range[1])))return mismatch
+  const w=range?Number(range[2]):rerouted?rerouted.weight:requestedWeight(command)
   const dir=orientation(rebind?command.slice(command.search(change)):command)
   if(w!==undefined&&w<0&&/^(?:分钟|秒|小时|公里|千米|天|minutes?|hours?)$/iu.test(g.unit))return fail('行程的时间和路程不能是负数。','Travel times and distances must be nonnegative.')
   if(w!==undefined&&keepPrice){

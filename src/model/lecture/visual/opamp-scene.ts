@@ -1,7 +1,8 @@
 /** A single inverting amplifier is a circuit, not a signal block. Repair
  * shorthand only after independently deriving every value from the question. */
 import { amplifierPlan, inverseOf, type Loop } from '../chalk/circuit-amplifier.js'
-import { ampText, role, wrongPins } from '../chalk/circuit-amplifier-text.js'
+import { boardSpec, checkModel, settings } from '../physics/registry.js'
+import { ampText, inputChange, role, wrongPins } from '../chalk/circuit-amplifier-text.js'
 import { discrepancy } from '../chalk/circuit-compare.js'
 import { finite } from '../chalk/circuit-net.js'
 import { preview, resolve } from '../chalk/circuit-revise.js'
@@ -87,6 +88,21 @@ function accompany(step:Step,action:Chalk|Revise):Step{
 export function opampStage(q:Inquiry,steps:readonly Step[],index:number,id:()=>string):Step|string|undefined{
   const step=steps[index],a=step?.do
   if(!step||step.beside||step.accent||a?.type==='ask'||a?.type==='cross'||held.test(q.text))return
+  // A transfer sweep is a second view of this same live loop. A fully
+  // specified, matching sweep must not be rebound to the old input.
+  if(index>0&&a?.type==='physics'&&a.model==='invamp'&&!a.guess){
+    const loop=inverseOf(q.previous),change=inputChange(q.text),spec=boardSpec(a)
+    if(!loop||!change||!spec||checkModel(a).length||!same(loop.input.value,change.value))return
+    if(!steps.slice(0,index).some(s=>[s.do,s.beside].some(edit=>edit?.type==='revise'&&
+      edit.target===q.previous?.id&&edit.set?.some(p=>p.id===loop.input.id&&same(p.value,change.value)))))return
+    const p=settings(spec,a),assigned=new Set(a.params?.map(m=>m.key.toLowerCase()))
+    const limited=Number.isFinite(loop.amp.high)
+    const hi=limited?loop.amp.high:0,lo=limited?-loop.amp.low:0
+    if(!['vin','rin','rf',...(limited?['limit']:[])].every(name=>assigned.has(name))||
+        !same(p.vin,loop.input.value)||!same(p.rin,loop.rin.value/1000)||!same(p.rf,loop.rf.value/1000)||
+        !same(p.limit,hi)||!same(p.neg||p.limit,lo))return mismatch(q.zh)
+    return explains(loop,step.say,q.zh)??step
+  }
   const shorthand=a?.type==='chalk'&&(a.domain==='signal'||a.domain==='circuit')&&a.parts.some(p=>p.kind==='invamp')
   const plain=!a||['write','term','table','fill','derive','light'].includes(a.type)
   const line=lines(step)

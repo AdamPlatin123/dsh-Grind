@@ -13,12 +13,15 @@ import { storedOrder } from './stored-order.js'
 import { givenPlot,revisit } from './revisit.js'
 import { alteration,graphNames,given,suggest,ordinary,fitsSource,declaredSetup } from './declared.js'
 import { gridRecall,editedGrid } from './grid-recall.js'
+import { graphItinerary } from './graph-itinerary.js'
 import { graphDelta } from './graph-delta.js'
 import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
+import { rcStage } from './rc-speech.js'
+import { shapeStage } from './shape-map.js'
 import { opampStage } from './opamp-scene.js'
-import { loadSketch,rigTarget } from './rig-target.js'
+import { loadSketch,rigTarget,loadView,unsignedProduct } from './rig-target.js'
 import { motionStep } from './motion-speech.js'
 import { graphStart } from './graph-start.js'
 import { originalOnly } from '../chalk/prepare.js'
@@ -134,9 +137,17 @@ export function buildFor(scope:Scope):Paint|undefined {
   const now=choose(spoken)
   const onlyOriginal=originalOnly.test(source)||originalOnly.test(hand?.question??frame.view.lecture.want??'')
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
-  const amp=!multiple?opampStage(sourceQ,steps,index,scope.id):undefined
+  const map=!multiple?shapeStage(sourceQ,steps,index,scope.id):undefined
+  if(typeof map==='string')return {missing:{d:d??shape('math',step,zh),why:map,remove:direct}}
+  if(map)return {step:map,status:'transform'}
+  const loop=hand&&!previous&&prior?.domain==='circuit'&&shown?.type==='physics'&&shown.model==='invamp'&&
+    steps.slice(0,index).some(s=>s.do?.type==='revise'&&s.do.target===prior.id)?prior:previous
+  const amp=!multiple?opampStage(loop===previous?sourceQ:{...sourceQ,previous:loop},steps,index,scope.id):undefined
   if(typeof amp==='string')return {missing:{d:d??shape('circuit',step,zh),why:amp,remove:direct}}
   if(amp)return {step:amp,status:'amplifier'}
+  const rc=!multiple?rcStage(sourceQ,steps,index):undefined
+  if(typeof rc==='string')return {missing:{d:d??shape('circuit',step,zh),why:rc,remove:direct}}
+  if(rc)return {step:rc,status:'capacitor'}
   if(first&&!hand&&!multiple){
     const load=loadSketch(sourceQ,step,steps[1],scope.id)
     if(load)return {step:load,status:'setup'}
@@ -172,6 +183,11 @@ export function buildFor(scope:Scope):Paint|undefined {
       (start?.type==='schematic'?editedGrid(source,steps,index,shown,start):undefined)
     if(recalled)return {step:recalled,status:'reused'}
   }
+  if(index>0&&previous?.domain==='rig'&&!step.beside&&(!a||ordinary.has(a.type))&&
+     !d?.mismatch&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)){
+    const cue=loadView(previous,step.say)
+    if(cue&&revise(previous,cue,zh).ok)return {step:beside(unsignedProduct(previous,step),cue),status:'projected'}
+  }
   if(!d?.mismatch){
     const recall=storedOrder(steps,index,shown,scope.id,zh)??revisit(previous,step,sourceQ,index)
     if(recall)return {step:recall,status:'reused'}
@@ -197,6 +213,11 @@ export function buildFor(scope:Scope):Paint|undefined {
   }
   if(previous?.domain==='graph'&&!step.beside&&(!a||ordinary.has(a.type))){
     const seen=frame.prior.flatMap(p=>p.steps).concat(steps.slice(0,index))
+    if(!first&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)){
+      const ride=graphItinerary(previous,step,source)
+      if(typeof ride==='string')return {missing:{d:shape('graph',step,zh),why:ride,remove:false}}
+      if(ride&&revise(previous,ride,zh).ok)return {step:beside(step,ride),status:'traced'}
+    }
     const cue=graphDelta(previous,line,seen)??rowReference(previous,line)
     if(cue&&revise(previous,cue,zh).ok)return {step:beside(step,cue),status:'pointed'}
   }

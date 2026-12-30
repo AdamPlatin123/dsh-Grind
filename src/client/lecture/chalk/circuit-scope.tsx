@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { PointerEvent } from 'react'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import { resistorAt, seriesRC } from '../../../model/lecture/chalk/circuit-rc.js'
 import { chargeAt, solve } from '../../../model/lecture/chalk/circuit-solve.js'
 import { format, metric } from '../../../model/lecture/chalk/circuit-net.js'
 import { Label, blue, hot, line, paper, sub } from './circuit-parts.js'
@@ -9,6 +10,7 @@ import type { DiagramProps } from './circuit-parts.js'
 interface Curve {
   label:string; xName:string; xUnit:string; lo:number; hi:number; x:number
   source?:string | undefined
+  voltageId?:string | undefined
   marker?:{x:number;name:string} | undefined
   map:(v:number)=>number; undo:(v:number)=>number
   fn:(x:number)=>number
@@ -22,8 +24,12 @@ function trace(d:DiagramProps,scene:ChalkViewProps['scene']):Curve|undefined{
     const compressed=rc.span>20*rc.tau
     const map=compressed?(x:number)=>Math.log1p(x/rc.tau):identity
     const undo=compressed?(v:number)=>rc.tau*Math.expm1(v):identity
-    return {label:zh?'电容电压 / V':'Capacitor voltage / V',xName:compressed?(zh?'时间 / s（对数压缩）':'Time / s (log scale)'):(zh?'时间 / s':'Time / s'),xUnit:'s',
-      lo:0,hi:rc.span,x:rc.time,map,undo,fn:t=>chargeAt(rc,t),
+    // When a series resistor is selected, the drop on R falls while the voltage
+    // on C rises. A parallel or branched circuit must keep its original C trace.
+    const loop=d.active.kind==='resistor'?seriesRC(s):undefined
+    const label=loop?loop.r.id+(zh?' 电压 / V':' voltage / V'):zh?'电容电压 / V':'Capacitor voltage / V'
+    return {label,voltageId:loop?.r.id??net.cap?.id,xName:compressed?(zh?'时间 / s（对数压缩）':'Time / s (log scale)'):(zh?'时间 / s':'Time / s'),xUnit:'s',
+      lo:0,hi:rc.span,x:rc.time,map,undo,fn:t=>loop?resistorAt(loop,t):chargeAt(rc,t),
       current:'t = '+metric(rc.time,'s'),marker:{x:rc.tau,name:'τ'}}
   }
   if(!s.amplifier||!net.amp)return
@@ -63,7 +69,7 @@ export function Trace({d,scene,edit,guess}:{d:DiagramProps;scene:ChalkViewProps[
   const tick=c.marker
   const vertical=project(0)
   const showGuess=guess!==undefined&&Number.isFinite(guess)&&d.s.net.quantity==='voltage'&&
-    (d.s.net.target===d.s.net.cap||d.s.net.target===d.s.net.amp)&&guess>=ymin&&guess<=ymax
+    (d.s.net.target.id===c.voltageId||d.s.net.target===d.s.net.amp)&&guess>=ymin&&guess<=ymax
   const update=(val:number)=>{
     if(!edit)return
     const v=Math.max(c.lo,Math.min(c.hi,val))
@@ -85,7 +91,7 @@ export function Trace({d,scene,edit,guess}:{d:DiagramProps;scene:ChalkViewProps[
       <Label x={left-7} y={toY(v)} text={metric(v,'V',3).replace(/ V$/,'')} size={13} align="end" color={sub}/>
     </g>)}
     <path d={`M${left} ${toY(0)}H${right}M${vertical} ${bottom}V${top}`} fill="none" stroke={sub} strokeWidth={1.2}/>
-    {tick&&project(tick.x)>left+30&&project(tick.x)<right-40&&<g>
+    {tick&&project(tick.x)>left+18&&project(tick.x)<right-40&&<g>
       <path d={`M${project(tick.x)} ${top}V${bottom}`} stroke={sub} strokeDasharray="4 4"/>
       <Label x={project(tick.x)} y={bottom+15} text={tick.name} color={sub}/>
     </g>}

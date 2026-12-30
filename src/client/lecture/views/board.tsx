@@ -42,6 +42,7 @@ import { SceneCard } from './scene.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
 import { UnitView, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
+  readonly questionTopic?:string|undefined
   readonly player: LecturePlayer
   readonly view: PlayerView
   /** 出了小状况时的一句话，浮在底栏上方，不挡板书。 */
@@ -119,7 +120,7 @@ function pile(items: readonly Item[], drawn: boolean, main: boolean): Row[] {
   return rows
 }
 
-export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], talk, ...end }: BoardProps): ReactNode {
+export function Board({ questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   const scroller = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
@@ -341,7 +342,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-retell={talking || undefined} data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
-            const answered=group.instant===undefined?undefined:answeredPicture(groups,index,view.beats)
+            const answered=group.instant===undefined?undefined:answeredPicture(groups,index,view.beats,questionTopic)
             if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。

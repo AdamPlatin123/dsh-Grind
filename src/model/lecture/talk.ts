@@ -167,7 +167,10 @@ export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = f
 
   const keys = steps.flatMap(({ do: action }, i) => (action?.type === 'write' && action.style === 'key' ? [i + 1] : []))
   if (keys.length > 1) tell(keys[1]!, 'one "key" card in a part is enough; write this one as a plain note')
-  if (first && walks && !last && keys.length > 0) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')
+  const beforeKey=steps.slice(0,(keys[0]??1)-1)
+  const shownWork=beforeKey.some(s=>s.do?.type==='chalk')&&
+    beforeKey.some(s=>s.do?.type==='derive'&&s.do.lines.length>0&&s.beside?.type==='revise')
+  if (first && walks && !last && keys.length > 0 && !shownWork) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')
 
   const ask = steps.at(-1)?.do
   if (ask?.type === 'ask' && ask.options && !ask.replies) tell(steps.length, 'an "ask" with options needs "replies": for each option, in the same order, what you say to somebody who chose it, plus one for a learner who skips. The program says it at once, so nobody has to wait')

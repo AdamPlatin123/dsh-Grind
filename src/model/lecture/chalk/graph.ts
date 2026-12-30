@@ -2,6 +2,7 @@
 import type { Chalk, Engine, Inquiry, Proposal } from './types.js'
 import { checkGraph, isVertex, nameOf, network } from './graph-data.js'
 import { editing, followUp, parseQuestion, score, endpoints, direction, counts } from './graph-ask.js'
+import { withoutVisitOrder } from './graph-read.js'
 import { modifying } from './graph-journey.js'
 import { changePlan, edited, substitute } from './graph-edit.js'
 import { fail, fresh, unitNames } from './graph-lesson.js'
@@ -22,6 +23,8 @@ const changeOf=(q:Inquiry)=>{
 }
 function plan(q:Inquiry):Proposal|undefined{
   if(!score(q))return
+  if(withoutVisitOrder(q.text)!==q.text&&!parseQuestion(q.text).links.length&&!modifying(q.text))
+    return q.previous?.domain==='graph'?undefined:fail(q.zh?'访问顺序不等于边表。请给出图上各点的连接关系。':'A visit order is not an edge list. Specify the connections.')
   if(changeOf(q)){
     const changed=changePlan(q,q.previous!)
     if(changed||!parseQuestion(q.text).links.length)return changed

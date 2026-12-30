@@ -2,9 +2,13 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
+import { launchViews } from './launch.js'
+import { keepCaptions } from './caption-position.js'
+import { queueNeighbour } from './stored-order.js'
 import { kineticStep } from './kinetic-check.js'
 import type { Chalk, Draft } from '../chalk/types.js'
-import { buildFor, notice } from './build.js'
+import { rcReminder } from './rc-speech.js'
+import { buildFor, notice, topicOf } from './build.js'
 import { anchored, detailDrawing, inSight } from './sight-check.js'
 import { ActionSchema } from '../schema.js'
 import { checkSteps, type CheckInput, type Issue } from '../check.js'
@@ -171,6 +175,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
         step=steps[index]={...step,say:corrected}
         plan.updates.push('step '+(index+1)+': corrected the signed height. Use which curve is above the other, not the x-axis. The area uses the absolute difference.')
       }
+      const queue=current.type==='chalk'&&queueNeighbour(current,step.say)
+      if(queue){
+        step=steps[index]={...step,say:queue}
+        plan.updates.push('step '+(index+1)+': named the immediate predecessor at the tail, after the previous removals.')
+      }
       const change=current.type==='chalk'?kineticStep(step,current,mixtures,frame.view.lecture.locale==='zh'):undefined
       if(change&&'step' in change){
         step=steps[index]=change.step
@@ -207,8 +216,25 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     record(steps[i]!)
   }
 
+  const opening=frame.kind==='lesson'&&!frame.prior.length&&!frame.damaged?.size
+  const launch=opening&&steps.slice(0,2).some(s=>s.do?.type==='physics'&&s.do.model==='projectile')?
+    launchViews(topicOf(frame).source,steps):undefined
   for(let i=0;i<steps.length;i++) {
     index=i
+    const view=launch?.get(i)
+    if(view){
+      steps[i]=view
+      wanted=undefined
+      plan.required=true
+      plan.updates.push('step '+(i+1)+': show the same launch and its partial path before discussing the landing.')
+      record(view)
+      continue
+    }
+    const caption=keepCaptions(steps,i)
+    if(caption){
+      steps[i]=caption
+      plan.updates.push('step '+(i+1)+': centred the free caption inside the scene. Geometry unchanged.')
+    }
     const step=steps[i]!
     const a=step.do
     // 数据不全的普通定义、预告、闲聊、概念辨析不因课名被迫出现实验。
@@ -359,6 +385,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       continue
     }
     miss(i,d,suggestion.reason??(replace?'the supplied picture or its parameters do not represent this step':undefined),replace)
+  }
+  if(!plan.gaps.length&&steps.some(s=>stepActions(s).some(a=>a.type==='chalk'&&a.domain==='circuit'))){
+    const {source,context,multiple}=topicOf(frame)
+    const note=!multiple&&rcReminder({text:source,context,id:'',zh:frame.view.lecture.locale==='zh'},steps)
+    if(note)plan.updates.push(note)
   }
   return plan
 }

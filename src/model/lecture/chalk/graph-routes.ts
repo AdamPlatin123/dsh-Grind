@@ -1,11 +1,11 @@
 /** Clauses that give routes and clauses that ask where to go have opposite
  * meanings. Keep them separate so "shortest way from X to Y" cannot add X→Y. */
 import type { ParsedGraph } from './graph-ask.js'
-import { parallelTrip, travelClauses, travelHeader } from './graph-route-speech.js'
+import { freeTransfer, parallelTrip, sameDirection, serviceCount, travelClauses, travelHeader } from './graph-route-speech.js'
 import type { Direction, Link } from './graph-read.js'
 import { costTail, orientation, quotedStops, routeText, routeUnit, segment, stopName } from './graph-stops.js'
 
-export const timedGoal=/(?:多少|几)(?:分钟|小时|秒|元|公里|米)|多少钱|需要几分|要几分|得几分|多久|how long |最短(?:几分|要几|多久|多少)|最快|最省时|最省钱|耗时最短|最短耗时|所需时间最少|最少用时|最省多少时间|最短(?:用时|时间)|用时最短|最便宜|耗时最少|最少(?:需要|要|用|花)?(?:多少|几)?(?:分钟|小时|秒|元|公里|米)|fastest|cheapest|minimum (?:time|cost)/i
+export const timedGoal=/(?:多少|几)(?:分钟|小时|秒|元|公里|米)|多少钱|需要几分|要几分|得几分|多久|how long |最短(?:几分|要几|多久|多少)|最快|最省时|最省钱|耗时最短|最短耗时|所需时间最少|用时最少|最少用时|最省多少时间|最短(?:用时|时间)|用时最短|最便宜|耗时最少|最少(?:需要|要|用|花)?(?:多少|几)?(?:分钟|小时|秒|元|公里|米)|fastest|cheapest|minimum (?:time|cost)/i
 const ask=/多少分钟|多少小时|多少秒|多少米|有几条|几站|谁能|能走吗|能到吗|能走到|能直接到哪|是否|有几班|哪些|哪一|从哪|能不能|可以到吗|最短|最快|最少|最小(?:代价|费用|耗时)|最省|最便宜|最划算|能否|可否|怎么走|如何走|用什么路线|如何去|怎么去|如何到|到得了|几分钟|多少钱|多久|怎样走|多少公里|几个站|哪条|可以到哪|能到哪|shortest|fastest|cheapest|fewest|minimum (?:time|cost)|how (?:long|many)|can .+reach/i
 const commands=/为起点|作为起点|为终点|作终点|广度优先|深度优先|广搜|深搜|遍历|邻接表|邻接矩阵|图的表示|出度|入度|连通分[量支]|二分图|拓扑排序|先猜|Dijkstra|\b[BbDd][Ff][Ss]\b|adjacency (?:matrix|list)|breadth first|depth first/i
 const askStart=/^(?:请问|问|求|计算|试求|找出|请找|如何|如果从|要从|想从|现在从|若从|从哪里|how |find |what |which )/i
@@ -131,7 +131,9 @@ function clauses(text:string) {
 /** Reserved for natural routes. Formula/tuple/adjacency inputs stay on their
  * previous exact grammar, even if the last sentence mentions a destination. */
 export function readRoutes(raw:string):ParsedGraph|undefined{
-  const text=goTo(routeText(raw))
+  // A ride time belongs to this named service only. A separate waiting
+  // time, paid transfer or a second destination must remain a new clause.
+  const text=goTo(routeText(raw)).replace(/有(?:一班|一趟)?直达(?:公交车?|班车|车)?\s*,\s*(?:乘坐|乘车|坐车|坐|车程|坐了|只需|只要)\s*(?=\d+(?:\.\d+)?\s*(?:分钟|小时|秒)(?:\s*[,;。！？!?\n]|$))/gu,'有直达车 ')
   if(processFlow.test(text)||!routeWord.test(text))return
   if(explicitTools.test(text))return
   const spoken=/(?:站.{1,6}(?:到|至).{1,6}站|[→↔←]\s*\S+\s+\d|(?:可|能)(?:以|够)?直接到|直达|公交|站点|车站|地铁|班车|通往|发往|开到|开往|单向|双向|单行|双向通行|互通|往返|巴士|[路站]网|bus (?:line|network|stop|route)|one[- ]way|two[- ]way|bidirectional)/iu.test(text)
@@ -145,7 +147,7 @@ export function readRoutes(raw:string):ParsedGraph|undefined{
   // For “A、B 都到 C” the stated vertex order is A,B,C even though the
   // first edge ends at C. Retain that order in the matrix and the point list.
   const names=()=>[...new Set([...declared,...mentioned,...isolated])]
-  let mode=globalMode(text)
+  let mode=globalMode(text),listed:number|undefined
   const fail=(cn:string,en:string):ParsedGraph=>({names:names(),links,declared,directed:mode,query:'',error:zh?cn:en})
   const incomplete=()=>fail('还不能确定这段路的起点、终点或方向。请逐段列出直达关系和题给的权重。','Specify the direct routes, their endpoints, directions and any costs.')
   const pending:string[]=[]
@@ -163,6 +165,19 @@ export function readRoutes(raw:string):ParsedGraph|undefined{
       continue
     }
     if(new RegExp(String.raw`^[-+]?\d+(?:\.\d+)?\s*${routeUnit}$`,'iu').test(s))return incomplete()
+    if(freeTransfer.test(s))continue
+    const count=serviceCount.exec(s)?.[1]
+    if(count){
+      const amount=count==='两'?2:Number(count)||'零一二三四五六七八九'.indexOf(count)
+      if(listed!==undefined&&listed!==amount)return incomplete()
+      listed=amount
+      continue
+    }
+    if(sameDirection.test(s)){
+      if(mode===false||links.some(l=>!l.directed))return incomplete()
+      mode=true
+      continue
+    }
     if(header(s)){mode=mode??orientation(s);continue}
     const fixedLoop=s.match(/^([\p{L}\d_]+?)\s*(?:自己|自身)?(?:还|也)?(?:有|带|包含)\s*(?:一条|一个|个|条)?\s*(?:边权|权重|权值|权)\s*(?:为|是|=)?\s*([+\-]?\d+(?:\.\d+)?)(?:的)?自环(?:边)?$/u)
     if(fixedLoop&&stopName(fixedLoop[1]!))s=fixedLoop[1]+'到'+fixedLoop[1]+' 权重 '+fixedLoop[2]
@@ -230,7 +245,17 @@ export function readRoutes(raw:string):ParsedGraph|undefined{
   if(declared.length&&links.some(l=>!declared.includes(l.a)||!declared.includes(l.b)))return incomplete()
   const stated=text.match(/([0-9]+)\s*(?:个|座)\s*(?:公交站点|公交站|站点|车站|地铁站)/u)
   if(stated&&Number(stated[1])!==names().length)return incomplete()
-  const query=routeQuery(questions.join(','))
+  if(listed!==undefined&&listed!==links.length)return incomplete()
+  let query=routeQuery(questions.join(','))
+  // A named direct service plus alternatives with the very same unique
+  // source and sink can license “怎么走最快”. Never use input order as
+  // a proxy for the two ends of an arbitrary network.
+  if(/^(?:请问|问|那么|所以)?(?:怎么走|怎样走|如何走|哪条路线|哪条路|哪种走法)(?:才|能|才会|会)?(?:最快|最省时|最便宜|用时最少|耗时最少|最少用时|用时最短|耗时最短)$/u.test(query)&&
+    /直达/.test(text)&&links.every(l=>l.directed&&l.weight!==undefined)){
+    const start=names().filter(n=>!links.some(l=>l.b===n)),end=names().filter(n=>!links.some(l=>l.a===n))
+    if(start.length===1&&end.length===1&&links.some(l=>l.a===start[0]&&l.b===end[0]))
+      query='从'+start[0]+'到'+end[0]+query
+  }
   if(badRouteEnds(query,names()))return fail('没有找到题目里指定的起点或终点。请给出与线路相同的完整站名。','Use the exact stop names on this network for both endpoints.')
   if(/换乘|必须经过|必须路过|中间经过|只许经过|禁止经过|不得经过|不经过|途经|经过且|避开|中途要|经停|必须经|经由|至少经过|via |avoid |transfer/i.test(query))
     return fail('绕行、必经点或换乘还需要单独的限制，不能当作普通最短路。','Via, transfer and avoidance constraints require more than a shortest path.')

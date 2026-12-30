@@ -62,19 +62,21 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
   const linked=(s.net.cap||s.net.amp)&&!hidden
   const wide=linked&&!narrow
+  const under=!!s.net.cap&&linked&&narrow
   return <div style={{color:ink,fontSize:14,lineHeight:1.53,fontVariantNumeric:'tabular-nums',minWidth:0}}>
     <div style={{display:'grid',gridTemplateColumns:wide?'repeat(auto-fit, minmax(min(100%,320px), 1fr))':'minmax(0,1fr)',
       gap:wide?14:0,alignItems:'center'}}>
       {picture}
-      {linked&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
+      {linked&&!under&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
     </div>
-    {!props.detail&&<Prediction d={d} props={props}/>}
+    {!props.detail&&(!hidden||!!scene.guess)&&<Prediction d={d} props={props}/>}
     {!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
       <strong style={{color:blue}}>{active.id}</strong>
       <span>{reading(d)}</span>
       {total&&scene.focus?.includes(total.id)&&<span data-chalk-id={total.id}>{zh?'干路 ':'Total '}{metric(-s.branch.get(total.id)!.i,'A')}</span>}
     </div>}
+    {under&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
     {props.afterReading}
     {!hidden&&edit&&<>
       <Edit key={active.id} d={d} props={props}/>

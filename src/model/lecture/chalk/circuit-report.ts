@@ -38,7 +38,7 @@ export function about(s:Result,p:Edge,zh:boolean){
 
 export function summary(s:Result,zh:boolean) {
   const {rc,amplifier,conducting,net:n}=s
-  if(rc)return `τ = ${metric(rc.tau,'s')}   ·   U∞ = ${metric(rc.final,'V')}`
+  if(rc)return `τ = ${metric(rc.tau,'s')}   ·   U(${n.cap!.id}, ∞) = ${metric(rc.final,'V')}`
   if(amplifier){
     if(amplifier.rail==='linear')return Number.isFinite(n.amp!.low)?
       zh?'理想负反馈，输出在限幅区间内。':'Ideal negative feedback, output within limits.':
