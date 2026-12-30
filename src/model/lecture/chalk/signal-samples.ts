@@ -19,9 +19,9 @@ const connector=/^\s*,?\s*(?:(?:的)?(?:取值|样值|数值|元素|序列|各�
 const bare=new RegExp('^('+numeric+'(?:(?:\\s*,\\s*|\\s+|\\s*和\\s*)'+numeric+')*)(?![.\\d])')
 const bracket=/^([({\[])\s*([+\-.\dEe,\s]+?)\s*([\])}])/
 const closures:Record<string,string>={'{':'}','[':']','(':')'}
-const zeroOutside=/(?:其余|其[它他]|剩[下余]|别的|序列外|区间外|范围外|以外|之外|外面)(?:的|所有|各|两端|位置|项|点|时刻|时候|地方|元素|序列|下标|索引|时间|样值|数值|部分|值|都|全|一律|全都|均|也|默认为|补|取|填|设|等于|是|为|按|看作|视作|当作|\s|=){0,18}(?:0(?:\.0+)?(?![\d.])|零)|(?:all )?(?:other|remaining|unlisted)\s+(?:samples|values|entries|terms)(?:\s+are)?\s+(?:zero|0)(?!\d|\.\d)|(?:zero|0)\s+(?:otherwise|elsewhere|outside)|(?:elsewhere|otherwise)\s*(?:=|is|are)?\s*0(?!\d|\.\d)/giu
+const zeroOutside=/(?:其余|其[它他]|剩[下余]|别的|别处|序列外|区间外|范围外|以外|之外|外面)(?:的|所有|各|两端|处|位置|项|点|时刻|时候|地方|元素|序列|下标|索引|时间|样值|数值|部分|值|都|全|一律|全都|均|也|默认为|补|取|填|设|等于|是|为|按|看作|视作|当作|\s|=){0,18}(?:0(?:\.0+)?(?![\d.])|零)|(?:all )?(?:other|remaining|unlisted)\s+(?:samples|values|entries|terms)(?:\s+are)?\s+(?:zero|0)(?!\d|\.\d)|(?:zero|0)\s+(?:otherwise|elsewhere|outside)|(?:elsewhere|otherwise)\s*(?:=|is|are)?\s*0(?!\d|\.\d)/giu
 
-export const sequenceTopic=/(?:[a-z]\s*[\[(]\s*[nk]\s*[\])]|序列|信号).{0,24}(?:从|自|起点|依次|分别|按顺序|starts? at|starting at)/i
+export const sequenceTopic=/(?:[a-z]\s*[\[(]\s*[nk]\s*[\])]|序列|信号).{0,24}(?:从|自|起点|依次|分别|按顺序|starts? at|starting at|(?:在|当|at)\s*[nk]\s*=\s*[+\-]?\d+\s*[,和与])/i
 export const queryIndex=/(?:\by\s*(?:\[\s*[+\-]?\d+\s*\]|\(\s*[+\-]?\d+\s*\))|\bn\s*(?:=|为|是|取|改成|改为|换成|调到|设为)\s*[+\-]?\d+)/i
 export const sampleGuess=/不(?:该|应该|会)?(?:等于|是|对)|不应该|不是|我(?:原来|本来|还)?(?:算|猜|觉得|以为)|难道|!=|≠|why (?:not|isn.t|is|doesn.t)|I (?:get|got|thought|expected)|shouldn.t/i
 
@@ -52,6 +52,33 @@ function assertExtension(s:string){
   if(/\.{2,}|⋯|无限|周期|循环|圆周|互相关|非零延拓|镜像|非零初始|对称延拓|zero.order hold|periodic|infinite|circular|correlation/i.test(s))
     invalid('请给出两列完整有限序列，范围外取 0 / finite zero-extended sequences required')
 }
+/** Parallel index and value lists describe an input. Consume the indices here
+ * so an input's n=... can never be mistaken for the requested output index.
+ * A seq stores a single start and unit stride, so reject gaps and reordering. */
+const indexLead=/^\s*,?\s*(?:(?:在|当|at)\s*)?(?:(?:下标|索引)\s*)?([nk])\s*(?:=|取|为|是|等于)\s*/i
+const startIndex=new RegExp('^'+integer)
+const moreIndices=new RegExp('^(?:\\s*[,和与]\\s*|\\s+)(?:([nk])\\s*=\\s*)?'+integer,'i')
+function listedIndices(tail:string){
+  const lead=tail.match(indexLead)
+  if(!lead)return
+  let offset=lead[0].length
+  const initial=tail.slice(offset).match(startIndex)
+  if(!initial)invalid('序列下标需要是整数 / integer sample indices required')
+  const start=Number(initial[1])
+  offset+=initial[0].length
+  let count=1
+  for(;;){
+    const next=tail.slice(offset).match(moreIndices)
+    if(!next)break
+    const switched=next[1]&&next[1].toLowerCase()!==lead[1]!.toLowerCase()
+    if(switched||Number(next[2])!==start+count)
+      invalid('一列下标需要从小到大逐项加 1，不能跳过、重复或调换 / indices must increase by one')
+    count++
+    offset+=next[0].length
+  }
+  offset+=tail.slice(offset).match(/^\s*(?:时候|时|处|上)?\s*/u)![0].length
+  return {start,count,offset}
+}
 function declarations(text:string){
   assertExtension(text)
   const origins:number[]=[]
@@ -59,6 +86,8 @@ function declarations(text:string){
   const s=text.replace(zeroOutside,' ').replace(joint,shared)
     .replace(new RegExp('(?:起点|起始下标|起始位置)\\s*(?:均|都)\\s*(?:为|是|=)\\s*(?:n\\s*=\\s*)?'+integer,'ig'),shared)
     .replace(/([a-z])\s*\[n\]\s*(?:与|和|,|and)\s*([a-z])\s*\[n\]\s*,?\s*分别(?:为|是|取)?\s*(\[[+\-.\dEe,\s]+\])\s*(?:与|和|,)\s*(\[[+\-.\dEe,\s]+\])/gi,'$1=$3 $2=$4')
+  if(/(?:别处|其余|序列外|区间外|范围外)(?:\s|处|位置|项|均|都|的|值){0,8}(?:为|是|不为|不是|非|取|补|等于|=)/u.test(s))
+    invalid('这里只接收序列外取 0 的有限序列 / samples outside the two ranges must be zero')
   const common=pickOnly(origins,'公共起点')
   const rows:Row[]=[]
   let cursor=0,unused=''
@@ -67,20 +96,25 @@ function declarations(text:string){
     if(m.index<cursor||/^(?:n|k|y|is|with|values?|at|from|are|and|for|the|take|or|convolution)$/i.test(id))continue
     let offset=m.index+m[0].length
     const prefix=s.slice(cursor,m.index),earlier=prefix.match(prior),start=s.slice(offset).match(lead)
-    if(start)offset+=start[0].length
+    const namedSignal=!!m[2]||/^(?:x|h|a|b|u|v|input|impulse)$/i.test(id)
+    const listed=!start&&namedSignal?listedIndices(s.slice(offset)):undefined
+    offset+=start?.[0].length??listed?.offset??0
     const sep=s.slice(offset).match(connector)![0]
     offset+=sep.length
     const literal=s.slice(offset),wrapped=literal.match(bracket)
-    if(!wrapped&&!m[2]&&!/^(?:x|h|a|b|u|v|input|impulse)$/i.test(id))continue
-    if(!sep&&!m[2]&&!start&&!earlier)continue
+    if(!wrapped&&!namedSignal)continue
+    if(!sep&&!m[2]&&!start&&!earlier&&!listed)continue
     const ns=wrapped??literal.match(bare)
+    if(listed&&(!ns||!wrapped&&!/[^\s,]/.test(sep)))invalid(id+' 的下标后还需要依次给出样值 / missing values for the listed indices')
     if(!ns)continue
     if(wrapped&&closures[wrapped[1]!]!==wrapped[3])invalid('括号不成对 / mismatched delimiters')
     offset+=ns[0].length
     const suffix=s.slice(offset).match(after)??s.slice(offset).match(trailing)
-    const all=[common,earlier?.[1],start?.[1],suffix?.[1]].filter(v=>v!==undefined).map(Number)
+    const all=[common,earlier?.[1],start?.[1],listed?.start,suffix?.[1]].filter(v=>v!==undefined).map(Number)
     const first=pickOnly(all,id+' 的起点')
     const values=numbers((wrapped?.[2]??ns[1]!).replace(/和/g,','))
+    if(listed&&listed.count!==values.length)
+      invalid(id+' 有 '+listed.count+' 个下标，但给了 '+values.length+' 个样值 / each index needs exactly one value')
     rows.push({id,values,start:first})
     unused+=prefix.slice(0,earlier?.index??prefix.length)+' '
     cursor=offset+(suffix?.[0].length??0)

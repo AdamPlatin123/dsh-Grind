@@ -3,6 +3,7 @@
  * 只补意思一清二楚的；拿不准的照旧退回。
  */
 import { unwrap } from './tool-spec.js'
+import { correctCrest } from '../../model/lecture/visual/collector-guess.js'
 import { bareOptions, tidied } from '../../model/options.js'
 
 const GOOD = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/
@@ -34,7 +35,7 @@ function renamed(value: unknown): unknown {
   return typeof name === 'string' && name.trim() !== out['name'] && label === undefined ? { ...out, label: name.trim().slice(0, 40) } : out
 }
 
-export function mendAction(raw: unknown): unknown {
+export function mendAction(raw: unknown, say?: unknown): unknown {
   if (!isFields(raw)) return raw
   // 图内端点、变量、标签是题目内容。只规范这张白板自己的编号。
   if(raw.type==='chalk'||raw.type==='revise'){
@@ -56,6 +57,7 @@ export function mendAction(raw: unknown): unknown {
   // 剪论文时 `from`、`to` 抄的是原文，不是编号
   if (raw['type'] === 'clip') return typeof raw['id'] === 'string' ? { ...raw, id: idFor(raw['id']) } : raw
   const action = renamed(raw) as Fields
+  if (action.type === 'physics') return correctCrest(action, say)
   // 选项自己带的 A、B、C 去掉，对的那一项换成选项原文
   if (action['type'] === 'ask' && Array.isArray(action['options']) && action['options'].every((one) => typeof one === 'string')) {
     const options = action['options'] as string[]

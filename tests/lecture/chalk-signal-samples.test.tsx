@@ -64,6 +64,39 @@ describe('signed sample indices in finite linear convolution',()=>{
     expect([t2.origin,t2.at,t2.atWire('y')]).toEqual([26,1,21])
     expect(t2.wire.get('y')).toEqual([5,21,4])
   })
+  it('binds parallel lists of input indices and values before reading the requested output',()=>{
+    const prompt='x[n] 在 n=0、1、2 依次是 1、4、−2，h[n] 在 n=0、1 依次是 3、1，别处都为 0。'
+    const s=first(prompt+'线性卷积的 y[2] 怎么算？'),t=solve(s)
+    expect(t.wire.get('y')).toEqual([3,13,-2,-2])
+    expect([indexAt(t),t.atWire('y')]).toEqual([2,-2])
+    expect(products(t,t.byId.get('y')!,t.at).map(a=>[a.k,a.term])).toEqual([[1,4],[2,-6]])
+    expect(solve(first('求 y[1]。',undefined,prompt+'信号与系统，离散卷积')).atWire('y')).toBe(13)
+    expect(solve(first('y[n] 在 n=1 时是多少？',s)).atWire('y')).toBe(13)
+    const repeated=prompt.replace('n=0、1、2','n=0、n=1、n=2')
+    expect(solve(first(repeated+'卷积 y[1] 呢？')).atWire('y')).toBe(13)
+    expect(solve(first(prompt+'线性卷积求 n=0 的值')).atWire('y')).toBe(3)
+    for(const tail of ['别处都为 8','别处非零','其余取一']){
+      expect(engine.plan(q(prompt.replace('别处都为 0',tail)+'求线性卷积 y[1]。'))?.steps).toEqual([])
+    }
+    const shifted='h[n] 在 n=2、3 处分别是 [2,5]；x[n] 当 n=−3、−2、−1 时，取值依次为 -3、1、8。别处均为零。'
+    const alt=first(shifted+'为什么 y[0] 不是 2？',undefined,'离散卷积')
+    const z=solve(alt)
+    expect([z.origin,indexAt(z),z.atWire('y')]).toEqual([-1,0,-13])
+    expect(z.wire.get('y')).toEqual([-6,-13,21,40])
+    expect(solve(first('再看 y[1] 呢？',alt)).atWire('y')).toBe(21)
+    expect(conflict(q(shifted+'求线性卷积 y[0]。'),{...alt,parts:alt.parts.map(p=>p.id==='x'?{...p,start:-2}:p)})).toBeTruthy()
+  })
+  it('never sorts, deduplicates or interpolates an invalid index list',()=>{
+    for(const declaration of [
+      'n=0、1.5','n=0、k=1、2 依次是 4、5、6','n=0、1、3 依次是 4、5、6','n=1、0、2 分别是 4、5、6','n=-1、-1、0 分别是 4、5、6',
+      'n=-1、0、1 依次为 4、5','n=1、2 依次为 4、5、6','n=1、2.5 依次为 4、5','n=1、2 依次为',
+    ]){
+      const text='线性卷积 x[n] 在 '+declaration+'；h[n] 在 n=0、1 依次为 1、4，别处都为 0。求 y[1]。'
+      const reply=engine.plan(q(text))
+      expect(reply?.steps,text).toEqual([])
+      expect(reply?.why,text).toBeTruthy()
+    }
+  })
   it('supports a common origin, bracket notation, and a question separate from its two arrays',()=>{
     expect(solve(first('离散卷积：x[n] 和 h[n] 都从 n=-2 起，分别是 [4,2] 和 [1,0.5]，求 y[-3]。')).wire.get('y')).toEqual([4,4,1])
     expect(solve(first('卷积 x[n]=[3,4]（从n=-3起），h[n]=[1,-1]（从n=2起），求 y[0]。')).atWire('y')).toBe(1)

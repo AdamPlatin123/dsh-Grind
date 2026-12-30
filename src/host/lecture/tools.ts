@@ -77,7 +77,7 @@ function tidy(sent: unknown): unknown {
       if (typeof plain !== 'object' || plain === null) return plain
       const { do: action, ...rest } = plain as Record<string, unknown>
       if (typeof rest['say'] === 'string') rest['say'] = mended(rest['say'])
-      return action === undefined || action === null ? rest : { ...rest, do: mendAction(unwrap(action)) }
+      return action === undefined || action === null ? rest : { ...rest, do: mendAction(unwrap(action),rest['say']) }
     }),
   }
 }

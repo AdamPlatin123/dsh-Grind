@@ -39,7 +39,7 @@ const candidates = route(cues)
 type Topic = string | undefined
 // 问读法、查就业方向时，课题只是这句话里的一个词。
 const aboutWords = /(?:这个词|单词|英文|英语|拼音|名字)(?:的)?(?:读音|拼写|怎么(?:念|读|拼|说))|(?:怎么念|怎么拼写|怎么发音|[a-z][.a-z+-]*\s*怎么读)$|翻译成(?:中文|英语|英文)|就业(?:前景|方向)|职业前景|求职路线|的历史人物|\b(?:as a surname|career prospects|job prospects|how (?:do I|to) pronounce|pronunciation of)\b/i
-export const aboutTerms = (s: string) => aboutWords.test(s) || /(?:背|听写|拼写|翻译).{0,6}(?:单词|词汇)|怎么拼写|这个词怎么读|造(?:一|两|几)?句|\b(?:spelling|vocabulary) (?:quiz|test)\b/i.test(s)
+export const aboutTerms = (s: string) => aboutWords.test(s) || /(?:背|听写|拼写|翻译).{0,6}(?:单词|词汇)|怎么拼写|这个词怎么读|(?:字|词|人名|名字|[」'’”】》])\s*(?:应该|到底)?读(?:第?几声|哪个音)|读第几声|造(?:一|两|几)?句|\b(?:spelling|vocabulary) (?:quiz|test)\b/i.test(s)
 
 // 短标题是入口，不是承诺能演同名领域里的每道题。先排除同名词和明确不合模型的题型。
 const different: Readonly<Record<string,RegExp>> = {

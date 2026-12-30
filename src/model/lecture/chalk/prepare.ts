@@ -4,6 +4,7 @@
 import { inspect, manual, revise, type Snapshot } from './state.js'
 import { choose, type Match } from './rank.js'
 import type { Chalk, Draft, Engine, Inquiry, Proposal } from './types.js'
+import { wordsOnly } from './preference.js'
 import { rangeOf,trackRange,separateRange } from './track.js'
 import { engineOf } from './registry.js'
 
@@ -42,6 +43,8 @@ const unsupported=(zh:boolean):Proposal=>({steps:[],why:zh?'这些条件还拼�
   'Specify objects, values and their connections to build this drawing.'})
 
 export function planQuestion(q:Inquiry):Proposal {
+  if(wordsOnly(q.text)||/读第?几声|怎么发音|这个词怎么读|how (?:do I|to) pronounce/i.test(q.text))
+    return {steps:[],why:q.zh?'这个问题只需要文字说明。':'No illustration was requested here.'}
   const match=choose(q)
   return (match&&suggest(match,q))??unsupported(q.zh)
 }

@@ -99,7 +99,7 @@ export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = f
   // 直接上手、按书上的来，名字可以一开口就说
   const walks = way !== 'direct' && way !== 'book'
   // 背单词的课，词本身就是要学的；讲历史的课，人名国名一开口就得说。这两种不用先用过再说名字
-  const pronunciation = /读音|怎么念|读.{1,15}还是|(?:单词|字母|名字|这个词|英语|术语).{0,8}发音|怎么发音|\bpronounce|pronunciation/i.test(topic)
+  const pronunciation = /读第?几声|读音|怎么念|读.{1,15}还是|(?:单词|字母|名字|这个词|英语|术语).{0,8}发音|怎么发音|\bpronounce|pronunciation/i.test(topic)
   const later = !pronunciation && walks && card?.kind !== 'keep' && card?.kind !== 'past'
 
   if (first && !card && !deferCard) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')

@@ -6,18 +6,19 @@ import { aloudOf } from '../said.js'
 import { stageBody } from './chalk-progress.js'
 import { comparesRoutes,declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
 import { beside,followCue } from './cue.js'
+import { collectorScope } from './collector-scope.js'
+import { pointerDiagram } from './pointers.js'
 import { collectorStage } from './collector-stage.js'
 import { graphStart } from './graph-start.js'
 import { originalOnly, suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
-import { trackRange,separateRange } from '../chalk/track.js'
-import { panes } from '../chalk/linked-panels.js'
+import { topicOf,numerical,incompatible,includesDomain,sceneWith } from './original.js'
+export { topicOf } from './original.js'
+import { trackRange } from '../chalk/track.js'
 import { summary } from '../chalk/describe.js'
 import { choose, type Match } from '../chalk/rank.js'
 import type { Chalk, ChalkDomain, Draft, Inquiry, Revise } from '../chalk/types.js'
-import { engineOf } from '../chalk/registry.js'
 import { aboutTerms } from '../physics/choose.js'
-import { handsOf } from '../pending.js'
 import { ActionSchema } from '../schema.js'
 import { inviteOf } from '../guess.js'
 import type { Element } from '../elements.js'
@@ -34,29 +35,8 @@ const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后�
 const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
 const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
-const numerical=/[0-9]+(?:[.,]\d+)?\s*(?:[mknuμµMG]?((V|A|Hz|F|H|Ω|N|W|C|T|s|g|m)\b)|[°度米秒伏安欧牛克])|[=＝→↔]|\(\s*[-+]?\d|\d\s*[,，、]\s*[-+]?\d|\b[A-Za-z]\d*\s*[-—>→·↔]\s*[A-Za-z]\d*\b/i
 const graphNames=/双向通行|互相直达|双向直达|(?:把|将).{1,48}(?:当作|当成|作为|看成|表示成).{0,8}(?:点|站)|(?:^|[，,;；。！？、])[^,，、。；;！？]{1,12}(?:和|跟|与)[^,，、。；;！？]{1,12}(?:也|都)?(?:直接|可以|能够)?(?:相连|相接|有(?:一条)?边|连起来|双向通行|互相直达)(?=[，,;；。！？、]|$)|(?:连接|指向|有边|连到)\s*[A-Z甲乙丙丁]|\b(?:connects? to|vertices called|nodes named)\b/i
 const given=/已知|设有|给(?:出|定)|如题|原题|分别为|取值|设为|初始|读数|邻接表为|from [A-Z]\b|\bgiven\b/i
-
-export function topicOf(frame:PartContext) {
-  const {lecture}=frame.view
-  const questions=frame.kind==='answer'?handsOf(lecture).filter(h=>frame.replyTo?.includes(h.id)):[]
-  const hand=questions.length===1?questions[0]:undefined
-  const selected=hand?.point??(frame.covers?.length===1?frame.covers[0]:lecture.point)
-  const point=selected?frame.points[selected-1]:undefined
-  const goal=frame.lesson?.ask||lecture.want||lecture.topic
-  const original=[lecture.topic,frame.lesson?.title,point,frame.title].filter(Boolean)
-  // A course point is often only the name of a method. Keep the student's own setup if it is
-  // concrete AND about that same method. Never blend two different examples from the course.
-  const exact=[frame.lesson?.ask,lecture.topic,lecture.want].find(t=>{
-    if(!t||!numerical.test(t))return false
-    if(!point)return true
-    const domain=choose({text:t,context:point,id:'setup',zh:true})?.engine.domain
-    return !!domain&&domain===choose({text:point,context:t,id:'point',zh:true})?.engine.domain
-  })
-  const source=hand?.question||hand?.asked?.words||(!point||!numerical.test(point)?exact:undefined)||point||goal
-  return {source,context:[...new Set([goal,...original])].filter(Boolean).join('\n'),hand,multiple:questions.length>1}
-}
 
 const suggest=(match:Match,q:Inquiry)=>propose(match,q,action=>ActionSchema.safeParse(action).success)
 
@@ -85,36 +65,6 @@ export function notice(action:Action|undefined,known:ReadonlyMap<string,Element>
 
 function related(text:string,a:Chalk) {
   return a.parts.some(p=>p.id.length>1&&text.includes(p.id))
-}
-
-function includesDomain(s:Chalk,need:ChalkDomain){
-  return s.domain===need||s.domain==='linked'&&s.parts.some(p=>p.kind==='pane'&&p.use===need)
-}
-
-function incompatible(q:Inquiry,s:Chalk):string|undefined {
-  try {
-    if(s.domain==='linked'){
-      const need=choose(q)?.engine.domain
-      if(need&&need!=='linked'){
-        const pair=panes(s,q.zh)
-        const same=[pair.left,pair.right].filter(p=>p.scene.domain===need)
-        // One side of a comparison must preserve the original givens.
-        const checks=same.map(p=>incompatible(q,p.scene))
-        if(checks.length&&checks.every(Boolean))return checks[0]
-      }
-    }
-    const engine=engineOf(s.domain)
-    if(!engine?.conflict)return
-    const sweep=separateRange(q.text)
-    return engine.conflict(sweep?{...q,text:sweep.prompt,context:q.context.replace(q.text,sweep.prompt)}:q,s)
-  } catch { return 'Check these conditions against the original question.' }
-}
-
-/** A previously prepared example may be brought forward, but its prediction and contents after this step may not. */
-function sceneWith(a:Chalk|Revise,known:ReadonlyMap<string,Element>) {
-  if(a.type==='chalk')return inspect(a)
-  const prior=known.get(a.target)
-  return prior?.type==='chalk'?revise(prior,a):undefined
 }
 
 function shape(s:ChalkDomain|undefined,step:Step,zh:boolean):Demand {
@@ -235,8 +185,20 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(index>0&&shown?.type==='diagram'&&(!a||ordinary.has(a.type))&&
     (!now||now.engine.domain==='graph')&&comparesRoutes(shown,line))return {step}
   if(index>0&&shown?.type==='physics'&&!d?.mismatch&&!d?.analog?.blocked){
-    const stage=collectorStage(shown,steps,index,source,scope.id)
+    const stage=collectorStage(shown,steps,index,source,scope.id)??collectorScope(shown,known,steps,index,source)
     if(stage)return {step:stage,status:stage===step?'reused':'calculated'}
+  }
+  if(!step.beside&&(a?.type==='table'||a?.type==='fill'||a?.type==='light')&&!d?.mismatch&&
+      (!d||d.kind==='structure')&&(a.type==='table'||known.get(a.target)?.type==='table')){
+    const earlier=a.type==='table'?[]:frame.prior.flatMap(s=>s.steps).concat(steps.slice(0,index))
+    const diagram=pointerDiagram(step,earlier,'ptr',zh)
+    if(diagram&&ActionSchema.safeParse(diagram).success){
+      // A highlight can point back to the snapshot already shown. A cell
+      // write takes a fresh snapshot so that rewinding restores the old edge.
+      if(a.type==='light'&&shown?.type==='diagram'&&JSON.stringify(shown.nodes)===JSON.stringify(diagram.nodes)&&
+          JSON.stringify(shown.edges)===JSON.stringify(diagram.edges))return {step}
+      return {step:beside(step,{...diagram,id:scope.id()}),status:'pointers'}
+    }
   }
   const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)
   if(!hand&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
