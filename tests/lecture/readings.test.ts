@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { asDeepSeekReads, asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
+import { asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
 
 describe('多音字念对', () => {
   it('理科课上常念错的，换成同音的字', () => {
@@ -28,13 +28,11 @@ describe('多音字念对', () => {
     expect(asRead('第 2 个方程减去第 1 个的 2 倍，第 12 步，第 2。')).toBe('第 二 个方程减去第 1 个的 2 倍，第 12 步，第 二。')
   })
 
-  it('DeepSeek：单独的 R 念「阿尔」，不像「二」；长短不变，单词不动', () => {
-    for (const [text, said] of [['两个电阻 R 1 并联 R 2。', '两个电阻 阿尔1 并联 阿尔2。'], ['I 的平方 R 等于 5 瓦', 'I 的平方 阿尔等于 5 瓦'], ['半径是 r。', '半径是阿尔。'], ['n R T', 'n 阿尔T'], ['U 等于 I R。', 'U 等于 I阿尔。']] as const) {
-      expect(asDeepSeekReads(text)).toBe(said)
-      expect(said).toHaveLength(text.length)
-    }
-    for (const text of ['CPU 和 RAM', 'R and D', 'OR 门', 'Ra 和 Rn']) expect(asDeepSeekReads(text)).toBe(text)
+  it('「5 选 2 种」不念成「两种」；相位、锁相环的「相」念 xiàng', () => {
     expect(asRead('一共有 5 选 2 种选法')).toBe('一共有 5 选 二 种选法')
+    expect(asRead('两列波同相，相位差是 0')).toMatch(/^两列波同像，像位.是 0$/)
+    expect(asRead('锁相环')).toBe('锁像环')
+    for (const text of ['两点互相位于两侧', '两条线相位于同侧']) expect(asRead(text)).toBe(text)
   })
 
   it('μ 和 ω 不念成「妙」「欧米家」', () => {
