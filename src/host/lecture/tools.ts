@@ -213,7 +213,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const input = { ...source, steps:visual.steps }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ spelling:!!expansion, deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = !visual.required && tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',

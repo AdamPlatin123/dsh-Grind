@@ -42,7 +42,12 @@ function advance(base:Base,a:XY,t:number):Base {
   return {r:plus(plus(base.r,scale(base.v,t)),scale(a,t*t/2)),v:plus(base.v,scale(a,t))}
 }
 function forces(body:Part,list:Part[],state:Base,zh:boolean) {
-  const each:Vec[]=list.map(f=>({...vector(f),id:f.id,label:String(f.label??f.id)}))
+  // A title can include the starting load. The arrow reads the instantaneous
+  // load, so reusing that suffix after a drag could show two different values.
+  const each:Vec[]=list.map(f=>{
+    const label=String(f.label??'').replace(/\s*(?:[:：=]\s*)?[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:N|牛顿|牛|newtons?)\s*$/i,'').trim()
+    return {...vector(f),id:f.id,label:label||f.id}
+  })
   const m=n(body,'m',1),g=n(body,'g')
   if(g)each.push({id:body.id,label:zh?'重力':'Weight',x:0,y:-g*m})
   let net=sum(each),normal=0,friction=0,hold=false
@@ -94,19 +99,29 @@ export function motionAt(s:Chalk,body:Part,t:number,zh=true):Motion {
   return {t,start,position:base.r,velocity:base.v,...forces(body,at(t),base,zh)}
 }
 
-export function fieldAt(s:Chalk,point:XY):Vec[] {
+export const coulomb=(probe?:Part)=>probe?n(probe,'k',fieldK*1e9):fieldK*1e9
+// https://openstax.org/books/university-physics-volume-2/pages/5-4-electric-field
+// E(P) = Σ k q_i (P − X_i) / |P − X_i|³. Convert nC once, not metres.
+export function fieldAt(s:Chalk,point:XY,probe=s.parts.find(p=>p.kind==='probe')):Vec[] {
+  const k=coulomb(probe)/1e9
   return s.parts.filter(p=>p.kind==='charge'||p.kind==='uniform').map(p=>{
     if(p.kind==='uniform')return {id:p.id,label:p.id,x:n(p,'ex'),y:n(p,'ey')}
     const r=plus(point,scale(pos(p),-1))
     const length=mag(r)
     if(length<1e-9)throw new Error('测点与点电荷重合或过近。Move the probe farther from the charge.')
-    return {id:p.id,label:p.id,...scale(r,fieldK*n(p,'q')/(length**3))}
+    return {id:p.id,label:p.id,...scale(r,k*n(p,'q')/(length**3))}
   })
 }
 
 export function probeAt(s:Chalk,probe:Part) {
-  const position=pos(probe),fields=fieldAt(s,position)
-  const E=sum(fields),B=s.parts.reduce((v,p)=>p.kind==='uniform'?v+n(p,'bz'):v,0)
+  const position=pos(probe),fields=fieldAt(s,position,probe)
+  // Decimal positions such as 0.1 and 0.3 flank 0.2 at equal distances.
+  // A few floating-point ulps must not create a direction at a null point.
+  const component=(axis:'x'|'y')=>{
+    const v=fields.reduce((a,f)=>a+f[axis],0)
+    return Math.abs(v)<=8*Number.EPSILON*fields.reduce((a,f)=>a+Math.abs(f[axis]),0)?0:v
+  }
+  const E={x:component('x'),y:component('y')},B=s.parts.reduce((v,p)=>p.kind==='uniform'?v+n(p,'bz'):v,0)
   const v={x:n(probe,'vx'),y:n(probe,'vy')}
   const q=n(probe,'q') // nC × N/C → nN
   const electric=scale(E,q)

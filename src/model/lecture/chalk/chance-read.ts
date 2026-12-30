@@ -1,3 +1,4 @@
+import { countCue } from './chance-count.js'
 import type { Inquiry, Part } from './types.js'
 import { fail, parse, values, type Mass } from './chance-mass.js'
 import type { Operation } from './chance-shape.js'
@@ -99,10 +100,11 @@ export function score(q:Inquiry){
       return s.includes(term)||!!short&&s.includes(short)
     })
     if(!topic.test(s)&&!formula&&!local&&!axis&&/导数|积分|电路|电阻|边权|排序|二叉树|邻接|图结构|节点|电流|电压|三角函数|抛物线|加速度|摩擦力/.test(s))return 0
-    if(formula||local||axis||named&&(change.test(s)||/加入|移除|呢[？?]?$|已知|正好|改到/.test(s)))return 4
+    if(formula||local||axis||named&&(change.test(s)||/加入|移除|呢[？?]?$|已知|正好|改到|可能性|概率|占多少/.test(s)))return 4
   }
   if(topic.test(s)||formula&&/[|∩∪]|P\s*\(.+\).+P\s*\(|=[\d. ]/i.test(s))return 4
   if(excluded.test(q.context))return 0
+  if(countCue(s))return 4
   if(cases&&/(?:概率|比例|占|抽|来自|已知|多少|混淆矩阵|probability|given|from|TP\b|chance|rate)/i.test(s))return 4
   if(/(?:掷|扔|投|摇|骰子?|硬币|dice|coin|die\b)/i.test(s)&&/概率|点数|和为|已知|样本|条件|given|probability/i.test(s))return 4
   if(/混淆矩阵/.test(s)&&/\b(?:TP|FP|FN|TN)\b|精确率|召回率/i.test(s))return 4

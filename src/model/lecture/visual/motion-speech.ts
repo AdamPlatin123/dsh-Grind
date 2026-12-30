@@ -1,7 +1,9 @@
 /** A clock step is a frame index. Spoken seconds are not frame indices.
  * Map the two only for one unambiguous time and an unchanged clock. */
+import type { Step } from '../types.js'
 import type { Chalk,Part,Revise } from '../chalk/types.js'
-import { clockOf,trace } from '../chalk/motion-calc.js'
+import { clockOf,motionAt,trace } from '../chalk/motion-calc.js'
+import { plan,conflict } from '../chalk/motion-words.js'
 import { playClock } from '../chalk/motion-clock.js'
 
 const slab=/平行(?:平板|玻璃(?:板|砖))|玻璃(?:砖|板).{0,14}平行|平行.{0,9}(?:两界面|介质)|parallel.{0,15}(?:plate|slab)/i
@@ -40,7 +42,7 @@ export function motionStep(action:Chalk|Revise,prior:Chalk|undefined,source:stri
   if(action.type==='chalk'){
     const a=incidentRay(action,source+'。'+line)
     if(a.domain!=='motion')return a
-    const next=still(a,source||line),clock=clockOf(next)
+    const next=horizontalContact(a,source)??still(a,source||line),clock=clockOf(next)
     if(!clock||clock.steps!==undefined||next.at!==0||next.vars?.length)return next
     const b=next.parts.find(p=>p.kind==='body'),duration=numberOf(clock,'duration')
     const forces=next.parts.filter(p=>p.kind==='force')
@@ -69,4 +71,48 @@ export function rayAt(s:Chalk,line:string):number|undefined {
     const hits=beams.map((b,i)=>i>(s.at??0)&&Math.abs(Math.abs(b.angle)-actual)<.051?i:-1).filter(i=>i>0)
     if(hits.length===1)return hits[0]
   }
+}
+
+/** A horizontal surface explicitly supplies the zero slope. Recover it
+ * only when speed, normal gravity, friction, clock and every applied
+ * force can be reconstructed independently from the stated problem. */
+function horizontalContact(a:Chalk,source:string){
+  if(!/水平(?:地面|面|桌面|轨道)|horizontal (?:plane|surface|floor|track)/i.test(source)||
+     /斜面|斜坡|倾角|不水平|无摩擦|光滑|平抛|incline|slope|not horizontal|without friction/i.test(source)||
+     a.vars?.length)return
+  const b=a.parts.find(p=>p.kind==='body')
+  if(!b||b.slope!==undefined||b.vx!==undefined||b.vy!==undefined||b.static!==undefined||
+     !['m','mu','g','speed'].every(k=>typeof b[k]==='number'))return
+  const q={text:source,zh:true,id:a.id,context:''}
+  const built=plan(q)?.steps[0]?.do
+  if(built?.type!=='chalk'||built.example||built.parts.length!==a.parts.length)return
+  const original=built.parts.find(p=>p.kind==='body')
+  if(original?.slope!==0||!['m','mu','g','speed'].every(k=>original[k]===b[k])||
+     clockOf(built)?.duration!==clockOf(a)?.duration)return
+  const changed={...a,example:false,parts:a.parts.map(p=>p===b?{...p,slope:0}:p)}
+  if(!conflict(q,changed))return changed
+}
+
+/** Resolving an already pictured force balance doesn't assign new loads.
+ * Check the signed component against this frame before pointing back. */
+export function balanceView(scene:Chalk,step:Step){
+  const a=step.do
+  if(a?.type!=='derive'||scene.domain!=='motion'||scene.vars?.length||scene.guess||
+     step.beside||step.accent||!/合力|净力|总力|滑动摩擦力|支持力|正压力|kinetic friction|normal force|net force/i.test(step.say)||
+     /假[设如]|改变|改为|再加|撤|掉头|换成|新加|增加|如果|不妨|what if|change|remove|add /i.test(step.say))return
+  const bodies=scene.parts.filter(p=>p.kind==='body'),b=bodies[0]
+  if(!b||bodies.length!==1||b.slope!==0||b.speed===undefined||!b.mu||scene.at!==0)return
+  const state=motionAt(scene,b,0)
+  if(state.net.y||!state.friction||!state.velocity.x||!Number.isFinite(state.net.x))return
+  const changes=a.lines.map(l=>l.tex.replace(/\\text|\\mathrm|[{}\\\s]/g,'').replaceAll('−','-'))
+  const supplied=(symbol:RegExp,value:number)=>changes.some(l=>symbol.test(l)&&
+    /=[+-]?[\d.]+N$/i.test(l)&&Math.abs(Number(l.split('=').at(-1)!.slice(0,-1))-Math.abs(value))<=1e-8)
+  if(supplied(/^N=/,state.normal)&&supplied(/^(?:f|F_?f)=/,state.friction)&&
+    !/(?:合力|净力|总力|net force)/i.test(step.say))
+    return {...step,beside:{type:'revise' as const,target:scene.id,focus:[b.id]}}
+  const equation=changes
+    .find(l=>/^(?:F_?(?:合|net|总)|sumF_?x?)=/.test(l)&&/=[+-]?[\d.]+N$/i.test(l))
+  if(!equation||!/向右为正|向右取正|right (?:is )?positive/i.test(step.say))return
+  if(Math.abs(Number(equation.split('=').at(-1)!.slice(0,-1))-state.net.x)>1e-8)return
+  return {...step,beside:{type:'revise' as const,target:scene.id,focus:[b.id]}}
 }

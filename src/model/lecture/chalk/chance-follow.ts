@@ -1,4 +1,5 @@
 import type { Change, Chalk, Inquiry } from './types.js'
+import { askedCounts } from './chance-count.js'
 import type { Operation, Label } from './chance-shape.js'
 import { evaluate, type Result } from './chance-model.js'
 import { askFrom, change, formulas, matchName, normalize, number, regex, type Formula } from './chance-read.js'
@@ -115,6 +116,7 @@ export function follow(q:Inquiry) {
   }
   if(fs.length>=2||fs.length===1&&fs[0]!.supply&&!changeValue&&text.length-fs[0]!.end+fs[0]!.at>8)return
   const s=resolved(raw),a=evaluate(s)
+  const countAsk=a.mode==='count'&&a.rows.length===2&&a.cols.length===2&&!/\d|%/.test(text)&&!fs.length?askedCounts(text,a.rows,a.cols):undefined
   let edits:Change[]=[]
   if(a.draw&&/放回|replacement|put it back/i.test(text)&&!fs.length&&!/\d/.test(text)&&text.length<32){
     const replace=!/不放回|无放回|without replacement/.test(text)
@@ -130,7 +132,8 @@ export function follow(q:Inquiry) {
     edits=[membership(a,event.id,a.atoms.findIndex(r=>r.id===point.id),!/去掉|移除|删掉|remove/i.test(text))]
   }else if(changeValue&&(/\d/.test(text)||/翻倍|减半|加倍|double|halve/i.test(text))){
     edits=numbers(a,s,text)
-  }else if(swapping)edits=[swap(a)]
+  }else if(countAsk)edits=[select(a,'conditional',countAsk.target,countAsk.given)]
+  else if(swapping)edits=[swap(a)]
   else if(/召回率|精确率|准确率|recall|precision|accuracy/i.test(text)&&a.rows.some(r=>/实际为正|Actual \+/.test(r.name))){
     if(/准确率|accuracy/i.test(text)){
       const correct=a.events.find(e=>/预测正确|Correct/.test(e.name))

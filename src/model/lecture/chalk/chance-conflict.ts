@@ -3,6 +3,7 @@ import { evaluate, calculate, type Result } from './chance-model.js'
 import { eq, type Mass } from './chance-mass.js'
 import { formulas, normalize, askFrom, excluded, type Formula } from './chance-read.js'
 import { bind } from './chance-bind.js'
+import { countCue, withoutGuess } from './chance-count.js'
 import { follow } from './chance-follow.js'
 
 const disagree=(name:string,zh:boolean)=>zh?'请核对 '+name+'，画出的值与给定条件不同。':'Check '+name+'. The displayed value conflicts with a supplied condition.'
@@ -40,7 +41,7 @@ export function conflict(q:Inquiry,scene:Chalk):string|undefined{
   if(scene.domain!=='chance'||excluded.test(q.text)||q.text.length>2400)return
   try{
     const actual=evaluate(scene),s=normalize(q.text)
-    for(const f of formulas(s))if(f.supply){
+    for(const f of formulas(countCue(s)?withoutGuess(s):s))if(f.supply){
       try{const issue=checkRelation(actual,f,q.zh);if(issue)return issue}catch{ /* unmatched event names are inconclusive */ }
     }
     const next=follow(q)

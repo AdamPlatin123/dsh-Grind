@@ -100,14 +100,20 @@ function stage(q:Inquiry,steps:readonly Step[],index:number,id:()=>string):Step|
   const step=steps[index],a=step?.do
   if(!step||step.beside||step.accent||a?.type==='ask'||a?.type==='cross'||differentShape(step.say))return
   const direct=a?.type==='chalk'&&a.domain==='math'?a:undefined
-  if(a&&!direct&&!['write','derive','term','mark','light','revise','show'].includes(a.type))return
+  if(a&&!direct&&!['write','derive','term','mark','light','revise','show','table','fill'].includes(a.type))return
   const g=shapeGiven(q.text)
   if(!g)return
   const line=words(step),zh=q.zh,rule=g.matrix
   if(g.bad||!rule)return direct||!index&&word.test(line)?unknown(zh):undefined
   const prior=q.previous&&inputs(q.previous,g)?q.previous:undefined
+  if(a?.type==='table'||a?.type==='fill'||a?.type==='light'){
+    if(prior&&!matrix(prior))return tableView(step,steps,index,prior,g,rule,zh)
+    return
+  }
   const action=!!(index||prior)&&!later.test(step.say)&&(move.test(line)||
     a?.type==='derive'&&a.lines.some(row=>arrow.test(shapeText(row.tex)))||/[A-Z]\d?\s*['′]\s*[=(]/.test(line))
+  if(prior&&a?.type==='revise'&&a.target===prior.id&&pure(prior)&&a.add?.some(p=>p.kind==='polygon'))
+    return imagePolygon(step,a,steps,index,prior,g,rule,zh)
   if(!direct&&!action&&!word.test(line)&&!(index===0&&coords(line).length))return
   if(errors(step,g,rule,action))return failed(zh)
   if(prior&&matrix(prior)&&!alive(prior,g,rule))return wrong(zh)
@@ -152,4 +158,58 @@ function stage(q:Inquiry,steps:readonly Step[],index:number,id:()=>string):Step|
 export function shapeStage(q:Inquiry,steps:readonly Step[],index:number,id:()=>string):Step|string|undefined {
   try{return stage(q,steps,index,id)}
   catch{return unknown(q.zh)}
+}
+
+/** Retain ordinary tables. Check the stated coordinates by the row's
+ * label, never by assuming the first row is A. Point at the original
+ * vertex while the student is still working out where it will land. */
+function tableView(step:Step,steps:readonly Step[],index:number,s:Chalk,g:MappedShape,rule:Transform,zh:boolean){
+  const a=step.do!
+  if(a.type!=='table'&&a.type!=='fill'&&a.type!=='light')return
+  const table=a.type==='table'?a:steps.slice(0,index).map(x=>x.do).find(x=>x?.type==='table'&&x.id===a.target)
+  if(table?.type!=='table'||table.style&&table.style!=='table'||table.rows.length!==g.vertices.length+1)return
+  const header=table.rows[0]!
+  if(header.length!==3||!/原|之前|旧|old|before|x\s*[,，]\s*y/i.test(header[1]!)||
+     !/像|新|现在|后|→|after|new|image|[xy]\s*[+\-]/i.test(header[2]!))return
+  const names=inputs(s,g)!.original
+  const items=table.rows.slice(1).map(row=>names.indexOf(shapeText(row[0]??'').replace(/^[点角]/,'').trim()))
+  if(items.includes(-1)||new Set(items).size!==items.length)return
+  for(const [i,k] of items.entries()){
+    const cells=table.rows[i+1]!.slice(),p=g.vertices[k]!
+    if(a.type==='fill'&&a.row===i+1)cells.splice((a.col??1)-1,a.values.length,...a.values)
+    for(const j of [1,2]){
+      const c=coords(shapeText(cells[j]??''))
+      if(!c.length&&j===2&&/^[?？…_.\s]*$/.test(cells[j]??''))continue
+      if(c.length!==1)return
+      const [x,y]=j===1?[p.x,p.y]:applyTo(rule,p)
+      if(!same(c[0]!.x,x)||!same(c[0]!.y,y))return failed(zh)
+    }
+  }
+  const pos=a.type!=='table'&&a.row?items[a.row-1]:undefined
+  return patch(step,pos===undefined?{type:'show',target:s.id}:{type:'revise',target:s.id,focus:[names[pos]!]})
+}
+
+/** If the author calculated all image points separately, link the
+ * polygon to its source coordinates after validating every pair. Any
+ * other named use of those points needs the actual explicit vertices. */
+function imagePolygon(step:Step,a:Revise,steps:readonly Step[],index:number,s:Chalk,g:MappedShape,rule:Transform,zh:boolean){
+  const parts=a.add!,boundary=parts.find(p=>p.kind==='polygon')
+  if(!boundary||!Array.isArray(boundary.points)||a.drop||a.set||a.vars||a.at!==undefined||a.compare||
+     parts.length!==g.vertices.length+1||boundary.points.length!==g.vertices.length||
+     parts.some(p=>p!==boundary&&p.kind!=='point'))return
+  const ids=inputs(s,g)!.original,order=Array.from(boundary.points,String)
+  if(new Set(order).size!==order.length)return wrong(zh)
+  const taken=new Set(parts.map(p=>p.id))
+  if(steps.slice(index+1).some(t=>t.do&&'target' in t.do&&t.do.target===a.target&&
+     [...taken].some(name=>JSON.stringify(t.do).includes(JSON.stringify(name)))))return
+  for(const [i,v] of g.vertices.entries()){
+    const p=parts.find(p=>p.id===order[i])
+    if(!p||p.kind!=='point')return wrong(zh)
+    const [x,y]=applyTo(rule,v)
+    if(!same(p.x,x)||!same(p.y,y))return wrong(zh)
+    if(p.label&&shapeText(String(p.label)).replace(/[′'’]$/,'')!==ids[i])return
+  }
+  const move:Revise={type:'revise',target:s.id,add:[mapPart(rule,ids,boundary.id)],focus:ids}
+  if(validateMath(simulate(s,move)).length)return wrong(zh)
+  return {...step,do:move}
 }

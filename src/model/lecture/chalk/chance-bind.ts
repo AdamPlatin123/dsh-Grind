@@ -1,5 +1,6 @@
 import type { Inquiry, Part } from './types.js'
 import { fail } from './chance-mass.js'
+import { countMaterial, countCue } from './chance-count.js'
 import { balls, confusion, matrix, sample } from './chance-data.js'
 import { orderedDraw } from './chance-draw.js'
 import { dice } from './chance-dice.js'
@@ -47,7 +48,7 @@ function example(s:string,forms:Formula[],zh:boolean):Material {
 export function bind(raw:string,zh:boolean,examples=true):Material|undefined{
   if(raw.length>2400||excluded.test(raw))return
   const s=normalize(raw).replace(/(\))\s*=\s*[?？]\s*$/,'$1'),forms=formulas(s)
-  const material=confusion(s,zh)??matrix(s,forms)??sample(s,forms,zh)??symbolic(s,forms,zh)
+  const material=confusion(s,zh)??matrix(s,forms)??countMaterial(s,zh)??sample(s,forms,zh)??symbolic(s,forms,zh)
     ??orderedDraw(s,zh)??twoStage(s,forms,zh)??tree(s,forms,zh)??dice(s,zh)??balls(s,forms,zh)
   if(material)return material
   const rest=withoutFormulas(s,forms).replace(/混淆矩阵|confusion matrix/gi,'')
@@ -61,7 +62,7 @@ export function material(q:Inquiry):Material|undefined {
   const text=normalize(q.text)
   const inContext=q.context&&q.context!==q.text&&q.context.length<=1800&&!excluded.test(q.context)
   const context=normalize(q.context)
-  const numericContext=/%|\bP\s*\(.{1,40}?\)\s*=\s*[.\d]|(?:TP|FP|FN|TN)\s*[=:]?\s*\d|\d+\s*(?:个|枚|颗|粒)?\s*(?:是|为)?\s*(?:红|白|黑|蓝|绿|黄|紫|橙)(?:色|球)|\d+\s*(?:个|枚|颗)?(?:骰子|硬币)|\[\[\s*[\d.]/i.test(context)
+  const numericContext=countCue(context)||/%|\bP\s*\(.{1,40}?\)\s*=\s*[.\d]|(?:TP|FP|FN|TN)\s*[=:]?\s*\d|\d+\s*(?:个|枚|颗|粒)?\s*(?:是|为)?\s*(?:红|白|黑|蓝|绿|黄|紫|橙)(?:色|球)|\d+\s*(?:个|枚|颗)?(?:骰子|硬币)|\[\[\s*[\d.]/i.test(context)
   if(!q.previous&&inContext&&numericContext&&!/[\d%]/.test(text)&&(/\bP\s*\(/i.test(text)||topic.test(text))){
     const clean=context.includes(text)?context:context+' '+text
     const record=bind(clean,q.zh,false)

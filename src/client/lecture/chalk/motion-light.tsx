@@ -1,23 +1,30 @@
 import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
 import { fieldAt,fmt,mag,n,plus,pos,probeAt,scale,trace } from '../../../model/lecture/chalk/motion-calc.js'
+import { AxisField, Constant } from './motion-electric.js'
+import { direction, electricSelection } from '../../../model/lecture/chalk/electric-study.js'
 import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
 import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
 
-export function Field({scene:s,zh,narrow,edit,pick,hidden}:ChalkViewProps){
+export function Field(props:ChalkViewProps){
+  const {scene:s,zh,narrow,pick,hidden}=props
+  const edit=hidden?undefined:props.edit
   const w=narrow?354:560,h=narrow?298:328
   const probe=s.parts.find(p=>p.kind==='probe')!
   const sources=s.parts.filter(p=>p.kind==='charge')
+  const pure=probe.q===undefined&&s.parts.every(p=>p.kind==='charge'||p.kind==='probe')
+  if(pure&&sources.every(p=>p.y===probe.y))return <AxisField {...props}/>
   const map=limits([...sources,probe].map(pos),w,h,narrow?72:120,86)
   const f=probeAt(s,probe),centre=map.screen(f.position)
-  const top=Math.max(1e-25,...f.fields.map(mag),mag(f.E))
+  const {visible,net}=electricSelection(s,probe,f.fields,hidden)
+  const top=Math.max(1e-25,...visible.map(mag),net?mag(f.E):0)
   const magnetic=!!f.B&&probe.q!==undefined
   const total=mag(f.total)
   const label=labels(w,h,[{...centre,w:30,h:32},...sources.map(q=>({...map.screen(pos(q)),w:32,h:34}))])
   const vector=(v:XY,norm:number)=>plus(centre,{x:v.x/norm*(narrow?61:86),y:-v.y/norm*(narrow?61:86)})
-  const handle=(q:Part,p:XY)=>{const t=map.world(p);edit?.({set:[{id:q.id,x:fixed(t.x),y:fixed(t.y)}],focus:[q.id]})}
+  const handle=(q:Part,p:XY)=>{const t=map.world(p);edit?.({set:[{id:q.id,x:fixed(t.x),y:fixed(t.y)}],...(probe.stage===1&&q===probe?{}:{focus:[q.id]})})}
   const background=[]
   // Unit-length field marks encode direction only. No sampled point at a singularity.
-  if(!hidden)for(let x=25;x<w-14;x+=34)for(let y=36;y<h-20;y+=31){
+  if(net)for(let x=25;x<w-14;x+=34)for(let y=36;y<h-20;y+=31){
     if([...sources,probe].some(p=>{const pt=map.screen(pos(p));return Math.hypot(pt.x-x,pt.y-y)<30}))continue
     if(magnetic)background.push(<text key={x+'-'+y} x={x} y={y} fontSize="14" opacity=".24" fill={muted}>{f.B>0?'⊙':'⊗'}</text>)
     else {
@@ -31,7 +38,7 @@ export function Field({scene:s,zh,narrow,edit,pick,hidden}:ChalkViewProps){
   const main=magnetic?f.total:f.E
   const tip=vector(main,magnetic?Math.max(1e-25,total,mag(f.magnetic),mag(f.electric)):top)
   const name=magnetic?'F = '+fmt(total)+' nN':'E = '+fmt(mag(f.E))+' N/C'
-  return <svg role="img" aria-label={zh?'测点和场源':'Field sources and probe'} viewBox={'0 0 '+w+' '+h} style={{width:'100%',maxHeight:408}}>
+  return <><svg role="img" aria-label={zh?'测点和场源':'Field sources and probe'} viewBox={'0 0 '+w+' '+h} style={{width:'100%',maxHeight:408}}>
     <g stroke={rule} strokeDasharray="3 5" fill="none">
       <path d={'M10 '+centre.y+'H'+(w-10)+'M'+centre.x+' 30V'+(h-20)}/>
       {sources.map(q=><path key={q.id} d={'M'+point(map.screen(pos(q)))+'L'+point(centre)}/>)}
@@ -39,16 +46,16 @@ export function Field({scene:s,zh,narrow,edit,pick,hidden}:ChalkViewProps){
     {background}
     <text x="11" y="17" fontSize="12.5" fill={muted}>x →　y ↑</text>
     <text x={w-9} y="17" fontSize="12.5" textAnchor="end" fill={muted}>{magnetic?
-      (f.B>0?'⊙ ':'⊗ ')+'B = '+fmt(Math.abs(f.B))+' T':hidden?'':zh?'淡箭头只表方向':'Pale marks show direction only'}</text>
-    {!hidden&&!magnetic&&f.fields.length>1&&f.fields.map((v,i)=>{
-      const end=vector(v,top)
+      (f.B>0?'⊙ ':'⊗ ')+'B = '+fmt(Math.abs(f.B))+' T':!net?'':zh?'淡箭头只表方向':'Pale marks show direction only'}</text>
+    {!magnetic&&(!net||f.fields.length>1)&&visible.map(v=>{
+      const i=f.fields.indexOf(v),end=vector(v,top)
       return <g key={i} data-chalk-id={v.id} aria-label={v.id+' · '+fmt(mag(v))+' N/C'}>
         <Arrow a={centre} b={end} c={i%2?green:blue} weight={2.4} dash="5 2"/>
         {label(end,'E'+(i+1),i%2?green:blue,Math.atan2(-v.y,v.x),v.id)}
       </g>
     })}
     {magnetic&&mag(f.v)>0&&<Arrow a={centre} b={vector(f.v,mag(f.v))} c={blue} weight={2.4}/>}
-    {!hidden&&<><Arrow a={centre} b={tip} c={hot} weight={3}/>
+    {net&&<><Arrow a={centre} b={tip} c={hot} weight={3}/>
       {label(tip,name,hot,Math.atan2(-main.y,main.x),probe.id)}</>}
     {[...sources,probe].map(q=>{
       const p=map.screen(pos(q))
@@ -68,6 +75,15 @@ export function Field({scene:s,zh,narrow,edit,pick,hidden}:ChalkViewProps){
       {magnetic?'　v = ('+fmt(f.v.x)+', '+fmt(f.v.y)+') m/s':probe.q!==undefined&&!hidden?'　F = '+fmt(total)+' nN':''}
     </text>
   </svg>
+  {pure&&<>
+    {visible.length>0&&(!net||visible.length>1)&&<div style={{display:'flex',justifyContent:'center',gap:'4px 14px',flexWrap:'wrap',fontSize:13}}>
+      {visible.map(v=><span key={v.id} data-chalk-id={v.id} style={{color:f.fields.indexOf(v)%2?green:blue}}>
+        E{f.fields.indexOf(v)+1} · {fmt(mag(v))} N/C · {direction(v,zh)}
+      </span>)}
+    </div>}
+    <Constant p={probe} zh={zh}/>
+  </>}
+  </>
 }
 
 export function Optics({scene:s,zh,narrow,hidden,preview,edit}:ChalkViewProps) {

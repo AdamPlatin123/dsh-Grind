@@ -47,6 +47,14 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
      /停下来|不再变|稳定下来|stay constant|stop changing/i.test(said))return true
   if(seen.domain==='circuit'&&/^(反相放大器|反相比例放大器|负反馈|inverting amplifier|negative feedback)$/i.test(name)&&inverseOf(seen)&&
     /输入.{0,22}反相端|input.{0,30}inverting/i.test(words)&&/输出.{0,25}(?:反馈|接回|送回|反相端)|output.{0,30}(?:feedback|back to|inverting)/i.test(words))return true
+  if(seen.domain==='motion'&&seen.parts.some(p=>p.kind==='body'&&p.slope===0&&typeof p.mu==='number'&&p.mu>0&&typeof p.speed==='number'&&p.speed!==0)&&
+    /水平(?:地面|面|桌面)|horizontal/i.test(words)&&/滑|slide|slid|moving/i.test(words)){
+    if(/^(?:合力|净力|net force)$/i.test(name)&&/按方向.{0,7}(?:合|加)|取.{0,3}[左右].{0,2}为正|vector sum|add the forces/i.test(said)&&
+       current.beside?.type==='revise'&&current.beside.target===seen.id)return true
+    if(/^(?:滑动摩擦力|动摩擦力|kinetic friction)$/i.test(name)&&/摩擦因数|摩擦系数|coefficient of friction/i.test(words))return true
+    if(/^(?:正压力|支持力|normal force)$/i.test(name)&&/摩擦力|摩擦因数|摩擦系数|friction/i.test(words)&&
+       /(?:N\s*=\s*mg|法向|垂直|normal force)/i.test(JSON.stringify(current.do)))return true
+  }
   if(seen.domain==='motion'&&seen.parts.some(p=>p.kind==='body')&&seen.parts.some(p=>p.kind==='clock')){
     if(/^(加速度|acceleration)$/i.test(name))return /速度.{0,6}每秒.{0,7}(?:增|减|变|多|少)|每秒.{0,4}速度.{0,5}(?:增|减|变|多|少)|speed.{0,16}per second/i.test(words)
   }

@@ -53,8 +53,8 @@ export function shapeGiven(raw:string):MappedShape|undefined{
   if(!matrix&&!bad&&!shapeMapTopic.test(line)&&!mappingCue.test(line))return
   const points=coords(rest)
   if(!points.length)return
-  const count=/三角形|\btriangle\b/i.test(line)?3:/四边形|正方形|矩形|平行四边形|\b(?:quadrilateral|square|rectangle)\b/i.test(line)?4:
-    /五边形|\bpentagon\b/i.test(line)?5:/六边形|\bhexagon\b/i.test(line)?6:0
+  const count=/三个角(?:点)?|三角形|\btriangle\b/i.test(line)?3:/四个角(?:点)?|四边形|正方形|矩形|平行四边形|\b(?:quadrilateral|square|rectangle)\b/i.test(line)?4:
+    /五个角(?:点)?|五边形|\bpentagon\b/i.test(line)?5:/六个角(?:点)?|六边形|\bhexagon\b/i.test(line)?6:0
   const polygon=!!count||/多边形|顶点|\b(?:polygon|vertices)\b/i.test(line)&&points.length>=3
   const names=/(?:三角形|[四五六多]边形|正方形|矩形|平行四边形|triangle|polygon|quadrilateral)\s*([A-Z]{3,12})(?![A-Za-z])/.exec(line)?.[1]
   if(names&&names.length===points.length&&!points.some(p=>p.named)){

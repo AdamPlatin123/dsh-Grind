@@ -106,9 +106,13 @@ function earlier(steps:Step[],i:number,d:Demand,action:Action):Action|undefined 
       action.edges.length===a.edges.length&&!a.nodes.some(n=>n.value)&&!a.edges.some(e=>e.label) &&
       inSight(a,d,action)===true ||
       action.type==='plot' && a.type==='plot' && fits(a,d,action) && !a.label ||
-      action.type==='physics' && a.type==='physics' && sameSettings(action,a) && a.at===action.at && !a.focus
+      action.type==='physics' && a.type==='physics' && sameSettings(action,a) && a.at===action.at && !checkModel(a).length
     if (!same || steps.slice(i,j).some(step=>step.do&&'target' in step.do&&step.do.target===a.id)) continue
-    steps[j]={say:future.say,do:{type:'show',target:a.id}}
+    if(a.type==='physics'&&a.focus&&action.type==='physics'){
+      steps[j]={...future,do:{type:'tune',target:a.id,focus:a.focus}}
+      return {...action,id:a.id}
+    }
+    steps[j]={...future,do:{type:'show',target:a.id}}
     return a
   }
 }

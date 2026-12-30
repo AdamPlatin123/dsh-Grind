@@ -13,20 +13,21 @@ export function initialsOnly(topic:string){
  * answers, fill in a missing expansion, or replace a live exercise. */
 export function spellOut(args:TeachArgs,topic:string,zh:boolean):TeachArgs|undefined{
   const name=initialsOnly(topic),card=args.card
-  if(!name||args.kind!=='lesson'||card?.kind!=='keep'||args.last||args.lesson||args.covers||
+  if(!name||args.kind!=='lesson'||card?.kind!=='keep'||args.lesson||args.covers||
      args.more||args.replan||args.correction||args.missed||args.replyTo)return
   const words=card.words.filter(w=>w.word!==name)
   if(words.length!==name.length||words.length>3)return
   const labels=words.map(w=>w.en??w.word)
   if(labels.some((v,i)=>!/^[a-z]{2,30}$/i.test(v)||v[0]!.toUpperCase()!==name[i]))return
-  const hint=words.map(w=>w.en?w.word:w.plain.split(/[：:]/)[0]!)
-  const meaning=zh&&hint.every(h=>/^[\u3400-\u9fff]{1,9}$/.test(h))
+  const hint=words.map(w=>w.en?w.word:w.plain.split(/[：:(（]/)[0]!)
+  const meaning=zh&&hint.every(h=>/^[\u3400-\u9fff、]{1,12}$/.test(h))
   const expansion=labels.join(' '),steps=args.steps
   if(steps[0]&&labels.every(v=>steps[0]!.say.toLowerCase().includes(v.toLowerCase())))return
-  if(!steps.some(s=>s.do?.type==='ask'||s.do?.type==='scene')||
+  if(!steps.some(s=>s.do?.type==='ask'||s.do?.type==='scene'||s.do?.type==='table')||
      steps.some(s=>s.do&&('guess' in s.do&&s.do.guess||['exam','picture','clip','page'].includes(s.do.type))))return
   const say=zh?name+' 是 '+expansion+' 的缩写。'+(meaning?'按顺序是'+hint.join('、')+'。':''):name+' stands for '+expansion+'.'
   const text=labels.map((v,i)=>'**'+v[0]+'**'+v.slice(1)+(meaning?'　'+hint[i]:'')).join('\n')
+  if(expansion.length>46||text.length>300)return
   return {...args,title:name+' · '+expansion,card:{...card,words},
     steps:[{say,do:{type:'write',id:'spelling',text}}]}
 }

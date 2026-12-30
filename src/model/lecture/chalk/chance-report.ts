@@ -37,6 +37,7 @@ export function sourceNote(a:Result,zh:boolean){
   if(a.draw)return zh?'每格是按先后顺序区分的搭配数。同色的球也逐个区分。':'Cells count ordered pairs. Objects of the same colour still have distinct identities.'
   if(a.mode==='tree'&&a.branches.some(r=>r.units))return zh?'先选来源，再在选中的那一组里等可能地取 1 个。':'Choose the source first. Then draw uniformly within it.'
   if(a.mode==='weight')return zh?'按每个点的权重求和。':'Sum the given weights of the outcomes.'
+  if(a.mode==='count'&&a.rows.length===2&&a.cols.length===2&&a.op==='conditional')return zh?'一共 '+count(a,a.total)+(a.unit??'')+'，每个只数 1 次。':'Each of the '+count(a,a.total)+' items is counted once.'
   if(a.mode==='count')return zh?'格内是给出的频数，按数量比较。':'Cells contain the observed frequencies.'
   if(a.mode==='uniform')return zh?'每个样本点等可能。':'All outcomes are equally likely.'
   return zh?'这里计算概率，没有进行随机抽取。':'These are probabilities. No random draws were taken.'
@@ -50,6 +51,11 @@ export function why(a:Result,zh:boolean){
     if(!a.left)return zh?'只给了 '+y+' 和交集的概率。反过来问时，'+x+' 的概率还不知道。':'The probability of '+x+' is missing. The reverse conditional is not determined.'
     if(!a.left.n)return zh?'只在 '+y+' 里找，其中没有 '+x+'。':'Look within '+y+'. There is no '+x+' there.'
     const reverse=ratio(a.numer,mul(a.left,a.total))
+    if(a.mode==='count'&&a.rows.length===2&&a.cols.length===2){
+      const size=count(a,mul(a.left,a.total)),top=count(a,a.numer)
+      return zh?'换成已知“'+x+'”，分母就换成 '+size+'。其中仍有 '+top+' 符合“'+y+'”，占 '+readable(reverse)+'。'
+        :'Given '+x+', the denominator is '+size+'. The same '+top+' also meet '+y+', now '+readable(reverse)+'.'
+    }
     if(a.draw)return zh?'交换条件后，改在“'+drawName(x)+'”的搭配里找“'+drawName(y)+'”，结果是 '+readable(reverse)+'。'
         :'Swap the condition to '+x+'. The same overlap now accounts for '+readable(reverse)+'.'
     return zh?'对调后交集没变，分母换成了“'+x+'”的全部，结果是 '+readable(reverse)+'。'

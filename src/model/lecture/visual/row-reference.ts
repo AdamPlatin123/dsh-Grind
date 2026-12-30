@@ -64,3 +64,35 @@ export function rowReference(scene:Chalk,line:string):Revise|undefined{
   }
   return rowFocus(scene,g,[v.id],s)
 }
+
+/** A teacher may address the matrix attached to a graph exactly like an
+ * ordinary table. Translate its one-based coordinates into the graph's
+ * own IDs only after checking any spoken row, column and entries. */
+export function graphLight(scene:Chalk,light:{row?:number|undefined;col?:number|undefined},speech:string,zh:boolean):Revise|string|undefined{
+  if(scene.domain!=='graph'||scene.guess||light.row===undefined)return
+  const resolved=substitute(scene)
+  if(checkGraph(resolved).length)return
+  const g=network(resolved)
+  if(g.view!=='matrix'&&g.view!=='both'&&(g.view!=='list'||light.col!==undefined))return
+  const i=light.row-1,j=light.col===undefined?undefined:light.col-1
+  const v=g.vertices[i],w=j===undefined?undefined:g.vertices[j]
+  const text=plain(speech)
+  const problem=zh?'行、列或读到的值和这张图不一致。行列按顶点在表中的顺序，从 1 开始。':
+    'Use the current vertex order and one-based positions. Check the row, column and values against this graph.'
+  if(!v||j!==undefined&&!w)return problem
+  const rows=[...text.matchAll(row)]
+  if(rows.some(x=>ordinal(x[1]??x[2]!)!==i+1))return problem
+  if(j!==undefined){
+    const columns=text.matchAll(/(?:第|对着(?:第)?)\s*([一二三四五六七八九十两零\d]{1,4})\s*(?:列|号(?:的)?(?:那)?一?格)|\bcol(?:umn)?\s*#?\s*(\d{1,3})\b/giu)
+    for(const m of columns)if(ordinal(m[1]??m[2]!)!==j+1)return problem
+    const stated=/(?:这(?:一)?格|该格|this cell)\s*(?:里|的值)?\s*(?:是|为|is|=)\s*([−+-]?\d+(?:\.\d+)?|·)(?![\d.])/i.exec(text)
+    if(stated&&!/[?？]|如果|假如|what if/i.test(text)&&stated[1]!.replace('−','-')!==cell(g,i,j).text)return problem
+  }else if(g.view!=='list'&&!list.test(text)){
+    const run=/(?:行|row\s*#?\d+)\s*(?:写着|是|为|读作|is|reads)?\s*[:：,，=]\s*[[【（(]?\s*((?:[−+-]?\d+(?:\.\d+)?|·)(?:\s*[,，、]\s*(?:[−+-]?\d+(?:\.\d+)?|·))+)/i.exec(text)
+    if(run){
+      const values=run[1]!.replaceAll('−','-').split(/\s*[,，、]\s*/)
+      if(values.length!==g.vertices.length||values.some((n,k)=>n!==cell(g,i,k).text))return problem
+    }
+  }
+  return {type:'revise',target:scene.id,focus:w?[v.id,w.id]:[v.id]}
+}

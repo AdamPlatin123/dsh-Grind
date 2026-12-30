@@ -47,9 +47,15 @@ export function namedCard(args:TeachArgs):TeachArgs {
 export function cardWords(raw:unknown):unknown {
   if(!Array.isArray(raw))return raw
   return raw.map(entry=>{
-    if(!entry||typeof entry!=='object'||Array.isArray(entry)||typeof entry.tex!=='string')return entry
-    const {tex:_,...rest}=entry
-    return rest
+    if(!entry||typeof entry!=='object'||Array.isArray(entry))return entry
+    const {tex,...rest}=entry
+    // A supplied compact gloss ("reader: …") can serve as the plain name.
+    // Do not generate a definition for a word, or copy a technical formula.
+    if(!('plain' in rest)&&typeof rest.word==='string'&&typeof rest.def==='string'){
+      const gloss=rest.def.split(/[:：,，。;；(（]/)[0]?.trim()
+      if(gloss&&gloss!==rest.word&&gloss.length<=44&&!/[$\\^={}]/.test(gloss))return {...rest,plain:gloss}
+    }
+    return typeof tex==='string'?rest:entry
   })
 }
 
@@ -58,6 +64,19 @@ export function cardWords(raw:unknown):unknown {
 export function earlyWords(args:TeachArgs,topic:string):TeachArgs {
   if(!args.card||args.kind!=='lesson')return args
   const names=args.card.words.map(w=>w.word)
+  const drawing=args.steps[0]?.do
+  // A concrete opening question can replace a heading that uses the
+  // entire unexplained vocabulary of a calculation. Keep answer keys intact.
+  if(drawing?.type==='chalk'&&drawing.domain==='motion'&&drawing.parts.some(p=>p.kind==='body')&&
+     names.some(w=>!topic.includes(w)&&args.title.includes(w))){
+    const title=topic.split(/[。！；，]/).at(-1)?.trim()
+    if(title&&title.length<=44&&/[?？]$/.test(title)&&!/[\\$/\n]/.test(title))args={...args,title}
+    if(names.includes('加速度')&&!topic.includes('加速度')){
+      const steps=args.steps.map(s=>s.do?.type==='ask'&&/加速度变不变/.test(s.say)&&!s.do.question.includes('加速度')?
+        {...s,say:s.say.replace('加速度变不变','每秒的速度变化是不是一样')}:s)
+      args={...args,steps}
+    }
+  }
   const wonder=args.wonder?.map(line=>{
     let clean=line
     for(const {word,plain} of args.card!.words){

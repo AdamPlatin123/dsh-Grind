@@ -18,6 +18,8 @@ export interface TalkInput {
   readonly last?: boolean | undefined
   readonly card?: LessonCard | undefined
   /** 首次独立提问被标成了插话，原图与全部内容照常核验，只允许延后交备课卡。 */
+  /** Only a verified request for an expansion, answered with the complete spelling. */
+  readonly spelling?: boolean
   readonly deferCard?: boolean
   readonly notes?: LessonSheet | undefined
   /** 讲法（`TeachWay`，或者学习者自己写的话）。没说就当简单上手。 */
@@ -84,7 +86,7 @@ const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => acti
 const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
+export function checkTalk({ spelling, deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -124,22 +126,26 @@ export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = f
 
   if (card) {
     const fresh = unsaid(card, before)
+    // Only one reply will ever be heard. A word in unseen branches is
+    // neither an early introduction nor another word the learner just saw.
+    const exposed=steps.map((s,i)=>s.do?.type==='ask'?[s.say,s.do.question,...(s.do.options??[])].join('\n'):shown[i]!)
     if (first && later) {
       // 一段走得完几步的短课，名字可以在这一段的后半说
       // 课名里就有的词，学习者已经看见了
-      for (const word of fresh.filter((one) => !mentions(topic, one))) {
+      for (const word of fresh.filter((one) => !mentions(topic, one) &&
+        !(one==='电场强度'&&/电场(?:强度)?(?:有)?多强|电场(?:的)?大小|场强/.test(topic)))) {
         const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
         if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
-        const at = shown.findIndex((text) => mentions(text, word)) + 1
+        const at = exposed.findIndex((text) => mentions(text, word)) + 1
         if (at > 0 && at < NAME_FROM && !located(steps,word,at)) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
       }
     }
     const most = walks ? 3 : 5
-    const now = fresh.filter((word) => [title, ...shown].some((text) => mentions(text, word)))
+    const now = fresh.filter((word) => [title, ...exposed].some((text) => mentions(text, word)))
     if (now.length > most) tell(0, `${now.length} new words in one part (${now.map((word) => `"${word}"`).join(', ')}); at most ${most}. Move some to a later part or say them in plain words`)
   }
 
-  if (last && card?.kind === 'keep') {
+  if (last && card?.kind === 'keep' && !spelling) {
     // 见一次记不住，得隔一段再让他想一遍
     const parts = [...lessons.map(({ title: name, steps: own }) => [name, ...own.map(textOf)].join('\n')), [title, ...shown].join('\n')]
     const once = card.words.filter(({ word }) => parts.filter((text) => mentions(text, word)).length < 2).map(({ word }) => `"${word}"`)

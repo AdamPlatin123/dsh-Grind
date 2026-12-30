@@ -8,7 +8,7 @@ import { comparesRoutes,declareVertices,liftDiagram,statedEdges,startWalk } from
 import { beside,followCue } from './cue.js'
 import { collectorScope } from './collector-scope.js'
 import { pointerDiagram } from './pointers.js'
-import { rowReference } from './row-reference.js'
+import { graphLight,rowReference } from './row-reference.js'
 import { storedOrder } from './stored-order.js'
 import { givenPlot,revisit } from './revisit.js'
 import { alteration,graphNames,given,suggest,ordinary,fitsSource,declaredSetup } from './declared.js'
@@ -19,10 +19,12 @@ import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
 import { rcStage } from './rc-speech.js'
+import { electricPanel } from './electric-panel.js'
+import { chanceCounts } from './chance-counts.js'
 import { shapeStage } from './shape-map.js'
 import { opampStage } from './opamp-scene.js'
 import { loadSketch,rigTarget,loadView,unsignedProduct } from './rig-target.js'
-import { motionStep } from './motion-speech.js'
+import { balanceView,motionStep } from './motion-speech.js'
 import { graphStart } from './graph-start.js'
 import { originalOnly } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -90,6 +92,13 @@ const incompatibleOld=(a:Action|undefined,domain:ChalkDomain,scope:Scope):boolea
   return ['math','motion'].includes(domain)?a.type==='timeline':domain==='graph'&&['bars','plane','plot','molecule','circuit','ray'].includes(a.type)
 }
 
+// A number read from the current object is not an instruction to build
+// a different one. Each adapter must establish the shared data first.
+const views=[
+  ['math','transform',shapeStage],['motion','field',electricPanel],['chance','counts',chanceCounts],
+  ['circuit','amplifier',opampStage],['circuit','capacitor',rcStage]
+] as const
+
 export function buildFor(scope:Scope):Paint|undefined {
   const {frame,steps,index,d,known}=scope
   const step=steps[index]!
@@ -124,6 +133,11 @@ export function buildFor(scope:Scope):Paint|undefined {
   const picked=section&&beat!==undefined?frame.prior.find(p=>p.id===section)?.steps[Number(beat)]:undefined
   const targetAction=secondary==='v'?picked?.beside:picked?.do
   const atCircle=first&&targetAction?known.get('target' in targetAction?targetAction.target:'id' in targetAction?targetAction.id:''):undefined
+  if(a?.type==='light'&&requested?.type==='chalk'&&requested.domain==='graph'&&!step.beside){
+    const focus=graphLight(requested,a,step.say,zh)
+    if(typeof focus==='string')return {missing:{d:shape('graph',step,zh),why:focus,remove:true}}
+    if(focus&&revise(requested,focus,zh).ok)return {step:{...step,do:focus},status:'matrix'}
+  }
   const prior=requested?.type==='chalk'?requested:shown?.type==='chalk'?shown:atCircle?.type==='chalk'?atCircle:
     [...known.values()].reverse().find((e):e is Chalk=>e.type==='chalk')
   const active=prior&&(!scope.latest||shown?.id===prior.id||requested?.id===prior.id)
@@ -137,17 +151,15 @@ export function buildFor(scope:Scope):Paint|undefined {
   const now=choose(spoken)
   const onlyOriginal=originalOnly.test(source)||originalOnly.test(hand?.question??frame.view.lecture.want??'')
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
-  const map=!multiple?shapeStage(sourceQ,steps,index,scope.id):undefined
-  if(typeof map==='string')return {missing:{d:d??shape('math',step,zh),why:map,remove:direct}}
-  if(map)return {step:map,status:'transform'}
   const loop=hand&&!previous&&prior?.domain==='circuit'&&shown?.type==='physics'&&shown.model==='invamp'&&
     steps.slice(0,index).some(s=>s.do?.type==='revise'&&s.do.target===prior.id)?prior:previous
-  const amp=!multiple?opampStage(loop===previous?sourceQ:{...sourceQ,previous:loop},steps,index,scope.id):undefined
-  if(typeof amp==='string')return {missing:{d:d??shape('circuit',step,zh),why:amp,remove:direct}}
-  if(amp)return {step:amp,status:'amplifier'}
-  const rc=!multiple?rcStage(sourceQ,steps,index):undefined
-  if(typeof rc==='string')return {missing:{d:d??shape('circuit',step,zh),why:rc,remove:direct}}
-  if(rc)return {step:rc,status:'capacitor'}
+  if(!multiple)for(const [kind,status,adapt] of views){
+    if(direct&&kind==='chance')continue
+    const input=status==='amplifier'&&loop!==previous?{...sourceQ,previous:loop}:sourceQ
+    const result=adapt(input,steps,index,scope.id)
+    if(typeof result==='string')return {missing:{d:d??shape(kind,step,zh),why:result,remove:direct}}
+    if(result)return {step:result,status}
+  }
   if(first&&!hand&&!multiple){
     const load=loadSketch(sourceQ,step,steps[1],scope.id)
     if(load)return {step:load,status:'setup'}
@@ -189,6 +201,8 @@ export function buildFor(scope:Scope):Paint|undefined {
     if(cue&&revise(previous,cue,zh).ok)return {step:beside(unsignedProduct(previous,step),cue),status:'projected'}
   }
   if(!d?.mismatch){
+    const forces=previous&&balanceView(previous,step)
+    if(forces)return {step:forces,status:'forces'}
     const recall=storedOrder(steps,index,shown,scope.id,zh)??revisit(previous,step,sourceQ,index)
     if(recall)return {step:recall,status:'reused'}
   }

@@ -1,11 +1,13 @@
 import type { Change, Chalk, Inquiry, Part, Proposal, Revise } from './types.js'
+import { electricParts, electricChange, electricEdit } from './electric-input.js'
+import { electricLesson } from './electric-study.js'
 import { playClock, schedule, switches } from './motion-clock.js'
-import { fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './motion-calc.js'
+import { coulomb, fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './motion-calc.js'
 
 
 const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|(?:光滑|无摩擦).{0,3}水平(?:面|地面|桌面).{0,32}(?:推|拉|滑|力)|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
 const optics=/(?:折射率|斯涅尔|入射角|光的折射|(?:玻璃砖|平行平板|平行玻璃板).{0,26}(?:斜射|斜着|光线|偏移|入射)|(?:为什么|怎么|发生|光的?|介质|讲解|有|^)折射(?!出|率|角)|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
-const fields=/(?:点电荷|场强叠加|电场强度|合电场|洛伦兹力|洛仑兹力|电场叠加|point charges?|electric field|lorentz force)/i
+const fields=/(?:点电荷|(?:电荷|\d\s*[pnμu]?C\b).{0,100}(?:电场|场强)|(?:电场|场强).{0,100}(?:电荷|\d\s*[pnμu]?C\b)|场强叠加|电场强度|合电场|洛伦兹力|洛仑兹力|电场叠加|point charges?|electric field|lorentz force)/i
 const change=/(?:改(?:为|成|到|变)|换|去掉|撤(?:去|掉)|调|增加|再加|移(?:到|动)|不再|remove|move|replace|change|instead|increase|add)/i
 const diversion=/(?:折射出|工作压力|心理压力|消费力|影响力|作用力与反作用力|场效应|场景|数据库|听写|单词|reaction pair|figuratively|influence)/i
 const decimal=String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?`
@@ -25,6 +27,7 @@ function subject(s:string) {
 export function score(q:Inquiry):number {
   const s=clean(q.text)
   if(diversion.test(s))return 0
+  if(electricEdit(q.text,q.previous)||subject(s)==='probe'&&electricParts(q.text))return 5
   if(q.previous?.domain==='motion'&&change.test(s)&&/力|电荷|角|速度|时间|\bN\b|[nμ]C|F\d|F[xy]|mass|force|angle|charge/i.test(s))return 5
   const kind=subject(s)
   if(kind)return actual.test(s)||/叠加|共点力|合力|受力分析|平行介质|分层|折射定律|net force|refraction|free.body/i.test(s)?4:2
@@ -148,33 +151,12 @@ function mechanics(s:string,example:boolean):Part[]|undefined {
   return [body,...parts]
 }
 const position=rx('(?:\\(|（)\\s*NUM\\s*[,，]\\s*NUM\\s*[）)]\\s*(cm|m)?','gi')
-const charge=rx('NUM\\s*(p|n|μ|u|m)?C(?![a-z])','g')
 function field(s:string,example:boolean):Part[]|undefined {
   if(example) {
     if(/洛[仑伦]兹|lorentz/i.test(s))return [{id:'B',kind:'uniform',bz:0.5},{id:'P',kind:'probe',x:0,y:0,q:-3,vx:4,vy:0}]
     return [{id:'A',kind:'charge',x:-1,y:0,q:2},{id:'B',kind:'charge',x:1,y:0,q:/同号|两正|like charges/i.test(s)?2:-2},{id:'P',kind:'probe',x:0,y:0.75}]
   }
-  const coords=[...s.matchAll(position)]
-  const qs=[...s.matchAll(charge)]
-  const origin=/原点|origin/i.test(s)
-  const len=coords.length
-  if(!qs.length||len!==qs.length+1&&!(origin&&len===qs.length))return
-  if(!len||/磁场|洛[仑伦]兹|屏蔽|导体|介电|电介质|medium|magnetic/i.test(s))return
-  const isCm=coords.every(c=>c[3]==='cm')||/(?:单位|coordinates in)\s*(?:是|为|:)?\s*cm/i.test(s)
-  if(!isCm&&coords.some(c=>c[3]==='cm')&&coords.some(c=>!c[3]))return
-  const points=coords.map(m=>{
-    const k=m[3]==='cm'||isCm?0.01:1
-    return {x:Number(m[1])*k,y:Number(m[2])*k}
-  })
-  if(len===qs.length){
-    if((s.search(/原点|origin/i)??0)<coords[0]!.index&&qs.length===1)points.unshift({x:0,y:0})
-    else points.push({x:0,y:0})
-  }
-  const unit:Record<string,number>={p:1e-3,n:1,μ:1e3,u:1e3,m:1e6,C:1e9}
-  const charges:Part[]=qs.map((m,i)=>({
-    kind:'charge',id:'Q'+(i+1),q:Number(m[1])*unit[m[2]??'C']!,...points[i]!,
-  }))
-  return [...charges,{kind:'probe',id:'P',...points.at(-1)!}]
+  return electricParts(s)
 }
 
 function layers(s:string,example:boolean):Part[]|undefined {
@@ -252,6 +234,11 @@ function exampleParts(kind:string,s:string,example:boolean) {
 export function plan(q:Inquiry):Proposal|undefined {
   const s=clean(q.text),zh=q.zh
   const prev=q.previous
+  if(electricEdit(q.text,prev)&&prev){
+    const op=electricChange(q.text,prev)
+    return op?{steps:[{say:zh?'改动这个条件，再看同一测点上各支电场怎样相加。':'Compare the fields at the probe after that change.',do:op}]}:
+      {steps:[],why:zh?'请给出电荷编号或测点名称，以及新坐标或电荷量。':'Specify the source or probe and the new position or charge.'}
+  }
   if(change.test(s)&&prev?.domain==='motion'){
     const op=update(q,s,prev)
     return op?{steps:[{say:zh?'只改你说的这个条件。把原题留在旁边，看哪条方向或读数跟着变了。':'Change just this condition and compare with the same drawing.',do:op}]}:
@@ -259,10 +246,10 @@ export function plan(q:Inquiry):Proposal|undefined {
   }
   const kind=subject(s)??subject(q.context)
   if(!kind||diversion.test(s))return
-  const concrete=actual.test(s)||/(?:折射率|折射指数|indices|n\d+)\s*(?:分别|依次|为|=|:|是|\s)*[.\d]/i.test(s)||/(?:给出|已知|下图|如图|压力为|向[上下左右]|两侧介质|带电量|水平力)/.test(s)
+  const concrete=actual.test(s)||kind==='probe'&&/\d|原点|origin/i.test(s)||/(?:折射率|折射指数|indices|n\d+)\s*(?:分别|依次|为|=|:|是|\s)*[.\d]/i.test(s)||/(?:给出|已知|下图|如图|压力为|向[上下左右]|两侧介质|带电量|水平力)/.test(s)
   if(!concrete&&actual.test(clean(q.context)))return
   const example=!concrete
-  const parts=exampleParts(kind,s,example)
+  const parts=exampleParts(kind,kind==='probe'?q.text:s,example)
   const why=kind==='body'?(zh?'需要力的方向、大小和明确的接触条件。':'The directions, magnitudes and surface conditions are needed.'):
     kind==='ray'?(zh?'需要各层折射率、先后顺序和相对法线的入射角。':'Give indices, layer order and the angle to the normal.'):
     zh?'需要源电荷、位置和测点坐标，电荷用 nC，坐标用 m。':'Specify source charges and probe coordinates with units.'
@@ -284,6 +271,8 @@ export function plan(q:Inquiry):Proposal|undefined {
     return {steps}
   }
   const box=parts.find(p=>p.kind==='body'||p.kind==='probe')!
+  // Existing coordinate-pair lessons start with an immediately measurable 2D field.
+  if(kind==='probe'&&!example&&!s.match(position))return electricLesson(scene,box,zh)
   const time=parts.find(p=>p.kind==='clock')
   if(time?.read)scene.track=true
   const vectors=parts.filter(p=>p.kind==='force'||p.kind==='charge')
@@ -324,10 +313,10 @@ export function plan(q:Inquiry):Proposal|undefined {
 
 export function conflict(q:Inquiry,actualScene:Chalk):string|undefined {
   const text=clean(q.text)
-  if(!actual.test(text)||q.previous&&change.test(text))return
+  if((!actual.test(text)&&subject(text)!=='probe')||q.previous&&change.test(text))return
   const kind=subject(text)
   if(!kind)return
-  const expected=exampleParts(kind,text,false)
+  const expected=exampleParts(kind,kind==='probe'?q.text:text,false)
   if(!expected)return
   const why=q.zh?'画面中的物体、方向或数值和原题不一致。':'Check the object, direction and given numbers.'
   if(kind!==where(actualScene))return why
@@ -335,7 +324,11 @@ export function conflict(q:Inquiry,actualScene:Chalk):string|undefined {
   const used=new Set<string>()
   for(const p of actualScene.parts) {
     const same=expected.filter(t=>t.kind===p.kind&&!used.has(t.id))
-    if(!same.length)continue
+    if(!same.length){
+      if(kind==='probe')return why
+      continue
+    }
+    if(kind==='probe'&&p.kind==='probe'&&coulomb(p)!==coulomb(same[0]!))return q.zh?'请照题目保留库仑常数 k 的原值和单位。':'Keep the stated Coulomb constant in SI units.'
     const hit=same.find(e=>{
       if(e.kind==='force'){
         const a=vector(p),b=vector(e)

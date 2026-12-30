@@ -2,7 +2,7 @@ import { mathText } from './math-expression.js'
 
 export type Transform=[number,number,number,number]
 export type Vertex={id:string;x:number;y:number;named:boolean}
-export const shapeWords=/三角形|多边形|四边形|五边形|六边形|正方形|平行四边形|矩形|顶点|每(?:一)?个点|点\s*[A-Za-z]?\d?\s*[(（]|各点|\b(?:triangle|polygon|quadrilateral|rectangle|vertices|vertex|points?|square|pentagon|hexagon)\b/i
+export const shapeWords=/三角形|[三四五六]个角(?:点)?|多边形|四边形|五边形|六边形|正方形|平行四边形|矩形|顶点|每(?:一)?个点|点\s*[A-Za-z]?\d?\s*[(（]|各点|\b(?:triangle|polygon|quadrilateral|rectangle|vertices|vertex|points?|square|pentagon|hexagon)\b/i
 export const mappingCue=/(?:变成|变为|改成|改为|对应到|映到|映射[为到]?|变换[为到]?|换成|送到|↦|→|->|\\mapsto|\b(?:map|transform)s?(?:\s+to)?\b)\s*\$?\s*[\[(]\s*(?=[\dxy.,+\-*/()\s]{0,100}[xy])[\dxy.+\-*/()\s]+,\s*[\dxy.+\-*/()\s]+[)\]]/i
 export function shapeText(s:string){
   return mathText(s.replace(/\\begin\{[pb]?matrix\}([^{}]+)\\end\{[pb]?matrix\}/g,(_,body:string)=>{

@@ -24,7 +24,7 @@ function direct(s:string){
 export function score(q:Inquiry){
   const s=q.text,c=q.context
   if(equationUse(s)==='curve'||reject.test(s)||/不(?:要图|用画|画图)|只要文字|no (?:drawing|picture)/i.test(s))return 0
-  if(/电阻|电流|电路|[Ω℃]|齿轮|radians|resistor|circuit|piston/i.test(s)&&!elimination.test(s)&&!systemCue.test(s))return 0
+  if(/电阻|电流|电路|电场|电荷|磁场|磁感应强度|[Ω℃]|齿轮|radians|resistor|circuit|piston|electric field|magnetic field|point charge/i.test(s)&&!elimination.test(s)&&!systemCue.test(s))return 0
   if(follow(q))return 6
   if(direct(s))return fresh(s)||elimination.test(s)||rankCue.test(s)?5:4
   if(direct(c)&&!reject.test(c)&&(/[\d=＝]/.test(s)||action.test(s)||/系数|未知量|解集/.test(s)))return 3

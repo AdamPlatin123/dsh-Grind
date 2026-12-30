@@ -1,6 +1,7 @@
 /** Keep the three distinct questions apart: what the equipment is doing
  * now, what the DC limit means, and what the learner asked us to measure. */
 import { capacitor } from '../chalk/circuit-analog.js'
+import { rcFollow } from '../chalk/circuit-rc-follow.js'
 import { metric } from '../chalk/circuit-net.js'
 import { locateRC, loopOf, resistorAt, sameRC } from '../chalk/circuit-rc.js'
 import type { RC } from '../chalk/circuit-rc.js'
@@ -138,6 +139,8 @@ function finiteReading(step: Step, loop: RC, t: number, zh: boolean): Step | str
 /** Called with the already visible drawing. No new circuit, changed component,
  * inferred switch action, additional turn or disclosure of a later answer. */
 export function rcStage(q: Inquiry, steps: readonly Step[], index: number): Step | string | undefined {
+  const followed = rcFollow(q, steps, index)
+  if (followed !== undefined) return followed
   const step = steps[index], a = step?.do
   if (!step || step.beside || step.accent || (a && !['revise','term','derive','write'].includes(a.type))) return
   const line = speech(step)

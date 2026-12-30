@@ -102,6 +102,15 @@ export function Zoom(p:SpaceProps){
   const {a,zh,at,hidden,guess}=p
   if(hidden||at===0)return null
   if(a.issue)return at>=2?<div className="ch-slip" data-chalk-id={a.askId}>{why(a,zh)}</div>:null
+  if(at===2&&a.mode==='count'&&a.op==='conditional'&&a.rows.length===2&&a.cols.length===2){
+    const parts=a.atoms.filter((_,i)=>a.keep[i]).map(t=>exact(t.mass))
+    if(parts.length===2&&parts.every(t=>t.length<11)){
+      const label=(zh?'分母 · ':'Denominator · ')+right(a),sum=parts.join(' + ')+' = '+exact(a.denom)
+      return <div className="ch-wrap ch-number" data-chalk-id={a.askId} aria-label={label+' '+sum}>
+        <b className="ch-red">{label}</b><span dangerouslySetInnerHTML={{__html:tex(sum)}}/>
+      </div>
+    }
+  }
   return <div data-chalk-id={a.askId}>
     <Ruler p={p} a={a}/>
     {at>=3&&<>
