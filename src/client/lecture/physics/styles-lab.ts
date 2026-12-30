@@ -29,7 +29,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   display: flex; flex-direction: column; align-items: stretch; gap: 12px;
 }
 .dt2-lab-trying { display: none; flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying { display: block; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dt2-lab-trying > button.dt2-btn { flex: none; min-height: 38px; padding: 0 8px; gap: 5px; font-size: 14px; color: var(--dt2-accent-ink); }
 .dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
 .dt2-lab[data-prediction] header { min-height: 36px; }
 .dt2-lab[data-prediction] header > div { max-width: calc(100% - 106px); }

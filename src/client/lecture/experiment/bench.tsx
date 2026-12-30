@@ -258,8 +258,12 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     const result = measured(value)
     const inline = study?.inline?.includes(spec.focuses?.[values.indexOf(value)] ?? '')
     const focus = issue ?? `${zh ? value.label : value.en} ${result}`
-    const phase = separate ? ` · ${group === 'A' ? savedTick : localTick}` : ''
-    const title = `${group}　${captionFor(setup)}${phase}`
+    // 到达终点时游标有时就是所改的量，例如“底物浓度 [S] 2 mM · [S] = 2 mM”。
+    const condition = captionFor(setup)
+    const atLabel = group === 'A' ? savedTick : localTick
+    const condensed = (s:string) => s.replace(/[=\s]/g,'')
+    const phase = separate && atLabel && !condensed(condition).endsWith(condensed(atLabel)) ? ` · ${atLabel}` : ''
+    const title = `${group}　${condition}${phase}`
     return <div className="dt2-lab-case" {...spot('lab-pair-'+group,`[${group}] ${captionFor(setup)}${phase} · ${focus}`)}>{title}{(issue || !inline) && <b>{focus}</b>}</div>
   }
   const picture = (setup: Params, reference: boolean) => {
@@ -282,7 +286,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
     {!question && <header>
       <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
-      {!locked && <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
+      {!locked && <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} data-dt2-restore={exploring&&onPause?'':undefined} disabled={frozen || (exploring && !trial && !slow)}
         onClick={() => {
           if (!exploring) { stop(t); return }
           setOwn(null); preserve(undefined); setSlow(false); open(null); touch(false); choose(primary)
