@@ -6,14 +6,17 @@ import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expres
 import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { acc, blue, Board, clamp, color, dash, green, grid, Handle, hot, ink, InkLine, MathInk, mix, NumberInput, paper, Place, round, sliderStep, span, sub, Tags } from './math-grid.js'
+import { insertSamples, regionPaint, RegionReadout } from './math-regions.js'
+import { RegionEditor } from './math-region-editor.js'
 import type { Grid, Tag } from './math-grid.js'
 
 /** A pole does not join its two branches. Never use a common clipping height to
  * turn a large finite value into a horizontal segment at the edge. */
-function path(f:Curve,g:Grid){
+function path(f:Curve,g:Grid,marks:Operation[]){
+  const xs=insertSamples(f,marks)
   let prev=NaN,start=false,s=''
-  for(const [i,y] of f.samples.entries()){
-    const x=f.lo+(f.hi-f.lo)*i/(f.samples.length-1)
+  for(const [i,value] of (xs??f.samples).entries()){
+    const x=xs?value:f.lo+(f.hi-f.lo)*i/(f.samples.length-1),y=xs?f.fn(x):value
     if(!Number.isFinite(y)||Math.abs(y)>1e15||Math.abs(g.Y(y))>1e6){start=false;continue}
     const separate=!start||cutsBetween(f,prev,x)
     s+=(separate?'M':'L')+g.X(x).toFixed(2)+' '+g.Y(y).toFixed(2)
@@ -27,7 +30,10 @@ function frame(state:MathState,w:number,hidden:boolean,peer?:MathState){
   let left=Math.min(...plots.map(f=>f.lo)),right=Math.max(...plots.map(f=>f.hi))
   let ys:number[]=[]
   for(const f of plots){
-    const values=f.samples.filter(v=>Number.isFinite(v)&&Math.abs(v)<1e15).sort((a,b)=>a-b)
+    const bands=marks.filter(m=>m.region&&(m.f===f||m.g===f)).flatMap(m=>m.region!.sections)
+    // Never let the unbounded tails flatten a small bounded region.
+    const interior=bands.flatMap(s=>seq(81,i=>f.fn(s.a+(s.b-s.a)*i/80)))
+    const values=(interior.length?interior:f.samples).filter(v=>Number.isFinite(v)&&Math.abs(v)<1e15).sort((a,b)=>a-b)
     const trim=f.cuts.length&&values.length>40?Math.floor(values.length*.035):0
     ys.push(values[trim]!,values[values.length-1-trim]!)
   }
@@ -104,12 +110,19 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
   const keyStep=sliderStep(g.right-g.left)
   for(const f of plots){
     const first=f.samples.findIndex(v=>Number.isFinite(v))
-    if(!hideCurves&&first>=0)body.push(<path key={f.part.id} d={path(f,g)} stroke={color(f.serial)} strokeWidth={2.45}
+    if(!hideCurves&&first>=0)body.push(<path key={f.part.id} d={path(f,g,marks)} stroke={color(f.serial)} strokeWidth={2.45}
       fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash(f.serial)}
       {...acc(f.part.id,f.part.id+'(x) = '+String(f.part.fn),p)}/>)
   }
   for(const [idx,m] of marks.entries()){
     const id=m.part.id,c=marks.length>1?color(idx+1):green
+    if(m.region){
+      if(!hidden){
+        const fill=regionPaint(m,p,g,prefix,tags)
+        body.unshift(...fill.body);points.push(...fill.over)
+      }
+      continue
+    }
     if(m.part.kind==='integral'){
       const a=Number(m.part.from),b=Number(m.part.to),axis=clamp(Y(0),g.t+5,g.b-5)
       if(!hidden)body.unshift(<g key={id} {...acc(id,m.note,p)}><Shade mark={m} g={g} prefix={prefix}/></g>)
@@ -183,13 +196,14 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       </pattern>)}</defs>
       {body}
     </Board>
-    {!hidden&&marks.map(m=><InkLine key={m.part.id} id={m.part.id} p={p}>
+    {!hidden&&marks.map(m=>m.region?<RegionReadout key={m.part.id} m={m} p={p} g={g}/>:<InkLine key={m.part.id} id={m.part.id} p={p}>
       {label(m,zh)}{m.sum!==undefined?' · '+m.part.slices+(zh?' 个矩形 ≈ ':' rectangles ≈ ')+n(m.sum):''}
     </InkLine>)}
+    {edit&&marks.filter(m=>m.region).map(m=><RegionEditor key={m.part.id} m={m} p={p}/>)}
     {edit&&<div style={{display:'flex',gap:'6px 12px',flexWrap:'wrap'}}>
       {plots.flatMap(f=>f.part.kind==='shift'?['dx','dy','sx','sy'].map(k=><NumberInput key={f.part.id+k} value={Number(f.part[k]??(k.startsWith('s')?1:0))}
         label={k} onChange={value=>edit({set:[{id:f.part.id,[k]:value}]})}/>):[])}
-      {marks.flatMap(m=>{
+      {marks.filter(m=>!m.region).flatMap(m=>{
         const fields=m.part.kind==='integral'?['from','to','slices']:['x','h']
         const labels:Record<string,string>=zh?{from:'下限',to:'上限',slices:'矩形数',x:'x',h:'Δx'}:{from:'From',to:'To',slices:'Slices',x:'x',h:'Δx'}
         return fields.filter(k=>typeof m.part[k]==='number'&&!state.scene.parts.some(r=>r.kind==='sweep'&&r.on===m.part.id&&r.field===k))

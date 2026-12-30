@@ -1,3 +1,4 @@
+import { gapOf, regionText } from './math-regions.js'
 import type { MathState } from './math-state.js'
 import { dot, minus } from './math-geometry.js'
 
@@ -8,6 +9,7 @@ export function captionFor(a:MathState,id:string|undefined,zh:boolean):string|un
   const say=(cn:string,en:string)=>zh?cn:en
   const m=a.marks.find(mark=>mark.part.id===id)
   if(m){
+    if(m.region)return m.region.area===undefined?undefined:regionText(m.region,zh)
     if(m.part.kind==='vertex')return m.f.poly![2]>0?say('对称轴穿过抛物线最低处。','The axis passes through the lowest point.'):say('对称轴穿过抛物线最高处。','The axis passes through the highest point.')
     if(m.part.kind==='integral'){
       const reversed=Number(m.part.from)>Number(m.part.to)
@@ -21,7 +23,7 @@ export function captionFor(a:MathState,id:string|undefined,zh:boolean):string|un
     }
     if(m.part.kind==='cross'){
       if(!m.roots||!m.roots.length)return
-      if(!m.f.poly||m.g&&!m.g.poly)return say('在显示区间采样后定位交点，可能漏掉相切点。','Sampled intersections in this window may miss tangencies.')
+      if(!gapOf(m.f,m.g)&&(!m.f.poly||m.g&&!m.g.poly))return say('在显示区间采样后定位交点，可能漏掉相切点。','Sampled intersections in this window may miss tangencies.')
       if(!m.g)return say('曲线到达横轴时，函数值等于 0。','Every marked point has zero height.')
       return say('同一个横坐标，两条曲线的高度也相同。','Both curves reach the same height at the same x.')
     }

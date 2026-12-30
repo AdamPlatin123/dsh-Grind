@@ -8,6 +8,7 @@ export function reading(s:MathState,zh:boolean):string {
   const last=s.scene.focus?.at(-1)
   const op=s.marks.find(k=>k.part.id===last)??s.marks.at(-1)
   if(op){
+    if(op.region)return '' // The lesson names each interval as it is painted.
     if(op.slope!==undefined&&op.x!==undefined){
       if(op.second!==undefined){
         const h=n(Number(op.part.h)),rise=n(op.f.fn(op.second)-op.y!)

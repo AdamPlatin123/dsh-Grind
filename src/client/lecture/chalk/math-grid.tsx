@@ -66,26 +66,35 @@ export function ticks(min:number,max:number,count:number):number[]{
   const size=10**Math.floor(Math.log10(step))
   const unit=([1,2,2.5,5,10].find(s=>s*size>=step)??10)*size
   const start=Math.ceil(min/unit)
-  return Array.from({length:Math.max(0,Math.min(14,Math.floor(max/unit)-start+1))},(_,i)=>Number(((start+i)*unit).toPrecision(12)))
+  return [...new Set(Array.from({length:Math.max(0,Math.min(14,Math.floor(max/unit)-start+1))},(_,i)=>Number(((start+i)*unit).toPrecision(15))))]
 }
-const tickWidth=(n:number)=>num(n,5).length*7.4+5
+const tickWidth=(s:string)=>s.length*7.4+5
+function axisNumbers(values:number[]){
+  // Keep adjacent marks distinct when zoomed in far from zero.
+  const step=values.length>1?values[1]!-values[0]!:Infinity
+  let digits=5
+  while(digits<15&&values.some(v=>Math.abs(v-Number(v.toPrecision(digits)))>step*.001))digits++
+  return (v:number)=>num(v,digits)
+}
 export function Axes({g,xLabel='x',yLabel='y'}:{g:Grid;xLabel?:string;yLabel?:string}){
   const {X,Y,l,r,t,b,left,right,bottom,top}=g
   const Xticks=ticks(left,right,(r-l)/52),Yticks=ticks(bottom,top,(b-t)/(g.h<160?26:39))
   const zx=clamp(X(0),l,r),zy=clamp(Y(0),t,b)
-  const extraLong=Yticks.some(y=>tickWidth(y)>l)
+  const xLabelFor=axisNumbers(Xticks),yLabelFor=axisNumbers(Yticks)
+  const extraLong=Yticks.some(y=>tickWidth(yLabelFor(y))>l)
   let last=-Infinity
   return <g aria-hidden style={font}>
     {Xticks.map(v=>{
-      const x=X(v),show=x-tickWidth(v)/2>last+5
-      if(show)last=x+tickWidth(v)/2
+      const x=X(v),name=xLabelFor(v),half=tickWidth(name)/2
+      const center=clamp(x,half,g.w-half),show=center-half>last+5
+      if(show)last=center+half
       return <g key={v}>
         <path stroke={mix(line,58)} d={'M'+x+' '+t+'V'+b}/>
-        {show&&<text x={clamp(x,tickWidth(v)/2,g.w-tickWidth(v)/2)} y={b+20} fill={sub} textAnchor="middle">{num(v,5)}</text>}
+        {show&&<text x={center} y={b+20} fill={sub} textAnchor="middle">{name}</text>}
       </g>})}
     {Yticks.map(v=><g key={v}>
       <path stroke={mix(line,58)} d={'M'+l+' '+Y(v)+'H'+r}/>
-      <text x={extraLong?2:l-7} y={Y(v)+4} textAnchor={extraLong?'start':'end'} fill={sub} stroke={paper} strokeWidth={3} paintOrder="stroke">{num(v,5)}</text>
+      <text x={extraLong?2:l-7} y={Y(v)+4} textAnchor={extraLong?'start':'end'} fill={sub} stroke={paper} strokeWidth={3} paintOrder="stroke">{yLabelFor(v)}</text>
     </g>)}
     <path d={`M${l} ${zy}H${r+6}m-5 -3 5 3-5 3M${zx} ${b}V${t-5}m-3 5 3-5 3 5`} fill="none" stroke={sub} strokeWidth={1.1} opacity={.78}/>
     <text x={Math.min(g.w-10,zx+9)} y={12} textAnchor={zx>g.w/2?'end':'start'} fill={ink} fontStyle="italic">{yLabel}</text>

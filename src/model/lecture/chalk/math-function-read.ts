@@ -3,11 +3,15 @@ import { constants, formula, polySum } from './math-expression.js'
 import { decimal, plain } from './math-lesson.js'
 
 export const curveCue=/(?:sin|cos|tan|ln|log|exp|sqrt)\s*\(?.{0,8}\bx\b|三角函数|正弦函数|余弦函数|指数函数|对数函数|函数(?:图|的|学|值|最|单调|曲线|零点|求导|平移|伸缩|交点|对称|连续|极值|变换|[。?？]|$)|一次函数|二次函数|反比例|抛物线|割线|切线|导数|微分中值|定积分|黎曼和|积分上下限|曲线下面积|两条直线|函数交点|函数零点|正弦曲线|余弦曲线|一元二次(?:方程)?|[fg]\s*\(\s*x\s*\)\s*=|[yY][12]?\s*=\s*[^，,。.；;]{0,24}x\b|\bx\s*\^\s*[\d-]|\b(?:parabola|quadratic|derivative|tangent line|secant line|definite integral|riemann sum|intersection of (?:two )?(?:lines|curves)|linear function|graph of (?:a )?function)\b/i
+export const enclosing=/围[成住起出]|所围|圈[成出]|围的|封闭|有界区域|夹(?:的|着的|出|成)|enclos|bounded (?:by|region)|area (?:bounded|between)/i
+export const xAxis=/(?:横|[xX]\s*)轴|[xX][\s-]*axis\b|horizontal axis/i
+export const regionCue=(s:string)=>(enclosing.test(s)||/面积|积分|[Aa]rea|integral/i.test(s))&&
+  (/(?:函数|曲线|积分|抛物线|多项式|定积分|[0-9(]x\b|\bx\s*[(*^/]|\bx\s*[-+]|\bcurves?\b|\bpolynomial|\bintegral\b)/i.test(s)||xAxis.test(s))
 export interface Found {id:string;fn:string}
 const op=/(?:^[a-z](?:\d)?\s*=)|(?:^[a-z]\s*\(\s*x\s*\)\s*=)/i
 const delimiters=/^[,、;。\n!?？！:，=≤≥<>[\]]/
 const exponent=/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/
-const pastEnd=/^(?:and|vs|or|whose|for|from|on|over|at|when|where|with|between|as|what|when|to|dx|intersect\w*|cross\w*|meet\w*|find|compare|if|the|share|how|in|is|given|now|by|then|has|slope)\b/i
+const pastEnd=/^(?:and|vs|or|whose|for|from|on|over|at|when|where|with|between|as|what|when|to|dx|intersect\w*|cross\w*|meet\w*|find|compare|if|the|share|how|in|is|given|now|by|then|has|slope|enclos\w*|bound\w*|area|regions?|curves?|form\w*|axis|touch\w*|are|using|again|above|below|around|versus|integral|instead|respectively)\b/i
 const term=/^(?:asin|acos|atan|sin|cos|tan|exp|ln|log|sqrt|abs|pi|[a-z]|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[-+*/^()])/i
 export function givenNames(s:string):Map<string,number>{
   const vars=new Map<string,number>()
@@ -19,7 +23,9 @@ export function givenNames(s:string):Map<string,number>{
   return vars
 }
 export function cleanMath(s:string):string{
-  return s.replaceAll('$','').replace(/\b(sin|cos|tan|exp|ln|log|sqrt)\s+([+-]?(?:\d*\.?\d*\*?)?x)(?!\w)/ig,'$1($2)')
+  return s.replaceAll('$','').replace(/([yY]|[a-zA-Z]\s*\(\s*x\s*\))\s*(?:等于|为)\s*(?=[+\-.\d(x])/g,'$1=')
+    .replace(/([xX)\d])\s*(加上?|减去?|乘以|除以)\s*(?=[(\d.xX])/g,(_,last:string,op:string)=>last+({加:'+',减:'-',乘:'*',除:'/'}[op[0]!]))
+    .replace(/\b(sin|cos|tan|exp|ln|log|sqrt)\s+([+-]?(?:\d*\.?\d*\*?)?x)(?!\w)/ig,'$1($2)')
     .replace(/\b(sin|cos|tan|ln|log|sqrt)x\b/ig,'$1(x)').replace(/(?:正弦|sin)\s*x/gi,'sin(x)')
     .replace(/\s*(?:的)?(?:平方|的二次方)/g,'^2').replace(/(?:的)?(?:立方|三次方)/g,'^3')
     .replace(/([a-z])\s*下标\s*([12])/ig,'$1$2').replaceAll('₁','1').replaceAll('₂','2')
@@ -46,11 +52,43 @@ export const marks=(s:string)=>({
   derivative:/[割切]线|斜率|微分|导数|求导|derivative|differentiat|tangent|secant|slope/i.test(s),
   secant:/割线|差商|两(?:个)?点.{0,9}(?:靠近|重合|逼近|合拢)|沿(?:着)?横轴(?:挪|移动)一点|secant|difference quotient|bring the (?:two )?points together/i.test(s),
   cross:/交点|相交|相切|几个交|相遇|联立|交于|有几个解|零点|方程|实根|轴交|intersect|cross|root|real solut|x.intercept|zeros?\b/i.test(s),
-  integral:/积分|曲线下|面积|围成|黎曼|矩形和|∫|integral|integrat|area|riemann/i.test(s)&&!/积分电路|积分器|PID/i.test(s),
-  unsigned:/面积|围成|area/i.test(s)&&!/有向面积|带符号|signed area|net area/i.test(s),
+  integral:(enclosing.test(s)||/积分|曲线下|面积|围成|黎曼|矩形和|∫|integral|integrat|area|riemann/i.test(s))&&!/积分电路|积分器|PID/i.test(s),
+  unsigned:(enclosing.test(s)||/面积|area/i.test(s))&&!/有向面积|带符号|signed area|net area/i.test(s),
   slices:/矩形|黎曼|riemann|rectangles?|midpoint sum/i.test(s),
 })
 export const unbound=(s:string)=>Boolean(s.match(/[a-z]\s*[(]\s*x\s*\)\s*=|(?:^|[^a-z])y\s*=|∫|\bx\s*[\^*/]/i))
+/** Read mixed notation ("y = ... 和 2x"), including a leading constant,
+ * while avoiding a second parse of the tail in "x³ − 2x + 1". */
+function mixed(s:string):Found[]{
+  const seen=new Set<string>()
+  const found:Found[]=[]
+  const fragments=s.replace(/x\s*[- ]?(?:轴|axis\b)|横轴/ig,' ')
+    .replace(/(?:^|[^a-z])(?:[a-z]\s*)?∈\s*\[[^\]]*\]/ig,' ')
+    .split(/[,;、。！？\n]|(?:以及|和|跟|与|及)|\b(?:and|versus|vs)\b/i)
+  const add=(fn:string,name?:string)=>{
+    const id=name&&!seen.has(name)?name:['f','g','h','j'].find(k=>!seen.has(k))
+    if(id){seen.add(id);found.push({id,fn})}
+  }
+  for(const chunk of fragments){
+    const marker=/(?:^|[^a-z])(?:([a-z])\s*\(\s*x\s*\)|(y[12]?))\s*=\s*/i.exec(chunk)
+    if(marker){
+      const fn=readFn(chunk.slice(marker.index+marker[0].length))
+      if(!fn)throw Error('Incomplete expression')
+      add(fn,marker[1]??(marker[2]!.length>1?marker[2]:undefined))
+      continue
+    }
+    if(/(?:^|[^a-z])[xa-df-wz]\s*(?:=|取|等于|∈)/i.test(chunk))continue
+    const terms=/(?:^|[^a-z0-9().+\-*^/])([+\-]?(?:[.(\d]|x\b|[a-df-w](?:x\b|\b)|pi\b|(?:asin|acos|atan|sin|cos|tan|sqrt|exp|ln|log|abs)\s*\())/ig
+    for(const t of chunk.matchAll(terms)){
+      const src=chunk.slice(t.index!+t[0].length-t[1]!.length)
+      const fn=readFn(src)
+      if(!fn||!fn.toLowerCase().includes('x')||/^[a-z]\(x\)$/i.test(fn))continue
+      if(fn==='x'&&/^\s*(?:[≤≥<>=∈]|处|值|取|坐标|为)/.test(src.slice(1)))continue
+      add(fn);break
+    }
+  }
+  return found
+}
 export function equations(raw:string):Found[] {
   const s=cleanMath(raw),out:Found[]=[]
   const lhs=/(?:^|[^a-z])(?:([a-z])\s*\(\s*x\s*\)|(y[12]?))\s*=\s*/ig
@@ -61,6 +99,10 @@ export function equations(raw:string):Found[] {
     names.add(name);out.push({id:name,fn})
   }
   const starts=[...s.matchAll(lhs)]
+  if(starts.length<2&&(marks(s).integral||marks(s).cross&&!s.includes('='))){
+    const fs=mixed(s)
+    if(fs.length)return fs
+  }
   for(const [i,m] of starts.entries()){
     const text=s.slice((m.index??0)+m[0].length,starts[i+1]?.index)
     const fn=readFn(text)
@@ -95,12 +137,13 @@ const pairInterval=[
   new RegExp(String.raw`(?:从|from|起点|下限|区间|between|积分|interval)\s*(?:为|是|=|:)?\s*(${bound})\s*(?:到|至|和|to|and|~|[,;]?\s*上限[为是=:]?)\s*(${bound})`,'i'),
   new RegExp(String.raw`(${bound})\s*(?:≤|<=)\s*x\s*(?:≤|<=)\s*(${bound})`,'i'),
   new RegExp(String.raw`∫\s*_?\(?\s*(${bound})\s*\)?\s*\^\s*\(?\s*(${bound})\s*\)?`,'i'),
-  new RegExp(String.raw`(?:x\s*=\s*)?(${decimal})\s*(?:到|至|to|和)\s*(?:x\s*=\s*)?(${bound})`,'i')
+  new RegExp(String.raw`x\s*=\s*(${bound})\s*(?:,?\s*(?:和|与|到|至|and|to)|[,、])\s*x\s*=\s*(${bound})`,'i'),
+  new RegExp(String.raw`(?:x\s*=\s*)?(${decimal})\s*(?:到|至|to)\s*(?:x\s*=\s*)?(${bound})`,'i')
 ]
 export function interval(s:string):[number,number]|undefined{
   for(const r of pairInterval){
     const m=r.exec(s)
-    if(!m?.[1]||!m[2])continue
+    if(!m?.[1]||!m[2]||/[+\-]$/.test(m[2])||/^[a-z(]\s*/i.test(s.slice(m.index+m[0].length))&&!m[0].startsWith('∫')&&!/[\])]$/.test(m[0]))continue
     const a=constants(m[1]),b=constants(m[2])
     if(a!==undefined&&b!==undefined)return [a,b]
   }

@@ -1,10 +1,13 @@
 import type { Inquiry, Knob, Part, Proposal } from './types.js'
-import { formula, numberStr as n, polySum } from './math-expression.js'
+import { formula, numberStr as n } from './math-expression.js'
+import { gapOf } from './math-regions.js'
+import { rootsOf } from './math-polynomial.js'
 import { build, contextOf, decimal, exampleOk, incomplete, knob, pickId, plain, revise, substitute } from './math-lesson.js'
 import type { Next } from './math-lesson.js'
-import { atX, curveCue, equations, givenNames, givenText, interval, marks, numberAfter, ranges, shown, unbound } from './math-function-read.js'
+import { atX, curveCue, equations, givenNames, givenText, interval, marks, numberAfter, ranges, readFn, shown, unbound, xAxis } from './math-function-read.js'
 import type { Found } from './math-function-read.js'
 import { curvesFor } from './math-curves.js'
+import { followRegion, regionExample, regionLesson, segmented } from './math-region-plan.js'
 
 const integralError=(q:Inquiry)=>incomplete(q,'请给积分上下限。若求封闭区域，请给出围成它的图线。','Specify both limits or the curves bounding the region.')
 const curveError=(q:Inquiry)=>incomplete(q,'还需要准确的函数式和参数值。','Provide the exact expressions and parameter values.')
@@ -53,9 +56,12 @@ export function followCurve(q:Inquiry):Proposal|undefined{
       return value===undefined?v:{...v,value,min:Math.min(v.min,value),max:Math.max(v.max,value)}
     })
     const names=changes.filter(v=>assigned.has(v.name)).map(v=>v.name+' = '+n(v.value)).join(', ')
-    return revise(q,{vars:changes,compare:true},zh?'只改 '+names+'，其他条件不动。':'Keep all other conditions fixed and use '+names+'.',true)
+    const finish=segmented(I)?[{id:I!.id,stage:14}]:undefined
+    return revise(q,{vars:changes,compare:true,set:finish},zh?'只改 '+names+'，其他条件不动。':'Keep all other conditions fixed and use '+names+'.',true)
   }
-  if(I&&(/上下限|上限|下限|区间|积分|边界|bounds?|integral|limit|interval/i.test(s))){
+  const region=followRegion(q,s,prev,I,plots,bounds)
+  if(region)return region
+  if(I&&!segmented(I)&&(/上下限|上限|下限|区间|积分|边界|bounds?|integral|limit|interval/i.test(s))){
     const upper=numberAfter(s,/上限|upper (?:limit|bound)/i),lower=numberAfter(s,/下限|lower (?:limit|bound)/i)
     const from=bounds?.[0]??lower??Number(I.from),to=bounds?.[1]??upper??Number(I.to)
     if(![from,to].every(Number.isFinite))return integralError(q)
@@ -70,8 +76,25 @@ export function followCurve(q:Inquiry):Proposal|undefined{
     return revise(q,{set:[ext(owner,x),{id:T.id,x}],focus:[T.id],compare:true},zh?'在原曲线上移到 x = '+n(x)+'。':'Move to x = '+n(x)+' on the original curve.',true)
   }
   const replacements=equations(givenText(q))
-  const selected=target(plots,s)
-  if(replacements.length===1&&/改|换|变|再加|加上|再来|还加|添加|叠加|change|replace|instead|add|include/i.test(s)){
+  const replace=/改|换|变|再加|加上|再来|还加|添加|叠加|change|replace|instead|add|include/i.test(s)
+  const named=/([a-z])\s*\(\s*x\s*\)\s*=/i.exec(s)?.[1]
+  if(!replacements.length&&replace&&segmented(I)){
+    const expression=/(?:改成|换成|换为|改为|变成|变为|instead use)\s*(?:y\s*=\s*)?(.+)/i.exec(s)?.[1]
+    const fn=expression&&readFn(expression)
+    if(fn&&/x/i.test(fn))replacements.push({id:'f',fn})
+  }
+  if(replacements.length===2&&replace&&segmented(I)&&plots.length===2){
+    const set=plots.map((p,i)=>({id:p.id,fn:replacements[i]!.fn}))
+    return revise(q,{set:[...set,{id:I!.id,stage:14}],focus:[I!.id],compare:true},
+      zh?'同一组坐标里换上两条新曲线，重新确定每一段。':'Update both curves and locate the boundaries again.',true)
+  }
+  const curves=/直线|抛物线|line\b|parabola/i.test(s)?curvesFor(substitute(prev),zh).plots:[]
+  const matching=plots.filter(p=>{
+    const poly=curves.find(c=>c.part.id===p.id)?.poly
+    return poly&&(/直线|line\b/i.test(s)?!poly[2]:!!poly[2])
+  })
+  const selected=target(plots,s)??(matching.length===1?matching[0]:undefined)
+  if(replacements.length===1&&(replace||segmented(I)&&selected&&named===selected.id)){
     const f=replacements[0]!
     if(/再加|加上|再来|还加|添加|叠加|\badd\b|include/i.test(s)){
       const base=selected??plots[0]!,id=pickId(prev.parts,'g')
@@ -80,7 +103,8 @@ export function followCurve(q:Inquiry):Proposal|undefined{
       return revise(q,{add,focus:[add.at(-1)!.id]},zh?'原来的图线留着，再把 '+f.fn+' 放进同一组坐标。':'Keep the earlier graph and add '+f.fn+' on the same axes.',true)
     }
     if(!selected)return incomplete(q,'要替换哪一条曲线？','Which curve should be replaced?')
-    return revise(q,{set:[{id:selected.id,fn:f.fn}],compare:true},zh?'只把 '+selected.id+'(x) 改成 '+f.fn+'。':'Change only '+selected.id+'(x) to '+f.fn+'.',true)
+    const finish=segmented(I)?[{id:I!.id,stage:14}]:[]
+    return revise(q,{set:[{id:selected.id,fn:f.fn},...finish],compare:true},zh?'只把 '+selected.id+'(x) 改成 '+f.fn+'。':'Change only '+selected.id+'(x) to '+f.fn+'.',true)
   }
   if(!replacements.length&&/斜率|截距|slope|intercept/i.test(s)&&/变|改|调|换|设|change|instead|to /i.test(s)){
     const slope=numberAfter(s,/斜率|slope/i),offset=numberAfter(s,/截距|intercept/i)
@@ -88,7 +112,8 @@ export function followCurve(q:Inquiry):Proposal|undefined{
     const ln=lines.find(c=>c.part.id===selected?.id)??(lines.length===1?lines[0]:undefined)
     if(!ln?.poly||ln.params.length||!Number.isFinite(slope??offset))return curveError(q)
     const fn=(slope??ln.poly[1])+'*x+('+(offset??ln.poly[0])+')'
-    return revise(q,{set:[{id:ln.part.id,fn}],compare:true},zh?'其余图线不动，只换这条直线的条件。':'Change only this line and keep the other curves.',true)
+    const finish=segmented(I)?[{id:I!.id,stage:14}]:[]
+    return revise(q,{set:[{id:ln.part.id,fn},...finish],compare:true},zh?'其余图线不动，只换这条直线的条件。':'Change only this line and keep the other curves.',true)
   }
   if(!replacements.length&&(x!==undefined||bounds||opts.cross||opts.derivative)){
     const f=selected??plots[0]!
@@ -120,24 +145,27 @@ function teachExample(s:string):Found[]{
 }
 function enclosed(fs:Found[],vars:Map<string,number>):[number,number]|undefined{
   if(!fs[0])return
-  const p=polySum(formula(fs[0].fn,vars).poly,fs[1]?formula(fs[1].fn,vars).poly:[0,0,0])
-  if(!p||!p[2])return
-  const center=-p[1]/(2*p[2]),radius=Math.sqrt(center**2-p[0]/p[2])
-  return radius>0?[center-radius,center+radius]:undefined
+  if(fs.length>2)return
+  const p=gapOf(formula(fs[0].fn,vars),fs[1]?formula(fs[1].fn,vars):undefined)
+  const roots=p?rootsOf(p):undefined
+  return roots&&roots.length>=2?[roots[0]!,roots.at(-1)!]:undefined
 }
 export function planCurve(q:Inquiry):Proposal|undefined{
   const zh=q.zh,s=curveTag(plain(q)),context=contextOf(q),flags=marks(s)
   let fs=equations(givenText(q)),vars=givenNames(s)
   let bounds=interval(s),x=atX(s)
+  let sourceText=s
   if(!fs.length&&!q.previous&&curveCue.test(context)&&unbound(context)){
+    if(xAxis.test(context))sourceText+=' x轴'
     fs=equations(context);vars=new Map([...givenNames(context),...vars]);bounds??=interval(context);x??=atX(context)
   }
   let example=!fs.length
   if(example){
     if(!exampleOk(q)||unbound(s))return curveError(q)
-    fs=teachExample(s)
-    if(fs.some(f=>f.fn.includes('k')))vars.set('k',1)
-    if(flags.integral)bounds=[0,3]
+    const base=/二次函数|抛物线|quadratic|parabola/i.test(s)?'x^2-k':'x^3-kx'
+    fs=regionExample(s)?xAxis.test(s)?[{id:'f',fn:base}]:[{id:'f',fn:'x^3'},{id:'g',fn:'kx'}]:teachExample(s)
+    if(fs.some(f=>f.fn.includes('k')))vars.set('k',regionExample(s)?4:1)
+    if(!regionExample(s)&&flags.integral)bounds=[0,3]
     if(flags.derivative)x=1
   }
   if(!fs[0]||fs.length>6)return curveError(q)
@@ -151,6 +179,8 @@ export function planCurve(q:Inquiry):Proposal|undefined{
   }
   const params=new Set(fs.flatMap(f=>formula(f.fn,vars).params))
   const knobs:Knob[]=[...vars].filter(([k])=>params.has(k)).map(([k,v])=>knob(k,v))
+  const region=regionLesson(q,sourceText,fs,vars,knobs,bounds,example)
+  if(region)return region
   if(flags.integral&&!bounds&&/围成|封闭|bounded|enclosed/i.test(s))bounds=enclosed(fs,vars)
   if(flags.integral&&!bounds)return integralError(q)
   const parts=ranges(fs,vars,bounds,x)
@@ -212,6 +242,7 @@ export function planCurve(q:Inquiry):Proposal|undefined{
     if(!next.length&&flags.derivative)next.push({say:zh?'沿直线读纵向变化除以横向变化，得到这一处的斜率。':'Rise over run on this line gives the local slope.',patch:{focus:[mark.id]}})
   }else if(flags.cross||second){
     const p:Part={id:'meet',kind:'cross',f:first.id}
+    if(!bounds)p.adaptive=true
     if(second&&!/零点|x轴|x.axis|roots?|zeros?/i.test(s))p.g=second.id
     parts.push(p)
     next.push({say:p.g?(zh?'同一个 x 上，两条曲线的高度相等才是交点。':'At an intersection both heights agree at the same x.'):

@@ -1,6 +1,6 @@
 import type { Chalk, Inquiry, Knob, Part, Proposal, Revise } from './types.js'
 import { reading } from './math-reading.js'
-import { field, mathText } from './math-expression.js'
+import { field, mathText, numberStr } from './math-expression.js'
 import { factsFor, mathState, validateMath } from './math-state.js'
 
 export const decimal=String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?`
@@ -81,6 +81,15 @@ export const revise=(q:Inquiry,patch:Patch,say:string,conclude=false):Proposal=>
   const next=simulate(q.previous,step)
   const error=validate(q,next)
   if(error)return error
-  const caption=conclude?factsFor(mathState(substitute(next),q.zh),q.zh).facts.at(-1):undefined
+  let caption:string|undefined
+  if(conclude){
+    const state=mathState(substitute(next),q.zh),region=state.marks.at(-1)?.region
+    // Keep the per-band details available for circle questions, not in the narration.
+    if(region?.total&&region.area!==undefined){
+      const area=numberStr(region.area),net=numberStr(region.net!)
+      caption=q.zh?(region.sections.length?'分成 '+region.sections.length+' 段，':'')+'几何面积约为 '+area+'，定积分约为 '+net+'。':
+        'Area ≈ '+area+', integral ≈ '+net+'.'
+    }else caption=factsFor(state,q.zh).facts.at(-1)
+  }
   return {steps:[{say:say+(caption?' '+caption:''),do:step}]}
 }

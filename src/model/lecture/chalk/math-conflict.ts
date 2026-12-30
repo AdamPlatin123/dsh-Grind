@@ -2,7 +2,9 @@ import type { Chalk, Inquiry } from './types.js'
 import { curvesFor } from './math-curves.js'
 import { formula } from './math-expression.js'
 import type { Formula } from './math-expression.js'
-import { atX, equations, givenNames, interval, marks } from './math-function-read.js'
+import { gapOf } from './math-regions.js'
+import { rootsOf } from './math-polynomial.js'
+import { atX, enclosing, equations, givenNames, givenText, interval, marks } from './math-function-read.js'
 import { coords, readMatrix, threeSides } from './math-geometry-plan.js'
 import { dataCue, sample } from './math-data-plan.js'
 import { plain } from './math-lesson.js'
@@ -87,9 +89,23 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
       if(position!==undefined&&asked.derivative&&m.part.kind==='tangent'&&!same(m.x,position))
         return msg('切点的横坐标与题设不同。','Different x-coordinate for the tangent.')
     }
-    const askedCurves=equations(s)
+    const askedCurves=equations(givenText(q))
     if(!askedCurves.length)return
     const wanted=askedCurves.map(f=>({id:f.id,...formula(f.fn,vars)}))
+    if(!limits&&enclosing.test(s)&&wanted.length<=2){
+      const gap=gapOf(wanted[0]!,wanted[1])
+      if(gap){
+        const roots=rootsOf(gap)??[]
+        for(const m of active){
+          if(m.part.kind!=='integral'||m.part.from===undefined||m.part.to===undefined)continue
+          const xs=[Number(m.part.from),Number(m.part.to)]
+          // Partial bands may be introduced one at a time. An interval entirely
+          // or partly outside the outer crossings cannot be part of the enclosure.
+          if(roots.length<2||xs.some(x=>!roots.some(r=>same(x,r))&&(x<roots[0]!||x>roots.at(-1)!)))
+            return msg('积分边界超出了图线所围的区域，请重新找交点。','The limits extend outside the enclosed regions. Recheck the crossings.')
+        }
+      }
+    }
     for(const f of plots){
       const match=wanted.find(g=>g.id===f.part.id&&new RegExp('(?:^|[^a-z])'+g.id+'\\s*\\(\\s*x\\s*\\)\\s*=','i').test(s))
       if(match&&incompatible(f,match,f.lo,f.hi))return msg(match.id+' 的表达式与题目不同。','The expression for '+match.id+' differs.')

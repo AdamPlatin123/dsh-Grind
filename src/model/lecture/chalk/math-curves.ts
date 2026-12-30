@@ -1,5 +1,8 @@
 import { field, formula, numberStr as num, polySum } from './math-expression.js'
 import type { Fn, Formula, Poly } from './math-expression.js'
+import { divide, fitRegions, gapOf, regionMark, windowFor } from './math-regions.js'
+import type { Region } from './math-regions.js'
+import { rootsOf, transform } from './math-polynomial.js'
 import type { Chalk, Part } from './types.js'
 
 export interface Curve extends Formula { part:Part; lo:number; hi:number; samples:number[]; serial:number }
@@ -10,6 +13,7 @@ export interface Operation {
   note:string
   value?:number|undefined
   label:string
+  region?:Region|undefined
   roots?:number[]|undefined
   x?:number|undefined
   y?:number|undefined
@@ -89,6 +93,11 @@ function derivative(f:Curve,x:number):number{
 export function areaValue(f:Curve,g:Curve|undefined,a:number,b:number,unsigned:boolean):number {
   for(const c of (g?[f,g]:[f])){ ordinate(c,a);ordinate(c,b) }
   if(a===b)return 0
+  const exact=gapOf(f,g)
+  if(exact){
+    const r=divide(exact,[a,b])
+    return unsigned?r.area!:r.net!
+  }
   const p=polySum(f.poly,g?g.poly:[0,0,0])
   if(p){
     const part=(u:number,v:number)=>(v-u)*(p[0]+p[1]*(u+v)/2+p[2]*(u*u+u*v+v*v)/3)
@@ -122,6 +131,8 @@ function operation(p:Part,plots:Curve[],zh:boolean):Operation {
   const both=g?f.part.id+' − '+g.part.id:f.part.id
   if(p.kind==='integral'){
     if(p.unsigned!==undefined&&typeof p.unsigned!=='boolean')throw Error('unsigned must be a boolean')
+    for(const k of ['enclosed','split'])if(p[k]!==undefined&&typeof p[k]!=='boolean')throw Error(k+' must be a boolean')
+    if(p.enclosed||p.split||p.stage!==undefined)return regionMark(p,f,g,zh)
     const from=field(p.from,p.id+'.from'),to=field(p.to,p.id+'.to')
     const value=areaValue(f,g,from,to,p.unsigned===true)
     const label=p.unsigned?(zh?'几何面积':'Geometric area'):(zh?'定积分':'Signed integral')
@@ -140,16 +151,25 @@ function operation(p:Part,plots:Curve[],zh:boolean):Operation {
     return {part:p,f,g,note,label,value,sum}
   }
   if(p.kind==='cross'){
-    const lo=Math.max(f.lo,g?.lo??f.lo),hi=Math.min(f.hi,g?.hi??f.hi)
+    if(p.adaptive!==undefined&&typeof p.adaptive!=='boolean')throw Error('adaptive must be a boolean')
+    let lo=Math.max(f.lo,g?.lo??f.lo),hi=Math.min(f.hi,g?.hi??f.hi)
     if(lo>hi)throw Error('The two curves have no interval in common')
     const poly=polySum(f.poly,g?g.poly:[0,0,0])
-    const found=poly?lowRoots(poly):zeros(x=>f.fn(x)-(g?.fn(x)??0),lo,hi,g?[f,g]:[f])
-    const label=(poly?(zh?'区间内':'In range · '):(zh?'采样检出的':'Sampled '))+(g?(zh?'交点':'intersections'):(zh?'零点':'zeros'))
-    if(!found)return {part:p,f,g,label,note:poly?(zh?'两条图线在区间内重合。':'The graphs coincide over this interval.'):(zh?'采样值重合，不能据此数出孤立的交点。':'The samples coincide. No isolated intersection count.')}
+    const exact=gapOf(f,g)
+    const found=exact?rootsOf(exact,p.adaptive?undefined:[lo,hi]):poly?lowRoots(poly):zeros(x=>f.fn(x)-(g?.fn(x)??0),lo,hi,g?[f,g]:[f])
+    if(p.adaptive&&exact&&found?.length&&(exact.n.length>3||found.some(x=>!between(x,lo,hi)))){
+      ;[lo,hi]=windowFor(found)
+      for(const c of g?[f,g]:[f]){
+        c.lo=lo;c.hi=hi
+        c.samples=seq(401,i=>checked(c.fn(lo+(hi-lo)*i/400),'y'))
+      }
+    }
+    const label=(exact||poly?(zh?'区间内':'In range · '):(zh?'采样检出的':'Sampled '))+(g?(zh?'交点':'intersections'):(zh?'零点':'zeros'))
+    if(!found)return {part:p,f,g,label,note:exact||poly?(zh?'两条图线在区间内重合。':'The graphs coincide over this interval.'):(zh?'采样值重合，不能据此数出孤立的交点。':'The samples coincide. No isolated intersection count.')}
     const roots=found.filter(x=>between(x,lo,hi))
     const coords=roots.map(x=>'('+num(x)+', '+num(g?ordinate(f,x):0)+')')
-    const note=label+' · '+(coords.length?coords.join('  '):poly?(zh?'无':'none'):(zh?'未找到，采样可能漏掉相切点。':'none found. Tangencies may be missed.'))
-    return {part:p,f,g,roots,label,note,value:poly?roots.length:undefined}
+    const note=label+' · '+(coords.length?coords.join('  '):exact||poly?(zh?'无':'none'):(zh?'未找到，采样可能漏掉相切点。':'none found. Tangencies may be missed.'))
+    return {part:p,f,g,roots,label,note,value:exact||poly?roots.length:undefined}
   }
   if(p.kind==='vertex'){
     if(!f.poly||!f.poly[2])throw Error('A parabola vertex requires a nonzero quadratic coefficient')
@@ -187,7 +207,7 @@ function shifted(p:Part,source:Curve,serial:number):Curve {
     poly=[y+sy*(c-x*b/sx+a*(x/sx)**2),sy*(b-2*a*x/sx)/sx,sy*a/(sx*sx)]
   }
   const part={...p,fn:sy+'·'+source.part.id+'((x'+delta(-x)+')/'+sx+')'+delta(y)}
-  return {fn,poly,tex,part,serial,lo,hi,samples,cuts:source.cuts.map(test=>z=>test(arg(z))),params:[]}
+  return {fn,poly,coefficients:transform(source.coefficients,x,y,sx,sy),tex,part,serial,lo,hi,samples,cuts:source.cuts.map(test=>z=>test(arg(z))),params:[]}
 }
 export function curvesFor(scene:Chalk,zh:boolean):Curves {
   const pieces=scene.parts.filter(p=>curveKinds.includes(p.kind)),plots:Curve[]=[]
@@ -211,5 +231,7 @@ export function curvesFor(scene:Chalk,zh:boolean):Curves {
     const child=pending.splice(index,1)[0]!
     plots.push(shifted(child,plots.find(f=>f.part.id===child.of)!,plots.length))
   }
-  return {plots,marks:marks.map(p=>operation(p,plots,zh))}
+  const operations=marks.map(p=>operation(p,plots,zh))
+  fitRegions(operations)
+  return {plots,marks:operations}
 }
