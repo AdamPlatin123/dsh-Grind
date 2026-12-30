@@ -1,5 +1,5 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
-import { liftDiagram } from './graph-board.js'
+import { declareVertices,liftDiagram,statedEdges } from './graph-board.js'
 import { beside,followCue } from './cue.js'
 import { suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -39,8 +39,12 @@ export function topicOf(frame:PartContext) {
   const original=[lecture.topic,frame.lesson?.title,point,frame.title].filter(Boolean)
   // A course point is often only the name of a method. Keep the student's own setup if it is
   // concrete AND about that same method. Never blend two different examples from the course.
-  const exact=[frame.lesson?.ask,lecture.topic,lecture.want].find(t=>t&&numerical.test(t)&&(!point||
-    choose({text:t,context:point,id:'setup',zh:true})?.engine.domain===choose({text:point,context:t,id:'point',zh:true})?.engine.domain))
+  const exact=[frame.lesson?.ask,lecture.topic,lecture.want].find(t=>{
+    if(!t||!numerical.test(t))return false
+    if(!point)return true
+    const domain=choose({text:t,context:point,id:'setup',zh:true})?.engine.domain
+    return !!domain&&domain===choose({text:point,context:t,id:'point',zh:true})?.engine.domain
+  })
   const source=hand?.question||hand?.asked?.words||(!point||!numerical.test(point)?exact:undefined)||point||goal
   return {source,context:[...new Set([goal,...original])].filter(Boolean).join('\n'),hand,multiple:questions.length>1}
 }
@@ -89,8 +93,8 @@ function sceneWith(a:Chalk|Revise,known:ReadonlyMap<string,Element>) {
   return prior?.type==='chalk'?revise(prior,a):undefined
 }
 
-function shape(s:ChalkDomain,step:Step,zh:boolean):Demand {
-  return {kind:tag[s],line:step.say,models:[],context:[],conditions:'',zh,explicit:true}
+function shape(s:ChalkDomain|undefined,step:Step,zh:boolean):Demand {
+  return {kind:s?tag[s]:'structure',line:step.say,models:[],context:[],conditions:'',zh,explicit:true}
 }
 
 const ordinary=new Set(['write','derive','table','term','brace','versus','mark','light','fill'])
@@ -143,15 +147,34 @@ export function buildFor(scope:Scope):Paint|undefined {
   const actual=direct?sceneWith(a,known):undefined
   if(direct) {
     const kind=a.type==='chalk'?a.domain:prior?.domain??target?.engine.domain
+    if(!kind&&a.type==='revise')return {missing:{d:d??shape(undefined,step,zh),why:'Use a visible board id. Future or discarded drawings cannot be edited.',remove:true}}
     if(!kind)return
+    // Validate the later pieces of a named problem as well as the first stroke. An
+    // announced variation or a student's own change is checked against its new setup.
+    const variation=/(?:换个例子|换一道|如果|假如|假设改|不妨改|对比一下|作为对照|改为|改成|现在把.+换|what if|suppose|new example|for comparison|instead)/i
+    const strict=!answered&&target?.engine.domain===kind&&(numerical.test(source)||given.test(source)||graphNames.test(source))&&
+      !steps.slice(0,index+1).some(s=>variation.test(s.say))
     const why=!actual?'That drawing is outside the current playback.':!actual.ok?actual.issues.join(' '):
       fresh&&target&&target.engine.domain!==kind&&target.score>=3&&now?.engine.domain!==kind?'Use the subject of the current question.':
-      fresh?incompatible(sourceQ,actual.resolved):undefined
+      strict?incompatible({...sourceQ,previous:undefined},actual.resolved):fresh?incompatible(sourceQ,actual.resolved):undefined
     if(why)return {missing:{d:shape(kind,step,zh),why,remove:true}}
     if(a.type==='revise')scope.pending.delete(a.target)
     return {step}
   }
   if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
+  const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)
+  if(!hand&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
+    const edges=statedEdges(previous,line)
+    if(edges&&revise(previous,edges,zh).ok){
+      scope.pending.delete(previous.id)
+      return {step:beside(step,edges),status:'connected'}
+    }
+  }
+  if(!previous&&simple&&(target??now)?.engine.domain==='graph'&&!numerical.test(source)&&!given.test(source)){
+    const seed=declareVertices({...sourceQ,id:'seed'},line)
+    if(seed&&!incompatible(sourceQ,seed)&&inspect(seed,zh).ok)
+      return {step:beside(step,{...seed,id:scope.id()}),status:'named'}
+  }
   const editing=!!previous&&(alteration.test(line)||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}
   if(a&&('target' in a||inviteOf(a))&&!ordinary.has(a.type))return

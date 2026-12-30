@@ -212,3 +212,39 @@ it('剖视图阅读、逻辑门和割线极限要在说到的当步上板',()=>{
   expect(shift.state.study.prediction?.value).toBeCloseTo(2)
   expect(shift.state.scene.parts.find(p=>p.kind==='curve')?.fn).toBe('x^2')
 })
+
+it('老师现场摆点、逐条连边再讲矩阵，不预填边，也不把假设或问题画成事实',()=>{
+  const p=paint('数据结构与有向图',[
+    {say:'举个例子，把 R、S、T、U 看成 4 个顶点。'},
+    {say:'R 指向 S，S 指向 T。'},
+    {say:'如果 U 指向 R 呢？'},
+    {say:'看邻接矩阵的 T 行和 R 列。'},
+  ])
+  expect(p.gaps).toEqual([])
+  const first=p.steps[0]!.do
+  if(first?.type!=='chalk')throw Error(JSON.stringify(p))
+  expect(first.parts.filter(p=>p.kind==='vertex').map(p=>p.id)).toEqual(['R','S','T','U'])
+  expect(first.parts.some(p=>p.kind==='edge')).toBe(false)
+  const view=(i:number)=>elementsOf([lesson(1,p.steps.slice(0,i))]).get(first.id)
+  for(const n of [2,3,4]){
+    const step=view(n)
+    if(step?.type!=='chalk')throw Error('A graph was lost')
+    expect(step.parts.filter(p=>p.kind==='edge').map(p=>[p.from,p.to])).toEqual([['R','S'],['S','T']])
+  }
+  expect(p.steps[3]!.do).toMatchObject({type:'revise',focus:['T','R']})
+})
+
+it('原题分几笔画完时，后添的边也要对得上；举手时只带已上板图的操作',()=>{
+  const hand={lecture:{topic:'图结构',locale:'zh',raised:true,hands:[{id:'q',question:'把它拿走呢？'}],cursor:{segmentId:'s1',step:0}},
+    segments:[lesson(1,[{say:'看这条路。',do:base},{say:'看另一组条件。',do:{...base,domain:'math',id:'later'}}])]} as unknown as LectureView
+  const manual=constructionGuide(hand,{title:'问题',topic:'问题',now:'刚才这一步'})
+  expect(manual).toContain('domain:"graph"')
+  expect(manual).not.toContain('kind:"curve"')
+  const text='有向图 R→S，S→T，R→U。从 R 出发。'
+  const diagram:Chalk={type:'chalk',id:'n',domain:'graph',parts:[...['R','S','T','U'].map(id=>({kind:'vertex',id})),
+    {kind:'walk',id:'route',view:'graph',directed:true}]}
+  const step=(to:string):Step=>({say:'现在接上这条有向边。',do:{type:'revise',target:'n',add:[{kind:'edge',id:'edge',from:'R',to}]}})
+  const begin={say:'先摆好图的 4 个顶点。',do:diagram}
+  expect(paint(text,[begin,step('S')]).gaps).toHaveLength(0)
+  expect(paint(text,[begin,step('T')]).gaps).toHaveLength(1)
+})

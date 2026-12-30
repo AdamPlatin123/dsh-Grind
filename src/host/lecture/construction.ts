@@ -1,4 +1,8 @@
 /** Only describe tools that can express today's problem. Never put a learner's question into a tool manual. */
+import { playedParts, progressOf } from '../../model/lecture/guide.js'
+import { stepActions } from '../../model/lecture/types.js'
+import { elementsOf } from '../../model/lecture/elements.js'
+import { engineOf } from '../../model/lecture/chalk/registry.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
 import { aboutTerms } from '../../model/lecture/physics/choose.js'
@@ -20,6 +24,20 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
   if(wordsOnly(question)||aboutTerms(question))return ''
   const lines=[active,scope.now,scope.selected&&scope.points?.[scope.selected-1],question,scope.title,scope.segment,scope.topic]
   const selected=new Map<string,string>()
+  // A short interruption may only say "what if we remove this one?". Follow the
+  // actual playhead, never the next prepared passage or the last course title.
+  if(view?.lecture.raised&&view.lecture.cursor){
+    const played=playedParts(view,progressOf(view).current)
+    const board=elementsOf(played,true)
+    const strokes=played.flatMap(p=>p.steps.flatMap(stepActions))
+    for(const a of strokes.reverse()){
+      const scene=board.get('id' in a?a.id:'target' in a?a.target:'')
+      if(scene?.type!=='chalk')continue
+      const engine=engineOf(scene.domain)
+      if(engine)selected.set(scene.domain,engine.guide)
+      break
+    }
+  }
   for(const text of lines) {
     if(!text||typeof text!=='string')continue
     const [top]=candidates({text,context:scope.title,id:'figure',zh:view?.lecture.locale!=='en'})

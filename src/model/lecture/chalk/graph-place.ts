@@ -42,10 +42,30 @@ export function layers(g:Network){
 // Keep the seats fixed while a newly introduced example grows edge by edge.
 export function seatsOf(g:Network,group=layers(g)) {
   const tall=Math.max(...group.map(a=>a.length))
-  return g.vertices.map((v,i)=>{
+  const seats=g.vertices.map((v,i)=>{
     const col=group.findIndex(a=>a.includes(i)),list=group[col]!,row=list.indexOf(i)
     const x=v.x??(group.length===1?50:100*col/(group.length-1))
     const y=v.y??(list.length===1?50:50+(row-(list.length-1)/2)*100/Math.max(1,tall-1))
     return {id:v.id,x,y}
   })
+  const fixed=(i:number)=>g.vertices[i]!.x!==undefined&&g.vertices[i]!.y!==undefined
+  // A hand may introduce a station into an already pinned drawing. Reserve the old
+  // positions before placing any new ones. A different traversal cannot shift them.
+  const occupied=seats.filter((_,i)=>fixed(i))
+  if(!occupied.length)return seats
+  const cols=Math.max(group.length-1,1),rows=Math.max(tall-1,1)
+  for(const [i,seat] of seats.entries()){
+    if(fixed(i))continue
+    const clearance=(x:number,y:number)=>Math.min(...occupied.map(p=>Math.hypot((p.x-x)*cols,(p.y-y)*rows)))
+    let best=clearance(seat.x,seat.y)
+    if(best<75){
+      for(let c=0;c<=cols*2;c++)for(let r=0;r<=rows*2;r++){
+        const x=g.vertices[i]!.x??50*c/cols,y=g.vertices[i]!.y??50*r/rows
+        const score=clearance(x,y)
+        if(score>best){seat.x=x;seat.y=y;best=score}
+      }
+    }
+    occupied.push(seat)
+  }
+  return seats
 }

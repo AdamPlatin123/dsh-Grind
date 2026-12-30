@@ -198,6 +198,13 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     // 条件写在第一行，演示在下一行让人先猜。不能在题设旁先画出结果。
     const d=retainCircuit(demandFor(frame,step,previous),known,latest)
     wanted=d
+    // Reserved IDs include prepared but unplayed lessons. A question must never reveal those drawings.
+    if(frame.kind==='answer'&&a&&'target' in a&&!known.has(a.target)&&check.onBoard.get(a.target)?.type==='chalk'){
+      plan.required=true
+      miss(i,{kind:'structure',line:step.say,models:[],context:[],conditions:'',zh:frame.view.lecture.locale==='zh',explicit:true},
+        'Only use drawings visible at the current cursor. That board id is reserved for another part.',true)
+      continue
+    }
     if(d?.mismatch) {
       plan.required=true
       miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
