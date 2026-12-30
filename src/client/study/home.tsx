@@ -47,7 +47,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const copy = useStudyText()
   const course = useCourseText()
   const locale = useLocale()
-  const { draft, starting, startError } = useStudy()
+  const { draft, starting, startError, startWhy } = useStudy()
   const paper = useBookText()
   const tray = useTray()
   const papers = trayState(tray)
@@ -106,7 +106,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : startError === 'failed' ? copy.startFailed : sharedText(locale).trouble[startError]}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{{ 'no-workspace': copy.noWorkspace, 'model-gone': copy.model.startGone, 'material-gone': copy.startGone, slow: copy.startSlow, failed: copy.startFailed, ...sharedText(locale).trouble }[startError]}{startError === 'failed' && startWhy && <small>{copy.startWhy(startWhy)}</small>}</p>}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>

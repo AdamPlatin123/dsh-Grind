@@ -57,5 +57,5 @@ export async function request<T>(
 }
 
 /** 带 JSON 内容的 POST。 */
-export const post = <T>(path: string, body: unknown, group?: Group): Promise<T> =>
-  request<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, group)
+export const post = <T>(path: string, body: unknown, group?: Group, patience?: number): Promise<T> =>
+  request<T>(path, { ...(patience === undefined ? {} : { patience }), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, group)
