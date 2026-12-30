@@ -43,21 +43,21 @@ function Editor({ lesson, work, review, onSent }: { readonly lesson: LessonView;
   const [desk, setDesk] = useState(false)
   const [given, setGiven] = useState<File>()
   /** 手写板上还有没认成文字的：先提醒，不让它悄悄丢了。 */
-  const left = useRef(false)
+  const [left, setLeft] = useState(false)
   const [nudged, setNudged] = useState(0)
   const empty = lines.every((line) => line.trim() === '')
   const send = async (stuck: boolean): Promise<void> => {
-    if (desk && left.current) { setNudged((n) => n + 1); return }
+    if (left) { setNudged((n) => n + 1); return }
     if (await handIn(work, lines, stuck)) onSent()
   }
   return (
     <>
       <Steps lines={lines} at={at} mark={review?.line} disabled={busy} label={copy.step} first={copy.first} onChange={setLines} onImage={(file) => { setGiven(file); setDesk(true) }} />
-      {desk ? <HandDesk disabled={busy} given={given} left={left} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
+      {desk ? <HandDesk disabled={busy} given={given} onLeft={setLeft} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
         onText={(added) => { const next = placed(lines.length > 0 ? lines : [''], at.current, added); at.current = next.at; setLines(next.lines) }} />
         : <button type="button" className="dt2-btn dt2-work-hand" data-dt2-hand="open" disabled={busy} onClick={() => setDesk(true)}><Icon name="write" />{copy.byHand}</button>}
       <div className="dt2-work-send">
-        <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="work-send" disabled={busy || empty} onClick={() => { void send(false) }}>{copy.send}</button>
+        <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="work-send" disabled={busy || (empty && !left)} onClick={() => { void send(false) }}>{copy.send}</button>
         <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="work-stuck" title={copy.stuckHint} disabled={busy} onClick={() => { void send(true) }}><Icon name="hand" size={16} />{copy.stuck}</button>
         {work.turns.length === 0 && !work.skippedAt && <button type="button" className="dt2-btn-link" data-dt2-action="work-skip" disabled={busy} onClick={() => { void skipWork(lesson).then((done) => { if (done) showTab('quiz') }) }}>{copy.skip}</button>}
       </div>
@@ -144,7 +144,7 @@ export function WorkCard({ work }: { readonly work: Work }): ReactNode {
   return (
     <section className="dt2-work-card" data-dt2-work-card={todo ? 'todo' : 'done'}>
       <Icon name="write" />
-      <div><b>{todo ? copy.card : `${copy.name}：${stateText(copy, work)}`}</b><div className="dt2-work-q"><Words text={work.question} /></div>{todo && <small className="dt2-muted">{copy.cardHint}</small>}</div>
+      <div><b>{todo ? copy.card : copy.now(stateText(copy, work))}</b><div className="dt2-work-q"><Words text={work.question} /></div>{todo && <small className="dt2-muted">{copy.cardHint}</small>}</div>
       <button type="button" className={todo && !work.skippedAt ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-action="open-work" onClick={() => showTab('work')}>{hasDraft(work) ? copy.cardOn : todo ? copy.cardGo : copy.cardSee}</button>
     </section>
   )
@@ -159,7 +159,7 @@ export function WorkLine({ lesson, lessons }: { readonly lesson: LessonView; rea
   return (
     <>
       {from >= 0 && <p className="dt2-work-line" data-dt2-begins={begins!.lesson}><Icon name="write" size={16} />{copy.begins(from + 1, begins!.line)}</p>}
-      {work && <p className="dt2-work-line"><Icon name="write" size={16} />{copy.name}：{stateText(copy, work)}<button type="button" className="dt2-btn-link" data-dt2-work-open={lesson.id} onClick={() => { void openLesson(lesson, 'work') }}>{hasDraft(work) ? copy.cardOn : work.turns.length === 0 ? copy.cardGo : copy.cardSee}</button></p>}
+      {work && <p className="dt2-work-line"><Icon name="write" size={16} />{copy.now(stateText(copy, work))}<button type="button" className="dt2-btn-link" data-dt2-work-open={lesson.id} onClick={() => { void openLesson(lesson, 'work') }}>{hasDraft(work) ? copy.cardOn : work.turns.length === 0 ? copy.cardGo : copy.cardSee}</button></p>}
     </>
   )
 }

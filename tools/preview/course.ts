@@ -3,6 +3,7 @@ import { addLessons } from '../../src/model/course/add.js'
 import { courseView } from '../../src/model/course/guide.js'
 import { lessonKey, localDay } from '../../src/model/course/types.js'
 import type { Course, CourseKind, CourseView, PlanLesson, Quiz } from '../../src/model/course/types.js'
+import type { Work } from '../../src/model/course/work.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
 import { LESSON_RULES } from '../../src/model/rules.js'
 
@@ -92,11 +93,21 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
     if (typeof route !== 'string') change({ plan: { rev: plan.rev + 1, by: 'tutor', note: unit === undefined ? '在最后加了一个单元，前面的都没动。' : `「${unit}」拆细了，多了两节，别的都没动。`, lessons: route } })
     writing = false
   }
+  // `result` 是刚做完小测、课后题还没写；交上去以后过几秒导师回话，第一次总说第 3 步不对，第二次说对了
+  let works: Work[] = kind === 'result' ? [{ v: 1, sessionId, lessonId: 'l3', createdAt: now, question: '一辆车 $t$ 秒走了 $s=t^2$ 米。**自己写一遍**：从 $t=1$ 到 $t=1+h$ 的平均速度是多少？$h$ 越来越小的时候，它靠近哪个数？', turns: [] }] : []
+  const review = (): void => { works = works.map((one) => ({ ...one, turns: one.turns.map((turn, i) => (i < one.turns.length - 1 ? turn : { ...turn, review: turn.lines.length === 0
+    ? { at: now, verdict: 'stuck' as const, line: 0, say: '先别管 $h$。从 $t=1$ 到 $t=3$，走了几米、用了几秒？', before: { title: '把 $(1+h)^2$ 拆开', why: '后面每一步都要用到它，现在拆不开就会一直卡在第一步。' } }
+    : one.turns.length > 1 ? { at: now, verdict: 'right' as const, say: '每一步都站得住。最后那句「靠近 2」说得很清楚。' }
+      : { at: now, verdict: turn.stuck ? 'stuck' as const : 'wrong' as const, line: Math.min(3, turn.lines.length), say: '拿 $h=1$ 代进去试一下：左边是 $2^2=4$，右边是 $1+1=2$。中间少了哪一项？' } })) })); writing = false }
   return {
-    view: () => courseView({ course, quizzes, lectureOf }),
+    view: () => courseView({ course, quizzes, works, lectureOf }),
     busy: () => writing,
     call: (path, body) => {
       if (path === '/plan/ask') { writing = true; setTimeout(() => more(String(body.request)), 4000) }
+      if (path === '/work') { works = works.map((one) => ({ ...one, turns: [...one.turns, { at: now, lines: body.lines as string[], ...(body.stuck ? { stuck: true } : {}) }] })); writing = true; setTimeout(review, 4000) }
+      if (path === '/work/skip') works = works.map((one) => ({ ...one, skippedAt: now }))
+      if (path === '/work/bridge') works = works.map((one) => ({ ...one, bridge: body.yes ? 'yes' as const : 'no' as const }))
+      if (path === '/work/switch') change({ homework: body.on as boolean })
       if (path === '/basics') change({ basics: body.answers as Course['basics'] & {}, rounds: [asked] })
       if (path === '/answers') { change({ rounds: [{ ...asked, answers: body.answers as (string | null)[], answeredAt: now }] }); setTimeout(() => change({ plan: { rev: 1, note: '先补地基，再练应用题。', by: 'tutor', lessons } }), 4000) }
       if (path === '/plan/edit') change({ plan: { ...course.plan!, rev: course.plan!.rev + 1, by: 'learner', lessons: (body.lessons as (PlanLesson & { id?: string })[]).map((one, i) => ({ ...one, id: one.id ?? `l${20 + i}` })) } })

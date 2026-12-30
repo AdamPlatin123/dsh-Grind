@@ -51,9 +51,9 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
     requestAnimationFrame(() => { input.current?.focus({ preventScroll: true }); input.current?.setSelectionRange(from + added.length, from + added.length) })
   }
   const onPaste = (event: ClipboardEvent): void => { const file = hand === false ? undefined : imageIn(event.clipboardData); if (file) { event.preventDefault(); setGiven(file); setDesk(true) } }
-  const left = useRef(false)
+  const [left, setLeft] = useState(false)
   const [nudged, setNudged] = useState(0)
-  const submit = (): void => { if (!text || disabled) return; if (desk && left.current) setNudged((n) => n + 1); else void onSend(text) }
+  const submit = (): void => { if (disabled) return; if (left) setNudged((n) => n + 1); else if (text) void onSend(text) }
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
@@ -64,13 +64,13 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
       <textarea ref={input} autoFocus={autoFocus} className="dt2-answer-text" rows={1} value={draft} maxLength={maxLength} readOnly={disabled} placeholder={placeholder} aria-label={placeholder} onChange={(event) => change(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
       {hand !== false && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-hand="open" aria-label={desk ? write.close : write.open} title={desk ? write.close : write.open} aria-expanded={desk} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => { setGiven(undefined); setDesk(!desk) }}><Icon name="write" /></button>}
       {children}
-      <button type="submit" className={text ? 'dt2-btn dt2-btn-icon dt2-btn-accent' : 'dt2-btn dt2-btn-icon'} aria-label={send} title={send} disabled={disabled || !text}><Icon name="send" /></button>
+      <button type="submit" className={text ? 'dt2-btn dt2-btn-icon dt2-btn-accent' : 'dt2-btn dt2-btn-icon'} aria-label={send} title={send} disabled={disabled || (!text && !left)}><Icon name="send" /></button>
     </form>
   )
   if (hand === false) return row
   return (
     <div className="dt2-write">
-      {desk && <HandDesk disabled={disabled} start={brought?.strokes} given={given} left={left} nudged={nudged} onText={put} onClose={() => setDesk(false)} />}
+      {desk && <HandDesk disabled={disabled} start={brought?.strokes} given={given} onLeft={setLeft} nudged={nudged} onText={put} onClose={() => setDesk(false)} />}
       {row}
     </div>
   )

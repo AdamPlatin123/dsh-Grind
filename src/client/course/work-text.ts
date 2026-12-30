@@ -3,7 +3,7 @@ import type { Locale } from '../../model/schema.js'
 import { useLocale } from '../text.js'
 
 const zh = {
-  name: '课后题', title: '这道题写出过程', hint: '一行写一步，写到哪算哪。写不下去就停，点「我卡在这里」，下一节从那一步讲起。',
+  name: '课后题', now: (state: string) => `课后题：${state}`, title: '这道题写出过程', hint: '一行写一步，写到哪算哪。写不下去就停，点「我卡在这里」，下一节从那一步讲起。',
   step: (no: number) => `第 ${no} 步`, first: '第一步写什么？', byHand: '手写，或者放张照片',
   send: '写完了，给导师看', stuck: '我卡在这里', stuckHint: '写到哪一步都行，一步没写也行', skip: '这次不做', skipped: '这道你说了不做。想做的话，现在写也行。',
   reading: '导师正在一步一步看…', stopped: '导师还没看，停下了。', again: '再请导师看', edit: '改一改，再给导师看', kept: '写了一半的会留着，随时能回来接着写。',
@@ -16,7 +16,7 @@ const zh = {
   switch: '课后题', on: '留', off: '不留', onHint: '要算、要推导、要写代码的课，讲完留一道要写过程的题。每一道都能不做。', offHint: '讲完只做小测。以前留的还能写。',
 }
 const en: typeof zh = {
-  name: 'Homework', title: 'Write out this one', hint: 'One step on each line, as far as you get. When you cannot go on, press “I am stuck here”: the next lesson starts from that step.',
+  name: 'Homework', now: (state) => `Homework: ${state}`, title: 'Write out this one', hint: 'One step on each line, as far as you get. When you cannot go on, press “I am stuck here”: the next lesson starts from that step.',
   step: (no) => `Step ${no}`, first: 'What comes first?', byHand: 'Write by hand or add a photo',
   send: 'Done, show the tutor', stuck: 'I am stuck here', stuckHint: 'At any step, even before the first', skip: 'Not this time', skipped: 'You chose not to do this one. You can still write it now.',
   reading: 'The tutor is reading your steps…', stopped: 'The tutor stopped before reading it.', again: 'Ask the tutor again', edit: 'Fix it and show the tutor again', kept: 'Unfinished work is kept. Come back any time.',

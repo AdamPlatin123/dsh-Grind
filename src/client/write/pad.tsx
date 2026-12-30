@@ -45,7 +45,7 @@ export function Pad({ strokes, erasing, disabled, label, onChange }: {
     const now = hand.current
     if (event.pointerType === 'pen') now.stylus = true
     if (event.pointerType === 'touch') now.touches.set(event.pointerId, event.clientY)
-    sheet.current?.setPointerCapture?.(event.pointerId)
+    try { sheet.current?.setPointerCapture?.(event.pointerId) } catch { /* 笔已经抬起来了，这一笔照样算 */ }
     if (now.touches.size > 1 || (now.stylus && event.pointerType === 'touch')) { if (now.touches.has(now.at ?? -1)) drop(); return }
     now.at = event.pointerId
     now.rub = erasing || (event.buttons & TAIL) !== 0

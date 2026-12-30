@@ -36,7 +36,7 @@ export interface DeskProps {
   /** 打开时板上先有的字：在白板上写的，搬过来问。 */
   readonly start?: readonly Stroke[] | undefined
   /** 还有没有写了、放了却没认成文字的，外面发送之前要看。 */
-  readonly left?: { current: boolean } | undefined
+  readonly onLeft?: ((left: boolean) => void) | undefined
   /** 没认就想发，数字加一，这里提醒一句。 */
   readonly nudged?: number | undefined
   /** 粘贴进打字框的图。 */
@@ -45,10 +45,12 @@ export interface DeskProps {
   readonly onClose: () => void
 }
 
-export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, given, onText, onClose }: DeskProps): ReactNode {
+export function HandDesk({ disabled = false, start, onLeft, nudged = 0, given, onText, onClose }: DeskProps): ReactNode {
   const copy = useWriteText()
   const { ways } = useTray()
-  const [strokes, setStrokes] = useState<readonly Stroke[]>(start ?? [])
+  // 撤回是退回上一步的样子：擦掉的、清空的也找得回来
+  const [past, setPast] = useState<readonly (readonly Stroke[])[]>([start ?? []])
+  const strokes = past.at(-1)!
   const [erasing, setErasing] = useState(false)
   const [photo, setPhoto] = useState<{ readonly png?: Blob; readonly src?: string; readonly read?: boolean } | null>(null)
   const [trouble, setTrouble] = useState<string | null>(null)
@@ -62,6 +64,7 @@ export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, g
   useEffect(() => () => { reading?.abort() }, [reading])
   useEffect(() => () => { if (photo?.src) URL.revokeObjectURL(photo.src) }, [photo?.src])
 
+  const change = (next: (now: readonly Stroke[]) => readonly Stroke[]): void => setPast((all) => { const [now, then] = [all.at(-1)!, next(all.at(-1)!)]; return then === now ? all : [...all, then] })
   const take = (file: File | undefined): void => {
     if (!file || disabled) return
     const mine = (turn.current += 1)
@@ -74,8 +77,8 @@ export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, g
 
   const left = fresh(strokes)
   const ready = photo ? photo.png !== undefined && !photo.read : left.length > 0
-  useEffect(() => { if (waiting) waiting.current = photo ? !photo.read : left.length > 0 })
-  useEffect(() => () => { if (waiting) waiting.current = false }, [waiting])
+  const unread = photo ? !photo.read : left.length > 0
+  useEffect(() => { onLeft?.(unread); return () => onLeft?.(false) }, [onLeft, unread])
   useEffect(() => { if (nudged > 0) setTrouble('left') }, [nudged])
   const go = async (by: ReadBy): Promise<void> => {
     if (!ready || reading) return
@@ -90,7 +93,7 @@ export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, g
       const { lines } = await request<{ lines: string[] }>(`/hand?${new URLSearchParams(asked)}`, { method: 'POST', body, headers: { 'content-type': 'image/png' }, patience: PATIENCE, signal: halt.signal }, 'book')
       if (mine !== turn.current) return
       if (lines.length === 0) { setTrouble('faint'); return }
-      if (photo) setPhoto({ ...photo, read: true }); else setStrokes((now) => now.map((one) => (left.includes(one) ? { ...one, read: true } : one)))
+      if (photo) setPhoto({ ...photo, read: true }); else setPast((all) => all.map((then) => then.map((one) => (left.some(({ id }) => id === one.id) ? { ...one, read: true } : one))))
       setDone(true)
       onText(lines)
     } catch (error) { if (mine === turn.current && !halt.signal.aborted) setTrouble(codeOf(error)) } finally { setReading((now) => (now === halt ? null : now)) }
@@ -113,8 +116,8 @@ export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, g
           <>
             {tool('edit', copy.pen, () => setErasing(false), { pressed: !erasing })}
             {tool('eraser', copy.erase, () => setErasing(true), { pressed: erasing })}
-            {tool('undo', copy.undo, () => setStrokes((now) => now.slice(0, -1)), { off: strokes.length === 0 })}
-            {tool('trash', copy.clear, () => { setStrokes([]); setDone(false); setErasing(false) }, { off: strokes.length === 0 })}
+            {tool('undo', copy.undo, () => setPast((all) => (all.length > 1 ? all.slice(0, -1) : all)), { off: past.length < 2 })}
+            {tool('trash', copy.clear, () => { change(() => []); setDone(false); setErasing(false) }, { off: strokes.length === 0 })}
           </>
         ) : <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-hand="back" disabled={reading !== null} onClick={() => { turn.current += 1; setPhoto(null); setTrouble(null); setDone(false) }}><Icon name="edit" />{copy.back}</button>}
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-hand="photo" title={copy.drop} disabled={disabled || reading !== null} onClick={() => picker.current?.click()}><Icon name="photo" />{copy.photo}</button>
@@ -123,7 +126,7 @@ export function HandDesk({ disabled = false, start, left: waiting, nudged = 0, g
       </div>
       {drawing ? (
         <div className="dt2-hand-sheet">
-          <Pad strokes={strokes} erasing={erasing} disabled={disabled || reading !== null} label={copy.pad} onChange={(next) => { setDone(false); setStrokes(next) }} />
+          <Pad strokes={strokes} erasing={erasing} disabled={disabled || reading !== null} label={copy.pad} onChange={(next) => { setDone(false); change(next) }} />
           {strokes.length === 0 && <p className="dt2-hand-hint">{copy.hint}</p>}
         </div>
       ) : <div className="dt2-hand-photo">{photo.src ? <img src={photo.src} alt={copy.photoOf} /> : <p role="status">{copy.opening}</p>}</div>}

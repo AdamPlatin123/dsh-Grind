@@ -6,7 +6,7 @@ const zh = {
   open: '手写，或者放张照片', close: '收起手写板', pad: '手写板', hint: '在这里写。手写笔、手指、鼠标都行；写在纸上的，拍张照放进来。',
   pen: '笔', erase: '橡皮', undo: '撤销上一笔', clear: '清空', photo: '放照片', photoOf: '你放的照片', back: '换回手写板',
   drop: '也能直接拖进来，或者粘贴截图', opening: '正在打开照片…',
-  read: '认成文字', by: (name: string) => `请 ${name} 看图认，用的是你自己的额度。认好先放进框里，你看过再交。`,
+  read: '认成文字', by: (name: string) => `请 ${name} 看图认，用的是你自己的额度。认好先放进框里，你看过再发。`,
   others: (name: string | undefined) => (name === undefined ? '现在没有能用的模型，先到 DSH 里登录或者选一个。' : `你平时用的 ${name} 看不了图。这一次可以请别的来认：`),
   ask: (name: string) => `请 ${name} 认`, mac: '用这台 Mac 自带的认', macHint: '不花额度，公式更容易认错。', checking: '看看能请哪个模型认…', again: '再看看',
   reading: '正在认…', stop: '不认了', done: '放进框里了。对着看一遍，认错的直接改；公式和小字最容易错。', more: '认过的变淡了，接着写，只认新写的。',

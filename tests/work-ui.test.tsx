@@ -96,7 +96,15 @@ describe('写一道课后题', () => {
     expect(rows(it)).toEqual(['设 x² = 4', ''])
     await press($(it, '[data-dt2-hand="open"]'))
     await draw(it, [[10, 10], [40, 40], [70, 20]])
-    expect($(it, '[data-dt2-pad]').getAttribute('data-dt2-pad')).toBe('1')
+    const strokes = (): string | null => $(it, '[data-dt2-pad]').getAttribute('data-dt2-pad')
+    expect(strokes()).toBe('1')
+    // 擦掉、清空都退得回来
+    await press($(it, '[data-dt2-hand="eraser"]'))
+    await draw(it, [[25, 25]])
+    expect(strokes()).toBe('0')
+    await press($(it, '[data-dt2-hand="undo"]'))
+    expect(strokes()).toBe('1')
+    await press($(it, '[data-dt2-hand="edit"]'))
     // 手写板上还有没认的：先提醒，不交
     await press($(it, '[data-dt2-action="work-send"]'))
     expect($(it, '[data-dt2-hand-trouble]').dataset.dt2HandTrouble).toBe('left')
@@ -149,6 +157,13 @@ describe('打字和手写混着来', () => {
     const sent: string[] = []
     const it = await render(<AnswerRow hand placeholder="写回答" send="发" onSend={(text) => { sent.push(text) }} />)
     const box = $<HTMLTextAreaElement>(it, 'textarea')
+    // 只用手写、一个字没打，也能点发送，点了提醒先认字
+    await press($(it, '[data-dt2-hand="open"]'))
+    await draw(it, [[10, 10], [40, 40]])
+    await press($(it, 'button[type="submit"]'))
+    expect($(it, '[data-dt2-hand-trouble]').dataset.dt2HandTrouble).toBe('left')
+    await press($(it, '[data-dt2-hand="close"]'))
+    expect($<HTMLButtonElement>(it, 'button[type="submit"]').disabled).toBe(true)
     await type(box, '因为，所以')
     box.setSelectionRange(2, 2)
     await press($(it, '[data-dt2-hand="open"]'))
