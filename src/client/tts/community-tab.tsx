@@ -49,7 +49,7 @@ export function CommunityTab(): ReactNode {
 
   if (!tts.communityConsented) {
     return (
-      <div className="dt2-tts-field" data-dt2-tts="community-gate">
+      <div className="dt2-tts-field" data-dt2-tts="community-gate" style={{ gap: 12 }}>
         <div className="dt2-tts-warn" role="note"><strong>{cm.gateTitle}</strong><p className="dt2-set-note">{cm.gateBody}</p></div>
         <div className="dt2-tts-actions"><button type="button" className="dt2-btn dt2-btn-accent" data-dt2-tts="community-consent" onClick={acceptCommunityConsent}>{cm.gateConfirm}</button></div>
       </div>
@@ -79,7 +79,7 @@ export function CommunityTab(): ReactNode {
 
       <section className="dt2-set-sec">
         <div className="dt2-set-sec-head"><h3>{cm.reviewedTitle}</h3><Out href={VOICE_FORM_URL}>{cm.submit}</Out></div>
-        <p className="dt2-set-note">{REVIEWED_VOICES.length > 0 ? cm.reviewedNote : cm.noReviewed}{' '}{cm.submitHint}</p>
+        <p className="dt2-set-note">{REVIEWED_VOICES.length > 0 ? cm.reviewedNote : cm.noReviewed}{cm.submitHint}</p>
         {REVIEWED_VOICES.length > 0 && (
           <ul className="dt2-tts-list">
             {REVIEWED_VOICES.map((one) => (

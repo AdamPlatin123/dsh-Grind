@@ -12,7 +12,7 @@ import { join } from 'node:path'
 
 import { inferVoiceVersion } from '../../model/tts.js'
 import type { GptSovitsConfig, GptSovitsStatus, GptSovitsVoice } from '../../model/tts.js'
-import { resolveGptSovitsDevice, syncInferYaml } from './gptsovits-device.js'
+import { findVenvPython, resolveGptSovitsDevice, syncInferYaml } from './gptsovits-device.js'
 import { baseWeights, installable } from './gptsovits-models.js'
 import { stopTree } from './process-tree.js'
 
@@ -40,23 +40,6 @@ interface QueueItem<T> {
 }
 
 const exists = async (path: string): Promise<boolean> => access(path).then(() => true, () => false)
-
-const VENV_PYTHONS = [
-  ['.venv', 'bin', 'python'],
-  ['venv', 'bin', 'python'],
-  ['.venv', 'Scripts', 'python.exe'],
-  ['venv', 'Scripts', 'python.exe'],
-  ['runtime', 'python.exe'],
-  ['runtime', 'python'],
-] as const
-
-async function findVenvPython(installDir: string): Promise<string | null> {
-  for (const parts of VENV_PYTHONS) {
-    const candidate = join(installDir, ...parts)
-    if (await exists(candidate)) return candidate
-  }
-  return null
-}
 
 /** 从安装目录探测常见虚拟环境里的 Python 路径。 */
 export async function detectLaunchCommand(installDir: string, baseUrl: string): Promise<string | null> {

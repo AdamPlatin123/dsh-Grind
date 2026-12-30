@@ -39,14 +39,19 @@ function extractPythonFromCommand(command: string): string | null {
   return /python(\d+(\.\d+)*)?(\.exe)?$/i.test(first) ? first : null
 }
 
-async function resolvePythonBin(installDir: string, command: string): Promise<string | null> {
-  const fromCmd = extractPythonFromCommand(command)
-  if (fromCmd && (await exists(fromCmd))) return fromCmd
+/** 安装文件夹里常见的几处 Python。 */
+export async function findVenvPython(installDir: string): Promise<string | null> {
   for (const parts of VENV_PYTHONS) {
     const candidate = join(installDir, ...parts)
     if (await exists(candidate)) return candidate
   }
   return null
+}
+
+async function resolvePythonBin(installDir: string, command: string): Promise<string | null> {
+  const fromCmd = extractPythonFromCommand(command)
+  if (fromCmd && (await exists(fromCmd))) return fromCmd
+  return findVenvPython(installDir)
 }
 
 function probeTorchDevice(pythonBin: string, cwd: string): Promise<ResolvedGptSovitsDevice | null> {

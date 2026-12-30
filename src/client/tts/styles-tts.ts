@@ -17,7 +17,7 @@ export const TTS_STYLES = `
 .dt2-tray-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .dt2-tray-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 0; }
 .dt2-tray-meta > b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; }
-.dt2-tray-meta > small { color: var(--dt2-muted); font-size: 12px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt2-tray-meta > small { color: var(--dt2-muted); font-size: 12px; line-height: 1.45; }
 
 /* 极简底线 Tab（替代厚重灰底胶囊条） */
 .dt2-tabs { display: flex; align-items: center; gap: 20px; border-bottom: 0.5px solid var(--dt2-line); }
