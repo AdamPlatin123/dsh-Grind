@@ -1,10 +1,14 @@
 /** 白板讲课的界面文字，中英各一份。语言和插件其余部分共用一个开关（`../text.ts`）。 */
 import { circleEn, circleZh } from './circle-text.js'
+import { PASSING } from './cloud-voice.js'
+import type { CloudProblem } from './cloud-voice.js'
 import { jotEn, jotZh } from './jot-text.js'
 import { liveEn, liveZh } from './live-text.js'
 import { pauseEn, pauseZh } from './pause-text.js'
 import { retellEn, retellZh } from './retell-text.js'
 import { getLocale, useLocale } from '../text.js'
+
+export type VoiceProblem = CloudProblem
 
 const zh = {
   startTitle: '让导师在白板上讲一遍', startHint: '导师边讲边写写画画，听不懂随时举手打断。',
@@ -33,8 +37,15 @@ const zh = {
   sampleDone: '试听到这里', sampleFacts: '正式上课也是这样：听、举手、答题，都在这块白板上。', sampleHome: '换我说一个主题', sampleBack: '回去等导师备课',
   tune: '声音、语速和字体', size: '字号', sizes: { small: '小', medium: '中', large: '大' }, font: '字体', fontCmu: 'CMU Serif ＋ 宋体', fontSystem: '黑体（和界面一样）', fontOwn: '自己填一个…', fontOwnHint: '本机装着的字体名', flow: '连着讲', step: '一步一停', pace: '节奏', speed: '语速', sound: '怎么上课',
   speaker: '谁来讲', manageVoices: '管理声音', ownVoices: '电脑自带（免费）', autoVoice: '自动挑一个', goodVoice: '音质好', cloudVoices: 'DeepSeek 语音（用你的余额）', cloudLocked: 'DeepSeek 语音（要先填 API Key）', cloudNames: { stella: '海星 · 女声', tide: '暗潮 · 男声' }, gptsovitsVoices: 'GPT-SoVITS 自定义音色', gptsovitsHint: '使用本机或远程 GPT-SoVITS 合成。首次按需启动时加载模型可能需要 15–40 秒，之后会很快。', gptsovitsStarting: '正在启动 GPT-SoVITS 并加载模型，请稍候…', openaiHint: '使用你配置的 OpenAI 兼容语音服务合成。念过的会先存着，马上重听不再重复请求。', tryVoice: '试听一句', stopTrying: '停下', tryLine: '你好，我是你的导师。我们一边画，一边把它弄明白。',
-  ownHint: '在系统设置的「辅助功能」里能下载更自然的嗓音，下好就会出现在这里。', cloudHint: '从你的 DeepSeek 余额里扣，一节课大约几毛钱。念过的会先存着，马上重听不再花钱。', changeVoice: '换个声音', fixVoiceByDsh: '让 DSH 解决', gptsovitsStartingHint: '模型加载完成前暂时无法出声，完成后将自动继续。', synthesizing: '正在合成…', synthesizingTip: '正在合成语音…（点击暂停）',
-  cloudTrouble: { 'no-account': '还没有 DeepSeek 的 API Key，无法使用 DeepSeek 语音', 'no-balance': 'DeepSeek 语音服务余额不足', 'not-configured': '当前音色未配置完成（或参考音频不存在）', busy: '语音服务响应超时或繁忙', offline: '无法连接到语音服务', failed: '语音合成出错', lost: '声音断了，请检查语音服务后重试' },
+  ownHint: '在系统设置的「辅助功能」里能下载更自然的嗓音，下好就会出现在这里。', cloudHint: '从你的 DeepSeek 余额里扣，一节课大约几毛钱。念过的会先存着，马上重听不再花钱。', changeVoice: '换个声音', fixVoiceByDsh: '让 DSH 解决', gptsovitsStartingHint: '头一次要加载模型，好了就自动开讲。', synthesizing: '正在合成…', synthesizingTip: '正在合成语音…（点击暂停）',
+  /** 选的声音出了什么事。`who` 是哪家的声音，`mine` 说明是 DeepSeek。 */
+  voiceTrouble: (problem: VoiceProblem, who: string, mine: boolean): string => ({
+    'no-account': mine ? '还没有 DeepSeek 的 API Key' : `${who} 没认这个 API Key`,
+    'no-balance': mine ? 'DeepSeek 余额不够了' : `${who} 说余额不够了`,
+    'not-configured': `${who} 还没设置好，或者参考录音找不到了`,
+    busy: `${who} 等了很久没念出来`, offline: `刚才没连上 ${who}`, failed: `${who} 刚才出了点错`, lost: '声音断了',
+  })[problem],
+  voiceInstead: '先用电脑自带的声音。', voiceInsteadForNow: '先用电脑自带的声音，过一会儿自动再试。', voiceLost: '先看字幕，过一会儿自动再试。', deepseekVoice: 'DeepSeek 语音', otherVoice: '这个语音服务', skipStarting: '不等了，先用电脑自带的声音',
   photos: '真实图片', photosOn: '可以找', photosOff: '不要', photosHint: '导师会用几个英文词去维基百科找图，你写的话不会发出去。对以后讲的课生效。', photoSource: '出处', photoLost: '这张图没读出来', photoSearching: '正在找一张真实的照片…', photoFound: (count: number) => `找到 ${count} 张照片，挑合适的贴上白板`, photoNone: '没找到合适的照片，改用画的讲',
   share: '存成文件，发给别人', sharing: '正在做文件…', shareMade: '文件做好了。用电脑上的浏览器打开就能听，不用装 DSH。', shareFailed: '文件没做成，请再试一次。',
   shareHint: '文件里有导师讲的内容和图片。你的回答和提问不会放进去，但导师讲课时提到你的话会留着。',
@@ -73,8 +84,14 @@ const en: Copy = {
   sampleDone: 'That was the sample', sampleFacts: 'Real lessons work the same way: listen, raise your hand, and answer on this board.', sampleHome: 'Name my own topic', sampleBack: 'Back to my lesson',
   tune: 'Sound, speed and type', size: 'Text size', sizes: { small: 'S', medium: 'M', large: 'L' }, font: 'Font', fontCmu: 'CMU Serif', fontSystem: 'Same as the app', fontOwn: 'Another font…', fontOwnHint: 'Name of an installed font', flow: 'Continuous', step: 'Step by step', pace: 'Pace', speed: 'Speed', sound: 'How to take it in',
   speaker: 'Voice', manageVoices: 'Manage voices', ownVoices: 'On this computer (free)', autoVoice: 'Pick one for me', goodVoice: 'better quality', cloudVoices: 'DeepSeek speech (uses your balance)', cloudLocked: 'DeepSeek speech (needs an API key)', cloudNames: { stella: 'Stella · female', tide: 'Tide · male' }, gptsovitsVoices: 'GPT-SoVITS custom voices', gptsovitsHint: 'Synthesized by your local or remote GPT-SoVITS server. Cold-starting the model on first use may take 15–40 seconds.', gptsovitsStarting: 'Starting GPT-SoVITS and loading models…', openaiHint: 'Synthesized by your configured OpenAI-compatible TTS endpoint. Spoken lines are cached locally.', tryVoice: 'Play a sample', stopTrying: 'Stop', tryLine: 'Hi, I am your tutor. Let us draw it out and make sense of it.',
-  ownHint: 'You can download more natural voices under Accessibility in System Settings. They will show up here.', cloudHint: 'Charged to your DeepSeek balance, a few cents per lesson. Lines already spoken are kept for a while, so hearing them again is free.', changeVoice: 'Change the voice', fixVoiceByDsh: 'Fix with DSH', gptsovitsStartingHint: 'Audio cannot play until models finish loading. Playback will continue automatically.', synthesizing: 'Synthesizing…', synthesizingTip: 'Synthesizing speech… (click to pause)',
-  cloudTrouble: { 'no-account': 'DeepSeek API key is not configured', 'no-balance': 'Speech service balance is too low', 'not-configured': 'Selected custom voice is not configured (or reference audio is missing)', busy: 'Speech service timed out or is busy', offline: 'Could not reach the speech service', failed: 'Speech synthesis failed', lost: 'The voice stopped working' },
+  ownHint: 'You can download more natural voices under Accessibility in System Settings. They will show up here.', cloudHint: 'Charged to your DeepSeek balance, a few cents per lesson. Lines already spoken are kept for a while, so hearing them again is free.', changeVoice: 'Change the voice', fixVoiceByDsh: 'Fix with DSH', gptsovitsStartingHint: 'The model has to load the first time. The lesson starts by itself when it is ready.', synthesizing: 'Synthesizing…', synthesizingTip: 'Synthesizing speech… (click to pause)',
+  voiceTrouble: (problem, who, mine) => ({
+    'no-account': mine ? 'There is no DeepSeek API key yet' : `${who} did not accept this API key`,
+    'no-balance': mine ? 'Your DeepSeek balance is too low' : `${who} says the balance is too low`,
+    'not-configured': `${who} is not set up yet, or its reference recording is missing`,
+    busy: `${who} took too long`, offline: `Could not reach ${who}`, failed: `${who} ran into an error`, lost: 'The voice stopped working',
+  })[problem],
+  voiceInstead: 'Using a voice on your computer.', voiceInsteadForNow: 'Using a voice on your computer for now; it will try again by itself.', voiceLost: 'Follow the captions for now; it will try again shortly.', deepseekVoice: 'DeepSeek speech', otherVoice: 'This speech service', skipStarting: 'Use a voice on my computer instead',
   photos: 'Real pictures', photosOn: 'Allowed', photosOff: 'Off', photosHint: 'The tutor looks them up on Wikipedia with a few English words. Nothing you write is sent. Applies to parts not prepared yet.', photoSource: 'Source', photoLost: 'This picture could not be loaded', photoSearching: 'Looking for a real picture…', photoFound: (count) => `Found ${count === 1 ? '1 picture' : `${count} pictures`} to choose from`, photoNone: 'No suitable picture, drawing it instead',
   share: 'Save as a file to share', sharing: 'Making the file…', shareMade: 'The file is ready. It opens in a browser on any computer, without DSH.', shareFailed: 'The file could not be made. Please try again.',
   shareHint: 'The file has what the tutor taught and the pictures. Your answers and questions are left out, but anything the tutor said about you while teaching stays in.',
@@ -89,9 +106,14 @@ const en: Copy = {
 export { useLocale }
 export const getText = (): Copy => (getLocale() === 'zh' ? zh : en)
 export const useText = (): Copy => (useLocale() === 'zh' ? zh : en)
-export function formatCloudTrouble(copy: Copy, problem: keyof Copy['cloudTrouble'], detail?: string): string {
-  const base = copy.cloudTrouble[problem]
-  const clean = detail?.trim()
-  if (!clean || clean === problem) return base
-  return `${base}：${clean}`
+/** 把声音出的毛病说清楚：是哪家的，接下来怎么办。`who` 是学习者自己给服务起的名字。`alone`：只是试听，没有别的声音接着念。 */
+export function troubleText(copy: Copy, choice: string, problem: VoiceProblem, { who, detail, alone = false }: { readonly who?: string | undefined; readonly detail?: string | undefined; readonly alone?: boolean } = {}): string {
+  const mine = choice.startsWith('deepseek:')
+  const name = mine ? copy.deepseekVoice : choice.startsWith('gptsovits:') ? 'GPT-SoVITS' : who ?? copy.otherVoice
+  const what = copy.voiceTrouble(problem, name, mine)
+  const why = detail?.trim()
+  const said = why && why !== problem ? `${what}：${why}` : what
+  if (alone) return said
+  const next = problem === 'lost' ? copy.voiceLost : PASSING.some((one) => one === problem) ? copy.voiceInsteadForNow : copy.voiceInstead
+  return `${said}${said.endsWith('。') || said.endsWith('.') ? '' : copy === zh ? '，' : '. '}${next}`
 }

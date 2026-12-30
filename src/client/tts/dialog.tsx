@@ -7,25 +7,23 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { inferVoiceVersion, parseVoiceChoice } from '../../model/tts-types.js'
 import { setBoardPrefs, useBoardPrefs } from '../lecture/prefs.js'
-import { formatCloudTrouble, useText as useLectureText } from '../lecture/text.js'
-import { chosenVoice, listVoices } from '../lecture/voice.js'
+import { useText as useLectureText } from '../lecture/text.js'
+import { listVoices } from '../lecture/voice.js'
 import { openPlainSession } from '../study/state.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { SelectMenu } from '../ui/select-menu.js'
 import type { SelectGroup } from '../ui/select-menu.js'
-import { TtsApiError, triggerGptSovitsSession } from './api.js'
+import { triggerGptSovitsSession } from './api.js'
 import { CommunityTab } from './community-tab.js'
 import { GptSovitsTab } from './gptsovits-tab.js'
-import type { SamplePlayerHandle } from './gptsovits-tab.js'
 import { OpenAiTab } from './openai-tab.js'
+import { useSamplePlayer } from './sample.js'
 import {
   cancelVoiceBlocking,
   closeVoiceSettings,
-  ensureGptSovitsReady,
   openVoiceSettings,
   refreshTtsState,
-  setVoiceBlocking,
   setVoiceSettingsTab,
   useTtsState,
 } from './store.js'
@@ -35,68 +33,7 @@ import { VersionSpeedGuide } from './version-guide.js'
 
 const TABS: readonly TtsTab[] = ['gptsovits', 'community', 'openai']
 
-function useSamplePlayer(): SamplePlayerHandle & {
-  readonly status: string | null
-  readonly error: string | null
-  readonly errorVoice: string | null
-  readonly stop: () => void
-} {
-  const locale = useLocale()
-  const lectureCopy = useLectureText()
-  const [playingId, setPlayingId] = useState<string | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [errorVoice, setErrorVoice] = useState<string | null>(null)
-  const stopRef = useRef<() => void>(() => {})
-
-  const stop = (): void => {
-    stopRef.current()
-    stopRef.current = () => {}
-    setPlayingId(null)
-    setStatus(null)
-  }
-
-  useEffect(() => () => { stopRef.current() }, [])
-
-  const play = (choice: string): void => {
-    if (playingId === choice) { stop(); return }
-    stop()
-    setError(null)
-    setErrorVoice(null)
-    setPlayingId(choice)
-    void (async () => {
-      try {
-        const ready = await ensureGptSovitsReady(choice, lectureCopy.gptsovitsStarting)
-        if (!ready) { setPlayingId(null); return }
-      } catch (err) {
-        setPlayingId(null)
-        const problem = err instanceof TtsApiError && (['not-configured', 'busy', 'offline'] as const).includes(err.code as never) ? (err.code as 'not-configured' | 'busy' | 'offline') : 'failed'
-        setError(formatCloudTrouble(lectureCopy, problem, err instanceof Error ? err.message : undefined))
-        setErrorVoice(choice)
-        return
-      }
-      const speaker = await chosenVoice(
-        locale,
-        choice,
-        (problem, detail) => { setError(formatCloudTrouble(lectureCopy, problem, detail)); setErrorVoice(choice) },
-        (s) => { setStatus(s === 'starting' ? lectureCopy.gptsovitsStarting : null); setVoiceBlocking(s === 'starting' ? lectureCopy.gptsovitsStarting : null) },
-        choice.startsWith('gptsovits:'),
-      )
-      if (!speaker) { setPlayingId(null); setError(lectureCopy.noVoice); setErrorVoice(choice); return }
-      stopRef.current = speaker.speak(lectureCopy.tryLine, {
-        rate: 1,
-        onStart: () => { setStatus(null); setVoiceBlocking(null) },
-        onProgress: () => {},
-        onEnd: () => { setPlayingId(null); setStatus(null) },
-        onFail: () => { setPlayingId(null); setStatus(null); setVoiceBlocking(null); setError((prev) => prev ?? lectureCopy.noVoice); setErrorVoice(choice) },
-      })
-    })()
-  }
-
-  return { playingId, status, error, errorVoice, play, stop }
-}
-
-/** 一键新建普通 DSH 会话并把当前语音报错与日志交给 DSH 排查修复。 */
+/** 新开一个普通的 DSH 对话，把 GPT-SoVITS 的报错和日志交给它修。别家的服务它修不了，不用这个。 */
 export async function launchVoiceFixSession(locale: 'zh' | 'en', errorText: string, voiceChoice: string): Promise<boolean> {
   const sessionId = await openPlainSession()
   if (!sessionId) return false
@@ -177,9 +114,9 @@ export function VoiceBlockingOverlay(): ReactNode {
           </b>
           <small>{lectureCopy.gptsovitsStartingHint}</small>
         </div>
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-tts-blocking-close" data-dt2-tts="blocking-close" aria-label={copy.close} title={copy.close} onClick={cancelVoiceBlocking}>
-          <Icon name="close" size={14} />
-        </button>
+        {tts.blockingSkip
+          ? <button type="button" className="dt2-btn" data-dt2-tts="blocking-skip" onClick={cancelVoiceBlocking}>{tts.blockingSkip}</button>
+          : <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-tts-blocking-close" data-dt2-tts="blocking-close" aria-label={copy.close} title={copy.close} onClick={cancelVoiceBlocking}><Icon name="close" size={14} /></button>}
       </div>
     </dialog>
   )
@@ -194,7 +131,7 @@ export function VoiceSettingsDialog(): ReactNode {
   const [ownVoices, setOwnVoices] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
   const box = useRef<HTMLDialogElement | null>(null)
   const hostId = useRef<symbol>(Symbol('voice-dialog')).current
-  const player = useSamplePlayer()
+  const player = useSamplePlayer(locale)
 
   useEffect(() => () => { if (activeDialogHost === hostId) activeDialogHost = null }, [hostId])
 
@@ -260,7 +197,7 @@ export function VoiceSettingsDialog(): ReactNode {
   const activeGsVer = activeGsVoice ? inferVoiceVersion(activeGsVoice, tts.gptsovits?.version) : undefined
   const sourceTag = parsed.provider === 'deepseek' ? 'DeepSeek' : parsed.provider === 'gptsovits' ? (activeGsVer ? `GPT-SoVITS · ${activeGsVer}` : 'GPT-SoVITS') : parsed.provider === 'openai' ? 'OpenAI' : lectureCopy.ownVoices
   const hint = parsed.provider === 'deepseek'
-    ? (tts.loaded && !tts.deepseekReady ? lectureCopy.cloudTrouble['no-account'] : lectureCopy.cloudHint)
+    ? (tts.loaded && !tts.deepseekReady ? `${lectureCopy.voiceTrouble('no-account', lectureCopy.deepseekVoice, true)}${locale === 'zh' ? '。' : '.'}` : lectureCopy.cloudHint)
     : parsed.provider === 'gptsovits'
       ? lectureCopy.gptsovitsHint
       : parsed.provider === 'openai'
@@ -324,18 +261,18 @@ export function VoiceSettingsDialog(): ReactNode {
           {player.error && (
             <div className="dt2-tts-err dt2-tts-err-row" role="alert">
               <span>{player.error}</span>
-              <button
+              {player.failed?.choice.startsWith('gptsovits:') && <button
                 type="button"
                 className="dt2-btn dt2-btn-accent"
                 data-dt2-tts="fix-voice-dsh"
                 onClick={() => {
-                  void launchVoiceFixSession(locale, player.error!, player.errorVoice ?? voice).then((ok) => {
+                  void launchVoiceFixSession(locale, player.error!, player.failed!.choice).then((ok) => {
                     if (ok) { player.stop(); closeVoiceSettings() }
                   })
                 }}
               >
                 <Icon name="spark" size={14} />{lectureCopy.fixVoiceByDsh}
-              </button>
+              </button>}
             </div>
           )}
 

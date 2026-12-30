@@ -12,7 +12,9 @@ import { deskOf } from '../desk.js'
 import { foldBoard } from '../fold.js'
 import { LecturePlayer } from '../player.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
-import { formatCloudTrouble, useLocale, useText } from '../text.js'
+import { troubleText, useLocale, useText } from '../text.js'
+import type { VoiceProblem } from '../text.js'
+import { PASSING } from '../cloud-voice.js'
 import { chosenVoice, silentVoice, wakeVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
@@ -33,9 +35,9 @@ import { useRetell } from './retell-state.js'
 import { ListenPick } from './listen.js'
 import type { Listening } from './listen.js'
 import { VoicePick } from './voices.js'
-import { TtsApiError } from '../../tts/api.js'
 import { launchVoiceFixSession, VoiceSettingsDialog } from '../../tts/dialog.js'
-import { ensureGptSovitsReady, openVoiceSettings, setVoiceBlocking } from '../../tts/store.js'
+import { problemOf } from '../../tts/sample.js'
+import { endpointName, ensureGptSovitsReady, openVoiceSettings, setVoiceBlocking } from '../../tts/store.js'
 import { Preparing } from './waiting.js'
 import { Hero, Opening } from '../../ui/hero.js'
 
@@ -111,20 +113,29 @@ export interface StageProps {
   readonly past?: boolean
 }
 
+/** GPT-SoVITS 起不来，隔这么久才再叫它，免得每点一次播放都等一回。 */
+const GPTSOVITS_REST_MS = 120_000
+
 export function Stage({ api, signal, prefill, onStarted, onReview, onHome, starting = false, startFailed = false, onChat, onSample, end, check, onFinished, look = null, ask = null, askPoint = null, onAsked, sample, shareKey, tune, quick, learn, points, puzzle, shared = false, past = false }: StageProps): ReactNode {
   const still = shared || past
   const copy = useText()
   const locale = useLocale()
   const [reply, setReply] = useState<StateReply | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [voiceFailed, setVoiceFailed] = useState(false)
+  /** 选的声音出了毛病，课照样往下讲，这里只是说一声。`fix`：GPT-SoVITS 装在自己电脑上，可以请 DSH 来修。 */
+  const [trouble, setTrouble] = useState<{ readonly text: string; readonly problem: VoiceProblem; readonly fix?: string | undefined } | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  // 只有电脑没语音时的知会 6 秒后收起；语音服务出错的报错一直留着，方便点「让 DSH 解决」
+  // 用不了语音、语音断了一下，只是知会一声，看到就够了；别的提示要学习者处理，一直留着。能请 DSH 修的，多留一会儿好点按钮
   useEffect(() => {
     if (notice !== copy.noVoice) return undefined
     const timer = setTimeout(() => setNotice(null), 6000)
     return () => clearTimeout(timer)
   }, [notice, copy])
+  useEffect(() => {
+    if (!trouble || !PASSING.some((one) => one === trouble.problem)) return undefined
+    const timer = setTimeout(() => setTrouble(null), trouble.fix === undefined ? 6000 : 20_000)
+    return () => clearTimeout(timer)
+  }, [trouble])
   const [picking, setPicking] = useState(false)
   const [question, setQuestion] = useState<QuestionState>('typing')
   /** 手里拿着笔，和刚圈住的那一处。`missed`：刚才那一笔什么都没圈到。 */
@@ -135,7 +146,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [quoted, setQuoted] = useState<string | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const jots = useJots(api.jots, !still)
-  const voice = useRef<{ locale: Locale; choice: string; voice: Voice | undefined } | null>(null)
+  const voice = useRef<{ locale: Locale; choice: string; voice: Voice | undefined; standIn?: boolean } | null>(null)
+  const restUntil = useRef(0)
   const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
   const sound = aloud && !reading
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
@@ -236,59 +248,61 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     return () => clearTimeout(timer)
   }, [question, running])
 
-  const bindVoice = useCallback(async (on: boolean, warmGs = false): Promise<boolean> => {
-    if (!on || !lecture) { player.setVoice(silentVoice); return true }
-    const want = lecture.lecture.locale
-    if (voice.current?.locale !== want || voice.current?.choice !== choice || !voice.current.voice) {
-      voice.current = {
-        locale: want,
-        choice,
-        voice: await chosenVoice(
-          want,
-          choice,
-          (problem, detail) => { setVoiceBlocking(null); setVoiceFailed(true); setNotice(formatCloudTrouble(copy, problem, detail)) },
-          (status) => setVoiceBlocking(status === 'starting' ? copy.gptsovitsStarting : null),
-          warmGs && choice.startsWith('gptsovits:'),
-        ),
-      }
-      if (!voice.current.voice) { setVoiceFailed(false); setNotice(copy.noVoice) }
-    } else if (warmGs) {
-      voice.current.voice.markWarmed?.()
-    }
-    player.setVoice(voice.current.voice ?? silentVoice)
-    return true
-  }, [choice, copy, lecture, player])
-
-  const applyVoice = async (on: boolean): Promise<boolean> => {
-    if (!on || !lecture) { player.setVoice(silentVoice); return true }
-    if (choice.startsWith('gptsovits:')) {
-      try { if (!(await ensureGptSovitsReady(choice, copy.gptsovitsStarting))) return false } catch (err) {
-        const problem = err instanceof TtsApiError && (['not-configured', 'busy', 'offline'] as const).includes(err.code as never) ? (err.code as 'not-configured' | 'busy' | 'offline') : 'failed'
-        setVoiceFailed(true); setNotice(formatCloudTrouble(copy, problem, err instanceof Error ? err.message : undefined))
-        return false
-      }
-    }
-    return bindVoice(true, true)
+  const complain = (problem: VoiceProblem, detail?: string): void => {
+    setTrouble({ problem, text: troubleText(copy, choice, problem, { who: endpointName(choice) }), fix: choice.startsWith('gptsovits:') && problem !== 'lost' ? detail ?? problem : undefined })
   }
-  // 课程载入或切换音色/开关声音时立即把声音挂到播放器上（不提前冷启动），避免上一步/下一步/猜图/快捷键静默用 silentVoice
-  useEffect(() => {
+  /** 把选的声音交给播放器。已经交过的就不重挑。 */
+  const bindVoice = async (warmed = false): Promise<void> => {
     if (!lecture) return
-    if (!sound) { player.setVoice(silentVoice); return }
-    void bindVoice(true, false)
-  }, [lecture?.lecture.locale, sound, choice, bindVoice, player])
-  const lastChoice = useRef(choice)
+    const want = lecture.lecture.locale
+    if (voice.current?.locale !== want || voice.current.choice !== choice) {
+      const found = await chosenVoice(want, choice, complain, {
+        warmed,
+        onStatus: (now) => {
+          if (now === 'ready') { setVoiceBlocking(null); setTrouble(null) }
+          else setVoiceBlocking(copy.gptsovitsStarting, () => { void standIn() }, copy.skipStarting)
+        },
+      })
+      voice.current = { locale: want, choice, voice: found }
+      if (!found) setNotice(copy.noVoice)
+    } else if (warmed) voice.current.voice?.markWarmed?.()
+    player.setVoice(voice.current.voice ?? silentVoice)
+  }
+  /** GPT-SoVITS 没起来，或者不想等它：这一会儿先用电脑自带的声音讲。 */
+  const standIn = async (): Promise<void> => {
+    if (!lecture) return
+    const want = lecture.lecture.locale
+    restUntil.current = Date.now() + GPTSOVITS_REST_MS
+    voice.current = { locale: want, choice, voice: await chosenVoice(want, '', complain), standIn: true }
+    if (!voice.current.voice) setNotice(copy.noVoice)
+    player.setVoice(voice.current.voice ?? silentVoice)
+  }
+  const applyVoice = async (on: boolean): Promise<void> => {
+    if (!on || !lecture) { player.setVoice(silentVoice); return }
+    if (!choice.startsWith('gptsovits:') || Date.now() < restUntil.current) return bindVoice()
+    try {
+      if (!(await ensureGptSovitsReady(choice, copy.gptsovitsStarting, copy.skipStarting))) return standIn()
+    } catch (error) {
+      complain(problemOf(error), error instanceof Error ? error.message : undefined)
+      return standIn()
+    }
+    if (voice.current?.standIn) voice.current = null
+    return bindVoice(true)
+  }
+  // 课一打开、换了声音，就把声音备好：直接举手问、答题、点下一步，都是老师自己开讲的，不经过播放按钮，不然是哑的
   useEffect(() => {
-    if (lastChoice.current === choice) return
-    lastChoice.current = choice
+    restUntil.current = 0
     voice.current = null
-    setVoiceFailed(false)
-    setNotice(null)
-  }, [choice])
+    setTrouble(null)
+    if (!lecture) return
+    if (sound) void bindVoice()
+    else player.setVoice(silentVoice)
+  }, [lecture?.lecture.locale, sound, choice, player])
   /** 不在讲课的时候念一句：导师听完说的话，和它当时是怎么讲的。 */
   const speak = (text: string, onEnd: () => void): (() => void) => {
     let stop = (): void => undefined
     let over = false
-    const say = (by: Voice): void => { stop = by.speak(text, { rate: view.rate, onStart: () => undefined, onProgress: () => undefined, onEnd, onFail: () => { if (!over && !by.strict) say(silentVoice) } }) }
+    const say = (by: Voice): void => { stop = by.speak(text, { rate: view.rate, onStart: () => undefined, onProgress: () => undefined, onEnd, onFail: () => { if (!over) say(silentVoice) } }) }
     void applyVoice(sound).then(() => { if (!over) say(sound ? voice.current?.voice ?? silentVoice : silentVoice) })
     return () => { over = true; stop() }
   }
@@ -300,8 +314,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
   const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, wanted])
-  const play = (): void => { if (voiceFailed) { setVoiceFailed(false); setNotice(null) } void applyVoice(sound).then((ok) => { if (ok) player.play() }) }
-  const replay = (): void => { if (voiceFailed) { setVoiceFailed(false); setNotice(null) } void applyVoice(sound).then((ok) => { if (ok) player.restart() }) }
+  const play = (): void => { void applyVoice(sound).then(() => player.play()) }
+  const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
   const autoplay = sample !== undefined && view.phase === 'ready'
   useEffect(() => { if (autoplay) play() }, [autoplay])
@@ -344,21 +358,21 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const listen = reading ? 'read' : sound ? 'sound' : 'mute'
   const listenBy = (way: Listening): void => {
     // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
-    if (way === 'sound') voice.current = null
+    if (way === 'sound') { voice.current = null; restUntil.current = 0 }
     setBoardPrefs(way === 'read' ? { read: true } : { read: false, sound: way === 'sound' })
     setNotice(null)
     void applyVoice(way === 'sound')
   }
-  const noticeNode: ReactNode = notice ? (
+  const noticeNode: ReactNode = notice ?? (trouble && (
     <>
-      <span>{notice}</span>
-      {voiceFailed && !shared && (
-        <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-wb-act="fix-voice" onClick={() => { void launchVoiceFixSession(locale, notice, choice).then((ok) => { if (!ok) openVoiceSettings(choice.startsWith('openai:') ? 'openai' : 'gptsovits') }) }}>
+      <span>{trouble.text}</span>
+      {trouble.fix !== undefined && !shared && (
+        <button type="button" className="dt2-btn" data-dt2-wb-act="fix-voice" onClick={() => { void launchVoiceFixSession(locale, trouble.fix!, choice).then((ok) => { if (!ok) openVoiceSettings('gptsovits') }) }}>
           <Icon name="spark" size={14} />{copy.fixVoiceByDsh}
         </button>
       )}
     </>
-  ) : null
+  ))
   if (view.active < 0) {
     if (sample) return <div className="dt2-wb-stage" />
     return (
@@ -376,7 +390,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then((ok) => { if (ok) player.replayFrom(id) }) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
+      <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
         jots={shared || talking?.covered ? undefined : jots}

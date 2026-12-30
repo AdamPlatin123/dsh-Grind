@@ -21,6 +21,8 @@ export function steady(voice: Voice, onLost: () => void): Voice {
   let restUntil = 0
   return {
     silent: voice.silent,
+    ...(voice.prefetchCount ? { prefetchCount: voice.prefetchCount } : {}),
+    ...(voice.markWarmed ? { markWarmed: () => voice.markWarmed!() } : {}),
     prepare: (texts) => { if (Date.now() >= restUntil) voice.prepare?.(texts) },
     speak(text, options) {
       const { rate, from: first = 0 } = options

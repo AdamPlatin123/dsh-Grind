@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import { parseVoiceChoice } from '../../model/tts-types.js'
 import type { GptSovitsView, OpenAiTtsEndpointView } from '../../model/tts-types.js'
 import { checkGptSovitsReady, fetchTtsState, prepareGptSovits } from './api.js'
 import type { RawVoiceState } from './api.js'
@@ -26,6 +27,8 @@ export interface TtsClientState {
   readonly tab: TtsTab
   readonly communityConsented: boolean
   readonly blockingMessage: string | null
+  /** 不想等的时候点什么。没有就只给一个关闭按钮。 */
+  readonly blockingSkip: string | null
 }
 
 const makeInitial = (): TtsClientState => ({
@@ -37,6 +40,7 @@ const makeInitial = (): TtsClientState => ({
   tab: 'gptsovits',
   communityConsented: readConsent(),
   blockingMessage: null,
+  blockingSkip: null,
 })
 
 let state: TtsClientState = makeInitial()
@@ -88,26 +92,32 @@ export function setVoiceSettingsTab(tab: TtsTab): void {
 
 let blockingCancel: (() => void) | null = null
 
-export function setVoiceBlocking(message: string | null, onCancel?: () => void): void {
+export function setVoiceBlocking(message: string | null, onCancel?: () => void, skip?: string): void {
   blockingCancel = message ? (onCancel ?? null) : null
-  if (state.blockingMessage === message) return
-  emit({ blockingMessage: message })
+  const blockingSkip = message ? skip ?? null : null
+  if (state.blockingMessage === message && state.blockingSkip === blockingSkip) return
+  emit({ blockingMessage: message, blockingSkip })
 }
 
 export function cancelVoiceBlocking(): void {
   const fn = blockingCancel
-  blockingCancel = null
-  if (state.blockingMessage !== null) emit({ blockingMessage: null })
+  setVoiceBlocking(null)
   fn?.()
 }
 
-/** 播放或试听 GPT-SoVITS 音色前确保服务与模型权重已就绪；冷启动或切换权重期间全屏阻塞交互（支持手动关闭取消等待）。 */
-export async function ensureGptSovitsReady(choice: string, blockingMessage: string): Promise<boolean> {
+/** 学习者给 OpenAI 兼容服务起的名字。 */
+export function endpointName(choice: string): string | undefined {
+  const parsed = parseVoiceChoice(choice)
+  return parsed.provider === 'openai' ? state.openai.find((one) => one.id === parsed.endpointId)?.name : undefined
+}
+
+/** 用 GPT-SoVITS 的声音前，先把服务叫起来、模型加载好。不想等的可以点掉，那就回 `false`。 */
+export async function ensureGptSovitsReady(choice: string, blockingMessage: string, skip?: string): Promise<boolean> {
   if (!choice.startsWith('gptsovits:')) return true
   const voiceId = choice.slice(10)
   if (await checkGptSovitsReady(voiceId)) return true
   const controller = new AbortController()
-  setVoiceBlocking(blockingMessage, () => controller.abort())
+  setVoiceBlocking(blockingMessage, () => controller.abort(), skip)
   try {
     applyRawTtsState(await prepareGptSovits(voiceId, controller.signal))
     return true

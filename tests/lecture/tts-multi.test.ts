@@ -438,6 +438,23 @@ describe('前端 GPT-SoVITS 阻塞冷启动与预取策略', () => {
     expect(requests.map((r) => [r.text, r.priority])).toEqual([['第一句', 'play'], ['下一句', 'prefetch'], ['下下句', 'prefetch']])
   })
 
+  it('GPT-SoVITS 起不来：换电脑自带的声音接着讲，后面几句不再干等；花钱的服务只提前备两句', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => { asked.push((JSON.parse(String(init.body)) as { text: string }).text); return new Promise(() => {}) })
+    const said: string[] = []
+    const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => {} } }
+    const trouble = vi.fn()
+    const voice = remoteVoice('gptsovits:gs-1', { locale: 'zh', backup, onTrouble: trouble })
+    const options = { rate: 1, onStart: () => {}, onProgress: () => {}, onEnd: () => {}, onFail: () => {} }
+    voice.speak('一', options)
+    vi.advanceTimersByTime(95_001)
+    voice.speak('二', options)
+    expect([said, asked, trouble.mock.calls.map(([problem]) => problem)]).toEqual([['一', '二'], ['一'], ['busy']])
+    remoteVoice('openai:a:b', { locale: 'zh', backup, onTrouble: trouble }).prepare!(['甲', '乙', '丙'])
+    expect(asked).toEqual(['一', '甲', '乙'])
+  })
+
   it('当前句正在合成时暂不抢发预取，且跳段时新预取列表直接替换旧队列', async () => {
     vi.useFakeTimers()
     const requests: Array<{ text: string; priority?: string }> = []

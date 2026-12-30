@@ -1,6 +1,6 @@
 /**
  * 朗读。默认只用电脑自带的语音（`localService`）：有些浏览器语音会把文字发到外面合成，这里一律不用。
- * 学习者自己选了 DeepSeek 的声音时，才交给 `cloud-voice.ts`。
+ * 学习者自己选了 DeepSeek、GPT-SoVITS 或别的语音服务时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
 import { asRead } from '../../model/lecture/readings.js'
@@ -23,15 +23,13 @@ export interface SpeakOptions {
 }
 export interface Voice {
   readonly silent: boolean
-  /** `true` 表示严格使用该声音：失败时直接暂停报错，绝不回退到系统语音或无声字幕。 */
-  readonly strict?: boolean | undefined
-  /** 建议提前预取的后续句数（默认 2 句，远程/本地大模型可预取 4–5 句实现平滑衔接）。 */
+  /** 提前备几句，不说就是两句。 */
   readonly prefetchCount?: number | undefined
   /** 开始读一句，返回停止函数。停止之后不再回调。 */
   speak(text: string, options: SpeakOptions): () => void
   /** 马上要读的几句，先备着。 */
   prepare?(texts: readonly string[]): void
-  /** 外部预热完成后标记为热态，避免正常合成时误弹冷启动遮罩。 */
+  /** 模型已经加载好了，不用再按头一次开口那样等。 */
   markWarmed?(): void
 }
 
@@ -85,31 +83,27 @@ export async function listVoices(locale: Locale): Promise<{ name: string; good: 
   return [...new Map(names.map((voice) => [voice.name, voice])).values()].sort((a, b) => Number(b.good) - Number(a.good))
 }
 
-/** 学习者选的声音。远程/自定义声音严格使用且失败直接报错不回退；系统声音选不到时自动挑一个。 */
-export async function chosenVoice(
-  locale: Locale,
-  choice: string,
-  onTrouble: (problem: CloudProblem, detail?: string) => void,
-  onStatus?: (status: RemoteStatus) => void,
-  warmed?: boolean,
-): Promise<Voice | undefined> {
+export interface ChosenVoiceOptions {
+  readonly onStatus?: ((status: RemoteStatus) => void) | undefined
+  readonly warmed?: boolean | undefined
+  /** 只要它自己念，念不成就报没念成。试听用这个：换个人来念，就听不出选的声音好不好了。 */
+  readonly alone?: boolean | undefined
+}
+
+/** 学习者选的声音。选的是另一种语言的、或者已经不在了，就自动挑一个。 */
+export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem, detail?: string) => void, { onStatus, warmed, alone = false }: ChosenVoiceOptions = {}): Promise<Voice | undefined> {
   const parsed = parseVoiceChoice(choice)
-  let voice: Voice | undefined
-  if (parsed.provider === 'deepseek') {
-    voice = cloudVoice(parsed.voice, undefined, onTrouble)
-  } else if (parsed.provider === 'gptsovits' || parsed.provider === 'openai') {
-    voice = remoteVoice(choice, { locale, onTrouble, onStatus, warmed })
-  } else {
-    const own = await systemVoice(locale, parsed.name)
-    voice = own && steady(own, () => { onTrouble('lost') })
-  }
+  const own = alone && parsed.provider !== 'system' ? undefined : await systemVoice(locale, parsed.provider === 'system' ? parsed.name : undefined)
+  const found = parsed.provider === 'system' ? own
+    : parsed.provider === 'deepseek' ? cloudVoice(parsed.voice, own, onTrouble)
+    : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed })
+  const voice = found && (alone && parsed.provider !== 'system' ? found : steady(found, () => { onTrouble('lost') }))
   return voice && locale === 'zh' ? wellRead(voice) : voice
 }
 
 /** 多音字先换好再念，哪种声音都一样。长短不变，从第几个字接着读、读到哪了都不受影响。 */
 const wellRead = (voice: Voice): Voice => ({
   silent: voice.silent,
-  ...(voice.strict ? { strict: true } : {}),
   ...(voice.prefetchCount ? { prefetchCount: voice.prefetchCount } : {}),
   speak: (text, options) => voice.speak(asRead(text), options),
   ...(voice.prepare ? { prepare: (texts) => voice.prepare!(texts.map(asRead)) } : {}),

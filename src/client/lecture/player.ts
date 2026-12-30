@@ -332,7 +332,6 @@ export class LecturePlayer {
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
-        if (this.#voice.strict) { this.#hush(); this.#phase = 'paused'; this.#emit(); return }
         this.#voice = silentVoice; this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
       },
     })

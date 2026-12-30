@@ -1,19 +1,19 @@
 /** 白板内选声控件：使用统一的自定义 SelectMenu（零原生 select），按来源分组快速切换、试听，或打开完整语音设置。 */
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import type { Locale } from '../../../model/lecture/types.js'
 import { CLOUD_VOICES } from '../../../model/lecture/timing.js'
 import { inferVoiceVersion } from '../../../model/tts-types.js'
-import { TtsApiError } from '../../tts/api.js'
 import { launchVoiceFixSession } from '../../tts/dialog.js'
-import { ensureGptSovitsReady, openVoiceSettings, refreshTtsState, setVoiceBlocking, useTtsState } from '../../tts/store.js'
+import { useSamplePlayer } from '../../tts/sample.js'
+import { openVoiceSettings, refreshTtsState, useTtsState } from '../../tts/store.js'
 import { Icon } from '../../ui/icons.js'
 import { SelectMenu } from '../../ui/select-menu.js'
 import type { SelectGroup } from '../../ui/select-menu.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
-import { formatCloudTrouble, useText } from '../text.js'
-import { chosenVoice, listVoices } from '../voice.js'
+import { useText } from '../text.js'
+import { listVoices } from '../voice.js'
 
 /** `ownOnly`：只列电脑自带的，存成文件的课用。 */
 export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale; readonly ownOnly?: boolean }): ReactNode {
@@ -21,16 +21,14 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
   const { voice } = useBoardPrefs()
   const tts = useTtsState()
   const [own, setOwn] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
-  const [trying, setTrying] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
-  const [trouble, setTrouble] = useState<string | null>(null)
-  const stop = useRef<() => void>(() => {})
+  const sample = useSamplePlayer(locale)
+  const trying = sample.playingId !== null
 
   useEffect(() => {
     let live = true
     void listVoices(locale).then((list) => { if (live) setOwn(list) })
     if (!ownOnly) void refreshTtsState()
-    return () => { live = false; stop.current() }
+    return () => { live = false }
   }, [locale, ownOnly])
 
   const ready = tts.loaded ? tts.deepseekReady : null
@@ -71,40 +69,8 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
     return out
   }, [copy, gsVoices, openAiGroups, own, ownOnly, ready])
 
-  const quiet = (): void => { stop.current(); stop.current = () => {}; setTrying(false); setStatus(null) }
-  const hear = async (): Promise<void> => {
-    if (trying) return quiet()
-    setTrouble(null)
-    setStatus(null)
-    setTrying(true)
-    try {
-      const ready = await ensureGptSovitsReady(voice, copy.gptsovitsStarting)
-      if (!ready) { setTrying(false); return }
-    } catch (err) {
-      setTrying(false)
-      const problem = err instanceof TtsApiError && (['not-configured', 'busy', 'offline'] as const).includes(err.code as never) ? (err.code as 'not-configured' | 'busy' | 'offline') : 'failed'
-      setTrouble(formatCloudTrouble(copy, problem, err instanceof Error ? err.message : undefined))
-      return
-    }
-    const speaker = await chosenVoice(
-      locale,
-      voice,
-      (problem, detail) => setTrouble(formatCloudTrouble(copy, problem, detail)),
-      (s) => { setStatus(s === 'starting' ? copy.gptsovitsStarting : null); setVoiceBlocking(s === 'starting' ? copy.gptsovitsStarting : null) },
-      voice.startsWith('gptsovits:'),
-    )
-    if (!speaker) { setTrying(false); setTrouble(copy.noVoice); return }
-    stop.current = speaker.speak(copy.tryLine, {
-      rate: 1,
-      onStart: () => { setStatus(null); setVoiceBlocking(null) },
-      onProgress: () => {},
-      onEnd: () => { setTrying(false); setStatus(null) },
-      onFail: () => { setTrying(false); setStatus(null); setVoiceBlocking(null); setTrouble((prev) => prev ?? copy.noVoice) },
-    })
-  }
-
   const hint = ready === false && cloud
-    ? copy.cloudTrouble['no-account']
+    ? copy.voiceTrouble('no-account', copy.deepseekVoice, true)
     : isGs
       ? copy.gptsovitsHint
       : isOpenAi
@@ -122,34 +88,32 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
           value={voice}
           groups={groups}
           ariaLabel={copy.speaker}
-          onChange={(value) => { quiet(); setTrouble(null); setBoardPrefs({ voice: value }) }}
+          onChange={(value) => { sample.clear(); setBoardPrefs({ voice: value }) }}
         />
-        <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="try-voice" aria-pressed={trying} aria-label={trying ? copy.stopTrying : copy.tryVoice} title={trying ? copy.stopTrying : copy.tryVoice} onClick={() => { void hear() }}><Icon name={trying ? 'pause' : 'play'} size={16} /></button>
+        <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="try-voice" aria-pressed={trying} aria-label={trying ? copy.stopTrying : copy.tryVoice} title={trying ? copy.stopTrying : copy.tryVoice} onClick={() => { if (trying) sample.stop(); else sample.play(voice) }}><Icon name={trying ? 'pause' : 'play'} size={16} /></button>
         {!ownOnly && (
-          <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="manage-voices" aria-label={copy.manageVoices} title={copy.manageVoices} onClick={() => { quiet(); openVoiceSettings(isOpenAi ? 'openai' : isGs ? 'gptsovits' : undefined) }}>
+          <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="manage-voices" aria-label={copy.manageVoices} title={copy.manageVoices} onClick={() => { sample.stop(); openVoiceSettings(isOpenAi ? 'openai' : isGs ? 'gptsovits' : undefined) }}>
             <Icon name="tune" size={16} />
           </button>
         )}
       </div>
-      {trouble ? (
+      {sample.error ? (
         <div className="dt2-tts-err dt2-tts-err-row" role="alert">
-          <span>{trouble}</span>
-          {!ownOnly && (
+          <span>{sample.error}</span>
+          {!ownOnly && isGs && (
             <button
               type="button"
               className="dt2-btn dt2-btn-accent"
               data-dt2-wb-act="fix-voice"
               onClick={() => {
-                void launchVoiceFixSession(locale, trouble, voice).then((ok) => {
-                  if (!ok) openVoiceSettings(isOpenAi ? 'openai' : 'gptsovits')
-                })
+                void launchVoiceFixSession(locale, sample.error!, voice).then((ok) => { if (!ok) openVoiceSettings('gptsovits') })
               }}
             >
               <Icon name="spark" size={14} />{copy.fixVoiceByDsh}
             </button>
           )}
         </div>
-      ) : status ? <small role="status">{status}</small> : <small>{hint}</small>}
+      ) : sample.status ? <small role="status">{sample.status}</small> : <small>{hint}</small>}
     </div>
   )
 }

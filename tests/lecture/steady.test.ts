@@ -74,7 +74,7 @@ it('快念完时断的，当它念完了，不把最后几个字再念一遍', (
   expect([events, asked.length]).toEqual([['start', 'end'], 1])
 })
 
-it('远程声音放到一半断了或停在半路不动：直接报错并触发 onFail，绝不回退电脑声音', async () => {
+it('DeepSeek 的声音放到一半断了：换电脑的声音从那里接着念；停在半路不动的也算断', async () => {
   const played: { onplaying?: () => void; onerror?: () => void; currentTime: number; duration: number; paused: boolean; ended: boolean; play: () => Promise<void>; pause: () => void }[] = []
   vi.stubGlobal('Audio', class { currentTime = 0; duration = 10; paused = false; ended = false; play = async (): Promise<void> => {}; pause = (): void => {}; constructor() { played.push(this) } })
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 16))
@@ -84,16 +84,15 @@ it('远程声音放到一半断了或停在半路不动：直接报错并触发 
   for (const broken of [() => { played.at(-1)!.onerror!() }, () => { vi.advanceTimersByTime(6_000) }]) {
     const { asked, voice } = fake()
     const { events, options } = listener()
-    const trouble = vi.fn()
-    cloudVoice('zh_female_1' as never, voice, trouble).speak(LINE, options)
+    cloudVoice('zh_female_1' as never, voice, () => {}).speak(LINE, options)
     await vi.advanceTimersByTimeAsync(1)
     played.at(-1)!.onplaying!()
     played.at(-1)!.currentTime = 5
     vi.advanceTimersByTime(40)
     broken()
-    expect(asked).toEqual([])
-    expect(events).toEqual(['start', 'fail'])
-    expect(trouble).toHaveBeenCalledWith('failed', 'audio playback failed')
+    expect(asked.map(({ from }) => from)).toEqual([Math.floor(LINE.length / 2)])
+    asked[0]!.options.onStart()
+    expect(events).toEqual(['start'])
   }
 })
 

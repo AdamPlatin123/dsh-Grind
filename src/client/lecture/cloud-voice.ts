@@ -1,35 +1,42 @@
 /**
- * 宿主端合成的声音（DeepSeek、GPT-SoVITS、OpenAI 兼容）：宿主负责合成，这里只管预取与播放。
+ * 宿主合成的声音（DeepSeek、GPT-SoVITS、OpenAI 兼容服务）：宿主负责合成，这里只管提前备好和播放。学习者自己选了才会用。
  *
- * - 严格按所选声音播放：出错时直接停止并上报错因（`onTrouble(code, detail)` + `onFail()`），绝不静默回退到系统语音或无声字幕。
- * - GPT-SoVITS 本地按需冷启动时阻塞等待（最多 95 秒，同时通过 `onStatus('starting')` 提示正在加载模型），
- *   加载完再开讲；预取只提前 1 句，且等服务热起来后再预取，不跟第一句抢显卡/内存。
+ * - 哪一句没拿到，就换电脑自带的声音接着讲，不让课停下来；念到一半断了，也从断的地方接着念。只换那一句，后面的接着试。
+ * - 没有账号、余额不够、没设置好的，再试也没用，才一直换下去。
+ * - GPT-SoVITS 头一次要加载模型，等得久一些，同时用 `onStatus('starting')` 说一声；加载好了才提前备后面的，不跟第一句抢显卡和内存。
  */
 import type { CloudVoice } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
+import { stoppedAt } from './playing.js'
 import type { SpeakOptions, Voice } from './voice.js'
 
 const BASE = '/diagnostic-tutor/voice'
-/** 云端一句话等这么久还没合成好，就报错。 */
-const WAIT_MS = 15_000
-/** GPT-SoVITS 首次按需冷启动等待上限（阻塞听课直到服务就绪或报错）。 */
+/** 一句话等这么久还没合成好，就先用别的声音。 */
+const WAIT_MS = 12_000
+/** 上一句刚断过，这一句就不等那么久。 */
+const WAIT_AGAIN_MS = 4_000
+/** GPT-SoVITS 头一次开口前要加载模型，最多等这么久。 */
 const GPTSOVITS_COLD_MS = 95_000
-/** GPT-SoVITS 热启动后的单句等待上限（兼容 v4/v5 48kHz 声码器长句推理）。 */
-const GPTSOVITS_WARM_MS = 60_000
+/** 加载好以后，一句最多等这么久：再慢，听课就不像话了。 */
+const GPTSOVITS_WARM_MS = 25_000
+const GPTSOVITS_AGAIN_MS = 10_000
+/** 连着断了两句、三句……，先歇这么久再试，免得每一句前面都停一下。 */
+const RESTS_MS = [15_000, 60_000]
 /** 超过这么久没回就提示正在启动 GPT-SoVITS。 */
 const GPTSOVITS_HINT_MS = 1_500
-/** 本地 GPT-SoVITS 提前缓存的句数与内存保留上限（本地算力免费，多备几句换取连续无缝播放）。 */
+/** GPT-SoVITS 用的是自己的电脑，不花钱，多备几句；别的按字数收费，学习者中途走了就白花，只备两句。 */
 const GPTSOVITS_PREFETCH = 12
+const PAID_PREFETCH = 2
 /** 开播或切句后的短暂防抖：连点下一句时避免触发无用预取占住单线程推理锁。 */
 const PREFETCH_DEBOUNCE_MS = 280
 const KEEP = 64
-/** 放着放着不动了，过这么久就当播放出错。 */
+/** 放着放着不动了，过这么久就当它断了。 */
 const STALL_MS = 4_000
 /** `lost`：哪种声音都连着几句没念出来。 */
 export type CloudProblem = 'no-account' | 'no-balance' | 'not-configured' | 'busy' | 'offline' | 'failed' | 'lost'
 export type RemoteStatus = 'starting' | 'ready'
-/** 兼容旧导出：远程语音出错不再自动隐藏提示。 */
-export const PASSING = ['lost'] as const satisfies readonly CloudProblem[]
+/** 这几种过一会儿可能就好了，说一声就够。 */
+export const PASSING = ['busy', 'offline', 'failed', 'lost'] as const satisfies readonly CloudProblem[]
 
 export class RemoteVoiceError extends Error {
   constructor(readonly code: string, readonly detail?: string) {
@@ -67,6 +74,7 @@ async function clip({ text, voice, locale, priority, legacy }: ClipRequest): Pro
 
 export interface RemoteVoiceOptions {
   readonly locale?: Locale | undefined
+  /** 没念成的那一句换谁来念。不给的话直接报没念成。 */
   readonly backup?: Voice | undefined
   readonly onTrouble: (problem: CloudProblem, detail?: string) => void
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
@@ -74,7 +82,7 @@ export interface RemoteVoiceOptions {
   readonly warmed?: boolean | undefined
 }
 
-export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legacy, warmed: initiallyWarm }: RemoteVoiceOptions): Voice {
+export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm }: RemoteVoiceOptions): Voice {
   const isGptSovits = choice.startsWith('gptsovits:')
   const clips = new Map<string, Promise<string>>()
   let warmed = initiallyWarm ?? !isGptSovits
@@ -82,6 +90,11 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
   let prefetching = false
   let pendingPlays = 0
   let prefetchTimer: ReturnType<typeof setTimeout> | undefined
+  let broken = false
+  let missed = 0
+  let restUntil = 0
+  const off = (): boolean => broken || Date.now() < restUntil
+  const ahead = isGptSovits ? GPTSOVITS_PREFETCH : PAID_PREFETCH
 
   const cancelPrefetchTimer = (): void => {
     if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined }
@@ -125,12 +138,11 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
 
   return {
     silent: false,
-    strict: true,
-    prefetchCount: isGptSovits ? GPTSOVITS_PREFETCH : 4,
+    prefetchCount: ahead,
     markWarmed: () => { warmed = true; schedulePrefetch() },
     prepare: (texts) => {
-      const limit = isGptSovits ? GPTSOVITS_PREFETCH : 4
-      const batch = texts.slice(0, limit)
+      if (off()) return
+      const batch = texts.slice(0, ahead)
       if (!isGptSovits) {
         for (const text of batch) load(text, 'prefetch').catch(() => undefined)
         return
@@ -144,67 +156,77 @@ export function remoteVoice(choice: string, { locale, onTrouble, onStatus, legac
     },
     speak(text, asked) {
       cancelPrefetchTimer()
+      /** 念到第几个字了。换别的声音时从这里接着念。 */
+      let at = asked.from ?? 0
       let begun = false
       const options: SpeakOptions = {
         ...asked,
         onStart: () => { if (!begun) { begun = true; asked.onStart() } },
-        onProgress: (index) => asked.onProgress(index),
+        onProgress: (index) => { at = Math.max(at, index); asked.onProgress(index) },
       }
+      const instead = (): (() => void) => {
+        if (backup) return backup.speak(text, { ...options, from: at > 0 ? stoppedAt(text, at, 0, options.rate) : 0 })
+        options.onFail()
+        return () => {}
+      }
+      if (off()) return instead()
       let stop = (): void => {}
       let live = true
-      let settled = false
+      /** 这一句已经换了别的声音，迟到的就不放了，免得两个声音叠在一起。 */
+      let given = false
       let notifiedStarting = false
-      const clearStatus = (): void => { if (notifiedStarting) { notifiedStarting = false; onStatus?.('ready') } }
-      const hintTimer = isGptSovits && !warmed
-        ? setTimeout(() => { if (live && !settled) { notifiedStarting = true; onStatus?.('starting') } }, GPTSOVITS_HINT_MS)
-        : undefined
-      const failNow = (problem: string, detail?: string): void => {
-        if (!live || settled) return
-        settled = true
+      const cold = isGptSovits && !warmed
+      const clearStatus = (): void => { clearTimeout(hintTimer); if (notifiedStarting) { notifiedStarting = false; onStatus?.('ready') } }
+      const hintTimer = cold ? setTimeout(() => { if (live && !given) { notifiedStarting = true; onStatus?.('starting') } }, GPTSOVITS_HINT_MS) : undefined
+      const giveUp = (problem: string, detail?: string): void => {
+        if (!live || given) return
+        given = true
         clearTimeout(late)
-        if (hintTimer) clearTimeout(hintTimer)
         clearStatus()
         stop()
         const known = (['no-account', 'no-balance', 'not-configured', 'busy', 'offline'] as const).find((one) => one === problem) ?? 'failed'
-        onTrouble(known, detail)
-        options.onFail()
+        broken = known === 'no-account' || known === 'no-balance' || known === 'not-configured'
+        missed += 1
+        // 模型都没加载起来的，下一句别再等一分半
+        if (missed > 1 || cold) restUntil = Date.now() + RESTS_MS[cold ? RESTS_MS.length - 1 : Math.min(missed - 2, RESTS_MS.length - 1)]!
+        // 连着断的只说一次
+        if (broken || missed === 1) onTrouble(known, detail)
+        stop = instead()
       }
-      const timeoutMs = isGptSovits ? (warmed ? GPTSOVITS_WARM_MS : GPTSOVITS_COLD_MS) : WAIT_MS
-      const late = setTimeout(() => failNow('busy'), timeoutMs)
+      const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : WAIT_MS
+      const late = setTimeout(() => giveUp('busy'), patience)
       const needsFetch = isGptSovits && !clips.has(text)
       if (needsFetch) pendingPlays += 1
-      const finishPlay = (): void => {
+      const fetched = (): void => {
         if (!needsFetch) return
         pendingPlays = Math.max(0, pendingPlays - 1)
         if (pendingPlays === 0 && warmed) schedulePrefetch()
       }
       load(text, 'play').then(
         (url) => {
-          finishPlay()
-          if (live && !settled) {
-            if (hintTimer) clearTimeout(hintTimer)
-            clearStatus()
-            stop = play(
-              url,
-              text,
-              options,
-              () => { clearTimeout(late); warmed = true; schedulePrefetch() },
-              () => failNow('failed', 'audio playback failed'),
-            )
-          }
+          fetched()
+          if (!live || given) return
+          clearStatus()
+          stop = play(url, text, options, () => {
+            clearTimeout(late)
+            warmed = true
+            if (missed > 0) onStatus?.('ready')
+            missed = 0
+            schedulePrefetch()
+          }, () => giveUp('failed', 'audio playback failed'))
         },
         (error: unknown) => {
-          finishPlay()
-          if (error instanceof RemoteVoiceError) failNow(error.code, error.detail)
-          else failNow(error instanceof Error ? error.message : 'failed')
+          fetched()
+          if (error instanceof RemoteVoiceError) giveUp(error.code, error.detail)
+          else giveUp('failed', error instanceof Error ? error.message : undefined)
         },
       )
-      return () => { live = false; cancelPrefetchTimer(); clearTimeout(late); if (hintTimer) clearTimeout(hintTimer); clearStatus(); stop() }
+      return () => { live = false; cancelPrefetchTimer(); clearTimeout(late); clearStatus(); stop() }
     },
   }
 }
 
-/** 兼容旧签名：DeepSeek 云端声音（严格报错，不回退系统语音）。 */
+/** DeepSeek 的声音。 */
 export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem, detail?: string) => void): Voice {
   return remoteVoice(id, { backup, onTrouble, legacy: true })
 }
