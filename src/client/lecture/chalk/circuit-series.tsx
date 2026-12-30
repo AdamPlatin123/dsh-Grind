@@ -59,7 +59,7 @@ function branch(d:DiagramProps,g:Group,x:number,y:number,w:number,marks:ReactNod
   if(g.p){
     const u=x+w/2
     add(`M${x} ${y}H${u-20}M${u+20} ${y}H${x+w}`)
-    elements.push(<Component d={d} p={g.p} key={g.p.id} place={g.h===inlineRow?'inline':'normal'} x={u} y={y} flip={g.p.a!==g.a}/>)
+    elements.push(<Component d={d} p={g.p} key={g.p.id} place={g.h===inlineRow&&nominal(g.p,d.zh)?'inline':'normal'} x={u} y={y} flip={g.p.a!==g.a}/>)
     return
   }
   if(g.kind==='serial'){
@@ -100,16 +100,23 @@ export function standard(d:DiagramProps):ReactNode{
   // above each component so the upper path stays visible beside the quiz.
   const sw=loads.find(p=>p.kind==='switch')
   const across=(p:Edge,q:Edge)=>p.a===q.a&&p.b===q.b||p.a===q.b&&p.b===q.a
-  const inline=narrow&&src.kind==='source'&&!!sw&&loads.length===4&&nodes.length===3&&
+  const bypass=narrow&&src.kind==='source'&&!!sw&&loads.length===4&&nodes.length===3&&
     !across(sw,src)&&loads.some(p=>across(p,src!))&&loads.some(p=>p!==sw&&across(p,sw))&&
     loads.every(p=>(p===sw||p.kind==='resistor')&&spanOf(p.id+' · '+nominal(p,zh))<=92)
+  // Three branches at a meter (load, shunt and probe) would otherwise
+  // push the top path off a phone when the question appears. Use the same
+  // compact positions before and after the answer, at the original scale.
+  const metered=narrow&&src.kind==='source'&&nodes.length<=3&&nodes.every(n=>spanOf(n)<=12)&&
+    loads.some(p=>p.kind==='voltmeter'&&loads.filter(q=>across(p,q)).length>=3)&&
+    loads.every(p=>p.kind==='voltmeter'?spanOf(p.id)<=50:p.kind==='resistor'&&spanOf(p.id+' · '+nominal(p,zh))<=86)
+  const inline=bypass||metered
   const compact=inline||d.compact
   const shape=reduce(loads,from,to,zh,inline?inlineRow:compact?75:85)
   if(!shape)return
-  const x=36,w=Math.max(inline?266:narrow?249:301,shape.w)
+  const x=36,w=Math.max(bypass?266:narrow?249:301,shape.w)
   if(narrow&&w>334||w>575)return
   const width=w+x+22
-  const y=shape.h/2+(inline?8:3)
+  const y=shape.h/2+(metered?11:inline?8:3)
   // Keep room for source labels if a parallel branch runs down the left edge.
   const row=shape.kind==='serial'?shape.children[0]!:shape
   const leftClear=row.kind==='one'&&Math.max(spanOf(src.id),spanOf(nominal(src,zh)))<66

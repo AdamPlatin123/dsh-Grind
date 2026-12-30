@@ -5,7 +5,7 @@ import type { Item, XY } from '../../../model/lecture/chalk/math-geometry.js'
 import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expression.js'
 import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
-import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
+import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, pointName, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
 import type { Grid, Tag } from './math-grid.js'
 
 function frame(items:Item[],w:number){
@@ -34,7 +34,7 @@ function angle(A:XY,B:XY,C:XY,c:string){
   return <path d={path([B,plus(B,direction(B,A,r))])+' A'+r+' '+r+' 0 0 '+(det(u,v)>0?1:0)+' '+plus(B,direction(B,C,r)).join(' ')+'Z'}
     stroke={c} fill={mix(c,18)} strokeWidth={1.6}/>
 }
-const line=(a:XY,b:XY,c:string,dashed=false,thin=false)=><path d={path([a,b])} stroke={c} fill="none" strokeWidth={thin?1.35:2.15} strokeDasharray={dashed?'5 4':undefined}/>
+const stroke=(a:XY,b:XY,c:string,dashed=false,thin=false)=><path d={path([a,b])} stroke={c} fill="none" strokeWidth={thin?1.35:2.15} strokeDasharray={dashed?'5 4':undefined}/>
 const pointKind=(o:Item)=>['point','peak','mid','foot','meet','center','orbit'].includes(o.part.kind)
 const vectorKind=(o:Item)=>o.part.kind==='vector'||o.part.kind==='combine'&&o.part.op!=='dot'
 const free=(p:Part)=>p.kind==='point'||p.kind==='vector'&&p.to===undefined
@@ -48,7 +48,11 @@ function mapRule(p:Part){
 }
 const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
 const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
-function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[]){
+function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][]){
+  const line=(a:XY,b:XY,paint:string,dashed=false,thin=false)=>{
+    strokes.push([a,b])
+    return stroke(a,b,paint,dashed,thin)
+  }
   const map=(p:XY)=>toScreen(g,p),via=(o.via??[]).map(map),ps=o.ps.map(map),A=ps[0]!,B=ps[1]!,C=ps[2]!,O=map(origin)
   const {id,kind}=o.part
   const tag=([x,y]:XY,text:string,paint=c)=>tags.push({id,x,y,text,c:paint})
@@ -120,7 +124,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
   const g=frame(items.concat(peer?.geo??[]),w)
   const step=sliderStep(Math.max(g.right-g.left,g.top-g.bottom))
   const matrix=items.find(item=>item.part.kind==='matrix')
-  const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[]
+  const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[],strokes:[XY,XY][]=[]
   const focus=state.scene.focus??[]
   // A point-focused mapping is a construction step, not the determinant reveal.
   const locating=focus.length>0&&focus.every(id=>items.some(o=>o.part.id===id&&o.part.kind==='point'))
@@ -133,10 +137,10 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const source=matrix?.images?.includes(id)??false
     const c=source?sub:kind==='vector'?color(vectors.indexOf(o)):free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
       kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
-    const name=String(o.part.label??id)
+    const raw=String(o.part.label??id),name=pointKind(o)||vectorKind(o)?pointName(raw):raw
     const active=!muted(p,id)
-    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items)
-    const label=hidden?name:coordinates&&kind==='matrix'?mapped.join(' · '):
+    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes)
+    const label=hidden?name||id:coordinates&&kind==='matrix'?mapped.join(' · '):
       locating&&kind==='polygon'?(zh?'原图 ':'Original ')+(o.part.points as string[]).join(' · '):o.note
     if(fill)shapes.push(<g key={id} {...acc(id,label,p)} opacity={active||kind==='polygon'||kind==='matrix'?1:.8}>{fill}</g>)
     if(!pointKind(o)&&!vectorKind(o))continue
@@ -145,7 +149,10 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const index=matrix?.images?.indexOf(id)??-1
     const close=index>=0&&length(minus(toScreen(g,matrix!.ps[index]!),[x,y]))<3
     const fixed=close&&matrix!.ps[index]!.every((v,j)=>v===matrix!.via![index]![j])
-    tags.push({x,y,text:name+(close?(fixed?' = ':' / ')+name+'′':'')+(compact&&selected!==id||vectorKind(o)&&o.part.from!==undefined?'':' '+precise(place)),c:free(o.part)?ink:c,id})
+    const show=(!compact||selected===id||name!==raw&&!matrix)&&!(vectorKind(o)&&o.part.from!==undefined)
+    const tag=close||!show?name||id:name
+    const text=[tag+(close?(fixed?' = ':' / ')+tag+'′':''),show?precise(place):''].filter(Boolean).join(' ')
+    tags.push({x,y,text,c:free(o.part)?ink:c,id})
     marks.push(<Handle key={id} id={id} x={x} y={y} c={c} value={place[0]} name={o.note}
       pick={tag=>{if(edit)setSelected(tag);p.pick?.(tag)}} visible={!vectorKind(o)||!!editable}
       move={editable?(px,py,key)=>{
@@ -175,7 +182,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     </div>}
     {showMatrix&&!coordinates&&<InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)+(matrix.ps.length===1?
       asVector(matrix.via![0]!)+'='+asVector(matrix.ps[0]!):'\\qquad\\det = '+texNum(matrix.value!))}/></InkLine>}
-    <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
+    <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h} strokes={strokes}/></>}>
       {shapes}
     </Board>
     {!hidden&&part.kind==='combine'&&part.op==='difference'&&part.a!==undefined&&<InkLine id={part.id} p={p}>{part.a} · {part.u} − {part.b} · {part.v}</InkLine>}

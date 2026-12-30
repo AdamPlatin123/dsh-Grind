@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {renderToStaticMarkup} from 'react-dom/server'
 import {expect,it} from 'vitest'
 import {usedBefore} from '../../src/model/lecture/visual/introduced.js'
@@ -79,4 +80,32 @@ it('keeps the actual pins and resistors but withholds the loaded reading until t
   expect(run('直接读出表上的示数。')).toContain('7.5 V')
   expect(run(question,'3 千欧')).toContain('7.5 V')
   expect(run(question,null)).toContain('7.5 V')
+})
+
+it('fits all three meter paths above the 390 px quiz without shrinking text or jumping on reveal',()=>{
+  const draw=(parts:Part[],hidden:boolean)=>{
+    const d=document.createElement('div')
+    d.innerHTML=renderToStaticMarkup(<View zh narrow scene={{...bank,parts}} hidden={hidden}/>)
+    const svg=d.querySelector('svg')!
+    const width=Number(svg.getAttribute('width'))
+    const height=Number(svg.getAttribute('height'))
+    expect(width).toBe(307)
+    expect(height*355/width).toBeLessThan(225)
+    const positions=['R2','Rm','Vm'].map(id=>{
+      const group=svg.querySelector('[data-chalk-id="'+id+'"]')!
+      const y=Number(group.getAttribute('transform')!.match(/translate\(\S+ (\S+)\)/)![1])
+      const label=group.querySelector(':scope > text')!
+      expect(label.getAttribute('font-size')).toBe('14')
+      expect(label.textContent).toBe(id==='Vm'?id:id+' · 6 kΩ')
+      expect(y+Number(label.getAttribute('y'))-14).toBeGreaterThan(0)
+      expect(y+22).toBeLessThan(height)
+      return y
+    })
+    expect(Math.abs(positions[0]!-positions[1]!)).toBeGreaterThanOrEqual(44)
+    expect(Math.abs(positions[1]!-positions[2]!)).toBeGreaterThanOrEqual(44)
+    return [height,...positions]
+  }
+  for(const parts of [[...bank.parts,shunt,meter],[...bank.parts.slice(0,2),meter,shunt,bank.parts[2]!]]){
+    expect(draw(parts,true)).toEqual(draw(parts,false))
+  }
 })

@@ -118,21 +118,43 @@ export function Arrow({a,b,c,dashed=false,thin=false}:{a:XY;b:XY;c:string;dashed
     <path d={`M${d} 0l${-size} ${-size*.45}v${size*.9}Z`} fill={c}/>
   </g>
 }
+// Authored coordinates belong to the initial drawing. Only the name survives
+// a drag or a revision; every visible coordinate comes from the current frame.
+const scalar=String.raw`[−+-]?\s*(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][−+-]?\d+)?`
+const coordinate=new RegExp(String.raw`[（(]\s*${scalar}\s*[,，]\s*${scalar}\s*[)）]`,'g')
+export function pointName(label:string){
+  const raw=label.replace(/\$|\\(?:left|right)\b|\\[,;! ]/g,'').replace(/[０-９．＋－]/g,s=>s.normalize('NFKC'))
+  const name=raw.replace(coordinate,'')
+  return name===raw?label:name.replace(/\s*[:：=＝]?\s*$/,'').trim()
+}
+
 export interface Tag {x:number;y:number;text:string;c:string;id:string;up?:boolean|undefined}
-export function Tags({tags,w,h}:{tags:Tag[];w:number;h:number}){
+// Segment and text box overlap only if their projections overlap along both
+// axes and the segment's normal. Include the small stroke behind the glyphs.
+function cuts([[x,y],[u,v]]:[XY,XY],left:number,baseline:number,width:number){
+  const cx=left+width/2,cy=baseline-5,rx=width/2+3,ry=11
+  if(Math.max(x,u)<cx-rx||Math.min(x,u)>cx+rx||Math.max(y,v)<cy-ry||Math.min(y,v)>cy+ry)return false
+  return Math.abs((v-y)*(cx-x)-(u-x)*(cy-y))<=Math.abs(v-y)*rx+Math.abs(u-x)*ry
+}
+export function Tags({tags,w,h,strokes=[]}:{tags:Tag[];w:number;h:number;strokes?:[XY,XY][]}){
   const boxes:number[][]=tags.map(t=>[t.x-5,t.y-5,t.x+5,t.y+5])
   return <g aria-hidden style={{...font,fontWeight:560,pointerEvents:'none'}}>
     {tags.map(({x,y,text,c,id,up},i)=>{
       const width=[...text].reduce((len,t)=>len+(/[^\x00-\xff]/.test(t)?13:7.5),0)+4
       if(!text||width>w-8||x<-1||x>w+1||y<-1||y>h+1)return null
+      let candidate:XY|undefined,best=Infinity
       for(const [ox,oy] of [[10,-10],[10,18],[-width-8,-10],[-width-8,18],[-width/2,-15],[-width/2,24],[8,-28],[8,35]] as XY[]){
         const a=x+ox,b=y+(up===false?6-oy:oy)
         if(a<3||a+width>w-2||b<14||b>h-3)continue
         if(boxes.some(box=>a<box[2]!&&a+width>box[0]!&&b-14<box[3]!&&b+4>box[1]!))continue
-        boxes.push([a-4,b-16,a+width+4,b+6])
-        return <text key={i} x={a} y={b} data-chalk-id={id} fill={c} stroke={paper} strokeWidth={4} paintOrder="stroke">{text}</text>
+        const hits=strokes.reduce((count,s)=>count+Number(cuts(s,a,b,width)),0)
+        if(hits<best){candidate=[a,b];best=hits}
+        if(!best)break
       }
-      return null
+      if(!candidate)return null
+      const [a,b]=candidate
+      boxes.push([a-4,b-16,a+width+4,b+6])
+      return <text key={i} x={a} y={b} data-chalk-id={id} fill={c} stroke={paper} strokeWidth={4} paintOrder="stroke">{text}</text>
     })}
   </g>
 }

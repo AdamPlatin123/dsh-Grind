@@ -4,13 +4,12 @@ import type { Operation } from '../../../model/lecture/chalk/math-curves.js'
 import { sampleStrip } from '../../../model/lecture/chalk/math-regions.js'
 import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
-import { acc, clamp, font, green, Handle, ink, InkLine, NumberInput, paper, round, sliderStep, sub, type Grid, type Tag } from './math-grid.js'
+import { acc, clamp, font, green, Handle, ink, InkLine, NumberInput, paper, pointName, round, sliderStep, sub, type Grid, type Tag } from './math-grid.js'
 import type { RegionKey } from './math-region-key.js'
 
 // Free coordinates can annotate a graph. A construction needs its own equal-scale axes.
 export const plotPoints=(s?:MathState)=>s?.plots.length&&s.geo.every(o=>o.part.kind==='point')?s.geo:[]
 
-const coordinate=/[（(]\s*[−+\-.\deE]+\s*[,，]\s*[−+\-.\deE]+\s*[)）]/g
 const near=(u:number,v:number)=>Math.abs(u-v)<=64*Number.EPSILON*Math.max(1,Math.abs(u),Math.abs(v))
 type Box={left:number;right:number;top:number;bottom:number}
 const box=(x:number,y:number,r=9):Box=>({left:x-r,right:x+r,top:y-r,bottom:y+r})
@@ -75,7 +74,7 @@ export function usePlotMarks(s:MathState,p:ChalkViewProps,g:Grid,tags:Tag[],keys
   for(const item of items){
     const {id,label}=item.part,[u,v]=item.ps[0]!,x=g.X(u),y=g.Y(v)
     const match=pins.filter(q=>near(u,q.x)&&near(v,q.y))
-    const name=String(label??id).replace(coordinate,'').trim()
+    const name=pointName(String(label??id))
     const at='('+n(u)+', '+n(v)+')',text=(name?name+' ':'')+at
     if(!match.some(q=>q.caption)){
       // An authored coordinate replaces a bare "x ≈ …" tag at the same root.
