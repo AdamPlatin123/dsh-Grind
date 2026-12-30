@@ -209,12 +209,12 @@ describe('宿主端', () => {
   it('关掉网上找图，找图的工具就不见了；没有的图上不了板', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'wblecture-pic-'))
     dirs.push(dir)
-    const pictures = new Pictures(dir, async () => { throw new Error('offline') })
+    const pictures = new Pictures({ dir, send: async () => { throw new Error('offline') } })
     const { registry, agent, call, teach } = await host(undefined, pictures)
     await call('/start', start)
     const names = (): string[] => registry.getAll(agent as never).map((t) => t.name)
     expect(names()).toEqual([TOOL_NAME, 'whiteboard_pictures'])
-    await pictures.turn(false)
+    await pictures.choose('off')
     expect(names()).toEqual([TOOL_NAME])
     const part = { kind: 'lesson', title: '看图', steps: [{ say: '先看这张照片。', do: { type: 'picture', id: 'f1', pick: 'p0123456789-960x640' } }, { say: '再写一句。', do: { type: 'write', id: 'n1', text: '记住它' } }] }
     await expect(teach(part)).rejects.toThrow(/unknown/)

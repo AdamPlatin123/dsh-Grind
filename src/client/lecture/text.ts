@@ -7,6 +7,8 @@ import { liveEn, liveZh } from './live-text.js'
 import { pauseEn, pauseZh } from './pause-text.js'
 import { retellEn, retellZh } from './retell-text.js'
 import { getLocale, useLocale } from '../text.js'
+import { SEARCH_YUAN } from '../book/web-text.js'
+import { PAID_PER_LESSON } from '../../model/lecture/types.js'
 
 export type VoiceProblem = CloudProblem
 
@@ -46,7 +48,10 @@ const zh = {
     busy: `${who} 等了很久没念出来`, offline: `刚才没连上 ${who}`, failed: `${who} 刚才出了点错`, lost: '声音断了',
   })[problem],
   voiceInstead: '先用电脑自带的声音。', voiceInsteadForNow: '先用电脑自带的声音，过一会儿自动再试。', voiceLost: '先看字幕，过一会儿自动再试。', deepseekVoice: 'DeepSeek 语音', otherVoice: '这个语音服务', skipStarting: '不等了，先用电脑自带的声音',
-  photos: '真实图片', photosOn: '可以找', photosOff: '不要', photosHint: '导师会用几个英文词去维基百科找图，你写的话不会发出去。对以后讲的课生效。', photoSource: '出处', photoLost: '这张图没读出来', photoSearching: '正在找一张真实的照片…', photoFound: (count: number) => `找到 ${count} 张照片，挑合适的贴上白板`, photoNone: '没找到合适的照片，改用画的讲',
+  photos: '网上配图', photoSources: { off: '不找', wiki: '维基百科', web: '全网（收费）' },
+  photoHints: { off: '只用导师自己画的图和实验。', wiki: '画的不够直观时，导师去维基百科找真实照片和讲解图，不花钱。只发搜索词，不发你写的话。', web: `维基百科没有合适的，再用 DeepSeek 搜全网。搜一次约 ${SEARCH_YUAN} 元，从你的 DeepSeek 余额扣，一节课最多 ${PAID_PER_LESSON} 次。` },
+  photoKey: '搜全网要先在 DSH 里登录 DeepSeek，或者填好 API Key。', photoAll: '网上配图是所有课一起换。',
+  photoSource: '出处', photoLarge: '看大图', photoClose: '收起来', photoFrom: (site: string) => `来自 ${site}`, photoAway: '这张图是网上搜来的，没有跟着文件走。点「出处」去原网页看。', photoLost: '这张图没读出来', photoSearching: '正在网上找合适的图…', photoFound: (count: number) => `找到 ${count} 张图，挑合适的贴上白板`, photoNone: '没找到合适的图，改用画的讲',
   share: '存成文件，发给别人', sharing: '正在做文件…', shareMade: '文件做好了。用电脑上的浏览器打开就能听，不用装 DSH。', shareFailed: '文件没做成，请再试一次。',
   shareHint: '文件里有导师讲的内容和图片。你的回答和提问不会放进去，但导师讲课时提到你的话会留着。',
   sharedReady: '这是一堂 AI 导师讲的课。边讲边画，中间会停下来问你。', sharedFacts: (parts: number) => `一共讲了 ${parts} 段。`, sharedMade: 'AI 讲的课，可能有讲错的地方 · 做自 ', sharedPlugin: 'DeepSeek Harness 学习插件', sharedArt: '插画为二次创作 · 原角色「溟月」：上善无形 · DeepSeek 鲸鱼娘：ZipZipPipe · CC BY-NC-SA 4.0',
@@ -92,7 +97,10 @@ const en: Copy = {
     busy: `${who} took too long`, offline: `Could not reach ${who}`, failed: `${who} ran into an error`, lost: 'The voice stopped working',
   })[problem],
   voiceInstead: 'Using a voice on your computer.', voiceInsteadForNow: 'Using a voice on your computer for now; it will try again by itself.', voiceLost: 'Follow the captions for now; it will try again shortly.', deepseekVoice: 'DeepSeek speech', otherVoice: 'This speech service', skipStarting: 'Use a voice on my computer instead',
-  photos: 'Real pictures', photosOn: 'Allowed', photosOff: 'Off', photosHint: 'The tutor looks them up on Wikipedia with a few English words. Nothing you write is sent. Applies to parts not prepared yet.', photoSource: 'Source', photoLost: 'This picture could not be loaded', photoSearching: 'Looking for a real picture…', photoFound: (count) => `Found ${count === 1 ? '1 picture' : `${count} pictures`} to choose from`, photoNone: 'No suitable picture, drawing it instead',
+  photos: 'Pictures from the web', photoSources: { off: 'None', wiki: 'Wikipedia', web: 'Whole web (paid)' },
+  photoHints: { off: 'Only what the tutor draws, and the experiments.', wiki: 'When a drawing is not enough, the tutor looks for real photos and explanatory pictures on Wikipedia. Free. Only the search words are sent, nothing you write.', web: `If Wikipedia has nothing that fits, DeepSeek searches the whole web. About ¥${SEARCH_YUAN} a search from your DeepSeek balance, at most ${PAID_PER_LESSON} in one lesson.` },
+  photoKey: 'To search the whole web, sign in to DeepSeek in DSH or add an API key first.', photoAll: ' Pictures from the web change for all courses.',
+  photoSource: 'Source', photoLarge: 'Enlarge', photoClose: 'Close', photoFrom: (site) => `From ${site}`, photoAway: 'This picture came from a web search and is not in the file. Follow “Source” to see it.', photoLost: 'This picture could not be loaded', photoSearching: 'Looking for a fitting picture on the web…', photoFound: (count) => `Found ${count === 1 ? '1 picture' : `${count} pictures`}, choosing the one that fits`, photoNone: 'No fitting picture, so it will be drawn instead',
   share: 'Save as a file to share', sharing: 'Making the file…', shareMade: 'The file is ready. It opens in a browser on any computer, without DSH.', shareFailed: 'The file could not be made. Please try again.',
   shareHint: 'The file has what the tutor taught and the pictures. Your answers and questions are left out, but anything the tutor said about you while teaching stays in.',
   sharedReady: 'A lesson taught by an AI tutor. It draws as it talks and stops to ask you questions.', sharedFacts: (parts) => (parts === 1 ? '1 part in total.' : `${parts} parts in total.`), sharedMade: 'Taught by AI, so it may contain mistakes · Made with the ', sharedPlugin: 'DeepSeek Harness learning plugin', sharedArt: 'Fan art · original character Mingyue by 上善无形 · DeepSeek whale girl by ZipZipPipe · CC BY-NC-SA 4.0',

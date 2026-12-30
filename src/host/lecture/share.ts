@@ -74,7 +74,8 @@ export async function sharedOf({ lecture, segments }: LectureView, pictures: Pic
   })
   const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}
-  for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture }
+  // 全网搜来的说不清授权，图不跟着走，只留网址
+  for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture.site ? { ...picture, src: '' } : picture }
   const art = await illustrations(lessonModels(parts))
   return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept, ...(Object.keys(art).length ? { art } : {}) }
 }

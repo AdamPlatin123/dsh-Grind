@@ -98,7 +98,7 @@ You can write your own request instead, and switch partway through. The change a
 
 ### Other things it does
 
-- Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
+- Puts a real photo or an explanatory picture from the web on the board when that helps (a snowflake, double-slit fringes), circles what to look at, and names the author and source. You choose where it looks: nowhere, Wikipedia, or the whole web.
 - Keeps a page of notes for each lesson, and one cheat sheet per course with key points and missed questions. You can cover the key points to test yourself.
 - Saves a lesson as a single web page. Whoever you send it to can play it without DSH and without a connection. Book pages, papers and your questions are left out, but anything the tutor says about your answers stays in, so listen to it once before you send it.
 - Saves a planned course as a file. Whoever you send it to adds it to their own DSH-Grind and gets the same course from lesson 1. Your answers, progress and books are not in the file.
@@ -157,7 +157,7 @@ You choose whether to use each paid option.
 - An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available in versions after 0.4.2.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
-- DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
+- DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). The same goes for pictures if you set “Pictures from the web” to the whole web, at most 6 searches in one lesson. Each request currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
 - Pasting a public link or choosing from the guide incurs no search fee. Pages that require a login or scripts may fail to load. You can save an accessible page as a PDF and add the file.
 
 **Where do my books and records go?**
@@ -166,7 +166,7 @@ They stay on your computer. I don't receive any of it.
 
 Opening the home page checks npm for the plugin version, falling back to npmmirror if needed. This check sends no topic, books or learning records. Reading a public link connects directly to the website. Paid searches and page requests send the query or URL shown next to the button to DeepSeek.
 
-What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
+What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up pictures sends the tutor's search words to Wikipedia and Wikimedia Commons. If you chose the whole web, they also go to DeepSeek, and the pictures are downloaded from the sites it finds. Set “Pictures from the web” to None to turn this off.
 
 **Can it read scanned books or phone photos?**
 
@@ -184,6 +184,7 @@ People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past p
 
 - Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
+- Searching the whole web for pictures hasn't been tried with the real DeepSeek service.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
 - Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.

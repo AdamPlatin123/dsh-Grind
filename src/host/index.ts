@@ -30,7 +30,7 @@ import { Desk } from './lecture/desk.js'
 import { AskEfforts } from './lecture/effort.js'
 import { registerLectureHttp, registerSoundHttp } from './lecture/mount.js'
 import { forgetBackup, MoveIn } from './move-in.js'
-import { Pictures } from './lecture/pictures.js'
+import { openPictures } from './lecture/pictures.js'
 import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore, type LectureStore } from './lecture/store.js'
@@ -74,7 +74,7 @@ export async function apply(ctx: Context): Promise<void> {
     }
   }
   const running = (sessionId: string): boolean => isTutorRunning(ctx, sessionId)
-  const [pictures, models] = await Promise.all([new Pictures().open(), new OwnModels(ctx).open()])
+  const [pictures, models] = await Promise.all([openPictures(ctx), new OwnModels(ctx).open()])
 
   const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
   if (!store) return

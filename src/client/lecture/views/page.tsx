@@ -61,9 +61,9 @@ export function Said({ lines }: { readonly lines: readonly string[] }): ReactNod
 }
 
 /** 导师给的是百分之几，出了纸边的那一截不要。 */
-const areaOn = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Spot => ({ x: x / 100, y: y / 100, w: Math.min(w, 100 - x) / 100, h: Math.min(h, 100 - y) / 100 })
+export const areaOn = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Spot => ({ x: x / 100, y: y / 100, w: Math.min(w, 100 - x) / 100, h: Math.min(h, 100 - y) / 100 })
 /** 图里标的那一块，旁边写几个字。上面放不下就写在下面。 */
-function Beside({ mark, text, box, wide, player }: { readonly mark: { readonly beat: number }; readonly text: string; readonly box: Spot; readonly wide: number; readonly player: LecturePlayer }): ReactNode {
+export function Beside({ mark, text, box, wide, player }: { readonly mark: { readonly beat: number }; readonly text: string; readonly box: Spot; readonly wide: number; readonly player: LecturePlayer }): ReactNode {
   if (useProgress(player, mark.beat) === 0) return null
   return <span className="dt2-wb-page-note" style={{ left: Math.min(box.x, wide * 0.6), top: box.y > 30 ? box.y - 30 : box.y + box.h + 7, maxWidth: wide - Math.min(box.x, wide * 0.6) - 8 }}><Line text={text} /></span>
 }
