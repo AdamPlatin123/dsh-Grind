@@ -4,6 +4,7 @@ import { beside,followCue } from './cue.js'
 import { suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
 import { trackRange,separateRange } from '../chalk/track.js'
+import { panes } from '../chalk/linked-panels.js'
 import { summary } from '../chalk/describe.js'
 import { choose, type Match } from '../chalk/rank.js'
 import type { Chalk, ChalkDomain, Draft, Inquiry, Revise } from '../chalk/types.js'
@@ -79,8 +80,22 @@ function related(text:string,a:Chalk) {
   return a.parts.some(p=>p.id.length>1&&text.includes(p.id))
 }
 
+function includesDomain(s:Chalk,need:ChalkDomain){
+  return s.domain===need||s.domain==='linked'&&s.parts.some(p=>p.kind==='pane'&&p.use===need)
+}
+
 function incompatible(q:Inquiry,s:Chalk):string|undefined {
   try {
+    if(s.domain==='linked'){
+      const need=choose(q)?.engine.domain
+      if(need&&need!=='linked'){
+        const pair=panes(s,q.zh)
+        const same=[pair.left,pair.right].filter(p=>p.scene.domain===need)
+        // One side of a comparison must preserve the original givens.
+        const checks=same.map(p=>incompatible(q,p.scene))
+        if(checks.length&&checks.every(Boolean))return checks[0]
+      }
+    }
     const engine=engineOf(s.domain)
     if(!engine?.conflict)return
     const sweep=separateRange(q.text)
@@ -195,10 +210,11 @@ export function buildFor(scope:Scope):Paint|undefined {
     // Validate the later pieces of a named problem as well as the first stroke. An
     // announced variation or a student's own change is checked against its new setup.
     const variation=/(?:换个例子|换一道|如果|假如|假设改|不妨改|对比一下|作为对照|改为|改成|现在把.+换|what if|suppose|new example|for comparison|instead)/i
-    const strict=!answered&&target?.engine.domain===kind&&(numerical.test(source)||given.test(source)||graphNames.test(source))&&
+    const strict=!answered&&target&&actual?.ok&&includesDomain(actual.resolved,target.engine.domain)&&(numerical.test(source)||given.test(source)||graphNames.test(source))&&
       !steps.slice(0,index+1).some(s=>variation.test(s.say))
     const why=!actual?'That drawing is outside the current playback.':!actual.ok?actual.issues.join(' '):
-      fresh&&target&&target.engine.domain!==kind&&target.score>=3&&now?.engine.domain!==kind?'Use the subject of the current question.':
+      fresh&&target&&!includesDomain(actual.resolved,target.engine.domain)&&target.score>=3&&
+      (!now||!includesDomain(actual.resolved,now.engine.domain))?'Use the subject of the current question.':
       strict?incompatible({...sourceQ,previous:undefined},actual.resolved):fresh?incompatible(sourceQ,actual.resolved):undefined
     if(why)return {missing:{d:shape(kind,step,zh),why,remove:true}}
     if(a.type==='revise')scope.pending.delete(a.target)

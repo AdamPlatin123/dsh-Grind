@@ -99,9 +99,12 @@ export function MathLine({source}:{source:string}){
   // letters are passed to the same KaTeX renderer used by the lecture.
   return <span className="grg-equation" dangerouslySetInnerHTML={{__html:tex(source)}}/>
 }
-export function Working({v,zh,hidden}:{v:Layout;zh:boolean;hidden:boolean}){
+export function Working({v,zh,hidden,invite}:{v:Layout;zh:boolean;hidden:boolean;invite?:string|undefined}){
   const {r,stage}=v,t=text(zh),a=r.selected
-  if(hidden)return <div className="grg-help">{predictLabel(r,zh)}</div>
+  if(hidden){
+    const instruction=predictLabel(r,zh)
+    return instruction===invite?null:<div className="grg-help">{instruction}</div>
+  }
   if(!stage)return null
   const balance=stage===3
   const warning=stage===3&&!r.solution.answers.length?problem(r,zh):''

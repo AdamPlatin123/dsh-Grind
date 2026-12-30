@@ -24,6 +24,9 @@ export function score(q:Inquiry){
   const s=clean(q.text)
   if(contrary.test(s))return 0
   if(topic.test(s))return 5
+  // The midpoint of a beam is a load location, not a request to construct a midpoint.
+  if(beamWords.test(s)&&/(?:铰[接支]|支座|固定端|固定在|吊索|拉索|hinge|fixed end|support|cable)/i.test(s)
+    &&/(?:悬挂|挂重|反力|张力|拉力|载荷|荷载|tension|reaction|load|force)/i.test(s))return 5
   if(follow(q))return 4
   if(/弹簧|spring/i.test(s)&&/挂点|锚点|支座|杆端|两端坐标|anchored|anchor/i.test(s))return 4
   if(beamWords.test(s)&&/施[力加]|载荷|荷载|集中力|反力|支承|绳|受力|平衡|挂重|上下|[0-9]\s*(k?N|牛|千牛|kg)|force|reaction|loaded|tension/i.test(s))return 4

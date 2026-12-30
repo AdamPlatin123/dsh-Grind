@@ -189,7 +189,7 @@ export function View(props:ChalkViewProps){
       {movable&&v.arrows.filter(a=>isForce(a.load.p)&&!a.load.solved&&!a.load.p.to&&length(sub(a.tip,a.tail))>17)
         .map(force=>handle({force}))}
     </svg>
-    <Working {...{v,zh,hidden}}/>
+    <Working {...{v,zh,hidden}} invite={scene.guess}/>
     {!hidden&&guess!==undefined&&<Compare v={v} value={guess} zh={zh}/>}
     <div className="grg-model">{r.parts.some(p=>p.kind==='cable'&&!p.to)?t('只给了拉索方向，线长为示意 · 逆时针为正','Cable direction only · length schematic · CCW positive'):
       r.beams.length?t('平面刚体 · 杆自重另计 · 逆时针为正','Planar rigid body · self-weight only if given · CCW positive'):

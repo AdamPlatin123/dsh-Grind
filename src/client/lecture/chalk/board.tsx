@@ -95,7 +95,8 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const hidden=!!item.action.guess&&item.beat>=0&&!item.moves.length&&turn.waiting
   const base=current.scene
   const trial=edits.at(-1)
-  const phase=useSyncExternalStore(player.subscribe,player.getView,player.getView).phase
+  const playback=useSyncExternalStore(player.subscribe,player.getView,player.getView)
+  const phase=playback.phase
   const editing=!!trial&&!hidden&&phase!=='playing'
   const [rewriting,open]=useState(false)
   const scrubbing=useRef(false)
@@ -176,7 +177,9 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   },[editable,trying])
   const edit=turn.onAsk&&editable?trialEdit(base,scene):undefined
   const ask=edit?changes(base,scene,zh):''
-  const caption=hidden?undefined:study.caption
+  const spoken=playback.beats[beat]?.step.say??''
+  const repeated=!editing&&playback.active===beat&&study.caption&&spoken.includes(study.caption)
+  const caption=hidden||repeated?undefined:study.caption
   const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
   const second=zh?'现在':'Now'

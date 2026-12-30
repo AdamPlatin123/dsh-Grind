@@ -367,3 +367,26 @@ it('矩阵里能绕到也不算直达，读数按当下时刻核对。猜过了�
   expect(paint('切线斜率',[{say:'先估一下。',do:item},{say:'切线斜率是 4。'}]).gaps).toHaveLength(0)
   expect(paint('切线斜率',[{say:'切线斜率是 4。',do:item}]).issues[0]?.message).toContain('prediction')
 })
+
+it('双视图也按题目的条件验收，不能只看最外层的学科名',()=>{
+  const topic='质量 2 kg 的木块从静止开始，向右施加 3 N 的力，2 s 后的速度多大？'
+  const pair=(fx:number):Chalk=>({type:'chalk',id:'pair',domain:'linked',parts:[
+    {kind:'pane',id:'force',use:'motion'},{id:'A',kind:'body',m:2},
+    {id:'H',kind:'force',on:'A',fx,fy:0},{id:'t',kind:'clock',duration:2},
+    {kind:'pane',id:'plot',use:'math'},{kind:'point',id:'O',x:0,y:0,pane:'plot'},
+    {kind:'point',id:'P',x:fx,y:0,pane:'plot'},{kind:'vector',id:'f',x:fx,y:0,pane:'plot'}
+  ]})
+  const ask=(fx:number)=>paint(topic,[{say:'看水平推力改变运动的过程。',do:pair(fx)}])
+  expect(ask(3).issues).toEqual([])
+  expect(ask(3).steps[0]?.do).toEqual(pair(3))
+  expect(ask(8).issues.length).toBeGreaterThan(0)
+  expect(constructionGuide(undefined,{title:'受力分析',now:topic+'想同步看两种表示。',topic})).toContain('domain:"linked"')
+})
+
+it('先按求解目标判断，挂在梁中点的负载不切换成几何中点题',()=>{
+  for(const text of ['梁长 3 m，左端铰接，右端用拉索连到左端正上方 4 m，中点挂重 12 N，求拉索张力。',
+    '长 5 m 的梁左端铰接，右端拉索连到左端正上方 12 m 的挂点，中点挂重 24 N，求张力。']){
+    const first=planQuestion({text,context:'',id:'test',zh:true}).steps[0]?.do
+    expect(first?.type==='chalk'&&first.domain,text).toBe('rig')
+  }
+})

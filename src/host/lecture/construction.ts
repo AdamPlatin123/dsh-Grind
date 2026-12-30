@@ -2,6 +2,7 @@
 import { playedParts, progressOf } from '../../model/lecture/guide.js'
 import { stepActions } from '../../model/lecture/types.js'
 import { elementsOf } from '../../model/lecture/elements.js'
+import type { ChalkDomain } from '../../model/lecture/chalk/types.js'
 import { engineOf } from '../../model/lecture/chalk/registry.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
@@ -18,12 +19,17 @@ const language = 'Live board actions for whiteboard_teach. Each step has say and
   'If no instance is given set example:true, name it aloud and choose your own data. Keep a prediction in guess only if that view computes it. '+
   'Use the same ids on follow-ups. The tool returns exact facts for subsequent steps.'
 
+const compare=/联动|同步|并排|两幅|同一参数|同一个变量|两种表示|同一时刻|一边.{1,32}一边|synchroni[sz]|side by side|share (?:a|the) (?:parameter|variable)/i
+const paired='For two synchronized views use domain:"linked". Add {kind:"pane",id:"left",use:domainA}, its parts, then {kind:"pane",id:"right",use:domainB} and its parts with pane:"right". Give parts unique ids across views. A shared "$name" or at ties them together. Use equal frame counts for two moving views. No nested panes.'
+
 export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):string {
   const active=view?.lecture.raised?handsOf(view.lecture).at(-1)?.question:undefined
   const question=active??scope.now??scope.ask??view?.lecture.want??scope.title
   if(wordsOnly(question)||aboutTerms(question))return ''
   const lines=[active,scope.now,scope.selected&&scope.points?.[scope.selected-1],question,scope.title,scope.segment,scope.topic]
   const selected=new Map<string,string>()
+  const together=typeof question==='string'&&compare.test(question)
+  let linked=false
   // A short interruption may only say "what if we remove this one?". Follow the
   // actual playhead, never the next prepared passage or the last course title.
   if(view?.lecture.raised&&view.lecture.cursor){
@@ -34,20 +40,29 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
       const scene=board.get('id' in a?a.id:'target' in a?a.target:'')
       if(scene?.type!=='chalk')continue
       const engine=engineOf(scene.domain)
-      if(engine)selected.set(scene.domain,engine.guide)
+      if(scene.domain==='linked'&&!scene.parts.some(p=>p.kind==='feed'&&p.law)){
+        linked=true
+        for(const p of scene.parts)if(p.kind==='pane'){
+          const pane=engineOf(p.use as ChalkDomain)
+          if(pane)selected.set(pane.domain,pane.guide)
+        }
+      }else if(engine)selected.set(scene.domain,engine.guide)
       break
     }
   }
   for(const text of lines) {
     if(!text||typeof text!=='string')continue
-    const [top]=candidates({text,context:scope.title,id:'figure',zh:view?.lecture.locale!=='en'})
+    if(selected.size>=2)break
+    const [top,second]=candidates({text,context:scope.title,id:'figure',zh:view?.lecture.locale!=='en'})
     if(!top)continue
     selected.set(top.engine.domain,top.engine.guide)
-    if(selected.size===2||top.score>=3)break
+    if(together&&second&&selected.size<2&&top.engine.domain!=='linked'&&second.engine.domain!=='linked')
+      selected.set(second.engine.domain,second.engine.guide)
+    if(selected.size>=2||!together&&top.score>=3)break
   }
   if(selected.has('linked')){
     selected.set('circuit',engineOf('circuit')!.guide)
     selected.set('rate','For steady resistor heating or transferred charge set find:"power" or "current" on just the target resistor. Feed its W or A using law:"heat" or "charge". Right parts: curve Q fn:"p*x" xMin:0 xMax:T, probe point f:"Q" x:0, sweep time on:"point" field:"x" from:0 to:T steps:40. T is the given duration in seconds. Use at:0, then 20,40 as you explain.')
-  }
+  }else if(linked||together&&selected.size)selected.set('linked',paired)
   return selected.size?'\n'+language+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
 }
