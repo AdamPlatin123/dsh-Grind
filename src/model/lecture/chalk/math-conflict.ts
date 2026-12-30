@@ -8,6 +8,7 @@ import { atX, enclosing, equations, givenNames, givenText, interval, marks } fro
 import { coords, readMatrix, threeSides } from './math-geometry-plan.js'
 import { dataCue, sample } from './math-data-plan.js'
 import { plain } from './math-lesson.js'
+import { curveGivens } from './math-request.js'
 
 const same=(a:unknown,b:number)=>typeof a==='number'&&Math.abs(a-b)<=1e-11*Math.max(1e-8,Math.abs(a),Math.abs(b))
 function incompatible(f:Formula,g:Formula,lo:number,hi:number){
@@ -22,7 +23,8 @@ function incompatible(f:Formula,g:Formula,lo:number,hi:number){
 /** A subset is fine while the tutor draws. Only dispute positive, named evidence. */
 export function conflict(q:Inquiry,actual:Chalk):string|undefined{
   if(actual.domain!=='math'||q.text.length>1300)return
-  const s=plain(q),parts=actual.parts,zh=q.zh
+  const parts=actual.parts,zh=q.zh
+  const s=parts.some(p=>p.kind==='curve')?curveGivens(plain(q)):plain(q)
   const msg=(cn:string,en:string)=>zh?cn:en
   try{
     if(dataCue.test(s)){

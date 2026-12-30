@@ -3,6 +3,7 @@ import {parseRow,serial} from './algebra-linear.js'
 import {repr,tidy} from './algebra-q.js'
 import {pair} from './algebra-format.js'
 import {read} from './algebra-read.js'
+import {equationUse} from './math-request.js'
 
 const elimination=/高斯[·・\-—]?(?:若尔当|约旦|乔丹|约尔当)?(?:消元|消去)|消元法|消元解方程|加减消元|行消元|初等行变换|行初等变换|行变换|增广矩阵|主元(?:列|位置|行|选择|为|是|怎么)|^主元$|列主元|自由变量|阶梯(?:形|型|矩阵)|行(?:最简|简化)|gauss(?:ian)?[- ]?(?:jordan|elimination)|row[- ]?(?:reduc|equival|operation|echelon)|elementary row|augmented matrix|\brref\b|\bref form\b|pivot (?:column|row|entry)|free variable/i
 const rankCue=/求(?:它|它们|这个|该矩阵|它们各自)?的?秩(?!序)|\].{0,15}秩(?!序)|矩阵.{0,30}(?:的?秩|求秩)|(?:秩|求秩).{0,18}矩阵|矩阵秩|秩为|秩是多少|秩怎么|求秩(?:$|[\s\[：:])|^秩$|rank(?:\s+of)?\s+(?:a |the )?(?:matrix|\[)|matrix rank|rank\s*\(/i
@@ -16,12 +17,13 @@ const equals=(s:string)=>(s.match(/[=＝]/g)??[]).length
 const fresh=(s:string)=>equals(s)>1&&!/[Rr][₁-₆1-6]\s*[←=]/.test(s)||/\[\s*\[|\[\s*[-+\d].{0,35};/s.test(s)
 export const follow=(q:Inquiry)=>q.previous?.domain==='algebra'&&(!fresh(q.text)||wantsTrial.test(q.text)&&!/[+*]/.test(q.text))&&(action.test(q.text)||wantsTrial.test(q.text))
 function direct(s:string){
+  if(equationUse(s)==='curve')return false
   return elimination.test(s)||rankCue.test(s)||systemCue.test(s)||
-    equals(s)>=2&&/[a-zA-Z]/.test(s)&&/(?:[+\-−]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|(?:sin|cos|tan|exp|log)\s*[\[(]|行波|横波|驻波|波函数|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
+    equals(s)>=2&&/[a-zＡ-Ｚａ-ｚ]/i.test(s)&&/(?:[+\-−＋－]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|(?:sin|cos|tan|exp|log)\s*[\[(]|行波|横波|驻波|波函数|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
 }
 export function score(q:Inquiry){
   const s=q.text,c=q.context
-  if(reject.test(s)||/不(?:要图|用画|画图)|只要文字|no (?:drawing|picture)/i.test(s))return 0
+  if(equationUse(s)==='curve'||reject.test(s)||/不(?:要图|用画|画图)|只要文字|no (?:drawing|picture)/i.test(s))return 0
   if(/电阻|电流|电路|[Ω℃]|齿轮|radians|resistor|circuit|piston/i.test(s)&&!elimination.test(s)&&!systemCue.test(s))return 0
   if(follow(q))return 6
   if(direct(s))return fresh(s)||elimination.test(s)||rankCue.test(s)?5:4

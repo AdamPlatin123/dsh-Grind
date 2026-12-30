@@ -21,7 +21,8 @@ const functions:Record<string,Fn>={
   asin:Math.asin,acos:Math.acos,atan:Math.atan,
 }
 export const mathText=(s:string)=>s.normalize('NFC').replaceAll('（','(').replaceAll('）',')')
-  .replace(/[−–—]/g,'-').replace(/[×·⋅]/g,'*').replaceAll('÷','/').replaceAll('＝','=')
+  .replace(/[０-９Ａ-Ｚａ-ｚ＋－＊／．＾]/g,c=>c.normalize('NFKC')).replace(/[⁄∕]/g,'/')
+  .replace(/[−–—﹣]/g,'-').replace(/[×·⋅]/g,'*').replaceAll('÷','/').replaceAll('＝','=')
   .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,s=>'^'+s.normalize('NFKC').replace('−','-'))
   .replace(/([xX)])\s*的?\s*(平方|立方|[一二三四五六七八九十\d]+\s*次(?:方|幂)?)/g,(_,base:string,e:string)=>{
     const word=e.replace(/次.*$/,'').trim()

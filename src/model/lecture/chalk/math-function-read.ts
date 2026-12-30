@@ -1,6 +1,7 @@
 import type { Inquiry, Part } from './types.js'
 import { constants, formula, polySum } from './math-expression.js'
 import { decimal, plain } from './math-lesson.js'
+import { combinedLeft, curveGivens, equationSeparator } from './math-request.js'
 
 export const curveCue=/(?:sin|cos|tan|ln|log|exp|sqrt)\s*\(?.{0,8}\bx\b|三角函数|正弦函数|余弦函数|指数函数|对数函数|函数(?:图|的|学|值|最|单调|曲线|零点|求导|平移|伸缩|交点|对称|连续|极值|变换|[。?？]|$)|一次函数|二次函数|反比例|抛物线|割线|切线|导数|微分中值|定积分|黎曼和|积分上下限|曲线下面积|两条直线|函数交点|函数零点|正弦曲线|余弦曲线|一元二次(?:方程)?|[fg]\s*\(\s*x\s*\)\s*=|[yY][12]?\s*=\s*[^，,。.；;]{0,24}x\b|\bx\s*\^\s*[\d-]|\b(?:parabola|quadratic|derivative|tangent line|secant line|definite integral|riemann sum|intersection of (?:two )?(?:lines|curves)|linear function|graph of (?:a )?function)\b/i
 export const enclosing=/围[成住起出]|所围|圈[成出]|围的|封闭|有界区域|夹(?:的|着的|出|成)|enclos|bounded (?:by|region)|area (?:bounded|between)/i
@@ -11,12 +12,16 @@ export interface Found {id:string;fn:string}
 const op=/(?:^[a-z](?:\d)?\s*=)|(?:^[a-z]\s*\(\s*x\s*\)\s*=)/i
 const delimiters=/^[,、;。\n!?？！:，=≤≥<>[\]]/
 const exponent=/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/
-const pastEnd=/^(?:and|vs|or|whose|for|from|on|over|at|when|where|with|between|as|what|when|to|dx|intersect\w*|cross\w*|meet\w*|find|compare|if|the|share|how|in|is|given|now|by|then|has|slope|enclos\w*|bound\w*|area|regions?|curves?|form\w*|axis|touch\w*|are|using|again|above|below|around|versus|integral|instead|respectively)\b/i
+const pastEnd=/^(?:my|(?:i|we)\s+(?:get|got|tried|found|think|was|were)|and|vs|or|whose|for|from|on|over|at|when|where|with|between|as|what|when|to|dx|intersect\w*|cross\w*|meet\w*|find|compare|if|the|share|how|in|is|given|now|by|then|has|slope|enclos\w*|bound\w*|area|regions?|curves?|form\w*|axis|touch\w*|are|using|again|above|below|around|versus|integral|instead|respectively)\b/i
 const term=/^(?:asin|acos|atan|sin|cos|tan|exp|ln|log|sqrt|abs|pi|[a-z]|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[-+*/^()])/i
+// A trailing term such as “− 2x = 0” belongs to the polynomial. Only
+// independent assignments can specify a parameter or a probe position.
+const inTerm=(s:string,at:number)=>/[+\-*/^]\s*(?:\d+(?:\.\d+)?)?\s*$|[\d)]$/.test(s.slice(0,at))
 export function givenNames(s:string):Map<string,number>{
   const vars=new Map<string,number>()
-  const re=new RegExp(String.raw`(?:^|[^a-z])([a-df-wz])\s*(?:=|取值?为?|等于|为)\s*(${decimal}(?:\s*/\s*${decimal})?)`,'ig')
+  const re=new RegExp(String.raw`(?<![a-z])([a-df-wz])\s*(?:=|取值?为?|等于|为)\s*(${decimal}(?:\s*/\s*${decimal})?)`,'ig')
   for(const m of s.matchAll(re)){
+    if(inTerm(s,m.index!))continue
     const value=constants(m[2]!)
     if(value!==undefined)vars.set(m[1]!.toLowerCase(),value)
   }
@@ -42,6 +47,7 @@ export function readFn(str:string):string|undefined{
     if(token===')')depth--
     fn+=token
     const rest=source.slice(token.length)
+    if(token.endsWith('.')&&/^\s+[a-z]/i.test(rest))break
     source=rest.trimStart()
     if(rest!==source&&/[\d.]$/.test(token)&&/^[\d.]/.test(source))return
   }
@@ -53,7 +59,7 @@ export const marks=(s:string)=>({
   secant:/割线|差商|两(?:个)?点.{0,9}(?:靠近|重合|逼近|合拢)|沿(?:着)?横轴(?:挪|移动)一点|secant|difference quotient|bring the (?:two )?points together/i.test(s),
   cross:/交点|相交|相切|几个交|相遇|联立|交于|有几个解|零点|方程|实根|轴交|intersect|cross|root|real solut|x.intercept|zeros?\b/i.test(s),
   integral:(enclosing.test(s)||/积分|曲线下|面积|围成|黎曼|矩形和|∫|integral|integrat|area|riemann/i.test(s))&&!/积分电路|积分器|PID/i.test(s),
-  unsigned:(enclosing.test(s)||/面积|area/i.test(s))&&!/有向面积|带符号|signed area|net area/i.test(s),
+  unsigned:(enclosing.test(s)||/面积|area/i.test(s))&&!/有向面积|(?<![不无])带符号|\b(?:signed|net) area\b/i.test(s),
   slices:/矩形|黎曼|riemann|rectangles?|midpoint sum/i.test(s),
 })
 export const unbound=(s:string)=>Boolean(s.match(/[a-z]\s*[(]\s*x\s*\)\s*=|(?:^|[^a-z])y\s*=|∫|\bx\s*[\^*/]/i))
@@ -64,7 +70,7 @@ function mixed(s:string):Found[]{
   const found:Found[]=[]
   const fragments=s.replace(/x\s*[- ]?(?:轴|axis\b)|横轴/ig,' ')
     .replace(/(?:^|[^a-z])(?:[a-z]\s*)?∈\s*\[[^\]]*\]/ig,' ')
-    .split(/[,;、。！？\n]|(?:以及|和|跟|与|及)|\b(?:and|versus|vs)\b/i)
+    .split(equationSeparator)
   const add=(fn:string,name?:string)=>{
     const id=name&&!seen.has(name)?name:['f','g','h','j'].find(k=>!seen.has(k))
     if(id){seen.add(id);found.push({id,fn})}
@@ -91,6 +97,8 @@ function mixed(s:string):Found[]{
 }
 export function equations(raw:string):Found[] {
   const s=cleanMath(raw),out:Found[]=[]
+  if(combinedLeft(s))
+    throw Error('请先把每条边界写成 y = f(x) 的形式。 / Isolate y in each equation first.')
   const lhs=/(?:^|[^a-z])(?:([a-z])\s*\(\s*x\s*\)|(y[12]?))\s*=\s*/ig
   const names=new Set<string>()
   const add=(fn:string,name?:string)=>{
@@ -116,7 +124,7 @@ export function equations(raw:string):Found[] {
   for(const m of s.matchAll(terms)){
     const at=(m.index??0)+m[0].length-m[1]!.length
     if(at>0&&/[+\-*/^(]/.test(s.slice(0,at).trimEnd().at(-1)??''))continue
-    const fragment=s.slice(at),fn=readFn(fragment)
+    const fragment=s.slice(at),fn=readFn(fragment.split('=',1)[0]!)
     if(!fn)continue
     const rhs=fragment.replace(/\s/g,'').slice(fn.length)
     if(fn==='x'&&/^(?:=|轴|处|为|取|坐标|值|的值)/.test(rhs))continue
@@ -150,7 +158,8 @@ export function interval(s:string):[number,number]|undefined{
   return
 }
 export const atX=(s:string)=>{
-  const found=/(?:\bx|(?<![a-z])x|横坐标|切点(?:的横坐标)?|at)\s*(?:=|为|是|取|等于|在|移到|换到|改成|改为|改到|变成|变为|调到|to)\s*/ig.exec(s)
+  const positions=/(?:(?<![a-z])x|横坐标|切点(?:的横坐标)?|at)\s*(?:=|为|是|取|等于|在|移到|换到|改成|改为|改到|变成|变为|调到|to)\s*/ig
+  const found=[...s.matchAll(positions)].find(m=>!/^x/i.test(m[0])||!inTerm(s,m.index!))
   const term=found?s.slice((found.index??0)+found[0].length):s.split(/在|处|at\s+/i)[1]
   // "把切点移到 x=…" gives the coordinate twice, but only one number.
   const expr=term?new RegExp('^('+bound+')','i').exec(term.trim().replace(/^x\s*(?:=|为|是|取|等于)\s*/i,''))?.[1]:undefined
@@ -183,6 +192,6 @@ export const ranges=(fs:Found[],vars:Map<string,number>,range?:[number,number],x
 }
 export const shown=(fs:Found[])=>fs.map(f=>f.id+'(x) = '+f.fn).join('，')
 export function givenText(q:Inquiry){
-  const s=plain(q)
+  const s=curveGivens(plain(q))
   return cleanMath(s).replace(/∫\s*_?\(?([+\-\d.pi]+)\)?\^\(?([+\-\d.pi]+)\)?/gi,' ∫ ')
 }

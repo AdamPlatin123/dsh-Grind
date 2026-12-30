@@ -7,6 +7,7 @@ import type { Next } from './math-lesson.js'
 import { atX, curveCue, equations, givenNames, givenText, interval, marks, numberAfter, ranges, readFn, shown, unbound, xAxis } from './math-function-read.js'
 import type { Found } from './math-function-read.js'
 import { curvesFor } from './math-curves.js'
+import { curveGivens } from './math-request.js'
 import { followRegion, regionExample, regionLesson, segmented } from './math-region-plan.js'
 
 const integralError=(q:Inquiry)=>incomplete(q,'请给积分上下限。若求封闭区域，请给出围成它的图线。','Specify both limits or the curves bounding the region.')
@@ -35,7 +36,7 @@ export function followCurve(q:Inquiry):Proposal|undefined{
   if(!prev)return
   const plots=prev.parts.filter(p=>p.kind==='curve')
   if(!plots.length)return
-  const s=plain(q),zh=q.zh,opts=marks(s),bounds=interval(s),x=atX(s)
+  const s=curveGivens(plain(q)),zh=q.zh,opts=marks(s),bounds=interval(s),x=atX(s)
   if(translateCue.test(s)&&!unbound(s)){
     const base=target(plots,s)
     const shifted=base?shiftPart(s,base,prev.parts):undefined
@@ -151,7 +152,7 @@ function enclosed(fs:Found[],vars:Map<string,number>):[number,number]|undefined{
   return roots&&roots.length>=2?[roots[0]!,roots.at(-1)!]:undefined
 }
 export function planCurve(q:Inquiry):Proposal|undefined{
-  const zh=q.zh,s=curveTag(plain(q)),context=contextOf(q),flags=marks(s)
+  const zh=q.zh,s=curveTag(curveGivens(plain(q))),context=curveGivens(contextOf(q)),flags=marks(s)
   let fs=equations(givenText(q)),vars=givenNames(s)
   let bounds=interval(s),x=atX(s)
   let sourceText=s

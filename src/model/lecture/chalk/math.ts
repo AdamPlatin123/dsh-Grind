@@ -5,6 +5,7 @@ import { curveCue, regionCue, unbound } from './math-function-read.js'
 import { followCurve, planCurve } from './math-function-plan.js'
 import { planGeo, followGeo, geoCue, matrixCue, coords } from './math-geometry-plan.js'
 import { factsFor, mathState, validateMath } from './math-state.js'
+import { equationUse } from './math-request.js'
 
 export { conflict } from './math-conflict.js'
 
@@ -13,8 +14,9 @@ const unsuitable=/高斯消元|增广矩阵|秩[和与]|矩阵的?秩|零空间|
 const geometrySpecific=/单位圆|圆周角|线性组合|unit circle|linear combination|垂足|中点|线段|距离|直角|圆心|半径|三角形|平行四边形|圆周|矩阵|投影到|midpoint|perpendicular|triangle|distance to|matrix\b/i
 const mutation=/分段|带符号|抵消|求面积|定积分|围成|面积|相抵|第\s*[一二三四五六七八九十\d]+\s*[段块]|左右|左边|右边|最左|最右|第一象限|上半|下半|[fg]\s*\(\s*x\s*\)\s*=|area|integral|cancel|平移|向[左右上下]|shift|把|改变|改成|调到|变成|替换|换成|换到|换为|变为|改为|换个|再加|再算|上限|下限|区间|移动|拖|移到|挪到|删掉|去掉|移除|加入|斜率|截距|换求|接着|投影|夹角|求导|中位数|平均数|交点|零点|计算|改成|改到|减去|调成|[a-z]\s*=\s*[+-]?[\d.]|change|instead|add|remove|shift|new (?:value|bound)|move|replace|new point|slope|same|now|mean|median/i
 const integralSign=/∫|^.*\bx\s*\^\s*\d+\s*=|直线.{0,10}交点|一次函数|二次函数/
+const unrelated=(s:string)=>!s||other.test(s)||unsuitable.test(s)||equationUse(s)==='system'
 function route(s:string){
-  if(!s||other.test(s)||unsuitable.test(s))return
+  if(unrelated(s))return
   if(/三角形|triangle/i.test(s)&&/median|中线/i.test(s)&&!/数据|data/i.test(s))return 'geometry'
   if(dataCue.test(s)||/\b(?:mean|average)\b/i.test(s)&&/[\d,]/.test(s))return 'data'
   if(matrixCue.test(s)||geometrySpecific.test(s)&&geoCue.test(s))return 'geometry'
@@ -27,7 +29,7 @@ function route(s:string){
 function score(q:Inquiry){
   if(q.text.length>1300||/数字逻辑|逻辑门|时序电路|数字电路|移位寄存器|采样时钟|输入位串|[01]{3,}.{0,60}[&|^]|\b(?:logic gates?|sequential logic|digital logic)\b/i.test(q.text))return 0
   const s=plain(q)
-  if(!s||other.test(s)||unsuitable.test(s)||/不要图|不用图|不要画|不想看图|without (?:a )?(?:graph|diagram)|no (?:plot|diagram)/i.test(s))return 0
+  if(unrelated(s)||/不要图|不用图|不要画|不想看图|without (?:a )?(?:graph|diagram)|no (?:plot|diagram)/i.test(s))return 0
   if(q.previous?.domain==='math'&&mutation.test(s))return 5
   const hit=route(s)
   if(hit&&hit!=='generic')return 4
