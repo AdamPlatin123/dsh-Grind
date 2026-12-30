@@ -1,3 +1,4 @@
+import {inverseOf} from '../chalk/circuit-amplifier.js'
 import {stepActions,type Step} from '../types.js'
 
 /** A student can already have used the idea before its name turns up.
@@ -37,11 +38,15 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const prior=steps.slice(0,at-1)
   const drawings=prior.flatMap(s=>stepActions(s)).filter(a=>a.type==='chalk')
   const seen=drawings.at(-1)
-  if(!seen||seen.guess)return false
+  if(!seen||seen.guess&&seen.domain!=='rig')return false
   const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
+  if(seen.domain==='circuit'&&/^(反相放大器|反相比例放大器|负反馈|inverting amplifier|negative feedback)$/i.test(name)&&inverseOf(seen)&&
+    /输入.{0,22}反相端|input.{0,30}inverting/i.test(words)&&/输出.{0,25}(?:反馈|接回|送回|反相端)|output.{0,30}(?:feedback|back to|inverting)/i.test(words))return true
   if(seen.domain==='motion'&&seen.parts.some(p=>p.kind==='body')&&seen.parts.some(p=>p.kind==='clock')){
     if(/^(加速度|acceleration)$/i.test(name))return /速度.{0,6}每秒.{0,7}(?:增|减|变|多|少)|每秒.{0,4}速度.{0,5}(?:增|减|变|多|少)|speed.{0,16}per second/i.test(words)
   }
+  if(seen.domain==='rig'&&/^(力臂|moment arm|lever arm)$/i.test(name)&&seen.parts.some(p=>p.kind==='beam')&&seen.parts.some(p=>p.kind==='force'||p.kind==='load')&&
+     /(?:转动点|矩心|支点|轴).{0,25}(?:作用线|力的方向).{0,9}(?:垂直距离|垂距)|perpendicular distance.{0,36}line of action/i.test(said))return true
   if(seen.domain==='signal'&&seen.parts.some(p=>p.kind==='conv')&&/^(脉冲响应|impulse response)$/i.test(name))
     return /(?:送进|输入|放进|给它).{0,5}(?:一个\s*1|单位脉冲|单个\s*1).{1,16}(?:得到|出来|输出|回应).{1,25}(?:下一|随后|以后|接着)/.test(said)
   return false

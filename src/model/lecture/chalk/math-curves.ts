@@ -121,7 +121,7 @@ export function areaValue(f:Curve,g:Curve|undefined,a:number,b:number,unsigned:b
   return checked(fine,'integral')
 }
 
-function operation(p:Part,plots:Curve[],zh:boolean):Operation {
+function operation(p:Part,plots:Curve[],zh:boolean,offset:number):Operation {
   const ref=(id:unknown)=>{
     const f=plots.find(q=>q.part.id===id)
     if(!f)throw Error(p.id+' needs curve '+String(id))
@@ -132,7 +132,7 @@ function operation(p:Part,plots:Curve[],zh:boolean):Operation {
   if(p.kind==='integral'){
     if(p.unsigned!==undefined&&typeof p.unsigned!=='boolean')throw Error('unsigned must be a boolean')
     for(const k of ['enclosed','split'])if(p[k]!==undefined&&typeof p[k]!=='boolean')throw Error(k+' must be a boolean')
-    if(p.enclosed||p.split||p.stage!==undefined)return regionMark(p,f,g,zh)
+    if(p.enclosed||p.split||p.stage!==undefined)return regionMark(p,f,g,zh,offset)
     const from=field(p.from,p.id+'.from'),to=field(p.to,p.id+'.to')
     const value=areaValue(f,g,from,to,p.unsigned===true)
     const label=p.unsigned?(zh?'几何面积':'Geometric area'):(zh?'定积分':'Signed integral')
@@ -231,7 +231,12 @@ export function curvesFor(scene:Chalk,zh:boolean):Curves {
     const child=pending.splice(index,1)[0]!
     plots.push(shifted(child,plots.find(f=>f.part.id===child.of)!,plots.length))
   }
-  const operations=marks.map(p=>operation(p,plots,zh))
+  let offset=0
+  const operations=marks.map(p=>{
+    const m=operation(p,plots,zh,offset)
+    offset+=m.region?.sections.length??0
+    return m
+  })
   fitRegions(operations)
   return {plots,marks:operations}
 }

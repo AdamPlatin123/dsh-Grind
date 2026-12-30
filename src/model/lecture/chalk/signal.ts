@@ -180,7 +180,7 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
 }
 export const engine:Engine={
   domain:'signal',
-  guide:'signal 共用时间轴，接线靠 id。time{steps:1..512,dt?:秒/格}；bits{bits:"0011",hold?:格}、clock{period,high,delay?}、pulse{start,width}、seq{values,start?:首项下标}、step{value}、sin/cos{freq:Hz,amp?,phase?:度}。and/or/xor/nand/nor/xnor、sum{weights?}、mul、conv 用 inputs:[id,...]；not、gain{gain}、delay{lag}、filter{b,a?}、lag{tau,gain,continuous?:true}、bipolar 用 input；dff/sample{input,clock,edge:"rise"|"fall",initial:0}。卷积第 0 帧对应两列 start 之和，问 y[n] 用 at=n−两起点之和，focus:[输出 id]。讲乘积可设 conv.column:[k,j] 且 n=k+j，求和时 column:false。时钟元件 n=0 初态。例 parts:[{id:"A",kind:"bits",bits:"0101"},{id:"B",kind:"bits",bits:"0011"},{id:"Y",kind:"xor",inputs:["A","B"]}]。revise.set 直接改 bits、inputs 或参数；传递环节连续反馈仅支持单一一阶状态与分段常值源、加权和、比例。',
+  guide:'signal 共用时间轴，接线靠 id。time{steps:1..512,dt?:秒/格}；bits{bits:"0011",hold?:格}、clock{period,high,delay?}、pulse{start,width}、seq{values,start?:首项下标}、step{value}、sin/cos{freq:Hz,amp?,phase?:度}。and/or/xor/nand/nor/xnor、sum{weights?}、mul、conv 用 inputs:[id,...]；not、gain{gain}、delay{lag}、filter{b,a?}、lag{tau,gain,continuous?:true}、bipolar 用 input；dff/sample{input,clock,edge:"rise"|"fall",initial:0}。卷积第 0 帧对应两列 start 之和，问 y[n] 用 at=n−两起点之和，focus:[输出 id]。讲乘积设 conv.column:[k,j]，k 取第一列真实下标，n=k+j 在输出范围内，第二列 j 越界就补 0。求和时 column:false。时钟元件 n=0 初态。例 parts:[{id:"A",kind:"bits",bits:"0101"},{id:"B",kind:"bits",bits:"0011"},{id:"Y",kind:"xor",inputs:["A","B"]}]。revise.set 直接改 bits、inputs 或参数；传递环节连续反馈仅支持单一一阶状态与分段常值源、加权和、比例。',
   score:q=>likelyEdit(q)?5:candidate(q)?.score??0,
   check(scene){try{solve(scene);return []}catch(e){return [problem(e)]}},
   plan,study,conflict,

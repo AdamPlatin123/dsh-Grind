@@ -202,7 +202,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         // Validate a live edit against the exact frame being discussed. Prepared revisions later in the
         // lesson and alternative answers must not change the graph, parameters, or reachability here.
         if (args.kind === 'answer') for (const [id,item] of elementsOf(prior,true)) {
-          if (item.type==='chalk') onBoard.set(id,item)
+          if (item.type==='chalk'||item.type==='schematic') onBoard.set(id,item)
         }
         const visual = ensurePictures({ view:before, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
           points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)

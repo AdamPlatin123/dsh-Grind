@@ -33,6 +33,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { answeredPicture } from '../chalk/answered.js'
 import { ChalkCard } from '../chalk/board.js'
 import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
@@ -282,7 +283,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const card = (item: Item, room: number, scale = SCALED.has(item.kind) ? figure : 1): ReactNode => {
     const width = Math.floor(room / scale)
     switch (item.kind) {
-      case 'write': return <WriteCard item={item} player={player} />
+      case 'write': return <WriteCard item={item} player={player} beat={view.beats[item.beat]} />
       case 'page': return <PageCard item={item} player={player} width={width} look={lookAtPage(item.at)} />
       case 'exam': case 'clip': return <CutCard item={item} player={player} width={width} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
@@ -340,7 +341,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-retell={talking || undefined} data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
+            const answered=group.instant===undefined?undefined:answeredPicture(groups,index,view.beats)
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
             const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&

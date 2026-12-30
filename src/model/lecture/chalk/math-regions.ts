@@ -1,3 +1,4 @@
+import { bandName } from './math-region-key.js'
 import { add, integrate, rootsOf, scalar, stableValue } from './math-polynomial.js'
 import type { Polynomial } from './math-polynomial.js'
 import { field, numberStr as n } from './math-expression.js'
@@ -15,7 +16,7 @@ export type Region={
   contact?:boolean|undefined
   approach?:{x:number;distance:number;lo:number;hi:number}|undefined
 }
-export const letter=(i:number)=>String.fromCharCode(65+i)
+export const letter=(i:number)=>bandName(i)
 export function boundName(x:number,r:Region){
   const xs=[...r.roots,r.from,r.to]
   for(const digits of [6,9,12,15]){
@@ -99,12 +100,12 @@ export function regionText(r:Region,zh:boolean){
   return zh?'第一条边界始终不低于另一条，所以这里的定积分和面积一样大。':
     'The first boundary stays on or above the other. Here the integral equals the area.'
 }
-export function sectionText(r:Region,i:number,f:string,g:string,zh:boolean){
+export function sectionText(r:Region,i:number,f:string,g:string,zh:boolean,offset=0){
   const s=r.sections[i]!,a=boundName(s.a,r),b=boundName(s.b,r)
   const gap=s.above?f+' − '+g:g+' − '+f
-  return letter(i)+' ['+a+', '+b+'] '+(zh?'上减下用 ':'upper − lower: ')+gap+(zh?'，面积 ≈ ':', area ≈ ')+n(s.area)
+  return letter(i+offset)+' ['+a+', '+b+'] '+(zh?'上减下用 ':'upper − lower: ')+gap+(zh?'，面积 ≈ ':', area ≈ ')+n(s.area)
 }
-export function regionMark(p:Part,f:Curve,g:Curve|undefined,zh:boolean):Operation{
+export function regionMark(p:Part,f:Curve,g:Curve|undefined,zh:boolean,offset=0):Operation{
   if(p.slices!==undefined)throw Error('Use a separate integral for midpoint rectangles')
   const gap=gapOf(f,g)
   if(!gap)throw Error('For automatic splitting use polynomials of degree ≤ 12 with finite coefficients')
@@ -122,7 +123,7 @@ export function regionMark(p:Part,f:Curve,g:Curve|undefined,zh:boolean):Operatio
   }
   const roots=r.roots.map(x=>boundName(x,r)).join(', ')
   const info=[a+(g?' = '+b:' = 0')+(roots?' · x ≈ '+roots:r.same?(zh?' · 重合':' · coincident'):(zh?' · 区间内无交点':' · no intersection in range'))]
-  for(let i=0;i<r.shown;i++)info.push(sectionText(r,i,a,b,zh))
+  for(let i=0;i<r.shown;i++)info.push(sectionText(r,i,a,b,zh,offset))
   const cursor=sampleStrip(r,p,f,g)
   if(cursor)info.push('x ≈ '+n(cursor.x)+(zh?' · 竖直间距 ≈ ':' · vertical gap ≈ ')+n(cursor.distance))
   if(r.total)info.push((zh?'几何面积 ≈ ':'Area ≈ ')+n(r.area)+(zh?' · 定积分 ':' · Integral ')+

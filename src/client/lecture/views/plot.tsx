@@ -3,17 +3,18 @@ import type { ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
-import { layoutPlot, slopeAt } from '../../../model/lecture/layout.js'
+import { slopeAt } from '../../../model/lecture/layout.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 import type { AreaAction } from '../../../model/lecture/types.js'
 import { axis, spot as named } from '../circle/spots.js'
 import type { At, Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
-import { useText } from '../text.js'
+import { useLocale, useText } from '../text.js'
 import { blankDraft, DrawLayer, MineLayer, TurnBar, TurnNote, useTrying } from './guess.js'
 import type { Turn } from './guess.js'
 import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
+import { levelHint, onLevel, Tank, tracingTime, withTank } from './plot-level.js'
 import { areaOf, crossed, endName, titleName } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
@@ -80,15 +81,21 @@ function Area({ area, player, plot }: { readonly area: At<AreaAction>; readonly 
 
 export function PlotCard({ item, player, width, turn }: { readonly item: Extract<Item, { kind: 'plot' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn }): ReactNode {
   const copy = useText()
-  const { action, points: moves, curves, areas, planned } = item
+  const zh = useLocale() === 'zh'
+  const { action, points, curves, areas, planned } = item
   // 已经画上的在前，这一段里还会加的先算进高低。先后不变，接到下一段颜色也就不变
   const others = useMemo(() => { const drawn = curves.map((curve) => curve.action); return [...drawn, ...planned.filter((one) => one.type === 'curve').filter((curve) => !drawn.includes(curve))] }, [planned, curves.length])
-  const marks = useMemo(() => [...planned, ...moves.map((move) => move.action)].filter(one => one.type === 'point'), [planned, moves])
+  const marks = useMemo(() => [...planned, ...points.map((move) => move.action)].filter(one => one.type === 'point'), [planned, points, points.length])
   const asked = turn.waiting || turn.guess !== undefined
-  const plot = useMemo(() => layoutPlot(action, width, others.map(({ fn }) => fn), asked,
+  const { plot, level } = useMemo(() => withTank(action, width, others.map(({ fn }) => fn), asked,
     marks.flatMap(p => p.y === undefined ? [] : [p.y]), marks.flatMap(p => p.y === undefined ? [p.x] : [])), [action, width, others, asked, marks])
-  const drawn = useProgress(player, item.beat)
-  const settled = useProgress(player, moves.at(-1)?.beat ?? -1) === 1
+  const moves = useMemo(() => level ? points.map(p => onLevel(plot, p)) : points, [plot, level, points, points.length])
+  const progress = useProgress(player, item.beat)
+  const drawn = turn.waiting ? 0 : progress
+  const lastMove = moves.at(-1)
+  const sliding = ease(useProgress(player, lastMove?.beat ?? -1))
+  const overlay = useProgress(player, level ? curves.at(-1)?.beat ?? -1 : -1)
+  const settled = sliding === 1 && overlay === 1
   const { frame } = plot
   const svg = useRef<SVGSVGElement | null>(null)
   const tracks = useMemo(() => tracksOf(moves), [moves, moves.length])
@@ -110,13 +117,26 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
   const blank = useMemo(() => blankDraft(plot.fn(action.xMin)), [plot, action])
   const [draft, setDraft] = useState(blank)
 
-  const live = moves.length > 0 && drawn === 1 && settled
+  // 水面跟着笔尖走；老师点名某一刻，或学生横移时，主线和对照线一起读同一个 x。
+  const [scrub, setScrub] = useState<{ beat: string; x: number; name?: string }>()
+  const beat = `${item.at}/${action.id}/${item.beat}/${lastMove?.beat}/${curves.at(-1)?.beat}`
+  const live = (moves.length > 0 || Boolean(level)) && drawn === 1 && settled
+  const hand = live && scrub?.beat === beat ? scrub : undefined
+  const track = level && tracks.find(t => !isFree(t) && (hand?.name !== undefined ? t.name === hand.name : t.last === lastMove))
+  const target = track?.last.action.x ?? action.xMax
+  const from = track?.moves.at(-2)?.action.x ?? target
+  const x = (level && tracingTime(plot, action, drawn, overlay, curves.length))
+    ?? hand?.x ?? (track && held[track.name]?.x) ?? (sliding === 1 ? target : from + (target - from) * sliding)
+  const hold = (at: Pt, which: typeof track): void => {
+    if (level && (!which || !isFree(which))) setScrub({ beat, x: at.x, ...(which && { name: which.name }) })
+    if (which) setMine(now => ({ ...now, [which.name]: { ...at, key: which.moves.length } }))
+  }
   const sloped = tracks.find((track) => track.last.action.tangent && !isFree(track))
   const slope = sloped && slopeAt(plot.fn, held[sloped.name]?.x ?? sloped.last.action.x, action.xMax - action.xMin)
 
   return (
     <div className="dt2-wb-figure">
-      <svg ref={svg} className="dt2-wb-paper" {...axis(action.xMin, action.xMax, frame.left / plot.width, frame.right / plot.width)} width={plot.width} height={plot.height} role="group" aria-label={plainMath(action.label ?? (turn.waiting ? copy.drawLabel : action.fn))}>
+      <svg ref={svg} className="dt2-wb-paper" {...axis(action.xMin, action.xMax, frame.left / plot.width, frame.right / plot.width)} width={plot.width} height={plot.height} role="group" aria-label={level && turn.waiting ? copy.drawLabel : plainMath(action.label ?? (turn.waiting ? copy.drawLabel : action.fn))}>
         {plot.yTicks.map((tick) => (
           <g key={`y${tick}`}><path className={tick === 0 ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${frame.left} ${plot.toY(tick)}H${frame.right}`} /><text className="dt2-wb-tick" {...named(`y${tick}`, copy.spots.tick(false, String(tick)), 'weak')} x={frame.left - 8} y={plot.toY(tick) + 4} textAnchor="end">{tick}</text></g>
         ))}
@@ -125,21 +145,22 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
         ))}
         {action.yLabel && <text className="dt2-wb-axis-name" {...named('yname', copy.spots.quote(plainMath(action.yLabel)), 'weak')} x={6} y={16}>{plainMath(action.yLabel)}</text>}
         {action.xLabel && <text className="dt2-wb-axis-name" {...named('xname', copy.spots.quote(plainMath(action.xLabel)), 'weak')} x={frame.right} y={plot.height - 8} textAnchor="end">{plainMath(action.xLabel)}</text>}
-        {areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} />)}
-        {curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={curve.label ?? curve.fn} beat={beat} player={player} plot={plot} /> })}
-        {turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
-        <path className="dt2-wb-curve" data-curve={curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />
+        {!turn.waiting && areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} />)}
+        {!turn.waiting && curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={curve.label ?? curve.fn} beat={beat} player={player} plot={plot} /> })}
+        {!turn.waiting && turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
+        <path className="dt2-wb-curve" data-curve={!turn.waiting && curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />
         {turn.waiting && <DrawLayer plot={plot} action={action} svg={svg} draft={draft} live={turn.live && trying} onChange={setDraft} />}
-        {action.label && title && (drawn === 1 || turn.waiting) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}>{plainMath(action.label)}</text>}
-        {tracks.map((track, i) => <PlotDot key={track.name} track={track} stops={stops} spot={spots[i]!} held={held[track.name]} onHold={(at) => setMine((now) => ({ ...now, [track.name]: { ...at, key: track.moves.length } }))} action={action} plot={plot} player={player} svg={svg} drawn={drawn} />)}
+        {action.label && title && (drawn === 1 || (turn.waiting && !level)) && <text className="dt2-wb-plot-label" {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}>{plainMath(action.label)}</text>}
+        {level && drawn > 0 && <Tank plot={plot} level={level} action={action} curves={curves} svg={svg} x={x} linked={Boolean(track) && drawn === 1 && overlay === 1} live={live} stops={stops} seek={time => hold({ x: time, y: plot.fn(time) }, track)} overlayProgress={overlay} />}
+        {!turn.waiting && tracks.map((one, i) => <PlotDot key={one.name} track={one} onTank={one === track} stops={stops} spot={spots[i]!} held={held[one.name]} onHold={at => hold(at, one)} action={action} plot={plot} player={player} svg={svg} drawn={drawn} />)}
       </svg>
       <TurnBar invite={action.guess} turn={turn} trying={trying} ready={draft.every((y) => y !== null)} touched={draft.some((y, i) => i > 0 && y !== null)} onStart={start} onReset={() => setDraft(blank)} onReveal={() => turn.decide(draft.map((y) => y ?? 0))} />
       {drawn === 1 && <TurnNote action={action} turn={turn} label={copy.mineDrawn} />}
       {live && (
         <div className="dt2-wb-play">
           {slope !== undefined && Number.isFinite(slope) && <b>{copy.slope(short(slope))}</b>}
-          <span>{tracks.some(isFree) ? copy.dragFree : copy.dragHint}</span>
-          {Object.keys(held).length > 0 && <button type="button" className="dt2-btn-link" onClick={() => setMine({})}>{copy.dragReset}</button>}
+          <span>{level ? levelHint(zh, plot, action, curves, x, level) : tracks.some(isFree) ? copy.dragFree : copy.dragHint}</span>
+          {(hand || Object.keys(held).length > 0) && <button type="button" className="dt2-btn-link" onClick={() => { setMine({}); setScrub(undefined) }}>{copy.dragReset}</button>}
         </div>
       )}
     </div>

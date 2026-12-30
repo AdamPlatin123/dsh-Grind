@@ -1,3 +1,4 @@
+import { engine as linear, conflict as linearConflict } from './linear.js'
 import { engine as incline, conflict as inclineConflict } from './incline.js'
 import { engine as catalyst, conflict as catalystConflict } from './catalyst.js'
 import { engine as sightline, conflict as sightlineConflict } from './sightline.js'
@@ -22,6 +23,7 @@ import type { ChalkDomain, Engine } from './types.js'
 
 export const engines:readonly Engine[] = [
   motion,
+  {...linear,conflict:linearConflict},
   {...sightline,conflict:sightlineConflict},
   {...catalyst,conflict:catalystConflict},
   {...incline,conflict:inclineConflict},

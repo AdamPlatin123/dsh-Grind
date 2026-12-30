@@ -1,6 +1,6 @@
 /** A voltage belongs to a pair of terminals. A sentence about a whole path
  * or several parallel resistors cannot be checked as a single resistor cue. */
-import { checkDCWords, checkDrawing } from '../../circuit/lesson.js'
+import { checkDCWords, checkDrawing, rewired } from '../../circuit/lesson.js'
 import { netlist, type Circuit, type Part, type Schematic } from '../../circuit/plan.js'
 import { solveDC, type Solved } from '../../circuit/solve.js'
 import { evidence } from '../chalk/circuit-grid-check.js'
@@ -13,7 +13,7 @@ const change=/换(?:成|为|个|一|到)|改(?:为|成|接|到|变|动|线)|重�
 const voltage=/电源|电池|两端|电压|压降|端点|电位|分压|供电|voltage|drop|battery|across|terminal|supply/i
 const parallel=/并联|并接|分(?:成|为|流|两|开)|支路|∥|parallel|branches|splits?/i
 const series=/串联|串过|串在|先(?:经|过|通|流|走)|\+|series|first|before/i
-const near=(x:number,y:number)=>Math.abs(x-y)<=1e-9*Math.max(Math.abs(x),Math.abs(y))
+const near=(x:number,y:number)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=1e-9*Math.max(Math.abs(x),Math.abs(y))
 const names=(s:string)=>[...new Set(s.toUpperCase().match(/(?<![A-Z\d])R\d{1,2}(?![A-Z\d])|(?<=[UV])R\d{1,2}(?![A-Z\d])/g)??[])]
 const plain=(s:string)=>clean(s.replace(/^\s*[-*]\s+/gm,'').replace(/\\(?:d?frac)\s*\{([^{}]{1,60})\}\s*\{([^{}]{1,60})\}/g,'($1)/($2)'))
 
@@ -205,6 +205,134 @@ export function gridRecall(source:string,steps:readonly Step[],index:number,show
   if(!trace)return
   const target=shown.id
   const accent={type:'rewire' as const,target,trace}
+  if(checkDrawing(shown,accent).length)return
+  return {...step,beside:{type:'show',target},...(shown.trace===trace?{}:{accent})}
+}
+
+/** A hand raise may change a value on an earlier drawing. Only accept a
+ * single named replacement. Neither a spoken number nor a similar-looking
+ * second drawing is evidence that the change was made on screen. */
+function replayEdit(source:string,steps:readonly Step[],index:number,shown:Schematic,prior:Schematic){
+  if(source.length>2400||held.test(source)||prior.id!==shown.id||
+    [prior,shown].some(d=>d.guess!==undefined||d.circuit.hide!==undefined||checkDrawing(d).length))return
+  const text=plain(source),values=givens(text),v=values[0]
+  if(values.length!==1||!v||v.symmetric||v.unit!=='Ω'||!v.id||!/^R\d{1,2}$/i.test(v.id))return
+  const id=v.id.toUpperCase()
+  const request=v.left.match(/(?:change|replace|set)?\s*R\d{1,2}\s*(?:的?阻值\s*)?(?:换成|改成|改为|换为|调到|调为|变成|变为|升至|降至|to|with)\s*$/i)
+  if(!request)return
+  const rest=v.left.slice(0,request.index).replace(/(?:如果|假如|假设|what if|suppose)\s*/gi,'')+v.right
+  if(change.test(rest)||/串联|并上|并到|改|换|再加|接到|接在|翻转|断掉|取下|不(?:能|要|许|把|将)|别|instead|reverse|connect|\bnot\b/i.test(rest))return
+  const part=prior.circuit.parts.find(p=>p.id===id)
+  if(!part||part.kind!=='resistor'||near(part.value!,v.value))return
+  let replay=prior,changed=false
+  for(const [i,step] of steps.entries()){
+    for(const a of stepActions(step)){
+      if(inviteOf(a)!==undefined||a.type==='ask')return
+      if(i>=index)continue
+      if(a.type==='schematic'||a.type==='cross'&&a.target===shown.id)return
+      if(a.type!=='rewire')continue
+      if(a.target!==prior.id||a.circuit||checkDrawing(replay,a).length)return
+      if(a.change){
+        if(changed||a.change.id!==id||a.change.value===undefined||!near(a.change.value,v.value))return
+        const spoken=givens(plain(step.say))
+        if(held.test(step.say)||spoken.some(x=>x.unit==='Ω'&&/(?:改成|换成|改为|换为|调到|调为|变成|变为|升至|降至|\bto)$/i.test(x.left)&&
+          (x.id&&x.id.toUpperCase()!==id||!near(x.value,v.value))))return
+        changed=true
+      }
+      replay=rewired(replay,a)
+    }
+  }
+  const d=shown.circuit,r=replay.circuit
+  if(!changed||netlist(d)!==netlist(r)||d.find?.id!==r.find?.id||d.find?.quantity!==r.find?.quantity)return
+  return {id,requested:names(text).filter(n=>n!==id)}
+}
+
+const symbols=(s:string)=>clean(s.replace(/\\(?:mathrm|text)\s*\{([^{}]+)\}/g,'$1')
+  .replace(/([UIVR])_\{([^{}]+)\}/gi,'$1_$2')
+  .replace(/\\(?:d?frac)\s*\{([^{}]{1,60})\}\s*\{([^{}]{1,60})\}/g,'$1/$2'))
+  .replace(/\\(?:colon|div|ratio)\b|∶/g,':').replace(/([UIV])R(?=\d)/gi,'$1').replace(/[ \t]/g,'').toUpperCase()
+
+/** Compare each link of the ratio, including symbolic links: equal
+ * resistances alone cannot justify teaching a direct rather than inverse law. */
+function branchMath(text:string,pair:string[],s:Solved){
+  const member=(n:string)=>pair.includes('R'+n)
+  const current=(n:string)=>Math.abs(s.part['R'+n]!.amps)
+  const ratio=(m:string,n:string)=>current(m)/current(n)
+  for(const m of text.matchAll(/[UVI](\d+)/g))if(!member(m[1]!))return false
+  if(/电流(?:大小)?(?:也|都|就|完全)?(?:相同|相等|一样)|equalcurrents|samecurrent/i.test(text)&&!near(current(pair[0]!.slice(1)),current(pair[1]!.slice(1))))return false
+  for(const m of text.matchAll(/([UIV])(\d+)=([UIV])(\d+)(?![\d/])/g)){
+    if(!member(m[2]!)||!member(m[4]!)||(m[1]==='I')!==(m[3]==='I'))return false
+    if(m[1]==='I'&&!near(current(m[2]!),current(m[4]!)))return false
+  }
+  for(const m of text.matchAll(/I(\d+)=[UV](\d+|并|[A-Z]*|并联)\/R(\d+)/g)){
+    if(!member(m[1]!)||m[1]!==m[3]||/^\d/.test(m[2]!)&&!member(m[2]!))return false
+  }
+  for(const m of text.matchAll(/I(\d+)[:/]I(\d+)=([^,，。；;、！？!?\n]+)/gi)){
+    const a=m[1]!,b=m[2]!
+    if(!member(a)||!member(b)||a===b)return false
+    for(const term of m[3]!.split('=')){
+      const r=term.match(/^R(\d+)[:/]R(\d+)$/i)
+      if(r){if(r[1]!==b||r[2]!==a)return false;continue}
+      const n=term.match(/^(\d+(?:\.\d+)?)(?:[:/](\d+(?:\.\d+)?))?$/)
+      if(!n||!near(ratio(a,b),Number(n[1])/Number(n[2]??1)))return false
+    }
+  }
+  for(const m of text.matchAll(/电流(?:大小)?(?:之比|比例|比)(?:仍然|依旧|还是|仍|为|是|=|:)*(\d+(?:\.\d+)?)[:比/](\d+(?:\.\d+)?)/g)){
+    // The order in the spoken comparison, not the order on the schematic,
+    // determines the numerator. An isolated numeric ratio is ambiguous.
+    const left=text.slice(Math.max(0,m.index-42),m.index)
+    const order=left.match(/R(\d+)(?:和|跟|与|、|及)R(\d+)[^R。！？\n]*$/)
+    if(!order||order[1]===order[2]||!member(order[1]!)||!member(order[2]!)||
+      !near(ratio(order[1]!,order[2]!),Number(m[1])/Number(m[2])))return false
+  }
+  return true
+}
+
+/** Reuse the *edited* board for an unchanged parallel pair. Solve both
+ * snapshots. The common voltage may change while the current ratio holds.
+ * Pin order may be reversed, so compare branch-current magnitudes. */
+export function editedGrid(source:string,steps:readonly Step[],index:number,shown:Schematic,prior:Schematic):Step|undefined{
+  const step=steps[index]
+  if(!step||index<1||step.accent||step.beside||step.do&&step.do.type!=='write'&&step.do.type!=='derive')return
+  const edit=replayEdit(source,steps,index,shown,prior)
+  if(!edit)return
+  const board=step.do?.type==='write'?step.do.text:step.do?.type==='derive'?step.do.lines.map(l=>l.tex+'\n'+(l.why??'')).join('\n'):''
+  const raw=step.say+'\n'+board
+  if(raw.length>2400||held.test(raw)||change.test(raw)||/先想|你认为|你觉得|猜|预测|电压不同|电压不一样|不相等|不相同|成正比|different voltages|directly proportional/i.test(raw))return
+  const text=symbols(raw)
+  if(!/同一对|并联|并接|电压相同|电压一样|[UV]\d+=[UV]\d+|I\d+[:/]I\d+|端点|两端|电流比|parallel|same (?:voltage|nodes|terminals)/i.test(text))return
+  const d=shown.circuit,s=solveDC(d),old=solveDC(prior.circuit)
+  if(!s.ok||!old.ok)return
+  const groups=bundles(d,s)
+  if(!groups||!drops(text.replace(/跟|及/g,'和'),groups)||checkDCWords(shown,raw))return
+  const ids=[...new Set([...names(text),...Array.from(text.matchAll(/[UVI](\d+)(?!\d)/gi),m=>'R'+m[1])])]
+  const active=ids.filter(n=>n!==edit.id)
+  const pair=[...new Set([...edit.requested,...active])]
+  if(pair.length!==2||!active.length)return
+  const [a,b]=pair as [string,string]
+  const g=groupOf(groups,a)
+  if(!g||!g.ids.includes(b)||g.ids.includes(edit.id)||!labelsMatch(plain(raw),g,d,s))return
+  const amps=(t:Solved,id:string)=>Math.abs(t.part[id]!.amps)
+  if(/电压(?:没变|不变|保持不变|还是原来)/.test(text)&&!near(s.part[a]!.volts,old.part[a]!.volts))return
+  if(!near(Math.abs(s.part[a]!.volts),Math.abs(s.part[b]!.volts))||
+    !near(amps(s,a)/amps(s,b),amps(old,a)/amps(old,b))||!branchMath(text,pair,s))return
+  for(const v of givens(plain(raw))){
+    if(v.symmetric)return
+    const name=v.left.match(/([RUIV])R?(\d+)(?:的|两端|电压|压降|电流|为|是|等于|=|上|:|\s)*$/i)
+    if(!name)return
+    if(/^I$/i.test(name[1]!)&&v.unit!=='A'||/^[UV]$/i.test(name[1]!)&&v.unit!=='V'||
+      /电压|压降/.test(name[0])&&v.unit!=='V'||/电流/.test(name[0])&&v.unit!=='A')return
+    const id='R'+name[2],p=d.parts.find(p=>p.id===id)
+    if(!p||p.kind!=='resistor')return
+    const amount=v.unit==='Ω'?p.value:v.unit==='A'?amps(s,id):v.unit==='V'?Math.abs(s.part[id]!.volts):undefined
+    if(amount===undefined||!near(amount,v.value))return
+  }
+  const ends=d.nodes?.filter(n=>s.group[n.at]===g.from||s.group[n.at]===g.to)??[]
+  for(const m of plain(raw).matchAll(/(?:节点|结点|node)\s*([A-Z]\d{0,2})(?!\w)|(?<!\w)([A-Z]\d{0,2})\s*点/g))
+    if(!ends.some(n=>n.name===(m[1]??m[2])))return
+  const both=ends.length===2&&d.nodes!.length===2&&s.group[ends[0]!.at]!==s.group[ends[1]!.at]
+  const trace=active.length===2&&both?'nodes':active[0]!
+  const target=shown.id,accent={type:'rewire' as const,target,trace}
   if(checkDrawing(shown,accent).length)return
   return {...step,beside:{type:'show',target},...(shown.trace===trace?{}:{accent})}
 }

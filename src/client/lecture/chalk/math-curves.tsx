@@ -7,6 +7,7 @@ import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { acc, blue, Board, clamp, color, dash, green, grid, Handle, hot, ink, InkLine, MathInk, mix, NumberInput, paper, Place, round, sliderStep, span, sub, Tags } from './math-grid.js'
 import { insertSamples, regionPaint, RegionReadout } from './math-regions.js'
+import { BandPatterns, bandInk, compareKeys, pointName, PointList } from './math-region-key.js'
 import { RegionEditor } from './math-region-editor.js'
 import type { Grid, Tag } from './math-grid.js'
 
@@ -105,6 +106,8 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
   const prefix='dt2-math'+useId().replace(/[^a-z0-9]/ig,'')
   const g=frame(state,w,hidden,peer),{X,Y}=g
   const tags:Tag[]=[],points:ReactNode[]=[],body:ReactNode[]=[]
+  const keys=compareKeys(hidden?[]:marks)
+  const layers:{area:number;nodes:ReactNode[]}[]=[]
   const hideCurves=hidden&&marks.some(m=>m.part.kind==='cross')
   const hideMeasure=hidden&&marks.some(m=>m.part.kind==='probe')
   const keyStep=sliderStep(g.right-g.left)
@@ -115,11 +118,13 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       {...acc(f.part.id,f.part.id+'(x) = '+String(f.part.fn),p)}/>)
   }
   for(const [idx,m] of marks.entries()){
-    const id=m.part.id,c=marks.length>1?color(idx+1):green
+    const key=keys.get(m)
+    const id=m.part.id,c=key?bandInk(key):marks.length>1?color(idx+1):green
     if(m.region){
       if(!hidden){
-        const fill=regionPaint(m,p,g,prefix,tags)
-        body.unshift(...fill.body);points.push(...fill.over)
+        const fill=regionPaint(m,p,g,prefix,tags,key)
+        // A containing region goes underneath its smaller neighbour regardless of author order.
+        layers.push({area:m.region.area??0,nodes:fill.body});points.push(...fill.over)
       }
       continue
     }
@@ -151,8 +156,17 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     if(m.roots){
       for(const [i,x] of m.roots.entries()){
         const y=m.g?m.f.fn(x):0,where='('+n(x,4)+', '+n(y,4)+')'
-        if(m.roots.length>1&&m.roots.length<5)tags.push({x:X(x),y:Y(y),text:'P'+(i+1),id,c})
-        points.push(<g key={id+i} {...acc(id,where,p)}>
+        const pin=key?pointName(key,i):'P'+(i+1)
+        if(key||m.roots.length>1&&m.roots.length<5){
+          // The tag starts just to the right of the crossing. Put it on the
+          // less crowded side of the two local branches, leaving tiny gaps visible.
+          const right=x+17/g.dx,h=Y(y)
+          const yy=key?[m.f,m.g].map(f=>Y(f?.fn(right)??0)).filter(Number.isFinite):[]
+          const room=(dy:number)=>Math.min(...yy.map(v=>Math.abs(v-(h+dy))))
+          const lower=key&&h+16<=g.b+2&&room(12)>room(-14)
+          tags.push({x:X(x),y:h,text:pin,id,c,up:!lower})
+        }
+        points.push(<g key={id+i} {...acc(id,key?pin+' '+where:where,p)}>
           <path d={`M${X(x)} ${Y(y)}V${clamp(Y(0),g.t,g.b)}`} stroke={c} strokeDasharray="3 3"/>
           <circle cx={X(x)} cy={Y(y)} r={5} fill={c} stroke={paper} strokeWidth={2}/>
         </g>)
@@ -193,13 +207,17 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       over={<>{points}<Tags tags={tags} w={g.w} h={g.h}/></>}>
       <defs>{[blue,hot,green].map((c,i)=><pattern key={c} id={prefix+'abc'[i]} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={i===1?'rotate(-30)':'rotate(30)'}>
         <rect width="6" height="6" fill={mix(c,12)}/><path d="M1 0V6" stroke={mix(c,40)} strokeWidth={1.3}/>
-      </pattern>)}</defs>
-      {body}
+      </pattern>)}<BandPatterns keys={keys} prefix={prefix}/></defs>
+      {layers.sort((a,b)=>b.area-a.area).map(v=>v.nodes)}{body}
     </Board>
-    {!hidden&&marks.map(m=>m.region?<RegionReadout key={m.part.id} m={m} p={p} g={g}/>:<InkLine key={m.part.id} id={m.part.id} p={p}>
+    {!hidden&&marks.map(m=>{
+      const use=keys.get(m)
+      if(m.region)return <RegionReadout key={m.part.id} m={m} p={p} g={g} use={use}/>
+      if(use&&m.roots)return use.inline?null:<PointList key={m.part.id} m={m} use={use} p={p}/>
+      return <InkLine key={m.part.id} id={m.part.id} p={p}>
       {label(m,zh)}{m.sum!==undefined?' · '+m.part.slices+(zh?' 个矩形 ≈ ':' rectangles ≈ ')+n(m.sum):''}
-    </InkLine>)}
-    {edit&&marks.filter(m=>m.region).map(m=><RegionEditor key={m.part.id} m={m} p={p}/>)}
+    </InkLine>})}
+    {edit&&marks.filter(m=>m.region).map(m=><RegionEditor key={m.part.id} m={m} p={p} use={keys.get(m)}/>)}
     {edit&&<div style={{display:'flex',gap:'6px 12px',flexWrap:'wrap'}}>
       {plots.flatMap(f=>f.part.kind==='shift'?['dx','dy','sx','sy'].map(k=><NumberInput key={f.part.id+k} value={Number(f.part[k]??(k.startsWith('s')?1:0))}
         label={k} onChange={value=>edit({set:[{id:f.part.id,[k]:value}]})}/>):[])}

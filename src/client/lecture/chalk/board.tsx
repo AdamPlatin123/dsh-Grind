@@ -13,7 +13,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
-import { finishAt, previewOf, withholdResult } from './withheld.js'
+import { amplifierDetail, previewOf, withholdResult } from './withheld.js'
 import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
 
@@ -141,11 +141,9 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     }
   },[trial,phase,item])
   const end=current.study.end??0
-  const onQuestion=beat>=0&&playback.beats[playback.active]?.segment===playback.beats[beat]?.segment&&playback.beats[playback.active]?.step.do?.type==='ask'
-  const reveal=onQuestion?finishAt(playback.beats[beat],current.resolved,end):undefined
-  const to=reveal??base.at??end
+  const to=base.at??end
   const from=before?(item.moves.at(-1)?.action.at===undefined?to:before.scene.at??before.study.end??0):0
-  const frame=hidden&&!preview||reduced||reveal!==undefined||!end||player.durationOf(beat)===0?to:
+  const frame=hidden&&!preview||reduced||!end||player.durationOf(beat)===0?to:
     Math.round(Math.min(from,end)+(to-Math.min(from,end))*progress)
   const visible=useMemo(()=>snapshotAt(current,frame,zh),[current,frame,zh])
   const model=editing?trial:visible
@@ -204,7 +202,11 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const ask=edit?changes(base,scene,zh):''
   const spoken=playback.beats[beat]?.step.say??''
   const repeated=!editing&&playback.active===beat&&study.caption&&spoken.includes(study.caption)
-  const caption=hidden||repeated?undefined:study.caption
+  const speaking=playback.beats[playback.active]
+  const referencing=speaking?.step.beside??speaking?.step.do
+  const explained=referencing?.type==='show'&&referencing.target===scene.id?speaking:playback.beats[beat]
+  const detail=!hidden&&!editing&&!paired&&!item.action.guess?amplifierDetail(explained,scene):undefined
+  const caption=hidden||repeated||detail?undefined:study.caption
   let other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   if(other&&scene.domain==='circuit'&&scene.focus?.length&&scene.focus.every(id=>other!.scene.parts.some(p=>p.id===id))){
     const matched=inspect({...other.scene,focus:scene.focus},zh)
@@ -222,7 +224,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
   const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
-    previousGraph={previousGraph} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
+    previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={held?'question':hidden?'guess':editing?'explore':'lesson'}>
@@ -251,7 +253,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     </div><div><div className="dt2-chalk-compare">{second}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
-    {held&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
+    {held&&!(base.domain==='rig'&&base.at===0)&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
     {!hidden&&!editing&&item.beat>=0&&(!item.moves.length||stillSame)&&turn.guess&&frame===to&&
       (base.domain!=='sightline'||frame===activeEnd)&&
       <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}

@@ -50,7 +50,7 @@ export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'
     // Only the already-played ancestor chain can lend an edited drawing to another interruption.
     const lesson = kind === 'answer' ? new Set(out.keys()) : undefined
     for (const action of steps.flatMap(stepActions)) {
-      if ('target' in action && lesson?.has(action.target) && !(alongCursor && action.type==='revise')) continue
+      if ('target' in action && lesson?.has(action.target) && !(alongCursor && (action.type==='revise'||action.type==='rewire'))) continue
       noteElement(out,action)
     }
   }

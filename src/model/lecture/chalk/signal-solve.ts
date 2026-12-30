@@ -115,6 +115,19 @@ export function products(net:Network,p:Part,frame:number):Product[]{
   }
   return v
 }
+/** Read-only expansion of the finite sum over x. The solver still sums only
+ * the intersection via products(). An explicit 0 in h is never padding. */
+export function columns(net:Network,p:Part,frame=net.at){
+  const ids=args(p),a=net.byId.get(ids[0]!)!,b=net.byId.get(ids[1]!)!
+  const x=a.values as number[],h=b.values as number[]
+  const x0=firstSample(a),h0=firstSample(b),n=indexAt(net,frame)
+  return x.map((left,i)=>{
+    const k=x0+i,j=n-k,offset=j-h0
+    const padded=offset<0||offset>=h.length
+    const right=padded?0:h[offset]!
+    return {k,j,left,right,padded,term:padded?0:left*right}
+  })
+}
 export function solve(scene:Chalk):Trace{
   const net=compile(scene)
   const {byId,parts,dt,end,at}=net

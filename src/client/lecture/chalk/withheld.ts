@@ -5,7 +5,10 @@ import type { Beat } from '../../../model/lecture/order.js'
 import type { Chalk,Reading } from '../../../model/lecture/chalk/types.js'
 
 export function withholdResult(beat:Beat|undefined,scene:Chalk,out:Reading|undefined):boolean {
-  if(!beat||beat.segment.reply!==undefined||scene.guess)return false
+  if(!beat||scene.guess)return false
+  const next=beat.segment.steps[beat.index+1]?.do
+  if(scene.domain==='rig'&&scene.at===0&&next?.type==='chalk'&&next.domain==='rig'&&next.guess)return true
+  if(beat.segment.reply!==undefined)return false
   const ask=beat.segment.steps.at(-1)?.do
   if(ask?.type!=='ask')return false
   const q=ask.question
@@ -59,4 +62,17 @@ export function finishAt(beat:Beat|undefined,s:Chalk,end:number){
   if(times.size!==1)return
   const at=[...times][0]!*end/clock.duration
   if(at>=s.at&&at<=end&&Math.abs(Math.round(at)-at)<1e-8)return Math.round(at)
+}
+
+/** State inputs and connections first. A classroom answer, transfer
+ * characteristic or explicit output reading always keeps the full view. */
+export function amplifierDetail(beat:Beat|undefined,s:Chalk):'wiring'|'pins'|undefined{
+  if(!beat||s.domain!=='circuit'||s.guess||s.track||!s.parts.some(p=>p.kind==='opamp')||beat.segment.kind==='answer')return
+  const step=beat.step
+  if(step.do?.type==='derive'||step.do?.type==='ask')return
+  const words=step.say
+  if(/输出(?:电压|端电压)?(?:为|[是到等于约达被]|经过计算|只能输出|就是|变成|落在|电压为|大约|[：:=])|(?:输出|增益).{0,9}(?:饱和|削顶|传输|曲线|随|波形)|斜率|[VU]_\{?(?:o|out)\}?\s*=|output (?:is|clips|will|reaches|saturat)|transfer (?:function|curve)|slope/i.test(words))return
+  if(step.do?.type==='table'&&/先|第一步|分.+步|接下来|first|steps/i.test(words))return 'wiring'
+  if(/同(?:一)?电位|电位相等|虚短|虚地|V_?-\s*=\s*V_?\+|virtual (?:short|ground)|same potential/i.test(words))return 'pins'
+  if(/接地|接到|接回|送回|接法|负反馈|接线|摆上|从哪里接|wired|grounded|connect(?:ion|ed)?|negative feedback/i.test(words))return 'wiring'
 }

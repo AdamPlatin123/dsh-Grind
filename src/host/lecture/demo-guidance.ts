@@ -24,7 +24,7 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
   if (analog && ready.has(analog.guide)) {
     lines.push(`Show ${analog.view} at first use. For a qualitative explanation: ${analog.guide} with mode=${analog.mode}. Use actual parameters for a numerical reading. Do not borrow defaults.`)
   }
-  if (ready.has('invamp')) lines.push('invamp: + terminal grounded. limit=0 means no output clamp. For asymmetric limits use limit for the upper bound and neg for the magnitude of the lower. Omit neg for symmetric limits. Supply rails do not specify output swing.')
+  if (ready.has('invamp')) lines.push('invamp is a physics.model, never a signal part. For named nets use chalk domain=circuit with source, resistor, opamp. invamp: + terminal grounded. limit=0 means no output clamp. For asymmetric limits use limit for the upper bound and neg for the magnitude of the lower. Omit neg for symmetric limits. Supply rails do not specify output swing.')
   if (ready.has('halfrect')) lines.push('halfrect: one diode, no filter. Set drop from the question (0 only for an ideal diode), rl=0 or hz=0 if unspecified.')
   // 只有接线问题才给出网格。电容暂态、交流相量和半导体不能拿定阻网络替代。
   const dc = /\bKCL\b/.test(text) || /电路图|直流电路|电桥|电流表|电压表|串并联|基尔霍夫|欧姆定律|并联分流|串联分压|(?:电源|电路|电阻|开关|支路|[RL]\d).{0,40}(?:开关|接线|闭合|断开|电流|电压|电阻|串联|并联|支路)|\b(?:dc circuits?|circuit diagrams?|voltmeter|ammeter|wheatstone|resistor networks?|kirchhoff|ohm.s law|series.parallel|parallel resistors?)\b/i.test(text)

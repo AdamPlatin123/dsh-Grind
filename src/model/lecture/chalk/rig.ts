@@ -8,7 +8,7 @@ import {canPredict,reading,solve,validate,type Rig} from './rig-solve.js'
 import {facts,insight,predictLabel,reactionName} from './rig-teach.js'
 import {follow,score} from './rig-words.js'
 
-const guide='rig 平面刚体的力臂/力矩、支反力。setup{about:"A",length:"m"/"cm"/"mm",force:"N"/"kN",ask:"arm"/"moment"/"sum"/"reaction",target:"R"}。point{x,y} 或 point{on:"AB",d:2} 距梁起点，t 表比例。beam{from:"A",to:"B"} 多杆刚接。pin/roller/fixed{at:"A"}，force{at:"P",value:10,angle:30} 角从 +x 逆时针度，或 fx,fy，load 默认向下。weight{at,mass,g}，couple{at,value}，distributed{from,to,w,w2?}，cable{from,to,tension?}、spring{from,to,k,rest} 的 to 是外部挂点。at:1 垂距，2 力矩，3 支反力。猜题省略 at。例 parts:[{id:"A",kind:"point",x:0,y:0},{id:"B",kind:"point",x:3,y:0},{id:"AB",kind:"beam",from:"A",to:"B"},{id:"F",kind:"force",at:"B",value:8,angle:30}]'
+const guide='rig 平面刚体的力臂/力矩、支反力。setup{about:"A",length:"m"/"cm"/"mm",force:"N"/"kN",ask:"arm"/"moment"/"sum"/"reaction",target:"R"}，target 必须填相应支座或力的真实 id（例如 roller 的 id 是 R 才填 R）。point{x,y} 或 point{on:"AB",d:2} 距梁起点，t 表比例。beam{from:"A",to:"B"} 多杆刚接。pin/roller/fixed{at:"A"}，force{at:"P",value:10,angle:30} 角从 +x 逆时针度，或 fx,fy，load 默认向下。weight{at,mass,g}，couple{at,value}，distributed{from,to,w,w2?}，cable{from,to,tension?}、spring{from,to,k,rest} 的 to 是外部挂点。at:1 垂距，2 力矩，3 支反力。猜题省略 at。例 parts:[{id:"A",kind:"point",x:0,y:0},{id:"B",kind:"point",x:3,y:0},{id:"AB",kind:"beam",from:"A",to:"B"},{id:"F",kind:"force",at:"B",value:8,angle:30}]'
 function speech(r:Rig,zh:boolean){
   const t=text(zh),why=insight(r,zh)
   if(r.final&&r.ask==='reaction'&&r.result)return why+t(' 所以 ',' So ')+reactionName(r.result,zh,r)+(zh?'。':'.')

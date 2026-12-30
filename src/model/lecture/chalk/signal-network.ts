@@ -109,9 +109,8 @@ function validate(p:Part,byId:Map<string,Part>,dt?:number):number {
       if(ins.some(s=>s.kind!=='seq'))invalid(`${id} 线性卷积需要两列有限 seq / two finite sequences required`)
       if(p.column!==undefined&&p.column!==false){
         const pair=vector(p,'column',2)
-        if(pair.length!==2||pair.some((v,i)=>!Number.isSafeInteger(v)||v<firstSample(ins[i]!)||
-          v>=firstSample(ins[i]!)+vector(ins[i]!,'values',512).length))
-          invalid('column 需要两列各自范围内的整数下标 / choose an index in each input')
+        if(pair.length!==2)invalid('column 需要两个下标 / give two indices')
+        checkColumn(ins[0]!,ins[1]!,pair[0]!,pair[1]!)
       }
       return ins.reduce((n,s)=>n+vector(s,'values',512).length,-1)
     }
@@ -127,6 +126,17 @@ function validate(p:Part,byId:Map<string,Part>,dt?:number):number {
   }
   return 1
 }
+/** The expansion has one column per original x[k]. Its second index j
+ * may address zero padding, but k+j must be a real output of this pair.
+ * This also bounds j by the input lengths, even on a longer shared clock. */
+export function checkColumn(x:Part,h:Part,k:number,j:number){
+  const nx=vector(x,'values',512).length,nh=vector(h,'values',512).length
+  const x0=firstSample(x),start=x0+firstSample(h),n=k+j
+  if(!Number.isSafeInteger(k)||!Number.isSafeInteger(j)||!Number.isSafeInteger(n)||
+    k<x0||k>=x0+nx||n<start||n>start+nx+nh-2)
+    invalid('第一列要取原有样值，两个整数下标之和要落在卷积输出范围内 / choose an original first input and a valid output index')
+}
+
 /** Each entry keeps its absolute index. Reversing one array does not change its origin. */
 export const firstSample=(p:Part)=>num(p,'start',0)
 export const sampleCount=(p:Part)=>(p.values as number[]).length

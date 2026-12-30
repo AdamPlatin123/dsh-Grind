@@ -46,7 +46,8 @@ function Nodes({d}:{d:DiagramProps}){
 }
 
 export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
-  const {scene,zh,narrow,edit,pick,hidden,guess}=props
+  const {scene,zh,narrow,edit,pick,guess}=props
+  const hidden=props.hidden||!!props.detail
   const s=solve(scene)
   const active=selected(s,scene)
   const total=!hidden&&ohmic(active)&&scene.focus?.length===2?singleSupply(s):undefined
@@ -57,7 +58,8 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
     else edit({focus:[id]})
   }
   const d:DiagramProps={s,active,zh,narrow,hidden,compact:!!props.afterReading,select:!hidden&&(edit||pick)?select:undefined}
-  const picture=s.net.amp?amplifier(d)??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
+  const loop=s.net.amp?amplifier(d,props.detail):undefined
+  const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
   const linked=(s.net.cap||s.net.amp)&&!hidden
   const wide=linked&&!narrow
   return <div style={{color:ink,fontSize:14,lineHeight:1.53,fontVariantNumeric:'tabular-nums',minWidth:0}}>
@@ -66,8 +68,8 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
       {picture}
       {linked&&<Trace d={d} scene={scene} edit={edit} guess={guess}/>}
     </div>
-    <Prediction d={d} props={props}/>
-    {!hidden&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
+    {!props.detail&&<Prediction d={d} props={props}/>}
+    {!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
       <strong style={{color:blue}}>{active.id}</strong>
       <span>{reading(d)}</span>

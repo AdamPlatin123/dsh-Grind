@@ -2,8 +2,8 @@
  * the origin of each input, sample amplitudes, and the queried output index. */
 import type { Chalk, Part, Revise } from './types.js'
 import { numbers, numeric, pair, pickOnly, rejectNumbers, type Build } from './signal-language.js'
-import { args, compile, firstSample, frameForSample, indexAt, invalid, rangeForOutput } from './signal-network.js'
-import { products, type Trace } from './signal-solve.js'
+import { args, checkColumn, compile, firstSample, frameForSample, indexAt, invalid, rangeForOutput } from './signal-network.js'
+import { columns, type Trace } from './signal-solve.js'
 
 type Row={id:string; values:number[]; start?:number|undefined}
 const integer=String.raw`([+\-]?\d+)(?![\d.])`
@@ -176,10 +176,8 @@ export function focusProduct(scene:Chalk,k:number,j:number,output?:string):Revis
   const outputs=net.parts.filter(p=>p.kind==='conv'&&(output===undefined||p.id===output))
   if(outputs.length!==1)invalid('请指定一个卷积输出 / select a single convolution output')
   const p=outputs[0]!
-  if([k,j].some((v,i)=>{
-    const span=rangeForOutput(net.byId.get(args(p)[i]!)!,net.byId)
-    return !Number.isSafeInteger(v)||v<span.first||v>span.last
-  }))invalid('配对的两个下标都要在对应的输入范围内 / specify both input indices in range')
+  const [x,h]=args(p)
+  checkColumn(net.byId.get(x!)!,net.byId.get(h!)!,k,j)
   return {type:'revise',target:scene.id,at:frameForSample(scene,k+j),focus:[p.id],set:[{id:p.id,column:[k,j]}]}
 }
 export function columnAt(p:Part,n:number):number|undefined{
@@ -210,19 +208,23 @@ export function spokenProduct(scene:Chalk,p:Part,s:string):Revise {
 const show=(x:number)=>String(+x.toPrecision(12))
 export function describeColumn(t:Trace,p:Part,k:number,zh:boolean){
   const n=indexAt(t),[x,h]=args(p)
-  const item=products(t,p,t.at).find(a=>a.k===k)!
+  const item=columns(t,p).find(a=>a.k===k)
+  if(!item)invalid('第一列需要取原有样值 / choose an original first input sample')
   const reading=x+'['+k+'] = '+show(item.left)+(zh?'，':' and ')+h+'['+(n-k)+'] = '+show(item.right)
+  if(item.padded)return zh?reading+'。'+h+' 的这个下标超出了给定范围，补 0，所以这一项的乘积是 0。':
+    reading+'. This index lies outside the given '+h+' samples, so it is padded with zero and the product is zero.'
   return zh?reading+'，下标相加正好是 '+n+'。这对数相乘得到 '+show(item.term)+'。':
     reading+'. Their indices add up to '+n+'. This pair contributes '+show(item.term)+'.'
 }
 export function explainSample(t:Trace,p:Part,zh:boolean,discussed?:number) {
-  const n=indexAt(t),[x,h]=args(p),terms=products(t,p,t.at),value=t.atWire(p.id)!
+  const n=indexAt(t),[x,h]=args(p),terms=columns(t,p),value=t.atWire(p.id)!
   const target=p.id+'['+n+']'
   const nonzero=terms.filter(a=>a.term!==0)
   if(!nonzero.length)return zh?'这一格没有非零乘积，所以 '+target+' = 0。':'No nonzero products here, so '+target+' = 0.'
-  const pending=nonzero.filter(a=>a.k!==discussed)
+  const pending=(terms.length<=3?terms:nonzero).filter(a=>a.k!==discussed)
+  if(!pending.length)return zh?'其余项都为 0，所以 '+target+' = '+show(value)+'。':'All remaining terms are zero, so '+target+' = '+show(value)+'.'
   const rest=discussed===undefined?'':zh?'还有 ':'Also, '
-  const shown=pending.slice(0,3).map(({k,term})=>x+'['+k+'] × '+h+'['+(n-k)+'] = '+show(term))
+  const shown=pending.slice(0,3).map(({k,j,term,padded})=>x+'['+k+'] × '+h+'['+j+'] = '+show(term)+(padded?(zh?'（补零）':' (padded)'):''))
   const more=pending.length>shown.length
   const count=more?(zh?'共有 '+nonzero.length+' 个非零乘积，':'There are '+nonzero.length+' nonzero products. '):''
   return rest+shown.join(zh?'，':', ')+(zh?'。':'. ')+count+(zh?'把乘积相加得到 ':'Adding the products gives ')+target+' = '+show(value)+(zh?'。':'.')

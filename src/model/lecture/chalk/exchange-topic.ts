@@ -17,6 +17,8 @@ export function score(q:Inquiry){
   if(q.previous?.domain==='exchange'&&(changing.test(text)||seeking.test(text)||route&&rates||/^\s*\d+\s*(?:期|步|个月|月|年|轮|天|周)后/.test(text)))return 4
   if(chain.test(text)||entry.test(text))return 4
   if(avoid.test(q.context))return 0
+  if(/定积分|被积函数|高度差|抛物线|交点|积分上下限|∫|\\int\b|enclosed area|definite integral/i.test(text)&&
+     !/迁移|转移|概率|通勤|流动/.test(text))return 0
   if(route&&rates&&(recurrent||/流向|迁到|迁往|转到|转移到|搬到|迁回|转出|转入|流动|迁移|概率|分布|状态|人流|通勤|单车|平衡|长期|收敛/.test(text)))return 4
   if((chain.test(q.context)||entry.test(q.context))&&(route||rates||recurrent||/\[\s*\[|转移率|平稳|长期|收敛|周期性/.test(text)))return 3
   if(/^[^→。\n]{0,45}转移矩阵/.test(text)&&/\[\s*\[|初始分布|转移概率/.test(text))return 3

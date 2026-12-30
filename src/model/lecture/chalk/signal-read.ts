@@ -1,7 +1,7 @@
 import type { Chalk, Part, Study } from './types.js'
 import { args, bitIndex, digital, firstSample, gates, indexAt, num, sampling, sources, symbol } from './signal-network.js'
 import { columnAt } from './signal-samples.js'
-import { products, solve, weight, type Level, type Trace } from './signal-solve.js'
+import { columns, solve, weight, type Level, type Trace } from './signal-solve.js'
 
 export const fmt=(v:Level,digits=5)=>v===null?'X':String(+v.toPrecision(digits))
 export function seconds(t:number):string{
@@ -91,13 +91,18 @@ export function caption(t:Trace,p:Part,zh:boolean):string{
       z('每格开始时读取输入，格内保持，再算下一格的一阶响应。','The input is sampled and held across each interval for this first-order response.')
   }
   if(p.kind==='conv'){
-    const terms=products(t,p,n)
+    const terms=columns(t,p,n)
     const i=indexAt(t),k=columnAt(p,i)
     if(k!==undefined){
       const [x,h]=args(p),pair=x+'['+k+'] × '+h+'['+(i-k)+']'
+      if(terms.some(a=>a.k===k&&a.padded))
+        return z(pair+'。'+h+'['+(i-k)+'] 超出给定范围，这一格补 0。',pair+'. '+h+'['+(i-k)+'] lies outside the given samples. Pad it with zero.')
       return z('这列是 '+pair+'，两个下标相加得到 '+i+'。','Pair '+pair+'. The indices sum to '+i+'.')
     }
-    return z('两列下标之和是 '+i+' 才配成一对。这一格有 '+terms.length+' 对重叠。','Indices in each pair add up to '+i+'. There are '+terms.length+' overlapping pairs.')
+    const pads=terms.filter(a=>a.padded).length,overlap=terms.length-pads
+    if(pads)return z('每列下标相加是 '+i+'。原序列重叠 '+overlap+' 列，另有 '+pads+' 列补零。',
+      'Indices add to '+i+'. Original overlap: '+overlap+' columns. Zero padding: '+pads+'.')
+    return z('两列下标之和是 '+i+' 才配成一对。这一格有 '+overlap+' 对重叠。','Indices in each pair add up to '+i+'. There are '+overlap+' overlapping pairs.')
   }
   if(p.kind==='filter')return z('输入和输出在 n < 0 时取 0。每往右一格，参与运算的样点也移动一格。','Past inputs and outputs are zero before n = 0. Each tick brings a new sample.')
   if(p.kind==='clock'){
@@ -117,8 +122,14 @@ export function study(scene:Chalk,zh:boolean):Study{
     return `${s.id} · ${connection(s,zh)} → ${fmt(t.atWire(s.id),9)}${held.length?' · '+(zh?'已取样 ':'sampled ')+shortArray(held.map(v=>fmt(v)),32):''}`
   })]
   if(p.kind==='conv'){
-    const n=indexAt(t),[x,h]=args(p),terms=products(t,p,t.at)
-    facts.push(p.id+'['+n+'] = '+fmt(value,12),shortArray(terms.map(a=>x+'['+a.k+'] × '+h+'['+(n-a.k)+'] = '+fmt(a.term,12)),8))
+    const n=indexAt(t),[x,h]=args(p),terms=columns(t,p),active=columnAt(p,n)
+    const describe=(a:typeof terms[number])=>x+'['+a.k+'] × '+h+'['+a.j+'] = '+fmt(a.term,12)+(a.padded?(zh?'（补零）':' (padded)'):'')
+    // A long prefix of padding must not hide all of the real products.
+    const show=terms.length<=8?terms:terms.filter(a=>!a.padded)
+    facts.push(p.id+'['+n+'] = '+fmt(value,12),shortArray(show.map(describe),8))
+    if(show.length!==terms.length)facts.push((terms.length-show.length)+(zh?' 列补零':' padded columns'))
+    const spot=terms.find(a=>a.k===active)
+    if(spot&&!show.slice(0,8).includes(spot))facts.push(describe(spot))
   }
   const binary=digital(p)||p.kind==='sample'&&digital(t.byId.get(p.input as string)!)
   const label=`${stamp(t)} · ${p.id}`

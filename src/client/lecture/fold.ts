@@ -130,7 +130,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
     const copy = copied(from, key, segment, borrowed)
     group.items.push(copy)
     if (group.kind === 'lesson') latest.set(id, copy)
-    else if(copy.kind==='chalk')path?.set(id,copy)
+    else if(copy.kind==='chalk'||copy.kind==='schematic')path?.set(id,copy)
     return copy
   }
   const draw = ({ segment, key: base, index }: Beat, beat: number, action: Action | undefined, side: boolean) => {
@@ -206,7 +206,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
       group.items.push(made)
       if ('id' in action) {
         for (const mark of corrected.get(action.id) ?? []) strike(made, mark)
-        if(made.kind==='chalk'&&segment.kind==='answer')branch(segment)?.set(action.id,made)
+        if((made.kind==='chalk'||made.kind==='schematic')&&segment.kind==='answer')branch(segment)?.set(action.id,made)
         else latest.set(action.id, made)
       }
     }

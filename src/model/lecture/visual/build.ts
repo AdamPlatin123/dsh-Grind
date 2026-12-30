@@ -9,25 +9,30 @@ import { beside,followCue } from './cue.js'
 import { collectorScope } from './collector-scope.js'
 import { pointerDiagram } from './pointers.js'
 import { rowReference } from './row-reference.js'
-import { gridRecall } from './grid-recall.js'
+import { storedOrder } from './stored-order.js'
+import { givenPlot,revisit } from './revisit.js'
+import { alteration,graphNames,given,suggest,ordinary,fitsSource,declaredSetup } from './declared.js'
+import { gridRecall,editedGrid } from './grid-recall.js'
 import { graphDelta } from './graph-delta.js'
 import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
+import { opampStage } from './opamp-scene.js'
+import { loadSketch,rigTarget } from './rig-target.js'
 import { motionStep } from './motion-speech.js'
 import { graphStart } from './graph-start.js'
-import { originalOnly, suggest as propose } from '../chalk/prepare.js'
+import { originalOnly } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
 import { topicOf,numerical,incompatible,includesDomain,sceneWith } from './original.js'
 export { topicOf } from './original.js'
 import { trackRange } from '../chalk/track.js'
 import { summary } from '../chalk/describe.js'
-import { choose, type Match } from '../chalk/rank.js'
+import { choose } from '../chalk/rank.js'
 import type { Chalk, ChalkDomain, Draft, Inquiry, Revise } from '../chalk/types.js'
 import { aboutTerms } from '../physics/choose.js'
 import { ActionSchema } from '../schema.js'
 import { inviteOf } from '../guess.js'
-import type { Element } from '../elements.js'
+import { elementsOf,type Element } from '../elements.js'
 import type { Action, Step } from '../types.js'
 import type { Demand, PartContext } from './demand.js'
 import { wordsOnly } from './sight.js'
@@ -35,16 +40,12 @@ import { held } from './sketch-common.js'
 
 const tag:Record<ChalkDomain,Demand['kind']>={
   graph:'structure',math:'function',motion:'force',signal:'timing',circuit:'wiring',matter:'micro',solid:'space',flow:'process',quantum:'micro',linkage:'space',
-  algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',sightline:'geometry',catalyst:'micro',incline:'force',linked:'function',
+  linear:'structure',algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',sightline:'geometry',catalyst:'micro',incline:'force',linked:'function',
 }
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
 const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
-const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
-const graphNames=/双向通行|互相直达|双向直达|(?:把|将).{1,48}(?:当作|当成|作为|看成|表示成).{0,8}(?:点|站)|(?:^|[，,;；。！？、])[^,，、。；;！？]{1,12}(?:和|跟|与)[^,，、。；;！？]{1,12}(?:也|都)?(?:直接|可以|能够)?(?:相连|相接|有(?:一条)?边|连起来|双向通行|互相直达)(?=[，,;；。！？、]|$)|(?:连接|指向|有边|连到)\s*[A-Z甲乙丙丁]|\b(?:connects? to|vertices called|nodes named)\b/i
-const given=/已知|设有|给(?:出|定)|如题|原题|分别为|取值|设为|初始|读数|邻接表为|from [A-Z]\b|\bgiven\b/i
 
-const suggest=(match:Match,q:Inquiry)=>propose(match,q,action=>ActionSchema.safeParse(action).success)
 
 interface Paint {
   step?:Step
@@ -77,7 +78,6 @@ function shape(s:ChalkDomain|undefined,step:Step,zh:boolean):Demand {
   return {kind:s?tag[s]:'structure',line:step.say,models:[],context:[],conditions:'',zh,explicit:true}
 }
 
-const ordinary=new Set(['write','derive','table','term','brace','versus','mark','light','fill'])
 const incompatibleOld=(a:Action|undefined,domain:ChalkDomain,scope:Scope):boolean=>{
   if(!a||ordinary.has(a.type))return false
   if(inviteOf(a)||!('id' in a))return false
@@ -85,39 +85,6 @@ const incompatibleOld=(a:Action|undefined,domain:ChalkDomain,scope:Scope):boolea
   if(a.type==='picture')return true
   if(a.type==='physics')return domain==='graph' && !['bfs','dfs','dijkstra'].includes(a.model) && !scope.d?.models.includes(a.model)
   return ['math','motion'].includes(domain)?a.type==='timeline':domain==='graph'&&['bars','plane','plot','molecule','circuit','ray'].includes(a.type)
-}
-
-function fitsSource(match:Match,q:Inquiry,first:Draft) {
-  // A bare concept permits a labelled example. A learner's concrete numbers never license swapping in such an example.
-  if(first.do.type==='chalk'&&first.do.example&&(given.test(q.text)||numerical.test(q.text)))return false
-  return first.do.type==='revise'||first.do.domain===match.engine.domain
-}
-
-/** A tutor can state the setup just after the motivation. Before choosing an
- * example on the tutor's behalf, use that setup. Never take a result, a later
- * exercise, or anything across an interaction. A graph starts with its named
- * vertices only; an edge has to be spoken or drawn on its own step.
- */
-function declaredSetup(scope:Scope,match:Match,q:Inquiry):Draft|undefined {
-  const domain=match.engine.domain
-  if(q.previous||numerical.test(q.text)||given.test(q.text)||graphNames.test(q.text)||scope.frame.kind==='answer')return
-  for(const s of scope.steps.slice(scope.index+1,scope.index+4)){
-    const t=s.say.trim()
-    if(s.do&&!ordinary.has(s.do.type)||inviteOf(s.do)||alteration.test(t)||
-      /[?？]|因此|那么|算出|结果|答案|得到|原来|其实|可知|所以|等于|相当于|若|如果|猜|试一试|反过来|再看|另一个例|下一|其余|练习|instead|therefore|result|answer|suppose|what if|predict/i.test(t))return
-    if(domain==='graph'){
-      const seed=declareVertices(q,t,true)
-      if(seed&&!incompatible(q,seed)&&inspect(seed).ok)return {say:t,do:seed}
-      if(graphNames.test(t)||numerical.test(t))return
-    }else if(numerical.test(t)){
-      if(!/举.{0,3}例|比如|譬如|例如|给定|就用|有一|设[有为]?|取|已知|电源|入射角|折射率|for example|let |given|take /i.test(t))return
-      const input={...q,text:q.text+'。'+t}
-      const example=suggest(match,input)?.steps[0]
-      if(!example||!fitsSource(match,input,example)||example.do.type!=='chalk'||example.do.guess||
-        example.do.example||incompatible(input,example.do))return
-      return {say:t,do:{...example.do,example:true}}
-    }
-  }
 }
 
 export function buildFor(scope:Scope):Paint|undefined {
@@ -167,7 +134,16 @@ export function buildFor(scope:Scope):Paint|undefined {
   const now=choose(spoken)
   const onlyOriginal=originalOnly.test(source)||originalOnly.test(hand?.question??frame.view.lecture.want??'')
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
-  const exact=direct?motionStep(graphStart(a,prior,first&&!answered?source:'',step.say),prior,source,step.say):undefined
+  const amp=!multiple?opampStage(sourceQ,steps,index,scope.id):undefined
+  if(typeof amp==='string')return {missing:{d:d??shape('circuit',step,zh),why:amp,remove:direct}}
+  if(amp)return {step:amp,status:'amplifier'}
+  if(first&&!hand&&!multiple){
+    const load=loadSketch(sourceQ,step,steps[1],scope.id)
+    if(load)return {step:load,status:'setup'}
+  }
+  const aligned=direct?motionStep(graphStart(a,prior,first&&!answered?source:'',step.say),prior,source,step.say):undefined
+  const pointed=aligned&&!hand&&!multiple?rigTarget({...sourceQ,previous:undefined},aligned,step.say):aligned
+  const exact=pointed?.type==='chalk'?givenPlot(sourceQ,pointed):pointed
   const actual=exact?sceneWith(exact,known):undefined
   if(direct) {
     const kind=a.type==='chalk'?a.domain:prior?.domain??target?.engine.domain
@@ -191,8 +167,14 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(index>0&&shown?.type==='diagram'&&(!a||ordinary.has(a.type))&&
     (!now||now.engine.domain==='graph')&&comparesRoutes(shown,line))return {step}
   if(index>0&&shown?.type==='schematic'&&d?.kind==='wiring'&&!d.mismatch&&!d.analog&&!d.device&&!d.models.length&&(!d.goal?.id||d.goal.id===shown.id)){
-    const recalled=gridRecall(source,steps,index,shown)
+    const start=hand?elementsOf(frame.prior,true).get(shown.id):undefined
+    const recalled=gridRecall(source,steps,index,shown)??
+      (start?.type==='schematic'?editedGrid(source,steps,index,shown,start):undefined)
     if(recalled)return {step:recalled,status:'reused'}
+  }
+  if(!d?.mismatch){
+    const recall=storedOrder(steps,index,shown,scope.id,zh)??revisit(previous,step,sourceQ,index)
+    if(recall)return {step:recall,status:'reused'}
   }
   const basis=basisStage(source,steps,index,known,scope.latest,scope.id)
   if(typeof basis==='string')return {missing:{d:d??shape('math',step,zh),why:basis,remove:false}}

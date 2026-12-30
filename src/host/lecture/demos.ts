@@ -19,6 +19,9 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   if (title === undefined) return ''
   // A pronunciation request about a subject is not a request for that subject.
   const now=view?.lecture.raised?view.lecture.question:title
+  if(now&&/(?:英文全称|英文单词.{0,5}首字母|缩写.{0,8}全称|[A-Z]{2,8}.{0,14}(?:哪几个词|分别代表什么)|what does .{2,8} stand for|expand (?:the )?acronym)/i.test(now)&&
+    !/为什么|原理|区别|举例|怎么算|如何使用|how (?:it|does)|why |example/i.test(now))
+    return '\nThe learner only wants the expansion. Give ALL letters, words and meanings together right away. No quiz, process diagram, assumed prior knowledge, or deferred letters.'
   if(now&&/(?:读第?几声|这个字怎么念|怎么发音|how (?:do I|to) pronounce)/i.test(now)&&
     !/顺便|还想|以及|原理|意义|区别|为什么|如何(?:用|算)|同时|meaning|explain|also/i.test(now))
     return '\nPronunciation only. Answer the sound and tone immediately. Use plain words or a short spelling on the board. No diagram or subject lesson.'

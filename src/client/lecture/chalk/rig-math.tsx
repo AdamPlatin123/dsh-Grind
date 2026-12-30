@@ -102,6 +102,7 @@ export function MathLine({source}:{source:string}){
 export function Working({v,zh,hidden,invite}:{v:Layout;zh:boolean;hidden:boolean;invite?:string|undefined}){
   const {r,stage}=v,t=text(zh),a=r.selected
   if(hidden){
+    if(!invite)return null
     const instruction=predictLabel(r,zh)
     return instruction===invite?null:<div className="grg-help">{instruction}</div>
   }

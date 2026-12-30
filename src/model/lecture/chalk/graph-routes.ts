@@ -27,6 +27,10 @@ export function routeTopic(s:string) {
   if(processFlow.test(s)||!routeWord.test(s)||/直达(?:官网|网页|入口|按钮|链接|菜单)|一键直达|点击直达|直达车票|直达航班|直达用户|直达客户/.test(s))return false
   if(/(?:站|路口|码头|大门|北门|南门|东门|西门).{0,6}(?:到|直达|至).{1,10}(?:站|路口|码头|大门|北门|南门|东门|西门)|(?:可|能)(?:以|够)?直接到/.test(s))return true
   if(networkWord.test(s)&&(/直达|通往|到|至|开往|相连|双向|单向|往返|单行|互通|\bto\b|[←→↔]/i.test(s)))return true
+  // Bounds, timestamps and changing readings are not route endpoints.
+  // Explicit stations, named links, weights and arrows take priority above.
+  if(!/(?:路径|路程|线路|路线|车程|赶到|道路|行驶|通行|路口|过路|耗时|票价|地点|顶点|单行|起终点|中转|班次|边长|最短|最快|通往|↔|→|←|route|station|path|trip)/i.test(s)&&
+    /(?:时间常数|水位|液面|温度|充放电|指数衰减|初(?:始)?值|稳态|响应|高度差|曲线|函数|抛物线|积分|累加|面积|第\s*\d+(?:\.\d+)?\s*秒|[a-z]\s*\^\s*\d+|\\(?:frac|int|sqrt)|time constant|water level|exponential|integral|polynomial)/i.test(s))return false
   // Two durations in ordinary prose need not be a journey or a graph.
   if(/单词|语句|句子|段落|课文|做题|复习|讲解|教案|生产线|工序|练习题|早上|上午|中午|下午|傍晚|晚上|凌晨|换算|加热|冷却|烘干|装配|煮熟/.test(s))return false
   if(hasCost.test(s)&&parallelTrip.test(s))return true

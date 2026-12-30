@@ -4,7 +4,7 @@ import type { Operation } from '../../../model/lecture/chalk/math-curves.js'
 import type { ChalkViewProps, Change, Part } from '../../../model/lecture/chalk/types.js'
 import { pickId, simulate } from '../../../model/lecture/chalk/math-lesson.js'
 import { validateMath } from '../../../model/lecture/chalk/math-state.js'
-import { letter } from '../../../model/lecture/chalk/math-regions.js'
+import { bandName, type RegionKey } from './math-region-key.js'
 import { blue, hot, ink, line, mix, paper, sub } from './math-grid.js'
 
 const row:CSSProperties={display:'flex',alignItems:'center',flexWrap:'wrap',gap:7}
@@ -12,7 +12,7 @@ const small:CSSProperties={font:'inherit',fontSize:13,minHeight:34,borderRadius:
   background:'transparent',color:ink,padding:'4px 8px',maxWidth:'100%',boxSizing:'border-box'}
 const choose=(active=false):CSSProperties=>({...small,cursor:'pointer',minWidth:35,
   borderColor:active?mix(blue,58):line,color:active?blue:ink,background:active?mix(blue,8):paper})
-type Props={m:Operation;p:ChalkViewProps}
+type Props={m:Operation;p:ChalkViewProps;use?:RegionKey|undefined}
 
 function Functions({m,p}:{m:Operation;p:ChalkViewProps}){
   const r=m.region!,zh=p.zh
@@ -76,7 +76,7 @@ function Functions({m,p}:{m:Operation;p:ChalkViewProps}){
   </>
 }
 
-export function RegionEditor({m,p}:Props){
+export function RegionEditor({m,p,use}:Props){
   const {edit,zh}=p,r=m.region!,id=m.part.id
   if(!edit)return null
   const count=r.sections.length
@@ -86,11 +86,11 @@ export function RegionEditor({m,p}:Props){
       onClick={()=>edit({set:[{id,stage,cursor:.5}],focus:[id]})}>{label}</button>
   }
   return <div style={{marginTop:8}}>
-    {!!count&&<div style={row}>{step(0,zh?'交点':'Crossings')}{r.sections.map((_,i)=>step(i+1,letter(i)))}
+    {!!count&&<div style={row}>{step(0,zh?'交点':'Crossings')}{r.sections.map((_,i)=>step(i+1,bandName(i,use)))}
       {step(14,zh?'合计':'Totals')}</div>}
     {m.f.part.kind==='curve'&&(!m.g||m.g.part.kind==='curve')&&
       <details style={{marginTop:5}}>
-        <summary style={{cursor:'pointer',fontSize:13,color:sub,lineHeight:2.4}}>{zh?'改函数或边界':'Edit curves or limits'}</summary>
+        <summary style={{cursor:'pointer',fontSize:13,color:sub,lineHeight:2.4}}>{zh?'改函数或边界':'Edit curves or limits'}{use?' · '+m.f.part.id+'、'+(m.g?.part.id??'0'):''}</summary>
         <Functions key={JSON.stringify([m.f.part.fn,m.g?.part.fn,r.auto,r.from,r.to])} m={m} p={p}/>
       </details>}
   </div>

@@ -7,7 +7,7 @@ import { spanOf } from './circuit-series.js'
 
 /** An ordinary resistive feedback loop is folded into a single triangle, but only
  * after confirming the actual three terminals and each feedback connection. */
-export function amplifier(d:DiagramProps):ReactNode {
+export function amplifier(d:DiagramProps,detail?:'wiring'|'pins'):ReactNode {
   const {s,hidden,zh}=d,{amp,edges,nodes,ground}=s.net
   const input=edges.find(supply)
   if(!amp||!input||input.b!==ground||amp.a===input.a||nodes.some(t=>spanOf(t)>46)||
@@ -21,11 +21,12 @@ export function amplifier(d:DiagramProps):ReactNode {
   if(direct?(inverse||edges.length!==2):(!feedback||!feed||feedback===feed||edges.length!==4))return
   const brighter=d.active===amp?blue:ink
   const focus=!hidden&&d.active===amp
-  const clipped=focus&&s.amplifier?.rail!=='linear'
+  const pins=focus||detail==='pins'
+  const clipped=pins&&s.amplifier?.rail!=='linear'
   const minus=126,plus=179,center=(minus+plus)/2
   const nearX=114,outX=278,axisX=inverse?22:100
   const inputY=inverse?minus+63:plus+49
-  return <Paper width={322} height={inverse?266:296} title={zh?'运放输入和反馈路径':'Op-amp input and feedback paths'}>
+  return <Paper width={322} height={inverse?(pins?266:238):296} title={zh?'运放输入和反馈路径':'Op-amp input and feedback paths'}>
     <path d="M114 126H157M114 126V43H176M216 43H278V152.5H250M278 152.5H306"/>
     {direct?<path d="M176 43H216"/>:
       <Component d={d} x={196} y={43} p={feedback!} flip={feedback!.a===amp.a}/>}
@@ -44,10 +45,12 @@ export function amplifier(d:DiagramProps):ReactNode {
       {Number.isFinite(amp.low)&&<Label text={(zh?'限幅 ':'Rails ')+metric(amp.low,'V')+' … '+metric(amp.high,'V')} x={220} y={220} color={clipped?hot:sub} size={13}/>}
     </g>
     {!direct&&<Joint x={nearX} y={minus} name={amp.minus} above={false}/>}
+    {!direct&&pins&&<g><path d="M111 120L92 87H50" stroke={clipped?hot:blue} strokeDasharray="3 3"/>
+      <Label text={'V− = '+metric(s.potential.get(amp.minus)!,'V')} x={57} y={73} color={clipped?hot:blue} size={13.5} bold mask/></g>}
     <Joint x={outX} y={center} name={amp.a} above/>
     <Label x={inverse?22:100} y={inverse?95:162} text={input.a} bold mask/>
     {focus&&<Label x={270} y={center+23} text={metric(s.branch.get(amp.id)!.v,'V')} color={clipped?hot:blue} bold/>}
-    {focus&&<g><path stroke={line} d="M170 237H306"/>
+    {pins&&<g><path stroke={line} d="M170 237H306"/>
       <Label x={230} y={251} color={clipped?hot:blue} size={13.5} text={clipped?
         (zh?'限幅，V+ ≠ V−':'Clipped · V+ ≠ V−'):(zh?'线性区，V+ = V−':'Linear · V+ = V−')}/></g>}
   </Paper>

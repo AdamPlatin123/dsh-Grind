@@ -1,3 +1,4 @@
+import { compareKeys, pointName } from './math-region-key.js'
 import { captionFor } from './math-caption.js'
 import type { Chalk, Part, Study, Reading } from './types.js'
 import { field, numberStr as n } from './math-expression.js'
@@ -66,8 +67,11 @@ export function factsFor(a:MathState,zh:boolean):Study{
     const p=f.part,vars=f.params.map(k=>k+' = '+n(Number(p[k]??a.scene.vars?.find(v=>v.name===k)?.value))).join(', ')
     facts.set(p.id,p.id+'(x) = '+String(p.fn)+' · x ∈ ['+n(f.lo)+', '+n(f.hi)+']'+(vars?' · '+vars:''))
   }
+  const keys=compareKeys(a.marks)
   for(const m of a.marks){
-    facts.set(m.part.id,m.note)
+    const key=keys.get(m)
+    const ids=key&&m.roots?.map((_,i)=>pointName(key,i)).join(', ')
+    facts.set(m.part.id,ids?ids+' · '+m.note:m.note)
     if(m.value!==undefined)answers.set(m.part.id,{label:m.label,value:m.value})
   }
   for(const g of a.geo){

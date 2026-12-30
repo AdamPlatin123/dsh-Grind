@@ -123,7 +123,12 @@ describe('检查', () => {
     const before = [{ steps: steps(plane, { type: 'vector', target: 'p', name: 'w', x: 1, y: 1 }) }] as unknown as Segment[]
     const next = steps({ type: 'vector', target: 'p', name: 'q', combo: [{ of: 'w', by: 2 }] })
     expect(checkSteps({ kind: 'answer', steps: next, onBoard: elementsOf(before), drawn: actionsOf(before), checkTex })).toEqual([])
-    expect(salvage({ kind: 'answer', steps: next, onBoard: elementsOf(before), checkTex }).dropped).toEqual([1])
+    // The snapshot already includes w. A missing history list should not erase it.
+    const recovered = salvage({ kind: 'answer', steps: next, onBoard: elementsOf(before), checkTex })
+    expect(recovered.dropped).toEqual([])
+    expect(recovered.steps).toEqual(next)
+    const withoutW = elementsOf([{ steps: steps(plane) }])
+    expect(salvage({ kind: 'answer', steps: next, onBoard: withoutW, checkTex }).dropped).toEqual([1])
   })
   it('一段课只说不画，退回去重写', () => {
     const talk = Array.from({ length: 5 }, (): Step => ({ say: '说一句。' }))

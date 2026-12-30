@@ -1,5 +1,5 @@
 /** A small declarative object language shared by the live board, the replay and the tutor. */
-export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage' | 'algebra' | 'phasor' | 'exchange' | 'chance' | 'wave' | 'rig' | 'incline' | 'catalyst' | 'sightline' | 'linked'
+export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage' | 'algebra' | 'phasor' | 'exchange' | 'chance' | 'wave' | 'rig' | 'incline' | 'catalyst' | 'sightline' | 'linear' | 'linked'
 export type Field = string | number | boolean | string[] | number[]
 export interface Part { id: string; kind: string; [field:string]: Field | undefined }
 export interface Change { id: string; [field:string]: Field | undefined }
@@ -66,6 +66,8 @@ export interface ChalkViewProps {
   /** Only for an ordinary question after a worked example. The outer shell
    * still masks computed captions, controls, comparisons and tracks. */
   preview?:'pairs'|'elapsed'|'firstFace'|undefined
+  /** In a verbal wiring explanation do not display the final transfer plot yet. */
+  detail?:'wiring'|'pins'|undefined
   /** When a guess can be placed directly on the picture. */
   predict?:((v:number)=>void)|undefined
   guess?:number|undefined

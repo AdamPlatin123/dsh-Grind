@@ -22,7 +22,9 @@ function marker(s:string,item:Measure,group:Measure[]){
   return left+item.raw+right
 }
 function hingeAndRoller(s:string,parts:Part[],a:string,b:string){
-  const reverse=/(?:右|B)端(?:为|是)?[铰固]|左端(?:为|是)?滚|(?:right|B)\s*(?:is (?:a )?)?pin|roller at (?:A|the left)\b/i.test(s)
+  const smooth=/(?:水平光滑|光滑(?:的)?水平)(?:支座|支承|台面|支点|支撑)|smooth horizontal support/i
+  const hinge=/(?:左|右|A|B)端[^,;。]{0,8}铰|(?:left|right|at [AB]).{0,20}(?:hinge|pin)|(?:hinge|pin).{0,10}(?:left|right|at [AB])\b/i
+  const reverse=/(?:右|B)端(?:用|由|为|是)?(?:一个)?[铰固]|左端(?:为|是)?滚|(?:right|B)\s*(?:is (?:a )?)?pin|roller at (?:A|the left)\b/i.test(s)
   const pin=reverse?b:a,roller=reverse?a:b
   if(fixed.test(s)){
     parts.push({id:'H',kind:'fixed',at:pin})
@@ -30,7 +32,10 @@ function hingeAndRoller(s:string,parts:Part[],a:string,b:string){
     if(!/简支|simply supported|铰|滚[动轮支]|杆端固定在|hinge|pin|roller/i.test(s))return
     if(!/两(?:端|个)(?:均为|都是|都是用)?滚|two rollers/i.test(s))parts.push({id:'H',kind:'pin',at:pin})
     else parts.push({id:'H',kind:'roller',at:pin})
-    if(/简支|simply supported|滚[轮动支]|roller/i.test(s))parts.push({id:'R',kind:'roller',at:roller})
+    if(/简支|simply supported|滚[轮动支]|roller/i.test(s)||smooth.test(s)&&hinge.test(s)&&
+      (reverse?/(?:左|A)端[^,;。]{0,16}光滑|(?:left|at A).{0,15}smooth|smooth horizontal support.{0,10}(?:left|at A)\b/i:
+        /(?:右|B)端[^,;。]{0,16}光滑|(?:right|at B).{0,15}smooth|smooth horizontal support.{0,10}(?:right|at B)\b/i).test(s)&&
+      !/斜面|斜支座|墙面|竖直(?:支|面)|倾斜|inclined|vertical (?:support|surface)/i.test(s))parts.push({id:'R',kind:'roller',at:roller})
     else if(/两端(?:均为|都是)?铰|two pins/i.test(s))parts.push({id:'R',kind:'pin',at:roller})
   }
 }
@@ -178,7 +183,8 @@ export function draft(q:Inquiry):Chalk{
   const ask=asksArm.test(s)?'arm':asksSum.test(s)?'sum':reaction?'reaction':asksBalance.test(s)?'balance':forces.length+couples.length+intensities.length>1?'sum':'moment'
   let target:string|undefined,component:string|undefined
   if(ask==='reaction'){
-    const pos=/左(?:端|支座)|A\s*(?:点|端)?\s*(?:的)?(?:支座)?反力|left reaction|at A\b/i.test(s.split(/计算|求|多少|find|determine/i).at(-1)!)?a:b
+    const requested=s.split(/计算|求|find|determine/i).at(-1)!.split(/[,;。?!]/).filter(Boolean).at(-1)??''
+    const pos=/左(?:端|侧|支座)|A\s*(?:点|端|处)?\s*(?:的)?(?:支座)?(?:反力|托力|支反力)|\bleft\b|at A\b/i.test(requested)?a:b
     const p=parts.find(p=>p.at===pos&&(p.kind==='pin'||p.kind==='roller'||p.kind==='fixed'))
     target=cable?'T':p?.id
     if(fixed.test(s)&&/固定端(?:的)?(?:反)?[力弯]矩|fixed.end moment/i.test(s)){component='couple';target='H'}
