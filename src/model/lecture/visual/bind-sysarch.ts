@@ -1,4 +1,5 @@
 import { Conditions, none, type Binding } from './bind-core.js'
+import { bypassMux } from './bind-sysarch-bypass.js'
 import { clockPage } from './bind-sysarch-clock.js'
 import { priorityLock } from './bind-sysarch-lock.js'
 
@@ -212,6 +213,7 @@ function busSettings(c: Conditions) {
 
 export function bind(model: string, text: string): Binding {
   if (!text.trim()) return none()
+  if (model === 'bypassmux') return bypassMux(text)
   if (model === 'packettrain') return packet(new Conditions(text))
   if (model === 'prioritylock') return priorityLock(new Conditions(text))
   if (model === 'clockpage') return clockPage(new Conditions(text))
