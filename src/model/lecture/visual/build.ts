@@ -150,7 +150,7 @@ function declaredSetup(scope:Scope,match:Match,q:Inquiry):Draft|undefined {
     if(s.do&&!ordinary.has(s.do.type)||inviteOf(s.do)||alteration.test(t)||
       /[?？]|因此|那么|算出|结果|答案|得到|原来|其实|可知|所以|等于|相当于|若|如果|猜|试一试|反过来|再看|另一个例|下一|其余|练习|instead|therefore|result|answer|suppose|what if|predict/i.test(t))return
     if(domain==='graph'){
-      const seed=declareVertices(q,t)
+      const seed=declareVertices(q,t,true)
       if(seed&&!incompatible(q,seed)&&inspect(seed).ok)return {say:t,do:seed}
       if(graphNames.test(t)||numerical.test(t))return
     }else if(numerical.test(t)){
