@@ -92,7 +92,7 @@ function patchErrors(scene:Chalk,{add=[],drop=[],set=[]}:Revision):string[] {
 }
 
 /** Replacing a connected object may require editing several references in the same transaction. Never delete other objects implicitly. */
-export function revise(scene:Chalk,patch:Revision,zh=true):Snapshot {
+function transact(scene:Chalk,patch:Revision,zh:boolean):Snapshot {
   const {set=[],add=[],drop=[],vars=scene.vars,at=scene.at}=patch
   const issues=patchErrors(scene,patch)
   if(issues.length)return bad(...issues)
@@ -112,9 +112,12 @@ export function revise(scene:Chalk,patch:Revision,zh=true):Snapshot {
   return inspect(next,zh)
 }
 
-/** Editing one handle bound to a parameter must update every dependent element. */
-export function manual(scene:Chalk,patch:Revision,zh=true):Snapshot {
-  if(!scene.vars?.length || !patch.set?.length || patch.vars)return revise(scene,patch,zh)
+/** Moving a bound handle — whether via the tutor or the student — updates every dependent object.
+ * Supply an explicit vars list with set to detach or rebind an object intentionally. */
+export function revise(scene:Chalk,patch:Revision,zh=true):Snapshot {
+  if(!scene.vars?.length || !patch.set?.length || patch.vars)return transact(scene,patch,zh)
+  const issues=patchErrors(scene,patch)
+  if(issues.length)return bad(...issues)
   const assigned=new Map<string,number>()
   const changes:Change[]=[]
   for (const p of patch.set) {
@@ -130,8 +133,10 @@ export function manual(scene:Chalk,patch:Revision,zh=true):Snapshot {
     if(Object.keys(row).length>1)changes.push(row)
   }
   const vars=scene.vars.map(k=>assigned.has(k.name)?{...k,value:assigned.get(k.name)!}:k)
-  return revise(scene,{...patch,set:changes,vars},zh)
+  return transact(scene,{...patch,set:changes,vars},zh)
 }
+
+export const manual=revise
 
 export function facts(scene:Chalk,zh=true):string {
   const s=inspect(scene,zh)

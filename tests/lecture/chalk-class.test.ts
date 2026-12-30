@@ -47,6 +47,9 @@ it('图里只有命名数据。拒绝重复 id 和越界引用，原子改图不
 it('在任意一个关联对象上精确改数，其他对象一起跟随。原稿、边的字面引用和预测都可回放',()=>{
   const copy=structuredClone(base)
   const result=manual(base,{set:[{id:'m',weight:8.03}]})
+  expect(revise(base,{set:[{id:'m',weight:8.03}]})).toEqual(result)
+  expect(revise(base,{set:[{id:'m',weight:8.03},{id:'n',weight:5}]}).ok).toBe(false)
+  expect(revise(base,{set:[{id:'m',weight:8.03},{id:'m',weight:8.03}]}).ok).toBe(false)
   if(!result.ok)throw Error(result.issues.join())
   expect(result.resolved.parts.slice(3,5).map(e=>e.weight)).toEqual([8.03,8.03])
   expect(result.scene.parts[4]?.weight).toBe('$t')
@@ -95,7 +98,8 @@ it('给定有向边和起点，不用默认例题；改一条有向边后矩阵�
 })
 
 it('只有当前举手路径能沿用追问里的改动，继续听课时回原稿',()=>{
-  const edit=(id:string,value:number)=>({say:id,do:{type:'revise' as const,target:'trip',set:[{id,weight:value}]}})
+  // These particular legs change independently: detach each one while preserving the other binding.
+  const edit=(id:string,value:number)=>({say:id,do:{type:'revise' as const,target:'trip',set:[{id,weight:value}],vars:base.vars!}})
   const first=lesson(1,[{say:'开始',do:base}])
   const one=lesson(2,[edit('m',8)],'s1:0')
   const two=lesson(3,[edit('n',12)],'s2:0')
@@ -247,4 +251,35 @@ it('原题分几笔画完时，后添的边也要对得上；举手时只带已�
   const begin={say:'先摆好图的 4 个顶点。',do:diagram}
   expect(paint(text,[begin,step('S')]).gaps).toHaveLength(0)
   expect(paint(text,[begin,step('T')]).gaps).toHaveLength(1)
+})
+
+it('接法没变时核对当前数值。条件句、疑问、同阻重名、舍入都不能误拦',()=>{
+  const diagram:Chalk={type:'chalk',domain:'circuit',id:'bus',parts:[
+    {id:'U',kind:'source',a:'P',b:'0',value:6},{id:'R1',kind:'resistor',a:'P',b:'J',value:2},
+    {id:'R2',kind:'resistor',a:'J',b:'0',value:3},{id:'R3',kind:'resistor',a:'J',b:'0',value:6,find:'current'},
+  ]}
+  const line=(say:string,scene=diagram)=>paint('电路原理',[{say,do:scene}])
+  for(const phrase of ['R3 的电流是 0.5 A。','6 Ω 支路的电流是 500 mA。','如果断开 R2，R3 的电流是 0.75 A。','R3 的电流是 750 mA？','R3 两端电压为 3 V。'])
+    expect(line(phrase).gaps,phrase).toEqual([])
+  const doubled={...diagram,parts:diagram.parts.map(p=>p.id==='R2'?{...p,value:6}:p)}
+  expect(line('6 Ω 支路的电流是 50 mA。',doubled).gaps).toEqual([])
+  for(const phrase of ['6 Ω 支路的电流是 0.75 A。','流过 R3 的电流是 50 mA。','R3 两端电压是 6 V。']){
+    const p=line(phrase)
+    expect(p.gaps,phrase).toHaveLength(1)
+    expect(p.issues[0]?.message).toContain('computed reading')
+  }
+  const p=paint('电路原理',[{say:'看接点。',do:diagram},{say:'R3 电流为 750 mA。',do:{type:'revise',target:'bus',drop:['R2']}}])
+  expect(p.gaps).toEqual([])
+  const leak=line('R3 电流为 500 mA。先猜一下。',{...diagram,guess:'多少安？'})
+  expect(leak.issues[0]?.message).toContain('prediction')
+})
+
+it('只对唯一的切线核对当下的斜率，算式和指向另一时刻的问题照常保留',()=>{
+  const diagram:Chalk={type:'chalk',domain:'math',id:'p',parts:[
+    {id:'f',kind:'curve',fn:'x^2',xMin:-4,xMax:4},{id:'t',kind:'tangent',f:'f',x:-2.8},
+  ]}
+  const lesson=(say:string)=>paint('导数的几何意义',[{say:'取这个点。',do:diagram},{say}])
+  expect(lesson('切线斜率是 -5.6。').gaps).toEqual([])
+  expect(lesson('如果把切点换到 3，切线斜率是 6。').gaps).toEqual([])
+  expect(lesson('切线斜率等于 5.6。').issues[0]?.message).toContain('computed reading')
 })

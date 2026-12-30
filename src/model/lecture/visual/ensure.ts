@@ -15,6 +15,7 @@ import { courseViews } from './need-course.js'
 import { selectModels } from '../physics/choose.js'
 import { demandFor, type Demand, type PartContext } from './demand.js'
 import { bind, exactExperiment, paramsAgree, sameSettings } from './conditions.js'
+import { wrongChalkReading } from './chalk-readings.js'
 import { wrongReading } from './readings.js'
 import { fieldDrawing } from './bjtguide-field.js'
 import { electricalDrawing } from './signalguide-board.js'
@@ -157,12 +158,12 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       steps[index]=step
     }
     const actions=stepActions(step)
-    const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics')
+    const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics'||item?.type==='chalk')
     const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
-    if (current?.type==='physics' && !held.test(step.say) && !plan.gaps.some(g=>g.index===index)) {
-      const conflict=wrongReading(current,step)
+    if ((current?.type==='physics' && !held.test(step.say) || current?.type==='chalk') && !plan.gaps.some(g=>g.index===index)) {
+      const conflict=current.type==='chalk'?wrongChalkReading(current,step.say):wrongReading(current,step)
       if (conflict) {
-        const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:[current.model],explicit:true,
+        const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:current.type==='physics'?[current.model]:[],explicit:true,
           line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'}
         plan.updates=plan.updates.filter(message=>!message.startsWith('step '+(index+1)+':'))
         plan.required=true
