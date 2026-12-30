@@ -13,6 +13,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
+import { withholdResult } from './withheld.js'
 import { renderers } from './registry.js'
 
 type Drawing = Extract<Item,{kind:'chalk'}>
@@ -92,11 +93,13 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const [issue,report]=useState('')
   const [compare,side]=useState(item.moves.at(-1)?.action.compare===true)
   const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
-  const hidden=!!item.action.guess&&item.beat>=0&&!item.moves.length&&turn.waiting
+  const inline=!!item.action.guess&&item.beat>=0&&!item.moves.length&&turn.waiting
   const base=current.scene
   const trial=edits.at(-1)
   const playback=useSyncExternalStore(player.subscribe,player.getView,player.getView)
   const phase=playback.phase
+  const held=!item.action.guess&&withholdResult(playback.beats[beat],base,current.study.prediction)
+  const hidden=inline||held
   const editing=!!trial&&!hidden&&phase!=='playing'
   const [rewriting,open]=useState(false)
   const scrubbing=useRef(false)
@@ -195,14 +198,14 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
-      data-mode={hidden?'guess':editing?'explore':'lesson'}>
+      data-mode={held?'question':hidden?'guess':editing?'explore':'lesson'}>
     {(title||!frozen&&!hidden||scene.example)&&<div className="dt2-chalk-heading">
       <strong>{scene.example&&<span className="dt2-chalk-example">{zh?'例':'Example'}</span>}{title}</strong>
       {!frozen&&!hidden&&<button type="button" className="dt2-chalk-op dt2-chalk-mode" data-chalk-explore
         onClick={()=>{if(editing)reset();else {player.pause();save([visible]);side(false);returnToPicture()}}}>
         {editing?(zh?'↶ 回到板书':'↶ Restore'):(zh?'自己试试':'Try it')}</button>}
     </div>}
-    {hidden&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
+    {inline&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
       ready={mark!==undefined&&validPrediction(item.action,[mark])} touched={mark!==undefined}
       onStart={start} onReset={()=>predict(undefined)} onReveal={()=>{if(mark!==undefined)turn.decide([mark])}}>
       <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
@@ -221,6 +224,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     </div><div><div className="dt2-chalk-compare">{second}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
+    {held&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
     {!hidden&&!editing&&item.beat>=0&&!item.moves.length&&turn.guess&&frame===to&&
       <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}
     {editable&&<>

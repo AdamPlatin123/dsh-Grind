@@ -106,7 +106,14 @@ function transact(scene:Chalk,patch:Revision,zh:boolean):Snapshot {
   }
   parts.push(...add)
   const focus=patch.focus??scene.focus?.filter(k=>!drop.includes(k))
-  const next:Chalk={...scene,parts,vars,at,focus,title:patch.title??scene.title}
+  // A free-form title may quote the old values, part names or topology. Do
+  // not keep it on an edited drawing unless the author explicitly renews it.
+  const changed=!!(add.length||drop.length||set.some(p=>{
+    const old=scene.parts.find(o=>o.id===p.id)
+    return Object.keys(p).some(k=>p[k]!==old?.[k])
+  })||patch.vars&&(vars?.length!==scene.vars?.length||vars?.some(v=>scene.vars?.find(o=>o.name===v.name)?.value!==v.value)))
+  const title=patch.title??(changed?undefined:scene.title)
+  const next:Chalk={...scene,parts,vars,at,focus,title}
   delete next.guess
   if(patch.track===false)delete next.track
   else if(patch.track)next.track=patch.track

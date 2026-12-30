@@ -25,7 +25,7 @@ export function WaitedHere(): ReactNode {
 export interface Brief { readonly ask?: string | undefined; readonly points: readonly string[] }
 
 /** 第一段课要现备，得等一会儿。空等不如先想一想这一节要解决什么。 */
-export function Preparing({ topic, since, brief, onSample }: { readonly topic: string; readonly since: number; readonly brief?: Brief | undefined; readonly onSample: (() => void) | undefined }): ReactNode {
+export function Preparing({ topic, since, brief, onSample, scratch }: { readonly scratch?: ReactNode; readonly topic: string; readonly since: number; readonly brief?: Brief | undefined; readonly onSample: (() => void) | undefined }): ReactNode {
   const copy = useText()
   return (
     <Hero topic={topic} say={copy.preparing} building mood="think" data-dt2-wb-phase="empty">
@@ -36,6 +36,7 @@ export function Preparing({ topic, since, brief, onSample }: { readonly topic: s
           {brief.points.length > 0 && <><small>{copy.willCover}</small><ul>{brief.points.map((point) => <li key={point}><Line text={point} /></li>)}</ul></>}
         </section>
       )}
+      {scratch}
       {onSample && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="sample" onClick={onSample}><Icon name="play" />{copy.whileWaiting}</button>}
     </Hero>
   )

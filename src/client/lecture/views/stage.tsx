@@ -33,6 +33,7 @@ import { RetellDock } from './retell.js'
 import { useRetell } from './retell-state.js'
 import { VoicePick } from './voices.js'
 import { Preparing } from './waiting.js'
+import { FirstDrawing,firstDrawing } from '../chalk/first.js'
 import { Hero, Opening } from '../../ui/hero.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
@@ -271,6 +272,25 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   const { fast, press } = useKeys({ root, player, blocked: pen || talking !== undefined || view.active < 0, play, usual })
 
+  // This sheet is never made from course notes or a background profile. A
+  // finished lesson can arrive while it is open, without overwriting a drag.
+  const [sheet,setSheet]=useState<{key:string;open:boolean}>()
+  const fresh=!offline&&!points&&!puzzle&&!check&&!ask&&!lecture?.lecture.background&&lecture?.lecture
+  const subject=fresh?fresh.topic:''
+  const key=fresh?JSON.stringify([fresh.sessionId,fresh.createdAt,subject]):''
+  const opened=!!key&&sheet?.key===key&&sheet.open
+  const empty=!!lecture&&!lecture.segments.length
+  const wantSheet=!!key&&(empty||opened)
+  const draft=useMemo(()=>wantSheet?firstDrawing(subject,locale==='zh'):[],[subject,locale,wantSheet])
+  const canSketch=draft.length>0
+  useEffect(()=>{
+    if(!empty||running||!canSketch||sheet?.key===key)return
+    const id=setTimeout(()=>setSheet({key,open:true}),2500)
+    return ()=>clearTimeout(id)
+  },[empty,running,canSketch,sheet,key])
+  if(opened&&canSketch)return <FirstDrawing offer={offer} key={key} steps={draft} topic={subject} ready={!empty} leave={()=>setSheet({key,open:false})}/>
+  const scratch=canSketch?<button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="first-open" onClick={()=>setSheet({key,open:true})}>
+    {locale==='zh'?'先在图上试试':'Try the drawing first'}</button>:undefined
   const opening = <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
   if (!reply) return loadFailed ? <Hero topic={prefill?.topic ?? ''} title={copy.loadFailed} say={copy.loadFailedHint}><button type="button" className="dt2-btn dt2-btn-accent" onClick={refresh}>{copy.retry}</button></Hero> : opening
   if (!lecture) {
@@ -284,11 +304,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   if (view.phase === 'empty') {
     // 课读到了，只是还没装进播放器：这一眼不能说「导师停下了」
     if (lecture.segments.length > 0) return opening
-    if (running) return <Preparing topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.requestedAt ?? lecture.lecture.createdAt)} brief={points && { ask: puzzle, points }} onSample={onSample} />
+    if (running) return <Preparing scratch={scratch} topic={lecture.lecture.topic} since={calledAt ?? Date.parse(lecture.lecture.requestedAt ?? lecture.lecture.createdAt)} brief={points && { ask: puzzle, points }} onSample={onSample} />
     return (
       <Hero topic={lecture.lecture.topic} say={reply.prompted === false ? copy.noAgent : copy.idle} data-dt2-wb-phase="empty">
         <div className="dt2-row">
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="call-again" onClick={() => { setCalledAt(Date.now()); void act(() => api.more()) }}>{copy.callAgain}</button>
+          {scratch}
           {onChat && <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}
         </div>
         {notice && <p className="dt2-error" role="alert">{notice}</p>}
