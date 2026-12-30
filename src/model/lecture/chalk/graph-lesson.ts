@@ -7,7 +7,8 @@ import { demonstrate } from './graph-demonstrate.js'
 import { seatsOf } from './graph-place.js'
 import { asksOnly, badRouteEnds, routeCostIssue } from './graph-routes.js'
 import { routeUnit } from './graph-stops.js'
-import { cleanText } from './graph-read.js'
+import { cleanText, withoutNeighbourRule } from './graph-read.js'
+import { exampleTitle,neighbourQuestion,neighbourShape } from './graph-premise.js'
 import { sharedFriend } from './graph-people.js'
 import { timeWords } from './graph-route-speech.js'
 
@@ -164,7 +165,7 @@ function transfer(g:Network,i:number) {
   return undefined
 }
 
-function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
+function introduce(scene:Chalk,text:string,zh:boolean,social=false,whole=false):Proposal {
   const g=network(scene),walk=g.walk!,target=scene.id
   const contrast=scene.example&&g.algorithm==='none'&&g.start<0&&pairRelation(text)
   const first=g.start>=0?g.start:g.rows.findIndex((r,i)=>contrast?!!transfer(g,i):r.length>0)
@@ -211,7 +212,7 @@ function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
   const rest=scene.parts.filter(p=>p.kind==='edge'&&!local.has(p.id))
   const initial:Chalk={...scene,focus:[here.id]}
   // Only a teacher's own example may be introduced in pieces. A student's graph is intact at first sight.
-  if(scene.example&&rest.length&&branch.length){
+  if(scene.example&&!whole&&rest.length&&branch.length){
     // A one-step repair must already show the two-hop path, not an
     // isolated destination that only becomes reachable in a later step.
     const ready=contrast&&transit&&route
@@ -326,5 +327,13 @@ export function fresh(q:Inquiry):Proposal|undefined{
   const scene:Chalk={type:'chalk',domain:'graph',id:q.id,parts:[...vertices,...edges,opt],...(!supplied?{example:true}:{})}
   const errors=checkGraph(scene)
   if(errors.length)return fail(errors.join(' '))
-  return introduce(scene,query,zh,input.social)
+  // A single-frame fallback cannot leave a vertex isolated until later.
+  const whole=!!scene.example&&withoutNeighbourRule(q.text)!==q.text
+  if(whole){
+    const shape=neighbourShape(scene)
+    if(!neighbourQuestion(q.text)||!shape||shape.groups.length!==1||shape.isolated.length)
+      return say('不能按这些限制构造合适的图。','Cannot build an example with these constraints.')
+    scene.title=exampleTitle(zh)
+  }
+  return introduce(scene,query,zh,input.social,whole)
 }

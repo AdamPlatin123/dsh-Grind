@@ -105,7 +105,19 @@ function transact(scene:Chalk,patch:Revision,zh:boolean):Snapshot {
     parts.push(fields?{...part,...fields}:part)
   }
   parts.push(...add)
-  const focus=patch.focus??scene.focus?.filter(k=>!drop.includes(k))
+  // Never let the previous explanation dim the very edge the tutor just changed.
+  // A requested focus (including []) always wins, as does a running traversal.
+  let focus=patch.focus??scene.focus?.filter(k=>!drop.includes(k))
+  if(scene.domain==='graph'&&patch.focus===undefined&&scene.focus?.length&&
+     !parts.some(p=>p.kind==='walk'&&p.algorithm&&p.algorithm!=='none')){
+    const edited=parts.filter(p=>{
+      if(p.kind!=='edge')return false
+      if(add.includes(p))return true
+      const old=byId.has(p.id)&&scene.parts.find(v=>v.id===p.id)
+      return old&&['from','to','weight','directed'].some(k=>old[k]!==p[k])
+    })
+    if(edited.length)focus=edited.map(p=>p.id)
+  }
   // A free-form title may quote the old values, part names or topology. Do
   // not keep it on an edited drawing unless the author explicitly renews it.
   const changed=!!(add.length||drop.length||set.some(p=>{

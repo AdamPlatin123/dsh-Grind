@@ -2,6 +2,7 @@ import { metric,ohmic } from '../../../model/lecture/chalk/circuit-net.js'
 import { solve } from '../../../model/lecture/chalk/circuit-solve.js'
 import type { Result } from '../../../model/lecture/chalk/circuit-solve.js'
 import type { Chalk } from '../../../model/lecture/chalk/types.js'
+export { loadQuestion,loadAnswer } from '../../../model/lecture/chalk/circuit-answer-load.js'
 export { questionSplit,switchQuestion,switchedAnswer } from '../../../model/lecture/chalk/circuit-answer-switch.js'
 
 // "Total" is unambiguous only for a passive load with one source.

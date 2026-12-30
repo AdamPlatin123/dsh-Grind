@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
-import { BLOCK_R, boundsOf, centreOf, corners, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, turned, wordsOf } from '../../../model/lecture/scene.js'
+import { BLOCK_R, boundsOf, centreOf, corners, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
@@ -127,7 +127,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
         <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-line">
           {Array.from({ length: part.around ?? 1 }, (_, i) => {
             const [from, to] = [a, b].map((end) => toPx(turned(end, about, (360 / (part.around ?? 1)) * i))) as [Vec, Vec]
-            return <path key={i} {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)})` : undefined} />
+            return <path key={i} {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'})` : undefined} />
           })}
           {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}>{said.text}</text></g>}
         </g>
@@ -207,7 +207,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
   return (
     <div className="dt2-wb-figure dt2-wb-scene">
       <svg className="dt2-wb-paper" width={w} height={h} role="group" aria-label={plainMath(item.action.label ?? copy.name)}>
-        <defs><marker id={`dt2-wb-tip-${domId(item.at)}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path className="dt2-wb-scene-tip" d="M0 1L9 5L0 9z" /></marker></defs>
+        <defs>{[undefined, ...TONES].map(tone => <marker key={tone ?? 'base'} data-tone={tone} id={`dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path className="dt2-wb-scene-tip" d="M0 1L9 5L0 9z" /></marker>)}</defs>
         {ORDER.map((is) => <g key={is}>{drawn.filter((part) => part.is === is).map(draw)}</g>)}
         {open.map(({ id, hand, way }) => {
           const at = toPx(reach(now.places.get(id)!, way, REACH - 1.4))

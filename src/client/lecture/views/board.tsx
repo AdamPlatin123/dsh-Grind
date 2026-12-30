@@ -33,7 +33,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
-import { answeredPicture,alongside } from '../chalk/answered.js'
+import { answerDrawing,alongside } from '../chalk/answered.js'
 import { ChalkCard } from '../chalk/board.js'
 import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
@@ -341,7 +341,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-retell={talking || undefined} data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
-            const answered=group.instant===undefined?undefined:answeredPicture(groups,index,view.beats,questionTopic)
+            const answered=group.instant===undefined?undefined:answerDrawing(groups,index,view.beats,questionTopic)
             if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。

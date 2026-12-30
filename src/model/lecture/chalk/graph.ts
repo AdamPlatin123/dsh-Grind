@@ -89,7 +89,7 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
   const label=(i:number)=>visible.get(graph.vertices[i]!.id)!
   if(complete){
     const extra=Array.from(visible.values()).find(n=>!allowedNames.has(n))
-    if(extra&&!numeric.n)return say('题中没有顶点 '+extra+'。','Vertex '+extra+' is absent from the question.')
+    if(extra&&(numeric.n===undefined||spec.declared.length===numeric.n))return say('题中没有顶点 '+extra+'。','Vertex '+extra+' is absent from the question.')
   }
   if(expectedUnit&&(graph.unit||spec.query!==undefined&&graph.edges.length===links.length&&graph.weighted)&&graph.unit!==expectedUnit)return say('边权单位与题设不同。','Edge units differ from the question.')
   if(!continuing&&spec.query!==undefined&&links.length&&links.every(l=>l.weight===undefined)&&graph.edges.some(e=>e.weighted&&(e.weight!==1||!!graph.unit)))

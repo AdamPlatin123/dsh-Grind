@@ -16,6 +16,7 @@ import { alteration,graphNames,given,suggest,ordinary,fitsSource,declaredSetup }
 import { gridRecall,editedGrid } from './grid-recall.js'
 import { graphItinerary } from './graph-itinerary.js'
 import { graphDelta } from './graph-delta.js'
+import { neighbourStep } from './graph-premise.js'
 import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
@@ -48,8 +49,6 @@ const tag:Record<ChalkDomain,Demand['kind']>={
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
 const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
-
-
 interface Paint {
   step?:Step
   status?:string
@@ -229,7 +228,8 @@ export function buildFor(scope:Scope):Paint|undefined {
       if(typeof ride==='string')return {missing:{d:shape('graph',step,zh),why:ride,remove:false}}
       if(ride&&revise(previous,ride,zh).ok)return {step:beside(step,ride),status:'traced'}
     }
-    const cue=graphDelta(previous,line,seen)??rowReference(previous,line)
+    const sample=answered||onlyOriginal?undefined:neighbourStep(previous,source,steps,index,zh)
+    const cue=sample??graphDelta(previous,line,seen)??rowReference(previous,line)
     if(cue&&revise(previous,cue,zh).ok)return {step:beside(step,cue),status:'pointed'}
   }
   const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)

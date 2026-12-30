@@ -256,7 +256,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
       continue
     }
-    if(step.beside?.type==='schematic'&&!d?.analog&&!broken?.has(i)){record(step);continue}
+    if((step.beside?.type==='schematic'||opening&&i===0&&a?.type==='write'&&step.beside?.type==='scene')&&!d?.analog&&!broken?.has(i)){record(step);continue}
     const standard=()=>d&&!protective(d,step)?
       together(d,'original',step)?.beside??supplied(d,'original',check,known).action:undefined
     const live=buildFor({frame,known,steps,index:i,latest,id:()=>freshId(used,'live'),d,standard,pending})

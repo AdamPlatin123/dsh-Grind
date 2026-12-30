@@ -1,3 +1,5 @@
+import { exampleAtAnswer } from './chalk/answer-example.js'
+import { loadAtAnswer } from './chalk/circuit-answer-load.js'
 import { switchAtAnswer } from './chalk/circuit-answer-switch.js'
 import { orderBeats } from './order.js'
 import { stepActions, stepKey, type Cursor, type Segment, type Step } from './types.js'
@@ -53,7 +55,7 @@ export function boardThrough(segments: readonly Segment[], cursor: Cursor | unde
   }).sort((a, b) => a.seq - b.seq)
   for (const answer of played) {
     if (!answer.instant) continue
-    const move = switchAtAnswer(played,answer)
+    const move = switchAtAnswer(played,answer)??loadAtAnswer(played,answer)??exampleAtAnswer(played,answer)
     // The slices above own their step arrays. Keep the saved segment and its question untouched.
     if (move) answer.steps[0] = { ...answer.steps[0]!, do: move }
   }

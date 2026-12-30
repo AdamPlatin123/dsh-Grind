@@ -4,7 +4,7 @@ import { contacts } from './graph-people.js'
 import { processFlow, readRoutes, reachQuestion, routeTopic, timedGoal } from './graph-routes.js'
 import type { Inquiry } from './types.js'
 import type { Algorithm, Display, Network, Order } from './graph-data.js'
-import { cleanText, declarations, readLinks, withoutVisitOrder, type Direction, type Link } from './graph-read.js'
+import { cleanText, declarations, readLinks, withoutNeighbourRule, withoutVisitOrder, type Direction, type Link } from './graph-read.js'
 
 export const wantsBfs=/\bBFS\b|广度优先|宽度优先|广搜|层序遍历|breadth[ -]first/i
 export const wantsDfs=/\bDFS\b|深度优先|深搜|depth[ -]first/i
@@ -84,6 +84,7 @@ function withoutPairReferences(s:string){
 }
 
 export function counts(s:string) {
+  s=withoutNeighbourRule(s)
   // A direct edge between those endpoints isn't a count of all edges.
   s=withoutPairReferences(s.replace(/((?:顶点|结点|节点|个点|两点)\s*(?:之间|间)\s*(?:只要|必须|如果)?(?:有|有没有|没有|存在|需要|隔着))\s*[一1]\s*条((?:有向|无向)?边|弧)(?=.{0,14}(?:相邻|邻接|可达|相连|直达))/gu,'$1$2'))
   // “从同一个点出发” constrains the starts, never the size of the graph.

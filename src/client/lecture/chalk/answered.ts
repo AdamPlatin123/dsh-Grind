@@ -3,13 +3,15 @@
  * pre-question drawing, saved lesson or the tutor's reference object. */
 import type { Group,Item } from '../fold.js'
 import type { Beat } from '../order.js'
+import {grown} from '../../../model/lecture/scene.js'
+import {solvedExample} from '../../../model/lecture/chalk/answer-example.js'
 import {inspect,revise} from '../../../model/lecture/chalk/state.js'
 import {requestedOnTrace} from '../../../model/lecture/chalk/circuit-spoken.js'
 import {statedCoulomb} from '../../../model/lecture/chalk/electric-input.js'
 import {pureElectric} from '../../../model/lecture/chalk/electric-study.js'
 import {probeAt} from '../../../model/lecture/chalk/motion-calc.js'
 import type {Chalk} from '../../../model/lecture/chalk/types.js'
-import {questionSplit,splitLoad,switchQuestion,switchedAnswer} from './current-change.js'
+import {questionSplit,splitLoad,switchQuestion,switchedAnswer,loadQuestion,loadAnswer} from './current-change.js'
 import {solve} from '../../../model/lecture/chalk/circuit-solve.js'
 import {finishAt,withholdResult} from './withheld.js'
 
@@ -53,6 +55,10 @@ export function alongside(items:readonly Item[],active:number,beat?:Beat) {
   return [...items.slice(0,-1).filter(i=>i!==picture),picture,note]
 }
 export function answeredPicture(groups:readonly Group[],index:number,beats:readonly Beat[],topic=''):Drawing|undefined {
+  const card=answerDrawing(groups,index,beats,topic)
+  return card?.kind==='chalk'?card:undefined
+}
+export function answerDrawing(groups:readonly Group[],index:number,beats:readonly Beat[],topic=''):Drawing|Extract<Item,{kind:'scene'}>|undefined {
   const group=groups[index]
   const at=group&&beats[group.beat]?.segment.anchor
   if(!group||group.instant===undefined||!at)return
@@ -61,13 +67,24 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
   const before=groups.slice(0,index).findLast(g=>g.segmentId===question.segment.id)
   if(!before||!before.items.some(i=>i.kind==='ask'&&beats[i.beat]?.key===at))return
   const item=singleDiagram(before.items)
-  if(item?.kind!=='chalk')return
+  if(!item)return
+  const change=solvedExample(question.segment,group.instant)
+  if(item.kind==='scene'){
+    if(change?.type!=='grow'||change.target!==item.action.id||item.grows.some(g=>g.beat>=group.beat))return
+    const parts=item.grows.reduce((all,m)=>grown(all,m.action),item.action.parts)
+    return {...item,at:group.key,beat:group.beat,grows:[],
+      action:{...item.action,label:'静止时的水平受力',parts:grown(parts,change)}}
+  }
   let snap=inspect(item.action)
   for(const move of item.moves){
     if(!snap.ok||move.beat>=group.beat)return
     snap=revise(snap.scene,move.action)
   }
   if(!snap.ok)return
+  if(change?.type==='revise'&&change.target===snap.scene.id){
+    const result=revise(snap.scene,change)
+    if(result.ok)return {...item,action:result.scene,at:group.key,beat:group.beat,moves:[]}
+  }
   if(snap.scene.domain==='motion'){
     const field=revealedField(snap.scene,question.step.do.question,
       question.segment.steps.slice(0,question.index+1).map(s=>s.say).join('\n'))
@@ -78,6 +95,10 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
     const ask=question.step.do
     if(switchQuestion(snap.resolved,ask.question)){
       const action=switchedAnswer(snap.scene,snap.resolved,ask,group.instant)
+      return action?{...item,action,at:group.key,beat:group.beat,moves:[]}:undefined
+    }
+    if(loadQuestion(snap.resolved,ask.question)){
+      const action=loadAnswer(snap.scene,snap.resolved,ask,group.instant)
       return action?{...item,action,at:group.key,beat:group.beat,moves:[]}:undefined
     }
     const divides=questionSplit(ask.question+' '+(ask.options??[]).join(' '))

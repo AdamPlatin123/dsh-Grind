@@ -36,6 +36,11 @@ export function layers(g:Network){
       row.sort((a,b)=>median(a)-median(b))
     }
   }
+  // Between two singletons all row orders give the same inter-layer crossings.
+  // Preserve the vertex order when a follow-up adds a missing link.
+  for(let i=1;i+1<group.length;i++){
+    if(group[i-1]!.length===1&&group[i+1]!.length===1)group[i]!.sort((a,b)=>a-b)
+  }
   return group
 }
 

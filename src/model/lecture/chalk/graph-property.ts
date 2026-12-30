@@ -32,7 +32,7 @@ const reach=(rows:number[][],start:number)=>{
   return seen
 }
 
-function components(rows:number[][],strong:boolean){
+export function components(rows:number[][],strong:boolean){
   const reached=rows.map((_,i)=>reach(rows,i))
   const groups:number[][]=[]
   const numbers=Array<number>(rows.length).fill(0)

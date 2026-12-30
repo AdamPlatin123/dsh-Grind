@@ -21,13 +21,17 @@ export function arrange(g:Network,available:number,drag?:Pin,degreeWidth=0){
   const padX=max+(compact?9:tall>2?42:18)+Math.min(multi-1,4)*9
   const padY=loop?72+Math.min(5,multi-1)*18:42+Math.min(4,multi-1)*13
   const digitWidth=g.edges.reduce((w,e)=>Math.max(w,widthOf(String(e.weight))),0)
-  const gap=g.weighted?Math.max(88,max*2+(compact?Math.max(32,digitWidth+21):48)):max*2+31
+  // For an unlabelled chain a short visible link is enough. Preserve the
+  // hit targets and font size. If even that fails, stack the vertices.
+  const chain=compact&&!g.weighted&&!g.directed&&tall===1&&group.length>1&&
+    g.vertices.every(v=>v.x===undefined&&v.y===undefined)
+  const gap=chain?max*2+16:g.weighted?Math.max(88,max*2+(compact?Math.max(32,digitWidth+21):48)):max*2+31
   const rowHeight=g.weighted?97:87
   // A long station name is not a reason to shrink its type or hide the goal
   // off the right edge. Rotate the *automatic grid* when it fits a narrow
   // board better. Pin coordinates stay in screen axes, including after a drag.
   const across=(group.length-1)*gap+2*padX
-  const vertical=(max>26||!!g.unit)&&across>available&&group.length>tall&&group.length>=3&&tall<=3
+  const vertical=(chain||max>26||!!g.unit)&&across>available&&group.length>tall&&group.length>=3&&tall<=3
   const width=Math.ceil(Math.max(available,vertical?(tall-1)*gap+2*padX:across))
   const depth=vertical?group.length:tall
   const height=Math.ceil(2*padY+Math.max(depth===1?44:Math.min(162,Math.max(104,width*.335)),(depth-1)*rowHeight))

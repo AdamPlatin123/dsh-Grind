@@ -40,7 +40,15 @@ export function withoutVisitOrder(s:string){
   return s.replace(visitChain,(chain,heading)=>/邻接|边集|边表|有向边|无向边|adjacency|edges?\b/i.test(chain)?chain:heading)
 }
 
-export const cleanText=(src:string)=>narrativeBreaks(withoutVisitOrder(src)).normalize('NFC')
+// A local neighbour requirement names neither endpoint. Leave explicit
+// vertex rosters, total counts and individually named links untouched.
+const vertexNoun='(?:[顶结节]?点|村子|村庄|车站|城市|站点)'
+const another='(?:(?:另(?:外)?|其[它他]|别的|不同的)(?:[一1]个?)?|[一1]个(?:别的|其[它他]|不同的)?)'+vertexNoun
+const each='(?:每(?:[一1]?个)?|各个|任意[一1]?个|所有的?)'+vertexNoun+'(?:都|均)?(?:至少|起码|最少)?(?:要|得|会)?'
+const local=new RegExp(each+'(?:[跟和与同]'+another+'(?:直接)?(?:相连|相接|相邻|有边)|(?:连到|连着|连接到?|接到)'+another+'|(?:有|拥有)(?:至少)?(?:[一1]个)?(?:邻居|邻点|邻接点)|(?:通|有)(?:往)?[一1]条(?:边|路))','gu')
+export const withoutNeighbourRule=(s:string)=>s.replace(local,' ')
+
+export const cleanText=(src:string)=>narrativeBreaks(withoutNeighbourRule(withoutVisitOrder(src))).normalize('NFC')
   .replace(/\\(?:long)?(?:right)?arrow|\\to\b|[➝⟶⟹➜⇒]|(?:--?|=)>/g,'→')
   .replace(/[⟷⇄⇆⇋]|<→|←>/g,'↔').replace(/<--?/g,'←').replace(/[—–─－‑]/g,'-')
   .replace(/[“”「」『』]/g,'"').replace(/[（）【】：，；−]/g,c=>({'（':'(','）':')','【':'[','】':']','：':':','，':',','；':';','−':'-'}[c]!))
@@ -64,6 +72,9 @@ export const cleanText=(src:string)=>narrativeBreaks(withoutVisitOrder(src)).nor
 
 /** Preserve a stated order, including isolated vertices and numeric labels. */
 export function declarations(text:string){
+  // The noun in “6 个顶点，V={…}” is a count, not the beginning of
+  // a roster that should swallow the following explicit V declaration.
+  text=text.replace(/[,，](?=\s*(?:V\s*=|[顶结节]点集))/giu,';')
   const names:string[]=[]
   const add=(s:string)=>{const n=stripName(s);if(n&&!names.includes(n))names.push(n)}
   const block=/(?:^|[^→←↔\p{Script=Latin}\d_-])(?:V\s*=\s*|(?:顶点|结点|节点|城市|站点)(?:集(?:合)?|顺序|编号)?(?:分别)?\s*(?:包括|包含|是|为|有|[=:])?\s*|\b(?:vertices|nodes)\s*(?:are|include|[:=])?\s*)[({\[]?([^{}\n;。.！？:→\-]{1,300})/giu
