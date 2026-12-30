@@ -32,12 +32,32 @@ function even(tex: string): boolean {
   for (const ch of tex.replace(/\\[{}]/g, '')) { if (ch === '{') depth += 1; else if (ch === '}' && (depth -= 1) < 0) return false }
   return depth === 0
 }
+/** 落了单的 `\(`、`\)`、`\[`、`\]`。换行的 `\\[2pt]` 不是。 */
+const HALF = /(?<!\\)\\([()[\]])/
 /** 整条都是 LaTeX：命令都认得，去掉命令以后没有英文单词，括号成对。 */
 function isLatex(tex: string): boolean {
   const commands = [...tex.matchAll(/\\([a-zA-Z]+)/g)].map(([, name]) => name!)
-  if (commands.length === 0 || !commands.every((name) => KNOWN.has(name)) || /[a-zA-Z]:\\/.test(tex) || !even(tex)) return false
+  if (commands.length === 0 || !commands.every((name) => KNOWN.has(name)) || HALF.test(tex) || /[a-zA-Z]:\\/.test(tex) || !even(tex)) return false
   const words = tex.replace(/\\(?:text|textbf|textrm|mathrm|operatorname|begin|end|color)\*?\s*\{[^{}]*\}|\\[a-zA-Z]+|_[a-zA-Z\d]+/g, ' ')
   return !/[a-zA-Z]{3,}/.test(words)
+}
+/** `\(…\)` 有一头少打了反斜杠：`((a^m)^n=a^{mn}\)`，照原样排整行会变红。多出来的那个括号就是少了反斜杠的，两头一起换成 $。 */
+function halved(run: string): string {
+  const found = HALF.exec(run)
+  if (!found || HALF.test(run.slice(found.index + 2))) return run
+  const [at, sign] = [found.index, found[1]!]
+  const forward = '(['.includes(sign)
+  const [open, close] = '()'.includes(sign) ? ['(', ')'] : ['[', ']']
+  const [deeper, other] = forward ? [open, close] : [close, open]
+  let end = forward ? at + 2 : at - 1
+  for (let depth = 0; end >= 0 && end < run.length; end += forward ? 1 : -1) {
+    if (run[end] === deeper) depth += 1
+    else if (run[end] === other && (depth -= 1) < 0) break
+  }
+  const [from, to] = forward ? [at + 2, end] : [end + 1, at]
+  const [, before = '', tex = '', after = ''] = /^([\s,.;:!?]*)([\s\S]*?)([\s,.;:!?]*)$/.exec(run.slice(from, to)) ?? []
+  const math = isLatex(tex) ? `$${lowered(tex)}$` : /[_^]/.test(tex) ? formulaRun(tex) : undefined
+  return math === undefined ? run : run.slice(0, forward ? at : Math.max(end, 0)) + before + math + after + run.slice(forward ? end + 1 : at + 2)
 }
 const eachPlain = (text: string, change: (piece: string) => string): string => text.split(KEPT).map((piece, i) => (i % 2 === 1 ? piece : change(piece))).join('')
 const latex = (text: string): string => eachPlain(text, (part) => part.replace(ENVIRONMENT, (all) => (isLatex(all) ? `$${all.replace(/\s*\n\s*/g, ' ')}$` : all)))
@@ -52,7 +72,7 @@ const latex = (text: string): string => eachPlain(text, (part) => part.replace(E
  */
 export function dollared(text: string): string {
   if (!/[_^\\]/.test(text)) return text
-  const known = eachPlain(text.includes('\\') ? latex(eachPlain(text, delimited)) : text, upright)
+  const known = eachPlain(text.includes('\\') ? latex(eachPlain(eachPlain(text, delimited), (part) => part.replace(STRETCH, halved))) : text, upright)
   return eachPlain(known, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run)))
 }
 const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
