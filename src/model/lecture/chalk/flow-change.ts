@@ -12,7 +12,7 @@ export function resolved(scene:Chalk) {
   })
   return {...scene,parts}
 }
-export function changeScene(old:Chalk,patch:Patch) {
+export function changeScene(old:Chalk,patch:Patch):{next:ReturnType<typeof resolved>;op:Revise;schedule:Schedule} {
   const vars=(patch.vars??old.vars)?.map(v=>({...v}))
   const touched=new Map<string,number>()
   const direct:Change[]=[]
