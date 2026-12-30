@@ -6,7 +6,7 @@ import { toSpec } from './tool-spec.js'
 
 // DSH accepts only boolean additionalProperties. Keep the open part shape so misplaced
 // actions can reach unpackDraft. The actual field constraints still live in chalk-schema.
-const flat = 'Direct fields only: number, boolean, string (<=256 chars), number[] or string[] (<=128 entries, <=96 chars each). No objects or nested arrays.'
+const flat = 'Flat fields only. Use number, boolean, string (≤256), number[] or string[] (≤128 items, ≤96 chars each).'
 
 function describe(node: JsonSchemaNode, notes: Record<string, string>) {
   const fields = node.properties
@@ -20,39 +20,39 @@ function describe(node: JsonSchemaNode, notes: Record<string, string>) {
 export function teachParameters(): ToolDefinition['parameters'] {
   const spec = toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }
   const form = parameterSchemaSpecToJsonSchema(spec.properties)
-  form.properties.repair = { type:'string', description:'Only after rejection. Copy the returned ticket and step numbers to replace just those steps.' }
+  form.properties.repair = { type:'string', description:'Only after rejection. Copy the ticket and step numbers. Replace just those steps.' }
   describe(form, {
-    kind: `lesson = next part (up to ${MAX_STEPS.lesson} steps). answer = reply to a pending hand or response (up to ${MAX_STEPS.answer}, no ask).`,
-    title: 'Short part title, up to 60 characters.',
-    steps: 'One part. Show each object at first use. Sample is syntax only. Use exact givens. Write conversions explicitly.',
-    replyTo: 'For answer, copy pending IDs from state.',
-    covers: '1-based lesson point numbers taught here (1-8).',
-    missed: '1-based point numbers actually missed in a written response.',
-    lesson: 'Course lesson ID from state, e.g. l2.',
+    kind: `lesson ≤${MAX_STEPS.lesson} steps. answer ≤${MAX_STEPS.answer} for a pending reply or hand, no ask.`,
+    title: 'Title ≤60 chars.',
+    steps: 'One part. Draw at first use. Keep givens, show conversions. Reuse visible IDs for follow-ups. Example shows syntax only.',
+    replyTo: 'Copy pending reply IDs.',
+    covers: '1-based points taught (1–8).',
+    missed: '1-based points missed in writing.',
+    lesson: 'Lesson ID from state.',
   })
   const card=form.properties.card?.properties
   const terms=card?.words?.items
   if(terms)describe(terms,{
     en:'Required for Chinese terms.',
-    plain:'For a beginner, describe and use the object before naming it. Use plain labels in the opening title, questions and first four steps unless the learner named it or chose direct/book. If the part ends sooner, introduce the new term later. Never pad the lesson.',
+    plain:'Beginners use it before naming it. Unless already named or direct/book, keep new terms out of the title, questions and first 4 steps. Defer names, never pad.',
   })
   const goals=card?.see?.items
   if(goals)describe(goals,{
-    with:'Action type or exact experiment name.',
-    id:'Board id, not part id.',
+    with:'Action type or exact model key.',
+    id:'Board id of the drawing.',
   })
   const steps = form.properties.steps!
   steps.examples = [[
-    { say: 'Take two stops A and B as an example.', do: { type: 'chalk', id: 'g', domain: 'graph', example: true,
+    { say: 'For example, take stops A and B.', do: { type: 'chalk', id: 'g', domain: 'graph', example: true,
       parts: [{ id: 'A', kind: 'vertex' }, { id: 'B', kind: 'vertex' }] } },
-    { say: 'Connect them both ways.', do: { type: 'revise', target: 'g', add: [{ id: 'e', kind: 'edge', from: 'A', to: 'B' }] } },
-    { say: 'Make that road one-way from A to B.', do: { type: 'revise', target: 'g', set: [{ id: 'e', directed: true }] } },
+    { say: 'Link both ways.', do: { type: 'revise', target: 'g', add: [{ id: 'e', kind: 'edge', from: 'A', to: 'B' }] } },
+    { say: 'Now only A to B.', do: { type: 'revise', target: 'g', set: [{ id: 'e', directed: true }] } },
     { say: 'What changed?', do: { type: 'ask', question: 'Can you still go from B to A?' } },
   ]]
   const step = steps.items!
   describe(step, {
-    say: `1-3 short spoken sentences, up to ${StepSchema.shape.say.maxLength} characters. Inline math in $…$.`,
-    do: 'One optional action object. Each plane, table, term, write or ask belongs in its own step as do.type, never inside another action. Use a fresh board id (ASCII letter first, up to 32 letters/digits/_/-). target reuses a board id.',
+    say: `1–3 sentences, ≤${StepSchema.shape.say.maxLength} chars. Math in $…$.`,
+    do: 'One optional action per step as do.type. Never nest actions such as table or ask in parts. Fresh board id [A-Za-z][A-Za-z0-9_-]{0,31}. target reuses one.',
   })
   for (const action of step.properties!.do!.oneOf!) {
     const type=action.properties?.type?.const
@@ -61,32 +61,32 @@ export function teachParameters(): ToolDefinition['parameters'] {
     switch (type) {
       case 'chalk':
         describe(action, {
-          domain: 'Use the part kinds and units of this domain.',
-          parts: '1-80 objects, each with a unique local id and domain kind. ' + flat,
-          focus: 'Part IDs in this drawing.',
-          at: '0-based frame. Omit for the last frame.',
-          example: 'True only for your own stated example.',
+          domain: 'Follow domain kinds and units.',
+          parts: '1–80 parts. Unique id and domain kind. ' + flat,
+          focus: 'Local part IDs.',
+          at: '0-based. Default last.',
+          example: 'Only for your explicit example.',
         })
         break
       case 'revise':
         describe(action, {
-          target: 'Existing chalk board id, not a part id.',
-          add: 'New parts in the same domain, each with id and kind. ' + flat,
-          set: 'Existing part id plus changed fields only. Omit kind. ' + flat,
-          drop: 'Part IDs to remove, including any incident links.',
-          at: '0-based frame, start, end, or graph visit:n (BFS/DFS) or settle:n (Dijkstra), n starts at 1. Omit to keep the cursor.',
+          target: 'Existing chalk board id, never a part id.',
+          add: 'New local parts with id and kind. ' + flat,
+          set: 'Part id + edits. Omit kind. ' + flat,
+          drop: 'List every ID to remove, including incident links.',
+          at: '0-based frame, start, end, visit:n (BFS/DFS), settle:n (Dijkstra). n≥1. Omit to stay.',
         })
         break
       case 'scene':
       case 'grow': {
         const list=action.properties?.[type==='scene'?'parts':'add']
-        if(list?.items)describe(list.items,{sides:'Only for polygons, 3–12. Omit sides for a circle or dot.'})
+        if(list?.items)describe(list.items,{sides:'Polygons only, 3–12. Omit for circles.'})
         break
       }
       case 'physics':
         describe(action, {
-          model: 'Match the setup and use the listed keys and units.',
-          guess: 'Omit unless this exact model lists “guess:”. Never use guess to add a generic question.',
+          model: 'Match setup, keys and units.',
+          guess: 'Only for a model listing “guess:”. Use ask for other questions.',
         })
         break
       case 'light':
@@ -95,9 +95,9 @@ export function teachParameters(): ToolDefinition['parameters'] {
         break
       case 'ask':
         describe(action, {
-          question: 'Only the final step of a lesson part.',
-          point: '1-based lesson point number.',
-          replies: 'One brief reply per option in order, then one for skipping. End both the ask object and its step after replies.',
+          question: 'Lesson final step only.',
+          point: '1-based point.',
+          replies: 'One reply per option in order, then a skip reply. Close both ask and step.',
         })
     }
   }
