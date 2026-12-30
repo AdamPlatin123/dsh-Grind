@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { asRead } from '../../src/model/lecture/readings.js'
+import { asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
 
 describe('多音字念对', () => {
   it('理科课上常念错的，换成同音的字', () => {
@@ -22,6 +22,17 @@ describe('多音字念对', () => {
       '互相平衡', '相等、相似、相反', '两相邻的点', '单相对来说', '平均相对误差', '反相关', '同相似三角形', '互相变换',
       '倒水', '推倒', '按词组分类', '分组分两次做', '分组分析', '每组分别算', '裁缝', '效果差一点', '方差一点就对了', '累加',
     ]) expect(asRead(text), text).toBe(text)
+  })
+
+  it('μ 和 ω 不念成「妙」「欧米家」', () => {
+    expect(asRead('缪等于 0，角频率欧米伽')).toBe('谬等于 0，角频率欧米嘎')
+    expect(asRead('未雨绸缪')).toBe('未雨绸缪')
+  })
+
+  it('婷婷：「卷积」和单独的字母 a、e 念对，别的不动', () => {
+    expect(asTingtingReads('f 卷积 g，卷积核')).toBe('f 锩积 g，锩积核')
+    expect(asTingtingReads('数列 a n 等于 a 1 加 d，E 的旋度，N a 正')).toBe('数列 诶 n 等于 诶 1 加 d，伊 的旋度，N 诶 正')
+    for (const text of ['这张试卷积分不多，把纸卷起来', 'this is a cat', 'Attention 和 AE 都是英文']) expect(asTingtingReads(text)).toBe(text)
   })
 
   it('长短不变，读到第几个字照样对得上', () => {

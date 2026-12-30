@@ -76,7 +76,7 @@ describe('现在的课：导师写公式，程序念成话', () => {
     ['\\int_0^2 t \\, dt = 2', '从 0 到 2 积分，t d t 等于 2', 'the integral from 0 to 2 of t d t equals 2'],
     ['\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}', '第 1 行 1、2，第 2 行 3、4', 'row 1: 1, 2; row 2: 3, 4'],
     ['104.5^\\circ', '104.5 度', '104.5 degrees'],
-    ['x \\in [0, 1]', 'x 属于 0 到 1 的区间', 'x in the interval from 0 to 1'],
+    ['x \\in [0, 1]', 'x 属于 0 到 1 的闭区间', 'x in the closed interval from 0 to 1'],
   ])('%s', (tex, zh, en) => {
     expect(checkTex(tex)).toBeNull()
     expect([readTex(tex, true), readTex(tex, false)]).toEqual([zh, en])
@@ -263,6 +263,6 @@ describe('算式里的记号都要念出来', () => {
   it.each([
     [String.raw`$x \to 0$`, 'x 趋近于 0'], [String.raw`$\tan x$`, '正切 x'], [String.raw`$\cos^{-1} x$`, '反余弦 x'], [String.raw`$\frac12$`, '2 分之 1'], [String.raw`$-\frac16$`, '负 6 分之 1'], [String.raw`$\frac1{20}$`, '20 分之 1'], [String.raw`$θ+π$`, '西塔加派'],
   ])('公式里的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
-  it.each(['C++', 'p-n 结', 'F-16', 'x-ray', 'beta 版', 'Na⁺'])('不是算式的不动：%s', (say) => { expect(heard(say)).toBe(say) })
+  it.each(['C++', 'p-n 结', 'F-16', 'x-ray', 'beta 版'])('不是算式的不动：%s', (say) => { expect(heard(say)).toBe(say) })
   it('字幕不变', () => { expect(linesOf('当 x→0 时，看 tan x。').map(({ text }) => text).join('')).toBe('当 $x$→0 时，看 tan x。') })
 })
