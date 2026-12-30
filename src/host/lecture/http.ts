@@ -13,7 +13,7 @@ import { LAB_INPUTS, CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SA
 import type { LectureView } from '../../model/lecture/types.js'
 import { RETELL } from './effort.js'
 import type { AskEfforts } from './effort.js'
-import type { Waits, WakeResult } from './prompt.js'
+import type { Waits, Wake, WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
 import type { LectureStore } from './store.js'
 
@@ -27,7 +27,7 @@ export interface WebServerLike {
 export interface HttpDeps {
   readonly store: LectureStore
   /** 学习者正干等着的，带上 `waits`。 */
-  readonly wake: (sessionId: string, text: string, waits?: Waits) => WakeResult
+  readonly wake: Wake
   readonly running: (sessionId: string) => boolean
   /** 这个会话还在教学模式。切走以后，迟到的进度报告不能再叫导师备课。 */
   readonly teaching?: (sessionId: string) => boolean
@@ -111,7 +111,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
     '/start': async (body, res) => {
       const { sessionId, topic, background, locale } = Start.parse(body)
       const view = await store.start({ sessionId, topic, background, locale })
-      answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始在白板上讲。`, `I want to learn "${topic}". Please start teaching on the whiteboard.`), 'waits'))
+      answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始在白板上讲。`, `I want to learn "${topic}". Please start teaching on the whiteboard.`), 'waits', true))
     },
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
@@ -137,8 +137,11 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       if (text !== null) onStudied?.('answers')
       if (owed) follow.track(view)
       if (owed) await deps.efforts?.turn(sessionId, undefined, segmentId)
+      const ask = view.segments.find(({ id }) => id === segmentId)?.steps.at(-1)?.do
+      const question = ask?.type === 'ask' ? ask.question : ''
+      const mine = say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`)
       if (again) {
-        const sent = wake(sessionId, again.text, responseTo(sessionId, segmentId))
+        const sent = wake(sessionId, again.text, responseTo(sessionId, segmentId), mine)
         return answer(res, sent.prompted ? view : await store.sayPrepared(sessionId, segmentId), sent.prompted ? sent : {})
       }
       // 导师出题时备好了回应，或者跳过了：不用再叫它，下一段多半也已经备好
@@ -149,9 +152,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       }
       if (quiz) return answer(res, view, wake(sessionId, quiz))
       if (!owed) return answer(res, await prepare(view))
-      const ask = view.segments.find(({ id }) => id === segmentId)?.steps.at(-1)?.do
-      const question = ask?.type === 'ask' ? ask.question : ''
-      answer(res, view, wake(sessionId, say(view, `「${question}」我的回答：${text}`, `My answer to "${question}": ${text}`), responseTo(sessionId, segmentId)))
+      answer(res, view, wake(sessionId, mine, responseTo(sessionId, segmentId), true))
     },
     '/question': async (body, res) => {
       const { sessionId, text, circled, known, point, trial, effort } = Question.parse(body)
@@ -166,7 +167,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
       const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
       await deps.efforts?.turn(sessionId, effort)
-      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}${reading}`, `Let me interrupt (we are at "${title}"): ${en}${reading}`), responseTo(sessionId, `q${view.lecture.handCount}`)))
+      answer(res, view, wake(sessionId, say(view, `我打断一下（正讲到「${title}」）：${zh}${reading}`, `Let me interrupt (we are at "${title}"): ${en}${reading}`), responseTo(sessionId, `q${view.lecture.handCount}`), say(view, zh, en)))
     },
     // 换学习者来讲。他说的话原样进对话，导师听完用 `whiteboard_listen` 标在板上
     '/retell': async (body, res) => {
@@ -179,12 +180,14 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       const again = (view.lecture.retells?.length ?? 1) > 1
       const aloud = onBoard.some(({ spoken }) => spoken)
       await deps.efforts?.turn(sessionId, undefined, RETELL)
+      const head = again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
+        : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:')
+      const told = onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`)
       answer(res, view, wake(sessionId, [
-        again ? say(view, '我换更简单的话再讲一遍，你还是当没学过，听听看：', 'Let me explain it again in simpler words. Listen as if you never learned it:')
-          : say(view, '换我来讲一遍。你就当没学过，听听哪里不对：', 'My turn to explain it. Listen as if you never learned it, and tell me what is off:'),
+        head,
         ...(aloud ? [say(view, '（我是开口说的，字是自动转出来的，有的字可能听错了。）', '(I said this out loud. The words were typed automatically, so a few may be misheard.)')] : []),
-        ...onBoard.map(({ text, circled }, i) => `${i + 1}. ${circled ? say(view, `（指着${circled.words}）`, `(pointing at ${circled.words}) `) : ''}${text}`),
-      ].join('\n'), { tool: 'whiteboard_listen', lesson: splitKey(sessionId).lessonId }))
+        ...told,
+      ].join('\n'), { tool: 'whiteboard_listen', lesson: splitKey(sessionId).lessonId }, [head, ...told].join('\n')))
     },
     // 学习者自己的笔记：只存着，不告诉导师，也不算动了课
     '/jots': async (body, res) => {
