@@ -1,4 +1,7 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
+import { gridConflict, liftSchematic } from '../chalk/circuit-grid.js'
+import { checkDCWords, checkDrawing } from '../../circuit/lesson.js'
+import { aloudOf } from '../said.js'
 import { stageBody } from './chalk-progress.js'
 import { comparesRoutes,declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
 import { beside,followCue } from './cue.js'
@@ -275,6 +278,21 @@ export function buildFor(scope:Scope):Paint|undefined {
   const broad=/^(?:电路|电子技术|电路原理|电路基础|模电|数电|模拟电路|模拟电子技术|数学|物理|计算机(?:科学)?|数据结构|高等数学|线性代数|大学物理|化学|生物化学|工程制图|electronics|circuits?|mathematics|physics|computer science|chemistry)[.。?!？\s]*$/i
   const explicit=fresh&&target&&(!previous||answered)&&(!broad.test(source)||!now&&drawing.test(line)&&target.score>=3)
   const current=explicit?target:now
+  if(a?.type==='schematic' && (target?.engine.domain==='circuit'||now?.engine.domain==='circuit'||d?.kind==='wiring')) {
+    // Grid-specific instructions must still have a grid to refer to. Never
+    // rewrite a saved segment, a prediction or a circuit with pending rewires.
+    const wired=steps.slice(index).some(s=>[s.do,s.beside,s.accent].some(move=>
+      move?.type==='rewire'&&move.target===a.id))
+    if(step.beside||a.guess||a.circuit.hide||checkDrawing(a).length||checkDCWords(a,aloudOf(step.say)))return
+    if(!numerical.test(source)&&numerical.test(line)&&gridConflict(a,spoken))return
+    const q={...sourceQ,id:a.id}
+    const why=gridConflict(a,q)
+    if(why)return {missing:{d:d??shape('circuit',step,zh),why,remove:true}}
+    if(wired)return {step}
+    const built=liftSchematic(a,q)
+    if(built&&inspect(built).ok)return {step:{say:step.say,do:built},status:'linked'}
+    return {step}
+  }
   if(previous&&!editing&&(!a||ordinary.has(a.type))&&(!current||current.engine.domain===previous.domain)){
     const cue=followCue(previous,hand&&first?source+' '+line:line,scope.pending.get(previous.id))
     if(cue)return {step:beside(step,cue),status:'continued'}

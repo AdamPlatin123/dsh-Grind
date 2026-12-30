@@ -215,7 +215,7 @@ export function evidence(q:Inquiry,d:Circuit,s:Solved):Flag|undefined{
   if(meterProblem)return meterProblem
   const switchProblem=switchingIssue(q,t,d)
   if(switchProblem)return switchProblem
-  if(/等效为|等效成|总电阻(?:是|=|为)|电阻之和|相当于|内阻|等于零|结果|范围|至|到.*Ω|增大|减小|[∼~]|between .* and|combined resistance|equivalent to|sum of/i.test(t))return uncertain
+  if(/等效为|等效成|总电阻(?:是|=|为)|电阻之和|相当于|内阻|等于零|结果|范围|(?:Ω|[0-9])\s*(?:至|到)\s*[-+.\d].*Ω|增大|减小|[∼~]|between .* and|combined resistance|equivalent to|sum of/i.test(t))return uncertain
   if(incomplete||supplies.length>1)return uncertain
   if(values.length===rows.length&&values.length&&
     !sameValues(values.map(x=>x.value),rows.map(p=>p.value!)))
@@ -229,7 +229,11 @@ export function evidence(q:Inquiry,d:Circuit,s:Solved):Flag|undefined{
  * has none. Never make a second resistor out of a branch reference. */
 export function target(q:Inquiry,d:Circuit):Circuit['find']{
   const text=words(q.text)
-  const last=text.split(/[;。?？,]|\b(?:what is|find|calculate|determine)\b|求|计算/i).map(v=>v.trim()).filter(Boolean).at(-1)??''
+  const clauses=text.split(/[;。?？,]|\b(?:what is|find|calculate|determine)\b|求|计算/i).map(v=>v.trim()).filter(Boolean)
+  const tail=clauses.at(-1)??''
+  const prior=clauses.at(-2)??''
+  const last=/^(?:我|如果|能不能|为什么|是不是|直接).{0,32}(?:错|对|行|可以)/.test(tail)&&
+    /(?:算|求|通过|流过|看|检查|比较).*(?:电流|电压|压降|功率)/.test(prior)?prior:tail
   const names=last.match(/(?<![a-z0-9])[a-z]\d{0,2}(?![a-z0-9])/gi)?.map(id=>id.toUpperCase())??[]
   const meters=d.parts.filter(p=>meter(p)&&names.includes(p.id))
   const kind=/电压表|voltmeter/i.test(last)?'voltmeter':/电流表|ammeter/i.test(last)?'ammeter':undefined

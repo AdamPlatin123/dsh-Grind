@@ -125,3 +125,22 @@ it('最高点速度为零，能否下滑取决于真实的静摩擦条件',()=>{
     else expect(p.steps[2]!.do).toBeUndefined()
   }
 })
+
+it('把导师接好的直流电路留给学生改，保留专用接线跟踪和重接动作',()=>{
+  const topic='电源 9 V，R1 为 2 Ω、R2 为 7 Ω，两电阻串联后的电流是多少？'
+  const circuit={parts:[{id:'E',kind:'source' as const,a:'A1',b:'A3',value:9},
+      {id:'R1',kind:'resistor' as const,a:'B1',b:'B2',value:2},
+      {id:'R2',kind:'resistor' as const,a:'B2',b:'B3',value:7}],
+    wires:['A1-B1','A3-B3'],nodes:[{at:'B2',name:'M'}]}
+  const first:Step={say:'沿着这个串联电路，两个电阻之间是节点 M。',do:{type:'schematic',id:'lamp',circuit}}
+  const next=prepare(topic,[first])
+  expect(next.issues).toEqual([])
+  expect(next.steps[0]?.do).toMatchObject({type:'chalk',domain:'circuit',id:'lamp',
+    parts:expect.arrayContaining([expect.objectContaining({id:'R2',a:'M',value:7})])})
+  expect(first.do?.type).toBe('schematic')
+  const more=prepare(topic,[first,{say:'看看中间的节点。',do:{type:'rewire',target:'lamp',trace:'M'}}])
+  expect(more.steps[0]!.do).toEqual(first.do)
+  const accent=prepare(topic,[{...first,accent:{type:'rewire',target:'lamp',trace:'M'}}])
+  expect(accent.steps[0]!.do).toEqual(first.do)
+  expect(prepare(topic.replace('9 V','13 V'),[first]).issues.length).toBeGreaterThan(0)
+})

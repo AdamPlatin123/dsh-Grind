@@ -2,7 +2,7 @@
  * 近处的标题只能消歧。没有在说形状、连接、位置或变化时，不从标题制造要求。 */
 import { links } from './sight-links.js'
 import type { VisualKind } from './need.js'
-import { clean, contextLine, noPicture } from './need-speech.js'
+import { clean, contextLine } from './need-speech.js'
 
 export type Sight = 'resistor'|'junction'|'node'|'direction'|'force'|'section'|'waveform'|
   'range'|'dot'|'tail'|'molecule'|'shape'|'map'|'path'|'mechanism'
@@ -22,11 +22,7 @@ const arrow = /(?:水平|竖直|垂直|向|朝|指向|指往|沿|由|从|往|方
 const aboutTeaching = /(?:叫什么|怎么念|怎么写|先不讲|下次再|下节课|只是(?:术语|概念)|是指|的含义|的定义|定义是|名词解释|是什么(?:意思|概念)|解释.{0,6}的意思)|\b(?:terminology|definition of|spelling of|in the next lesson)\b/i
 const organism = /细胞|跨膜|蛋白|分子|原子|器官|晶格|键角|糖酵解|质子|线粒体|[肽氢]键|碳骨架|酶促|molecul|proton|glycolys|protein|membrane/i
 
-/** 学习者说“只说不画”时，课程标题里的课题不得覆盖这个选择。 */
-export function wordsOnly(request: string): boolean {
-  const s=clean(request)
-  return noPicture.test(s) && !/(?:但是?|改(?:成|为)?|而是|不过|instead|but).{0,9}(?:看|画|显示|给我图|show|draw|plot|sketch)/i.test(s)
-}
+export { wordsOnly } from '../chalk/preference.js'
 
 export function reliance(line:string, near:readonly string[]):Sight|undefined {
   const s=clean(line)

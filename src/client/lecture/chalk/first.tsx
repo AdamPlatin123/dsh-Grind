@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import type { Draft } from '../../../model/lecture/chalk/types.js'
 import { planQuestion } from '../../../model/lecture/chalk/prepare.js'
 import type { Guess } from '../../../model/lecture/types.js'
-import { wordsOnly } from '../../../model/lecture/visual/sight.js'
+import { wordsOnly } from '../../../model/lecture/chalk/preference.js'
 import { Line } from '../../ui/words.js'
 import { useLocale } from '../text.js'
 import { LecturePlayer } from '../player.js'
