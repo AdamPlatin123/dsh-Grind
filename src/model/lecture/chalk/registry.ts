@@ -1,4 +1,5 @@
 import { engine as incline, conflict as inclineConflict } from './incline.js'
+import { engine as catalyst, conflict as catalystConflict } from './catalyst.js'
 import { engine as wave, conflict as waveConflict } from './wave.js'
 import { engine as chance, conflict as chanceConflict } from './chance.js'
 import { engine as rig, conflict as rigConflict } from './rig.js'
@@ -20,6 +21,7 @@ import type { ChalkDomain, Engine } from './types.js'
 
 export const engines:readonly Engine[] = [
   motion,
+  {...catalyst,conflict:catalystConflict},
   {...incline,conflict:inclineConflict},
   {...wave,conflict:waveConflict},
   {...chance,conflict:chanceConflict},

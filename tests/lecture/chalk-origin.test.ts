@@ -164,3 +164,20 @@ it('两条边界都在横轴上方也可能相减为负。单条曲线、差函�
   const one:Chalk={...scene,parts:scene.parts.map(p=>p.id==='k'?{...p,fn:'0'}:p)}
   expect(prepare('y=x^2+1 和 y=0 是否有交点？',[{say,do:one}]).steps[0]?.say).toBe(say)
 })
+
+it('转过来看逆反应时沿用这对端点，不能因为说到自由能就换成另外一组反应',()=>{
+  const topic='酶催化会改变平衡常数吗？'
+  const sample=prepare(topic,[
+    {say:'反应物和产物能互相转化，酶降低了中间的能垒。'},
+    {say:'再从产物那边回头看，逆反应也要越过同一个峰。'},
+    {say:'起点和终点的自由能差没有改变。'}
+  ])
+  expect(sample.issues).toEqual([])
+  const start=sample.steps[0]!.do
+  expect(start).toMatchObject({type:'chalk',domain:'catalyst'})
+  for(const [i,side] of ['reverse','both'].entries()){
+    expect(sample.steps[i+1]!.do).toMatchObject({type:'revise',target:start&&'id'in start?start.id:'',set:[{side}]})
+  }
+  const q=planQuestion({text:'催化前后，反应物自由能为 1，产物自由能为 4，未催化峰顶为 47，催化后峰顶为 20 kJ/mol。',context:'',zh:true,id:'energy'})
+  expect(q.steps[0]?.do).toMatchObject({type:'chalk',domain:'catalyst'})
+})

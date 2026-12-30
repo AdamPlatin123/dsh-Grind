@@ -75,20 +75,31 @@ export function View(p:ChalkViewProps){
   const split=wantTime&&width>=637
   const w=Math.max(260,split?Math.floor((width-25)/2):width)
   const showProfile=!p.hidden||(!timedGuess&&!quiz)
+  const clockFirst=wantTime&&!split&&(measured(s)||focusK(s))
+  const profile=showProfile&&<div style={{minWidth:0}}>
+    <ProfilePlot w={w} p={p} s={s}/>
+    {split&&focusK(s)&&<Ratio s={s} p={p}/>}
+  </div>
+  const clock=wantTime&&<div style={{minWidth:0}}>
+    <ClockPlot w={split&&!showProfile?width:w} p={p} s={s}/>
+    {focusK(s)&&<Flux w={w} p={p} s={s}/>}
+  </div>
+  // On a phone, put the graph discussed now above the player. The other
+  // coordinate system stays available, without pushing the reading below the fold.
+  const stack=showProfile&&wantTime&&!split
+  const beside=stack&&<details key={clockFirst?'energy':'time'} style={{...quiet,borderTop:'1px solid '+line,paddingTop:8}}>
+    <summary style={{cursor:'pointer',color:blue,padding:'4px 0'}}>{clockFirst?
+      (p.zh?'对照能垒':'Compare barriers'):(p.zh?'对照随时间变化的占比':'Compare fractions over time')}</summary>
+    {clockFirst?profile:clock}
+  </details>
   return <div ref={ref} style={{...font,color:ink,lineHeight:1.45,minWidth:0,overflowWrap:'anywhere'}}>
     <Inputs s={s} p={p}/>
     {quiz&&<BalanceGuess w={Math.max(260,width)} p={p} s={s}/>}
     <div style={{display:'grid',gridTemplateColumns:split&&showProfile?'minmax(0,1fr) minmax(0,1fr)':'minmax(0,1fr)',gap:split?25:13}}>
-      {showProfile&&<div style={{minWidth:0}}>
-        <ProfilePlot w={w} p={p} s={s}/>
-        {split&&focusK(s)&&<Ratio s={s} p={p}/>}
-      </div>}
-      {wantTime&&<div style={{minWidth:0,...(!split&&showProfile?{borderTop:'1px solid '+line,paddingTop:10}:{})}}>
-        <ClockPlot w={split&&!showProfile?width:w} p={p} s={s}/>
-        {focusK(s)&&<Flux w={w} p={p} s={s}/>}
-      </div>}
+      {stack?(clockFirst?clock:profile):<>{profile}{clock}</>}
     </div>
     {(!split||!focusK(s))&&<Ratio s={s} p={p}/>}
+    {beside}
     {!!p.edit&&!p.hidden&&<Controls key={s.r.id} s={s} w={w} p={p}/>}
   </div>
 }

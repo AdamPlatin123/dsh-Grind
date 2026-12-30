@@ -2,7 +2,7 @@
  * cues may select an existing object or a state in the verified trace.
  * They may not invent a new example, a value, or a connection. */
 import type { Chalk, Draft, Part, Revise } from '../chalk/types.js'
-import { inspect } from '../chalk/state.js'
+import { inspect,revise } from '../chalk/state.js'
 import { solve as ramp } from '../chalk/incline-model.js'
 import { solve as quantum } from '../chalk/quantum-solve.js'
 import { curvesFor } from '../chalk/math-curves.js'
@@ -74,6 +74,22 @@ export function regionCue(s:Chalk,line:string):Revise['set'] {
     /右边那块|右边这一块|rightmost region/i.test(line)?r.sections.length:/先.{0,5}(?:求|找|看).{0,4}交点|first find the intersections/i.test(line)?0:undefined)
   if(stage===undefined||stage<0||stage>r.sections.length&&stage!==14||stage===(mark.stage??14))return
   return [{id:mark.id,stage}]
+}
+
+/** The energy profile is the same from both directions. Keep the same
+ * endpoints when measuring the reverse activation barrier. */
+export function barrierCue(s:Chalk,line:string):Revise|undefined {
+  if(s.domain!=='catalyst'||future.test(line))return
+  const cat=s.parts.find(p=>p.kind==='catalyst')
+  if(!cat)return
+  const both=/起点.{0,8}终点|终点.{0,8}起点|两端|两边|两个方向|正逆|平衡时|自由能差|both directions|endpoints|free.energy difference|at equilibrium/i.test(line)
+  const side=both?'both':/逆反应|反向|逆向|从产物|reverse|backward/i.test(line)?'reverse':
+    /正反应|正向|从反应物|forward/i.test(line)?'forward':undefined
+  if(!side)return
+  const focus=side==='both'&&typeof cat.of==='string'?cat.of:cat.id
+  if(side===cat.side&&s.focus?.length===1&&s.focus[0]===focus)return
+  const patch:Revise={type:'revise',target:s.id,set:[{id:cat.id,side}],focus:[focus]}
+  return revise(s,patch).ok?patch:undefined
 }
 
 export function locatedParts(s:Chalk,line:string):Part[] {

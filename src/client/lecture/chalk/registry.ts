@@ -1,4 +1,5 @@
 import { View as incline } from './incline.js'
+import { View as catalyst } from './catalyst.js'
 import { View as wave } from './wave.js'
 import { View as chance } from './chance.js'
 import { View as rig } from './rig.js'
@@ -21,6 +22,7 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  catalyst,
   incline,
   wave,
   chance,

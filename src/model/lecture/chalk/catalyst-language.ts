@@ -22,11 +22,13 @@ const taboo=/米氏|米曼|米-曼|米歇|抑制剂|竞争性抑制|Michaelis|Li
 const topic=/催化剂|催化作用|生物催化|自由能.{0,15}(?:被酶|催化)|催化(?:加速|使|让|反应|效率|加快|前后|能|为什么|会|后|对|路径|过程|机理|机制)|^酶(?:的)?(?:作用(?:机制|原理)?|如何起作用|如何工作)[?？]?$|酶.{0,16}(?:产物.{0,5}(?:多|少|比例)|催化|加快|加速|更快|变快|平衡|活化能|势垒|自由能|反应速率)|活化能|反应(?:进程|坐标|路径|势垒)|过渡态|正逆(?:反应)?.{0,6}速率常数|双向一级|可逆一级|^催化$|\bcataly(?:sis|sts?|tic|[zs]\w*)\b|\b(?:activation (?:energy|barrier)|transition state|reaction coordinate|reversible first.order|how (?:do|does) (?:an )?enzymes? work|enzymes?.{0,58}(?:speed|faster|favors?|equilibrium|free energy|barrier|accelerat\w*))\b/i
 const edit=/(?:改|换|变成|变为|调|如果|假如).{0,10}(?:[#A-Za-z0-9]|催化|反应|时间|自由能|速率|产物|底物|两边)|过了|时候|初始|一开始|起初|换成|逆向|正向|反过来|反方向|两个方向|两边|平衡|回到|几秒|为什么[?？]?$|看.{0,3}时间|倍|势垒|重新|[0-9]\s*(?:ms\b|s\b|秒|分|小时|h\b)|k[_+\-frb1]|K\s*=|change|set|instead|reverse|forward|initial|equilibrium|time|now|factor|barrier/i
 export const isCatalysis=(s:string)=>topic.test(s)||reversible.test(s)&&/速率|可逆|平衡常数|催化|k[_+\-frb1]|rate|equilibrium/i.test(s)
+const barriers=/活化(?:能|自由能)|峰顶|能垒|势垒|过渡态|正逆|两(?:边|个方向)|平衡常数|(?:两端|起点|终点|催化|酶).{0,18}自由能|activation|barrier|transition state|equilibrium constant|free energy/i
 export function score(q:Inquiry){
   const s=plain(q.text)
   if(!s||s.length>1200||taboo.test(s))return 0
-  if(q.previous?.domain===domain&&(edit.test(s)||isCatalysis(s)))return 5
-  if(isCatalysis(s))return 4
+  if(/偶联|串联反应|反应网络|耦联|多步反应|coupled reaction|successive reactions/i.test(s))return 0
+  if(q.previous?.domain===domain&&(edit.test(s)||isCatalysis(s)||barriers.test(s)))return 6
+  if(isCatalysis(s))return barriers.test(s)?5:4
   if(isCatalysis(q.context.slice(-700))&&/同温|势垒|平衡|产物|正逆|反应|起点|终点|[kK][_+\-frb1]|比例|倍|催化|底物|速率|能量|加速|equilibrium|barrier|faster/i.test(s))return 3
   return 0
 }

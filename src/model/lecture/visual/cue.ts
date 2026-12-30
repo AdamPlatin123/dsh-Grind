@@ -1,7 +1,7 @@
 /** Continue an in-progress explanation without adding a canned line or looking ahead in the lesson.
  * Select only operations implied by this line and the same, already checked construction.
  */
-import { locatedParts,regionCue } from './chalk-progress.js'
+import { barrierCue,locatedParts,regionCue } from './chalk-progress.js'
 import { spokenPhase } from './phase.js'
 import { inspect, revise } from '../chalk/state.js'
 import type { Chalk, Draft, Part, Revise } from '../chalk/types.js'
@@ -85,6 +85,7 @@ function timed(s:Chalk,line:string):number|undefined {
  */
 export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revise|undefined {
   if(later.test(line))return
+  if(s.domain==='catalyst')return barrierCue(s,line)
   const edit:Revise={type:'revise',target:s.id}
   const graph=s.domain==='graph'
   const view=graph?viewOf(line):undefined
