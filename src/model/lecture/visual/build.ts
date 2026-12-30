@@ -18,11 +18,7 @@ import { graphDelta } from './graph-delta.js'
 import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
-import { rcStage } from './rc-speech.js'
-import { electricPanel } from './electric-panel.js'
-import { chanceCounts } from './chance-counts.js'
-import { shapeStage } from './shape-map.js'
-import { opampStage } from './opamp-scene.js'
+import { pairedStep } from './paired-steps.js'
 import { loadSketch,rigTarget,loadView,unsignedProduct } from './rig-target.js'
 import { balanceView,motionStep } from './motion-speech.js'
 import { graphStart } from './graph-start.js'
@@ -92,13 +88,6 @@ const incompatibleOld=(a:Action|undefined,domain:ChalkDomain,scope:Scope):boolea
   return ['math','motion'].includes(domain)?a.type==='timeline':domain==='graph'&&['bars','plane','plot','molecule','circuit','ray'].includes(a.type)
 }
 
-// A number read from the current object is not an instruction to build
-// a different one. Each adapter must establish the shared data first.
-const views=[
-  ['math','transform',shapeStage],['motion','field',electricPanel],['chance','counts',chanceCounts],
-  ['circuit','amplifier',opampStage],['circuit','capacitor',rcStage]
-] as const
-
 export function buildFor(scope:Scope):Paint|undefined {
   const {frame,steps,index,d,known}=scope
   const step=steps[index]!
@@ -153,12 +142,11 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
   const loop=hand&&!previous&&prior?.domain==='circuit'&&shown?.type==='physics'&&shown.model==='invamp'&&
     steps.slice(0,index).some(s=>s.do?.type==='revise'&&s.do.target===prior.id)?prior:previous
-  if(!multiple)for(const [kind,status,adapt] of views){
-    if(direct&&kind==='chance')continue
-    const input=status==='amplifier'&&loop!==previous?{...sourceQ,previous:loop}:sourceQ
-    const result=adapt(input,steps,index,scope.id)
+  const pair=!multiple&&!d?.mismatch&&pairedStep(sourceQ,steps,index,{prior,loop,answered,direct,id:scope.id})
+  if(pair){
+    const {kind,status,result}=pair
     if(typeof result==='string')return {missing:{d:d??shape(kind,step,zh),why:result,remove:direct}}
-    if(result)return {step:result,status}
+    return {step:result,status}
   }
   if(first&&!hand&&!multiple){
     const load=loadSketch(sourceQ,step,steps[1],scope.id)

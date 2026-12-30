@@ -25,10 +25,10 @@ export function AxisField({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps){
   const ratio=unit==='cm'?100:1
   const pos=(p:Part)=>48+(n(p,'x')-left)/extent*(w-106)
   const at=pos(probe)
-  const f=probeAt(s,probe),{visible,net}=electricSelection(s,probe,f.fields,hidden)
+  const f=probeAt(s,probe),{visible,net,directions}=electricSelection(s,probe,f.fields,hidden)
   const rows=visible.map(v=>{
     const i=cs.findIndex(a=>a.id===v.id)
-    return {id:v.id,text:'E'+sub(i),v:{x:v.x,y:v.y},color:chargeColor(cs[i]!),net:false}
+    return {id:v.id,text:'E'+sub(i),v:directions?{x:Math.sign(v.x),y:0}:{x:v.x,y:v.y},color:chargeColor(cs[i]!),net:false}
   })
   if(net&&cs.length===1)rows[0]!.text='E = E₁'
   else if(net)rows.push({id:probe.id,text:zh?'合场':'Net',v:f.E,color:green,net:true})
@@ -38,7 +38,7 @@ export function AxisField({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps){
   const levels:number[]=[]
   const tags=sorted.map(p=>{
     const isP=p===probe,x=pos(p)
-    const charge=isP?'':(n(p,'q')>0?' +':' ')+fmt(n(p,'q'))+' nC'
+    const charge=isP&&p.q===undefined?'':(n(p,'q')>0?' +':' ')+fmt(n(p,'q'))+' nC'
     const r=fmt(Math.abs(n(p,'x')-f.position.x)*ratio)+' '+unit
     const title=p.id+charge
     const coord='x = '+fmt(n(p,'x')*ratio)+' '+unit
@@ -54,7 +54,7 @@ export function AxisField({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps){
   const first=y+(bracket?74:44),h=rows.length?first+43*rows.length-12:y+(bracket?56:24)
   const plus=rows.some(row=>row.v.x>0),minus=rows.some(row=>row.v.x<0)
   const space=Math.min(plus?w-15-at:Infinity,minus?at-15:Infinity)
-  const scale=Number.isFinite(space)?space/Math.max(...rows.map(row=>mag(row.v))):0
+  const scale=directions?27:Number.isFinite(space)?space/Math.max(...rows.map(row=>mag(row.v))):0
   const radius=Math.max(5,Math.min(13,gap*.44))
   return <div style={{maxWidth:w+50,margin:'0 auto'}}>
     <svg role="img" aria-label={zh?'同一直线上的电荷和测点':'Charges and probe on a line'} viewBox={'0 0 '+w+' '+h}
@@ -97,20 +97,20 @@ export function AxisField({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps){
       })}
       {!!rows.length&&<path d={'M'+at+' '+(y+12)+'V'+(h-4)} stroke={muted} strokeDasharray="2 4" opacity=".53"/>}
       {rows.map((r,i)=>{
-        const cy=first+i*43,amount=fmt(mag(r.v))+' N/C',heading=direction(r.v,zh)
+        const cy=first+i*43,reading=directions?direction(r.v,zh):fmt(mag(r.v))+' N/C · '+direction(r.v,zh)
         const a={x:at,y:cy+15},b={x:at+r.v.x*scale,y:a.y}
-        return <g key={r.id} data-chalk-id={r.id} aria-label={[r.text,amount,heading].join(' · ')}>
+        return <g key={r.id} data-chalk-id={r.id} aria-label={r.text+' · '+reading}>
           {r.net&&<line x1="9" x2={w-9} y1={cy-17} y2={cy-17} stroke={rule}/>}
           <text x="10" y={cy} fontSize="15" fill={r.color} fontWeight={620}>{r.text}</text>
-          {rows.length===1&&!net&&<text x="43" y={cy} fontSize="12.5" fill={muted}>{zh?'箭头只表方向':'Direction only'}</text>}
+          {(directions&&i===0||rows.length===1&&!net)&&<text x="43" y={cy} fontSize="12.5" fill={muted}>{zh?'箭头只表方向':'Direction only'}</text>}
           <text x={w-9} y={cy} textAnchor="end" fontSize="14.5" fontWeight={r.net?620:500} fill={r.net?green:ink}>
-            {amount} · {heading}
+            {reading}
           </text>
           <circle cx={at} cy={a.y} r="2.2" fill={r.color}/>
           <Arrow a={a} b={b} c={r.color} weight={r.net?3:2.25}/>
         </g>
       })}
     </svg>
-    <Constant p={probe} zh={zh} axis/>
+    {!directions&&probe.stage!==0&&!hidden&&<Constant p={probe} zh={zh} axis/>}
   </div>
 }

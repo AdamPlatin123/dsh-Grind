@@ -1,3 +1,4 @@
+import { changingDrive } from './drive-change.js'
 import { needsRedraw } from '../seen.js'
 import { handsOf } from '../pending.js'
 import { cardOf } from '../talk.js'
@@ -144,7 +145,8 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const priorData = history.slice(0,4).filter(t=>specific.test(t)).reverse()
   // 讲到“把 5 V 改成 6 V”时，由后面的绑定器明确判断。不能在整门课里遍搜同名字母和数值。
   const base = !fresh && lastChange < 0 ? [view.lecture.topic, lesson?.ask, lesson?.title,point] : []
-  const conditions = tidy([...base,title,...priorData,question,spokenNow,spoken]).join('\n')
+  const reset=question&&models.includes('cescope')?changingDrive(prior,question):undefined
+  const conditions = tidy(reset?[reset,spokenNow,spoken]:[...base,title,...priorData,question,spokenNow,spoken]).join('\n')
   return {kind:chosen.kind, sight, models, explicit:!!sight||explicit||request||('explicit' in chosen && chosen.explicit),
     analog:target, device, goal:fitting, line,context,conditions,zh:view.lecture.locale==='zh'}
 }

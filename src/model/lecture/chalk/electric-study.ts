@@ -2,16 +2,28 @@ import type { Chalk,Part,Proposal,Study } from './types.js'
 import { coulomb, fmt, mag, n, pair, pos, probeAt } from './motion-calc.js'
 import type { Vec, XY } from './motion-calc.js'
 
+/** In a staged point-field lesson a positive, stationary test charge is a
+ * direction marker. Older q probes without a stage still measure force. */
+export function pureElectric(s:Chalk,p:Part){
+  if(s.parts.some(part=>part.kind!=='probe'&&part.kind!=='charge'))return false
+  if(p.stage===undefined)return p.q===undefined
+  return (p.q===undefined||n(p,'q')>0)&&p.vx===undefined&&p.vy===undefined
+}
 export function electricSelection(s:Chalk,p:Part,fields:Vec[],hidden=false) {
   const stage=hidden?0:n(p,'stage',2)
   const visible=stage===0?[]:stage===1?fields.filter(v=>s.focus?.includes(v.id)):fields
-  return {visible,net:stage===2}
+  return {visible,net:stage===2,directions:stage===3}
 }
 export function direction(v:XY,zh:boolean){
   if(!v.x&&!v.y)return zh?'无方向':'no direction'
   if(!v.y)return v.x>0?(zh?'向右':'right'):(zh?'向左':'left')
   if(!v.x)return v.y>0?(zh?'向上':'up'):(zh?'向下':'down')
   return (zh?'从 +x 逆时针 ':'CCW from +x ')+fmt((Math.atan2(v.y,v.x)*180/Math.PI+360)%360)+'°'
+}
+export function heading(v:XY,zh:boolean){
+  if(!v.x||!v.y)return direction(v,zh)
+  return zh?(v.x>0?'右':'左')+(v.y>0?'上方':'下方'):
+    (v.y>0?'up':'down')+(v.x>0?' and right':' and left')
 }
 function reason(s:Chalk,p:Part,v:Vec,zh:boolean){
   const source=s.parts.find(a=>a.id===v.id)!
@@ -31,11 +43,15 @@ function combined(E:XY,visible:Vec[],zh:boolean){
 }
 type Reading=ReturnType<typeof probeAt>
 export function electricStudy(s:Chalk,p:Part,zh:boolean,f:Reading):Study{
-  const {visible,net}=electricSelection(s,p,f.fields)
-  const facts=[p.id+pair(pos(p))+' m','k='+coulomb(p)+' N·m²/C²',
+  const {visible,net,directions}=electricSelection(s,p,f.fields)
+  const facts=[p.id+pair(pos(p))+' m'+(p.q===undefined?'':' · +'+p.q+' nC'),
+    ...(!directions&&p.stage!==0?['k='+coulomb(p)+' N·m²/C²']:[]),
     ...s.parts.filter(a=>a.kind==='charge').map(a=>a.id+' '+a.q+' nC '+pair(pos(a))+' m, r='+
       fmt(Math.hypot(n(a,'x')-f.position.x,n(a,'y')-f.position.y))+' m'),
-    ...visible.map(v=>v.id+' '+pair(v)+' N/C '+direction(v,zh))]
+    ...visible.map(v=>directions?v.id+' · E '+heading(v,zh):v.id+' '+pair(v)+' N/C '+direction(v,zh))]
+  if(directions)return {facts,caption:zh?
+    '分场的方向就是各个源电荷单独作用时，正试探电荷受力的方向。箭头只标方向。':
+    'Each field points along the force that source alone would exert on a positive test charge. Arrows show direction only.'}
   if(net)facts.push('E='+pair(f.E)+' N/C · |E|='+fmt(mag(f.E))+' N/C · '+direction(f.E,zh))
   const caption=visible.length===1?reason(s,p,visible[0]!,zh):
     net?combined(f.E,visible,zh):

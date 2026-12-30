@@ -133,7 +133,7 @@ export function checkTalk({ spelling, deferCard, kind, title, steps, wonder = []
       // 一段走得完几步的短课，名字可以在这一段的后半说
       // 课名里就有的词，学习者已经看见了
       for (const word of fresh.filter((one) => !mentions(topic, one) &&
-        !(one==='电场强度'&&/电场(?:强度)?(?:有)?多强|电场(?:的)?大小|场强/.test(topic)))) {
+        !(one==='电场强度'&&/电场(?:强度)?(?:有)?多强|电场(?:的)?(?:大小|方向)|场强/.test(topic)))) {
         const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
         if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
         const at = exposed.findIndex((text) => mentions(text, word)) + 1

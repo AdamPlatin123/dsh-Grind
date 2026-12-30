@@ -1,7 +1,7 @@
 import type { Chalk,Engine,Part,Study } from './types.js'
 import { clockOf, fmt, level, mag, motionAt, n, pair, pos, probeAt, trace, where } from './motion-calc.js'
 import { timeReading } from './motion-clock.js'
-import { electricStudy } from './electric-study.js'
+import { electricStudy, pureElectric } from './electric-study.js'
 import { conflict,plan,score } from './motion-words.js'
 
 export { conflict }
@@ -41,7 +41,7 @@ function settings(p:Part):string[] {
     case 'charge':case 'probe':
       valid(has('x','y')&&(p.kind==='probe'||has('q')),'give position in m and charge in nC')
       valid(p.k===undefined||n(p,'k')>0,'k must be the positive SI Coulomb constant in N·m²/C²')
-      valid(p.stage===undefined||[0,1,2].includes(n(p,'stage')),'use stage 0 for positions, 1 for selected fields or 2 for the net field')
+      valid(p.stage===undefined||[0,1,2,3].includes(n(p,'stage')),'use stage 0 for positions, 1 for selected fields, 2 for the net field or 3 for directions only')
       break
     case 'uniform':
       valid(['ex','ey','bz'].some(k=>has(k)),'supply the uniform field components in N/C or T')
@@ -87,7 +87,7 @@ function check(s:Chalk):string[] {
     if(parts('probe').length!==1||parts('charge').length>10||!parts('charge').length&&!parts('uniform').length)
       return ['Use one probe with at least one source and at most 10 point charges.']
     const probe=parts('probe')[0]!
-    if(probe.stage!==undefined&&(probe.q!==undefined||parts('uniform').length))return ['Use stage only for point sources and an uncharged probe.']
+    if(probe.stage!==undefined&&!pureElectric(s,probe))return ['For a staged point field omit velocity and uniform fields. Use a positive test charge or omit q.']
     if(probe.stage===1&&!parts('charge').some(c=>s.focus?.includes(c.id)))return ['Focus on the source charges to show at stage 1.']
     try {probeAt(s,probe)}catch(e){return [(e as Error).message]}
   }
@@ -122,7 +122,7 @@ export function study(s:Chalk,zh:boolean):Study {
   }
   if(family==='probe'){
     const p=s.parts.find(x=>x.kind==='probe')!,f=probeAt(s,p)
-    if(p.q===undefined&&s.parts.every(x=>x.kind==='probe'||x.kind==='charge'))return electricStudy(s,p,zh,f)
+    if(pureElectric(s,p))return electricStudy(s,p,zh,f)
     const facts=[p.id+pair(pos(p))+' m',...f.fields.map(v=>v.id+' '+pair(v)+' N/C'),'E='+pair(f.E)+' N/C',
       'Bz='+fmt(f.B)+' T',...(p.q!==undefined?['qE='+pair(f.electric)+' nN','q(v × B)='+pair(f.magnetic)+' nN','F='+pair(f.total)+' nN']:[])]
     return {facts,caption:p.q!==undefined&&f.B?(zh?'磁力垂直于速度，电力沿电场或与之相反。':'Magnetic force is perpendicular to velocity. Electric force follows the sign of q.'):
@@ -144,5 +144,5 @@ export function study(s:Chalk,zh:boolean):Study {
 
 export const engine:Engine={
   domain:'motion',check,study,score,plan,conflict,
-  guide:'For velocity over time use track:true and clock.read = "speed" (magnitude), "vx", "vy", or "along" (surface). Use force.start/end in seconds to switch forces. Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?,k?,stage?}. Use metres and the given full SI k (e.g. 9e9), omit k for vacuum default. For point charges stage 0 shows positions, 1 shows only focused source fields and 2 (default) includes the sum. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Clock at=round(t/duration*steps), steps default 120. speed needs slope:0 on a horizontal track. In a parallel slab add the outside medium as the last layer. For rays at counts interfaces crossed. Guess net force (clock: speed), field or first interface.'
+  guide:'For velocity over time use track:true and clock.read = "speed" (magnitude), "vx", "vy", or "along" (surface). Use force.start/end in seconds to switch forces. Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?,k?,stage?}. Use metres and the given full SI k (e.g. 9e9), omit k for vacuum default. Point sources only: stage 0 positions, 1 focused source fields, 3 all directions without magnitudes, 2 sum. Stages show E in N/C. A positive stationary probe may mark direction. Omit stage for force on q. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Clock at=round(t/duration*steps), steps default 120. speed needs slope:0 on a horizontal track. In a parallel slab add the outside medium as the last layer. For rays at counts interfaces crossed. Guess net force (clock: speed), field or first interface.'
 }

@@ -40,6 +40,10 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const seen=drawings.at(-1)
   if(!seen||seen.guess&&seen.domain!=='rig')return false
   const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
+  if(seen.domain==='motion'&&/^(电场强度|electric field strength)$/i.test(name)&&
+     seen.parts.some(p=>p.kind==='charge')&&seen.parts.some(p=>p.kind==='probe')&&
+     /测点|探子|试探电荷|探针|test charge|probe/i.test(words)&&
+     /电场|场强|electric field/i.test(words))return true
   if(seen.domain==='circuit'&&/^(直流稳态|稳态|DC steady state|steady state)$/i.test(name)&&
      seen.parts.some(p=>p.kind==='capacitor')&&seen.parts.some(p=>p.kind==='resistor')&&
      prior.some(s=>stepActions(s).some(a=>a.type==='revise'&&a.target===seen.id&&typeof a.at==='number'&&a.at>(seen.at??0)))&&

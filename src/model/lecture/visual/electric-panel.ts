@@ -2,6 +2,7 @@
  * independently recoverable. Keep ordinary scenes with other annotations,
  * measured line segments, or a new topology on the ordinary path. */
 import { electricParts } from '../chalk/electric-input.js'
+import { pureElectric } from '../chalk/electric-study.js'
 import { probeAt } from '../chalk/motion-calc.js'
 import { inspect,revise } from '../chalk/state.js'
 import type { Chalk,Inquiry,Part,Revise } from '../chalk/types.js'
@@ -19,6 +20,34 @@ function contribution(board:Chalk,probe:Part,step:Step):Part|undefined{
   if(!given.size&&step.do?.type==='grow'&&board.focus?.length===1)
     return candidates.find(v=>v.id===board.focus?.[0]&&v.id!==probe.id)
   return
+}
+
+/** Only show directions while the learner is comparing the two sources.
+ * Check both the caption and the spoken claims. In particular, the source
+ * on the left need not be positive, nor point to the right at this probe. */
+function directions(old:Chalk,probe:Part,step:Step,zh:boolean):Step|string|undefined {
+  if(step.do?.type!=='write'||!pureElectric(old,probe)||probe.stage===2)return
+  const terms=old.parts.filter(p=>p.kind==='charge').sort((a,b)=>Number(a.x)-Number(b.x))
+  if(terms.length!==2||terms.some(p=>p.y!==probe.y||p.x===probe.x)||terms[0]!.x===terms[1]!.x)return
+  const line=plain(step.say+'\n'+step.do.text)
+  if(!/电场|电荷|场强|两股场|测点|探子|试探|field|probe/i.test(line)||
+     /假如|如果|先猜|移动|换成|改成|若把|[\d.]\s*N\s*\/\s*C|what if|move the/i.test(line))return
+  const f=probeAt(old,probe).fields
+  const sides=new Set<number>()
+  const bad=zh?'请对照原图，核对测点处每个源电荷产生的场的方向。':'Check the direction of each field at this probe.'
+  for(const match of line.matchAll(/(左|右)(?:边|侧|方)(?:的)?[^。，；、,\n?？]{0,20}?(?:往|向|朝|指向)(左|右)|\b(left|right)(?:-hand)?\s+(?:charge|source)[^,.;?\n]{0,42}?(?:to(?: the)? |point(?:s|ing)? )(left|right)/gi)){
+    const i=/左|left/i.test(match[1]??match[3]!)?0:1
+    const field=f.find(v=>v.id===terms[i]!.id)
+    if(!field||!field.x||field.y!==0)return
+    if((field.x>0)!==/右|right/i.test(match[2]??match[4]!))return bad
+    const label=charges(match[0])
+    if(label.some(n=>n!==terms[i]!.q))return bad
+    sides.add(i)
+  }
+  if(sides.size!==2)return
+  const cue:Revise={type:'revise',target:old.id,set:[{id:probe.id,stage:3}]}
+  if(!revise(old,cue,zh).ok)return bad
+  return {...step,beside:cue}
 }
 
 export function electricPanel(q:Inquiry,steps:readonly Step[],index:number):Step|string|undefined{
@@ -53,9 +82,10 @@ export function electricPanel(q:Inquiry,steps:readonly Step[],index:number):Step
   }
   const old=q.previous
   if(!old||old.domain!=='motion'||old.guess||old.vars?.length||index===0||
-    !(a.type==='derive'||a.type==='grow'&&a.target===old.id))return
+    !(a.type==='derive'||a.type==='write'||a.type==='grow'&&a.target===old.id))return
   const p=old.parts.find(c=>c.kind==='probe')
   if(!p||p.stage===undefined)return
+  if(a.type==='write')return directions(old,p,step,q.zh)
   const source=contribution(old,p,step)
   const danger=q.zh?'请按原题电荷和位置，一次标清一支分场的大小与方向。':'Check the source, observation point and the direction of this contribution.'
   if(!source)return a.type==='grow'?danger:undefined

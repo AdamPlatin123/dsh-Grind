@@ -43,6 +43,23 @@ function amplitude(q: Quantity) {
     /^(?:的?(?:正弦)?幅值|(?:sine )?amplitude\b)/i.test(q.right)
 }
 
+// "I set IB to …, then let it swing … either side" gives the centre
+// and the single-sided amplitude. Never infer it from an output or a span.
+function centredDrive(c:Conditions){
+  for(let i=1;i<c.facts.length;i++){
+    const centre=c.facts[i-1]!,delta=c.facts[i]!
+    if(!base(centre)&&!bias(centre)&&!/(?:基极电流|偏置)(?:设在|调至|调整到)$/.test(centre.label))continue
+    if(/瞬时|峰值|输出|峰顶|波谷|极值|peak|crest|instantaneous/i.test(centre.label.split(/[,;。\n]/).at(-1)!))continue
+    const between=centre.right.split(/[\d.]/,1)[0]!.trim()
+    const eitherWay=/^,?\s*(?:and\s+)?(?:let\s+it\s+)?(?:swing(?:s|ing)?|var(?:y|ies))\s*(?:by)?$/i.test(between)&&
+      /^(?:either way|on either side|each way|above and below)\b/i.test(delta.right)
+    if(!eitherWay&&!/^,?\s*(?:(?:然后|再|并|又|让|使|它|给它|电流|基极电流|在此基础上)\s*){0,5}上下(?:各)?\s*(?:波动|摆动|变化|浮动|振荡|摆幅)$/i.test(between))continue
+    if(/^(?:之[间内]|(?:到|至|~|–)\s*\d|(?:的)?(?:范围|峰峰值)|(?:peak.to.peak|rms)\b)/i.test(delta.right))continue
+    c.take('bias','μA',centre)
+    c.take('amp','μA',delta)
+  }
+}
+
 // Only a literal, zero-phase positive sine: either each term has its unit or
 // one unit applies to the parenthesis. An instant iB(t) is not the bias.
 function baseSine(c: Conditions) {
@@ -72,6 +89,7 @@ export function grounded(c: Conditions, scope: boolean) {
   c.reject(/(?:方波|三角波|锯齿波|square wave|triangular wave|sawtooth)/i,
     '不支持这种基极波形', 'Unsupported base waveform')
   if (!scope && /断开基极(?:电流|驱动)|\bremove (?:the )?base drive\b/i.test(c.text)) c.add('ib', 0)
+  if(scope)centredDrive(c)
   const sine = scope && baseSine(c)
   if (!scope) c.reject(/(?:\bib\s*\(t\)|(?:基极|偏置)[^,。\n]{0,16}(?:叠加|正弦)|\bsine\b|\bsinusoidal\b)/i,
     '直流工作点不能代替交流波形', 'This DC model cannot reproduce AC drive')

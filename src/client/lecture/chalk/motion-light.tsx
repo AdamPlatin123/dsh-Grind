@@ -1,7 +1,7 @@
 import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
 import { fieldAt,fmt,mag,n,plus,pos,probeAt,scale,trace } from '../../../model/lecture/chalk/motion-calc.js'
 import { AxisField, Constant } from './motion-electric.js'
-import { direction, electricSelection } from '../../../model/lecture/chalk/electric-study.js'
+import { direction, electricSelection, heading, pureElectric } from '../../../model/lecture/chalk/electric-study.js'
 import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
 import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
 
@@ -11,11 +11,11 @@ export function Field(props:ChalkViewProps){
   const w=narrow?354:560,h=narrow?298:328
   const probe=s.parts.find(p=>p.kind==='probe')!
   const sources=s.parts.filter(p=>p.kind==='charge')
-  const pure=probe.q===undefined&&s.parts.every(p=>p.kind==='charge'||p.kind==='probe')
+  const pure=pureElectric(s,probe)
   if(pure&&sources.every(p=>p.y===probe.y))return <AxisField {...props}/>
   const map=limits([...sources,probe].map(pos),w,h,narrow?72:120,86)
   const f=probeAt(s,probe),centre=map.screen(f.position)
-  const {visible,net}=electricSelection(s,probe,f.fields,hidden)
+  const {visible,net,directions}=electricSelection(s,probe,f.fields,hidden)
   const top=Math.max(1e-25,...visible.map(mag),net?mag(f.E):0)
   const magnetic=!!f.B&&probe.q!==undefined
   const total=mag(f.total)
@@ -46,10 +46,10 @@ export function Field(props:ChalkViewProps){
     {background}
     <text x="11" y="17" fontSize="12.5" fill={muted}>x →　y ↑</text>
     <text x={w-9} y="17" fontSize="12.5" textAnchor="end" fill={muted}>{magnetic?
-      (f.B>0?'⊙ ':'⊗ ')+'B = '+fmt(Math.abs(f.B))+' T':!net?'':zh?'淡箭头只表方向':'Pale marks show direction only'}</text>
+      (f.B>0?'⊙ ':'⊗ ')+'B = '+fmt(Math.abs(f.B))+' T':directions?(zh?'箭头只标方向':'Direction only'):!net?'':zh?'淡箭头只表方向':'Pale marks show direction only'}</text>
     {!magnetic&&(!net||f.fields.length>1)&&visible.map(v=>{
-      const i=f.fields.indexOf(v),end=vector(v,top)
-      return <g key={i} data-chalk-id={v.id} aria-label={v.id+' · '+fmt(mag(v))+' N/C'}>
+      const i=f.fields.indexOf(v),end=vector(v,directions?mag(v)||1:top)
+      return <g key={i} data-chalk-id={v.id} aria-label={v.id+' · '+(directions?heading(v,zh):fmt(mag(v))+' N/C')}>
         <Arrow a={centre} b={end} c={i%2?green:blue} weight={2.4} dash="5 2"/>
         {label(end,'E'+(i+1),i%2?green:blue,Math.atan2(-v.y,v.x),v.id)}
       </g>
@@ -68,20 +68,20 @@ export function Field(props:ChalkViewProps){
           <circle cx={p.x} cy={p.y} r={isProbe?2:12} fill={c} opacity={isProbe?1:.1}/>
           {!isProbe&&<text x={p.x} y={p.y+5.6} fill={c} textAnchor="middle" fontWeight="650" fontSize="19">{n(q,'q')===0?'0':n(q,'q')>0?'+':'−'}</text>}
         </Grip>
-        {label(p,isProbe?q.id:q.id+' '+fmt(n(q,'q'))+' nC',c,Math.PI/2,q.id)}
+        {label(p,isProbe?q.id+(pure&&q.q!==undefined?' +'+fmt(n(q,'q'))+' nC':''):q.id+' '+fmt(n(q,'q'))+' nC',c,Math.PI/2,q.id)}
       </g>
     })}
     <text x={w/2} y={h-9} fontSize="12.5" fill={ink} textAnchor="middle">{probe.id+' ('+fmt(f.position.x)+', '+fmt(f.position.y)+') m'}
-      {magnetic?'　v = ('+fmt(f.v.x)+', '+fmt(f.v.y)+') m/s':probe.q!==undefined&&!hidden?'　F = '+fmt(total)+' nN':''}
+      {magnetic?'　v = ('+fmt(f.v.x)+', '+fmt(f.v.y)+') m/s':!pure&&probe.q!==undefined&&!hidden?'　F = '+fmt(total)+' nN':''}
     </text>
   </svg>
   {pure&&<>
     {visible.length>0&&(!net||visible.length>1)&&<div style={{display:'flex',justifyContent:'center',gap:'4px 14px',flexWrap:'wrap',fontSize:13}}>
       {visible.map(v=><span key={v.id} data-chalk-id={v.id} style={{color:f.fields.indexOf(v)%2?green:blue}}>
-        E{f.fields.indexOf(v)+1} · {fmt(mag(v))} N/C · {direction(v,zh)}
+        E{f.fields.indexOf(v)+1} · {directions?heading(v,zh):fmt(mag(v))+' N/C · '+direction(v,zh)}
       </span>)}
     </div>}
-    <Constant p={probe} zh={zh}/>
+    {!directions&&probe.stage!==0&&!hidden&&<Constant p={probe} zh={zh}/>}
   </>}
   </>
 }
