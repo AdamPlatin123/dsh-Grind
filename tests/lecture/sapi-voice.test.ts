@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import { listSapiVoices, parseSapiVoiceList, sapiSpeak, SapiVoiceError } from '../../src/host/lecture/sapi-voice.js'
+import { failureOf, listSapiVoices, parseSapiVoiceList, sapiSpeak, SapiVoiceError } from '../../src/host/lecture/sapi-voice.js'
 import { createVoiceHandler, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
 
 function wav(samples = 160): Buffer {
@@ -26,6 +26,15 @@ describe('SAPI 声音列表解析', () => {
     expect(parseSapiVoiceList(JSON.stringify(sapiVoice))).toEqual([sapiVoice])
     const rows = [sapiVoice, { ...sapiVoice, name: '  ' }, { name: 'Missing culture' }, otherVoice, sapiVoice]
     expect(parseSapiVoiceList(JSON.stringify(rows))).toEqual([sapiVoice, otherVoice])
+  })
+})
+
+describe('没念成的原因', () => {
+  it('看得懂的照说；PowerShell 包成 XML 的、读出来是乱码的，不给学习者看', () => {
+    expect(failureOf(new Error('x'), 'first\r\nNo voice installed\r\n')).toBe('No voice installed')
+    expect(failureOf(new Error('x'), '#< CLIXML\r\n<Objs Version="1.1.0.1"><S S="Error">SelectVoice_x000D__x000A_</S></Objs>')).toBe('failed')
+    expect(failureOf(new Error('x'), Buffer.from([0xce, 0xde, 0xb7, 0xa8]).toString('utf8'))).toBe('failed')
+    expect(failureOf(Object.assign(new Error('x'), { code: 'ENOENT' }), '')).toBe('enoent')
   })
 })
 

@@ -30,11 +30,15 @@ const SPEAK_SCRIPT = "$ErrorActionPreference = 'Stop'\nAdd-Type -AssemblyName Sy
 
 export type SapiRunner = (script: string, env: NodeJS.ProcessEnv, timeout: number, maxBuffer: number) => Promise<{ readonly stdout: string; readonly stderr: string }>
 
-function failureOf(error: unknown, stderr: string): string {
-  const line = stderr.split(/\r?\n/).map((one) => one.trim()).filter(Boolean).at(-1)
+/**
+ * 没念成的原因，学习者会看到。PowerShell 输出被接走时，常把错误包成一串 XML（`#< CLIXML`），
+ * 中文系统上还可能不是 UTF-8、读出来是乱码：这两种都不给他看，只说出了错。
+ */
+export function failureOf(error: unknown, stderr: string): string {
+  const line = stderr.split(/\r?\n/).map((one) => one.trim()).filter((one) => one && !/^(#<|<)|\uFFFD/.test(one)).at(-1)
   if (line) return line.slice(0, 300)
   const code = (error as NodeJS.ErrnoException | undefined)?.code
-  return typeof code === 'string' && /^[A-Z0-9_]{2,40}$/.test(code) ? code.toLowerCase() : 'synthesis failed'
+  return typeof code === 'string' && /^[A-Z0-9_]{2,40}$/.test(code) ? code.toLowerCase() : 'failed'
 }
 
 const runPowerShell: SapiRunner = (script, env, timeout, maxBuffer) => new Promise((resolve, reject) => {

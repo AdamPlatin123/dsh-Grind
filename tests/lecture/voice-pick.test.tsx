@@ -66,5 +66,6 @@ it('任意 SAPI 声音单独分组，选中时写明来源与联网提示', asyn
   const group = [...box.querySelectorAll('[role="group"]')].find((one) => one.getAttribute('aria-label')?.includes('Windows SAPI 5 语音'))
   expect(group).toBeTruthy()
   expect([...(group?.querySelectorAll('[role="option"]') ?? [])].map((one) => one.textContent)).toEqual([name, 'Microsoft Huihui Desktop'])
-  expect(box.querySelector('small')?.textContent).toContain('NaturalVoiceSAPIAdapter')
+  // Azure 的声音名字里不带 Online，也要说清楚会发给微软
+  expect(box.querySelector('small')?.textContent).toMatch(/Online 或 Azure.*发给微软/)
 })
