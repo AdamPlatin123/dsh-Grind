@@ -263,6 +263,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       record(step)
       continue
     }
+    // 猜题也要用当题的参数。不能因为画面暂时遮着，就接受已经确认矛盾的数。
+    if(a?.type==='physics' && a.guess && differs(a,setupText(frame,previous,step))) {
+      miss(i,d,'Use the original values in the prediction and keep its result hidden.',true)
+      continue
+    }
     if(!protective(d,step)) {
       const pair=together(d,id,step)
       if (pair && !checkSteps({...check,steps:[pair],onBoard:known}).length) {

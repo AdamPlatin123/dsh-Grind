@@ -21,6 +21,10 @@ function directlyNamed(frame:PartContext, a:PhysicsAction):boolean {
 }
 
 function topicConflict(a:PhysicsAction,step:Step,d:Demand):boolean {
+  // 呼吸链的局部转子已经显示回流角度。讲整圈产量或催化位点才需要切到合酶剖面。
+  if(a.model==='respchain' && d.models[0]==='atprotor' && step.do?.type==='tune' &&
+     (a.focus==='angle'||a.focus==='back') && /回流|回到基质|return through|flow back/i.test(d.line) &&
+     !/催化|构象|释放|合成.{0,5}ATP|整圈|catalytic|conformation|produce|release|whole turn/i.test(d.line))return false
   if(d.models.length && !d.models.includes(a.model) && courseViews.some(v=>v.models===d.models[0] && v.object.test(d.line)))return true
   if(!d.analog)return false
   const direct=analogTopic(step.say,d.conditions)
@@ -29,6 +33,23 @@ function topicConflict(a:PhysicsAction,step:Step,d:Demand):boolean {
   if(a.model===direct.guide)return settings(modelOf(a.model)!,a).mode!==direct.mode
   if(a.model==='cescope' && direct.kind==='bias')return false
   return !direct.models.includes(a.model)
+}
+
+// 预测动作的 say 在揭晓时才读。几何投影、杆压等推导量不能变成第二组题设。
+function predictionInputs(step:Step):string {
+  const {say,do:a}=step
+  if(a?.type!=='physics'||!a.guess)return say
+  if(a.model==='slidercrank') {
+    return say.split(/(?<=[。！？]|[.!?](?=\s|$))/).filter(s=>
+      !/水平投影|杆压|杆力|rod (?:compression|projects)|projection of/i.test(s)||
+      /半径|曲柄长|连杆长|转速|推力|radius|rod length|rpm|push/i.test(s)).join(' ').replace(/^(\s*)半径(?=\s*[\d=])/,'$1曲柄半径')
+  }
+  if(a.model==='shafttwist') {
+    // 只有单位变了而量不变时才认作换算；换成不同的扭矩仍然退回。
+    return say.replace(/([−+-]?\d+(?:\.\d+)?)\s*N[·⋅ ]m\s*(?:要|先|要先)?换成\s*([−+-]?\d+(?:\.\d+)?)\s*N[·⋅ ]mm\b/g,
+      (s:string,before:string,after:string)=>Number(before.replace('−','-'))*1000===Number(after.replace('−','-'))?s.replace('换成','折合'):s)
+  }
+  return say
 }
 
 /** 题目指定的条件只来自当前提问和已讲过的题设。不要拿未来讲稿或另一个人的答案来比。 */
@@ -40,7 +61,7 @@ export function setupText(frame:PartContext, previous:readonly Step[], line:Step
   if(line.do?.type!=='tune') {
     const prefix=previous.slice(previous.findLastIndex(s=>s.do?.type==='tune'||s.do?.type==='physics')+1)
     for(const s of prefix) if(!s.do||s.do.type==='write')inputs.push(s.say,s.do?.text)
-    if(!possibleReading.test(line.say)||/[=＝]|给定|已知|设为|given/i.test(line.say))inputs.push(line.say)
+    if(!possibleReading.test(line.say)||/[=＝]|给定|已知|设为|given/i.test(line.say))inputs.push(predictionInputs(line))
   }
   return [...new Set(inputs.filter((s):s is string=>!!s && numbers.test(s)))].join('\n')
 }

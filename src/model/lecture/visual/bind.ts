@@ -22,19 +22,19 @@ import { diodeLoad, rectifier } from './bind-diode.js'
 /** Input is the current problem and explanation, not the entire course.
  * Only ready suffices for a replacement. Partial parameters are evidence for
  * checking an existing demonstration, never a request to fill in defaults. */
-export function bindVisual(model: string, text: string): Binding {
+export function bindVisual(model: string, text: string, byLabel: () => Binding = none): Binding {
   if (!text.trim()) return none()
   switch (model) {
     case 'aminocharge': case 'bufferpair': case 'oxybind': case 'enzrate': return proteinInput(model,text)
-    case 'iicwrite': case 'packettrain': return systemsInput(model,text)
+    case 'clockpage': case 'prioritylock': case 'iicwrite': case 'packettrain': return systemsInput(model,text)
     case 'atpcoupling': return coupled(text)
     case 'citriccycle': return cycleStart(text)
     case 'respchain': return electronPair(text)
     case 'atprotor': return rotor(text)
     case 'glycolysis': return energyInput(model,text)
-    case 'foldsum': return signalsInput(model,text)
-    case 'jointtruss': return structuresInput(model,text)
-    case 'polarcell': return mathInput(model,text)
+    case 'pulseconv': case 'iqdecision': case 'foldsum': return signalsInput(model,text)
+    case 'shafttwist': case 'slidercrank': case 'jointtruss': return structuresInput(model,text)
+    case 'jointslice': case 'hessiancut': case 'polarcell': return mathInput(model,text)
     case 'acphasor':return seriesAC(new Conditions(text))
     case 'simplebeam':return loadBeam(new Conditions(text))
     case 'vectorfoc': return vectorFOC(text)
@@ -58,6 +58,6 @@ export function bindVisual(model: string, text: string): Binding {
     case 'projectile': return projectile(new Conditions(text))
     case 'spring': return spring(new Conditions(text))
     case 'buoyancy': return buoyancy(new Conditions(text))
-    default: return none()
+    default: return byLabel()
   }
 }

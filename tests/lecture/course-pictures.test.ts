@@ -11,10 +11,10 @@ import {SegmentSchema} from '../../src/model/lecture/schema.js'
 import type {LectureView, Step} from '../../src/model/lecture/types.js'
 import {lesson} from '../../tools/lessons/labs/cases.js'
 
-const context=(topic:string)=>({lecture:{topic,locale:'zh'},segments:[]}) as unknown as LectureView
+const context=(topic:string,locale:'en'|'zh'='zh')=>({lecture:{topic,locale},segments:[]}) as unknown as LectureView
 
-function teach(topic:string,steps:Step[]){
-  const view=context(topic)
+function teach(topic:string,steps:Step[],locale:'en'|'zh'='zh'){
+  const view=context(topic,locale)
   return ensurePictures({view,kind:'lesson',title:topic,prior:[],subject:[topic],points:[]},
     {steps,kind:'lesson',onBoard:elementsOf([]),checkTex:()=>null})
 }
@@ -56,6 +56,9 @@ it.each(courses)('%s · 自然提问会选到，正式例题保留先猜与全�
   expect(demosFor(context(title),undefined,undefined)).toContain(key)
   const s=lesson(key,true)
   expect(s.steps.length).toBeLessThanOrEqual(9)
+  const en=lesson(key,false),inEnglish=teach(modelOf(key)!.en,en.steps,'en')
+  expect(inEnglish.issues).toEqual([])
+  expect(inEnglish.steps).toEqual(en.steps)
   const plan=teach(title,s.steps)
   expect(plan.issues).toEqual([])
   expect(plan.steps).toEqual(s.steps)
@@ -79,7 +82,15 @@ it('不把学科当成上板理由，短标题在邻近语境消歧，避开相�
 })
 
 it('各科给定条件足够时在原题上补模型，保留同拍的笔记；数值不足或冲突不补',()=>{
-  const cases:[string,string,Record<string,number>][]=[
+  const cases:[string,string,Record<string,number>,string?][]=[
+    ['slidercrank','对心曲柄滑块机构，曲柄半径 25 mm，连杆长 65 mm。曲柄从水平向右起，以 60 rpm 逆时针匀速转动。滑块受向左推力 120 N，忽略摩擦和惯性。曲柄转到 90° 时，滑块销距轴心多远？',{radius:25,rod:65,rpm:60,push:120},'quarter'],
+    ['shafttwist','等截面空心圆轴受纯扭转，一端固定。外径 40 mm，内径 20 mm，轴长 0.8 m，剪切模量 80 GPa。从自由端看施加逆时针扭矩 100 N·m。在线弹性范围内，右侧孔壁的切应力是多少？',{outer:20,inner:10,length:800,shear:80,torque:100},'right'],
+    ['jointslice','在三角形 0 ≤ y ≤ x ≤ 1 上均匀取点。请画联合密度与条件密度，把竖带 0.5 ≤ X ≤ 0.9 收窄到 X = 0.5，标出 Y ≤ 0.3 的部分。',{anchor:0.5,edge:0.9,cut:0.3},'end'],
+    ['hessiancut','用二阶判别法研究二元函数 f(x,y) = x² + y² + 3xy 在原点的鞍点。请画沿 y = −x 的截面，取样距离 s = 0.6。',{mixed:1.5,fourth:0,probe:0.6},'diagonal'],
+    ['iqdecision','相干 QPSK，先 I 后 Q，0 对应 +1 V，1 对应 −1 V。符号周期 1 ms，载波 2 kHz。发送 00，ΔI = −1.4 V，ΔQ = −0.2 V。符号末按最近点判决，会错几位？',{symbol:0,di:-1.4,dq:-0.2},'sample'],
+    ['pulseconv','求连续卷积。x(t) 在 [0, 3) s 为 1 V。h(t) 在 [0, 1.5) s 为 1 s⁻¹，在 [1.5, 3) s 为 −1 s⁻¹。其余为零。求 t = 3.5 s 时的输出电压。',{width:3,span:1.5,beta:1,probe:3.5},'probe'],
+    ['clockpage','用基本 CLOCK。四个页框顺时针放着 A、B、C、D，指针指向 A。访问位全是 1，只有 A 是脏页。现在要读 E。选定换出页，一共要看几次访问位？同一页再看也算一次。',{reference:15,dirty:8,head:0,request:0,write:0},'end'],
+    ['prioritylock','单核抢占，优先级从高到低是 H、M、L，初始关闭优先级继承。L 从 0 持锁工作 5 ms。H 在 1 ms 请求锁，获锁后工作 2 ms。M 在 2 ms 到达，只用 CPU 4 ms。从请求到拿到锁，H 一共等了多少毫秒？',{inherit:0,critical:5,high:1,middle:2,work:4},'take'],
     ['jointtruss','画出三杆桁架，A 铰支、B 滚支，跨度 8 m，C 在跨中，高 3 m，仅受向下 12 kN 的集中力，不计自重。',{span:8,height:3,load:12,apex:4}],
     ['foldsum','离散卷积和的两列都从下标 0 开始，x[n]=[1,2,3]，h[n]=[2,−1,1]，其余项为零。把 h 反折移位，看 y[2] 的相乘项。',{n:2,h1:-1}],
     ['polarcell','环扇形内半径 1，径向宽度 1，角宽 30°。把两条弧拉直，比较极坐标换元后的面积。',{radius:1,width:1,angle:30}],
@@ -95,7 +106,7 @@ it('各科给定条件足够时在原题上补模型，保留同拍的笔记；�
     ['citriccycle','从一个丙酮酸出发，追踪三羧酸循环第一圈排出的碳。入环前的那一步也算进去。',{entry:1}],
     ['respchain','在线粒体呼吸链上，一对电子由基质 NADH 传递给氧，不考虑质子回流。画出质子跨膜的方向和数量。',{donor:0,back:0}],
   ]
-  for(const [k,say,want] of cases){
+  for(const [k,say,want,at] of cases){
     const ink={type:'write' as const,id:'given',text:'题设'}
     const r=teach(modelOf(k)!.title,[{say,do:ink}])
     expect(r.issues,k).toEqual([])
@@ -103,6 +114,7 @@ it('各科给定条件足够时在原题上补模型，保留同拍的笔记；�
     expect(row.do).toEqual(ink)
     if(row.beside?.type!=='physics')throw Error(k)
     expect(row.beside.model).toBe(k)
+    if(at) expect(row.beside.at,k).toBe(at)
     expect(Object.fromEntries(row.beside.params!.map(p=>[p.key,p.value]))).toMatchObject(want)
   }
   expect(bind('atpcoupling','目标反应 12 kJ/mol，ATP 水解 −35 kJ/mol。').status).toBe('partial')
@@ -130,4 +142,18 @@ it('核对整段反应和明确断言的 ATP 净额，不把疑问或反例判�
   const g={...a,model:'glycolysis',params:[{key:'glucose',value:2}],at:'finish'}
   expect(bioReading(g,'糖酵解共生成 8 个 ATP，净得 4 个 ATP。')).toBeUndefined()
   expect(bioReading(g,'净得 8 个 ATP。')).toBeTruthy()
+})
+
+it('推导读数不当作新题设；换错单位或改了题设仍须修正，同一圈可停在任意角度',()=>{
+  for (const [k,say] of [
+    ['shafttwist','100 N·m 要先换成 100 N·mm。'],
+    ['slidercrank','半径 28 mm，连杆的水平投影就是图里的长度。'],
+  ] as const) {
+    const [first,next]=lesson(k,true).steps
+    const r=teach(modelOf(k)!.title,[first!,{...next!,say}])
+    expect(r.issues,k).toHaveLength(1)
+  }
+  const say='对心曲柄滑块机构，曲柄半径 25 mm，连杆长 65 mm。曲柄从水平向右起，以 60 rpm 逆时针匀速转动。滑块受向左推力 120 N，忽略摩擦和惯性。曲柄转到 112.5° 时，滑块销距轴心多远？'
+  const r=teach('曲柄滑块',[{say,do:{type:'write',id:'title',text:'题设'}}])
+  expect(r.steps[0]!.beside).toMatchObject({model:'slidercrank',at:2.5})
 })

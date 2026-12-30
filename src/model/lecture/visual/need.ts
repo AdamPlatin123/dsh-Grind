@@ -2,6 +2,8 @@ import { clean, contextLine, explicitUse, namedLesson, noPicture, plainRequest, 
 import { subjects, type Topic } from './need-objects.js'
 import { candidates } from './need-models.js'
 import { detailOf, experimentOf } from './need-parts.js'
+import { courseViews } from './need-course.js'
+import { selectModels } from '../physics/choose.js'
 
 export type VisualKind = 'wiring'|'bias'|'wave'|'equivalent'|'space'|'force'|'field'|'geometry'|
   'function'|'structure'|'timing'|'micro'|'map'|'timeline'|'distribution'|'process'
@@ -70,6 +72,18 @@ function reference(s:string,explicit:boolean,prior:readonly string[]):Topic|unde
 // 保留 (1,2) 和小数点。按讲述顺序取第一处，不预取“下一步要画”的另一张图。
 const split = /[。;!?]|\.(?=\s|$)|,(?=\s*(?:再|接着|然后|而是|但|只|先|改|不用|别|不必|不要|请|画|下一步|稍后|now |then |but |instead ))|(?:而是|然后再|接着再)/i
 
+// 题设常把对象放在第一句，最后才说「比较哪条线」。仅在本步指向单一模型、
+// 部件和动作都讲明且与先提到的画法相容时，合起来读。标题本身不能触发这条。
+function wholeProblem(s:string,context:readonly string[],kind?:VisualKind):Need|undefined {
+  const explicit=explicitUse(s)
+  if(explicit===undefined||!/[。;.!?]/.test(s))return
+  const found=courseViews.filter(v=>(!kind||v.kind===kind)&&v.object.test(s)&&v.part.test(s)&&v.action.test(s))
+  if(found.length!==1)return
+  const r=found[0]!
+  if(misleading(r.kind,s)||selectModels([s],context)[0]!==r.models)return
+  return {kind:r.kind,models:[r.models],explicit}
+}
+
 /** 仅输出本句的意图。是否已有合适的图、能否按原题上板，由调用方判断。 */
 export function visualNeed(line:string,context:readonly string[]):Need|undefined {
   const text=clean(line)
@@ -97,8 +111,14 @@ export function visualNeed(line:string,context:readonly string[]):Need|undefined
       // “从台面抛出小球，画出小球的轨迹”仍是本步的明示要求。不能把下一张图的要求提前。
       const next=clauses[i+1]?.trim()
       const requested=!!next&&explicitUse(next)===true&&(plainRequest.test(next)||objectOf(next)?.kind===r.kind)
-      return {kind:r.kind,models:candidates(r,s,prior,near,!own),explicit:explicit||requested}
+      const models=candidates(r,s,prior,near,!own)
+      if(!models.length&&!r.named&&veto<0) {
+        const full=wholeProblem(text,context,r.kind)
+        if(full)return {...full,explicit:full.explicit||explicit||requested}
+      }
+      return {kind:r.kind,models,explicit:explicit||requested}
     }
     if(contextLine(s))prior.unshift(s)
   }
+  if(veto<0)return wholeProblem(text,context)
 }
