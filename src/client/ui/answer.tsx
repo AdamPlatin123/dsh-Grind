@@ -1,8 +1,9 @@
 /** 选项按钮和写回答的一行，白板提问、举手提问和复习出题都用它们。 */
 import type { KeyboardEvent, ReactNode } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Icon } from './icons.js'
+import { useSymbols } from './symbol-pad.js'
 
 export function Choice({ index, chosen = false, disabled, onPick, children, ...data }: {
   readonly index: number; readonly chosen?: boolean; readonly disabled: boolean; readonly onPick: () => void; readonly children: ReactNode
@@ -22,8 +23,10 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
 }
 
 /** 回车发送，Shift 加回车换行。发送失败时写好的字留着。 */
-export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, onSend, onDraft, children }: {
+export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, symbols = false, onSend, onDraft, children }: {
   readonly placeholder: string; readonly send: string; readonly maxLength?: number; readonly disabled?: boolean; readonly autoFocus?: boolean
+  /** 这里会写到式子：旁边给一个打数学符号的按钮。 */
+  readonly symbols?: boolean
   readonly onSend: (text: string) => Promise<void> | void
   /** 正在写的字，边写边告诉外面。 */
   readonly onDraft?: ((text: string) => void) | undefined
@@ -32,15 +35,18 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
 }): ReactNode {
   const [draft, setDraft] = useState('')
   const text = draft.trim()
+  const input = useRef<HTMLTextAreaElement | null>(null)
+  const signs = useSymbols(input, { on: symbols, text: draft, off: disabled })
   const submit = (): void => { if (text && !disabled) void onSend(text) }
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (signs.onKeyDown(event) || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
     submit()
   }
   return (
     <form className="dt2-answer-row" onSubmit={(event) => { event.preventDefault(); submit() }}>
-      <textarea autoFocus={autoFocus} className="dt2-answer-text" rows={1} value={draft} maxLength={maxLength} readOnly={disabled} placeholder={placeholder} aria-label={placeholder} onChange={(event) => { setDraft(event.target.value); onDraft?.(event.target.value.trim()) }} onKeyDown={onKeyDown} />
+      <textarea ref={input} {...signs.box} autoFocus={autoFocus} className="dt2-answer-text" rows={1} value={draft} maxLength={maxLength} readOnly={disabled} placeholder={placeholder} aria-label={placeholder} onChange={(event) => { setDraft(event.target.value); onDraft?.(event.target.value.trim()) }} onKeyDown={onKeyDown} />
+      {signs.node}
       {children}
       <button type="submit" className={text ? 'dt2-btn dt2-btn-icon dt2-btn-accent' : 'dt2-btn dt2-btn-icon'} aria-label={send} title={send} disabled={disabled || !text}><Icon name="send" /></button>
     </form>

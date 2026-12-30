@@ -24,6 +24,7 @@ const RELATIONS: Readonly<Record<string, Pair>> = {
 }
 const OPERATORS: Readonly<Record<string, Pair>> = {
   '\\times': ['乘', 'times'], '\\cdot': ['乘', 'times'], '*': ['乘', 'times'], '×': ['乘', 'times'], '·': ['乘', 'times'], '\\div': ['除以', 'divided by'], '÷': ['除以', 'divided by'], '/': ['除以', 'over'],
+  '\\land': ['且', 'and'], '\\wedge': ['且', 'and'], '\\lor': ['或', 'or'], '\\vee': ['或', 'or'],
   '\\cup': ['并', 'union'], '\\cap': ['交', 'intersect'], '\\circ': ['圈', 'after'],
 }
 const SIGNS: Readonly<Record<string, { readonly one: Pair; readonly two: Pair }>> = {
@@ -33,7 +34,7 @@ const SIGNS: Readonly<Record<string, { readonly one: Pair; readonly two: Pair }>
 const NAMES: Readonly<Record<string, Pair>> = {
   '\\pi': ['派', 'pi'], '\\infty': ['无穷大', 'infinity'], '\\Delta': ['delta', 'delta'], '\\varepsilon': ['epsilon', 'epsilon'], '\\varphi': ['phi', 'phi'], '\\ell': ['l', 'l'], '\\hbar': ['h 拔', 'h bar'],
   '\\partial': ['偏', 'partial'], '\\nabla': ['梯度', 'the gradient of'], '\\emptyset': ['空集', 'the empty set'], '\\varnothing': ['空集', 'the empty set'], '\\angle': ['角', 'angle'], '\\triangle': ['三角形', 'triangle'],
-  '\\forall': ['对所有', 'for all'], '\\exists': ['存在', 'there is'], '\\therefore': ['所以', 'so'], '\\because': ['因为', 'because'], '\\%': ['%', '%'], '\\$': ['美元', 'dollars'], '\\mid': ['已知', 'given'],
+  '\\neg': ['非', 'not'], '\\lnot': ['非', 'not'], '\\forall': ['对所有', 'for all'], '\\exists': ['存在', 'there is'], '\\therefore': ['所以', 'so'], '\\because': ['因为', 'because'], '\\%': ['%', '%'], '\\$': ['美元', 'dollars'], '\\mid': ['已知', 'given'],
 }
 const GREEK = /^\\(alpha|beta|[gG]amma|delta|epsilon|zeta|eta|[tT]heta|iota|kappa|[lL]ambda|mu|nu|xi|Xi|Pi|rho|[sS]igma|tau|upsilon|[pP]hi|chi|[pP]si|[oO]mega)$/
 const FUNCTIONS: Readonly<Record<string, string>> = { '\\sin': 'sine', '\\cos': 'cosine', '\\tan': 'tangent', '\\cot': 'cotangent', '\\sec': 'secant', '\\csc': 'cosecant', '\\arcsin': 'arc sine', '\\arccos': 'arc cosine', '\\arctan': 'arc tangent', '\\ln': 'ln', '\\lg': 'lg', '\\log': 'log', '\\exp': 'exp', '\\det': 'det', '\\max': 'max', '\\min': 'min', '\\dim': 'dim', '\\gcd': 'gcd' }
@@ -180,6 +181,8 @@ class Reader {
   fraction(): Item {
     const [top, bottom] = [this.group(), this.group()]
     const [n, d] = [this.compose(top), this.compose(bottom)]
+    const by = /^d ([a-z])$/.exec(d)?.[1]
+    if (n === 'd' && by) return { kind: 'text', say: this.zh ? `对 ${by} 求导，` : `d by d ${by} of` }
     if (/^(d|partial|偏) /.test(n) && /^(d|partial|偏) /.test(d)) return { kind: 'text', say: this.zh ? `${n} 比 ${d}` : `${n} by ${d}` }
     if (this.zh && simple(top) && simple(bottom) && /^\S+$/.test(d)) return { kind: 'text', say: `${d} 分之 ${n}` }
     if (![top, bottom].some((part) => mixed(part) || part.some((one) => mixed(one.items ?? [])))) return { kind: 'text', say: this.zh ? `${n} 除以 ${d}` : `${n} over ${d}` }

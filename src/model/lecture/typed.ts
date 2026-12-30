@@ -15,23 +15,32 @@ const SUBSCRIPT = /(?<=(?:^|[^a-zA-Z\d_])[dΔ]?[a-zA-Zα-ωΑ-Ω])_[a-zA-Z\d]{1,
 const SYMBOLS: Readonly<Record<string, string>> = {
   '∞': '\\infty', '±': '\\pm', '∓': '\\mp', '∈': '\\in', '∉': '\\notin', '∩': '\\cap', '∪': '\\cup', '∠': '\\angle', '△': '\\triangle', '⋅': '\\cdot', '∂': '\\partial', '∫': '\\int', '∑': '\\sum',
   '⊥': '\\perp', '∥': '\\parallel', '⊂': '\\subset', '⊆': '\\subseteq', '∴': '\\therefore', '∵': '\\because', '⇒': '\\Rightarrow', '⇔': '\\Leftrightarrow',
+  '∅': '\\emptyset', '∀': '\\forall', '∃': '\\exists', '¬': '\\neg', '∧': '\\land', '∨': '\\lor', '∇': '\\nabla',
 }
+/** `e^(jωt)`、`∫_(0)^(∞)`：括号只是把上下标括在一起。`x^(i)` 是第 i 个，括号留着。 */
+const GROUPED = /(?<=[a-zA-Zα-ωΑ-Ω\d)\]∫∑])((?:[_^]\([^()]*\))+)/g
+/** `∫_0^∞`、`∑_(n=0)^(∞)` 的上下限。 */
+const LIMITS = /(?<=[∫∑])(?:[_^](?:\([^()]*\)|[a-zA-Z\d∞]))+/g
+/** `d/dt`、`dy/dx`、`∂f/∂x`。 */
+const DERIVATIVE = /(?<![a-zA-Z])([d∂][a-zA-Z]?)\/([d∂][a-z])(?![a-zA-Z])/g
+const braced = (text: string): string => text.replace(GROUPED, (all) => all.replace(/([_^])\(([^()]*)\)/g, (one, mark: string, inside: string) => (mark === '^' && /^[a-zA-Z]$/.test(inside) ? one : `${mark}{${inside}}`)))
 const LOW = '₀₁₂₃₄₅₆₇₈₉'
 const HIGH = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 const SMALL: Readonly<Record<string, string>> = { 'ₙ': 'n', 'ₖ': 'k', 'ᵢ': 'i', 'ⱼ': 'j', 'ₘ': 'm', 'ₓ': 'x', '₊': '+', '₋': '-', '⁻': '-', '⁺': '+', 'ⁿ': 'n' }
 
 /** 直接打出来的 θ、∞、√、x₁ 换成公式里的写法。 */
-export const asTex = (text: string): string => text
+export const asTex = (text: string): string => braced(text)
   .replace(/√\s*(\d+(?:\.\d+)?|[a-zA-Zα-ω]|\([^()]*\))/g, (_, of: string) => `\\sqrt{${of.replace(/^\((.*)\)$/, '$1')}}`)
   .replace(/[₀-₉ₙₖᵢⱼₘₓ₊₋]+/g, (all) => `_{${Array.from(all, (ch) => SMALL[ch] ?? LOW.indexOf(ch)).join('')}}`)
   .replace(/[⁰¹²³⁴-⁹⁻⁺ⁿ]+/g, (all) => `^{${Array.from(all, (ch) => SMALL[ch] ?? HIGH.indexOf(ch)).join('')}}`)
   .replace(/′/g, "'").replace(/\.{2,}|…+|⋯/g, '\\cdots ')
   .replace(/[α-ωϑϕϵΓΔΘΛΞΠΣΦΨΩ](?![\u0302-\u0308])/g, (ch) => (GREEK[ch] ? `\\${GREEK[ch]} ` : ch))
-  .replace(/[∞±∓∈∉∩∪∠△⋅∂∫∑⊥∥⊂⊆∴∵⇒⇔]/g, (ch) => `${SYMBOLS[ch]} `)
+  .replace(DERIVATIVE, '\\frac{$1}{$2}')
+  .replace(/[∞±∓∈∉∩∪∠△⋅∂∫∑⊥∥⊂⊆∴∵⇒⇔∅∀∃¬∧∨∇]/g, (ch) => `${SYMBOLS[ch]} `)
 
 const CHARS = 'a-zA-Zα-ωϑϕϵΓΔΘΛΞΠΣΦΨΩ\\d₀-₉ₙₖᵢⱼₘₓ₊₋⁰¹²³⁴-⁹⁻⁺ⁿ\u0302-\u0305\u0307\u0308'
-const RUN = new RegExp(`[${CHARS}∞√∠△∂∫∑(|∴∵−-][${CHARS}∞√∠△∂∫∑()|+\\-−×÷·⋅*/=<>≤≥≠≈±∓→∈∉∩∪⊥∥⊂⊆⇒⇔^_.…⋯'′ ]*`, 'g')
-const SURE = /[+×÷⋅*=<>≤≥≠≈±∓→∈∉∩∪⊥∥⊂⊆⇒⇔√∠△∂∫∑∞α-ωϑϕϵΓΔΘΛΞΠΣΦΨΩ₀-₉]/
+const RUN = new RegExp(`[${CHARS}∞√∠△∂∫∑∀∃¬∅∇(|∴∵−-][${CHARS}∞√∠△∂∫∑∀∃¬∅∇∧∨()|+\\-−×÷·⋅*/=<>≤≥≠≈±∓→∈∉∩∪⊥∥⊂⊆⇒⇔^_.…⋯'′ ]*`, 'g')
+const SURE = /[+×÷⋅*=<>≤≥≠≈±∓→∈∉∩∪⊥∥⊂⊆⇒⇔√∠△∂∫∑∀∃¬∅∇∧∨∞α-ωϑϕϵΓΔΘΛΞΠΣΦΨΩ₀-₉]/
 const CALLS = new RegExp(`(?<![a-zA-Z])(?:${FUNCTION})(?=\\s*(?:\\(|[a-zA-Zα-ω\\d²³⁻])|[₀-₉])`)
 /** `sinx`、`sinθ`、`tan 2x`。后面再连着两个字母的是单词：`since`、`tank`。 */
 const NAMED = new RegExp(`(?<![a-zA-Z])(${FUNCTION})(?=[a-zA-Z]?(?![a-zA-Z]))`, 'g')
@@ -43,12 +52,16 @@ const CODES = /^(?:p-n|n-p|a-z|[A-Z]-[A-Z\d]+|[a-z]-\d{2,})$/
 
 /** 一段连着的字母、数、记号，是不是式子。 */
 function isMath(run: string): boolean {
-  if (run.replace(SUBSCRIPT, '').includes('_')) return false
-  const words = run.replace(SUBSCRIPT, '').replace(NAMED, ' ').match(/[a-zA-Z]+/g) ?? []
+  const scripts = [...run.match(LIMITS) ?? [], ...run.match(GROUPED) ?? []].join(' ')
+  if (/[a-zA-Z]{4}/.test(scripts.replace(NAMED, ' '))) return false
+  const bare = run.replace(LIMITS, ' ').replace(GROUPED, ' ').replace(SUBSCRIPT, '')
+  if (bare.includes('_')) return false
+  const words = bare.replace(NAMED, ' ').match(/[a-zA-Z]+/g) ?? []
   // 有单词的不是：`x-ray`。几个字母连着的，只认 dx、几何里的 AB 和 ABC、`F=ma` 这样两个字母相乘的
   const product = /[=+₀-₉²³]/.test(run)
   if (words.some((word) => word.length > 1 && !/^d[a-z]$/.test(word) && !(/^[A-Z]{2,3}$/.test(word) && /[∠△⊥∥]/.test(run)) && !(product && word.length === 2 && !PLAIN.test(word)))) return false
   if (BROKEN.test(run) || CODES.test(run)) return false
+  if (scripts || run.search(DERIVATIVE) >= 0 || /[a-zA-Z)][′ⁿₙₖᵢⱼₘₓ]/.test(run)) return true
   if (CALLS.test(run) || SURE.test(run) || run.includes('_') || /^[-−](?:[a-z]|\d*[xy])$|^−\d+(?:\.\d+)?$|(?<![a-zA-Z])[a-zA-Z\d)]\s*·\s*[a-zA-Z\d(](?![a-zA-Z])/.test(run)) return true
   // 减号也是连字符。`x-1`、`1-p`、`a - b` 是减，两头都是数的可能是范围
   return /[a-z)]\s*[-−]\s*[a-z\d(]|\d\s*[-−]\s*[a-z(]|[a-zA-Z)] [-−] [a-zA-Z\d(]/.test(run)
@@ -63,8 +76,12 @@ function trimmed(run: string): readonly [string, string, string] {
   return [head, body, tail]
 }
 
+/** 有的记号代表的是一个词，念那个词。「2∗3」的星是乘。 */
+const SAID: Readonly<Record<string, string>> = { 'ℱ': '傅里叶变换', 'ℒ': '拉普拉斯变换', '∗': '卷积', 'ℝ': '实数集' }
+const inWords = (text: string): string => (/[ℱℒ∗ℝ]/.test(text) ? text.replace(/(?<=\d\s*)∗(?=\s*\d)/g, '×').replace(/([ℱℒ])\s*\[([^[\]]*)\]/g, '$1 $2 ').replace(/\s*([ℱℒ∗ℝ])\s*/g, (_, sign: string) => ` ${SAID[sign]} `) : text)
+
 /** 把话里的式子包成 $…$。给进来的话里不能已经有 $。 */
-export const typedMath = (text: string): string => text.replace(RUN, (run) => {
+export const typedMath = (text: string): string => inWords(text).replace(RUN, (run) => {
   const [head, body, tail] = trimmed(run)
   if (!isMath(body)) return run
   const tex = asTex(lowered(body).replace(/lim\s*\(([^()]*→[^()]*)\)/g, 'lim_{$1}').replace(NAMED, '\\$1 '))

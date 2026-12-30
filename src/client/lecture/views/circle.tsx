@@ -44,7 +44,7 @@ export function CirclePanel({ pen, busy, onAsk, onCancel, children }: { readonly
         {copy.circleWays.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void onAsk(text) }}>{label}</button>)}
         <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.circleDoubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void onAsk(copy.circleDoubt[1]) }}><Icon name="alert" size={15} />{copy.circleDoubt[0]}</button>
       </div>
-      <AnswerRow autoFocus={pen.quoted === true} placeholder={copy.circlePlaceholder} send={copy.send} disabled={busy} onSend={onAsk}>{cancel}</AnswerRow>
+      <AnswerRow symbols autoFocus={pen.quoted === true} placeholder={copy.circlePlaceholder} send={copy.send} disabled={busy} onSend={onAsk}>{cancel}</AnswerRow>
       {children}
       <small className="dt2-wb-again">{pen.missed ? copy.circleMissed : pen.quoted ? copy.quoteAgain : copy.circleAgain}</small>
     </div>

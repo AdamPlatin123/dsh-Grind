@@ -11,6 +11,7 @@ import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
+import { SymbolTopic } from '../ui/symbol-pad.js'
 import { dayText, HalfwayBar } from './again.js'
 import { Check } from './check.js'
 import { Gauge } from './gauge.js'
@@ -138,7 +139,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (view.phase === 'picking') return <Piles view={view} />
     if (view.phase === 'gauging') return <Gauge view={view} onChat={onChat} />
     if (view.phase === 'textbooks' || view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
-    if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
+    if (lesson && view.phase !== 'draft') return <SymbolTopic.Provider value={view.course.topic}><Lesson {...props} view={view} lesson={lesson} /></SymbolTopic.Provider>
     if (state.piles && view.course.exam?.topics) return <Piles view={view} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} foot={foot} />
   }

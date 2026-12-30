@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 import { hardIn, piecesOf, TELL_LENGTH, TELL_LINES } from '../../../model/lecture/retell.js'
 import type { Piece } from '../../../model/lecture/retell.js'
 import { Icon } from '../../ui/icons.js'
+import { useSymbols } from '../../ui/symbol-pad.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import type { RetellSide } from './retell-state.js'
@@ -69,11 +70,12 @@ function Typing({ side, desk }: { readonly side: RetellSide; readonly desk: bool
   const { lines, draft, busy, talk } = side
   const text = draft.text.trim()
   const editing = draft.at !== undefined
+  const signs = useSymbols(input, { on: true, text: draft.text, off: busy })
   const label = copy.tellPlaceholder((draft.at ?? lines.length) + 1)
   // 指好了就能接着打字
   useEffect(() => { if (draft.spot || editing) input.current?.focus({ preventScroll: true }) }, [draft.spot, draft.at])
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (signs.onKeyDown(event) || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
     if (text && !busy) side.add()
   }
@@ -81,8 +83,9 @@ function Typing({ side, desk }: { readonly side: RetellSide; readonly desk: bool
     <form className="dt2-answer-row dt2-wb-tell-row" onSubmit={(event) => { event.preventDefault(); if (text && !busy) side.add() }}>
       <span className="dt2-wb-tell-in">
         <Pointing side={side} desk={desk} />
-        <textarea ref={input} className="dt2-answer-text" name="tell" rows={1} value={draft.text} maxLength={TELL_LENGTH} readOnly={busy} placeholder={label} aria-label={label} onChange={(event) => side.write(event.target.value)} onKeyDown={onKeyDown} />
+        <textarea ref={input} {...signs.box} className="dt2-answer-text" name="tell" rows={1} value={draft.text} maxLength={TELL_LENGTH} readOnly={busy} placeholder={label} aria-label={label} onChange={(event) => side.write(event.target.value)} onKeyDown={onKeyDown} />
       </span>
+      {signs.node}
       {talk.ear && !editing && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="talk-back" aria-label={copy.talkStart} title={copy.talkStart} disabled={busy} onClick={() => side.type(false)}><Icon name="mic" /></button>}
       <button type="submit" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="tell-add" aria-label={editing ? copy.tellEdit : copy.tellAdd} title={editing ? copy.tellEdit : copy.tellAdd} disabled={busy || !text}><Icon name={editing ? 'check' : 'plus'} /></button>
     </form>
