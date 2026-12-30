@@ -196,7 +196,9 @@ export function planCurve(q:Inquiry):Proposal|undefined{
     const here=x??Math.min(Number(first.xMax),Math.max(Number(first.xMin),1))
     const mark:Part={kind:flags.derivative?'tangent':'probe',id:'P',f:first.id,x:here}
     if(flags.secant||example&&flags.derivative){
-      const h=givenNames(s).get('h')??Math.min(1,Number(first.xMax)-here)
+      // A point on the right boundary can still be approached from the left.
+      const dx=Number(first.xMax)-here
+      const h=givenNames(s).get('h')??(dx===0?-Math.min(1,here-Number(first.xMin)):Math.min(1,dx))
       Object.assign(mark,{kind:'secant',h})
       if(!givenNames(s).has('h')&&h){
         parts.push({kind:'sweep',id:'shrink',on:mark.id,field:'h',from:h,to:0,steps:16})

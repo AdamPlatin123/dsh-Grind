@@ -307,3 +307,47 @@ it('把改后的条件交回导师只带可复算的字段，保留同名节点�
   expect(replay.ok&&replay.resolved.parts).toEqual(after.resolved.parts)
   expect(JSON.stringify(edit)).not.toContain('facts')
 })
+
+it('老师先说动机，再举自己选的例子。只取明确条件，连边、改起点和切线极限跟在当句',()=>{
+  const map=paint('数据结构的图结构',[
+    {say:'车站可以看成顶点，直达线路就是边。'},
+    {say:'举个例子，把河东、南门、美术馆看成 3 个顶点。'},
+    {say:'河东→南门，南门→美术馆。'},
+    {say:'从南门做广度优先遍历。'},
+    {say:'河东到美术馆需要换乘。'},
+  ])
+  expect(map.gaps).toEqual([])
+  const home=map.steps[0]?.do
+  if(home?.type!=='chalk')throw Error('Missing graph')
+  expect(home.parts.filter(p=>p.kind==='vertex').map(p=>p.id)).toEqual(['河东','南门','美术馆'])
+  expect(home.parts.some(p=>p.kind==='edge')).toBe(false)
+  expect(map.steps[2]?.do).toMatchObject({type:'revise',add:[{from:'河东',to:'南门'},{from:'南门',to:'美术馆'}]})
+  expect(map.steps[3]?.do).toMatchObject({type:'revise',at:0,set:[{algorithm:'bfs',start:'南门'}]})
+  const graph=elementsOf([lesson(1,map.steps)]).get(home.id)
+  expect(graph?.type==='chalk'&&graph.parts.filter(p=>p.kind==='edge')).toHaveLength(2)
+
+  const slope=paint('切线是怎么回事',[
+    {say:'曲线在这一点的变化有多快？'},{say:'比如 y=x² 在 x=3 时，沿横轴挪一点。'},
+    {say:'再让两个点靠近。'},{say:'最后看切线的斜率。'},
+  ])
+  expect(slope.gaps).toEqual([])
+  const curve=slope.steps[0]?.do
+  expect(curve?.type==='chalk'&&curve.parts.find(p=>p.kind==='secant')?.x).toBe(3)
+  expect(slope.steps[2]?.do).toMatchObject({type:'revise',at:8})
+  expect(slope.steps[3]?.do).toMatchObject({type:'revise',at:16})
+})
+
+it('不把后面的练习、换题或结果当作开场条件，不在给定电阻上套老师另举的数',()=>{
+  const parts=(topic:string,line:string)=>{
+    const act=paint(topic,[{say:'电路中，电压和电流有什么关系？'},{say:line}]).steps[0]?.do
+    return act?.type==='chalk'?act.parts:[]
+  }
+  const premise='例如，取 13 V 电源和 19 Ω 电阻。'
+  const spontaneous=parts('欧姆定律',premise)
+  expect(spontaneous.find(p=>p.kind==='resistor')?.value).toBe(19)
+  for(const t of ['先猜 19 Ω 的电阻上是多少伏。','结果是 19 Ω。','下一步换成 19 Ω。'])
+    expect(parts('欧姆定律',t).find(p=>p.kind==='resistor')?.value).not.toBe(19)
+  expect(parts('电源 2 V，电阻 7 Ω，求电流。',premise).find(p=>p.kind==='resistor')?.value).toBe(7)
+  const mismatch=paint('数据结构的图结构',[{say:'从顶点出发，沿着边走。'},{say:'从 Z 做广度优先遍历。'}])
+  expect(mismatch.issues[0]?.message).toContain('start vertex')
+})

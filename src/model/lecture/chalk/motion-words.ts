@@ -3,7 +3,7 @@ import { fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './mo
 
 
 const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
-const optics=/(?:折射率|斯涅尔|入射角|光的折射|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
+const optics=/(?:折射率|斯涅尔|入射角|光的折射|(?:为什么|怎么|发生|光的?|介质|讲解|有|^)折射(?!出|率|角)|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
 const fields=/(?:点电荷|场强叠加|电场强度|合电场|洛伦兹力|洛仑兹力|电场叠加|point charges?|electric field|lorentz force)/i
 const change=/(?:改(?:为|成|到|变)|换|去掉|撤(?:去|掉)|调|增加|再加|移(?:到|动)|不再|remove|move|replace|change|instead|increase|add)/i
 const diversion=/(?:折射出|工作压力|心理压力|消费力|影响力|作用力与反作用力|场效应|场景|数据库|听写|单词|reaction pair|figuratively|influence)/i
@@ -173,11 +173,11 @@ function layers(s:string,example:boolean):Part[]|undefined {
     ??read(s,'NUM\\s*(?:°|度|degrees?)')
   const media=[...s.matchAll(rx('(?:折射率|\\bn[_₀-₉\\d]*|refractive index)\\s*[为取是:=]?\\s*NUM','gi'))].map(m=>Number(m[1]))
   if(!media.length) {
-    const list=s.match(/(?:折射率|indices)(?:分别|依次|are)?\s*[为是:=]?\s*((?:\d+\.?\d*\s*(?:[,、和与→至]|and)\s*)+\d+\.?\d*)/i)
+    const list=s.match(/(?:折射率|indices)(?:分别|依次|are)?\s*[为取是:=]?\s*((?:\d+\.?\d*\s*(?:[,、和与→至]|and)\s*)+\d+\.?\d*)/i)
     if(list)media.push(...numbers(list[1]!))
   }
   if(media.length===1){
-    const intro=s.match(/(?:折射率|indices)(?:分别)?[为:是]?\s*((?:\d+\.?\d*\s*[,、和与→至]\s*)+\d+\.?\d*)/)
+    const intro=s.match(/(?:折射率|indices)(?:分别|依次)?[为取:是]?\s*((?:\d+\.?\d*\s*[,、和与→至]\s*)+\d+\.?\d*)/)
     if(intro)media.splice(0,1,...numbers(intro[1]!))
     else if(/空气|air/i.test(s)){
       if(/从空气|由空气|从真空|from air|空气(?:中|侧)?射入/i.test(s))media.unshift(1)

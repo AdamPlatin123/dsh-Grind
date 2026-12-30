@@ -44,7 +44,7 @@ export function readFn(str:string):string|undefined{
 }
 export const marks=(s:string)=>({
   derivative:/[割切]线|斜率|微分|导数|求导|derivative|differentiat|tangent|secant|slope/i.test(s),
-  secant:/割线|差商|secant|difference quotient/i.test(s),
+  secant:/割线|差商|两(?:个)?点.{0,9}(?:靠近|重合|逼近|合拢)|沿(?:着)?横轴(?:挪|移动)一点|secant|difference quotient|bring the (?:two )?points together/i.test(s),
   cross:/交点|相交|相切|几个交|相遇|联立|交于|有几个解|零点|方程|实根|轴交|intersect|cross|root|real solut|x.intercept|zeros?\b/i.test(s),
   integral:/积分|曲线下|面积|围成|黎曼|矩形和|∫|integral|integrat|area|riemann/i.test(s)&&!/积分电路|积分器|PID/i.test(s),
   unsigned:/面积|围成|area/i.test(s)&&!/有向面积|带符号|signed area|net area/i.test(s),

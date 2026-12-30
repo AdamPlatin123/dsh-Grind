@@ -36,6 +36,8 @@ export const cleanText=(src:string)=>src.normalize('NFC')
   .replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[$]/g,'')
   .replace(/\b(?:points?\s+to|links?\s+to|goes\s+to|leads?\s+to|sends?\s+to)\b/gi,'→')
   .replace(/\b(?:is\s+)?(?:connected\s+to|connects?(?:\s+to)?)\b/gi,'-')
+  .replace(/(?:也|都)?(?:可以|能够|能)?(?:双向通行|互相直达|互相通行|双向直达)/g,'双向相连')
+  .replace(/也直接相连/g,'直接相连')
   // Pair declarations are distinct from asking how to get from one named place to another.
   .replace(/(^|[，,;；。！？、\n])\s*(?:把|让|将|从)?\s*([\p{Script=Han}A-Za-z0-9_]{1,10}?)\s*[和与跟]\s*([\p{Script=Han}A-Za-z0-9_]{1,10}?)\s*(?:之间)?(?:直接|双向|互相)?(?:相连|有(?:一条)?边|连起来|相接|互连)(?=[,，、;；。！？\n]|$)/gu,
     (whole,sep,a,b)=>/不|没有|没法|并非|如果|假如|哪|是否|从而|只有/.test(a+b)?whole:sep+'"'+a+'"-"'+b+'"')

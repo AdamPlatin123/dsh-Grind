@@ -1,5 +1,5 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
-import { declareVertices,liftDiagram,statedEdges } from './graph-board.js'
+import { declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
 import { beside,followCue } from './cue.js'
 import { suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -27,7 +27,7 @@ const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|�
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
 const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
 const numerical=/[0-9]+(?:[.,]\d+)?\s*(?:[mknuμµMG]?((V|A|Hz|F|H|Ω|N|W|C|T|s|g|m)\b)|[°度米秒伏安欧牛克])|[=＝→↔]|\(\s*[-+]?\d|\d\s*[,，、]\s*[-+]?\d|\b[A-Za-z]\d*\s*[-—>→·↔]\s*[A-Za-z]\d*\b/i
-const graphNames=/(?:把|将).{1,48}(?:当作|作为|看成|表示成).{0,8}(?:点|站)|(?:^|[，,;；。！？、])[^,，、。；;！？]{1,12}(?:和|跟|与)[^,，、。；;！？]{1,12}(?:直接)?(?:相连|相接|有(?:一条)?边|连起来)(?=[，,;；。！？、]|$)|(?:连接|指向|有边|连到)\s*[A-Z甲乙丙丁]|\b(?:connects? to|vertices called|nodes named)\b/i
+const graphNames=/双向通行|互相直达|双向直达|(?:把|将).{1,48}(?:当作|当成|作为|看成|表示成).{0,8}(?:点|站)|(?:^|[，,;；。！？、])[^,，、。；;！？]{1,12}(?:和|跟|与)[^,，、。；;！？]{1,12}(?:也|都)?(?:直接|可以|能够)?(?:相连|相接|有(?:一条)?边|连起来|双向通行|互相直达)(?=[，,;；。！？、]|$)|(?:连接|指向|有边|连到)\s*[A-Z甲乙丙丁]|\b(?:connects? to|vertices called|nodes named)\b/i
 const given=/已知|设有|给(?:出|定)|如题|原题|分别为|取值|设为|初始|读数|邻接表为|from [A-Z]\b|\bgiven\b/i
 
 export function topicOf(frame:PartContext) {
@@ -115,6 +115,33 @@ function fitsSource(match:Match,q:Inquiry,first:Draft) {
   return first.do.type==='revise'||first.do.domain===match.engine.domain
 }
 
+/** A tutor can state the setup just after the motivation. Before choosing an
+ * example on the tutor's behalf, use that setup. Never take a result, a later
+ * exercise, or anything across an interaction. A graph starts with its named
+ * vertices only; an edge has to be spoken or drawn on its own step.
+ */
+function declaredSetup(scope:Scope,match:Match,q:Inquiry):Draft|undefined {
+  const domain=match.engine.domain
+  if(q.previous||numerical.test(q.text)||given.test(q.text)||graphNames.test(q.text)||scope.frame.kind==='answer')return
+  for(const s of scope.steps.slice(scope.index+1,scope.index+4)){
+    const t=s.say.trim()
+    if(s.do&&!ordinary.has(s.do.type)||inviteOf(s.do)||alteration.test(t)||
+      /[?？]|因此|那么|算出|结果|答案|得到|原来|其实|可知|所以|等于|相当于|若|如果|猜|试一试|反过来|再看|另一个例|下一|其余|练习|instead|therefore|result|answer|suppose|what if|predict/i.test(t))return
+    if(domain==='graph'){
+      const seed=declareVertices(q,t)
+      if(seed&&!incompatible(q,seed)&&inspect(seed).ok)return {say:t,do:seed}
+      if(graphNames.test(t)||numerical.test(t))return
+    }else if(numerical.test(t)){
+      if(!/举.{0,3}例|比如|譬如|例如|给定|就用|有一|设[有为]?|取|已知|电源|入射角|折射率|for example|let |given|take /i.test(t))return
+      const input={...q,text:q.text+'。'+t}
+      const example=suggest(match,input)?.steps[0]
+      if(!example||!fitsSource(match,input,example)||example.do.type!=='chalk'||example.do.guess||
+        example.do.example||incompatible(input,example.do))return
+      return {say:t,do:{...example.do,example:true}}
+    }
+  }
+}
+
 export function buildFor(scope:Scope):Paint|undefined {
   const {frame,steps,index,d,known}=scope
   const step=steps[index]!
@@ -180,6 +207,9 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
   const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)
   if(!hand&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
+    const walk=startWalk(previous,line)
+    if(typeof walk==='string')return {missing:{d:shape('graph',step,zh),why:walk,remove:false}}
+    if(walk&&revise(previous,walk,zh).ok)return {step:beside(step,walk),status:'tracing'}
     const edges=statedEdges(previous,line)
     if(edges&&revise(previous,edges,zh).ok){
       scope.pending.delete(previous.id)
@@ -258,11 +288,15 @@ export function buildFor(scope:Scope):Paint|undefined {
   }
   const named=domain==='graph'&&graphNames.test(line)
   const spokenData=!editing&&(numerical.test(line)||given.test(line)||named)&&now?.engine.domain===domain
-  const input=explicit&&(!spokenData||numerical.test(source)||given.test(source)||graphNames.test(source))?sourceQ:spoken
+  const bare=explicit&&!numerical.test(source)&&!given.test(source)&&!graphNames.test(source)
+  const input=bare&&spokenData?{...spoken,text:source+'。'+line}:explicit?sourceQ:spoken
   const id=mismatch&&a&&'id' in a&&a.type!=='picture'?a.id:scope.id()
   const q:Inquiry={...input,id}
   const result=suggest(current,q)
-  const built=result?.steps[0]
+  const normal=result?.steps[0]
+  const announced=normal?.do.type==='chalk'&&normal.do.example&&simple&&input===sourceQ?
+    declaredSetup(scope,current,q):undefined
+  const built=announced??normal
   if(!built||!fitsSource(current,q,built)||named&&built.do.type==='chalk'&&built.do.example){
     if(named&&current.score>=3)return {missing:{d:shape(domain,step,zh),why:'Use the exact named vertices and links from this sentence.',remove:mismatch}}
     if(result?.why&&(!d||editing)&&current.score>=3&&(!same||editing)&&!hard)
@@ -274,8 +308,9 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(!snapshot?.ok)return
   if(added.type==='chalk'){
     if(added.example&&same)return scope.latest===previous.id?{step}:undefined
+    if(bare&&spokenData&&/(?:例如|比如|例子|举例|譬如|for example|take as an example)/i.test(line))added={...added,example:true}
     if(added.guess) { added={...added};delete added.guess }
-    if(result&&result.steps.length>1)scope.pending.set(added.id,result.steps.slice(1))
+    if(!announced&&result&&result.steps.length>1)scope.pending.set(added.id,result.steps.slice(1))
     // If the first sentence already relies on a matrix, intersection or final time, show that
     // view here. Do not wait for an arbitrary second sentence.
     const cue=followCue(added,line,scope.pending.get(added.id))

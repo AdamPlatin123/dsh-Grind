@@ -3,7 +3,7 @@
 import type { DiagramAction } from '../types.js'
 import type { Chalk, Inquiry, Part, Revise } from '../chalk/types.js'
 import { uniqueId,network } from '../chalk/graph-data.js'
-import { direction, parseQuestion } from '../chalk/graph-ask.js'
+import { direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from '../chalk/graph-ask.js'
 import { seatsOf } from '../chalk/graph-place.js'
 import { vertex,makeWalk } from '../chalk/graph-lesson.js'
 
@@ -37,6 +37,7 @@ export function liftDiagram(raw:DiagramAction,q:Inquiry,line:string):Chalk|undef
 // The teacher can name the vertices now and state the edges in the following sentences.
 const listed=String.raw`((?:(?![和与])[\p{L}\d_-]){1,16}(?:\s*(?:[,，、]|和|与|\band\b)\s*(?:(?![和与])[\p{L}\d_-]){1,16}){1,31})`
 const declarations=[
+  new RegExp(String.raw`(?:^|[，,；;])\s*(?:有|现有|现在有|设有|取)?(?:\d+|[一二三四五六七八九十两]+)个?(?:顶点|车站|站点|站|城市|节点|结点)\s*[，,:：]\s*`+listed+String.raw`\s*[。.!！]?$`,'u'),
   new RegExp(String.raw`(?:把|将|用|让|设|取|先看|标出|摆出|摆上|写下|写出|放上|放下|画出|^)\s*`+listed+String.raw`\s*(?:看作|看成|作为|当作|当成|表示|代表|是|这|为|做)\s*(?:\d+|[一二三四五六七八九十两]+)?\s*个?\s*(?:顶点|点|站点|城市|节点|结点)`,'u'),
   new RegExp(String.raw`(?:顶点|节点|结点|站点|城市|[Vv]\s*=|\bvertices\b|\bnodes\b)\s*(?:(?:有|分别为|分别是|依次是|为|是|are|include|包括|:|：|=)\s*)?[{【]?\s*`+listed+String.raw`\s*(?=[。！？;；}\]】]|$)`,'iu'),
   new RegExp(String.raw`(?:let|use|take|place)\s+`+listed+String.raw`\s+(?:(?:as|be)\s+)?(?:the\s+)?(?:\w+\s+)?(?:vertices|nodes|stations)\b`,'iu'),
@@ -45,7 +46,7 @@ const ambiguous=/[?？]|有没有|是否|还没|不(?:是|相|直|连|能|可|�
 
 function namesOf(line:string) {
   for(const pattern of declarations) {
-    const seq=pattern.exec(line.replace(/^(?:举个例子|比如|例如|先看一个例子|先看|设想)[，,。 ]+/,'').trim())?.[1]
+    const seq=pattern.exec(line.replace(/^(?:举个例子|举例来说|比如|例如|先看一个例子|先看|设想|举例)[，,。 ]+/,'').trim())?.[1]
     if(!seq)continue
     const names=seq.split(/\s*(?:[,，、]|和|与|\band\b)\s*/i)
     if(names.length>=2&&new Set(names).size===names.length&&
@@ -72,8 +73,12 @@ export function declareVertices(q:Inquiry,line:string):Chalk|undefined {
 /** Only add affirmative links between the already named points in an example.
  * A question about a possible path does not create an edge. */
 export function statedEdges(scene:Chalk,line:string):Revise|undefined {
-  if(!scene.example||ambiguous.test(line)||/路径|可达|绕路|换乘|遍历顺序|最短|path|route|visited|reachable/i.test(line))return
-  if(!/[→↔←]|指向|相连|连到|连着|一条边|直接连接|points?\s+to|connected\s+to/i.test(line))return
+  if(!scene.example)return
+  // A final clause can say that one vertex is isolated. It adds no edge,
+  // but doesn't negate the preceding, separately stated edges either.
+  line=line.replace(/[，,;；。]\s*[\p{L}\d_-]{1,16}(?:没有连边|是孤立点|没有相邻顶点)[。.]?$/u,'')
+  if(ambiguous.test(line)||/路径|可达|绕路|换乘|遍历顺序|最短|path|route|visited|reachable/i.test(line))return
+  if(!/[→↔←]|指向|相连|连到|连着|一条边|双向通行|互相直达|直接连接|points?\s+to|connected\s+to/i.test(line))return
   const g=network(scene)
   const ids=new Set(scene.parts.map(p=>p.id))
   const byName=new Map(g.vertices.map((v,i)=>[v.name,i]))
@@ -90,4 +95,28 @@ export function statedEdges(scene:Chalk,line:string):Revise|undefined {
       ...(directed===undefined?{}:{directed}),...(weight===undefined?{}:{weight})})
   }
   return additions.length?{type:'revise',target:scene.id,add:additions,focus:additions.map(p=>p.id).slice(0,4),at:0}:undefined
+}
+
+/** A newly announced traversal needs an actual frontier on this graph. A
+ * destination alone is not an instruction to connect two vertices. */
+export function startWalk(scene:Chalk,line:string):Revise|string|undefined {
+  if(ambiguous.test(line)||!/(?:从|起点|起始|出发|源点|start|from)/i.test(line))return
+  const bfs=wantsBfs.test(line),dfs=wantsDfs.test(line)
+  if(bfs===dfs&&!/dijkstra|迪杰?克?斯特拉/i.test(line))return
+  if(bfs&&dfs)return
+  const g=network(scene)
+  const labels=g.vertices.map(p=>p.name)
+  const {start}=endpoints(line,labels)
+  if(!start)return
+  const v=g.vertices.find(p=>p.name===start||p.id===start)
+  if(!v){
+    if(/^(?:[A-Z]\d*|[甲乙丙丁戊己庚辛壬癸])$/.test(start))return 'The chosen start vertex '+start+' is not on the visible graph. Give its actual name and edges.'
+    return
+  }
+  if(g.walk?.property||parseQuestion(line,g).links.length)return
+  const opt=task(line,labels,g.weighted,g)
+  if(opt.algorithm===g.algorithm&&g.vertices[g.start]===v&&opt.order===g.order)return
+  const config={algorithm:opt.algorithm,start:v.id,order:opt.order,view:opt.view}
+  return {type:'revise',target:scene.id,focus:[v.id],at:0,...(g.walk?
+    {set:[{id:g.walk.id,...config}]}:{add:[{id:uniqueId(new Set(scene.parts.map(p=>p.id)),'walk'),kind:'walk',...config}]})}
 }
