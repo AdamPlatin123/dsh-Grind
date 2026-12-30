@@ -34,6 +34,7 @@ export const jointslice=lab({
     stop('end','只留截面','Single slice',6)],
   frame:(p,t,zh)=>{const s=sliceAt(p,t);return s.line?'X = '+fmt(s.a,5):
     (zh?'带宽 ':'Width ')+fmt(s.width,5)},
+  inline:['conditional'],
   fields:[['conditional','条件概率','Conditional probability','%',6],['band','竖带概率','Band probability','%',6],
     ['joint','竖带内且 Y ≤ c','In band and Y ≤ c','%',6],['height','条件密度最大值','Peak conditional density','',6],
     ['marginal','边缘密度 fₓ(a)','Marginal density fₓ(a)','',6],['width','竖带宽度','Band width','',6]],

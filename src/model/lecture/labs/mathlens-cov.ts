@@ -31,6 +31,7 @@ export const zerocov=lab({
   marks:()=>[stop('start','独立起点','Independent start',0),stop('half','混合到一半','Halfway through the mix',3),
     stop('end','指定比例','Final proportion',6)],
   frame:(p,t)=>'λ = '+fmt(covarianceAt(p,t).percent,4)+'%',
+  inline:['conditional','marginal','covariance','relation','mixing'],
   fields:[['conditional','选中列里 Y = 1','Y = 1 in selected column','%',6],['marginal','总体中 Y = 1','Y = 1 overall','%',6],
     ['negative','左列对 E[XY] 的贡献','Left contribution to E[XY]','',6],['positive','右列对 E[XY] 的贡献','Right contribution to E[XY]','',6],
     ['covariance','协方差','Covariance','',6],['relation','独立性','Independence'],['mixing','当前改用 X² 的概率','Current chance of using X²','%',6]],

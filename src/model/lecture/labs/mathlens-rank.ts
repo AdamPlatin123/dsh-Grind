@@ -39,6 +39,7 @@ export const rankfiber=lab({
   marks:()=>[stop('start','取 x₂ = −1','Set x₂ = −1',0),stop('mid','取 x₂ = 0','Set x₂ = 0',3),
     stop('end','取 x₂ = 1','Set x₂ = 1',6)],
   frame:(p,t)=>'x₂ = '+fmt(fiberAt(p,t).s,4),
+  inline:['nullity','rank','shape'],
   fields:[['nullity','零空间维数','Nullity','',0],['rank','矩阵的秩','Rank','',0],['shape','解集','Solution set'],
     ['output','第二个输出','Second output','',5],['gap','试点输出到目标的距离','Distance to target','',5],
     ['free','自由坐标 x₂','Free coordinate x₂','',5]],

@@ -47,6 +47,7 @@ export const hessiancut=lab({
   marks:()=>[stop('start','沿 x 轴','Along the x-axis',0),stop('diagonal','沿 y = −x','Along y = −x',3),
     stop('end','沿 y 轴','Along the y-axis',6)],
   frame:(p,t)=>'θ = '+fmt(hessianAt(p,t).angle,3)+'°',
+  inline:['height','angle','det','kind'],
   fields:[['height','截面上取样点的高度','Height at the probe','',7],['quad','截面的二次项系数','Quadratic coefficient','',7],
     ['det','原点的 Hessian 行列式 D','Hessian determinant at zero','',7],['kind','原点类型','Type of critical point'],
     ['angle','顺时针转角','Clockwise turn','°',4]],
