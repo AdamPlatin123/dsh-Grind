@@ -61,9 +61,10 @@ export function inspect(scene:Chalk,zh=true):Snapshot {
     const issues=engine.check(resolved)
     if(issues.length)return bad(...issues.slice(0,8))
     const study=engine.study(resolved,zh)
-    if(scene.track){
+    if(scene.track&&(!study.prediction||study.prediction.choices))return bad(zh?'这里没有可跟踪的数值读数。':'Focus on a numerical result before tracking a parameter.')
+    if(scene.track===true&&!study.end)return bad(zh?'这张图没有可播放的步骤。':'There are no timed steps to follow.')
+    if(typeof scene.track==='string'){
       if(!scene.vars?.some(k=>k.name===scene.track))return bad('track needs a named parameter in vars.')
-      if(!study.prediction||study.prediction.choices)return bad(zh?'这里没有可跟踪的数值读数。':'Focus on a numerical result before tracking a parameter.')
       if(!scene.parts.some(p=>Object.values(p).includes('$'+scene.track)||
         p.kind==='curve'&&typeof p.fn==='string'&&p.fn.match(/[A-Za-z_]+/g)?.includes(String(scene.track))))
         return bad(zh?'要跟踪的参数还没接到图里的对象。':'Bind the tracked parameter to a part.')

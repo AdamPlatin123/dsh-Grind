@@ -6,7 +6,7 @@ export interface Change { id: string; [field:string]: Field | undefined }
 export interface Knob { name:string; value:number; min:number; max:number; step:number; label?:string|undefined; unit?:string|undefined }
 export interface Chalk {
   type:'chalk'; id:string; domain:ChalkDomain; parts:Part[]
-  track?:string|false|undefined
+  track?:string|boolean|undefined
   title?:string|undefined; vars?:Knob[]|undefined; focus?:string[]|undefined; at?:number|undefined
   guess?:string|undefined; example?:boolean|undefined
 }
@@ -14,7 +14,7 @@ export interface Revise {
   type:'revise'; target:string
   add?:Part[]|undefined; set?:Change[]|undefined; drop?:string[]|undefined
   vars?:Knob[]|undefined; focus?:string[]|undefined; at?:number|undefined
-  track?:string|false|undefined
+  track?:string|boolean|undefined
   title?:string|undefined; compare?:boolean|undefined
 }
 export interface Reading {label:string; prompt?:string|undefined; reason?:string|undefined; value:number; unit?:string|undefined; choices?:string[]|undefined}

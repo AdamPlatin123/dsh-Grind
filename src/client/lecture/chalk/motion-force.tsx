@@ -5,13 +5,16 @@ import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
 import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
 
 export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps) {
-  const w=narrow?354:586,h=narrow?314:342
+  const w=narrow?354:586
   const body=bodyOf(s),bodies=s.parts.filter(p=>p.kind==='body')
   const clock=clockOf(s)
   const duration=clock&&!hidden?n(clock,'duration'):0
   const t=duration*level(s)
   const motion=motionAt(s,body,t,zh)
-  const path=duration?Array.from({length:61},(_,i)=>motionAt(s,body,duration*i/60,zh).position):[motion.position]
+  const sample=duration?Array.from({length:61},(_,i)=>motionAt(s,body,duration*i/60,zh)):[motion]
+  const path=sample.map(f=>f.position)
+  const horizontal=s.track===true&&duration>0&&path.every(p=>p.y===path[0]!.y)
+  const h=horizontal?(narrow?256:236):narrow?314:342
   const paired=!hidden&&peer?.parts.find(p=>p.kind==='body'&&p.id===body.id)
   const otherClock=paired&&peer&&clockOf(peer)
   const span=otherClock?n(otherClock,'duration'):0
@@ -21,20 +24,31 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
   const map=limits([...path,...bodies.map(b=>motionAt(s,b,t).position),...otherPath,...positions],w,h,narrow?94:141,109)
   const o=map.screen(motion.position)
   const forces=motion.forces
-  const top=Math.max(...forces.map(mag),hidden?0:mag(motion.net),...(other?.forces.map(mag)??[]),other?mag(other.net):0,1e-15)
-  const pixels=(narrow?77:101)/top
+  // Keep one force scale when a push stops or changes direction. Include
+  // switch instants even if the interval fits between two path samples.
+  const window=(board:typeof s,b:typeof body,until:number)=>[0,until,...board.parts
+    .filter(f=>f.kind==='force'&&f.on===b.id).flatMap(f=>[n(f,'start'),n(f,'end')]).filter(x=>x>0&&x<until)]
+    .map(x=>motionAt(board,b,x,zh))
+  const across=hidden?[motion]:[...sample,...window(s,body,duration),...paired&&peer?window(peer,paired,span):[]]
+  const top=Math.max(...[...across,motion,...other?[other]:[]].map(a=>Math.max(...a.forces.map(mag),hidden?0:mag(a.net))),1e-15)
+  const maxV=Math.max(...across.map(a=>Math.abs(a.velocity.x)),Math.abs(motion.velocity.x))
+  const pixels=(horizontal?68:narrow?77:101)/top
   const tip=(v:XY)=>plus(o,{x:v.x*pixels,y:-v.y*pixels})
   const label=labels(w,h,[{...o,w:55,h:47},{x:w/2,y:h-14,w:w-5,h:20},{x:w/2,y:13,w:w-20,h:21}],narrow?13:14)
   const surface=body.slope!==undefined
   const active=s.focus?.at(-1)
   const all=active===undefined||active===body.id||active===clock?.id
   const trajectory=path.slice(0,Math.floor(60*level(s))+1).map(map.screen).map(point)
+  const total=mag(motion.net)
+  const combined=forces.length>1&&!hidden&&(all||!!edit)
+  const line=combined&&total>0?forces.filter(f=>f.x===motion.net.x&&f.y===motion.net.y):[]
+  const same=line.length===1?line[0]:undefined
   const arrows=forces.map((f,i)=>{
     const end=tip(f)
     const item=s.parts.find(p=>p.id===f.id&&p.kind==='force')
     const show=all||active===f.id
     const color=f.id===body.id?muted:i%2===0?blue:green
-    const text=f.label+'  '+fmt(mag(f))+' N'
+    const text=f.label+(same===f?(zh?' = 合力 ':' = net '):'  ')+fmt(mag(f))+' N'
     const drag=(p:XY)=>{
       if(!item||!edit)return
       const v={x:(p.x-o.x)/pixels,y:(o.y-p.y)/pixels}
@@ -44,14 +58,16 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
     return {f,end,text,color,show,item,drag}
   })
   const net=tip(motion.net)
-  const combined=forces.length>1&&!hidden&&(all||!!edit)
   const netText=(zh?'合力 ':'Net ')+fmt(mag(motion.net))+' N'
   const related=combined&&forces.length===2&&!surface
   const showAcc=!hidden&&body.m!==undefined&&(all||!!edit||!!clock)
   const scaleInfo=zh?'力箭头共用比例 · 位移另按米计':'Forces share a scale · distances in m'
-  const total=mag(motion.net)
+  const vx=motion.velocity.x
+  const origin={x:o.x,y:h-20}
+  const endX=o.x+(maxV?vx/maxV:0)*(narrow?68:91)
+  const sense=vx>0?(zh?'向右':'right'):vx<0?(zh?'向左':'left'):(zh?'静止':'at rest')
   return <svg role="img" aria-label={zh?'力与运动的关系':'Forces and translation'} viewBox={'0 0 '+w+' '+h}
-    style={{display:'block',width:'100%',maxHeight:430}} fontFamily="inherit">
+    style={{display:'block',width:'100%',maxHeight:horizontal?282:430}} fontFamily="inherit">
     {surface?<g transform={'translate('+o.x+' '+o.y+') rotate('+(-n(body,'slope'))+')'}>
       <path d={'M-'+w+' 19h'+2*w} stroke={muted} strokeWidth="1.5"/>
       {Array.from({length:45},(_,i)=><path key={i} d={'M'+(i-22)*15+' 20l-7 7'} stroke={rule}/>)}
@@ -90,12 +106,18 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
         <Arrow a={o} b={end} c={color} weight={show?2.5:1.8} alpha={show?1:.58}/>
         {edit&&item&&<circle cx={end.x} cy={end.y} r="5.2" fill={paper} stroke={color} strokeWidth="2"/>}
       </Grip>)}
-    {combined&&total>0&&<Arrow a={o} b={net} c={hot} weight={2.9} dash="7 3"/>}
-    {combined&&label(net,netText,hot,total?-degree(motion.net)*Math.PI/180:-Math.PI/2,body.id)}
+    {combined&&!same&&total>0&&<Arrow a={o} b={net} c={hot} weight={2.9} dash="7 3"/>}
+    {combined&&!same&&label(net,netText,hot,total?-degree(motion.net)*Math.PI/180:-Math.PI/2,body.id)}
     {arrows.map(({f,end,text,color,show},i)=><g key={i} opacity={show?1:.78}>
       {label(end,show?text:f.label,color,-degree(f)*Math.PI/180,f.id)}</g>)}
-    <text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':undefined}>
+    {horizontal?<g data-chalk-id={body.id} aria-label={sense+' · '+fmt(vx)+' m/s'}>
+      <circle cx={origin.x} cy={origin.y} r={3} fill={green}/>
+      <Arrow a={origin} b={{x:endX,y:origin.y}} c={green} weight={2.5}/>
+      <text x={origin.x+(vx>=0?-10:10)} y={h-16} textAnchor={vx>=0?'end':'start'} fontSize={13} fill={green}>
+        {vx?'v · '+sense:sense}
+      </text>
+    </g>:<text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':undefined}>
       {showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':scaleInfo}
-    </text>
+    </text>}
   </svg>
 }

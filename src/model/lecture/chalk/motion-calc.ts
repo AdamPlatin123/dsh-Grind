@@ -26,7 +26,11 @@ export const pos=(p:Part)=>({x:n(p,'x'),y:n(p,'y')})
 export const degree=(v:XY)=>Math.atan2(v.y,v.x)/rad
 const perpendicular=(v:XY):XY=>({x:-v.y,y:v.x})
 export const clockOf=(s:Chalk)=>s.parts.find(p=>p.kind==='clock')
-export const level=(s:Chalk)=>Math.min(120,s.at??120)/120
+export const level=(s:Chalk)=>{
+  const clock=clockOf(s)
+  const steps=clock?n(clock,'steps',120):120
+  return Math.min(steps,s.at??steps)/steps
+}
 export const where=(s:Chalk)=>s.parts.find(p=>p.kind==='body')?'body':s.parts.find(p=>p.kind==='ray')?'ray':'probe'
 export const vector=(p:Part):XY=>p.value!==undefined?scale(unit(n(p,'angle')),n(p,'value')):{x:n(p,'fx'),y:n(p,'fy')}
 export interface Motion {
@@ -68,7 +72,11 @@ export function motionAt(s:Chalk,body:Part,t:number,zh=true):Motion {
   const direction=unit(n(body,'slope'))
   const velocity=body.speed!==undefined?scale(direction,n(body,'speed')):{x:n(body,'vx'),y:n(body,'vy')}
   const external=s.parts.filter(p=>p.kind==='force'&&p.on===body.id)
-  const events=external.flatMap(f=>[n(f,'start'),n(f,'end')]).filter(v=>v>0&&v<t)
+  const transitions=external.flatMap(f=>[n(f,'start'),n(f,'end')])
+  // A decimal switch time can be one ulp above duration * (step / steps).
+  const event=transitions.find(x=>x>0&&Math.abs(x-t)<=4*Number.EPSILON*Math.max(x,t))
+  if(event!==undefined)t=event
+  const events=transitions.filter(v=>v>0&&v<t)
   const times=[0,...new Set(events.sort((a,b)=>a-b)),t]
   let base={r:start,v:velocity}
   const at=(time:number)=>external.filter(f=>n(f,'start')<=time&&n(f,'end',Infinity)>time)

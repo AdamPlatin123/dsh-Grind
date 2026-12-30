@@ -51,8 +51,11 @@ function timed(s:Chalk,line:string):number|undefined {
   if(s.domain==='motion'){
     const clock=s.parts.find(p=>p.kind==='clock')
     const time=line.match(/(?:在|第|经过|到|过了|从静止开始|t\s*[=＝]|after|at)\s*(\d+(?:\.\d+)?)\s*(?:秒|s\b)/i)
-    if(time&&typeof clock?.duration==='number'){
-      const frame=length*Number(time[1])/clock.duration
+      ??line.match(/(?<![-−\d.])(\d+(?:\.\d+)?)\s*(?:秒|s)\s*(?:末|时|这一刻|那一刻|处)/i)
+    const stops=new Set(s.parts.filter(p=>p.kind==='force'&&typeof p.end==='number').map(p=>Number(p.end)))
+    const release=stops.size===1&&/(?:松手|撤[掉除去].{0,3}力)(?:时|的?一刻|的?瞬间|那一刻)/.test(line)
+    if((time||release)&&typeof clock?.duration==='number'){
+      const frame=length*(time?Number(time[1]):[...stops][0]!)/clock.duration
       if(frame<=length&&Math.abs(frame-Math.round(frame))<1e-9)return Math.round(frame)
     }
     if(s.parts.some(p=>p.kind==='ray')&&/下一层|折射角|发生了?全反射|折回|穿过界面|reflected|angle of refraction/i.test(line))return Math.min(length,at+1)

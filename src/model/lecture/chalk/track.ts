@@ -4,7 +4,30 @@ import { binding, inspect, revise } from './state.js'
 import type { Chalk, Inquiry, Knob, Part, Proposal, Reading, Revise } from './types.js'
 
 export interface Sample {x:number;y?:number|undefined}
+/** With track:true the horizontal axis is playback, not a second parameter.
+ * Never attach seconds to an algorithm step, event number or geometrical construction. */
+export function playhead(s:Chalk,end:number,zh:boolean):Knob {
+  const clock=s.domain==='motion'&&s.parts.find(p=>p.kind==='clock')
+  const seconds=clock&&typeof clock.duration==='number'?clock.duration:undefined
+  const step=(seconds??end)/end
+  return {name:'time',label:seconds?(zh?'时间':'Time'):(zh?'步':'Step'),min:0,max:seconds??end,
+    step,unit:seconds?'s':'',value:(s.at??end)*step}
+}
+function timeSamples(s:Chalk,k:Knob,out:Reading,zh:boolean):Sample[]{
+  const end=Math.round(k.max/k.step)
+  const count=Math.min(end,s.domain==='motion'?120:40)
+  const points=new Set(Array.from({length:count+1},(_,i)=>Math.round(i*end/count)))
+  if(s.domain==='motion')for(const f of s.parts.filter(p=>p.kind==='force')){
+    for(const time of [f.start,f.end])if(typeof time==='number'&&time<=k.max)points.add(Math.round(time/k.step))
+  }
+  return [...points].sort((a,b)=>a-b).map(at=>{
+    const r=inspect({...s,at,track:false},zh)
+    const b=r.ok?r.study.prediction:undefined
+    return {x:k.step*at,y:b&&!b.choices&&b.label===out.label&&b.unit===out.unit&&Number.isFinite(b.value)?b.value:undefined}
+  })
+}
 export function response(scene:Chalk,k:Knob,out:Reading,zh:boolean) {
+  if(scene.track===true)return timeSamples(scene,k,out,zh)
   const accepted:Sample[]=[]
   for(let i=0;i<=20;i++){
     const x=i===0?k.min:i===20?k.max:k.min+(k.max-k.min)*(i/20)

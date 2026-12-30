@@ -71,7 +71,7 @@ export function ticks(min:number,max:number,count:number):number[]{
 const tickWidth=(n:number)=>num(n,5).length*7.4+5
 export function Axes({g,xLabel='x',yLabel='y'}:{g:Grid;xLabel?:string;yLabel?:string}){
   const {X,Y,l,r,t,b,left,right,bottom,top}=g
-  const Xticks=ticks(left,right,(r-l)/52),Yticks=ticks(bottom,top,(b-t)/39)
+  const Xticks=ticks(left,right,(r-l)/52),Yticks=ticks(bottom,top,(b-t)/(g.h<160?26:39))
   const zx=clamp(X(0),l,r),zy=clamp(Y(0),t,b)
   const extraLong=Yticks.some(y=>tickWidth(y)>l)
   let last=-Infinity

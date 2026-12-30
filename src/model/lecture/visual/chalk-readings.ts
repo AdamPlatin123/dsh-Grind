@@ -63,6 +63,8 @@ function measurement(s:Chalk,subject:string,prediction:Reading|undefined):Readin
       const frame=motionAt(s,bodies[0]!,clock?level(s)*n(clock,'duration'):0)
       if(/^(?:合力(?:的)?大小|净力大小|net force)$/i.test(subject))return {label:'F',value:mag(frame.net),unit:'N'}
       if(bodies[0]!.m!==undefined&&/^(?:加速度(?:的)?大小|acceleration magnitude)$/i.test(subject))return {label:'a',value:mag(frame.acceleration),unit:'m/s2'}
+      if(clock&&/^(?:水平速度|速度的?水平分量|v_?x|horizontal velocity)$/i.test(subject))return {label:'vx',value:frame.velocity.x,unit:'m/s'}
+      if(clock&&/^(?:竖直速度|速度的?竖直分量|v_?y|vertical velocity)$/i.test(subject))return {label:'vy',value:frame.velocity.y,unit:'m/s'}
       if(clock&&/^(?:速率|速度(?:的)?大小|speed)$/i.test(subject))return {label:'speed',value:mag(frame.velocity),unit:'m/s'}
     }
     if(!bodies.length&&prediction&&subject===prediction.label)return prediction

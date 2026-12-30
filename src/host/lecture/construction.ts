@@ -14,7 +14,7 @@ const language = 'Live board actions for whiteboard_teach. Each step has say and
   'Start with {type:"chalk",id,domain,parts:[{id,kind,...}],title?,example?,focus?:[partId],at?,guess?}. '+
   'Use {type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?} to continue. '+
   'Connect by named references. Use the actual property name for field. Remove incident links together. at is a zero-based step. '+
-  'For shared numbers add vars:[{name,value,min,max,step,unit?}] and use "$name" as the whole numeric property. A numeric set updates all fields sharing that variable. To detach one, include vars explicitly. To plot the computed numerical result against a parameter set track to its name, no "$"; track:false removes that trace. No scripts. '+
+  'For shared numbers add vars:[{name,value,min,max,step,unit?}] and use "$name" as the whole numeric property. A numeric set updates all fields sharing that variable. To detach one, include vars explicitly. To plot the computed numerical result against a parameter set track to its name, no "$"; track:true plots the reading against its playback steps instead. Use only if it changes with at. track:false removes it. No scripts. '+
   'If no instance is given set example:true, name it aloud and choose your own data. Keep a prediction in guess only if that view computes it. '+
   'Use the same ids on follow-ups. The tool returns exact facts for subsequent steps.'
 

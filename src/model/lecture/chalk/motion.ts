@@ -1,16 +1,18 @@
 import type { Chalk,Engine,Part,Study } from './types.js'
 import { clockOf, fmt, level, mag, motionAt, n, pair, pos, probeAt, trace, where } from './motion-calc.js'
+import { timeReading } from './motion-clock.js'
 import { conflict,plan,score } from './motion-words.js'
 
 export { conflict }
 const allowed:Record<string,string>={
-  body:'m x y vx vy g slope mu static speed',force:'fx fy value angle start end',clock:'duration',
+  body:'m x y vx vy g slope mu static speed',force:'fx fy value angle start end',clock:'duration steps',
   ray:'n angle',layer:'n depth',charge:'x y q',probe:'x y q vx vy',uniform:'ex ey bz',
 }
 function settings(p:Part):string[] {
   if(!Object.hasOwn(allowed,p.kind))return ['Unknown motion part '+p.kind]
   const m=allowed[p.kind]!.split(' ')
   const bad=Object.keys(p).filter(k=>!['id','kind','label'].includes(k)&&!(k==='on'&&p.kind==='force')&&
+    !(k==='read'&&p.kind==='clock'&&['speed','vx','vy','along'].includes(String(p.read)))&&
     !(k==='shape'&&p.kind==='body'&&(p.shape==='ball'||p.shape==='block'))&&
     (!m.includes(k)||typeof p[k]!=='number'||Math.abs(n(p,k))>1e12))
   const warnings:string[]=[]
@@ -41,7 +43,10 @@ function settings(p:Part):string[] {
     case 'uniform':
       valid(['ex','ey','bz'].some(k=>has(k)),'supply the uniform field components in N/C or T')
       break
-    case 'clock': valid(n(p,'duration')>0&&n(p,'duration')<=1e4,'duration must be in (0, 10000] s');break
+    case 'clock':
+      valid(n(p,'duration')>0&&n(p,'duration')<=1e4,'duration must be in (0, 10000] s')
+      valid(p.steps===undefined||Number.isInteger(p.steps)&&n(p,'steps')>=1&&n(p,'steps')<=1000,'use 1…1000 frames')
+      break
     case 'ray':
       valid(has('angle')&&Math.abs(n(p,'angle'))<90,'give incidence from the normal between −90° and 90°')
       valid(n(p,'n')>0&&n(p,'n')<=10,'index must be in (0,10]')
@@ -68,6 +73,7 @@ function check(s:Chalk):string[] {
     const time=clockOf(s)
     if(!time&&parts('force').some(f=>n(f,'start')||f.end!==undefined))return ['Time-dependent forces need a clock.']
     for(const b of bodies){
+      if(time?.read==='along'&&b.slope===undefined)return ['The along-surface component needs a surface.']
       if(time&&!b.m)return ['A trajectory needs mass in kg. For a free-body diagram alone omit the clock.']
       try {
         const final=motionAt(s,b,time?n(time,'duration'):0)
@@ -98,12 +104,13 @@ export function study(s:Chalk,zh:boolean):Study {
       return [p.id,...v.forces.map(f=>f.label+pair(f)+' N'),'ΣF='+pair(v.net)+' N',p.m?'a='+pair(v.acceleration)+' m/s²':'',
         clock?'t='+fmt(t)+' s, r='+pair(v.position)+' m, v='+pair(v.velocity)+' m/s':''].filter(Boolean).join(' · ')
     })
-    const caption=contact?(m.hold?(zh?'静摩擦在限度内抵消沿面外力。':'Static friction balances the tangential load within its limit.'):
+    const slowing=clock&&x>0&&m.velocity.x*m.net.x+m.velocity.y*m.net.y<0
+    const caption=slowing?(zh?'合力在阻碍运动，物体先减速。':'The net force opposes motion, so the body slows down.') :contact?(m.hold?(zh?'静摩擦在限度内抵消沿面外力。':'Static friction balances the tangential load within its limit.'):
       n(b,'mu')?(zh?'滑动摩擦反向于相对滑动。':'Kinetic friction opposes sliding.'):(zh?'支持力只抵消压向表面的分量。':'The normal balances only the inward component.')):
       !x?(zh?'合力为 0 时，速度保持原样。':'Zero net force leaves velocity unchanged.'):
       m.forces.length>1?(zh?'把各力首尾相接，合力从起点指向终点。':'Add the arrows tip to tail. The resultant joins the start to the finish.'):
       zh?'只计图中列出的力。':'Only the displayed forces are included.'
-    return {facts,end:clock?120:0,caption,prediction:clock?{label:zh?'速率':'Speed',value:mag(m.velocity),unit:'m/s'}:
+    return {facts,end:clock?n(clock,'steps',120):0,caption,prediction:clock?timeReading(clock,b,m,zh):
       {label:zh?'合力大小':'Net force',value:x,unit:'N'}}
   }
   if(family==='probe'){
@@ -129,5 +136,5 @@ export function study(s:Chalk,zh:boolean):Study {
 
 export const engine:Engine={
   domain:'motion',check,study,score,plan,conflict,
-  guide:'Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?}. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Stop a clock at 0–120 or a ray at interface number. Guess net force (clock: speed), field or first interface.'
+  guide:'For velocity over time use track:true and clock.read = "speed" (magnitude), "vx", "vy", or "along" (surface). Use force.start/end in seconds to switch forces. Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?}. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Stop a clock at 0–120 or a ray at interface number. Guess net force (clock: speed), field or first interface.'
 }

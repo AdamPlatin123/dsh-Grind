@@ -1,7 +1,9 @@
 import {expect,it} from 'vitest'
 import {planQuestion,whatIf} from '../../src/model/lecture/chalk/prepare.js'
 import {inspect,manual,revise} from '../../src/model/lecture/chalk/state.js'
-import {response} from '../../src/model/lecture/chalk/track.js'
+import {wrongChalkReading} from '../../src/model/lecture/visual/chalk-readings.js'
+import {followCue} from '../../src/model/lecture/visual/cue.js'
+import {playhead,response} from '../../src/model/lecture/chalk/track.js'
 import type {Chalk} from '../../src/model/lecture/chalk/types.js'
 import {ActionSchema} from '../../src/model/lecture/schema.js'
 
@@ -66,4 +68,42 @@ it('keeps elapsed time fixed while the force changes and uses the same x for bot
   if(!halfway.ok)throw Error(halfway.issues.join())
   expect(halfway.study.prediction?.value).toBeCloseTo(4)
   expect(response(halfway.scene,s.vars![0]!,halfway.study.prediction!,true).at(-1)?.y).toBeCloseTo(6)
+})
+
+it('draws the signed velocity on the same clock as the body and preserves velocity at each force switch',()=>{
+  for(const [s,endTime,off,offV,finalV] of [
+    ['0.5 kg 的小球从静止开始，向右施加 2 N 的力，2 s 后撤去，求第 5 s 末的速度。',5,2,8,8],
+    ['质量 1 kg 的物体从静止开始，先向右施加 3 N 的力 2 秒，然后向左施加 4 N 的力 3 秒。速度如何变化？',5,2,6,-6],
+    ['在光滑水平面上，2 kg 箱子从静止开始，g 取 10，先向右推 4 N，1.5 s 后松手，再过 2 s，速度多大？',3.5,1.5,3,3],
+    ['水平面上，木块质量 2 kg，从静止开始，g=10，动摩擦因数 0.2，向右施加 8 N 的力，2 s 后撤去，第 6 s 末的速率是多少？',6,2,4,0],
+  ] as const) {
+    const scene=end(s)
+    const final=inspect(scene)
+    if(!final.ok)throw Error(final.issues.join())
+    expect(scene.track).toBe(true)
+    const k=playhead(scene,final.study.end!,true)
+    expect(k.max).toBeCloseTo(endTime)
+    expect(k.unit).toBe('s')
+    const dots=response(scene,k,final.study.prediction!,true)
+    expect(dots.find(a=>Math.abs(a.x-off)<1e-10)?.y).toBeCloseTo(offV)
+    expect(dots.at(-1)?.y).toBeCloseTo(finalV)
+    if(endTime===6)expect(dots.find(a=>a.x===4)?.y).toBe(0)
+    const event=followCue(scene,off+' s 时，速度还来不及变。')
+    const frame=revise(scene,event!)
+    if(!frame.ok)throw Error(frame.issues.join())
+    expect(frame.study.prediction?.value).toBeCloseTo(offV)
+    if(finalV===-6){
+      expect(dots.find(a=>Math.abs(a.x-3.5)<1e-10)?.y).toBeCloseTo(0)
+      expect(wrongChalkReading(scene,'水平速度是 6 m/s。')).toBeTruthy()
+      expect(wrongChalkReading(scene,'水平速度是 −6 m/s，速率是 6 m/s。')).toBeUndefined()
+    }
+    else expect(followCue(scene,'看松手那一刻。')?.at).toBe(event!.at)
+    expect(followCue(scene,'先猜第 1 秒时速度多大？')).toBeUndefined()
+  }
+})
+
+it('does not assume how long a push lasted or change a second duration into an instant',()=>{
+  for(const text of ['从静止开始，1 kg 的球先向右推 2 N 再松手，问第 5 s 末的速度。','0.5 kg 的小球从静止开始，向右施加 2 N 的力，2 s 后撤去，5 s 后的速度。']){
+    expect(planQuestion({text,id:'s',context:'',zh:true}).steps.length).toBe(0)
+  }
 })

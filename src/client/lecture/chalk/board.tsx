@@ -9,6 +9,7 @@ import type { LecturePlayer } from '../player.js'
 import { useLocale } from '../text.js'
 import { TurnBar, TurnNote, useTrying, type Turn } from '../views/guess.js'
 import { useProgress } from '../views/progress.js'
+import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
@@ -51,25 +52,6 @@ export function ChalkCard(props:Props):ReactNode {
 function Picture({scene,...props}:ChalkViewProps) {
   const box=useRef<HTMLDivElement>(null)
   const View=renderers[scene.domain]
-  // On touch screens some browsers ignore touch-action on an inner SVG shape.
-  // Only claim a drag that starts on a handle. Taps, pinch gestures and the
-  // surrounding paper must still be available to the student.
-  useLayoutEffect(()=>{
-    const root=box.current
-    if(!root||!(props.edit||props.predict))return
-    const drag=(event:TouchEvent)=>{
-      if(!event.cancelable||event.touches.length!==1)return
-      for(const node of event.composedPath()){
-        if(node===root||node instanceof SVGSVGElement)return
-        if(node instanceof SVGElement&&node.style.touchAction==='none'){
-          event.preventDefault()
-          return
-        }
-      }
-    }
-    root.addEventListener('touchmove',drag,{passive:false})
-    return ()=>root.removeEventListener('touchmove',drag)
-  },[!!props.edit,!!props.predict])
   // Use board-local numeric spot keys. Part ids can be non-ASCII and must never become selectors.
   useLayoutEffect(()=>{
     const root=box.current
@@ -173,6 +155,25 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const pick=(id:string)=>change({focus:selected.length===1&&selected[0]===id?[]:[id]})
   const proposed=hidden?mark:editing||item.moves.length?undefined:turn.guess?.[0]
   const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
+  // On touch screens some browsers ignore touch-action on an inner SVG shape.
+  // Only claim a drag that starts on a handle. Taps, pinch gestures and the
+  // surrounding paper must still be available to the student.
+  useLayoutEffect(()=>{
+    const root=paper.current
+    if(!root||!(editable||trying))return
+    const drag=(event:TouchEvent)=>{
+      if(!event.cancelable||event.touches.length!==1)return
+      for(const node of event.composedPath()){
+        if(node===root||node instanceof SVGSVGElement)return
+        if(node instanceof SVGElement&&node.style.touchAction==='none'){
+          event.preventDefault()
+          return
+        }
+      }
+    }
+    root.addEventListener('touchmove',drag,{passive:false})
+    return ()=>root.removeEventListener('touchmove',drag)
+  },[editable,trying])
   const edit=turn.onAsk&&editable?trialEdit(base,scene):undefined
   const ask=edit?changes(base,scene,zh):''
   const caption=hidden?undefined:study.caption
@@ -180,10 +181,11 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
   const second=zh?'现在':'Now'
   const tracking=(s:Good,interactive:boolean)=>{
-    const parameter=s.scene.vars?.find(k=>k.name===s.scene.track)
+    const time=s.scene.track===true
+    const parameter=time?playhead(s.resolved,s.study.end!,zh):s.scene.vars?.find(k=>k.name===s.scene.track)
     const out=s.study.prediction
     return !hidden&&parameter&&out&&!out.choices?<Track parameter={parameter} out={out} zh={zh} narrow={narrow} scene={s.scene}
-      change={interactive?value=>change({vars:s.scene.vars!.map(k=>k===parameter?{...k,value}:k)}):undefined}/>:null
+      change={!interactive?undefined:time?value=>seek(Math.round(value/parameter.step)):value=>change({vars:s.scene.vars!.map(k=>k===parameter?{...k,value}:k)})}/>:null
   }
   const axisFirst=editable&&narrow
   const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}

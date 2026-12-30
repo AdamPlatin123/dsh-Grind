@@ -1,4 +1,5 @@
 import type { Change, Chalk, Inquiry, Part, Proposal, Revise } from './types.js'
+import { playClock, schedule, switches } from './motion-clock.js'
 import { fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './motion-calc.js'
 
 
@@ -121,9 +122,10 @@ function mechanics(s:string,example:boolean):Part[]|undefined {
   if(g!==undefined)body.g=g
   if(!parts.length&&(g===undefined||/\d\s*N(?!\s*\/kg)/i.test(s)))return
   if(!parts.length&&!surface&&!/自由落体|只受重力|free fall/i.test(s))return
-  const duration=read(s,'NUM\\s*s(?![a-z/²2])')
+  const duration=schedule(s,parts)
+  if(duration===false)return
   if(duration!==undefined){
-    if(!mass||/变力|弹簧|先.{0,10}再|撤去|随后/.test(s))return
+    if(!mass)return
     let speed=read(s,'NUM\\s*m/s(?![²2])')
     if(speed===undefined&&!/静止|from rest|初速(?:度)?为?零|v0\s*=\s*0/.test(s))return
     speed??=0
@@ -133,7 +135,7 @@ function mechanics(s:string,example:boolean):Part[]|undefined {
       if(a===undefined)return
       body.vx=speed*Math.cos(a*Math.PI/180);body.vy=speed*Math.sin(a*Math.PI/180)
     }
-    return [body,...parts,{id:'time',kind:'clock',duration}]
+    return [body,...parts,playClock(s,body,parts,duration)]
   }
   return [body,...parts]
 }
@@ -273,6 +275,7 @@ export function plan(q:Inquiry):Proposal|undefined {
   }
   const box=parts.find(p=>p.kind==='body'||p.kind==='probe')!
   const time=parts.find(p=>p.kind==='clock')
+  if(time?.read)scene.track=true
   const vectors=parts.filter(p=>p.kind==='force'||p.kind==='charge')
 
   const focus=vectors[0]?.id??box.id
@@ -283,7 +286,7 @@ export function plan(q:Inquiry):Proposal|undefined {
     const end=motionAt(scene,box,time?n(time,'duration'):0,zh)
     const f=start.forces[0]
     const initial=f&&start.forces.length===1?
-      (zh?'只计这支力，方向看箭头，大小是 '+fmt(mag(f))+' N。':'The single force has magnitude '+fmt(mag(f))+' N.'):
+      (zh?'起初只有这支力，方向看箭头，大小是 '+fmt(mag(f))+' N。':'Initially, the force has magnitude '+fmt(mag(f))+' N.'):
       (zh?'把作用在同一物体上的力分别投到 x、y 轴。':'Resolve the forces along x and y.')
     const a=box.m===undefined?'':zh?'质量 '+fmt(n(box,'m'))+' kg，起初的加速度是 '+pair(start.acceleration)+' m/s²。':
       'With '+fmt(n(box,'m'))+' kg the initial acceleration is '+pair(start.acceleration)+' m/s².'
@@ -303,13 +306,14 @@ export function plan(q:Inquiry):Proposal|undefined {
   }
   return {steps:[
     {say:intro+explain,do:{...scene,focus:[focus],...(time?{at:0}:{})}},
-    {say:reason,do:{type:'revise',target:q.id,focus:[box.id],...(time?{at:120}:{})}},
+    ...switches(scene,box,zh),
+    {say:reason,do:{type:'revise',target:q.id,focus:[box.id],...(time?{at:n(time,'steps',120)}:{})}},
   ]}
 }
 
 export function conflict(q:Inquiry,actualScene:Chalk):string|undefined {
   const text=clean(q.text)
-  if(!actual.test(text)||change.test(text))return
+  if(!actual.test(text)||q.previous&&change.test(text))return
   const kind=subject(text)
   if(!kind)return
   const expected=exampleParts(kind,text,false)
@@ -324,7 +328,7 @@ export function conflict(q:Inquiry,actualScene:Chalk):string|undefined {
     const hit=same.find(e=>{
       if(e.kind==='force'){
         const a=vector(p),b=vector(e)
-        return close(a.x,b.x)&&close(a.y,b.y)
+        return close(a.x,b.x)&&close(a.y,b.y)&&close(n(p,'start'),n(e,'start'))&&p.end===e.end
       }
       return Object.keys(e).filter(k=>typeof e[k]==='number'&&typeof p[k]==='number').every(k=>close(n(e,k),n(p,k)))
     })

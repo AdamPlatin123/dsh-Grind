@@ -11,7 +11,7 @@ const safe = (row:object) => Object.keys(row).length <= 32 && Object.keys(row).e
 const part = z.object({id:key,kind:key}).catchall(value).refine(safe, 'Use short named fields on each part')
 const change = z.object({id:key}).catchall(value).refine(safe, 'Use short named properties')
 const settings = {
-  track:z.union([key,z.literal(false)]).optional(),
+  track:z.union([key,z.boolean()]).optional(),
   title:z.string().trim().min(1).max(96).optional(),
   focus:z.array(key).max(80).optional(),
   at:z.number().int().min(0).max(10000).optional(),
