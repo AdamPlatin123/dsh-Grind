@@ -1,5 +1,6 @@
 import {trussDomain} from '../labs/mechanisms-ranges.js'
 import {Conditions,none,type Binding} from './bind-core.js'
+import {bindCrank,bindShaft} from './bind-mechanisms-rotary.js'
 
 // A stated span and height alone do not make a symmetric truss. AC is a
 // diagonal length, never the horizontal offset of C. Require both supports.
@@ -12,6 +13,8 @@ const mid=/(?:顶点|上节点|(?<![a-z])C) *(?:点|节点)? *(?:位于|位在|�
 const otherPin=/(?:^|[^a-z])[ABD-Z] *(?:点|端|处|节点)? *(?:还|也|另|各)? *(?:承受|受|作用|施加|有|向下|下压)|\b(?:at|on) (?:joint )?[ABD-Z]\b(?! (?:height|level|horizontal))|(?:底杆|斜杆|(?:AB|BC|AC) *(?:杆|中点|跨中))|[AB] *(?:和|与|、) *[AB] *两点/i
 
 export function bind(model:string,text:string):Binding {
+  if(model==='shafttwist')return bindShaft(text)
+  if(model==='slidercrank')return bindCrank(text)
   if(model!=='jointtruss'||!text.trim())return none()
   const c=new Conditions(text),t=c.text
   if(!/桁架|\btruss\b|\bthree bars\b/i.test(t))return none()

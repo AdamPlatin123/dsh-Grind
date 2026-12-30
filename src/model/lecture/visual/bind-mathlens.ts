@@ -1,4 +1,6 @@
 import {Conditions,none,type Binding} from './bind-core.js'
+import {sliceProblem} from './bind-mathlens-slice.js'
+import {quadraticProblem} from './bind-mathlens-quadratic.js'
 
 // 按题面十进制相减，0.35−0.3 正好在 0.05 的下界。
 function difference(a:number,b:number){
@@ -76,5 +78,8 @@ function polarProblem(text:string):Binding{
 }
 
 export function bind(model:string,text:string):Binding{
-  return model==='polarcell'&&text.trim()?polarProblem(text):none()
+  if(!text.trim())return none()
+  if(model==='jointslice')return sliceProblem(text)
+  if(model==='hessiancut')return quadraticProblem(text)
+  return model==='polarcell'?polarProblem(text):none()
 }
