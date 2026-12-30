@@ -1,7 +1,7 @@
 import {inspect,revise} from '../chalk/state.js'
-import {net,ohmic} from '../chalk/circuit-net.js'
+import {net,ohmic,type Edge} from '../chalk/circuit-net.js'
 import {isVertex,nameOf} from '../chalk/graph-data.js'
-import {clean,givens} from '../chalk/circuit-values.js'
+import {clean,givens,type Given} from '../chalk/circuit-values.js'
 import type {Chalk} from '../chalk/types.js'
 import {curvesFor} from '../chalk/math-curves.js'
 import {inverseOf} from '../chalk/circuit-amplifier.js'
@@ -26,6 +26,8 @@ export function referred(step:Step,name:string) {
     }
     if(a.domain==='circuit'&&/^(?:支路|并联支路|并联|branch(?:es)?|parallel(?: branches)?)$/i.test(name)&&
        /分(?:成|开|两|出)|两条路|两头.{0,6}相同|岔口|split|branch off|same two/i.test(t)){
+      // A second resistor alone cannot prove the claimed meter connection.
+      if(/^(并联|parallel)/i.test(name)&&(/电压表|伏特表|voltmeter/i.test(t)||a.parts.some(p=>p.kind==='voltmeter')))continue
       const ends=new Set<string>()
       for(const p of a.parts)if(p.kind==='resistor'&&typeof p.a==='string'&&typeof p.b==='string'&&p.a!==p.b){
         const pair=JSON.stringify([p.a,p.b].sort())
@@ -53,6 +55,41 @@ export function referred(step:Step,name:string) {
   return false
 }
 
+// An ideal voltmeter is a probe. Its finite input resistance, when taught,
+// is a separate parallel load. Equal nominal resistances do not identify it.
+function acrossMeter(scene:Chalk,lines:string[],before?:Edge[]){
+  const edges=net(scene).edges
+  const meters=edges.filter(p=>p.kind==='voltmeter')
+  const meter=meters[0]
+  if(meters.length!==1||!meter)return false
+  const spans=(p:Edge)=>p.a===meter.a&&p.b===meter.b||p.a===meter.b&&p.b===meter.a
+  const across=edges.filter(p=>ohmic(p)&&spans(p))
+  const clauses=lines.map(clean).flatMap(line=>line.split(/[。？?；;\n]/))
+  const connection=clauses.find(t=>/电压表|伏特表|voltmeter/i.test(t)&&
+    /(?:搭|跨|接|连).{0,32}(?:两端|两头|两侧)|across (?:the )?/i.test(t))
+  if(!connection||/不要|不该|先别|还没|没有|[不没未](?:接|跨|连)|不能|如果|假如|错|not\b|wrong|unless/i.test(connection))return false
+  const inner=(g:Given)=>
+    /(?:内阻|内部电阻|internal resistance|input resistance)\s*(?:是|为|有|等于|of|is|[:=]|\s)*$/i.test(g.left)||
+    /^(?:的)?(?:内阻|内部电阻|电压表|伏特表|voltmeter|internal resistance|input resistance)/i.test(g.right)
+  const load=givens(connection).filter(x=>x.unit==='Ω'&&!inner(x))
+  const measured=load.at(-1)
+  if(!measured||measured.symmetric)return false
+  const matches=(p:Edge,g:Given)=>p.value===g.value&&(!g.id||p.id.toLowerCase()===g.id.toLowerCase())
+  const loads=edges.filter(p=>ohmic(p)&&matches(p,measured)&&
+    (!before||before.some(old=>old.id===p.id&&old.value===p.value&&spans(old))))
+  const detail=clauses.filter(t=>/内阻|内部电阻|电压表|伏特表|voltmeter|internal resistance|input resistance/i.test(t)&&
+    !/(?:电源|电池|source|battery).{0,6}(?:内阻|internal resistance)/i.test(t))
+  const resistance=detail.flatMap(t=>givens(t).filter(x=>x.unit==='Ω'&&inner(x)))
+  if(!resistance.length&&!detail.some(t=>/内阻|内部电阻|非理想|internal resistance|input resistance|non.?ideal/i.test(t)))
+    return loads.length===1&&across.includes(loads[0]!)
+  if(!resistance.length||resistance.some(x=>x.symmetric||x.value<=0))return false
+  // On an edited circuit the measured load must already have been there.
+  // The newly connected shunt must span the meter pins too, in either order.
+  if(before&&loads.length!==1)return false
+  return loads.some(r=>across.includes(r)&&across.some(p=>p!==r&&p.kind==='resistor'&&
+    !before?.some(old=>old.id===p.id)&&resistance.every(x=>matches(p,x))))
+}
+
 /** Follow this drawing's actual edits. An earlier set of labels or a
  * deleted circuit cannot serve as evidence for a later definition. */
 function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:string) {
@@ -61,13 +98,20 @@ function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:st
   const parallel=source.domain==='circuit'&&/^(?:并联|并联支路|parallel(?: branches)?)$/i.test(name)
   if(!network&&!supply&&!parallel)return false
   let visible=inspect(source)
-  let start=-1
+  let start=-1,connected=0
+  let before:Edge[]|undefined
   for(const [i,step] of prior.entries()){
     for(const a of stepActions(step)){
       if(a===source){start=i;continue}
       if(start<0||!('target' in a)||a.target!==source.id)continue
       if(a.type==='cross'||!visible.ok)return false
-      if(a.type==='revise')visible=revise(visible.scene,a)
+      if(a.type==='revise'){
+        if(parallel&&a.add?.some(p=>p.kind==='voltmeter')){
+          connected=i-start
+          before=net(visible.resolved).edges.filter(p=>!a.drop?.includes(p.id))
+        }
+        visible=revise(visible.scene,a)
+      }
     }
   }
   if(!visible.ok||start<0)return false
@@ -85,26 +129,7 @@ function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:st
     return /连接|相连|连着|相邻|直达|连线|画成线|连到|邻居|从.{1,12}到|connect|neighbor|neighbour|from .{1,16} to /i.test(words)&&
       parts.some(p=>p.kind==='edge'&&p.from!==p.to&&named.has(String(p.from))&&named.has(String(p.to)))
   }
-  if(parallel){
-    // An ideal voltmeter carries no current, yet its two terminals can
-    // demonstrably be across the resistor just named in the explanation.
-    const edges=net(visible.resolved).edges
-    const meters=edges.filter(p=>p.kind==='voltmeter')
-    const meter=meters[0]
-    if(meters.length!==1||!meter)return false
-    return lines.concat(said).some(line=>line.split(/[。？?；;\n]/).some(clause=>{
-      const text=clean(clause)
-      if(!/电压表|伏特表|voltmeter/i.test(text)||
-          !/(?:搭|跨|接|连).{0,26}(?:两端|两头|两侧)|across (?:the )?/i.test(text)||
-          /不要|不该|没[有]?接|不能|如果|假如|错|not\b|wrong|unless/i.test(text))return false
-      const values=givens(text).filter(x=>x.unit==='Ω')
-      const measured=values.at(-1)
-      if(!measured)return false
-      const load=edges.filter(p=>ohmic(p)&&p.value===measured.value&&(!measured.id||p.id.toLowerCase()===measured.id.toLowerCase()))
-      const r=load[0]
-      return load.length===1&&!!r&&(meter.a===r.a&&meter.b===r.b||meter.a===r.b&&meter.b===r.a)
-    }))
-  }
+  if(parallel)return acrossMeter(visible.resolved,lines.slice(connected).concat(said),before)
   const sources=parts.filter(p=>p.kind==='source')
   const volts=sources[0]?.value
   if(sources.length!==1||typeof volts!=='number'||!parts.some(p=>p.kind==='resistor'))return false

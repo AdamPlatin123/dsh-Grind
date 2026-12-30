@@ -20,6 +20,10 @@ export function withholdResult(beat:Beat|undefined,scene:Chalk,out:Reading|undef
   const predict=/先?猜|预[测判]|估计|算一?算|求出|predict|guess|calculate/i.test(q)
   if(!predict&&(reading||scene.domain!=='circuit'&&/看(?:着|上面|这里|刚才|一下)*(?:这张)?图|根据(?:左|右|上|下|这张)?图|读图|看读数|as shown|read (?:it |the .+ )?from the (?:plot|figure|graph)/i.test(q)))return false
   const kind=(k:string)=>scene.parts.some(p=>p.kind===k)
+  // Keep the wiring and nominal values visible. A live meter can reveal
+  // the outcome while the learner is still working out the loaded network.
+  if(scene.domain==='circuit'&&(kind('voltmeter')||kind('ammeter'))&&
+     /接法|怎么接|如何接|接得对|接错|接到哪|接在哪|接在谁|串联还是并联|并联还是串联|(?:等效|合起来|合成|总|整段|这一段).{0,10}(?:电阻|阻值)|(?:电阻|阻值).{0,6}(?:多少|几[千兆]?欧)|(?:equivalent|combined|total|effective) resistance|how (?:should|do).{0,24}connect|in series or (?:in )?parallel/i.test(q))return true
   if(scene.domain==='circuit'&&(kind('voltmeter')||kind('ammeter'))&&
      /读数|示数|表针|哪(?:支|股|条|个).*电流|meter.*(?:shows?|reads?|current|voltage)|(?:current|voltage).*meter/i.test(q)&&
      !/如果改|若改|换成|改成|instead|replace/i.test(q))return true
