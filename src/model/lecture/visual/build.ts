@@ -269,7 +269,9 @@ export function buildFor(scope:Scope):Paint|undefined {
   // to apply a new rightward force. A direct student edit still takes priority.
   const describing=/(?:已经|此时|这时|随之|逐渐|开始|也跟着).{0,5}(?:换|变|反过来)|(?:合力|速度|电流|方向|位移).{0,4}(?:换了|改变了|发生变化)|(?:force|velocity|current) (?:has )?changed/i.test(line)
   // A substitution in the arithmetic changes neither the circuit nor the function.
-  const physicalEdit=alteration.test(line.replace(/(?:(?:没有|没|并未|不曾|不会|未曾)(?:改变|更改|改动)|代换|换元|变换(?:积分)?变量|换(?:个|一种)?(?:算法|方法|思路|说法)|加上去|换算|转换成?单位|换句话说)/g,''))
+  const editWords=previous?.domain==='math'&&a?.type==='derive'&&!first?
+    line.replace(/(?:数值?|数字|数据)(?:变|换)了(?![为成到0-9])/g,''):line
+  const physicalEdit=alteration.test(editWords.replace(/(?:(?:没有|没|并未|不曾|不会|未曾)(?:改变|更改|改动)|代换|换元|变换(?:积分)?变量|换(?:个|一种)?(?:算法|方法|思路|说法)|加上去|换算|转换成?单位|换句话说)/g,''))
   const lookBack=previous?.domain==='catalyst'&&/(?:再从|换到).{0,12}(?:看|量)|look (?:back|from)/i.test(line)&&!numerical.test(line)
   const editing=!!previous&&(!lookBack&&!describing&&physicalEdit||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}

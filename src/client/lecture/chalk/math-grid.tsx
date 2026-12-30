@@ -101,11 +101,11 @@ export function Axes({g,xLabel='x',yLabel='y'}:{g:Grid;xLabel?:string;yLabel?:st
     <text x={r+13} y={zy-7} textAnchor="end" fill={ink} fontStyle="italic">{xLabel}</text>
   </g>
 }
-export function Board({g,name,children,over,xLabel,yLabel}:{g:Grid;name:string;children:ReactNode;over?:ReactNode;xLabel?:string;yLabel?:string}){
+export function Board({g,name,children,over,xLabel,yLabel,axes=true}:{axes?:boolean;g:Grid;name:string;children:ReactNode;over?:ReactNode;xLabel?:string;yLabel?:string}){
   const uid=useId().replace(/[^a-zA-Z0-9_-]/g,'')+'-mframe'
   return <svg viewBox={`0 0 ${g.w} ${g.h}`} width="100%" style={{display:'block',overflow:'visible',userSelect:'none'}} aria-label={name}>
     <defs><clipPath id={uid}><rect x={g.l-.7} y={g.t-.7} width={g.r-g.l+1.4} height={g.b-g.t+1.4}/></clipPath></defs>
-    <Axes g={g} xLabel={xLabel??'x'} yLabel={yLabel??'y'}/>
+    {axes&&<Axes g={g} xLabel={xLabel??'x'} yLabel={yLabel??'y'}/>}
     <g clipPath={'url(#'+uid+')'}>{children}</g>{over}
   </svg>
 }
@@ -128,7 +128,7 @@ export function pointName(label:string){
   return name===raw?label:name.replace(/\s*[:：=＝]?\s*$/,'').trim()
 }
 
-export interface Tag {x:number;y:number;text:string;c:string;id:string;up?:boolean|undefined}
+export interface Tag {x:number;y:number;text:string;c:string;id:string;up?:boolean|undefined;near?:((width:number)=>XY[])|undefined}
 // Segment and text box overlap only if their projections overlap along both
 // axes and the segment's normal. Include the small stroke behind the glyphs.
 function cuts([[x,y],[u,v]]:[XY,XY],left:number,baseline:number,width:number){
@@ -139,11 +139,11 @@ function cuts([[x,y],[u,v]]:[XY,XY],left:number,baseline:number,width:number){
 export function Tags({tags,w,h,strokes=[]}:{tags:Tag[];w:number;h:number;strokes?:[XY,XY][]}){
   const boxes:number[][]=tags.map(t=>[t.x-5,t.y-5,t.x+5,t.y+5])
   return <g aria-hidden style={{...font,fontWeight:560,pointerEvents:'none'}}>
-    {tags.map(({x,y,text,c,id,up},i)=>{
+    {tags.map(({x,y,text,c,id,up,near},i)=>{
       const width=[...text].reduce((len,t)=>len+(/[^\x00-\xff]/.test(t)?13:7.5),0)+4
       if(!text||width>w-8||x<-1||x>w+1||y<-1||y>h+1)return null
       let candidate:XY|undefined,best=Infinity
-      for(const [ox,oy] of [[10,-10],[10,18],[-width-8,-10],[-width-8,18],[-width/2,-15],[-width/2,24],[8,-28],[8,35]] as XY[]){
+      for(const [ox,oy] of [...(near?.(width)??[]),[10,-10],[10,18],[-width-8,-10],[-width-8,18],[-width/2,-15],[-width/2,24],[8,-28],[8,35]] as XY[]){
         const a=x+ox,b=y+(up===false?6-oy:oy)
         if(a<3||a+width>w-2||b<14||b>h-3)continue
         if(boxes.some(box=>a<box[2]!&&a+width>box[0]!&&b-14<box[3]!&&b+4>box[1]!))continue

@@ -75,6 +75,20 @@ export function mendAction(raw: unknown, say?: unknown): unknown {
   // 剪论文时 `from`、`to` 抄的是原文，不是编号
   if (raw['type'] === 'clip') return typeof raw['id'] === 'string' ? { ...raw, id: idFor(raw['id']) } : raw
   const action = renamed(raw) as Fields
+  // A small named dot is a marker. A polygon with that many sides is a
+  // different object: leave it for validation instead of changing the shape.
+  if (action.type==='scene'||action.type==='grow') {
+    const key=action.type==='scene'?'parts':'add'
+    const parts=action[key]
+    if(Array.isArray(parts))action[key]=parts.map(p=>{
+      if(!isFields(p)||p.is!=='shape'||typeof p.sides!=='number'||!Number.isInteger(p.sides)||
+        p.sides<=12||p.sides>360||typeof p.r!=='number'||p.r>2||p.around||p.turn!==undefined||
+        !/(?:dot|marker|pupil|pin|spot|eye)\d*$/i.test(String(p.id))||
+        /多边形|边形|边数|polygon|sides/i.test([say,p.text,p.note,action.label].join(' ')))return p
+      const {sides,...point}=p
+      return point
+    })
+  }
   if (action.type === 'physics') return correctCrest(action, say)
   // 选项自己带的 A、B、C 去掉，对的那一项换成选项原文
   if (action['type'] === 'ask' && Array.isArray(action['options']) && action['options'].every((one) => typeof one === 'string')) {

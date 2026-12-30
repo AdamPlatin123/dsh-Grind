@@ -6,6 +6,7 @@ import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expression.js'
 import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
 import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, pointName, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
+import { dimensions } from './math-dimensions.js'
 import type { Grid, Tag } from './math-grid.js'
 
 function frame(items:Item[],w:number){
@@ -48,7 +49,7 @@ function mapRule(p:Part){
 }
 const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
 const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
-function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][]){
+function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][],measured:boolean){
   const line=(a:XY,b:XY,paint:string,dashed=false,thin=false)=>{
     strokes.push([a,b])
     return stroke(a,b,paint,dashed,thin)
@@ -60,7 +61,7 @@ function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],ite
   if(kind==='segment')return line(A,B,c)
   if(kind==='line')return line(plus(A,direction(A,B,-2*g.w)),plus(B,direction(A,B,2*g.w)),c)
   if(kind==='circle')return <><circle cx={A[0]} cy={A[1]} r={o.r!*g.dx} stroke={c} strokeWidth={2.1} fill={mix(c,5)}/>
-    {line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
+    {!measured&&line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
   if(kind==='orbit'){
     const center=via[0]!,r=length(minus(center,A))
     return <>{line(A,[A[0],center[1]],sub,true,true)}{line(A,[center[0],A[1]],sub,true,true)}<circle cx={center[0]} cy={center[1]} r={r} fill="none" stroke={sub} strokeDasharray="2 4"/>{line(center,A,c)}</>
@@ -125,6 +126,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
   const step=sliderStep(Math.max(g.right-g.left,g.top-g.bottom))
   const matrix=items.find(item=>item.part.kind==='matrix')
   const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[],strokes:[XY,XY][]=[]
+  const measure=edit||hidden?undefined:dimensions(items,state.scene.title,zh)
   const focus=state.scene.focus??[]
   // A point-focused mapping is a construction step, not the determinant reveal.
   const locating=focus.length>0&&focus.every(id=>items.some(o=>o.part.id===id&&o.part.kind==='point'))
@@ -139,8 +141,23 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
       kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
     const raw=String(o.part.label??id),name=pointKind(o)||vectorKind(o)?pointName(raw):raw
     const active=!muted(p,id)
-    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes)
-    const label=hidden?name||id:coordinates&&kind==='matrix'?mapped.join(' · '):
+    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes,!!measure)
+    const dim=measure?.labels.get(id)
+    if(measure&&dim){
+      const [x,y]=toScreen(g,measure.mid(o))
+      const [a,b]=o.ps
+      const baseline=a&&b&&Math.abs(a[1]-b[1])<1e-8
+      const square=measure.squares.some(r=>r.part===id)
+      const half=items.some(t=>t.part.kind==='mid'&&(t.part.id===o.part.from||t.part.id===o.part.to))
+      const center=items.find(t=>t.part.kind==='circle')?.ps[0]
+      const right=center&&x>g.X(center[0])
+      // Keep the altitude beside its own stroke. Label each half on
+      // the opposite side of the chord, clear of the right-angle mark.
+      tags.unshift({id,x,y,text:dim,c:square?hot:ink,near:width=>square?[[13,5],[-width-10,5]]:
+        baseline?[[-width/2+(half?(right?4:-4):0),dim.includes(' = ')?-55:-30],[-width/2,-18],[-width/2,27]]:
+        [[-width-14,4],[-width-15,18],[14,4]]})
+    }
+    const label=hidden?name||id:measure?measure.names.get(id)??name:coordinates&&kind==='matrix'?mapped.join(' · '):
       locating&&kind==='polygon'?(zh?'原图 ':'Original ')+(o.part.points as string[]).join(' · '):o.note
     if(fill)shapes.push(<g key={id} {...acc(id,label,p)} opacity={active||kind==='polygon'||kind==='matrix'?1:.8}>{fill}</g>)
     if(!pointKind(o)&&!vectorKind(o))continue
@@ -149,11 +166,14 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const index=matrix?.images?.indexOf(id)??-1
     const close=index>=0&&length(minus(toScreen(g,matrix!.ps[index]!),[x,y]))<3
     const fixed=close&&matrix!.ps[index]!.every((v,j)=>v===matrix!.via![index]![j])
-    const show=(!compact||selected===id||name!==raw&&!matrix)&&!(vectorKind(o)&&o.part.from!==undefined)
+    const show=!measure&&(!compact||selected===id||name!==raw&&!matrix)&&!(vectorKind(o)&&o.part.from!==undefined)
     const tag=close||!show?name||id:name
     const text=[tag+(close?(fixed?' = ':' / ')+tag+'′':''),show?precise(place):''].filter(Boolean).join(' ')
-    tags.push({x,y,text,c:free(o.part)?ink:c,id})
-    marks.push(<Handle key={id} id={id} x={x} y={y} c={c} value={place[0]} name={o.note}
+    const center=measure&&items.find(t=>t.part.kind==='circle')?.ps[0]
+    tags.push({x,y,text,c:free(o.part)?ink:c,id,near:!center?undefined:width=>
+      y===g.Y(center[1])&&x===g.X(center[0])?[[10,17],[-width-9,17]]:
+      Math.abs(x-g.X(center[0]))<1e-6?[[-width/2,-10]]:x<g.X(center[0])?[[-width-8,-9]]:[[9,-9]]})
+    marks.push(<Handle key={id} id={id} x={x} y={y} c={c} value={place[0]} name={measure||hidden?name:o.note}
       pick={tag=>{if(edit)setSelected(tag);p.pick?.(tag)}} visible={!vectorKind(o)||!!editable}
       move={editable?(px,py,key)=>{
         setSelected(id)
@@ -182,8 +202,10 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     </div>}
     {showMatrix&&!coordinates&&<InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)+(matrix.ps.length===1?
       asVector(matrix.via![0]!)+'='+asVector(matrix.ps[0]!):'\\qquad\\det = '+texNum(matrix.value!))}/></InkLine>}
-    <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h} strokes={strokes}/></>}>
+    <Board g={g} axes={!measure} name={measure?(zh?'等比例几何图':'Scale drawing'):zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h} strokes={strokes}/></>}>
       {shapes}
+      {measure?.squares.map(({part,corner,base,end})=><g key={part} data-square={part}>
+        {badge(toScreen(g,corner),toScreen(g,base),toScreen(g,end),hot)}</g>)}
     </Board>
     {!hidden&&part.kind==='combine'&&part.op==='difference'&&part.a!==undefined&&<InkLine id={part.id} p={p}>{part.a} · {part.u} − {part.b} · {part.v}</InkLine>}
     {coordinates&&<div style={{display:'flex',gap:'4px 16px',flexWrap:'wrap',fontSize:13}}>
@@ -191,7 +213,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
         <span style={{color:sub}}>{matrix.images![i]} {xy(matrix.via![i]!)}</span> → <b style={{fontWeight:560,color:green}}>{matrix.images![i]}′ {xy(matrix.ps[i]!)}</b>
       </span>)}
     </div>}
-    {!hidden&&!coordinates&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
+    {!hidden&&!measure&&!coordinates&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
     {edit&&movable&&<div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
       {freeItems.length>1?<select value={movable.part.id} onChange={e=>setSelected(e.currentTarget.value)}
         style={{background:paper,color:ink,padding:6,border:'1px solid '+mix(sub,35),borderRadius:6,minHeight:34,maxWidth:90}} aria-label={zh?'选择对象':'Select object'}>

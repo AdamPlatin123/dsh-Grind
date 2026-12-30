@@ -28,6 +28,7 @@ import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
 import {currentUnits} from './current-units.js'
+import {checkedLayout} from './check-layout.js'
 import {graphRepresentation} from './graph-representation.js'
 import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
 import { unpackDraft } from './unpack.js'
@@ -254,8 +255,11 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           args.card=transformCard(args.card,drawnSteps,converted)
           resolved.details.push('Applied the supplied matrix to the existing polygon. Continue on this math board with revise.')
         }
-        const grounded=graphRepresentation({...args,steps:converted})
-        if(grounded.steps!==converted){
+        const lesson=inCourse ? course.lesson?.(board) : undefined
+        const openingTopic=!answering&&!prior.length&&!cues.size ? lesson?.ask??topic : undefined
+        const prepared=checkedLayout(converted,openingTopic,resolved.details)
+        const grounded=graphRepresentation({...args,steps:prepared})
+        if(grounded.steps!==prepared){
           args.card=grounded.card
           resolved.details.push('Distinguished a bare list of names from an adjacency list, using a real row of the current graph.')
         }
@@ -264,7 +268,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []
         const visual = ensurePictures({ view:frame, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
-          points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)
+          points, subject, prior, damaged, lesson },source)
         const verified=topic&&args.kind==='lesson'?currentUnits(visual.steps,topic):visual.steps
         if(verified!==visual.steps)resolved.details.push('Included the missing ×1000 for conversion from A to mA, checked against the circuit. Keep units on every step.')
         const input = { ...source, steps:verified }

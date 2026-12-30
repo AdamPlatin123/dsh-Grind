@@ -1,7 +1,7 @@
 import type { Chalk, Draft, Inquiry, Part, Proposal, Revise } from './types.js'
 import { checkGraph, graphLabel, lineName, methodName, names, network, uniqueId, type Network } from './graph-data.js'
 import { frames, pathText } from './graph-run.js'
-import { counts, direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs, type ParsedGraph } from './graph-ask.js'
+import { counts, direction, endpoints, pairContext, pairRelation, parseQuestion, task, wantsBfs, wantsDfs, type ParsedGraph } from './graph-ask.js'
 import { propertyOf } from './graph-property.js'
 import { demonstrate } from './graph-demonstrate.js'
 import { seatsOf } from './graph-place.js'
@@ -166,7 +166,9 @@ function transfer(g:Network,i:number) {
 
 function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
   const g=network(scene),walk=g.walk!,target=scene.id
-  const first=g.start>=0?g.start:g.rows.findIndex(r=>r.length>0)
+  const contrast=scene.example&&g.algorithm==='none'&&g.start<0&&pairRelation(text)
+  const first=g.start>=0?g.start:g.rows.findIndex((r,i)=>contrast?!!transfer(g,i):r.length>0)
+  if(contrast&&(first<0||g.weighted))return fail(zh?'不能按这些限制构造合适的图。':'Cannot build an example with these constraints.')
   const n=Math.max(0,first),here=g.vertices[n]!
   const title=(scene.example?(zh?'举个例子，':'For example, '):'')+graphLabel(g,zh)+(zh?'。':'. ')
   const steps:Draft[]=[]
@@ -210,16 +212,23 @@ function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
   const initial:Chalk={...scene,focus:[here.id]}
   // Only a teacher's own example may be introduced in pieces. A student's graph is intact at first sight.
   if(scene.example&&rest.length&&branch.length){
-    const seats=new Map(seatsOf(g).map(p=>[p.id,p]))
-    initial.parts=scene.parts.filter(p=>!rest.includes(p)).map(p=>p.id===walk.id?{...p,view:'graph'}:{...p,...seats.get(p.id)})
+    // A one-step repair must already show the two-hop path, not an
+    // isolated destination that only becomes reachable in a later step.
+    const ready=contrast&&transit&&route
+    if(ready)initial.focus=[ready[0].id,ready[2].id]
+    else{
+      const seats=new Map(seatsOf(g).map(p=>[p.id,p]))
+      initial.parts=scene.parts.filter(p=>!rest.includes(p)).map(p=>p.id===walk.id?{...p,view:'graph'}:{...p,...seats.get(p.id)})
+    }
     const grow=(zh?'举个例子，先看 '+here.name+' 附近的边。':'For example, begin with the edges at '+here.name+'. ')+describeBranch(g,n,zh)
     const start=zh?'举个例子，用点表示车站，有直达车才连边。':'For example, use vertices for stations and edges for direct services. '
     steps.push({say:transit?start+describeBranch(g,n,zh):grow,do:initial})
-    const next:Revise={type:'revise',target,add:rest,focus:[rest[0]!.id],set:[{id:walk.id,view:g.view}]}
+    const next:Revise=ready?{type:'revise',target}:{type:'revise',target,add:rest,focus:[rest[0]!.id],set:[{id:walk.id,view:g.view}]}
     if(transit&&route){
       const [a,b,c]=route
-      const hop=zh?'再接上其余的边。从 '+a.name+' 去 '+c.name+'，可以在 '+b.name+' 换乘。':
-        'Connect the remaining routes. Travel from '+a.name+' to '+c.name+' with a change at '+b.name+'.'
+      const preface=ready?'':zh?'再接上其余的边。':'Connect the remaining routes. '
+      const hop=preface+(zh?'从 '+a.name+' 去 '+c.name+'，可以在 '+b.name+' 换乘。':
+        'Travel from '+a.name+' to '+c.name+' with a change at '+b.name+'.')
       next.focus=[g.rows[n]!.find(l=>l.to===g.vertices.indexOf(b))!.edge.id,
         g.rows[g.vertices.indexOf(b)]!.find(l=>l.to===g.vertices.indexOf(c))!.edge.id]
       steps.push({say:hop,do:next})
@@ -260,9 +269,10 @@ export function fresh(q:Inquiry):Proposal|undefined{
   let input=parseQuestion(q.text)
   if(!input.links.length&&(!input.error||input.query!==undefined&&asksOnly(q.text))&&!input.names.length&&q.context&&q.text!==q.context){
     const context=parseQuestion(q.context)
-    if(context.links.length||context.names.length||context.error&&!input.error){
+    const inherit=pairContext(q)
+    if(context.links.length||context.names.length||context.error&&!input.error||inherit){
       input=context.query===undefined?context:{...context,query:context.query+'。'+text}
-      text=cleanText(q.context)+'。'+text
+      text=inherit?text+'。'+cleanText(q.context):cleanText(q.context)+'。'+text
     }
   }
   if(input.error)return fail(input.error)

@@ -15,6 +15,18 @@ import { Drawing } from './drawing.js'
 import { Workpad, edgeValue } from './workpad.js'
 
 type Sheet = Extract<Item,{kind:'schematic'}>
+
+/** A regular end-of-part question needs the same concealment as a guess.
+ * Do not expose a live solution through the bulbs, accessible text or edit UI. */
+function pendingCircuit(item:Sheet,view:ReturnType<LecturePlayer['getView']>) {
+  const beat=view.beats[item.moves.at(-1)?.beat??item.beat]
+  if(!beat||beat.segment.reply!==undefined||item.action.guess)return false
+  const ask=beat.segment.steps.at(-1)?.do
+  if(ask?.type!=='ask')return false
+  const q=ask.question
+  if(/(?:照着|直接|从图上)(?:读|看读数)|读出.*示数|read (?:off |out )?(?:the )?(?:marked|displayed)/i.test(q))return false
+  return /电流|电压|功率|等效电阻|总电阻|电表|读数|示数|亮暗|亮度|更亮|最亮|更暗|发光|哪.*亮|哪.*灭|怎么接|接法|接错|回路|串联|并联|current|voltage|power|resistance|brightness|brighter|lights? up|meter|wiring|will light|dimmer/i.test(q)
+}
 export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlayer;turn:Turn}):ReactNode{
   const zh=useLocale()==='zh'
   const action=item.moves.reduce((d,m)=>rewired(d,m.action),item.action)
@@ -22,7 +34,8 @@ export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlaye
   const [trying,start]=useTrying(turn)
   const [mine,guess]=useState('')
   const [explore,enter]=useState<{resume:boolean;first?:string|undefined;junction?:string|undefined}>()
-  const {phase,active}=player.getView()
+  const view=player.getView()
+  const {phase,active}=view
   const ready=!!mine.trim()&&Number.isFinite(Number(mine))
   const s=solveDC(d)
   const p=d.parts.find(q=>q.id===trace)
@@ -39,6 +52,9 @@ export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlaye
   useEffect(()=>{if(phase==='playing')enter(undefined)},[phase])
   useEffect(()=>{if(!now)guess('')},[now])
   if(!s.ok)return <p role="alert">{s.issue[zh?0:1]}</p>
+  if(!now&&pendingCircuit(item,view))return <div className="dt2-dc" data-dc-mode="question">
+    <Drawing circuit={d} emphasis={[]} pins={[]} paths={false} running={false}/>
+  </div>
   if(explore&&!now)return <Workpad original={d} focus={p?.id} first={explore.first} junction={explore.junction}
     back={zh?'回到板书':'Back to the board'} close={()=>{
       enter(undefined)

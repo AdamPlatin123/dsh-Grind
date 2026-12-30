@@ -63,3 +63,28 @@ it('keeps the same point pickable and updates the authored point and computed fo
     expect(box.outerHTML).not.toContain('P(4,1)')
   }finally{act(()=>root.unmount())}
 })
+
+const measured:Chalk={type:'chalk',domain:'math',id:'chord',title:'圆心到弦的距离',parts:[
+  {id:'O',kind:'point',x:0,y:0},{id:'A',kind:'point',x:-3,y:4},{id:'B',kind:'point',x:3,y:4},
+  {id:'c',kind:'circle',center:'O',r:5},{id:'AB',kind:'segment',from:'A',to:'B',label:'6 cm'},
+  {id:'OA',kind:'segment',from:'O',to:'A',label:'5 cm'},{id:'M',kind:'mid',from:'A',to:'B'},
+  {id:'alt',kind:'segment',from:'O',to:'M',label:'d'},
+]}
+
+it.each([310,590])('a given length stays on the diagram without leaking the unknown height (%i)',w=>{
+  const html=renderToStaticMarkup(paint(measured,w))
+  const box=document.createElement('div')
+  box.innerHTML=html
+  expect(box.textContent).toContain('6 cm')
+  expect(box.textContent).toContain('5 cm')
+  expect(tag(box,'alt')?.textContent).toBe('d')
+  expect(box.querySelector('[data-square="alt"]')).not.toBeNull()
+  expect(handle(box,'A').getAttribute('aria-label')).not.toContain('4')
+  expect(html).not.toMatch(/3, 4\)|\b4 cm/)
+  const aligned={...measured,title:'读坐标'}
+  expect(renderToStaticMarkup(paint(aligned,w))).toContain('3, 4)')
+  const other={...measured,parts:measured.parts.map(p=>p.id==='M'?{...p,t:0.25}:p)}
+  expect(renderToStaticMarkup(paint(other,w))).not.toContain('data-square=')
+  const changed={...measured,parts:measured.parts.map(p=>p.id==='B'?{...p,x:6}:p)}
+  expect(renderToStaticMarkup(paint(changed,w))).not.toContain('>6 cm<')
+})

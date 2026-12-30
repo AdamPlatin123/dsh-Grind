@@ -74,6 +74,12 @@ export function teachParameters(): ToolDefinition['parameters'] {
           at: '0-based frame, start, end, or graph visit:n (BFS/DFS) or settle:n (Dijkstra), n starts at 1. Omit to keep the cursor.',
         })
         break
+      case 'scene':
+      case 'grow': {
+        const list=action.properties?.[type==='scene'?'parts':'add']
+        if(list?.items)describe(list.items,{sides:'Only for polygons, 3–12. Omit sides for a circle or dot.'})
+        break
+      }
       case 'physics':
         describe(action, {
           model: 'Match the setup and use the listed keys and units.',

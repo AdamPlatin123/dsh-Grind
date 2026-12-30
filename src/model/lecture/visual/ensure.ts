@@ -148,13 +148,12 @@ function retainCircuit(d:Demand|undefined,known:Map<string,Element>,last:string)
     return {...d,models:[],analog:{...a,mode,models:[]}}
   return d
 }
-
 export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const steps=check.steps.slice()
   const plan:VisualPlan={steps,issues:[],gaps:[],updates:[],required:false}
   const known=elementsOf(frame.prior,frame.kind==='answer')
   if(frame.kind==='answer'&&check.reserved)for(const id of known.keys())if(!check.onBoard.has(id))known.delete(id)
-  const used=new Set([...(check.reserved??[]),...check.onBoard.keys(),...steps.flatMap(s=>s.do&&'id' in s.do?[s.do.id]:[])])
+  const used=new Set([...(check.reserved??[]),...check.onBoard.keys(),...steps.flatMap(stepActions).flatMap(a=>'id' in a?[a.id]:[])])
   for (const a of actionsOf(frame.prior)) if (a.type==='cross'&&!a.snippet) known.delete(a.target)
   const visible=new Set<string>(),broken=frame.damaged
   const pending=new Map<string,readonly Draft[]>()
@@ -258,6 +257,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
       continue
     }
+    if(step.beside?.type==='schematic'&&!d?.analog&&!broken?.has(i)){record(step);continue}
     const standard=()=>d&&!protective(d,step)?
       together(d,'original',step)?.beside??supplied(d,'original',check,known).action:undefined
     const live=buildFor({frame,known,steps,index:i,latest,id:()=>freshId(used,'live'),d,standard,pending})

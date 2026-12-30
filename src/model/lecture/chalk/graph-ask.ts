@@ -19,6 +19,20 @@ const details=/(?:图|点|边|遍历|邻接|起点|入队|出队|回溯|连|访�
 export const followUp=/^(?:再|然后|现在|沿用|如果|那么|那|换|把|将|改|删|去|移|补|加|添|倒|反|只看|用|从|以|同一|接着|继续|这|now |then |instead |keep |change |replace |remove |delete |add |what if |switch |start |use )/i
 export const editing=/删除|删掉|移除|去掉|减去|拿掉|断开|加(?:入|上|一条|一条边|一条弧|边|个|一个|节点|顶点)|添加|增(?:加|设|添)|新增|补(?:一条|上)|反向|翻转|反过来|改(?:成|为|到|回|走)|调成|调整|换(?:成|为|到|从)|改从|重连|交换|删|添|多连|改用|remove|delete|drop |reverse|add |change|replace|connect |switch|instead|make (?:it|the)|insert /i
 const strongly=(s:string)=>graphConcept.test(s)||directed.test(s)||undirected.test(s)||wantsBfs.test(s)||wantsDfs.test(s)||dijkstra.test(s)
+// Contrast one edge with a path, rather than answering a question about
+// adjacency with a traversal order. The subject still has to be a graph.
+export function pairRelation(s:string){
+  return /(?:[两二2]\s*个?\s*[顶结节]?点|[一1]\s*个?\s*[顶结节]?点.{0,20}另[一1]|(?:two|2)\s+(?:vertices|nodes))/i.test(s)
+    && /相邻|邻接(?!矩阵|表)|\badjacent\b/i.test(s)
+    && /走到|走通|到达|能到|通路|可达|有路|连通|互通|\b(?:reachable|connected|path|reach)\b/i.test(s)
+    && !/数组|座位|像素|坐标|链表|内存|多边形|三角形|地图/.test(s)
+}
+// A standalone question can refer to totals given in the original prompt.
+export function pairContext(q:Inquiry){
+  if(q.previous||!q.context||q.context===q.text||!pairRelation(q.text))return false
+  const {n,m}=counts(q.context)
+  return n!==undefined||m!==undefined||direction(q.context)!==undefined
+}
 export function score(q:Inquiry):number {
   const s=cleanText(q.text).trim(),known=q.previous?.domain==='graph'
   // A process arrow in this step or an abbreviated continuation of such a
@@ -31,6 +45,8 @@ export function score(q:Inquiry):number {
   if(/链表|指针|栈帧|代谢|因果链|工艺流程|电子传递|消息传递|反应式|化学方程|linked list|pipeline|metabolic|chemical reaction/i.test(s) &&
     !/图论|邻接[表矩]|无向图|有向图|图结构|图的遍历|graph theory/i.test(s)&&!graphConcept.test(s))return 0
   if(!s||conflict.test(s)&&!/(?:有向图|无向图|图论|邻接表|邻接矩阵|BFS|DFS|Dijkstra|图结构|graph theory)/i.test(s))return 0
+  if(pairRelation(s)&&(known||!conflict.test(q.context)&&
+    /图论|有向图|无向图|数据结构|图结构|图[中里上].{0,12}(?:顶点|可达)|graph theory|data structures?/i.test(s+' '+q.context)))return 5
   if(strongly(s)||/^(?:图结构|图论|graphs?|digraphs?)[。?？!]?$/i.test(s)&&!conflict.test(q.context))return 5
   if(/^(?:这[个种]|那个)?图\s*(?:怎么|如何|为什么|到底|究竟|是什么|是啥|有什么|有啥|干什么)/.test(s)&&/数据结构|图论|graph theory/i.test(q.context)&&!conflict.test(q.context))return 4
   if(routeTopic(q.text))return 5
@@ -51,15 +67,32 @@ const count=(s:string)=>{
   const digit=(n:string)=>n==='两'?2:'零一二三四五六七八九'.indexOf(n)
   return b===undefined?digit(s):(a?digit(a):1)*10+(b?digit(b):0)
 }
+// “两个点是否可达” asks about a pair, even when neither point has a
+// name. Keep a declared graph size and any later, independent totals.
+function withoutPairReferences(s:string){
+  const pair=/(?<![\d零一二三四五六七八九十])(?:[一1两二2]\s*(?:个?\s*(?:顶点|结点|节点)|个\s*点)|\b(?:two|2)\s+(?:vertices|nodes)\b)/giu
+  const total=/(?:(?:只有|仅有)(?:这|那)?|有|共|至多|最多|共计|含|给定|画出|用|构造|由|\b(?:with|has|contains?|exactly|only|of))\s*$/i
+  const relation=/^[，,:：]?\s*(?:之间|间有|间没|前后相邻|访问顺序|[^\da-z甲乙丙丁、，,。;；！？]{0,18}(?:相邻|邻接|直达|连通|相连|可达|互通|到达|走到|走通|有路|路径|有边|没边))/i
+  const adjacent=/^(?:(?:are|can|must|be|become|always|not|necessarily|directly|mutually|both|still)\s+)*(?:adjacent|connected|reachable|neighbors?|reach)\b/i
+  return s.replace(pair,(word:string,i:number)=>{
+    const before=s.slice(Math.max(0,i-26),i)
+    if(total.test(before))return word
+    const after=s.slice(i+word.length).trimStart()
+    if(/^[一1]/.test(word))return /^[^，,。;；！？]{0,12}另一(?:个|顶点|节点|结点)/.test(after)?' ':word
+    return relation.test(after)||adjacent.test(after)||/\b(?:between|connects?|connecting|adjacent to)\s*$/i.test(before)?' ':word
+  })
+}
+
 export function counts(s:string) {
+  // A direct edge between those endpoints isn't a count of all edges.
+  s=withoutPairReferences(s.replace(/((?:顶点|结点|节点|个点|两点)\s*(?:之间|间)\s*(?:只要|必须|如果)?(?:有|有没有|没有|存在|需要|隔着))\s*[一1]\s*条((?:有向|无向)?边|弧)(?=.{0,14}(?:相邻|邻接|可达|相连|直达))/gu,'$1$2'))
   // “从同一个点出发” constrains the starts, never the size of the graph.
   // Remove the reference, leaving any actual totals in the same sentence.
   s=s.replace(/(?:同|每|任意|任取|任选|这|那|某|另外|另|从|选|以|对|固定|随便找)\s*(?:同|任意)?\s*[1一]\s*(?:个?(?:顶点|结点|节点|点)|条(?:有向|无向)?边|条弧)/gu,' ')
     .replace(/(?<![\d零一二三四五六七八九十])[1一]\s*个?(?:顶点|结点|节点|点)(?=出发|开始访问|作为起点)/gu,' ')
     // Pairs in a traversal or a statement about arbitrary vertices do
     // not set the order of the whole graph. Keep actual totals elsewhere.
-    .replace(/(?:任意|任取|任选|这|那|某|相邻的?|连续的?|挨着的?|挨在一起的?|前后紧?接的?|依次访问的?|先后访问的?|刚访问的?)\s*(?:[两二三四五六七八九十]|\d+)\s*个?(?:顶点|结点|节点|个点)/gu,' ')
-    .replace(/(?:[两二2]\s*个?(?:顶点|结点|节点|个点))(?=之间|间有没有|前后相邻|访问顺序相邻)/gu,' ')
+    .replace(/(?:任意|任取|任选|(?<!只有|仅有)[这那]|某|相邻的?|连续的?|挨着的?|挨在一起的?|前后紧?接的?|依次访问的?|先后访问的?|刚访问的?)\s*(?:[两二三四五六七八九十]|\d+)\s*个?(?:顶点|结点|节点|个点)/gu,' ')
     .replace(/\b(?:any|these|those|consecutive|adjacent|successive)\s+\d+\s+(?:vertices|nodes)\b/giu,' ')
     .replace(/(?:一定|可能|必须|总|就|不一定)(?:都)?(?:有|存在|要有)\s*[一1]\s*条(?:有向|无向)?边/gu,' ')
   const n=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:个)?(?:顶点|结点|节点|个点)|(\d+)\s+(?:vertices|nodes)/i)
@@ -122,9 +155,10 @@ export function task(text:string,names:string[],weighted:boolean,previous?:Netwo
   const ends=endpoints(text,names)
   const existing=previous&&previous.start>=0?previous.vertices[previous.start]!.name:undefined
   const goal=previous&&previous.target>=0?previous.vertices[previous.target]!.name:undefined
-  const method=algorithm(text,weighted)??previous?.algorithm??'none'
+  const pair=!previous&&!ends.start&&!ends.to&&pairRelation(text)&&!wantsBfs.test(text)&&!wantsDfs.test(text)&&!dijkstra.test(text)&&!shortest.test(text)&&!timedGoal.test(text)
+  const method=pair?'none':algorithm(text,weighted)??previous?.algorithm??'none'
   return {algorithm:method,start:ends.start??existing??(method!=='none'?names[0]:undefined),to:ends.to??goal,
-    order:order(text)??previous?.order??'input',view:view(text)??previous?.view??(/图结构|图的存储|图的表示|数据结构.{0,12}图|图的数据结构|graph (?:representation|data structure)/i.test(text)?'list':'graph')}
+    order:order(text)??previous?.order??'input',view:view(text)??previous?.view??(pair?'list':/图结构|图的存储|图的表示|数据结构.{0,12}图|图的数据结构|graph (?:representation|data structure)/i.test(text)?'list':'graph')}
 }
 
 export interface ParsedGraph {
@@ -190,7 +224,7 @@ function adjacencyRows(text:string,declared:string[],dir:Direction):ParsedGraph|
 }
 
 export function parseQuestion(raw:string,previous?:Network):ParsedGraph{
-  const text=cleanText(raw),declared=declarations(text),dir=direction(text)
+  const text=cleanText(raw),declared=declarations(withoutPairReferences(text)),dir=direction(text)
   const matrix=matrixRows(text,declared,dir)
   if(matrix)return matrix
   const list=adjacencyRows(text,declared,dir)

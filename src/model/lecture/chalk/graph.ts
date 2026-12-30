@@ -1,7 +1,7 @@
 /** Reusable graph construction, linked adjacency views and a clock shared with traversal. */
 import type { Chalk, Engine, Inquiry, Proposal } from './types.js'
 import { checkGraph, isVertex, nameOf, network } from './graph-data.js'
-import { editing, followUp, parseQuestion, score, endpoints, direction, counts } from './graph-ask.js'
+import { editing, followUp, parseQuestion, score, endpoints, direction, counts, pairContext } from './graph-ask.js'
 import { withoutVisitOrder } from './graph-read.js'
 import { modifying } from './graph-journey.js'
 import { changePlan, edited, substitute } from './graph-edit.js'
@@ -52,12 +52,13 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
   const say=(cn:string,en:string)=>q.zh?cn:en
   const raw=parseQuestion(q.text)
   const continuing=changeOf(q)
-  const numeric=counts(q.text)
-  if(!raw.links.length&&!raw.names.length&&!continuing&&!numeric.n&&!numeric.m){
-    if(direction(q.text)===undefined)return
+  const text=!raw.links.length&&!raw.names.length&&pairContext(q)?q.text+'。'+q.context:q.text
+  const numeric=counts(text)
+  if(!raw.links.length&&!raw.names.length&&!continuing&&numeric.n===undefined&&numeric.m===undefined){
+    if(direction(text)===undefined)return
   }
   const graph=network(actual)
-  const allowed=raw.query===undefined?direction(q.text):raw.directed
+  const allowed=raw.query===undefined?direction(text):raw.directed
   if(allowed!==undefined&&graph.edges.some(e=>e.directed!==allowed)&&!continuing)return say('边的方向与题设不一致。','Edge orientation differs from the question.')
   if(!continuing&&((numeric.n!==undefined&&graph.vertices.length>numeric.n)||(numeric.m!==undefined&&graph.edges.length>numeric.m)))
     return say('图上的顶点或边多于题设。','The graph contains more vertices or edges than specified.')
