@@ -1,4 +1,6 @@
 import { Conditions, none, type Binding } from './bind-core.js'
+import { clockPage } from './bind-sysarch-clock.js'
+import { priorityLock } from './bind-sysarch-lock.js'
 
 // One byte is eight bits. Keep case, and do the SI shift before any division by
 // eight, so statements like "0.3 ms" and "300 us" agree exactly.
@@ -211,6 +213,8 @@ function busSettings(c: Conditions) {
 export function bind(model: string, text: string): Binding {
   if (!text.trim()) return none()
   if (model === 'packettrain') return packet(new Conditions(text))
+  if (model === 'prioritylock') return priorityLock(new Conditions(text))
+  if (model === 'clockpage') return clockPage(new Conditions(text))
   if (model === 'iicwrite') return busSettings(new Conditions(text))
   return none()
 }

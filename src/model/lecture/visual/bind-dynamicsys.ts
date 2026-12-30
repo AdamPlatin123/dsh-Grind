@@ -1,4 +1,5 @@
 import {Conditions,none,type Binding} from './bind-core.js'
+import {bindIQ} from './bind-dynamicsys-iq.js'
 
 // 三个无量纲的实样本。保留花括号里的列表，以免通用的公式清理把它当成散数。
 const vector=/(?<![a-z0-9])([xh])\s*(?:\[\s*[nk]\s*\])?\s*(?:=|:|为|是|取|equals?)\s*\[([^\]\n]{1,100})\]/gi
@@ -22,7 +23,9 @@ function checkShift(c:Conditions){
 }
 
 export function bind(model:string,text:string):Binding{
-  if(model!=='foldsum'||!text.trim())return none()
+  if(!text.trim())return none()
+  if(model==='iqdecision')return bindIQ(text)
+  if(model!=='foldsum')return none()
   const raw=text.normalize('NFKC').replace(/\\?\{([+\-−\d.,\s、]{1,100})\\?\}/g,'[$1]')
     .replaceAll('、',',')
   const c=new Conditions(raw),s=c.text
