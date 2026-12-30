@@ -2,6 +2,7 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
+import { anchored, detailDrawing, inSight } from './sight-check.js'
 import { ActionSchema } from '../schema.js'
 import { checkSteps, type CheckInput, type Issue } from '../check.js'
 import { elementsOf, actionsOf, noteElement, type Element } from '../elements.js'
@@ -72,7 +73,7 @@ function supplied(d:Demand,id:string,check:CheckInput,known:Map<string,Element>)
   if (d.generic)return {}
   const generated=exactExperiment(d,id)
   const raw=generated.action??(d.device?deviceSketch(d,id):!d.analog ?
-    fieldDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
+    detailDrawing(d,id)??fieldDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
     electricalDrawing(d.kind,d.models,d.line,d.context,id,d.zh)??
     sketchVisual(d.kind,d.models,d.line,d.context,id,d.zh)??relations(d,id) : undefined)
   if (!raw) return generated.reason ? {reason:generated.reason}:{}
@@ -90,7 +91,10 @@ function earlier(steps:Step[],i:number,d:Demand,action:Action):Action|undefined 
     const a=future.do
     if (inviteOf(a)!==undefined || a?.type==='ask') return
     if (!a||!('id' in a)) continue
-    const same=action.type==='plot' && a.type==='plot' && fits(a,d,action) && !a.label ||
+    const same=action.type==='diagram' && a.type==='diagram' && action.nodes.length===a.nodes.length &&
+      action.edges.length===a.edges.length&&!a.nodes.some(n=>n.value)&&!a.edges.some(e=>e.label) &&
+      inSight(a,d,action)===true ||
+      action.type==='plot' && a.type==='plot' && fits(a,d,action) && !a.label ||
       action.type==='physics' && a.type==='physics' && sameSettings(action,a) && a.at===action.at && !a.focus
     if (!same || steps.slice(i,j).some(step=>step.do&&'target' in step.do&&step.do.target===a.id)) continue
     steps[j]={say:future.say,do:{type:'show',target:a.id}}
@@ -141,7 +145,12 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const broken=frame.damaged
   let latest='', lastPicture=-1
   let index = 0
+  let wanted:Demand|undefined
   const record=(step:Step) => {
+    if(wanted?.sight&&!plan.gaps.some(g=>g.index===index)) {
+      step=anchored(step,wanted,known)
+      steps[index]=step
+    }
     const actions=stepActions(step)
     const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics')
     const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
@@ -183,6 +192,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     const previous=steps.slice(0,i)
     // 条件写在第一行，演示在下一行让人先猜。不能在题设旁先画出结果。
     const d=retainCircuit(demandFor(frame,step,previous),known,latest)
+    wanted=d
     if(d?.mismatch) {
       plan.required=true
       miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
@@ -196,7 +206,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
           !/画出|绘制|如图|图上|图里|指向|draw |on the figure/i.test(step.say)) ||
         guess.type==='physics' &&
         (d.models.includes(guess.model)||d.analog?.guide===guess.model) ||
-        guess.type==='plot'&&d.kind==='function' || guess.type==='bars'&&d.kind==='distribution' ||
+        guess.type==='plot'&&['function','distribution','wave'].includes(d.kind) || guess.type==='bars'&&d.kind==='distribution' ||
         guess.type==='ray'&&d.kind==='geometry' || ['schematic','circuit'].includes(guess.type)&&d.kind==='wiring' ||
         guess.type==='molecule'&&d.kind==='micro') {
         record(step)
@@ -269,7 +279,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       continue
     }
     const match=findExisting(d,known,visible,suggestion.action)
-    if (!replace && match && latest===match.id && visible.has(match.id) && i-lastPicture===1) {record(step);continue}
+    if (!replace && match && !d.sight && latest===match.id && visible.has(match.id) && i-lastPicture===1) {record(step);continue}
     let action:Action|undefined
     if(match && !own) action={type:'show',target:match.id}
     else if(suggestion.action) {

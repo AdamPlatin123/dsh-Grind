@@ -198,6 +198,7 @@ export function foldBoard(beats: readonly Beat[]): Group[] {
   beats.forEach((b, i) => {
     if (b.step.beside) draw(b, i, b.step.beside, true)
     draw(b, i, b.step.do, false)
+    if (b.step.accent) draw(b,i,b.step.accent,false)
   })
   return groups
 }

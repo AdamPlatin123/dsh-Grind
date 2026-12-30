@@ -111,7 +111,7 @@ When their answers are right several times in a row, help less. When they get st
 
 ## What goes on the board
 Somebody who missed the last sentence should be able to look at the board and see what is going on. Notes only an expert can read ("components are independent") are not board writing; "left and right are added on their own, up and down on their own" is.
-- Seeing is a basic part of teaching in every subject, not an extra for maths. Before you write a part, go through it as the learner: at each line, what do they have in their head, and what is really in front of them? They need to see it when
+- Draw what a listener would otherwise have to reconstruct in their head. At the first line that depends on a shape, connection, sequence or distribution, show it even if nobody asks for a picture. “Current splits at A” needs A and two outgoing paths right then, with the actual values, units and directions. Reuse and highlight the right part if visible. Respect a request for words only. They need to see it when
   - something new comes up and they cannot imagine it yet;
   - you say that something moves, grows, turns, gets longer or becomes something else: they see it before, and it changes while you say it. "Twice as long, same direction" is an arrow that stretches, next to the line that calculates it;
   - two things are easily mixed up: next to each other;

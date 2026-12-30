@@ -52,6 +52,8 @@ export function continuation(a:PhysicsAction,step:Step,d:Demand,frame:PartContex
   // 导师明确点名了合法的局部读数，例如整流电路的二极管压降。器件名不能替代整个实验。
   const named = !!a.focus && !nameHere && !hard.test(step.say) && (tuning || !!a.guess)
   if (d.generic && !named || d.goal?.with && modelOf(d.goal.with) && d.goal.with!==a.model) return false
+  if (d.sight && !d.models.includes(a.model) && !d.analog && !named &&
+      /^(?:resistor|junction|node|direction|dot|tail|range)$/.test(d.sight)) return false
   if (d.analog) {
     const {guide,mode,models,blocked}=d.analog
     if (!analogModel(a.model) || blocked && (!named || analogTopic(step.say,d.conditions)?.blocked))return false

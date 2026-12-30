@@ -1,6 +1,7 @@
 /** 板上现在有哪些东西、各是什么样。后来动过它的，记的是最新的样子。 */
 import { rewired } from '../circuit/lesson.js'
 import { adjusted, isLive } from './live.js'
+import { startOf, step as movePlane } from './plane.js'
 import { tuned } from './physics/registry.js'
 import { grown } from './scene.js'
 import { stepActions, type Action, type Segment } from './types.js'
@@ -11,6 +12,15 @@ export type Element = Extract<Action, { id: string }>
 export function noteElement(known: Map<string, Element>, action: Action | undefined): void {
   if (!action) return
   if ('id' in action) { known.set(action.id, action); return }
+  if (action.type === 'vector' || action.type === 'transform') {
+    const plane = known.get(action.target)
+    if (plane?.type !== 'plane') return
+    // 同一向量经过变换后，后文“沿这个方向”看见的是现在的箭头。组合仍保留依赖关系。
+    const after = movePlane(startOf(plane), action)
+    const vectors = after.arrows.map(({ x, y, ...rest }) => rest.combo ? rest : { ...rest, x, y })
+    known.set(plane.id, { ...plane, vectors })
+    return
+  }
   if (action.type === 'rewire') {
     const diagram = known.get(action.target)
     if (diagram?.type === 'schematic') known.set(diagram.id, rewired(diagram, action))

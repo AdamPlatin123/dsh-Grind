@@ -12,15 +12,13 @@ import { noteElement, type Element } from './elements.js'
 import { checkModel } from './physics/registry.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkNumbers } from './check-numbers.js'
-import { checkVector, noteVector, planesOf } from './check-plane.js'
-import type { PlaneNames } from './check-plane.js'
+import { checkVector, noteVector, planesOf, type PlaneNames } from './check-plane.js'
 import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
 import { checkGrow } from './scene.js'
 import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
 
-export { actionsOf, elementsOf } from './elements.js'
-export type { Element } from './elements.js'
+export { actionsOf, elementsOf, type Element } from './elements.js'
 
 export interface CheckInput {
   readonly kind: SegmentKind
@@ -389,10 +387,12 @@ export function salvage(input: CheckInput): Salvaged {
       if (checkGuess(action as GuessAction, { lesson: input.kind === 'lesson', index: kept.length, used: guessed, checkTex: input.checkTex }) === null) guessed = true
       else action = { ...(action as GuessAction), guess: undefined }
     }
-    if (action) noteVector(planes, action)
-    noteElement(known, action)
+    if (action) { noteVector(planes, action); noteElement(known, action) }
     if (gone) lost.push(kept.length)
-    if (say || action || beside) kept.push({ say: say || '…', ...(action ? { do: action } : {}), ...(beside ? { beside } : {}) })
+    const accent = step.accent && (beside || action) && (!step.beside || beside)
+      && !checkAction(step.accent,known,input,planes).length ? step.accent : undefined
+    noteElement(known,accent)
+    if (say || action || beside) kept.push({ say: say || '…', ...(action ? { do: action } : {}), ...(beside ? { beside } : {}), ...(accent ? {accent} : {}) })
   })
   return { steps: kept, dropped, lost }
 }

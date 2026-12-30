@@ -138,9 +138,13 @@ export type Action =
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 /** beside 由上板前的校验补入。与原动作同拍，原先的步号、讲稿、举手位置和猜题都不改。 */
-export interface Step { say: string; do?: Action | undefined; beside?: Action | undefined }
+/** 跟图同时出现的点、阴影或电路探针。只标这张图，不能改题设或另起一步。 */
+export type Accent = AreaAction | PointAction | {type:'rewire';target:string;trace:string}
+export interface Step { say: string; do?: Action | undefined; beside?: Action | undefined; accent?: Accent | undefined }
 export function stepActions(step: Step): Action[] {
-  return step.beside ? (step.do ? [step.beside, step.do] : [step.beside]) : step.do ? [step.do] : []
+  const actions=step.beside ? (step.do ? [step.beside, step.do] : [step.beside]) : step.do ? [step.do] : []
+  if(step.accent)actions.push(step.accent)
+  return actions
 }
 export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
 

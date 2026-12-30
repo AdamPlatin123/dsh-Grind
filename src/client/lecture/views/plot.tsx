@@ -14,7 +14,7 @@ import { blankDraft, DrawLayer, MineLayer, TurnBar, TurnNote, useTrying } from '
 import type { Turn } from './guess.js'
 import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
-import { endName, titleName } from './plot-names.js'
+import { areaOf, crossed, endName, titleName } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
 /** 断开的地方抬笔，`part` 是画到了几成。 */
@@ -56,12 +56,24 @@ function Area({ area, player, plot }: { readonly area: At<AreaAction>; readonly 
   const middle = (from + to) / 2
   const top = inside(plot.toY(plot.fn(middle)))
   // 涂色的地方太矮，字就写到曲线外面
-  const labelY = Math.abs(floor - top) < 34 ? Math.min(top, floor) - 12 : (floor + top) / 2 + 5
+  const home = Math.abs(floor - top) < 34 ? Math.min(top, floor) - 12 : (floor + top) / 2 + 5
+  // 尾部有时只有几像素高。按整行文字的宽度避开曲线，不能只量标签中心。
+  const text = label ? plainMath(label) : ''
+  const half = areaOf(0,0,'start',text).right/2
+  const x = Math.max(plot.frame.left + half, Math.min(plot.frame.right - half, plot.toX(middle)))
+  const fits = (y:number) => y >= plot.frame.top+14 && y <= plot.frame.bottom-6
+  const labelY = p===1 && text ? [0,-14,-28,-42,16,30].map(delta=>home+delta)
+    .find(y=>fits(y)&&!crossed(plot,areaOf(x,y,'middle',text))) ?? home : home
   const name = named(`a${area.beat}`, spots.area(label && plainMath(label)))
   return (
     <g>
       <path className="dt2-wb-area" {...name} data-spot-kind="weak" d={`M${plot.toX(from)} ${floor}L${tops.join('L')}L${plot.toX(edge)} ${floor}Z`} />
-      {label && p === 1 && <text className="dt2-wb-area-label" {...name} x={plot.toX(middle)} y={labelY}>{plainMath(label)}</text>}
+      {p === 1 && [from,to].map((v,i)=>{
+        const x = plot.toX(v), y = inside(plot.toY(plot.fn(v)))
+        if(!Number.isFinite(y)||Math.abs(y-floor)<4||x<=plot.frame.left+1||x>=plot.frame.right-1)return null
+        return <path key={i} d={`M${x} ${floor}V${y}`} stroke="var(--dt2-accent-ink)" strokeWidth="1.35" strokeDasharray="4 3" fill="none" />
+      })}
+      {text && p === 1 && <text className="dt2-wb-area-label" {...name} x={x} y={labelY}>{text}</text>}
     </g>
   )
 }

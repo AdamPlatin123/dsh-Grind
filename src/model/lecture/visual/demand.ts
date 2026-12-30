@@ -9,6 +9,7 @@ import { deviceView, type DeviceView } from './device.js'
 import { visualNeed, type VisualKind } from './need.js'
 import { trigPair } from './overlap.js'
 import { subjects } from './need-objects.js'
+import { reliance, sightKind, wordsOnly, type Sight } from './sight.js'
 
 type Goal = NonNullable<LessonCard['see']>[number]
 export interface PartContext {
@@ -28,6 +29,7 @@ export interface PartContext {
 }
 export interface Demand {
   kind: VisualKind
+  sight?: Sight | undefined
   generic?: boolean | undefined
   mismatch?: { requested:string; setup:string }
   models: string[]
@@ -83,7 +85,11 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const opening = !already.length && !prior.some(s => s.kind === 'lesson')
   const see = frame.card?.see ?? cardOf(prior)?.see ?? []
   const asked = !already.length && (question ?? (opening ? view.lecture.want ?? view.lecture.topic : undefined)) || ''
-  const request = (!!redraw && !already.length || marked.test(asked) || askDrawing.test(asked)) &&
+  const learner=question??view.lecture.want??view.lecture.topic
+  if (wordsOnly(learner) || (!question&&!view.lecture.want&&wordsOnly(lesson?.ask??''))) return
+  const aimed = asked ? reliance(asked,[title,point??'']) : undefined
+  const request = (!!redraw && !already.length || marked.test(asked) || askDrawing.test(asked) ||
+    !!aimed && !!hand && !already.length) &&
     !wait.test(asked) && !otherMeaning.test(asked) && !aboutTerms(asked)
   if (!request && (aboutTerms(spoken) || wait.test(spoken) && !/(?:但|现在先|而是|改为|instead|but).{0,8}(?:画|看|演示|show|draw)/i.test(spoken))) return
   const explicit = marked.test(spoken) || askDrawing.test(spoken) && !otherMeaning.test(spoken)
@@ -112,7 +118,13 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   const focus = (explicit || request) && continuation.test(line) ?
     tidy([...hints.map(g=>g.what),...direct.filter(t=>visualWord.test(t))])[0] : undefined
   const via = !need && focus && (analogTopic(focus,context.join(' ')) ?? visualNeed('画出'+focus+'的示意图',context)) || undefined
-  const chosen = need ?? via
+  // “看这个节点”先分清是电流分支还是链表。既有专用教具仍有优先权。
+  const sight = device || analog ? undefined : reliance(line,context)
+  const directSight = sight && {kind:sightKind[sight],models:[] as string[],explicit:true}
+  const primary = need ?? via
+  const chosen = directSight && (!primary || (sight==='junction'||sight==='resistor'||sight==='tail' ||
+    sight==='dot'||sight==='section'||sight==='molecule'||sight==='node') && !primary.models.length)
+    ? directSight : primary
   if (!chosen) {
     if (!request && !needsSpecificPicture.test(line) || otherMeaning.test(line) || aboutTerms(line)) return
     return {kind:'process',generic:true,models:[],explicit:true,line,context,
@@ -133,6 +145,6 @@ export function demandFor(frame: PartContext, step: Step, already: readonly Step
   // 讲到“把 5 V 改成 6 V”时，由后面的绑定器明确判断。不能在整门课里遍搜同名字母和数值。
   const base = !fresh && lastChange < 0 ? [view.lecture.topic, lesson?.ask, lesson?.title,point] : []
   const conditions = tidy([...base,title,...priorData,question,spokenNow,spoken]).join('\n')
-  return {kind:chosen.kind, models, explicit:explicit||request||('explicit' in chosen && chosen.explicit),
+  return {kind:chosen.kind, sight, models, explicit:!!sight||explicit||request||('explicit' in chosen && chosen.explicit),
     analog:target, device, goal:fitting, line,context,conditions,zh:view.lecture.locale==='zh'}
 }

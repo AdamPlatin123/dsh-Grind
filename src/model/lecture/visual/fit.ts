@@ -1,4 +1,5 @@
 /** 只看讲到的那一拍。元素类型、对象、接法、题给量、停点分别核对。 */
+import { inSight } from './sight-check.js'
 import { solveDC } from '../../circuit/solve.js'
 import type { Element } from '../elements.js'
 import { subjects } from './need-objects.js'
@@ -130,10 +131,15 @@ function scene(a:SceneAction,d:Demand):boolean {
 
 export function fits(a:Element, d:Demand, safe?:Action, current=false):boolean {
   if (d.goal?.id && a.id!==d.goal.id && (a.type===d.goal.with || a.type==='physics' && a.model===d.goal.with)) return false
+  const grounded=inSight(a,d,safe)
+  if(grounded!==undefined)return grounded
   if (d.generic) {
     if (['table','term','write','derive','versus','brace','ask'].includes(a.type))return false
     const about=a.type==='physics' ? modelOf(a.model)?.title : 'label' in a ? a.label : undefined
-    return !!about && mentions(d,about) || current && !about && ['scene','diagram','timeline','plane','ray','circuit','schematic','molecule','plot','bars'].includes(a.type)
+    if(about && mentions(d,about))return true
+    if(a.type==='scene')return scene(a,d)
+    if(a.type==='diagram')return mentions(d,a.nodes.map(n=>n.label).join(' '))
+    return !!(d.goal?.id && d.goal.id===a.id && a.type===d.goal.with)
   }
   if (d.device) {
     if (a.type==='physics') return d.models.includes(a.model) && namedModel(a,d,current) &&

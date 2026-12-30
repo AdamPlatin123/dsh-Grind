@@ -37,6 +37,15 @@ export function recovery(d:Demand, original:Step, id:string, remove:boolean):Ste
     if (/限幅|clip/i.test(d.line)) reason=d.zh?'需要按实际的限幅条件重画曲线。':'The curve needs the specified clipping limits.'
     if (/参考电压|V_?ref|reference voltage/i.test(d.conditions)) reason=d.zh?'画曲线时要算上参考电压。':'The curve needs to include the reference voltage.'
   } else if (d.kind==='map') reason=d.zh?'还缺能核对的位置或路线。':'A reliable source for the locations and route is missing.'
+  else if (d.sight==='junction') reason=d.zh?'先核对接点、每条支路的方向和电流。流入和流出的总量要相等。':'Check the junction and branch directions. Total current in must equal total current out.'
+  else if (d.sight==='resistor') reason=d.zh?'先按原题核对电阻的编号、阻值和两端接法。':'Check the resistor name, resistance and connections against the question.'
+  else if (d.sight==='node') reason=d.zh?'先确认节点叫什么、每条箭头从哪里指到哪里。':'Check the node labels and the start and end of each arrow.'
+  else if (d.sight==='force'||d.sight==='direction') reason=d.zh?'先确认箭头从哪儿出发、指向哪里。':'Check where the arrow starts and which way it points.'
+  else if (d.sight==='waveform') reason=d.zh?'先确认横轴、纵轴和变化发生的时刻。':'Check both axes and when each change occurs.'
+  else if (d.sight==='section') reason=d.zh?'先核对形状、尺寸和切面的方向。':'Check the shape, dimensions and direction of the cut.'
+  else if (d.sight==='range'||d.sight==='tail') reason=d.zh?'先确认哪条曲线、边界在哪里、要涂哪一侧。':'Identify the curve, boundary and side to shade.'
+  else if (d.sight==='dot') reason=d.zh?'先核对点的坐标能不能代进原式。':'Check the coordinates against the original equation.'
+  else if (d.sight==='mechanism' && /抑制剂|inhibitor/i.test(d.line)) reason=d.zh?'要先分清抑制剂能和游离酶结合，还是能和酶–底物复合物结合，或两者都能。':'Specify whether the inhibitor binds the free enzyme, the enzyme–substrate complex, or both.'
   const say=purpose+reason
   const keep=!remove && original.do && original.do.type!=='ask'
   // 一句里明说了画面上的位置、读数或颜色，就不能让它对着空处继续说。

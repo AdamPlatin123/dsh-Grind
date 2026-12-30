@@ -49,7 +49,11 @@ function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
     const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
     const hidden = same.at(-1) !== arrow
     const others = hidden ? '' : same.slice(0, -1).map(one => `${plainMath(one.label ?? one.name)}：`).join('')
-    const text = others + (label.includes('(') ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`)
+    const coords = `(${num(arrow.x)}, ${num(arrow.y)})`
+    // 题面给的是力的大小。拖动后用现有分量重算，不能把原来的大小写死在名字里。
+    const force = !point && /^\w+ \/ N$/.test(label)
+    const text = force ? `${label.slice(0,-4)} = ${num(Math.hypot(arrow.x,arrow.y))} N` :
+      others + (label.includes('(') ? label : `${label} ${coords}`)
     if (!point || hidden) return { label, text, hidden }
     const { x, y } = points[i]!
     const half = areaOf(0, 0, 'start', text).right / 2

@@ -122,8 +122,19 @@ export const ActionSchema = z.discriminatedUnion('type', [
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>
 /** 只允许保存时带一张辅助图。导师仍使用严格的一句话、一个动作，不能借此夹带提问或操作。 */
 const StoredStep = StepSchema.extend({
+  accent:z.union([
+    z.strictObject({type:z.literal('point'),target:Id,x:z.number(),name:Id.optional(),label:Label.optional()}),
+    z.strictObject({type:z.literal('area'),target:Id,from:z.number(),to:z.number(),label:Label.optional()}),
+    z.strictObject({type:z.literal('rewire'),target:Id,trace:Id}),
+  ]).optional(),
   beside: ActionSchema.refine(a => !('guess' in a && a.guess) &&
     ['show', 'physics', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
+}).refine(s=>{
+  if(!s.accent)return true
+  const a=s.beside??s.do
+  if(!a||s.do?.type==='ask'||s.do&&'guess' in s.do&&s.do.guess)return false
+  if(a.type==='show')return a.target===s.accent.target
+  return a.type===(s.accent.type==='rewire'?'schematic':'plot')&&'id' in a&&a.id===s.accent.target
 })
 export const MAX_STEPS = { lesson: 9, answer: 5 } as const
 
