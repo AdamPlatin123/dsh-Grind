@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { ChalkViewProps, Part, Revise } from '../../../model/lecture/chalk/types.js'
-import { args, bitIndex, gates, multi, sampling } from '../../../model/lecture/chalk/signal-network.js'
+import { args, bitIndex, firstSample, gates, indexAt, multi, sampling } from '../../../model/lecture/chalk/signal-network.js'
 import { brief, fmt } from '../../../model/lecture/chalk/signal-read.js'
 import { preview } from '../../../model/lecture/chalk/signal-revise.js'
 import { solve, weight, type Trace } from '../../../model/lecture/chalk/signal-solve.js'
@@ -46,9 +46,9 @@ function knobs(p:Part,zh:boolean):[string,string,(number|undefined)?,boolean?][]
   return []
 }
 export interface EditorProps extends ChalkViewProps {
-  net:Trace;active:Part;select:(id:string)=>void
+  net:Trace;active:Part;select:(id:string)=>void;sample?:number|undefined
 }
-export function Editor({scene,net,active:p,edit,select,zh}:EditorProps){
+export function Editor({scene,net,active:p,edit,select,zh,sample}:EditorProps){
   const [warning,warn]=useState('')
   const z=(a:string,b:string)=>zh?a:b
   const apply=(delta:Delta)=>{
@@ -59,11 +59,18 @@ export function Editor({scene,net,active:p,edit,select,zh}:EditorProps){
       warn('')
     }catch(e){warn(e instanceof Error?e.message:z('请检查这一步的连接。','Check this connection.'))}
   }
-  const patch=(values:Record<string,number|string|number[]|string[]|boolean>)=>apply({set:[{id:p.id,...values}]})
+  const patch=(values:Record<string,number|string|number[]|string[]|boolean>)=>{
+    const clear=p.kind==='seq'&&values.start!==undefined?net.parts.filter(t=>t.kind==='conv'&&t.column&&args(t).includes(p.id)):[]
+    apply({set:[{id:p.id,...values},...clear.map(t=>({id:t.id,column:false}))]})
+  }
   const numeric=knobs(p,zh)
   const ports=args(p)
   const bit=p.kind==='bits'?bitIndex(p,net.at):-1
   const seq=p.kind==='seq'?p.values as number[]:[]
+  const signed=seq.length>0&&net.parts.every(v=>v.kind==='seq'||v.kind==='conv')
+  const first=seq.length?firstSample(p):0
+  const actual=(sample??indexAt(net))-first
+  const index=signed&&(actual<0||actual>=seq.length)?0:actual
   const sum=p.kind==='sum'?ports.map((_,i)=>weight(p,i)):[]
   const changeWire=(i:number,id:string)=>{
     if(multi.includes(p.kind))patch({inputs:ports.map((v,j)=>j===i?id:v)})
@@ -90,8 +97,9 @@ export function Editor({scene,net,active:p,edit,select,zh}:EditorProps){
           {gates.filter(k=>k!=='not').map(k=><option key={k} value={k}>{k.toUpperCase()}</option>)}
         </select>
       </label>}
-      {seq.length>net.at&&<NumberInput label={`${p.id}[${net.at}]`} v={seq[net.at]!}
-        commit={x=>patch({values:seq.map((v,j)=>j===net.at?x:v)})}/>}
+      {seq.length>index&&index>=0&&<NumberInput key={p.id+index} label={`${p.id}[${index+first}]`} v={seq[index]!}
+        commit={x=>patch({values:seq.map((v,j)=>j===index?x:v)})}/>}
+      {signed&&<NumberInput label={z('首项下标','First index')} v={first} integer commit={start=>patch({start})}/>}
       {numeric.map(([key,label,fallback,integer])=><NumberInput key={p.id+key} label={label}
         v={(p[key]??fallback) as number} integer={!!integer} commit={x=>patch({[key]:x})}/>)}
     </div>

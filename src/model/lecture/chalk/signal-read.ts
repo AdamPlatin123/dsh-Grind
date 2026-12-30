@@ -1,5 +1,6 @@
 import type { Chalk, Part, Study } from './types.js'
-import { args, bitIndex, digital, gates, num, sampling, sources, symbol } from './signal-network.js'
+import { args, bitIndex, digital, firstSample, gates, indexAt, num, sampling, sources, symbol } from './signal-network.js'
+import { columnAt } from './signal-samples.js'
 import { products, solve, weight, type Level, type Trace } from './signal-solve.js'
 
 export const fmt=(v:Level,digits=5)=>v===null?'X':String(+v.toPrecision(digits))
@@ -9,7 +10,10 @@ export function seconds(t:number):string{
   }
   return `${fmt(t)} s`
 }
-export const stamp=(net:Trace,n=net.at)=>net.dt===undefined?`n = ${n}`:`n = ${n} · ${seconds(n*net.dt)}`
+export const stamp=(net:Trace,frame=net.at)=>{
+  const n=indexAt(net,frame)
+  return 'n = '+n+(net.dt===undefined?'':' · '+seconds(n*net.dt))
+}
 export const focus=(t:Trace,s:Chalk)=>
   t.byId.get(s.focus?.[0]??'')??t.parts.findLast(p=>!sources.includes(p.kind))??t.parts.at(-1)!
 export const edgeSymbol=(p:Part)=> p.edge==='fall'?'↓':'↑'
@@ -44,7 +48,7 @@ export function connection(p:Part,zh:boolean) {
     case 'clock':return `T=${p.period} · ${z('高电平','high')} ${p.invert?num(p,'period')-num(p,'high'):p.high} · ${z('起点','start')} n=${p.delay??0}`
     case 'pulse':return `${p.invert?'↓':'↑'} n=${p.start} · ${z('宽','width')} ${p.width}`
     case 'bits':return `${String(p.bits).slice(0,32)}${String(p.bits).length>32?'…':''} · ${p.hold??1} ${z('格/位','ticks/bit')}`
-    case 'seq':return `[${shortArray((p.values as number[]).map(v=>fmt(v,8)))}]`
+    case 'seq':return `[${shortArray((p.values as number[]).map(v=>fmt(v,8)))}] @ n=${firstSample(p)}`
     case 'sum':return args(p).map((s,i)=>{
       const w=weight(p,i)
       return `${w<0?'−':i?'+':''}${Math.abs(w)===1?'':fmt(Math.abs(w))+'×'}${s}`
@@ -88,8 +92,12 @@ export function caption(t:Trace,p:Part,zh:boolean):string{
   }
   if(p.kind==='conv'){
     const terms=products(t,p,n)
-    return z(`n = ${n} 时只加重叠的 ${terms.length} 项。第 k 项配的是第 ${n} − k 项。`,
-      `At n = ${n}, add the ${terms.length} overlapping products. Pair k with ${n} − k.`)
+    const i=indexAt(t),k=columnAt(p,i)
+    if(k!==undefined){
+      const [x,h]=args(p),pair=x+'['+k+'] × '+h+'['+(i-k)+']'
+      return z('这列是 '+pair+'，两个下标相加得到 '+i+'。','Pair '+pair+'. The indices sum to '+i+'.')
+    }
+    return z('两列下标之和是 '+i+' 才配成一对。这一格有 '+terms.length+' 对重叠。','Indices in each pair add up to '+i+'. There are '+terms.length+' overlapping pairs.')
   }
   if(p.kind==='filter')return z('输入和输出在 n < 0 时取 0。每往右一格，参与运算的样点也移动一格。','Past inputs and outputs are zero before n = 0. Each tick brings a new sample.')
   if(p.kind==='clock'){
@@ -108,6 +116,10 @@ export function study(scene:Chalk,zh:boolean):Study{
     const held=sampled(t,s)
     return `${s.id} · ${connection(s,zh)} → ${fmt(t.atWire(s.id),9)}${held.length?' · '+(zh?'已取样 ':'sampled ')+shortArray(held.map(v=>fmt(v)),32):''}`
   })]
+  if(p.kind==='conv'){
+    const n=indexAt(t),[x,h]=args(p),terms=products(t,p,t.at)
+    facts.push(p.id+'['+n+'] = '+fmt(value,12),shortArray(terms.map(a=>x+'['+a.k+'] × '+h+'['+(n-a.k)+'] = '+fmt(a.term,12)),8))
+  }
   const binary=digital(p)||p.kind==='sample'&&digital(t.byId.get(p.input as string)!)
   const label=`${stamp(t)} · ${p.id}`
   const prediction=scene.guess&&value!==null&&!sources.includes(p.kind)?

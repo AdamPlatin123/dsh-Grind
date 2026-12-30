@@ -1,12 +1,12 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { Part } from '../../../model/lecture/chalk/types.js'
-import { digital, sampling, sources } from '../../../model/lecture/chalk/signal-network.js'
+import { digital, indexAt, sampling, sources } from '../../../model/lecture/chalk/signal-network.js'
 import { fmt, tag } from '../../../model/lecture/chalk/signal-read.js'
 import type { Level, Trace } from '../../../model/lecture/chalk/signal-solve.js'
 import { alias, blue, dim, green, hot, hue, ink, line, paper } from './signal-diagram.js'
 
 interface Chart {
-  net:Trace; w:number; active:string; target:string; zh:boolean; hidden:boolean
+  net:Trace; w:number; active:string; target:string; zh:boolean; hidden:boolean; lone?:boolean
   select:(id:string)=>void
   seek?:((n:number)=>void)|undefined
   guess?:number|undefined
@@ -15,7 +15,7 @@ interface Chart {
 const binary=(t:Trace,p:Part):boolean=>digital(p)||p.kind==='sample'&&digital(t.byId.get(p.input as string)!)
 const held=(p:Part)=>digital(p)||['delay','step','sample','bipolar'].includes(p.kind)
 const stems=(p:Part)=>['seq','conv','filter'].includes(p.kind)
-export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict}:Chart) {
+export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict,lone}:Chart) {
   const mobile=w<460
   const left=mobile?49:69,right=w-(mobile?52:78)
   const top=15,bottom=24,row=mobile?53:57
@@ -25,7 +25,8 @@ export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict
   const cx=tx(t.at)
   const index=(x:number)=>Math.min(t.end,Math.max(0,Math.floor((x-left)/gap)))
   const canMove=!!seek&&!hidden
-  const markers=Math.max(1,Math.floor((right-left)/56))
+  const labelSize=Math.max(56,9*Math.max(String(t.origin).length,String(indexAt(t,t.end)).length))
+  const markers=Math.max(1,Math.floor((right-left)/labelSize))
   const every=Math.max(1,Math.ceil(t.end/markers))
   const ticks=Array.from({length:t.end+1},(_,i)=>i).filter(i=>i%every===0&&i<=t.end-every*.65||i===t.end)
   const has=(p:Part)=>!hidden||sources.includes(p.kind)
@@ -78,11 +79,11 @@ export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict
     <svg width={w} height={height} style={{display:'block',fontFamily:'inherit',touchAction:canMove?'pan-y':'auto',
       cursor:canMove?'ew-resize':undefined,userSelect:'none'}}
       {...(canMove?{role:'slider',tabIndex:0,'aria-label':zh?'沿波形移动时间':'Scrub signals',
-        'aria-valuemin':0,'aria-valuemax':t.end,'aria-valuenow':t.at}:{role:'group','aria-label':zh?'同步波形':'Aligned waveforms'})}
+        'aria-valuemin':t.origin,'aria-valuemax':indexAt(t,t.end),'aria-valuenow':indexAt(t)}:{role:'group','aria-label':zh?'同步波形':'Aligned waveforms'})}
       onPointerDown={e=>gesture(e,true)} onPointerMove={e=>gesture(e,false)} onKeyDown={keyboard}>
       {ticks.map(n=><g key={n}>
         <path d={`M${tx(n)} ${top}V${height-bottom}`} stroke={line} strokeWidth="1" strokeDasharray="2 4"/>
-        <text x={tx(n)} y={height-7} fill={dim} textAnchor="middle" fontSize="12">{n}</text>
+        <text x={tx(n)} y={height-7} fill={dim} textAnchor="middle" fontSize="12">{indexAt(t,n)}</text>
       </g>)}
       <text x={left-10} y={height-7} fill={dim} textAnchor="end" fontSize="12" fontStyle="italic">n</text>
       <path d={`M${cx} 11V${height-bottom}`} stroke={hot} strokeWidth="1.5" opacity=".72"/>
@@ -122,7 +123,7 @@ export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict
         const claim=guess!==undefined&&p.id===target&&binaryRow
         const choose=canGuess(p)
         return <g key={p.id} data-chalk-id={p.id}
-          aria-label={`${p.id}${bitTag?' · '+bitTag:''} · n = ${t.at} · ${text}`}>
+          aria-label={`${p.id}${bitTag?' · '+bitTag:''} · n = ${indexAt(t)} · ${text}`}>
           {selected&&<rect x="1" y={y-row*.47} width={w-2} height={row*.94} rx="7" fill={blue} opacity=".049"/>}
           <path d={`M${left} ${scale(0)}H${right}`} stroke={line} strokeWidth="1"/>
           <text x="5" y={y+(bitTag?-2:5)} fontSize={mobile?'12':'13'} fontWeight="600" fill={color}
@@ -148,12 +149,12 @@ export function Waves({net:t,w,active,target,zh,hidden,select,seek,guess,predict
           </g>}
           {claim&&<rect x={cx-7} y={scale(guess)-7} width="14" height="14" fill="none" stroke={hot}
             strokeDasharray="3 2" strokeWidth="2" transform={`rotate(45 ${cx} ${scale(guess)})`}/>}
-          <text x={w-4} y={y+5} textAnchor="end" fontWeight="600" fill={selected?blue:ink} fontSize={mobile?12:14}
-            {...(text.length>7&&mobile?{textLength:45,lengthAdjust:'spacingAndGlyphs'}:{})}>{text}</text>
+          {!lone&&<text x={w-4} y={y+5} textAnchor="end" fontWeight="600" fill={selected?blue:ink} fontSize={mobile?12:14}
+            {...(text.length>7&&mobile?{textLength:45,lengthAdjust:'spacingAndGlyphs'}:{})}>{text}</text>}
         </g>
       })}
     </svg>
-    {(analog.length>0||eventRows.size>0||guess!==undefined)&&<div style={{display:'flex',flexWrap:'wrap',gap:'3px 15px',
+    {!lone&&(analog.length>0||eventRows.size>0||guess!==undefined)&&<div style={{display:'flex',flexWrap:'wrap',gap:'3px 15px',
       alignItems:'center',fontSize:12,color:dim,margin:'3px 4px 6px'}}>
       {analog.length>0&&<span>{magnification.size?(zh?'纵轴基准':'Base range'):(zh?'模拟量同刻度':'Shared analog scale')} · {fmt(total[0])} … {fmt(total[1])}</span>}
       {magnification.size>0&&<span>{zh?'× 为纵向放大倍数，读数不变':'× magnifies height only'}</span>}

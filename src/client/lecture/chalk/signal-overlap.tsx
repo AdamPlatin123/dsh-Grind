@@ -1,0 +1,135 @@
+import { useEffect, useRef } from 'react'
+import type { KeyboardEvent } from 'react'
+import type { Part } from '../../../model/lecture/chalk/types.js'
+import { args, firstSample, indexAt, sampleCount } from '../../../model/lecture/chalk/signal-network.js'
+import { fmt } from '../../../model/lecture/chalk/signal-read.js'
+import { columnAt } from '../../../model/lecture/chalk/signal-samples.js'
+import { products, type Trace } from '../../../model/lecture/chalk/signal-solve.js'
+import { alias, blue, dim, hot, ink, line, paper } from './signal-diagram.js'
+import { Waves } from './signal-waves.js'
+
+type Select=(id:string,index?:number)=>void
+type Props={
+  t:Trace; p:Part; width:number; zh:boolean; hidden:boolean
+  select:Select; seek?:((frame:number)=>void)|undefined
+  selected?:{id:string;index:number}|undefined
+}
+const values=(p:Part)=>p.values as number[]
+const label=(value:number)=>fmt(value,10).replace(/^-/, '−')
+const mark=(s:string,index:number)=>s+'['+index+']'
+
+/** Never derive an axis or a label from the answer in prediction mode. */
+function Given({p,zh,select,shade}:{p:Part;zh:boolean;select:Select;shade:string}){
+  return <div data-chalk-id={p.id} style={{padding:'6px 3px 10px',minWidth:0}}>
+    <div style={{color:shade,fontWeight:600,marginBottom:5,overflowWrap:'anywhere'}}>
+      {p.id}[n] <span style={{color:dim,fontWeight:400}}> · {zh?'首项下标':'First index'} {firstSample(p)}</span>
+    </div>
+    <div style={{display:'flex',overflowX:'auto',borderBottom:'1px solid '+line,paddingBottom:3}}>
+      {values(p).map((value,i)=><button type="button" style={{font:'inherit',background:'transparent',border:0,cursor:'pointer',
+        padding:'3px 11px',flex:'1 0 auto',color:shade}} onClick={()=>select(p.id,firstSample(p)+i)}
+        aria-label={mark(p.id,firstSample(p)+i)+' = '+value} key={i}>
+        <span style={{display:'block',fontSize:12,color:dim}}>n = {firstSample(p)+i}</span>
+        <b style={{fontSize:15}}>{label(value)}</b>
+      </button>)}
+    </div>
+  </div>
+}
+
+/** Fixed k coordinates. The second row really moves one column per output tick.
+ * A long pair scrolls as a single sheet; the two rows can never drift apart. */
+export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
+  const z=(cn:string,en:string)=>zh?cn:en
+  const ids=args(p),x=t.byId.get(ids[0]!)!,h=t.byId.get(ids[1]!)!
+  const n=indexAt(t),x0=firstSample(x),h0=firstSample(h)
+  const vx=values(x),vh=values(h)
+  const box=useRef<HTMLDivElement>(null)
+  const pairs=hidden?[]:products(t,p,t.at)
+  const spot=hidden?undefined:columnAt(p,n)
+  const byK=new Map(pairs.map(a=>[a.k,a]))
+  const count=sampleCount(x)+2*(sampleCount(h)-1)
+  const first=x0-vh.length+1
+  const letter=(s:Part)=>alias(s,t,5)
+  const maxLabel=(s:Part)=>Math.max(...[firstSample(s),firstSample(s)+sampleCount(s)-1].map(i=>mark(letter(s),i).length))
+  const digits=Math.max(maxLabel(x),maxLabel(h),...vx.concat(vh,pairs.map(a=>a.term)).map(v=>label(v).length))
+  const cell=Math.min(110,Math.max(39,Math.ceil(digits*6.8+8),(w-6)/count))
+  const span=Math.ceil(cell*count+4)
+  const pos=(k:number)=>2+(k-first+.5)*cell
+  const center=pos(spot??(pairs.length?(pairs[0]!.k+pairs.at(-1)!.k)/2:x0))
+  const extent=Math.max(0,...vx.concat(vh).map(Math.abs))||1
+  const over=span>w+1
+  useEffect(()=>{
+    if(!box.current||!over)return
+    box.current.scrollLeft=Math.max(0,Math.round(center-w/2))
+  },[center,hidden,over,w])
+  if(hidden)return <div style={{display:'grid',gap:3,minWidth:0,paddingTop:2}}>
+    <div style={{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}}>
+      <strong style={{fontSize:16,color:blue}} data-chalk-id={p.id}>{mark(p.id,n)} = ?</strong>
+      <span style={{color:dim}}>{z('两列范围外都取 0','Zero outside both sequences')}</span>
+    </div>
+    <Given p={x} zh={zh} select={select} shade={ink}/>
+    <Given p={h} zh={zh} select={select} shade={blue}/>
+  </div>
+  const sized=(s:string)=>s.length*8>cell-6?{textLength:cell-6,lengthAdjust:'spacingAndGlyphs' as const}:{}
+  const stem=(s:Part,i:number,base:number,k:number)=>{
+    const index=i+firstSample(s),v=values(s)[i]!,u=pos(k),b=base-15*v/extent
+    const upper=s===x&&base<100
+    const shade=byK.has(k)&&(spot===undefined||spot===k)?upper?ink:blue:dim
+    const name=mark(letter(s),index),amount=label(v)
+    const chosen=selected?.id===s.id&&selected.index===index
+    const choose=()=>select(s.id,index)
+    const keydown=(e:KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}}
+    return <g key={i} transform={'translate('+u+' 0)'} data-chalk-id={s.id} data-sample={index} data-k={k}
+      tabIndex={seek?0:undefined} role="button" onKeyDown={keydown} onClick={choose}
+      aria-label={mark(s.id,index)+' = '+fmt(v,12)} style={{cursor:'pointer'}}>
+      <rect x={-cell*.48} y={base-39} width={cell*.96} height={78} rx={5} fill="transparent"
+        stroke={chosen?blue:'none'} strokeDasharray="3 2"/>
+      <text y={base-25} textAnchor="middle" fontSize="12" fill={shade} {...sized(name)}>{name}</text>
+      <path d={'M0 '+base+'V'+b} stroke={shade} strokeWidth="2.5" strokeLinecap="round"/>
+      {upper?<circle cy={b} r={3.45} fill={shade}/>:<rect x={-3.2} y={b-3.2} width={6.4} height={6.4} fill={shade} rx={1}/>}
+      <text y={base+35} textAnchor="middle" fontSize="14" fontWeight={byK.has(k)?600:400} fill={shade} {...sized(amount)}>{amount}</text>
+    </g>
+  }
+  const result=label(t.atWire(p.id)!)
+  const visibleWidth=Math.min(span,w)
+  return <div style={{minWidth:0,maxWidth:'100%',padding:'4px 0 1px',overflowWrap:'anywhere'}}>
+    <div style={{padding:'0 4px 7px',display:'flex',justifyContent:'space-between',gap:'3px 9px',flexWrap:'wrap',alignItems:'baseline'}}>
+      <b style={{fontSize:15,color:ink}}>{letter(x)}[k] <span style={{color:dim}}>×</span> <span style={{color:blue}}>{letter(h)}[{n}−k]</span></b>
+      <span style={{color:dim}}>{spot===undefined?z('下标之和','Indices add to'):spot+(n-spot<0?' − '+(spot-n):' + '+(n-spot))+' ='} <b style={{color:blue}}>{n}</b></span>
+    </div>
+    <div style={{display:'flex',gap:7,padding:'0 4px 6px',alignItems:'baseline',color:dim,whiteSpace:'nowrap',overflowX:'auto'}}>
+      <span>{z('翻转前','Original')} · {h.id}[{h0}…{h0+vh.length-1}]</span><span style={{color:blue}}>{vh.map(label).join('\u2003')}</span>
+    </div>
+    <div ref={box} style={{maxWidth:'100%',overflowX:'auto',margin:'0 auto',width:visibleWidth}}>
+      <svg width={span} height="216" data-overlap={n} role="group"
+        aria-label={z('按下标翻转、平移和配对','Reverse, shift and pair by index')} style={{display:'block',maxWidth:'none',fontFamily:'inherit',userSelect:'none'}}>
+        {pairs.map(({k})=><g key={k} data-pair={k+','+(n-k)} data-current-pair={spot===k?true:undefined}>
+          <rect x={pos(k)-cell*.47} y="1" rx="7" width={cell*.94} height="212" fill={blue}
+            fillOpacity={spot===k?0.095:spot===undefined?0.06:0.018} stroke={spot===k?blue:'none'} strokeWidth="1.3"/>
+          <text x={pos(k)} y="93" textAnchor="middle" fill={dim} fontSize="14">×</text>
+        </g>)}
+        {[41,135].map(j=><path key={j} d={'M3 '+j+'H'+(span-3)} stroke={line} strokeWidth={1}/>)}
+        {vx.map((_,i)=>stem(x,i,41,x0+i))}
+        {vh.map((_,i)=>stem(h,i,135,n-h0-i))}
+        {pairs.map(({k,term},i)=>{
+          const amount=i&&term<0?'('+label(term)+')':label(term)
+          return <g key={k} data-chalk-id={p.id} aria-label={mark(x.id,k)+' × '+mark(h.id,n-k)+' = '+fmt(term,12)}>
+            <path d={'M'+(pos(k)-cell*.36)+' 180h'+cell*.72} stroke={blue} opacity=".4"/>
+            <text x={pos(k)} y="204" fill={spot===undefined||spot===k?hot:dim} fontWeight="600" fontSize="15" textAnchor="middle" {...sized(amount)}>{amount}</text>
+            {i>0&&<text x={pos(k)-cell/2} y="204" textAnchor="middle" fill={dim} fontSize="12">+</text>}
+          </g>
+        })}
+      </svg>
+    </div>
+    <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:'3px 8px',flexWrap:'wrap',padding:'9px 4px 0'}}>
+      <span style={{color:dim,fontSize:12}}>
+        {z('同列相乘，底行相加','Multiply down, then sum across')}
+        {over&&z(' · 左右滑动',' · Scroll for more')}
+      </span>
+      <strong style={{fontSize:16,color:hot}} data-chalk-id={p.id}>{mark(p.id,n)} = {result}</strong>
+    </div>
+    <Waves net={{...t,parts:[p]}} lone active={p.id} target={p.id} w={w} zh={zh} hidden={false} select={select} seek={seek}/>
+    {seek&&<div style={{color:dim,padding:'1px 4px 6px',fontSize:12}}>
+      {z('拖动下方竖线换下标。点上方样值可改数。','Drag the output cursor. Select an input sample to edit its value.')}
+    </div>}
+  </div>
+}

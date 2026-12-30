@@ -1,10 +1,11 @@
 import type { Chalk, Change, Inquiry, Part, Proposal, Revise } from './types.js'
-import { args, gates, invalid, sampling } from './signal-network.js'
+import { args, firstSample, frameForSample, gates, indexAt, invalid, sampling } from './signal-network.js'
 import { normal, numeric, pair, rejectNumbers, scale, uniqueId, unitTime } from './signal-language.js'
 import { dutyPair, gate } from './signal-digital.js'
 import { spiMode, spiParts } from './signal-frame.js'
 import { arrays } from './signal-control.js'
 import { solve } from './signal-solve.js'
+import { columnAt, describeColumn, explainSample, pairCue, queryIndex, requestedIndex, sequenceTopic, spokenProduct } from './signal-samples.js'
 
 export function preview(s:Chalk,r:Revise):Chalk{
   const parts=s.parts.filter(p=>!r.drop?.includes(p.id)).map(p=>({...p,...r.set?.find(x=>x.id===p.id)}))
@@ -23,9 +24,18 @@ const openRe=/断开反馈|去掉反馈|取消反馈|改成开环|开环运行|o
 const feedRe=/正反馈|负反馈|闭环|positive feedback|negative feedback|close the loop/i
 const edgeRe=/上升沿|下降沿|falling edge|rising edge/i
 const actionRe=/改|换|调到|调成|断开|去掉|替|重新|翻|提前|滞后|变成|变为|延迟|延后|如果|假如|停在|回到|移动|取消|改接|接到|设为|instead|if |(?:switch|change|set|move|replace|flip|add|remove|make|use|connect|turn|increase|decrease|delay)\b/i
+const indexEdit=/([a-z]\w*)\s*\[\s*([+-]?\d+)\s*\]\s*(?:改成|设为|改为|换成|调为|变成|变为|to)\s*/i
+const originEdit=/([a-z]\w*)\s*(?:\[n\])?\s*的?\s*(?:起点|起始下标|起始位置|起始索引|起始点|start)\s*(?:改成|改为|换成|变成|变为|设为|=|to)\s*(?:n\s*=\s*)?([+-]?\d+)(?![\d.])/i
+const shiftOne=/(?:下一个|上一个)(?:样点|输出|时刻|下标|位置|n)|(?:再)?(?:往|向)(?:后|前|左|右)(?:平移|移|走|挪)(?:一|1)(?:格|位|步|拍)|(?:previous|next) (?:sample|index)/i
+function sampleQuestion(s:string){
+  return pairCue(s)||indexEdit.test(s)||originEdit.test(s)||shiftOne.test(s)||queryIndex.test(s)&&
+    !sequenceTopic.test(s)&&!/(?:[xh]\s*(?:\[\s*n\s*\])?\s*(?:=|为|是)|从\s*n\s*=|起点|序列外|其余)/i.test(s)
+}
 export function likelyEdit(q:Inquiry):boolean {
   if(q.previous?.domain!=='signal')return false
   const s=normal(q.text)
+  if(/不(?:要|用)画|无需(?:画|图)|只要文字|文字就好|no diagrams?|without (?:a )?(?:plot|diagram)/i.test(s))return false
+  if(q.previous.parts.some(p=>p.kind==='conv')&&sampleQuestion(s))return true
   const containsId=q.previous.parts.some(p=>new RegExp(`(?<!\\w)${p.id}(?!\\w)`,'i').test(s))
   const relevant=containsId||/(?:\bn\s*=|时间格|初值|时钟|CLK|占空比|Kp|τ|比例增益|时间常数|采样|duty|edge)/i.test(s)||
     !!gate(s)||!!q.previous.parts.find(p=>p.id==='PWM'&&s.includes('%')||p.id==='MOSI'&&/模式|mode/i.test(s))
@@ -56,10 +66,52 @@ function substitute(s:Chalk,edits:Change[]):{set:Change[],vars?:Chalk['vars']}{
   const set=edits.filter(p=>Object.keys(p).length>1)
   return changed?{set,vars}:{set}
 }
+/** The physical index n is not the frame number, including after a start change. */
+function changeSample(s:string,original:Chalk,scene:Chalk):Revise|undefined{
+  const outputs=scene.parts.filter(p=>p.kind==='conv')
+  if(!outputs.length||!sampleQuestion(s))return
+  const output=alone(outputs,s,'卷积')
+  if(pairCue(s))return spokenProduct(scene,output,s)
+  const edits:Change[]=[]
+  const track=(id:string)=>{
+    const p=scene.parts.find(t=>t.id.toLowerCase()===id.toLowerCase()&&t.kind==='seq'&&args(output).includes(t.id))
+    if(!p)invalid('请指出卷积的输入序列 / specify a convolution input')
+    return p
+  }
+  const item=s.match(new RegExp(indexEdit.source+'('+numeric+')','i'))
+  if(item){
+    const p=track(item[1]!),j=+item[2]!-firstSample(p),a=p.values as number[]
+    if(j<0||j>=a.length)invalid('该样值不在输入序列中 / sample outside the input range')
+    edits.push({id:p.id,values:a.map((v,i)=>i===j?+item[3]!:v)})
+    s=s.replace(item[0],'')
+  }
+  const begin=s.match(originEdit)
+  if(begin){
+    const p=track(begin[1]!)
+    edits.push({id:p.id,start:+begin[2]!})
+    s=s.replace(begin[0],'')
+  }
+  const shift=s.match(shiftOne)?.[0]
+  const requested=requestedIndex(shift?s.replace(shift,''):s)
+  if(shift&&requested!==undefined)invalid('请只给一个目标下标 / choose a single output index')
+  const r:Revise={type:'revise',target:original.id,focus:[output.id],compare:edits.length>0}
+  if(edits.length){
+    const result=substitute(original,edits)
+    if(result.set.length)r.set=result.set
+    if(result.vars)r.vars=result.vars
+  }else if(!shift&&requested===undefined)return
+  if(output.column)r.set=[...(r.set??[]),{id:output.id,column:false}]
+  const current=solve(scene),next=resolved(preview(original,r))
+  const n=requested??indexAt(current)+(shift?/上一个|前|左|previous/i.test(shift)?-1:1:0)
+  r.at=frameForSample(next,n)
+  return r
+}
 export function revise(q:Inquiry):Revise|undefined{
   if(!likelyEdit(q))return
   const previous=q.previous!,scene=resolved(previous)
   const parts=scene.parts,s=normal(q.text)
+  const follow=changeSample(s,previous,scene)
+  if(follow)return follow
   const find=(id:string)=>parts.find(p=>p.id.toLowerCase()===id.toLowerCase())
   const where=(kind:string)=>parts.filter(p=>p.kind===kind)
   const r:Revise={type:'revise',target:previous.id,compare:true}
@@ -150,6 +202,7 @@ export function revise(q:Inquiry):Revise|undefined{
         if(part?.kind!=='seq')invalid('请标明要改的序列 / unknown series')
         change(part.id,{values:row.v})
       }
+      for(const output of where('conv'))if(output.column)change(output.id,{column:false})
       unused=input.unused
     }
   }
@@ -243,6 +296,10 @@ export function revised(q:Inquiry):Proposal|undefined{
   const t=solve(resolved(preview(q.previous!,r)))
   const z=pair(q.zh)
   const p=t.byId.get(r.focus?.[0]??'')??t.parts.at(-1)!
+  if(p.kind==='conv'){
+    const k=columnAt(p,indexAt(t))
+    return {steps:[{say:k!==undefined?describeColumn(t,p,k,q.zh):explainSample(t,p,q.zh),do:r}]}
+  }
   return {steps:[{say:r.compare?
     z(`保留前一张图作对照。先在 n = ${t.at} 看 ${p.id}，再沿连线找是哪一步变了。`,
       `Keep the original for comparison. Read ${p.id} at n = ${t.at}, then trace what changed.`):

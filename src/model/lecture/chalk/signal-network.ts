@@ -1,10 +1,11 @@
 import type { Chalk, Part } from './types.js'
 
-/** One time base for every wire. Source arrays are causal, starting at tick 0. */
+/** Playback frames are zero-based. Finite convolution can start at a signed sample index. */
 export interface Network {
   parts:Part[]
   at:number
   end:number
+  origin:number
   dt?:number|undefined
   byId:Map<string,Part>
 }
@@ -23,10 +24,10 @@ export const symbol=(p:Part)=>({
 export function invalid(detail:string):never {throw new Error(detail)}
 const fields:Record<string,string>={
   time:'steps dt', bits:'bits hold delay initial tags',clock:'period high delay invert',pulse:'start width invert',
-  step:'value start initial',seq:'values',sin:'freq cycles amp phase offset',cos:'freq cycles amp phase offset',
+  step:'value start initial',seq:'values start',sin:'freq cycles amp phase offset',cos:'freq cycles amp phase offset',
   and:'inputs',or:'inputs',xor:'inputs',nand:'inputs',nor:'inputs',xnor:'inputs',not:'input',
   dff:'input clock edge initial',sample:'input clock edge initial',sum:'inputs weights',gain:'input gain bias',
-  mul:'inputs',conv:'inputs',compare:'inputs',delay:'input lag initial',threshold:'input level',
+  mul:'inputs',conv:'inputs column',compare:'inputs',delay:'input lag initial',threshold:'input level',
   filter:'input b a',lag:'input tau gain initial continuous',integral:'input initial',bipolar:'input',clip:'input min max',
 }
 export function num(p:Part,k:string,otherwise?:number) {
@@ -71,7 +72,7 @@ function validate(p:Part,byId:Map<string,Part>,dt?:number):number {
       bit(p,'initial')
       return p.bits.length*int(p,'hold',1,512,1)+int(p,'delay',0,512,0)
     }
-    case 'seq':return vector(p,'values',512).length
+    case 'seq':int(p,'start',-1e6,1e6,0);return vector(p,'values',512).length
     case 'clock':{
       const n=int(p,'period',2,512)
       int(p,'high',1,n-1)
@@ -106,6 +107,12 @@ function validate(p:Part,byId:Map<string,Part>,dt?:number):number {
     case 'conv':{
       const ins=args(p).map(i=>byId.get(i)!)
       if(ins.some(s=>s.kind!=='seq'))invalid(`${id} 线性卷积需要两列有限 seq / two finite sequences required`)
+      if(p.column!==undefined&&p.column!==false){
+        const pair=vector(p,'column',2)
+        if(pair.length!==2||pair.some((v,i)=>!Number.isSafeInteger(v)||v<firstSample(ins[i]!)||
+          v>=firstSample(ins[i]!)+vector(ins[i]!,'values',512).length))
+          invalid('column 需要两列各自范围内的整数下标 / choose an index in each input')
+      }
       return ins.reduce((n,s)=>n+vector(s,'values',512).length,-1)
     }
     case 'threshold':num(p,'level');break
@@ -120,6 +127,15 @@ function validate(p:Part,byId:Map<string,Part>,dt?:number):number {
   }
   return 1
 }
+/** Each entry keeps its absolute index. Reversing one array does not change its origin. */
+export const firstSample=(p:Part)=>num(p,'start',0)
+export const sampleCount=(p:Part)=>(p.values as number[]).length
+export function rangeForOutput(p:Part,byId:Map<string,Part>){
+  const inputs=p.kind==='conv'?args(p).map(id=>byId.get(id)!):[p]
+  const first=inputs.reduce((v,q)=>v+firstSample(q),0)
+  return {first,last:first+inputs.reduce((v,q)=>v+sampleCount(q)-1,0)}
+}
+export const indexAt=(net:Network,frame=net.at)=>net.origin+frame
 export function compile(scene:Chalk):Network{
   const time=scene.parts.find(p=>p.kind==='time')
   const parts=scene.parts.filter(p=>p.kind!=='time')
@@ -131,13 +147,35 @@ export function compile(scene:Chalk):Network{
   const dt=time?.dt===undefined?undefined:num(time,'dt')
   if(dt!==undefined&&(dt<=0||dt<1e-15))invalid('time.dt 以秒为单位，最小 10⁻¹⁵ / positive seconds per tick')
   const lengths=parts.map(p=>validate(p,byId,dt))
-  const count=time?.steps!==undefined?int(time,'steps',1):Math.max(...lengths)
+  let count=time?.steps!==undefined?int(time,'steps',1):Math.max(...lengths)
+  let origin=0
+  if(parts.some(p=>p.kind==='seq'&&firstSample(p)!==0)){
+    // Stateful and digital tracks start at clock tick zero. A signed prehistory
+    // cannot be spliced into them without specifying those initial conditions.
+    if(parts.some(p=>p.kind!=='seq'&&p.kind!=='conv'))
+      invalid('非零下标仅适用于有限序列和线性卷积 / shifted series require a seq/conv board')
+    const outputs=parts.filter(p=>p.kind==='conv')
+    const windows=(outputs.length?outputs:parts).map(p=>rangeForOutput(p,byId))
+    origin=Math.min(...windows.map(v=>v.first))
+    const required=Math.max(...windows.map(v=>v.last))-origin+1
+    if(time?.steps===undefined)count=required
+    else if(count<required)invalid('时间窗太短，覆盖不了完整序列 / extend the window for the full sequence')
+    if(required>512)invalid('有限序列的完整区间超过 512 格 / complete sample window exceeds 512 ticks')
+  }
   if(count>512)invalid('请用 time.steps 指定 1–512 格观察区间 / choose a 1–512 tick window')
   if(count===1&&time?.steps===undefined&&parts.some(p=>['sin','cos','integral','lag'].includes(p.kind)))
     invalid('请给出观察时长 time.steps / specify the time window')
   const end=count-1,at=scene.at??end
   if(!Number.isInteger(at)||at<0||at>end)invalid(`at 超过观察范围 / outside 0–${end}`)
-  return {parts,at,end,dt,byId}
+  return {parts,at,end,dt,byId,origin}
+}
+/** Public bridge for narration. Pass the resolved chalk, never store signed n in at. */
+export function frameForSample(scene:Chalk,n:number):number{
+  const net=compile({...scene,at:0})
+  const frame=n-net.origin
+  if(!Number.isSafeInteger(n)||frame<0||frame>net.end)
+    invalid('所问下标不在播放范围 n = '+net.origin+' … '+(net.origin+net.end)+' / choose an integer in the playback window')
+  return frame
 }
 export function bitIndex(p:Part,n:number) {
   const len=(p.bits as string).length
@@ -149,7 +187,7 @@ export function source(p:Part,n:number,dt:number):number {
     const i=bitIndex(p,n)
     return i<0?num(p,'initial',0):Number((p.bits as string)[i])
   }
-  if(k==='seq')return (p.values as number[])[n]??0
+  if(k==='seq')return (p.values as number[])[n-firstSample(p)]??0
   if(k==='clock'||k==='pulse'){
     const t=n-num(p,k==='clock'?'delay':'start',0)
     const on=t>=0&&(k==='clock'?t%num(p,'period')<num(p,'high'):t<num(p,'width'))

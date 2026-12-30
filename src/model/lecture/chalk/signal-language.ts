@@ -12,6 +12,8 @@ export interface Build {
   at?:number|undefined
   then?:number|undefined
   guess?:boolean|undefined
+  /** An explicit learner conjecture, never a supplied input sample. */
+  proposed?:number|undefined
 }
 export function normal(text:string){
   return text.normalize('NFKC').replace(/[−–]/g,'-').replace(/[、，]/g,',').replace(/[。；]/g,';').trim()

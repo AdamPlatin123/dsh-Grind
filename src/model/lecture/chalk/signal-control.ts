@@ -1,5 +1,6 @@
 import type { Part } from './types.js'
 import { axis, numbers, numeric, pair, pickOnly, positive, rejectNumbers, scale, unitHz, unitTime, unitValues, type Build } from './signal-language.js'
+import { convolution } from './signal-samples.js'
 import { invalid } from './signal-network.js'
 
 export const convRe=/(?:离散|序列|线性)卷积|卷积和|(?:FIR|IIR)\b|(?:discrete|linear|sequence|signal)\s+convolution|差分方程|数字滤波/i
@@ -19,42 +20,28 @@ export function arrays(text:string){
 export function sequence(text:string,zh:boolean):Build{
   const z=pair(zh)
   if(/循环|圆周|周期|互相关|circular|correlation|指数加权|二阶节|归一化频率/i.test(text))
-    invalid('这里只演示从 n=0 起的线性卷积或因果数字滤波 / linear convolution or causal digital filter only')
+    invalid('这里只演示有限序列线性卷积或因果数字滤波 / linear convolution or causal digital filter only')
+  if(!/FIR|IIR|滤波|差分方程|filter/i.test(text))return convolution(text,zh)
   const {streams,unused}=arrays(text)
   rejectNumbers(unused.replace(/\bn\s*=\s*0\b/g,''))
   const example=!streams.length
-  const isFilter=/FIR|IIR|滤波|差分方程|filter/i.test(text)
-  if(isFilter){
-    const iir=/IIR/i.test(text)
-    const x=streams.find(s=>/^(?:x|u|input)$/i.test(s.id))?.v??(example?[1,2,0,1,-1,0,0,0]:undefined)
-    const b=streams.find(s=>/^(?:b|h|taps)$/i.test(s.id))?.v??(example?iir?[.5]:[.25,.5,.25]:undefined)
-    const a=streams.find(s=>/^a$/i.test(s.id))?.v??(example&&iir?[1,-.5]:undefined)
-    if(!x||!b||iir&&!a||!example&&streams.length!==(a?3:2))
-      invalid('请把输入、前馈、反馈分别标成 x、b、a 的序列 / label input x and coefficients b, a')
-    if(/\bFIR\b/i.test(text)&&a?.slice(1).some(v=>v!==0))invalid('这些系数含反馈，不能当作直接型 FIR / nonzero feedback coefficients')
-    const n=x.length+b.length-1
-    const line:Part={id:'y',kind:'filter',input:'x',b}
-    if(a)line.a=a
-    return {
-      title:z('因果数字滤波 Digital filter','Causal digital filter'),
-      parts:[axis(n),{id:'x',kind:'seq',values:x},line],target:'y',example,
-      intro:z('从 n = 0 开始。先前输入和输出全取 0，每走一格就代入新的样值。','Start at n = 0 with zero past inputs and outputs. Substitute the next sample at each tick.'),
-      guide:z(a?'分母系数让旧输出也参与这一步。图只画当前时窗。':'沿输入序列移动这一组系数，比较相邻两次的加权和。',
-        a?'Denominator coefficients feed back prior outputs. Only the displayed window is shown.':'Slide the coefficient list along the input. Compare two successive weighted sums.'),
-      at:Math.min(n-1,1),then:n-1,
-    }
-  }
-  if(streams.length!==2&&!example)invalid('卷积需要两列序列 / two sequences required')
-  const [x,h]=example?[{id:'x',v:[2,1,-1,2]},{id:'h',v:[1,2,-1]}]:streams
-  const n=x!.v.length+h!.v.length-1
+  const iir=/IIR/i.test(text)
+  const x=streams.find(s=>/^(?:x|u|input)$/i.test(s.id))?.v??(example?[1,2,0,1,-1,0,0,0]:undefined)
+  const b=streams.find(s=>/^(?:b|h|taps)$/i.test(s.id))?.v??(example?iir?[.5]:[.25,.5,.25]:undefined)
+  const a=streams.find(s=>/^a$/i.test(s.id))?.v??(example&&iir?[1,-.5]:undefined)
+  if(!x||!b||iir&&!a||!example&&streams.length!==(a?3:2))
+    invalid('请把输入、前馈、反馈分别标成 x、b、a 的序列 / label input x and coefficients b, a')
+  if(/\bFIR\b/i.test(text)&&a?.slice(1).some(v=>v!==0))invalid('这些系数含反馈，不能当作直接型 FIR / nonzero feedback coefficients')
+  const n=x.length+b.length-1
+  const line:Part={id:'y',kind:'filter',input:'x',b}
+  if(a)line.a=a
   return {
-    title:z('离散卷积 Convolution','Discrete convolution'),
-    parts:[{id:x!.id,kind:'seq',values:x!.v},{id:h!.id,kind:'seq',values:h!.v},{id:'y',kind:'conv',inputs:[x!.id,h!.id]}],
-    target:'y',example,
-    intro:z(`两列从 n = 0 开始，两端补 0。把 ${h!.id} 翻过来，只乘位置对上的项。`,
-      `Both start at n = 0 and are zero elsewhere. Reverse ${h!.id} and multiply aligned entries.`),
-    guide:z('再平移一格。重叠的配对变了，重新乘完相加。','Shift by one tick. The overlapping pairs change, so multiply and add again.'),
-    at:Math.min(n-1,1),then:Math.min(n-1,2),
+    title:z('因果数字滤波 Digital filter','Causal digital filter'),
+    parts:[axis(n),{id:'x',kind:'seq',values:x},line],target:'y',example,
+    intro:z('从 n = 0 开始。先前输入和输出全取 0，每走一格就代入新的样值。','Start at n = 0 with zero past inputs and outputs. Substitute the next sample at each tick.'),
+    guide:z(a?'分母系数让旧输出也参与这一步。图只画当前时窗。':'沿输入序列移动这一组系数，比较相邻两次的加权和。',
+      a?'Denominator coefficients feed back prior outputs. Only the displayed window is shown.':'Slide the coefficient list along the input. Compare two successive weighted sums.'),
+    at:Math.min(n-1,1),then:n-1,
   }
 }
 function transfer(s:string){

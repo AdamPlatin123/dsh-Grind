@@ -1,5 +1,5 @@
 import type { Chalk, Part } from './types.js'
-import { args, compile, gates, invalid, num, sampling, source, sources, type Network } from './signal-network.js'
+import { args, compile, firstSample, gates, indexAt, invalid, num, sampling, source, sources, type Network } from './signal-network.js'
 
 /** X is a real undecided logic state. It must never silently plot as zero. */
 export type Level=number|null
@@ -103,11 +103,14 @@ function filter(p:Part,n:number,now:()=>Level,prev:(id:string,k:number)=>Level):
   return y/a[0]!
 }
 export interface Product { k:number; left:number; right:number; term:number }
-export function products(net:Network,p:Part,n:number):Product[]{
-  const [x,h]=args(p).map(i=>net.byId.get(i)!.values as number[])
+/** Frame is zero-based, k and n−k are the actual signed sequence indices. */
+export function products(net:Network,p:Part,frame:number):Product[]{
+  const ids=args(p),a=net.byId.get(ids[0]!)!,b=net.byId.get(ids[1]!)!
+  const x=a.values as number[],h=b.values as number[]
+  const x0=firstSample(a),h0=firstSample(b),n=indexAt(net,frame)
   const v:Product[]=[]
-  for(let k=Math.max(0,n-h!.length+1);k<=n&&k<x!.length;k++){
-    const left=x![k]!,right=h![n-k]!
+  for(let k=Math.max(x0,n-h0-h.length+1);k<=n-h0&&k<x0+x.length;k++){
+    const left=x[k-x0]!,right=h[n-k-h0]!
     v.push({k,left,right,term:left*right})
   }
   return v
@@ -132,7 +135,7 @@ export function solve(scene:Chalk):Trace{
     memo.clear()
     function evaluate(p:Part):Level {
       const x=p.input as string
-      if(sources.includes(p.kind))return source(p,n,dt??1)
+      if(sources.includes(p.kind))return source(p,indexAt(net,n),dt??1)
       if(sampling(p))return held.get(p.id)!
       switch(p.kind) {
         case 'delay':return n<num(p,'lag')?num(p,'initial',0):prev(x,n-num(p,'lag'))
