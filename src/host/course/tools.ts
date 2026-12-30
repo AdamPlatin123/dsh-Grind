@@ -123,7 +123,7 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
     }),
     tool('course_work', 'Homework', WORK_DESCRIPTION, WorkArgsSchema, async (sessionId, { lesson, ...found }) => {
       await store.changeWork(sessionId, lesson, (work) => reviewed(work, found))
-      return { lesson, verdict: found.verdict }
+      return { lesson, title: store.need(sessionId).lessons.find(({ id }) => id === lesson)?.title, verdict: found.verdict }
     }),
   ]
 }

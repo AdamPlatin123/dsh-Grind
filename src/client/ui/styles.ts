@@ -4,6 +4,8 @@
  * - 中性色、蓝色和阴影都取宿主的主题变量，跟着深浅色变；宿主没给时用同样的数值兜底。
  * - 宿主之外只加四支「马克笔」（珊瑚、琥珀、青、绿），用在板书、封面和知识点状态上，不用在普通按钮上。
  */
+import { WRITE_STYLES } from '../write/styles.js'
+
 const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
 
@@ -253,7 +255,7 @@ body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --d
   .dt2-dc-row { gap: 5px 6px; }
   .dt2-dc .dt2-dc-btn { padding: 6px 8px; min-height: 38px; }
 }
-`
+` + WRITE_STYLES
 
 /** 放进宿主自己界面里的小按钮。每段回答下面都有一个，所以单独一小份，只用宿主的变量，和旁边的图标一个样子。 */
 export const LEARN_STYLES = `

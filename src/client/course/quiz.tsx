@@ -16,6 +16,7 @@ import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, skipQuiz, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
+import { awaitsWork, WorkCard } from './work.js'
 
 /** 全部未答对时，可以挑一个有依据的起点。先选有具体作答的题。 */
 function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: CourseView; quiz: QuizView; onChat: (() => void) | undefined }): ReactNode {
@@ -73,12 +74,13 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
           {lesson.kind === 'lesson' && !lesson.taught
             ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="hear-rest" onClick={() => showTab('board')}>{copy.hearRest}</button>
             : next && next.id !== lesson.id
-            ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
-            : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={showRoute}>{copy.toRoute}</button>}
+            ? <button type="button" className={awaitsWork(lesson) ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
+            : <button type="button" className={awaitsWork(lesson) ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} onClick={showRoute}>{copy.toRoute}</button>}
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={() => { void requestQuiz(lesson.id) }}>{copy.retake}</button>
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
+      {lesson.work && <WorkCard work={lesson.work} />}
       <ul>
         {items.map((item, index) => {
           const right = item.chosen === item.right

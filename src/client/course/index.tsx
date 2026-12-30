@@ -27,6 +27,8 @@ import { useCourseText } from './text.js'
 import { useLocale } from '../text.js'
 import type { StageProps } from '../lecture/views/stage.js'
 import { Ways } from './ways.js'
+import { WorkPage, WorkSwitch } from './work.js'
+import { WORK_STYLES } from './work-styles.js'
 
 export interface CourseBoardProps {
   readonly sessionId: string
@@ -96,7 +98,8 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   const done = lesson.quiz?.done === true
   const walk = useWalk(view, lesson)
   if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
-  if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
+  if (tab === 'work' && lesson.work) return <WorkPage key={`${lesson.id}:${lesson.work.createdAt}`} view={view} lesson={lesson} work={lesson.work} onChat={onChat} />
+  if (tab === 'quiz' || tab === 'work' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
   if (telling !== null) return <Past lesson={lesson} no={telling} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
@@ -110,7 +113,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
           busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
         }}
         look={part} ask={question} askPoint={point} shareKey={lessonKey(sessionId, lesson.id)}
-        tune={{ body: <Ways course={view.course} /> }} learn={waysOf(view.course).learn} points={lesson.points} puzzle={lesson.ask} {...walk}
+        tune={{ body: <><Ways course={view.course} /><WorkSwitch course={view.course} /></> }} learn={waysOf(view.course).learn} points={lesson.points} puzzle={lesson.ask} {...walk}
       />
     </div>
   )
@@ -144,7 +147,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
   }
   return (
     <div className="dt2-course" data-dt2-root="course" data-dt2-session={sessionId}>
-      <style>{BOARD_STYLES + COURSE_STYLES + GAUGE_STYLES}</style>
+      <style>{BOARD_STYLES + COURSE_STYLES + GAUGE_STYLES + WORK_STYLES}</style>
       {page()}
     </div>
   )
