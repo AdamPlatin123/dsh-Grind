@@ -26,16 +26,30 @@ function contribution(board:Chalk,probe:Part,step:Step):Part|undefined{
  * Check both the caption and the spoken claims. In particular, the source
  * on the left need not be positive, nor point to the right at this probe. */
 function directions(old:Chalk,probe:Part,step:Step,zh:boolean):Step|string|undefined {
-  if(step.do?.type!=='write'||!pureElectric(old,probe)||probe.stage===2)return
+  if(step.do?.type!=='write'&&step.do?.type!=='table'||!pureElectric(old,probe)||probe.stage===2)return
   const terms=old.parts.filter(p=>p.kind==='charge').sort((a,b)=>Number(a.x)-Number(b.x))
   if(terms.length!==2||terms.some(p=>p.y!==probe.y||p.x===probe.x)||terms[0]!.x===terms[1]!.x)return
-  const line=plain(step.say+'\n'+step.do.text)
+  const table=step.do.type==='table'?step.do:undefined
+  const line=plain(step.say+'\n'+(step.do.type==='write'?step.do.text:step.do.label??''))
   if(!/电场|电荷|场强|两股场|测点|探子|试探|field|probe/i.test(line)||
      /假如|如果|先猜|移动|换成|改成|若把|[\d.]\s*N\s*\/\s*C|what if|move the/i.test(line))return
   const f=probeAt(old,probe).fields
   const sides=new Set<number>()
   const bad=zh?'请对照原图，核对测点处每个源电荷产生的场的方向。':'Check the direction of each field at this probe.'
-  for(const match of line.matchAll(/(左|右)(?:边|侧|方)(?:的)?[^。，；、,\n?？]{0,20}?(?:往|向|朝|指向)(左|右)|\b(left|right)(?:-hand)?\s+(?:charge|source)[^,.;?\n]{0,42}?(?:to(?: the)? |point(?:s|ing)? )(left|right)/gi)){
+  if(table){
+    const rows=table.rows.slice(1)
+    if(rows.length!==terms.length)return
+    for(const row of rows){
+      const label=plain(row[0]??'').split(/[\s,:：(]/)[0]
+      const i=terms.findIndex(p=>p.id===label)
+      const claim=/(?:指向|朝|向)(左|右)/.exec(row.at(-1)??'')
+      const field=f.find(v=>v.id===terms[i]?.id)
+      if(!claim||!field||!field.x||field.y!==0)return
+      if((field.x>0)!==(claim[1]==='右'))return bad
+      sides.add(i)
+    }
+  }
+  for(const match of line.matchAll(/(?<!它|在|于|站|的)(左|右)(?:边|侧|方)(?:的)?[^。，；、,\n?？]{0,20}?(?:往|向|朝|指向)(左|右)|\b(left|right)(?:-hand)?\s+(?:charge|source)[^,.;?\n]{0,42}?(?:to(?: the)? |point(?:s|ing)? )(left|right)/gi)){
     const i=/左|left/i.test(match[1]??match[3]!)?0:1
     const field=f.find(v=>v.id===terms[i]!.id)
     if(!field||!field.x||field.y!==0)return
@@ -82,10 +96,10 @@ export function electricPanel(q:Inquiry,steps:readonly Step[],index:number):Step
   }
   const old=q.previous
   if(!old||old.domain!=='motion'||old.guess||old.vars?.length||index===0||
-    !(a.type==='derive'||a.type==='write'||a.type==='grow'&&a.target===old.id))return
+    !(a.type==='derive'||a.type==='write'||a.type==='table'||a.type==='grow'&&a.target===old.id))return
   const p=old.parts.find(c=>c.kind==='probe')
   if(!p||p.stage===undefined)return
-  if(a.type==='write')return directions(old,p,step,q.zh)
+  if(a.type==='write'||a.type==='table')return directions(old,p,step,q.zh)
   const source=contribution(old,p,step)
   const danger=q.zh?'请按原题电荷和位置，一次标清一支分场的大小与方向。':'Check the source, observation point and the direction of this contribution.'
   if(!source)return a.type==='grow'?danger:undefined

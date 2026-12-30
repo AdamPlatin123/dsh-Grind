@@ -9,7 +9,8 @@ export function demonstrate(input:Chalk,g:Network,text:string,zh:boolean):Propos
   const both=/(?:有向图.{0,8}无向图|无向图.{0,8}有向图|directed.{0,14}undirected|undirected.{0,14}directed)/i.test(text)
   const blank=!g.edges.length&&/无边图|没有边|edgeless/i.test(text)
   const info=finding(g,zh)
-  if(!info&&!both&&!blank)return
+  // Directed degrees use the existing staged row / column explanation.
+  if(!both&&!blank&&(!info||info.degrees))return
   const seats=new Map(seatsOf(g).map(p=>[p.id,p]))
   const scene:Chalk={...input,parts:input.parts.map(p=>{
     if(p.id===walk.id&&(both||blank||prop==='degree')&&g.view==='graph'&&g.vertices.length<=6)return {...p,view:'matrix'}

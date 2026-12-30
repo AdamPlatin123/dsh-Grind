@@ -65,7 +65,7 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
         {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" {...spot(`h${i}`, spots.head(text))}>{cell(text)}</th>)}</tr></thead>}
         <tbody>
           {cells.slice(head).map((row, r) => (
-            <tr key={r} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
+            <tr key={r} data-dt2-row={r+1} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
               {row.map((text, c) => <td key={c} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
             </tr>
           ))}

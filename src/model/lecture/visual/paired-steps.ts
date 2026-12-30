@@ -4,9 +4,11 @@ import { chanceCounts } from './chance-counts.js'
 import { shapeStage } from './shape-map.js'
 import { opampStage } from './opamp-scene.js'
 import { observationTable } from './observation-table.js'
+import { graphDegree } from './graph-degree.js'
+import { elementsOf } from '../elements.js'
 import { neighbourTable } from './neighbour-table.js'
 import type { Inquiry,Chalk } from '../chalk/types.js'
-import type { Step } from '../types.js'
+import type { Step,Segment } from '../types.js'
 
 // A number read from the current object is not an instruction to build
 // a different one. Each adapter must establish the shared data first.
@@ -16,6 +18,7 @@ const views=[
 ] as const
 
 interface Context {
+  history:Segment[]
   prior:Chalk|undefined
   loop:Chalk|undefined
   answered:boolean
@@ -29,6 +32,9 @@ export function pairedStep(q:Inquiry,steps:readonly Step[],index:number,ctx:Cont
     if(result)return {kind:'catalyst',status:'observations',result} as const
   }
   if(!direct&&!steps[index]?.beside&&prior?.domain==='graph'){
+    const source=ctx.answered?elementsOf(ctx.history,true).get(prior.id):undefined
+    const check=graphDegree(prior,steps,index,q.zh,source?.type==='chalk'?source:undefined)
+    if(check)return {kind:'graph',status:'degree',result:check} as const
     const result=neighbourTable(prior,steps,index,q.zh)
     if(result)return {kind:'graph',status:'neighbours',result} as const
   }

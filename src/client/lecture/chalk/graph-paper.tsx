@@ -29,10 +29,11 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
   const pan=useRef<{pointer:number;x:number;y:number;left:number;top:number}|undefined>(undefined)
   const ignore=useRef(false)
   const ref=useRef<SVGSVGElement>(null)
-  const box=useMemo(()=>arrange(g,width,pin),[g,width,pin])
+  const info=hidden?undefined:finding(g,zh)
+  const degreeWidth=info?.degrees?(zh?34:41)+(info.degrees.some(n=>n.into>=10||n.out>=10)?8:0):0
+  const box=useMemo(()=>arrange(g,width,pin,degreeWidth),[g,width,pin,degreeWidth])
   const {seats,height}=box
   const edges=useMemo(()=>routes(g,box),[g,box])
-  const info=hidden?undefined:finding(g,zh)
   const active=hidden?-1:f.active
   const visible=hidden?undefined:visibleRoute(g,f)
   const path=new Set(visible&&(!visible.final&&(!f.arc||f.arc.to===g.target)||f.event==='done'||f.active===g.target)?visible.arcs.map(a=>a.edge.id):[])
@@ -140,7 +141,8 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
         const dist='d='+f.distance[i]
         const badge=badgeAt(box,edges,i,g.algorithm==='dijkstra',origin||goal,dist.length)
         const number=info?.badge?.[i]
-        const mark=number===undefined?'':(g.walk?.property==='degree'?(zh?'，度 ':', degree '):g.walk?.property==='dag'?(zh?'，次序 ':', index '):(zh?'，组 ':', group '))+number
+        const degree=info?.degrees?.[i]
+        const mark=degree?(zh?'，入度 '+degree.into+'，出度 '+degree.out:', in-degree '+degree.into+', out-degree '+degree.out):number===undefined?'':(g.walk?.property==='degree'?(zh?'，度 ':', degree '):g.walk?.property==='dag'?(zh?'，次序 ':', index '):(zh?'，组 ':', group '))+number
         const accent=info?.two&&number===2?green:blue
         const title=v.name+mark+(origin?(zh?'，起点':', start'):'')+(goal?(zh?'，终点':', goal'):'')+(order?(zh?'，序号 ':', order ')+order:'')
         const outline=number!==undefined?accent:current||lit||origin?blue:done?green:ink
@@ -161,7 +163,11 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
             <text y={4} fill={paper} textAnchor="middle" fontSize={number>99?10:12} fontWeight={680}>{number}</text>
           </g>}
           {origin&&<ellipse rx={p.rx-4} ry={p.ry-4} fill="none" stroke={current?paper:blue} strokeWidth={1.05}/>}
-          <text x={0} y={5.3} textAnchor="middle" fontSize={15} fontWeight={650} fill={current?paper:ink}>{v.name}</text>
+          <text x={0} y={degree?-2:5.3} textAnchor="middle" fontSize={15} fontWeight={650} fill={current?paper:ink}>{v.name}</text>
+          {degree&&<g fontSize={12} fontWeight={600} pointerEvents="none">
+            <text x={-3} y={14} textAnchor="end" fill={blue}>{zh?'入':'in '}{degree.into}</text>
+            <text x={3} y={14} fill={green}>{zh?'出':'out '}{degree.out}</text>
+          </g>}
           {(origin||goal)&&<text x={0} y={-27} fill={blue} fontSize={12} fontWeight={600} textAnchor="middle"
             paintOrder="stroke" stroke={paper} strokeWidth={4}>{origin?goal?(zh?'起终点':'start & goal'):(zh?'起点':'start'):(zh?'终点':'goal')}</text>}
           {done&&!origin&&g.algorithm!=='dijkstra'&&<g transform={'translate('+badge.x+' '+badge.y+')'}>

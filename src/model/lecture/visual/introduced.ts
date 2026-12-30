@@ -42,7 +42,7 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
   if(seen.domain==='motion'&&/^(电场强度|electric field strength)$/i.test(name)&&
      seen.parts.some(p=>p.kind==='charge')&&seen.parts.some(p=>p.kind==='probe')&&
-     /测点|探子|试探电荷|探针|test charge|probe/i.test(words)&&
+     /测点|探子|试探电荷|探针|在那一点|放(?:上|一)[^，。]{0,8}正电荷|test charge|probe/i.test(words)&&
      /电场|场强|electric field/i.test(words))return true
   if(seen.domain==='circuit'&&/^(直流稳态|稳态|DC steady state|steady state)$/i.test(name)&&
      seen.parts.some(p=>p.kind==='capacitor')&&seen.parts.some(p=>p.kind==='resistor')&&

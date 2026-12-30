@@ -7,9 +7,9 @@ export type Pin={index:number;x:number;y:number}
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
 const widthOf=(s:string)=>[...s].reduce((w,c)=>w+(/[A-Za-z0-9_.:, -]/.test(c)?8.8:16),0)
 
-export function arrange(g:Network,available:number,drag?:Pin){
+export function arrange(g:Network,available:number,drag?:Pin,degreeWidth=0){
   const group=layers(g)
-  const size=g.vertices.map(v=>Math.max(19,Math.ceil(widthOf(v.name)/2)+10))
+  const size=g.vertices.map(v=>Math.max(19,degreeWidth,Math.ceil(widthOf(v.name)/2)+10))
   const max=Math.max(19,...size)
   const tall=Math.max(...group.map(a=>a.length))
   const counts=g.edges.map(e=>g.edges.filter(p=>p.u===e.u&&p.v===e.v||p.v===e.u&&p.u===e.v).length)
@@ -34,7 +34,7 @@ export function arrange(g:Network,available:number,drag?:Pin){
   const layout=vertical?{...g,vertices:g.vertices.map(v=>({...v,x:v.y,y:v.x}))}:g
   const seats:Seat[]=seatsOf(layout,group).map((v,i)=>{
     const {x,y}=drag?.index===i?drag:vertical?{x:v.y,y:v.x}:v
-    return {x:padX+x/100*(width-padX*2),y:padY+y/100*(height-padY*2),rx:size[i]!,ry:19}
+    return {x:padX+x/100*(width-padX*2),y:padY+y/100*(height-padY*2),rx:size[i]!,ry:degreeWidth?28:19}
   })
   return {seats,width,height,padX,padY}
 }

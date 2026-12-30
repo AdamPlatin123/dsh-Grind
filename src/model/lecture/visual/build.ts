@@ -18,6 +18,7 @@ import { graphDelta } from './graph-delta.js'
 import { graphRecap } from './graph-recap.js'
 import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
+import { drivenScope } from './drive-change.js'
 import { pairedStep } from './paired-steps.js'
 import { loadSketch,rigTarget,loadView,unsignedProduct } from './rig-target.js'
 import { balanceView,motionStep } from './motion-speech.js'
@@ -142,7 +143,12 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
   const loop=hand&&!previous&&prior?.domain==='circuit'&&shown?.type==='physics'&&shown.model==='invamp'&&
     steps.slice(0,index).some(s=>s.do?.type==='revise'&&s.do.target===prior.id)?prior:previous
-  const pair=!multiple&&!d?.mismatch&&pairedStep(sourceQ,steps,index,{prior,loop,answered,direct,id:scope.id})
+  if(hand?.question&&!multiple&&!d?.mismatch&&!d?.analog?.blocked&&(a?.type==='physics'&&a.model==='bjtguide'||a?.type==='tune'&&first||d?.analog?.kind==='bias')){
+    const wave=drivenScope(frame.prior,hand.question,steps,index,zh,scope.id)
+    if(typeof wave==='string')return {missing:{d:d??shape('circuit',step,zh),why:wave,remove:true}}
+    if(wave)return {step:wave,status:'scope'}
+  }
+  const pair=!multiple&&!d?.mismatch&&pairedStep(sourceQ,steps,index,{prior,loop,answered,direct,id:scope.id,history:frame.prior})
   if(pair){
     const {kind,status,result}=pair
     if(typeof result==='string')return {missing:{d:d??shape(kind,step,zh),why:result,remove:direct}}

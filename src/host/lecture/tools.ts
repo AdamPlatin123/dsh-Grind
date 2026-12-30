@@ -22,6 +22,7 @@ import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
 import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
+import { unpackDraft } from './unpack.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import { spellOut } from './initials.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
@@ -83,10 +84,20 @@ function tidy(sent: unknown): unknown {
   }
 }
 
+/** A closing pointer adds no new object or interaction. Preserve its own
+ * spoken step instead of discarding the explanation or joining two long lines.
+ * The ordinary mark/target checks still run before anything reaches the board. */
+function closingPointer(args:TeachArgs){
+  const last=args.steps.at(-1)?.do
+  if(args.steps.length!==MAX_STEPS.answer+1||last?.type!=='mark')return false
+  return args.steps.slice(0,-1).some(step=>step.do?.type==='write'&&step.do.id===last.target&&
+    step.do.text.includes(last.snippet))
+}
+
 /** 备课卡、现成的问题和课后笔记写歪了，头两次让导师改；再不行就不要它们，课照讲。 */
 const ASIDE: ReadonlySet<unknown> = new Set(['card', 'wonder', 'notes'])
-function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>): TeachArgs {
-  const args = tidy(raw)
+function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>, topic?:string): TeachArgs {
+  const args = unpackDraft(tidy(raw), topic)
   let parsed = TeachArgsSchema.safeParse(args)
   // 第一次报错指明原字段；修正后仍是坏图时，只拿掉无法解析的画图动作，绝不放宽导师可传的协议。
   if (tries && !parsed.success && args && typeof args === 'object' && 'steps' in args && Array.isArray(args.steps)) {
@@ -168,11 +179,13 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const tries = failures.get(sessionId) ?? 0
       try {
         const damaged = new Map<number,boolean>()
-        let args = namedCard(readArgs(raw, tries, damaged))
+        const inCourse = course?.has(sessionId) === true
+        const session = inCourse ? undefined : store.need(sessionId)
+        const topic = session && !session.segments.length && !session.lecture.raised ? session.lecture.topic : undefined
+        let args = namedCard(readArgs(raw, tries, damaged, topic))
         let { replyTo } = args
         if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
-        if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
-        const inCourse = course?.has(sessionId) === true
+        if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer && !closingPointer(args)) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
         const board = inCourse ? course.keyOf(sessionId, args.lesson, args.kind) : sessionId
         const before = store.need(board)
         const direct = !inCourse && openingAnswer(before,args)

@@ -39,6 +39,8 @@ function constant(s:string):number|null|undefined{
   })
   return vals.every(v=>v===vals[0]&&v>0&&v<=1e12)?vals[0]:null
 }
+/** Only the constant explicitly introduced so far. Null denotes conflicting or malformed givens. */
+export function statedCoulomb(raw:string){return constant(electricText(raw))}
 function locations(s:string,assumedAxis?:'x'|'y'):Location[]|undefined{
   const points:Location[]=[]
   const common=rx('(?:坐标单位|单位|单位统一|coordinates? in|units?)\\s*(?:为|是|:|用|are|in)?\\s*'+distance,'i').exec(s)?.[1]

@@ -182,6 +182,7 @@ export function study(scene:Chalk,zh:boolean):Study {
   if(g.algorithm==='none'){
     const info=finding(g,zh)
     if(info){facts.push(info.caption);if(info.badge)facts.push(info.badge.map((v,i)=>g.vertices[i]!.name+' · '+v).join(', '))}
+    if(info?.degrees)facts.push(info.degrees.map(({into,out},i)=>g.vertices[i]!.name+(zh?' 入度 ':' in ')+into+(zh?' 出度 ':' out ')+out).join(', '))
     return {facts,end:0,caption:info?.caption}
   }
   const targetPath=pathText(g,now,zh)

@@ -13,7 +13,7 @@ import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
 import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
-import { followPair } from './pair.js'
+import { activeRow, followPair } from './pair.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
 import { SchematicCard } from '../../circuit/board.js'
@@ -76,11 +76,9 @@ const DESK_WIDEST = 620
 /** 有主图的那一段，图占大一点的那一半。 */
 const MAIN_SHARE = 0.56
 /** 主图上面那一行标题留多高；底下控制条压住白板多少。 */
-const HEAD_ROOM = 72
-const DOCK_LAP = 56
+const HEAD_ROOM = 72, DOCK_LAP = 56
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
-
 /** 算作图的几样，宽白板上放在另一边。 */
 const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'chalk', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
@@ -187,7 +185,7 @@ export function Board({ questionTopic, player, view, notice, plain, look = null,
     if (settled.current === width && target.closest('.dt2-wb-col-draw') && box.top >= pane.top && box.bottom <= pane.bottom - 20) return
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
-    const mate = focus?.endsWith(':v') && placed(focus.slice(0, -2))
+    const mate = activeRow(groups,view.active,placed) ?? (focus?.endsWith(':v') && placed(focus.slice(0, -2)))
     if (mate && !onCircle) return followPair(el, target, mate, jump, () => touched.current)
     const scene = (target.closest('.dt2-wb-two') ?? target.closest('.dt2-wb-group'))?.querySelector('[data-main]')
     const picture = scene ?? placed(pictureOf(groups, view.beats, view.active, FIGURES))
