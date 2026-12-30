@@ -1,0 +1,164 @@
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { corners, det, dot, length, minus, origin, plus, times, xy } from '../../../model/lecture/chalk/math-geometry.js'
+import type { Item, XY } from '../../../model/lecture/chalk/math-geometry.js'
+import type { MathState } from '../../../model/lecture/chalk/math-state.js'
+import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expression.js'
+import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
+import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
+import type { Grid, Tag } from './math-grid.js'
+
+function frame(items:Item[],w:number){
+  const vertices=items.flatMap(o=>[...corners(o),...(o.via??[])])
+  const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1])
+  const [left,right]=span(Math.min(0,...xs),Math.max(0,...xs),.12)
+  const [bottom,top]=span(Math.min(0,...ys),Math.max(0,...ys),.12)
+  return grid(w,w<380?286:Math.min(365,w*.67+22),{left,right,bottom,top},true)
+}
+const path=(ps:XY[])=>'M'+ps.map(v=>v.join(' ')).join('L')
+const outline=(ps:XY[])=>path(ps)+'Z'
+const direction=(A:XY,B:XY,px:number):XY=>times(minus(B,A),px/length(minus(B,A)))
+function badge(C:XY,A:XY,B:XY,c:string){
+  const a=minus(A,C),b=minus(B,C)
+  if(Math.min(length(a),length(b))<8)return null
+  const u=direction(C,A,9),v=direction(C,B,9)
+  return <path d={path([plus(C,u),plus(plus(C,u),v),plus(C,v)])} stroke={c} strokeWidth={1.6} fill="none"/>
+}
+function angle(A:XY,B:XY,C:XY,c:string){
+  const u=minus(A,B),v=minus(C,B),r=Math.min(26,length(u)*.4,length(v)*.4)
+  if(r<1)return null
+  if(Math.abs(dot(u,v))<1e-8*length(u)*length(v))return badge(B,A,C,c)
+  return <path d={path([B,plus(B,direction(B,A,r))])+' A'+r+' '+r+' 0 0 '+(det(u,v)>0?1:0)+' '+plus(B,direction(B,C,r)).join(' ')+'Z'}
+    stroke={c} fill={mix(c,18)} strokeWidth={1.6}/>
+}
+const line=(a:XY,b:XY,c:string,dashed=false,thin=false)=><path d={path([a,b])} stroke={c} fill="none" strokeWidth={thin?1.35:2.15} strokeDasharray={dashed?'5 4':undefined}/>
+const pointKind=(o:Item)=>['point','peak','mid','foot','meet','center','orbit'].includes(o.part.kind)
+const vectorKind=(o:Item)=>o.part.kind==='vector'||o.part.kind==='combine'&&o.part.op!=='dot'
+const free=(p:Part)=>p.kind==='point'||p.kind==='vector'&&p.to===undefined
+const matrixBody=(p:Part)=>'\\begin{pmatrix}'+texNum(Number(p.a))+'&'+texNum(Number(p.b))+'\\\\'+texNum(Number(p.c))+'&'+texNum(Number(p.d))+'\\end{pmatrix}'
+const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
+const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
+function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[]){
+  const map=(p:XY)=>toScreen(g,p),via=(o.via??[]).map(map),ps=o.ps.map(map),A=ps[0]!,B=ps[1]!,C=ps[2]!,O=map(origin)
+  const {id,kind}=o.part
+  const tag=([x,y]:XY,text:string,paint=c)=>tags.push({id,x,y,text,c:paint})
+  if(kind==='polygon')return <path d={outline(ps)} fill={mix(c,image?3:11)} stroke={c} strokeWidth={2.15} strokeLinejoin="round" strokeDasharray={image?'5 5':undefined}/>
+  if(kind==='segment')return line(A,B,c)
+  if(kind==='line')return line(plus(A,direction(A,B,-2*g.w)),plus(B,direction(A,B,2*g.w)),c)
+  if(kind==='circle')return <><circle cx={A[0]} cy={A[1]} r={o.r!*g.dx} stroke={c} strokeWidth={2.1} fill={mix(c,5)}/>
+    {line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
+  if(kind==='orbit'){
+    const center=via[0]!,r=length(minus(center,A))
+    return <><circle cx={center[0]} cy={center[1]} r={r} fill="none" stroke={sub} strokeDasharray="2 4"/>{line(center,A,c)}</>
+  }
+  if(kind==='angle')return <>{line(A,B,c,false,true)}{line(B,C,c,false,true)}{angle(A,B,C,c)}</>
+  if(kind==='foot'){
+    const [a,b,P]=via as [XY,XY,XY]
+    return <>{line(a,b,sub,false,true)}{line(a,A,sub,true,true)}{line(A,P,c,true)}
+      {badge(A,length(minus(A,a))>=length(minus(A,b))?a:b,P,c)}</>
+  }
+  if(kind==='peak'){
+    const U=via[0]!,V=via[1]!,foot=via[2]!
+    return <>{line(A,foot,sub,true,true)}{badge(foot,A,length(minus(foot,U))>length(minus(foot,V))?U:V,c)}</>
+  }
+  if(kind==='mid')return line(via[0]!,via[1]!,sub,true,true)
+  if(kind==='meet')return <>{line(A,via[0]!,sub,true,true)}{line(A,via[2]!,sub,true,true)}</>
+  if(kind==='center')return <>{via.map((v,i)=>{
+    const U=via[(i+1)%3]!,V=via[(i+2)%3]!
+    const D=minus(V,U)
+    const foot=plus(U,times(D,dot(minus(v,U),D)/dot(D,D)))
+    return <g key={i}>{o.part.mode==='centroid'?line(v,middle(U,V),c,true,true):
+      o.part.mode==='orthocenter'?<>{line(v,foot,c,true,true)}{line(foot,A,c,true,true)}{badge(foot,U,v,c)}</>:
+      <>{line(A,v,c,true,true)}{line(A,middle(U,V),sub,true,true)}</>}</g>
+  })}</>
+  if(kind==='combine'&&o.part.op==='dot'){
+    if(length(minus(C,O))<1)return null
+    const v=minus(C,O),u=minus(B,O),foot=plus(O,times(v,dot(v,u)/dot(v,v)))
+    return <>{line(B,foot,c,true,true)}{badge(foot,O,B,c)}<Arrow a={O} b={foot} c={c} thin/></>
+  }
+  if(vectorKind(o)){
+    const project=kind==='combine'&&o.part.op==='project'
+    const end=B
+    const b=shift&&length(minus(A,B))?plus(end,direction(end,A,Math.min(6,length(minus(A,B))*.2))):end
+    return <>{via.length>1&&(project?
+      <>{line(via[0]!,B,c,true,true)}{line(O,B,c,true,true)}{badge(B,O,via[0]!,c)}</>:
+      <><path d={outline([O,via[0]!,B,via[1]!])} fill={mix(c,7)}/>{line(via[0]!,B,c,true,true)}{line(via[1]!,B,c,true,true)}</>)}
+      <Arrow a={A} b={b} c={c} dashed={image} thin={image}/></>
+  }
+  if(kind==='matrix'){
+    const hull=items.find(k=>k.part.kind==='polygon'&&String(k.part.points)===String(o.images))
+    return <>{hull&&<path d={outline(ps)} fill={mix(c,15)} stroke={c} strokeWidth={2.2} strokeLinejoin="round"/>}
+      {ps.map((P,i)=>{
+        const name=o.images![i]!,input=items.find(k=>k.part.id===name)
+        tag(P,name+'′')
+        return <g key={i}>
+          {input&&vectorKind(input)?<Arrow a={O} b={P} c={c}/>:<>{line(via[i]!,P,sub,true,true)}<circle cx={P[0]} cy={P[1]} fill={c} r={4} stroke={paper} strokeWidth={1.2}/></>}
+        </g>
+      })}
+    </>
+  }
+  return null
+}
+const precise=(point:XY)=>'('+n(point[0],4)+', '+n(point[1],4)+')'
+export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}){
+  const {zh,hidden,edit}=p
+  const [selected,setSelected]=useState<string>()
+  const items=hidden?state.geo.filter(item=>free(item.part)||item.part.kind==='polygon'||item.part.kind==='segment'):state.geo
+  if(!items.length)return null
+  const g=frame(items,w)
+  const step=sliderStep(Math.max(g.right-g.left,g.top-g.bottom))
+  const matrix=items.find(item=>item.part.kind==='matrix')
+  const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[]
+  const focus=state.scene.focus??[]
+  const vectors=items.filter(o=>o.part.kind==='vector'),freeItems=items.filter(o=>free(o.part))
+  const compact=items.filter(item=>pointKind(item)||vectorKind(item)).length>4||!!matrix
+  for(const o of items){
+    const {id,kind}=o.part,editable=free(o.part)&&edit
+    const source=matrix?.images?.includes(id)??false
+    const c=source?sub:kind==='vector'?color(vectors.indexOf(o)):free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
+      kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
+    const name=String(o.part.label??id)
+    const active=!muted(p,id)
+    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items)
+    if(fill)shapes.push(<g key={id} {...acc(id,hidden?name:o.note,p)} opacity={active||kind==='polygon'||kind==='matrix'?1:.8}>{fill}</g>)
+    if(!pointKind(o)&&!vectorKind(o))continue
+    const A=o.ps[0]!,P=vectorKind(o)?o.ps[1]!:A,[x,y]=toScreen(g,P)
+    const place=kind==='vector'?minus(P,A):P
+    tags.push({x,y,text:name+(compact&&selected!==id||vectorKind(o)&&o.part.from!==undefined?'':' '+precise(place)),c:free(o.part)?ink:c,id})
+    marks.push(<Handle key={id} id={id} x={x} y={y} c={c} value={place[0]} name={o.note}
+      pick={tag=>{if(edit)setSelected(tag);p.pick?.(tag)}} visible={!vectorKind(o)||!!editable}
+      move={editable?(px,py,key)=>{
+        setSelected(id)
+        const [u,v]=key?[place[0]+px*step,place[1]+py*step]:minus([g.valX(px),g.valY(py)],vectorKind(o)?A:origin)
+        edit({set:[{id,x:round(u,step/10),y:round(v,step/10)}]})
+      }:undefined}/>)
+  }
+  const movable=freeItems.find(o=>o.part.id===selected)??freeItems.at(-1)
+  const main=items.find(o=>o.part.id===focus.at(-1))??items.at(-1)!
+  const part=main.part
+  const showMatrix=matrix&&!hidden
+  return <div>
+    {showMatrix&&<InkLine id={matrix.part.id} p={p}><MathInk body={matrixBody(matrix.part)+(matrix.ps.length===1?
+      asVector(matrix.via![0]!)+'='+asVector(matrix.ps[0]!):'\\qquad\\det = '+texNum(matrix.value!))}/></InkLine>}
+    <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
+      {shapes}
+    </Board>
+    {!hidden&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
+    {edit&&movable&&<div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
+      {freeItems.length>1?<select value={movable.part.id} onChange={e=>setSelected(e.currentTarget.value)}
+        style={{background:paper,color:ink,padding:6,border:'1px solid '+mix(sub,35),borderRadius:6,minHeight:34,maxWidth:90}} aria-label={zh?'选择对象':'Select object'}>
+        {freeItems.map(f=><option key={f.part.id} value={f.part.id}>{f.part.id}</option>)}
+      </select>:null}
+      {['x','y'].map(k=><NumberInput key={movable.part.id+k} value={Number(movable.part[k])} label={k}
+        onChange={v=>edit({set:[{id:movable.part.id,[k]:v}]})}/>)}
+    </div>}
+    {edit&&items.map(o=>{
+      const fields=o.part.kind==='matrix'?['a','b','c','d']:o.part.kind==='orbit'?['angle']:o.part.kind==='circle'?['r']:o.part.kind==='mid'?['t']:[]
+      if(!fields.length)return
+      return <div key={o.part.id} style={{display:'grid',gridTemplateColumns:'repeat(2,max-content)',gap:'6px 16px',marginTop:8}}>
+        {fields.filter(k=>typeof o.part[k]==='number').map(k=><NumberInput key={k} value={Number(o.part[k])}
+          label={k==='angle'?'θ / °':k} onChange={v=>edit({set:[{id:o.part.id,[k]:v}]})}/>)}
+      </div>
+    })}
+  </div>
+}
