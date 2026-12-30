@@ -181,7 +181,7 @@ export function planCurve(q:Inquiry):Proposal|undefined{
     say+=zh?'两道边界在 '+n(from)+' 和 '+n(to)+'。':' The limits are '+n(from)+' and '+n(to)+'.'
     const top=second?first.id+' − '+second.id:first.id
     const explanation=flags.unsigned?(zh?'算几何面积，每条窄带的高度都用正的距离。':'Use absolute separation to measure geometric area.'):
-      (zh?'看 '+top+' 的正负。翻过横轴的部分会在积分中抵消。':'The sign of '+top+' matters. Opposite signs cancel in the integral.')
+      (zh?'看 '+top+' 的正负。横轴上方的窄条记正，下方的记负。':'The sign of '+top+' matters. Opposite signs cancel in the integral.')
     next.push({say:explanation,patch:{focus:[p.id]}})
     if(flags.slices&&slices<=32)next.push({say:zh?'上下限不动，矩形宽度缩到四分之一，再看近似值。':'Keep the endpoints and quarter the rectangle width.',patch:{set:[{id:p.id,slices:slices*4}],compare:true}})
     if(/面积.{0,8}积分|积分.{0,8}面积|area.{0,12}integral|integral.{0,12}area/i.test(s)&&/对比|比较|区别|和|与|compare|and/i.test(s)){

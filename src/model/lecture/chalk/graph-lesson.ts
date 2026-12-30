@@ -2,6 +2,7 @@ import type { Chalk, Draft, Inquiry, Part, Proposal, Revise } from './types.js'
 import { checkGraph, graphLabel, lineName, methodName, names, network, uniqueId, type Network } from './graph-data.js'
 import { frames, pathText } from './graph-run.js'
 import { counts, direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs, type ParsedGraph } from './graph-ask.js'
+import { seatsOf } from './graph-place.js'
 import { cleanText } from './graph-read.js'
 
 export const fail=(why:string):Proposal=>({steps:[],why})
@@ -122,7 +123,7 @@ function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
   const g=network(scene),walk=g.walk!,target=scene.id
   const first=g.start>=0?g.start:g.rows.findIndex(r=>r.length>0)
   const n=Math.max(0,first),here=g.vertices[n]!
-  const title=(scene.example?(zh?'举个例子。':'For example, '):'')+graphLabel(g,zh)+(zh?'。':'. ')
+  const title=(scene.example?(zh?'举个例子，':'For example, '):'')+graphLabel(g,zh)+(zh?'。':'. ')
   const steps:Draft[]=[]
   if(g.algorithm!=='none'){
     const note=zh?'从 '+here.name+' 开始，'+focusOrder(g,zh)+'看邻居。':'Start at '+here.name+' and check neighbors '+focusOrder(g,zh)+'.'
@@ -142,9 +143,10 @@ function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
   const initial:Chalk={...scene,focus:[here.id]}
   // Only a teacher's own example may be introduced in pieces. A student's graph is intact at first sight.
   if(scene.example&&rest.length&&branch.length){
-    initial.parts=scene.parts.filter(p=>!rest.includes(p)).map(p=>p.id===walk.id?{...p,view:'graph'}:p)
-    const grow=(zh?'举个例子。先看 '+here.name+' 附近的边。':'For example, begin with the edges at '+here.name+'. ')+describeBranch(g,n,zh)
-    const start=zh?'举个例子。用点表示车站，有直达车才连边。':'For example, use vertices for stations and edges for direct services. '
+    const seats=new Map(seatsOf(g).map(p=>[p.id,p]))
+    initial.parts=scene.parts.filter(p=>!rest.includes(p)).map(p=>p.id===walk.id?{...p,view:'graph'}:{...p,...seats.get(p.id)})
+    const grow=(zh?'举个例子，先看 '+here.name+' 附近的边。':'For example, begin with the edges at '+here.name+'. ')+describeBranch(g,n,zh)
+    const start=zh?'举个例子，用点表示车站，有直达车才连边。':'For example, use vertices for stations and edges for direct services. '
     steps.push({say:transit?start+describeBranch(g,n,zh):grow,do:initial})
     const next:Revise={type:'revise',target,add:rest,focus:[rest[0]!.id],set:[{id:walk.id,view:g.view}]}
     if(transit&&route){

@@ -2,6 +2,7 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
+import type { Draft } from '../chalk/types.js'
 import { buildFor, notice } from './build.js'
 import { anchored, detailDrawing, inSight } from './sight-check.js'
 import { ActionSchema } from '../schema.js'
@@ -146,7 +147,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   for (const a of actionsOf(frame.prior)) if (a.type==='cross'&&!a.snippet) known.delete(a.target)
   const visible=new Set<string>()
   const broken=frame.damaged
-  const pending=new Map<string,readonly import('../chalk/types.js').Draft[]>()
+  const pending=new Map<string,readonly Draft[]>()
   let latest='', lastPicture=-1
   let index = 0
   let wanted:Demand|undefined

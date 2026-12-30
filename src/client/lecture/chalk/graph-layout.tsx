@@ -1,49 +1,11 @@
 import type { Edge, Network } from '../../../model/lecture/chalk/graph-data.js'
 
+import { layers,seatsOf } from '../../../model/lecture/chalk/graph-place.js'
 export interface XY {x:number;y:number}
 export interface Seat extends XY { rx:number; ry:number }
 export type Pin={index:number;x:number;y:number}
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
 const widthOf=(s:string)=>[...s].reduce((w,c)=>w+(/[A-Za-z0-9_.:, -]/.test(c)?8.8:16),0)
-
-/** A layered layout with a median pass to reduce crossings. The chosen traversal / starting vertex cannot move a node.
- * Place disconnected components too. Keep a usable type size by allowing horizontal scroll. */
-function layers(g:Network){
-  const near=g.vertices.map(()=>new Set<number>())
-  for(const e of g.edges){near[e.u]!.add(e.v);near[e.v]!.add(e.u)}
-  const group:number[][]=[],assigned=new Set<number>()
-  const order=g.vertices.map((_,i)=>i)
-  for(const i of order){
-    if(assigned.has(i)||!near[i]!.size)continue
-    let row=[i],col=0
-    assigned.add(i)
-    while(row.length){
-      const next:number[]=[]
-      const list=group[col]??(group[col]=[])
-      list.push(...row)
-      for(const p of row)for(const u of near[p]!)if(!assigned.has(u)){assigned.add(u);next.push(u)}
-      row=next;col++
-    }
-  }
-  for(const i of order)if(!assigned.has(i)){
-    if(group.length<Math.min(4,Math.ceil(Math.sqrt(order.length))))group.push([])
-    const min=Math.min(...group.map(a=>a.length))
-    group.find(a=>a.length===min)!.push(i)
-  }
-  // A median pass in each direction reduces crossings without changing graph semantics.
-  for(let k=0;k<3;k++){
-    const lists=k%2?[...group].reverse():group
-    for(let j=1;j<lists.length;j++){
-      const prev=lists[j-1]!,row=lists[j]!
-      const median=(id:number)=>{
-        const touches=prev.map((v,pos)=>near[id]!.has(v)?pos:-1).filter(i=>i>=0)
-        return touches.length?touches.reduce((s,x)=>s+x,0)/touches.length:prev.length
-      }
-      row.sort((a,b)=>median(a)-median(b))
-    }
-  }
-  return group
-}
 
 export function arrange(g:Network,available:number,drag?:Pin){
   const group=layers(g)
@@ -58,11 +20,9 @@ export function arrange(g:Network,available:number,drag?:Pin){
   const gap=g.weighted?Math.max(96,max*2+48):max*2+31
   const rowHeight=g.weighted?97:87
   const width=Math.ceil(Math.max(available,Math.max(0,group.length-1)*gap+2*padX))
-  const height=Math.ceil(2*padY+Math.max(tall===1?42:104,(tall-1)*rowHeight))
-  const seats:Seat[]=g.vertices.map((v,i)=>{
-    const col=group.findIndex(a=>a.includes(i)),list=group[col]!,row=list.indexOf(i)
-    const x=drag?.index===i?drag.x:v.x??(group.length===1?50:100*col/(group.length-1))
-    const y=drag?.index===i?drag.y:v.y??(list.length===1?50:50+(row-(list.length-1)/2)*100/Math.max(1,tall-1))
+  const height=Math.ceil(2*padY+Math.max(tall===1?44:Math.min(162,Math.max(104,width*.335)),(tall-1)*rowHeight))
+  const seats:Seat[]=seatsOf(g,group).map((v,i)=>{
+    const {x,y}=drag?.index===i?drag:v
     return {x:padX+x/100*(width-padX*2),y:padY+y/100*(height-padY*2),rx:size[i]!,ry:19}
   })
   return {seats,width,height,padX,padY}

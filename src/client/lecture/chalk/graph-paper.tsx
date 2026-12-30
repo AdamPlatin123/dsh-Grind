@@ -36,6 +36,7 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
   const selected=new Set(hidden?[]:focus)
   const edgeFocus=g.edges.filter(e=>selected.has(e.id))
   const marked=new Set(g.vertices.flatMap((v,i)=>selected.has(v.id)?[i]:[]))
+  const pair=marked.size===2&&focus.length===2
   const start=g.start
   const canPoint=hidden?!!predict:true
   const tip=zh?'按方向键移动':'Move with arrow keys'
@@ -100,7 +101,8 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
       }}
       onPointerUp={()=>{pan.current=undefined}} onPointerCancel={()=>{pan.current=undefined}} role="group" aria-label={zh?'顶点与边':'Vertices and edges'}>
       {edges.map(({route,e,tag})=>{
-        const match=selected.has(e.id)||marked.has(e.u)||(!e.directed&&marked.has(e.v))
+        const match=pair?marked.has(e.u)&&marked.has(e.v)&&e.u!==e.v&&(!e.directed||g.vertices[e.u]!.id===focus[0]):
+          selected.has(e.id)||marked.has(e.u)||(!e.directed&&marked.has(e.v))
         const cursor=!hidden&&f.arc?.edge.id===e.id
         const chosen=path.has(e.id)||match
         const tree=!hidden&&f.parent.some(a=>a?.edge.id===e.id)

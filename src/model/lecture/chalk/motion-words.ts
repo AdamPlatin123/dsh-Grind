@@ -1,5 +1,5 @@
 import type { Change, Chalk, Inquiry, Part, Proposal, Revise } from './types.js'
-import { fmt, n, trace, vector, where } from './motion-calc.js'
+import { fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './motion-calc.js'
 
 
 const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
@@ -105,6 +105,7 @@ function mechanics(s:string,example:boolean):Part[]|undefined {
   const body:Part={id:'A',kind:'body'}
   const mass=massInKg(s)
   if(mass!==undefined)body.m=mass
+  if(/小球|钢球|木球|铅球|ball\b/i.test(s))body.shape='ball'
   const g=read(s,'(?:重力加速度|\\bg)\\s*[=:取为]?\\s*NUM')
   const surface=/水平(?:面|桌面|地面)|斜面|incline|horizontal surface/i.test(s)
   if(surface) {
@@ -258,7 +259,7 @@ export function plan(q:Inquiry):Proposal|undefined {
   if(!parts)return {steps:[],why}
   const title=kind==='body'?(zh?'受力与运动':'Forces and motion'):kind==='probe'?(zh?'场的叠加':'Field superposition'):(zh?'逐层折射':'Refraction at parallel boundaries')
   const scene:Chalk={type:'chalk',domain:'motion',id:q.id,title,parts,example}
-  const intro=example?(zh?'举个例子。':'For example, '):''
+  const intro=example?(zh?'举个例子，':'For example, '):''
   if(kind==='ray'){
     scene.at=0
     const legs=trace(scene)
@@ -276,11 +277,33 @@ export function plan(q:Inquiry):Proposal|undefined {
 
   const focus=vectors[0]?.id??box.id
   const motion=kind==='body'
-  const explain=motion?(zh?'把作用在同一物体上的力放到一起，看它们的分量。':'Separate the forces on the same body into components.'):
-    zh?'保持测点不动，逐个看源电荷在这里产生的场。':'Keep the probe fixed while reading each contribution.'
+  let explain='',reason=''
+  if(motion) {
+    const start=motionAt(scene,box,0,zh)
+    const end=motionAt(scene,box,time?n(time,'duration'):0,zh)
+    const f=start.forces[0]
+    const initial=f&&start.forces.length===1?
+      (zh?'只计这支力，方向看箭头，大小是 '+fmt(mag(f))+' N。':'The single force has magnitude '+fmt(mag(f))+' N.'):
+      (zh?'把作用在同一物体上的力分别投到 x、y 轴。':'Resolve the forces along x and y.')
+    const a=box.m===undefined?'':zh?'质量 '+fmt(n(box,'m'))+' kg，起初的加速度是 '+pair(start.acceleration)+' m/s²。':
+      'With '+fmt(n(box,'m'))+' kg the initial acceleration is '+pair(start.acceleration)+' m/s².'
+    explain=initial+(time?a:'')
+    reason=time?(zh?'过了 '+fmt(end.t)+' s，速度从 '+pair(start.velocity)+' 变成 '+pair(end.velocity)+' m/s，速率为 '+fmt(mag(end.velocity))+' m/s。':
+      'After '+fmt(end.t)+' s the velocity goes from '+pair(start.velocity)+' to '+pair(end.velocity)+' m/s. Speed: '+fmt(mag(end.velocity))+' m/s.'):
+      (zh?'把带正负号的分量分别相加，合力是 '+pair(start.net)+' N，大小为 '+fmt(mag(start.net))+' N。':
+        'Sum signed components to get '+pair(start.net)+' N, magnitude '+fmt(mag(start.net))+' N.')+a
+  } else {
+    const field=probeAt(scene,box)
+    explain=field.B&&box.q!==undefined?(zh?'先按正电荷判断速度和磁场叉乘的方向，负电荷受力反过来。':'Use the direction of v × B, reversing it for negative charge.'):
+      (zh?'把测点固定在 '+pair(field.position)+' m，逐个看这里的场强分量。':'Keep the probe at '+pair(field.position)+' m and read the contributions.')
+    reason=box.q===undefined?(zh?'沿 x、y 方向分别相加，合场强为 '+pair(field.E)+' N/C，大小为 '+fmt(mag(field.E))+' N/C。':
+      'Add components at the probe. E = '+pair(field.E)+' N/C, magnitude '+fmt(mag(field.E))+' N/C.'):
+      (zh?'电力 '+pair(field.electric)+' nN 和磁力 '+pair(field.magnetic)+' nN 相加，得到 '+pair(field.total)+' nN。':
+        'Add electric '+pair(field.electric)+' nN and magnetic '+pair(field.magnetic)+' nN to get '+pair(field.total)+' nN.')
+  }
   return {steps:[
     {say:intro+explain,do:{...scene,focus:[focus],...(time?{at:0}:{})}},
-    {say:motion?(zh?'沿同一方向的分量相加，相反的分量相减。每一支箭头都要算一次。':'Sum signed components once per arrow.'):(zh?'把各处的贡献都移到测点，沿每个方向相加。':'Sum the field components at that probe.'),do:{type:'revise',target:q.id,focus:[box.id],...(time?{at:120}:{})}},
+    {say:reason,do:{type:'revise',target:q.id,focus:[box.id],...(time?{at:120}:{})}},
   ]}
 }
 

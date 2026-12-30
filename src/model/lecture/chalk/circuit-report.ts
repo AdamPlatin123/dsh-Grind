@@ -70,7 +70,7 @@ export function teach(s:Result,p:Edge,zh:boolean){
       return zh?`输出卡在 ${metric(v,'V')}，这时 V+ − V− = ${metric(diff,'V')}，不能再把两端当作等电位。`:
         `The output clips at ${metric(v,'V')}. V+ − V− is now ${metric(diff,'V')}, so the inputs are no longer at equal potential.`
     }
-    return zh?`负反馈把两个输入端都维持在 ${metric(s.potential.get(p.plus)!,'V')}。输入电流为 0，反馈支路仍然可以有电流。`:
+    return zh?`负反馈把两个输入端都维持在 ${metric(s.potential.get(p.plus)!,'V')}。理想运放的输入脚不吸收电流，反馈支路仍然可以有电流。`:
       `Negative feedback holds both inputs at ${metric(s.potential.get(p.plus)!,'V')}. The inputs draw no current but the feedback path can.`
   }
   if(p.kind==='capacitor'){

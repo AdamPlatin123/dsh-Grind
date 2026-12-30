@@ -15,7 +15,7 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
   const map=limits([...path,...bodies.map(b=>motionAt(s,b,t).position)],w,h,narrow?94:141,109)
   const o=map.screen(motion.position)
   const forces=motion.forces
-  const top=Math.max(...forces.map(mag),mag(motion.net),1e-15)
+  const top=Math.max(...forces.map(mag),hidden?0:mag(motion.net),1e-15)
   const pixels=(narrow?77:101)/top
   const tip=(v:XY)=>plus(o,{x:v.x*pixels,y:-v.y*pixels})
   const label=labels(w,h,[{...o,w:55,h:47},{x:w/2,y:h-14,w:w-5,h:20},{x:w/2,y:13,w:w-20,h:21}],narrow?13:14)
@@ -38,10 +38,10 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
     return {f,end,text,color,show,item,drag}
   })
   const net=tip(motion.net)
-  const combined=forces.length>1&&!hidden
+  const combined=forces.length>1&&!hidden&&(all||!!edit)
   const netText=(zh?'合力 ':'Net ')+fmt(mag(motion.net))+' N'
   const related=combined&&forces.length===2&&!surface
-  const showAcc=!hidden&&body.m!==undefined
+  const showAcc=!hidden&&body.m!==undefined&&(all||!!edit||!!clock)
   const scaleInfo=zh?'力箭头共用比例 · 位移另按米计':'Forces share a scale · distances in m'
   const total=mag(motion.net)
   return <svg role="img" aria-label={zh?'力与运动的关系':'Forces and translation'} viewBox={'0 0 '+w+' '+h}
@@ -53,7 +53,7 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
       <path d={'M14 '+o.y+'H'+(w-14)+' M'+o.x+' 34 V'+(h-36)}/></g>}
     <text x="12" y="20" fill={muted} fontSize="12.5">{surface?(zh?'沿面为正 ':'Along slope ')+fmt(n(body,'slope'))+'°':'x →   y ↑'}</text>
     <text x={w-12} y="20" fill={muted} fontSize="12.5" textAnchor="end">
-      {clock&&!hidden?'t = '+fmt(t)+' s':body.m!==undefined?'m = '+body.m+' kg':zh?'只计所列各力':'Listed forces only'}</text>
+      {clock&&!hidden?(body.m===undefined?'':'m = '+fmt(n(body,'m'))+' kg   ·   ')+'t = '+fmt(t)+' s':body.m!==undefined?'m = '+body.m+' kg':zh?'只计所列各力':'Listed forces only'}</text>
     {duration>0&&<g>
       <circle {...{cx:map.screen(path[0]!).x,cy:map.screen(path[0]!).y}} r="4" stroke={green} fill={paper}/>
       <polyline points={[...trajectory,point(o)].join(' ')} fill="none" stroke={green} strokeDasharray="3 4" strokeWidth="2.5"/>
@@ -62,10 +62,17 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
       const p=map.screen(motionAt(s,b,t).position)
       return <Grip key={b.id} id={b.id} title={b.id+' '+(b.m!==undefined?b.m+' kg':'')} position={p} focus={pick?()=>pick(b.id):undefined}>
         <g transform={'translate('+p.x+' '+p.y+') rotate('+(-n(b,'slope'))+')'} opacity={b.id===body.id?1:.5}>
+          {b.shape==='ball'?<>
+            <circle r="18" fill={paper} stroke={ink} strokeWidth="1.7"/>
+            <circle r="16" fill={blue} opacity=".14"/>
+            <path d="M-15 5Q3 15 15 -6A16 16 0 0 1 -15 5" fill={blue} opacity=".48"/>
+            <path d="M-12 -5Q-10 -10 -4 -12" stroke={paper} strokeLinecap="round" strokeWidth="4" fill="none"/>
+          </>:<>
           <rect x="-23" y="-17" rx="4" width="46" height="36" stroke={ink} strokeWidth="1.7" fill={paper}/>
           <path d="M-21 8H21V15Q21 17 18 17H-19Q-21 17 -21 15Z" fill={blue} opacity=".21"/>
           <path d="M-17 -12H14 M-17 -9H-10" stroke={blue} opacity=".5" strokeWidth="1.6" strokeLinecap="round"/>
-          <text x="0" y="7" textAnchor="middle" fill={ink} fontSize="13">{String(b.label??b.id).slice(0,5)}</text>
+          </>}
+          {(b.label||bodies.length>1)&&<text x="0" y="-24" textAnchor="middle" fill={ink} fontSize="13">{String(b.label??b.id).slice(0,5)}</text>}
         </g>
       </Grip>
     })}
@@ -81,8 +88,8 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
     {combined&&label(net,netText,hot,total?-degree(motion.net)*Math.PI/180:-Math.PI/2,body.id)}
     {arrows.map(({f,end,text,color,show},i)=><g key={i} opacity={show?1:.78}>
       {label(end,show?text:f.label,color,-degree(f)*Math.PI/180,f.id)}</g>)}
-    <text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?'a = '+pair(motion.acceleration)+' m/s²':undefined}>
-      {showAcc?clock?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':scaleInfo}
+    <text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':undefined}>
+      {showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':scaleInfo}
     </text>
   </svg>
 }

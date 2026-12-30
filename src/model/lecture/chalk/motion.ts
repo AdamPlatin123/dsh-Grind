@@ -11,6 +11,7 @@ function settings(p:Part):string[] {
   if(!Object.hasOwn(allowed,p.kind))return ['Unknown motion part '+p.kind]
   const m=allowed[p.kind]!.split(' ')
   const bad=Object.keys(p).filter(k=>!['id','kind','label'].includes(k)&&!(k==='on'&&p.kind==='force')&&
+    !(k==='shape'&&p.kind==='body'&&(p.shape==='ball'||p.shape==='block'))&&
     (!m.includes(k)||typeof p[k]!=='number'||Math.abs(n(p,k))>1e12))
   const warnings:string[]=[]
   const valid=(condition:boolean,message:string)=>{
@@ -128,5 +129,5 @@ export function study(s:Chalk,zh:boolean):Study {
 
 export const engine:Engine={
   domain:'motion',check,study,score,plan,conflict,
-  guide:'Use one of these assemblies. A) body {id,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?}. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Stop a clock at 0–120 or a ray at interface number. Guess net force (clock: speed), field or first interface.'
+  guide:'Use one of these assemblies. A) body {id,shape?:ball|block,m? kg,x?,y?,g? positive down,slope? degrees,mu?,static?,speed? signed along slope OR vx?,vy?}, force {on:bodyId,fx,fy OR value,angle in degrees CCW from +x, start?,end?} in N, clock {duration} s only for known motion. Coordinates in m, +y up. Gravity only when g is supplied. B) charge {x,y,q in nC}, uniform {ex?,ey? N/C, bz? T out of page}, probe {x,y,q? nC,vx?,vy?}. C) ray {angle signed degrees from normal,n} followed by layer {n,depth?} for each parallel layer. All objects require kind and id. Stop a clock at 0–120 or a ray at interface number. Guess net force (clock: speed), field or first interface.'
 }

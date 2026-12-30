@@ -97,6 +97,7 @@ describe('根据原题或前一张电路接着搭',()=>{
     }
   })
   it.each([
+    ['6 V 电源，2 Ω 串联（3 Ω 并联 6 Ω），求 6 Ω 支路的电流。',.5],
     ['两支电阻 3Ω 和 6Ω 并联后串联 4Ω，电源电压 10V，求 6Ω 的电流。',10/18],
     ['10 V through a 1 kΩ resistor into a 10 µF capacitor initially at 0 V. Voltage after 10 ms?',10*(1-1/Math.E)],
     ['12V 电源，220 Ω 和 470 Ω 电阻串联，总电流？',12/690],
@@ -123,6 +124,9 @@ describe('根据原题或前一张电路接着搭',()=>{
     expect(solve(d).branch.get('R3')!.i).toBeCloseTo(.5)
     expect(solve(opened).branch.get('R3')!.i).toBeCloseTo(.75)
     expect(read(solve(ask('重新闭合R2',opened)))).toBeCloseTo(1.5)
+    const shifted=ask('断开 3Ω 支路，求 6Ω 支路的电流',d)
+    expect(solve(shifted).net.target.id).toBe('R3')
+    expect(read(solve(shifted))).toBeCloseTo(.75)
     expect(JSON.stringify(d)).toBe(before)
   })
   it('changes the network, not just a caption, and preserves a named variable',()=>{

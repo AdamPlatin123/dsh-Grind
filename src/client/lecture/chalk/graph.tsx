@@ -28,6 +28,8 @@ const css=`
 .dt2-gph-view .dt2-gph-scroll{max-height:247px;padding:1px;width:min(100%,360px)}
 .dt2-gph-view .dt2-gph-scroll table{min-width:100%}
 .dt2-gph-paper{user-select:none}
+.dt2-gph table td[data-guide=true]:not([data-lit=true]){background:color-mix(in srgb,var(--chalk-blue) 6%,transparent)}
+.dt2-gph table td[data-lit=true]{font-size:15px;font-weight:680}
 .dt2-gph-node,.dt2-gph-edge{outline:none}
 .dt2-gph-node text,.dt2-gph-edge g{pointer-events:none}
 .dt2-gph-node:hover ellipse:nth-of-type(1),.dt2-gph-node:focus-visible ellipse:nth-of-type(1){fill:color-mix(in srgb,var(--chalk-blue) 12%,transparent)}
@@ -96,7 +98,7 @@ export function View(props:ChalkViewProps) {
   const w=width||(narrow?304:623)
   const table=!hidden&&g.view!=='graph'
   const wide=table&&!narrow&&w>=530
-  const paper=Math.floor(wide?(w-16)*1.2/2.2:w)
+  const paper=Math.min(Math.floor(wide?(w-16)*1.2/2.2:w),Math.min(762,Math.max(412,224+g.vertices.length*47)))
   const linked={g,zh,focus,frame:now,select}
   const tie=g.order==='input'?(zh?'按边的给定次序':'Edge input order'):g.order==='asc'?(zh?'按点名升序':'Labels ascending'):(zh?'按点名降序':'Labels descending')
   return <div ref={root} className="dt2-gph" data-narrow={narrow||w<405}>

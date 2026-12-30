@@ -5,6 +5,7 @@ export const CHALK_STYLES=`
  --chalk-hot:#ba581f;--chalk-green:#08766c;--chalk-line:color-mix(in srgb,var(--dt2-text) 21%,transparent);
  --chalk-paper:var(--dt2-board);
  width:100%; max-width:850px; min-width:0; margin-inline:auto; position:relative; font:inherit;
+ font-family:system-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
  font-size:14px; line-height:1.55; color:var(--chalk-ink); font-variant-numeric:tabular-nums;
  overflow-wrap:anywhere; container:chalk / inline-size;
 }

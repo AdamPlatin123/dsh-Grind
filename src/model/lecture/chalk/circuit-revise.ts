@@ -13,7 +13,7 @@ const names=(s:string,scene:Chalk)=>{
   return scene.parts.filter(p=>words.includes(p.id.toLowerCase())||/[一-龥]/.test(p.id)&&s.includes(p.id))
 }
 export function follow(text:string,scene:Chalk){
-  return switching.test(text)||editing.test(text)||names(text,scene).length>0&&/电流|电压|功率|读数|阻值|输出|current|voltage|power|output|[=＝]/i.test(text)||
+  return /(?:Ω|欧).{0,10}(?:电压|压降|功率|电流|支路)|(?:through|across).{0,16}Ω/i.test(text)||switching.test(text)||editing.test(text)||names(text,scene).length>0&&/电流|电压|功率|读数|阻值|输出|current|voltage|power|output|[=＝]/i.test(text)||
     /(?:总电流|输入|输出|时间常数|电源|电容|这个电阻|现在|继续|此时|换到|这时|还会|哪条支路|what about|output|current now)/i.test(text)
 }
 export function resolve(scene:Chalk):Chalk{
@@ -114,7 +114,9 @@ export function revise(previous:Chalk,text:string,given:Given[]):Revise {
     changeValue(p,'value',v*(/减半|halve/i.test(text)?.5:2))
   }else if(switching.test(text)){
     const closed=/闭合|合上|接通|close|reconnect/i.test(text)
-    const old=part&&parts.find(p=>p.kind==='switch'&&(p.a===part.b||p.b===part.a))
+    const inSeries=(pin:unknown)=>parts.filter(e=>e.a===pin||e.b===pin).length===2
+    const old=part&&parts.find(p=>p.kind==='switch'&&
+      ([part.a,part.b].some(pin=>(p.a===pin||p.b===pin)&&inSeries(pin))))
     const sw=part?.kind==='switch'?part:part?old:single(parts.filter(p=>p.kind==='switch'))
     if(sw)update(sw,{closed})
     else if(part&&part.kind==='resistor'&&!closed){

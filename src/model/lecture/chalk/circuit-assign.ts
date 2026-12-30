@@ -121,9 +121,11 @@ export function markQuestion(text:string,parts:Part[]){
   const quantity=/功率|power/i.test(q)?'power':/电压|电位差|压降|voltage|drop across|potential drop/i.test(q)?'voltage':/电流|current/i.test(q)?'current':''
   if(quantity){
     const id=q.match(/(?<![a-zA-Z0-9])([RVUICD]\d+|R(?:in|f|g|L))(?![a-zA-Z0-9])/i)?.[1]
-    const byValue=givens(q).find(x=>x.unit==='Ω'&&/^(?:的|上|这|那|\s*电阻|\s*resistor|\s*branch)/i.test(x.right)&&(!x.left||/通过|看|across|through|the$/i.test(x.left)))
+    const byValue=givens(q).find(x=>x.unit==='Ω'&&/^(?:的|上|这|那|支路|分支|那一支|两端|电阻|resistor|branch|电流|压降|电压|功率|$)/i.test(x.right)&&(!x.left||/通过|流过|经过|看|沿|across|through|in|the$/i.test(x.left)))
     const pins=parts.filter(p=>p.kind==='resistor'&&p.value===byValue?.value)
-    const p=parts.find(p=>p.id.toLowerCase()===id?.toLowerCase())??(pins.length===1?pins[0]:undefined)
+    const named=parts.find(p=>p.id.toLowerCase()===id?.toLowerCase())
+    if(byValue&&!named&&pins.length!==1)throw Error('给出这条支路的元件编号。 / Identify this branch by its component label.')
+    const p=named??(pins.length===1?pins[0]:undefined)
     if(p&&!/总电流|总功率|total/i.test(q)){p.find=quantity;return}
     if(quantity==='current'&&parts.some(p=>p.kind==='capacitor')){
       const cap=parts.find(p=>p.kind==='capacitor')!,r=parts.find(p=>p.kind==='resistor')

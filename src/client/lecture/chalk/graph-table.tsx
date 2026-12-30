@@ -39,11 +39,12 @@ function matrixCell({g,zh,frame:f,focus,select}:Props,i:number,j:number){
   const {arcs,text}=cell(g,i,j)
   const id=arcs[0]?.edge.id
   const pairFocus=focus.length===2&&focus[0]===g.vertices[i]!.id&&focus[1]===g.vertices[j]!.id
+  const guide=focus.length===2&&(focus[0]===g.vertices[i]!.id||focus[1]===g.vertices[j]!.id)
   const active=pairFocus||arcs.some(a=>focus.includes(a.edge.id)||f.arc?.edge.id===a.edge.id&&f.arc.from===i)
   const row=focus.length===1&&focus[0]===g.vertices[i]!.id
   const pair=g.vertices[i]!.name+(zh?' 行，':' row, ')+g.vertices[j]!.name+(zh?' 列，':' column, ')
   const title=pair+(id?text:zh?'无边':'no edge')
-  return <td key={j} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
+  return <td key={j} data-guide={guide} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
     {id?<button title={title} aria-label={title} type="button" data-chalk-id={id} onClick={()=>select(id)}>{text}</button>:text}
   </td>
 }
@@ -51,18 +52,19 @@ export function Matrix(p:Props){
   const {g,zh,focus,select}=p
   const label=zh?'邻接矩阵':'Adjacency matrix'
   const multi=g.rows.some(row=>new Set(row.map(a=>a.to)).size<row.length)
-  const header=(i:number)=>{
+  const pair=focus.length===2&&focus.every(id=>g.vertices.some(v=>v.id===id))
+  const header=(i:number,axis:0|1)=>{
     const v=g.vertices[i]!
-    return <button type="button" data-chalk-id={v.id} data-lit={focus.includes(v.id)} onClick={()=>select(v.id)}>{v.name}</button>
+    return <button type="button" data-chalk-id={v.id} data-lit={pair?focus[axis]===v.id:focus.includes(v.id)} onClick={()=>select(v.id)}>{v.name}</button>
   }
   return <div className="dt2-gph-view">
     <div className="dt2-gph-key"><b>{label}</b>{zh?'行是出发点，列是到达点。':'From row to column.'}</div>
     <div className="dt2-gph-scroll">
       <table className="dt2-gph-matrix" aria-label={label}>
         <thead><tr><th scope="col" aria-label={zh?'从行到列':'From row to column'}>↗</th>
-          {g.vertices.map((v,i)=><th key={v.id} scope="col">{header(i)}</th>)}</tr></thead>
+          {g.vertices.map((v,i)=><th key={v.id} scope="col">{header(i,1)}</th>)}</tr></thead>
         <tbody>{g.vertices.map((v,i)=><tr key={v.id}>
-          <th scope="row">{header(i)}</th>
+          <th scope="row">{header(i,0)}</th>
           {g.vertices.map((_,j)=>matrixCell(p,i,j))}
         </tr>)}</tbody>
       </table>

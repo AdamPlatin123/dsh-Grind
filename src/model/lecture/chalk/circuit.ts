@@ -2,7 +2,7 @@ import { discrepancy } from './circuit-compare.js'
 import { assign, markQuestion, scoreTopic } from './circuit-assign.js'
 import { metric, nominal, ohmic, supply, units } from './circuit-net.js'
 import { flowing, junction, nameOf, outcome, selected, teach, study } from './circuit-report.js'
-import { follow, preview, revise } from './circuit-revise.js'
+import { follow, preview, revise, resolve } from './circuit-revise.js'
 import { read, solve, validate } from './circuit-solve.js'
 import { clean, givens, withoutReferences } from './circuit-values.js'
 import type { Result } from './circuit-solve.js'
@@ -101,12 +101,62 @@ function drafts(scene:Chalk,s:Result,zh:boolean,unitTest:boolean):Draft[]{
   return steps
 }
 
+/** A follow-up may mention one branch to change and another one to read.
+ * Resolve the two clauses separately. A second resistance in the question is never a replacement value.
+ */
+function followCircuit(before:Chalk,text:string,zh:boolean) {
+  const pieces=text.split(/[,;。]|\bthen\b|(?:之后|以后|后[，,]?)(?=[看问求通另流这现那 0-9R])|(?<=支路)(?=再?[看算求])|(?=再?[求算]一?下?[\dR])/i)
+    .map(s=>s.trim()).filter(Boolean)
+  const tail=pieces.at(-1)??''
+  if(pieces.length>1&&/(?:电流|电压|压降|功率|voltage|current|power)/i.test(tail)&&
+    !/(?:改为|改成|换|调到|变成|断开|闭合|替换|接到|switch|change|replace|disconnect)/i.test(tail)){
+    const command=pieces.slice(0,-1).join(', ')
+    const edit=revise(before,command,givens(command))
+    const next=preview(before,edit)
+    const selection=next.parts.map(p=>{const x={...p};delete x.find;return x})
+    markQuestion(tail,selection)
+    const selected=selection.find(p=>p.find)
+    if(selected){
+      const old=next.parts.find(p=>p.find)
+      if(old&&old.id!==selected.id){
+        // Remove a single 'find' marker atomically without dropping bindings or net labels.
+        const original=before.parts.find(p=>p.id===old.id)
+        if(!original)throw Error('请单独指定读数元件。 / Name the measurement point separately.')
+        const copy={...original,...edit.set?.find(e=>e.id===old.id)}
+        delete copy.find
+        edit.drop=[...edit.drop??[],old.id]
+        edit.add=[...edit.add??[],copy]
+        edit.set=edit.set?.filter(e=>e.id!==old.id)
+      }
+      const changing=edit.set?.find(p=>p.id===selected.id)??edit.add?.find(p=>p.id===selected.id)
+      if(changing)changing.find=selected.find
+      else edit.set=[...edit.set??[],{id:selected.id,find:selected.find}]
+      edit.focus=[selected.id]
+    }
+    return changed(before,edit,zh)
+  }
+  if(pieces.length===1&&!/(?:断开|闭合|接通|替换|提高|降低|改变|改为|改成|加上|换|移除|拿掉|去掉|调到|升至|开关|disconnect|replace|change|remove|add)/i.test(text)
+    &&/(?:支路|电阻|电流|电压|功率|voltage|current|power)/i.test(text)){
+    const selection=resolve(before).parts.map(p=>{const x={...p};delete x.find;return x})
+    markQuestion(text,selection)
+    const where=selection.find(p=>p.find)
+    if(where&&where.kind==='resistor') {
+      const point={type:'revise' as const,target:before.id,focus:[where.id]}
+      const net=solve(preview(before,point))
+      const edge=net.net.edges.find(e=>e.id===where.id)!
+      const k=where.find as 'current'|'voltage'|'power'
+      return {steps:[{do:point,say:nameOf(edge,k,zh)+' '+metric(read(net,edge,k),units[k])+(zh?'。':'.')}]}
+    }
+  }
+  return changed(before,revise(before,text,givens(text)),zh)
+}
+
 function plan(q:Inquiry):Proposal|undefined{
   if(score(q)<2)return
   try{
     let text=clean(q.text),g=givens(text)
     if(q.previous?.domain==='circuit'&&continuing(q)){
-      return changed(q.previous,revise(q.previous,text,g),q.zh)
+      return followCircuit(q.previous,text,q.zh)
     }
     const background=clean(q.context)
     if(!g.length&&background&&!text.includes(background)&&scoreTopic(background)>0){

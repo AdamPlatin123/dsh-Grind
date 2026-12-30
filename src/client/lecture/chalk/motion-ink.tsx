@@ -43,6 +43,7 @@ export function labels(width:number,height:number,occupied:Box[]=[],size=13) {
       for(const angle of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*3/4,-Math.PI*3/4,Math.PI]){
         const heading=where+angle
         const pos={x:within(anchor.x+Math.cos(heading)*(r+w*.52),w/2+2,width-w/2-2),y:within(anchor.y+Math.sin(heading)*r,h/2+2,height-h/2-2),w,h}
+        if(Math.abs(pos.x-anchor.x)<w/2+8&&Math.abs(pos.y-anchor.y)<h/2+6)continue
         if(!overlaps(pos)){selected=pos;break}
       }
       if(selected)break
