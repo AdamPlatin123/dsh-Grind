@@ -9,6 +9,7 @@ import { Icon } from '../ui/icons.js'
 import { PlainSwitch } from '../ui/plain.js'
 import { useLocale } from '../text.js'
 import { ModelButton } from './model.js'
+import { VoiceButton, VoiceSettingsDialog } from '../tts/dialog.js'
 import { useStudyText } from './text.js'
 import { updatingFrom, useUpdate } from './update.js'
 
@@ -38,8 +39,10 @@ export function About({ now }: { readonly now?: Date }): ReactNode {
       <div className="dt2-about-open">
         {(fresh || phase !== 'idle') && <button type="button" className="dt2-btn" data-dt2-action="new-version" aria-haspopup="dialog" onClick={() => setOpen(true)}>{title}</button>}
         <ModelButton />
+        <VoiceButton />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="about" aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="chat" size={16} />{about.open}</button>
       </div>
+      <VoiceSettingsDialog />
       {open && (
         <dialog ref={box} className="dt2-about" aria-labelledby="dt2-about-title" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === box.current) box.current.close() }}>
           <div className="dt2-about-body">

@@ -33,6 +33,8 @@ export interface StudyHost {
   ready(): Promise<void>
   /** 新建一个对话，不切过去。绝不拿现成的空白对话来用：那是学习者自己的。 */
   newSession(): Promise<string>
+  /** 新建一个普通 DSH 对话并切到主区（用于 GPT-SoVITS 安装/排错）。 */
+  openPlainSession?(): Promise<string | undefined>
   showPanel(): void
 }
 export class NoWorkspaceError extends Error {}
@@ -106,6 +108,10 @@ export function bindStudyHost(next: StudyHost): () => void {
   host = next
   return () => { if (host === next) host = undefined }
 }
+
+/** 打开一个新的普通 DSH 对话（给 GPT-SoVITS 安装/排错用）。 */
+export const openPlainSession = (): Promise<string | undefined> =>
+  host?.openPlainSession ? host.openPlainSession().catch(() => undefined) : Promise.resolve(undefined)
 
 /* ------------------------------------------------------------- 读取 */
 

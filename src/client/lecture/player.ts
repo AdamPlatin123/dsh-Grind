@@ -135,6 +135,7 @@ export class LecturePlayer {
   }
 
   setVoice(voice: Voice): void {
+    if (this.#voice === voice) return
     this.#voice = voice
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, this.#at())
     this.#emit()
@@ -326,24 +327,22 @@ export class LecturePlayer {
     /** 前面说过的算上，圈字的时机才对得上。 */
     const before = speechMs(text, this.#rate) * (from / (text.length || 1))
     this.#from = from; this.#sentenceMs = before
-    this.#voice.prepare?.(this.#coming(index))
     this.#stopVoice = this.#voice.speak(text, { rate: this.#rate, from,
       onStart: () => { this.#live = true; this.#spoke = true; this.#sentenceMs = before; this.#emit() },
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
-        this.#voice = silentVoice
-        this.#hooks.onVoiceFail?.()
-        this.#say(index, this.#at())
-        this.#emit()
+        if (this.#voice.strict) { this.#hush(); this.#phase = 'paused'; this.#emit(); return }
+        this.#voice = silentVoice; this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
       },
     })
+    this.#voice.prepare?.(this.#coming(index))
   }
 
   #coming(index: number): string[] {
     const beat = this.#order[this.#active]
     const flows = this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered())
-    return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, next: this.#order[this.#shown], flows, invite: this.#inviteAt(this.#shown) })
+    return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, next: this.#order[this.#shown], ahead: this.#order.slice(this.#shown, this.#shown + Math.max(5, this.#voice.prefetchCount ?? 2)), limit: this.#voice.prefetchCount ?? 2, flows, invite: this.#inviteAt(this.#shown) })
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }

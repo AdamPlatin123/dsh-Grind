@@ -94,12 +94,22 @@ export interface Breakpoint {
 export const anchorsFor = (segments: readonly Segment[], known: ReadonlyMap<string, string>, at: string | undefined): (readonly [string, string])[] =>
   at === undefined ? [] : segments.flatMap(({ id, kind, anchor }) => (kind === 'answer' && anchor === undefined && !known.has(id) ? [[id, at] as const] : []))
 
-/** 紧跟着要说的两句。停在提问或者一段末尾不接着讲的，后面那句不一定会说，就不备。`waiting`：正等人猜的那一步，猜完说的是它自己的话。 */
-export function comingUp(rest: readonly Sentence[], { waiting, beat, next, flows, invite }: { readonly waiting: Beat | undefined; readonly beat: Beat | undefined; readonly next: Beat | undefined; readonly flows: boolean; readonly invite: string | undefined }): string[] {
-  if (waiting?.step.do?.type === 'physics') return rest.slice(0, 2).map(({ aloud }) => aloud)
-  const then = waiting ?? next
-  const goes = then !== undefined && (then.part === beat?.part || flows)
-  return [...rest, ...(goes ? linesOf((waiting ? undefined : invite) ?? then.step.say, saidIn(then)) : [])].slice(0, 2).map(({ aloud }) => aloud)
+/** 紧跟着要说的几句（默认 2 句，传入 `limit` 与 `ahead` 时可跨后续几步连续提前缓存）。停在提问或者一段末尾不接着讲的，后面那句不一定会说，就不备。 */
+export function comingUp(rest: readonly Sentence[], { waiting, beat, next, flows, invite, ahead = [], limit = 2 }: { readonly waiting: Beat | undefined; readonly beat: Beat | undefined; readonly next: Beat | undefined; readonly flows: boolean; readonly invite: string | undefined; readonly ahead?: readonly Beat[] | undefined; readonly limit?: number | undefined }): string[] {
+  if (waiting?.step.do?.type === 'physics') return rest.slice(0, limit).map(({ aloud }) => aloud)
+  const out: Sentence[] = [...rest]
+  const queue = waiting ? [waiting, ...ahead] : next ? [next, ...ahead.slice(1)] : []
+  let prev = beat
+  for (let i = 0; i < queue.length && out.length < limit; i += 1) {
+    const step = queue[i]!
+    const goes = step.part === prev?.part || flows
+    if (!goes) break
+    const text = i === 0 && !waiting ? (invite ?? step.step.say) : step.step.say
+    out.push(...linesOf(text, saidIn(step)))
+    if (step.step.do?.type === 'ask' && step.segment.reply === undefined) break
+    prev = step
+  }
+  return out.slice(0, limit).map(({ aloud }) => aloud)
 }
 
 /** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
