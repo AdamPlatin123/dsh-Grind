@@ -1,0 +1,167 @@
+/** Context-sensitive parsing for spoken graph questions. Preserve the original labels and order. */
+import type { Inquiry } from './types.js'
+import type { Algorithm, Display, Network, Order } from './graph-data.js'
+import { cleanText, declarations, readLinks, type Direction, type Link } from './graph-read.js'
+
+export const wantsBfs=/\bBFS\b|广度优先|宽度优先|广搜|层序遍历|breadth[ -]first/i
+export const wantsDfs=/\bDFS\b|深度优先|深搜|depth[ -]first/i
+const dijkstra=/Dijkstra|迪杰?克?斯特拉|狄克斯特拉|迪杰斯特拉/i
+const shortest=/最短路|最短距离|路径最短|哪条路更短|最便宜的路径|最少(?:经过|走)?几条边|最少边数|最少跳数|最少[^,，。]{0,8}几条边|最小路径|shortest (?:route|path|distance)|fewest hops/i
+const directed=/有向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)有向|单向边|\bdigraph\b|\bdirected\b/i
+const undirected=/无向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)无向|双向边|\bundirected\b/i
+const graphConcept=/图论|图(?:这种|这个|的)?(?:数据)?结构|图的(?:定义|概念|邻接|存储|表示|遍历|边|顶点|结点|节点|连通性|路径|度|组成|构成)|边集|顶点集|有权图|带权(?:无向|有向)?图|(?:连通|完全|二部|简单)图|出度|入度|孤立点|邻接(?:点|矩阵|表)|数据结构.{0,12}(?:的图|[“「《「‘‘' ]图|图(?:$|[和与，。、!?？]))|(?:图|graph).{0,10}(?:数据结构|data structure)|\b(?:vertices|adjacency (?:matrix|list)|graph theory|graph traversal|weighted graph|isolated vertex|vertex degree|data structures?.{0,12}graphs?)\b/i
+const conflict=/函数|曲线|横轴|纵轴|正弦|余弦|位移|光学|质量|受力|波形|电流|电势|电压|二极管|电阻|电路|电容|电场|电感|运放|半导体|化学|原子|反应|核酸|胰岛|物质|代谢|递质|光子|电子|流程图|统计图|柱状图|散点图|直方图|折线图|二叉树|图像|插图|几何|向量|平面|等比|积分|信号|有向线段|有向量|multimeter|voltage|circuit|current|waveform|probability|sine|function|plot |binary tree|\by\s*=/i
+const concrete=/[→↔←]|[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]\s*[-–—]\s*[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]|(?:有|加|删|改|权|无向|有向)?边(?:是|为|集|\s*[:=]|\s*[A-Z]|[(<])|[VE]\s*=\s*\{|(?:nodes|vertices|edges)\b.{0,10}[=:({]/iu
+const details=/(?:图|点|边|遍历|邻接|起点|入队|出队|回溯|连|访问|到达|走法|路径|节点|[Vv]=|[Ee]=|edge|vertex|graph|start|queue|stack|visit|reachable|weight)/i
+export const followUp=/^(?:再|然后|现在|沿用|如果|那么|那|换|把|将|改|删|去|移|补|加|添|倒|反|只看|用|从|以|同一|接着|继续|这|now |then |instead |keep |change |replace |remove |delete |add |what if |switch |start |use )/i
+export const editing=/删除|删掉|移除|去掉|减去|拿掉|断开|加(?:入|上|一条|一条边|一条弧|边|个|一个|节点|顶点)|添加|增(?:加|设|添)|新增|补(?:一条|上)|反向|翻转|反过来|改(?:成|为|到|回|走)|调成|调整|换(?:成|为|到|从)|改从|重连|交换|删|添|多连|改用|remove|delete|drop |reverse|add |change|replace|connect |switch|instead|make (?:it|the)|insert /i
+const strongly=(s:string)=>graphConcept.test(s)||directed.test(s)||undirected.test(s)||wantsBfs.test(s)||wantsDfs.test(s)||dijkstra.test(s)
+export function score(q:Inquiry):number {
+  const s=cleanText(q.text).trim(),known=q.previous?.domain==='graph'
+  if(!s||conflict.test(s)&&!/(?:有向图|无向图|图论|邻接表|邻接矩阵|BFS|DFS|Dijkstra|图结构|graph theory)/i.test(s))return 0
+  if(strongly(s)||/^(?:图结构|图论|graphs?|digraphs?)[。?？!]?$/i.test(s)&&!conflict.test(q.context))return 5
+  if(known&&(followUp.test(s)||/connect\b|between .+ and|连起来/i.test(q.text)||details.test(s)||editing.test(s)||concrete.test(s)||/\b(?:to|from)\s+\w/i.test(s)))return 5
+  if(strongly(q.context)&&!conflict.test(q.context)&&(concrete.test(s)||details.test(s)))return 4
+  if(shortest.test(s)&&(!conflict.test(q.context)||concrete.test(s)))return 3
+  if(conflict.test(q.context))return 0
+  if(/(?:图|边|点|graph|edges?|nodes?)\s*[:=]?\s*.{0,12}(?:[A-Za-z0-9]\s*[-→↔←]|[VE]\s*=\s*\{|[<(][^)]{1,15},)/i.test(s)&&concrete.test(s))return 3
+  if(/^(?:数据结构[：:的\s]*)?图[。?？!]?$/i.test(s)&&/(?:算法|计算机|数据结构|图论|graph)/i.test(q.context))return 4
+  if(concrete.test(s)&&/(?:[a-zA-Z0-9甲乙丙丁戊己庚辛壬癸]\s*[→←↔]\s*[a-zA-Z0-9甲乙丙丁戊己庚辛壬癸])/.test(s)&&s.split(/[→←↔]/).length>=3)return 2
+  return 0
+}
+
+const count=(s:string)=>{
+  if(/^\d+$/.test(s))return Number(s)
+  const [a,b]=s.split('十')
+  const digit=(n:string)=>n==='两'?2:'零一二三四五六七八九'.indexOf(n)
+  return b===undefined?digit(s):(a?digit(a):1)*10+(b?digit(b):0)
+}
+export function counts(s:string) {
+  const n=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:个)?(?:顶点|结点|节点|个点)|(\d+)\s+(?:vertices|nodes)/i)
+  const m=s.match(/(?<!第|[0-9])([0-9零一二三四五六七八九十两]+)\s*(?:条(?:有向|无向)?边|条弧)|(\d+)\s+edges/i)
+  return {n:n?count(n[1]??n[2]!):undefined,m:m?count(m[1]??m[2]!):undefined}
+}
+export function direction(s:string):Direction{
+  return undirected.test(s)?false:directed.test(s)?true:undefined
+}
+function view(s:string):Display|undefined {
+  const table=/邻接表|adjacency list|看表|用表|换成表/i.test(s)
+  const matrix=/邻接矩阵|adjacency matr|矩阵/i.test(s)
+  if(matrix&&table)return 'both'
+  if(matrix)return 'matrix'
+  if(table)return 'list'
+  if(/只看图|只留图|只要图|graph only/i.test(s))return 'graph'
+  return undefined
+}
+function algorithm(s:string,weighted:boolean):Algorithm|undefined{
+  if(dijkstra.test(s))return 'dijkstra'
+  if(wantsBfs.test(s))return 'bfs'
+  if(wantsDfs.test(s))return 'dfs'
+  if(shortest.test(s))return weighted&&!/最少(?:经过|走)?几条边|最少边数|最少跳数|fewest hops/i.test(s)?'dijkstra':'bfs'
+  if(/图的遍历|遍历(?:这个|一下|全图|图)|graph traversal/i.test(s))return 'bfs'
+  return undefined
+}
+function order(s:string):Order|undefined{
+  if(/从大到小|(?:字母|编号|数字)?[倒降逆]序|逆字母|descending|reverse (?:lexical|alphabetical)/i.test(s))return 'desc'
+  if(/字母|字典序|从小到大|升序|按编号|按序号|小的优先|alphabetical|ascending|lexicograph/i.test(s))return 'asc'
+  if(/输入顺序|给定顺序|列出的顺序|插入顺序|边的顺序|input order|insertion order/i.test(s))return 'input'
+  return undefined
+}
+const simple=String.raw`("[^"\n]{1,40}"|[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\d_₀-₉]+|[甲乙丙丁戊己庚辛壬癸])`
+const rx=(s:string)=>new RegExp(s,'iu')
+const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+const unquote=(s:string|undefined)=>s?.replace(/^"|"$/g,'')
+export function endpoints(text:string,names:string[]){
+  const han=names.filter(x=>/^[\p{Script=Han}]+$/u.test(x)).sort((a,b)=>b.length-a.length)
+  const vertex=han.length?'('+han.map(escape).join('|')+'|'+simple.slice(1):simple
+  const from=String.raw`(?:起点|起始点|源点|出发点|起始顶点|开始点|初始结点)\s*(?:设(?:置)?|调|换|改|变|选)?\s*(?:为|成|到|是|用|在|取|选|从|改为|设为|选择|[:=])?\s*`
+  const a=text.match(rx(from+vertex))??text.match(rx(String.raw`(?:从|以|起于|由|从顶点|从节点|从结点|\bfrom\s+|\bstart(?:ing)?(?!\s+(?:BFS|DFS|Dijkstra)\b)(?:\s+(?:at|from|with|vertex|node))?\s*[:=]?\s*|\bsource\s*[=:]?\s*|\b(?:bfs|dfs)\s*\(\s*)`+'\\s*'+vertex+'(?![-→↔])'))
+    ??text.match(rx(vertex+String.raw`\s*(?:作为起点|为起点|为源点|作起点|开始遍历|出发|起步)`))
+  const target=text.match(rx(String.raw`(?:终点|目标点|目标顶点|目的地|目的点|终止点|目标结点|target|destination)\s*(?:设|换|改|变|选)?\s*(?:为|成|到|是|选|[:=])?\s*`+vertex))
+  const routeText=cleanText(text).replace(/(?:[顶结节]点|编号)\s*[\w]+\s*(?:到|至)\s*[\w]+/g,'')
+    .replace(/(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])\s*到\s*(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])(?=\s*(?:的)?(?:边|权|花费|代价|成本|长度))/g,'')
+  const path=dijkstra.test(text)||wantsBfs.test(text)||wantsDfs.test(text)||shortest.test(text)||/可达|能否到|能走到|到达|\bpath\b|\breach(?:able)?\b/i.test(text)
+    ?routeText.match(rx(vertex+String.raw`\s*(?:到达|到|能否到|能走到|至|\bto\b)\s*`+vertex)):undefined
+  return {start:unquote(a?.[1]??path?.[1]),to:unquote(target?.[1]??path?.[2])}
+}
+
+export function task(text:string,names:string[],weighted:boolean,previous?:Network) {
+  const ends=endpoints(text,names)
+  const existing=previous&&previous.start>=0?previous.vertices[previous.start]!.name:undefined
+  const goal=previous&&previous.target>=0?previous.vertices[previous.target]!.name:undefined
+  const method=algorithm(text,weighted)??previous?.algorithm??'none'
+  return {algorithm:method,start:ends.start??existing??(method!=='none'?names[0]:undefined),to:ends.to??goal,
+    order:order(text)??previous?.order??'input',view:view(text)??previous?.view??(/图结构|图的存储|图的表示|数据结构.{0,12}图|图的数据结构|graph (?:representation|data structure)/i.test(text)?'list':'graph')}
+}
+
+export interface ParsedGraph {
+  links:Link[]
+  names:string[]
+  declared:string[]
+  directed:Direction
+  error?:string|undefined
+}
+
+/** A 0/1 adjacency matrix is unambiguous. Other matrices need an explicit absence convention. */
+function matrixRows(text:string,declared:string[],dir:Direction):ParsedGraph|undefined {
+  if(!/邻接矩阵|adjacency matrix/i.test(text)||!/(?:\[\s*[[(]|\[[0-9.+\s∞·,\-]+[,;]|(?:矩阵|matrix)\s*[:=为]?\s*\(\s*[-+.\d∞·])/i.test(text))return
+  const rows=Array.from(text.matchAll(/[[(]([0-9.+\s∞·,;\-]+)[\])]/gu)).flatMap(m=>m[1]!.split(';').map(x=>x.trim().split(/[,\s]+/)))
+  const n=rows.length
+  if(!n)return
+  const names=declared.length?declared:Array.from({length:n},(_,i)=>String(i+1))
+  const links:Link[]=[]
+  const fail=(error:string)=>({error,names,links,declared,directed:dir})
+  if(rows.some(r=>r.length!==n)||n!==names.length)return fail('A square matrix needs one vertex for each row.')
+  const weighted=rows.some(r=>r.some(x=>x==='·'||x==='∞'))
+  if(!weighted&&!rows.every(r=>r.every(x=>x==='0'||x==='1')))return fail('Mark absent edges with · in a weighted matrix.')
+  const symmetric=rows.every((row,i)=>row.every((item,j)=>item===rows[j]![i]))
+  if(dir===false&&!symmetric)return fail('The given undirected adjacency matrix is not symmetric.')
+  const isDirected=dir??!symmetric
+  for(let u=0;u<n;u++)for(let v=0;v<n;v++){
+    const x=rows[u]![v]!
+    if((!isDirected&&u>v)||x==='∞'||x==='·'||(!weighted&&x==='0'))continue
+    if(!Number.isFinite(Number(x)))return fail('A matrix entry is not a number.')
+    links.push({a:names[u]!,b:names[v]!,weight:weighted?Number(x):undefined,directed:isDirected,at:0})
+  }
+  return {links,names,declared,directed:isDirected}
+}
+
+function adjacencyRows(text:string,declared:string[],dir:Direction):ParsedGraph|undefined {
+  const rows=new Map<string,string[]>()
+  for(const m of text.matchAll(/([\p{L}0-9_]+)\s*:\s*\[([^\][\n]+|)\]/gu)){
+    const name=m[1]!.replace(/^邻接表/,'')
+    if(!name||/^(?:顶点|边|图|vertices|edges|graph)$/i.test(name))continue
+    rows.set(name,m[2]!.trim().split(/[、,\s]+/).filter(Boolean))
+  }
+  if(!rows.size)return
+  const names=[...new Set([...declared,...rows.keys(),...[...rows.values()].flat()])]
+  const links:Link[]=[]
+  let paired=true
+  for(const [a,targets] of rows){
+    for(const b of targets)if(!rows.get(b)?.includes(a))paired=false
+  }
+  const isDirected=dir??!paired
+  for(const [a,targets] of rows){
+    for(const b of targets){
+      if(!/^[\p{L}0-9_]+$/u.test(b))return {links:[],names,declared,directed:dir,error:'Use plain vertex names in adjacency rows.'}
+      const reverse=rows.get(b)?.filter(x=>x===a)
+      if(!isDirected&&reverse&&reverse.length!==targets.filter(x=>x===b).length)return {links:[],names,declared,directed:dir,error:'The two adjacency rows do not list the same number of copies of an undirected edge.'}
+      if(!isDirected&&reverse?.length&&names.indexOf(b)<names.indexOf(a))continue
+      links.push({a,b,directed:isDirected,at:0})
+    }
+  }
+  return {links,names,declared,directed:isDirected}
+}
+
+export function parseQuestion(raw:string,previous?:Network):ParsedGraph{
+  const text=cleanText(raw),declared=declarations(text),dir=direction(text)
+  const matrix=matrixRows(text,declared,dir)
+  if(matrix)return matrix
+  const list=adjacencyRows(text,declared,dir)
+  if(list)return list
+  const links=readLinks(text,{known:previous?.vertices.map(v=>v.name)??declared,directed:dir,edit:!!previous})
+  const all=links.flatMap(l=>[l.a,l.b])
+  const names=[...new Set(/(?:[Vv]\s*=|顶点|节点|结点|vertices|nodes)\s*(?:集|顺序|集合)?\s*(?:为|是|有|包括|[:={]|\s+[a-zA-Z](?=[,、]))/i.test(text)
+    ?[...declared,...all]:[...all,...declared])]
+  return {links,names,declared,directed:dir}
+}
