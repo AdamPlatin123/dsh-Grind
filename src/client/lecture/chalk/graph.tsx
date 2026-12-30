@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { frameOf } from '../../../model/lecture/chalk/graph-run.js'
-import { graphLabel, methodName } from '../../../model/lecture/chalk/graph-data.js'
+import { graphLabel, methodName, network } from '../../../model/lecture/chalk/graph-data.js'
 import { Edit } from './graph-edit.js'
 import { Paper } from './graph-paper.js'
 import { List, Matrix, RecordStrip } from './graph-table.js'
@@ -51,6 +51,10 @@ const css=`
 .dt2-gph .dt2-gph-list td{text-align:left;white-space:normal;padding:2px 0 2px 5px}
 .dt2-gph .dt2-gph-list td button{display:inline-flex;min-width:36px;align-items:baseline;gap:5px;justify-content:center}
 .dt2-gph .dt2-gph-list tr:not(:last-child) td{border-bottom:1px solid color-mix(in srgb,var(--chalk-line) 60%,transparent)}
+.dt2-gph .dt2-gph-prior{font-size:12px;font-weight:450;color:var(--chalk-sub);white-space:nowrap}
+.dt2-gph .dt2-gph-lost{margin:0 4px;display:inline-block;color:var(--chalk-sub);text-decoration-thickness:1.5px}
+.dt2-gph .dt2-gph-list [data-gained=true]{color:var(--chalk-blue);font-weight:660;text-decoration:underline;text-underline-offset:3px}
+.dt2-gph .dt2-gph-matrix [data-changed=true]{white-space:nowrap;padding:0 5px}
 .dt2-gph-history{display:grid;gap:4px;margin-top:4px}
 .dt2-gph-track{display:flex;align-items:baseline;gap:9px}
 .dt2-gph-track>span:first-child{color:var(--chalk-sub);min-width:4.5em;font-size:13px;flex-shrink:0}
@@ -110,7 +114,10 @@ export function View(props:ChalkViewProps) {
   const table=!hidden&&g.view!=='graph'
   const wide=table&&!narrow&&w>=530
   const paper=Math.min(Math.floor(wide?(w-16)*1.2/2.2:w),Math.min(762,Math.max(412,224+g.vertices.length*47)))
-  const linked={g,zh,focus,frame:now,select}
+  const from=props.previousGraph
+  const old=table&&from?.id===scene.id&&from.domain==='graph'?network(from):undefined
+  const before=old&&old.vertices.length===g.vertices.length&&old.vertices.every((v,i)=>v.id===g.vertices[i]!.id&&v.name===g.vertices[i]!.name)?old:undefined
+  const linked={g,zh,focus,frame:now,select,before}
   const tie=g.order==='input'?(zh?'按边的给定次序':'Edge input order'):g.order==='asc'?(zh?'按点名升序':'Labels ascending'):(zh?'按点名降序':'Labels descending')
   return <div ref={root} className="dt2-gph" data-narrow={narrow||w<405}>
     <style>{css}</style>

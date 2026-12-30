@@ -2,6 +2,8 @@
  * Select only operations implied by this line and the same, already checked construction.
  */
 import { barrierCue,locatedParts,regionCue } from './chalk-progress.js'
+import { rayAt } from './motion-speech.js'
+import { mentionsRow, rowReference } from './row-reference.js'
 import { routeCue } from './route-cue.js'
 import { productCue } from './sample-cue.js'
 import { spokenPhase } from './phase.js'
@@ -58,6 +60,8 @@ function timed(s:Chalk,line:string):number|undefined {
   }
   if(s.domain==='algebra'&&/下一步消|接着消|再消去|然后交换|接着交换|next elimination/i.test(line))return Math.min(length,at+1)
   if(s.domain==='motion'){
+    const refraction=rayAt(s,line)
+    if(refraction!==undefined)return refraction
     const clock=s.parts.find(p=>p.kind==='clock')
     if(/[?？]|如果|假设|会不会|what if/i.test(line))return
     const moments=line.match(/\d\s*(?:秒|s\b)/ig)??[]
@@ -105,6 +109,7 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
     const product=productCue(s,line)
     if(product)return product
   }
+  if(s.domain==='graph'&&mentionsRow(line))return rowReference(s,line)
   if(s.domain==='graph'&&!viewOf(line)){
     const path=routeCue(s,line)
     if(path)return path

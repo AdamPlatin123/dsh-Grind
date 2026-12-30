@@ -8,7 +8,13 @@ import { comparesRoutes,declareVertices,liftDiagram,statedEdges,startWalk } from
 import { beside,followCue } from './cue.js'
 import { collectorScope } from './collector-scope.js'
 import { pointerDiagram } from './pointers.js'
+import { rowReference } from './row-reference.js'
+import { gridRecall } from './grid-recall.js'
+import { graphDelta } from './graph-delta.js'
+import { graphRecap } from './graph-recap.js'
+import { basisStage } from './basis.js'
 import { collectorStage } from './collector-stage.js'
+import { motionStep } from './motion-speech.js'
 import { graphStart } from './graph-start.js'
 import { originalOnly, suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -161,7 +167,7 @@ export function buildFor(scope:Scope):Paint|undefined {
   const now=choose(spoken)
   const onlyOriginal=originalOnly.test(source)||originalOnly.test(hand?.question??frame.view.lecture.want??'')
   if(onlyOriginal&&a?.type==='chalk'&&a.example)return {step:{say:step.say}}
-  const exact=direct?graphStart(a,prior,first&&!answered?source:'',step.say):undefined
+  const exact=direct?motionStep(graphStart(a,prior,first&&!answered?source:'',step.say),prior,source,step.say):undefined
   const actual=exact?sceneWith(exact,known):undefined
   if(direct) {
     const kind=a.type==='chalk'?a.domain:prior?.domain??target?.engine.domain
@@ -184,6 +190,13 @@ export function buildFor(scope:Scope):Paint|undefined {
   if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
   if(index>0&&shown?.type==='diagram'&&(!a||ordinary.has(a.type))&&
     (!now||now.engine.domain==='graph')&&comparesRoutes(shown,line))return {step}
+  if(index>0&&shown?.type==='schematic'&&d?.kind==='wiring'&&!d.mismatch&&!d.analog&&!d.device&&!d.models.length&&(!d.goal?.id||d.goal.id===shown.id)){
+    const recalled=gridRecall(source,steps,index,shown)
+    if(recalled)return {step:recalled,status:'reused'}
+  }
+  const basis=basisStage(source,steps,index,known,scope.latest,scope.id)
+  if(typeof basis==='string')return {missing:{d:d??shape('math',step,zh),why:basis,remove:false}}
+  if(basis)return {step:basis,status:'basis'}
   if(index>0&&shown?.type==='physics'&&!d?.mismatch&&!d?.analog?.blocked){
     const stage=collectorStage(shown,steps,index,source,scope.id)??collectorScope(shown,known,steps,index,source)
     if(stage)return {step:stage,status:stage===step?'reused':'calculated'}
@@ -200,7 +213,16 @@ export function buildFor(scope:Scope):Paint|undefined {
       return {step:beside(step,{...diagram,id:scope.id()}),status:'pointers'}
     }
   }
+  if(previous?.domain==='graph'&&!step.beside&&(!a||ordinary.has(a.type))){
+    const seen=frame.prior.flatMap(p=>p.steps).concat(steps.slice(0,index))
+    const cue=graphDelta(previous,line,seen)??rowReference(previous,line)
+    if(cue&&revise(previous,cue,zh).ok)return {step:beside(step,cue),status:'pointed'}
+  }
   const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)
+  if(!first&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
+    const cue=graphRecap(previous,line)
+    if(cue&&revise(previous,cue,zh).ok)return {step:beside(step,cue),status:'continued'}
+  }
   if(!hand&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
     const walk=startWalk(previous,line)
     if(typeof walk==='string')return {missing:{d:shape('graph',step,zh),why:walk,remove:false}}

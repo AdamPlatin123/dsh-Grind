@@ -36,7 +36,7 @@ export function BalanceGuess({p,s,w}:Props){
  * of the closed total converted per unit time, not the two populations. */
 export function Flux({s,p,w}:Props){
   const {zh,hidden}=p
-  if(hidden||!s.now||!s.kf||!s.kr||!s.end)return null
+  if(hidden||!s.now||!s.kf||!s.kr)return null
   const shown=s.now.faster??s.now.regular
   const eq=(s.factor??1)*s.kf*s.kr/(s.kf+s.kr)
   const scale=Math.max(shown.forward,shown.reverse,eq)
@@ -61,8 +61,8 @@ export function Flux({s,p,w}:Props){
     </g>
   }
   return <div style={{...quiet,marginTop:7,paddingTop:4,borderTop:'1px solid '+line}} data-chalk-id={s.mix!.id}>
-    <div>{(shown===s.now.faster?(zh?'催化后':'With catalyst'):(zh?'未催化':'Without catalyst'))+
-      (zh?' · 以总量为 1，箭头长短表示转化速率':' · Fraction of the total converted per unit time')+rateSuffix(s,zh)}</div>
+    <div>{(s.cat?(shown===s.now.faster?(zh?'催化后 · ':'With catalyst · '):(zh?'未催化 · ':'Without catalyst · ')):'')+
+      (zh?'以总量为 1，箭头长短表示转化速率':'Fraction of the total converted per unit time')+rateSuffix(s,zh)}</div>
     <svg width="100%" viewBox={`0 0 ${w} 83`} style={svg} aria-label={zh?'当前和平衡时的正逆速率':'Forward and reverse fluxes now and at equilibrium'}>
       {show(0,zh?'当前':'Now',shown.forward,shown.reverse)}
       <path d={`M${w/2} 13V74`} stroke={line} strokeDasharray="3 4"/>

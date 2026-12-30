@@ -3,6 +3,7 @@ import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { solve } from '../../../model/lecture/chalk/catalyst-state.js'
 import type { Scene } from '../../../model/lecture/chalk/catalyst-state.js'
 import { focusK, measured, num, pair, percent, rateSuffix, timeLabel, unchanged } from '../../../model/lecture/chalk/catalyst-reading.js'
+import { Baseline } from './catalyst-baseline.js'
 import { ProfilePlot } from './catalyst-profile.js'
 import { ClockPlot } from './catalyst-clock.js'
 import { Controls } from './catalyst-controls.js'
@@ -21,7 +22,7 @@ function Inputs({s,p}:{s:Scene;p:ChalkViewProps}){
     <span>{zh?'同温 · 封闭 · 双向一级':'Fixed temperature · closed · first order both ways'}</span>
     {!!given.length&&<span data-chalk-id={s.r.id}>{given.join(' · ')+(s.unit?'':rate)}</span>}
     {typeof s.r.K==='number'&&<span data-chalk-id={s.r.id}>K = {num(s.r.K)}</span>}
-    {s.factor!==undefined&&<span style={{color:blue}} data-chalk-id={s.cat.id}>{zh?'正逆同时 × ':'Both rates × '}{num(s.factor)}</span>}
+    {s.cat&&s.factor!==undefined&&<span style={{color:blue}} data-chalk-id={s.cat.id}>{zh?'正逆同时 × ':'Both rates × '}{num(s.factor)}</span>}
     {!clock&&s.mix&&<span data-chalk-id={s.mix.id}>
       {s.initial!==undefined?(zh?'起初 ':'Initially ')+s.to+' '+percent(s.initial)+' ':''}
       {s.duration!==undefined?(zh?'观察到 ':'Through ')+timeLabel(s,s.duration,zh):''}
@@ -69,6 +70,10 @@ export function View(p:ChalkViewProps){
   try{s=solve(p.scene)}catch(e){
     return <div style={quiet}>{p.zh?'请核对反应条件。':e instanceof Error?e.message:'Check the reaction data.'}</div>
   }
+  if(!s.cat)return <div ref={ref} style={{...font,color:ink,lineHeight:1.45,minWidth:0,overflowWrap:'anywhere'}}>
+    <Baseline s={s} p={p} w={Math.max(260,width)}/>
+    {!!p.edit&&!p.hidden&&<Controls key={s.r.id} s={s} p={p} w={width}/>}
+  </div>
   const quiz=focusK(s)&&s.eq!==undefined&&(p.hidden||p.guess!==undefined)
   const timedGuess=measured(s)&&s.end>0&&!!s.final?.faster
   const wantTime=s.end>0&&(!p.hidden||timedGuess)

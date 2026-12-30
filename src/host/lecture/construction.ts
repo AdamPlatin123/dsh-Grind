@@ -12,13 +12,12 @@ import { wordsOnly } from '../../model/lecture/visual/sight.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { handsOf } from '../../model/lecture/pending.js'
 
-const language = 'Live board actions for whiteboard_teach. Each step has say and one do. '+
-  'Start with {type:"chalk",id,domain,parts:[{id,kind,...}],title?,example?,focus?:[partId],at?,guess?}. '+
-  'Use {type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?} to continue. '+
-  'Connect by named references. Use the actual property name for field. Remove incident links together. at is zero-based. Omission shows the final frame on creation or keeps the previous cursor on revision. Begin moving examples at:0 and advance with revise. '+
-  'For shared numbers add vars:[{name,value,min,max,step,unit?}] and use "$name" as the whole numeric property. A numeric set updates all fields sharing that variable. To detach one, include vars explicitly. To plot the computed numerical result against a parameter set track to its name, no "$"; track:true plots the reading against its playback steps instead. Use only if it changes with at. track:false removes it. No scripts. '+
-  'If no instance is given set example:true, name it aloud and choose your own data. Keep a prediction in guess only if that view computes it. '+
-  'Use the same ids on follow-ups. The tool returns exact facts for subsequent steps.'
+const language = 'Live board for whiteboard_teach. step = {say,do}. Build with {type:"chalk",id,domain,parts:[{kind,id,...}],title?,example?,focus?:[partId],at?,guess?}. '+
+  'Keep this drawing: {type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?}. Use actual field names. Remove incident links too. '+
+  'at is a frame index. Without it creation ends at the last frame and revision keeps the cursor. Use at:0 to start, then advance to the moment you explain. '+
+  'If no instance is given set example:true, name it aloud and choose your own data. Never guess missing facts about a specific problem.'
+const sweep='For a shared quantity use vars:[{name,value,min,max,step,unit?}] then "$name" as the whole number field. A numeric set updates the linked fields. track:"name" plots the reading as this variable changes. track:true uses the playback clock. No scripts.'
+const vary=/同一个|随着|一边|变化|改变|增大|逐步|参数|滑块|时间|运动|速率|速度|斜率|轨迹|比较|对比|调节|随.{1,14}变|var(?:y|iable)|over time|change|compare|motion|velocity|speed|sweep/i
 
 const compare=/联动|同步|并排|两幅|同一参数|同一个变量|两种表示|同一时刻|一边.{1,32}一边|synchroni[sz]|side by side|share (?:a|the) (?:parameter|variable)/i
 const paired='For two synchronized views use domain:"linked". Add {kind:"pane",id:"left",use:domainA}, its parts, then {kind:"pane",id:"right",use:domainB} and its parts with pane:"right". Give parts unique ids across views. A shared "$name" or at ties them together. Use equal frame counts for two moving views. No nested panes.'
@@ -67,5 +66,7 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
   }else if(linked||together&&selected.size)selected.set('linked',paired)
   if(selected.has('circuit'))selected.set('circuit','Use chalk with named terminals for arbitrary branches. No grid layout is needed. Reserve schematic for questions about physical placement or grid wiring. '+selected.get('circuit'))
   const guide=originalOnly.test(question??'')?language.replace('If no instance is given set example:true, name it aloud and choose your own data.', 'Respect the request for no extra example. Use only the supplied setup.'):language
-  return selected.size?'\n'+guide+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
+  if(!selected.size)return ''
+  const controls=linked||together||vary.test(question??'')?'\n'+sweep:''
+  return '\n'+guide+controls+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n')
 }

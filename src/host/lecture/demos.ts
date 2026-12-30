@@ -17,6 +17,11 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   if (lesson?.kind === 'test') return ''
   const { title, segment, names, active } = directDemos(view, lesson, course)
   if (title === undefined) return ''
+  // A pronunciation request about a subject is not a request for that subject.
+  const now=view?.lecture.raised?view.lecture.question:title
+  if(now&&/(?:读第?几声|这个字怎么念|怎么发音|how (?:do I|to) pronounce)/i.test(now)&&
+    !/顺便|还想|以及|原理|意义|区别|为什么|如何(?:用|算)|同时|meaning|explain|also/i.test(now))
+    return '\nPronunciation only. Answer the sound and tone immediately. Use plain words or a short spelling on the board. No diagram or subject lesson.'
   const card = view && cardOf(view.segments)
   const lecture = view?.lecture
   const scope: ShelfLesson = {
@@ -75,8 +80,25 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   }
   const text = list(false)
   const construction=constructionGuide(view,scope)
-  const material=text.length + construction.length < 3600 ? text : list(true)
-  if(!construction)return material
+  if(!construction)return text.length<3600?text:list(true)
   // A long list of alternatives should not drown the tool that fits this step.
-  return material+construction+'\nStart with one concrete change. Build only what this short part uses. Use the same object again with revise before adding a second view. Keep the exact conditions and respect requests to omit examples.'
+  const hand=view?.lecture.raised
+  const short=hand
+    ? 'Answer this interruption first. Reuse the visible ids. If the learner changed something, apply just that edit once before describing its effect. Do not recreate the earlier example.'
+    : 'Use one short lesson part. If the problem depends on an object, put that exact object on the board on its first use. Show the actual change with the next action. Stop there if more computation needs the returned readings.'
+  const advice='\n'+short+' Keep new terms out of title and wonder. Withhold predictions. No unrelated examples.'
+  const room=3599-construction.length-advice.length
+  if(text.length<=room)return text+construction+advice
+  const compact=list(true)
+  if(compact.length<=room)return compact+construction+advice
+  // If the construction answers the current problem, spend remaining space
+  // on complete settings, not a fragment of the next experiment's parameters.
+  const menu=[...full.values(), ...rest.map(([name])=>name+' ('+modelOf(name)!.en+')')]
+  let related=''
+  for(const line of [...new Set([guidance,...menu])]){
+    if(line&&related.length+line.length<room)related+='\n'+line
+  }
+  if(room>=0)return related+construction+advice
+  const manual=construction.split('\n').filter(Boolean)
+  return manual.reduce((s,line)=>s.length+line.length+advice.length+1<3600?s+'\n'+line:s,'')+advice
 }

@@ -16,14 +16,19 @@ export const measured=(s:Scene)=>s.focus===s.mix?.id
 export const energy=(s:Scene)=>s.focus===s.energies?.id
 export const focusK=(s:Scene)=>s.focus===s.r.id
 
-export function predict(s:Scene,zh:boolean):Reading{
+export function predict(s:Scene,zh:boolean):Reading|undefined{
   const to=s.to
+  if(s.end&&measured(s)&&s.final&&!s.cat){
+    const t=timeLabel(s,s.final.time,zh)
+    return {label:zh?t+' 时 '+to+' 占比':to+' at '+t,value:s.final.regular.b*100,unit:'%'}
+  }
   if(s.end&&measured(s)&&s.final?.faster){
     const t=timeLabel(s,s.final.time,zh)
     return {label:zh?t+' 催化后 '+to+' 占比':to+' with catalyst at '+t,value:s.final.faster.b*100,unit:'%'}
   }
   if(focusK(s)&&s.eq!==undefined)
     return {label:zh?'平衡时 '+to+' 占比':to+' at equilibrium',value:s.eq*100,unit:'%'}
+  if(!s.cat)return
   if(energy(s)&&s.profile.unit){
     const p=s.profile,reverse=s.side==='reverse'
     return {label:zh?'催化后的'+(reverse?'逆向':'正向')+'势垒':(reverse?'Reverse':'Forward')+' barrier with catalyst',
@@ -36,6 +41,16 @@ export function predict(s:Scene,zh:boolean):Reading{
 }
 export function changeReason(s:Scene,zh:boolean){
   const say=(a:string,b:string)=>zh?a:b
+  if(!s.cat){
+    if(s.eq===undefined)return say('两支箭头表示两个反应方向。还需要两边的速率常数或比值，才能算平衡组成。',
+      'The arrows show the two directions. Both rate constants or their ratio determine the equilibrium composition.')
+    if(!s.now||s.initial===undefined||close(s.initial,s.eq)||focusK(s))
+      return say('平衡时，两个方向仍在反应。单位时间里生成和消耗的量相等，比例才不变。',
+        'At equilibrium both directions continue. Equal gains and losses keep the composition constant.')
+    const rising=s.initial<s.eq
+    return say(s.to+' 的比例'+(rising?'上升':'下降')+'，越靠近平衡，两个方向的速率差就越小。',
+      'The '+s.to+' fraction '+(rising?'rises':'falls')+'. The two fluxes get closer as equilibrium approaches.')
+  }
   if(unchanged(s))return say('两组的势垒一样高，这次没有加速。','The barriers are identical. There is no speedup here.')
   if(measured(s)&&s.now&&s.eq!==undefined&&s.initial!==undefined){
     if(!s.factor)return say('未给催化倍数，只能算原来的时间曲线。','No multiplier was supplied. Only the original time course is determined.')
@@ -68,7 +83,7 @@ export function timingFacts(s:Scene,zh:boolean){
   if(s.initial!==undefined)parts.push((zh?'起初 ':'Initial ')+s.to+' '+percent(s.initial))
   if(s.duration!==undefined)parts.push((zh?'观察到 ':'Observe to ')+timeLabel(s,s.duration,zh))
   if(s.now){
-    parts.push(timeLabel(s,s.now.time,zh)+' · '+s.to+(zh?' 未催化 ':' without ')+percent(s.now.regular.b))
+    parts.push(timeLabel(s,s.now.time,zh)+' · '+s.to+(s.cat?(zh?' 未催化 ':' without '):' ')+percent(s.now.regular.b))
     if(s.now.faster)parts.push((zh?'催化后 ':'with catalyst ')+percent(s.now.faster.b))
   }else if(!s.kf||!s.kr||s.initial===undefined||s.duration===undefined){
     parts.push(zh?'条件不够，不能算某一时刻的比例。':'Insufficient data for a time course.')

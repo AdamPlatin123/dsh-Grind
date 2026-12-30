@@ -3,6 +3,7 @@ import { comparedRoute, pathText, visibleRoute, type Frame } from '../../../mode
 
 interface Props {
   g:Network
+  before?:Network|undefined
   zh:boolean
   frame:Frame
   focus:string[]
@@ -62,17 +63,20 @@ export function RecordStrip(props:Props){
   </div>
 }
 
-function matrixCell({g,zh,frame:f,focus,select}:Props,i:number,j:number,path:ReturnType<typeof visibleRoute>){
+function matrixCell({g,zh,frame:f,focus,select,before}:Props,i:number,j:number,path:ReturnType<typeof visibleRoute>){
   const {arcs,text}=cell(g,i,j)
+  const old=before&&cell(before,i,j)
+  const changed=old&&old.text!==text&&(old.arcs.length!==arcs.length||old.arcs.some((a,k)=>a.edge.weight!==arcs[k]?.edge.weight))
   const leg=path?.arcs.find(a=>a.from===i&&a.to===j)
   const id=leg?.edge.id??arcs[0]?.edge.id
   const pairFocus=focus.length===2&&focus[0]===g.vertices[i]!.id&&focus[1]===g.vertices[j]!.id
   const guide=focus.length===2&&(focus[0]===g.vertices[i]!.id||focus[1]===g.vertices[j]!.id)
-  const active=pairFocus||arcs.some(a=>focus.includes(a.edge.id)||f.arc?.edge.id===a.edge.id&&f.arc.from===i)
+  const active=!!changed||pairFocus||arcs.some(a=>focus.includes(a.edge.id)||f.arc?.edge.id===a.edge.id&&f.arc.from===i)
   const row=focus.length===1&&focus[0]===g.vertices[i]!.id
   const pair=g.vertices[i]!.name+(zh?' 行，':' row, ')+g.vertices[j]!.name+(zh?' 列，':' column, ')
-  const title=pair+(id?text:zh?'无边':'no edge')
-  return <td key={j} data-route={leg&&arcs.length===1?path?.final?'settled':'tentative':undefined} data-guide={guide} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
+  const title=pair+(changed?old.text+(zh?' 改为 ':' to ')+text:id?text:zh?'无边':'no edge')
+  return <td key={j} data-changed={changed} data-route={leg&&arcs.length===1?path?.final?'settled':'tentative':undefined} data-guide={guide} data-lit={active} data-linked={!!id} data-row={row&&!!id} aria-label={title}>
+    {changed&&<span className="dt2-gph-prior"><s>{old.text}</s> → </span>}
     {g.weighted&&arcs.length>1?arcs.map((a,k)=><button key={a.edge.id} type="button"
       data-route={leg?.edge.id===a.edge.id?path?.final?'settled':'tentative':undefined}
       data-chalk-id={a.edge.id} aria-label={pair+a.edge.weight} onClick={()=>select(a.edge.id)}>{k>0?' / ':''}{a.edge.weight}</button>):id?<button title={title} aria-label={title} type="button" data-chalk-id={id} onClick={()=>select(id)}>{text}</button>:text}
@@ -106,20 +110,25 @@ export function Matrix(p:Props){
   </div>
 }
 
-export function List({g,zh,frame:f,focus,select}:Props){
+export function List({g,zh,frame:f,focus,select,before}:Props){
   const path=visibleRoute(g,f)
   return <div className="dt2-gph-view">
     <div className="dt2-gph-key"><b>{zh?'邻接表':'Adjacency list'}</b>{zh?'左边是起点，右边列出相邻点。':'Each row lists immediate neighbors.'}</div>
     <div className="dt2-gph-scroll">
       <table className="dt2-gph-list" aria-label={zh?'邻接表':'Adjacency list'}>
         <tbody>{g.vertices.map((v,i)=>{
-          const row=g.rows[i]!
+          const row=g.rows[i]!,prior=before?.rows[i]
+          const lost=prior?.filter(prev=>!row.some(a=>a.to===prev.to&&a.edge.id===prev.edge.id))
           return <tr key={v.id}>
             <th scope="row"><button type="button" data-chalk-id={v.id} data-lit={focus.includes(v.id)} onClick={()=>select(v.id)}>{v.name}</button></th>
-            <td>{row.length===0?<span className="dt2-gph-empty">∅</span>:row.map(a=>{
+            <td>{lost?.map(prev=>{
+              const old=g.vertices[prev.to]!.name+(before?.weighted?' ('+prev.edge.weight+')':'')
+              return <s className="dt2-gph-lost" key={prev.edge.id} aria-label={(zh?'移除 ':'removed ')+old}>{old}</s>
+            })}{row.length===0?<span className="dt2-gph-empty">∅</span>:row.map(a=>{
               const e=a.edge,label=g.vertices[a.to]!.name
               const title=lineName(g,e)+(g.weighted?' · '+e.weight+g.unit:'')
-              return <button key={e.id} type="button" data-chalk-id={e.id} title={title} aria-label={title}
+              const gained=prior&&!prior.some(old=>old.to===a.to&&old.edge.id===e.id)
+              return <button key={e.id} data-gained={gained} type="button" data-chalk-id={e.id} title={title} aria-label={title}
                 data-route={path?.arcs.some(step=>step.from===i&&step.edge.id===e.id)?path.final?'settled':'tentative':undefined}
                 data-lit={focus.includes(v.id)||focus.includes(e.id)||f.arc?.edge.id===e.id&&f.arc.from===i} onClick={()=>select(e.id)}>
                 {label}{g.weighted&&<small>{e.weight}</small>}

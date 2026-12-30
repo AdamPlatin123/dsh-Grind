@@ -13,7 +13,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
-import { withholdResult } from './withheld.js'
+import { finishAt, previewOf, withholdResult } from './withheld.js'
 import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
 
@@ -33,9 +33,9 @@ function difference(left:Good,right:Good,zh:boolean) {
 interface Props {
   item:Drawing; width:number; player:LecturePlayer; frozen:boolean; turn:Turn
 }
-// Pointing at a different branch must not replace the two circuits being compared.
+// Pointing at a component cannot replace the two states being compared.
 function pointing(item:Drawing,a:Drawing['moves'][number]['action']) {
-  return item.action.domain==='circuit'&&!!a.focus&&Object.keys(a).every(k=>['type','target','focus'].includes(k))
+  return (item.action.domain==='circuit'||item.action.domain==='graph')&&!!a.focus&&Object.keys(a).every(k=>['type','target','focus'].includes(k))
 }
 function comparison(item:Drawing) {
   const a=item.moves.findLast(m=>!pointing(item,m.action))?.action
@@ -111,6 +111,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const phase=playback.phase
   const held=!item.action.guess&&withholdResult(playback.beats[beat],base,current.study.prediction)
   const hidden=inline||held
+  const preview=held?previewOf(playback.beats[beat],current.resolved):undefined
   const editing=!!trial&&!hidden&&phase!=='playing'
   const [rewriting,open]=useState(false)
   const scrubbing=useRef(false)
@@ -140,9 +141,11 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     }
   },[trial,phase,item])
   const end=current.study.end??0
-  const to=base.at??end
+  const onQuestion=beat>=0&&playback.beats[playback.active]?.segment===playback.beats[beat]?.segment&&playback.beats[playback.active]?.step.do?.type==='ask'
+  const reveal=onQuestion?finishAt(playback.beats[beat],current.resolved,end):undefined
+  const to=reveal??base.at??end
   const from=before?(item.moves.at(-1)?.action.at===undefined?to:before.scene.at??before.study.end??0):0
-  const frame=hidden||reduced||!end||player.durationOf(beat)===0?to:
+  const frame=hidden&&!preview||reduced||reveal!==undefined||!end||player.durationOf(beat)===0?to:
     Math.round(Math.min(from,end)+(to-Math.min(from,end))*progress)
   const visible=useMemo(()=>snapshotAt(current,frame,zh),[current,frame,zh])
   const model=editing?trial:visible
@@ -217,8 +220,9 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       change={!interactive?undefined:time?value=>seek(Math.round(value/parameter.step)):value=>change({vars:s.scene.vars!.map(k=>k===parameter?{...k,value}:k)})}/>:null
   }
   const axisFirst=editable&&narrow
+  const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
   const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
-    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
+    previousGraph={previousGraph} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={held?'question':hidden?'guess':editing?'explore':'lesson'}>

@@ -2,7 +2,8 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
-import type { Draft } from '../chalk/types.js'
+import { kineticStep } from './kinetic-check.js'
+import type { Chalk, Draft } from '../chalk/types.js'
 import { buildFor, notice } from './build.js'
 import { anchored, detailDrawing, inSight } from './sight-check.js'
 import { ActionSchema } from '../schema.js'
@@ -153,21 +154,30 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   let latest='', lastPicture=-1
   let index = 0
   let wanted:Demand|undefined
+  const mixtures:Chalk[]=[]
   const record=(step:Step) => {
     if(wanted?.sight&&!plan.gaps.some(g=>g.index===index)) {
       step=anchored(step,wanted,known)
       steps[index]=step
     }
-    const actions=stepActions(step)
+    let actions=stepActions(step)
     const drawn=actions.map(a=>showing(a,known)).find(item=>item?.type==='physics'||item?.type==='chalk')
-    const current=drawn??(!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
+    const mix=known.get(latest)
+    const question=step.do?.type==='ask'&&mix?.type==='chalk'&&mix.domain==='catalyst'&&lastPicture===index-1
+    const current=drawn??(question||!actions.length || step.do?.type==='derive' && !step.beside && index===lastPicture+1 ? known.get(latest):undefined)
     if ((current?.type==='physics' && !held.test(step.say) || current?.type==='chalk') && !plan.gaps.some(g=>g.index===index)) {
       const corrected=current?.type==='chalk'&&signReference(current,step.say)
       if(corrected){
         step=steps[index]={...step,say:corrected}
         plan.updates.push('step '+(index+1)+': corrected the signed height. Use which curve is above the other, not the x-axis. The area uses the absolute difference.')
       }
-      const conflict=current.type==='chalk'?wrongChalkReading(current,step.say,actions.some(a=>a.type==='chalk'&&!!a.guess)):wrongReading(current,step)
+      const change=current.type==='chalk'?kineticStep(step,current,mixtures,frame.view.lecture.locale==='zh'):undefined
+      if(change&&'step' in change){
+        step=steps[index]=change.step
+        actions=stepActions(step)
+        plan.updates.push('step '+(index+1)+': reconciled the reaction with this clock and the earlier reading. Use adjacent changes in percentage points; equal forward and reverse rates at equilibrium do not mean reactions stop.')
+      }
+      const conflict=change&&'why' in change?change.why:current.type==='chalk'?wrongChalkReading(current,step.say,actions.some(a=>a.type==='chalk'&&!!a.guess)):wrongReading(current,step)
       if (conflict) {
         const d=demandFor(frame,step,steps.slice(0,index))??{kind:'process' as const,models:current.type==='physics'?[current.model]:[],explicit:true,
           line:step.say,context:[],conditions:'',zh:frame.view.lecture.locale==='zh'}
@@ -183,6 +193,7 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       if ('id' in a || 'target' in a) {
         const id='id' in a ? a.id : a.target
         const element=known.get(id)
+        if (element?.type==='chalk'&&element.domain==='catalyst')mixtures.push(element)
         if (element && figure.has(element.type)) { visible.add(id);latest=id;lastPicture=index }
       }
     }

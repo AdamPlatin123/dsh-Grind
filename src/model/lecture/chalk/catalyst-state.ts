@@ -11,7 +11,7 @@ export interface Profile {
   unit?:'kJ/mol'|'J/mol'|undefined
 }
 export interface Recipe {
-  r:Part;cat:Part;mix?:Part|undefined;energies?:Part|undefined
+  r:Part;cat?:Part|undefined;mix?:Part|undefined;energies?:Part|undefined
   from:string;to:string;side:Side;order:Order;illustrated:boolean
   profile:Profile
   kf?:number|undefined;kr?:number|undefined;K?:number|undefined
@@ -71,11 +71,11 @@ function explicit(p:Part):Profile{
 
 /** Relative drawing coordinates only. Without four values this drawing has
  * no energy scale. In particular no rate is inferred from a pixel height. */
-function schematic(order:Order,factor?:number):Profile{
+function schematic(order:Order,compare:boolean,factor?:number):Profile{
   const left=order==='up'?0:order==='same'?0:1
   const right=order==='up'?1:0
   const high=Math.max(left,right)
-  return {left,right,peak:high+3,via:high+(factor===1?3:1.42)}
+  return {left,right,peak:high+3,via:high+(!compare||factor===1?3:1.42)}
 }
 
 export function recipe(scene:Chalk):Recipe{
@@ -92,18 +92,19 @@ export function recipe(scene:Chalk):Recipe{
     return found[0]
   }
   const r=parts('reaction')??invalid('Add a reversible reaction')
-  const cat=parts('catalyst')??invalid('Add a catalyst referencing the reaction')
+  const cat=parts('catalyst')
   const mix=parts('mixture'),energies=parts('profile')
+  if(energies&&!cat)return invalid('A two-path energy comparison needs an explicit catalyst')
   for(const p of [cat,mix,energies])if(p&&p.of!==r.id)return invalid(p.id+' must reference '+r.id)
   const from=label(r.from),to=label(r.to)
   if(from===to)return invalid('Use different names for the two states')
   const kf=number(r,'kf',1e-12,1e8),kr=number(r,'kr',1e-12,1e8)
-  const factor=number(cat,'factor',1,1e6),given=number(r,'K',1e-12,1e12)
+  const factor=cat&&number(cat,'factor',1,1e6),given=number(r,'K',1e-12,1e12)
   const unit=rateUnit(r.unit),clock=rateUnit(mix?.unit)??unit
   const initial=mix&&number(mix,'initial',0,1),duration=mix&&number(mix,'time',0,1e8)
   if(mix&&initial===undefined&&duration===undefined)return invalid('Specify an initial product fraction or an observation time')
   if(duration!==undefined&&clock&&!unit&&(kf||kr))return invalid('The rates need a time unit before comparing with the clock')
-  const side=cat.side??'both'
+  const side=cat?.side??'both'
   if(side!=='both'&&side!=='forward'&&side!=='reverse')return invalid('Use forward, reverse or both')
   const K=kf&&kr?kf/kr:given
   if(K!==undefined&&(K>1e12||K<1e-12))return invalid('Use a ratio between 10⁻¹² and 10¹²')
@@ -117,7 +118,7 @@ export function recipe(scene:Chalk):Recipe{
     return invalid('At fixed temperature the sign of ΔG° must agree with −ln K')
   if(levels&&factor!==undefined&&((factor===1)!==(levels.via===levels.peak)))
     return invalid('Check the common rate multiplier against the lowered barrier')
-  return {r,cat,mix,energies,from,to,side,order,profile:levels??schematic(order,factor),
+  return {r,cat,mix,energies,from,to,side,order,profile:levels??schematic(order,!!cat,factor),
     illustrated:trend===undefined&&measured===undefined&&r.order===undefined,
     kf,kr,factor,K,initial,duration,unit,clock}
 }
@@ -138,7 +139,19 @@ export function instant(s:Recipe,t:number):Instant|undefined{
     const a=close(initial,equilibrium)?1-initial:(1-initial)*kept+kr/total*moved
     return {a,b,forward:m*kf*a,reverse:m*kr*b}
   }
-  return {time:t,regular:at(1),faster:factor===undefined?undefined:at(factor)}
+  return {time:t,regular:at(1),faster:!s.cat||factor===undefined?undefined:at(factor)}
+}
+
+/** Difference between two points of the original trajectory. Evaluating
+ * expm1 on the interval avoids subtracting nearly identical fractions. */
+export function intervalChange(s:Scene,start:number,stop:number):number{
+  const {initial,eq,kf,kr}=s
+  if(initial===undefined||eq===undefined||!kf||!kr||!s.now||
+    !Number.isFinite(start)||!Number.isFinite(stop)||start<0||start>stop||stop>s.now.time)
+    return invalid('Choose two observed times under the same initial conditions')
+  if(close(initial,eq))return 0
+  const k=(kf+kr)*(s.clock?times[s.clock]:1)/(s.unit?times[s.unit]:1)
+  return (eq-initial)*Math.exp(-k*start)*-Math.expm1(-k*(stop-start))
 }
 
 export function solve(scene:Chalk):Scene{
@@ -148,7 +161,7 @@ export function solve(scene:Chalk):Scene{
   const end=duration&&initial!==undefined&&kf&&kr?frames:0
   const at=scene.at??end
   if(!Number.isInteger(at)||at<0||at>end)return invalid('Frame must be between 0 and '+end)
-  const focus=scene.focus?.at(-1)??r.cat.id
+  const focus=scene.focus?.at(-1)??r.cat?.id??r.mix?.id??r.r.id
   const final=duration===undefined?undefined:instant(r,duration)
   const now=at===end?final:instant(r,duration!*at/end)
   return {...r,at,end,eq,now,final,focus}

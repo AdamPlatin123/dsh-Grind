@@ -21,7 +21,7 @@ import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
-import { cardWords, namedCard, openingAnswer } from './opening.js'
+import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
@@ -167,7 +167,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const tries = failures.get(sessionId) ?? 0
       try {
         const damaged = new Map<number,boolean>()
-        const args = namedCard(readArgs(raw, tries, damaged))
+        let args = namedCard(readArgs(raw, tries, damaged))
         let { replyTo } = args
         if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
@@ -176,6 +176,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const before = store.need(board)
         const direct = !inCourse && openingAnswer(before,args)
         if (direct) args.kind = 'lesson'
+        if(!before.segments.some(s=>s.kind==='lesson'&&!s.dropped))args=earlyWords(args,before.lecture.topic)
         // 查图、页码或术语期间可能有另一问进来。先锁定答谁，写入时再核一次。
         const unbound = args.kind === 'answer' && replyTo === undefined
         if (unbound) {

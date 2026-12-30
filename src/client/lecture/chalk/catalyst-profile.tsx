@@ -18,6 +18,9 @@ function arrow(x:number,y0:number,y1:number,c:string){
   </g>
 }
 export function ProfilePlot({w,s,p}:Props){
+  const unique=useId().replace(/[^a-z0-9]/ig,'')+'-cat'
+  const cat=s.cat
+  if(!cat)return null
   const {zh,hidden,edit}=p
   const {left,right,peak,via,unit}=s.profile
   const narrow=w<370,h=narrow?232:Math.min(310,215+w*.115)
@@ -30,7 +33,6 @@ export function ProfilePlot({w,s,p}:Props){
   const bare=path(x0,a,top,x1,b,x,width)
   const catalyzed=path(x0,a,c,x1,b,x,width)
   const coincident=unchanged(s)
-  const unique=useId().replace(/[^a-z0-9]/ig,'')+'-cat'
   const label=(name:string,v:number)=>([...name].length<=(narrow?5:9)?name:'')+(unit?' '+num(v):'')
   const legend=(text:string,v:number)=>text+(unit?' '+num(v):'')
   const guide=(reverse:boolean)=>{
@@ -41,7 +43,7 @@ export function ProfilePlot({w,s,p}:Props){
     const sideName=reverse?(zh?'逆向':'Reverse'):(zh?'正向':'Forward')
     const edge=reverse?'end':'start'
     const title=unit?sideName+' '+num(peak-(reverse?right:left))+' → '+num(via-(reverse?right:left))+' '+unit:sideName
-    return <g {...object(p,s.energies?.id??s.cat.id,title)}>
+    return <g {...object(p,s.energies?.id??cat.id,title)}>
       {[top,c].map((height,i)=><path key={i} d={`M${i?xLow:xHigh} ${height}H${mid}`}
         stroke={mix(i?blue:sub,50)} strokeWidth={1.15} strokeDasharray="2 4"/>)}
       {arrow(xHigh,origin,top,sub)}
@@ -76,7 +78,7 @@ export function ProfilePlot({w,s,p}:Props){
       <path d={bare} fill="none" stroke={sub} strokeWidth={2.35} strokeDasharray={bareDash}
         {...object(p,s.r.id,highName)}/>
       {!hidden&&<path d={catalyzed} fill="none" stroke={blue} strokeWidth={2.8} strokeLinecap="round"
-        {...object(p,s.cat.id,viaLabel)}/>}
+        {...object(p,cat.id,viaLabel)}/>}
       {centerTitle&&<text x={mid} y={top-10} fill={sub} {...halo} textAnchor="middle">
         {coincident&&!hidden?(zh?'路径重合':'Same path'):centerTitle}
       </text>}

@@ -26,18 +26,19 @@ export function ClockPlot({w,p,s}:Props){
   const x=(t:number)=>left+width*t/duration
   const y=(v:number)=>base-height*v
   const here=x(now.time),current=timeLabel(s,now.time,zh)
-  const value=measured(s)&&typeof p.guess==='number'&&now.faster?p.guess:undefined
-  const canGuess=!!now.faster&&hidden&&predict&&measured(s)
+  const predicted=s.final?.faster??(!s.cat?s.final?.regular:undefined)
+  const value=measured(s)&&typeof p.guess==='number'&&predicted?p.guess:undefined
+  const canGuess=!!predicted&&hidden&&predict&&measured(s)
   const data=hidden?[]:samples(s)
   const currentLabel=s.clock?current:num(now.time)
   const draw=(cat:boolean)=>{
     const point=cat?now.faster:now.regular
     if(!point)return null
-    const c=cat?blue:sub
+    const c=cat||!s.cat?blue:sub
     const path=data.map((a,i)=>(i?'L':'M')+x(a.time)+' '+y((cat?a.faster!:a.regular).b)).join('')
-    const label=(cat?(zh?'催化后':'With'):(zh?'未催化':'Without'))+' '+to+' '+percent(point.b)
-    return <g {...object(p,cat?s.cat.id:mixture.id,label)}>
-      <path d={path} fill="none" stroke={c} strokeWidth={cat?2.65:2.2} strokeDasharray={cat?undefined:bareDash}/>
+    const label=(s.cat?(cat?(zh?'催化后 ':'With '):(zh?'未催化 ':'Without ')):'')+to+' '+percent(point.b)
+    return <g {...object(p,cat&&s.cat?s.cat.id:mixture.id,label)}>
+      <path d={path} fill="none" stroke={c} strokeWidth={cat?2.65:2.2} strokeDasharray={cat||!s.cat?undefined:bareDash}/>
       {cat?<path d={`M${here} ${y(point.b)-5}l5 5-5 5-5-5Z`} fill={c} stroke={paper} strokeWidth={1.2}/>:
         <circle cx={here} cy={y(point.b)} r={6} fill={paper} stroke={c} strokeWidth={2}/>}
     </g>
@@ -74,7 +75,7 @@ export function ClockPlot({w,p,s}:Props){
         <text x={timeX} y={top-10} fill={sub} textAnchor="middle" {...halo}>{currentLabel}</text>
       </g>:<circle cx={left} cy={y(initial)} r={4.5} stroke={sub} fill={paper} strokeWidth={2}/>}
       {value!==undefined&&<g aria-label={guessLabel+' '+num(value)+'%'}>
-        {!hidden&&<path d={`M${right+9} ${guessY}V${y(s.final!.faster!.b)}`} stroke={hot} strokeDasharray="3 3" strokeWidth={1.6}/>}
+        {!hidden&&<path d={`M${right+9} ${guessY}V${y(predicted!.b)}`} stroke={hot} strokeDasharray="3 3" strokeWidth={1.6}/>}
         <path d={`M${right} ${guessY-8}l8 14h-16Z`} stroke={hot} fill={mix(paper,72)} strokeWidth={2.1}/>
       </g>}
       {canGuess&&<Drag label={guessLabel} id={mixture.id} min={0} max={100} step={1} value={value??50}
@@ -93,12 +94,13 @@ export function ClockPlot({w,p,s}:Props){
       {canGuess&&(zh?'上下拖动，标出到时的占比。':'Drag up or down to mark the final fraction.')}
       {value!==undefined?' '+num(value)+'%':''}
     </div>:<div style={{...row,...quiet}} data-chalk-id={mixture.id}>
-      <Key tone="before">{zh?'未催化':'Without'} {percent(now.regular.b)}</Key>
+      {s.cat?<Key tone="before">{zh?'未催化':'Without'} {percent(now.regular.b)}</Key>:
+        <span style={{color:blue}}>○ {to} {percent(now.regular.b)}</span>}
       {now.faster&&<Key tone="after">{zh?'催化后':'With'} {percent(now.faster.b)}</Key>}
       <Key tone="end">{zh?'平衡':'Limit'} {percent(eq)}</Key>
       {value!==undefined&&<span style={{color:hot}}>△ {guessLabel} {num(value)}%</span>}
     </div>}
-    {!hidden&&<div style={{...quiet,borderTop:'1px solid '+line,paddingTop:6,marginTop:5}}>
+    {!hidden&&s.cat&&<div style={{...quiet,borderTop:'1px solid '+line,paddingTop:6,marginTop:5}}>
       {!now.faster?(zh?'未给正逆共同倍数，只画未催化的时间曲线。':'The multiplier is missing. Only the uncatalyzed course is determined.'):
         zh?'沿时间轴比较同一时刻。两种状态的占比加起来始终是 100%。':
         'Compare at the same instant. The two fractions always sum to 100%.'}

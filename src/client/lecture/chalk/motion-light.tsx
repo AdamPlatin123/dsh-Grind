@@ -70,11 +70,11 @@ export function Field({scene:s,zh,narrow,edit,pick,hidden}:ChalkViewProps){
   </svg>
 }
 
-export function Optics({scene:s,zh,narrow,hidden,edit}:ChalkViewProps) {
+export function Optics({scene:s,zh,narrow,hidden,preview,edit}:ChalkViewProps) {
   const w=narrow?354:575,h=narrow?333:372
   const ray=s.parts.find(p=>p.kind==='ray')!,layers=s.parts.filter(p=>p.kind==='layer')
   const all=trace(s)
-  const legs=hidden?all.slice(0,1):all.slice(0,1+(s.at??all.length-1))
+  const legs=hidden&&preview!=='firstFace'?all.slice(0,1):all.slice(0,1+(s.at??all.length-1))
   const n0=n(ray,'n')
   const span=1+layers.reduce((v,p)=>v+n(p,'depth',1),0)
   const depths=[1]

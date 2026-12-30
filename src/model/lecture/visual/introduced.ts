@@ -19,9 +19,30 @@ export function referred(step:Step,name:string) {
         /多久|花费|时间|分钟|长短|多远|数字|cost|minutes|distance/i.test(t))return true
     }
     if(a.domain==='motion'&&a.parts.some(p=>p.kind==='body')&&a.parts.some(p=>p.kind==='clock')){
+      if(/^(加速度|acceleration)$/i.test(name)&&/(?:速度|速率).{0,6}每秒.{0,9}(?:增|减|变|多|少)|每秒.{0,4}(?:速度|速率).{0,7}(?:增|减|变|多|少)|speed.{0,12}per second/i.test(t))return true
       if(/^(速度|速率|velocity|speed)$/i.test(name)&&/静止|停着|开动|快慢|多快|每秒|from rest|at rest|how fast/i.test(t))return true
       if(/^(位移|displacement)$/i.test(name)&&/位置.{0,8}(变|差)|相对起点|离起点|change in position/i.test(t))return true
     }
   }
+  return false
+}
+
+/** The learner has a concrete instance in view. Only count an explanation
+ * spoken before the name, never the definition about to go on the card. */
+export function usedBefore(steps:readonly Step[],name:string,at:number):boolean {
+  if(at<2)return false
+  const current=steps[at-1]!
+  const point=current.say.toLowerCase().indexOf(name.toLowerCase())
+  const said=point<0?current.say:current.say.slice(0,point)
+  const prior=steps.slice(0,at-1)
+  const drawings=prior.flatMap(s=>stepActions(s)).filter(a=>a.type==='chalk')
+  const seen=drawings.at(-1)
+  if(!seen||seen.guess)return false
+  const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
+  if(seen.domain==='motion'&&seen.parts.some(p=>p.kind==='body')&&seen.parts.some(p=>p.kind==='clock')){
+    if(/^(加速度|acceleration)$/i.test(name))return /速度.{0,6}每秒.{0,7}(?:增|减|变|多|少)|每秒.{0,4}速度.{0,5}(?:增|减|变|多|少)|speed.{0,16}per second/i.test(words)
+  }
+  if(seen.domain==='signal'&&seen.parts.some(p=>p.kind==='conv')&&/^(脉冲响应|impulse response)$/i.test(name))
+    return /(?:送进|输入|放进|给它).{0,5}(?:一个\s*1|单位脉冲|单个\s*1).{1,16}(?:得到|出来|输出|回应).{1,25}(?:下一|随后|以后|接着)/.test(said)
   return false
 }

@@ -10,7 +10,7 @@ import { Waves } from './signal-waves.js'
 
 type Select=(id:string,index?:number)=>void
 type Props={
-  t:Trace; p:Part; width:number; zh:boolean; hidden:boolean
+  t:Trace; p:Part; width:number; zh:boolean; hidden:boolean; masked?:boolean
   select:Select; seek?:((frame:number)=>void)|undefined
   selected?:{id:string;index:number}|undefined
 }
@@ -37,20 +37,20 @@ function Given({p,zh,select,shade}:{p:Part;zh:boolean;select:Select;shade:string
 
 /** Fixed k coordinates. The second row really moves one column per output tick.
  * A long pair scrolls as a single sheet; the two rows can never drift apart. */
-export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
+export function Overlap({t,p,width:w,zh,hidden,masked,select,seek,selected}:Props){
   const z=(cn:string,en:string)=>zh?cn:en
   const ids=args(p),x=t.byId.get(ids[0]!)!,h=t.byId.get(ids[1]!)!
   const n=indexAt(t),x0=firstSample(x),h0=firstSample(h)
   const vx=values(x),vh=values(h)
   const box=useRef<HTMLDivElement>(null)
-  const pairs=hidden?[]:products(t,p,t.at)
+  const pairs=hidden&&!masked?[]:products(t,p,t.at)
   const spot=hidden?undefined:columnAt(p,n)
   const byK=new Map(pairs.map(a=>[a.k,a]))
   const count=sampleCount(x)+2*(sampleCount(h)-1)
   const first=x0-vh.length+1
   const letter=(s:Part)=>alias(s,t,5)
   const maxLabel=(s:Part)=>Math.max(...[firstSample(s),firstSample(s)+sampleCount(s)-1].map(i=>mark(letter(s),i).length))
-  const digits=Math.max(maxLabel(x),maxLabel(h),...vx.concat(vh,pairs.map(a=>a.term)).map(v=>label(v).length))
+  const digits=Math.max(maxLabel(x),maxLabel(h),...vx.concat(vh,hidden?[]:pairs.map(a=>a.term)).map(v=>label(v).length))
   const cell=Math.min(110,Math.max(39,Math.ceil(digits*6.8+8),(w-6)/count))
   const span=Math.ceil(cell*count+4)
   const pos=(k:number)=>2+(k-first+.5)*cell
@@ -61,7 +61,7 @@ export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
     if(!box.current||!over)return
     box.current.scrollLeft=Math.max(0,Math.round(center-w/2))
   },[center,hidden,over,w])
-  if(hidden)return <div style={{display:'grid',gap:3,minWidth:0,paddingTop:2}}>
+  if(hidden&&!masked)return <div style={{display:'grid',gap:3,minWidth:0,paddingTop:2}}>
     <div style={{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}}>
       <strong style={{fontSize:16,color:blue}} data-chalk-id={p.id}>{mark(p.id,n)} = ?</strong>
       <span style={{color:dim}}>{z('两列范围外都取 0','Zero outside both sequences')}</span>
@@ -89,7 +89,7 @@ export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
       <text y={base+35} textAnchor="middle" fontSize="14" fontWeight={byK.has(k)?600:400} fill={shade} {...sized(amount)}>{amount}</text>
     </g>
   }
-  const result=label(t.atWire(p.id)!)
+  const result=hidden?'?':label(t.atWire(p.id)!)
   const visibleWidth=Math.min(span,w)
   return <div style={{minWidth:0,maxWidth:'100%',padding:'4px 0 1px',overflowWrap:'anywhere'}}>
     <div style={{padding:'0 4px 7px',display:'flex',justifyContent:'space-between',gap:'3px 9px',flexWrap:'wrap',alignItems:'baseline'}}>
@@ -110,7 +110,8 @@ export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
         {[41,135].map(j=><path key={j} d={'M3 '+j+'H'+(span-3)} stroke={line} strokeWidth={1}/>)}
         {vx.map((_,i)=>stem(x,i,41,x0+i))}
         {vh.map((_,i)=>stem(h,i,135,n-h0-i))}
-        {pairs.map(({k,term},i)=>{
+        {hidden&&pairs.map(({k})=><text key={k} x={pos(k)} y="204" textAnchor="middle" fontSize="15" fill={dim}>?</text>)}
+        {!hidden&&pairs.map(({k,term},i)=>{
           const amount=i&&term<0?'('+label(term)+')':label(term)
           return <g key={k} data-chalk-id={p.id} aria-label={mark(x.id,k)+' × '+mark(h.id,n-k)+' = '+fmt(term,12)}>
             <path d={'M'+(pos(k)-cell*.36)+' 180h'+cell*.72} stroke={blue} opacity=".4"/>
@@ -127,7 +128,7 @@ export function Overlap({t,p,width:w,zh,hidden,select,seek,selected}:Props){
       </span>
       <strong style={{fontSize:16,color:hot}} data-chalk-id={p.id}>{mark(p.id,n)} = {result}</strong>
     </div>
-    <Waves net={{...t,parts:[p]}} lone active={p.id} target={p.id} w={w} zh={zh} hidden={false} select={select} seek={seek}/>
+    {!hidden&&<Waves net={{...t,parts:[p]}} lone active={p.id} target={p.id} w={w} zh={zh} hidden={false} select={select} seek={seek}/>}
     {seek&&<div style={{color:dim,padding:'1px 4px 6px',fontSize:12}}>
       {z('拖动下方竖线换下标。点上方样值可改数。','Drag the output cursor. Select an input sample to edit its value.')}
     </div>}

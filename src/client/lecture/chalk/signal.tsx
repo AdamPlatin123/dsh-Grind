@@ -64,7 +64,7 @@ export function View(props:ChalkViewProps){
   if(conv&&t.parts.length===3&&new Set(args(conv)).size===2&&rangeForOutput(conv,t.byId).last===indexAt(t,t.end)){
     return <div ref={outer} style={{width:'100%',maxWidth:'100%',minWidth:0,overflowX:'auto',fontSize:13,
       lineHeight:1.45,color:ink,fontVariantNumeric:'tabular-nums'}}>
-      <Overlap t={t} p={conv} width={w} zh={zh} hidden={hidden} select={select} selected={sample} seek={seek}/>
+      <Overlap masked={props.preview==='pairs'} t={t} p={conv} width={w} zh={zh} hidden={hidden} select={select} selected={sample} seek={seek}/>
       {!hidden&&<details style={{color:dim,padding:'4px 3px 8px'}}>
         <summary style={{cursor:'pointer',fontSize:12}}>{zh?'同一时段的原始波形和接线':'Aligned signals and connections'}</summary>
         {t.parts.some(row=>row.kind==='seq'&&row.start!==undefined&&row.start!==0)&&

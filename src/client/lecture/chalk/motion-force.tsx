@@ -4,12 +4,13 @@ import { clockOf, degree, fmt, level, mag, motionAt, n, pair, plus, scale, unit 
 import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
 import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
 
-export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps) {
+export function Forces({scene:s,zh,narrow,hidden,preview,edit,pick,peer}:ChalkViewProps) {
   const w=narrow?354:586
   const body=bodyOf(s),bodies=s.parts.filter(p=>p.kind==='body')
   const clock=clockOf(s)
-  const duration=clock&&!hidden?n(clock,'duration'):0
-  const t=duration*level(s)
+  const elapsed=preview==='elapsed'
+  const t=clock&&(!hidden||elapsed)?n(clock,'duration')*level(s):0
+  const duration=elapsed?t:clock&&!hidden?n(clock,'duration'):0
   const motion=motionAt(s,body,t,zh)
   const sample=duration?Array.from({length:61},(_,i)=>motionAt(s,body,duration*i/60,zh)):[motion]
   const path=sample.map(f=>f.position)
@@ -29,7 +30,7 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
   const window=(board:typeof s,b:typeof body,until:number)=>[0,until,...board.parts
     .filter(f=>f.kind==='force'&&f.on===b.id).flatMap(f=>[n(f,'start'),n(f,'end')]).filter(x=>x>0&&x<until)]
     .map(x=>motionAt(board,b,x,zh))
-  const across=hidden?[motion]:[...sample,...window(s,body,duration),...paired&&peer?window(peer,paired,span):[]]
+  const across=hidden&&!elapsed?[motion]:[...sample,...window(s,body,duration),...paired&&peer?window(peer,paired,span):[]]
   const top=Math.max(...[...across,motion,...other?[other]:[]].map(a=>Math.max(...a.forces.map(mag),hidden?0:mag(a.net))),1e-15)
   const maxV=Math.max(...across.map(a=>Math.abs(a.velocity.x)),Math.abs(motion.velocity.x))
   const pixels=(horizontal?68:narrow?77:101)/top
@@ -77,7 +78,7 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
       <path d={'M14 '+o.y+'H'+(w-14)+' M'+o.x+' 34 V'+(h-36)}/></g>}
     <text x="12" y="20" fill={muted} fontSize="12.5">{surface?(zh?'沿面为正 ':'Along slope ')+fmt(n(body,'slope'))+'°':'x →   y ↑'}</text>
     <text x={w-12} y="20" fill={muted} fontSize="12.5" textAnchor="end">
-      {clock&&!hidden?(body.m===undefined?'':'m = '+fmt(n(body,'m'))+' kg   ·   ')+'t = '+fmt(t)+' s':body.m!==undefined?'m = '+body.m+' kg':zh?'只计所列各力':'Listed forces only'}</text>
+      {clock&&(!hidden||elapsed)?(body.m===undefined?'':'m = '+fmt(n(body,'m'))+' kg   ·   ')+'t = '+fmt(t)+' s':body.m!==undefined?'m = '+body.m+' kg':zh?'只计所列各力':'Listed forces only'}</text>
     {duration>0&&<g>
       <circle {...{cx:map.screen(path[0]!).x,cy:map.screen(path[0]!).y}} r="4" stroke={green} fill={paper}/>
       <polyline points={[...trajectory,point(o)].join(' ')} fill="none" stroke={green} strokeDasharray="3 4" strokeWidth="2.5"/>
@@ -116,7 +117,7 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
       <circle cx={origin.x} cy={origin.y} r={3} fill={green}/>
       <Arrow a={origin} b={{x:endX,y:origin.y}} c={green} weight={2.5}/>
       <text x={origin.x+(vx>=0?-10:10)} y={h-16} textAnchor={vx>=0?'end':'start'} fontSize={13} fill={green}>
-        {vx?'v · '+sense:sense}
+        {elapsed&&vx?'v = '+fmt(vx)+' m/s':vx?'v · '+sense:sense}
       </text>
     </g>:<text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':undefined}>
       {showAcc?clock&&all?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':scaleInfo}

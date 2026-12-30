@@ -31,18 +31,25 @@ function fields(s:Scene,change:Partial<Record<Input,number>>,u?:Unit):Patch{
     if(change.kr!==undefined&&change.kf===undefined&&s.kf)rates.kf=change.kr*s.K
   }
   if(Object.keys(rates).length>1)set.push(rates)
-  if(change.factor!==undefined)set.push({id:s.cat.id,factor:change.factor})
+  let route=s.cat?.id??'route'
+  if(change.factor!==undefined){
+    if(s.cat)set.push({id:s.cat.id,factor:change.factor})
+    else{
+      while([s.r,s.mix,s.energies].some(t=>t?.id===route))route+='_'
+      add.push({id:route,kind:'catalyst',of:s.r.id,factor:change.factor})
+    }
+  }
   let id=s.mix?.id??'mix'
   if(!s.mix)while([s.r,s.cat,s.energies].some(t=>t?.id===id))id+='_'
   const m:Change={id}
   if(change.initial!==undefined)m.initial=change.initial/100
   if(change.time!==undefined)m.time=change.time
-  if(u&&!s.clock)m.unit=u
+  if(u&&!s.clock&&(s.mix||m.initial!==undefined||m.time!==undefined))m.unit=u
   if(Object.keys(m).length>1){
     if(s.mix)set.push(m)
     else add.push({kind:'mixture',of:s.r.id,...m})
   }
-  const focus=s.mix||add.length?id:change.factor!==undefined?s.cat.id:s.r.id
+  const focus=s.mix||add.some(p=>p.kind==='mixture')?id:change.factor!==undefined?route:s.r.id
   const result:Patch={set,focus:[focus]}
   if(add.length)result.add=add
   return result
@@ -102,26 +109,27 @@ export function Controls({s,p}:Props){
         e instanceof Error?e.message:'Check the data.');return false
     }
   }
-  const side=(name:Scene['side'],label:string)=><button type="button" aria-pressed={s.side===name}
+  const cat=s.cat
+  const side=(name:Scene['side'],label:string)=>cat&&<button type="button" aria-pressed={s.side===name}
     style={{...box,cursor:'pointer',background:s.side===name?mix(blue,11):paper,borderColor:s.side===name?blue:line,
       color:s.side===name?blue:ink}}
-    onClick={()=>give({set:[{id:s.cat.id,side:name}],focus:[s.cat.id]})}>{label}</button>
+    onClick={()=>give({set:[{id:cat.id,side:name}],focus:[cat.id]})}>{label}</button>
   const names=labels(s,zh),given=values(s)
-  const missing=keys.filter(k=>given[k]===undefined)
+  const missing=keys.filter(k=>given[k]===undefined&&(k!=='factor'||cat))
   const fixed=!!(s.energies||s.r.K!==undefined)&&!!s.K
   const panel:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(195px,100%),1fr))',gap:'9px 18px'}
   return <div style={{borderTop:'1px solid '+line,marginTop:10,paddingTop:10}}>
-    <div style={{...row,gap:6,marginBottom:12}}>
+    {cat&&<div style={{...row,gap:6,marginBottom:12}}>
       {side('forward',zh?'正向看':'Forward')}{side('reverse',zh?'逆向看':'Reverse')}{side('both',zh?'两边看':'Both')}
       {!s.K&&!s.energies&&<label style={{...row,...quiet,gap:4}}>{zh?'产物能级':'Product'}
         <select aria-label={zh?'产物能级':'Product level'} value={s.order} style={box}
-          onChange={e=>give({set:[{id:s.r.id,order:e.currentTarget.value}],focus:[s.cat.id]})}>
+          onChange={e=>give({set:[{id:s.r.id,order:e.currentTarget.value}],focus:[cat.id]})}>
           <option value="down">{zh?'更低':'Lower'}</option>
           <option value="same">{zh?'等高':'Same'}</option>
           <option value="up">{zh?'更高':'Higher'}</option>
         </select>
       </label>}
-    </div>
+    </div>}
     {fixed&&s.kf&&s.kr&&<p style={quiet}>{zh?'给定的平衡常数保持不动，两个速率常数按相同比例调节。':
       'The stated equilibrium stays fixed. The two rates change proportionally.'}</p>}
     <div style={panel}>
@@ -130,7 +138,7 @@ export function Controls({s,p}:Props){
           change={x=>give(fields(s,{[k]:x}))}/>)}
     </div>
     {missing.length>0&&<details style={{...quiet,marginTop:6}}>
-      <summary style={{cursor:'pointer',color:blue,paddingBlock:5}}>{zh?'填上条件，比较同一时刻':'Enter the data to compare at the same time'}</summary>
+      <summary style={{cursor:'pointer',color:blue,paddingBlock:5}}>{cat?(zh?'填上条件，比较同一时刻':'Enter the data to compare at the same time'):(zh?'补上已知条件':'Add known conditions')}</summary>
       <div style={panel}>
         {missing.map(k=><label key={k} style={{...row,gap:5,overflowWrap:'anywhere',justifyContent:'space-between'}}>{names[k]}
           <input type="number" step="any" style={{...box,width:'8em'}} value={draft[k]??''}
@@ -144,11 +152,19 @@ export function Controls({s,p}:Props){
         </label>}
         <button type="button" style={{...box,cursor:'pointer',color:blue}}
           onClick={()=>{
-            if(missing.some(k=>!draft[k])){show(zh?'还缺一些条件，请填完后再比较。':'Complete the missing entries first.');return}
-            const change=Object.fromEntries(missing.map(k=>[k,Number(draft[k])]))
+            const filled=missing.filter(k=>draft[k])
+            if(!filled.length){show(zh?'先填入已知的数值。':'Enter a known value first.');return}
+            const change=Object.fromEntries(filled.map(k=>[k,Number(draft[k])]))
             if(give(fields(s,change,unit||s.unit||s.clock)))setDraft({})
-          }}>{zh?'比较':'Compare'}</button>
+          }}>{zh?'代入':'Apply'}</button>
       </div>
+    </details>}
+    {!cat&&<details style={{...quiet,marginTop:6}}>
+      <summary style={{cursor:'pointer',color:blue,paddingBlock:5}}>{zh?'加入催化条件':'Add a catalyst condition'}</summary>
+      <label>{names.factor} <input type="number" min={1} step="any" style={{...box,width:'7em'}} value={draft.factor??''}
+        onChange={e=>setDraft({...draft,factor:e.currentTarget.value})}/></label>{' '}
+      <button type="button" style={{...box,cursor:'pointer',color:blue}} disabled={!draft.factor}
+        onClick={()=>{if(draft.factor&&give(fields(s,{factor:Number(draft.factor)})))setDraft({})}}>{zh?'比较':'Compare'}</button>
     </details>}
     {error&&<div role="status" style={{...quiet,color:hot}}>{error}</div>}
   </div>

@@ -23,11 +23,18 @@ const topic=/催化剂|催化作用|生物催化|自由能.{0,15}(?:被酶|催�
 const edit=/(?:改|换|变成|变为|调|如果|假如).{0,10}(?:[#A-Za-z0-9]|催化|反应|时间|自由能|速率|产物|底物|两边)|过了|时候|初始|一开始|起初|换成|逆向|正向|反过来|反方向|两个方向|两边|平衡|回到|几秒|为什么[?？]?$|看.{0,3}时间|倍|势垒|重新|[0-9]\s*(?:ms\b|s\b|秒|分|小时|h\b)|k[_+\-frb1]|K\s*=|change|set|instead|reverse|forward|initial|equilibrium|time|now|factor|barrier/i
 export const isCatalysis=(s:string)=>topic.test(s)||reversible.test(s)&&/速率|可逆|平衡常数|催化|k[_+\-frb1]|rate|equilibrium/i.test(s)
 const barriers=/活化(?:能|自由能)|峰顶|能垒|势垒|过渡态|正逆|两(?:边|个方向)|平衡常数|(?:两端|起点|终点|催化|酶).{0,18}自由能|activation|barrier|transition state|equilibrium constant|free energy/i
+/** A baseline is a legitimate model in its own right. A comparison of the
+ * two uncatalysed rates ("four times slower") is not a catalyst multiplier. */
+export function routeMode(s:string):'on'|'off'|undefined{
+  const compare=/未催化.{0,40}催化后|催化后.{0,40}未催化|催化前后|加(?:与|和)不加|有无(?:酶|催化)|(?:with and without|with vs\.? without)/i.test(s)
+  if(!compare&&/(?:无|未|没有|不用|不加|不放|未加|没加|去掉|撤掉|不考虑|不使用|移除|不引入|先不加)(?:任何|入)?(?:催化|酶)|什么都不加|uncataly[sz]ed|without (?:a |the )?(?:catalyst|enzyme)|no (?:catalyst|enzyme)/i.test(s))return 'off'
+  if(compare||/催化|酶|\bcataly|enzyme/i.test(s))return 'on'
+}
 export function score(q:Inquiry){
   const s=plain(q.text)
   if(!s||s.length>1200||taboo.test(s))return 0
   if(/偶联|串联反应|反应网络|耦联|多步反应|coupled reaction|successive reactions/i.test(s))return 0
-  if(q.previous?.domain===domain&&(edit.test(s)||isCatalysis(s)||barriers.test(s)))return 6
+  if(q.previous?.domain===domain&&(routeMode(s)||edit.test(s)||isCatalysis(s)||barriers.test(s)))return 6
   if(isCatalysis(s))return barriers.test(s)?5:4
   if(isCatalysis(q.context.slice(-700))&&/同温|势垒|平衡|产物|正逆|反应|起点|终点|[kK][_+\-frb1]|比例|倍|催化|底物|速率|能量|加速|equilibrium|barrier|faster/i.test(s))return 3
   return 0
@@ -193,6 +200,12 @@ export function parse(s:string,zh:boolean,old?:Recipe):Given{
   if(/产物(?:的)?(?:自由能)?(?:更高|较高|高于)|标准(?:吉布斯)?自由能(?:变化)?为正|ΔG°\s*>\s*0|higher product|product.*higher/i.test(s))v.order='up'
   if(/两端等高|产物与反应物等高|ΔG°\s*=\s*0|same endpoint levels/i.test(s))v.order='same'
   if(/(?:催化|因子|倍率)[^。?,]{0,7}(?:翻倍|加倍)/.test(s))v.factor=2
+  if(v.factor!==undefined){
+    const joint=/(?:共同|同时|都|两个方向|正逆都|both rates|common).{0,16}(?:倍|因子|乘|×|factor|fold|double|triple)|(?:倍数|倍率|multiplier)/i.test(s)
+    if(routeMode(s)==='off'||/(?:快|慢|相差)\s*[\d.一二两三四五六七八九十]+\s*倍/u.test(s)&&!joint||
+      !joint&&!old?.cat&&routeMode(s)!=='on')
+      fail(zh,'请区分两个方向的速率常数比和催化时的共同倍数。','Distinguish a forward/reverse ratio from a common catalyst multiplier.')
+  }
   if(/\d\s*(?:天|周|days?\b|weeks?\b)|[一二三四五六七八九十两](?:秒|分钟|小时)/i.test(s)&&v.time===undefined)
     fail(zh,'请用数字标明观察时刻，可用毫秒、秒、分钟或小时。','Give a numeric time in ms, s, min or h.')
   if(!numeric(v)&&/\d/.test(s.replace(/(?:1\s*[:比]\s*1|1\s*阶|第\s*1\s*步|ΔG°\s*[=<>]\s*0)/g,'')))

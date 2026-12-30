@@ -55,12 +55,17 @@ export interface ChalkViewProps {
   scene:Chalk
   /** Same-time partner for matching scales. Absent during a prediction. */
   peer?:Chalk|undefined
+  /** Original graph for a topology edit. Never pass to the before panel. */
+  previousGraph?:Chalk|undefined
   zh:boolean
   narrow:boolean
   /** Editable only after '自己试试'. */
   edit?:((change:Omit<Revise,'type'|'target'>)=>void)|undefined
   /** Nothing about the result in SVG, DOM, title or aria while hidden. */
   hidden:boolean
+  /** Only for an ordinary question after a worked example. The outer shell
+   * still masks computed captions, controls, comparisons and tracks. */
+  preview?:'pairs'|'elapsed'|'firstFace'|undefined
   /** When a guess can be placed directly on the picture. */
   predict?:((v:number)=>void)|undefined
   guess?:number|undefined
