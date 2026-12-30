@@ -377,18 +377,13 @@ export class CourseStore {
   }
 
   /** 一题一题答，按顺序来，答过的不能改。 */
-  answerQuiz(sessionId: string, lessonId: string, no: number, index: number, choice: number | null): Promise<CourseView> {
+  /** 答一题、跳过一题：怎么改在 `answering.ts`。 */
+  changeQuiz(sessionId: string, lessonId: string, no: number, change: (quiz: Quiz) => Quiz): Promise<CourseView> {
     return this.#write(async () => {
       const key = `${lessonKey(sessionId, lessonId)}--q${no}`
       const quiz = this.domain.table('quizzes').get(key)
-      const question = quiz?.questions[index]
-      if (!quiz || !question) throw new CourseError('not-found', 'no such question')
-      if (index !== quiz.answers.length) throw new CourseError('conflict', 'this question is already answered')
-      if (choice !== null && choice >= question.options.length) throw new CourseError('invalid-input', 'no such option')
-      const answers = [...quiz.answers, choice]
-      // 以前答过几题的那一份没有时间，补不出来，就都不记
-      const times = (quiz.times?.length ?? 0) === index ? { times: [...(quiz.times ?? []), new Date().toISOString()] } : {}
-      await this.domain.table('quizzes').put(key, { ...quiz, answers, ...times, ...(answers.length === quiz.questions.length ? { answeredAt: new Date().toISOString() } : {}) })
+      if (!quiz) throw new CourseError('not-found', 'no such quiz')
+      await this.domain.table('quizzes').put(key, change(quiz))
       return this.need(sessionId)
     })
   }

@@ -12,7 +12,7 @@ import { TutorFace } from '../ui/tutor.js'
 import { Line, Words } from '../ui/words.js'
 import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
-import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, startCheck, useCourse } from './state.js'
+import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, skipQuiz, startCheck, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 
 /** 这一处叫什么，前面带着当时是怎么停下来的。 */
@@ -94,8 +94,8 @@ export function Check({ view, lesson, onChat }: { readonly view: CourseView; rea
   return (
     <div className="dt2-cq" data-dt2-course="check">
       <QuestionCard
-        key={`${check.no}:${at}`} item={item} at={at} total={check.items.length} busy={busy} failed={error !== null} from={pause && <Place pause={pause} />}
-        onPick={(choice) => { stay(at); void answerQuiz(lesson.id, check.no, at, choice) }} onNext={() => stay(at + 1)}
+        key={`${check.no}:${at}:${item.question}`} item={item} at={at} total={check.items.length} busy={busy} failed={error !== null} from={pause && <Place pause={pause} />}
+        onPick={(choice) => { stay(at); void answerQuiz(lesson.id, check.no, at, choice) }} onNext={() => stay(at + 1)} onBack={() => stay(at - 1)} onSkip={() => { stay(at); void skipQuiz(lesson.id, check.no, at) }}
       />
     </div>
   )

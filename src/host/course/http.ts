@@ -18,10 +18,10 @@ import type { CourseView, LessonView, PauseView } from '../../model/course/types
 import { LocaleSchema, SAFE_KEY } from '../../model/schema.js'
 import { countPages, mergeSpans, pageName } from '../../model/book/types.js'
 import type { CourseBook, Span } from '../../model/book/types.js'
-import { pilesOf } from '../../model/book/exam.js'
-import type { CourseExam } from '../../model/book/exam.js'
+import { pilesOf, type CourseExam } from '../../model/book/exam.js'
 import type { Waits, WakeResult } from '../lecture/prompt.js'
 import { prepareLesson } from './ahead.js'
+import { answerOne, skipOne } from './answering.js'
 import { gaugeRoutes } from './gauge-http.js'
 import { aheadOf } from './prompt.js'
 import type { LectureStore } from '../lecture/store.js'
@@ -349,10 +349,14 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     },
     '/quiz/answer': async (body) => {
       const { sessionId, lessonId, no, index, choice } = QuizAnswer.parse(body)
-      const view = await store.answerQuiz(sessionId, lessonId, no, index, choice)
+      const view = await store.changeQuiz(sessionId, lessonId, no, (quiz) => answerOne(quiz, index, choice))
       onAnswer?.(1)
       // 这一节考完了，多半接着上下一节
       return reply(sessionId, view.lessons.find(({ id }) => id === lessonId)?.done ? await prepareNext(view) : {})
+    },
+    '/quiz/skip': async (body) => {
+      const at = QuizAnswer.omit({ choice: true }).parse(body)
+      return reply((await store.changeQuiz(at.sessionId, at.lessonId, at.no, (quiz) => skipOne(quiz, at.index))).course.sessionId)
     },
     '/notes/save': async (body) => {
       const { course } = store.need(Session.parse(body).sessionId)
@@ -389,7 +393,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       if (error instanceof z.ZodError) return fail(res, 400, 'invalid-input', error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '))
       if (error instanceof CourseError) return fail(res, { 'not-found': 404, conflict: 409, 'invalid-input': 400 }[error.code], error.code, error.message)
       if (error instanceof SaveError) return fail(res, 409, error.code, 'the notes could not be saved')
-      fail(res, 500, 'internal', 'the course could not be saved')
+      fail(res, 500, 'internal', `the course could not be saved: ${error instanceof Error ? error.message : String(error)}`)
     }
   })
 }
