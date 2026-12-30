@@ -253,7 +253,10 @@ export function buildFor(scope:Scope):Paint|undefined {
     const operation=track?.steps[0]?.do
     if(operation&&ActionSchema.safeParse(operation).success)return {step:beside(step,operation),status:'tracked'}
   }
-  const editing=!!previous&&(alteration.test(line)||!!hand&&first&&alteration.test(source))
+  // “合力已经换了方向，速度还向右” describes a frame, not an instruction
+  // to apply a new rightward force. A direct student edit still takes priority.
+  const describing=/(?:已经|此时|这时|随之|逐渐|开始|也跟着).{0,5}(?:换|变|反过来)|(?:合力|速度|电流|方向|位移).{0,4}(?:换了|改变了|发生变化)|(?:force|velocity|current) (?:has )?changed/i.test(line)
+  const editing=!!previous&&(!describing&&alteration.test(line)||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}
   if(a&&('target' in a||inviteOf(a))&&!ordinary.has(a.type))return
   // No topic-driven picture on a lexical definition, an upcoming assignment, or the setup of an imminent prediction.

@@ -17,7 +17,7 @@ const fresh=(s:string)=>equals(s)>1&&!/[Rr][₁-₆1-6]\s*[←=]/.test(s)||/\[\s
 export const follow=(q:Inquiry)=>q.previous?.domain==='algebra'&&(!fresh(q.text)||wantsTrial.test(q.text)&&!/[+*]/.test(q.text))&&(action.test(q.text)||wantsTrial.test(q.text))
 function direct(s:string){
   return elimination.test(s)||rankCue.test(s)||systemCue.test(s)||
-    equals(s)>=2&&/[a-zA-Z]/.test(s)&&/(?:[+\-−]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
+    equals(s)>=2&&/[a-zA-Z]/.test(s)&&/(?:[+\-−]|方程|solve)/i.test(s)&&!/(?:rpm|[Ω°℃]|(?:sin|cos|tan|exp|log)\s*[\[(]|行波|横波|驻波|波函数|切线|割线|卷积|采样|序列|振幅|时序|门电路|频率|频谱|[a-z]\s*\[\s*[a-z]|convol|tangent|secant|samples?|voltage|frequency|导数|积分|斜率|直线|函数|交点|相交|斜截|[fg]\(|抛物线|运动|轨迹|电路|转速|速度|曲线|plot|derivative|intersection)/i.test(s)
 }
 export function score(q:Inquiry){
   const s=q.text,c=q.context

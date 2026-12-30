@@ -7,7 +7,7 @@ import { available, parallel, serial, wiring } from './phasor-wire.js'
 export const noPicture=/不(?:用|要|必|需要)(?:画|图|绘制)|只(?:用|要)文字|无需(?:图|绘制)|without (?:a )?(?:graph|diagram)|no diagrams?/i
 const unsupported=/开关暂态|瞬态|暂态|阶跃|阶跃响应|初始电压|放电|充电|直流电源|平方波|方波|脉冲|调制|三相|星形接法|变压器|互感|耦合电感|二极管|整流|运放|晶体管|非线性|受控源|传输线|PWM|amplitude modulation|transient|square wave|transformer|rectifier|diode|inductively coupled|three.phase|dependent source/i
 const ac=/正弦(?:交流|稳态|电压|电流)|电压相位|电流相位|[交变]流(?:源|电[流压源路]?|稳态|负载|阻抗|串联|并联)|交变电[流压]|(?:电压|电流).{0,12}(?:超前|滞后)|(?:电路|RLC|电压|电流|交流).{0,10}(?:谐振|谐振频率|相量|功率因数)|\b(?:phasors?|AC (?:source|circuits?|voltage|current|power|analysis)|sinusoidal steady.state|power factor|impedance|reactance|admittance)\b|相量(?:法|图|和|分析|叠加|表示|$)|功率因数|无功功率|视在功率|电纳|(?:输入|交流|容性|感性|复|等效|负载)?阻抗|感抗|容抗|串联谐振|并联谐振|RLC|LC\s*谐振/i
-const elements=/(?<![a-z])(?:RC|RL|LC)(?![a-z])|电阻|电容|电感|[mμuknp\d]\s*(?:H|F|Ω|ohms?)|(?:R|L|C)\d?\s*[=(]|[RL]C电路|[RL]C\s*(?:并联|串联)|resistor|inductor|capacitor/i
+const elements=/(?<![a-z])(?:RC|RL|LC)(?![a-z])|电阻|电容|电感|\d\s*(?:[mμuknp]?[HF](?![a-z])|[kM]?Ω|ohms?\b)|(?:R|L|C)\d?\s*[=(]|[RL]C电路|[RL]C\s*(?:并联|串联)|resistor|inductor|capacitor/i
 const periodic=/\d\s*(?:[kKmMG]?Hz|赫|rad\s*\/\s*s)|ω\s*=|(?:sin|cos)\s*\(|频率|谐振|稳态交流|相位差|扫频|幅频|移相|[uimμ]?[VA]\s*∠|∠\s*[-+\d]|resonan|frequency|sine wave/i
 const blocked=/天线|电机|音响|光学|双缝|激光|量子|阻抗匹配器|感抗器|交流学习|国际交流|孔隙|弹簧振子|图像卷积|电压比较器|相量子|声阻抗|机械阻抗|波阻抗|特性阻抗|生物阻抗|impedance matching|acoustic|characteristic impedance/i
 export function topic(s:string):number{

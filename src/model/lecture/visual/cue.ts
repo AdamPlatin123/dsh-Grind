@@ -1,6 +1,7 @@
 /** Continue an in-progress explanation without adding a canned line or looking ahead in the lesson.
  * Select only operations implied by this line and the same, already checked construction.
  */
+import { spokenPhase } from './phase.js'
 import { inspect, revise } from '../chalk/state.js'
 import type { Chalk, Draft, Part, Revise } from '../chalk/types.js'
 import type { Action, Step } from '../types.js'
@@ -50,6 +51,7 @@ function timed(s:Chalk,line:string):number|undefined {
   if(s.domain==='algebra'&&/下一步消|接着消|再消去|然后交换|接着交换|next elimination/i.test(line))return Math.min(length,at+1)
   if(s.domain==='motion'){
     const clock=s.parts.find(p=>p.kind==='clock')
+    if((line.match(/\d\s*(?:秒|s\b)/ig)??[]).length>1||/[?？]|如果|假设|会不会|what if/i.test(line))return
     const time=line.match(/(?:在|第|经过|到|过了|从静止开始|t\s*[=＝]|after|at)\s*(\d+(?:\.\d+)?)\s*(?:秒|s\b)/i)
       ??line.match(/(?<![-−\d.])(\d+(?:\.\d+)?)\s*(?:秒|s)\s*(?:末|时|这一刻|那一刻|处)/i)
     const stops=new Set(s.parts.filter(p=>p.kind==='force'&&typeof p.end==='number').map(p=>Number(p.end)))
@@ -68,6 +70,10 @@ function timed(s:Chalk,line:string):number|undefined {
       if(/靠近|往回推|缩小|往第一个点|靠拢|接近|逐步|closer|approach/i.test(line))return Math.min(length-1,at+Math.max(1,Math.floor((length-at)/2)))
     }
   }
+  try{
+    const phase=spokenPhase(end.resolved,line,length,at)
+    if(phase!==undefined)return phase
+  }catch{ /* A reference outside the verified timeline cannot move the playhead. */ }
   if(finished.test(line))return length
   if(progress.test(line)&&s.domain==='graph')return Math.min(length,at+1)
   if(/刚开始|起始状态|起始时刻|回到起点|initial state|time zero/i.test(line))return 0
@@ -89,6 +95,11 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
   if(more&&additions.some(p=>p.kind==='edge'))edit.add=additions.filter(p=>p.kind==='edge')
   if(walk&&view&&walk.view!==view)edit.set=[{id:walk.id,view}]
   const desired=requestedKinds.filter(([re])=>re.test(line)).flatMap(([,kinds])=>kinds)
+  if(s.domain==='wave'&&/两(?:个|支|列|路)|叠[加上]|干涉|相消|合振动|第二列|second wave|superpos|interference/i.test(line)
+    &&!/[?？]|如果|单独|先看一列|只有一列/.test(line)){
+    const waves=additions.filter(p=>p.kind==='wave')
+    if(waves.length)edit.add=waves
+  }
   if(!graph&&desired.length){
     const add=additions.filter(p=>desired.includes(p.kind))
     if(add.length)edit.add=add

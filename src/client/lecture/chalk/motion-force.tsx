@@ -37,7 +37,9 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps)
   const label=labels(w,h,[{...o,w:55,h:47},{x:w/2,y:h-14,w:w-5,h:20},{x:w/2,y:13,w:w-20,h:21}],narrow?13:14)
   const surface=body.slope!==undefined
   const active=s.focus?.at(-1)
-  const all=active===undefined||active===body.id||active===clock?.id
+  // The force we were discussing may have switched off on this very frame.
+  const all=active===undefined||active===body.id||active===clock?.id||
+    (!!clock&&!forces.some(f=>f.id===active)&&s.parts.some(p=>p.id===active&&p.kind==='force'&&p.on===body.id))
   const trajectory=path.slice(0,Math.floor(60*level(s))+1).map(map.screen).map(point)
   const total=mag(motion.net)
   const combined=forces.length>1&&!hidden&&(all||!!edit)
