@@ -1,14 +1,15 @@
 /** Clauses that give routes and clauses that ask where to go have opposite
  * meanings. Keep them separate so "shortest way from X to Y" cannot add X→Y. */
 import type { ParsedGraph } from './graph-ask.js'
+import { parallelTrip, travelClauses, travelHeader } from './graph-route-speech.js'
 import type { Direction, Link } from './graph-read.js'
 import { costTail, orientation, quotedStops, routeText, routeUnit, segment, stopName } from './graph-stops.js'
 
-export const timedGoal=/(?:多少|几)(?:分钟|小时|秒|元|公里|米)|多少钱|需要几分|要几分|得几分|要多久|需要多久|how long |最短(?:几分|要几|多久|多少)|最快|最省时|最省钱|最短(?:用时|时间)|用时最短|最便宜|耗时最少|最少(?:需要|要|用|花)?(?:多少|几)?(?:分钟|小时|秒|元|公里|米)|fastest|cheapest|minimum (?:time|cost)/i
-const ask=/多少分钟|多少小时|多少秒|多少米|有几条|几站|谁能|能走吗|能到吗|能走到|能直接到哪|是否|有几班|哪些|哪一|从哪|能不能|可以到吗|最短|最快|最少|最小(?:代价|费用|耗时)|最省|最便宜|最划算|能否|可否|怎么走|如何走|怎么去|如何到|到得了|几分钟|多少钱|多久|怎样走|多少公里|几个站|哪条|可以到哪|能到哪|shortest|fastest|cheapest|fewest|minimum (?:time|cost)|how (?:long|many)|can .+reach/i
+export const timedGoal=/(?:多少|几)(?:分钟|小时|秒|元|公里|米)|多少钱|需要几分|要几分|得几分|多久|how long |最短(?:几分|要几|多久|多少)|最快|最省时|最省钱|耗时最短|最短耗时|所需时间最少|最少用时|最省多少时间|最短(?:用时|时间)|用时最短|最便宜|耗时最少|最少(?:需要|要|用|花)?(?:多少|几)?(?:分钟|小时|秒|元|公里|米)|fastest|cheapest|minimum (?:time|cost)/i
+const ask=/多少分钟|多少小时|多少秒|多少米|有几条|几站|谁能|能走吗|能到吗|能走到|能直接到哪|是否|有几班|哪些|哪一|从哪|能不能|可以到吗|最短|最快|最少|最小(?:代价|费用|耗时)|最省|最便宜|最划算|能否|可否|怎么走|如何走|用什么路线|如何去|怎么去|如何到|到得了|几分钟|多少钱|多久|怎样走|多少公里|几个站|哪条|可以到哪|能到哪|shortest|fastest|cheapest|fewest|minimum (?:time|cost)|how (?:long|many)|can .+reach/i
 const commands=/为起点|作为起点|为终点|作终点|广度优先|深度优先|广搜|深搜|遍历|邻接表|邻接矩阵|图的表示|出度|入度|连通分[量支]|二分图|拓扑排序|先猜|Dijkstra|\b[BbDd][Ff][Ss]\b|adjacency (?:matrix|list)|breadth first|depth first/i
 const askStart=/^(?:请问|问|求|计算|试求|找出|请找|如何|如果从|要从|想从|现在从|若从|从哪里|how |find |what |which )/i
-const networkWord=/单向路|双向路|单行路|单向边|双向边|单向道路|双向道路|公交|班车|车站|站点|站与站|路线图|直达|(?:可|能|双向)往返|往返于|单行道|双向通[车行]|道路网|交通网|地铁|路网|公交网|巴士|图结构|有向图|无向图|图论|边权|权重|带权|bus (?:line|stop|route|network)|one[- ]way|two[- ]way|bidirectional/i
+const networkWord=/(?:单向|双向|单行)(?:通道|通路|线路|路段)|单向路|双向路|单行路|单向边|双向边|单向道路|双向道路|公交|班车|车站|站点|站与站|路线图|直达|(?:可|能|双向)往返|往返于|单行道|双向通[车行]|道路网|交通网|地铁|路网|公交网|巴士|图结构|有向图|无向图|图论|边权|权重|带权|bus (?:line|stop|route|network)|one[- ]way|two[- ]way|bidirectional/i
 const routeWord=/直达|去(?!掉|年|除)|到|至|通往|开往|指向|发往|往返|互通|相连|双向|单向|单行|连接|→|↔|←|\bto\b|\bserves?\b/iu
 const hasCost=new RegExp(String.raw`\d\s*${routeUnit}|[权费]\s*(?:重|为|是|[:=])?\s*\d`,'iu')
 const explicitTools=/[VE]\s*=\s*\{|邻接(?:表|矩阵).{0,28}?\[|\(\s*[\p{L}\d_]+\s*,\s*[\p{L}\d_]+(?:\s*,\s*[-\d.]+)?\s*\)/u
@@ -22,18 +23,19 @@ export const processFlow=/[A-Za-z0-9₀-₉)\]]\s*\+\s*\d*[A-Za-z(]|(?:总线|�
 /** Require positive evidence of a network. One mention of a journey, e.g.
  * "从 0 到 1", is insufficient to hijack a math lesson. */
 export function routeTopic(s:string) {
-  s=goTo(s)
+  s=goTo(routeText(s))
   if(processFlow.test(s)||!routeWord.test(s)||/直达(?:官网|网页|入口|按钮|链接|菜单)|一键直达|点击直达|直达车票|直达航班|直达用户|直达客户/.test(s))return false
   if(/(?:站|路口|码头|大门|北门|南门|东门|西门).{0,6}(?:到|直达|至).{1,10}(?:站|路口|码头|大门|北门|南门|东门|西门)|(?:可|能)(?:以|够)?直接到/.test(s))return true
   if(networkWord.test(s)&&(/直达|通往|到|至|开往|相连|双向|单向|往返|单行|互通|\bto\b|[←→↔]/i.test(s)))return true
   // Two durations in ordinary prose need not be a journey or a graph.
   if(/单词|语句|句子|段落|课文|做题|复习|讲解|教案|生产线|工序|练习题|早上|上午|中午|下午|傍晚|晚上|凌晨|换算|加热|冷却|烘干|装配|煮熟/.test(s))return false
+  if(hasCost.test(s)&&parallelTrip.test(s))return true
   const multi=/[到至→←↔][^。；;\n]{1,48}[,，；;。、\n].{0,45}[到至→←↔]|\bto\b.+\bto\b/iu.test(s)
   return (multi||commands.test(s))&&(hasCost.test(s)||handWritten.test(s)||hasMixedName.test(s)||/\S\s*(?:→|←|↔)\s*\S+\s+\d/i.test(s))
 }
 
 // Only normalize a travel verb. Keep 去掉、拿去、过去 and 去年 intact.
-const goTo=(s:string)=>s.replace(/(?<!拿|过|减|失|除|移|删|离|脱)去(?:往)?(?!掉|除|年|世|了|向)(?=\s*[\p{L}\d_"])/gu,'到')
+export const goTo=(s:string)=>s.replace(/(?<!拿|过|减|失|除|移|删|离|脱)去(?:往)?(?!掉|除|年|世|了|向)(?=\s*[\p{L}\d_"])/gu,'到')
 export const reachQuestion=(s:string)=>/(?:还|仍然?|是否|能否|能不能|可不可以|可否)(?:有(?:路|路径)|(?:能|可以)?(?:从|到|回到|抵达|走到|走通|去|到得了|通往|可达))|(?:能|可以|能不能|可否|能否)(?:从|到|回到|去|走到|到达).{0,36}(?:吗|么|呢|[?？])|可达吗|到得了吗|can .+reach|still reachable/iu.test(s)
 const destinationRequest=/最短|最少.*(?:边|几段|几站)|能否到|能走吗|能不能到|路径|shortest|fewest|Dijkstra/i
 /** Do not let an unrecognised Han label silently fall back to vertex 0.
@@ -43,7 +45,7 @@ export function badRouteEnds(s:string,names:string[],prior=false) {
   const endpoints=[...names].sort((a,b)=>b.length-a.length)
   const isKnown=(raw:string)=>{
     const tail=raw.trimStart().replace(/^"/,'')
-    return endpoints.some(n=>tail.startsWith(n)&&/^(?:$|["\s.，,;。?？]|到|至|→|能|可|最|的|开|走|怎|就|用|需|要|有|路|先|共|找|还|出发|做|开始|跑|遍历|为|执行|做|按|进|和|到达|能否|是否|起|算|呢|吗|得|去|哪条|哪个|多少|几|后|在|时|经过|是不是|有没有|是否|发车|现在|这次|如今|此时|还能|还会|回到)/u.test(tail.slice(n.length)))
+    return endpoints.some(n=>tail.startsWith(n)&&/^(?:$|["\s.，,;。?？]|到|至|→|能|可|最|的|开|走|怎|就|用|需|要|有|路|先|共|找|还|出发|做|开始|跑|遍历|为|执行|做|按|进|和|到达|能否|是否|起|算|呢|吗|得|去|哪条|哪个|多少|多久|几|后|在|时|经过|是不是|有没有|是否|发车|现在|这次|如今|此时|还能|还会|回到)/u.test(tail.slice(n.length)))
   }
   const from=s.match(/(?:从|由|\bfrom\b)\s*(?:顶点|节点|结点)?\s*(.+)/iu)?.[1]
   if(from&&!isKnown(from)&&!/小到大|大到小|左到右|头|这里|起点|哪个/.test(from))return true
@@ -83,6 +85,7 @@ export function routeQuery(s:string){
 }
 
 function header(raw:string) {
+  if(travelHeader(raw))return true
   const plain=raw.replace(/^图论(?:里|中)/u,'图论').replace(/^(?:在)?[^,;。:到去与和、→↔←]{1,22}?(?:里|里边|里面|中|内|上)(?=只|有|现|共|设|以下|下面|这些|下列|给|是)/u,'')
     .replace(/^(?:所有的?|全部的?|各个|各|每个|每条)?(?:站点|地点|顶点|街道|道路|线路|节点|车站|城市|站|点|路|边)(?:之间)?(?=都|是|全|只|均|有|存在|只能)/u,'')
     .replace(/只有|只允许|下列|以下|这些|这几|这么几|这几条|几条|全是|都是|均为|均是|只算|共有|给出|按照|如下|已知/gu,'')
@@ -93,13 +96,13 @@ function header(raw:string) {
 function globalMode(s:string):Direction{
   if(/无向图|\bundirected graph\b/i.test(s))return false
   if(/有向图|\bdirected graph\b/i.test(s))return true
-  const all=s.match(/(?:所有|全部|每条|各条|每段|均为|都为|都是|均是|全是)(?:的)?(?:线路|路段|道路|边|路)?(?:均为|全是|都是|是|均|都)?(?:可)?(双向|无向|往返|单向|有向|单行)/u)
+  const all=s.match(/(?:所有|全部|每条|各条|每段|均为|都为|都是|均是|全是)(?:的)?(?:线路|路段|通道|通路|道路|边|路)?(?:均为|全是|都是|是|均|都)?(?:可)?(双向|无向|往返|单向|有向|单行)/u)
   return all?orientation(all[1]!):undefined
 }
 
 function clauses(text:string) {
   // A parallel list uses 、. Split at 、 only if another explicit route follows it.
-  const pieces=text
+  const pieces=travelClauses(text,routeUnit)
     .replace(/(分别(?:是|用时|需|花费|为|需要)?\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)+)(?=\s*(?:分钟|元|公里|秒|米))/gu,b=>b.replaceAll(',','、'))
     .replace(/(直达|能到|可到|站点|顶点|公交站)(\s*[A-Za-z]\d*站?(?:\s*,\s*[A-Za-z]\d*站?)+)(?=\s*[,;。]|$)/gu,b=>b.replaceAll(',','、'))
     .replace(/([^\s,;。])\s*,\s*((?:仅|只能)?(?:单向|双向|单行道?)(?:边|通车|通行|行驶)?)(?=\s*[,;。?!？！]|$)/gu,'$1($2)')
@@ -154,6 +157,7 @@ export function readRoutes(raw:string):ParsedGraph|undefined{
       declared.push(...items)
       continue
     }
+    if(new RegExp(String.raw`^[-+]?\d+(?:\.\d+)?\s*${routeUnit}$`,'iu').test(s))return incomplete()
     if(header(s)){mode=mode??orientation(s);continue}
     const fixedLoop=s.match(/^([\p{L}\d_]+?)\s*(?:自己|自身)?(?:还|也)?(?:有|带|包含)\s*(?:一条|一个|个|条)?\s*(?:边权|权重|权值|权)\s*(?:为|是|=)?\s*([+\-]?\d+(?:\.\d+)?)(?:的)?自环(?:边)?$/u)
     if(fixedLoop&&stopName(fixedLoop[1]!))s=fixedLoop[1]+'到'+fixedLoop[1]+' 权重 '+fixedLoop[2]

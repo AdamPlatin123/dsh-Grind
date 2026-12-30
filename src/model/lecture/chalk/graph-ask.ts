@@ -1,5 +1,6 @@
 /** Context-sensitive parsing for spoken graph questions. Preserve the original labels and order. */
 import { modifying } from './graph-journey.js'
+import { contacts } from './graph-people.js'
 import { processFlow, readRoutes, reachQuestion, routeTopic, timedGoal } from './graph-routes.js'
 import type { Inquiry } from './types.js'
 import type { Algorithm, Display, Network, Order } from './graph-data.js'
@@ -34,6 +35,7 @@ export function score(q:Inquiry):number {
   if(/^(?:这[个种]|那个)?图\s*(?:怎么|如何|为什么|到底|究竟|是什么|是啥|有什么|有啥|干什么)/.test(s)&&/数据结构|图论|graph theory/i.test(q.context)&&!conflict.test(q.context))return 4
   if(routeTopic(q.text))return 5
   if(known&&(reachQuestion(q.text)||/从.+(?:回到|返回)|矩阵|切换到表|改成表|(?:和|与).{1,14}之间/.test(s)||/(?:到|至|直达).{1,16}(?:时间|费用|权重|分钟|公里|里程|直达|多少|最快|几分|要多久|几站)/u.test(s)||modifying(q.text)||followUp.test(s)||/connect\b|between .+ and|连起来/i.test(q.text)||details.test(s)||editing.test(s)||concrete.test(s)||/\b(?:to|from)\s+\w/i.test(s)))return 5
+  if(requested(q.context)&&!conflict.test(q.context)&&contacts(q.text)?.names.length)return 4
   if(requested(q.context)&&!conflict.test(q.context)&&(concrete.test(s)||details.test(s)||/双向通行|互相直达|双向相连|直达线路|双向直达/.test(q.text)))return 4
   if((shortest.test(s)||timedGoal.test(s)&&/到|至|from .+ to /i.test(s)&&!/(?:转换|换算|光速|匀速|每秒|速度|转速|走路|步行|降落|升温|冷却|广告|加载|航程|延迟|时延|传输|速率|信道|延时|耗电|流量)/.test(s))&&(!conflict.test(q.context)||concrete.test(s)))return 3
   if(conflict.test(q.context))return 0
@@ -121,6 +123,7 @@ export interface ParsedGraph {
   directed:Direction
   /** Route questions are read separately from the declared stops and times. */
   query?:string|undefined
+  social?:boolean
   error?:string|undefined
 }
 
@@ -181,6 +184,9 @@ export function parseQuestion(raw:string,previous?:Network):ParsedGraph{
   if(matrix)return matrix
   const list=adjacencyRows(text,declared,dir)
   if(list)return list
+  const people=contacts(raw,previous?.vertices.map(v=>v.name)??declared)
+  if(people)return {links:people.links,names:people.names,declared:people.names,directed:false,social:true,
+    query:people.query,error:people.error}
   const spoken=previous?undefined:readRoutes(raw)
   if(spoken)return spoken
   const links=readLinks(text,{known:previous?.vertices.map(v=>v.name)??declared,directed:dir,edit:!!previous})

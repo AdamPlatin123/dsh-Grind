@@ -181,13 +181,23 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
     focus.push(e.id)
     if(command?.dest||!direct&&replacement&&j===0){
       const dest=command?.dest??links[1]!
+      const duplicate=g.edges.some(other=>{
+        if(other.id===e.id)return false
+        const a=g.vertices[other.u]!.name,b=g.vertices[other.v]!.name
+        return a===dest.a&&b===dest.b||(!other.directed||!(dest.directed??e.directed))&&a===dest.b&&b===dest.a
+      })
+      if(duplicate&&!/平行|重边|parallel/i.test(text))return why('改接后会多出一条平行边，请先确认。','Rewiring would create a parallel edge. Please confirm.')
       p.from=present(dest.a);p.to=present(dest.b)
       if(dest.directed!==undefined)p.directed=dest.directed
       if(dest.weight!==undefined){
         const problem=setWeight(p,dest.weight)
         if(problem)return problem
       }
-      changes.push(why('把 ','Rewire ')+pair+why(' 改接为 ',' to ')+dest.a+(p.directed??before.directed?' → ':' — ')+dest.b)
+      const target=dest.a+(p.directed??before.directed?' → ':' — ')+dest.b
+      const kept=e.weighted&&(dest.weight===undefined||dest.weight===e.weight)
+      const costText=kept?why('，仍是 ', ', still ')+e.weight+(g.unit?' '+g.unit:''):
+        dest.weight===undefined?'':' ('+dest.weight+(g.unit||[...prices][0]||'')+')'
+      changes.push(why('把 ','Rewire ')+pair+why(' 改接为 ',' to ')+target+costText)
       break
     }
     if(command?.kind==='direction'){

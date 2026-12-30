@@ -8,6 +8,7 @@ import { seatsOf } from './graph-place.js'
 import { asksOnly, badRouteEnds, routeCostIssue } from './graph-routes.js'
 import { routeUnit } from './graph-stops.js'
 import { cleanText } from './graph-read.js'
+import { timeWords } from './graph-route-speech.js'
 
 export const fail=(why:string):Proposal=>({steps:[],why})
 export const tidyId=(name:string,ids:Set<string>)=>uniqueId(ids,/^[\p{L}\d_-]{1,32}$/u.test(name)&&!['__proto__','constructor','prototype'].includes(name)?name:'v')
@@ -16,7 +17,7 @@ export function vertex(name:string,ids:Set<string>):Part {
   return id===name?{id,kind:'vertex'}:{id,kind:'vertex',label:name}
 }
 
-export const unitNames=(s:string)=>new Set(Array.from(s.matchAll(new RegExp('(?:\\d|单位(?:是|为|[:=])?|用时[（(]|时间[（(])\\s*('+routeUnit+')','gi')),m=>m[1]!))
+export const unitNames=(s:string)=>new Set(Array.from(timeWords(s).matchAll(new RegExp('(?:\\d|单位(?:是|为|[:=])?|用时[（(]|时间[（(])\\s*('+routeUnit+')','gi')),m=>m[1]!))
 const weightedTopic=/权重|边权|带权|有权图|代价|weighted|weight|cost|Dijkstra|迪杰斯特拉/i
 const hardSubject=/最小生成树|欧拉(?:回路|路径)|哈密顿|邻接多重表|关键路径|spanning tree|Hamiltonian|eulerian/i
 const exampleRequest=/举.{0,4}例|给我一(?:个|张)|自拟|自己编|任举|自己构造|例子|example|make up|illustrate/i
@@ -162,7 +163,7 @@ function transfer(g:Network,i:number) {
   return undefined
 }
 
-function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
+function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
   const g=network(scene),walk=g.walk!,target=scene.id
   const first=g.start>=0?g.start:g.rows.findIndex(r=>r.length>0)
   const n=Math.max(0,first),here=g.vertices[n]!
@@ -182,6 +183,19 @@ function introduce(scene:Chalk,text:string,zh:boolean):Proposal {
   if(proof)return proof
   const branch=g.rows[n]!
   const route=transfer(g,n)
+  if(social&&branch.length){
+    const edge=branch[0]!.edge,person=g.vertices[branch[0]!.to]!
+    const note=zh?'每个人是一个点。'+here.name+' 和 '+person.name+' 互相认识，所以用一条无向边连接。':
+      'Each person is a vertex. '+here.name+' and '+person.name+' know each other, so the edge runs both ways.'
+    steps.push({say:note,do:{...scene,focus:[edge.id]}})
+    if(route){
+      const [a,b,c]=route
+      const witness=zh?a.name+' 和 '+c.name+' 都认识 '+b.name+'。这条路经过 2 条边，不能把它当成 1 条直接关系。':
+        a.name+' and '+c.name+' both know '+b.name+'. A two-edge path is not a direct connection.'
+      steps.push({say:witness,do:{type:'revise',target,focus:[a.id,b.id,c.id],set:[{id:walk.id,view:g.view==='graph'?'matrix':g.view}]}})
+    }
+    return {steps}
+  }
   const transit=!!(scene.example&&route&&!g.weighted&&!/入度|出度|degree|孤立|树结构|完全图/i.test(text))
   const local=new Set(branch.map(a=>a.edge.id))
   const rest=scene.parts.filter(p=>p.kind==='edge'&&!local.has(p.id))
@@ -245,7 +259,7 @@ export function fresh(q:Inquiry):Proposal|undefined{
   }
   if(input.error)return fail(input.error)
   const {n,m}=counts(text)
-  const supplied=input.links.length>0||noEdges.test(text)&&input.names.length>0||/邻接矩阵|adjacency matrix/i.test(text)&&input.names.length>0&&text.includes('[')
+  const supplied=!!input.social||input.links.length>0||noEdges.test(text)&&input.names.length>0||/邻接矩阵|adjacency matrix/i.test(text)&&input.names.length>0&&text.includes('[')
   const explicitExample=exampleRequest.test(text)
   if(!supplied){
     const ends=endpoints(text,input.names)
@@ -286,5 +300,5 @@ export function fresh(q:Inquiry):Proposal|undefined{
   const scene:Chalk={type:'chalk',domain:'graph',id:q.id,parts:[...vertices,...edges,opt],...(!supplied?{example:true}:{})}
   const errors=checkGraph(scene)
   if(errors.length)return fail(errors.join(' '))
-  return introduce(scene,query,zh)
+  return introduce(scene,query,zh,input.social)
 }

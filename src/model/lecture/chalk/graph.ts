@@ -80,7 +80,7 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
     expectedUnit=g.unit;expectedWeights=true
   }
   if(!allowedNames.size)return
-  const complete=continuing||links.length>0||/[Vv]\s*=|顶点集|结点集|节点集|vertices|nodes/i.test(query)
+  const complete=continuing||spec.social||links.length>0||/[Vv]\s*=|顶点集|结点集|节点集|vertices|nodes/i.test(query)
   const visible=new Map(actual.parts.filter(isVertex).map(p=>[p.id,allowedNames.has(nameOf(p))?nameOf(p):allowedNames.has(p.id)?p.id:nameOf(p)]))
   const label=(i:number)=>visible.get(graph.vertices[i]!.id)!
   if(complete){
@@ -92,7 +92,7 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined{
     return say('题里只给了直达关系，不能添上没有给出的边权。','The question lists connections, not travel costs.')
   if(expectedStart&&graph.start>=0&&label(graph.start)!==expectedStart)return say('应从 '+expectedStart+' 开始。','The specified start is '+expectedStart+'.')
   if(expectedGoal&&graph.target>=0&&label(graph.target)!==expectedGoal)return say('终点应为 '+expectedGoal+'。','The specified goal is '+expectedGoal+'.')
-  if(!links.length&&!expectedWeights)return
+  if(!links.length&&!expectedWeights&&!spec.social)return
   const used=new Set<number>()
   for(const e of graph.edges){
     const a=label(e.u),b=label(e.v)
