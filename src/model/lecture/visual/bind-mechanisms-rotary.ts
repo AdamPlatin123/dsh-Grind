@@ -1,12 +1,7 @@
 import {Conditions,none,type Binding} from './bind-core.js'
 import {Quantity} from './bind-quantity.js'
+import {fixedSetup,statements} from './bind-mechanisms-setup.js'
 
-// A binding describes one setup. An instruction to vary an input needs
-// the tutor to decide which experiment to draw, even without a new number.
-function fixedSetup(c:Conditions){
-  c.reject(/(?:改|换|调|变|增|升|减|降)(?:为|成|至|到)|(?:增大|减小|增加|降低|提高)(?= *[一两\d])|翻倍|加倍|减半|反转|反向|分别取|再将|再把|改变|逐渐|正弦变化|→|\b(?:changed? (?:to|from)|(?:in|de)crease[sd]? (?:to|by)|instead of|double[sd]?|halv(?:e[sd]?|ing)|reverse[sd]?|varying|variable|sinusoidal)\b/i,
-    '只能绑定一组不变的输入','A single unchanged setup is required')
-}
 function mm(c:Conditions,key:string,q:Quantity,diameter=false){
   const n=c.number(key,'m',q)
   if(n===undefined)return
@@ -36,18 +31,11 @@ const ccw=/逆时针|\bccw\b/i
 const cw=/顺时针|\b(?:clockwise|cw)\b/i
 // Do not take a direction from a question about the answer or from a
 // different sentence. For a load we also require the body in that clause.
-const question=/(?:请从|问(?!题)|试判|求|是否|判断|\b(?:determine|find|does|would|which|how|what)\b)/i
-function statements(text:string){
-  // “Is it solid?” cannot justify r = 0. Changes are still checked
-  // against the complete condition text, even if phrased as questions.
-  return rotation(text).split(/(?<=[,;。!?\n])|(?<=\.)(?=\s|$)/)
-    .filter(s=>!s.endsWith('?')).map(s=>s.split(question)[0]).join(' ')
-}
 function local(q:Quantity,clause=false){
   const stop=clause?/[,;。!?\n]|\.(?=\s|$)/:/[;。!?\n]|\.(?=\s|$)/
   const before=q.left.split(stop).at(-1)!,end=q.right.search(stop)
   const after=end<0?q.right:q.right.slice(0,end+1)
-  return rotation(before)+' '+statements(after)
+  return rotation(before)+' '+statements(rotation(after))
 }
 
 function torque(c:Conditions,q:Quantity,t:string){
@@ -93,7 +81,7 @@ function shaftDimension(c:Conditions,q:Quantity,solid:boolean){
 }
 
 export function bindShaft(text:string):Binding{
-  const c=new Conditions(text),t=statements(c.text)
+  const c=new Conditions(text),t=statements(rotation(c.text))
   if(!/(?:圆(?:截面|形)?轴|实心轴|空心轴|圆管|\bshaft\b|\bcircular tube\b)/i.test(t))return none()
   fixedSetup(c)
   c.reject(/非圆|矩形|方轴|(?:非|不是?)(?:等截面|均匀|均质|实心|理想|线?弹性)|各向异性|变截面|阶梯|锥形|开口|偏心|键槽|复合|塑性|非线性|\b(?:non[ -]?(?:circular|uniform|linear|solid|ideal)|not (?:a |an )?(?:solid|uniform|elastic|ideal)|anisotropic|rectangular|stepped|tapered|eccentric|keyway|composite|plastic)\b/i,
@@ -128,7 +116,7 @@ export function bindShaft(text:string):Binding{
 }
 
 export function bindCrank(text:string):Binding{
-  const c=new Conditions(text),t=statements(c.text)
+  const c=new Conditions(text),t=statements(rotation(c.text))
   if(!/曲柄[·—\- ]*滑块|滑块[·—\- ]*曲柄|曲柄.{0,16}连杆.{0,22}滑块|\b(?:slider[ -]?crank|crank[ -]?slider|crank\b[\s\S]{0,50}\bslider)\b/i.test(t))return none()
   fixedSetup(c)
   c.reject(/非理想|(?:不[可能应要]?|无法)忽略(?:惯性|摩擦)|(?<!不)(?:考虑|计入)(?:惯性|摩擦)|\b(?:non[ -]?ideal|(?:not|cannot) ignore|include (?:friction|inertia))\b/i,
