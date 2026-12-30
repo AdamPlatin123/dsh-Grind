@@ -188,9 +188,9 @@ export function buildFor(scope:Scope):Paint|undefined {
     (!now||now.engine.domain==='graph')&&comparesRoutes(shown,line))return {step}
   if(index>0&&shown?.type==='schematic'&&d?.kind==='wiring'&&!d.mismatch&&!d.analog&&!d.device&&!d.models.length&&(!d.goal?.id||d.goal.id===shown.id)){
     const start=hand?elementsOf(frame.prior,true).get(shown.id):undefined
-    const recalled=gridRecall(source,steps,index,shown)??
+    const recalled=gridRecall(source,steps,index,shown,true)??
       (start?.type==='schematic'?editedGrid(source,steps,index,shown,start):undefined)
-    if(recalled)return {step:recalled,status:'reused'}
+    if(recalled)return typeof recalled==='string'?{missing:{d,why:recalled,remove:false}}:{step:recalled,status:'reused'}
   }
   if(index>0&&previous?.domain==='rig'&&!step.beside&&(!a||ordinary.has(a.type))&&
      !d?.mismatch&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)){
@@ -224,8 +224,8 @@ export function buildFor(scope:Scope):Paint|undefined {
   }
   if(previous?.domain==='graph'&&!step.beside&&(!a||ordinary.has(a.type))){
     const seen=frame.prior.flatMap(p=>p.steps).concat(steps.slice(0,index))
-    if(!first&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)){
-      const ride=graphItinerary(previous,step,source)
+    if(!first){
+      const ride=graphItinerary(previous,step,source,steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)?seen:undefined)
       if(typeof ride==='string')return {missing:{d:shape('graph',step,zh),why:ride,remove:false}}
       if(ride&&revise(previous,ride,zh).ok)return {step:beside(step,ride),status:'traced'}
     }
@@ -312,7 +312,7 @@ export function buildFor(scope:Scope):Paint|undefined {
   // Intermediate voltages in a derivation are results, not new sources. The
   // first schematic was already checked. Keep it unless the topology changes.
   if(!d&&domain==='circuit'&&index>0&&(shown?.type==='schematic'||shown?.type==='circuit')&&
-    (a?.type==='derive'||a?.type==='write'||!a)&&!physicalEdit&&
+    (a?.type==='derive'||a?.type==='write'||a?.type==='term'||!a)&&!physicalEdit&&
     !/另一个|另接|串入|重新|新(?:电路|条件)|假如|假设|如果|another|instead|if we/i.test(line))return {step}
   const same=previous?.domain===domain
   if(domain==='graph'&&(a?.type==='diagram'||shown?.type==='diagram'&&!a&&!previous)) {

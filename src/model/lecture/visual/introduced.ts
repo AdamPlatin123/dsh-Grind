@@ -140,6 +140,65 @@ function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:st
     !/内部.{0,5}(?:电阻|压降)|内阻.{0,6}[1-9]|non.?ideal|internal resistance/i.test(meaning)
 }
 
+// A worked substitution can have units in place of the symbols on the
+// later term card. Count it only when output, operator, both dimensions
+// and the numerical equality agree. Partial rows are not evidence.
+const units:Record<string,string>={U:'V',V:'V',I:'A',R:'Ω',P:'W',F:'N',m:'kg',a:'m/s^2',v:'m/s',s:'m',d:'m',t:'s',Q:'C',E:'J',W:'J'}
+function notation(tex:string) {
+  return tex.replace(/\\(?:mathrm|text|mathit)\s*\{([^{}]+)\}/g,'$1').replace(/\\Omega\b/g,'Ω')
+    .replace(/\\[,;! ]|\s+/g,'').replace(/\\[dt]?frac\{([^{}]+)\}\{([^{}]+)\}/g,'$1/$2')
+    .replace(/\\(?:times|cdot)|×|·/g,'*').replace(/\\div|÷/g,'/').replace(/²|\^\{2\}/g,'^2')
+}
+function substituted(tex:string,formula:string){
+  const rule=/^([A-Za-z])=([A-Za-z])([*/]?)([A-Za-z])$/.exec(notation(formula))
+  if(!rule)return false
+  const [lhs,expr,value,extra]=notation(tex).split('=')
+  if(!expr||!value||extra!==undefined||lhs?.replace(/_(?:\{[a-zA-Z0-9]+\}|[a-zA-Z0-9])$/,'')!==rule[1])return false
+  const op=rule[3]||'*'
+  const quantity=(s:string,symbol:string)=>{
+    const q=/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))([mkμ]?)([a-zA-ZΩ]+(?:\/s(?:\^2)?)?)$/.exec(s)
+    if(!q||units[symbol]===undefined)return
+    const raw=q[2]!+q[3]!,unit=units[symbol]
+    if(raw===unit)return Number(q[1])
+    if(!q[2]||q[3]!==unit||unit==='kg')return
+    return Number(q[1])*(q[2]==='m'?1e-3:q[2]==='k'?1e3:1e-6)
+  }
+  const split=expr.search(op==='/'?/\/(?=[+-]?[\d.])/:/\*/)
+  if(split<0)return false
+  const a=quantity(expr.slice(0,split),rule[2]!),b=quantity(expr.slice(split+1),rule[4]!),c=quantity(value,rule[1]!)
+  if(a===undefined||b===undefined||c===undefined)return false
+  const calc=op==='/'?a/b:a*b
+  return Number.isFinite(calc)&&Number.isFinite(c)&&Math.abs(calc-c)<=1e-9*Math.max(Math.abs(calc),Math.abs(c))
+}
+
+// A label attached to a newly drawn direct connection can come before
+// the term card. It needs the two named ends on a previously drawn path,
+// in the stated order. A word in a heading or a disconnected dot won't do.
+function namedArrow(prior:readonly Step[],step:Step,name:string,said:string) {
+  const edit=step.do
+  if(/并非|不应|别把|不要|没有|not\b|never/i.test(said))return false
+  if(edit?.type!=='grow'||edit.clear||edit.change?.length||!edit.add||
+    !edit.add.some(p=>p.is==='text'&&p.text===name&&p.look!=='gone'))return false
+  const links=edit.add.filter(p=>p.is==='line'&&p.arrow&&p.look!=='gone'&&p.look!=='ghost')
+  const arrow=links[0]
+  if(!arrow||links.length!==1||arrow.x===undefined||arrow.x2===undefined||arrow.y===undefined||arrow.y2===undefined)return false
+  const actions=prior.flatMap(stepActions)
+  const scene=actions.find(a=>a.type==='scene'&&a.id===edit.target)
+  if(scene?.type!=='scene'||actions.some(a=>'target' in a&&a.target===edit.target&&(a.type==='grow'||a.type==='cross')))return false
+  const parts=scene.parts.filter(p=>p.look!=='gone'&&p.look!=='ghost')
+  const label=(x:number,y:number)=>{
+    const anchor=parts.find(p=>p.is!=='line'&&p.x===x&&p.y===y)
+    return anchor&&(parts.find(p=>p.by===anchor.id&&p.is==='text')?.text??anchor.text)
+  }
+  const src=label(arrow.x,arrow.y),dst=label(arrow.x2,arrow.y2)
+  if(!src||!dst||src===dst||!said.includes(src)||!said.includes(dst))return false
+  const between=said.slice(said.lastIndexOf(src)+src.length,said.lastIndexOf(dst))
+  if(!/直指|指向|连到|直达|直接到|到$|^\s*(?:to|towards?)\s*$/i.test(between))return false
+  const lines=parts.filter(p=>p.is==='line'&&p.arrow)
+  return lines.some(a=>a.x===arrow.x&&a.y===arrow.y&&a.x2!==undefined&&a.y2!==undefined&&
+    lines.some(b=>a!==b&&b.x===a.x2&&b.y===a.y2&&b.x2===arrow.x2&&b.y2===arrow.y2))
+}
+
 /** The learner has a concrete instance in view. Only count an explanation
  * spoken before the name, never the definition about to go on the card. */
 export function usedBefore(steps:readonly Step[],name:string,at:number):boolean {
@@ -148,15 +207,16 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const point=current.say.toLowerCase().indexOf(name.toLowerCase())
   const said=point<0?current.say:current.say.slice(0,point)
   const prior=steps.slice(0,at-1)
+  if(point<0&&namedArrow(prior,current,name,said))return true
   if(current.do?.type==='term'&&current.do.word===name&&current.do.tex){
     // A name attached to a formula already worked through on the board
     // does not require a second example. Both sides of the identity matter.
     const compact=(s:string)=>s.replace(/\\[,;! ]|\s+/g,'')
-    const rule=compact(current.do.tex)
-    if(rule.split('=').length===2&&rule.length>=5&&prior.some(step=>
+    const formula=current.do.tex,rule=compact(formula)
+    if(rule.split('=').length===2&&prior.some(step=>
       step.do?.type==='derive'&&step.do.lines.some(row=>{
         const calc=compact(row.tex)
-        return calc.startsWith(rule+'=')&&/\d/.test(calc.slice(rule.length+1))
+        return (rule.length>=5&&calc.startsWith(rule+'=')&&/\d/.test(calc.slice(rule.length+1)))||substituted(row.tex,formula)
       })))return true
   }
   if(name==='切线'&&current.do?.type==='plane'&&current.beside?.type==='scene'&&

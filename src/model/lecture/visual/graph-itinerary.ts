@@ -12,6 +12,7 @@ import { unitNames } from '../chalk/graph-lesson.js'
 import { held } from './sketch-common.js'
 import { completeGraph } from './graph-start.js'
 import { graphSequence } from './graph-sequence.js'
+import { graphRecount } from './graph-recount.js'
 
 const wrong='Check the travel direction, individual costs, units and sum against the displayed graph. Do not edit a route while explaining it.'
 const equal=(a:number,b:number)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=32*Number.EPSILON*Math.max(1,Math.abs(a),Math.abs(b))
@@ -163,11 +164,13 @@ function routes(g:Network,scene:Chalk,step:Step,source:string):Revise|string|und
   return {type:'revise',target:scene.id,focus:visible.map(a=>a.edge.id)}
 }
 
-export function graphItinerary(scene:Chalk,step:Step,source:string):Revise|string|undefined{
+export function graphItinerary(scene:Chalk,step:Step,source:string,beforePrediction?:readonly Step[]):Revise|string|undefined{
   if(scene.domain!=='graph'||scene.guess||step.beside||step.accent||step.do?.type==='ask'||step.say.length>1800||
     held.test(step.say)||/[?？]|猜|如果|要是|假设|假如|想想|再试|先试|会不会|怎么走|能不能|suppose|guess|predict/i.test(step.say))return
   const current=substitute(scene)
   if(checkGraph(current).length)return
   const g=network(current)
+  const recount=graphRecount(scene,g,step,beforePrediction)
+  if(beforePrediction||recount)return recount
   return graphSequence(scene,g,step,source)??routes(g,scene,step,source)
 }

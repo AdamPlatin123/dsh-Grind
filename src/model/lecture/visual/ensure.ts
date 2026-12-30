@@ -4,6 +4,7 @@
  */
 import { circularViews } from './circular-frame.js'
 import { launchViews } from './launch.js'
+import { pathLabel } from './path-label.js'
 import { keepCaptions } from './caption-position.js'
 import { queueNeighbour } from './stored-order.js'
 import { kineticStep } from './kinetic-check.js'
@@ -49,7 +50,6 @@ function freshId(ids:Set<string>,prefix:string):string {
   ids.add(id)
   return id
 }
-
 function showing(action:Action|undefined,known:ReadonlyMap<string,Element>):Element|undefined {
   if (!action || action.type==='cross' || action.type==='mark') return
   if ('id' in action) return action
@@ -73,12 +73,10 @@ function targeted(a:Action|undefined,previous:Map<string,Element>,wanted:Demand)
   const value=showing(a,previous)
   return !!value && (figure.has(a.type)||value.type==='physics'||wanted.explicit)
 }
-
 function protective(d:Demand,step:Step):boolean {
   const a=step.do
   return a?.type==='ask' || inviteOf(a)!==undefined || held.test(d.line)
 }
-
 function supplied(d:Demand,id:string,check:CheckInput,known:Map<string,Element>):{action?:Action;reason?:string} {
   if (d.generic)return {}
   const generated=exactExperiment(d,id)
@@ -233,10 +231,11 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
       record(view)
       continue
     }
-    const caption=keepCaptions(steps,i)
+    const path=pathLabel(steps,i),caption=path??keepCaptions(steps,i)
     if(caption){
       steps[i]=caption
-      plan.updates.push('step '+(i+1)+': centred the free caption inside the scene. Geometry unchanged.')
+      plan.updates.push('step '+(i+1)+(path?': aligned the labelled route and its start-to-finish arrow.':
+        ': centred the free caption inside the scene. Geometry unchanged.'))
     }
     const step=steps[i]!
     const a=step.do

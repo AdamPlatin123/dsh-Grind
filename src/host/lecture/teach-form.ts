@@ -32,7 +32,10 @@ export function teachParameters(): ToolDefinition['parameters'] {
   })
   const card=form.properties.card?.properties
   const terms=card?.words?.items
-  if(terms)describe(terms,{en:'Required for Chinese terms.',plain:'Use these words before naming the term.'})
+  if(terms)describe(terms,{
+    en:'Required for Chinese terms.',
+    plain:'For a beginner, describe and use the object before naming it. Use plain labels in the opening title, questions and first four steps unless the learner named it or chose direct/book. If the part ends sooner, introduce the new term later. Never pad the lesson.',
+  })
   const goals=card?.see?.items
   if(goals)describe(goals,{
     with:'Action type or exact experiment name.',

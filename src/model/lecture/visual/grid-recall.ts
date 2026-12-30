@@ -181,9 +181,41 @@ function focus(step:Step,shown:Schematic,s:Solved,b:Bundles){
   if(hasSupply&&sum(ids.filter(id=>!branch.ids.includes(id)).concat(singles.slice(0,1)),b))return source.id
 }
 
+
+// A calculation about one load in a larger circuit must not become a
+// second circuit containing only that load. Keep the other branches and
+// the source current intact. A trace alone never changes the wiring.
+function singleBranch(step:Step,shown:Schematic,s:Solved):Step|string|undefined {
+  if(step.do?.type!=='derive'||change.test(step.say)||held.test(step.say)||
+    !/电流|电压|端子|两端|current|voltage|across|terminal/i.test(step.say)||
+    /总电流|等效|干路|猜|[?？]|假定|误区|算错|net current|equivalent|wrong|if\b/i.test(step.say))return
+  const text=plain(step.say).replace(/(?<=\d)\s*安(?![装全])/g,'A')
+  const values=givens(text)
+  const loads=values.filter(x=>x.unit==='Ω')
+  if(!loads.length||loads.some(x=>x.symmetric||!near(loads[0]!.value,x.value)))return
+  const items=shown.circuit.parts.filter(p=>p.kind==='resistor'&&near(p.value!,loads[0]!.value))
+  const ids=names(text)
+  const selected=items.filter(r=>!ids.length||ids.length===1&&r.id===ids[0])
+  if(selected.length!==1)return
+  const p=selected[0]!,a=s.group[p.a],b=s.group[p.b]
+  const ends=[s.group[s.source.a],s.group[s.source.b]]
+  if(a===b||!ends.includes(a)||!ends.includes(b))return
+  const nums=values.filter(g=>g.unit==='A'||g.unit==='V')
+  if(!nums.length||nums.some(q=>q.symmetric||q.value<0))return
+  const measurement=s.part[p.id]!
+  if(checkDCWords(shown,text)||nums.some(n=>!near(n.value,Math.abs(n.unit==='A'?measurement.amps:measurement.volts))))
+    return 'Check the branch voltage and current of '+p.id+' against the original circuit. Keep every branch.'
+  const target=shown.id
+  const accent={type:'rewire' as const,target,trace:p.id}
+  if(checkDrawing(shown,accent).length)return
+  return {...step,beside:{type:'show',target},accent}
+}
+
 /** Only recall an authored, unchanged, visible grid within this part. A
  * highlight is a trace-only accent. No values, wires or answer are copied. */
-export function gridRecall(source:string,steps:readonly Step[],index:number,shown:Schematic):Step|undefined{
+export function gridRecall(source:string,steps:readonly Step[],index:number,shown:Schematic):Step|undefined
+export function gridRecall(source:string,steps:readonly Step[],index:number,shown:Schematic,branch:true):Step|string|undefined
+export function gridRecall(source:string,steps:readonly Step[],index:number,shown:Schematic,branch=false):Step|string|undefined{
   const step=steps[index]
   if(!step||index<1||step.accent||step.beside||step.do&&step.do.type!=='write'&&step.do.type!=='derive'||
     shown.guess!==undefined||shown.circuit.hide!==undefined||checkDrawing(shown).length)return
@@ -194,11 +226,15 @@ export function gridRecall(source:string,steps:readonly Step[],index:number,show
     drawn.circuit.find?.quantity!==shown.circuit.find?.quantity)return
   if(before.some(a=>a.type==='schematic'&&a.id!==shown.id||a.type==='cross'&&a.target===shown.id||
     a.type==='rewire'&&a.target===shown.id&&(a.change||a.circuit)))return
+  const solved=solveDC(shown.circuit)
+  if(!solved.ok)return
+  if(branch&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)){
+    const load=singleBranch(step,shown,solved)
+    if(load)return load
+  }
   if(steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined||
     s.do?.type==='ask'&&(!/错|毛病|问题出|为什么|mistake|what(?:'s| is) wrong|why/i.test(s.do.question)||
       /几伏|几安|多少|多大|读数|示数|what (?:is|current|voltage)|how (?:many|much)/i.test(s.do.question))))return
-  const solved=solveDC(shown.circuit)
-  if(!solved.ok)return
   const groups=bundles(shown.circuit,solved)
   if(!groups||!original(source,shown.circuit,solved,groups))return
   const trace=focus(step,shown,solved,groups)
