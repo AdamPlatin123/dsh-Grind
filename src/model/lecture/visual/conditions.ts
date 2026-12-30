@@ -5,6 +5,7 @@ import type { PhysicsAction } from '../types.js'
 import type { Control } from '../physics/types.js'
 import { hasFilter } from './analog.js'
 import { courseFrame } from './course-frame.js'
+import { describesFocus } from './bind-lens.js'
 import { bindVisual } from './bind.js'
 import type { Binding } from './bind-core.js'
 import type { Demand } from './demand.js'
@@ -167,6 +168,7 @@ export function exactExperiment(d:Demand,id:string):Supply {
   if (d.analog?.blocked) return {reason:d.analog.blocked}
   let reason:string|undefined
   for (const model of d.models) {
+    if(model==='lens'&&describesFocus(d.line))continue
     const b=bind(model,d.conditions)
     if (b.status!=='ready') {
       reason=b.reason??reason

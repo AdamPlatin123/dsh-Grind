@@ -8,7 +8,7 @@ import { unwrap } from './tool-spec.js'
 
 type Packet=Record<string,unknown>
 type Form=Packet & { kind:'lesson'|'answer'; title:string; steps:unknown[] }
-type Draft={ ticket:string; board:string; stamp:string; value:Form; expires:number }
+type Draft={ edits:number; ticket:string; board:string; stamp:string; value:Form; expires:number }
 function fields(raw:unknown):raw is Packet {return raw!==null && typeof raw==='object' && !Array.isArray(raw)}
 const keyPattern=/^(d[1-9]\d*):([1-9](?:,[1-9])*)?$/
 const stale='Rejected edit. Recheck the current question and send the full part. No pending answer has been cleared.'
@@ -33,15 +33,15 @@ export class LocalDrafts {
   clear(tutor:object){ this.#drafts.delete(tutor) }
 
   /** "d8:2,4" replaces steps 2 and 4. "d8:" edits the title/card only. */
-  read(tutor:object,raw:unknown,current:(packet:Packet)=>LectureView):unknown {
+  read(tutor:object,raw:unknown,current:(packet:Packet)=>LectureView):{args:unknown;edits:number} {
     if(!fields(raw)||raw.repair===undefined){
       this.clear(tutor)
-      return raw
+      return {args:raw,edits:0}
     }
     const draft=this.#drafts.get(tutor)
     const {repair,kind,title,steps,...other}=raw
     const match=typeof repair==='string'?keyPattern.exec(repair):null
-    if(!match||!draft||match[1]!==draft.ticket||draft.expires<Date.now()||kind!==draft.value.kind)
+    if(!match||!draft||repair!==draft.ticket||draft.expires<Date.now()||kind!==draft.value.kind)
       throw new Error(stale)
     const changes=unwrap(steps)
     const positions=match[2]?.split(',').map(Number)??[]
@@ -61,10 +61,13 @@ export class LocalDrafts {
     const replaced=original.steps.slice()
     positions.forEach((n,i)=>{replaced[n-1]=changes[i]})
     this.clear(tutor)
-    return {...original,...other,title,steps:replaced}
+    return {args:{...original,...other,title,steps:replaced},edits:draft.edits+1}
   }
 
-  remember(tutor:object,raw:unknown,current:(packet:Packet)=>LectureView,error:unknown):unknown {
+  remember(tutor:object,raw:unknown,current:(packet:Packet)=>LectureView,error:unknown,edits:number):unknown {
+    // A corrected step may expose another error. Preserve that correction
+    // once, without exhausting the normal full-submission checks.
+    if(edits>=2)return error
     if(!(error instanceof Error)||!error.message.startsWith('rejected, nothing was shown'))return error
     const value=draftOf(raw)
     if(!value)return error
@@ -73,9 +76,10 @@ export class LocalDrafts {
     const ticket='d'+(++this.#number)
     const lines=[...new Set([...error.message.matchAll(/^- step ([1-9])\b/gm)].map(m=>m[1]!))]
     if(!lines.length&&!/card|title|wonder|notes/.test(error.message))return error
-    this.#drafts.set(tutor,{ticket,board:view.lecture.sessionId,stamp:stamp(view),value,expires:Date.now()+lifetime})
+    const repair=ticket+':'+lines.join(',')
+    this.#drafts.set(tutor,{edits,ticket:repair,board:view.lecture.sessionId,stamp:stamp(view),value,expires:Date.now()+lifetime})
     const fragment=lines.length?'the complete replacement {say,do?} steps, one per listed position in order':'an empty array for a header-only fix'
-    const advice='To keep the other steps, call whiteboard_teach with the same kind, title, repair:"'+ticket+':'+lines.join(',')+
+    const advice='To keep the other steps, call whiteboard_teach with the same kind, title, repair:"'+repair+
       '", and steps containing '+fragment+'. Include corrected card/wonder/notes only if needed. For a new length, send the whole part without repair.'
     return new Error(error.message.replace('Fix and send the whole part again:', 'Fix the items below:')+'\n'+advice)
   }

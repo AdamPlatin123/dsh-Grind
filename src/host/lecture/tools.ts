@@ -196,9 +196,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const current = (packet:Record<string,unknown>) => store.need(inCourse
         ? course.keyOf(sessionId, typeof packet.lesson==='string'?packet.lesson:undefined, packet.kind==='answer'?'answer':'lesson')
         : sessionId)
-      const sent=raw
-      raw=drafts.read(agent,raw,current)
-      const edited=sent!==raw
+      const draft=drafts.read(agent,raw,current)
+      raw=draft.args
+      const edited=draft.edits>0
       const tries = edited ? 0 : failures.get(sessionId) ?? 0
       try {
         const damaged = new Map<number,boolean>()
@@ -356,7 +356,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         })) as Record<string, unknown>
       } catch (error) {
         failures.set(sessionId, tries + 1)
-        throw edited ? error : drafts.remember(agent,raw,current,error)
+        throw drafts.remember(agent,raw,current,error,draft.edits)
       }
     },
   } as ToolDefinition

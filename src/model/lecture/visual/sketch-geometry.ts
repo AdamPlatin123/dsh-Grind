@@ -1,3 +1,4 @@
+import { focusSketch } from './bind-lens.js'
 import { measuredTriangle } from './sketch-triangle.js'
 import type { SceneAction, ScenePart } from '../scene.js'
 import type { Action, PlaneAction, PlaneVector } from '../types.js'
@@ -172,6 +173,8 @@ function bisector(q: Sketch, text: string): SceneAction | undefined {
 }
 
 export function geometry(q: Sketch): Action | undefined {
+  const focus=focusSketch(q)
+  if(focus)return focus
   const source = subject(q, /三角形|[△Δ⊙]|垂直平分线|中垂线|perpendicular bisector|切线|圆心|半径|直径|[(（]\s*[-+−.\d]|\b(?:triangle|circle)\b/i, /这些点|这两个向量|这个图形|末端|终点|箭头处|平移|translate|(?:tip|head|endpoint) of|\bthese (?:points|vectors)\b/i)
   if (!source) return
   const text = source.replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/，/g, ',').replace(/−/g, '-').replace(/[$`]/g, '')

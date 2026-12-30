@@ -1,3 +1,4 @@
+import { lensInput } from './bind-lens.js'
 import { Conditions, none, type Binding } from './bind-core.js'
 import { loadBeam, seriesAC } from './bind-series.js'
 import { riemannSum, unitSine } from './bind-fields-math.js'
@@ -54,6 +55,7 @@ export function bindVisual(model: string, text: string, byLabel: () => Binding =
     case 'diodeload': return diodeLoad(new Conditions(text))
     case 'rectcap':
     case 'halfrect': return rectifier(new Conditions(text), model === 'halfrect')
+    case 'lens': return lensInput(text)
     case 'motion': return motion(new Conditions(text))
     case 'projectile': return projectile(new Conditions(text))
     case 'spring': return spring(new Conditions(text))

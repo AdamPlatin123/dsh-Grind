@@ -74,6 +74,12 @@ export function teachParameters(): ToolDefinition['parameters'] {
           at: '0-based frame, start, end, or graph visit:n (BFS/DFS) or settle:n (Dijkstra), n starts at 1. Omit to keep the cursor.',
         })
         break
+      case 'physics':
+        describe(action, {
+          model: 'Match the setup and use the listed keys and units.',
+          guess: 'Omit unless this exact model lists “guess:”. Never use guess to add a generic question.',
+        })
+        break
       case 'light':
       case 'fill':
         describe(action, { row: '1-based row.', col: '1-based column.' })
@@ -82,7 +88,7 @@ export function teachParameters(): ToolDefinition['parameters'] {
         describe(action, {
           question: 'Only the final step of a lesson part.',
           point: '1-based lesson point number.',
-          replies: 'With options, one reply per option in order, then one for skipping.',
+          replies: 'One brief reply per option in order, then one for skipping. End both the ask object and its step after replies.',
         })
     }
   }

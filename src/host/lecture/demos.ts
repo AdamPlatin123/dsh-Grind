@@ -13,7 +13,7 @@ import { constructionGuide } from './construction.js'
 import { boardGuidance } from './demo-guidance.js'
 import { demoInstructions, demoSettings, directDemos } from './physics.js'
 
-const HOW = 'physics {id, model, params?:[{key,value}], at?, focus?, guess?} puts one on the board. Use tune {target, params?, at?, focus?} to change a condition or time. Keep the given units and conditions. If assumptions differ, draw it yourself. For a listed guess, state conditions first and withhold the answer.'
+const HOW = 'physics {id, model, params?:[{key,value}], at?, focus?} puts one on the board. Use tune {target, params?, at?, focus?} to change a condition or time. Keep the given units and conditions. If assumptions differ, draw it yourself. Only add guess if the model says “guess:”. Withhold the answer.'
 
 export function demosFor(view: LectureView | undefined, lesson: PlanLesson | undefined, course: string | undefined): string {
   if (lesson?.kind === 'test'||view&&listenHint(view)) return ''
@@ -91,7 +91,7 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   const ongoing=view&&(view.lecture.raised||view.segments.some(s=>!s.dropped))
   const short=ongoing
     ? 'Follow Next. Keep the same example and visible ids. Edit only what changes. An attached learner edit is already applied.'
-    : 'Include card (word, en, plain) and wonder. Start with the exact setup or your own explicit example. Work one case. No spoilers. When teaching a beginner, put new jargon after its concrete use. Keep title, wonder and first moves in familiar words.'
+    : 'Include card (word, en, plain) and wonder. Work the exact setup or one explicit example. For a beginner, keep new terms out of title and wonder. Use plain words until the example works, then name it (step 5 or later if unsure).'
   const advice='\n'+short+' Show the actual objects and directions in the first step that needs them, even before a calculation. For a prediction show only givens. Use revise for chalk, transform only for plane. Never copy syntax-example data.'
   const room=3599-construction.length-advice.length
   if(text.length<=room)return text+construction+advice

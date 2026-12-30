@@ -499,6 +499,32 @@ describe('同一课堂的局部修订',()=>{
     expect(f.store.need(start.sessionId).segments[0]?.steps).toEqual([whole.steps[0],replace,whole.steps[2]])
     await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
   })
+  it('修订票不能把其他行换掉。一次修订后还有问题，可以原位再修一次',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    await expect(f.teach({...fix,repair:fix.repair!.replace(':2',':3')})).rejects.toThrow(/Rejected edit/)
+    const again=await f.teach({...fix,steps:[whole.steps[1]]}).then(()=>'',e=>String(e))
+    const ticket=/repair:"(d\d+:2)"/.exec(again)?.[1]
+    expect(ticket,again).toBeTruthy()
+    expect(ticket).not.toBe(fix.repair)
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+    expect(await f.teach({...fix,repair:ticket})).toMatchObject({ok:true,steps:3})
+    expect(f.store.need(start.sessionId).segments[0]?.steps).toEqual([whole.steps[0],replace,whole.steps[2]])
+  })
+  it('连续修错两次也不能反复发票或提交坏画面',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix={...await rejected(f.teach),steps:[whole.steps[1]]}
+    const again=await f.teach(fix).then(()=>'',e=>String(e))
+    const ticket=/repair:"(d\d+:2)"/.exec(again)?.[1]
+    expect(ticket).toBeTruthy()
+    const error=await f.teach({...fix,repair:ticket}).then(()=>'',e=>String(e))
+    expect(error).toContain('rejected')
+    expect(error).not.toContain('repair:"')
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+  })
   it('错误结果不能借修订跳过重算，也不能替换到新课里',async()=>{
     const a=await host(),b=await host()
     await a.call('/start',start);await b.call('/start',start)
