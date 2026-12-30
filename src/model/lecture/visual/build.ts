@@ -1,4 +1,5 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
+import { reconnectAt } from '../chalk/circuit-change.js'
 import { gridConflict, liftSchematic } from '../chalk/circuit-grid.js'
 import { checkDCWords, checkDrawing } from '../../circuit/lesson.js'
 import { aloudOf } from '../said.js'
@@ -253,6 +254,8 @@ export function buildFor(scope:Scope):Paint|undefined {
     if(seed&&!incompatible(sourceQ,seed)&&inspect(seed,zh).ok)
       return {step:beside(step,{...seed,id:scope.id()}),status:'named'}
   }
+  const rewired=previous&&simple&&!hand?reconnectAt(previous,line,scope.pending.get(previous.id)):undefined
+  if(rewired&&previous&&revise(previous,rewired,zh).ok)return {step:beside(step,rewired),status:'reconnected'}
   if(simple&&previous&&first&&hand){
     const track=trackRange(sourceQ,previous)
     const operation=track?.steps[0]?.do

@@ -1,3 +1,4 @@
+import { changeOf, reconnected } from './circuit-change.js'
 import { discrepancy } from './circuit-compare.js'
 import { assign, markQuestion, scoreTopic } from './circuit-assign.js'
 import { metric, nominal, ohmic, supply, units } from './circuit-net.js'
@@ -177,6 +178,8 @@ function plan(q:Inquiry):Proposal|undefined{
       else if(scoreTopic(text)<2)text=background+'。'+text
     }
     g=withoutReferences(g)
+    const pair=reconnected(q,text,g)
+    if(pair)return pair
     const example=!g.length
     if(example&&/\d|给定|已知|图中|上图|下图|这道题|如图|this circuit|shown|given/i.test(text))
       return {steps:[],why:q.zh?'还不能确定数值或接线。请先补齐端点和带单位的数。':'State the terminals and values with units before solving.'}
@@ -203,6 +206,8 @@ export function conflict(question:Inquiry,actual:Chalk):string|undefined {
   try{
     const planned=plan(question)
     if(!planned?.steps.length)return
+    const first=planned.steps[0]?.do
+    if(!question.previous&&first?.type==='chalk'&&changeOf(question.text)&&!discrepancy(question,first,actual))return
     let expected=question.previous
     for(const {do:d} of planned.steps){
       if(d.type==='chalk'){

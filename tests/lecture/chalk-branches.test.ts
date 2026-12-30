@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest'
 import {planQuestion,whatIf} from '../../src/model/lecture/chalk/prepare.js'
 import {conflict} from '../../src/model/lecture/chalk/circuit.js'
-import {solve} from '../../src/model/lecture/chalk/circuit-solve.js'
+import {revise} from '../../src/model/lecture/chalk/state.js'
+import {read,solve} from '../../src/model/lecture/chalk/circuit-solve.js'
 
 const ask=(text:string)=>({id:'line',zh:true,context:'',text})
 it('分支前的电阻属于干路，题末再提一次阻值不增支路，改后追踪原件',()=>{
@@ -28,5 +29,32 @@ it('支路数量不符、无法区分同值元件时不擅自给另一个电路'
   for(const text of ['9 V 先接 2 Ω，分成 3 Ω 和 4 Ω 三条并联支路。','12 V 电源接两只 8 Ω 电阻并联，求 8 Ω 那条支路的电流。']){
     const proposal=planQuestion(ask(text))
     expect(proposal.steps,text).toHaveLength(0)
+  }
+})
+
+it('两个拓扑共用元件，量的始终是同一支。二次追问改值用新接线',()=>{
+  for(const [from,to] of [['串联','并联'],['并联','串联']] as const){
+    const q=ask('3 只电阻从'+from+'改成'+to+'，直流电源 18 V。R3=6 kΩ，R7=9 kΩ，R4=18 kΩ。干路电流相差多少？')
+    const [a,b]=planQuestion(q).steps
+    if(a?.do.type!=='chalk'||b?.do.type!=='revise')throw Error('missing reconnection')
+    const earlier=solve(a.do)
+    const changed=revise(a.do,b.do)
+    if(!changed.ok)throw Error('invalid reconnection')
+    expect(changed.resolved.parts.map(p=>p.id)).toEqual(a.do.parts.map(p=>p.id))
+    const targets=[read(earlier),read(solve(changed.resolved))]
+    expect(targets[from==='串联'?0:1]).toBeCloseTo(18/33000,10)
+    expect(targets[from==='并联'?0:1]).toBeCloseTo(.006,10)
+    expect(b.do.compare).toBe(true)
+    if(to==='并联'){
+      const next=whatIf(changed.scene,'只将 R3 换成 3 kΩ，R4 的电流也变了吗？',true)
+      if(!next.ok)throw Error(next.why)
+      const net=solve(next.state.resolved)
+      expect(net.net.target.id).toBe('R4')
+      expect(net.branch.get('R4')!.i).toBeCloseTo(.001,10)
+      expect(net.branch.get('R3')!.i).toBeCloseTo(.006,10)
+    }
+  }
+  for(const text of ['三个电阻从并联变为串联，给定 4 Ω、8 Ω 和 9 V。','两个电阻 1 Ω、4 Ω 从并联变成串联，干路电流如何变化？']){
+    expect(planQuestion(ask(text)).steps).toEqual([])
   }
 })
