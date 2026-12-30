@@ -6,7 +6,7 @@ export const crankLesson:Example={
     'A 25 mm crank turns a 65 mm rod. The slider runs on a horizontal rail through pivot O. An external drive turns the crank counterclockwise at 60 rpm from the right. A 120 N push acts left on the slider. Ignore friction and inertia.'],
   ask:['曲柄竖直向上时，在 90° 线上标出滑块销到 O 的距离。','With the crank pointing up, mark the slider pin distance from O at 90°.'],
   lecture:[
-    ['在 90° 处，曲柄是直角三角形的一条直角边。连杆的水平投影是 √(65² − 25²) = 60 mm。金线量的是 130 N 连杆压力的力臂。','At 90° the crank is one leg of a right triangle. The rod projects √(65² − 25²) = 60 mm along the rail. The gold line is the arm of the 130 N rod force.','quarter','x'],
+    ['在 90° 处，连杆的水平投影是 √(65² − 25²) = 60 mm。导轨承受竖向力，杆力的水平分量平衡 120 N，故杆压是 120 × 65 ÷ 60 = 130 N。','At 90° the rod projects √(65² − 25²) = 60 mm along the rail. The rail takes the vertical force. Balancing 120 N horizontally requires 120 × 65 / 60 = 130 N of rod compression.','quarter','x'],
     ['把两根杆拉直。最右端距 O 有 65 + 25 = 90 mm。','Straighten both links to the right. The outer stop is 65 + 25 = 90 mm from O.','start','x'],
     ['折回到最左端，距离变成 65 − 25 = 40 mm。行程中点在 65 mm，刚才的 60 mm 已经越过中点。','Fold the links back. The inner stop is 65 − 25 = 40 mm from O. Midstroke is 65 mm, so the 60 mm position has already passed it.','inner','stroke'],
     ['退回一点。滑块向左，推力也向左。看金色垂线，连杆的作用线还没穿过 O，推力帮助曲柄逆时针转。','Back up a little. The slider and the push both point left. The gold perpendicular still has length. The push assists rotation.','before','torque'],

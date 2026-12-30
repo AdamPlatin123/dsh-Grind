@@ -9,7 +9,7 @@ const roller=/(?:^|[^a-z])B *(?:点|端|处)? *(?:为|是|用|设)? *(?:水平�
 const down=/向下|朝下|下压|↓|\bdown(?:wards?)?\b/i
 const apex=/(?:顶点|上节点|(?<![a-z])C(?![a-z])|\bapex\b)/i
 const mid=/(?:顶点|上节点|(?<![a-z])C) *(?:点|节点)? *(?:位于|位在|在|是)? *(?:底边|跨度|AB)? *(?:的)?(?:跨中|中点正上方)(?! *(?:偏|向|往|以|左|右|附|旁))|\bC (?:is )?(?:[\d.]+ (?:m|cm|mm) )?(?:over|above|at) mid[- ]?span\b/i
-const otherPin=/(?:^|[^a-z])[AB] *(?:点|端|处|节点)? *(?:还|也|另|各)? *(?:承受|受|作用|施加|有|向下|下压)|\b(?:at|on) [AB]\b(?! (?:height|level|horizontal))/i
+const otherPin=/(?:^|[^a-z])[ABD-Z] *(?:点|端|处|节点)? *(?:还|也|另|各)? *(?:承受|受|作用|施加|有|向下|下压)|\b(?:at|on) (?:joint )?[ABD-Z]\b(?! (?:height|level|horizontal))|(?:底杆|斜杆|(?:AB|BC|AC) *(?:杆|中点|跨中))|[AB] *(?:和|与|、) *[AB] *两点/i
 
 export function bind(model:string,text:string):Binding {
   if(model!=='jointtruss'||!text.trim())return none()
@@ -38,10 +38,14 @@ export function bind(model:string,text:string):Binding {
       // Attach direction and point to the load statement, not a later
       // explanation of the force on another joint.
       const before=s.split(/[;。!?\n]|\.(?=\s)/).at(-1)!,after=r.split(/[,;。!?.\n]/)[0]!
-      const local=before.replace(/\b(?:pin|pinned|roller)(?: support)? at [AB]\b/gi,'')+' '+after
+      const clause=before.split(',').at(-1)!.trimStart()
+      const local=clause+' '+after
+      // “C 在跨中，高 3 m，仅受……” keeps C as its subject. An isolated
+      // “向下加载” after the geometry does not tell us which joint.
+      const carried=/^(?:仅|只)?(?:承受|受)/.test(clause)&&apex.test(before)&&!otherPin.test(before)
       if(otherPin.test(local)||/向上|朝上|↑|\bupwards?\b/i.test(local))c.fail('受载点或方向不符','Wrong loading point or direction')
       if(!down.test(local))c.incomplete('direction')
-      if(!apex.test(local))c.incomplete('load at C')
+      if(!apex.test(local)&&!carried)c.incomplete('load at C')
       c.take('load','kN',q)
     }else if(q.dimension==='N/m')c.fail('不支持线荷载','Line loads are unsupported')
     else if(q.dimension==='m')c.incomplete('geometry')

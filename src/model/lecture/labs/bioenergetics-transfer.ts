@@ -1,13 +1,18 @@
 /** 反应进度只用来分开读图。自由能可相加，沿途的图标不表示反应机理或能垒。 */
-import { clamp, ctl, fmt, lab, pick, stop, tex, trend } from './lab-kit.js'
+import { decimalSum } from './digital-float.js'
+import { clamp, ctl, lab, pick, stop, tex, trend } from './lab-kit.js'
 import type { Params, Text } from './lab-kit.js'
 
 const units = 'kJ/mol'
-export const signed = (x: number) => (x > 0 ? '+' : '') + fmt(x, 5).replace(/^-/, '−')
+// 输入按题面的十进制解释。即使比拖尺的一格还小，也不能把差异抹成平衡。
+export function signed(x:number) {
+  const abs=Math.abs(x)
+  return (x>0?'+':x<0?'−':'')+(abs>0&&abs<1e-5?abs.toExponential():String(abs))
+}
 export function coupling(p: Params, time: number) {
   const cost = p.cost!, hydrolysis = p.hydrolysis!, linked = p.linked === 1
   const t = clamp(time, 0, 6)
-  const net = linked ? cost + hydrolysis : cost
+  const net = linked ? Number(decimalSum(cost,hydrolysis)) : cost
   const glucose = cost === 13.8 && hydrolysis === -30.5
   return { cost, hydrolysis, linked, net, glucose, t, done: t >= 5, slope: Math.sign(net) }
 }
@@ -33,8 +38,8 @@ export const atpcoupling = lab({
   ],
   inline:['cost','hydrolysis','net','direction'],
   primary: 'cost', compare: ['linked', 1, 0], duration: 6, pairHeight: 304,
-  fields: [['net', '所考察反应 ΔG', 'Resulting ΔG', units, 5], ['cost', '磷酸化本身', 'Phosphorylation alone', units, 5],
-    ['hydrolysis', 'ATP 水解', 'ATP hydrolysis', units, 5], ['direction', '有利方向', 'Favored direction']],
+  fields: [['net', '所考察反应 ΔG', 'Resulting ΔG', units, 15], ['cost', '磷酸化本身', 'Phosphorylation alone', units, 15],
+    ['hydrolysis', 'ATP 水解', 'ATP hydrolysis', units, 15], ['direction', '有利方向', 'Favored direction']],
   data(p,t,zh) {
     const a = coupling(p,t)
     return [a.done ? a.net : '—', a.cost, a.hydrolysis, a.done ? direction(a.net,zh) : '—']

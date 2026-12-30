@@ -14,7 +14,15 @@ export function bind(model:string,text:string): Binding {
   c.reject(/(?:葡萄糖|glucose) *(?:溶液|浓度|solution|concentration)|(?:\d|[一二两三四五]) *(?:毫?摩尔|毫?克|(?:[µμmun]?mol|[µμmk]?g)\b) *(?:of )?(?:游离|free )? *(?:葡萄糖|glucose)/i,
     '这里只能按分子个数演示', 'This scene takes a count of molecules')
   for(const m of c.text.matchAll(input)){
-    const left=c.text.slice(0,m.index)
+    const left=c.text.slice(0,m.index),right=c.text.slice(m.index+m[0].length)
+    const option=/(?:\b[a-d] *[.):、]|(?:默认|选项|任意填|\b(?:default|preset|option)\b)[^,;。\n]{0,16}) *$/i
+    const alternative=/^ *(?:或(?:者)?|至|到|[~–—]|or\b|to\b) *(?:[一二两三四五\d]|one\b|two\b|three\b|four\b|five\b)/i
+    // “一个葡萄糖到两个丙酮酸”给的是反应两端，不是两个输入选项。
+    const product=/^ *(?:至|到|to\b) *(?:[一二两三四五六]|\d+|one|two|three|four|five|six) *(?:个|分子|个分子|molecules? of)? *(?:丙酮酸|pyruvates?\b)/i
+    if(option.test(left)||(alternative.test(right)&&!product.test(right))){
+      c.fail('选项、默认值或范围不能代替题设', 'An option, preset or range cannot establish the glucose count')
+      continue
+    }
     if(/(?:或|至|到|约|超过|不足|至少|至多|不是|默认|选项 *[a-d]?|±|[~–—≈<>≤≥/]|(?:\d|[一二两三]) *[-+×、,]|点|\b(?:or|to|about|over|under|at least|at most|not|default|option [a-d])) *$/i.test(left)){
       c.fail('葡萄糖数须是单一明确的题设', 'Give one unambiguous glucose count')
       continue

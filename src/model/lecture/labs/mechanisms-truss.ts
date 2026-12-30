@@ -80,7 +80,7 @@ export const jointtruss=lab({
   given:(p,zh)=>zh?`三杆桁架，A 铰支，B 滚支。跨度 ${p.span} m，C 在 A 右侧 ${p.apex} m、高 ${p.height} m，受向下荷载 ${p.load} kN。不计自重。`:
     `Three bars, A pinned and B on rollers. Span ${p.span} m. C is ${p.apex} m right of A at height ${p.height} m. Downward load ${p.load} kN at C. Ignore self-weight.`,
   hint:['拖 C 调高度和水平位置。点 C、A、B 逐个看作用在节点上的力，沿箭头检查能否回到起点。','Drag C to change height and position. Pick C, A or B. Follow the force arrows back to the starting point.'],
-  caption:['杆力拉为正、压为负。箭头为杆对节点的力。播放只描力多边形。','Member forces are positive in tension. Arrows act on the pins. Playback traces each force polygon.'],
+  caption:['杆上箭头标明杆对节点的施力方向。力图等比，轴力拉正压负。','Bar arrows show the direction on the pin. Each force polygon is to scale. Tension is positive.'],
   assume:['平面三杆，A 铰支、B 水平面滚支，连接无摩擦。仅在顶点 C 施加竖直向下的集中力。忽略自重、变形和失稳。力多边形内各边共用力的比例尺。',
     'Three pin-jointed plane bars. A pinned, B a roller on level ground. One vertical downward force at C. Ignore weight, deflection and buckling. Each force polygon uses a single scale.'],
   forecast:{at:'a',label:'AB 轴力，拉正压负',en:'Force in AB, tension positive',unit:'kN',scale:trussScale,

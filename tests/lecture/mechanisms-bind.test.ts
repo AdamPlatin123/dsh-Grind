@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import {bind} from '../../src/model/lecture/visual/bind-mechanisms.js'
+import {jointtruss} from '../../src/model/lecture/labs/mechanisms-truss.js'
 import {trussLesson} from '../../tools/lessons/labs/mechanisms-truss.js'
 
 const parse=(s:string)=>bind('jointtruss',s)
@@ -12,6 +13,7 @@ const ready=(s:string,p:Record<string,number>)=>{
 describe('三杆桁架题面绑定',()=>{
   it('题面和示例的中英文条件均落到原数，换单位和荷载方向有明确依据',()=>{
     for(const s of trussLesson.setup!)ready(s,trussLesson.p!)
+    for(const zh of [true,false])ready(jointtruss.given!(trussLesson.p!,zh),trussLesson.p!)
     ready(caseZh,trussLesson.p!)
     ready('三杆桁架 A铰B滚，跨度8米，C在跨中，高3米，C向下12千牛。',trussLesson.p!)
     ready('Three-bar truss, pin at A and roller at B, span 8 m, C is 3 m above midspan, 12 kN downward at C.',trussLesson.p!)
@@ -28,6 +30,14 @@ describe('三杆桁架题面绑定',()=>{
       expect(parse(s).status).not.toBe('ready')
     expect(bind('simplebeam',caseZh)).toEqual({status:'none',params:[]})
     expect(parse('本课讲滑块')).toEqual({status:'none',params:[]})
+  })
+  it('几何条件里提到过 C，不能把下一句不明位置的荷载或别处的力移到 C',()=>{
+    const optional=caseZh.replace('C 点向下加载','向下加载')
+    expect(parse(optional).status).toBe('partial')
+    for(const pos of ['D 点','底杆 AB 中点','斜杆 AC 处','A 和 B 两点同时']){
+      expect(parse(caseZh.replace('C 点',pos)).status,pos).not.toBe('ready')
+    }
+    expect(parse('Three-bar truss, pin at A and roller at B, span 8 m, C is 3 m above midspan, 12 kN downward at D.').status).not.toBe('ready')
   })
   it('矛盾时不出图，已算出的反力不当成施加荷载',()=>{
     ready(caseZh+'计算得反力 6 kN。',trussLesson.p!)

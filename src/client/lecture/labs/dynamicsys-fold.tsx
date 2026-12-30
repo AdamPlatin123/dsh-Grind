@@ -7,7 +7,7 @@ import {VerticalMark} from './dynamicsys-paper.js'
 type Board={scene:SceneProps;s:Folding;hide:boolean}
 const X=(k:number)=>177+k*48
 const K=[-2,-1,...outputs]
-const row=168,base=95
+const row=167,base=95
 const factor=(n:number)=>n<0?`(${signed(n)})`:String(n)
 
 function Inputs({scene,s,hide}:Board){
@@ -50,7 +50,7 @@ function Inputs({scene,s,hide}:Board){
     <Guide x={X(-2)-18} u={X(4)+17} y={row} v={row} color={warm} dash={false}/>
     {aligned&&K.map(k=>s.h[s.n-k]===undefined&&<Tag key={k} x={X(k)} y={row+6} size={17} color={muted}>0</Tag>)}
     {s.h.map((a,j)=>{
-      const x=X(j*mirror+shift),cy=row+j*48*lane
+      const x=X(j*mirror+shift),cy=row+j*45*lane
       const active=aligned&&s.n-j>=0&&s.n-j<s.count
       return <g key={j} {...spot('h'+j,`h[${j}] = ${signed(a)}`)}>
         <rect x={x-21} y={cy-21} width={42} height={42} rx={6} fill={paper}/>
@@ -83,7 +83,7 @@ function Products({s,zh}:{s:Folding;zh:boolean}){
 function Output({scene,s,hide}:Board){
   const {compact,trying,counterpart,zh}=scene
   const bound=Math.max(s.bound,counterpart?convolution(counterpart).bound:0)
-  const zero=compact?328:153,r=compact?36:80,l=compact?84:453,step=compact?68:40
+  const zero=compact?326:153,r=compact?32:77,l=compact?84:453,step=compact?68:40
   const X=(j:number)=>l+j*step,Y=(v:number)=>zero-v*r/bound
   const bottom=compact?392:281
   const visible=hide?-1:s.n-(s.done?0:1)

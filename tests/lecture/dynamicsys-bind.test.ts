@@ -16,6 +16,15 @@ describe('dynamicsys · foldsum 原题补图',()=>{
     }
     expect(read(known+'求完整线性卷积').params).toContainEqual({key:'n',value:4})
   })
+  it('给定输入与讲解中的对齐动作分开核对',()=>{
+    expect(read(known+'求 y[2]。把 h[−k] 右移 2 格。').status).toBe('ready')
+    expect(read(known+'求 y[2]。将 h[k] 反折后右移两格。').status).toBe('ready')
+    expect(read(both+', both indexed from n=0. Find y[2] by shifting h[-k] right by 2.').status).toBe('ready')
+    expect(read(known+'求 y[2]。把 x 换成 [4,4,4]。').status).toBe('conflict')
+    expect(read(known+'求 y[2]。把 h[−k] 右移 3 格。').status).toBe('conflict')
+    expect(read(known+'求 y[2]。但 h starts at one.').status).toBe('conflict')
+    expect(read(known+'求 y[2]。把 x 右移 2 格。').status).toBe('conflict')
+  })
   it('没有首下标、序列缺一行或未说求哪一项，保留缺项，不填默认值',()=>{
     for(const s of [both+'，求 y[2]。',known+'求 y[n]。','x=[1,2,3]，从0起，求离散卷积 y[1]。','离散卷积和怎么做？'])
       expect(read(s).status,s).toBe('partial')

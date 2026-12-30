@@ -40,7 +40,16 @@ function Linkage({s,props,hide,edit}:At){
   const start=ox+(l-r)*k,end=ox+(l+r)*k,footX=ox+hx*k,footY=cy-hy*k
   const barLength=l*k,rodAngle=Math.atan2(ay,s.run)*180/Math.PI
   const distanceY=base-22,angleLabel=`θ = ${num(deg)}°`
-  const F=22+42*push/(push+100),speedScale=r*s.rpm*Math.PI/30
+  const peer=counterpart?crank(counterpart,0):null
+  const limit=(key:string)=>props.rulers?.find(c=>c.key===key)?.max??0
+  const F=66*push/Math.max(push,peer?.push??0,limit('push'),1)
+  // |dx/dθ| ≤ r(1 + r/L). Keep the available arrow length and the
+  // upper rpm fixed across a trial, including the other side of a pair.
+  const rpm=Math.max(s.rpm,peer?.rpm??0,limit('rpm'))
+  const reach=(q:Position)=>q.r*(1+q.r/q.l)
+  const room=Math.min(82,start-6,peer?ox+(peer.l-peer.r)*k-6:Infinity)
+  const bound=rpm*Math.PI/30*Math.max(reach(s),peer?reach(peer):0)
+  const vLength=s.velocity*(limit('rpm')?room/bound:Math.min(.15,room/bound))
   const turn=(u:number,v:number)=>{
     const a=Math.atan2(cy-v,u-ox)
     return snapTurn((a<0?a+2*Math.PI:a)*cycle/(2*Math.PI))
@@ -74,12 +83,15 @@ function Linkage({s,props,hide,edit}:At){
         </>}
       </g>
       <Journal x={bx} y={cy} c={teal}/>
-      {push>0&&<Arrow x1={bx+23+F} y1={cy} x2={bx+22} y2={cy} width={3.2} color={warm}/>}
+      {push>0&&<Arrow x1={bx+22+F} y1={cy} x2={bx+22} y2={cy} width={3.2} color={warm}/>}
       <g style={halo}>
         <Txt x={Math.min(w-42,bx+56)} y={cy-46} text={`${num(push)} N`} c={warm} bold w={78} size={16} id="push"/>
       </g>
       {dead&&<circle cx={ox} cy={cy} r={6} fill={paper} stroke={navy} strokeWidth={2} strokeDasharray="3 3"/>}
-      {s.velocity!==0&&<Arrow x1={bx} y1={cy+43} x2={bx+26*s.velocity/speedScale} y2={cy+43} color={teal} width={2.4}/>}
+      {vLength!==0&&<g {...spot('velocity-vector',signed(s.velocity)+' mm/s','line')}>
+        <Arrow x1={bx} y1={cy+43} x2={bx+vLength} y2={cy+43} color={teal} width={2.4}/>
+      </g>}
+      <Txt x={w-46} y={distanceY-4} w={84} c={blue} id="rpm" text={`${num(s.rpm)} rpm`} size={16} bold/>
       <Guide x={ox} y={cy+12} u={ox} v={distanceY} width={1.1} color={teal}/>
       <Guide x={bx} y={cy+37} u={bx} v={distanceY} width={1.1} color={teal}/>
       <Dimension x1={ox} x2={bx} y={distanceY} c={teal}/>

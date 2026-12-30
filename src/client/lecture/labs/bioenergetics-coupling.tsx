@@ -54,7 +54,7 @@ export function Coupling({p,t,uid,zh,compact,pairHeight,focus}:SceneProps){
   const size=compact?16:17
   const row=(key:string,label:string,y:number,v:string,hue:string)=><g {...spot(key,label+' '+v)}>
     <Tag x={18} y={y-17} anchor="start" size={size} color={focus===key?hue:ink} strong>{label}</Tag>
-    <Tag x={w-18} y={y-17} anchor="end" size={size} color={hue} strong>{v}</Tag>
+    <Tag x={w-18} y={y-17} anchor="end" size={compact&&v.length>22?13.6:size} color={hue} strong>{v}</Tag>
     <Guide x={X(-80)} y={y} u={X(80)} v={y} color={faint} dash={false}/>
   </g>
   const input=(key:string,v:number,y:number,offset:number,hue:string)=>

@@ -217,3 +217,18 @@ describe('同一根轴上的 c 环和三个催化位点',()=>{
     expect(checkModel(action('atprotor',{ring,turns}))).not.toEqual([])
   })
 })
+
+describe('正负自由能接近抵消时，标注和算式保留题设差异',()=>{
+  it.each([[30.499999,-30.5,-.000001],[30.500001,-30.5,.000001],
+    [30.499999999999996,-30.5,-4e-15],[.3,-.2,.1],[.000000034,-.000000035,-1e-9]])(
+      '%s 与 %s',(cost,hydrolysis,expected)=>{
+        const p={cost,hydrolysis,linked:1}
+        const a=coupling(p,6)
+        expect(a.net).toBe(expected)
+        expect(a.slope).toBe(Math.sign(expected))
+        const visible=[a.cost,a.hydrolysis,a.net].map(raw=>Number(signed(raw).replace('−','-')))
+        expect(visible).toEqual([cost,hydrolysis,expected])
+        const note=models.atpcoupling!.study.forecast!.explain(p,6,true)
+        expect(note).toContain(signed(cost)+' + ('+signed(hydrolysis)+') = '+signed(expected))
+      })
+})
