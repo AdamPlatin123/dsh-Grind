@@ -84,11 +84,16 @@ export function priorityLock(c: Conditions) {
   if (!/(?:持锁|请求锁|优先级继承|优先级反转|\blocks?\b|priority (?:inheritance|inversion))/i.test(c.text)) return none()
   if (!assignments(c)) return none()
   policy(c)
-  c.reject(/非抢占|不抢占|不可(?:被)?抢占|多核|双核|优先级上限|优先级天花板|动态优先级|时间片|轮转|自旋|(?:两|多|2)把锁|non[ -]?preemptive|cooperative|(?:two|multi|dual)[ -]?(?:cores?|cpus?)|priority ceiling|round robin|spinlock/i,
+  c.reject(/非抢占|不抢占|不可(?:被)?抢占|多核|双核|优先级上限|优先级天花板|动态优先级|时间片|轮转|自旋|non[ -]?preemptive|cooperative|(?:two|multi|dual)[ -]?(?:cores?|cpus?)|priority ceiling|round robin|spinlock/i,
     '只支持单核固定优先级抢占和一把阻塞锁', 'Requires one preemptive CPU, fixed priorities and a single blocking mutex')
+  c.reject(/(?:两|多|2|第二|另一|额外一)把(?:互斥)?锁|(?:another|a second|two|multiple) (?:mutex(?:es)?|locks?)\b/i,
+    '只支持一把共享锁', 'Use exactly one shared mutex')
+  const costs = c.text.replace(/(?:忽略|不计|无)(?:上下文|任务|线程)?切换(?:开销|时间)|(?:no|ignore) context[ -]switch (?:cost|overhead)/gi,'')
+  if (/切换(?:开销|时间|代价|用时|耗时)|context[ -]switch(?:es|ing)? (?:cost|overhead|take)/i.test(costs))
+    c.fail('此演示不计切换开销', 'This model assumes zero context-switch overhead')
   c.reject(/M *(?:也|还|到达后)? *(?:申请|请求|需要|要|使用|持有)(?:这把|同一把|该)?锁|\bM (?:also )?(?:requests|uses|needs|holds) (?:the |a )?(?:lock|mutex)/i,
     '此题 M 只能使用 CPU', 'M must only use the CPU')
-  c.reject(/改成|改为|换成|调成|切换|再(?:开|关)|默认|任取|[~±≈]|[或至] *\d|(?:若|如果|另)(?:开启|关闭|启用|禁用)|\b(?:turn (?:on|off) priority inheritance|switch to|change to|instead|default|or \d)/i,
+  c.reject(/改成|改为|换成|调成|切换(?:到|为|优先级)|再(?:开|关)|默认|任取|[~±≈]|[或至] *\d|(?:若|如果|另)(?:开启|关闭|启用|禁用)|\b(?:turn (?:on|off) priority inheritance|switch to|change to|instead|default|or \d)/i,
     '请指定一组明确的时序和继承策略', 'Use a single timing and priority inheritance policy')
   return c.finish(controls)
 }

@@ -88,6 +88,8 @@ describe('prioritylock · three tasks and one mutex',()=>{
       const p=settings('prioritylock',question,{critical:7,high:3,middle:1,work:5,inherit:1})
       expect(lockPlan(p)).toMatchObject({take:9,wait:6,intrusion:0,end:14})
     }
+    settings('prioritylock',cnLock+'忽略上下文切换开销。',jobs)
+    settings('prioritylock',enLock+' No context-switch overhead.',jobs)
     const tie=settings('prioritylock',cnLock.replace('1 ms 请求','5 ms 请求').replace('2 ms 到达','5 ms 到达'),
       {...jobs,high:5,middle:5})
     expect(lockAt(tie,5)).toMatchObject({owner:'H',run:'H',wait:0})
@@ -118,6 +120,7 @@ describe('prioritylock · three tasks and one mutex',()=>{
       cnLock.replace('1 ms','-1 ms'),cnLock.replace('2 ms 到达','0 ms 到达'),cnLock.replace('4 ms','11 ms'),
       before.replace('H > M > L','M > H > L'),before.replace('7000 μs','7001 μs'),cnLock+'开启优先级继承。',
       cnLock+'M 在 4 ms 到达，只用 CPU 4 ms。',enLock+' L locks at 0 for 8 ms of work.',
+      cnLock+'M 还需要另一把锁。',enLock+' There is a second mutex.',enLock+' Context switches cost 1 ms.',
       cnLock+'优先级从高到低是 M、H、L。',cnLock+'如果开启优先级继承呢？',
       cnLock+inversion.lecture[4]![0],enLock+inversion.lecture[4]![1],
       early+' M needs the lock.',early.replace('2 ms.','1 ms.'),enLock.replace('preemptive','non-preemptive')],'conflict')
