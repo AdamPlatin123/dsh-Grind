@@ -1,5 +1,5 @@
 import { cell, lineName, type Network } from '../../../model/lecture/chalk/graph-data.js'
-import { pathText, visibleRoute, type Frame } from '../../../model/lecture/chalk/graph-run.js'
+import { comparedRoute, pathText, visibleRoute, type Frame } from '../../../model/lecture/chalk/graph-run.js'
 
 interface Props {
   g:Network
@@ -8,10 +8,10 @@ interface Props {
   focus:string[]
   select:(id:string)=>void
 }
-function RouteStrip({g,zh,frame:f,focus,select}:Props){
-  const value=visibleRoute(g,f)
+function RouteStrip({g,zh,frame:f,focus,select,compare}:Props&{compare?:boolean}){
+  const value=compare?comparedRoute(g,f,focus):visibleRoute(g,f)
   if(!value)return null
-  const label=value.final?(zh?'最短路线':'Shortest route'):(zh?'暂定路线':'Tentative route')
+  const label=compare?(zh?'对照路线':'Alternative'):value.final?(zh?'最短路线':'Shortest route'):(zh?'暂定路线':'Tentative route')
   const suffix=value.total+(g.unit?' '+g.unit:'')
   return <div className="dt2-gph-itinerary" data-final={value.final}>
     <span>{label}</span>
@@ -51,6 +51,7 @@ export function RecordStrip(props:Props){
     </span>
   </div>
   return <div className="dt2-gph-history">
+    {cost&&<RouteStrip {...props} compare/>}
     {row(label,f.order,false)}
     {f.event!=='done'&&row(queue,f.front,true)}
     {cost?<RouteStrip {...props}/>:path&&<div className="dt2-gph-path">{path}</div>}

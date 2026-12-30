@@ -14,11 +14,14 @@ import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
 import { withholdResult } from './withheld.js'
+import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
 
 type Drawing = Extract<Item,{kind:'chalk'}>
 type Good = Extract<Snapshot,{ok:true}>
-function difference(left:Good,right:Good) {
+function difference(left:Good,right:Good,zh:boolean) {
+  const currents=currentChange(left.resolved,right.resolved,zh)
+  if(currents)return currents
   const a=left.study.prediction,b=right.study.prediction
   if(!a||!b||a.label!==b.label||a.unit!==b.unit||a.value===b.value||a.choices||b.choices||
     a.label.length>22||/[?？]$/.test(a.label))return
@@ -30,12 +33,20 @@ function difference(left:Good,right:Good) {
 interface Props {
   item:Drawing; width:number; player:LecturePlayer; frozen:boolean; turn:Turn
 }
+// Pointing at a different branch must not replace the two circuits being compared.
+function pointing(item:Drawing,a:Drawing['moves'][number]['action']) {
+  return item.action.domain==='circuit'&&!!a.focus&&Object.keys(a).every(k=>['type','target','focus'].includes(k))
+}
+function comparison(item:Drawing) {
+  const a=item.moves.findLast(m=>!pointing(item,m.action))?.action
+  return a?.compare===true
+}
 function unfold(item:Drawing,zh:boolean) {
   let current=inspect(item.action,zh)
   let before:Good|undefined
   for(const move of item.moves) {
     if(!current.ok)break
-    before=current
+    if(!pointing(item,move.action)||!before)before=current
     current=revise(current.scene,move.action,zh)
   }
   return {current,before}
@@ -91,7 +102,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const [mark,predict]=useState<number>()
   const [edits,save]=useState<Good[]>([])
   const [issue,report]=useState('')
-  const [compare,side]=useState(item.moves.at(-1)?.action.compare===true)
+  const [compare,side]=useState(comparison(item))
   const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
   const inline=!!item.action.guess&&item.beat>=0&&!item.moves.length&&turn.waiting
   const base=current.scene
@@ -124,7 +135,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   useLayoutEffect(()=>{
     if(phase==='playing')showPast(false)
     if(trial&&phase==='playing'){
-      save([]);report('');open(false);side(item.moves.at(-1)?.action.compare===true)
+      save([]);report('');open(false);side(comparison(item))
       scrubbing.current=false
     }
   },[trial,phase,item])
@@ -166,7 +177,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const stillSame=!!prediction&&prediction.label===study.prediction?.label&&
     prediction.value===study.prediction.value&&prediction.unit===study.prediction.unit
   const proposed=hidden?mark:editing||item.moves.length&&!stillSame?undefined:turn.guess?.[0]
-  const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
+  const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(comparison(item));report('')}
   // On touch screens some browsers ignore touch-action on an inner SVG shape.
   // Only claim a drag that starts on a handle. Taps, pinch gestures and the
   // surrounding paper must still be available to the student.
@@ -191,7 +202,11 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const spoken=playback.beats[beat]?.step.say??''
   const repeated=!editing&&playback.active===beat&&study.caption&&spoken.includes(study.caption)
   const caption=hidden||repeated?undefined:study.caption
-  const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
+  let other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
+  if(other&&scene.domain==='circuit'&&scene.focus?.length&&scene.focus.every(id=>other!.scene.parts.some(p=>p.id===id))){
+    const matched=inspect({...other.scene,focus:scene.focus},zh)
+    if(matched.ok)other=matched
+  }
   const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
   const second=zh?'现在':'Now'
   const tracking=(s:Good,interactive:boolean)=>{
@@ -222,7 +237,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     {other&&!frozen&&<div className="dt2-chalk-toggle">
       <button type="button" aria-pressed={past} className="dt2-chalk-op" onClick={()=>{if(!editable)player.pause();showPast(true)}}>{first}</button>
       <button type="button" aria-pressed={!past} className="dt2-chalk-op" onClick={()=>showPast(false)}>{second}</button>
-      <span>{(editable||frame===to&&to===activeEnd)&&difference(other,model)}</span>
+      <span>{(editable||frame===to&&to===activeEnd)&&difference(other,model,zh)}</span>
     </div>}
     {other?<div className="dt2-chalk-trace" data-selected={frozen?undefined:past?'before':'now'}><div>
       <div className="dt2-chalk-compare">{first}</div>

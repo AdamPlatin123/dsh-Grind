@@ -10,7 +10,12 @@ export type Contacts={
   query:string
   error?:string
 }
-const relation=/相识|认识|朋友|好友|熟人|见过面|相熟/u
+const relation=/相识|认识|朋友|好友|熟人|见过|相熟/u
+const generic=/两人|俩人|两个人|两位|俩个人|他们|她们|他俩|她俩|这俩|某两|任意两/
+const shared=/(?:共同|同一个|同一位|同一个人|同一名).{0,5}(?:朋友|同学|熟人|好友|认识的人)/
+export const sharedFriend=(s:string)=>generic.test(s)&&shared.test(s)&&
+  !/有向图|单向|关注|单方面|追随|[\p{L}\d]{1,10}[与和跟、][\p{L}\d]{1,10}(?=都有|有共同|有同|两人|两位|是朋友|他们|这俩)/u.test(s)
+const setting=/^(?:在)?[\p{Script=Han}]{0,9}?(?:班级|班|团|社群|公司|小组|组|队|群|俱乐部|部门|学校|校园|宿舍|社区|社团|工作室|实验室|协会|公寓|小区|家庭|村|村子|楼|聚会|舞会|圈子|比赛|活动)(?:里|中|内|上)\s*(?=[^，。；！？]{1,20}(?:和|与|跟|认识))/u
 const possible=/是否|会不会|有没有|可能|应该|如果|或许|也许|大概|好像|假如|未必|不一定|一定会|一定能|一定是|不确定|或者|不见得|猜|假若|听说|也许|没准|似乎|是不是|算不算|难道|要是|会是|想要|以后|打算|未曾说|能不能|[吗么呢？?]/u
 const namedClaim=/(?:[与和跟][^，。；！？]{1,18}|[\p{L}\d_]{2,16}(?:并不|没有|不是|是)?)(?:朋友|认识|相识)|认识[\p{L}]/u
 const oneWay=/单向|有向图|有向边|单方面|关注|粉丝|追随|暗恋|发消息|通讯录|订阅|只认识|只和|拉黑/u
@@ -38,7 +43,7 @@ function declared(s:string,known:string[]){
   return names.every((n):n is string=>!!n)&&new Set(names).size===names.length?names:[]
 }
 const negative=/不|没|未|非/u
-const suffix=/(?:俩人|二人|两人|俩|两位)?(?:现在|原来|本来|已经|早就|其实|但|也|又|却|还|并|都|才|暂时|依旧|仍然|从来){0,2}(?:并不|并没有|并非|从未|没有|不是|不曾|并不是|不|没|未)?(?:彼此|互相|直接|相互|互为|互|都)?(?:并不|没有|从未|不|未|没)?(?:是|为|成为|算)?(?:好朋友|朋友|好友|熟人|相熟|认识|相识|见过面)(?:了|的)?$/u
+const suffix=/(?:俩人|二人|两人|俩|两位)?(?:现在|原来|本来|已经|早就|其实|但|也|又|却|还|并|都|才|暂时|依旧|仍然|从来){0,2}(?:并不|并没有|并非|从未|没有|不是|不曾|并不是|不|没|未)?(?:彼此|互相|直接|相互|互为|互|都)?(?:并不|没有|从未|不|未|没)?(?:是|为|成为|算)?(?:好朋友|朋友|好友|熟人|相熟|认识|相识|见过面?)(?:了|的)?$/u
 const knows=/(?:也|还|却|并|才|又|早就|暂时|已经|从来|依旧|仍然){0,2}(?:从未|并不|没有|不|没|未)?(?:直接)?认识/u
 function splitPair(s:string,known:string[]){
   const parts=s.split(nameDivider)
@@ -63,7 +68,7 @@ function readPair(s:string,known:string[]){
     // “林也” may be a name, or “林” plus a connective. Prefer a known full name.
     const extended=end[0].startsWith('也')?splitPair(raw+'也',known):undefined
     const pair=extended&&known.includes(extended[1]!)?extended:splitPair(raw,known)
-    if(!pair||(!negative.test(end[0])&&/见过面/.test(end[0])))return
+    if(!pair||(!negative.test(end[0])&&/见过/.test(end[0])))return
     return {source:pair[0]!,targets:[pair[1]!],positive:!negative.test(end[0])}
   }
   const direct=s.match(knows)
@@ -106,7 +111,7 @@ export function contacts(text:string,prior:string[]=[]):Contacts|undefined{
   for(const clause of clauses){
     const at=cursor
     cursor+=clause.length+1
-    const s=clause.trim().replace(prefix,'').trim()
+    const s=clause.trim().replace(prefix,'').replace(setting,'').trim()
     if(!s||lesson.test(s))continue
     if(prompt.test(s)&&!relation.test(s)){queries.push(s);continue}
     if(!relation.test(s))continue
@@ -128,6 +133,7 @@ export function contacts(text:string,prior:string[]=[]):Contacts|undefined{
     }
   }
   if(!links.length&&!absent.length){
+    if(!names.length&&sharedFriend(text)&&!prior.length)return
     if(uncertain&&(prior.length||namedClaim.test(text)))return problem('请明确哪两个人互相认识。')
     return
   }

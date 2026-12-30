@@ -15,9 +15,13 @@ export function arrange(g:Network,available:number,drag?:Pin){
   const counts=g.edges.map(e=>g.edges.filter(p=>p.u===e.u&&p.v===e.v||p.v===e.u&&p.u===e.v).length)
   const loop=g.edges.some(e=>e.u===e.v)
   const multi=Math.max(1,...counts)
-  const padX=max+(tall>2?42:18)+Math.min(multi-1,4)*9
+  // Three lanes can fit a phone if the outside lanes reserve just one
+  // half-label at the margin. Keep font size, edge weights and tap targets.
+  const compact=available<=456&&Math.min(group.length,tall)<=3&&multi===1&&!loop&&g.vertices.length<=8
+  const padX=max+(compact?9:tall>2?42:18)+Math.min(multi-1,4)*9
   const padY=loop?72+Math.min(5,multi-1)*18:42+Math.min(4,multi-1)*13
-  const gap=g.weighted?Math.max(96,max*2+48):max*2+31
+  const digitWidth=g.edges.reduce((w,e)=>Math.max(w,widthOf(String(e.weight))),0)
+  const gap=g.weighted?Math.max(88,max*2+(compact?Math.max(32,digitWidth+21):48)):max*2+31
   const rowHeight=g.weighted?97:87
   // A long station name is not a reason to shrink its type or hide the goal
   // off the right edge. Rotate the *automatic grid* when it fits a narrow

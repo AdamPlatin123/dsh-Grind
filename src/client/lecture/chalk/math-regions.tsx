@@ -83,8 +83,10 @@ export function regionPaint(m:Operation,p:ChalkViewProps,g:Grid,prefix:string,ta
     const {x,y1,y2,section:s}=probe
     const top=Y(Math.max(y1,y2)),bottom=Y(Math.min(y1,y2))
     const k=X(x)
-    over.push(<g key={id+'probe'} data-chalk-id={id}>
-      <path d={`M${k-4} ${top}h8m-4 0V${bottom}m-4 0h8`} fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round"/>
+    over.push(<g key={id+'probe'} data-chalk-id={id} aria-label={'x = '+n(x)+(zh?'，相距 ':' · gap ')+n(probe.distance)}>
+      <path d={`M${k} ${top}V${bottom}`} stroke={paper} strokeWidth={7} strokeLinecap="round"/>
+      <path d={`M${k-5} ${top}h10m-5 0V${bottom}m-5 0h10`} fill="none" stroke={green} strokeWidth={3.2} strokeLinecap="round"/>
+      {!p.edit&&[top,bottom].map((y,i)=><circle key={i} cx={k} cy={y} r={3.6} stroke={paper} strokeWidth={1.5} fill={green}/>)}
       {p.edit&&<Handle id={id} x={k} y={(top+bottom)/2} name={(zh?'竖直间距':'Vertical distance')+' ≈ '+n(probe.distance)}
         c={green} value={x} move={(u,v,key)=>{
           const t=key?Number(m.part.cursor??.5)+(u||v)*.02:(g.valX(u)-s.a)/(s.b-s.a)

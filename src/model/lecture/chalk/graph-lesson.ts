@@ -8,6 +8,7 @@ import { seatsOf } from './graph-place.js'
 import { asksOnly, badRouteEnds, routeCostIssue } from './graph-routes.js'
 import { routeUnit } from './graph-stops.js'
 import { cleanText } from './graph-read.js'
+import { sharedFriend } from './graph-people.js'
 import { timeWords } from './graph-route-speech.js'
 
 export const fail=(why:string):Proposal=>({steps:[],why})
@@ -187,11 +188,18 @@ function introduce(scene:Chalk,text:string,zh:boolean,social=false):Proposal {
     const edge=branch[0]!.edge,person=g.vertices[branch[0]!.to]!
     const note=zh?'每个人是一个点。'+here.name+' 和 '+person.name+' 互相认识，所以用一条无向边连接。':
       'Each person is a vertex. '+here.name+' and '+person.name+' know each other, so the edge runs both ways.'
-    steps.push({say:note,do:{...scene,focus:[edge.id]}})
+    const sample=scene.example&&route
+    const newLink=sample&&g.rows[g.vertices.indexOf(sample[1])]!.find(e=>e.to===g.vertices.indexOf(sample[2]))?.edge.id
+    const more=newLink&&scene.parts.find(p=>p.id===newLink)
+    const initial=more?{...scene,parts:scene.parts.filter(p=>p.id!==more.id)}:scene
+    steps.push({say:(sample?(zh?'举个反例。':'For a counterexample, '):'')+note,do:{...initial,focus:[edge.id]}})
     if(route){
       const [a,b,c]=route
       const witness=zh?a.name+' 和 '+c.name+' 都认识 '+b.name+'。这条路经过 2 条边，不能把它当成 1 条直接关系。':
         a.name+' and '+c.name+' both know '+b.name+'. A two-edge path is not a direct connection.'
+      if(more)steps.push({say:zh?'再让 '+b.name+' 和 '+c.name+' 也认识。现在 '+a.name+' 和 '+c.name+' 有了共同的朋友。':
+        'Add an edge from '+b.name+' to '+c.name+'. Now the endpoints have a common friend.',
+        do:{type:'revise',target,add:[more],focus:[more.id]}})
       steps.push({say:witness,do:{type:'revise',target,focus:[a.id,b.id,c.id],set:[{id:walk.id,view:g.view==='graph'?'matrix':g.view}]}})
     }
     return {steps}
@@ -270,9 +278,17 @@ export function fresh(q:Inquiry):Proposal|undefined{
     if(explicitExample&&!input.names.length&&(ends.start||ends.to)){
       input.names=[...new Set([ends.start,ends.to].filter((v):v is string=>v!==undefined))]
     }
-    const built=example(text,input,n??(explicitExample&&input.names.length===1?4:undefined),m)
-    if(!built)return say('不能按这些限制构造合适的图。','Cannot build an example with these constraints.')
-    input=built
+    // A shared neighbor gives a counterexample to transitivity. No
+    // identifiers have been supplied here. Never replace a named roster.
+    if(!input.names.length&&!n&&!m&&sharedFriend(text)&&!/[0-9A-Za-z]|单向|有向|无向边数|号|第/.test(text)){
+      const labels=['甲','乙','丙']
+      const links=[0,1].map(i=>({a:labels[i]!,b:labels[i+1]!,directed:false,at:i}))
+      input={names:labels,declared:labels,links,directed:false,social:true,query:''}
+    }else{
+      const built=example(text,input,n??(explicitExample&&input.names.length===1?4:undefined),m)
+      if(!built)return say('不能按这些限制构造合适的图。','Cannot build an example with these constraints.')
+      input=built
+    }
   }
   const {names,links}=input
   if(n!==undefined&&names.length!==n||m!==undefined&&links.length!==m)

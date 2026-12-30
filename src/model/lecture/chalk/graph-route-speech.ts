@@ -42,6 +42,9 @@ export function travelHeader(s:string){
   if(/到|去|至|[→←↔]|也许|不一定|不通|禁止|不能|不是|没有|可能|或者/.test(s))return false
   if(/^在[\p{Script=Han}A-Za-z\d]{1,12}(?:里|内|中)$/u.test(s))return true
   if(!/通道|通路|单行|单向|双向|图结构|路线|路段|线路|园区|校园|通行|地图/.test(s))return false
+  // Direction-only preambles can describe what the network carries.
+  // Reject numbers, individual endpoints, conditions and changes of direction.
+  if(/^(?!.*(?:从|由|往|朝|除|不|未|没|可能|或|若|另|双向.*单向|单向.*双向|改|增|减|第|条))[^\d,;:→←↔]{1,24}?(?:走的|使用的|经过的|采用的|用的|通道|路线|道路|线路)(?:都|全|一律|均)(?:为|是)(?:单向|单行|双向)(?:通道|通路|道路|线路|路|的|通行)?$/u.test(s))return true
   const text=s.replace(/^(?:在)?[\p{Script=Han}\dA-Za-z]{1,12}?(?:里|中|内)(?=有|设|只|下|各|每|所|均|共|全)/u,'')
     .replace(/^(?!.*(?:不|没|除|或|可能|假如|方向相反|双向.*单向|单向.*双向))[\p{Script=Han}]{1,12}?(?:的|还有|设有|共有|有)(?=若干|几条|通道|通路|单向|双向)/u,'')
   return text.length<=100&&!text.replace(caption,'')

@@ -9,6 +9,7 @@ import { commonNode, standard, wheatstone } from './circuit-series.js'
 import { amplifier } from './circuit-amplifier.js'
 import { rails } from './circuit-rails.js'
 import { Edit } from './circuit-edit.js'
+import { singleSupply } from './current-change.js'
 import { Prediction } from './circuit-predict.js'
 import { Trace } from './circuit-scope.js'
 
@@ -48,6 +49,7 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const {scene,zh,narrow,edit,pick,hidden,guess}=props
   const s=solve(scene)
   const active=selected(s,scene)
+  const total=!hidden&&ohmic(active)&&scene.focus?.length===2?singleSupply(s):undefined
   function select(id:string){
     const p=s.net.edges.find(x=>x.id===id)!
     if(!edit)pick?.(id)
@@ -69,6 +71,7 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
       <strong style={{color:blue}}>{active.id}</strong>
       <span>{reading(d)}</span>
+      {total&&scene.focus?.includes(total.id)&&<span data-chalk-id={total.id}>{zh?'干路 ':'Total '}{metric(-s.branch.get(total.id)!.i,'A')}</span>}
     </div>}
     {props.afterReading}
     {!hidden&&edit&&<>

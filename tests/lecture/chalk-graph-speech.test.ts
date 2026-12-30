@@ -164,3 +164,32 @@ describe('口述熟人图',()=>{
     expect(engine.score(q('宁安和寒雪相识。'))).toBeLessThan(2)
   })
 })
+
+import { routeCue } from '../../src/model/lecture/visual/route-cue.js'
+import { sharedFriend } from '../../src/model/lecture/chalk/graph-people.js'
+import { comparedRoute } from '../../src/model/lecture/chalk/graph-run.js'
+import { arrange } from '../../src/client/lecture/chalk/graph-layout.js'
+
+describe('把老师说的路线对回当前的图',()=>{
+  it('地点状语不属于人名，共有朋友不能推出直接认识',()=>{
+    const roster=declareVertices(topic,'举个例子，网球队里白薇和叶枫认识，叶枫和旭阳相识，白薇和旭阳还没见过。')!
+    expect(edges(roster)).toEqual(friends)
+    expect(sharedFriend('两人都有同一位朋友，他们就互相认识吗？')).toBe(true)
+    expect(sharedFriend('小赵和小李都有共同的朋友，他们认识吗？')).toBe(false)
+  })
+  it('只标出实际可行的路线，不把另一路的长度当成最短距离',()=>{
+    const s=teach(q('校内搬货走的都是单向通道。从仓库K到白楼B要 8 分钟，到杏园F要 3 分钟。从杏园F去白楼B、南台5，分别要 2 分钟、6 分钟。白楼B到广场P要 4 分钟，南台5到广场P要 2 分钟。仓库K到广场P最快多久？'))
+    const g=network(s),last=frames(g,true).at(-1)!
+    expect(last.distance[g.target]).toBe('9')
+    const stop=routeCue({...s,at:0},'从仓库K直接到白楼B要 8 分钟，经杏园F只要 3 + 2 = 5 分钟。')!
+    expect(stop.focus).toHaveLength(2)
+    const alt=routeCue(s,'另一条经杏园F和南台5的路要 3 + 6 + 2 = 11 分钟。')!
+    expect(comparedRoute(g,last,alt.focus!)?.total).toBe('11')
+    expect(routeCue(s,'另一条经杏园F和南台5的路要 12 分钟。')).toBeUndefined()
+    expect(routeCue(s,'另一条经南台5和杏园F的路要 11 分钟。')).toBeUndefined()
+    const changed=teach(q('要是把杏园F到白楼B那条通道换成从仓库K直达南台5，用时不变，其他照旧，那这趟运到广场P最快要多久？',s))
+    const now=network(changed)
+    expect(frames(now,true).at(-1)!.distance[now.target]).toBe('4')
+    expect(arrange(now,350).width).toBe(350)
+  })
+})

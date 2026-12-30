@@ -60,6 +60,28 @@ function weights(g:Network) {
   return {cost,display}
 }
 
+/** An ordered, connected selection can be a second itinerary. It is
+ * compared only after the target has been settled. Never re-label a
+ * tentative path, or add unrelated selected edges into one route. */
+export function comparedRoute(g:Network,f:Frame,focus:readonly string[]){
+  if(g.algorithm!=='dijkstra'||!focus.length||!f.order.includes(g.target))return
+  const active=visibleRoute(g,f)
+  if(!active||active.arcs.map(a=>a.edge.id).join()===focus.join())return
+  const arcs:Arc[]=[],visited=new Set([g.start])
+  let node=g.start
+  for(const id of focus){
+    const link=g.rows[node]!.find(a=>a.edge.id===id)
+    if(!link||visited.has(link.to))return
+    arcs.push(link)
+    node=link.to
+    visited.add(node)
+  }
+  if(node!==g.target)return
+  const {display,cost}=weights(g)
+  const total=display(arcs.reduce((w,a)=>w+cost.get(a.edge.id)!,0n))
+  return {arcs,total,final:false}
+}
+
 export function frames(g:Network,zh:boolean):Frame[]{
   const {start:s,algorithm:algo,vertices:v,rows}=g
   const name=(i:number)=>v[i]!.name
@@ -166,6 +188,8 @@ export function study(scene:Chalk,zh:boolean):Study {
   if(now.order.length)facts.push(g.algorithm.toUpperCase()+(zh?' 顺序 ':' order ')+names(g,now.order,zh?'、':', '))
   if(now.front.length)facts.push((g.algorithm==='dfs'?(zh?'栈 ':'Stack '):g.algorithm==='bfs'?(zh?'队列 ':'Queue '):(zh?'候选 ':'Candidates '))+names(g,now.front,', '))
   if(targetPath)facts.push(targetPath)
+  const alternative=comparedRoute(g,now,scene.focus??[])
+  if(alternative)facts.push((zh?'对照路线 ':'Comparison route ')+names(g,[g.start,...alternative.arcs.map(a=>a.to)])+' · '+alternative.total+(g.unit?' '+g.unit:''))
   const path=visibleRoute(g,now)
   if(path&&!path.final)facts.push((zh?'暂定路线 ':'Tentative route ')+names(g,[g.start,...path.arcs.map(a=>a.to)])+' · '+path.total+(g.unit?' '+g.unit:''))
   if(g.algorithm==='dijkstra'||g.algorithm==='bfs'){

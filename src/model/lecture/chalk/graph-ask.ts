@@ -103,8 +103,9 @@ export function endpoints(text:string,names:string[]){
     .replace(/(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])\s*到\s*(?:[A-Za-z0-9_]+|[甲乙丙丁戊己庚辛壬癸])(?=\s*(?:的)?(?:边|权|花费|代价|成本|长度))/g,'')
   const path=dijkstra.test(text)||wantsBfs.test(text)||wantsDfs.test(text)||shortest.test(text)||timedGoal.test(text)||reachQuestion(text)||/能不能到|能走吗|可达|能否到|能走到|到达|\bpath\b|\breach(?:able)?\b/i.test(text)
     ?routeText.match(rx(vertex+String.raw`\s*(?:到达|到|能否到达|能否到|能不能到|能走到|能到达|能到|可以到|至|\bto\b)\s*`+vertex)):undefined
+  const repeat=!path&&timedGoal.test(text)?text.match(rx('^(?:那|这次|这一趟|这趟|下一趟|还是|现在|改后|这样|能否)*到\\s*'+vertex)):undefined
   const goal=!path&&reachQuestion(text)?text.match(rx('能否到\\s*'+vertex)):undefined
-  return {start:unquote(a?.[1]??path?.[1]),to:unquote(target?.[1]??path?.[2]??goal?.[1])}
+  return {start:unquote(a?.[1]??path?.[1]),to:unquote(target?.[1]??path?.[2]??goal?.[1]??repeat?.[1])}
 }
 
 export function task(text:string,names:string[],weighted:boolean,previous?:Network) {

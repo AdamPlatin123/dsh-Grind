@@ -2,6 +2,7 @@
  * Select only operations implied by this line and the same, already checked construction.
  */
 import { barrierCue,locatedParts,regionCue } from './chalk-progress.js'
+import { routeCue } from './route-cue.js'
 import { productCue } from './sample-cue.js'
 import { spokenPhase } from './phase.js'
 import { inspect, revise } from '../chalk/state.js'
@@ -96,6 +97,10 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
     const product=productCue(s,line)
     if(product)return product
   }
+  if(s.domain==='graph'&&!viewOf(line)){
+    const path=routeCue(s,line)
+    if(path)return path
+  }
   const edit:Revise={type:'revise',target:s.id}
   const graph=s.domain==='graph'
   const view=graph?viewOf(line):undefined
@@ -120,7 +125,14 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
   const all=[...s.parts,...(edit.add??[])]
   const named=all.map(part=>({part,at:referenceAt(line,part)})).filter(p=>isFinite(p.at)).sort((a,b)=>a.at-b.at).map(p=>p.part)
   const located=locatedParts({...s,parts:all},line)
-  const focus=named.length&&marker.test(line)?named:located.length?located:all.filter(p=>desired.includes(p.kind))
+  let focus=named.length&&marker.test(line)?named:located.length?located:all.filter(p=>desired.includes(p.kind))
+  if(s.domain==='circuit'&&/电流|current/i.test(line)&&!/[?？]|如果|假如|要是|之前|would|suppose/i.test(line)){
+    const branch=named.filter(p=>p.kind==='resistor'||p.kind==='lamp')
+    const sources=all.filter(p=>p.kind==='source'||p.kind==='port'||p.kind==='current')
+    const total=/干路|总电流|供电电流|total current|supply current/i.test(line)
+    if(branch.length===1)focus=branch
+    if(total&&sources.length===1&&sources[0]!.kind==='source'&&branch.length<=1)focus=[...branch,sources[0]!]
+  }
   if(graph&&focus.length===2&&focus.every(p=>p.kind==='vertex')){
     const [a,b]=focus.map(p=>p.id)
     const link=all.find(p=>p.kind==='edge'&&(p.from===a&&p.to===b||!(p.directed??walk?.directed)&&p.from===b&&p.to===a))

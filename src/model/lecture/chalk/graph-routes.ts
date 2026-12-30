@@ -57,7 +57,7 @@ export function badRouteEnds(s:string,names:string[],prior=false) {
   if(!isKnown(after))return true
   const before=s.slice(0,across.index).trimEnd().replace(/"$/,'')
   if(from||endpoints.some(n=>before.endsWith(n)))return false
-  return !prior||!/^(?:(?:那|现在|就|这样|然后|改了|这次|这样一来|改完|问|请问|到|是否|如今|之前|还|从起点|起点|我|如果|这时|之后|\s))*$/u.test(before)
+  return !prior||!/^(?:(?:那|现在|就|这样|然后|改了|这次|这趟|下一趟|这一趟|这样一来|改完|问|请问|到|是否|如今|之前|还|从起点|起点|我|如果|这时|之后|\s))*$/u.test(before)
 }
 
 /** A path with the fewest hops does not answer a travel-time question, and
@@ -80,7 +80,8 @@ export function routeQuery(s:string){
     .replace(/回到/gu,'到')
     .replace(/(?:还|仍然|仍|是否)?(?:可以|可不可以|能不能|能否|可否|能)(?:直接)?(?:抵达|走到|到达|到)/gu,'能否到')
     .replace(/(?:还|仍然|仍)?(?:到得了|走得到)/gu,'能否到'):s
-  return spoken.replace(/→|回到/g,'到').replace(/(?:从|由)\s*([^,;。]{1,32}?)\s*(?:出发|起步|发车)(?:[,，]?\s*(?:再|要|最后)?)?(?=到|至|去往|去|抵达|前往)/gu,'从$1')
+  return spoken.replace(/^(?:那|那么|现在|这样|改完|改后|重新|请问)*(?:这(?:一)?[次趟回]|下一趟|还是)?(?:运|送|送货|运货|开|去|走|跑|运输|搬|搬运)(?=到|至)/u,'')
+    .replace(/→|回到/g,'到').replace(/(?:从|由)\s*([^,;。]{1,32}?)\s*(?:出发|起步|发车)(?:[,，]?\s*(?:再|要|最后)?)?(?=到|至|去往|去|抵达|前往)/gu,'从$1')
     .replace(/(^|[,;，。])由(?=[\p{L}\d])/gu,'$1从').replace(/(?:出发再|出发|抵达|前往|去往|走到|能否到达|能到达|到达|去)(?=[\p{L}\d])/gu,m=>m.startsWith('出发')?'':'到')
 }
 
