@@ -155,6 +155,7 @@ You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
 - An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available in versions after 0.4.2.
+- With NaturalVoiceSAPIAdapter installed, you can pick its Windows SAPI natural voices under “Voice”. Names with Online use Microsoft online synthesis at no extra charge; local voices without Online stay on your computer.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
 - DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
@@ -166,7 +167,7 @@ They stay on your computer. I don't receive any of it.
 
 Opening the home page checks npm for the plugin version, falling back to npmmirror if needed. This check sends no topic, books or learning records. Reading a public link connects directly to the website. Paid searches and page requests send the query or URL shown next to the button to DeepSeek.
 
-What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
+What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; with an Online voice from NaturalVoiceSAPIAdapter, the words go to Microsoft; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
 
 **Can it read scanned books or phone photos?**
 

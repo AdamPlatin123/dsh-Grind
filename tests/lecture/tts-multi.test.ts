@@ -54,14 +54,19 @@ describe('模型与安全校验', () => {
   it('正确解析多种来源的音色选择并校验偏好格式', () => {
     expect(parseVoiceChoice('')).toEqual({ provider: 'system' })
     expect(parseVoiceChoice('system:Tingting')).toEqual({ provider: 'system', name: 'Tingting' })
+    expect(parseVoiceChoice('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toEqual({ provider: 'sapi', name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)' })
     expect(parseVoiceChoice('deepseek:stella')).toEqual({ provider: 'deepseek', voice: 'stella' })
     expect(parseVoiceChoice('gptsovits:gs-abc123')).toEqual({ provider: 'gptsovits', voiceId: 'gs-abc123' })
     expect(parseVoiceChoice('openai:oa-1:v-2')).toEqual({ provider: 'openai', endpointId: 'oa-1', voiceId: 'v-2' })
     expect(parseVoiceChoice('gptsovits:../bad')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice('sapi:   ')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice(`sapi:${'x'.repeat(161)}`)).toEqual({ provider: 'system' })
 
     expect(VOICE_PREF_RE.test('gptsovits:gs-abc123')).toBe(true)
     expect(VOICE_PREF_RE.test('openai:oa-1:v-2')).toBe(true)
+    expect(VOICE_PREF_RE.test('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toBe(true)
     expect(VOICE_PREF_RE.test('gptsovits:../bad')).toBe(false)
+    expect(VOICE_PREF_RE.test('sapi:')).toBe(false)
 
     expect(inferVoiceVersion({ sovitsWeights: '/w/s2Gv2Pro.pth' }, 'v5turbo')).toBe('v2Pro')
     expect(inferVoiceVersion({ sovitsWeights: '/m/v4/ami_e10.pth' }, 'v5turbo')).toBe('v4')

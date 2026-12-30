@@ -1,5 +1,5 @@
 /**
- * 语音合成引擎：统一承接 DeepSeek、GPT-SoVITS（本地托管/远程）和 OpenAI 兼容 TTS。
+ * 语音合成引擎：统一承接 DeepSeek、Windows SAPI（含 NaturalVoiceSAPIAdapter）、GPT-SoVITS（本地托管/远程）和 OpenAI 兼容 TTS。
  *
  * - 只有学习者自己选了对应音色才会调用。默认用电脑自带的语音。
  * - DeepSeek 账号向宿主要（只发给 DeepSeek 自己的地址）；其他来源的密钥仅保存在本机 `0o600` 配置文件里，绝不写进日志和前端响应。
@@ -19,6 +19,7 @@ import { promptSession } from '../tutor/prompt.js'
 import { GptSovitsError, GptSovitsRuntime } from './gptsovits.js'
 import type { QueuePriority } from './gptsovits.js'
 import { GptSovitsInstaller } from './gptsovits-install.js'
+import { SapiVoiceError, sapiSpeak } from './sapi-voice.js'
 import { TtsCommunity } from './tts-community.js'
 import { TtsStore } from './tts-config.js'
 import { createVoiceHandler } from './voice-http.js'
@@ -104,6 +105,7 @@ function reasonOf(error: unknown): string {
 export interface SpeechProviders {
   readonly store?: TtsStore | undefined
   readonly runtime?: GptSovitsRuntime | undefined
+  readonly sapi?: { speak(text: string, voice: string): Promise<Buffer> } | undefined
 }
 
 export class Speech {
@@ -127,7 +129,7 @@ export class Speech {
     ).then(({ audio }) => audio)
   }
 
-  /** 按多来源音色标识合成音频（支持 `stella`/`tide`、`deepseek:*`、`gptsovits:*`、`openai:*:*`）。 */
+  /** 按多来源音色标识合成音频（支持 `stella`/`tide`、`deepseek:*`、`sapi:*`、`gptsovits:*`、`openai:*:*`）。 */
   async speakChoice(
     text: string,
     rawVoice: string,
@@ -139,6 +141,20 @@ export class Speech {
     const parsed = parseVoiceChoice(rawVoice)
     if (parsed.provider === 'deepseek') {
       return { audio: await this.speak(text, parsed.voice), contentType: 'audio/wav' }
+    }
+    if (parsed.provider === 'sapi') {
+      const sapi = this.providers.sapi ?? { speak: sapiSpeak }
+      const fingerprint = JSON.stringify(['sapi', parsed.name, text])
+      return this.#cached(fingerprint, 'audio/wav', async () => {
+        try {
+          const audio = await sapi.speak(text, parsed.name)
+          return { audio: fixLength(audio), contentType: 'audio/wav' }
+        } catch (error) {
+          if (error instanceof SpeechError) throw error
+          if (error instanceof SapiVoiceError) throw new SpeechError(error.code, error.message)
+          throw new SpeechError('failed', error instanceof Error ? error.message : undefined)
+        }
+      })
     }
     const store = this.providers.store
     if (!store) throw new SpeechError('not-configured')
