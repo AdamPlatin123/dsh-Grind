@@ -42,6 +42,10 @@ export function captionFor(a:MathState,id:string|undefined,zh:boolean):string|un
       if(A&&B&&dot(minus(H,A),minus(H,B))>0)return say('垂足在延长线上。到直线的距离比到线段的距离短。','The foot lies on the extension. The segment is farther away than its line.')
       return say('直角记号处就是垂足。沿垂线到直线的路最短。','The perpendicular is the shortest route to the line.')
     }
+    if(part.kind==='orbit'){
+      if(o.via?.[1]?.[0]===1&&o.via?.[0]?.every(x=>x===0))return say('点的横坐标是余弦，纵坐标是正弦。','On the unit circle, x is the cosine and y is the sine.')
+      return say('旋转时，圆心到点的距离不变。','The distance to the center stays fixed as the point rotates.')
+    }
     if(part.kind==='mid'&&(part.t===undefined||part.t===.5))return say('两端移动后，中点到两端仍然等距。','The midpoint stays equally far from the two endpoints.')
     if(part.kind==='center'){
       if(part.mode==='centroid')return say('从顶点连到对边中点，三条中线交在同一点。','All three medians meet at the centroid.')

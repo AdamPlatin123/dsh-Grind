@@ -112,6 +112,7 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
       }
       if(kind==='mid'){
         const t=p.t===undefined?.5:scalar('t')
+        if(t<0||t>1)throw Error('The segment fraction t must lie in [0,1]')
         return position(plus(A,times(V,t)),[A,B],t===.5?(zh?' · 中点':' · midpoint'):' · t = '+n(t))
       }
       if(kind==='foot'){
@@ -146,19 +147,23 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
     }
     if(kind==='circle'||kind==='orbit'){
       const C=point(p.center)
-      if((p.r!==undefined)===(p.through!==undefined))throw Error('Specify either a radius or a point on the circle')
+      const parent=kind==='orbit'&&p.circle!==undefined?resolve(p.circle):undefined
+      if(parent&&(parent.part.kind!=='circle'||parent.part.center!==p.center))throw Error('An orbit must use the source circle center')
+      if([parent,p.r,p.through].filter(k=>k!==undefined).length!==1)throw Error('Specify one radius, through-point or source circle')
       const T=p.through?point(p.through):undefined
-      const r=T?length(minus(T,C)):scalar('r')
+      const r=parent?.r??(T?length(minus(T,C)):scalar('r'))
       if(!(r>0))throw Error('A circle must have positive radius')
       if(kind==='orbit')return position(around(C,r,scalar('angle')),[C,plus(C,[r,0])],' · '+n(scalar('angle'))+'°')
       return {part:p,ps:[C],r,via:T?[T]:undefined,note:id+' · r = '+n(r),caption:zh?'半径':'Radius',value:r}
     }
     if(kind==='polygon'){
-      const ps=asList(p.points,3).map(point)
-      checkPolygon(ps)
+      const ids=asList(p.points,3),ps=ids.map(point)
+      if(new Set(ids).size!==ids.length)throw Error('Name each vertex once')
+      // A constrained vertex can reach an endpoint. The limiting triangle has area zero.
+      if(ps.length>3)checkPolygon(ps)
       const area=Math.abs(ps.reduce((s,P,i)=>s+det(minus(P,ps[0]!),minus(ps[(i+1)%ps.length]!,ps[0]!)),0))/2
       const caption=zh?'面积':'Area'
-      return {part:p,ps,value:area,caption,note:id+' · '+caption+' = '+n(area)}
+      return {part:p,ps,value:area,caption,note:ids.join('')+' · '+caption+' = '+n(area)}
     }
     if(kind==='angle'){
       const A=point(p.from),B=point(p.at),C=point(p.to),v=nonzero(minus(A,B),id),w=nonzero(minus(C,B),id)

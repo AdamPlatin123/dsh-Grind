@@ -114,6 +114,16 @@ describe('math as an editable set of objects',()=>{
     const sides=points.map(([x,y],i)=>Math.hypot(x-points[(i+1)%3]![0],y-points[(i+1)%3]![1]))
     expect(Math.max(...sides)-Math.min(...sides)).toBeCloseTo(0,10)
   })
+  it('ties a sliding point to a segment and keeps the degenerate endpoint visible',()=>{
+    const state=teach('A(0,0)、B(5,0)、C(2,3)，动点P在AB上，三角形APC的面积怎么变化')
+    expect(read(state).geo.at(-1)!.value).toBeCloseTo(5.625)
+    const onA=simulate(state,{type:'revise',target:'F',set:[{id:'P',t:0}]})
+    expect(read(onA).geo.at(-1)!.value).toBe(0)
+    const circle=teach('单位圆上60度的余弦')
+    expect(read(circle).geo.at(-1)!.ps[0]![0]).toBeCloseTo(.5)
+    const grown=simulate(circle,{type:'revise',target:'F',set:[{id:'circle',r:3}]})
+    expect(read(grown).geo.at(-1)!.ps[0]![0]).toBeCloseTo(1.5)
+  })
   it('maps vectors row by row and keeps projection direction',()=>{
     const s=teach('矩阵 [[2,1],[1,3]] 作用于向量 (1,2) 以后会怎样')
     expect(read(s).geo.at(-1)!.ps).toEqual([[4,7]])

@@ -5,7 +5,7 @@ import { formula, numberStr as n } from './math-expression.js'
 import { geoKinds } from './math-geometry.js'
 import { equations, numberAfter } from './math-function-read.js'
 
-export const geoCue=/三角形|平行四边形|相似三角|中垂线|垂直平分线|直角边|等腰|垂足|高线|重心|外心|垂心|任意三点|线段|中点|数乘|向量|矢量和|点积|内积|正交投影|线性变换|矩阵变换|变换矩阵|行列式|单位圆|圆心|半径为|圆周角|垂直于|两点间距离|投影到|(?:求|看)夹角|[A-Z]\s*\(\s*[+-]?\d*\.?\d+\s*[,、]\s*[+-]?\d*\.?\d+\s*\)|\b(?:triangle|perpendicular|bisector|midpoint|centroid|circumcenter|orthocenter|vector|scalar product|dot product|projection onto|linear transformation|determinant|unit circle|radius of (?:a|the) circle|matrix transformation)\b/
+export const geoCue=/线性组合|linear combination|三角形|平行四边形|相似三角|中垂线|垂直平分线|直角边|等腰|垂足|高线|重心|外心|垂心|任意三点|线段|中点|数乘|向量|矢量和|点积|内积|正交投影|线性变换|矩阵变换|变换矩阵|行列式|单位圆|圆心|半径为|圆周角|垂直于|两点间距离|投影到|(?:求|看)夹角|[A-Z]\s*\(\s*[+-]?\d*\.?\d+\s*[,、]\s*[+-]?\d*\.?\d+\s*\)|\b(?:triangle|perpendicular|bisector|midpoint|centroid|circumcenter|orthocenter|vector|scalar product|dot product|projection onto|linear transformation|determinant|unit circle|radius of (?:a|the) circle|matrix transformation)\b/
 export const matrixCue=/线性变换|矩阵|行列式|剪切变换|错切|绕原点|旋转矩阵|matrix|linear map|linear transformation|determinant|shear|\[\s*\[/i
 const labelSet='ABCDEFGHJKLMNPQRSTUVWXZY'
 const pair=()=>new RegExp(String.raw`(?:\b([a-zA-Z]\d?)\s*(?:=|为|是|:)?\s*|([A-Z]\d?)\s*(?:=|为|是|:)?\s*)?[(\[]\s*(${decimal})\s*[,、]\s*(${decimal})\s*[)\]]`,'g')
@@ -72,6 +72,12 @@ export function followGeo(q:Inquiry):Proposal|undefined{
     const id=pickId(prev.parts,'T')
     return revise(q,{add:[{id,kind:'matrix',a:matrix[0],b:matrix[1],c:matrix[2],d:matrix[3],on}],focus:[id]},zh?'让同一矩阵作用在原来的每个点上。':'Apply the same matrix to each original point.',true)
   }
+  const mover=prev.parts.find(p=>p.kind==='mid'&&p.t!==undefined)
+  if(mover&&/中点|动点|分之|比例|midpoint|\bt\s*=|移到|移回/.test(s)){
+    const t=/中点|midpoint/.test(s)?.5:/三分之一/.test(s)?1/3:/三分之二/.test(s)?2/3:numberAfter(s,/\bt|比例|移到|移回/)
+    if(t!==undefined&&Number.isFinite(t)&&t>=0&&t<=1)return revise(q,{set:[{id:mover.id,t}],focus:gfocus(prev.parts),compare:true},zh?'只移动受约束的点。':'Move only the point along the segment.',true)
+    return notEnough(q)
+  }
   const free=prev.parts.filter(p=>p.kind==='point'||p.kind==='vector'&&p.to===undefined)
   if(pairs.length===1&&changes){
     const next=pairs[0]!,name=free.find(p=>next.named&&p.id===next.id)??free.find(p=>p.id.length===1&&s.includes(p.id))??(free.length===1?free[0]:undefined)
@@ -129,10 +135,10 @@ export function planGeo(q:Inquiry):Proposal|undefined{
   const radius=numberAfter(s,/半径|radius(?: of)?/i)
   const circle=/圆心|圆的半径|圆周角|单位圆|半径为|a circle|unit circle/i.test(s)&&!/外接圆|内切圆/i.test(s)
   const combination=/(?:^|[^a-z0-9])([+-]?(?:\d+(?:\.\d+)?)?)([a-z])\s*([+-])\s*((?:\d+(?:\.\d+)?)?)([a-z])(?=$|[^a-z0-9])/i.exec(s)
-  const vector=/向量|点积|内积|点乘|数量积|投影|vector|projection|dot product/i.test(s)||!!combination
+  const vector=/线性组合|线性代数|linear combination|linear algebra|向量|点积|内积|点乘|数量积|投影|vector|projection|dot product/i.test(s)||!!combination
   const transform=matrix!==undefined||matrixCue.test(s)
   if(!pts.length&&sides)pts=pointsFromLengths(sides)
-  const noSetup=!pts.length&&!matrix&&!sides&&!(radius!==undefined&&Number.isFinite(radius))
+  const noSetup=!pts.length&&!matrix&&!sides&&!(radius!==undefined&&Number.isFinite(radius))&&!(/单位圆|unit circle/i.test(s)&&/\d+\s*(?:度|°|deg)/i.test(s))
   if(noSetup&&!exampleOk(q))return notEnough(q)
   const next:Next[]=[],parts:Part[]=[]
   let title=zh?'点、线与约束':'Geometry',say='',guess:string|undefined
@@ -143,7 +149,7 @@ export function planGeo(q:Inquiry):Proposal|undefined{
     if(pts.length===1&&/三角形|正方形|triangle|square/i.test(s))return notEnough(q)
     if(!coords(rest).length&&/单位正方形|unit square/i.test(s))
       pts=[example('A',0,0),example('B',1,0),example('C',1,1),example('D',0,1)]
-    const vectors=vector||pts.length<3&&!/点|point/i.test(s)
+    const vectors=vector||pts.length<3&&!/(?:把点|对点|于点|点\s*\(|\bpoint\b)/i.test(s)
     parts.push(...pts.map(vectors?vpart:point))
     const on=pts.map(p=>p.id),id=pickId(parts,'T')
     if(!vectors&&pts.length>=3)parts.push({id:pickId(parts,'shape'),kind:'polygon',points:on})
@@ -167,19 +173,28 @@ export function planGeo(q:Inquiry):Proposal|undefined{
        }else if(combination&&[u,v].includes(combination[2]!)&&[u,v].includes(combination[5]!)){
         const a=combination[1]==='-'?-1:Number(combination[1]||1),b=Number(combination[4]||1)
         parts.push({kind:'combine',id,u:combination[2],v:combination[5],op:combination[3]==='-'?'difference':'sum',a,b})
-      }else parts.push({kind:'combine',id,u:reverse?v:u,v:reverse?u:v,op})
+      }else if(noSetup&&/线性组合|linear combination/i.test(s))parts.push({kind:'combine',id,u,v,op:'difference',a:2,b:1})
+      else parts.push({kind:'combine',id,u:reverse?v:u,v:reverse?u:v,op})
       next.push({say:op==='project'?(zh?'沿垂线落下去，脚下那一段就是投影。':'Drop the perpendicular to see the projection.'):
         op==='dot'?(zh?'对应分量相乘，再把两项相加。':'Multiply matching components and add the two products.'):
         (zh?'比较两个方向上的分量。':'Compare the components along the axes.'),patch:{focus:[id]}})
     }else if(/点积|夹角|投影|相加|project|angle between|dot product/i.test(s))return notEnough(q)
   }else if(circle){
     if(!pts.length&&(!noSetup&&!/原点|origin|单位圆|unit circle/i.test(s)))return notEnough(q)
-    const C=pts[0]??example('O',0,0),r=radius??(/单位圆|unit circle/i.test(s)?1:noSetup?2:undefined)
+    const C=pts[0]??example('O',0,0),r=Number.isFinite(radius)?radius:(/单位圆|unit circle/i.test(s)?1:noSetup?2:undefined)
     parts.push(point(C))
     if(pts[1])parts.push(point(pts[1]))
     const id=pickId(parts,'circle')
     parts.push({kind:'circle',id,center:C.id,...(r!==undefined?{r}:{through:pts[1]?.id})})
+    const angleMatch=new RegExp('('+decimal+')\\s*(?:°|度|deg)','i').exec(s)
     say=zh?'固定圆心 '+reading(C)+'，圆上各点到它的距离相同。':'Fix '+reading(C)+' as the center. The radius stays the same at every point on the circle.'
+    if(r&&(/三角函数|正弦|余弦|动点|unit circle|单位圆/i.test(s)||angleMatch)){
+      const theta=angleMatch?Number(angleMatch[1]):45
+      const P=pickId(parts,'P')
+      parts.push({id:P,kind:'orbit',center:C.id,circle:id,angle:theta})
+      say+=zh?'角度从向右的水平射线起，逆时针为正。':' Angles start on the positive horizontal ray and increase counterclockwise.'
+      if(!angleMatch)next.push({say:zh?'把角转到第二象限，观察横纵坐标的符号。':'Turn into the second quadrant and check the coordinate signs.',patch:{set:[{id:P,angle:135}],compare:true}})
+    }
   }else{
     const equal=/等边|正三角形|equilateral/i.test(s),right=/直角三角形|right triangle/i.test(s),isos=/等腰|isosceles/i.test(s)
     const special=noSetup&&(equal||right||isos)
@@ -206,6 +221,25 @@ export function planGeo(q:Inquiry):Proposal|undefined{
           return incomplete(q,'原题给的三点不符合这个三角形条件。','The three points do not satisfy that triangle constraint.')
       }
       parts.push(...basic)
+      const moving=/(?:动点|点|point\s*)([A-Z])(?:沿着?|在|位于|落在|movesalong|on)(?:线段|边|segment)?([A-Z])([A-Z])/.exec(s.replace(/\s/g,''))
+      if(moving&&!names.includes(moving[1]!)&&names.includes(moving[2]!)&&names.includes(moving[3]!)){
+        const P=moving[1]!,A=moving[2]!,B=moving[3]!,others=names.filter(v=>![A,B].includes(v))
+        const tri=/(?:三角形|△|triangle)\s*([A-Z]{3})/.exec(s)?.[1]
+        const path=tri?.includes(P)?tri.split(''):others.length?[A,P,others[0]!]:undefined
+        if(path?.some(x=>x!==P&&!names.includes(x)))return notEnough(q)
+        const fraction=numberAfter(s,/\bt|比例/)
+        const t=Number.isFinite(fraction)?fraction!:/中点|midpoint/.test(s)?.5:undefined
+        if(t===undefined&&/(?:[A-Z]{2}\s*(?:=|:|为))|等分点|分之/.test(s))return notEnough(q)
+        if(t!==undefined&&(t<0||t>1))return notEnough(q)
+        parts.push({id:'base',kind:'segment',from:A,to:B},{id:P,kind:'mid',from:A,to:B,t:t??.25})
+        if(path)parts.push({id:'region',kind:'polygon',points:path})
+        const position=zh?'让 '+P+' 沿 '+A+B+' 移动，t 表示走过这条边的比例。':'Move '+P+' along '+A+B+'. The fraction traveled is t.'
+        const intro=t===undefined?(zh?'先取 t = 0.25 观察。':'Start at t = 0.25. '):''
+        const then=t===undefined?[{say:zh?'将 t 调到 0.75。固定点不动，比较图形的变化。':'Set t to 0.75 and compare without moving any other points.',patch:{set:[{id:P,t:.75}],compare:true}}]:[]
+        return build(q,{title:zh?'线段上的动点':'Moving along a segment',parts,say:position+intro,focus:gfocus(parts),next:then,example:noSetup})
+      }
+      if(/动点|moving point/i.test(s))return notEnough(q)
+      if(pts.length===2&&/三角形|triangle/i.test(s))return notEnough(q)
       if(pts.length===2)parts.push({id:'side',kind:'segment',from:names[0],to:names[1]})
       else if(pts.length===3||/多边形|四边形|polygon|quadrilateral/i.test(s))parts.push({id:'shape',kind:'polygon',points:names})
       const focus=shapeTarget(s,basic,parts)

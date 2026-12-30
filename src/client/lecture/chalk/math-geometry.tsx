@@ -49,7 +49,7 @@ function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],ite
     {line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
   if(kind==='orbit'){
     const center=via[0]!,r=length(minus(center,A))
-    return <><circle cx={center[0]} cy={center[1]} r={r} fill="none" stroke={sub} strokeDasharray="2 4"/>{line(center,A,c)}</>
+    return <>{line(A,[A[0],center[1]],sub,true,true)}{line(A,[center[0],A[1]],sub,true,true)}<circle cx={center[0]} cy={center[1]} r={r} fill="none" stroke={sub} strokeDasharray="2 4"/>{line(center,A,c)}</>
   }
   if(kind==='angle')return <>{line(A,B,c,false,true)}{line(B,C,c,false,true)}{angle(A,B,C,c)}</>
   if(kind==='foot'){
@@ -113,7 +113,7 @@ export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}
   const vectors=items.filter(o=>o.part.kind==='vector'),freeItems=items.filter(o=>free(o.part))
   const compact=items.filter(item=>pointKind(item)||vectorKind(item)).length>4||!!matrix
   for(const o of items){
-    const {id,kind}=o.part,editable=free(o.part)&&edit
+    const {id,kind}=o.part,editable=!!edit&&(free(o.part)||kind==='mid'&&o.part.t!==undefined||kind==='orbit')
     const source=matrix?.images?.includes(id)??false
     const c=source?sub:kind==='vector'?color(vectors.indexOf(o)):free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
       kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
@@ -129,8 +129,18 @@ export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}
       pick={tag=>{if(edit)setSelected(tag);p.pick?.(tag)}} visible={!vectorKind(o)||!!editable}
       move={editable?(px,py,key)=>{
         setSelected(id)
+        if(kind==='mid'){
+          const [M,N]=o.via as [XY,XY],dir=minus(N,M)
+          if(dot(dir,dir)===0)return
+          const t=key?Number(o.part.t)+(px||py)*.01:dot(minus([g.valX(px),g.valY(py)],M),dir)/dot(dir,dir)
+          edit({set:[{id,t:clamp(round(t,.001),0,1)}]});return
+        }
+        if(kind==='orbit'){
+          const C=o.via![0]!,next=key?Number(o.part.angle)+(px||py):Math.atan2(g.valY(py)-C[1],g.valX(px)-C[0])*180/Math.PI
+          edit({set:[{id,angle:round(next,.1)}]});return
+        }
         const [u,v]=key?[place[0]+px*step,place[1]+py*step]:minus([g.valX(px),g.valY(py)],vectorKind(o)?A:origin)
-        edit({set:[{id,x:round(u,step/10),y:round(v,step/10)}]})
+        edit({set:[{id,x:key&&!px?place[0]:round(u,step/10),y:key&&!py?place[1]:round(v,step/10)}]})
       }:undefined}/>)
   }
   const movable=freeItems.find(o=>o.part.id===selected)??freeItems.at(-1)
@@ -143,6 +153,7 @@ export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}
     <Board g={g} name={zh?'等比例直角坐标系':'Equal-scale Cartesian axes'} over={<>{marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
       {shapes}
     </Board>
+    {!hidden&&part.kind==='combine'&&part.op==='difference'&&part.a!==undefined&&<InkLine id={part.id} p={p}>{part.a} · {part.u} − {part.b} · {part.v}</InkLine>}
     {!hidden&&part.kind!=='matrix'&&!(compact===false&&pointKind(main)&&part.kind!=='foot')&&<InkLine id={part.id} p={p}>{part.kind==='foot'&&!compact?main.note.split(' · ').at(-1):main.note}</InkLine>}
     {edit&&movable&&<div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
       {freeItems.length>1?<select value={movable.part.id} onChange={e=>setSelected(e.currentTarget.value)}
@@ -156,7 +167,7 @@ export function Geometry({state,p,w}:{state:MathState;p:ChalkViewProps;w:number}
       const fields=o.part.kind==='matrix'?['a','b','c','d']:o.part.kind==='orbit'?['angle']:o.part.kind==='circle'?['r']:o.part.kind==='mid'?['t']:[]
       if(!fields.length)return
       return <div key={o.part.id} style={{display:'grid',gridTemplateColumns:'repeat(2,max-content)',gap:'6px 16px',marginTop:8}}>
-        {fields.filter(k=>typeof o.part[k]==='number').map(k=><NumberInput key={k} value={Number(o.part[k])}
+        {fields.filter(k=>typeof o.part[k]==='number').map(k=><NumberInput key={k} value={Number(o.part[k])} {...(k==='t'?{min:0,max:1}:{})}
           label={k==='angle'?'θ / °':k} onChange={v=>edit({set:[{id:o.part.id,[k]:v}]})}/>)}
       </div>
     })}

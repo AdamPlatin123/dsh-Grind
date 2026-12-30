@@ -9,7 +9,7 @@ const allKinds=new Set([...curveKinds,...geoKinds,...dataKinds,'sweep'])
 const formats:Record<string,string>={
   curve:'fn xMin xMax xLabel yLabel',shift:'of dx dy sx sy',vertex:'f',probe:'f x',tangent:'f x',secant:'f x h',integral:'f g from to unsigned slices',cross:'f g',
   point:'x y',peak:'from to t height',segment:'from to',line:'from to',polygon:'points',mid:'from to t',foot:'point from to',circle:'center r through',
-  orbit:'center r through angle',meet:'a b',center:'points mode',vector:'x y from to',combine:'u v a b op',angle:'at from to',
+  orbit:'center r through circle angle',meet:'a b',center:'points mode',vector:'x y from to',combine:'u v a b op',angle:'at from to',
   matrix:'a b c d on',series:'values unit',scatter:'x values unit xLabel yLabel',summary:'of show',sweep:'on field name from to steps'
 }
 const properties=new Map(Object.entries(formats).map(([k,f])=>[k,new Set(f.split(' '))]))
