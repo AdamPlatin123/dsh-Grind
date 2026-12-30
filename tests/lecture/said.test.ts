@@ -243,10 +243,11 @@ describe('三位以上的数换成话再念：「3000」有的声音念成「三
   it('英文课里念 to', () => { expect(aloudOf('The ratio is 3:1, or 9:3:3:1. Class starts at 8:30 am.', false)).toBe('The ratio is 3 to 1, or 9 to 3 to 3 to 1. Class starts at 8:30 am.') })
 
   it.each([
-    '2024 年', '在 1914-1918 年', '2000 年前后', '从 1980 到 2020', '2024-12-29', '端口 8080', '访问 localhost:3000', 'IEEE 754 和 ISO 9001', '返回 404 错误', '电话 13800138000', '1080p', '等于 0.3000', '二进制 1010 就是 10', '12 个，25 页',
+    '2024 年', '2000 年前后', '从 1980 到 2020', '2024-12-29', '端口 8080', '访问 localhost:3000', 'IEEE 754 和 ISO 9001', '返回 404 错误', '电话 13800138000', '1080p', '等于 0.3000', '二进制 1010 就是 10', '12 个，25 页',
   ])('年份、编号这些不动：%s', (said) => { expect(aloudOf(said, true)).toBe(said) })
   it('公式里的年份也不动；英文照原样；字幕上还是数字', () => {
     expect(aloudOf('在 $2024$ 年', true)).toBe('在 2024 年')
+    expect(aloudOf('在 1914-1918 年', true)).toBe('在 1914 年到 1918 年')
     expect(aloudOf('There are 3000 people.', false)).toBe('There are 3000 people.')
     expect(shownOf('一共有 3000 个人。')).toBe('一共有 3000 个人。')
   })
@@ -256,12 +257,12 @@ describe('算式里的记号都要念出来', () => {
   const heard = (say: string): string => linesOf(`所以 ${say}。`)[0]!.aloud.replace(/^所以\s?|。$/g, '')
   it.each([
     ['a+b', 'a 加 b'], ['a-b', 'a 减 b'], ['a*b', 'a 乘 b'], ['a/b', 'a 除以 b'], ['x+1', 'x 加 1'], ['−3', '负 3'], ['-x', '负 x'], ['a<b', 'a 小于 b'], ['F=ma', 'F 等于 m a'], ['y=kx+b', 'y 等于 k x 加 b'],
-    ['tan x', '正切 x'], ['cosθ', '余弦西塔'], ['sinx/x', '正弦 x 除以 x'], ['log₂8', 'log 以 2 为底 8'], ['α 和 β', '阿尔法和贝塔'], ['√2', '根号 2'], ['v=5 m/s', 'v 等于 5 米每秒'],
+    ['3-5 题', '3 到 5 题'], ['tan x', '正切 x'], ['cosθ', '余弦西塔'], ['sinx/x', '正弦 x 除以 x'], ['log₂8', 'log 以 2 为底 8'], ['α 和 β', '阿尔法和贝塔'], ['√2', '根号 2'], ['v=5 m/s', 'v 等于 5 米每秒'],
     ['x→0', 'x 趋近于 0'], ['n→∞', 'n 趋近于无穷大'], ['A→B', 'A 到 B'], ['lim(x→0) sinx/x = 1', '当 x 趋近于 0 时，正弦 x 除以 x 的极限等于 1'],
   ])('直接打出来的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
   it.each([
     [String.raw`$x \to 0$`, 'x 趋近于 0'], [String.raw`$\tan x$`, '正切 x'], [String.raw`$\cos^{-1} x$`, '反余弦 x'], [String.raw`$\frac12$`, '2 分之 1'], [String.raw`$-\frac16$`, '负 6 分之 1'], [String.raw`$\frac1{20}$`, '20 分之 1'], [String.raw`$θ+π$`, '西塔加派'],
   ])('公式里的：%s', (say, aloud) => { expect(heard(say)).toBe(aloud) })
-  it.each(['C++', 'p-n 结', 'F-16', 'x-ray', 'beta 版', '3-5 题', 'Na⁺'])('不是算式的不动：%s', (say) => { expect(heard(say)).toBe(say) })
+  it.each(['C++', 'p-n 结', 'F-16', 'x-ray', 'beta 版', 'Na⁺'])('不是算式的不动：%s', (say) => { expect(heard(say)).toBe(say) })
   it('字幕不变', () => { expect(linesOf('当 x→0 时，看 tan x。').map(({ text }) => text).join('')).toBe('当 $x$→0 时，看 tan x。') })
 })

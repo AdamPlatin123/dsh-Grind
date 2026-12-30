@@ -7,6 +7,7 @@
 import { joinTex } from './numbers.js'
 import { asTex } from './typed.js'
 import { unitsInTex } from './units.js'
+import { isWord } from './words.js'
 type Kind = 'num' | 'ratio' | 'var' | 'sign' | 'op' | 'rel' | 'comma' | 'group' | 'square' | 'big' | 'func' | 'text' | 'dots'
 interface Item { readonly kind: Kind; readonly say: string; readonly items?: readonly Item[] }
 
@@ -50,7 +51,16 @@ const DRAWN: Readonly<Record<string, string>> = { '\u0302': '\\hat', '\u0303': '
 export const CAPPED = /(?<![a-zA-Z])(?:[a-zA-Zα-ωΑ-Ω][\u0302-\u0305\u0307\u0308]|[ŷŶȳȲẑẐẋẊẍẌẏẎ])/g
 const OPENERS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '\\{': '\\}', '|': '|', '\\|': '\\|', '\\lvert': '\\rvert', '\\lVert': '\\rVert', '\\langle': '\\rangle', '\\lfloor': '\\rfloor', '\\lceil': '\\rceil' }
 
-const TOKEN = /\\(?:text|textbf|textrm|mathrm|operatorname)\*?\s*\{[^{}]*\}|\\[a-zA-Z]+|\\[^a-zA-Z]|\d+(?:\.\d+)?|\S/gu
+const TOKEN = /\\(?:text|textbf|textrm|mathrm|operatorname)\*?\s*\{[^{}]*\}|\\[a-zA-Z]+|\\[^a-zA-Z]|\d+(?:\.\d+)?|[a-zA-Z]{2,}|\S/gu
+/** `sinx`、`logn`：函数后面紧跟着一个字母。 */
+const GLUED = /^(arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|log|ln|lg)([a-z])$/
+/** 连着的字母是一个词就整个念，是几个量就拆开。`log`、`sin` 少写了反斜杠的，也当函数念。 */
+const lettersOf = (run: string): readonly string[] => {
+  if (`\\${run}` in FUNCTIONS || run === 'lim') return [`\\${run}`]
+  const [, name, letter] = /^(?:cost|sing|tang|tank|logs|logo)$/.test(run) ? [] : GLUED.exec(run) ?? []
+  return name && letter ? [`\\${name}`, letter] : isWord(run) ? [run] : [...run]
+}
+const tokensOf = (tex: string): string[] => (tex.replace(/_\{(in|on)\}/g, '_{\\text{$1}}').match(TOKEN) ?? []).flatMap((token) => (/^[a-zA-Z]{2,}$/.test(token) ? lettersOf(token) : [token]))
 const isSkipped = (token: string): boolean => /^(\\[,;:! ]|~|\\(quad|qquad|left|right|[bB]igg?[lrm]?|displaystyle|textstyle|limits|nolimits|hline|middle)|\{|\}|&|\\\\)$/.test(token)
 
 class Reader {
@@ -113,6 +123,7 @@ class Reader {
       const [zh, en] = RELATIONS[this.tokens[this.#at++]!]!
       return { kind: 'rel', say: this.zh ? `不${zh}` : en === 'equals' ? 'is not equal to' : en.startsWith('is ') ? en.replace('is ', 'is not ') : `not ${en}` }
     }
+    if (token === '\\sim') return { kind: 'rel', say: this.say(this.similar()) }
     if (token in RELATIONS) return { kind: 'rel', say: this.say(RELATIONS[token]!) }
     if (token in OPERATORS) return { kind: 'op', say: this.say(OPERATORS[token]!) }
     if (token in NAMES) return { kind: 'var', say: this.say(NAMES[token]!) }
@@ -131,6 +142,15 @@ class Reader {
     if (isSkipped(token) || token.startsWith('\\') || token === '$') return undefined
     if (token === '!') return { kind: 'text', say: this.zh ? '的阶乘' : 'factorial' }
     return { kind: /[a-zA-Z]/.test(token) ? 'var' : 'text', say: token }
+  }
+
+  /** `\\sim` 有好几个意思，看两头是什么：`1 \\sim 3` 是范围，`X \\sim N(0, 1)` 是服从。 */
+  similar(): Pair {
+    const [before, after = '', next] = [this.tokens[this.#at - 2], this.tokens[this.#at], this.tokens[this.#at + 1]]
+    if (/^\d/.test(before ?? '') && /^\d/.test(after)) return ['到', 'to']
+    if (after === '\\triangle') return ['相似于', 'is similar to']
+    if (/^\\(?:mathrm|mathcal|text|operatorname|chi)/.test(after) || (/^(?:[A-Z]|t|[A-Z][a-z]+)$/.test(after) && next === '(')) return ['服从', 'follows']
+    return RELATIONS['\\sim']!
   }
 
   wrap(items: readonly Item[]): { say: string; items: readonly Item[] } { return { say: this.compose(items), items } }
@@ -321,6 +341,6 @@ export function readTex(tex: string, zh: boolean): string {
     // `f: A \to B` 的冒号不是比，停一下
     .replace(/^(\s*[a-zA-Z]\w*\s*):(?=\s*(?:[A-Z]|\\math).*(?:\\(?:to|rightarrow|longrightarrow|hookrightarrow)(?![a-zA-Z])|→))/, '$1,')
   const written = colons.replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
-  const reader = new Reader(written.match(TOKEN) ?? [], zh ? 0 : 1)
+  const reader = new Reader(tokensOf(written), zh ? 0 : 1)
   return reader.compose(reader.list(() => false)).replace(/[，,；;]$/, '')
 }

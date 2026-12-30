@@ -8,6 +8,7 @@ import { CAPPED, readTex } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
 import { dollared, wholeRuns } from './loose.js'
 import { mathWords, plainWords, ratioWords } from './numbers.js'
+import { rangeWords } from './ranges.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
 import { inChinese, typedMath } from './typed.js'
@@ -77,7 +78,7 @@ function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string
   const written = zh ? unitsInText(typed) : typed
   const spoken = written.replace(MATH, (all, tex: string, at: number) => { const read = formula(readTex(tex, zh)); return ` ${zh ? mathWords(read, written.slice(at + all.length), binary) : read} ` }).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
-  const plain = spoken.replace(FACES, '')
+  const plain = rangeWords(spoken.replace(FACES, ''), zh)
   return quiet(zh ? plainWords(slashless(plain), binary) : ratioWords(plain, zh), zh, CODE.test(say))
 }
 
