@@ -16,6 +16,8 @@ export interface TalkInput {
   readonly wonder?: readonly string[] | undefined
   readonly last?: boolean | undefined
   readonly card?: LessonCard | undefined
+  /** 首次独立提问被标成了插话，原图与全部内容照常核验，只允许延后交备课卡。 */
+  readonly deferCard?: boolean
   readonly notes?: LessonSheet | undefined
   /** 讲法（`TeachWay`，或者学习者自己写的话）。没说就当简单上手。 */
   readonly way?: string | undefined
@@ -65,13 +67,21 @@ const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从�
 
 /** 第一段里，从第几步起可以说出新词的名字。 */
 const NAME_FROM = 5
+// The name of a concrete object can follow a drawing which has already
+// located and described it, even when that happened before step five.
+function located(steps: readonly Step[],name:string,at:number):boolean {
+  const term=name.match(/^([\u3400-\u9fff]{2,6})(电阻|电容|电感|支路|导线|节点|端点|滑轮|弹簧|支座|导轨|线圈)$/)
+  if(!term||at<2)return false
+  const link=new RegExp(term[1]+'[^，。？！；]{0,6}(?:连|串|接|放|挂|装|焊|并|固定)[^，。？！；]{0,18}'+term[2])
+  return steps.slice(0,at-1).some(s=>s.do&&['physics','chalk','circuit','schematic','diagram','scene'].includes(s.do.type)&&link.test(s.say))
+}
 type Part = Pick<Segment, 'steps'>
 const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
 /** 这一段结尾请他用自己的话讲。 */
 const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
+export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -87,9 +97,10 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   // 直接上手、按书上的来，名字可以一开口就说
   const walks = way !== 'direct' && way !== 'book'
   // 背单词的课，词本身就是要学的；讲历史的课，人名国名一开口就得说。这两种不用先用过再说名字
-  const later = walks && card?.kind !== 'keep' && card?.kind !== 'past'
+  const pronunciation = /读音|怎么念|读.{1,15}还是|(?:单词|字母|名字|这个词|英语|术语).{0,8}发音|怎么发音|\bpronounce|pronunciation/i.test(topic)
+  const later = !pronunciation && walks && card?.kind !== 'keep' && card?.kind !== 'past'
 
-  if (first && !card) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
+  if (first && !card && !deferCard) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
   // 说中文的术语都带着英文，少一个也不行；本来就说英文的（token）不用配翻译。一次说完，免得一个一个退
   const named = (list: readonly { word: string; en?: string | undefined }[] | undefined, where: string): void => {
     const lost = zh ? (list ?? []).filter(({ word, en }) => !en && /[\u3400-\u9fff]/.test(word)).map(({ word }) => `"${word}"`) : []
@@ -117,7 +128,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
         const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
         if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
         const at = shown.findIndex((text) => mentions(text, word)) + 1
-        if (at > 0 && at < NAME_FROM) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
+        if (at > 0 && at < NAME_FROM && !located(steps,word,at)) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
       }
     }
     const most = walks ? 3 : 5
@@ -138,7 +149,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   // 定义摆在头一个，后面的例子还没来，没学过的人只能硬背。背单词和讲历史的课，词和人名本来就先说
   if (first && card?.kind !== 'keep' && card?.kind !== 'past') {
     const at = steps.findIndex(({ do: action }) => action !== undefined)
-    if (steps[at]?.do?.type === 'term') tell(at + 1, 'a definition is the first thing on the board, before anything it could be the definition of. Do one short real case first, then name it')
+    if (!pronunciation && steps[at]?.do?.type === 'term') tell(at + 1, 'a definition is the first thing on the board, before anything it could be the definition of. Do one short real case first, then name it')
   }
   // 数表被原地改掉，算式又没写出来，回头就看不出是怎么变的
   const tables = new Map([...lessons.flatMap(({ steps: own }) => own), ...steps].flatMap(({ do: action }) => (action?.type === 'table' ? [[action.id, action] as const] : [])))

@@ -21,6 +21,7 @@ import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
+import { cardWords, namedCard, openingAnswer } from './opening.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
@@ -68,7 +69,7 @@ function tidy(sent: unknown): unknown {
   const [card, notes] = [unwrap(written), unwrap(sheet)]
   return {
     ...raw,
-    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: unwrap(card.words) } : card }),
+    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: cardWords(unwrap(card.words)) } : card }),
     ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
     ...(notes == null ? { notes: undefined } : { notes: typeof notes === 'object' ? Object.fromEntries(Object.entries(notes).map(([key, value]) => [key, unwrap(value)])) : notes }),
     steps: steps.map((step) => {
@@ -166,13 +167,15 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
       const tries = failures.get(sessionId) ?? 0
       try {
         const damaged = new Map<number,boolean>()
-        const args = readArgs(raw, tries, damaged)
+        const args = namedCard(readArgs(raw, tries, damaged))
         let { replyTo } = args
         if (replyTo !== undefined && args.kind !== 'answer') throw new Error('rejected: replyTo is only for an answer to a pending request')
         if (args.kind === 'answer' && args.steps.length > MAX_STEPS.answer) throw new Error(`rejected: an answer has at most ${MAX_STEPS.answer} steps; you sent ${args.steps.length}`)
         const inCourse = course?.has(sessionId) === true
         const board = inCourse ? course.keyOf(sessionId, args.lesson, args.kind) : sessionId
         const before = store.need(board)
+        const direct = !inCourse && openingAnswer(before,args)
+        if (direct) args.kind = 'lesson'
         // 查图、页码或术语期间可能有另一问进来。先锁定答谁，写入时再核一次。
         const unbound = args.kind === 'answer' && replyTo === undefined
         if (unbound) {
@@ -205,7 +208,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const input = { ...source, steps:visual.steps }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
-        const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
+        const talk = nagged.has(sessionId) ? [] : checkTalk({ deferCard:direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = !visual.required && tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',
@@ -266,7 +269,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           throw new Error('rejected: pending requests changed while preparing this answer. Nothing was shown. Check the current board and specify replyTo for the request you are answering.')
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
-        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, redraw, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, emptyOnly:direct, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, redraw, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         // 举手问的答完了：下一步起换回这门课原来的推理等级
         efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
@@ -276,6 +279,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
           ok: true, part: segment.id, kind: segment.kind, title: segment.title, steps: steps.length,
+          ...(direct ? { opening: 'This was the question that opened the lesson. Saved it as lesson, not a reply. Keep its drawing and ids. Include your card in the next lesson part if missing.' } : {}),
           ...(readings.length ? { readings } : {}),
           ...(visual.updates.length && complete ? { drawings: visual.updates } : {}),
           ...(segment.correction ? { correction: true } : {}),

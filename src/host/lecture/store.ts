@@ -7,6 +7,7 @@ import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { splitKey } from '../../model/course/types.js'
+import { untouchedBoard } from './opening.js'
 import { revise } from '../../model/lecture/chalk/state.js'
 import { elementsOf } from '../../model/lecture/elements.js'
 import { atEnd, progressOf, playedParts } from '../../model/lecture/guide.js'
@@ -175,10 +176,10 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; emptyOnly?: boolean; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
-      if (input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) {
+      if ((input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) || (input.emptyOnly && !untouchedBoard(before))) {
         throw new LectureError('conflict', 'rejected: the lecture changed before the segment was saved. Check the active lecture and pending requests.')
       }
       const table = this.domain.table('segments')

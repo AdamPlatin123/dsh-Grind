@@ -136,8 +136,9 @@ export function nextHint(view: LectureView): string {
   if (owed && (owed.repairFor ?? view.lecture.mends) && markOf(owed)) return `The learner chose a wrong option in ${owed.id}, on a point they had got wrong before. Your prepared reply was not said; they see which option is right and are waiting for you. Send one kind "answer" with 2 to 5 steps now that deals with this point on purpose (section 3 of the course protocol says how).${pendingLine(view)} Then follow "next".`
   if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it.${pendingLine(view)} Then follow "next".`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
-  if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
-  if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
+  if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Set kind to "lesson" even when the topic is a question. There is no interrupted lesson and no replyTo. Work out its "card" first, then write the part from it.'
+  if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.' +
+    (view.segments.some(s=>s.kind==='lesson'&&!s.dropped)&&!view.segments.some(s=>s.card&&!s.dropped)?' Plan from the existing example and include the missing lesson card in this call.':'')
   return 'Stop now. You will be asked for the next part when the learner gets close.'
 }
 

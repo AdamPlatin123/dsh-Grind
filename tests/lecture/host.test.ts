@@ -68,6 +68,26 @@ async function host(dir?: string, pictures?: Pictures) {
 const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
 
 describe('宿主端', () => {
+  it('仅全新的独立提问能接住导师误标为插话的段落，备课卡要后补',async()=>{
+    const {call,teach,store}=await host()
+    await call('/start',{...start,topic:'两站之间的单向连接是什么意思？'})
+    const first={kind:'answer',title:'单向的路线',steps:[
+      {say:'甲站有一趟车直达乙站。',do:{type:'diagram',id:'line',nodes:[
+        {id:'a',label:'甲站',row:0,col:0},{id:'b',label:'乙站',row:0,col:1}],edges:[{from:'a',to:'b'}]}},
+      {say:'想从乙站回去，还得看有没有回程车。'},
+    ]}
+    await expect(teach({...first,replyTo:['q8']})).rejects.toThrow()
+    await expect(teach({...first,steps:[{say:'你刚才选的是第一项。'},...first.steps]})).rejects.toThrow()
+    const result=await teach(first)
+    expect(result).toMatchObject({ok:true,opening:expect.stringContaining('lesson') as string})
+    const view=store.need('sess-1')
+    expect(view.segments.map(s=>s.kind)).toEqual(['lesson'])
+    expect(view.segments[0]?.steps[0]?.do).toMatchObject({id:'line'})
+    expect(view.segments[0]?.card).toBeUndefined()
+    await expect(teach(first)).rejects.toThrow()
+    expect(store.need('sess-1').segments).toHaveLength(1)
+  })
+
   it('有实验能演却只画了框：手上没别的课听就先照讲、下一段再补，还有得听才退回一次', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })
