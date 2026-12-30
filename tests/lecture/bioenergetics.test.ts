@@ -11,6 +11,7 @@ import { models } from '../../src/model/lecture/labs/bioenergetics.js'
 import { coupling, glycolysisAt, signed } from '../../src/model/lecture/labs/bioenergetics-transfer.js'
 import { cycleAt } from '../../src/model/lecture/labs/bioenergetics-cycle.js'
 import { chainAt, COMPLETE, WATER } from '../../src/model/lecture/labs/bioenergetics-chain.js'
+import { rotorAt } from '../../src/model/lecture/labs/bioenergetics-rotor.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import type { PhysicsAction } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
@@ -175,5 +176,44 @@ describe('一对电子的线粒体内膜收支',()=>{
   })
   it.each([-.1,.2,6.1,7])('不接受回流 %s 个质子',back=>{
     expect(checkModel(action('respchain',{donor:1,back}))).not.toEqual([])
+  })
+})
+
+describe('同一根轴上的 c 环和三个催化位点',()=>{
+  it.each([0,1])('型号 %i，锁定 β₁ 观察开放、松弛、紧密、重新开放',ring=>{
+    const p={ring,turns:3}
+    const n=ring?10:8
+    for(let i=0;i<=9;i++){
+      const a=rotorAt(p,2*i)
+      expect([a.site(0),a.site(1),a.site(2)].sort()).toEqual(['L','O','T'])
+      expect(a.site(0)).toBe(['O','L','T'][i%3])
+      expect(a.site(a.open)).toBe('O')
+      expect(a).toMatchObject({n,atp:i,angle:120*i,whole:Math.floor(i/3),protons:n*Math.floor(i/3)})
+      if(i>0){
+        const prev=rotorAt(p,2*i-1e-6)
+        expect(prev.atp).toBe(i-1)
+        expect(prev.site(a.open)).toBe('T')
+        expect(prev.protons).toBe(n*Math.floor((i-1)/3))
+      }
+    }
+  })
+  it.each([1,2,3])('%i 整圈，换大环只改变 H⁺ 数，两种情况下 ATP 的计数都落在唯一终点',turns=>{
+    const m=models.atprotor!
+    for(const ring of [0,1]){
+      const p={turns,ring}
+      const end=m.spec.duration(p)
+      const list=m.moments(p,end)
+      expect(new Set(list.map(m=>m.t)).size).toBe(list.length)
+      expect(list.at(-1)).toMatchObject({key:'finish',t:end})
+      expect(m.study.forecast!.read(p,end)).toBe(turns*3)
+      expect(rotorAt(p,end)).toMatchObject({atp:3*turns,protons:(ring?10:8)*turns,angle:360*turns})
+    }
+  })
+  it('同一个 c₈ 环，前课回流四个的转角与半圈对得上，不推算半圈的 ATP 产量',()=>{
+    const a=chainAt({donor:0,back:4},COMPLETE)
+    expect(a.angle).toBe(rotorAt({ring:0,turns:1},3).angle)
+  })
+  it.each([[0,0],[1.5,2],[0,1.1],[1,4]])('拒绝范围外或非整数的环型号及圈数 %s, %s',(ring,turns)=>{
+    expect(checkModel(action('atprotor',{ring,turns}))).not.toEqual([])
   })
 })

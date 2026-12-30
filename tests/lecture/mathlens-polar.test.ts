@@ -39,11 +39,31 @@ describe('补图 · 独立识别内外半径、径向宽度与角宽',()=>{
   it('给定题和中英讲稿复用同一组真实条件',()=>{
     for(const zh of [true,false]){
       expect(read(polarcell.given!({radius:1,width:1,angle:30},zh))).toEqual(ready(1,1,30))
-      expect(read(examples.polarcell!.setup![zh?0:1])).toEqual(ready(1,1,30))
+      const given=examples.polarcell!.setup![zh?0:1]
+      expect(polarcell.cue.test(given)).toBe(true)
+      expect(read(given)).toEqual(ready(1,1,30))
     }
+    expect(read('内半径 0，外半径 2 厘米，角宽 60°')).toEqual(ready(0,2,60))
+    expect(read('极坐标 r=1 Δr=0.2 Δθ=30°')).toEqual(ready(1,.2,30))
     expect(read('极坐标 r = 1.125，Δr=0.125，Δθ=π/6')).toEqual(ready(1.125,.125,30))
     expect(read('环扇形内半径 0.30 cm，外半径 0.35 cm，角宽 30°')).toEqual(ready(.3,.05,30))
     expect(read(String.raw`polar area element, r=1, \Delta r=1, \Delta\theta=\frac{\pi}{6}`)).toEqual(ready(1,1,30))
+  })
+  it('不把复合式首项、系数、错误单位或没有角宽的角位置代入',()=>{
+    for(const text of [
+      '极坐标 r=1π，Δr=1，Δθ=30°',
+      '极坐标 2r=2，Δr=1，Δθ=30°',
+      '极坐标 r=1，r+Δr=2，Δθ=30°',
+      '极坐标 r=1，Δr=1，2Δθ=60°',
+      '极坐标 r=1，Δr=1，Δθ=π/6°',
+      '极坐标 r=1，Δr=1，Δθ=30°+θ',
+      '环扇形内半径 1 千米，外半径 2 厘米，角宽 30°',
+      '极坐标 r=1，Δr=1，Δθ=30°，角宽变为 45°',
+      'polar cell, inner radius 1, radial width 1, starting angle 30°',
+    ])expect(read(text).status,text).not.toBe('ready')
+    const radians=read('内半径 1，径向宽度 0.1，角宽 0.5 弧度')
+    expect(radians.status).toBe('ready')
+    expect(radians.params.at(-1)?.value).toBeCloseTo(90/Math.PI,12)
   })
   it('不从答案、默认值、冲突或模糊量补题',()=>{
     expect(read('环扇形内半径 1，角宽 30°。算得宽度 1')).toMatchObject({status:'partial'})

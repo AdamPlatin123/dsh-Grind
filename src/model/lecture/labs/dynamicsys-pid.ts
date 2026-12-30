@@ -1,6 +1,11 @@
 import {clamp,ctl,fmt,lab,pick,stop,tex,type Params} from './lab-kit.js'
+import {decimalProduct} from './dynamicsys-decimal.js'
 
 export const h=.1,drop=2,finish=6
+export function sampleClock(time:number){
+  const shown=fmt(time,3),n=Number(shown)
+  return n>time&&Number.isInteger(n*10)?`t < ${shown} s`:`t = ${shown} s`
+}
 
 // 先读测量，再用旧的积分状态发令，最后更新积分供下一拍使用。
 // 从采样点到任意拍内时刻都用一阶对象的解析解。D 支路只看测量值。
@@ -12,12 +17,14 @@ export function pidLoop(p:Params){
   const L=p.limit!
   const rows=Array.from({length:61},(_,k)=>{
     const time=k/10,r=time<drop?p.target!:0,e=r-sample
-    const P=p.kp!*e,I=integral,D=-p.kd!*(sample-previous)/h
+    // 首拍只由输入常数决定，精确计算开机比例和第一次积分增量。
+    // 此后用对象解析响应的浮点值回授，不向限位作容差吸附。
+    const P=k===0?decimalProduct(p.kp!,e):p.kp!*e,I=integral,D=-p.kd!*(sample-previous)/h
     const v=P+I+D,u=clamp(v,-L,L)
     // 刚好贴住限位也不再向外积累，反向误差总能消退原来的积分。
     const held=p.guard===1&&p.ki!>0&&((v>=L&&e>0)||(v<=-L&&e<0))
     const row={k,time,sample,r,e,P,I,D,v,u,held,clipped:v!==u}
-    if(!held)integral+=p.ki!*h*e
+    if(!held)integral+=k===0?decimalProduct(p.ki!,h,e):p.ki!*h*e
     previous=sample
     sample=advance(sample,u,h)
     return row
@@ -42,6 +49,7 @@ function consequences(p:Params,t:number,zh:boolean){
     'At the limit the error pushes farther out. Hold the integral for this sample without erasing it.'
   if(s.e<0&&s.u>0&&s.I>0&&s.P+s.D<=0)return zh?'误差已经为负。过去攒下的积分比 P 和 D 的反向作用还大，执行器仍在正向推。':
     'Error is negative, but stored integral outweighs the opposing P and D terms. The actuator still pushes forward.'
+  if(s.e===0&&p.ki!>0)return zh?'本拍采样误差为零，积分保留原值。':'Sample error is zero. The integral keeps its previous value.'
   if(s.clipped&&p.ki!>0)return s.e*s.u>0?
     (zh?'请求量超出执行器的能力。误差同向，积分还会往限位外积累。':'Demand exceeds the actuator limit. The error keeps building up the integral in the same direction.'):
     (zh?'虽然还在限位上，误差反向时仍允许积分往回走。':'Even at a limit, error in the opposite direction is allowed to unwind the integral.')
@@ -74,7 +82,7 @@ export const pidclamp=lab({
     return [s.u,s.v,s.y,s.e,s.P,s.I,s.D,s.sample,action]
   },
   inline:['u','request','y','error','pterm','iterm','dterm','sample'],
-  frame:(_p,t)=>`${fmt(t,3)} s`,
+  frame:(_p,t)=>sampleClock(t),
   marks:()=>[stop('start','启动','Start',0),stop('build','累积一秒','One second',1),stop('before','切换前一拍','Last sample before drop',1.9),
     stop('drop','目标归零','Target falls',drop),stop('later','再过六拍','Six samples later',2.6),stop('end','六秒末','Six seconds',finish)],
   forecast:{at:'drop',direct:true,unit:'V',label:'2 s 时的实际输入 u',en:'Applied u at 2 s',digits:5,

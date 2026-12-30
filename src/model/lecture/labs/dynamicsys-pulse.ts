@@ -1,21 +1,9 @@
 import {ctl,fmt,lab,stop,tex,type Params} from './lab-kit.js'
+import {decimalGrid} from './dynamicsys-decimal.js'
 
-// 按输入数往返无损的十进制表示作同尺整数运算。先算左右交点及有符号面积，
-// 再转换为绘图坐标，避免 0.7 + 0.6 这样的交界处留下假面积。
-function grid(...values:number[]){
-  const parts=values.map(value=>{
-    const [m,e]=String(value).split('e'),[i,f='']=m!.split('.')
-    return {n:BigInt(i+f),power:Number(e??0)-f.length}
-  })
-  const base=Math.min(0,...parts.map(a=>a.power))
-  const unit=10n**BigInt(-base)
-  const get=(i:number)=>parts[i]!.n*10n**BigInt(parts[i]!.power-base)
-  const real=(n:bigint,dim=1)=>Number(`${n}e${base*dim}`)
-  return {get,unit,real}
-}
-
+// 先算左右交点及有符号面积，再转为坐标，避免 0.7 + 0.6 这样的交界处留下假面积。
 export function pulseAt(p:Params,time:number){
-  const t=Math.max(0,time),{get,unit,real}=grid(p.width!,p.span!,p.beta!,t)
+  const t=Math.max(0,time),{get,unit,real}=decimalGrid(p.width!,p.span!,p.beta!,t)
   const a=get(0),d=get(1),b=get(2),now=get(3)
   const edge=(x:bigint)=>x<0n?0n:x>a?a:x
   const interval=(l:bigint,r:bigint,gain:bigint)=>{
@@ -30,7 +18,7 @@ export type Pulse=ReturnType<typeof pulseAt>
 
 // 矩形交长只在边相遇时改变斜率。按这些拐点画折线，连续变化时无需网格采样。
 export function corners(p:Params){
-  const {real,get}=grid(p.width!,p.span!)
+  const {real,get}=decimalGrid(p.width!,p.span!)
   const a=get(0),d=get(1)
   return {start:0,join:real(d),right:real(a),back:real(d*2n),leave:real(a+d),clear:real(a+2n*d)}
 }

@@ -83,13 +83,13 @@ export function Polar(scene:SceneProps){
   const labels=zh?['内弧 × 宽','多出的面积','已扫面积']:['Inner arc × u','Extra area','Area swept']
   return <g data-mathlens="polarcell">
     <Screen id={uid+'-base'}/><Hatch id={uid+'-extra'} c={ochre} step={7} tilt={40}/>
-    <Txt x={w*.247} y={24} w={w*.48} size={19} c={print} bold text={`r = ${val(a.r)}   Δr = ${val(a.h)}`} id="radii"/>
+    <Txt x={w*.247} y={24} w={w*.48} size={19} c={print} bold text={`r = ${val(a.r)},  Δr = ${val(a.h)}`} id="radii"/>
     <Txt x={w*.753} y={24} w={w*.47} size={18} c={teal} bold text={`Δθ = ${val(a.deg)}° ${radians.startsWith('≈')?'':'= '}${radians}`} id="angle"/>
     <Fan cx={cx} bottom={bottom} scale={scale} a={a} uid={uid} zh={zh} waiting={waiting}/>
     <Txt x={cx} y={bottom+27} w={w*.47} c={plum} size={17} bold
       text={waiting?(zh?'从内沿扫到外沿':'Sweep outwards'):(zh?'已扫宽度 ':'Swept ')+'u = '+val(a.u)} id="width"/>
-    <Txt x={(left+right)/2} y={52} w={w*.46} c={plum} size={17} bold
-      text={waiting?(zh?'弧长':'Arc length'):(zh?'弧长 ':'Arc ')+'ρΔθ '+(a.arc?'≈ ':'= ')+val(a.arc)} id="arc"/>
+    <Txt x={(left+right)/2} y={52} w={w*.483} c={plum} size={17} bold
+      text={waiting?(zh?'弧长':'Arc length'):(zh?'弧长 ':'Arc ')+'(r+u)Δθ'+(a.arc?'≈':'=')+val(a.arc)} id="arc"/>
     {seq(5).map(i=><Guide key={i} x={left} u={right} y={bottom-(bottom-70)*i/4} v={bottom-(bottom-70)*i/4}
       color={mixInk(print,21)} width={1}/>)}
     <path d={`M${left} 64V${bottom}H${right+8}`} fill="none" stroke={print} strokeWidth={1.8}/>

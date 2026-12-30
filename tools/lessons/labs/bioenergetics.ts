@@ -58,4 +58,18 @@ export const examples: Record<string,Example> = {
       ['同样回流四个，现在还剩两个。把回流改成零试试，右边的转子还会动吗？','Return four again. Just two remain outside. Try setting the return count to zero. Will the rotor still turn?', 'return','outside'],
     ],
   },
+  atprotor: {
+    p:{ring:0,turns:2},
+    setup:['放大刚才的 ATP 合酶。左边是有八个 c 亚基的转子，右边是同一根轴带动的催化位点。让它沿合成方向转两整圈。','Zoom in on ATP synthase. The ring on the left has eight c subunits. The same shaft drives the sites on the right. Turn twice in the synthesis direction.'],
+    ask:['c₈ 环转两整圈，合酶向基质释放多少个 ATP？','How many ATP are released into the matrix in two full turns of a c₈ ring?'],
+    lecture:[
+      ['两圈释放六个 ATP。左边十六个加号记的是回流的质子。为什么两边数目不同？','Two turns release six ATP. The sixteen plus signs on the left count returning protons. Why do the numbers differ?', 'finish','atp'],
+      ['回到起点，只盯右图最上方的 β₁。它处在开放态 O。另两个位点已经带着各自的分子。','Rewind and watch only β₁ at the top right. It starts open, O. The other two sites already hold their molecules.', 'start','pocket'],
+      ['轴转过一百二十度，β₁ 在松弛态 L 结合 ADP 和无机磷酸。看右下方，另一个位点打开，放出第一个 ATP。','After 120 degrees, β₁ loosely binds ADP and phosphate in state L. At lower right another site opens and releases the first ATP.', 'loose','pocket'],
+      ['再转一段，β₁ 进入紧密态 T。这里的 ATP 还被握住，暂时不能算进下面的释放量。','Another step puts β₁ in the tight state T. Its ATP is still bound. Leave it out of the released count below.', 'tight','pocket'],
+      ['转满一圈，β₁ 再次打开，交出 ATP。三个催化位点各交出一个。左边每个 c 亚基每圈带过一个质子，一共八个。','After one turn β₁ opens again and lets go of ATP. Each catalytic site has released one. Each c subunit carries one proton per turn, eight in all.', 'one','through'],
+      ['转完第二圈，质子是两组八个，ATP 是两组三个。换成十个 c 亚基，会改变哪一边？','Complete a second turn. There are two rows of eight protons and two rows of three ATP. Which side changes if the ring has ten c subunits?', 'finish','atp'],
+      ['换成十位点环，仍转两圈。回流二十个质子，仍释放六个 ATP。这里仅算合酶，没算把 ATP 运出线粒体的代价。','Use a ten-site ring for the same two turns. Twenty protons return, yet six ATP are released. These totals cover synthase alone and exclude ATP export.', 'finish','through',{ring:1}],
+    ],
+  },
 }

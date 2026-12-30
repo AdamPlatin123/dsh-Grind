@@ -31,6 +31,7 @@ export const atpcoupling = lab({
     { ...ctl('hydrolysis', 'ATP 水解 ΔG', 'Hydrolysis ΔG', -80, 0, -30.5, .1, units), crossing: p => -p.cost! },
     pick('linked', '反应关系', 'Reactions', [['各自进行', 'Separate'], ['一比一偶联', 'Coupled 1∶1']], 1),
   ],
+  inline:['cost','hydrolysis','net','direction'],
   primary: 'cost', compare: ['linked', 1, 0], duration: 6, pairHeight: 304,
   fields: [['net', '所考察反应 ΔG', 'Resulting ΔG', units, 5], ['cost', '磷酸化本身', 'Phosphorylation alone', units, 5],
     ['hydrolysis', 'ATP 水解', 'ATP hydrolysis', units, 5], ['direction', '有利方向', 'Favored direction']],
@@ -94,6 +95,7 @@ export const glycolysis = lab({
   title: ['糖酵解的碳与 ATP 收支','Glycolysis · carbons and ATP'],
   why: ['糖酵解后半段生成的 ATP，为什么不能全部算成净收益？', 'Why does glycolysis make more ATP than it nets?'],
   controls: [ctl('glucose','葡萄糖分子数','Glucose molecules',1,3,1,1,'',true)],
+  inline:['spent','made','net','nadh'],
   compare: ['glucose',1,2], duration: 6, speed: .8, pairHeight: 298,
   fields: [['net','净得 ATP','Net ATP','',0],['spent','投入 ATP','ATP spent','',0],['made','生成 ATP','ATP made','',0],
     ['nadh','生成 NADH','NADH made','',0],['pyruvate','丙酮酸','Pyruvate','',0],['carbons','糖和产物中的碳','Carbon count','',0]],
@@ -112,6 +114,6 @@ export const glycolysis = lab({
   trace: [trend('spent','投入 ATP','ATP spent','','warm',(p,t)=>glycolysisAt(p,t).used,true),
     trend('made','生成 ATP','ATP made','','green',(p,t)=>glycolysisAt(p,t).made,true),
     trend('net','净得 ATP','Net ATP','','blue',(p,t)=>glycolysisAt(p,t).net,true)],
-  forecast: { at:'finish', label:'糖酵解净得 ATP', en:'Net ATP from glycolysis', unit:'ATP', digits:0,
+  forecast: { at:'finish', label:'净得数量', en:'Net gain', unit:'ATP', digits:0,
     scale: p => ({min:-2*p.glucose!,max:6*p.glucose!,step:1,start:0}), read: (p,t) => glycolysisAt(p,t).net, explain: balance },
 })

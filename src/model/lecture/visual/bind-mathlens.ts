@@ -17,6 +17,10 @@ function polarProblem(text:string):Binding{
     .replace(/\\pi(?![a-zA-Z])/g,'π')
     .replace(/(?<![\d.])(?:(\d+(?:\.\d+)?)\s*)?π\s*\/\s*(\d+(?:\.\d+)?)(?:\s*(?:弧度|rad(?:ians?)?\b))?/gi,
       (_,n?:string,d?:string)=>Number(d)>0?`${180*Number(n??1)/Number(d)}°`:'NaN°')
+    .replace(/(?<=\d)\s*弧度/g,' rad')
+    .replace(/(角宽|内半径|外半径|径向宽度|Δ\s*[rθ]|r)\s*变(?:为|成)/g,'$1改为')
+    // 接受 r=1 Δr=0.2 Δθ=30°，仍保留 2r=… 的系数。
+    .replace(/((?:Δ\s*[rθ]|r)\s*=\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*(?:mm|cm|m|°))?)\s+(?=(?:Δ\s*[rθ]|r)\s*=)/g,'$1, ')
   const c=new Conditions(input)
   if(!/极坐标|环扇形|扇环|内半径|径向宽度|Δ\s*[rθ]|polar|annular sector|inner radius|radial width/i.test(c.text))return none()
   c.reject(/球坐标|椭圆|螺线|双纽线|负半径|圆锥|NaN°|spherical|elliptic|spiral|ellipses?|negative radius/i,
@@ -28,8 +32,14 @@ function polarProblem(text:string):Binding{
     const key=/(?:径向(?:宽度?|厚度|步长)|环厚|半径增量|radial (?:width|thickness|increment)|Δ\s*r|delta r)$/i.test(label)?'width':
       /(?:外半径|outer radius)(?: *R)?$/i.test(label)?'outer':
       /(?:内半径|起始半径|inner radius)(?: *r)?$/i.test(label)||/(?:^|[^A-Za-zΔ])r$/.test(label)?'radius':
-      /(?:角宽|圆心角|张角|角度增量|angular (?:width|increment|span)|central angle|sector angle|angle|Δ\s*θ|delta theta)$/i.test(label)?'angle':undefined
+      /(?:角宽|圆心角|张角|角度增量|angular (?:width|increment|span)|central angle|sector angle|(?:^|\band )angle|Δ\s*θ|delta theta)$/i.test(label)?'angle':undefined
     if(!key)continue
+    // 拦住 2r、r+Δr、2Δθ 与 1π 等复合量。只接收独立给出的数值。
+    if(/(?:[\d+*/=÷×·^-]|[rθπ])\s*(?:Δ\s*[rθ]|r)$/.test(label)
+      ||/^(?:[πθΔ√°²³]|[+\-]\s*[πθΔ√]|弧度|千米|公里|分米|微米|纳米|英寸|英尺|像素)/.test(q.right)){
+      c.fail('请单独给出径向长度与角宽','Give the radial lengths and angle as separate quantities')
+      continue
+    }
     if(key==='angle'){
       c.take(key,'°',q)
       continue
@@ -40,11 +50,11 @@ function polarProblem(text:string):Binding{
       units.add(q.rawUnit.replace(/^厘米|^centimet(?:er|re)s?$/,'cm').replace(/^毫米|^millimet(?:er|re)s?$/,'mm').replace(/^米|^met(?:er|re)s?$/,'m'))
     }else{
       if(c.number(key,'',q)===undefined)continue
-      if(/^(?:[a-zA-Z]|\d|英寸|英尺|像素)/.test(q.right)&&!/^(?:and|with|for|in polar)\b/i.test(q.right)){
+      if(/^[a-zA-Z\d]/.test(q.right)&&!/^(?:and|with|for|in polar)\b/i.test(q.right)){
         c.incomplete(key)
         continue
       }
-      units.add('')
+      if(Number(q.digits)!==0)units.add('')
     }
     const n=Number(q.digits)
     if(!Number.isFinite(n)){

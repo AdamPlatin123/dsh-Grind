@@ -1,5 +1,5 @@
 import {useMemo} from 'react'
-import {advance,drop,finish,pidLoop,type Loop,type LoopPoint} from '../../../model/lecture/labs/dynamicsys-pid.js'
+import {advance,drop,finish,pidLoop,sampleClock,type Loop,type LoopPoint} from '../../../model/lecture/labs/dynamicsys-pid.js'
 import {Arrow,Guide,Tag,Pin,blue,faint,muted,paper,spot,teal,useMark,waitingForMark,warm,type SceneProps} from './paper.js'
 import {Wire,navy} from './devices-paper.js'
 import {Label,Tap} from './step-paper.js'
@@ -13,10 +13,10 @@ function Diagram({scene,s,hide}:Flow){
   const update=hide?'':!p.ki?'':s.held?(zh?'I 暂停':'I held'):s.e===0?(zh?'I 不变':'I steady'):s.e>0?'I ↑':'I ↓'
   const limitX=341+23*Math.max(-1,Math.min(1,s.v/(2*L)))
   const limitY=89-12*s.u/L
-  const time=hide?drop:Math.floor(s.t*1000)/1000
+  const time=hide?drop:s.t
   const span=Math.max(Math.abs(s.P),Math.abs(s.I),Math.abs(s.D),1e-12)
   return <g>
-    <Label x={57} y={22} width={107} text={`t = ${num(time)} s`} size={18} strong tone={navy} id="instant"/>
+    <Label x={57} y={22} width={107} text={sampleClock(time)} size={18} strong tone={navy} id="instant"/>
     <Label x={177} y={22} width={128} size={16} text={zh?'各支路电压 V':'Signals in V'} tone={muted}/>
     <g {...spot('guard',state)}>
       <Label x={289} y={22} width={98} text={state} tone={guard?teal:navy} size={16} strong/>

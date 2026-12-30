@@ -20,7 +20,7 @@ const polarNote=(p:Params,t:number,zh:boolean)=>{
 
 export const polarcell=lab({
   title:['极坐标换元与面积元','Polar area element and Jacobian'],
-  cue:/极坐标.{0,12}(?:换元|面积元|雅可比|面积微元|二重积分|下的面积|积分)|(?:面积元|雅可比|二重积分).{0,9}极坐标|环扇形.{0,8}面积|扇环.{0,6}面积|\bpolar (?:area element|jacobian|coordinates?.{0,24}(?:area|integral|jacobian))|(?:jacobian|area element|double integral).{0,24}polar|area of (?:an? |the )?annular sector/i,
+  cue:/极坐标.{0,12}(?:换元|面积元|雅可比|面积微元|二重积分|下的面积|积分|小格|一格|参数格)|(?:面积元|雅可比|二重积分).{0,9}极坐标|环扇形.{0,8}面积|扇环.{0,6}面积|\bpolar (?:cell.{0,38}(?:radi|area)|area element|jacobian|coordinates?.{0,24}(?:area|integral|jacobian))|(?:jacobian|area element|double integral).{0,24}polar|area of (?:an? |the )?annular sector/i,
   why:['角宽相同，外圈为什么占地更多？只用内弧乘厚度，会漏掉哪一块？',
     'What does inner arc times thickness leave out?'],
   controls:[ctl('radius','内半径 r','Inner radius r',0,4,1,.1),ctl('width','径向宽度 Δr','Radial width Δr',.05,2,1,.05),

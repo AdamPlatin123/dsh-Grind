@@ -39,6 +39,7 @@ export const citriccycle=lab({
   title:['三羧酸循环的第一圈','The first turn of the citric acid cycle'],
   why:['乙酰基带来两个碳，第一圈放走的就是它们吗？','Do the two incoming carbons leave on the first turn?'],
   controls:[pick('entry','从哪里算起','Start with',[['乙酰辅酶 A','Acetyl-CoA'],['丙酮酸','Pyruvate']],1)],
+  inline:['co2','nadh','fad','gtp'],
   compare:['entry',1,0],duration:7,speed:.8,pairHeight:334,
   fields:[['co2','共放出 CO₂','Total CO₂','',0],['fromLink','入环前 CO₂','CO₂ before cycle','',0],['fromCycle','环内 CO₂','CO₂ within cycle','',0],
     ['skeleton','未放出的碳','Carbons retained','',0],['nadh','生成 NADH','NADH made','',0],['fad','FADH₂ 当量','FADH₂ equivalents','',0],['gtp','生成 GTP','GTP made','',0]],
@@ -57,6 +58,6 @@ export const citriccycle=lab({
     'One oxidative mitochondrial turn. Count skeleton carbons only. Starting from pyruvate includes its oxidation. We use the GTP-forming variant and count enzyme-bound FADH₂ equivalents. Grouping shows origin, omitting positions and some intermediates.'],
   source:'MIT 7.05 · Lecture 23 · OpenStax Biology 2e 7.3 · Boston University TCA Cycle p. 4',
   trace:[trend('co2','CO₂','CO₂','','warm',(p,t)=>cycleAt(p,t).co2,true),trend('nadh','NADH','NADH','','blue',(p,t)=>cycleAt(p,t).nadh,true)],
-  forecast:{at:'return',label:'共放出 CO₂',en:'Total CO₂ released',unit:'CO₂',digits:0,scale:()=>({min:0,max:4,step:1,start:0}),
+  forecast:{at:'return',label:'总释放量',en:'Total released',unit:'CO₂',digits:0,scale:()=>({min:0,max:4,step:1,start:0}),
     read:(p,t)=>cycleAt(p,t).co2,explain:carbonNote},
 })

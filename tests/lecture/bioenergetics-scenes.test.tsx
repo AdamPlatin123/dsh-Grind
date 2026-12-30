@@ -97,3 +97,20 @@ it.each([0,1])('入口 %i，逐停点数电子、成水质子和移动到两侧�
     }
   }
 })
+
+it.each([0,1])('c 环型号 %i，双轴同角度。紧密结合的 ATP 始终在池外',ring=>{
+  const p={ring,turns:3}
+  for(let k=0;k<=9;k++){
+    const html=draw('atprotor',p,2*k)
+    const n=ring?10:8
+    expect(html.match(/data-c-subunit=/g)).toHaveLength(n)
+    expect(html.match(new RegExp(`data-axis="${120*k}"`,'g'))).toHaveLength(2)
+    expect(html.match(/data-pocket=/g)).toHaveLength(3)
+    expect([0,1,2].map(i=>html.match(new RegExp(`data-pocket="${i}" data-state="([OLT])"`))?.[1])).toEqual(
+      [['O','T','L'],['L','O','T'],['T','L','O']][k%3])
+    expect(html.match(/data-ticket="ATP"/g)).toHaveLength(1)
+    expect(html.match(/data-release=/g)??[]).toHaveLength(k)
+    const pool=html.split('data-pool="through"')[1]!.split('data-pool="atp"')[0]!
+    expect(pool.match(/data-ion="H\+"/g)??[]).toHaveLength(n*Math.floor(k/3))
+  }
+})

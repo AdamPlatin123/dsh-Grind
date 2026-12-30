@@ -22,7 +22,7 @@ function covNote(p:Params,t:number,zh:boolean){
 
 export const zerocov=lab({
   title:['零协方差与独立性','Zero covariance and independence'],
-  cue:/(?:零协方差|协方差(?:等于|是|为|=)\s*[零0]|不相关).{0,16}(?:独立|依赖|相关性|反例)|(?:独立性?|相关系数为[零0]).{0,16}(?:不相关|协方差|相关系数|反例)|零相关.{0,12}独立|(?:uncorrelated|zero (?:covariance|correlation)|covariance (?:is |of )?zero).{0,32}(?:dependen|counterexample)|independen.{0,24}(?:uncorrelated|covariance|correlation)/i,
+  cue:/(?:零协方差|协方差(?:等于|是|为|=)\s*[零0]|不相关).{0,16}(?:独立|依赖|相关性|反例)|独立性?.{0,16}(?:不相关|协方差|相关系数)|相关系数为[零0].{0,16}(?:独立|反例)|零相关.{0,12}独立|(?:uncorrelated|zero (?:covariance|correlation)|covariance (?:is |of )?zero).{0,32}(?:dependen|counterexample)|independen.{0,24}(?:uncorrelated|covariance|correlation)/i,
   why:['协方差始终为 0，为什么知道 X 还会改变对 Y 的判断？',
     'Can X determine Y when their covariance is zero?'],
   controls:[ctl('mix','改用 X² 的概率上限','Final chance of using X²',0,100,100,5,'%'),

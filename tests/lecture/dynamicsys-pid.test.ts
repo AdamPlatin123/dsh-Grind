@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {pidLoop} from '../../src/model/lecture/labs/dynamicsys-pid.js'
+import {pidLoop,sampleClock} from '../../src/model/lecture/labs/dynamicsys-pid.js'
 
 const start={target:1.5,kp:2,ki:2,kd:.1,limit:1,guard:0}
 describe('dynamicsys · pidclamp',()=>{
@@ -9,6 +9,8 @@ describe('dynamicsys · pidclamp',()=>{
     const y=1-Math.exp(-2),D=Math.exp(-2)-Math.exp(-1.9)
     for(const run of [a,b]){
       expect(run.at(2-Number.EPSILON).k).toBe(19)
+      expect(sampleClock(2-Number.EPSILON)).toBe('t < 2 s')
+      expect(sampleClock(2)).toBe('t = 2 s')
       expect(run.at(2).k).toBe(20)
       expect(run.at(2).y).toBeCloseTo(y,14)
       expect(run.at(2).D).toBeCloseTo(D,14)
@@ -30,6 +32,15 @@ describe('dynamicsys · pidclamp',()=>{
     const slow=pidLoop({...p,kp:0,kd:0,guard:0})
     expect(slow.at(0)).toMatchObject({v:0,u:0,I:0})
     expect(slow.at(.1)).toMatchObject({I:.1,u:.1})
+  })
+  it('开机的十进制乘积正好贴限位，不把相邻数吸到边界',()=>{
+    const equal={...start,target:.8,kp:.7,limit:.56,guard:1}
+    expect(pidLoop(equal).at(0)).toMatchObject({P:.56,u:.56,held:true,clipped:false})
+    expect(pidLoop({...equal,limit:.5600000000000002}).at(0).held).toBe(false)
+    expect(pidLoop({...equal,limit:.5599999999999999}).at(0).clipped).toBe(true)
+    expect(pidLoop({...equal,kp:.1,target:3,limit:.3}).at(0)).toMatchObject({P:.3,held:true,clipped:false})
+    const lag={...equal,kp:0,ki:3,target:1,limit:.3}
+    expect(pidLoop(lag).at(.1)).toMatchObject({I:.3,held:true,clipped:false})
   })
   it('拍间只让对象按解析解变化，超出时间范围停在端点',()=>{
     const a=pidLoop({...start,target:1.335,kp:1.229,limit:.725})

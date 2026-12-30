@@ -16,6 +16,14 @@ it('五课的模型、课堂、双语试讲和揭晓位置一一对应',()=>{
     expect(Object.keys(group).sort()).toEqual(Object.keys(models).sort())
   }
 })
+it('反例与独立的泛称不会误调零协方差，秩与 Hessian 各留在主题内',()=>{
+  expect(models.zerocov.cue.test('请举一个线性独立的反例')).toBe(false)
+  expect(models.zerocov.cue.test('独立事件的反例')).toBe(false)
+  expect(models.zerocov.cue.test('零协方差是否推出独立')).toBe(true)
+  expect(models.zerocov.cue.test('Uncorrelated but dependent random variables')).toBe(true)
+  expect(models.rankfiber.cue.test('秩和零空间维数有什么关系')).toBe(true)
+  expect(models.hessiancut.cue.test('鞍点与二阶偏导判别')).toBe(true)
+})
 for(const name of Object.keys(models) as (keyof typeof models)[]){
   const lab=models[name],{spec,study}=lab,Scene=views[name],lesson=examples[name]!
   const f=study.forecast!

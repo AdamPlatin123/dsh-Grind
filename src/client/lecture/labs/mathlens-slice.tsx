@@ -18,7 +18,7 @@ export function JointSlice({p,t,zh,uid,compact,counterpart}:SceneProps){
   const lineY=Y(c),base=mixInk(print,16),edgeX=X(b)
   const bounds=line?'X = '+val(a):val(l)===val(r)?'Δx = '+val(s.width):`${val(l)} ≤ X ≤ ${val(r)}`
   const peak=measure(height)
-  const peakText=line?`2 ÷ ${val(s.marginal)} ${peak.startsWith('≈')?'':'= '}${peak}`:
+  const peakText=line?`max f(y|a)=2/${val(s.marginal)}${peak.startsWith('≈')?'':'='}${peak.replace('≈ ','≈')}`:
     (zh?'密度峰值 ':'Peak density ')+peak
   // 两边用相同的 y 截断。左边横截线长为 r−max(y,l)，右边除以带内总面积。
   const band=(limit:number)=>points([

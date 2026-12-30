@@ -52,6 +52,7 @@ export const respchain=lab({
   why:['一对电子从哪里进入，会改变多少个质子跨膜吗？','Does the entry point change how many protons move out?'],
   controls:[pick('donor','电子来源','Electron source',[['基质 NADH','Matrix NADH'],['琥珀酸','Succinate']]),
     ctl('back','经合酶回流','Through synthase',0,6,4,1,'H⁺',true)],
+  inline:['out','first','third','fourth','back','outside','angle'],
   primary:'donor',compare:['donor',0,1],duration:COMPLETE,speed:.75,pairHeight:370,
   fields:[['out','向外转移','Moved out','H⁺',0],['first','入口转移','At entry','H⁺',0],['third','III 净转移','Net at III','H⁺',0],
     ['fourth','IV 跨膜转移','Moved by IV','H⁺',0],['chemical','成水另用','Used in water','H⁺',0],['back','已回流','Returned','H⁺',0],

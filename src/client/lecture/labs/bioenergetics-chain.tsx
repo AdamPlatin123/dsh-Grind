@@ -22,7 +22,7 @@ const quench=(t:number,q:number)=>t<q?'#a7cafa':blue
 
 function pumps(a:Batch,g:Layout,waiting:boolean){
   const {I,III,IV,V,port,top,before,rim,w,h,s}=g
-  const show=(num:number,at:number)=>waiting||a.t<at?'':num?'+'+num:'0'
+  const show=(num:number)=>waiting?'':num?'+'+num:'0'
   const lane=(x:number,active:boolean,key:string,down=false)=><g data-flow={key} opacity={active?1:.36}>
     <Arrow x1={x} y1={down?top+14:before} x2={x} y2={down?before:top+14} color={navy} width={5.7}/>
     <Arrow x1={x} y1={down?top+14:before} x2={x} y2={down?before:top+14} color="#ff9787" width={3.5}/>
@@ -32,9 +32,9 @@ function pumps(a:Batch,g:Layout,waiting:boolean){
     {lane(port.III,a.t>=2.25,'III')}
     {lane(port.IV,a.t>=4.5,'IV')}
     {a.t>=WATER&&a.progress>0&&lane(rim,true,'return',true)}
-    <Tag x={I+4} y={h*.333} strong size={16.5} color={warm}>{show(a.first,.75)}</Tag>
-    <Tag x={III+4} y={h*.333} strong size={16.5} color={warm}>{show(a.third,2.75)}</Tag>
-    <Tag x={IV-3} y={h*.333} strong size={16.5} color={warm}>{show(a.fourth,5)}</Tag>
+    <Tag x={I+4} y={h*.333} strong size={16.5} color={warm}>{show(a.first)}</Tag>
+    <Tag x={III+4} y={h*.333} strong size={16.5} color={warm}>{show(a.third)}</Tag>
+    <Tag x={IV-3} y={h*.333} strong size={16.5} color={warm}>{show(a.fourth)}</Tag>
     <Tag x={V} y={h*.333} strong size={16.5} color={warm}>{a.t>WATER?(a.back?'−'+a.back:'0'):''}</Tag>
     {a.path.map(({site,index,start,arrive},i)=>{
       if(a.t<start)return null
