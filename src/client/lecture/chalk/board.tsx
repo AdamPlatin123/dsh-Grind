@@ -139,6 +139,12 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
         onClick={()=>{if(editing)reset();else {player.pause();save([visible]);side(false)}}}>
         {editing?(zh?'↶ 回到板书':'↶ Restore'):(zh?'自己试试':'Try it')}</button>}
     </div>}
+    {hidden&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
+      ready={mark!==undefined&&validPrediction(item.action,[mark])} touched={mark!==undefined}
+      onStart={start} onReset={()=>predict(undefined)} onReveal={()=>{if(mark!==undefined)turn.decide([mark])}}>
+      <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
+    </TurnBar>}
+    {editable&&activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
     {other?<div className="dt2-chalk-trace"><div>
       <div className="dt2-chalk-compare">{editing?(zh?'原题':'Original'):(zh?'刚才':'Before')}</div>
       <Picture scene={other.resolved} zh={zh} narrow={narrow} hidden={false}/>
@@ -146,15 +152,9 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     </div><div><div className="dt2-chalk-compare">{zh?'现在':'Now'}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
-    {hidden&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
-      ready={mark!==undefined&&validPrediction(item.action,[mark])} touched={mark!==undefined}
-      onStart={start} onReset={()=>predict(undefined)} onReveal={()=>{if(mark!==undefined)turn.decide([mark])}}>
-      <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
-    </TurnBar>}
     {!hidden&&!editing&&item.beat>=0&&!item.moves.length&&turn.guess&&frame===to&&
       <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}
     {editable&&<>
-      {activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
       {!!scene.vars?.length&&<div className="dt2-chalk-controls">{scene.vars.map(k=>
         <Parameter key={k.name} k={k} change={value=>change({vars:scene.vars!.map(other=>k===other?{...k,value}:other)})}/>)}</div>}
       {rewriting&&<Rewrite zh={zh} apply={adjust}/>}

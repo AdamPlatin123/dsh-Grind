@@ -109,7 +109,8 @@ export function interval(s:string):[number,number]|undefined{
 export const atX=(s:string)=>{
   const found=/(?:\bx|(?<![a-z])x|横坐标|切点(?:的横坐标)?|at)\s*(?:=|为|是|取|等于|在|移到|换到|改成|改为|改到|变成|变为|调到|to)\s*/ig.exec(s)
   const term=found?s.slice((found.index??0)+found[0].length):s.split(/在|处|at\s+/i)[1]
-  const expr=term?new RegExp('^('+bound+')','i').exec(term.trim())?.[1]:undefined
+  // "把切点移到 x=…" gives the coordinate twice, but only one number.
+  const expr=term?new RegExp('^('+bound+')','i').exec(term.trim().replace(/^x\s*(?:=|为|是|取|等于)\s*/i,''))?.[1]:undefined
   return expr?constants(expr):undefined
 }
 export const numberAfter=(s:string,key:RegExp)=>{

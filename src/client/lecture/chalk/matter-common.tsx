@@ -56,7 +56,7 @@ export const common=`
  --m-sky:color-mix(in srgb,var(--m-blue) 10%,transparent);--m-wash:color-mix(in srgb,var(--m-ink) 4%,transparent);
  --m-soft:color-mix(in srgb,var(--m-ink) 23%,transparent);
  color:var(--m-ink);line-height:1.45;font-size:14px;font-variant-numeric:tabular-nums;
- position:relative;container-type:inline-size;text-align:start;margin:auto;min-inline-size:0;max-width:830px;
+ position:relative;container-type:inline-size;text-align:start;margin:auto;inline-size:100%;min-inline-size:0;max-width:830px;
  overflow-wrap:anywhere;padding:3px 0;isolation:isolate}
 .dt2-matter *{box-sizing:border-box}
 .dt2-matter button,.dt2-matter select,.dt2-matter input{margin:0;font:inherit;letter-spacing:normal;min-width:0;color:inherit}

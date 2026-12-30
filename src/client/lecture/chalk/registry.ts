@@ -1,3 +1,4 @@
+import { View as matter } from './matter.js'
 import { View as signal } from './signal.js'
 import { View as solid } from './solid.js'
 import { View as graph } from './graph.js'
@@ -9,6 +10,7 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  matter,
   signal,
   solid,
   graph,

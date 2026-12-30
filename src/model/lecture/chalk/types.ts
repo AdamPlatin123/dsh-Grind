@@ -1,5 +1,5 @@
 /** A small declarative object language shared by the live board, the replay and the tutor. */
-export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage'
+export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage' | 'algebra' | 'phasor' | 'exchange'
 export type Field = string | number | boolean | string[] | number[]
 export interface Part { id: string; kind: string; [field:string]: Field | undefined }
 export interface Change { id: string; [field:string]: Field | undefined }

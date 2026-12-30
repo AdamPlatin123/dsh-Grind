@@ -162,3 +162,53 @@ it('从路线切到矩阵和表，当前句就出现对应视图，改结构后�
   const shown=elementsOf([lesson(1,changed.steps)]).get(initial.id)
   expect(shown?.type==='chalk'&&shown.parts.some(p=>p.id===drop)).toBe(false)
 })
+
+it('同一个图保留站名、方向和邻接关系，不让读矩阵变成查单词',()=>{
+  const stops=['港口','博物馆','公园']
+  const diagram={type:'diagram' as const,id:'local',nodes:stops.map((label,i)=>({id:'stop'+i,label,row:i%2,col:i})),
+    edges:[{from:'stop0',to:'stop1'},{from:'stop1',to:'stop2'}]}
+  const result=paint('图的邻接矩阵怎么读',[
+    {say:'用站点举例，从港口到博物馆，再到公园，都是单向。',do:diagram},
+    {say:'看邻接矩阵的公园这一行，港口这一列。'},
+  ])
+  const a=result.steps[0]?.do
+  if(a?.type!=='chalk')throw Error(JSON.stringify(result.issues))
+  expect(a.parts.filter(v=>v.kind==='vertex').map(v=>v.label)).toEqual(stops)
+  expect(a.parts.find(v=>v.kind==='walk')).toMatchObject({directed:true,view:'matrix'})
+  expect(result.steps[1]?.do).toMatchObject({type:'revise',target:'local',focus:['stop2','stop0']})
+  const back=whatIf(a,'从公园再加一条有向边到港口，原来的邻接矩阵哪一格会变？',true)
+  if(!back.ok)throw Error(back.why)
+  expect(back.state.scene.parts).toContainEqual(expect.objectContaining({kind:'edge',from:'stop2',to:'stop0'}))
+  expect(back.state.scene.parts.find(p=>p.kind==='walk')?.start).toBe(a.parts.find(p=>p.kind==='walk')?.start)
+  const extra=whatIf(a,'从公园再加一条有向边到客运站，原来的邻接矩阵哪一格会变？',true)
+  if(!extra.ok)throw Error(extra.why)
+  expect(extra.state.scene.parts).toContainEqual(expect.objectContaining({kind:'edge',from:'stop2',to:'客运站'}))
+  expect(extra.state.scene.parts.filter(p=>p.kind==='vertex')).toHaveLength(4)
+  const named=paint('图结构是什么',[{say:'举个例子，把港口、学校、码头当作三个点，港口和学校直接相连，学校和码头直接相连。'}])
+  expect(named.gaps).toEqual([])
+  const graph=named.steps[0]?.do
+  if(graph?.type!=='chalk')throw Error('missing graph')
+  expect(graph.parts.filter(v=>v.kind==='vertex').map(v=>v.id)).toEqual(['港口','学校','码头'])
+  expect(graph.parts.filter(v=>v.kind==='edge')).toHaveLength(2)
+  const abstract=paint('数据结构的图结构',[{say:'一个顶点只和有边直接相连的顶点相邻。'}])
+  expect(abstract.steps[0]?.do).toMatchObject({type:'chalk',example:true})
+  expect(paint('邻接表这个词怎么读？',[{say:'邻接表。'}]).steps[0]?.do).toBeUndefined()
+  expect(paint('有向图',[{say:'这个问题我们后面再讨论。'}]).steps[0]?.do).toBeUndefined()
+})
+
+it('剖视图阅读、逻辑门和割线极限要在说到的当步上板',()=>{
+  const hole=paint('长方体 47×28×14 mm，中心钻直径 8、深 9 mm 的盲孔，正剖视图怎么读？',[{say:'让截面穿过孔的中心。'}])
+  expect(hole.steps[0]?.do).toMatchObject({type:'chalk',domain:'solid'})
+  const logic=planQuestion({text:'数字逻辑 A=0011 B=0101 C=1100 Y=(A&B)^C',id:'n',context:'',zh:true})
+  expect(logic.steps[0]?.do).toMatchObject({type:'chalk',domain:'signal'})
+  const p=paint('y=x² 在 x=2 处，割线怎么变成切线？',[{say:'沿着曲线把第二个点往第一个点推。'},{say:'这时看切线的斜率。'}])
+  const base=p.steps[0]?.do
+  if(base?.type!=='chalk')throw Error(JSON.stringify(p))
+  const snapshot=inspect(base)
+  if(!snapshot.ok)throw Error('wrong function')
+  expect(p.steps[1]?.do).toMatchObject({type:'revise',at:snapshot.study.end})
+  const shift=whatIf({...base,at:snapshot.study.end},'把切点改成 x=1，斜率呢？',true)
+  if(!shift.ok)throw Error(shift.why)
+  expect(shift.state.study.prediction?.value).toBeCloseTo(2)
+  expect(shift.state.scene.parts.find(p=>p.kind==='curve')?.fn).toBe('x^2')
+})

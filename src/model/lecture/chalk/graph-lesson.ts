@@ -25,7 +25,7 @@ function example(s:string,probe:ParsedGraph,n?:number,m?:number):ParsedGraph|und
   const directed=direction(s)??/出度|入度|指向|单向|in-degree|out-degree/i.test(s)
   const showCosts=weightedTopic.test(s)
   const split=wantsBfs.test(s)||wantsDfs.test(s)||/遍历|路径|travers|path/i.test(s)
-  const isolated=noEdges.test(s)
+  const isolated=noEdges.test(s)||/不(?:一定|必|要求)?连通|disconnected/i.test(s)
   const names=[...probe.names]
   const size=n??(names.length|| (split?5:4))
   if(size<1||size>32||names.length>size||hardSubject.test(s))return

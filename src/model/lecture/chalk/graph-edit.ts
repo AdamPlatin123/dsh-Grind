@@ -62,17 +62,45 @@ function matching(g:Network,link:Link){
   })
 }
 
+/** Resolve an edit of a named pair before looking for a traversal start. "From
+ * the park add an edge to the library" must change topology, not the BFS root. */
+function namedRoute(line:string,graph:Network) {
+  const labels=graph.vertices.map(v=>v.name).filter(n=>n&&!/["\n]/.test(n)).sort((a,b)=>b.length-a.length)
+  const clauses=line.split(/([,，。；;！？\n])/u)
+  return clauses.map(clause=>{
+    const prefix=clause.match(/^\s*(?:请|那|假如|如果|再|现在|然后|能否|能不能|那就)*从\s*/u)?.[0]
+    if(!prefix)return clause
+    const rest=clause.slice(prefix.length)
+    for(const from of labels){
+      if(!rest.startsWith(from))continue
+      const verb=/^\s*(?:再|向|往|先|新|额外|直接|想|多)*(加|连|画|添|接|补|新增|增加|添加|删除|删去|删掉|去掉|移除|断开)\s*(?:上|入|出)?(?:一条|条|一个)?(?:新的?)?(有向|无向|单向|双向)?(?:边|弧|连线|连接|路)?(?:指向|通往|通向|连接到|连到|至|到)\s*/u.exec(rest.slice(from.length))
+      if(!verb)continue
+      const tail=rest.slice(from.length+verb[0].length)
+      const endpoint=labels.find(s=>tail.startsWith(s)&&/^(?:[，,。；;?!？！\s、]|之后|以后|的|再|会|有|权|时|呢|后|$)/u.test(tail.slice(s.length)))
+      const explicit=tail.trim().replace(/(?:(?:之)?后|会怎样|会如何|呢|呀)[?？]?$/,'')
+      const to=endpoint??(!drop.test(verb[1]!)&&/^[\p{L}\d_]{1,12}$/u.test(explicit)&&
+        !/怎么|什么|哪个|哪儿|那里|这里|会|这个|原来|起点|终点|别的|怎样|那边|如果|然后|路径|矩阵|再|有几/.test(explicit)?explicit:undefined)
+      if(!to)continue
+      const mode=drop.test(verb[1]!)?'删边':'加边'
+      const symbol=verb[2]?/无向|双向/.test(verb[2])?'↔':'→':graph.directed?'→':'-'
+      return prefix.replace(/从\s*$/,'')+mode+' "'+from+'"'+symbol+'"'+to+'"'+tail.slice(to.length)
+    }
+    return clause
+  }).join('')
+}
+
 export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];label:string}|string|undefined{
   const zh=q.zh
   // Keep edit verbs attached to their operands. A relationship "between X and Y"
   // is an instruction to edit a pair here, not a declaration of two new vertices.
-  const natural=q.text
+  const before=network(previous)
+  const natural=namedRoute(q.text,before)
     .replace(/([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:和|与|跟|同)\s*([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:之间)?\s*(?:的|那条|这条|的一条|的那条)?\s*(?:边|连线|连接|连边|相连|连起来|连上|加一条边)/gu,
       (s,a,b,i,raw)=>(/(?:连起来|连上|加一条边|连接|相连)/.test(s)&&!drop.test(raw.slice(0,i))?'加边 ':'')+a+'-'+b)
     .replace(/(?:between\s+)([a-zA-Z0-9_]+)\s+and\s+([a-zA-Z0-9_]+)/gi,'$1-$2')
     .replace(/\bconnect\s+([a-zA-Z0-9_]+)\s+(?:to|and|with)\s+([a-zA-Z0-9_]+)/gi,'add $1-$2')
     .replace(/([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*到\s*([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)(?=\s*(?:的)?(?:方向|反向|反过来|翻|反转|改|去掉|删))/gu,'$1-$2')
-  const text=cleanText(natural),before=network(previous)
+  const text=cleanText(natural)
   const parsed=parseQuestion(text,before)
   const parts=previous.parts.map(p=>({...p}))
   const next:Chalk={...previous,parts,at:0}
@@ -178,7 +206,7 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
       focus.push(present(n));changes.push(why('加入顶点 ','Add vertex ')+n)
     }else if(old)focus.push(old.id)
   }
-  if(!links.length&&!node&&(add.test(text)||drop.test(text)||reverse.test(text))&&!/遍历|算法|起点|矩阵|邻接表/.test(text))
+  if(!links.length&&!node&&(add.test(text)||drop.test(text)||reverse.test(text))&&(/(?:增加?|加|去掉|删[掉除去]?|移除|断开|添加|补)(?:一条)?(?:有向|无向)?边/.test(text)||!/遍历|算法|起点|矩阵|邻接表/.test(text)))
     return why('请指出要改的点或边的两个端点。','Give a vertex or both endpoints for the edit.')
   let walk=parts.find(p=>p.kind==='walk')
   if(!walk){

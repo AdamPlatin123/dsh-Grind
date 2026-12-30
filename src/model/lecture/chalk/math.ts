@@ -24,7 +24,7 @@ function route(s:string){
 }
 
 function score(q:Inquiry){
-  if(q.text.length>1300)return 0
+  if(q.text.length>1300||/数字逻辑|逻辑门|时序电路|数字电路|移位寄存器|采样时钟|输入位串|[01]{3,}.{0,60}[&|^]|\b(?:logic gates?|sequential logic|digital logic)\b/i.test(q.text))return 0
   const s=plain(q)
   if(!s||other.test(s)||unsuitable.test(s)||/不要图|不用图|不要画|不想看图|without (?:a )?(?:graph|diagram)|no (?:plot|diagram)/i.test(s))return 0
   if(q.previous?.domain==='math'&&mutation.test(s))return 5

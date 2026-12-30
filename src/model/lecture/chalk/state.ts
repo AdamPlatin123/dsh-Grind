@@ -143,7 +143,7 @@ export function judgeChalk(scene:Chalk,guess:readonly number[],zh:boolean):{text
   if(!p||given===undefined||!Number.isFinite(given))return {close:false,text:''}
   const fmt=(v:number)=>p.choices?.[v]??[String(Number(v.toPrecision(6))),p.unit].filter(Boolean).join(' ')
   const right=fmt(p.value), mine=fmt(given)
-  const close=p.choices?given===p.value:Math.abs(given-p.value)<=Math.max(1,Math.abs(p.value))*1e-8
+  const close=p.choices?given===p.value:mine===right||Math.abs(given-p.value)<=Math.abs(p.value)*1e-8
   const text=right===mine?(zh?('图上'+p.label+'是 '+right+'。'):p.label+' is '+right+'.'):
     zh?'你标的是 '+mine+'，图上'+p.label+'是 '+right+'。':'You marked '+mine+'. '+p.label+' is '+right+'.'
   return {text,close}

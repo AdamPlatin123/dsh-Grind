@@ -1,4 +1,5 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
+import { liftDiagram } from './graph-board.js'
 import { beside,followCue } from './cue.js'
 import { suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -18,12 +19,14 @@ import { held } from './sketch-common.js'
 
 const tag:Record<ChalkDomain,Demand['kind']>={
   graph:'structure',math:'function',motion:'force',signal:'timing',circuit:'wiring',matter:'micro',solid:'space',flow:'process',quantum:'micro',linkage:'space',
+  algebra:'structure',phasor:'wiring',exchange:'process',
 }
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
-const plain=/翻译|拼写|怎么念|怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|不举例|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|no examples?|how to pronounce|translate|etymology/i
+const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|不举例|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|no examples?|how to pronounce|translate|etymology/i
 const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
 const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
 const numerical=/[0-9]+(?:[.,]\d+)?\s*(?:[mknuμµMG]?((V|A|Hz|F|H|Ω|N|W|C|T|s|g|m)\b)|[°度米秒伏安欧牛克])|[=＝→↔]|\(\s*[-+]?\d|\d\s*[,，、]\s*[-+]?\d|\b[A-Za-z]\d*\s*[-—>→·↔]\s*[A-Za-z]\d*\b/i
+const graphNames=/(?:把|将).{1,48}(?:当作|作为|看成|表示成).{0,8}(?:点|站)|(?:^|[，,;；。！？、])[^,，、。；;！？]{1,12}(?:和|跟|与)[^,，、。；;！？]{1,12}(?:直接)?(?:相连|相接|有(?:一条)?边|连起来)(?=[，,;；。！？、]|$)|(?:连接|指向|有边|连到)\s*[A-Z甲乙丙丁]|\b(?:connects? to|vertices called|nodes named)\b/i
 const given=/已知|设有|给(?:出|定)|如题|原题|分别为|取值|设为|初始|读数|邻接表为|from [A-Z]\b|\bgiven\b/i
 
 export function topicOf(frame:PartContext) {
@@ -34,7 +37,11 @@ export function topicOf(frame:PartContext) {
   const point=selected?frame.points[selected-1]:undefined
   const goal=frame.lesson?.ask||lecture.want||lecture.topic
   const original=[lecture.topic,frame.lesson?.title,point,frame.title].filter(Boolean)
-  const source=hand?.question||hand?.asked?.words||point||goal
+  // A course point is often only the name of a method. Keep the student's own setup if it is
+  // concrete AND about that same method. Never blend two different examples from the course.
+  const exact=[frame.lesson?.ask,lecture.topic,lecture.want].find(t=>t&&numerical.test(t)&&(!point||
+    choose({text:t,context:point,id:'setup',zh:true})?.engine.domain===choose({text:point,context:t,id:'point',zh:true})?.engine.domain))
+  const source=hand?.question||hand?.asked?.words||(!point||!numerical.test(point)?exact:undefined)||point||goal
   return {source,context:[...new Set([goal,...original])].filter(Boolean).join('\n'),hand,multiple:questions.length>1}
 }
 
@@ -144,7 +151,7 @@ export function buildFor(scope:Scope):Paint|undefined {
     if(a.type==='revise')scope.pending.delete(a.target)
     return {step}
   }
-  if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
+  if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
   const editing=!!previous&&(alteration.test(line)||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}
   if(a&&('target' in a||inviteOf(a))&&!ordinary.has(a.type))return
@@ -167,6 +174,21 @@ export function buildFor(scope:Scope):Paint|undefined {
   }
   const domain=current.engine.domain
   const same=previous?.domain===domain
+  if(domain==='graph'&&(a?.type==='diagram'||shown?.type==='diagram'&&!a&&!previous)) {
+    const raw=a?.type==='diagram'?a:shown
+    if(raw?.type==='diagram'){
+      const continuing=steps.slice(index+1).some(s=>s.do&&'target' in s.do&&s.do.target===raw.id&&['send','set'].includes(s.do.type))
+      if(continuing)return {step}
+      const lifted=liftDiagram(raw,{...sourceQ,id:a?raw.id:scope.id()},line)
+      if(lifted&&inspect(lifted).ok&&!incompatible(sourceQ,lifted)){
+        const cue=followCue(lifted,line)
+        const display=cue?revise(lifted,cue,zh):undefined
+        return {step:{say:step.say,do:display?.ok?display.scene:lifted},status:'linked'}
+      }
+      // A descriptive label cannot be turned into a cost. Preserve the teacher's diagram.
+      if(!numerical.test(source)&&!given.test(source))return a?{step}:undefined
+    }
+  }
   const mismatch=incompatibleOld(a,domain,scope)
   if(a&&!ordinary.has(a.type)&&!mismatch)return
   if(!d&&!drawing.test(line)&&!editing&&!explicit&&(!now||now.score<3))return
@@ -184,13 +206,15 @@ export function buildFor(scope:Scope):Paint|undefined {
     if(!build && (d.analog||d.device) && !particular)return
     if(hard&&!explicit&&current.score<3)return
   }
-  const spokenData=!editing&&(numerical.test(line)||given.test(line))&&now?.engine.domain===domain
-  const input=explicit&&(!spokenData||numerical.test(source)||given.test(source))?sourceQ:spoken
+  const named=domain==='graph'&&graphNames.test(line)
+  const spokenData=!editing&&(numerical.test(line)||given.test(line)||named)&&now?.engine.domain===domain
+  const input=explicit&&(!spokenData||numerical.test(source)||given.test(source)||graphNames.test(source))?sourceQ:spoken
   const id=mismatch&&a&&'id' in a&&a.type!=='picture'?a.id:scope.id()
   const q:Inquiry={...input,id}
   const result=suggest(current,q)
   const built=result?.steps[0]
-  if(!built||!fitsSource(current,q,built)){
+  if(!built||!fitsSource(current,q,built)||named&&built.do.type==='chalk'&&built.do.example){
+    if(named&&current.score>=3)return {missing:{d:shape(domain,step,zh),why:'Use the exact named vertices and links from this sentence.',remove:mismatch}}
     if(result?.why&&(!d||editing)&&current.score>=3&&(!same||editing)&&!hard)
       return {missing:{d:shape(domain,step,zh),why:result.why,remove:mismatch}}
     return

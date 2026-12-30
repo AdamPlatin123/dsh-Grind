@@ -11,15 +11,16 @@ const finished=/结束时|最后|最终|走完|遍历完|全部访问|出队顺�
 const viewOf=(line:string)=>/邻接矩阵|矩阵[中里上]|那一行|那一列|adjacency matrix/i.test(line)?
   /邻接表|adjacency list/i.test(line)?'both':'matrix':/邻接表|adjacency list/i.test(line)?'list':undefined
 
-function references(line:string,part:Part) {
+function referenceAt(line:string,part:Part):number {
   const names=[part.label,part.id].filter((v):v is string=>typeof v==='string'&&v.length>0)
-  return names.some(name=>{
+  let first=Infinity
+  for(const name of names){
     let pos=-1
     while((pos=line.indexOf(name,pos+1))>=0) {
-      if(!/[a-zA-Z0-9_]/.test(line[pos-1]??'')&&!/[a-zA-Z0-9_]/.test(line[pos+name.length]??''))return true
+      if(!/[a-zA-Z0-9_]/.test(line[pos-1]??'')&&!/[a-zA-Z0-9_]/.test(line[pos+name.length]??'')){first=Math.min(first,pos);break}
     }
-    return false
-  })
+  }
+  return first
 }
 
 const requestedKinds:[RegExp,string[]][]=[
@@ -43,6 +44,14 @@ function timed(s:Chalk,line:string):number|undefined {
       if(frame<=length&&Math.abs(frame-Math.round(frame))<1e-9)return Math.round(frame)
     }
     if(s.parts.some(p=>p.kind==='ray')&&/下一层|折射角|发生了?全反射|折回|穿过界面|reflected|angle of refraction/i.test(line))return Math.min(length,at+1)
+  }
+  if(s.domain==='math'){
+    const sweep=s.parts.find(p=>p.kind==='sweep')
+    const mark=s.parts.find(p=>p.kind==='secant'&&p.id===sweep?.on)
+    if(mark&&sweep?.field==='h'&&sweep.to===0){
+      if(/切线|重合|趋[向于]\s*0|极限|tangent|coincide/i.test(line)&&!/割线.*(?:怎么|如何|逐渐|接近|靠近)|approach/i.test(line))return length
+      if(/靠近|往回推|缩小|往第一个点|靠拢|接近|逐步|closer|approach/i.test(line))return Math.min(length-1,at+Math.max(1,Math.floor((length-at)/2)))
+    }
   }
   if(finished.test(line))return length
   if(progress.test(line)&&s.domain==='graph')return Math.min(length,at+1)
@@ -70,12 +79,12 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
     if(add.length)edit.add=add
   }
   const all=[...s.parts,...(edit.add??[])]
-  const named=all.filter(p=>references(line,p))
+  const named=all.map(part=>({part,at:referenceAt(line,part)})).filter(p=>isFinite(p.at)).sort((a,b)=>a.at-b.at).map(p=>p.part)
   const focus=named.length&&marker.test(line)?named:all.filter(p=>desired.includes(p.kind))
   if(graph&&focus.length===2&&focus.every(p=>p.kind==='vertex')){
     const [a,b]=focus.map(p=>p.id)
     const link=all.find(p=>p.kind==='edge'&&(p.from===a&&p.to===b||!(p.directed??walk?.directed)&&p.from===b&&p.to===a))
-    if(link&&!/间接|不直达|不相邻|没有边|not adjacent/i.test(line))focus.splice(0,2,link)
+    if(link&&!/行|列|间接|不直达|不相邻|没有边|not adjacent|row|column/i.test(line))focus.splice(0,2,link)
   }
   if(focus.length&&focus.length<=4&&focus.map(p=>p.id).join()!==(s.focus??[]).join())edit.focus=focus.map(p=>p.id)
   const at=timed(s,line)
