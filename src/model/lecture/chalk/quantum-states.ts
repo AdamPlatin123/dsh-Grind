@@ -51,6 +51,13 @@ function preparation(text:string){
     return {source:{id:'S',kind:'spin',theta:degrees(theta[1]!),phi:phi?degrees(phi[1]!):0},rest:s}
   }
   const source:Part={id:'S',kind:'spin'}
+  // A stated, selected result prepares a new eigenstate. Do not silently
+  // select a result for any later measurement or for a probability question.
+  const known=s.match(/(?:刚刚?|最初|先|起初|开始时|已经|已知|第一次)?(?:测出|测得|测到|测量了?)\s*(?:沿)?\s*([xyz])\s*(?:轴|方向|分量)?\s*(?:上的)?\s*(?:自旋|投影)?\s*(?:结果)?\s*(?:是|为|得到|=)?\s*([+−-]|正|负|向上|向下)(?:的|值|态)?(?=[ ,;。再接然])/i)
+  if(known&&!/^\s*(?:的?概率|的?几率|有多大可能|的?可能性)/.test(s.slice(known.index!+known[0].length))&&!/初态|预备|制备|[+-][xyz]|绕|测|选|概率|可能|假设不|未能|没有/i.test(s.slice(0,known.index))){
+    source.axis=(/负|-|−|向下/.test(known[2]!)?'-':'')+known[1]!.toLowerCase()
+    return {source,rest:s.replace(known[0],' ')}
+  }
   const byZ=s.match(/(?:自旋|spin[- ]?)(向上|向下|up|down)(?!\s*(?:along|沿|[xyz]))/i)
   const initial=s.match(/(?:初态|初始态|制备(?:在|成|为)?|起始(?:态|状态)?|initial(?:ly| state)?|start(?:ing)? (?:from|in)|prepared (?:in|along))\s*(?:自旋)?\s*(?:在|为|是|:|=|is|沿)?\s*([+-]?[xyz])\s*轴?\s*(向上|向下|up|down)?/i)
   const ket=s.match(/\|\s*([01]|[+-][xyz]?|[↑↓][xyz]?)\s*[〉⟩>]/i)
@@ -129,7 +136,7 @@ export function spinLesson(text:string,zh:boolean):Lesson{
   if(/混合态|纠缠|相互作用|两个自旋|双粒子|自旋\s*[23]|复合体系|非均匀场|时间依赖|mixed state|two spins|entangle|time.dependent/i.test(text))
     invalid('这里只演示单个二态系统、分段恒定的转轴 / one two-state system with piecewise constant axes')
   const example=!prep.source&&!read.parts.length
-  if(!example&&!prep.source)invalid('需要初态方向，例如初态 +z / specify the initial spin')
+  if(!prep.source&&(!example||/(?:测量?|测得|测出|测到|观测)\s*(?:沿)?\s*[xyz]/i.test(body)))invalid('需要初态方向，例如初态 +z / specify the initial spin')
   const first:Part=prep.source??{kind:'spin',id:'S',axis:'z'}
   const steps=read.parts
   if(example){

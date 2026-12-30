@@ -1,6 +1,8 @@
 /** Negotiate the construction at the current step. Only visible facts can be edited. */
-import { declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
+import { stageBody } from './chalk-progress.js'
+import { comparesRoutes,declareVertices,liftDiagram,statedEdges,startWalk } from './graph-board.js'
 import { beside,followCue } from './cue.js'
+import { collectorStage } from './collector-stage.js'
 import { graphStart } from './graph-start.js'
 import { originalOnly, suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
@@ -22,7 +24,7 @@ import { held } from './sketch-common.js'
 
 const tag:Record<ChalkDomain,Demand['kind']>={
   graph:'structure',math:'function',motion:'force',signal:'timing',circuit:'wiring',matter:'micro',solid:'space',flow:'process',quantum:'micro',linkage:'space',
-  algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',linked:'function',
+  algebra:'structure',phasor:'wiring',exchange:'process',chance:'distribution',wave:'wave',rig:'force',incline:'force',linked:'function',
 }
 const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
 const plain=/翻译|拼写|怎么念|(?:单词|字母|这个词|发音|英文|英语|符号)怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|how to pronounce|translate|etymology/i
@@ -226,6 +228,12 @@ export function buildFor(scope:Scope):Paint|undefined {
     return {step}
   }
   if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|(?:后面|接下来|以后|回头|下一节|下次)(?:我们)?再(?:介绍|讲|看|说|解释|讨论)|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
+  if(index>0&&shown?.type==='diagram'&&(!a||ordinary.has(a.type))&&
+    (!now||now.engine.domain==='graph')&&comparesRoutes(shown,line))return {step}
+  if(index>0&&shown?.type==='physics'&&!d?.mismatch&&!d?.analog?.blocked){
+    const stage=collectorStage(shown,steps,index,source,scope.id)
+    if(stage)return {step:stage,status:stage===step?'reused':'calculated'}
+  }
   const simple=(!a||ordinary.has(a.type))&&!steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)
   if(!hand&&simple&&previous?.domain==='graph'&&(!now||now.engine.domain==='graph')){
     const walk=startWalk(previous,line)
@@ -256,7 +264,9 @@ export function buildFor(scope:Scope):Paint|undefined {
   // “合力已经换了方向，速度还向右” describes a frame, not an instruction
   // to apply a new rightward force. A direct student edit still takes priority.
   const describing=/(?:已经|此时|这时|随之|逐渐|开始|也跟着).{0,5}(?:换|变|反过来)|(?:合力|速度|电流|方向|位移).{0,4}(?:换了|改变了|发生变化)|(?:force|velocity|current) (?:has )?changed/i.test(line)
-  const editing=!!previous&&(!describing&&alteration.test(line)||!!hand&&first&&alteration.test(source))
+  // A substitution in the arithmetic changes neither the circuit nor the function.
+  const physicalEdit=alteration.test(line.replace(/(?:代换|换元|变换(?:积分)?变量|换(?:个|一种)?(?:算法|方法|思路|说法)|加上去|换算|转换成?单位|换句话说)/g,''))
+  const editing=!!previous&&(!describing&&physicalEdit||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}
   if(a&&('target' in a||inviteOf(a))&&!ordinary.has(a.type))return
   // No topic-driven picture on a lexical definition, an upcoming assignment, or the setup of an imminent prediction.
@@ -277,6 +287,11 @@ export function buildFor(scope:Scope):Paint|undefined {
     return
   }
   const domain=current.engine.domain
+  // Intermediate voltages in a derivation are results, not new sources. The
+  // first schematic was already checked. Keep it unless the topology changes.
+  if(!d&&domain==='circuit'&&index>0&&(shown?.type==='schematic'||shown?.type==='circuit')&&
+    (a?.type==='derive'||a?.type==='write'||!a)&&!physicalEdit&&
+    !/另一个|另接|串入|重新|新(?:电路|条件)|假如|假设|如果|another|instead|if we/i.test(line))return {step}
   const same=previous?.domain===domain
   if(domain==='graph'&&(a?.type==='diagram'||shown?.type==='diagram'&&!a&&!previous)) {
     const raw=a?.type==='diagram'?a:shown
@@ -336,6 +351,7 @@ export function buildFor(scope:Scope):Paint|undefined {
     if(bare&&spokenData&&/(?:例如|比如|例子|举例|譬如|for example|take as an example)/i.test(line))added={...added,example:true}
     if(added.guess) { added={...added};delete added.guess }
     if(!announced&&result&&result.steps.length>1)scope.pending.set(added.id,result.steps.slice(1))
+    added=stageBody(added,steps,index,scope.pending)
     // If the first sentence already relies on a matrix, intersection or final time, show that
     // view here. Do not wait for an arbitrary second sentence.
     const cue=followCue(added,line,scope.pending.get(added.id))

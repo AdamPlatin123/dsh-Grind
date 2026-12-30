@@ -16,8 +16,11 @@ function wantedSection(s:string,count:number){
     const raw=step[1]??step[2]!,k=['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三'].indexOf(raw)
     return k<0?Number(raw):k
   }
-  if(/最左|左边那|左边的|leftmost/i.test(s))return 1
-  if(/最右|右边那|右边的|rightmost/i.test(s))return count
+  // "From the leftmost crossing to the rightmost" describes the outer
+  // limits of the whole region. A single piece must refer to a piece.
+  if(/最左.{0,12}最右|最右.{0,12}最左|leftmost.{0,48}rightmost|rightmost.{0,48}leftmost/i.test(s))return
+  if(/(?:最左(?:边|侧)?|左边|左侧)(?:的|那|这)?(?:一|1)?(?:块|段|片|瓣|部分|区域)|leftmost\s+(?:piece|part|region|section)/i.test(s))return 1
+  if(/(?:最右(?:边|侧)?|右边|右侧)(?:的|那|这)?(?:一|1)?(?:块|段|片|瓣|部分|区域)|rightmost\s+(?:piece|part|region|section)/i.test(s))return count
 }
 const scopeError=(q:Inquiry)=>incomplete(q,'请用横坐标区间指定这一块，或从左往右说第几块。','Specify the x interval or the section number from left to right.')
 const explain=(r:Region,i:number,f:string,g:string,zh:boolean)=>{

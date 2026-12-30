@@ -78,6 +78,25 @@ function infer(text:string,rs:Part[],g:Given[]):Bundle|undefined{
   const t=text.replace(/串并联|并串联/g,'   ')
   const byId=expression(t,rs)
   if(byId)return byId
+  // “Pass through R first, then split into branches” puts R on the
+  // common leg even if the speaker never uses the word "series".
+  const fork=/(?:分(?:成|为|作)|分出|分叉(?:为|成)?|分两路|分开(?:成|为)|分流到|splits? into|branches into)/i
+  const split=t.search(fork)
+  const loads=g.filter(x=>x.unit==='Ω')
+  if(split>=0&&rs.length>=2&&loads.length===rs.length){
+    const before=loads.filter(r=>r.start<split)
+    const after=loads.slice(before.length)
+    if(before.length&&after.length){
+      const initial=t.slice(0,split),branches=t.slice(split)
+      if(before.length!==1||after.length<2||parallel.test(initial)||
+        !/(?:先|先后|先经过|正极|先接入|电源接|经过|流过|串|接着|feeds?|through|first|in series)/i.test(initial)||
+        !/(?:并联|各自|分支|支路|分两路|分(?:成|为)(?:两|二|三|四|\d+)路|parallel|branches)/i.test(branches)||
+        series.test(branches)||fork.test(branches.replace(fork,'')))return
+      const count=branches.match(/(两|二|三|四|\d+)\s*(?:条|个)?(?:并联)?(?:分支|支路|路|branches)/i)?.[1]
+      if(count&&(({两:2,二:2,三:3,四:4} as Record<string,number>)[count]??Number(count))!==after.length)return
+      return group(true,[rs[0]!,group(false,rs.slice(1))])
+    }
+  }
   const p=parallel.test(t),s=series.test(t)
   if(p!==s)return group(s,rs)
   if(!p||rs.length<3)return

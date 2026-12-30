@@ -117,11 +117,18 @@ export function assign(t:string,g:Given[],example:boolean):Assignment{
  * supply or replace a voltmeter by an ammeter merely to obtain an answer. */
 export function markQuestion(text:string,parts:Part[]){
   if(parts.some(p=>p.find||p.kind==='port'))return
-  const q=text.split(/[,;。?？]|\.\s|求|计算|\b(?:find|calculate|determine|what is)\b/i).map(v=>v.trim()).filter(Boolean).at(-1)??''
+  const pieces=text.split(/[,;。?？]|\.\s|求|计算|算(?:一下|出)?(?=\s*[\dR])|\b(?:find|calculate|determine|what is)\b/i).map(v=>v.trim()).filter(Boolean)
+  const measure=/功率|电压|电位差|压降|电流|\b(?:power|voltage|current|drop across|potential drop)\b/i
+  // "How much current goes through that resistor? Which voltage should I
+  // use?" The method question does not move the probe to the supply.
+  const query=pieces.filter(x=>measure.test(x))
+  const last=query.at(-1)
+  const method=last&&/哪(?:个|一个|处|段)|用(?:什么|多大)|怎么求|为什么|which|why|what should/i.test(last)&&!/[Ω\d]/.test(last)
+  const q=(method?query.at(-2):undefined)??last??pieces.at(-1)??''
   const quantity=/功率|power/i.test(q)?'power':/电压|电位差|压降|voltage|drop across|potential drop/i.test(q)?'voltage':/电流|current/i.test(q)?'current':''
   if(quantity){
     const id=q.match(/(?<![a-zA-Z0-9])([RVUICD]\d+|R(?:in|f|g|L))(?![a-zA-Z0-9])/i)?.[1]
-    const byValue=givens(q).find(x=>x.unit==='Ω'&&/^(?:的|上|这|那|支路|分支|那一支|两端|电阻|resistor|branch|电流|压降|电压|功率|$)/i.test(x.right)&&(!x.left||/通过|流过|经过|看|沿|across|through|in|the$/i.test(x.left)))
+    const byValue=givens(q).find(x=>x.unit==='Ω'&&/^(?:的|上|这|那|支路|分支|那一支|两端|电阻|resistor|branch|电流|压降|电压|功率|$)/i.test(x.right)&&(!x.left||/通过|流过|经过|看|沿|(?:原来|之前|刚才)(?:的)?(?:那|这)?(?:一)?(?:条|只|支|个)?$|across|through|in|the$/i.test(x.left)))
     const pins=parts.filter(p=>p.kind==='resistor'&&p.value===byValue?.value)
     const named=parts.find(p=>p.id.toLowerCase()===id?.toLowerCase())
     if(byValue&&!named&&pins.length!==1)throw Error('给出这条支路的元件编号。 / Identify this branch by its component label.')

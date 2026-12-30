@@ -1,6 +1,7 @@
 /** Align spoken *stages* to a scene whose objects and inputs already passed validation.
  * A cue may move the playhead. It must not generate an answer, change a datum, or
  * turn a vague mention of time into a nearby sample. */
+import { analyticPhase } from './chalk-progress.js'
 import { schedule } from '../chalk/flow-sim.js'
 import { read as propagation } from '../chalk/wave-field.js'
 import { measured, timeUnit } from '../chalk/flow-time.js'
@@ -21,7 +22,11 @@ function elapsed(line:string){
 }
 
 export function spokenPhase(s:Chalk,line:string,end:number,at:number):number|undefined {
+  if(s.domain==='incline'&&/^(?:如果|若|假如)(?:它|木块|物体)?(?:沿坡)?(?:开始)?(?:下滑|向下滑|滑下来|滑下时|往下滑)[，,]/.test(line)&&
+    !/[?？]|(?:改|调|换)[变成到为]|[0-9]/.test(line))return analyticPhase(s,line,end)
   if(/[?？]|要是|如果|假设|先不|还没|准备|能否|是不是|会不会|等会|稍后|待会|接下来要|下次|what if|suppose|not yet/i.test(line))return
+  const traced=analyticPhase(s,line,end)
+  if(traced!==undefined)return traced
   if(s.domain==='rig'){
     if(end===3&&/求出.*反力|解出.*(?:反力|张力)|反力(?:为|是|等于|合起来)|由此.{0,8}(?:绳|拉索)|代回.{0,5}平衡|从而求得|solv(?:e|ing) for the reaction|reaction (?:is|equals)/i.test(line))return 3
     if(/取矩|力矩和|力矩(?:为|是|等于)|有[逆顺]时针|乘(?:以|上).*力臂|taking moments|moment (?:is|about)/i.test(line))return 2

@@ -86,3 +86,42 @@ it.each(scenes)('%s 同一题，讲解提到的事件、数量和时刻对应到
   expect(acts.map(a=>a?.type==='chalk'||a?.type==='revise'?a.at:undefined)).toEqual(frames)
   if(name==='motion')expect(acts.slice(1).some(a=>a?.type==='revise'&&(a.set||a.add))).toBe(false)
 })
+
+it('中文关系描述不是新顶点。师生没有提供名字时，现场例子给出真实可达的两段路',()=>{
+  const p=prepare('数据结构里，图怎么理解？',[
+    {say:'顶点表示对象，边表示它们之间的关系。'},
+    {say:'没有直达车，还可以在中间换乘。'},
+    {say:'看邻接矩阵里这一行。'},
+  ])
+  const a=p.steps[0]!.do
+  expect(a).toMatchObject({type:'chalk',domain:'graph',example:true})
+  if(a?.type==='chalk')expect(a.parts.map(v=>v.label??v.id).join(' ')).not.toMatch(/表示|关系/)
+  expect(p.steps[1]!.do).toMatchObject({type:'revise',add:expect.any(Array) as unknown[]})
+  expect(p.steps[2]!.do).toMatchObject({type:'revise',set:[{id:'walk',view:'matrix'}]})
+})
+
+it('讲题时先保留实体，讲到切面才剖开，问到空孔再指孔',()=>{
+  const p=prepare('一根圆管外径 30 mm，内径 16 mm，长 60 mm，沿平行轴线且离轴线 5 mm 的平面切开。截面积呢？',[
+    {say:'管壁由外圆柱和一个贯通的圆孔确定。'},
+    {say:'这时沿着切面下刀。'},
+    {say:'孔里没有材料，要扣掉。'},
+  ])
+  expect(p.issues).toEqual([])
+  const a=p.steps[0]!.do
+  expect(a).toMatchObject({type:'chalk',domain:'solid'})
+  if(a?.type==='chalk')expect(a.parts.some(t=>t.kind==='slice')).toBe(false)
+  expect(p.steps[1]!.do).toMatchObject({type:'revise',add:[{kind:'slice',pos:5}]})
+  expect(p.steps[2]!.do).toMatchObject({type:'revise',focus:['H']})
+})
+
+it('最高点速度为零，能否下滑取决于真实的静摩擦条件',()=>{
+  for(const mu of [.4,.9]){
+    const p=prepare('木块沿斜面向上滑，tan θ=0.6，静摩擦因数 '+mu+'，动摩擦因数 0.3，g 取 10 m/s²。',[
+      {say:'先看木块上滑时的受力。'},{say:'到最高点时，这一刻速度刚好为零。'},
+      {say:'如果滑下来，摩擦力沿坡向上。'},
+    ])
+    expect(p.steps[1]!.do).toMatchObject({type:'revise',at:120})
+    if(mu===.4)expect(p.steps[2]!.do).toMatchObject({type:'revise',at:180})
+    else expect(p.steps[2]!.do).toBeUndefined()
+  }
+})

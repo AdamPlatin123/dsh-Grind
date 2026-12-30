@@ -107,6 +107,10 @@ function drafts(scene:Chalk,s:Result,zh:boolean,unitTest:boolean):Draft[]{
 function followCircuit(before:Chalk,text:string,zh:boolean) {
   const pieces=text.split(/[,;。]|\bthen\b|(?:之后|以后|后[，,]?)(?=[看问求通另流这现那 0-9R])|(?<=支路)(?=再?[看算求])|(?=再?[求算]一?下?[\dR])/i)
     .map(s=>s.trim()).filter(Boolean)
+  // “... what happens to the old branch, by how much?” The last clause
+  // can be a follow-on question with no component or value of its own.
+  const last=pieces.at(-1)??''
+  if(pieces.length>2&&/^(?:现在|那|会|具体|究竟|又|所以|变成|变为|变到|是|有|变了|变大了|变小了|等于|到|了|多少|几|安培?|伏特?|瓦特?|呢|啊|[?？\s])+$/u.test(last)&&/(?:电流|电压|压降|功率)/.test(pieces.at(-2)!))pieces.pop()
   const tail=pieces.at(-1)??''
   if(pieces.length>1&&/(?:电流|电压|压降|功率|voltage|current|power)/i.test(tail)&&
     !/(?:改为|改成|换|调到|变成|断开|闭合|替换|接到|switch|change|replace|disconnect)/i.test(tail)){
@@ -114,7 +118,15 @@ function followCircuit(before:Chalk,text:string,zh:boolean) {
     const edit=revise(before,command,givens(command))
     const next=preview(before,edit)
     const selection=next.parts.map(p=>{const x={...p};delete x.find;return x})
-    markQuestion(tail,selection)
+    const historic=/(?:原来|之前|原先|刚才|原本|原有|original|previous)/i.test(tail)
+    if(historic){
+      const initial=resolve(before).parts.map(p=>{const x={...p};delete x.find;return x})
+      markQuestion(tail,initial)
+      const measured=initial.find(p=>p.find)
+      const kept=measured&&selection.find(p=>p.id===measured.id)
+      if(!kept)throw Error(zh?'请说明原来那条支路的元件编号。':'Identify the original branch by component id.')
+      kept.find=measured.find
+    }else markQuestion(tail,selection)
     const selected=selection.find(p=>p.find)
     if(selected){
       const old=next.parts.find(p=>p.find)

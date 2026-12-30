@@ -186,3 +186,11 @@ describe('composable two-path interferometers',()=>{
     expect(engine.score(query('温度采样，softmax 的 T=0.35'))).toBe(0)
   })
 })
+
+it('开始已测得符号与中途不保留结果是两件事',()=>{
+  const s=initial('自旋 1/2，第一次测得 y 方向为负，接着测 z 不看结果，再测 y 得正的概率？')
+  expect(s.parts.map(({axis,keep})=>[axis,keep])).toEqual([['-y',undefined],['z',undefined],['y',undefined]])
+  const pair=initial('自旋 1/2，先测到 x 方向是正的，接着测 x。')
+  expect(pair.parts.map(p=>p.axis)).toEqual(['x','x'])
+  expect(()=>initial('自旋 1/2，测得 y 方向为正的概率是多少？')).toThrow()
+})

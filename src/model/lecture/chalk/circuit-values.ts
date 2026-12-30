@@ -89,7 +89,7 @@ export function connected(g:Given[]){
  * reference to that part. It must not create another resistor. */
 export function withoutReferences(all:Given[]){
   return all.filter((item,index)=>{
-    if(item.unit!=='Ω'||!/(?:求|通过|流过|看|计算|find|across|through|into|current in|power in)\s*(?:那个|那只|the)?$/i.test(item.left)||
+    if(item.unit!=='Ω'||!/(?:求|通过|流过|看|计算|算(?:出|一下)?|测量|测|比较|检查|find|across|through|into|current in|power in)\s*(?:那个|那只|那条|这一支|原来的?|the)?$/i.test(item.left)||
       !/^(?:的|这只|那只|上|两端|电阻|这一支|那条|支路|分支|\s|resistor|branch)/i.test(item.right))return true
     const hits=all.slice(0,index).filter(v=>v.unit==='Ω'&&v.value===item.value)
     if(hits.length>1)throw Error('有多个同值电阻，请指明编号。 / Identify the resistor by its label.')

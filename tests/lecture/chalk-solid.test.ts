@@ -115,3 +115,17 @@ describe('现场三维实体 · 从条件搭起',()=>{
     expect(engine.check(board(size,{...move,normal:[0,0,0]}))).not.toEqual([])
   })
 })
+
+it('纵切同心管比较的是距轴线的距离，横切、偏距错和明确给定坐标都不能混同',()=>{
+  const text='一根长 50 mm，外径 34 mm、内径 20 mm 的空心圆管，用距轴线 8 mm 且与管轴平行的平面切开，截面有多大？'
+  const tube=ask(text)
+  expect(measure(tube).area).toBeCloseTo(2*(15-6)*50,8)
+  const test=(normal:number[],pos:number,q=text)=>conflict(inquiry(q),board(
+    {kind:'cylinder',id:'pipe',r:17,h:50,unit:'mm'},{kind:'hole',id:'bore',of:'pipe',r:10},
+    {kind:'slice',id:'plane',normal,pos}))
+  expect(test([1,0,0],8)).toBeUndefined()
+  expect(test([0,-2,0],16)).toBeUndefined()
+  expect(test([0,0,1],8)).toBeTruthy()
+  expect(test([1,0,0],7)).toBeTruthy()
+  expect(test([0,1,0],8,'长50 mm、外径34 mm、内径20 mm的圆管，用 x=8 平面切开，截面多大？')).toBeTruthy()
+})

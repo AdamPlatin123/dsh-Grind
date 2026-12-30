@@ -1,6 +1,7 @@
 /** Continue an in-progress explanation without adding a canned line or looking ahead in the lesson.
  * Select only operations implied by this line and the same, already checked construction.
  */
+import { locatedParts,regionCue } from './chalk-progress.js'
 import { spokenPhase } from './phase.js'
 import { inspect, revise } from '../chalk/state.js'
 import type { Chalk, Draft, Part, Revise } from '../chalk/types.js'
@@ -28,7 +29,7 @@ const requestedKinds:[RegExp,string[]][]=[
   [/割线|secant/i,['secant']],[/切线|tangent/i,['tangent']],[/阴影|定积分|围成的面积|积分区间|integral|shaded/i,['integral']],
   [/交点|相交|零点|intersect|roots?\b/i,['cross']],[/垂足|perpendicular foot/i,['foot']],[/中点|midpoint/i,['mid']],
   [/线性变换|矩阵变换|施加矩阵|linear (?:map|transform)/i,['matrix']],[/拟合线|回归线|平均数|中位数|mean|median|fit line/i,['summary']],
-  [/剖切|剖面|截面|cross.section|cutting plane/i,['slice']],
+  [/剖切|剖面|截面|切面|一刀|下刀|切开|切到|切[下过出]|纵切|沿.{0,15}切|slice|cross.section|cutting plane/i,['slice']],
 ]
 const progress=/下一个|下一层|再走|再沿|出队|下一条|穿过第|到达第|继续传播|下个时刻|next (?:level|node|layer|step)|dequeue/i
 const graphGrows=/另一路|换乘|中转|间接相连|间接到达|可达|其余的边|剩下的边|connect the rest|transfer|reachable/i
@@ -94,6 +95,7 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
   const more=graph&&s.example&&!walk?.property&&(view||graphGrows.test(line))
   if(more&&additions.some(p=>p.kind==='edge'))edit.add=additions.filter(p=>p.kind==='edge')
   if(walk&&view&&walk.view!==view)edit.set=[{id:walk.id,view}]
+  if(s.domain==='math')edit.set=regionCue(s,line)
   const desired=requestedKinds.filter(([re])=>re.test(line)).flatMap(([,kinds])=>kinds)
   if(s.domain==='wave'&&/两(?:个|支|列|路)|叠[加上]|干涉|相消|合振动|第二列|second wave|superpos|interference/i.test(line)
     &&!/[?？]|如果|单独|先看一列|只有一列/.test(line)){
@@ -106,7 +108,8 @@ export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revi
   }
   const all=[...s.parts,...(edit.add??[])]
   const named=all.map(part=>({part,at:referenceAt(line,part)})).filter(p=>isFinite(p.at)).sort((a,b)=>a.at-b.at).map(p=>p.part)
-  const focus=named.length&&marker.test(line)?named:all.filter(p=>desired.includes(p.kind))
+  const located=locatedParts({...s,parts:all},line)
+  const focus=named.length&&marker.test(line)?named:located.length?located:all.filter(p=>desired.includes(p.kind))
   if(graph&&focus.length===2&&focus.every(p=>p.kind==='vertex')){
     const [a,b]=focus.map(p=>p.id)
     const link=all.find(p=>p.kind==='edge'&&(p.from===a&&p.to===b||!(p.directed??walk?.directed)&&p.from===b&&p.to===a))

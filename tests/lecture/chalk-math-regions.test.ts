@@ -27,6 +27,14 @@ function lesson(text:string,previous?:Chalk,context=''){
 const polynomial=(s:string)=>formula(s).coefficients!
 
 describe('areas constructed from the two supplied boundaries',()=>{
+  it('tells a request for the outer crossing limits apart from one region only',()=>{
+    const given='y=x³−6x 与 y=3x 围成的面积，'
+    const all=lesson(given+'为什么从最左边的交点积到最右边会抵消？')
+    expect(all.region.total).toBe(true)
+    expect(all.region.net).toBeCloseTo(0)
+    expect(all.region.area).toBeCloseTo(40.5)
+    expect(lesson(given+'只看最左边那块。').region.shown).toBe(1)
+  })
   it('shows crossings before measuring each piece, then resolves cancellation',()=>{
     const text='y=x³−6x 与 y=3x 所围图形的总面积和定积分有什么区别？'
     const {frames,region,scene}=lesson(text)

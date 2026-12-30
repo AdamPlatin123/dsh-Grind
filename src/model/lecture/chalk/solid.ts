@@ -1,7 +1,7 @@
 import type {Chalk,Engine,Inquiry,Part,Proposal,Revise} from './types.js'
 import {change,preview,resolved} from './solid-change.js'
 import {boreSize,dimensions,equation,insight,study} from './solid-explain.js'
-import {parse} from './solid-parse.js'
+import {axisSection,parse} from './solid-parse.js'
 import {axes,dot,sub,world,type Body} from './solid-space.js'
 import {Reading,follow,hasInput,holeCue,moveCue,normalize,question,score,sleeveCue,sliceCue,viewCue} from './solid-words.js'
 
@@ -135,6 +135,17 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
         return t('孔径、孔深或孔的位置与原题不同。','Bore size, depth or location differs from the problem.')
     }
     if(a.plane&&b.plane&&/(?:[xyz]\s*=|距|法向量|平行|垂直|中心|球心|through|parallel|perpendicular|distance|normal)/i.test(raw)){
+      const body=a.bodies[0]!,actualBody=b.bodies[0]!
+      if(!prior&&axisSection(raw)&&a.bodies.length===1&&b.bodies.length===1&&body.r&&
+        body.holes.every(h=>h.a===body.a&&axes.every(i=>i===body.a||same(h.center[i],body.center[i])))){
+        // Parallel planes at the same distance from a round axis cut congruent
+        // sections, including a coaxial hole. Compare distances to the *axis*.
+        const left=Math.abs(a.plane.distance-dot(a.plane.eye,body.center))
+        const right=Math.abs(b.plane.distance-dot(b.plane.eye,actualBody.center))*ratio
+        if(!same(b.plane.eye[actualBody.a],0)||!same(left,right))
+          return t('切面应平行于轴线，且偏距要与题目一致。','Check the distance and parallelism to the axis.')
+        return
+      }
       const d=dot(a.plane.eye,b.plane.eye)
       if(!same(Math.abs(d),1)||!same(a.plane.distance,d*b.plane.distance*ratio))
         return t('切面方向或位置和题目不同。','Plane orientation or offset differs from the problem.')

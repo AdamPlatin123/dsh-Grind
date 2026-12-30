@@ -80,7 +80,7 @@ function findShaft(s:string){
     if(sleeveCue.test(a)&&!sleeveCue.test(b)&&/\d/.test(b))return [a,b] as const
     if(sleeveCue.test(b)&&!sleeveCue.test(a)&&/\d/.test(a))return [b,a] as const
   }
-  const m=s.match(/(?:[，,。;]|配一根|和|与|and |with a |配|装一根)?\s*(?:一根|一条)?(?:转轴|圆轴|轴(?![线套向孔])|shaft\b)/i)
+  const m=s.match(/(?:[，,。;]|配一根|和|与|and |with a |配|装一根)?\s*(?:一根|一条)?(?:转轴|圆轴|(?<!管)(?<!中)轴(?![线套向孔]|相?平行|垂直|正交)|shaft\b)/i)
   if(m&&m.index!==undefined&&m.index>0&&sleeveCue.test(s.slice(0,m.index)))return [s.slice(0,m.index),s.slice(m.index)] as const
 }
 export function shaft(r:Reading,s:string,base:Part,id='B'):Part{
@@ -122,6 +122,13 @@ function formula(r:Reading,s:string):{normal:Point;pos:number}|undefined{
     return {normal:n,pos:r.keep(m[2]!.replace(/\s/g,''))}
   }
 }
+/** A longitudinal cut of a circular shaft has no preferred azimuth unless
+ * the wording fixes a normal. A specified normal parallel to the axis is
+ * a transverse cut, unlike a *plane* parallel to the axis. */
+export function axisSection(s:string) {
+  return !/法线|法向|normal|[xyz]\s*=|[xyz]\s*轴|水平|竖直|正[切剖]|底面|horizontal|vertical/i.test(s)&&
+    /轴截面|(?:与|和|沿着?|过|包含|通过)?(?:圆柱|圆锥|圆管|管|中|中心)?轴(?:线)?\s*(?:相?平行|做纵[剖切])|(?:过|平行[于]?|沿着?)\s*(?:圆柱|圆锥|圆管|管|中|中心)?轴线|(?:parallel to|along|through)\s+(?:the\s+)?(?:tube |cylinder )?axis|lengthwise/i.test(s)
+}
 export function makePlane(r:Reading,s:string,b:Body,id='S',existing?:Part):Part{
   const explicit=formula(r,s)
   if(explicit)return {id,kind:'slice',...explicit}
@@ -130,7 +137,7 @@ export function makePlane(r:Reading,s:string,b:Body,id='S',existing?:Part):Part{
   const row=s.match(/(?:垂直(?:于)?|正交于?|perpendicular to|normal to)\s*(?:the )?([xyz])\s*(?:轴|[- ]axis)?/)?.[1]
   const level=s.match(/(?:平行[于]?|parallel to)\s*(?:the )?([xyz])\s*([xyz])\s*(?:平面|面|[- ]plane)?/)?.[0]
   const along=level?letters.find(k=>!level.includes(k)):undefined
-  const longitudinal=/轴截面|沿\s*(?:[xyz]\s*)?(?:圆柱|圆锥|圆管)?轴|纵[向剖切]|过(?:圆柱|圆锥|圆管)?的?(?:中心)?轴|通过[中轴]+线|轴向[剖截]|竖直|vertical|axial section|lengthwise|through (?:the )?axis/.test(s)
+  const longitudinal=(!!b.r&&axisSection(s))||/轴截面|沿\s*(?:[xyz]\s*)?(?:圆柱|圆锥|圆管)?轴|纵[向剖切]|过(?:圆柱|圆锥|圆管)?的?(?:中心)?轴|通过[中轴]+线|轴向[剖截]|竖直|vertical|axial section|lengthwise|through (?:the )?axis/.test(s)
   const face=longitudinal?(b.a===1?'x':'y'):row??along??(/水平|横切|平行.{0,4}底面|horizontal/.test(s)?'z':
     /平行.{0,4}前|正[剖切]/.test(s)?'y':undefined)
   const axis=face??String(existing?.axis??letters[b.a])

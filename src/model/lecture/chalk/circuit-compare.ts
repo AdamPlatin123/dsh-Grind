@@ -17,14 +17,18 @@ function group(n:Net){
   }
   return (x:string)=>ids.get(x)!
 }
-function parallelCount(n:Net) {
+function parallelPairs(n:Net) {
   const roots=group(n),rs=n.edges.filter(ohmic)
-  let pairs=0
+  const pairs:number[][]=[]
   for(const [i,p] of rs.entries())for(const q of rs.slice(i+1)){
     const a=roots(p.a),b=roots(p.b),x=roots(q.a),y=roots(q.b)
-    if(a===x&&b===y||a===y&&b===x)pairs++
+    if(a===x&&b===y||a===y&&b===x)pairs.push([p.value!,q.value!].sort((u,v)=>u-v))
   }
-  return pairs
+  return pairs.sort((p,q)=>p[0]!-q[0]!||p[1]!-q[1]!)
+}
+function sameParallels(a:Net,b:Net) {
+  const left=parallelPairs(a),right=parallelPairs(b)
+  return left.length===right.length&&left.every((pair,i)=>pair.every((r,j)=>same(r,right[i]![j])))
 }
 
 export function discrepancy(question:Inquiry,expected:Chalk,actual:Chalk){
@@ -72,7 +76,7 @@ export function discrepancy(question:Inquiry,expected:Chalk,actual:Chalk){
   }
   if(a.cap&&b.cap&&!same(a.cap.initial,b.cap.initial))return zh?'请沿用题给的电容初始电压。':'Preserve the initial capacitor voltage.'
   const ra=a.edges.filter(ohmic),rb=b.edges.filter(ohmic)
-  if(ra.length===rb.length&&ra.length>=2&&parallelCount(a)!==parallelCount(b)&&
+  if(ra.length===rb.length&&ra.length>=2&&!sameParallels(a,b)&&
     !b.edges.some(p=>p.kind==='switch'&&!p.closed))
     return zh?'这些电阻的串并联关系与题目不同。':'The series and parallel groups do not match the question.'
   return undefined

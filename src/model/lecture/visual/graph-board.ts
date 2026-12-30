@@ -5,7 +5,26 @@ import type { Chalk, Inquiry, Part, Revise } from '../chalk/types.js'
 import { uniqueId,network } from '../chalk/graph-data.js'
 import { direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from '../chalk/graph-ask.js'
 import { seatsOf } from '../chalk/graph-place.js'
-import { vertex,makeWalk } from '../chalk/graph-lesson.js'
+import { routeUnit } from '../chalk/graph-stops.js'
+import { vertex,makeWalk,unitNames } from '../chalk/graph-lesson.js'
+
+// Only a complete unit used consistently across the picture is a cost.
+// “分” can mean minutes or points; the question must disambiguate it.
+const price=new RegExp('^([-+]?\\d+(?:\\.\\d+)?)\\s*('+routeUnit+'|分)?$','i')
+function costs(edges:DiagramAction['edges'],text:string){
+  const labels=edges.map(e=>e.label?.trim().match(price))
+  if(labels.some(m=>!m||!Number.isFinite(Number(m[1]))))return
+  const question=unitNames(text)
+  const units=new Set(labels.map(m=>m![2]))
+  if(units.size!==1||question.size>1)return
+  let unit=[...units][0]
+  if(unit==='分'){
+    if(!question.has('分钟'))return
+    unit='分钟'
+  }
+  if(unit&&question.size&&!question.has(unit))return
+  return {values:labels.map(m=>Number(m![1])),unit:unit??[...question][0]}
+}
 
 export function liftDiagram(raw:DiagramAction,q:Inquiry,line:string):Chalk|undefined {
   const {nodes,edges}=raw
@@ -15,14 +34,15 @@ export function liftDiagram(raw:DiagramAction,q:Inquiry,line:string):Chalk|undef
   const seen=new Set(byName.values())
   const text=q.text+'\n'+line
   const weighted=edges.some(e=>e.label)
-  if(weighted&&edges.some(e=>!e.label||!/^[-+]?\d+(?:\.\d+)?$/.test(e.label)))return
+  const amounts=weighted?costs(edges,text):undefined
+  if(weighted&&!amounts)return
   if(!weighted&&/(权重|边权|加权|带权|权值|weighted)/i.test(text))return
   const input=parseQuestion(q.text)
   if(input.links.length&&(input.links.length!==edges.length||input.names.some(k=>!byName.has(k))||
     !weighted&&input.links.some(e=>e.weight!==undefined)))return
   if(direction(q.text)!==undefined&&direction(line)!==undefined&&direction(line)!==direction(q.text))return
-  const directed=direction(text)??true
-  const walk=makeWalk(uniqueId(seen,'walk'),text,names,byName,weighted,directed)
+  const directed=input.directed??direction(text)??true
+  const walk=makeWalk(uniqueId(seen,'walk'),input.query??text,names,byName,weighted,directed,amounts?.unit)
   if(!walk)return
   const axis=(k:'col'|'row')=>{
     const values=nodes.map(n=>n[k]),min=Math.min(...values),span=Math.max(...values)-min
@@ -30,7 +50,7 @@ export function liftDiagram(raw:DiagramAction,q:Inquiry,line:string):Chalk|undef
   }
   const x=axis('col'),y=axis('row')
   const parts:Part[]=nodes.map(n=>({id:n.id,kind:'vertex',label:n.label,x:x(n.col),y:y(n.row)}))
-  for(const e of edges)parts.push({kind:'edge',id:uniqueId(seen,'edge'),from:e.from,to:e.to,...(weighted?{weight:Number(e.label)}:{})})
+  for(const [i,e] of edges.entries())parts.push({kind:'edge',id:uniqueId(seen,'edge'),from:e.from,to:e.to,...(amounts?{weight:amounts.values[i]!}:{})})
   return {type:'chalk',id:q.id,domain:'graph',parts:[...parts,walk],at:0,...(input.links.length?{}:{example:true})}
 }
 
@@ -50,7 +70,7 @@ function namesOf(line:string) {
     if(!seq)continue
     const names=seq.split(/\s*(?:[,，、]|和|与|\band\b)\s*/i)
     if(names.length>=2&&new Set(names).size===names.length&&
-      !names.some(s=>/以上|如下|分别|假设|有向|无向|任意|两个|三个|四个|这|没有|都|各|其他|不同|相同/.test(s)))return names
+      !names.some(s=>/以上|如下|分别|假设|有向|无向|任意|两个|三个|四个|这|没有|都|各|其他|不同|相同|可以|(?:表示|代表|之间|相连|指向|关系|对应|叫做|称为|构成|意味着|用来|理解为|是指)/.test(s)))return names
   }
 }
 export function declareVertices(q:Inquiry,line:string):Chalk|undefined {
@@ -119,4 +139,14 @@ export function startWalk(scene:Chalk,line:string):Revise|string|undefined {
   const config={algorithm:opt.algorithm,start:v.id,order:opt.order,view:opt.view}
   return {type:'revise',target:scene.id,focus:[v.id],at:0,...(g.walk?
     {set:[{id:g.walk.id,...config}]}:{add:[{id:uniqueId(new Set(scene.parts.map(p=>p.id)),'walk'),kind:'walk',...config}]})}
+}
+
+/** Distances written by the teacher are annotations on the original map.
+ * Keep that map when comparing two candidate routes, including an old
+ * direction which is no longer possible. A route sum is not a new edge. */
+export function comparesRoutes(raw:DiagramAction,line:string):boolean{
+  if(!raw.edges.length||!raw.nodes.some(n=>n.value)||!costs(raw.edges,line))return false
+  if(/改接|删边|加边|换成|方向改|反过来|新增|去掉|断开|连上|重新接|改为|replace|delete|remove|add an edge|reverse/i.test(line))return false
+  if(!/(?:原来|以前|之前|绕|经过|途经|走法|算出来|相加|加起|一共|合计|原先|total|via|before|used to)/i.test(line))return false
+  return raw.nodes.filter(n=>line.includes(n.label)).length>=2
 }

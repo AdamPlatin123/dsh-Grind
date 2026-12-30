@@ -24,7 +24,7 @@ function candidate(q:Inquiry){
   if(make){
     if(make===aux&&!/\d|ε|π|[+-][xyz]/i.test(text)&&/\d|ε|π|[+-][xyz]/i.test(context))
       return {s:context,make,score:3}
-    return {s:text,make,score:4}
+    return {s:text,make,score:make===spinLesson&&/自旋|spin[- ]?(1|half)|Bloch|布洛赫/i.test(text)?5:4}
   }
   if(aux&&/(?:平均能量|简并|能量|概率|占据|温度|能级|测量|自旋|路径|分束|相位|旋转|上能态|E\s*=|g\s*=|[+-][xyz]|measure|probabilit|energy|phase|rotate)/i.test(text))
     return {s:context.includes(text)?context:text+' '+context,make:aux,score:2}
