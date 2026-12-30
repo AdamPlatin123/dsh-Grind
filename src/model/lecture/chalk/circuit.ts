@@ -19,6 +19,8 @@ function continuing(q:Inquiry){
   return follow(q.text,old)&& (continuation.test(q.text)||/串联|并联|Ω|欧|[Vv]电|电阻|放大器|电容|二极管|电压|功率|电流|开关|[RIVUCS][\d]+|R(?:in|f|g)|series|parallel|amplifier|resistor|voltage|current|capacitor/i.test(q.text))
 }
 function score(q:Inquiry) {
+  if(/(?:客户|员工|同学|消费者|用户|买家|客户体验|同事|customer|user|employee).{0,16}(?:负反馈|反馈意见|negative feedback)/i.test(q.text) &&
+    !/(?:电路|闭环|放大器|电阻|环路|运放|op.?amp|circuit|loop)/i.test(q.text))return 0
   if(continuing(q))return 4
   const own=scoreTopic(q.text)
   if(own>=2)return own

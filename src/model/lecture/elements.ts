@@ -1,4 +1,5 @@
 /** 板上现在有哪些东西、各是什么样。后来动过它的，记的是最新的样子。 */
+import { revise } from './chalk/state.js'
 import { rewired } from '../circuit/lesson.js'
 import { adjusted, isLive } from './live.js'
 import { startOf, step as movePlane } from './plane.js'
@@ -21,6 +22,14 @@ export function noteElement(known: Map<string, Element>, action: Action | undefi
     known.set(plane.id, { ...plane, vectors })
     return
   }
+  if (action.type === 'revise') {
+    const drawing = known.get(action.target)
+    if (drawing?.type==='chalk') {
+      const next=revise(drawing,action)
+      if (next.ok) known.set(drawing.id,next.scene)
+    }
+    return
+  }
   if (action.type === 'rewire') {
     const diagram = known.get(action.target)
     if (diagram?.type === 'schematic') known.set(diagram.id, rewired(diagram, action))
@@ -35,11 +44,15 @@ export function noteElement(known: Map<string, Element>, action: Action | undefi
 }
 
 /** 课上现在是什么样。插话的回答里对课上的图做的改动，只留在那份回答里，不算进来，和白板上一样。 */
-export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'> & Partial<Pick<Segment, 'kind'>>)[]): Map<string, Element> {
+export function elementsOf(segments: readonly (Pick<Segment, 'steps' | 'dropped'> & Partial<Pick<Segment, 'kind'>>)[], alongCursor = false): Map<string, Element> {
   const out = new Map<string, Element>()
   for (const { kind, steps } of segments.filter(({ dropped }) => !dropped)) {
+    // Only the already-played ancestor chain can lend an edited drawing to another interruption.
     const lesson = kind === 'answer' ? new Set(out.keys()) : undefined
-    for (const action of steps.flatMap(stepActions)) if (!(action && 'target' in action && lesson?.has(action.target))) noteElement(out, action)
+    for (const action of steps.flatMap(stepActions)) {
+      if ('target' in action && lesson?.has(action.target) && !(alongCursor && action.type==='revise')) continue
+      noteElement(out,action)
+    }
   }
   return out
 }

@@ -35,6 +35,12 @@ function renamed(value: unknown): unknown {
 
 export function mendAction(raw: unknown): unknown {
   if (!isFields(raw)) return raw
+  // 图内端点、变量、标签是题目内容。只规范这张白板自己的编号。
+  if(raw.type==='chalk'||raw.type==='revise'){
+    const k=raw.type==='chalk'?'id':'target'
+    const id=raw[k]
+    return typeof id==='string'?{...raw,[k]:idFor(id)}:raw
+  }
   // 剪论文时 `from`、`to` 抄的是原文，不是编号
   if (raw['type'] === 'clip') return typeof raw['id'] === 'string' ? { ...raw, id: idFor(raw['id']) } : raw
   const action = renamed(raw) as Fields

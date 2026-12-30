@@ -1,0 +1,61 @@
+/** Shared path for the tutor's missing picture, a local what-if, and a self-contained lesson.
+ * Validate every step before showing any of it. There is no code execution or access to the network.
+ */
+import { inspect, manual, revise, type Snapshot } from './state.js'
+import { choose, type Match } from './rank.js'
+import type { Chalk, Draft, Engine, Inquiry, Proposal } from './types.js'
+import { engineOf } from './registry.js'
+
+export function suggest(match:Match,q:Inquiry,allowed?:(step:Draft['do'])=>boolean):Proposal|undefined {
+  try {
+    const plan=match.engine.plan(q)
+    if(!plan?.steps.length)return plan
+    let scene=q.previous
+    if(plan.steps.length>9)return
+    for(const step of plan.steps) {
+      if(!step.say||step.say.length>400||allowed&&!allowed(step.do))return
+      const a=step.do
+      const result=a.type==='chalk'?inspect(a,q.zh):scene&&scene.id===a.target?revise(scene,a,q.zh):undefined
+      if(!result?.ok)return {steps:[],why:result?.issues[0]??'Unknown construction target'}
+      if(result.scene.domain!==match.engine.domain)return
+      scene=result.scene
+    }
+    return plan
+  } catch { return }
+}
+
+const unsupported=(zh:boolean):Proposal=>({steps:[],why:zh?'这些条件还拼不成一张确定的图。请说明对象、数值和连接关系。':
+  'Specify objects, values and their connections to build this drawing.'})
+
+export function planQuestion(q:Inquiry):Proposal {
+  const match=choose(q)
+  return (match&&suggest(match,q))??unsupported(q.zh)
+}
+
+export type Changed = {ok:true;state:Extract<Snapshot,{ok:true}>;words:string}|{ok:false;why:string}
+function continuing(engine:Engine,previous:Chalk,text:string,zh:boolean):Changed {
+  const fail=(why?:string):Changed=>({ok:false,why:why||(zh?'没认清要改哪一处。请带上图里的名字和新的值。':'Include the object name and the new value.')})
+  if(!text.trim()||text.length>400)return fail()
+  const q:Inquiry={id:previous.id,previous,context:previous.title??'',text:text.trim(),zh}
+  const draft=suggest({engine,score:engine.score(q)},q)
+  if(!draft?.steps.length)return fail(draft?.why)
+  let current=inspect(previous,zh)
+  for (const {do:action} of draft.steps){
+    // 'Try it' can only edit this drawing. It must never replace it with a new example.
+    if(action.type!=='revise'||!current.ok||action.target!==previous.id)return fail()
+    current=manual(current.scene,action,zh)
+    if(!current.ok)return fail(current.issues[0])
+  }
+  if(!current.ok)return fail()
+  const conflict=engine.conflict?.(q,current.resolved)
+  if(conflict)return fail(conflict)
+  return {ok:true,state:current,words:draft.steps.at(-1)!.say}
+}
+
+export function whatIf(previous:Chalk,text:string,zh:boolean):Changed {
+  const engine=engineOf(previous.domain)
+  if(engine) {
+    try { return continuing(engine,previous,text,zh) } catch { /* Preserve the last valid state. */ }
+  }
+  return {ok:false,why:unsupported(zh).why!}
+}

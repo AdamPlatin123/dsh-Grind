@@ -1,0 +1,172 @@
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
+import { inspect, manual, revise, validPrediction } from '../../../model/lecture/chalk/state.js'
+import type { Revision, Snapshot } from '../../../model/lecture/chalk/state.js'
+import type { Chalk, ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import type { Item } from '../fold.js'
+import type { LecturePlayer } from '../player.js'
+import { useLocale } from '../text.js'
+import { TurnBar, TurnNote, useTrying, type Turn } from '../views/guess.js'
+import { useProgress } from '../views/progress.js'
+import { whatIf } from '../../../model/lecture/chalk/prepare.js'
+import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
+import { renderers } from './registry.js'
+
+type Drawing = Extract<Item,{kind:'chalk'}>
+type Good = Extract<Snapshot,{ok:true}>
+interface Props {
+  item:Drawing; width:number; player:LecturePlayer; frozen:boolean; turn:Turn
+}
+function unfold(item:Drawing,zh:boolean) {
+  let current=inspect(item.action,zh)
+  let before:Good|undefined
+  for(const move of item.moves) {
+    if(!current.ok)break
+    before=current
+    current=revise(current.scene,move.action,zh)
+  }
+  return {current,before}
+}
+
+export function ChalkCard(props:Props):ReactNode {
+  const zh=useLocale()==='zh'
+  const {item}=props
+  const {current,before}=useMemo(()=>unfold(item,zh),[item,zh])
+  if(!current.ok)return <div className="dt2-chalk-quiet" role="status">{zh?'这一步的条件还不完整。':'This step needs more information. '}{current.issues[0]}</div>
+  const beat=item.moves.at(-1)?.beat??item.beat
+  return <Workbench key={item.at+'-'+beat+'-'+item.moves.length} {...props} current={current} before={before} zh={zh} beat={beat}/>
+}
+
+function Picture({scene,...props}:ChalkViewProps) {
+  const box=useRef<HTMLDivElement>(null)
+  const View=renderers[scene.domain]
+  // Use board-local numeric spot keys. Part ids can be non-ASCII and must never become selectors.
+  useLayoutEffect(()=>{
+    const root=box.current
+    if(!root)return
+    const attach=()=>{
+      for(const el of root.querySelectorAll<HTMLElement>('[data-chalk-id]')){
+        const i=scene.parts.findIndex(p=>p.id===el.dataset.chalkId)
+        if(i<0)continue
+        const label=el.getAttribute('aria-label')||el.querySelector('title')?.textContent||el.textContent?.trim()||scene.parts[i]!.id
+        el.dataset.spot='ck'+i
+        el.dataset.name=label.slice(0,280)
+      }
+    }
+    attach()
+    if(typeof MutationObserver==='undefined')return
+    const updates=new MutationObserver(attach)
+    updates.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-chalk-id']})
+    return ()=>updates.disconnect()
+  },[scene])
+  return <div ref={box} className="dt2-chalk-paper">
+    {View?<View key={scene.domain} scene={scene} {...props}/>:<p>{props.zh?'请用新版课堂打开这张图。':'Open this drawing with the updated player.'}</p>}
+  </div>
+}
+
+function snapshotAt(item:Good,frame:number,zh:boolean):Good {
+  if(frame===(item.scene.at??item.study.end??0))return item
+  const output=inspect({...item.scene,at:frame},zh)
+  return output.ok?output:item
+}
+
+function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&{
+  current:Good;before:Good|undefined;beat:number;zh:boolean
+}) {
+  const progress=useProgress(player,beat)
+  const [trying,start]=useTrying(turn)
+  const [mark,predict]=useState<number>()
+  const [edits,save]=useState<Good[]>([])
+  const [issue,report]=useState('')
+  const [compare,side]=useState(item.moves.at(-1)?.action.compare===true)
+  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+  const hidden=!!item.action.guess&&item.beat>=0&&!item.moves.length&&turn.waiting
+  const base=current.scene
+  const trial=edits.at(-1)
+  const phase=useSyncExternalStore(player.subscribe,player.getView,player.getView).phase
+  const editing=!!trial&&!hidden&&phase!=='playing'
+  const [rewriting,open]=useState(false)
+  const scrubbing=useRef(false)
+  useLayoutEffect(()=>{
+    if(trial&&phase==='playing'){
+      save([]);report('');open(false);side(item.moves.at(-1)?.action.compare===true)
+      scrubbing.current=false
+    }
+  },[trial,phase,item])
+  const end=current.study.end??0
+  const to=base.at??end
+  const from=before?(item.moves.at(-1)?.action.at===undefined?to:before.scene.at??before.study.end??0):0
+  const frame=hidden||reduced||!end||player.durationOf(beat)===0?to:
+    Math.round(Math.min(from,end)+(to-Math.min(from,end))*progress)
+  const visible=useMemo(()=>snapshotAt(current,frame,zh),[current,frame,zh])
+  const model=editing?trial:visible
+  const {scene,resolved,study}=model
+  const set=(patch:Revision,replace=false)=>{
+    const result=manual(scene,patch,zh)
+    if(!result.ok){report(result.issues[0]??'');return}
+    report('')
+    save(items=>[...items.slice(-64,replace&&items.length>1?-1:undefined),result])
+  }
+  const change=(patch:Revision)=>{scrubbing.current=false; set(patch)}
+  const seek=(at:number)=>{set({at},scrubbing.current);scrubbing.current=true}
+  const adjust=(text:string)=>{
+    const result=whatIf(scene,text,zh)
+    if(!result.ok){report(result.why);return}
+    scrubbing.current=false
+    report('');save(items=>[...items.slice(-64),result.state]);open(false)
+  }
+  const activeEnd=study.end??0
+  const at=scene.at??activeEnd
+  const peer=editing?current:before
+  const paired=!!peer&&compare&&!hidden
+  const narrow=width<=490 || paired && width>=610
+  const editable=editing&&!frozen
+  const selected=scene.focus??[]
+  const pick=(id:string)=>change({focus:selected.length===1&&selected[0]===id?[]:[id]})
+  const proposed=hidden?mark:editing||item.moves.length?undefined:turn.guess?.[0]
+  const reset=()=>{save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
+  const ask=turn.onAsk&&editable?changes(base,scene,zh):''
+  const caption=hidden?undefined:study.caption
+  const panel=<Picture scene={resolved} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
+    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>
+  const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
+  const title=hidden?undefined:scene.title
+  return <div className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
+      data-mode={hidden?'guess':editing?'explore':'lesson'}>
+    {(title||!frozen&&!hidden||scene.example)&&<div className="dt2-chalk-heading">
+      <strong>{scene.example&&<span className="dt2-chalk-example">{zh?'例':'Example'}</span>}{title}</strong>
+      {!frozen&&!hidden&&<button type="button" className="dt2-chalk-op dt2-chalk-mode" data-chalk-explore
+        onClick={()=>{if(editing)reset();else {player.pause();save([visible]);side(false)}}}>
+        {editing?(zh?'↶ 回到板书':'↶ Restore'):(zh?'自己试试':'Try it')}</button>}
+    </div>}
+    {other?<div className="dt2-chalk-trace"><div>
+      <div className="dt2-chalk-compare">{editing?(zh?'原题':'Original'):(zh?'刚才':'Before')}</div>
+      <Picture scene={other.resolved} zh={zh} narrow={narrow} hidden={false}/>
+      {other.study.caption&&<p className="dt2-chalk-caption">{other.study.caption}</p>}
+    </div><div><div className="dt2-chalk-compare">{zh?'现在':'Now'}</div>
+      {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
+    </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
+    {hidden&&study.prediction&&<TurnBar invite={item.action.guess} turn={turn} trying={trying}
+      ready={mark!==undefined&&validPrediction(item.action,[mark])} touched={mark!==undefined}
+      onStart={start} onReset={()=>predict(undefined)} onReveal={()=>{if(mark!==undefined)turn.decide([mark])}}>
+      <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
+    </TurnBar>}
+    {!hidden&&!editing&&item.beat>=0&&!item.moves.length&&turn.guess&&frame===to&&
+      <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}
+    {editable&&<>
+      {activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
+      {!!scene.vars?.length&&<div className="dt2-chalk-controls">{scene.vars.map(k=>
+        <Parameter key={k.name} k={k} change={value=>change({vars:scene.vars!.map(other=>k===other?{...k,value}:other)})}/>)}</div>}
+      {rewriting&&<Rewrite zh={zh} apply={adjust}/>}
+      {issue&&<p role="status" className="dt2-chalk-issue">{issue}</p>}
+      <div className="dt2-chalk-tools">
+        <button type="button" className="dt2-chalk-op dt2-chalk-reset" onClick={reset}>{zh?'回到板书':'Restore'}</button>
+        <button type="button" className="dt2-chalk-op" disabled={edits.length<2} onClick={()=>{scrubbing.current=false;save(edits.slice(0,-1));report('')}}>{zh?'撤回':'Undo'}</button>
+        <button type="button" className="dt2-chalk-op" aria-pressed={paired} onClick={()=>side(!compare)}>{zh?'对比':'Compare'}</button>
+        <button type="button" className="dt2-chalk-op" aria-expanded={rewriting} data-chalk-rewrite
+          onClick={()=>{open(!rewriting);report('')}}>{zh?'用一句话改':'Edit in words'}</button>
+        {ask&&<button type="button" className="dt2-chalk-op" onClick={()=>turn.onAsk?.(ask)}>{zh?'按改后条件问':'Ask about my change'}</button>}
+      </div>
+    </>}
+  </div>
+}

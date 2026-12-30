@@ -7,6 +7,7 @@ import { modelOf, studies } from '../../model/lecture/physics/registry.js'
 import { allowedOffer, offersFor, type ShelfLesson } from '../../model/lecture/shelf.js'
 import { cardOf } from '../../model/lecture/talk.js'
 import type { LectureView } from '../../model/lecture/types.js'
+import { constructionGuide } from './construction.js'
 import { boardGuidance } from './demo-guidance.js'
 import { demoInstructions, demoSettings, directDemos } from './physics.js'
 
@@ -73,5 +74,6 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
     return lines.join('\n') + guidance
   }
   const text = list(false)
-  return text.length < 3600 ? text : list(true)
+  const construction=constructionGuide(view,scope)
+  return construction + (text.length + construction.length < 3600 ? text : list(true))
 }

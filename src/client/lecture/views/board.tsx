@@ -1,6 +1,5 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-
 import { stepActions } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
@@ -34,13 +33,13 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { ChalkCard } from '../chalk/board.js'
 import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
 import { UnitView, WriteCard } from './write.js'
-
 export interface BoardProps extends EndProps {
   readonly player: LecturePlayer
   readonly view: PlayerView
@@ -62,7 +61,6 @@ export interface BoardProps extends EndProps {
   /** 换学习者来讲：结尾卡先收起来，`goto` 说白板翻到哪。`desk`：面前只摆这几张图和数据；没有就是整块白板，`covered` 时挡住关键的字。 */
   readonly talk?: { readonly covered: boolean; readonly goto: Goto | null; readonly desk: Desk | null; /** 正指着哪样东西讲。 */ readonly at?: string | undefined } | undefined
 }
-
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
 const ANSWER_INSET = 48
 /** 白板够宽时，字和图各占一边，讲到后面图还看得见；先讲到的那样放左边。再窄就上下排。 */
@@ -82,12 +80,12 @@ const DOCK_LAP = 56
 const COLUMN_WIDTH = 760
 
 /** 算作图的几样，宽白板上放在另一边。 */
-const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene'])
+const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'chalk', 'scene'])
 /** 按格子和坐标画的，跟着字号整个放大缩小；其余的用字搭成，字号变了自己会变。 */
 const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'molecule', 'circuit', 'ray', 'scene'])
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
 /** 主图和实验：讲它的时候一直停在眼前。 */
-const isMain = ({ kind }: Pick<Item, 'kind'>): boolean => kind === 'scene' || kind === 'physics'
+const isMain = ({ kind }: Pick<Item, 'kind'>): boolean => kind === 'scene' || kind === 'physics' || kind === 'chalk'
 const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
 /** 从学习者自己的资料上来的：书页、卷子上的题、论文上剪的一块。 */
 const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
@@ -99,7 +97,7 @@ function kindsIn(beats: PlayerView['beats']): ReadonlyMap<string, ReadonlySet<st
 }
 const some = (kinds: ReadonlySet<string> | undefined, of: ReadonlySet<string>): boolean => [...kinds ?? []].some((kind) => of.has(kind))
 function splitting(kinds: ReadonlyMap<string, ReadonlySet<string>>): ReadonlySet<string> {
-  const ids = [...kinds].flatMap(([id, own]) => ((some(own, FIGURES) && (some(own, TEXTS) || (own.has('table') && (own.has('physics') || own.has('scene'))) || own.has('ask') || some(own, SHEETS))) || (some(own, SHEETS) && some(own, TEXTS)) ? [id] : []))
+  const ids = [...kinds].flatMap(([id, own]) => ((some(own, FIGURES) && (some(own, TEXTS) || (own.has('table') && (own.has('physics') || own.has('chalk') || own.has('scene'))) || own.has('ask') || some(own, SHEETS))) || (some(own, SHEETS) && some(own, TEXTS)) ? [id] : []))
   return new Set(ids)
 }
 /**
@@ -301,6 +299,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'chalk': return <ChalkCard width={width} item={item} player={player} turn={turnOf(item.beat)} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
@@ -344,12 +343,12 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
             if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
-            const covered = group.items.find(i => i.kind === 'physics' && i.action.guess &&
+            const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&
               (player.heldAt(i.beat) || (player.guessAt(i.beat) && (view.active === i.beat || player.parkedAt(i.beat)))))
             const two = !covered && split.has(group.segmentId) && group.items.length > 0
             const own = kinds.get(group.segmentId)
             // 这一段里有主图或者实验：图那边只放它，别的都放字那边，它一直停在眼前，提问的时候也看得见
-            const main = own?.has('scene') === true || own?.has('physics') === true
+            const main = own?.has('scene') === true || own?.has('physics') === true || own?.has('chalk') === true
             const both = width - inset - SPLIT_GAP
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
             const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
@@ -378,7 +377,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                   {onHear && group.kind === 'lesson' && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-wb-hear" data-dt2-wb-hear={group.segmentId} aria-label={copy.hearAgain} title={copy.hearAgain} onClick={() => { setFollow(true); onHear(group.segmentId) }}><Icon name="refresh" size={16} /></button>}
                 </div>
               )}
-              {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics')
+              {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics'||kind === 'chalk')
                 // 量到宽度前、窄屏和先猜时沿用双栏里放图的那个节点。改排版不卸载实验，也不打乱单栏原有顺序。
                 ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : group.items, room)}</div></div>]
                 : items(group.items, room)}

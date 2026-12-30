@@ -9,7 +9,7 @@ import { modelOf, settings, stopTime, tuned } from './physics/registry.js'
 import { stepActions, stepKey } from './types.js'
 import type { LessonCard, PhysicsAction, Segment, SegmentKind, Step } from './types.js'
 
-export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
+export const SIGHTS: ReadonlySet<string> = new Set<Element['type']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'chalk', 'scene', 'page', 'exam', 'clip', 'versus', 'brace'])
 /** 只有锚定到原来那一步、并且确实补了图的答复才能消掉重画入口。旧课仍沿用旧的方式。 */
 export function needsRedraw(parts:readonly Segment[],part:Segment,index:number):boolean {
   if (!part.lost?.includes(index))return false
@@ -17,7 +17,7 @@ export function needsRedraw(parts:readonly Segment[],part:Segment,index:number):
   const required=part.redraw?.some(g=>g.index===index)
   return !parts.some(s=>s.kind==='answer' && s.anchor===at && !s.question && !s.circled && !s.correction && !s.dropped &&
     (!required || s.steps.some((step,i)=>!s.lost?.includes(i) && stepActions(step).some(a=>
-      ['show','tune'].includes(a.type) || SIGHTS.has(a.type) && !['table','versus','brace'].includes(a.type)))))
+      ['show','tune','revise'].includes(a.type) || SIGHTS.has(a.type) && !['table','versus','brace'].includes(a.type)))))
 }
 /** 两三句话的一小段，不用问。 */
 const SHORT = 4
@@ -38,7 +38,10 @@ function evidence(parts: readonly Part[]): Evidence[] {
     for (const a of part.steps.flatMap(stepActions)) {
       if (!a) continue
       let item: Evidence | undefined
-      if (a.type === 'tune') {
+      if (a.type==='revise') {
+        const old=current.get(a.target)
+        if(old?.kind==='chalk')item={...old,content:old.content.concat(a.focus??[],a.add?.map(p=>p.id)??[])}
+      } else if (a.type === 'tune') {
         const prior = current.get(a.target)?.model
         if (prior) item = { kind: 'physics', id: a.target, content: [], model: tuned(prior, a) }
       } else if (a.type === 'fill') {
@@ -46,6 +49,7 @@ function evidence(parts: readonly Part[]): Evidence[] {
         if (old?.kind === 'table') item = { ...old, content: [...old.content, ...a.values] }
       } else if ('id' in a && SIGHTS.has(a.type)) {
         const content = 'label' in a && a.label ? [a.label] : []
+        if (a.type==='chalk')content.push(a.domain,a.title??'',...a.parts.flatMap(p=>[p.id,p.kind]))
         if (a.type === 'table') content.push(...a.rows.flat(), ...a.rows.map(row => row.join('')))
         if (part.title) content.push(part.title)
         item = { kind: a.type, id: a.id, content, ...(a.type === 'physics' ? { model: a } : {}) }

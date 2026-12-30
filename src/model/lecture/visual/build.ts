@@ -1,0 +1,227 @@
+/** Negotiate the construction at the current step. Only visible facts can be edited. */
+import { beside,followCue } from './cue.js'
+import { suggest as propose } from '../chalk/prepare.js'
+import { inspect,revise } from '../chalk/state.js'
+import { summary } from '../chalk/describe.js'
+import { choose, type Match } from '../chalk/rank.js'
+import type { Chalk, ChalkDomain, Draft, Inquiry, Revise } from '../chalk/types.js'
+import { engineOf } from '../chalk/registry.js'
+import { aboutTerms } from '../physics/choose.js'
+import { handsOf } from '../pending.js'
+import { ActionSchema } from '../schema.js'
+import { inviteOf } from '../guess.js'
+import type { Element } from '../elements.js'
+import type { Action, Step } from '../types.js'
+import type { Demand, PartContext } from './demand.js'
+import { wordsOnly } from './sight.js'
+import { held } from './sketch-common.js'
+
+const tag:Record<ChalkDomain,Demand['kind']>={
+  graph:'structure',math:'function',motion:'force',signal:'timing',circuit:'wiring',matter:'micro',solid:'space',flow:'process',quantum:'micro',
+}
+const intro=/^(?:(?:今天|这节课|我们|先|一起来|下节课|稍后|后面|接下来|这[一节段]|你会|很高兴|你好|欢迎|we will|later|welcome|hello|next time).{0,45})(?:介绍|将要|会讲|学习|认识|了解|目标|准备好|课后|介绍一下|回顾一下|下次再|talk about|will learn|will cover)/i
+const plain=/翻译|拼写|怎么念|怎么读|词源|纯定义|只说定义|只讲定义|只要定义|只解释名词|不举例|名词解释|术语表|英文怎么说|definition only|only (?:the )?definition|no examples?|how to pronounce|translate|etymology/i
+const drawing=/经过|沿|相交|切线|阴影|围成|箭头|节点|顶点|走到|起点|边权|出边|接到|连接|流向|移动|转动|滑动|时刻|轨迹|方向|作用|瞬间|跨过|夹角|两端|对应|截面|水平|竖直|分量|摆在|网孔|路径|串联|并联|图上|左边|右边|下方|斜率|抵消|相位|波形|发出|交汇|同时|顺序|\b(?:from|connects?|point|follow|towards?|through|between|edge|forces?|flow|against|turns?|crossing|nodes?|intersection|signal)\b/i
+const alteration=/改(?:成|为|到|接|变|一下)|加(?:上|一|条|个|入)|去掉|断开|拆掉|删|移除|多一|少一|换(?!乘)|调(?:到|成|高|低)|重新接|反过来|翻转|再(?:把|从|将)|\b(?:change|what if|instead|add|remove|delete|move|replace|swap|modify|reverse|now|raise|lower|starting at)\b/i
+const numerical=/[0-9]+(?:[.,]\d+)?\s*(?:[mknuμµMG]?((V|A|Hz|F|H|Ω|N|W|C|T|s|g|m)\b)|[°度米秒伏安欧牛克])|[=＝→↔]|\(\s*[-+]?\d|\d\s*[,，、]\s*[-+]?\d|\b[A-Za-z]\d*\s*[-—>→·↔]\s*[A-Za-z]\d*\b/i
+const given=/已知|设有|给(?:出|定)|如题|原题|分别为|取值|设为|初始|读数|邻接表为|from [A-Z]\b|\bgiven\b/i
+
+export function topicOf(frame:PartContext) {
+  const {lecture}=frame.view
+  const questions=frame.kind==='answer'?handsOf(lecture).filter(h=>frame.replyTo?.includes(h.id)):[]
+  const hand=questions.length===1?questions[0]:undefined
+  const selected=hand?.point??(frame.covers?.length===1?frame.covers[0]:lecture.point)
+  const point=selected?frame.points[selected-1]:undefined
+  const goal=frame.lesson?.ask||lecture.want||lecture.topic
+  const original=[lecture.topic,frame.lesson?.title,point,frame.title].filter(Boolean)
+  const source=hand?.question||hand?.asked?.words||point||goal
+  return {source,context:[...new Set([goal,...original])].filter(Boolean).join('\n'),hand,multiple:questions.length>1}
+}
+
+const suggest=(match:Match,q:Inquiry)=>propose(match,q,action=>ActionSchema.safeParse(action).success)
+
+interface Paint {
+  step?:Step
+  status?:string
+  missing?:{d:Demand; why:string; remove:boolean}
+}
+interface Scope {
+  frame:PartContext
+  known:ReadonlyMap<string,Element>
+  steps:readonly Step[]
+  index:number
+  latest:string
+  id:()=>string
+  d:Demand|undefined
+  standard:()=>Action|undefined
+  pending:Map<string,readonly Draft[]>
+}
+
+export function notice(action:Action|undefined,known:ReadonlyMap<string,Element>):string|undefined {
+  const item=action&&('id' in action?action:'target' in action?known.get(action.target):undefined)
+  if(item?.type!=='chalk')return
+  return '#'+item.id+' '+summary(item)
+}
+
+function related(text:string,a:Chalk) {
+  return a.parts.some(p=>p.id.length>1&&text.includes(p.id))
+}
+
+function incompatible(q:Inquiry,s:Chalk):string|undefined {
+  try {
+    const engine=engineOf(s.domain)
+    if(!engine?.conflict)return
+    return engine.conflict(q,s)
+  } catch { return 'Check these conditions against the original question.' }
+}
+
+/** A previously prepared example may be brought forward, but its prediction and contents after this step may not. */
+function sceneWith(a:Chalk|Revise,known:ReadonlyMap<string,Element>) {
+  if(a.type==='chalk')return inspect(a)
+  const prior=known.get(a.target)
+  return prior?.type==='chalk'?revise(prior,a):undefined
+}
+
+function shape(s:ChalkDomain,step:Step,zh:boolean):Demand {
+  return {kind:tag[s],line:step.say,models:[],context:[],conditions:'',zh,explicit:true}
+}
+
+const ordinary=new Set(['write','derive','table','term','brace','versus','mark','light','fill'])
+const incompatibleOld=(a:Action|undefined,domain:ChalkDomain,scope:Scope):boolean=>{
+  if(!a||ordinary.has(a.type))return false
+  if(inviteOf(a)||!('id' in a))return false
+  if(a.type==='diagram')return domain==='graph'||domain==='circuit'||domain==='motion'||domain==='solid'||domain==='signal'
+  if(a.type==='picture')return true
+  if(a.type==='physics')return domain==='graph' && !['bfs','dfs','dijkstra'].includes(a.model) && !scope.d?.models.includes(a.model)
+  return ['math','motion'].includes(domain)?a.type==='timeline':domain==='graph'&&['bars','plane','plot','molecule','circuit','ray'].includes(a.type)
+}
+
+function fitsSource(match:Match,q:Inquiry,first:Draft) {
+  // A bare concept permits a labelled example. A learner's concrete numbers never license swapping in such an example.
+  if(first.do.type==='chalk'&&first.do.example&&(given.test(q.text)||numerical.test(q.text)))return false
+  return first.do.type==='revise'||first.do.domain===match.engine.domain
+}
+
+export function buildFor(scope:Scope):Paint|undefined {
+  const {frame,steps,index,d,known}=scope
+  const step=steps[index]!
+  const a=step.do
+  if(a?.type==='ask'||a?.type==='cross')return
+  const {source,context,hand,multiple}=topicOf(frame)
+  const zh=frame.view.lecture.locale==='zh'
+  const direct=a?.type==='chalk'||a?.type==='revise'
+  if(wordsOnly(source)||wordsOnly(hand?.question??frame.view.lecture.want??frame.view.lecture.topic)||plain.test(source)||aboutTerms(source)){
+    return direct?{step:{say:step.say}}:undefined
+  }
+  if(multiple&&!direct)return
+  const first=index===0
+  const answered=frame.kind==='answer'
+  const shown=known.get(scope.latest)
+  const requested=a&&'target' in a?known.get(a.target):undefined
+  const [section,beat,secondary]=hand?.asked?.at.split(':')??[]
+  const picked=section&&beat!==undefined?frame.prior.find(p=>p.id===section)?.steps[Number(beat)]:undefined
+  const targetAction=secondary==='v'?picked?.beside:picked?.do
+  const atCircle=first&&targetAction?known.get('target' in targetAction?targetAction.target:'id' in targetAction?targetAction.id:''):undefined
+  const prior=requested?.type==='chalk'?requested:shown?.type==='chalk'?shown:atCircle?.type==='chalk'?atCircle:
+    [...known.values()].reverse().find((e):e is Chalk=>e.type==='chalk')
+  const active=prior&&(!scope.latest||shown?.id===prior.id||requested?.id===prior.id)
+  const previous=active?prior:undefined
+  const opening=answered||!frame.prior.some(s=>s.kind==='lesson')||!!frame.covers?.length
+  const fresh=opening&&(first||!scope.latest&&drawing.test(step.say))
+  const line=step.say+(a?.type==='write'&&a.text!==step.say?' '+a.text:'')
+  const sourceQ:Inquiry={text:source,context,id:'',previous,zh}
+  const spoken:Inquiry={...sourceQ,text:line}
+  const target=choose(sourceQ)
+  const now=choose(spoken)
+  const actual=direct?sceneWith(a,known):undefined
+  if(direct) {
+    const kind=a.type==='chalk'?a.domain:prior?.domain??target?.engine.domain
+    if(!kind)return
+    const why=!actual?'That drawing is outside the current playback.':!actual.ok?actual.issues.join(' '):
+      fresh&&target&&target.engine.domain!==kind&&target.score>=3&&now?.engine.domain!==kind?'Use the subject of the current question.':
+      fresh?incompatible(sourceQ,actual.resolved):undefined
+    if(why)return {missing:{d:shape(kind,step,zh),why,remove:true}}
+    if(a.type==='revise')scope.pending.delete(a.target)
+    return {step}
+  }
+  if(held.test(line)||/(?:先给出|只说|记下|明确|回顾).{0,32}(?:定义|读音)|稍后再|将来再|下一节再|next time/i.test(step.say)||plain.test(step.say)||aboutTerms(step.say)||intro.test(step.say)&&!drawing.test(line))return
+  const editing=!!previous&&(alteration.test(line)||!!hand&&first&&alteration.test(source))
+  if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}
+  if(a&&('target' in a||inviteOf(a))&&!ordinary.has(a.type))return
+  // No topic-driven picture on a lexical definition, an upcoming assignment, or the setup of an imminent prediction.
+  if(steps.slice(index+1).some(s=>inviteOf(s.do)!==undefined)&&!editing)return
+  // A subject heading is context, not a request for an unrelated worked example.
+  const broad=/^(?:电路|电子技术|电路原理|电路基础|模电|数电|模拟电路|模拟电子技术|数学|物理|计算机(?:科学)?|数据结构|高等数学|线性代数|大学物理|化学|生物化学|工程制图|electronics|circuits?|mathematics|physics|computer science|chemistry)[.。?!？\s]*$/i
+  const explicit=fresh&&target&&(!previous||answered)&&(!broad.test(source)||!now&&drawing.test(line)&&target.score>=3)
+  const current=explicit?target:now
+  if(previous&&!editing&&(!a||ordinary.has(a.type))&&(!current||current.engine.domain===previous.domain)){
+    const cue=followCue(previous,hand&&first?source+' '+line:line,scope.pending.get(previous.id))
+    if(cue)return {step:beside(step,cue),status:'continued'}
+    if(!scope.latest&&visibleReference(previous,line,previous.id))
+      return {step:beside(step,{type:'show',target:previous.id}),status:'reused'}
+    if(scope.latest===previous.id&&visibleReference(previous,line,scope.latest)&&!d?.analog&&!d?.mismatch)return {step}
+  }
+  if(!current) {
+    if(visibleReference(previous,line,scope.latest)&&d&&!editing&&['function','process','structure','wiring'].includes(d.kind))return {step}
+    return
+  }
+  const domain=current.engine.domain
+  const same=previous?.domain===domain
+  const mismatch=incompatibleOld(a,domain,scope)
+  if(a&&!ordinary.has(a.type)&&!mismatch)return
+  if(!d&&!drawing.test(line)&&!editing&&!explicit&&(!now||now.score<3))return
+  if(!explicit&&!editing&&same&&scope.latest===previous.id)return {step}
+  if(!explicit&&!editing&&!d&&first&&prior)return
+  const hard=!!(d?.models.length||d?.device||d?.analog||d?.sight)
+  // Existing discipline-specific drawings already cover these conditions. Use a new construction for combinations that need it.
+  if(d&&!editing&&!same&&domain!=='graph'&&!mismatch) {
+    // Prefer the original board when it already represents the whole setup. An earlier
+    // specialized lab is not a substitute for editing a live topology or a shared parameter.
+    const standard=scope.standard()
+    const build=/(?:改一|改成|改为|移到|拖动|另加|动态|联动|实时|任意|自定|同时调|换成|variable|interactiv|drag|change the)/i.test(source+' '+line)
+    const particular=numerical.test(source)&&!numerical.test(line)
+    if(!build && standard && (standard.type==='physics'||!particular))return
+    if(!build && (d.analog||d.device) && !particular)return
+    if(hard&&!explicit&&current.score<3)return
+  }
+  const spokenData=!editing&&(numerical.test(line)||given.test(line))&&now?.engine.domain===domain
+  const input=explicit&&(!spokenData||numerical.test(source)||given.test(source))?sourceQ:spoken
+  const id=mismatch&&a&&'id' in a&&a.type!=='picture'?a.id:scope.id()
+  const q:Inquiry={...input,id}
+  const result=suggest(current,q)
+  const built=result?.steps[0]
+  if(!built||!fitsSource(current,q,built)){
+    if(result?.why&&(!d||editing)&&current.score>=3&&(!same||editing)&&!hard)
+      return {missing:{d:shape(domain,step,zh),why:result.why,remove:mismatch}}
+    return
+  }
+  let added=built.do
+  const snapshot=sceneWith(added,known)
+  if(!snapshot?.ok)return
+  if(added.type==='chalk'){
+    if(added.example&&same)return scope.latest===previous.id?{step}:undefined
+    if(added.guess) { added={...added};delete added.guess }
+    if(result&&result.steps.length>1)scope.pending.set(added.id,result.steps.slice(1))
+    // If the first sentence already relies on a matrix, intersection or final time, show that
+    // view here. Do not wait for an arbitrary second sentence.
+    const cue=followCue(added,line,scope.pending.get(added.id))
+    if(cue){
+      const advanced=revise(added,cue,zh)
+      if(advanced.ok)added=advanced.scene
+    }
+  }else if(added.add||added.drop||added.set)scope.pending.delete(added.target)
+  const final=sceneWith(added,known)
+  if(!final?.ok)return
+  const why=incompatible(q,final.resolved)
+  if(why)return {missing:{d:shape(domain,step,zh),why,remove:mismatch}}
+  if(same&&added.type==='chalk'&&!editing&&index>0)return {step}
+  const patch=added
+  const keep=!!a&&(ordinary.has(a.type)||a.type==='picture')
+  const use=patch.type==='chalk'&&patch.example&&!/(?:例如|举.{0,4}例|比如|for example|suppose)/i.test(step.say)
+  // The board announces its own example. Never add a stock teacher line or move a hand/question anchor.
+  return {step:keep?{...step,beside:patch}:{say:step.say,do:patch},status:use?'example':'constructed'}
+}
+
+function visibleReference(scene:Chalk|undefined,text:string,latest:string):boolean {
+  return !!scene&&latest===scene.id&&(related(text,scene)||/图中|图上|这一条|这个点|这里|这条边|this (?:node|edge|curve|point)/i.test(text))
+}

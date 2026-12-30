@@ -1,0 +1,311 @@
+import type { Change, Chalk, Inquiry, Part, Proposal, Revise } from './types.js'
+import { fmt, n, trace, vector, where } from './motion-calc.js'
+
+
+const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
+const optics=/(?:折射率|斯涅尔|入射角|光的折射|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
+const fields=/(?:点电荷|场强叠加|电场强度|合电场|洛伦兹力|洛仑兹力|电场叠加|point charges?|electric field|lorentz force)/i
+const change=/(?:改(?:为|成|到|变)|换|去掉|撤(?:去|掉)|调|增加|再加|移(?:到|动)|不再|remove|move|replace|change|instead|increase|add)/i
+const diversion=/(?:折射出|工作压力|心理压力|消费力|影响力|作用力与反作用力|场效应|场景|数据库|听写|单词|reaction pair|figuratively|influence)/i
+const decimal=String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?`
+const rx=(source:string,flags='i')=>new RegExp(source.replaceAll('NUM','('+decimal+')'),flags)
+const read=(s:string,pattern:string)=>{const a=rx(pattern).exec(s);return a?Number(a[1]):undefined}
+const clean=(v:string)=>v.replace(/([0-9.])\s*克(?!服)/g,'$1 g').normalize('NFKC').replace(/[–−]/g,'-').replace(/[，；]/g,',').replace(/千克|公斤/g,'kg')
+  .replace(/米每秒/g,'m/s').replace(/(\d)\s*千牛(?:顿)?/g,'$1 kN')
+  .replace(rx('NUM\\s*(?:kN|KN)(?![A-Za-z])','g'),(_,x)=>String(Number(x)*1000)+' N').replace(/秒钟?|seconds?|secs?/gi,'s').replace(/牛顿(?!第)|牛(?!顿)|newtons?/gi,'N')
+const numbers=(v:string)=>[...v.matchAll(new RegExp(decimal,'g'))].map(m=>Number(m[0]))
+const actual=/(?:\d\s*(?:kg|g\b|N\b|N\s*[的向]|秒|s\b|米|[npμu]?C\b|[安电牛伏]|°|度|m\b|T\b)|[=:]\s*[+−-]?\d|\(\s*[+−-]?\d|已知|题给|given\b)/i
+function subject(s:string) {
+  if(fields.test(s))return 'probe'
+  if(optics.test(s))return 'ray'
+  if(axes.test(s)||/(?:向[上下左右东西南北]|left|right).{0,8}\d+\s*N|\d+\s*N(?![a-z]).{0,9}(?:向[上下左右东西南北]|left|right)/i.test(s))return 'body'
+  return
+}
+export function score(q:Inquiry):number {
+  const s=clean(q.text)
+  if(diversion.test(s))return 0
+  if(q.previous?.domain==='motion'&&change.test(s)&&/力|电荷|角|速度|时间|\bN\b|[nμ]C|F\d|F[xy]|mass|force|angle|charge/i.test(s))return 5
+  const kind=subject(s)
+  if(kind)return actual.test(s)||/叠加|共点力|合力|受力分析|平行介质|分层|折射定律|net force|refraction|free.body/i.test(s)?4:2
+  return subject(q.context)&&actual.test(s)&&/受|光|介质|电荷|合力|拉|推|力|charge|force|angle/.test(s)?2:0
+}
+
+const directions:Record<string,number>={'右':0,'东':0,'左':180,'西':180,'上':90,'北':90,'下':-90,'南':-90,right:0,east:0,left:180,west:180,up:90,north:90,down:-90,south:-90}
+function direction(s:string):number|undefined {
+  s=s.replace(/(?:坡|斜|平|桌|地|水)面[上下]|(?:物体|小球|箱子|木块)上/g,'')
+  if(/(?:正?左|正?右)[上下]|[东西]偏[南北]/.test(s)&&!/\d\s*(?:°|度)/.test(s))return
+  const match=s.match(/(?:水平|竖直|垂直)?(?:向|往|朝)?([右左上下东西南北])(?!(?:面|次|课|午|个|一|限|的?端))|\b(right|left|east|west|north|south|up|down)(?:ward)?s?\b/i)
+  const angle=read(s,'NUM\\s*(?:°|度|degrees?)')
+  const word=(match?.[1]??match?.[2]??'').toLowerCase()
+  const cardinal=directions[word]
+  if(angle===undefined)return cardinal
+  if(/左下|西偏南/.test(s))return 180+angle
+  if(/左上|西偏北/.test(s))return 180-angle
+  if(/右下|东偏南|水平.{0,3}下方|below (?:the )?(?:horizontal|positive)/.test(s))return -angle
+  return /竖直|垂直于|normal to/i.test(s)?undefined:angle
+}
+const onlyForces=(s:string)=>s.replace(rx('(?:g\\s*[=:为取]?\\s*)?NUM\\s*N\\s*/\\s*kg','gi'),'')
+function forces(s:string):Part[] {
+  const cleaned=onlyForces(s),out:Part[]=[]
+  const pairs=[...cleaned.matchAll(rx('(?:F([0-9]+)?\\s*(?:=|为|:)?\\s*)?[（(]\\s*NUM\\s*[,，]\\s*NUM\\s*[）)]\\s*N(?![a-z])','g'))]
+  if(pairs.length)return pairs.map((m,i)=>({kind:'force',id:'F'+(m[1]??i+1),on:'A',fx:Number(m[2]),fy:Number(m[3])}))
+  const ns=[...cleaned.matchAll(rx('NUM\\s*N(?![a-z/])','gi'))]
+  // Only a relative angle is specified. Choose the first force as the positive x axis.
+  const between=read(cleaned,'(?:夹角|angle between (?:the )?(?:two )?forces)\\s*(?:为|是|=|is)?\\s*NUM\\s*(?:°|度|degrees?)')
+  if(ns.length===2&&between!==undefined){
+    if(between<0||between>180||/向[左右上下东南西北]|斜面|水平面|[a-z]ward/i.test(cleaned))return []
+    return ns.map((m,i)=>({kind:'force',id:'F'+(i+1),on:'A',angle:between*i,value:Number(m[1])}))
+  }
+  const segments=cleaned.split(/[,、;。]|以及|\band\b/).map(v=>v.trim())
+  for(const [i,m] of ns.entries()){
+    const start=m.index,end=start+m[0].length
+    const before=cleaned.slice(i?ns[i-1]!.index+ns[i-1]![0].length:0,start)
+    const after=cleaned.slice(end,ns[i+1]?.index??cleaned.length)
+    const from=before.split(/[,、;。]|和|以及|\band\b/).at(-1)??''
+    const to=after.split(/[,、;。]|和|以及|\band\b/)[0]??''
+    let clause=from+' '+to
+    const onSlope=/(?:斜面|incline)/i.test(cleaned)
+    if(onSlope){
+      const pitch=read(cleaned,'NUM\\s*(?:°|度|degrees?)')
+      if(pitch===undefined)return []
+      const along=clause.match(/(?:沿|顺)(?:着)?斜面(?:向|往|朝)([上下])/)
+      if(along)clause=String(pitch+(along[1]==='下'?180:0))+'°'
+      else if(/(?:斜面|倾角|坡度)/.test(clause))clause=clause.replace(rx('NUM\\s*(?:°|度|degrees?)'),'')
+    }
+    if(/重力|支持力|静摩擦力|friction|normal force|weight/i.test(clause)&&/水平面|斜面|\bg\s*(?:=|取)|incline|surface/i.test(s))return []
+    let angle=direction(clause)
+    if(angle===undefined&&ns.length===1)angle=direction(segments.filter(v=>!/(?:斜面|倾角|质量|初速)/.test(v)).join(' '))
+    if(angle===undefined&&/分别|respectively/i.test(cleaned)){
+      const list=[...cleaned.matchAll(/(?:向|往|朝)([左右上下东西南北])/g)]
+      if(list.length===ns.length)angle=directions[list[i]![1]!]
+    }
+    if(angle===undefined&&ns.length===2&&/互相垂直|相互垂直|垂直的两|perpendicular/i.test(s))angle=90*i
+    if(angle===undefined)return []
+    const label=from.match(/(?:^|\s)(F\d+)\s*(?:为|=|:)?/i)?.[1]
+    out.push({kind:'force',id:label??'F'+(i+1),on:'A',angle,value:Number(m[1])})
+  }
+  return out
+}
+function massInKg(s:string) {
+  const kg=read(s,'NUM\\s*kg\\b')
+  if(kg!==undefined)return kg
+  const grams=read(s,'NUM\\s*g\\b(?!\\s*[=取为])')
+  return grams===undefined?undefined:grams/1000
+}
+
+function mechanics(s:string,example:boolean):Part[]|undefined {
+  if(example) {
+    const body:Part={kind:'body',id:'A',m:2}
+    if(/斜面|inclined/.test(s))return [{...body,g:9.8,slope:28,mu:0.2,speed:1.5},{kind:'clock',id:'time',duration:2.5}]
+    const perpendicular=/垂直|perpendicular/i.test(s)
+    const pull:Part[]=[{kind:'force',id:'F1',on:'A',value:4,angle:0},{kind:'force',id:'F2',on:'A',value:3,angle:perpendicular?90:120}]
+    return [body,...pull,...(/运动|第二定律|acceleration|motion/.test(s)?[{kind:'clock',id:'time',duration:1.5}]:[])]
+  }
+  const parts=forces(s)
+  const body:Part={id:'A',kind:'body'}
+  const mass=massInKg(s)
+  if(mass!==undefined)body.m=mass
+  const g=read(s,'(?:重力加速度|\\bg)\\s*[=:取为]?\\s*NUM')
+  const surface=/水平(?:面|桌面|地面)|斜面|incline|horizontal surface/i.test(s)
+  if(surface) {
+    const slope=/斜面|incline/i.test(s)?read(s,'NUM\\s*(?:°|度|degrees?)'):0
+    if(slope===undefined||!mass||g===undefined)return
+    body.slope=slope
+    const mu=read(s,'(?:动摩擦因数|动摩擦系数|摩擦因数|摩擦系数|μ[kK]?|mu[kK]?|friction coefficient)\\s*[取为=:是]?\\s*NUM')
+    if(mu!==undefined)body.mu=mu
+    if(mu===undefined&&!/光滑|忽略摩擦|不计摩擦|无摩擦|frictionless/i.test(s))return
+    const st=read(s,'(?:静摩擦因数|静摩擦系数|μs)\\s*[取为=:是]?\\s*NUM')
+    if(st!==undefined)body.static=st
+  }
+  if(g!==undefined)body.g=g
+  if(!parts.length&&(g===undefined||/\d\s*N(?!\s*\/kg)/i.test(s)))return
+  if(!parts.length&&!surface&&!/自由落体|只受重力|free fall/i.test(s))return
+  const duration=read(s,'NUM\\s*s(?![a-z/²2])')
+  if(duration!==undefined){
+    if(!mass||/变力|弹簧|先.{0,10}再|撤去|随后/.test(s))return
+    let speed=read(s,'NUM\\s*m/s(?![²2])')
+    if(speed===undefined&&!/静止|from rest|初速(?:度)?为?零|v0\s*=\s*0/.test(s))return
+    speed??=0
+    if(surface)body.speed=(/沿斜面向下|向左运动|向下滑/.test(s)?-1:1)*speed
+    else if(speed!==0){
+      const a=direction(s.match(/(?:向|往|朝)[左右上下].{0,6}速度/)?.[0]??'')
+      if(a===undefined)return
+      body.vx=speed*Math.cos(a*Math.PI/180);body.vy=speed*Math.sin(a*Math.PI/180)
+    }
+    return [body,...parts,{id:'time',kind:'clock',duration}]
+  }
+  return [body,...parts]
+}
+const position=rx('(?:\\(|（)\\s*NUM\\s*[,，]\\s*NUM\\s*[）)]\\s*(cm|m)?','gi')
+const charge=rx('NUM\\s*(p|n|μ|u|m)?C(?![a-z])','g')
+function field(s:string,example:boolean):Part[]|undefined {
+  if(example) {
+    if(/洛[仑伦]兹|lorentz/i.test(s))return [{id:'B',kind:'uniform',bz:0.5},{id:'P',kind:'probe',x:0,y:0,q:-3,vx:4,vy:0}]
+    return [{id:'A',kind:'charge',x:-1,y:0,q:2},{id:'B',kind:'charge',x:1,y:0,q:/同号|两正|like charges/i.test(s)?2:-2},{id:'P',kind:'probe',x:0,y:0.75}]
+  }
+  const coords=[...s.matchAll(position)]
+  const qs=[...s.matchAll(charge)]
+  const origin=/原点|origin/i.test(s)
+  const len=coords.length
+  if(!qs.length||len!==qs.length+1&&!(origin&&len===qs.length))return
+  if(!len||/磁场|洛[仑伦]兹|屏蔽|导体|介电|电介质|medium|magnetic/i.test(s))return
+  const isCm=coords.every(c=>c[3]==='cm')||/(?:单位|coordinates in)\s*(?:是|为|:)?\s*cm/i.test(s)
+  if(!isCm&&coords.some(c=>c[3]==='cm')&&coords.some(c=>!c[3]))return
+  const points=coords.map(m=>{
+    const k=m[3]==='cm'||isCm?0.01:1
+    return {x:Number(m[1])*k,y:Number(m[2])*k}
+  })
+  if(len===qs.length){
+    if((s.search(/原点|origin/i)??0)<coords[0]!.index&&qs.length===1)points.unshift({x:0,y:0})
+    else points.push({x:0,y:0})
+  }
+  const unit:Record<string,number>={p:1e-3,n:1,μ:1e3,u:1e3,m:1e6,C:1e9}
+  const charges:Part[]=qs.map((m,i)=>({
+    kind:'charge',id:'Q'+(i+1),q:Number(m[1])*unit[m[2]??'C']!,...points[i]!,
+  }))
+  return [...charges,{kind:'probe',id:'P',...points.at(-1)!}]
+}
+
+function layers(s:string,example:boolean):Part[]|undefined {
+  const tir=/全反射|total internal/i.test(s)
+  let angle=read(s,'(?:入射角|法线夹角|angle of incidence)\\s*(?:为|取|=|是|of|is)?\\s*NUM')
+    ??read(s,'NUM\\s*(?:°|度|degrees?)')
+  const media=[...s.matchAll(rx('(?:折射率|\\bn[_₀-₉\\d]*|refractive index)\\s*[为取是:=]?\\s*NUM','gi'))].map(m=>Number(m[1]))
+  if(!media.length) {
+    const list=s.match(/(?:折射率|indices)(?:分别|依次|are)?\s*[为是:=]?\s*((?:\d+\.?\d*\s*(?:[,、和与→至]|and)\s*)+\d+\.?\d*)/i)
+    if(list)media.push(...numbers(list[1]!))
+  }
+  if(media.length===1){
+    const intro=s.match(/(?:折射率|indices)(?:分别)?[为:是]?\s*((?:\d+\.?\d*\s*[,、和与→至]\s*)+\d+\.?\d*)/)
+    if(intro)media.splice(0,1,...numbers(intro[1]!))
+    else if(/空气|air/i.test(s)){
+      if(/从空气|由空气|从真空|from air|空气(?:中|侧)?射入/i.test(s))media.unshift(1)
+      else if(/射(?:向|入)空气|进入空气|到空气|into air/i.test(s))media.push(1)
+    }
+  }
+  if(!media.length&&example)media.push(...(tir?[1.5,1]:[1,1.51,1.33]))
+  if(angle===undefined&&example)angle=tir?49:42
+  if(angle===undefined||media.length<2||/界面夹角|与(?:水平面|界面|表面)成|与界面(?:的)?夹角|表面夹角|prism|棱镜|渐变|厚度|厚为|厚\d/.test(s))return
+  return [{kind:'ray',id:'L',n:media[0]!,angle},...media.slice(1).map((index,i)=>({kind:'layer',id:'M'+(i+1),n:index}))]
+}
+
+function update(q:Inquiry,s:string,prev:Chalk):Revise|undefined {
+  const patch:Revise={type:'revise',target:prev.id,compare:true}
+  const named=prev.parts.find(p=>s.includes(p.id)&&p.id.length>1)
+  const ray=prev.parts.find(p=>p.kind==='ray')
+  if(ray) {
+    const angle=read(s,'NUM\\s*(?:°|度|degrees?)')
+    if(angle!==undefined)return {...patch,set:[{id:ray.id,angle}],focus:[ray.id]}
+    const index=read(s,'(?:改成|改为|变为|=|to)\\s*NUM')
+    const layer=named?.kind==='layer'?named:prev.parts.filter(p=>p.kind==='layer').length===1?prev.parts.find(p=>p.kind==='layer'):undefined
+    if(layer&&index!==undefined&&/折射率|index/i.test(s))return {...patch,set:[{id:layer.id,n:index}],focus:[layer.id]}
+    return
+  }
+  const probe=prev.parts.find(p=>p.kind==='probe')
+  if(probe) {
+    const point=[...s.matchAll(position)][0]
+    if(!point)return
+    const target=named?.kind==='charge'?named:probe
+    if(target===probe&&/电荷|charge/i.test(s)&&!/测点|探针/.test(s))return
+    const ratio=point[3]==='cm'?0.01:1
+    return {...patch,set:[{id:target.id,x:Number(point[1])*ratio,y:Number(point[2])*ratio}],focus:[target.id]}
+  }
+  const b=prev.parts.find(p=>p.kind==='body')
+  if(!b)return
+  const applied=prev.parts.filter(p=>p.kind==='force'&&p.on===b.id)
+  const along=direction(s)
+  const oriented=along===undefined?[]:applied.filter(p=>n(p,'angle',-1000)===along)
+  const target=named?.kind==='force'?named:oriented.length===1?oriented[0]:applied.length===1?applied[0]:undefined
+  if(/撤|去掉|移除|取消|remove|drop|delete/i.test(s)&&target)return {...patch,drop:[target.id],focus:[b.id]}
+  const mass=massInKg(s)
+  if(mass!==undefined)return {...patch,set:[{id:b.id,m:mass}],focus:[b.id]}
+  const force=read(s,'NUM\\s*N(?![a-z/])')
+  if(/再加|添加|多一|另加|add/i.test(s)&&force!==undefined&&along!==undefined){
+    let i=1
+    while(prev.parts.some(p=>p.id==='F'+i))i++
+    return {...patch,add:[{kind:'force',id:'F'+i,on:b.id,value:force,angle:along}],focus:['F'+i]}
+  }
+  if(target&&target.value!==undefined&&(force!==undefined||along!==undefined)){
+    const next:Change={id:target.id}
+    if(force!==undefined)next.value=force
+    if(along!==undefined)next.angle=along
+    return {...patch,set:[next],focus:[target.id]}
+  }
+  return
+}
+
+function exampleParts(kind:string,s:string,example:boolean) {
+  return kind==='ray'?layers(s,example):kind==='probe'?field(s,example):mechanics(s,example)
+}
+
+export function plan(q:Inquiry):Proposal|undefined {
+  const s=clean(q.text),zh=q.zh
+  const prev=q.previous
+  if(change.test(s)&&prev?.domain==='motion'){
+    const op=update(q,s,prev)
+    return op?{steps:[{say:zh?'只改你说的这个条件。把原题留在旁边，看哪条方向或读数跟着变了。':'Change just this condition and compare with the same drawing.',do:op}]}:
+      {steps:[],why:zh?'要改哪一个物体、力或介质？':'Which body, force or layer should change?'}
+  }
+  const kind=subject(s)??subject(q.context)
+  if(!kind||diversion.test(s))return
+  const concrete=actual.test(s)||/(?:折射率|折射指数|indices|n\d+)\s*(?:分别|依次|为|=|:|是|\s)*[.\d]/i.test(s)||/(?:给出|已知|下图|如图|压力为|向[上下左右]|两侧介质|带电量|水平力)/.test(s)
+  if(!concrete&&actual.test(clean(q.context)))return
+  const example=!concrete
+  const parts=exampleParts(kind,s,example)
+  const why=kind==='body'?(zh?'需要力的方向、大小和明确的接触条件。':'The directions, magnitudes and surface conditions are needed.'):
+    kind==='ray'?(zh?'需要各层折射率、先后顺序和相对法线的入射角。':'Give indices, layer order and the angle to the normal.'):
+    zh?'需要源电荷、位置和测点坐标，电荷用 nC，坐标用 m。':'Specify source charges and probe coordinates with units.'
+  if(!parts)return {steps:[],why}
+  const title=kind==='body'?(zh?'受力与运动':'Forces and motion'):kind==='probe'?(zh?'场的叠加':'Field superposition'):(zh?'逐层折射':'Refraction at parallel boundaries')
+  const scene:Chalk={type:'chalk',domain:'motion',id:q.id,title,parts,example}
+  const intro=example?(zh?'举个例子。':'For example, '):''
+  if(kind==='ray'){
+    scene.at=0
+    const legs=trace(scene)
+    const steps:Proposal['steps']=[{say:intro+(zh?'入射角从虚线法线量起。':'Measure the incident angle from the dashed normal.'),do:scene}]
+    for(const [k,beam] of legs.slice(1,5).entries()){
+      const text=beam.mode==='reflect'?(zh?'折射角的正弦值超出范围，发生全反射。':'The required sine exceeds one in magnitude. The ray reflects.'):
+        zh?'到这条界面，光线与法线的夹角变成 '+fmt(Math.abs(beam.angle))+'°。':'At this boundary the new angle to the normal is '+fmt(Math.abs(beam.angle))+'°.'
+      steps.push({say:text,do:{type:'revise',target:q.id,at:k+1,focus:[beam.id]}})
+    }
+    return {steps}
+  }
+  const box=parts.find(p=>p.kind==='body'||p.kind==='probe')!
+  const time=parts.find(p=>p.kind==='clock')
+  const vectors=parts.filter(p=>p.kind==='force'||p.kind==='charge')
+
+  const focus=vectors[0]?.id??box.id
+  const motion=kind==='body'
+  const explain=motion?(zh?'把作用在同一物体上的力放到一起，看它们的分量。':'Separate the forces on the same body into components.'):
+    zh?'保持测点不动，逐个看源电荷在这里产生的场。':'Keep the probe fixed while reading each contribution.'
+  return {steps:[
+    {say:intro+explain,do:{...scene,focus:[focus],...(time?{at:0}:{})}},
+    {say:motion?(zh?'沿同一方向的分量相加，相反的分量相减。每一支箭头都要算一次。':'Sum signed components once per arrow.'):(zh?'把各处的贡献都移到测点，沿每个方向相加。':'Sum the field components at that probe.'),do:{type:'revise',target:q.id,focus:[box.id],...(time?{at:120}:{})}},
+  ]}
+}
+
+export function conflict(q:Inquiry,actualScene:Chalk):string|undefined {
+  const text=clean(q.text)
+  if(!actual.test(text)||change.test(text))return
+  const kind=subject(text)
+  if(!kind)return
+  const expected=exampleParts(kind,text,false)
+  if(!expected)return
+  const why=q.zh?'画面中的物体、方向或数值和原题不一致。':'Check the object, direction and given numbers.'
+  if(kind!==where(actualScene))return why
+  const close=(a:number,b:number)=>Math.abs(a-b)<=Math.max(1e-13,1e-9*Math.max(Math.abs(a),Math.abs(b)))
+  const used=new Set<string>()
+  for(const p of actualScene.parts) {
+    const same=expected.filter(t=>t.kind===p.kind&&!used.has(t.id))
+    if(!same.length)continue
+    const hit=same.find(e=>{
+      if(e.kind==='force'){
+        const a=vector(p),b=vector(e)
+        return close(a.x,b.x)&&close(a.y,b.y)
+      }
+      return Object.keys(e).filter(k=>typeof e[k]==='number'&&typeof p[k]==='number').every(k=>close(n(e,k),n(p,k)))
+    })
+    if(!hit)return why
+    used.add(hit.id)
+  }
+}

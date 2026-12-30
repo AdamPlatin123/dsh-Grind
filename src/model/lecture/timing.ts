@@ -66,6 +66,8 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
     case 'circuit': return 1600
     case 'schematic': return 1200
     case 'rewire': return 850
+    case 'chalk': return action.at===0?550:clamp(spokenMs*0.85,1300,5600)
+    case 'revise': return action.at===undefined?900:clamp(spokenMs*0.8,900,4000)
     case 'physics': case 'tune': return action.at === 0 ? 300 : clamp(spokenMs * 0.88, 2600, 6800)
     case 'ray': return 1700
     // 角度慢慢转过去，才看得见光是怎么跟着拐的

@@ -1,0 +1,88 @@
+import { bodyOf } from '../../../model/lecture/chalk/motion.js'
+import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import { clockOf, degree, fmt, level, mag, motionAt, n, pair, plus, scale, unit } from '../../../model/lecture/chalk/motion-calc.js'
+import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
+import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
+
+export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
+  const w=narrow?354:586,h=narrow?314:342
+  const body=bodyOf(s),bodies=s.parts.filter(p=>p.kind==='body')
+  const clock=clockOf(s)
+  const duration=clock&&!hidden?n(clock,'duration'):0
+  const t=duration*level(s)
+  const motion=motionAt(s,body,t,zh)
+  const path=duration?Array.from({length:61},(_,i)=>motionAt(s,body,duration*i/60,zh).position):[motion.position]
+  const map=limits([...path,...bodies.map(b=>motionAt(s,b,t).position)],w,h,narrow?94:141,109)
+  const o=map.screen(motion.position)
+  const forces=motion.forces
+  const top=Math.max(...forces.map(mag),mag(motion.net),1e-15)
+  const pixels=(narrow?77:101)/top
+  const tip=(v:XY)=>plus(o,{x:v.x*pixels,y:-v.y*pixels})
+  const label=labels(w,h,[{...o,w:55,h:47},{x:w/2,y:h-14,w:w-5,h:20},{x:w/2,y:13,w:w-20,h:21}],narrow?13:14)
+  const surface=body.slope!==undefined
+  const active=s.focus?.at(-1)
+  const all=active===undefined||active===body.id||active===clock?.id
+  const trajectory=path.slice(0,Math.floor(60*level(s))+1).map(map.screen).map(point)
+  const arrows=forces.map((f,i)=>{
+    const end=tip(f)
+    const item=s.parts.find(p=>p.id===f.id&&p.kind==='force')
+    const show=all||active===f.id
+    const color=f.id===body.id?muted:i%2===0?blue:green
+    const text=f.label+'  '+fmt(mag(f))+' N'
+    const drag=(p:XY)=>{
+      if(!item||!edit)return
+      const v={x:(p.x-o.x)/pixels,y:(o.y-p.y)/pixels}
+      edit({focus:[f.id],set:[item.value!==undefined?
+        {id:f.id,value:fixed(mag(v)),angle:fixed(degree(v))}:{id:f.id,fx:fixed(v.x),fy:fixed(v.y)}]})
+    }
+    return {f,end,text,color,show,item,drag}
+  })
+  const net=tip(motion.net)
+  const combined=forces.length>1&&!hidden
+  const netText=(zh?'合力 ':'Net ')+fmt(mag(motion.net))+' N'
+  const related=combined&&forces.length===2&&!surface
+  const showAcc=!hidden&&body.m!==undefined
+  const scaleInfo=zh?'力箭头共用比例 · 位移另按米计':'Forces share a scale · distances in m'
+  const total=mag(motion.net)
+  return <svg role="img" aria-label={zh?'力与运动的关系':'Forces and translation'} viewBox={'0 0 '+w+' '+h}
+    style={{display:'block',width:'100%',maxHeight:430}} fontFamily="inherit">
+    {surface?<g transform={'translate('+o.x+' '+o.y+') rotate('+(-n(body,'slope'))+')'}>
+      <path d={'M-'+w+' 19h'+2*w} stroke={muted} strokeWidth="1.5"/>
+      {Array.from({length:45},(_,i)=><path key={i} d={'M'+(i-22)*15+' 20l-7 7'} stroke={rule}/>)}
+    </g>:<g stroke={rule} strokeDasharray="4 6">
+      <path d={'M14 '+o.y+'H'+(w-14)+' M'+o.x+' 34 V'+(h-36)}/></g>}
+    <text x="12" y="20" fill={muted} fontSize="12.5">{surface?(zh?'沿面为正 ':'Along slope ')+fmt(n(body,'slope'))+'°':'x →   y ↑'}</text>
+    <text x={w-12} y="20" fill={muted} fontSize="12.5" textAnchor="end">
+      {clock&&!hidden?'t = '+fmt(t)+' s':body.m!==undefined?'m = '+body.m+' kg':zh?'只计所列各力':'Listed forces only'}</text>
+    {duration>0&&<g>
+      <circle {...{cx:map.screen(path[0]!).x,cy:map.screen(path[0]!).y}} r="4" stroke={green} fill={paper}/>
+      <polyline points={[...trajectory,point(o)].join(' ')} fill="none" stroke={green} strokeDasharray="3 4" strokeWidth="2.5"/>
+    </g>}
+    {bodies.map(b=>{
+      const p=map.screen(motionAt(s,b,t).position)
+      return <Grip key={b.id} id={b.id} title={b.id+' '+(b.m!==undefined?b.m+' kg':'')} position={p} focus={pick?()=>pick(b.id):undefined}>
+        <g transform={'translate('+p.x+' '+p.y+') rotate('+(-n(b,'slope'))+')'} opacity={b.id===body.id?1:.5}>
+          <rect x="-23" y="-17" rx="4" width="46" height="36" stroke={ink} strokeWidth="1.7" fill={paper}/>
+          <path d="M-21 8H21V15Q21 17 18 17H-19Q-21 17 -21 15Z" fill={blue} opacity=".21"/>
+          <path d="M-17 -12H14 M-17 -9H-10" stroke={blue} opacity=".5" strokeWidth="1.6" strokeLinecap="round"/>
+          <text x="0" y="7" textAnchor="middle" fill={ink} fontSize="13">{String(b.label??b.id).slice(0,5)}</text>
+        </g>
+      </Grip>
+    })}
+    {related&&arrows.map(({f,end,color})=><path key={f.id} d={'M'+point(end)+'L'+point(net)} stroke={color}
+      opacity=".6" strokeDasharray="4 4" strokeWidth="1.6" fill="none"/>)}
+    {arrows.map(({f,end,text,color,show,item,drag},i)=>
+      <Grip key={i} id={f.id} title={text+' '+pair(f)+' N'} position={end}
+        drag={edit&&item?drag:undefined} focus={pick?()=>pick(f.id):undefined}>
+        <Arrow a={o} b={end} c={color} weight={show?2.5:1.8} alpha={show?1:.58}/>
+        {edit&&item&&<circle cx={end.x} cy={end.y} r="5.2" fill={paper} stroke={color} strokeWidth="2"/>}
+      </Grip>)}
+    {combined&&total>0&&<Arrow a={o} b={net} c={hot} weight={2.9} dash="7 3"/>}
+    {combined&&label(net,netText,hot,total?-degree(motion.net)*Math.PI/180:-Math.PI/2,body.id)}
+    {arrows.map(({f,end,text,color,show},i)=><g key={i} opacity={show?1:.78}>
+      {label(end,show?text:f.label,color,-degree(f)*Math.PI/180,f.id)}</g>)}
+    <text x={w/2} y={h-10} textAnchor="middle" fontSize="12.5" fill={showAcc?ink:muted} aria-label={showAcc?'a = '+pair(motion.acceleration)+' m/s²':undefined}>
+      {showAcc?clock?'v = '+pair(motion.velocity)+' m/s':'a = '+pair(motion.acceleration)+' m/s²':scaleInfo}
+    </text>
+  </svg>
+}

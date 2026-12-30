@@ -1,0 +1,89 @@
+/** Continue an in-progress explanation without adding a canned line or looking ahead in the lesson.
+ * Select only operations implied by this line and the same, already checked construction.
+ */
+import { inspect, revise } from '../chalk/state.js'
+import type { Chalk, Draft, Part, Revise } from '../chalk/types.js'
+import type { Action, Step } from '../types.js'
+
+const later=/先别|暂不|下一(?:段|步|次|节)|以后|之后再|待会|先猜|你猜|会怎样|猜一猜|先想|先试|自己想|别揭晓|\b(?:later|next time|guess|predict|not yet|before we)\b/i
+const marker=/这里|这一|这个|这条|注意|找到|沿着|看|经过|圈出|标出|对应|只剩|读出|边|支路|那点|指向|再看|highlight|look at|follow|at (?:node|point)/i
+const finished=/结束时|最后|最终|走完|遍历完|全部访问|出队顺序|运动后|到达终点|这时的结果|最终结果|at the end|final (?:order|result)|finished|traversal order/i
+const viewOf=(line:string)=>/邻接矩阵|矩阵[中里上]|那一行|那一列|adjacency matrix/i.test(line)?
+  /邻接表|adjacency list/i.test(line)?'both':'matrix':/邻接表|adjacency list/i.test(line)?'list':undefined
+
+function references(line:string,part:Part) {
+  const names=[part.label,part.id].filter((v):v is string=>typeof v==='string'&&v.length>0)
+  return names.some(name=>{
+    let pos=-1
+    while((pos=line.indexOf(name,pos+1))>=0) {
+      if(!/[a-zA-Z0-9_]/.test(line[pos-1]??'')&&!/[a-zA-Z0-9_]/.test(line[pos+name.length]??''))return true
+    }
+    return false
+  })
+}
+
+const requestedKinds:[RegExp,string[]][]=[
+  [/割线|secant/i,['secant']],[/切线|tangent/i,['tangent']],[/阴影|定积分|围成的面积|积分区间|integral|shaded/i,['integral']],
+  [/交点|相交|零点|intersect|roots?\b/i,['cross']],[/垂足|perpendicular foot/i,['foot']],[/中点|midpoint/i,['mid']],
+  [/线性变换|矩阵变换|施加矩阵|linear (?:map|transform)/i,['matrix']],[/拟合线|回归线|平均数|中位数|mean|median|fit line/i,['summary']],
+  [/剖切|剖面|截面|cross.section|cutting plane/i,['slice']],
+]
+const progress=/下一个|下一层|再走|再沿|出队|下一条|穿过第|到达第|继续传播|下个时刻|next (?:level|node|layer|step)|dequeue/i
+const graphGrows=/另一路|换乘|中转|间接相连|间接到达|可达|其余的边|剩下的边|connect the rest|transfer|reachable/i
+
+function timed(s:Chalk,line:string):number|undefined {
+  const end=inspect(s)
+  if(!end.ok||!end.study.end)return
+  const length=end.study.end,at=s.at??length
+  if(s.domain==='motion'){
+    const clock=s.parts.find(p=>p.kind==='clock')
+    const time=line.match(/(?:在|第|经过|到|过了|从静止开始|t\s*[=＝]|after|at)\s*(\d+(?:\.\d+)?)\s*(?:秒|s\b)/i)
+    if(time&&typeof clock?.duration==='number'){
+      const frame=length*Number(time[1])/clock.duration
+      if(frame<=length&&Math.abs(frame-Math.round(frame))<1e-9)return Math.round(frame)
+    }
+    if(s.parts.some(p=>p.kind==='ray')&&/下一层|折射角|发生了?全反射|折回|穿过界面|reflected|angle of refraction/i.test(line))return Math.min(length,at+1)
+  }
+  if(finished.test(line))return length
+  if(progress.test(line)&&s.domain==='graph')return Math.min(length,at+1)
+  if(/刚开始|起始状态|起始时刻|回到起点|initial state|time zero/i.test(line))return 0
+}
+
+/** Patches inferred from speech can highlight, reveal a requested view, or advance a cursor.
+ * Only the system's own labelled example may receive additional links from its original plan.
+ */
+export function followCue(s:Chalk,line:string,proposed:readonly Draft[]=[]):Revise|undefined {
+  if(later.test(line))return
+  const edit:Revise={type:'revise',target:s.id}
+  const graph=s.domain==='graph'
+  const view=graph?viewOf(line):undefined
+  const walk=graph?s.parts.find(p=>p.kind==='walk'):undefined
+  const present=new Set(s.parts.map(p=>p.id))
+  const additions=proposed.flatMap(p=>p.do.type==='revise'&&p.do.target===s.id?p.do.add??[]:[])
+    .filter(p=>!present.has(p.id))
+  const more=graph&&s.example&&(view||graphGrows.test(line))
+  if(more&&additions.some(p=>p.kind==='edge'))edit.add=additions.filter(p=>p.kind==='edge')
+  if(walk&&view&&walk.view!==view)edit.set=[{id:walk.id,view}]
+  const desired=requestedKinds.filter(([re])=>re.test(line)).flatMap(([,kinds])=>kinds)
+  if(!graph&&desired.length){
+    const add=additions.filter(p=>desired.includes(p.kind))
+    if(add.length)edit.add=add
+  }
+  const all=[...s.parts,...(edit.add??[])]
+  const named=all.filter(p=>references(line,p))
+  const focus=named.length&&marker.test(line)?named:all.filter(p=>desired.includes(p.kind))
+  if(graph&&focus.length===2&&focus.every(p=>p.kind==='vertex')){
+    const [a,b]=focus.map(p=>p.id)
+    const link=all.find(p=>p.kind==='edge'&&(p.from===a&&p.to===b||!(p.directed??walk?.directed)&&p.from===b&&p.to===a))
+    if(link&&!/间接|不直达|不相邻|没有边|not adjacent/i.test(line))focus.splice(0,2,link)
+  }
+  if(focus.length&&focus.length<=4&&focus.map(p=>p.id).join()!==(s.focus??[]).join())edit.focus=focus.map(p=>p.id)
+  const at=timed(s,line)
+  if(at!==undefined&&at!==s.at)edit.at=at
+  if(!edit.add&&!edit.set&&!edit.focus&&edit.at===undefined)return
+  return revise(s,edit).ok?edit:undefined
+}
+
+export function beside(step:Step,action:Action):Step {
+  return step.do?{...step,beside:action}:{...step,do:action}
+}

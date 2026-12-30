@@ -1,4 +1,7 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
+import { summary as chalkSummary } from './chalk/describe.js'
+import { revise } from './chalk/state.js'
+import type { Chalk } from './chalk/types.js'
 import { diagramFacts, rewired } from '../circuit/lesson.js'
 import type { Schematic } from '../circuit/plan.js'
 import { modelFor } from './physics/choose.js'
@@ -291,6 +294,14 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
   const labs = shownExperiments(reached)
+  const drawings=new Map<string,Chalk>()
+  for(const action of actions){
+    if(action.type==='chalk')drawings.set(action.id,action)
+    if(action.type==='revise'){
+      const was=drawings.get(action.target)
+      if(was){const out=revise(was,action);if(out.ok)drawings.set(action.target,out.scene)}
+    }
+  }
   const labStatus = (a: PhysicsAction): string => {
     const shown = labs.get(a.id)
     return shown ? experimentFacts(shown) : `${a.model}, reserved id, not in the current playback`
@@ -315,7 +326,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     }
   }
   const arrowsOf = (id: string): string => planes.get(id)?.arrows.map(({ name, x, y }) => `${name} (${num(x)}, ${num(y)})`).join(', ') || 'no arrows'
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${action.type === 'physics' ? `: ${labStatus(action)}` : action.type==='schematic' && circuits.has(action.id) ? `: ${diagramFacts(circuits.get(action.id)!.circuit,circuits.get(action.id)!.trace)}` : live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${action.type==='chalk'?': '+chalkSummary(drawings.get(action.id)??action):action.type === 'physics' ? `: ${labStatus(action)}` : action.type==='schematic' && circuits.has(action.id) ? `: ${diagramFacts(circuits.get(action.id)!.circuit,circuits.get(action.id)!.trace)}` : live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,

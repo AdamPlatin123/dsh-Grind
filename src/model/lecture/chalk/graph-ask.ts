@@ -18,6 +18,8 @@ export const editing=/删除|删掉|移除|去掉|减去|拿掉|断开|加(?:入
 const strongly=(s:string)=>graphConcept.test(s)||directed.test(s)||undirected.test(s)||wantsBfs.test(s)||wantsDfs.test(s)||dijkstra.test(s)
 export function score(q:Inquiry):number {
   const s=cleanText(q.text).trim(),known=q.previous?.domain==='graph'
+  if(/链表|指针|栈帧|代谢|因果链|工艺流程|电子传递|消息传递|反应式|化学方程|linked list|pipeline|metabolic|chemical reaction/i.test(s) &&
+    !/图论|邻接[表矩]|无向图|有向图|图结构|图的遍历|graph theory/i.test(s))return 0
   if(!s||conflict.test(s)&&!/(?:有向图|无向图|图论|邻接表|邻接矩阵|BFS|DFS|Dijkstra|图结构|graph theory)/i.test(s))return 0
   if(strongly(s)||/^(?:图结构|图论|graphs?|digraphs?)[。?？!]?$/i.test(s)&&!conflict.test(q.context))return 5
   if(known&&(followUp.test(s)||/connect\b|between .+ and|连起来/i.test(q.text)||details.test(s)||editing.test(s)||concrete.test(s)||/\b(?:to|from)\s+\w/i.test(s)))return 5

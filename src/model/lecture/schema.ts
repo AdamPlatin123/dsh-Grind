@@ -1,4 +1,5 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
+import { ChalkSchema, ReviseSchema } from './chalk-schema.js'
 import { modelOf } from './physics/registry.js'
 import { CircuitSchema } from '../circuit/schema.js'
 import { z } from 'zod'
@@ -72,6 +73,7 @@ const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.opti
 /** 占整页的百分之几。 */
 const Part = z.number().min(0).max(100)
 export const ActionSchema = z.discriminatedUnion('type', [
+  ChalkSchema, ReviseSchema,
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
   z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
   z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']), note: z.string().trim().min(1).max(40).optional(), area: z.strictObject({ x: Part, y: Part, w: Part, h: Part }).optional() }),
@@ -128,7 +130,7 @@ const StoredStep = StepSchema.extend({
     z.strictObject({type:z.literal('rewire'),target:Id,trace:Id}),
   ]).optional(),
   beside: ActionSchema.refine(a => !('guess' in a && a.guess) &&
-    ['show', 'physics', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
+    ['show', 'physics', 'chalk', 'revise', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
 }).refine(s=>{
   if(!s.accent)return true
   const a=s.beside??s.do

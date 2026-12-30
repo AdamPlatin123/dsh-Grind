@@ -2,6 +2,7 @@
  * 必要画面是上板条件。只用本句、之前讲到的题设和指定的课程目标，不从后面的答案倒推。
  * 补得出就与原动作同拍；只在确实缺东西时给导师一次修正机会。失败也不回放错图。
  */
+import { buildFor, notice } from './build.js'
 import { anchored, detailDrawing, inSight } from './sight-check.js'
 import { ActionSchema } from '../schema.js'
 import { checkSteps, type CheckInput, type Issue } from '../check.js'
@@ -51,7 +52,7 @@ function showing(action:Action|undefined,known:ReadonlyMap<string,Element>):Elem
   return next.get(action.target)
 }
 
-const figure = new Set(['physics','tune','molecule','plot','plane','ray','circuit','schematic','show','scene','diagram','timeline','bars'])
+const figure = new Set(['chalk','revise','physics','tune','molecule','plot','plane','ray','circuit','schematic','show','scene','diagram','timeline','bars'])
 const safeToKeep = new Set(['write','derive','table','term','light','fill','brace','versus','mark','send','set','picture','clip','page','exam'])
 const deferred=/下一(?:步|段|节)|明天|稍后|以后|下次|之后再|later|next time/i
 
@@ -140,11 +141,12 @@ function retainCircuit(d:Demand|undefined,known:Map<string,Element>,last:string)
 export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
   const steps=check.steps.slice()
   const plan:VisualPlan={steps,issues:[],gaps:[],updates:[],required:false}
-  const known=elementsOf(frame.prior)
+  const known=elementsOf(frame.prior,frame.kind==='answer')
   const used=new Set([...check.onBoard.keys(),...steps.flatMap(s=>s.do&&'id' in s.do?[s.do.id]:[])])
   for (const a of actionsOf(frame.prior)) if (a.type==='cross'&&!a.snippet) known.delete(a.target)
   const visible=new Set<string>()
   const broken=frame.damaged
+  const pending=new Map<string,readonly import('../chalk/types.js').Draft[]>()
   let latest='', lastPicture=-1
   let index = 0
   let wanted:Demand|undefined
@@ -198,6 +200,25 @@ export function ensurePictures(frame:PartContext,check:CheckInput):VisualPlan {
     if(d?.mismatch) {
       plan.required=true
       miss(i,d,'The learner requested '+d.mismatch.requested+'. Correct the spoken explanation as well as its diagram',true)
+      continue
+    }
+    const standard=()=>d&&!protective(d,step)?
+      together(d,'original',step)?.beside??supplied(d,'original',check,known).action:undefined
+    const live=buildFor({frame,known,steps,index:i,latest,id:()=>freshId(used,'live'),d,standard,pending})
+    if(live?.missing) {
+      plan.required=true
+      miss(i,live.missing.d,live.missing.why,live.missing.remove)
+      continue
+    }
+    if(live?.step) {
+      wanted=undefined
+      steps[i]=live.step
+      record(live.step)
+      const facts=notice(live.step.beside??live.step.do,known)
+      if(facts) {
+        plan.required=true
+        plan.updates.push('step '+(i+1)+': '+(live.status??'chalk')+' '+facts)
+      }
       continue
     }
     const nextGuess=steps.slice(i+1).findIndex((s,k)=>inviteOf(s.do)!==undefined || broken?.get(i+1+k))

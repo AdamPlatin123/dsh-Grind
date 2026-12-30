@@ -91,7 +91,7 @@ function readArgs(raw: unknown, tries: number, damaged: Map<number,boolean>): Te
     for (const {path:[root,index,key]} of parsed.error.issues) {
       if (root!=='steps' || typeof index!=='number' || key!=='do') continue
       const a=args.steps[index]?.do
-      if (a && /^(physics|tune|ray|circuit|schematic|scene|molecule|plane|bars|timeline|diagram|plot|show)$/.test(a.type))
+      if (a && /^(chalk|revise|physics|tune|ray|circuit|schematic|scene|molecule|plane|bars|timeline|diagram|plot|show)$/.test(a.type))
         damaged.set(index, !!a.guess)
     }
     if (damaged.size) {
@@ -195,6 +195,11 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const subject = inCourse ? course.subject?.(board) ?? [] : []
         const prior = args.kind === 'answer' ? playedParts(before, progressOf(before).current)
           : standing.filter(s => !s.dropped && s.kind === 'lesson')
+        // Validate a live edit against the exact frame being discussed. Prepared revisions later in the
+        // lesson and alternative answers must not change the graph, parameters, or reachability here.
+        if (args.kind === 'answer') for (const [id,item] of elementsOf(prior,true)) {
+          if (item.type==='chalk') onBoard.set(id,item)
+        }
         const visual = ensurePictures({ view:before, title:args.title, kind:args.kind, replyTo, card:args.card, covers:args.covers,
           points, subject, prior, damaged, lesson:inCourse ? course.lesson?.(board) : undefined },source)
         const input = { ...source, steps:visual.steps }
@@ -225,7 +230,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         if (issues.length + talk.length > 0) {
           const isLab = ({ step }: { step: number }) => {
             const a = input.steps[step - 1]?.do
-            return a?.type === 'physics' || a?.type === 'tune'
+            return a?.type === 'chalk' || a?.type === 'revise' || a?.type === 'physics' || a?.type === 'tune'
           }
           // 参数不成立时，一次说全，再交还不成立就保住能用的板书。其余校验仍按原来的次数。
           const labOnly = issues.length > 0 && issues.every(isLab)

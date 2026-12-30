@@ -94,7 +94,7 @@ export function TurnNote({ action, turn, label }: { readonly action: GuessAction
   const close = nailed(action, guess)
   return (
     <div className="dt2-wb-turn dt2-wb-turn-note" data-dt2-wb-turn="done">
-      {turn.now && action.type !== 'physics' && <TutorReaction kind={close ? 'right' : 'miss'} />}
+      {turn.now && action.type !== 'physics' && action.type !== 'chalk' && <TutorReaction kind={close ? 'right' : 'miss'} />}
       <p><b>{label}</b>{what}</p>
       {onAsk && !close && <button type="button" className="dt2-btn-link" data-dt2-wb-act="why-mine" onClick={() => onAsk(copy.askMine(what))}><Icon name="hand" size={15} />{copy.aboutMine}</button>}
     </div>

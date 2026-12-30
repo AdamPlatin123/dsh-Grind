@@ -1,0 +1,150 @@
+/** Declarative construction and replay. A patch either produces a complete new drawing or has no effect. */
+import { fieldPattern,idPattern } from './names.js'
+import { engineOf } from './registry.js'
+import type { Change, Chalk, Field, Knob, Part, Reading, Revise, Study } from './types.js'
+
+export type Revision = Omit<Revise,'type'|'target'>
+export type Snapshot = { ok:true; scene:Chalk; resolved:Chalk; study:Study } | { ok:false; issues:string[] }
+
+const bad = (...issues:string[]):Snapshot => ({ok:false,issues})
+const unique = (keys:string[]) => new Set(keys).size===keys.length
+const scalar = (v:unknown) => (typeof v==='string' && v.length<=256)||typeof v==='boolean'||Number.isFinite(v)
+const valid = (v:Field|undefined) => v===undefined||scalar(v)||
+  Array.isArray(v) && v.length<=128 && v.every(a=>typeof a===typeof v[0] && (typeof a==='string'?a.length<=96:Number.isFinite(a)))
+function fields(p:Change):boolean {
+  const names=Object.keys(p)
+  return names.length<=32 && names.every(k=>fieldPattern.test(k)&&valid(p[k])) && idPattern.test(p.id)
+}
+function checkVars(vars:Knob[]):string[] {
+  if (vars.length>16||!unique(vars.map(k=>k.name)))return ['Give each of up to 16 parameters a different name']
+  return vars.flatMap(({name,min,max,value,step})=>idPattern.test(name) && [min,max,value,step,max-min].every(Number.isFinite) &&
+    min<max && value>=min && value<=max && step>0 ? [] : [name+' needs finite min < max, a positive step and the actual value inside this range'])
+}
+export const binding = (field:Field|undefined):string|undefined =>
+  typeof field==='string' && field.startsWith('$') && idPattern.test(field.slice(1)) ? field.slice(1) : undefined
+
+/** Only a complete $name in a property binds. Expressions are the responsibility of the relevant calculator. */
+function resolve(scene:Chalk):Chalk {
+  const values = new Map(scene.vars?.map(k=>[k.name,k.value]))
+  const parts = scene.parts.map(p=>{
+    const out={...p}
+    for (const field of Object.keys(p)){
+      if(field==='id'||field==='kind')continue
+      const name=binding(p[field])
+      if (!name)continue
+      const v=values.get(name)
+      if (v===undefined)throw new Error(p.id+'.'+field+' references unknown parameter $'+name)
+      out[field]=v
+    }
+    return out
+  })
+  return {...scene,parts}
+}
+
+function goodAnswer(p:Reading):boolean {
+  return Number.isFinite(p.value) && (!p.choices || (Number.isInteger(p.value)&&p.value>=0&&p.value<p.choices.length))
+}
+
+export function inspect(scene:Chalk,zh=true):Snapshot {
+  try {
+    const engine=engineOf(scene.domain)
+    if(!engine)return bad('Unsupported chalk domain')
+    if(!scene.parts.length||scene.parts.length>80||scene.parts.some(p=>!fields(p)||!p.kind||!idPattern.test(p.kind)))
+      return bad('Use 1 to 80 objects with short ids and kinds, finite numbers and flat fields')
+    const names=new Set(scene.parts.map(p=>p.id))
+    if(names.size!==scene.parts.length)return bad('Duplicate object id. Use revise.set to change an existing object.')
+    const missing=scene.focus?.filter(id=>!names.has(id))
+    if(missing?.length)return bad('No such focus on this drawing: '+missing.join(', '))
+    const invalid=checkVars(scene.vars??[])
+    if(invalid.length)return bad(...invalid)
+    const resolved=resolve(scene)
+    const issues=engine.check(resolved)
+    if(issues.length)return bad(...issues.slice(0,8))
+    const study=engine.study(resolved,zh)
+    const last=study.end??0
+    if(!Number.isInteger(last)||last<0||last>10000||scene.at!==undefined&&(!Number.isInteger(scene.at)||scene.at<0||scene.at>last))
+      return bad('Choose a step between 0 and '+last+' for this drawing')
+    if(scene.guess&&(!study.prediction||!goodAnswer(study.prediction)))
+      return bad('This drawing has no unambiguous prediction here. Choose a quantity that can be computed, or leave out guess.')
+    return {ok:true,scene,resolved,study}
+  } catch (error) {
+    return bad(error instanceof Error?error.message.slice(0,220):'Could not calculate that drawing')
+  }
+}
+
+function patchErrors(scene:Chalk,{add=[],drop=[],set=[]}:Revision):string[] {
+  const ids = new Set(scene.parts.map(p=>p.id))
+  const names = [...drop,...set.map(p=>p.id)]
+  if(!unique(names)||!unique(add.map(p=>p.id)))return ['Change each object once per step']
+  const missing=names.filter(k=>!ids.has(k))
+  if(missing.length)return ['Unknown objects in this drawing: '+missing.join(', ')]
+  const exists=add.filter(p=>ids.has(p.id)&&!drop.includes(p.id))
+  if(exists.length)return ['These objects already exist. Use set for '+exists.map(p=>p.id).join(', ')]
+  if(set.some(p=>!fields(p)||p.kind!==undefined))return ['set edits named fields. Use drop and add to replace an object kind.']
+  return []
+}
+
+/** Replacing a connected object may require editing several references in the same transaction. Never delete other objects implicitly. */
+export function revise(scene:Chalk,patch:Revision,zh=true):Snapshot {
+  const {set=[],add=[],drop=[],vars=scene.vars,at=scene.at}=patch
+  const issues=patchErrors(scene,patch)
+  if(issues.length)return bad(...issues)
+  const byId=new Map(set.map(p=>[p.id,p]))
+  const parts:Part[]=[]
+  for (const part of scene.parts) {
+    if(drop.includes(part.id))continue
+    const fields=byId.get(part.id)
+    parts.push(fields?{...part,...fields}:part)
+  }
+  parts.push(...add)
+  const focus=patch.focus??scene.focus?.filter(k=>!drop.includes(k))
+  const next:Chalk={...scene,parts,vars,at,focus,title:patch.title??scene.title}
+  delete next.guess
+  return inspect(next,zh)
+}
+
+/** Editing one handle bound to a parameter must update every dependent element. */
+export function manual(scene:Chalk,patch:Revision,zh=true):Snapshot {
+  if(!scene.vars?.length || !patch.set?.length || patch.vars)return revise(scene,patch,zh)
+  const assigned=new Map<string,number>()
+  const changes:Change[]=[]
+  for (const p of patch.set) {
+    const initial=scene.parts.find(o=>o.id===p.id)
+    const row={...p}
+    for(const [key,v] of Object.entries(p)){
+      const name=binding(initial?.[key])
+      if(!name||typeof v!=='number')continue
+      if(assigned.has(name)&&v!==assigned.get(name))return bad(zh?'同一个参数不能同时取两个值。':'One parameter cannot have two values.')
+      assigned.set(name,v)
+      delete row[key]
+    }
+    if(Object.keys(row).length>1)changes.push(row)
+  }
+  const vars=scene.vars.map(k=>assigned.has(k.name)?{...k,value:assigned.get(k.name)!}:k)
+  return revise(scene,{...patch,set:changes,vars},zh)
+}
+
+export function facts(scene:Chalk,zh=true):string {
+  const s=inspect(scene,zh)
+  return (s.ok?s.study.facts:s.issues).join(zh?'，':', ').slice(0,700)
+}
+
+export function predictionOf(scene:Chalk,zh=true):Reading|undefined {
+  const result=inspect(scene,zh)
+  return result.ok?result.study.prediction:undefined
+}
+export function validPrediction(scene:Chalk,guess:readonly number[]):boolean {
+  const p=predictionOf(scene)
+  return !!p&&guess.length===1&&goodAnswer({...p,value:guess[0]!})
+}
+export function judgeChalk(scene:Chalk,guess:readonly number[],zh:boolean):{text:string;close:boolean} {
+  const p=predictionOf(scene,zh)
+  const given=guess[0]
+  if(!p||given===undefined||!Number.isFinite(given))return {close:false,text:''}
+  const fmt=(v:number)=>p.choices?.[v]??[String(Number(v.toPrecision(6))),p.unit].filter(Boolean).join(' ')
+  const right=fmt(p.value), mine=fmt(given)
+  const close=p.choices?given===p.value:Math.abs(given-p.value)<=Math.max(1,Math.abs(p.value))*1e-8
+  const text=right===mine?(zh?('图上'+p.label+'是 '+right+'。'):p.label+' is '+right+'.'):
+    zh?'你标的是 '+mine+'，图上'+p.label+'是 '+right+'。':'You marked '+mine+'. '+p.label+' is '+right+'.'
+  return {text,close}
+}

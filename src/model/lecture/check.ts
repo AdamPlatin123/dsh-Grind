@@ -1,4 +1,5 @@
 /** 板书的语义检查。报错给导师，写清出错的那一步和改法。 */
+import { inspect, revise } from './chalk/state.js'
 import { checkDrawing, checkDCWords, rewired } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
@@ -17,9 +18,7 @@ import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
 import { checkGrow } from './scene.js'
 import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
-
 export { actionsOf, elementsOf, type Element } from './elements.js'
-
 export interface CheckInput {
   readonly kind: SegmentKind
   readonly steps: readonly Step[]
@@ -43,9 +42,7 @@ export interface CheckInput {
 /** `step` 从 1 数起；0 说的是整段。 */
 export interface Issue { readonly step: number; readonly message: string }
 export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
-
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
-
 function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
@@ -84,7 +81,6 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     issues.push(words === '' ? 'there are no words to mark in that piece; point at it with what you say, or draw it yourself next to it' : `"${snippet}" is not in that piece; copy a few words exactly from: ${JSON.stringify(words.slice(0, 900))}`)
   }
   if ('id' in action && known.has(action.id)) issues.push(`id "${action.id}" is already used; pick a new id`)
-
   switch (action.type) {
     case 'write': {
       if (unitsOf(parseInk(action.text)).length === 0) issues.push('text has nothing to write')
@@ -237,6 +233,13 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'exam': onQuestion(action.q, undefined); break
     case 'clip': onClip(action, undefined); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
+    case 'chalk': case 'revise': {
+      const base = action.type==='revise' ? find(action.target,'chalk') : action
+      if (!base) break
+      const result = action.type==='revise' ? revise(base,action) : inspect(base)
+      if (!result.ok) issues.push(...result.issues)
+      break
+    }
     case 'physics': issues.push(...checkModel(action)); break
     case 'tune': {
       const lab = find(action.target, 'physics')
@@ -285,7 +288,6 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
   }
   return issues
 }
-
 export function checkSteps(input: CheckInput): Issue[] {
   const { kind, steps, onBoard, drawn } = input
   const issues: Issue[] = []
@@ -335,7 +337,6 @@ export function checkSteps(input: CheckInput): Issue[] {
   }
   return issues
 }
-
 export interface Salvaged {
   steps: Step[]
   /** 送来的第几步（从 1 数起）去掉了动作。 */
