@@ -16,6 +16,8 @@ import { voiceFor } from '../lecture/voice.js'
 import { COURSE_PROTOCOL } from './protocol.js'
 import { REVIEW_PROTOCOL } from './review-protocol.js'
 import type { CourseStore } from './store.js'
+import { wantsWork } from '../../model/course/work.js'
+import { WORK_PROTOCOL } from './work-protocol.js'
 
 /** 每一段都写好了，学习者也没在等：没有欠着的回应，没举着手。 */
 export function readyFor(lecture: LectureView): boolean { const { complete, owed } = progressOf(lecture); return complete && !owed && waitingHint(lecture) === undefined }
@@ -59,8 +61,10 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       if (id === undefined) return ''
-      const { books = [], exam, kind: goal, locale } = store.view(id)?.course ?? {}
-      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, voiceFor(locale)].filter(Boolean).join('\n\n')
+      const course = store.view(id)?.course
+      const { books = [], exam, kind: goal, locale } = course ?? {}
+      const homework = course && (wantsWork(course) || store.works(id).length > 0)
+      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, voiceFor(locale)].filter(Boolean).join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

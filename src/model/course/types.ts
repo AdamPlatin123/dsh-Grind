@@ -15,6 +15,7 @@ import { asksBackground, saysNever } from './level.js'
 import type { Schedule } from './schedule.js'
 import type { FromOther } from './shared.js'
 import type { Mend, Slip } from './slips.js'
+import type { Begins, Work } from './work.js'
 
 export type CourseKind = 'review' | 'long' | 'short' | 'paper'
 export const COURSE_KINDS: readonly CourseKind[] = ['short', 'long', 'review', 'paper']
@@ -129,6 +130,8 @@ export interface Course {
   startOn?: string | undefined
   /** 已经用过的课号，新课接着往下编，删掉的号不再用。 */
   lastLesson: number
+  /** 课后留不留题，学习者说的。没说过就看是哪种课（`work.ts` 的 `wantsWork`）。 */
+  homework?: boolean | undefined
   /** 正在上的（或正在回看的）那一节。 */
   open?: string | undefined
   /** 学习者点了「考我这几处」，导师还没出好题：哪一节、哪几处（`Pause.id`）。 */
@@ -250,7 +253,13 @@ export interface LessonView extends PlanLesson {
   dated?: boolean | undefined
   /** 上到一半，讲课的规则改过了。`part`：听到第几段；`rest`：后面还有没听的可以换；`kept`：学习者说过照旧接着上。 */
   half?: { readonly part: number; readonly rest: boolean; readonly kept?: boolean | undefined } | undefined
-  /** 这一节该做的都做了。 */
+  /** 课后留的那道要写过程的题。 */
+  work?: Work | undefined
+  /** 开头从前面哪一节的课后题讲起，停在第几步。 */
+  begins?: Begins | undefined
+  /** 开头备好以后，学习者才交了课后题（或者自己改对了）：趁没听，要重写。 */
+  outdated?: boolean | undefined
+  /** 这一节该做的都做了。课后题不算在内。 */
   done: boolean
 }
 /** 正在重讲，还没听完。 */

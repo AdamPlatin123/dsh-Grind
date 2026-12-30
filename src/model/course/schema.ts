@@ -13,6 +13,8 @@ import type { Gauge } from './gauge.js'
 import { SHARED_FORMAT, SHARED_VERSION } from './shared.js'
 import type { FromOther, SharedCourse } from './shared.js'
 import type { Course, Quiz } from './types.js'
+import { LINE_MAX, LINES_MAX, VERDICTS } from './work.js'
+import type { Work } from './work.js'
 
 const Key = z.string().regex(SAFE_KEY)
 export const LessonId = z.string().regex(/^l\d+$/)
@@ -138,7 +140,7 @@ export const CourseSchema: z.ZodType<Course> = z.object({
     answers: z.array(z.string().max(PICKED_MAX).nullable()).optional(), skippedFrom: z.number().int().nonnegative().optional(), answeredAt: z.string().optional(),
   })),
   plan: z.object({ rev: z.number().int().positive(), note: z.string(), lessons: z.array(Lesson), by: z.enum(['tutor', 'learner']), rules: z.number().int().optional() }).optional(),
-  confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(),
+  confirmedAt: z.string().optional(), startOn: DaySchema.optional(), lastLesson: z.number().int().nonnegative(), open: LessonId.optional(), homework: z.boolean().optional(),
   checking: z.object({ lessonId: LessonId, pauses: z.array(PauseId).min(1) }).optional(),
   quizRequest: z.object({ lessonId: LessonId, after: z.number().int().nonnegative() }).optional(),
 })
@@ -152,6 +154,17 @@ export const QuizSchema: z.ZodType<Quiz> = z.object({
   questions: z.array(z.object({ question: z.string(), circuit: CircuitSchema.optional(), lab: LabFigureSchema.optional(), options: z.array(z.string()), right: z.number().int().nonnegative(), why: z.string(), point: z.number().int().positive().optional(), pause: PauseId.optional(), like: QuestionId.optional(), kept: z.boolean().optional(), older: z.object({ lesson: LessonId, point: z.number().int().positive() }).optional() })).min(1),
   answers: z.array(z.number().int().nonnegative().nullable()), times: z.array(z.string()).optional(), answeredAt: z.string().optional(),
 })
+
+const Before = z.strictObject({ title: z.string().trim().min(1).max(80), why: z.string().trim().min(1).max(200) })
+export const WorkSchema: z.ZodType<Work> = z.object({
+  v: z.literal(1), sessionId: Key, lessonId: LessonId, createdAt: z.string(), question: z.string(), skippedAt: z.string().optional(), bridge: z.enum(['yes', 'no']).optional(),
+  turns: z.array(z.object({
+    at: z.string(), lines: z.array(z.string()), stuck: z.boolean().optional(),
+    review: z.object({ at: z.string(), verdict: z.enum(VERDICTS), line: z.number().int().nonnegative().optional(), say: z.string(), cause: z.string().optional(), before: Before.optional() }).optional(),
+  })),
+})
+/** 学习者交上来的：一行一步。 */
+export const WorkLinesSchema = z.array(z.string().trim().min(1).max(LINE_MAX)).max(LINES_MAX)
 
 /* ------------------------------------------------------- 导师的三个工具 */
 
@@ -184,8 +197,16 @@ export const QuizArgsSchema = z.strictObject({
     /** 照着往年卷子上的哪一题出的。 */
     like: QuestionId.optional(),
   })).min(1).max(12),
+  /** 课后写过程的那道题。 */
+  work: z.string().trim().min(1).max(1200).optional(),
 })
 export type QuizArgs = z.infer<typeof QuizArgsSchema>
+/** 看完学习者写的过程。 */
+export const WorkArgsSchema = z.strictObject({
+  lesson: LessonId, verdict: z.enum(VERDICTS), line: z.number().int().min(0).max(LINES_MAX).optional(),
+  say: z.string().trim().min(1).max(400), cause: z.string().trim().min(1).max(300).optional(), before: Before.optional(),
+})
+export type WorkArgs = z.infer<typeof WorkArgsSchema>
 /** 把往年卷子上的题按考点分开。`missed`：程序没认出来的题，指给程序看写在哪。 */
 export const SortArgsSchema = z.strictObject({
   topics: z.array(z.strictObject({ name: z.string().trim().min(1).max(60), questions: z.array(QuestionId).max(200), pages: Pages.optional() })).min(1).max(24),

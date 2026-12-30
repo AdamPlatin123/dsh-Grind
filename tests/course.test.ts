@@ -17,7 +17,7 @@ describe('摸底和排课', () => {
     const it = await start()
     expect((await it.sees(await it.agent('plain'))).names).toEqual([])
     const seen = await it.sees(it.a)
-    expect(seen.names.sort()).toEqual(['course_ask', 'course_plan', 'course_quiz', 'whiteboard_pictures', 'whiteboard_teach'])
+    expect(seen.names.sort()).toEqual(['course_ask', 'course_plan', 'course_quiz', 'course_work', 'whiteboard_pictures', 'whiteboard_teach'])
     expect(seen.text).toContain('[Course State]')
     expect(seen.text).toContain('Call course_ask now')
     expect(it.asked()[0]).toContain('我想学「极限和导数」')

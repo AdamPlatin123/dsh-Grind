@@ -1,18 +1,16 @@
 /** 课程和小测的存储。写操作排队执行，不会互相覆盖；能不能写都在这里查。 */
 import { randomUUID } from 'node:crypto'
-import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
 import { addLessons } from '../../model/course/add.js'
 import { courseView, requestedQuiz } from '../../model/course/guide.js'
-import { CourseSchema, MAX_LESSONS, MAX_ROUNDS, QuizSchema } from '../../model/course/schema.js'
+import { MAX_LESSONS, MAX_ROUNDS } from '../../model/course/schema.js'
 import type { LessonEdit, PlanArgs, QuizArgs } from '../../model/course/schema.js'
 import { wantsGauge } from '../../model/course/gauge.js'
 import { forNewcomer, withWayOut } from '../../model/course/level.js'
 import { isNewcomer, lessonKey, waysOf } from '../../model/course/types.js'
 import { pilesOf } from '../../model/book/exam.js'
 import type { CourseExam } from '../../model/book/exam.js'
-import { draftOf } from '../../model/book/pick.js'
 import { moved } from '../../model/book/sort.js'
 import type { SharedCourse } from '../../model/course/shared.js'
 import type { DraftBook } from '../../model/book/textbook.js'
@@ -27,28 +25,25 @@ import { checkPages, checkStart, checkTopics, CourseError, requireIntake, skipRe
 import { asked, placeProblems, quizProblems, readable, shuffled } from './asked.js'
 import { searchFor } from '../textbooks/search.js'
 import type { Outcome } from '../textbooks/search.js'
-import { topics } from '../textbooks/topics.js'
 import { recommend, wantsBooks } from '../textbooks/catalog.js'
+import { pickBooks } from './pick-books.js'
+import type { Choice } from './pick-books.js'
 import { received } from './received.js'
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
-
-export const COURSE_DOMAIN = 'dtcourse'
-const domainDef = defineDomain({
-  name: COURSE_DOMAIN,
-  version: 1,
-  layout: 'per-record',
-  invalidRecords: 'backup-and-skip',
-  tables: { courses: domainTable<string, Course>(CourseSchema), quizzes: domainTable<string, Quiz>(QuizSchema) },
-})
+import { takesWork } from '../../model/course/work.js'
+import type { Work } from '../../model/course/work.js'
+import { courseTables } from './tables.js'
+import { newWork } from './work.js'
 
 export { CourseError } from './guards.js'
+export { COURSE_DOMAIN } from './tables.js'
 
 const inOrder = (lessons: PlanLesson[]): PlanLesson[] => tidyUnits(lessons.map((lesson, i) => [lesson, i] as const).sort(([a, i], [b, j]) => a.day - b.day || i - j).map(([lesson]) => lesson))
 
 export class CourseStore {
   #queue: Promise<unknown> = Promise.resolve()
-  constructor(private readonly domain: Domain<typeof domainDef>, private readonly lectures: { tellings(id: string): LectureView[] } | undefined) {}
+  constructor(private readonly domain: Domain<typeof courseTables>, private readonly lectures: { tellings(id: string): LectureView[] } | undefined) {}
 
   close(): Promise<void> { return this.domain.close() }
 
@@ -64,17 +59,21 @@ export class CourseStore {
     return [...this.domain.table('quizzes').entries()].flatMap(([, quiz]) => (quiz.sessionId === sessionId ? [quiz] : []))
   }
 
-  /** 整门课真的删掉，连同小测。课最后删，中途断了下次还找得到。 */
+  works(sessionId: string): Work[] { return [...this.domain.table('works').entries()].flatMap(([, work]) => (work.sessionId === sessionId ? [work] : [])) }
+
+  /** 整门课真的删掉，连同小测和课后题。课最后删，中途断了下次还找得到。 */
   erase(sessionId: string): Promise<void> {
     return this.#write(async () => {
-      await this.domain.table('quizzes').deleteMany([...this.domain.table('quizzes').entries()].flatMap(([key, quiz]) => (quiz.sessionId === sessionId ? [key] : [])))
+      const own = (rows: Iterable<[string, { readonly sessionId: string }]>): string[] => [...rows].flatMap(([key, row]) => (row.sessionId === sessionId ? [key] : []))
+      await this.domain.table('quizzes').deleteMany(own(this.domain.table('quizzes').entries()))
+      await this.domain.table('works').deleteMany(own(this.domain.table('works').entries()))
       await this.domain.table('courses').delete(sessionId)
     })
   }
 
   /** 整门课照抄到另一个对话名下，返回抄了什么。 */
   carry(from: string, to: string): Promise<Carried> {
-    return this.#write(async () => ({ courses: await carryRows(this.domain.table('courses'), from, to), quizzes: await carryRows(this.domain.table('quizzes'), from, to) }))
+    return this.#write(async () => ({ courses: await carryRows(this.domain.table('courses'), from, to), quizzes: await carryRows(this.domain.table('quizzes'), from, to), works: await carryRows(this.domain.table('works'), from, to) }))
   }
 
   view(sessionId: string): CourseView | undefined {
@@ -82,7 +81,7 @@ export class CourseStore {
     if (!course) return undefined
     const found = new Map<string, LectureView[]>()
     const tellings = (id: string): LectureView[] => { const all = found.get(id) ?? this.lectures?.tellings(lessonKey(sessionId, id)) ?? []; found.set(id, all); return all }
-    return courseView({ course, quizzes: this.quizzes(sessionId), lectureOf: (id) => tellings(id).at(-1), pastOf: (id) => tellings(id).slice(0, -1) })
+    return courseView({ course, quizzes: this.quizzes(sessionId), works: this.works(sessionId), lectureOf: (id) => tellings(id).at(-1), pastOf: (id) => tellings(id).slice(0, -1) })
   }
   need(sessionId: string): CourseView {
     const view = this.view(sessionId)
@@ -135,19 +134,9 @@ export class CourseStore {
     })
   }
 
-  chooseBooks(sessionId: string, choice: 'own' | 'find' | 'use' | 'skip' | 'revise', books?: CourseBook[], topic?: string): Promise<CourseView> {
-    return this.#patch(sessionId, ({ course, phase }) => {
-      if (choice === 'revise') {
-        const selection = course.textbooks
-        if (phase !== 'planning' || selection?.step !== 'use' || course.plan || !course.books) throw new CourseError('conflict', 'the selection is closed')
-        return { books: undefined, textbooks: { ...selection, step: selection.cards ? 'find' : 'own', draft: course.books.map(draftOf), read: undefined } }
-      }
-      if (phase !== 'textbooks' || !course.textbooks || course.books || course.exam || course.plan || course.confirmedAt) throw new CourseError('conflict', 'the learner is not choosing books')
-      if (choice === 'find' && !course.textbooks.topic && topic && Object.hasOwn(topics, topic)) return { textbooks: { ...recommend(course, topic), draft: course.textbooks.draft } }
-      if (choice === 'find' && !course.textbooks.cards) return { textbooks: { ...recommend(course), draft: course.textbooks.draft } }
-      if (choice === 'use' && !books?.length) throw new CourseError('invalid-input', 'choose chapters first')
-      return { textbooks: { ...course.textbooks, step: choice, draft: choice === 'own' || choice === 'find' ? course.textbooks.draft : undefined }, ...(choice === 'use' ? { books } : {}) }
-    })
+  /** 怎么算在 `pick-books.ts`。 */
+  chooseBooks(sessionId: string, choice: Choice, books?: CourseBook[], topic?: string): Promise<CourseView> {
+    return this.#patch(sessionId, (view) => pickBooks(view, choice, books, topic))
   }
 
   /** 补书后的第一条路线必须先读过实页。记编号，不额外保存书中文字。 */
@@ -344,7 +333,7 @@ export class CourseStore {
   /* --------------------------------------------------------- 小测 */
 
   /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-  addQuiz(sessionId: string, { lesson: lessonId, questions: sent }: QuizArgs): Promise<CourseView> {
+  addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work }: QuizArgs): Promise<CourseView> {
     return this.#write(async () => {
       const questions = readable(sent)
       // 在写队列内从最新讲稿重算，前一轮给过出卷提示也可能刚有学生举手。
@@ -371,13 +360,24 @@ export class CourseStore {
         v: 1, sessionId, lessonId, no, createdAt: new Date().toISOString(), answers: [],
         questions: asked(view, lesson, questions, shuffled, check ? places : undefined),
       })
+      // 课后题一节一道。不留题的课、已经有了的，导师多给了也不收，不为这个退回
+      if (work && !check && !lesson.work && takesWork(course, lesson)) await this.domain.table('works').put(lessonKey(sessionId, lessonId), newWork(sessionId, lessonId, work))
       if (check || requested) await this.domain.table('courses').put(sessionId, { ...course, ...(check ? { checking: undefined } : { quizRequest: undefined }) })
       return this.need(sessionId)
     })
   }
 
-  /** 一题一题答，按顺序来，答过的不能改。 */
-  /** 答一题、跳过一题：怎么改在 `answering.ts`。 */
+  /** 课后题怎么改在 `work.ts`。 */
+  changeWork(sessionId: string, lessonId: string, change: (work: Work) => Work): Promise<CourseView> {
+    return this.#write(async () => {
+      const work = this.domain.table('works').get(lessonKey(sessionId, lessonId))
+      if (!work) throw new CourseError('not-found', 'this lesson has no homework')
+      await this.domain.table('works').put(lessonKey(sessionId, lessonId), change(work))
+      return this.need(sessionId)
+    })
+  }
+
+  /** 一题一题答，按顺序来，答过的不能改。答一题、跳过一题：怎么改在 `answering.ts`。 */
   changeQuiz(sessionId: string, lessonId: string, no: number, change: (quiz: Quiz) => Quiz): Promise<CourseView> {
     return this.#write(async () => {
       const key = `${lessonKey(sessionId, lessonId)}--q${no}`
@@ -390,5 +390,5 @@ export class CourseStore {
 }
 
 export async function openCourseStore(facility: DomainFacility, lectures: ConstructorParameters<typeof CourseStore>[1]): Promise<CourseStore> {
-  return new CourseStore(await facility.open(domainDef), lectures)
+  return new CourseStore(await facility.open(courseTables), lectures)
 }
