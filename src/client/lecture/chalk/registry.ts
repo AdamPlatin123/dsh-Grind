@@ -1,3 +1,5 @@
+import { View as algebra } from './algebra.js'
+import { View as exchange } from './exchange.js'
 import { View as flow } from './flow.js'
 import { View as linkage } from './linkage.js'
 import { View as quantum } from './quantum.js'
@@ -13,6 +15,8 @@ import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
   motion,
+  algebra,
+  exchange,
   flow,
   linkage,
   quantum,

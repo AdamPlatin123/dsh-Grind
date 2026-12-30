@@ -275,6 +275,17 @@ it('接法没变时核对当前数值。条件句、疑问、同阻重名、舍�
   expect(leak.issues[0]?.message).toContain('prediction')
 })
 
+it('有两个等号和减号也可能是在描述切线或信号，不能当成方程组',()=>{
+  for(const [text,domain] of [
+    ['求 x[n]=[1,2,-1] 与 h[n]=[1,1,2] 的离散卷积。','signal'],
+    ['y=x² 在 x=2 处的切线。让 P.x 从 -3 到 3 变化。','math'],
+    ['x+2y=4、3x-2y=12','algebra'],
+  ] as const){
+    const p=planQuestion({text,context:'',id:'live',zh:true})
+    expect(p.steps[0]?.do,text).toMatchObject({type:'chalk',domain})
+  }
+})
+
 it('只对唯一的切线核对当下的斜率，算式和指向另一时刻的问题照常保留',()=>{
   const diagram:Chalk={type:'chalk',domain:'math',id:'p',parts:[
     {id:'f',kind:'curve',fn:'x^2',xMin:-4,xMax:4},{id:'t',kind:'tangent',f:'f',x:-2.8},
