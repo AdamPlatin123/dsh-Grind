@@ -72,6 +72,18 @@ const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.opti
 
 /** 占整页的百分之几。 */
 const Part = z.number().min(0).max(100)
+const AskFollowSchema = z.strictObject({
+  question: z.string().trim().min(1).max(300),
+  options: z.array(z.string().trim().min(1).max(120)).min(2).max(4),
+  answer: z.string().trim().min(1).max(120),
+  replies: z.array(z.string().trim().min(1).max(400)).min(3).max(5).optional(),
+})
+const AskFixSchema = z.strictObject({
+  for: z.string().trim().min(1).max(120),
+  say: z.string().trim().min(1).max(400),
+  follow: AskFollowSchema,
+})
+
 export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
   z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
@@ -117,7 +129,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('grow'), target: Id, add: z.array(PartSchema).max(MOST_PARTS).optional(), change: z.array(ChangeSchema).max(MOST_PARTS).optional(), spread: z.number().int().min(1).max(4).optional(), clear: z.boolean().optional() }),
   z.strictObject({ type: z.literal('show'), target: Id }),
   z.strictObject({ type: z.literal('ask'), question: z.string().trim().min(1).max(300), options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(), replies: z.array(z.string().trim().min(1).max(400)).min(2).max(5).optional(),
-    answer: z.string().trim().min(1).max(160).optional(), point: PointNo.optional(), of: LessonRef.optional() }),
+    answer: z.string().trim().min(1).max(160).optional(), point: PointNo.optional(), of: LessonRef.optional(), fixes: z.array(AskFixSchema).min(1).max(3).optional() }),
 ]) satisfies z.ZodType<Action>
 
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>

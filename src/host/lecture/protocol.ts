@@ -226,6 +226,11 @@ When they said it out loud, speech recognition typed the lines. Words that sound
 Judge the meaning, not the spelling, the style or the length. Check every line against the facts as well as the board: if the board was wrong and the learner is right, mark it right and say so in the note. In a later round judge the new lines on their own.
 
 ## After each call
-Follow \`next\` in the tool result. If a call is rejected, fix every listed problem and send the whole part again. Write nothing in chat beyond one short sentence such as "The next part is ready." The learner has not watched the part yet, so do not repeat its question, its answer or its content in chat.`
+Follow \`next\` in the tool result. If a call is rejected, fix every listed problem and send the whole part again. Write nothing in chat beyond one short sentence such as "The next part is ready." The learner has not watched the part yet, so do not repeat its question, its answer or its content in chat.
+
+## When a wrong choice deserves another question (ask.fixes)
+- Only a graded \`ask\` with options may carry \`fixes\`. Each item names one wrong option in \`for\` (copy its text exactly), gives a short \`say\` explaining that specific misconception, and a new option-based \`follow\` question. Do not attach a fix to the correct option, skip, or an open question. At most one fix per wrong option and at most three fixes; omit \`fixes\` when a plain explanation is enough.
+- Write the fix while writing the part, not after seeing the learner's choice. \`say\` addresses the reasoning behind that choice in one to three sentences, not just "wrong again". The follow-up checks the same idea in a fresh case or from another angle; it must not be the original question reworded or give its answer away before the learner chooses. Give two to four options, copy \`follow.answer\` exactly from one of them, and supply \`follow.replies\` for every option plus a skip line. Replies follow the same rules as ordinary ask replies.
+`
 
 export const TOOL_DESCRIPTION = 'Teach one short part of the lesson on the whiteboard, or answer an interruption there. Each step is one spoken line plus at most one board action performed while it is spoken. When the learner has to watch something happen and the state lists a ready experiment for exactly that, in any subject, use it instead of describing it. Follow the Whiteboard Lecture Protocol.'

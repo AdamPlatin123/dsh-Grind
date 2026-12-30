@@ -3,7 +3,7 @@
  *
  * 对错只从导师写的话里来。没写哪项对、又看不出来的，就是「不知道」，界面不打勾也不打叉。
  */
-import type { AskAction, Locale, Step } from './types.js'
+import type { AskAction, AskFix, Locale, Step } from './types.js'
 
 /** 选哪一项都不算对错的题（问想法、问想先看哪个），导师在 `answer` 里写这个词。 */
 export const NO_RIGHT = 'none'
@@ -54,6 +54,12 @@ export function judged(ask: Key, reply: string | null | undefined): boolean | un
   return right === undefined || typeof reply !== 'string' || !ask.options?.includes(reply) ? undefined : reply === right
 }
 
+/** 答错某个选项时，取导师给这个错因预先写好的补讲和追问题。答对、跳过、自由输入没有。 */
+export function fixFor(ask: AskAction, reply: string | null | undefined): AskFix | undefined {
+  if (typeof reply !== 'string' || judged(ask, reply) !== false) return undefined
+  return ask.fixes?.find((fix) => fix.for === reply)
+}
+
 /** 首轮、重交、补救后都核对每个选项，不能用一条肯定句代替逐项核对。 */
 export function answerConflicts(steps: readonly Step[]): string[] {
   return steps.flatMap(({ do: ask }, i) => {
@@ -61,6 +67,26 @@ export function answerConflicts(steps: readonly Step[]): string[] {
     const where = 'step ' + (i + 1)
     if (new Set(ask.options).size !== ask.options.length) return [where + ': give each option distinct text']
     const key = rightOf(ask)
+    if (ask.fixes && key !== undefined) {
+      const seen = new Set<string>()
+      for (const fix of ask.fixes) {
+        if (!ask.options?.includes(fix.for)) return [where + ': fix refers to an option that is not offered: ' + JSON.stringify(fix.for)]
+        if (fix.for === key) return [where + ': a correct option must not have a reteach branch']
+        if (seen.has(fix.for)) return [where + ': only one reteach branch per wrong option']
+        seen.add(fix.for)
+        const follow = fix.follow
+        if (new Set(follow.options).size !== follow.options.length) return [where + ': give each follow-up option distinct text']
+        if (!follow.options.includes(follow.answer)) return [where + ': copy the follow-up answer from one of its options exactly']
+        if (follow.replies && follow.replies.length !== follow.options.length + 1) return [where + ': follow-up replies must cover every option and the skip']
+        const wrong = follow.options.flatMap((option, at) => {
+          const said = explicitVerdict(follow.replies?.[at] ?? '')
+          return said !== undefined && said !== (option === follow.answer)
+            ? [where + ', follow-up reply ' + (at + 1) + ' contradicts its answer'] : []
+        })
+        if (wrong.length) return wrong
+      }
+    }
+    else if (ask.fixes?.length) return [where + ': reteach branches need graded options and an answer']
     if (key === undefined) return ask.answer === undefined || ask.answer === NO_RIGHT ? [] : [where + ': copy "answer" from one of the options exactly']
     return ask.options.flatMap((option, at) => {
       const said = explicitVerdict(ask.replies?.[at] ?? '')

@@ -124,6 +124,21 @@ export interface AdjustAction {
   angle?: number | undefined; from?: Medium | undefined; to?: Medium | undefined
 }
 /** `replies`：每个选项选了以后导师会说的话，和 `options` 一一对应；多出来的最后一句给跳过的人。选完马上就说，不用等导师现想。 */
+/** 答错某个选项后的追问题：选项式，答案和解释都由导师提前写好，不另发一次模型请求。 */
+export interface AskFollow {
+  question: string
+  options: string[]
+  answer: string
+  replies?: string[] | undefined
+}
+
+/** 一个具体错因的补讲和同一点的新题。 */
+export interface AskFix {
+  for: string
+  say: string
+  follow: AskFollow
+}
+
 export interface AskAction {
   type: 'ask'; question: string; options?: string[] | undefined; replies?: string[] | undefined
   /** 对的那一项，和选项原文一样；`none` 是没有对错。以前的课没有这一栏。 */
@@ -131,6 +146,8 @@ export interface AskAction {
   /** 问的是第几个知识点；`of` 是以前哪一节的，不写就是这一节。 */
   point?: number | undefined
   of?: string | undefined
+  /** 只在答错指定选项时出现；正确选项、跳过和自由回答不套用。 */
+  fixes?: AskFix[] | undefined
 }
 
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */

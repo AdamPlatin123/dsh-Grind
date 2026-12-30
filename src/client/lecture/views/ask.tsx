@@ -7,7 +7,8 @@ import { TutorFace } from '../../ui/tutor.js'
 import { Line, Words } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
-import { judged, rightOf } from '../../../model/lecture/ask.js'
+import { fixFor, judged, rightOf } from '../../../model/lecture/ask.js'
+import type { AskFollow } from '../../../model/lecture/types.js'
 import { skipExplanation } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { useLocale, useText } from '../text.js'
@@ -27,6 +28,9 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
   // 自己写的那种，对不对等导师回，先不把答案摊开
   const right = open || (item.reply !== null && !picked) ? undefined : rightOf(item.action)
   const verdict = judged(item.action, item.reply)
+  const fix = fixFor(item.action, item.reply)
+  const [followOpen, setFollowOpen] = useState(false)
+  const [followReply, setFollowReply] = useState<string | null | undefined>(undefined)
   const markOf = (option: string): string | undefined => (open ? undefined : option === right ? 'right' : option === item.reply ? (verdict === false ? 'wrong' : 'picked') : 'rest')
   return (
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
@@ -47,6 +51,31 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
         </p>
       )}
       {!open && shared && !item.action.replies && <p className="dt2-wb-muted">{copy.sharedNote}</p>}
+      {fix && <div className="dt2-wb-fix" data-dt2-wb-fix={followOpen ? 'follow' : 'explain'}>
+        <p className="dt2-wb-fix-say"><b>{zh ? '导师补讲' : 'Your tutor'}</b>　<Line text={shownOf(fix.say)} /></p>
+        {!followOpen && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-wb-act="try-followup" onClick={() => setFollowOpen(true)}>{zh ? '换一题试试' : 'Try another one'}</button>}
+        {followOpen && <FollowUp follow={fix.follow} reply={followReply} zh={zh} onPick={(value) => setFollowReply(value)} />}
+      </div>}
+    </div>
+  )
+}
+
+/** 答错后的追问题：只练刚才那个错因。答对了确认迁移，答错或跳过说明原因并留给以后回顾。 */
+function FollowUp({ follow, reply, zh, onPick }: { readonly follow: AskFollow; readonly reply: string | null | undefined; readonly zh: boolean; readonly onPick: (value: string | null) => void }): ReactNode {
+  const done = reply !== undefined
+  const right = follow.answer
+  const picked = reply === null ? -1 : follow.options.indexOf(reply ?? '')
+  const correct = reply === right
+  return (
+    <div className="dt2-wb-followup" data-dt2-wb-followup={done ? (correct ? 'right' : 'wrong') : 'open'}>
+      <p className="dt2-wb-followup-q"><b>{zh ? '再试一题' : 'One more check'}</b>　<Words text={shownOf(follow.question)} /></p>
+      {follow.options.map((option, i) => <Choice key={i} index={i} chosen={done && reply === option} disabled={done} onPick={() => onPick(option)} data-mark={done ? (option === right ? 'right' : option === reply ? 'wrong' : 'rest') : undefined}><Line text={shownOf(option)} /></Choice>)}
+      {!done && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="skip-followup" onClick={() => onPick(null)}>{zh ? '还是没想好，先看解释' : 'Show the explanation'}</button>}
+      {done && <>
+        <p className="dt2-wb-verdict" role="status" data-right={correct}>{correct ? <b>{zh ? '这次分开了。' : 'That separates them.'}</b> : <b>{zh ? '这个点先记下，稍后再问。' : 'Noted for a later review.'}</b>}</p>
+        {follow.replies?.[picked >= 0 ? picked : follow.options.length] && <p className="dt2-wb-fix-say"><Line text={shownOf(follow.replies[picked >= 0 ? picked : follow.options.length]!)} /></p>}
+        <p className="dt2-wb-muted">{correct ? (zh ? '订正只在这里练一次；刚才的错题仍会按原有复习安排再见。' : 'This correction is practice; the original miss stays in your normal review.') : (zh ? '回到听课时不用重听整段，原题的错因已记在这张卡上。' : 'You can carry on listening; this misconception is kept on this card.')}</p>
+      </>}
     </div>
   )
 }
