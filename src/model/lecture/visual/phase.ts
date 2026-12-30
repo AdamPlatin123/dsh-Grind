@@ -56,7 +56,8 @@ export function spokenPhase(s:Chalk,line:string,end:number,at:number):number|und
   }
   if(s.domain==='signal'){
     const sample=line.match(/\bn\s*[=＝]\s*(\d+)\b|第\s*(\d+)\s*个采样(?:点|值)/i)
-    if(sample)return exact(sample[1]===undefined?Number(sample[2])-1:Number(sample[1]),end)
+    if(sample&&(!s.parts.some(p=>p.kind==='conv')||sample[1]===undefined))
+      return exact(sample[1]===undefined?Number(sample[2])-1:Number(sample[1]),end)
     if(s.parts.some(p=>p.kind==='conv')&&/(?:再|接着|往右|向右)平移[一1]格|再移[一1]格|shift one (?:more|step)/i.test(line))return exact(at+1,end)
     const period=s.parts.find(p=>p.kind==='time')?.dt
     const t=elapsed(line)
