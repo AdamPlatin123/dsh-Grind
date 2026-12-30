@@ -90,7 +90,7 @@ function infer(text:string,rs:Part[],g:Given[]):Bundle|undefined{
       const initial=t.slice(0,split),branches=t.slice(split)
       if(before.length!==1||after.length<2||parallel.test(initial)||
         !/(?:先|先后|先经过|正极|先接入|电源接|经过|流过|串|接着|feeds?|through|first|in series)/i.test(initial)||
-        !/(?:并联|各自|分支|支路|分两路|分(?:成|为)(?:两|二|三|四|\d+)路|parallel|branches)/i.test(branches)||
+        !/(?:并联|各自|分支|支路|分两路|分(?:成|为)\s*(?:两|二|三|四|\d+)\s*(?:条|个)?路|parallel|branches)/i.test(branches)||
         series.test(branches)||fork.test(branches.replace(fork,'')))return
       const count=branches.match(/(两|二|三|四|\d+)\s*(?:条|个)?(?:并联)?(?:分支|支路|路|branches)/i)?.[1]
       if(count&&(({两:2,二:2,三:3,四:4} as Record<string,number>)[count]??Number(count))!==after.length)return

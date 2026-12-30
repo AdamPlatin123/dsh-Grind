@@ -65,6 +65,7 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
     selected.set('circuit',engineOf('circuit')!.guide)
     selected.set('rate','For steady resistor heating or transferred charge set find:"power" or "current" on just the target resistor. Feed its W or A using law:"heat" or "charge". Right parts: curve Q fn:"p*x" xMin:0 xMax:T, probe point f:"Q" x:0, sweep time on:"point" field:"x" from:0 to:T steps:40. T is the given duration in seconds. Use at:0, then 20,40 as you explain.')
   }else if(linked||together&&selected.size)selected.set('linked',paired)
+  if(selected.has('circuit'))selected.set('circuit','Use chalk with named terminals for arbitrary branches. No grid layout is needed. Reserve schematic for questions about physical placement or grid wiring. '+selected.get('circuit'))
   const guide=originalOnly.test(question??'')?language.replace('If no instance is given set example:true, name it aloud and choose your own data.', 'Respect the request for no extra example. Use only the supplied setup.'):language
   return selected.size?'\n'+guide+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n'):''
 }

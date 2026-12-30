@@ -5,6 +5,7 @@ import type { Chalk, Inquiry, Part, Revise } from '../chalk/types.js'
 import { uniqueId,network } from '../chalk/graph-data.js'
 import { counts, direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from '../chalk/graph-ask.js'
 import { seatsOf } from '../chalk/graph-place.js'
+import { directionPremise,spokenRoutes } from '../chalk/graph-spoken.js'
 import { contacts } from '../chalk/graph-people.js'
 import { routeUnit } from '../chalk/graph-stops.js'
 import { vertex,makeWalk,unitNames } from '../chalk/graph-lesson.js'
@@ -77,25 +78,32 @@ function namesOf(line:string) {
 /** Looking ahead to an example can reserve seats, never its future edges. */
 export function declareVertices(q:Inquiry,line:string,preview=false):Chalk|undefined {
   const people=contacts(line)
-  if(people?.error||people&&(direction(q.text)===true||/带权图|加权图|权重|weighted graph/i.test(q.text)))return
-  if(!people&&(ambiguous.test(line)||parseQuestion(line).links.length))return
-  const labels=people?.names??namesOf(line)
+  if(people?.error||people&&direction(q.text)===true)return
+  const route=people?undefined:spokenRoutes(line)
+  const spoken=people??route
+  if(spoken&&/带权图|加权图|权重|weighted graph/i.test(q.text))return
+  if(!spoken&&(ambiguous.test(line)||parseQuestion(line).links.length))return
+  const labels=spoken?.names??namesOf(line)
   if(!labels)return
   const original=parseQuestion(q.text)
   if(original.error||original.links.length||original.names.length&&
     (original.names.length!==labels.length||original.names.some(n=>!labels.includes(n))))return
   const ids=new Set<string>()
   const parts=labels.map(label=>vertex(label,ids))
-  const directed=direction(q.text)??direction(line)??false
+  const directed=route?.directed??direction(q.text)??direction(line)??false
   const {n,m}=counts(q.text)
-  if(n!==undefined&&n!==labels.length||people&&m!==undefined&&people.links.length>m)return
-  if(people&&!preview){
+  if(n!==undefined&&n!==labels.length||spoken&&m!==undefined&&spoken.links.length>m)return
+  if(spoken){
     const byName=new Map(labels.map((n,i)=>[n,parts[i]!.id]))
-    for(const link of people.links)parts.push({id:uniqueId(ids,'edge'),kind:'edge',from:byName.get(link.a)!,to:byName.get(link.b)!})
+    for(const link of spoken.links)parts.push({id:uniqueId(ids,'edge'),kind:'edge',from:byName.get(link.a)!,to:byName.get(link.b)!,
+      ...(link.directed!==undefined&&link.directed!==directed?{directed:link.directed}:{})})
   }
   const scene:Chalk={type:'chalk',domain:'graph',id:q.id,example:!original.names.length,
     parts:[...parts,{id:uniqueId(ids,'walk'),kind:'walk',algorithm:'none',view:'graph',order:'input',directed}]}
   const positions=seatsOf(network(scene))
+  // Reserve readable seats for the named example. Its connections stay
+  // off the board until the teacher actually states them.
+  if(preview)scene.parts=scene.parts.filter(p=>p.kind!=='edge')
   scene.parts=scene.parts.map((p,i)=>({...p,...positions[i]}))
   return scene
 }
@@ -104,15 +112,18 @@ export function declareVertices(q:Inquiry,line:string,preview=false):Chalk|undef
  * nothing. An explicit new acquaintance can introduce a new person while
  * the previous people keep their seats. */
 export function statedEdges(scene:Chalk,line:string):Revise|undefined {
-  if(!scene.example)return
+  if(!scene.example||scene.guess)return
   // A final clause can say that one vertex is isolated. It adds no edge,
   // but doesn't negate the preceding, separately stated edges either.
   line=line.replace(/[，,;；。]\s*[\p{L}\d_-]{1,16}(?:没有连边|是孤立点|没有相邻顶点)[。.]?$/u,'')
   const g=network(scene)
+  const turn=directionPremise(scene.id,g,line)
+  if(turn)return turn
   const people=contacts(line,g.vertices.map(v=>v.name))
+  const route=people||g.weighted?undefined:spokenRoutes(line)
   if(people&&(people.error||g.directed||g.weighted||g.edges.some(e=>e.directed)))return
   if(!people&&(ambiguous.test(line)||/路径|可达|绕路|换乘|遍历顺序|最短|path|route|visited|reachable/i.test(line)))return
-  if(!people&&!/[→↔←]|指向|相连|连到|连着|一条边|双向通行|互相直达|直接连接|points?\s+to|connected\s+to/i.test(line))return
+  if(!people&&!route&&!/[→↔←]|指向|相连|连到|连着|一条边|双向通行|互相直达|直接连接|points?\s+to|connected\s+to/i.test(line))return
   const ids=new Set(scene.parts.map(p=>p.id))
   const byName=new Map(g.vertices.map((v,i)=>[v.name,i]))
   const additions:Part[]=[]
@@ -128,7 +139,7 @@ export function statedEdges(scene:Chalk,line:string):Revise|undefined {
     if(linked.size>32)return
   }
   if(people?.absent.some(({a,b})=>g.rows[byName.get(a)??-1]?.some(e=>e.to===byName.get(b))))return
-  const parsed=people??parseQuestion(line,g)
+  const parsed=people??route??parseQuestion(line,g)
   if(!parsed.links.length||parsed.error)return
   for (const {a,b,directed,weight} of parsed.links){
     const u=byName.get(a),v=byName.get(b)

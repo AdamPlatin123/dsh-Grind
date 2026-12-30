@@ -7,6 +7,7 @@
 import { affirmed, NO_RIGHT } from './ask.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
+import { referred } from './visual/introduced.js'
 import { wrongWork } from './worked.js'
 
 export interface TalkInput {
@@ -70,6 +71,7 @@ const NAME_FROM = 5
 // The name of a concrete object can follow a drawing which has already
 // located and described it, even when that happened before step five.
 function located(steps: readonly Step[],name:string,at:number):boolean {
+  if(at>1&&steps.slice(0,at-1).some(s=>referred(s,name)))return true
   const term=name.match(/^([\u3400-\u9fff]{2,6})(电阻|电容|电感|支路|导线|节点|端点|滑轮|弹簧|支座|导轨|线圈)$/)
   if(!term||at<2)return false
   const link=new RegExp(term[1]+'[^，。？！；]{0,6}(?:连|串|接|放|挂|装|焊|并|固定)[^，。？！；]{0,18}'+term[2])

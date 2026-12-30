@@ -20,3 +20,14 @@ it('追问两条并联支路时分清 R1、R11、干路，用原值和新值分�
   expect(followCue(now,'R111 的电流下降。')).toBeUndefined()
   expect(now.focus).toEqual(['R1'])
 })
+
+import { planQuestion } from '../../src/model/lecture/chalk/prepare.js'
+import { solve } from '../../src/model/lecture/chalk/circuit-solve.js'
+
+it('先串接 1 只，再分成两条路。要按支路数量和各自的电阻核对',()=>{
+  const query=(n:string)=>planQuestion({text:'接 12 V 电源，先串一个 6 Ω 的 R1，分成'+n+'条路，R2 是 9 Ω，R3 是 18 Ω，最后汇合。流过 R3 的电流是多少？',zh:true,id:'live',context:''})
+  const first=query('两').steps[0]?.do
+  expect(first?.type).toBe('chalk')
+  if(first?.type==='chalk')expect(solve(first).branch.get('R3')?.i).toBeCloseTo(1/3)
+  expect(query('三').steps).toEqual([])
+})

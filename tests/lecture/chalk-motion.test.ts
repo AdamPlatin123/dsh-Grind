@@ -114,3 +114,17 @@ describe('场叠加、分层介质和角度',()=>{
     expect(planQuestion(request('工作压力会不会影响判断')).steps).toHaveLength(0)
   })
 })
+
+it('光滑面只算水平运动时不必编 g。没有角度的斜拉、粗糙面不能照套',()=>{
+  const s=built('4 kg 的木块从静止开始，在光滑水平面上用 12 N 的力推了 3 秒，接着撤掉。第 7 秒末跑了多远？')
+  const b=s.parts.find(p=>p.kind==='body')!
+  expect(b.g).toBeUndefined()
+  expect(motionAt(s,b,3).velocity.x).toBeCloseTo(9)
+  expect(motionAt(s,b,7).position.x).toBeCloseTo(49.5)
+  for(const v of ['在光滑水平面上斜拉','在粗糙水平面上推']){
+    expect(planQuestion(request('4 kg 的木块从静止开始'+v+'，力为 12 N，经过 3 秒。')).steps).toEqual([])
+  }
+  const glass=built('平行玻璃砖里的光线为什么会偏移？')
+  expect(glass.example).toBe(true)
+  expect(glass.parts.map(p=>p.n)).toEqual([1,1.5,1])
+})

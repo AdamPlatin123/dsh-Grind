@@ -3,8 +3,8 @@ import { playClock, schedule, switches } from './motion-clock.js'
 import { fmt, mag, motionAt, n, pair, probeAt, trace, vector, where } from './motion-calc.js'
 
 
-const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
-const optics=/(?:折射率|斯涅尔|入射角|光的折射|(?:为什么|怎么|发生|光的?|介质|讲解|有|^)折射(?!出|率|角)|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
+const axes=/(?:受力|自由体|合力|分力|力的(?:合成|分解|叠加)|共点力|拉力|推力|斜面|粗糙水平面|(?:光滑|无摩擦).{0,3}水平(?:面|地面|桌面).{0,32}(?:推|拉|滑|力)|受.{0,9}力|牛顿第二定律|\b(?:free.body|force diagram|net force|resultant|inclined plane|Newton's second law|forces? on)\b)/i
+const optics=/(?:折射率|斯涅尔|入射角|光的折射|(?:玻璃砖|平行平板|平行玻璃板).{0,26}(?:斜射|斜着|光线|偏移|入射)|(?:为什么|怎么|发生|光的?|介质|讲解|有|^)折射(?!出|率|角)|全反射|光路|折射定律|介质分界|光线.{0,6}射|snell|total internal reflection|refraction|angle of incidence|refractive ind)/i
 const fields=/(?:点电荷|场强叠加|电场强度|合电场|洛伦兹力|洛仑兹力|电场叠加|point charges?|electric field|lorentz force)/i
 const change=/(?:改(?:为|成|到|变)|换|去掉|撤(?:去|掉)|调|增加|再加|移(?:到|动)|不再|remove|move|replace|change|instead|increase|add)/i
 const diversion=/(?:折射出|工作压力|心理压力|消费力|影响力|作用力与反作用力|场效应|场景|数据库|听写|单词|reaction pair|figuratively|influence)/i
@@ -46,6 +46,13 @@ function direction(s:string):number|undefined {
   return /竖直|垂直于|normal to/i.test(s)?undefined:angle
 }
 const onlyForces=(s:string)=>s.replace(rx('(?:g\\s*[=:为取]?\\s*)?NUM\\s*N\\s*/\\s*kg','gi'),'')
+// In the usual 1-D smooth-track problem, horizontal motion needs no
+// numerical g. Draw only the horizontal projection and label the convention.
+function horizontalOnly(s:string) {
+  return /水平(?:面|地面|桌面)/.test(s)&&/光滑|无摩擦|忽略摩擦|不计摩擦/.test(s)&&
+    /静止|初速(?:度)?为?零|v0\s*=\s*0/.test(s)&&/推|拉|牵引/.test(s)&&
+    !/平面外|斜|向[上下]|竖直|垂直|偏|角|度角|°|重力|支持力|摩擦力|压力|弹簧|分力|受力分析|受力图|摩擦因数|摩擦系数|μ|斜坡/.test(s)
+}
 function forces(s:string):Part[] {
   const cleaned=onlyForces(s),out:Part[]=[]
   const pairs=[...cleaned.matchAll(rx('(?:F([0-9]+)?\\s*(?:=|为|:)?\\s*)?[（(]\\s*NUM\\s*[,，]\\s*NUM\\s*[）)]\\s*N(?![a-z])','g'))]
@@ -81,6 +88,7 @@ function forces(s:string):Part[] {
       if(list.length===ns.length)angle=directions[list[i]![1]!]
     }
     if(angle===undefined&&ns.length===2&&/互相垂直|相互垂直|垂直的两|perpendicular/i.test(s))angle=90*i
+    if(angle===undefined&&ns.length===1&&horizontalOnly(s))angle=0
     if(angle===undefined)return []
     const label=from.match(/(?:^|\s)(F\d+)\s*(?:为|=|:)?/i)?.[1]
     out.push({kind:'force',id:label??'F'+(i+1),on:'A',angle,value:Number(m[1])})
@@ -111,7 +119,7 @@ function mechanics(s:string,example:boolean):Part[]|undefined {
   const surface=/水平(?:面|桌面|地面)|斜面|incline|horizontal surface/i.test(s)
   if(surface) {
     const slope=/斜面|incline/i.test(s)?read(s,'NUM\\s*(?:°|度|degrees?)'):0
-    if(slope===undefined||!mass||g===undefined)return
+    if(slope===undefined||!mass||g===undefined&&!(slope===0&&horizontalOnly(s)))return
     body.slope=slope
     const mu=read(s,'(?:动摩擦因数|动摩擦系数|摩擦因数|摩擦系数|μ[kK]?|mu[kK]?|friction coefficient)\\s*[取为=:是]?\\s*NUM')
     if(mu!==undefined)body.mu=mu
@@ -186,7 +194,7 @@ function layers(s:string,example:boolean):Part[]|undefined {
       else if(/射(?:向|入)空气|进入空气|到空气|into air/i.test(s))media.push(1)
     }
   }
-  if(!media.length&&example)media.push(...(tir?[1.5,1]:[1,1.51,1.33]))
+  if(!media.length&&example)media.push(...(tir?[1.5,1]:/玻璃砖|平行平板|平行玻璃板/.test(s)?[1,1.5,1]:[1,1.51,1.33]))
   if(angle===undefined&&example)angle=tir?49:42
   if(angle===undefined||media.length<2||/界面夹角|与(?:水平面|界面|表面)成|与界面(?:的)?夹角|表面夹角|prism|棱镜|渐变|厚度|厚为|厚\d/.test(s))return
   return [{kind:'ray',id:'L',n:media[0]!,angle},...media.slice(1).map((index,i)=>({kind:'layer',id:'M'+(i+1),n:index}))]
@@ -261,6 +269,8 @@ export function plan(q:Inquiry):Proposal|undefined {
   if(!parts)return {steps:[],why}
   const title=kind==='body'?(zh?'受力与运动':'Forces and motion'):kind==='probe'?(zh?'场的叠加':'Field superposition'):(zh?'逐层折射':'Refraction at parallel boundaries')
   const scene:Chalk={type:'chalk',domain:'motion',id:q.id,title,parts,example}
+  if(kind==='body'&&horizontalOnly(s)&&parts[0]?.g===undefined)
+    scene.title=zh?'只看水平运动 · 右为正':'Horizontal motion · right is positive'
   const intro=example?(zh?'举个例子，':'For example, '):''
   if(kind==='ray'){
     scene.at=0
@@ -285,12 +295,13 @@ export function plan(q:Inquiry):Proposal|undefined {
     const start=motionAt(scene,box,0,zh)
     const end=motionAt(scene,box,time?n(time,'duration'):0,zh)
     const f=start.forces[0]
+    const project=box.slope===0&&box.g===undefined
     const initial=f&&start.forces.length===1?
-      (zh?'起初只有这支力，方向看箭头，大小是 '+fmt(mag(f))+' N。':'Initially, the force has magnitude '+fmt(mag(f))+' N.'):
+      (zh?(project?'起初的水平力，方向看箭头，大小是 ':'起初只有这支力，方向看箭头，大小是 ')+fmt(mag(f))+' N。':'Initially, the force has magnitude '+fmt(mag(f))+' N.'):
       (zh?'把作用在同一物体上的力分别投到 x、y 轴。':'Resolve the forces along x and y.')
     const a=box.m===undefined?'':zh?'质量 '+fmt(n(box,'m'))+' kg，起初的加速度是 '+pair(start.acceleration)+' m/s²。':
       'With '+fmt(n(box,'m'))+' kg the initial acceleration is '+pair(start.acceleration)+' m/s².'
-    explain=initial+(time?a:'')
+    explain=(project?(zh?'只算水平方向，重力和支持力在竖直方向抵消。':'Weight and support balance vertically. '):'')+initial+(time?a:'')
     reason=time?(zh?'过了 '+fmt(end.t)+' s，速度从 '+pair(start.velocity)+' 变成 '+pair(end.velocity)+' m/s，速率为 '+fmt(mag(end.velocity))+' m/s。':
       'After '+fmt(end.t)+' s the velocity goes from '+pair(start.velocity)+' to '+pair(end.velocity)+' m/s. Speed: '+fmt(mag(end.velocity))+' m/s.'):
       (zh?'把带正负号的分量分别相加，合力是 '+pair(start.net)+' N，大小为 '+fmt(mag(start.net))+' N。':

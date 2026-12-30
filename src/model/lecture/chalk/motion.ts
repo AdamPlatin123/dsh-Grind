@@ -105,7 +105,8 @@ export function study(s:Chalk,zh:boolean):Study {
         clock?'t='+fmt(t)+' s, r='+pair(v.position)+' m, v='+pair(v.velocity)+' m/s':''].filter(Boolean).join(' · ')
     })
     const slowing=clock&&x>0&&m.velocity.x*m.net.x+m.velocity.y*m.net.y<0
-    const caption=slowing?(zh?'合力在阻碍运动，物体先减速。':'The net force opposes motion, so the body slows down.') :contact?(m.hold?(zh?'静摩擦在限度内抵消沿面外力。':'Static friction balances the tangential load within its limit.'):
+    const caption=contact&&b.g===undefined&&!n(b,'mu')&&!n(b,'slope')?
+      (zh?'只算水平方向。重力与支持力在竖直方向抵消。':'Horizontal motion only. Weight and support balance vertically.'):slowing?(zh?'合力在阻碍运动，物体先减速。':'The net force opposes motion, so the body slows down.') :contact?(m.hold?(zh?'静摩擦在限度内抵消沿面外力。':'Static friction balances the tangential load within its limit.'):
       n(b,'mu')?(zh?'滑动摩擦反向于相对滑动。':'Kinetic friction opposes sliding.'):(zh?'支持力只抵消压向表面的分量。':'The normal balances only the inward component.')):
       !x?(zh?'合力为 0 时，速度保持原样。':'Zero net force leaves velocity unchanged.'):
       m.forces.length>1?(zh?'把各力首尾相接，合力从起点指向终点。':'Add the arrows tip to tail. The resultant joins the start to the finish.'):

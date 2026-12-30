@@ -75,5 +75,8 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   }
   const text = list(false)
   const construction=constructionGuide(view,scope)
-  return construction + (text.length + construction.length < 3600 ? text : list(true))
+  const material=text.length + construction.length < 3600 ? text : list(true)
+  if(!construction)return material
+  // A long list of alternatives should not drown the tool that fits this step.
+  return material+construction+'\nStart with one concrete change. Build only what this short part uses. Use the same object again with revise before adding a second view. Keep the exact conditions and respect requests to omit examples.'
 }

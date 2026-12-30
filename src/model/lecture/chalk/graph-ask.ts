@@ -12,7 +12,7 @@ const dijkstra=/Dijkstra|迪杰?克?斯特拉|狄克斯特拉|迪杰斯特拉/i
 const shortest=/最短(?:路|$|[?？。,.])|最少(?:走|经过)?几段|最少坐几站|最少几站|最少站数|最少经过几站|最少走几站|最小(?:代价|费用|耗时)|最短距离|路径最短|哪条路更短|最便宜的路径|最少(?:经过|走)?几条边|最少边数|最少跳数|最少[^,，。]{0,8}几条边|最小路径|shortest (?:route|path|distance)|fewest hops/i
 const directed=/有向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)有向|单向边|\bdigraph\b|\bdirected\b/i
 const undirected=/无向(?:图|边|连接|带权|网络)|(?:设成|转为|变为|变成|改成|改为|换成|换为|是|按)无向|双向边|\bundirected\b/i
-const graphConcept=/(?:两个?顶点|两点|两个结点).{0,8}?(?:直接相邻|有边相连)|二分图|自环|无边图|孤立顶点|多重图|握手定理|(?:顶点|结点)的?度|有向无环图|连通分[量支]|[强弱]连通图|图的拓扑排序|\b(?:DAG|edgeless graph|multigraph|self.loop|bipartite|topological sort|connected components?)\b|图论|图(?:这种|这个|的)?(?:数据)?结构|图的(?:定义|概念|邻接|存储|表示|遍历|边|顶点|结点|节点|连通性|路径|度|组成|构成)|边集|顶点集|有权图|带权(?:无向|有向)?图|(?:连通|完全|二部|简单)图|出度|入度|孤立点|邻接(?:点|矩阵|表)|数据结构.{0,12}(?:(?:的|[“「《"‘' ])图(?![像形片])|图(?=$|[和与，,。、!?？]|["」》”]?\s*(?:怎么|如何|为什么|到底|究竟|是什么|是啥|有什么|有啥|干什么)))|(?:图(?![像形片])|graph).{0,10}(?:数据结构|data structure)|\b(?:vertices|adjacency (?:matrix|list)|graph theory|graph traversal|weighted graph|isolated vertex|vertex degree|data structures?.{0,12}graphs?)\b/i
+const graphConcept=/(?:两个?顶点|两点|两个结点).{0,8}?(?:直接相邻|有边相连)|二分图|自环|无边图|孤立顶点|多重图|握手定理|(?:顶点|结点)的?度|有向无环图|连通分[量支]|[强弱]连通图|图的拓扑排序|\b(?:DAG|edgeless graph|multigraph|self.loop|bipartite|topological sort|connected components?)\b|图论|图(?:这种|这个|的)?(?:数据)?结构|图的(?:定义|概念|邻接|存储|表示|遍历|边|顶点|结点|节点|连通性|路径|度|组成|构成)|边集|顶点集|有权图|带权(?:无向|有向)?图|(?:连通|完全|二部|简单)图|出度|入度|孤立点|邻接(?:点|矩阵|表)|数据结构.{0,12}(?:(?:学到|学了|看到|讲到|复习到|这章的|里面的|里的|的|[“「《"‘' ])图(?![像形片])|图(?=$|[和与，,。、!?？]|["」》”]?\s*(?:怎么|如何|为什么|到底|究竟|是什么|是啥|有什么|有啥|干什么)))|(?:图(?![像形片])|graph).{0,10}(?:数据结构|data structure)|\b(?:vertices|adjacency (?:matrix|list)|graph theory|graph traversal|weighted graph|isolated vertex|vertex degree|data structures?.{0,12}graphs?)\b/i
 const conflict=/自由落体|匀加速|加速度|斜面|落地时间|抛体|摆动|滑轮|路程随时间|函数|曲线|横轴|纵轴|正弦|余弦|位移|光学|质量|受力|波形|电流|电势|电压|二极管|电阻|电路|电容|电场|电感|运放|半导体|化学|原子|反应|核酸|胰岛|物质|代谢|递质|光子|电子|流程图|统计图|柱状图|散点图|直方图|折线图|二叉树|图[像形片]|插图|几何|向量|平面|等比|积分|信号|有向线段|有向量|multimeter|voltage|circuit|current|waveform|probability|sine|function|plot |binary tree|\by\s*=/i
 const concrete=/[→↔←]|[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]\s*[-–—]\s*[A-Za-z0-9甲乙丙丁戊己庚辛壬癸]|(?:有|加|删|改|权|无向|有向)?边(?:是|为|集|\s*[:=]|\s*[A-Z]|[(<])|[VE]\s*=\s*\{|(?:nodes|vertices|edges)\b.{0,10}[=:({]/iu
 const details=/(?:图|点|边|遍历|邻接|起点|入队|出队|回溯|连|访问|到达|走法|路径|节点|[Vv]=|[Ee]=|edge|vertex|graph|start|queue|stack|visit|reachable|weight)/i
@@ -29,7 +29,7 @@ export function score(q:Inquiry):number {
     !/公交|单行路|车站|单行道|单向路|班车|地铁|道路网|公交站/.test(s)))return 0
   if(/数据包|报文|分组交换|链路时延|流水线|排队时间|传输速率|带宽|吞吐量|packet|throughput|latency/i.test(s)&&!/(?:最短路|Dijkstra|图论|邻接表|邻接矩阵|广搜|深搜|BFS|DFS|shortest path)/i.test(s))return 0
   if(/链表|指针|栈帧|代谢|因果链|工艺流程|电子传递|消息传递|反应式|化学方程|linked list|pipeline|metabolic|chemical reaction/i.test(s) &&
-    !/图论|邻接[表矩]|无向图|有向图|图结构|图的遍历|graph theory/i.test(s))return 0
+    !/图论|邻接[表矩]|无向图|有向图|图结构|图的遍历|graph theory/i.test(s)&&!graphConcept.test(s))return 0
   if(!s||conflict.test(s)&&!/(?:有向图|无向图|图论|邻接表|邻接矩阵|BFS|DFS|Dijkstra|图结构|graph theory)/i.test(s))return 0
   if(strongly(s)||/^(?:图结构|图论|graphs?|digraphs?)[。?？!]?$/i.test(s)&&!conflict.test(q.context))return 5
   if(/^(?:这[个种]|那个)?图\s*(?:怎么|如何|为什么|到底|究竟|是什么|是啥|有什么|有啥|干什么)/.test(s)&&/数据结构|图论|graph theory/i.test(q.context)&&!conflict.test(q.context))return 4

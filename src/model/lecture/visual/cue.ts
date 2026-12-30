@@ -59,7 +59,15 @@ function timed(s:Chalk,line:string):number|undefined {
   if(s.domain==='algebra'&&/下一步消|接着消|再消去|然后交换|接着交换|next elimination/i.test(line))return Math.min(length,at+1)
   if(s.domain==='motion'){
     const clock=s.parts.find(p=>p.kind==='clock')
-    if((line.match(/\d\s*(?:秒|s\b)/ig)??[]).length>1||/[?？]|如果|假设|会不会|what if/i.test(line))return
+    if(/[?？]|如果|假设|会不会|what if/i.test(line))return
+    const moments=line.match(/\d\s*(?:秒|s\b)/ig)??[]
+    const switchAt=line.match(/(?:第|到|在)\s*([\d.]+)\s*(?:秒|s)(?:末|时|钟)?(?:就|刚好|才|立即|把力|把推力|把拉力|推力|力){0,3}撤(?:了|掉|去|除|下)/)
+    if(switchAt&&typeof clock?.duration==='number'&&s.parts.some(p=>p.kind==='force'&&p.end===Number(switchAt[1]))&&
+        /之后|以后|接着|分.{0,3}段|保持|不再|从此/.test(line)&&!/开始|起初|一开始/.test(line)){
+      const frame=length*Number(switchAt[1])/clock.duration
+      if(Math.abs(frame-Math.round(frame))<1e-9)return Math.round(frame)
+    }
+    if(moments.length>1)return
     const time=line.match(/(?:在|第|经过|到|过了|从静止开始|t\s*[=＝]|after|at)\s*(\d+(?:\.\d+)?)\s*(?:秒|s\b)/i)
       ??line.match(/(?<![-−\d.])(\d+(?:\.\d+)?)\s*(?:秒|s)\s*(?:末|时|这一刻|那一刻|处)/i)
     const stops=new Set(s.parts.filter(p=>p.kind==='force'&&typeof p.end==='number').map(p=>Number(p.end)))
