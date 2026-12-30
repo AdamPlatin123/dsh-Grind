@@ -4,11 +4,15 @@
 import { inspect, manual, revise, type Snapshot } from './state.js'
 import { choose, type Match } from './rank.js'
 import type { Chalk, Draft, Engine, Inquiry, Proposal } from './types.js'
+import { rangeOf,trackRange,separateRange } from './track.js'
 import { engineOf } from './registry.js'
 
 export function suggest(match:Match,q:Inquiry,allowed?:(step:Draft['do'])=>boolean):Proposal|undefined {
   try {
-    const plan=match.engine.plan(q)
+    const same=q.previous?.domain===match.engine.domain?q.previous:undefined
+    const sweep=same?undefined:separateRange(q.text)
+    const prompt=sweep?{...q,text:sweep.prompt}:q
+    const plan=(same&&trackRange(q,same))??match.engine.plan(prompt)
     if(!plan?.steps.length)return plan
     let scene=q.previous
     if(plan.steps.length>9)return
@@ -19,6 +23,12 @@ export function suggest(match:Match,q:Inquiry,allowed?:(step:Draft['do'])=>boole
       if(!result?.ok)return {steps:[],why:result?.issues[0]??'Unknown construction target'}
       if(result.scene.domain!==match.engine.domain)return
       scene=result.scene
+    }
+    if(scene&&sweep){
+      if(scene.example||plan.steps.length>=9)return
+      const extra=trackRange({...q,text:sweep.range},scene)
+      if(!extra?.steps.length||allowed&&!allowed(extra.steps[0]!.do))return extra?.why?extra:undefined
+      return {steps:plan.steps.concat(extra.steps)}
     }
     return plan
   } catch { return }
@@ -47,7 +57,7 @@ function continuing(engine:Engine,previous:Chalk,text:string,zh:boolean):Changed
     if(!current.ok)return fail(current.issues[0])
   }
   if(!current.ok)return fail()
-  const conflict=engine.conflict?.(q,current.resolved)
+  const conflict=rangeOf(q.text)?undefined:engine.conflict?.(q,current.resolved)
   if(conflict)return fail(conflict)
   return {ok:true,state:current,words:draft.steps.at(-1)!.say}
 }

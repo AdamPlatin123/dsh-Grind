@@ -10,6 +10,7 @@ import { TurnBar, TurnNote, useTrying, type Turn } from '../views/guess.js'
 import { useProgress } from '../views/progress.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
+import { Track } from './track.js'
 import { renderers } from './registry.js'
 
 type Drawing = Extract<Item,{kind:'chalk'}>
@@ -157,8 +158,15 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   const first=editing?(zh?'原题':'Original'):(zh?'刚才':'Before')
   const second=zh?'现在':'Now'
-  const panel=<Picture scene={resolved} peer={other?.resolved} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
-    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>
+  const tracking=(s:Good,interactive:boolean)=>{
+    const parameter=s.scene.vars?.find(k=>k.name===s.scene.track)
+    const out=s.study.prediction
+    return !hidden&&parameter&&out&&!out.choices?<Track parameter={parameter} out={out} zh={zh} narrow={narrow} scene={s.scene}
+      change={interactive?value=>change({vars:s.scene.vars!.map(k=>k===parameter?{...k,value}:k)}):undefined}/>:null
+  }
+  const axisFirst=editable&&narrow
+  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
+    predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={hidden?'guess':editing?'explore':'lesson'}>
@@ -182,6 +190,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     {other?<div className="dt2-chalk-trace" data-selected={editable?past?'before':'now':undefined}><div>
       <div className="dt2-chalk-compare">{first}</div>
       <Picture scene={other.resolved} peer={resolved} zh={zh} narrow={narrow} hidden={false}/>
+      {tracking(other,false)}
       {other.study.caption&&<p className="dt2-chalk-caption">{other.study.caption}</p>}
     </div><div><div className="dt2-chalk-compare">{second}</div>
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}

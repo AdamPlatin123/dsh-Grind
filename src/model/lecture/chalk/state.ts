@@ -61,6 +61,13 @@ export function inspect(scene:Chalk,zh=true):Snapshot {
     const issues=engine.check(resolved)
     if(issues.length)return bad(...issues.slice(0,8))
     const study=engine.study(resolved,zh)
+    if(scene.track){
+      if(!scene.vars?.some(k=>k.name===scene.track))return bad('track needs a named parameter in vars.')
+      if(!study.prediction||study.prediction.choices)return bad(zh?'这里没有可跟踪的数值读数。':'Focus on a numerical result before tracking a parameter.')
+      if(!scene.parts.some(p=>Object.values(p).includes('$'+scene.track)||
+        p.kind==='curve'&&typeof p.fn==='string'&&p.fn.match(/[A-Za-z_]+/g)?.includes(String(scene.track))))
+        return bad(zh?'要跟踪的参数还没接到图里的对象。':'Bind the tracked parameter to a part.')
+    }
     const last=study.end??0
     if(!Number.isInteger(last)||last<0||last>10000||scene.at!==undefined&&(!Number.isInteger(scene.at)||scene.at<0||scene.at>last))
       return bad('Choose a step between 0 and '+last+' for this drawing')
@@ -100,6 +107,8 @@ export function revise(scene:Chalk,patch:Revision,zh=true):Snapshot {
   const focus=patch.focus??scene.focus?.filter(k=>!drop.includes(k))
   const next:Chalk={...scene,parts,vars,at,focus,title:patch.title??scene.title}
   delete next.guess
+  if(patch.track===false)delete next.track
+  else if(patch.track)next.track=patch.track
   return inspect(next,zh)
 }
 

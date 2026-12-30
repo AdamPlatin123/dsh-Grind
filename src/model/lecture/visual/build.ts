@@ -3,6 +3,7 @@ import { declareVertices,liftDiagram,statedEdges } from './graph-board.js'
 import { beside,followCue } from './cue.js'
 import { suggest as propose } from '../chalk/prepare.js'
 import { inspect,revise } from '../chalk/state.js'
+import { trackRange,separateRange } from '../chalk/track.js'
 import { summary } from '../chalk/describe.js'
 import { choose, type Match } from '../chalk/rank.js'
 import type { Chalk, ChalkDomain, Draft, Inquiry, Revise } from '../chalk/types.js'
@@ -82,7 +83,8 @@ function incompatible(q:Inquiry,s:Chalk):string|undefined {
   try {
     const engine=engineOf(s.domain)
     if(!engine?.conflict)return
-    return engine.conflict(q,s)
+    const sweep=separateRange(q.text)
+    return engine.conflict(sweep?{...q,text:sweep.prompt,context:q.context.replace(q.text,sweep.prompt)}:q,s)
   } catch { return 'Check these conditions against the original question.' }
 }
 
@@ -174,6 +176,17 @@ export function buildFor(scope:Scope):Paint|undefined {
     const seed=declareVertices({...sourceQ,id:'seed'},line)
     if(seed&&!incompatible(sourceQ,seed)&&inspect(seed,zh).ok)
       return {step:beside(step,{...seed,id:scope.id()}),status:'named'}
+  }
+  if(simple&&previous&&first&&hand){
+    const track=trackRange(sourceQ,previous)
+    const operation=track?.steps[0]?.do
+    if(operation&&ActionSchema.safeParse(operation).success)return {step:beside(step,operation),status:'tracked'}
+    if(track?.why)return {missing:{d:shape(previous.domain,step,zh),why:track.why,remove:false}}
+  }
+  if(simple&&previous&&!hand&&!/[?？]|如果|假设|下一步|之后再|先猜/.test(step.say)){
+    const track=trackRange({...spoken,text:step.say},previous)
+    const operation=track?.steps[0]?.do
+    if(operation&&ActionSchema.safeParse(operation).success)return {step:beside(step,operation),status:'tracked'}
   }
   const editing=!!previous&&(alteration.test(line)||!!hand&&first&&alteration.test(source))
   if(a?.type==='show'&&requested?.type==='chalk'&&!editing)return {step}

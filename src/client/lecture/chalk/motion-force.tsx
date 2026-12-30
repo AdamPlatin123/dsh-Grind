@@ -4,7 +4,7 @@ import { clockOf, degree, fmt, level, mag, motionAt, n, pair, plus, scale, unit 
 import type { XY } from '../../../model/lecture/chalk/motion-calc.js'
 import { Arrow, blue, fixed, green, Grip, hot, ink, labels, limits, muted, paper, point, rule } from './motion-ink.js'
 
-export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
+export function Forces({scene:s,zh,narrow,hidden,edit,pick,peer}:ChalkViewProps) {
   const w=narrow?354:586,h=narrow?314:342
   const body=bodyOf(s),bodies=s.parts.filter(p=>p.kind==='body')
   const clock=clockOf(s)
@@ -12,10 +12,16 @@ export function Forces({scene:s,zh,narrow,hidden,edit,pick}:ChalkViewProps) {
   const t=duration*level(s)
   const motion=motionAt(s,body,t,zh)
   const path=duration?Array.from({length:61},(_,i)=>motionAt(s,body,duration*i/60,zh).position):[motion.position]
-  const map=limits([...path,...bodies.map(b=>motionAt(s,b,t).position)],w,h,narrow?94:141,109)
+  const paired=!hidden&&peer?.parts.find(p=>p.kind==='body'&&p.id===body.id)
+  const otherClock=paired&&peer&&clockOf(peer)
+  const span=otherClock?n(otherClock,'duration'):0
+  const otherPath=paired&&peer?Array.from({length:span?61:1},(_,i)=>motionAt(peer,paired,span*i/60,zh).position):[]
+  const other=paired&&peer?motionAt(peer,paired,span*level(peer),zh):undefined
+  const positions=paired&&peer?peer.parts.filter(p=>p.kind==='body').map(b=>motionAt(peer,b,span*level(peer)).position):[]
+  const map=limits([...path,...bodies.map(b=>motionAt(s,b,t).position),...otherPath,...positions],w,h,narrow?94:141,109)
   const o=map.screen(motion.position)
   const forces=motion.forces
-  const top=Math.max(...forces.map(mag),hidden?0:mag(motion.net),1e-15)
+  const top=Math.max(...forces.map(mag),hidden?0:mag(motion.net),...(other?.forces.map(mag)??[]),other?mag(other.net):0,1e-15)
   const pixels=(narrow?77:101)/top
   const tip=(v:XY)=>plus(o,{x:v.x*pixels,y:-v.y*pixels})
   const label=labels(w,h,[{...o,w:55,h:47},{x:w/2,y:h-14,w:w-5,h:20},{x:w/2,y:13,w:w-20,h:21}],narrow?13:14)

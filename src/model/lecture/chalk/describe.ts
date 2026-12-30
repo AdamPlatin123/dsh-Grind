@@ -14,5 +14,5 @@ export function summary(scene:Chalk):string {
   // Keep every id for future edits, even for unusually large input tables.
   const text=list.join(' | ')
   const objects=text.length>2400?scene.parts.map(p=>p.id+' '+p.kind).join(', ')+' (full values omitted)':text
-  return [scene.domain+(scene.example?' example':'')+at+focus,params,objects,facts(scene,false)].filter(Boolean).join(' / ')
+  return [scene.domain+(scene.example?' example':'')+at+focus+(scene.track?' track='+scene.track:''),params,objects,facts(scene,false)].filter(Boolean).join(' / ')
 }

@@ -26,6 +26,7 @@ body[data-ds-dark-theme] .dt2-chalk{--chalk-hot:#ff9c66;--chalk-green:#52d5b6}
 .dt2-chalk .dt2-chalk-op:disabled{opacity:.5;cursor:default;background:none}
 .dt2-chalk .dt2-chalk-mode{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--chalk-blue);padding-inline:6px}
 .dt2-chalk-paper{min-width:0;position:relative;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.dt2-chalk-paper>div{min-width:0;inline-size:100%;box-sizing:border-box}
 .dt2-chalk-paper>svg{max-width:100%;display:block;margin:auto}
 .dt2-chalk-trace{display:grid;align-items:start;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .dt2-chalk-compare{border-bottom:1px solid var(--chalk-line);color:var(--chalk-sub);padding:3px 0;font-size:13px}

@@ -117,6 +117,6 @@ export function study(scene:Chalk,zh:boolean):Study{
   if(r.p!==null)facts.push(`P(${r.label})=${percent(r.p,5)} · ${z('到达','reach')} ${percent(r.reach,5)}`)
   const shot=t.tally
   if(shot.total)facts.push(`${z('模拟样本','Simulated trials')} n=${shot.total} · ${path?'A':'+'}=${shot.up} · ${path?'B':'−'}=${shot.down} · ${z('未到达','lost')}=${shot.lost} · seed=${t.seed}`)
-  return {end:t.end,facts,caption:message(t,zh),prediction:scene.guess&&r.p!==null?
+  return {end:t.end,facts,caption:message(t,zh),prediction:(scene.guess||scene.track)&&r.p!==null?
     {label:`P(${r.label})`,value:r.p*100,unit:'%'}:undefined}
 }

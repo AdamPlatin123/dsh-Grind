@@ -94,7 +94,7 @@ export function thermalStudy(s:Chalk,t:Thermal,zh:boolean):Study{
       `${l.id} has ${l.g} degenerate states. Each gets ${chance(t,l,true)}, together ${chance(t,l)}.`):
     z(`${l.id} 只有一个态。横条给出它在全部状态中占的比例。`,
       `${l.id} has one state. Its bar shows its share of the entire ensemble.`)
-  return {facts,caption,end:t.end,prediction:s.guess?{
+  return {facts,caption,end:t.end,prediction:s.guess||s.track?{
     label:z(`${l.id} 整层的占据概率`,`Total probability of ${l.id}`),unit:'%',value:l.p*100,
   }:undefined}
 }

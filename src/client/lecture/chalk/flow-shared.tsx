@@ -52,7 +52,7 @@ export const skin=`
  --fl-blue:var(--chalk-blue);--fl-hot:var(--chalk-hot);--fl-teal:var(--chalk-green);--fl-amber:var(--chalk-hot);
  --fl-sky:color-mix(in srgb,var(--fl-blue) 10%,transparent);
  --fl-wash:color-mix(in srgb,var(--fl-ink) 4%,transparent);--fl-hair:color-mix(in srgb,var(--fl-ink) 19%,transparent);
- max-width:880px;min-width:0;margin-inline:auto;container-type:inline-size;
+ width:100%;max-width:880px;min-width:0;margin-inline:auto;container-type:inline-size;
  font:inherit;font-size:14px;font-variant-numeric:tabular-nums;color:var(--fl-ink);line-height:1.45;
  text-align:start;overflow-wrap:anywhere;isolation:isolate}
 .dt2-flow *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
