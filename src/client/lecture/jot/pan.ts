@@ -12,6 +12,8 @@ const SLACK = 4
 /** 按在这些上面是选字、点按钮、玩图，不是拖白板。 */
 const CONTENT = '.dt2-wb-item, .dt2-wb-group-head, .dt2-wb-answer-head, .dt2-wb-instant, .dt2-wb-end, .dt2-wb-desk'
 export const CONTROLS = 'button, a, input, textarea, select, label, summary, video, [data-jot-edit]'
+/** 图上能画线、能拖着走的地方：手按在这上面是在动图。 */
+const HELD = '.dt2-wb-draw rect, .dt2-wb-grab, .dt2-wb-aim, .dt2-wb-bar-room, .dt2-lab-drag'
 
 /** 板书正好摆在中间时，横着滚了多少。没有留白的地方（主页小窗、还没排版）是 0。 */
 export const homeOf = (el: HTMLElement): number => (el.querySelector('.dt2-wb-canvas') && el.scrollWidth > el.clientWidth ? EDGE : 0)
@@ -52,7 +54,7 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
     const down = (event: PointerEvent): void => {
       const target = event.target as Element
       const wheel = event.button === 1
-      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(CONTROLS) || (!hand && !wheel && target.closest(CONTENT))) return
+      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(`${CONTROLS}, ${HELD}`) || (!hand && !wheel && target.closest(CONTENT))) return
       // 按的是滚动条
       if (event.clientX - el.getBoundingClientRect().left > el.clientWidth) return
       if (wheel) event.preventDefault()
@@ -83,6 +85,9 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
       moved.current()
       el.scrollLeft += event.deltaMode === 1 ? across * 16 : across
     }
+    // 「别滚」（`touch-action`）写在 SVG 里面的图形上，浏览器不认：手指往上划，线没画成，页面先滚走了。按下时自己拦住
+    const holding = (event: TouchEvent): void => { if (event.cancelable && event.touches.length === 1 && (event.target as Element).closest?.(HELD)) event.preventDefault() }
+    el.addEventListener('touchstart', holding, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('selectstart', still)
     el.addEventListener('wheel', wheel, { passive: true })
@@ -91,6 +96,7 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
     window.addEventListener('pointercancel', up)
     return () => {
       el.removeAttribute('data-panning')
+      el.removeEventListener('touchstart', holding)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('selectstart', still)
       el.removeEventListener('wheel', wheel)

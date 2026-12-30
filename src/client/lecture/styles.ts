@@ -149,7 +149,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 @keyframes dt2-dot { 0%, 100% { stroke: var(--dt2-raised); stroke-width: 3; } 50% { stroke: color-mix(in srgb, var(--mine) 38%, transparent); stroke-width: 12; } }
 .dt2-wb-figure .dt2-wb-mine-label { fill: var(--dt2-amber-ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 5px; }
 .dt2-wb-figure .dt2-wb-draw-hint { text-anchor: middle; fill: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13.5px; pointer-events: none; }
-.dt2-wb-draw rect { fill: transparent; cursor: crosshair; touch-action: none; outline: none; } .dt2-wb-draw rect:focus-visible { stroke: var(--dt2-accent); stroke-width: 2; }
+.dt2-wb-draw rect { fill: transparent; cursor: crosshair; outline: none; } svg:has(.dt2-wb-draw[data-live], .dt2-wb-aim) { touch-action: none; } .dt2-wb-draw rect:focus-visible { stroke: var(--dt2-accent); stroke-width: 2; }
 
 /* 活模型：分子、电路、光线 */
 .dt2-wb-live { --metal: #4a546b; } body[data-ds-dark-theme] .dt2-wb-live { --metal: #75819c; }
