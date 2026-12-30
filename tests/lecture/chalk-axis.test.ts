@@ -1,3 +1,4 @@
+import { followCue } from '../../src/model/lecture/visual/cue.js'
 import { describe, expect, it } from 'vitest'
 import type { Chalk, Inquiry } from '../../src/model/lecture/chalk/types.js'
 import { choose } from '../../src/model/lecture/chalk/rank.js'
@@ -107,4 +108,13 @@ describe('read the task before treating several equals signs as a system',()=>{
       expect(teach(ask('验算 y＝x²＋2x 和 y＝3 围起来的面积，应该是 −32/3 吗？',text,step)).mark.value).toBeCloseTo(32/3)
     }
   })
+})
+
+it('places the strip at the coordinate being explained, ignoring trials and ambiguous boundaries',()=>{
+  const p=planQuestion(ask('y=x² 和 y=4 围起来的面积怎么求？'))
+  const s=p.steps[0]?.do
+  if(s?.type!=='chalk')throw Error(p.why)
+  expect(followCue(s,'取 x = -1，这个位置的竖条有多高。')?.set?.[0]).toMatchObject({stage:1,cursor:.25})
+  for(const line of ['猜一猜 x=1 处的高度？','取 x=1/2 看竖条。','当 x=-2 和 x=2 时，竖条退化为点。','x=1+2 时的高度。'])
+    expect(followCue(s,line)?.set?.[0]?.cursor).toBeUndefined()
 })

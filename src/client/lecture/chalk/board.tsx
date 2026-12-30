@@ -122,6 +122,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     return ()=>cancelAnimationFrame(handle)
   },[jump])
   useLayoutEffect(()=>{
+    if(phase==='playing')showPast(false)
     if(trial&&phase==='playing'){
       save([]);report('');open(false);side(item.moves.at(-1)?.action.compare===true)
       scrubbing.current=false
@@ -157,7 +158,14 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const editable=editing&&!frozen
   const selected=scene.focus??[]
   const pick=(id:string)=>change({focus:selected.length===1&&selected[0]===id?[]:[id]})
-  const proposed=hidden?mark:editing||item.moves.length?undefined:turn.guess?.[0]
+  // Keep the student's mark across a reveal that only advances time or
+  // points at the same objects. Never transfer it to a changed problem.
+  const carry=!!turn.guess&&item.moves.length>0&&item.moves.every(({action:a})=>!a.add&&!a.set&&!a.drop&&!a.vars)
+  const original=carry?inspect(item.action,zh):undefined
+  const prediction=original?.ok?original.study.prediction:undefined
+  const stillSame=!!prediction&&prediction.label===study.prediction?.label&&
+    prediction.value===study.prediction.value&&prediction.unit===study.prediction.unit
+  const proposed=hidden?mark:editing||item.moves.length&&!stillSame?undefined:turn.guess?.[0]
   const reset=()=>{returnToPicture();save([]);open(false);scrubbing.current=false;side(item.moves.at(-1)?.action.compare===true);report('')}
   // On touch screens some browsers ignore touch-action on an inner SVG shape.
   // Only claim a drag that starts on a handle. Taps, pinch gestures and the
@@ -211,12 +219,12 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
     </TurnBar>}
     {editable&&activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
-    {other&&editable&&<div className="dt2-chalk-toggle">
-      <button type="button" aria-pressed={past} className="dt2-chalk-op" onClick={()=>showPast(true)}>{first}</button>
+    {other&&!frozen&&<div className="dt2-chalk-toggle">
+      <button type="button" aria-pressed={past} className="dt2-chalk-op" onClick={()=>{if(!editable)player.pause();showPast(true)}}>{first}</button>
       <button type="button" aria-pressed={!past} className="dt2-chalk-op" onClick={()=>showPast(false)}>{second}</button>
-      <span>{difference(other,model)}</span>
+      <span>{(editable||frame===to&&to===activeEnd)&&difference(other,model)}</span>
     </div>}
-    {other?<div className="dt2-chalk-trace" data-selected={editable?past?'before':'now':undefined}><div>
+    {other?<div className="dt2-chalk-trace" data-selected={frozen?undefined:past?'before':'now'}><div>
       <div className="dt2-chalk-compare">{first}</div>
       <Picture scene={other.resolved} peer={resolved} zh={zh} narrow={narrow} hidden={false}/>
       {tracking(other,false)}
@@ -225,7 +233,8 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       {panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}
     </div></div>:<>{panel}{caption&&<p className="dt2-chalk-caption">{caption}</p>}</>}
     {held&&<p className="dt2-chalk-caption">{zh?'先看题设。答完或跳过，就能对照结果。':'Answer or skip the question to reveal the result.'}</p>}
-    {!hidden&&!editing&&item.beat>=0&&!item.moves.length&&turn.guess&&frame===to&&
+    {!hidden&&!editing&&item.beat>=0&&(!item.moves.length||stillSame)&&turn.guess&&frame===to&&
+      (base.domain!=='sightline'||frame===activeEnd)&&
       <TurnNote action={item.action} turn={turn} label={zh?'对照':'Compare'}/>}
     {editable&&<>
       {!!scene.vars?.length&&<div className="dt2-chalk-controls">{scene.vars.map(k=>

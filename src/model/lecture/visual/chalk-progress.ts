@@ -59,7 +59,7 @@ export function analyticPhase(s:Chalk,line:string,end:number):number|undefined {
 /** A region is a band between neighboring roots. “Both sides” and “total”
  * are not a request to integrate only the leftmost band. */
 export function regionCue(s:Chalk,line:string):Revise['set'] {
-  if(s.domain!=='math'||future.test(line)||!/交点|区间|面积|积[分起]|相抵|那块|第.{1,2}[块段片]|两块|上下.{0,6}(?:反|交换)|region|area|integral|piece/i.test(line))return
+  if(s.domain!=='math'||future.test(line)||!/交点|区间|竖条|竖直|切片|条带|上减下|取\s*[xX]|vertical strip|slice|面积|积[分起]|相抵|那块|第.{1,2}[块段片]|两块|上下.{0,6}(?:反|交换)|region|area|integral|piece/i.test(line))return
   const bands=s.parts.filter(p=>p.kind==='integral'&&(p.enclosed||p.split))
   if(bands.length!==1)return
   const mark=bands[0]!
@@ -68,6 +68,17 @@ export function regionCue(s:Chalk,line:string):Revise['set'] {
   const r=curvesFor(current.resolved,true).marks.find(m=>m.part.id===mark.id)?.region
   if(!r?.sections.length)return
   const total=/总面积|几何面积.{0,6}(?:是|得|等于|为)|各.{0,4}(?:段|块|面积).{0,6}加|两(?:个|块|部分).{0,7}(?:相加|相抵|抵消|加起)|定积分.{0,5}(?:为|是|等于)|全(?:部|段|区间)|total area|add (?:the |both )?(?:pieces|areas)|cancel out/i
+  if(!total.test(line)&&/竖条|竖直|切片|条带|高度|上减下|哪条在上|strip|slice|height|upper curve/i.test(line)){
+    const probes=[...line.normalize('NFKC').replace(/[−–]/g,'-').matchAll(/(?<![\w=+\-])x\s*(?:=|取|为)\s*([+-]?\s*(?:\d+\.?\d*|\.\d+))(?![\w./])(?!(?:\s*[-+*/^]))/ig)]
+    if(probes.length===1){
+      const x=Number(probes[0]![1]!.replace(/\s/g,''))
+      const i=r.sections.findIndex(k=>k.a<x&&x<k.b)
+      if(i>=0) {
+        const {a,b}=r.sections[i]!,cursor=(x-a)/(b-a)
+        if(mark.stage!==i+1||mark.cursor!==cursor)return [{id:mark.id,stage:i+1,cursor}]
+      }
+    }
+  }
   const ord=line.match(/第\s*([一二三四五六七八九]|\d+)\s*(?:段|块|片)|(?:piece|region)\s*(\d+)/i)
   const n=ord?Number(ord[1]??ord[2])||' 一二三四五六七八九'.indexOf(ord[1]!):undefined
   const stage=total.test(line)?14:n??(/左边那块|左边这一块|leftmost region/i.test(line)?1:

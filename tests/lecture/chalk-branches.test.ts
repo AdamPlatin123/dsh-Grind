@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
 import {planQuestion,whatIf} from '../../src/model/lecture/chalk/prepare.js'
+import {changeOf,reconnectAt} from '../../src/model/lecture/chalk/circuit-change.js'
 import {conflict} from '../../src/model/lecture/chalk/circuit.js'
 import {revise} from '../../src/model/lecture/chalk/state.js'
 import {read,solve} from '../../src/model/lecture/chalk/circuit-solve.js'
@@ -57,4 +58,15 @@ it('两个拓扑共用元件，量的始终是同一支。二次追问改值用�
   for(const text of ['三个电阻从并联变为串联，给定 4 Ω、8 Ω 和 9 V。','两个电阻 1 Ω、4 Ω 从并联变成串联，干路电流如何变化？']){
     expect(planQuestion(ask(text)).steps).toEqual([])
   }
+})
+
+it('改接要等到接线真的变了，提到现在或预告下一步不算',()=>{
+  const {steps}=planQuestion(ask('12 V 电源，8 Ω 和 4 Ω 先串联，再改成并联，干路电流怎样变化？'))
+  const s=steps[0]?.do
+  if(s?.type!=='chalk')throw Error('expected a circuit')
+  for(const line of ['现在先沿唯一的路走。','这时两个电阻串联，电流是 1 A。','还没改接时，电流只有一条路。','接下来要改成并联。'])
+    expect(reconnectAt(s,line,steps.slice(1)),line).toBeUndefined()
+  expect(reconnectAt(s,'改接后，每条支路都直接接到电源两端。',steps.slice(1))).toEqual(steps[1]!.do)
+  expect(changeOf('甲串联到并联部分')).toBeUndefined()
+  expect(changeOf('switch from parallel to series')).toEqual({fromParallel:true})
 })

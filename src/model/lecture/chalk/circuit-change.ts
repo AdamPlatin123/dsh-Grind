@@ -17,6 +17,8 @@ export function changeOf(text:string){
   const kinds=text.match(new RegExp(topology,'gi'))
   const m=transition.exec(text)
   if(!m||kinds?.length!==2||parallel.test(kinds[0]!)===parallel.test(kinds[1]!))return
+  if(!/改|换|变|转|重新|调整|从(?:串联|串接|并联|并接)到|\b(?:from|change|rewire|convert|switch)\b/i.test(text)||
+    /(?:串联|并联|串接|并接)(?:段|部分|组合|支路)|series[ -]parallel|parallel[ -]series/i.test(text))return
   if(/(?:只把|仅把|其中|另[一外]|部分|再加|分别与|单独|串入|并入|only (?:the|one)|some of|additional)/i.test(text))return
   return {fromParallel:parallel.test(kinds[0]!)}
 }
@@ -74,7 +76,10 @@ export function reconnectAt(s:Chalk,line:string,pending:readonly Draft[]|undefin
   const pins=edit.set.filter(p=>p.a!==undefined&&p.b!==undefined)
   const p=pins.every(x=>x.a==='P'&&x.b==='0')
   const now=p?/并联|并接|in parallel/i:/串联|串接|in series/i
-  if(!after.test(line)&&(!now.test(line)||prior.test(line)))return
+  const was=p?/串联|串接|in series/i:/并联|并接|in parallel/i
+  if(/还没|尚未|先不|不要|暂不|不是|并非|准备|接下来|not yet|do not|we will/i.test(line))return
+  if(!now.test(line)&&(was.test(line)||!after.test(line)||
+    !/改(?:完|好|接|线)|换接|变化后|之后|两端都|支路相加|每条支路|重新接|rewir|after|both branches/i.test(line)))return
   if(prior.test(line)&&!/(?:改成|改为|重新接|换成|变为|现在|now|rewire)/i.test(line))return
   if(pins.some(x=>!s.parts.some(a=>a.id===x.id&&a.kind==='resistor'))||
     pins.every(x=>s.parts.some(a=>a.id===x.id&&a.a===x.a&&a.b===x.b)))return
