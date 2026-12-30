@@ -39,7 +39,7 @@ function hessianNote(p:Params,t:number,zh:boolean){
 export const hessiancut=lab({
   title:['二元函数的二阶判别法与鞍点','Hessian test and saddle points'],
   cue:/二元函数.{0,14}(?:二阶判别|极值判别|二阶导数法|鞍点)|(?:海森|黑塞|海塞|黑森|Hessian)(?:矩阵)?.{0,12}(?:极值|鞍点|判别|行列式|正定|退化)|(?:鞍点|驻点).{0,14}(?:二阶|混合偏导|截面|海森|Hessian)|混合偏导.{0,12}(?:极值|鞍点)|hessian (?:test|determinant|matrix.{0,15}(?:extrema|saddle|minimum|critical))|second (?:partial )?derivative test.{0,30}(?:two variables|saddle|multivariable|hessian)|saddle point.{0,20}(?:cross[ -]section|hessian|critical)/i,
-  why:['沿两条坐标轴都向上弯，就能断定原点是极小点吗？','If both coordinate sections bend upward, must the origin be a minimum?'],
+  why:['沿两条坐标轴都向上弯，就能断定原点是极小点吗？','If both axes bend up, is the origin a minimum?'],
   controls:[ctl('mixed','混合项系数 c（乘 2xy）','Coefficient c of 2xy',0,2,1.5,.1),
     ctl('fourth','四次项系数 q','Quartic coefficient q',-1,1,0,1,'',true),
     ctl('probe','取样距离 s','Probe distance s',.1,1,1,.05)],

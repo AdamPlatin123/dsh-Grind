@@ -43,4 +43,19 @@ export const examples: Record<string,Example> = {
       ['改从乙酰辅酶 A 开始，少算了入环前的一步。现在只放出两个 CO₂，生成三个 NADH。','Start at acetyl-CoA instead. Leaving out the earlier step gives two CO₂ and three NADH.', 'return','co2',{entry:0}],
     ],
   },
+  respchain: {
+    p:{donor:0,back:4},
+    setup:['这是线粒体内膜。蓝色负号是一对电子，来自基质中的一个 NADH。先追到氧，暂不让质子回流。','Meet the inner mitochondrial membrane. Follow the two blue electrons from one matrix NADH to oxygen, before any protons return.'],
+    ask:['每对电子从 NADH 到氧，向膜间隙净转移几个 H⁺？','How many H⁺ move out per electron pair from NADH to oxygen, before any return?'],
+    lecture:[
+      ['看膜上方。四个、四个、两个，一共十个 H⁺ 到达膜间隙。下方水里的氢另算。','Above the membrane, four plus four plus two gives ten H⁺ in the intermembrane space. The hydrogens in the water below are separate.', 'water','out'],
+      ['倒回入口。复合体 I 接到两个电子，把四个 H⁺ 从基质往外送。','Back at entry, complex I accepts the two electrons and moves four H⁺ out of the matrix.', 'entry','first'],
+      ['辅酶 Q 在膜内把这对电子送往 III。图中 III 旁的四个 H⁺ 是整个 Q 循环的净贡献。','Coenzyme Q ferries this pair inside the membrane to III. The four H⁺ at III count the net effect of the Q cycle.', 'third','third'],
+      ['接下来换成细胞色素 c 接力。看 Cyt c 一次只带一个蓝点，要送两次。','Now cytochrome c takes over. Watch Cyt c carry just one blue dot at a time. It takes two transfers.', 'cytc','third'],
+      ['IV 把电子交给氧，向外送两个 H⁺。按每对电子折算，另有两个基质侧 H⁺ 和半个氧分子一起生成水。','IV hands the electrons to oxygen and moves two H⁺ out. Per electron pair, two other matrix H⁺ and half an oxygen molecule give one water.', 'water','chemical'],
+      ['膜间隙的质子浓度更高，电势也更高。四个 H⁺ 顺电化学梯度经合酶回到基质，八位点环转了半圈，外侧还剩六个。','Proton concentration and electric potential are higher outside. Four H⁺ return through ATP synthase, turning the eight-site ring halfway. Six from this batch remain outside.', 'return','angle'],
+      ['换成琥珀酸，电子经 II 上的 FAD 进入。II 不泵质子，向外总数就从十个变成六个。','Switch to succinate. Electrons enter through FAD on II. This complex pumps no protons, so the outward total falls from ten to six.', 'water','out',{donor:1}],
+      ['同样回流四个，现在还剩两个。把回流改成零试试，右边的转子还会动吗？','Return four again. Just two remain outside. Try setting the return count to zero. Will the rotor still turn?', 'return','outside'],
+    ],
+  },
 }

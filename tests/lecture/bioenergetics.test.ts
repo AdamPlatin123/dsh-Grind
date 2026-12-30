@@ -10,6 +10,7 @@ import { rulerFor } from '../../src/model/lecture/physics/controls.js'
 import { models } from '../../src/model/lecture/labs/bioenergetics.js'
 import { coupling, glycolysisAt, signed } from '../../src/model/lecture/labs/bioenergetics-transfer.js'
 import { cycleAt } from '../../src/model/lecture/labs/bioenergetics-cycle.js'
+import { chainAt, COMPLETE, WATER } from '../../src/model/lecture/labs/bioenergetics-chain.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import type { PhysicsAction } from '../../src/model/lecture/types.js'
 import { lesson } from '../../tools/lessons/labs/cases.js'
@@ -134,5 +135,45 @@ describe('三羧酸循环只追第一圈',()=>{
     expect(turn.fad*pair.pyruvate).toBe(2)
     expect(turn.gtp*pair.pyruvate).toBe(2)
     expect(checkModel(action('citriccycle',{entry:.5}))).not.toEqual([])
+  })
+})
+
+describe('一对电子的线粒体内膜收支',()=>{
+  it.each([0,1])('电子入口 %i，Q 循环并入 III，形成水的基质质子不加进外移数',donor=>{
+    const p={donor,back:4}
+    const first=donor===0?4:0
+    expect(chainAt(p,0)).toMatchObject({out:0,back:0,water:0,angle:0})
+    expect(chainAt(p,1.5)).toMatchObject({first,out:first,third:0,fourth:0})
+    expect(chainAt(p,2.25)).toMatchObject({out:first})
+    expect(chainAt(p,3.5)).toMatchObject({out:first+4,third:4,fourth:0})
+    expect(chainAt(p,5)).toMatchObject({out:first+5,fourth:1,water:0,chemical:0})
+    expect(chainAt(p,WATER)).toMatchObject({out:first+6,third:4,fourth:2,chemical:2,water:1,back:0})
+    expect(chainAt(p,COMPLETE)).toMatchObject({out:first+6,outside:first+2,back:4,angle:180})
+    expect(models.respchain!.study.forecast!.read(p,WATER)).toBe(first+6)
+  })
+  it.each([0,1])('入口 %i，经合酶回流 0 至 6 个 H⁺，保持电子链的总外移量',donor=>{
+    for(let back=0;back<=6;back++){
+      const p={donor,back}
+      let last=0
+      for(let k=0;k<=85;k++){
+        const a=chainAt(p,k/10)
+        expect(a.out-a.back).toBe(a.outside)
+        expect(a.outside).toBeGreaterThanOrEqual(0)
+        expect(a.out).toBe(a.first+a.third+a.fourth)
+        expect(a.angle).toBeGreaterThanOrEqual(last)
+        expect(a.angle).toBeLessThanOrEqual(45*back)
+        last=a.angle
+      }
+      expect(chainAt(p,COMPLETE)).toMatchObject({back,angle:45*back,out:donor?6:10})
+    }
+  })
+  it('按标明的转运阶段转动轴，沿膜面平移不转轴',()=>{
+    const p={donor:0,back:1}
+    expect(chainAt(p,WATER+.5)).toMatchObject({back:0,angle:0})
+    expect(chainAt(p,WATER+1.41).angle).toBeCloseTo(22.5,8)
+    expect(chainAt(p,WATER+2.4)).toMatchObject({back:1,angle:45})
+  })
+  it.each([-.1,.2,6.1,7])('不接受回流 %s 个质子',back=>{
+    expect(checkModel(action('respchain',{donor:1,back}))).not.toEqual([])
   })
 })

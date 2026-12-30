@@ -31,7 +31,7 @@ function rankNote(p:Params,t:number,zh:boolean){
 export const rankfiber=lab({
   title:['秩、零空间与线性方程组的解集','Rank, null space and solutions of Ax = b'],
   cue:/秩.{0,12}(?:零空间|零度|核空间|解空间|解集|自由变量|自由度)|(?:核空间|零空间|解集|自由变量).{0,12}(?:秩|线性方程组|列空间|Ax\s*=\s*b)|列空间.{0,12}(?:有解|无解|相容|解集)|线性方程组.{0,8}(?:解的几何|解集|解空间)|rank[\s–—,-]*(?:and )?null(?:ity|[ -]?space)|(?:kernel|null[ -]?space|column space).{0,36}(?:solutions?|rank|Ax\s*=\s*b|consisten)|solution set of (?:a linear system|Ax\s*=\s*b)/i,
-  why:['零空间变大了，方程就一定有更多解吗？','Does a larger null space guarantee more solutions to Ax = b?'],
+  why:['零空间变大了，方程就一定有更多解吗？','Does a larger null space always mean more solutions?'],
   controls:[ctl('k','第二式系数 k','Coefficient k',-1,1,1,1,'',true),
     ctl('first','目标 b₁','Target b₁',-1,1,1,.1),ctl('second','目标 b₂','Target b₂',-1,1,1,.1),
     ctl('lift','试点竖直偏移','Vertical shift of probe',-1,1,0,.1)],

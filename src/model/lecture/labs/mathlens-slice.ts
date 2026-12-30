@@ -26,7 +26,7 @@ export const jointslice=lab({
   title:['三角形上的联合密度与条件密度','Joint and conditional density on a triangle'],
   cue:/联合(?:概率)?密度.{0,15}(?:条件|截面|三角|竖带|归一化)|条件(?:概率)?密度.{0,15}(?:联合|边缘|三角|截面|竖带)|三角形.{0,16}(?:均匀分布|联合密度|条件概率)|连续型?.{0,10}条件密度|joint (?:and |probability )?(?:conditional densit|density.{0,34}(?:conditional|triangle|slice))|conditional (?:pdf|densit\w*).{0,35}(?:continuous|joint|slice|triangle|marginal)|(?:uniform|uniformly distributed) (?:on|over|inside) (?:the |a )?triangle/i,
   why:['单独一条线的概率是零，怎样读出给定 X = a 时 Y 的分布？',
-    'A single line has probability zero. How can it tell us the distribution of Y given X = a?'],
+    'How can we condition on a line of probability zero?'],
   controls:[ctl('anchor','给定值 a','Given value a',.05,1,.5,.05),ctl('edge','起初另一边界','Other edge at start',0,1,.9,.05),
     ctl('cut','门槛 c','Cutoff c',0,1,.3,.05)],
   duration:6,primary:'anchor',compare:['anchor',.4,.5],

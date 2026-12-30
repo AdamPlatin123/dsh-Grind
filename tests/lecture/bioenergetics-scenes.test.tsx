@@ -74,3 +74,26 @@ it.each([1,0])('循环入口 %i，整段只画两枚菱形，第一圈 CO₂ 的
     }
   }
 })
+
+it.each([0,1])('入口 %i，逐停点数电子、成水质子和移动到两侧的 H⁺',donor=>{
+  const moved=donor===0?10:6
+  for(const back of [0,1,4,6]){
+    const p={donor,back}
+    for(const [t,inFlight,chemical] of [[0,2,0],[2.25,2,0],[4,2,2],[5,2,2],[5.5,0,0],[8.5,0,0]] as const){
+      const html=draw('respchain',p,t)
+      expect(html.match(/data-electron=/g)??[]).toHaveLength(inFlight)
+      expect(html.match(/data-chemical=/g)??[]).toHaveLength(chemical)
+      expect(html.includes('data-flow="I"')).toBe(donor===0)
+      expect(html).not.toContain('data-flow="II"')
+      if(t>=5.5){
+        const returned=t===5.5?0:back
+        expect(html.match(/data-side="matrix"/g)??[]).toHaveLength(returned)
+        expect(html.match(/data-side="ims"/g)??[]).toHaveLength(moved-returned)
+        expect(html.match(/data-ion="H\+"/g)).toHaveLength(moved)
+        expect(html).toContain(`data-synthase="${returned*45}"`)
+        expect(html).toContain('data-acceptor="water"')
+        expect(html.includes('data-flow="return"')).toBe(returned!==0)
+      }
+    }
+  }
+})

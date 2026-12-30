@@ -26,8 +26,8 @@ export const examples:Record<string,Example>={
   },
   prioritylock:{
     p:{critical:5,high:1,middle:2,work:4,inherit:0},
-    setup:['单核抢占，优先级从高到低是 H、M、L，初始关闭继承。L 从 0 持锁工作 5 ms。H 在 1 ms 请求锁，获锁后工作 2 ms。M 在 2 ms 到达，只用 CPU 4 ms。',
-      'One preemptive CPU. H outranks M, then L. Inheritance is off. L locks at 0 for 5 ms of work. H asks at 1 ms and needs 2 ms. M arrives at 2 ms for 4 ms of CPU only.'],
+    setup:['单核抢占，优先级从高到低是 H、M、L，初始关闭优先级继承。L 从 0 持锁工作 5 ms。H 在 1 ms 请求锁，获锁后工作 2 ms。M 在 2 ms 到达，只用 CPU 4 ms。',
+      'One preemptive CPU. H outranks M, then L. Priority inheritance is off. L locks at 0 for 5 ms of work. H asks at 1 ms and needs 2 ms. M arrives at 2 ms for 4 ms of CPU only.'],
     ask:['从请求到拿到锁，H 一共等了多少毫秒？','How many milliseconds does H wait to acquire the lock?'],
     lecture:[
       ['看 H 这一行的斜纹。从 1 毫秒到 9 毫秒，H 共等了 8 毫秒。把这段时间向下对齐，L 和 M 各跑了 4 毫秒。',
@@ -49,7 +49,7 @@ export const examples:Record<string,Example>={
   clockpage:{
     p:{head:0,reference:15,dirty:8,request:0,write:0},
     setup:['用基本 CLOCK。四个页框顺时针放着 A、B、C、D，指针指向 A。访问位全是 1，只有 A 是脏页。现在要读 E。',
-      'Use basic CLOCK. Four frames hold A, B, C, D clockwise. The hand starts at A. Every reference bit is set and only A is dirty. Read E.'],
+      'Use basic CLOCK page replacement. Four frames hold A, B, C, D clockwise. The hand starts at A. Every reference bit is set and only A is dirty. Read E.'],
     ask:['选定换出页，一共要看几次访问位？同一页再看也算一次。','How many reference-bit checks select the victim, counting repeat visits?'],
     lecture:[
       ['看检查顺序，A、B、C、D 之后又回到 A。四个页框共检查了五次。看最上面的 E，读操作重试成功，访问位为 1，脏位为 0。',
@@ -92,6 +92,30 @@ export const examples:Record<string,Example>={
         'Raise the output rate alone to 8 Mb/s. Packet 3 is complete at 4 ms just as packet 2 finishes transmitting. Each connector now drops straight down. No queueing.','last','wait',{rateOut:8}],
       ['再看末尾。第一包 4 毫秒送达，此后每隔 1 毫秒收齐一包。第三包在 6 毫秒送达。',
         'Now packet 1 arrives in full at 4 ms. Another completes every millisecond. The third arrives in full at 6 ms.','end','finish'],
+    ],
+  },
+  iicwrite:{
+    p:{address:80,target:80,data:165,accept:1,fast:0},
+    setup:['I²C 主机以 100 kHz 向 7 位地址 0x50 写一个字节 0xA5。总线上只有地址为 0x50 的器件，它会应答地址并接收数据。',
+      'At 100 kHz an I²C controller writes one byte, 0xA5, to 7-bit address 0x50. The only target is at 0x50. It acknowledges the address and accepts data.'],
+    ask:['把应答也算进去，共采样多少位？起始和停止条件另算。','How many bits are sampled, including ACK slots but excluding START and STOP?'],
+    lecture:[
+      ['两行波形各有八个信息位和一个应答位，一共采样 18 位。起始和停止是两根线配合给出的条件，不另算信息位。',
+        'Each row contains eight information bits and an acknowledgment slot. Count 18 samples. START and STOP are line conditions outside those bits.','end','samples'],
+      ['回到起始。看 S 标出的位置，时钟线还高，主机先把数据线拉低，发出开始信号。',
+        'Rewind to S. The clock is still high as the controller pulls the data line low. That transition signals START.','start','sda'],
+      ['先发七位地址，再补写方向的 0，第一组八位合起来是 0xA0。看上面的开关，第八拍的低电平由主机拉出。',
+        'Send the seven address bits and append 0 for a write. The first eight bits form 0xA0. The controller switch holds SDA low on clock eight.','write','wire'],
+      ['再走一拍。SDA 还低，主机的开关却已经断开。沿线看向右边，是器件把它拉低，告诉主机地址已应答。',
+        'Advance one clock. SDA is still low although the controller switch is open. Follow the line right. The target pulls it low to acknowledge the address.','ack','addressAck'],
+      ['第二行从最高位开始读，八位合成 0xA5。最后一位为 1，双方都松开，电阻把线拉高。',
+        'Read the second row most significant bit first to obtain 0xA5. Both sides release the line for the last bit, a 1. The resistor pulls it high.','data','payload'],
+      ['第 18 拍器件再拉低一次。数据得到应答。回放时留意 P，主机在时钟高时松开数据线，结束这次传输。',
+        'The target pulls low again on clock 18 to acknowledge the data. Watch P in replay. Releasing SDA while SCL is high ends the transfer.','reply','dataAck'],
+      ['把器件改成拒收数据。第 18 拍两端都松开，读到高电平。八位数据虽然上了线，得到应答的数据字节却是零。',
+        'Make the target decline data. On clock 18 both switches open and SDA is high. All eight data bits were sent, but zero data bytes were acknowledged.','reply','accepted',{accept:0}],
+      ['恢复接收，再把器件地址换成 0x51。主机仍找 0x50。第九拍就无人应答，主机停止，根本没发 0xA5。',
+        'Restore acceptance and change the target to 0x51. The controller still addresses 0x50. Clock nine gets no acknowledgment, so the controller stops without sending 0xA5.','end','samples',{target:81,accept:1}],
     ],
   },
 }

@@ -47,4 +47,19 @@ export const examples:Record<string,Example>={
       ['只把负瓣系数调成零，再看三点五秒。正瓣的一秒交长没有变，少了负贡献，输出就成了正一伏。','Set only the negative lobe factor to zero. At 3.5 seconds the positive overlap still lasts one second. With no negative contribution the output is now plus one volt.','probe','y',{beta:0}],
     ],
   },
+  iqdecision:{
+    p:{symbol:0,di:-1.4,dq:-.2},
+    setup:['相干 QPSK，先 I 后 Q，0 映到正一伏，1 映到负一伏。发 00，一个符号 1 毫秒，载波 2 千赫。I 和 Q 分别偏移负 1.4 和负 0.2 伏。选最近点，平局位取 0。','Coherent QPSK, I first. Map 0 to +1 V and 1 to −1 V. Send 00 for 1 ms at 2 kHz. The I and Q offsets are −1.4 V and −0.2 V. Pick the nearest point. Use 0 on a tied axis.'],
+    ask:['等整段波形接收完，这一个符号的两位中会错几位？','After receiving one full symbol, how many of its two bits will be wrong?'],
+    lecture:[
+      ['错了一位。蓝色方框是发送点，橙点是接收波的投影，绿圈标出判决。先看接收机怎样从一段波形得到这个点。','One bit is wrong. The blue square marks the sent point, the orange dot shows the projections, and the green ring marks the decision. How does the receiver get a point from a waveform?','sample','errors'],
+      ['拨回开头。余弦为一，正弦为零，接收波起点是负零点四伏。两个积分都才开始，仍是零。','Rewind. Cosine is one and sine is zero, so the received wave starts at minus 0.4 volts. Both integrals have only just begun and are zero.','start','rx'],
+      ['走四分之一载波周期。我们用余弦和负正弦，所以此刻余弦项消失，接收波读到负零点八伏。','Advance a quarter carrier cycle. We use cosine and negative sine. The cosine term vanishes and the received wave reads minus 0.8 volts.','sine','rx'],
+      ['把接收波分别乘上两路载波再积分。这里刚过一整周，只走完半个符号，累计投影是负零点二和正零点四伏。','Multiply the received wave by each carrier and integrate. One full cycle is only half the symbol. The running projections are minus 0.2 and plus 0.4 volts.','half','projI'],
+      ['两周结束，投影是负零点四和正零点八。I 在左半边，Q 在上半边，最近点写作一零，所以只错了第一位。','After both cycles the projections are minus 0.4 and plus 0.8. Left for I and up for Q selects one zero. Only the first bit changed.','sample','bits'],
+      ['只把 I 偏移改到负零点六伏。接收点仍然偏了，可是留在右上区，两位都对。','Change only the I offset to minus 0.6 volts. The receive point has moved away from the sent point but remains in the upper right. Both bits are correct.','sample','errors',{di:-.6}],
+      ['把 I 偏移改到负一伏，橙点正在纵轴上。零零和一零一样近，按约定把平局的 I 位取零。','Set the I offset to minus one volt. The dot is on the vertical axis, equally close to zero zero and one zero. Apply the tie rule and take zero for I.','sample','near',{di:-1}],
+      ['再把 Q 偏移也改到负一伏。接收波抵消成零，原点到四个点一样远。这次判成零零全靠平局约定。','Set the Q offset to minus one volt as well. The received wave vanishes and the origin is equally far from all four points. The decision of zero zero now comes entirely from the tie rule.','sample','bits',{dq:-1}],
+    ],
+  },
 }

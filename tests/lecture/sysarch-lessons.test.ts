@@ -17,6 +17,7 @@ it.each(Object.keys(models))('%s · both complete lessons fit the teaching tool 
     expect(checkNumbers([],steps)).toEqual([])
     const {spec,cue,study}=models[name]!
     expect(cue.test(zh?spec.title:spec.en)).toBe(true)
+    expect(cue.test(examples[name]!.setup![zh?0:1]),steps[0]!.say).toBe(true)
     let action:PhysicsAction|undefined
     for(const step of parsed.steps){
       const item=step.do
