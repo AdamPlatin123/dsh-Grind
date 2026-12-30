@@ -62,6 +62,11 @@ describe('现场命名电路的模型与适用条件',()=>{
     const d=draw(v(.2,'Vin','IN'),r(1200,'Rin','IN','N'),r(9600,'Rf','N','O'),
       {id:'U',kind:'opamp',plus:'0',minus:'N',a:'O',low:-4,high:8})
     expect(read(solve(d))).toBeCloseTo(-1.6)
+    expect(solve(d).potential.get('N')).toBe(0)
+    const boundary=(vin:number)=>solve(preview(d,{type:'revise',target:d.id,set:[{id:'Vin',value:vin}]}))
+    expect(boundary(.5).amplifier?.rail).toBe('linear')
+    expect(boundary(.50000000001).amplifier?.rail).toBe('low')
+    expect(read(boundary(1e-9))).toBeCloseTo(-8e-9,16)
     const c=solve(preview(d,{type:'revise',target:d.id,set:[{id:'Vin',value:2}]}))
     expect(c.amplifier!.ideal).toBeCloseTo(-16)
     expect(c.amplifier!.rail).toBe('low')

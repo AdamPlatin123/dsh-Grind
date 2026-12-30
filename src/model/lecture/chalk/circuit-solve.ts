@@ -134,11 +134,21 @@ function feedback(n:Net,p:Edge):Result{
   const slope=diff(dc(n,1,true))
   if(!(slope < -1e-12))
     throw Error('输出升高时 V+ − V− 没有减小，请检查负反馈接线。 / A verified negative-feedback path is required.')
-  const ideal=-diff(dc(n,0))/slope
+  const raw=-diff(dc(n,0))/slope
+  // Round only accumulated floating-point error at an actual rail. Do not introduce
+  // a global "small voltage = 0" floor: a microvolt can be the input of this circuit.
+  const atLimit=(v:number)=>Number.isFinite(v)&&Math.abs(raw-v)<=8*Number.EPSILON*Math.max(Math.abs(raw),Math.abs(v))
+  const ideal=atLimit(p.low)?p.low:atLimit(p.high)?p.high:raw
   const rail=ideal<p.low?'low':ideal>p.high?'high':'linear'
   const v=Math.min(p.high,Math.max(p.low,ideal))
   const s=dc(n,v)
   if(rail==='linear'&&Math.abs(diff(s))>1e-8*Math.max(1,Math.abs(voltage(s,p.plus)),Math.abs(v)))throw Error(unstable)
+  if(rail==='linear'){
+    // Both ideal input terminals satisfy one voltage constraint. Preserve the
+    // reference (in particular, ground) instead of printing solver residue.
+    if(p.minus===n.ground)s.potential.set(p.plus,0)
+    else s.potential.set(p.minus,voltage(s,p.plus))
+  }
   return {...s,net:n,amplifier:{ideal,rail}}
 }
 

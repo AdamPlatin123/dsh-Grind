@@ -159,3 +159,14 @@ describe('math as an editable set of objects',()=>{
     expect(conflict(ask('y=x² 在 [1,4] 的定积分'),start([curve('x^2'),{kind:'integral',id:'I',f:'f',from:0,to:4}]))).toBeTruthy()
   })
 })
+
+it('keeps optional local explanations in step with the measured slope and the actual subdivisions',()=>{
+  const speak=(text:string)=>engine.plan(ask(text))!.steps.map(s=>s.say)
+  const tangent=speak('y=x² 在 x=2 处，割线怎么变成切线？')
+  expect(tangent[0]).toContain('相除得 5')
+  expect(tangent[1]).toContain('1.0625，相除得 4.25')
+  expect(tangent[2]).toContain('约为 4')
+  const area=speak('求 y=x² 在区间 [0,2] 上的定积分。')
+  expect(area[1]).toContain('4 个矩形合起来约 2.625')
+  expect(area[2]).toContain('16 个矩形合起来约 2.66406')
+})

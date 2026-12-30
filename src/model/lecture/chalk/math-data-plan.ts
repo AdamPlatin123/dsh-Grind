@@ -109,6 +109,7 @@ export function planData(q:Inquiry):Proposal|undefined{
       'Replace '+n(old)+' with '+n(end)+'. The middle value stays put, but the balance point shifts right.',
       patch:{set:[{id:ds.id,values:copy}],focus:['mean','median'],compare:true}})
   }else if(stats.includes('fit'))next.push({say:zh?'竖线量的是纵向误差。回归直线使这些误差的平方和最小。':'The vertical gaps are residuals. The line minimizes the sum of their squares.',patch:{focus:['fit']}})
+  else if(stats.includes('mean')&&stats.includes('median'))next.push({say:zh?'求均值时，每一个数都参与求和。求中位数时，先排序，只看居中的位置。':'The mean uses the whole sum. The median uses only the middle position after sorting.',patch:{focus:['mean','median']}})
   else if(measures.length>1)next.push({say:zh?'把指标放回同一批观测值里比较。':'Compare both measures on the same observations.',patch:{focus:[first.id,last.id]}})
   const guess=example&&!scatter&&stats[0]==='mean'?(zh?'把这组数摊平，平均值在哪里？':'Where would these values balance?'):undefined
   return build(q,{title:scatter?(zh?'散点与拟合':'Scatter & fit'):(zh?'原始数据与统计量':'Data & statistics'),parts:[ds,...measures],example,

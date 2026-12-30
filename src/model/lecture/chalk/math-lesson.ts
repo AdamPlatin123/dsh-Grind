@@ -1,4 +1,5 @@
 import type { Chalk, Inquiry, Knob, Part, Proposal, Revise } from './types.js'
+import { reading } from './math-reading.js'
 import { field, mathText } from './math-expression.js'
 import { factsFor, mathState, validateMath } from './math-state.js'
 
@@ -59,13 +60,18 @@ export const build=(q:Inquiry,base:Lesson):Proposal=>{
   if(invalid)return invalid
   const prefix=base.example?(q.zh?'举个例子。':'For example, '):''
   let scene=first
-  const out:Proposal={steps:[{say:prefix+base.say,do:first}]}
+  const spoken=(line:string)=>{
+    if(scene.guess&&scene===first)return line
+    const extra=reading(mathState(substitute(scene),q.zh),q.zh)
+    return extra.length&&extra.length<115&&extra.length+line.length<230?line+(q.zh?'':' ')+extra:line
+  }
+  const out:Proposal={steps:[{say:!base.next?.length||first.at!==undefined?spoken(prefix+base.say):prefix+base.say,do:first}]}
   for(const next of base.next??[]){
     const step:Revise={type:'revise',target:q.id,...next.patch}
     scene=simulate(scene,step)
     const error=validate(q,scene)
     if(error)return error
-    out.steps.push({say:next.say,do:step})
+    out.steps.push({say:spoken(next.say),do:step})
   }
   return out
 }

@@ -176,14 +176,17 @@ export function planCurve(q:Inquiry):Proposal|undefined{
     const slices=Number(/(\d+)\s*(?:个?矩形|等份|等分|rectangles?)/i.exec(s)?.[1]??8)
     const p:Part={kind:'integral',id:'area',f:first.id,from,to,unsigned:flags.unsigned}
     if(second)p.g=second.id
-    if(flags.slices)p.slices=slices
+    const refine=!flags.slices&&from!==to&&!example&&!/精确值|不用近似|解析解|exact value|without approxim/i.test(s)
+    if(flags.slices||refine)p.slices=refine?4:slices
     parts.push(p)
     say+=zh?'两道边界在 '+n(from)+' 和 '+n(to)+'。':' The limits are '+n(from)+' and '+n(to)+'.'
     const top=second?first.id+' − '+second.id:first.id
     const explanation=flags.unsigned?(zh?'算几何面积，每条窄带的高度都用正的距离。':'Use absolute separation to measure geometric area.'):
-      (zh?'看 '+top+' 的正负。横轴上方的窄条记正，下方的记负。':'The sign of '+top+' matters. Opposite signs cancel in the integral.')
-    next.push({say:explanation,patch:{focus:[p.id]}})
-    if(flags.slices&&slices<=32)next.push({say:zh?'上下限不动，矩形宽度缩到四分之一，再看近似值。':'Keep the endpoints and quarter the rectangle width.',patch:{set:[{id:p.id,slices:slices*4}],compare:true}})
+      (from>to?(zh?'从右向左积，和从左向右积的结果正好相反。':'Reversing the integration limits reverses the sign.'):
+        zh?'每条窄带的高度取 '+top+'，正负贡献会相抵。':'The sign of '+top+' matters. Opposite signs cancel in the integral.')
+    next.push({say:explanation+(p.slices?(zh?'先用每段中点的高度。':' Sample each midpoint.'):''),
+      patch:{focus:[p.id]}})
+    if(refine||flags.slices&&slices<=32)next.push({say:zh?'上下限不动，矩形宽度缩到原来的 1/4。':'Keep the endpoints and quarter the rectangle width.',patch:{set:[{id:p.id,slices:refine?16:slices*4}],compare:true}})
     if(/面积.{0,8}积分|积分.{0,8}面积|area.{0,12}integral|integral.{0,12}area/i.test(s)&&/对比|比较|区别|和|与|compare|and/i.test(s)){
       next.push({say:flags.unsigned?(zh?'改回带符号的积分，观察正负两块怎样相抵。':'Switch to the signed integral and compare the cancellation.'):(zh?'再算几何面积，两种符号的部分都正着加。':'Now measure geometric area by adding absolute contributions.'),patch:{set:[{id:p.id,unsigned:!p.unsigned}],compare:true}})
     }
