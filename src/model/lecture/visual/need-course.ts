@@ -13,7 +13,7 @@ function view(kind:VisualKind, models:string, part:RegExp, action:RegExp) {
 
 export const courseViews=[
   view('wave','pidclamp',/积分项|限幅器|执行器|积分器|误差信号|integrator|actuator/i,
-    /限幅后|饱和时|饱和后|降到|退饱和|退出限幅|还在累|继续积|回落|仍在|仍然|wind[s ]*up|clipp\w*|accumulat\w*|drops? to/i),
+    /限幅后|触限|实际施加|饱和时|饱和后|降到|跳到|退饱和|退出限幅|还在累|继续积|回落|仍在|仍然|wind[s ]*up|clipp\w*|accumulat\w*|drops? to|reference steps|voltage is applied/i),
   view('wave','foldsum',/序列|抽头|相乘项|卷积和|h\[|samples?|taps?/i,
     /反折|翻转|移位|错位|重叠|相乘|相加|滑到|对齐|flip|overlap|shift|align|multiply|slide/i),
   view('wave','pulseconv',/脉冲|反折|冲激响应|重叠区|pulse|impulse response|h\(t\)/i,

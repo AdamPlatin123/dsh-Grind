@@ -1,3 +1,4 @@
+import { bypassPlan } from '../labs/sysarch-bypass.js'
 import { cycle as crankPeriod } from '../labs/mechanisms-crank.js'
 import type { PhysicsAction } from '../types.js'
 
@@ -8,6 +9,32 @@ export function courseFrame(action:PhysicsAction,line:string):string|undefined {
   if (model==='iqdecision') action.at = 'sample'
   if (model==='pulseconv') action.at = 'probe'
   if (model==='prioritylock') action.at = /谁在运行|此刻谁|抢占时|which task runs/i.test(line)&&!/等了|等多久|wait time|how (?:much|long)/i.test(line)?'middle':'take'
+  if (model==='pidclamp') {
+    action.at=/切换前一拍|归零前一拍|sample before/i.test(line)?'before':
+      /再过六拍|six samples later/i.test(line)?'later':/刚启动|initial sample/i.test(line)?'start':'drop'
+    action.focus=/请求(?:电压|量|多少)|demand voltage/i.test(line)?'request':'u'
+  }
+  if (model==='bypassmux') {
+    const stall=bypassPlan(Object.fromEntries((action.params??[]).map(p=>[p.key,p.value]))).ex>5
+    if(stall&&/气泡|停一拍|停几拍|bubble|stall/i.test(line)) {
+      action.at='bubble'; action.focus='stalls'
+    } else if(/选择输入|操作数|用哪(?:一|个)|从哪里|选哪|哪条通路|operand|which (?:path|input|value)/i.test(line)) {
+      action.at='select'; action.focus=/通路|哪里|which path/i.test(line)?'source':'operand'
+    } else {
+      action.at='end'; action.focus='result'
+    }
+  }
+  if (model==='pitothead') {
+    action.at=/半速|一半流速|half (?:the )?speed/i.test(line)?'half':'end'
+    const question=line.trim().split(/[。！？\n]|[.?!]\s+/).filter(Boolean).at(-1)??line
+    action.focus=/差压|高度差|高差|液面差|height difference|level difference/i.test(question)?'head':
+      /静压侧|静压孔一侧|static side/i.test(question)?'left':
+      /迎流口.{0,3}侧|总压侧|stagnation side/i.test(question)?'right':
+      /总(?:表)?压|total (?:gauge )?pressure/i.test(question)?'total':
+      /动压|压差|pressure difference|dynamic pressure/i.test(question)?'dynamic':'head'
+  }
+  if (model==='rankfiber') action.at='mid'
+  if (model==='zerocov') action.at='end'
   if (model==='clockpage') action.at = 'end'
   if (model==='atpcoupling') action.at = /磷酸基转移|phosphoryl transfer/i.test(line)&&!/净|总|net|overall/i.test(line)?'align':'net'
   if (model==='atprotor') action.at = 'finish'

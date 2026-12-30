@@ -69,7 +69,8 @@ function assumptions(c: Conditions, flags: Set<Timing>, s: string) {
 // Titles, opening questions and explicit drawing requests can accompany the
 // givens. They provide no parameters, even when they name a bypass path.
 function caption(s: string) {
-  return /^(?:流水线旁路(?:选择(?:与停顿)?)?|双重数据冒险|pipelinebypassandforwardingpriority|forwardingpriority)$/.test(s) ||
+  return /^(?:题设|已知条件|计算机组成(?:原理)?|计算机体系结构|计算机系统|computer(?:organization|architecture|systems)|givens?|dataforwarding)$/.test(s) ||
+    /^(?:流水线旁路(?:选择(?:与停顿)?)?|双重数据冒险|pipelinebypassandforwardingpriority|forwardingpriority)$/.test(s) ||
     /^(?:两个地方都说自己有x1,该接哪一根线|twopathsbothofferx1|whichwireshouldfeedtheadder)$/.test(s) ||
     /^(?:请?画出?(?:流水线旁路(?:选择)?)?(?:示意)?图|(?:please)?(?:draw|show)(?:the)?(?:pipeline)?(?:forwarding|bypass)diagram)$/.test(s)
 }
