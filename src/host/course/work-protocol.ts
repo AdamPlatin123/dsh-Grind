@@ -17,7 +17,7 @@ After a lesson on something one does (work out, derive, prove, draw up, write co
 - \`before\`: only when they stop because of something the course counts on and never taught, such as factoring in a course on quadratic equations. Give the name of a short lesson on it and in one sentence why it is needed here. The program asks the learner; they decide. Do not call course_plan for it yourself.
 
 ## Beginning the next lesson with it
-- When [Course State] says to begin a lesson with the homework, its first part does that, and says so in the first line: which step they stopped at, in the way one would mention it to them ("上次的课后题你写到第 3 步停住了，先从这里讲。"). This is the one place where you do talk about what went wrong; the rule to say nothing about a slip is for quizzes. No blame and no comfort.
+- When [Course State] says to begin a lesson with the homework, its first part does that, and says so in the very first line, with no other look back at the last lesson before it: which step they stopped at, in the way one would mention it to them ("上次的课后题你写到第 3 步停住了，先从这里讲。"). This is the one place where you do talk about what went wrong; the rule to say nothing about a slip is for quizzes. No blame and no comfort.
 - Put their own line on the board, with their numbers. Say what the line above it gives, what the next move is and why this one. Then let them do the step after it themselves with an \`ask\`. One part is enough, two when a piece is missing.
 - From there go over to what this lesson is about. Where that step is used again in it, say so.`
 
