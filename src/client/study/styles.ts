@@ -251,4 +251,12 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 }
 @container dt2-home (max-width: 600px) { .dt2-web-item, .dt2-web-paid { flex-direction: column; align-items: stretch; } .dt2-web-item > span { justify-content: space-between; } .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-scan { grid-column: 1 / -1; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
 @container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: minmax(0, 1fr); padding: 4px 4px 10px; } .dt2-resume-open { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume > .dt2-btn { margin: 0 6px; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }
+/* 从 DSH 工作区选教材：沿用主页的纸面和按钮，只做一个可收起的小面板。 */
+.dt2-workspace { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--dt2-line); border-radius: 14px; background: var(--dt2-raised); max-height: 300px; overflow: auto; }
+.dt2-workspace > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.dt2-workspace > p { margin: 6px 0; color: var(--dt2-muted); line-height: 1.55; }
+.dt2-workspace ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dt2-workspace li button { width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dt2-text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.dt2-workspace li button:hover, .dt2-workspace li button:focus-visible { background: var(--dt2-hover); outline: none; }
+
 `

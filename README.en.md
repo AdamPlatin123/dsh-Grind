@@ -56,6 +56,8 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become text material (the same kind as dropping a `.md` file), one chapter per note, keeping wikilinks and frontmatter titles and tags. Formulas and code stay as written and images become placeholders; books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running. Available in versions after 0.4.2.
 
+Material already in the current DSH workspace can be picked with "Pick from workspace": it lists PDF, Word, PowerPoint, Markdown and plain-text files there, and choosing one sends it through the existing import and reading path. Choosing "Learn this" while previewing a `.md`, `.markdown` or `.txt` file works the same way. The original text is not rewritten and no converted file is made. Workspace browsing lists files only, does not follow symbolic links and does not read file contents.
+
 ### Experiments
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.

@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, isAbsolute } from 'node:path'
 import { z } from 'zod'
 
-import { isPaged } from '../../model/book/formats.js'
+import { isPaged, isText } from '../../model/book/formats.js'
 import { BOOK_ID } from '../../model/book/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
@@ -35,7 +35,7 @@ async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
 }
 
 /** `used`：有没有哪门课还带着这一份。带着的不删。 */
-export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_BYTES.pdf }: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes'>): ReturnType<typeof guarded> {
+export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_BYTES.pdf, workspaceFiles }: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes' | 'workspaceFiles'>): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown, cache = 'no-store'): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', cache); res.end(JSON.stringify(body)) }
   const fail = (res: ServerResponse, status: number, code: string): void => json(res, status, { ok: false, error: { code } })
   const plain = async <T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | undefined> => { try { return schema.safeParse(JSON.parse((await bytesOf(req, 8192)).toString('utf8'))).data } catch { return undefined } }
@@ -76,9 +76,16 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
           if (path === undefined || !isAbsolute(path)) return fail(res, 400, 'invalid-input')
           const info = await stat(path).catch(() => undefined)
           if (!info?.isFile()) return fail(res, 404, 'not-found')
-          if (!isPaged(path)) throw new BookError('type')
+          if (!isPaged(path) && !isText(path)) throw new BookError('type')
           const stream = createReadStream(path, { highWaterMark: 256 * 1024 })
           try { return await added(res, books.receive(stream, basename(path), info.size, uploadBytes())) } finally { stream.destroy() }
+        }
+        // 当前学习会话所在的 DSH 工作区里有哪些能直接当教材的文件
+        case 'GET /workspace-files': {
+          const sessionId = url.searchParams.get('sessionId') ?? ''
+          if (sessionId === '' || sessionId.length > 200) return fail(res, 400, 'invalid-input')
+          const listing = await workspaceFiles?.(sessionId)
+          return listing ? json(res, 200, { ok: true, ...listing }) : fail(res, 404, 'no-workspace')
         }
         // 以前放过的，换一章接着学时不用再放一次
         case 'GET /list': return json(res, 200, { ok: true, books: (await books.list()).slice(0, 12).map((book) => ({ ...book, used: used(book.id) })) })
@@ -127,5 +134,5 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
     } catch (error) { req.resume(); fail(res, error instanceof BookError ? 422 : 500, error instanceof BookError ? error.code : 'failed') }
   })
 }
-export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes'>): (() => void) =>
+export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes' | 'workspaceFiles'>): (() => void) =>
   server.register({ kind: 'prefix', path: BOOK_PREFIX, auth: 'required', handler: createBookHandler(side) })

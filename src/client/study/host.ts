@@ -72,6 +72,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
     window,
     close: () => { held?.release(); held = undefined; own = { key: undefined } },
     currentSession: () => own.key,
+    workspaceSession: () => own.key ?? hostSession(),
     showPanel,
     isBlank: (sessionId) => sessionList(ctx)?.getSnapshot().byId[sessionId]?.blank === true,
     canOpen: openableSessions(ctx).has,

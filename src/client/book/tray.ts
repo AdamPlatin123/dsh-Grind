@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
-import { isPaged, isPicture } from '../../model/book/formats.js'
+import { isPaged, isPicture, isText } from '../../model/book/formats.js'
 import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
 import { countPages, MAX_BOOKS, SCANNED, shortName, unreadYet } from '../../model/book/types.js'
 import type { DraftBook as Draft } from '../../model/book/textbook.js'
@@ -315,7 +315,7 @@ export async function morePhotos(key: number, files: readonly File[], photoName:
 /** 学习者在 DSH 里正看着这个文件。 */
 export const addPath = (path: string, name: string): Promise<boolean> =>
   read(name, () => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }), patience: PATIENCE }, 'book'))
-export const readable = isPaged
+export const readable = (name: string): boolean => isPaged(name) || isText(name)
 /** 以前放过的。还有页没认的，可能正认着，去问一声。 */
 export const takeKept = (book: Book): void => { void read(book.name, () => (book.index || book.scan?.todo.length ? request<Found>(`/one?id=${book.id}`, undefined, 'book') : Promise.resolve({ book }))) }
 

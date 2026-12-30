@@ -23,6 +23,8 @@ import { getLocale } from '../text.js'
 export interface StudyHost {
   /** 「学习」里开着的那段对话，不是宿主主区里的那个。 */
   currentSession(): string | undefined
+  /** 找工作区用的会话：学习面板开着就用它，否则用宿主主区当前对话。 */
+  workspaceSession?(): string | undefined
   /** 还没说过话的空白对话。 */
   isBlank(sessionId: string): boolean
   /** 还在列表里，没归档也没删。 */
@@ -108,6 +110,8 @@ export function bindStudyHost(next: StudyHost): () => void {
   host = next
   return () => { if (host === next) host = undefined }
 }
+/** 当前从哪个 DSH 会话找工作区；只读，不切换会话。 */
+export const currentStudySession = (): string | undefined => host?.workspaceSession?.() ?? host?.currentSession()
 
 /** 打开一个新的普通 DSH 对话（给 GPT-SoVITS 安装/排错用）。 */
 export const openPlainSession = (): Promise<string | undefined> =>
