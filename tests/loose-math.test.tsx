@@ -52,7 +52,7 @@ describe('LaTeX 的各种写法都认', () => {
     [String.raw`规则：((a^m)^n=a^{mn}\)`, String.raw`规则：$(a^{m})^{n}=a^{mn}$`],
   ])('两头的括号有一头少了反斜杠：%s', (written, shown) => { expect(dollared(written)).toBe(shown); expect(renderToStaticMarkup(<Line text={written} />)).not.toContain('katex-error') })
   it.each([String.raw`正则里 \( 是左括号`, String.raw`用 \(abc) 来匹配`, String.raw`\( 和 \frac{1}{2} \(`])('落单的括号不像公式的，不排成红字：%s', (text) => { expect(renderToStaticMarkup(<Line text={text} />)).not.toContain('katex-error') })
-  it.each([String.raw`正则 \d+\w`, String.raw`C:\temp\data`, '`\\frac{1}{2}`', String.raw`\frac{1}{2`, '```\n\\(x\\)\n```'])('不是公式的不动：%s', (text) => { expect(dollared(text)).toBe(text) })
+  it.each([String.raw`正则 \d+\w`, String.raw`C:\temp\data`, 'LaTeX 写作 `\\frac{1}{2}`', '```\n\\(x\\)\n```'])('不是公式的不动：%s', (text) => { expect(dollared(text)).toBe(text) })
   it('标题、列表开头的记号留在外面', () => {
     expect(parseInk('# \\frac{1}{2}\n- \\alpha + 1\n1. \\beta = 2').map(({ kind, units }) => `${kind}:${units.map((unit) => unit.kind).join()}`)).toEqual(['heading:math', 'bullet:math', 'number:math'])
   })

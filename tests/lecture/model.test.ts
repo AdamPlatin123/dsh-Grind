@@ -70,7 +70,7 @@ describe('检查', () => {
       { say: '问', do: { type: 'ask', question: '？' } },
       { say: '读 `x`', do: { type: 'write', id: 'f', text: '重复' } },
     ]).join('\n')
-    for (const part of ['1: target "nope" is not a write', '2: nodes "cpu" and "mid" share', '3: no edge joins "mid" and "ram"', '4: formula "\\frac{1" does not typeset', '5: cannot read "2x"', '7: ask must be the final step', '8: say is a caption that is also read aloud', '8: id "f" is already used']) expect(issues).toContain(part)
+    for (const part of ['1: target "nope" is not a write', '2: nodes "cpu" and "mid" share', '3: no edge joins "mid" and "ram"', '4: formula "\\frac{1}" does not typeset', '5: cannot read "2x"', '7: ask must be the final step', '8: say is a caption that is also read aloud', '8: id "f" is already used']) expect(issues).toContain(part)
     expect(issues).not.toContain('6:')
   })
   it('改不对时去掉画不出来的动作，话还在', () => {

@@ -30,9 +30,9 @@ function Todo({ side }: { readonly side: RetellSide }): ReactNode {
   if (!last || (left.length === 0 && hard.length === 0 && !last.back.why)) return null
   return (
     <ul className="dt2-wb-todo" aria-label={copy.tellTodo}>
-      {left.map(({ id, heard, what, note }) => <li key={id} data-kind={heard}>{heard === 'missed' ? <b>{copy.tellAlso}「<Line text={what} />」</b> : <span>{copy.tellWas}<s>{what}</s></span>}{!covered && <Line text={note} />}</li>)}
-      {hard.map((word) => <li key={word} data-kind="hard" data-used={used.has(word) ? '' : undefined}><Icon name={used.has(word) ? 'alert' : 'check'} size={13} />{copy.tellAvoid(word)}</li>)}
-      {last.back.why && <li data-kind="why">{copy.tellWhy(last.back.why)}</li>}
+      {left.map(({ id, heard, what, note }) => <li key={id} data-kind={heard}>{heard === 'missed' ? <b>{copy.tellAlso}「<Line text={what} />」</b> : <span>{copy.tellWas}<s><Line text={what} /></s></span>}{!covered && <Line text={note} />}</li>)}
+      {hard.map((word) => <li key={word} data-kind="hard" data-used={used.has(word) ? '' : undefined}><Icon name={used.has(word) ? 'alert' : 'check'} size={13} /><Line text={copy.tellAvoid(word)} /></li>)}
+      {last.back.why && <li data-kind="why"><Line text={copy.tellWhy(last.back.why)} /></li>}
     </ul>
   )
 }
