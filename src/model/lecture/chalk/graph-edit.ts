@@ -5,7 +5,7 @@ import { direction, endpoints, parseQuestion, task, wantsBfs, wantsDfs } from '.
 import { explainTrace, fail, unitNames, vertex } from './graph-lesson.js'
 
 import { journey, protectedSpeech } from './graph-journey.js'
-import { badRouteEnds, routeCostIssue, routeQuery } from './graph-routes.js'
+import { badRouteEnds, reachQuestion, routeCostIssue, routeQuery } from './graph-routes.js'
 import { propertyOf } from './graph-property.js'
 type Op='add'|'drop'|'reverse'|'weight'|'change'|'look'
 const add=/增加|添加|补上|加(?:一条|一条新|入|上|一个|个|边|顶点|节点|连)?|补一条|新增|多一条|再连|添|新建|add\b|insert\b|create\b|include\b/i
@@ -102,6 +102,8 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   if(typeof direct==='string')return direct
   if(direct&&!direct.actions.length&&!direct.query)return
   const natural=namedRoute(q.text,before)
+    .replace(/(?:邻接)?矩阵\s*(?:→|->)\s*(?:邻接)?表/u,'换成邻接表')
+    .replace(/(?:邻接)?表\s*(?:→|->)\s*(?:邻接)?矩阵/u,'换成邻接矩阵')
     .replace(/([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:和|与|跟|同)\s*([A-Za-z0-9_甲乙丙丁戊己庚辛壬癸]+)\s*(?:之间)?\s*(?:的|那条|这条|的一条|的那条)?\s*(?:边|连线|连接|连边|相连|连起来|连上|加一条边)/gu,
       (s,a,b,i,raw)=>(/(?:连起来|连上|加一条边|连接|相连)/.test(s)&&!drop.test(raw.slice(0,i))?'加边 ':'')+a+'-'+b)
     .replace(/(?:between\s+)([a-zA-Z0-9_]+)\s+and\s+([a-zA-Z0-9_]+)/gi,'$1-$2')
@@ -247,6 +249,10 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   if(metric)return metric
   const taskInfo=task(routeText,names,weighted,before)
   const {view,order,start,to}=taskInfo
+  if(/回到|回到原点|回到起点|走一圈/.test(q.text)&&(start===to||/自己|原地|起点|原点|自身/.test(q.text)))
+    return why('原地不动是 0 步。要问走出去再回来，得找一条至少含 1 条边的回路。','Staying put takes zero edges. A return trip requires a nonempty cycle.')
+  if(reachQuestion(routeText)&&!to&&!/哪里|哪些|所有|每个|其他|各站|各个/.test(routeText))
+    return why('请指出要从哪一站到哪一站。','Specify the origin and destination for this reachability question.')
   const property=propertyOf(text)
   const algorithm=property&&!/BFS|DFS|Dijkstra|遍历/i.test(text)?'none':taskInfo.algorithm
   if(property){walk.property=property;changes.push(why('沿用这张图重新核对','Recheck the same graph'))}
@@ -267,10 +273,16 @@ export function edited(q:Inquiry,previous:Chalk):{next:Chalk;focus:string[];labe
   if(requested.to&&requested.to!==before.vertices[before.target]?.name)changes.push(why('终点换到 '+requested.to,'End at '+requested.to))
   if(requested.start)changes.push(why('从 '+requested.start+' 出发','Start at '+requested.start))
   if(algorithm!==before.algorithm&&algorithm!=='none')changes.push(why('改用 ','Use ')+algorithm.toUpperCase())
-  if(!changes.length&&!focus.length&&order===before.order&&view===before.view&&!/BFS|DFS|dijkstra|遍历|访问|[广宽深]搜|邻接|矩阵|先后|顺序|出度|入度|起点|边数|路径|最短|reachable|neighbor|adjacency|path/i.test(text))return
+  if(!changes.length&&!focus.length&&order===before.order&&view===before.view&&!reachQuestion(routeText)&&!/BFS|DFS|dijkstra|遍历|访问|[广宽深]搜|邻接|矩阵|先后|顺序|出度|入度|起点|边数|路径|最短|reachable|neighbor|adjacency|path/i.test(text))return
   if(!focus.length&&walk.start)focus.push(String(walk.start))
   const errors=checkGraph(substitute(next))
   if(errors.length)return errors.join(' ')
+  if(!links.length&&!node&&dir===undefined&&!property&&algorithm===before.algorithm&&order===before.order&&
+    start===before.vertices[before.start]?.name&&to===before.vertices[before.target]?.name&&view!==before.view){
+    const title=view==='list'?why('邻接表','adjacency list'):view==='matrix'?why('邻接矩阵','adjacency matrix'):
+      view==='both'?why('邻接矩阵和邻接表','both adjacency views'):why('图','graph')
+    return {next,focus:previous.focus??[],inspect:true,label:why('保留这一步的点和边，换成 '+title,'Keep this step and show the '+title)}
+  }
   const label=changes.length?changes.join(zh?'，':', '):why('沿用这张图，接着看相邻的点','Keep this graph and inspect its neighbors')
   return {next,focus:[...new Set(focus)].filter(id=>parts.some(p=>p.id===id)),label}
 }

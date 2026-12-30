@@ -58,7 +58,7 @@ export function segment(raw:string,source:string|undefined,global:Direction,at:n
   if(either.test(raw)&&oneWay.test(raw))return
   let text=raw.replace(/(单向|双向)(?:直达|可达)(?=\s*[^,;。\d\s)])/u,'$1到').replace(/(?:之间)?(?:也)?有(?:一条|一班)?(双向|单向)(?:直达)?(?:公交车?|班车|线路|直达线|车)/u,'$1').replace(either,' ').replace(oneWay,' ').replace(/\(\s*\)/g,'').trim()
     .replace(/^(?:接下来|另外|还有|另有|同时|而|然后|接着|并且|其中|并|再|还有一条|另有一条)\s*/u,'')
-    .replace(/^(?:公交车?|巴士|班车|地铁|列车|车子)?\s*(?:从|由|\bfrom\b)\s*/iu,'')
+    .replace(/^(?:公交车?|巴士|班车|地铁|列车|车子|我们?)?\s*(?:从|由|\bfrom\b)\s*/iu,'')
     .replace(/\s*(?:出发|发车|起步)\s*(?=到|再到|经过|至|往|可|能|直达|开往|开到|通往|指向)/u,'')
     .replace(/^(?:先|再|继续|可|还可|还能|也能|也可|能)\s*(?=到|直达|开到|开往|抵达)/u,'')
     .replace(/(?:之间)?(?:有一条路|相连|有车|通车|相接|连通|连接|相通|有直达车|之间)(?=\s*(?:$|\d|需|耗|用|花|票价|距离|权|车程))/u,'')

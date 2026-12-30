@@ -134,8 +134,10 @@ export function explainTrace(scene:Chalk,zh:boolean,steps:Draft[],dual=false):vo
   const seq=names(g,last.order.slice(0,12),zh?'、':', ')+(last.order.length>12?' …':'')
   const whole=zh?title+' 从 '+origin+' 开始，'+(g.algorithm==='dijkstra'?'定点':'访问')+'顺序为 '+seq+'。':
     title+' from '+origin+(g.algorithm==='dijkstra'?' settles ':' visits ')+seq+'.'
-  const note=g.algorithm==='dijkstra'&&path?(zh?'各段代价非负，终点的距离从队首取出时就定下来了。':'With nonnegative costs the goal distance is final when popped from the queue.'):g.algorithm==='bfs'&&g.weighted?(zh?'BFS 看边数，没把权重相加。':'BFS counts hops, not the sum of weights.'):last.caption
-  steps.push({say:path?path+(zh?'。':'. ')+(g.algorithm==='dfs'?(zh?'这是沿 DFS 树找到的路径，未必最短。':'This DFS tree path need not be shortest.'):note):whole+' '+note,
+  const note=g.start===g.target?(zh?'起点就是终点，最短路可以不走任何边。':'The start is the goal, so a path of zero edges suffices.'):g.algorithm==='dijkstra'&&path?(zh?'各段代价非负，终点的距离从队首取出时就定下来了。':'With nonnegative costs the goal distance is final when popped from the queue.'):g.algorithm==='bfs'&&g.weighted?(zh?'BFS 看边数，没把权重相加。':'BFS counts hops, not the sum of weights.'):last.caption
+  const unavailable=g.target>=0&&!last.order.includes(g.target)
+  const closed=unavailable?(zh?'从 '+origin+' 到不了 '+g.vertices[g.target]!.name+'。':'There is no path from '+origin+' to '+g.vertices[g.target]!.name+'. '):''
+  steps.push({say:unavailable?closed+whole:path?path+(zh?'。':'. ')+(g.algorithm==='dfs'?(zh?'这是沿 DFS 树找到的路径，未必最短。':'This DFS tree path need not be shortest.'):note):whole+' '+note,
     do:{type:'revise',target,at:trace.length-1,focus:[]}})
   if(dual&&steps.length<5&&g.walk){
     const next={...g,algorithm:g.algorithm==='bfs'?'dfs' as const:'bfs' as const}
@@ -279,6 +281,7 @@ export function fresh(q:Inquiry):Proposal|undefined{
   const metric=routeCostIssue(query,weighted,[...unit][0],zh)
   if(metric)return fail(metric)
   const opt=makeWalk(uniqueId(ids,'walk'),query,names,byName,weighted,dir,[...unit][0])
+  if(/回到|走一圈/.test(q.text)&&opt?.start&&opt.start===opt.to)return say('原地不动是 0 步，走出去再回到起点需要另外找回路。','A nonempty return trip is different from staying at the start.')
   if(!opt)return say('给出的起点或终点不在顶点清单里。','The start or destination is absent from this graph.')
   const scene:Chalk={type:'chalk',domain:'graph',id:q.id,parts:[...vertices,...edges,opt],...(!supplied?{example:true}:{})}
   const errors=checkGraph(scene)

@@ -205,3 +205,92 @@ describe('沿原图改路，回放时只展示当步知道的事',()=>{
     expect(render(JSON.parse(JSON.stringify(mid)),false)).toBe(before)
   })
 })
+
+describe('口述路线和改口',()=>{
+  const park='从青竹到山庄要 8 分钟，到西阁要 3 分钟，从西阁到山庄要 2 分钟，到渡口要8分钟，从山庄到渡口要1分钟。问青竹到渡口最快几分钟？'
+  const branch='公交站有甲、乙、丙、丁。从甲去乙、丙，分别要 0 分钟、4 分钟；从乙去丁需要 2 分钟，从丙去丁需要 1 分钟。从甲到丁最快多久？'
+  it('地点和通行说明不占顶点，到某站要几分钟的“要”不进入站名',()=>{
+    for(const scope of ['站点之间都是单行路。','所有路都是单行路。','某园区里只有这些单向路，','公园里有以下单向路：']){
+      const s=run(scope+park)
+      expect(network(s).vertices.map(v=>v.name)).toEqual(['青竹','山庄','西阁','渡口'])
+      expect(links(s)).toEqual(['青竹 → 山庄 8','青竹 → 西阁 3','西阁 → 山庄 2','西阁 → 渡口 8','山庄 → 渡口 1'])
+      expect(route(s)).toBe('青竹 → 西阁 → 山庄 → 渡口 · 权重和 6 分钟')
+    }
+  })
+  it('名单和分别用时一一对应，同一张图过零权、反向、删除、不可达和恢复',()=>{
+    const s=run(branch)
+    expect(links(s)).toEqual(['甲 → 乙 0','甲 → 丙 4','乙 → 丁 2','丙 → 丁 1'])
+    expect(route(s)).toBe('甲 → 乙 → 丁 · 权重和 2 分钟')
+    const back=run('把顶点甲和乙之间的边说反了，应当从乙到甲。',s)
+    expect(links(back)[0]).toBe('乙 → 甲 0')
+    expect(route(back)).toBe('甲 → 丙 → 丁 · 权重和 5 分钟')
+    const edit='把甲到丙删掉，甲还能走到丁吗？'
+    const none=run(edit,back)
+    expect(route(none)).toBe('')
+    expect(engine.plan(question(edit,back))?.steps.at(-1)?.say).toMatch(/甲\s*到不了\s*丁/)
+    const open=run('再增加一条甲到丙的边，权重是 2 分钟。',none)
+    expect(route(run('甲到丁现在最快几分钟？',open))).toBe('甲 → 丙 → 丁 · 权重和 3 分钟')
+    const people=run('图里有小林、小松、小云、小夏。从小林去小松和小云，分别花 3 元、5 元。小松去小夏 0 元，小云去小夏 2 元。小林到小夏哪条路线最便宜？')
+    expect(route(people)).toBe('小林 → 小松 → 小夏 · 权重和 3 元')
+  })
+  it('纠正方向和询问方向分开，未指明两地不擅自选边',()=>{
+    const s=run('某园区里只有这些单向路，'+park)
+    const changed=run('山庄和西阁之间那条走反了，耗时不变。',s)
+    expect(route(changed)).toBe('青竹 → 山庄 → 渡口 · 权重和 9 分钟')
+    expect(links(changed)[2]).toBe('山庄 → 西阁 2')
+    const right=run('刚才说反了，应该从西阁去山庄，其他不变。',changed)
+    expect(links(right)).toEqual(links(s))
+    expect(engine.plan(question('山庄和西阁之间那条是不是画反了？',changed))?.steps.length??0).toBe(0)
+    expect(engine.plan(question('两地之间那条走反了',{...s,focus:[]}))?.why).toBeTruthy()
+    const focused=run('看西阁到山庄的直达路线',s)
+    expect(links(run('两地之间那条走反了',focused))).toEqual(links(changed))
+  })
+  it('换邻接表保留矩阵中的同一步和零权自环，同点最短路不冒充走了一圈',()=>{
+    const s={...run('顶点有甲、乙、丙。甲有一条权重为0的自环，甲到乙的权重为2，乙到丙的权重为0。求甲到丙最短路径。'),at:2}
+    const matrix=run('换成邻接矩阵',s)
+    expect(matrix.at).toBe(2)
+    expect(cell(network(matrix),0,0).text).toBe('0')
+    expect(cell(network(matrix),0,2).text).toBe('·')
+    for(const change of ['把邻接矩阵改成邻接表','矩阵→表']){
+      const list=run(change,matrix)
+      expect(network(list).view).toBe('list')
+      expect(list.at).toBe(2)
+      expect(links(list)).toEqual(['甲 → 甲 0','甲 → 乙 2','乙 → 丙 0'])
+    }
+    const self=run('公交：北门到北门 3 分钟，到西门 2 分钟。问北门到北门的最短路线？')
+    expect(route(self)).toBe('北门 · 权重和 0 分钟')
+    expect(engine.plan(question('从北门回到北门的最短路线？',self))?.why).toContain('回路')
+  })
+  it('往返和箭头可以表示读写、报文、信号、反应或赋值，只有明确问图结构才接手',()=>{
+    const cpu='读一次内存要往返一次。CPU → 内存，发地址。内存 → CPU，回数据。'
+    for(const [text,context] of [
+      [cpu,'总线'],['x→y→z','变量赋值'],['客户端 → 服务器，服务器 → 客户端，一次往返需 5 ms','TCP协议'],
+      ['SYN → SYN-ACK → ACK',''],['A → B → C','信号传输'],['2H₂ + O₂ → 2H₂O，2H₂O → 2H₂ + O₂',''],
+      ['x→y，y→z','总线'],['从单词到句子要4分钟，从句子到段落要3分钟。','词汇'],
+    ] as const){
+      const q=question(text,undefined,context)
+      expect(engine.score(q),text).toBe(0)
+      expect(engine.plan(q),text).toBeUndefined()
+    }
+    const graph=sequence('CPU → 内存，内存 → CPU，求邻接表',undefined,'总线').at(-1)!
+    expect(links(graph)).toEqual(['CPU → 内存','内存 → CPU'])
+    expect(network(graph).view).toBe('list')
+  })
+})
+
+it('学生只问数据结构里的图，第一步就举例连边，图像和图形不触发',()=>{
+  for(const text of ['数据结构里，图怎么理解？','数据结构中，这个图为什么有用？','数据结构里，图到底怎么用？','数据结构中，图是什么？']){
+    const q=question(text)
+    expect(engine.score(q),text).toBeGreaterThan(1)
+    const steps=engine.plan(q)?.steps
+    const first=steps?.[0]?.do
+    if(first?.type!=='chalk')throw Error(text)
+    expect(first.example).toBe(true)
+    expect(network(first).edges.length).toBeGreaterThan(0)
+    expect(steps?.[0]?.say).toContain('举个例子')
+    expect(steps?.slice(1).every(x=>x.do.type==='revise')).toBe(true)
+  }
+  expect(engine.score(question('这个图怎么理解？',undefined,'数据结构'))).toBeGreaterThan(1)
+  for(const text of ['数据结构里，图像怎么理解？','数据结构中的图形是什么？','图形在数据结构里的存储','图怎么理解？'])
+    expect(engine.score(question(text)),text).toBe(0)
+})
