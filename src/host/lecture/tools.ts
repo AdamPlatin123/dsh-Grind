@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import { handFrame, handFrameIssue } from '../../model/lecture/hand-frame.js'
+import {transformCard,transformSteps} from './transform-steps.js'
 import {recoverSketch} from './velocity-sketch.js'
 import {takeCues,type Cues} from './semantic-position.js'
 import { resolveEdits } from './board-references.js'
@@ -26,6 +27,7 @@ import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { ensurePictures } from '../../model/lecture/visual/ensure.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { pending } from '../../model/lecture/pending.js'
+import {graphRepresentation} from './graph-representation.js'
 import { cardWords, earlyWords, namedCard, openingAnswer } from './opening.js'
 import { unpackDraft } from './unpack.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
@@ -73,7 +75,14 @@ function tidy(sent: unknown): unknown {
   const steps = unwrap((raw as { steps?: unknown }).steps)
   if (!Array.isArray(steps)) return raw
   const { card: written, wonder, notes: sheet } = raw as { card?: unknown; wonder?: unknown; notes?: unknown }
-  const [card, notes] = [unwrap(written), unwrap(sheet)]
+  // Some tools emit null placeholders for unused fields. Only omit empty
+  // preparation metadata. Actions, answers, quantities and references stay strict.
+  const header=(value:unknown)=>{
+    const obj=unwrap(value)
+    return obj&&typeof obj==='object'&&!Array.isArray(obj)?
+      Object.fromEntries(Object.entries(obj).filter(([,v])=>v!==null)):obj
+  }
+  const [card, notes] = [header(written), header(sheet)]
   return {
     ...raw,
     ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: cardWords(unwrap(card.words)) } : card }),
@@ -239,7 +248,17 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const resolved=resolveEdits(args.steps,onBoard,reserved,cues)
         const drawnSteps=topic&&!cues.size?recoverSketch(resolved.steps,topic):resolved.steps
         if(drawnSteps!==resolved.steps)resolved.details.push('Restored the static scene and its annotations. Use grow for these parts. No simulation was inferred.')
-        const source = { kind: args.kind, steps: drawnSteps, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const converted=topic&&!cues.size?transformSteps(drawnSteps,topic,onBoard):drawnSteps
+        if(converted!==drawnSteps){
+          args.card=transformCard(args.card,drawnSteps,converted)
+          resolved.details.push('Applied the supplied matrix to the existing polygon. Continue on this math board with revise.')
+        }
+        const grounded=graphRepresentation({...args,steps:converted})
+        if(grounded.steps!==converted){
+          args.card=grounded.card
+          resolved.details.push('Distinguished a bare list of names from an adjacency list, using a real row of the current graph.')
+        }
+        const source = { kind: args.kind, steps: grounded.steps, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
         // 必须配的图在第一次依赖它的那一句解决。首段、短课、举手、重写都走这里。
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []

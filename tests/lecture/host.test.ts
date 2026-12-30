@@ -516,3 +516,17 @@ describe('同一课堂的局部修订',()=>{
     expect(f.store.need(start.sessionId).lecture.raised).toBe(true)
   })
 })
+
+it('只略过备课卡里的空占位，未知有效值和板书参数仍须核对',async()=>{
+  const base={kind:'lesson',title:'按学号找人',wonder:['学这个有什么用？','知道名字就够了吗？'],
+    steps:[{say:'这里有两个同名的学生，用学号才能区分。',do:{type:'write',id:'same',text:'周安 17，周安 23'}}]}
+  const card={kind:'idea',want:'找到要交作业的人',stuck:'两个人重名',because:'学号不同',words:[{word:'编号',en:'identifier',plain:'每人领到的号码'}],try:'找 23 号'}
+  const send=async(more:object)=>{
+    const f=await host()
+    await f.call('/start',start)
+    return f.teach({...base,card:{...card,...more}})
+  }
+  expect(await send({other:null})).toMatchObject({ok:true,steps:1})
+  await expect(send({other:'unrecognized'})).rejects.toThrow(/other/)
+  await expect(send({words:null})).rejects.toThrow(/words/)
+})

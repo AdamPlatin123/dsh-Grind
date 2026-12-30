@@ -186,7 +186,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     if (settled.current === width && target.closest('.dt2-wb-col-draw') && box.top >= pane.top && box.bottom <= pane.bottom - 20) return
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
-    const mate = activeRow(groups,view.active,placed) ?? (focus?.endsWith(':v') && placed(focus.slice(0, -2)))
+    const mate = activeRow(groups,view.active,placed,view.beats[view.active]) ?? (focus?.endsWith(':v') && placed(focus.slice(0, -2)))
     if (mate && !onCircle) return followPair(el, target, mate, jump, () => touched.current)
     const scene = (target.closest('.dt2-wb-two') ?? target.closest('.dt2-wb-group'))?.querySelector('[data-main]')
     const picture = scene ?? placed(pictureOf(groups, view.beats, view.active, FIGURES))
@@ -196,7 +196,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       const two = picture.closest('.dt2-wb-two')
       const tall = picture.getBoundingClientRect().height
       const high = (two ?? picture).getBoundingClientRect().top
-      const space = el.clientHeight - DOCK_LAP
+      const space = el.clientHeight - (target.querySelector('[data-dt2-wb-ask="open"]') ? 40 : DOCK_LAP)
       const spot = [HEAD_ROOM, 24].find((head) => Math.max(box.bottom, high + tall) - Math.min(high, box.top) + head <= space)
       if (spot !== undefined) return Math.min(high, box.top) - spot - pane.top
       const last = Math.min(box.top - 24, box.bottom - space) - pane.top
@@ -342,7 +342,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         <div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
             const answered=group.instant===undefined?undefined:answeredPicture(groups,index,view.beats,questionTopic)
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}</div>}</section>
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
             const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&
@@ -381,8 +381,8 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
               )}
               {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics'||kind === 'chalk')
                 // 量到宽度前、窄屏和先猜时沿用双栏里放图的那个节点。改排版不卸载实验，也不打乱单栏原有顺序。
-                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : alongside(group.items,view.active), room)}</div></div>]
-                : items(alongside(group.items,view.active), room)}
+                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : alongside(group.items,view.active,view.beats[view.active]), room)}</div></div>]
+                : items(alongside(group.items,view.active,view.beats[view.active]), room)}
             </section>
             )
           })}

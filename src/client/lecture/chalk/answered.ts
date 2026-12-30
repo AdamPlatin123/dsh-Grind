@@ -9,7 +9,7 @@ import {statedCoulomb} from '../../../model/lecture/chalk/electric-input.js'
 import {pureElectric} from '../../../model/lecture/chalk/electric-study.js'
 import {probeAt} from '../../../model/lecture/chalk/motion-calc.js'
 import type {Chalk} from '../../../model/lecture/chalk/types.js'
-import {questionSplit,splitLoad} from './current-change.js'
+import {questionSplit,splitLoad,switchQuestion,switchedAnswer} from './current-change.js'
 import {solve} from '../../../model/lecture/chalk/circuit-solve.js'
 import {finishAt,withholdResult} from './withheld.js'
 
@@ -39,13 +39,16 @@ function singleDiagram(items:readonly Item[]) {
 
 /** Keep the live drawing next to the question or the equation being
  * explained. Move its keyed DOM node only, never the saved lesson. */
-export function alongside(items:readonly Item[],active:number) {
+export function alongside(items:readonly Item[],active:number,beat?:Beat) {
   const note=items.at(-1)
   if(!note||note.beat!==active)return items
   const picture=singleDiagram(items)
   if(!picture||note===picture||items.at(-2)===picture)return items
   const ask=note.kind==='ask'&&note.reply===undefined
-  const sameStep=note.kind==='derive'&&picture.kind==='chalk'&&picture.moves.some(m=>m.beat===active)
+  const together=beat?.step.beside
+  const sameStep=(note.kind==='derive'||note.kind==='term')&&(
+    picture.kind==='chalk'?picture.moves.some(m=>m.beat===active):
+      together?.type==='show'&&together.target===picture.action.id)
   if(!ask&&!sameStep)return items
   return [...items.slice(0,-1).filter(i=>i!==picture),picture,note]
 }
@@ -73,6 +76,10 @@ export function answeredPicture(groups:readonly Group[],index:number,beats:reado
   if(!withholdResult({...question,segment:{...question.segment,reply:undefined}},snap.resolved,snap.study.prediction))return
   if(question.segment.kind==='lesson'&&snap.scene.domain==='circuit'){
     const ask=question.step.do
+    if(switchQuestion(snap.resolved,ask.question)){
+      const action=switchedAnswer(snap.scene,snap.resolved,ask,group.instant)
+      return action?{...item,action,at:group.key,beat:group.beat,moves:[]}:undefined
+    }
     const divides=questionSplit(ask.question+' '+(ask.options??[]).join(' '))
     if(divides&&/如果|换[成为掉]|假设|改[成为]|断开|闭合|拿掉|加上|再接|翻倍|变[为成]|假如|若把|what if|replace|suppose|disconnect|instead|remove|changed? to|double|switch (?:off|on)/i.test(ask.question))return
     const split=divides&&splitLoad(solve(snap.resolved))

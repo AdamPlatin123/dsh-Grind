@@ -24,9 +24,10 @@ function join(first:Group,second:Group,kind:'serial'|'split'):Group {
   const h=kind==='serial'?Math.max(...height):sum(height)
   return {kind,a:first.a,b:second.b,w,h,children:list}
 }
-function reduce(parts:Edge[],from:string,to:string,zh:boolean,compact=false):Group|undefined{
+const inlineRow=48
+function reduce(parts:Edge[],from:string,to:string,zh:boolean,rowHeight:number):Group|undefined{
   const pool:Group[]=parts.map(p=>({kind:'one',p,a:p.a,b:p.b,
-    w:Math.max(92,spanOf(nominal(p,zh))+30,spanOf(p.id)+34),h:compact?75:85,children:[]}))
+    w:Math.max(92,spanOf(nominal(p,zh))+30,spanOf(p.id)+34),h:rowHeight,children:[]}))
   while(pool.length>1){
     let pair:Group[]|undefined
     for(const m of pool){
@@ -58,7 +59,7 @@ function branch(d:DiagramProps,g:Group,x:number,y:number,w:number,marks:ReactNod
   if(g.p){
     const u=x+w/2
     add(`M${x} ${y}H${u-20}M${u+20} ${y}H${x+w}`)
-    elements.push(<Component d={d} p={g.p} key={g.p.id} x={u} y={y} flip={g.p.a!==g.a}/>)
+    elements.push(<Component d={d} p={g.p} key={g.p.id} place={g.h===inlineRow?'inline':'normal'} x={u} y={y} flip={g.p.a!==g.a}/>)
     return
   }
   if(g.kind==='serial'){
@@ -94,20 +95,29 @@ export function standard(d:DiagramProps):ReactNode{
   if(!src||spanOf(src.id)>68)return
   const from=src.b===ground?src.a:src.a===ground?src.b:src.a
   const to=src.a===from?src.b:src.a
-  const shape=reduce(edges.filter(e=>e!==src),from,to,zh,d.compact)
+  const loads=edges.filter(e=>e!==src)
+  // The bypass needs three rows. Put the short name and value together
+  // above each component so the upper path stays visible beside the quiz.
+  const sw=loads.find(p=>p.kind==='switch')
+  const across=(p:Edge,q:Edge)=>p.a===q.a&&p.b===q.b||p.a===q.b&&p.b===q.a
+  const inline=narrow&&src.kind==='source'&&!!sw&&loads.length===4&&nodes.length===3&&
+    !across(sw,src)&&loads.some(p=>across(p,src!))&&loads.some(p=>p!==sw&&across(p,sw))&&
+    loads.every(p=>(p===sw||p.kind==='resistor')&&spanOf(p.id+' · '+nominal(p,zh))<=92)
+  const compact=inline||d.compact
+  const shape=reduce(loads,from,to,zh,inline?inlineRow:compact?75:85)
   if(!shape)return
-  const x=36,w=Math.max(narrow?249:301,shape.w)
+  const x=36,w=Math.max(inline?266:narrow?249:301,shape.w)
   if(narrow&&w>334||w>575)return
   const width=w+x+22
-  const y=shape.h/2+3
+  const y=shape.h/2+(inline?8:3)
   // Keep room for source labels if a parallel branch runs down the left edge.
   const row=shape.kind==='serial'?shape.children[0]!:shape
   const leftClear=row.kind==='one'&&Math.max(spanOf(src.id),spanOf(nominal(src,zh)))<66
-  const cy=d.compact?Math.max(y+59,leftClear?0:shape.h+16):shape.h+30
-  const bottom=d.compact?Math.max(shape.h+6,cy+26):cy+41
+  const cy=compact?Math.max(y+59,leftClear?0:shape.h+16):shape.h+30
+  const bottom=compact?Math.max(shape.h+6,cy+26):cy+41
   const marks:ReactNode[]=[],wires:ReactNode[]=[],elements:ReactNode[]=[]
   branch(d,shape,x,y,w,marks,wires,elements)
-  return <Paper width={width} height={bottom+24} title={zh?'电路接线与支路方向':'Connections and branch directions'}>
+  return <Paper width={width} height={bottom+(inline?18:24)} title={zh?'电路接线与支路方向':'Connections and branch directions'}>
     <path d={`M${x} ${y}H22V${cy-20}M22 ${cy+20}V${bottom}H${x+w+10}V${y}H${x+w}`}/>
     {wires}
     <Joint x={x} y={y} name={from} above/>

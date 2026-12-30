@@ -82,18 +82,18 @@ export function press(props:DiagramProps,p:Edge){
 
 export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arrow=true}:{
   d:DiagramProps;p:Edge;x:number;y:number;flip?:boolean;vertical?:boolean
-  place?:'left'|'right'|'above'|'below'|'normal';arrow?:boolean
+  place?:'left'|'right'|'above'|'below'|'normal'|'inline';arrow?:boolean
 }){
   const {s,hidden,active,zh}=d,lit=p===active
   const col=lit?blue:ink,angle=(vertical?90:0)+(flip?180:0)
   const current=s.branch.get(p.id)!.i
   const val=nominal(p,zh)
   const branch=!hidden&&d.branches?.includes(p.id)?metric(Math.abs(current),'A'):undefined
-  const title=branch&&p.id.length+branch.length<=10?p.id+' · '+branch:p.id
+  const title=place==='inline'?p.id+' · '+val:branch&&p.id.length+branch.length<=10?p.id+' · '+branch:p.id
   const side=vertical||place==='right'||place==='left'
   const textX=side?(place==='left'?-24:24):0
   const align=side?(place==='left'?'end':'start'):'middle'
-  const h=side?(val?-9:0):place==='below'?24:p.kind==='switch'?-27:place==='above'?-40:-24
+  const h=place==='inline'?(p.kind==='switch'?-24:-21):side?(val?-9:0):place==='below'?24:p.kind==='switch'?-27:place==='above'?-40:-24
   const otherY=side?10:place==='below'?43:place==='above'?-22:24
   return <g {...press(d,p)} transform={`translate(${x} ${y})`} stroke={col}>
     <rect x={-34} y={-22} width={68} height={44} rx={9} fill="transparent" stroke="none"/>
@@ -105,6 +105,6 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
         <path d="M25 -4L33 0 25 4Z" transform={current>0?'':'rotate(180)'} fill={lit?blue:sea} stroke="none" data-current={p.id}/>}
     </g>
     <Label text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
-    {val&&<Label text={val} x={textX} y={otherY} size={13.5} align={align} color={lit?blue:sub}/>}
+    {val&&place!=='inline'&&<Label text={val} x={textX} y={otherY} size={13.5} align={align} color={lit?blue:sub}/>}
   </g>
 }

@@ -14,7 +14,8 @@ export const ASK_STYLES = `
     margin-top: -8px; padding: 12px; gap: 6px;
   }
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-choice { min-height: 44px; padding-block: 5px; }
+  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-choice { min-height: 44px; padding: 5px 9px; gap: 9px; }
+  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-derive > li { padding-block: 4px; column-gap: 12px; }
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-wb-question { line-height: 1.4; }
   .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-answer-row { margin-top: 0; }
 }

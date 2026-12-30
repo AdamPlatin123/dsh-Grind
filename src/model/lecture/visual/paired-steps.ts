@@ -4,6 +4,7 @@ import { chanceCounts } from './chance-counts.js'
 import { shapeStage } from './shape-map.js'
 import { opampStage } from './opamp-scene.js'
 import { observationTable } from './observation-table.js'
+import { movingFrame } from './moving-frame.js'
 import { graphDegree } from './graph-degree.js'
 import { elementsOf } from '../elements.js'
 import { neighbourTable } from './neighbour-table.js'
@@ -27,6 +28,10 @@ interface Context {
 }
 export function pairedStep(q:Inquiry,steps:readonly Step[],index:number,ctx:Context) {
   const {prior,loop,direct}=ctx
+  if(index===0&&!direct&&!prior&&!ctx.answered&&!ctx.history.length){
+    const result=movingFrame(q,steps[index]!,ctx.id)
+    if(result)return {kind:'motion',status:'setup',result} as const
+  }
   if(!direct&&!ctx.answered&&q.previous?.domain==='catalyst'){
     const result=observationTable(q,steps,index)
     if(result)return {kind:'catalyst',status:'observations',result} as const

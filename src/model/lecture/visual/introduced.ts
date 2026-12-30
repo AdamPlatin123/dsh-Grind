@@ -1,3 +1,7 @@
+import {inspect,revise} from '../chalk/state.js'
+import {isVertex,nameOf} from '../chalk/graph-data.js'
+import {clean,givens} from '../chalk/circuit-values.js'
+import type {Chalk} from '../chalk/types.js'
 import {curvesFor} from '../chalk/math-curves.js'
 import {inverseOf} from '../chalk/circuit-amplifier.js'
 import {stepActions,type Step} from '../types.js'
@@ -48,6 +52,47 @@ export function referred(step:Step,name:string) {
   return false
 }
 
+/** Follow this drawing's actual edits. An earlier set of labels or a
+ * deleted circuit cannot serve as evidence for a later definition. */
+function locatedInPicture(prior:readonly Step[],source:Chalk,name:string,said:string) {
+  const network=source.domain==='graph'&&/^(?:顶点|结点|节点|边|vertex|vertices|nodes?|edges?)$/i.test(name)
+  const supply=source.domain==='circuit'&&/^(?:理想)?(?:电压源|恒压源)$|^(?:ideal )?(?:constant )?voltage source$/i.test(name)
+  if(!network&&!supply)return false
+  let visible=inspect(source)
+  let start=-1
+  for(const [i,step] of prior.entries()){
+    for(const a of stepActions(step)){
+      if(a===source){start=i;continue}
+      if(start<0||!('target' in a)||a.target!==source.id)continue
+      if(a.type==='cross'||!visible.ok)return false
+      if(a.type==='revise')visible=revise(visible.scene,a)
+    }
+  }
+  if(!visible.ok||start<0)return false
+  const parts=visible.resolved.parts
+  const lines=prior.slice(start).map(s=>s.say+(s.do?.type==='write'?' '+s.do.text:''))
+  if(network){
+    // The names must have been used to explain a relationship. A lone
+    // heading or a row of anonymous placeholders is insufficient.
+    const words=lines.concat(said).join('\n')
+    const named=new Set(parts.filter(isVertex).filter(p=>{
+      const label=nameOf(p)
+      if(/^[a-zA-Z0-9]+$/.test(label))return !/^\d+$/.test(label)&&new RegExp('(?<![a-zA-Z0-9])'+label+'(?![a-zA-Z0-9])').test(words)
+      return words.includes(label)
+    }).map(p=>p.id))
+    return /连接|相连|连着|相邻|直达|连线|画成线|连到|邻居|从.{1,12}到|connect|neighbor|neighbour|from .{1,16} to /i.test(words)&&
+      parts.some(p=>p.kind==='edge'&&p.from!==p.to&&named.has(String(p.from))&&named.has(String(p.to)))
+  }
+  const sources=parts.filter(p=>p.kind==='source')
+  const volts=sources[0]?.value
+  if(sources.length!==1||typeof volts!=='number'||!parts.some(p=>p.kind==='resistor'))return false
+  const evidence=lines.filter(line=>givens(clean(line)).some(q=>q.unit==='V'&&!q.symmetric&&q.value===volts))
+  if(!evidence.length||!evidence.some(line=>/电源|电压|supply|source|voltage/i.test(line)))return false
+  const meaning=lines.concat(said).join('\n')
+  return /电压.{0,8}(?:不[变动]|不随|保持|恒定|固定)|(?:维持|固定|恒定).{0,8}电压|voltage.{0,24}(?:constant|fixed|unchanged)|holds? (?:the )?voltage/i.test(meaning)&&
+    !/内部.{0,5}(?:电阻|压降)|内阻.{0,6}[1-9]|non.?ideal|internal resistance/i.test(meaning)
+}
+
 /** The learner has a concrete instance in view. Only count an explanation
  * spoken before the name, never the definition about to go on the card. */
 export function usedBefore(steps:readonly Step[],name:string,at:number):boolean {
@@ -70,6 +115,7 @@ export function usedBefore(steps:readonly Step[],name:string,at:number):boolean 
   const drawings=prior.flatMap(s=>stepActions(s)).filter(a=>a.type==='chalk')
   const seen=drawings.at(-1)
   if(!seen||seen.guess&&seen.domain!=='rig')return false
+  if(locatedInPicture(prior,seen,name,said))return true
   const words=prior.map(s=>s.say+(s.do?.type==='write'?'\n'+s.do.text:'')).concat(said).join('\n')
   if(seen.domain==='motion'&&/^(电场强度|electric field strength)$/i.test(name)&&
      seen.parts.some(p=>p.kind==='charge')&&seen.parts.some(p=>p.kind==='probe')&&

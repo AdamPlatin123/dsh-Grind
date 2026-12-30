@@ -230,7 +230,11 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       {layers.sort((a,b)=>b.area-a.area).map(v=>v.nodes)}{body}
     </Board>
     {overlay.extra}
+    {strip&&<div style={{display:'flex',flexWrap:'wrap',gap:'2px 20px'}}>
+      {probes.map(m=><InkLine key={m.part.id} id={m.part.id} p={p}>{label(m,zh)}</InkLine>)}
+    </div>}
     {!hidden&&marks.map(m=>{
+      if(strip&&probes.includes(m))return null
       const use=keys.get(m)
       if(m.region)return <RegionReadout key={m.part.id} m={m} p={p} g={g} use={use}/>
       if(use&&m.roots)return use.inline?null:<PointList key={m.part.id} m={m} use={use} p={p}/>

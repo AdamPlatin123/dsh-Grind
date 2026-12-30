@@ -5,6 +5,7 @@
 import type { PlanLesson } from '../../model/course/types.js'
 import { modelOf, studies } from '../../model/lecture/physics/registry.js'
 import { allowedOffer, offersFor, type ShelfLesson } from '../../model/lecture/shelf.js'
+import { listenHint } from '../../model/lecture/guide.js'
 import { cardOf } from '../../model/lecture/talk.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { initialsOnly } from './initials.js'
@@ -15,7 +16,7 @@ import { demoInstructions, demoSettings, directDemos } from './physics.js'
 const HOW = 'physics {id, model, params?:[{key,value}], at?, focus?, guess?} puts one on the board. Use tune {target, params?, at?, focus?} to change a condition or time. Keep the given units and conditions. If assumptions differ, draw it yourself. For a listed guess, state conditions first and withhold the answer.'
 
 export function demosFor(view: LectureView | undefined, lesson: PlanLesson | undefined, course: string | undefined): string {
-  if (lesson?.kind === 'test') return ''
+  if (lesson?.kind === 'test'||view&&listenHint(view)) return ''
   const { title, segment, names, active } = directDemos(view, lesson, course)
   if (title === undefined) return ''
   // A pronunciation request about a subject is not a request for that subject.
@@ -82,16 +83,16 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
     return lines.join('\n') + guidance
   }
   const text = list(false)
-  const construction=constructionGuide(view,scope)
+  const construction=constructionGuide(view,scope,!full.size&&!guidance)
   if(!construction)return text.length<3600?text:list(true)
   // A long list of alternatives should not drown the tool that fits this step.
-  const hand=view?.lecture.raised
-  const short=hand
-    ? 'kind:"answer", replyTo:[pending id], 1–5 steps, no ask or card. Use visible ids. Make the requested edit once. For an attached learner edit just explain the changed copy.'
-    : 'kind:"lesson". '+(!view?.segments.some(s=>!s.dropped&&s.kind==='lesson')?
-      'Include card (word, en, plain for each term) and wonder. Title and wonder in familiar words. No reveal. ':'')+
-    'Start with the exact setup or your own explicit example. In 3–5 steps make one move and show what changed. Use the returned readings before doing more.'
-  const advice='\n'+short+' If this step needs a diagram, put it in this very step.do. A guess keeps the outcome hidden. Never copy syntax-example data.'
+  // Next decides whether to teach, reply, continue a promise or stop. A typed
+  // answer and a promised follow-up need replies even without a raised hand.
+  const ongoing=view&&(view.lecture.raised||view.segments.some(s=>!s.dropped))
+  const short=ongoing
+    ? 'Follow Next. Keep the same example and visible ids. Edit only what changes. An attached learner edit is already applied.'
+    : 'Include card (word, en, plain for each term) and wonder. Use familiar words in the title and wonder. Start with the exact setup or your own explicit example. Work one case. Use plain words first, including in definitions of related terms.'
+  const advice='\n'+short+' Show the actual objects and directions in the first step that needs them, even before a calculation. For a prediction show only givens. Use revise for chalk, transform only for plane. Never copy syntax-example data.'
   const room=3599-construction.length-advice.length
   if(text.length<=room)return text+construction+advice
   const compact=list(true)

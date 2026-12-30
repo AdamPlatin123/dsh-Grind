@@ -1,7 +1,7 @@
 /** A teacher may end with an ordinary question rather than an inline guess.
  * Keep the givens visible, but hold the calculated result until that question
  * is answered or skipped. Only look inside the drawing's own segment. */
-import {questionSplit,totalMentioned} from './current-change.js'
+import {questionSplit,totalMentioned,switchQuestion} from './current-change.js'
 import type { Beat } from '../../../model/lecture/order.js'
 import type { Chalk,Reading } from '../../../model/lecture/chalk/types.js'
 
@@ -14,6 +14,7 @@ export function withholdResult(beat:Beat|undefined,scene:Chalk,out:Reading|undef
   if(ask?.type!=='ask')return false
   const q=ask.question
   const context=q+' '+(ask.options??[]).join(' ')
+  if(switchQuestion(scene,q))return true
   // Seeing the circuit is necessary even when the result is still a question.
   const reading=/(?:直接|照着|从图上)(?:读出|读|看读数)|已(?:经)?标(?:出|明)的|read (?:off |out )?(?:the )?(?:marked|displayed)/i.test(q)
   const predict=/先?猜|预[测判]|估计|算一?算|求出|predict|guess|calculate/i.test(q)
@@ -44,6 +45,7 @@ export function previewOf(beat:Beat|undefined,s:Chalk){
   if(!beat||s.guess||beat.segment.reply!==undefined)return
   const a=beat.segment.steps.at(-1)?.do
   if(a?.type!=='ask')return
+  if(switchQuestion(s,a.question))return
   if(s.domain==='circuit'&&questionSplit(a.question+' '+(a.options??[]).join(' '))){
     const given=beat.segment.steps.slice(0,beat.index+1).map(step=>step.say).join(' ')
     return totalMentioned(s,given+(beat.step.do?.type==='ask'?' '+a.question:''))?'total':'split'

@@ -10,11 +10,12 @@ import { originalOnly } from '../../model/lecture/chalk/prepare.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
 import { aboutTerms } from '../../model/lecture/physics/choose.js'
-import { wordsOnly } from '../../model/lecture/visual/sight.js'
+import { visualNeed,type VisualKind } from '../../model/lecture/visual/need.js'
+import { reliance,sightKind,wordsOnly } from '../../model/lecture/visual/sight.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { handsOf } from '../../model/lecture/pending.js'
 
-const language = 'Live board for whiteboard_teach. Start with do={type:"chalk",id,domain,parts:[{kind,id,...}],at?,example?,guess?}. Only FLAT parts with the listed kinds for that domain. For a static sketch outside those laws, use scene/grow (is:"box" for a crate, is:"block" only for joining pieces), never stuff line, text or box parts into motion. Ordinary actions (write, table, plane, ask...) each get a new step.do. '+
+const language = 'Live board for whiteboard_teach. For a new board only: do={type:"chalk",id,domain,parts:[{kind,id,...}],at?,example?,guess?}. Only FLAT parts with the listed kinds for that domain. For a static sketch outside those laws, use scene/grow (is:"box" for a crate, is:"block" only for joining pieces), never stuff line, text or box parts into motion. Ordinary actions (write, table, plane, ask...) each get a new step.do. '+
   'Then do={type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?}. Use real ids. Remove incident links too. '+
   'Start a process at:0. Advance at to the frame you explain. Omitted at means final on creation, unchanged on revision. '+
   'If no instance is given set example:true, name it aloud and choose your own data. Never guess missing facts about a specific problem.'
@@ -24,7 +25,36 @@ const vary=/同一个|随着|一边|变化|改变|增大|逐步|参数|滑块|�
 const compare=/联动|同步|并排|两幅|同一参数|同一个变量|两种表示|同一时刻|一边.{1,32}一边|synchroni[sz]|side by side|share (?:a|the) (?:parameter|variable)/i
 const paired='For two synchronized views use domain:"linked". Add {kind:"pane",id:"left",use:domainA}, its parts, then {kind:"pane",id:"right",use:domainB} and its parts with pane:"right". Give parts unique ids across views. A shared "$name" or at ties them together. Use equal frame counts for two moving views. No nested panes.'
 
-export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):string {
+// Use the same evidence as the board validator. A missing experiment does
+// not make the objects or directions optional. Send just the relevant line.
+const firstView:Record<VisualKind,string>={
+  force:'scene: mark the body, reference frame and the given directions. Name what each velocity is relative to. Put each force on its body.',
+  field:'scene or plane: label sources, signs, probe and vector directions separately.',
+  space:'scene: show the parts, relative positions and cut or viewing direction.',
+  geometry:'plane or scene: mark points and connect them in the stated order. Keep the original positions visible.',
+  function:'plot: keep one scale. Label axes, intersections and the interval in question.',
+  structure:'diagram or scene: name the objects and show the actual links. A list of names alone cannot show a connection.',
+  wiring:'schematic or circuit: show actual terminals and the state of every switch. Distinguish crossings from junctions.',
+  bias:'show the actual circuit, characteristic and operating point with units.',
+  equivalent:'draw the equivalent circuit, with the same two external terminals and a label for every substitution.',
+  wave:'plot the input and output against a shared, labelled time axis.',
+  timing:'align transitions and sampling instants on the same time axis.',
+  distribution:'plot or bars: show the reference population, scale, cutoff and relevant region.',
+  micro:'molecule or scene: make the relevant structure and changes visible. Distinguish a sketch from measured data.',
+  timeline:'timeline: show dated events on the same time axis.',
+  map:'use only a supported, accurate map. If only the connections are known, label the diagram as schematic.',
+  process:'diagram or scene: show the first state and the direction of change. Use show to refer back to it.'
+}
+function ordinaryView(text:string,near:string[]){
+  if(!text||wordsOnly(text)||aboutTerms(text))return ''
+  const sight=reliance(text,near)
+  const kind=sight?sightKind[sight]:visualNeed(text,near)?.kind
+  if(!kind)return ''
+  return 'Use the ordinary board for the first dependent step. '+firstView[kind]+
+    ' A scene has parts with id and is; y increases downward. If conditions are missing, label only what is known.'
+}
+
+export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson,ordinary=true):string {
   const active=view?.lecture.raised?handsOf(view.lecture).at(-1)?.question:undefined
   const question=active??scope.now??scope.ask??view?.lecture.want??scope.title
   if(wordsOnly(question)||aboutTerms(question))return ''
@@ -89,8 +119,14 @@ export function constructionGuide(view:LectureView|undefined,scope:ShelfLesson):
     selected.set('rate','For steady resistor heating or transferred charge set find:"power" or "current" on just the target resistor. Feed its W or A using law:"heat" or "charge". Right parts: curve Q fn:"p*x" xMin:0 xMax:T, probe point f:"Q" x:0, sweep time on:"point" field:"x" from:0 to:T steps:40. T is the given duration in seconds. Use at:0, then 20,40 as you explain.')
   }else if(linked||together&&selected.size)selected.set('linked',paired)
   if(selected.has('circuit'))selected.set('circuit','Use chalk with named terminals for arbitrary branches. No grid layout is needed. Reserve schematic for questions about physical placement or grid wiring. '+selected.get('circuit'))
-  const guide=originalOnly.test(question??'')?language.replace('If no instance is given set example:true, name it aloud and choose your own data.', 'Respect the request for no extra example. Use only the supplied setup.'):language
-  if(!selected.size)return ''
+  const guide=originalOnly.test(question??'')||anchor?language.replace('If no instance is given set example:true, name it aloud and choose your own data.', anchor?'Keep the displayed example unless asked to start over.':'Respect the request for no extra example. Use only the supplied setup.'):language
+  if(!selected.size){
+    if(anchor)return '\n'+anchor
+    if(!ordinary)return ''
+    const near=[scope.title,scope.unit,scope.topic].filter((s):s is string=>!!s)
+    const board=ordinaryView(question,near)||(!active&&hint&&!wordsOnly(question)?ordinaryView(hint,near):'')
+    return board?'\n'+board:''
+  }
   const controls=linked||together||vary.test(question??'')?'\n'+sweep:''
   return '\n'+(anchor?anchor+'\n':'')+guide+controls+'\n'+[...selected].map(([domain,guide])=>domain+' — '+guide).join('\n')
 }

@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest'
+import {usedBefore} from '../../src/model/lecture/visual/introduced.js'
 import {orderBeats} from '../../src/model/lecture/order.js'
 import type {Segment,Step} from '../../src/model/lecture/types.js'
 import type {Chalk} from '../../src/model/lecture/chalk/types.js'
@@ -9,6 +10,7 @@ import {foldBoard} from '../../src/client/lecture/fold.js'
 import {answeredPicture,alongside} from '../../src/client/lecture/chalk/answered.js'
 import {withholdResult,previewOf} from '../../src/client/lecture/chalk/withheld.js'
 import {splitLoad} from '../../src/client/lecture/chalk/current-change.js'
+import {graphRepresentation} from '../../src/host/lecture/graph-representation.js'
 import {recoverSketch} from '../../src/host/lecture/velocity-sketch.js'
 
 const bank:Chalk={type:'chalk',domain:'circuit',id:'net',
@@ -79,4 +81,56 @@ it('reject a guess, changed inputs, a wrong direction or an unsupported setup, n
 })
 it('read the entire exponent next to TeX multiplication, including without a space',()=>{
   for(const t of ['k=9\\times10^9','k = 9 \\times 10^{9}','k=9×10^9'])expect(statedCoulomb(t)).toBe(9e9)
+})
+
+it('a named pair only counts after the current board has shown their actual connection',()=>{
+  const start:Chalk={type:'chalk',id:'g',domain:'graph',example:true,
+    parts:[{kind:'vertex',id:'u',label:'青石桥'},{kind:'vertex',id:'v',label:'北站'}]}
+  const first:Step={say:'青石桥和北站是两个地方。',do:start}
+  const connect:Step={say:'它们之间开通了直达车。',do:{type:'revise',target:'g',add:[{kind:'edge',id:'route',from:'u',to:'v'}]}}
+  const remove:Step={say:'后来撤掉这趟车。',do:{type:'revise',target:'g',drop:['route']}}
+  const end:Step={say:'书上把这两个地方称为顶点。'}
+  const evidence=(...steps:Step[])=>usedBefore([...steps,end],'顶点',steps.length+1)
+  expect(evidence(first)).toBe(false)
+  expect(evidence(first,connect)).toBe(true)
+  expect(evidence(first,connect,remove)).toBe(false)
+  expect(evidence({...first,say:'这里有两个地方。'},connect)).toBe(false)
+  expect(evidence({...first,do:{...start,guess:'下一站？'}},connect)).toBe(false)
+})
+it('the supply and the explanation must agree before the voltage-source name can be introduced',()=>{
+  const end:Step={say:'电流变了，两端电压保持不变。',do:{type:'term',id:'t',word:'理想电压源',en:'ideal voltage source',def:'两端电压与负载电流无关。'}}
+  const evidence=(say:string,step=end)=>usedBefore([{say,do:bank},step],'理想电压源',2)
+  expect(evidence('电源两端量到 12 伏。')).toBe(true)
+  expect(evidence('电源两端量到 120 毫伏。')).toBe(false)
+  expect(evidence('电源两端量到 12 伏。',{...end,say:'给它起个名字。'})).toBe(false)
+  expect(evidence('这里是 12 伏，但电源有内阻 2 欧。')).toBe(false)
+})
+
+it('a list of names and a list of neighbours are different, and only demonstrated links can support a correction',()=>{
+  const graph:Chalk={type:'chalk',id:'g',domain:'graph',example:true,
+    parts:['甲','乙','丙'].map((label,i)=>({kind:'vertex',id:'n'+i,label}))}
+  const before:Step={say:'这里有三个社团。',do:graph}
+  const connect:Step={say:'合作关系挂在甲名下不对，挂在乙名下也不对。',do:{type:'revise',target:'g',add:[{kind:'edge',id:'r',from:'n0',to:'n2'}]}}
+  const args:Parameters<typeof graphRepresentation>[0]={kind:'lesson',
+    card:{kind:'idea',want:'记录合作',stuck:'合作关系记在任何一方名下都不对。',because:'只能单独存成边。',words:[{word:'图',en:'graph',plain:'对象和连接',def:'顶点与边'}],try:'找一找。'},
+    steps:[before,connect]}
+  const fixed=graphRepresentation(args)
+  expect(fixed.steps[1]!.say).toContain('「甲」下面就记「丙」')
+  expect(fixed.card?.because).not.toContain('只能')
+  expect(fixed.steps[1]!.do).toEqual(connect.do)
+  for(const step of [{...connect,say:'是不是合作关系挂在甲名下不对，挂在乙名下也不对？'},
+    {...connect,say:'这张名单没列出每个人合作过的社团。'}]){
+    expect(graphRepresentation({...args,steps:[before,step]}).steps[1]).toEqual(step)
+  }
+  expect(graphRepresentation({...args,steps:[{...before,do:{...graph,guess:'哪些社团合作？'}},connect]}).steps[1]).toEqual(connect)
+})
+it('a scene can follow a later line of algebra only when it is explicitly shown alongside it',()=>{
+  const steps:Step[]=[
+    {say:'看方向。',do:{type:'scene',id:'sheet',parts:[{id:'v',is:'box',x:10,y:20}]}},
+    {say:'列出条件。',do:{type:'write',id:'given',text:'2 m/s'}},
+    {say:'用路程除以速度。',do:{type:'derive',id:'time',lines:[{tex:'t=4/2=2'}]},beside:{type:'show',target:'sheet'}}]
+  const s:Segment={id:'s',sessionId:'test',title:'路程',createdAt:'2026',v:1,kind:'lesson',seq:0,steps}
+  const beats=orderBeats([s],new Map(),new Set()),items=foldBoard(beats)[0]!.items
+  expect(alongside(items,2,beats[2]).map(i=>i.kind)).toEqual(['write','scene','derive'])
+  expect(alongside(items,2)).toBe(items)
 })
