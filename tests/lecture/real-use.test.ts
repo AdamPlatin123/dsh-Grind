@@ -8,6 +8,7 @@ import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { dollared } from '../../src/model/lecture/loose.js'
 import { broughtAlong } from '../../src/model/lecture/bring.js'
+import { defOf } from '../../src/model/lecture/bits.js'
 import { unechoed } from '../../src/model/lecture/echo.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
 import { dotsClear, endsOf, placesOf, rectOf, tagsOf } from '../../src/model/lecture/scene.js'
@@ -45,12 +46,31 @@ describe('换一道题也要有这一道的图', () => {
   it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
 })
 
+describe('词条卡里同一条公式只排一遍', () => {
+  const tex = 'V=\\pi\\int_a^b\\left[R(x)^2-r(x)^2\\right]dx'
+  it('定义末尾那条和底下的一样，去掉末尾的', () => {
+    expect(defOf({ def: '在 x 处垂直于旋转轴切片，体积等于各薄圆环体积沿轴累加，即 V=π∫ₐᵇ[R(x)²−r(x)²] dx。', tex })).toBe('在 x 处垂直于旋转轴切片，体积等于各薄圆环体积沿轴累加。')
+  })
+  it('不一样的、只有公式的，原样留着', () => {
+    const def = '体积等于各薄圆环体积沿轴累加，即 V=π∫ₐᵇ R(x)² dx。'
+    expect(defOf({ def, tex })).toBe(def)
+    expect(defOf({ def: '从旋转轴到外边缘的距离。', tex: 'R(x)=f(x)' })).toBe('从旋转轴到外边缘的距离。')
+    expect(defOf({ def: '一种切片算法。' })).toBe('一种切片算法。')
+  })
+})
+
 describe('题目不抄两遍', () => {
   const ask = step('动笔的第一步是什么？', { type: 'ask', question: '求曲线 $y=x^2$ 与直线 $y=x+6$ 围成区域的面积，第一步应该做什么？', options: ['a', 'b'] })
   const copied = step('最后一个热身。', { type: 'write', id: 'w', text: '**最后热身**：求曲线 $y=x^2$ 与直线 $y=x+6$ 围成区域的面积。\n第一步应该做什么？' })
   it('板上刚抄的和题卡一字不差：只留题卡，话照说', () => {
     expect(unechoed([copied, ask]).map((one) => one.do?.type)).toEqual([undefined, 'ask'])
     expect(unechoed([copied, ask])[0]).toEqual({ say: '最后一个热身。' })
+  })
+  it('抄的那份多了几行「外半径：？」也一样；数不一样的留着', () => {
+    const ask2 = step('写出来。', { type: 'ask', question: '轮到你来做：求由曲线 $y=\\sqrt{x}$ 与直线 $y=x$ 围成的图形绕 $x$ 轴旋转所得旋转体的体积。写出外半径、内半径、体积积分，并算出结果。' })
+    const task = (more = ''): Step => step('写下来。', { type: 'write', id: 'w', text: `**轮到你**\n求由 $y=\\sqrt{x}$ 与 $y=x$ 围成的图形绕 $x$ 轴旋转所得旋转体的体积。${more}\n- 外半径 $R(x)$：？\n- 内半径 $r(x)$：？\n- 体积 $V$：？` })
+    expect(unechoed([task(), ask2])[0]!.do).toBeUndefined()
+    expect(unechoed([task('取 5 cm。'), ask2])[0]!.do?.type).toBe('write')
   })
   it('写了题卡里没有的条件，或者后面还要圈它，都留着', () => {
     const givens = step('看条件。', { type: 'write', id: 'g', text: '两曲线交于 $x=1$ 和 $x=2$，且在 $[1,2]$ 上直线在上。' })
