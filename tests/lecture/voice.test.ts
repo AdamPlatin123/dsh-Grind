@@ -146,7 +146,7 @@ describe('系统语音', () => {
     const zh = (await chosenVoice('zh', 'deepseek:stella', () => {}))!
     zh.speak('样本方差和光滑曲线，它是奇函数。', log().options)
     await vi.waitFor(() => expect(spoken.length).toBeGreaterThan(0))
-    expect(sent[0]).toBe('样本方差和光滑qū线，它是奇函数。')
+    expect(sent[0]).toBe('样本方chā和光滑qū线，它是奇函数。')
     // 切回系统兜底声音时，收到的是同音字替换后的文本，不带 Unicode 拼音
     expect(spoken.at(-1)!.text).toBe('样本方插和光滑曲线，它是基函数。')
 

@@ -69,14 +69,16 @@ describe('DeepSeek 云端声音：单字 Unicode 拼音前缀树替换', () => {
       '通过光栅测缝距': '通过光shān测fèng距',
       '诗经的赋比兴': '诗经的赋比xìng',
       '第 2 条等差数列的公差': '第 二 条等chā数列的公chā',
+      '样本方差、标准差、协方差与残差': '样本方chā、标准chā、协方chā与残chā',
+      '相位差与流体压差': '相位chā与流体压chā',
     }
     for (const [text, expected] of Object.entries(cases)) expect(asDeepSeekReads(text), text).toBe(expected)
   })
 
-  it('不误伤 DeepSeek 本身能念对的词，避免同音字回归', () => {
+  it('不误伤非目标词和普通量词', () => {
     for (const text of [
-      '样本方差衡量数据偏离程度',
       '听一首老歌曲，看物体重量和下载进度',
+      '效果差一点，今天状态很差',
       '2 个苹果，第 2.1 节',
     ]) expect(asDeepSeekReads(text), text).toBe(text)
   })
