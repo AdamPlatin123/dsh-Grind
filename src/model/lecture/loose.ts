@@ -155,15 +155,32 @@ const limits = (text: string): string => (LIMITS.test(text) ? text.split(/(```[\
 export const dollared = (source: string): string => dollaredIn(source, source)
 /** `around`：这句话周围写着什么。表格单独一格的「RE」，要看整张表才知道在讲电路。 */
 export function dollaredIn(source: string, around: string): string {
-  const text = limits(source)
+  const text = limits(unslashed(source))
   const circuit = aboutCircuits(around)
   const whole = eachPlain(repaired(text), (piece) => (piece.includes('$') ? piece : lowerNames(piece, circuit, (head, low) => `$${lowered(`${head}_${low}`)}$`)))
   if (!/[_^\\]/.test(whole)) return whole
   const known = eachPlain(whole.includes('\\') ? latex(eachPlain(eachPlain(whole, delimited), (part) => part.replace(STRETCH, halved))) : whole, upright)
-  return mendedMath(eachPlain(known, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run))))
+  return mendedMath(eachPlain(equations(known), (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run))))
 }
+/** 照 Markdown 的规矩多写了一个反斜杠的 `X\_L`，和全角的下划线。 */
+const unslashed = (text: string): string => (/\\_|＿/.test(text) ? eachPlain(text, (piece) => piece.replace(/(?<=[^\W_])(?:\\_|＿)(?=[\w{])/g, '_')) : text)
+/** 数后面跟着单位的，单位要正体，不能一起排成斜的：`r_e≈25 Ω`、`v_0=5 m/s`。 */
+const MEASURED = /(?:(?<![\w.^]|\^-)\d+(?:\.\d+)?|10\^\{?-?\d+\}?)(?:\s*(?:[Ω°℃%]|[mkMGnpμµ]?(?:Hz|Pa|eV|mol|Ω)(?![a-zA-Z]))|\s+[a-zA-Zμµ])|(?:(?<![\w./^]|\^-)\d+(?:\.\d+)?|10\^\{?-?\d+\}?)(?:[cmk]?m|k?g|[mμ]?s|k?N|k?J|[mk]?V|[mμ]?A|k?W|K)(?![\w^(])|10\^\{?-?\d+\}?\s*[CTFH](?![\w^(])/
+const EQUATION = /(?:\$(?!\s)(?:[^$\n]*[^$\s])\$(?!\d)|[^\u2e80-\u9fff\uff00-\uffef\u3000-\u303f“”‘’—$`\n*]|(?<!\*)\*(?!\*))+/g
+/**
+ * 等号连着的是一条式子，要排就整条排：`X_L=2πfL` 只排前头的 X_L，后面的 2πfL 还是平常的字，看着像两样东西。
+ * 导师只给前头写了 $ 的（`$X_L$=2πfL`）也一样。
+ */
+const equations = (text: string): string => (/[=≈≤≥≠∝]/.test(text) ? text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[^$]*\$\$)/).map((piece, i) => (i % 2 === 1 ? piece : piece.replace(EQUATION, (run) => {
+  const bare = run.replace(/\$/g, '')
+  const left = run.includes('$') ? run.replace(/\$[^$]*\$/g, '') : oneByOne(run).replace(/\$[^$]*\$/g, '')
+  if (!/[_^]/.test(bare) || bare.includes('\\') || !/[=≈≤≥≠∝]/.test(left) || !/[a-zA-Zα-ωΑ-Ω]/.test(left) || MEASURED.test(bare)) return run
+  const whole = formulaRun(bare)
+  // 英文句子里冠词 a 挨着式子，分不清是不是一个量
+  return whole === undefined || /[=≈≤≥≠∝]/.test(whole.replace(/\$[^$]*\$/g, '')) || /\$[aAI]\\,/.test(whole) ? run : whole
+}))).join('') : text)
 const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
 /** 逐个认完还露着记号的，是带括号、连着乘的一整条。「(n−1)x^n」不露，但只排后半截，前后字体不一样，也算。 */
 const wholeRun = (run: string): string | undefined => (run.includes('√') || /\)[a-zα-ω][_^]/i.test(run) || /[_^]/.test(oneByOne(run).replace(/\$[^$]*\$/g, '')) ? formulaRun(run) : undefined)
-/** 只包一整条的，单个的 `x^2` 留着。字幕要先做这一步，不然「(1+1/x)^x 等于 e」会从中间拆开。 */
-export const wholeRuns = (text: string): string => (/[_^]/.test(text) ? eachPlain(text, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? run)) : text)
+/** 只包一整条的，单个的 `x^2` 留着。字幕和念的都要先做这一步，不然「(1+1/x)^x 等于 e」「v_t=v_0+at」会从中间拆开。 */
+export const wholeRuns = (text: string): string => (/[_^＿]/.test(text) ? eachPlain(equations(unslashed(text)), (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? run)) : text)

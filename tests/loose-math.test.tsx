@@ -46,6 +46,28 @@ describe('导师忘了写 $ 的式子', () => {
     expect(linesOf('词尾 -ar 换成 -o，再念一遍。')[0]!.aloud).not.toContain('负')
     expect(linesOf('两边都乘 -x，再移项。')[0]!.aloud).toContain('负 x')
   })
+  it.each([
+    ['感抗，X_L=2πfL，单位是欧姆', '感抗，$X_{L}=2πfL$，单位是欧姆'], ['写成 $X_L$=2πfL', '写成 $X_{L}=2πfL$'], [String.raw`X\_L=2πfL`, '$X_{L}=2πfL$'], ['X＿L=2πfL', '$X_{L}=2πfL$'],
+    ['X_C=1/(2πfC)', '$X_{C}=1/(2πfC)$'], ['U_L=IX_L', '$U_{L}=IX_{L}$'], ['v_t = v_0 + at', '$v_{t} = v_{0} + at$'], ['E_k=½mv²', String.raw`$E_{k}=\frac{1}{2}mv²$`],
+    ['F_max=μF_N', String.raw`$F_{\mathrm{max}}=μF_{N}$`], ['F=kq_1q_2/r²', '$F=kq_{1}q_{2}/r²$'], ['P_1V_1=nRT_1', '$P_{1}V_{1}=nRT_{1}$'], ['mgh_1=mv_1^2/2', '$mgh_{1}=mv_{1}^{2}/2$'], ['p=mv_0', '$p=mv_{0}$'], ['G=m_1g', '$G=m_{1}g$'],
+    ['y*=Axe^x', '$y*=Axe^{x}$'], ['e^(At)=I+At+(At)^2/2', '$e^{At}=I+At+(At)^{2}/2$'], ["y″-3y′+2y=e^x", "$y''-3y'+2y=e^{x}$"],
+  ])('一条式子整条排，不只排前半截：%s', (written, shown) => { expect(dollared(written)).toBe(shown); expect(dollared(shown)).toBe(shown) })
+  it.each([
+    ['v_0=5 m/s', '$v_0$=5 m/s'], ['v_0=-5m/s', '$v_0$=-5m/s'], ['T_1=300 K', '$T_1$=300 K'], ['v_0=5×10^3 m/s', '$v_0$=5×$10^3$ m/s'], ['If v_0=3 then x_1=2', 'If $v_0$=3 then $x_1$=2'],
+    ['id_1=5', 'id_1=5'], ['MAX_N=100', 'MAX_N=100'], ['x_train_set = y', 'x_train_set = y'], ['`X_L=2πfL`', '`X_L=2πfL`'],
+  ])('带单位的、英文句子、代码不整条排：%s', (written, shown) => { expect(dollared(written)).toBe(shown) })
+  it('坐标轴上的感抗、容抗，下标放低；衣服的 XL 码不动', () => {
+    expect(['感抗 XL（Ω）', '容抗 XC（Ω）', '衣服买 XL 码'].map(plainMath)).toEqual(['感抗 X_(L)（Ω）', '容抗 X_(C)（Ω）', '衣服买 XL 码'])
+  })
+  it('整条的式子，字幕不拆开，念的时候没有下划线', () => {
+    const [line] = linesOf('末速度满足 v_t^2-v_0^2=2as，记住。')
+    expect(line).toEqual({ text: '末速度满足 $v_{t}^{2}-v_{0}^{2}=2as$，记住。', aloud: '末速度满足 v t 的平方减 v 0 的平方等于二 a s，记住。' })
+    expect(['所以 v_t=v_0+at。', '功率 P=UI_m。', '动量 p=mv_0。', '感抗 X_L=2πfL。', '方程 y″+y=0。'].map((say) => linesOf(say)[0]!.aloud)).toEqual(['所以 v t 等于 v 0 加 a t。', '功率 P 等于 U I m。', '动量 p 等于 m v 0。', '感抗 X L 等于 2 派 f L。', '方程 y 撇撇加 y 等于 0。'])
+  })
+  it('阶乘的感叹号不把一句话切开', () => {
+    expect(linesOf('展开是 e^x=1+x+x^2/2!+x^3/3!+⋯，越往后越小。').map(({ aloud }) => aloud)).toEqual(['展开是 e 的 x 次方等于 1 加 x 加 x 的平方除以 2 的阶乘加 x 的立方除以 3 的阶乘加等等，越往后越小。'])
+    expect(linesOf('真的吗!那我们继续往下讲。')).toHaveLength(2)
+  })
   it('配音也念得出来', () => { expect(linesOf('所以 i_E = v_E/R_tail。')[0]!.aloud).toBe('所以 i E 等于 v E 除以 R tail。') })
 })
 

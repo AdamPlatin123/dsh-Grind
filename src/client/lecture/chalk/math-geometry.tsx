@@ -8,6 +8,8 @@ import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js
 import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, pointName, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
 import { bookish } from '../../../model/lecture/chalk/readable.js'
 import { dimensions } from './math-dimensions.js'
+import { tints } from './math-tints.js'
+import type { Tint } from './math-tints.js'
 import type { Grid, Tag } from './math-grid.js'
 
 function frame(items:Item[],w:number){
@@ -50,7 +52,7 @@ function mapRule(p:Part){
 }
 const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
 const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
-export function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][],measured:boolean){
+export function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][],measured:boolean,tint?:Tint){
   const line=(a:XY,b:XY,paint:string,dashed=false,thin=false)=>{
     strokes.push([a,b])
     return stroke(a,b,paint,dashed,thin)
@@ -58,11 +60,11 @@ export function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Ta
   const map=(p:XY)=>toScreen(g,p),via=(o.via??[]).map(map),ps=o.ps.map(map),A=ps[0]!,B=ps[1]!,C=ps[2]!,O=map(origin)
   const {id,kind}=o.part
   const tag=([x,y]:XY,text:string,paint=c)=>tags.push({id,x,y,text,c:paint})
-  if(kind==='polygon')return <path d={outline(ps)} fill={mix(c,image?3:11)} stroke={c} strokeWidth={2.15} strokeLinejoin="round" strokeDasharray={image?'5 5':undefined}/>
+  if(kind==='polygon')return <path d={outline(ps)} fill={mix(c,image?3:11)} stroke={c} strokeWidth={2.15} strokeLinejoin="round" strokeDasharray={image?'5 5':tint?.dash}/>
   if(kind==='segment')return line(A,B,c)
   if(kind==='line')return line(plus(A,direction(A,B,-2*g.w)),plus(B,direction(A,B,2*g.w)),c)
-  if(kind==='circle')return <><circle cx={A[0]} cy={A[1]} r={o.r!*g.dx} stroke={c} strokeWidth={2.1} fill={mix(c,5)}/>
-    {!measured&&line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
+  if(kind==='circle')return <><circle cx={A[0]} cy={A[1]} r={o.r!*g.dx} stroke={c} strokeWidth={tint?.arc?1.35:2.1} strokeDasharray={tint?.arc?'4 4':tint?.dash} fill={tint?.fill===false?tint.arc?'none':'transparent':mix(c,5)}/>
+    {!measured&&tint?.radius!==false&&line(A,via[0]??plus(A,[o.r!*g.dx,0]),c,true,true)}</>
   if(kind==='orbit'){
     const center=via[0]!,r=length(minus(center,A))
     return <>{line(A,[A[0],center[1]],sub,true,true)}{line(A,[center[0],A[1]],sub,true,true)}<circle cx={center[0]} cy={center[1]} r={r} fill="none" stroke={sub} strokeDasharray="2 4"/>{line(center,A,c)}</>
@@ -136,14 +138,17 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
   const mapped=coordinates?matrix.images!.map((id,i)=>id+' '+xy(matrix.via![i]!)+' → '+id+'′ '+xy(matrix.ps[i]!)):[]
   const vectors=items.filter(o=>o.part.kind==='vector'),freeItems=items.filter(o=>free(o.part))
   const compact=items.filter(item=>pointKind(item)||vectorKind(item)).length>4||!!matrix
+  const looks=matrix?undefined:tints(items)
   for(const o of items){
     const {id,kind}=o.part,editable=!!edit&&(free(o.part)||kind==='mid'&&o.part.t!==undefined||kind==='orbit')
     const source=matrix?.images?.includes(id)??false
-    const c=source?sub:kind==='vector'?color(vectors.indexOf(o)):free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
-      kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
+    const tint=looks?.of.get(id)
+    // 颜色一多，点就用墨色，不和哪个圆抢
+    const c=tint?.c??(source?sub:kind==='vector'?color(vectors.indexOf(o)):looks?.many&&kind==='point'?looks.arcPoints.has(id)?sub:ink:free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
+      kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot)
     const raw=String(o.part.label??(bookish(id)?id:'')),name=pointKind(o)||vectorKind(o)?pointName(raw):raw
     const active=!muted(p,id)
-    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes,!!measure)
+    const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes,!!measure,tint)
     const dim=measure?.labels.get(id)
     if(measure&&dim){
       const [x,y]=toScreen(g,measure.mid(o))
