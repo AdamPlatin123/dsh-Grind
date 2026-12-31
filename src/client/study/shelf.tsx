@@ -139,7 +139,7 @@ export function Shelf({ topics }: { readonly topics: readonly StudyTopic[] }): R
             {kinds.map((kind) => <button key={kind} type="button" className="dt2-kind-chip" aria-pressed={shown === kind} data-dt2-kind={kind} onClick={() => setChosen(kind)}>{copy.shelfKinds[kind]}<small>{lists[kind].length}</small></button>)}
           </div>
         )}
-        {here.length >= SEARCH_FROM && <label className="dt2-search"><Icon name="search" size={16} /><input type="search" className="dt2-input" placeholder={copy.search} aria-label={copy.search} value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
+        {(here.length >= SEARCH_FROM || query !== '') && <label className="dt2-search"><Icon name="search" size={16} /><input type="search" className="dt2-input" placeholder={copy.search} aria-label={copy.search} value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
       </header>
       {shown === 'gone' && <p className="dt2-muted dt2-shelf-note">{copy.removing.binNote}</p>}
       {found.length === 0
