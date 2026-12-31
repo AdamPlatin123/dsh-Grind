@@ -238,6 +238,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-course .dt2-choice[data-mark="wrong"]:disabled { opacity: 1; background: var(--dt2-red-tint); box-shadow: 0 0 0 1.5px var(--dt2-red); }
 .dt2-course .dt2-choice[data-mark="wrong"] .dt2-choice-key { background: var(--dt2-red); color: var(--dt2-bg); box-shadow: none; }
 .dt2-verdict { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 2px 0 8px; padding: 12px 14px; border-radius: 18px; background: var(--dt2-hover); animation: dt2-arrive 420ms var(--dt2-spring) both; }
+/* 简约模式不画导师，字站到第一个：连头像那一格一起占，不然字和按钮都错进别人的格子 */
+:is(.dt2-verdict, .dt2-work-said, .dt2-piles-head, .dt2-gauge-head) > div:first-child { grid-column: 1 / span 2; }
 .dt2-verdict-title { font-weight: 600; color: var(--dt2-coral-ink); }
 .dt2-verdict[data-right="true"] .dt2-verdict-title { color: var(--dt2-green-ink); }
 .dt2-cq-result { width: 100%; max-width: 720px; margin: 0 auto; padding: 36px 32px 48px; }

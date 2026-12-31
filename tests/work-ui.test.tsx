@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CourseBoard } from '../src/client/course/index.js'
 import { loadCourse, openLesson, resetCourseForTests, getCourse } from '../src/client/course/state.js'
+import { COURSE_STYLES } from '../src/client/course/styles.js'
 import { setLocale } from '../src/client/text.js'
 import { AnswerRow } from '../src/client/ui/answer.js'
+import { setPlain } from '../src/client/ui/plain.js'
 import { rubbed, brought, strokeOf } from '../src/client/write/ink.js'
 import { placed } from '../src/client/write/steps.js'
 import { courseView } from '../src/model/course/guide.js'
@@ -130,6 +132,18 @@ describe('写一道课后题', () => {
     // 改一改：接着上次写的
     await press($(it, '[data-dt2-action="work-edit"]'))
     expect(rows(it)).toEqual(['设 x² = 4', 'x² = 4', 'x = 2'])
+  })
+
+  it('简约模式不画导师：批改的话连头像那一格一起占，不挤成一窄条', async () => {
+    work = { ...work, turns: [{ at, lines: ['x = 2'], review: { at, verdict: 'wrong', line: 1, say: '平方等于 4 的数有两个。' } }] }
+    const wide = /(:is\([^)]*\) > div:first-child) \{ grid-column: 1 \/ span 2; \}/.exec(COURSE_STYLES)![1]!
+    const it = await page()
+    const said = (): HTMLElement => $(it, '[data-dt2-work-review] > div')
+    expect(said().matches(wide)).toBe(false)
+    try {
+      await act(async () => { setPlain(true) })
+      expect(said().matches(wide)).toBe(true)
+    } finally { await act(async () => { setPlain(false) }) }
   })
 
   it('前面缺一块，先问要不要加一节；没答之前不催着往下走', async () => {
