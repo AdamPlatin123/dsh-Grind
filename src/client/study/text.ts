@@ -8,7 +8,7 @@ import type { Subject } from '../ui/cover.js'
 const zh = {
   home: '主页', trail: '现在在哪', backTo: (where: string) => `回到「${where}」`, sampleFrom: '刚才的主题', switchLabel: '怎么学', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
   about: {
-    open: '关于和交流', close: '关闭', group: '微信群「DSH-Grind（2 群）」', codeAlt: '微信群「DSH-Grind（2 群）」的二维码', scan: '用微信扫一扫进群，问问题、说想法都行。', until: '微信群码 7 天一换，这张在 2027 年 1 月 5 日前有效。',
+    open: '关于和交流', close: '关闭', group: '微信群「DSH-Grind（3 群）」', codeAlt: '微信群「DSH-Grind（3 群）」的二维码', scan: '用微信扫一扫进群，问问题、说想法都行。', until: '微信群码 7 天一换，这张在 2027 年 1 月 7 日前有效。',
     ended: '这一版带的群码过期了。最新的放在 GitHub 上。', newCode: '看最新的群码', trouble: '碰到毛病', troubleNote: '群里消息容易被冲走，要修的毛病写在 GitHub 上，能带张截图最好。', issue: '反馈问题', changes: '更新记录',
     fresh: (version: string) => `有新版 ${version}`, updateNow: '更新', updateAgain: '再试一次', reload: '重新打开页面', howTo: '看更新步骤',
     updated: (version: string) => `已经更新到 ${version}`, updateNote: '先上完这节课再更新。更新时页面会短暂关闭，按提示重新打开 DSH。课程保存在本机。', updateByHand: '你的 DSH 不能在这里直接更新，要到「插件」页装新的。',
@@ -76,7 +76,7 @@ type StudyCopy = typeof zh
 const en: StudyCopy = {
   home: 'Home', trail: 'Where you are', backTo: (where) => `Back to ${where}`, sampleFrom: 'Your topic', switchLabel: 'How to learn', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
   about: {
-    open: 'About and community', close: 'Close', group: 'WeChat group “DSH-Grind” (group 2)', codeAlt: 'QR code of the WeChat group “DSH-Grind” (group 2)', scan: 'Scan it in WeChat to join. The chat is mostly in Chinese.', until: 'WeChat replaces group codes every 7 days. This one works until January 5, 2027.',
+    open: 'About and community', close: 'Close', group: 'WeChat group “DSH-Grind” (group 3)', codeAlt: 'QR code of the WeChat group “DSH-Grind” (group 3)', scan: 'Scan it in WeChat to join. The chat is mostly in Chinese.', until: 'WeChat replaces group codes every 7 days. This one works until January 7, 2027.',
     ended: 'The group code in this version has expired. The latest one is on GitHub.', newCode: 'See the latest code', trouble: 'Something wrong?', troubleNote: 'Chat messages get buried, so please report problems on GitHub, with a screenshot if you can.', issue: 'Report a problem', changes: 'Change log',
     fresh: (version) => `Version ${version} is out`, updateNow: 'Update', updateAgain: 'Try again', reload: 'Reload', howTo: 'How to update',
     updated: (version) => `Updated to ${version}`, updateNote: 'Finish your lesson first. This page may close briefly. Restart DSH if asked. Your courses stay on this device.', updateByHand: 'Your DSH can’t update it from here. Install the new version on the Plugins page.',
