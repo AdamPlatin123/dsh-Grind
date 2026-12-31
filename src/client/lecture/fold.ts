@@ -5,7 +5,9 @@ import type {
 } from '../../model/lecture/types.js'
 import { FIGURES, SHEETS } from './views/piles.js'
 import { boardThrough } from '../../model/lecture/board-through.js'
+import { flat } from '../../model/lecture/bits.js'
 import { saysPicture } from '../../model/lecture/bring.js'
+import { fnName } from '../../model/lecture/fn-name.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -161,6 +163,16 @@ const buried = ({ items }: Group, item: Item, under = 0): boolean => {
   return AGAIN.has(item.kind) && (between >= OUT_OF_SIGHT || (between > 0 && between + under > WITH_CARD))
 }
 
+const words = (value: unknown): string[] => (typeof value === 'string' ? [value] : value !== null && typeof value === 'object' ? Object.values(value).flatMap(words) : [])
+/** 题里提到了图上写着的东西（曲线的式子、节点的名字），问的就是这张图。 */
+function about(question: string, item: Item): boolean {
+  const asked = flat(question)
+  const drawn = [item.action, ...('curves' in item ? item.curves.map(({ action }) => action) : 'moves' in item ? item.moves.map(({ action }) => action) : [])]
+  const names = new Set(drawn.flatMap(({ type: _type, ...rest }) => [...words({ ...rest, id: 0, target: 0 }), ...('fn' in rest && typeof rest.fn === 'string' ? [fnName(rest.fn)] : [])]).map(flat))
+  const found = [...names].filter((name) => name.length >= 2 && asked.includes(name))
+  return found.length >= 2 || found.some((name) => name.length >= 4)
+}
+
 function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false) {
   const groups: Group[] = []
   const titled = new Set<string>()
@@ -218,9 +230,9 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
       if (first && 'target' in first) bring(group, segment, first.target, stepKey(segment.id, seen) + (first === ahead?.beside ? ':v' : ''))
     }
     if (!action) return
-    if (action.type === 'ask' && saysPicture(action.question)) {
+    if (action.type === 'ask') {
       const drawn = group.items.findLast(({ kind }) => FIGURES.has(kind))
-      if (drawn) bring(group, segment, idOf(drawn) ?? '', key + ':v', linesOf({ kind: 'ask', action } as Item))
+      if (drawn && (saysPicture(action.question) || about(action.question, drawn))) bring(group, segment, idOf(drawn) ?? '', key + ':v', linesOf({ kind: 'ask', action } as Item))
     }
     const target = 'target' in action ? bring(group, segment, action.target, key, action.type === 'cross' ? undefined : 0) : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })

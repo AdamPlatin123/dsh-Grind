@@ -58,10 +58,12 @@ export function ownName(label: string): string {
   const equation = /^([a-zA-Z](?:\([a-zA-Z]\))?)\s*=\s*([^=\u2e80-\uffef,;]+)$/.exec(plain)
   return equation === null || /[a-z]{4,}|\s[a-z]{2,}\s/i.test(equation[2]!) ? plain : fnName(equation[2]!.trim(), equation[1])
 }
+/** 「曲线 y=x²」就是主线的名字；「y=x³ 与 y=4x 围成的图形」说的是整张图。 */
+const namesMain = (label: string): boolean => (label.includes('=') ? /^[\u2e80-\uffef\s：:]*[a-zA-Z]\w?(?:\([a-zA-Z]\))?\s*=[^=\u2e80-\uffef]+$/.test(plainMath(label).trim()) : label.includes('('))
 /** 图上还有别的线，整张图的名字又没说主线是哪条，主线自己也得有个名字。 */
 export function mainName({ fn, label, yLabel }: { readonly fn: string; readonly label?: string | undefined; readonly yLabel?: string | undefined }): string | undefined {
   const y = yLabel === undefined ? 'y' : plainMath(yLabel).trim()
-  return label === undefined || /[=(]/.test(label) || fn.length > 24 || !/^[a-zA-Z](?:\([a-zA-Z]\))?$/.test(y) ? undefined : fnName(fn, y)
+  return label === undefined || namesMain(label) || fn.length > 24 || !/^[a-zA-Z](?:\([a-zA-Z]\))?$/.test(y) ? undefined : fnName(fn, y)
 }
 /** 涂色那块的字：离这块最近、不压线也不压别的字的地方。 */
 export function areaName(plot: PlotLayout, home: Pt, text: string, taken: readonly Area[]): Pt {

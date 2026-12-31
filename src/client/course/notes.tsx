@@ -39,7 +39,7 @@ function ExamPage({ steps, cover }: { readonly steps: readonly FirstStep[]; read
             <div><Roomy><Words text={question} /></Roomy></div>
             <p><strong>{cover === null ? <Line text={step} /> : <Cloze label={cover}><Line text={step} /></Cloze>}</strong></p>
             {cover === null && <p className="dt2-muted"><Line text={why} /></p>}
-            {cover === null && mixed !== undefined && <p data-mixed="">{copy.mixed} <s><Line text={mixed} /></s></p>}
+            {cover === null && mixed !== undefined && <p data-mixed="">{copy.mixed} <Line text={mixed} /></p>}
           </li>
         ))}
       </ol>

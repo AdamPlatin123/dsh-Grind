@@ -166,6 +166,12 @@ describe('窄板子：图底下写满了字，再讲到它就在眼前重摆一�
     expect(narrow(plane, work, ask('图上哪个更长？')).map(({ kind }) => kind)).toEqual(['plane', 'derive', 'ask'])
     expect(narrow(plane, big).map(({ kind }) => kind)).toEqual(['plane', 'ask'])
   })
+  it('没说「图上」，但问的就是图里那两条曲线，也跟下来；问别的不跟', () => {
+    const plot: Action = { type: 'plot', id: 'g', fn: 'x^3', xMin: -1, xMax: 1, label: '新题' } as Action
+    const line: Action = { type: 'curve', target: 'g', fn: 'x' } as Action
+    expect(narrow(plot, line, long, ask('求曲线 $y=x^3$ 与直线 $y=x$ 围成的两块面积之和。')).map(({ kind }) => kind)).toEqual(['plot', 'write', 'plot', 'ask'])
+    expect(narrow(plot, line, long, ask('奇函数在对称区间上的积分是多少？')).map(({ kind }) => kind)).toEqual(['plot', 'write', 'ask'])
+  })
   it('宽板子上图一直在旁边，不重摆', () => {
     expect(fold(seg('s1', [plane, long, add('w')]))[0]!.items).toHaveLength(2)
   })
