@@ -343,10 +343,14 @@ export const turned = ({ x, y }: Vec, about: Vec, deg: number): Vec => { const [
 export const centreOf = (part: ScenePart, places: Places): Vec => (part.about === undefined ? undefined : places.get(part.about)) ?? { x: FRAME.w / 2, y: FRAME.h / 2 }
 export const corners = ({ r = 10, sides = 0, turn = 0 }: ScenePart, at: Vec): Vec[] => fan(turn - 90, sides).map((way) => reach(at, way, r))
 
+/** 一条横着拉满的地面、水面：只看它多高，不看它多长，不然主角永远放不大。 */
+const isGround = ({ is, y, y2, x, x2, text, arrow }: ScenePart): boolean => is === 'line' && !text && !arrow && y !== undefined && y === y2 && Math.abs((x2 ?? 0) - (x ?? 0)) >= 50
 /** 拼仪器的图，东西少就凑近看，别把一只小烧杯搁在一大块空白中间。最多放大到 1.9 倍。 */
 export function fitted(parts: readonly ScenePart[], places: Places, tags: ReadonlyMap<string, Vec>, px: number): Rect {
+  const middle = parts.find(({ is, look }) => is === 'ware' && look !== 'gone')
   const rects = parts.flatMap((part): Rect[] => {
     if (part.look === 'gone' || part.port !== undefined || part.is === 'solid') return []
+    if (middle && isGround(part)) return [{ x: places.get(middle.id)!.x, y: part.y!, w: 0, h: 0 }]
     if (part.is === 'ware') return [wareBox(part, places.get(part.id)!)]
     if (part.is === 'pipe') return pipeBodies(part, parts, places)
     if (part.is === 'line') { const ends = endsOf(part, parts, places, px); return ends ? [{ x: Math.min(ends[0].x, ends[1].x), y: Math.min(ends[0].y, ends[1].y), w: Math.abs(ends[0].x - ends[1].x), h: Math.abs(ends[0].y - ends[1].y) }] : [] }

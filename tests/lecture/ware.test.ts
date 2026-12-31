@@ -116,4 +116,14 @@ describe('实验仪器自己拼到一起', () => {
     expect(checkGrow([], { add: [{ id: 'rider', is: 'thing', thing: 'person', x: 49, y: 24, text: '骑手' }] })[0]).toContain('ready drawing')
     expect(checkGrow([], { add: [{ id: 'p', is: 'thing', thing: 'person', x: 49, y: 24, text: '买家' }] })).toEqual([])
   })
+
+  it('地面线拉满整张图，也照样把骑车的人放大看', () => {
+    const add: ScenePart[] = [{ id: 'road', is: 'line', x: 3, y: 55.5, x2: 97, y2: 55.5 }, { id: 'b', is: 'ware', ware: 'cyclist', x: 50, y: 46 }]
+    const parts = grown([], { add })
+    const view = fitted(parts, placesOf(parts), new Map(), 5)
+    expect(view.w).toBeLessThan(65)
+    expect(view.y + view.h).toBeGreaterThan(55.5)
+    const both = grown(parts, { add: [{ id: 'c', is: 'ware', ware: 'car', x: 15, y: 48 }] })
+    expect(fitted(both, placesOf(both), new Map(), 5).x).toBeLessThan(0)
+  })
 })
