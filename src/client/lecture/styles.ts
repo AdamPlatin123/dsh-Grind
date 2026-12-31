@@ -101,7 +101,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-edge { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.5; stroke-width: 1.8; }
 .dt2-wb-arrow { fill: var(--dt2-text); fill-opacity: 0.62; }
 .dt2-wb-figure .dt2-wb-edge-label { font-size: 12px; fill: var(--dt2-muted); paint-order: stroke; stroke: var(--dt2-board); stroke-width: 6px; }
-.dt2-wb-token rect { fill: var(--dt2-fill); filter: drop-shadow(0 5px 6px rgba(43, 86, 196, 0.35)); }
+.dt2-wb-edge-note { transition: transform 220ms var(--dt2-out), opacity 220ms; } .dt2-wb-token rect { fill: var(--dt2-fill); filter: drop-shadow(0 5px 6px rgba(43, 86, 196, 0.35)); }
 .dt2-wb-figure .dt2-wb-token text { fill: var(--dt2-on-fill); font-size: 13px; font-weight: 600; }
 .dt2-wb-grid { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.09; }
 .dt2-wb-axis { fill: none; stroke: var(--dt2-text); stroke-opacity: 0.45; stroke-width: 1.4; }

@@ -14,7 +14,7 @@ import { createStudyHost, openableSessions } from '../src/client/study/host.js'
 import { bindStudyHost, closeSample, continueAs, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
-import { levelOf } from '../src/client/study/today.js'
+import { levelOf, Today } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
 import { localDay } from '../src/model/course/types.js'
 import type { StudyTopic } from '../src/model/study.js'
@@ -169,10 +169,22 @@ describe('home page', () => {
   })
 
   it('does not say "0 days" before the record is read', async () => {
-    const waiting = $(await render(<Home />), '.dt2-today-log')
-    expect(waiting.dataset.waiting).toBeUndefined()
+    const alone = $(await render(<Today />), '.dt2-today-log')
+    const home = await render(<Home />)
+    expect($(home, '.dt2-today-log').dataset.waiting).toBeUndefined()
+    // 还不知道是不是第一次来：日历和输入框都先不画，免得画好又被挤下去
     await act(async () => { resetStudyForTests() })
-    expect(waiting.dataset.waiting).toBe('')
+    expect(home.querySelector('.dt2-today-log')).toBeNull()
+    expect(home.querySelector('[data-dt2-form="new-topic"]')).toBeNull()
+    expect(alone.dataset.waiting).toBe('')
+  })
+
+  it('第一次来的先看到「想学什么」，日历在下面；学过的还是先看日历', async () => {
+    const before = (home: HTMLElement): boolean => ($(home, '[data-dt2-form="new-topic"]').compareDocumentPosition($(home, '.dt2-today-log')) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(before(await render(<Home />))).toBe(true)
+    server = { a: topic('a', 'CPU 取数') }
+    await act(async () => { resetStudyForTests() })
+    expect(before(await render(<Home />))).toBe(false)
   })
 
   it('puts the latest topic first, keeps every topic on the shelf, and leaves out conversations that are gone', async () => {

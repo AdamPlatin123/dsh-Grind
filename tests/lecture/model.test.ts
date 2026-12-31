@@ -6,7 +6,8 @@ import { salvage } from '../../src/model/lecture/salvage.js'
 import { LOST_SAY, pointsAt } from '../../src/model/lecture/pointing.js'
 import { compileExpr } from '../../src/model/lecture/expr.js'
 import { findSnippet, parseInk, unitsOf } from '../../src/model/lecture/ink.js'
-import { curveAt, findRoute, layoutDiagram, layoutPlot, tokenSpan, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
+import { curveAt, findRoute, layoutDiagram, layoutPlot, textWidth, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
+import { stepAside, tokenSpan, tokenWidth } from '../../src/model/lecture/moving.js'
 import { StepSchema } from '../../src/model/lecture/schema.js'
 import { sentencesOf, speechMs } from '../../src/model/lecture/timing.js'
 import type { DiagramAction, Step } from '../../src/model/lecture/types.js'
@@ -183,6 +184,33 @@ describe('排版和时长', () => {
         expect(curveAt(route, start).x - 40).toBeGreaterThanOrEqual(layout.nodes[0]!.x + layout.nodes[0]!.w)
       }
     }
+  })
+  it('方块走过箭头上的字，字往旁边让开，也不撞到方框和别的字；碰不着的不动', () => {
+    // 知乎上有人截到「复制中」压着「复制」
+    const action = { type: 'diagram' as const, id: 'm', nodes: [{ id: 'app', label: '应用', row: 0, col: 0, value: '确认写入、发出读取' }, { id: 'main', label: '主库', row: 1, col: 0, value: '唯一接收写入' }, { id: 'copy', label: '从库', row: 1, col: 1, value: '只读副本' }], edges: [{ from: 'app', to: 'main', label: '写' }, { from: 'main', to: 'copy', label: '复制' }, { from: 'copy', to: 'app', label: '读' }] }
+    for (const width of [340, 560, 760]) {
+      const layout = layoutDiagram(action, width, [])
+      const send = { from: 'main', to: 'copy', label: '复制中' }
+      const by = stepAside(layout, 1, send)
+      expect(by).not.toBeUndefined()
+      expect(stepAside(layout, 0, send)).toBeUndefined()
+      if (!by) continue
+      const { at, lines } = layout.edges[1]!.label!
+      const route = findRoute(layout, 'main', 'copy')!
+      const [start, end] = tokenSpan(layout, route, 'main', 'copy', tokenWidth('复制中'))
+      for (const t of [start, (start + end) / 2, end]) {
+        const p = curveAt(route, t)
+        const apart = Math.abs(p.x - at.x - by.x) >= (tokenWidth('复制中') + textWidth(lines[0]!, 12)) / 2 || at.y + by.y + 4 <= p.y - 13 || at.y + by.y - 12 >= p.y + 13
+        expect(apart).toBe(true)
+      }
+    }
+  })
+  it('两框离得近、方块又长的，停下来不盖住框里的字', () => {
+    const layout = layoutDiagram({ type: 'diagram', id: 'm', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] }, 420, [])
+    const width = tokenWidth('第 7 格里的数')
+    const [, end] = tokenSpan(layout, findRoute(layout, 'ram', 'cpu')!, 'ram', 'cpu', width)
+    const cpu = layout.nodes[0]!
+    expect(curveAt(findRoute(layout, 'ram', 'cpu')!, end).x - width / 2).toBeGreaterThanOrEqual(cpu.x + cpu.w / 2 + textWidth('CPU', 14) / 2)
   })
   it('折行先在空格和标点处断，长词才从中间断', () => {
     expect(wrapText('hello big world', 60, 10)).toEqual(['hello big', 'world'])

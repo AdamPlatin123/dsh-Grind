@@ -1,4 +1,4 @@
-/** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
+/** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。第一次来的，先说想学什么，日历在它下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -172,13 +172,17 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
     const timer = setInterval(() => { void loadTopics() }, 4000)
     return () => clearInterval(timer)
   }, [planning])
+  // 读到有没有旧主题之前先不画，免得表单出现后又被顶下去
+  const settled = order !== null || failed
+  const newcomer = order !== null && known.length === 0
+  const composer = <Composer first={known.length === 0} over={over} />
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
       <Backdrop /><style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
       <div data-window-drag="" />
       <div className="dt2-home-body" data-first={known.length === 0}>
         <About />
-        <Today />
+        <Today log={settled}>{newcomer && composer}</Today>
         {failed && (
           <div className="dt2-home-failed" role="alert">
             <span>{copy.loadFailed}</span>
@@ -187,8 +191,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         )}
         {latest && <Resume key={latest.sessionId} topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
         <RecallTeaser openable={openable} />
-        {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
-        {(order !== null || failed) && <Composer first={known.length === 0} over={over} />}
+        {settled && !newcomer && composer}
         {/* 只有一门课时上面已经有了，整理入口在「接着上次」卡片右边；更早的主题没有课程页，要整理只能在这里 */}
         {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
