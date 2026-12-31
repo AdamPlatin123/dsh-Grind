@@ -120,7 +120,9 @@ export function page(d:Circuit,g:Layout,grid=false){
   }))
   const captions=new Map(items.map(({part:p,x,y,flat,length,tri})=>{
     // 受控源旁边写的就是它的式子，编号不用写
-    const word=known(p),caption=!word?[p.id]:p.kind==='controlled'?[word]:[p.id,word]
+    const word=known(p),told=drawn?/^([^\s=≈]{1,5})\s*([=≈].*)$/.exec(word):null
+    // 导师把名字写在数里了（「rπ = 3.11 kΩ」），编号就不再写一遍
+    const caption=!word?[p.id]:p.kind==='controlled'?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[p.id,word]
     if(tri){
       const wide=Math.max(...caption.map(span))*base+7
       return [p.id,put(caption,base,Math.max(66,Math.min(wide,96)),(w,h)=>p.kind==='opamp'?
@@ -131,8 +133,9 @@ export function page(d:Circuit,g:Layout,grid=false){
     const direction=x<(maxX+minX)/2?-1:1
     if(flat){
       const vert=y===maxY?1:-1
-      const row=caption.join(' · ')
-      return [p.id,put([row],drawn?base*.92:base,drawn?length+14:Math.min(length-16,132),(_,h)=>[vert,-vert].flatMap(s=>
+      // 只画的图上下都有空，编号和数各占一行，不去挤两头的线
+      const lines=drawn?caption:[caption.join(' · ')]
+      return [p.id,put(lines,base,drawn?length+14:Math.min(length-16,132),(_,h)=>[vert,-vert].flatMap(s=>
         [[x,y+s*(h/2+gap)],[x,y+s*(h/2+gap+11)]]))] as const
     }
     return [p.id,put(caption,base,drawn?92:Math.min(63,66-gap-3),(w,h)=>[0,-h*.42,h*.42,-h*.85,h*.85].flatMap(dy=>

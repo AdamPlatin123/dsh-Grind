@@ -51,6 +51,7 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(plainMath('三极管的 IC≈0.80 mA，VB≈1.51 V')).toBe('三极管的 I_(C)≈0.80 mA，V_(B)≈1.51 V')
     expect(plainMath('集电极到发射极是受控电流源 gm*ube，uo=-ic*RC，Au=-gm*(RC//RL)')).toBe('集电极到发射极是受控电流源 g_(m)·u_(be)，u_(o)=-i_(c)·R_(C)，A_(u)=-g_(m)·(R_(C)//R_(L))')
     expect(dollared('由输入回路求 ube，基极到发射极是 rbe')).toBe('由输入回路求 $u_{\\mathrm{be}}$，基极到发射极是 $r_{\\mathrm{be}}$')
+    expect(shownOf('输入侧接 rπ，受 vπ 控制；C1、C2、CE 看成短路，接到交流地')).toBe('输入侧接 $r_{π}$，受 $v_{π}$ 控制；$C_{1}$、$C_{2}$、$C_{E}$ 看成短路，接到交流地')
     expect(dollaredIn('RE', '元件 数值 RE 1 kΩ')).toBe('$R_E$')
     expect(dollaredIn('R1', '元件 数值 R1 47 kΩ')).toBe('$R_1$')
     for (const text of ['三极管后面接 RC 电路', '从 RC 复阻抗学到三极管', '用 IC 芯片代替晶体管', 'VC 能抗氧化', '把 R1 存进内存', '三极管的封装是 TO-92-R1', 'Au 是金的元素符号', '3VC']) expect(dollared(text)).toBe(text)
