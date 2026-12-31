@@ -32,6 +32,7 @@ import type { Picked, Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
+import { useKeepClear } from './keep-clear.js'
 import { useReadFrom } from './read.js'
 import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
 import type { Row } from './piles.js'
@@ -80,8 +81,7 @@ const ANSWER_INSET = 48
 const SPLIT_WIDTH = 820
 const SPLIT_GAP = 44
 /** 摆在学习者面前的图：太窄了字看不清，就整张缩小；一张图不用撑满整块白板。 */
-const DESK_GAP = 18
-const DESK_PAD = 14
+const [DESK_GAP, DESK_PAD] = [18, 14]
 const DESK_NATURAL = 430
 const DESK_WIDEST = 620
 /** 有主图的那一段，图占大一点的那一半。 */
@@ -198,6 +198,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     // 轮到学习者时控制条会变高，得再让一让，别压住答题框
   }, [focus, view.active, follow, width, view.phase === 'asking', rested])
 
+  useKeepClear({ scroller, target: spotted, on: () => follow && !reading && !onCircle && !jots?.busy(), lap: DOCK_LAP })
   useReadFrom({ scroller, width, touched, placed, since: reading && look === null ? view.since ?? view.beats[groups.findLast(({ beat }) => beat <= view.active)?.beat ?? 0]?.key : undefined })
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢

@@ -33,8 +33,8 @@ export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number
 export interface PointAction { type: 'point'; target: string; x: number; y?: number | undefined; name?: string | undefined; label?: string | undefined; tangent?: boolean | undefined }
 /** 在同一张图上再画一条曲线。 */
 export interface CurveAction { type: 'curve'; target: string; fn: string; label?: string | undefined }
-/** 把曲线和横轴之间的一段涂上色。 */
-export interface AreaAction { type: 'area'; target: string; from: number; to: number; label?: string | undefined }
+/** 把曲线和横轴之间的一段涂上色。写了 `under`，就是和图上另一条曲线之间。 */
+export interface AreaAction { type: 'area'; target: string; from: number; to: number; under?: string | undefined; label?: string | undefined }
 
 /**
  * 坐标平面上的一支箭头（或一个点）。`x`、`y` 是它自己的分量；`from` 说它从哪支箭头的尖上出发，不写就从原点出发。

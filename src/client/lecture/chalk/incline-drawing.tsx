@@ -65,7 +65,7 @@ function labels(arrows:Arrow[],w:number,h:number,blocked:Rect[]){
     for(const rotation of [0,.9,-.9,1.57,-1.57,2.2,-2.2,Math.PI]){
       for(const radius of [13,19,28,35]){
         const p=along(a.to,unit(angle+rotation),radius)
-        const box={...p,w:a.name.length>1?25:17,h:17}
+        const box={...p,w:a.name.length>1?29:19,h:19}
         if(p.x<box.w/2||p.x>w-box.w/2||p.y<10||p.y>h-10)continue
         const score=-radius-2*Math.abs(rotation)-30*used.reduce((s,q)=>s+overlap(q,box),0)
           -paths.reduce((s,q)=>s+overlap(q,box),0)
@@ -75,7 +75,7 @@ function labels(arrows:Arrow[],w:number,h:number,blocked:Rect[]){
     if(!chosen.w)return null
     used.push(chosen)
     return <text key={a.name} x={chosen.x} y={chosen.y+4} textAnchor="middle"
-      fill={a.color} stroke={paper} strokeWidth="3.5" paintOrder="stroke" fontSize="13" fontWeight="600">{a.name}</text>
+      fill={a.color} stroke={paper} strokeWidth="3.5" paintOrder="stroke" fontSize="15" fontWeight="600">{a.name}</text>
   })
 }
 type Drag=PointerEvent<SVGCircleElement>
@@ -122,22 +122,22 @@ function Grip({d,c,tip}:{d:Data;c:Point;tip:Point}){
 }
 export function Drawing({d}:{d:Data}){
   const {ramp:r,width:w,zh,hidden}=d,z=say(zh)
-  const h=w<=240?208:w<380?245:265
+  const roomy=w>=380,h=w<=240?208:roomy?300:245
   const theta=Math.atan2(r.sin,r.cos)
   const T=unit(theta),N=unit(theta+Math.PI/2)
   const c={x:w/2,y:h/2+9}
   const extent=Math.min((c.x-7)/Math.max(T.x,1e-12),(h-c.y-11)/Math.max(-T.y,1e-12))
-  const span=Math.max(12,Math.min((w/2-77)/Math.max(.01,T.x),(h/2-80)/Math.max(.01,-T.y),extent-64,152))
+  const span=Math.max(12,Math.min((w/2-77)/Math.max(.01,T.x),(h/2-(roomy?104:80))/Math.max(.01,-T.y),extent-64,152))
   const foot=along(c,T,span*silhouette(d)),origin=along(foot,N,17)
   const a=along(c,T,-extent),grip=along(c,T,extent-14)
-  const half=w<230?19:24
+  const half=w<230?19:roomy?28:24
   const pad=hidden||d.stage!=='unknown'
   let base=Math.max(1,r.kinetic??0)
   if(!hidden&&d.peer){
     try{base=Math.max(base,solve(d.peer).ramp.kinetic??0)}catch{ /* A missing peer never hides the main drawing. */ }
   }
-  const scale=(w<232?43:57)/base
-  const arrows:Arrow[]=[]
+  const scale=(w<232?43:roomy?84:57)/base
+  const arrows:Arrow[]=[],tags:Arrow[]=[]
   const display=(name:string,from:Point,axis:Point,k:number,color:string,label:string,thin=false,dash='')=>{
     if(Math.abs(k)>1e-12)arrows.push({name,from,to:along(from,axis,k),color,label,thin,dash})
   }
@@ -156,6 +156,7 @@ export function Drawing({d}:{d:Data}){
       (contact?z('保持静止需要 ','Required to stay at rest '):z('摩擦力 ','Friction '))+force(r,Math.abs(f)),false,contact?'4 3':'')
     display('G∥',origin,T,-r.sin*scale,green,z('沿坡重力分量 ','Weight along slope ')+force(r,r.sin))
     display('N',origin,N,r.cos*scale,sub,z('支持力 ','Normal force ')+force(r,r.cos),true)
+    if(r.sin>.12&&r.cos>.12)tags.push({name:'G⊥',from:along(origin,T,-r.sin*scale),to:along(origin,vertical,scale),color:green,label:z('垂直斜面的重力分量 ','Weight into the slope ')+force(r,r.cos),dash:'3 3',thin:true})
     display('G',origin,vertical,scale,ink,z('重力 ','Weight ')+force(r,1),true,r.angle>76?'3 3':'')
   }
   const xCorner=along(origin,T,-r.sin*scale)
@@ -186,12 +187,12 @@ export function Drawing({d}:{d:Data}){
       {Array.from({length:13},(_,i)=><circle key={i} r=".85" fill={blue} fillOpacity=".55"
         cx={half-4-3*(i%3)} cy={-6-Math.floor(i/3)*3}/>)}
     </g>
-    {!hidden&&r.sin>0&&<path d={dotted(xCorner,bottom)} fill="none" stroke={green} strokeDasharray="3 3" strokeWidth="1.3" opacity=".74"/>}
+    {tags.length>0?<g opacity=".8">{tags.map(vector)}</g>:!hidden&&r.sin>0&&<path d={dotted(xCorner,bottom)} fill="none" stroke={green} strokeDasharray="3 3" strokeWidth="1.3" opacity=".74"/>}
     <g data-chalk-id={r.block.id}>
       {arrows.filter(a=>a.color!==hot).map(vector)}
       {arrows.filter(a=>a.color===hot).map(vector)}
       {!hidden&&<circle cx={origin.x} cy={origin.y} r="3.3" fill={ink} stroke={paper} strokeWidth="1"/>}
-      {labels(arrows,w,h,occupied)}
+      {labels([...arrows,...tags],w,h,occupied)}
     </g>
     <Grip d={d} c={c} tip={grip}/>
   </svg>

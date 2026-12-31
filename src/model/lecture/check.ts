@@ -195,6 +195,7 @@ export function checkAction(action: Action, known: ReadonlyMap<string, Element>,
     case 'area': {
       const target = find(action.target, 'plot')
       if (target && (action.from >= action.to || action.from < target.xMin || action.to > target.xMax)) issues.push(`from must be smaller than to, both between ${target.xMin} and ${target.xMax}`)
+      if (target && action.under !== undefined) try { plotRange({ ...target, fn: action.under }) } catch (error) { issues.push(`under: ${error instanceof Error ? error.message : String(error)}`) }
       break
     }
     case 'plane':

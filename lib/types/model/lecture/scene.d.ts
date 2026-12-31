@@ -139,6 +139,8 @@ export declare function sizeOf(part: ScenePart): {
 };
 /** `px`：画布的一格是几个像素。 */
 export declare function rectOf(part: ScenePart, at: Vec, px?: number): Rect;
+/** 自己立着的点，名字写在它的哪一边：平时在右上，那里有线穿过就换一边。 */
+export declare function dotsClear(parts: readonly ScenePart[], places: Places, px: number): Places;
 /** 贴着别的东西的说明和新词摆在哪。照先后一样一样挑，先摆好的不会因为后来多了东西又挪地方。 */
 export declare function tagsOf(parts: readonly ScenePart[], places?: Places, px?: number): ReadonlyMap<string, Vec>;
 /** 一条线的两头。连着东西的，停在它的边上。 */

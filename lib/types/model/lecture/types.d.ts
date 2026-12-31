@@ -108,12 +108,13 @@ export interface CurveAction {
     fn: string;
     label?: string | undefined;
 }
-/** 把曲线和横轴之间的一段涂上色。 */
+/** 把曲线和横轴之间的一段涂上色。写了 `under`，就是和图上另一条曲线之间。 */
 export interface AreaAction {
     type: 'area';
     target: string;
     from: number;
     to: number;
+    under?: string | undefined;
     label?: string | undefined;
 }
 /**

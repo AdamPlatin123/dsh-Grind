@@ -1,5 +1,5 @@
 /** 函数图上曲线的名字写在哪：不压着线，也不压着点。点的标签再躲开它们。 */
-import { piecesOf, SMALL } from '../../../model/lecture/labels.js'
+import { piecesOf, plainMath, SMALL } from '../../../model/lecture/labels.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 
 export interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
@@ -19,7 +19,7 @@ export const crossed = ({ points, extra }: PlotLayout, box: Area): number =>
   [points, ...extra.map((one) => one.points)].reduce((sum, line) => sum + line.filter((p) => p && p.x > box.left - 3 && p.x < box.right + 3 && p.y > box.top - 3 && p.y < box.bottom + 3).length, 0)
 
 /** 后来加的那几条，名字跟在线的右头，上下留在框里。 */
-export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: string): Name | undefined {
+export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: string, taken: readonly Area[] = []): Name | undefined {
   const end = points.findLast((point) => point !== null)
   if (!end) return undefined
   const { frame } = plot
@@ -29,10 +29,11 @@ export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: 
     return { x, y, anchor: 'end', area: areaOf(x, y, 'end', text) }
   }
   // 右端的字可能正好压住另一条曲线。优先原位，再试本条线下方，最后才离开线端。
-  let best = at(-10), cost = crossed(plot, best.area)
+  const costOf = ({ area }: Name): number => crossed(plot, area) + hits(area, taken) * 40
+  let best = at(-10), cost = costOf(best)
   for (const offset of [19, -30, 39, -50, 59]) {
     if (!cost) break
-    const candidate = at(offset), next = crossed(plot, candidate.area)
+    const candidate = at(offset), next = costOf(candidate)
     if (next < cost) { best = candidate; cost = next }
   }
   return best
@@ -48,4 +49,27 @@ export function titleName(plot: PlotLayout, text: string, others: readonly Area[
   const low = zero <= bottom && zero > bottom - 40 ? zero - 10 : floor
   const cost = ({ area }: Name): number => hits(area, others) * 200 + crossed(plot, area)
   return [first, at(right - 6, top + 14, 'end'), at(left + 10, low, 'start'), at(right - 6, low, 'end')].reduce((best, one) => (cost(one) < cost(best) ? one : best))
+}
+/** 导师写给程序看的 `2*x - x^2`，图上写成 2x − x²。 */
+export function fnName(fn: string, y = 'y'): string {
+  const tex = fn.replace(/(\d)\s*\*\s*(?=[a-zA-Z(])/g, '$1').replace(/\s*\*\s*/g, '·').replace(/\^\(([^()]*)\)/g, '^{$1}').replace(/\^(-?\d+)/g, '^{$1}')
+  return `${y} = ${plainMath(`$${tex}$`).replace(/\s*[-−]\s*/g, (_, at: number) => (at === 0 ? '−' : ' − ')).replace(/\s*\+\s*/g, ' + ').replace(/([(^·/]) − /g, '$1−')}`
+}
+/** 图上还有别的线，整张图的名字又没说主线是哪条，主线自己也得有个名字。 */
+export function mainName({ fn, label, yLabel }: { readonly fn: string; readonly label?: string | undefined; readonly yLabel?: string | undefined }): string | undefined {
+  const y = yLabel === undefined ? 'y' : plainMath(yLabel).trim()
+  return label === undefined || /[=(]/.test(label) || fn.length > 24 || !/^[a-zA-Z](?:\([a-zA-Z]\))?$/.test(y) ? undefined : fnName(fn, y)
+}
+/** 涂色那块的字：离这块最近、不压线也不压别的字的地方。 */
+export function areaName(plot: PlotLayout, home: Pt, text: string, taken: readonly Area[]): Pt {
+  const half = areaOf(0, 0, 'start', text).right / 2
+  const { left, right, top, bottom } = plot.frame
+  const zero = plot.toY(0)
+  const cost = ({ x, y }: Pt): number => {
+    const box = areaOf(x, y, 'middle', text)
+    return crossed(plot, box) * 60 + hits(box, taken) * 400 + (box.top < zero && box.bottom > zero ? 60 : 0) + Math.hypot((x - home.x) * 0.7, y - home.y)
+  }
+  let best = { x: Math.max(left + half, Math.min(right - half, home.x)), y: Math.max(top + 14, Math.min(bottom - 6, home.y)) }
+  for (let y = top + 14; y <= bottom - 6; y += 7) for (let x = left + half; x <= right - half + 0.1; x += 12) if (cost({ x, y }) < cost(best)) best = { x, y }
+  return best
 }

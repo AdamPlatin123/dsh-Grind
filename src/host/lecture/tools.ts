@@ -32,6 +32,7 @@ import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { modelOf } from '../../model/lecture/physics/registry.js'
+import { unpictured } from '../../model/lecture/pictured.js'
 import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
 import { spokenAdvice } from '../../model/lecture/spoken.js'
 import { pacing, stillTheirs } from '../../model/lecture/turns.js'
@@ -255,7 +256,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',
           [before.lecture.topic, ...subject]) : undefined
-        const bare = lab ? labHint(lab) : tries === 0 ? motionless(input.steps, onBoard) ?? unseen({ kind: args.kind, steps: input.steps, last: args.last, onBoard }) : undefined
+        const bare = lab ? labHint(lab) : tries === 0 ? motionless(input.steps, onBoard) ?? unpictured({ kind: args.kind, steps: input.steps, onBoard }) ?? unseen({ kind: args.kind, steps: input.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         // 备课时自己写下「得亲眼看见」的，到收尾还没摆出来过：也只提一次，它改了主意就照旧
         const missingAtEnd = (steps: Step[]): string => {

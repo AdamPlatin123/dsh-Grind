@@ -105,7 +105,8 @@ export function read(scene:Chalk):Ramp{
   allowed(block,['on','state','speed','m','time','returns'])
   const angles=grade(plane)
   const {sin,cos}=angles
-  const mu=number(plane,'mu',0,1e4),limit=number(plane,'static',0,1e4)
+  // 光滑（μ = 0）的坡没有静摩擦，不用再问
+  const mu=number(plane,'mu',0,1e4),limit=number(plane,'static',0,1e4)??(mu===0?0:undefined)
   if(mu!==undefined&&limit!==undefined&&diff(limit,mu)<0)
     fail('这个干摩擦模型要求 μs ≥ μk ≥ 0 / this dry-friction model requires μs ≥ μk ≥ 0')
   const g=number(plane,'g',1e-8,1e8),m=number(block,'m',1e-9,1e10)

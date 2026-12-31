@@ -25,6 +25,9 @@ it('分清主题和背景，按所学的章给正确 PDF，进阶版和译本不
   expect(topicOf('有机化学')).toBe('organic')
   expect(topicOf('人工智能，想看注意力机制')).toBe('attention')
   expect(topicOf('mail')).toBeUndefined()
+  // 问的是一个具体的小问题，也要认得出是哪门课
+  expect(topicOf('二叉搜索树里删掉一个有两个孩子的结点，为什么要找右子树里最小的来顶上？我会插入和查找')).toBe('algorithms')
+  expect(topicOf('求曲线 y = x³ − 3x 和直线 y = x 围成的面积')).toBe('integral')
   const cards = course('高考力学', { kind: 'review' }).textbooks!.cards!
   expect(cards[0]!.access).toBe('buy')
   expect(cards.some((item) => item.access === 'download')).toBe(true)

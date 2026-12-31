@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+
+import { areaName, areaOf, crossed, fnName, hits } from '../../src/client/lecture/views/plot-names.js'
+import type { Element } from '../../src/model/lecture/check.js'
+import { read, solve } from '../../src/model/lecture/chalk/incline-model.js'
+import type { Chalk } from '../../src/model/lecture/chalk/types.js'
+import { plainMath } from '../../src/model/lecture/labels.js'
+import { layoutPlot } from '../../src/model/lecture/layout.js'
+import { dollared } from '../../src/model/lecture/loose.js'
+import { unpictured } from '../../src/model/lecture/pictured.js'
+import { dotsClear, endsOf, placesOf, rectOf, tagsOf } from '../../src/model/lecture/scene.js'
+import type { ScenePart, Vec } from '../../src/model/lecture/scene.js'
+import type { PlotAction, Step } from '../../src/model/lecture/types.js'
+
+/** 下面几条都是用真导师上课时看到的毛病。 */
+const none = new Map<string, Element>()
+const step = (say: string, action: unknown): Step => ({ say, do: action }) as unknown as Step
+
+describe('换一道题也要有这一道的图', () => {
+  const spoken = [
+    step('换一个电路：三条支路接在节点 A 上，第一条支路有电池。', { type: 'table', id: 't', rows: [['支路', '电流'], ['1', '2 A']] }),
+    step('节点 A 上流进来的等于流出去的，看电阻那条支路。', { type: 'write', id: 'w', text: '$I_1+I_2=I_3$' }),
+  ]
+  it('只有表格和式子的，提醒一次', () => expect(unpictured({ kind: 'lesson', steps: spoken, onBoard: none })).toMatch(/step 1 speaks of how a circuit is connected/))
+  it('画了，或者把板上那张搬回来，就不提', () => {
+    const drawn = [...spoken, step('看图。', { type: 'chalk', id: 'c', domain: 'circuit', parts: [] })]
+    expect(unpictured({ kind: 'lesson', steps: drawn, onBoard: none })).toBeUndefined()
+    const board = new Map([['old', { id: 'old', type: 'chalk' } as unknown as Element]])
+    expect(unpictured({ kind: 'lesson', steps: [...spoken, step('回到这张。', { type: 'point', target: 'old' })], onBoard: board })).toBeUndefined()
+  })
+  it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
+})
+
+describe('示意图里的字让开线', () => {
+  const parts: ScenePart[] = [
+    { id: 'a', is: 'dot', x: 20, y: 50, text: '甲' }, { id: 'b', is: 'dot', x: 80, y: 20, text: '乙' },
+    { id: 'l', is: 'line', from: 'a', to: 'b' }, { id: 't', is: 'text', x: 50, y: 35, text: 'θ = 30°' },
+  ]
+  const places = placesOf(parts)
+  const [from, to] = endsOf(parts[2]!, parts, places)!
+  const over = (part: ScenePart, at: Vec): boolean => {
+    const { x, y, w, h } = rectOf(part, at)
+    return Array.from({ length: 401 }, (_, i) => ({ x: from.x + (to.x - from.x) * i / 400, y: from.y + (to.y - from.y) * i / 400 })).some((p) => p.x > x + 0.2 && p.x < x + w - 0.2 && p.y > y + 0.2 && p.y < y + h - 0.2)
+  }
+  it('压在线上的字挪开，挪得不远', () => {
+    expect(over(parts[3]!, places.get('t')!)).toBe(true)
+    const spot = tagsOf(parts, places).get('t')!
+    expect(over(parts[3]!, spot)).toBe(false)
+    expect(Math.hypot(spot.x - 50, spot.y - 35)).toBeLessThan(15)
+  })
+  it('没压着线的字不动', () => {
+    const calm = parts.map((part) => (part.id === 't' ? { ...part, y: 60 } : part))
+    expect(tagsOf(calm, placesOf(calm)).get('t')).toBeUndefined()
+  })
+  it('点的名字换到没有线的那一边', () => {
+    const way = dotsClear(parts, places, 5).get('a')!.hands[0]!
+    expect([-45, 0]).not.toContain(way)
+  })
+})
+
+describe('坐标图上的名字', () => {
+  it('没起名字的曲线照课本写', () => {
+    expect(fnName('2*x - x^2')).toBe('y = 2x − x²')
+    expect(fnName('x^3 - 3*x')).toBe('y = x³ − 3x')
+  })
+  it('面积上的字不压线', () => {
+    const plot = layoutPlot({ type: 'plot', id: 'p', fn: 'x^3-4*x', xMin: -2.4, xMax: 2.4, label: '差' } as PlotAction, 560)
+    const text = '从 −2 到 2：和为 0'
+    const at = areaName(plot, { x: plot.toX(1), y: plot.toY(-1) }, text, [])
+    const area = areaOf(at.x, at.y, 'middle', text)
+    expect([crossed(plot, area), hits(area, [])]).toEqual([0, 0])
+  })
+})
+
+describe('积分号、求和号的上下限', () => {
+  it.each([['∫ₐᵇ [f(x)−g(x)] dx', '∫_{a}^{b}'], ['∑ᵢ₌₁ⁿ aᵢ', '∑_{i=1}^{n}'], ['$∫₀¹ x² dx$', '∫_{0}^{1}']])('%s 按公式排', (text, limits) => {
+    expect(dollared(text)).toContain(limits)
+    expect(dollared(text)).toMatch(/^\$.*\$$/)
+  })
+  it('图上写不了公式的地方还是小字符；代码不动', () => {
+    expect(plainMath('∫ₐᵇ f(x) dx')).toBe('∫ₐᵇ f(x) dx')
+    expect(dollared('`∫ₐᵇ`')).toBe('`∫ₐᵇ`')
+  })
+})
+
+it('光滑的坡写了 μ = 0，不再说「还缺静摩擦条件」', () => {
+  const scene = { at: 120, parts: [{ id: 'p', kind: 'plane', angle: 30, mu: 0, g: 10 }, { id: 'A', kind: 'block', on: 'p', m: 4, state: 'rest' }] } as unknown as Chalk
+  expect(read(scene).decision).toBe('slide')
+  expect(solve(scene).stage).toBe('down')
+})

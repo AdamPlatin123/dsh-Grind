@@ -126,7 +126,9 @@ export const STUDY_STYLES = `
 .dt2-composer-text::placeholder, .dt2-input::placeholder { color: var(--dt2-faint); opacity: 1; }
 .dt2-composer-go { min-height: 42px; margin: 0 4px 7px 0; padding: 0 24px; border-radius: 14px; font-size: 14px; }
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
-.dt2-papers { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; } .dt2-papers > ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dt2-papers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; min-width: 0; margin-bottom: 4px; } .dt2-papers > * { flex: 1 0 100%; min-width: 0; max-width: 100%; }
+/* 几个入口散在三块里，拆开外框排成一行；说明、摊开的选择器和放过的资料都在它们下面 */
+.dt2-papers :is(.dt2-papers-put, .dt2-web, .dt2-obsidian-put) { display: contents; } .dt2-papers :is(.dt2-papers-put, .dt2-obsidian-put) > .dt2-btn { flex: none; } .dt2-papers .dt2-papers-put > small { flex: 1 0 100%; order: 1; padding: 0 14px 2px; } .dt2-papers :is(.dt2-web-panel, .dt2-obsidian) { flex: 1 0 100%; order: 1; max-width: 100%; box-sizing: border-box; } .dt2-papers > .dt2-papers-kept { order: 2; } .dt2-papers > ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; } .dt2-papers-put > .dt2-btn-quiet { color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
 .dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } 
 .dt2-web-panel { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: inset 0 0 0 1px var(--dt2-line); text-align: left; } .dt2-web-panel small { color: var(--dt2-muted); font-size: 12px; line-height: 1.6; } .dt2-web-panel a { color: var(--dt2-accent-ink); }

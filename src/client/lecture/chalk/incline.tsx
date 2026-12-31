@@ -89,7 +89,7 @@ export function View(props:ChalkViewProps){
   let frame
   try{frame=solve(props.scene)}catch(e){return <div role="alert">{why(e)}</div>}
   const d:Data={...props,...frame,width:w,...props.edit&&!props.hidden?{change:props.edit}:{}}
-  return <div ref={ref} style={{fontSize:13,lineHeight:1.45,color:ink,width:'100%',minWidth:0,maxWidth:'100%',
+  return <div ref={ref} style={{fontSize:14,lineHeight:1.5,color:ink,width:'100%',minWidth:0,maxWidth:'100%',
     boxSizing:'border-box',overflowWrap:'anywhere',fontVariantNumeric:'tabular-nums'}}>
     <Content d={d}/>
   </div>

@@ -5,7 +5,7 @@ export const label=(s:State,zh:boolean)=>s==='up'?(zh?'上滑':'Uphill'):s==='do
 export function acceleration(r:Ramp,coefficient:number){
   return r.g===undefined?(coefficient===0?'0':num(coefficient)+'g'):num(coefficient*r.g)+' m/s²'
 }
-export function force(r:Ramp,weight:number,precision=5){
+export function force(r:Ramp,weight:number,precision=3){
   if(r.g===undefined)return weight===0?'0':num(weight,precision)+(r.m===undefined?'g':'mg')
   return num(weight*r.g*(r.m??1),precision)+(r.m===undefined?' N/kg':' N')
 }
@@ -13,7 +13,7 @@ export function force(r:Ramp,weight:number,precision=5){
 export function holding(r:Ramp){
   const cap=r.cap
   if(cap===undefined)return {need:force(r,r.sin),cap:'?'}
-  const digits=diff(cap,r.sin)===0?5:[5,8,11,14,16].find(n=>force(r,r.sin,n)!==force(r,cap,n))
+  const digits=diff(cap,r.sin)===0?3:[3,5,8,11,14,16].find(n=>force(r,r.sin,n)!==force(r,cap,n))
   return {need:force(r,r.sin,digits),cap:force(r,cap,digits)}
 }
 export function geometry(r:Ramp){

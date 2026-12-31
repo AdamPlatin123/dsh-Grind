@@ -162,6 +162,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     target: z.ZodString;
     from: z.ZodNumber;
     to: z.ZodNumber;
+    under: z.ZodOptional<z.ZodString>;
     label: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
     type: z.ZodLiteral<"plane">;
@@ -862,6 +863,7 @@ export declare const StepSchema: z.ZodObject<{
         target: z.ZodString;
         from: z.ZodNumber;
         to: z.ZodNumber;
+        under: z.ZodOptional<z.ZodString>;
         label: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
         type: z.ZodLiteral<"plane">;
@@ -1639,6 +1641,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
             target: z.ZodString;
             from: z.ZodNumber;
             to: z.ZodNumber;
+            under: z.ZodOptional<z.ZodString>;
             label: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"plane">;

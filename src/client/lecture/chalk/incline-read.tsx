@@ -5,7 +5,7 @@ import { blue, green, hot, ink, line, paper, sub, type Data } from './incline-dr
 
 export const row:CSSProperties={display:'flex',alignItems:'center',flexWrap:'wrap',gap:'4px 11px',minWidth:0}
 export const apart:CSSProperties={...row,justifyContent:'space-between'}
-export const hint:CSSProperties={fontSize:12,color:sub}
+export const hint:CSSProperties={fontSize:13,color:sub}
 export const rule:CSSProperties={paddingTop:8,marginTop:8,borderTop:'1px solid '+line}
 export const button:CSSProperties={fontFamily:'inherit',fontSize:13,color:blue,cursor:'pointer',padding:'5px 8px',
   background:'transparent',borderRadius:7,border:'1px solid '+line,lineHeight:1.35,maxWidth:'100%'}

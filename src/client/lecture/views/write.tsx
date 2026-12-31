@@ -184,7 +184,7 @@ export function WriteCard({ item, player, beat }: { readonly beat?: Beat|undefin
 
   return (
     <div ref={root} className="dt2-wb-note" data-style={style}>
-      {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{copy.stickers[style]}</span>}
+      {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{style === 'example' && /…\s*[?？]/.test(item.action.text) ? copy.stickers.yours : copy.stickers[style]}</span>}
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
       {beat && <LevelSetup beat={beat} />}
       <Ink blocks={blocks} asides={asides} player={player} />

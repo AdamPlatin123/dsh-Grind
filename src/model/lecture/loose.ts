@@ -139,11 +139,20 @@ const latex = (text: string): string => eachPlain(text, (part) => part.replace(E
     return isLatex(tex) ? `${before}$${lowered(tex)}$${after}` : run
   }))).join('')
 
+const TINY: Readonly<Record<string, string>> = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋₌ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'].map((ch, i) => [ch, '0123456789+-=aehijklmnoprstuvx'[i]!])
+  .concat([...'⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼ᵃᵇᶜᵈᵉᵏᵐⁿᵖᵗˣᵀ'].map((ch, i) => [ch, '0123456789+-=abcdekmnptxT'[i]!])))
+const LIMITS = new RegExp(`([∫∬∮∑∏])([₀-₉₊₋₌ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+)([⁰¹²³⁴-⁹⁺⁻⁼ᵃᵇᶜᵈᵉᵏᵐⁿᵖᵗˣᵀ]+)?`, 'g')
+const full = (tiny: string): string => Array.from(tiny, (ch) => TINY[ch] ?? ch).join('')
+/** `∫ₐᵇ`、`∑ᵢ₌₁ⁿ` 的上下限写成了现成的小字符，大小不一，也不在积分号的上下。换回真的上下标，整条按公式排。 */
+const limits = (text: string): string => (LIMITS.test(text) ? text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((piece, i) => (i % 2 === 1 ? piece
+  : piece.replace(LIMITS, (_, sign: string, low: string, high: string | undefined) => `${sign}_{${full(low)}}${high ? `^{${full(high)}}` : ''}`))).join('') : text)
+
 /**
  * 导师有时忘了写 $：`v_id/2`、`R_tail = 10 kΩ`、`\frac{1}{2}mv^2`。原样显示就露出下划线和反斜杠，和写了 $ 的放在一起时好时坏。
  * 整条都是 LaTeX 的整条包上；夹在话里的，只包带上下标的那一个和认得的命令。`snake_case`、`a_b.py`、`f_x(1)` 是代码，不动。
  */
-export function dollared(text: string): string {
+export function dollared(source: string): string {
+  const text = limits(source)
   const whole = repaired(text)
   if (!/[_^\\]/.test(whole)) return whole
   const known = eachPlain(whole.includes('\\') ? latex(eachPlain(eachPlain(whole, delimited), (part) => part.replace(STRETCH, halved))) : whole, upright)

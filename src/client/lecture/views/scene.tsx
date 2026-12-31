@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
 import { Label } from '../../ui/label.js'
-import { BLOCK_R, boundsOf, centreOf, corners, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
+import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
 import { ThingArt } from '../../ui/things.js'
@@ -32,9 +32,10 @@ const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'line', 'dot', 'blo
 
 interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
 function stateOf(parts: readonly ScenePart[], w: number, h: number): State {
-  const places = placesOf(parts)
-  const view = boundsOf(parts, places)
+  const spots = placesOf(parts)
+  const view = boundsOf(parts, spots)
   const px = Math.min(w / view.w, h / view.h)
+  const places = dotsClear(parts, spots, px)
   return { parts, places, view, px, tags: tagsOf(parts, places, px) }
 }
 const EMPTY: readonly ScenePart[] = []

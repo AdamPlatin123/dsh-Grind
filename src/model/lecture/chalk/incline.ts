@@ -145,6 +145,6 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
 }
 export const engine:Engine={
   domain,conflict,plan,score:q=>pick(q)?.score??0,study,
-  guide:'incline 固定斜面上的上滑、停住或回滑。plane{angle:度或 sin/cos/tan,mu?:动,static?:静,g?} + block{on:坡id,state?:"up"|"rest"|"down",speed?:初速大小m/s,m?:kg,time?:从出发起s}。没给的不要填，缺 μs 不擅定能回滑。例 parts:[{id:"p",kind:"plane",tan:0.75,mu:0.25,static:0.8,g:10},{id:"A",kind:"block",on:"p",speed:8}]。at 0 起，120 通常到零速，240 后续。',
+  guide:'incline 固定斜面上的上滑、停住或回滑。画出 G、支持力 N、摩擦力，并把 G 拆成 G∥ 和 G⊥：讲重力分解就用它，不要用 scene 手摆箭头。光滑坡写 mu:0。plane{angle:度或 sin/cos/tan,mu?:动,static?:静,g?} + block{on:坡id,state?:"up"|"rest"|"down",speed?:初速大小m/s,m?:kg,time?:从出发起s}。没给的不要填，缺 μs 不擅定能回滑。例 parts:[{id:"p",kind:"plane",tan:0.75,mu:0.25,static:0.8,g:10},{id:"A",kind:"block",on:"p",speed:8}]。at 0 起，120 通常到零速，240 后续。',
   check(scene){try{solve(scene);return []}catch(e){return [why(e)]}},
 }

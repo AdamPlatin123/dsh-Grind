@@ -91,7 +91,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('plot'), id: Id, fn: z.string().min(1).max(120), xMin: z.number(), xMax: z.number(), label: Label.optional(), xLabel: AxisName.optional(), yLabel: AxisName.optional(), guess: Invite.optional() }),
   z.strictObject({ type: z.literal('point'), target: Id, x: z.number(), y: z.number().optional(), name: Id.optional(), label: Label.optional(), tangent: z.boolean().optional() }),
   z.strictObject({ type: z.literal('curve'), target: Id, fn: z.string().min(1).max(120), label: Label.optional() }),
-  z.strictObject({ type: z.literal('area'), target: Id, from: z.number(), to: z.number(), label: Label.optional() }),
+  z.strictObject({ type: z.literal('area'), target: Id, from: z.number(), to: z.number(), under: z.string().min(1).max(120).optional(), label: Label.optional() }),
   z.strictObject({ type: z.literal('plane'), id: Id, vectors: z.array(z.strictObject(vectorFields)).max(6), square: z.boolean().optional(), label: Label.optional() }),
   z.strictObject({ type: z.literal('vector'), target: Id, ...vectorFields }),
   z.strictObject({ type: z.literal('transform'), target: Id, matrix: z.array(z.number().min(-10).max(10)).length(4), label: Label.optional() }),
@@ -129,7 +129,7 @@ export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400
 const StoredStep = StepSchema.extend({
   accent:z.union([
     z.strictObject({type:z.literal('point'),target:Id,x:z.number(),name:Id.optional(),label:Label.optional()}),
-    z.strictObject({type:z.literal('area'),target:Id,from:z.number(),to:z.number(),label:Label.optional()}),
+    z.strictObject({type:z.literal('area'),target:Id,from:z.number(),to:z.number(),under:z.string().min(1).max(120).optional(),label:Label.optional()}),
     z.strictObject({type:z.literal('rewire'),target:Id,trace:Id}),
   ]).optional(),
   beside: ActionSchema.refine(a => !('guess' in a && a.guess) &&
