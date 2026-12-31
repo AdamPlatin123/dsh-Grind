@@ -67,7 +67,7 @@ describe('学习者自己打的式子', () => {
   it('讲电路时打的 gm、vo、RC 是一个量，单位立着写',()=>{
     expect(typed('gm = 1.25 mA/25 mV = 50 mA/V\nRC=3k')).toContain('$g_m = 1.25\\ \\mathrm{mA}/25\\ \\mathrm{mV} = 50\\ \\mathrm{mA/V}$')
     expect(typed('IC=2 mA，VCE=VCC-IC*RC=12-2*3=6 V')).toBe('$I_C=2\\ \\mathrm{mA}$，$V_{CE}=V_{CC} - I_C·R_C=12-2*3=6\\ \\mathrm{V}$')
-    expect(typed('输出回路：vo = gm*vπ*RC，3 kΩ')).toBe('输出回路：$v_{o}$ = $g_{m}$·$v_{π}$·$R_{C}$，3 kΩ')
+    expect(typed('输出回路：vo = gm*vπ*RC，3 kΩ')).toBe('输出回路：$v_{o}$ = $g_{m}$·$v_{π}$·$R_{C}$，$3\\ \\mathrm{k\\Omega}$')
   })
   it.each(['我选 B，因为图上是正的', 'A4 纸、H2O 和 CO2', 'int main() { return 0; }', '用 $x^2$ 算的'])('不是式子的不动：%s', (said) => { expect(typed(said)).toBe(said) })
 })
