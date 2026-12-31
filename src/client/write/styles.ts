@@ -7,8 +7,8 @@ export const WRITE_STYLES = `
 .dt2-hand-close { margin-left: auto; }
 .dt2-hand-sheet { position: relative; }
 .dt2-hand-hint { position: absolute; inset: 14px 16px auto; margin: 0; color: var(--dt2-faint); font-size: 14px; line-height: 1.6; pointer-events: none; }
-.dt2-pad { max-height: min(46vh, 420px); overflow: auto; border-radius: 13px; background: var(--dt2-hover); scrollbar-width: thin; }
-.dt2-pad > svg { display: block; width: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.dt2-pad { height: clamp(210px, 40vh, 360px); overflow: auto; border-radius: 13px; background: var(--dt2-hover); scrollbar-width: thin; }
+.dt2-pad > svg { display: block; width: 100%; min-height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .dt2-pad[data-erasing] > svg { cursor: cell; }
 .dt2-pad path { fill: none; stroke: var(--dt2-text); stroke-width: 2.4px; stroke-linecap: round; stroke-linejoin: round; transition: opacity 200ms; }
 .dt2-pad path[data-read] { opacity: 0.32; }
