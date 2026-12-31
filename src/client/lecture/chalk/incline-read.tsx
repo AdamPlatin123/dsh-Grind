@@ -58,7 +58,7 @@ export function Forces({d}:{d:Data}){
   const fact=a===undefined?z('还缺 μk','Need μk'):acceleration(r,a)
   return <div data-chalk-id={r.block.id}>
     <div style={{...apart,color:green}}>
-      <span>{r.sin>0&&<Direction radians={radians} up={false}/>} G∥ · {z('沿面重力分量','Weight along slope')}</span>
+      <span>{r.sin>0&&<Direction radians={radians} up={false}/>} G<sub>∥</sub> · {z('沿面重力分量','Weight along slope')}</span>
       <span>{force(r,r.sin)}{r.sin>0?z(' 朝下',' downhill'):''}</span>
     </div>
     <div style={{...apart,color:hot}}>

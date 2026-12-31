@@ -27,8 +27,8 @@ function Notes({d}:{d:Data}){
       {d.stopDistance!==undefined&&r.state!=='rest'&&d.turn!==undefined&&
         <div>{z('滑到零速的路程','Path to rest')} · {num(d.stopDistance)} m</div>}
       {d.backTime!==undefined&&r.time===undefined&&<div>{z('从最高点滑回起点','From top to launch')} · {num(d.backTime)} s</div>}
-      <div>{z('器材和速度箭头示意。力箭头按同一比例画。G∥ 是 G 的分量，计算时只算一次。',
-        'Block and velocity arrows are schematic. Forces share one scale. G∥ is part of G. Count it only once.')}</div>
+      <div>{z('器材和速度箭头示意。力箭头按同一比例画。沿坡的那一支是 G 的分量，计算时只算一次。',
+        'Block and velocity arrows are schematic. Forces share one scale. The arrow along the slope is part of G. Count it only once.')}</div>
     </div>}
   </details>
 }

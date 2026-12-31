@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { Label } from '../../ui/label.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { num, rad, say, solve, type Frame, type Ramp } from '../../../model/lecture/chalk/incline-model.js'
 import { force, geometry, phase, speed } from '../../../model/lecture/chalk/incline-report.js'
@@ -75,7 +76,7 @@ function labels(arrows:Arrow[],w:number,h:number,blocked:Rect[]){
     if(!chosen.w)return null
     used.push(chosen)
     return <text key={a.name} x={chosen.x} y={chosen.y+4} textAnchor="middle"
-      fill={a.color} stroke={paper} strokeWidth="3.5" paintOrder="stroke" fontSize="15" fontWeight="600">{a.name}</text>
+      fill={a.color} stroke={paper} strokeWidth="3.5" paintOrder="stroke" fontSize="15" fontWeight="600"><Label text={a.name.replace(/(?<=^G)[∥⊥]$/,'_($&)')}/></text>
   })
 }
 type Drag=PointerEvent<SVGCircleElement>
