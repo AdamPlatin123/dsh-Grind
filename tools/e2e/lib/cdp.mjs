@@ -6,10 +6,42 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-export function resolveChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  if (process.platform === 'darwin') {
+export function resolveChrome(opts = {}) {
+  const env = opts.env ?? process.env
+  const platform = opts.platform ?? process.platform
+  const home = opts.home ?? homedir()
+  const exists = opts.exists ?? existsSync
+  const readDir = opts.readDir ?? readdirSync
+
+  if (env.CHROME_PATH) return env.CHROME_PATH
+  if (platform === 'darwin') {
     return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  }
+  if (platform === 'win32') {
+    const localAppData = env.LOCALAPPDATA || join(home, 'AppData', 'Local')
+    const programFiles = env.PROGRAMFILES || 'C:\\Program Files'
+    const programFilesX86 = env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)'
+    const winCandidates = [
+      join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFiles, 'Chromium', 'Application', 'chrome.exe'),
+      join(localAppData, 'Chromium', 'Application', 'chrome.exe'),
+    ]
+    for (const bin of winCandidates) {
+      if (exists(bin)) return bin
+    }
+    const pwCache = join(localAppData, 'ms-playwright')
+    if (exists(pwCache)) {
+      const dirs = readDir(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
+      for (const dir of dirs) {
+        for (const rel of ['chrome-win64/chrome.exe', 'chrome-win/chrome.exe']) {
+          const bin = join(pwCache, dir, rel)
+          if (exists(bin)) return bin
+        }
+      }
+    }
+    throw new Error('找不到可用的 Chrome/Chromium，请安装或通过 CHROME_PATH 指定路径')
   }
   const candidates = [
     '/usr/bin/google-chrome',
@@ -21,15 +53,15 @@ export function resolveChrome() {
     '/snap/bin/chromium',
   ]
   for (const bin of candidates) {
-    if (existsSync(bin)) return bin
+    if (exists(bin)) return bin
   }
-  const pwCache = join(homedir(), '.cache', 'ms-playwright')
-  if (existsSync(pwCache)) {
-    const dirs = readdirSync(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
+  const pwCache = join(home, '.cache', 'ms-playwright')
+  if (exists(pwCache)) {
+    const dirs = readDir(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
     for (const dir of dirs) {
       for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
         const bin = join(pwCache, dir, rel)
-        if (existsSync(bin)) return bin
+        if (exists(bin)) return bin
       }
     }
   }

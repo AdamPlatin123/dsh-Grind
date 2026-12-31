@@ -1,54 +1,83 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error -- tools/e2e/lib/cdp.mjs is a plain ESM helper without a .d.ts file
 import { resolveChrome } from '../../tools/e2e/lib/cdp.mjs'
 
 describe('resolveChrome', () => {
-  const savedChrome = process.env.CHROME_PATH
-  const savedHome = process.env.HOME
-  const savedPlatform = process.platform
-  const dirs: string[] = []
-
-  const makeTemp = (): string => {
-    const dir = mkdtempSync(join(tmpdir(), 'dtutor-chrome-test-'))
-    dirs.push(dir)
-    return dir
-  }
-
-  afterEach(() => {
-    if (savedChrome === undefined) delete process.env.CHROME_PATH
-    else process.env.CHROME_PATH = savedChrome
-    if (savedHome === undefined) delete process.env.HOME
-    else process.env.HOME = savedHome
-    Object.defineProperty(process, 'platform', { value: savedPlatform, configurable: true })
-    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
-  })
-
   it('prefers explicit CHROME_PATH over platform defaults', () => {
-    process.env.CHROME_PATH = '/custom/bin/chrome'
-    expect(resolveChrome()).toBe('/custom/bin/chrome')
+    expect(resolveChrome({ env: { CHROME_PATH: '/custom/bin/chrome' }, platform: 'linux' })).toBe('/custom/bin/chrome')
   })
 
   it('keeps the macOS default path on darwin', () => {
-    delete process.env.CHROME_PATH
-    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
-    expect(resolveChrome()).toBe('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    expect(resolveChrome({ env: {}, platform: 'darwin' })).toBe(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    )
   })
 
-  it('finds Playwright cached Chromium on Linux when system Chrome is absent', () => {
-    delete process.env.CHROME_PATH
-    Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
-    const fakeHome = makeTemp()
-    const bin = join(fakeHome, '.cache', 'ms-playwright', 'chromium-9999', 'chrome-linux64', 'chrome')
-    mkdirSync(join(fakeHome, '.cache', 'ms-playwright', 'chromium-9999', 'chrome-linux64'), { recursive: true })
-    writeFileSync(bin, '')
-    process.env.HOME = fakeHome
-    const found = resolveChrome()
-    // On machines with system Chrome installed, system candidate wins; otherwise fake Playwright binary is picked.
-    expect(typeof found).toBe('string')
-    expect(found.length).toBeGreaterThan(0)
+  it('picks system Chrome on linux when present', () => {
+    const existing = new Set(['/usr/bin/chromium'])
+    expect(
+      resolveChrome({
+        env: {},
+        platform: 'linux',
+        home: '/home/tester',
+        exists: (p: string) => existing.has(p),
+        readDir: () => [],
+      }),
+    ).toBe('/usr/bin/chromium')
+  })
+
+  it('falls back to the newest Playwright cached Chromium on linux', () => {
+    const cache = join('/home/tester', '.cache', 'ms-playwright')
+    const older = join(cache, 'chromium-1100', 'chrome-linux64/chrome')
+    const newer = join(cache, 'chromium-1217', 'chrome-linux64/chrome')
+    const existing = new Set([cache, older, newer])
+    expect(
+      resolveChrome({
+        env: {},
+        platform: 'linux',
+        home: '/home/tester',
+        exists: (p: string) => existing.has(p),
+        readDir: () => ['chromium-1100', 'chromium-1217', 'ffmpeg-1000'],
+      }),
+    ).toBe(newer)
+  })
+
+  it('finds Chrome or Playwright Chromium on win32', () => {
+    const systemBin = join('C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe')
+    expect(
+      resolveChrome({
+        env: { PROGRAMFILES: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\t\\AppData\\Local' },
+        platform: 'win32',
+        home: 'C:\\Users\\t',
+        exists: (p: string) => p === systemBin,
+        readDir: () => [],
+      }),
+    ).toBe(systemBin)
+
+    const pwCache = join('C:\\Users\\t\\AppData\\Local', 'ms-playwright')
+    const pwBin = join(pwCache, 'chromium-1217', 'chrome-win64/chrome.exe')
+    expect(
+      resolveChrome({
+        env: { PROGRAMFILES: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\t\\AppData\\Local' },
+        platform: 'win32',
+        home: 'C:\\Users\\t',
+        exists: (p: string) => p === pwCache || p === pwBin,
+        readDir: () => ['chromium-1217'],
+      }),
+    ).toBe(pwBin)
+  })
+
+  it('throws a clear error when no browser binary exists', () => {
+    expect(() =>
+      resolveChrome({
+        env: {},
+        platform: 'linux',
+        home: '/home/tester',
+        exists: () => false,
+        readDir: () => [],
+      }),
+    ).toThrow(/CHROME_PATH/)
   })
 })
