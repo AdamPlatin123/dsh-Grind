@@ -5,6 +5,12 @@
  */
 const FUNCTIONS = 'arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|sec|csc|lim|log|ln|lg|exp|max|min|det|dim|sup|inf|gcd'
 const NAMED = new RegExp(`(?<![a-zA-Z\\\\])(${FUNCTIONS})(?![a-zA-Z])`, 'g')
+/** 论文和统计里写成一个词的函数，后面紧跟着括号的才算：`softmax(QK^T/√d_k)V`、`FFN(x)=max(0, xW_1+b_1)W_2+b_2`。 */
+const CALLED = /(?<![a-zA-Z\\_])(?:softmax|Softmax|sigmoid|Sigmoid|softplus|ReLU|relu|GELU|arg\s?max|arg\s?min|Attention|MultiHead|Concat|LayerNorm|BatchNorm|FFN|MLP|PE|Var|Cov|Corr|KL|MSE|rank|diag|sgn|sign|erf)(?=\s*\()/g
+/** 有上面那些函数的式子里，这几个也是量的名字：`head_i`、`QW_i^Q`、`pos`。别处的可能是代码。 */
+const HEAD = /(?<![a-zA-Z\\_])head(?=_[\da-zA-Z](?![a-zA-Z]))/g
+const TWO = /(?<![a-zA-Z\\_])[A-Z]W(?=_[a-z\d](?![a-zA-Z\d]))/g
+const POS = /(?<![a-zA-Z\\_])pos(?![a-zA-Z_(])/g
 const ENGLISH = 'if|is|in|to|or|of|an|as|at|be|by|do|go|he|it|me|my|no|on|so|up|us|we|vs|ok'
 /** 夹在里面的英文单词，把一条切开。后面接着 _ ^ ( 的可能是代码里的名字，不切。 */
 const WORDS = new RegExp(`((?<![\\w^\\\\.-]|[_^][({])(?:(?!(?:${FUNCTIONS})(?![a-zA-Z]))[a-zA-Z]{3,}|${ENGLISH})(?![\\w^(]|\\.[a-zA-Z]))`, 'gi')
@@ -61,13 +67,16 @@ function scripted(text: string): string | undefined {
 
 /** 一段里没有英文单词的字，是式子就写成 LaTeX。 */
 function asFormula(body: string): string | undefined {
-  if (!SCRIPT.test(body) || NAMES.test(body) || CODE.test(body.replace(NAMED, ' ')) || !pairs(body)) return undefined
+  const calls = new RegExp(CALLED).test(body)
+  const said = calls ? body.replace(CALLED, ' ').replace(HEAD, 'h').replace(TWO, 'W') : body
+  if (!SCRIPT.test(body) || NAMES.test(said) || CODE.test(said.replace(NAMED, ' ')) || !pairs(body)) return undefined
   // 两个字母连着的是两个量相乘，三个字母的只认后面带指数的 abc^2
-  const bare = body.replace(NAMED, ' ').replace(/[_^](?:[({][^(){}]*[)}]|[a-zA-Z\d]+)/g, (all, at: number, whole: string) => (all.startsWith('^') && /[a-zA-Z]{3}$/.test(whole.slice(0, at)) ? '²' : ' '))
+  const bare = said.replace(NAMED, ' ').replace(/[_^](?:[({][^(){}]*[)}]|[a-zA-Z\d]+)/g, (all, at: number, whole: string) => (all.startsWith('^') && /[a-zA-Z]{3}$/.test(whole.slice(0, at)) ? '²' : ' '))
   if (/[a-zA-Z]{4,}|[a-zA-Z]{3}(?!²)/.test(bare)) return undefined
   const spaced = body.replace(new RegExp(`(?<=[\\d${LETTER})\\]}]) +(?=[\\d${LETTER}(\\[])`, 'g'), '\u2009')
   const tex = scripted(spaced)
-  return tex?.replace(NAMED, '\\$1 ').replace(/√\s*(?:\(([^()]*)\)|([\da-zA-Zα-ω]))/g, (_, many: string | undefined, one: string | undefined) => `\\sqrt{${many ?? one}}`)
+  const upright = calls ? tex?.replace(CALLED, (name) => `\\operatorname{${name}}`).replace(/(?<![a-zA-Z\\])head(?=_\{)/g, '\\mathrm{head}').replace(/ς/g, '\\mathrm{pos}') : tex
+  return upright?.replace(NAMED, '\\$1 ').replace(/√\s*(?:\(([^()]*)\)|([\da-zA-Zα-ω](?:_\{(?:[^{}]|\{[^{}]*\})*\})?))/g, (_, many: string | undefined, one: string | undefined) => `\\sqrt{${many ?? one}}`)
     .replace(/[−·⋅×÷]/g, (ch) => SIGNS[ch]!).replace(/\u2009/g, '\\,').replace(/ {2,}/g, ' ').trim()
 }
 
@@ -82,11 +91,12 @@ function trimmed(piece: string): readonly [string, string, string] {
 /** 给进来的字里没有 `$`、没有汉字。认不出来返回 undefined。 */
 export function formulaRun(run: string): string | undefined {
   let found = false
-  const out = run.split(WORDS).map((piece, i) => {
+  // `pos` 是三个字母的词，先换成一个用不着的字母，免得从那里切开
+  const out = (new RegExp(CALLED).test(run) ? run.replace(POS, 'ς') : run).split(WORDS).map((piece, i) => {
     if (i % 2 === 1) return piece
     const [head, body, tail] = trimmed(piece)
     const tex = asFormula(body)
-    if (tex === undefined) return piece
+    if (tex === undefined) return piece.replace(/ς/g, 'pos')
     found = true
     return `${head}$${tex}$${tail}`
   }).join('')
