@@ -2,6 +2,7 @@
  * 图上的标签。图里只能写普通的字，把公式换成 λ₁、x²、√(x+1) 这样的写法，不露出 $ 和反斜杠。
  * 没有现成小字符的上下标写成 `V_(CC)`、`e^(−x)`，画的时候由 `piecesOf` 拆开，真的放低、抬高。
  */
+import { WORD_BARE } from './heal.js'
 import { dollared } from './loose.js'
 
 const SIGNS: Readonly<Record<string, string>> = {
@@ -27,7 +28,7 @@ const held = (text: string): string => (/.[+\-−±/ ]/.test(text.trim()) ? `(${
 export function plainMath(text: string): string {
   let out = dollared(text)
   if (!/[$\\]/.test(out)) return out
-  out = out.replace(/\$/g, '').replace(/\\(?:left|right|[bB]igg?[lr]?)\s*(\.)?(?![a-zA-Z])|\\(?:displaystyle|limits|nolimits)(?![a-zA-Z])/g, '').replace(/\\[dtc]frac/g, '\\frac')
+  out = out.replace(/\$/g, '').replace(WORD_BARE, '_{$1}').replace(/\\(?:left|right|[bB]igg?[lr]?)\s*(\.)?(?![a-zA-Z])|\\(?:displaystyle|limits|nolimits)(?![a-zA-Z])/g, '').replace(/\\[dtc]frac/g, '\\frac')
     .replace(/\\not\s*(=|\\in(?![a-zA-Z]))/g, (_, sign: string) => (sign === '=' ? '≠' : '∉'))
     .replace(/\\frac\s*(\d)\s*(\d)/g, '\\frac{$1}{$2}').replace(/\\([a-zA-Z]+)/g, (all, name: string) => SIGNS[name] ?? all)
   // 从最里面的花括号往外拆

@@ -8,9 +8,9 @@ const DOWN = '_(?:\\{[^{}$]*\\}|[+\\-−](?![\\w+\\-−.])|(?:\\d{1,3}|[a-zA-Z][
 const UP = '\\^(?:\\{[^{}$]*\\}|[-−]?\\d+|[a-zA-Z*](?![a-zA-Z\\d]))'
 const SCRIPT = `(?:${DOWN}(?:${UP})?|${UP}(?:${DOWN})?)`
 const COMMAND = '\\\\(?:frac\\{[^{}$]*\\}\\{[^{}$]*\\}|sqrt\\{[^{}$]*\\}|(?:alpha|beta|gamma|[dD]elta|varepsilon|epsilon|eta|theta|lambda|mu|pi|rho|[sS]igma|tau|varphi|phi|psi|[oO]mega|times|cdot|approx|leq?|geq?|neq?|infty|to|pm)(?![a-zA-Z]))'
-/** 代码、`$…$` 原样留着，只看它们外面的字。 */
-const KEPT = /(```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[^$]*\$\$|\$(?!\s)(?:[^$\n]*[^$\s])\$(?!\d))/
-const LOOSE = new RegExp(`(?<![\\w\\\\.@#]|(?:^|[\\s/~.])[a-zA-Z-]{2,}/|[~.]/)(?:(?:${COMMAND}|[dΔ]?${SYMBOL}|\\d+)${SCRIPT}|${COMMAND})(?![\\w[(]|\\.[a-zA-Z])`, 'g')
+/** 代码、`$…$`、书名号里的文件名（《L3_memory》）原样留着，只看它们外面的字。《估计 R_0》里的还是公式。 */
+const KEPT = /(```[\s\S]*?(?:```|$)|`[^`\n]*`|《[^《》$\\^\n]*(?:_[^\W_]{2}|[^\W_]{2}_|\d_)[^《》$\\^\n]*》|\$\$[^$]*\$\$|\$(?!\s)(?:[^$\n]*[^$\s])\$(?!\d))/
+const LOOSE = new RegExp(`(?<![\\w\\\\.@#]|(?:^|[\\s/~.])[a-zA-Z-]{2,}/|[~.]/)(?:(?:${COMMAND}|[dΔ]?${SYMBOL}|(?!0\\d+_|\\d+_[a-zA-Z]{2})\\d+)${SCRIPT}|${COMMAND})(?![\\w[(]|\\.[a-zA-Z])`, 'g')
 /** 下标是几个字母的名字（`R_tail`）排成正体，整个都在下面。 */
 export const lowered = (tex: string): string => tex.replace(/_([a-zA-Z\d]{2,})/g, (_, name: string) => `_{${/^\d+$/.test(name) ? name : `\\mathrm{${name}}`}}`)
 /** `\(…\)`、`\[…\]` 也是公式，换成 $。单独占一行的 `\[…\]` 是一整行的公式。 */

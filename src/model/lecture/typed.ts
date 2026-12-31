@@ -13,7 +13,7 @@ const GREEK: Readonly<Record<string, string>> = {
   α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ϵ: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ϑ: 'theta', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', ϕ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega', ι: 'iota', υ: 'upsilon', ϖ: 'pi', ϱ: 'rho', ς: 'sigma', ϰ: 'kappa',
   Γ: 'Gamma', Δ: 'Delta', Θ: 'Theta', Λ: 'Lambda', Ξ: 'Xi', Π: 'Pi', Σ: 'Sigma', Φ: 'Phi', Ψ: 'Psi', Ω: 'Omega',
 }
-const SUBSCRIPT = /(?<=(?:^|[^a-zA-Z\d_])[dΔ]?[a-zA-Zα-ωΑ-Ω])_[a-zA-Z\d]{1,6}(?![a-zA-Z\d_])/g
+const SUBSCRIPT = /(?<=(?:^|[^a-zA-Z\d_])[dΔ]?[a-zA-Zα-ωΑ-Ω])_(?:[a-zA-Z\d]{1,6}|[a-zA-Z]+)(?![a-zA-Z\d_])/g
 /** 单独一个就看得出是式子的记号，和 `signs.ts` 的是同一张表。箭头、`|` 在话里也常见，不算。 */
 const DIRECT = Object.keys(TYPED).join('')
 /** `e^(jωt)`、`∫_(0)^(∞)`：括号只是把上下标括在一起。`x^(i)` 是第 i 个，括号留着。 */
