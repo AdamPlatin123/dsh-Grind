@@ -1,7 +1,7 @@
 /** 小测：一次一题，答完马上看对错和原因；最后只报答对几题，答错的可以让导师再讲。 */
 import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { isRight, textOf } from '../../model/course/picks.js'
 import { pointParts } from '../../model/course/types.js'
@@ -57,7 +57,7 @@ function Hear({ lesson, quiz, item, onChat }: { readonly lesson: LessonView; rea
 }
 
 /** 答对几题画成一排格子，不算分数、不评级。 */
-function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; readonly lesson: LessonView; readonly quiz: QuizView; readonly onChat: (() => void) | undefined }): ReactNode {
+function Result({ view, lesson, quiz, onChat, onRetake }: { readonly view: CourseView; readonly lesson: LessonView; readonly quiz: QuizView; readonly onChat: (() => void) | undefined; readonly onRetake: () => void }): ReactNode {
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const next = view.lessons.find(({ id }) => id === view.next)
@@ -83,7 +83,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
             : next && next.id !== lesson.id
             ? <button type="button" className={onward} data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
             : <button type="button" className={onward} onClick={showRoute}>{copy.toRoute}</button>}
-          <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={() => { void requestQuiz(lesson.id) }}>{copy.retake}</button>
+          <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={onRetake}>{copy.retake}</button>
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
@@ -119,6 +119,10 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const { quiz, kind, taught, depth } = lesson
   const running = reply?.tutorRunning === true
   const [asked, setAsked] = useState<number | null>(null)
+  const ask = async (): Promise<void> => { setAsked(quiz?.no ?? 0); if (!await requestQuiz(lesson.id)) setAsked(null) }
+  // 要了新的一份，导师停下来了却没出：回到上一份的成绩
+  const began = useRef(false)
+  useEffect(() => { if (asked === null) began.current = false; else if (running) began.current = true; else if (began.current) setAsked(null) }, [asked, running])
   /** 停在哪一份的哪一题。刚答完的那题要停下来看原因，点了才往下走；新的一份从头来。 */
   const [seen, setSeen] = useState<{ readonly no: number; readonly at: number } | null>(null)
   const topic = lesson.title
@@ -128,7 +132,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   if (!quiz || (quiz.done && renewing)) {
     if (kind === 'test' || taught || renewing || (running && lesson.started && !lesson.at)) {
       if (kind === 'lesson' && !running && !renewing) {
-        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(quiz?.no ?? 0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button></Hero>
+        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { void ask() }}>{copy.quizNow}</button></Hero>
       }
       return <Waiting topic={topic} say={copy.quizWriting} {...(kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint)} onChat={onChat} />
     }
@@ -136,7 +140,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
       <Hero topic={topic} title={copy.quizEarly} say={copy.quizEarlyHint} data-dt2-course="quiz-early">
         <div className="dt2-row">
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" onClick={() => showTab('board')}>{copy.backToBoard}</button>
-          <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { setAsked(0); void requestQuiz(lesson.id) }}>{copy.quizNow}</button>
+          <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { void ask() }}>{copy.quizNow}</button>
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </Hero>
@@ -145,7 +149,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const total = quiz.items.length
   const at = seen?.no === quiz.no ? seen.at : quiz.answered
   const stay = (next: number): void => setSeen({ no: quiz.no, at: next })
-  if (at >= total) return <Result view={view} lesson={lesson} quiz={quiz} onChat={onChat} />
+  if (at >= total) return <Result view={view} lesson={lesson} quiz={quiz} onChat={onChat} onRetake={() => { void ask() }} />
   const item = quiz.items[at]!
   return (
     <div className="dt2-cq" data-dt2-course="quiz">

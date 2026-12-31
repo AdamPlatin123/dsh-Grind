@@ -37,10 +37,10 @@ function press(label:string,go:(()=>void)|undefined){
 const subscript=(name:string)=>name.length>1?`${name[0]}_(${name.slice(1)})`:name
 const DRAWN:ReadonlySet<string>=new Set(DRAWN_KINDS)
 function Caption({note,paint,id,low=false}:{note:Note;paint:string;id:string;low?:boolean}){
-  const {x,y,size,sub,lines,fit}=note,tall=size+(lines.length-1)*sub
+  const {x,y,size,sub,gap,lines,fit}=note,tall=size+gap+(lines.length-1)*sub
   return <g data-dc-label={id} aria-hidden="true" fill={paint} textAnchor="middle" stroke="none">
     {lines.map((txt,i)=><text key={i} fontSize={i?sub:size} fontWeight={i?520:650}
-      x={x} y={y-tall/2+(i?size+(i-1)*sub+sub*.84:size*.84)} {...(fit&&i===lines.length-1?{textLength:fit,lengthAdjust:'spacingAndGlyphs'}:{})}>{low?<Label text={i===0&&txt===txt.trim()&&/^[A-Za-z]{1,5}\d{0,2}$|^r[πβ]$/.test(txt)?subscript(txt):namesOnFigure(txt,true)}/>:txt}</text>)}
+      x={x} y={y-tall/2+(i?size+gap+(i-1)*sub+sub*.84:size*.84)} {...(fit&&i===lines.length-1?{textLength:fit,lengthAdjust:'spacingAndGlyphs'}:{})}>{low?<Label text={i===0&&txt===txt.trim()&&/^[A-Za-z]{1,5}\d{0,2}$|^r[πβ]$/.test(txt)?subscript(txt):namesOnFigure(txt,true)}/>:txt}</text>)}
   </g>
 }
 

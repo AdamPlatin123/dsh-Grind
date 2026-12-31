@@ -459,6 +459,10 @@ describe('小测', () => {
     if (mode === '部分' || mode === '全对') {
       expect(result.querySelector('[data-dt2-first-step]')).toBeNull()
       expect(result.textContent).toContain(mode === '部分' ? '哪一步' : '全对')
+      // 点了要新题，马上看得到在出
+      await press($(result, '[data-dt2-action="retake"]'))
+      expect(it.querySelector('[data-dt2-quiz-result]')).toBeNull()
+      expect(it.textContent).toContain('导师正在出题')
       return
     }
     expect($(result, '[data-dt2-first-step]').textContent).toContain(test.points[0])
