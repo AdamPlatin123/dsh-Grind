@@ -4,7 +4,8 @@ interface Reply {
     data: Buffer;
     location?: string | undefined;
     size?: number | undefined;
-    type?: string | undefined;
+    type?: string | undefined; /** 压缩过的，是哪种。 */
+    encoding?: string | undefined;
 }
 export type Load = (url: URL, address: string, pdf: boolean, signal: AbortSignal, most?: number) => Promise<Reply>;
 interface Options {
