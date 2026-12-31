@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { adrift, findOnPage, overFigure } from '../../../model/book/find.js'
+import { adrift, findOnPage, onFigure } from '../../../model/book/find.js'
 import type { Spot } from '../../../model/book/find.js'
 import { Face } from '../../book/clip.js'
 import { booksAway, booksSpread, useSheet } from '../../book/sheets.js'
@@ -93,9 +93,9 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
     const at = middleOf(found[i])
     if (at === undefined) return now
     // 看得舒服就不动；讲的是图的标题，就把它放低一点，露出上面的图
-    const [y, figure] = [at * high, overFigure(action.snippet ?? '')]
+    const [y, figure] = [at * high, page !== undefined && onFigure(page, action.snippet ?? '')]
     return y - now > shown * (figure ? 0.5 : 0.1) && y - now < shown * (figure ? 0.95 : 0.82) ? now : clamp(y - shown * (figure ? 0.88 : 0.4))
-  }, clamp((start ?? 0) * high - shown * 0.4))
+  }, clamp((start ?? 0) * high - shown * (page && focus && onFigure(page, focus) ? 0.88 : 0.4)))
   const [back, setBack] = useState<number>()
   useEffect(() => { setBack(undefined) }, [item.marks.length])
   useEffect(() => { const at = page && look ? middleOf(spotsOn(page, look.spots)) : undefined; if (at !== undefined) setBack(at) }, [look?.n])

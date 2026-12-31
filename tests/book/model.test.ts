@@ -1,7 +1,7 @@
 /** 一本书读出来以后的那些规则：一行行字怎么拼、目录怎么认、印的页码差几张、一句话在哪、勾了算哪几页。 */
 import { describe, expect, it } from 'vitest'
 
-import { captionOf, charsOf, findChars, findOnPage, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
+import { captionOf, charsOf, findChars, findOnPage, onFigure, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
 import { linesOf } from '../../src/model/book/lines.js'
 import type { Piece } from '../../src/model/book/lines.js'
 import { blankOf, chaptersOf, isDeck, shiftOf } from '../../src/model/book/outline.js'
@@ -178,6 +178,8 @@ describe('一句话写在哪', () => {
     expect(captionOf(page, { x: 0.2, y: 0.6, w: 0.6, h: 0.2 })).toBeUndefined()
     expect(captionOf(page, { x: 0.8, y: 0.28, w: 0.15, h: 0.12 })).toBeUndefined()
     expect([overFigure('图 2-1 一杯咖啡的温度'), overFigure('Figure 3. Cooling'), overFigure('图里画的是'), overFigure('表 3-1 三种盐水')]).toEqual([true, true, false, false])
+    // 只抄了标题的后半截，也认得出说的是上面那张图
+    expect([onFigure(page, '一杯咖啡的温度'), onFigure(page, page.lines[0]!.runs[0]![2])]).toEqual([true, false])
   })
 })
 
