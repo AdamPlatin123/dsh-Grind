@@ -60,8 +60,7 @@ export type { Waits }
 export function wake(ctx: Context, sessionId: string, text: string, { midTurn = true, waits, said, desk, efforts }: { readonly midTurn?: boolean; readonly waits?: Waits | undefined; readonly said?: Said | undefined; readonly desk?: Desk; readonly efforts?: AskEfforts | undefined } = {}): WakeResult {
   const agent = ctx.get('agents')?.get(sessionId as never)
   if (!agent) return { prompted: false, reason: 'no-live-agent' }
-  // 上一问已经答完了、等级还没换回来的（比如中途关过 DSH），先换回来
-  efforts?.settle(sessionId, waits === undefined || waits === 'waits')
+  efforts?.ready(sessionId, waits === undefined || waits === 'waits')
   const message = createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'whiteboard-lecture', ...(said === undefined ? {} : { said }) } })
   const yields = waits !== undefined && desk?.wait(sessionId, waits) === true
   if (midTurn && yields && agent.status === 'running') {

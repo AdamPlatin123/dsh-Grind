@@ -15,6 +15,7 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { formatContextSummary } from '../../model/derive.js'
 import type { PromptResult } from '../http.js'
 import type { Said } from '../lecture/prompt.js'
+import type { OwnModels } from '../own-model.js'
 import type { DtutorStore } from '../store.js'
 import { TUTOR_PROTOCOL } from './protocol.js'
 
@@ -73,7 +74,7 @@ export function isTutorRunning(ctx: Context, sessionId: string): boolean {
 }
 
 /** 用插件自有 source 唤醒目标会话的 agent（不会唤醒其他无关会话）。`said` 见 `lecture/prompt.ts`：学习者自己说的，对话里要露出来。 */
-export function promptSession(ctx: Context, sessionId: string | undefined, text: string, said?: Said): PromptResult {
+export function promptSession(ctx: Context, sessionId: string | undefined, text: string, said?: Said, models?: Pick<OwnModels, 'follow'>): PromptResult {
   if (sessionId === undefined || sessionId.length === 0) {
     return { prompted: false, reason: 'no sessionId supplied' }
   }
@@ -85,6 +86,7 @@ export function promptSession(ctx: Context, sessionId: string | undefined, text:
   if (!agent) {
     return { prompted: false, reason: 'that session has no live agent yet — send a message in chat and retry' }
   }
+  models?.follow(sessionId)
   agent.followup(
     createUserMessage({
       content: [{ type: 'text', text }],
