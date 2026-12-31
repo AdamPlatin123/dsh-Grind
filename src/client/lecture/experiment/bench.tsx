@@ -44,6 +44,8 @@ export interface ExperimentProps {
   autoplay?: boolean
   prompt?: string
   focus?: string | undefined
+  /** 这会儿只摆条件，结果先不画、不写。 */
+  setup?: Comparison['marker'] | undefined
   comparison?: Comparison | undefined
 }
 interface Trial { p: Params; t: number; running: boolean; goal?: number; origin?: Params }
@@ -60,7 +62,7 @@ const clamp = (n: number, max: number): number => Math.min(max, Math.max(0, n))
 const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
   .map((text, i) => i % 2 ? <span className="dt2-lab-number" key={i}>{text}</span> : text)
 
-export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, restoreLabel, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
+export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, setup: sealing, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, restoreLabel, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [saved, preserve] = useState<Params>()
   const hold = useRef<Trial | null>(null)
@@ -70,7 +72,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const [touched, touch] = useState(false)
   const [opening, defer] = useState(false)
   const [selected, choose] = useState(primary)
-  const locked = comparison !== undefined && comparison.marker.phase !== 'done'
+  const locked = sealing !== undefined || comparison !== undefined && comparison.marker.phase !== 'done'
   const trial = following || locked ? null : own
   const p = trial?.p ?? initial
   const t = trial?.t ?? clock
@@ -233,7 +235,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const captionFor = (setup: Params) => (changed?.length ? changed : [main])
     .map(c => withLabel(zh ? c.label : c.en, amountOf(c, setup[c.key]!, zh))).join(zh ? '，' : ', ')
   const lines = study?.traces
-  const graph = !issue && !comparing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
+  const graph = !issue && !comparing && !sealing && !!lines?.length && (exploring ? view === 'lines' : topic === 'trace')
   const focusOn = exploring ? undefined : topic === 'trace' ? lines?.[0]?.key : topic
   const only = study?.oneReading && !study.inline?.includes(focusOn ?? spec.focuses?.[0] ?? '') && !exploring && !comparing && !graph
     ? metrics[Math.max(0, spec.focuses?.indexOf(focusOn ?? '') ?? -1)] : undefined
@@ -272,7 +274,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     return <svg viewBox={tight ? `0 0 400 ${pairHeight ?? 400}` : '0 0 640 320'} role="group" data-setup={pair ? reference ? 'A' : 'B' : undefined} data-trial={exploring ? JSON.stringify({ values: spec.controls.map(c => setup[c.key]), time: stamp }) : undefined} aria-label={label}
       fill="var(--lab-ink)" strokeLinecap="round" strokeLinejoin="round" fontSize={18}
       {...spot(reference ? 'lab-saved' : 'lab-view', label, 'weak')}>
-      <Position.Provider value={comparing?.marker ?? null}>
+      <Position.Provider value={comparing?.marker ?? sealing ?? null}>
         <Hand.Provider value={frozen || locked || reference ? null : hands}>
           <Scene name={name} trying={exploring && !reference} p={setup} t={stamp} zh={zh} uid={reference ? uid + 'ref' : uid} compact={tight} pairHeight={pairHeight} still={!running && !moving}
             rulers={chartRulers}
@@ -308,7 +310,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
       {picture(p, false)}
     </div>
     <div className="dt2-lab-below">
-    {only && only.value !== '—' && <div className="dt2-lab-current" {...spot('lab-current', `${zh ? only.label : only.en} ${measured(only)}`)}>
+    {only && !sealing && only.value !== '—' && <div className="dt2-lab-current" {...spot('lab-current', `${zh ? only.label : only.en} ${measured(only)}`)}>
       {zh ? only.label : only.en}　<b>{measured(only)}</b>
     </div>}
     {notice && !issue && !comparing && <div className="dt2-lab-disclaimer">{notice}</div>}

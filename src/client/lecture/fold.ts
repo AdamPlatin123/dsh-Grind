@@ -39,7 +39,8 @@ type Made =
   | { readonly kind: 'schematic'; readonly beat: number; readonly action: Schematic; readonly moves: At<Rewire>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'chalk'; readonly beat: number; readonly action: Chalk; readonly moves: At<Revise>[] }
-  | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[] }
+  /** `again`：后来又拿出来讲过。先只摆条件的那种，到这时才把结果画全。 */
+  | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[]; again?: boolean }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
   /** 主图：一节课从头长到尾的那一张。 */
   | { readonly kind: 'scene'; readonly beat: number; readonly action: SceneAction; readonly grows: At<GrowAction>[] }
@@ -84,7 +85,7 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
     case 'schematic': return { ...from, ...base, moves: [...from.moves] }
     case 'molecule': case 'circuit': case 'ray': return { ...from, ...base, moves: [...from.moves] }
     case 'chalk': return { ...from, ...base, moves: [...from.moves] }
-    case 'physics': return { ...from, ...base, moves: [...from.moves] }
+    case 'physics': return { ...from, ...base, moves: [...from.moves], again: true }
     case 'scene': return { ...from, ...base, grows: [...from.grows] }
     default: return { ...from, ...base }
   }
@@ -221,7 +222,7 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
       case 'scene': item = { kind: 'scene', beat, action, grows: [] }; break
       case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
       // 接过来就看得见了，别的不用做
-      case 'show': break
+      case 'show': if (target?.kind === 'physics') target.again = true; break
       case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break
       case 'grow': if (target?.kind === 'scene') target.grows.push({ action, beat }); break
       case 'mark': if (target && 'marks' in target) target.marks.push({ action, beat }); break

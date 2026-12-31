@@ -14,7 +14,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
-import { amplifierDetail, previewOf, withholdResult } from './withheld.js'
+import { amplifierDetail, previewOf, unsolvedYet, withholdResult } from './withheld.js'
 import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
 
@@ -112,6 +112,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const phase=playback.phase
   const held=!item.action.guess&&withholdResult(playback.beats[beat],base,current.study.prediction)
   const hidden=inline||held
+  const quiet=!hidden&&!item.moves.length&&!trial&&unsolvedYet(playback.beats,item.beat,playback.active,base)
   const preview=held?previewOf(playback.beats[beat],current.resolved):undefined
   const editing=!!trial&&!hidden&&phase!=='playing'
   const [rewriting,open]=useState(false)
@@ -214,7 +215,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const detail=!hidden&&!editing&&!paired&&!item.action.guess?(
     beside&&speaking.step.do?.type==='ask'&&/改|换|如果|改变|instead|replace|change/i.test(speaking.step.do.question)?'wiring':
     beside&&speaking.step.do?.type==='derive'?'reading':amplifierDetail(explained,scene)):undefined
-  const caption=hidden||repeated||detail?undefined:study.caption
+  const caption=hidden||quiet||repeated||detail?undefined:study.caption
   let other=paired?snapshotAt(peer,Math.min(peer.study.end??0,at),zh):undefined
   if(other&&scene.domain==='circuit'&&scene.focus?.length&&scene.focus.every(id=>other!.scene.parts.some(p=>p.id===id))){
     const matched=inspect({...other.scene,focus:scene.focus},zh)
@@ -231,7 +232,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   }
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
-  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden} guess={proposed}
+  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} guess={proposed}
     previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}

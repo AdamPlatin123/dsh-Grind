@@ -2,6 +2,7 @@
  * Keep the givens visible, but hold the calculated result until that question
  * is answered or skipped. Only look inside the drawing's own segment. */
 import {questionSplit,totalMentioned,switchQuestion,loadQuestion} from './current-change.js'
+import { solve } from '../../../model/lecture/chalk/circuit-solve.js'
 import type { Beat } from '../../../model/lecture/order.js'
 import type { Chalk,Reading } from '../../../model/lecture/chalk/types.js'
 
@@ -95,4 +96,30 @@ export function amplifierDetail(beat:Beat|undefined,s:Chalk):'wiring'|'pins'|und
   if(step.do?.type==='table'&&/先|第一步|分.+步|接下来|first|steps/i.test(words))return 'wiring'
   if(/同(?:一)?电位|电位相等|虚短|虚地|V_?-\s*=\s*V_?\+|virtual (?:short|ground)|same potential/i.test(words))return 'pins'
   if(/接地|接到|接回|送回|接法|负反馈|接线|摆上|从哪里接|wired|grounded|connect(?:ion|ed)?|negative feedback/i.test(words))return 'wiring'
+}
+
+const numbersIn=(text:string)=>(text.replace(/−/g,'-').match(/\d+(?:\.\d+)?/g)??[]).map(Number)
+/** A circuit goes up with its given values. Its solved voltages, currents and
+ * flow arrows wait until the lesson works one of them out, so the picture never
+ * answers what the next steps are about to calculate. */
+export function unsolvedYet(beats:readonly Beat[],beat:number,active:number,scene:Chalk):boolean {
+  const own=beats[beat]
+  if(scene.domain!=='circuit'||own?.step.do?.type!=='chalk'||own.step.do.id!==scene.id)return false
+  // The tutor pointed at a part, asked for one quantity or put in a meter.
+  if(scene.focus?.length||scene.guess||scene.track||scene.at!==undefined||scene.parts.some(p=>p.find!==undefined||p.kind==='voltmeter'||p.kind==='ammeter'||p.kind==='port'||p.kind==='opamp'||p.kind==='capacitor'))return false
+  const s=solve(scene)
+  const given=new Set(scene.parts.flatMap(p=>typeof p.value==='number'?[Math.abs(p.value)]:[]))
+  const found=[...s.potential.values(),...[...s.branch.values()].flatMap(({v,i})=>[v,i])].map(Math.abs)
+    .filter(n=>n>1e-9&&![...given].some(g=>Math.abs(g-n)<=.004*n))
+  if(!found.length)return false
+  // Milliamps are written as 2, not 0.002.
+  const values=found.flatMap(n=>n<.1?[n,n*1e3]:[n])
+  const last=beats[active]
+  for(const {segment,step,part} of beats.slice(beat,Math.max(beat,active)+1)){
+    if(part!==own.part&&part===last?.part)return false
+    if(step.do?.type==='show'&&step.do.target===scene.id)return false
+    const words=segment.id===own.segment.id||part===own.part?step.say+' '+(step===own.step?'':JSON.stringify(step.do??'')):''
+    if(numbersIn(words).some(k=>values.some(n=>Math.abs(k-n)<=.006*n)))return false
+  }
+  return true
 }

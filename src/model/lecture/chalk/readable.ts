@@ -16,7 +16,7 @@ export function readable(value: number, exact = 6): number {
 /** 元件代号照课本写：r1 当 R1，数字和说明排成下标。返回 [字母, 下标]。 */
 export function symbol(id: string): readonly [string, string] {
   const name = id.replace(/^[a-z]{1,2}(?=\d)/, (head) => head.toUpperCase())
-  const found = /^([RCLVIUEQDS])(\d{1,2}|[a-z]{1,3}|CC|DD|SS|EE|BE|CE|[LSE])$/.exec(name)
+  const found = /^([RCLVIUEQDS])(\d{1,2}|[a-z]{1,3}|[a-z]{1,2}\d|CC|DD|SS|EE|BE|CE|[LSE])$/.exec(name)
   return found ? [found[1]!, found[2]!] : [name, '']
 }
 

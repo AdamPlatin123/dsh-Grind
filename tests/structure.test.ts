@@ -56,7 +56,7 @@ const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/seen', 'rules', 'book/types
 CLIENT_MODEL_FILES.push('course/work', 'circuit/plan', 'circuit/solve', 'circuit/lesson', 'circuit/steps')
 CLIENT_MODEL_FILES.push('lecture/physics/analog', 'lecture/chalk/quantity')
 CLIENT_MODEL_FILES.push(...readdirSync(join(SRC,'model/lecture/chalk')).filter(f=>f.endsWith('.ts')).map(f=>'lecture/chalk/'+f.slice(0,-3)))
-CLIENT_MODEL_FILES.push('lecture/order', 'lecture/board-through', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips', 'course/picks', 'course/shared', 'lecture/jots-limits', 'course/gauge', 'course/sprint', 'lecture/solid', 'tts-types', 'voice-packs', 'symbol-keys')
+CLIENT_MODEL_FILES.push('lecture/order', 'lecture/board-through', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'sums/calculus', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips', 'course/picks', 'course/shared', 'lecture/jots-limits', 'course/gauge', 'course/sprint', 'lecture/solid', 'tts-types', 'voice-packs', 'symbol-keys')
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []

@@ -10,6 +10,7 @@ import { opticalIssue } from './check-optics-table.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
 import { plotKnots, plotNumber, plotRange } from './layout.js'
+import { wrongNames } from './check-names.js'
 import { stepActions, type Action, type Step } from './types.js'
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>
@@ -245,6 +246,8 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
       issues.push({ step: i + 1, message: `the label says (${a}, ${b}) but the point is at (${plotNumber(action.x, width)}, ${plotNumber(y, span)})` })
     }
   })
+
+  issues.push(...wrongNames(before, steps))
 
   const real = [...sheets.values()].find(({ rows }) => isReal(rows))
   for (const { plot, step } of graphs.values()) {

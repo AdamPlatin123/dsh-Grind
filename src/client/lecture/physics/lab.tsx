@@ -1,10 +1,12 @@
 /** 跟讲课共用一只钟。自己试时暂停讲课；继续听、退回或换一步，不把学生的实验值写回讲稿。 */
+import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Bench } from '../experiment/bench.js'
 import type { ExperimentProps } from '../experiment/bench.js'
 import { PositionTrial } from '../experiment/position.js'
 import type { Comparison } from '../experiment/position.js'
 import type { Turn } from '../views/guess.js'
+import { asked, sealed } from './asked.js'
 import { focusOf, givens, markPrompt } from './focus.js'
 import { positionText, scaleOf } from '../../../model/lecture/physics/prediction.js'
 import { handleHint, observation } from './observe.js'
@@ -43,6 +45,7 @@ export function PhysicsCard({ item, player, playing, frozen, turn, follow }: { f
   const now = last ? tuned(before, last.action) : action
   const beat = last?.beat ?? item.beat
   const progress = useProgress(player, beat)
+  const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
   const paused = frozen || !!player.parkedAt(beat)
   const spec = boardSpec(now)
   if (!spec || checkModel(now).length) return <p className="dt2-wb-muted">{zh ? '题设超出可演示的范围。' : 'Settings outside the supported range.'} {checkModel(now).join(' ')}</p>
@@ -55,9 +58,11 @@ export function PhysicsCard({ item, player, playing, frozen, turn, follow }: { f
   const arrived = reduced || progress === 1 || player.durationOf(beat) === 0
   // 先猜时强制使用初态。即使系统选择了减弱动态，也不能先显示最后一帧。
   const clock = turn.waiting ? 0 : arrived ? end : start + (end - start) * progress
+  // 导师说先只摆条件的（at: 0），等到再提起它；要学生自己算的，等到他答完
+  const setup = !now.guess && (!!spec.illustrative && action.at === 0 && !moves.length && !item.again || asked(view.beats, beat, view.active, end === 0 && spec.duration(init) > 0))
   const focus = focusOf(now, player.getView().beats[beat]?.step.say ?? '')
   const render = (comparison?: Comparison): ReactNode => <Experiment key={`${now.id}-${moves.length}`} name={now.model}
-    spec={spec} previous={last?.action.params?.length ? settings(spec, before) : undefined} initial={init} zh={zh} clock={clock} focus={focus} comparison={comparison} following={playing && !paused}
+    spec={spec} previous={last?.action.params?.length ? settings(spec, before) : undefined} initial={init} zh={zh} clock={clock} focus={focus} setup={setup ? sealed(now.model, init, zh) : undefined} comparison={comparison} following={playing && !paused}
     inView={follow && player.getView().active === beat && !!focus} frozen={paused} moving={playing && !paused && !arrived && start !== end} onPause={() => player.pause()} />
   const axis = now.guess && scaleOf(now.model, init)
   if (!axis || (!turn.waiting && !turn.guess)) return render()

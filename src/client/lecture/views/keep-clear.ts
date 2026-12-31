@@ -22,6 +22,16 @@ export function useKeepClear({ scroller, target, on, lap }: { readonly scroller:
       tall = next
     })
     observer.observe(el)
-    return () => observer.disconnect()
+    // 答案越写越长，答题框跟着变高：别让正在写的那一行钻到底下那块后面
+    const written = (event: Event): void => {
+      const card = event.target instanceof Element ? event.target.closest('[data-dt2-wb-ask]') : null
+      if (!card) return
+      requestAnimationFrame(() => {
+        const over = card.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + 40
+        if (over > 1) el.scrollTop += over
+      })
+    }
+    el.addEventListener('input', written)
+    return () => { observer.disconnect(); el.removeEventListener('input', written) }
   }, [scroller])
 }

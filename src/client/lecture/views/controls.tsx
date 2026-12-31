@@ -225,6 +225,8 @@ export function Controls(props: ControlsProps): ReactNode {
   const reaction = asking && question === 'sent' ? 'think' : !asking && beat?.segment.kind === 'answer' && !beat.segment.correction && beat.index === 0 && phase === 'playing' ? 'aha' : undefined
 
   const didIt = view.reading ? copy.didRead : copy.didIt
+  /** 请他自己做的，做出来要有地方写：打字、手写、放照片都行，导师看了回他。 */
+  const showWork = view.yours && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="show-work" onClick={() => player.interrupt()}><Icon name="write" size={18} />{copy.showWork}</button>
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
     if (phase === 'answered') return <>
@@ -237,6 +239,7 @@ export function Controls(props: ControlsProps): ReactNode {
         ? (
             <>
               <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-onward={view.onward ? '' : undefined} style={{ '--breath': `${BREATH_MS}ms` } as CSSProperties} data-dt2-wb-act="next-part" onClick={onPlay}>{view.yours ? didIt : view.reading ? copy.readNext : copy.nextPart}<Icon name="forward" /></button>
+              {showWork}
               {view.onward && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="hold" onClick={() => player.pause()}>{copy.holdHere}</button>}
             </>
           )
@@ -245,6 +248,7 @@ export function Controls(props: ControlsProps): ReactNode {
     if (view.yours) return <>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
       <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" title={copy.keys.play} onClick={onPlay}>{didIt}<Icon name="forward" /></button>
+      {showWork}
     </>
     const playing = phase === 'playing'
     return (
@@ -260,7 +264,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
+    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */
   const told = view.reading && !asking && phase !== 'guessing' && caption === view.caption
 

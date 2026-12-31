@@ -37,8 +37,13 @@ const spotOf = (plot: PlotLayout, at: Pt): Pt => ({ x: plot.toX(at.x), y: inside
 export const dotRooms = (plot: PlotLayout, points: readonly PointAction[]): Area[] => points.map((point) => { const own = dotArea(spotOf(plot, placeOf(plot, point))); return { ...own, right: own.right + 60, top: own.top - 14 } })
 /** 自己拖开以后，导师给那个位置起的名字就不对了，只写坐标。 */
 const readAt = (plot: PlotLayout, at: Pt) => [short(at.x, plot.xSpan), short(at.y, plot.yMax - plot.yMin)]
-const captionOf = (plot: PlotLayout, { last }: Track, at: Pt, held: boolean): string =>
-  `${last.action.label && !held ? `${plainMath(last.action.label)}  ` : ''}(${readAt(plot, at).join(', ')})`
+const captionOf = (plot: PlotLayout, { last }: Track, at: Pt, held: boolean): string => {
+  const label = last.action.label && !held ? plainMath(last.action.label) : ''
+  const numbers: string[] = label.replace(/−/g, '-').match(/-?\d+(?:\.\d+)?/g) ?? []
+  // 「Q=12，P=9」已经把两个数都说了，后面不再跟一遍 (12, 9)
+  const said = readAt(plot, at).every((one) => numbers.includes(one.replace(/−/g, '-')))
+  return said ? label : `${label && `${label}  `}(${readAt(plot, at).join(', ')})`
+}
 
 const SPOTS: readonly Spot[] = [
   { dx: 12, dy: -10, anchor: 'start' }, { dx: -12, dy: -10, anchor: 'end' }, { dx: 0, dy: -18, anchor: 'middle' },
