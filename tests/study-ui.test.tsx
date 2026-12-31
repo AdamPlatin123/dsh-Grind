@@ -229,6 +229,40 @@ describe('home page', () => {
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
+  it('lets the only course be renamed, put away and brought back from the resume card', async () => {
+    server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
+    const home = await render(<Home />)
+    // 单门课时不重复摆出旧书架，但「接着上次」卡片右边仍要有整理入口
+    expect(home.querySelector('.dt2-shelf')).toBeNull()
+    const menu = async (what: string): Promise<void> => {
+      const card = $(home, '.dt2-resume')
+      await press($(card, '[aria-haspopup="menu"]'))
+      await press($(card, `[data-dt2-do="${what}"]`))
+    }
+    await menu('edit')
+    const input = $(home, '.dt2-resume input') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '离散数学')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect($(home, '.dt2-resume-name').textContent).toContain('离散数学')
+    await menu('box')
+    expect(home.querySelector('.dt2-resume')).toBeNull()
+    // 外面没有别的课，直接看到收起来的那门，方便放回来
+    expect($(home, '[data-dt2-kind="away"]').getAttribute('aria-pressed')).toBe('true')
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('离散数学')
+    await press($(home, '[data-dt2-kind="all"]'))
+    expect(home.querySelector('[data-dt2-topic="a"]')).toBeNull()
+    await press($(home, '[data-dt2-kind="away"]'))
+    // 收起来的唯一一门课也要能放回来
+    const row = $(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!
+    await press($(row, '[aria-haspopup="menu"]'))
+    await press($(row, '[data-dt2-do="box"]'))
+    expect($(home, '.dt2-resume-name').textContent).toContain('离散数学')
+    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ title: '离散数学' }, { away: true }, { away: false }])
+  })
+
   it('asks before deleting, can undo it, and erases for good only from the recently deleted ones', async () => {
     server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
     const home = await render(<Home />)
