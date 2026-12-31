@@ -172,6 +172,13 @@ describe('窄板子：图底下写满了字，再讲到它就在眼前重摆一�
     expect(narrow(plot, line, long, ask('求曲线 $y=x^3$ 与直线 $y=x$ 围成的两块面积之和。')).map(({ kind }) => kind)).toEqual(['plot', 'write', 'plot', 'ask'])
     expect(narrow(plot, line, long, ask('奇函数在对称区间上的积分是多少？')).map(({ kind }) => kind)).toEqual(['plot', 'write', 'ask'])
   })
+  it('问的是「这个电路」，现画的电路图也跟下来', () => {
+    const circuit = { parts: [{ id: 'U1', kind: 'opamp', a: 'B4', b: 'B2', c: 'C3' }], wires: [], ends: [] }
+    const steps = (question: string): Do[] => [{ type: 'schematic', id: 'amp', circuit } as unknown as Do, { type: 'write', id: 'w', text: '输入加在同相端' } as Do, { type: 'term', id: 't', word: '同相放大器', def: '输入加在同相端的放大电路' } as Do,
+      { type: 'ask', question, options: ['约 8.0 V：和输出端近似同电位', '约 0 V：经 Rg 接地', '约 0.08 V：只有两端之差', '约 0.80 V：两端几乎相等'] } as Do]
+    expect(narrow(...steps('这个电路工作在线性区。反相端电压最接近多少？')).map(({ kind }) => kind)).toEqual(['schematic', 'write', 'term', 'schematic', 'ask'])
+    expect(narrow(...steps('虚短说的是什么？')).map(({ kind }) => kind)).toEqual(['schematic', 'write', 'term', 'ask'])
+  })
   it('宽板子上图一直在旁边，不重摆', () => {
     expect(fold(seg('s1', [plane, long, add('w')]))[0]!.items).toHaveLength(2)
   })

@@ -156,7 +156,7 @@ const OUT_OF_SIGHT = 5
 /** 图缩到最小以后，一屏里还放得下这么多行。 */
 const WITH_CARD = 9.5
 /** 能重摆一张的图。表格要接着往里填，实验和主图有自己的摆法，都留在原处。 */
-const AGAIN: ReadonlySet<string> = new Set<Item['kind']>(['plot', 'plane', 'diagram', 'molecule', 'circuit', 'ray'])
+const AGAIN: ReadonlySet<string> = new Set<Item['kind']>(['plot', 'plane', 'diagram', 'molecule', 'circuit', 'schematic', 'ray'])
 /** `under`：接着还要摆一张这么高的题卡，图、中间的字和题要一起看得见。 */
 const buried = ({ items }: Group, item: Item, under = 0): boolean => {
   const between = items.slice(items.indexOf(item) + 1).reduce((sum, one) => sum + linesOf(one), 0)
@@ -164,8 +164,10 @@ const buried = ({ items }: Group, item: Item, under = 0): boolean => {
 }
 
 const words = (value: unknown): string[] => (typeof value === 'string' ? [value] : value !== null && typeof value === 'object' ? Object.values(value).flatMap(words) : [])
+const THIS_CIRCUIT = /[这该此那](?:一?[个张块])?新?(?:的)?电路|电路[图里中]|\b(?:this|the|that) circuit\b/i
 /** 题里提到了图上写着的东西（曲线的式子、节点的名字），问的就是这张图。 */
 function about(question: string, item: Item): boolean {
+  if ((item.kind === 'schematic' || item.kind === 'circuit') && THIS_CIRCUIT.test(question)) return true
   const asked = flat(question)
   const drawn = [item.action, ...('curves' in item ? item.curves.map(({ action }) => action) : 'moves' in item ? item.moves.map(({ action }) => action) : [])]
   const names = new Set(drawn.flatMap(({ type: _type, ...rest }) => [...words({ ...rest, id: 0, target: 0 }), ...('fn' in rest && typeof rest.fn === 'string' ? [fnName(rest.fn)] : [])]).map(flat))

@@ -3,7 +3,7 @@
  * 小零件有空着的手时，学习者自己也能点一下接着拼；拼的只在他眼前，导师往下画就收起来。
  */
 import type { ReactNode } from 'react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
 import { Label } from '../../ui/label.js'
@@ -20,6 +20,7 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { clamp01, ease, useProgress } from './progress.js'
+import { filmName, Ion, ionOf, isMembrane, Membrane, onFilm } from './scene-cell.js'
 import { sketchBox } from './sketch.js'
 
 type SceneItem = Extract<Item, { kind: 'scene' }>
@@ -138,9 +139,10 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
         <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-line">
           {Array.from({ length: part.around ?? 1 }, (_, i) => {
             const [from, to] = [a, b].map((end) => toPx(turned(end, about, (360 / (part.around ?? 1)) * i))) as [Vec, Vec]
-            return <path key={i} {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'})` : undefined} />
+            const film = isMembrane(part) && look !== 'ghost'
+            return <Fragment key={i}>{film && <Membrane a={from} b={to} show={ease(show)} />}<path {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} data-film={film ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'})` : undefined} /></Fragment>
           })}
-          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}><Label text={said.text} /></text></g>}
+          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { if (isMembrane(part)) return filmName(toPx(a), toPx(b)); const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}><Label text={said.text} /></text></g>}
         </g>
       )
     }
@@ -148,6 +150,8 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
     if (!at || part.is === 'solid') return null
     const c = toPx(at)
     if (part.is === 'dot') {
+      const ion = ionOf(said)
+      if (ion && said.text) return <g key={part.id} {...common} opacity={opacity} {...spot(`p${part.id}`, quote ?? '')}><Ion kind={ion} text={said.text} at={c} show={was ? 1 : ease(show)} /></g>
       const way = (leaving ? before : now).places.get(part.id)?.hands[0] ?? -45
       const beside = reach(c, way, part.of ? 13 : 16)
       // 立体自己的顶点不点出来，两条棱碰头就看得见；后来取的点才要一个点
@@ -157,7 +161,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
       const r = mix(was?.r ?? part.r ?? 10, part.r ?? 10, p)
       const big = was ? 1 : 0.6 + 0.4 * ease(show)
       const outline = part.sides ? corners({ ...part, r: r * big }, at).map((one) => { const { x, y } = toPx(one); return `${x} ${y}` }).join('L') : undefined
-      return outline ? <path key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" opacity={opacity} d={`M${outline}Z`} /> : <circle key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" opacity={opacity} cx={c.x} cy={c.y} r={r * big * px} />
+      return outline ? <path key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" opacity={opacity} d={`M${outline}Z`} /> : <circle key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" data-tiny={(part.r ?? 10) <= 2.5 ? '' : undefined} opacity={opacity} cx={c.x} cy={c.y} r={r * big * px} />
     }
     if (part.is === 'block') {
       const place = (leaving ? before : now).places.get(part.id)!
@@ -217,6 +221,8 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
   }
 
   const drawn = [...now.parts, ...before.parts.filter(({ id }) => !kept.has(id))]
+  // 长在膜上的受体、通道，画在膜上面
+  const over = onFilm(drawn, now.places)
   const open = free && settled && own.length < MOST_OWN ? freeHands(now.parts, now.places).filter(({ id }) => solid(now.parts.find((part) => part.id === id)) === 1) : []
   const attach = (id: string, hand: number): void => setMine({ step: steps, parts: [...own, { id: `own${own.length}`, is: 'block', on: id, hand, hands: now.parts.find((part) => part.id === id)?.hands, tone: 'mine' }] })
   const last = own.at(-1)
@@ -227,7 +233,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
       <svg className="dt2-wb-paper" width={w} height={h} role="group" aria-label={plainMath(item.action.label ?? copy.name)}>
         <defs>{[undefined, ...TONES].map(tone => <marker key={tone ?? 'base'} data-tone={tone} id={`dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path className="dt2-wb-scene-tip" d="M0 1L9 5L0 9z" /></marker>)}</defs>
         {chem.carbons.map((at, i) => { const c = toPx(at); return <text key={i} className="dt2-wb-scene-aside" x={c.x} y={c.y + 5} opacity={solid(drawn.find(({ id }) => chem.bonds.get(id)?.hub === at))}>C</text> })}
-        {ORDER.map((is) => <g key={is}>{drawn.filter((part) => part.is === is).map(draw)}</g>)}
+        {ORDER.map((is) => <g key={is}>{drawn.filter((part) => part.is === is && !over.has(part.id)).map(draw)}{is === 'line' && over.size > 0 && <g className="dt2-wb-scene-gates">{drawn.filter(({ id }) => over.has(id)).map(draw)}</g>}</g>)}
         {open.map(({ id, hand, way }) => {
           const at = toPx(reach(now.places.get(id)!, way, REACH - 1.4))
           return <circle key={`${id}-${hand}`} className="dt2-wb-scene-open" cx={at.x} cy={at.y} r={Math.max(9, Math.min(17, px * 3.4))} tabIndex={0} role="button" aria-label={copy.attach} onClick={() => attach(id, hand)} onKeyDown={(event) => { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); event.stopPropagation(); attach(id, hand) }} />
