@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { captionOf, tracksOf } from '../../src/client/lecture/views/plot-dot.js'
-import { endName } from '../../src/client/lecture/views/plot-names.js'
+import { endName, titlesOne } from '../../src/client/lecture/views/plot-names.js'
 import { written } from '../../src/model/lecture/bits.js'
 import { plainMath } from '../../src/model/lecture/labels.js'
+import { unechoed } from '../../src/model/lecture/echo.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
-import { dollared } from '../../src/model/lecture/loose.js'
+import { dollared, dollaredIn } from '../../src/model/lecture/loose.js'
+import { namesOnFigure } from '../../src/model/lecture/quantity-names.js'
 import { shownOf } from '../../src/model/lecture/said.js'
-import type { PlotAction, PointAction } from '../../src/model/lecture/types.js'
+import type { PlotAction, PointAction, Step } from '../../src/model/lecture/types.js'
 
 describe('同一个数、同一个记号只写一遍', () => {
   const action = { type: 'plot', id: 'v', fn: '10*x/(1+x)', xMin: 0, xMax: 40 } as PlotAction
@@ -44,6 +46,25 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(dollared('VBE 约 0.7 V')).toBe('$V_{\\mathrm{BE}}$ 约 0.7 V')
     for (const text of ['跑了 10 Km', '跑了 10Km', '`Vmax = 3`', '已经写成 $V_{\\max}$ 了', 'Vine 和 Kmy', 'Vin.ts', '-Vin']) expect(dollared(text)).toBe(text)
     expect(plainMath('无抑制剂：Vmax = 10，Km = 4')).toBe('无抑制剂：V_(max) = 10，K_(m) = 4')
+  })
+  it('讲电路时 VB、IC、RE、R1 也是量名；RC 电路、IC 芯片、维生素 C 不是', () => {
+    expect(plainMath('三极管的 IC≈0.80 mA，VB≈1.51 V')).toBe('三极管的 I_(C)≈0.80 mA，V_(B)≈1.51 V')
+    expect(dollaredIn('RE', '元件 数值 RE 1 kΩ')).toBe('$R_E$')
+    expect(dollaredIn('R1', '元件 数值 R1 47 kΩ')).toBe('$R_1$')
+    for (const text of ['三极管后面接 RC 电路', '用 IC 芯片代替晶体管', 'VC 能抗氧化', '把 R1 存进内存', '3VC']) expect(dollared(text)).toBe(text)
+    expect(namesOnFigure('VE = IE RE', true)).toBe('V_(E) = I_(E) R_(E)')
+    expect(namesOnFigure('τ = RC', false)).toBe('τ = RC')
+  })
+  it('板上三问和题卡里的三问换了个写法，也是同一道题，只留题卡', () => {
+    const steps = [
+      { say: '轮到你了。', do: { type: 'write', id: 'task', text: '**同一份新样品，三问**\n1. 由五组数据估出 $V_{\\max}$ 与 $K_m$，并代回核对。\n2. 只把酶总量变为 $1.5$ 倍：$V_{\\max}$、$K_m$、整条曲线各怎样变？\n3. 竞争性抑制使表观 $K_m$ 从 $2$ 变 $6$，$V_{\\max}$ 不变：\n　　$[S]=2$ 时速率变成原来的几分之几？' } },
+      { say: '写出来。', do: { type: 'ask', question: '请完成这份新样品的三问：①由五组数据估出 Vmax 与 Km，并代回核对；②只把酶总量变为 1.5 倍时，Vmax、Km 与整条曲线怎样变；③表观 Km 从 2 变 6、Vmax 不变，[S]=2 时速率变成原来的几分之几？写出算式和理由。' } },
+    ] as unknown as Step[]
+    expect(unechoed(steps)[0]!.do).toBeUndefined()
+  })
+  it('名字说的只是一条线，就写在那条线旁边；说整张图的不动', () => {
+    for (const one of ['酶量 1 份：Vmax = 10，Km = 4', '无抑制剂', '原来的需求']) expect(titlesOne(one)).toBe(true)
+    for (const whole of ['加抑制剂前后', 'y=x² 与 y=x 围成的图形', '两种酶的对比', '米氏曲线的变化']) expect(titlesOne(whole)).toBe(false)
   })
   it('两条线挨着时，名字贴着自己那条，不隔着别人', () => {
     const plot = layoutPlot({ type: 'plot', id: 'v', fn: '10*x/(4+x)', xMin: 0, xMax: 64 } as PlotAction, 600, ['10*x/(8+x)'])

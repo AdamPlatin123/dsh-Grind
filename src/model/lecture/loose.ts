@@ -1,5 +1,6 @@
 /** 没写 $ 的公式认出来，$ 没配上对的配好，写坏的补好（`heal.ts`），都理成 $…$ 按公式排。 */
 import { COMMANDS, HALF, halves, healed, nearest, unbroken, unswallowed } from './heal.js'
+import { aboutCircuits, lowerNames } from './quantity-names.js'
 import { formulaRun, upright } from './stretch.js'
 
 const SYMBOL = '[a-zA-Zα-ωΑ-Ω]'
@@ -151,16 +152,16 @@ const limits = (text: string): string => (LIMITS.test(text) ? text.split(/(```[\
  * 导师有时忘了写 $：`v_id/2`、`R_tail = 10 kΩ`、`\frac{1}{2}mv^2`。原样显示就露出下划线和反斜杠，和写了 $ 的放在一起时好时坏。
  * 整条都是 LaTeX 的整条包上；夹在话里的，只包带上下标的那一个和认得的命令。`snake_case`、`a_b.py`、`f_x(1)` 是代码，不动。
  */
-export function dollared(source: string): string {
+export const dollared = (source: string): string => dollaredIn(source, source)
+/** `around`：这句话周围写着什么。表格单独一格的「RE」，要看整张表才知道在讲电路。 */
+export function dollaredIn(source: string, around: string): string {
   const text = limits(source)
-  const whole = eachPlain(repaired(text), named)
+  const circuit = aboutCircuits(around)
+  const whole = eachPlain(repaired(text), (piece) => (piece.includes('$') ? piece : lowerNames(piece, circuit, (head, low) => `$${lowered(`${head}_${low}`)}$`)))
   if (!/[_^\\]/.test(whole)) return whole
   const known = eachPlain(whole.includes('\\') ? latex(eachPlain(eachPlain(whole, delimited), (part) => part.replace(STRETCH, halved))) : whole, upright)
   return mendedMath(eachPlain(known, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run))))
 }
-/** 大家平时就连着写的名字：Vmax、Km、VBE。旁边的公式里是 V_max，话里也放低，不然像两样东西。「10 Km」是公里。 */
-const NAMED = /(?<![a-zA-Z_\\$.@#/-])(?:V(?:max|min|out|in|ref|th|pp|rms|[cC]{2}|EE|DD|BE|CE|CB|GS|DS)|(?<!\d\s?)(?:K(?:m|eq|sp|cat)|kcat))(?![\w(]|\.[a-zA-Z])/g
-const named = (piece: string): string => (piece.includes('$') ? piece : piece.replace(NAMED, (name: string) => `$${lowered(`${name[0]}_${name.slice(1)}`)}$`))
 const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
 /** 逐个认完还露着记号的，是带括号、连着乘的一整条。「(n−1)x^n」不露，但只排后半截，前后字体不一样，也算。 */
 const wholeRun = (run: string): string | undefined => (run.includes('√') || /\)[a-zα-ω][_^]/i.test(run) || /[_^]/.test(oneByOne(run).replace(/\$[^$]*\$/g, '')) ? formulaRun(run) : undefined)

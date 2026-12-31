@@ -17,7 +17,7 @@ import type { Turn } from './guess.js'
 import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
 import { levelHint, onLevel, Tank, tracingTime, withTank } from './plot-level.js'
-import { areaName, endName, fnName, mainName, ownName, titleName } from './plot-names.js'
+import { areaName, endName, fnName, mainName, ownName, titleName, titlesOne } from './plot-names.js'
 import type { Area as NameArea, Name } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
@@ -117,7 +117,8 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
     const curveNames = others.map((curve, i) => place(plot.extra[i]?.points ?? [], labelOf(curve)))
     const text = others.length > 0 && !asked ? mainName(action) : undefined
     const mine = text === undefined ? undefined : place(plot.points, text)
-    const own = action.label ? titleName(plot, plainMath(action.label), [...taken, ...dots], asked) : undefined
+    const beside = action.label && others.length > 0 && !asked && titlesOne(action.label) ? place(plot.points, plainMath(action.label)) : undefined
+    const own = beside ?? (action.label ? titleName(plot, plainMath(action.label), [...taken, ...dots], asked) : undefined)
     return { title: own, names: [...taken, ...(own ? [own.area] : [])], main: mine && text ? { ...mine, text } : undefined, ends: curveNames }
   }, [plot, others, marks, action, asked])
   const spots = placeLabels(plot, tracks, held, names)

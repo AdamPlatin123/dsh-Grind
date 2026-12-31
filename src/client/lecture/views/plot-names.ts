@@ -66,6 +66,8 @@ export function ownName(label: string): string {
 }
 /** 「曲线 y=x²」就是主线的名字；「y=x³ 与 y=4x 围成的图形」说的是整张图。 */
 const namesMain = (label: string): boolean => (label.includes('=') ? /^[\u2e80-\uffef\s：:]*[a-zA-Z]\w?(?:\([a-zA-Z]\))?\s*=[^=\u2e80-\uffef]+$/.test(plainMath(label).trim()) : label.includes('('))
+/** 图上有好几条线，起的名字说的又只是一条（「酶量 1 份：Vmax=10」）：它就是主线的名字，要写在主线旁边。说的是整张图的，还写在角上。 */
+export const titlesOne = (label: string): boolean => !/[与和、及]|两|三条|几条|对比|比较|围成|之间|面积|区域|前后|变化|关系|不同|各自|曲线族|\b(?:and|vs|versus|between|compar\w*|area|region|different|curves)\b/i.test(label)
 /** 图上还有别的线，整张图的名字又没说主线是哪条，主线自己也得有个名字。 */
 export function mainName({ fn, label, yLabel }: { readonly fn: string; readonly label?: string | undefined; readonly yLabel?: string | undefined }): string | undefined {
   const y = yLabel === undefined ? 'y' : plainMath(yLabel).trim()

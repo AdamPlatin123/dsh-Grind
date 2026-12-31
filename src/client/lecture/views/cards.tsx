@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { bareTex, plainMath } from '../../../model/lecture/ink.js'
+import { dollaredIn } from '../../../model/lecture/loose.js'
 import type { FillAction } from '../../../model/lecture/types.js'
 import { tex } from '../../ui/tex.js'
 import { Line } from '../../ui/words.js'
@@ -66,7 +67,8 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const light = item.changes.findLast(({ action }) => action.type === 'light')?.action
   const lit = (row: number, col: number): boolean => light?.type === 'light' && (light.row === undefined || light.row === row) && (light.col === undefined || light.col === col)
   const fresh = (row: number, col: number): boolean => last?.action.type === 'fill' && changing < 1 && last.action.row === row && col >= (last.action.col ?? 1) && col < (last.action.col ?? 1) + last.action.values.length
-  const cell = (text: string): ReactNode => (style === 'table' ? <Line text={text} /> : <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bareTex(text)) }} />)
+  const around = rows.flat().join(' ') + (label ?? '')
+  const cell = (text: string): ReactNode => (style === 'table' ? <Line text={dollaredIn(text, around)} /> : <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bareTex(text)) }} />)
   const fade = Math.min(1, Math.abs(changing - 0.4) * 4)
   /** 矩阵里的每一格都是公式，念给导师时带上记号。 */
   const said = (text: string): string => (style === 'table' || text === '' ? text : `$${bareTex(text)}$`)
