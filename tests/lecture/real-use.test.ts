@@ -8,6 +8,7 @@ import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { dollared } from '../../src/model/lecture/loose.js'
 import { broughtAlong } from '../../src/model/lecture/bring.js'
+import { unechoed } from '../../src/model/lecture/echo.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
 import { dotsClear, endsOf, placesOf, rectOf, tagsOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart, Vec } from '../../src/model/lecture/scene.js'
@@ -42,6 +43,20 @@ describe('换一道题也要有这一道的图', () => {
     expect(unpictured({ kind: 'lesson', steps: task('先算 $2+3$。', '和是多少？'), onBoard: none })).toBeUndefined()
   })
   it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
+})
+
+describe('题目不抄两遍', () => {
+  const ask = step('动笔的第一步是什么？', { type: 'ask', question: '求曲线 $y=x^2$ 与直线 $y=x+6$ 围成区域的面积，第一步应该做什么？', options: ['a', 'b'] })
+  const copied = step('最后一个热身。', { type: 'write', id: 'w', text: '**最后热身**：求曲线 $y=x^2$ 与直线 $y=x+6$ 围成区域的面积。\n第一步应该做什么？' })
+  it('板上刚抄的和题卡一字不差：只留题卡，话照说', () => {
+    expect(unechoed([copied, ask]).map((one) => one.do?.type)).toEqual([undefined, 'ask'])
+    expect(unechoed([copied, ask])[0]).toEqual({ say: '最后一个热身。' })
+  })
+  it('写了题卡里没有的条件，或者后面还要圈它，都留着', () => {
+    const givens = step('看条件。', { type: 'write', id: 'g', text: '两曲线交于 $x=1$ 和 $x=2$，且在 $[1,2]$ 上直线在上。' })
+    expect(unechoed([givens, ask])[0]!.do?.type).toBe('write')
+    expect(unechoed([copied, ask, step('回看。', { type: 'mark', target: 'w', style: 'circle' })])[0]!.do?.type).toBe('write')
+  })
 })
 
 describe('嘴上说「图上」，图就得在眼前', () => {

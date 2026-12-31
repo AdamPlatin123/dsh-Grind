@@ -213,6 +213,10 @@ export function Controls(props: ControlsProps): ReactNode {
   const met = words.filter(({ word }) => { const said = termPattern([word]); return said !== null && view.beats.some(({ segment, index }, i) => i <= view.active && !player.heldAt(i) && said.test(segment.steps[index]?.say ?? '')) })
   const asking = phase === 'interrupted'
   const circling = asking && question === 'typing' && pen?.on ? pen : undefined
+  /** 在写自己做的那道题：题目留在眼前，提问用的那几排先收起来。 */
+  const [writing, setWriting] = useState(false)
+  useEffect(() => { if (!asking) setWriting(false) }, [asking])
+  const own = writing && asking && question === 'typing' && !circling
   const waitingNext = phase === 'part-end' && !view.hasNext && tutorRunning
   /** 刚写的那句话导师还在看。下一段备好了就先往下听，不用干等。 */
   const reading = phase === 'part-end' && view.awaiting && tutorRunning
@@ -226,7 +230,7 @@ export function Controls(props: ControlsProps): ReactNode {
 
   const didIt = view.reading ? copy.didRead : copy.didIt
   /** 请他自己做的，做出来要有地方写：打字、手写、放照片都行，导师看了回他。 */
-  const showWork = view.yours && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="show-work" onClick={() => player.interrupt()}><Icon name="write" size={18} />{copy.showWork}</button>
+  const showWork = view.yours && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="show-work" onClick={() => { setWriting(true); player.interrupt() }}><Icon name="write" size={18} />{copy.showWork}</button>
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
     if (phase === 'answered') return <>
@@ -263,7 +267,7 @@ export function Controls(props: ControlsProps): ReactNode {
   }
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
-  const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
+  const caption = own ? beat?.step.say ?? '' : asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
     : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */
   const told = view.reading && !asking && phase !== 'guessing' && caption === view.caption
@@ -287,7 +291,7 @@ export function Controls(props: ControlsProps): ReactNode {
       )}
       {/* 照实说，不让人以为是自己漏看了 */}
       {lost && !asking && (phase !== 'done' || onRedraw) && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
-      {asking && question === 'typing' && !circling && met.length > 0 && (
+      {asking && question === 'typing' && !circling && !own && met.length > 0 && (
         <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}><Line text={word} /></button>)}</p>
       )}
       {meaning && (!asking || (question === 'typing' && !circling)) && (
@@ -295,7 +299,7 @@ export function Controls(props: ControlsProps): ReactNode {
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()}><EffortPick choices={props.efforts} disabled={busy} /></CirclePanel>}
       {/* 说不出该问什么的人，从这几句开口 */}
-      {!still && wonders.length > 0 && ((asking && question === 'typing' && !circling) || phase === 'part-end') && (
+      {!still && wonders.length > 0 && ((asking && question === 'typing' && !circling && !own) || phase === 'part-end') && (
         <div className="dt2-wb-wonder" data-dt2-wb-wonder=""><span>{copy.wonder}</span>{wonders.map((text) => <button key={text} type="button" className="dt2-chip" disabled={busy} onClick={() => { if (!asking) player.interrupt(); void ask(text) }}><Line text={text} /></button>)}</div>
       )}
       {/* 现成的问话一点就发出去，得在点之前就能选。举着手的时候，下面输入框旁边已经有了 */}
@@ -303,15 +307,15 @@ export function Controls(props: ControlsProps): ReactNode {
       {asking && question === 'typing' && !circling && (
         <div className="dt2-wb-raise" data-dt2-wb-question="">
           {/* 说不清哪里没懂时，点一下就行 */}
-          <div className="dt2-wb-ways">
+          {!own && <div className="dt2-wb-ways">
             {pen && <button type="button" className="dt2-chip dt2-wb-circle" title={copy.circleTip} disabled={busy} data-dt2-wb-act="circle" onClick={pen.start}><Icon name="circle" size={16} />{copy.circleOut}</button>}
             {copy.ways.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void ask(text) }}>{label}</button>)}
             <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.doubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void ask(copy.doubt[1]) }}><Icon name="alert" size={15} />{copy.doubt[0]}</button>
-          </div>
-          <AnswerRow key={pen?.written ? 'written' : 'typed'} symbols hand={handStep === undefined && (pen?.written ?? true)} autoFocus placeholder={copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={ask}>
-            <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => player.resume()}>{copy.cancel}</button>
+          </div>}
+          <AnswerRow key={pen?.written ? 'written' : 'typed'} symbols hand={handStep === undefined && (pen?.written ?? true)} autoFocus placeholder={own ? copy.workHint : copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={ask}>
+            <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => player.resume()}>{own ? copy.workBack : copy.cancel}</button>
           </AnswerRow>
-          <EffortPick choices={props.efforts} disabled={busy} />
+          {!own && <EffortPick choices={props.efforts} disabled={busy} />}
         </div>
       )}
       {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}

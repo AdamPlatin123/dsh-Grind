@@ -44,17 +44,24 @@ export function useKeepClear({ scroller, target, picture, when, on, lap }: { rea
     const [el, now] = [scroller.current, target()]
     if (!el || !now || !on()) return
     const [box, pane] = [now.getBoundingClientRect(), el.getBoundingClientRect()]
-    // 装不下时先保住开头
-    const hidden = Math.min(box.bottom - pane.bottom + lap, box.top - pane.top - 24)
-    if (hidden > 1) el.scrollTo({ top: el.scrollTop + hidden, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    // 装不下时先保住开头。板子一变矮，上面的图也跟着缩，它就会被带到顶上去，也得接回来
+    const above = box.top - pane.top - 24
+    const hidden = above < -20 && box.height <= pane.height ? above : Math.min(box.bottom - pane.bottom + lap, above)
+    if (hidden > 1 || hidden < -20) el.scrollTo({ top: el.scrollTop + hidden, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   useEffect(() => {
     const el = scroller.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
     let tall = el.clientHeight
+    let later: ReturnType<typeof setTimeout> | undefined
     const observer = new ResizeObserver(() => {
       const next = el.clientHeight
       if (next < tall - 8) clear.current()
+      if (Math.abs(next - tall) > 8) {
+        clearTimeout(later)
+        // 图缩放完，再看一眼
+        later = setTimeout(() => clear.current(), 420)
+      }
       tall = next
     })
     observer.observe(el)
@@ -74,6 +81,6 @@ export function useKeepClear({ scroller, target, picture, when, on, lap }: { rea
     }
     el.addEventListener('input', written)
     el.addEventListener('click', written)
-    return () => { observer.disconnect(); card.disconnect(); el.removeEventListener('input', written); el.removeEventListener('click', written) }
+    return () => { clearTimeout(later); observer.disconnect(); card.disconnect(); el.removeEventListener('input', written); el.removeEventListener('click', written) }
   }, [scroller])
 }

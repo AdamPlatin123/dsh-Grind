@@ -33,6 +33,7 @@ import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { modelOf } from '../../model/lecture/physics/registry.js'
 import { broughtAlong } from '../../model/lecture/bring.js'
+import { unechoed } from '../../model/lecture/echo.js'
 import { unpictured } from '../../model/lecture/pictured.js'
 import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
 import { spokenAdvice } from '../../model/lecture/spoken.js'
@@ -300,7 +301,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           if (!dropped.includes(from + 1)) dropped.push(from + 1)
           return [{ index, line }]
         })
-        if (args.kind === 'lesson') steps = input.steps === steps ? (input.steps = broughtAlong(steps, standing, onBoard)) : broughtAlong(steps, standing, onBoard)
+        const tidy = unechoed(args.kind === 'lesson' ? broughtAlong(steps, standing, onBoard) : steps)
+        steps = input.steps === steps ? (input.steps = tidy) : tidy
         // 课程术语标注会复制数组，但不会改变已经核验过的绘图动作。
         const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)

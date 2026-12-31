@@ -285,7 +285,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-steps > i { flex: 1; height: 4px; border-radius: 99px; background: var(--dt2-press); overflow: hidden; }
 .dt2-wb-steps > i::after { content: ''; display: block; height: 100%; border-radius: inherit; background: var(--dt2-fill); transform: scaleX(0); transform-origin: 0 50%; transition: transform 360ms var(--dt2-out); }
 .dt2-wb-steps > i[data-on]::after { transform: none; }
-.dt2-wb-say { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 4px; }
+.dt2-wb-say { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 4px; } .dt2-wb-say:has(+ .dt2-wb-raise) { margin-bottom: 8px; } .dt2-wb-say:has(+ .dt2-wb-raise) > .dt2-wb-caption { max-height: 7.5em; overflow: hidden auto; }
 .dt2-wb-say > .dt2-react { height: 76px; margin: -26px 0 -4px -4px; } .dt2-wb-steps + .dt2-wb-say > .dt2-react { height: 62px; margin: -4px 0 -6px 0; }
 /* 她在下面想的时候，板上那个先让开，位置留着，免得要圈的东西跟着跳 */
 .dt2-wb-stage:has(.dt2-wb-dock .dt2-react) .dt2-wb-turn-note > .dt2-react { visibility: hidden; }
