@@ -6,6 +6,7 @@
  */
 import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
+import { materialLine, materialOf, materialsIn } from '../../model/lecture/chalk/kit-shelf.js'
 import { engines } from '../../model/lecture/chalk/registry.js'
 import { facts } from '../../model/lecture/chalk/state.js'
 import { elementsOf, noteElement, type Element } from '../../model/lecture/elements.js'
@@ -50,6 +51,24 @@ export function boardHint(view: LectureView | undefined, scope: ShelfLesson): st
     for (const { engine } of candidates({ text, context: scope.title, id: 'figure', zh: view?.lecture.locale !== 'en' }).slice(0, 2)) likely.add(engine.domain)
   }
   return likely.size ? `\nLive board kinds that may fit: ${[...likely].slice(0, 2).join(', ')}. Any other kind in the manual is open to you too.` : ''
+}
+
+/** 这一节用得上哪几样素材、各要填什么。卡上点了名的排最前，其次是他刚问的和选中的那一点。放不下就只报名字。 */
+export function shelfHint(scope: ShelfLesson, asked: readonly string[], room: number): string {
+  const { now, selected, points = [], segment, title, ask } = scope
+  const named = asked.flatMap((name) => materialOf(name) ?? [])
+  const found = materialsIn([now, selected ? points[selected - 1] : undefined, segment, title, ask, ...(selected ? [] : points)])
+  const fit = [...new Set([...named, ...found])].slice(0, 4)
+  if (!fit.length) return ''
+  const head = '\nKit materials that fit this lesson. chalk {id, domain:"kit", parts:[{id:"m", kind:"use", of:name, ...inputs}, ...your own parts]}. Fill in the values of the case you teach. Put the one you will use in "see" by its name:'
+  const lines: string[] = []
+  let left = room - head.length
+  for (const one of fit) {
+    const full = materialLine(one), line = full.length + 1 <= left ? full : '- ' + one.name
+    left -= line.length + 1
+    if (left >= 0) lines.push(line)
+  }
+  return lines.length ? [head, ...lines].join('\n') : ''
 }
 
 /** 每一步画完以后，图上算出来的是什么。回给导师，下一段照着说，不用自己再算一遍。 */
