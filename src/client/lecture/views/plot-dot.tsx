@@ -35,13 +35,21 @@ const inside = ({ frame, toY }: PlotLayout, y: number): number => Math.min(frame
 const spotOf = (plot: PlotLayout, at: Pt): Pt => ({ x: plot.toX(at.x), y: inside(plot, at.y) })
 /** 这几个点停下来以后各占哪块地方，连同右上方写标签的位置。 */
 export const dotRooms = (plot: PlotLayout, points: readonly PointAction[]): Area[] => points.map((point) => { const own = dotArea(spotOf(plot, placeOf(plot, point))); return { ...own, right: own.right + 60, top: own.top - 14 } })
+/** 写得完的数照写（17.955）；除不尽的，图上看得出的那几位就够了：高 10 的图写 9.52，不写 9.52381。 */
+const seen = (value: number, span: number): string => {
+  const whole = short(value, span)
+  const long = whole.replace(/^-?0*\.?0*|\./g, '').length > 5
+  return long && span > 0 && Number.isFinite(value) ? short(Number(value.toFixed(Math.min(15, Math.max(0, -Math.floor(Math.log10(span / 1000)))))), span) : whole
+}
 /** 自己拖开以后，导师给那个位置起的名字就不对了，只写坐标。 */
-const readAt = (plot: PlotLayout, at: Pt) => [short(at.x, plot.xSpan), short(at.y, plot.yMax - plot.yMin)]
-const captionOf = (plot: PlotLayout, { last }: Track, at: Pt, held: boolean): string => {
+const readAt = (plot: PlotLayout, at: Pt) => [seen(at.x, plot.xSpan), seen(at.y, plot.yMax - plot.yMin)]
+/** 标签里写的 9.5 就是 9.52：按它自己写到的那一位四舍五入。 */
+const says = (written: string, value: number): boolean => { const digits = written.split('.')[1]?.length ?? 0; return Math.abs(Number(written) - value) <= 0.5 * 10 ** -digits + Math.abs(value) * 1e-9 }
+export const captionOf = (plot: PlotLayout, { last }: Track, at: Pt, held: boolean): string => {
   const label = last.action.label && !held ? plainMath(last.action.label) : ''
   const numbers: string[] = label.replace(/−/g, '-').match(/-?\d+(?:\.\d+)?/g) ?? []
   // 「Q=12，P=9」已经把两个数都说了，后面不再跟一遍 (12, 9)
-  const said = readAt(plot, at).every((one) => numbers.includes(one.replace(/−/g, '-')))
+  const said = [at.x, at.y].every((value) => numbers.some((one) => says(one, value) && (Number(one) !== 0 || Math.abs(value) < 1e-9)))
   return said ? label : `${label && `${label}  `}(${readAt(plot, at).join(', ')})`
 }
 
