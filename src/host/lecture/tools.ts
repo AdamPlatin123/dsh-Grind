@@ -43,7 +43,7 @@ import { mended } from '../../model/lecture/said.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
 import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
-import { mendAction, mendQuestion } from './mend.js'
+import { mendAction, mendPour, mendQuestion } from './mend.js'
 import { mixedAsk } from './mix.js'
 import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
@@ -92,13 +92,13 @@ function tidy(sent: unknown): unknown {
     ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: cardWords(unwrap(card.words)), ...('see' in card ? { see: unwrap(card.see) ?? undefined } : {}) } : card }),
     ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
     ...(notes == null ? { notes: undefined } : { notes: typeof notes === 'object' ? Object.fromEntries(Object.entries(notes).map(([key, value]) => [key, unwrap(value)])) : notes }),
-    steps: steps.map((step) => {
+    steps: mendPour(steps.map((step) => {
       const plain = unwrap(step)
       if (typeof plain !== 'object' || plain === null) return plain
       const { do: action, ...rest } = plain as Record<string, unknown>
       if (typeof rest['say'] === 'string') rest['say'] = mended(rest['say'])
       return action === undefined || action === null ? rest : mendQuestion({ ...rest, do: mendAction(unwrap(action)) })
-    }),
+    })),
   }
 }
 

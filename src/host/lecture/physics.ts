@@ -24,7 +24,7 @@ export function modelLine(name: string): string {
     : name === 'projectile' ? 'landing position (landing)' : study?.forecast?.en
   return [`${name} (${spec.en})`, study?.whyEn, study?.assumptionEn, controls.join(' '),
     spec.controls.some(c=>c.key==='field') && 'For teslas use fieldT instead of field (mT)',
-    name === 'titration' && 'Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
+    name === 'titration' && 'Set order to the direction of your example. Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
     name === 'lens' && 'Thin convex lens, one real object. The flag represents its height. Draws the three principal rays. Give distance and focal in cm at first use. Use a signed table for virtual objects',
     name === 'roundtrip' && 'Fixed 2×10^8 m/s. Read Elapsed in ms. Playback time is separate. sent = last bit sent, bit = first bit arrives, reply = whole request received, end = reply received. Set reply=0 for one-way only and stop at reply',
     name === 'tcpwindow' && 'loss=0 means no loss. At burst count the first sends. At firstAck and batch check unused slots = min(8, contiguous + window) minus distinct sent. Duplicate ACKs do not advance the cap',
