@@ -58,6 +58,8 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(plainMath('导通：D1、D4（阳极电位高）')).toBe('导通：D₁、D₄（阳极电位高）')
     expect(dollared('输入差 v_+ − v_-')).toBe('输入差 $v_+$ − $v_-$')
     expect(dollared('虚短：v+ 和 v- 几乎相等')).toBe('虚短：$v_+$ 和 $v_-$ 几乎相等')
+    expect(dollared('代入本电路的 Rf 与 Rg')).toBe('代入本电路的 $R_f$ 与 $R_g$')
+    expect(dollared('IC 是集成电路，RC 电路')).toBe('IC 是集成电路，RC 电路')
     expect(dollared('（U- = U+）')).toBe('（$U_-$ = $U_+$）')
     expect(dollared('反馈分压：反相端取 Rg 上的电压')).toBe('反馈分压：反相端取 $R_g$ 上的电压')
     expect(dollared('C++、A- 型血、Na+ 和 V+ 细胞、file_-1.txt')).toBe('C++、A- 型血、Na+ 和 V+ 细胞、file_-1.txt')
