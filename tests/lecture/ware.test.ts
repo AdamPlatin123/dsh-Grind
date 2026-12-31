@@ -4,7 +4,7 @@ import { checkGrow } from '../../src/model/lecture/scene-check.js'
 import { endsOf, fitted, grown, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
-import { namesWare, pipeRoute, wareBox } from '../../src/model/lecture/ware.js'
+import { arranged, namesWare, pipeRoute, wareBox } from '../../src/model/lecture/ware.js'
 
 const still: ScenePart[] = [
   { id: 'f', is: 'ware', ware: 'distilling-flask', x: 24, y: 30, fill: 0.45, text: '蒸馏烧瓶' },
@@ -80,6 +80,17 @@ describe('实验仪器自己拼到一起', () => {
     const view = fitted(alone, placesOf(alone), new Map(), 5)
     expect(view.w).toBeLessThan(60)
     expect(view.x + view.w / 2).toBeCloseTo(20, 0)
+  })
+
+  it('电极和盐桥都写「插在液体里」，自动左右分开', () => {
+    const cell = grown([], { add: [
+      { id: 'l', is: 'ware', ware: 'beaker', x: 30, y: 45 }, { id: 'r', is: 'ware', ware: 'beaker', x: 70, y: 45 },
+      { id: 'zn', is: 'ware', ware: 'rod', on: 'l-liquid' }, { id: 'cu', is: 'ware', ware: 'rod', on: 'r-liquid' }, { id: 's', is: 'pipe', from: 'l-liquid', to: 'r-liquid', thick: true },
+    ] })
+    const parts = arranged(cell, placesOf(cell))
+    const by = (id: string) => parts.find((one) => one.id === id)
+    expect([by('zn')?.on, by('cu')?.on, by('s')?.from, by('s')?.to]).toEqual(['l-left', 'r-right', 'l-right', 'r-left'])
+    expect(arranged(parts, placesOf(parts))).toEqual(parts)
   })
 
   it('说到装置却只有字，提醒画出来', () => {

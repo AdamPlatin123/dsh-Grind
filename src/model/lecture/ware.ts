@@ -97,6 +97,28 @@ export function openedWare(part: ScenePart): ScenePart[] {
     ...(text ? [{ id: `${id}-name`, is: 'text' as const, of: id, by: id, text, look: look === 'faint' ? look : undefined }] : [])]
 }
 
+/** 一只杯子里插了好几样，导师都写「插在液体里」：导管、盐桥靠它要去的那边，电极靠另一边，不叠在一起。 */
+export function arranged(parts: readonly ScenePart[], places: Places): readonly ScenePart[] {
+  const change = new Map<string, Partial<ScenePart>>()
+  for (const cup of parts) {
+    if ((cup.ware !== 'beaker' && cup.ware !== 'trough') || cup.look === 'gone') continue
+    const deep = `${cup.id}-liquid`
+    const inside = (ref: string | undefined): boolean => ref !== undefined && [deep, `${cup.id}-left`, `${cup.id}-right`].includes(ref)
+    const users = parts.filter(({ is, on, from, to, look }) => look !== 'gone' && ((is === 'ware' && inside(on)) || (is === 'pipe' && (inside(from) || inside(to)))))
+    const spots = new Set(users.map(({ is, on, from, to }) => (is === 'ware' ? on : inside(from) ? from : to)))
+    if (users.length < 2 || spots.size === users.length) continue
+    const here = places.get(cup.id)!.x
+    const pipes = users.filter(({ is }) => is === 'pipe')
+    const far = pipes[0] && places.get((inside(pipes[0].from) ? pipes[0].to : pipes[0].from) ?? '')?.x
+    const toRight = far === undefined ? false : far > here
+    for (const pipe of pipes) change.set(pipe.id, { ...change.get(pipe.id), ...(inside(pipe.from) ? { from: `${cup.id}-${toRight ? 'right' : 'left'}` } : { to: `${cup.id}-${toRight ? 'right' : 'left'}` }) })
+    const rest = users.filter(({ is }) => is !== 'pipe')
+    const order = pipes.length > 0 ? [toRight ? 'left' : 'right', 'liquid'] : ['left', 'right', 'liquid']
+    if (rest.length <= order.length) rest.forEach(({ id }, i) => change.set(id, { on: `${cup.id}-${order[i]!}` }))
+  }
+  return change.size === 0 ? parts : parts.map((part) => { const next = change.get(part.id); return next ? { ...part, ...next } : part })
+}
+
 const NARROW: ReadonlySet<Ware> = new Set(['flask', 'distilling-flask', 'conical-flask', 'bottle', 'test-tube'])
 const UP = /-(?:mouth|liquid|air|neck|left|right|bottom)$/
 /** 导管、盐桥怎么走：从瓶口往上出来，横过去，再往下伸进另一个瓶子；瓶子倒扣着，就从下面绕进去。 */

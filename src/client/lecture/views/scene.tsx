@@ -13,7 +13,7 @@ import { FigureName } from './twins.js'
 import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, fitted, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
-import { pipeRoute } from '../../../model/lecture/ware.js'
+import { arranged, pipeRoute } from '../../../model/lecture/ware.js'
 import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
 import { domId, isCopy } from '../fold.js'
@@ -38,7 +38,8 @@ const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'ware', 'pipe', 'li
 
 interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
 function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
-  const parts = dressed(raw, placesOf(raw))
+  const first = arranged(raw, placesOf(raw))
+  const parts = dressed(first, placesOf(first))
   const spots = placesOf(parts)
   let view = boundsOf(parts, spots)
   // 名字的大小不跟着图放大，所以量两遍才准
