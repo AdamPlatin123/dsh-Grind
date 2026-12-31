@@ -537,7 +537,7 @@ describe('main panel', () => {
     await press($(at, 'button'))
     expect(back).toHaveBeenCalledTimes(1)
   })
-  it('reserves a separate window drag area while loading and on the home page', async () => {
+  it('shows the home page in an ordinary conversation and keeps a drag area while loading and after', async () => {
     host()
     resetStudyForTests({ place: 'study' })
     let release!: () => void
@@ -546,11 +546,6 @@ describe('main panel', () => {
     expect($(at, '[data-dt2-root="loading"] > [data-window-drag]').childElementCount).toBe(0)
     await act(async () => { release() })
     expect($(at, '[data-dt2-root="home"] > [data-window-drag]').childElementCount).toBe(0)
-  })
-  it('shows the home page in an ordinary conversation', async () => {
-    host()
-    resetStudyForTests({ place: 'study' })
-    expect($(await render(panel('plain')), '[data-dt2-root]').dataset.dt2Root).toBe('home')
   })
 })
 
