@@ -71,7 +71,7 @@ export const titlesOne = (label: string): boolean => !/[与和、及]|两|三条
 /** 图上还有别的线，整张图的名字又没说主线是哪条，主线自己也得有个名字。 */
 export function mainName({ fn, label, yLabel }: { readonly fn: string; readonly label?: string | undefined; readonly yLabel?: string | undefined }): string | undefined {
   const y = yLabel === undefined ? 'y' : plainMath(yLabel).trim()
-  return label === undefined || namesMain(label) || fn.length > 24 || !/^[a-zA-Z](?:\([a-zA-Z]\))?$/.test(y) ? undefined : fnName(fn, y)
+  return label === undefined || namesMain(label) || fn.length > 24 || /^\s*through\b/i.test(fn) || !/^[a-zA-Z](?:\([a-zA-Z]\))?$/.test(y) ? undefined : fnName(fn, y)
 }
 /** 涂色那块的字：离这块最近、不压线也不压别的字的地方。 */
 export function areaName(plot: PlotLayout, home: Pt, text: string, taken: readonly Area[]): Pt {

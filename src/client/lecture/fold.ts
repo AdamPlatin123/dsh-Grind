@@ -163,6 +163,9 @@ const buried = ({ items }: Group, item: Item, under = 0): boolean => {
   return AGAIN.has(item.kind) && (between >= OUT_OF_SIGHT || (between > 0 && between + under > WITH_CARD))
 }
 
+/** 这些接着用时只会往上添字，上面不用再留一份旧的。图会被改样子，旧的那张留着好对照。 */
+const CARRIED: ReadonlySet<string> = new Set<Item['kind']>(['table', 'write', 'term', 'brace', 'versus', 'derive'])
+
 const words = (value: unknown): string[] => (typeof value === 'string' ? [value] : value !== null && typeof value === 'object' ? Object.values(value).flatMap(words) : [])
 const THIS_CIRCUIT = /[这该此那](?:一?[个张块])?新?(?:的)?电路|电路[图里中]|\b(?:this|the|that) circuit\b/i
 /** 题里提到了图上写着的东西（曲线的式子、节点的名字），问的就是这张图。 */
@@ -210,7 +213,11 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
       const known = new Set([...from.action.vectors, ...from.moves.flatMap(({ action }) => (action.type === 'vector' ? [action] : [])), ...later(segment, id, 'vector')].map(({ name }) => name))
       borrowed = extra.get(id)!.filter(({ action }) => action.type === 'vector' && wanted.has(action.name) && !known.has(action.name))
     }
-    const copy = copied(from, key, segment, borrowed)
+    // 上一段最后摆的就是它，一抬眼还在：挪下来接着用，不然两份一样的紧挨着。圈过、画过的也跟着走
+    const last = groups.at(-2)
+    const carried = CARRIED.has(from.kind) && group.kind === 'lesson' && group.items.length === 0 && last?.kind === 'lesson' && last.items.length > 1 && last.items.at(-1) === from
+    if (carried) last.items.pop()
+    const copy = copied(from, carried ? from.at : key, segment, borrowed)
     group.items.push(copy)
     // 勘误里新写的图属于正文，试调的旧图仍留在这份回答。
     if (group.kind === 'lesson' || (segment.correction && segment.steps.some(s => stepActions(s).some(a => 'id' in a && a.id === id)))) latest.set(id, copy)

@@ -1,4 +1,5 @@
 /** 导师写给程序看的算式，换成人看的写法。 */
+import { throughPoints } from './expr.js'
 import { plainMath } from './labels.js'
 
 const WRITTEN: Readonly<Record<string, (of: string) => string>> = { sqrt: (of) => `\\sqrt{${of}}`, abs: (of) => `|${of}|`, exp: (of) => `e^{${of}}` }
@@ -13,6 +14,8 @@ function calls(fn: string): string {
 }
 /** 导师写给程序看的 `2*x - x^2`，图上写成 2x − x²。 */
 export function fnName(fn: string, y = 'y'): string {
+  // 连起来的点没有式子可写
+  if (/^\s*through\s*\(/i.test(fn) && throughPoints(fn)) return y
   const tex = calls(fn).replace(/(?<![a-zA-Z])pi(?![a-zA-Z])/g, 'π').replace(/(\d)\s*\*\s*(?=[a-zA-Z(|\\])/g, '$1').replace(/\s*\*\s*/g, '·').replace(/\^\(([^()]*)\)/g, '^{$1}').replace(/\^(-?\d+)/g, '^{$1}')
   return `${y} = ${spaced(plainMath(`$${tex}$`))}`
 }

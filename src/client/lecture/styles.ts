@@ -131,7 +131,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-knobs { display: flex; flex-wrap: wrap; gap: 6px 18px; } .dt2-wb-knobs label { display: flex; align-items: center; gap: 6px; } .dt2-wb-knobs b { min-width: 2.2em; text-align: right; } .dt2-wb-knobs input { width: 108px; accent-color: var(--dt2-fill); }
 .dt2-wb-area { fill: var(--dt2-accent); fill-opacity: 0.18; } .dt2-wb-figure .dt2-wb-area-label { text-anchor: middle; fill: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-wb-tangent { fill: none; stroke: var(--dt2-coral); stroke-width: 2.4; stroke-linecap: round; }
-.dt2-wb-curve-more { stroke: var(--n); }
+.dt2-wb-curve-more { stroke: var(--n); } .dt2-wb-knot { fill: var(--dt2-paper, #fff); stroke: var(--n, var(--dt2-accent)); stroke-width: 2; }
 
 /* 先猜再讲：橙色是学习者的，蓝色是真的 */
 :is(.dt2-wb-board-wrap, .dt2-wb-tell) { --mine: #f59a23; } body[data-ds-dark-theme] :is(.dt2-wb-board-wrap, .dt2-wb-tell) { --mine: #ffb84d; }

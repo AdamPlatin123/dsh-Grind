@@ -5,11 +5,11 @@
  * 在哪条线上；是图上单独摆的点；沿着线走一步的账（少种 10 斤，换 2 台）。
  * 拿不准的都放过：认不出是同一样东西、写的是约数、差得肉眼看不出来。错误信息写给模型看，也说清不是同一回事时该怎么写。
  */
-import { compileExpr } from './expr.js'
+import { compileExpr, plotKnots } from './expr.js'
 import { opticalIssue } from './check-optics-table.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
-import { plotKnots, plotNumber, plotRange } from './layout.js'
+import { plotNumber, plotRange } from './layout.js'
 import { wrongNames } from './check-names.js'
 import { stepActions, type Action, type Step } from './types.js'
 

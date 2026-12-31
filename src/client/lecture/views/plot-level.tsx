@@ -2,7 +2,8 @@
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 
 import type { Beat } from '../../../model/lecture/order.js'
-import { layoutPlot, plotKnots, plotNumber } from '../../../model/lecture/layout.js'
+import { plotKnots } from '../../../model/lecture/expr.js'
+import { layoutPlot, plotNumber } from '../../../model/lecture/layout.js'
 import type { PlotLayout } from '../../../model/lecture/layout.js'
 import type { CurveAction, PlotAction, PointAction } from '../../../model/lecture/types.js'
 import { spot } from '../circle/spots.js'

@@ -1,5 +1,5 @@
 /** 流程图和函数图像的排版：全部由程序算坐标，模型只给格位和算式。 */
-import { compileExpr } from './expr.js'
+import { compileExpr, plotKnots, throughPoints } from './expr.js'
 import { piecesOf, SMALL, UNBROKEN } from './labels.js'
 import { thingsOf, type Thing } from './things.js'
 import type { DiagramAction, DiagramEdge, PlotAction } from './types.js'
@@ -284,20 +284,6 @@ function ticks(min: number, max: number, parts = 5): number[] {
 
 const SAMPLES = 180
 
-/** abs、relu 内的仿射式在零处换边。折线、纵轴和手写的节点值用同一组位置。 */
-export function plotKnots({ xMin, xMax, fn }: PlotAction): number[] {
-  const source = fn.replace(/\s+/g, ''), xs = new Set<number>()
-  for (const match of source.matchAll(/(?:abs|relu)\(/gi)) {
-    const start = match.index + match[0].length
-    let end = start
-    for (let depth = 1; depth > 0 && end < source.length; end++) depth += source[end] === '(' ? 1 : source[end] === ')' ? -1 : 0
-    const inner = compileExpr(source.slice(start, end - 1))
-    const a = inner(xMin), b = inner(xMax)
-    const x = xMin + (xMax - xMin) * (a / (a - b))
-    if (xMin < x && x < xMax && Math.abs(inner(x)) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b))) xs.add(x)
-  }
-  return [...xs]
-}
 function samples(action: PlotAction, marked: readonly number[]): number[] {
   const { xMin, xMax } = action
   const xs = new Set(Array.from({ length: SAMPLES + 1 }, (_, i) => i === SAMPLES ? xMax : xMin + ((xMax - xMin) * i) / SAMPLES))
@@ -366,7 +352,9 @@ export function layoutPlot(action: PlotAction, available: number, others: readon
   const right = width - Math.max(18, Math.ceil(label / 2) + 4)
   const frame = { left, right, top: 16 + above, bottom: height - 30 - below }
   const parts = Math.max(2, Math.min(5, Math.floor((right - left) / (label + 10))))
-  const xTicks = ticks(action.xMin, action.xMax, parts)
+  // 一轮一轮的数，刻度就落在每一轮上，放不下才隔着写
+  const rounds = throughPoints(action.fn) ? plotKnots(action) : []
+  const xTicks = rounds.length > 1 && rounds.length * (label + 10) <= right - left ? rounds : ticks(action.xMin, action.xMax, parts)
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
   const trace = (curve: (x: number) => number, source: string): (Pt | null)[] => samples({ ...action, fn: source }, marked).map((x) => {

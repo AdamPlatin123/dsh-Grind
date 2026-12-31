@@ -183,3 +183,18 @@ describe('窄板子：图底下写满了字，再讲到它就在眼前重摆一�
     expect(fold(seg('s1', [plane, long, add('w')]))[0]!.items).toHaveLength(2)
   })
 })
+
+it('上一段最后摆的表，下一段接着填：挪下来用同一张，不留两张一样的；中间隔了别的，或者是会改样子的图，照旧接一份新的', () => {
+  const table: Action = { type: 'table', id: 't', rows: [['第几轮', '1', '2'], ['窗口', '?', '?']] }
+  const fill: Action = { type: 'fill', target: 't', row: 1, col: 2, values: ['2'] }
+  const [one, two] = fold(seg('s1', [note('n1'), table]), seg('s2', [note('n2'), fill]))
+  expect(one!.items.map(idOf)).toEqual(['n1'])
+  expect(two!.items.map(idOf)).toEqual(['t', 'n2'])
+  expect(two!.items[0]).toMatchObject({ at: 's1:1', kind: 'table' })
+  const beats = beatsOf(seg('s1', [note('n1'), table]), seg('s2', [note('n2'), fill]))
+  expect(focusOf(foldBoard(beats), beats, 3)).toBe('s1:1')
+  const [before, after] = fold(seg('s1', [table, note('n1')]), seg('s2', [fill]))
+  expect([before!.items.length, after!.items[0]!.at]).toEqual([2, 's2:0'])
+  const [drawn, again] = fold(seg('s1', [note('n1'), plane]), seg('s2', [add('u')]))
+  expect([idOf(drawn!.items[1]!), idOf(again!.items[0]!)]).toEqual(['p', 'p'])
+})

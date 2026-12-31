@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
 import { Label } from '../../ui/label.js'
-import { compileExpr } from '../../../model/lecture/expr.js'
+import { compileExpr, throughPoints } from '../../../model/lecture/expr.js'
 import { slopeAt } from '../../../model/lecture/layout.js'
 import type { PlotLayout, Pt } from '../../../model/lecture/layout.js'
 import type { AreaAction } from '../../../model/lecture/types.js'
@@ -36,12 +36,21 @@ function pathOf(points: readonly (Pt | null)[], part: number): string {
   return path
 }
 
-function Curve({ points, tone, label, name, beat, player }: { readonly points: readonly (Pt | null)[]; readonly tone: number; readonly label: string; readonly name: Name | undefined; readonly beat: number; readonly player: LecturePlayer }): ReactNode {
+/** 连线经过的那些点，一个一个露出来。 */
+function Knots({ fn, plot, part }: { readonly fn: string; readonly plot: PlotLayout; readonly part: number }): ReactNode {
+  const joined = useMemo(() => throughPoints(fn) ?? [], [fn])
+  const edge = plot.frame.left + (plot.frame.right - plot.frame.left) * part + 0.5
+  return joined.map(({ x, y }) => ({ x, y, at: plot.toX(x) })).filter(({ at }) => part > 0 && at <= edge && at >= plot.frame.left - 0.5)
+    .map(({ x, y, at }) => <circle key={x} className="dt2-wb-knot" cx={at} cy={plot.toY(y)} r={3.6} />)
+}
+
+function Curve({ points, tone, label, name, beat, player, fn, plot }: { readonly fn: string; readonly plot: PlotLayout; readonly points: readonly (Pt | null)[]; readonly tone: number; readonly label: string; readonly name: Name | undefined; readonly beat: number; readonly player: LecturePlayer }): ReactNode {
   const { spots } = useText()
   const p = useProgress(player, beat)
   return (
     <g className={`dt2-tone-${tone}`}>
       <path className="dt2-wb-curve dt2-wb-curve-more" data-curve={plainMath(label)} d={pathOf(points, p)} />
+      <Knots fn={fn} plot={plot} part={p} />
       {name && p === 1 && <text className="dt2-wb-vec-label" {...named(`c${beat}`, spots.quote(plainMath(label)))} x={name.x} y={name.y} textAnchor={name.anchor}><Label text={plainMath(label)} /></text>}
     </g>
   )
@@ -149,7 +158,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
 
   return (
     <div className="dt2-wb-figure">
-      <svg ref={svg} className="dt2-wb-paper" {...axis(action.xMin, action.xMax, frame.left / plot.width, frame.right / plot.width)} width={plot.width} height={plot.height} role="group" aria-label={level && turn.waiting ? copy.drawLabel : plainMath(action.label ?? (turn.waiting ? copy.drawLabel : action.fn))}>
+      <svg ref={svg} className="dt2-wb-paper" {...axis(action.xMin, action.xMax, frame.left / plot.width, frame.right / plot.width)} width={plot.width} height={plot.height} role="group" aria-label={level && turn.waiting ? copy.drawLabel : plainMath(action.label ?? (turn.waiting ? copy.drawLabel : throughPoints(action.fn) ? action.yLabel ?? '' : action.fn))}>
         {plot.yTicks.map((tick) => (
           <g key={`y${tick}`}><path className={tick === 0 ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${frame.left} ${plot.toY(tick)}H${frame.right}`} /><text className="dt2-wb-tick" {...named(`y${tick}`, copy.spots.tick(false, String(tick)), 'weak')} x={frame.left - 8} y={plot.toY(tick) + 4} textAnchor="end">{signed(tick)}</text></g>
         ))}
@@ -159,9 +168,10 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
         {action.yLabel && <text className="dt2-wb-axis-name" {...named('yname', copy.spots.quote(plainMath(action.yLabel)), 'weak')} x={6} y={16}><Label text={plainMath(action.yLabel)} /></text>}
         {action.xLabel && <text className="dt2-wb-axis-name" {...named('xname', copy.spots.quote(plainMath(action.xLabel)), 'weak')} x={frame.right} y={plot.height - 8} textAnchor="end"><Label text={plainMath(action.xLabel)} /></text>}
         {!turn.waiting && areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} names={names} />)}
-        {!turn.waiting && curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={labelOf(curve)} name={ends[at]} beat={beat} player={player} /> })}
+        {!turn.waiting && curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} fn={curve.fn} plot={plot} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={labelOf(curve)} name={ends[at]} beat={beat} player={player} /> })}
         {!turn.waiting && turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
         <path className="dt2-wb-curve" data-curve={!turn.waiting && curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />
+        {!turn.waiting && <Knots fn={action.fn} plot={plot} part={drawn} />}
         {turn.waiting && <DrawLayer plot={plot} action={action} svg={svg} draft={draft} live={turn.live && trying} onChange={setDraft} />}
         {main && drawn === 1 && curves.length > 0 && <text className="dt2-wb-plot-label" x={main.x} y={main.y} textAnchor={main.anchor}><Label text={main.text} /></text>}
         {action.label && title && (drawn === 1 || (turn.waiting && !level)) && <text className="dt2-wb-plot-label" data-whole={main && curves.length > 0 ? '' : undefined} {...named('title', copy.spots.quote(plainMath(action.label)))} x={title.x} y={title.y} textAnchor={title.anchor}><Label text={plainMath(action.label)} /></text>}

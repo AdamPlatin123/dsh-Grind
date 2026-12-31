@@ -4,6 +4,7 @@ import { areaName, areaOf, crossed, fnName, hits } from '../../src/client/lectur
 import type { Element } from '../../src/model/lecture/check.js'
 import { read, solve } from '../../src/model/lecture/chalk/incline-model.js'
 import type { Chalk } from '../../src/model/lecture/chalk/types.js'
+import { compileExpr, throughPoints } from '../../src/model/lecture/expr.js'
 import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { dollared } from '../../src/model/lecture/loose.js'
@@ -163,4 +164,29 @@ it('光滑的坡写了 μ = 0，不再说「还缺静摩擦条件」', () => {
   const scene = { at: 120, parts: [{ id: 'p', kind: 'plane', angle: 30, mu: 0, g: 10 }, { id: 'A', kind: 'block', on: 'p', m: 4, state: 'rest' }] } as unknown as Chalk
   expect(read(scene).decision).toBe('slide')
   expect(solve(scene).stage).toBe('down')
+})
+
+describe('一轮一轮数出来的数连成折线', () => {
+  const window: PlotAction = { type: 'plot', id: 'w', fn: 'through(0,1, 1,2, 2,4, 3,8, 4,9, 5,10, 6,11)', xMin: 0, xMax: 6 }
+  it('经过每一个点，中间走直线，两头之外没有值；写成一对一对的括号也认', () => {
+    const fn = compileExpr(window.fn)
+    expect([0, 2, 3, 3.5, 6].map(fn)).toEqual([1, 4, 8, 8.5, 11])
+    expect([fn(-1), fn(7)].every(Number.isNaN)).toBe(true)
+    expect(throughPoints('through((0,1), (1,2))')).toEqual([{ x: 0, y: 1 }, { x: 1, y: 2 }])
+    expect(throughPoints('x^2')).toBeUndefined()
+    for (const wrong of ['through(0,1,2)', 'through(0,1, 0,2)', 'through(0,a, 1,2)']) expect(() => compileExpr(wrong)).toThrow(/cannot read/)
+  })
+  it('刻度落在每一轮上，每个折点都画到', () => {
+    const plot = layoutPlot(window, 540)
+    expect(plot.xTicks).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(plot.points.some((one) => one !== null && Math.abs(one.x - plot.toX(3)) < 1e-6 && Math.abs(one.y - plot.toY(8)) < 1e-6)).toBe(true)
+    expect(fnName(window.fn, 'cwnd')).toBe('cwnd')
+  })
+  it('说一轮翻一倍、到了门限只加 1，眼前只有表：问导师一次；画了折线就不问', () => {
+    const table: Step = { say: '每过完一个 RTT 翻一倍，从 1 涨到 2、4、8。', do: { type: 'table', id: 't', rows: [['RTT', '0', '1', '2'], ['cwnd', '1', '2', '4']] } }
+    const next: Step = { say: '到门限以后不再翻倍，每轮只加 1，涨得慢下来。', do: { type: 'write', id: 'n', text: '到门限后每次加 1' } }
+    const onBoard = new Map<string, Element>()
+    expect(unpictured({ kind: 'lesson', steps: [table, next], onBoard })).toContain('through(')
+    expect(unpictured({ kind: 'lesson', steps: [table, { ...next, do: window }], onBoard })).toBeUndefined()
+  })
 })

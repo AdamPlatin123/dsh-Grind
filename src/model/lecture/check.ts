@@ -5,7 +5,7 @@ import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
 import type { BookPage } from '../book/types.js'
 import { bitsOf, bitWith, hasBits } from './bits.js'
-import { compileExpr } from './expr.js'
+import { compileExpr, throughPoints } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
 import { checkGuess, inviteOf, type GuessAction } from './guess.js'
@@ -188,6 +188,7 @@ export function checkAction(action: Action, known: ReadonlyMap<string, Element>,
       const target = find(action.target, 'plot')
       if (!target) break
       try {
+        if (action.label === undefined && throughPoints(action.fn)) issues.push('a second line through points needs a label that says what it is')
         if (plotRange({ ...target, fn: action.fn }).valid < 0.3) issues.push(`"${action.fn}" has almost no real values between ${target.xMin} and ${target.xMax}`)
       } catch (error) { issues.push(error instanceof Error ? error.message : String(error)) }
       break
