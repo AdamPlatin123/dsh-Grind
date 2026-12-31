@@ -95,7 +95,7 @@ export async function apply(ctx: Context): Promise<void> {
   const efforts: AskEfforts | undefined = lecture && await new AskEfforts(ctx, lecture, models, (id) => side?.store.view(id)?.course.open).load()
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),
-    wake: (sessionId, text, waits) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, desk, efforts })),
+    wake: (sessionId, text, waits, said) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, said, desk, efforts })),
     onAnswer: (count) => activity?.add('answers', count), title: (id) => study.topic(id)?.title, settled: (...at) => recall?.settled(...at) ?? false,
   }
 
@@ -109,8 +109,8 @@ export async function apply(ctx: Context): Promise<void> {
     target.effect(() => registerHttp(server, {
       store,
       tutorRunning: running,
-      prompt: (sessionId, text) => {
-        const go = (): ReturnType<typeof promptSession> => promptSession(ctx, sessionId, text)
+      prompt: (sessionId, text, said) => {
+        const go = (): ReturnType<typeof promptSession> => promptSession(ctx, sessionId, text, said)
         return sessionId ? study.during(sessionId, 'review', go) : go()
       },
     }))
