@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { checkGrow } from '../../src/model/lecture/scene-check.js'
-import { endsOf, fitted, grown, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
+import { endsOf, fitted, grown, halves, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
 import { arranged, namesWare, pipeRoute, wareBox } from '../../src/model/lecture/ware.js'
@@ -125,5 +125,15 @@ describe('实验仪器自己拼到一起', () => {
     expect(view.y + view.h).toBeGreaterThan(55.5)
     const both = grown(parts, { add: [{ id: 'c', is: 'ware', ware: 'car', x: 15, y: 48 }] })
     expect(fitted(both, placesOf(both), new Map(), 5).x).toBeLessThan(0)
+  })
+
+  it('椭圆：海水鼓起来能比着画，箭头停在圆边上而不是方框的角上', () => {
+    const add: ScenePart[] = [{ id: 'sea', is: 'shape', x: 30, y: 35, r: 20, ry: 14 }, { id: 'earth', is: 'shape', x: 30, y: 35, r: 12 }, { id: 'moon', is: 'shape', x: 80, y: 10, r: 5 }, { id: 'pull', is: 'line', from: 'earth', to: 'moon', arrow: true }]
+    expect(checkGrow([], { add })).toEqual([])
+    const parts = grown(add, { change: [{ id: 'sea', r: 24, ry: 11 }] })
+    expect(halves(parts[0]!)).toEqual([24, 11])
+    expect(halves({ ...parts[0]!, turn: 90 })[0]).toBeCloseTo(11)
+    const [start] = endsOf(parts[3]!, parts, placesOf(parts))!
+    expect(Math.hypot(start.x - 30, start.y - 35)).toBeCloseTo(13.4)
   })
 })

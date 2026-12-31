@@ -53,6 +53,8 @@ export interface ScenePart {
   /** 正多边形：半径和几条边，不写边数就是圆。连位置和半径都不写，就是正好包住所有小零件的那一圈，由程序算。 */
   r?: number | undefined
   sides?: number | undefined
+  /** 椭圆：`r` 是横着的一半，`ry` 是竖着的一半。 */
+  ry?: number | undefined
   /** 线：从哪样东西到哪样东西，或者从 x,y 到 x2,y2。 */
   from?: string | undefined
   to?: string | undefined
@@ -82,7 +84,7 @@ export interface ScenePart {
   port?: string | undefined
 }
 export interface SceneAction { type: 'scene'; id: string; parts: ScenePart[]; label?: string | undefined }
-export interface SceneChange { id: string; x?: number | undefined; y?: number | undefined; text?: string | undefined; note?: string | undefined; look?: Look | undefined; tone?: Tone | undefined; r?: number | undefined; on?: string | undefined; fill?: number | undefined; liquid?: Liquid | undefined }
+export interface SceneChange { id: string; x?: number | undefined; y?: number | undefined; text?: string | undefined; note?: string | undefined; look?: Look | undefined; tone?: Tone | undefined; r?: number | undefined; ry?: number | undefined; on?: string | undefined; fill?: number | undefined; liquid?: Liquid | undefined }
 /** 接着往主图上画。`spread`：每一只空着的手都拉上一块新的，来几遍。`clear`：没在 `change` 里提到的旧东西都收起来，换个远近看同一件事。 */
 export interface GrowAction { type: 'grow'; target: string; add?: ScenePart[] | undefined; change?: SceneChange[] | undefined; spread?: number | undefined; clear?: boolean | undefined }
 
@@ -226,7 +228,7 @@ export function sizeOf(part: ScenePart): { readonly w: number; readonly h: numbe
   if (part.is === 'block') return { w: BLOCK_R * 2 * PX, h: BLOCK_R * 2 * PX }
   if (part.is === 'dot') return { w: part.port === undefined ? 24 : 10, h: part.port === undefined ? 24 : 10 }
   if (part.is === 'ware') { const box = wareBox(part, { x: 0, y: 0 }); return { w: (part.ware === 'condenser' ? Math.min(box.w, 38) : box.w) * PX, h: (part.ware === 'condenser' && box.w > box.h ? 10.5 : box.h) * PX } }
-  if (part.is === 'shape' || part.is === 'solid') return { w: (part.r ?? 10) * 2 * PX, h: (part.r ?? 10) * 2 * PX }
+  if (part.is === 'shape' || part.is === 'solid') { const [w, h] = halves(part); return { w: w * 2 * PX, h: h * 2 * PX } }
   return { w: w + (part.is === 'word' ? 20 : 4), h: h + (part.is === 'word' ? 12 : 2) }
 }
 /** `px`：画布的一格是几个像素。 */
@@ -306,22 +308,23 @@ export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(pa
 
 /** 一条线的两头。连着东西的，停在它的边上。 */
 export function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Places, px = PX): readonly [Vec, Vec] | undefined {
-  const pick = (id: string | undefined, x: number | undefined, y: number | undefined): { at: Vec; rect?: Rect } | undefined => {
+  interface End { readonly at: Vec; readonly rect?: Rect; readonly round?: boolean }
+  const pick = (id: string | undefined, x: number | undefined, y: number | undefined): End | undefined => {
     if (id === undefined) return x === undefined || y === undefined ? undefined : { at: { x, y } }
     const [host, at] = [parts.find((one) => one.id === id), places.get(id)]
     // 连着一个点的，一直画到那个点上
-    return host && at && (host.is === 'dot' ? { at } : { at, rect: rectOf(host, at, px) })
+    return host && at && (host.is === 'dot' ? { at } : { at, rect: rectOf(host, at, px), round: host.is === 'shape' && !host.sides })
   }
   const [from, to] = [pick(part.from, part.x, part.y), pick(part.to, part.x2, part.y2)]
   // 只写了仪器上的一个口，另一头就从那个口正对着的外面来
   const beyond = (id: string | undefined, end: { at: Vec } | undefined): { at: Vec } | undefined => { const way = end && outward(parts.find((one) => one.id === id), parts); return way && { at: { x: end.at.x + way.x * 9, y: end.at.y + way.y * 9 } } }
   const [a, b] = [from ?? beyond(part.to, to), to ?? beyond(part.from, from)]
   if (!a || !b) return undefined
-  const edge = ({ at, rect }: { at: Vec; rect?: Rect }, to: Vec): Vec => {
+  const edge = ({ at, rect, round }: End, to: Vec): Vec => {
     if (!rect) return at
     const [dx, dy] = [to.x - at.x, to.y - at.y]
     const far = Math.hypot(dx, dy) || 1
-    const out = Math.min(rect.w / 2 / (Math.abs(dx) || 1e-6), rect.h / 2 / (Math.abs(dy) || 1e-6), 1)
+    const out = round ? Math.min(1, 1 / (Math.hypot(dx / (rect.w / 2), dy / (rect.h / 2)) || 1)) : Math.min(rect.w / 2 / (Math.abs(dx) || 1e-6), rect.h / 2 / (Math.abs(dy) || 1e-6), 1)
     return { x: at.x + dx * out + (dx / far) * 1.4, y: at.y + dy * out + (dy / far) * 1.4 }
   }
   return [edge(a, b.at), edge(b, a.at)]
@@ -340,6 +343,12 @@ export function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readon
   return { x: best.x, y: best.y }
 }
 export const turned = ({ x, y }: Vec, about: Vec, deg: number): Vec => { const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))]; return { x: about.x + (x - about.x) * c - (y - about.y) * s, y: about.y + (x - about.x) * s + (y - about.y) * c } }
+/** 圆和椭圆占的一半宽、一半高；斜着的按转过以后算。 */
+export function halves({ r = 10, ry, sides, turn = 0 }: ScenePart): readonly [number, number] {
+  if (ry === undefined || sides !== undefined) return [r, r]
+  const [c, s] = [Math.cos(rad(turn)), Math.sin(rad(turn))]
+  return [Math.hypot(r * c, ry * s), Math.hypot(r * s, ry * c)]
+}
 export const centreOf = (part: ScenePart, places: Places): Vec => (part.about === undefined ? undefined : places.get(part.about)) ?? { x: FRAME.w / 2, y: FRAME.h / 2 }
 export const corners = ({ r = 10, sides = 0, turn = 0 }: ScenePart, at: Vec): Vec[] => fan(turn - 90, sides).map((way) => reach(at, way, r))
 
@@ -366,12 +375,13 @@ export function fitted(parts: readonly ScenePart[], places: Places, tags: Readon
 export function boundsOf(parts: readonly ScenePart[], places: Places = placesOf(parts)): Rect {
   let [x0, y0, x1, y1] = [0, 0, FRAME.w, FRAME.h] as [number, number, number, number]
   for (const part of parts) {
-    const { id, is, r = 10 } = part
+    const { id, is } = part
+    const [wide, tall] = halves(part)
     const at = places.get(id)
     if (at && is === 'ware') { const box = wareBox(part, at); [x0, y0, x1, y1] = [Math.min(x0, box.x - 3), Math.min(y0, box.y - 3), Math.max(x1, box.x + box.w + 3), Math.max(y1, box.y + box.h + 3)]; continue }
     if (!at || (is !== 'block' && is !== 'shape')) continue
-    const far = is === 'shape' ? r + 3 : BLOCK_R + REACH
-    ;[x0, y0, x1, y1] = [Math.min(x0, at.x - far), Math.min(y0, at.y - far), Math.max(x1, at.x + far), Math.max(y1, at.y + far)]
+    const [far, deep] = is === 'shape' ? [wide + 3, tall + 3] : [BLOCK_R + REACH, BLOCK_R + REACH]
+    ;[x0, y0, x1, y1] = [Math.min(x0, at.x - far), Math.min(y0, at.y - deep), Math.max(x1, at.x + far), Math.max(y1, at.y + deep)]
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }

@@ -178,9 +178,10 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
     }
     if (part.is === 'shape') {
       const r = mix(was?.r ?? part.r ?? 10, part.r ?? 10, p)
+      const tall = mix(was?.ry ?? was?.r ?? part.ry ?? r, part.ry ?? part.r ?? 10, p)
       const big = was ? 1 : 0.6 + 0.4 * ease(show)
       const outline = part.sides ? corners({ ...part, r: r * big }, at).map((one) => { const { x, y } = toPx(one); return `${x} ${y}` }).join('L') : undefined
-      return outline ? <path key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" opacity={opacity} d={`M${outline}Z`} /> : <circle key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" data-tiny={(part.r ?? 10) <= 2.5 ? '' : undefined} opacity={opacity} cx={c.x} cy={c.y} r={r * big * px} />
+      return outline ? <path key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" opacity={opacity} d={`M${outline}Z`} /> : <ellipse key={part.id} {...common} {...spot(`p${part.id}`, quote ?? spots.sceneShape, 'weak')} className="dt2-wb-scene-shape" data-tiny={(part.r ?? 10) <= 2.5 ? '' : undefined} opacity={opacity} cx={c.x} cy={c.y} rx={r * big * px} ry={tall * big * px} transform={part.ry !== undefined && part.turn ? `rotate(${part.turn} ${c.x} ${c.y})` : undefined} />
     }
     if (part.is === 'block') {
       const place = (leaving ? before : now).places.get(part.id)!
@@ -243,7 +244,9 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
     return <g key={part.id} {...common} opacity={opacity * fade} className="dt2-wb-scene-label" {...spot(`p${part.id}`, quote ?? '')}><Written part={said} at={c} className="dt2-wb-scene-aside" /></g>
   }
 
-  const drawn = [...now.parts, ...before.parts.filter(({ id }) => !kept.has(id))]
+  // 大的垫在底下，小的画在上面：后来才加的那圈海水，不能把地球盖住
+  const spread = (part: ScenePart): number => (part.is === 'shape' ? (part.r ?? 10) * (part.ry ?? part.r ?? 10) : 0)
+  const drawn = [...now.parts, ...before.parts.filter(({ id }) => !kept.has(id))].sort((a, b) => spread(b) - spread(a))
   // 长在膜上的受体、通道，画在膜上面
   const over = onFilm(drawn, now.places)
   const open = free && settled && own.length < MOST_OWN ? freeHands(now.parts, now.places).filter(({ id }) => solid(now.parts.find((part) => part.id === id)) === 1) : []

@@ -67,13 +67,13 @@ const PartSchema = z.strictObject({
   x: Across.optional(), y: Down.optional(), text: z.string().trim().min(1).max(40).optional(), note: z.string().trim().min(1).max(60).optional(),
   look: z.enum(LOOKS).optional(), tone: z.enum(TONES).optional(), thing: z.enum(THINGS).optional(),
   hands: z.number().int().min(1).max(6).optional(), turn: z.number().min(-360).max(360).optional(), on: Id.optional(), hand: z.number().int().min(1).max(6).optional(),
-  r: z.number().min(1).max(60).optional(), sides: z.number().int().min(3).max(12).optional(),
+  r: z.number().min(1).max(60).optional(), ry: z.number().min(1).max(60).optional(), sides: z.number().int().min(3).max(12).optional(),
   from: Id.optional(), to: Id.optional(), x2: Across.optional(), y2: Down.optional(), arrow: z.boolean().optional(), thick: z.boolean().optional(),
   around: z.number().int().min(2).max(12).optional(), about: Id.optional(), by: Id.optional(), side: z.enum(SIDES).optional(),
   solid: z.enum(SOLIDS).optional(), size: z.array(z.number().min(0.2).max(5)).min(3).max(3).optional(), names: z.array(z.string().trim().min(1).max(3)).min(4).max(12).optional(), letters: z.boolean().optional(), at: z.number().min(0).max(1).optional(),
   ware: z.enum(WARES).optional(), fill: z.number().min(0).max(1).optional(), liquid: z.enum(LIQUIDS).optional(),
 })
-const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.optional(), text: z.string().trim().min(1).max(40).optional(), note: z.string().trim().min(1).max(60).optional(), look: z.enum(LOOKS).optional(), tone: z.enum(TONES).optional(), r: z.number().min(1).max(60).optional(), on: Id.optional(), fill: z.number().min(0).max(1).optional(), liquid: z.enum(LIQUIDS).optional() })
+const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.optional(), text: z.string().trim().min(1).max(40).optional(), note: z.string().trim().min(1).max(60).optional(), look: z.enum(LOOKS).optional(), tone: z.enum(TONES).optional(), r: z.number().min(1).max(60).optional(), ry: z.number().min(1).max(60).optional(), on: Id.optional(), fill: z.number().min(0).max(1).optional(), liquid: z.enum(LIQUIDS).optional() })
 
 /** 占整页的百分之几。 */
 const Part = z.number().min(0).max(100)
