@@ -5,6 +5,7 @@ import type {
 } from '../../model/lecture/types.js'
 import { FIGURES, SHEETS } from './views/piles.js'
 import { boardThrough } from '../../model/lecture/board-through.js'
+import { saysPicture } from '../../model/lecture/bring.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -99,8 +100,9 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
  * 插话的回答里多画的几笔只留在那份回答里，接回课里的还是课上的样子。
  *
  * `spoken`：把导师说的话也摆上去，自己读的人用。先说后写的，话在板书上面；说的是一张图，话在图下面，跟着图走。
+ * `narrow`：窄板子上图和字排成一列，图底下写了好些字就看不见图了；再讲到它时在下面重摆一张。宽板子上图一直停在旁边，不用。
  */
-export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[], spoken = false): Group[] {
+export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[], spoken = false, narrow = false): Group[] {
   let source = segments
   const { draw, say, groups } = board(segment => {
     // 只在答到这一问时回看它用到的对象。退回前一段后，举手那一帧可能已不在当前播放列表里。
@@ -122,7 +124,7 @@ export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[],
       })
     }
     return saved.latest
-  })
+  }, narrow)
   beats.forEach((b, i) => {
     const { do: action, beside } = b.step
     const under = spoken && [beside, action].some((a) => a !== undefined && ('target' in a || FIGURES.has(a.type) || SHEETS.has(a.type)))
@@ -135,7 +137,23 @@ export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[],
   return groups
 }
 
-function board(restore?: (segment: Segment) => Map<string, Item>) {
+/** 占多高，按几行字算，够判断图有没有被顶出去就行。 */
+function linesOf({ action }: Item): number {
+  switch (action.type) {
+    case 'write': return action.text.split('\n').length
+    case 'derive': return action.lines.length
+    case 'said': return Math.ceil(action.text.length / 40)
+    case 'term': return 3
+    default: return 5
+  }
+}
+/** 图底下又写了这么多行，图多半已经不在眼前。 */
+const OUT_OF_SIGHT = 5
+/** 能重摆一张的图。表格要接着往里填，实验和主图有自己的摆法，都留在原处。 */
+const AGAIN: ReadonlySet<string> = new Set<Item['kind']>(['plot', 'plane', 'diagram', 'molecule', 'circuit', 'ray'])
+const buried = ({ items }: Group, item: Item): boolean => AGAIN.has(item.kind) && items.slice(items.indexOf(item) + 1).reduce((sum, one) => sum + linesOf(one), 0) >= OUT_OF_SIGHT
+
+function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false) {
   const groups: Group[] = []
   const titled = new Set<string>()
   /** 每样东西课上最新的那一份。 */
@@ -148,7 +166,7 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
   }
   /** 回答里在坐标平面上添的箭头：后面的课要是拿它来拼，就把它也接过来。 */
   const extra = new Map<string, At<VectorAction | TransformAction>[]>()
-  const inside = ({ items }: Group, id: string): Item | undefined => items.find((item) => idOf(item) === id)
+  const inside = ({ items }: Group, id: string): Item | undefined => items.findLast((item) => idOf(item) === id)
   const branches = new Map<string,Map<string,Item>>()
   function branch(segment:Segment) {
     if (segment.kind==='lesson') return
@@ -158,10 +176,11 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
     }
     return branches.get(segment.id)
   }
-  const bring = (group: Group, segment: Segment, id: string, key: string): Item | undefined => {
-    const here = inside(group, id)
+  const bring = (group: Group, segment: Segment, id: string, key: string, look = false): Item | undefined => {
+    const there = inside(group, id)
+    const here = there && look && narrow && buried(group, there) ? undefined : there
     const path=branch(segment)
-    const from = here ?? path?.get(id) ?? (segment.frame && path ? undefined : latest.get(id))
+    const from = there ?? path?.get(id) ?? (segment.frame && path ? undefined : latest.get(id))
     if (here || !from) return here
     let borrowed: At<VectorAction | TransformAction>[] = []
     if (from.kind === 'plane' && !segment.frame && extra.has(id)) {
@@ -191,7 +210,11 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
       if (first && 'target' in first) bring(group, segment, first.target, stepKey(segment.id, seen) + (first === ahead?.beside ? ':v' : ''))
     }
     if (!action) return
-    const target = 'target' in action ? bring(group, segment, action.target, key) : undefined
+    if (action.type === 'ask' && saysPicture(action.question)) {
+      const drawn = group.items.findLast(({ kind }) => FIGURES.has(kind))
+      if (drawn) bring(group, segment, idOf(drawn) ?? '', key + ':v', true)
+    }
+    const target = 'target' in action ? bring(group, segment, action.target, key, action.type !== 'cross') : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })
     let item: Made | undefined
     switch (action.type) {
@@ -274,7 +297,7 @@ export function focusOf(groups: readonly Group[], beats: readonly Beat[], active
     const made = step.beside ?? step.do
     if (step.beside && 'id' in step.beside) return key + ':v'
     if (made && ('id' in made || made.type === 'ask')) return key
-    const moved = made && 'target' in made ? group.items.find((item) => idOf(item) === made.target) : undefined
+    const moved = made && 'target' in made ? group.items.findLast((item) => idOf(item) === made.target) : undefined
     if (moved) return moved.at
     // 这一段刚开头，还没画新的：看接过来的那一份
     const brought = i === group.beat ? group.items.find(isCopy) : undefined
@@ -290,7 +313,7 @@ export function pictureOf(groups: readonly Group[], beats: readonly Beat[], acti
   for (let i = active; group && i >= group.beat; i -= 1) {
     const made = beats[i]!.step.beside ?? beats[i]!.step.do
     const id = made && ('target' in made ? made.target : 'id' in made ? made.id : undefined)
-    const item = id === undefined ? undefined : pictures.find((one) => idOf(one) === id)
+    const item = id === undefined ? undefined : pictures.findLast((one) => idOf(one) === id)
     if (item) return item.at
   }
   return pictures.find(isCopy)?.at

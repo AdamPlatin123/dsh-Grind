@@ -11,6 +11,8 @@ const NOT_PICTURES: ReadonlySet<string> = new Set<Element['type']>(['table', 've
 /** 「地图上」「意图上」不是板上的图。 */
 const SAYS = /(?<![地意企试贪])图[上里中]|[看照对]着?(?:这张)?图(?!书)|[这那]张图|\b(?:in|on|from) (?:the|this|that) (?:picture|drawing|diagram|figure|graph|plot)\b|\bthis (?:picture|drawing|diagram|figure)\b/i
 
+export const saysPicture = (text: string): boolean => SAYS.test(text.replace(/\$[^$]*\$/g, ' '))
+
 type Board = ReadonlyMap<string, Pick<Element, 'type'>>
 const isPicture = (type: string | undefined): boolean => type !== undefined && SIGHTS.has(type) && !NOT_PICTURES.has(type)
 /** 这个动作画的、动的是哪张图。 */
@@ -22,7 +24,7 @@ const draws = (step: Step | undefined, board: Board): boolean => step !== undefi
 
 /** `before`：这一段之前的板书，照讲的顺序。 */
 export function broughtAlong(steps: Step[], before: readonly Pick<Segment, 'steps' | 'dropped'>[], board: Board): Step[] {
-  const at = steps.findIndex(({ say }) => SAYS.test(say.replace(/\$[^$]*\$/g, ' ')))
+  const at = steps.findIndex(({ say }) => saysPicture(say))
   const step = steps[at]
   // 下一步就要画的，说的是那一张
   if (!step || step.beside || steps.slice(0, at + 2).some((one) => draws(one, board))) return steps

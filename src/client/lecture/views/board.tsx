@@ -103,7 +103,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
   const [follow, setFollow] = useState(look === null)
   /** 自己读：导师说的话也摆在板上。换学习者来讲的时候收起来，不然就是照着念。 */
   const reading = view.reading && !talk
-  const groups = useMemo(() => foldBoard(view.beats, segments, reading), [view.beats, segments, reading])
+  const groups = useMemo(() => foldBoard(view.beats, segments, reading, width < SPLIT_WIDTH), [view.beats, segments, reading, width < SPLIT_WIDTH])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusOf(groups, view.beats, view.active)
   /** 插话的时候，正课停在哪样东西上。 */

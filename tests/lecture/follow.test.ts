@@ -139,3 +139,27 @@ describe('主图里线上的字', () => {
   })
   it('线太短：字写到旁边，线还看得见', () => { const { spot } = at([box('甲', 40, 35), box('乙', 58, 35), line]); expect(Math.abs(spot.y - 35)).toBeGreaterThan(2) })
 })
+
+describe('窄板子：图底下写满了字，再讲到它就在眼前重摆一张', () => {
+  const long = note('n1', '一\n二\n三\n四\n五')
+  const ask = (question: string): Action => ({ type: 'ask', question } as Action)
+  const narrow = (...actions: Do[]) => foldBoard(beatsOf(seg('s1', actions)), undefined, false, true)[0]!.items
+  it('上面那张停在原来的样子，新添的画在下面这张；眼睛跟到下面', () => {
+    const beats = beatsOf(seg('s1', [plane, long, add('w'), ask('它朝哪边？')]))
+    const groups = foldBoard(beats, undefined, false, true)
+    expect(groups[0]!.items.map(({ kind, at }) => [kind, at])).toEqual([['plane', 's1:0'], ['write', 's1:1'], ['plane', 's1:2'], ['ask', 's1:3']])
+    expect(groups[0]!.items.filter(({ kind }) => kind === 'plane').map(names)).toEqual([[], ['w']])
+    expect(focusOf(groups, beats, 2)).toBe('s1:2')
+    expect(pictureOf(groups, beats, 3, new Set(['plane']))).toBe('s1:2')
+  })
+  it('底下只有一两行，还看得见，就接着在原图上画', () => {
+    expect(narrow(plane, note('n1'), add('w')).map(({ kind }) => kind)).toEqual(['plane', 'write'])
+  })
+  it('题目说到「图上」，图也跟到题的上面', () => {
+    expect(narrow(plane, long, ask('图上哪个箭头更长？')).map(({ kind }) => kind)).toEqual(['plane', 'write', 'plane', 'ask'])
+    expect(narrow(plane, long, ask('2 加 3 等于几？')).map(({ kind }) => kind)).toEqual(['plane', 'write', 'ask'])
+  })
+  it('宽板子上图一直在旁边，不重摆', () => {
+    expect(fold(seg('s1', [plane, long, add('w')]))[0]!.items).toHaveLength(2)
+  })
+})
