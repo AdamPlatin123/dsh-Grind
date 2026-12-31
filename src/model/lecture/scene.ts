@@ -330,17 +330,27 @@ export function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Pla
   return [edge(a, b.at), edge(b, a.at)]
 }
 /** 线上的字写在哪：平时在正中间；那里有别的东西挡着就沿着线挪一挪，线太短、写上去会把线整条盖住，就写到旁边。 */
-export function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px = PX): Vec {
+export function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px = PX, busy: readonly Rect[] = []): Vec {
   const own = rectOf({ id: '', is: 'text', text }, { x: 0, y: 0 }, px)
   const long = Math.hypot(b.x - a.x, b.y - a.y) || 1
   const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long]
   const covers = Math.abs(ux) * own.w + Math.abs(uy) * own.h > long * 0.8
-  const taken = parts.flatMap((part) => { const at = places.get(part.id); return at && (part.is === 'box' || part.is === 'thing' || part.is === 'text' || part.is === 'word' || part.is === 'dot') ? [rectOf(part, at, px)] : [] })
+  const taken = parts.flatMap((part) => { const at = places.get(part.id); return at && (part.is === 'box' || part.is === 'thing' || part.is === 'text' || part.is === 'word' || part.is === 'dot') ? [rectOf(part, at, px), ...(part.is === 'dot' && part.text && part.port === undefined ? [rectOf({ ...part, is: 'text' }, reach(at, at.hands[0] ?? -45, 16 / px), px)] : [])] : [] }).concat(busy)
   const away = (Math.abs(uy) * own.w + Math.abs(ux) * own.h) / 2 + 0.8
-  const spots = [0.5, 0.4, 0.6, 0.3, 0.7].flatMap((t) => [0, -away, away].map((off, i) => ({ x: a.x + (b.x - a.x) * t + uy * off, y: a.y + (b.y - a.y) * t - ux * off, extra: Math.abs(t - 0.5) * 8 + (i === 0 ? (covers ? 40 : 0) : 6) })))
+  const inside = (at: number, half: number, most: number): number => (Math.min(a.x, b.x) < 0 || Math.max(a.x, b.x) > FRAME.w || half * 2 + 2 > most ? at : Math.min(most - half - 1, Math.max(half + 1, at)))
+  const spots = [0.5, 0.4, 0.6, 0.3, 0.7].flatMap((t) => [0, -away, away, -away - own.h, away + own.h].map((off, i) => ({ x: inside(a.x + (b.x - a.x) * t + uy * off, own.w / 2, FRAME.w), y: a.y + (b.y - a.y) * t - ux * off, extra: Math.abs(t - 0.5) * 8 + (i === 0 ? (covers ? 40 : 0) : i < 3 ? 6 : 14) })))
   const cost = ({ x, y, extra }: Vec & { extra: number }): number => { const rect = { x: x - own.w / 2, y: y - own.h / 2, w: own.w, h: own.h }; return extra + taken.reduce((sum, one) => sum + cross(one, rect), 0) * 4 + outside(rect) * 4 }
   const best = spots.reduce((one, two) => (cost(two) < cost(one) - 0.01 ? two : one))
   return { x: best.x, y: best.y }
+}
+/** 每条线上的字占着哪一块，先画的先占，后来的让开。 */
+export function lineNames(parts: readonly ScenePart[], places: Places, px: number): ReadonlyMap<string, Rect> {
+  const out = new Map<string, Rect>()
+  for (const part of parts) {
+    const ends = part.is === 'line' && part.text && part.look !== 'gone' ? endsOf(part, parts, places, px) : undefined
+    if (ends) out.set(part.id, rectOf({ ...part, is: 'text' }, labelAt(ends, part.text!, parts, places, px, [...out.values()]), px))
+  }
+  return out
 }
 export const turned = ({ x, y }: Vec, about: Vec, deg: number): Vec => { const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))]; return { x: about.x + (x - about.x) * c - (y - about.y) * s, y: about.y + (x - about.x) * s + (y - about.y) * c } }
 /** 圆和椭圆占的一半宽、一半高；斜着的按转过以后算。 */

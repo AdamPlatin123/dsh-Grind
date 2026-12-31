@@ -10,7 +10,7 @@ import { Label } from '../../ui/label.js'
 import { bondsOf } from '../../../model/lecture/bonds.js'
 import { BondView } from './bond.js'
 import { FigureName } from './twins.js'
-import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, fitted, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
+import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, fitted, freeHands, FRAME, grown, labelAt, lineNames, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
 import { arranged, pipeRoute } from '../../../model/lecture/ware.js'
@@ -36,7 +36,7 @@ const solid = (part: ScenePart | undefined): number => SOLID[part?.look ?? 'plai
 /** 先画图形，再画线，再画东西，字在最上面。 */
 const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'ware', 'pipe', 'line', 'dot', 'block', 'thing', 'box', 'text', 'word']
 
-interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
+interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number; readonly names: ReadonlyMap<string, Rect> }
 function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
   const first = arranged(raw, placesOf(raw))
   const parts = dressed(first, placesOf(first))
@@ -46,7 +46,7 @@ function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
   if (parts.some(({ is }) => is === 'ware')) for (let i = 0; i < 2; i += 1) { const near = Math.min(w / view.w, h / view.h); view = fitted(parts, spots, tagsOf(parts, spots, near), near) }
   const px = Math.min(w / view.w, h / view.h)
   const places = dotsClear(parts, spots, px)
-  return { parts, places, view, px, tags: tagsOf(parts, places, px) }
+  return { parts, places, view, px, tags: tagsOf(parts, places, px), names: lineNames(parts, places, px) }
 }
 const EMPTY: readonly ScenePart[] = []
 
@@ -69,6 +69,9 @@ function ringOf(parts: readonly ScenePart[], last: string): number {
   }
   return best
 }
+
+/** 排在这条线前面的那些线，字都写在哪。 */
+function earlier(names: ReadonlyMap<string, Rect>, id: string): Rect[] { const all = [...names]; const mine = all.findIndex(([one]) => one === id); return (mine < 0 ? all : all.slice(0, mine)).map(([, rect]) => rect) }
 
 function Written({ part, at, className }: { readonly part: ScenePart; readonly at: Vec; readonly className: string }): ReactNode {
   const { text, note, h } = wordsOf(part)
@@ -148,7 +151,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
             const film = isMembrane(part) && look !== 'ghost'
             return <Fragment key={i}>{film && <Membrane a={from} b={to} show={ease(show)} />}<path {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} data-thick={part.thick ? '' : undefined} data-film={film ? '' : undefined} d={`M${from.x} ${from.y}L${to.x} ${to.y}`} pathLength={look === 'ghost' ? undefined : 1} strokeDasharray={look === 'ghost' ? '3 7' : '1 1'} strokeDashoffset={look === 'ghost' ? undefined : 1 - ease(show)} markerEnd={part.arrow && show > 0.96 ? `url(#dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'})` : undefined} /></Fragment>
           })}
-          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { if (isMembrane(part)) return filmName(toPx(a), toPx(b)); const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px)); return { x: mid.x, y: mid.y + 5 } })()}><Label text={said.text} /></text></g>}
+          {said.text && <g opacity={swap ? Math.abs(grown01 - 0.5) * 2 : clamp01(show * 2 - 1)}><text className="dt2-wb-scene-aside" {...spot(`p${part.id}`, quote ?? '')} {...((): Vec => { if (isMembrane(part)) return filmName(toPx(a), toPx(b)); const mid = toPx(labelAt([a, b], said.text, state.parts, spread, px, earlier(state.names, part.id))); return { x: mid.x, y: mid.y + 5 } })()}><Label text={said.text} /></text></g>}
         </g>
       )
     }

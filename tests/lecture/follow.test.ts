@@ -8,7 +8,7 @@ import type { Beat } from '../../src/client/lecture/order.js'
 import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
 import { CALM_MS, unseen } from '../../src/model/lecture/seen.js'
-import { endsOf, labelAt, placesOf, rectOf } from '../../src/model/lecture/scene.js'
+import { cross, endsOf, labelAt, lineNames, placesOf, rectOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import type { Action, Lecture, Segment } from '../../src/model/lecture/types.js'
 
@@ -136,6 +136,13 @@ describe('主图里线上的字', () => {
     const { spot, places } = at([box('甲', 10, 35), box('乙', 90, 35), middle, line])
     const [a, b] = [rectOf(middle, places.get('丙')!), rectOf({ id: '', is: 'text', text: '约好了' }, spot)]
     expect(Math.max(a.x, b.x) >= Math.min(a.x + a.w, b.x + b.w) || Math.max(a.y, b.y) >= Math.min(a.y + a.h, b.y + b.h)).toBe(true)
+  })
+  it('两个箭头挨着，字不压在一起，也不伸到画布外面', () => {
+    const parts: ScenePart[] = [{ id: '乙', is: 'dot', x: 11, y: 37, text: '乙' }, { id: 'one', is: 'line', x: 11, y: 31, x2: 16.4, y2: 31, arrow: true, text: '乙：最少' }, { id: 'two', is: 'line', x: 11, y: 37, x2: 1, y2: 37, arrow: true, text: '乙：相对地球向外' }]
+    const names = lineNames(parts, placesOf(parts), 5)
+    const [one, two] = [names.get('one')!, names.get('two')!]
+    expect(two.x).toBeGreaterThanOrEqual(0)
+    expect(cross(one, two)).toBeLessThan(0.5)
   })
   it('线太短：字写到旁边，线还看得见', () => { const { spot } = at([box('甲', 40, 35), box('乙', 58, 35), line]); expect(Math.abs(spot.y - 35)).toBeGreaterThan(2) })
 })
