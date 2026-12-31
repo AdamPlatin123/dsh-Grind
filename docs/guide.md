@@ -214,10 +214,30 @@
 
 - **GPT-SoVITS**，在你自己的电脑上念，能仿一段录音里的声音。装之前会先列出这台电脑的芯片、内存、剩余空间、要下载多少、大概念得多快，还缺什么工具，看过再决定装不装。用 NVIDIA 显卡约下载 7 GB，装好占约 11 GB；Mac 和没有显卡的电脑约下载 4 GB，占约 7 GB。Intel 芯片的 Mac 装不了；没有 NVIDIA 显卡的 Windows 电脑多半跟不上，不建议装。已经在别处装好的，填地址就能连。
 - **社区音色**，别人整理好的角色声音，下载以后由 GPT-SoVITS 来念。只有维护者看过的合集和审过的投稿，下载后会核对内容，权重里夹带程序的不会用。这些声音属于角色背后的公司和配音演员，只能自己学习用，不能商用，也别把文件再传给别人。想投稿自己的声音，点「投稿音色」。
-- **OpenAI 兼容的服务**，填地址和 API Key，自己选音色。收不收费看那家服务。
+- **其他服务**，国内外常见的配音服务和装在自己电脑上的配音程序，见下面「接一家配音服务」。收不收费看那家。
 - **Windows SAPI 5 语音**，只有 Windows 有。装好 SAPI 5 语音引擎（比如 NaturalVoiceSAPIAdapter），它的声音会单独列一组，能直接试听。名字带 Online 或 Azure 的，要念的文字会发给微软在线合成，Azure 按你自己的订阅收费。Windows 自带的声音在本机合成；别的引擎联不联网，看它自己的说明。
 
 选的声音念不出来时，会先用电脑自带的声音接着讲，好了再换回去，提示里会说是哪边的问题。上传录音前，请先确认那是你自己的声音，或者声音的主人同意你这样用。
+
+### 接一家配音服务
+
+在「语音」里点「其他服务」，再点「接一家」：选哪家，填 Key，勾要用的声音，存好以后先试听，再点「选用」。
+
+现成的有这些，地址和常用的声音都填好了：
+
+- 国内：小米 MiMo、豆包语音（3.0 和 2.0）、阿里百炼、MiniMax、硅基流动、智谱、阶跃星辰、腾讯云、百度智能云、讯飞（超拟人和在线合成）、有道智云、阿里云智能语音交互、华为云、标贝、出门问问、模力方舟、思必驰。
+- 国外：微软 Azure、OpenRouter、Gemini、Google Cloud、ElevenLabs、Amazon Polly、MiniMax 国际站、Fish Audio、xAI、Mistral、Inworld、Cartesia、Deepgram、Together、DeepInfra、AssemblyAI、Speechify、Murf、Smallest、Soniox、HeyGen、NVIDIA、Naver、IBM、Neuphonic、Gradium、Rime、Groq、Unreal Speech。
+- 装在自己电脑上的：openai-edge-tts、Kokoro、IndexTTS、CosyVoice、Fish Speech、vLLM-Omni、Qwen3-TTS、ChatTTS、VOICEVOX、AivisSpeech、Bert-VITS2、Chatterbox、XTTS、Coqui、Piper、AllTalk、Orpheus、F5-TTS、VoxCPM、LocalAI、Speaches、mlx-audio、Ollama、MaryTTS，还有安卓手机自带的声音。程序要你自己先装好、开着。
+
+几件要知道的事：
+
+- 现成的声音只列了几个常用的。有「取回全部声音」的，填好 Key 点一下，把那家的声音都取回来挑。没有的，照它文档里的编号自己写一个。
+- 要念外语，先看那个声音会不会说。小米、腾讯、百度、华为只会中文和英语。有「念哪种话」的，最好选定，不然一句话太短时可能认错。
+- **Edge 的声音**没有官方接口。一个办法是填微软 Azure 的 Key，声音是同一批，每个月有免费的字数；另一个是在电脑上装 [openai-edge-tts](https://github.com/travisvn/openai-edge-tts)，它有时会被微软挡回来。
+- OpenAI 自己的 `tts-1`、`tts-1-hd` 和 `gpt-4o-mini-tts` 在 2027 年 1 月 6 日停用，所以没有单独列。
+- 列表里没有的：接口跟 OpenAI 一样的，选「OpenAI 兼容接口」；不一样的选「自己填接口」，把它文档里的例子抄过来，要念的字写成 `{{text}}`，声音写成 `{{voice}}`，Key 写成 `{{key}}`。
+
+Key 只存在你这台电脑上，只发给你填的那个地址。要念的那句话会发给那家服务。
 
 ## 开口讲
 

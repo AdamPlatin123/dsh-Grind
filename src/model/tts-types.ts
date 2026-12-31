@@ -122,6 +122,10 @@ export interface OpenAiTtsVoice {
 
 export interface OpenAiTtsEndpoint {
   readonly id: string
+  /** 哪一家（见 `voices/kinds.ts`）。没写就是「OpenAI 兼容」，以前配好的都是这样。 */
+  readonly kind?: string | undefined
+  /** 这一家另外要填的：地区、应用编号这些。 */
+  readonly extra?: Readonly<Record<string, string>> | undefined
   readonly name: string
   readonly baseUrl: string
   readonly apiKey?: string | undefined
@@ -203,6 +207,8 @@ export interface SetupCheckView {
 
 export interface OpenAiTtsEndpointView {
   readonly id: string
+  readonly kind?: string | undefined
+  readonly extra?: Readonly<Record<string, string>> | undefined
   readonly name: string
   readonly baseUrl: string
   readonly hasKey: boolean

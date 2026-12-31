@@ -32,6 +32,7 @@ import {
   SessionBodySchema,
   CommunityImportSchema,
   OpenAiTestSchema,
+  VoiceListSchema,
 } from './voice-bodies.js'
 import { PackError, checkWeights } from './voice-pack.js'
 
@@ -323,6 +324,20 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
       const { apiKey: secret, ...safe } = await store.upsertOpenAiEndpoint(parsed.data)
       return json(res, 200, { ok: true, endpoint: { ...safe, hasKey: Boolean(secret) }, ...(await stateView()) })
+    }
+
+    if (route === 'POST /openai/voices') {
+      const parsed = VoiceListSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
+      await store.reload()
+      const { id, locale, ...service } = parsed.data
+      const kept = store.config.openai.find((one) => one.id === id)?.apiKey
+      try {
+        return json(res, 200, { ok: true, voices: await speech.voicesOf({ ...service, apiKey: service.apiKey || kept }, locale) })
+      } catch (error) {
+        const { code, detail } = error instanceof SpeechError ? error : new SpeechError('failed')
+        return json(res, 502, { ok: false, error: { code, ...(detail ? { message: detail } : {}) } })
+      }
     }
 
     if (route === 'POST /openai/endpoint/delete') {
