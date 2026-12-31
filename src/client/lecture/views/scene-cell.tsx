@@ -46,16 +46,57 @@ export function filmName(a: Vec, b: Vec): Vec {
   return top.y > 28 ? { x: top.x, y: top.y - 12 } : { x: low.x, y: low.y + 24 }
 }
 
-/** 圆心落在膜上的图形：受体、通道这些。 */
+/** 圆心落在膜上、或者补在两截膜中间的图形：受体、通道这些。 */
 export function onFilm(parts: readonly ScenePart[], places: Places): ReadonlySet<string> {
   const films = parts.filter((part) => isMembrane(part) && part.x2 !== undefined && part.y2 !== undefined && part.x !== undefined && part.y !== undefined)
   if (films.length === 0) return new Set()
   return new Set(parts.filter((part) => {
-    const at = part.is === 'shape' ? places.get(part.id) : undefined
+    const at = part.is === 'shape' && (part.r ?? 10) > 2.5 ? places.get(part.id) : undefined
+    const slack = (part.r ?? 10) + 4
     return at !== undefined && films.some(({ x = 0, y = 0, x2 = 0, y2 = 0 }) => {
       const long = Math.hypot(x2 - x, y2 - y) || 1
       const along = ((at.x - x) * (x2 - x) + (at.y - y) * (y2 - y)) / long
-      return along >= 0 && along <= long && Math.abs((at.x - x) * (y2 - y) - (at.y - y) * (x2 - x)) / long < 1.5
+      return along >= -slack && along <= long + slack && Math.abs((at.x - x) * (y2 - y) - (at.y - y) * (x2 - x)) / long < 1.5
     })
   }).map(({ id }) => id))
+}
+
+const GATE = /受体|通道|载体|离子泵|\b(?:receptor|channel|pump|carrier)s?\b/i
+/**
+ * 导师按坐标随手摆的名字，挪到它说的那样东西旁边：「受体」挨着膜上的受体，「Na⁺」写进旁边那个小圆点里。
+ * 离得已经最近的不动。
+ */
+export function dressed(parts: readonly ScenePart[], places: Places): readonly ScenePart[] {
+  const at = (part: ScenePart): Vec | undefined => places.get(part.id)
+  const seen = parts.filter(({ look }) => look !== 'gone')
+  const names = seen.filter((part) => part.is === 'text' && part.by === undefined && part.text !== undefined && !part.note && at(part) !== undefined)
+  if (names.length === 0) return parts
+  const shapes = seen.filter((part) => part.is === 'shape' && at(part) !== undefined)
+  const gates = onFilm(seen, places)
+  const change = new Map<string, ScenePart | null>()
+  for (const name of names) {
+    const here = at(name)!
+    const near = shapes.map((shape) => ({ shape, far: Math.hypot(at(shape)!.x - here.x, at(shape)!.y - here.y) - (shape.r ?? 10) })).sort((a, b) => a.far - b.far)
+    const tiny = near.find(({ shape, far }) => (shape.r ?? 10) <= 2.5 && far < 13 && !change.has(shape.id))
+    if (tiny && ionOf({ ...name, is: 'dot' })) {
+      change.set(tiny.shape.id, { ...tiny.shape, is: 'dot', text: name.text, r: undefined })
+      change.set(name.id, null)
+      continue
+    }
+    if (!GATE.test(name.text!) || name.text!.length > 12) continue
+    const gate = near.find(({ shape }) => gates.has(shape.id))?.shape
+    if (!gate || near[0]!.shape === gate) continue
+    const spot = at(gate)!
+    const flat = parts.some((film) => isMembrane(film) && Math.abs((film.x2 ?? 0) - (film.x ?? 0)) > Math.abs((film.y2 ?? 0) - (film.y ?? 0)))
+    const wide = [...name.text!].reduce((sum, one) => sum + (/[\u3000-\u9fff]/.test(one) ? 2.7 : 1.5), 0) / 2
+    const free = (way: number): number => Math.min(99, ...shapes.filter((one) => one !== gate).map((one) => {
+      const c = at(one)!
+      const there = flat ? { x: spot.x, y: spot.y + way * ((gate.r ?? 10) + 5) } : { x: spot.x + way * ((gate.r ?? 10) + wide + 2), y: spot.y }
+      return Math.hypot(c.x - there.x, c.y - there.y)
+    }))
+    const usual = (flat ? here.y - spot.y : here.x - spot.x) < 0 ? -1 : 1
+    const way = free(usual) >= wide + 2 ? usual : -usual
+    change.set(name.id, { ...name, ...(flat ? { x: spot.x, y: spot.y + way * ((gate.r ?? 10) + 5) } : { x: spot.x + way * ((gate.r ?? 10) + wide + 2), y: spot.y }) })
+  }
+  return change.size === 0 ? parts : parts.flatMap((part) => { const next = change.get(part.id); return next === null ? [] : [next ?? part] })
 }

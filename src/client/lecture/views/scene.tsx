@@ -20,7 +20,7 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { clamp01, ease, useProgress } from './progress.js'
-import { filmName, Ion, ionOf, isMembrane, Membrane, onFilm } from './scene-cell.js'
+import { dressed, filmName, Ion, ionOf, isMembrane, Membrane, onFilm } from './scene-cell.js'
 import { sketchBox } from './sketch.js'
 
 type SceneItem = Extract<Item, { kind: 'scene' }>
@@ -35,7 +35,8 @@ const solid = (part: ScenePart | undefined): number => SOLID[part?.look ?? 'plai
 const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'line', 'dot', 'block', 'thing', 'box', 'text', 'word']
 
 interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
-function stateOf(parts: readonly ScenePart[], w: number, h: number): State {
+function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
+  const parts = dressed(raw, placesOf(raw))
   const spots = placesOf(parts)
   const view = boundsOf(parts, spots)
   const px = Math.min(w / view.w, h / view.h)
