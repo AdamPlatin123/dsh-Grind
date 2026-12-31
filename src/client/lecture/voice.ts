@@ -83,6 +83,30 @@ export async function listVoices(locale: Locale): Promise<{ name: string; good: 
   return [...new Map(names.map((voice) => [voice.name, voice])).values()].sort((a, b) => Number(b.good) - Number(a.good))
 }
 
+export interface SapiVoiceName {
+  readonly name: string
+  readonly culture: string
+}
+
+/** 宿主从 Windows SAPI 5 枚举到的声音（支持 NaturalVoiceSAPIAdapter 及其他 SAPI 引擎）。非 Windows 或读取失败时为空。 */
+export async function listSapiVoices(locale: Locale): Promise<SapiVoiceName[]> {
+  try {
+    const reply = await fetch('/diagnostic-tutor/voice/sapi/voices', { headers: { accept: 'application/json' } })
+    if (!reply.ok) return []
+    const body = (await reply.json()) as { voices?: unknown }
+    if (!Array.isArray(body.voices)) return []
+    const out = new Map<string, SapiVoiceName>()
+    for (const row of body.voices) {
+      if (!row || typeof row !== 'object') continue
+      const { name, culture } = row as { name?: unknown; culture?: unknown }
+      if (typeof name !== 'string' || typeof culture !== 'string' || !name.trim() || !culture.trim()) continue
+      if (!culture.replace('_', '-').toLowerCase().startsWith(locale)) continue
+      out.set(name, { name, culture })
+    }
+    return [...out.values()]
+  } catch { return [] }
+}
+
 export interface ChosenVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly warmed?: boolean | undefined

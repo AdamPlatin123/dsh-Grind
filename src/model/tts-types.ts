@@ -3,7 +3,7 @@
  */
 import { CLOUD_VOICES } from './lecture/timing.js'
 
-export const TTS_PROVIDERS = ['system', 'deepseek', 'gptsovits', 'openai'] as const
+export const TTS_PROVIDERS = ['system', 'sapi', 'deepseek', 'gptsovits', 'openai'] as const
 export type TtsProvider = (typeof TTS_PROVIDERS)[number]
 
 export const GPTSOVITS_LANGS = ['zh', 'en', 'ja', 'ko', 'yue', 'auto'] as const
@@ -239,6 +239,7 @@ export interface CommunityJobView {
 
 export type ParsedVoiceChoice =
   | { readonly provider: 'system'; readonly name?: string | undefined }
+  | { readonly provider: 'sapi'; readonly name: string }
   | { readonly provider: 'deepseek'; readonly voice: (typeof CLOUD_VOICES)[number] }
   | { readonly provider: 'gptsovits'; readonly voiceId: string }
   | { readonly provider: 'openai'; readonly endpointId: string; readonly voiceId: string }
@@ -249,6 +250,11 @@ export function parseVoiceChoice(choice: string): ParsedVoiceChoice {
   if (choice.startsWith('system:')) {
     const name = choice.slice(7)
     return name ? { provider: 'system', name } : { provider: 'system' }
+  }
+  if (choice.startsWith('sapi:')) {
+    const name = choice.slice(5).trim()
+    if (name && name.length <= 160 && !/[\r\n]/.test(name)) return { provider: 'sapi', name }
+    return { provider: 'system' }
   }
   if (choice.startsWith('deepseek:')) {
     const id = choice.slice(9)
@@ -274,4 +280,4 @@ export function parseVoiceChoice(choice: string): ParsedVoiceChoice {
 }
 
 /** 校验 `BoardPrefs.voice` 的合法格式。 */
-export const VOICE_PREF_RE = /^(system:.+|deepseek:(stella|tide)|gptsovits:[A-Za-z0-9][A-Za-z0-9_-]{0,63}|openai:[A-Za-z0-9][A-Za-z0-9_-]{0,63}:[A-Za-z0-9][A-Za-z0-9_-]{0,63})$/
+export const VOICE_PREF_RE = /^(system:.+|sapi:[^\r\n]{1,160}|deepseek:(stella|tide)|gptsovits:[A-Za-z0-9][A-Za-z0-9_-]{0,63}|openai:[A-Za-z0-9][A-Za-z0-9_-]{0,63}:[A-Za-z0-9][A-Za-z0-9_-]{0,63})$/

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { chosenVoice, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
+import { chosenVoice, listSapiVoices, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
 
 class Utterance { voice: unknown; lang = ''; rate = 1; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void; onerror?: () => void; constructor(readonly text: string) {} }
 function install(voices: { name: string; lang: string; localService: boolean; default: boolean }[]) {
@@ -14,6 +14,23 @@ const log = () => { const events: string[] = []; return { events, options: { rat
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('系统语音', () => {
+  it('SAPI 声音：任意 SAPI 引擎都接收、按语言筛并去重', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, voices: [
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
+      { name: 'Microsoft Huihui Desktop', culture: 'zh-CN', source: 'system' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
+      { name: 'Microsoft Zira Online', culture: 'en-US', source: 'adapter' },
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
+    ] }))))
+    expect(await listSapiVoices('zh')).toEqual([
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN' },
+      { name: 'Microsoft Huihui Desktop', culture: 'zh-CN' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
+    ])
+    expect(await listSapiVoices('en')).toEqual([{ name: 'Microsoft Zira Online', culture: 'en-US' }])
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 500 })))
+    expect(await listSapiVoices('zh')).toEqual([])
+  })
   it('会联网合成的语音不用', async () => {
     vi.useFakeTimers()
     install([{ ...local, name: 'Google 普通话', localService: false }])
