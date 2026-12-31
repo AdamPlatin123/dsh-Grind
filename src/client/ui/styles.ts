@@ -238,6 +238,8 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 }
 body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --dc-light: #b97f1f; }
 .dt2-dc-paper { display: block; width: 100%; height: auto; margin: 0 auto; color: var(--dc-ink); font-family: inherit; user-select: none; overflow: visible; }
+/* 题图再高也要露出选项 */
+.dt2-dc[data-dc-mode="question"] > .dt2-dc-paper { max-height: max(230px, 42vh); }
 .dt2-dc-paper text { font-family: inherit; letter-spacing: normal; }
 .dt2-dc-hot, .dt2-dc-pins g { cursor: pointer; outline: none; }
 .dt2-dc-pins { touch-action: none; }

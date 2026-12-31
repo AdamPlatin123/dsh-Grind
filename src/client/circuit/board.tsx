@@ -68,7 +68,7 @@ function WiringCard({item,action}:{item:Sheet;action:Sheet['action']}):ReactNode
   const fresh=last?.action.circuit&&!last.action.trace?d.parts.filter(p=>!before!.parts.some(q=>q.id===p.id&&q.kind===p.kind)).map(p=>p.id):[]
   return <div className="dt2-dc" data-dc-mode="wiring">
     {label&&<strong><Line text={label}/></strong>}
-    <Drawing circuit={d} emphasis={fresh.length?fresh:trace?.split('-')??[]} pins={[]}/>
+    <Drawing circuit={d} emphasis={fresh.length?fresh:trace?.split('-')??[]} along={!fresh.length} pins={[]}/>
   </div>
 }
 export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlayer;turn:Turn}):ReactNode{

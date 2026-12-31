@@ -72,4 +72,22 @@ export function wiringProblems(d: Circuit): string[] {
 }
 
 /** 导师回头看板上有什么。 */
+/** 讲「电流从 VIN 经 D1、RL、D4 回来」时，中间那几段导线也要亮，不然路是断的。从电源出发的一圈收得拢。 */
+export function litLeads(d: Circuit, leads: readonly { readonly a: string; readonly b: string }[], names: readonly string[]): ReadonlySet<number> {
+  const lit = new Set<number>()
+  const stops = names.map((name) => { const part = d.parts.find(({ id }) => id === name); return part ? pinsOf(part) : [...(d.ends ?? []), ...(d.nodes ?? [])].filter((one) => one.name === name).map(({ at }) => at) }).filter((pins) => pins.length > 0)
+  const legsOf = stops.slice(1).map((to, i) => [stops[i]!, to] as const)
+  if (stops.length > 2 && d.parts.some(({ id, kind }) => names.includes(id) && /^(?:source|ac|current)$/.test(kind))) legsOf.push([stops.at(-1)!, stops[0]!])
+  for (const [from, to] of legsOf) {
+    const came = new Map<string, readonly [string, number] | null>(from.map((at) => [at, null]))
+    const queue = [...from]
+    for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
+      if (to.includes(at)) { for (let step = came.get(at); step; step = came.get(step[0])) lit.add(step[1]); break }
+      const here = at
+      leads.forEach(({ a, b }, i) => { const next = a === here ? b : b === here ? a : undefined; if (next !== undefined && !came.has(next)) { came.set(next, [here, i]); queue.push(next) } })
+    }
+  }
+  return lit
+}
+
 export const drawnFacts = (netlist: string): string => `${netlist}. Drawn only: no values are computed, so work out any number yourself.`

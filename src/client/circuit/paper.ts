@@ -123,7 +123,8 @@ export function page(d:Circuit,g:Layout,grid=false){
     // 受控源旁边写的就是它的式子，编号不用写
     const word=known(p),told=drawn?/^([^\s=≈]{1,5})\s*([=≈].*)$/.exec(word):null
     // 导师把名字写在数里了（「rπ = 3.11 kΩ」），编号就不再写一遍
-    const caption=!word?[p.id]:p.kind==='controlled'?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[p.id,word]
+    const own=drawn&&word&&/^[A-Za-zπβ]{1,5}\d{0,2}$/.test(word)&&word[0]!.toLowerCase()===p.id[0]!.toLowerCase()
+    const caption=!word?[p.id]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[p.id,word]
     if(tri){
       const wide=Math.max(...caption.map(span))*base+7
       return [p.id,put(caption,base,Math.max(66,Math.min(wide,96)),(w,h)=>p.kind==='opamp'?

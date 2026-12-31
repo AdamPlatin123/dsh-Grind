@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { Drawing } from '../src/client/circuit/drawing.js'
 import { QuestionFigure } from '../src/client/circuit/question.js'
 import { AC_PATH, COMMON_EMITTER } from '../src/host/lecture/demo-guidance.js'
+import { litLeads } from '../src/model/circuit/drawn.js'
 import { checkDrawing, diagramFacts } from '../src/model/circuit/lesson.js'
+import { layout } from '../src/model/circuit/plan.js'
 import type { Circuit } from '../src/model/circuit/plan.js'
 import { circuitProblems, questionCircuit, workFigureProblems } from '../src/model/circuit/quiz.js'
 import { BoardCircuitSchema, CircuitSchema } from '../src/model/circuit/schema.js'
@@ -59,4 +61,20 @@ it('小测和课后题也能带放大电路的图：报了一堆元件值却没�
   const html=renderToStaticMarkup(<QuestionFigure circuit={COMMON_EMITTER} answered />)
   expect(html).toContain('data-dc-mode="question"')
   expect(html).not.toContain('自己试试')
+})
+
+it('点亮一圈时，中间的导线也亮，收得拢；没走到的不亮',()=>{
+  const bridge:Circuit={
+    parts:[{id:'D1',kind:'diode',a:'A3',b:'A1'},{id:'D2',kind:'diode',a:'D3',b:'D1'},{id:'D3',kind:'diode',a:'A5',b:'A3'},{id:'D4',kind:'diode',a:'D5',b:'D3'},
+      {id:'VIN',kind:'ac',a:'A3',b:'D3'},{id:'RL',kind:'resistor',a:'F1',b:'F5',note:'负载'}],
+    wires:['A1-F1','A5-F5'],
+  }
+  const g=layout(bridge)
+  if(!g.ok)throw new Error(g.issue[1])
+  const on=(names:string[])=>[...litLeads(bridge,g.leads,names)].map(i=>g.leads[i]!.a+g.leads[i]!.b).sort()
+  expect(on(['VIN','D1','RL','D4'])).toEqual(['A1D1','D1F1','D5F5'])
+  expect(on(['VIN','D2','RL','D3'])).toEqual(['A5D5','D1F1','D5F5'])
+  expect(on(['D1'])).toEqual([])
+  const html=renderToStaticMarkup(<Drawing circuit={bridge} emphasis={['VIN','D1','RL','D4']} along />)
+  expect(html.match(/data-lead="\d+" stroke="var\(--dc-warm\)"/g)).toHaveLength(3)
 })

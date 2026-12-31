@@ -55,6 +55,8 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(plainMath('算出空载中频 Av=vo/vi、输入电阻 Rin')).toBe('算出空载中频 A_(v)=v_(o)/vᵢ、输入电阻 Rᵢₙ')
     expect(named('R_{in}=R1\\parallel R2\\parallel r_\\pi')).toBe('R_{\\mathrm{in}}=R_1\\parallel R_2\\parallel r_\\pi')
     for (const same of ['S_{ABC}', 'a_{ij}', '\\text{R1 接地}', '2x2', 'C_5^2', 'V_{\\mathrm{CC}}']) expect(named(same)).toBe(same)
+    expect(plainMath('导通：D1、D4（阳极电位高）')).toBe('导通：D₁、D₄（阳极电位高）')
+    expect(plainMath('维生素 D3 和 Q1 财报')).toBe('维生素 D3 和 Q1 财报')
     expect(shownOf('得 $3.00$ kΩ，约 $5$ MΩ。')).toBe('得 $3.00$ kΩ，约 $5$ MΩ。')
     expect(shownOf('输入侧接 rπ，受 vπ 控制；C1、C2、CE 看成短路，接到交流地')).toBe('输入侧接 $r_{π}$，受 $v_{π}$ 控制；$C_{1}$、$C_{2}$、$C_{E}$ 看成短路，接到交流地')
     expect(dollaredIn('RE', '元件 数值 RE 1 kΩ')).toBe('$R_E$')

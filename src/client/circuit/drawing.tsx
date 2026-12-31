@@ -1,7 +1,7 @@
 /** 题图只传 circuit。答完或在课堂里才传结果。未答时连 title 和圈选文字里也不能出现读数。 */
 import { useId, useMemo, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
-import { DRAWN_KINDS, drawnOnly, pinsOf } from '../../model/circuit/drawn.js'
+import { DRAWN_KINDS, drawnOnly, litLeads, pinsOf } from '../../model/circuit/drawn.js'
 import type { DrawnKind } from '../../model/circuit/drawn.js'
 import { between, layout, meter, num, partName, pin } from '../../model/circuit/plan.js'
 import { namesOnFigure } from '../../model/lecture/quantity-names.js'
@@ -18,6 +18,8 @@ export interface DrawingProps{
   circuit:Circuit
   result?:Solved|undefined
   emphasis?:readonly string[]|undefined
+  /** 点亮的几样是电流依次走过的，中间的导线一起亮。 */
+  along?:boolean
   pins?:readonly string[]|undefined
   paths?:boolean|undefined
   running?:boolean|undefined
@@ -92,14 +94,16 @@ function terminal(e:PointerEvent<SVGGElement>,fallback:string){
   return Math.hypot(v.x-p.x,v.y-p.y)>60?undefined:end
 }
 
-export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,inspect,watch,wire,connect,anchor}:DrawingProps):ReactNode{
+export function Drawing({circuit:d,result:s,emphasis,along=false,pins,paths,running,select,inspect,watch,wire,connect,anchor}:DrawingProps):ReactNode{
   const zh=useLocale()==='zh'
   const guide=useRef<SVGPathElement>(null)
   const tag=useId().replace(/[^a-zA-Z0-9-]/g,'')
   const g=useMemo(()=>s?.graph??layout(d),[s,d])
   const paper=useMemo(()=>g.ok?page(d,g,!!connect):null,[d,g,!!connect])
+  const lit=useMemo(()=>along&&g.ok&&emphasis?litLeads(d,g.leads,emphasis):new Set<number>(),[along,d,g,emphasis?.join()])
   if(!g.ok||!paper)return <span role="alert">{zh?'这张图的接线无法显示。':'Cannot draw this wiring.'}</span>
   const {items,names,captions,tips,heads,box,W,H}=paper,low=drawnOnly(d)
+  const onWay=new Set(g.leads.flatMap((l,i)=>lit.has(i)?[l.a,l.b]:[]))
   const net=pins?.length&&s?pins.map(q=>s.group[q]):[]
   const color=(q:string)=>s&&net.includes(s.group[q])?net.indexOf(s.group[q])===0?warm:sea:undefined
   const lively=(amps:number)=>!!paths&&!!s&&Math.abs(amps)>Math.abs(s.total)*1e-10
@@ -128,11 +132,11 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
         const name=(zh?'导线 ':'wire ')+l.a+'–'+l.b+(s?' · '+num(I)+' A':'')
         const tint=color(l.a)
         const cross=g.bridges.some(j=>j.wire===l.wire)
-        const style=tint??(lively(I)?accent:ink)
+        const style=tint??(lit.has(i)?warm:lively(I)?accent:ink)
         return <g key={'l'+i} data-lead={l.wire} stroke={style} {...spot('lead'+i,name,'line')} {...press(name,wire?()=>wire(l.wire):undefined)}>
           {cross&&<path d={path} stroke="var(--dc-paper)" strokeWidth="10"/>}
           {tint&&<path d={path} strokeWidth="10" opacity=".15"/>}
-          <path d={path} strokeWidth={tint?3.8:2.65}/>
+          <path d={path} strokeWidth={tint?3.8:lit.has(i)?3.2:2.65}/>
           {flow(path,I)}
           {wire&&<path d={path} stroke="transparent" strokeWidth="29"/>}
         </g>
@@ -180,7 +184,7 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
         {(explore||q===watch)&&<circle cx={x} cy={y} r={q===watch?13:10} fill="none" stroke={q===watch?warm:accent}
           strokeWidth={q===watch?2.8:1.7} opacity={q===watch?1:.65}/>}
         {paint&&<circle cx={x} cy={y} r="10" fill={paint} opacity=".2"/>}
-        {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??ink}/>}
+        {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??(onWay.has(q)?warm:ink)}/>}
         {node&&<Caption note={node} paint={emphasis?.includes(d.nodes!.find(n=>n.at===q)!.name)?warm:paint??ink} id={'node'+q} low={low}/>}
       </g>
     })}

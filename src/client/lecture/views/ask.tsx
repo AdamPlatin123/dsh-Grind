@@ -37,7 +37,7 @@ export const typed = (text: string): string => (text.includes('$') ? text : inCi
 /** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */
 export const paired = (options: readonly string[]): boolean => options.length > 2 && options.every((option) => {
   const seen = shownOf(option).replace(/\\(?:[dt]?frac|left|right|text|mathrm|,)|[{}$_^]/g, '').replace(/\\[a-zA-Z]+/g, 'x')
-  return !option.includes('\n') && [...seen].reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 2 : 1), 0) <= 26
+  return !option.includes('\n') && [...seen].reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 2 : 1), 0) <= 38
 })
 
 /** `shared`：存成文件的课，答完提醒一句，后面回应的是当时那位同学。 */
