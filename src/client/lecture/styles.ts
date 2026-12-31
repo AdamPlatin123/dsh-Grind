@@ -309,7 +309,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 @media (prefers-reduced-motion: reduce) { .dt2-wb-main [data-onward]::before { content: none; } }
 .dt2-wb-count { padding-left: 4px; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt2-wb-side { display: flex; justify-content: flex-end; gap: 4px; }
-.dt2-wb-round { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; corner-shape: round; }
+.dt2-wb-main > :is(.dt2-wb-round, .dt2-btn-icon) { flex: none; } .dt2-wb-round { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; corner-shape: round; }
 .dt2-wb-main .dt2-btn-icon { width: 38px; min-height: 38px; border-radius: 50%; corner-shape: round; }
 .dt2-wb-pause { background: var(--dt2-tint-2); color: var(--dt2-accent); }
 .dt2-wb-pause:hover:not(:disabled) { background: var(--dt2-tint-line); }
@@ -386,11 +386,11 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-toolcard > span:not(.dt2-art, .dt2-face) { flex: 999 1 min(130px, 100% - 68px); min-width: 0; overflow-wrap: anywhere; }
 .dt2-wb-toolcard > .dt2-btn { flex: 1 0 auto; justify-content: center; }
 @container dt2-wb (max-width: 560px) {
-  .dt2-wb-sheet { padding: 24px 18px 52vh; }
+  .dt2-wb-sheet { padding: 24px 18px max(140px, 24vh); }
   .dt2-wb-table[data-style="table"]:has(th:nth-child(5)) :is(th, td) { padding-inline: clamp(3px, 1.1cqi, 6px); }
   .dt2-wb-end > .dt2-react { height: 128px; } .dt2-wb-burst { top: 76px; }
-  .dt2-wb-dock { width: calc(100% - 16px); margin-bottom: 8px; padding: 12px; }
-  .dt2-wb-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .dt2-wb-dock { width: calc(100% - 16px); margin-bottom: 8px; padding: 12px 12px 8px; }
+  .dt2-wb-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; margin-top: 2px; }
   .dt2-wb-hand-label { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="show-work"]) .dt2-wb-main { grid-column: 1 / -1; grid-row: 1; }
   .dt2-wb-ask { padding: 18px 16px; }
   .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }

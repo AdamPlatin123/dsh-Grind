@@ -71,7 +71,7 @@ export const COURSE_STYLES = `
 .dt2-route-head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 24px; }
 .dt2-route-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 20px; }
 .dt2-route-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
-.dt2-route-head .dt2-row { margin-top: 10px; }
+.dt2-route-head .dt2-row { margin-top: 10px; } :is(.dt2-route-head, .dt2-notes-head) h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-route-body { display: flex; flex-direction: column; gap: 22px; margin-top: 24px; } .dt2-route-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .dt2-route-main { min-width: 0; }
 @container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }

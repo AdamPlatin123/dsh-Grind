@@ -146,6 +146,8 @@ button.dt2-choice .dt2-rich-text code, button.dt2-choice code { padding: 0; back
 .dt2-answer-text::placeholder { color: var(--dt2-faint); opacity: 1; }
 .dt2-answer-row .dt2-btn { min-height: 38px; border-radius: 13px; }
 .dt2-answer-row .dt2-btn-icon { width: 38px; }
+/* 地方窄、按钮又多：打字的地方自己占一行，按钮排到底下，不然字挤成一两个一行 */
+@container (max-width: 480px) { .dt2-answer-row:has(> button:nth-of-type(3)) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; } .dt2-answer-row:has(> button:nth-of-type(3)) > .dt2-answer-text { flex: 1 0 100%; } }
 /* 打数学符号：面板和打字框连成一块。听课时打字框贴着底边，面板往上长，按钮就不会从鼠标底下跑掉；别处往下长，正在写的字不动 */
 .dt2-answer-row:has(> .dt2-sym) { flex-wrap: wrap; }
 .dt2-answer-row > .dt2-btn[aria-expanded="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }

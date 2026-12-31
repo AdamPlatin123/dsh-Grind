@@ -1,13 +1,15 @@
 /** 主页和顶栏的样式。颜色、按钮、滑块和封面在 `../ui/styles.ts`，这里只管排版。 */
 export const STUDY_STYLES = `
+/* 手机网页上，DSH 给左上角那个按钮让了两回：整个面板往下推 48px，又叫顶栏往右让。上课时顶栏往右让，下面这 48px 就还给板书；主页会滚，留着那 48px，自己少垫一点 */
+[data-sidebar-drawer] [data-global-panel][data-global-panel]:has(.dt2-shell) { padding-top: 0; }
 /* 收起 DSH 的侧栏后，窗口按钮和 DSH 自己的两个图标会浮在左上角；要让开多宽，DSH 写在 --dsh-frame-leading-clearance 里 */
 .dt2-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 56px; padding: 0 16px 0 max(16px, var(--dsh-frame-leading-clearance, 0px)); border-bottom: 0.5px solid var(--dt2-line); background: var(--dt2-bg); }
 .dt2-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 /* 小封面按画原来的 8 : 5 放。裁掉一点边，浏览器就缩得很粗，像马赛克 */
 .dt2-bar-left .dt2-art { flex: none; width: 48px; height: 30px; border-radius: 8px; }
 .dt2-crumb { flex: 0 50 auto; min-width: 0; max-width: 150px; margin: 0 -2px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .dt2-crumb:hover { background: var(--dt2-hover); color: var(--dt2-text); } .dt2-crumb[data-dt2-crumb="home"] { flex: none; }
-/* 能排公式的那层文字自己会换行，这里放不下要收成省略号 */
-.dt2-bar-left .dt2-rich-text { white-space: inherit; overflow-wrap: normal; }
+/* 能排公式的那层文字自己会换行，这几处放不下要收成省略号。有人把一整段话当课名，不收就占满一屏 */
+:is(.dt2-bar-left, .dt2-resume-name, .dt2-removed > span) .dt2-rich-text { white-space: inherit; overflow-wrap: normal; }
 .dt2-crumb-gap { flex: none; width: 5px; height: 5px; margin: 0 2px 0 -5px; border: solid var(--dt2-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 @container dt2-shell (max-width: 1240px) { .dt2-bar-left[data-depth="2"] > .dt2-art { display: none; } }
 .dt2-bar-title { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -18,12 +20,12 @@ export const STUDY_STYLES = `
 @container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
 /* 三个页签更占地方，早一点让它们自己占一行 */
 @container dt2-shell (max-width: 800px) {
-  .dt2-bar:has(> .dt2-seg[data-of="3"]) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
+  .dt2-bar:has(> .dt2-seg[data-of="3"]) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 8px 12px 8px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
   .dt2-bar:has(> .dt2-seg[data-of="3"]) :is(.dt2-crumb, .dt2-crumb-gap) { display: none; }
   .dt2-bar > .dt2-seg[data-of="3"] { grid-row: 2; grid-column: 1 / -1; margin-left: min(0px, calc(12px - var(--dsh-frame-leading-clearance, 0px))); }
 }
 @container dt2-shell (max-width: 640px) {
-  .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
+  .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; min-height: 34px; padding: 8px 12px 8px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
   .dt2-bar > span:empty, .dt2-bar .dt2-crumb, .dt2-bar .dt2-crumb-gap { display: none; }
   .dt2-bar > .dt2-seg { grid-row: 2; grid-column: 1 / -1; margin-left: min(0px, calc(12px - var(--dsh-frame-leading-clearance, 0px))); }
 }
@@ -31,6 +33,7 @@ export const STUDY_STYLES = `
 .dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: var(--dt2-bg); container: dt2-home / inline-size; }
 /* 只让顶部留白拖动窗口，滚动时跟着内容移走。 */
 .dt2-home > [data-window-drag] { height: calc(32px + min(24px, var(--dsh-frame-leading-clearance, 0px))); }
+html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] { height: 12px; }
 .dt2-home[data-dt2-root="loading"] > [data-window-drag] { position: absolute; inset: 0 0 auto; }
 .dt2-home-body { max-width: 976px; margin: 0 auto; padding: 0 32px 80px; display: flex; flex-direction: column; gap: 44px; }
 .dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
@@ -236,7 +239,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-binder ul { margin: 0; padding: 0; list-style: none; }
 .dt2-topic { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 16px; } .dt2-topic:hover, .dt2-topic:focus-within { background: var(--dt2-hover); } .dt2-resume > .dt2-input, .dt2-topic > .dt2-input { grid-column: 1 / -1; margin: 6px; width: auto; }
 .dt2-topic-open { display: grid; grid-template-columns: 16px minmax(0, 1fr) 96px 178px 74px; align-items: center; gap: 2px 14px; width: 100%; min-height: 42px; padding: 8px 0 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dt2-topic-open > svg { color: var(--dt2-accent); } .dt2-topic[data-done] .dt2-topic-open > svg { color: var(--dt2-green); }
-.dt2-topic-title { font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.dt2-topic-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .dt2-topic-at, .dt2-topic-open > time { min-width: 0; overflow: hidden; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .dt2-topic-open > time { text-align: right; }
 .dt2-topic-steps { grid-column: 3; display: flex; gap: 2px; } .dt2-topic-at { grid-column: 4; } .dt2-topic-open > time { grid-column: 5; } .dt2-topic-steps > i { flex: 1; max-width: 26px; height: 4px; border-radius: 99px; background: var(--dt2-tint-line); } .dt2-topic-steps > i[data-on] { background: var(--dt2-accent); }
 .dt2-row-menu { position: relative; } .dt2-row-menu > .dt2-btn { color: var(--dt2-muted); opacity: 0; } .dt2-topic:hover .dt2-row-menu > .dt2-btn, .dt2-row-menu > .dt2-btn:focus-visible, .dt2-row-menu[data-open="true"] > .dt2-btn { opacity: 1; }
@@ -245,7 +248,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-binder-all { width: 100%; }
 
 /* 删掉以前问一句；删完底下留一条能撤销；最近删除里一行一个 */
-.dt2-remove-ask { display: flex; flex-direction: column; gap: 6px; width: min(300px, 74vw); box-sizing: border-box; padding: 10px 10px 8px; text-align: left; white-space: normal; } .dt2-remove-ask > b { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; } .dt2-remove-ask > p { margin: 0; font-size: 13px; line-height: 1.6; } .dt2-remove-ask > p:not(.dt2-error) { color: var(--dt2-muted); } .dt2-remove-ask > .dt2-row { margin-top: 6px; }
+.dt2-remove-ask { display: flex; flex-direction: column; gap: 6px; width: min(300px, 74vw); box-sizing: border-box; padding: 10px 10px 8px; text-align: left; white-space: normal; } .dt2-remove-ask > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: none; overflow: hidden; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; } .dt2-remove-ask > p { margin: 0; font-size: 13px; line-height: 1.6; } .dt2-remove-ask > p:not(.dt2-error) { color: var(--dt2-muted); } .dt2-remove-ask > .dt2-row { margin-top: 6px; }
 .dt2-remove { margin-top: 28px; } .dt2-remove > .dt2-btn { margin-left: -14px; } .dt2-remove > .dt2-remove-ask { width: min(420px, 100%); padding: 16px 18px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-topic-gone { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 10px; min-height: 42px; padding: 4px 4px 4px 12px; } .dt2-topic-gone > .dt2-topic-title { grid-column: 1; color: var(--dt2-muted); } .dt2-topic-gone > small { color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt2-row-ask { position: relative; } .dt2-shelf-note { margin: -4px 0 14px; font-size: 13px; line-height: 1.6; }

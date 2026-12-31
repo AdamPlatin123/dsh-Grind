@@ -149,11 +149,11 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     setFollow(seen > 0 && seen >= Math.min(90, box.height / 2) && across >= Math.min(160, box.width / 2))
   }
   const onTouch = (): void => { touched.current = true; glance() }
-  usePan(scroller, jots?.on === true && jots.tool === 'hand', onTouch)
+  const swiping = usePan(scroller, jots?.on === true && jots.tool === 'hand', onTouch)
   const mine = useRef(jots)
   mine.current = jots
   const typed = useCallback((draft: TextJot, text: string): void => { if (mine.current) finishText(mine.current, draft, text) }, [])
-  /** 正写着就先不动白板，停笔一会儿再跟上。 */
+  /** 正写着、手指正划着，就先不动白板，停下来一会儿再跟上。 */
   const [rested, setRested] = useState(0)
 
   // 只滚白板自己，不用 scrollIntoView，免得把宿主页面也带着滚
@@ -161,7 +161,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     const el = scroller.current
     const target = spotted()
     if (!el || !target || reading || (!follow && !onCircle)) return undefined
-    if (jots?.busy()) { const wait = setTimeout(() => setRested((n) => n + 1), REST_MS + 200); return () => clearTimeout(wait) }
+    if (jots?.busy() || swiping()) { const wait = setTimeout(() => setRested((n) => n + 1), jots?.busy() ? REST_MS + 200 : 300); return () => clearTimeout(wait) }
     const box = target.getBoundingClientRect()
     // 拿起笔的时候，眼前有东西就不动，一动要圈的地方就跑了；从结尾卡过来眼前是空的，才滑回刚讲的地方
     if (onCircle && box.bottom > el.getBoundingClientRect().top + el.clientHeight * 0.55) return undefined
@@ -198,7 +198,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     // 轮到学习者时控制条会变高，得再让一让，别压住答题框
   }, [focus, view.active, follow, width, view.phase === 'asking', rested])
 
-  useKeepClear({ scroller, target: spotted, picture: () => placed(pictureOf(groups, view.beats, view.active, FIGURES)), when: [focus, width, size, view.phase === 'asking'], on: () => follow && !reading && !onCircle && !jots?.busy(), lap: DOCK_LAP })
+  useKeepClear({ scroller, target: spotted, picture: () => placed(pictureOf(groups, view.beats, view.active, FIGURES)), when: [focus, width, size, view.phase === 'asking'], on: () => follow && !reading && !onCircle && !jots?.busy() && !swiping(), lap: DOCK_LAP })
   useReadFrom({ scroller, width, touched, placed, since: reading && look === null ? view.since ?? view.beats[groups.findLast(({ beat }) => beat <= view.active)?.beat ?? 0]?.key : undefined })
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
