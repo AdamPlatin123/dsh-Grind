@@ -14,7 +14,7 @@ import { rangeWords } from './ranges.js'
 import { leftover } from './signs.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
-import { inChinese, typedMath } from './typed.js'
+import { FACTORIAL, inChinese, typedMath } from './typed.js'
 import { unitsInText } from './units.js'
 
 export interface Sentence { readonly text: string; readonly aloud: string }
@@ -71,11 +71,13 @@ const degrees = (say: string): string => say.replace(/(\d)\s*°\s*(\d{1,2})\s*[�
 
 /** 直接打出来的式子包成公式。单位先换成话，「v=5 m/s」的 m/s 不是除法。没有式子的一个字不动。 */
 function wrapped(say: string): string {
-  const units = unitsInText(degrees(say))
+  // 一整条的先认出来：「v_t=v_0+at」「P=UI_m」不能拆开，也不能把下划线交给语音
+  const plain = unitsInText(degrees(say))
+  const units = wholeRuns(plain)
   let [out, at] = ['', 0]
   for (const found of units.matchAll(MATH)) { out += typedMath(units.slice(at, found.index)) + found[0]; at = found.index + found[0].length }
   out += typedMath(units.slice(at))
-  return out === units && degrees(say) === say ? say : out
+  return out === plain && degrees(say) === say ? say : out
 }
 
 /** 「新参数 = 旧参数 − 学习率」：夹在汉字中间的算式记号。 */
@@ -130,6 +132,7 @@ export function aloudOf(say: string, zh = isChinese(say), whole = say, around = 
 /** 字幕上怎么写。里面有代码的不动。 */
 export const shownOf = (say: string, zh = isChinese(say)): string => (zh && !CODE.test(say) ? withSymbols(namesInText(wholeRuns(say))) : say)
 
+const ENDLESS = new RegExp(`${FACTORIAL}|!(?==)`, 'g')
 /** 按句切开，每句两个样子。公式里的小数点、逗号不断句。`around` 见 `aloudOf`。 */
 export function linesOf(written: string, around = written): Sentence[] {
   const say = struck(written)
@@ -138,7 +141,8 @@ export function linesOf(written: string, around = written): Sentence[] {
   const kept: string[] = []
   // 公式先换成一个私用区的字，切完再换回来
   const safe = say.replace(MATH, (all) => { kept.push(all); return String.fromCharCode(0xe000 + kept.length - 1) })
-  return sentencesOf(safe).map((piece) => piece.replace(/[\ue000-\uf8ff]/g, (ch) => kept[ch.charCodeAt(0) - 0xe000] ?? ''))
+  // `x^2/2!+x^3/3!` 的感叹号是阶乘，不是一句说完了
+  return sentencesOf(safe.replace(ENDLESS, '\uf900')).map((piece) => piece.replace(/\uf900/g, '!').replace(/[\ue000-\uf8ff]/g, (ch) => kept[ch.charCodeAt(0) - 0xe000] ?? ''))
     .map((piece) => ({ text: shownOf(piece, zh), aloud: aloudOf(piece, zh, say, around) }))
     // 单独一个表情、一串标点不算一句：光念它有的声音不出声，会被当成坏了。字幕上跟着前一句
     .reduce<Sentence[]>((lines, line) => {
