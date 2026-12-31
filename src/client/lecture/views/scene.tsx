@@ -47,8 +47,8 @@ function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
     const at = part.id === `${part.of}-name` ? tight?.get(part.id) : undefined
     if (!at) return all
     const { x, y, w: wide, h: tall } = rectOf(part, at, Math.min(w / base.w, h / base.h))
-    const [x0, y0] = [Math.min(all.x, x - 1.5), Math.min(all.y, y - 1.5)]
-    return { x: x0, y: y0, w: Math.max(all.x + all.w, x + wide + 1.5) - x0, h: Math.max(all.y + all.h, y + tall + 1.5) - y0 }
+    const [x0, y0] = [Math.min(all.x, x - 4), Math.min(all.y, y - 2)]
+    return { x: x0, y: y0, w: Math.max(all.x + all.w, x + wide + 4) - x0, h: Math.max(all.y + all.h, y + tall + 1.5) - y0 }
   }, base)
   const px = Math.min(w / view.w, h / view.h)
   const places = dotsClear(parts, spots, px)
