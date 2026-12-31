@@ -144,15 +144,18 @@ describe('系统语音', () => {
       return new Response(JSON.stringify({ error: { code: 'failed' } }), { status: 500 })
     }))
     const zh = (await chosenVoice('zh', 'deepseek:stella', () => {}))!
-    zh.speak('样本方差和光滑曲线，它是奇函数。', log().options)
-    await vi.waitFor(() => expect(spoken.length).toBeGreaterThan(0))
+    const stopZh = zh.speak('样本方差和光滑曲线，它是奇函数。', log().options)
+    await vi.waitFor(() => expect(spoken.length).toBe(1))
     expect(sent[0]).toBe('样本方chā和光滑qū线，它是奇函数。')
     // 切回系统兜底声音时，收到的是同音字替换后的文本，不带 Unicode 拼音
-    expect(spoken.at(-1)!.text).toBe('样本方插和光滑曲线，它是基函数。')
+    expect(spoken[0]!.text).toBe('样本方插和光滑曲线，它是基函数。')
+    stopZh()
 
     const en = (await chosenVoice('en', 'deepseek:stella', () => {}))!
-    en.speak('Plot the 曲线 here.', log().options)
-    await vi.waitFor(() => expect(sent.length).toBe(2))
+    const stopEn = en.speak('Plot the 曲线 here.', log().options)
+    await vi.waitFor(() => expect(spoken.length).toBe(2))
     expect(sent[1]).toBe('Plot the 曲线 here.')
+    expect(spoken[1]!.text).toBe('Plot the 曲线 here.')
+    stopEn()
   })
 })
