@@ -43,6 +43,16 @@ describe('换一道题也要有这一道的图', () => {
     expect(unpictured({ kind: 'lesson', steps: task('由曲线 $y=x^2+1$ 围成的图形绕 $x$ 轴旋转，在 $x$ 处切出薄圆盘。', '薄圆盘的体积微元是哪一个？'), onBoard: none })).toMatch(/turned body.*kind revolve/)
     expect(unpictured({ kind: 'lesson', steps: task('先算 $2+3$。', '和是多少？'), onBoard: none })).toBeUndefined()
   })
+  it('内存、调度、状态、分子、细胞也一样：说到两样却只有表格和式子，提醒画出来', () => {
+    const told = (one: string, two: string): Step[] => [step(one, { type: 'table', id: 't', rows: [['a', 'b'], ['1', '2']] }), step(two, { type: 'write', id: 'w', text: '记下来' })]
+    const say = (one: string, two: string): string | undefined => unpictured({ kind: 'lesson', steps: told(one, two), onBoard: none })
+    expect(say('逻辑地址先拆成页号和页内偏移。', '拿页号查页表，得到物理块号。')).toMatch(/piece of memory lands where.*addressmap/)
+    expect(say('先来先服务只看到达时间。', '等待时间等于开始时刻减到达时间。')).toMatch(/who runs when.*chalk flow/)
+    expect(say('运行态的进程等磁盘，转成阻塞态。', '磁盘读完被唤醒，回到就绪态。')).toMatch(/which state leads to which/)
+    expect(say('手性碳上连着羟基和氨基。', '亲核试剂从离去基团背面进来。')).toMatch(/atoms are joined/)
+    expect(say('着丝粒排在赤道板上。', '染色单体被纺锤丝拉开。')).toMatch(/parts of the cell/)
+    expect(say('细胞壁不是细胞膜以外的装饰。', '接着看别的。')).toBeUndefined()
+  })
   it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
 })
 

@@ -21,6 +21,11 @@ const SHAPES: readonly Shape[] = [
   { what: 'where the rays go', with: 'chalk optics or ray', words: /透镜|光线|光心|焦点|像距|物距|焦距|入射角|折射角|反射角|法线|实像|虚像|\b(?:lens|rays?|focal point|image distance|object distance|incident|refracted|virtual image)\b/gi },
   { what: 'what the turned body looks like', with: 'chalk solid, kind revolve', words: /旋转体|旋转一周|轴(?:旋转|转一圈)|圆盘|圆环|垫圈|截面|切片|薄片|外半径|内半径|\b(?:solid of revolution|revolved?|rotated about|disk method|washers?|cross-sections?|outer radius|inner radius)\b/gi },
   { what: 'how the curves run', with: 'plot with curve and area', words: /曲线|抛物线|图像|交点|围成|阴影|斜率|开口|极大值|极小值|拐点|渐近线|\b(?:curves?|parabola|intersections?|enclosed|slope|maximum|minimum|inflection|asymptote)\b/gi },
+  { what: 'which piece of memory lands where', with: 'a diagram with this address split in two and an arrow through the table to its frame, or physics addressmap with these numbers', words: /页号|页表|页框|物理块|块号|页内偏移|逻辑地址|物理地址|虚拟地址|段表|段号|缓存行|组索引|栈顶|栈底|栈帧|堆区|\b(?:page (?:number|table)|frame(?: number)?|page offset|(?:logical|physical|virtual) address|cache line|stack (?:frame|pointer))\b/gi },
+  { what: 'who runs when', with: 'chalk flow with these arrivals and running times', words: /到达时间|运行时间|等待时间|周转时间|先来先服务|短作业优先|时间片轮转|抢占|甘特图|\b(?:arrival time|burst time|waiting time|turnaround|first[- ]come|shortest job|round[- ]robin|preempt\w*|gantt)\b/gi },
+  { what: 'which state leads to which', with: 'a diagram: one box per state, one named arrow per event', words: /就绪态?|运行态|阻塞态?|挂起|唤醒|状态转换|状态图|状态机|次态|\b(?:ready state|running state|blocked|suspended|state (?:diagram|machine|transition)|next state)\b/gi },
+  { what: 'how the atoms are joined', with: 'chalk chemistry, molecule or a picture', words: /苯环|单键|双键|三键|羟基|羧基|氨基|醛基|手性碳|中心原子|孤对电子|键角|离去基团|亲核试剂|碳正离子|\b(?:double bond|single bond|triple bond|hydroxyl|carboxyl|chiral carbon|central atom|lone pairs?|bond angle|leaving group|nucleophile|carbocation)\b/gi },
+  { what: 'where the parts of the cell are', with: 'a diagram, a scene or a picture', words: /细胞膜|细胞核|细胞壁|线粒体|叶绿体|染色体|染色单体|着丝[粒点]|纺锤[体丝]|赤道板|高尔基体|内质网|核糖体|突触|囊泡|\b(?:cell membrane|nucleus|mitochondri\w+|chloroplasts?|chromosomes?|chromatids?|centromeres?|spindle|golgi|ribosomes?|synap\w+|vesicles?)\b/gi },
 ]
 /** 绕 $x$ 轴旋转：去掉算式以后「轴旋转」还连着。 */
 const plain = (text: string): string => text.replace(/\s*\$[^$]*\$\s*/g, ' ')
