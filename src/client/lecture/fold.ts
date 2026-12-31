@@ -15,9 +15,9 @@ interface Marks { readonly marks: At<MarkAction>[]; readonly planned: readonly M
 /**
  * 板上的一样东西。`at`：它在哪一段的第几步（`段 id:第几步`），圈它、翻到它都靠这个认。
  * `beat`：第几拍画出来的；-1 是从前面几段接过来的一份，一露面就已经画好。
- * `crossed`：导师发现整样都讲错了，在第几拍把它划掉。
+ * `crossed`：在第几拍把整样划掉。`slip`：是导师自己讲错了；没有就是故意演示的错法。
  */
-export type Item = Made & { readonly at: string; crossed?: number }
+export type Item = Made & { readonly at: string; crossed?: number; slip?: boolean }
 type Made =
   /** `planned`：后面要在圈边上写一句的几处，先把地方留好。 */
   | { readonly kind: 'write'; readonly beat: number; readonly action: WriteAction; readonly marks: At<MarkAction | CrossAction>[]; readonly planned: readonly MarkAction[] }
@@ -142,8 +142,8 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
   const latest = new Map<string, Item>()
   // 已经讲到的勘误也适用于排在后面、还没第一次画出来的东西。
   const corrected = new Map<string, At<CrossAction>[]>()
-  const strike = (one: Item, { action, beat }: At<CrossAction>): void => {
-    if (action.snippet === undefined) one.crossed = beat
+  const strike = (one: Item, { action, beat }: At<CrossAction>, slip = true): void => {
+    if (action.snippet === undefined) Object.assign(one, { crossed: beat, slip })
     else if (one.kind === 'write') one.marks.push({ action, beat })
   }
   /** 回答里在坐标平面上添的箭头：后面的课要是拿它来拼，就把它也接过来。 */
@@ -230,7 +230,7 @@ function board(restore?: (segment: Segment) => Map<string, Item>) {
         // 讲错了的，每一份都要划掉：上面那份不划，往回翻的人就会照着错的记
         if (segment.correction && !latest.has(action.target)) corrected.set(action.target, [...(corrected.get(action.target) ?? []), { action, beat }])
         for (const one of groups.flatMap(({ items }) => items)) {
-          if (idOf(one) === action.target) strike(one, { action, beat })
+          if (idOf(one) === action.target) strike(one, { action, beat }, segment.correction === true)
         }
         break
       case 'send': if (target?.kind === 'diagram') target.sends.push({ action, beat }); break

@@ -53,7 +53,14 @@ export function titleName(plot: PlotLayout, text: string, others: readonly Area[
 /** 导师写给程序看的 `2*x - x^2`，图上写成 2x − x²。 */
 export function fnName(fn: string, y = 'y'): string {
   const tex = fn.replace(/(\d)\s*\*\s*(?=[a-zA-Z(])/g, '$1').replace(/\s*\*\s*/g, '·').replace(/\^\(([^()]*)\)/g, '^{$1}').replace(/\^(-?\d+)/g, '^{$1}')
-  return `${y} = ${plainMath(`$${tex}$`).replace(/\s*[-−]\s*/g, (_, at: number) => (at === 0 ? '−' : ' − ')).replace(/\s*\+\s*/g, ' + ').replace(/([(^·/]) − /g, '$1−')}`
+  return `${y} = ${spaced(plainMath(`$${tex}$`))}`
+}
+const spaced = (text: string): string => text.replace(/\s*[-−]\s*/g, (_, at: number) => (at === 0 ? '−' : ' − ')).replace(/\s*\+\s*/g, ' + ').replace(/([(^·/]) − /g, '$1−')
+/** 导师自己起的名字。写的是一条式子（`y=2-x`），就和程序写的排成一样。 */
+export function ownName(label: string): string {
+  const plain = plainMath(label)
+  const equation = /^([a-zA-Z](?:\([a-zA-Z]\))?)\s*=\s*([^=\u2e80-\uffef,;]+)$/.exec(plain)
+  return equation === null || /[a-z]{4,}|\s[a-z]{2,}\s/i.test(equation[2]!) ? plain : fnName(equation[2]!.trim(), equation[1])
 }
 /** 图上还有别的线，整张图的名字又没说主线是哪条，主线自己也得有个名字。 */
 export function mainName({ fn, label, yLabel }: { readonly fn: string; readonly label?: string | undefined; readonly yLabel?: string | undefined }): string | undefined {

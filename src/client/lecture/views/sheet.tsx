@@ -26,7 +26,7 @@ export function SheetView({ sheet, cover = null }: { readonly sheet: LessonSheet
         <dl>
           {words.map((one) => {
             const en = englishOf(one)
-            const body = <><Line text={one.def} />{one.tex && <span className="dt2-math dt2-wb-sheet-tex" dangerouslySetInnerHTML={{ __html: tex(bareTex(one.tex), true) }} />}</>
+            const body = <><Line text={one.def} />{one.tex && !/^\\?[a-zA-Z]+(?:_\{?\w+\}?)?$/.test(bareTex(one.tex).trim()) && <span className="dt2-math dt2-wb-sheet-tex" dangerouslySetInnerHTML={{ __html: tex(bareTex(one.tex), true) }} />}</>
             return <div key={one.word}><dt><b>{one.word}</b>{en && <i lang="en">{en}</i>}</dt><dd>{cover === null ? body : <Cloze label={cover}>{body}</Cloze>}</dd></div>
           })}
         </dl>

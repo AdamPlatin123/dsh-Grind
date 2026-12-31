@@ -17,13 +17,13 @@ import type { Turn } from './guess.js'
 import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
 import { levelHint, onLevel, Tank, tracingTime, withTank } from './plot-level.js'
-import { areaName, endName, fnName, mainName, titleName } from './plot-names.js'
+import { areaName, endName, fnName, mainName, ownName, titleName } from './plot-names.js'
 import type { Area as NameArea, Name } from './plot-names.js'
 import { ease, useProgress } from './progress.js'
 
 /** 负号写长的那个，和字幕、公式里的一样。 */
 const signed = (tick: number): string => String(tick).replace(/^-/, '−')
-const labelOf = ({ label, fn }: { readonly label?: string | undefined; readonly fn: string }): string => (label === undefined ? fnName(fn) : plainMath(label))
+const labelOf = ({ label, fn }: { readonly label?: string | undefined; readonly fn: string }): string => (label === undefined ? fnName(fn) : ownName(label))
 
 /** 断开的地方抬笔，`part` 是画到了几成。 */
 function pathOf(points: readonly (Pt | null)[], part: number): string {

@@ -198,7 +198,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     // 轮到学习者时控制条会变高，得再让一让，别压住答题框
   }, [focus, view.active, follow, width, view.phase === 'asking', rested])
 
-  useKeepClear({ scroller, target: spotted, on: () => follow && !reading && !onCircle && !jots?.busy(), lap: DOCK_LAP })
+  useKeepClear({ scroller, target: spotted, picture: () => placed(pictureOf(groups, view.beats, view.active, FIGURES)), when: [focus, width, size, view.phase === 'asking'], on: () => follow && !reading && !onCircle && !jots?.busy(), lap: DOCK_LAP })
   useReadFrom({ scroller, width, touched, placed, since: reading && look === null ? view.since ?? view.beats[groups.findLast(({ beat }) => beat <= view.active)?.beat ?? 0]?.key : undefined })
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
@@ -328,7 +328,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
   const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
     const { at } = item
     return (
-    <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}{jotsAt(item)}</div>
+    <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{item.slip ? copy.crossed : copy.wrongWay}</span>}{ringsAt(at)}{jotsAt(item)}</div>
     )
   })
 
@@ -339,7 +339,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         <Paper bare={plain === true}><div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
             const answered=group.instant===undefined?undefined:answerDrawing(groups,index,view.beats,questionTopic)
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant.replace(/^(?:不?对。|(?:Right|Not this one)\. )(?=\S)/, ''))} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
             const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&

@@ -1,0 +1,46 @@
+/** @vitest-environment jsdom */
+/** 停下来问的时候，图和题要在同一屏；故意演示的错法，别写成老师讲错了。 */
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+
+import { orderBeats } from '../../src/model/lecture/order.js'
+import { foldBoard } from '../../src/client/lecture/fold.js'
+import { paired } from '../../src/client/lecture/views/ask.js'
+import { fitting } from '../../src/client/lecture/views/keep-clear.js'
+import { ownName } from '../../src/client/lecture/views/plot-names.js'
+import { SheetView } from '../../src/client/lecture/views/sheet.js'
+import type { Segment } from '../../src/model/lecture/types.js'
+
+describe('图和题同屏', () => {
+  it('放得下就不动，差一点就缩一点，最多缩到六成多，太挤的不折腾', () => {
+    expect([fitting(600, 300, 250), fitting(500, 300, 260), fitting(500, 379, 300), fitting(500, 379, 400)]).toEqual([1, 0.8, 0.66, 1])
+    expect(fitting(500, 0, 100)).toBe(1)
+  })
+  it('选项都短才两个一排', () => {
+    expect(paired(['$\\int_{-2}^{1}[(2-x)-x^2]\\,dx$', '$\\int_{-2}^{1}[(2-x)+x^2]\\,dx$', '$\\int_{-2}^{1}[x^2-(2-x)]\\,dx$'])).toBe(true)
+    expect(paired(['镜后，比蜡烛小', '镜后，比蜡烛大', '镜前，比蜡烛大', '不成像'])).toBe(true)
+    expect(paired(['对', '不对'])).toBe(false)
+    expect(paired(['短', '折向主光轴，穿过右侧焦点，然后继续往前走', '短'])).toBe(false)
+  })
+})
+
+describe('划掉的那一样', () => {
+  const lines = [{ tex: 'x=1', why: '照抄' }]
+  const lesson = (id: string, steps: unknown[], more: object = {}): Segment => ({ id, kind: 'lesson', title: id, steps, ...more }) as unknown as Segment
+  const wrong = { say: '有人这样写。', do: { type: 'derive', id: 'w', lines } }
+  const cross = { say: '错在第一步。', do: { type: 'cross', target: 'w' } }
+  const slipOf = (segments: Segment[]): unknown => foldBoard(orderBeats(segments, new Map([['s2', 's1:0']]), new Set(segments.map(({ id }) => id))), segments).flatMap(({ items }) => items).find((one) => one.crossed !== undefined)?.slip
+  it('讲课时自己演示的错法，不算老师讲错', () => expect(slipOf([lesson('s1', [wrong, cross])])).toBe(false))
+  it('更正里划掉的，是老师讲错了', () => expect(slipOf([lesson('s1', [wrong]), lesson('s2', [cross], { kind: 'answer', correction: true })])).toBe(true))
+})
+
+describe('写在图上和笔记里的字', () => {
+  it('导师写的式子和程序写的排成一样，别的名字不动', () => {
+    expect(['y=2-x', 'y = -x+1', 'f(x)=x^2-1', '成本线', '$y=2-x$', '需求 D', 'v=at'].map(ownName)).toEqual(['y = 2 − x', 'y = −x + 1', 'f(x) = x² − 1', '成本线', 'y = 2 − x', '需求 D', 'v = at'])
+  })
+  it('笔记里只有一个字母的，不单独摆一行', () => {
+    const html = (tex: string): string => renderToStaticMarkup(<SheetView sheet={{ words: [{ word: '焦距', def: '焦点到光心的距离，用 $f$ 表示。', tex }], learned: [] } as never} />)
+    expect(html('f')).not.toContain('dt2-wb-sheet-tex')
+    expect(html('1/v=1/f-1/u')).toContain('dt2-wb-sheet-tex')
+  })
+})

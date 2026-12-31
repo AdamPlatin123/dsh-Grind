@@ -12,6 +12,12 @@ import { skipExplanation } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { useLocale, useText } from '../text.js'
 
+/** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */
+export const paired = (options: readonly string[]): boolean => options.length > 2 && options.every((option) => {
+  const seen = shownOf(option).replace(/\\(?:[dt]?frac|left|right|text|mathrm|,)|[{}$_^]/g, '').replace(/\\[a-zA-Z]+/g, 'x')
+  return !option.includes('\n') && [...seen].reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 2 : 1), 0) <= 26
+})
+
 /** `shared`：存成文件的课，答完提醒一句，后面回应的是当时那位同学。 */
 export function AskCard({ item, shared = false, onReply }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly shared?: boolean; readonly onReply: (segmentId: string, text: string | null) => Promise<void> }): ReactNode {
   const copy = useText()
@@ -32,7 +38,7 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
     <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
       <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
       <div className="dt2-wb-question" {...spot('q', copy.spots.quote(question))}><Words text={shownOf(question)} /></div>
-      {options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }} data-mark={markOf(option)}><span {...spot(`o${i}`, copy.spots.quote(option))}><Line text={shownOf(option)} /></span></Choice>)}
+      {options.length > 0 && <div className="dt2-wb-options" data-pair={paired(options) ? '' : undefined}>{options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }} data-mark={markOf(option)}><span {...spot(`o${i}`, copy.spots.quote(option))}><Line text={shownOf(option)} /></span></Choice>)}</div>}
       {open && (
         <AnswerRow symbols hand={!shared} placeholder={options.length > 0 ? copy.replyInstead : copy.replyPlaceholder} send={copy.submit} disabled={busy} onSend={reply}>
           <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="skip-ask" disabled={busy} onClick={() => { void reply(null) }}>{copy.skipAsk}</button>
