@@ -153,11 +153,14 @@ const limits = (text: string): string => (LIMITS.test(text) ? text.split(/(```[\
  */
 export function dollared(source: string): string {
   const text = limits(source)
-  const whole = repaired(text)
+  const whole = eachPlain(repaired(text), named)
   if (!/[_^\\]/.test(whole)) return whole
   const known = eachPlain(whole.includes('\\') ? latex(eachPlain(eachPlain(whole, delimited), (part) => part.replace(STRETCH, halved))) : whole, upright)
   return mendedMath(eachPlain(known, (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run))))
 }
+/** 大家平时就连着写的名字：Vmax、Km、VBE。旁边的公式里是 V_max，话里也放低，不然像两样东西。「10 Km」是公里。 */
+const NAMED = /(?<![\w\\$.@#/-]|\d\s)(?:(V)(max|min|out|in|ref|th|pp|rms|[cC]{2}|EE|DD|BE|CE|CB|GS|DS)|(K)(m|eq|sp|cat)|(k)(cat))(?![\w(]|\.[a-zA-Z])/g
+const named = (piece: string): string => (piece.includes('$') ? piece : piece.replace(NAMED, (name: string) => `$${lowered(`${name[0]}_${name.slice(1)}`)}$`))
 const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
 /** 逐个认完还露着记号的，是带括号、连着乘的一整条。「(n−1)x^n」不露，但只排后半截，前后字体不一样，也算。 */
 const wholeRun = (run: string): string | undefined => (run.includes('√') || /\)[a-zα-ω][_^]/i.test(run) || /[_^]/.test(oneByOne(run).replace(/\$[^$]*\$/g, '')) ? formulaRun(run) : undefined)

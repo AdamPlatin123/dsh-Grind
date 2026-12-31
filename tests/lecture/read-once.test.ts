@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { captionOf, tracksOf } from '../../src/client/lecture/views/plot-dot.js'
 import { calledAs } from '../../src/client/lecture/views/terms.js'
+import { endName } from '../../src/client/lecture/views/plot-names.js'
+import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
+import { dollared } from '../../src/model/lecture/loose.js'
 import { shownOf } from '../../src/model/lecture/said.js'
 import type { PlotAction, PointAction } from '../../src/model/lecture/types.js'
 
@@ -29,6 +32,19 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(calledAs('电流通过电阻时的电压降。', 'U=IR')).toBeUndefined()
     expect(calledAs('对角线元素之和，记作 tr(A)。', '\\operatorname{tr}(A)=\\sum a_{ii}')).toBeUndefined()
     expect(calledAs('初速率趋近的上限。', 'V_{\\max}')).toBeUndefined()
+  })
+  it('Vmax、Km、VBE 在话里也放低下标，和公式里一个样子；公里、代码、别的词不动', () => {
+    expect(dollared('把 10.8 当成 Vmax')).toBe('把 10.8 当成 $V_{\\mathrm{max}}$')
+    expect(dollared('代入 Vmax、Km 与 [S]')).toBe('代入 $V_{\\mathrm{max}}$、$K_m$ 与 [S]')
+    expect(dollared('VBE 约 0.7 V')).toBe('$V_{\\mathrm{BE}}$ 约 0.7 V')
+    for (const text of ['跑了 10 Km', '`Vmax = 3`', '已经写成 $V_{\\max}$ 了', 'Vine 和 Kmy', 'Vin.ts', '-Vin']) expect(dollared(text)).toBe(text)
+    expect(plainMath('无抑制剂：Vmax = 10，Km = 4')).toBe('无抑制剂：V_(max) = 10，K_(m) = 4')
+  })
+  it('两条线挨着时，名字贴着自己那条，不隔着别人', () => {
+    const plot = layoutPlot({ type: 'plot', id: 'v', fn: '10*x/(4+x)', xMin: 0, xMax: 64 } as PlotAction, 600, ['10*x/(8+x)'])
+    const lower = plot.extra[0]!.points, end = lower.findLast((point) => point !== null)!
+    const name = endName(plot, lower, '加入竞争性抑制剂后：Vmax 仍为 10')!
+    expect(name.area.top).toBeGreaterThan(end.y)
   })
   it('图号、页码、日期里的短横不是减号；真在算的还是算式', () => {
     for (const text of ['你圈出的图 5-1 会抬高', '第 2-3 页讲过', '每天 2-3 小时', '2026-12-31 那天', '用式 (3-1) 算']) expect(shownOf(text)).toBe(text)

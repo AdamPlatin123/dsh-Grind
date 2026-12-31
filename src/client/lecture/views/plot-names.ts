@@ -30,8 +30,14 @@ export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: 
     const y = Math.min(frame.bottom - 8, Math.max(frame.top + 14, end.y + offset))
     return { x, y, anchor: 'end', area: areaOf(x, y, 'end', text) }
   }
+  // 名字和自己的线中间隔着别的线，看起来就成了那条线的名字
+  const others = [plot.points, ...plot.extra.map((one) => one.points)].filter((line) => line !== points)
+  const apart = ({ area }: Name): number => {
+    const [low, high] = area.bottom < end.y ? [area.bottom, end.y - 2] : [end.y + 2, area.top]
+    return others.some((line) => line.some((p) => p && p.x > area.left && p.x < area.right && p.y > low && p.y < high)) ? 3 : 0
+  }
   // 右端的字可能正好压住另一条曲线。优先原位，再试本条线下方，最后才离开线端。
-  const costOf = ({ area }: Name): number => crossed(plot, area) + hits(area, taken) * 40
+  const costOf = (name: Name): number => crossed(plot, name.area) + hits(name.area, taken) * 40 + apart(name)
   let best = at(-10), cost = costOf(best)
   for (const offset of [19, -30, 39, -50, 59]) {
     if (!cost) break

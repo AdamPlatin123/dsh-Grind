@@ -44,6 +44,14 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
 /** 四个汉字或者八个字母以内的格子不折行，不然「谓语」会竖着排。 */
 const briefly = (text: string): '' | undefined => ([...text].reduce((wide, one) => wide + (one > '\u2e7f' ? 2 : 1), 0) <= 8 ? '' : undefined)
 
+/** 「Vmax（μmol·min⁻¹）」：单位另起一行，写小一号，和名字对齐。`P(A)` 是一个整体，不拆。 */
+const HEADED = /^(.*?\S)(?:（([^（()）\u2e80-\u9fff]{1,18})）|\s+\(([^()\u2e80-\u9fff]{1,18})\)|(?<=[\u4e00-\u9fff])\(([^()\u2e80-\u9fff]{1,18})\))$/u
+const headed = (text: string): ReactNode => {
+  const [, name, ...units] = HEADED.exec(text) ?? []
+  const unit = units.find(Boolean)
+  return name && unit && !/^[\d\s,.]*$/.test(unit) ? <><Line text={name} /><small><Line text={`(${unit})`} /></small></> : <Line text={text} />
+}
+
 export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const { spots } = useText()
   const { rows, style = 'table', label } = item.action
@@ -65,7 +73,7 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   return (
     <figure className="dt2-wb-table" data-style={style}>
       <table>
-        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{cell(text)}</th>)}</tr></thead>}
+        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{headed(text)}</th>)}</tr></thead>}
         <tbody>
           {cells.slice(head).map((row, r) => (
             <tr key={r} data-dt2-row={r+1} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
