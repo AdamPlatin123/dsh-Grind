@@ -24,6 +24,9 @@ describe('同一个数、同一个记号只写一遍', () => {
   it('定义里写了「记作 Vmax」，公式就写进这句话里', () => {
     expect(calledAs('初速率趋近的上限，记作 Vmax。', 'V_{\\max}')).toBe('初速率趋近的上限，记作 $V_{\\max}$。')
     expect(calledAs('测得的反应速率，记作 v。', 'v')).toBe('测得的反应速率，记作 $v$。')
+    expect(calledAs('米氏方程中的常数 Km，数值等于初速率达到一半时的底物浓度。', 'K_m')).toBe('米氏方程中的常数 $K_m$，数值等于初速率达到一半时的底物浓度。')
+    expect(calledAs('常数 $K_m$，单位与浓度相同。', 'K_{m}')).toBe('常数 $K_m$，单位与浓度相同。')
+    expect(calledAs('电流通过电阻时的电压降。', 'U=IR')).toBeUndefined()
     expect(calledAs('对角线元素之和，记作 tr(A)。', '\\operatorname{tr}(A)=\\sum a_{ii}')).toBeUndefined()
     expect(calledAs('初速率趋近的上限。', 'V_{\\max}')).toBeUndefined()
   })

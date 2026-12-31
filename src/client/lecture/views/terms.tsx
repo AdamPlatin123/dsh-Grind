@@ -19,10 +19,16 @@ const wipe = (part: number): { clipPath: string } | undefined => (part >= 1 ? un
 const rise = (part: number): { opacity: number; transform: string | undefined } => ({ opacity: part, transform: part < 1 ? `translateY(${((1 - part) * 6).toFixed(1)}px)` : undefined })
 
 const letters = (text: string): string => text.replace(/\\(?:operatorname|mathrm|text|mathbf|vec)|[^\p{L}\p{N}]/gu, '')
-/** 「……，记作 Vmax。」后面的公式也只是 V_max：写进这句话里，不另起一行再摆一遍。 */
+/** 「……，记作 Vmax。」「常数 Km，数值等于……」：公式只是这个记号，就写进定义里，不另起一行再摆一遍。 */
 export function calledAs(def: string, formula: string | undefined): string | undefined {
-  const said = /^(.*(?:记作|记为|写作)\s*)([^，。；、]{1,14}?)([。.]?)$/su.exec(def)
-  return said && formula && letters(said[2]!) !== '' && letters(said[2]!) === letters(formula) ? `${said[1]!.trimEnd()} $${formula}$${said[3]}` : undefined
+  const sign = formula === undefined || /[=<>+]|\\(?:frac|sum|int|le|ge|approx|to|sqrt)(?![a-z])/.test(formula) ? '' : letters(formula)
+  if (!sign || sign.length > 12) return undefined
+  let met = false
+  const parts = def.split(/(\$[^$]*\$)/).map((part, i) => {
+    if (i % 2) { met ||= letters(part) === sign; return part }
+    return part.replace(/[\p{Script=Latin}\p{Script=Greek}\d_()]+/gu, (word) => { if (letters(word) !== sign) return word; met = true; return `$${formula}$` })
+  })
+  return met ? parts.join('') : undefined
 }
 
 /** 先写出名字，再写英文，定义跟着，公式最后。 */
