@@ -118,8 +118,12 @@ export declare const OpenAiTtsVoiceSchema: z.ZodObject<{
     voice: z.ZodString;
     model: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
+export declare const VoiceKindSchema: z.ZodString;
+export declare const VoiceExtraSchema: z.ZodRecord<z.ZodString, z.ZodString>;
 export declare const OpenAiTtsEndpointSchema: z.ZodObject<{
     id: z.ZodString;
+    kind: z.ZodOptional<z.ZodString>;
+    extra: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     name: z.ZodString;
     baseUrl: z.ZodString;
     apiKey: z.ZodOptional<z.ZodString>;
@@ -216,6 +220,8 @@ export declare const TtsConfigSchema: z.ZodObject<{
     }, z.core.$strip>>;
     openai: z.ZodDefault<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
+        kind: z.ZodOptional<z.ZodString>;
+        extra: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         name: z.ZodString;
         baseUrl: z.ZodString;
         apiKey: z.ZodOptional<z.ZodString>;

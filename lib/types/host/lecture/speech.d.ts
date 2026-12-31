@@ -1,10 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { WebServerLike } from '../http.js';
+import { voicesFrom } from '../voices/index.js';
 import { GptSovitsRuntime } from './gptsovits.js';
 import type { QueuePriority } from './gptsovits.js';
 import { TtsStore } from './tts-config.js';
 export { createVoiceHandler } from './voice-http.js';
 export type { VoiceHandlerExtras } from './voice-http.js';
+export { openAiSpeechUrl } from '../voices/openai.js';
 export declare const VOICE_PREFIX = "/diagnostic-tutor/voice";
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
 export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'not-configured';
@@ -27,8 +29,6 @@ export declare function apiKey(ctx: Context): Keys;
 export declare function hostKeys(ctx: Context): Keys;
 /** 一边合成一边返回的 WAV，文件头里的长度是占位的。按实际收到的写回去，播放器才知道有多长。 */
 export declare function fixLength(wav: Buffer): Buffer;
-/** 规范化 OpenAI 兼容接口的 `/audio/speech` 完整地址。 */
-export declare function openAiSpeechUrl(baseUrl: string): string;
 export interface SpeechProviders {
     readonly store?: TtsStore | undefined;
     readonly runtime?: GptSovitsRuntime | undefined;
@@ -51,6 +51,8 @@ export declare class Speech {
         readonly locale?: 'zh' | 'en';
         readonly priority?: QueuePriority;
     }): Promise<AudioClip>;
+    /** 学习者正在填的那一家有哪些声音。还没存，所以按表单里的来。 */
+    voicesOf(service: Parameters<typeof voicesFrom>[0], locale: 'zh' | 'en'): Promise<Awaited<ReturnType<typeof voicesFrom>>>;
 }
 export declare function registerVoiceHttp(ctx: Context, server: WebServerLike): () => void;
 //# sourceMappingURL=speech.d.ts.map

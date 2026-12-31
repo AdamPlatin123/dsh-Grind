@@ -16,6 +16,8 @@ export declare function halves(text: string): {
     readonly end: number;
     readonly forward: boolean;
 } | undefined;
+/** 忘了写花括号的：`V_threshold`、`v_max` 照原样排，只有第一个字母是低的。`x_iy_i`、`k_BT` 本来就只低一个，不动。 */
+export declare const WORD_BARE: RegExp;
 /** 排出来之前：「R1 ∥ R2」是 R₁ ∥ R₂；`R_{in}`、`V_{CC}` 的下标是词，不是几个量相乘，立着写。只管看，不管念。 */
 export declare const named: (tex: string) => string;
 export declare function healed(tex: string): string;

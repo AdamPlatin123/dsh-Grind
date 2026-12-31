@@ -95,6 +95,8 @@ export declare const GptSovitsVoiceBodySchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const OpenAiEndpointBodySchema: z.ZodObject<{
     id: z.ZodOptional<z.ZodString>;
+    kind: z.ZodOptional<z.ZodString>;
+    extra: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     name: z.ZodString;
     baseUrl: z.ZodString;
     apiKey: z.ZodOptional<z.ZodString>;
@@ -112,6 +114,25 @@ export declare const OpenAiEndpointBodySchema: z.ZodObject<{
         voice: z.ZodString;
         model: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>>>;
+}, z.core.$strip>;
+export declare const VoiceListSchema: z.ZodObject<{
+    id: z.ZodOptional<z.ZodString>;
+    kind: z.ZodOptional<z.ZodString>;
+    model: z.ZodDefault<z.ZodString>;
+    extra: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    baseUrl: z.ZodString;
+    apiKey: z.ZodOptional<z.ZodString>;
+    responseFormat: z.ZodDefault<z.ZodEnum<{
+        wav: "wav";
+        mp3: "mp3";
+        opus: "opus";
+        aac: "aac";
+        flac: "flac";
+    }>>;
+    locale: z.ZodDefault<z.ZodEnum<{
+        zh: "zh";
+        en: "en";
+    }>>;
 }, z.core.$strip>;
 export declare const CheckBodySchema: z.ZodObject<{
     version: z.ZodEnum<{
