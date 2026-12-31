@@ -20,7 +20,7 @@ import { About } from './about.js'
 import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
-import { nameOf, Shelf } from './shelf.js'
+import { Menu, nameOf, RenameInput, Shelf } from './shelf.js'
 import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
@@ -126,6 +126,8 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
 function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: boolean }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
+  const [naming, setNaming] = useState(false)
+  if (naming) return <section className="dt2-resume" data-dt2-latest={topic.sessionId}><RenameInput topic={topic} onClose={() => setNaming(false)} /></section>
   return (
     <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
       <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
@@ -133,7 +135,10 @@ function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: 
         <span className="dt2-resume-name"><Line text={topic.title} /></span>
         <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
       </button>
-      <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
+      <div className="dt2-resume-actions">
+        <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
+        <Menu topic={topic} onRename={() => setNaming(true)} />
+      </div>
     </section>
   )
 }
@@ -179,11 +184,11 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
             <button type="button" className="dt2-btn" onClick={() => { void loadTopics() }}>{copy.retry}</button>
           </div>
         )}
-        {latest && <Resume topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
+        {latest && <Resume key={latest.sessionId} topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
         <RecallTeaser openable={openable} />
         {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
         {(order !== null || failed) && <Composer first={known.length === 0} over={over} />}
-        {/* 只有一门课时上面已经有了；更早的主题没有课程页，要整理只能在这里 */}
+        {/* 只有一门课时上面已经有了，整理入口在「接着上次」卡片右边；更早的主题没有课程页，要整理只能在这里 */}
         {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}

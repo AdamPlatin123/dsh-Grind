@@ -207,36 +207,59 @@ describe('home page', () => {
     expect(listed()).toEqual(['s5'])
   })
 
+  async function manage(row: HTMLElement, action: string): Promise<void> {
+    await press($(row, '[aria-haspopup="menu"]'))
+    await press($(row, `[data-dt2-do="${action}"]`))
+  }
+
+  async function rename(row: HTMLElement, title: string): Promise<void> {
+    await manage(row, 'edit')
+    const input = $(row, 'input') as HTMLInputElement
+    input.value = title
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  }
+
   it('pins, renames and puts away a topic, and never offers a put-away one to continue', async () => {
     server = { a: topic('a', '导数'), b: topic('b', '光合作用'), c: topic('c', '罗马共和国') }
     const home = await render(<Home />)
-    const menu = async (id: string, what: string): Promise<void> => {
-      const row = $(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!
-      await press($(row, '[aria-haspopup="menu"]'))
-      await press($(row, `[data-dt2-do="${what}"]`))
-    }
     const second = $(home, '.dt2-shelf [data-dt2-topic]').dataset.dt2Topic!
-    await menu(second, 'pin')
+    const row = () => $(home, `.dt2-shelf [data-dt2-topic="${second}"]`).parentElement!
+    await manage(row(), 'pin')
     expect($(home, '[data-dt2-subject]').dataset.dt2Subject).toBe('pinned')
-    await menu(second, 'edit')
-    const name = $(home, '.dt2-topic input') as HTMLInputElement
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, '期末要考的'); name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    await rename(row(), '期末要考的')
     expect($(home, `.dt2-shelf [data-dt2-topic="${second}"]`).textContent).toContain('期末要考的')
-    await menu(second, 'box')
+    await manage(row(), 'box')
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).toBeNull()
     await press($(home, '[data-dt2-kind="away"]'))
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).not.toBeNull()
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
+  it('lets the only course be renamed, put away and brought back from the resume card', async () => {
+    server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
+    const home = await render(<Home />)
+    expect(home.querySelector('.dt2-shelf')).toBeNull()
+    const card = $(home, '.dt2-resume')
+    await rename(card, '离散数学')
+    expect($(card, '.dt2-resume-name').textContent).toContain('离散数学')
+    await manage(card, 'box')
+    expect(home.querySelector('.dt2-resume')).toBeNull()
+    // 外面没有别的课，直接看到收起来的那门，方便放回来
+    expect($(home, '[data-dt2-kind="away"]').getAttribute('aria-pressed')).toBe('true')
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('离散数学')
+    await press($(home, '[data-dt2-kind="all"]'))
+    expect(home.querySelector('[data-dt2-topic="a"]')).toBeNull()
+    await press($(home, '[data-dt2-kind="away"]'))
+    await manage($(home, '.dt2-shelf .dt2-topic'), 'box')
+    expect($(home, '.dt2-resume-name').textContent).toContain('离散数学')
+    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ title: '离散数学' }, { away: true }, { away: false }])
+  })
+
   it('asks before deleting, can undo it, and erases for good only from the recently deleted ones', async () => {
     server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
     const home = await render(<Home />)
     const rows = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((row) => row.dataset.dt2Topic!).sort()
-    const askFor = async (id: string): Promise<void> => {
-      await press($($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, '[aria-haspopup="menu"]'))
-      await press($(home, '[data-dt2-do="trash"]'))
-    }
+    const askFor = (id: string) => manage($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, 'trash')
     await askFor('a')
     expect($(home, '[role="alertdialog"]').textContent).toContain('删除「导数」？')
     await press($(home, '[data-dt2-action="remove-no"]'))
