@@ -16,7 +16,7 @@ import { checkNumbers } from './check-numbers.js'
 import { checkVector, noteVector, planesOf, type PlaneNames } from './check-plane.js'
 import { pictureMark } from './check-picture.js'
 import { aloudOf, sayProblem } from './said.js'
-import { checkGrow } from './scene.js'
+import { checkGrow } from './scene-check.js'
 import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
 
 export { actionsOf, elementsOf, type Element } from './elements.js'

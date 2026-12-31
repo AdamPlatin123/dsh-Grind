@@ -26,6 +26,7 @@ const SHAPES: readonly Shape[] = [
   { what: 'who runs when', with: 'chalk flow with these arrivals and running times', words: /到达时间|运行时间|等待时间|周转时间|先来先服务|短作业优先|时间片轮转|抢占|甘特图|\b(?:arrival time|burst time|waiting time|turnaround|first[- ]come|shortest job|round[- ]robin|preempt\w*|gantt)\b/gi },
   { what: 'which state leads to which', with: 'a diagram: one box per state, one named arrow per event', words: /就绪态?|运行态|阻塞态?|挂起|唤醒|状态转换|状态图|状态机|次态|\b(?:ready state|running state|blocked|suspended|state (?:diagram|machine|transition)|next state)\b/gi },
   { what: 'how the atoms are joined', with: 'chalk chemistry, molecule or a picture', words: /苯环|单键|双键|三键|羟基|羧基|氨基|醛基|手性碳|中心原子|孤对电子|键角|离去基团|亲核试剂|碳正离子|\b(?:double bond|single bond|triple bond|hydroxyl|carboxyl|chiral carbon|central atom|lone pairs?|bond angle|leaving group|nucleophile|carbocation)\b/gi },
+  { what: 'how the apparatus is put together', with: 'a scene made of ware parts', words: /烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|水银球|支管|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|导管|水槽|盐桥|电解槽|\b(?:flask|beaker|test tube|condenser|thermometer|burette|funnel|salt bridge|delivery tube)\b/gi },
   { what: 'where the parts of the cell are', with: 'a diagram, a scene or a picture', words: /细胞膜|细胞核|细胞壁|线粒体|叶绿体|染色体|染色单体|着丝[粒点]|纺锤[体丝]|赤道板|高尔基体|内质网|核糖体|突触|囊泡|\b(?:cell membrane|nucleus|mitochondri\w+|chloroplasts?|chromosomes?|chromatids?|centromeres?|spindle|golgi|ribosomes?|synap\w+|vesicles?)\b/gi },
 ]
 /** 绕 $x$ 轴旋转：去掉算式以后「轴旋转」还连着。 */

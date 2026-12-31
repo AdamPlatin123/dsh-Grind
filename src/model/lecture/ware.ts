@@ -1,0 +1,128 @@
+/**
+ * 实验仪器：烧瓶、冷凝管、温度计、电极这些。导师只写「哪一件、接在谁的哪个口上」，摆在哪由这里算，
+ * 所以同一套东西能搭出蒸馏、滴定、制气、原电池，不用一张张预先画好。样子在 `client/lecture/views/scene-ware.tsx`。
+ */
+import type { Places, Rect, ScenePart, Vec } from './scene.js'
+
+export const WARES = ['flask', 'distilling-flask', 'conical-flask', 'beaker', 'test-tube', 'bottle', 'cylinder', 'trough',
+  'condenser', 'adapter', 'thermometer', 'burner', 'burette', 'funnel', 'separating-funnel', 'rod'] as const
+export type Ware = (typeof WARES)[number]
+/** 里面的东西是什么颜色。`clear` 是无色的，照样看得见液面。 */
+export const LIQUIDS = ['clear', 'blue', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'brown', 'white'] as const
+export type Liquid = (typeof LIQUIDS)[number]
+
+type Spot = readonly [number, number]
+interface Spec {
+  /** 身上有名字的地方，从正中间量起，一格就是画布的一格。 */
+  readonly ports: Readonly<Record<string, Spot>>
+  /** 接到别人身上时，自己的哪个地方对上去。 */
+  readonly joint: Spot
+  /** 占着的地方：左、上、右、下。 */
+  readonly box: readonly [number, number, number, number]
+  /** 装东西的那一截，上到哪、下到哪。 */
+  readonly hold?: Spot
+  /** 平时就斜着放。 */
+  readonly turn?: number
+}
+const SPECS: Readonly<Record<Ware, Spec>> = {
+  flask: { ports: { mouth: [0, -15.5], neck: [0, -9], liquid: [0, 10], bottom: [0, 15.5] }, joint: [0, -15.5], box: [-8.5, -15.5, 8.5, 15.5], hold: [-1, 15.5] },
+  'distilling-flask': { ports: { mouth: [0, -15.5], neck: [0, -9], arm: [13.7, -4.5], liquid: [0, 10], bottom: [0, 15.5] }, joint: [0, -15.5], box: [-8.5, -15.5, 8.5, 15.5], hold: [-1, 15.5] },
+  'conical-flask': { ports: { mouth: [0, -8], liquid: [0, 5], bottom: [0, 8] }, joint: [0, -6.2], box: [-7.6, -8, 7.6, 8], hold: [-4.6, 8] },
+  beaker: { ports: { mouth: [0, -7.5], left: [-3.6, 4.6], right: [3.6, 4.6], liquid: [0, 3], bottom: [0, 7.5] }, joint: [0, -5.5], box: [-7.4, -7.5, 7.2, 7.5], hold: [-7.5, 7.5] },
+  'test-tube': { ports: { mouth: [0, -10], liquid: [0, 7], bottom: [0, 10] }, joint: [0, -10], box: [-2.6, -10, 2.6, 10], hold: [-10, 10] },
+  bottle: { ports: { mouth: [0, -7.5], air: [0, -2.5], liquid: [0, 5], bottom: [0, 7.5] }, joint: [0, -7.5], box: [-5, -7.5, 5, 7.5], hold: [-5, 7.5] },
+  cylinder: { ports: { mouth: [0, -11], liquid: [0, 6], bottom: [0, 11] }, joint: [0, -9], box: [-4.2, -11, 4.2, 11], hold: [-10, 9.2] },
+  trough: { ports: { left: [-7, 2.5], right: [7, 2.5], liquid: [0, 1.5], bottom: [0, 5] }, joint: [0, 1.5], box: [-14, -5, 14, 5], hold: [-5, 5] },
+  condenser: { ports: { top: [-19, 0], out: [19, 0], 'water-in': [9, 5.9], 'water-out': [-9, -5.9] }, joint: [-19, 0], box: [-19, -4, 19, 4], hold: [-2.9, 2.9], turn: 22 },
+  adapter: { ports: { top: [-3.6, -2.2], out: [3.2, 5.4] }, joint: [-3.6, -2.2], box: [-3.6, -3, 4, 5.4] },
+  thermometer: { ports: { top: [0, -13.5], bulb: [0, 12.3] }, joint: [0, 12.3], box: [-1.4, -13.5, 1.4, 13.6], hold: [-11.5, 11.2] },
+  burner: { ports: { flame: [0, -7.5], bottom: [0, 5] }, joint: [0, -7.5], box: [-4.8, -7.5, 4.8, 5], hold: [0, 5] },
+  burette: { ports: { mouth: [0, -18], tip: [0, 18], tap: [0, 14.5] }, joint: [0, 18], box: [-1.9, -18, 1.9, 18], hold: [-17, 11.5] },
+  funnel: { ports: { mouth: [0, -8], tip: [0, 8] }, joint: [0, 4], box: [-6, -8, 6, 8], hold: [-8, -1] },
+  'separating-funnel': { ports: { mouth: [0, -12], tap: [0, 4.4], tip: [0, 12] }, joint: [0, 7], box: [-4.8, -12, 4.8, 12], hold: [-9.6, 2.6] },
+  rod: { ports: { top: [0, -9], bottom: [0, 9] }, joint: [0, 9], box: [-1.1, -9, 1.1, 9] },
+}
+export const portsOf = (ware: Ware): readonly string[] => Object.keys(SPECS[ware].ports)
+export const holdOf = (ware: Ware): Spot | undefined => SPECS[ware].hold
+export const wareTurn = ({ ware, turn }: ScenePart): number => turn ?? (ware && SPECS[ware].turn) ?? 0
+/** `r` 是最长那边的一半，不写就是平常大小。 */
+export function wareScale({ ware, r }: ScenePart): number {
+  if (!ware || r === undefined) return 1
+  const [x0, y0, x1, y1] = SPECS[ware].box
+  return (r * 2) / Math.max(x1 - x0, y1 - y0)
+}
+/** 自己身上的一个地方，在画布上离正中间多远。 */
+export function wareSpot(part: ScenePart, [x, y]: Spot): Vec {
+  const [way, k] = [(wareTurn(part) * Math.PI) / 180, wareScale(part)]
+  return { x: (x * Math.cos(way) - y * Math.sin(way)) * k, y: (x * Math.sin(way) + y * Math.cos(way)) * k }
+}
+const plus = (a: Vec, b: Vec, sign = 1): Vec => ({ x: a.x + b.x * sign, y: a.y + b.y * sign })
+/** 这件仪器的正中间在哪；身上一个口在哪。 */
+export function wareAt(part: ScenePart, known: Places): Vec {
+  const host = part.on === undefined ? undefined : known.get(part.on)
+  return host && part.ware ? plus(host, wareSpot(part, SPECS[part.ware].joint), -1) : { x: part.x ?? 50, y: part.y ?? 35 }
+}
+export function portAt(body: ScenePart | undefined, at: Vec | undefined, port: string): Vec {
+  const spot = body?.ware ? SPECS[body.ware].ports[port] : undefined
+  return body && at && spot ? plus(at, wareSpot(body, spot)) : { x: 50, y: 35 }
+}
+/** 占多大一块（斜着的按转过以后算）。 */
+export function wareBox(part: ScenePart, at: Vec): Rect {
+  const [x0, y0, x1, y1] = part.ware ? SPECS[part.ware].box : [-5, -5, 5, 5]
+  const spots = ([[x0, y0], [x1, y0], [x0, y1], [x1, y1]] as const).map((spot) => plus(at, wareSpot(part, spot)))
+  const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)]
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+/** 别的字要躲开的地方。斜着的冷凝管拆成一小截一小截，不拿一整个大方块去挡。 */
+export function wareBodies(part: ScenePart, at: Vec): Rect[] {
+  if (part.ware !== 'condenser') return [wareBox(part, at)]
+  return Array.from({ length: 9 }, (_, i) => { const { x, y } = plus(at, wareSpot(part, [-17 + i * 4.25, 0])); const half = 3.2 * wareScale(part); return { x: x - half, y: y - half, w: half * 2, h: half * 2 } })
+}
+
+/** 一件仪器，加上它身上能接东西的口。名字单拿出来，由程序挑空的一边写。 */
+export function openedWare(part: ScenePart): ScenePart[] {
+  const { id, ware, text, look } = part
+  if (!ware) return [part]
+  return [{ ...part, text: undefined }, ...portsOf(ware).map((port): ScenePart => ({ id: `${id}-${port}`, is: 'dot', of: id, port })),
+    ...(text ? [{ id: `${id}-name`, is: 'text' as const, of: id, by: id, text, look: look === 'faint' ? look : undefined }] : [])]
+}
+
+const NARROW: ReadonlySet<Ware> = new Set(['flask', 'distilling-flask', 'conical-flask', 'bottle', 'test-tube'])
+const UP = /-(?:mouth|liquid|air|neck|left|right|bottom)$/
+/** 导管、盐桥怎么走：从瓶口往上出来，横过去，再往下伸进另一个瓶子；瓶子倒扣着，就从下面绕进去。 */
+export function pipeRoute(part: ScenePart, parts: readonly ScenePart[], places: Places): Vec[] {
+  const [start, end] = [part.from, part.to].map((id) => (id === undefined ? undefined : places.get(id)))
+  if (!start || !end) return []
+  const hostOf = (id: string | undefined): ScenePart | undefined => { const port = parts.find((one) => one.id === id); return parts.find((one) => one.id === port?.of) }
+  const [from, to] = [hostOf(part.from), hostOf(part.to)]
+  const others = (host: ScenePart | undefined): boolean => host !== undefined && parts.some((one) => one.id !== part.id && one.look !== 'gone' && ((one.is === 'pipe' && (hostOf(one.from) === host || hostOf(one.to) === host)) || (one.is === 'ware' && one.on === `${host.id}-mouth`)))
+  // 同一个口上不止一根管：来的靠来的那边，走的靠走的那边，插着漏斗、温度计的让到旁边。大口的烧杯不用让
+  const right = end.x < start.x ? -1 : 1
+  const beside = (at: Vec, id: string | undefined, host: ScenePart | undefined, way: number): Vec => (host && NARROW.has(host.ware!) && UP.test(id ?? '') && others(host) ? { x: at.x + way * 1.35, y: at.y + (/-mouth$/.test(id ?? '') ? 3 : 0) } : { x: at.x, y: at.y })
+  const [a, b] = [beside(start, part.from, from, right), beside(end, part.to, to, -right)]
+  const topOf = (host: ScenePart | undefined, at: Vec): number => { const spot = host && places.get(host.id); return spot ? wareBox(host, spot).y : at.y }
+  // 管口朝旁边的（斜着加热的试管），先顺着管口横出来
+  const level = from !== undefined && Math.abs(Math.sin((wareTurn(from) * Math.PI) / 180)) > 0.6 && from.ware !== 'condenser'
+  const over = level ? a.y : Math.min(topOf(from, a), topOf(to, b)) - 4
+  const upside = to !== undefined && Math.abs(wareTurn(to)) === 180
+  if (upside) {
+    const box = wareBox(to, places.get(to.id)!)
+    const side = a.x < b.x ? box.x - 4 : box.x + box.w + 4
+    const low = box.y + box.h + 2.2
+    return [a, { x: a.x, y: over }, { x: side, y: over }, { x: side, y: low }, { x: b.x, y: low }, { x: b.x, y: box.y + box.h - 3 }]
+  }
+  // 从旁边的口出来的，先横着走
+  if ((level || !UP.test(part.from ?? '')) && b.y > a.y + 2) return [a, { x: b.x, y: a.y }, b]
+  return [a, { x: a.x, y: over }, { x: b.x, y: over }, b]
+}
+
+/** 导管占着的地方，名字要躲开。 */
+export function pipeBodies(part: ScenePart, parts: readonly ScenePart[], places: Places): Rect[] {
+  const route = pipeRoute(part, parts, places)
+  return route.slice(1).map((to, i) => { const from = route[i]!; return { x: Math.min(from.x, to.x) - 1.2, y: Math.min(from.y, to.y) - 1.2, w: Math.abs(to.x - from.x) + 2.4, h: Math.abs(to.y - from.y) + 2.4 } })
+}
+
+const TOOL = /烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|广口瓶|水槽|盐桥|\b(?:flask|beaker|test.?tube|condenser|thermometer|burette|funnel|salt.?bridge)\b/i
+/** 有现成的仪器却拿圆圈和线去凑：说清是哪一样。 */
+export const fakedWare = ({ id, is, text = '', thick }: ScenePart): boolean => ((is === 'shape' || (is === 'line' && thick === true)) && (TOOL.test(text) || TOOL.test(id.replace(/[_-]/g, ' '))))

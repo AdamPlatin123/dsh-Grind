@@ -13,6 +13,7 @@ import { FigureName } from './twins.js'
 import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
+import { pipeRoute } from '../../../model/lecture/ware.js'
 import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
 import { domId, isCopy } from '../fold.js'
@@ -21,6 +22,7 @@ import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { clamp01, ease, useProgress } from './progress.js'
 import { dressed, filmName, Ion, ionOf, isMembrane, Membrane, onFilm } from './scene-cell.js'
+import { corkedOf, Pipe, WareView } from './scene-ware.js'
 import { sketchBox } from './sketch.js'
 
 type SceneItem = Extract<Item, { kind: 'scene' }>
@@ -32,13 +34,22 @@ const blend = (a: Vec, b: Vec, t: number): Vec => ({ x: mix(a.x, b.x, t), y: mix
 const SOLID: Readonly<Record<string, number>> = { faint: 0.3, gone: 0 }
 const solid = (part: ScenePart | undefined): number => SOLID[part?.look ?? 'plain'] ?? 1
 /** 先画图形，再画线，再画东西，字在最上面。 */
-const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'line', 'dot', 'block', 'thing', 'box', 'text', 'word']
+const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'ware', 'pipe', 'line', 'dot', 'block', 'thing', 'box', 'text', 'word']
 
 interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
 function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
   const parts = dressed(raw, placesOf(raw))
   const spots = placesOf(parts)
-  const view = boundsOf(parts, spots)
+  const base = boundsOf(parts, spots)
+  // 仪器靠着边，名字写到外面去了：画面往后退一点，把它也收进来
+  const tight = parts.some(({ is }) => is === 'ware') ? tagsOf(parts, spots, Math.min(w / base.w, h / base.h)) : undefined
+  const view = parts.reduce((all, part) => {
+    const at = part.id === `${part.of}-name` ? tight?.get(part.id) : undefined
+    if (!at) return all
+    const { x, y, w: wide, h: tall } = rectOf(part, at, Math.min(w / base.w, h / base.h))
+    const [x0, y0] = [Math.min(all.x, x - 1.5), Math.min(all.y, y - 1.5)]
+    return { x: x0, y: y0, w: Math.max(all.x + all.w, x + wide + 1.5) - x0, h: Math.max(all.y + all.h, y + tall + 1.5) - y0 }
+  }, base)
   const px = Math.min(w / view.w, h / view.h)
   const places = dotsClear(parts, spots, px)
   return { parts, places, view, px, tags: tagsOf(parts, places, px) }
@@ -147,9 +158,22 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
         </g>
       )
     }
+    if (part.is === 'pipe') {
+      const state = leaving ? before : now
+      const route = pipeRoute(part, state.parts, new Map([...state.places].map(([id, place]) => [id, { ...place, ...whereIs(id) }]))).map(toPx)
+      const top = route.reduce((a, b) => (b.y < a.y ? b : a), route[0] ?? { x: 0, y: 0 })
+      const far = route.filter(({ y }) => Math.abs(y - top.y) < 1)
+      return <g key={part.id} {...common} opacity={opacity} {...spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')}><Pipe route={route} solid={part.thick === true} flow={part.arrow === true} show={ease(show)} bubbling={/-liquid$/.test(part.to ?? '') && !part.thick} />{said.text && <text className="dt2-wb-scene-aside" x={far.reduce((sum, { x }) => sum + x, 0) / (far.length || 1)} y={top.y - 11}><Label text={said.text} /></text>}</g>
+    }
     const at = whereIs(part.id)
-    if (!at || part.is === 'solid') return null
+    if (!at || part.is === 'solid' || part.port !== undefined) return null
     const c = toPx(at)
+    if (part.is === 'ware') {
+      const all = (leaving ? before : now).parts
+      const usual = part.ware === 'condenser' ? 1 : part.ware === 'thermometer' ? 0.55 : part.ware === 'burner' ? 0.6 : 0
+      const boiling = all.some(({ ware, on, look: lit }) => ware === 'burner' && lit !== 'gone' && on === `${part.id}-bottom`)
+      return <g key={part.id} {...common} opacity={opacity} {...spot(`p${part.id}`, all.find(({ id }) => id === `${part.id}-name`)?.text ?? spots.sceneThing)}><WareView part={part} at={c} px={px} clip={`dt2-wb-ware-${domId(item.at)}-${part.id}`} corked={corkedOf(part, all)} boiling={boiling} show={was ? 1 : ease(show)} fill={mix(was?.fill ?? part.fill ?? usual, part.fill ?? usual, p)} /></g>
+    }
     if (part.is === 'dot') {
       const ion = ionOf(said)
       if (ion && said.text) return <g key={part.id} {...common} opacity={opacity} {...spot(`p${part.id}`, quote ?? '')}><Ion kind={ion} text={said.text} at={c} show={was ? 1 : ease(show)} /></g>
