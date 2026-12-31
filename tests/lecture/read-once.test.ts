@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { captionOf, tracksOf } from '../../src/client/lecture/views/plot-dot.js'
-import { calledAs } from '../../src/client/lecture/views/terms.js'
 import { endName } from '../../src/client/lecture/views/plot-names.js'
+import { written } from '../../src/model/lecture/bits.js'
 import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { dollared } from '../../src/model/lecture/loose.js'
@@ -25,13 +25,17 @@ describe('同一个数、同一个记号只写一遍', () => {
     expect(caption(20, '20 → 9.5', true)).toBe('(20, 9.52)')
   })
   it('定义里写了「记作 Vmax」，公式就写进这句话里', () => {
-    expect(calledAs('初速率趋近的上限，记作 Vmax。', 'V_{\\max}')).toBe('初速率趋近的上限，记作 $V_{\\max}$。')
-    expect(calledAs('测得的反应速率，记作 v。', 'v')).toBe('测得的反应速率，记作 $v$。')
-    expect(calledAs('米氏方程中的常数 Km，数值等于初速率达到一半时的底物浓度。', 'K_m')).toBe('米氏方程中的常数 $K_m$，数值等于初速率达到一半时的底物浓度。')
-    expect(calledAs('常数 $K_m$，单位与浓度相同。', 'K_{m}')).toBe('常数 $K_m$，单位与浓度相同。')
-    expect(calledAs('电流通过电阻时的电压降。', 'U=IR')).toBeUndefined()
-    expect(calledAs('对角线元素之和，记作 tr(A)。', '\\operatorname{tr}(A)=\\sum a_{ii}')).toBeUndefined()
-    expect(calledAs('初速率趋近的上限。', 'V_{\\max}')).toBeUndefined()
+    expect(written({ def: '初速率趋近的上限，记作 Vmax。', tex: 'V_{\\max}' })).toEqual({ def: '初速率趋近的上限，记作 $V_{\\max}$。' })
+    expect(written({ def: '测得的反应速率，记作 v。', tex: 'v' })).toEqual({ def: '测得的反应速率，记作 $v$。' })
+    expect(written({ def: '米氏方程中的常数 Km，数值等于初速率达到一半时的底物浓度。', tex: 'K_m' })).toEqual({ def: '米氏方程中的常数 $K_m$，数值等于初速率达到一半时的底物浓度。' })
+    expect(written({ def: '常数 $K_m$，单位与浓度相同。', tex: 'K_{m}' })).toEqual({ def: '常数 $K_m$，单位与浓度相同。' })
+    expect(written({ def: '电流通过电阻时的电压降。', tex: 'U=IR' }).tex).toBe('U=IR')
+    expect(written({ def: '对角线元素之和，记作 tr(A)。', tex: '\\operatorname{tr}(A)=\\sum a_{ii}' }).tex).toBe('\\operatorname{tr}(A)=\\sum a_{ii}')
+    expect(written({ def: '初速率趋近的上限。', tex: 'V_{\\max}' }).tex).toBe('V_{\\max}')
+  })
+  it('定义末尾平着写的那条式子，和底下排好的分式是同一条，只留排好的', () => {
+    const one = { def: '描述初速率与底物浓度关系的方程：v = Vmax[S]/(Km+[S])。', tex: 'v=\\frac{V_{\\max}[S]}{K_m+[S]}' }
+    expect(written(one)).toEqual({ def: '描述初速率与底物浓度关系的方程。', tex: one.tex })
   })
   it('Vmax、Km、VBE 在话里也放低下标，和公式里一个样子；公里、代码、别的词不动', () => {
     expect(dollared('把 10.8 当成 Vmax')).toBe('把 10.8 当成 $V_{\\mathrm{max}}$')
