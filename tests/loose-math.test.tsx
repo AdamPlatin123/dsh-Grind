@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { Line } from '../src/client/ui/words.js'
 import { findSnippet, parseInk, unitsOf } from '../src/model/lecture/ink.js'
+import { named } from '../src/model/lecture/heal.js'
+import { plainMath } from '../src/model/lecture/labels.js'
 import { dollared } from '../src/model/lecture/loose.js'
 import { linesOf, mended, sayProblem } from '../src/model/lecture/said.js'
 
@@ -16,6 +18,20 @@ describe('导师忘了写 $ 的式子', () => {
 
   it.each(['snake_case', 'max_len = 3', '打开 a_b.py', 'f_x(1)', '`v_id`', '$v_{id}$', '```\nv_id\n```', '__init__', 'C:\\temp\\new', 'user_id', '5^', 'x_train_set'])('%s 不动', (text) => { expect(dollared(text)).toBe(text) })
 
+  it.each(['01_whyparallelism', '22_dnn', '2023_final', '20231201_notes', '01_x', '2_SAT', 'CS149_2023', '《01_whyparallelism》《02_basicarch》《22_dnn》', '《L3_memory》', '《A1_solution》和《1_1》'])('文件名不是公式：%s', (text) => {
+    expect(dollared(text)).toBe(text)
+    expect(renderToStaticMarkup(<Line text={text} />).replace(/<[^>]+>/g, '')).toBe(text)
+  })
+  it.each([
+    ['R_feedback', String.raw`$R_{\mathrm{feedback}}$`], ['P_transmit/P_receive', String.raw`$P_{\mathrm{transmit}}/P_{\mathrm{receive}}$`],
+    ['x_iy_i', '$x_{i}y_{i}$'], ['a_ncosnxdx', '$a_{n}cosnxdx$'], ['1_A(x)', '$1_{A}(x)$'], ['1010_2', '$1010_2$'], ['《估计传染病的 R_0》', '《估计传染病的 $R_0$》'],
+  ])('下标是一个词的整个放低，几个量相乘的不动：%s', (written, shown) => { expect(dollared(written)).toBe(shown) })
+  it('写了 $、忘了花括号的，图上和念出来也是一整个词', () => {
+    expect(['V_threshold = 0.7', 'x_new', 'x_iy_i', 'k_BT', 'a_ncosnxdx'].map(named)).toEqual([String.raw`V_{\mathrm{threshold}} = 0.7`, String.raw`x_{\mathrm{new}}`, 'x_iy_i', 'k_BT', 'a_ncosnxdx'])
+    expect(plainMath('$V_threshold$')).toBe('V_(threshold)')
+    expect(linesOf('我们看 R_feedback 有多大。')[0]!.aloud).toBe('我们看 R feedback 有多大。')
+  })
+
   it('表格和卡片里不露下划线', () => {
     const html = renderToStaticMarkup(<Line text="升高 v_id/2" />)
     expect(html).toContain('dt2-math')
@@ -25,6 +41,10 @@ describe('导师忘了写 $ 的式子', () => {
     const units = unitsOf(parseInk('降低 v_id/2，R_tail 不变'))
     expect(units.filter(({ kind }) => kind === 'math')).toHaveLength(2)
     for (const snippet of ['v_id/2', 'R_tail 不变', '$v_{id}$']) expect(findSnippet(units, snippet)).not.toBeNull()
+  })
+  it('讲词尾的横线不念成负号', () => {
+    expect(linesOf('词尾 -ar 换成 -o，再念一遍。')[0]!.aloud).not.toContain('负')
+    expect(linesOf('两边都乘 -x，再移项。')[0]!.aloud).toContain('负 x')
   })
   it('配音也念得出来', () => { expect(linesOf('所以 i_E = v_E/R_tail。')[0]!.aloud).toBe('所以 i E 等于 v E 除以 R tail。') })
 })

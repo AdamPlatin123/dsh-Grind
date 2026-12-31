@@ -20,6 +20,8 @@ const SCRIPT = new RegExp(`[\\d${LETTER})\\]}|!'∞∫∑∏\\u0300-\\u036f][_^]
 const CODE = /(?<![a-zA-Z_])(?![a-z][A-Z]_|[A-Z][a-z]_)[a-zA-Z]{2,}_|[a-zA-Z]{3,}_|_[a-zA-Z\d]{3,}_|__|^[a-z]_[a-z]\w*\([^()_]*\)$|\.[a-zA-Z]{2,}|[@#"&;?~%\\]|:\/|\/\/|[=!<>]=|=>|\w\(\)|[a-z]\[[^\]]*\]\s*\^/
 /** `max_len`、`log_file` 是代码里的名字，`log_2`、`lim_x` 才是式子。 */
 const NAMES = new RegExp(`(?<![a-zA-Z])(?:${FUNCTIONS})_[a-zA-Z]{2,}`)
+/** `01_whyparallelism`、`2023_final` 是文件名：光是数字，下面不会再写一个词。`1_A`、`10_2` 才是式子。 */
+export const NUMBERED = /(?<![a-zA-Zα-ωΑ-Ω\d.^_)\]}])(?:\d+_[a-zA-Z]{2}|0\d+_)/
 const SIGNS: Readonly<Record<string, string>> = { '−': '-', '·': '\\cdot ', '⋅': '\\cdot ', '×': '\\times ', '÷': '\\div ' }
 
 const pairs = (text: string): boolean => {
@@ -39,7 +41,8 @@ function closing(text: string, at: number): number {
   return -1
 }
 const UPPER = new RegExp(`^(?:[-+−]?(?:\\d+(?:\\.\\d+)?|[${LETTER}∞])|[*+'−-])`)
-const LOWER = new RegExp(`^(?:\\d{1,3}|[a-zA-Z](?=[_^])|[a-zA-Z][a-zA-Z\\d]{0,5}(?![a-zA-Z\\d_^])|[${LETTER}∞])`)
+/** 下标是一个词的（`R_feedback`）整个放低，多长都一样；`a_ncosnx` 是 aₙ 乘 cos。 */
+const LOWER = new RegExp(`^(?:\\d{1,3}(?!\\d)|[a-zA-Z](?=[_^])|[ijkmnN](?=(?:sin|cos|tan|ln|log|exp)(?!e))|[a-zA-Z][a-zA-Z\\d]*(?![a-zA-Z\\d_^])|[${LETTER}∞])`)
 
 /** 上下标都放进花括号。同一个字底下写了两个下标的排不出来，返回 undefined。 */
 function scripted(text: string): string | undefined {
@@ -69,7 +72,7 @@ function scripted(text: string): string | undefined {
 function asFormula(body: string): string | undefined {
   const calls = new RegExp(CALLED).test(body)
   const said = calls ? body.replace(CALLED, ' ').replace(HEAD, 'h').replace(TWO, 'W') : body
-  if (!SCRIPT.test(body) || NAMES.test(said) || CODE.test(said.replace(NAMED, ' ')) || !pairs(body)) return undefined
+  if (!SCRIPT.test(body) || NUMBERED.test(body) || NAMES.test(said) || CODE.test(said.replace(NAMED, ' ')) || !pairs(body)) return undefined
   // 两个字母连着的是两个量相乘，三个字母的只认后面带指数的 abc^2
   const bare = said.replace(NAMED, ' ').replace(/[_^](?:[({][^(){}]*[)}]|[a-zA-Z\d]+)/g, (all, at: number, whole: string) => (all.startsWith('^') && /[a-zA-Z]{3}$/.test(whole.slice(0, at)) ? '²' : ' '))
   if (/[a-zA-Z]{4,}|[a-zA-Z]{3}(?!²)/.test(bare)) return undefined
