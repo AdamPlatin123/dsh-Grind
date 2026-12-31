@@ -1,5 +1,5 @@
 /**
- * 宿主合成的声音（DeepSeek、GPT-SoVITS、OpenAI 兼容服务）：宿主负责合成，这里只管提前备好和播放。学习者自己选了才会用。
+ * 宿主合成的声音（DeepSeek、GPT-SoVITS、学习者自己接的服务）：宿主负责合成，这里只管提前备好和播放。学习者自己选了才会用。
  *
  * - 哪一句没拿到，就换电脑自带的声音接着讲，不让课停下来；念到一半断了，也从断的地方接着念。只换那一句，后面的接着试。
  * - 没有账号、余额不够、没设置好的，再试也没用，才一直换下去。
@@ -13,6 +13,8 @@ import type { SpeakOptions, Voice } from './voice.js'
 const BASE = '/diagnostic-tutor/voice'
 /** 一句话等这么久还没合成好，就先用别的声音。 */
 const WAIT_MS = 12_000
+/** 学习者自己接的服务，有装在自己电脑上现算的，多等一会儿。 */
+const WAIT_OWN_MS = 25_000
 /** 上一句刚断过，这一句就不等那么久。 */
 const WAIT_AGAIN_MS = 4_000
 /** GPT-SoVITS 头一次开口前要加载模型，最多等这么久。 */
@@ -193,7 +195,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
         if (broken || missed === 1) onTrouble(known, detail)
         stop = instead()
       }
-      const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : WAIT_MS
+      const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : choice.startsWith('openai:') ? WAIT_OWN_MS : WAIT_MS
       const late = setTimeout(() => giveUp('busy'), patience)
       const needsFetch = isGptSovits && !clips.has(text)
       if (needsFetch) pendingPlays += 1

@@ -158,7 +158,7 @@ The plugin is free. Questions, planning, lessons and answers run on the model yo
 You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
-- An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available from 0.5.0.
+- A speech service you connect yourself, such as Azure, ElevenLabs, Gemini or MiniMax, may charge you; the [guide (Chinese)](docs/guide.md#接一家配音服务) lists the ones you can connect. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download. Available from 0.5.0.
 - With a Windows SAPI 5 voice engine installed (such as NaturalVoiceSAPIAdapter), you can pick its voices under “Voice”. Names with Online are free, names with Azure are charged to your own Azure subscription, and other engines have their own terms. Available from 0.5.0.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
