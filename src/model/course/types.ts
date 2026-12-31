@@ -4,7 +4,7 @@
  * - 四种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂、读懂一篇论文。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
-import type { Circuit, LabFigure } from '../circuit/plan.js'
+import type { Pictured } from './figure.js'
 import type { SelectionState } from '../book/textbook.js'
 import type { CourseExam } from '../book/exam.js'
 import type { CourseBook, LessonPages } from '../book/types.js'
@@ -141,9 +141,7 @@ export interface Course {
   quizRequest?: { lessonId: string; after: number } | undefined
 }
 
-export interface QuizQuestion {
-  circuit?: Circuit | undefined
-  lab?: LabFigure | undefined
+export interface QuizQuestion extends Pictured {
   question: string; options: string[]; why: string
   /** 对的是第几项。多选题是一组。 */
   right: Picked
@@ -174,9 +172,7 @@ export interface Quiz {
 }
 
 /** 给界面的题：没答的题不带答案。`multi`：能选好几个，有几个对的不说。 */
-export interface QuizItem {
-  circuit?: Circuit | undefined
-  lab?: LabFigure | undefined
+export interface QuizItem extends Pictured {
   question: string; options: string[]; multi?: boolean | undefined; chosen?: Picked | null | undefined; right?: Picked | undefined; why?: string | undefined; point?: number | undefined; pause?: string | undefined; like?: string | undefined
   older?: { lesson: string; point: number } | undefined
   /** 以前出的题：解析里拿字母说选项，可是选项后来打乱过，对不上了。 */

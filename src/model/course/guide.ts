@@ -3,7 +3,7 @@
  *
  * 只摆事实：上过没有、答对几题。不算百分比，也不说「掌握了」。
  */
-import { copyCircuit, netlist, copyLab, labLine } from '../circuit/plan.js'
+import { hasPicture, pictureLine, pictureOf } from './figure.js'
 import { pointsByPlace } from '../options.js'
 import { lastWordOpen, nextHint, progressOf, stateSummary, summarizeLecture, waitingHint } from '../lecture/guide.js'
 import { pausesOf } from '../lecture/pauses.js'
@@ -34,8 +34,8 @@ import { beginnings, setHint, workHint, workLines, workNote } from './work.js'
 import type { Work } from './work.js'
 
 export function quizView(quiz: Quiz): QuizView {
-  const items = quiz.questions.map(({ question, circuit, lab, options, right, why, point, older, pause, like, kept }, i): QuizItem => ({
-    question, options, ...(isMulti(right) ? { multi: true } : {}), ...(lab && {lab: copyLab(lab)}), ...(circuit && { circuit: copyCircuit(circuit,i >= quiz.answers.length) }), ...(pause === undefined ? {} : { pause }),
+  const items = quiz.questions.map(({ question, options, right, why, point, older, pause, like, kept, ...rest }, i): QuizItem => ({
+    question, options, ...(isMulti(right) ? { multi: true } : {}), ...pictureOf(rest, i >= quiz.answers.length), ...(pause === undefined ? {} : { pause }),
     ...(i < quiz.answers.length ? { chosen: quiz.answers[i] ?? null, right, why, ...(point === undefined ? {} : { point }), ...(older === undefined ? {} : { older }), ...(like === undefined ? {} : { like }), ...(!kept && pointsByPlace(why, options.length) ? { astray: true } : {}) } : {}),
   }))
   return {
@@ -302,7 +302,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const next = coming ?? (open?.kind === 'lesson' && !open.taught ? open : again)
   // 错题散在几十节课里，看不出是同一个误会：备课时收到一处
   const misses = new Map(lessons.map((lesson) => [lesson.id, wrongIn(lesson, settled).map(item =>
-    item.circuit || item.lab ? {...item, question:item.question+' ['+(item.circuit ? netlist(item.circuit) : labLine(item.lab!))+']'} : item)]))
+    hasPicture(item) ? { ...item, question: `${item.question} [${pictureLine(item)}]` } : item)]))
   // 整卷交完才有时间；还没交完或旧卷没记时间，就按出题时间排。卷内照答题顺序。
   const when = ({ quiz }: LessonView): string => quiz?.answeredAt ?? quiz?.createdAt ?? ''
   // 先按交卷时间取最近的题，再分出没把握的。两栏合用备课限额，答疑时原题全留。

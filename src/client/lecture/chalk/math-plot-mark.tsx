@@ -51,7 +51,7 @@ function placement(x:number,y:number,text:string,g:Grid,s:MathState,blocked:Box[
 
 export function usePlotMarks(s:MathState,p:ChalkViewProps,g:Grid,tags:Tag[],keys:Map<Operation,RegionKey>){
   const [selected,select]=useState('')
-  const items=p.hidden?[]:plotPoints(s)
+  const items=p.hidden?p.asked?plotPoints(s).filter(o=>o.part.kind==='point'):[]:plotPoints(s)
   if(!items.length)return {}
   const {edit}=p
   const marks:ReactNode[]=[],extra:ReactNode[]=[]

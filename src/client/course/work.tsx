@@ -53,10 +53,11 @@ function Editor({ lesson, work, review, onSent }: { readonly lesson: LessonView;
   }
   return (
     <>
-      <Steps lines={lines} at={at} mark={review?.line} disabled={busy} label={copy.step} first={copy.first} onChange={setLines} onImage={(file) => { setGiven(file); setDesk(true) }} />
-      {desk ? <HandDesk disabled={busy} given={given} onLeft={setLeft} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
-        onText={(added) => { const next = placed(lines.length > 0 ? lines : [''], at.current, added); at.current = next.at; setLines(next.lines) }} />
-        : <button type="button" className="dt2-btn dt2-work-hand" data-dt2-hand="open" disabled={busy} onClick={() => setDesk(true)}><Icon name="write" />{copy.byHand}</button>}
+      <Steps lines={lines} at={at} mark={review?.line} disabled={busy} label={copy.step} first={copy.first} onChange={setLines} onImage={(file) => { setGiven(file); setDesk(true) }}>
+        {!desk && <button type="button" className="dt2-btn dt2-work-hand" data-dt2-hand="open" disabled={busy} onClick={() => setDesk(true)}><Icon name="write" />{copy.byHand}</button>}
+      </Steps>
+      {desk && <HandDesk disabled={busy} given={given} onLeft={setLeft} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
+        onText={(added) => { const next = placed(lines.length > 0 ? lines : [''], at.current, added); at.current = next.at; setLines(next.lines) }} />}
       <div className="dt2-work-send">
         <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="work-send" disabled={busy || (empty && !left)} onClick={() => { void send(false) }}>{copy.send}</button>
         <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="work-stuck" title={copy.stuckHint} disabled={busy} onClick={() => { void send(true) }}><Icon name="hand" size={16} />{copy.stuck}</button>
@@ -109,7 +110,7 @@ export function WorkPage({ view, lesson, work, onChat }: { readonly view: Course
       <header>
         <p className="dt2-muted">{copy.title}</p>
         <div className="dt2-work-q"><Roomy><Words text={work.question} /></Roomy></div>
-        <QuestionFigure circuit={work.circuit} answered={false} />
+        <QuestionFigure circuit={work.circuit} figure={work.figure} answered={false} />
         {writing && !review && <p className="dt2-muted">{copy.hint}</p>}
       </header>
       {writing ? <>{review && <Review review={review} />}<Editor lesson={lesson} work={work} review={review} onSent={() => setEditing(false)} /></> : (

@@ -39,7 +39,7 @@ export const style=`
 }
 .ga-board .ga-heading{margin:3px auto 0;gap:5px 16px;font-weight:600;max-width:100%}
 .ga-board .ga-run,.ga-board .ga-fit,.ga-board .ga-overflow,.ga-board .ga-eq-stack>div{
-  max-width:100%;overflow:auto;scrollbar-width:thin;padding-block:2px
+  max-width:100%;overflow:auto hidden;scrollbar-width:thin;padding-block:3px
 }
 .ga-board .ga-run,.ga-board .ga-fit,.ga-board .ga-eq-stack>div{
   justify-content:safe center;font-weight:400;font-size:18px;flex-wrap:nowrap

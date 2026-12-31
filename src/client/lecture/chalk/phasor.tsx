@@ -95,7 +95,7 @@ export function View(props:ChalkViewProps){
       </div>}
     </div>
     <Diagram {...d}/>
-    {(hidden||props.guess!==undefined)&&<div style={divider}><Estimate {...d}/></div>}
+    {(hidden?!props.asked:props.guess!==undefined)&&<div style={divider}><Estimate {...d}/></div>}
     {!hidden&&('problem' in state?<div style={divider}>
       <div role="status" style={{color:hot}}>{diagnosis(n,state,zh)}</div>
       <FrequencyTrace {...d}/>

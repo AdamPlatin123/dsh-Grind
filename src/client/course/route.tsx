@@ -44,7 +44,7 @@ function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): React
         {missed.map(({ lesson, no, item, key }) => (
           <li key={key}>
             <p className="dt2-missed-q"><Line text={item.question} /></p>
-            <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+            <QuestionFigure circuit={item.circuit} lab={item.lab} figure={item.figure} compact />
             <Answers of={item} />
             <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
             <Astray of={item} />

@@ -65,6 +65,9 @@ export interface ChalkViewProps {
   edit?:((change:Omit<Revise,'type'|'target'>)=>void)|undefined
   /** Nothing about the result in SVG, DOM, title or aria while hidden. */
   hidden:boolean
+  /** The picture of a quiz or homework question, always with `hidden`. The
+   * construction is part of what is given, so it stays. Only results go. */
+  asked?:boolean|undefined
   /** Only for an ordinary question after a worked example. The outer shell
    * still masks computed captions, controls, comparisons and tracks. */
   preview?:'split'|'total'|'pairs'|'elapsed'|'firstFace'|undefined

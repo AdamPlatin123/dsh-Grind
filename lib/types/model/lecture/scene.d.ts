@@ -152,10 +152,14 @@ export declare function sizeOf(part: ScenePart): {
 };
 /** `px`：画布的一格是几个像素。 */
 export declare function rectOf(part: ScenePart, at: Vec, px?: number): Rect;
+/** 点的名字写在哪一块：朝 `hands[0]` 那边，正好让开点。字长就多让一点，不压在点上。 */
+export declare function nameOf(part: ScenePart, at: Placed, px: number): Rect;
 export declare const cross: (a: Rect, b: Rect) => number;
 export declare const outside: ({ x, y, w, h }: Rect) => number;
-/** 自己立着的点，名字写在它的哪一边：平时在右上，那里有线穿过就换一边。 */
-export declare function dotsClear(parts: readonly ScenePart[], places: Places, px: number): Places;
+/** 线段在框里走了多长。 */
+export declare function through([a, b]: readonly [Vec, Vec], { x, y, w, h }: Rect): number;
+type Ends = readonly [Vec, Vec];
+export declare const linesOf: (parts: readonly ScenePart[], places: Places, px: number) => Ends[];
 /** 贴着别的东西的说明和新词摆在哪。照先后一样一样挑，先摆好的不会因为后来多了东西又挪地方。 */
 export declare function tagsOf(parts: readonly ScenePart[], places?: Places, px?: number): ReadonlyMap<string, Vec>;
 /** 一条线的两头。连着东西的，停在它的边上。 */
@@ -169,8 +173,5 @@ export declare const turned: ({ x, y }: Vec, about: Vec, deg: number) => Vec;
 export declare function halves({ r, ry, sides, turn }: ScenePart): readonly [number, number];
 export declare const centreOf: (part: ScenePart, places: Places) => Vec;
 export declare const corners: ({ r, sides, turn }: ScenePart, at: Vec) => Vec[];
-/** 拼仪器的图，东西少就凑近看，别把一只小烧杯搁在一大块空白中间。最多放大到 1.9 倍。 */
-export declare function fitted(parts: readonly ScenePart[], places: Places, tags: ReadonlyMap<string, Vec>, px: number): Rect;
-/** 整张图占多大。平时就是整块画布；零件多得伸出去了，才跟着变大。 */
-export declare function boundsOf(parts: readonly ScenePart[], places?: Places): Rect;
+export {};
 //# sourceMappingURL=scene.d.ts.map

@@ -43,6 +43,15 @@ export function normalizeInk(text: string): string {
   return unix.includes('\n') ? unix : unix.replace(/\\n(?![a-zA-Z])/g, '\n')
 }
 
+/** 开头是编号的一行：「1. 先算」「2、再代入」。小数「3.9 kΩ」和并列的数「4、8、9 号还没查」不是编号。 */
+function numberedLine(line: string, before: Block | undefined): RegExpExecArray | null {
+  const found = /^(\d{1,2})[.)、]\s*(.*)$/.exec(line)
+  if (!found || /^\d+\.\d/.test(line)) return null
+  if (!/^\d+、\d/.test(line)) return found
+  const goesOn = before?.kind === 'number' && Number.parseInt(before.marker ?? '', 10) === Number(found[1]) - 1
+  return goesOn || (found[1] === '1' && !/^\d+\s*[、和]/.test(found[2]!)) ? found : null
+}
+
 export function parseInk(source: string): Block[] {
   const blocks: Block[] = []
   const lines = dollared(normalizeInk(source)).split('\n')
@@ -64,7 +73,7 @@ export function parseInk(source: string): Block[] {
     }
     const heading = /^#{1,4}\s+(.*)$/.exec(trimmed)
     const bullet = /^[-*•]\s+(.*)$/.exec(trimmed)
-    const numbered = /^(\d{1,2})[.)、]\s*(.*)$/.exec(trimmed)
+    const numbered = numberedLine(trimmed, blocks.at(-1))
     if (heading) blocks.push({ kind: 'heading', units: inline(heading[1] ?? '', true) })
     else if (bullet) blocks.push({ kind: 'bullet', marker: '•', units: inline(bullet[1] ?? '') })
     else if (numbered) blocks.push({ kind: 'number', marker: `${numbered[1]}.`, units: inline(numbered[2] ?? '') })

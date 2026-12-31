@@ -231,6 +231,8 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 }
 
 /* 电路图。题面和白板共享一张纸。图内的点沿传统电流方向走，不表示电子速度。 */
+.dt2-still { width: 100%; max-width: 640px; min-width: 0; margin: 10px auto 16px; }
+.dt2-still:not([data-dt2-figure="table"], [data-dt2-figure="diagram"], [data-dt2-figure="bars"]) { max-width: min(640px, max(420px, 64vh)); }
 .dt2-dc {
   --dc-paper: var(--dt2-raised); --dc-ink: #25386b; --dc-current: #142369;
   --dc-active: var(--dt2-accent-ink); --dc-warm: var(--dt2-coral-ink); --dc-teal: var(--dt2-teal); --dc-light: #ffda72;

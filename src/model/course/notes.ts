@@ -7,8 +7,8 @@
  * - 学习者自己讲过一遍的，他的原话也收着：考前先看自己是怎么说明白的。
  * - 导师更正时划掉的不收，收更正里写的那一份。
  */
-import { inWords, labLine } from '../circuit/plan.js'
-import type { Circuit, LabFigure } from '../circuit/plan.js'
+import { hasPicture, pictureOf, pictureWords } from './figure.js'
+import type { Pictured } from './figure.js'
 import { dollared } from '../lecture/loose.js'
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
 import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
@@ -28,7 +28,7 @@ export interface Slip {
   readonly part: string
 }
 /** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
-export interface MissedQuestion { readonly lab?: LabFigure; readonly circuit?: Circuit; readonly question: string; readonly answer: string; readonly why: string; readonly astray?: boolean; readonly options?: readonly string[] }
+export interface MissedQuestion extends Pictured { readonly question: string; readonly answer: string; readonly why: string; readonly astray?: boolean; readonly options?: readonly string[] }
 export interface LessonNotes {
   readonly id: string
   readonly no: number
@@ -70,8 +70,8 @@ function heardParts({ taught }: LessonView, { lecture, segments }: LectureView):
 }
 
 function missedOf({ quiz }: LessonView): MissedQuestion[] {
-  return (quiz?.items ?? []).flatMap(({ question, circuit, lab, options, chosen, right, why, astray }) =>
-    (right === undefined || isRight(chosen, right) ? [] : [{ question, ...(lab && {lab}), ...(circuit&&{circuit}), answer: textOf(options, right), why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
+  return (quiz?.items ?? []).flatMap(({ question, options, chosen, right, why, astray, ...rest }) =>
+    (right === undefined || isRight(chosen, right) ? [] : [{ question, ...pictureOf(rest), answer: textOf(options, right), why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
 }
 
 export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {
@@ -108,7 +108,7 @@ const LABELS = {
 } as const
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
 
-const AS_IS = new Set(['id', 'part', 'kind', 'tex', 'circuit', 'lab'])
+const AS_IS = new Set(['id', 'part', 'kind', 'tex', 'circuit', 'lab', 'figure'])
 /** 没写 $ 的式子补上，别的软件打开时才排得出来。图的数据和本来就是公式的不动。 */
 const typeset = <T>(value: T): T => (typeof value === 'string' ? dollared(value)
   : Array.isArray(value) ? value.map(typeset)
@@ -134,7 +134,7 @@ export function notesMarkdown(topic: string, written: readonly LessonNotes[], lo
     }
     if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}${needsReview(pieces) ? copy.pending : ''}`).join('\n'))
     if (lesson.pauses.length > 0) out.push(`**${copy.paused}**`, ...lesson.pauses.map(({ kind, what, said, during = '', answer }) => `- ${copy[kind](what, kind === 'ask' ? during : said)}${answer ? `\n  - ${copy.taught(answer.title)}` : ''}`))
-    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, circuit, lab, answer, why, astray, options }) => `- ${question}${circuit?'\n  - '+inWords(circuit,locale==='zh'):lab?'\n  - '+labLine(lab):''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
+    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why, astray, options, ...rest }) => `- ${question}${hasPicture(rest) ? `\n  - ${pictureWords(rest, locale === 'zh')}` : ''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
   }
   return `${out.join('\n\n')}\n`
 }

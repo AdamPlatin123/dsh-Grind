@@ -20,29 +20,39 @@ export const hits = (box: Area, others: readonly Area[]): number => others.filte
 export const crossed = ({ points, extra }: PlotLayout, box: Area): number =>
   [points, ...extra.map((one) => one.points)].reduce((sum, line) => sum + line.filter((p) => p && p.x > box.left - 3 && p.x < box.right + 3 && p.y > box.top - 3 && p.y < box.bottom + 3).length, 0)
 
-/** 后来加的那几条，名字跟在线的右头，上下留在框里。 */
+/** 后来加的那几条，名字跟在线的右头，上下留在框里。几条线在右边收拢、挤不下时，名字沿着自己这条线往回挪。 */
 export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: string, taken: readonly Area[] = []): Name | undefined {
   const end = points.findLast((point) => point !== null)
   if (!end) return undefined
   const { frame } = plot
-  const x = Math.min(end.x, frame.right) - 6
-  const at = (offset: number): Name => {
-    const y = Math.min(frame.bottom - 8, Math.max(frame.top + 14, end.y + offset))
-    return { x, y, anchor: 'end', area: areaOf(x, y, 'end', text) }
+  const at = (by: Pt, x: number, offset: number, anchor: 'start' | 'end'): Name => {
+    const y = Math.min(frame.bottom - 8, Math.max(frame.top + 14, by.y + offset))
+    return { x, y, anchor, area: areaOf(x, y, anchor, text) }
   }
   // 名字和自己的线中间隔着别的线，看起来就成了那条线的名字
   const others = [plot.points, ...plot.extra.map((one) => one.points)].filter((line) => line !== points)
-  const apart = ({ area }: Name): number => {
-    const [low, high] = area.bottom < end.y ? [area.bottom, end.y - 2] : [end.y + 2, area.top]
-    return others.some((line) => line.some((p) => p && p.x > area.left && p.x < area.right && p.y > low && p.y < high)) ? 3 : 0
+  const apart = ({ area }: Name, by: Pt): number => {
+    const [low, high] = area.bottom < by.y ? [area.bottom, by.y - 2] : [by.y + 2, area.top]
+    return others.some((line) => line.some((p) => p && p.x > area.left && p.x < area.right && p.y > low && p.y < high)) ? 8 : 0
   }
+  const zero = plot.toY(0)
+  const onAxis = ({ area }: Name): number => (area.top < zero && area.bottom > zero ? 6 : 0)
+  const costOf = (name: Name, by: Pt): number => crossed(plot, name.area) + hits(name.area, taken) * 40 + apart(name, by) + onAxis(name)
+  const right = Math.min(end.x, frame.right) - 6
+  let best = at(end, right, -10, 'end'), cost = costOf(best, end)
+  const weigh = (name: Name, by: Pt, far = 0): void => { const next = costOf(name, by) + far; if (next < cost) { best = name; cost = next } }
   // 右端的字可能正好压住另一条曲线。优先原位，再试本条线下方，最后才离开线端。
-  const costOf = (name: Name): number => crossed(plot, name.area) + hits(name.area, taken) * 40 + apart(name)
-  let best = at(-10), cost = costOf(best)
-  for (const offset of [19, -30, 39, -50, 59]) {
-    if (!cost) break
-    const candidate = at(offset), next = costOf(candidate)
-    if (next < cost) { best = candidate; cost = next }
+  for (const offset of [19, -30, 39, -50, 59]) if (cost) weigh(at(end, right, offset, 'end'), end)
+  if (cost <= 6) return best
+  const wide = best.area.right - best.area.left
+  for (let i = points.length - 1; i >= 0; i -= 3) {
+    const by = points[i]
+    if (!by || by.y < frame.top || by.y > frame.bottom) continue
+    const far = 1 + (end.x - by.x) / 60
+    for (const offset of [-10, 19]) {
+      if (by.x + 8 + wide < frame.right) weigh(at(by, by.x + 8, offset, 'start'), by, far)
+      if (by.x - 8 - wide > frame.left) weigh(at(by, by.x - 8, offset, 'end'), by, far)
+    }
   }
   return best
 }

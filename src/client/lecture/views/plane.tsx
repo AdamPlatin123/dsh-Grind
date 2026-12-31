@@ -123,7 +123,8 @@ function retuned(arrows: readonly Arrow[], arrow: Arrow, by: readonly number[]):
 /** 学习者自己拖出来的位置，和自己调的系数。导师再动这张图时作废。 */
 interface Play { readonly key: number; readonly at: Readonly<Record<string, Vec>>; readonly by: readonly number[] | undefined }
 
-export function PlaneCard({ item, player, width }: { readonly item: Extract<Item, { kind: 'plane' }>; readonly player: LecturePlayer; readonly width: number }): ReactNode {
+/** `still`：题目上的图，还没答。箭头是题设，不能拖着改。 */
+export function PlaneCard({ item, player, width, still }: { readonly item: Extract<Item, { kind: 'plane' }>; readonly player: LecturePlayer; readonly width: number; readonly still?: boolean }): ReactNode {
   const copy = useText()
   const { action, moves, planned } = item
   const drawn = useProgress(player, item.beat)
@@ -139,7 +140,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
   const svg = useRef<SVGSVGElement | null>(null)
   const [play, setPlay] = useState<Play | null>(null)
   const mine = play?.key === moves.length ? play : null
-  const settled = drawn === 1 && moving === 1
+  const settled = drawn === 1 && moving === 1 && !still
   const mixed = state.arrows.findLast(({ combo }) => combo !== undefined)
   const arrows = mine ? resolve(state.arrows.map((arrow) => ({ ...arrow, ...mine.at[arrow.name], ...(arrow === mixed && mine.by ? retuned(state.arrows, arrow, mine.by) : {}) }))) : state.arrows
 

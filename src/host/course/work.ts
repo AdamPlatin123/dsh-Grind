@@ -1,6 +1,6 @@
 /** 课后题怎么往下走：留题、交上来、导师看完、跳过、要不要先补一节。只改记录，叫导师在 `work-http.ts`。 */
-import type { Circuit } from '../../model/circuit/plan.js'
 import { questionCircuit } from '../../model/circuit/quiz.js'
+import type { Pictured } from '../../model/course/figure.js'
 import type { WorkArgs } from '../../model/course/schema.js'
 import { isHandedIn, lastTurn } from '../../model/course/work.js'
 import type { Work } from '../../model/course/work.js'
@@ -8,7 +8,7 @@ import { CourseError } from './guards.js'
 
 const now = (): string => new Date().toISOString()
 
-export const newWork = (sessionId: string, lessonId: string, question: string, circuit?: Circuit): Work => ({ v: 1, sessionId, lessonId, createdAt: now(), question, ...(circuit && { circuit: questionCircuit(circuit) }), turns: [] })
+export const newWork = (sessionId: string, lessonId: string, question: string, { circuit, figure }: Pictured = {}): Work => ({ v: 1, sessionId, lessonId, createdAt: now(), question, ...(circuit ? { circuit: questionCircuit(circuit) } : figure ? { figure } : {}), turns: [] })
 
 export function handIn(work: Work, lines: string[], stuck: boolean): Work {
   if (isHandedIn(work)) throw new CourseError('conflict', 'the tutor is still reading what was handed in')

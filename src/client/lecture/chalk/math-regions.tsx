@@ -32,7 +32,7 @@ export function regionPaint(m:Operation,p:ChalkViewProps,g:Grid,prefix:string,ta
   const {X,Y}=g,zh=p.zh
   const zero=clamp(Y(0),g.t,g.b),flo=m.f.part.id,glo=m.g?.part.id??'0'
   const shown=r.sections.slice(0,r.shown)
-  if(r.approach){
+  if(r.approach&&!p.hidden){
     const {x,distance}=r.approach,k=X(x),u=Y(m.f.fn(x)),v=Y(height(m,x))
     over.push(<path key={id+'gap'} stroke={ink} strokeWidth={2.3} strokeLinecap="round"
       {...acc(id,(zh?'间距 ≈ ':'gap ≈ ')+n(distance),p)} d={`M${k-4} ${u}h8m-4 0V${v}m-4 0h8`}/> )
@@ -44,7 +44,7 @@ export function regionPaint(m:Operation,p:ChalkViewProps,g:Grid,prefix:string,ta
     const commands=(fn:(x:number)=>number)=>xs.map(x=>coord(X(x))+' '+coord(Y(fn(x))))
     const polygon='M'+commands(m.f.fn).join('L')+'L'+commands(x=>height(m,x)).reverse().join('L')+'Z'
     const active=r.total||i===shown.length-1
-    const title=label+sectionText(r,i,flo,glo,zh).replace(/^[A-Z]+/,'')
+    const title=p.hidden?label:label+sectionText(r,i,flo,glo,zh).replace(/^[A-Z]+/,'')
     if(use&&active&&narrowRange(s)){
       // Preserve the actual lens thickness. A local paper wash keeps hatching
       // from the surrounding band out of a small enclosed subregion.
@@ -94,16 +94,16 @@ export function regionPaint(m:Operation,p:ChalkViewProps,g:Grid,prefix:string,ta
     if(!r.shown)tags.push({x:X(x),y:(yf+yg)/2,text:boundName(x,r),c:sub,id})
   }
   if(!use?.cross)for(const [i,x] of r.roots.entries()){
-    const y=height(m,x),label=(use?pointName(use,i)+' · ':'')+'x ≈ '+boundName(x,r)
+    const y=height(m,x),label=(use?pointName(use,i)+' · ':'')+(p.hidden?'':'x ≈ '+boundName(x,r))
     const c=use?bandInk(use):ink
     over.push(<g key={id+'root'+i} {...acc(id,label,p)}>
       <path d={`M${X(x)} ${Y(y)}V${zero}`} stroke={mix(c,58)} strokeWidth={1.1} strokeDasharray="3 4"/>
       <circle cx={X(x)} cy={Y(y)} r={4.35} fill={c} stroke={paper} strokeWidth={1.85}/>
     </g>)
     if(use?.inline)tags.push({x:X(x),y:Y(y),text:pointName(use,i),c,id})
-    else if(!r.shown&&r.roots.length<=5&&r.sections.length)tags.push({x:X(x),y:Y(y),text:'x ≈ '+boundName(x,r),c:ink,id})
+    else if(!p.hidden&&!r.shown&&r.roots.length<=5&&r.sections.length)tags.push({x:X(x),y:Y(y),text:'x ≈ '+boundName(x,r),c:ink,id})
   }
-  const probe=sampleStrip(r,m.part,m.f,m.g)
+  const probe=p.hidden?undefined:sampleStrip(r,m.part,m.f,m.g)
   if(probe){
     const {x,y1,y2,section:s}=probe
     const top=Y(Math.max(y1,y2)),bottom=Y(Math.min(y1,y2))

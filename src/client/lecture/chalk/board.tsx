@@ -89,6 +89,16 @@ function Picture({scene,...props}:ChalkViewProps) {
   </div>
 }
 
+/** 小测和课后题上的图，还没答：只摆题设，算出来的不露。标题可能说漏嘴，也不写。 */
+export function ChalkQuestion({action,width}:{action:Chalk;width:number}):ReactNode {
+  const zh=useLocale()==='zh'
+  const state=useMemo(()=>inspect(action,zh),[action,zh])
+  if(!state.ok)return null
+  return <div className="dt2-chalk" data-domain={action.domain} data-mode="question">
+    <Picture scene={state.resolved} zh={zh} narrow={width<=490} hidden asked/>
+  </div>
+}
+
 function snapshotAt(item:Good,frame:number,zh:boolean):Good {
   if(frame===(item.scene.at??item.study.end??0))return item
   const output=inspect({...item.scene,at:frame},zh)

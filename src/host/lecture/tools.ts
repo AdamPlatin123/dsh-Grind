@@ -341,6 +341,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ...(readings.length ? { readings } : {}),
           ...(drawings.length ? { drawings } : {}),
           ...(segment.correction ? { correction: true } : {}),
+          ...(args.last && args.kind === 'answer' && !progressOf(view).complete ? { notEnded: '"last" and "notes" were left out: this answer does not end the lesson. Send them with the lesson part that does.' } : {}),
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),
           ...(look ? { look } : {}),

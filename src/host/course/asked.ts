@@ -3,6 +3,7 @@ import { readoutProblems, saveFigure } from '../../model/circuit/readout.js'
 import { circuitProblems, questionCircuit } from '../../model/circuit/quiz.js'
 import { questionOf } from '../../model/book/exam.js'
 import { isWalk } from '../../model/course/gauge.js'
+import { figureProblems, readFigure } from './figure.js'
 import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
 import { wrongQuiz } from '../../model/lecture/worked.js'
@@ -20,7 +21,7 @@ export function quizProblems({ course }: CourseView, lesson: LessonView, questio
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
   // 带着过一遍的课，学习者要的就是一道
   if (questions.length < 2 && !isWalk(lesson)) problems.push('give at least 2 questions')
-  questions.forEach((q,i) => problems.push(...(q.lab ? readoutProblems(q) : circuitProblems(q)).map(text => `question ${i+1}: ${text}`)))
+  questions.forEach((q,i) => problems.push(...(q.figure ? figureProblems(q, readFigure(q.figure)) : q.lab ? readoutProblems(q) : circuitProblems(q)).map(text => `question ${i+1}: ${text}`)))
   if (!problems.length) problems.push(...wrongQuiz(questions))
   return problems
 }
@@ -34,11 +35,12 @@ export function asked({ course }: CourseView, lesson: LessonView, questions: Sen
     const from = course.plan?.lessons.find(({ id }) => id === of)
     return from && point <= from.points.length ? { older: { lesson: of, point } } : {}
   }
-  return questions.map(({ question, circuit, lab, options: given, answer, why, point, of, place, like }) => {
+  return questions.map(({ question, circuit, lab, figure: raw, options: given, answer, why, point, of, place, like }) => {
     // 解析里说着「选 B」「第二项」的，一打乱就指错了，照导师给的顺序放
     const kept = keepsOrder({ question, options: given, why })
     const options = kept ? [...given] : shuffled(given)
-    return { question, ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:questionCircuit(circuit)}), options, right: typeof answer === 'string' ? options.indexOf(answer) : answer.map((one) => options.indexOf(one)).sort((a, b) => a - b), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
+    const { figure } = readFigure(raw)
+    return { question, ...(figure && { figure }), ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:questionCircuit(circuit)}), options, right: typeof answer === 'string' ? options.indexOf(answer) : answer.map((one) => options.indexOf(one)).sort((a, b) => a - b), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
   })
 }
 

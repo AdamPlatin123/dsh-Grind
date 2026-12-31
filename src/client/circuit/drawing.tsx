@@ -148,7 +148,7 @@ export function Drawing({circuit:d,result:s,emphasis,along=false,pins,paths,runn
         const stroke=bright?warm:lively(current)?accent:ink
         if(item.tri)return <g key={p.id} data-part={p.id} {...spot('part'+p.id,details(p,zh,s,low))}>
           <g stroke={stroke} color={stroke}>
-            {bright&&<circle cx={x} cy={y} r="46" fill={warm} opacity=".105" stroke="none"/>}
+            {bright&&<circle cx={x} cy={y} r={p.kind==='opamp'?68:46} fill={warm} opacity=".105" stroke="none"/>}
             <ThreePin part={p} tri={item.tri}/>
           </g>
           <Caption note={captions.get(p.id)!} paint={bright?warm:ink} id={p.id} low={low}/>

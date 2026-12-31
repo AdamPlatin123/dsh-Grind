@@ -25,7 +25,9 @@ it('bjtguide 只用图种切换，每张可独立上板，示意不假造参数�
     for(const zh of [true,false]){
       const root=diagram(mode,6,zh)
       expect(root.querySelector('[data-spot=view]')?.textContent).toBe(title[zh?0:1])
-      expect(root.querySelector('[data-spot=schematic]')?.textContent).toMatch(/示意|qualitative/i)
+      // 「示意」写在图下面那一行，图里不再写一遍
+      expect(root.textContent).not.toMatch(/原理示意|qualitative diagram/i)
+      expect(study.sketch).toMatch(/示意/)
       expect(root.querySelector('[data-spot=rule]')?.textContent).toBe(spec.sample({mode},6,zh).metrics[2]!.value)
       expect(root.textContent).not.toMatch(/\d\s*(?:[mµ]?A|V|kΩ|Hz|[nm]s)\b/)
     }

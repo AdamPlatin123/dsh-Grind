@@ -205,6 +205,7 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 value: z.ZodNumber;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
+        figure: z.ZodOptional<z.ZodPreprocess<z.ZodRecord<z.ZodString, z.ZodUnknown>, unknown>>;
         answer: z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>;
         why: z.ZodString;
         point: z.ZodOptional<z.ZodNumber>;
@@ -269,6 +270,7 @@ export declare const QuizArgsSchema: z.ZodObject<{
         }, z.core.$strict>>;
         hide: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    work_figure: z.ZodOptional<z.ZodPreprocess<z.ZodRecord<z.ZodString, z.ZodUnknown>, unknown>>;
 }, z.core.$strict>;
 export type QuizArgs = z.infer<typeof QuizArgsSchema>;
 /** 看完学习者写的过程。 */

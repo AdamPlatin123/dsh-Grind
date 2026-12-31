@@ -23,6 +23,10 @@ describe('板书文字', () => {
   })
   it('还原多转义的换行，但不碰公式里的 \\nabla 和 \\neq', () => {
     expect(parseInk('第一行\\n第二行')).toHaveLength(2)
+    // 小数和并列的数不是编号
+    const heads = (text: string) => parseInk(text).map((b) => b.marker ?? b.kind)
+    expect(heads('3.9 kΩ\n4、8、9 号还没查\n1、2、3 都行')).toEqual(['text', 'text', 'text'])
+    expect(heads('1、3 个苹果\n2、5 个梨\n3.先算\n4) 再减')).toEqual(['1.', '2.', '3.', '4.'])
     expect(plain('$\\nabla f \\neq 0$')).toBe('<\\nabla f \\neq 0>')
   })
   it('没配对的 $ 当普通字，不吞掉后面的内容', () => {
@@ -186,6 +190,16 @@ describe('排版和时长', () => {
     expect(wrapText('abcdefghijkl', 36, 10)).toEqual(['abcdef', 'ghijkl'])
     expect(wrapText('', 50, 10)).toEqual([])
   })
+  it('一分为二的树：左边那枝排在父节点左下方；不是这种树的照导师写的格子', () => {
+    const node = (id: string, row: number, col: number) => ({ id, label: id, row, col })
+    const tree: DiagramAction = { type: 'diagram', id: 't', nodes: [node('5', 0, 1), node('3', 1, 0), node('8', 1, 2), node('2', 2, 0), node('4', 2, 1), node('9', 2, 3)], edges: [['5', '3'], ['5', '8'], ['3', '2'], ['3', '4'], ['8', '9']].map(([from, to]) => ({ from: from!, to: to! })) }
+    const mid = (action: DiagramAction) => { const at = new Map(layoutDiagram(action, 700).nodes.map((box) => [box.id, box.x + box.w / 2])); return (id: string) => at.get(id)! }
+    const x = mid(tree)
+    expect([x('2') < x('3'), x('3') < x('4'), x('3') < x('5'), x('5') < x('8'), x('8') < x('9')]).toEqual([true, true, true, true, true])
+    const ring = mid({ ...tree, edges: [...tree.edges, { from: '9', to: '5' }] })
+    expect(ring('2')).toBe(ring('3'))
+  })
+
   it('状态图允许自环：无上方同列节点时朝上，上方已有节点时朝下，重复自环仍拒绝', () => {
     const dfa: DiagramAction = {
       type: 'diagram', id: 'dfa',

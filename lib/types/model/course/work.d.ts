@@ -1,4 +1,4 @@
-import type { Circuit } from '../circuit/plan.js';
+import type { Pictured } from './figure.js';
 import type { Course, CourseView, LessonView } from './types.js';
 /** `right`：每一步都对；`wrong`：第 `line` 步不对；`stuck`：写到第 `line` 步停住了；`unread`：第 `line` 步认不出写的是什么。 */
 export declare const VERDICTS: readonly ["right", "wrong", "stuck", "unread"];
@@ -25,14 +25,12 @@ export interface WorkTurn {
     stuck?: boolean | undefined;
     review?: WorkReview | undefined;
 }
-export interface Work {
+export interface Work extends Pictured {
     v: 1;
     sessionId: string;
     lessonId: string;
     createdAt: string;
     question: string;
-    /** 题目里的电路图。 */
-    circuit?: Circuit | undefined;
     turns: WorkTurn[];
     skippedAt?: string | undefined;
     /** 要不要先补那一块底子，学习者说的。 */

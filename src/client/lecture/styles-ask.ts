@@ -9,6 +9,22 @@ export const ASK_STYLES = `
 .dt2-wb-stage[data-fast] { user-select: none; -webkit-user-select: none; }
 .dt2-wb-options { display: grid; gap: inherit; }
 .dt2-wb-options[data-pair] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 250px)), 1fr)); }
+/* 过一遍的课多出快点、慢点、来一道：和播放键放一排，不把上面的图顶掉一截。别的按钮只留小图，腾出地方 */
+.dt2-wb-dock:has(.dt2-wb-quick) { width: min(820px, calc(100% - 32px)); } .dt2-wb-bar:has(.dt2-wb-quick) .dt2-wb-hand-label { display: none; }
+.dt2-wb-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dt2-wb-quick > .dt2-chip { min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; white-space: nowrap; } .dt2-wb-quick > .dt2-chip > span:first-child { display: none; }
+.dt2-wb-quick-note { position: absolute; left: 16px; bottom: calc(100% + 8px); padding: 6px 12px; border-radius: 12px; background: var(--dt2-raised); color: var(--dt2-muted); box-shadow: var(--dt2-lift-1); font-size: 13px; line-height: 1.5; pointer-events: none; animation: dt2-wb-noted 6s linear forwards; }
+@keyframes dt2-wb-noted { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@container dt2-wb (min-width: 700px) and (max-width: 859px) {
+  .dt2-wb-bar:has(.dt2-wb-quick) { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+@container dt2-wb (max-width: 699px) {
+  .dt2-wb-dock:has(.dt2-wb-quick) { width: min(680px, calc(100% - 32px)); } .dt2-wb-bar:has(.dt2-wb-quick) { grid-template-columns: auto auto minmax(0, 1fr) auto; row-gap: 6px; }
+  .dt2-wb-where:has(> .dt2-wb-quick) { display: contents; } .dt2-wb-where:has(> .dt2-wb-quick) > .dt2-wb-synth-tag { display: none; }
+  .dt2-wb-where > .dt2-wb-count { grid-area: 2 / 1; } .dt2-wb-where > .dt2-wb-note-open { grid-area: 2 / 2; } .dt2-wb-bar:has(.dt2-wb-quick) > .dt2-wb-main { grid-area: 2 / 3; } .dt2-wb-bar:has(.dt2-wb-quick) > .dt2-wb-side { grid-area: 2 / 4; }
+  .dt2-wb-quick { grid-area: 1 / 1 / 2 / -1; margin: 8px 4px 0; } .dt2-wb-quick > .dt2-chip > span:first-child { display: inline; } .dt2-wb-quick > .dt2-chip > span:last-child { display: none; }
+  .dt2-wb-quick-note { position: static; padding: 0 4px; background: none; box-shadow: none; animation: none; }
+}
+@container dt2-wb (max-width: 560px) { .dt2-wb-dock:has(.dt2-wb-quick) { width: calc(100% - 16px); } }
 /* 窗口不高的时候收紧一点，多留地方给上面的图 */
 @media (max-height: 960px) {
   .dt2-wb-ask[data-dt2-wb-ask="open"] { padding-block: 14px; gap: 8px; }

@@ -5,7 +5,7 @@
  * - 排在哪天只看真实的作答。不估计记住了多少，也不催。
  */
 import { z } from 'zod';
-import type { Circuit, LabFigure } from './circuit/plan.js';
+import type { Pictured } from './course/figure.js';
 import type { Picked } from './course/picks.js';
 import type { Quiz } from './course/types.js';
 /** 每一轮之后隔几天。 */
@@ -30,9 +30,7 @@ export interface Turn {
 /** 答完这一次，下次是哪天。 */
 export declare function turnAfter(step: number, right: boolean, today: string): Turn;
 /** 给界面的一题：不带答案。 */
-export interface RecallCard {
-    readonly circuit?: Circuit | undefined;
-    readonly lab?: LabFigure | undefined;
+export interface RecallCard extends Pictured {
     readonly id: string;
     readonly sessionId: string;
     readonly lessonId: string;
@@ -56,9 +54,7 @@ export interface RecallView {
         readonly count: number;
     }[];
 }
-export interface RecallReply {
-    readonly lab?: LabFigure | undefined;
-    readonly circuit?: Circuit | undefined;
+export interface RecallReply extends Pictured {
     readonly right: Picked;
     readonly why: string;
     readonly correct: boolean;

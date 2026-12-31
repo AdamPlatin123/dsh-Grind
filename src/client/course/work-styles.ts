@@ -9,13 +9,13 @@ export const WORK_STYLES = `
 .dt2-written > li > span { padding: 11px 0; color: var(--dt2-faint); font-size: 13px; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
 .dt2-written > li > :is(textarea, p) { margin: 0; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dt2-written > li > textarea { field-sizing: content; width: 100%; min-height: 44px; resize: none; }
-.dt2-written > li > textarea:focus-visible { outline: none; }
+.dt2-written.dt2-written > li > textarea:focus-visible { outline: none; }
 .dt2-written > li > textarea::placeholder { color: var(--dt2-faint); opacity: 1; }
 .dt2-written > li:focus-within > span { color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-written:focus-within { box-shadow: 0 0 0 1.5px var(--dt2-accent), var(--dt2-lift-1); }
 .dt2-written > li[data-mark] { background: var(--dt2-amber-tint); } .dt2-written > li[data-mark] > span { color: var(--dt2-amber-ink); font-weight: 700; }
 .dt2-written > li[data-mark="wrong"] { background: var(--dt2-coral-tint); } .dt2-written > li[data-mark="wrong"] > span { color: var(--dt2-coral-ink); }
-.dt2-work-hand { align-self: flex-start; }
+.dt2-work-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dt2-work-tools > .dt2-sym { border-radius: 18px; padding: 10px 12px 12px; border-top: 0; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); } .dt2-work-tools > .dt2-btn-icon:not(:hover) { background: var(--dt2-hover); color: inherit; }
 .dt2-work-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .dt2-work-send .dt2-btn-lg { max-width: 100%; height: auto; padding-block: 8px; white-space: normal; }
 .dt2-work-said { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 18px; border-radius: 18px; background: var(--dt2-hover); font-size: 15px; line-height: 1.7; }
 .dt2-work-said > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .dt2-work-said .dt2-row { margin-top: 8px; }

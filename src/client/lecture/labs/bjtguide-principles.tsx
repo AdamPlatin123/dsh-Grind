@@ -21,7 +21,7 @@ function Split({a,trying}:Part){
     {trying&&<Sweep x={x} y={268} left={94} right={306} label={zh?'改变基极电位差':'Steer the input difference'}/>}
   </g>
 }
-function Name({a,trying,compact}:{a:GuideState;trying:boolean;compact:boolean}){
+function Name({a,trying}:{a:GuideState;trying:boolean}){
   const {m,zh}=a
   return <g>
     <Label x={158} y={27} width={242} text={a.title} size={20} strong tone={navy} id="view"/>
@@ -32,8 +32,6 @@ function Name({a,trying,compact}:{a:GuideState;trying:boolean;compact:boolean}){
         <Tap x={x} y={21} w={39} h={40} control="mode" value={n} label={guideNames[n]![zh?0:1]}/>
       </g>
     })}
-    <Label x={compact?357:527} y={27} width={compact?81:206} size={16} tone={muted} id="schematic"
-      text={compact?(zh?'示意':'Sketch'):(zh?'原理示意':'Qualitative diagram')}/>
   </g>
 }
 function Readout({a,compact}:{a:GuideState;compact:boolean}){
@@ -56,14 +54,14 @@ function Readout({a,compact}:{a:GuideState;compact:boolean}){
     <Label x={x} y={y} width={w} size={19} text={why} tone={navy} strong id="why"/>
     <Label x={x} y={y+step} width={w} size={20} strong tone={blue} text={rule} id="rule"/>
     <Label x={x} y={y+2*step} width={w} size={18} strong tone={m===2||a.wave.limit?warm:teal} text={effect} id="effect"/>
-    {!compact&&<Label x={x} y={260} width={w} size={17} tone={muted} text={a.phase} id="stage"/>}
+    {!compact&&<Label x={x} y={260} width={w} size={17} tone={muted} text={(zh?'正在看：':'Now: ')+a.phase} id="stage"/>}
   </g>
 }
 export function BjtGuide(props:SceneProps){
   const {zh,p,t}=props,compact=!!props.compact,trying=!!props.trying,a=guideState(p,t,zh),part={a,trying}
   const m=a.m
   return <g>
-    <Name a={a} trying={trying} compact={compact}/>
+    <Name a={a} trying={trying}/>
     <g transform={`translate(${compact?0:3} ${m===5?38:compact?47:55})`}>
       {a.wiring?<HybridStage wiring={a.wiring} step={a.k} zh={zh} trying={trying}/>:
         m===1?<LoadLine {...part}/>:a.layout===2?<Waves {...part}/>:m===3?<g>

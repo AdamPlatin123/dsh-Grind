@@ -25,6 +25,7 @@ import type { Books } from '../book/shelf.js'
 import { toSpec, unwrap } from '../lecture/tool-spec.js'
 import { ASK_DESCRIPTION, PLAN_DESCRIPTION, QUIZ_DESCRIPTION, TOPICS_DESCRIPTION } from './protocol.js'
 import { askBlocks, leftBlocks } from './gauge.js'
+import { undrawn } from './figure.js'
 import { requireIntake } from './guards.js'
 import { GAUGE_DESCRIPTION } from './review-protocol.js'
 import { COURSE_DOMAIN } from './store.js'
@@ -118,7 +119,11 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       return { topics: pilesOf(done).map(({ topic, times, papers }) => ({ id: topic.id, name: topic.name, times, papers: papers.length })), ...(left.length ? { left, note: 'These questions stay outside; the learner can see them and sort them.' } : {}) }
     })] : []),
     tool('course_quiz', 'Quiz', QUIZ_DESCRIPTION, QuizArgsSchema, async (sessionId, args) => {
+      // 题里说的东西有形状、却只有字：请它补图。只提一次，省得学习者干等
+      const bare = nagged.has(`quiz ${sessionId}`) ? [] : undrawn(args)
+      if (bare.length > 0) { nagged.add(`quiz ${sessionId}`); throw new Error(`rejected, nothing was shown to the learner. ${bare.join('. ')}. Attach it as "figure" (as "work_figure" for the work). Where the words alone settle it, leave that question as it is and send everything again`) }
       const view = await store.addQuiz(sessionId, args)
+      nagged.delete(`quiz ${sessionId}`)
       return { lesson: args.lesson, title: view.lessons.find(({ id }) => id === args.lesson)?.title, questionCount: args.questions.length, ...(args.work && view.lessons.find(({ id }) => id === args.lesson)?.work?.question === args.work ? { work: 'saved; the learner sees it after the quiz' } : {}) }
     }),
     tool('course_work', 'Homework', WORK_DESCRIPTION, WorkArgsSchema, async (sessionId, { lesson, ...found }) => {

@@ -1,4 +1,5 @@
 /** 流程图和函数图像的排版：全部由程序算坐标，模型只给格位和算式。 */
+import { forked } from './forked.js'
 import { compileExpr, plotKnots, throughPoints } from './expr.js'
 import { piecesOf, SMALL, UNBROKEN } from './labels.js'
 import { thingsOf, type Thing } from './things.js'
@@ -173,11 +174,11 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     return up === r && down === r + 1 && notes[i]!.w > 0 ? 34 + notes[i]!.lines.length * NOTE_H : 0
   })))
   const topOf = (row: number): number => PAD + rowH.slice(0, row).reduce((sum, h, r) => sum + h + gaps[r]!, 0)
-  const nodes = sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
+  const nodes = forked(action, sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
     id: node.id, label: node.label, value: node.value, w, h, labelLines, valueLines,
     x: left(node.col - minCol) + (cell - w) / 2,
     y: topOf(node.row - minRow) + ((rowH[node.row - minRow] ?? h) - h) / 2,
-  }))
+  })))
   const byId = new Map(nodes.map((node) => [node.id, node]))
   // 绕开中间方框的弧线会鼓到最外排之外，上下留出空间
   let top = 0

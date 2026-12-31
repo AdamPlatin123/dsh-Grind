@@ -8,6 +8,8 @@ import { boardThrough } from '../../model/lecture/board-through.js'
 import { flat } from '../../model/lecture/bits.js'
 import { saysPicture } from '../../model/lecture/bring.js'
 import { fnName } from '../../model/lecture/fn-name.js'
+import { filledIn, valuesIn } from '../../model/lecture/found.js'
+import { grown, type ScenePart } from '../../model/lecture/scene.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
 import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
@@ -307,6 +309,19 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
         if (!local || segment.correction) latest.set(action.id, made)
       }
     }
+    settle(group, segment, action, beat)
+  }
+  /** 图上写着「N = ?」，这一步算出来了：把数补到最近那张图上，不等导师回头改。 */
+  const settle = (group: Group, segment: Segment, action: Action, beat: number): void => {
+    const now = valuesIn(action)
+    if (now.length === 0) return
+    const sceneIn = (one: Group) => one.items.findLast((item) => item.kind === 'scene')
+    const own = sceneIn(group)
+    const scene = own ?? (group.kind === 'lesson' ? groups.findLast((one) => one.kind === 'lesson' && sceneIn(one)) : undefined)?.items.findLast((item) => item.kind === 'scene')
+    if (scene?.kind !== 'scene') return
+    const parts = scene.grows.reduce<readonly ScenePart[]>((all, one) => grown(all, one.action), scene.action.parts)
+    const change = filledIn(parts, now, segment.steps.flatMap(stepActions).flatMap(valuesIn), own !== undefined)
+    if (change.length > 0) scene.grows.push({ action: { type: 'grow', target: scene.action.id, change }, beat })
   }
   /** 导师说的那句话，自己读的人摆在板上看。 */
   const say = (beat: Pick<Beat, 'segment' | 'key' | 'index' | 'step'>, i: number): void => {

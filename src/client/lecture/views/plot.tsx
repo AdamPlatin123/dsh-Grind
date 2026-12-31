@@ -122,7 +122,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
   const { title, names, main, ends } = useMemo(() => {
     const dots = dotRooms(plot, marks)
     const taken: NameArea[] = []
-    const place = (points: readonly (Pt | null)[], text: string): Name | undefined => { const name = endName(plot, points, text, taken); if (name) taken.push(name.area); return name }
+    const place = (points: readonly (Pt | null)[], text: string): Name | undefined => { const name = endName(plot, points, text, [...taken, ...dots]); if (name) taken.push(name.area); return name }
     const curveNames = others.map((curve, i) => place(plot.extra[i]?.points ?? [], labelOf(curve)))
     const text = others.length > 0 && !asked ? mainName(action) : undefined
     const mine = text === undefined ? undefined : place(plot.points, text)

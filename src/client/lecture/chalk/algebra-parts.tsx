@@ -23,7 +23,7 @@ export function NumberText({v}:{v:Q}){
 }
 export function RowName({i}:{i:number}){return <span className="ga-row-name">R<sub>{i+1}</sub></span>}
 
-export function Heading({l,zh,hidden,pick}:Board){
+export function Heading({l,zh,hidden,asked,pick}:Board){
   const t=pair(zh),quiz=hidden?l.prediction:undefined
   const step=hidden?quiz?.step:l.step
   if(!hidden&&l.finished&&l.solution){
@@ -43,7 +43,7 @@ export function Heading({l,zh,hidden,pick}:Board){
   </div>
   const {op}=step,id=op.id??l.rows[op.row]!.id
   const cleared=nonzero(step.before[op.row]![op.col]!)&&!nonzero(step.after[op.row]![op.col]!)
-  const label=hidden?t('先试一下','Predict'):op.kind==='swap'?t('交换两行','Swap rows'):
+  const label=asked?'':hidden?t('先试一下','Predict'):op.kind==='swap'?t('交换两行','Swap rows'):
     op.kind==='scale'?t('整行数乘','Scale the row'):
     op.phase==='back'&&l.system?t('回代','Back substitution'):
     cleared&&op.col<l.n?l.system?t('消去 ','Clear ')+l.names[op.col]:t(`R${op.row+1} 第 ${op.col+1} 项归零`,`Clear R${op.row+1}, col ${op.col+1}`):

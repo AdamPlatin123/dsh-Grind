@@ -2,7 +2,7 @@
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
-import { copyCircuit, copyLab } from '../model/circuit/plan.js'
+import { pictureOf } from '../model/course/figure.js'
 import { fits, isMulti, isRight } from '../model/course/picks.js'
 import type { Picked } from '../model/course/picks.js'
 import { localDay } from '../model/course/types.js'
@@ -47,9 +47,9 @@ export class Recall {
     const planned = this.#planned()
     const cards = dueToday(planned, today).slice(0, CARDS_MAX).map(({ id, quiz, index }): RecallCard => {
       const { sessionId, lessonId } = quiz
-      const { question, options, right, why, circuit, lab } = quiz.questions[index]!
+      const { question, options, right, why, ...rest } = quiz.questions[index]!
       const lesson = this.sides.course?.view(sessionId)?.lessons.find((entry) => entry.id === lessonId)?.title ?? ''
-      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options, ...(isMulti(right) ? { multi: true } : {}), ...(lab && {lab: copyLab(lab)}), ...(circuit&&{circuit:copyCircuit(circuit,true)}), ...(keepsOrder({ question, options, why }) ? { fixed: true } : {}) }
+      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options, ...(isMulti(right) ? { multi: true } : {}), ...pictureOf(rest, true), ...(keepsOrder({ question, options, why }) ? { fixed: true } : {}) }
     })
     return { today, cards, coming: comingUp(planned, today) }
   }
@@ -78,7 +78,7 @@ export class Recall {
       const turn = turnAfter(card.step, correct, today)
       await this.domain.table('cards').put(id, { v: 1, id, sessionId: card.quiz.sessionId, ...turn })
       this.sides.onAnswer?.()
-      return { right: question.right, why: question.why, ...(question.lab && {lab: copyLab(question.lab)}), ...(question.circuit&&{circuit:copyCircuit(question.circuit)}), correct, due: turn.due, ...(!question.kept && pointsByPlace(question.why, question.options.length) ? { astray: true } : {}) }
+      return { right: question.right, why: question.why, ...pictureOf(question), correct, due: turn.due, ...(!question.kept && pointsByPlace(question.why, question.options.length) ? { astray: true } : {}) }
     })
     this.#queue = run.catch(() => undefined)
     return run

@@ -38,13 +38,13 @@ export function ThreePin({ part, tri }: { readonly part: Part; readonly tri: Tri
   const go = (...dots: readonly XY[]): string => `M${dots.map(({ x, y }) => `${x} ${y}`).join('L')}`
   if (part.kind === 'opamp') {
     // `side` 是输出在哪一边；`first` 是同相端
-    const [plus, minus] = [Math.sign(first.y - mid.y) * 20, Math.sign(second.y - mid.y) * 20]
-    const [p, m] = [at(-30, plus), at(-30, minus)]
+    const [plus, minus] = [Math.sign(first.y - mid.y) * 28, Math.sign(second.y - mid.y) * 28]
+    const [p, m] = [at(-44, plus), at(-44, minus)]
     return (
       <>
-        <path d={go(first, { x: first.x, y: p.y }, p) + go(second, { x: second.x, y: m.y }, m) + go(at(36, 0), lone)} />
-        <path d={`${go(at(-30, -42), at(36, 0), at(-30, 42))}Z`} fill={PAPER} />
-        <path d={`${go({ x: p.x + 13 * side - 6, y: p.y }, { x: p.x + 13 * side + 6, y: p.y })}${go({ x: p.x + 13 * side, y: p.y - 6 }, { x: p.x + 13 * side, y: p.y + 6 })}${go({ x: m.x + 13 * side - 6, y: m.y }, { x: m.x + 13 * side + 6, y: m.y })}`} strokeWidth={2.2} />
+        <path d={go(first, { x: first.x, y: p.y }, p) + go(second, { x: second.x, y: m.y }, m) + go(at(52, 0), lone)} />
+        <path d={`${go(at(-44, -60), at(52, 0), at(-44, 60))}Z`} fill={PAPER} />
+        <path d={`${go({ x: p.x + 15 * side - 7, y: p.y }, { x: p.x + 15 * side + 7, y: p.y })}${go({ x: p.x + 15 * side, y: p.y - 7 }, { x: p.x + 15 * side, y: p.y + 7 })}${go({ x: m.x + 15 * side - 7, y: m.y }, { x: m.x + 15 * side + 7, y: m.y })}`} strokeWidth={2.4} />
       </>
     )
   }

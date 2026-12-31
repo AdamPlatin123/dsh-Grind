@@ -75,8 +75,7 @@ export function Ladder({t,w,scene,zh,hidden,apply,select,selected,predict,guess}
       </g>}
     </svg>
     {(hidden||guess!==undefined)&&<Guess hidden={hidden} guess={guess} predict={predict} zh={zh}/>}
-    {hidden?<div style={hint}>{z('g 是同一能量上的状态数。把标记放在整层的概率条上。',
-      'g counts equal-energy states. Mark the share of the whole level.')}</div>:<>
+    {hidden?<div style={hint}>{z('g 是同一能量上的状态数。','g counts equal-energy states.')}{predict&&z('把标记放在整层的概率条上。',' Mark the share of the whole level.')}</div>:<>
       <div style={{...row,...hint}}>
         <span><b style={{color:blue}}>▰</b> {z('深色是一个态','Dark segment = one state')}</span>
         <span><b style={{color:hot}}>●</b> {z('平均能量','Mean energy')}</span>

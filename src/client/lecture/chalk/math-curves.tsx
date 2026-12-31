@@ -113,7 +113,7 @@ function label(m:Operation,zh:boolean){
 }
 
 export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefined;p:ChalkViewProps;w:number}){
-  const {zh,edit,hidden}=p,plots=state.plots,marks=state.marks
+  const {zh,edit,hidden,asked}=p,plots=state.plots,marks=state.marks
   const prefix='dt2-math'+useId().replace(/[^a-z0-9]/ig,'')
   const g=frame(state,w,hidden,peer),{X,Y}=g
   const tags:Tag[]=[],points:ReactNode[]=[],body:ReactNode[]=[]
@@ -130,7 +130,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       <path d={'M'+x+' '+from+'V'+to} stroke={green} strokeWidth={3.5}/>
     </g>)
   }
-  const hideCurves=hidden&&marks.some(m=>m.part.kind==='cross')
+  const hideCurves=hidden&&!asked&&marks.some(m=>m.part.kind==='cross')
   const hideMeasure=hidden&&marks.some(m=>m.part.kind==='probe')
   const keyStep=sliderStep(g.right-g.left)
   for(const f of plots){
@@ -143,7 +143,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     const key=keys.get(m)
     const id=m.part.id,c=key?bandInk(key):marks.length>1?color(idx+1):green
     if(m.region){
-      if(!hidden){
+      if(!hidden||asked){
         const fill=regionPaint(m,p,g,prefix,tags,key)
         // A containing region goes underneath its smaller neighbour regardless of author order.
         layers.push({area:m.region.area??0,nodes:fill.body});points.push(...fill.over)
@@ -152,7 +152,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     }
     if(m.part.kind==='integral'){
       const a=Number(m.part.from),b=Number(m.part.to),axis=clamp(Y(0),g.t+5,g.b-5)
-      if(!hidden)body.unshift(<g key={id} {...acc(id,m.note,p)}><Shade mark={m} g={g} prefix={prefix}/></g>)
+      if(!hidden||asked)body.unshift(<g key={id} {...acc(id,hidden?'':m.note,p)}><Shade mark={m} g={g} prefix={prefix}/></g>)
       for(const [i,v] of [a,b].entries()){
         const attr=i?'to':'from'
         const name=(i?(zh?'上限':'Upper limit'):(zh?'下限':'Lower limit'))+' '+n(v)
@@ -164,7 +164,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
       continue
     }
     if(hidden){
-      if(m.x!==undefined){
+      if(m.x!==undefined&&!(asked&&m.part.kind==='vertex')){
         const x=m.x
         body.push(<path key={id} stroke={sub} strokeDasharray="4 4" d={`M${X(x)} ${g.b}V${g.t}`}/>)
         if(hideMeasure&&p.predict){

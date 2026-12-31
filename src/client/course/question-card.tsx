@@ -87,7 +87,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, on
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
       {item.multi && <p className="dt2-muted">{copy.pickSeveral}</p>}
-      <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} answered={answered} />
+      <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} figure={item.figure} answered={answered} />
       {answered && (item.circuit || item.lab) ? (
         <details className="dt2-quiz-options">
           <summary>

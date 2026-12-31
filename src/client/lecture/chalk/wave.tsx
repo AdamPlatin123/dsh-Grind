@@ -12,6 +12,7 @@ import { apart, blue, ghost, hint, hot, ink, row, rule, styleOf, useWidth, type 
 import { Plot } from './wave-plot.js'
 import { Beats, Phases } from './wave-phases.js'
 import { Editor } from './wave-edit.js'
+import { Asked } from './wave-asked.js'
 import { Estimate } from './wave-guess.js'
 
 function Key({d}:{d:Shared}){
@@ -27,15 +28,15 @@ function Key({d}:{d:Shared}){
           <path d="M0 5H20" stroke={st.color} strokeDasharray={st.dash} strokeWidth={s===n.selected?2.5:1.8}/>
         </svg>}
         <span style={{fontWeight:s===n.selected?640:430}}>{s.id} {s.sign===1?'→':s.sign===-1?'←':''}</span>
-        <span style={hint}>{freq(s.hz)}{n.sources.length===1&&s.sign!==0?' · λ = '+length(s.wavelength):''}</span>
+        {!d.hidden&&<span style={hint}>{freq(s.hz)}{n.sources.length===1&&s.sign!==0?' · λ = '+length(s.wavelength):''}</span>}
       </button>
     })}
     {n.sources.length>4&&<select value={n.selected.id} aria-label={z('挑一列看','Select a component')}
       onChange={e=>d.select(e.target.value)} style={{font:'inherit',maxWidth:'100%',color:ink,background:'var(--chalk-paper)'}}>
       {n.sources.map(s=><option value={s.id} key={s.id}>{s.id}</option>)}
     </select>}
-    {n.sources.length>1&&<span style={{...hint,color:blue}}>━━ {z('合成','Sum')}</span>}
-    {d.pattern.kind==='standing'&&<span style={{...hint,color:blue}}>{z('驻波 Standing wave','Standing wave')}</span>}
+    {!d.hidden&&n.sources.length>1&&<span style={{...hint,color:blue}}>━━ {z('合成','Sum')}</span>}
+    {!d.hidden&&d.pattern.kind==='standing'&&<span style={{...hint,color:blue}}>{z('驻波 Standing wave','Standing wave')}</span>}
     {n.unit==='relative'&&!n.local&&<span style={hint}>{z('纵轴取相对值','Relative scale')}</span>}
   </div>
 }
@@ -71,6 +72,7 @@ function Details({d}:{d:Shared}){
 }
 function Body({d}:{d:Shared}){
   const {field:n,reading:r,pattern:p,zh,w,guess}=d,z=say(zh)
+  if(d.hidden&&d.asked)return <>{n.sources.length>1&&<Key d={d}/>}<Asked d={d}/></>
   if(d.hidden)return <Estimate d={d}/>
   const dual=w>=598,panel=dual?Math.floor((w-22)/2):w
   const left=dual?{...d,w:panel}:d

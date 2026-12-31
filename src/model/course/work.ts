@@ -7,8 +7,8 @@
  *
  * 这里只有类型和小函数，两边都能直接用；zod 定义在 `schema.ts`。
  */
-import { netlist } from '../circuit/plan.js'
-import type { Circuit } from '../circuit/plan.js'
+import { hasPicture, pictureLine } from './figure.js'
+import type { Pictured } from './figure.js'
 import { wrongSums } from '../sums/check.js'
 import { isWalk } from './gauge.js'
 import { isSprint } from './sprint.js'
@@ -31,14 +31,12 @@ export interface WorkReview {
 }
 /** 交一次算一次，改了可以再交。 */
 export interface WorkTurn { at: string; lines: string[]; stuck?: boolean | undefined; review?: WorkReview | undefined }
-export interface Work {
+export interface Work extends Pictured {
   v: 1
   sessionId: string
   lessonId: string
   createdAt: string
   question: string
-  /** 题目里的电路图。 */
-  circuit?: Circuit | undefined
   turns: WorkTurn[]
   skippedAt?: string | undefined
   /** 要不要先补那一块底子，学习者说的。 */
@@ -100,7 +98,7 @@ const quoted = (lines: readonly string[]): string[] => lines.map((line, i) => { 
 const where = ({ line = 0 }: WorkReview): string => (line === 0 ? 'before the first line' : `at line ${line}`)
 
 /** 交上来等着看的那一份。 */
-const given = ({ question, circuit }: Work): string => JSON.stringify(question) + (circuit ? ` [${netlist(circuit)}]` : '')
+const given = (work: Work): string => JSON.stringify(work.question) + (hasPicture(work) ? ` [${pictureLine(work)}]` : '')
 function handedLines(work: Work): string[] {
   const { lessonId, turns } = work
   const [turn, before] = [turns.at(-1)!, turns.at(-2)?.review]

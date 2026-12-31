@@ -58,6 +58,14 @@ const SPOTS: readonly Spot[] = [
   { dx: 0, dy: -44, anchor: 'middle' }, { dx: 12, dy: 22, anchor: 'start' }, { dx: -12, dy: 22, anchor: 'end' },
   { dx: 0, dy: 25, anchor: 'middle' },
 ]
+/** 近处都挤满了才用的，离点远一些。 */
+const FAR: readonly Spot[] = [-32, 44, -54, -76].flatMap((dy) => [{ dx: 12, dy, anchor: 'start' as const }, { dx: -12, dy, anchor: 'end' as const }, { dx: 0, dy, anchor: 'middle' as const }])
+/** 字伸出图框就往里挪，挪到正好在框里。 */
+function pulledIn({ frame }: PlotLayout, at: Pt, spot: Spot, text: string): Spot {
+  const box = labelArea(at, spot, text)
+  const by = box.right > frame.right ? Math.max(frame.right - box.right, frame.left - box.left) : box.left < frame.left ? frame.left - box.left : 0
+  return by ? { ...spot, dx: spot.dx + by } : spot
+}
 const labelArea = (at: Pt, { dx, dy, anchor }: Spot, text: string): Area => areaOf(at.x + dx, at.y + dy, anchor, text)
 
 /** 每个点的标签放哪边：不挡曲线，也不压着别的点、它们的标签和曲线的名字（`names`）。按终点选，滑动时就不会跳来跳去。 */
@@ -65,7 +73,7 @@ export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Re
   const rests = tracks.map((track) => { const at = held[track.name] ?? placeOf(plot, track.last.action); return { at: spotOf(plot, at), text: captionOf(plot, track, at, track.name in held) } })
   const taken: Area[] = [...names]
   return rests.map(({ at, text }, i) => {
-    const others = [...taken, ...rests.flatMap((rest, k) => (k === i ? [] : [dotArea(rest.at)]))]
+    const others = [...taken, ...rests.map((rest) => dotArea(rest.at))]
     // 后画的引线会盖过前面的字。特别是三个点同高时，中间的数字可以紧靠自己下方。
     const guides = rests.flatMap(({ at: { x, y } }, k) => {
       if (k === i) return []
@@ -76,9 +84,13 @@ export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Re
     const cost = (spot: Spot): number => {
       const box = labelArea(at, spot, text)
       const outside = box.left < plot.frame.left || box.right > plot.frame.right || box.top < plot.frame.top - 6 || box.bottom > plot.frame.bottom
-      return (outside ? 1000 : 0) + hits(box, others) * 200 + hits(box, guides) * 40 + crossed(plot, box)
+      // 牵过去的细线也别从别的字上划过
+      const lead = { left: at.x - 1, right: at.x + 1, top: Math.min(box.bottom, at.y), bottom: Math.max(box.top, at.y) }
+      return (outside ? 1000 : 0) + hits(box, others) * 200 + (lead.bottom - lead.top > 16 ? hits(lead, taken) * 30 : 0) + hits(box, guides) * 40 + crossed(plot, box)
     }
-    const best = SPOTS.reduce((found, spot) => (cost(spot) < cost(found) ? spot : found))
+    const near = SPOTS.map((spot) => pulledIn(plot, at, spot, text))
+    const all = [...near.map((spot) => ({ spot, loss: cost(spot) })), ...FAR.map((spot) => pulledIn(plot, at, spot, text)).map((spot) => ({ spot, loss: cost(spot) + Math.abs(spot.dy) * 0.4 }))]
+    const best = all.reduce((found, one) => (one.loss < found.loss ? one : found)).spot
     taken.push(labelArea(at, best, text))
     return best
   })
@@ -106,6 +118,12 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
   const caption = captionOf(plot, track, at, held !== undefined)
   // 水箱和横轴已经写出了两个坐标，点旁只留导师给的、有意义的注释。
   const label = onTank ? (!held && last.action.label && !/^[\d.]+\s*(?:秒|分钟|小时|米|毫米|厘米|s|min|h|mm|cm|m)$/i.test(last.action.label) ? plainMath(last.action.label) : '') : caption
+  const labelY = Math.max(frame.top + 12, dot.y + spot.dy)
+  // 字写得离点远，就牵一根细线过去
+  const lead = (): string => {
+    const box = areaOf(dot.x + spot.dx, labelY, spot.anchor, label), foot = labelY < dot.y ? box.bottom : box.top
+    return Math.abs(foot - dot.y) < 16 ? '' : `M${Math.max(box.left + 4, Math.min(box.right - 4, dot.x))} ${foot}L${dot.x} ${dot.y}`
+  }
   const key = track.name ? `dot-${track.name}` : 'dot'
   const live = drawn === 1 && sliding === 1
 
@@ -163,8 +181,9 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
         {slope !== undefined && <path className="dt2-wb-tangent" {...named('tangent', copy.spots.tangent(short(slope)), 'line')} d={tangent()} />}
         {/* 离开线的点，横着也引一条到纵轴，才读得出多高 */}
         {!onTank && <path className="dt2-wb-drop" d={`M${dot.x} ${dot.y}V${frame.bottom}${free ? `M${dot.x} ${dot.y}H${frame.left}` : ''}`} fill="none" />}
+        {label && lead() && <path d={lead()} stroke="var(--dt2-coral)" strokeWidth="1.1" opacity=".55" fill="none" />}
         <circle className="dt2-wb-dot" {...named(key, copy.spots.point(caption))} cx={dot.x} cy={dot.y} r={6.5} />
-        {label && <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}><Label text={label} /></text>}
+        {label && <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={labelY} textAnchor={spot.anchor}><Label text={label} /></text>}
         {live && !onTank && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuemin={free ? freeRange(action, plot).y[0] : action.xMin} aria-valuemax={free ? plot.yMax : action.xMax} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
       </g>
     </>

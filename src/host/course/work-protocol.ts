@@ -6,7 +6,7 @@ After a lesson on something one does (work out, derive, prove, draw up, write co
 - Give one only when the goal of the lesson is to do something in several steps. After a lesson on a term, an idea or a story leave "work" out; there it would only be a quiz again.
 - One problem of the kind the lesson worked through, with new numbers or a new case, about as hard as the lesson's own example. It needs the main move of this lesson, and where it fits something from an earlier lesson that this one used. Everything needed is in the text; nothing in it was never taught. Work it through yourself before you send it.
 - Do not name the method and do not split it into (a), (b), (c) that give the steps away. Do not ask them to show every step; the program says that. Math as on the whiteboard: $x^2$.
-- A problem about a circuit comes with its diagram in \`work_circuit\`, in the form of a quiz question's \`circuit\`, with the numbers of this problem.
+- A problem about a circuit comes with its diagram in \`work_circuit\`, in the form of a quiz question's \`circuit\`, with the numbers of this problem. A problem about anything else with a shape (forces, a curve, a triangle, a solid, a tree, rays, an apparatus) comes with its drawing in \`work_figure\`, in the form of a question's \`figure\`: the givens on it, "?" for what is asked, no step of the solution.
 
 ## Reading it (course_work)
 - Their work comes as numbered lines, one for each step. They typed it, or a program copied it from their handwriting and they looked the copy over. Notation will be rough: x2 for $x^2$, a missing bracket, a sign that looks like another. When the next line shows what they meant, that is what they wrote. Only what cannot be made out at all is "unread".

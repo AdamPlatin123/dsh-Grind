@@ -101,7 +101,7 @@ export function Curve({w,series,at,value,first,last,min,max,name,color=blue,set}
   </svg>
 }
 export function Guess({guess,hidden,predict,zh}:{guess:number|undefined;hidden:boolean;predict:Props['predict'];zh:boolean}){
-  if(!hidden&&!Number.isFinite(guess))return null
+  if(hidden?!predict:!Number.isFinite(guess))return null
   return <div style={{...row,...hint,marginTop:4}}>
     <span style={{color:hot}}>◇ {zh?'你的预测':'Your prediction'} {guess===undefined?'':fmt(guess)+'%'}</span>
     {hidden&&predict&&<input type="range" min={0} max={100} step={1} value={guess??50} style={{minWidth:100,flex:1,accentColor:hot}}

@@ -7,6 +7,7 @@ import { Icon } from '../../ui/icons.js'
 import { GlassSwitch } from '../../ui/glass.js'
 import { PlainSwitch } from '../../ui/plain.js'
 import { TutorFace, TutorReaction } from '../../ui/tutor.js'
+import { splitVerdict } from '../../../model/lecture/instant.js'
 import type { Locale, Segment } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { BREATH_MS } from '../playing.js'
@@ -27,7 +28,8 @@ import { WaitedHere } from './waiting.js'
 
 export type QuestionState = 'typing' | 'sent' | 'unanswered'
 /** 控制条上面那一排现成的话。写了 `ask` 的，点了就举手问；写了 `run` 的，点了做一件事。 */
-export interface Quick { readonly key: string; readonly label: string; readonly hint?: string; readonly ask?: string; readonly run?: () => Promise<void> | void }
+/** `brief`：挤在播放键旁边时写的短话。 */
+export interface Quick { readonly key: string; readonly label: string; readonly brief: string; readonly hint?: string; readonly ask?: string; readonly run?: () => Promise<void> | void }
 export interface ControlsProps {
   /** 学习者自己写写画画。没有就不给这个按钮。 */
   readonly jots?: Jots | undefined
@@ -268,7 +270,9 @@ export function Controls(props: ControlsProps): ReactNode {
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = own ? beat?.step.say ?? '' : asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
+    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide
+    // 马上回的那句已经写在板上的气泡里了，这里只说对不对
+    : beat?.segment.instant ? splitVerdict(beat.segment.steps[0]?.say ?? '').verdict ?? copy.saidAbove : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */
   const told = view.reading && !asking && phase !== 'guessing' && caption === view.caption
 
@@ -319,18 +323,17 @@ export function Controls(props: ControlsProps): ReactNode {
         </div>
       )}
       {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
-      {quick && started && !asking && phase !== 'done' && (
-        <div className="dt2-wb-ways" data-dt2-wb-quick="">
-          {quick.items.map((item) => <button key={item.key} type="button" className="dt2-chip" title={item.hint} disabled={busy} data-dt2-wb-quick-act={item.key} onClick={() => { void say(item) }}><Line text={item.label} /></button>)}
-          {quick.note && <span className="dt2-wb-muted" role="status">{quick.note}</span>}
-        </div>
-      )}
       {!asking && (
         <div className="dt2-wb-bar">
           <div className="dt2-wb-where">
             <span className="dt2-wb-count">{beat && copy.part(parts.indexOf(beat.part) + 1, beat.index + 1, beat.segment.steps.length)}</span>
             {synthesizing && <span className="dt2-wb-synth-tag" role="status" data-dt2-wb-synth="">{copy.synthesizing}</span>}
             {started && props.jots?.can && <button type="button" className="dt2-btn dt2-btn-quiet dt2-wb-note-open" aria-pressed={props.jots.on} data-dt2-wb-act="jot" title={copy.jotTip} aria-label={copy.jot} onMouseDown={(event) => event.preventDefault()} onClick={props.jots.on ? props.jots.close : props.jots.open}><Icon name="edit" /><span className="dt2-wb-hand-label">{copy.jot}</span></button>}
+            {/* 和播放键放一排，不多占一行；窗口窄了才自己占一行，字也写全 */}
+            {quick && started && phase !== 'done' && <div className="dt2-wb-quick" data-dt2-wb-quick="">
+              {quick.items.map((item) => <button key={item.key} type="button" className="dt2-chip" title={`${item.label}。${item.hint ?? ''}`} aria-label={item.label} disabled={busy} data-dt2-wb-quick-act={item.key} onClick={() => { void say(item) }}><span>{item.label}</span><span>{item.brief}</span></button>)}
+              {quick.note && <span key={quick.note} className="dt2-wb-quick-note" role="status">{quick.note}</span>}
+            </div>}
           </div>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">

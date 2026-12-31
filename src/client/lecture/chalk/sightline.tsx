@@ -156,7 +156,7 @@ export function View(p:ChalkViewProps) {
         onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setGuess(e)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setGuess(e)}}/>}
     </svg>
     <div style={{fontSize:13,color:muted,display:'flex',flexWrap:'wrap',gap:'3px 14px',padding:'3px 0 6px'}}>
-      {hidden&&<span>{zh?'点出你认为看到的深度。':'Mark the apparent depth.'}</span>}
+      {hidden&&predict&&<span>{zh?'点出你认为看到的深度。':'Mark the apparent depth.'}</span>}
       {edit&&<span>{zh?'左右拖动眼睛改变观察角。':'Drag the eye sideways.'}</span>}
       {!hidden&&<span>{!t.angle?msg:other?(zh?'两条出射光线分别与法线成 '+fmt(t.angle)+'°、'+fmt(other.angle)+'°。':'Emergent rays at '+fmt(t.angle)+'° and '+fmt(other.angle)+'° to the normal.'):zh?'斜看取这条视线与物体竖线的交点。':'Oblique view uses one line of sight at the object’s vertical.'}</span>}
       {t.unit==='D'&&<span>{zh?'实深记作 D。':'D is the true depth.'}</span>}

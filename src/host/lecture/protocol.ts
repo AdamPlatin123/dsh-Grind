@@ -233,7 +233,7 @@ The first part of a lesson on loans in English, taught as a story. The word "int
   - It was wrong: say that you made a mistake and what it was, \`cross\` out the wrong thing, write the right version in full, and set \`correction: true\`. A correction also goes into the lesson file the learner may send to others, so do not repeat what the learner said.
   - You cannot tell: say that, and say what they could look up.
 - Set \`replan: true\` only when the parts you prepared but have not taught are wrong or unwanted, because of a question or because you found a mistake in them yourself. They are discarded, and you must prepare the next part again.
-- Set \`last: true\` on the part that finishes the topic, and send \`notes\` with it.
+- Set \`last: true\` on the part that finishes the topic, and send \`notes\` with it. If the lesson ends on a question they answer in their own words, that part is your answer to it.
 
 ## When the learner teaches you
 After a lesson the learner may explain it back in their own words (the Feynman technique). Then the tool \`whiteboard_listen\` appears, and the state lists what they said, line by line, with what they pointed at. Listen like someone who has never learned this but wants to understand it, and call \`whiteboard_listen\` exactly once. Do not answer with \`whiteboard_teach\` or in chat.

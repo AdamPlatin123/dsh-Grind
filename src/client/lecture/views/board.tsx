@@ -7,6 +7,7 @@ import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { splitVerdict } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
@@ -22,8 +23,7 @@ import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
 import { Earlier, earlierOf } from './earlier.js'
 import type { Turn } from './guess.js'
-import { EndCard } from './hero.js'
-import type { EndProps } from './hero.js'
+import { EndCard, type EndProps } from './hero.js'
 import type { TextJot } from '../../../model/lecture/jots.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
@@ -339,7 +339,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         <Paper bare={plain === true}><div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
             const answered=group.instant===undefined?undefined:answerDrawing(groups,index,view.beats,questionTopic)
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant.replace(/^(?:不?对。|(?:Right|Not this one)\. )(?=\S)/, ''))} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(splitVerdict(group.instant).why)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
             const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&

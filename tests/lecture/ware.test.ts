@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { checkGrow } from '../../src/model/lecture/scene-check.js'
-import { endsOf, fitted, grown, halves, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
+import { endsOf, grown, halves, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
+import { fitted } from '../../src/model/lecture/scene-view.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
 import { arranged, namesWare, pipeRoute, wareBox } from '../../src/model/lecture/ware.js'

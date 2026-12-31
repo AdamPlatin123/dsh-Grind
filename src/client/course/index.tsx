@@ -76,9 +76,9 @@ function useWalk(view: CourseView, lesson: LessonView): Pick<StageProps, 'onRevi
     onReview: next ? () => { void openLesson(next) } : showNotes, onHome: alone,
     end: { title: copy.done, facts: copy.doneFacts, main: next ? copy.next(next.title) : copy.page, home: copy.one },
     quick: { note: note?.id === id ? note.text : undefined, items: [
-      ...(depth === 'kept' ? [] : [{ key: 'faster', label: copy.faster, hint: copy.fasterHint, run: () => pace('faster') }]),
-      { key: 'slower', label: copy.slower, hint: copy.slowerHint, ask: copy.slowerAsk, ...(depth === 'lost' ? {} : { run: () => pace('slower') }) },
-      { key: 'one', label: copy.oneTab, run: alone },
+      ...(depth === 'kept' ? [] : [{ key: 'faster', label: copy.faster, brief: copy.brief.faster, hint: copy.fasterHint, run: () => pace('faster') }]),
+      { key: 'slower', label: copy.slower, brief: copy.brief.slower, hint: copy.slowerHint, ask: copy.slowerAsk, ...(depth === 'lost' ? {} : { run: () => pace('slower') }) },
+      { key: 'one', label: copy.oneTab, brief: copy.oneTab, hint: copy.oneHint, run: alone },
     ] },
   }
 }

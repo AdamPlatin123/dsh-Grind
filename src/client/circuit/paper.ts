@@ -86,7 +86,7 @@ export function page(d:Circuit,g:Layout,grid=false){
   }
   for(const {x,y,length,flat,part,tri} of items){
     if(tri){
-      avoid.push(rect(tri.mid.x+(part.kind==='opamp'?0:tri.side*9),y,part.kind==='opamp'?76:68,part.kind==='opamp'?88:68),rect(tri.first.x,y,9,length),rect((tri.mid.x+tri.lone.x)/2,y,Math.abs(tri.mid.x-tri.lone.x),9))
+      avoid.push(rect(tri.mid.x+(part.kind==='opamp'?0:tri.side*9),y,part.kind==='opamp'?100:68,part.kind==='opamp'?122:68),rect(tri.first.x,y,9,length),rect((tri.mid.x+tri.lone.x)/2,y,Math.abs(tri.mid.x-tri.lone.x),9))
       continue
     }
     const wide=meter(part)||part.kind==='lamp'||part.kind==='source'||part.kind==='switch'?54:32
@@ -137,8 +137,10 @@ export function page(d:Circuit,g:Layout,grid=false){
     const caption=!word?[named]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[named,...(tri&&word.length>10?word.split(/[,，;；]\s*(?!\d{3}(?!\d))/).slice(0,2):[word])]
     if(tri){
       const wide=Math.max(...caption.map(span))*base+7
+      // 运放只有一个编号时照课本写在三角形里，带着型号、参数就写到外面
+      if(p.kind==='opamp'&&caption.length===1&&wide<52)return [p.id,put(caption,base,48,()=>[[x+tri.side*2,y]])] as const
       return [p.id,put(caption,base,Math.max(66,Math.min(wide,96)),(w,h)=>p.kind==='opamp'?
-        [[x+tri.side*20,y-34-h/2],[x+tri.side*20,y+34+h/2],[x,y-46-h/2],[x,y+46+h/2]]:
+        [[x+tri.side*30,y-40-h/2],[x+tri.side*30,y+40+h/2],[x,y-64-h/2],[x,y+64+h/2]]:
         [0,-h*.3,h*.3,-h*.7,h*.7].flatMap(dy=>[[x-tri.side*(28+w/2),y+dy],[x+tri.side*(46+w/2),y+dy]]))] as const
     }
     const gap=meter(p)||p.kind==='lamp'||p.kind==='source'||p.kind==='ac'||p.kind==='current'||p.kind==='controlled'?27:p.kind==='switch'||p.kind==='led'?28:p.kind==='capacitor'||p.kind==='zener'?22:16

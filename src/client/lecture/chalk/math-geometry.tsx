@@ -119,15 +119,16 @@ export function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Ta
 }
 const precise=(point:XY)=>'('+n(point[0],4)+', '+n(point[1],4)+')'
 export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undefined;p:ChalkViewProps;w:number}){
-  const {zh,hidden,edit}=p
+  const {zh,hidden,edit,asked}=p
   const [selected,setSelected]=useState<string>()
-  const items=hidden?state.geo.filter(item=>free(item.part)||item.part.kind==='polygon'||item.part.kind==='segment'):state.geo
+  const items=!hidden?state.geo:state.geo.filter(item=>free(item.part)||(asked?!['combine','matrix','peak'].includes(item.part.kind):
+    item.part.kind==='polygon'||item.part.kind==='segment'))
   if(!items.length)return null
   const g=frame(items.concat(peer?.geo??[]),w)
   const step=sliderStep(Math.max(g.right-g.left,g.top-g.bottom))
   const matrix=items.find(item=>item.part.kind==='matrix')
   const marks:ReactNode[]=[],shapes:ReactNode[]=[],tags:Tag[]=[],strokes:[XY,XY][]=[]
-  const measure=edit||hidden?undefined:dimensions(items,state.scene.title,zh)
+  const measure=edit||hidden&&!asked?undefined:dimensions(items,state.scene.title,zh)
   const focus=state.scene.focus??[]
   // A point-focused mapping is a construction step, not the determinant reveal.
   const locating=focus.length>0&&focus.every(id=>items.some(o=>o.part.id===id&&o.part.kind==='point'))
@@ -169,7 +170,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const fixed=close&&matrix!.ps[index]!.every((v,j)=>v===matrix!.via![index]![j])
     const show=!measure&&(!compact||selected===id||name!==raw&&!matrix)&&!(vectorKind(o)&&o.part.from!==undefined)
     const tag=close||!show?name||id:name
-    const text=[tag+(close?(fixed?' = ':' / ')+tag+'′':''),show?precise(place):''].filter(Boolean).join(' ')
+    const text=[tag+(close?(fixed?' = ':' / ')+tag+'′':''),show&&!(hidden&&!free(o.part))?precise(place):''].filter(Boolean).join(' ')
     const center=measure&&items.find(t=>t.part.kind==='circle')?.ps[0]
     tags.push({x,y,text,c:free(o.part)?ink:c,id,near:!center?undefined:width=>
       y===g.Y(center[1])&&x===g.X(center[0])?[[10,17],[-width-9,17]]:

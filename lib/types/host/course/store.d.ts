@@ -84,7 +84,7 @@ export declare class CourseStore {
     /** 学习者点了「考我这几处」。题出好以后就清掉。 */
     setChecking(sessionId: string, lessonId: string, pauses: string[]): Promise<CourseView>;
     /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-    addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work, work_circuit: figure }: QuizArgs): Promise<CourseView>;
+    addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work, work_circuit: circuit, work_figure: drawing }: QuizArgs): Promise<CourseView>;
     /** 课后题怎么改在 `work.ts`。 */
     changeWork(sessionId: string, lessonId: string, change: (work: Work) => Work): Promise<CourseView>;
     /** 一题一题答，按顺序来，答过的不能改。答一题、跳过一题：怎么改在 `answering.ts`。 */

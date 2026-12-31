@@ -6,10 +6,18 @@
  */
 import type { Element } from './check.js';
 import type { SegmentKind, Step } from './types.js';
+interface Shape {
+    readonly what: string;
+    readonly words: RegExp;
+    readonly with: string;
+}
+/** 一道题说的是哪种有形状的东西：同一题里说到两样才算。 */
+export declare const shapesIn: (text: string) => Pick<Shape, "what" | "with"> | undefined;
 /** 这一段少的是哪种图。不少就是 undefined。回答多半指着板上已经有的图，只管里面新举的那一个。 */
 export declare function unpictured({ kind, steps, onBoard }: {
     readonly kind: SegmentKind;
     readonly steps: readonly Step[];
     readonly onBoard: ReadonlyMap<string, Element>;
 }): string | undefined;
+export {};
 //# sourceMappingURL=pictured.d.ts.map
