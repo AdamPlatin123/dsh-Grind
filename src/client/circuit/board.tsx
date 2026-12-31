@@ -1,6 +1,7 @@
 /** 一张板书只折叠导师的改线记录。学生的改动留在 Workpad，翻步或回板书即丢弃。 */
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { drawnOnly } from '../../model/circuit/drawn.js'
 import { nodeOf, rewired } from '../../model/circuit/lesson.js'
 import { num, units } from '../../model/circuit/plan.js'
 import { solveDC } from '../../model/circuit/solve.js'
@@ -59,9 +60,23 @@ function pendingCircuit(item:Sheet,view:ReturnType<LecturePlayer['getView']>) {
   return !view.beats.slice(drawn+1,end+1).some(b=>(b.segment.kind==='lesson'||b.segment.correction)&&
     stepActions(b.step).some(a=>a.type==='rewire'&&a.target===item.action.id&&(a.change||a.circuit)))
 }
+/** 只画接线的那种：没有读数，也就没有“自己试试”。正在讲的那几样涂亮；接法变了就涂亮新添的。 */
+function WiringCard({item,action}:{item:Sheet;action:Sheet['action']}):ReactNode{
+  const {circuit:d,trace,label}=action
+  const last=item.moves.at(-1)
+  const before=last&&item.moves.slice(0,-1).reduce((now,m)=>rewired(now,m.action),item.action).circuit
+  const fresh=last?.action.circuit&&!last.action.trace?d.parts.filter(p=>!before!.parts.some(q=>q.id===p.id&&q.kind===p.kind)).map(p=>p.id):[]
+  return <div className="dt2-dc" data-dc-mode="wiring">
+    {label&&<strong><Line text={label}/></strong>}
+    <Drawing circuit={d} emphasis={fresh.length?fresh:trace?.split('-')??[]} pins={[]}/>
+  </div>
+}
 export function SchematicCard({item,player,turn}:{item:Sheet;player:LecturePlayer;turn:Turn}):ReactNode{
-  const zh=useLocale()==='zh'
   const action=item.moves.reduce((d,m)=>rewired(d,m.action),item.action)
+  return drawnOnly(action.circuit)?<WiringCard item={item} action={action}/>:<SolvedCard item={item} player={player} turn={turn} action={action}/>
+}
+function SolvedCard({item,player,turn,action}:{item:Sheet;player:LecturePlayer;turn:Turn;action:Sheet['action']}):ReactNode{
+  const zh=useLocale()==='zh'
   const {trace,circuit:d}=action
   const [trying,start]=useTrying(turn)
   const [mine,guess]=useState('')

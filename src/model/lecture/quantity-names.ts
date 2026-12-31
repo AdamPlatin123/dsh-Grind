@@ -3,7 +3,7 @@
 /** 在哪儿见到都是量名的。「10 Km」是公里。 */
 const EVERYWHERE = 'V(?:max|min|out|in|ref|th|pp|rms|[cC]{2}|EE|DD|SS|BB|BE|CE|CB|GS|DS)|(?<!\\d\\s?)(?:K(?:m|eq|sp|cat)|kcat)'
 /** 讲电路的时候才是量名：平时 IC 是芯片、VC 是维生素、R1 可以是寄存器。 */
-const IN_CIRCUIT = '[Vv](?:BEQ|CEQ|be|ce|[BCEGDbcegdioTA]|[1-9])|I(?:BQ|CQ|EQ|[BCEDGL]|[1-9])|i(?:[bcedo]|[1-9])|R(?:[BCEDGSLFio]|in|out|[1-9])|r(?:[iobcedπ])|gm|C(?:[ioe]|[1-9])'
+const IN_CIRCUIT = '[Vv](?:BEQ|CEQ|be|ce|[BCEGDbcegdioTAπ]|[1-9])|I(?:BQ|CQ|EQ|[BCEDGL]|[1-9])|i(?:[bcedo]|[1-9])|R(?:[BCEDGSLFio]|in|out|[1-9])|r(?:[iobcedπ])|gm|C(?:[ioe]|[1-9])'
 const NOT_NAMES = '(?!\\s*(?:电路|耦合|滤波|低通|高通|低频|高频|网络|回路|环节|常数|时间|充电|放电|充放电|芯片|振荡|circuits?|filters?|coupl|networks?|time|chips?|oscillat))'
 const AHEAD = '(?<![a-zA-Z_\\\\$.@#/-])'
 const BEHIND = '(?![\\w(π-]|\\.[a-zA-Z])'
