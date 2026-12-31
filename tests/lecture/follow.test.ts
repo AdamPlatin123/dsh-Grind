@@ -159,6 +159,13 @@ describe('窄板子：图底下写满了字，再讲到它就在眼前重摆一�
     expect(narrow(plane, long, ask('图上哪个箭头更长？')).map(({ kind }) => kind)).toEqual(['plane', 'write', 'plane', 'ask'])
     expect(narrow(plane, long, ask('2 加 3 等于几？')).map(({ kind }) => kind)).toEqual(['plane', 'write', 'ask'])
   })
+  it('中间只有两行推导，加上题卡一屏就装不下了，也跟下来；题卡小、装得下的不重摆', () => {
+    const work: Action = { type: 'derive', id: 'd', lines: [{ tex: '\\int_{-2}^{2}(x^3-4x)\\,dx' }, { tex: '=\\frac{0}{1}=0' }] } as Action
+    const big = { ...ask('要得到图上两瓣的总面积，怎么做？'), options: ['以 x=0 为界分两段，每段都用该段上方减下方，再相加', '从 −2 直接积到 2，把所得定积分的值取绝对值', '以 x=0 为界分两段，两段都算 x³−4x，再把两个值相加'] } as Action
+    expect(narrow(plane, work, big).map(({ kind }) => kind)).toEqual(['plane', 'derive', 'plane', 'ask'])
+    expect(narrow(plane, work, ask('图上哪个更长？')).map(({ kind }) => kind)).toEqual(['plane', 'derive', 'ask'])
+    expect(narrow(plane, big).map(({ kind }) => kind)).toEqual(['plane', 'ask'])
+  })
   it('宽板子上图一直在旁边，不重摆', () => {
     expect(fold(seg('s1', [plane, long, add('w')]))[0]!.items).toHaveLength(2)
   })

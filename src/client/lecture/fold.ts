@@ -141,7 +141,9 @@ export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[],
 function linesOf({ action }: Item): number {
   switch (action.type) {
     case 'write': return action.text.split('\n').length
-    case 'derive': return action.lines.length
+    case 'derive': return action.lines.reduce((sum, { tex }) => sum + (/\\(?:d?frac|int|sum|prod|lim)/.test(tex) ? 1.7 : 1.1), 0)
+    // 选项短的两个一排
+    case 'ask': return 3.5 + (action.options ?? []).length * ((action.options ?? []).some((one) => one.length > 24) ? 1.2 : 0.65)
     case 'said': return Math.ceil(action.text.length / 40)
     case 'term': return 3
     default: return 5
@@ -149,9 +151,15 @@ function linesOf({ action }: Item): number {
 }
 /** 图底下又写了这么多行，图多半已经不在眼前。 */
 const OUT_OF_SIGHT = 5
+/** 图缩到最小以后，一屏里还放得下这么多行。 */
+const WITH_CARD = 9.5
 /** 能重摆一张的图。表格要接着往里填，实验和主图有自己的摆法，都留在原处。 */
 const AGAIN: ReadonlySet<string> = new Set<Item['kind']>(['plot', 'plane', 'diagram', 'molecule', 'circuit', 'ray'])
-const buried = ({ items }: Group, item: Item): boolean => AGAIN.has(item.kind) && items.slice(items.indexOf(item) + 1).reduce((sum, one) => sum + linesOf(one), 0) >= OUT_OF_SIGHT
+/** `under`：接着还要摆一张这么高的题卡，图、中间的字和题要一起看得见。 */
+const buried = ({ items }: Group, item: Item, under = 0): boolean => {
+  const between = items.slice(items.indexOf(item) + 1).reduce((sum, one) => sum + linesOf(one), 0)
+  return AGAIN.has(item.kind) && (between >= OUT_OF_SIGHT || (between > 0 && between + under > WITH_CARD))
+}
 
 function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false) {
   const groups: Group[] = []
@@ -176,9 +184,9 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
     }
     return branches.get(segment.id)
   }
-  const bring = (group: Group, segment: Segment, id: string, key: string, look = false): Item | undefined => {
+  const bring = (group: Group, segment: Segment, id: string, key: string, look?: number): Item | undefined => {
     const there = inside(group, id)
-    const here = there && look && narrow && buried(group, there) ? undefined : there
+    const here = there && look !== undefined && narrow && buried(group, there, look) ? undefined : there
     const path=branch(segment)
     const from = there ?? path?.get(id) ?? (segment.frame && path ? undefined : latest.get(id))
     if (here || !from) return here
@@ -212,9 +220,9 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
     if (!action) return
     if (action.type === 'ask' && saysPicture(action.question)) {
       const drawn = group.items.findLast(({ kind }) => FIGURES.has(kind))
-      if (drawn) bring(group, segment, idOf(drawn) ?? '', key + ':v', true)
+      if (drawn) bring(group, segment, idOf(drawn) ?? '', key + ':v', linesOf({ kind: 'ask', action } as Item))
     }
-    const target = 'target' in action ? bring(group, segment, action.target, key, action.type !== 'cross') : undefined
+    const target = 'target' in action ? bring(group, segment, action.target, key, action.type === 'cross' ? undefined : 0) : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })
     let item: Made | undefined
     switch (action.type) {
