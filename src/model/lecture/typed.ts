@@ -87,9 +87,12 @@ function trimmed(run: string): readonly [string, string, string] {
 const SAID: Readonly<Record<string, string>> = { 'ℱ': '傅里叶变换', 'ℒ': '拉普拉斯变换', '∗': '卷积' }
 const inWords = (text: string): string => (/[ℱℒ∗]/.test(text) ? text.replace(/(?<=\d\s*)∗(?=\s*\d)/g, '×').replace(/([ℱℒ])\s*\[([^[\]]*)\]/g, '$1 $2 ').replace(/\s*([ℱℒ∗])\s*/g, (_, sign: string) => ` ${SAID[sign]} `) : text)
 
+/** 讲单词的：「词尾 -ar 换成 -o」，横线不是负号。 */
+const ENDINGS = /词尾|词缀|后缀|前缀|词根|变位|\b(?:suffix|prefix|(?:verb|noun|word) ending)/i
 /** 把话里的式子包成 $…$。给进来的话里不能已经有 $。 */
 export const typedMath = (text: string): string => inWords(text).replace(RUN, (run) => {
   const [head, body, tail] = trimmed(run)
+  if (/^-[a-z]$/.test(body) && ENDINGS.test(text)) return run
   if (!isMath(body) && !(/[₀-₉]/.test(body) && isReaction(asTex(body)))) return run
   const tex = asTex(lowered(body).replace(/lim\s*\(([^()]*→[^()]*)\)/g, 'lim_{$1}').replace(NAMED, '\\$1 '))
   return `${head}$${tex.trim()}$${tail}`

@@ -42,6 +42,10 @@ describe('导师忘了写 $ 的式子', () => {
     expect(units.filter(({ kind }) => kind === 'math')).toHaveLength(2)
     for (const snippet of ['v_id/2', 'R_tail 不变', '$v_{id}$']) expect(findSnippet(units, snippet)).not.toBeNull()
   })
+  it('讲词尾的横线不念成负号', () => {
+    expect(linesOf('词尾 -ar 换成 -o，再念一遍。')[0]!.aloud).not.toContain('负')
+    expect(linesOf('两边都乘 -x，再移项。')[0]!.aloud).toContain('负 x')
+  })
   it('配音也念得出来', () => { expect(linesOf('所以 i_E = v_E/R_tail。')[0]!.aloud).toBe('所以 i E 等于 v E 除以 R tail。') })
 })
 
