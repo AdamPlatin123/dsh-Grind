@@ -185,10 +185,7 @@ export function Structure({scene,zh,hidden,pick,edit,narrow}:Props){
     {w>width&&canEdit&&<input aria-label={zh?'左右移动结构图':'Pan the structural diagram'} type="range" defaultValue={0} min={0} max={Math.ceil(w-width)} style={{width:'100%'}} onChange={e=>{if(root.current)root.current.scrollLeft=Number(e.currentTarget.value)}}/>}
     {!hidden&&<div className="mat-strip">
       {formulas.length===1&&<strong>{formulas[0]}</strong>}
-      {summary&&m.selected?<span>{m.selected.symbol} · {zh?'周围电子':'Shell count'} <strong>{m.selected.shell}</strong></span>
-        :summary&&!compare&&<><span><Name zh={zh} cn="价电子" en="Valence"/> <strong>{m.total}</strong></span>
-          <span>{zh?'共用':'Shared'} <strong>{m.shared}</strong></span>
-          <span>{zh?'非键':'Nonbonding'} <strong>{m.total-m.shared}</strong></span></>}
+      {summary&&m.selected&&<span>{m.selected.symbol} · {zh?'周围电子':'Shell count'} <strong>{m.selected.shell}</strong></span>}
     </div>}
     <div className="mat-note">{zh?'连接示意，键长和角度不按比例。':'Connectivity only. Bond lengths and angles are schematic.'}
       {summary&&m.missing.length>0&&(zh?' 尚有原子未满足 2/8 电子规则。':' Some atoms have incomplete shells.')}</div>

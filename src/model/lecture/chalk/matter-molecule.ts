@@ -96,7 +96,7 @@ export function moleculeStudy(m:Molecule,zh:boolean):Study {
   const comparison=m.components.length===2&&m.components[0]!.formula===m.components[1]!.formula
   const all=m.components.length>1?m.components.map(c=>c.formula+' · '+(zh?'价电子 ':'valence ')+c.electrons+' · '+(zh?'共用 ':'shared ')+2*c.edges).join(' / '):''
   const msg=comparison?(zh?'两组的分子式都是 '+m.components[0]!.formula+'。沿着键逐个比较它们各自连着谁。':'Both groups have formula '+m.components[0]!.formula+'. Compare the neighbors along each bond.')
-    :all|| (zh?'显式原子的价电子共 '+m.total+' 个，成键用 '+m.shared+' 个，非键电子剩 '+(m.total-m.shared)+' 个。':'Of '+m.total+' valence electrons, '+m.shared+' are shared and '+(m.total-m.shared)+' are nonbonding.')
+    :all|| (zh?'价电子共 '+m.total+' 个，成键用 '+m.shared+' 个，剩下 '+(m.total-m.shared)+' 个不成键。':'Of '+m.total+' valence electrons, '+m.shared+' are shared and '+(m.total-m.shared)+' are nonbonding.')
   const caption=m.at===0?(zh?'一条线代表 1 对共用电子。这里只画连接关系，不表示实际键角。':'Each line stands for one shared electron pair. This drawing shows connectivity, not bond angles.')
     :m.selected?atomFacts(m.selected,zh):m.missing.length?(zh?'这张图里还有原子不满足 2/8 电子规则。只核对画出的原子，不会自动补氢。':'Some atoms do not meet the duet/octet rule. Only explicit atoms count.'):msg
   const prediction=m.bonds.length?{

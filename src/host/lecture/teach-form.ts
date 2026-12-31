@@ -2,7 +2,7 @@
 import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { JsonSchemaNode, ParameterSchemaSpec, ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { MAX_STEPS, StepSchema, TeachArgsSchema } from '../../model/lecture/schema.js'
-import { toSpec } from './tool-spec.js'
+import { expected, toSpec } from './tool-spec.js'
 
 // DSH accepts only boolean additionalProperties. Keep the open part shape so misplaced
 // actions can reach unpackDraft. The actual field constraints still live in chalk-schema.
@@ -18,7 +18,8 @@ function describe(node: JsonSchemaNode, notes: Record<string, string>) {
 }
 
 export function teachParameters(): ToolDefinition['parameters'] {
-  const spec = toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }
+  // 「这一节要让学生看见什么」写成必填，每次都想一想；漏了照样收
+  const spec = expected(toSpec(TeachArgsSchema), 'card', 'see') as { properties: ParameterSchemaSpec }
   const form = parameterSchemaSpecToJsonSchema(spec.properties)
   form.properties.repair = { type:'string', description:'Only after rejection. Copy the ticket and step numbers. Replace just those steps.' }
   describe(form, {

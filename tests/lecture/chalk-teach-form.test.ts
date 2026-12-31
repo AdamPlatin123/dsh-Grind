@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { assertObjectJsonSchema, parameterSchemaSpecToJsonSchema, projectToolSchema, validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import { teachParameters } from '../../src/host/lecture/teach-form.js'
-import { toSpec } from '../../src/host/lecture/tool-spec.js'
+import { expected, toSpec } from '../../src/host/lecture/tool-spec.js'
 import { unpackDraft } from '../../src/host/lecture/unpack.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
@@ -19,7 +19,7 @@ function declared() {
 describe('whiteboard_teach as projected by DSH', () => {
   it('keeps the previous wire constraints and all actions, with one small syntax guide', () => {
     const form = declared()
-    const baseline = parameterSchemaSpecToJsonSchema((toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }).properties)
+    const baseline = parameterSchemaSpecToJsonSchema((expected(toSpec(TeachArgsSchema), 'card', 'see') as { properties: ParameterSchemaSpec }).properties)
     const bare = JSON.stringify(form, (key, value) => key === 'description' || key === 'examples' ? undefined : value)
     const previous=JSON.parse(bare)
     const {repair}=previous.properties
