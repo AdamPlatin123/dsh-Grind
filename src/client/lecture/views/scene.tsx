@@ -10,7 +10,7 @@ import { Label } from '../../ui/label.js'
 import { bondsOf } from '../../../model/lecture/bonds.js'
 import { BondView } from './bond.js'
 import { FigureName } from './twins.js'
-import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
+import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, fitted, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
 import { pipeRoute } from '../../../model/lecture/ware.js'
@@ -40,16 +40,9 @@ interface State { readonly parts: readonly ScenePart[]; readonly places: Places;
 function stateOf(raw: readonly ScenePart[], w: number, h: number): State {
   const parts = dressed(raw, placesOf(raw))
   const spots = placesOf(parts)
-  const base = boundsOf(parts, spots)
-  // 仪器靠着边，名字写到外面去了：画面往后退一点，把它也收进来
-  const tight = parts.some(({ is }) => is === 'ware') ? tagsOf(parts, spots, Math.min(w / base.w, h / base.h)) : undefined
-  const view = parts.reduce((all, part) => {
-    const at = part.id === `${part.of}-name` ? tight?.get(part.id) : undefined
-    if (!at) return all
-    const { x, y, w: wide, h: tall } = rectOf(part, at, Math.min(w / base.w, h / base.h))
-    const [x0, y0] = [Math.min(all.x, x - 4), Math.min(all.y, y - 2)]
-    return { x: x0, y: y0, w: Math.max(all.x + all.w, x + wide + 4) - x0, h: Math.max(all.y + all.h, y + tall + 1.5) - y0 }
-  }, base)
+  let view = boundsOf(parts, spots)
+  // 名字的大小不跟着图放大，所以量两遍才准
+  if (parts.some(({ is }) => is === 'ware')) for (let i = 0; i < 2; i += 1) { const near = Math.min(w / view.w, h / view.h); view = fitted(parts, spots, tagsOf(parts, spots, near), near) }
   const px = Math.min(w / view.w, h / view.h)
   const places = dotsClear(parts, spots, px)
   return { parts, places, view, px, tags: tagsOf(parts, places, px) }
@@ -242,6 +235,10 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
         </g>
       )
     }
+    // 说的是仪器上的一个地方，名字写得远了就牵一条细线过去
+    const far = host?.port !== undefined && from ? toPx(from) : undefined
+    const tip = far && { x: Math.min(c.x + box.w / 2, Math.max(c.x - box.w / 2, far.x)), y: Math.min(c.y + box.h / 2, Math.max(c.y - box.h / 2, far.y)) }
+    if (far && tip && Math.hypot(far.x - tip.x, far.y - tip.y) > 16) return <g key={part.id} {...common} opacity={opacity * fade} className="dt2-wb-scene-label" {...spot(`p${part.id}`, quote ?? '')}><path className="dt2-wb-ware-lead" d={`M${far.x} ${far.y}L${tip.x} ${tip.y}`} /><circle className="dt2-wb-ware-lead" cx={far.x} cy={far.y} r={2.4} /><Written part={said} at={c} className="dt2-wb-scene-aside" /></g>
     return <g key={part.id} {...common} opacity={opacity * fade} className="dt2-wb-scene-label" {...spot(`p${part.id}`, quote ?? '')}><Written part={said} at={c} className="dt2-wb-scene-aside" /></g>
   }
 

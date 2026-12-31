@@ -3,14 +3,14 @@ import { cross, freeHands, grown, outside, placesOf, rectOf, tagsOf, wraps } fro
 import type { GrowAction, Rect, ScenePart } from './scene.js'
 import { opened, solidNeeds } from './solid.js'
 import { THINGS } from './things.js'
-import { fakedWare, portsOf, WARES } from './ware.js'
+import { fakedWare, pierced, portsOf, WARES } from './ware.js'
 
 const NEEDS: Readonly<Record<ScenePart['is'], (part: ScenePart) => string | null>> = {
   thing: ({ thing, x, y }) => (thing === undefined ? `a thing needs "thing", one of: ${THINGS.join(', ')}` : x === undefined || y === undefined ? 'needs x and y' : null),
   box: ({ text, x, y }) => (!text ? 'a box needs text; write "?" for a blank to fill in later' : x === undefined || y === undefined ? 'needs x and y' : null),
   block: ({ on, x, y }) => (on === undefined && (x === undefined || y === undefined) ? 'the first block needs x and y; later ones hold "on" a hand of another block' : null),
   shape: ({ x, y, r, sides }) => ([x, y, r].some((one) => one === undefined) && [x, y, r].some((one) => one !== undefined) ? 'a shape needs x, y and r, or none of them to wrap all the blocks' : sides !== undefined && sides < 3 ? 'sides must be at least 3; leave it out for a circle' : null),
-  line: ({ from, to, x, y, x2, y2 }) => ((from === undefined && (x === undefined || y === undefined)) || (to === undefined && (x2 === undefined || y2 === undefined)) ? 'a line needs from and to (ids), or x, y, x2 and y2' : null),
+  line: ({ from, to, x, y, x2, y2 }) => (/^[\w-]+-[a-z-]+$/.test(from ?? to ?? '') && x === undefined && x2 === undefined ? null : (from === undefined && (x === undefined || y === undefined)) || (to === undefined && (x2 === undefined || y2 === undefined)) ? 'a line needs from and to (ids), or x, y, x2 and y2' : null),
   solid: solidNeeds,
   ware: ({ ware, on, x, y }) => (ware === undefined ? `a ware needs "ware", one of: ${WARES.join(', ')}` : on === undefined && (x === undefined || y === undefined) ? 'the first ware needs x and y; the others sit "on" a port of another ware, such as "f-mouth"' : null),
   pipe: ({ from, to }) => (from === undefined || to === undefined ? 'a pipe needs from and to, each a port of a ware, such as "f-mouth"' : null),
@@ -44,6 +44,8 @@ export function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction,
     now = [...now, ...made]
   }
   if (issues.length > 0) return issues
+  const ends = placesOf(now)
+  for (const line of add) { const through = pierced(line, now, ends); if (through !== undefined) issues.push(`"${line.id}" goes in at the mouth of "${through}" and out through its bottom; what stands in a vessel is {"is":"ware","ware":"rod","on":"${through}-liquid"} (its "fill" and "liquid" coat the lower part in a colour)`) }
   if (action.spread && !now.some(({ is }) => is === 'block')) issues.push('spread needs at least one block with free hands')
   issues.push(...clashes(grown(before, action), new Set([...add.map(({ id }) => id), ...change.filter(({ x, y, text, note }) => [x, y, text, note].some((one) => one !== undefined)).map(({ id }) => id)])))
   return issues

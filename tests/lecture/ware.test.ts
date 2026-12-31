@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { checkGrow } from '../../src/model/lecture/scene-check.js'
-import { grown, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
+import { endsOf, fitted, grown, placesOf, tagsOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
-import { pipeRoute, wareBox } from '../../src/model/lecture/ware.js'
+import { namesWare, pipeRoute, wareBox } from '../../src/model/lecture/ware.js'
 
 const still: ScenePart[] = [
   { id: 'f', is: 'ware', ware: 'distilling-flask', x: 24, y: 30, fill: 0.45, text: '蒸馏烧瓶' },
@@ -57,6 +57,29 @@ describe('实验仪器自己拼到一起', () => {
     const places = placesOf(over)
     const box = wareBox(over[0]!, places.get('g')!)
     expect(Math.max(...pipeRoute(over.at(-1)!, over, places).map(({ y }) => y))).toBeGreaterThan(box.y + box.h)
+  })
+
+  it('线从杯口进去、从杯底捅出来，请他换成一根棒；用线凑出来的冷凝管也退回', () => {
+    const cup: ScenePart = { id: 'cup', is: 'ware', ware: 'beaker', x: 45, y: 18, fill: 0.6 }
+    expect(checkGrow([], { add: [cup, { id: 'nail', is: 'line', x: 45, y: 4, x2: 45, y2: 46, thick: true, text: '铁钉' }] }).join()).toContain('cup-liquid')
+    expect(checkGrow([], { add: [cup, { id: 'nail', is: 'ware', ware: 'rod', on: 'cup-liquid', fill: 0.5, liquid: 'red', text: '铁钉' }] })).toEqual([])
+    const lines = [30, 40, 50, 60].map((x, i): ScenePart => ({ id: `l${i}`, is: 'line', x, y: 5, x2: x, y2: 60 }))
+    expect(namesWare('冷凝管剖开看', lines)).toBe(true)
+    expect(namesWare('两条平行的河', lines)).toBe(false)
+  })
+
+  it('只说指向哪个口，箭头自己从外面指进来；东西少就凑近看', () => {
+    const add: ScenePart[] = [{ id: 'c', is: 'ware', ware: 'condenser', x: 50, y: 35, turn: 90 }, { id: 'in', is: 'line', to: 'c-water-in', arrow: true, text: '冷水进' }, { id: 't', is: 'text', by: 'c-tube', text: '内管' }]
+    expect(checkGrow([], { add })).toEqual([])
+    const parts = grown([], { add })
+    const at = placesOf(parts)
+    const [from, to] = endsOf(parts.find(({ id }) => id === 'in')!, parts, at)!
+    expect(to.x).toBeCloseTo(at.get('c-water-in')!.x)
+    expect(Math.abs(from.x - to.x)).toBeCloseTo(9)
+    const alone = grown([], { add: [{ id: 'cup', is: 'ware', ware: 'beaker', x: 20, y: 18 }] })
+    const view = fitted(alone, placesOf(alone), new Map(), 5)
+    expect(view.w).toBeLessThan(60)
+    expect(view.x + view.w / 2).toBeCloseTo(20, 0)
   })
 
   it('说到装置却只有字，提醒画出来', () => {

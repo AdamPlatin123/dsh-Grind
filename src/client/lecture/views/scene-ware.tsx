@@ -43,8 +43,8 @@ export function WareView({ part, at, px, clip, corked, boiling, show, fill }: { 
   const wide = 60 * k
   const ends = hold && [-1, 1].flatMap((side) => hold.map((y) => wareSpot(part, [side * (ware === 'test-tube' ? 1.9 : ware === 'condenser' ? 14 : 0), y]).y * px))
   const [top, low] = ends ? [Math.min(...ends), Math.max(...ends)] : [0, 0]
-  const level = ware === 'condenser' ? -wide : low - (low - top) * Math.min(1, fill)
-  const jacket = ware === 'condenser'
+  const level = ware === 'condenser' && fill >= 1 ? -wide : low - (low - top) * Math.min(1, fill)
+  const jacket = ware === 'condenser' || ware === 'rod'
   const wet = hold !== undefined && fill > 0 && ware !== 'thermometer'
   return (
     <g className="dt2-wb-ware" data-ware={ware}>

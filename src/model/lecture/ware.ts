@@ -33,14 +33,14 @@ const SPECS: Readonly<Record<Ware, Spec>> = {
   bottle: { ports: { mouth: [0, -7.5], air: [0, -2.5], liquid: [0, 5], bottom: [0, 7.5] }, joint: [0, -7.5], box: [-5, -7.5, 5, 7.5], hold: [-5, 7.5] },
   cylinder: { ports: { mouth: [0, -11], liquid: [0, 6], bottom: [0, 11] }, joint: [0, -9], box: [-4.2, -11, 4.2, 11], hold: [-10, 9.2] },
   trough: { ports: { left: [-7, 2.5], right: [7, 2.5], liquid: [0, 1.5], bottom: [0, 5] }, joint: [0, 1.5], box: [-14, -5, 14, 5], hold: [-5, 5] },
-  condenser: { ports: { top: [-19, 0], out: [19, 0], 'water-in': [9, 5.9], 'water-out': [-9, -5.9] }, joint: [-19, 0], box: [-19, -4, 19, 4], hold: [-2.9, 2.9], turn: 22 },
+  condenser: { ports: { top: [-19, 0], out: [19, 0], tube: [5, 0], jacket: [-3, 1.9], 'water-in': [9, 5.9], 'water-out': [-9, -5.9] }, joint: [-19, 0], box: [-19, -4, 19, 4], hold: [-2.9, 2.9], turn: 22 },
   adapter: { ports: { top: [-3.6, -2.2], out: [3.2, 5.4] }, joint: [-3.6, -2.2], box: [-3.6, -3, 4, 5.4] },
   thermometer: { ports: { top: [0, -13.5], bulb: [0, 12.3] }, joint: [0, 12.3], box: [-1.4, -13.5, 1.4, 13.6], hold: [-11.5, 11.2] },
   burner: { ports: { flame: [0, -7.5], bottom: [0, 5] }, joint: [0, -7.5], box: [-4.8, -7.5, 4.8, 5], hold: [0, 5] },
   burette: { ports: { mouth: [0, -18], tip: [0, 18], tap: [0, 14.5] }, joint: [0, 18], box: [-1.9, -18, 1.9, 18], hold: [-17, 11.5] },
   funnel: { ports: { mouth: [0, -8], tip: [0, 8] }, joint: [0, 4], box: [-6, -8, 6, 8], hold: [-8, -1] },
   'separating-funnel': { ports: { mouth: [0, -12], tap: [0, 4.4], tip: [0, 12] }, joint: [0, 7], box: [-4.8, -12, 4.8, 12], hold: [-9.6, 2.6] },
-  rod: { ports: { top: [0, -9], bottom: [0, 9] }, joint: [0, 9], box: [-1.1, -9, 1.1, 9] },
+  rod: { ports: { top: [0, -9], surface: [1.1, 4], bottom: [0, 9] }, joint: [0, 9], box: [-1.1, -9, 1.1, 9], hold: [-9, 9] },
 }
 export const portsOf = (ware: Ware): readonly string[] => Object.keys(SPECS[ware].ports)
 export const holdOf = (ware: Ware): Spot | undefined => SPECS[ware].hold
@@ -65,6 +65,15 @@ export function wareAt(part: ScenePart, known: Places): Vec {
 export function portAt(body: ScenePart | undefined, at: Vec | undefined, port: string): Vec {
   const spot = body?.ware ? SPECS[body.ware].ports[port] : undefined
   return body && at && spot ? plus(at, wareSpot(body, spot)) : { x: 50, y: 35 }
+}
+/** 口朝哪边开：水从哪边进来、箭头从哪边指过去。 */
+export function outward(port: ScenePart | undefined, parts: readonly ScenePart[]): Vec | undefined {
+  const body = port?.port === undefined ? undefined : parts.find(({ id }) => id === port.of)
+  const spot = body?.ware ? SPECS[body.ware].ports[port!.port!] : undefined
+  if (!body || !spot) return undefined
+  const [x, y] = /^water/.test(port!.port!) ? [0, Math.sign(spot[1])] : Math.abs(spot[0]) > 1 && Math.abs(spot[0]) > Math.abs(spot[1]) ? [Math.sign(spot[0]), 0] : [0, Math.sign(spot[1]) || -1]
+  const way = (wareTurn(body) * Math.PI) / 180
+  return { x: x * Math.cos(way) - y * Math.sin(way), y: x * Math.sin(way) + y * Math.cos(way) }
 }
 /** 占多大一块（斜着的按转过以后算）。 */
 export function wareBox(part: ScenePart, at: Vec): Rect {
@@ -123,6 +132,21 @@ export function pipeBodies(part: ScenePart, parts: readonly ScenePart[], places:
   return route.slice(1).map((to, i) => { const from = route[i]!; return { x: Math.min(from.x, to.x) - 1.2, y: Math.min(from.y, to.y) - 1.2, w: Math.abs(to.x - from.x) + 2.4, h: Math.abs(to.y - from.y) + 2.4 } })
 }
 
+/** 一条竖线从瓶口进去，又从瓶底捅出来：插在里面的东西该用一根棒。 */
+export function pierced(line: ScenePart, parts: readonly ScenePart[], places: Places): string | undefined {
+  const { is, x, y, x2, y2 } = line
+  if (is !== 'line' || x === undefined || y === undefined || x2 === undefined || y2 === undefined || Math.abs(x2 - x) > Math.abs(y2 - y) * 0.4) return undefined
+  return parts.find((part) => {
+    const at = part.is === 'ware' && part.look !== 'gone' && VESSELS.has(part.ware!) ? places.get(part.id) : undefined
+    if (!at) return false
+    const box = wareBox(part, at)
+    const middle = (x + x2) / 2
+    return middle > box.x + 1 && middle < box.x + box.w - 1 && Math.min(y, y2) < box.y + box.h - 3 && Math.max(y, y2) > box.y + box.h + 0.5
+  })?.id
+}
+const VESSELS: ReadonlySet<Ware> = new Set(['flask', 'distilling-flask', 'conical-flask', 'beaker', 'test-tube', 'bottle', 'cylinder', 'trough'])
+
 const TOOL = /烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|广口瓶|水槽|盐桥|\b(?:flask|beaker|test.?tube|condenser|thermometer|burette|funnel|salt.?bridge)\b/i
 /** 有现成的仪器却拿圆圈和线去凑：说清是哪一样。 */
+export const namesWare = (label: string | undefined, parts: readonly ScenePart[]): boolean => label !== undefined && TOOL.test(label) && !parts.some(({ is }) => is === 'ware') && parts.filter(({ is }) => is === 'line' || is === 'shape').length >= 4
 export const fakedWare = ({ id, is, text = '', thick }: ScenePart): boolean => ((is === 'shape' || (is === 'line' && thick === true)) && (TOOL.test(text) || TOOL.test(id.replace(/[_-]/g, ' '))))

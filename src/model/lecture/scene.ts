@@ -11,7 +11,7 @@ import { textWidth } from './layout.js'
 import { opened } from './solid.js'
 import type { Solid } from './solid.js'
 import type { Thing } from './things.js'
-import { pipeBodies, portAt, wareAt, wareBodies, wareBox } from './ware.js'
+import { outward, pipeBodies, portAt, wareAt, wareBodies, wareBox } from './ware.js'
 import type { Liquid, Ware } from './ware.js'
 
 export const FRAME = { w: 100, h: 70 } as const
@@ -290,10 +290,12 @@ export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(pa
       above: { x: at.x, y: box.y - gap - own.h / 2 }, below: { x: at.x, y: box.y + box.h + gap + own.h / 2 },
       left: { x: box.x - gap - own.w / 2, y: at.y }, right: { x: box.x + box.w + gap + own.w / 2, y: at.y },
     }
-    const cost = (spot: Vec): number => { const rect = rectOf(part, spot, px); return taken.reduce((sum, one) => sum + cross(one, rect), 0) * (host.is === 'ware' ? 4 : 1) + outside(rect) * (host.is === 'ware' ? 0.4 : 2) }
+    const cost = (spot: Vec): number => { const rect = rectOf(part, spot, px); return taken.reduce((sum, one) => sum + cross(one, rect), 0) * (host.is === 'ware' || host.port ? 4 : 1) + outside(rect) * (host.is === 'ware' || host.port ? 0.4 : 2) }
     const sides = part.side ? [part.side] : SIDES
     // 仪器一件挨着一件，正中间写不下就往旁边挪一挪
-    const picks = host.is !== 'ware' ? sides.map((side) => ({ at: spots[side], extra: 0 }))
+    const step = (side: Side, far: number): Vec => ({ x: spots[side].x + (side === 'left' ? -far : side === 'right' ? far : 0), y: spots[side].y + (side === 'above' ? -far : side === 'below' ? far : 0) })
+    const picks = host.port !== undefined ? sides.flatMap((side) => [0, 2.5, 5, 8, 11, 14, 18].map((far) => ({ at: step(side, far), extra: far * 0.4 })))
+      : host.is !== 'ware' ? sides.map((side) => ({ at: spots[side], extra: 0 }))
       : sides.flatMap((side) => [0, -5, 5, -10, 10].map((off) => ({ at: side === 'left' || side === 'right' ? { x: spots[side].x, y: spots[side].y + off } : { x: spots[side].x + off, y: spots[side].y }, extra: Math.abs(off) * 0.12 })))
     const { at: best } = picks.reduce((a, b) => (cost(b.at) + b.extra < cost(a.at) + a.extra - 0.01 ? b : a))
     out.set(part.id, best)
@@ -310,7 +312,10 @@ export function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Pla
     // 连着一个点的，一直画到那个点上
     return host && at && (host.is === 'dot' ? { at } : { at, rect: rectOf(host, at, px) })
   }
-  const [a, b] = [pick(part.from, part.x, part.y), pick(part.to, part.x2, part.y2)]
+  const [from, to] = [pick(part.from, part.x, part.y), pick(part.to, part.x2, part.y2)]
+  // 只写了仪器上的一个口，另一头就从那个口正对着的外面来
+  const beyond = (id: string | undefined, end: { at: Vec } | undefined): { at: Vec } | undefined => { const way = end && outward(parts.find((one) => one.id === id), parts); return way && { at: { x: end.at.x + way.x * 9, y: end.at.y + way.y * 9 } } }
+  const [a, b] = [from ?? beyond(part.to, to), to ?? beyond(part.from, from)]
   if (!a || !b) return undefined
   const edge = ({ at, rect }: { at: Vec; rect?: Rect }, to: Vec): Vec => {
     if (!rect) return at
@@ -338,6 +343,21 @@ export const turned = ({ x, y }: Vec, about: Vec, deg: number): Vec => { const [
 export const centreOf = (part: ScenePart, places: Places): Vec => (part.about === undefined ? undefined : places.get(part.about)) ?? { x: FRAME.w / 2, y: FRAME.h / 2 }
 export const corners = ({ r = 10, sides = 0, turn = 0 }: ScenePart, at: Vec): Vec[] => fan(turn - 90, sides).map((way) => reach(at, way, r))
 
+/** 拼仪器的图，东西少就凑近看，别把一只小烧杯搁在一大块空白中间。最多放大到 1.9 倍。 */
+export function fitted(parts: readonly ScenePart[], places: Places, tags: ReadonlyMap<string, Vec>, px: number): Rect {
+  const rects = parts.flatMap((part): Rect[] => {
+    if (part.look === 'gone' || part.port !== undefined || part.is === 'solid') return []
+    if (part.is === 'ware') return [wareBox(part, places.get(part.id)!)]
+    if (part.is === 'pipe') return pipeBodies(part, parts, places)
+    if (part.is === 'line') { const ends = endsOf(part, parts, places, px); return ends ? [{ x: Math.min(ends[0].x, ends[1].x), y: Math.min(ends[0].y, ends[1].y), w: Math.abs(ends[0].x - ends[1].x), h: Math.abs(ends[0].y - ends[1].y) }] : [] }
+    const at = tags.get(part.id) ?? places.get(part.id)
+    return at ? [rectOf(part, at, px)] : []
+  })
+  const [x0, y0] = [Math.min(...rects.map(({ x }) => x)) - 4, Math.min(...rects.map(({ y }) => y)) - 4]
+  const [x1, y1] = [Math.max(...rects.map(({ x, w }) => x + w)) + 4, Math.max(...rects.map(({ y, h }) => y + h)) + 4]
+  const k = Math.max((x1 - x0) / FRAME.w, (y1 - y0) / FRAME.h, 1 / 1.9)
+  return { x: (x0 + x1) / 2 - (FRAME.w * k) / 2, y: (y0 + y1) / 2 - (FRAME.h * k) / 2, w: FRAME.w * k, h: FRAME.h * k }
+}
 /** 整张图占多大。平时就是整块画布；零件多得伸出去了，才跟着变大。 */
 export function boundsOf(parts: readonly ScenePart[], places: Places = placesOf(parts)): Rect {
   let [x0, y0, x1, y1] = [0, 0, FRAME.w, FRAME.h] as [number, number, number, number]

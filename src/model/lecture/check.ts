@@ -17,6 +17,7 @@ import { checkVector, noteVector, planesOf, type PlaneNames } from './check-plan
 import { pictureMark } from './check-picture.js'
 import { aloudOf, sayProblem } from './said.js'
 import { checkGrow } from './scene-check.js'
+import { namesWare } from './ware.js'
 import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
 
 export { actionsOf, elementsOf, type Element } from './elements.js'
@@ -266,7 +267,7 @@ export function checkAction(action: Action, known: ReadonlyMap<string, Element>,
       else issues.push(`target "${action.target}" is not a molecule, circuit or ray on the board yet; available: ${listed([...known.values()].filter(isLive).map(({ id }) => id))}`)
       break
     }
-    case 'scene': issues.push(...checkGrow([], { add: action.parts })); break
+    case 'scene': issues.push(...(namesWare(action.label, action.parts) ? [`"${action.id}" shows laboratory ware put together from lines; use "ware" parts. To look inside one piece, show that piece alone and large ("r" up to 34; a condenser with "turn": 90 stands upright, its inner tube and jacket drawn, with ports c-tube and c-jacket to name them)`] : checkGrow([], { add: action.parts }))); break
     case 'grow': {
       const target = find(action.target, 'scene')
       if (!target) break
