@@ -30,6 +30,7 @@ export async function request<T>(
 ): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), init?.patience ?? TIMEOUT_MS)
+  init?.signal?.addEventListener('abort', () => controller.abort(), { once: true })
   try {
     const response = await fetch(`${BASE}/${group}${path}`, {
       ...init,

@@ -22,6 +22,8 @@ import { useEfforts } from './effort.js'
 import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
+import { writtenOn } from '../../write/from-board.js'
+import type { Written } from '../../write/from-board.js'
 import type { Picked } from './pen.js'
 import { useJots } from '../jot/state.js'
 import { useKeys } from './keys.js'
@@ -125,6 +127,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [missed, setMissed] = useState(false)
   /** 选中的不在板书上（标题、导师正在说的话），描不了圈，只引用这几个字。 */
   const [quoted, setQuoted] = useState<string | null>(null)
+  /** 学习者写在板上、拿来问的字。 */
+  const [written, setWritten] = useState<Written | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const subject = useContext(SymbolTopic)
   const jots = useJots(api.jots, !still)
@@ -206,9 +210,17 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   /** 板上的按钮替学习者举手问一句，不用再打开输入框。问的都是记下来过的：猜偏的那张图、小测里答错的题。 */
   const askFor = (text: string, point?: number): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point) }
   /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
-  const takePen = (): void => { player.interrupt(); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
+  const takePen = (): void => { player.interrupt(); setWritten(null); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   /** 选中了几个字点「问这段」：和圈好了一样，等着写问题。 */
-  const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
+  const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setWritten(null); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
+  /** 写在板上的字拿去问：连同写在哪样板书旁边，放进提问的框里。 */
+  const takeWritten = (): void => {
+    const found = writtenOn(root.current?.querySelector('.dt2-wb-board') ?? null, copy.spots)
+    if (!found) return
+    player.interrupt()
+    jots.close()
+    setMissed(false); setPicked(null); setWritten(found.written); setQuoted(found.words ?? null); setPen(found.words !== undefined)
+  }
   const efforts = useEfforts(api, view.active >= 0 && !still && !sample, (view.phase === 'interrupted' && question === 'typing') || (view.phase === 'part-end' && !still && !sample))
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
@@ -220,7 +232,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [canAsk])
 
   // 提问发出去以后，导师停下来却没在白板上回答，就提示去看对话
-  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null); setQuoted(null) } }, [view.phase])
+  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null); setQuoted(null); setWritten(null) } }, [view.phase])
   useEffect(() => {
     if (question !== 'sent' || running) return undefined
     const timer = setTimeout(() => setQuestion('unanswered'), 2500)
@@ -305,7 +317,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
       <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
-        jots={shared || talking?.covered ? undefined : jots}
+        jots={shared || talking?.covered ? undefined : still || sample ? jots : { ...jots, ask: takeWritten }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} listen={listen} locale={lecture.lecture.locale} question={question} onPlay={play}
@@ -313,7 +325,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         // 「讲深一点」是听懂了才问的，不算没懂的地方
         onAsk={(text) => send(pen && quoted !== null ? copy.quoteAsk(quoted, text) : text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
-        pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
+        pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, written: written ?? undefined, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
       />}

@@ -6,6 +6,8 @@ export const STUDY_STYLES = `
 /* 小封面按画原来的 8 : 5 放。裁掉一点边，浏览器就缩得很粗，像马赛克 */
 .dt2-bar-left .dt2-art { flex: none; width: 48px; height: 30px; border-radius: 8px; }
 .dt2-crumb { flex: 0 50 auto; min-width: 0; max-width: 150px; margin: 0 -2px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .dt2-crumb:hover { background: var(--dt2-hover); color: var(--dt2-text); } .dt2-crumb[data-dt2-crumb="home"] { flex: none; }
+/* 能排公式的那层文字自己会换行，这里放不下要收成省略号 */
+.dt2-bar-left .dt2-rich-text { white-space: inherit; overflow-wrap: normal; }
 .dt2-crumb-gap { flex: none; width: 5px; height: 5px; margin: 0 2px 0 -5px; border: solid var(--dt2-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 @container dt2-shell (max-width: 1240px) { .dt2-bar-left[data-depth="2"] > .dt2-art { display: none; } }
 .dt2-bar-title { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -14,6 +16,12 @@ export const STUDY_STYLES = `
 @container dt2-shell (max-width: 700px) { .dt2-give > .dt2-btn > span { display: none; } }
 /* 地方不宽：中间那排不用正好居中，先把路径写全 */
 @container dt2-shell (max-width: 1000px) { .dt2-bar { grid-template-columns: minmax(0, 1fr) auto auto; } }
+/* 三个页签更占地方，早一点让它们自己占一行 */
+@container dt2-shell (max-width: 800px) {
+  .dt2-bar:has(> .dt2-seg[data-of="3"]) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
+  .dt2-bar:has(> .dt2-seg[data-of="3"]) :is(.dt2-crumb, .dt2-crumb-gap) { display: none; }
+  .dt2-bar > .dt2-seg[data-of="3"] { grid-row: 2; grid-column: 1 / -1; margin-left: min(0px, calc(12px - var(--dsh-frame-leading-clearance, 0px))); }
+}
 @container dt2-shell (max-width: 640px) {
   .dt2-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px max(12px, var(--dsh-frame-leading-clearance, 0px)); }
   .dt2-bar > span:empty, .dt2-bar .dt2-crumb, .dt2-bar .dt2-crumb-gap { display: none; }

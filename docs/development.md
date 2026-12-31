@@ -74,6 +74,7 @@ DTUTOR_E2E_ROOT=/tmp/dtutor-fallback sh tools/e2e/run-m1.sh --mock --persona nov
 先启动隔离宿主，再在另一个终端走一遍。分成 `course`（主页、一门课、小抄）、`old`（以前的两种模式）、`dsh`（从回答和文件过来学）三段，不写就都走；各配一个宿主可以同时跑。
 照着课本学是单独一段，换成 `node tools/e2e/book-walk.mjs`，课本是脚本自己编的。启动宿主时加上 `DTUTOR_MOCK_SEES=1`，模拟模型就能看图；想试别的文件，把路径用冒号隔开写进 `DTUTOR_E2E_PAPERS`。往年卷子那一段换成 `node tools/e2e/exam-walk.mjs`；扫描件和照片换成 `node tools/e2e/scan-walk.mjs`，图是用 Mac 现做的，所以只能在 Mac 上走；启动宿主和走的时候都加上 `DTUTOR_E2E_NO_EYES=1`，就当自己是 Windows 或 Linux。
 电路课那一段换成 `node tools/e2e/circuit-walk.mjs`：板上画图、自己改接线再举手、小测带图。
+课后题和手写换成 `node tools/e2e/work-walk.mjs`，启动宿主时也要加 `DTUTOR_MOCK_SEES=1`：手写认成文字、交上去、下一节从停住的那一步讲起。
 脚本也核对导师每次实际拿到的是哪套工具和规则。
 
 ```sh

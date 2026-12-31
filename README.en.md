@@ -88,6 +88,10 @@ If the exam is only hours away, choose exam review and then Sprint, and say how 
 
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
+Lessons with something to work out, derive or code also leave one homework question where you write the steps. Stop where you get stuck and press "I am stuck here". The tutor reads from the top, tells you which step goes wrong first, and starts the next lesson from that step. You can skip any of them, or turn them off for the whole course.
+
+Questions, answers and homework can be typed, written by hand on the screen, or added as a photo of your paper. Handwriting is turned into text first, and you check it before it is sent.
+
 There are three teaching styles. All of them lead up to things first and teach the proper terms; they differ in the words they use. For opportunity cost, it would go roughly like this (a sketch; in a real lesson the tutor writes its own):
 
 - Straight in: resources are limited, so choosing one thing means giving up others, and the price alone misses that cost. The value of the best option you give up is the opportunity cost. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200.
@@ -185,6 +189,8 @@ People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past p
 
 - Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
 - Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
+- Reading handwriting has been tried on 22 public samples of real handwriting, with DeepSeek-V4.1-Flash following the plugin's rules. Most steps were copied correctly. Fractions, subscripts, crossed-out numbers and crowded side work go wrong, and once it corrected a subscript the writer had got wrong, so compare the text with your writing before you send it. The whole path inside the plugin has since been tried too: formulas drawn on the pad, and Chinese mixed with a formula, came out right, and two photos full of Chinese writing each lost one punctuation mark. A real stylus or touch screen hasn't been tried.
+- Homework has been tried with the real DeepSeek on one problem only. With a mistake in step 3 and "I am stuck here" at step 6, it found step 3, and the next lesson started from there. Other subjects haven't been tried.
 - A whole course from start to finish has only been taken on a Mac.
 - When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
 - Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.

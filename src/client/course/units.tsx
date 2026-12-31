@@ -29,6 +29,7 @@ import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
 import { Pips, pointState, Track } from './track.js'
 import type { PointState, StopState } from './track.js'
+import { WorkLine } from './work.js'
 
 /** 上到哪了。只说事实。 */
 export function lessonState(copy: CourseCopy, lesson: LessonView, locale: Locale): string {
@@ -146,6 +147,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />
+      {!draft && <WorkLine lesson={lesson} lessons={lessons} />}
       {!draft && <Again lesson={lesson}><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</Again>}
     </article>
   )

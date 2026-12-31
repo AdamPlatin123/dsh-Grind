@@ -6,7 +6,6 @@ import { bestOf } from '../../model/lecture/tellings.js'
 import { lastHeard } from '../../model/lecture/retell.js'
 import { WANT_MAX } from '../../model/lecture/types.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { isDated } from '../../model/rules.js'
 import { firstSteps } from '../../model/course/gauge.js'
 import type { FirstStep } from '../../model/course/gauge.js'
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
@@ -22,6 +21,7 @@ import { pilesOf, type CourseExam } from '../../model/book/exam.js'
 import type { Said, Wake, WakeResult } from '../lecture/prompt.js'
 import { prepareLesson } from './ahead.js'
 import { answerOne, skipOne } from './answering.js'
+import { forget, freshRoutes, isStale, staleAhead } from './fresh.js'
 import { gaugeRoutes } from './gauge-http.js'
 import { aheadOf } from './prompt.js'
 import type { LectureStore } from '../lecture/store.js'
@@ -33,6 +33,7 @@ import type { CourseStore } from './store.js'
 import { sharedRoutes } from './shared.js'
 import type { SharedDeps } from './shared.js'
 import { textbookRoutes } from './textbook-http.js'
+import { workRoutes } from './work-http.js'
 
 export const COURSE_PREFIX = '/diagnostic-tutor/course'
 /** 学习者改路线时交的是整张单子。真课一节不到 1 KB，学习者可以一直加课，几百节也要存得下。 */
@@ -128,14 +129,8 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
   type Extra = Partial<WakeResult>
   const reply = (sessionId: string, extra: Extra = {}): Record<string, unknown> => {
     const view = store.view(sessionId)
-    return { ok: true, ...textbooks.offer(view), view: view ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (view && aheadOf(store, lectures, sessionId)) || undefined, stale: (view && staleAhead(view))?.id, ...extra }
+    return { ok: true, ...textbooks.offer(view), view: view ?? null, tutorRunning: running(sessionId) || extra.prompted === true, ahead: (view && aheadOf(store, lectures, sessionId)) || undefined, stale: (view && staleAhead(side, view))?.id, ...extra }
   }
-  /** 升级以前备好的开头，还没人听过（点开了没听的也算）：讲课的规则已经改了，该请导师重写。 */
-  const isStale = ({ course: { sessionId } }: CourseView, lesson: LessonView | undefined): lesson is LessonView => {
-    const board = lesson && lectures?.view(lessonKey(sessionId, lesson.id))
-    return board !== undefined && board.lecture.cursor === undefined && board.segments.length > 0 && isDated(board.lecture)
-  }
-  const staleAhead = (view: CourseView): LessonView | undefined => { const lesson = view.phase === 'learning' ? view.lessons.find(({ id }) => id === view.next) : undefined; return isStale(view, lesson) ? lesson : undefined }
   const side = { store, lectures, running, wake }
   /** 两边都答完了，该导师接着做的就叫他：先看看忘了多少，或者排课。 */
   const { carryOn, routes: gauge } = gaugeRoutes({ ...side, reply })
@@ -195,6 +190,8 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     ...textbooks.routes,
     ...sharedRoutes({ store, name, title, shelf, books, reply: (sessionId, extra) => ({ ...reply(sessionId), ...extra }) }),
     ...gauge,
+    ...freshRoutes({ ...side, reply }),
+    ...workRoutes({ ...side, reply }),
     '/basics': async (body) => {
       const { sessionId, answers, way, learn } = Basics.parse(body)
       return reply(sessionId, carryOn(await store.setBasics(sessionId, answers, { way, learn })))
@@ -246,20 +243,6 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       await store.keepPlan(sessionId)
       return reply(sessionId)
     },
-    /** 升级以前备好的开头，趁学习者还没听，请导师照现在的规则重写。没叫到就还用原来的。 */
-    '/freshen': async (body) => {
-      const { sessionId } = Session.parse(body)
-      const view = store.need(sessionId)
-      const lesson = staleAhead(view)
-      if (!lesson || !lectures || running(sessionId)) return reply(sessionId)
-      const before = await lectures.renew(lessonKey(sessionId, lesson.id))
-      // 点开过的，导师要照「正在上的一节」来写
-      if (!before.early) await store.open(sessionId, lesson.id)
-      const at = view.lessons.indexOf(lesson) + 1
-      const sent = wake(sessionId, say(view, `第 ${at} 节「${lesson.title}」的第一段请重新备一份，照现在的讲法来。以前备的那段不用了，我还没听过。`, `Please prepare the first part of lesson ${at}, "${lesson.title}", again, the way you teach now. I have not heard the one you prepared before, so forget it.`))
-      if (!sent.prompted) await lectures.restore(before)
-      return reply(sessionId, sent)
-    },
     '/plan/confirm': async (body) => {
       const { sessionId, rev, today } = Confirm.parse(body)
       return reply(sessionId, await prepareNext(await store.confirm(sessionId, rev, today)))
@@ -273,7 +256,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const key = lessonKey(sessionId, lessonId)
       const early = lectures?.view(key)
       // 开头是升级以前备的，课程页那边又没来得及换：点开时再换
-      const old = isStale(view, lesson) && !running(sessionId) ? await lectures!.renew(key) : undefined
+      const old = isStale(side, view, lesson) && !running(sessionId) ? await lectures!.renew(key) : undefined
       // 小测要是也提前备好了，这一节就已经算开始过；不先记下「打开了」，它永远上不完
       if (early?.lecture.early) await lectures!.opened(key, lesson.title)
       if (lesson.started && !old) return reply(sessionId)
@@ -283,7 +266,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       // 提前备过：第一段已经好了，或者正在写，都不用再叫
       if (early && !old && (early.segments.length > 0 || running(sessionId))) return reply(sessionId)
       const start = say(view, `开始上第 ${at + 1} 节「${lesson.title}」吧。`, `Let's start lesson ${at + 1}, "${lesson.title}".`)
-      const sent = wake(sessionId, start + (old ? say(view, '以前备的开头不用了，请照现在的讲法重新讲。', ' Forget the beginning you prepared before and teach it the way you teach now.') : ''), 'waits', start)
+      const sent = wake(sessionId, start + (old ? forget(view, lesson) : ''), 'waits', start)
       // 没叫到导师：旧的开头也比没有强
       if (old && !sent.prompted) await lectures.restore({ ...old, early: undefined, topic: lesson.title, createdAt: new Date().toISOString() })
       return reply(sessionId, sent)

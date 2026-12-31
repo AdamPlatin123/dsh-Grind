@@ -32,8 +32,8 @@ export interface CourseReply {
 export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
 /** 导师改路线之前是哪几节课。`going`：还在同一口气里改，再交一版也跟最早的那份比。 */
 export interface Changed { readonly from: readonly LessonView[]; readonly going: boolean }
-/** `check`：只考停下来的那几处。 */
-export type Tab = 'board' | 'quiz' | 'check'
+/** `check`：只考停下来的那几处；`work`：课后题。 */
+export type Tab = 'board' | 'quiz' | 'check' | 'work'
 export interface CourseState {
   readonly sessionId: string | null
   readonly reply: CourseReply | null
@@ -171,7 +171,7 @@ export function headTo(sessionId: string, to: Stop): void {
   if (state.sessionId === sessionId) patch({ lesson: null, notes: false, piles: false, question: null, point: null, error: null, picked: null, heading: to !== 'route' })
 }
 
-async function act(path: string, body: Record<string, unknown> = {}): Promise<boolean> {
+export async function act(path: string, body: Record<string, unknown> = {}): Promise<boolean> {
   const { sessionId } = state
   if (sessionId === null || state.busy) return false
   const page = visit

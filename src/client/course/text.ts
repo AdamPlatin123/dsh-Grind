@@ -148,7 +148,7 @@ const zh = {
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
   cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
-  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…' } as Record<string, string>, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
+  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…', course_work: '正在看你写的课后题…' } as Record<string, string>, cardWork: (title: string) => `「${title}」的课后题看完了`, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
   failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
   separator: '、',
 
@@ -252,7 +252,7 @@ const en: CourseCopy = {
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
   cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,
-  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…' }, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
+  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…', course_work: 'Reading your homework…' }, cardWork: (title) => `The homework of “${title}” has been read`, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
   failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   separator: ', ',
 
