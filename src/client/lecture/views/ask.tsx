@@ -31,7 +31,7 @@ const inCircuit = (text: string): string => {
 /** 学习者打的式子排成式子。键盘上打不出 π 和 √，都是打 pi、sqrt；挨着运算符号的 I1 是 I₁。单位留在外面，不然排成斜的。 */
 export const typed = (text: string): string => (text.includes('$') ? text : inCircuit(text
   .replace(/∫\s*\(\s*([^()到]{1,6}?)\s*到\s*([^()到]{1,6}?)\s*\)/g, '∫_($1)^($2) ')
-  .replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
+  .replace(/(?<=[\d)]\s*)(?<!\*\s*)\*(?=\s*[\d(])/g, '×').replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
   .replace(/(?<![a-zA-Z])([A-Z])(\d)(?=\s*[=+\-*/×])|(?<=[=+\-*/×]\s*)([A-Z])(\d)(?![\d.a-zA-Z])/g, (_, a: string, i: string, b: string, j: string) => `${a ?? b}_${i ?? j}`))
   .replace(/(\d)\s*((?:[cmknμ]?m|[mk]?g|[mkM]?[NVAWJ]|[kM]?Hz|k?Pa|s|min|h|Ω)(?:\/[sh])?(?:\^?[23²³])?)\$/g, (_, n: string, unit: string) => `${n}$ ${unit.replace(/\^?2$/, '²').replace(/\^?3$/, '³')}`))
 /** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */

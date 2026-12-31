@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Drawing } from '../src/client/circuit/drawing.js'
 import { QuestionFigure } from '../src/client/circuit/question.js'
 import { AC_PATH, COMMON_EMITTER } from '../src/host/lecture/demo-guidance.js'
+import { plainNames } from '../src/client/circuit/paper.js'
 import { litLeads } from '../src/model/circuit/drawn.js'
 import { checkDrawing, diagramFacts } from '../src/model/circuit/lesson.js'
 import { layout } from '../src/model/circuit/plan.js'
@@ -77,4 +78,12 @@ it('点亮一圈时，中间的导线也亮，收得拢；没走到的不亮',()
   expect(on(['D1'])).toEqual([])
   const html=renderToStaticMarkup(<Drawing circuit={bridge} emphasis={['VIN','D1','RL','D4']} along />)
   expect(html.match(/data-lead="\d+" stroke="var\(--dc-warm\)"/g)).toHaveLength(3)
+})
+
+it('第二张、第三张图里给每样都添的编号不写出来，和式子里的名字对得上',()=>{
+  const named=(...ids:string[])=>[...plainNames({parts:ids.map((id,i)=>({id,kind:'resistor',a:'A'+(i+1),b:'B'+(i+1)}))})].map(([a,b])=>a+'>'+b).join()
+  expect(named('U3','Rf3','Rg3')).toBe('U3>U,Rf3>Rf,Rg3>Rg')
+  expect(named('Rb1','Rb2','Rc')).toBe('')
+  expect(named('Rb2','Re2','R1')).toBe('')
+  expect(named('R3','R4')).toBe('')
 })

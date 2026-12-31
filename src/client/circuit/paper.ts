@@ -50,6 +50,14 @@ const rect=(x:number,y:number,w:number,h:number):Box=>({x:x-w/2,y:y-h/2,w,h})
 const hit=(r:Box,s:Box)=>Math.max(0,Math.min(r.x+r.w,s.x+s.w)-Math.max(r.x,s.x))*Math.max(0,Math.min(r.y+r.h,s.y+s.h)-Math.max(r.y,s.y))
 const span=(text:string)=>[...text].reduce((s,c)=>s+(c===' '?0.28:/[1-9.0]/.test(c)?.55:.69),0)
 
+/** 第三张图里导师给每样都添了个 3：Rf3、Rg3、U3。式子里写的是 R_f、R_g，图上也这么写。真有 Rb1、Rb2 的不动。 */
+export function plainNames(d:Circuit):ReadonlyMap<string,string>{
+  const tagged=d.parts.flatMap(({id})=>/^([A-Z][a-zπ]{1,3})([2-9])$/.exec(id)?.slice(1) as [string,string]|undefined??[])
+  const digits=new Set(tagged.filter((_,i)=>i%2===1)),short=new Set(tagged.filter((_,i)=>i%2===0)),[digit]=digits
+  if(digits.size!==1||short.size<2||short.size*2!==tagged.length||d.parts.some(p=>short.has(p.id)||/\d$/.test(p.id)&&!p.id.endsWith(digit!)))return new Map()
+  return new Map(d.parts.filter(p=>p.id.length>1&&p.id.endsWith(digit!)).map(p=>[p.id,p.id.slice(0,-1)]))
+}
+
 export function page(d:Circuit,g:Layout,grid=false){
   const positions=g.points.map(point)
   if(!positions.length)grid=true
@@ -67,6 +75,7 @@ export function page(d:Circuit,g:Layout,grid=false){
     const usual=e.is==='supply'?-1:1
     return [e.at,busy(usual)&&!busy(-usual)?-usual:usual]
   }))
+  const renamed=drawn?plainNames(d):new Map<string,string>()
   const known=(p:Part)=>drawn&&p.note===undefined&&p.value===undefined?'':label(p)
   const avoid=g.dots.map(q=>rect(point(q).x,point(q).y,20,20))
   const taken:Box[]=[]
@@ -124,7 +133,8 @@ export function page(d:Circuit,g:Layout,grid=false){
     const word=known(p),told=drawn?/^([^\s=≈]{1,5})\s*([=≈].*)$/.exec(word):null
     // 导师把名字写在数里了（「rπ = 3.11 kΩ」），编号就不再写一遍
     const own=drawn&&word&&/^[A-Za-zπβ]{1,5}\d{0,2}$/.test(word)&&word[0]!.toLowerCase()===p.id[0]!.toLowerCase()
-    const caption=!word?[p.id]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[p.id,word]
+    const named=renamed.get(p.id)??p.id
+    const caption=!word?[named]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[named,word]
     if(tri){
       const wide=Math.max(...caption.map(span))*base+7
       return [p.id,put(caption,base,Math.max(66,Math.min(wide,96)),(w,h)=>p.kind==='opamp'?

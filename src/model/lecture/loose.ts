@@ -4,7 +4,7 @@ import { aboutCircuits, lowerNames } from './quantity-names.js'
 import { formulaRun, upright } from './stretch.js'
 
 const SYMBOL = '[a-zA-Zα-ωΑ-Ω]'
-const DOWN = '_(?:\\{[^{}$]*\\}|(?:\\d{1,3}|[a-zA-Z][a-zA-Z\\d]{0,5})(?![a-zA-Z\\d]))'
+const DOWN = '_(?:\\{[^{}$]*\\}|[+\\-−](?![\\w+\\-−.])|(?:\\d{1,3}|[a-zA-Z][a-zA-Z\\d]{0,5})(?![a-zA-Z\\d]))'
 const UP = '\\^(?:\\{[^{}$]*\\}|[-−]?\\d+|[a-zA-Z*](?![a-zA-Z\\d]))'
 const SCRIPT = `(?:${DOWN}(?:${UP})?|${UP}(?:${DOWN})?)`
 const COMMAND = '\\\\(?:frac\\{[^{}$]*\\}\\{[^{}$]*\\}|sqrt\\{[^{}$]*\\}|(?:alpha|beta|gamma|[dD]elta|varepsilon|epsilon|eta|theta|lambda|mu|pi|rho|[sS]igma|tau|varphi|phi|psi|[oO]mega|times|cdot|approx|leq?|geq?|neq?|infty|to|pm)(?![a-zA-Z]))'
