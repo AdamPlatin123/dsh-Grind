@@ -1,3 +1,4 @@
+import { bookish } from './readable.js'
 import { field, numberStr as n } from './math-expression.js'
 import { checked } from './math-curves.js'
 import type { Chalk, Part } from './types.js'
@@ -95,11 +96,22 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
     if(!['line','segment','vector','combine'].includes(item.part.kind))throw Error('Expected a line, segment or vector')
     return [item.ps[0]!,item.ps[1]!]
   }
+  /** 给人看的名字：有短标签用标签，编号像课本上的用编号，都没有就不写。 */
+  const called=(id:unknown):string=>{
+    const label=String(parts.find(a=>a.id===id)?.label??'').replace(/\s*[（(][^()（）]*[)）]\s*$/,'').trim()
+    return label&&label.length<=6&&!/[=＝:：]/.test(label)?label:bookish(String(id))?String(id):''
+  }
+  /** 几个点连成的名字，像 AB、A′B′C′。有一个点不好念就用后备的说法。 */
+  const joined=(ids:readonly unknown[],otherwise:string):string=>{
+    const names=ids.map(called)
+    return names.every(name=>name&&name.length<=3&&!/[\u3400-\u9fff]/.test(name))?names.join(''):otherwise
+  }
+  const lead=(id:string,by=' '):string=>called(id)?called(id)+by:''
   function build(p:Part):Item {
     const id=p.id,kind=p.kind
     const scalar=(key:string)=>field(p[key],id+'.'+key)
     const free=():XY=>[scalar('x'),scalar('y')]
-    const position=(P:XY,via?:XY[],extra=''):Item=>({part:p,ps:[P],via,note:id+' '+xy(P)+extra})
+    const position=(P:XY,via?:XY[],extra=''):Item=>({part:p,ps:[P],via,note:lead(id)+xy(P)+extra})
     if(kind==='point')return position(free())
     if(kind==='segment'||kind==='line'||kind==='mid'||kind==='foot'||kind==='peak'){
       const A=point(p.from),B=point(p.to),V=minus(B,A),len=length(V)
@@ -123,9 +135,9 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
       }
       if(kind==='line'){
         nonzero(V,id)
-        return {part:p,ps:[A,B],note:id+' · '+xy(A)+' → '+xy(B)}
+        return {part:p,ps:[A,B],note:lead(id,' · ')+xy(A)+' → '+xy(B)}
       }
-      return {part:p,ps:[A,B],note:id+' · '+String(p.from)+String(p.to)+' = '+n(len),caption:zh?'线段长':'Length',value:len}
+      return {part:p,ps:[A,B],note:joined([p.from,p.to],called(id)||(zh?'长度':'Length'))+' = '+n(len),caption:zh?'线段长':'Length',value:len}
     }
     if(kind==='meet'){
       const [A,B]=line(p.a),[C,D]=line(p.b),u=minus(B,A),v=minus(D,C)
@@ -154,7 +166,7 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
       const r=parent?.r??(T?length(minus(T,C)):scalar('r'))
       if(!(r>0))throw Error('A circle must have positive radius')
       if(kind==='orbit')return position(around(C,r,scalar('angle')),[C,plus(C,[r,0])],' · '+n(scalar('angle'))+'°')
-      return {part:p,ps:[C],r,via:T?[T]:undefined,note:id+' · r = '+n(r),caption:zh?'半径':'Radius',value:r}
+      return {part:p,ps:[C],r,via:T?[T]:undefined,note:lead(id,' · ')+'r = '+n(r),caption:zh?'半径':'Radius',value:r}
     }
     if(kind==='polygon'){
       const ids=asList(p.points,3),ps=ids.map(point)
@@ -163,18 +175,18 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
       if(ps.length>3)checkPolygon(ps)
       const area=Math.abs(ps.reduce((s,P,i)=>s+det(minus(P,ps[0]!),minus(ps[(i+1)%ps.length]!,ps[0]!)),0))/2
       const caption=zh?'面积':'Area'
-      return {part:p,ps,value:area,caption,note:ids.join('')+' · '+caption+' = '+n(area)}
+      return {part:p,ps,value:area,caption,note:joined(ids,'')+(joined(ids,'')?' · ':'')+caption+' = '+n(area)}
     }
     if(kind==='angle'){
       const A=point(p.from),B=point(p.at),C=point(p.to),v=nonzero(minus(A,B),id),w=nonzero(minus(C,B),id)
       const deg=Math.atan2(Math.abs(det(v,w)),dot(v,w))*180/Math.PI
-      return {part:p,ps:[A,B,C],note:'∠'+String(p.from)+String(p.at)+String(p.to)+' = '+n(deg)+'°',caption:zh?'夹角 / °':'Angle / °',value:deg}
+      return {part:p,ps:[A,B,C],note:'∠'+joined([p.from,p.at,p.to],called(id))+' = '+n(deg)+'°',caption:zh?'夹角 / °':'Angle / °',value:deg}
     }
     if(kind==='vector'){
       const from=p.from!==undefined?point(p.from):origin
       if(p.to!==undefined&&(p.x!==undefined||p.y!==undefined))throw Error('A vector needs components or a tip, not both')
       const v=p.to===undefined?free():minus(point(p.to),from)
-      return {part:p,ps:[from,plus(from,v)],note:id+' = '+xy(v)+' · |'+id+'| = '+n(length(v)),value:length(v),caption:zh?'长度':'Length'}
+      return {part:p,ps:[from,plus(from,v)],note:(called(id)?called(id)+' = '+xy(v)+' · |'+called(id)+'| = ':xy(v)+' · '+(zh?'长度':'length')+' = ')+n(length(v)),value:length(v),caption:zh?'长度':'Length'}
     }
     if(kind==='combine'){
       const a=vector(p.u),b=vector(p.v)
@@ -185,14 +197,14 @@ export function geometryFor(scene:Chalk,zh:boolean):Item[]{
       else if(p.op==='sum'||p.op==='difference')v=plus(times(a,p.a===undefined?1:scalar('a')),times(b,(p.op==='sum'?1:-1)*(p.b===undefined?1:scalar('b'))))
       else throw Error('Use sum, difference, dot or project')
       const via=p.op==='project'?[a,b]:[times(a,p.a===undefined?1:scalar('a')),minus(v,times(a,p.a===undefined?1:scalar('a')))]
-      return {part:p,ps:[origin,v],via,note:id+' = '+xy(v),value:length(v),caption:zh?'长度':'Length'}
+      return {part:p,ps:[origin,v],via,note:(called(id)?called(id)+' = ':'')+xy(v),value:length(v),caption:zh?'长度':'Length'}
     }
     if(kind==='matrix'){
       const ids=asList(p.on)
       const a=scalar('a'),b=scalar('b'),c=scalar('c'),d=scalar('d')
       const via=ids.map(vector),ps=via.map(([x,y]):XY=>[a*x+b*y,c*x+d*y]),value=a*d-b*c
       return {part:p,ps,via,images:ids,value,caption:zh?'行列式':'Determinant',
-        note:'det '+id+' = '+n(value)+' · '+ids.map((name,i)=>name+'′ '+xy(ps[i]!)).join('  ')}
+        note:'det'+(called(id)?' '+called(id):'')+' = '+n(value)+' · '+ids.map((name,i)=>(called(name)||String(name))+'′ '+xy(ps[i]!)).join('  ')}
     }
     throw Error('Unknown geometry part '+kind)
   }

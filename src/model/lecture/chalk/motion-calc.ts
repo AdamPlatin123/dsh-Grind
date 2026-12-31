@@ -2,6 +2,7 @@
  * Coordinates in metres, +x right and +y up. A ray angle is measured from the normal.
  * OpenStax University Physics I sections 5.7, 6.2; II sections 5.3, 5.5, 11.2; III sections 1.3–1.4.
  */
+import { bookish, readable } from './readable.js'
 import type { Chalk, Part } from './types.js'
 
 export interface XY {x:number; y:number}
@@ -19,7 +20,7 @@ export const unit=(angle:number):XY=>{
   const clean=(v:number)=>Math.abs(v)<1e-14?0:v
   return {x:clean(Math.cos(z)),y:clean(Math.sin(z))}
 }
-export const fmt=(n:number)=>String(Number(n.toPrecision(5))).replace(/^-/,'−')
+export const fmt=(n:number)=>String(readable(n)).replace(/^-/,'−')
 export const pair=(p:XY)=>'('+fmt(p.x)+', '+fmt(p.y)+')'
 export const n=(item:Part,key:string,otherwise=0):number=>typeof item[key]==='number'?item[key] as number:otherwise
 export const pos=(p:Part)=>({x:n(p,'x'),y:n(p,'y')})
@@ -44,9 +45,9 @@ function advance(base:Base,a:XY,t:number):Base {
 function forces(body:Part,list:Part[],state:Base,zh:boolean) {
   // A title can include the starting load. The arrow reads the instantaneous
   // load, so reusing that suffix after a drag could show two different values.
-  const each:Vec[]=list.map(f=>{
+  const each:Vec[]=list.map((f,i)=>{
     const label=String(f.label??'').replace(/\s*(?:[:：=]\s*)?[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:N|牛顿|牛|newtons?)\s*$/i,'').trim()
-    return {...vector(f),id:f.id,label:label||f.id}
+    return {...vector(f),id:f.id,label:label||(bookish(f.id)?f.id:list.length>1?'F'+(i+1):'F')}
   })
   const m=n(body,'m',1),g=n(body,'g')
   if(g)each.push({id:body.id,label:zh?'重力':'Weight',x:0,y:-g*m})

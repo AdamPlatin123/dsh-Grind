@@ -3,6 +3,76 @@ import type { Circled, Lecture, Segment, ToldLine } from './types.js';
 export declare const SAFE_KEY: RegExp;
 export declare const LAB_INPUTS = 12;
 export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    guess: z.ZodOptional<z.ZodString>;
+    example: z.ZodOptional<z.ZodBoolean>;
+    track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    title: z.ZodOptional<z.ZodString>;
+    focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    at: z.ZodOptional<z.ZodNumber>;
+    vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        min: z.ZodNumber;
+        max: z.ZodNumber;
+        step: z.ZodNumber;
+        value: z.ZodNumber;
+        label: z.ZodOptional<z.ZodString>;
+        unit: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
+    type: z.ZodLiteral<"chalk">;
+    id: z.ZodString;
+    domain: z.ZodEnum<{
+        graph: "graph";
+        math: "math";
+        circuit: "circuit";
+        motion: "motion";
+        signal: "signal";
+        matter: "matter";
+        solid: "solid";
+        flow: "flow";
+        quantum: "quantum";
+        linkage: "linkage";
+        algebra: "algebra";
+        phasor: "phasor";
+        exchange: "exchange";
+        chance: "chance";
+        wave: "wave";
+        rig: "rig";
+        incline: "incline";
+        catalyst: "catalyst";
+        sightline: "sightline";
+        linear: "linear";
+        linked: "linked";
+    }>;
+    parts: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        kind: z.ZodString;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+}, z.core.$strict>, z.ZodObject<{
+    track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    title: z.ZodOptional<z.ZodString>;
+    focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    at: z.ZodOptional<z.ZodNumber>;
+    vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        min: z.ZodNumber;
+        max: z.ZodNumber;
+        step: z.ZodNumber;
+        value: z.ZodNumber;
+        label: z.ZodOptional<z.ZodString>;
+        unit: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
+    type: z.ZodLiteral<"revise">;
+    target: z.ZodString;
+    add: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        kind: z.ZodString;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    set: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    compare: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>, z.ZodObject<{
     type: z.ZodLiteral<"write">;
     id: z.ZodString;
     text: z.ZodString;
@@ -247,15 +317,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     formula: z.ZodEnum<{
         H2O: "H2O";
         CO2: "CO2";
-        H2S: "H2S";
         SO2: "SO2";
         NO2: "NO2";
+        H2S: "H2S";
         O3: "O3";
     }>;
     show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        pairs: "pairs";
         angle: "angle";
         charge: "charge";
-        pairs: "pairs";
     }>>>;
     label: z.ZodOptional<z.ZodString>;
     guess: z.ZodOptional<z.ZodString>;
@@ -392,9 +462,9 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"adjust">;
     target: z.ZodString;
     show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        pairs: "pairs";
         angle: "angle";
         charge: "charge";
-        pairs: "pairs";
     }>>>;
     wiring: z.ZodOptional<z.ZodEnum<{
         series: "series";
@@ -423,6 +493,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     parts: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         is: z.ZodEnum<{
+            solid: "solid";
             text: "text";
             line: "line";
             box: "box";
@@ -430,7 +501,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             shape: "shape";
             block: "block";
             word: "word";
-            solid: "solid";
             thing: "thing";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
@@ -513,6 +583,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     add: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         is: z.ZodEnum<{
+            solid: "solid";
             text: "text";
             line: "line";
             box: "box";
@@ -520,7 +591,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             shape: "shape";
             block: "block";
             word: "word";
-            solid: "solid";
             thing: "thing";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
@@ -633,6 +703,76 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 export declare const StepSchema: z.ZodObject<{
     say: z.ZodString;
     do: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        guess: z.ZodOptional<z.ZodString>;
+        example: z.ZodOptional<z.ZodBoolean>;
+        track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+        title: z.ZodOptional<z.ZodString>;
+        focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        at: z.ZodOptional<z.ZodNumber>;
+        vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            min: z.ZodNumber;
+            max: z.ZodNumber;
+            step: z.ZodNumber;
+            value: z.ZodNumber;
+            label: z.ZodOptional<z.ZodString>;
+            unit: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        type: z.ZodLiteral<"chalk">;
+        id: z.ZodString;
+        domain: z.ZodEnum<{
+            graph: "graph";
+            math: "math";
+            circuit: "circuit";
+            motion: "motion";
+            signal: "signal";
+            matter: "matter";
+            solid: "solid";
+            flow: "flow";
+            quantum: "quantum";
+            linkage: "linkage";
+            algebra: "algebra";
+            phasor: "phasor";
+            exchange: "exchange";
+            chance: "chance";
+            wave: "wave";
+            rig: "rig";
+            incline: "incline";
+            catalyst: "catalyst";
+            sightline: "sightline";
+            linear: "linear";
+            linked: "linked";
+        }>;
+        parts: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodString;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+    }, z.core.$strict>, z.ZodObject<{
+        track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+        title: z.ZodOptional<z.ZodString>;
+        focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        at: z.ZodOptional<z.ZodNumber>;
+        vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            min: z.ZodNumber;
+            max: z.ZodNumber;
+            step: z.ZodNumber;
+            value: z.ZodNumber;
+            label: z.ZodOptional<z.ZodString>;
+            unit: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        type: z.ZodLiteral<"revise">;
+        target: z.ZodString;
+        add: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodString;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+        set: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+        drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        compare: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strict>, z.ZodObject<{
         type: z.ZodLiteral<"write">;
         id: z.ZodString;
         text: z.ZodString;
@@ -877,15 +1017,15 @@ export declare const StepSchema: z.ZodObject<{
         formula: z.ZodEnum<{
             H2O: "H2O";
             CO2: "CO2";
-            H2S: "H2S";
             SO2: "SO2";
             NO2: "NO2";
+            H2S: "H2S";
             O3: "O3";
         }>;
         show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            pairs: "pairs";
             angle: "angle";
             charge: "charge";
-            pairs: "pairs";
         }>>>;
         label: z.ZodOptional<z.ZodString>;
         guess: z.ZodOptional<z.ZodString>;
@@ -1022,9 +1162,9 @@ export declare const StepSchema: z.ZodObject<{
         type: z.ZodLiteral<"adjust">;
         target: z.ZodString;
         show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            pairs: "pairs";
             angle: "angle";
             charge: "charge";
-            pairs: "pairs";
         }>>>;
         wiring: z.ZodOptional<z.ZodEnum<{
             series: "series";
@@ -1053,6 +1193,7 @@ export declare const StepSchema: z.ZodObject<{
         parts: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             is: z.ZodEnum<{
+                solid: "solid";
                 text: "text";
                 line: "line";
                 box: "box";
@@ -1060,7 +1201,6 @@ export declare const StepSchema: z.ZodObject<{
                 shape: "shape";
                 block: "block";
                 word: "word";
-                solid: "solid";
                 thing: "thing";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
@@ -1143,6 +1283,7 @@ export declare const StepSchema: z.ZodObject<{
         add: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             is: z.ZodEnum<{
+                solid: "solid";
                 text: "text";
                 line: "line";
                 box: "box";
@@ -1150,7 +1291,6 @@ export declare const StepSchema: z.ZodObject<{
                 shape: "shape";
                 block: "block";
                 word: "word";
-                solid: "solid";
                 thing: "thing";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
@@ -1271,8 +1411,8 @@ export declare const CardSchema: z.ZodObject<{
         solve: "solve";
         past: "past";
         keep: "keep";
-        idea: "idea";
         make: "make";
+        idea: "idea";
     }>>;
     want: z.ZodString;
     stuck: z.ZodString;
@@ -1315,8 +1455,8 @@ export declare const TeachArgsSchema: z.ZodObject<{
             solve: "solve";
             past: "past";
             keep: "keep";
-            idea: "idea";
             make: "make";
+            idea: "idea";
         }>>;
         want: z.ZodString;
         stuck: z.ZodString;
@@ -1340,6 +1480,76 @@ export declare const TeachArgsSchema: z.ZodObject<{
     steps: z.ZodArray<z.ZodObject<{
         say: z.ZodString;
         do: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            guess: z.ZodOptional<z.ZodString>;
+            example: z.ZodOptional<z.ZodBoolean>;
+            track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+            title: z.ZodOptional<z.ZodString>;
+            focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            at: z.ZodOptional<z.ZodNumber>;
+            vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                min: z.ZodNumber;
+                max: z.ZodNumber;
+                step: z.ZodNumber;
+                value: z.ZodNumber;
+                label: z.ZodOptional<z.ZodString>;
+                unit: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>>;
+            type: z.ZodLiteral<"chalk">;
+            id: z.ZodString;
+            domain: z.ZodEnum<{
+                graph: "graph";
+                math: "math";
+                circuit: "circuit";
+                motion: "motion";
+                signal: "signal";
+                matter: "matter";
+                solid: "solid";
+                flow: "flow";
+                quantum: "quantum";
+                linkage: "linkage";
+                algebra: "algebra";
+                phasor: "phasor";
+                exchange: "exchange";
+                chance: "chance";
+                wave: "wave";
+                rig: "rig";
+                incline: "incline";
+                catalyst: "catalyst";
+                sightline: "sightline";
+                linear: "linear";
+                linked: "linked";
+            }>;
+            parts: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                kind: z.ZodString;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+        }, z.core.$strict>, z.ZodObject<{
+            track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+            title: z.ZodOptional<z.ZodString>;
+            focus: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            at: z.ZodOptional<z.ZodNumber>;
+            vars: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                min: z.ZodNumber;
+                max: z.ZodNumber;
+                step: z.ZodNumber;
+                value: z.ZodNumber;
+                label: z.ZodOptional<z.ZodString>;
+                unit: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>>;
+            type: z.ZodLiteral<"revise">;
+            target: z.ZodString;
+            add: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                kind: z.ZodString;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+            set: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+            drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            compare: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"write">;
             id: z.ZodString;
             text: z.ZodString;
@@ -1584,15 +1794,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
             formula: z.ZodEnum<{
                 H2O: "H2O";
                 CO2: "CO2";
-                H2S: "H2S";
                 SO2: "SO2";
                 NO2: "NO2";
+                H2S: "H2S";
                 O3: "O3";
             }>;
             show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                pairs: "pairs";
                 angle: "angle";
                 charge: "charge";
-                pairs: "pairs";
             }>>>;
             label: z.ZodOptional<z.ZodString>;
             guess: z.ZodOptional<z.ZodString>;
@@ -1729,9 +1939,9 @@ export declare const TeachArgsSchema: z.ZodObject<{
             type: z.ZodLiteral<"adjust">;
             target: z.ZodString;
             show: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                pairs: "pairs";
                 angle: "angle";
                 charge: "charge";
-                pairs: "pairs";
             }>>>;
             wiring: z.ZodOptional<z.ZodEnum<{
                 series: "series";
@@ -1760,6 +1970,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 is: z.ZodEnum<{
+                    solid: "solid";
                     text: "text";
                     line: "line";
                     box: "box";
@@ -1767,7 +1978,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     shape: "shape";
                     block: "block";
                     word: "word";
-                    solid: "solid";
                     thing: "thing";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;
@@ -1850,6 +2060,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
             add: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 is: z.ZodEnum<{
+                    solid: "solid";
                     text: "text";
                     line: "line";
                     box: "box";
@@ -1857,7 +2068,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     shape: "shape";
                     block: "block";
                     word: "word";
-                    solid: "solid";
                     thing: "thing";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;

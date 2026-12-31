@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { mathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { Curves } from './math-curves.js'
-import { plotPoints } from './math-plot-mark.js'
 import { Geometry } from './math-geometry.js'
 import { Data } from './math-data.js'
 import { ink, sub } from './math-grid.js'
@@ -34,7 +33,7 @@ export function View(props:ChalkViewProps){
   }
   return <div ref={ref} style={{maxWidth:720,width:'100%',minWidth:0,marginInline:'auto',color:ink,fontSize:14,lineHeight:1.45,fontVariantNumeric:'tabular-nums'}}>
     {!!state.plots.length&&<Curves p={p} state={state} peer={peer} w={w}/>}
-    {!!state.geo.length&&!plotPoints(state).length&&<Geometry p={p} state={state} peer={peer} w={w}/>}
+    {!!state.geo.length&&!state.plots.length&&<Geometry p={p} state={state} peer={peer} w={w}/>}
     {state.data.map(series=><Data key={series.part.id} p={p} data={series} w={w}/>)}
   </div>
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { symbol } from '../../../model/lecture/chalk/readable.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { metric, ohmic, supply } from '../../../model/lecture/chalk/circuit-net.js'
 import { solve } from '../../../model/lecture/chalk/circuit-solve.js'
@@ -19,11 +20,11 @@ function reading(d:DiagramProps){
   if(p.kind==='capacitor')return `U = ${metric(v,'V')}   ·   i = ${metric(i,'A')}`
   if(ohmic(p)){
     if(p.find==='power')return `P = ${metric(v*i,'W')}   ·   U = ${metric(v,'V')}`
-    return `ΔV = ${metric(v,'V')}   ·   ${flowing(s,p)}`
+    return `ΔV = ${metric(v,'V')}   ·   ${flowing(s,p,zh?'地':'GND')}`
   }
   if(p.kind==='ammeter'||p.kind==='voltmeter')return p.kind==='ammeter'?metric(i,'A'):metric(v,'V')
   if(p===s.net.target){const label=outcome(s,zh);return label.startsWith(p.id+' ')?label.slice(p.id.length+1):label}
-  return supply(p)?(zh?'输出 ':'Output ')+metric(-i,'A'):`${metric(v,'V')}   ·   ${flowing(s,p)}`
+  return supply(p)?(zh?'输出 ':'Output ')+metric(-i,'A'):`${metric(v,'V')}   ·   ${flowing(s,p,zh?'地':'GND')}`
 }
 
 function Nodes({d}:{d:DiagramProps}){
@@ -86,7 +87,7 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
     </div>}
     {!reveal&&!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
-      <strong style={{color:blue}}>{active.id}</strong>
+      <strong style={{color:blue}}>{symbol(active.id)[0]}<sub>{symbol(active.id)[1]}</sub></strong>
       <span>{reading(d)}</span>
       {total&&scene.focus?.includes(total.id)&&<span data-chalk-id={total.id}>{zh?'干路 ':'Total '}{metric(-s.branch.get(total.id)!.i,'A')}</span>}
     </div>}

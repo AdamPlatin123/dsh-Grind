@@ -74,7 +74,7 @@ export function teachParameters(): ToolDefinition['parameters'] {
           add: 'New local parts with id and kind. ' + flat,
           set: 'Part id + edits. Omit kind. ' + flat,
           drop: 'List every ID to remove, including incident links.',
-          at: '0-based frame, start, end, visit:n (BFS/DFS), settle:n (Dijkstra). n≥1. Omit to stay.',
+          at: 'Seconds with a clock or capacitor, else 0-based step. Or start, end, visit:n (BFS/DFS), settle:n (Dijkstra). n≥1. Omit to stay.',
         })
         break
       case 'scene':

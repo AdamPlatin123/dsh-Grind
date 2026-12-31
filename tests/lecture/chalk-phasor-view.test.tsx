@@ -15,7 +15,7 @@ describe('AC lecture board',()=>{
     expect(a).toContain('30 Ω')
     expect(a).toContain('data-chalk-id="L"')
     expect(a).not.toMatch(/53\.13|2 A|120 W|160 var|电流方向/)
-    expect(html(s)).toContain('53.13°')
+    expect(html(s)).toContain('53.1°')
   })
   it('displays the phase sum, frequency sweep, singularity and signed power explanations',()=>{
     expect(html('并联 LC 的相量，U=100 V，ω=100 rad/s，L=400 mH，C=250 μF')).toContain('KCL')

@@ -3,6 +3,7 @@
  * Inputs are numbers, named scalar parameters, x and the functions below. No TeX
  * commands from the author pass through to the typesetter.
  */
+import { readable } from './readable.js'
 import * as polynomial from './math-polynomial.js'
 export type Fn = (x:number)=>number
 export type Poly = [number,number,number] // constant first, degree at most two
@@ -37,11 +38,11 @@ export const mathText=(s:string)=>s.normalize('NFC').replaceAll('（','(').repla
   .replace(/\\(sin|cos|tan|pi|sqrt|ln|log|exp)\b/g,'$1').replace(/\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g,'(($1)/($2))')
   .replace(/\{\s*([^\{\}]+)\}/g,'($1)').replace(/\|([^|]+)\|/g,'abs($1)')
 
-export function numberStr(n:number,digits=6):string {
+export function numberStr(n:number,digits?:number):string {
   if(!Number.isFinite(n))return '—'
-  return Number(n.toPrecision(digits)).toString().replace(/-/g,'−')
+  return (digits?Number(n.toPrecision(digits)):readable(n)).toString().replace(/-/g,'−')
 }
-export const texNum=(n:number)=>numberStr(n,10).replaceAll('−','-').replace(/e\+?(-?\d+)$/,'\\times 10^{$1}')
+export const texNum=(n:number)=>numberStr(n).replaceAll('−','-').replace(/e\+?(-?\d+)$/,'\\times 10^{$1}')
 export function field(n:unknown,name:string,limit=1e8):number {
   if(typeof n!=='number'||!Number.isFinite(n)||Math.abs(n)>limit)throw Error(name+' needs a finite number (|value| ≤ '+limit+')')
   return n

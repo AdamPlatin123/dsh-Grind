@@ -1,6 +1,7 @@
 /** One planar drive. Joints are defined by intersections, never by a per-frame
  * list of coordinates. All positions share a right-handed x-right, y-up frame.
  * Distances have one unit. Angles in public fields are degrees, CCW positive. */
+import { readable } from './readable.js'
 import type {Chalk,Part} from './types.js'
 export interface Vec{x:number;y:number}
 export const add=(a:Vec,b:Vec):Vec=>({x:a.x+b.x,y:a.y+b.y})
@@ -16,7 +17,7 @@ export const trim=(n:number)=>Math.abs(n)<4e-15?0:n
 export const radial=(theta:number):Vec=>({x:trim(Math.cos(theta)),y:trim(Math.sin(theta))})
 export const origin:Vec={x:0,y:0}
 export const near=(a:number,b:number)=>Math.abs(a-b)<=1e-10*Math.max(Math.abs(a),Math.abs(b),1e-5)
-export const pretty=(n:number,digits=6)=>String(Number(trim(n).toPrecision(digits))).replace(/^-/,'−')
+export const pretty=(n:number,digits?:number)=>String(digits?Number(trim(n).toPrecision(digits)):readable(trim(n))).replace(/^-/,'−')
 export const ticks=120
 export type Branch=1|-1
 interface Base{part:Part;id:string}

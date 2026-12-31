@@ -1,3 +1,4 @@
+import { symbol } from '../../../model/lecture/chalk/readable.js'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Edge } from '../../../model/lecture/chalk/circuit-net.js'
 import type { Result } from '../../../model/lecture/chalk/circuit-solve.js'
@@ -21,11 +22,12 @@ export function Paper({width,height,title,children}:{width:number;height:number;
     </svg>
   </div>
 }
-export function Label({x,y,color=ink,align='middle',size=14,bold,text,mask=false}:{
-  x:number;y:number;color?:string;align?:'start'|'middle'|'end';size?:number;bold?:boolean;text:string;mask?:boolean
+export function Label({x,y,color=ink,align='middle',size=14,bold,text,mask=false,id}:{
+  /** 元件代号，数字排成下标，写在 text 前面。 */
+  id?:string;x:number;y:number;color?:string;align?:'start'|'middle'|'end';size?:number;bold?:boolean;text:string;mask?:boolean
 }){
   return <text x={x} y={y+size*.34} textAnchor={align} stroke={mask?paper:'none'} strokeWidth={mask?5:0} paintOrder="stroke"
-    fill={color} fontWeight={bold?650:480} fontSize={size} style={{fontVariantNumeric:'tabular-nums'}}>{text}</text>
+    fill={color} fontWeight={bold?650:480} fontSize={size} style={{fontVariantNumeric:'tabular-nums'}}>{id!==undefined&&<>{symbol(id)[0]}{symbol(id)[1]&&<tspan fontSize={size*.72} dy={size*.22}>{symbol(id)[1]}</tspan>}</>}{id!==undefined&&symbol(id)[1]&&text?<tspan dy={-size*.22}>{text}</tspan>:text}</text>
 }
 export function Joint({x,y,name,above=false}:{x:number;y:number;name?:string|undefined;above?:boolean}){
   return <g><circle cx={x} cy={y} r={3} fill={ink} stroke="none"/>
@@ -89,7 +91,7 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
   const current=s.branch.get(p.id)!.i
   const val=nominal(p,zh)
   const branch=!hidden&&d.branches?.includes(p.id)?metric(Math.abs(current),'A'):undefined
-  const title=place==='inline'?p.id+' · '+val:branch&&p.id.length+branch.length<=10?p.id+' · '+branch:p.id
+  const title=place==='inline'?' · '+val:branch&&p.id.length+branch.length<=10?' · '+branch:''
   const side=vertical||place==='right'||place==='left'
   const textX=side?(place==='left'?-24:24):0
   const align=side?(place==='left'?'end':'start'):'middle'
@@ -104,7 +106,7 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
       {arrow&&!hidden&&current!==0&&p.kind!=='current'&&p.kind!=='wire'&&
         <path d="M25 -4L33 0 25 4Z" transform={current>0?'':'rotate(180)'} fill={lit?blue:sea} stroke="none" data-current={p.id}/>}
     </g>
-    <Label text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
+    <Label id={p.id} text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
     {val&&place!=='inline'&&<Label text={val} x={textX} y={otherY} size={13.5} align={align} color={lit?blue:sub}/>}
   </g>
 }

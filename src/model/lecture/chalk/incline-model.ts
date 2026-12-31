@@ -1,9 +1,10 @@
+import { readable } from './readable.js'
 import type { Chalk, Part } from './types.js'
 
 export const end=240
 export const rad=Math.PI/180
 export const say=(zh:boolean)=>(cn:string,en:string)=>zh?cn:en
-export const num=(x:number,d=5)=>String(+x.toPrecision(d)).replace(/^-/,'−')
+export const num=(x:number,d?:number)=>String(d?+x.toPrecision(d):readable(x)).replace(/^-/,'−')
 export const fail=(text:string):never=>{throw Error(text)}
 export const why=(e:unknown)=>e instanceof Error?e.message:'请检查斜面条件 / check ramp data'
 export function near(a:number,b:number){

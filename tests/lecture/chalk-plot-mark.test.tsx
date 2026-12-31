@@ -78,10 +78,10 @@ describe('on-plot coordinates',()=>{
     expect(waiting.innerHTML).not.toMatch(/secret|Answer|\(9, 54\)/)
     expect(waiting.querySelector('select,input')).toBeNull()
   })
-  it('leaves geometric constructions on equal-scale axes',()=>{
+  it('draws a segment on the same axes as the curves, never on a second picture',()=>{
     const d=draw(scene(...points,{kind:'segment',id:'ab',from:'a',to:'b'}))
-    expect(d.querySelectorAll('svg[aria-label]')).toHaveLength(2)
-    expect(d.querySelector('svg[aria-label="等比例直角坐标系"] [data-chalk-id="ab"]')).toBeTruthy()
+    expect(d.querySelectorAll('svg[aria-label]')).toHaveLength(1)
+    expect(d.querySelector('svg[aria-label] [data-chalk-id="ab"]')).toBeTruthy()
   })
   it('retains picking, keyboard movement and exact inputs without stale label text',()=>{
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true)

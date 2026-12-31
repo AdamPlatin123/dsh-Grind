@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import type { Circuit, LabFigure } from './circuit/plan.js';
+import type { Picked } from './course/picks.js';
 import type { Quiz } from './course/types.js';
 /** 每一轮之后隔几天。 */
 export declare const GAPS: readonly [1, 3, 7, 14, 30];
@@ -39,6 +40,8 @@ export interface RecallCard {
     readonly lesson: string;
     readonly question: string;
     readonly options: readonly string[];
+    /** 能选好几个。有几个对的不说。 */
+    readonly multi?: boolean;
     /** 解析里点着位置说选项，不能再换顺序。 */
     readonly fixed?: boolean;
 }
@@ -56,7 +59,7 @@ export interface RecallView {
 export interface RecallReply {
     readonly lab?: LabFigure | undefined;
     readonly circuit?: Circuit | undefined;
-    readonly right: number;
+    readonly right: Picked;
     readonly why: string;
     readonly correct: boolean;
     readonly due: string | null;

@@ -59,8 +59,8 @@ it('solves the same circuit at the answer for correct, wrong, and skipped respon
     const html=renderToStaticMarkup(<View zh narrow scene={after!} hidden={false}/>)
     expect(html).toContain('闭合')
     expect(html).toContain('<strong')
-    expect(html).toContain('>R1</strong>')
-    expect(html).toContain('P → 0 · 2 A')
+    expect(html).toContain('>R<sub>1</sub></strong>')
+    expect(html).toContain('P → 地 · 2 A')
     expect(html).toContain('data-current="S1"')
     expect(html).not.toContain('data-current="R3"')
   }

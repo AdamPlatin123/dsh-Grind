@@ -18,7 +18,7 @@ describe('quantum view',()=>{
     expect(a).not.toMatch(/38\.49|21\.426|3\.446113|5\.5%/)
     const b=render(text,false)
     expect(b).toContain('38.49%')
-    expect(b).toContain('21.426')
+    expect(b).toContain('21.4')
     expect(b).toContain('data-chalk-id="E2"')
   })
   it('does not reveal probability or trial counts on the sphere and optical circuit',()=>{

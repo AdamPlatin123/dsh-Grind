@@ -18,7 +18,7 @@ export const LIVE_BOARD = `## Live board manual
 You can build any instance of the kinds below and change it while you talk. The program does the calculating and the layout, so give only the objects and the givens.
 - New board: do={type:"chalk",id,domain,parts:[{kind,id,...}],at?,example?,guess?}. parts are FLAT objects of the kinds listed for that domain. Notes, tables, calculations and questions are their own steps, never parts.
 - Same board later: do={type:"revise",target:boardId,add?:[part],set?:[{id,field:value}],drop?:[partId],focus?:[partId],at?,compare?}. Use the ids that are on the board. When you drop an object, drop the links that touch it.
-- A process starts at at:0. Move at to the frame you are explaining. Left out, at means the last frame on a new board and no change on a revise.
+- A process starts at at:0. Move at to the moment you are explaining: seconds when the board has a clock or a capacitor, otherwise the number of the step. Left out, at means the last frame on a new board and no change on a revise.
 - If nobody gave you an instance, make one up, set example:true and say aloud that it is an example. Never make up a missing number in a problem the learner brought. Say what is missing.
 - A quantity you will vary: vars:[{name,value,min,max,step,unit?}], then "$name" as the whole value of a number field. The learner gets a slider. track:"name" plots the reading against it. track:true follows the clock.
 - The syntax examples show form only. Never reuse their data.

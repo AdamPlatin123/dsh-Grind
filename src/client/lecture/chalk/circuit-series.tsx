@@ -127,8 +127,8 @@ export function standard(d:DiagramProps):ReactNode{
   return <Paper width={width} height={bottom+(inline?18:24)} title={zh?'电路接线与支路方向':'Connections and branch directions'}>
     <path d={`M${x} ${y}H22V${cy-20}M22 ${cy+20}V${bottom}H${x+w+10}V${y}H${x+w}`}/>
     {wires}
-    <Joint x={x} y={y} name={from} above/>
-    <Joint x={x+w} y={y} name={to} above/>
+    <Joint x={x} y={y} name={from==='0'?undefined:from} above/>
+    <Joint x={x+w} y={y} name={to==='0'?undefined:to} above/>
     {to===ground&&<Ground x={x+w-9} y={bottom}/>}
     <Component d={d} p={src} x={22} y={cy} vertical flip={src.a!==from} place="right"/>
     {marks}{elements}
@@ -157,7 +157,7 @@ export function wheatstone(d:DiagramProps):ReactNode{
         <path d={`M17 ${y}H67M107 ${y}H207M247 ${y}H297`}/>
         <Component x={87} y={y} p={left} d={d} flip={left.a!==a}/>
         <Component x={227} y={y} p={right} d={d} flip={right.a!==node}/>
-        <Joint x={cx} y={y} name={node} above={i===0}/>
+        <Joint x={cx} y={y} name={node==='0'?undefined:node} above={i===0}/>
       </g>
     })}
     <Label x={17} y={95} text={a} color={ink} mask bold/><Label x={297} y={95} text={b} color={ink} mask bold/>

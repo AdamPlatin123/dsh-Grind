@@ -1,9 +1,10 @@
+import { readable } from './readable.js'
 import type { Chalk, Part, Study } from './types.js'
 import { args, bitIndex, digital, firstSample, gates, indexAt, num, sampling, sources, symbol } from './signal-network.js'
 import { columnAt } from './signal-samples.js'
 import { columns, solve, weight, type Level, type Trace } from './signal-solve.js'
 
-export const fmt=(v:Level,digits=5)=>v===null?'X':String(+v.toPrecision(digits))
+export const fmt=(v:Level,digits?:number)=>v===null?'X':String(digits?+v.toPrecision(digits):readable(v))
 export function seconds(t:number):string{
   for(const [scale,u] of [[1,'s'],[1e3,'ms'],[1e6,'µs'],[1e9,'ns'],[1e12,'ps']] as const){
     if(!t||Math.abs(t)*scale>=1-1e-10)return `${fmt(t*scale)} ${u}`

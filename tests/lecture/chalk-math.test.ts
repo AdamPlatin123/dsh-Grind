@@ -168,5 +168,5 @@ it('keeps optional local explanations in step with the measured slope and the ac
   expect(tangent[2]).toContain('约为 4')
   const area=speak('求 y=x² 在区间 [0,2] 上的定积分。')
   expect(area[1]).toContain('4 个矩形合起来约 2.625')
-  expect(area[2]).toContain('16 个矩形合起来约 2.66406')
+  expect(area[2]).toContain('16 个矩形合起来约 2.66')
 })

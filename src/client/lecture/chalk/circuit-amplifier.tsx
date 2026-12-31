@@ -43,7 +43,7 @@ export function amplifier(d:DiagramProps,detail?:'wiring'|'pins'):ReactNode {
       <path d="M157 96L250 152.5 157 209Z" fill={paper} strokeWidth={2.1}/>
       <path d="M160 188L238 154L160 204Z" fill={blue} opacity={.10} stroke="none"/>
       <path d="M166 126H176M166 179H176M171 174V184" strokeWidth={2}/>
-      <Label text={amp.id} x={195} y={152.5} color={brighter} bold/>
+      <Label id={amp.id} text="" x={195} y={152.5} color={brighter} bold/>
       {Number.isFinite(amp.low)&&<Label text={(zh?'限幅 ':'Rails ')+metric(amp.low,'V')+' … '+metric(amp.high,'V')} x={220} y={220} color={clipped?hot:sub} size={13}/>}
     </g>
     {!direct&&<Joint x={nearX} y={minus} name={amp.minus} above={false}/>}

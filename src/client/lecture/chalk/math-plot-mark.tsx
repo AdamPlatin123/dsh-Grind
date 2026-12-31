@@ -4,11 +4,16 @@ import type { Operation } from '../../../model/lecture/chalk/math-curves.js'
 import { sampleStrip } from '../../../model/lecture/chalk/math-regions.js'
 import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import { bookish } from '../../../model/lecture/chalk/readable.js'
+import { pointKind } from './math-geometry.js'
 import { acc, clamp, font, green, Handle, ink, InkLine, NumberInput, paper, pointName, round, sliderStep, sub, type Grid, type Tag } from './math-grid.js'
 import type { RegionKey } from './math-region-key.js'
 
-// Free coordinates can annotate a graph. A construction needs its own equal-scale axes.
-export const plotPoints=(s?:MathState)=>s?.plots.length&&s.geo.every(o=>o.part.kind==='point')?s.geo:[]
+// 有曲线时，点、线段、多边形都画在同一套坐标上，不另起一张图。
+export const plotPoints=(s?:MathState)=>s?.plots.length?s.geo.filter(pointKind):[]
+export const plotShapes=(s?:MathState)=>s?.plots.length?s.geo.filter(o=>!pointKind(o)||(o.via?.length??0)>0):[]
+/** 圆和直角在两轴比例不同的格子里会变形。 */
+export const squareUp=(s?:MathState)=>plotShapes(s).some(o=>['circle','orbit','angle','foot','peak','center','matrix'].includes(o.part.kind))
 
 const near=(u:number,v:number)=>Math.abs(u-v)<=64*Number.EPSILON*Math.max(1,Math.abs(u),Math.abs(v))
 type Box={left:number;right:number;top:number;bottom:number}
@@ -69,13 +74,13 @@ export function usePlotMarks(s:MathState,p:ChalkViewProps,g:Grid,tags:Tag[],keys
       blocked.push(box(g.X(x),g.Y(y)))
     }
   }
-  const can=(id:string,k:string)=>!s.scene.parts.some(r=>r.kind==='sweep'&&r.on===id&&r.field===k)
+  const can=(id:string,k:string)=>s.scene.parts.some(o=>o.id===id&&o.kind==='point')&&!s.scene.parts.some(r=>r.kind==='sweep'&&r.on===id&&r.field===k)
   const stepX=sliderStep(g.right-g.left),stepY=sliderStep(g.top-g.bottom)
   for(const item of items){
     const {id,label}=item.part,[u,v]=item.ps[0]!,x=g.X(u),y=g.Y(v)
     const match=pins.filter(q=>near(u,q.x)&&near(v,q.y))
-    const name=pointName(String(label??id))
-    const at='('+n(u)+', '+n(v)+')',text=(name?name+' ':'')+at
+    const name=pointName(String(label??(bookish(id)?id:'')))
+    const at='('+n(u)+', '+n(v)+')',text=/[=＝]/.test(name)?name:(name?name+' ':'')+at
     if(!match.some(q=>q.caption)){
       // An authored coordinate replaces a bare "x ≈ …" tag at the same root.
       for(const t of tags)if(t.text.startsWith('x ≈ ')&&near(x,t.x)&&near(y,t.y))t.text=''

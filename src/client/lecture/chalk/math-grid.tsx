@@ -123,9 +123,9 @@ export function Arrow({a,b,c,dashed=false,thin=false}:{a:XY;b:XY;c:string;dashed
 const scalar=String.raw`[−+-]?\s*(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][−+-]?\d+)?`
 const coordinate=new RegExp(String.raw`[（(]\s*${scalar}\s*[,，]\s*${scalar}\s*[)）]`,'g')
 export function pointName(label:string){
-  const raw=label.replace(/\$|\\(?:left|right)\b|\\[,;! ]/g,'').replace(/[０-９．＋－]/g,s=>s.normalize('NFKC'))
+  const raw=label.replace(/\$|\\(?:left|right)\b|\\[,;! ]/g,'').replace(/-(?=\s*[\d.])/g,'−').replace(/[０-９．＋－]/g,s=>s.normalize('NFKC'))
   const name=raw.replace(coordinate,'')
-  return name===raw?label:name.replace(/\s*[:：=＝]?\s*$/,'').trim()
+  return name===raw?raw:name.replace(/\s*[:：=＝]?\s*$/,'').trim()
 }
 
 export interface Tag {x:number;y:number;text:string;c:string;id:string;up?:boolean|undefined;near?:((width:number)=>XY[])|undefined}

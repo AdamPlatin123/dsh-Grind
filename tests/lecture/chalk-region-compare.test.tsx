@@ -38,7 +38,7 @@ describe('multiple integral objects share a set of visible names',()=>{
       expect(b.getAttribute('aria-label')).toMatch(index?/^B /:/^A /)
       expect(r.textContent).toContain(index?'P3 (−1, −6)':'P1 (−4, 0)')
       expect(r.textContent).toContain(index?'P4 (1, 0)':'P2 (4, 24)')
-      expect(r.textContent).toContain(index?'面积 ≈ 1.33333':'面积 ≈ 85.3333')
+      expect(r.textContent).toContain(index?'面积 ≈ 1.33':'面积 ≈ 85.3')
       expect(r.textContent?.match(/面积/g)).toHaveLength(1)
       expect(r.textContent).not.toContain('定积分')
     }
@@ -59,9 +59,9 @@ describe('multiple integral objects share a set of visible names',()=>{
     const other={...bands[1]!,f:'u',g:'w',unsigned:false}
     const d=read([...xs,...crosses,bands[0]!,other])
     const r=d.querySelector('div[data-chalk-id=small]')!
-    expect(r.textContent).toContain('面积 ≈ 1.33333')
+    expect(r.textContent).toContain('面积 ≈ 1.33')
     expect(r.textContent).toContain('定积分')
-    expect(r.textContent).toContain('≈ −1.33333')
+    expect(r.textContent).toContain('≈ −1.33')
   })
   it('retains the original single-band explanation and does not leak IDs, bounds or measured results on prediction',()=>{
     const d=read([...xs,crosses[0]!,bands[0]!])

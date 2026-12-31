@@ -103,7 +103,7 @@ function Scatter({data:d,p,w,index,select}:Props){
   const sx=sliderStep(right-left),sy=sliderStep(top-bottom),tags:Tag[]=[]
   const marks=values.map((v,i)=>{
     const x=xs[i]!,label=describe(d,i,zh)
-    if(values.length<=5||edit&&i===index)tags.push({id:d.part.id,text:'('+n(x,4)+', '+n(v,4)+')',c:ink,x:X(x),y:Y(v)})
+    if(values.length<=5||edit&&i===index)tags.push({id:d.part.id,text:'('+n(x)+', '+n(v)+')',c:ink,x:X(x),y:Y(v)})
     return <Handle key={i} id={d.part.id} x={X(x)} y={Y(v)} value={v} name={label} c={edit&&i===index?hot:blue}
       pick={id=>{select(i);p.pick?.(id)}}
       move={edit?(u,w,key)=>{select(i);update(d,p,i,key&&!u?x:round(key?x+u*sx:g.valX(u),sx/10),key&&!w?v:round(key?v+w*sy:g.valY(w),sy/10))}:undefined}/>

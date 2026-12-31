@@ -1,6 +1,7 @@
 /** Orthographic classroom geometry. Positions are centres in one right-handed
  * frame: +x right, +y back, +z up. The drafting primitives keep their real
  * dimensions; no named model, pre-baked view or axis-specific bitmap is used. */
+import { readable } from './readable.js'
 import {block,bounds,cylinder,type Axis,type Extrusion,type Finish,type Point} from '../labs/drafting-solid.js'
 import type {Chalk,Part} from './types.js'
 export type {Axis,Finish,Point}
@@ -14,7 +15,7 @@ export const add=(a:Point,b:Point):Point=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
 export const sub=(a:Point,b:Point):Point=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 export const unit=(a:Point)=>scale(a,1/Math.hypot(...a))
 export const pair=(a:Axis):[Axis,Axis]=>a===0?[1,2]:a===1?[0,2]:[0,1]
-export const pretty=(n:number)=>Number(n.toPrecision(6)).toString().replace(/^-/,'−')
+export const pretty=(n:number)=>readable(n).toString().replace(/^-/,'−')
 export const isBody=(p:Part)=>['box','cube','cylinder','sphere','cone'].includes(p.kind)
 export const limit=64
 export interface Body{

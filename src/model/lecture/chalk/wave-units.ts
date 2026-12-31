@@ -1,4 +1,5 @@
 /** Physical lengths are in m, frequencies in Hz, times in s. A relative scale is explicitly labelled. */
+import { readable } from './readable.js'
 export const tau=2*Math.PI
 export const units=new Map([['m',1],['cm',1e-2],['mm',1e-3],['μm',1e-6],['nm',1e-9],['relative',1]])
 export const say=(zh:boolean)=>(cn:string,en:string)=>zh?cn:en
@@ -13,7 +14,7 @@ export function match(a:number,b:number,tolerance=32*Number.EPSILON){
   return a===b||Math.abs(a-b)<=Math.max(Math.abs(a),Math.abs(b))*tolerance
 }
 export const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
-export const num=(x:number,d=5)=>String(+x.toPrecision(d)).replace(/^-/, '−')
+export const num=(x:number,d?:number)=>String(d?+x.toPrecision(d):readable(x)).replace(/^-/, '−')
 export const wrap=(turn:number)=>turn-Math.floor(turn)
 export const signed=(turn:number)=>turn-Math.floor(turn+.5)
 export function scaled(x:number,unit:string,d=5){

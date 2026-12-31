@@ -1,8 +1,9 @@
+import { readable } from './readable.js'
 import type { Chalk, Reading, Study } from './types.js'
 import { close, solve } from './catalyst-state.js'
 import type { Scene, Unit } from './catalyst-state.js'
 
-export const num=(x:number,digits=5)=>String(Number(x.toPrecision(digits))).replaceAll('-','−')
+export const num=(x:number,digits?:number)=>String(digits?Number(x.toPrecision(digits)):readable(x)).replaceAll('-','−')
 export function percent(v:number){
   if(v<1&&v>.99999)return '>99.999%'
   return num(100*v,6)+'%'

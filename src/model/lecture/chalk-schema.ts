@@ -14,7 +14,7 @@ const settings = {
   track:z.union([key,z.boolean()]).optional(),
   title:z.string().trim().min(1).max(96).optional(),
   focus:z.array(key).max(80).optional(),
-  at:z.number().int().min(0).max(10000).optional(),
+  at:z.number().min(0).max(10000).optional(),
   vars:z.array(z.strictObject({
     name:key, min:z.number(), max:z.number(), step:z.number().positive(), value:z.number(),
     label:z.string().trim().max(48).optional(), unit:z.string().trim().max(20).optional(),

@@ -20,9 +20,9 @@ export function selected(s:Result,scene:Chalk){
   const id=scene.focus?.[0]
   return s.net.edges.find(p=>p.id===id)??s.net.target
 }
-export function flowing(s:Result,p:Edge) {
-  const {i}=s.branch.get(p.id)!
-  return i===0?'0 A':`${i>0?p.a:p.b} → ${i>0?p.b:p.a} · ${metric(Math.abs(i),'A')}`
+export function flowing(s:Result,p:Edge,ground=s.net.ground) {
+  const {i}=s.branch.get(p.id)!,pin=(name:string)=>name===s.net.ground?ground:name
+  return i===0?'0 A':`${pin(i>0?p.a:p.b)} → ${pin(i>0?p.b:p.a)} · ${metric(Math.abs(i),'A')}`
 }
 export function about(s:Result,p:Edge,zh:boolean){
   const {v,i}=s.branch.get(p.id)!

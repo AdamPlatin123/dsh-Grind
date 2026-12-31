@@ -4,7 +4,7 @@ export declare function needsDiagram(q: string): boolean;
 export declare function circuitProblems(q: {
     question: string;
     options: string[];
-    answer: string;
+    answer: string | string[];
     circuit?: Circuit | undefined;
 }): string[];
 //# sourceMappingURL=quiz.d.ts.map

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { spanOf } from '../../../model/lecture/chalk/moment.js'
+import { readable } from '../../../model/lecture/chalk/readable.js'
 import type { Change, Chalk, Knob, Part, Reading } from '../../../model/lecture/chalk/types.js'
 
 /** A number typed off the slider grid keeps all its digits. */
@@ -39,29 +41,33 @@ export function Prediction({p,zh,guess,set}:{p:Reading;zh:boolean;guess:number|u
     <Numeric label={p.label} value={guess} unit={p.unit} change={set} clear={()=>set(undefined)}/></div>
 }
 
-export function Scrub({at,end,seek,zh}:{at:number;end:number;seek:(to:number)=>void;zh:boolean}) {
+export function Scrub({at,end,text,seek,zh}:{at:number;end:number;text:string;seek:(to:number)=>void;zh:boolean}) {
   const [running,play]=useState(false)
   const [slow,speed]=useState(false)
   useEffect(()=>{
     if(!running)return
     if(at>=end){play(false);return}
-    const next=setTimeout(()=>seek(at+1),Math.max(22,Math.min(750,5600/end))*(slow?2:1))
+    const next=setTimeout(()=>seek(Math.min(end,Math.floor(at)+1)),Math.max(22,Math.min(750,5600/end))*(slow?2:1))
     return ()=>clearTimeout(next)
   },[at,end,slow,running,seek])
   const change=(n:number)=>{play(false);seek(n)}
   const run=()=>{if(at>=end)seek(0);play(!running)}
   return <div className="dt2-chalk-time">
     <button type="button" className="dt2-chalk-op" data-chalk-run onClick={run}>{running?(zh?'暂停':'Pause'):at>=end?(zh?'重播':'Replay'):(zh?'播放':'Play')}</button>
-    <button type="button" className="dt2-chalk-op" onClick={()=>change(at-1)} disabled={at<=0} aria-label={zh?'上一步':'Previous step'}>‹</button>
+    <button type="button" className="dt2-chalk-op" onClick={()=>change(Math.ceil(at)-1)} disabled={at<=0} aria-label={zh?'上一步':'Previous step'}>‹</button>
     <input type="range" aria-label={zh?'演示进度':'Demonstration step'} min={0} max={end} step={1} value={at} onChange={e=>change(Number(e.currentTarget.value))}/>
-    <button type="button" className="dt2-chalk-op" onClick={()=>change(at+1)} disabled={at>=end} aria-label={zh?'下一步':'Next step'}>›</button>
-    <span>{at} / {end}</span>
+    <button type="button" className="dt2-chalk-op" onClick={()=>change(Math.floor(at)+1)} disabled={at>=end} aria-label={zh?'下一步':'Next step'}>›</button>
+    <span>{text}</span>
     <button type="button" className="dt2-chalk-op" aria-label={zh?'慢放':'Slow playback'} aria-pressed={slow} onClick={()=>speed(!slow)}>{slow?'0.5×':'1×'}</button>
   </div>
 }
 
 function short(p:Change|Part):string {
   return [p.id,...Object.entries(p).flatMap(([key,v])=>key==='id'?[]:[key+'='+String(v)])].join(' ')
+}
+function stopped(scene:Chalk,zh:boolean){
+  const span=spanOf(scene),at=scene.at??0,end=scene.domain==='motion'?Number(scene.parts.find(p=>p.kind==='clock')?.steps??120):100
+  return span===undefined?(zh?'停在第 '+at+' 步':'step '+at):zh?'停在第 '+readable(at/end*span)+' 秒':'at '+readable(at/end*span)+' s'
 }
 /** Describe the exact changes in the learner's own copy, never rewrite the planned lecture. */
 export function changes(before:Chalk,after:Chalk,zh:boolean):string {
@@ -81,7 +87,7 @@ export function changes(before:Chalk,after:Chalk,zh:boolean):string {
     }
   }
   for(const key of initial.keys())lines.push((zh?'去掉 ':'remove ')+key)
-  if(after.at!==undefined&&after.at!==before.at)lines.push((zh?'停在第 '+after.at+' 步':'step '+after.at))
+  if(after.at!==undefined&&after.at!==before.at)lines.push(stopped(after,zh))
   if(!lines.length)return ''
   const message=(zh?'我在图 '+before.id+' 里改了这些条件，':'I changed these conditions in '+before.id+', ')+lines.join(zh?'，':', ')+(zh?'。为什么会这样变化？':'. Why does that change the result?')
   return message.length<=300?message:zh?'这几处一起改了，为什么结果会变？':'Why did these changes affect the result?'

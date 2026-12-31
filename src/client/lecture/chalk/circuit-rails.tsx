@@ -43,7 +43,7 @@ export function rails(d:DiagramProps){
       <g {...press(d,p)} transform={`translate(${middle} ${cy})`} stroke={col}>
         <path d="M-38 -38L40 0 -38 38Z" fill={paper}/>
         <path d="M-30 -18h8M-30 18h8m-4 -4v8"/>
-        <Label x={-9} y={0} text={p.id} color={col} bold/>
+        <Label x={-9} y={0} id={p.id} text="" color={col} bold/>
         <Label x={-2} y={-46} text={nominal(p,zh)} color={sub} size={13.5}/>
       </g>
     </g>

@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.4.2-e8862a" alt="Version 0.4.2">
+  <img src="https://img.shields.io/badge/version-0.5.0-e8862a" alt="Version 0.5.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -54,13 +54,13 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 <p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two of a philosophy textbook. The tutor puts the page on Hume on the board and highlights it. The student circles the billiard balls in the book and the tutor explains them."></p>
 
-Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become text material (the same kind as dropping a `.md` file), one chapter per note, keeping wikilinks and frontmatter titles and tags. Formulas and code stay as written and images become placeholders; books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running. Available in versions after 0.4.2.
+Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become text material (the same kind as dropping a `.md` file), one chapter per note, keeping wikilinks and frontmatter titles and tags. Formulas and code stay as written and images become placeholders; books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running. Available from 0.5.0.
 
 ### Experiments
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.
 
-There are 426 experiments. Most are in computing, maths and physics, with a set for engineering: beams, sampling and filtering, the power grid, mechanical drawings, microcontrollers and networking. Others cover circuits, motors and chips, such as why an induction motor starts with no load but stalls with one, and how current still flows through a pinched-off MOSFET channel. Version 0.4.1 added 33 more: solid parts you can turn next to their three views and sections, university physics, algorithms, quantum optics and statistical physics. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+There are 460 experiments. Most are in computing, maths and physics, with a set for engineering: beams, sampling and filtering, the power grid, mechanical drawings, microcontrollers and networking. Others cover circuits, motors and chips, such as why an induction motor starts with no load but stalls with one, and how current still flows through a pinched-off MOSFET channel. Version 0.4.1 added 33 more: solid parts you can turn next to their three views and sections, university physics, algorithms, quantum optics and statistical physics. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
 
 ### Circuit diagrams
 
@@ -113,7 +113,7 @@ The interface is available in English and Chinese.
 
 ## Install
 
-You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left. On DSH 0.4.1, including `0.4.1-alpha.1`, use DSH-Grind 0.4.2 or later; with older versions, new courses won't run.
+You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left. On DSH 0.4.1, including `0.4.1-alpha.1`, use DSH-Grind 0.5.0 or later; with older versions, new courses won't run.
 
 1. In DSH, open the plugins page from the left sidebar and choose to add a plugin.
 2. Enter `dsh-grind` and install. All lowercase, with no `@` or username in front. `https://github.com/SenmuuuuW/dsh-Grind` works too. This step needs a connection.
@@ -122,7 +122,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 <details>
 <summary>If installing by name doesn't work, use the downloaded package</summary>
 
-1. Download `dsh-grind-0.4.2.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.5.0.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -134,7 +134,7 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.4.2, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.5.0, because the numbering restarted at 0.1.0; uninstall that first too.
 
 Finish your lesson before updating. Open the notice at the top right of Learn, check the version and choose Update. Quit and reopen DSH if asked.
 
@@ -158,8 +158,8 @@ The plugin is free. Questions, planning, lessons and answers run on the model yo
 You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
-- An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available in versions after 0.4.2.
-- With a Windows SAPI 5 voice engine installed (such as NaturalVoiceSAPIAdapter), you can pick its voices under “Voice”. Names with Online are free, names with Azure are charged to your own Azure subscription, and other engines have their own terms. Available in versions after 0.4.2.
+- An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available from 0.5.0.
+- With a Windows SAPI 5 voice engine installed (such as NaturalVoiceSAPIAdapter), you can pick its voices under “Voice”. Names with Online are free, names with Azure are charged to your own Azure subscription, and other engines have their own terms. Available from 0.5.0.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
 - DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). The same goes for pictures if you set “Pictures from the web” to the whole web, at most 6 searches in one lesson. Each request currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
@@ -183,7 +183,7 @@ Yes. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.4.2. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.5.0. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Known issues
 

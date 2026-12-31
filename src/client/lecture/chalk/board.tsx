@@ -9,6 +9,7 @@ import type { LecturePlayer } from '../player.js'
 import { useLocale } from '../text.js'
 import { TurnBar, TurnNote, useTrying, type Turn } from '../views/guess.js'
 import { useProgress } from '../views/progress.js'
+import { clockText } from '../../../model/lecture/chalk/moment.js'
 import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
@@ -143,7 +144,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   const end=current.study.end??0
   const to=base.at??end
   const from=before?(item.moves.at(-1)?.action.at===undefined?to:before.scene.at??before.study.end??0):0
-  const frame=hidden&&!preview||reduced||!end||player.durationOf(beat)===0?to:
+  const frame=hidden&&!preview||reduced||!end||progress>=1||player.durationOf(beat)===0?to:
     Math.round(Math.min(from,end)+(to-Math.min(from,end))*progress)
   const visible=useMemo(()=>snapshotAt(current,frame,zh),[current,frame,zh])
   const model=editing?trial:visible
@@ -246,7 +247,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
       onStart={start} onReset={()=>predict(undefined)} onReveal={()=>{if(mark!==undefined)turn.decide([mark])}}>
       <Prediction p={study.prediction} zh={zh} guess={mark} set={predict}/>
     </TurnBar>}
-    {editable&&activeEnd>0&&<Scrub at={at} end={activeEnd} seek={seek} zh={zh}/>}
+    {editable&&activeEnd>0&&<Scrub at={at} end={activeEnd} text={clockText(resolved,at,activeEnd)} seek={seek} zh={zh}/>}
     {other&&!frozen&&<div className="dt2-chalk-toggle">
       <button type="button" aria-pressed={past} className="dt2-chalk-op" onClick={()=>{if(!editable)player.pause();showPast(true)}}>{first}</button>
       <button type="button" aria-pressed={!past} className="dt2-chalk-op" onClick={()=>showPast(false)}>{second}</button>

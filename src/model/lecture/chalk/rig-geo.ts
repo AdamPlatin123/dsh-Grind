@@ -1,3 +1,4 @@
+import { readable } from './readable.js'
 import type {Chalk,Part} from './types.js'
 
 export interface XY {x:number;y:number}
@@ -37,10 +38,10 @@ export const tol=(size:number)=>Math.max(Math.abs(size)*2e-10,Number.MIN_VALUE*1
 export const small=(v:number,size:number)=>Math.abs(v)<tol(size)?0:v
 export const text=(zh:boolean)=>(cn:string,en:string)=>zh?cn:en
 
-export function n(v:number,precision=5){
+export function n(v:number,precision?:number){
   if(!Number.isFinite(v))return '?'
   if(v===0)return '0'
-  return Number(v.toPrecision(precision)).toString().replace(/^-/, '−')
+  return (precision?Number(v.toPrecision(precision)):readable(v)).toString().replace(/^-/, '−')
 }
 export function checked(v:unknown,name:string,min=-1e9,max=1e9){
   if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||v!==0&&Math.abs(v)<1e-10)

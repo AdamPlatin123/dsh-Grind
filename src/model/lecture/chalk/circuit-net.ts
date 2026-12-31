@@ -1,5 +1,6 @@
 /** A named electrical net is independent of the layout. SI units; a → b is positive. */
 import { num } from '../../circuit/plan.js'
+import { readable } from './readable.js'
 import type { Chalk, Part } from './types.js'
 
 export type Kind = 'source' | 'current' | 'port' | 'resistor' | 'lamp' | 'wire' | 'switch'
@@ -35,12 +36,12 @@ export const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinit
 export const format=(n:number)=>num(n,6).replace('-', '−')
 
 /** Keep the SI unit in the engine; choose the prefix just for the diagram. */
-export function metric(n:number,unit:string,digits=5) {
+export function metric(n:number,unit:string,digits?:number) {
   const k=Math.abs(n)
   const exp=k===0 || k>=.1 && k<1000 ? 0 : Math.floor(Math.log10(k)/3)
   const prefix:Record<number,string>={[-5]:'f',[-4]:'p',[-3]:'n',[-2]:'μ',[-1]:'m',0:'',1:'k',2:'M',3:'G'}
   const g=prefix[exp]===undefined?0:exp
-  return num(n/10**(3*g),digits).replace('-', '−')+' '+prefix[g]+unit
+  return (digits?num(n/10**(3*g),digits):String(readable(n/10**(3*g)))).replace('-', '−')+' '+prefix[g]+unit
 }
 export const unitOf=(k:Kind)=>k==='resistor'||k==='lamp'?'Ω':k==='current'?'A':k==='capacitor'?'F':'V'
 export function nominal(p:Edge,zh:boolean) {
@@ -133,7 +134,7 @@ export function net(scene:Chalk):Net {
   if(asks.length>1)throw Error('每次只选 1 个待求量 / use find on a single component')
   const target=asks[0]??port??cap??amp??diode??edges.find(p=>['voltmeter','ammeter'].includes(p.kind))??source??edges[0]!
   const quantity=target.find??(target===port?'resistance':target===cap||target===amp||target.kind==='voltmeter'?'voltage':'current')
-  if(scene.at!==undefined&&(!Number.isInteger(scene.at)||scene.at<0||scene.at>(cap?100:0)))
+  if(scene.at!==undefined&&(scene.at<0||scene.at>(cap?100:0)))
     throw Error('仅 RC 支持 0–100 的时间位置 / only RC uses at=0…100')
   return {nodes,edges,ground,amp,cap,diode,port,target,quantity}
 }

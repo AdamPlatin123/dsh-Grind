@@ -2,11 +2,12 @@
  * frame, resolved against the drawing *after* the edits in that same step. */
 import { frameOf } from '../../model/lecture/chalk/graph-run.js'
 import { traversalFrame } from '../../model/lecture/seen.js'
+import { frameAt } from '../../model/lecture/chalk/moment.js'
 import { inspect,revise } from '../../model/lecture/chalk/state.js'
 import type { Element } from '../../model/lecture/elements.js'
 import type { Chalk,Revise } from '../../model/lecture/chalk/types.js'
 
-type Cue = { name:string; board:string; type:'chalk'|'revise' }
+type Cue = { name:string; board:string; type:'chalk'|'revise'; value?:number|undefined }
 export type Cues = Map<number,Cue>
 const row=(x:unknown):x is Record<string,unknown>=>typeof x==='object'&&!!x&&!Array.isArray(x)
 
@@ -15,12 +16,11 @@ export function takeCues(input:unknown,cues:Cues):unknown {
   const steps=input.steps.map((step,i)=>{
     if(!row(step)||!row(step.do))return step
     const a=step.do
-    if((a.type!=='revise'&&a.type!=='chalk')||typeof a.at!=='string'||a.at.length>32)return step
+    if((a.type!=='revise'&&a.type!=='chalk')||(typeof a.at!=='string'&&typeof a.at!=='number')||String(a.at).length>32)return step
     const board=a.type==='chalk'?a.id:a.target
     if(typeof board!=='string')return step
-    const name=a.at.trim().toLowerCase()
-    if(/^\d+$/.test(name))return {...step,do:{...a,at:Number(name)}}
-    cues.set(i,{name,board,type:a.type})
+    const name=String(a.at).trim().toLowerCase(),count=/^(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?|秒)?$/.exec(name)
+    cues.set(i,{name,board,type:a.type,value:count?Number(count[1]):undefined})
     // 0 is only a probe for validation. bindCue is mandatory before use.
     return {...step,do:{...a,at:0}}
   })
@@ -34,7 +34,8 @@ function ordinal(name:string,say:string) {
   if(n>0)return n
 }
 
-function position({name}:Cue,say:string,drawing:Chalk,last:number) {
+function position({name,value}:Cue,say:string,drawing:Chalk,last:number) {
+  if(value!==undefined)return frameAt(drawing,value,last)
   if(name==='start')return 0
   if(name==='end'&&last>0)return last
   if(drawing.domain!=='graph')return

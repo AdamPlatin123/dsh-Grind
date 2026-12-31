@@ -6,6 +6,7 @@ import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expression.js'
 import type { ChalkViewProps, Part } from '../../../model/lecture/chalk/types.js'
 import { acc, Arrow, blue, Board, clamp, color, green, grid, Handle, hot, ink, InkLine, MathInk, mix, muted, NumberInput, paper, pointName, round, sliderStep, span, sub, Tags, toScreen } from './math-grid.js'
+import { bookish } from '../../../model/lecture/chalk/readable.js'
 import { dimensions } from './math-dimensions.js'
 import type { Grid, Tag } from './math-grid.js'
 
@@ -36,8 +37,8 @@ function angle(A:XY,B:XY,C:XY,c:string){
     stroke={c} fill={mix(c,18)} strokeWidth={1.6}/>
 }
 const stroke=(a:XY,b:XY,c:string,dashed=false,thin=false)=><path d={path([a,b])} stroke={c} fill="none" strokeWidth={thin?1.35:2.15} strokeDasharray={dashed?'5 4':undefined}/>
-const pointKind=(o:Item)=>['point','peak','mid','foot','meet','center','orbit'].includes(o.part.kind)
-const vectorKind=(o:Item)=>o.part.kind==='vector'||o.part.kind==='combine'&&o.part.op!=='dot'
+export const pointKind=(o:Item)=>['point','peak','mid','foot','meet','center','orbit'].includes(o.part.kind)
+export const vectorKind=(o:Item)=>o.part.kind==='vector'||o.part.kind==='combine'&&o.part.op!=='dot'
 const free=(p:Part)=>p.kind==='point'||p.kind==='vector'&&p.to===undefined
 const matrixBody=(p:Part)=>'\\begin{pmatrix}'+texNum(Number(p.a))+'&'+texNum(Number(p.b))+'\\\\'+texNum(Number(p.c))+'&'+texNum(Number(p.d))+'\\end{pmatrix}'
 function mapRow(a:number,b:number){
@@ -49,7 +50,7 @@ function mapRule(p:Part){
 }
 const asVector=([x,y]:XY)=>'\\binom{'+texNum(x)+'}{'+texNum(y)+'}'
 const middle=(A:XY,B:XY):XY=>times(plus(A,B),.5)
-function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][],measured:boolean){
+export function shape(o:Item,g:Grid,c:string,image:boolean,shift:boolean,tags:Tag[],items:Item[],strokes:[XY,XY][],measured:boolean){
   const line=(a:XY,b:XY,paint:string,dashed=false,thin=false)=>{
     strokes.push([a,b])
     return stroke(a,b,paint,dashed,thin)
@@ -139,7 +140,7 @@ export function Geometry({state,peer,p,w}:{state:MathState;peer?:MathState|undef
     const source=matrix?.images?.includes(id)??false
     const c=source?sub:kind==='vector'?color(vectors.indexOf(o)):free(o.part)?blue:kind==='polygon'||kind==='circle'||kind==='line'?blue:
       kind==='segment'?ink:kind==='matrix'||kind==='combine'?green:kind==='peak'?blue:hot
-    const raw=String(o.part.label??id),name=pointKind(o)||vectorKind(o)?pointName(raw):raw
+    const raw=String(o.part.label??(bookish(id)?id:'')),name=pointKind(o)||vectorKind(o)?pointName(raw):raw
     const active=!muted(p,id)
     const fill=shape(o,g,c,source||!!matrix&&kind==='polygon',!!editable,tags,items,strokes,!!measure)
     const dim=measure?.labels.get(id)

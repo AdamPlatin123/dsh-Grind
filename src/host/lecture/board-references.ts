@@ -50,11 +50,12 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
     }
     const cue=cues.get(index)
     if(cue&&(a.type==='chalk'||a.type==='revise')){
-      const at=bindCue(a,known,cue,step.say)
+      // 图本身还画不出来时先按写的数放着，让后面的检查去说哪里不对
+      const at=bindCue(a,known,cue,step.say)??(cue.value===undefined?undefined:Math.round(cue.value))
       if(at!==undefined){
         a={...a,at}
         missing.delete(index)
-        details.push('Step '+(index+1)+': '+cue.name+' is frame '+at+'.')
+        if(cue.value===undefined)details.push('Step '+(index+1)+': '+cue.name+' is frame '+at+'.')
       }
     }
     if(a.type==='cross'&&!a.snippet)known.delete(a.target)

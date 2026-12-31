@@ -1,5 +1,7 @@
 /** Declarative construction and replay. A patch either produces a complete new drawing or has no effect. */
+import { readable } from './readable.js'
 import { fieldPattern,idPattern } from './names.js'
+import { timed } from './moment.js'
 import { engineOf } from './registry.js'
 import type { Change, Chalk, Field, Knob, Part, Reading, Revise, Study } from './types.js'
 
@@ -70,7 +72,7 @@ export function inspect(scene:Chalk,zh=true):Snapshot {
         return bad(zh?'要跟踪的参数还没接到图里的对象。':'Bind the tracked parameter to a part.')
     }
     const last=study.end??0
-    if(!Number.isInteger(last)||last<0||last>10000||scene.at!==undefined&&(!Number.isInteger(scene.at)||scene.at<0||scene.at>last))
+    if(!Number.isInteger(last)||last<0||last>10000||scene.at!==undefined&&(!timed(scene)&&!Number.isInteger(scene.at)||scene.at<0||scene.at>last))
       return bad('Choose a step between 0 and '+last+' for this drawing')
     if(scene.guess&&(!study.prediction||!goodAnswer(study.prediction)))
       return bad('This drawing has no unambiguous prediction here. Choose a quantity that can be computed, or leave out guess.')
@@ -175,7 +177,7 @@ export function judgeChalk(scene:Chalk,guess:readonly number[],zh:boolean):{text
   const p=predictionOf(scene,zh)
   const given=guess[0]
   if(!p||given===undefined||!Number.isFinite(given))return {close:false,text:''}
-  const fmt=(v:number)=>p.choices?.[v]??[String(Number(v.toPrecision(6))),p.unit].filter(Boolean).join(' ')
+  const fmt=(v:number)=>p.choices?.[v]??[String(readable(v)),p.unit].filter(Boolean).join(' ')
   const right=fmt(p.value), mine=fmt(given)
   const close=p.choices?given===p.value:mine===right||Math.abs(given-p.value)<=Math.abs(p.value)*1e-8
   const question=/[?？]$/.test(p.label)

@@ -5,10 +5,13 @@ import type { Curve, Operation } from '../../../model/lecture/chalk/math-curves.
 import { numberStr as n, texNum } from '../../../model/lecture/chalk/math-expression.js'
 import type { MathState } from '../../../model/lecture/chalk/math-state.js'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
+import { bookish } from '../../../model/lecture/chalk/readable.js'
 import { acc, blue, Board, clamp, color, dash, green, grid, Handle, hot, ink, InkLine, MathInk, mix, NumberInput, paper, Place, round, sliderStep, span, sub, Tags } from './math-grid.js'
 import { insertSamples, regionPaint, RegionReadout } from './math-regions.js'
 import { BandPatterns, bandInk, compareKeys, pointName, PointList } from './math-region-key.js'
-import { plotPoints, usePlotMarks } from './math-plot-mark.js'
+import { corners, type XY } from '../../../model/lecture/chalk/math-geometry.js'
+import { shape, vectorKind } from './math-geometry.js'
+import { plotPoints, plotShapes, squareUp, usePlotMarks } from './math-plot-mark.js'
 import { RegionEditor } from './math-region-editor.js'
 import type { Grid, Tag } from './math-grid.js'
 
@@ -48,13 +51,16 @@ function frame(state:MathState,w:number,hidden:boolean,peer?:MathState){
     const [x,y]=point.ps[0]!
     left=Math.min(left,x);right=Math.max(right,x);ys.push(y)
   }
+  for(const o of [...plotShapes(state),...plotShapes(peer)])for(const [x,y] of o.part.kind==='line'?[]:corners(o)){
+    left=Math.min(left,x);right=Math.max(right,x);ys.push(y)
+  }
   const hasArea=marks.some(m=>m.part.kind==='integral'&&!m.g)
   let bottom=Math.min(...ys),top=Math.max(...ys)
   if(hasArea||Math.abs(bottom)<3*(top-bottom))bottom=Math.min(0,bottom)
   if(hasArea||Math.abs(top)<3*(top-bottom))top=Math.max(0,top)
   ;[bottom,top]=span(bottom,top,.1)
   ;[left,right]=span(left,right,.04)
-  return grid(w,w<385?258:Math.min(335,w*.61+36),{left,right,bottom,top})
+  return grid(w,w<385?258:Math.min(335,w*.61+36),{left,right,bottom,top},squareUp(state))
 }
 function band(m:Operation,g:Grid,polarity:number){
   const {part:p,f,g:other}=m,lo=Number(p.from),hi=Number(p.to)
@@ -94,7 +100,7 @@ function label(m:Operation,zh:boolean){
     return <MathInk body={'\\int_{'+texNum(Number(m.part.from))+'}^{'+texNum(Number(m.part.to))+'}'+fn+'\\,\\mathrm{d}x\\approx '+texNum(m.value!)}/>
   }
   if(m.part.kind==='vertex')return m.note
-  if(m.roots?.length&&m.roots.length<5)return m.roots.map((x,i)=><span key={i} style={{display:'inline-block',marginRight:12}}>{m.roots!.length===1?'':'P'+(i+1)+' '}({n(x,5)}, {n(m.g?m.f.fn(x):0,5)})</span>)
+  if(m.roots?.length&&m.roots.length<5)return m.roots.map((x,i)=><span key={i} style={{display:'inline-block',marginRight:12}}>{m.roots!.length===1?'':'P'+(i+1)+' '}({n(x)}, {n(m.g?m.f.fn(x):0)})</span>)
   if(m.roots)return m.note
   if(m.slope!==undefined&&m.x!==undefined){
     const at=texNum(m.x)
@@ -171,7 +177,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     }
     if(m.roots){
       for(const [i,x] of m.roots.entries()){
-        const y=m.g?m.f.fn(x):0,where='('+n(x,4)+', '+n(y,4)+')'
+        const y=m.g?m.f.fn(x):0,where='('+n(x)+', '+n(y)+')'
         const pin=key?pointName(key,i):'P'+(i+1)
         if(key||m.roots.length>1&&m.roots.length<5){
           // The tag starts just to the right of the crossing. Put it on the
@@ -191,7 +197,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     }
     if(m.x===undefined||m.y===undefined)continue
     const x=m.x,y=m.y,slope=m.slope
-    const at='('+n(x,4)+', '+n(y,4)+')'
+    const at='('+n(x)+', '+n(y)+')'
     if(m.part.kind==='vertex')body.push(<path key={id+'symmetry'} d={`M${X(x)} ${g.b}V${g.t}`} stroke={c} strokeWidth={1.3} strokeDasharray="4 4"/>)
     if(slope!==undefined){
       const line=(u:number)=>Y(y+slope*(u-x))
@@ -206,7 +212,7 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     }
     if(!strip||!probes.includes(m))body.push(<path key={id+'axis'} d={`M${X(x)} ${clamp(Y(0),g.t,g.b)}V${Y(y)}H${clamp(X(0),g.l,g.r)}`} stroke={sub} strokeWidth={1.2} strokeDasharray="4 4" fill="none"/>)
     if(strip&&probes.includes(m)){
-      if(m===a)tags.push({x:X(x),y:Y(Math.max(a.y!,b.y!)),text:'x = '+n(x,5),c:green,id,up:true})
+      if(m===a)tags.push({x:X(x),y:Y(Math.max(a.y!,b.y!)),text:'x = '+n(x),c:green,id,up:true})
     }else if(m.part.kind!=='vertex')tags.push({x:X(x),y:Y(y),text:at,c:ink,id})
     points.push(<Handle id={id} key={id} x={X(x)} y={Y(y)} name={id+' '+at} value={x} c={c} pick={p.pick}
       move={edit&&m.part.kind!=='vertex'?(u,v,k)=>{
@@ -219,17 +225,25 @@ export function Curves({state,peer,p,w}:{state:MathState;peer?:MathState|undefin
     {labelTex(f.part.id)?null:f.part.id+' · '}<MathInk body={(labelTex(f.part.id)?labelTex(f.part.id)+'(x)':'y')+'='+f.tex}/>
   </InkLine>)
   const axis=plots[0]!
+  const strokes:[XY,XY][]=[],drawn=plotShapes(state).filter(o=>!hidden||['polygon','segment'].includes(o.part.kind))
+  for(const [i,o] of drawn.entries()){
+    const {id,kind}=o.part,c=vectorKind(o)?color(i+plots.length):kind==='segment'?ink:kind==='polygon'?green:color(i+plots.length)
+    body.push(<g key={'shape:'+id} {...acc(id,o.note,p)}>{shape(o,g,c,false,false,tags,drawn,strokes,false)}</g>)
+    if(vectorKind(o))tags.push({x:X(o.ps[1]![0]),y:Y(o.ps[1]![1]),text:String(o.part.label??(bookish(id)?id:'')),c,id})
+  }
+  const told=hidden?undefined:drawn.find(o=>state.scene.focus?.includes(o.part.id))??drawn.findLast(o=>o.value!==undefined)
   const overlay=usePlotMarks(state,p,g,tags,keys)
   return <div>
     <div style={{display:'flex',gap:'2px 20px',flexWrap:'wrap',alignItems:'center'}}>{legend}</div>
     <Board g={g} name={zh?'函数曲线与坐标':'Functions and coordinates'} xLabel={axisName(axis,'x')} yLabel={axisName(axis,'y')}
-      over={<>{points}{overlay.marks}<Tags tags={tags} w={g.w} h={g.h}/></>}>
+      over={<>{points}{overlay.marks}<Tags tags={tags} w={g.w} h={g.h} strokes={strokes}/></>}>
       <defs>{[blue,hot,green].map((c,i)=><pattern key={c} id={prefix+'abc'[i]} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={i===1?'rotate(-30)':'rotate(30)'}>
         <rect width="6" height="6" fill={mix(c,12)}/><path d="M1 0V6" stroke={mix(c,40)} strokeWidth={1.3}/>
       </pattern>)}<BandPatterns keys={keys} prefix={prefix}/></defs>
       {layers.sort((a,b)=>b.area-a.area).map(v=>v.nodes)}{body}
     </Board>
     {overlay.extra}
+    {told&&<InkLine id={told.part.id} p={p}>{told.note}</InkLine>}
     {strip&&<div style={{display:'flex',flexWrap:'wrap',gap:'2px 20px'}}>
       {probes.map(m=><InkLine key={m.part.id} id={m.part.id} p={p}>{label(m,zh)}</InkLine>)}
     </div>}

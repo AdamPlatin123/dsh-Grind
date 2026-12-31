@@ -5,6 +5,9 @@ import { boardHint, LIVE_BOARD, liveFacts } from '../../src/host/lecture/live-bo
 import { engines } from '../../src/model/lecture/chalk/registry.js'
 import { inspect } from '../../src/model/lecture/chalk/state.js'
 import { wrongIn } from '../../src/model/sums/check.js'
+import { bindCue, takeCues, type Cues } from '../../src/host/lecture/semantic-position.js'
+import { readable, symbol } from '../../src/model/lecture/chalk/readable.js'
+import { clockText } from '../../src/model/lecture/chalk/moment.js'
 import type { LectureView, Segment, Step } from '../../src/model/lecture/types.js'
 
 const graph: Step = { say: '举个例子，四个站。', do: { type: 'chalk', id: 'g', domain: 'graph', example: true, at: 0, parts: [
@@ -51,5 +54,34 @@ describe('谁看了都会这么补的，不退回', () => {
     expect(wrongIn('电流是 $1 \\div 2000 = 0.5$ 毫安。')).toEqual([])
     expect(wrongIn('电流是 $1 \\div 2000 = 0.6$ 毫安。')).toHaveLength(1)
     expect(wrongIn('电流是 $1 \\div 2000 = 0.5$ 安。')).toHaveLength(1)
+  })
+})
+
+describe('说到第几秒，图就停在第几秒', () => {
+  const cart = { type: 'chalk' as const, id: 'c', domain: 'motion' as const, track: true, at: 0, parts: [
+    { id: 'cart', kind: 'body', shape: 'block', m: 2.4, speed: 0 }, { id: 'pull', kind: 'force', on: 'cart', fx: 6, fy: 0, start: 0, end: 4 },
+    { id: 'clk', kind: 'clock', duration: 7, read: 'vx' }] }
+  const bind = (at: number | string) => {
+    const cues: Cues = new Map(), action = { type: 'revise' as const, target: 'c', at }
+    takeCues({ steps: [{ say: '', do: action }] }, cues)
+    return bindCue({ ...action, at: 0 }, new Map([['c', cart]]), cues.get(0)!, '')
+  }
+  it.each([[4, 4 / 7 * 120], ['4 s', 4 / 7 * 120], [7, 120], [60, 120], [0, 0]])('at: %s', (at, frame) => {
+    expect(bind(at)).toBeCloseTo(frame as number)
+  })
+  it('停在两帧中间也算得出来，进度条写秒', () => {
+    const now = inspect({ ...cart, at: 4 / 7 * 120 })
+    expect(now.ok && now.study.prediction?.value).toBeCloseTo(10)
+    expect(clockText(inspectScene(cart), 4 / 7 * 120, 120)).toBe('4 / 7 s')
+  })
+  const inspectScene = (scene: typeof cart) => { const r = inspect(scene); if (!r.ok) throw new Error(r.issues.join()); return r.resolved }
+})
+
+describe('图上写给人看的字', () => {
+  it.each([[0.5833333, 0.583], [16.421052, 16.4], [2.2360679, 2.24], [8.9996, 8.9996], [12.25, 12.25], [1234.5678, 1234.6], [4, 4], [-1 / 12, -0.0833]])('%s 写成 %s', (from, to) => {
+    expect(readable(from)).toBe(to)
+  })
+  it.each([['R1', 'R', '1'], ['r1', 'R', '1'], ['Vm', 'V', 'm'], ['VCC', 'V', 'CC'], ['OUT', 'OUT', ''], ['IN', 'IN', '']])('%s', (id, head, sub) => {
+    expect(symbol(id)).toEqual([head, sub])
   })
 })

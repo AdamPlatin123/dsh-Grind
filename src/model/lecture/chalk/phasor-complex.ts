@@ -1,4 +1,5 @@
 /** Complex RMS amplitudes referred to cos(ωt). Values are in SI throughout. */
+import { readable } from './readable.js'
 export type C=readonly [real:number,imag:number]
 export const zero:C=[0,0]
 export const one:C=[1,0]
@@ -11,7 +12,7 @@ export const scaled=(v:C,k:number):C=>[v[0]*k,v[1]*k]
 export const neg=(v:C):C=>[-v[0],-v[1]]
 export const conjugate=(v:C):C=>[v[0],-v[1]]
 export const mag=(v:C)=>Math.hypot(v[0],v[1])
-export const round=(v:number,digits=5)=>String(+v.toPrecision(digits)).replace('-','−')
+export const round=(v:number,digits?:number)=>String(digits?+v.toPrecision(digits):readable(v)).replace('-','−')
 export const pair=(zh:boolean)=>(a:string,b:string)=>zh?a:b
 export function invalid(s:string):never{throw Error(s)}
 export const finite=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)
@@ -45,15 +46,15 @@ export function arg(v:C):number|undefined{
 export function instantaneous(v:C,degrees:number){
   return tidy(times(v,polar(root2,degrees)))[0]
 }
-export function metric(n:number,unit:string,digits=5){
+export function metric(n:number,unit:string,digits?:number){
   const x=Math.abs(n)
   const e=x===0||x>=.1&&x<1000?0:Math.floor(Math.log10(x)/3)
   const names:Record<number,string>={[-5]:'f',[-4]:'p',[-3]:'n',[-2]:'μ',[-1]:'m',0:'',1:'k',2:'M',3:'G',4:'T'}
   const prefix=names[e]
   return round(n/(prefix===undefined?1:10**(3*e)),digits)+' '+(prefix??'')+unit
 }
-export const phaseName=(angle:number)=>round(angle,5)+'°'
-export function phasor(v:C,unit:string,digits=5){
+export const phaseName=(angle:number)=>round(angle)+'°'
+export function phasor(v:C,unit:string,digits?:number){
   const a=arg(v)
   return metric(mag(v),unit,digits)+(a===undefined?'':' ∠ '+phaseName(a))
 }

@@ -1,7 +1,8 @@
+import { readable } from './readable.js'
 import type { Chalk, Part } from './types.js'
 
 export const pair=(zh:boolean)=>(a:string,b:string)=>zh?a:b
-export const fmt=(x:number,sig=5)=>String(+x.toPrecision(sig))
+export const fmt=(x:number,sig?:number)=>String(sig?+x.toPrecision(sig):readable(x))
 export function percent(p:number,decimals=2,strict=false){
   const step=10**-decimals
   const x=+(100*p).toFixed(decimals)
