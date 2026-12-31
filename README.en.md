@@ -174,19 +174,11 @@ Yes, a model reads the characters from the image. If the one you normally use ca
 
 **Does it get things wrong?**
 
-Yes. Check anything important against your textbook.
+Yes. That comes down to what AI models can do: a model does the teaching, and even the best ones get things wrong sometimes. A stronger model helps. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
 People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.4.2. Linux should work, but I haven't heard from anyone who has tried.
-
-## Known issues
-
-- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
-- Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
-- A whole course from start to finish has only been taken on a Mac.
-- When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
-- Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.
 
 ## Feedback
 
