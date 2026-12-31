@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 
 import { skipped, unasked } from '../../model/course/level.js'
 import { isAgain, localDay, midQuiz } from '../../model/course/types.js'
+import type { Picked } from '../../model/course/picks.js'
 import type { CourseView, LessonView, QuizItem, QuizView, Told } from '../../model/course/types.js'
 import type { SharedCourse } from '../../model/course/shared.js'
 import type { LessonEdit } from '../../model/course/schema.js'
@@ -332,7 +333,7 @@ export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', 
 /** 只考停下来的那几处。上次没答完的就接着答。 */
 export async function startCheck(lessonId: string): Promise<void> { if (await act('/check', { lessonId })) patch({ tab: 'check' }) }
 export const declineCheck = (lessonId: string): void => patch({ declined: [...state.declined, lessonId] })
-export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })
+export const answerQuiz = (lessonId: string, no: number, index: number, choice: Picked | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })
 /** 先跳过这一题，它排到最后。 */
 export const skipQuiz = (lessonId: string, no: number, index: number): Promise<boolean> => act('/quiz/skip', { lessonId, no, index })
 

@@ -7,15 +7,15 @@ import { isWalk } from '../../model/course/gauge.js'
 import type { QuizArgs } from '../../model/course/schema.js'
 import type { CourseView, LessonView, Quiz } from '../../model/course/types.js'
 import { wrongQuiz } from '../../model/lecture/worked.js'
-import { keepsOrder, MISSES, missesQuestion, tidied } from '../../model/options.js'
+import { keepsOrder, keyed, MISSES, missesQuestion } from '../../model/options.js'
 import { namedOnce } from '../../model/course/once.js'
 
 type Sent = QuizArgs['questions']
 /** 选项自己带着的 A、B、C 先去掉；答案和选项差个句号、写成「B」的，认得出就不退回。同一个词的英文名，一道题里只留头一回。 */
-export const readable = (sent: Sent): Sent => sent.map((one) => namedOnce({ ...one, ...tidied(one) }))
+export const readable = (sent: Sent): Sent => sent.map((one) => namedOnce({ ...one, ...keyed(one) }))
 
 export function quizProblems({ course }: CourseView, lesson: LessonView, questions: Sent): string[] {
-  const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : options.includes(answer) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options`]))
+  const problems = questions.flatMap(({ options, answer }, i) => (new Set(options).size !== options.length ? [`question ${i + 1}: each option must be distinct`] : [answer].flat().every((one) => options.includes(one)) ? [] : [`question ${i + 1}: "answer" must be copied exactly from one of its options${typeof answer === 'string' ? '' : ', every one of them'}`]))
   questions.forEach(({ point, of = lesson.id }, i) => { if (point !== undefined && of === lesson.id && lesson.points.length > 0 && point > lesson.points.length) problems.push(`question ${i + 1}: this lesson has points 1 to ${lesson.points.length}`) })
   questions.forEach(({ question, options }, i) => { if (missesQuestion(question, options)) problems.push(`question ${i + 1}: ${MISSES}`) })
   questions.forEach(({ like }, i) => { if (like !== undefined && !(course.exam && questionOf(course.exam, like))) problems.push(`question ${i + 1}: no question "${like}" in the past papers`) })
@@ -39,7 +39,7 @@ export function asked({ course }: CourseView, lesson: LessonView, questions: Sen
     // 解析里说着「选 B」「第二项」的，一打乱就指错了，照导师给的顺序放
     const kept = keepsOrder({ question, options: given, why })
     const options = kept ? [...given] : shuffled(given)
-    return { question, ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:copyCircuit(circuit)}), options, right: options.indexOf(answer), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
+    return { question, ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:copyCircuit(circuit)}), options, right: typeof answer === 'string' ? options.indexOf(answer) : answer.map((one) => options.indexOf(one)).sort((a, b) => a - b), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
   })
 }
 

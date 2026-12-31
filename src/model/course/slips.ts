@@ -8,6 +8,7 @@ import { netlist, labLine } from '../circuit/plan.js'
 import type { Circuit, LabFigure } from '../circuit/plan.js'
 import { explicitVerdict, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
 import type { AskAction, LectureView, Segment } from '../lecture/types.js'
+import { isRight, textOf } from './picks.js'
 import type { PlanLesson, Quiz } from './types.js'
 
 export interface Slip {
@@ -64,8 +65,8 @@ function triesOf(quizzes: readonly Quiz[], boards: Boards): Try[] {
     const { question, circuit, lab, options, right, point, older } = questions[index]!
     const [of, at] = older ? [older.lesson, older.point] : [lessonId, point]
     if (at === undefined) return []
-    const chose = choice === null ? null : options[choice] ?? null
-    return [{ of, point: at, ok: chose === null ? undefined : choice === right, at: times[index] ?? answeredAt ?? createdAt, in: lessonId, on: 'quiz', question, ...(lab && {lab}), ...(circuit&&{circuit}), chose, right: options[right], quiz: { no, index } }]
+    const chose = choice === null ? null : textOf(options, choice) || null
+    return [{ of, point: at, ok: chose === null ? undefined : isRight(choice, right), at: times[index] ?? answeredAt ?? createdAt, in: lessonId, on: 'quiz', question, ...(lab && {lab}), ...(circuit&&{circuit}), chose, right: textOf(options, right), quiz: { no, index } }]
   }))
   const onBoard = [...boards].flatMap(([lesson, tellings]) => tellings.flatMap(({ segments }) => {
     const approved = affirmations(segments)

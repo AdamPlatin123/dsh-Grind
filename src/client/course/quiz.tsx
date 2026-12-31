@@ -3,6 +3,7 @@ import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { isRight, textOf } from '../../model/course/picks.js'
 import { pointParts } from '../../model/course/types.js'
 import type { CourseView, LessonView, QuizItem, QuizView } from '../../model/course/types.js'
 import { Hero } from '../ui/hero.js'
@@ -22,14 +23,14 @@ function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: Cou
   const copy = useCourseText()
   const { busy } = useCourse()
   const [sent, setSent] = useState(false)
-  const item = quiz.items.find(entry => typeof entry.chosen === 'number') ?? quiz.items[0]
+  const item = quiz.items.find(entry => entry.chosen != null) ?? quiz.items[0]
   if (!item) return null
   const home = view.lessons.find(entry => entry.id === item.older?.lesson) ?? lesson
   const number = item.older?.point ?? item.point
   const target = number && home.points[number - 1]
   const { term, text } = pointParts(target || item.question)
   const tryOne = async (): Promise<void> => {
-    const picked = typeof item.chosen === 'number' ? item.options[item.chosen] : undefined
+    const picked = item.chosen == null ? undefined : textOf(item.options, item.chosen)
     if (!await askInChat(home, copy.oneStepAsk(item.question, picked), number ?? null, quizSource(lesson, quiz, item))) return
     setSent(true)
     onChat?.()
@@ -45,10 +46,10 @@ function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: Cou
 function Hear({ lesson, quiz, item, onChat }: { readonly lesson: LessonView; readonly quiz: QuizView; readonly item: QuizItem; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
   const { busy } = useCourse()
-  const right = item.options[item.right ?? 0] ?? ''
+  const right = textOf(item.options, item.right)
   const explain = async (): Promise<void> => {
-    const chose = typeof item.chosen === 'number' ? item.options[item.chosen] ?? '' : copy.unsure
-    const text = item.chosen === item.right ? copy.hearAsk(item.question, right) : copy.explainAsk(item.question, chose, right)
+    const chose = textOf(item.options, item.chosen) || copy.unsure
+    const text = isRight(item.chosen, item.right) ? copy.hearAsk(item.question, right) : copy.explainAsk(item.question, chose, right)
     if (await askAbout(lesson, text, quizSource(lesson, quiz, item)) === 'chat') onChat?.()
   }
   return <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain() }}><Icon name="hand" size={16} />{copy.explain}</button>
@@ -59,13 +60,13 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
   const copy = useCourseText()
   const { busy, error } = useCourse()
   const next = view.lessons.find(({ id }) => id === view.next)
-  const items = [...quiz.items].sort((a, b) => Number(a.chosen === a.right) - Number(b.chosen === b.right))
+  const items = [...quiz.items].sort((a, b) => Number(isRight(a.chosen, a.right)) - Number(isRight(b.chosen, b.right)))
   return (
     <div className="dt2-cq-result" data-dt2-quiz-result={`${quiz.correct}/${quiz.items.length}`}>
       <header>
         <TutorFace size={56} mood="talk" />
         <h2>{copy.resultTitle(quiz.correct, quiz.items.length)}</h2>
-        <span className="dt2-cq-row" aria-hidden="true">{quiz.items.map((item, i) => <i key={i} data-right={item.chosen === item.right} />)}</span>
+        <span className="dt2-cq-row" aria-hidden="true">{quiz.items.map((item, i) => <i key={i} data-right={isRight(item.chosen, item.right)} />)}</span>
         {quiz.correct === 0 ? <OneStep key={quiz.no} view={view} lesson={lesson} quiz={quiz} onChat={onChat} /> :
           <p className="dt2-muted">{quiz.correct === quiz.items.length ? copy.resultAll : items.some(item => item.chosen === null) ? copy.resultUnsure : copy.resultMore}</p>}
         <div className="dt2-row">
@@ -81,7 +82,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
       </header>
       <ul>
         {items.map((item, index) => {
-          const right = item.chosen === item.right
+          const right = isRight(item.chosen, item.right)
           return (
             <li key={index} data-right={right}>
               <Icon name={right ? 'check' : item.chosen === null ? 'quiz' : 'close'} size={18} />
@@ -93,7 +94,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
                 <Astray of={item} />
                 <LikeThis like={item.like} exam={view.course.exam} />
                 <Hear lesson={lesson} quiz={quiz} item={item} onChat={onChat} />
-                {!right && typeof item.chosen === 'number' && <Often view={view} lesson={lesson} item={item} onChat={onChat} />}
+                {!right && item.chosen != null && <Often view={view} lesson={lesson} item={item} onChat={onChat} />}
               </div>
             </li>
           )

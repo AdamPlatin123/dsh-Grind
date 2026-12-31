@@ -38,7 +38,7 @@ const BIG = (): PlanLesson[] => {
   let no = 0
   return units.flatMap(([unit, titles]) => [...titles, `${unit.split('（')[0]!}检测`].map((title, i, all) => { no += 1; const test = i === all.length - 1; return lesson(`l${no}`, title, `能自己算对一道「${title}」的小题`, test ? ['这个单元'] : ['一个新名字', '怎么算', '哪里容易错'], no, test ? 12 : 10, test ? 'test' : 'lesson', unit) }))
 }
-const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz => ({
+const quiz = (lessonId: string, no: number, answers: Quiz['answers']): Quiz => ({
   v: 1, sessionId: 's-now', lessonId, no, createdAt: now, answers,
   questions: [
     { question: '一辆车 2 小时走了 100 公里，中间堵了半小时。它的平均速度是多少？', options: ['50 公里/小时', '40 公里/小时', '说不出来，因为中间停过', '66 公里/小时'], right: 0, point: 1, why: '平均速度只看总路程和总时间，中间停没停都算在里面。常见的错是把堵车的半小时扣掉。' },
@@ -48,9 +48,12 @@ const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz =>
   ],
 })
 
+/** 多选题：对的有三项。 */
+const SEVERAL: Quiz['questions'][number] = { question: '罗尔定理要用到下面哪几个条件？', options: ['$f(x)$ 在闭区间 $[a, b]$ 上连续', '$f(x)$ 在开区间 $(a, b)$ 内可导', '$f\'(x)$ 处处为正', '两端函数值相等：$f(a) = f(b)$'], right: [0, 1, 3], point: 2, why: '导数处处为正时函数一直往上走，两端函数值不可能相等。常漏掉的是「在开区间内可导」，少了它，尖角的地方就没有切线。' }
+
 /** `half` 和 `lesson` 一样是上到一半，只是这一节照以前的讲法写的。 */
 export function fakeCourse(state: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; busy: () => boolean; call: (path: string, body: Record<string, unknown>) => void } {
-  const kind = state === 'half' ? 'lesson' : state
+  const kind = state === 'half' ? 'lesson' : state === 'several' ? 'quiz' : state
   let marks: { rules?: number; kept?: number } = state === 'half' ? {} : { rules: LESSON_RULES }
   const long = kind === 'long' || kind === 'old' || kind === 'big'
   const lessons = kind === 'big' ? BIG() : long ? LONG(kind === 'long') : LESSONS
@@ -68,7 +71,7 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
   let quizzes: Quiz[] = from >= 4 ? [quiz('l1', 1, [0, 2, 2, null]), quiz('l2', 1, [0, 1, 2, 1])] : []
   const taught = new Set(from === 9 ? ['l2', 'l3', 'l4', 'l5'] : from >= 6 ? ['l2', 'l3'] : from >= 4 ? ['l2'] : [])
   const started = new Set([...taught, ...(from >= 5 ? ['l3'] : [])])
-  if (kind === 'quiz') quizzes.push(quiz('l3', 1, []))
+  if (kind === 'quiz') { const plain = quiz('l3', 1, []); quizzes.push(state === 'several' ? { ...plain, questions: [SEVERAL, ...plain.questions.slice(0, 2)] } : plain) }
   if (kind === 'marked') quizzes.push(quiz('l3', 1, [0]))
   if (kind === 'result') quizzes.push(quiz('l3', 1, [0, 2, 2, null]))
   if (from === 9) quizzes = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((id) => quiz(id, 1, [0, 1, 2, id === 'l1' ? null : 1]))
@@ -108,7 +111,7 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
       }
       if (path === '/lesson/rest') marks = { rules: LESSON_RULES }
       if (path === '/lesson/keep') marks = { kept: LESSON_RULES }
-      if (path === '/quiz/answer') quizzes = quizzes.map((one) => (one.lessonId === body.lessonId && one.no === body.no ? { ...one, answers: [...one.answers, body.choice as number | null] } : one))
+      if (path === '/quiz/answer') quizzes = quizzes.map((one) => (one.lessonId === body.lessonId && one.no === body.no ? { ...one, answers: [...one.answers, body.choice as Quiz['answers'][number]] } : one))
     },
   }
 }

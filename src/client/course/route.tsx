@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { isWalk, placed } from '../../model/course/gauge.js'
 import { isSprint } from '../../model/course/sprint.js'
+import { isRight } from '../../model/course/picks.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { useLocale } from '../text.js'
@@ -32,7 +33,7 @@ import { AXES, wayName, waysCopy } from './ways-text.js'
 function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
   const copy = useCourseText()
   const missed = lessons.flatMap((lesson, at) => (lesson.quiz?.items ?? []).flatMap((item, i) =>
-    (item.right === undefined || item.chosen === item.right ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
+    (item.right === undefined || isRight(item.chosen, item.right) ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
   if (missed.length === 0) return null
   return (
     <details className="dt2-missed" data-dt2-missed={missed.length}>

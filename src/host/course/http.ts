@@ -11,7 +11,7 @@ import { firstSteps } from '../../model/course/gauge.js'
 import type { FirstStep } from '../../model/course/gauge.js'
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
 import type { LessonNotes } from '../../model/course/notes.js'
-import { PICKED_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
+import { PICKED_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PickedSchema, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
 import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
 import type { CourseView, LessonView, PauseView } from '../../model/course/types.js'
@@ -72,7 +72,7 @@ const Move = Session.extend({ question: QuestionId, from: TopicId.optional(), to
 const Edit = Session.extend({ rev: z.number().int().positive(), lessons: EditSchema })
 const Request = Session.extend({ request: z.string().trim().min(1).max(500) })
 const Confirm = Session.extend({ rev: z.number().int().positive(), today: DaySchema })
-const QuizAnswer = Lesson.extend({ no: z.number().int().positive(), index: z.number().int().nonnegative(), choice: z.number().int().nonnegative().nullable() })
+const QuizAnswer = Lesson.extend({ no: z.number().int().positive(), index: z.number().int().nonnegative(), choice: PickedSchema.nullable() })
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
