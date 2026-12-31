@@ -25,7 +25,7 @@ const zh = {
   more: '还考别的？写在这里', time: (minutes: string) => `带着过一遍，大约 ${minutes}`, settle: '就照这个排课',
 
   depth: { kept: '还记得', rusty: '有点忘', lost: '忘光了' } satisfies Record<Depth, string>,
-  done: '这一节过完了', doneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你接了 ${answers} 句` : ''}。`,
+  done: '这一节过完了', doneFacts: (parts: number, answers: number) => `讲了 ${parts} 段${answers > 0 ? `，你答了 ${answers} 次` : ''}。`,
   next: (title: string) => `接着过「${title}」`, one: '来一道自己做', oneTab: '来一道', oneNone: '想试试自己做，就让导师照刚才的样子出一道。不做也行，这一节已经算过完了。',
   walked: (tried: number, right: number) => `过完了${tried > 0 ? ` · 自己做了 ${tried} 道，对 ${right} 道` : ''}`, faster: '这块我会，快点', slower: '没跟上，慢点', fasterHint: '后面没听的不讲了，只留第一步和容易错的地方', slowerHint: '从停下的地方拆小步再讲一遍，后面也讲细些',
   slowerAsk: '这里没跟上。请从我停下的地方，拆成更小的几步再讲一遍，后面也讲细一点。', fasterNote: '好，后面只留一段收尾。', lastNote: '这已经是最后一段了。', failed: '没能叫到导师，再点一次试试。',

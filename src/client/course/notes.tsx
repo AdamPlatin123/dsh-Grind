@@ -15,7 +15,7 @@ import { Cover } from '../ui/cover.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { Cloze, InkText } from '../ui/ink-text.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { lookAt } from './check.js'
 import { useGaugeText } from './gauge-text.js'
 import { Astray } from './question-card.js'
@@ -36,7 +36,7 @@ function ExamPage({ steps, cover }: { readonly steps: readonly FirstStep[]; read
         {steps.map(({ name, question, step, why, mixed, later }) => (
           <li key={name} data-later={later ? '' : undefined}>
             <b>{name}{later && <small>{copy.notGone}</small>}</b>
-            <div><Words text={question} /></div>
+            <div><Roomy><Words text={question} /></Roomy></div>
             <p><strong>{cover === null ? <Line text={step} /> : <Cloze label={cover}><Line text={step} /></Cloze>}</strong></p>
             {cover === null && <p className="dt2-muted"><Line text={why} /></p>}
             {cover === null && mixed !== undefined && <p data-mixed="">{copy.mixed} <s><Line text={mixed} /></s></p>}
@@ -148,7 +148,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
             {lesson.missed.map(({ circuit, lab, question, answer, why, astray, options }, at) => (
               <article key={`missed-${at}:${covered}`} className="dt2-slip" data-kind="missed">
                 <header><b>{copy.slips.missed}</b></header>
-                <p><Words text={question} /></p>
+                <p><Roomy><Words text={question} /></Roomy></p>
                 <QuestionFigure circuit={circuit} lab={lab} answered={cover === null} compact />
                 <p><strong>{cover === null ? <Line text={answer} /> : <Cloze label={cover}><Line text={answer} /></Cloze>}</strong></p>
                 {cover === null && <><p className="dt2-muted"><Line text={why} /></p><Astray of={{ astray, why, options }} /></>}

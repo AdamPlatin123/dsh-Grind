@@ -12,6 +12,8 @@ import { skipExplanation } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { useLocale, useText } from '../text.js'
 
+/** 键盘上打不出 π，都是打 pi。 */
+const typed = (text: string): string => text.replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π')
 /** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */
 export const paired = (options: readonly string[]): boolean => options.length > 2 && options.every((option) => {
   const seen = shownOf(option).replace(/\\(?:[dt]?frac|left|right|text|mathrm|,)|[{}$_^]/g, '').replace(/\\[a-zA-Z]+/g, 'x')
@@ -45,7 +47,7 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
         </AnswerRow>
       )}
       {right !== undefined && <p className="dt2-wb-verdict" role="status" data-right={verdict}>{verdict ? <b>{copy.askRight}</b> : <>{verdict === false && <b>{copy.askWrong}</b>}{copy.askAnswer}<Line text={shownOf(right)} /></>}</p>}
-      {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : <>{copy.yourAnswer}<Line text={picked ? shownOf(item.reply ?? '') : item.reply ?? ''} /></>}</p>}
+      {!open && !picked && <p className="dt2-wb-yours">{item.reply === null ? copy.skipped : <>{copy.yourAnswer}<Line text={picked ? shownOf(item.reply ?? '') : typed(item.reply ?? '')} /></>}</p>}
       {item.reply === null && right !== undefined && !skipExplanation(item.action) && (
         <p className="dt2-wb-muted" data-dt2-wb-skip-help>
           {zh ? `想知道理由？有导师在时，点「${copy.interrupt}」问“为什么是` : `To ask why, choose “${copy.interrupt}” in a live lesson and ask “How did we get `}

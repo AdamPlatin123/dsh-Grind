@@ -1,4 +1,4 @@
-import {cross,dot,extent,unit,type Finish,type Point,type World} from '../../../model/lecture/chalk/solid-space.js'
+import {cross,dot,extent,unit,type Body,type Finish,type Point,type World} from '../../../model/lecture/chalk/solid-space.js'
 import {frameOf} from '../../../model/lecture/chalk/solid-section.js'
 import {iso,look,pointOnFilm,type Camera,type Viewport} from '../labs/drafting-camera.js'
 import {emptyHit,ray,type Mode} from './solid-ray.js'
@@ -10,14 +10,16 @@ const pigments:Record<Finish,Tone>={
 }
 const inner:Tone=[27,50,108,160,195,238],highlight:Tone=[143,57,34,255,188,99]
 const section:Tone=[157,77,25,255,218,158]
-/** 旋转体照平面图的样子摆：x 朝右、y 朝上，眼睛稍微偏到切面那一侧。学生能认出刚才那条曲线。 */
+/** 旋转体照平面图的样子摆：x 朝右、y 朝上，学生能认出刚才那条曲线。
+ * 切开了就从切面那一侧看；没切的从细的一头看，不然一个大圆面把整个形状都挡住。 */
 const turned=(w:World)=>w.bodies.some(b=>b.revolved&&b.a!==2)
-function upright(a:number):Camera{
-  const eye=unit(a===0?[.55,.32,.77]:[.3,.6,.74]),right=unit(cross([0,1,0],eye))
+function upright(b:Body,cut:boolean):Camera{
+  const {outer}=b.revolved!,wide=!cut&&outer[outer.length-1]!>outer[0]!*1.05
+  const eye=unit(b.a===0?[wide?-.5:.55,.32,.77]:[.3,wide?-.3:.6,wide?.9:.74]),right=unit(cross([0,1,0],eye))
   return {eye,right,up:cross(eye,right)}
 }
 export function initial(w:World):Camera{
-  if(turned(w))return upright(w.bodies.find(b=>b.revolved)!.a)
+  if(turned(w))return upright(w.bodies.find(b=>b.revolved)!,!!w.plane)
   if(!w.plane||dot(w.plane.eye,iso.eye)>.48)return iso
   const n=w.plane.eye
   const az=Math.atan2(n[0],-n[1])*180/Math.PI,el=Math.asin(Math.max(-1,Math.min(1,n[2])))*180/Math.PI

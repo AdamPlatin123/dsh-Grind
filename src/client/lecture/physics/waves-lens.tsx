@@ -49,9 +49,14 @@ export function Lens({ p, t, zh, rulers, compact }: SceneProps) {
   const ruler = cx - x0
   const center = Math.max(78, (x0 + cx) / 2), gap = Math.min(55, ruler / 2)
   const labelY = floor + (ruler < 134 ? 19 : 0)
+  // 名字贴着各自的小旗。写在两个角上的话，虚像在左边，正好顶着「物体」两个字
+  const width = (text: string) => (zh ? 16 : 8.4) * text.length
+  const within = (x: number, text: string) => Math.max(8 + width(text) / 2, Math.min(w - 8 - width(text) / 2, x))
+  const inside = u < f, objectWord = zh ? '物体' : 'Object'
+  const imageAt = !inView ? null : virtual ? { x: within(x1, caption), y: y - image.m * h - 12 }
+    : { x: within(x1, caption), y: y - (Math.abs(x1 - cx - f * unit) < width(caption) / 2 + 14 ? 34 : 12) }
+  const name = { fontWeight: 600, stroke: paper, strokeWidth: 4, paintOrder: 'stroke' } as const
   return <g>
-    <text {...spot('lab-object', objectName)} x={24} y={33} fontWeight={600} fill={warm}>{zh ? '物体' : 'Object'}</text>
-    {!setup && <text {...spot('lab-image', imageName)} x={w - 24} y={33} fill={ink} textAnchor="end" fontWeight={600}>{caption}</text>}
     <path d={`M15 ${y} H${w - 15}`} stroke={muted} strokeWidth={1.3} />
     <g transform={`translate(${cx} ${y})`}>
       <path {...spot('lab-lens', `${zh ? '凸透镜' : 'Converging lens'} · f = ${f} cm`, 'weak')} d={`M2 ${-r} q37 ${r} 0 ${r * 2} h-4 q-37 ${-r} 0 ${-r * 2}Z`} fill={wash} stroke="var(--lab-print)" strokeWidth={1.8} />
@@ -84,6 +89,8 @@ export function Lens({ p, t, zh, rulers, compact }: SceneProps) {
     })}
     {inView && !setup && <Flag id="image" name={imageName} x={x1} base={y} h={image.m * h} size={Math.abs(image.m) * size} cloth={ink} />}
     <Flag id="object" name={objectName} x={x0} base={y} h={h} size={size} cloth={warm} />
+    <text {...spot('lab-object', objectName)} {...name} fill={warm} x={inside ? x0 + 22 : within(x0, objectWord)} y={inside ? y + 20 : y - h - 12} textAnchor={inside ? 'start' : 'middle'}>{objectWord}</text>
+    {!setup && <text {...spot('lab-image', imageName)} {...name} fill={ink} x={imageAt?.x ?? w - 24} y={imageAt?.y ?? 33} textAnchor={imageAt ? 'middle' : 'end'}>{caption}</text>}
     <path d={`M${x0} ${y + 7}V${floor} M${cx} ${y + r + 4}V${floor}`} stroke={guide} strokeDasharray="4 4" />
     <path d={`M${x0} ${floor - 7}v14m0 -7H${center - gap}M${center + gap} ${floor}H${cx}m0 -7v14`} stroke={muted} strokeWidth={1.4} fill="none" />
     {ruler < 134 && <path d={`M${x0} ${floor}H${cx}`} stroke={muted} strokeWidth={1.4} />}

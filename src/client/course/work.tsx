@@ -7,7 +7,7 @@ import { asksBridge, isHandedIn, lastTurn, troubleIn, wantsWork } from '../../mo
 import type { Work, WorkReview } from '../../model/course/work.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { HandDesk } from '../write/desk.js'
 import { placed, Steps } from '../write/steps.js'
 import { useStalled } from './parts.js'
@@ -107,7 +107,7 @@ export function WorkPage({ view, lesson, work, onChat }: { readonly view: Course
     <div className="dt2-work" data-dt2-work={handed ? 'handed' : writing ? 'writing' : review?.verdict}>
       <header>
         <p className="dt2-muted">{copy.title}</p>
-        <div className="dt2-work-q"><Words text={work.question} /></div>
+        <div className="dt2-work-q"><Roomy><Words text={work.question} /></Roomy></div>
         {writing && !review && <p className="dt2-muted">{copy.hint}</p>}
       </header>
       {writing ? <>{review && <Review review={review} />}<Editor lesson={lesson} work={work} review={review} onSent={() => setEditing(false)} /></> : (
@@ -145,7 +145,7 @@ export function WorkCard({ work }: { readonly work: Work }): ReactNode {
   return (
     <section className="dt2-work-card" data-dt2-work-card={todo ? 'todo' : 'done'}>
       <Icon name="write" />
-      <div><b>{todo ? copy.card : copy.now(stateText(copy, work))}</b><div className="dt2-work-q"><Words text={work.question} /></div>{todo && <small className="dt2-muted">{copy.cardHint}</small>}</div>
+      <div><b>{todo ? copy.card : copy.now(stateText(copy, work))}</b><div className="dt2-work-q"><Roomy><Words text={work.question} /></Roomy></div>{todo && <small className="dt2-muted">{copy.cardHint}</small>}</div>
       <button type="button" className={todo && !work.skippedAt ? 'dt2-btn dt2-btn-accent' : 'dt2-btn'} data-dt2-action="open-work" onClick={() => showTab('work')}>{hasDraft(work) ? copy.cardOn : todo ? copy.cardGo : copy.cardSee}</button>
     </section>
   )

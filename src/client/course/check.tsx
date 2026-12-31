@@ -10,7 +10,7 @@ import { PAUSE_ICONS, pauseName } from '../lecture/views/pauses.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, skipQuiz, startCheck, useCourse } from './state.js'
@@ -54,7 +54,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
-      <ul>
+      <Roomy><ul>
         {[...places].sort((a, b) => Number(a.right) - Number(b.right)).map(({ pause, items, right: ok }) => (
           <li key={pause.id} data-right={ok}>
             <Icon name={ok ? 'check' : 'close'} size={18} />
@@ -74,7 +74,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
             </div>
           </li>
         ))}
-      </ul>
+      </ul></Roomy>
     </div>
   )
 }
