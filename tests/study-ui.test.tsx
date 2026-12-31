@@ -194,6 +194,27 @@ describe('home page', () => {
     expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(11)
   })
 
+  it('keeps an active search clearable after deleting the seventh topic', async () => {
+    server = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 6 ? '光合作用' : `导数 ${i}`)]))
+    const home = await render(<Home />)
+    const search = async (words: string) => {
+      const input = $(home, '.dt2-search input')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, words)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    await search('光合')
+    await press($(home, '.dt2-shelf [aria-haspopup="menu"]'))
+    await press($(home, '[data-dt2-do="trash"]'))
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    expect(home.querySelector('[data-dt2-topic]')).toBeNull()
+    await search('')
+    expect(home.querySelector('.dt2-search')).toBeNull()
+    await press($(home, '.dt2-binder-all'))
+    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(6)
+  })
+
   it('finds a topic by typing, and by whether it is finished', async () => {
     const done = { teach: { ready: true, finished: true } }
     server = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 5 ? '光合作用' : `导数 ${i}`, i === 2 ? done : {})]))
