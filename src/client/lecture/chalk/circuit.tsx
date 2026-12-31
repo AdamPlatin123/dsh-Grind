@@ -4,7 +4,7 @@ import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { metric, ohmic, supply } from '../../../model/lecture/chalk/circuit-net.js'
 import { solve } from '../../../model/lecture/chalk/circuit-solve.js'
 import { flowing, junction, nodeFlow, outcome, selected } from '../../../model/lecture/chalk/circuit-report.js'
-import { blue, ink, line, sub } from './circuit-parts.js'
+import { blue, ink, line, shown, sub } from './circuit-parts.js'
 import type { DiagramProps } from './circuit-parts.js'
 import { commonNode, standard, wheatstone } from './circuit-series.js'
 import { amplifier } from './circuit-amplifier.js'
@@ -88,7 +88,7 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
     </div>}
     {!reveal&&!hidden&&(!loop||active.kind!=='opamp')&&<div style={{borderTop:'1px solid '+line,paddingTop:7,display:'flex',alignItems:'baseline',gap:'2px 10px',
       flexWrap:'wrap',justifyContent:'center',overflowWrap:'anywhere'}}>
-      <strong style={{color:blue}}>{symbol(active.id)[0]}<sub>{symbol(active.id)[1]}</sub></strong>
+      <strong style={{color:blue}}>{symbol(shown(s,active))[0]}<sub>{symbol(shown(s,active))[1]}</sub></strong>
       <span>{reading(d)}</span>
       {total&&scene.focus?.includes(total.id)&&<span data-chalk-id={total.id}>{zh?'干路 ':'Total '}{metric(-s.branch.get(total.id)!.i,'A')}</span>}
     </div>}

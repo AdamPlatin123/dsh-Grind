@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { View } from '../../src/client/lecture/chalk/circuit.js'
 import { ladderOf, loopOf } from '../../src/client/lecture/chalk/ladder.js'
 import { net } from '../../src/model/lecture/chalk/circuit-net.js'
+import { tailless } from '../../src/model/lecture/chalk/readable.js'
 import type { Chalk } from '../../src/model/lecture/chalk/types.js'
 
 const KINDS: Record<string, string> = { V: 'source', I: 'current', R: 'resistor', L: 'lamp', S: 'switch', A: 'ammeter' }
@@ -47,6 +48,11 @@ describe('课本式的电路图', () => {
   it('只有一条回路，电源在左边', () => {
     expect(names([loopOf(net(wired(CASES.两节电池一条回路)))!])).toEqual(['V1-R1-R2-V2'])
     expect(names([loopOf(net(wired('R1 0 A 2;R2 A B 4;V2 B 0 6')))!])).toEqual(['V2-R2-R1'])
+  })
+  it('给每个元件都加的同一个尾巴不写出来，本来就带字母的照写', () => {
+    const names = ['V12b', 'Ri1b', 'V9b', 'Ri2b', 'V10b', 'Ri3b', 'RLb']
+    expect(names.map((one) => tailless(one, names))).toEqual(['V12', 'Ri1', 'V9', 'Ri2', 'V10', 'Ri3', 'RL'])
+    for (const kept of [['Ra', 'La', 'Ea'], ['R1a', 'R1b', 'V1'], ['R1', 'R2', 'V1']]) expect(kept.map((one) => tailless(one, kept))).toEqual(kept)
   })
   it('有断头的不硬画', () => expect(ladderOf(net(wired('V1 P 0 12;R1 P A 2;R2 A 0 6;R3 A X 3')))).toBeUndefined())
 })

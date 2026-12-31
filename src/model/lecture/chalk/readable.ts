@@ -13,6 +13,13 @@ export function readable(value: number, exact = 6): number {
   return whole
 }
 
+/** 导师怕和前面的图重名，给每个元件都加了同一个尾巴（R1b、R2b、V12b）。那是写给程序的，给人看的时候去掉。 */
+export function tailless(id: string, all: readonly string[]): string {
+  const tail = /[a-z]$/.exec(id)?.[0]
+  const short = all.map((one) => one.slice(0, -1))
+  return tail && all.length > 2 && all.every((one) => one.length > 2 && one.endsWith(tail)) && short.filter((one) => /\d$/.test(one)).length * 2 >= all.length ? id.slice(0, -1) : id
+}
+
 /** 元件代号照课本写：r1 当 R1，数字和说明排成下标。返回 [字母, 下标]。 */
 export function symbol(id: string): readonly [string, string] {
   const name = id.replace(/^[a-z]{1,2}(?=\d)/, (head) => head.toUpperCase())

@@ -138,7 +138,7 @@ Somebody who missed the last sentence should be able to look at the board and se
 
 ## Board actions
 Constructing and editing one live drawing
-- chalk {id, domain, parts, example?, at?, focus?, guess?}: the first visible state. A part is a flat object with kind, its own id and the fields listed in the live board manual. Each separate note, table, calculation, question or other action has its own step. Never nest an action in parts.
+- chalk {id, domain, parts, example?, at?, focus?, guess?}: the first visible state. A part is a flat object with kind, its own id and the fields listed in the live board manual. Learners read these ids beside the parts, and they only have to differ inside this one drawing: use the book's names (R1, E2, RL) and add no suffix to them in a second drawing. Each separate note, table, calculation, question or other action has its own step. Never nest an action in parts.
 - revise {target, add?, set?, drop?, focus?, at?, compare?}: target is the chalk id. Add flat parts, name existing parts by id inside set, drop or focus. Apply a change only once. Refer back to it with focus or show. Keep distant frames out of predictions.
 Notes
 - write {id, text, style}: a note. Supports # heading, - bullet, **bold**, \`code\`, fenced code blocks, $inline$ and $$display$$ math. Keep it under 8 lines. Optional \`style\` turns it into a card: "key" (the one thing to remember), "example", "careful" (a common mistake).

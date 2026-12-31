@@ -1,4 +1,4 @@
-import { symbol } from '../../../model/lecture/chalk/readable.js'
+import { symbol, tailless } from '../../../model/lecture/chalk/readable.js'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Edge } from '../../../model/lecture/chalk/circuit-net.js'
 import type { Result } from '../../../model/lecture/chalk/circuit-solve.js'
@@ -82,6 +82,8 @@ export function press(props:DiagramProps,p:Edge){
   }
 }
 
+/** 图上写的元件名。 */
+export const shown=(s:Result,p:Edge)=>tailless(p.id,s.net.edges.filter(e=>e.kind!=='wire').map(e=>e.id))
 export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arrow=true}:{
   d:DiagramProps;p:Edge;x:number;y:number;flip?:boolean;vertical?:boolean
   place?:'left'|'right'|'above'|'below'|'normal'|'inline';arrow?:boolean
@@ -106,7 +108,7 @@ export function Component({d,p,x,y,flip=false,vertical=false,place='normal',arro
       {arrow&&!hidden&&current!==0&&p.kind!=='current'&&p.kind!=='wire'&&
         <path d="M25 -4L33 0 25 4Z" transform={current>0?'':'rotate(180)'} fill={lit?blue:sea} stroke="none" data-current={p.id}/>}
     </g>
-    <Label id={p.id} text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
+    <Label id={shown(s,p)} text={title} x={textX} y={h} align={align} color={branch?sea:col} bold/>
     {val&&place!=='inline'&&<Label text={val} x={textX} y={otherY} size={13.5} align={align} color={lit?blue:sub}/>}
   </g>
 }

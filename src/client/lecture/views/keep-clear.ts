@@ -12,10 +12,10 @@ export function fitting(space: number, picture: number, rest: number): number {
 
 /** 停下来问的时候，题和它说的那张图要同时看得见：窗口矮、挤不下，就把图等比缩一点。答完也留着，免得版面跳来跳去；再讲到这张图时才放回原样。 */
 function useFitPicture(scroller: RefObject<HTMLElement | null>, target: () => HTMLElement | undefined, picture: () => HTMLElement | undefined, when: readonly unknown[]): void {
-  const fitted = useRef(new Map<HTMLElement, readonly [zoom: string, width: string]>())
+  const fitted = useRef(new Map<HTMLElement, readonly [zoom: string, width: string, margin: string]>())
   const back = (one: HTMLElement): void => {
     const was = fitted.current.get(one)
-    if (was) [one.style.zoom, one.style.width] = was
+    if (was) [one.style.zoom, one.style.width, one.style.marginInline] = was
     fitted.current.delete(one)
   }
   const laid = useRef('')
@@ -31,9 +31,9 @@ function useFitPicture(scroller: RefObject<HTMLElement | null>, target: () => HT
     const scale = fitting(el.clientHeight - 64, box.height, ask.bottom - box.bottom)
     if (scale === 1 || ask.top < box.bottom - 1) return
     const zoom = Number(drawn.style.zoom) || 1
-    fitted.current.set(drawn, [drawn.style.zoom, drawn.style.width])
+    fitted.current.set(drawn, [drawn.style.zoom, drawn.style.width, drawn.style.marginInline])
     // 宽度按原来的定住，里面就不会跟着重新排
-    Object.assign(drawn.style, { zoom: String(zoom * scale), width: `${box.width / zoom}px` })
+    Object.assign(drawn.style, { zoom: String(zoom * scale), width: `${box.width / zoom}px`, marginInline: 'auto' })
   }, when)
 }
 
