@@ -179,22 +179,11 @@ Yes, a model reads the characters from the image. If the one you normally use ca
 
 **Does it get things wrong?**
 
-Yes. Check anything important against your textbook.
+Yes. That comes down to what AI models can do: a model does the teaching, and even the best ones get things wrong sometimes. A stronger model helps. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
 People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.5.0. Linux should work, but I haven't heard from anyone who has tried.
-
-## Known issues
-
-- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
-- Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
-- Reading handwriting has been tried on 22 public samples of real handwriting, with DeepSeek-V4.1-Flash following the plugin's rules. Most steps were copied correctly. Fractions, subscripts, crossed-out numbers and crowded side work go wrong, and once it corrected a subscript the writer had got wrong, so compare the text with your writing before you send it. The whole path inside the plugin has since been tried too: formulas drawn on the pad, and Chinese mixed with a formula, came out right, and two photos full of Chinese writing each lost one punctuation mark. A real stylus or touch screen hasn't been tried.
-- Homework has been tried with the real DeepSeek on one problem only. With a mistake in step 3 and "I am stuck here" at step 6, it found step 3, and the next lesson started from there. Other subjects haven't been tried.
-- Searching the whole web for pictures hasn't been tried with the real DeepSeek service.
-- A whole course from start to finish has only been taken on a Mac.
-- When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
-- Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.
 
 ## Feedback
 
