@@ -32,7 +32,7 @@ import type { Picked, Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
-import { useKeepClear } from './keep-clear.js'
+import { lowest, useKeepClear } from './keep-clear.js'
 import { useReadFrom } from './read.js'
 import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
 import type { Row } from './piles.js'
@@ -226,9 +226,9 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     setFollow(false)
     // 翻过去以后亮一下，一眼看得出说的是哪样东西
     if (light) { target.removeAttribute('data-lit'); void target.offsetWidth; target.setAttribute('data-lit', '') }
-    const [box, pane, left] = [target.getBoundingClientRect(), el.getBoundingClientRect(), sideways(el, target)]
-    if (left === el.scrollLeft && box.top >= pane.top + 12 && box.bottom <= pane.bottom - 40) return
-    el.scrollTo({ left, top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - box.height) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    const [box, pane, left, low] = [target.getBoundingClientRect(), el.getBoundingClientRect(), sideways(el, target), lowest(target)]
+    if (left === el.scrollLeft && box.top >= pane.top + 12 && low <= pane.bottom - 40) return
+    el.scrollTo({ left, top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - low + box.top) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   // 换学习者来讲：指到哪、标到哪，白板就翻到哪；讲完收起来，回到结尾卡
   const talking = talk !== undefined

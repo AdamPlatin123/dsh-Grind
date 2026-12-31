@@ -220,7 +220,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           replyTo = pending(before).ids
           if (replyTo.length > 1) throw new Error(`rejected: specify replyTo with the pending IDs this answer addresses. Pending: ${JSON.stringify(replyTo)}`)
         }
-        if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. Send kind "lesson"; to correct a part you prepared, send the parts again and set "replan": true on the first one.')
+        if (args.kind === 'answer' && !before.lecture.cursor) throw new Error('rejected: the learner has not started the lesson, so there is nothing to interrupt. If they asked you to explain something in chat, write the whole explanation in your reply now and call no tool. Otherwise send kind "lesson"; to correct a part you prepared, send the parts again and set "replan": true on the first one.')
         // 图先拿到手再上板，不会讲到一半是个空框
         const missing = await pictures?.keep(args.steps.flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
         // 推倒重排时，作废的那几段上的东西不算在板上，编号也能再用

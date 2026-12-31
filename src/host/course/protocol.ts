@@ -75,7 +75,9 @@ This protocol is complete. Do not load or follow any other skill for tutoring or
 - After a lesson the learner may ask to be tested only on the places where they paused. [Course State] then numbers those places. Every question is about one of them and carries its number in \`place\`. Test the idea they were unsure about, in a new situation; do not ask what you wrote in your answer or what they guessed.
 
 ## In chat
-One short sentence after each call at most. Never put quiz answers in chat. Never say the learner has mastered something; you only know what they answered.`
+One short sentence after each call at most. The one exception: the learner asks you to explain something directly in chat, such as a quiz question they missed. They read your reply there, so write the whole explanation in that reply and call no tool: why their choice looks right and where it breaks, then what settles the question, in short paragraphs, with a small table or formula when it helps. Do not start or prepare a lesson for it.
+
+Never put the answer of a quiz they have not taken in chat. Never say the learner has mastered something; you only know what they answered.`
 
 export const ASK_DESCRIPTION = 'Ask the learner 1 to 4 multiple-choice questions about this topic before planning. They appear one at a time on the learning board; the learner can also write their own answer. Mark a question "newcomer": true only when somebody who has never met the topic can answer it; a learner who has never learned it sees only those and the ones marked "before": true, which ask about what the topic stands on.'
 export const PLAN_DESCRIPTION = 'Draft or redraft the course route: lessons in order, each with a goal, points, minutes, a day and the unit it belongs to. Replaces every lesson that has not started, unless "after" or "instead_of" says where to add: then only these lessons are added and the rest stays. Only the learner can confirm it.'

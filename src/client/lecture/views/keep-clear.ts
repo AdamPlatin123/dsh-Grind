@@ -39,6 +39,9 @@ function useFitPicture(scroller: RefObject<HTMLElement | null>, target: () => HT
   }, when)
 }
 
+/** 圈旁边的批注垂在板书外面，翻过去时要连它一起露出来。 */
+export const lowest = (el: Element): number => Math.max(...[el, ...el.querySelectorAll('[data-dt2-wb-note]')].map((one) => one.getBoundingClientRect().bottom))
+
 export function useKeepClear({ scroller, target, picture, when, on, lap }: { readonly scroller: RefObject<HTMLElement | null>; readonly target: () => HTMLElement | undefined; readonly picture: () => HTMLElement | undefined; readonly when: readonly [focus: unknown, width: number, size: unknown, asking: boolean]; readonly on: () => boolean; readonly lap: number }): void {
   useFitPicture(scroller, target, picture, when)
   const clear = useRef<() => void>(() => undefined)

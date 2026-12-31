@@ -384,7 +384,7 @@ describe('宿主端', () => {
     const { call, teach, woken } = await host()
     await call('/start', start)
     expect(woken).toEqual(['我想学「总线」。请开始讲。'])
-    await expect(teach(ANSWER)).rejects.toThrow(/has not started/)
+    await expect(teach(ANSWER)).rejects.toThrow(/has not started[\s\S]*explain something in chat, write the whole explanation in your reply/)
     const [one, two] = LESSON
     const intro = await teach({ kind: 'lesson', title: '开场', steps: [{ say: '先看个大概。' }, { say: '马上开始。' }] })
     await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(intro.part), step: 0 } })

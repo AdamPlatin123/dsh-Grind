@@ -134,7 +134,7 @@ export function page(d:Circuit,g:Layout,grid=false){
     // 导师把名字写在数里了（「rπ = 3.11 kΩ」），编号就不再写一遍
     const own=drawn&&word&&/^[A-Za-zπβ]{1,5}\d{0,2}$/.test(word)&&word[0]!.toLowerCase()===p.id[0]!.toLowerCase()
     const named=renamed.get(p.id)??p.id
-    const caption=!word?[named]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[named,word]
+    const caption=!word?[named]:p.kind==='controlled'||own?[word]:told&&told[1]![0]!.toLowerCase()===p.id[0]!.toLowerCase()?[told[1]!,told[2]!.replace(/^=\s*/,'')]:[named,...(tri&&word.length>10?word.split(/[,，;；]\s*(?!\d{3}(?!\d))/).slice(0,2):[word])]
     if(tri){
       const wide=Math.max(...caption.map(span))*base+7
       return [p.id,put(caption,base,Math.max(66,Math.min(wide,96)),(w,h)=>p.kind==='opamp'?

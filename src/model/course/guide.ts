@@ -187,7 +187,7 @@ export function courseHint(view: CourseView, lecture: LectureView | undefined, a
   if (open && waiting) return waiting
   const handed = workHint(view)
   if (handed) return handed
-  const change = 'If the learner\'s latest message asks for more lessons or more detail, call course_plan with only the new lessons and "after" or "instead_of". If it asks for another change of the route, call course_plan with every lesson that has not started. If it asks for a quiz, call course_quiz. Otherwise: '
+  const change = 'If the learner\'s latest message asks you to explain something directly in chat, explain it there in full, call no tool, and stop. If it asks for more lessons or more detail, call course_plan with only the new lessons and "after" or "instead_of". If it asks for another change of the route, call course_plan with every lesson that has not started. If it asks for a quiz, call course_quiz. Otherwise: '
   /** 眼前没有别的事：有要提前备的就备，没有就停下。 */
   const idle = (rest: string): string => (ahead ? `prepare lesson ${ahead} before the learner opens it: call whiteboard_teach once with "lesson": "${ahead}" and its first part, with the card. Then stop.` : rest)
   if (!open) return change + idle('stop and wait for the learner to open a lesson.')
