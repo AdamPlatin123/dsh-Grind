@@ -13,10 +13,16 @@ import { shownOf } from '../../../model/lecture/said.js'
 import { typedMath } from '../../../model/lecture/typed.js'
 import { useLocale, useText } from '../text.js'
 
+/** `[2/3 x^3]_0^4 = 4`：认式子的那一步不收方括号，先换成它收的 (⌊ ⌋)，排好再换回来。 */
+const SQUARE = /\[([^[\]\u2e80-\uffef]*[+\-−*/^√][^[\]\u2e80-\uffef]*)\](?:_\(?([-−]?(?:\d+|[a-zA-Zπ∞]))\)?\^\(?([-−]?(?:\d+|[a-zA-Zπ∞]))\)?)?/g
+const typesetIn = (text: string): string => (/[⌊⌋]/.test(text) ? typedMath(text) : typedMath(text.replace(SQUARE, (all, inside: string, from?: string, to?: string) => (/[a-zA-Z]{2}/.test(inside) ? all : `(⌊${inside}⌋)${from ? `_(${from})^(${to})` : ''}`)))
+  .replace(/\(\\lfloor\s?|\(⌊/g, '[').replace(/\\rfloor\s?\)|⌋\)/g, ']'))
 /** 学习者打的式子排成式子。键盘上打不出 π 和 √，都是打 pi、sqrt；挨着运算符号的 I1 是 I₁。单位留在外面，不然排成斜的。 */
-export const typed = (text: string): string => (text.includes('$') ? text : typedMath(text.replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
+export const typed = (text: string): string => (text.includes('$') ? text : typesetIn(text
+  .replace(/∫\s*\(\s*([^()到]{1,6}?)\s*到\s*([^()到]{1,6}?)\s*\)/g, '∫_($1)^($2) ')
+  .replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
   .replace(/(?<![a-zA-Z])([A-Z])(\d)(?=\s*[=+\-*/×])|(?<=[=+\-*/×]\s*)([A-Z])(\d)(?![\d.a-zA-Z])/g, (_, a: string, i: string, b: string, j: string) => `${a ?? b}_${i ?? j}`))
-  .replace(/(\d)\s*((?:[cmknμ]?m|[mk]?g|[mkM]?[NVAWJ]|[kM]?Hz|k?Pa|s|min|h|Ω)(?:\/s)?(?:\^?[23²³])?)\$/g, (_, n: string, unit: string) => `${n}$ ${unit.replace(/\^?2$/, '²').replace(/\^?3$/, '³')}`))
+  .replace(/(\d)\s*((?:[cmknμ]?m|[mk]?g|[mkM]?[NVAWJ]|[kM]?Hz|k?Pa|s|min|h|Ω)(?:\/[sh])?(?:\^?[23²³])?)\$/g, (_, n: string, unit: string) => `${n}$ ${unit.replace(/\^?2$/, '²').replace(/\^?3$/, '³')}`))
 /** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */
 export const paired = (options: readonly string[]): boolean => options.length > 2 && options.every((option) => {
   const seen = shownOf(option).replace(/\\(?:[dt]?frac|left|right|text|mathrm|,)|[{}$_^]/g, '').replace(/\\[a-zA-Z]+/g, 'x')
