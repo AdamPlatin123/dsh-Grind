@@ -58,18 +58,22 @@ export function useKeepClear({ scroller, target, picture, when, on, lap }: { rea
       tall = next
     })
     observer.observe(el)
-    // 答案越写越长、打开手写板，答题框跟着变高：别让正在写的地方钻到底下那块后面
+    // 答案越写越长、手写板打开、认好的字放进来，答题框都会变高：别让正在写的地方钻到底下那块后面
+    const high = new WeakMap<Element, number>()
+    const card = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+      const [was, box] = [high.get(target) ?? 0, target.getBoundingClientRect()]
+      high.set(target, box.height)
+      const over = box.bottom - el.getBoundingClientRect().bottom + 40
+      if (box.height > was + 1 && over > 1 && target.matches('[data-dt2-wb-ask="open"]')) el.scrollTop += over
+    }))
     const written = (event: Event): void => {
-      const card = event.target instanceof Element ? event.target.closest('[data-dt2-wb-ask]') : null
-      if (!card) return
-      requestAnimationFrame(() => {
-        if (event.type === 'click' && !card.querySelector('[data-dt2-hand-desk]')) return
-        const over = card.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + 40
-        if (over > 1) el.scrollTop += over
-      })
+      const at = event.target instanceof Element ? event.target.closest('[data-dt2-wb-ask]') : null
+      if (!at || high.has(at)) return
+      high.set(at, at.getBoundingClientRect().height)
+      card.observe(at)
     }
     el.addEventListener('input', written)
     el.addEventListener('click', written)
-    return () => { observer.disconnect(); el.removeEventListener('input', written); el.removeEventListener('click', written) }
+    return () => { observer.disconnect(); card.disconnect(); el.removeEventListener('input', written); el.removeEventListener('click', written) }
   }, [scroller])
 }
