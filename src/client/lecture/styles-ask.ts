@@ -12,18 +12,18 @@ export const ASK_STYLES = `
 /* 窗口不高的时候收紧一点，多留地方给上面的图 */
 @media (max-height: 960px) {
   .dt2-wb-ask[data-dt2-wb-ask="open"] { padding-block: 14px; gap: 8px; }
-  .dt2-wb-item + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
+  :is(.dt2-wb-item, .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
 }
 /* Keep the circuit and choices together on one short screen. The tutor
    already appears on the playback dock. Keep 44px touch targets. */
 @container dt2-wb (max-width: 560px) {
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] {
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] {
     margin-top: -11px; padding: 10px 12px; gap: 5px;
   }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-choice { min-height: 44px; padding: 5px 9px; gap: 9px; }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-derive > li { padding-block: 4px; column-gap: 12px; }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-wb-question { line-height: 1.4; }
-  .dt2-wb-item[data-main] + .dt2-wb-item .dt2-wb-ask .dt2-answer-row { margin-top: 0; }
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask[data-dt2-wb-ask="open"] .dt2-wb-tag { display: none; }
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask .dt2-choice { min-height: 44px; padding: 5px 9px; gap: 9px; }
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-derive > li { padding-block: 4px; column-gap: 12px; }
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask .dt2-wb-question { line-height: 1.4; }
+  :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask .dt2-answer-row { margin-top: 0; }
 }
 `

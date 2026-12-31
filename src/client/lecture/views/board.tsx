@@ -44,10 +44,10 @@ import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
 import { finishText, JotBar, JotEdges, JotGlass, JotLayer, Paper } from './jots.js'
 import { homeOf, sideways, usePan } from '../jot/pan.js'
-import { REST_MS } from '../jot/state.js'
-import type { Jots } from '../jot/state.js'
+import { REST_MS, type Jots } from '../jot/state.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
+import { alone, twins } from './twins.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
 import { heldUnits, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
@@ -325,7 +325,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     )
   }
 
-  const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
+  const items = (list: readonly Item[], space: number): ReactNode => twins(list, space, (item, room) => {
     const { at } = item
     return (
     <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{item.slip ? copy.crossed : copy.wrongWay}</span>}{ringsAt(at)}{jotsAt(item)}</div>
@@ -351,14 +351,14 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
             const both = width - inset - SPLIT_GAP
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
             const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
-            const rows = two ? pile(group.items, some(own, FIGURES), main) : []
+            const rows = two ? pile(group.items, some(own, FIGURES), main, drawRoom) : []
             // 先讲到的放左边，后面几排都照第一排
             const left = rows[0]?.pictures[0] === group.items[0]
             const earlier = two && main && !talk ? earlierOf(groups, index) : []
             const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const row = ({ notes, pictures }: Row, i: number): ReactNode => {
               const words = <div key="notes" className="dt2-wb-col">{i === 0 && earlier.length > 0 && <Earlier list={earlier} onLook={(at) => turnTo(({ dataset }) => dataset.at === at, true)} />}{items(notes, room)}</div>
-              const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={pictures.length === 1 ? '' : undefined}>{items(pictures, drawRoom)}</div>
+              const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={alone(pictures, drawRoom) ? '' : undefined}>{items(pictures, drawRoom)}</div>
               return <div key={i} className="dt2-wb-two" style={main ? { gridTemplateColumns: left ? `${drawRoom}px minmax(0, 1fr)` : `minmax(0, 1fr) ${drawRoom}px` } : undefined}>{left ? [drawings, words] : [words, drawings]}</div>
             }
             return (

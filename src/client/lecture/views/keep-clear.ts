@@ -20,7 +20,9 @@ function useFitPicture(scroller: RefObject<HTMLElement | null>, target: () => HT
   }
   const laid = useRef('')
   useLayoutEffect(() => {
-    const [el, now, drawn] = [scroller.current, target(), picture()]
+    const [el, now, one] = [scroller.current, target(), picture()]
+    // 并排的两张一起缩
+    const drawn = one?.closest<HTMLElement>('.dt2-wb-twins') ?? one
     const sizes = when.slice(1, 3).join()
     if (sizes !== laid.current) [...fitted.current.keys()].forEach(back)
     laid.current = sizes

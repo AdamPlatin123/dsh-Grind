@@ -18,6 +18,7 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { areaOf, dotArea, hits } from './plot-names.js'
+import { FigureName } from './twins.js'
 import { follow } from './drag.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
@@ -186,6 +187,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
 
   return (
     <div className="dt2-wb-figure dt2-wb-plane" data-live={settled ? '' : undefined}>
+      <FigureName label={action.label} />
       <div className="dt2-wb-plane-box" style={{ width: layout.width }}>
         <svg ref={svg} width={layout.width} height={layout.height} role="group" aria-label={plainMath(action.label ?? copy.plane)}>
           <defs><clipPath id={`dt2-wb-clip-${domId(item.at)}`}><rect width={layout.width} height={layout.height} rx={16} /></clipPath></defs>

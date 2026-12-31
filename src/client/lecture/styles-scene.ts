@@ -3,6 +3,8 @@ export const SCENE_STYLES = `
 .dt2-wb-figure .dt2-wb-scene-text, .dt2-wb-figure .dt2-wb-scene-note, .dt2-wb-figure .dt2-wb-scene-new, .dt2-wb-figure .dt2-wb-scene-aside { text-anchor: middle; font-family: var(--dsw-font-family, system-ui); font-size: 15px; font-weight: 600; }
 .dt2-wb-figure .dt2-wb-scene-note { font-size: 12.5px; font-weight: 400; fill: var(--dt2-muted); }
 .dt2-wb-figure .dt2-wb-scene-aside { font-size: 14px; paint-order: stroke; stroke: var(--dt2-raised); stroke-width: 6px; stroke-linejoin: round; }
+.dt2-wb-twins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.dt2-wb-figname { margin: 0 0 6px; text-align: center; font-size: 0.82em; line-height: 1.45; color: var(--dt2-muted); text-wrap: balance; }
 .dt2-wb-scene { --p: var(--dt2-accent); } .dt2-wb-scene [data-tone="mine"] { --p: var(--mine); --ink: var(--dt2-amber-ink); } .dt2-wb-scene [data-tone="wrong"] { --p: var(--dt2-coral); --ink: var(--dt2-coral-ink); } .dt2-wb-scene [data-tone="right"] { --p: var(--dt2-green); --ink: var(--dt2-green); }
 .dt2-wb-figure [data-tone] :is(.dt2-wb-scene-text, .dt2-wb-scene-aside) { fill: var(--ink); }
 .dt2-wb-scene-card { fill: color-mix(in srgb, var(--p) 10%, var(--dt2-raised)); stroke: var(--p); stroke-width: 1.8; stroke-linejoin: round; } .dt2-wb-scene-shade { fill: var(--p); opacity: 0.13; }
@@ -10,6 +12,7 @@ export const SCENE_STYLES = `
 [data-look="ghost"] > g > .dt2-wb-scene-card { fill: var(--dt2-raised); stroke-dasharray: 5 6; } [data-look="ghost"] > g > .dt2-wb-scene-shade { opacity: 0; }
 .dt2-wb-figure [data-look="ghost"] .dt2-wb-scene-text { fill: color-mix(in srgb, var(--p) 78%, var(--dt2-text)); }
 .dt2-wb-scene-line path { fill: none; stroke: color-mix(in srgb, var(--p) 74%, var(--dt2-text)); stroke-width: 2.4; stroke-linecap: round; } .dt2-wb-scene-line path[data-thick] { stroke-width: 6; } .dt2-wb-scene-line[data-look="bright"] path { stroke: var(--p); stroke-width: 4; }
+.dt2-wb-scene-line path[data-bond="near"] { fill: color-mix(in srgb, var(--p) 74%, var(--dt2-text)); stroke-width: 1; stroke-linejoin: round; } .dt2-wb-scene-line path[data-bond="far"] { stroke-width: 2; stroke-linecap: butt; }
 .dt2-wb-scene-tip { fill: color-mix(in srgb, var(--p) 74%, var(--dt2-text)); fill: context-stroke; }
 /* 主图是这节课的主角，纸面带一点蓝，不是一张白卡片 */
 .dt2-wb-figure.dt2-wb-scene .dt2-wb-paper { background: radial-gradient(130% 100% at 50% 0%, color-mix(in srgb, var(--dt2-accent) 15%, var(--dt2-raised)), color-mix(in srgb, var(--dt2-accent) 5%, var(--dt2-raised)) 72%); }

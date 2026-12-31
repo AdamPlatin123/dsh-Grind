@@ -7,6 +7,9 @@ import { useMemo, useState } from 'react'
 
 import { plainMath } from '../../../model/lecture/ink.js'
 import { Label } from '../../ui/label.js'
+import { bondsOf } from '../../../model/lecture/bonds.js'
+import { BondView } from './bond.js'
+import { FigureName } from './twins.js'
 import { BLOCK_R, boundsOf, centreOf, corners, dotsClear, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, TONES, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
 import { opened } from '../../../model/lecture/solid.js'
@@ -106,6 +109,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
   const spotOf = (state: State, id: string): Vec | undefined => state.tags.get(id) ?? state.places.get(id)
   const whereIs = (id: string): Vec | undefined => { const [a, b] = [spotOf(before, id), spotOf(now, id)]; return a && b ? blend(a, b, p) : b ?? a }
 
+  const chem = bondsOf(now.parts, (part) => endsOf(part, now.parts, now.places, px))
   const draw = (part: ScenePart): ReactNode => {
     const was = old.get(part.id)
     const leaving = !kept.has(part.id)
@@ -128,6 +132,8 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
       if (!ends) return null
       const about = centreOf(part, state.places)
       const [a, b] = ends
+      const bond = chem.bonds.get(part.id)
+      if (bond && said.text) return <g key={part.id} {...common} opacity={bond.reach === 'far' ? Math.max(opacity, show * 0.8) : opacity} className="dt2-wb-scene-line"><BondView bond={bond} a={toPx(a)} b={toPx(b)} text={said.text} bare={!chem.carbons.some((one) => one === bond.hub)} show={ease(show)} line={spot(`p${part.id}`, quote ?? spots.sceneLine, 'line')} label={{ className: 'dt2-wb-scene-aside', ...spot(`p${part.id}`, quote ?? '') }} /></g>
       return (
         <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-line">
           {Array.from({ length: part.around ?? 1 }, (_, i) => {
@@ -217,8 +223,10 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
   const ring = last ? ringOf(now.parts, last.id) : 0
   return (
     <div className="dt2-wb-figure dt2-wb-scene">
+      <FigureName label={item.action.label} said={now.parts.map(({ text }) => text)} />
       <svg className="dt2-wb-paper" width={w} height={h} role="group" aria-label={plainMath(item.action.label ?? copy.name)}>
         <defs>{[undefined, ...TONES].map(tone => <marker key={tone ?? 'base'} data-tone={tone} id={`dt2-wb-tip-${domId(item.at)}-${tone ?? 'base'}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path className="dt2-wb-scene-tip" d="M0 1L9 5L0 9z" /></marker>)}</defs>
+        {chem.carbons.map((at, i) => { const c = toPx(at); return <text key={i} className="dt2-wb-scene-aside" x={c.x} y={c.y + 5} opacity={solid(drawn.find(({ id }) => chem.bonds.get(id)?.hub === at))}>C</text> })}
         {ORDER.map((is) => <g key={is}>{drawn.filter((part) => part.is === is).map(draw)}</g>)}
         {open.map(({ id, hand, way }) => {
           const at = toPx(reach(now.places.get(id)!, way, REACH - 1.4))

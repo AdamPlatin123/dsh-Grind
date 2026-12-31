@@ -2,6 +2,7 @@
 import type { Item } from '../fold.js'
 import type { PlayerView } from '../player.js'
 import { stepActions } from '../../../model/lecture/types.js'
+import { twin } from './twins.js'
 
 /** 算作图的几样，宽白板上放在另一边。 */
 export const FIGURES: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'plot', 'plane', 'table', 'bars', 'timeline', 'brace', 'versus', 'picture', 'molecule', 'circuit', 'schematic', 'ray', 'physics', 'chalk', 'scene'])
@@ -30,12 +31,14 @@ export function splitting(kinds: ReadonlyMap<string, ReadonlySet<string>>): Read
  * 每一样只看排在它前面的，后面再讲多少，前面的都不会挪地方。
  */
 export interface Row { readonly notes: Item[]; readonly pictures: Item[] }
-export function pile(items: readonly Item[], drawn: boolean, main: boolean): Row[] {
+export function pile(items: readonly Item[], drawn: boolean, main: boolean, room = 0): Row[] {
   const rows: Row[] = [{ notes: [], pictures: [] }]
   // 导师在这一段里还要画图，书页和真题就摆在字那边，和图并排；不画，书页自己占图的那一边
   const big = ({ kind }: Item): boolean => (main ? isMain({ kind }) : SHEETS.has(kind) ? !drawn : SCALED.has(kind))
-  for (const item of items) {
-    if (big(item) && rows.at(-1)!.pictures.some(big)) rows.push({ notes: [], pictures: [] })
+  for (const [i, item] of items.entries()) {
+    // 连着的两张示意图是拿来对着看的，留在同一排
+    const beside = rows.at(-1)!.pictures.length === 1 && twin(items[i - 1], item, room)
+    if (big(item) && !beside && rows.at(-1)!.pictures.some(big)) rows.push({ notes: [], pictures: [] })
     const { notes, pictures } = rows.at(-1)!
     ;(big(item) || (!main && FIGURES.has(item.kind) && pictures.length <= notes.length) ? pictures : notes).push(item)
   }
