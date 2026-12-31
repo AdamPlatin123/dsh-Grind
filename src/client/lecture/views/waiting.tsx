@@ -27,7 +27,8 @@ export interface Brief { readonly ask?: string | undefined; readonly points: rea
 
 /** 第一段课要现备，得等一会儿。空等不如先想一想这一节要解决什么。 */
 /** 上面刚请他先想一想，下面就只写要讲到的几个名字，后面那半句多半就是答案。 */
-const teaser = ({ ask, points }: Brief): readonly string[] => (ask === undefined ? points : points.flatMap((point) => pointParts(point).term ?? []))
+/** 复习课的要点里常带一条「题眼：…」，那是做题的提示，不是这节要讲的词。 */
+const teaser = ({ ask, points }: Brief): readonly string[] => (ask === undefined ? points : points.flatMap((point) => pointParts(point).term ?? []).filter((term) => !/^(?:题眼|看题|易错|注意|提示|cue|tip|watch out)/i.test(term)))
 
 export function Preparing({ topic, since, brief, onSample }: { readonly topic: string; readonly since: number; readonly brief?: Brief | undefined; readonly onSample: (() => void) | undefined }): ReactNode {
   const copy = useText()
