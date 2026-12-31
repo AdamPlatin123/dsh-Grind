@@ -34,6 +34,7 @@ import type { Carried } from '../carry.js'
 import { takesWork } from '../../model/course/work.js'
 import type { Work } from '../../model/course/work.js'
 import { courseTables } from './tables.js'
+import { workFigureProblems } from '../../model/circuit/quiz.js'
 import { newWork } from './work.js'
 
 export { CourseError } from './guards.js'
@@ -333,7 +334,7 @@ export class CourseStore {
   /* --------------------------------------------------------- 小测 */
 
   /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-  addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work }: QuizArgs): Promise<CourseView> {
+  addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work, work_circuit: figure }: QuizArgs): Promise<CourseView> {
     return this.#write(async () => {
       const questions = readable(sent)
       // 在写队列内从最新讲稿重算，前一轮给过出卷提示也可能刚有学生举手。
@@ -353,7 +354,8 @@ export class CourseStore {
         const pending = lessons.find(one => (one.id === lessonId || one.id === course.open) && one.waitingForAnswer)
         if (pending) throw new CourseError('conflict', `lesson ${pending.id} has a pending question or answer. Follow the current lesson state and wait to make a quiz.`)
       }
-      const problems = quizProblems(view, lesson, questions)
+      const sets = work !== undefined && !check && !lesson.work && takesWork(course, lesson)
+      const problems = [...quizProblems(view, lesson, questions), ...(sets ? workFigureProblems(work, figure) : [])]
       if (problems.length) throw new CourseError('invalid-input', problems.join('; '))
       const no = Math.max(0, ...this.quizzes(sessionId).filter((quiz) => quiz.lessonId === lessonId).map((quiz) => quiz.no)) + 1
       await this.domain.table('quizzes').put(`${lessonKey(sessionId, lessonId)}--q${no}`, {
@@ -361,7 +363,7 @@ export class CourseStore {
         questions: asked(view, lesson, questions, shuffled, check ? places : undefined),
       })
       // 课后题一节一道。不留题的课、已经有了的，导师多给了也不收，不为这个退回
-      if (work && !check && !lesson.work && takesWork(course, lesson)) await this.domain.table('works').put(lessonKey(sessionId, lessonId), newWork(sessionId, lessonId, work))
+      if (sets) await this.domain.table('works').put(lessonKey(sessionId, lessonId), newWork(sessionId, lessonId, work, figure))
       if (check || requested) await this.domain.table('courses').put(sessionId, { ...course, ...(check ? { checking: undefined } : { quizRequest: undefined }) })
       return this.need(sessionId)
     })

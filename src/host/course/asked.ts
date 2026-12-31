@@ -1,7 +1,6 @@
 /** 导师交来的一份小测，理成存得下的样子：答案对得上选项、选项打乱、每一题记到哪个知识点上。 */
-import { copyCircuit } from '../../model/circuit/plan.js'
 import { readoutProblems, saveFigure } from '../../model/circuit/readout.js'
-import { circuitProblems } from '../../model/circuit/quiz.js'
+import { circuitProblems, questionCircuit } from '../../model/circuit/quiz.js'
 import { questionOf } from '../../model/book/exam.js'
 import { isWalk } from '../../model/course/gauge.js'
 import type { QuizArgs } from '../../model/course/schema.js'
@@ -39,7 +38,7 @@ export function asked({ course }: CourseView, lesson: LessonView, questions: Sen
     // 解析里说着「选 B」「第二项」的，一打乱就指错了，照导师给的顺序放
     const kept = keepsOrder({ question, options: given, why })
     const options = kept ? [...given] : shuffled(given)
-    return { question, ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:copyCircuit(circuit)}), options, right: typeof answer === 'string' ? options.indexOf(answer) : answer.map((one) => options.indexOf(one)).sort((a, b) => a - b), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
+    return { question, ...(lab && {lab: saveFigure(lab)}), ...(circuit && {circuit:questionCircuit(circuit)}), options, right: typeof answer === 'string' ? options.indexOf(answer) : answer.map((one) => options.indexOf(one)).sort((a, b) => a - b), why, ...(kept ? { kept } : {}), ...aim(point, of), ...(places ? { pause: places[place! - 1]! } : {}), ...(like === undefined ? {} : { like }) }
   })
 }
 

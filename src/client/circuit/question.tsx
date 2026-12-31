@@ -1,6 +1,7 @@
 /** 题图只读。解析和动手只在出示答案以后挂载，退出动手仍是同一道题的同一步。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { drawnOnly } from '../../model/circuit/drawn.js'
 import { copyCircuit } from '../../model/circuit/plan.js'
 import { ExperimentQuestion } from './experiment.js'
 import type { Circuit, LabFigure } from '../../model/circuit/plan.js'
@@ -52,6 +53,6 @@ export function QuestionFigure({circuit,lab,answered=true,compact=false}:{
 }):ReactNode{
   if(lab)return <ExperimentQuestion lab={lab} answered={answered}/>
   if(!circuit)return null
-  if(!answered)return <div className="dt2-dc" data-dc-mode="question"><Drawing circuit={copyCircuit(circuit,true)}/></div>
+  if(!answered||drawnOnly(circuit))return <div className="dt2-dc" data-dc-mode="question"><Drawing circuit={copyCircuit(circuit,!answered)}/></div>
   return <Explanation key={JSON.stringify(circuit)} d={circuit} compact={compact}/>
 }

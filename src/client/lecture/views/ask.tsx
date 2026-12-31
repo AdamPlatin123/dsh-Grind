@@ -9,6 +9,7 @@ import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import { judged, rightOf } from '../../../model/lecture/ask.js'
 import { skipExplanation } from '../../../model/lecture/instant.js'
+import { aboutCircuits, lowerNames } from '../../../model/lecture/quantity-names.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { typedMath } from '../../../model/lecture/typed.js'
 import { useLocale, useText } from '../text.js'
@@ -17,8 +18,18 @@ import { useLocale, useText } from '../text.js'
 const SQUARE = /\[([^[\]\u2e80-\uffef]*[+\-−*/^√][^[\]\u2e80-\uffef]*)\](?:_\(?([-−]?(?:\d+|[a-zA-Zπ∞]))\)?\^\(?([-−]?(?:\d+|[a-zA-Zπ∞]))\)?)?/g
 const typesetIn = (text: string): string => (/[⌊⌋]/.test(text) ? typedMath(text) : typedMath(text.replace(SQUARE, (all, inside: string, from?: string, to?: string) => (/[a-zA-Z]{2}/.test(inside) ? all : `(⌊${inside}⌋)${from ? `_(${from})^(${to})` : ''}`)))
   .replace(/\(\\lfloor\s?|\(⌊/g, '[').replace(/\\rfloor\s?\)|⌋\)/g, ']'))
+/** 讲电路时打的 gm、vo、RC 是一个量，不是两个字母相乘；1.25 mA、3 kΩ 的单位立着写。 */
+const AMOUNT = /(\d)\s*((?:[munpkM]|\\mu ?)?(?:V|A|F|H|Hz|\\Omega)(?:\/(?:[munpkM]?(?:V|A)))?)(?![a-zA-Z_])/g
+const inCircuit = (text: string): string => {
+  if (!aboutCircuits(text)) return typesetIn(text)
+  return typesetIn(lowerNames(text.replace(/(?<=[a-zA-Z\d)])-(?=[a-zA-Z(])/g, ' - '), true, (head, low) => `${head}_${low.length > 1 ? `(${low})` : low}`))
+    .split(/(\$[^$]+\$)/).map((piece, i) => (i % 2 === 1
+      ? piece.replace(AMOUNT, (_, n: string, unit: string) => `${n}\\ \\mathrm{${unit}}`)
+      // 整条式子认不出来的，量名自己也要放低
+      : piece.replace(/([a-zA-Z])_(?:\((\w+)\)|([\wπ]))/g, (_, head: string, word?: string, one?: string) => `$${head}_{${word ? `\\mathrm{${word}}` : one}}$`))).join('')
+}
 /** 学习者打的式子排成式子。键盘上打不出 π 和 √，都是打 pi、sqrt；挨着运算符号的 I1 是 I₁。单位留在外面，不然排成斜的。 */
-export const typed = (text: string): string => (text.includes('$') ? text : typesetIn(text
+export const typed = (text: string): string => (text.includes('$') ? text : inCircuit(text
   .replace(/∫\s*\(\s*([^()到]{1,6}?)\s*到\s*([^()到]{1,6}?)\s*\)/g, '∫_($1)^($2) ')
   .replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
   .replace(/(?<![a-zA-Z])([A-Z])(\d)(?=\s*[=+\-*/×])|(?<=[=+\-*/×]\s*)([A-Z])(\d)(?![\d.a-zA-Z])/g, (_, a: string, i: string, b: string, j: string) => `${a ?? b}_${i ?? j}`))

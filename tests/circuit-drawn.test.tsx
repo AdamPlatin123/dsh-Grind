@@ -2,9 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { Drawing } from '../src/client/circuit/drawing.js'
+import { QuestionFigure } from '../src/client/circuit/question.js'
 import { AC_PATH, COMMON_EMITTER } from '../src/host/lecture/demo-guidance.js'
 import { checkDrawing, diagramFacts } from '../src/model/circuit/lesson.js'
 import type { Circuit } from '../src/model/circuit/plan.js'
+import { circuitProblems, questionCircuit, workFigureProblems } from '../src/model/circuit/quiz.js'
 import { BoardCircuitSchema, CircuitSchema } from '../src/model/circuit/schema.js'
 import { solveDC } from '../src/model/circuit/solve.js'
 
@@ -41,4 +43,20 @@ describe('只画接线的电路图', () => {
     expect(html).toMatch(/V<tspan[^>]*>CC<\/tspan>|<tspan[^>]*>V<\/tspan><tspan[^>]*>CC<\/tspan>/)
     expect(html).not.toMatch(/textLength/)
   })
+})
+
+it('小测和课后题也能带放大电路的图：报了一堆元件值却没图的退回，图上印了答案的也退回',()=>{
+  const question='某分压偏置共射级 $R_1=82\\,\\mathrm{k}\\Omega$、$R_2=18\\,\\mathrm{k}\\Omega$，集电极电阻 $R_C=2.2\\,\\mathrm{k}\\Omega$，$r_\\pi$ 是多少？'
+  const q={question,options:['1.67 kΩ','6 kΩ'],answer:'1.67 kΩ'}
+  expect(circuitProblems(q)).toHaveLength(1)
+  expect(circuitProblems({...q,circuit:COMMON_EMITTER})).toEqual([])
+  expect(circuitProblems({...q,circuit:{...COMMON_EMITTER,hide:'R1'}})).toEqual([])
+  expect(circuitProblems({...q,circuit:{...COMMON_EMITTER,parts:COMMON_EMITTER.parts.map(p=>p.id==='Q1'?{...p,note:'rπ=1.67 kΩ'}:p)}}).join()).toContain('prints the answer')
+  expect(circuitProblems({...q,question:'共射级的输出为什么和输入反相？'})).toEqual([])
+  expect(workFigureProblems(question)).toHaveLength(1)
+  expect(workFigureProblems(question,COMMON_EMITTER)).toEqual([])
+  expect(questionCircuit({...COMMON_EMITTER,hide:'R1'})).not.toHaveProperty('hide')
+  const html=renderToStaticMarkup(<QuestionFigure circuit={COMMON_EMITTER} answered />)
+  expect(html).toContain('data-dc-mode="question"')
+  expect(html).not.toContain('自己试试')
 })

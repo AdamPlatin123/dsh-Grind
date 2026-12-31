@@ -131,7 +131,7 @@ export function layout(d:Circuit): Layout|Fault {
 /** 给导师和导出的纯文字笔记保留原图所需的条件。只含输入，不含电流、节点电位或求解步骤。 */
 /** 存成文件的笔记里画不了图，用话写清题图里有什么。接线回课里看原图。 */
 export function inWords(d:Circuit,zh:boolean):string{
-  const parts=d.parts.map(p=>[partName(p,zh),p.id,...(p.value!==undefined?[num(p.value)+' '+(resistive(p)?'Ω':'V')]:
+  const parts=d.parts.map(p=>[partName(p,zh),p.id,...(p.note!==undefined?[p.note]:p.value!==undefined?[num(p.value)+' '+(resistive(p)?'Ω':'V')]:
     p.closed===undefined?[]:[p.closed?(zh?'闭合':'closed'):(zh?'断开':'open')])].join(' '))
   return zh?`题图里有：${parts.join('、')}。怎么接的，看课里小测的原图。`:`In the diagram: ${parts.join(', ')}. Open the quiz in the course to see the wiring.`
 }

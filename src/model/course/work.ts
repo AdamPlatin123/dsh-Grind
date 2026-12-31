@@ -7,6 +7,8 @@
  *
  * 这里只有类型和小函数，两边都能直接用；zod 定义在 `schema.ts`。
  */
+import { netlist } from '../circuit/plan.js'
+import type { Circuit } from '../circuit/plan.js'
 import { wrongSums } from '../sums/check.js'
 import { isWalk } from './gauge.js'
 import { isSprint } from './sprint.js'
@@ -35,6 +37,8 @@ export interface Work {
   lessonId: string
   createdAt: string
   question: string
+  /** 题目里的电路图。 */
+  circuit?: Circuit | undefined
   turns: WorkTurn[]
   skippedAt?: string | undefined
   /** 要不要先补那一块底子，学习者说的。 */
@@ -96,10 +100,12 @@ const quoted = (lines: readonly string[]): string[] => lines.map((line, i) => { 
 const where = ({ line = 0 }: WorkReview): string => (line === 0 ? 'before the first line' : `at line ${line}`)
 
 /** 交上来等着看的那一份。 */
-function handedLines({ lessonId, question, turns }: Work): string[] {
+const given = ({ question, circuit }: Work): string => JSON.stringify(question) + (circuit ? ` [${netlist(circuit)}]` : '')
+function handedLines(work: Work): string[] {
+  const { lessonId, turns } = work
   const [turn, before] = [turns.at(-1)!, turns.at(-2)?.review]
   return [
-    `Homework of ${lessonId}, handed in and waiting for you. The problem: ${JSON.stringify(question)}`,
+    `Homework of ${lessonId}, handed in and waiting for you. The problem: ${given(work)}`,
     ...(before ? [`You already looked at an earlier version and told them: ${JSON.stringify(before.say)}. This is what they have now.`] : []),
     turn.lines.length ? 'Their work, one line for each step:' : 'They wrote no line.', ...quoted(turn.lines),
     ...(turn.stuck ? [`They stopped ${turn.lines.length ? `after line ${turn.lines.length}` : 'before the first line'} and say they do not know how to go on.`] : []),
@@ -122,7 +128,7 @@ export function workLines({ lessons }: Pick<CourseView, 'lessons'>, next: Lesson
   if (!next || !from || !turn || !review) return handed
   return [
     ...handed,
-    `Begin ${next.id} with the homework of ${from.lessonId} (see HOMEWORK): they ${review.verdict === 'stuck' ? 'could not go on' : 'went wrong'} ${where(review)}. The problem: ${JSON.stringify(from.question)} Their work:`, ...quoted(turn.lines),
+    `Begin ${next.id} with the homework of ${from.lessonId} (see HOMEWORK): they ${review.verdict === 'stuck' ? 'could not go on' : 'went wrong'} ${where(review)}. The problem: ${given(from)} Their work:`, ...quoted(turn.lines),
     `You told them: ${JSON.stringify(review.say)}${review.cause ? ` Your note to yourself: ${JSON.stringify(review.cause)}` : ''}`,
   ]
 }

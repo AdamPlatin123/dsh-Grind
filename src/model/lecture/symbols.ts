@@ -296,5 +296,5 @@ export function withSymbols(text: string): string {
   return text.replace(RANGE, (all, minusA: string, a: string, to: string, minusB: string, b: string, at: number) => {
     const [low, high] = [[minusA, a] as const, [minusB, b] as const].map(([minus, one]) => { const value = /^\d/.test(one) ? one : numberOf(one); return minus && value ? `$-${value}$` : value })
     return low === undefined || high === undefined ? all : `从 ${low} ${to.trim()} ${high}${/[\u3400-\u9fff]/.test(text[at + all.length] ?? '') ? ' ' : ''}`
-  }).split(/(\$[^$]+\$)/).map((piece, i) => (i % 2 === 1 ? piece : swap(piece))).join('')
+  }).split(/(\$[^$]+\$(?:\s*[kKMm]\s?Ω)?)/).map((piece, i) => (i % 2 === 1 ? piece : swap(piece))).join('')
 }

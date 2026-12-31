@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Course, CourseView, LessonView } from '../../model/course/types.js'
 import { asksBridge, isHandedIn, lastTurn, troubleIn, wantsWork } from '../../model/course/work.js'
 import type { Work, WorkReview } from '../../model/course/work.js'
+import { QuestionFigure } from '../circuit/question.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line, Roomy, Words } from '../ui/words.js'
@@ -108,6 +109,7 @@ export function WorkPage({ view, lesson, work, onChat }: { readonly view: Course
       <header>
         <p className="dt2-muted">{copy.title}</p>
         <div className="dt2-work-q"><Roomy><Words text={work.question} /></Roomy></div>
+        <QuestionFigure circuit={work.circuit} answered={false} />
         {writing && !review && <p className="dt2-muted">{copy.hint}</p>}
       </header>
       {writing ? <>{review && <Review review={review} />}<Editor lesson={lesson} work={work} review={review} onSent={() => setEditing(false)} /></> : (
