@@ -82,9 +82,11 @@ export interface RemoteVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly legacy?: boolean | undefined
   readonly warmed?: boolean | undefined
+  /** 仅在发给远端合成接口前转换朗读文本，不影响字幕进度和本地兜底声音。 */
+  readonly read?: ((text: string) => string) | undefined
 }
 
-export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm }: RemoteVoiceOptions): Voice {
+export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm, read }: RemoteVoiceOptions): Voice {
   const isGptSovits = choice.startsWith('gptsovits:')
   const clips = new Map<string, Promise<string>>()
   let warmed = initiallyWarm ?? !isGptSovits
@@ -105,7 +107,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   const load = (text: string, priority: 'play' | 'prefetch'): Promise<string> => {
     const known = clips.get(text)
     if (known) return known
-    const next = clip({ text, voice: choice, locale, priority, legacy })
+    const spoken = read ? read(text) : text
+    const next = clip({ text: spoken, voice: choice, locale, priority, legacy })
     clips.set(text, next)
     // 没拿到的不留着，下次再要
     next.catch(() => clips.delete(text))
@@ -229,8 +232,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
 }
 
 /** DeepSeek 的声音。 */
-export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem, detail?: string) => void): Voice {
-  return remoteVoice(id, { backup, onTrouble, legacy: true })
+export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem, detail?: string) => void, read?: (text: string) => string): Voice {
+  return remoteVoice(id, { backup, onTrouble, legacy: true, read })
 }
 
 function play(url: string, text: string, { rate, from = 0, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {

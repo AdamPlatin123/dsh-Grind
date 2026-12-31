@@ -3,7 +3,7 @@
  * 学习者自己选了 DeepSeek、GPT-SoVITS 或别的语音服务时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
-import { asRead, asTingtingReads } from '../../model/lecture/readings.js'
+import { asDeepSeekReads, asRead, asTingtingReads } from '../../model/lecture/readings.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
@@ -118,8 +118,12 @@ export interface ChosenVoiceOptions {
 export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem, detail?: string) => void, { onStatus, warmed, alone = false }: ChosenVoiceOptions = {}): Promise<Voice | undefined> {
   const parsed = parseVoiceChoice(choice)
   const own = alone && parsed.provider !== 'system' ? undefined : await systemVoice(locale, parsed.provider === 'system' ? parsed.name : undefined)
+  if (parsed.provider === 'deepseek') {
+    const backup = own && locale === 'zh' ? wellRead(own) : own
+    const found = cloudVoice(parsed.voice, backup, onTrouble, locale === 'zh' ? asDeepSeekReads : undefined)
+    return alone ? found : steady(found, () => { onTrouble('lost') })
+  }
   const found = parsed.provider === 'system' ? own
-    : parsed.provider === 'deepseek' ? cloudVoice(parsed.voice, own, onTrouble)
     : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed })
   const voice = found && (alone && parsed.provider !== 'system' ? found : steady(found, () => { onTrouble('lost') }))
   return voice && locale === 'zh' ? wellRead(voice) : voice

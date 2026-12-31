@@ -136,4 +136,23 @@ describe('系统语音', () => {
     stop(); spoken[0]!.onstart!(); spoken[0]!.onend!()
     expect(events).toEqual([])
   })
+  it('DeepSeek 中文走单字 Unicode 拼音，失败切回系统语音时仍走同音字表；英文课不动', async () => {
+    const spoken = install([local, { ...local, name: 'Samantha', lang: 'en-US' }])
+    const sent: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      sent.push((JSON.parse(String(init?.body)) as { text: string }).text)
+      return new Response(JSON.stringify({ error: { code: 'failed' } }), { status: 500 })
+    }))
+    const zh = (await chosenVoice('zh', 'deepseek:stella', () => {}))!
+    zh.speak('样本方差和光滑曲线，它是奇函数。', log().options)
+    await vi.waitFor(() => expect(spoken.length).toBeGreaterThan(0))
+    expect(sent[0]).toBe('样本方差和光滑qū线，它是奇函数。')
+    // 切回系统兜底声音时，收到的是同音字替换后的文本，不带 Unicode 拼音
+    expect(spoken.at(-1)!.text).toBe('样本方插和光滑曲线，它是基函数。')
+
+    const en = (await chosenVoice('en', 'deepseek:stella', () => {}))!
+    en.speak('Plot the 曲线 here.', log().options)
+    await vi.waitFor(() => expect(sent.length).toBe(2))
+    expect(sent[1]).toBe('Plot the 曲线 here.')
+  })
 })
