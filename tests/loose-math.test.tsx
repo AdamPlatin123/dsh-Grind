@@ -42,7 +42,17 @@ describe('LaTeX 的各种写法都认', () => {
     ['矩阵 \\begin{pmatrix}1 & 0\\\\\n0 & 1\\end{pmatrix}', String.raw`矩阵 $\begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix}$`],
     [String.raw`**重点** \Delta x \ne 0`, String.raw`**重点** $\Delta x \ne 0$`],
   ])('%s', (written, shown) => { expect(dollared(written)).toBe(shown); expect(dollared(shown)).toBe(shown) })
-  it.each([String.raw`正则 \d+\w`, String.raw`C:\temp\data`, '`\\frac{1}{2}`', String.raw`\frac{1}{2`, '```\n\\(x\\)\n```'])('不是公式的不动：%s', (text) => { expect(dollared(text)).toBe(text) })
+  it.each([
+    [String.raw`幂的运算规则：((a^m)^n=a^{m\times n}\)`, String.raw`幂的运算规则：$(a^m)^n=a^{m\times n}$`],
+    [String.raw`幂的运算规则：\((a^m)^n=a^{m\times n})`, String.raw`幂的运算规则：$(a^m)^n=a^{m\times n}$`],
+    [String.raw`规则：(a^m)^n=a^{m\times n}\)，记住`, String.raw`规则：$(a^m)^n=a^{m\times n}$，记住`],
+    [String.raw`规则：\((a^m)^n=a^{m\times n}`, String.raw`规则：$(a^m)^n=a^{m\times n}$`],
+    [String.raw`规则：[\frac{1}{2}\]`, String.raw`规则：$\frac{1}{2}$`],
+    [String.raw`The rule ((a^m)^n=a^{m\times n}\) holds`, String.raw`The rule $(a^m)^n=a^{m\times n}$ holds`],
+    [String.raw`规则：((a^m)^n=a^{mn}\)`, String.raw`规则：$(a^{m})^{n}=a^{mn}$`],
+  ])('两头的括号有一头少了反斜杠：%s', (written, shown) => { expect(dollared(written)).toBe(shown); expect(renderToStaticMarkup(<Line text={written} />)).not.toContain('katex-error') })
+  it.each([String.raw`正则里 \( 是左括号`, String.raw`用 \(abc) 来匹配`, String.raw`\( 和 \frac{1}{2} \(`])('落单的括号不像公式的，不排成红字：%s', (text) => { expect(renderToStaticMarkup(<Line text={text} />)).not.toContain('katex-error') })
+  it.each([String.raw`正则 \d+\w`, String.raw`C:\temp\data`, 'LaTeX 写作 `\\frac{1}{2}`', '```\n\\(x\\)\n```'])('不是公式的不动：%s', (text) => { expect(dollared(text)).toBe(text) })
   it('标题、列表开头的记号留在外面', () => {
     expect(parseInk('# \\frac{1}{2}\n- \\alpha + 1\n1. \\beta = 2').map(({ kind, units }) => `${kind}:${units.map((unit) => unit.kind).join()}`)).toEqual(['heading:math', 'bullet:math', 'number:math'])
   })

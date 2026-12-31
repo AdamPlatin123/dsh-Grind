@@ -13,7 +13,7 @@ import { useGaugeText } from './gauge-text.js'
 import { Often } from './often.js'
 import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
-import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, useCourse } from './state.js'
+import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, skipQuiz, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
 
@@ -140,7 +140,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   const item = quiz.items[at]!
   return (
     <div className="dt2-cq" data-dt2-course="quiz">
-      <QuestionCard key={`${quiz.no}:${at}`} item={item} at={at} total={total} busy={busy} failed={error !== null} after={<><LikeThis like={item.like} exam={view.course.exam} /><Hear lesson={lesson} quiz={quiz} item={item} onChat={onChat} /></>} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} />
+      <QuestionCard key={`${quiz.no}:${at}:${item.question}`} item={item} at={at} total={total} busy={busy} failed={error !== null} after={<><LikeThis like={item.like} exam={view.course.exam} /><Hear lesson={lesson} quiz={quiz} item={item} onChat={onChat} /></>} onPick={(choice) => { stay(at); void answerQuiz(lesson.id, quiz.no, at, choice) }} onNext={() => stay(at + 1)} onBack={() => stay(at - 1)} onSkip={() => { stay(at); void skipQuiz(lesson.id, quiz.no, at) }} />
     </div>
   )
 }

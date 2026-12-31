@@ -57,7 +57,7 @@ function useGlide(top: number, ready: boolean): { readonly current: HTMLDivEleme
 /** 要圈的话在这一页上，只是不知道印在哪：写在纸的上面。整页很高，写在下面就看不见了。 */
 export function Said({ lines }: { readonly lines: readonly string[] }): ReactNode {
   const copy = useBookText()
-  return lines.length > 0 && <p className="dt2-wb-page-said">{copy.said}{lines.map((text, i) => <q key={i}>{text}</q>)}</p>
+  return lines.length > 0 && <p className="dt2-wb-page-said">{copy.said}{lines.map((text, i) => <q key={i}><Line text={text} /></q>)}</p>
 }
 
 /** 导师给的是百分之几，出了纸边的那一截不要。 */
@@ -113,7 +113,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
       </figcaption>
       <Said lines={unplaced} />
       {sheet === null ? (
-        <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{told}</p>{quoted.map((text, i) => <q key={i}>{text}</q>)}</div>
+        <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{told}</p>{quoted.map((text, i) => <q key={i}><Line text={text} /></q>)}</div>
       ) : (
         <div className="dt2-wb-page-view" data-above={top > 4 ? '' : undefined} data-below={top + shown < high - 4 ? '' : undefined} style={{ width: wide, height: shown }}>
           <div ref={paper} className="dt2-wb-page-paper" data-book={book} data-no={no} role="img" aria-label={label} style={{ width: wide, height: high }}>

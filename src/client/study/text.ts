@@ -47,7 +47,8 @@ const zh = {
   learnReply: '拿去学：照着这段回答上一课', learnFile: '学这份', learnFileHint: '照着这个文件上一课', material: { file: '照着文件学', chat: '照着一段回答学' }, dropMaterial: '不用这份材料',
   topicPlaceholders: { short: '想弄懂什么？比如：CPU 是怎么从内存里取数据的', long: '想学会什么？比如：从零开始学 Python', review: '要考什么？比如：明天考高数，极限和导数', paper: '先把论文放进来，PDF、Word 都行' } satisfies Record<CourseKind, string>,
   more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
-  startFailed: '没有开始成功，写好的内容还在，请再试一次。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
+  startFailed: '没有开始成功，写好的内容还在，请再试一次。', startWhy: (why: string) => `还是不行的话，把这一行截图发给我们：${why}`,
+  startSlow: '等了很久没有回应，电脑可能正忙。写好的内容还在，过一会儿再点一次「开始」。', startGone: '带来的资料里，有一份已经不在这台电脑上了。点它右上角的叉去掉，重新放一次再开始。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
   pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的', gone: '最近删除' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
   pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来、删除', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
   removing: {
@@ -114,7 +115,8 @@ const en: StudyCopy = {
   learnReply: 'Learn this: take a lesson based on this answer', learnFile: 'Learn this', learnFileHint: 'Take a lesson based on this file', material: { file: 'Based on a file', chat: 'Based on an answer' }, dropMaterial: 'Do not use this material',
   topicPlaceholders: { short: 'What do you want to understand? e.g. how a CPU reads data from memory', long: 'What do you want to learn? e.g. Python from scratch', review: 'What is the exam about? e.g. calculus tomorrow: limits and derivatives', paper: 'Add the paper first, as a PDF or Word file' },
   more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
-  startFailed: 'That did not start. Your text is still here, so please try again.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
+  startFailed: 'That did not start. Your text is still here, so please try again.', startWhy: (why) => `If it keeps failing, send us a screenshot of this line: ${why}`,
+  startSlow: 'There was no answer for a long time. The computer may be busy. Your text is still here, so please press Start again in a moment.', startGone: 'One of the materials is no longer on this computer. Remove it with its cross, add it again, then start.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
   pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away', gone: 'Recently deleted' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
   pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename, put away or delete', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
   removing: {

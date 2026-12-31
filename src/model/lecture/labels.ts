@@ -42,7 +42,7 @@ export function plainMath(text: string): string {
     out = next
   }
   return out.replace(/\^([^({\s])/g, (_, one: string) => shifted(one, UP, '^')).replace(/_([^({\s])/g, (_, one: string) => shifted(one, DOWN, '_'))
-    .replace(/\\\\/g, '; ').replace(/&/g, ' ').replace(/\\(?:begin|end)\{[^{}]*\}/g, '').replace(/\\([a-zA-Z]+)/g, '$1')
+    .replace(/\\\\/g, '; ').replace(/&/g, ' ').replace(/\\(?:begin|end)\{[^{}]*\}/g, '').replace(/\\(?:[dtc]?frac|d?binom|sqrt|left|right|middle|begin|end|text\w*|math\w+|operatorname|overline|underline|displaystyle|limits|quad|qquad)(?![a-zA-Z])/g, ' ').replace(/\\([a-zA-Z]+)/g, '$1')
     .replace(/\\[,;:! ]/g, ' ').replace(/[{}\\]/g, '').replace(/ {2,}/g, ' ').trim()
 }
 

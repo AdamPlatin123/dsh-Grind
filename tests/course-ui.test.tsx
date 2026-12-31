@@ -509,6 +509,23 @@ describe('小测', () => {
     await press($(it, '[data-dt2-action="next-question"]'))
     expect($(it, '.dt2-cq-result [data-dt2-lettered]').textContent).toBe('A 1B 2')
   })
+  it('能回头看上一题，也能先跳过', async () => {
+    const it = await board()
+    const disabled = (name: string): boolean => ($(it, `[data-dt2-action="${name}"]`) as HTMLButtonElement).disabled
+    expect(disabled('last-question')).toBe(true)
+    await press($(it, '[data-dt2-action="skip-question"]'))
+    expect(posts.at(-1)).toMatchObject({ path: '/quiz/skip', body: { no: 1, index: 0 } })
+    await press(options(it)[1]!)
+    await press($(it, '[data-dt2-action="next-question"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('2 + 2 = ?')
+    // 最后一题没有可跳的了
+    expect(disabled('skip-question')).toBe(true)
+    await press($(it, '[data-dt2-action="last-question"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('1 + 1 = ?')
+    expect($(it, '.dt2-verdict').dataset.right).toBe('true')
+    await press($(it, '[data-dt2-action="ahead-question"]'))
+    expect($(it, '.dt2-quiz-card').dataset.answered).toBe('false')
+  })
   it('说不准也是一种回答', async () => {
     const it = await board()
     await press($(it, '[data-dt2-action="unsure"]'))

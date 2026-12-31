@@ -3,7 +3,7 @@
  * 学习者自己选了 DeepSeek、GPT-SoVITS 或别的语音服务时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
-import { asRead } from '../../model/lecture/readings.js'
+import { asRead, asTingtingReads } from '../../model/lecture/readings.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
@@ -147,12 +147,13 @@ export async function systemVoice(locale: Locale, name?: string): Promise<Voice 
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return undefined
   const chosen = await pickLocal(synth, locale, name)
   if (!chosen) return undefined
+  const tingting = /ting-?ting|婷婷/i.test(`${chosen.name} ${chosen.voiceURI}`)
   /** 这个声音会不会报念到哪个字。念过一句才知道；会报的，报了第一个字才算真的出声了。 */
   let tells: boolean | undefined
   return {
     silent: false,
     speak(whole, { rate, from = 0, onStart, onProgress, onEnd, onFail }) {
-      const text = whole.slice(from)
+      const text = tingting ? asTingtingReads(whole.slice(from)) : whole.slice(from)
       let stop = (): void => {}
       const attempt = (again: boolean): void => {
         const utterance = new SpeechSynthesisUtterance(text)

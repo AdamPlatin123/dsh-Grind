@@ -333,6 +333,8 @@ export const requestQuiz = (lessonId: string): Promise<boolean> => act('/quiz', 
 export async function startCheck(lessonId: string): Promise<void> { if (await act('/check', { lessonId })) patch({ tab: 'check' }) }
 export const declineCheck = (lessonId: string): void => patch({ declined: [...state.declined, lessonId] })
 export const answerQuiz = (lessonId: string, no: number, index: number, choice: number | null): Promise<boolean> => act('/quiz/answer', { lessonId, no, index, choice })
+/** 先跳过这一题，它排到最后。 */
+export const skipQuiz = (lessonId: string, no: number, index: number): Promise<boolean> => act('/quiz/skip', { lessonId, no, index })
 
 type Destination = 'board' | 'chat' | null
 export interface QuestionSource { readonly lesson: string; readonly quiz: number; readonly question: number }

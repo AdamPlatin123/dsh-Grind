@@ -102,6 +102,13 @@ describe('一节节上课', () => {
     // 没答的题，答案不会先送到界面上
     expect(before.quiz!.items.every((item) => item.right === undefined && item.why === undefined)).toBe(true)
 
+    // 先跳过第一题：它排到最后，答过的、最后一题都不能跳
+    const [first, second] = before.quiz!.items.map(({ question }) => question)
+    const skipped = await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 0 })
+    expect(skipped.view.lessons[0]!.quiz!).toMatchObject({ answered: 0, items: [{ question: second }, { question: first }] })
+    expect((await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 1 })).status).toBe(409)
+    await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 0 })
+
     // 选项存的时候洗过牌，正确答案不会总在同一个位置
     const two = before.quiz!.items[0]!.options.indexOf('2')
     const right = await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: two })

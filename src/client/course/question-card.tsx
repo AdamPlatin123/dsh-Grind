@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import type { QuizItem } from '../../model/course/types.js'
 import { pointsByPlace } from '../../model/options.js'
 import { Choice } from '../ui/answer.js'
+import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line, Words } from '../ui/words.js'
 import { useChoiceKeys } from './parts.js'
@@ -41,13 +42,16 @@ export interface QuestionCardProps {
   readonly failed: boolean
   readonly onPick: (choice: number | null) => void
   readonly onNext: () => void
+  /** 回头看上一题、先跳过这一题。给了 `onBack` 才有这两个按钮。 */
+  readonly onBack?: () => void
+  readonly onSkip?: () => void
   /** 放在进度右边：这题从哪儿来。 */
   readonly from?: ReactNode
   /** 答完以后，接在原因下面。 */
   readonly after?: ReactNode
 }
 
-export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, from, after }: QuestionCardProps): ReactNode {
+export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, onBack, onSkip, from, after }: QuestionCardProps): ReactNode {
   const copy = useCourseText()
   const answered = item.right !== undefined
   const right = answered && item.chosen === item.right
@@ -65,6 +69,14 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
         <span className="dt2-grill-dots" aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-on={i <= at ? '' : undefined} />)}</span>
         <span>{copy.counter(at + 1, total)}</span>
         {from}
+        {onBack && (
+          <span className="dt2-quiz-steps">
+            <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="last-question" disabled={busy || at === 0} onClick={onBack}><Icon name="back" size={16} />{copy.lastQuestion}</button>
+            {answered
+              ? <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="ahead-question" disabled={at + 1 >= total} onClick={onNext}>{copy.nextQuestion}<Icon name="forward" size={16} /></button>
+              : <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-question" title={copy.putOffHint} disabled={busy || at + 1 >= total} onClick={onSkip}>{copy.putOff}<Icon name="forward" size={16} /></button>}
+          </span>
+        )}
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
       <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} answered={answered} />

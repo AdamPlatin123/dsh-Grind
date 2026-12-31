@@ -80,7 +80,7 @@ function PauseCard({ pause, cover, onLook }: { readonly pause: PauseView; readon
       <header><b>{[copy.pauseKinds[kind], ...(result ? [copy.pauseStates[result]] : [])].join(' · ')}</b><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="look-at" aria-label={copy.pauseLook} title={copy.pauseLook} onClick={onLook}><Icon name="board" size={15} /></button></header>
       <p><strong>{pauseName(pause)}</strong></p>
       {kind === 'circle' && said !== '' && <p><Line text={copy.pauseAsked(said)} /></p>}
-      {kind === 'ask' && during && <p className="dt2-muted">{copy.pauseDuring(during)}</p>}
+      {kind === 'ask' && during && <p className="dt2-muted"><Line text={copy.pauseDuring(during)} /></p>}
       <p>{!saysWhy(pause) && copy.pauseTaught('')}{cover === null ? told : <Cloze label={cover}>{told}</Cloze>}</p>
     </article>
   )

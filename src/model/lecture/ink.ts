@@ -5,6 +5,7 @@
  * 所以检查通过的圈，界面一定找得到。不依赖 zod、React 和宿主。
  */
 import { struck } from '../text.js'
+import { healed, unswallowed } from './heal.js'
 import { dollared } from './loose.js'
 
 export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean }
@@ -15,7 +16,7 @@ export type Unit = CharUnit | MathUnit
 export type BlockKind = 'heading' | 'text' | 'bullet' | 'number' | 'code' | 'math'
 export interface Block { readonly kind: BlockKind; readonly marker?: string; readonly units: readonly Unit[] }
 
-const INLINE = /\$([^$\n]+)\$|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g
+const INLINE = /\$(?!\s)([^$\n]*[^$\s])\$(?!\d)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g
 
 function chars(text: string, bold: boolean, code: boolean): CharUnit[] {
   return Array.from(text, (ch) => ({ kind: 'char', ch, bold, code }))
@@ -38,7 +39,7 @@ function inline(text: string, bold = false): Unit[] {
 
 /** 模型有时把换行多转义一次。只有整段没有真换行时才还原，避免改坏代码和公式（`\nabla`、`\neq`）。 */
 export function normalizeInk(text: string): string {
-  const unix = struck(text).replace(/\r\n?/g, '\n')
+  const unix = unswallowed(struck(text)).replace(/\r\n?/g, '\n')
   return unix.includes('\n') ? unix : unix.replace(/\\n(?![a-zA-Z])/g, '\n')
 }
 
@@ -105,8 +106,8 @@ export function formulasIn(source: string): string[] {
   return unitsOf(parseInk(source)).flatMap((unit) => (unit.kind === 'math' ? [unit.tex] : []))
 }
 
-/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉。 */
-export const bareTex = (tex: string): string => tex.trim().replace(/^\$+|\$+$/g, '').trim()
+/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉，写坏的补好。 */
+export const bareTex = (tex: string): string => healed(tex.trim().replace(/^\$+|\$+$/g, '').trim())
 
 export { plainMath } from './labels.js'
 

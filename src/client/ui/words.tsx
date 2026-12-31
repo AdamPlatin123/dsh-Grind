@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { Fragment } from 'react'
 
-import { dollared } from '../../model/lecture/loose.js'
+import { dollared, uncoded } from '../../model/lecture/loose.js'
 import { struck } from '../../model/text.js'
 import { InlineRichText, RichText } from '../views/rich-text.js'
 import { tex } from './tex.js'
@@ -24,9 +24,9 @@ const dress = (plain: Plain) => (text: string): ReactNode =>
 const dressed = dress(asIs)
 
 /** 题目、选项、原因：可能有代码块。 */
-export const Words = ({ text }: { readonly text: string }): ReactNode => <RichText text={text} plain={dressed} />
+export const Words = ({ text }: { readonly text: string }): ReactNode => <RichText text={uncoded(text)} plain={dressed} />
 /** 课名、目标、要点这类一行的字。 */
-export const Line = ({ text }: { readonly text: string }): ReactNode => <InlineRichText text={text} plain={dressed} />
+export const Line = ({ text }: { readonly text: string }): ReactNode => <InlineRichText text={uncoded(text)} plain={dressed} />
 
 const safe = (word: string): string => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** 英文要整个词对上，中文照字找；长的先找，免得「线性组合」里只认出「组合」。一个字的太容易撞上，不认。 */
@@ -42,5 +42,5 @@ export function LineWithTerms({ text, words, open, tip, onTap }: { readonly text
   const plain: Plain = (piece) => piece.split(pattern).map((bit, i) => (i % 2 === 1
     ? <button key={i} type="button" className="dt2-term" title={tip} aria-expanded={open === nameOf(bit)} data-dt2-term={nameOf(bit)} onClick={() => onTap(nameOf(bit))}>{bit}</button>
     : bit))
-  return <InlineRichText text={text} plain={dress(plain)} />
+  return <InlineRichText text={uncoded(text)} plain={dress(plain)} />
 }

@@ -255,10 +255,10 @@ export function Controls(props: ControlsProps): ReactNode {
       {/* 照实说，不让人以为是自己漏看了 */}
       {lost && !asking && phase !== 'done' && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
       {asking && question === 'typing' && !circling && met.length > 0 && (
-        <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}>{word}</button>)}</p>
+        <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}><Line text={word} /></button>)}</p>
       )}
       {meaning && (!asking || (question === 'typing' && !circling)) && (
-        <p className="dt2-wb-mean" role="note" data-dt2-wb-mean=""><span><b>{meaning.word}</b><Line text={meaning.plain} /></span><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.termClose} title={copy.termClose} onClick={() => setPicked(null)}><Icon name="close" size={14} /></button></p>
+        <p className="dt2-wb-mean" role="note" data-dt2-wb-mean=""><span><b><Line text={meaning.word} /></b><Line text={meaning.plain} /></span><button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.termClose} title={copy.termClose} onClick={() => setPicked(null)}><Icon name="close" size={14} /></button></p>
       )}
       {circling && <CirclePanel pen={circling} busy={busy} onAsk={ask} onCancel={() => player.resume()}><EffortPick choices={props.efforts} disabled={busy} /></CirclePanel>}
       {/* 说不出该问什么的人，从这几句开口 */}
@@ -284,7 +284,7 @@ export function Controls(props: ControlsProps): ReactNode {
       {asking && question !== 'typing' && <div className="dt2-wb-main"><button type="button" className={question === 'sent' ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} onClick={() => player.resume()}>{question === 'sent' ? copy.listenOn : copy.resume}</button>{question === 'unanswered' && onChat && <button type="button" className="dt2-btn" data-dt2-wb-act="open-chat" onClick={onChat}>{copy.openChat}</button>}</div>}
       {quick && started && !asking && phase !== 'done' && (
         <div className="dt2-wb-ways" data-dt2-wb-quick="">
-          {quick.items.map((item) => <button key={item.key} type="button" className="dt2-chip" title={item.hint} disabled={busy} data-dt2-wb-quick-act={item.key} onClick={() => { void say(item) }}>{item.label}</button>)}
+          {quick.items.map((item) => <button key={item.key} type="button" className="dt2-chip" title={item.hint} disabled={busy} data-dt2-wb-quick-act={item.key} onClick={() => { void say(item) }}><Line text={item.label} /></button>)}
           {quick.note && <span className="dt2-wb-muted" role="status">{quick.note}</span>}
         </div>
       )}
