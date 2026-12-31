@@ -337,6 +337,19 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         parts: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             kind: z.ZodEnum<{
+                npn: "npn";
+                pnp: "pnp";
+                nmos: "nmos";
+                pmos: "pmos";
+                opamp: "opamp";
+                capacitor: "capacitor";
+                inductor: "inductor";
+                diode: "diode";
+                zener: "zener";
+                led: "led";
+                ac: "ac";
+                current: "current";
+                controlled: "controlled";
                 source: "source";
                 resistor: "resistor";
                 lamp: "lamp";
@@ -346,13 +359,25 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             }>;
             a: z.ZodString;
             b: z.ZodString;
+            c: z.ZodOptional<z.ZodString>;
             value: z.ZodOptional<z.ZodNumber>;
             closed: z.ZodOptional<z.ZodBoolean>;
+            note: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
         wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
         nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
             at: z.ZodString;
             name: z.ZodString;
+        }, z.core.$strict>>>;
+        ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            is: z.ZodEnum<{
+                ground: "ground";
+                supply: "supply";
+                in: "in";
+                out: "out";
+            }>;
+            name: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         find: z.ZodOptional<z.ZodObject<{
             id: z.ZodString;
@@ -375,6 +400,19 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         parts: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             kind: z.ZodEnum<{
+                npn: "npn";
+                pnp: "pnp";
+                nmos: "nmos";
+                pmos: "pmos";
+                opamp: "opamp";
+                capacitor: "capacitor";
+                inductor: "inductor";
+                diode: "diode";
+                zener: "zener";
+                led: "led";
+                ac: "ac";
+                current: "current";
+                controlled: "controlled";
                 source: "source";
                 resistor: "resistor";
                 lamp: "lamp";
@@ -384,13 +422,25 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             }>;
             a: z.ZodString;
             b: z.ZodString;
+            c: z.ZodOptional<z.ZodString>;
             value: z.ZodOptional<z.ZodNumber>;
             closed: z.ZodOptional<z.ZodBoolean>;
+            note: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
         wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
         nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
             at: z.ZodString;
             name: z.ZodString;
+        }, z.core.$strict>>>;
+        ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            is: z.ZodEnum<{
+                ground: "ground";
+                supply: "supply";
+                in: "in";
+                out: "out";
+            }>;
+            name: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>>;
         find: z.ZodOptional<z.ZodObject<{
             id: z.ZodString;
@@ -494,6 +544,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     parts: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         is: z.ZodEnum<{
+            pipe: "pipe";
             solid: "solid";
             text: "text";
             line: "line";
@@ -503,6 +554,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             block: "block";
             word: "word";
             thing: "thing";
+            ware: "ware";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
         y: z.ZodOptional<z.ZodNumber>;
@@ -521,6 +573,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             mine: "mine";
         }>>;
         thing: z.ZodOptional<z.ZodEnum<{
+            ground: "ground";
             lamp: "lamp";
             file: "file";
             drop: "drop";
@@ -530,7 +583,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             bulb: "bulb";
             cpu: "cpu";
             earth: "earth";
-            ground: "ground";
             ram: "ram";
             sun: "sun";
             moon: "moon";
@@ -551,6 +603,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         on: z.ZodOptional<z.ZodString>;
         hand: z.ZodOptional<z.ZodNumber>;
         r: z.ZodOptional<z.ZodNumber>;
+        ry: z.ZodOptional<z.ZodNumber>;
         sides: z.ZodOptional<z.ZodNumber>;
         from: z.ZodOptional<z.ZodString>;
         to: z.ZodOptional<z.ZodString>;
@@ -576,6 +629,43 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         names: z.ZodOptional<z.ZodArray<z.ZodString>>;
         letters: z.ZodOptional<z.ZodBoolean>;
         at: z.ZodOptional<z.ZodNumber>;
+        ware: z.ZodOptional<z.ZodEnum<{
+            trough: "trough";
+            rod: "rod";
+            cylinder: "cylinder";
+            person: "person";
+            flask: "flask";
+            "distilling-flask": "distilling-flask";
+            "conical-flask": "conical-flask";
+            beaker: "beaker";
+            "test-tube": "test-tube";
+            bottle: "bottle";
+            condenser: "condenser";
+            adapter: "adapter";
+            thermometer: "thermometer";
+            burner: "burner";
+            burette: "burette";
+            funnel: "funnel";
+            "separating-funnel": "separating-funnel";
+            bike: "bike";
+            cyclist: "cyclist";
+            car: "car";
+            cart: "cart";
+            boat: "boat";
+        }>>;
+        fill: z.ZodOptional<z.ZodNumber>;
+        liquid: z.ZodOptional<z.ZodEnum<{
+            blue: "blue";
+            red: "red";
+            green: "green";
+            white: "white";
+            clear: "clear";
+            yellow: "yellow";
+            orange: "orange";
+            pink: "pink";
+            purple: "purple";
+            brown: "brown";
+        }>>;
     }, z.core.$strict>>;
     label: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
@@ -584,6 +674,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     add: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         is: z.ZodEnum<{
+            pipe: "pipe";
             solid: "solid";
             text: "text";
             line: "line";
@@ -593,6 +684,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             block: "block";
             word: "word";
             thing: "thing";
+            ware: "ware";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
         y: z.ZodOptional<z.ZodNumber>;
@@ -611,6 +703,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             mine: "mine";
         }>>;
         thing: z.ZodOptional<z.ZodEnum<{
+            ground: "ground";
             lamp: "lamp";
             file: "file";
             drop: "drop";
@@ -620,7 +713,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             bulb: "bulb";
             cpu: "cpu";
             earth: "earth";
-            ground: "ground";
             ram: "ram";
             sun: "sun";
             moon: "moon";
@@ -641,6 +733,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         on: z.ZodOptional<z.ZodString>;
         hand: z.ZodOptional<z.ZodNumber>;
         r: z.ZodOptional<z.ZodNumber>;
+        ry: z.ZodOptional<z.ZodNumber>;
         sides: z.ZodOptional<z.ZodNumber>;
         from: z.ZodOptional<z.ZodString>;
         to: z.ZodOptional<z.ZodString>;
@@ -666,6 +759,43 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         names: z.ZodOptional<z.ZodArray<z.ZodString>>;
         letters: z.ZodOptional<z.ZodBoolean>;
         at: z.ZodOptional<z.ZodNumber>;
+        ware: z.ZodOptional<z.ZodEnum<{
+            trough: "trough";
+            rod: "rod";
+            cylinder: "cylinder";
+            person: "person";
+            flask: "flask";
+            "distilling-flask": "distilling-flask";
+            "conical-flask": "conical-flask";
+            beaker: "beaker";
+            "test-tube": "test-tube";
+            bottle: "bottle";
+            condenser: "condenser";
+            adapter: "adapter";
+            thermometer: "thermometer";
+            burner: "burner";
+            burette: "burette";
+            funnel: "funnel";
+            "separating-funnel": "separating-funnel";
+            bike: "bike";
+            cyclist: "cyclist";
+            car: "car";
+            cart: "cart";
+            boat: "boat";
+        }>>;
+        fill: z.ZodOptional<z.ZodNumber>;
+        liquid: z.ZodOptional<z.ZodEnum<{
+            blue: "blue";
+            red: "red";
+            green: "green";
+            white: "white";
+            clear: "clear";
+            yellow: "yellow";
+            orange: "orange";
+            pink: "pink";
+            purple: "purple";
+            brown: "brown";
+        }>>;
     }, z.core.$strict>>>;
     change: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -686,6 +816,21 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             mine: "mine";
         }>>;
         r: z.ZodOptional<z.ZodNumber>;
+        ry: z.ZodOptional<z.ZodNumber>;
+        on: z.ZodOptional<z.ZodString>;
+        fill: z.ZodOptional<z.ZodNumber>;
+        liquid: z.ZodOptional<z.ZodEnum<{
+            blue: "blue";
+            red: "red";
+            green: "green";
+            white: "white";
+            clear: "clear";
+            yellow: "yellow";
+            orange: "orange";
+            pink: "pink";
+            purple: "purple";
+            brown: "brown";
+        }>>;
     }, z.core.$strict>>>;
     spread: z.ZodOptional<z.ZodNumber>;
     clear: z.ZodOptional<z.ZodBoolean>;
@@ -1038,6 +1183,19 @@ export declare const StepSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodEnum<{
+                    npn: "npn";
+                    pnp: "pnp";
+                    nmos: "nmos";
+                    pmos: "pmos";
+                    opamp: "opamp";
+                    capacitor: "capacitor";
+                    inductor: "inductor";
+                    diode: "diode";
+                    zener: "zener";
+                    led: "led";
+                    ac: "ac";
+                    current: "current";
+                    controlled: "controlled";
                     source: "source";
                     resistor: "resistor";
                     lamp: "lamp";
@@ -1047,13 +1205,25 @@ export declare const StepSchema: z.ZodObject<{
                 }>;
                 a: z.ZodString;
                 b: z.ZodString;
+                c: z.ZodOptional<z.ZodString>;
                 value: z.ZodOptional<z.ZodNumber>;
                 closed: z.ZodOptional<z.ZodBoolean>;
+                note: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
             nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 at: z.ZodString;
                 name: z.ZodString;
+            }, z.core.$strict>>>;
+            ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                at: z.ZodString;
+                is: z.ZodEnum<{
+                    ground: "ground";
+                    supply: "supply";
+                    in: "in";
+                    out: "out";
+                }>;
+                name: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
             find: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -1076,6 +1246,19 @@ export declare const StepSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodEnum<{
+                    npn: "npn";
+                    pnp: "pnp";
+                    nmos: "nmos";
+                    pmos: "pmos";
+                    opamp: "opamp";
+                    capacitor: "capacitor";
+                    inductor: "inductor";
+                    diode: "diode";
+                    zener: "zener";
+                    led: "led";
+                    ac: "ac";
+                    current: "current";
+                    controlled: "controlled";
                     source: "source";
                     resistor: "resistor";
                     lamp: "lamp";
@@ -1085,13 +1268,25 @@ export declare const StepSchema: z.ZodObject<{
                 }>;
                 a: z.ZodString;
                 b: z.ZodString;
+                c: z.ZodOptional<z.ZodString>;
                 value: z.ZodOptional<z.ZodNumber>;
                 closed: z.ZodOptional<z.ZodBoolean>;
+                note: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
             nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 at: z.ZodString;
                 name: z.ZodString;
+            }, z.core.$strict>>>;
+            ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                at: z.ZodString;
+                is: z.ZodEnum<{
+                    ground: "ground";
+                    supply: "supply";
+                    in: "in";
+                    out: "out";
+                }>;
+                name: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
             find: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -1195,6 +1390,7 @@ export declare const StepSchema: z.ZodObject<{
         parts: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             is: z.ZodEnum<{
+                pipe: "pipe";
                 solid: "solid";
                 text: "text";
                 line: "line";
@@ -1204,6 +1400,7 @@ export declare const StepSchema: z.ZodObject<{
                 block: "block";
                 word: "word";
                 thing: "thing";
+                ware: "ware";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
             y: z.ZodOptional<z.ZodNumber>;
@@ -1222,6 +1419,7 @@ export declare const StepSchema: z.ZodObject<{
                 mine: "mine";
             }>>;
             thing: z.ZodOptional<z.ZodEnum<{
+                ground: "ground";
                 lamp: "lamp";
                 file: "file";
                 drop: "drop";
@@ -1231,7 +1429,6 @@ export declare const StepSchema: z.ZodObject<{
                 bulb: "bulb";
                 cpu: "cpu";
                 earth: "earth";
-                ground: "ground";
                 ram: "ram";
                 sun: "sun";
                 moon: "moon";
@@ -1252,6 +1449,7 @@ export declare const StepSchema: z.ZodObject<{
             on: z.ZodOptional<z.ZodString>;
             hand: z.ZodOptional<z.ZodNumber>;
             r: z.ZodOptional<z.ZodNumber>;
+            ry: z.ZodOptional<z.ZodNumber>;
             sides: z.ZodOptional<z.ZodNumber>;
             from: z.ZodOptional<z.ZodString>;
             to: z.ZodOptional<z.ZodString>;
@@ -1277,6 +1475,43 @@ export declare const StepSchema: z.ZodObject<{
             names: z.ZodOptional<z.ZodArray<z.ZodString>>;
             letters: z.ZodOptional<z.ZodBoolean>;
             at: z.ZodOptional<z.ZodNumber>;
+            ware: z.ZodOptional<z.ZodEnum<{
+                trough: "trough";
+                rod: "rod";
+                cylinder: "cylinder";
+                person: "person";
+                flask: "flask";
+                "distilling-flask": "distilling-flask";
+                "conical-flask": "conical-flask";
+                beaker: "beaker";
+                "test-tube": "test-tube";
+                bottle: "bottle";
+                condenser: "condenser";
+                adapter: "adapter";
+                thermometer: "thermometer";
+                burner: "burner";
+                burette: "burette";
+                funnel: "funnel";
+                "separating-funnel": "separating-funnel";
+                bike: "bike";
+                cyclist: "cyclist";
+                car: "car";
+                cart: "cart";
+                boat: "boat";
+            }>>;
+            fill: z.ZodOptional<z.ZodNumber>;
+            liquid: z.ZodOptional<z.ZodEnum<{
+                blue: "blue";
+                red: "red";
+                green: "green";
+                white: "white";
+                clear: "clear";
+                yellow: "yellow";
+                orange: "orange";
+                pink: "pink";
+                purple: "purple";
+                brown: "brown";
+            }>>;
         }, z.core.$strict>>;
         label: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
@@ -1285,6 +1520,7 @@ export declare const StepSchema: z.ZodObject<{
         add: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             is: z.ZodEnum<{
+                pipe: "pipe";
                 solid: "solid";
                 text: "text";
                 line: "line";
@@ -1294,6 +1530,7 @@ export declare const StepSchema: z.ZodObject<{
                 block: "block";
                 word: "word";
                 thing: "thing";
+                ware: "ware";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
             y: z.ZodOptional<z.ZodNumber>;
@@ -1312,6 +1549,7 @@ export declare const StepSchema: z.ZodObject<{
                 mine: "mine";
             }>>;
             thing: z.ZodOptional<z.ZodEnum<{
+                ground: "ground";
                 lamp: "lamp";
                 file: "file";
                 drop: "drop";
@@ -1321,7 +1559,6 @@ export declare const StepSchema: z.ZodObject<{
                 bulb: "bulb";
                 cpu: "cpu";
                 earth: "earth";
-                ground: "ground";
                 ram: "ram";
                 sun: "sun";
                 moon: "moon";
@@ -1342,6 +1579,7 @@ export declare const StepSchema: z.ZodObject<{
             on: z.ZodOptional<z.ZodString>;
             hand: z.ZodOptional<z.ZodNumber>;
             r: z.ZodOptional<z.ZodNumber>;
+            ry: z.ZodOptional<z.ZodNumber>;
             sides: z.ZodOptional<z.ZodNumber>;
             from: z.ZodOptional<z.ZodString>;
             to: z.ZodOptional<z.ZodString>;
@@ -1367,6 +1605,43 @@ export declare const StepSchema: z.ZodObject<{
             names: z.ZodOptional<z.ZodArray<z.ZodString>>;
             letters: z.ZodOptional<z.ZodBoolean>;
             at: z.ZodOptional<z.ZodNumber>;
+            ware: z.ZodOptional<z.ZodEnum<{
+                trough: "trough";
+                rod: "rod";
+                cylinder: "cylinder";
+                person: "person";
+                flask: "flask";
+                "distilling-flask": "distilling-flask";
+                "conical-flask": "conical-flask";
+                beaker: "beaker";
+                "test-tube": "test-tube";
+                bottle: "bottle";
+                condenser: "condenser";
+                adapter: "adapter";
+                thermometer: "thermometer";
+                burner: "burner";
+                burette: "burette";
+                funnel: "funnel";
+                "separating-funnel": "separating-funnel";
+                bike: "bike";
+                cyclist: "cyclist";
+                car: "car";
+                cart: "cart";
+                boat: "boat";
+            }>>;
+            fill: z.ZodOptional<z.ZodNumber>;
+            liquid: z.ZodOptional<z.ZodEnum<{
+                blue: "blue";
+                red: "red";
+                green: "green";
+                white: "white";
+                clear: "clear";
+                yellow: "yellow";
+                orange: "orange";
+                pink: "pink";
+                purple: "purple";
+                brown: "brown";
+            }>>;
         }, z.core.$strict>>>;
         change: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -1387,6 +1662,21 @@ export declare const StepSchema: z.ZodObject<{
                 mine: "mine";
             }>>;
             r: z.ZodOptional<z.ZodNumber>;
+            ry: z.ZodOptional<z.ZodNumber>;
+            on: z.ZodOptional<z.ZodString>;
+            fill: z.ZodOptional<z.ZodNumber>;
+            liquid: z.ZodOptional<z.ZodEnum<{
+                blue: "blue";
+                red: "red";
+                green: "green";
+                white: "white";
+                clear: "clear";
+                yellow: "yellow";
+                orange: "orange";
+                pink: "pink";
+                purple: "purple";
+                brown: "brown";
+            }>>;
         }, z.core.$strict>>>;
         spread: z.ZodOptional<z.ZodNumber>;
         clear: z.ZodOptional<z.ZodBoolean>;
@@ -1816,6 +2106,19 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 parts: z.ZodArray<z.ZodObject<{
                     id: z.ZodString;
                     kind: z.ZodEnum<{
+                        npn: "npn";
+                        pnp: "pnp";
+                        nmos: "nmos";
+                        pmos: "pmos";
+                        opamp: "opamp";
+                        capacitor: "capacitor";
+                        inductor: "inductor";
+                        diode: "diode";
+                        zener: "zener";
+                        led: "led";
+                        ac: "ac";
+                        current: "current";
+                        controlled: "controlled";
                         source: "source";
                         resistor: "resistor";
                         lamp: "lamp";
@@ -1825,13 +2128,25 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     }>;
                     a: z.ZodString;
                     b: z.ZodString;
+                    c: z.ZodOptional<z.ZodString>;
                     value: z.ZodOptional<z.ZodNumber>;
                     closed: z.ZodOptional<z.ZodBoolean>;
+                    note: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
                 wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     at: z.ZodString;
                     name: z.ZodString;
+                }, z.core.$strict>>>;
+                ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    at: z.ZodString;
+                    is: z.ZodEnum<{
+                        ground: "ground";
+                        supply: "supply";
+                        in: "in";
+                        out: "out";
+                    }>;
+                    name: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>>;
                 find: z.ZodOptional<z.ZodObject<{
                     id: z.ZodString;
@@ -1854,6 +2169,19 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 parts: z.ZodArray<z.ZodObject<{
                     id: z.ZodString;
                     kind: z.ZodEnum<{
+                        npn: "npn";
+                        pnp: "pnp";
+                        nmos: "nmos";
+                        pmos: "pmos";
+                        opamp: "opamp";
+                        capacitor: "capacitor";
+                        inductor: "inductor";
+                        diode: "diode";
+                        zener: "zener";
+                        led: "led";
+                        ac: "ac";
+                        current: "current";
+                        controlled: "controlled";
                         source: "source";
                         resistor: "resistor";
                         lamp: "lamp";
@@ -1863,13 +2191,25 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     }>;
                     a: z.ZodString;
                     b: z.ZodString;
+                    c: z.ZodOptional<z.ZodString>;
                     value: z.ZodOptional<z.ZodNumber>;
                     closed: z.ZodOptional<z.ZodBoolean>;
+                    note: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
                 wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     at: z.ZodString;
                     name: z.ZodString;
+                }, z.core.$strict>>>;
+                ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    at: z.ZodString;
+                    is: z.ZodEnum<{
+                        ground: "ground";
+                        supply: "supply";
+                        in: "in";
+                        out: "out";
+                    }>;
+                    name: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>>;
                 find: z.ZodOptional<z.ZodObject<{
                     id: z.ZodString;
@@ -1973,6 +2313,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 is: z.ZodEnum<{
+                    pipe: "pipe";
                     solid: "solid";
                     text: "text";
                     line: "line";
@@ -1982,6 +2323,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     block: "block";
                     word: "word";
                     thing: "thing";
+                    ware: "ware";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;
                 y: z.ZodOptional<z.ZodNumber>;
@@ -2000,6 +2342,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     mine: "mine";
                 }>>;
                 thing: z.ZodOptional<z.ZodEnum<{
+                    ground: "ground";
                     lamp: "lamp";
                     file: "file";
                     drop: "drop";
@@ -2009,7 +2352,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     bulb: "bulb";
                     cpu: "cpu";
                     earth: "earth";
-                    ground: "ground";
                     ram: "ram";
                     sun: "sun";
                     moon: "moon";
@@ -2030,6 +2372,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 on: z.ZodOptional<z.ZodString>;
                 hand: z.ZodOptional<z.ZodNumber>;
                 r: z.ZodOptional<z.ZodNumber>;
+                ry: z.ZodOptional<z.ZodNumber>;
                 sides: z.ZodOptional<z.ZodNumber>;
                 from: z.ZodOptional<z.ZodString>;
                 to: z.ZodOptional<z.ZodString>;
@@ -2055,6 +2398,43 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 names: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 letters: z.ZodOptional<z.ZodBoolean>;
                 at: z.ZodOptional<z.ZodNumber>;
+                ware: z.ZodOptional<z.ZodEnum<{
+                    trough: "trough";
+                    rod: "rod";
+                    cylinder: "cylinder";
+                    person: "person";
+                    flask: "flask";
+                    "distilling-flask": "distilling-flask";
+                    "conical-flask": "conical-flask";
+                    beaker: "beaker";
+                    "test-tube": "test-tube";
+                    bottle: "bottle";
+                    condenser: "condenser";
+                    adapter: "adapter";
+                    thermometer: "thermometer";
+                    burner: "burner";
+                    burette: "burette";
+                    funnel: "funnel";
+                    "separating-funnel": "separating-funnel";
+                    bike: "bike";
+                    cyclist: "cyclist";
+                    car: "car";
+                    cart: "cart";
+                    boat: "boat";
+                }>>;
+                fill: z.ZodOptional<z.ZodNumber>;
+                liquid: z.ZodOptional<z.ZodEnum<{
+                    blue: "blue";
+                    red: "red";
+                    green: "green";
+                    white: "white";
+                    clear: "clear";
+                    yellow: "yellow";
+                    orange: "orange";
+                    pink: "pink";
+                    purple: "purple";
+                    brown: "brown";
+                }>>;
             }, z.core.$strict>>;
             label: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>, z.ZodObject<{
@@ -2063,6 +2443,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
             add: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 is: z.ZodEnum<{
+                    pipe: "pipe";
                     solid: "solid";
                     text: "text";
                     line: "line";
@@ -2072,6 +2453,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     block: "block";
                     word: "word";
                     thing: "thing";
+                    ware: "ware";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;
                 y: z.ZodOptional<z.ZodNumber>;
@@ -2090,6 +2472,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     mine: "mine";
                 }>>;
                 thing: z.ZodOptional<z.ZodEnum<{
+                    ground: "ground";
                     lamp: "lamp";
                     file: "file";
                     drop: "drop";
@@ -2099,7 +2482,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     bulb: "bulb";
                     cpu: "cpu";
                     earth: "earth";
-                    ground: "ground";
                     ram: "ram";
                     sun: "sun";
                     moon: "moon";
@@ -2120,6 +2502,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 on: z.ZodOptional<z.ZodString>;
                 hand: z.ZodOptional<z.ZodNumber>;
                 r: z.ZodOptional<z.ZodNumber>;
+                ry: z.ZodOptional<z.ZodNumber>;
                 sides: z.ZodOptional<z.ZodNumber>;
                 from: z.ZodOptional<z.ZodString>;
                 to: z.ZodOptional<z.ZodString>;
@@ -2145,6 +2528,43 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 names: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 letters: z.ZodOptional<z.ZodBoolean>;
                 at: z.ZodOptional<z.ZodNumber>;
+                ware: z.ZodOptional<z.ZodEnum<{
+                    trough: "trough";
+                    rod: "rod";
+                    cylinder: "cylinder";
+                    person: "person";
+                    flask: "flask";
+                    "distilling-flask": "distilling-flask";
+                    "conical-flask": "conical-flask";
+                    beaker: "beaker";
+                    "test-tube": "test-tube";
+                    bottle: "bottle";
+                    condenser: "condenser";
+                    adapter: "adapter";
+                    thermometer: "thermometer";
+                    burner: "burner";
+                    burette: "burette";
+                    funnel: "funnel";
+                    "separating-funnel": "separating-funnel";
+                    bike: "bike";
+                    cyclist: "cyclist";
+                    car: "car";
+                    cart: "cart";
+                    boat: "boat";
+                }>>;
+                fill: z.ZodOptional<z.ZodNumber>;
+                liquid: z.ZodOptional<z.ZodEnum<{
+                    blue: "blue";
+                    red: "red";
+                    green: "green";
+                    white: "white";
+                    clear: "clear";
+                    yellow: "yellow";
+                    orange: "orange";
+                    pink: "pink";
+                    purple: "purple";
+                    brown: "brown";
+                }>>;
             }, z.core.$strict>>>;
             change: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -2165,6 +2585,21 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     mine: "mine";
                 }>>;
                 r: z.ZodOptional<z.ZodNumber>;
+                ry: z.ZodOptional<z.ZodNumber>;
+                on: z.ZodOptional<z.ZodString>;
+                fill: z.ZodOptional<z.ZodNumber>;
+                liquid: z.ZodOptional<z.ZodEnum<{
+                    blue: "blue";
+                    red: "red";
+                    green: "green";
+                    white: "white";
+                    clear: "clear";
+                    yellow: "yellow";
+                    orange: "orange";
+                    pink: "pink";
+                    purple: "purple";
+                    brown: "brown";
+                }>>;
             }, z.core.$strict>>>;
             spread: z.ZodOptional<z.ZodNumber>;
             clear: z.ZodOptional<z.ZodBoolean>;

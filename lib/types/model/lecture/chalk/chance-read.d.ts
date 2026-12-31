@@ -48,5 +48,5 @@ export interface Material {
 export declare const excluded: RegExp;
 export declare const topic: RegExp;
 export declare const change: RegExp;
-export declare function score(q: Inquiry): 0 | 2 | 4;
+export declare function score(q: Inquiry): 2 | 0 | 4;
 //# sourceMappingURL=chance-read.d.ts.map

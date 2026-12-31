@@ -10,7 +10,7 @@ export declare function timeUnit(s: unknown): Unit;
 export declare function gcd(a: bigint, b: bigint): bigint;
 export declare const maxTick: (a: bigint, b: bigint) => bigint;
 export declare const minTick: (a: bigint, b: bigint) => bigint;
-export declare const orderTick: (a: bigint, b: bigint) => 0 | 1 | -1;
+export declare const orderTick: (a: bigint, b: bigint) => 1 | 0 | -1;
 export declare function ratio(n: bigint, d: bigint): Ratio;
 export declare function decimal(value: number): Ratio;
 export declare const multiply: (a: Ratio, b: Ratio) => Ratio;

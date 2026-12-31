@@ -16,7 +16,8 @@ export declare function halves(text: string): {
     readonly end: number;
     readonly forward: boolean;
 } | undefined;
-/** 补好一条公式。给进来的是 `$` 里面的那一段。 */
+/** 排出来之前：「R1 ∥ R2」是 R₁ ∥ R₂；`R_{in}`、`V_{CC}` 的下标是词，不是几个量相乘，立着写。只管看，不管念。 */
+export declare const named: (tex: string) => string;
 export declare function healed(tex: string): string;
 /** 差一个字母、或者两个字母调了个儿的命令：`\tims`、`\frac`、`\thaeta`。只有一个对得上才换。 */
 export declare function nearest(name: string): string | undefined;

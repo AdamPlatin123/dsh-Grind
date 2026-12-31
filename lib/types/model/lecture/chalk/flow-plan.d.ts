@@ -1,5 +1,5 @@
 import type { Inquiry, Part, Proposal } from './types.js';
-export declare function score(q: Inquiry): 0 | 2 | 3 | 4;
+export declare function score(q: Inquiry): 2 | 0 | 3 | 4;
 export interface Inputs {
     parts: Part[];
     example?: boolean;

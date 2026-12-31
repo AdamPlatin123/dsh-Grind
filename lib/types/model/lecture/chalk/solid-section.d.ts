@@ -1,11 +1,13 @@
 import { type Body, type Hole, type Plane, type Point, type World } from './solid-space.js';
-export type Outline = 'empty' | 'point' | 'edge' | 'polygon' | 'disk' | 'triangle' | 'rectangle' | 'ellipse' | 'arc' | 'oblique';
+export type Outline = 'empty' | 'point' | 'edge' | 'polygon' | 'disk' | 'triangle' | 'rectangle' | 'ellipse' | 'arc' | 'oblique' | 'profile';
 export interface Section {
     body: Body;
     outline: Outline;
     points: Point[];
     area?: number | undefined;
     radius?: number | undefined;
+    /** 旋转体切出圆环时里面那个圆的半径。 */
+    inner?: number | undefined;
     removed: number;
     distance: number;
 }

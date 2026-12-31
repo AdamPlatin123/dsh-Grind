@@ -6,7 +6,7 @@
  */
 import type { Element } from './check.js';
 import type { SegmentKind, Step } from './types.js';
-/** 这一段少的是哪种图。不少就是 undefined。 */
+/** 这一段少的是哪种图。不少就是 undefined。回答多半指着板上已经有的图，只管里面新举的那一个。 */
 export declare function unpictured({ kind, steps, onBoard }: {
     readonly kind: SegmentKind;
     readonly steps: readonly Step[];

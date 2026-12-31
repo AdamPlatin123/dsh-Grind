@@ -1,5 +1,6 @@
 import { type Axis, type Extrusion, type Finish, type Point } from '../labs/drafting-solid.js';
 import type { Chalk, Part } from './types.js';
+import { type Revolved } from './solid-revolve.js';
 export type { Axis, Finish, Point };
 export declare const axes: Axis[];
 export declare const basis: Point[];
@@ -26,6 +27,7 @@ export interface Body {
     holes: Hole[];
     start: Point;
     shift: Point;
+    revolved?: Revolved | undefined;
 }
 export interface Hole {
     part: Part;

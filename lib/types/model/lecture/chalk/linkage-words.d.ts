@@ -9,7 +9,7 @@ export declare const coaxCue: RegExp;
 export declare const unsupported: RegExp;
 export declare const follow: (q: Inquiry) => boolean;
 export declare const relevant: (s: string) => boolean;
-export declare function score(q: Inquiry): 0 | 1 | 3 | 4 | 5;
+export declare function score(q: Inquiry): 1 | 0 | 3 | 4 | 5;
 export declare function question(q: Inquiry): string;
 export declare function normalize(s: string): string;
 export declare const hasData: (s: string) => boolean;

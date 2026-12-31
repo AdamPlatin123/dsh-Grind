@@ -127,6 +127,19 @@ export declare const QuizArgsSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodEnum<{
+                    npn: "npn";
+                    pnp: "pnp";
+                    nmos: "nmos";
+                    pmos: "pmos";
+                    opamp: "opamp";
+                    capacitor: "capacitor";
+                    inductor: "inductor";
+                    diode: "diode";
+                    zener: "zener";
+                    led: "led";
+                    ac: "ac";
+                    current: "current";
+                    controlled: "controlled";
                     source: "source";
                     resistor: "resistor";
                     lamp: "lamp";
@@ -136,13 +149,25 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 }>;
                 a: z.ZodString;
                 b: z.ZodString;
+                c: z.ZodOptional<z.ZodString>;
                 value: z.ZodOptional<z.ZodNumber>;
                 closed: z.ZodOptional<z.ZodBoolean>;
+                note: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
             nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 at: z.ZodString;
                 name: z.ZodString;
+            }, z.core.$strict>>>;
+            ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                at: z.ZodString;
+                is: z.ZodEnum<{
+                    ground: "ground";
+                    supply: "supply";
+                    in: "in";
+                    out: "out";
+                }>;
+                name: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
             find: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -156,6 +181,7 @@ export declare const QuizArgsSchema: z.ZodObject<{
         }, z.core.$strict>>;
         lab: z.ZodOptional<z.ZodObject<{
             model: z.ZodEnum<{
+                opamp: "opamp";
                 netfold: "netfold";
                 nodewalk: "nodewalk";
                 sourceport: "sourceport";
@@ -165,7 +191,6 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 rectcap: "rectcap";
                 bjtload: "bjtload";
                 cescope: "cescope";
-                opamp: "opamp";
                 cmosgate: "cmosgate";
                 logiccmos: "logiccmos";
                 kmap: "kmap";
@@ -188,6 +213,62 @@ export declare const QuizArgsSchema: z.ZodObject<{
         like: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     work: z.ZodOptional<z.ZodString>;
+    work_circuit: z.ZodOptional<z.ZodObject<{
+        parts: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodEnum<{
+                npn: "npn";
+                pnp: "pnp";
+                nmos: "nmos";
+                pmos: "pmos";
+                opamp: "opamp";
+                capacitor: "capacitor";
+                inductor: "inductor";
+                diode: "diode";
+                zener: "zener";
+                led: "led";
+                ac: "ac";
+                current: "current";
+                controlled: "controlled";
+                source: "source";
+                resistor: "resistor";
+                lamp: "lamp";
+                switch: "switch";
+                ammeter: "ammeter";
+                voltmeter: "voltmeter";
+            }>;
+            a: z.ZodString;
+            b: z.ZodString;
+            c: z.ZodOptional<z.ZodString>;
+            value: z.ZodOptional<z.ZodNumber>;
+            closed: z.ZodOptional<z.ZodBoolean>;
+            note: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+        wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            name: z.ZodString;
+        }, z.core.$strict>>>;
+        ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            is: z.ZodEnum<{
+                ground: "ground";
+                supply: "supply";
+                in: "in";
+                out: "out";
+            }>;
+            name: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        find: z.ZodOptional<z.ZodObject<{
+            id: z.ZodString;
+            quantity: z.ZodEnum<{
+                current: "current";
+                voltage: "voltage";
+                power: "power";
+            }>;
+        }, z.core.$strict>>;
+        hide: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type QuizArgs = z.infer<typeof QuizArgsSchema>;
 /** 看完学习者写的过程。 */
