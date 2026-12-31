@@ -137,6 +137,10 @@ const known = (tex: string): string => tex
   .replace(/\\abs\s*\{([^{}]*)\}/g, '|$1|').replace(/\\norm\s*\{([^{}]*)\}/g, '\\|$1\\|').replace(/\\celsius(?![a-zA-Z])/g, '^\\circ\\mathrm{C}').replace(/\\(?:mathbbm|mathds)(?![a-zA-Z])/g, '\\mathbb')
 
 /** 补好一条公式。给进来的是 `$` 里面的那一段。 */
+const PART_NO = /(?<![a-zA-Z\\_{^\d])([RCIVLQU])([1-9])(?![\d.a-zA-Z({_])/g
+const WORD_BELOW = /_\{(in|out|max|min|eq|eff|tot|ext|net|avg|rms|ref|on|off|CC|DD|EE|SS|BE|CE|CEQ|BEQ|CQ|BQ|EQ|GS|DS|be|ce|gs|ds)\}/g
+/** 排出来之前：「R1 ∥ R2」是 R₁ ∥ R₂；`R_{in}`、`V_{CC}` 的下标是词，不是几个量相乘，立着写。只管看，不管念。 */
+export const named = (tex: string): string => outside(tex, (piece) => piece.replace(PART_NO, '$1_$2').replace(WORD_BELOW, '_{\\mathrm{$1}}'))
 export function healed(tex: string): string {
   let out = uneaten(tex, /([\t\f\b\v\n\r])([a-zA-Z]+)/g).replace(/[\t\f\b\v\n\r]+/g, ' ')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')

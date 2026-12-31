@@ -1,7 +1,7 @@
 /** 公式排版。 */
 import katex from 'katex'
 
-import { healed, retried } from '../../model/lecture/heal.js'
+import { healed, named, retried } from '../../model/lecture/heal.js'
 import { piecesOf, plainMath } from '../../model/lecture/labels.js'
 
 let dressed = false
@@ -39,7 +39,7 @@ const safe = (text: string): string => text.replace(/[&<>"]/g, (ch) => `&#${ch.c
 const written = (source: string): string => `<span class="dt2-math-plain">${piecesOf(plainMath(`$${source}$`)).map(({ text, shift }) => (shift === 0 ? safe(text) : shift > 0 ? `<sup>${safe(text)}</sup>` : `<sub>${safe(text)}</sub>`)).join('')}</span>`
 
 function typeset(source: string, display: boolean, styled: boolean): string {
-  let now = healed(source)
+  let now = named(healed(source))
   for (let round = 0; round < 6; round += 1) {
     try { return drawn(now, display, styled) } catch (error) {
       const next = retried(now, error instanceof Error ? error.message : '')

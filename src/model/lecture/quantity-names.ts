@@ -7,13 +7,15 @@ const IN_CIRCUIT = '[Vv](?:BEQ|CEQ|be|ce|[BCEGDbcegdioTAπ]|[1-9])|I(?:BQ|CQ|EQ|
 const NOT_NAMES = '(?!\\s*(?:电路|组态|接法|认证|放大|耦合|滤波|低通|高通|低频|高频|网络|回路|环节|常数|时间|复?阻抗|相移|移相|(?:串并?|并)联|桥式|选频|一阶|暂态|积分|微分|充电|放电|充放电|芯片|振荡|circuits?|filters?|coupl|networks?|time|chips?|oscillat))'
 /** 连字符、路径后面的不算；「=-gm」的负号、「RC//RL」的并联算。 */
 const AHEAD = '(?<![a-zA-Z_\\\\$.@#]|(?<!/)/|(?<![=(（\\s*·])-)'
+/** 讲电路时「vo/vi」是两个电压相除。 */
+const AHEAD_CIRCUIT = AHEAD.replace('(?<!/)/', '(?<![/a-zA-Z\\d)])/')
 const BEHIND = '(?![\\w(π-]|\\.[a-zA-Z])'
 const ALWAYS = new RegExp(`${AHEAD}(?:${EVERYWHERE})${BEHIND}`, 'g')
-const CIRCUIT = new RegExp(`${AHEAD}(?:${EVERYWHERE}|(?<!\\d)(?:${IN_CIRCUIT})${NOT_NAMES})${BEHIND}`, 'g')
+const CIRCUIT = new RegExp(`${AHEAD_CIRCUIT}(?:${EVERYWHERE}|(?<!\\d)(?:${IN_CIRCUIT})${NOT_NAMES})${BEHIND}`, 'g')
 const TIMES = '\\s?\\*\\s?(?=[(a-zA-Z$])'
 const ALWAYS_TIMES = new RegExp(`(${ALWAYS.source})${TIMES}`, 'g')
 const CIRCUIT_TIMES = new RegExp(`(${CIRCUIT.source})${TIMES}`, 'g')
-const ABOUT_CIRCUITS = /(?:直流|交流)(?:通路|接?地)|小信号|容抗|(?:耦合|旁路)电容|共[射基集]|\d\s?[μµ]F(?![a-zA-Z])|集电极|发射极|射极|基极|三极管|晶体管|偏置|栅极|漏极|k\s?Ω|collector|emitter|transistor|\bBJT|MOSFET|(?<![a-zA-Z])V_?\{?(?:\\mathrm\{)?(?:BE|CE|CC|GS|DS)(?![a-zA-Z])/i
+const ABOUT_CIRCUITS = /(?:直流|交流)(?:通路|接?地)|小信号|等效电路|混合\s?π|中频|电压增益|输[入出]电阻|容抗|(?:耦合|旁路)电容|共[射基集]|\d\s?[μµ]F(?![a-zA-Z])|集电极|发射极|射极|基极|三极管|晶体管|偏置|栅极|漏极|k\s?Ω|collector|emitter|transistor|\bBJT|MOSFET|(?<![a-zA-Z])V_?\{?(?:\\mathrm\{)?(?:BE|CE|CC|GS|DS)(?![a-zA-Z])/i
 
 export const aboutCircuits = (text: string): boolean => ABOUT_CIRCUITS.test(text)
 /** `write` 决定写成 `$V_{\mathrm{CC}}$` 还是图上用的 `V_(CC)`。 */
