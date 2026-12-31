@@ -12,6 +12,8 @@ import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
+import type { Beat } from '../../../model/lecture/order.js'
+import { LevelSetup } from './plot-level.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { Aside, asidesOf } from './aside.js'
@@ -108,7 +110,7 @@ export function Mark({ mark, boxes, player, lit = false, edge }: { readonly mark
 
 const STICKERS: Record<NoteStyle, IconName> = { key: 'spark', example: 'edit', careful: 'alert' }
 
-export function WriteCard({ item, player }: { readonly item: Extract<Item, { kind: 'write' }>; readonly player: LecturePlayer }): ReactNode {
+export function WriteCard({ item, player, beat }: { readonly beat?: Beat|undefined; readonly item: Extract<Item, { kind: 'write' }>; readonly player: LecturePlayer }): ReactNode {
   const copy = useText()
   const root = useRef<HTMLDivElement | null>(null)
   const pen = useRef<SVGSVGElement | null>(null)
@@ -184,6 +186,7 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
     <div ref={root} className="dt2-wb-note" data-style={style}>
       {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{copy.stickers[style]}</span>}
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
+      {beat && <LevelSetup beat={beat} />}
       <Ink blocks={blocks} asides={asides} player={player} />
       <svg ref={pen} className="dt2-wb-pen" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">
         <g transform="rotate(38 1 19)">

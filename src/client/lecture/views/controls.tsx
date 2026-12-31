@@ -162,6 +162,27 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
 const owing = ({ reply, steps }: Segment): boolean => reply === undefined && steps.some((step) => step.do?.type === 'ask')
 const PURPOSE = /有什么用|有啥用|good for/i
 
+// 对比图在小屏上下排，回到原题不用再滚到图顶。只触发这块白板上可见面积最大的实验。
+function restoreVisible(button:HTMLButtonElement) {
+  const stage=button.closest('.dt2-wb-stage')
+  const board=stage?.querySelector<HTMLElement>('.dt2-wb-board')
+  if(!stage||!board)return
+  const pane=board.getBoundingClientRect()
+  let best=-1, back:HTMLButtonElement|undefined
+  for(const target of stage.querySelectorAll<HTMLButtonElement>('button[data-dt2-restore]:enabled')){
+    const lab=target.closest('.dt2-lab,[data-dc-mode=try]')
+    if(!lab||lab.closest('[hidden],[inert]'))continue
+    const r=lab.getBoundingClientRect()
+    const visible=Math.max(0,Math.min(pane.bottom,r.bottom)-Math.max(pane.top,r.top))
+    if(visible>=best){best=visible;back=target}
+  }
+  if(!back)return
+  const lab=back.closest('.dt2-lab,.dt2-dc')
+  back.click()
+  back.focus({preventScroll:true})
+  if(lab && lab.getBoundingClientRect().top<pane.top)board.scrollTop+=lab.getBoundingClientRect().top-pane.top-4
+}
+
 export function Controls(props: ControlsProps): ReactNode {
   const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false, still = shared, quick } = props
   const copy = useText()
@@ -237,7 +258,7 @@ export function Controls(props: ControlsProps): ReactNode {
     )
   }
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
-  const guide = props.locale === 'zh' ? '看橙色标记和物体的位置。' : 'Compare your orange mark with the object.'
+  const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
     : phase === 'asking' ? copy.askFirst : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */
@@ -250,13 +271,18 @@ export function Controls(props: ControlsProps): ReactNode {
       {(phase !== 'done' || asking) && !told && (
         <div className="dt2-wb-say">
           {reaction ? <TutorReaction kind={reaction} /> : <TutorFace mood={mood} size={36} />}
-          {!asking && !reading && !waitingNext && beat?.segment.kind !== 'answer' && <p className="dt2-lab-trying" role="status">{props.locale === 'zh' ? '正在用你调的条件。点「回到板书」就能恢复原题。' : 'Trying your settings. Restore the lesson to see the original setup.'}</p>}
+          {!asking && !reading && !waitingNext && beat?.segment.kind !== 'answer' && <div className="dt2-lab-trying">
+            <span role="status">{props.locale === 'zh' ? '正在用你调的条件' : 'Trying your settings'}</span>
+            <button type="button" className="dt2-btn dt2-btn-quiet" onClick={e=>restoreVisible(e.currentTarget)}>
+              <Icon name="refresh" size={16} />{props.locale === 'zh' ? '回到板书' : 'Restore lesson'}
+            </button>
+          </div>}
           <p className="dt2-wb-caption" aria-live="polite" data-quiet={caption === view.caption || circling?.words !== undefined ? undefined : ''}>{circling ? <CircleCaption pen={circling} />
             : <LineWithTerms text={caption} words={caption === view.caption ? words.map(({ word }) => word) : []} open={picked} tip={copy.termTip} onTap={tap} />}{asking && question === 'sent' && <> <WaitedHere /></>}</p>
         </div>
       )}
       {/* 照实说，不让人以为是自己漏看了 */}
-      {lost && !asking && phase !== 'done' && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
+      {lost && !asking && (phase !== 'done' || onRedraw) && <p className="dt2-wb-lost" role="status" data-dt2-wb-lost=""><Icon name="alert" size={15} />{copy.lostStep}{onRedraw && <button type="button" className="dt2-chip" disabled={busy} data-dt2-wb-act="redraw" onClick={onRedraw}>{copy.redraw}</button>}</p>}
       {asking && question === 'typing' && !circling && met.length > 0 && (
         <p className="dt2-wb-met" data-dt2-wb-met="">{copy.terms}{met.map(({ word }) => <button key={word} type="button" className="dt2-term" title={copy.termTip} aria-expanded={picked === word} data-dt2-term={word} onClick={() => tap(word)}><Line text={word} /></button>)}</p>
       )}

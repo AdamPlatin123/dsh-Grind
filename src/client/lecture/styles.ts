@@ -1,5 +1,6 @@
 /** 白板讲课的排版，只作用在 `.dt2-wb-` 类名上。颜色、按钮和导师小球在 `../ui/styles.ts`，外框在 `../layout/styles.ts`。 */
 import { TTS_STYLES } from '../tts/styles-tts.js'
+import { CHALK_STYLES } from './chalk/styles-chalk.js'
 import { UI_STYLES } from '../ui/styles.js'
 import { ASK_STYLES } from './styles-ask.js'
 import { JOT_STYLES } from './styles-jot.js'
@@ -7,15 +8,13 @@ import { SCENE_STYLES } from './styles-scene.js'
 import { LAB_STYLES } from './physics/styles-lab.js'
 import { TERM_STYLES } from './styles-terms.js'
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
-
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
-export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES + JOT_STYLES + TTS_STYLES + `
+export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES + JOT_STYLES + TTS_STYLES + `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
 .dt2-wb-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 :is(.dt2-wb-root, .dt2-wb-stage) > .dt2-hero { background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; }
 .dt2-wb-muted { margin: 0; color: var(--dt2-muted); }
 .dt2-wb-notice { position: absolute; z-index: 3; left: 50%; top: 14px; transform: translateX(-50%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); font-size: 13px; }
-
 /* 准备开讲时填的表 */
 .dt2-hero-sound { display: grid; justify-items: center; gap: 8px; margin-top: 12px; } .dt2-hero-sound > small { max-width: 30em; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; text-align: center; text-wrap: balance; }
 .dt2-wb-start { width: min(460px, 100%); display: flex; flex-direction: column; gap: 14px; margin-top: 22px; text-align: left; }
@@ -202,6 +201,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 .dt2-wb-table { margin: 0; overflow-x: auto; }
 .dt2-wb-table table { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
 .dt2-wb-table :is(th, td) { padding: 8px 16px; text-align: left; line-height: 1.5; }
+.dt2-wb-item[data-beat$=":v"] + .dt2-wb-item .dt2-wb-table :is(th, td) { padding: 3px 10px; }
 .dt2-wb-table th { border-bottom: 2px solid var(--dt2-accent); font-weight: 600; }
 .dt2-wb-table[data-style="table"] table { width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-wb-table[data-style="table"] tbody tr:not(:last-child) td { border-bottom: 0.5px solid var(--dt2-line); }

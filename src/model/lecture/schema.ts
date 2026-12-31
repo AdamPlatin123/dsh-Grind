@@ -1,15 +1,18 @@
 /** 指令和存储记录的 zod 定义。只给宿主端用，客户端只能 import type，免得把 zod 打进浏览器包。 */
+import { ChalkSchema, ReviseSchema } from './chalk-schema.js'
 import { modelOf } from './physics/registry.js'
 import { CircuitSchema } from '../circuit/schema.js'
 import { z } from 'zod'
 import { PART_ID } from '../book/article.js'
 import { BOOK_ID, MAX_PAGES } from '../book/types.js'
 import { PICK } from './types.js'
+import { walkGoal } from './seen.js'
 import { FRAME, LOOKS, MOST_PARTS, SIDES, TONES } from './scene.js'
 import { SOLIDS } from './solid.js'
 import { THINGS } from './things.js'
 import { KEEP_ROUNDS, TELL_LENGTH, TELL_LINES } from './retell.js'
 import { LESSON_KINDS, WANT_MAX } from './types.js'
+import { boardKey } from './types.js'
 import type { Action, Circled, Lecture, LessonCard, LessonSheet, Retell, Segment, Step, Telling, ToldLine } from './types.js'
 
 export const SAFE_KEY = /^[A-Za-z0-9_-]{1,128}$/
@@ -73,6 +76,7 @@ const ChangeSchema = z.strictObject({ id: Id, x: Across.optional(), y: Down.opti
 /** 占整页的百分之几。 */
 const Part = z.number().min(0).max(100)
 export const ActionSchema = z.discriminatedUnion('type', [
+  ChalkSchema, ReviseSchema,
   z.strictObject({ type: z.literal('write'), id: Id, text: z.string().min(1).max(700), style: z.enum(['key', 'example', 'careful']).optional() }),
   z.strictObject({ type: z.literal('derive'), id: Id, lines: z.array(z.strictObject({ tex: z.string().trim().min(1).max(300), why: z.string().trim().max(60).optional() })).min(2).max(7) }),
   z.strictObject({ type: z.literal('mark'), target: Id, snippet: z.string().min(1).max(120), style: z.enum(['circle', 'highlight', 'underline']), note: z.string().trim().min(1).max(40).optional(), area: z.strictObject({ x: Part, y: Part, w: Part, h: Part }).optional() }),
@@ -121,14 +125,36 @@ export const ActionSchema = z.discriminatedUnion('type', [
 ]) satisfies z.ZodType<Action>
 
 export const StepSchema = z.strictObject({ say: z.string().trim().min(1).max(400), do: ActionSchema.optional() }) satisfies z.ZodType<Step>
+/** 只允许保存时带一张辅助图。导师仍使用严格的一句话、一个动作，不能借此夹带提问或操作。 */
+const StoredStep = StepSchema.extend({
+  accent:z.union([
+    z.strictObject({type:z.literal('point'),target:Id,x:z.number(),name:Id.optional(),label:Label.optional()}),
+    z.strictObject({type:z.literal('area'),target:Id,from:z.number(),to:z.number(),label:Label.optional()}),
+    z.strictObject({type:z.literal('rewire'),target:Id,trace:Id}),
+  ]).optional(),
+  beside: ActionSchema.refine(a => !('guess' in a && a.guess) &&
+    ['show', 'physics', 'tune', 'chalk', 'revise', 'scene', 'plot', 'diagram', 'plane', 'molecule', 'timeline', 'bars', 'ray', 'circuit', 'schematic'].includes(a.type)).optional(),
+}).refine(s=>{
+  if(!s.accent)return true
+  const a=s.beside??s.do
+  if(!a||s.do?.type==='ask'||s.do&&'guess' in s.do&&s.do.guess)return false
+  if(a.type==='show')return a.target===s.accent.target
+  return a.type===(s.accent.type==='rewire'?'schematic':'plot')&&'id' in a&&a.id===s.accent.target
+})
 export const MAX_STEPS = { lesson: 9, answer: 5 } as const
 
 const Thought = z.string().trim().min(1).max(300)
+const Observation = z.strictObject({
+  what: z.string().trim().min(1).max(200), with: z.string().trim().min(1).max(40), id: Id.optional(),
+  at: z.union([z.number().nonnegative(), z.string().max(32)]).optional(),
+}).refine(goal => typeof goal.at !== 'string' || Id.safeParse(goal.at).success || walkGoal(goal), {
+  path: ['at'], message: 'Use a moment key, or visit:n (BFS/DFS) or settle:n (Dijkstra) for a graph walk.',
+})
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export const CardSchema = z.strictObject({
   kind: z.enum(LESSON_KINDS).optional(), want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
   words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
-  see: z.array(z.strictObject({ what: z.string().trim().min(1).max(200), with: z.string().trim().min(1).max(40), id: Id.optional(), at: z.union([z.number().nonnegative(), Id]).optional() })).max(4).optional(),
+  see: z.array(Observation).max(4).optional(),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>
 
@@ -171,7 +197,7 @@ export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().no
 /** 问的话留这么长就够认出来了，原话在对话里。 */
 export const QUESTION_MAX = 300
 /** 圈住的一处。编号只有这几种写法，见 `client/lecture/circle/read.ts`。 */
-const Where = z.object({ at: z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/), spots: z.array(z.string().regex(/^[umslxrpq][\w.,:@>-]{1,79}$/)).min(1).max(12) })
+const Where = z.object({ at: z.string().regex(boardKey), spots: z.array(z.string().regex(/^[umslxrpq][\w.,:@>-]{1,79}$/)).min(1).max(12) })
 export const CircledSchema: z.ZodType<Circled> = Where.extend({
   words: z.string().trim().min(1).max(1200), within: z.string().trim().min(1).max(400).optional(), more: z.array(Where).max(7).optional(),
 })
@@ -187,6 +213,8 @@ const RetellSchema: z.ZodType<Retell> = z.object({
 })
 
 const HandSchema = z.object({
+  cursor: CursorSchema.optional(),
+  edit: ReviseSchema.optional(),
   id: Key, question: z.string().max(QUESTION_MAX).optional(), asked: CircledSchema.optional(),
   point: z.number().int().positive().optional(), mends: z.string().max(40).optional(),
 })
@@ -203,7 +231,8 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StepSchema).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
+  title: z.string(), steps: z.array(StoredStep).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
+  redraw: z.array(z.object({ index:z.number().int().nonnegative(), line:z.string().max(400) })).max(MAX_STEPS.lesson).optional(),
   replyTo: z.array(Key).max(16).optional(), answeredHands: z.array(HandSchema).max(16).optional(), repairFor: z.string().max(40).optional(),
-  anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAt: z.string().optional(), missed: z.array(z.number().int()).optional(), mends: z.string().max(40).optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
+  frame: CursorSchema.optional(), anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAt: z.string().optional(), missed: z.array(z.number().int()).optional(), mends: z.string().max(40).optional(), repliedAfter: z.number().int().optional(), guesses: z.record(Id, z.array(z.number()).max(60).nullable()).optional(), createdAt: z.string(),
 })

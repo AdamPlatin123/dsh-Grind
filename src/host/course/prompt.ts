@@ -6,10 +6,12 @@ import { leftBy } from '../../model/course/carry.js'
 import { isWalk } from '../../model/course/gauge.js'
 import type { Settled } from '../../model/course/guide.js'
 import { isAgain, lessonKey, localDay, splitKey } from '../../model/course/types.js'
+import { handFrame } from '../../model/lecture/hand-frame.js'
 import { lastWordOpen, progressOf, waitingHint } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, TEXT_PROTOCOL, WEB_PROTOCOL } from '../book/protocol.js'
 import { demosFor } from '../lecture/demos.js'
+import { LIVE_BOARD } from '../lecture/live-board.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
 import { voiceFor } from '../lecture/voice.js'
@@ -64,7 +66,7 @@ export function registerCoursePrompt(
       const course = store.view(id)?.course
       const { books = [], exam, kind: goal, locale } = course ?? {}
       const homework = course && (wantsWork(course) || store.works(id).length > 0)
-      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, voiceFor(locale)].filter(Boolean).join('\n\n')
+      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(locale)].filter(Boolean).join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({
@@ -73,7 +75,8 @@ export function registerCoursePrompt(
       const id = idOf(assembly)
       const view = id === undefined ? undefined : store.view(id)
       if (id === undefined || !view) return ''
-      const live = openLecture(store, lectures, id)
+      const original = openLecture(store, lectures, id)
+      const live = original && handFrame(original)
       const ahead = aheadOf(store, lectures, id)
       const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points))
       if (view.course.checking) return text

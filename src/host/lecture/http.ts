@@ -5,12 +5,14 @@ import { z } from 'zod'
 import { JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
 import { continueText, followThrough } from './resume.js'
+import { ReviseSchema } from '../../model/lecture/chalk-schema.js'
+import { editSummary } from '../../model/lecture/guide.js'
 import { trialFacts } from './trial.js'
 import { artUrl } from './art.js'
 import { prepAfter, progressOf, stepAt } from '../../model/lecture/guide.js'
 import { TELL_LINES } from '../../model/lecture/retell.js'
 import { LAB_INPUTS, CircledSchema, CursorSchema, LocaleSchema, QUESTION_MAX, SAFE_KEY, ToldLineSchema } from '../../model/lecture/schema.js'
-import type { LectureView } from '../../model/lecture/types.js'
+import { boardKey, type LectureView } from '../../model/lecture/types.js'
 import { RETELL } from './effort.js'
 import type { AskEfforts } from './effort.js'
 import type { Waits, Wake, WakeResult } from './prompt.js'
@@ -54,7 +56,7 @@ const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
-const Place = z.string().regex(/^[A-Za-z0-9_-]{1,128}:\d{1,2}$/)
+const Place = z.string().regex(boardKey)
 const Stuff = z.enum(['air', 'water', 'ice', 'glass', 'diamond'])
 /** 这里只看写法。条件合不合这张图在 `trial.ts` 里查：不合就不带，问题照样送到。 */
 const Frame = z.union([
@@ -65,7 +67,7 @@ const Frame = z.union([
     z.object({ circuit: z.unknown() }),
   ]) }),
 ])
-const Question = Session.extend({ trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
+const Question = Session.extend({ edit: ReviseSchema.optional(), trial: Frame.optional(), effort: z.string().min(1).max(100).optional(), text: z.string().trim().min(1).max(2000), circled: CircledSchema.optional(), known: z.boolean().optional(), point: z.number().int().min(1).max(8).optional() })
 const Jotted = Session.extend(JotChange.shape)
 const Tell = Session.extend({ lines: z.array(ToldLineSchema).min(1).max(TELL_LINES) })
 
@@ -111,7 +113,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
     '/start': async (body, res) => {
       const { sessionId, topic, background, locale } = Start.parse(body)
       const view = await store.start({ sessionId, topic, background, locale })
-      answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始在白板上讲。`, `I want to learn "${topic}". Please start teaching on the whiteboard.`), 'waits', true))
+      answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始讲。`, `I want to learn "${topic}". Please start the lesson.`), 'waits', true))
     },
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
@@ -155,15 +157,15 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       answer(res, view, wake(sessionId, mine, responseTo(sessionId, segmentId), true))
     },
     '/question': async (body, res) => {
-      const { sessionId, text, circled, known, point, trial, effort } = Question.parse(body)
+      const { sessionId, text, circled, known, point, trial, edit, effort } = Question.parse(body)
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const onBoard = (at: string): boolean => stepAt(store.need(sessionId), at) !== undefined
       const spot = circled && onBoard(circled.at) ? { ...circled, ...(circled.more ? { more: circled.more.filter(({ at }) => onBoard(at)) } : {}) } : undefined
-      const view = await store.setAsked(sessionId, spot, known ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point))
+      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
       follow.track(view)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
-      const reading = trial && (!circled || trial.at === spot?.at) ? trialFacts(view, trial) : ''
+      const reading = edit ? editSummary(view, edit) : trial && (!circled || trial.at === spot?.at) ? trialFacts(view, trial) : ''
       const zh = spot ? `我在白板上圈住了${spot.words}。${text}` : text
       const en = spot ? `I circled ${spot.words} on the board. ${text}` : text
       await deps.efforts?.turn(sessionId, effort)

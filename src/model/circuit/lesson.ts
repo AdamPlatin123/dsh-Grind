@@ -19,7 +19,13 @@ export function rewired(old:Schematic,move:Rewire):Schematic{
     if(p&&edit.value!==undefined)p.value=edit.value
     if(p&&edit.closed!==undefined)p.closed=edit.closed
   }
-  return {...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
+  const next={...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
+  // A caption can quote the old inputs or their calculated readings. A
+  // trace only moves the probe. Keep structural names such as “R2 与 R3”.
+  if((edit||move.circuit)&&old.label&&netlist(old.circuit)!==netlist(circuit)&&
+    /(?<![a-z\d])\d|[=＝]\s*[+-]?\d|\d\s*(?:Ω|欧|伏|安|瓦|[μmk]?[VWA]\b)/i.test(old.label.normalize('NFKC')))
+    delete next.label
+  return next
 }
 export function nodeOf(d:Circuit,trace?:string){
   return trace?.startsWith('kcl-')?d.nodes?.find(n=>n.name===trace.slice(4))?.at:undefined

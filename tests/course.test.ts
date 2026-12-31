@@ -206,7 +206,7 @@ describe('怎么讲', () => {
   it('一节课的第一段没有备课卡就退回，只退一次；收下以后导师一直看得到自己的卡', async () => {
     const it = await planned()
     await it.post('/lesson', { lessonId: 'l1' })
-    expect((await it.sees(it.a)).text).toContain('Work out its "card" first')
+    expect((await it.sees(it.a)).text).toContain('Include a short "card"')
     await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).rejects.toThrow(/this part: the first part of a lesson needs "card"/)
     await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).resolves.toMatchObject({ ok: true })
     await it.post('/lesson', { lessonId: 'l2' })

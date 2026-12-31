@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { LESSON, ANSWER } from './lesson.js'
-import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
+import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
+import { salvage } from '../../src/model/lecture/salvage.js'
 import { LOST_SAY, pointsAt } from '../../src/model/lecture/pointing.js'
 import { compileExpr } from '../../src/model/lecture/expr.js'
 import { findSnippet, parseInk, unitsOf } from '../../src/model/lecture/ink.js'

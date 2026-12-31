@@ -73,3 +73,5 @@ export function piecesOf(label: string): Piece[] {
 export const SMALL = 0.72
 /** 折行时不能从中间断开的一块：上下标跟着前面的字走。 */
 export const UNBROKEN = /[_^]\((?:[^()]|\([^()]*\))*\)|[\s\S]/gu
+/** 说明文字折行的一块：在上面的基础上，数和它的单位也不拆开。 */
+export const CHUNK = /[+−-]?(?:\d*\.)?\d+\s?(?:[mkμµnGMc]?m(?:[²³])?|[mkμµn]?s|kg|[mk]?N|[mkμµ]?A|[mkμµ]?V|k?Ω|[kMG]?Hz)(?![a-zA-Z])|[_^]\((?:[^()]|\([^()]*\))*\)|[\s\S]/gu

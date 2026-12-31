@@ -4,11 +4,13 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
+import { handFrame } from '../../model/lecture/hand-frame.js'
 import { stateSummary } from '../../model/lecture/guide.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { demosFor } from './demos.js'
 import type { Desk, Waits } from './desk.js'
 import type { AskEfforts } from './effort.js'
+import { LIVE_BOARD } from './live-board.js'
 import { LECTURE_PROTOCOL } from './protocol.js'
 import type { LectureStore } from './store.js'
 import { voiceFor } from './voice.js'
@@ -26,11 +28,13 @@ export function registerPrompt(
   }
   const disposeSection = systemPrompt.section({
     name: 'whiteboard-lecture:protocol', order: 660, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? [LECTURE_PROTOCOL, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : '' },
+    text: (assembly) => { const view = viewOf(assembly); return view ? [LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : '' },
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? stateSummary(view, undefined, false) + demosFor(view, undefined, undefined) : '' },
+    text: (assembly) => { const source = viewOf(assembly); if(!source)return ''
+      const view=handFrame(source)
+      return stateSummary(view, undefined, false) + demosFor(view, undefined, undefined) },
   })
   return () => { disposeContext(); disposeSection() }
 }

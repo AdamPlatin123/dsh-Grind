@@ -71,7 +71,8 @@ export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Re
   })
 }
 
-export function PlotDot({ track, stops, spot, held, onHold, action, plot, player, svg, drawn }: {
+export function PlotDot({ track, stops, spot, held, onHold, action, plot, player, svg, drawn, onTank }: {
+  readonly onTank?: boolean
   readonly stops: readonly number[]
   readonly track: Track; readonly spot: Spot; readonly held: Held | undefined; readonly onHold: (at: Pt) => void
   readonly action: PlotAction; readonly plot: PlotLayout; readonly player: LecturePlayer; readonly svg: RefObject<SVGSVGElement | null>; readonly drawn: number
@@ -90,6 +91,8 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
   const dot = { x: plot.toX(at.x), y: inside(plot, at.y) }
   const slope = last.action.tangent && !free ? slopeAt(plot.fn, at.x, span) : undefined
   const caption = captionOf(plot, track, at, held !== undefined)
+  // 水箱和横轴已经写出了两个坐标，点旁只留导师给的、有意义的注释。
+  const label = onTank ? (!held && last.action.label && !/^[\d.]+\s*(?:秒|分钟|小时|米|毫米|厘米|s|min|h|mm|cm|m)$/i.test(last.action.label) ? plainMath(last.action.label) : '') : caption
   const key = track.name ? `dot-${track.name}` : 'dot'
   const live = drawn === 1 && sliding === 1
 
@@ -146,10 +149,10 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
       <g opacity={moves.length > 1 ? 1 : sliding} pointerEvents="none" data-dot={track.name} data-at={readAt(plot, at).join(',')}>
         {slope !== undefined && <path className="dt2-wb-tangent" {...named('tangent', copy.spots.tangent(short(slope)), 'line')} d={tangent()} />}
         {/* 离开线的点，横着也引一条到纵轴，才读得出多高 */}
-        <path className="dt2-wb-drop" d={`M${dot.x} ${dot.y}V${frame.bottom}${free ? `M${dot.x} ${dot.y}H${frame.left}` : ''}`} fill="none" />
+        {!onTank && <path className="dt2-wb-drop" d={`M${dot.x} ${dot.y}V${frame.bottom}${free ? `M${dot.x} ${dot.y}H${frame.left}` : ''}`} fill="none" />}
         <circle className="dt2-wb-dot" {...named(key, copy.spots.point(caption))} cx={dot.x} cy={dot.y} r={6.5} />
-        <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}><Label text={caption} /></text>
-        {live && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuemin={free ? freeRange(action, plot).y[0] : action.xMin} aria-valuemax={free ? plot.yMax : action.xMax} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
+        {label && <text className="dt2-wb-dot-label" {...named(key, copy.spots.point(caption))} x={dot.x + spot.dx} y={Math.max(frame.top + 12, dot.y + spot.dy)} textAnchor={spot.anchor}><Label text={label} /></text>}
+        {live && !onTank && <circle className="dt2-wb-grab" pointerEvents="all" cx={dot.x} cy={dot.y} r={16} tabIndex={0} role="slider" aria-label={free ? copy.dragFree : copy.dragHint} aria-valuemin={free ? freeRange(action, plot).y[0] : action.xMin} aria-valuemax={free ? plot.yMax : action.xMax} aria-valuenow={free ? at.y : at.x} aria-valuetext={caption} onPointerDown={grab} onKeyDown={nudge} />}
       </g>
     </>
   )

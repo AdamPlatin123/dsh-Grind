@@ -10,7 +10,7 @@ export const SCENE_STYLES = `
 [data-look="ghost"] > g > .dt2-wb-scene-card { fill: var(--dt2-raised); stroke-dasharray: 5 6; } [data-look="ghost"] > g > .dt2-wb-scene-shade { opacity: 0; }
 .dt2-wb-figure [data-look="ghost"] .dt2-wb-scene-text { fill: color-mix(in srgb, var(--p) 78%, var(--dt2-text)); }
 .dt2-wb-scene-line path { fill: none; stroke: color-mix(in srgb, var(--p) 74%, var(--dt2-text)); stroke-width: 2.4; stroke-linecap: round; } .dt2-wb-scene-line path[data-thick] { stroke-width: 6; } .dt2-wb-scene-line[data-look="bright"] path { stroke: var(--p); stroke-width: 4; }
-.dt2-wb-scene-tip { fill: color-mix(in srgb, var(--dt2-accent) 74%, var(--dt2-text)); }
+.dt2-wb-scene-tip { fill: color-mix(in srgb, var(--p) 74%, var(--dt2-text)); fill: context-stroke; }
 /* 主图是这节课的主角，纸面带一点蓝，不是一张白卡片 */
 .dt2-wb-figure.dt2-wb-scene .dt2-wb-paper { background: radial-gradient(130% 100% at 50% 0%, color-mix(in srgb, var(--dt2-accent) 15%, var(--dt2-raised)), color-mix(in srgb, var(--dt2-accent) 5%, var(--dt2-raised)) 72%); }
 .dt2-wb-scene-thing image { transition: opacity 300ms, filter 300ms; } .dt2-wb-scene-thing[data-look="ghost"] image { opacity: 0.4; filter: grayscale(1); }

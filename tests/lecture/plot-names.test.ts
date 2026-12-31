@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { dotRooms, placeLabels, tracksOf } from '../../src/client/lecture/views/plot-dot.js'
-import { areaOf, crossed, hits, titleName } from '../../src/client/lecture/views/plot-names.js'
+import { areaOf, crossed, endName, hits, titleName } from '../../src/client/lecture/views/plot-names.js'
 import type { Area } from '../../src/client/lecture/views/plot-names.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import type { PlotAction, PointAction } from '../../src/model/lecture/types.js'
@@ -28,4 +28,12 @@ describe('图上的字不叠在一起', () => {
     const plot = plotOf('16 - x^2', 560, [])
     expect(titleName(plot, NAME, dotRooms(plot, POINTS), true).anchor).toBe('start')
   })
+})
+
+it('同一拍出现的直线和抛物线，线尾的名字不能贴到另一条线上',()=>{
+  for(const width of [280,353,620]) {
+    const plot=layoutPlot({type:'plot',id:'p',fn:'x^2',xMin:-.5,xMax:1.5,label:'y = x²'},width,['x'])
+    const name=endName(plot,plot.extra[0]!.points,'y = x')!
+    expect(crossed(plot,name.area),String(width)).toBe(0)
+  }
 })

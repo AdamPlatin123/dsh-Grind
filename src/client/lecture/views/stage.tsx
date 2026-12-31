@@ -3,9 +3,10 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
+import { needsRedraw } from '../../../model/lecture/seen.js'
 import { pending } from '../../../model/lecture/pending.js'
 import { pausesOf } from '../../../model/lecture/pauses.js'
-import type { Circled } from '../../../model/lecture/types.js'
+import type { Circled, Revise } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { deskOf } from '../desk.js'
@@ -201,14 +202,14 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useClock(player, view.phase === 'playing' || view.onward)
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
-  const send = async (text: string, circled?: Circled, known?: boolean, point?: number): Promise<void> => {
+  const send = async (text: string, circled?: Circled, known?: boolean, point?: number, edit?: Revise): Promise<void> => {
     player.asked()
     const trial = !known ? visibleTrial(root.current, circled?.at) : undefined
-    if (await act(() => trial ? api.question(text, circled, known, point, trial) : api.question(text, circled, known, point))) { setQuestion('sent'); setPen(false) }
+    if (await act(() => edit ? api.question(text, circled, false, point, undefined, edit) : trial ? api.question(text, circled, known, point, trial) : api.question(text, circled, known, point))) { setQuestion('sent'); setPen(false) }
     else { player.asked(false); setQuestion('typing') }
   }
   /** 板上的按钮替学习者举手问一句，不用再打开输入框。问的都是记下来过的：猜偏的那张图、小测里答错的题。 */
-  const askFor = (text: string, point?: number): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point) }
+  const askFor = (text: string, point?: number, edit?: Revise): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point, edit) }
   /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
   const takePen = (): void => { player.interrupt(); setWritten(null); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   /** 选中了几个字点「问这段」：和圈好了一样，等着写问题。 */
@@ -247,7 +248,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
-  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, wanted])
+  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats, lecture?.segments), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, lecture?.segments, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
@@ -288,7 +289,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   /** 正讲的这一步没画出来，导师也还没补画过。补画的那份回答不记问的是什么，别的提问都记。 */
   const here = view.beats[view.active]
-  const blank = here?.segment.lost?.includes(here.index) === true && !lecture.segments.some(({ kind, anchor, question: about, circled, correction }) => kind === 'answer' && anchor === here.key && !about && !circled && !correction)
+  const blank = !!here && needsRedraw(lecture.segments, here.segment, here.index)
   const listen = reading ? 'read' : sound ? 'sound' : 'mute'
   const listenBy = (way: Listening): void => {
     if (way === 'sound') renew()
@@ -314,7 +315,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
+      <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
         jots={shared || talking?.covered ? undefined : still || sample ? jots : { ...jots, ask: takeWritten }}

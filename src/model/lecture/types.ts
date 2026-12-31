@@ -1,4 +1,6 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
+import type { Chalk, Revise } from './chalk/types.js'
+export type { Chalk, Revise } from './chalk/types.js'
 import type { Schematic } from '../circuit/plan.js'
 import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
@@ -147,14 +149,23 @@ export interface ShowAction { type: 'show'; target: string }
 export type { Schematic, Rewire }
 
 export type Action =
-  | Schematic | Rewire
+  | Schematic | Rewire | Chalk | Revise
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
   | MoleculeAction | CircuitAction | RayAction | PhysicsAction | TuneAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
-export interface Step { say: string; do?: Action | undefined }
+/** beside 由上板前的校验补入。与原动作同拍，原先的步号、讲稿、举手位置和猜题都不改。 */
+/** 跟图同时出现的点、阴影或电路探针。只标这张图，不能改题设或另起一步。 */
+export type Accent = AreaAction | PointAction | {type:'rewire';target:string;trace:string}
+export interface Step { say: string; do?: Action | undefined; beside?: Action | undefined; accent?: Accent | undefined }
+export function stepActions(step: Step): Action[] {
+  const actions=step.beside ? (step.do ? [step.beside, step.do] : [step.beside]) : step.do ? [step.do] : []
+  if(step.accent)actions.push(step.accent)
+  return actions
+}
+export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
 
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
@@ -211,6 +222,10 @@ export interface LessonSheet {
 
 export interface RaisedHand {
   id: string
+  /** 举手当时讲到的那一步。旧课没有这一项，沿用原来的播放位置。 */
+  cursor?: Cursor | undefined
+  /** Only for this interruption. Never mutate the lecture's original construction. */
+  edit?: Revise | undefined
   question?: string | undefined
   asked?: Circled | undefined
   point?: number | undefined
@@ -229,6 +244,8 @@ export interface Segment {
   covers?: number[] | undefined
   /** 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画。 */
   lost?: number[] | undefined
+  /** 没有可靠图可用时给导师留的原句，便于学生在同一拍请它重画。不进分享文件。 */
+  redraw?: { index: number; line: string }[] | undefined
   /** 这份 `answer` 是补讲某个知识点的，已经听完了。 */
   heard?: boolean | undefined
   /** 整堂课到这一段结束。 */
@@ -246,6 +263,8 @@ export interface Segment {
   /** 这一题在等专门补讲，和另一处举手无关。 */
   repairFor?: string | undefined
   /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
+  /** Original question's board, even if the answer is heard later. */
+  frame?: Cursor | undefined
   anchor?: string | undefined
   /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
   circled?: Circled | undefined

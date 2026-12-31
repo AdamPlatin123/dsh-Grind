@@ -1,11 +1,12 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
+  Action, Chalk, Revise, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
   MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { FIGURES, SHEETS } from './views/piles.js'
+import { boardThrough } from '../../model/lecture/board-through.js'
 import { SIGHTS } from '../../model/lecture/seen.js'
-import { stepKey } from '../../model/lecture/types.js'
+import { stepActions, stepKey } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
 export interface At<T> { readonly action: T; readonly beat: number }
@@ -37,6 +38,7 @@ type Made =
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'schematic'; readonly beat: number; readonly action: Schematic; readonly moves: At<Rewire>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
+  | { readonly kind: 'chalk'; readonly beat: number; readonly action: Chalk; readonly moves: At<Revise>[] }
   | { readonly kind: 'physics'; readonly beat: number; readonly action: PhysicsAction; readonly moves: At<TuneAction>[] }
   | { readonly kind: 'ray'; readonly beat: number; readonly action: RayAction; readonly moves: At<AdjustAction>[] }
   /** 主图：一节课从头长到尾的那一张。 */
@@ -81,6 +83,7 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
     case 'table': return { ...from, ...base, changes: from.changes.filter(({ action }) => action.type === 'fill') }
     case 'schematic': return { ...from, ...base, moves: [...from.moves] }
     case 'molecule': case 'circuit': case 'ray': return { ...from, ...base, moves: [...from.moves] }
+    case 'chalk': return { ...from, ...base, moves: [...from.moves] }
     case 'physics': return { ...from, ...base, moves: [...from.moves] }
     case 'scene': return { ...from, ...base, grows: [...from.grows] }
     default: return { ...from, ...base }
@@ -96,7 +99,42 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
  *
  * `spoken`：把导师说的话也摆上去，自己读的人用。先说后写的，话在板书上面；说的是一张图，话在图下面，跟着图走。
  */
-export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
+export function foldBoard(beats: readonly Beat[], segments?: readonly Segment[], spoken = false): Group[] {
+  let source = segments
+  const { draw, say, groups } = board(segment => {
+    // 只在答到这一问时回看它用到的对象。退回前一段后，举手那一帧可能已不在当前播放列表里。
+    source ??= [...new Set(beats.map(b => b.segment))]
+    const wanted = new Set(segment.steps.flatMap(stepActions).flatMap(a => 'target' in a ? [a.target] : []))
+    const saved = board()
+    if (!wanted.size) return saved.latest
+    const parts = boardThrough(source, segment.frame, segment.seq)
+    for (const part of parts) {
+      // 只在这张临时白板上合起举手帧的祖先链。借来的笔画早已画完，不套用插入位置的时钟。
+      const layer = { ...part, kind: 'lesson' as const }
+      part.steps.forEach((step, index) => {
+        for (const action of stepActions(step)) {
+          const id = 'id' in action ? action.id : 'target' in action ? action.target : undefined
+          if (!id || !wanted.has(id)) continue
+          if ('guess' in action && action.guess && !Object.hasOwn(part.guesses ?? {}, id)) continue
+          saved.draw({ segment: layer, index, key: stepKey(part.id, index) }, -1, action, step.beside === action)
+        }
+      })
+    }
+    return saved.latest
+  })
+  beats.forEach((b, i) => {
+    const { do: action, beside } = b.step
+    const under = spoken && [beside, action].some((a) => a !== undefined && ('target' in a || FIGURES.has(a.type) || SHEETS.has(a.type)))
+    if (spoken && !under) say(b, i)
+    if (beside) draw(b, i, beside, true)
+    draw(b, i, action, false)
+    if (under) say(b, i)
+    if (b.step.accent) draw(b,i,b.step.accent,false)
+  })
+  return groups
+}
+
+function board(restore?: (segment: Segment) => Map<string, Item>) {
   const groups: Group[] = []
   const titled = new Set<string>()
   /** 每样东西课上最新的那一份。 */
@@ -110,37 +148,49 @@ export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
   /** 回答里在坐标平面上添的箭头：后面的课要是拿它来拼，就把它也接过来。 */
   const extra = new Map<string, At<VectorAction | TransformAction>[]>()
   const inside = ({ items }: Group, id: string): Item | undefined => items.find((item) => idOf(item) === id)
-  const bring = (group: Group, segment: Segment, id: string, index: number): Item | undefined => {
+  const branches = new Map<string,Map<string,Item>>()
+  function branch(segment:Segment) {
+    if (segment.kind==='lesson') return
+    if (!branches.has(segment.id)) {
+      const parent=segment.anchor?.split(':')[0]
+      branches.set(segment.id, segment.frame && restore ? restore(segment) : new Map(parent ? branches.get(parent) : undefined))
+    }
+    return branches.get(segment.id)
+  }
+  const bring = (group: Group, segment: Segment, id: string, key: string): Item | undefined => {
     const here = inside(group, id)
-    const from = here ?? latest.get(id)
+    const path=branch(segment)
+    const from = here ?? path?.get(id) ?? (segment.frame && path ? undefined : latest.get(id))
     if (here || !from) return here
     let borrowed: At<VectorAction | TransformAction>[] = []
-    if (from.kind === 'plane' && extra.has(id)) {
+    if (from.kind === 'plane' && !segment.frame && extra.has(id)) {
       const wanted = new Set(later(segment, id, 'vector').flatMap(({ from: tail, combo = [] }) => [...(tail === undefined ? [] : [tail]), ...combo.map(({ of }) => of)]))
       const known = new Set([...from.action.vectors, ...from.moves.flatMap(({ action }) => (action.type === 'vector' ? [action] : [])), ...later(segment, id, 'vector')].map(({ name }) => name))
       borrowed = extra.get(id)!.filter(({ action }) => action.type === 'vector' && wanted.has(action.name) && !known.has(action.name))
     }
-    const copy = copied(from, stepKey(segment.id, index), segment, borrowed)
+    const copy = copied(from, key, segment, borrowed)
     group.items.push(copy)
-    if (group.kind === 'lesson') latest.set(id, copy)
+    // 勘误里新写的图属于正文，试调的旧图仍留在这份回答。
+    if (group.kind === 'lesson' || (segment.correction && segment.steps.some(s => stepActions(s).some(a => 'id' in a && a.id === id)))) latest.set(id, copy)
+    if (segment.frame || copy.kind === 'chalk' || copy.kind === 'schematic') path?.set(id, copy)
     return copy
   }
-  beats.forEach(({ segment, step, key, index }, beat) => {
+  const draw = ({ segment, key: base, index }: Pick<Beat, 'segment' | 'key' | 'index'>, beat: number, action: Action | undefined, side: boolean) => {
+    const key = side ? base + ':v' : base
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
-      group = { key, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
+      group = { key: base, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
       titled.add(segment.id)
       groups.push(group)
-      const seen = segment.steps.findIndex(({ do: next }, i) => i >= index && next && SIGHTS.has('target' in next ? latest.get(next.target)?.kind ?? '' : next.type))
-      const first = segment.steps[seen]?.do
-      if (first && 'target' in first) bring(group, segment, first.target, seen)
+      const visible = segment.frame ? branch(segment) ?? latest : latest
+      const sight = (a: Action) => SIGHTS.has('target' in a ? visible.get(a.target)?.kind ?? '' : a.type)
+      const seen = segment.steps.findIndex((s, i) => i >= index && stepActions(s).some(sight))
+      const ahead = segment.steps[seen]
+      const first = ahead && stepActions(ahead).find(sight)
+      if (first && 'target' in first) bring(group, segment, first.target, stepKey(segment.id, seen) + (first === ahead?.beside ? ':v' : ''))
     }
-    const action = step.do
-    const say = (): void => { if (spoken && !segment.instant && step.say.trim()) group.items.push({ kind: 'said', beat, at: `${key}/said`, action: { type: 'said', text: step.say } }) }
-    const under = action !== undefined && ('target' in action || FIGURES.has(action.type) || SHEETS.has(action.type))
-    if (!under) say()
     if (!action) return
-    const target = 'target' in action ? bring(group, segment, action.target, index) : undefined
+    const target = 'target' in action ? bring(group, segment, action.target, key) : undefined
     const marks = (id: string) => ({ marks: [], planned: notesFor(segment, id) })
     let item: Made | undefined
     switch (action.type) {
@@ -163,6 +213,8 @@ export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
       case 'schematic': item = { kind: 'schematic', beat, action, moves: [] }; break
       case 'rewire': if (target?.kind === 'schematic') target.moves.push({action,beat}); break
       case 'circuit': item = { kind: 'circuit', beat, action, moves: [] }; break
+      case 'chalk': item = { kind: 'chalk', beat, action, moves: [] }; break
+      case 'revise': if (target?.kind === 'chalk') target.moves.push({ action, beat }); break
       case 'physics': item = { kind: 'physics', beat, action, moves: [] }; break
       case 'tune': if (target?.kind === 'physics') target.moves.push({ action, beat }); break
       case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
@@ -197,12 +249,18 @@ export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
       group.items.push(made)
       if ('id' in action) {
         for (const mark of corrected.get(action.id) ?? []) strike(made, mark)
-        latest.set(action.id, made)
+        const local = segment.kind === 'answer' && (segment.frame || made.kind === 'chalk' || made.kind === 'schematic')
+        if (local) branch(segment)?.set(action.id, made)
+        if (!local || segment.correction) latest.set(action.id, made)
       }
     }
-    if (under) say()
-  })
-  return groups
+  }
+  /** 导师说的那句话，自己读的人摆在板上看。 */
+  const say = (beat: Pick<Beat, 'segment' | 'key' | 'index' | 'step'>, i: number): void => {
+    draw(beat, i, undefined, false)
+    if (!beat.segment.instant && beat.step.say.trim()) groups.at(-1)!.items.push({ kind: 'said', beat: i, at: `${beat.key}/said`, action: { type: 'said', text: beat.step.say } })
+  }
+  return { draw, say, groups, latest }
 }
 
 /** 正在讲的这一步动的是板上哪一份（它的 `at`），画面要滚到它那里。`instant` 的那句话用它那一组的 `key`。 */
@@ -211,7 +269,9 @@ export function focusOf(groups: readonly Group[], beats: readonly Beat[], active
     const group = groups.findLast(({ beat }) => beat <= i)
     if (!group) return undefined
     if (group.instant !== undefined) return group.key
-    const { step: { do: made }, key } = beats[i]!
+    const { step, key } = beats[i]!
+    const made = step.beside ?? step.do
+    if (step.beside && 'id' in step.beside) return key + ':v'
     if (made && ('id' in made || made.type === 'ask')) return key
     const moved = made && 'target' in made ? group.items.find((item) => idOf(item) === made.target) : undefined
     if (moved) return moved.at
@@ -227,7 +287,7 @@ export function pictureOf(groups: readonly Group[], beats: readonly Beat[], acti
   const group = groups.findLast(({ beat }) => beat <= active)
   const pictures = group?.items.filter(({ kind }) => drawn.has(kind)) ?? []
   for (let i = active; group && i >= group.beat; i -= 1) {
-    const made = beats[i]!.step.do
+    const made = beats[i]!.step.beside ?? beats[i]!.step.do
     const id = made && ('target' in made ? made.target : 'id' in made ? made.id : undefined)
     const item = id === undefined ? undefined : pictures.find((one) => idOf(one) === id)
     if (item) return item.at
