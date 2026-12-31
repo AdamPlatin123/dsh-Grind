@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { allowedAtoms, atomName, molecule, stick, type Atom, type Bond } from '../../../model/lecture/chalk/matter-molecule.js'
 import type { Part, Revise } from '../../../model/lecture/chalk/types.js'
 import { polar, angle, geometry, dots, dist, type Point } from './matter-layout.js'
-import { clickKey, Name, Scalar, type Props } from './matter-common.js'
+import { clickKey, Scalar, type Props } from './matter-common.js'
 
 const colour=(x:string)=>x==='O'?'var(--m-hot)':x==='N'?'var(--m-blue)':x==='C'?'var(--m-ink)':x==='H'?'var(--m-dim)':'var(--m-good)'
 const clamp=(v:number)=>Math.round(Math.max(0,Math.min(100,v))*100)/100
@@ -172,7 +172,6 @@ export function Structure({scene,zh,hidden,pick,edit,narrow}:Props){
   }
   const formulas=m.components.map(c=>c.formula)
   const summary=!hidden&&m.at>0
-  const compare=m.components.length>1
   return <>
     <div ref={root} className="mm-scroll" tabIndex={w>width?0:undefined}>
       <svg style={{touchAction:canEdit?'none':'pan-x pan-y'}} width={w} height={h} viewBox={'0 0 '+w+' '+h} role="group" aria-label={zh?'分子连接示意':'Bond connectivity'}>

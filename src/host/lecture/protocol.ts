@@ -239,7 +239,7 @@ After a lesson the learner may explain it back in their own words (the Feynman t
 - missed: at most 2 things that were taught in this lesson and without which the explanation does not hold together. \`what\` names it in a few words. Leave it out when their explanation holds together; never ask for more detail for its own sake.
 - hard: up to 3 words copied from their lines that a newcomer would not know and that they did not explain. In the next round they try to do without them.
 - why: one question a curious newcomer would ask next and that the board can answer. Leave it out if there is none.
-- say: one or two spoken sentences, with maths written as in \`whiteboard_teach\`, what you as the listener now understand from their words, and where you got lost. Never say that they have learned or mastered it.
+- say: one or two spoken sentences, with maths written as in \`whiteboard_teach\`, what you as the listener now understand from their words, and where you got lost. When a whole point of this lesson never came up, end by naming it as something you would still like to hear; that is not a mistake, so it goes into no mark. Never say that they have learned or mastered it.
 When they said it out loud, speech recognition typed the lines. Words that sound like the right term but are spelled as something else, missing punctuation, repeated words and fillers such as "um" are not mistakes and never go into \`hard\`; still copy \`quote\` exactly as it is typed.
 Judge the meaning, not the spelling, the style or the length. Check every line against the facts as well as the board: if the board was wrong and the learner is right, mark it right and say so in the note. In a later round judge the new lines on their own.
 

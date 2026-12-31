@@ -180,7 +180,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
 
   const ringOf = (gap: Gap): string | undefined => gap.shown && ringId(gap.shown, gap.id)
   const pick = (gap: Gap): void => { setPicked(gap.id); turn(gap.shown?.at, ringOf(gap)) }
-  // 标好了：把听完的感想念出来，先翻到第一处没讲清的
+  // 标好了：把听完的感想念出来，先翻到第一处没讲清的；都讲清了，就停在刚才指着讲的那张图上，不跳回最前面
   const heardNo = on && stage === 'heard' ? last?.no : undefined
   const seen = useRef<number | undefined>(undefined)
   useEffect(() => {
@@ -188,6 +188,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
     seen.current = heardNo
     hush()
     if (gaps[0]) pick(gaps[0])
+    if (!gaps[0]?.shown) turn(last.lines.findLast(({ circled }) => circled)?.circled?.at ?? firstPicture(lecture!))
     quiet.current = speak(aloudOf(last.back.say), () => undefined)
   }, [heardNo])
 
