@@ -170,6 +170,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
       <Backdrop /><style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
+      <div data-window-drag="" />
       <div className="dt2-home-body" data-first={known.length === 0}>
         <About />
         <Today />

@@ -21,7 +21,10 @@ export const STUDY_STYLES = `
 }
 
 .dt2-home { height: 100%; overflow: auto; box-sizing: border-box; background: var(--dt2-bg); container: dt2-home / inline-size; }
-.dt2-home-body { max-width: 976px; margin: 0 auto; padding: calc(32px + min(24px, var(--dsh-frame-leading-clearance, 0px))) 32px 80px; display: flex; flex-direction: column; gap: 44px; }
+/* 只让顶部留白拖动窗口，滚动时跟着内容移走。 */
+.dt2-home > [data-window-drag] { height: calc(32px + min(24px, var(--dsh-frame-leading-clearance, 0px))); }
+.dt2-home[data-dt2-root="loading"] > [data-window-drag] { position: absolute; inset: 0 0 auto; }
+.dt2-home-body { max-width: 976px; margin: 0 auto; padding: 0 32px 80px; display: flex; flex-direction: column; gap: 44px; }
 .dt2-home-h { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 1.4; }
 .dt2-home-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--dt2-coral-tint); }
 
@@ -239,7 +242,8 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-gone-board { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; padding: 32px; text-align: center; } .dt2-gone-board > p { margin: 0; line-height: 1.7; }
 
 @container dt2-home (max-width: 760px) {
-  .dt2-home-body { padding: calc(20px + min(36px, var(--dsh-frame-leading-clearance, 0px))) 20px 56px; gap: 36px; }
+  .dt2-home > [data-window-drag] { height: calc(20px + min(36px, var(--dsh-frame-leading-clearance, 0px))); }
+  .dt2-home-body { padding: 0 20px 56px; gap: 36px; }
   .dt2-today-top { gap: 20px; padding: 0 4px; } .dt2-today-date { font-size: 30px; } .dt2-tutor { height: 210px; } .dt2-bubble blockquote { font-size: 17px; }
   .dt2-today-log { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .dt2-today-facts { grid-template-columns: 1fr 1fr; padding: 14px 0 0; border-left: 0; border-top: 0.5px solid var(--dt2-line); }
