@@ -8,6 +8,7 @@ import { blue, ink, line, sub } from './circuit-parts.js'
 import type { DiagramProps } from './circuit-parts.js'
 import { commonNode, standard, wheatstone } from './circuit-series.js'
 import { amplifier } from './circuit-amplifier.js'
+import { ladder } from './circuit-ladder.js'
 import { rails } from './circuit-rails.js'
 import { Edit } from './circuit-edit.js'
 import { singleSupply,splitLoad } from './current-change.js'
@@ -64,7 +65,7 @@ export function View(props:ChalkViewProps & {afterReading?:ReactNode}){
   const d:DiagramProps={s,active,zh,narrow,hidden,branches:reveal?fork?.branches:undefined,
     compact:!!props.afterReading||!!fork||props.preview==='split'||narrow&&hidden&&s.net.edges.some(e=>e.kind==='voltmeter'||e.kind==='ammeter'),select:!hidden&&(edit||pick)?select:undefined}
   const loop=s.net.amp?amplifier(d,detail):undefined
-  const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??rails(d)
+  const picture=s.net.amp?loop??rails(d):standard(d)??commonNode(d)??wheatstone(d)??ladder(d)??rails(d)
   const linked=(s.net.cap||s.net.amp)&&!hidden&&props.detail!=='reading'
   const wide=linked&&!narrow
   const under=!!s.net.cap&&linked&&narrow
