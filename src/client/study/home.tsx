@@ -122,28 +122,23 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   )
 }
 
-/** 接着上次：一行就够，不抢今天的风头。点名字到课程页，点按钮直接接着上。右边的「…」能改名、置顶、收起来、删除。 */
+/** 接着上次：一行就够，不抢今天的风头。点名字到课程页，点按钮直接接着上。已经在写新主题时，蓝色按钮让给「开始」。 */
 function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: boolean }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
   const [naming, setNaming] = useState(false)
+  if (naming) return <section className="dt2-resume" data-dt2-latest={topic.sessionId}><RenameInput topic={topic} onClose={() => setNaming(false)} /></section>
   return (
     <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
-      {naming ? (
-        <RenameInput topic={topic} onClose={() => setNaming(false)} />
-      ) : (
-        <>
-          <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
-            <Cover title={nameOf(topic)} />
-            <span className="dt2-resume-name"><Line text={topic.title} /></span>
-            <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
-          </button>
-          <div className="dt2-resume-actions">
-            <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
-            <Menu topic={topic} onRename={() => setNaming(true)} />
-          </div>
-        </>
-      )}
+      <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
+        <Cover title={nameOf(topic)} />
+        <span className="dt2-resume-name"><Line text={topic.title} /></span>
+        <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
+      </button>
+      <div className="dt2-resume-actions">
+        <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
+        <Menu topic={topic} onRename={() => setNaming(true)} />
+      </div>
     </section>
   )
 }
