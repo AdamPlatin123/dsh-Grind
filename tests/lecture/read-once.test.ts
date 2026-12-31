@@ -40,8 +40,9 @@ describe('同一个数、同一个记号只写一遍', () => {
   it('Vmax、Km、VBE 在话里也放低下标，和公式里一个样子；公里、代码、别的词不动', () => {
     expect(dollared('把 10.8 当成 Vmax')).toBe('把 10.8 当成 $V_{\\mathrm{max}}$')
     expect(dollared('代入 Vmax、Km 与 [S]')).toBe('代入 $V_{\\mathrm{max}}$、$K_m$ 与 [S]')
+    expect(dollared('上限升到 2Vmax')).toBe('上限升到 2$V_{\\mathrm{max}}$')
     expect(dollared('VBE 约 0.7 V')).toBe('$V_{\\mathrm{BE}}$ 约 0.7 V')
-    for (const text of ['跑了 10 Km', '`Vmax = 3`', '已经写成 $V_{\\max}$ 了', 'Vine 和 Kmy', 'Vin.ts', '-Vin']) expect(dollared(text)).toBe(text)
+    for (const text of ['跑了 10 Km', '跑了 10Km', '`Vmax = 3`', '已经写成 $V_{\\max}$ 了', 'Vine 和 Kmy', 'Vin.ts', '-Vin']) expect(dollared(text)).toBe(text)
     expect(plainMath('无抑制剂：Vmax = 10，Km = 4')).toBe('无抑制剂：V_(max) = 10，K_(m) = 4')
   })
   it('两条线挨着时，名字贴着自己那条，不隔着别人', () => {
