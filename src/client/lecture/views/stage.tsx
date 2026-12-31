@@ -1,6 +1,6 @@
 /** 一个会话的白板：读数据、管播放器和声音，把开课表单、白板和控制条拼起来。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
 import { pending } from '../../../model/lecture/pending.js'
@@ -36,6 +36,7 @@ import { useStageVoice } from './stage-voice.js'
 import { VoiceSettingsDialog } from '../../tts/dialog.js'
 import { Preparing } from './waiting.js'
 import { Hero, Opening } from '../../ui/hero.js'
+import { SymbolTopic } from '../../ui/symbol-pad.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
 
@@ -125,6 +126,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   /** 选中的不在板书上（标题、导师正在说的话），描不了圈，只引用这几个字。 */
   const [quoted, setQuoted] = useState<string | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const subject = useContext(SymbolTopic)
   const jots = useJots(api.jots, !still)
   const voiceFailed = useRef<() => void>(() => undefined)
   const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
@@ -298,7 +300,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
+    <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
       <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
@@ -317,6 +319,6 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
       />}
       {!still && !talking && !pen && !(jots.on && jots.tool !== 'hand') && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
       {!shared && <VoiceSettingsDialog />}
-    </div>
+    </div></SymbolTopic.Provider>
   )
 }
